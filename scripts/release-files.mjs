@@ -30,7 +30,7 @@ export async function inventory(base) {
   for (const name of [...files, ...roots]) await visit(name);
   return entries.sort((a,b) => a.path.localeCompare(b.path));
 }
-if (process.argv[1] && path.resolve(process.argv[1]) === new URL(import.meta.url).pathname) {
+if (import.meta.main) {
   const target = process.argv[2];
   if (target === '--check') {
     const entries = await inventory(process.cwd());

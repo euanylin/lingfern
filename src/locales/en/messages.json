@@ -216,6 +216,8 @@
     "index": "Browse by first letter"
   },
   "treeDiagram": {
+    "shortcuts": "Keyboard shortcuts",
+    "closeShortcuts": "Close",
     "title": "Syntax tree",
     "generatedReference": "Automatically generated, for reference only.",
     "incomplete": "Incomplete derivation: ? marks an unresolved combination.",
@@ -229,6 +231,7 @@
     "moveRight": "Move right",
     "autoSaveFailed": "Auto-save failed. Check available storage and save manually.",
     "move": "Move",
+    "chooseTrace": "Select the trace to return to, then choose Unlink move.",
     "moveIndexFull": "All 99 movement indices are in use. Unlink a movement to free an index.",
     "moveClear": "Unlink move",
     "undo": "Undo",

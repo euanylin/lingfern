@@ -142,7 +142,7 @@ try {
     }
   } finally { await browser.close(); }
   sql('DELETE FROM auth_limits');
-  const page = await request(`/oauth/authorize?${query}`, { headers: { 'Accept-Language': 'zh-CN' } });
+  const page = await request(`/oauth/authorize?${query}`, { headers: { 'Accept-Language': 'en;q=0.1, zh-CN;q=0.9' } });
   assert.equal(page.status, 200); const html = await page.text();
   assert.ok(html.includes('授权助手')); assert.ok(html.includes('Synthetic &#60;client&#62;')); assert.ok(!html.includes('Synthetic <client>'));
   assert.ok(page.headers.get('Content-Security-Policy').includes("frame-ancestors 'none'"));

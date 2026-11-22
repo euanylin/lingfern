@@ -216,6 +216,8 @@
     "index": "첫 글자로 찾기"
   },
   "treeDiagram": {
+    "shortcuts": "키보드 단축키",
+    "closeShortcuts": "닫기",
     "title": "구문 트리",
     "generatedReference": "자동으로 생성된 결과이며, 참고용입니다.",
     "incomplete": "미완성 도출: ?는 결합하지 못한 부분입니다.",
@@ -229,6 +231,7 @@
     "moveRight": "오른쪽으로",
     "autoSaveFailed": "자동 저장에 실패했습니다. 저장 공간을 확인하고 수동으로 저장하세요.",
     "move": "이동",
+    "chooseTrace": "돌아갈 위치의 흔적을 선택한 다음 이동을 취소하세요.",
     "moveIndexFull": "이동 지표 번호 99개가 모두 사용 중입니다. 이동 연결을 해제해 번호를 비워 주세요.",
     "moveClear": "이동 해제",
     "undo": "실행 취소",

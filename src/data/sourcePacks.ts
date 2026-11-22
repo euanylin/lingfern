@@ -1,3 +1,4 @@
+import { readResourceBytes } from './resourceBytes';
 import { loadRuntimeResources, runtimeResources } from './runtimeResources';
 import { communityPacks } from './db';
 import { communityCacheName, communityPackageReady, installCommunityPack } from './communityInstall';
@@ -14,8 +15,8 @@ export function isSourcePack(hash: string) {
 export async function installedSourcePacks(profileId: string) {
   await loadRuntimeResources();
   const packs = await communityPacks.where('profileId').equals(profileId).filter(pack => pack.state === 'ready').toArray();
-  const ready = await Promise.all(packs.map(async pack => await communityPackageReady(pack) ? pack.hash : undefined));
-  return new Set(sourcePacks.filter(pack => ready.includes(pack.sha256)).map(pack => pack.id));
+  const ready = new Set(await Promise.all(packs.map(async pack => await communityPackageReady(pack) ? pack.hash : undefined)));
+  return new Set(sourcePacks.filter(pack => ready.has(pack.sha256)).map(pack => pack.id));
 }
 export async function installSourcePack(id: string, profileId: string, signal?: AbortSignal, onProgress: (bytes: number) => void = () => {}) {
   await loadRuntimeResources();
@@ -23,21 +24,7 @@ export async function installSourcePack(id: string, profileId: string, signal?: 
   if (!entry) throw new Error('UNKNOWN_PACKAGE');
   const response = await fetch(entry.path, { cache: 'no-cache', redirect: 'error', credentials: 'omit', signal });
   if (!response.ok || !response.body) { await response.body?.cancel().catch(() => {}); throw new Error('MISSING_CORPUS'); }
-  const reader = response.body.getReader(), chunks: Uint8Array[] = [];
-  let length = 0;
-  try {
-    for (;;) {
-      const { value, done } = await reader.read();
-      if (done) break;
-      length += value.length;
-      if (length > entry.bytes) throw new Error('CORPUS_INTEGRITY');
-      chunks.push(value); onProgress(length);
-    }
-  } finally { await reader.cancel().catch(() => {}); reader.releaseLock(); }
-  if (length !== entry.bytes) throw new Error('CORPUS_INTEGRITY');
-  const bytes = new Uint8Array(length);
-  let offset = 0;
-  for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.length; }
+  const bytes = await readResourceBytes(response.body, entry.bytes, 'CORPUS_INTEGRITY', onProgress);
   const { inspectCommunityPack } = await import('./communityPack');
   const { reviewedExcerpts, reviewedReading } = await import('./corpus');
   const pack = await inspectCommunityPack(bytes);

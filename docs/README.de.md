@@ -111,7 +111,7 @@ Die [Lesezeichen](https://lingfern.com/library/saved) öffnest du im Wörterbuch
 
 Gib einen Satz, einen Klammerbaum, eine eingerückte Gliederung oder eine Dependenznotation ein. **Enter** zeichnet den Baum, **Umschalt+Enter** fügt einen Zeilenumbruch ein. Eine eingefügte CCGbank-AUTO-Ableitung behält ihre Kategorien und Verzweigungen.
 
-Mit **Bewegung** verknüpft Ziehen die Knoten durch Koindizes; erneutes Klicken oder Escape beendet den Modus. Rechtsklick oder langes Berühren öffnet das Menü.
+Aktiviere **Bewegung** und ziehe die Konstituente auf ihren neuen Elternknoten. Jeder weitere Schritt hinterlässt eine Spur mit demselben Index. Im Dependenzbaum ändert sich der Kopf bei gleicher Wortfolge. Escape beendet den Modus. Rechtsklick oder langes Drücken öffnet das Knotenmenü.
 
 Pro Profil wird ein lokaler Entwurf automatisch gespeichert und wiederhergestellt; diese Baumentwürfe sind von Sicherung und Synchronisierung ausgeschlossen. **Speichern** erstellt eine getrennte benannte Momentaufnahme im Verlauf.
 

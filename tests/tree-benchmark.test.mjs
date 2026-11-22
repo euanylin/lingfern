@@ -38,3 +38,36 @@ test('does not call a small zero-error sample proof of below-one-percent error',
   assert(Math.abs(errorUpperBound(1, 2) - Math.sqrt(.95)) < 1e-12);
   assert(errorUpperBound(1, 300) > errorUpperBound(0, 300));
 });
+
+test('excludes movement notation from the scored lexical surface while retaining the empty category', async () => {
+  const { constituencyEvaluationTree } = await import('../scripts/tree-constituency-evaluation.mjs');
+  const diagram = { root: 's', nodes: [
+    { id: 's', label: 'S', children: ['wh', 't'] },
+    { id: 'wh', label: 'WP', children: ['word'] },
+    { id: 'word', label: 'who₁', children: [] },
+    { id: 't', label: 't₁', children: [] },
+  ] };
+  assert.deepEqual(constituencyEvaluationTree(diagram), ['S', [['WP', ['who']], ['-NONE-', ['t₁']]]]);
+  diagram.nodes[0].children.push('substance');
+  diagram.nodes.push({ id: 'substance', label: 'CO₂', children: [] });
+  assert.equal(constituencyEvaluationTree(diagram)[1].at(-1), 'CO₂');
+});
+
+test('scores repeated constituents, excludes empty-only spans, and penalizes changed surfaces and failures', async () => {
+  const { scoreConstituency } = await import('../scripts/tree-constituency-evaluation.mjs');
+  const reference = ['ROOT', [['S', [['NP-SBJ', [['NP', [['WP', ['who']]]]]], ['VP', [['VBD', ['left']]]]]]]];
+  const prediction = ['S', [['NP', [['WP', ['who']]]], ['VP', [['VBD', ['left']], ['NP', [['-NONE-', ['t₁']]]]]]]];
+  assert.deepEqual(scoreConstituency(reference, prediction), { gold: 4, predicted: 3, correct: 3, exact: false, aligned: true });
+  assert.equal(scoreConstituency(reference, ['S', [['NN', ['other']]]]).correct, 0);
+  assert.equal(scoreConstituency(reference, null).gold, 4);
+  assert.equal(scoreConstituency(reference, reference).exact, true);
+});
+
+test('scores untagged leaves beside a phrase without adding a constituent', async () => {
+  const { scoreConstituency } = await import('../scripts/tree-constituency-evaluation.mjs');
+  const noun = ['NP', [['NN', ['rain']]]];
+  const gold = ['S', [['VB', ['See']], noun, ['.', ['!']]]];
+  assert.deepEqual(scoreConstituency(gold, ['S', ['See', noun, '!']]), {
+    aligned: true, gold: 2, predicted: 2, correct: 2, exact: true,
+  });
+});

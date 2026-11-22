@@ -11,8 +11,11 @@ export function contentLocale(locale: Locale): ContentLocale {
 export function browserLocale(languages: readonly string[]): Locale {
   for (const language of languages) {
     if (/^zh(?:-|$)/i.test(language)) {
-      if (/-Hans(?:-|$)/i.test(language)) return 'zh-Hans';
-      return /(?:TW|HK|MO|Hant)/i.test(language) ? 'zh-Hant' : 'zh-Hans';
+      try {
+        const { script, region } = new Intl.Locale(language);
+        if (script === 'Hans' || script === 'Hant') return `zh-${script}`;
+        return region === 'TW' || region === 'HK' || region === 'MO' ? 'zh-Hant' : 'zh-Hans';
+      } catch { continue; }
     }
     const parsed = localeSchema.safeParse(language.toLowerCase().split('-')[0]);
     if (parsed.success) return parsed.data;

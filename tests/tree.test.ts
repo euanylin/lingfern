@@ -75,7 +75,7 @@ it('draws a bounded constituency tree for a short English sentence', () => {
   expect(shape(drawTree('the cat sat on the mat', 'constituency', lookup))).toBe('(S (NP (DT the) (NN cat)) (VP (VBD sat) (PP (IN on) (NP (DT the) (NN mat)))))');
   expect(shape(drawTree('the small cat sat', 'constituency', lookup))).toBe('(S (NP (DT the) (JJ small) (NN cat)) (VP (VBD sat)))');
   expect(shape(drawTree('she is reading a book', 'constituency', lookup))).toBe('(S (NP (PRP she)) (VP (VBZ is) (VP (VBG reading) (NP (DT a) (NN book)))))');
-  expect(shape(drawTree('birds fly', 'constituency', lookup))).toBe('(S (NP (NNS birds)) (VP (VB fly)))');
+  expect(shape(drawTree('birds fly', 'constituency', lookup))).toBe('(S (NP (NNS birds)) (VP (VBP fly)))');
   expect(shape(drawTree('she is very happy', 'constituency', lookup))).toBe('(S (NP (PRP she)) (VP (VBZ is) (ADJP (RB very) (ADJP (JJ happy)))))');
   expect(shape(drawTree('the student read the book in the library and the teacher wrote a letter to the parent before the class', 'constituency', lookup))).toContain('(S (S (NP (DT the) (NN student))');
   expect(() => drawTree('the', 'constituency', lookup)).toThrow('TREE_PARSE');
@@ -153,7 +153,11 @@ it('scales an oversized PDF page while keeping one page', () => {
   const box = /\/MediaBox \[0 0 (\d+) (\d+)\]/.exec(text)!;
   expect(Number(box[1])).toBeLessThanOrEqual(14400);
   expect(Number(box[2])).toBeLessThanOrEqual(14400);
-  expect(text).toContain(' cm\n');
+  const stream = text.split('stream\n')[1].split('endstream')[0];
+  const scale = Number(/([\d.]+) 0 0 [\d.]+ 0 0 cm/.exec(stream)![1]);
+  expect(layout.width * scale).toBeCloseTo(Number(box[1]), 2);
+  expect(stream.indexOf('(X399) Tj')).toBeGreaterThan(0);
+  expect(stream.indexOf('\nQ\n')).toBeGreaterThan(stream.indexOf('(X399) Tj'));
 });
 
 it('edits a tree by hand and lays the result out without overlapping nodes', () => {
@@ -477,9 +481,9 @@ it('draws questions and ditransitive frames without inventing clause types', () 
   expect(question.roles.get('what')).toBe('obj');
   expect(question.roles.get('did')).toBe('aux');
   expect(relations(drawTree('who wrote this letter', 'dependency', lookup)).roles.get('who')).toBe('nsubj');
-  // A complementizer introduces a clause; it never becomes a preposition with an object.
-  expect(shape(drawTree('the book that I read is old', 'constituency', lookup))).toContain('(SBAR (IN that) (S (NP (PRP I)) (VP (VBD read)))))');
-  expect(relations(drawTree('the book that I read is old', 'dependency', lookup)).roles.get('read')).toBe('acl');
+  // Relative that occupies the missing object slot.
+  expect(shape(drawTree('the book that I read is old', 'constituency', lookup))).toContain('(SBAR (WHNP (WDT that₁)) (S (NP (PRP I)) (VP (VBD read) t₁))))');
+  expect(relations(drawTree('the book that I read is old', 'dependency', lookup)).roles.get('read')).toBe('acl:relcl');
 });
 
 it('keeps X-bar projections well formed for coordination, expletives and infinitives', () => {

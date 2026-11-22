@@ -216,6 +216,8 @@
     "index": "Nach Anfangsbuchstaben suchen"
   },
   "treeDiagram": {
+    "shortcuts": "Tastenkürzel",
+    "closeShortcuts": "Schließen",
     "title": "Syntaxbaum",
     "generatedReference": "Automatisch erstellt, nur zur Orientierung.",
     "incomplete": "Unvollständige Ableitung: ? kennzeichnet eine ungelöste Kombination.",
@@ -229,6 +231,7 @@
     "moveRight": "Nach rechts",
     "autoSaveFailed": "Automatisches Speichern fehlgeschlagen. Prüfe den freien Speicher und speichere manuell.",
     "move": "Bewegung",
+    "chooseTrace": "Wähle die Spur an der gewünschten Rückkehrposition und hebe dann die Bewegung auf.",
     "moveIndexFull": "Alle 99 Bewegungsindizes sind belegt. Hebe eine Bewegungsverknüpfung auf, um einen Index freizugeben.",
     "moveClear": "Bewegung lösen",
     "undo": "Rückgängig",

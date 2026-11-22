@@ -4,7 +4,7 @@
 
 This is the local project recovery procedure. Run `npm run backup` before changes and delivery unless the maintainer explicitly excludes backups for the task. An explicit purge removes historical recovery points; do not immediately recreate them during that cleanup. Keep a verified full baseline; later snapshots contain only changed/new files and deletion records. If the protected files have not changed, the command returns the existing recovery point without creating another directory. Snapshots are immutable and written manifest-last. A directory without a manifest is incomplete.
 
-The maintainer purged the then-existing recovery points on 2026-11-02; subsequent authorized backups created a new recovery chain. Inspect the actual complete manifests before selecting a restore point. Historical paths in dated records identify earlier checks and do not guarantee that those snapshots remain available. An explicit purge without replacement does not run consolidation or create a temporary project copy.
+Select a restore point from the complete manifests on disk. After an explicitly authorized purge without replacement, the directory stays empty until the next authorized backup.
 
 Exclude secrets, `private/`, Git history, dependencies, Python `__pycache__/`, generated `dist/`, `output/` screenshots, browser-tool caches and nested backups. Keep original public assets and resource ZIPs: these are required for restoration. Browser IndexedDB, production services and off-site disaster recovery are outside this scope.
 
@@ -22,7 +22,7 @@ Routine documentation, UI and focused code updates use the backup command's buil
 
 ## Retention limit
 
-Keep at most **30 complete recovery points**, counting the full baseline and incremental snapshots together. Unchanged backup calls do not consume a recovery point. Before a changed backup would create point31, run the verified consolidation command below, then create the new incremental snapshot. This resets the retained history to one full baseline plus the subsequent changes; it does not retain the latest30 historical versions. Thirty points cover roughly15 before/after edit cycles without allowing unlimited accumulation.
+Keep at most **30 complete recovery points**, counting the full baseline and incremental snapshots together. Unchanged backup calls do not consume a recovery point. Before a changed backup would create point 31, run the verified consolidation command below, then create the new incremental snapshot. This resets the retained history to one full baseline plus the subsequent changes; it does not retain the latest 30 historical versions. Thirty points cover roughly 15 before/after edit cycles without allowing unlimited accumulation.
 
 The maintainer authorizes this threshold-based maintenance as a standing rule. Never delete individual incremental links to meet the count. If consolidation fails or free space is insufficient, preserve the old chain and report the failed cleanup; safety takes precedence over the limit. Incomplete directories are not recovery points and may be removed only after a verified replacement exists and no backup is running.
 

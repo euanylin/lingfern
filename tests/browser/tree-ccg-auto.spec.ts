@@ -18,3 +18,20 @@ test('pastes an external CCG derivation and retains it when a later import fails
   await expect(word).toBeVisible();
   await expect(form).toHaveAttribute('data-value', 'ccg');
 });
+
+test('copies and redraws a single lexical CCG node containing an email address', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await page.goto('/library/trees');
+  const source = page.locator('#tree-source');
+  await source.fill('(<L NP NNP NNP alice@example.org NP>)');
+  await source.press('Enter');
+  const word = page.getByRole('treeitem', { name: 'alice@example.org NP', exact: true });
+  await expect(word).toBeVisible();
+  await page.getByRole('button', { name: '复制文本' }).click();
+  await expect(page.getByText('已复制。')).toBeVisible();
+  await source.fill(await page.evaluate(() => navigator.clipboard.readText()));
+  await source.press('Enter');
+  await expect(word).toBeVisible();
+  await expect(page.getByRole('treeitem')).toHaveCount(1);
+  await expect(page.getByRole('alert')).toHaveCount(0);
+});

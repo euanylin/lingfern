@@ -216,6 +216,8 @@
     "index": "頭文字で探す"
   },
   "treeDiagram": {
+    "shortcuts": "キーボードショートカット",
+    "closeShortcuts": "閉じる",
     "title": "構文木",
     "generatedReference": "自動生成された結果は参考用です。",
     "incomplete": "導出は未完了です。? は結合できない箇所です。",
@@ -229,6 +231,7 @@
     "moveRight": "右へ",
     "autoSaveFailed": "自動保存に失敗しました。空き容量を確認し、手動で保存してください。",
     "move": "移動",
+    "chooseTrace": "戻したい位置の痕跡を選んでから、移動を解除してください。",
     "moveIndexFull": "移動の指標番号 99 個はすべて使用中です。移動のリンクを解除して番号を空けてください。",
     "moveClear": "移動を解除",
     "undo": "元に戻す",

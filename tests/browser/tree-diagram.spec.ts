@@ -1,8 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 
-// The card keeps its own scroll position, so a node's viewport rect is captured just before the
-// synthetic mouse event instead of relying on the locator's internal scrolling.
+// Use viewport coordinates to preserve the board's scroll position.
 async function doubleClickNode(page: Page, name: string) {
   const box = (await page.getByRole('treeitem', { name, exact: true }).boundingBox())!;
   await page.mouse.dblclick(box.x + box.width / 2, box.y + box.height / 2);
@@ -19,14 +18,12 @@ test('draws, edits, saves and exports a syntax tree from Reference', async ({ pa
   await page.getByRole('link', { name: '句法树', exact: true }).click();
   await expect(page.getByRole('heading', { name: '句法树', exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: '撤销' })).toBeDisabled();
-  // A first visit shows a worked example instead of a lone root label. Its relative clause adds a
-  // second S, so the root is addressed by position.
+  // The worked example has two S nodes.
   await expect(page.getByRole('textbox', { name: '句子、括号、缩进或依存' })).toHaveValue('The man who caught the ball is my uncle');
   await expect(page.getByRole('treeitem', { name: 'S', exact: true })).toHaveCount(2);
   await expect(page.getByRole('treeitem', { name: 'S', exact: true }).first()).toBeVisible();
   await expect(page.getByRole('treeitem', { name: 'SBAR', exact: true })).toBeVisible();
   await expect(page.getByRole('treeitem', { name: 'caught', exact: true })).toBeVisible();
-  // Starting a fresh drawing clears it back to the blank root.
   await page.getByRole('button', { name: '清空' }).click();
   await expect(page.getByRole('textbox', { name: '句子、括号、缩进或依存' })).toHaveValue('');
   await expect(page.getByRole('treeitem', { name: 'S', exact: true })).toHaveCount(1);
@@ -155,14 +152,16 @@ test('draws, edits, saves and exports a syntax tree from Reference', async ({ pa
   await page.getByRole('link', { name: /the cat/ }).click();
   await expect(page.getByRole('treeitem', { name: 'kitten', exact: true })).toBeVisible();
   await expect(page.getByRole('treeitem', { name: 'PP', exact: true })).toBeVisible();
-  const svgDownload = page.waitForEvent('download');
   await page.getByRole('button', { name: '导出', exact: true }).click();
   const exportDialog = page.getByRole('dialog');
   await expect(exportDialog.locator('#tree-export-extension')).toHaveText('.svg');
-  const name = (await exportDialog.locator('#tree-export-name').boundingBox())!;
-  const format = (await exportDialog.locator('#tree-export-extension').boundingBox())!;
-  expect(format.height).toBe(name.height);
-  expect(format.y).toBe(name.y);
+  // Sample both controls in the same animation frame.
+  const aligned = await exportDialog.evaluate(dialog => {
+    const name = dialog.querySelector('#tree-export-name')!.getBoundingClientRect();
+    const format = dialog.querySelector('#tree-export-extension')!.getBoundingClientRect();
+    return name.y === format.y && name.height === format.height;
+  });
+  expect(aligned).toBe(true);
   await expect(exportDialog.getByRole('button', { name: '格式: SVG' })).toHaveCount(0);
   await expect(exportDialog.getByRole('option', { name: 'WebP' })).toHaveCount(0);
   await exportDialog.getByRole('button', { name: '格式: .svg' }).click();
@@ -171,8 +170,7 @@ test('draws, edits, saves and exports a syntax tree from Reference', async ({ pa
   await expect(exportDialog.getByRole('option', { name: 'PDF', exact: true })).toBeVisible();
   await exportDialog.getByRole('option', { name: 'SVG', exact: true }).click();
   await expect(exportDialog.getByRole('option', { name: 'WebP' })).toHaveCount(0);
-  await exportDialog.getByRole('button', { name: '保存', exact: true }).click();
-  const svg = await svgDownload;
+  const [svg] = await Promise.all([page.waitForEvent('download'), exportDialog.getByRole('button', { name: '保存', exact: true }).click()]);
   expect(svg.suggestedFilename()).toBe(`${expectedName}.svg`);
   const svgText = readFileSync((await svg.path())!, 'utf8');
   expect(svgText).toContain('<svg');
@@ -272,38 +270,47 @@ test('labels automatically generated trees and skips written trees', async ({ pa
   await expect(source).toHaveAccessibleDescription('自动生成，仅供参考。');
 });
 
-for (const width of [1120, 390]) test(`separates movement rails at ${width}px`, async ({ page }, info) => {
+for (const width of [1120, 390]) test(`shows written movement indices after zooming at ${width}px`, async ({ page }) => {
   await page.setViewportSize({ width, height: 900 });
   await page.goto('/library/trees');
   const source = page.getByRole('textbox', { name: '句子、括号、缩进或依存' });
   await source.fill('(S what₁ who₂ (VP (V saw) t₂ t₁))');
   await source.press('Enter');
   await expect(page.getByRole('treeitem', { name: 't₁', exact: true })).toBeVisible();
-  const paths = page.locator('.tree-board svg > path:not(.tree-arrow)');
-  await expect(paths).toHaveCount(2);
-  const routes = await paths.evaluateAll(elements => elements.map(element => {
-    const coordinates = element.getAttribute('d')!.match(/[\d.]+/g)!.map(Number);
-    return Array.from({ length: coordinates.length / 2 }, (_, index) => ({ x: coordinates[index * 2], y: coordinates[index * 2 + 1] }));
-  }));
-  const rails = routes.map(points => Math.max(...points.map(point => point.y)));
-  expect(Math.abs(rails[0] - rails[1])).toBeGreaterThanOrEqual(18);
-  const boxes = await page.locator('.tree-node').evaluateAll(elements => elements.map(element => {
-    const node = element as HTMLElement;
-    return { x: node.offsetLeft, y: node.offsetTop, width: node.offsetWidth, height: node.offsetHeight };
-  }));
-  for (const points of routes) for (const [index, point] of points.entries()) {
-    if (!index) continue;
-    const prev = points[index - 1];
-    for (const box of boxes) {
-      const crosses = point.x === prev.x
-        ? point.x > box.x + 1 && point.x < box.x + box.width - 1 && Math.max(point.y, prev.y) > box.y + 1 && Math.min(point.y, prev.y) < box.y + box.height - 1
-        : point.y > box.y + 1 && point.y < box.y + box.height - 1 && Math.max(point.x, prev.x) > box.x + 1 && Math.min(point.x, prev.x) < box.x + box.width - 1;
-      expect(crosses).toBe(false);
-    }
-  }
-  const height = await page.locator('.tree-board svg').getAttribute('height');
-  expect(Number(height)).toBeGreaterThanOrEqual(Math.max(...rails) + 20);
   await page.getByRole('button', { name: '放大', exact: true }).click();
-  await expect(paths).toHaveCount(2);
-  await page.screenshot({ path: info.outputPath('movement-rails.png'), fullPage: true });
+  await expect(page.getByRole('treeitem', { name: 't₂', exact: true })).toBeVisible();
+  await expect(page.locator('.tree-board svg path')).toHaveCount(0);
+  await expect(page.locator('.tree-board svg line')).toHaveCount(7);
+});
+
+test('a cancelled raster export cannot download or close a reopened dialog', async ({ page }) => {
+  await page.goto('/library/trees');
+  const open = page.locator('.tree-save-actions').getByRole('button', { name: '导出' });
+  await open.click();
+  const dialog = page.getByRole('dialog', { name: '导出' });
+  await dialog.locator('#tree-export-extension').click();
+  await dialog.getByRole('option', { name: 'PNG', exact: true }).click();
+  // Hold the encoder callback across cancellation and a second dialog.
+  await page.evaluate(() => {
+    const pending: BlobCallback[] = [];
+    HTMLCanvasElement.prototype.toBlob = callback => { pending.push(callback); };
+    Reflect.set(window, 'pendingRasterCallbacks', pending);
+  });
+  let downloads = 0;
+  page.on('download', () => { downloads++; });
+  await dialog.locator('form').evaluate((form: HTMLFormElement) => { form.requestSubmit(); form.requestSubmit(); });
+  expect(await page.evaluate(() => Reflect.get(window, 'pendingRasterCallbacks').length)).toBe(1);
+  await dialog.getByRole('button', { name: '取消' }).click();
+  await expect(dialog).toHaveCount(0);
+  await open.click();
+  await dialog.locator('#tree-export-name').fill('Second');
+  await page.evaluate(() => {
+    const [finish] = Reflect.get(window, 'pendingRasterCallbacks') as BlobCallback[];
+    finish(new Blob(['fixture'], { type: 'image/png' }));
+  });
+  await expect(dialog).toBeVisible();
+  await expect(dialog.locator('#tree-export-name')).toHaveValue('Second');
+  await dialog.getByRole('button', { name: '取消' }).click();
+  await expect(dialog).toHaveCount(0);
+  expect(downloads).toBe(0);
 });

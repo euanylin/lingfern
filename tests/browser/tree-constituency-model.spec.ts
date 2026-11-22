@@ -18,9 +18,13 @@ test('uses an installed Charniak model offline and preserves automatic movement 
       constructor(url: URL | string, options?: WorkerOptions) {
         if (String(url).endsWith('/tree-parser/constituency-v1.js') && sessionStorage.getItem('failCharniak')) {
           sessionStorage.removeItem('failCharniak');
+          Reflect.set(window, 'charniakLaunchFailed', true);
           throw new Error('Synthetic Worker launch failure');
         }
         super(url, options);
+        if (String(url).endsWith('/tree-parser/constituency-v1.js')) this.addEventListener('message', event => {
+          if (typeof event.data === 'string') Reflect.set(window, 'charniakReturned', true);
+        });
       }
     };
   });
@@ -50,11 +54,30 @@ test('uses an installed Charniak model offline and preserves automatic movement 
   await source.press('Enter');
   await expect(page.getByRole('treeitem', { name: 'lit', exact: true })).toBeVisible();
   await copy.click();
-  expect(await copied()).toContain('[VB lit]');
+  expect(await copied()).toContain('[VBD lit]');
+  expect(await page.evaluate(() => Reflect.get(window, 'charniakLaunchFailed'))).toBe(true);
+  expect(await page.evaluate(() => Reflect.get(window, 'charniakReturned'))).toBeUndefined();
   await source.press('Enter');
+  await expect.poll(() => page.evaluate(() => Reflect.get(window, 'charniakReturned'))).toBe(true);
   await expect(page.locator('.tree-node').filter({ hasText: /^VBD$/u })).toHaveCount(2);
   await copy.click();
   expect(await copied()).toContain('[VBD lit]');
+  const type = page.locator('.tree-form .setting-trigger');
+  for (const form of ['cst', 'xbar', 'bare', 'feature', 'constituency']) {
+    await type.click();
+    await page.locator('[role=option][data-value=' + form + ']').press('Enter');
+    await expect(type).toHaveAttribute('data-value', form);
+    await expect(page.getByRole('treeitem', { name: /^lit(?: V)?$/u }).first()).toBeVisible();
+    if (form === 'cst' || form === 'constituency') {
+      await copy.click();
+      expect(await copied()).toContain('[VBD lit]');
+    }
+  }
+  await source.fill('What sort of a nose did Cleopatra have?');
+  await source.press('Enter');
+  await expect(page.getByRole('treeitem', { name: 'Cleopatra', exact: true })).toBeVisible();
+  await copy.click();
+  expect(await copied()).toContain('[SQ [VBD did] [NP [NNP Cleopatra]] [VP [VB have] t₁]]');
   await source.fill('The dog that barked ran.');
   await source.press('Enter');
   await expect(page.getByRole('treeitem', { name: 'that₁', exact: true })).toBeVisible();

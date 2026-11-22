@@ -111,7 +111,7 @@ Buka [Markah](https://lingfern.com/library/saved) dari kamus. Gunakan ★/☆ di
 
 Masukkan kalimat, pohon berkurung, kerangka berindentasi, atau notasi dependensi. Tekan **Enter** untuk menggambar atau **Shift+Enter** untuk baris baru. Anda juga dapat menempel satu derivasi CCGbank AUTO dan mempertahankan kategori serta cabang aslinya.
 
-Aktifkan **Pemindahan** untuk menautkan simpul dengan indeks yang sama saat diseret; klik lagi atau tekan Escape untuk keluar. Klik kanan atau tekan lama pada layar sentuh untuk membuka menu.
+Aktifkan **Pemindahan** dan seret konstituen ke simpul induk baru. Setiap langkah meninggalkan jejak dengan indeks yang sama. Pada pohon dependensi, induk berubah dan urutan kata tetap. Tekan Escape untuk keluar. Klik kanan atau tekan lama untuk membuka menu simpul.
 
 Satu draf lokal per profil disimpan dan dipulihkan otomatis; draf pohon ini tidak disertakan dalam cadangan atau sinkronisasi. **Simpan** membuat cuplikan bernama terpisah di riwayat.
 

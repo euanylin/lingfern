@@ -23,11 +23,10 @@ for (const width of [390, 1120]) test(`keeps checked analyses across all nine fo
       }
       await expect(page.locator('.tree-form .setting-trigger')).toHaveAttribute('data-value', form);
       await expect(page.getByRole('alert')).toHaveCount(0);
-      const arrows = page.locator('.tree-board svg path:not(.tree-arrow)');
       const heads = form === 'xbar' || form === 'bare';
       const expected = form === 'dependency' || form === 'ccg' ? 0 : heads ? sentence === 'how old is she' ? 3 : 2 : 1;
-      if (form === 'dependency') await expect(page.getByRole('treeitem', { name: /^t[₀-₉]+$/u })).toHaveCount(0);
-      else await expect(arrows, `${sentence} ${form}`).toHaveCount(expected);
+      await expect(page.getByRole('treeitem', { name: /^t[₀-₉]+(?: |$)/u }), `${sentence} ${form}`).toHaveCount(expected);
+      if (form !== 'dependency') await expect(page.locator('.tree-board svg path')).toHaveCount(0);
       if (form === 'ccg') {
         await expect(page.getByRole('treeitem', { name: '?', exact: true })).toHaveCount(0);
         await expect(page.getByRole('treeitem', { name: 'S', exact: true }).first()).toBeVisible();

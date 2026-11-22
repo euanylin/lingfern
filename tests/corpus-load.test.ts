@@ -253,3 +253,19 @@ it('aborts the other parallel shard when corpus integrity fails', async () => {
   expect(signal?.aborted).toBe(true);
 });
 
+
+it('revalidates cached reading shards when a refreshed catalogue changes their hash', async () => {
+  vi.resetModules();
+  const { loadCorpus: load } = await import('../src/data/corpus');
+  const { runtimeResources, applyRuntimeCatalogue } = await import('../src/data/runtimeResources');
+  const original = structuredClone(runtimeResources);
+  const updated = structuredClone(original);
+  const file = updated.offline.groups.flatMap(group => group.files).find(file => file.path === '/corpus/voa.json')!;
+  file.sha256 = '0'.repeat(64);
+  vi.stubGlobal('fetch', vi.fn(async path => new Response(readFileSync('public' + path))));
+  try {
+    expect((await load('voa')).records.length).toBeGreaterThan(0);
+    applyRuntimeCatalogue(updated);
+    await expect(load('voa')).rejects.toThrow('CORPUS_INTEGRITY');
+  } finally { applyRuntimeCatalogue(original); }
+});

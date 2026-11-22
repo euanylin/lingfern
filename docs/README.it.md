@@ -111,7 +111,7 @@ Apri i [Preferiti](https://lingfern.com/library/saved) dal dizionario. Usa ★/�
 
 Inserisci una frase, un albero tra parentesi, una struttura indentata o una notazione di dipendenza. Premi **Invio** per disegnare o **Maiusc+Invio** per andare a capo. Puoi incollare una derivazione CCGbank AUTO per conservarne categorie e rami.
 
-Attiva **Movimento** per collegare i nodi tramite coindici trascinandoli; premi di nuovo o Escape per uscire. Il clic destro o una pressione prolungata apre il menu.
+Attiva **Movimento** e trascina il costituente sul nuovo nodo padre. Ogni passaggio lascia una traccia con lo stesso indice. In un albero delle dipendenze cambia la testa e si conserva l’ordine delle parole. Premi Escape per uscire. Un clic destro o una pressione prolungata apre il menu del nodo.
 
 Una bozza locale per profilo viene salvata e ripristinata automaticamente; queste bozze non rientrano in backup o sincronizzazione. **Salva** crea un’istantanea con nome separata nella cronologia.
 

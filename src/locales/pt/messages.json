@@ -216,6 +216,8 @@
     "index": "Navegar pela primeira letra"
   },
   "treeDiagram": {
+    "shortcuts": "Atalhos de teclado",
+    "closeShortcuts": "Fechar",
     "title": "Árvore sintática",
     "generatedReference": "Gerado automaticamente, apenas para referência.",
     "incomplete": "Derivação incompleta: ? indica uma combinação não resolvida.",
@@ -229,6 +231,7 @@
     "moveRight": "Mover para a direita",
     "autoSaveFailed": "Falha ao guardar automaticamente. Verifique o espaço disponível e guarde manualmente.",
     "move": "Movimento",
+    "chooseTrace": "Selecione o vestígio na posição de regresso e cancele o movimento.",
     "moveIndexFull": "Os 99 índices de movimento estão em uso. Desvincule um movimento para libertar um índice.",
     "moveClear": "Desvincular movimento",
     "undo": "Desfazer",

@@ -51,6 +51,7 @@ const nominal: Projection = ['last', /^NN(?:P?S?)$|^(?:NX|NOM)$/u, /^(?:NP|PRP\$
 const clause: Projection = ['first', /^VP$/u, /^(?:S|SQ|SINV)$/u, /^(?:ADJP|NP|FRAG)$/u];
 const question: Projection = ['first', /^(?:MD|VB[DGNPZ]?)$/u, /^VP$/u, /^(?:SQ|S|SINV)$/u];
 const modifier: Projection = ['last', /^(?:RB[RS]?|WRB|ADVP)$/u, /^(?:JJ[RS]?|ADJP)$/u];
+const adjectival: Projection = ['last', /^JJ[RS]?$/u, /^(?:ADJP|VB[GN]|NNP?S?)$/u];
 const prepositional: Projection = ['first', /^(?:IN|TO|RP)$/u, /^(?:PP|NP)$/u];
 const projections: Record<string, Projection> = {
   NP: nominal, NOM: nominal, NX: nominal,
@@ -59,12 +60,13 @@ const projections: Record<string, Projection> = {
   SBARQ: ['first', /^(?:S|SQ|SINV)$/u],
   VP: ['first', /^(?:MD|TO|VB[DGNPZ]?)$/u, /^VP$/u, /^(?:JJ|NNP?)$/u],
   PP: prepositional, WHPP: prepositional,
-  ADJP: ['last', /^JJ[RS]?$/u, /^(?:ADJP|VB[GN]|NNP?S?)$/u],
+  ADJP: adjectival, WHADJP: adjectival,
   ADVP: modifier, WHADVP: modifier,
   WHNP: ['last', /^NNP?S?$/u, /^(?:WP\$?|WDT|NP)$/u],
   PRT: ['last', /^RP$/u],
   QP: ['last', /^CD$/u, /^(?:QP|NNP?S?|JJ)$/u],
   FRAG: ['first', /^(?:VP|NP|PP|ADJP|ADVP|WHADVP|UH)$/u],
+  EDITED: ['first', /^(?:S|SBAR|VP)$/u, /^(?:IN|DT)$/u],
   PRN: ['first', /^(?:S|NP|VP|PP|ADJP|ADVP)$/u],
 };
 
@@ -100,8 +102,13 @@ export function contentHeadIndex(node: RawNode): number {
   if (!child || !isPreterminal(child)) return head;
   const word = wordKey(child.children[0].label);
   const targets = child.label === 'MD' || child.label === 'TO' || haveDoForms.has(word) ? verbTargets
-    : beForms.has(word) || word === "'s" ? predicateTargets : undefined;
+    : beForms.has(word) || word === "'s" || word === 's' && child.label === 'VBZ' ? predicateTargets : undefined;
   if (!targets) return head;
+  // A medial adverb modifies the selected predicate ("is still available").
+  if (targets === predicateTargets) {
+    const predicate = node.children.findIndex((part, i) => i > head && ['VP', 'NP', 'ADJP'].includes(part.label));
+    if (predicate >= 0) return predicate;
+  }
   for (let index = head + 1; index < node.children.length; index++) if (targets.has(node.children[index].label)) return index;
   return head;
 }
@@ -174,10 +181,7 @@ function baseNP(node: RawNode): RawNode {
   }
   const headLabel = node.children[head].label;
   if (headLabel === 'NP' || headLabel === 'S' || headLabel === 'SBAR') return { label: 'NP', children };
-  // Pre-head material keeps its surface order: "the first three tall students" must not become
-  // "the three first". Only a determiner in the leftmost slot is a specifier; every other pre-head
-  // word adjoins to N' in the order it appears. A determiner that is not leftmost ("quite a day")
-  // stays inside N' so the word order survives.
+  // Only a leftmost determiner is a specifier. Other premodifiers adjoin to N' in surface order.
   const leftmost = node.children[0];
   const hasLeftmostSpecifier = head > 0 && (specifiers.has(leftmost.label) || leftmost.label === 'NP');
   const premodifierIndexes = node.children.map((_, index) => index < head ? index : -1)
@@ -191,7 +195,7 @@ function baseNP(node: RawNode): RawNode {
 }
 
 // XP -> (specifier) X'; X' -> head (complements), with adjuncts adjoined at phrase level.
-function phraseToBar(node: RawNode, category: string, phrase: string, complements: Set<string>): RawNode {
+function phraseToBar(node: RawNode, category: string, phrase: string): RawNode {
   // A single child of the same kind adds no projection, so reuse it.
   if (node.children.length === 1 && (node.children[0].label === phrase || node.children[0].label === node.label)) return asXbar(node.children[0]);
   const head = headIndex(node);
@@ -207,7 +211,7 @@ function phraseToBar(node: RawNode, category: string, phrase: string, complement
     }
     return { label: phrase, children };
   }
-  const after = children.slice(head + 1).filter(child => complements.has(child.label) || !isTag(child.label) || child.label === 'RP');
+  const after = children.slice(head + 1);
   const before = children.slice(0, head);
   let bar = children[head];
   for (const child of after) bar = { label: `${category}'`, children: [bar, child] };
@@ -244,6 +248,7 @@ const auxiliaryWord = /^(be|am|is|are|was|were|been|being|have|has|had|do|does|d
 
 function leftmostVerb(node: RawNode): RawNode | undefined {
   for (const child of node.children) {
+    if (child.label === 'CC' || child.label === 'CONJP') return;
     if (verbal.has(child.label)) return child;
     if (['VP', 'TO'].includes(child.label)) {
       const found = leftmostVerb(child);
@@ -255,7 +260,7 @@ function leftmostVerb(node: RawNode): RawNode | undefined {
 
 // T carries the finite auxiliary when one is present, otherwise the tense feature.
 function tenseOf(verb: RawNode | undefined) {
-  if (!verb) return 'T';
+  if (!verb) return '∅';
   if (verb.label === 'VBD') return 'past';
   if (verb.label === 'VBZ' || verb.label === 'VBP') return 'pres';
   if (verb.label === 'MD') return 'modal';
@@ -296,7 +301,9 @@ function clauseToTp(node: RawNode, keepAuxiliary = false): RawNode {
   // Adverbs that stand before the finite auxiliary belong outside the tense layer: they modify
   // the clause, so "she certainly does not agree" must not become "she does certainly not agree".
   const hoisted: RawNode[] = [];
-  if (!keepAuxiliary && verb && raisesToT(verb, vp)) {
+  // A head inside one conjunct cannot raise across the whole coordination.
+  const coordinated = vp.children.some(child => child.label === 'CC' || child.label === 'CONJP');
+  if (!keepAuxiliary && verb && (!coordinated || vp.children.includes(verb)) && raisesToT(verb, vp)) {
     const lower = (current: RawNode): RawNode => current === verb ? { label: 'VB', children: [{ label: '\0head', children: [] }] } : { label: current.label, children: current.children.map(lower) };
     rest = verb.label === 'MD' || ['do', 'does', 'did'].includes(wordKey(firstWord(verb))) ? removeVerb(vp).rest : lower(vp);
     tChildren = [wordOf(verb)];
@@ -314,45 +321,54 @@ function clauseToTp(node: RawNode, keepAuxiliary = false): RawNode {
   } else tChildren = [{ label: tenseOf(verb), children: [] }];
   const subjectIndex = node.children.slice(0, vpIndex).findIndex(child => child.label === 'NP');
   const subjectOffset = subjectIndex >= 0 ? subjectIndex : -1;
-  // Material between the subject and the verb phrase is not a fronted constituent; it sits inside
-  // the tense layer, so "should she not leave" orders as she + not + leave.
+  // Medial adverbs stay between the subject and the overt verb.
   const between = subjectOffset >= 0 ? mapped.filter((_, index) => index > subjectOffset && index < vpIndex) : [];
   const before = mapped.filter((_, index) => index < vpIndex && (subjectOffset < 0 ? true : index < subjectOffset));
   const after = mapped.filter((_, index) => index > vpIndex);
-  const tBar: RawNode = { label: "T'", children: [{ label: 'T', children: tChildren }, ...between, ...(rest ? [asXbar(rest)] : [])] };
-  return { label: 'TP', children: [...before, ...(subjectOffset >= 0 ? [mapped[subjectOffset]] : []), ...hoisted, tBar, ...after] };
+  // In inversion the fronted auxiliary leaves a silent T before the negator.
+  const tBar: RawNode = { label: "T'", children: [{ label: 'T', children: tChildren }, ...(keepAuxiliary ? between : []), ...(rest ? [asXbar(rest)] : [])] };
+  return { label: 'TP', children: [...before, ...(subjectOffset >= 0 ? [mapped[subjectOffset]] : []), ...(keepAuxiliary ? [] : between), ...hoisted, tBar, ...after] };
 }
 
 // A subordinate clause becomes CP; its body keeps the same TP analysis as a root clause.
 function clauseToCp(node: RawNode): RawNode {
-  const complementizer = node.children.find(child => child.label === 'IN');
-  const wh = node.children.find(child => ['WHNP', 'WHADVP', 'WHPP', 'WDT', 'WP', 'WP$'].includes(child.label));
-  // Everything that is neither the complementizer nor the wh-phrase, in surface order.
-  const rest = node.children.filter(child => child !== complementizer && child !== wh);
-  // The body is the clause itself when the phrase has one; otherwise it is a small clause made of
-  // what is left, so a subject plus a predicate is never dropped ("him to leave", "much as ...").
-  const clauseIndex = rest.findIndex(child => ['S', 'SBAR', 'SQ', 'SBARQ'].includes(child.label));
-  const body: RawNode = clauseIndex >= 0 ? rest[clauseIndex] : { label: 'S', children: rest };
-  const leading = clauseIndex >= 0 ? rest.slice(0, clauseIndex) : [];
-  const trailing = clauseIndex >= 0 ? rest.slice(clauseIndex + 1) : [];
-  const cHead: RawNode[] = complementizer ? [wordOf(complementizer)] : [{ label: '∅', children: [] }];
-  const cBar: RawNode = {
-    label: "C'",
-    children: [{ label: 'C', children: cHead }, asXbar(body), ...trailing.map(asXbar)],
-  };
-  return { label: 'CP', children: [...leading.map(asXbar), ...(wh ? [asXbar(wh)] : []), cBar] };
+  const clauseAt = node.children.findIndex(child => ['S', 'SBAR', 'SQ', 'SBARQ'].includes(child.label));
+  const front = clauseAt >= 0 ? node.children.slice(0, clauseAt) : node.children.slice(0, 1);
+  const complementizer = front.find(child => child.label === 'IN');
+  const wh = front.find(child => ['WHNP', 'WHADVP', 'WHADJP', 'WHPP', 'WDT', 'WP', 'WP$'].includes(child.label));
+  const boundary = clauseAt >= 0 ? clauseAt : complementizer || wh ? 1 : 0;
+  const prefix = node.children.slice(0, boundary);
+  const headAt = complementizer ? prefix.indexOf(complementizer) : prefix.length;
+  const body = clauseAt >= 0 ? node.children[clauseAt] : { label: 'S', children: node.children.slice(boundary) };
+  const cHead = complementizer ? wordOf(complementizer) : { label: '∅', children: [] };
+  const cBar: RawNode = { label: "C'", children: [
+    { label: 'C', children: [cHead] }, ...prefix.slice(headAt + 1).map(asXbar), asXbar(body),
+    ...(clauseAt >= 0 ? node.children.slice(clauseAt + 1).map(asXbar) : []),
+  ] };
+  return { label: 'CP', children: [...prefix.slice(0, headAt).map(asXbar), cBar] };
 }
 
 // A question becomes CP: the fronted auxiliary sits in C, and the rest is the same TP analysis.
 function questionToCp(node: RawNode): RawNode {
-  const wh = node.children.find(child => ['WHNP', 'WHADVP', 'WHPP', 'WDT'].includes(child.label) || child.label === 'PP' && child.children.some(item => item.label === 'WHNP'));
+  const wh = node.children.find(child => ['WHNP', 'WHADVP', 'WHADJP', 'WHPP', 'WDT'].includes(child.label) || child.label === 'PP' && child.children.some(item => item.label === 'WHNP'));
   // The rest of the question is one clause; a fronted auxiliary raises out of its left edge.
-  const remainder = node.children.filter(child => child !== wh);
-  let body: RawNode = remainder.length === 1 && ['S', 'SQ', 'SBARQ'].includes(remainder[0].label)
-    ? remainder[0]
-    : { label: 'S', children: remainder };
+  const whAt = wh ? node.children.indexOf(wh) : -1;
+  const front = node.children.slice(0, whAt + 1);
+  const remainder = node.children.slice(whAt + 1);
+  const embedded = remainder.findIndex(child => ['S', 'SQ'].includes(child.label));
+  const hasOuterClause = node.label === 'SBARQ' && embedded >= 0;
+  if (hasOuterClause) front.push(...remainder.slice(0, embedded));
+  const trailing = hasOuterClause ? remainder.slice(embedded + 1) : [];
+  let body: RawNode = hasOuterClause ? remainder[embedded] : { label: 'S', children: remainder };
   while (body.label === 'S' && body.children.length === 1 && ['S', 'SQ'].includes(body.children[0].label)) body = body.children[0];
-  const aux = body.children.find(child => ['MD', 'VBD', 'VBZ', 'VBP', 'VB'].includes(child.label));
+  const subject = body.children.findIndex(child => child.label === 'NP');
+  const auxAt = body.children.findIndex((child, index) => (subject < 0 || index < subject)
+    && ['MD', 'VBD', 'VBZ', 'VBP', 'VB'].includes(child.label) && (child.label === 'MD' || auxiliaryWord.test(wordKey(firstWord(child))) || ["'s", "'d", 'ca', 'wo', 'sha'].includes(wordKey(firstWord(child)))));
+  const aux = body.children[auxAt];
+  if (auxAt > 0) {
+    front.push(...body.children.slice(0, auxAt));
+    body = { ...body, children: body.children.slice(auxAt) };
+  }
   let clause = clauseToTp({ label: 'S', children: body.children.filter(child => child !== aux) }, aux !== undefined);
   const subjectAt = body.children.findIndex(child => child.label === 'NP');
   const tail = body.children.slice(subjectAt + 1).filter(child => child !== aux);
@@ -369,7 +385,7 @@ function questionToCp(node: RawNode): RawNode {
     if (t && t.label === 'T') t.children = [{ label: '\0head', children: [] }];
   }
   const cBar: RawNode = { label: "C'", children: [{ label: 'C', children: aux ? [wordOf(aux)] : [{ label: '∅', children: [] }] }, clause] };
-  return { label: 'CP', children: [...(wh ? [asXbar(wh)] : []), cBar] };
+  return { label: 'CP', children: [...front.map(asXbar), cBar, ...trailing.map(asXbar)] };
 }
 
 function asXbar(node: RawNode): RawNode {
@@ -394,16 +410,17 @@ function asXbar(node: RawNode): RawNode {
         const body = rest.length === 1 ? rest[0] : { label: 'VP', children: rest };
         return { label: "T'", children: [{ label: 'T', children: [wordOf(node.children[0])] }, asXbar(body)] };
       }
-      return phraseToBar(node, 'V', 'VP', new Set(['NP', 'PP', 'SBAR', 'S', 'ADJP', 'PRT', 'VP']));
+      return phraseToBar(node, 'V', 'VP');
     }
-    case 'PP': return phraseToBar(node, 'P', 'PP', new Set(['NP', 'PP', 'S', 'WHNP', 'WHPP', 'SBAR']));
+    case 'PP': return phraseToBar(node, 'P', 'PP');
+    case 'WHADJP':
     case 'ADJP': {
       // A participle under an adjective phrase is an adjectival passive, so it is an A, not a V.
       const adjective = node.children.length === 1 && (node.children[0].label === 'VBN' || node.children[0].label === 'VBG');
-      return phraseToBar(adjective ? { label: 'ADJP', children: node.children.map(child => ({ label: 'JJ', children: child.children })) } : node, 'A', 'AP', new Set(['PP', 'SBAR', 'S']));
+      return phraseToBar(adjective ? { label: 'ADJP', children: node.children.map(child => ({ label: 'JJ', children: child.children })) } : node, 'A', 'AP');
     }
-    case 'ADVP': return phraseToBar(node, 'Adv', 'AdvP', new Set(['PP', 'S']));
-    case 'WHNP': return phraseToBar(node, 'Wh', 'WhP', new Set(['NP', 'PP']));
+    case 'ADVP': return phraseToBar(node, 'Adv', 'AdvP');
+    case 'WHNP': return phraseToBar(node, 'Wh', 'WhP');
     // A pied-piped wh-phrase keeps its preposition as head: PP -> P' -> P + wh-phrase.
     case 'WHPP': {
       const preposition = node.children.find(child => child.label === 'IN' || child.label === 'TO');
@@ -435,10 +452,11 @@ function xbarMovement(input: RawNode): RawNode {
   const walk = (node: RawNode) => {
     node.children.forEach(walk);
     if (node.label === 'TP') {
-      const bar = node.children.find(child => child.label === "T'");
-      const head = bar?.children.find(child => child.label === 'T')?.children[0];
-      const vp = bar?.children.find(child => child.label === 'VP');
-      if (head && head.label !== '\0head' && vp) pair(head, findGap(vp));
+      for (const bar of node.children.filter(child => child.label === "T'")) {
+        const head = bar.children.find(child => child.label === 'T')?.children[0];
+        const vp = bar.children.find(child => child.label === 'VP' || child.label === 'ConjP');
+        if (head && head.label !== '\0head' && vp) pair(head, findGap(vp));
+      }
     }
     if (node.label === 'CP') {
       const bar = node.children.find(child => child.label === "C'");
@@ -446,7 +464,7 @@ function xbarMovement(input: RawNode): RawNode {
       const tp = bar?.children.find(child => child.label === 'TP');
       const gap = tp?.children.find(child => child.label === "T'")?.children.find(child => child.label === 'T')?.children[0];
       pair(head, gap);
-      const vp = tp?.children.find(child => child.label === "T'")?.children.find(child => child.label === 'VP');
+      const vp = tp?.children.find(child => child.label === "T'")?.children.find(child => child.label === 'VP' || child.label === 'ConjP');
       if (head && vp) pair(head, findGap(vp));
     }
   };
@@ -676,7 +694,7 @@ const isCcgTerminal = (node: RawNode) => isPreterminal(node) || node.children.le
 function deriveCcg(node: RawNode, use?: string, before = false): Derived {
   if (isCcgTerminal(node)) {
     const lexical = tagCategory(node.label, node, true, use);
-    return { node: { label: clamp(`${node.children[0].label}|${printCategory(lexical)}`), children: [] }, category: lexical };
+    return { node: lexicalLabel(node.children[0].label, printCategory(lexical)), category: lexical };
   }
   if (isLeaf(node)) {
     const parsed = parseCategory(node.label) ?? atom(node.label);
@@ -693,13 +711,13 @@ function deriveCcg(node: RawNode, use?: string, before = false): Derived {
     const childUse = (node.label === 'WHPP' || node.label === 'PP') && child.label === 'WHNP' ? 'WHPP' : inherited;
     if (!isCcgTerminal(child)) return deriveCcg(child, childUse, index < head);
     const lexical = leafCategory(node, index, head, inherited);
-    return { node: { label: clamp(`${child.children[0].label}|${printCategory(lexical)}`), children: [] }, category: lexical };
+    return { node: lexicalLabel(child.children[0].label, printCategory(lexical)), category: lexical };
   });
   if (items.length === 1) {
     // An adverb phrase is syncretic with its adverb, so the adverb inherits the phrase's position.
     if (node.label === 'ADVP' && isPreterminal(node.children[0])) {
       const lexical = phraseCategory(node, use, before);
-      return { node: { label: clamp(`${node.children[0].children[0].label}|${printCategory(lexical)}`), children: [] }, category: lexical };
+      return { node: lexicalLabel(node.children[0].children[0].label, printCategory(lexical)), category: lexical };
     }
     return items[0];
   }
@@ -870,7 +888,7 @@ function asCcg(node: RawNode) {
 // A feature structure shows attribute-value pairs: category above, then HEAD with the lexical
 // head; terminals show the word above its category (a part of speech, not a CCG type).
 function asFeature(node: RawNode, category = isPreterminal(node) ? xbarTerminal(node.label) : ''): RawNode {
-  if (isPreterminal(node)) return { label: clamp(`${node.children[0].label}|${category}`), children: [] };
+  if (isPreterminal(node)) return lexicalLabel(node.children[0].label, category);
   if (isLeaf(node)) return node;
   // Punctuation carries no feature bundle.
   if (isPunctuation(node.label)) return { label: node.label, children: node.children.map(child => asFeature(child)) };
@@ -880,9 +898,15 @@ function asFeature(node: RawNode, category = isPreterminal(node) ? xbarTerminal(
   return { label: clamp(`${node.label}|HEAD ${withoutIndex(lexicalHead(node))}`), children: node.children.map(child => asFeature(child, isPreterminal(child) ? terminal(child) : undefined)) };
 }
 
+function lexicalLabel(word: string, category: string): RawNode {
+  const label = word + '|' + category;
+  if (label.length <= 200) return { label, children: [] };
+  return { label: category, children: [{ label: word, children: [] }] };
+}
+
 function clamp(value: string) {
-  const chars = Array.from(value);
-  return chars.length > 200 ? `${chars.slice(0, 199).join('')}…` : value;
+  if (value.length <= 200) return value;
+  return value.slice(0, 197).replace(/[\uD800-\uDBFF]$/u, '') + '...';
 }
 
 export function presentTree(node: RawNode, form: TreeForm): RawNode {
@@ -905,71 +929,104 @@ function firstWord(node: RawNode): string {
 }
 
 const clausalComplements = new Set(['that', 'if', 'whether']);
+const interrogativeVerbs = new Set(['check', 'determine', 'discover', 'establish', 'examine', 'investigate', 'test', 'verify', 'wonder']);
+const contentAdjectives = /^(?:afraid|aware|certain|clear|confident|convinced|glad|happy|obvious|positive|sorry|sure|uncertain|unclear|unaware|unsure)$/u;
 const isExpletive = (node: RawNode) => node.children.length === 1 && node.children[0].label === 'EX';
 
 function isContentClause(clause: RawNode, selected: boolean) {
   if (clause.label === 'S') return clause.children.some(isFiniteVerbPhrase);
   if (clause.label !== 'SBAR') return false;
   const marker = clause.children[0]?.label;
-  return clausalComplements.has(firstWord(clause)) || selected
+  const word = firstWord(clause);
+  return clausalComplements.has(word) && (word !== 'if' || selected) || selected
     && (['WHNP', 'WHPP', 'WHADVP'].includes(marker) || marker === 'NP' && clause.children.some(isFiniteVerbPhrase));
 }
 
-// A passive predicate is a form of "be" followed by a past participle. The subject of such a
-// clause is a `nsubj:pass` and its "by" phrase is an `obl:agent`.
-function passivePredicate(node: RawNode): boolean {
-  if (node.label !== 'VP' && node.label !== 'SQ') return false;
-  const items: { tag: string; word: string }[] = [];
-  const collect = (current: RawNode) => {
-    for (const child of current.children) {
-      if (isPreterminal(child) && !/^(?:RB|RBR|RBS)$/u.test(child.label)) items.push({ tag: child.label, word: wordKey(child.children[0].label) });
-      else if (child.label === 'VP') collect(child);
-    }
-  };
-  collect(node);
-  return items.some((item, index) => beForms.has(item.word) && items[index + 1]?.tag === 'VBN');
+// Follow only the auxiliary spine. A passive inside a lexical complement belongs to that clause.
+function auxiliaryComplement(node: RawNode) {
+  const inner = node.children.find(part => part.label === 'VP');
+  const verb = node.children.find(part => verbal.has(part.label) || part.label === 'TO');
+  return { inner, verb };
 }
+
+function firstVerbPhrase(node: RawNode) {
+  while (node.children[0]?.label === 'VP') node = node.children[0];
+  return node;
+}
+
+export function passiveParticiple(node: RawNode | undefined): RawNode | undefined {
+  if (!node || !['VP', 'SQ'].includes(node.label)) return undefined;
+  const { inner, verb } = auxiliaryComplement(node);
+  if (!verb) return passiveParticiple(inner);
+  if (!inner || verb.label === 'TO') return undefined;
+  const word = firstWord(verb);
+  const first = firstVerbPhrase(inner);
+  if (beForms.has(word) && auxiliaryComplement(first).verb?.label === 'VBN') return first;
+  if (verb.label === 'MD' || beForms.has(word) || haveDoForms.has(word) || word === "'s" || word === "'d") {
+    return passiveParticiple(inner);
+  }
+  return undefined;
+}
+
+const passivePredicate = (node: RawNode) => passiveParticiple(node) !== undefined;
+const namingPredicate = /^(?:call(?:s|ed|ing)?|name[ds]?|naming|consider(?:s|ed|ing)?|elect(?:s|ed|ing)?|appoint(?:s|ed|ing)?)$/u;
 
 function clausalSubject(node: RawNode) {
   if (node.label !== 'S') return undefined;
-  const [subject, predicate, ...rest] = node.children;
+  const startAt = node.children.findIndex(part => !['ADJP', 'ADVP', 'ADJX', 'CC'].includes(part.label));
+  const [subject, predicate, ...rest] = node.children.slice(startAt);
   if (!subject || predicate?.label !== 'VP' || rest.some(child => !isPunctuation(child.label))) return undefined;
-  // Use the matrix VP's finite head to keep malformed fragments and coordinated VPs out.
-  if (!['VBD', 'VBP', 'VBZ', 'MD'].includes(predicate.children[headIndex(predicate)]?.label)) return undefined;
-  const start = subject.children[0]?.label;
+  // A clausal subject can govern two coordinated finite predicates.
+  const first = firstVerbPhrase(predicate);
+  if (!isFiniteVerbPhrase(first)) return undefined;
+  const spine = subject.label === 'VP' ? firstVerbPhrase(subject) : subject;
+  const start = spine.children.find(part => part.label !== 'ADVP')?.label ?? '';
   if (subject.label === 'VP' && ['TO', 'VBG'].includes(start)) return subject;
   if ((subject.label === 'SBAR' || subject.label === 'S')
-    && (['that', 'whether', 'for'].includes(firstWord(subject)) || ['WHNP', 'WHADVP', 'WHPP', 'TO'].includes(start))) return subject;
+    && (['that', 'whether', 'for'].includes(firstWord(subject)) || ['WHNP', 'WHADVP', 'WHADJP', 'WHPP', 'TO'].includes(start))) return subject;
   return undefined;
+}
+
+function participialSupplement(node: RawNode | undefined) {
+  const vp = node?.children[0];
+  return node?.label === 'S' && vp?.label === 'VP' && vp.children[0]?.label === 'VBG';
 }
 
 function dependencyRole(parent: RawNode, child: RawNode, head: number, existentialBe: boolean): string {
   const label = child.label;
   const parentLabel = parent.label;
   const headLabel = parent.children[head]?.label;
-  const coordinated = parent.children.some(item => item.label === 'CC');
+  const coordinator = coordinationIndex(parent);
   // An empty category carries its role in its own label, so a moved object is still an object.
   const empty = /^∅@([^@\s]+)$/u.exec(label);
   if (empty) return empty[1];
   if (label === '∅') return parentLabel === 'VP' ? 'obj' : 'dep';
   // A movement trace stands for the argument the moved constituent filled at its base position.
   if (isTraceLabel(label)) return parentLabel === 'VP' ? 'obj' : parentLabel === 'PP' ? 'pobj' : 'nsubj';
+  if (parentLabel === 'INTJ' && label === 'UH') return 'discourse';
+  if (label === 'EDITED') return 'reparandum';
   if (label === 'CC') return 'cc';
   // A coordinated conjunct inherits the role its own kind would take, but is marked as such.
-  if (coordinated && child === parent.children[coordinationIndex(parent) + 1]) return 'conj';
+  if (coordinator >= 0 && child === parent.children[coordinator + 1]) return 'conj';
   if (isNominalList(parent) && child.label === 'NP' && child !== parent.children[0]) return 'conj';
   if (isNominalApposition(parent) && child === parent.children[2]) return 'appos';
+  if (parentLabel === 'S' && participialSupplement(child) && parent.children[parent.children.indexOf(child) - 1]?.label === ',') return 'advcl';
   if (label === 'ADJX') {
     const adjunct = child.children[headIndex(child)]?.label;
-    return adjunct === 'PP' ? 'obl' : adjunct === 'UH' ? 'discourse'
+    return adjunct === 'PP' ? 'obl' : adjunct === 'CC' ? 'cc' : adjunct === 'UH' ? 'discourse'
       : ['SBAR', 'S', 'VP', 'ADJP'].includes(adjunct) ? 'advcl' : 'advmod';
   }
   if (label === 'NP-TMP') return parentLabel === 'NP' || parentLabel === 'NP-TMP' ? 'nmod:unmarked' : 'obl:unmarked';
   if (label === 'WHPP') return parentLabel === 'NP' ? 'nmod' : 'obl';
   if (isPunctuation(label)) return 'punct';
   if (dateHead(parent) !== undefined) return 'nmod:unmarked';
+  if (['S', 'SINV'].includes(parentLabel) && ['S', 'FRAG', 'SBARQ'].includes(label) && child.children[0]?.label === '``') {
+    const report = parent.children.find(part => part.label === 'VP');
+    return label !== 'FRAG' || report && !child.children.some(part => part.label === 'INTJ') && selectsFiniteClause(lexicalHead(report)) ? 'ccomp' : 'parataxis';
+  }
   if (label === 'PRN') {
     const content = child.children.find(item => !isPunctuation(item.label));
+    if (!content) return 'punct';
     return content?.label === 'ADVP' ? 'advmod' : parentLabel === 'NP' && content?.label === 'NP' ? 'appos' : 'parataxis';
   }
   if (label === 'POS') return 'case';
@@ -977,7 +1034,13 @@ function dependencyRole(parent: RawNode, child: RawNode, head: number, existenti
   if (label === 'EX') return 'expl';
   if (label === 'CD') return 'nummod';
   if (label === 'PRP$') return 'nmod:poss';
-  if (label === 'DT' || label === 'PDT') return 'det';
+  if (label === 'DT' || label === 'PDT') {
+    const following = parent.children[parent.children.indexOf(child) + 1];
+    if (parentLabel === 'NP' && /^(?:all|both)$/u.test(firstWord(child)) && ['DT', 'PRP$'].includes(following?.label)) return 'det:predet';
+    return 'det';
+  }
+  if (label === 'QP' && parentLabel === 'ADJP') return 'advmod';
+  if (label === 'QP' && parentLabel === 'NP') return child.children.some(part => part.label === 'CD') ? 'nummod' : 'amod';
   // A relative pronoun under SBAR is the clause's subject unless the clause already has one,
   // in which case it is the object that the relative clause is about ("the city which I visited").
   if (label === 'WDT' || label === 'WP') {
@@ -991,11 +1054,13 @@ function dependencyRole(parent: RawNode, child: RawNode, head: number, existenti
   if (label === 'MD') return 'aux';
   if (label === 'TO') return parentLabel === 'PP' || parentLabel === 'WHPP' ? 'case' : 'mark';
   if (/^VB/u.test(label)) {
+    if (parentLabel === 'NP' && (label === 'VBG' || label === 'VBN')) return 'amod';
     const word = isPreterminal(child) ? wordKey(child.children[0].label) : '';
     // A form of "be" with a nominal or adjectival predicate is a copula, not an auxiliary verb.
-    if ((beForms.has(word) || word === "'s") && ['ADJP', 'NP', 'PP', 'ADVP'].includes(headLabel)) return 'cop';
-    return beForms.has(word) && passivePredicate(parent) ? 'aux:pass' : 'aux';
+    if ((beForms.has(word) || word === "'s" || word === 's' && label === 'VBZ') && ['ADJP', 'NP', 'PP', 'ADVP'].includes(headLabel)) return 'cop';
+    return beForms.has(word) && auxiliaryComplement(firstVerbPhrase(parent.children[head])).verb?.label === 'VBN' ? 'aux:pass' : 'aux';
   }
+  if (label === 'IN' && parentLabel === 'PP' && headLabel === 'VP') return 'mark';
   if (label === 'IN') return parentLabel === 'PP' || parentLabel === 'WHPP' ? 'case' : 'mark';
   if (label === 'NP' || label === 'PRP') {
     // An NP that is nothing but the expletive "there" is not a subject.
@@ -1008,6 +1073,9 @@ function dependencyRole(parent: RawNode, child: RawNode, head: number, existenti
     if (parentLabel === 'VP') {
       const objects = parent.children.filter(item => item.label === 'NP');
       const verb = wordKey(lexicalHead(parent));
+      if (namingPredicate.test(verb) && (objects.length > 1 || parent.children.some(part => isTraceLabel(part.label)) && headLabel === 'VBN')) {
+        return child === objects.at(-1) ? 'xcomp' : 'obj';
+      }
       if (objects.length === 1 && /^(?:becom(?:e|es|ing)|became|remain(?:s|ed|ing)?)$/u.test(verb)) return 'xcomp';
       if (objects.length === 1 && takesRecipientClause(verb) && parent.children.some(part => isContentClause(part, true))) return 'iobj';
       return objects.length > 1 && child === objects[0] ? 'iobj' : 'obj';
@@ -1015,8 +1083,10 @@ function dependencyRole(parent: RawNode, child: RawNode, head: number, existenti
     if (child.children.some(item => item.label === 'POS')) return 'nmod:poss';
     return 'nmod';
   }
+  if (parentLabel === 'NP' && label === 'NNP' && parent.children.every(part => part.label === 'NNP')) return 'flat';
   if ((label === 'NN' || label === 'NNS' || label === 'NNP' || label === 'NNPS') && parentLabel === 'NP') return 'compound';
   if (label === 'PP') {
+    if (child.children.some(item => item.label === 'VP')) return parentLabel === 'NP' ? 'acl' : 'advcl';
     if (parentLabel === 'NP') return 'nmod';
     const preposition = firstWord(child).toLocaleLowerCase('en');
     // The "by" phrase of a passive is its agent. The passive predicate may be this phrase's own
@@ -1031,7 +1101,7 @@ function dependencyRole(parent: RawNode, child: RawNode, head: number, existenti
   }
   if (label === 'SBAR') {
     if (parentLabel === 'NP') {
-      const hasOperator = child.children.some(item => ['WHNP', 'WHADVP', 'WHPP'].includes(item.label));
+      const hasOperator = child.children.some(item => ['WHNP', 'WHADVP', 'WHADJP', 'WHPP'].includes(item.label));
       const antecedent = labelIndex(lexicalHead(parent));
       const predicate = child.children.find(item => item.label === 'VP');
       const hasGap = (item: RawNode): boolean => item.children.some(part =>
@@ -1040,13 +1110,24 @@ function dependencyRole(parent: RawNode, child: RawNode, head: number, existenti
     }
     if (parentLabel === 'VP') {
       const verb = withoutIndex(lexicalHead(parent)).toLocaleLowerCase('en');
-      return isContentClause(child, selectsFiniteClause(verb) || takesRecipientClause(verb)) ? 'ccomp' : 'advcl';
+      const marker = firstWord(child);
+      const addressee = takesRecipientClause(verb);
+      if (marker === 'when' && !addressee && parent.children.slice(0, parent.children.indexOf(child)).some(part => part.label === 'NP')) return 'advcl';
+      const adjective = parent.children[head];
+      const selected = selectsFiniteClause(verb) || addressee || adjective?.label === 'ADJP' && contentAdjectives.test(lexicalHead(adjective))
+        || marker === 'if' && [verb, ...lemmaCandidates(verb, undefined, 'verb')].some(lemma => interrogativeVerbs.has(lemma));
+      return isContentClause(child, selected) ? 'ccomp' : 'advcl';
     }
     return 'advcl';
   }
   if (label === 'S') return parentLabel === 'VP' || parentLabel === 'SBAR' ? 'ccomp'
-    : parentLabel === 'S' && parent.children.some(item => item.label === ':' || item.label === '.') ? 'parataxis' : 'advcl';
-  if (label === 'VP') return parentLabel === 'NP' ? 'acl' : 'xcomp';
+    : parentLabel === 'S' && (parent.children.some(item => item.label === ':' || item.label === '.')
+      || parent.children[0]?.label === 'S' && parent.children[1]?.label === ',') ? 'parataxis' : 'advcl';
+  if (label === 'VP') {
+    if (parentLabel === 'VP' && firstWord(child) === 'using' && parent.children[head]?.label === 'VBN'
+      && !/^(?:begun|continued|kept|started|stopped)$/u.test(firstWord(parent.children[head]))) return 'advcl';
+    return parentLabel === 'NP' ? 'acl' : 'xcomp';
+  }
   if (label === 'ADJP') return parentLabel === 'NP' ? 'amod' : 'xcomp';
   if (label === 'ADVP') return 'advmod';
   if (label === 'WHNP' || label === 'WHADVP') {
@@ -1054,7 +1135,10 @@ function dependencyRole(parent: RawNode, child: RawNode, head: number, existenti
     // and the object otherwise ("what did you see", "the city which I visited").
     const clause = parent.children.find(item => ['SQ', 'S', 'SBARQ', 'VP'].includes(item.label));
     const hasSubject = clause ? clause.children.some(item => item.label === 'NP' || item.label === 'PRP') : false;
-    if (label === 'WHADVP') return 'advmod';
+    if (label === 'WHADVP') {
+      if (parentLabel === 'VP' && child.children.length === 1 && selectsFiniteClause(lexicalHead(parent))) return 'ccomp';
+      return 'advmod';
+    }
     const predicate = clause?.children.find(item => item.label === 'VP');
     return hasSubject ? 'obj' : predicate && passivePredicate(predicate) ? 'nsubj:pass' : 'nsubj';
   }
@@ -1067,6 +1151,11 @@ function dependencyRole(parent: RawNode, child: RawNode, head: number, existenti
 function dependencyHeadIndex(node: RawNode): number {
   const coordination = coordinationIndex(node);
   if (coordination >= 0) return coordination - 1;
+  if (node.label === 'NP' && node.children.every(part => part.label === 'NNP')) return 0;
+  if (['S', 'SINV'].includes(node.label) && node.children[0]?.children[0]?.label === '``') {
+    const report = node.children.findIndex(child => child.label === 'VP');
+    if (report >= 0) return report;
+  }
   // A clause is headed by its predicate: the verb is the head, not the subject or the marker.
   if (node.label === 'SBAR' || node.label === 'S' || node.label === 'SQ' || node.label === 'SBARQ') {
     const subject = clausalSubject(node);
@@ -1084,6 +1173,8 @@ function dependencyHeadIndex(node: RawNode): number {
   if (node.label === 'PP' || node.label === 'WHPP') {
     const object = node.children.findIndex(child => child.label === 'NP' || child.label === 'PRP' || child.label === 'WHNP');
     if (object >= 0) return object;
+    const gerund = node.children.findIndex(child => child.label === 'VP');
+    if (gerund >= 0) return gerund;
   }
   if (node.label === 'WHADVP') {
     const predicate = node.children.findIndex(child => ['ADJP', 'ADVP'].includes(child.label));
@@ -1101,11 +1192,16 @@ export function phraseDependencies(node: RawNode): DependencyRow[] {
   const rows: DependencyRow[] = [];
   const fillers = new Map<number, number>();
   const indexedWords = new Map<number, number>();
+  const traceIndices = new Set<number>();
   const gaps: { index: number; head: number; role: string; caseRow?: number }[] = [];
-  const walk = (current: RawNode, existential = false): number => {
-    if (isTraceLabel(current.label) || /^∅(?:@[^@\s]+)?$/u.test(current.label)) return -1;
+  const walk = (current: RawNode, existential = false, inSeries = false): number => {
+    if (isTraceLabel(current.label)) {
+      traceIndices.add(labelIndex(current.label)!);
+      return -1;
+    }
+    if (/^∅(?:@[^@\s]+)?$/u.test(current.label)) return -1;
     if (isPreterminal(current)) {
-      rows.push({ word: withoutIndex(current.children[0].label), head: -1, role: 'root' });
+      rows.push({ word: current.children[0].label, head: -1, role: 'root' });
       const index = labelIndex(current.children[0].label);
       if (index !== undefined) indexedWords.set(index, rows.length - 1);
       return rows.length - 1;
@@ -1119,7 +1215,17 @@ export function phraseDependencies(node: RawNode): DependencyRow[] {
     const be = there && ['VP', 'SQ'].includes(current.label) && !current.children.some(child => child.label === 'VP')
       ? current.children.findIndex(child => verbal.has(child.label) && (beForms.has(firstWord(child)) || firstWord(child) === "'s")) : -1;
     const head = be >= 0 ? be : dependencyHeadIndex(current);
-    const heads = current.children.map(child => walk(child, there && child.label === 'VP'));
+    const cc = coordinationIndex(current);
+    const clauseCoordination = cc >= 0 && current.label === 'S' && current.children[cc - 1].label === 'S' && current.children[cc + 1].label === 'S';
+    const commaSeries = inSeries && current.label === 'S' && current.children[0]?.label === 'S'
+      && current.children[1]?.label === ',' && current.children[2]?.label === 'S';
+    const verbSeries = current.label === 'VP' && current.children[0]?.label === 'VP'
+      && current.children[1]?.label === ',' && current.children[2]?.label === 'VP';
+    const starts: number[] = [];
+    const heads = current.children.map(child => {
+      starts.push(rows.length);
+      return walk(child, there && child.label === 'VP', child.label === 'S' && (clauseCoordination || commaSeries));
+    });
     const headRow = heads[Math.max(0, head)] >= 0 ? heads[Math.max(0, head)] : heads.find(row => row >= 0) ?? -1;
     if (headRow < 0) return -1;
     if (current.label === 'WHNP' || current.label === 'WHADVP') {
@@ -1146,13 +1252,57 @@ export function phraseDependencies(node: RawNode): DependencyRow[] {
       if (row < 0 || row === headRow) return;
       if (rows[row].head < 0) {
         // UD attaches a coordinator to the following conjunct, not the first conjunct.
-        rows[row].head = current.children[index].label === 'CC' && heads[index + 1] >= 0 ? heads[index + 1] : headRow;
-        rows[row].role = dependencyRole(current, current.children[index], head, be >= 0);
+        const label = current.children[index].label;
+        let governor = headRow;
+        if (label === 'CC' && (index > 0 || current.label !== 'S') && heads[index + 1] >= 0) {
+          governor = heads[index + 1];
+          // A comma separating coordinated clauses introduces the following conjunct.
+          if (['S', 'VP'].includes(current.label) && current.children[index - 1]?.label === current.label && current.children[index + 1].label === current.label
+            && rows[row - 1]?.role === 'punct' && rows[row - 1].word === ',') {
+            rows[row - 1].head = governor;
+          }
+        }
+        if (verbSeries && index === 1) governor = heads[2];
+        if (label === ',' && current.label === 'S') {
+          const left = current.children[index - 1], right = current.children[index + 1];
+          if (commaSeries && index === 1 || participialSupplement(right)) governor = heads[index + 1];
+          // A fronted subordinate ends at the comma. In "if ..., then ..." the comma introduces the consequent.
+          if (left?.label === 'SBAR' && right?.label === 'S' && heads[index - 1] >= 0
+            && /^(?:if|when|unless|while|whenever|although|though|because|after|before|once|since|until|as soon as)$/u.test(firstWord(left))
+            && firstWord(right) !== 'then') governor = heads[index - 1];
+        }
+        if (label === ',' && current.label === 'NP') {
+          const relative = current.children.findIndex((part, at) => Math.abs(at - index) === 1 && (part.label === 'SBAR' || part.label === 'VP' && current.children[0]?.label === 'NP'));
+          if (relative >= 0 && heads[relative] >= 0) governor = heads[relative];
+        }
+        rows[row].head = governor;
+        rows[row].role = (commaSeries || verbSeries) && index === 2 ? 'conj' : dependencyRole(current, current.children[index], head, be >= 0);
+        // A comma immediately introducing a postposed adverbial belongs to that clause.
+        const boundary = starts[index] - 1;
+        if (label === 'SBAR' && index > 0 && rows[row].role === 'advcl' && rows[boundary]?.word === ','
+          && /^(?:because|although|though|unless|whereas|even though)$/u.test(firstWord(current.children[index]))) {
+          rows[boundary].head = row;
+        }
       }
     });
+    // Repeated conjunctions in a series share the first conjunct's head, even when
+    // the chart has built the right conjunct first.
+    if (cc >= 0 || verbSeries) {
+      const at = verbSeries ? 2 : cc + 1;
+      const right = current.children[at], nested = coordinationIndex(right);
+      if (right.label === current.label && nested >= 0 && (verbSeries || firstWord(right.children[nested]) === firstWord(current.children[cc]))) {
+        for (let i = starts[at]; i < (starts[at + 1] ?? rows.length); i++) {
+          if (rows[i].head === heads[at] && rows[i].role === 'conj') rows[i].head = headRow;
+        }
+      }
+    }
     return headRow;
   };
   walk(node);
+  for (const index of traceIndices) {
+    const row = indexedWords.get(index);
+    if (row !== undefined) rows[row].word = withoutIndex(rows[row].word);
+  }
   // A fronted wh-nominal depends on the predicate at its gap, including embedded clauses.
   for (const gap of gaps) {
     const passiveSubject = indexedWords.get(gap.index);
@@ -1161,11 +1311,11 @@ export function phraseDependencies(node: RawNode): DependencyRow[] {
     }
     const row = fillers.get(gap.index);
     if (row !== undefined && row !== gap.head) {
-      if (gap.role === 'predicate') {
+      if (gap.role === 'predicate' || gap.caseRow === gap.head) {
         const originalHead = rows[gap.head].head, originalRole = rows[gap.head].role;
         for (const dependent of rows) if (dependent !== rows[row] && dependent.head === gap.head) dependent.head = row;
         rows[row].head = originalHead; rows[row].role = originalRole;
-        rows[gap.head].head = row; rows[gap.head].role = 'cop';
+        rows[gap.head].head = row; rows[gap.head].role = gap.caseRow === gap.head ? 'case' : 'cop';
         continue;
       }
       rows[row].head = gap.head; rows[row].role = gap.role;

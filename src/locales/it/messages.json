@@ -216,6 +216,8 @@
     "index": "Sfoglia per iniziale"
   },
   "treeDiagram": {
+    "shortcuts": "Scorciatoie da tastiera",
+    "closeShortcuts": "Chiudi",
     "title": "Albero sintattico",
     "generatedReference": "Generato automaticamente, solo come riferimento.",
     "incomplete": "Derivazione incompleta: ? indica una combinazione non risolta.",
@@ -229,6 +231,7 @@
     "moveRight": "Sposta a destra",
     "autoSaveFailed": "Salvataggio automatico non riuscito. Controlla lo spazio disponibile e salva manualmente.",
     "move": "Movimento",
+    "chooseTrace": "Seleziona la traccia nella posizione a cui vuoi tornare, poi annulla il movimento.",
     "moveIndexFull": "Tutti i 99 indici di movimento sono in uso. Scollega un movimento per liberare un indice.",
     "moveClear": "Scollega movimento",
     "undo": "Annulla",

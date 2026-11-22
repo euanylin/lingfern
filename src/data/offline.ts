@@ -1,3 +1,4 @@
+import { readResourceBytes } from './resourceBytes';
 import { loadRuntimeResources, runtimeResources } from './runtimeResources';
 import { notifyResourceChange } from './resourceChanges';
 import { mutateResourceCache } from './resourceMutation';
@@ -94,26 +95,11 @@ export async function installOfflineResources(id: string, onProgress: (bytes: nu
         throw new Error(`HTTP_OR_TYPE:${file.path}`);
       }
       if (!response.body) throw new Error(`NO_BODY:${file.path}`);
-      const reader = response.body.getReader();
-      const chunks: Uint8Array[] = [];
-      let length = 0;
-      try {
-        while (true) {
-          const { done, value } = await reader.read();
-          if (done) break;
-          length += value.byteLength;
-          if (length > file.bytes) throw new Error(`SIZE:${file.path}`);
-          chunks.push(value); onProgress(completed + length);
-        }
-      } finally { await reader.cancel().catch(() => {}); reader.releaseLock(); }
-      if (length !== file.bytes) throw new Error(`SIZE:${file.path}`);
-      const body = new Uint8Array(length);
-      let offset = 0;
-      for (const chunk of chunks) { body.set(chunk, offset); offset += chunk.byteLength; }
+      const body = await readResourceBytes(response.body, file.bytes, `SIZE:${file.path}`, bytes => onProgress(completed + bytes));
       const digest = [...new Uint8Array(await crypto.subtle.digest('SHA-256', body.buffer))].map(byte => byte.toString(16).padStart(2, '0')).join('');
       if (digest !== file.sha256) throw new Error(`HASH:${file.path}`);
-      await cache.put(file.path, new Response(body.buffer, { headers: { 'Content-Type': type, 'Content-Length': String(length) } }));
-      completed += length; onProgress(completed);
+      await cache.put(file.path, new Response(body.buffer, { headers: { 'Content-Type': type, 'Content-Length': String(body.byteLength) } }));
+      completed += body.byteLength; onProgress(completed);
     }
     if (signal.aborted) throw new DOMException('Cancelled', 'AbortError');
     const complete = await mutateResourceCache(name, async assertActive => {

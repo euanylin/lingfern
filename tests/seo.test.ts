@@ -32,7 +32,7 @@ describe('page metadata', () => {
   });
 
   it('negotiates supported request languages by quality and defaults to English', () => {
-    for (const [header, expected] of [[null, 'en'], ['', 'en'], ['xx-ZZ, en-GB;q=0.8', 'en'], ['en;q=0.2, zh-CN;q=0.9', 'zh-Hans'], ['zh-TW,zh;q=0.9', 'zh-Hant'], ['de;q=0,fr;q=0.7', 'fr'], ['*;q=1,ja;q=0.5', 'en'], ['ar;q=2,ja;q=0.9', 'ja'], ['en;q=0,ko;q=0.5', 'ko'], ['zh_CN', 'en']] as const) expect(requestLocale(header)).toBe(expected);
+    for (const [header, expected] of [[null, 'en'], ['', 'en'], ['xx-ZZ, en-GB;q=0.8', 'en'], ['en;q=0.2, zh-CN;q=0.9', 'zh-Hans'], ['zh-TW,zh;q=0.9', 'zh-Hant'], ['de;q=0,fr;q=0.7', 'fr'], ['*;q=1,ja;q=0.5', 'en'], ['ar;q=2,ja;q=0.9', 'ja'], ['en;q=0,ko;q=0.5', 'ko'], ['zh_CN', 'en'], ['zh-CN-u-co-emoji', 'zh-Hans'], ['zh-Hant-CN', 'zh-Hant'], ['zh-Hans-MO', 'zh-Hans'], ['zh-MO', 'zh-Hant']] as const) expect(requestLocale(header)).toBe(expected);
     for (const locale of localeSchema.options) expect(requestLocale(locale)).toBe(locale);
   });
 

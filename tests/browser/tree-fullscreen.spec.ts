@@ -119,3 +119,38 @@ test('fullscreen keeps keyboard focus on the board and closes a node menu first'
   await source.focus();
   await expect(source).toBeFocused();
 });
+
+test('fullscreen supports keyboard renaming, consecutive history shortcuts and movement feedback', async ({ page }) => {
+  await page.goto('/library/trees');
+  const source = page.locator('#tree-source');
+  await expect(source).toBeEnabled();
+  await source.fill('[CP [TP [VP [NP word]]]]');
+  await source.press('Enter');
+  const node = (name: string) => page.getByRole('treeitem', { name, exact: true });
+  await page.locator('.tree-zoom-fullscreen').click();
+  const frame = page.locator('.tree-frame');
+  await node('NP').click();
+  await page.keyboard.press('1');
+  const selected = frame.locator('[aria-selected=true]');
+  await expect(selected).toBeFocused();
+  await page.keyboard.press('Enter');
+  const inline = frame.locator('.tree-node-edit');
+  await expect(inline).toBeFocused();
+  await inline.fill('child');
+  await inline.press('Enter');
+  await expect(node('child')).toBeFocused();
+  await page.keyboard.press('9');
+  await page.keyboard.press('9');
+  await expect(node('NP')).toBeFocused();
+  await page.keyboard.press('0');
+  await page.keyboard.press('0');
+  await expect(node('child')).toBeVisible();
+
+  await node('NP').press('5');
+  await node('NP').press('Space');
+  await node('TP').press('Enter');
+  await node('CP').press('Enter');
+  await page.keyboard.press('6');
+  await expect(frame.getByRole('alert')).toContainText('多个语迹');
+  await expect(node('t₁')).toHaveCount(2);
+});

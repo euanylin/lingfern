@@ -111,7 +111,7 @@ Abre los [Marcadores](https://lingfern.com/library/saved) desde el diccionario. 
 
 Introduce una oración, un árbol entre paréntesis, un esquema sangrado o notación de dependencias. Pulsa **Intro** para dibujar o **Mayús+Intro** para añadir una línea. También puedes pegar una derivación CCGbank AUTO para conservar sus categorías y ramas.
 
-Activa **Movimiento** para vincular nodos mediante coíndices; pulsa de nuevo o Escape para salir. El clic derecho o una pulsación prolongada abre el menú.
+Activa **Movimiento** y arrastra el constituyente hasta su nuevo nodo padre. Cada paso deja una huella con el mismo índice. En un árbol de dependencias cambia el núcleo y se conserva el orden de las palabras. Pulsa Escape para salir. Un clic derecho o una pulsación prolongada abre el menú del nodo.
 
 Se guarda y restaura automáticamente un borrador local por perfil; estos borradores de árboles no se incluyen en copias de seguridad ni sincronización. **Guardar** crea una instantánea con nombre independiente en el historial.
 

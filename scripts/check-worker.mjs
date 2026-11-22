@@ -56,11 +56,15 @@ for (const icon of appManifest.icons) {
   assert.equal(response.status, 200);
   assert.match(response.headers.get('content-type'), /^image\//);
 }
-const asset = html.match(/src="([^"]+\.js)"/)[1];
-const js = await fetch(origin + asset);
-assert.equal(js.status, 200);
-assert.match(js.headers.get('cache-control'), /immutable/);
-assert.equal(js.headers.get('x-content-type-options'), 'nosniff');
+const modules = [...html.matchAll(/<script\b[^>]*\btype="module"[^>]*\bsrc="(\/assets\/[^"]+\.js)"/g)];
+assert.ok(modules.length, 'Missing built JavaScript modules');
+for (const [, asset] of modules) {
+  const response = await fetch(origin + asset);
+  assert.equal(response.status, 200, asset);
+  assert.match(response.headers.get('cache-control'), /immutable/, asset);
+  assert.equal(response.headers.get('x-content-type-options'), 'nosniff', asset);
+  assert.deepEqual(Buffer.from(await response.arrayBuffer()), await readFile('dist' + asset), asset);
+}
 for (const pathname of ['/tasks', '/tests', '/settings/ai', '/introduction/missing', '/introductions']) {
   const response = await fetch(origin + pathname, { headers: { Accept: 'text/html' } });
   assert.equal(response.status, 404, pathname);

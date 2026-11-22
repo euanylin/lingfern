@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Locator } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 
 test('selecting the current tree presentation preserves manual edits', async ({ page }) => {
@@ -12,14 +12,32 @@ test('selecting the current tree presentation preserves manual edits', async ({ 
   await expect(page.getByRole('treeitem', { name: 'EditedRoot', exact: true })).toBeVisible();
 });
 
-test('IME confirmation leaves the source in editing mode', async ({ page }) => {
+test('IME confirmation keeps source, inline labels and filenames in editing mode', async ({ page }) => {
   await page.goto('/library/trees');
   const source = page.locator('#tree-source');
-  await source.fill('[unfinished');
-  const handled = await source.evaluate(field => !field.dispatchEvent(new KeyboardEvent('keydown', {
-    key: 'Enter', isComposing: true, bubbles: true, cancelable: true,
-  })));
-  expect(handled).toBe(false);
+  await expect(source).toBeEnabled();
+  await source.fill('(Root (A))');
+  await source.press('Enter');
+  await source.fill('(Unconfirmed)');
+  const node = page.getByRole('treeitem', { name: 'A', exact: true });
+  await expect(node).toBeVisible();
+  const confirmComposition = async (field: Locator) => {
+    await field.focus();
+    for (const properties of [{ isComposing: true }, { keyCode: 229 }]) {
+      const unhandled = await field.evaluate((element, init) => element.dispatchEvent(new KeyboardEvent('keydown', {
+        key: 'Enter', bubbles: true, cancelable: true, ...init,
+      })), properties);
+      expect(unhandled).toBe(true);
+      await expect(field).toBeFocused();
+    }
+  };
+  await confirmComposition(source);
+  await node.dblclick();
+  await confirmComposition(page.locator('.tree-node-edit'));
+  await page.keyboard.press('Enter');
+  await page.locator('.tree-save-actions button').last().click();
+  await confirmComposition(page.locator('#tree-export-name'));
+  await expect(page.locator('#tree-export-name')).toBeVisible();
 });
 
 test('a failed form switch does not change the next draw', async ({ page }) => {

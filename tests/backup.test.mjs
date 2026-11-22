@@ -94,3 +94,11 @@ test('incremental backup saves only changed files and restores the chain', async
     await assert.rejects(readFile(path.join(target, 'private/data.json')));
   } finally { await rm(root, { recursive: true, force: true }); await rm(target, { recursive: true, force: true }); }
 });
+
+test('rejects an empty snapshot name before creating a restore directory', async () => {
+  const root = await mkdtemp(path.join(tmpdir(), 'lingfern-empty-snapshot-'));
+  try {
+    await assert.rejects(restore(root, '', path.join(root, 'restored')), /Invalid backup/);
+    assert.deepEqual(await readdir(root), []);
+  } finally { await rm(root, { recursive: true, force: true }); }
+});

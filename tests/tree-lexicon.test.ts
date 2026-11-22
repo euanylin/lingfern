@@ -145,8 +145,8 @@ it('reads verbs by inflection and context rather than a saturated sense count', 
   expect(cst('they were very tired')).toBe('(S (NP (PRP they)) (VP (VBD were) (ADJP (RB very) (ADJP (JJ tired)))))');
   // A relative determiner projects WHNP, so the clause reads as a relative clause.
   expect(cst('the city which I visited was beautiful')).toContain('(SBAR (WHNP (WDT which₁)) (S (NP (PRP I)) (VP (VBD visited) t₁))))');
-  // A complementizer never turns into a preposition with an object.
-  expect(cst('the book that I read is old')).toContain('(SBAR (IN that) (S (NP (PRP I)) (VP (VBD read)))))');
+  // An object relative links its marker to the empty VP argument.
+  expect(cst('the book that I read is old')).toContain('(SBAR (WHNP (WDT that₁)) (S (NP (PRP I)) (VP (VBD read) t₁))))');
   // A possessive relative pronoun introduces its own phrase.
   expect(cst('the man whose car was stolen called the police')).toContain('(WHNP (WP$ whose₁) (NOM (NN car)))');
   // A participle projects a verb phrase rather than taking a bare object.
@@ -276,4 +276,41 @@ it('retains source-derived object plus infinitive frames and keeps other verbs o
   for (const word of ['buy', 'bought', 'try']) expect(objectInfinitiveVerbs.has(word), word).toBe(false);
   expect(shape(drawTree('She will call and ask him to leave.', 'constituency', lookup)))
     .toContain('(VP (VB ask) (NP (PRP him)) (VP (TO to)');
+});
+
+it('resolves lexical ambiguity and verb forms with only the built-in readings', () => {
+  const parse = (sentence: string) => shape(drawTree(sentence));
+  expect(parse('Oh yes.')).toContain('(INTJ (UH Oh) (UH yes))');
+  expect(drawTree('Heck no.', 'dependency').nodes.find(node => node.label === 'Heck')?.role).toBe('discourse');
+  expect(parse('They repaired the wooden fence.')).toContain('(VBD repaired) (NP (DT the) (JJ wooden) (NN fence))');
+  expect(parse('There is no delivery.')).toContain('(NP (DT no) (NN delivery))');
+  expect(parse('He announced this in January.')).toContain('(PP (IN in) (NP (NNP January)))');
+  expect(parse('He handed in the form.')).toContain('(RP in)');
+  expect(parse('It is not frequent.')).toContain('(JJ frequent)');
+  expect(parse('They have not written.')).toContain('(VBN written)');
+  expect(parse('The pond froze.')).toContain('(VBD froze)');
+  expect(parse('The birds sing.')).toContain('(VBP sing)');
+  expect(parse('They want to sing.')).toContain('(TO to) (VP (VB sing))');
+  expect(parse('The birds are singing.')).toContain('(VBG singing)');
+  expect(parse('I laid her down on some sticks.')).toContain('(VBD laid) (NP (PRP her)) (PRT (RP down))');
+  expect(parse('We have worn her down.')).toContain('(VBN worn) (NP (PRP her)) (PRT (RP down))');
+});
+
+it('distinguishes an extracted object from a content clause without model or dictionary packs', () => {
+  for (const [sentence, verb, head] of [
+    ['The bicycles that we repaired work.', 'repaired', 'bicycles'],
+    ['The jacket that I borrowed is warm.', 'borrowed', 'jacket'],
+  ]) {
+    const tree = drawTree(sentence, 'dependency');
+    const relative = tree.nodes.find(node => node.label === verb)!;
+    expect(relative.role).toBe('acl:relcl');
+    expect(tree.nodes.find(node => node.label === head)?.children).toContain(relative.id);
+    expect(relative.children).toContain(tree.nodes.find(node => node.label === 'that' && node.role === 'obj')?.id);
+  }
+  expect(shape(drawTree('The jacket that she bought a button for is new.'))).toContain('(PP (IN for) t₁)');
+  for (const sentence of ['The claim that she left surprised me.', 'The news that she bought a car was surprising.']) {
+    const result = shape(drawTree(sentence));
+    expect(result).toContain('(SBAR (IN that) (S');
+    expect(result).not.toContain('t₁');
+  }
 });

@@ -6,7 +6,7 @@ import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 const fingerprint = value => createHash('sha256').update(value).digest('hex');
-const codeFiles = ['src/shared/tree.ts', 'src/shared/tree-parse.ts', 'src/shared/tree-forms.ts', 'src/shared/tree-auxiliary.ts', 'src/shared/tree-dates.ts', 'src/shared/tree-movement.ts', 'src/shared/wordnet-pos.ts', 'src/shared/tree-lexicon.ts', 'scripts/tree-benchmark.mjs'];
+const codeFiles = ['src/shared/tree.ts', 'src/shared/tree-parse.ts', 'src/shared/tree-ranking.ts', 'src/shared/tree-forms.ts', 'src/shared/tree-auxiliary.ts', 'src/shared/tree-dates.ts', 'src/shared/tree-movement.ts', 'src/shared/wordnet-pos.ts', 'src/shared/tree-lexicon.ts', 'src/shared/tree-fallback-lexicon.ts', 'scripts/tree-benchmark.mjs'];
 const dictionaryFiles = [...'abcdefghijklmnopqrstuvwxyz0'].map(letter => `public/dictionary/oewn-2025/pos-${letter}.json`).concat('public/dictionary/oewn-2025/forms.json');
 const hashes = paths => Object.fromEntries(paths.map(path => [path, fingerprint(readFileSync(path))]));
 
@@ -98,23 +98,27 @@ function strata(sentence) {
   return { length, structures, genre: sentence.id.split('-')[0] };
 }
 
-export async function benchmark(input, output) {
-  assert(input && output, 'Usage: node scripts/tree-benchmark.mjs <gold.conllu> <new-private-report.json>');
+export async function benchmark(input, output, withDictionary = true) {
+  assert(input && output, 'Usage: node scripts/tree-benchmark.mjs <gold.conllu> <new-private-report.json> [--no-dictionary]');
   // No corpus text or detailed errors may be emitted into application assets or fixtures.
   assert(resolve(output).startsWith(resolve('private/verification') + '/'), 'Use private/verification for benchmark output');
   assert(!existsSync(output), 'A benchmark report must be written to a new path');
-  const code = hashes(codeFiles), dictionary = hashes(dictionaryFiles);
+  const inputs = withDictionary ? dictionaryFiles : [];
+  const code = hashes(codeFiles), dictionary = hashes(inputs);
   const source = readFileSync(input, 'utf8');
   const sentences = parseConllu(source);
   const { createServer } = await import('vite');
   const server = await createServer({ configFile: false, optimizeDeps: { noDiscovery: true }, server: { middlewareMode: true, hmr: false, ws: false }, appType: 'custom' });
   const results = [];
   const originalFetch = globalThis.fetch;
+  let requests = 0;
   try {
     const { drawTree } = await server.ssrLoadModule('/src/shared/tree.ts');
     const { loadWordNetPos } = await server.ssrLoadModule('/src/shared/wordnet-pos.ts');
     // Exercise the page's actual conditional bucket/inflection loading, not an oracle lexicon.
     globalThis.fetch = async url => {
+      requests++;
+      assert(withDictionary, 'Unexpected fetch with no optional dictionary');
       assert(typeof url === 'string' && /^\/dictionary\/oewn-2025\/(?:pos-[a-z0]\.json|forms\.json)$/u.test(url), 'Unexpected benchmark request');
       return new Response(readFileSync(`public${url}`), { headers: { 'Content-Type': 'application/json' } });
     };
@@ -122,7 +126,7 @@ export async function benchmark(input, output) {
       const start = performance.now();
       let predicted = [], failure;
       try {
-        const lookup = await loadWordNetPos(sentence.text.split(/\s+/u));
+        const lookup = withDictionary ? await loadWordNetPos(sentence.text.split(/\s+/u)) : undefined;
         predicted = dependencyTokens(drawTree(sentence.text, 'dependency', lookup));
       }
       catch (error) { failure = error instanceof Error ? error.message : 'UNKNOWN'; }
@@ -137,11 +141,16 @@ export async function benchmark(input, output) {
   const summary = summarize(results);
   const by = key => Object.fromEntries([...new Set(results.flatMap(row => row[key]))].sort().map(value => [value, summarize(results.filter(row => Array.isArray(row[key]) ? row[key].includes(value) : row[key] === value))]));
   assert.deepEqual(hashes(codeFiles), code, 'Parser or evaluator source changed during the benchmark');
-  assert.deepEqual(hashes(dictionaryFiles), dictionary, 'Dictionary data changed during the benchmark');
-  const report = { date: new Date().toISOString(), scope: 'UD basic dependencies; whole-tree exact match, including punctuation; all input sentences counted', runtime: process.version, source: { path: input, sha256: fingerprint(source) }, code, dictionary, summary, belowOnePercent: summary.treeErrorRate < .01 && summary.oneSided95Upper < .01, byLength: by('length'), byStructure: by('structures'), byGenre: by('genre'), results };
+  if (!withDictionary) assert.equal(requests, 0, 'The built-in parser must work without resource requests');
+  assert.deepEqual(hashes(inputs), dictionary, 'Dictionary data changed during the benchmark');
+  const report = { date: new Date().toISOString(), scope: 'UD basic dependencies; whole-tree exact match, including punctuation; all input sentences counted', runtime: process.version, source: { path: input, sha256: fingerprint(source) }, code, lexicalSource: withDictionary ? 'wordnet-dictionary' : 'built-in', dictionary, summary, belowOnePercent: summary.treeErrorRate < .01 && summary.oneSided95Upper < .01, byLength: by('length'), byStructure: by('structures'), byGenre: by('genre'), results };
   writeFileSync(output, JSON.stringify(report, null, 2) + '\n', { flag: 'wx' });
   console.log(JSON.stringify({ output, ...summary, belowOnePercent: report.belowOnePercent }, null, 2));
   return report;
 }
 
-if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.meta.url) await benchmark(process.argv[2], process.argv[3]);
+if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.meta.url) {
+  const [input, output, mode, ...extra] = process.argv.slice(2);
+  assert(!extra.length && (mode === undefined || mode === '--no-dictionary'), 'Unknown benchmark option');
+  await benchmark(input, output, mode !== '--no-dictionary');
+}

@@ -1,22 +1,23 @@
-import { SingleLineField } from './SingleLineField';
-import { movementStrokes } from '../shared/tree-movement-strokes';
+import { isImeKey, SingleLineField } from './SingleLineField';
 import { messages } from '../locales';
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type DragEvent, type KeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type DragEvent, type KeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react';
 import { createPortal } from 'react-dom';
 import type { Locale } from '../shared/content';
 import { findSavedTree, recordTree } from '../data/lookupHistory';
 import { readTreeDraft, saveTreeDraft } from '../data/treeDraft';
+import { offlineGroupReady } from '../data/offline';
 import { createTreeParser } from '../data/treeParser';
 import { useExitPresence } from './DisclosurePanel';
 import { closeModal, cycleModalFocus, showModal } from './modal';
-import { addChild, addSibling, blankTree, canDropNode, drawTree, isClearedTree, isWrittenTreeInput, linkMovement, unlinkMovement, exampleSentence, exampleTree, labelAllowed, labelLines, layoutTree, moveNode, orderedDependencyNodes, removeNode, renameNode, reorderTo, reparentNode, sentenceFileName, treeEdgeLabelPoint, treeFileName, treeForms, movementPath, treeArrowPath, treeArrowPoints, treePdf, treeSvg, treeText, type TreeDiagram as Diagram, type TreeForm, type TreePdfLabel } from '../shared/tree';
+import { addChild, addSibling, blankTree, canDropNode, drawTree, isClearedTree, isWrittenTreeInput, moveConstituent, movementTargets, cancelMovement, exampleSentence, exampleTree, labelAllowed, labelLines, layoutTree, moveNode, orderedDependencyNodes, removeNode, renameNode, reorderTo, reparentNode, sentenceFileName, treeEdgeLabelPoint, treeFileName, treeForms, treeArrowPath, treeArrowPoints, treePdf, treeSvg, treeText, type TreeDiagram as Diagram, type TreeForm, type TreePdfLabel } from '../shared/tree';
 import { loadWordNetPos, type PosLookup } from '../shared/wordnet-pos';
 import { SettingsPicker } from './SettingsPicker';
-import { isTraceLabel, labelIndex } from '../shared/tree-movement';
+import { labelIndex, movementIndexMark, movementPairs } from '../shared/tree-movement';
 
 const labels = messages('treeDiagram');
 const historyCopy = messages('lookupHistory_lookupHistoryCopy');
 const backupLabels = messages('profileBackup');
+const shortcutHoldMs = 500;
 type ExportKind = 'save' | 'export';
 const exportFormats = [['svg', 'SVG'], ['png', 'PNG'], ['webp', 'WebP'], ['jpeg', 'JPEG'], ['pdf', 'PDF']] as const;
 type ExportFormat = typeof exportFormats[number][0];
@@ -40,6 +41,25 @@ function moveFormat(event: KeyboardEvent<HTMLButtonElement>, index: number) {
   event.currentTarget.parentElement?.querySelectorAll<HTMLButtonElement>('[role=option]')[next]?.focus();
 }
 
+function isBackdropClick(event: React.MouseEvent<HTMLDialogElement>) {
+  if (event.target !== event.currentTarget) return false;
+  const { left, right, top, bottom } = event.currentTarget.getBoundingClientRect();
+  return event.clientX < left || event.clientX >= right || event.clientY < top || event.clientY >= bottom;
+}
+
+function NodeLabel({ label, linked }: { label: string; linked: boolean }) {
+  const mark = linked ? movementIndexMark(label) : undefined;
+  let offset = 0;
+  return labelLines(label).map((line, index) => {
+    if (!mark) return <span key={index}>{line}</span>;
+    const start = label.indexOf(line, offset);
+    offset = start + line.length;
+    if (mark.offset < start || mark.offset >= offset) return <span key={index}>{line}</span>;
+    const at = mark.offset - start;
+    return <span key={index}>{line.slice(0, at)}<span className="tree-movement-index">{mark.text}</span>{line.slice(at + mark.text.length)}</span>;
+  });
+}
+
 function HistoryIcon({ direction }: { direction: 'undo' | 'redo' }) {
   return <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
     {direction === 'undo'
@@ -48,7 +68,8 @@ function HistoryIcon({ direction }: { direction: 'undo' | 'redo' }) {
   </svg>;
 }
 
-function ZoomIcon({ direction }: { direction: 'in' | 'out' }) {  return <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true" focusable="false">
+function ZoomIcon({ direction }: { direction: 'in' | 'out' }) {
+  return <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true" focusable="false">
     <circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.4 15.4 4.6 4.6"/><path d="M7.5 10.5h6"/>{direction === 'in' && <path d="M10.5 7.5v6"/>}
   </svg>;
 }
@@ -121,21 +142,31 @@ function labelBitmap(label: string): TreePdfLabel {
 
 type NodeMenuState = { id: string; invoker: HTMLElement; rect: { left: number; right: number; top: number; bottom: number } };
 
-function NodeMenu({ menu, label, items, onClose }: { menu: NodeMenuState; label: string; items: { label: string; disabled?: boolean; checked?: boolean; run: () => void }[]; onClose: () => void }) {
+type NodeAction = { key: string; label: string; disabled?: boolean; hidden?: boolean; checked?: boolean; run: () => void };
+
+function NodeMenu({ menu, label, items, onAction, onClose }: { menu: NodeMenuState; label: string; items: NodeAction[]; onAction: (item: NodeAction) => void; onClose: () => void }) {
   const root = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ width: 148, height: 228 });
   useLayoutEffect(() => { root.current?.querySelector<HTMLButtonElement>('button:not(:disabled)')?.focus({ preventScroll: true }); }, []);
   useEffect(() => {
     const outside = (event: PointerEvent) => { if (!root.current?.contains(event.target as Node)) onClose(); };
-    const scroll = (event: Event) => { if (!(event.target instanceof Node && root.current?.contains(event.target))) onClose(); };
+    const dismiss = () => {
+      if (root.current?.contains(document.activeElement)) menu.invoker.focus({ preventScroll: true });
+      onClose();
+    };
+    const scroll = (event: Event) => {
+      if (event.target instanceof Node && root.current?.contains(event.target)) return;
+      const rect = menu.invoker.getBoundingClientRect();
+      if (rect.left !== menu.rect.left || rect.top !== menu.rect.top) dismiss();
+    };
     document.addEventListener('pointerdown', outside);
     window.addEventListener('scroll', scroll, true);
-    window.addEventListener('resize', onClose);
+    window.addEventListener('resize', dismiss);
     const viewport = innerWidth < 1200 ? window.visualViewport : undefined;
-    viewport?.addEventListener('scroll', onClose);
-    viewport?.addEventListener('resize', onClose);
-    return () => { document.removeEventListener('pointerdown', outside); window.removeEventListener('scroll', scroll, true); window.removeEventListener('resize', onClose); viewport?.removeEventListener('scroll', onClose); viewport?.removeEventListener('resize', onClose); };
-  }, [onClose]);
+    viewport?.addEventListener('scroll', dismiss);
+    viewport?.addEventListener('resize', dismiss);
+    return () => { document.removeEventListener('pointerdown', outside); window.removeEventListener('scroll', scroll, true); window.removeEventListener('resize', dismiss); viewport?.removeEventListener('scroll', dismiss); viewport?.removeEventListener('resize', dismiss); };
+  }, [menu, onClose]);
   useEffect(() => {
     if (!root.current) return;
     const observer = new ResizeObserver(([entry]) => setSize({ width: entry.borderBoxSize[0].inlineSize, height: entry.borderBoxSize[0].blockSize }));
@@ -160,7 +191,7 @@ function NodeMenu({ menu, label, items, onClose }: { menu: NodeMenuState; label:
     const next = event.key === 'ArrowDown' ? (index + 1) % options.length : event.key === 'ArrowUp' ? (index - 1 + options.length) % options.length : event.key === 'Home' ? 0 : event.key === 'End' ? options.length - 1 : -1;
     if (next >= 0) { event.preventDefault(); options[next]?.focus({ preventScroll: true }); options[next]?.scrollIntoView({ block: 'nearest' }); }
   }} style={{ left, top, maxWidth: viewportWidth - 16, maxHeight: Math.max(44, (viewport?.height ?? innerHeight) - 16) }}>
-    {items.map(item => <button key={item.label} type="button" role={item.checked === undefined ? 'menuitem' : 'menuitemcheckbox'} aria-checked={item.checked} disabled={item.disabled} onPointerDown={event => event.preventDefault()} onClick={() => { item.run(); onClose(); }}>{item.label}</button>)}
+    {items.filter(item => !item.hidden).map(item => <button key={item.key} aria-keyshortcuts={item.key} type="button" role={item.checked === undefined ? 'menuitem' : 'menuitemcheckbox'} aria-checked={item.checked} disabled={item.disabled} onPointerDown={event => event.preventDefault()} onClick={() => onAction(item)}>{item.label}</button>)}
   </div>;
 }
 
@@ -178,11 +209,25 @@ export function TreeDiagram({ locale, profileId, initialQuery = '', disabled = f
   const localeRef = useRef(locale);
   localeRef.current = locale;
   const sourceRef = useRef<HTMLTextAreaElement>(null);
-  // The board opens on a worked example, and its sentence is what regenerating starts from.
   const [source, setSource] = useState(exampleSentence);
   const [draggingId, setDraggingId] = useState<string>();
   const [dropId, setDropId] = useState<string>();
   const [nodeMenu, setNodeMenu] = useState<NodeMenuState>();
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const shortcutsDialog = useRef<HTMLDialogElement>(null);
+  const shortcutsInvoker = useRef<HTMLElement | null>(null);
+  const shortcutPress = useRef<{ key: string; at: number } | null>(null);
+  useEffect(() => {
+    if (shortcutsOpen) showModal(shortcutsDialog.current);
+  }, [shortcutsOpen]);
+  const closeShortcuts = () => {
+    shortcutPress.current = null;
+    closeModal(shortcutsDialog.current, () => {
+      setShortcutsOpen(false);
+      shortcutsInvoker.current?.focus({ preventScroll: true });
+      shortcutsInvoker.current = null;
+    });
+  };
   const [editingId, setEditingId] = useState<string>();
   const dragFrame = useRef(0);
   const longPress = useRef<{ timer: ReturnType<typeof setTimeout>; pointerId: number; x: number; y: number } | null>(null);
@@ -214,7 +259,6 @@ export function TreeDiagram({ locale, profileId, initialQuery = '', disabled = f
   const [problem, setProblem] = useState('');
   const [draftReady, setDraftReady] = useState(false);
   const [autoSaveFailed, setAutoSaveFailed] = useState(false);
-  // Written trees keep their supplied structure.
   const [generated, setGenerated] = useState(true);
   const diagramRef = useRef(diagram);
   const labelRef = useRef<HTMLTextAreaElement>(null);
@@ -222,7 +266,9 @@ export function TreeDiagram({ locale, profileId, initialQuery = '', disabled = f
   const symbolInput = useRef<HTMLTextAreaElement>(null);
   const symbolCaret = useRef({ start: 0, end: 0 });
   const editOrigin = useRef('');
-  const cancelEdit = useRef(false);
+  const inlineHistory = useRef<{ past: Step[]; future: Step[] } | null>(null);
+  const returnToNode = useRef(false);
+  const focusBeforeEdit = useRef<Element | null>(null);
   const nameDialog = useRef<HTMLDialogElement>(null);
   const nameCancel = useRef<HTMLButtonElement>(null);
   const saveButton = useRef<HTMLButtonElement>(null);
@@ -237,7 +283,7 @@ export function TreeDiagram({ locale, profileId, initialQuery = '', disabled = f
   const fullscreenButton = useRef<HTMLButtonElement>(null);
   // Vertical scrolling stays native until the board is wide enough for two-axis touch panning.
   const scrollRef = useRef<HTMLDivElement>(null);
-  const [frame, setFrame] = useState({ width: 0, height: 0, left: 0, top: 0 });
+  const [frame, setFrame] = useState({ width: 0, height: 0, left: 0, top: 0, measured: false });
   const [zoom, setZoom] = useState<number | null>(null);
   const [expanded, setExpanded] = useState(false);
   const [panX, setPanX] = useState(0);
@@ -250,6 +296,7 @@ export function TreeDiagram({ locale, profileId, initialQuery = '', disabled = f
   >(null);
   diagramRef.current = diagram;
   const selectedId = diagram.nodes.some(node => node.id === selected) ? selected : diagram.root;
+  const linkedNodes = useMemo(() => new Set(movementPairs(diagram.nodes, diagram.root).flatMap(pair => [pair.antecedent, pair.trace])), [diagram]);
   const layout = useMemo(() => layoutTree(diagram), [diagram]);
   const fitScale = frame.width > 0 && frame.height > 0 ? Math.min(1, frame.width / Math.max(1, layout.width), frame.height / Math.max(1, layout.height)) : 1;
   const minScale = Math.min(0.1, fitScale);
@@ -330,7 +377,7 @@ export function TreeDiagram({ locale, profileId, initialQuery = '', disabled = f
       }
     }
     const escape = (event: globalThis.KeyboardEvent) => {
-      if (event.key === 'Escape' && !event.defaultPrevented && !event.isComposing) setFullscreen(false);
+      if (event.key === 'Escape' && !event.defaultPrevented && !isImeKey(event)) setFullscreen(false);
     };
     document.addEventListener('keydown', escape);
     return () => {
@@ -342,11 +389,21 @@ export function TreeDiagram({ locale, profileId, initialQuery = '', disabled = f
 
   const startGesture = (event: ReactPointerEvent<HTMLDivElement>) => {
     if (event.button !== 0 || (event.target instanceof Element && event.target.closest('.tree-node-edit'))) return;
+    if (event.isPrimary) {
+      pointers.current.clear();
+      gesture.current = null;
+    }
     pointers.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
     const element = scrollRef.current;
     const state = view.current;
     if (!element) return;
     if (pointers.current.size >= 2) {
+      cancelLongPress();
+      if (movementDrag.current) {
+        movementDrag.current = null;
+        suppressMoveClick.current = true;
+        finishDrag();
+      }
       const [first, second] = [...pointers.current.values()];
       const rect = element.getBoundingClientRect();
       const anchorX = (first.x + second.x) / 2, anchorY = (first.y + second.y) / 2;
@@ -361,7 +418,7 @@ export function TreeDiagram({ locale, profileId, initialQuery = '', disabled = f
       };
       return;
     }
-    if (!state.sideways) return;
+    if (!state.sideways || movementDrag.current) return;
     const direct = event.pointerType === 'touch' || event.pointerType === 'pen';
     if (!direct && event.target instanceof Element && event.target.closest('.tree-node')) return;
     // Wait for real movement so a click or double-click is never captured or treated as a drag.
@@ -431,12 +488,11 @@ export function TreeDiagram({ locale, profileId, initialQuery = '', disabled = f
     return () => element.removeEventListener('wheel', onWheel);
   }, []);
   const onBoardKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
-    if (event.target !== event.currentTarget) return;
+    if (event.target !== event.currentTarget || event.metaKey || event.ctrlKey || event.altKey) return;
     const element = scrollRef.current;
     const state = view.current;
     if (event.key === '+' || event.key === '=') { event.preventDefault(); zoomAtCentre(1.25); }
     else if (event.key === '-' || event.key === '_') { event.preventDefault(); zoomAtCentre(1 / 1.25); }
-    else if (event.key === '0') { event.preventDefault(); fitToCard(); }
     else if (event.key.startsWith('Arrow')) {
       const step = event.shiftKey ? 120 : 40;
       const dx = event.key === 'ArrowLeft' ? step : event.key === 'ArrowRight' ? -step : 0;
@@ -447,8 +503,7 @@ export function TreeDiagram({ locale, profileId, initialQuery = '', disabled = f
       if (dx) setPanX(clampPan(state.panShift + dx, state.contentWidth, state.frame.width));
     }
   };
-  // Measure before paint so the fitted scale is in place on the first frame and nodes never jump
-  // under a click or double-click.
+  // Fit before paint to keep pointer targets stable.
   useLayoutEffect(() => {
     const element = scrollRef.current;
     if (!element) return;
@@ -457,7 +512,8 @@ export function TreeDiagram({ locale, profileId, initialQuery = '', disabled = f
       const left = parseFloat(style.paddingLeft) || 0, top = parseFloat(style.paddingTop) || 0;
       const width = element.clientWidth - left - (parseFloat(style.paddingRight) || 0);
       const height = element.clientHeight - top - (parseFloat(style.paddingBottom) || 0);
-      setFrame(previous => previous.width === width && previous.height === height && previous.left === left && previous.top === top ? previous : { width: Math.max(0, width), height: Math.max(0, height), left, top });
+      const next = { width: Math.max(0, width), height: Math.max(0, height), left, top, measured: true };
+      setFrame(previous => previous.measured && previous.width === next.width && previous.height === next.height && previous.left === left && previous.top === top ? previous : next);
     };
     measure();
     if (typeof ResizeObserver === 'undefined') return;
@@ -466,7 +522,6 @@ export function TreeDiagram({ locale, profileId, initialQuery = '', disabled = f
     return () => observer.disconnect();
   }, [expanded]);
   const parents = useMemo(() => new Map(diagram.nodes.flatMap(node => node.children.map(child => [child, node] as const))), [diagram]);
-  const parent = parents.get(selectedId);
   const linear = useMemo(() => diagram.kind === 'dependency' ? orderedDependencyNodes(diagram) : [], [diagram]);
   const canShift = (id: string, direction: -1 | 1) => {
     if (diagram.kind === 'dependency') {
@@ -480,12 +535,12 @@ export function TreeDiagram({ locale, profileId, initialQuery = '', disabled = f
   };
 
   useEffect(() => { labelUndo.current = undefined; setDraft(diagramRef.current.nodes.find(node => node.id === selectedId)?.label ?? ''); if (focusLabel.current) { focusLabel.current = false; labelRef.current?.focus(); } }, [selectedId]);
-  useEffect(() => {
+  useLayoutEffect(() => {
     const field = sourceRef.current;
     if (!field) return;
     field.style.height = '0px';
     field.style.height = `${field.scrollHeight}px`;
-  }, [source]);
+  }, [source, frame.width]);
   useEffect(() => {
     const query = initialQuery.trim();
     const revision = editRevision.current;
@@ -516,12 +571,19 @@ export function TreeDiagram({ locale, profileId, initialQuery = '', disabled = f
     return () => { live = false; };
   }, [profileId, initialQuery, commitForm]);
 
-  // Persist edits immediately; navigation must not cancel a pending draft write.
-  useEffect(() => {
-    if (!draftReady || disabled || !editRevision.current) return;
+  // Keep the latest edit recoverable across a reload while IndexedDB commits it.
+  useLayoutEffect(() => {
+    if (disabled || !editRevision.current) return;
+    const warn = (event: BeforeUnloadEvent) => { event.preventDefault(); event.returnValue = ''; };
+    window.addEventListener('beforeunload', warn);
     let live = true;
-    void saveTreeDraft(profileId, { diagram, source, form, generated }).then(() => { if (live) setAutoSaveFailed(false); }, () => { if (live) setAutoSaveFailed(true); });
-    return () => { live = false; };
+    if (draftReady) {
+      void saveTreeDraft(profileId, { diagram, source, form, generated }).then(() => {
+        window.removeEventListener('beforeunload', warn);
+        if (live) setAutoSaveFailed(false);
+      }, () => { if (live) setAutoSaveFailed(true); });
+    }
+    return () => { live = false; window.removeEventListener('beforeunload', warn); };
   }, [profileId, diagram, source, form, generated, draftReady, disabled]);
 
   const closeNodeMenu = useCallback(() => setNodeMenu(undefined), []);
@@ -542,7 +604,10 @@ export function TreeDiagram({ locale, profileId, initialQuery = '', disabled = f
     drawRequest.current?.abort();
     if (!keepRequestedForm) requestedForm.current = form;
   };
-  const markHistory = () => bumpHistory(value => value + 1);
+  const markHistory = () => {
+    focusBeforeEdit.current = document.activeElement;
+    bumpHistory(value => value + 1);
+  };
   const currentStep = (): Step => ({ diagram, form, selected: selectedId, source, draft, generated });
   const pushHistory = () => {
     past.current.push(currentStep());
@@ -552,6 +617,8 @@ export function TreeDiagram({ locale, profileId, initialQuery = '', disabled = f
     markHistory();
   };
   const restoreStep = (step: Step) => {
+    const active = document.activeElement;
+    if (active?.matches('.tree-node') && scrollRef.current?.contains(active)) returnToNode.current = true;
     edited();
     setDiagram(step.diagram);
     setGenerated(step.generated);
@@ -592,49 +659,42 @@ export function TreeDiagram({ locale, profileId, initialQuery = '', disabled = f
     setNotice('');
     setProblem('');
   };
-  const undoRef = useRef(undo);
-  const redoRef = useRef(redo);
-  undoRef.current = undo;
-  redoRef.current = redo;
-  useEffect(() => {
-    const onKey = (event: globalThis.KeyboardEvent) => {
-      if (event.isComposing || !(event.metaKey || event.ctrlKey) || event.altKey) return;
-      const key = event.key.toLowerCase();
-      if (key !== 'z' && key !== 'y') return;
-      const field = document.activeElement;
-      if ((field instanceof HTMLTextAreaElement || field instanceof HTMLInputElement) && field.id !== 'tree-label' && !field.classList.contains('tree-node-edit')) return;
-      if (document.querySelector('dialog[open]')) return;
-      event.preventDefault();
-      if (key === 'y' || event.shiftKey) redoRef.current();
-      else undoRef.current();
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, []);
-  const grow = (next: Diagram, id: string) => {
+  const applyNodeEdit = (next: Diagram, id: string) => {
+    if (next === diagram) return;
     pushHistory();
     edited();
-    // Keep mobile taps on the board instead of scrolling to the separate label input.
-    focusLabel.current = !matchMedia('(pointer: coarse)').matches;
-    if (!focusLabel.current) nodeMenu?.invoker.focus({ preventScroll: true });
     setDiagram(next);
     setSelected(id);
+    setDraft(next.nodes.find(node => node.id === id)!.label);
     setNotice('');
     setProblem('');
   };
-  // Movement mode coindexes nodes without changing their parent or sibling order.
+  const grow = (next: Diagram) => {
+    focusLabel.current = !expanded && !matchMedia('(pointer: coarse)').matches;
+    if (expanded) returnToNode.current = true;
+    applyNodeEdit(next, next.nodes.at(-1)!.id);
+  };
   const [moveOpen, setMoveOpen] = useState(false);
-  const movementMode = moveOpen && !disabled && diagram.nodes.length > 1;
+  const movementAvailable = !disabled && diagram.nodes.length > 1;
+  const movementMode = moveOpen && movementAvailable;
   const movementDrag = useRef<{ id: string; pointerId: number; x: number; y: number; moved: boolean } | null>(null);
   const suppressMoveClick = useRef(false);
+  useEffect(() => {
+    if (movementAvailable || !moveOpen) return;
+    setMoveOpen(false);
+    movementDrag.current = null;
+    setDraggingId(undefined);
+    setDropId(undefined);
+  }, [movementAvailable, moveOpen]);
   const startNodePress = (event: ReactPointerEvent<HTMLButtonElement>, id: string) => {
     cancelLongPress();
+    if (!event.isPrimary) return;
     suppressMoveClick.current = false;
     // Native touch dragging must not compete with the long-press menu.
     event.currentTarget.draggable = event.pointerType !== 'touch' && !disabled && !movementMode && id !== diagram.root;
     if (movementMode) startMovement(event, id);
     else if (event.pointerType !== 'touch') setSelected(id);
-    if (disabled || event.pointerType !== 'touch' || !event.isPrimary) return;
+    if (disabled || event.pointerType !== 'touch') return;
     const element = event.currentTarget;
     longPress.current = { pointerId: event.pointerId, x: event.clientX, y: event.clientY, timer: setTimeout(() => {
       longPress.current = null;
@@ -650,19 +710,10 @@ export function TreeDiagram({ locale, profileId, initialQuery = '', disabled = f
     moveMovement(event);
   };
   const endNodePress = (event: ReactPointerEvent<HTMLButtonElement>) => { cancelLongPress(); endMovement(event); };
-  const selectedHasIndex = diagram.nodes.some(node => node.id === selectedId && labelIndex(node.label) !== undefined);
-  const canLinkMove = (fromId: string, toId: string) => {
-    if (toId !== diagram.root && !parents.has(toId)) return false;
-    for (let id: string | undefined = toId; id; id = parents.get(id)?.id) {
-      if (id === fromId) return false;
-    }
-    return true;
-  };
-  const linkMove = (fromId: string, partnerId: string) => {
-    if (!canLinkMove(fromId, partnerId)) return;
+  const landingSites = useMemo(() => movementMode ? movementTargets(diagram, selectedId) : undefined, [diagram, selectedId, movementMode]);
+  const moveTo = (id: string, target: string) => {
     try {
-      const next = linkMovement(diagram, fromId, partnerId);
-      pushHistory(); edited(); setDiagram(next); setSelected(fromId); setNotice(''); setProblem('');
+      applyNodeEdit(moveConstituent(diagram, id, target), id);
     } catch (error) { setProblem(error instanceof Error && error.message === 'TREE_MOVE_INDEX' ? t.moveIndexFull : t.tooBig); }
   };
   const movementTarget = (event: ReactPointerEvent<HTMLButtonElement>) => {
@@ -670,75 +721,51 @@ export function TreeDiagram({ locale, profileId, initialQuery = '', disabled = f
     return target && scrollRef.current?.contains(target) ? target.dataset.treeNode : undefined;
   };
   const startMovement = (event: ReactPointerEvent<HTMLButtonElement>, id: string) => {
-    if (!movementMode || event.button !== 0) return;
-    event.stopPropagation();
+    if (event.button !== 0) return;
     setSelected(id);
-    suppressMoveClick.current = false;
     movementDrag.current = { id, pointerId: event.pointerId, x: event.clientX, y: event.clientY, moved: false };
     event.currentTarget.setPointerCapture(event.pointerId);
   };
   const moveMovement = (event: ReactPointerEvent<HTMLButtonElement>) => {
     const drag = movementDrag.current;
     if (!movementMode || !drag || drag.pointerId !== event.pointerId) return;
-    event.stopPropagation();
     if (!drag.moved && Math.hypot(event.clientX - drag.x, event.clientY - drag.y) < 4) return;
     drag.moved = true;
     setDraggingId(drag.id);
     const target = movementTarget(event);
-    setDropId(target && canLinkMove(drag.id, target) ? target : undefined);
+    setDropId(target && landingSites?.has(target) ? target : undefined);
   };
   const endMovement = (event: ReactPointerEvent<HTMLButtonElement>) => {
     const drag = movementDrag.current;
     if (!drag || drag.pointerId !== event.pointerId) return;
-    event.stopPropagation();
     movementDrag.current = null;
     suppressMoveClick.current = drag.moved;
     finishDrag();
     if (event.type === 'pointerup' && movementMode && drag.moved) {
       const target = movementTarget(event);
-      if (target) linkMove(drag.id, target);
+      if (target) moveTo(drag.id, target);
     }
   };
   const clearMove = (id: string) => {
     try {
-      const next = unlinkMovement(diagram, id);
-      if (next === diagram) return;
-      pushHistory(); edited(); setDiagram(next); setNotice(''); setProblem('');
-    } catch { setProblem(t.tooBig); }
+      const result = cancelMovement(diagram, id);
+      if (result.selected !== id && scrollRef.current?.contains(document.activeElement)) returnToNode.current = true;
+      applyNodeEdit(result.diagram, result.selected);
+    } catch (error) { setProblem(error instanceof Error && error.message === 'TREE_CHOOSE_TRACE' ? t.chooseTrace : t.tooBig); }
   };
-  const createChild = (id: string) => { try { const next = addChild(diagram, id); grow(next, next.nodes.at(-1)!.id); } catch { setProblem(t.tooBig); } };
-  const createSibling = (id: string) => { try { const next = addSibling(diagram, id); grow(next, next.nodes.at(-1)!.id); } catch { setProblem(t.tooBig); } };
-  const shiftNode = (id: string, direction: -1 | 1) => {
-    const next = moveNode(diagram, id, direction);
-    if (next === diagram) return;
-    pushHistory();
-    edited();
-    setDiagram(next);
-    setSelected(id);
-    setNotice('');
-  };
+  const createChild = (id: string) => { try { grow(addChild(diagram, id)); } catch { setProblem(t.tooBig); } };
+  const createSibling = (id: string) => { try { grow(addSibling(diagram, id)); } catch { setProblem(t.tooBig); } };
+  const shiftNode = (id: string, direction: -1 | 1) => applyNodeEdit(moveNode(diagram, id, direction), id);
   const deleteNode = (id: string) => {
-    const next = removeNode(diagram, id);
-    if (next === diagram) return;
-    pushHistory();
-    edited();
-    const parentNode = parents.get(id);
-    setDiagram(next);
-    if (parentNode) setSelected(parentNode.id);
-    setNotice('');
+    const parent = parents.get(id);
+    if (parent) applyNodeEdit(removeNode(diagram, id), parent.id);
   };
   const dropNode = (fromId: string | undefined, toId: string) => {
     if (!fromId) return;
     const siblings = parents.get(fromId)?.id === parents.get(toId)?.id;
     try {
       const next = siblings ? reorderTo(diagram, fromId, toId) : reparentNode(diagram, fromId, toId);
-      if (next === diagram) return;
-      pushHistory();
-      edited();
-      setDiagram(next);
-      setSelected(fromId);
-      setNotice('');
-      setProblem('');
+      applyNodeEdit(next, fromId);
     }
     catch { setProblem(t.tooBig); }
   };
@@ -798,14 +825,12 @@ export function TreeDiagram({ locale, profileId, initialQuery = '', disabled = f
     if (written) { apply(); return; }
     void parser.parse(text, request.signal, nextForm).then(async model => {
       if (request.signal.aborted) return;
-      if (model && nextForm !== 'constituency') { apply(undefined, model); return; }
-      const pos = await loadWordNetPos(text.split(/\s+/u)).catch(() => undefined);
+      if (model) { apply(undefined, model); return; }
+      const dictionaryAvailable = navigator.onLine || await offlineGroupReady('dictionary').catch(() => false);
       if (request.signal.aborted) return;
-      if (!model) { apply(pos); return; }
-      let prior: Diagram | undefined;
-      try { prior = drawTree(text, nextForm, pos); } catch { /* The model may succeed where the rules fail. */ }
-      // Retain the rule-based tree when it has movement traces.
-      apply(undefined, prior?.nodes.some(node => isTraceLabel(node.label)) ? prior : model);
+      const pos = dictionaryAvailable ? await loadWordNetPos(text.split(/\s+/u)).catch(() => undefined) : undefined;
+      if (request.signal.aborted) return;
+      apply(pos);
     });
   };
   const chooseForm = (value: string) => {
@@ -880,31 +905,45 @@ export function TreeDiagram({ locale, profileId, initialQuery = '', disabled = f
   const beginEdit = (id: string, label: string) => {
     if (disabled) return;
     editOrigin.current = label;
-    cancelEdit.current = false;
+    inlineHistory.current = { past: [...past.current], future: [...future.current] };
+    labelUndo.current = undefined;
     setNodeMenu(undefined);
     setSelected(id);
     setDraft(label);
     setEditingId(id);
   };
   const finishEdit = () => {
-    if (cancelEdit.current) { cancelEdit.current = false; setEditingId(undefined); return; }
+    inlineHistory.current = null;
     labelUndo.current = undefined;
-    setDraft(diagram.nodes.find(node => node.id === editingId)?.label ?? draft);
+    setDraft(diagram.nodes.find(node => node.id === selectedId)?.label ?? draft);
     setEditingId(undefined);
   };
   const cancelNodeEdit = () => {
     const origin = editOrigin.current;
-    cancelEdit.current = true;
-    if (labelUndo.current === editingId && past.current.length) { past.current.pop(); labelUndo.current = undefined; markHistory(); }
-    if (editingId && labelAllowed(origin)) { try { setDiagram(renameNode(diagram, editingId, origin)); } catch { /* Keep the current label if restoration is rejected. */ } }
+    if (inlineHistory.current) {
+      past.current = inlineHistory.current.past;
+      future.current = inlineHistory.current.future;
+      inlineHistory.current = null;
+      labelUndo.current = undefined;
+      markHistory();
+    }
+    if (editingId) setDiagram(renameNode(diagram, editingId, origin));
+    returnToNode.current = true;
     setDraft(origin);
     setEditingId(undefined);
   };
+  useLayoutEffect(() => {
+    const before = focusBeforeEdit.current;
+    focusBeforeEdit.current = null;
+    const active = document.activeElement;
+    const lostFocus = before && (active === document.body || active === before) && (!before.isConnected || before.matches(':disabled'));
+    if (editingId || (!returnToNode.current && !lostFocus)) return;
+    returnToNode.current = false;
+    scrollRef.current?.querySelector<HTMLElement>('[role="treeitem"][aria-selected=true]')?.focus({ preventScroll: true });
+  }, [diagram, editingId, selectedId]);
   useEffect(() => { if (naming) { nameCancel.current?.setAttribute('autofocus', ''); showModal(nameDialog.current); } }, [naming]);
   useEffect(() => { if (!formatsOpen || (document.activeElement === suffixRef.current && !formatFromKeys.current)) return; formatFromKeys.current = false; formatMenu.current?.querySelector<HTMLButtonElement>('[aria-selected=true]')?.focus({ preventScroll: true }); }, [formatsOpen]);
-  // The default name is the drawn sentence with hyphens between words. It comes from the drawing,
-  // so an edited label is reflected; the typed sentence fills in when the drawing cannot name
-  // itself, as with bare phrase structure (a head word is the node, not a leaf) or a blank board.
+  // Prefer edited labels, then fall back to the source sentence.
   const defaultName = () => {
     const drawn = treeFileName(diagram);
     return drawn === 'syntax-tree' ? sentenceFileName(source) ?? drawn : drawn;
@@ -927,12 +966,7 @@ export function TreeDiagram({ locale, profileId, initialQuery = '', disabled = f
     context.lineWidth = 1.5;
     for (const edge of layout.edges) {
       context.beginPath();
-      if (edge.movement) {
-        for (const stroke of movementStrokes(edge)) stroke.forEach((point, index) => {
-          if (index) context.lineTo(point.x, point.y);
-          else context.moveTo(point.x, point.y);
-        });
-      } else if (edge.bend) {
+      if (edge.bend) {
         const cx = (edge.x1 + edge.x2) / 2, cy = Math.min(edge.y1, edge.y2) - edge.bend;
         context.moveTo(edge.x1, edge.y1);
         context.quadraticCurveTo(cx, cy, edge.x2, edge.y2);
@@ -948,7 +982,7 @@ export function TreeDiagram({ locale, profileId, initialQuery = '', disabled = f
       const { x, y } = treeEdgeLabelPoint(edge);
       context.fillText(edge.label, x, y);
     }
-    for (const edge of layout.edges) if (edge.arrow || edge.movement) {
+    for (const edge of layout.edges) if (edge.arrow) {
       const [tip, left, right] = treeArrowPoints(edge);
       context.beginPath();
       context.moveTo(tip.x, tip.y);
@@ -966,16 +1000,22 @@ export function TreeDiagram({ locale, profileId, initialQuery = '', disabled = f
     canvas.toBlob(resolve, type, quality);
   });
   const confirmName = async () => {
-    if (!naming) return;
+    const dialog = nameDialog.current;
+    if (!naming || !dialog?.open || dialog.dataset.closing || dialog.getAttribute('aria-busy') === 'true') return;
     const filename = acceptedName(exportName, fallback);
     if (!filename) { setExportError(backupLabels[locale].invalidName); return; }
+    dialog.setAttribute('aria-busy', 'true');
+    const stillOpen = () => dialog.open && dialog.isConnected && !dialog.dataset.closing;
     try {
       if (naming === 'save') await recordTree(profileId, filename, diagram);
-      else await saveExport(filename, format);
-      closeModal(nameDialog.current, () => { setNaming(undefined); setNotice(naming === 'save' ? t.saved : ''); setProblem(''); (naming === 'export' ? exportButton : saveButton).current?.focus(); });
-    } catch { setExportError(naming === 'save' ? historyCopy[locale].saveFailed : t.exportFailed); }
+      else await saveExport(filename, format, stillOpen);
+      if (!stillOpen()) return;
+      closeModal(dialog, () => { setNaming(undefined); setNotice(naming === 'save' ? t.saved : ''); setProblem(''); (naming === 'export' ? exportButton : saveButton).current?.focus(); });
+    } catch {
+      if (stillOpen()) setExportError(naming === 'save' ? historyCopy[locale].saveFailed : t.exportFailed);
+    } finally { dialog.removeAttribute('aria-busy'); }
   };
-  async function saveExport(filename: string, selectedFormat: ExportFormat) {
+  async function saveExport(filename: string, selectedFormat: ExportFormat, stillOpen: () => boolean) {
     const extension = exportExtension[selectedFormat];
     if (selectedFormat === 'svg') { saveFile(new Blob([treeSvg(layout, themeColors())], { type: 'image/svg+xml' }), `${filename}.${extension}`); return; }
     if (selectedFormat === 'pdf') {
@@ -984,27 +1024,131 @@ export function TreeDiagram({ locale, profileId, initialQuery = '', disabled = f
     }
     const type = selectedFormat === 'jpeg' ? 'image/jpeg' : selectedFormat === 'webp' ? 'image/webp' : 'image/png';
     const blob = await rasterBlob(selectedFormat === 'jpeg' ? '#fff' : undefined, type, selectedFormat === 'jpeg' ? 0.92 : undefined);
+    if (!stillOpen()) return;
     if (blob?.type !== type) throw new Error('TREE_EXPORT');
     saveFile(blob, `${filename}.${extension}`);
   }
 
   const showGeneratedReference = generated && !blankNow;
   const incompleteDerivation = showGeneratedReference && form === 'ccg' && diagram.nodes.some(node => node.label === '?');
-  return <section className="reference-page tree-page" onKeyDown={event => { if (event.key === 'Escape' && movementMode && !event.defaultPrevented && !event.nativeEvent.isComposing) { event.preventDefault(); setMoveOpen(false); movementDrag.current = null; finishDrag(); } }}><h1>{t.title}</h1>
+  const canvasStyle = frame.measured
+    ? { left: frame.left + baseX + panShift, top: frame.top + baseY, width: contentWidth, height: contentHeight }
+    : { '--tree-width': `${layout.width}px`, '--tree-height': `${layout.height}px` } as CSSProperties;
+  const nodeActions = (id: string) => {
+    const indexed = diagram.nodes.some(node => node.id === id && labelIndex(node.label) !== undefined);
+    return {
+      addChild: { key: '1', label: t.addChild, run: () => createChild(id) },
+      addSibling: { key: '2', label: t.addSibling, disabled: !parents.has(id), run: () => createSibling(id) },
+      left: { key: '3', label: t.moveLeft, disabled: !canShift(id, -1), run: () => shiftNode(id, -1) },
+      right: { key: '4', label: t.moveRight, disabled: !canShift(id, 1), run: () => shiftNode(id, 1) },
+      movement: { key: '5', label: t.move, disabled: diagram.nodes.length < 2, checked: movementMode, run: toggleMovement },
+      unlink: { key: '6', label: t.moveClear, disabled: !indexed, hidden: !indexed, run: () => clearMove(id) },
+      remove: { key: '7', label: t.remove, disabled: id === diagram.root, run: () => deleteNode(id) },
+    };
+  };
+  const actions = nodeActions(selectedId);
+  const menuNode = nodeMenu && diagram.nodes.find(node => node.id === nodeMenu.id);
+  const menuActions = nodeMenu && nodeMenu.id !== selectedId ? nodeActions(nodeMenu.id) : actions;
+  const runNodeAction = (action: NodeAction) => {
+    if (action.disabled || disabled) return;
+    const focus = action.key === '7' ? scrollRef.current : nodeMenu?.invoker;
+    focus?.focus({ preventScroll: true });
+    closeNodeMenu();
+    action.run();
+  };
+  const renderNodeButton = (action: NodeAction) => !action.hidden && (
+    <button className={action.checked ? 'primary' : 'button'} type="button" disabled={disabled || action.disabled} aria-pressed={action.checked} aria-keyshortcuts={action.key} onClick={action.run}>{action.label}</button>
+  );
+  const openShortcuts = (invoker: HTMLElement) => {
+    shortcutsInvoker.current = invoker;
+    closeNodeMenu();
+    setShortcutsOpen(true);
+  };
+  const onEditorKeyDown = (event: KeyboardEvent<HTMLElement>) => {
+    if (event.defaultPrevented || isImeKey(event.nativeEvent)) return;
+    if (!(event.target instanceof HTMLElement)) return;
+    const target = event.target;
+    const modified = event.altKey || event.ctrlKey || event.metaKey || event.shiftKey;
+    if (shortcutsOpen) {
+      if (event.key === 'Escape' || (event.key === '8' && !event.repeat && !modified)) {
+        event.preventDefault();
+        closeShortcuts();
+      }
+      return;
+    }
+    if (disabled || naming || target.closest('[role="listbox"]')) return;
+    const typing = target.isContentEditable || !!target.closest('input, textarea, select, [role="textbox"]');
+    if ((event.metaKey || event.ctrlKey) && !event.altKey && /^[zy]$/i.test(event.key)) {
+      if (typing && target !== labelRef.current && !target.classList.contains('tree-node-edit')) return;
+      event.preventDefault();
+      closeNodeMenu();
+      if (event.shiftKey || event.key.toLowerCase() === 'y') redo();
+      else undo();
+      return;
+    }
+    if (typing || editingId) return;
+    if (event.key === 'Escape' && movementMode) {
+      event.preventDefault();
+      toggleMovement();
+      return;
+    }
+    if (!/^[0-9]$/.test(event.key) || event.repeat || modified) return;
+    if (event.key === '9' || event.key === '0') {
+      const reversing = event.key === '9';
+      if (!(reversing ? past : future).current.length) return;
+      event.preventDefault();
+      nodeMenu?.invoker.focus({ preventScroll: true });
+      closeNodeMenu();
+      if (reversing) undo();
+      else redo();
+      return;
+    }
+    if (event.key === '8') {
+      event.preventDefault();
+      shortcutPress.current = { key: event.code || event.key, at: event.timeStamp };
+      openShortcuts(nodeMenu?.invoker ?? target);
+      return;
+    }
+    const focusedId = movementMode ? undefined : target.closest<HTMLElement>('[data-tree-node]')?.dataset.treeNode;
+    const candidates = focusedId && focusedId !== selectedId ? nodeActions(focusedId) : menuActions;
+    const action: NodeAction | undefined = Object.values(candidates).find(item => item.key === event.key);
+    if (!action || action.disabled) return;
+    event.preventDefault();
+    if (focusedId && action.key === '5') setSelected(focusedId);
+    runNodeAction(action);
+  };
+  const onEditorKeyUp = (event: KeyboardEvent<HTMLElement>) => {
+    const press = shortcutPress.current;
+    if (!press || press.key !== (event.code || event.key)) return;
+    shortcutPress.current = null;
+    if (event.timeStamp - press.at >= shortcutHoldMs) closeShortcuts();
+  };
+  const feedback = <>
     {problem && <p className="error" role="alert">{problem}</p>}
     {autoSaveFailed && <p className="error" role="alert">{t.autoSaveFailed}</p>}
     {notice && <p role="status">{notice}</p>}
+  </>;
+  return <section className="reference-page tree-page" onKeyDown={onEditorKeyDown} onKeyUp={onEditorKeyUp}><h1>{t.title}</h1>
+    {!expanded && feedback}
     <div className="tree-toolbar">
-      <div className="tree-form"><SettingsPicker label={t.form.label} value={form} disabled={disabled} options={treeForms.map(value => ({ value, label: t.form[value] }))} onChange={chooseForm}/><div className="tree-history" dir="ltr"><button type="button" title={t.undo} aria-label={t.undo} disabled={disabled || !past.current.length} onClick={undo}><HistoryIcon direction="undo"/></button><button type="button" title={t.redo} aria-label={t.redo} disabled={disabled || !future.current.length} onClick={redo}><HistoryIcon direction="redo"/></button><button type="button" className="tree-clear" title={t.clear} aria-label={t.clear} disabled={disabled || blankNow} onClick={clearTree}><ClearIcon/></button></div></div>
+      <div className="tree-form">
+        <SettingsPicker label={t.form.label} value={form} disabled={disabled} options={treeForms.map(value => ({ value, label: t.form[value] }))} onChange={chooseForm}/>
+        <div className="tree-history" dir="ltr">
+          <button className="button tree-shortcuts-button" dir="auto" type="button" aria-haspopup="dialog" aria-keyshortcuts="8" onClick={event => openShortcuts(event.currentTarget)}>{t.shortcuts}</button>
+          <button type="button" title={t.undo} aria-label={t.undo} aria-keyshortcuts="9" disabled={disabled || !past.current.length} onClick={undo}><HistoryIcon direction="undo"/></button>
+          <button type="button" title={t.redo} aria-label={t.redo} aria-keyshortcuts="0" disabled={disabled || !future.current.length} onClick={redo}><HistoryIcon direction="redo"/></button>
+          <button type="button" className="tree-clear" title={t.clear} aria-label={t.clear} disabled={disabled || blankNow} onClick={clearTree}><ClearIcon/></button>
+        </div>
+      </div>
       <div className="tree-actions">
-        <button className="button" type="button" disabled={disabled} onClick={() => createChild(selectedId)}>{t.addChild}</button>
-        <button className="button" type="button" disabled={disabled || !parent} onClick={() => createSibling(selectedId)}>{t.addSibling}</button>
-        <button className="button" type="button" disabled={disabled || selectedId === diagram.root} onClick={() => deleteNode(selectedId)}>{t.remove}</button>
+        {renderNodeButton(actions.addChild)}
+        {renderNodeButton(actions.addSibling)}
+        {renderNodeButton(actions.remove)}
         <div className="tree-movement-actions" dir="ltr" role="group" aria-label={t.move}>
-          <button className="button" type="button" disabled={disabled || !canShift(selectedId, -1)} onClick={() => shiftNode(selectedId, -1)}>{t.moveLeft}</button>
-          <button className="button" type="button" disabled={disabled || !canShift(selectedId, 1)} onClick={() => shiftNode(selectedId, 1)}>{t.moveRight}</button>
-          <button className={movementMode ? 'primary' : 'button'} type="button" disabled={disabled || diagram.nodes.length < 2} aria-pressed={movementMode} onClick={toggleMovement}>{t.move}</button>
-          {selectedHasIndex && <button className="button" type="button" disabled={disabled} onClick={() => clearMove(selectedId)}>{t.moveClear}</button>}
+          {renderNodeButton(actions.left)}
+          {renderNodeButton(actions.right)}
+          {renderNodeButton(actions.movement)}
+          {renderNodeButton(actions.unlink)}
         </div>
       </div>
     </div>
@@ -1015,27 +1159,50 @@ export function TreeDiagram({ locale, profileId, initialQuery = '', disabled = f
       <button type="button" aria-label={t.zoom.in} title={t.zoom.in} disabled={scale >= 4} onClick={() => zoomAtCentre(1.25)}><ZoomIcon direction="in"/></button>
       <button ref={fullscreenButton} type="button" className="tree-zoom-fullscreen" aria-label={expanded ? t.zoom.exitFullscreen : t.zoom.fullscreen} title={expanded ? t.zoom.exitFullscreen : t.zoom.fullscreen} aria-pressed={expanded} onClick={() => setFullscreen(!expanded)}><FullscreenIcon exit={expanded}/></button>
     </div>
-    <div className="tree-scroll" dir="ltr" ref={scrollRef} data-sideways={sideways ? '' : undefined} tabIndex={0} role="group" aria-label={t.zoom.group} onPointerDownCapture={event => { if (!event.isPrimary) cancelLongPress(); }} onPointerDown={startGesture} onPointerMove={moveGesture} onPointerUp={endGesture} onPointerCancel={endGesture} onKeyDown={onBoardKeyDown}>
-      <div className="tree-canvas" style={{ left: frame.left + baseX + panShift, top: frame.top + baseY, width: contentWidth, height: contentHeight }}>
-        <div className="tree-board" data-movement={movementMode ? '' : undefined} dir="ltr" role="tree" aria-label={t.title} style={{ width: layout.width, height: layout.height, transform: `scale(${scale})`, transformOrigin: 'top left' }}>
-      <svg aria-hidden="true" width={layout.width} height={layout.height} viewBox={`0 0 ${layout.width} ${layout.height}`}>{layout.edges.map((edge, index) => edge.movement ? <path key={index} d={movementPath(edge)} /> : edge.bend ? <path key={index} d={`M ${edge.x1} ${edge.y1} Q ${(edge.x1 + edge.x2) / 2} ${Math.min(edge.y1, edge.y2) - edge.bend} ${edge.x2} ${edge.y2}`} /> : <line key={index} x1={edge.x1} y1={edge.y1} x2={edge.x2} y2={edge.y2} />)}{layout.edges.map((edge, index) => edge.arrow || edge.movement ? <path key={`arrow-${index}`} className="tree-arrow" d={treeArrowPath(edge)} /> : null)}{layout.edges.map((edge, index) => edge.label ? <text key={`rel-${index}`} className="tree-edge-label" {...treeEdgeLabelPoint(edge)}>{edge.label}</text> : null)}</svg>
+    <div className="tree-scroll" dir="ltr" ref={scrollRef} data-sideways={sideways ? '' : undefined} tabIndex={0} role="group" aria-label={t.zoom.group} onPointerDown={startGesture} onPointerMove={moveGesture} onPointerUp={endGesture} onPointerCancel={endGesture} onKeyDown={onBoardKeyDown}>
+      <div className="tree-canvas" data-awaiting-fit={!frame.measured ? '' : undefined} style={canvasStyle}>
+        <div className="tree-board" data-movement={movementMode ? '' : undefined} dir="ltr" role="tree" aria-label={t.title} style={{ width: layout.width, height: layout.height, transform: frame.measured ? `scale(${scale})` : undefined }}>
+      <svg aria-hidden="true" width={layout.width} height={layout.height} viewBox={`0 0 ${layout.width} ${layout.height}`}>{layout.edges.map((edge, index) => edge.bend ? <path key={index} d={`M ${edge.x1} ${edge.y1} Q ${(edge.x1 + edge.x2) / 2} ${Math.min(edge.y1, edge.y2) - edge.bend} ${edge.x2} ${edge.y2}`} /> : <line key={index} x1={edge.x1} y1={edge.y1} x2={edge.x2} y2={edge.y2} />)}{layout.edges.map((edge, index) => edge.arrow ? <path key={`arrow-${index}`} className="tree-arrow" d={treeArrowPath(edge)} /> : null)}{layout.edges.map((edge, index) => edge.label ? <text key={`rel-${index}`} className="tree-edge-label" {...treeEdgeLabelPoint(edge)}>{edge.label}</text> : null)}</svg>
       {layout.nodes.map(node => editingId === node.id
-        ? <SingleLineField key={node.id} className="tree-node tree-node-edit" dir="auto" aria-label={editOrigin.current || node.label} maxLength={200} value={draft} disabled={disabled} style={{ left: node.x, top: node.y, width: Math.max(node.width, 44), height: node.height, paddingBlock: `calc((${node.height}px - 2px - 1lh) / 2)` }} autoFocus onFocus={event => { event.currentTarget.select(); noteSymbolField(event.currentTarget); }} onChange={event => changeLabel(event.target.value)} onBlur={event => { noteSymbolField(event.currentTarget); const toSymbols = event.relatedTarget instanceof Element && !!event.relatedTarget.closest('.tree-symbols'); if (toSymbols) return; finishEdit(); }} onKeyDown={event => { if (event.nativeEvent.isComposing) return; if (event.key === 'Enter') { event.preventDefault(); event.currentTarget.blur(); } if (event.key === 'Escape') { event.preventDefault(); cancelNodeEdit(); } }}/>
-        : <button key={node.id} type="button" className={`tree-node${draggingId === node.id ? ' tree-node-dragging' : ''}${dropId === node.id ? ' tree-node-drop' : ''}`} role="treeitem" aria-selected={node.id === selectedId} aria-label={labelLines(node.label).length > 1 ? labelLines(node.label).join(' ') : undefined} dir="auto" data-tree-node={node.id} draggable={!disabled && !movementMode && node.id !== diagram.root} disabled={disabled} style={{ left: node.x, top: node.y, width: node.width, height: node.height }} onClick={event => { if (suppressMoveClick.current) { suppressMoveClick.current = false; return; } if (movementMode && event.detail === 0 && selectedId !== node.id) linkMove(selectedId, node.id); else setSelected(node.id); }} onPointerDown={event => startNodePress(event, node.id)} onPointerMove={moveNodePress} onPointerUp={endNodePress} onPointerCancel={endNodePress} onLostPointerCapture={endNodePress} onDoubleClick={() => { if (!movementMode) beginEdit(node.id, node.label); }} onContextMenu={event => { event.preventDefault(); openNodeMenu(node.id, event.currentTarget); }} onDragStart={event => startDrag(event, node.id)} onDragEnd={finishDrag} onDragOver={event => { if (!draggingId || !canDropNode(diagram, draggingId, node.id)) return; event.preventDefault(); event.stopPropagation(); event.dataTransfer.dropEffect = 'move'; setDropId(current => current === node.id ? current : node.id); }} onDragLeave={event => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDropId(current => current === node.id ? undefined : current); }} onDrop={event => { event.preventDefault(); event.stopPropagation(); const fromId = draggingId; const toId = dropId && diagram.nodes.some(item => item.children.includes(fromId ?? '') && item.children.includes(dropId)) ? dropId : node.id; finishDrag(); dropNode(fromId, toId); }}>{labelLines(node.label).map((line, index) => <span key={index}>{line}</span>)}</button>)}
+        ? <SingleLineField key={node.id} className="tree-node tree-node-edit" dir="auto" aria-label={editOrigin.current || node.label} maxLength={200} value={draft} disabled={disabled} style={{ left: node.x, top: node.y, width: Math.max(node.width, 44), height: node.height, paddingBlock: `calc((${node.height}px - 2px - 1lh) / 2)` }} autoFocus onFocus={event => { event.currentTarget.select(); noteSymbolField(event.currentTarget); }} onChange={event => changeLabel(event.target.value)} onBlur={event => { noteSymbolField(event.currentTarget); const toSymbols = event.relatedTarget instanceof Element && !!event.relatedTarget.closest('.tree-symbols'); if (toSymbols) return; finishEdit(); }} onKeyDown={event => { if (event.key === 'Enter') { event.preventDefault(); returnToNode.current = true; event.currentTarget.blur(); } if (event.key === 'Escape') { event.preventDefault(); cancelNodeEdit(); } }}/>
+        : <button key={node.id} type="button" className={`tree-node${draggingId === node.id ? ' tree-node-dragging' : ''}${dropId === node.id ? ' tree-node-drop' : ''}`} role="treeitem" aria-selected={node.id === selectedId} aria-label={labelLines(node.label).join(' ')} dir="auto" data-tree-node={node.id} draggable={!disabled && !movementMode && node.id !== diagram.root} disabled={disabled} style={{ left: node.x, top: node.y, width: node.width, height: node.height }} onClick={event => { if (suppressMoveClick.current) { suppressMoveClick.current = false; return; } if (movementMode && event.detail === 0 && selectedId !== diagram.root && selectedId !== node.id) moveTo(selectedId, node.id); else setSelected(node.id); }} onKeyDown={event => {
+          if (isImeKey(event.nativeEvent)) return;
+          if (event.key === 'ContextMenu' || (event.shiftKey && event.key === 'F10')) {
+            event.preventDefault();
+            openNodeMenu(node.id, event.currentTarget);
+          } else if (!movementMode && event.key === 'Enter' && selectedId === node.id) {
+            event.preventDefault();
+            beginEdit(node.id, node.label);
+          } else if (movementMode && event.key === ' ') {
+            event.preventDefault();
+            setSelected(node.id);
+          }
+        }} onPointerDown={event => startNodePress(event, node.id)} onPointerMove={moveNodePress} onPointerUp={endNodePress} onPointerCancel={endNodePress} onLostPointerCapture={endNodePress} onDoubleClick={() => { if (!movementMode) beginEdit(node.id, node.label); }} onContextMenu={event => { event.preventDefault(); openNodeMenu(node.id, event.currentTarget); }} onDragStart={event => startDrag(event, node.id)} onDragEnd={finishDrag} onDragOver={event => { if (!draggingId || !canDropNode(diagram, draggingId, node.id)) return; event.preventDefault(); event.stopPropagation(); event.dataTransfer.dropEffect = 'move'; setDropId(current => current === node.id ? current : node.id); }} onDragLeave={event => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDropId(current => current === node.id ? undefined : current); }} onDrop={event => { event.preventDefault(); event.stopPropagation(); const fromId = draggingId; const toId = dropId && diagram.nodes.some(item => item.children.includes(fromId ?? '') && item.children.includes(dropId)) ? dropId : node.id; finishDrag(); dropNode(fromId, toId); }}><NodeLabel label={node.label} linked={linkedNodes.has(node.id)} /></button>)}
         </div>
       </div>
     </div>
+    {expanded && feedback}
     </div>
-    {nodeMenu && diagram.nodes.some(node => node.id === nodeMenu.id) && createPortal(<NodeMenu menu={nodeMenu} label={diagram.nodes.find(node => node.id === nodeMenu.id)?.label ?? t.title} onClose={closeNodeMenu} items={(() => { const id = nodeMenu.id; return [{ label: t.addChild, run: () => createChild(id) }, { label: t.addSibling, disabled: !diagram.nodes.some(node => node.children.includes(id)), run: () => createSibling(id) }, { label: t.moveLeft, disabled: !canShift(id, -1), run: () => shiftNode(id, -1) }, { label: t.moveRight, disabled: !canShift(id, 1), run: () => shiftNode(id, 1) }, { label: t.move, disabled: disabled || diagram.nodes.length < 2, checked: movementMode, run: toggleMovement }, ...(labelIndex(diagram.nodes.find(node => node.id === id)!.label) !== undefined ? [{ label: t.moveClear, run: () => clearMove(id) }] : []), { label: t.remove, disabled: id === diagram.root, run: () => deleteNode(id) }]; })()}/>, expanded ? frameRef.current ?? document.body : document.body)}
-    <div className="tree-symbols" dir="ltr" role="group" aria-label={t.symbol.group}>{treeSymbols.map(([name, glyph]) => <button key={name} type="button" dir="ltr" disabled={disabled} aria-label={t.symbol[name]} onPointerDown={event => event.preventDefault()} onClick={() => insertSymbol(glyph)}>{glyph}</button>)}</div>
-    <label className="reference-search tree-source"><span className="tree-source-head">{t.source}{showGeneratedReference && <small id="tree-generated-reference" className="tree-generated-note">{t.generatedReference}{incompleteDerivation && <> <span id="tree-generated-note">{t.incomplete}</span></>}</small>}</span><textarea autoComplete="off" id="tree-source" dir="ltr" aria-label={t.source} aria-describedby={showGeneratedReference ? "tree-generated-reference" : undefined} ref={sourceRef} rows={1} value={source} maxLength={200_000} disabled={disabled} onFocus={event => noteSymbolField(event.currentTarget)} onBlur={event => noteSymbolField(event.currentTarget)} onChange={event => { edited(true); setSource(event.target.value); }} onKeyDown={event => { if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); draw(event.currentTarget.value); } }}/></label>
-    <label className="tree-field" htmlFor="tree-label">{t.label}<SingleLineField id="tree-label" dir="auto" ref={labelRef} value={draft} maxLength={200} disabled={disabled} onFocus={event => noteSymbolField(event.currentTarget)} onChange={event => changeLabel(event.target.value)} onBlur={event => { noteSymbolField(event.currentTarget); const toSymbols = event.relatedTarget instanceof Element && !!event.relatedTarget.closest('.tree-symbols'); if (!toSymbols) setDraft(diagram.nodes.find(node => node.id === selectedId)?.label ?? draft); }}/></label>
+    {nodeMenu && menuNode && createPortal(<NodeMenu menu={nodeMenu} label={menuNode.label} onAction={runNodeAction} onClose={closeNodeMenu} items={Object.values(menuActions)}/>, expanded ? frameRef.current ?? document.body : document.body)}
+    <div className="tree-symbols" dir="ltr" role="group" aria-label={t.symbol.group} onBlur={event => {
+      const next = event.relatedTarget;
+      if (editingId && !event.currentTarget.contains(next) && !(next instanceof Element && next.matches('.tree-node-edit'))) finishEdit();
+    }}>{treeSymbols.map(([name, glyph]) => <button key={name} type="button" dir="ltr" disabled={disabled} aria-label={t.symbol[name]} onPointerDown={event => event.preventDefault()} onClick={() => insertSymbol(glyph)}>{glyph}</button>)}</div>
+    <label className="reference-search tree-source"><span className="tree-source-head">{t.source}{showGeneratedReference && <small id="tree-generated-reference" className="tree-generated-note">{t.generatedReference}{incompleteDerivation && <> <span id="tree-generated-note">{t.incomplete}</span></>}</small>}</span><textarea autoComplete="off" id="tree-source" dir="ltr" aria-label={t.source} aria-describedby={showGeneratedReference ? "tree-generated-reference" : undefined} ref={sourceRef} rows={1} value={source} maxLength={200_000} disabled={disabled} onFocus={event => noteSymbolField(event.currentTarget)} onBlur={event => noteSymbolField(event.currentTarget)} onChange={event => { edited(true); setSource(event.target.value); }} onKeyDown={event => { if (event.key === 'Enter' && !event.shiftKey && !isImeKey(event.nativeEvent)) { event.preventDefault(); draw(event.currentTarget.value); } }}/></label>
+    <label className="tree-field" htmlFor="tree-label">{t.label}<SingleLineField id="tree-label" dir="auto" ref={labelRef} value={draft} maxLength={200} disabled={disabled} onFocus={event => noteSymbolField(event.currentTarget)} onChange={event => changeLabel(event.target.value)} onBlur={event => { noteSymbolField(event.currentTarget); const toSymbols = event.relatedTarget instanceof Element && !!event.relatedTarget.closest('.tree-symbols'); if (!toSymbols) { labelUndo.current = undefined; setDraft(diagram.nodes.find(node => node.id === selectedId)?.label ?? draft); } }}/></label>
     <div className="tree-actions tree-save-actions">
       <button className="button" type="button" disabled={disabled} onClick={() => void copyTree()}>{t.copy}</button>
       <button className="button" type="button" ref={saveButton} disabled={disabled} onClick={() => openName('save')}>{t.save}</button>
       <button className="button" type="button" ref={exportButton} disabled={disabled} onClick={() => openName('export')}>{t.export}</button>
     </div>
-    {naming && createPortal(<dialog ref={nameDialog} className="offline-remove-dialog backup-export-dialog" aria-labelledby="tree-export-title" onCancel={event => { event.preventDefault(); if (formatsOpen) { setFormatsOpen(false); suffixRef.current?.focus({ preventScroll: true }); return; } closeName(); }} onClick={event => { if (event.target === event.currentTarget) closeName(); }}>
+    {shortcutsOpen && createPortal(<dialog ref={shortcutsDialog} className="offline-remove-dialog tree-shortcuts-dialog" aria-labelledby="tree-shortcuts-title" onCancel={event => { event.preventDefault(); closeShortcuts(); }} onClick={event => { if (isBackdropClick(event)) closeShortcuts(); }}>
+      <div className="tree-shortcuts-heading">
+        <h2 id="tree-shortcuts-title">{t.shortcuts}</h2>
+        <button className="button" type="button" onClick={closeShortcuts}>{t.closeShortcuts}</button>
+      </div>
+      <dl tabIndex={0} aria-labelledby="tree-shortcuts-title">{[...Object.values(actions), { key: '8', label: t.shortcuts }, { key: '9', label: t.undo }, { key: '0', label: t.redo }].map(item => <div key={item.key}><dt><kbd>{item.key}</kbd></dt><dd>{item.label}</dd></div>)}</dl>
+    </dialog>, document.body)}
+    {naming && createPortal(<dialog ref={nameDialog} className="offline-remove-dialog backup-export-dialog" aria-labelledby="tree-export-title" onCancel={event => { event.preventDefault(); if (formatsOpen) { setFormatsOpen(false); suffixRef.current?.focus({ preventScroll: true }); return; } closeName(); }} onClick={event => { if (isBackdropClick(event)) closeName(); }}>
       <form autoComplete="off" onSubmit={event => { event.preventDefault(); void confirmName(); }} onClick={event => { if (event.target instanceof Element && event.target.closest('.tree-format-suffix, .tree-format-menu')) return; setFormatsOpen(false); }}>
         <h2 id="tree-export-title">{naming === 'save' ? t.save : t.export}</h2>
         <label className="backup-export-label" htmlFor="tree-export-name">{backupLabels[locale].fileName}</label>

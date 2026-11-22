@@ -111,7 +111,7 @@ Ouvrez les [Favoris](https://lingfern.com/library/saved) depuis le dictionnaire.
 
 Saisissez une phrase, un arbre entre parenthèses, un plan indenté ou une notation de dépendances. Appuyez sur **Entrée** pour dessiner ou sur **Maj+Entrée** pour insérer une ligne. Vous pouvez aussi coller une dérivation CCGbank AUTO pour en conserver les catégories et les branches.
 
-Activez **Déplacement** pour relier des nœuds par coindexation ; cliquez à nouveau ou appuyez sur Échap pour quitter ce mode. Le clic droit ou l’appui long ouvre le menu.
+Activez **Déplacement** et faites glisser le constituant sur son nouveau nœud parent. Chaque étape laisse une trace portant le même indice. Dans un arbre de dépendances, la tête change et les mots gardent leur ordre. Échap quitte ce mode. Un clic droit ou un appui long ouvre le menu du nœud.
 
 Un brouillon local par profil est automatiquement enregistré et restauré, mais exclu des sauvegardes et de la synchronisation. **Enregistrer** crée un instantané nommé distinct dans l’historique.
 

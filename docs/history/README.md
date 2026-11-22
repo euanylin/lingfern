@@ -6,16 +6,16 @@ These dated records retain architecture and product decisions, source/teaching/l
 
 Current entry points: [requirements](../../AGENTS.md), [workflow](../../AGENT_WORKFLOW.md), [handoff](../../DEVELOPMENT_HANDOFF.md), [implementation](../../IMPLEMENTATION_STATUS.md), [issues](../../Issues.md). Current specifications own the implemented design; intermediate visual adjustments and completed preparation checklists are not maintained as separate histories.
 
-Historical `backup/<timestamp>` references identify original verification checkpoints. The maintainer authorized clearing historical recovery points on 2026-11-02; those references do not promise a currently restorable snapshot. Old private materialisation paths may also have been retired. A dated test receipt remains evidence of its original input and scope, not proof that every referenced payload still exists. Project snapshots never included browser data, credentials, private verification evidence or production services.
+Historical `backup/<timestamp>` references identify original verification checkpoints. Consult the current manifests before attempting recovery. Old private materialisation paths may also have been retired. A dated test receipt remains evidence of its original input and scope, not proof that every referenced payload still exists. Project snapshots never included browser data, credentials, private verification evidence or production services.
 
 Only this history index is exported to GitHub. Dated filenames below refer to retained local evidence, not public download links.
 
-## Current unpublished tree and appearance work
+## Tree and appearance records
 
-Publication remains paused; [the handoff](../../DEVELOPMENT_HANDOFF.md) owns recorded production and local source state. Current user instructions are in the fourteen READMEs; product behavior is in [the plan](../../Product_Plan.md#931-syntax-tree-reference) and [interface specification](../../Interface_Design.md#syntax-tree-editor). These dated records preserve implementation and verification scope:
+The [handoff](../../DEVELOPMENT_HANDOFF.md) records the accepted deployment and subsequent local changes. Current user instructions are in the fourteen READMEs; product behavior is in [the plan](../../Product_Plan.md#931-syntax-tree-reference) and [interface specification](../../Interface_Design.md#syntax-tree-editor). These dated records preserve implementation and verification scope:
 
-- [Documentation and credits](2026-11-18-documentation-and-credits.md): published and preview feature boundaries, localized usage instructions, upstream attribution and remaining provenance checks.
-- [Arabic layout refinement](2026-11-18-arabic-layout.md) and [tree editor and appearance review](2026-11-18-tree-editor-and-appearance-review.md): stable spatial layout, editor input, export and palette recovery.
+- Documentation and credits (`docs/history/2026-11-18-documentation-and-credits.md`): published and preview feature boundaries, localized usage instructions, upstream attribution and remaining provenance checks.
+- Arabic layout refinement (`docs/history/2026-11-18-arabic-layout.md`) and tree editor and appearance review (`docs/history/2026-11-18-tree-editor-and-appearance-review.md`): stable spatial layout, editor input, export and palette recovery.
 - `2026-11-18-tree-parser-cleanup.md`: model adapter review, punctuation round trips, dependency surface checks, Worker cleanup and model-package staging.
 - `2026-11-18-tree-generation-audit.md`: terminology, inverted passives, existential clauses, clausal subjects, nominal modifiers and infinitival `to`, with a paired EWT development comparison.
 - `2026-11-17-tree-theme-audit.md`: parser/form/picker/menu review, comparative-correlative and prepositional-passive repairs, regression scope and remaining analysis limits. Earlier failures in the form/adjunct records are historical, not pending copies of repaired defects.
@@ -24,8 +24,9 @@ Publication remains paused; [the handoff](../../DEVELOPMENT_HANDOFF.md) owns rec
 - `2026-11-17-theme-palettes.md`, `2026-11-17-basic-palette-rebuild.md` and `2026-11-17-tree-picker-review.md`: 33 palettes, independent mode, pre-paint/offline preferences, Default (`basic`) and shared picker behavior. Intermediate palette/swatch/order refinements remain dated receipts, not alternative current designs.
 - `2026-11-16-tree-boundary-polish.md` and `2026-11-17-tree-code-cleanup.md`: historical EWT dev diagnostics and the preceding output-preserving cleanup; no new full EWT accuracy claim.
 
-## Current and earlier releases
+## Release records
 
+- The November 20 release and its predecessor are indexed in the [handoff](../../DEVELOPMENT_HANDOFF.md#current-work-and-publication).
 - **Released 0.1.170:** `2026-11-11-release-0.1.170.md`: 404 first paint/startup recovery, concise titles, localized missing-page metadata and failed-shard cancellation; exact candidate/production resources, predecessor-upgrade/offline preservation and guarded no-CI source synchronization.
 
 - **Released 0.1.169:** local review and publication (`2026-11-10-release-0.1.169.md`): practice/dictionary loading, legacy selection, shared actions and 404, multilingual HTML/hydration and refresh first paint; exact candidate/production resources, synthetic predecessor-update/offline preservation and guarded no-CI source synchronization.

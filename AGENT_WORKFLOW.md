@@ -1,6 +1,6 @@
 # Agent workflow
 
-This is the operational entry point for `/Users/euan/Documents/Lingfern`, updated on 2026-11-02. It indexes existing requirements and tools; it does not grant production permission or change acceptance gates. User-facing replies default to concise Chinese; operational documentation uses English; code comments and docstrings use concise English as required by `AGENTS.md`.
+This guide covers local development and release operations for Lingfern. It indexes existing requirements and tools; it does not grant production permission or change acceptance gates. User-facing replies default to concise Chinese; operational documentation uses English; code comments and docstrings use concise English as required by `AGENTS.md`.
 
 ## 1. Start with the requested scope
 

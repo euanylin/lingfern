@@ -2,6 +2,7 @@ import OAuthProvider, { AuthorizationError, OAuthError, getOAuthApi, type OAuthH
 import { z } from 'zod';
 import { ApiError, boundedBody, digest, privateJson, readSession, requireSession } from './auth';
 import { mcpFetch } from './mcp';
+import { contentLocale, requestLocale } from '../src/shared/locale';
 import { shareIdSchema } from '../src/shared/sharing';
 import { sharingLimit, type SharingEnv } from './sharing';
 import { publicTeachingCatalogue } from './catalogue';
@@ -18,8 +19,7 @@ const labels = {
   en: { title: 'Authorize an assistant', allow: 'Allow', deny: 'Deny', client: 'Client', destination: 'Return address', identity: 'Account', warning: 'The client supplies its own name. Continue only if you started this connection.', contexts: 'Read contexts you explicitly share with this client', materials: 'Search public learning materials', refresh: 'Keep connected (up to 30 days)', local: 'Authorization returns to an app on this computer.', limitation: 'Revocation stops later reads; it cannot recall copies already received by the assistant.', login: 'Sign in with GitHub to continue' },
 };
 function language(request: Request) {
-  const value = request.headers.get('Accept-Language') ?? '';
-  return /^(zh-(?:TW|HK|Hant))/i.test(value) ? 'zh-Hant' : /^zh/i.test(value) ? 'zh-Hans' : 'en';
+  return contentLocale(requestLocale(request.headers.get('Accept-Language')));
 }
 function html(request: Request, content: string, headers = new Headers(), redirectUri?: string) {
   headers.set('Content-Type', 'text/html; charset=utf-8'); headers.set('Cache-Control', 'private, no-store');

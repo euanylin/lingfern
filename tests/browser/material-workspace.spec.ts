@@ -400,16 +400,17 @@ test('mobile reading navigation reveals the selected input inside the sheet with
   await page.setViewportSize({ width: 375, height: 410 });
   await start(page, worksheet);
   await page.locator('.workspace-questions .question-sheet-toggle').click();
+  const field = page.locator('.workspace-question[data-selected=true] :is(input, textarea)').first();
   const visibleInput = async () => {
     const frame = (await page.locator('.workspace-questions .question-sheet-content').boundingBox())!;
-    const input = (await page.locator('.workspace-question[data-selected=true] input').first().boundingBox())!;
+    const input = (await field.boundingBox())!;
     return input.y >= frame.y && input.y + input.height <= frame.y + frame.height;
   };
-  await page.locator('.workspace-question[data-selected=true] input').first().click();
+  await field.click();
   await expect.poll(visibleInput).toBe(true);
   const position = await page.evaluate(() => scrollY);
   await page.locator('.workspace-card button').last().click();
-  const focused = page.locator('.workspace-question[data-selected=true] input').first();
+  const focused = page.locator('.workspace-question[data-selected=true]').getByRole('textbox').first();
   await expect(page.locator('.workspace-question[data-selected=true] h2')).toBeFocused();
   await focused.click(); await expect(focused).toBeFocused();
   await page.screenshot({ path: testInfo.outputPath('selected-input.png') });
@@ -432,7 +433,7 @@ test('choosing an input during sheet expansion keeps the learner focus and draft
   const panel = page.locator('.workspace-questions');
   await panel.locator('.question-sheet-toggle').click();
   await page.locator('.workspace-card button').last().click();
-  const field = page.locator('.workspace-question[data-selected=true] input').first();
+  const field = page.locator('.workspace-question[data-selected=true]').getByRole('textbox').first();
   await field.click(); await expect(field).toBeFocused();
   await panel.locator('.question-close').click();
   await expect.poll(() => panel.evaluate(el => el.getAnimations().some(animation => animation.playState === 'running'))).toBe(false);
@@ -454,7 +455,7 @@ test('opening mobile reading keeps the editor unfocused until the learner choose
   const panel = page.locator('.workspace-questions'), toggle = panel.locator('.question-sheet-toggle');
   await toggle.click();
   await panel.locator('.workspace-card button').last().click();
-  const input = panel.locator('.workspace-question[data-selected=true] input').first();
+  const input = panel.locator('.workspace-question[data-selected=true]').getByRole('textbox').first();
   await input.click(); await expect(input).toBeFocused();
   await input.fill('retained-without-opening-keyboard');
   await panel.locator('.question-close').click();
@@ -510,7 +511,7 @@ for (const width of [1440, 375]) test(`cross-material focus waits for the parent
   await expect(panel).toBeVisible();
   if (width < 1200) await toggle.click();
   await panel.locator('.workspace-card button').last().click();
-  const input = panel.locator('.workspace-question[data-selected=true] input').first();
+  const input = panel.locator('.workspace-question[data-selected=true]').getByRole('textbox').first();
   await input.click(); await expect(input).toBeFocused();
   await input.fill('retained-after-deferred-material');
   await expect.poll(() => page.evaluate(async () => {
@@ -521,9 +522,10 @@ for (const width of [1440, 375]) test(`cross-material focus waits for the parent
     await panel.locator('.workspace-card button').first().click();
     await page.keyboard.press('Escape');
     await expect(panel).toHaveAttribute('data-open', 'false');
-    await expect(input).toHaveCount(1);
+    const firstChoice = panel.locator('.workspace-question[data-selected=true]').getByRole('radio', { includeHidden: true }).first();
+    await expect(firstChoice).toHaveCount(1);
     await expect(toggle).toBeFocused();
-    await expect(input).not.toBeFocused();
+    await expect(firstChoice).not.toBeFocused();
     await toggle.click();
     await expect(panel.locator('.workspace-question[data-selected=true] h2')).toBeFocused();
   }
@@ -541,7 +543,7 @@ for (const raw of [worksheet, listening]) test(`responsive learning controls sta
     if (raw.skill === 'reading') {
       if (width < 1200 && await panel.getAttribute('data-open') === 'false') await panel.locator('.question-sheet-toggle').click();
       await panel.locator('.workspace-card button').last().click();
-      const input = panel.locator('.workspace-question[data-selected=true] input').first();
+      const input = panel.locator('.workspace-question[data-selected=true]').getByRole('textbox').first();
       await input.click(); await expect(input).toBeFocused();
       await expect.poll(async () => {
         const box = (await input.boundingBox())!, frame = (await panel.locator('.question-sheet-content').boundingBox())!;
@@ -620,7 +622,7 @@ test('touch interaction and scrolling blur the mobile sheet backdrop while editi
   await prompt.dispatchEvent('pointercancel', { pointerId: 7, pointerType: 'touch', bubbles: true });
   await expect(scrim).toHaveAttribute('data-blur', 'false');
   await panel.locator('.workspace-card button').last().click();
-  const input = panel.locator('.workspace-question[data-selected=true] input').first();
+  const input = panel.locator('.workspace-question[data-selected=true]').getByRole('textbox').first();
   await input.fill('editing-keeps-the-material-clear');
   await expect(scrim).toHaveAttribute('data-blur', 'false');
   await input.dispatchEvent('pointerdown', { pointerId: 8, pointerType: 'touch', bubbles: true });
@@ -672,7 +674,7 @@ test('stable mobile sheet still clears the software keyboard and restores its or
   const panel = page.locator('.workspace-questions');
   await panel.locator('.question-sheet-toggle').click();
   await panel.locator('.workspace-card button').last().click();
-  const input = panel.locator('.workspace-question[data-selected=true] input').first();
+  const input = panel.locator('.workspace-question[data-selected=true]').getByRole('textbox').first();
   await input.click(); await expect(input).toBeFocused();
   const geometry = await panel.evaluate(element => {
     const viewport = window.visualViewport!;

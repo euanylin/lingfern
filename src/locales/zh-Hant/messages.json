@@ -216,6 +216,8 @@
     "index": "依首字母瀏覽"
   },
   "treeDiagram": {
+    "shortcuts": "快捷鍵",
+    "closeShortcuts": "關閉",
     "title": "句法樹",
     "generatedReference": "自動生成，僅供參考。",
     "incomplete": "推導未完成：? 表示無法組合。",
@@ -229,6 +231,7 @@
     "moveRight": "右移",
     "autoSaveFailed": "自動儲存失敗，請檢查可用儲存空間並手動儲存。",
     "move": "移位",
+    "chooseTrace": "這條鏈有多個語跡。請選取要返回的語跡，再按「取消移位」。",
     "moveIndexFull": "99 個移位編號均已使用。請先取消一組移位，釋出一個編號。",
     "moveClear": "取消移位",
     "undo": "復原",

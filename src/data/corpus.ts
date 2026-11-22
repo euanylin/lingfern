@@ -1,3 +1,4 @@
+import { readResourceBytes } from './resourceBytes';
 import disagreementSynthesisScopes from '../../content/corpus/c2-disagreement-synthesis-scopes.json';
 import faithfulParaphraseScopes from '../../content/corpus/c2-faithful-paraphrase-scopes.json';
 import complexPragmaticsScopes from '../../content/corpus/c2-complex-pragmatics-scopes.json';
@@ -180,55 +181,47 @@ export function mergeReadingRecords(records: Corpus['records']): Corpus['records
   return [...sources.values()];
 }
 
-const loading = new Map<string, Promise<Corpus>>();
-export function loadCorpus(source: 'gutenberg' | 'voa' | 'wikipedia' | 'additional' | 'wikiquote' | 'open-reading' = 'gutenberg', profileId?: string) {
-  if (source === 'wikipedia') return (async () => {
+const loading = new Map<string, { signature: string; request: Promise<Corpus> }>();
+export async function loadCorpus(source: 'gutenberg' | 'voa' | 'wikipedia' | 'additional' | 'wikiquote' | 'open-reading' = 'gutenberg', profileId?: string) {
+  if (source === 'wikipedia') {
     if (!profileId) throw new Error('MISSING_PROFILE');
     const banks = await communityPacks.where('profileId').equals(profileId).filter(pack => pack.state === 'ready' && !!pack.corpus).toArray();
     const records = await reviewedReading(banks.flatMap(pack => corpusSchema.parse(pack.corpus).records).filter(record => record.id.startsWith('wikipedia-')));
     if (!records.length || records.length > 3000) throw new Error('MISSING_CORPUS');
     // shortcut: bounded bank scan; index if measured mobile loading warrants it.
     return { version: 1 as const, records: mergeReadingRecords(records), failures: [] };
-  })();
+  }
+  await loadRuntimeResources();
+  const files = offlineGroups.filter(group => group.id === 'corpus' || group.id === 'corpus-open-reading').flatMap(group => group.files).filter(file => file.path === `/corpus/${source}.json`
+    || file.path.startsWith(`/corpus/${source}-`) && new RegExp(`^/corpus/${source}-[1-9]\\d*\\.json$`).test(file.path))
+    .sort((a, b) => Number(b.path === `/corpus/${source}.json`) - Number(a.path === `/corpus/${source}.json`) || a.path.localeCompare(b.path, 'en', { numeric: true }));
+  if (!files.some(file => file.path === `/corpus/${source}.json`)) { loading.delete(source); throw new Error('MISSING_CORPUS'); }
+  const signature = files.map(file => `${file.path}:${file.bytes}:${file.sha256}`).join('|');
   const existing = loading.get(source);
-  if (existing) return existing;
+  if (existing?.signature === signature) return existing.request;
   const controller = new AbortController();
   const request = (async () => {
-    await loadRuntimeResources();
-    const files = offlineGroups.filter(group => group.id === 'corpus' || group.id === 'corpus-open-reading').flatMap(group => group.files).filter(file => file.path === `/corpus/${source}.json`
-      || file.path.startsWith(`/corpus/${source}-`) && new RegExp(`^/corpus/${source}-[1-9]\\d*\\.json$`).test(file.path))
-      .sort((a, b) => Number(b.path === `/corpus/${source}.json`) - Number(a.path === `/corpus/${source}.json`) || a.path.localeCompare(b.path, 'en', { numeric: true }));
-    if (!files?.some(file => file.path === `/corpus/${source}.json`)) throw new Error('MISSING_CORPUS');
     const banks: Corpus[] = [];
     // Bound parallel shard reads to limit memory while avoiding serial network waits.
     for (let offset = 0; offset < files.length; offset += 2) {
       banks.push(...await Promise.all(files.slice(offset, offset + 2).map(async file => {
         const response = await fetch(file.path, { credentials: 'omit', signal: controller.signal });
         if (!response.ok || !response.body) { await response.body?.cancel().catch(() => {}); throw new Error('MISSING_CORPUS'); }
-        const reader = response.body.getReader(), chunks: Uint8Array[] = [];
-        let length = 0;
-        try {
-          for (;;) {
-            const { value, done } = await reader.read();
-            if (done) break;
-            length += value.length;
-            if (length > file.bytes) throw new Error('CORPUS_INTEGRITY');
-            chunks.push(value);
-          }
-        } finally { await reader.cancel().catch(() => {}); reader.releaseLock(); }
-        const bytes = new Uint8Array(length);
-        let offset = 0;
-        for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.length; }
+        const bytes = await readResourceBytes(response.body, file.bytes, 'CORPUS_INTEGRITY');
         const digest = [...new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))].map(byte => byte.toString(16).padStart(2, '0')).join('');
-        if (length !== file.bytes || digest !== file.sha256) throw new Error('CORPUS_INTEGRITY');
+        if (digest !== file.sha256) throw new Error('CORPUS_INTEGRITY');
         return corpusSchema.parse(JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes)));
       })));
     }
     const records = banks.flatMap(bank => bank.records);
     if (records.length > 3000 || new Set(records.map(record => record.rootId)).size !== records.length) throw new Error('CORPUS_INTEGRITY');
     return { version: 1 as const, records, failures: banks.flatMap(bank => bank.failures) };
-  })().catch(error => { controller.abort(); loading.delete(source); throw error; });
-  loading.set(source, request);
+  })().catch(error => {
+    controller.abort();
+    if (loading.get(source)?.request === request) loading.delete(source);
+    throw error;
+  });
+  loading.set(source, { signature, request });
   return request;
 }
 

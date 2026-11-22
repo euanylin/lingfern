@@ -1,12 +1,10 @@
-// A small Penn Treebank II style chart parser for the syntax-tree tool.
-// Tags and bracket conventions follow the PTB II bracketing guidelines
-// (https://languagelog.ldc.upenn.edu/myl/PennTreebank1995.pdf): flat right-branching
-// base NPs, SBAR for relative and subordinate clauses, modifiers under the lowest VP,
-// and final punctuation inside S. It is a bounded teaching aid, not a statistical parser.
-import { contentHeadIndex, headIndex, isFiniteVerbPhrase, isNominalList, selectsFiniteClause, takesRecipientClause, type RawNode } from './tree-forms';
-import { fallbackAdjectives, fallbackAdverbs, fallbackNouns, fallbackVerbs, fallbackVerbReadings, objectInfinitiveVerbs } from './tree-lexicon';
-import { isTraceLabel, subscript, withIndex } from './tree-movement';
-import { lemmaCandidates, type PosLookup } from './wordnet-pos';
+// Bounded chart parser using Penn Treebank II bracket conventions.
+// https://languagelog.ldc.upenn.edu/myl/PennTreebank1995.pdf
+import { contentHeadIndex, headIndex, isFiniteVerbPhrase, isNominalList, passiveParticiple, selectsFiniteClause, takesRecipientClause, type RawNode } from './tree-forms';
+import { artifactNouns, downParticleVerbs, fallbackLemmas, fallbackAdjectives, fallbackAdverbs, fallbackNouns, fallbackPos, fallbackVerbs, fallbackVerbReadings, objectInfinitiveVerbs } from './tree-lexicon';
+import { isTraceLabel, labelIndex, subscript, withIndex } from './tree-movement';
+import { lemmaCandidates, type PosLookup, type WordNetPos } from './wordnet-pos';
+import { describesMotion, isReportingVerb, selectChartTree, selectsInfinitive, takesDownParticle, type CandidatePreference, type ChartCandidate } from './tree-ranking';
 import { auxiliaryKey } from './tree-auxiliary';
 import { calendarDateHead, calendarMonth } from './tree-dates';
 
@@ -15,7 +13,8 @@ export type Tag = 'CC' | 'CD' | 'DT' | 'EX' | 'IN' | 'JJ' | 'JJR' | 'JJS' | 'MD'
   | 'VBP' | 'VBZ' | 'WDT' | 'WP' | 'WP$' | 'WRB' | '.' | ',' | ':' | 'PUNCT';
 
 const maxWords = 200;
-const titleAbbreviation = /^(?:mr|mrs|ms|dr|prof|sr|jr)\.$/iu;
+const titleAbbreviation = /^(?:mr|mrs|ms|dr|prof|sr|jr|st)\.$/iu;
+const nominalDeterminer = /^(?:a|an|the|my|your|his|our|their)$/iu;
 const writtenAbbreviation = (word: string) => titleAbbreviation.test(word) || /^(?:(?:inc|ltd|co|corp)\.|(?:[a-z]\.){2,})$/iu.test(word);
 
 // Multiword units are merged before tagging, so one token can stand for a fixed phrase. Readable
@@ -28,7 +27,7 @@ const compoundPrepositions = [
   'owing to', 'thanks to', 'compared with', 'compared to', 'contrary to', 'prior to', 'close to', 'next to',
   'ahead of', 'out of', 'in between', 'as for', 'rather than', 'such as', 'as well as',
   'as soon as', 'as long as', 'as far as', 'as if', 'as though', 'even though', 'even if', 'so that', 'in case',
-  'provided that', 'providing that', 'in order that', 'now that', 'in order to', 'if only', 'so as to',
+  'in order not to', 'provided that', 'providing that', 'in order that', 'now that', 'in order to', 'if only', 'so as to',
   'about to', 'going to', 'supposed to', 'due to be', 'set to',
 ];
 const compoundDeterminers = ['a lot of', 'lots of', 'plenty of', 'a great deal of', 'a large number of', 'a couple of', 'a few', 'a little', 'not only', 'a bit of'];
@@ -40,12 +39,18 @@ const compoundAdverbs = ['no longer', 'no sooner', 'at least', 'at most', 'kind 
   'by far', 'than ever', 'than usual', 'than expected', 'for example', 'for instance', 'in fact', 'in general', 'in particular', 'for one thing',
   'above all', 'by the way', 'by contrast', 'in contrast', 'even so', 'in that case', 'after all', 'as a result', 'in addition', 'what is more',
   'that is to say', 'in other words', 'or rather', 'or so', 'if you like', 'or something', 'and things like that', 'on the one hand', 'on the other hand',
-  'as far as I know', 'as previously mentioned', 'if you ask me', 'mind you', 'you know', 'I mean', 'as it were'];
+  'as far as I know', 'as previously mentioned', 'if you ask me', 'mind you', 'you know', 'I mean', 'as it were', 'as such'];
 const compoundVerbs = ["let's", 'let us'];
 const compoundConjunctions = ['but also'];
 const compoundPhrases = [...compoundPrepositions, ...compoundDeterminers, ...compoundPronouns, ...compoundMeasures, ...compoundModals, ...compoundAdverbs, ...compoundVerbs, ...compoundConjunctions]
   .sort((left, right) => right.length - left.length);
 const fixedPhrases = new Set(compoundPhrases);
+// These grammatical markers are analyzed together but have separate UD word nodes.
+export const fixedDependencyMarkers = new Set([
+  'according to', 'because of', 'due to', 'owing to', 'instead of', 'such as', 'as well as',
+  'as if', 'as though', 'rather than', 'more than', 'less than', 'fewer than',
+  'even though', 'even if', 'in spite of', 'prior to', 'apart from', 'as of', 'each other', 'one another',
+]);
 
 const closed: [Tag, string[]][] = [
   ['DT', [...'the a an this that these those some any no every each another either neither such all'.split(' '), ...compoundDeterminers]],
@@ -73,7 +78,7 @@ const closed: [Tag, string[]][] = [
   ['IN', [...'of in on at for with from by about over under into onto after before between without within through during against among around across as than because although though while if unless since until whether like near behind below above toward towards upon per via despite unlike whereas whilst once whenever wherever throughout past beneath underneath alongside beyond besides outside inside opposite amid amidst atop unto plus minus'.split(' '), ...compoundPrepositions]],
 ];
 const nouns = fallbackNouns;
-const irregularPast = 'sat said saw went came became ate ran gave took made knew thought found told felt left kept began brought wrote spoke heard bought stood lost paid met led understood slept drank sold sent built fell broke wore won hit cut put set read got did had was were flew threw caught sang rang drove rode rose grew drew forgot held spent taught'.split(' ');
+const irregularPast = 'sat said saw went came became ate ran gave took made knew thought found told felt left kept began brought wrote spoke heard bought stood lost paid met led understood slept drank sold sent built fell broke wore won hit cut put set read got did had was were flew threw caught sang rang drove rode rose grew drew forgot held spent taught chose froze shook swore tore stole woke sank swam blew bit hid lit slid stuck struck spun hung lay sprang shrank stung swung flung clung wrung laid'.split(' ');
 const verbs = fallbackVerbs;
 const adverbs = fallbackAdverbs;
 const numberWords = new Set('one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty thirty forty fifty sixty seventy eighty ninety hundred thousand million billion'.split(' '));
@@ -97,15 +102,18 @@ const perceptionVerbs = new Set(['see', 'saw', 'seen', 'hear', 'heard', 'watch',
 const doWords = new Set(['do', 'does', 'did']);
 // A past participle has -ed/-en or an irregular form; other be-complements are adjectives.
 const participle = /(?:ed|en)$/u;
+// These base verbs end in the letters ing and take a separate -ing suffix.
+const ingBases = new Set('bring cling ding fling ping ring sing sling spring sting string swing ting wing wring zing'.split(' '));
+const progressiveForm = (word: string) => word.endsWith('ing') && !ingBases.has(word);
 const sameFormVerbs = new Set('come become run set put cut hit read let cost shut split spread burst cast fit quit rid shed hurt bet bid broadcast'.split(' '));
-const irregularParticiples = new Set('given taken written spoken broken chosen driven eaten fallen forgotten gotten hidden known seen shown thrown worn begun drunk sung swum done gone been made said found told held kept left lost paid met led sent built spent brought bought caught taught thought felt heard understood stood sat slept sold got put cut hit set read won run come become'.split(' '));
+const irregularParticiples = new Set('born borne given taken written spoken broken chosen driven eaten fallen forgotten gotten hidden known seen shown thrown worn begun drunk sung swum done gone been made said found told held kept left lost paid met led sent built spent brought bought caught taught thought felt heard understood stood sat slept sold got put cut hit set read won run come become frozen shaken sworn torn stolen woken sunk blown bitten slid stuck struck spun hung lain sprung shrunk stung swung flung clung wrung laid'.split(' '));
 const noPluralVerb = /(?:ss|us|is|ous|as)$/u;
 
 // A plural is a listed irregular, a hyphenated compound whose first part is plural
 // ("mothers-in-law"), or a regular -s form that is not a singular ending in -s.
-const isPlural = (key: string) => irregularPlurals.has(key)
+const isPlural = (key: string) => key !== 'news' && (irregularPlurals.has(key)
   || (/[^su]s$/u.test(key) && !noPluralVerb.test(key))
-  || /^[a-z]{3,}s-/u.test(key);
+  || /^[a-z]{3,}s-/u.test(key));
 const nounNumber = (key: string) => isPlural(key) ? 'NNS' : 'NN';
 
 type Candidate = { tag: Tag; cost: number };
@@ -151,8 +159,9 @@ function contentTags(word: string, index: number, previous: string | undefined, 
   const afterAuxiliary = afterModal || (previous !== undefined && previous.toLowerCase() === 'to' && previousTag === 'TO')
     || (negated && before !== undefined && modalWords.has(before.toLowerCase()))
     || (negated && before !== undefined && before.toLowerCase() === 'to');
-  const afterBe = previous !== undefined && beWords.has(previous.toLowerCase());
-  const afterHave = previous !== undefined && (haveWords.has(previous.toLowerCase()) || previous.toLowerCase() === 'having');
+  const acrossAdverb = negated || previousTag === 'RB';
+  const afterBe = previous !== undefined && beWords.has(previous) || acrossAdverb && before !== undefined && beWords.has(before);
+  const afterHave = previous !== undefined && (haveWords.has(previous) || previous === 'having') || acrossAdverb && before !== undefined && haveWords.has(before);
   const afterVerb = previousTag !== undefined && ['VB', 'VBZ', 'VBD', 'VBP', 'VBG', 'VBN'].includes(previousTag);
   const afterHelper = previous !== undefined && (beWords.has(previous.toLowerCase()) || haveWords.has(previous.toLowerCase()) || doWords.has(previous.toLowerCase()) || modalWords.has(previous.toLowerCase()));
   const afterLexicalVerb = afterVerb && !afterHelper;
@@ -171,7 +180,7 @@ function contentTags(word: string, index: number, previous: string | undefined, 
 
   // Inflection first, so a verb form is not mistaken for a noun or adjective.
   if (verbWord && (prefixedIrregularPast(key) || (key.length > 4 && /ed$/.test(key)))) { add('VBD', 0.2 + verbPenalty); add('VBN', 0.24 + verbPenalty); }
-  else if (verbWord && /ing$/.test(key)) add('VBG', 0.2 + verbPenalty);
+  else if (verbWord && progressiveForm(key)) add('VBG', 0.2 + verbPenalty);
   else if (verbWord && /[^su]s$/.test(key) && !noPluralVerb.test(key)) { add('VBZ', (has('noun') ? 0.55 : 0.25) + verbPenalty); }
   // An irregular participle that is not also an irregular past ("written", "made", "given") is a
   // participle, so it must not slip into a base-form reading.
@@ -180,7 +189,7 @@ function contentTags(word: string, index: number, previous: string | undefined, 
   // A fixed cheap base form is a shortcut, so it must not outrank an adjective reading that is at
   // least as strong: "made it clear" is an adjective, while "made it work" is a verb.
   const adjectiveAtLeastVerb = share('adjective') >= share('verb') && share('adjective') > 0;
-  if (verbWord && !adjectiveAtLeastVerb && !/ed$|ing$|s$/u.test(key) && !prefixedIrregularPast(key) && !participleOnly) { add(irregularPast.includes(key) ? 'VBD' : 'VB', 0.3 + verbPenalty); add('VBP', 0.45 + verbPenalty); }
+  if (verbWord && !adjectiveAtLeastVerb && !/(?:ed|s)$/u.test(key) && !progressiveForm(key) && !prefixedIrregularPast(key) && !participleOnly) { add(irregularPast.includes(key) ? 'VBD' : 'VB', 0.3 + verbPenalty); add('VBP', 0.45 + verbPenalty); }
 
   for (const [part, count] of parts) {
     const cost = clamped(count);
@@ -193,7 +202,7 @@ function contentTags(word: string, index: number, previous: string | undefined, 
       if (capital) add('NN', cost + 0.6);
     } else if (part === 'verb') {
       // The inflection forms above already cover the surface verb; keep a base form as well.
-      if (!/ed$|ing$|s$/u.test(key) && !participleOnly) add('VB', cost + 0.2);
+      if (!/(?:ed|s)$/u.test(key) && !progressiveForm(key) && !participleOnly) add('VB', cost + 0.2);
     } else if (part === 'adjective') {
       if (/est$/.test(key) || ['best', 'worst', 'most', 'least'].includes(key)) add('JJS', cost);
       else if (/er$/.test(key) || ['better', 'worse', 'further', 'farther', 'more', 'less', 'elder'].includes(key)) add('JJR', cost);
@@ -210,19 +219,13 @@ function contentTags(word: string, index: number, previous: string | undefined, 
   const comparativeShape = /(?:er|est)$/u.test(key) && !/(?:ss|us|is)er$/u.test(key);
   const participleShape = participle.test(key) || irregularParticiples.has(key);
   // Only a participial shape can follow "be" as a passive; any other verb-sense noun cannot.
-  const passiveForm = participleShape || (/ing$/u.test(key) && verbWord);
-  // After "be" the passive participle and the adjective compete: "was seen" is passive, while
-  // "were tired" and "was interested" are adjectives. A "by" phrase settles it for the passive,
-  // an infinitive settles it against the adjective ("was made to work"), and otherwise the word's
-  // own dictionary entry decides, with the adjective reading cheaper than the participle.
+  const passiveForm = participleShape || (progressiveForm(key) && verbWord);
+  // After “be”, weigh the complement and dictionary senses against a passive reading.
   if (afterBe && passiveForm) {
     const infinitiveFollows = next !== undefined && next.toLocaleLowerCase('en') === 'to';
-    // A past participle with a real adjective entry is the copula's complement: "were tired".
-    // A progressive form is the verb: "is raining", "were singing".
-    // The adjective reading leads only when it is a clear part of the word's entry. A participle
-    // whose adjective senses are a minority is the passive it looks like: "the city was founded".
-    const adjectiveLeaning = !/ing$/u.test(key) && share('adjective') > 0.3;
-    const participleTag = /ing$/u.test(key) ? 'VBG' : 'VBN';
+    // Progressive forms keep their verbal reading.
+    const adjectiveLeaning = !progressiveForm(key) && share('adjective') > 0.3;
+    const participleTag = progressiveForm(key) ? 'VBG' : 'VBN';
     // A bare "be" is the subjunctive or infinitive, so what follows is its passive participle:
     // "that she be informed", "to be given". The adjective reading does not lead there.
     const bareBe = previous !== undefined && previous.toLocaleLowerCase('en') === 'be';
@@ -235,10 +238,12 @@ function contentTags(word: string, index: number, previous: string | undefined, 
       for (const item of out) if (item.tag === 'VBN' || item.tag === 'VBD') item.cost += 1.0;
     }
   }
+  if (afterBe && /er$/u.test(key) && next?.toLowerCase() === 'to'
+    && lemmaCandidates(key, undefined, 'adjective').some(lemma => fallbackAdjectives.has(lemma))) add('JJR', 0.08);
   if (afterBe) {
     // A progressive form is the verb of its clause: "is raining", "were singing". Its nominal and
     // adjective readings are demoted there, while a past participle keeps the cheap adjective one.
-    const progressiveVerb = /ing$/.test(key) && verbWord;
+    const progressiveVerb = progressiveForm(key) && verbWord;
     if (progressiveVerb) {
       add('VBG', 0.08);
       for (const item of out) if (/^NN/.test(item.tag) || item.tag === 'JJ') item.cost += 0.8;
@@ -247,11 +252,11 @@ function contentTags(word: string, index: number, previous: string | undefined, 
     if (nounish) add('NN', 0.4);
     // A word with no participial shape is not a participle here: "is book" is not a passive. A
     // progressive "-ing" form is participial in shape, so it is exempt.
-    const participialShape = participleShape || /ing$/u.test(key);
+    const participialShape = participleShape || progressiveForm(key);
     for (const item of out) if (/^VB/.test(item.tag) && !participialShape) item.cost += 4;
   }
   // Have always takes a past participle, whether or not the word list knows the verb.
-  if (afterHave && (/ed$|en$/u.test(key) || verbWord)) add('VBN', 0.1);
+  if (afterHave && (participleShape || !afterBe && verbWord)) add('VBN', 0.1);
   if (afterAuxiliary) {
     add('VB', 0.12);
     for (const item of out) if (/^NN|^JJ/.test(item.tag)) item.cost += 0.8;
@@ -276,7 +281,7 @@ function contentTags(word: string, index: number, previous: string | undefined, 
   }
   // After a perception verb's object the next verb is a participle: "saw him crossing".
   const perceptionBefore = before !== undefined && perceptionVerbs.has(before.toLowerCase());
-  if (perceptionBefore && previousTag !== undefined && ['NP', 'PRP'].includes(previousTag) && /ing$/.test(key)) {
+  if (perceptionBefore && previousTag !== undefined && ['NP', 'PRP'].includes(previousTag) && progressiveForm(key)) {
     add('VBG', 0.1);
     for (const item of out) if (item.tag === 'VBP' || item.tag === 'VBD' || item.tag === 'VBZ' || item.tag === 'VB') item.cost += 1.2;
   }
@@ -328,12 +333,13 @@ function contentTags(word: string, index: number, previous: string | undefined, 
     for (const item of out) if (item.tag === 'VBN') item.cost += 0.6;
   }
   if (previousTag === 'IN' && nounish) add(nounNumber(key), 0.12);
-  if (previousTag === 'IN' && verbWord && /ing$/.test(key)) { add('VBG', 0.1); for (const item of out) if (/^NN/.test(item.tag)) item.cost += 0.8; }
+  if (previousTag === 'IN' && verbWord && progressiveForm(key)) { add('VBG', 0.1); for (const item of out) if (/^NN/.test(item.tag)) item.cost += 0.8; }
   if (afterDeterminer) {
     // A word between a determiner and a noun is that noun's modifier: "the red coat".
     const beforeNoun = nextNominal || (nextTag !== undefined && ['NN', 'NNS', 'NNP', 'NNPS', 'JJ', 'CD'].includes(nextTag));
     if (adjish) add('JJ', nounish ? (beforeNoun ? 0.1 : 0.24) : 0.2);
     if (nounish) add(nounNumber(key), beforeNoun && adjish ? 0.4 : 0.18);
+    else if (!key.includes('-') && (progressiveForm(key) && !beforeNoun || beforeNoun && verbWord && !progressiveForm(key) && !adjish && !advish)) add('NN', 1.1);
   }
   if (afterAdjective && nounish) {
     // A finite verb form after an adjective ends the clause, not a nominal: "were tired left".
@@ -397,11 +403,22 @@ function selectsStranded(word: string, preposition: string) {
 // Closed-class words, numbers and auxiliaries win outright; the rest are ranked by contentTags.
 function tagCandidates(word: string, index: number, next: string | undefined, nextTag: Tag | undefined, previous: string | undefined, previousTag: Tag | undefined, before: string | undefined, after?: string, pos?: PosLookup): Candidate[] {
   const key = auxiliaryKey(word, next !== undefined && auxiliaryKey(next) === "n't");
-  if (titleAbbreviation.test(word)) return [{ tag: 'NNP', cost: 0.05 }];
+  if (key === 's' && /^it$/iu.test(previous ?? '') && nominalDeterminer.test(next ?? '')) return [{ tag: 'VBZ', cost: 0.04 }];
+  if (titleAbbreviation.test(word) || /^[A-Z]\.$/u.test(word)) return [{ tag: 'NNP', cost: 0.05 }];
   const out: Candidate[] = [];
   for (const [tag, words] of closed) if (words.includes(key)) out.push({ tag, cost: 0.05 });
+  if (/^(?:hell|heck)$/u.test(key) && /^(?:yes|no)$/iu.test(next ?? '')) out.push({ tag: 'UH', cost: 0.04 });
   if (previous && selectsStranded(previous.toLowerCase(), key)) return [{ tag: 'IN', cost: 0.02 }];
+  if (key === 'down' && before && /^(?:me|you|him|her|it|us|them)$/iu.test(previous ?? '')
+    && (!next || /^[.,!?;:]$/u.test(next) || nextTag === 'IN')
+    && [before.toLowerCase(), ...fallbackLemmas(before, 'verb')].some(lemma => downParticleVerbs.has(lemma))) {
+    return [{ tag: 'RP', cost: 0.02 }];
+  }
+  if (key === 'no' && next && /^\p{L}/u.test(next) && (nouns.has(next.toLowerCase()) || nextTag?.startsWith('NN'))) return [{ tag: 'DT', cost: 0.04 }];
+  if (key === 'while' && /^(?:a|the|short|long|little)$/iu.test(previous ?? '')) return [{ tag: 'NN', cost: 0.04 }];
+  if (key === 'must' && /^(?:a|the)$/iu.test(previous ?? '')) return [{ tag: 'NN', cost: 0.04 }];
   if (key === 'in' && previous && [previous.toLowerCase(), ...lemmaCandidates(previous, undefined, 'verb')].some(lemma => inParticles.has(lemma))) return [{ tag: 'RP', cost: 0.02 }];
+  if (key === 'in' && next && previousTag !== 'PRP$' && (determinerWords.has(next.toLowerCase()) || /^\p{Lu}\p{Ll}/u.test(next))) return [{ tag: 'IN', cost: 0.04 }];
   if (previousTag === 'DT' && /^[A-Z]{2,}$/u.test(word) && out.some(choice => choice.tag === 'PRP')) out.push({ tag: 'NNP', cost: 0.4 });
   // "there" is an expletive only before a form of be; elsewhere it is a place adverb.
   if (key === 'there') {
@@ -415,7 +432,7 @@ function tagCandidates(word: string, index: number, next: string | undefined, ne
     return be || beAfterHelper ? [{ tag: 'EX', cost: 0.02 }, { tag: 'RB', cost: 4 }] : [{ tag: 'RB', cost: 0.08 }, { tag: 'EX', cost: 4 }];
   }
   // A temporal subordinator at the end of the sentence is its own adverb: "she has finished before".
-  if (['before', 'after', 'since', 'until', 'throughout'].includes(key) && next === undefined) {
+  if (['before', 'after', 'since', 'until', 'throughout', 'though'].includes(key) && (!next || /^[.!?]+$/u.test(next))) {
     return [{ tag: 'RB', cost: 0.08 }, { tag: 'IN', cost: 1.2 }];
   }
   // "as tall as": the first "as" is a degree word in front of the adjective it measures.
@@ -425,7 +442,7 @@ function tagCandidates(word: string, index: number, next: string | undefined, ne
   // "that" introduces a clause before a subject, and is a determiner before a nominal.
   if (key === 'that') {
     // "that" introduces a clause unless a nominal follows it. A following pronoun is a subject,
-    // not a nominal: "the book that I read" is a complementizer, "that book" is a determiner.
+    // so relative and complement readings are distinguished after building its clause.
     const nextKey = next?.toLocaleLowerCase('en') ?? '';
     const pronounNext = /^(?:i|you|he|she|it|we|they|me|him|her|us|them)$/u.test(nextKey);
     const nominal = next !== undefined && !pronounNext && (nouns.has(nextKey) || adjectives.has(nextKey));
@@ -436,7 +453,7 @@ function tagCandidates(word: string, index: number, next: string | undefined, ne
   if (key === 'to') {
     const nextKey = next?.toLocaleLowerCase('en') ?? '';
     // A gerund never follows an infinitive marker, so "to" before "-ing" is a preposition.
-    if (next !== undefined && /ing$/u.test(nextKey)) return [{ tag: 'IN', cost: 0.05 }];
+    if (next !== undefined && progressiveForm(nextKey)) return [{ tag: 'IN', cost: 0.05 }];
     // A "to" with nothing to introduce is the preposition, stranded: "who I spoke to".
     if (next === undefined || /^[.,;:!?]$/u.test(next)) return [{ tag: 'IN', cost: 0.06 }, { tag: 'TO', cost: 2 }];
     // A verb sense inherited from an inflected form does not license "to arrived".
@@ -511,6 +528,7 @@ function tagCandidates(word: string, index: number, next: string | undefined, ne
   out.push(...contentTags(word, index, previous, previousTag, next, nextTag, nextNominal, before, lexical, numeric, before !== undefined && (pos?.(before) ?? []).some(([part]) => part === 'verb')));
   if (!out.length) out.push(...guessTag(word, index, previous, next));
   // Capitalised tokens are proper nouns unless a closed-class word already matched.
+  if (index === 0 && /^\p{Lu}\p{Ll}/u.test(word) && !lexical.length && !out.some(choice => choice.cost <= 0.1)) out.push({ tag: 'NNP', cost: 0.42 });
   if (index > 0 && /^\p{Lu}/u.test(word) && !out.some(item => item.cost <= 0.1)) out.unshift({ tag: 'NNP', cost: 0.7 });
   return out;
 }
@@ -571,12 +589,13 @@ function rightmostPreterminal(node: RawNode): RawNode {
 }
 
 // A fixed phrase such as "as soon as" or "a lot of" is one unit, so the drawing shows one node.
-function mergePhrases(tokens: string[]) {
+function mergePhrases(tokens: string[], dependencyWords: boolean) {
   const merged: string[] = [];
   for (let index = 0; index < tokens.length;) {
     const rest = tokens.slice(index, index + 5).map(token => token.toLowerCase());
     let length = 0;
     for (const phrase of compoundPhrases) {
+      if (dependencyWords && !fixedDependencyMarkers.has(phrase)) continue;
       const parts = phrase.split(' ');
       if (parts.every((part, offset) => part === (offset === parts.length - 1 ? rest[offset]?.replace(/[.,;:!?]+$/u, '') : rest[offset]))) {
         length = parts.length;
@@ -593,10 +612,10 @@ function mergePhrases(tokens: string[]) {
   return merged;
 }
 
-function tokenize(input: string) {
+function tokenize(input: string, dependencyWords = false) {
   const separated = input.split(/\s+/u).flatMap(token => /^[:;=8][-^']?[()]$/u.test(token) ? [token]
-    : token.replace(/[()"“”‘]/gu, ' $& ').replace(/’(?=[\s.,;:!?)]|$)/gu, ' ’ ').split(/\s+/u));
-  const raw = mergePhrases(separated.filter(Boolean));
+    : token.replace(/(—|--+|(?<=[\p{L}"”])\.{3,}(?=\p{L})|[()"“”‘])/gu, ' $& ').replace(/’(?=[\s.,;:!?)]|$)/gu, ' ’ ').split(/\s+/u));
+  const raw = mergePhrases(separated.filter(Boolean), dependencyWords);
   const splitClitic = (token: string): string[] => {
     if (fixedPhrases.has(token.toLocaleLowerCase('en'))) return [token];
     // A plural possessive keeps its apostrophe as the genitive marker: "the students' books".
@@ -608,14 +627,16 @@ function tokenize(input: string) {
     return contracted ? [contracted[1], contracted[2]] : [token];
   };
   return raw.flatMap((token, index) => {
+    if (/^its$/iu.test(token) && nominalDeterminer.test(raw[index + 1] ?? '')) return [token.slice(0, 2), token.slice(2)];
     if (/^[.!?]+$/u.test(token)) return [token];
     const abbreviationStop = /^(.+\.)([.,;:!?]+)$/u.exec(token);
     if (abbreviationStop && writtenAbbreviation(abbreviationStop[1])) return [abbreviationStop[1], abbreviationStop[2]];
     const boundary = raw[index + 1] === undefined || /^[)"”’]$/u.test(raw[index + 1]);
-    if (!boundary && writtenAbbreviation(token)) return [token];
+    if (!boundary && (writtenAbbreviation(token) || /^[A-Z]\.$/u.test(token) && /^\p{Lu}/u.test(raw[index + 1]))) return [token];
     if (token.endsWith('.') && calendarMonth(token) >= 0 && /^\d/u.test(raw[index + 1] ?? '')) return [token];
     // Strip a token's final punctuation before splitting its contraction, not instead of it.
-    const punctuation = /^([\p{L}\p{N}'’.-]+?)([.,;:!?]+)$/u.exec(token)
+    const punctuation = /^([^\s.,;:!?]*[\p{L}\p{N}'’])([.,;:!?]+)$/u.exec(token)
+      ?? /^([\p{L}\p{N}'’.@_-]+?)([.,;:!?]+)$/u.exec(token)
       ?? /^([+-]?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?)([.,;:!?]+)$/u.exec(token);
     return punctuation ? [...splitClitic(punctuation[1]), punctuation[2]] : splitClitic(token);
   });
@@ -636,7 +657,7 @@ const operatorWords = ['do', 'does', 'did', 'have', 'has', 'had', 'am', 'is', 'a
 
 type Rule = { parent: string; left: string; right: string; weight: number; chain?: 'left' | 'right'; leftWords?: string[]; rightWords?: string[]; headWords?: string[]; rightHeadWords?: string[]; leftStarts?: string[]; rightStarts?: string[]; leftHas?: string[]; leftLacks?: string[]; leftNoStart?: string[]; rightNoFronted?: boolean; needsObject?: boolean; rightNotNominative?: boolean; needsPronounObject?: boolean };
 type Unary = { parent: string; child: string; weight: number; childWords?: string[]; strandable?: boolean };
-type Cell = { cost: number; node: RawNode };
+type Cell = ChartCandidate;
 
 const rules: Rule[] = [
   { parent: 'S', left: 'NP', right: 'VP', weight: 1.3 },
@@ -665,6 +686,8 @@ const rules: Rule[] = [
   { parent: 'ADJX', left: 'ADJP', right: ',', weight: 0.4 },
   { parent: 'ADJX', left: 'VP', right: ',', weight: 0.5 },
   { parent: 'ADJX', left: 'RB', right: ',', weight: 0.5 },
+  { parent: 'INTJ', left: 'UH', right: 'UH', weight: 0.2 },
+  { parent: 'ADJX', left: 'CC', right: ',', weight: 0.4 },
   { parent: 'ADJX', left: 'UH', right: ',', weight: 0.2 },
   { parent: 'ADJX', left: 'RB', right: 'PP', weight: 0.6, leftWords: ['only', 'just', 'even'] },
   { parent: 'S', left: 'ADJX', right: 'S', weight: 0.4 },
@@ -717,6 +740,7 @@ const rules: Rule[] = [
   // A pronoun cannot head a modified nominal ("I seen such a thing" is not a phrase).
   // An infinitival postmodifier belongs to the nominal it modifies: "the book for him to read".
   { parent: 'NP', left: 'NP', right: 'INF', weight: 0.5 },
+  { parent: 'NP', left: 'NP', right: 'VP', weight: 0.6, rightStarts: ['TO'] },
   { parent: 'NP', left: 'NP', right: 'VP', weight: 1.2, rightStarts: ['VBN', 'VBG'], leftStarts: ['DT', 'PDT', 'PRP$', 'CD', 'NN', 'NNS', 'NNP', 'NNPS', 'JJ', 'JJR', 'JJS', 'NOM'] },
   { parent: 'NP', left: 'NP', right: 'ADJP', weight: 2.4 },
   // An approximator or degree preposition before a quantity: "about twenty", "over half".
@@ -740,6 +764,7 @@ const rules: Rule[] = [
   { parent: 'ADJP', left: 'ADJP', right: 'VP', weight: 0.7, rightStarts: ['TO'], leftWords: ['such'] },
   // An adjective takes an infinitival complement, or a gerund after "busy".
   { parent: 'ADJP', left: 'JJ', right: 'VP', weight: 0.8, rightStarts: ['TO'] },
+  { parent: 'ADJP', left: 'JJR', right: 'VP', weight: 0.6, rightStarts: ['TO'] },
   { parent: 'ADJP', left: 'JJ', right: 'VP', weight: 0.4, rightStarts: ['VBG'], leftWords: ['busy'] },
   // A lexical verb plus a participle: "spent two hours working".
   { parent: 'VP', left: 'VP', right: 'VP', weight: 0.7, chain: 'left', rightStarts: ['VBG'] },
@@ -771,8 +796,9 @@ const rules: Rule[] = [
   { parent: 'VP', left: 'PP', right: 'VP', weight: 1.3, leftWords: ['for'] },
   { parent: 'PP', left: 'IN', right: 'WHNP', weight: 0.8 },
   { parent: 'PP', left: 'IN', right: 'S', weight: 1.2, leftWords: ['as', 'than', 'before', 'after', 'until', 'since', 'when', 'while', 'if', 'whether', 'because', 'although', 'though'] },
-  { parent: 'PP', left: 'IN', right: 'VP', weight: 0.8, leftWords: ['after', 'before', 'without', 'upon', 'on', 'in', 'by', 'for', 'as', 'than', 'despite', 'in order to', 'so as to', 'since', 'of', 'against', 'about'] },
-  { parent: 'PP', left: 'IN', right: 'VP', weight: 0.8, leftWords: ['to'], rightStarts: ['VBG'] },
+  { parent: 'PP', left: 'IN', right: 'VP', weight: 0.8, leftWords: ['after', 'before', 'without', 'upon', 'on', 'in', 'by', 'for', 'as', 'than', 'despite', 'since', 'of', 'against', 'about'], rightStarts: ['VBG'] },
+  { parent: 'PP', left: 'IN', right: 'VP', weight: 0.8, leftWords: ['in order to', 'in order not to', 'so as to'] },
+  { parent: 'PP', left: 'IN', right: 'VP', weight: 0.8, leftWords: ['to', 'instead of', 'because of', 'in spite of'], rightStarts: ['VBG'] },
   { parent: 'PP', left: 'PP', right: 'VP', weight: 0.9, chain: 'left', leftWords: ['with', 'without'] },
   { parent: 'PP', left: 'IN', right: 'NP', weight: 1.2 },
   { parent: 'PP', left: 'VBG', right: 'NP', weight: 0.4, leftWords: ['regarding', 'concerning', 'including', 'considering', 'according'] },
@@ -821,6 +847,7 @@ const rules: Rule[] = [
   { parent: 'NP', left: 'PRP$', right: 'NOM', weight: 0.8 },
   { parent: 'NP', left: 'CD', right: 'NOM', weight: 0.7 },
   // A degree-modified adjective is a whole adjective phrase inside the nominal: "a very tall student".
+  { parent: 'ADJP', left: 'ADVP', right: 'ADJP', weight: 0.6, leftHas: ['CC'] },
   { parent: 'NOM', left: 'ADJP', right: 'NOM', weight: 0.9, chain: 'right' },
   { parent: 'NOM', left: 'JJ', right: 'NOM', weight: 1.0, chain: 'right' },
   { parent: 'NOM', left: 'JJR', right: 'NOM', weight: 0.6, chain: 'right' },
@@ -835,6 +862,8 @@ const rules: Rule[] = [
   { parent: 'NOM', left: 'NNS', right: 'NOM', weight: 0.4, chain: 'right' },
   { parent: 'NOM', left: 'VBG', right: 'NOM', weight: 1.6, chain: 'right' },
   { parent: 'NP', left: 'NP', right: 'PP', weight: 1.1 },
+  // An of-complement next to its noun usually belongs within that nominal.
+  { parent: 'NP', left: 'NP', right: 'PP', weight: 0.25, rightStarts: ['IN'], rightHeadWords: ['of'], leftStarts: ['DT', 'PRP$', 'JJ', 'NN', 'NNS', 'NNP', 'NNPS', 'CD'] },
   { parent: 'NP', left: 'NP', right: 'SBAR', weight: 0.9, leftStarts: ['DT', 'PDT', 'PRP$', 'CD', 'NN', 'NNS', 'NNP', 'NNPS', 'JJ', 'JJR', 'JJS', 'NOM'] },
   // PTB II keeps the genitive clitic inside the possessor NP, not in a separate POSP.
   { parent: 'NP', left: 'NP', right: 'POS', weight: 0.9, chain: 'left' },
@@ -1019,7 +1048,25 @@ function prepositionPenalty(rule: Rule, left: RawNode) {
 
 // A finite clause needs a tensed predicate, excluding infinitives and inversion.
 function finiteClause(node: RawNode): boolean {
-  return node.label === 'S' && node.children.some(isFiniteVerbPhrase);
+  if (node.label !== 'S') return false;
+  if (node.children.some(isFiniteVerbPhrase)) return true;
+  const clauses = node.children.filter(child => child.label === 'S');
+  return clauses.length > 0 && node.children.every(child => ['S', 'CC', ',', ':', '.'].includes(child.label))
+    && clauses.every(finiteClause);
+}
+
+const infinitiveNoun = /^(?:ways?|places?|times?|chances?|opportunit(?:y|ies)|efforts?|attempts?|plans?|proposals?|decisions?|reasons?|rights?|abilities|ability|refusals?|needs?|desires?|permission|failures?|promises?|requests?|offers?)$/u;
+
+// A comma can separate two main clauses only if both have their own subject and finite verb.
+function independentPredicate(clause: RawNode | undefined) {
+  if (!clause || clause.label !== 'S') return undefined;
+  const index = clause.children.findIndex(part => part.label === 'NP');
+  if (index < 0 || clause.children.slice(0, index).some(part => !['ADVP', 'CC'].includes(part.label))) return undefined;
+  const predicate = clause.children[index + 1];
+  if (predicate?.label !== 'VP') return undefined;
+  let first = predicate;
+  while (first.children[0]?.label === 'VP') first = first.children[0];
+  return first.children.find(part => /^(?:VBD|VBP|VBZ|MD)$/u.test(part.label));
 }
 
 function objectInfinitive(verb: string, clause: RawNode): boolean {
@@ -1063,11 +1110,12 @@ const verbRules: Rule[] = verbTags.flatMap(tag => {
     { parent: 'VP', left: tag, right: 'ADJP', weight: 1.0 },
     { parent: 'VP', left: tag, right: 'PRT', weight: 0.7 },
     { parent: 'VP', left: tag, right: 'ADVP', weight: 0.8 },
+    { parent: 'VP', left: tag, right: 'WHADVP', weight: 1.3, leftWords: ['know', 'knows', 'knew', 'ask', 'asked', 'wonder', 'wondered', 'explain', 'remember'] },
   ];
 });
 
 const allRules = [...rules, ...verbRules];
-const coordinationCost: Record<string, number> = { S: 0.45, VP: 0.6, NP: 0.9, ADJP: 0.6, PP: 0.6 };
+const coordinationCost: Record<string, number> = { S: 0.45, VP: 0.6, NP: 0.9, ADJP: 0.6, ADVP: 1.8, PP: 0.6 };
 
 const unary: Unary[] = [
   { parent: 'NP', child: 'NN', weight: 1.0 }, { parent: 'NP', child: 'NNS', weight: 1.0 },
@@ -1130,12 +1178,44 @@ function combine(parent: string, rule: Rule, left: RawNode, right: RawNode): Raw
   return { label: parent, children: [left, right] };
 }
 
-// A bounded CKY chart. Costs are negative log probabilities, so the derivation with the least
-// total cost wins; every rule and tag therefore has to earn its place in the structure.
-export function parseTaggedSentence(input: string, pos?: PosLookup): RawNode {
-  input = input.trim();
-  const words = tokenize(input);
+// Lexical and production costs establish a deterministic first derivation.
+export function parseTaggedSentence(input: string, pos?: PosLookup, dependencyWords = false): RawNode {
+  const words = tokenize(input.trim(), dependencyWords);
+  try { return parseSentenceWords(words, pos); }
+  catch (error) {
+    if (!(error instanceof Error) || error.message !== 'TREE_PARSE') throw error;
+    const alternate = tokenize(input.trim(), !dependencyWords);
+    if (alternate.length === words.length || alternate.length > maxWords) throw error;
+    return parseSentenceWords(alternate, pos);
+  }
+}
+
+function parseSentenceWords(words: string[], pos?: PosLookup): RawNode {
   if (!words.length || words.length > maxWords) throw new Error('TREE_PARSE');
+  // A quotation can span several source sentences. Preserve its unmatched exterior mark.
+  const straight = words.filter(word => word === '"').length % 2;
+  const left = words[0], right = words.at(-1);
+  const imbalance = words.filter(word => word === '“').length - words.filter(word => word === '”').length;
+  const opening = left === '“' && imbalance === 1 || left === '"' && straight && right !== '"';
+  const closingQuote = right === '”' && imbalance === -1 || right === '"' && straight && left !== '"';
+  const content = words.slice(opening ? 1 : 0, closingQuote ? -1 : undefined);
+  if (!content.length) throw new Error('TREE_PARSE');
+  const readings = new Map<string, ReturnType<PosLookup>>();
+  const lookup: PosLookup = word => {
+    if (!readings.has(word)) readings.set(word, pos?.(word) ?? fallbackPos(word));
+    return readings.get(word);
+  };
+  const search = (read: PosLookup) => selectChartTree((prefers, intersects) => parseChart(content, read, prefers, intersects));
+  // Extra dictionary readings can displace the only complete chart derivation.
+  const winner = search(lookup) ?? (pos && search(fallbackPos));
+  if (!winner) throw new Error('TREE_PARSE');
+  const root = normalizeSentence(winner.node, content);
+  if (opening) root.children.unshift({ label: '``', children: [{ label: left, children: [] }] });
+  if (closingQuote) root.children.push({ label: "''", children: [{ label: right!, children: [] }] });
+  return indexMovement(root);
+}
+
+function parseChart(words: string[], pos: PosLookup, prefers?: CandidatePreference, intersects?: (start: number, end: number) => boolean): Cell | undefined {
   const pairs = new Map<number, number>();
   const stack: { word: string; index: number }[] = [];
   const closing: Record<string, string> = { '(': ')', '“': '”', '‘': '’', '"': '"' };
@@ -1143,15 +1223,20 @@ export function parseTaggedSentence(input: string, pos?: PosLookup): RawNode {
     if (stack.length && closing[stack.at(-1)!.word] === word) {
       pairs.set(stack.pop()!.index, index);
     } else if (Object.hasOwn(closing, word)) stack.push({ word, index });
+    else if (word === ')' && index === 1 && /^\d+$/u.test(words[0])) return;
     else if (word === ')' || word === '”') throw new Error('TREE_PARSE');
   });
-  if (stack.length) throw new Error('TREE_PARSE');
+  const interrupted = stack.length === 1 && ['"', '“'].includes(stack[0].word) && /^[,:]$/u.test(words[stack[0].index - 1] ?? '')
+    ? stack[0].index : undefined;
+  if (stack.length && interrupted === undefined) throw new Error('TREE_PARSE');
   const delimiters = new Set([...pairs].flat());
   const closingDelimiters = new Set(pairs.values());
+  if (interrupted !== undefined) delimiters.add(interrupted);
+  const rulesForLeft = new WeakMap<Map<string, Cell>, Rule[]>();
   const chart: Map<string, Cell>[][] = Array.from({ length: words.length }, () => Array.from({ length: words.length + 1 }, () => new Map<string, Cell>()));
   const put = (start: number, end: number, label: string, cell: Cell) => {
     const span = chart[start][end], prior = span.get(label);
-    if (prior && cell.cost >= prior.cost) return false;
+    if (prior && !(prefers && (!intersects || intersects(start, end)) ? prefers(cell, prior) : cell.cost < prior.cost)) return false;
     span.set(label, cell);
     return true;
   };
@@ -1175,7 +1260,7 @@ export function parseTaggedSentence(input: string, pos?: PosLookup): RawNode {
       if (rule.parent === 'VP' && source.node.children.length === 1 && auxiliaryWords.test(auxiliaryKey(source.node.children[0].label))) {
         const before = start > 0 ? words[start - 1].toLocaleLowerCase('en') : '';
         const licensed = rule.strandable || /^(?:to|will|would|can|could|may|might|shall|should|must|not|n't)$/u.test(before)
-          || end === words.length || /^[.!?]+$/u.test(words[end] ?? '') || closingDelimiters.has(end);
+          || end === words.length || /^[.!?]+$/u.test(words[end] ?? '') || words[end] === ',' || closingDelimiters.has(end);
         if (!licensed) continue;
       }
       const cell = { cost: source.cost + rule.weight, node: { label: rule.parent, children: [source.node] } };
@@ -1184,14 +1269,33 @@ export function parseTaggedSentence(input: string, pos?: PosLookup): RawNode {
     return changed;
   };
   const hints = tagHints(words, pos);
+  const nameParts = words.map(word => /^\p{Lu}[\p{Ll}’'-]+$|^[A-Z]\.$/u.test(word)
+    && !closed.some(([, terms]) => terms.includes(word.toLowerCase())) && !Object.hasOwn(auxiliaries, word.toLowerCase()));
 
   words.forEach((word, index) => {
     if (delimiters.has(index)) return;
     const terminal = /^[.!?]+$/u.test(word);
-    const punctuation = terminal || /^[,;:]$/u.test(word);
+    const dash = /^(?:—|–|--?|-{3,})$/u.test(word);
+    const punctuation = terminal || dash || /^[,;:]$/u.test(word);
+    const ranked = prefers && (!intersects || intersects(index, index + 1));
+    if (ranked && index > 0 && /^(?:up|down)$/iu.test(word) && describesMotion(words[index - 1].toLowerCase())) {
+      put(index, index + 1, 'IN', { cost: 0.1, node: { label: 'IN', children: [{ label: word, children: [] }] } });
+    }
+    if (ranked && index > 0 && /^(?:who|which|that)$/iu.test(words[index - 1]) && fallbackVerbReadings.has(word.toLowerCase())) {
+      // Even verb stems ending in -ss can head a relative clause (e.g. “which cross rivers”).
+      put(index, index + 1, 'VBP', { cost: 0.45, node: { label: 'VBP', children: [{ label: word, children: [] }] } });
+    }
+    if (ranked && index > 0 && word.toLowerCase() === 'that' && chart[index - 1][index].has('NOM')
+      && fallbackVerbReadings.has(words[index + 1]?.toLowerCase())) {
+      put(index, index + 1, 'WDT', { cost: 0.2, node: { label: 'WDT', children: [{ label: word, children: [] }] } });
+    }
+    if (ranked && word.toLowerCase() === 'to' && index > 0 && selectsInfinitive(words[index - 1].toLowerCase())
+      && fallbackVerbReadings.has(words[index + 1]?.toLowerCase())) {
+      put(index, index + 1, 'TO', { cost: 0.1, node: { label: 'TO', children: [{ label: word, children: [] }] } });
+    }
     if (!punctuation) for (const choice of tagCandidates(word, index, words[index + 1], hints[index + 1], words[index - 1], hints[index - 1], words[index - 2], words[index + 2], pos)) put(index, index + 1, choice.tag, { cost: choice.cost, node: { label: choice.tag, children: [{ label: word, children: [] }] } });
     else {
-      const tag = terminal ? '.' : word === ';' ? ':' : word;
+      const tag = terminal ? '.' : word === ';' || dash ? ':' : word;
       put(index, index + 1, tag, { cost: 0.05, node: { label: tag, children: [{ label: word, children: [] }] } });
     }
     putDate(index, index + 1);
@@ -1200,27 +1304,73 @@ export function parseTaggedSentence(input: string, pos?: PosLookup): RawNode {
 
   for (let length = 2; length <= words.length; length++) for (let start = 0; start + length <= words.length; start++) {
     const end = start + length;
+    const ranked = prefers && (!intersects || intersects(start, end));
     if (length <= 4) putDate(start, end);
-    if (pairs.get(start) === end - 1) {
-      for (const [label, cell] of chart[start + 1][end - 1]) {
+    if (length >= 2 && length <= 4 && nameParts.slice(start, end).every(Boolean)
+      && !pos(words[start])?.some(([part]) => part === 'verb' || part === 'adjective')) {
+      const children = words.slice(start, end).map(word => ({ label: 'NNP', children: [{ label: word, children: [] }] }));
+      put(start, end, 'NP', { cost: 0.35, node: { label: 'NP', children } });
+    }
+    const partialQuote = start === interrupted && end === words.length;
+    if (length === 2 && words[start].toLowerCase() === 'a' && words[end - 1].toLowerCase() === 'lot') {
+      const quantity = chart[start][end - 1].get('DT'), noun = chart[end - 1][end].get('NN');
+      if (quantity && noun) put(start, end, 'ADVP', { cost: ['PRP', 'NN', 'NNS', 'NNP'].includes(hints[start - 1] ?? '') ? 1.0 : 3.0, node: { label: 'ADVP', children: [quantity.node, noun.node] } });
+    }
+    if (pairs.get(start) === end - 1 || partialQuote) {
+      const quotedEnd = partialQuote ? end : end - 1;
+      const omitted = words[start] !== '(' && words[start + 1] === '...' && start + 2 < quotedEnd;
+      const interior = chart[start + 1][quotedEnd];
+      const excerpt = omitted ? chart[start + 2][quotedEnd].get('S') : undefined;
+      const readings = excerpt && !interior.has('S') ? new Map(interior).set('S', {
+        cost: excerpt.cost, node: { label: 'S', children: [chart[start + 1][start + 2].get('.')!.node, ...excerpt.node.children] },
+      }) : interior;
+      for (const [label, cell] of readings) {
+        if (label === '.' && words[start] === '(' && words[start + 1] === '?' && length === 3) {
+          put(start, end, 'PRN', { cost: 0.4, node: { label: 'PRN', children: [
+            { label: '-LRB-', children: [{ label: '(', children: [] }] }, cell.node, { label: '-RRB-', children: [{ label: ')', children: [] }] },
+          ] } });
+        }
         if (!['S', 'NP', 'VP', 'ADJP', 'ADVP', 'PP', 'NOM'].includes(label) || (words[start] === '(' && label === 'NOM')) continue;
         const parenthesis = words[start] === '(';
         const children = [
           { label: parenthesis ? '-LRB-' : '``', children: [{ label: words[start], children: [] }] },
           cell.node,
-          { label: parenthesis ? '-RRB-' : "''", children: [{ label: words[end - 1], children: [] }] },
+          ...(partialQuote ? [] : [{ label: parenthesis ? '-RRB-' : "''", children: [{ label: words[end - 1], children: [] }] }]),
         ];
         const wrapped = { cost: cell.cost + 0.1, node: { label, children } };
         if (!parenthesis || label === 'S') put(start, end, label, wrapped);
         put(start, end, parenthesis ? 'PRN' : label === 'S' ? 'QUOTE' : label, { ...wrapped, node: { label: parenthesis ? 'PRN' : label === 'S' ? 'QUOTE' : label, children } });
       }
     }
+    const boundary = words[start];
+    if (length >= 3 && [',', '—', '--', '–'].includes(boundary) && words[end - 1] === boundary) {
+      const inside = chart[start + 1][end - 1];
+      const aside = inside.get('ADVP') ?? inside.get('PP') ?? (boundary !== ',' ? inside.get('S') : undefined);
+      const mark = boundary === ',' ? ',' : ':';
+      if (aside) put(start, end, 'PRN', { cost: aside.cost + 0.4, node: {
+        label: 'PRN', children: [chart[start][start + 1].get(mark)!.node, aside.node, chart[end - 1][end].get(mark)!.node],
+      } });
+    }
     for (let split = start + 1; split < end; split++) {
-      for (const rule of allRules) {
-        const left = chart[start][split].get(rule.left), right = chart[split][end].get(rule.right);
+      const leftSpan = chart[start][split], rightSpan = chart[split][end];
+      if (!leftSpan.size || !rightSpan.size) continue;
+      // A shorter span has finished unary closure. Filter once, preserving tie-breaking order.
+      let applicable = rulesForLeft.get(leftSpan);
+      if (!applicable) {
+        applicable = allRules.filter(rule => leftSpan.has(rule.left));
+        rulesForLeft.set(leftSpan, applicable);
+      }
+      for (const rule of applicable) {
+        const left = leftSpan.get(rule.left), right = rightSpan.get(rule.right);
         if (!left || !right) continue;
+        if (rule.parent === 'SBAR' && rule.left === 'IN' && rule.right === 'S'
+          && right.node.children.length === 1 && right.node.children[0].label === 'NP') continue;
         // Reuse dictionary clause frames rather than allowing every verb to absorb a sentence.
         if (rule.parent === 'VP' && verbTags.some(tag => tag === rule.left) && rule.right === 'S' && (!selectsFiniteClause(leftmostWord(left.node)) || !finiteClause(right.node))) continue;
+        if (rule.parent === 'ADJP' && rule.leftHas?.includes('CC') && (left.node.children[0]?.label === 'CC' || left.node.children.at(-1)?.label === 'CC')) continue;
+        if (rule.parent === 'NP' && rule.rightHeadWords?.includes('of') && !right.node.children.some(child => child.label === 'NP')) continue;
+        if (rule.parent === 'S' && rule.left === 'INF' && left.node.children[0]?.label === 'NP'
+          && infinitiveNoun.test(rightmostWord(left.node.children[0]))) continue;
         if (rule.parent === 'VP' && rule.right === 'INF' && !objectInfinitive(leftmostWord(left.node), right.node)) continue;
         // A selected object infinitive is part of the VP, including in a bare coordinated VP.
         if (rule.parent === 'S' && rule.left === 'VB' && rule.right === 'SBAR'
@@ -1228,7 +1378,8 @@ export function parseTaggedSentence(input: string, pos?: PosLookup): RawNode {
         // A bare participle after a noun is a postmodifier, not a new prenominal adjective.
         if (rule.parent === 'NOM' && ['NN', 'NNS'].includes(rule.left) && leftmostTag(right.node) === 'VBN') continue;
         // Conditional inversion retains an overt subject: "had she left", not "were sitting".
-        if (rule.parent === 'SBAR' && rule.left === 'VBD' && rule.right === 'S' && right.node.children[0]?.label !== 'NP') continue;
+        if (rule.parent === 'SBAR' && rule.left === 'VBD' && rule.right === 'S'
+          && (right.node.children[0]?.label !== 'NP' || irregularParticiples.has(leftmostWord(right.node)) && leftmostTag(right.node) === 'NN')) continue;
         // A second object needs a first one, and an auxiliary never takes two.
         if (rule.needsObject && (left.node.children.filter(child => child.label === 'NP').length !== 1 || left.node.children.some(child => child.label === 'SBAR') || auxiliaryWords.test(auxiliaryKey(singleWord(left.node.children[0]) ?? '')))) continue;
         // Complementizer clauses only form around words that actually introduce a clause.
@@ -1259,9 +1410,30 @@ export function parseTaggedSentence(input: string, pos?: PosLookup): RawNode {
         }
         // A relative clause ends at its verb phrase; a following ", main clause" is not part of it.
         if (rule.rightNoFronted && isFrontedClause(right.node)) continue;
+        if (ranked && rule.parent === 'SBAR' && rule.left === 'WHNP' && rule.right === 'VP' && isFiniteVerbPhrase(right.node)
+          && left.node.children.length === 1 && /^(?:who|which|that)$/u.test(leftmostWord(left.node))) {
+          put(start, end, 'SBAR', { cost: left.cost + right.cost + rule.weight, node: {
+            label: 'SBAR', children: [left.node, { label: 'S', children: [right.node] }],
+          } });
+        }
         if (rule.rightStarts && !rule.rightStarts.includes(leftmostTag(right.node))) continue;
+        if (rule.parent === 'NP' && rule.left === 'NP' && rule.rightStarts?.[0] === 'TO'
+          && !infinitiveNoun.test(rightmostWord(left.node))) continue;
+        if (ranked && rule.parent === 'VP' && rule.right === 'PRT' && /^VB/u.test(rule.left)
+          && right.node.children[1]?.label === 'NP' && leftmostWord(right.node) === 'down' && takesDownParticle(leftmostWord(left.node))) {
+          put(start, end, 'VP', { cost: left.cost + right.cost + rule.weight, node: {
+            label: 'VP', children: [left.node, { label: 'PRT', children: [right.node.children[0]] }, right.node.children[1]],
+          } });
+        }
         const relativePenalty = rule.parent === 'VP' && rule.left === 'VP' && rule.right === 'SBAR' ? relativeAttachmentPenalty(left.node, right.node) : 0;
-        put(start, end, rule.parent, { cost: left.cost + right.cost + rule.weight + prepositionPenalty(rule, left.node) + relativePenalty + nominativePenalty, node: combine(rule.parent, rule, left.node, right.node) });
+        // A postpositive adjective with a complement cannot head the next list item.
+        const postpositive = rule.left === 'ADJP' && rule.right === 'NOM'
+          && /^(?:close|similar|responsible|familiar|interested|dependent|aware|afraid|proud|accustomed|related|relevant)$/u.test(leftmostWord(left.node))
+          && left.node.children.some(part => part.label === 'PP' && part.children.length > 1);
+        const tagPenalty = rule.parent === 'TG' && (end - split > 4
+          || !/^(?:i|we|you|he|she|it|they|there)$/iu.test(words[end - 1])
+          || !auxiliaryWords.test(auxiliaryKey(words[split], true))) ? 4 : 0;
+        put(start, end, rule.parent, { cost: (postpositive ? 3 : 0) + tagPenalty + left.cost + right.cost + rule.weight + prepositionPenalty(rule, left.node) + relativePenalty + nominativePenalty, node: combine(rule.parent, rule, left.node, right.node) });
       }
     }
     while (close(start, end)) { /* unary closure */ }
@@ -1272,11 +1444,85 @@ export function parseTaggedSentence(input: string, pos?: PosLookup): RawNode {
       if (!left || !right || rightmostPreterminal(left.node).label !== 'POS') continue;
       put(start, end, 'NP', { cost: left.cost + right.cost + 0.9, node: { label: 'NP', children: [left.node, right.node] } });
     }
+    let coordinated = false;
     // Coordination keeps the conjuncts and the conjunction as siblings, as in PTB. A clausal
     // coordination is the ordinary reading, so it costs less than a nominal one.
     if (end - start >= 3) for (let middle = start + 1; middle < end - 1; middle++) {
       if (chart[middle][middle + 1].has(',')) {
+        const prior = chart[start][middle].get('S'), next = chart[middle + 1][end].get('S');
+        const relativeClause = chart[middle + 1][end].get('SBAR');
+        if (prior && independentPredicate(prior.node) && relativeClause && leftmostWord(relativeClause.node) === 'which'
+          && relativeClause.node.children[0]?.label === 'WHNP' && !['NP', 'PP'].includes(prior.node.children.at(-1)?.children.at(-1)?.label ?? '')) {
+          const comma = chart[middle][middle + 1].get(',')!;
+          put(start, end, 'S', { cost: prior.cost + comma.cost + relativeClause.cost + 0.5, node: {
+            label: 'S', children: [prior.node, comma.node, relativeClause.node],
+          } });
+        }
+        // A subordinator's complement ends at the boundary before a new matrix clause.
+        const embedded = /^(?:if|when|whenever|while|although|though|unless|as|had)$/iu.test(words[start - 1] ?? '');
+        const comment = middle === start + 2 && (/^you$/iu.test(words[start]) && /^(?:know|see)$/iu.test(words[start + 1])
+          || /^i$/iu.test(words[start]) && /^mean$/iu.test(words[start + 1]));
+        if (prior && next && comment && finiteClause(next.node)) {
+          const comma = chart[middle][middle + 1].get(',')!;
+          put(start, end, 'S', { cost: prior.cost + next.cost + comma.cost, node: {
+            label: 'S', children: [{ label: 'PRN', children: [prior.node, comma.node] }, next.node],
+          } });
+        }
+        if (prior && next && !embedded && !comment && independentPredicate(prior.node)) {
+          const predicate = independentPredicate(next.node);
+          if (predicate && !isReportingVerb(leftmostWord(predicate)) && leftmostTag(next.node) !== 'CC') {
+            const comma = chart[middle][middle + 1].get(',')!;
+            put(start, end, 'S', { cost: prior.cost + next.cost + comma.cost + 0.65, node: {
+              label: 'S', children: [prior.node, comma.node, next.node],
+            } });
+          }
+        }
+        // A shared subject licenses a comma series of parallel VPs when a coordinator closes it.
+        const firstVP = chart[start][middle].get('VP');
+        if (firstVP) {
+          const conjunction = chart[middle + 1][middle + 2].get('CC');
+          const afterComma = middle + (conjunction ? 2 : 1);
+          const rest = afterComma < end ? chart[afterComma][end].get('VP') : undefined;
+          const tag = leftmostTag(firstVP.node);
+          if (rest && /^(?:VB|VBD|VBP|VBZ)$/u.test(tag) && tag === leftmostTag(rest.node)
+            && (conjunction ? words[start - 1] === ',' : rest.node.children.some(child => child.label === 'CC'))) {
+            const comma = chart[middle][middle + 1].get(',')!;
+            const children = conjunction
+              ? [{ label: 'VP', children: [...firstVP.node.children, comma.node] }, conjunction.node, rest.node]
+              : [firstVP.node, comma.node, rest.node];
+            put(start, end, 'VP', { cost: firstVP.cost + rest.cost + comma.cost + (conjunction?.cost ?? 0) + coordinationCost.VP,
+              node: { label: 'VP', children } });
+          }
+        }
+        if (ranked && words[middle + 1].toLowerCase().endsWith('ing')) {
+          const matrix = chart[start][middle].get('S'), supplement = chart[middle + 1][end].get('VP');
+          if (matrix && finiteClause(matrix.node) && supplement?.node.children[0]?.label === 'VBG') {
+            const comma = chart[middle][middle + 1].get(',')!;
+            put(start, end, 'S', { cost: matrix.cost + comma.cost + supplement.cost + 0.7, node: {
+              label: 'S', children: [...matrix.node.children, comma.node, { label: 'S', children: [supplement.node] }],
+            } });
+          }
+        }
         const left = chart[start][middle].get('NP'), right = chart[middle + 1][end].get('NP');
+        // A supplementary relative modifies the preceding nominal and may end with a comma.
+        const finalComma = words[end - 1] === ',';
+        const relative = chart[middle + 1][end - Number(finalComma)]?.get('SBAR');
+        if (left && relative && /^(?:who|whom|whose|which|where|when)$/iu.test(words[middle + 1])
+          && relative.node.children.some(child => child.label.startsWith('WH'))) {
+          const comma = chart[middle][middle + 1].get(',')!.node;
+          put(start, end, 'NP', { cost: left.cost + relative.cost + 0.2, node: {
+            label: 'NP', children: [left.node, comma, relative.node, ...(finalComma ? [chart[end - 1][end].get(',')!.node] : [])],
+          } });
+          while (close(start, end)) { /* close the modified nominal */ }
+        }
+        // A reduced relative can interrupt the subject before its finite predicate.
+        const reduced = finalComma && chart[middle + 1][end - 1].get('VP');
+        if (left && reduced && /^(?:VBN|VBG)$/u.test(leftmostTag(reduced.node))) {
+          const comma = () => ({ label: ',', children: [{ label: ',', children: [] }] });
+          put(start, end, 'NP', { cost: left.cost + reduced.cost + 0.55, node: {
+            label: 'NP', children: [left.node, comma(), reduced.node, comma()],
+          } });
+        }
         const description = words[end - 1] === ',' ? chart[middle + 1][end - 1].get('NP') : undefined;
         if (left && description && ['DT', 'PRP$'].includes(leftmostTag(description.node))) {
           const comma = () => ({ label: ',', children: [{ label: ',', children: [] }] });
@@ -1298,31 +1544,106 @@ export function parseTaggedSentence(input: string, pos?: PosLookup): RawNode {
         }
       }
       if (!chart[middle][middle + 1].has('CC')) continue;
-      for (const label of ['S', 'VP', 'NP', 'ADJP', 'PP']) {
+      for (const label of ['S', 'VP', 'NP', 'ADJP', 'ADVP', 'PP']) {
         const left = chart[start][middle].get(label), right = chart[middle + 1][end].get(label), conjunction = chart[middle][middle + 1].get('CC');
         if (!left || !right || !conjunction) continue;
-        put(start, end, label, { cost: left.cost + right.cost + conjunction.cost + coordinationCost[label], node: { label, children: [left.node, conjunction.node, right.node] } });
+        if (put(start, end, label, { cost: left.cost + right.cost + conjunction.cost + coordinationCost[label], node: { label, children: [left.node, conjunction.node, right.node] } })) coordinated = true;
       }
     }
+    if (ranked && coordinated) while (close(start, end)) { /* promote complete conjuncts */ }
   }
   let best = chart[0][words.length].get('S');
+  if (words[1] === ')' && /^\d+$/u.test(words[0]) && words.length > 2) {
+    const body = chart[2][words.length].get('S');
+    if (body) best = { cost: body.cost, node: { label: 'S', children: [
+      { label: 'LS', children: [{ label: 'CD', children: [{ label: words[0], children: [] }] }, { label: '-RRB-', children: [{ label: ')', children: [] }] }] },
+      ...body.node.children,
+    ] } };
+  }
+  // A list marker belongs to the item it actually introduces.
+  if (!best && words.length > 1 && /^(?:—|–|--?|-{3,}|\.\.\.)$/u.test(words[0])) {
+    const body = chart[1][words.length].get('S') ?? chart[1][words.length].get('NP');
+    if (body) best = { cost: body.cost, node: { label: body.node.label === 'S' ? 'S' : 'FRAG', children: [
+      { label: ':', children: [{ label: words[0], children: [] }] },
+      ...(body.node.label === 'S' ? body.node.children : [body.node]),
+    ] } };
+  }
+  if (!best) {
+    for (let i = 1; i < words.length - 1; i++) {
+      if (!/^(?:—|–|--?)$/u.test(words[i])) continue;
+      const resumed = chart[i + 1][words.length].get('S');
+      if (!resumed || !finiteClause(resumed.node)) continue;
+      const complete = chart[0][i].get('S') ?? chart[0][i].get('SBAR');
+      // A speaker can abandon a determiner or subordinator and restart at the dash.
+      const stub = chart[i - 1][i].get('DT') ?? chart[i - 1][i].get('IN');
+      const prefix = !complete && i > 1 && stub ? chart[0][i - 1].get('S') ?? chart[0][i - 1].get('CC') : undefined;
+      if (!complete && !prefix) continue;
+      const abandoned = complete ? [complete.node] : [prefix!.node, stub!.node];
+      best = { cost: resumed.cost, node: { label: 'S', children: [
+        { label: 'EDITED', children: [...abandoned, chart[i][i + 1].get(':')!.node] }, ...resumed.node.children,
+      ] } };
+      break;
+    }
+  }
   // Prefer an explicit closing comma to swallowing the matrix subject into a fronted adjunct.
+  const clauseStart = chart[0][1].has('CC') && /^(?:and|but|or|yet|so)$/iu.test(words[0]) && words.length > 2 ? 1 : 0;
   for (let comma = 1; comma < words.length - 1; comma++) {
-    if (words[comma] !== ',') continue;
-    const adjunct = chart[0][comma].get('SBAR'), matrix = chart[comma + 1][words.length].get('S');
+    if (words[comma] !== ',' || comma <= clauseStart) continue;
+    const adjunct = chart[clauseStart][comma].get('SBAR'), matrix = chart[comma + 1][words.length].get('S');
     const clause = adjunct?.node.children.find(child => child.label === 'S');
-    if (adjunct?.node.children[0]?.label !== 'IN' || !clause?.children.some(child => child.label === 'VP') || !matrix) continue;
-    best = { cost: adjunct.cost + matrix.cost, node: { label: 'S', children: [adjunct.node, { label: ',', children: [{ label: ',', children: [] }] }, matrix.node] } };
+    if (!matrix) continue;
+    const prep = chart[clauseStart][comma].get('PP');
+    const predicate = clause?.children.find(child => child.label === 'VP');
+    const finiteAdjunct = predicate && adjunct?.node.children[0]?.label === 'IN';
+    const nominalReading = prep?.node.children[0]?.label === 'IN'
+      && !words.slice(clauseStart, comma).includes(',')
+      && !/^(?:if|when|whenever|unless|although|though|whereas|while|because|whether|that)$/u.test(leftmostWord(prep.node));
+    const selected = finiteAdjunct && (!nominalReading || isFiniteVerbPhrase(predicate))
+      ? adjunct : nominalReading && independentPredicate(matrix.node) ? prep : undefined;
+    if (!selected) continue;
+    const cc = clauseStart ? chart[0][1].get('CC') : undefined;
+    const punctuation = chart[comma][comma + 1].get(',')!;
+    const prefix = cc ? [cc.node] : [];
+    const body = selected.node.label === 'PP'
+      ? [{ label: 'ADJX', children: [selected.node, punctuation.node] }, matrix.node]
+      : [selected.node, punctuation.node, matrix.node];
+    best = { cost: selected.cost + matrix.cost + punctuation.cost + (cc?.cost ?? 0), node: { label: 'S', children: [...prefix, ...body] } };
+    break;
+  }
+  // An overt subject on each side of a comma and coordinator licenses a matrix-level
+  // reading even when the first verb also selects a finite complement.
+  for (let comma = 1; comma < words.length - 3; comma++) {
+    if (words[comma] !== ',' || !/^(?:and|but|yet|or)$/iu.test(words[comma + 1])) continue;
+    const right = chart[comma + 2][words.length].get('S');
+    const cc = chart[comma + 1][comma + 2].get('CC');
+    if (!right || !cc || !independentPredicate(right.node)) continue;
+    let left = chart[0][comma].get('S');
+    const previous = words.lastIndexOf(',', comma - 1);
+    const first = previous > 0 && chart[0][previous].get('S');
+    const second = previous > 0 && chart[previous + 1][comma].get('S');
+    if (first && second && independentPredicate(first.node) && independentPredicate(second.node)) {
+      const separator = chart[previous][previous + 1].get(',')!;
+      left = { cost: first.cost + second.cost + separator.cost + 0.65,
+        node: { label: 'S', children: [first.node, separator.node, second.node] } };
+    } else if (!left || !independentPredicate(left.node)
+      || !left.node.children.some(part => part.label === 'VP' && part.children.some(ch => ch.label === 'SBAR' || ch.label === 'S'))) continue;
+    const punctuation = chart[comma][comma + 1].get(',')!;
+    const clause = { label: 'S', children: [...left.node.children, punctuation.node] };
+    if (!best?.node.children.some(part => part.label === 'CC')) best = {
+      cost: left.cost + right.cost + cc.cost + punctuation.cost + coordinationCost.S,
+      node: { label: 'S', children: [clause, cc.node, right.node] },
+    };
     break;
   }
   {
     const stop = chart[words.length - 1][words.length].get('.')
-      ?? (words.at(-1) === ':' ? chart[words.length - 1][words.length].get(':') : undefined);
+      ?? chart[words.length - 1][words.length].get(':');
     const end = stop ? words.length - 1 : words.length;
     const wh = stop?.node.children[0].label.includes('?') ? chart[0][end].get('WHADVP') : undefined;
-    const interjection = chart[0][end].get('UH'), adverbial = chart[0][end].get('ADVP');
-    const heading = words.at(-1) === ':' ? chart[0][end].get('NP') : undefined;
-    const clause = words.at(-1) === ':' ? chart[0][end].get('S') : undefined;
+    const reply = chart[0][end].get('INTJ');
+    const interjection = reply ?? chart[0][end].get('UH'), adverbial = chart[0][end].get('ADVP');
+    const heading = stop?.node.label === ':' ? chart[0][end].get('NP') : undefined;
+    const clause = stop?.node.label === ':' ? chart[0][end].get('S') : undefined;
     const subjectPredicate = clause?.node.children.some(child => child.label === 'NP') && clause.node.children.some(child => child.label === 'VP');
     if (!best && stop && clause && (!heading || subjectPredicate)) best = {
       cost: clause.cost + stop.cost, node: { label: 'S', children: [...clause.node.children, stop.node] },
@@ -1331,18 +1652,113 @@ export function parseTaggedSentence(input: string, pos?: PosLookup): RawNode {
     const key = word?.toLocaleLowerCase('en');
     const knownAdverb = key && (adverbs.has(key) || pos?.(key)?.some(([part]) => part === 'adverb')
       || closed.some(([tag, items]) => tag === 'RB' && items.includes(key)) || word === key && /ly$/u.test(key));
-    const fragment = wh ?? interjection ?? (knownAdverb ? adverbial : undefined) ?? heading;
-    if ((!best || wh) && fragment) best = { cost: fragment.cost, node: { label: 'FRAG', children: [fragment.node, ...(stop ? [stop.node] : [])] } };
+    const nominal = chart[0][end].get('NP');
+    const list = nominal && isNominalList(nominal.node) && nominal.node.children.length >= 5
+      && nominal.node.children.every((item, i) => {
+        if (i % 2 === 1) return true;
+        if (item.children.length !== 1 || !/^NNS?$/u.test(item.children[0].label)) return false;
+        const readings = pos(leftmostWord(item)) ?? [];
+        const count = (part: WordNetPos) => readings.find(([key]) => key === part)?.[1] ?? 0;
+        return !count('verb') || count('noun') > count('verb');
+      })
+      ? nominal : undefined;
+    const subordinate = chart[0][end].get('SBAR');
+    const isolatedClause = subordinate?.node.children[0]?.label === 'IN' && /^(?:because|although|whereas|unless|if|since|while|when)$/iu.test(words[0])
+      && !words.includes(',') && subordinate.node.children.some(part => finiteClause(part))
+      && best?.node.children[0]?.label === 'PP' ? subordinate : undefined;
+    const wholePhrase = nominal && /^(?:NN|JJ|CD)/u.test(leftmostTag(nominal.node)) ? nominal
+      : chart[0][end].get('SBAR') ?? chart[0][end].get('PP');
+    const name = nameParts.slice(0, end).every(Boolean) && !pos(words[0])?.some(([part]) => part === 'verb' || part === 'adjective') && nominal?.node.children.every(child => child.label === 'NNP') && nominal.node.children.length >= 2 ? nominal : undefined;
+    // A nominal followed only by an infinitive can be a complete heading ("a place to stay").
+    const [topic, infinitive] = best?.node.children ?? [];
+    const infinitivalHeading = topic?.label === 'NP' && infinitive?.label === 'VP' && leftmostTag(infinitive) === 'TO'
+      && best?.node.children.slice(2).every(part => part === stop?.node)
+      && infinitiveNoun.test(rightmostWord(topic)) ? nominal : undefined;
+    const fragment = infinitivalHeading ?? isolatedClause ?? name ?? list ?? wh ?? interjection ?? (knownAdverb ? adverbial : undefined) ?? heading ?? wholePhrase;
+    if ((!best || infinitivalHeading || isolatedClause || name || list || wh || reply) && fragment) best = { cost: fragment.cost, node: { label: 'FRAG', children: [fragment.node, ...(stop ? [stop.node] : [])] } };
   }
-  if (!best) {
-    throw new Error('TREE_PARSE');
+  // A comma introducing reported speech follows the matrix verb, outside its quoted complement.
+  for (let at = 2; at < words.length - 1; at++) {
+    if (!['"', '“'].includes(words[at]) || ![',', ':'].includes(words[at - 1])) continue;
+    const end = pairs.get(at) !== undefined ? pairs.get(at)! + 1 : interrupted === at ? words.length : 0;
+    if (end !== words.length) continue;
+    const quote = chart[at][end].get('QUOTE'), frame = chart[0][at - 1].get('S');
+    const predicate = frame?.node.children.at(-1);
+    if (!quote || !frame || predicate?.label !== 'VP' || !isReportingVerb(rightmostWord(predicate))) continue;
+    const comma = chart[at - 1][at].get(words[at - 1])!.node;
+    best = { cost: frame.cost + quote.cost, node: { label: 'S', children: [...frame.node.children.slice(0, -1), {
+      label: 'VP', children: [...predicate.children, comma, quote.node],
+    }] } };
   }
-  return indexMovement(normalize(best.node));
+  best = leadingQuotation(words, pairs.get(0), chart, pos) ?? best;
+  return best;
+}
+
+function normalizeSentence(node: RawNode, words: string[]) {
+  const root = normalize(node);
+  // Sentence-final punctuation scopes over the matrix clause, including its final complement.
+  const quoted = root.children.length === 3 && root.children[0].label === '``' && root.children[2].label === "''";
+  const clause = quoted ? root.children[1] : root;
+  if (['S', 'SQ', 'SBARQ'].includes(clause.label) && /^[.!?]+$/u.test(words.at(quoted ? -2 : -1) ?? '')) {
+    let owner = clause;
+    while (owner.children.at(-1)?.children.at(-1)?.children.length) owner = owner.children.at(-1)!;
+    if (owner !== clause && owner.children.length > 1 && owner.children.at(-1)?.label === '.') {
+      clause.children.push(owner.children.pop()!);
+    }
+  }
+  // The overt subject of a matrix declarative licenses a finite lexical predicate.
+  const subjectAt = root.label === 'S' ? root.children.findIndex(child => child.label === 'NP') : -1;
+  const predicate = subjectAt >= 0 ? root.children[subjectAt + 1] : undefined;
+  const verb = predicate?.label === 'VP' ? predicate.children[0] : undefined;
+  if (verb?.label === 'VB' && ['NNS', 'NNPS'].includes(nominalHeadTag(root.children[subjectAt]))) verb.label = 'VBP';
+  if (verb?.label === 'VBN' && /ed$/iu.test(firstWord(verb)?.label ?? '')) verb.label = 'VBD';
+  return root;
+}
+
+// Quoted speech and the following reporting clause have separate predicates.
+function leadingQuotation(words: string[], end: number | undefined, chart: Map<string, Cell>[][], pos?: PosLookup): Cell | undefined {
+  if (end === undefined || end < 2 || words[0] === '(' || end + 1 >= words.length) return;
+  let matrix = chart[end + 1][words.length].get('S');
+  const verb = matrix?.node.children.find(child => child.label === 'VP');
+  const first = end + 1, last = words.length;
+  const finalStop = chart[last - 1][last].get('.');
+  const subjectEnd = finalStop ? last - 1 : last;
+  const report = words[first].toLowerCase();
+  // In quoted-speech inversion the postverbal nominal is the reporting subject.
+  if (first + 1 < subjectEnd && isReportingVerb(report)) {
+    const subject = chart[first + 1][subjectEnd].get('NP');
+    const tag = chart[first][first + 1];
+    const finite = tag.get('VBD') ?? tag.get('VBZ') ?? tag.get('VBP');
+    if (subject && finite) matrix = { cost: finite.cost + subject.cost, node: { label: 'SINV', children: [
+      { label: 'VP', children: [finite.node] }, subject.node, ...(finalStop ? [finalStop.node] : []),
+    ] } };
+  }
+  if (!matrix || matrix.node.label !== 'SINV' && (!verb || matrix.node.children[0]?.label !== 'NP'
+    || !isReportingVerb(leftmostWord(verb)))) return;
+
+  const stop = chart[end - 1][end].get('.') ?? chart[end - 1][end].get(',');
+  const contentEnd = stop ? end - 1 : end;
+  const content = chart[1][contentEnd];
+  const single = contentEnd === 2;
+  const word = words[1].toLowerCase();
+  const response = single && /^(?:okay|ok|thanks|hello|hi|goodbye)$/u.test(word)
+    ? { node: { label: 'UH', children: [{ label: words[1], children: [] }] }, cost: 0 } : content.get('UH');
+  const name = single && content.has('NNP') && !verbishKey(word, pos?.(word) ?? []) ? content.get('NP') : undefined;
+  const phrase = response ?? content.get('WHNP') ?? name ?? content.get('SBARQ') ?? content.get('S') ?? content.get('NP') ?? content.get('VP');
+  if (!phrase) return;
+  const fullClause = ['S', 'SBARQ'].includes(phrase.node.label);
+  const fragment = phrase.node.label === 'UH' ? { label: 'INTJ', children: [phrase.node] } : phrase.node;
+  const speech = { label: fullClause ? phrase.node.label : 'FRAG', children: [
+    { label: '``', children: [{ label: words[0], children: [] }] },
+    ...(fullClause ? phrase.node.children : [fragment]), ...(stop ? [stop.node] : []),
+    { label: "''", children: [{ label: words[end], children: [] }] },
+  ] };
+  return { cost: matrix.cost + phrase.cost, node: { label: matrix.node.label, children: [speech, ...matrix.node.children] } };
 }
 
 // Base nominals are folded into the NP so prenominal material is flat, as in PTB II.
 // Place traces after building the clause that contains them.
-const whLabels = new Set(['WHNP', 'WHADVP', 'WHPP', 'WDT', 'WP', 'WP$', 'WRB']);
+const whLabels = new Set(['WHNP', 'WHADVP', 'WHADJP', 'WHPP', 'WDT', 'WP', 'WP$', 'WRB']);
 const complementLabels = new Set(['NP', 'PP', 'SBAR', 'S', 'ADJP', 'PRP']);
 
 function firstWord(node: RawNode | undefined): RawNode | undefined {
@@ -1353,6 +1769,11 @@ function firstWord(node: RawNode | undefined): RawNode | undefined {
     if (found) return found;
   }
   return undefined;
+}
+
+function nominalHeadTag(node: RawNode): string {
+  while (node.children.length && node.children[0].children.length) node = node.children[headIndex(node)];
+  return node.label;
 }
 
 function headWord(node: RawNode): RawNode {
@@ -1370,10 +1791,32 @@ function hasComplement(vp: RawNode) {
   return vp.children.some(child => complementLabels.has(child.label) || child.label === 'VP' || isTraceLabel(child.label));
 }
 
+// These frames allow a nominal object before a separate prepositional complement.
+const locativeObjectPrepositions = ['on', 'in', 'at', 'into', 'onto', 'under', 'inside', 'beside', 'behind', 'between'];
+const objectBeforePp: Record<string, readonly string[]> = {
+  put: locativeObjectPrepositions, place: locativeObjectPrepositions, set: locativeObjectPrepositions,
+  carry: locativeObjectPrepositions, store: locativeObjectPrepositions, rub: ['on', 'against', 'with'],
+  ask: ['for'], accuse: ['of'], deprive: ['of'], provide: ['with'], protect: ['from'], compare: ['with', 'to'],
+};
+
+function objectBeforePreposition(vp: RawNode) {
+  const pp = vp.children.find(child => child.label === 'PP');
+  if (!pp || vp.children.some(child => child !== pp && complementLabels.has(child.label))) return false;
+  const verb = firstWord(vp.children.find(child => /^VB/u.test(child.label)))?.label.toLowerCase();
+  const prep = firstWord(pp)?.label.toLowerCase();
+  return verb && prep && selectsObjectPP(verb, prep);
+}
+
+function selectsObjectPP(verb: string, prep: string) {
+  return [verb, ...lemmaCandidates(verb, undefined, 'verb')].some(lemma =>
+    Object.hasOwn(objectBeforePp, lemma) && objectBeforePp[lemma].includes(prep));
+}
+
 // Follow auxiliary projections before locating an object or a stranded preposition.
-function extractionSite(vp: RawNode): RawNode | undefined {
+function extractionSite(vp: RawNode, overtObject = false): RawNode | undefined {
+  if (vp.children.some(child => child.label === 'CC' || child.label === 'CONJP')) return;
   const nested = vp.children.find(child => child.label === 'VP');
-  if (nested) return vp.children.some(child => ['NP', 'PP', 'SBAR', 'S'].includes(child.label)) ? undefined : extractionSite(nested);
+  if (nested) return vp.children.some(child => ['NP', 'PP', 'SBAR', 'S'].includes(child.label)) ? undefined : extractionSite(nested, overtObject);
   const stranded = vp.children.find(child => child.label === 'PP' && child.children.length === 1 && ['IN', 'TO'].includes(child.children[0].label));
   if (stranded) return stranded;
   const complement = vp.children.find(child => child.label === 'SBAR' && child.children[0]?.label === 'IN' && firstWord(child.children[0])?.label.toLocaleLowerCase('en') === 'that');
@@ -1382,9 +1825,9 @@ function extractionSite(vp: RawNode): RawNode | undefined {
   if (clause && embedded && !vp.children.some(child => child !== clause && ['NP', 'PP', 'S', 'ADJP'].includes(child.label))) {
     // A zero-complementizer subject gap belongs inside the embedded clause.
     if (!complement && !clause.children.some(child => ['NP', 'PRP', 'EX'].includes(child.label))) return clause;
-    return extractionSite(embedded);
+    return extractionSite(embedded, overtObject);
   }
-  return !hasComplement(vp) ? vp : undefined;
+  return !hasComplement(vp) || overtObject && objectBeforePreposition(vp) ? vp : undefined;
 }
 
 function isAdverbialWh(node: RawNode): boolean {
@@ -1399,20 +1842,71 @@ function copularGapSite(clause: RawNode, vp: RawNode | undefined): RawNode | und
   if (site.label === 'SQ' && site.children.filter(child => child.label === 'NP').length === 1 && !site.children.some(child => ['VP', 'ADJP', 'PP'].includes(child.label))) return site;
 }
 
+function whPredicateSite(wh: RawNode | undefined, clause: RawNode, vp: RawNode | undefined) {
+  if (!wh || wh.label !== 'WHADJP' && !(wh.label === 'WHADVP' && ['how', 'where', 'when'].includes(firstWord(wh)?.label.toLowerCase() ?? ''))) return;
+  return copularGapSite(clause, vp);
+}
+
 // A trace is the empty node the moved constituent left behind; it is filled in by the index pass.
 function trace(): RawNode {
   return { label: 't', children: [] };
 }
 
+// A nominal object precedes trailing adjuncts at its own extraction site.
+function insertNominalGap(site: RawNode, gap: RawNode) {
+  if (site.label === 'S') { site.children.unshift(gap); return; }
+  const verb = site.children.findIndex(child => /^VB/u.test(child.label));
+  const adjunct = verb < 0 ? -1 : site.children.findIndex((child, index) => index > verb && ['ADVP', 'NP-TMP', 'PP'].includes(child.label));
+  site.children.splice(adjunct < 0 ? site.children.length : adjunct, 0, gap);
+}
+
 // Index the wh-nominal inside a fronted phrase, never its preposition or complementizer.
 function fillerOf(node: RawNode | undefined): RawNode | undefined {
   if (!node) return undefined;
-  // A pied-piped prepositional phrase moves with its wh-noun, so the noun carries the index.
-  const whNoun = node.label === 'WHPP' || node.label === 'PP' ? node.children.find(child => child.label === 'WHNP') : undefined;
-  const word = firstWord(whNoun ?? node);
-  return word && word.label.toLocaleLowerCase('en') !== 'that' && word.label.toLocaleLowerCase('en') !== 'whoever'
-    ? word
-    : undefined;
+  if (['WP', 'WP$', 'WDT', 'WRB'].includes(node.label)) {
+    const word = firstWord(node);
+    if (word && /^(?:wh(?:at|ich|o|om|ose|ere|en|y)|how)(?:ever)?$/iu.test(word.label) && word.label.toLowerCase() !== 'whoever') return word;
+  }
+  for (const child of node.children) {
+    const word = fillerOf(child);
+    if (word) return word;
+  }
+}
+
+function frontedPredicate(clause: RawNode) {
+  if (clause.label !== 'S') return;
+  const [topic, second] = clause.children;
+  const comma = second?.label === ',';
+  if (!topic || !(topic.label === 'ADJP' || topic.label === 'NP' && comma)) return;
+  const [subject, predicate] = clause.children.slice(comma ? 2 : 1);
+  const verb = predicate?.children[0];
+  if (subject?.label !== 'NP' || predicate?.label !== 'VP' || !verb || !/^VB/u.test(verb.label)) return;
+  const word = auxiliaryKey(firstWord(verb)?.label ?? '');
+  if (!beWords.has(word) && !(topic.label === 'ADJP' && /^(?:look|sound|seem)(?:s|ed)?$/u.test(word))) return;
+  const adjunctsOnly = predicate.children.slice(1).every(child => ['ADVP', 'NP-TMP'].includes(child.label)
+    || child.label === 'NP' && /^(?:day|week|month|year|night|morning|afternoon|evening)$/iu.test(headWord(child).label)
+    || child.label === 'PP' && topic.label === 'ADJP');
+  if (!adjunctsOnly) return;
+  const gap = trace();
+  predicate.children.splice(1, 0, { label: topic.label, children: [gap] });
+  return { trace: gap, filler: headWord(topic) };
+}
+
+function expletivePassive(subject: RawNode, passive: RawNode) {
+  if (subject.children.some(child => child.label === 'EX')) return true;
+  return firstWord(subject)?.label.toLowerCase() === 'it'
+    && passive.children.some(child => child.label === 'SBAR' && firstWord(child)?.label.toLowerCase() === 'that')
+    && passive.children.some(child => child.label === 'VBN' && /^(?:said|thought|believed|reported|assumed|expected|known)$/iu.test(firstWord(child)?.label ?? ''));
+}
+
+// A stranded preposition or a concrete antecedent with a transitive reading supports relative that.
+const objectActions = new Set('borrow build buy carry choose clean collect design fix lend make open own paint purchase read repair replace return sell use visit wash wear write'.split(' '));
+function supportsObjectRelative(antecedent: RawNode, site: RawNode) {
+  const noun = headWord(antecedent).label.toLowerCase();
+  if (![noun, ...fallbackLemmas(noun, 'noun')].some(word => artifactNouns.has(word))) return false;
+  if (site.label === 'PP') return true;
+  const verb = firstWord(site.children.find(child => /^VB/u.test(child.label)))?.label.toLowerCase();
+  return site.label === 'VP' && verb && [verb, ...fallbackLemmas(verb, 'verb')].some(word => objectActions.has(word));
 }
 
 /**
@@ -1421,11 +1915,14 @@ function fillerOf(node: RawNode | undefined): RawNode | undefined {
  * the end of the verb phrase, a passive puts it in the object slot of the participle, and a
  * subject gap puts it at the left edge of the clause.
  */
-function indexMovement(root: RawNode): RawNode {
-  const pairs: { trace: RawNode; filler?: RawNode }[] = [];
+export function indexMovement(root: RawNode, source: 'chart' | 'model' = 'chart'): RawNode {
+  const pairs: { trace: RawNode; filler: RawNode }[] = [];
+  const reserved = new Set<number>();
   // Nested clauses and nominals own their extraction gaps.
   const lowerHasTrace = (node: RawNode): boolean => node.children.some(child => isTraceLabel(child.label) || pairs.some(pair => pair.trace === child) || !['NP', 'SBAR', 'S', 'SQ', 'SBARQ'].includes(child.label) && lowerHasTrace(child));
   const walk = (node: RawNode, insideNominal: boolean, previous?: RawNode): RawNode => {
+    const originalIndex = labelIndex(node.label);
+    if (originalIndex !== undefined) reserved.add(originalIndex);
     const children: RawNode[] = [];
     node.children.forEach((child, index) => children.push(walk(child, node.label === 'NP' || (insideNominal && node.label === 'SBAR'), node.label === 'NP' && children.length ? { label: 'NP', children: [...children] } : children[index - 1])));
     const copy: RawNode = { label: node.label, children };
@@ -1433,7 +1930,7 @@ function indexMovement(root: RawNode): RawNode {
     if (copy.label === 'SBAR') {
       const [subject, predicate] = children;
       const demonstrative = subject?.children[0];
-      if (insideNominal && previous?.label === 'NP' && children.length === 2 && predicate && isFiniteVerbPhrase(predicate)
+      if (source === 'chart' && insideNominal && previous?.label === 'NP' && children.length === 2 && predicate && isFiniteVerbPhrase(predicate)
         && subject?.label === 'NP' && subject.children.length === 1 && demonstrative?.label === 'DT'
         && firstWord(demonstrative)?.label.toLocaleLowerCase('en') === 'that') {
         // The lone postnominal “that” is the relativizer, not an overt clause subject.
@@ -1442,13 +1939,27 @@ function indexMovement(root: RawNode): RawNode {
       }
       const clause = children.find(child => ['S', 'VP'].includes(child.label));
       const vp = clause ? verbPhraseOf(clause) : undefined;
+      // Indefinite person/thing pronouns cannot select a finite content clause.
+      // A finite clause with its own subject and an open argument licenses relative "that".
+      const marker = children[0];
+      if (insideNominal && previous && marker?.label === 'IN' && firstWord(marker)?.label.toLowerCase() === 'that'
+        && clause?.label === 'S' && clause.children.some(child => child.label === 'NP')
+        && vp && isFiniteVerbPhrase(vp)) {
+        const site = extractionSite(vp);
+        if (site && (/^(?:some|any|every|no)(?:thing|one|body)$/iu.test(headWord(previous).label)
+          || source === 'chart' && supportsObjectRelative(previous, site))) {
+          children[0] = { label: 'WHNP', children: [{ ...marker, label: 'WDT' }] };
+        }
+      }
       const wh = children.find(child => whLabels.has(child.label) || child.label === 'PP' && child.children.some(part => part.label === 'WHNP'));
       const word = wh ? firstWord(wh) : undefined;
       const thatRelative = word !== undefined && word.label.toLocaleLowerCase('en') === 'that';
       // The preceding nominal supplies its grammatical head, excluding postmodifiers.
       const headOfNominal = previous ? headWord(previous) : undefined;
       const filler = thatRelative ? word : fillerOf(wh) ?? (wh ? undefined : headOfNominal);
-      if (clause && vp) {
+      const zeroRelative = !wh && insideNominal && previous?.label === 'NP' && children.length === 1
+        && clause?.label === 'S' && vp && extractionSite(vp)?.label === 'PP';
+      if (clause && vp && filler && (source === 'chart' || wh || zeroRelative)) {
         // A zero relative puts the subject beside the verb phrase instead of inside an S node.
         const clauseIsPhrase = clause.label === 'VP';
         const hasSubject = clauseIsPhrase
@@ -1456,25 +1967,22 @@ function indexMovement(root: RawNode): RawNode {
           : clause.children.some(child => ['NP', 'PRP', 'EX'].includes(child.label));
         // A fronted wh-subject leaves a subject gap, not an object gap.
         const subjectless = clause.label === 'S' && !hasSubject;
-        // A "that" clause is ambiguous between complement and relative, so it carries no gap; a
-        // wh-relative and a zero relative have an overt or zero operator and therefore do.
+        // The unresolved complementizer reading carries no movement index.
         const thatClause = children[0]?.label === 'IN' && (firstWord(children[0])?.label ?? '').toLocaleLowerCase('en') === 'that';
         const operatorMarked = !thatClause && (wh !== undefined || !children.some(child => child.label === 'IN'));
         // A reflexive subject marks an appositive ("she herself arrived"), not a relative clause.
         const subjectNode = clauseIsPhrase ? children.find(child => child !== clause && ['NP', 'PRP'].includes(child.label)) : clause.children.find(child => ['NP', 'PRP'].includes(child.label));
         const reflexive = /^(?:my|your|him|her|it|our|them)sel(?:f|ves)$/u.test((firstWord(subjectNode)?.label ?? '').toLocaleLowerCase('en'));
-        const site = extractionSite(vp);
+        const site = extractionSite(vp, wh?.label === 'WHNP');
         const objectGap = (insideNominal || wh?.label === 'WHNP') && operatorMarked && (!wh || wh.label === 'WHNP') && hasSubject && !reflexive && site !== undefined && !lowerHasTrace(site);
         // Relative adjuncts keep an adverbial or prepositional gap, never an object gap.
         // A bare temporal when may introduce an adjunct rather than a moved interrogative.
-        const adverbialGap = wh && (wh.label === 'WHPP' || isAdverbialWh(wh) && (insideNominal || word?.label.toLocaleLowerCase('en') !== 'when')) && !lowerHasTrace(vp);
-        const adjectiveSite = wh?.label === 'WHADVP' && (wh.children.some(child => child.label === 'ADJP') || ['how', 'where', 'when'].includes(firstWord(wh)?.label.toLocaleLowerCase('en') ?? '')) ? copularGapSite(clause, vp) : undefined;
+        const selectedWhen = previous && /^VB/u.test(previous.label) && /^(?:ask(?:s|ed|ing)?|wonder(?:s|ed|ing)?)$/iu.test(firstWord(previous)?.label ?? '');
+        const adverbialGap = wh && (wh.label === 'WHPP' || isAdverbialWh(wh) && (insideNominal || selectedWhen || word?.label.toLocaleLowerCase('en') !== 'when')) && !lowerHasTrace(vp);
+        const adjectiveSite = whPredicateSite(wh, clause, vp);
         if (objectGap || adverbialGap || adjectiveSite) {
           const gap = trace();
-          if (objectGap) {
-            if (site!.label === 'S') site!.children.unshift(gap);
-            else site!.children.push(gap);
-          }
+          if (objectGap) insertNominalGap(site!, gap);
           else if (adjectiveSite) adjectiveSite.children.push({ label: ['where', 'when'].includes(firstWord(wh)?.label.toLocaleLowerCase('en') ?? '') ? 'PP' : 'ADJP', children: [gap] });
           else vp.children.push({ label: wh?.label === 'WHADVP' ? 'ADVP' : 'PP', children: [gap] });
           pairs.push({ trace: gap, filler });
@@ -1493,7 +2001,7 @@ function indexMovement(root: RawNode): RawNode {
       const filler = fillerOf(wh);
       if (wh && clause && filler) {
         const subjectless = !clause.children.some(child => ['NP', 'PRP', 'EX'].includes(child.label));
-        const adjectiveSite = wh.label === 'WHADVP' && (wh.children.some(child => child.label === 'ADJP') || ['how', 'where', 'when'].includes(firstWord(wh)?.label.toLocaleLowerCase('en') ?? '')) ? copularGapSite(clause, vp) : undefined;
+        const adjectiveSite = whPredicateSite(wh, clause, vp);
         if (adjectiveSite && !lowerHasTrace(adjectiveSite)) {
           const gap = trace();
           adjectiveSite.children.push({ label: ['where', 'when'].includes(firstWord(wh)?.label.toLocaleLowerCase('en') ?? '') ? 'PP' : 'ADJP', children: [gap] });
@@ -1503,37 +2011,30 @@ function indexMovement(root: RawNode): RawNode {
           clause.children.unshift(gap);
           pairs.push({ trace: gap, filler });
         } else if (vp) {
-          const candidate = wh.label === 'WHNP' ? extractionSite(vp) : undefined;
+          const candidate = wh.label === 'WHNP' ? extractionSite(vp, true) : undefined;
           const site = candidate && !lowerHasTrace(candidate) ? candidate : undefined;
           const adjunct = isAdverbialWh(wh) && !lowerHasTrace(vp);
           const prepositional = (wh.label === 'WHPP' || wh.label === 'PP') && !lowerHasTrace(vp);
           if (site || adjunct || prepositional) {
             const gap = trace();
-            if (site) {
-              if (site.label === 'S') site.children.unshift(gap);
-              else site.children.push(gap);
-            }
+            if (site) insertNominalGap(site, gap);
             else vp.children.push({ label: adjunct ? 'ADVP' : 'PP', children: [gap] });
             pairs.push({ trace: gap, filler });
           }
         }
       }
     }
+    const topicalized = frontedPredicate(copy);
+    if (topicalized) pairs.push(topicalized);
     // The parser's verbal VBN projection supplies passive evidence even without an overt agent.
     if (copy.label === 'S' || copy.label === 'SQ') {
       const subject = children.find(child => ['NP', 'PRP'].includes(child.label));
-      let vp = copy.label === 'SQ' ? copy : children.find(child => child.label === 'VP');
-      let passive: RawNode | undefined;
-      while (vp) {
-        const inner = vp.children.find(child => child.label === 'VP');
-        if (inner?.children.some(child => child.label === 'VBN') && vp.children.some(child => /^VB/u.test(child.label) && beWords.has(auxiliaryKey(firstWord(child)?.label ?? '')))) passive = inner;
-        vp = inner;
-      }
-      if (subject && passive && !lowerHasTrace(passive)) {
+      const passive = passiveParticiple(copy.label === 'SQ' ? copy : children.find(child => child.label === 'VP'));
+      if (subject && passive && !expletivePassive(subject, passive) && !lowerHasTrace(passive)) {
         const gap = trace();
-        const site = extractionSite(passive);
-        // A prepositional passive leaves its gap after the stranded preposition.
-        if (site?.label === 'PP') site.children.push(gap);
+        // Only a preposition selected by this participle can host its subject's gap.
+        const site = passive.children.find(child => child.label === 'PP' && child.children.length === 1 && ['IN', 'TO'].includes(child.children[0].label));
+        if (site) site.children.push(gap);
         else {
           const object = passive.children.findIndex(child => complementLabels.has(child.label) || child.label === 'VP');
           if (object < 0) passive.children.push(gap);
@@ -1548,12 +2049,67 @@ function indexMovement(root: RawNode): RawNode {
   const indices = new Map<RawNode, number>();
   let next = 0;
   for (const pair of pairs) {
-    let index = pair.filler ? indices.get(pair.filler) : undefined;
-    if (index === undefined) index = ++next;
+    let index = indices.get(pair.filler);
+    if (index === undefined) {
+      do { next++; } while (reserved.has(next));
+      if (next > 99) throw new Error('TREE_PARSE');
+      index = next;
+    }
     pair.trace.label = `t${subscript(index)}`;
-    if (pair.filler) { indices.set(pair.filler, index); pair.filler.label = withIndex(pair.filler.label, index); }
+    indices.set(pair.filler, index);
+    pair.filler.label = withIndex(pair.filler.label, index);
   }
   return result;
+}
+
+// Nouns that select a preposition favor keeping their adjacent complement inside the NP.
+const nominalFrames: Record<string, RegExp> = {
+  about: /^(?:story|stories|rumou?rs?|reports?|questions?|ideas?|debates?|concerns?|books?)$/u,
+  of: /^(?:possibilit(?:y|ies)|risk|method|process|act|cost|chance|means|idea|practice|art|fear|task)s?$/u,
+  with: /^(?:relationships?|connections?|associations?)$/u,
+  to: /^(?:introductions?|solutions?|answers?|approaches|approach|responses?|access)$/u,
+  on: /^(?:effects?|impacts?|papers?|reports?|work)$/u,
+  in: /^(?:interests?|differences?|changes?)$/u,
+};
+
+function selectsNominalPP(nominal: RawNode, pp: RawNode) {
+  let head = nominal;
+  while (head.children.length && ['NP', 'NOM'].includes(head.label)) head = head.children.at(-1)!;
+  const prep = leftmostWord(pp);
+  return nominal.label === 'NP' && /^NN/u.test(head.label) && Object.hasOwn(nominalFrames, prep)
+    && nominalFrames[prep].test(leftmostWord(head));
+}
+
+// Reattach only adjacent constituents along the right edge. Their words stay in source order.
+function attachNominalModifiers(parts: RawNode[]) {
+  for (let i = 1; i < parts.length; i++) {
+    const modifier = parts[i];
+    if (modifier.label !== 'PP' && modifier.label !== 'SBAR') continue;
+    let owner = parts, position = i - 1, governor = parts;
+    let nominal = owner[position], throughPP = false;
+    while (['VP', 'PP', 'ADJP'].includes(nominal.label) && nominal.children.length) {
+      if (nominal.label === 'VP') governor = nominal.children;
+      throughPP ||= nominal.label === 'PP';
+      owner = nominal.children;
+      position = owner.length - 1;
+      nominal = owner[position];
+    }
+    if (nominal.label !== 'NP') continue;
+    const verb = governor.find(part => /^VB/u.test(part.label));
+    if (modifier.label === 'PP') {
+      if (!selectsNominalPP(nominal, modifier)) continue;
+      if (verb && selectsObjectPP(leftmostWord(verb), leftmostWord(modifier))) continue;
+    } else {
+      const [marker, body] = modifier.children;
+      if (!throughPP || !body || nominal.children[0]?.label === 'PRP') continue;
+      if (verb && takesRecipientClause(leftmostWord(verb)) && leftmostWord(parts[i - 1]) === 'to') continue;
+      const relative = marker.label === 'WHNP' && /^(?:who|which|that)$/u.test(leftmostWord(marker))
+        || marker.label === 'NP' && isFiniteVerbPhrase(body) && extractionSite(body);
+      if (!relative) continue;
+    }
+    owner[position] = { label: 'NP', children: [nominal, modifier] };
+    parts.splice(i--, 1);
+  }
 }
 
 function normalize(node: RawNode): RawNode {
@@ -1597,6 +2153,7 @@ function normalize(node: RawNode): RawNode {
       clause!.children = clause!.children.filter(child => child !== nominal);
     }
   }
+  if (node.label === 'VP') attachNominalModifiers(children);
   if (node.label === 'VP' || node.label === 'SQ') {
     const perfect = children.some(child => /^VB/u.test(child.label) && haveWords.has(auxiliaryKey(firstWord(child)?.label ?? '')));
     const be = children.some(child => /^VB/u.test(child.label) && beWords.has(auxiliaryKey(firstWord(child)?.label ?? '')));

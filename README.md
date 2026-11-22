@@ -111,7 +111,7 @@ Open [Bookmarks](https://lingfern.com/library/saved) from the dictionary. Use â˜
 
 Enter a sentence, bracketed tree, outline or dependency notation. Press **Enter** to draw or **Shift+Enter** to add a line. The editor also accepts one CCGbank AUTO derivation and keeps its categories and branches.
 
-Turn on **Move** to drag-link node coindices; click it again or press Escape to leave this mode. Right-click or hold a node on a touchscreen for its menu.
+With **Move** on, drag a constituent onto its new parent. Each move of the same constituent leaves another trace with the same index. In a dependency tree this changes the head and preserves word order. Press Escape to exit. Right-click or long-press a node for its menu.
 
 Edits automatically restore from one device-local draft per profile; these tree drafts are excluded from backup and sync. Use **Save** for a separate named history snapshot.
 

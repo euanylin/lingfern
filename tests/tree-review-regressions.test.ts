@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
-import { drawConlluDependency, drawModelCcg, drawModelConstituency, drawTree, isWrittenTreeInput, sentenceFileName, treeFileName, treeForms, treeText } from '../src/shared/tree';
+import { dependencyModelInput, drawInstalledDependency, drawUdpipeDependency, drawConlluDependency, drawModelCcg, drawModelConstituency, drawTree, isWrittenTreeInput, sentenceFileName, treeFileName, treeForms, treeText } from '../src/shared/tree';
 import { isTraceLabel } from '../src/shared/tree-movement';
 import { lemmaCandidates, lemmaReadings, resolvePos, type PosLookup, type WordNetPos } from '../src/shared/wordnet-pos';
 
@@ -163,4 +163,188 @@ it('resolves regular degree morphology without borrowing noun or verb readings',
   expect(lemmaCandidates('thinner', undefined, 'verb')).not.toContain('thin');
   expect(lemmaCandidates('handed', undefined, 'verb')).toContain('hand');
   expect(resolvePos('thinner', new Map([['t', { thin: (5 << 8) | (7 << 4) | 3 }]]))).toEqual({ adjective: 5, adverb: 0, verb: 0, noun: 0 });
+});
+
+it('preserves literal labels and edge roles when generated trees are copied back into the editor', () => {
+  const word = 'alice@example.org';
+  const auto = drawModelCcg(word, '(<L NP NNP NNP ' + word + ' NP>)');
+  const natural = drawTree('Email ' + word + '.');
+  expect(natural.nodes.some(node => node.label === word && !node.role)).toBe(true);
+  for (const diagram of [natural, auto]) expect(drawTree(treeText(diagram)).nodes).toEqual(diagram.nodes);
+  const manual = drawTree('[S "New York@place"]');
+  expect(manual.nodes[1]).toMatchObject({ label: 'New York', role: 'place' });
+  manual.nodes[1].label = 'a "quoted" @ name';
+  manual.nodes[1].role = 'a @ role';
+  expect(drawTree(treeText(manual))).toEqual(manual);
+});
+
+it('round-trips literal dependency fields while retaining the older space notation', () => {
+  const input = '1\ta_b\t_\tNOUN\tNN\t_\t2\tnsubj\t_\t_\n2\twins\t_\tVERB\tVBZ\t_\t0\troot\t_\t_';
+  const diagram = drawConlluDependency(input, 'a_b wins');
+  diagram.nodes[0].role = 'subject relation';
+  expect(drawTree(treeText(diagram))).toEqual(diagram);
+  expect(drawTree('1 New_York 0 root').nodes[0].label).toBe('New York');
+  for (const broken of [input.replace('nsubj', '_'), input.replace('nsubj', 'root'), input.replace('root', 'dep')]) {
+    expect(() => drawConlluDependency(broken)).toThrow('TREE_PARSE');
+  }
+});
+
+it('preserves lexical subscripts and rejects private-use input', () => {
+  for (const form of ['dependency', 'constituency'] as const) expect(drawTree('CO₂ rises.', form).nodes.some(n => n.label === 'CO₂')).toBe(true);
+  const tree = '(S1 (S (NP (NN CO₂)) (VP (VBZ rises)) (. .)))';
+  for (const form of ['constituency', 'xbar', 'bare'] as const) expect(drawModelConstituency('CO₂ rises.', tree, form).nodes.some(n => n.label === 'CO₂')).toBe(true);
+  expect(() => drawTree('[S x\ue001]')).toThrow('TREE_PARSE');
+});
+
+it('keeps a long lexical token intact when its feature or category exceeds the node limit', () => {
+  const word = 'a'.repeat(199);
+  for (const form of ['feature', 'ccg'] as const) {
+    expect(drawTree('[NP [NN ' + word + ']]', form).nodes.some(node => node.label === word)).toBe(true);
+  }
+});
+
+it('recognizes an indented prose continuation and a category-labelled outline', () => {
+  expect(drawTree('The cat\n  slept.')).toEqual(drawTree('The cat slept.'));
+  expect(treeText(drawTree('My diagram\n  branch'))).toBe('["My diagram" branch]');
+  expect(treeText(drawTree('My diagram\n  NP\n    leaf.'))).toBe('["My diagram" [NP leaf.]]');
+});
+
+it.each(['“What?” my mother says.', '“Okay,” my mother says.', '“Renata,” my mother says.'])('keeps quoted speech apart from its reporting clause in %s', source => {
+  const text = treeText(drawTree(source));
+  expect(text).toMatch(/”\]\] \[NP \[PRP\$ my\] \[NN mother\]\] \[VP \[VBZ says\]\]/u);
+  expect(text).not.toContain('t₁');
+});
+
+it('imports a model terminal containing bracket syntax as one word', () => {
+  const word = 'array[1]';
+  const model = '(S1 (NP (NN "array[1]")))';
+  const parsed = drawModelConstituency(word, model);
+  expect(parsed.nodes.at(-1)?.label).toBe(word);
+  expect(drawTree(treeText(parsed))).toEqual(parsed);
+});
+
+it('parses excerpt boundaries without inventing the missing end of a quotation', () => {
+  for (const [input, mark] of [['“The lights went out.', '“'], ['We stayed there.”', '”']]) {
+    const result = drawTree(input, 'dependency');
+    expect(result.nodes.filter(node => ['“', '”'].includes(node.label)).map(node => node.label)).toEqual([mark]);
+    expect(result.nodes.find(node => node.label === mark)?.role).toBe('punct');
+  }
+  for (const input of ['She said, "They left.', '"They left," wrote Sam.', 'She said, "They left."']) {
+    const tree = drawTree(input, 'dependency');
+    expect(tree.nodes.find(node => node.id === tree.root)?.label).toBe(input.startsWith('"') ? 'wrote' : 'said');
+    expect(tree.nodes.find(node => node.label === 'left')?.role).toBe('ccomp');
+  }
+  expect(() => drawTree('She opened (the letter.')).toThrow('TREE_PARSE');
+});
+
+it('attaches both relative-clause commas locally and the final stop to the matrix', () => {
+  const tree = drawTree('The book, which she bought, fell.', 'dependency');
+  const bought = tree.nodes.find(node => node.label === 'bought')!;
+  expect(bought.role).toBe('acl:relcl');
+  const commas = tree.nodes.filter(node => node.label === ',');
+  expect(commas).toHaveLength(2);
+  for (const comma of commas) expect(bought.children).toContain(comma.id);
+  expect(tree.nodes.find(node => node.id === tree.root)?.label).toBe('fell');
+  expect(tree.nodes.find(node => node.label === 'fell')?.children).toContain(tree.nodes.at(-1)?.id);
+});
+
+it('keeps actual word boundaries in automatic dependency output and preserves manual labels', () => {
+  const dep = drawTree('We stayed because of the storm.', 'dependency');
+  expect(dep.nodes.map(node => node.label)).toEqual(['We', 'stayed', 'because', 'of', 'the', 'storm', '.']);
+  expect(dep.nodes.find(node => node.label === 'of')?.role).toBe('fixed');
+  expect(treeText(drawTree('We stayed because of the storm.'))).toContain('"because of"');
+  expect(drawTree('[NP [NN "because of"]]', 'dependency').nodes.map(node => node.label)).toEqual(['because of']);
+});
+
+it('retains the real heads of fragments, parentheticals and nominal complements', () => {
+  for (const [input, head] of [['2) We stayed.', 'stayed'], ['She has, however, been seen.', 'seen'], ['Before lunch;', 'lunch']]) {
+    const tree = drawTree(input, 'dependency');
+    expect(tree.nodes.find(node => node.id === tree.root)?.label).toBe(head);
+  }
+  const tree = drawTree('They gave him a box of letters.', 'dependency');
+  const letters = tree.nodes.find(node => node.label === 'letters')!;
+  expect(letters.role).toBe('nmod');
+  expect(tree.nodes.find(node => node.label === 'box')?.children).toContain(letters.id);
+});
+
+it('keeps the copula and case marker connected in a stranded copular question', () => {
+  const tree = drawTree('We know what the argument is about.', 'dependency');
+  expect(tree.nodes.find(node => node.label === 'about')?.role).toBe('case');
+  expect(tree.nodes.find(node => node.label === 'what')?.children).toContain(tree.nodes.find(node => node.label === 'about')?.id);
+});
+
+it('keeps source spelling when a second determiner disambiguates an informal contraction', () => {
+  const tree = drawTree('Its a train.', 'dependency');
+  expect(tree.nodes.map(node => node.label)).toEqual(['It', 's', 'a', 'train', '.']);
+  expect(tree.nodes[1].role).toBe('cop');
+  expect(drawTree('Its engine stopped.', 'dependency').nodes[0]).toMatchObject({ label: 'Its', role: 'nmod:poss' });
+});
+
+it('keeps the abandoned and resumed predicates distinct in interrupted speech', () => {
+  const repair = drawTree("So he's got a -- I'm a singer and I write songs.", 'dependency');
+  expect(repair.nodes.find(node => node.id === repair.root)?.label).toBe('singer');
+  expect(repair.nodes.find(node => node.label === 'got')?.role).toBe('reparandum');
+  const pause = drawTree('We slept...they left.', 'dependency');
+  expect(pause.nodes.map(node => node.label)).toEqual(['We', 'slept', '...', 'they', 'left', '.']);
+  expect(pause.nodes.find(node => node.label === 'left')?.role).toBe('parataxis');
+  const excerpt = drawTree('"...they left."', 'dependency');
+  expect(excerpt.nodes.map(node => node.label)).toEqual(['"', '...', 'they', 'left', '.', '"']);
+});
+
+
+it('moves the external governor and case marker to the day of a connected UDPipe date', () => {
+  const fields = [
+    ['On', 'ADP', 2, 'case'], ['June', 'PROPN', 6, 'obl:tmod'], ['14', 'NUM', 2, 'nummod'],
+    [',', 'PUNCT', 5, 'punct'], ['2020', 'NUM', 2, 'nummod'], ['come', 'VERB', 0, 'root'],
+  ];
+  const input = fields.map(([word, pos, head, role], i) => [i + 1, word, '_', pos, '_', '_', head, role, '_', '_'].join('\t')).join('\n');
+  const adapted = drawUdpipeDependency('On June 14, 2020 come', input);
+  expect(adapted.nodes[2]).toMatchObject({ label: '14', role: 'obl:unmarked' });
+  expect(adapted.nodes[2].children).toEqual(['n1', 'n2', 'n5']);
+  expect(adapted.nodes[4].children).toEqual(['n4']);
+  expect(drawConlluDependency(input).nodes[1].role).toBe('obl:tmod');
+  expect(() => drawUdpipeDependency('On June 14, 2020 come', input.replace('3\t14\t_\tNUM\t_\t_\t2', '3\t14\t_\tNUM\t_\t_\t3'))).toThrow();
+});
+
+it('retains the original enumerator and rejects an incomplete model response', () => {
+  const body = 'I waited.';
+  const conllu = '1\tI\tI\tPRON\t_\t_\t2\tnsubj\t_\t_\n2\twaited\twait\tVERB\t_\t_\t0\troot\t_\t_\n3\t.\t.\tPUNCT\t_\t_\t2\tpunct\t_\t_';
+  for (const marker of ['(4)', '4)', '(c)', 'iv)', '12.']) {
+    const text = `${marker} ${body}`;
+    expect(isWrittenTreeInput(text)).toBe(false);
+    expect(dependencyModelInput(text)).toBe(body);
+    const tree = drawInstalledDependency(text, conllu);
+    expect(tree.nodes.find(node => node.id === tree.root)?.label).toBe('waited');
+    expect(tree.nodes.map(node => node.label).join('')).toBe(marker + 'Iwaited.');
+    expect(tree.nodes.filter(node => node.role === 'discourse')).toHaveLength(1);
+    if (marker === '4)') expect(tree.nodes.slice(0, 2).map(node => node.label)).toEqual(['4', ')']);
+    expect(() => drawInstalledDependency(text, conllu.split('\n').slice(0, 2).join('\n'))).toThrow();
+  }
+  expect(isWrittenTreeInput('(S (NP I) (VP waited))')).toBe(true);
+  expect(isWrittenTreeInput('(a)\n  The heading')).toBe(true);
+  expect(isWrittenTreeInput('1. Title\n  Existing child')).toBe(true);
+  expect(dependencyModelInput('The ratio is 12/17.')).toBe('The ratio is 12/17.');
+});
+
+it('uses an original word boundary to distinguish a false negation from separate tokens', () => {
+  const raw = '1\ttranspla\ttranspla\tNOUN\tNN\t_\t3\tcompound\t_\tSpaceAfter=No\n2\tnt\tnot\tPART\tRB\t_\t3\tadvmod\t_\t_\n3\tunit\tunit\tNOUN\tNN\t_\t0\troot\t_\t_';
+  expect(drawUdpipeDependency('transplant unit', raw).nodes.map(node => node.label)).toEqual(['transplant', 'unit']);
+  expect(drawUdpipeDependency('transpla nt unit', raw).nodes).toHaveLength(3);
+  expect(drawConlluDependency(raw, 'transplant unit').nodes).toHaveLength(3);
+});
+
+it.each([
+  ['called', 'call', 'advcl', 'n2'],
+  ['seemed', 'seem', 'xcomp', 'n4'],
+])('uses the governing verb to distinguish a purpose clause after %s', (verb, lemma, firstRole, secondHead) => {
+  const rows = [
+    ['He', 'he', 'PRON', 'PRP', 2, 'nsubj'], [verb, lemma, 'VERB', 'VBD', 0, 'root'],
+    ['to', 'to', 'PART', 'TO', 4, 'mark'], ['read', 'read', 'VERB', 'VB', 2, 'xcomp'],
+    ['and', 'and', 'CCONJ', 'CC', 7, 'cc'], ['to', 'to', 'PART', 'TO', 7, 'mark'],
+    ['respond', 'respond', 'VERB', 'VB', 2, 'conj'],
+  ].map(([word, base, pos, tag, head, relation], index) => [index + 1, word, base, pos, tag, '_', head, relation, '_', '_'].join('\t')).join('\n');
+  const result = drawUdpipeDependency(`He ${verb} to read and to respond`, rows);
+  expect(result.nodes.find(node => node.label === 'read')?.role).toBe(firstRole);
+  expect(result.nodes.find(node => node.id === secondHead)?.children).toContain('n7');
+  expect(drawConlluDependency(rows).nodes[1].children).toContain('n7');
 });

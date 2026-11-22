@@ -7,6 +7,37 @@ import { selectPicker } from './picker';
 const origin = 'http://127.0.0.1:8787';
 const paths = Object.keys(publicPages);
 
+for (const width of [412, 1440]) test(`the syntax tree fits before hydration at ${width}px`, async ({ browser }) => {
+  const context = await browser.newContext({ locale: 'en-US', viewport: { width, height: 823 }, isMobile: width < 768, hasTouch: width < 768, serviceWorkers: 'block' });
+  const page = await context.newPage();
+  let release = () => {};
+  const pending = new Promise<void>(resolve => { release = resolve; });
+  const canvas = page.locator('.tree-canvas');
+  const node = page.getByRole('treeitem', { name: 'S', exact: true }).first();
+  try {
+    await page.route('**/assets/*.js', async route => { await pending; await route.continue(); });
+    await page.goto(origin + '/library/trees', { waitUntil: 'commit' });
+    await expect(page.locator('#root')).toHaveAttribute('data-public-page', /library\/trees/);
+    await expect(page.locator('.tree-scroll')).toHaveCSS('overflow-x', 'hidden');
+    await expect(node).toBeVisible();
+    await page.locator('.tree-frame').evaluate(frame => Promise.all(frame.getAnimations().map(animation => animation.finished)));
+    const viewport = (await page.locator('.tree-scroll').boundingBox())!;
+    const before = (await canvas.boundingBox())!;
+    const firstNode = (await node.boundingBox())!;
+    expect(before.x).toBeGreaterThanOrEqual(viewport.x + 23);
+    expect(before.x + before.width).toBeLessThanOrEqual(viewport.x + viewport.width - 23);
+    expect(before.y).toBeGreaterThanOrEqual(viewport.y + 67);
+    expect(before.y + before.height).toBeLessThanOrEqual(viewport.y + viewport.height - 23);
+    release();
+    await expect(page.locator('#root')).not.toHaveAttribute('data-public-page');
+    await expect(canvas).not.toHaveAttribute('data-awaiting-fit');
+    const fittedNode = (await node.boundingBox())!;
+    for (const key of ['x', 'y', 'width', 'height'] as const) expect(Math.abs(fittedNode[key] - firstNode[key]), key).toBeLessThan(1);
+    await page.locator('.tree-zoom button').nth(2).click();
+    await expect.poll(async () => (await node.boundingBox())!.width).toBeGreaterThan(fittedNode.width);
+  } finally { release(); await page.unrouteAll({ behavior: 'wait' }); await context.close(); }
+});
+
 for (const locale of ['fr', 'ar'] as const) test(`public markup keeps its heading when saved ${locale} differs from the request language`, async ({ browser }) => {
   const context = await browser.newContext({ locale: 'zh-CN', serviceWorkers: 'block' });
   const page = await context.newPage(), errors: string[] = [];

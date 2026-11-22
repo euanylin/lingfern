@@ -2,6 +2,10 @@ import type { ComponentPropsWithRef } from 'react';
 
 type Props = ComponentPropsWithRef<'textarea'> & { submitOnEnter?: boolean };
 
+export function isImeKey(event: KeyboardEvent) {
+  return event.isComposing || event.keyCode === 229;
+}
+
 export function SingleLineField({ onChange, onKeyDown, submitOnEnter, ...props }: Props) {
   // Avoid Android Chrome autofill on text inputs.
   return <textarea {...props} rows={1} wrap="off" aria-multiline={false} data-single-line="" autoComplete="off"
@@ -17,8 +21,9 @@ export function SingleLineField({ onChange, onKeyDown, submitOnEnter, ...props }
       onChange?.(event);
     }}
     onKeyDown={event => {
+      if (isImeKey(event.nativeEvent)) return;
       onKeyDown?.(event);
-      if (event.defaultPrevented || event.key !== 'Enter' || event.nativeEvent.isComposing) return;
+      if (event.defaultPrevented || event.key !== 'Enter') return;
       event.preventDefault();
       const form = event.currentTarget.form;
       const submit = form?.querySelector<HTMLButtonElement>('button[type=submit]');

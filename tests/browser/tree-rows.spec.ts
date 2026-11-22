@@ -87,6 +87,43 @@ for (const width of [320, 390, 1120]) test(`movement toggle keeps its size and u
   expect(placement.editsBottom).toBeLessThanOrEqual(placement.frameTop);
   expect(placement.symbolsBottom).toBeGreaterThan(placement.frameBottom);
   expect(placement.outputsTop).toBeGreaterThanOrEqual(placement.frameBottom);
+  const toolbarGaps = () => page.locator('.tree-toolbar').evaluate(root => {
+    const rows = new Map<number, DOMRect[]>();
+    for (const control of root.querySelectorAll('.setting-trigger,.tree-history > button,.tree-actions > button,.tree-movement-actions > button')) {
+      const box = control.getBoundingClientRect();
+      const center = Math.round(box.top + box.height / 2);
+      const row = rows.get(center) ?? [];
+      row.push(box);
+      rows.set(center, row);
+    }
+    return [...rows.values()].flatMap(row => {
+      row.sort((a, b) => a.left - b.left);
+      return row.slice(1).map((box, index) => box.left - row[index].right);
+    });
+  });
+  const primaryControls = await page.locator('.tree-form').evaluate(root =>
+    [...root.querySelectorAll('.setting-trigger,.tree-history > button')].map(button => {
+      const box = button.getBoundingClientRect();
+      return { center: Math.round(box.top + box.height / 2), height: box.height, left: box.left, right: box.right };
+    }));
+  expect(primaryControls).toHaveLength(5);
+  if (width === 1120) expect(new Set(primaryControls.map(control => control.center)).size).toBe(1);
+  expect(primaryControls.every(control => control.height >= 44 && control.left >= 0 && control.right <= width)).toBe(true);
+  const clippedLabels = await page.locator('.tree-form :is(.setting-trigger, .tree-shortcuts-button)').evaluateAll(buttons =>
+    buttons.filter(button => {
+      const text = document.createRange();
+      text.selectNodeContents(button.querySelector('bdi') ?? button);
+      const bounds = button.getBoundingClientRect();
+      return [...text.getClientRects()].some(rect => rect.left < bounds.left - 1 || rect.right > bounds.right + 1
+        || rect.top < bounds.top - 1 || rect.bottom > bounds.bottom + 1);
+    }).length);
+  expect(clippedLabels).toBe(0);
+  const iconColors = await page.locator('.tree-history button svg').evaluateAll(icons => icons.map(icon => getComputedStyle(icon).stroke));
+  expect(new Set(iconColors).size).toBe(1);
+  const normalGaps = await toolbarGaps();
+  if (width === 1120) expect(normalGaps).toHaveLength(10);
+  else expect(normalGaps.length).toBeGreaterThanOrEqual(7);
+  for (const gap of normalGaps) expect(gap).toBeCloseTo(8, 1);
   await source.fill('(Root (A₁) (B₁))');
   await source.press('Enter');
   await page.getByRole('treeitem', { name: 'A₁', exact: true }).click();
@@ -103,6 +140,9 @@ for (const width of [320, 390, 1120]) test(`movement toggle keeps its size and u
   const positions = await page.locator('.tree-movement-actions button').evaluateAll(buttons => buttons.map(button => ({ top: button.getBoundingClientRect().top, width: button.getBoundingClientRect().width })));
   expect(positions).toHaveLength(4);
   expect(new Set(positions.map(position => position.top)).size).toBe(1);
+  const indexedGaps = await toolbarGaps();
+  expect(indexedGaps).toHaveLength(normalGaps.length + 1);
+  for (const gap of indexedGaps) expect(gap).toBeCloseTo(8, 1);
   const checkEdges = async () => {
     const edges = await page.locator('.tree-actions:not(.tree-save-actions)').evaluate(root => {
       const first = root.querySelector('button')!.getBoundingClientRect();
@@ -132,4 +172,29 @@ for (const width of [320, 390, 1120]) test(`movement toggle keeps its size and u
   }
   expect(await page.locator('.tree-actions button').evaluateAll(buttons => buttons.some(button => button.scrollWidth > button.clientWidth + 1))).toBe(false);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
+});
+
+test('indexed French actions retain their text and touch targets across breakpoints', async ({ browser }) => {
+  const page = await browser.newPage({ locale: 'fr', viewport: { width: 1280, height: 800 } });
+  try {
+    await page.goto('/library/trees');
+    const source = page.locator('#tree-source');
+    await expect(source).toBeEnabled();
+    await source.fill('[Root A₁ B₁]');
+    await source.press('Enter');
+    await page.getByRole('treeitem', { name: 'A₁', exact: true }).click();
+    await expect(page.locator('.tree-movement-actions button')).toHaveCount(4);
+    await source.fill('A sentence with several words to wrap on a narrow screen. '.repeat(2));
+    for (const width of [320, 621, 768, 1280]) {
+      await page.setViewportSize({ width, height: 800 });
+      const clipped = await page.locator('.tree-toolbar .tree-actions button').evaluateAll(buttons => buttons.filter(button => {
+        const box = button.getBoundingClientRect(), range = document.createRange();
+        range.selectNodeContents(button);
+        return box.width < 44 || box.height < 44 || box.left < 0 || box.right > innerWidth ||
+          [...range.getClientRects()].some(r => r.left < box.left - 1 || r.right > box.right + 1 || r.bottom > box.bottom + 1);
+      }).map(button => button.textContent));
+      expect(clipped, String(width)).toEqual([]);
+      await expect.poll(() => source.evaluate(field => Math.min(field.scrollHeight, parseFloat(getComputedStyle(field).maxHeight)) - field.clientHeight)).toBeLessThan(2);
+    }
+  } finally { await page.close(); }
 });

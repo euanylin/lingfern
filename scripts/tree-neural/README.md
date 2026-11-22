@@ -19,4 +19,4 @@ python scripts/tree-neural/package_models.py stanza "$stanza_exported" "$ort_was
 
 Each graph is split into files up to 16 MiB. Preserve the attribution README, regenerate the offline manifest and runtime catalogue after swapping assets, and rerun the raw-sentence and offline editor checks. The standard resource ZIP limits still apply. These two large groups use the Library's individually verified download path.
 
-Source hashes and result scope are recorded in the [port verification](../../docs/history/2026-11-18-tree-neural-browser-port.md).
+Source hashes and result scope are recorded in the port verification (`docs/history/2026-11-18-tree-neural-browser-port.md`).

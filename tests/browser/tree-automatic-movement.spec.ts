@@ -27,7 +27,7 @@ for (const width of [390, 1120]) test(`generates movement without manual linking
     await expect(page.getByRole('treeitem', { name: sentence.split(' ').at(-1)!, exact: true })).toHaveCount(1);
     await expect(page.getByRole('treeitem', { name: filler, exact: true })).toHaveCount(1);
     await expect(page.getByRole('treeitem', { name: 't₁', exact: true })).toHaveCount(1);
-    await expect(page.locator('.tree-board svg path:not(.tree-arrow)')).toHaveCount(1);
+    await expect(page.locator('.tree-board svg path')).toHaveCount(0);
     await expect(page.locator('.tree-actions').getByRole('button', { name: '移位', exact: true })).toHaveAttribute('aria-pressed', 'false');
   }
   if (width === 1120) {
@@ -46,11 +46,11 @@ test('retains independent and shared movement chains through named save and SVG 
   await page.goto('/library/trees');
   const source = page.locator('#tree-source');
   await expect(source).toBeEnabled();
-  const arrows = page.locator('.tree-board svg path:not(.tree-arrow)');
+  const arrows = page.locator('.tree-board svg path');
   await source.fill('I asked what she bought');
   await source.press('Enter');
   await expect(page.getByRole('treeitem', { name: 'what₁', exact: true })).toHaveCount(1);
-  await expect(arrows).toHaveCount(1);
+  await expect(arrows).toHaveCount(0);
   await source.fill('the letter from Mary was written by John');
   await source.press('Enter');
   await expect(page.getByRole('treeitem', { name: 'letter₁', exact: true })).toHaveCount(1);
@@ -59,12 +59,12 @@ test('retains independent and shared movement chains through named save and SVG 
   await source.press('Enter');
   await expect(page.getByRole('treeitem', { name: 'book₂', exact: true })).toHaveCount(1);
   await expect(page.getByRole('treeitem', { name: 'which₁', exact: true })).toHaveCount(1);
-  await expect(arrows).toHaveCount(2);
+  await expect(arrows).toHaveCount(0);
   await source.fill('the book I read was written by Mary');
   await source.press('Enter');
   await expect(page.getByRole('treeitem', { name: 'book₁', exact: true })).toHaveCount(1);
   await expect(page.getByRole('treeitem', { name: 't₁', exact: true })).toHaveCount(2);
-  await expect(arrows).toHaveCount(2);
+  await expect(arrows).toHaveCount(0);
   await page.locator('.tree-save-actions').getByRole('button', { name: '保存', exact: true }).click();
   const dialog = page.getByRole('dialog');
   await dialog.getByRole('textbox').fill('shared-chain');
@@ -72,11 +72,13 @@ test('retains independent and shared movement chains through named save and SVG 
   await expect(dialog).toHaveCount(0);
   await page.goto('/library/trees?q=shared-chain');
   await expect(page.getByRole('treeitem', { name: 't₁', exact: true })).toHaveCount(2);
-  await expect(arrows).toHaveCount(2);
+  await expect(arrows).toHaveCount(0);
   await page.locator('.tree-save-actions').getByRole('button', { name: '导出', exact: true }).click();
   const download = page.waitForEvent('download');
   await page.getByRole('dialog').getByRole('button', { name: '保存', exact: true }).click();
   const file = await download;
   const svg = (await import('node:fs')).readFileSync((await file.path())!, 'utf8');
-  expect(svg.match(/<path[^>]*stroke-width="1.5"/g)).toHaveLength(2);
+  expect(svg).not.toContain('<path');
+  expect(svg.match(/>t₁</gu)).toHaveLength(2);
+  expect(svg).toContain('>book₁<');
 });

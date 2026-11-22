@@ -1,7 +1,7 @@
 // Hol-CCG uses FFT-based circular correlation and keeps the best hypothesis per final category.
 // The original algorithm is distributed under the MIT license. See the model package notice.
 const width = 1024;
-const threshold = Math.fround(0.01);
+const defaultThreshold = Math.fround(0.01);
 const batchSize = 64;
 const epsilon = 1e-12;
 const reversal = Uint16Array.from({ length: width }, (_, index) => {
@@ -79,6 +79,14 @@ function auto(tree) {
 }
 
 export async function decodeHolCcg(tokens, encoded, rules, scoreBatch) {
+  const budget = { checked: 0, scored: 0 };
+  const search = threshold => searchChart(tokens, encoded, rules, scoreBatch, threshold, budget);
+  const best = await search(defaultThreshold);
+  // Reuse the encoder and the remaining work budget when pruning discarded every full derivation.
+  return best ?? search(defaultThreshold / 10);
+}
+
+async function searchChart(tokens, encoded, rules, scoreBatch, threshold, budget) {
   const { vectors, probabilities } = encoded;
   const words = rules.words;
   const categoryIds = Object.keys(words).map(Number);
@@ -96,8 +104,6 @@ export async function decodeHolCcg(tokens, encoded, rules, scoreBatch) {
     return [undefined, cell];
   });
 
-  let checked = 0;
-  let scored = 0;
   // Bound worst-case chart work independently of the caller's timeout.
   function* pairs(start, end) {
     for (let split = start + 1; split < end; split++) {
@@ -105,9 +111,9 @@ export async function decodeHolCcg(tokens, encoded, rules, scoreBatch) {
         if (!Object.hasOwn(rules.grammar, leftLabel)) continue;
         const parentsByRight = rules.grammar[leftLabel];
         for (const [rightLabel, right] of chart[split][end - split]) {
-          if (++checked > 1_000_000) throw new Error('CCG_CHART_SIZE');
+          if (++budget.checked > 1_000_000) throw new Error('CCG_CHART_SIZE');
           if (!Object.hasOwn(parentsByRight, rightLabel)) continue;
-          if (++scored > 32_000) throw new Error('CCG_CHART_SIZE');
+          if (++budget.scored > 32_000) throw new Error('CCG_CHART_SIZE');
           yield { left, right, parents: parentsByRight[rightLabel] };
         }
       }

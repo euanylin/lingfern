@@ -44,7 +44,7 @@ test('search-engine sitemap returns XML without a user-facing page', async ({ pa
     };
   }, xml);
   expect(parsed).toEqual({ errors: 0, root: 'urlset', namespace: 'http://www.sitemaps.org/schemas/sitemap/0.9', urls: [
-    'https://lingfern.com/introduction', 'https://lingfern.com/library/dictionary', 'https://lingfern.com/library/ipa', 'https://lingfern.com/library/grammar', 'https://lingfern.com/settings/about',
+    'https://lingfern.com/introduction', 'https://lingfern.com/library/dictionary', 'https://lingfern.com/library/ipa', 'https://lingfern.com/library/grammar', 'https://lingfern.com/library/trees', 'https://lingfern.com/settings/about',
   ] });
   const robots = await context.request.get(origin + '/robots.txt');
   expect(robots.status()).toBe(200);

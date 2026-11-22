@@ -1,14 +1,3 @@
-// Generates the offline fallback lexicon used by the syntax-tree tagger when no dictionary lookup is
-// available. The lists are derived from the installed Open English WordNet buckets, so they are
-// reproducible rather than hand-maintained: run `node scripts/tree-lexicon.mjs` after the dictionary
-// changes and commit the result. A word only reaches a list by its entry in the dictionary itself,
-// never because one test sentence needed it.
-//
-// The inclusion rule is a natural guess without context: a part of speech qualifies when it is the
-// word's dominant reading and that reading has at least two senses. That keeps "letter" (noun 5,
-// verb 3) a noun, "wooden" (adjective 2) an adjective and "way" (noun 12, adverb 1) a noun, while a
-// word whose senses are evenly split keeps both readings. Counting senses alone is not enough: it
-// made "way" an adverb and broke "in what way does it matter".
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { lemmaCandidates } from '../src/shared/wordnet-pos.ts';
@@ -17,12 +6,6 @@ import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
 const root = new URL('..', import.meta.url);
 const dictionary = new URL('public/dictionary/oewn-2025/', root);
 const target = new URL('src/shared/tree-lexicon.ts', root);
-
-// A part of speech has to be common enough to be a natural guess. Nouns and verbs are the open
-// classes with the most entries, so they need more senses; adjectives and adverbs are smaller and
-// a two- or three-sense adjective such as "wooden" is still the natural reading.
-const minimumSenses = { noun: 3, verb: 3, adjective: 3, adverb: 3 };
-const parts = ['noun', 'verb', 'adjective', 'adverb'];
 
 const frames = JSON.parse(readFileSync(new URL('content/tree-clause-frames.json', root), 'utf8'));
 assert.equal(frames.sourceSha256, '7d749f6e2c39e6970e4997839dcf6e42fd281f3c2fae0171d2192bae8cfa4b51');
@@ -38,7 +21,9 @@ for (const [word, senses] of Object.entries(frames.objectInfinitives)) {
 }
 const objectWords = new Set(objectLemmas);
 const forms = JSON.parse(readFileSync(new URL('forms.json', dictionary), 'utf8'));
-const verbReadings = [];
+const packedWords = new Map();
+const objectNouns = new Set();
+const downVerbs = new Set();
 const clauseWords = new Set(clauseLemmas);
 for (const [word, lemmas] of Object.entries(forms)) {
   if (!/^[a-z]+$/u.test(word)) continue;
@@ -46,60 +31,71 @@ for (const [word, lemmas] of Object.entries(forms)) {
   if (lemmas.some(lemma => objectLemmas.has(lemma))) objectWords.add(word);
 }
 const buckets = readdirSync(dictionary).filter(name => /^pos-[a-z0-9]\.json$/u.test(name)).sort();
-const lists = Object.fromEntries(parts.map(part => [part, []]));
+
 for (const name of buckets) {
   const data = JSON.parse(readFileSync(new URL(name, dictionary), 'utf8'));
+  const senses = JSON.parse(readFileSync(new URL(name.slice(4), dictionary), 'utf8'));
   for (const [word, packed] of Object.entries(data)) {
+    const phrasal = /^([a-z]+) down$/u.exec(word);
+    if (phrasal && (packed >> 4 & 15)) downVerbs.add(phrasal[1]);
     // Only plain lowercase letters can match a token; a headword with punctuation or a space never
     // equals a single word, and quoting it verbatim would break the emitted module.
     if (!/^[a-z]+$/u.test(word)) continue;
     const counts = { noun: packed & 15, verb: (packed >> 4) & 15, adjective: (packed >> 8) & 15, adverb: (packed >> 12) & 15 };
-    if (counts.verb) verbReadings.push(word);
+
     if (counts.verb) {
       const lemmas = [word, ...lemmaCandidates(word, forms, 'verb')];
       if (lemmas.some(lemma => clauseLemmas.has(lemma))) clauseWords.add(word);
       if (lemmas.some(lemma => objectLemmas.has(lemma))) objectWords.add(word);
     }
-    const best = Math.max(...Object.values(counts));
-    for (const part of parts) if (counts[part] === best && counts[part] >= minimumSenses[part]) lists[part].push(word);
+    // Keep verbs, descriptive modifiers and headwords with multiple senses.
+    if (!counts.verb && !counts.adjective && Math.max(...Object.values(counts)) < 2) continue;
+    packedWords.set(word, packed);
+    const nounClasses = new Set((senses[word] ?? []).filter(sense => sense.pos === 'noun').map(sense => sense.id.split(':')[1]));
+    // An artifact sense supports an object relative. Exclude competing cognitive, event,
+    // state and similar readings often associated with propositional complements.
+    if (nounClasses.has('06') && !['07', '09', '11', '12', '16', '26'].some(group => nounClasses.has(group))) objectNouns.add(word);
   }
 }
-const sorted = Object.fromEntries(parts.map(part => [part, lists[part].sort()]));
-
-const clauses = [...clauseWords].sort();
+const groups = new Map();
+for (const [word, packed] of packedWords) {
+  if (!groups.has(packed)) groups.set(packed, []);
+  groups.get(packed).push(word);
+}
+const exceptions = {};
+for (const [word, lemmas] of Object.entries(forms)) {
+  const regular = lemmaCandidates(word);
+  const missing = lemmas.filter(lemma => packedWords.has(lemma) && !regular.includes(lemma) && word !== lemma);
+  if (/^[a-z]+$/u.test(word) && missing.length) exceptions[word] = missing;
+}
+const clauses = [...clauseWords].sort(), objectInfinitives = [...objectWords].sort();
 assert([...clauseLemmas].every(lemma => clauseWords.has(lemma)), 'Missing source clause lemma');
-const objectInfinitives = [...objectWords].sort();
-const fingerprint = createHash('sha256').update(JSON.stringify({ ...sorted, clauses, objectInfinitives, verbReadings: verbReadings.sort() })).digest('hex').slice(0, 16);
-const header = `// Generated by scripts/tree-lexicon.mjs from public/dictionary/oewn-2025/. Do not edit by hand.
+function wordString(list) {
+  const chunks = [];
+  for (let i = 0; i < list.length; i += 16) chunks.push("'" + list.slice(i, i + 16).join(' ') + (i + 16 < list.length ? " '" : "'"));
+  return chunks.join(' +\n    ');
+}
+const artifactNouns = [...objectNouns].sort();
+const downParticles = [...downVerbs].sort();
+const entries = [...groups].sort(([a], [b]) => a - b).map(([packed, words]) => `  [${packed}, ${wordString(words.sort())}]`);
+const fingerprint = createHash('sha256').update(JSON.stringify([entries, exceptions, artifactNouns, downParticles, clauses, objectInfinitives])).digest('hex').slice(0, 16);
+const output = `// Generated by scripts/tree-lexicon.mjs from Open English WordNet 2025, CC BY 4.0.
+// See public/dictionary/oewn-2025/README.md and content/tree-clause-frames.json.
 // Fingerprint: ${fingerprint}
-// Source: Open English WordNet 2025, CC BY 4.0 (see dictionary/oewn-2025/README.md).
-// Rule: a part of speech is listed for a word when it is that word's dominant reading and has at
-// least ${parts.map(part => `${minimumSenses[part]} ${part} senses`).join(', ')}.
-// Possible verb readings retain dictionary evidence for contextual tagging when offline.
-// Clause and object-infinitive selectors derive from source verb frames in content/tree-clause-frames.json.
-// Regenerate rather than extending a list by hand.
-`;
-const body = Object.entries(sorted)
-  .concat([['finiteClauseVerb', clauses], ['objectInfinitiveVerb', objectInfinitives], ['verbReading', verbReadings.sort()]])
-  .map(([part, list]) => {
-    const label = part[0].toUpperCase() + part.slice(1);
-    const name = part.endsWith('Verb') ? part + 's' : part === 'verbReading' ? 'fallbackVerbReadings' : `fallback${label}s`;
-    const chunks = [];
-    // Each chunk ends with a space so concatenating neighbouring chunks keeps the separator.
-    for (let index = 0; index < list.length; index += 10) chunks.push(`  '${list.slice(index, index + 10).join(' ')} '`);
-    return `export const ${name} = new Set((\n${chunks.join(' +\n')}\n).split(' '));`;
-  })
-  .join('\n\n');
+import { buildFallbackLexicon } from './tree-fallback-lexicon';
 
-const output = `${header}\n${body}\n`;
+export const { fallbackNouns, fallbackVerbs, fallbackAdjectives, fallbackAdverbs, fallbackVerbReadings, fallbackPos, fallbackLemmas } = buildFallbackLexicon([
+${entries.join(',\n')}
+], ${JSON.stringify(exceptions)});
+
+export const downParticleVerbs = new Set((${wordString(downParticles)}).split(' '));
+export const artifactNouns = new Set((${wordString(artifactNouns)}).split(' '));
+export const finiteClauseVerbs = new Set((${wordString(clauses)}).split(' '));
+export const objectInfinitiveVerbs = new Set((${wordString(objectInfinitives)}).split(' '));
+`;
 if (process.argv.includes('--check')) {
-  const current = readFileSync(target, 'utf8');
-  if (current !== output) {
-    console.error('tree-lexicon: src/shared/tree-lexicon.ts is stale; run node scripts/tree-lexicon.mjs');
-    process.exit(1);
-  }
-  console.log(`tree-lexicon: up to date (${parts.map(part => `${part} ${sorted[part].length}`).join(', ')})`);
+  assert.equal(readFileSync(target, 'utf8') === output, true, 'Stale tree lexicon: run npm run tree:lexicon');
 } else {
   writeFileSync(target, output);
-  console.log(`tree-lexicon: ${parts.map(part => `${part} ${sorted[part].length}`).join(', ')}`);
 }
+console.log(`tree-lexicon: ${packedWords.size} headwords, ${Object.keys(exceptions).length} irregular forms`);

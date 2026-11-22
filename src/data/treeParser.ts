@@ -1,22 +1,36 @@
+import { normalizeTreeInput } from '../shared/tree-movement';
+import { glossParts, refineDictionaryAttachments } from '../shared/tree-udpipe';
+import { lookupDictionary } from '../shared/dictionary';
 import { offlineGroupReady } from './offline';
 import { loadCachedRuntimeResources } from './runtimeResources';
-import { drawConlluDependency, drawModelCcg, drawModelConstituency, type TreeDiagram, type TreeForm } from '../shared/tree';
+import { dependencyModelInput, drawInstalledDependency, drawModelCcg, drawModelConstituency, type TreeDiagram, type TreeForm } from '../shared/tree';
 
-type ModelConverter = (source: string, output: string) => TreeDiagram;
-type Engine = { pack: string; script: string; convert: ModelConverter; requires?: string };
-const engines: Partial<Record<TreeForm, Engine[]>> = {
-  dependency: [{ pack: 'tree-parser', script: 'worker-v1', convert: (source, output) => drawConlluDependency(output, source) }],
+function charniakRetryInput(source: string) {
+  if (!/[“”‘’[\]{}]/u.test(source)) return source;
+  return source.replace(/[“”]/gu, '"').replace(/[‘’]/gu, "'").replace(/[[\]{}]/gu, ' $& ').replace(/\s+/gu, ' ').trim();
+}
+
+type ModelConverter = (source: string, output: string, form: TreeForm) => TreeDiagram;
+type Engine = { pack: string; script: string; convert: ModelConverter; requires?: string; retryInput?: (source: string) => string };
+const engines: Record<'dependency' | 'constituency' | 'ccg', Engine[]> = {
+  dependency: [{ pack: 'tree-parser', script: 'worker-v1', convert: drawInstalledDependency }],
   constituency: [
     { pack: 'tree-stanza', script: 'stanza-v1', convert: drawModelConstituency, requires: 'tree-parser' },
-    { pack: 'tree-constituency', script: 'constituency-v1', convert: drawModelConstituency },
+    { pack: 'tree-constituency', script: 'constituency-v1', convert: drawModelConstituency, retryInput: charniakRetryInput },
   ],
   ccg: [{ pack: 'tree-hol-ccg', script: 'hol-ccg-v1', convert: drawModelCcg }],
 };
 
-function requestParse(worker: Worker, source: string, signal: AbortSignal) {
+function engineFamily(form: TreeForm) {
+  return form === 'dependency' || form === 'ccg' ? form : 'constituency';
+}
+
+function requestParse(worker: Worker, source: string, signal: AbortSignal, deadline: number) {
   return new Promise<string>((resolve, reject) => {
     signal.throwIfAborted();
-    const timeout = setTimeout(fail, 12_000);
+    const remaining = deadline - performance.now();
+    if (remaining <= 0) { reject(new Error('TREE_MODEL')); return; }
+    const timeout = setTimeout(fail, remaining);
     function finish() {
       clearTimeout(timeout);
       worker.removeEventListener('message', receive);
@@ -39,9 +53,9 @@ function requestParse(worker: Worker, source: string, signal: AbortSignal) {
 }
 
 export function createTreeParser() {
-  let active: { worker: Worker; form: TreeForm; engine: Engine; lifetime: AbortController } | undefined;
+  let active: { worker: Worker; engine: Engine; lifetime: AbortController; pending?: boolean; last?: { source: string; output: string } } | undefined;
   const dispose = (keep?: TreeForm) => {
-    if (!active || active.form === keep) return;
+    if (!active || (keep && engines[engineFamily(keep)].includes(active.engine))) return;
     const { worker, lifetime } = active;
     active = undefined;
     lifetime.abort();
@@ -51,9 +65,8 @@ export function createTreeParser() {
   return {
     dispose,
     async parse(text: string, signal: AbortSignal, form: TreeForm) {
-      const available = engines[form];
-      if (!available) return;
-      const source = text.normalize('NFKC').trim();
+      const available = engines[engineFamily(form)];
+      const source = normalizeTreeInput(text).trim();
       const dependency = form === 'dependency';
       if (!source || source.length > (dependency ? 8192 : 4096) || source.split(/\s+/u).length > (dependency ? 200 : 120)
           || /\p{C}/u.test(source.replace(/[\t\r\n]/gu, '')) || (!dependency && /[<>]/u.test(source))) return;
@@ -65,15 +78,41 @@ export function createTreeParser() {
         try {
           if (!await offlineGroupReady(engine.pack) || (engine.requires && !await offlineGroupReady(engine.requires))) continue;
           if (signal.aborted) return;
-          if (active?.engine !== engine) {
+          if (active?.engine !== engine || active.pending) {
             dispose();
-            active = { worker: new Worker(`/tree-parser/${engine.script}.js`, { type: 'module' }), form, engine, lifetime: new AbortController() };
+            active = { worker: new Worker(`/tree-parser/${engine.script}.js`, { type: 'module' }), engine, lifetime: new AbortController() };
           }
           worker = active.worker;
           const request = AbortSignal.any([signal, active.lifetime.signal]);
-          const parsed = await requestParse(worker, source, request);
+          const finish = async (diagram: TreeDiagram) => {
+            if (dependency) await refineDictionaryAttachments(diagram, () => offlineGroupReady('dictionary'), lookupDictionary);
+            return request.aborted ? undefined : diagram;
+          };
+          if (active.last?.source === source) return finish(engine.convert(source, active.last.output, form));
+          active.pending = true;
+          const deadline = performance.now() + 12_000;
+          let parsed = await requestParse(worker, dependency ? dependencyModelInput(source) : source, request, deadline);
           if (request.aborted) return;
-          return engine.convert(source, parsed);
+          let diagram: TreeDiagram;
+          try { diagram = engine.convert(source, parsed, form); }
+          catch (error) {
+            // Retry attached punctuation and validate against the original words.
+            const gloss = dependency ? glossParts(source) : undefined;
+            if (gloss) {
+              const sections: string[] = [];
+              for (const part of gloss) sections.push((await requestParse(worker, part, request, deadline)).trim());
+              parsed = sections.join('\n\n');
+            } else {
+              const adjusted = engine.retryInput?.(source);
+              if (!adjusted || adjusted === source) throw error;
+              parsed = await requestParse(worker, adjusted, request, deadline);
+            }
+            if (request.aborted) return;
+            diagram = engine.convert(source, parsed, form);
+          }
+          active.pending = false;
+          active.last = { source, output: parsed };
+          return finish(diagram);
         } catch {
           // A failed engine yields to the next installed engine or the rule parser.
           if (worker) {

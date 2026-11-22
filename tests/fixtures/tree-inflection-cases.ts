@@ -58,7 +58,7 @@ export const inflectionCases: InflectionCase[] = [
   { id: 52, label: 'Adj + V-en compound', sentence: 'a well-known writer came', expect: '(JJ well-known) (NN writer)' },
   { id: 53, label: 'Adv + V-ing compound', sentence: 'the fast-moving train left', expect: '(VBG fast-moving) (NN train)' },
   { id: 54, label: 'N + V-en compound', sentence: 'the handwritten letter arrived', expect: '(JJ handwritten) (NN letter)' },
-  { id: 55, label: 'N + V-ing compound', sentence: 'the heartbreaking news spread', expect: '(JJ heartbreaking) (NNS news)' },
+  { id: 55, label: 'N + V-ing compound', sentence: 'the heartbreaking news spread', expect: '(JJ heartbreaking) (NN news)' },
   { id: 56, label: 'N → V zero derivation', sentence: 'she watered the plants', expect: '(VP (VBD watered)' },
   { id: 57, label: 'Adj → V zero derivation', sentence: 'she cleaned the room', expect: '(VP (VBD cleaned)' },
   { id: 58, label: 'Adj → count N', sentence: 'the brave deserve praise', expect: '(NP (DT the)' },

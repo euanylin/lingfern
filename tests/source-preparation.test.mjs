@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile, mkdir, mkdtemp, writeFile, rm } from 'node:fs/promises';
+import { fileURLToPath } from 'node:url';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
@@ -132,7 +133,7 @@ test('compact quote keys reject collisions and invalid IDs before writing output
         ? 'wikiquote-' + 'f'.repeat(48) + original.quotes[0].id.slice(-16)
         : 'invalid-quote-id';
       await writeFile(join(directory, 'content/daily-quotes.json'), JSON.stringify(changed));
-      const result = spawnSync(process.execPath, [new URL('../scripts/daily-quote-runtime.mjs', import.meta.url).pathname], { cwd: directory, encoding: 'utf8' });
+      const result = spawnSync(process.execPath, [fileURLToPath(new URL('../scripts/daily-quote-runtime.mjs', import.meta.url))], { cwd: directory, encoding: 'utf8' });
       assert.notEqual(result.status, 0);
       assert.match(result.stderr, mode === 'collision' ? /Quote selection key collision/ : /Unexpected quote ID format/);
       await assert.rejects(readFile(join(directory, 'content/daily-quote-index.json')), { code: 'ENOENT' });

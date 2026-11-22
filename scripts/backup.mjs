@@ -11,15 +11,14 @@ const safePath = name => typeof name === 'string' && name.length > 0 && !path.is
 async function chain(backupRoot, name) {
   const snapshots = [];
   const seen = new Set();
-  while (name) {
+  do {
     if (!/^\d{4}-\d{2}-\d{2}T[\d-]+\.\d{3}Z$/.test(name) || seen.has(name)) throw new Error(`Invalid backup chain: ${name}`);
     seen.add(name);
     const manifest = JSON.parse(await readFile(path.join(backupRoot, name, 'manifest.json'), 'utf8'));
     if (!Array.isArray(manifest.files) || ![undefined, 'full', 'incremental'].includes(manifest.kind) || (manifest.kind === 'incremental' && (typeof manifest.parent !== 'string' || !Array.isArray(manifest.deleted)))) throw new Error(`Invalid manifest: ${name}`);
     snapshots.unshift({ name, manifest });
     name = manifest.kind === 'incremental' ? manifest.parent : undefined;
-  }
-  if (snapshots[0]?.manifest.kind === 'incremental') throw new Error('Missing full backup baseline');
+  } while (name !== undefined);
   const state = new Map();
   for (const { name: snapshot, manifest } of snapshots) {
     if (manifest.kind !== 'incremental') state.clear();
@@ -61,7 +60,7 @@ async function backupUnlocked(root) {
   if (previous && !files.length && !deleted.length) return path.join(backupRoot, previous);
   const createdAt = new Date().toISOString();
   const destination = path.join(backupRoot, createdAt.replaceAll(':', '-'));
-  await mkdir(destination); // Keep snapshots immutable.
+  await mkdir(destination);
   for (const file of files) {
     const source = path.join(root, file.path);
     const target = path.join(destination, 'project', file.path);
@@ -76,7 +75,7 @@ async function backupUnlocked(root) {
 
 export async function restore(root, snapshot, target) {
   const { state } = await chain(path.join(root, 'backup'), snapshot);
-  await mkdir(target); // Require a new empty restore directory.
+  await mkdir(target); // Never overwrite existing files.
   // Materialize the final tree; replaying deleted directories can block replacement files.
   for (const file of state.values()) {
     const source = path.join(root, 'backup', file.snapshot, 'project', file.path);
@@ -135,5 +134,9 @@ export const compact = root => locked(root, compactUnlocked);
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const root = path.resolve(fileURLToPath(new URL('..', import.meta.url)));
-  console.log(process.argv[2] === '--compact' ? await compact(root) : process.argv[2] === '--restore' ? await restore(root, process.argv[3], path.resolve(process.argv[4])) : await backup(root));
+  const [action, snapshot, target] = process.argv.slice(2);
+  if (process.argv.length === 2) console.log(await backup(root));
+  else if (action === '--compact' && process.argv.length === 3) console.log(await compact(root));
+  else if (action === '--restore' && snapshot && target && process.argv.length === 5) console.log(await restore(root, snapshot, path.resolve(target)));
+  else throw new Error('Usage: backup.mjs [--compact | --restore <snapshot> <new-directory>]');
 }

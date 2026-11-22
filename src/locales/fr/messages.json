@@ -216,6 +216,8 @@
     "index": "Parcourir par initiale"
   },
   "treeDiagram": {
+    "shortcuts": "Raccourcis clavier",
+    "closeShortcuts": "Fermer",
     "title": "Arbre syntaxique",
     "generatedReference": "Généré automatiquement, à titre indicatif.",
     "incomplete": "Dérivation incomplète : ? indique une combinaison non résolue.",
@@ -229,6 +231,7 @@
     "moveRight": "Déplacer à droite",
     "autoSaveFailed": "Échec de l’enregistrement automatique. Vérifiez l’espace disponible et enregistrez manuellement.",
     "move": "Déplacement",
+    "chooseTrace": "Sélectionnez la trace correspondant à la position de retour, puis annulez le déplacement.",
     "moveIndexFull": "Les 99 indices de déplacement sont utilisés. Dissociez un déplacement pour libérer un indice.",
     "moveClear": "Dissocier le déplacement",
     "undo": "Annuler",

@@ -20,14 +20,14 @@ export function checkReleaseConfig(config) {
 export function ciDeploymentConfig(config, root) {
   checkReleaseConfig(config);
   const result = structuredClone(config);
-  // Domain ownership is configured separately; routine CI only updates the existing Worker.
+  // Keep domain configuration outside the optional deployment workflow.
   delete result.routes; delete result.env;
   result.main = path.resolve(root, result.main);
   result.assets.directory = path.resolve(root, result.assets.directory);
   result.d1_databases = result.d1_databases.map(db => ({ ...db, migrations_dir: path.resolve(root, db.migrations_dir) }));
   return result;
 }
-if (process.argv[1] && path.resolve(process.argv[1]) === new URL(import.meta.url).pathname) {
+if (import.meta.main) {
   const config = JSON.parse(await readFile('wrangler.jsonc','utf8'));
   checkReleaseConfig(config);
   if (process.argv[2] === '--ci') {

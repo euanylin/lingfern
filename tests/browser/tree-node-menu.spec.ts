@@ -110,3 +110,213 @@ test('touch opens the node menu only after a stationary long press', async ({ br
     await expect(page.locator('.tree-actions').getByRole('button', { name: '移位', exact: true })).toHaveAttribute('aria-pressed', 'false');
   } finally { await context.close(); }
 });
+
+test('tree shortcuts follow menu order and leave text entry alone', async ({ page }) => {
+  await page.goto('/library/trees');
+  const source = page.locator('#tree-source');
+  const label = page.locator('#tree-label');
+  const board = page.locator('.tree-scroll');
+  const nodes = page.getByRole('treeitem');
+  const node = (name: string) => page.getByRole('treeitem', { name, exact: true });
+  const help = page.getByRole('dialog', { name: '快捷键' });
+
+  await source.fill('(Root (A₁) (B₁) (C))');
+  await source.press('Enter');
+  await source.press('8');
+  await expect(source).toHaveValue('(Root (A₁) (B₁) (C))8');
+  await expect(help).toHaveCount(0);
+
+  const bIsLeft = () => nodes.evaluateAll(elements => {
+    const left = (label: string) => (elements.find(element => element.getAttribute('aria-label') === label) as HTMLElement).offsetLeft;
+    return left('B₁') < left('A₁');
+  });
+  await node('B₁').click();
+  await page.keyboard.press('3');
+  await expect.poll(bIsLeft).toBe(true);
+  await page.keyboard.press('4');
+  await expect.poll(bIsLeft).toBe(false);
+  await page.keyboard.press('5');
+  const mode = page.locator('.tree-actions').getByRole('button', { name: '移位', exact: true });
+  await expect(mode).toHaveAttribute('aria-pressed', 'true');
+  await page.keyboard.press('6');
+  await expect(nodes).toHaveText(['Root', 'A', 'B', 'C']);
+  await page.keyboard.press('5');
+  await expect(mode).toHaveAttribute('aria-pressed', 'false');
+
+  await board.focus();
+  await board.dispatchEvent('keydown', { key: '7', bubbles: true, isComposing: true });
+  await expect(node('B')).toHaveCount(1);
+  await page.keyboard.press('2');
+  await expect(label).toBeFocused();
+  await expect(nodes).toHaveCount(5);
+  await label.press('7');
+  await expect(label).toHaveValue(/7/);
+  await expect(nodes).toHaveCount(5);
+  await board.focus();
+  await page.keyboard.press('7');
+  await expect(nodes).toHaveCount(4);
+
+  await node('C').click();
+  await page.keyboard.press('1');
+  await expect(nodes).toHaveCount(5);
+  await board.press('9');
+  await expect(nodes).toHaveCount(4);
+  await board.press('0');
+  await expect(nodes).toHaveCount(5);
+  await node('A').dblclick();
+  const inline = page.getByRole('textbox', { name: 'A', exact: true });
+  await expect(inline).toBeFocused();
+  for (const digit of ['8', '9', '0']) await inline.press(digit);
+  await expect(inline).toHaveValue('890');
+  await expect(help).toHaveCount(0);
+  await inline.press('Escape');
+
+  await board.focus();
+  await board.press('8');
+  await expect(help.locator('kbd')).toHaveText(['1', '2', '3', '4', '5', '6', '7', '8', '9', '0']);
+  await expect(help.locator('dd')).toHaveText(['添加子节点', '添加同级', '左移', '右移', '移位', '取消移位', '删除节点', '快捷键', '撤销', '重做']);
+  await page.keyboard.press('Escape');
+  await expect(help).toHaveCount(0);
+  await expect(board).toBeFocused();
+  await page.getByRole('button', { name: '全屏', exact: true }).click();
+  await page.keyboard.press('8');
+  await expect(help).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(help).toHaveCount(0);
+  await expect(page.locator('.tree-frame')).toHaveAttribute('data-expanded', '');
+});
+
+test('releasing a held 8 closes help and tapping 8 toggles it', async ({ page }) => {
+  await page.goto('/library/trees');
+  await expect(page.locator('#tree-source')).toBeEnabled();
+  const fullscreen = page.getByRole('button', { name: '全屏', exact: true });
+  const help = page.getByRole('dialog', { name: '快捷键' });
+  await fullscreen.click();
+  await page.keyboard.down('8');
+  await expect(help).toBeVisible();
+  // Cross the hold threshold without relying on OS key repeat.
+  await page.waitForTimeout(550);
+  await page.keyboard.down('8');
+  await expect(help).toBeVisible();
+  await page.keyboard.up('8');
+  await expect(help).toHaveCount(0);
+  await expect(page.locator('.tree-frame')).toHaveAttribute('data-expanded', '');
+
+  await page.keyboard.press('8');
+  await expect(help).toBeVisible();
+  await page.keyboard.press('8');
+  await expect(help).toHaveCount(0);
+  await expect(page.getByRole('button', { name: '退出全屏', exact: true })).toBeFocused();
+  await expect(page.locator('.tree-frame')).toHaveAttribute('data-expanded', '');
+});
+
+test('editor history, motion and Escape respect the active surface', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/library/trees');
+  const source = page.locator('#tree-source');
+  const board = page.locator('.tree-scroll');
+  const mode = page.locator('.tree-actions').getByRole('button', { name: '移位', exact: true });
+  const exportButton = page.locator('.tree-save-actions').getByRole('button', { name: '导出' });
+  await expect(source).toBeEnabled();
+  await source.fill('(Root (A₁) (B₁))');
+  await source.press('Enter');
+  await page.getByRole('treeitem', { name: 'A₁', exact: true }).click();
+  await page.keyboard.press('6');
+  await expect(page.locator('#tree-label')).toHaveValue('A');
+  await page.locator('.desktop-nav a').first().press('Control+z');
+  await expect(page.getByRole('treeitem', { name: 'A', exact: true })).toBeVisible();
+  await board.press('Control+z');
+  await expect(page.locator('#tree-label')).toHaveValue('A₁');
+  await mode.click();
+  await exportButton.click();
+  const dialog = page.getByRole('dialog', { name: '导出' });
+  await dialog.click({ position: { x: 10, y: 10 } });
+  await expect(dialog).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
+  await expect(exportButton).toBeFocused();
+  await expect(mode).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('.tree-frame')).toHaveCSS('animation-name', 'none');
+});
+
+test('cancelling an inline rename preserves redo and returns focus to the node', async ({ page }) => {
+  await page.goto('/library/trees');
+  const source = page.locator('#tree-source');
+  await expect(source).toBeEnabled();
+  await source.fill('(Root (A) (B))');
+  await source.press('Enter');
+  const node = page.getByRole('treeitem', { name: 'A', exact: true });
+  await node.click();
+  const label = page.locator('#tree-label');
+  await label.fill('Renamed');
+  await page.getByRole('button', { name: '撤销', exact: true }).click();
+  await node.dblclick();
+  const inline = page.locator('.tree-node-edit');
+  await inline.fill('Temporary');
+  await inline.press('Escape');
+  await expect(node).toBeFocused();
+  await expect(label).toHaveValue('A');
+  await node.press('Control+Shift+z');
+  await expect(page.getByRole('treeitem', { name: 'Renamed' })).toBeVisible();
+});
+
+test('renaming then selecting another node keeps the active label in sync', async ({ page }) => {
+  await page.goto('/library/trees');
+  const source = page.locator('#tree-source');
+  await expect(source).toBeEnabled();
+  await source.fill('[Root First Last]');
+  await source.press('Enter');
+  const node = (name: string) => page.getByRole('treeitem', { name, exact: true });
+  await node('First').dblclick();
+  await page.locator('.tree-node-edit').fill('Renamed');
+  await node('Last').click();
+  await expect(page.locator('#tree-label')).toHaveValue('Last');
+  await expect(node('Renamed')).toBeVisible();
+  await node('Last').dblclick();
+  await page.locator('.tree-symbols button').last().focus();
+  await page.keyboard.press('Tab');
+  await expect(source).toBeFocused();
+  await expect(page.locator('.tree-node-edit')).toHaveCount(0);
+});
+
+test('short-screen help scrolls by keyboard and a resized node menu restores its invoker', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 320 });
+  await page.goto('/library/trees');
+  await expect(page.locator('#tree-source')).toBeEnabled();
+  const node = page.getByRole('treeitem').first();
+  await node.press('Shift+F10');
+  await expect(page.getByRole('menuitem').first()).toBeFocused();
+  await page.setViewportSize({ width: 389, height: 320 });
+  await expect(page.getByRole('menu')).toHaveCount(0);
+  await expect(node).toBeFocused();
+  await page.keyboard.press('8');
+  const help = page.locator('.tree-shortcuts-dialog');
+  await expect(help.getByRole('button')).toBeFocused();
+  await page.keyboard.press('Tab');
+  const list = help.locator('dl');
+  await expect(list).toBeFocused();
+  await page.keyboard.press('End');
+  await expect.poll(() => list.evaluate(el => el.scrollHeight - el.clientHeight - el.scrollTop)).toBeLessThan(2);
+  await page.keyboard.press('8');
+  await expect(node).toBeFocused();
+});
+
+test('node shortcuts act on the keyboard-focused node after Tab and Undo', async ({ page }) => {
+  await page.goto('/library/trees');
+  const source = page.locator('#tree-source');
+  await expect(source).toBeEnabled();
+  await source.fill('[Root A B]');
+  await source.press('Enter');
+  const node = (name: string) => page.getByRole('treeitem', { name, exact: true });
+  await node('A').click();
+  await page.keyboard.press('Tab');
+  await expect(node('B')).toBeFocused();
+  await page.keyboard.press('7');
+  await expect(node('B')).toHaveCount(0);
+  await expect(node('A')).toBeVisible();
+  await node('A').press('9');
+  await expect(node('A')).toBeFocused();
+  await expect(node('B')).toBeVisible();
+  await page.keyboard.press('7');
+  await expect(page.getByRole('treeitem')).toHaveText(['Root', 'B']);
+});

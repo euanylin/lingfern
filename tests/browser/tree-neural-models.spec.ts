@@ -61,6 +61,10 @@ test('installs Stanza and Hol-CCG and uses both on the same offline editor route
   await source.press('Enter');
   await expect.poll(() => result('stanza'), { timeout: 15_000 }).toContain('(VBD lit)');
   await expect(page.getByRole('treeitem', { name: 'lit', exact: true })).toBeVisible();
+  await source.fill('She read [the note] aloud.');
+  await source.press('Enter');
+  await expect.poll(() => result('stanza'), { timeout: 15_000 }).toContain('(-LRB- -LSB-)');
+  await expect.poll(() => result('stanza')).toContain('(-RRB- -RSB-)');
   await source.fill('The dog that barked ran.');
   await source.press('Enter');
   await expect(page.getByRole('treeitem', { name: 't₁', exact: true })).toBeVisible();
@@ -71,6 +75,11 @@ test('installs Stanza and Hol-CCG and uses both on the same offline editor route
   await source.fill('She left.');
   await source.press('Enter');
   await expect(page.getByRole('treeitem', { name: /left.*S\[dcl\]/u })).toBeVisible();
+  await expect(page.getByRole('treeitem', { name: '?', exact: true })).toHaveCount(0);
+  await source.fill('The van is your lead, follow that.');
+  await source.press('Enter');
+  await expect.poll(() => result('hol-ccg'), { timeout: 15_000 }).toContain('follow');
+  await expect(page.getByRole('treeitem', { name: /^follow/u }).first()).toBeVisible();
   await expect(page.getByRole('treeitem', { name: '?', exact: true })).toHaveCount(0);
 
   await page.reload();

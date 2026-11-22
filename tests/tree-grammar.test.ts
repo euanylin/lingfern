@@ -67,7 +67,7 @@ it('keeps the reviewed clause, phrase and morphology frames', () => {
     ['a friend of mine arrived', '(PP (IN of) (NP (PRP mine)))'],
     ['I met something strange', '(NP (NP (NN something)) (ADJP (JJ strange)))'],
     // 201-204: plural-only and collective agreement.
-    ['the news is important', '(S (NP (DT the) (NNS news)) (VP (VBZ is) (ADJP (JJ important))))'],
+    ['the news is important', '(S (NP (DT the) (NN news)) (VP (VBZ is) (ADJP (JJ important))))'],
     ['the police are coming', '(S (NP (DT the) (NN police)) (VP (VBP are) (VP (VBG coming))))'],
     // 231-272: quantity and partitives.
     ['two students came', '(S (NP (CD two) (NNS students)) (VP (VBD came)))'],
@@ -143,7 +143,7 @@ it('keeps the reviewed clause, phrase and morphology frames', () => {
     // 1234-1274: relative clauses.
     ['the man who came is my uncle', '(SBAR (WHNP (WP who₁)) (S t₁ (VP (VBD came))))'],
     // An object relative ends in the empty category the moved object left behind.
-    ['the book that I read is good', '(SBAR (IN that) (S (NP (PRP I)) (VP (VBD read))))'],
+    ['the book that I read is good', '(SBAR (WHNP (WDT that₁)) (S (NP (PRP I)) (VP (VBD read) t₁)))'],
     ['the book I read is good', '(NP (NP (DT the) (NN book₁)) (SBAR (NP (PRP I)) (VP (VBD read) t₁))'],
     ['the man whose car was stolen called the police', '(WHNP (WP$ whose₁) (NOM (NN car)))'],
     ['the house where I live is old', '(WHADVP (WRB where₁))'],
@@ -219,7 +219,7 @@ it('keeps the reviewed clause, phrase and morphology frames', () => {
     ['such a lovely day', '(S (NP (DT such) (DT a) (JJ lovely) (NN day)))'],
     ['never have I seen such a thing', '(VP (VBN seen) (NP (DT such) (DT a) (NN thing)))'],
     ['she made it clear that she was unhappy', '(VP (VBD made) (NP (PRP it)) (ADJP (JJ clear)) (SBAR (IN that) (S (NP (PRP she)) (VP (VBD was) (ADJP (JJ unhappy)))))'],
-    ['the heartbreaking news', '(NP (DT the) (JJ heartbreaking) (NNS news))'],
+    ['the heartbreaking news', '(NP (DT the) (JJ heartbreaking) (NN news))'],
     ['it is twenty per cent taller than before', '(QP (CD twenty) (NN per cent))'],
     // The two defects that remained after the previous pass, plus the copula splits they exposed.
     ['he was made to work', '(VP (VBD was) (VP (VBN made) t₁ (VP (TO to) (VP (VB work))))'],
@@ -234,7 +234,7 @@ it('keeps the reviewed clause, phrase and morphology frames', () => {
     ['she was seen leaving', '(VP (VBD was) (VP (VBN seen) t₁ (VP (VBG leaving)))'],
     // A two-comma appositive keeps both commas with the subject nominal.
     // Both commas stay on the subject nominal and the relative has its own clause.
-    ['my brother, who lives in Paris, is a doctor', '(NP (NP (NP (NP (PRP$ my) (NN brother)) (, ,)) (SBAR (WHNP (WP who₁)) (S t₁ (VP (VBZ lives)'],
+    ['my brother, who lives in Paris, is a doctor', '(NP (NP (PRP$ my) (NN brother)) (, ,) (SBAR (WHNP (WP who₁)) (S t₁ (VP (VBZ lives)'],
     ['she is as tall as her brother', '(ADJP (RB as) (ADJP (JJ tall) (PP (IN as) (NP (PRP$ her) (NN brother)))))'],
     ['she is not as tall as her brother', '(ADJP (RB not) (ADJP (RB as) (ADJP (JJ tall) (PP (IN as) (NP (PRP$ her) (NN brother))))))'],
     // A perception verb keeps its gerund complement.

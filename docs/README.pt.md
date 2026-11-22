@@ -111,7 +111,7 @@ Abra os [Favoritos](https://lingfern.com/library/saved) a partir do dicionário.
 
 Introduza uma frase, árvore entre parênteses, estrutura indentada ou notação de dependências. Pressione **Enter** para desenhar ou **Shift+Enter** para inserir uma linha. Também pode colar uma derivação CCGbank AUTO para manter as categorias e os ramos originais.
 
-Ative **Movimento** para ligar nós por coindexação ao arrastar; clique novamente ou prima Escape para sair. O botão direito ou um toque prolongado abre o menu.
+Ative **Movimento** e arraste o constituinte para o novo nó pai. Cada passo deixa um vestígio com o mesmo índice. Numa árvore de dependências, muda o núcleo e mantém-se a ordem das palavras. Prima Escape para sair. Um clique com o botão direito ou um toque prolongado abre o menu do nó.
 
 Um rascunho local por perfil é guardado e restaurado automaticamente; estes rascunhos de árvores não entram nas cópias de segurança nem na sincronização. **Guardar** cria um instantâneo com nome separado no histórico.
 

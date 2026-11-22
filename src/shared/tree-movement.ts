@@ -9,18 +9,23 @@ export function subscript(value: number) {
   return [...String(value)].map(digit => MOVEMENT_DIGITS[Number(digit)]).join('');
 }
 
-/** Splits a label into its base and movement index, if it carries one. */
-export function splitIndex(label: string): { base: string; index?: number } {
+export function movementIndexMark(label: string) {
   const match = subscriptRun.exec(label);
-  if (!match) return { base: label };
+  if (!match) return;
   const digits = [...match[0]].map(character => MOVEMENT_DIGITS.indexOf(character)).join('');
   const index = Number(digits);
-  if (!Number.isInteger(index) || index < 1 || index > maxIndex) return { base: label };
-  return { base: label.slice(0, match.index) + label.slice(match.index + match[0].length), index };
+  if (index >= 1 && index <= maxIndex) return { index, text: match[0], offset: match.index };
+}
+
+/** Splits a label into its base and movement index, if it carries one. */
+export function splitIndex(label: string): { base: string; index?: number } {
+  const mark = movementIndexMark(label);
+  if (!mark) return { base: label };
+  return { base: label.slice(0, mark.offset) + label.slice(mark.offset + mark.text.length), index: mark.index };
 }
 
 export function labelIndex(label: string): number | undefined {
-  return splitIndex(label).index;
+  return movementIndexMark(label)?.index;
 }
 
 /** Replaces any existing index, so linking twice never produces "what₁₂". */
@@ -111,12 +116,7 @@ export function normalizeMovementLabel(label: string): string {
   return normalizeTreeInput(label).trim().replace(/\s+/g, ' ');
 }
 
-/**
- * Normalises typed tree text without flattening movement indices. NFKC turns a subscript digit into
- * a plain digit, so each one is parked in the private-use area and restored afterwards; a tree text
- * saved with "t₁" therefore keeps it when it is drawn again.
- */
+// NFKC would flatten movement subscripts. Normalize only the intervening text.
 export function normalizeTreeInput(input: string): string {
-  const parked = input.replace(/[₀-₉]/gu, character => String.fromCharCode(0xe000 + MOVEMENT_DIGITS.indexOf(character)));
-  return parked.normalize('NFKC').replace(/[\ue000-\ue009]/gu, character => MOVEMENT_DIGITS[character.charCodeAt(0) - 0xe000]);
+  return input.replace(/[^₀-₉]+/gu, part => part.normalize('NFKC'));
 }

@@ -28,7 +28,6 @@ export default {
     if (sharing) return unindexed(sharing);
     const pathname = new URL(request.url).pathname;
     if (/^\/(api|mcp|oauth)(\/|$)/.test(pathname) || pathname.startsWith('/.well-known/')) {
-      // Return real errors for unknown protocol paths.
       return Response.json({ error: 'NOT_AVAILABLE' }, {
         status: 404,
         headers: { 'Cache-Control': 'private, no-store', 'X-Robots-Tag': 'noindex, nofollow', 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer', 'Content-Security-Policy': "default-src 'none'; frame-ancestors 'none'" },

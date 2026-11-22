@@ -104,6 +104,14 @@ export function resolvePos(word: string, bucketsByLetter: Map<string, Record<str
   return totals;
 }
 
+export function posLookup(loaded: Map<string, Record<string, number>>, forms: Record<string, string[]>): PosLookup {
+  return word => {
+    const counts = resolvePos(word, loaded, forms);
+    const ordered = parts.filter(part => counts[part] > 0).map(part => [part, counts[part]] as const);
+    return ordered.length ? ordered : undefined;
+  };
+}
+
 // Returns undefined when no bucket could be loaded, so callers fall back to built-in guesses.
 export async function loadWordNetPos(words: readonly string[]): Promise<PosLookup | undefined> {
   const terms = words.map(word => word.normalize('NFKC').toLocaleLowerCase('en-US').replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, '')).filter(Boolean);
@@ -122,9 +130,5 @@ export async function loadWordNetPos(words: readonly string[]): Promise<PosLooku
   const missing = [...extra].filter(letter => !loaded.has(letter));
   const additional = await Promise.allSettled(missing.map(letter => bucket(letter)));
   additional.forEach((result, index) => { if (result.status === 'fulfilled') loaded.set(missing[index], result.value); });
-  return (word: string) => {
-    const counts = resolvePos(word, loaded, forms);
-    const ordered = parts.filter(part => counts[part] > 0).map(part => [part, counts[part]] as const);
-    return ordered.length ? ordered : undefined;
-  };
+  return posLookup(loaded, forms);
 }
