@@ -182,7 +182,7 @@ export function mergeReadingRecords(records: Corpus['records']): Corpus['records
 }
 
 const loading = new Map<string, { signature: string; request: Promise<Corpus> }>();
-export async function loadCorpus(source: 'gutenberg' | 'voa' | 'wikipedia' | 'additional' | 'wikiquote' | 'open-reading' = 'gutenberg', profileId?: string) {
+export async function loadCorpus(source: 'gutenberg' | 'voa' | 'wikipedia' | 'additional' | 'wikiquote' | 'open-reading' | 'topic-expansion' | 'topic-expansion-bulk' = 'gutenberg', profileId?: string) {
   if (source === 'wikipedia') {
     if (!profileId) throw new Error('MISSING_PROFILE');
     const banks = await communityPacks.where('profileId').equals(profileId).filter(pack => pack.state === 'ready' && !!pack.corpus).toArray();
@@ -214,7 +214,8 @@ export async function loadCorpus(source: 'gutenberg' | 'voa' | 'wikipedia' | 'ad
       })));
     }
     const records = banks.flatMap(bank => bank.records);
-    if (records.length > 3000 || new Set(records.map(record => record.rootId)).size !== records.length) throw new Error('CORPUS_INTEGRITY');
+    const maxRecords = source.startsWith('topic-expansion') ? 12000 : 3000;
+    if (records.length > maxRecords || new Set(records.map(record => record.rootId)).size !== records.length) throw new Error('CORPUS_INTEGRITY');
     return { version: 1 as const, records, failures: banks.flatMap(bank => bank.failures) };
   })().catch(error => {
     controller.abort();
@@ -249,9 +250,17 @@ export async function loadSpokenCorpora(profileId: string) {
 /** Combine verified installed text; bundled sources may be unavailable offline. */
 export async function loadReadingCorpus(profileId: string, maxWords = 700): Promise<Corpus> {
   const packs = await communityPacks.where('profileId').equals(profileId).filter(pack => pack.state === 'ready' && !!pack.corpus).toArray();
-  if (packs.length > 100) throw new Error('CORPUS_LIMIT');
+  if (packs.length > 512) throw new Error('CORPUS_LIMIT');
+  if (packs.length > 100) {
+    await loadRuntimeResources().catch(error => { if (!(error instanceof TypeError)) throw error; });
+    const trusted = new Map(runtimeResources.sources.packs.filter(pack => pack.skill === 'reading').map(pack => [pack.id, pack.sha256]));
+    if (packs.filter(pack => trusted.get(pack.id) !== pack.hash).length > 100) throw new Error('CORPUS_LIMIT');
+  }
   const installed = packs.flatMap(pack => corpusSchema.parse(pack.corpus).records);
-  const bundled = await Promise.allSettled([loadCorpus('voa'), loadCorpus('gutenberg'), loadCorpus('additional'), loadCorpus('wikiquote'), loadCorpus('open-reading')]);
+  const bundledSources = [loadCorpus('voa'), loadCorpus('gutenberg'), loadCorpus('additional'),
+    loadCorpus('wikiquote'), loadCorpus('open-reading'), loadCorpus('topic-expansion')];
+  if (maxWords >= 120) bundledSources.push(loadCorpus('topic-expansion-bulk'));
+  const bundled = await Promise.allSettled(bundledSources);
   for (const result of bundled) if (result.status === 'rejected' && result.reason instanceof Error && !(result.reason instanceof TypeError) && result.reason.message !== 'MISSING_CORPUS') throw result.reason;
   const records = await reviewedReading([...bundled.flatMap(result => result.status === 'fulfilled' ? result.value.records : []), ...installed], maxWords);
   if (!records.length) throw new Error('MISSING_CORPUS');

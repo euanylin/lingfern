@@ -202,8 +202,12 @@ if(JSON.stringify(coverageKeys(topicInputs))!==JSON.stringify(packedIdentities.s
 if(!process.argv.includes('--check'))await writeFile('private/corpus/theme-pack-coverage.json',JSON.stringify({verifiedAt:new Date().toISOString(),kind:'Exact source/excerpt/hash conservation; not rights/audio/level approval',inputEqualsSerializedOutput:true,identities:packedIdentities,excludedHeldAudio,packs:catalogue.map(pack=>({id:pack.id,sha256:pack.sha256,path:pack.path}))},null,2)+'\n');
 // Preserve exact independently prepared teaching windows during regeneration.
 const teachingPacks=JSON.parse(await readFile('content/corpus/teaching-source-packs.json','utf8'));
-if(teachingPacks.version!==1||!Array.isArray(teachingPacks.packs))throw Error('TEACHING_SOURCE_CATALOGUE');
-for(const entry of teachingPacks.packs){
+const topicExpansionPacks=JSON.parse(await readFile('content/corpus/topic-expansion-source-packs.json','utf8').catch(error=>{
+ if(error.code==='ENOENT')return '{"version":1,"packs":[]}';
+ throw error;
+}));
+for(const supplement of [teachingPacks,topicExpansionPacks])if(supplement.version!==1||!Array.isArray(supplement.packs))throw Error('SUPPLEMENTAL_SOURCE_CATALOGUE');
+for(const entry of [...teachingPacks.packs,...topicExpansionPacks.packs]){
  if(!/^(?:reading|listening)-[a-z-]+-[a-f0-9]{12}$/.test(entry.id)||!['reading','listening'].includes(entry.skill)||entry.path!=='/source-packs/'+entry.id+'.zip'||catalogue.some(pack=>pack.id===entry.id))throw Error('TEACHING_SOURCE_PATH');
  const bytes=new Uint8Array(await readFile('public'+entry.path)),pack=await inspectCommunityPack(bytes),bank=entry.skill==='reading'?pack.corpus:pack.spoken;
  if(bytes.length!==entry.bytes||pack.hash!==entry.sha256||pack.id!==entry.id||pack.lessons.length||!bank||bank.records.length!==entry.roots||bank.records.reduce((sum,record)=>sum+(record.passages??record.clips).length,0)!==(entry.passages??entry.clips))throw Error('TEACHING_SOURCE_PACK');

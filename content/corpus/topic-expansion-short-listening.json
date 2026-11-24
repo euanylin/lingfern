@@ -1,0 +1,1684 @@
+{
+  "version": 1,
+  "records": [
+    {
+      "id": "81ec37b9a01d8a4af2e03e886bc8f908db64186ea5b5143fff27b04d8b817685",
+      "rootId": "voa-article-5073215",
+      "sourceHash": "3a64446a56ab74c24ec208739172ad572f042616af838a4ea67e7fbc1df4222a",
+      "sourceUrl": "https://learningenglish.voanews.com/a/college-ratings-how-helpful-are-they-/5073215.html",
+      "text": "A number of magazines publish lists of college rankings once every year. High school students use the lists as reference guides when considering where to continue their education.",
+      "audio": {
+        "sha256": "b4b72cda7a8e159166f01720e1f2db7a79865abf2223197b2ad3814252dfc935",
+        "duration": 14.436,
+        "author": "Anne Ball, Dorothy Gundy",
+        "sourceUrl": "https://voa-audio.voanews.eu/vle/2019/09/06/9401ac6b-5f61-48be-9166-62efbbfd2cc9_hq.mp3?download=1",
+        "license": "Public domain, original VOA Learning English material with attribution"
+      },
+      "segments": [
+        {
+          "audioEnd": 14.2,
+          "audioStart": 0,
+          "end": 179,
+          "start": 0,
+          "text": "A number of magazines publish lists of college rankings once every year. High school students use the lists as reference guides when considering where to continue their education."
+        }
+      ]
+    },
+    {
+      "id": "2511149316535a625665fb276d04554c4c808cc10884120fbea9bf116ea8fc7e",
+      "rootId": "voa-article-6232845",
+      "sourceHash": "8cef08e4137e82cb0cfee4d416f232f3aaeebadc2c8fe22a43169e6145646e51",
+      "sourceUrl": "https://learningenglish.voanews.com/a/in-teaching-online-educators-learn-as-they-go/6232845.html",
+      "text": "Colorado passed a law in 2007 that expanded online and hybrid classes in the state. Hybrid classes mix online and in-person instruction.",
+      "audio": {
+        "sha256": "7a9ff7410f6babef57c1cf56f6edcf783c8c1325adc6227cf84545d62c4acf30",
+        "duration": 13.86,
+        "author": "Dan Novak",
+        "sourceUrl": "https://voa-audio.voanews.eu/vle/2021/09/17/60779fd8-59ec-47b8-96d7-8e0e8faabfa9_hq.mp3?download=1",
+        "license": "Public domain, original VOA Learning English material with attribution"
+      },
+      "segments": [
+        {
+          "audioEnd": 13.36,
+          "audioStart": 0,
+          "end": 136,
+          "start": 0,
+          "text": "Colorado passed a law in 2007 that expanded online and hybrid classes in the state. Hybrid classes mix online and in-person instruction."
+        }
+      ]
+    },
+    {
+      "id": "656af96bce7cf8e649b5d09e53eb67cb0e1565927bf160bcfde74d0ae6a6f4a2",
+      "rootId": "voa-article-6529781",
+      "sourceHash": "e23a75c4973729fac34698579b326908febdb33933f1459cedf030c20dbef4f6",
+      "sourceUrl": "https://learningenglish.voanews.com/a/experts-give-advice-on-deciding-which-school-to-attend/6529781.html",
+      "text": "Most students found out if they were accepted in late March. Some students are accepted by their top choice school and immediately decide they will attend it.",
+      "audio": {
+        "sha256": "7e20691973baade962ddd8ae30ee5bd7c8033d7288e7502ba25f4012008c8a64",
+        "duration": 13.14,
+        "author": "Dan Friedell",
+        "sourceUrl": "https://voa-audio.voanews.eu/vle/2022/04/14/17835dc5-b2cb-4d91-8122-60616867386d_hq.mp3?download=1",
+        "license": "Public domain, original VOA Learning English material with attribution"
+      },
+      "segments": [
+        {
+          "audioEnd": 12.96,
+          "audioStart": 0,
+          "end": 158,
+          "start": 0,
+          "text": "Most students found out if they were accepted in late March. Some students are accepted by their top choice school and immediately decide they will attend it."
+        }
+      ]
+    },
+    {
+      "id": "d72431b3427d75842bbd98a61163cc5eb028eb1568ace7acc87c71bc31dc6672",
+      "rootId": "voa-article-6587004",
+      "sourceHash": "9f7702ba729dce0a6b341e5934b1da43bf917048870ce3c7ec8e9503f70eeba7",
+      "sourceUrl": "https://learningenglish.voanews.com/a/after-school-program-teaches-teens-how-to-fix-earn-a-bike-/6587004.html",
+      "text": "Wakefield student Owen Spiegel talked about what went into fixing his bike, as he put his finishing touches on it.",
+      "audio": {
+        "sha256": "59d7d17a408eb7fa6ccf7e9c332c2a4bc6c87b4cd26951009da496b552138cb5",
+        "duration": 7.38,
+        "author": "Dan Novak",
+        "sourceUrl": "https://voa-audio.voanews.eu/vle/2022/05/26/3a82f751-e411-4758-9114-517d67356377_hq.mp3?download=1",
+        "license": "Public domain, original VOA Learning English material with attribution"
+      },
+      "segments": [
+        {
+          "audioEnd": 7.2,
+          "audioStart": 0,
+          "end": 114,
+          "start": 0,
+          "text": "Wakefield student Owen Spiegel talked about what went into fixing his bike, as he put his finishing touches on it."
+        }
+      ]
+    },
+    {
+      "id": "9d769a9a97e374b7232ddb45a5c7103db917ac4f13130089f8c4d948f1bdb6c0",
+      "rootId": "voa-article-7023690",
+      "sourceHash": "39c7391c53d86754670c07a65a168b218d100d187791b056aebc3363353c1b0a",
+      "sourceUrl": "https://learningenglish.voanews.com/a/study-students-who-slept-less-struggled-more-in-school/7023690.html",
+      "text": "Some parents argue that if school starts later, there will be less time for after-school activities. The parents say a later start time would affect their own schedule.",
+      "audio": {
+        "sha256": "a4b4732e4849d467c87b78e351d4ce1ff819ed377b05c82401790518983d20b3",
+        "duration": 12.168,
+        "author": "Dan Novak, Caty Weaver",
+        "sourceUrl": "https://voa-audio.voanews.eu/vle/2023/03/27/01000000-0aff-0242-392e-08db2ef0d6b4_hq.mp3?download=1",
+        "license": "Public domain, original VOA Learning English material with attribution"
+      },
+      "segments": [
+        {
+          "audioEnd": 11.86,
+          "audioStart": 0,
+          "end": 168,
+          "start": 0,
+          "text": "Some parents argue that if school starts later, there will be less time for after-school activities. The parents say a later start time would affect their own schedule."
+        }
+      ]
+    },
+    {
+      "id": "525eb8aa34def687a359eaac5020d51aba0b14db8fd615b66c7f3e0b1580de51",
+      "rootId": "voa-article-7153196",
+      "sourceHash": "b97bf4dd1221ce8b3f68cbacdb4f005ea406242bb46c24f909cab3879ae62b3a",
+      "sourceUrl": "https://learningenglish.voanews.com/a/why-students-are-missing-school-how-to-fix-it/7153196.html",
+      "text": "The Education Trust said chronic absenteeism is a community problem that should be dealt with using community-based methods.",
+      "audio": {
+        "sha256": "2bc2b96e84454c99cd2ca0a77b0edecf852bee782de93c824518889c88149b52",
+        "duration": 9.936,
+        "author": "Dan Novak",
+        "sourceUrl": "https://voa-audio.voanews.eu/vle/2023/06/27/01000000-0aff-0242-a380-08db7711e0a8_hq.mp3?download=1",
+        "license": "Public domain, original VOA Learning English material with attribution"
+      },
+      "segments": [
+        {
+          "audioEnd": 9.5,
+          "audioStart": 0,
+          "end": 124,
+          "start": 0,
+          "text": "The Education Trust said chronic absenteeism is a community problem that should be dealt with using community-based methods."
+        }
+      ]
+    },
+    {
+      "id": "5a6786b6887d12a50f0ff4c710d381e71cb8d55e4e203b329690d12c72b03323",
+      "rootId": "voa-article-6547775",
+      "sourceHash": "eba9fbfac1f3e2d35f1f2323304253ad91425b7e28f10a7c670d915a0fbcb9ba",
+      "sourceUrl": "https://learningenglish.voanews.com/a/lana-del-rey-song-teaches-about-figurative-language/6547775.html",
+      "text": "We know throughout many of Lana’s lyrics that “Americana” or American cultural ideas, is very important to her music.",
+      "audio": {
+        "sha256": "07650605bd0083a4fefbf429ec2bc96a91b789d75c628ccccabd003180ac2214",
+        "duration": 9.252,
+        "author": "Faith Pirlo",
+        "sourceUrl": "https://voa-audio.voanews.eu/vle/2022/04/27/5095f334-cd64-40ac-91ef-c540d7c1a7f1_hq.mp3?download=1",
+        "license": "Public domain, original VOA Learning English material with attribution"
+      },
+      "segments": [
+        {
+          "audioEnd": 8.88,
+          "audioStart": 0,
+          "end": 117,
+          "start": 0,
+          "text": "We know throughout many of Lana’s lyrics that “Americana” or American cultural ideas, is very important to her music."
+        }
+      ]
+    },
+    {
+      "id": "ce463191eba78000dd02966ce556a19e84134efaa4289bea24dc503ca4e8cf95",
+      "rootId": "voa-article-4571827",
+      "sourceHash": "01446b51e017886252bef190bed5577b4b0dcfbd52caa6c4533910d30a9ec5e8",
+      "sourceUrl": "https://learningenglish.voanews.com/a/study-not-enough-exercise-leads-to-sickness/4571827.html",
+      "text": "If you work in a high-rise office building, take the stairs instead of an elevator or escalator . Go for a walk during your lunch break .",
+      "audio": {
+        "sha256": "450e48ba6f808d78baa5129786e45a40f0d8d464ae458427f5be64bd3063c696",
+        "duration": 12.168,
+        "author": "Anna Matteo",
+        "sourceUrl": "https://voa-audio.voanews.eu/vle/2018/09/14/6aeeb967-cc99-4e61-aa03-00e66347f994_hq.mp3?download=1",
+        "license": "Public domain, original VOA Learning English material with attribution"
+      },
+      "segments": [
+        {
+          "audioEnd": 11.94,
+          "audioStart": 0,
+          "end": 137,
+          "start": 0,
+          "text": "If you work in a high-rise office building, take the stairs instead of an elevator or escalator . Go for a walk during your lunch break ."
+        }
+      ]
+    },
+    {
+      "id": "91ab62564925975e7c9d7a20a5c9961cbecf4f15f2ee4a986bb7d068d017efb2",
+      "rootId": "voa-article-5727628",
+      "sourceHash": "d9ac6fe03bf5d869ff74fd107606548cf1f94fefdb31f7815f65a939c83a4e57",
+      "sourceUrl": "https://learningenglish.voanews.com/a/the-verbs-advise-suggest-and-recommend/5727628.html",
+      "text": "If you are like me, you may not have had a real haircut since the pandemic began. But a friend just recommended a hair salon on 17th Street.",
+      "audio": {
+        "sha256": "41720352904fc7026d287a24523915accd380992684dc085122e9033c0a3edc0",
+        "duration": 11.844,
+        "author": "Alice Bryant",
+        "sourceUrl": "https://voa-audio.voanews.eu/vle/2021/01/07/c546e859-67e4-4fc3-8003-531571d3821a_hq.mp3?download=1",
+        "license": "Public domain, original VOA Learning English material with attribution"
+      },
+      "segments": [
+        {
+          "audioEnd": 11.62,
+          "audioStart": 0,
+          "end": 140,
+          "start": 0,
+          "text": "If you are like me, you may not have had a real haircut since the pandemic began. But a friend just recommended a hair salon on 17th Street."
+        }
+      ]
+    },
+    {
+      "id": "1f2b38c973486510d5679cfe07d7a25e2aca7bd808fd42ce8ce87973e3fd41c7",
+      "rootId": "voa-article-6587004",
+      "sourceHash": "9f7702ba729dce0a6b341e5934b1da43bf917048870ce3c7ec8e9503f70eeba7",
+      "sourceUrl": "https://learningenglish.voanews.com/a/after-school-program-teaches-teens-how-to-fix-earn-a-bike-/6587004.html",
+      "text": "In the first weeks, they work in small groups to repair a bike donated to the shop. The bikes often have missing or damaged parts.",
+      "audio": {
+        "sha256": "94363a5a0b62da0f740105e19a4bfed47a08830f47f3e5d19944bc63b1cf04cb",
+        "duration": 9.324,
+        "author": "Dan Novak",
+        "sourceUrl": "https://voa-audio.voanews.eu/vle/2022/05/26/3a82f751-e411-4758-9114-517d67356377_hq.mp3?download=1",
+        "license": "Public domain, original VOA Learning English material with attribution"
+      },
+      "segments": [
+        {
+          "audioEnd": 9.04,
+          "audioStart": 0,
+          "end": 130,
+          "start": 0,
+          "text": "In the first weeks, they work in small groups to repair a bike donated to the shop. The bikes often have missing or damaged parts."
+        }
+      ]
+    },
+    {
+      "id": "e6670c2ae6ade81cda86b59251008291a429e13ff9b1923dc095e3268823a167",
+      "rootId": "voa-article-6825557",
+      "sourceHash": "12607824b81a932e918237e0a9ad26ccca6992318d28f8de81cea5859d61f380",
+      "sourceUrl": "https://learningenglish.voanews.com/a/grammar-and-gossip-/6825557.html",
+      "text": "Imagine a time when you heard information about the personal life or behavior of another person – a friend, a neighbor, a classmate, or even a famous person.",
+      "audio": {
+        "sha256": "530480ddc9770cde69d06d21c3cf314039da46e54b292f9a746f7014bdf6b567",
+        "duration": 14.256,
+        "author": "John Russell",
+        "sourceUrl": "https://voa-audio.voanews.eu/vle/2022/11/08/03570000-0aff-0242-238a-08dac1cbfeab_hq.mp3?download=1",
+        "license": "Public domain, original VOA Learning English material with attribution"
+      },
+      "segments": [
+        {
+          "audioEnd": 13.94,
+          "audioStart": 0,
+          "end": 157,
+          "start": 0,
+          "text": "Imagine a time when you heard information about the personal life or behavior of another person – a friend, a neighbor, a classmate, or even a famous person."
+        }
+      ]
+    },
+    {
+      "id": "cc07e0c40319c3665188f51fa3c4ffd5694f076b2534ca317da05fc2870ca6c9",
+      "rootId": "voa-article-7277846",
+      "sourceHash": "c80ab91272eaf8d376d127b067a02a75a726ea8a1688bad2504917041b5be40b",
+      "sourceUrl": "https://learningenglish.voanews.com/a/offering-coffee-and-tea/7277846.html",
+      "text": "Today we explored a few key ideas that connect to everyday situations – inviting someone to get a drink, offering a guest something to drink.",
+      "audio": {
+        "sha256": "ecf335b1b5f45e8d7915f76d4584e28fbc34bb10eb104a11f1aceba36a97fadf",
+        "duration": 11.412,
+        "author": "John Russell",
+        "sourceUrl": "https://voa-audio.voanews.eu/vle/2023/09/21/01000000-0a00-0242-8d67-08dbbab23e14_hq.mp3?download=1",
+        "license": "Public domain, original VOA Learning English material with attribution"
+      },
+      "segments": [
+        {
+          "audioEnd": 11.22,
+          "audioStart": 0,
+          "end": 141,
+          "start": 0,
+          "text": "Today we explored a few key ideas that connect to everyday situations – inviting someone to get a drink, offering a guest something to drink."
+        }
+      ]
+    },
+    {
+      "id": "8ca13915905cbaaabb5cd6aeac9a3d8a79ffb096ecf49834f3f52d592d463a0f",
+      "rootId": "voa-article-3107315",
+      "sourceHash": "0d8e4c2e89aaa13e933b823436d7102037a01198cce277a062d2cf1b0a79b7f0",
+      "sourceUrl": "https://learningenglish.voanews.com/a/everyday-grammar-should-vs-shall/3107315.html",
+      "text": "The word should does not express a legal requirement. But shall , in the case of the climate agreement, does.",
+      "audio": {
+        "sha256": "c913612aba71575a165756908a3f068d265781a520609d17aabd6d37ac9625a1",
+        "duration": 8.712,
+        "author": "Ashley Thompson",
+        "sourceUrl": "https://voa-audio.voanews.eu/vle/2015/12/17/b962cdad-8371-4bac-abf6-7f83684d1da4.mp3?download=1",
+        "license": "Public domain, original VOA Learning English material with attribution"
+      },
+      "segments": [
+        {
+          "audioEnd": 8.48,
+          "audioStart": 0,
+          "end": 109,
+          "start": 0,
+          "text": "The word should does not express a legal requirement. But shall , in the case of the climate agreement, does."
+        }
+      ]
+    },
+    {
+      "id": "3796624774e3603a0b8e71aa43333b66944866da6981e4f28d8fdce5e64bdbe6",
+      "rootId": "voa-article-6820695",
+      "sourceHash": "b6187002d9a7a2d9e8e0e0b507dbbfd430b6ced2afe76f245db37a8d9da6e93b",
+      "sourceUrl": "https://learningenglish.voanews.com/a/6820695.html",
+      "text": "The Kashmir Valley had about 15 movie theaters until 1989, when militants, opposed to Indian rule, demanded their closure.",
+      "audio": {
+        "sha256": "6448df1759b216a51e9ede241e4bdee1aa4937754ce96ab0f194b66e730dc8d7",
+        "duration": 12.276,
+        "author": "Andrew Smith",
+        "sourceUrl": "https://voa-audio.voanews.eu/vle/2022/11/04/80600000-c0a8-0242-93f9-08dabe9b291a_hq.mp3?download=1",
+        "license": "Public domain, original VOA Learning English material with attribution"
+      },
+      "segments": [
+        {
+          "audioEnd": 11.88,
+          "audioStart": 0,
+          "end": 122,
+          "start": 0,
+          "text": "The Kashmir Valley had about 15 movie theaters until 1989, when militants, opposed to Indian rule, demanded their closure."
+        }
+      ]
+    },
+    {
+      "id": "c7e902267a47ecaeba3a36752937ddfa799758d097993a450d684423e5226e7c",
+      "rootId": "voa-article-3305474",
+      "sourceHash": "c536b1abcc908e3f6258c08c5d67664ea40b2378c3a049a2042c33c36d2d8509",
+      "sourceUrl": "https://learningenglish.voanews.com/a/four-healthy-tasty-spices/3305474.html",
+      "text": "This is the kind that we put on top of coffee or hot chocolate. Cinnamon is also found in many baked goods here in the United States.",
+      "audio": {
+        "sha256": "a9b69f357d8bd307a0ad9f6fb949040c3e3e80f7ddb97c43020e1ad43b46df0f",
+        "duration": 9.576,
+        "author": "Anna Matteo",
+        "sourceUrl": "https://voa-audio.voanews.eu/vle/2016/04/27/50ef2418-9168-459c-8895-d6924689a65d_hq.mp3?download=1",
+        "license": "Public domain, original VOA Learning English material with attribution"
+      },
+      "segments": [
+        {
+          "audioEnd": 9.34,
+          "audioStart": 0,
+          "end": 133,
+          "start": 0,
+          "text": "This is the kind that we put on top of coffee or hot chocolate. Cinnamon is also found in many baked goods here in the United States."
+        }
+      ]
+    },
+    {
+      "id": "cde4468ed4c1ab1e2233190ba311dd90d8abc8eb7eb0e7ad0ca6429caa7b7ec0",
+      "rootId": "voa-article-3672544",
+      "sourceHash": "ae2e84ecb4ba2ac6403ea27e3f6efd21bb99d5d020dbe5f8184ff5c8c7a5c46c",
+      "sourceUrl": "https://learningenglish.voanews.com/a/new-orleans-cooking-with-vietnamese-style/3672544.html",
+      "text": "And the same goes for New Yorkers and people from Chicago when it comes to which city has the best pizza .",
+      "audio": {
+        "sha256": "b79e98105d5a1836e577b26e58ab12f011eb0fa69c5abdc089fd828a56e03878",
+        "duration": 10.044,
+        "author": "Pete Musto",
+        "sourceUrl": "https://voa-audio.voanews.eu/vle/2017/01/11/901f13b3-f397-42ff-b7a3-1f9263e25f7c_hq.mp3?download=1",
+        "license": "Public domain, original VOA Learning English material with attribution"
+      },
+      "segments": [
+        {
+          "audioEnd": 9.84,
+          "audioStart": 0,
+          "end": 106,
+          "start": 0,
+          "text": "And the same goes for New Yorkers and people from Chicago when it comes to which city has the best pizza ."
+        }
+      ]
+    },
+    {
+      "id": "75c71b6ba70cbfdbb8b409cb58d0fc77d7dd0d48d165925887dc858b8ea5b7f7",
+      "rootId": "voa-article-3978852",
+      "sourceHash": "c10b194271242ee9aab5479f67b19ae4c9d47e440b32f1933a1562b52c5f2081",
+      "sourceUrl": "https://learningenglish.voanews.com/a/uyghur-food-in-america/3978852.html",
+      "text": "The chef then waits a few minutes before adding salt, sugar and then the water to the pot.",
+      "audio": {
+        "sha256": "3ee4e61d18b1527018813c4089257f5cb690b76ed27965e6e7618d8431cbf4a7",
+        "duration": 7.704,
+        "author": "Ashley Thompson, John Russell",
+        "sourceUrl": "https://voa-audio.voanews.eu/vle/2017/08/11/b8793491-9dae-495f-b1d6-f931e733d2b2_hq.mp3?download=1",
+        "license": "Public domain, original VOA Learning English material with attribution"
+      },
+      "segments": [
+        {
+          "audioEnd": 7.46,
+          "audioStart": 0,
+          "end": 90,
+          "start": 0,
+          "text": "The chef then waits a few minutes before adding salt, sugar and then the water to the pot."
+        }
+      ]
+    },
+    {
+      "id": "b63d6873f2d1b994abe41719b5e7ab323b79b47a9154ad0743ec091dbea39c75",
+      "rootId": "voa-article-3978852",
+      "sourceHash": "c10b194271242ee9aab5479f67b19ae4c9d47e440b32f1933a1562b52c5f2081",
+      "sourceUrl": "https://learningenglish.voanews.com/a/uyghur-food-in-america/3978852.html",
+      "text": "Polo is a rice pilaf -- a dish made of seasoned rice and meat and vegetables. Many Central Asian countries have their own version of pilaf.",
+      "audio": {
+        "sha256": "ce0499ba95ce19a5905db50e6f9c4270803f2adb56bd88de4e39e5eef8cc8f6c",
+        "duration": 14.148,
+        "author": "Ashley Thompson, John Russell",
+        "sourceUrl": "https://voa-audio.voanews.eu/vle/2017/08/11/b8793491-9dae-495f-b1d6-f931e733d2b2_hq.mp3?download=1",
+        "license": "Public domain, original VOA Learning English material with attribution"
+      },
+      "segments": [
+        {
+          "audioEnd": 13.94,
+          "audioStart": 0,
+          "end": 139,
+          "start": 0,
+          "text": "Polo is a rice pilaf -- a dish made of seasoned rice and meat and vegetables. Many Central Asian countries have their own version of pilaf."
+        }
+      ]
+    },
+    {
+      "id": "f8d2507720cdce0fb32f690e097d969729dcd2c001fb78351f4aaf61f760fc79",
+      "rootId": "voa-article-4562233",
+      "sourceHash": "1ff77161ddd61f589d8715d5e26121afda1fa1126e2d803b7795c74b869e6bda",
+      "sourceUrl": "https://learningenglish.voanews.com/a/breakfast-around-the-world/4562233.html",
+      "text": "A typical breakfast in Japan may look the same. People may begin their day eating rice with pickled vegetables, fish, or egg and miso soup.",
+      "audio": {
+        "sha256": "c87e00deec3cc55c042039cdaa8a8e7696883efd8c89d018269db34b08808499",
+        "duration": 12.996,
+        "author": "Bryan Lynn, Anna Matteo",
+        "sourceUrl": "https://voa-audio.voanews.eu/vle/2018/09/07/40cb29e8-59b1-4b8d-b5fe-49b0d3ef3b13_hq.mp3?download=1",
+        "license": "Public domain, original VOA Learning English material with attribution"
+      },
+      "segments": [
+        {
+          "audioEnd": 12.74,
+          "audioStart": 0,
+          "end": 139,
+          "start": 0,
+          "text": "A typical breakfast in Japan may look the same. People may begin their day eating rice with pickled vegetables, fish, or egg and miso soup."
+        }
+      ]
+    },
+    {
+      "id": "2896d61ae4620bcb4df683901ae02c4bbcaecbebbf0217faead2d72cba3cd038",
+      "rootId": "voa-article-5401518",
+      "sourceHash": "64d8cfab0879c90fe87e71e889a57a097b95add2711aa912a4f4db678459d8cc",
+      "sourceUrl": "https://learningenglish.voanews.com/a/fight-tension-boredom-with-a-container-garden/5401518.html",
+      "text": "Also, when growing in containers, plant food, such as compost, is especially important. Some plants just won’t grow without it.",
+      "audio": {
+        "sha256": "4b74aaa85aeacc55bdf957ecc9524f296ccf578cb1a0b8fee7a5df15876055a6",
+        "duration": 11.52,
+        "author": "Jill Robbins, Anna Matteo",
+        "sourceUrl": "https://voa-audio.voanews.eu/vle/2020/05/01/8e39b5b2-843e-4b6d-b09c-b111d9f5a353_hq.mp3?download=1",
+        "license": "Public domain, original VOA Learning English material with attribution"
+      },
+      "segments": [
+        {
+          "audioEnd": 11.4,
+          "audioStart": 0,
+          "end": 127,
+          "start": 0,
+          "text": "Also, when growing in containers, plant food, such as compost, is especially important. Some plants just won’t grow without it."
+        }
+      ]
+    },
+    {
+      "id": "fc3269b8f1979ec1d0c9e493e0f25db3ef2633f67e731007a8cb5cea953ebc04",
+      "rootId": "voa-article-7526178",
+      "sourceHash": "57640debffdbebbf68d4c6b0378b89a2917b0a46e8fa00b24dbf629bea4a80d1",
+      "sourceUrl": "https://learningenglish.voanews.com/a/what-is-your-country-s-national-dish-/7526178.html",
+      "text": "Just as cooking is about using food ingredients in special ways, food discussions are about using language ingredients in special ways.",
+      "audio": {
+        "sha256": "35bf5a16d421e31419c7e94a73d98c703e9b6b6e05a3b159dfc04f31ef1403dd",
+        "duration": 11.268,
+        "author": "John Russell",
+        "sourceUrl": "https://voa-audio.voanews.eu/vle/2024/03/13/01000000-0aff-0242-58ea-08dc4380d31e_hq.mp3?download=1",
+        "license": "Public domain, original VOA Learning English material with attribution"
+      },
+      "segments": [
+        {
+          "audioEnd": 11.02,
+          "audioStart": 0,
+          "end": 135,
+          "start": 0,
+          "text": "Just as cooking is about using food ingredients in special ways, food discussions are about using language ingredients in special ways."
+        }
+      ]
+    },
+    {
+      "id": "a8f9d7543bb46ec575af6d169b97bc766f937ca7a9118bbe8f0f71ff51087628",
+      "rootId": "voa-article-3532167",
+      "sourceHash": "2ac22d2c5d69cbb48bdc4e3a95b6d95eb7e5eb30024c3b76d8cbcd26a5babd9f",
+      "sourceUrl": "https://learningenglish.voanews.com/a/3532167.html",
+      "text": "Fitness trackers are designed to record your physical activity. They are usually worn around the wrist, where they measure a person’s heart rate.",
+      "audio": {
+        "sha256": "ee582601f49366dca8e933eb1cae78c550a8ed7ad10b7b825cd0f0fc403c5b8c",
+        "duration": 11.052,
+        "author": "Anna Matteo",
+        "sourceUrl": "https://voa-audio.voanews.eu/vle/2016/09/30/f61e24f4-1175-42fc-8b48-183df6d8317f_hq.mp3?download=1",
+        "license": "Public domain, original VOA Learning English material with attribution"
+      },
+      "segments": [
+        {
+          "audioEnd": 10.86,
+          "audioStart": 0,
+          "end": 145,
+          "start": 0,
+          "text": "Fitness trackers are designed to record your physical activity. They are usually worn around the wrist, where they measure a person’s heart rate."
+        }
+      ]
+    },
+    {
+      "id": "700a796e05e85a8ec32ec4ee6523dcfc7332d78bfebde20cd69627475c496b64",
+      "rootId": "voa-article-3848126",
+      "sourceHash": "3f1132ec58a04dad0ee42a87cd57d69b7e9243401f12a5976a41283abaf2eaff",
+      "sourceUrl": "https://learningenglish.voanews.com/a/health-lifestyle-are-you-getting-enough-sleep/3848126.html",
+      "text": "We spend about one-third of our lives asleep. This may sound like a lot of time, but it is not wasted.",
+      "audio": {
+        "sha256": "1bdfe797d290aa9486046473b4bbfc87cebac65013b19698b48a1f8c70177c5b",
+        "duration": 10.656,
+        "author": "Anna Matteo",
+        "sourceUrl": "https://voa-audio.voanews.eu/vle/2017/05/11/85b54be5-dbbd-41cb-8f35-fc3759d2cfea_hq.mp3?download=1",
+        "license": "Public domain, original VOA Learning English material with attribution"
+      },
+      "segments": [
+        {
+          "audioEnd": 10.28,
+          "audioStart": 0,
+          "end": 102,
+          "start": 0,
+          "text": "We spend about one-third of our lives asleep. This may sound like a lot of time, but it is not wasted."
+        }
+      ]
+    },
+    {
+      "id": "8aaea495c0447e11cfe42aa56eda554e52dd65ee430d8559e08cba21d0b2f07b",
+      "rootId": "voa-article-4503078",
+      "sourceHash": "87dea80fee2c6af6a2913fd67b8618bdd64d4ad5e1570b3a2c0001754ed192c6",
+      "sourceUrl": "https://learningenglish.voanews.com/a/sleeping-in-hot-rooms-bad-for-brain/4503078.html",
+      "text": "Earlier research centered on how hot weather affects at-risk populations. The CDC says older adults, the very young, and sick people are most at risk.",
+      "audio": {
+        "sha256": "036d35698e6bccf12a514ec979e5d7665aa87c1c99cbed8290b405f4b53867eb",
+        "duration": 13.5,
+        "author": "Anna Matteo",
+        "sourceUrl": "https://voa-audio.voanews.eu/vle/2018/07/27/1542b879-197e-4306-9484-2d3398aafe25_hq.mp3?download=1",
+        "license": "Public domain, original VOA Learning English material with attribution"
+      },
+      "segments": [
+        {
+          "audioEnd": 13.14,
+          "audioStart": 0,
+          "end": 150,
+          "start": 0,
+          "text": "Earlier research centered on how hot weather affects at-risk populations. The CDC says older adults, the very young, and sick people are most at risk."
+        }
+      ]
+    },
+    {
+      "id": "61bed0e17ea9c48fe108259ee9f981ae4010862f7f262deb85bcde080b3c7353",
+      "rootId": "voa-article-6876693",
+      "sourceHash": "3918cae04f482680a4c545e62e2af4085846ec30f73a93d07bfeb0988c304290",
+      "sourceUrl": "https://learningenglish.voanews.com/a/grammar-for-exercise-part-2/6876693.html",
+      "text": "When you work out, it is important to do exercises the right way. This helps keep you safe from injury and makes your efforts more effective.",
+      "audio": {
+        "sha256": "becae0588e807d72444e0c08bc7dcc0b9a7c8f9d08bd667cf745048350ddb898",
+        "duration": 13.68,
+        "author": "Faith Pirlo",
+        "sourceUrl": "https://voa-audio.voanews.eu/vle/2022/12/15/022a0000-0aff-0242-2928-08dadeb55089_hq.mp3?download=1",
+        "license": "Public domain, original VOA Learning English material with attribution"
+      },
+      "segments": [
+        {
+          "audioEnd": 13.36,
+          "audioStart": 0,
+          "end": 141,
+          "start": 0,
+          "text": "When you work out, it is important to do exercises the right way. This helps keep you safe from injury and makes your efforts more effective."
+        }
+      ]
+    },
+    {
+      "id": "7955627137b074b234d30efb3baed0f6f5c600466648c14147f158f54b38be9d",
+      "rootId": "voa-article-7023690",
+      "sourceHash": "39c7391c53d86754670c07a65a168b218d100d187791b056aebc3363353c1b0a",
+      "sourceUrl": "https://learningenglish.voanews.com/a/study-students-who-slept-less-struggled-more-in-school/7023690.html",
+      "text": "As children get older, there is a change in their circadian rhythms – the body’s natural clock. Before puberty, children may feel sleepy around 8 or 9 at night.",
+      "audio": {
+        "sha256": "ab7aeec78917509c1190072208b21fc194335f31d505ca605cafc0d3d3d4bf1a",
+        "duration": 15.516,
+        "author": "Dan Novak, Caty Weaver",
+        "sourceUrl": "https://voa-audio.voanews.eu/vle/2023/03/27/01000000-0aff-0242-392e-08db2ef0d6b4_hq.mp3?download=1",
+        "license": "Public domain, original VOA Learning English material with attribution"
+      },
+      "segments": [
+        {
+          "audioEnd": 15.28,
+          "audioStart": 0,
+          "end": 160,
+          "start": 0,
+          "text": "As children get older, there is a change in their circadian rhythms – the body’s natural clock. Before puberty, children may feel sleepy around 8 or 9 at night."
+        }
+      ]
+    },
+    {
+      "id": "10e74cc859c33623f989b43246bf3ea8c80b39d11d012760ce679f319e4a6739",
+      "rootId": "voa-article-7444163",
+      "sourceHash": "1ae5003318402db660adce6061d52baec4decead39f241cad9e31d69ef50c76e",
+      "sourceUrl": "https://learningenglish.voanews.com/a/language-and-mental-health/7444163.html",
+      "text": "The word “ disorder ” may also be used with some mental illnesses. For example, you may know someone who has an anxiety disorder.",
+      "audio": {
+        "sha256": "98ce83648ab90b5ab8805c6cc0d96ae23e7e912bf62c8f1ce29e901593a193ff",
+        "duration": 9.576,
+        "author": "Faith Pirlo",
+        "sourceUrl": "https://voa-audio.voanews.eu/vle/2024/01/17/01000000-c0a8-0242-977a-08dc17a7e12b_hq.mp3?download=1",
+        "license": "Public domain, original VOA Learning English material with attribution"
+      },
+      "segments": [
+        {
+          "audioEnd": 9.16,
+          "audioStart": 0,
+          "end": 129,
+          "start": 0,
+          "text": "The word “ disorder ” may also be used with some mental illnesses. For example, you may know someone who has an anxiety disorder."
+        }
+      ]
+    },
+    {
+      "id": "6ba692f3caf685164c1462eedd3517769e4970e5b05ba702de4420d94590fd13",
+      "rootId": "voa-article-3501002",
+      "sourceHash": "45f9f13725bd3eb4fe8a7495c96a60350cc1bef039688d8d0c0f8f4a857a9d8d",
+      "sourceUrl": "https://learningenglish.voanews.com/a/americas-national-parks-sequoia-kings-canyon-california/3501002.html",
+      "text": "In the late 1800s, people grew concerned about logging activity in the area. They sought to protect the giant sequoias from being cut down for wood.",
+      "audio": {
+        "sha256": "7836bc33501ab39801f5d734239a1d41d758614efe6da3372b77b7c9f145c5cb",
+        "duration": 15.732,
+        "author": "Caty Weaver, Ashley Thompson",
+        "sourceUrl": "https://voa-audio.voanews.eu/vle/2016/09/10/84f90f76-1893-4d1e-a9ca-3924ec13545b_hq.mp3?download=1",
+        "license": "Public domain, original VOA Learning English material with attribution"
+      },
+      "segments": [
+        {
+          "audioEnd": 15.48,
+          "audioStart": 0,
+          "end": 148,
+          "start": 0,
+          "text": "In the late 1800s, people grew concerned about logging activity in the area. They sought to protect the giant sequoias from being cut down for wood."
+        }
+      ]
+    },
+    {
+      "id": "aecc4edb852992b7cc27cf6f8fc29b3bec2f7c8fb8555d05669b59f49aa32d91",
+      "rootId": "voa-article-5479233",
+      "sourceHash": "ed42611f90e291e80bc39180edf0a9a39b234760bf237fdb218d882735446eda",
+      "sourceUrl": "https://learningenglish.voanews.com/a/american-country-band-drops-dixie-from-its-name/5479233.html",
+      "text": "Dixie is a traditional name for the southern part of the country, especially the rebel states during the Civil War. They fought to defend slavery and states’ rights.",
+      "audio": {
+        "sha256": "99eb10cba23f64640636fdadfacb56081f8dcd7379c74b35f8c0a3b76406d1d3",
+        "duration": 15.156,
+        "author": "Caty Weaver",
+        "sourceUrl": "https://voa-audio.voanews.eu/vle/2020/06/26/e0ca725c-42fa-4606-b0a9-01bcf8871f84_hq.mp3?download=1",
+        "license": "Public domain, original VOA Learning English material with attribution"
+      },
+      "segments": [
+        {
+          "audioEnd": 14.88,
+          "audioStart": 0,
+          "end": 165,
+          "start": 0,
+          "text": "Dixie is a traditional name for the southern part of the country, especially the rebel states during the Civil War. They fought to defend slavery and states’ rights."
+        }
+      ]
+    },
+    {
+      "id": "6c6dd86c47357ea2e66c3cf4d081344c61428b638739fbe0ca71bc1ea682cdad",
+      "rootId": "voa-article-7107476",
+      "sourceHash": "9a491d02ae234cdb2790ebad416ce6197cfe52cccc3ebee62f471a8d304d0cd7",
+      "sourceUrl": "https://learningenglish.voanews.com/a/americans-observe-memorial-day-/7107476.html",
+      "text": "Memorial Day traditions include the observance at Arlington National Cemetery . It is the most famous burial place in America.",
+      "audio": {
+        "sha256": "6262a0b73fe73ad3ea7f5ca803f1885cc71ade6af26df3e56992e8a8077fa9e1",
+        "duration": 12.312,
+        "author": "Caty Weaver",
+        "sourceUrl": "https://voa-audio.voanews.eu/vle/2024/05/20/01000000-0aff-0242-9236-08dc78fad71c_hq.mp3?download=1",
+        "license": "Public domain, original VOA Learning English material with attribution"
+      },
+      "segments": [
+        {
+          "audioEnd": 12,
+          "audioStart": 0,
+          "end": 126,
+          "start": 0,
+          "text": "Memorial Day traditions include the observance at Arlington National Cemetery . It is the most famous burial place in America."
+        }
+      ]
+    },
+    {
+      "id": "258b05bc0a5840277c6ab5c58d67e814be5e9d33bd65b1b5cd0909999f38cba7",
+      "rootId": "voa-article-3010251",
+      "sourceHash": "8ab35eb43439483bb18142c55cbe8e7394709fdd13298909d5f73148dac11d1d",
+      "sourceUrl": "https://learningenglish.voanews.com/a/everyday-grammar-introducing-phrasal-verbs/3010251.html",
+      "text": "Do you know how to use them? In this episode, we will introduce this type of verb and help you understand how and why English speakers use them.",
+      "audio": {
+        "sha256": "fc850e3e03e322661d74153f8f3a2c2ac4ef67ef41f31d182a07c99d39309268",
+        "duration": 12.996,
+        "author": "Jill Robbins",
+        "sourceUrl": "https://voa-audio.voanews.eu/vle/2024/10/08/38544dab-7eaa-467a-bcc0-e877502615bb_hq.mp3?download=1",
+        "license": "Public domain, original VOA Learning English material with attribution"
+      },
+      "segments": [
+        {
+          "audioEnd": 12.8,
+          "audioStart": 0,
+          "end": 144,
+          "start": 0,
+          "text": "Do you know how to use them? In this episode, we will introduce this type of verb and help you understand how and why English speakers use them."
+        }
+      ]
+    },
+    {
+      "id": "d926179a8b4ec546a36d4f4dd38b106e89ae449f9922e5258f504cebad95afb0",
+      "rootId": "voa-article-3270255",
+      "sourceHash": "ebdca6c87d8e0e7755234612d5cc3222834b7cd9ba77ae32386cf37d1ab7970b",
+      "sourceUrl": "https://learningenglish.voanews.com/a/3270255.html",
+      "text": "As many nervous speakers know, having a visual aid is very helpful when speaking in public in a second language.",
+      "audio": {
+        "sha256": "5c628fb39491bbd7bece0f3b8289ad3131ea233d3f7cd8a482eb52ec745f1507",
+        "duration": 9.54,
+        "author": "Jonathan Evans",
+        "sourceUrl": "https://voa-audio.voanews.eu/vle/2016/04/05/b0edb331-ea39-462a-af68-00bc7f15e8c3_hq.mp3?download=1",
+        "license": "Public domain, original VOA Learning English material with attribution"
+      },
+      "segments": [
+        {
+          "audioEnd": 9.18,
+          "audioStart": 0,
+          "end": 112,
+          "start": 0,
+          "text": "As many nervous speakers know, having a visual aid is very helpful when speaking in public in a second language."
+        }
+      ]
+    },
+    {
+      "id": "15818e177ca518688074132534a0ebca558c054e38433b56e0bf9de23e63b513",
+      "rootId": "voa-article-3325780",
+      "sourceHash": "dd7212c53091bbc63604728b78634c97c494f6545656438edd046be26f64f79a",
+      "sourceUrl": "https://learningenglish.voanews.com/a/who-makes-grammar-rules/3325780.html",
+      "text": "Maybe you had to “unlearn” some grammar patterns that you heard at home because your teacher said they were wrong.",
+      "audio": {
+        "sha256": "4044cafd7b4dc8295f352cb38454a0ccb94cc1a9d3ee9cdaed92f45e2fa21ef1",
+        "duration": 7.992,
+        "author": "Adam Brock",
+        "sourceUrl": "https://voa-audio.voanews.eu/vle/2015/10/14/b13784d7-d3ba-4ed4-b229-ee90f3843780_hq.mp3?download=1",
+        "license": "Public domain, original VOA Learning English material with attribution"
+      },
+      "segments": [
+        {
+          "audioEnd": 7.8,
+          "audioStart": 0,
+          "end": 114,
+          "start": 0,
+          "text": "Maybe you had to “unlearn” some grammar patterns that you heard at home because your teacher said they were wrong."
+        }
+      ]
+    },
+    {
+      "id": "2934cbfd7f7c80ecbee8aa51bd0937640b8a55a22a6ebf75d6b13b65107b7c2d",
+      "rootId": "voa-article-3325780",
+      "sourceHash": "dd7212c53091bbc63604728b78634c97c494f6545656438edd046be26f64f79a",
+      "sourceUrl": "https://learningenglish.voanews.com/a/who-makes-grammar-rules/3325780.html",
+      "text": "In America, the grammar patterns of rich white men are the basis of Standard American English, Epstein says. Nobody will go to jail for ignoring grammar rules.",
+      "audio": {
+        "sha256": "2dbca8d35c1b24c9471ef1c3c199021e6ce4c569cf03f45939074b4b4db7aae1",
+        "duration": 12.636,
+        "author": "Adam Brock",
+        "sourceUrl": "https://voa-audio.voanews.eu/vle/2015/10/14/b13784d7-d3ba-4ed4-b229-ee90f3843780_hq.mp3?download=1",
+        "license": "Public domain, original VOA Learning English material with attribution"
+      },
+      "segments": [
+        {
+          "audioEnd": 12.42,
+          "audioStart": 0,
+          "end": 159,
+          "start": 0,
+          "text": "In America, the grammar patterns of rich white men are the basis of Standard American English, Epstein says. Nobody will go to jail for ignoring grammar rules."
+        }
+      ]
+    },
+    {
+      "id": "941290074ab37f2a884f9eb4b255924fe96810d0d676a33befcd7333e9c0ca15",
+      "rootId": "voa-article-3459324",
+      "sourceHash": "0c24ef8330ee37c78b9b4d1e4a12ec2a7005e6bea7efd98b0165ac35a34e7517",
+      "sourceUrl": "https://learningenglish.voanews.com/a/studying-sentence-patterns-to-improve-writing-part-2/3459324.html",
+      "text": "This week, we are going to give you more information about another common pattern in English: the linking verb pattern.",
+      "audio": {
+        "sha256": "54a4fdf29b0ba4eb233fd3d4b288cfdb7c8a042ec8bfbac5e95d02583b18ab7b",
+        "duration": 9.612,
+        "author": "Jonathan Evans, John Russell, Jill Robbins",
+        "sourceUrl": "https://voa-audio.voanews.eu/vle/2024/12/31/d536dd32-3bdf-4cea-8ad3-875a3171745f_hq.mp3?download=1",
+        "license": "Public domain, original VOA Learning English material with attribution"
+      },
+      "segments": [
+        {
+          "audioEnd": 9.36,
+          "audioStart": 0,
+          "end": 119,
+          "start": 0,
+          "text": "This week, we are going to give you more information about another common pattern in English: the linking verb pattern."
+        }
+      ]
+    },
+    {
+      "id": "465710e4d8c412a41ad266032f71848d39ffd4d103e6c074a4af09c409b70e5e",
+      "rootId": "voa-article-3755886",
+      "sourceHash": "054f30aaaeced101e095d389266d32ca165e0066cffb4369806f2a73689e1666",
+      "sourceUrl": "https://learningenglish.voanews.com/a/everyday-grammar-commonly-used-nouns/3755886.html",
+      "text": "Third, the word thing can refer to a general situation. In many cases, the speaker will give a general opinion about the situation by using an adjective.",
+      "audio": {
+        "sha256": "2ebd179fcd3852c401ca709894e9e33d523bb63dfff5908bf810472f1ba520ae",
+        "duration": 14.616,
+        "author": "John Russell, Jill Robbins",
+        "sourceUrl": "https://voa-audio.voanews.eu/vle/2017/03/09/1e3ac2e1-54a1-4c67-b17a-8f9152cbfef9_hq.mp3?download=1",
+        "license": "Public domain, original VOA Learning English material with attribution"
+      },
+      "segments": [
+        {
+          "audioEnd": 14.32,
+          "audioStart": 0,
+          "end": 153,
+          "start": 0,
+          "text": "Third, the word thing can refer to a general situation. In many cases, the speaker will give a general opinion about the situation by using an adjective."
+        }
+      ]
+    },
+    {
+      "id": "3d2750265ffe9e4013221151c0fc8781dd2afab16785c679141fd4e5e4ad62e6",
+      "rootId": "voa-article-3789406",
+      "sourceHash": "0b566c7220e007290df8c923a04173d9d24e04bb9d7ca128abb598291847a562",
+      "sourceUrl": "https://learningenglish.voanews.com/a/everyday-grammar-commas/3789406.html",
+      "text": "Punctuation marks, like traffic signs, show your reader what is coming: a full stop, a minor turn or a sudden change of direction, for example.",
+      "audio": {
+        "sha256": "94a3bc6c60f07d6052f4176b0e96e8b96256f9c1b76b11b903d43cd302472be2",
+        "duration": 11.016,
+        "author": "Jill Robbins, John Russell",
+        "sourceUrl": "https://voa-audio.voanews.eu/vle/2017/03/30/f569233f-dc42-4d49-ac26-774080f2635b_hq.mp3?download=1",
+        "license": "Public domain, original VOA Learning English material with attribution"
+      },
+      "segments": [
+        {
+          "audioEnd": 10.72,
+          "audioStart": 0,
+          "end": 143,
+          "start": 0,
+          "text": "Punctuation marks, like traffic signs, show your reader what is coming: a full stop, a minor turn or a sudden change of direction, for example."
+        }
+      ]
+    },
+    {
+      "id": "bdcbf3235fdeae2699b02b81836802ef469a657fd880918ae59ca5069f267b63",
+      "rootId": "voa-article-4068111",
+      "sourceHash": "e8c0c4739ef5f99e795c62fe0fa0d3e570bfca83b528e976170605ed3a25ed25",
+      "sourceUrl": "https://learningenglish.voanews.com/a/american-indian-tribes-trying-new-methods-to-increase-language-speakers/4068111.html",
+      "text": "One of the most lasting effects of these schools was language. The teachers often taught Native American students in English, instead of the language of their parents.",
+      "audio": {
+        "sha256": "62efb2b1368a3071324b95e5855ca5c36ced7f45d56655de0f8329207caf5760",
+        "duration": 12.528,
+        "author": "Phil Dierking",
+        "sourceUrl": "https://voa-audio.voanews.eu/vle/2017/10/12/a8626848-0061-4a82-b817-ffdfb000120a_hq.mp3?download=1",
+        "license": "Public domain, original VOA Learning English material with attribution"
+      },
+      "segments": [
+        {
+          "audioEnd": 12.3,
+          "audioStart": 0,
+          "end": 167,
+          "start": 0,
+          "text": "One of the most lasting effects of these schools was language. The teachers often taught Native American students in English, instead of the language of their parents."
+        }
+      ]
+    },
+    {
+      "id": "10f068634e9624fdba53a8d4f29aa218047348c7f77a81850bb657bf14aecaf4",
+      "rootId": "voa-article-4686447",
+      "sourceHash": "70044dcfbee331c3b598d0bd831b5f80a68446ee94c77767c7d3210507443e81",
+      "sourceUrl": "https://learningenglish.voanews.com/a/moana-hawaiian-version-seeks-to-save-endangered-language/4686447.html",
+      "text": "Now, the Hawaiian version is being provided to schools across the state in an effort to get students interested in the language.",
+      "audio": {
+        "sha256": "1598642ff16722ea8bf9dea63a2a4762d3039c2621306adec3e468262f1a43fc",
+        "duration": 11.34,
+        "author": "Bryan Lynn",
+        "sourceUrl": "https://voa-audio.voanews.eu/vle/2018/12/04/52f1b04a-fc9a-4f32-a6ed-30e0e11b0586_hq.mp3?download=1",
+        "license": "Public domain, original VOA Learning English material with attribution"
+      },
+      "segments": [
+        {
+          "audioEnd": 11,
+          "audioStart": 0,
+          "end": 128,
+          "start": 0,
+          "text": "Now, the Hawaiian version is being provided to schools across the state in an effort to get students interested in the language."
+        }
+      ]
+    },
+    {
+      "id": "3c55f261dd996d710bafb44e241551c06082bbd050ad7e35d02ccc0b6746ad35",
+      "rootId": "voa-article-5531974",
+      "sourceHash": "baf78e1297b205837da85403c41fb6eb827a268538492199cf9ca7d180f91f63",
+      "sourceUrl": "https://learningenglish.voanews.com/a/ted-talks-teach-you-about-phrasal-verbs/5531974.html",
+      "text": "There are thousands of phrasal verbs. The good news is that you do not need to learn all of them.",
+      "audio": {
+        "sha256": "41d46a1660536ce96e240ed7a0d2d35a3078afb9055803ed8e0e045616d2c74d",
+        "duration": 7.02,
+        "author": "John Russell, Ashley Thompson",
+        "sourceUrl": "https://voa-audio.voanews.eu/vle/2020/08/05/beec5020-7f65-411d-ac3d-44aaf770224c_hq.mp3?download=1",
+        "license": "Public domain, original VOA Learning English material with attribution"
+      },
+      "segments": [
+        {
+          "audioEnd": 6.82,
+          "audioStart": 0,
+          "end": 97,
+          "start": 0,
+          "text": "There are thousands of phrasal verbs. The good news is that you do not need to learn all of them."
+        }
+      ]
+    },
+    {
+      "id": "05fcaa1ba030eaee2c7c9efc45a1217c58a91fd305aecce0d306ee4575e0d7da",
+      "rootId": "voa-article-5603918",
+      "sourceHash": "dfcff6eb64867f37fac38d8677ebe06a2bbca331473eee5cf5933b8e30a9459f",
+      "sourceUrl": "https://learningenglish.voanews.com/a/what-are-reciprocal-pronouns-/5603918.html",
+      "text": "You will hear native English speakers use reciprocal pronouns in many other films, television shows, and news stories. Listen carefully to how native speakers use them.",
+      "audio": {
+        "sha256": "81e9e98596ee5c12d6fd5bc62a0e9f265dfcc949012c4b35a2b898957c378b2e",
+        "duration": 13.932,
+        "author": "John Russell",
+        "sourceUrl": "https://voa-audio.voanews.eu/vle/2020/10/01/87496a14-b701-4aff-8087-6bef124727cf_hq.mp3?download=1",
+        "license": "Public domain, original VOA Learning English material with attribution"
+      },
+      "segments": [
+        {
+          "audioEnd": 13.72,
+          "audioStart": 0,
+          "end": 168,
+          "start": 0,
+          "text": "You will hear native English speakers use reciprocal pronouns in many other films, television shows, and news stories. Listen carefully to how native speakers use them."
+        }
+      ]
+    },
+    {
+      "id": "cbc427e930a5dc875a73d9763e0c33707f83e54bd6345b79e961ecc4de3f58a7",
+      "rootId": "voa-article-5902661",
+      "sourceHash": "b191d34d98103ec2fc599ad983017ca0488e2cc465467af5df1ba22a4f31b2a2",
+      "sourceUrl": "https://learningenglish.voanews.com/a/memorial-day-and-grammar/5902661.html",
+      "text": "It might sound strange to you, but ceremonies can teach you a lot about the English language – particularly verbs and adjectives.",
+      "audio": {
+        "sha256": "89cec5c771c0133c9f4bd8626a79496160e2e1fbc02a9f166b68b5096d39b64c",
+        "duration": 10.476,
+        "author": "John Russell",
+        "sourceUrl": "https://voa-audio.voanews.eu/vle/2024/05/20/01000000-0aff-0242-069b-08dc78d5af1d_hq.mp3?download=1",
+        "license": "Public domain, original VOA Learning English material with attribution"
+      },
+      "segments": [
+        {
+          "audioEnd": 10.26,
+          "audioStart": 0,
+          "end": 129,
+          "start": 0,
+          "text": "It might sound strange to you, but ceremonies can teach you a lot about the English language – particularly verbs and adjectives."
+        }
+      ]
+    },
+    {
+      "id": "963ac32f85d9d84d71c6e6c794129208964ff7296bd2ac89dec84491ef8c2734",
+      "rootId": "voa-article-5980808",
+      "sourceHash": "e445fd173bb1068df780ceb1744479f8565b9ce64125e8618779c7fe0778635c",
+      "sourceUrl": "https://learningenglish.voanews.com/a/how-so-can-replace-a-lot-of-information/5980808.html",
+      "text": "English speakers often shorten noun clauses that would repeat what they have already said - or what another speaker has said.",
+      "audio": {
+        "sha256": "ede6614786112143e26cdf8105ac7c72bebc657a7f9eabe61a4bbcdd637df707",
+        "duration": 10.188,
+        "author": "John Russell",
+        "sourceUrl": "https://voa-audio.voanews.eu/vle/2021/07/27/b64c09fe-5221-4641-b08a-c283c08dc4ad_hq.mp3?download=1",
+        "license": "Public domain, original VOA Learning English material with attribution"
+      },
+      "segments": [
+        {
+          "audioEnd": 10,
+          "audioStart": 0,
+          "end": 125,
+          "start": 0,
+          "text": "English speakers often shorten noun clauses that would repeat what they have already said - or what another speaker has said."
+        }
+      ]
+    },
+    {
+      "id": "9f14eeca041d5fc2e9746db6a3c5d8135a7d69005c4deac4cf6427303cb6505c",
+      "rootId": "voa-article-6276765",
+      "sourceHash": "66febd9bac3c8dd45f4eace69710da5c345eb094f59f12535caca6a17ce66b8d",
+      "sourceUrl": "https://learningenglish.voanews.com/a/increase-in-undocumented-asylum-seeking-students-requires-more-teachers-training-funds-study-says/6276765.html",
+      "text": "The two districts provided language supports to students and families, and guaranteed in-person enrollment. The districts also hired workers to help students with social and emotional needs.",
+      "audio": {
+        "sha256": "e5a6772e3d60c0a37394d60256c73ef628ad1f52cda12cab03d5d0c6ed0de737",
+        "duration": 13.824,
+        "author": "Dan Novak",
+        "sourceUrl": "https://voa-audio.voanews.eu/vle/2021/10/19/a71a468a-b866-4790-b0b3-f4a212419216_hq.mp3?download=1",
+        "license": "Public domain, original VOA Learning English material with attribution"
+      },
+      "segments": [
+        {
+          "audioEnd": 13.56,
+          "audioStart": 0,
+          "end": 190,
+          "start": 0,
+          "text": "The two districts provided language supports to students and families, and guaranteed in-person enrollment. The districts also hired workers to help students with social and emotional needs."
+        }
+      ]
+    },
+    {
+      "id": "d33f20a9a3b5c99461fc57c24854b1581bc1fbeb3900eba32d0f0d8acf66a59f",
+      "rootId": "voa-article-6333858",
+      "sourceHash": "717177b3cfe6ba0e16b2568c8ca3714ab2016751a5b5f3db855ec3bc78a418bf",
+      "sourceUrl": "https://learningenglish.voanews.com/a/verbs-nouns-and-pronunciation-/6333858.html",
+      "text": "Now consider the words produce, succeed, and employ . These are all verbs with two syllables. They all have stress on the second syllable.",
+      "audio": {
+        "sha256": "39efb78850629e49cbbe93f749abdf2bf9139c9e5782f32f2f0a9836e42043d6",
+        "duration": 12.816,
+        "author": "John Russell",
+        "sourceUrl": "https://voa-audio.voanews.eu/vle/2021/11/30/e4a016f7-2555-417e-8e54-57cd18b853e5_hq.mp3?download=1",
+        "license": "Public domain, original VOA Learning English material with attribution"
+      },
+      "segments": [
+        {
+          "audioEnd": 12.6,
+          "audioStart": 0,
+          "end": 138,
+          "start": 0,
+          "text": "Now consider the words produce, succeed, and employ . These are all verbs with two syllables. They all have stress on the second syllable."
+        }
+      ]
+    },
+    {
+      "id": "eb3d556a6d3b5b55e544dfa919552df49bbd0cd403255bb7210041a5ebed4a11",
+      "rootId": "voa-article-6547775",
+      "sourceHash": "eba9fbfac1f3e2d35f1f2323304253ad91425b7e28f10a7c670d915a0fbcb9ba",
+      "sourceUrl": "https://learningenglish.voanews.com/a/lana-del-rey-song-teaches-about-figurative-language/6547775.html",
+      "text": "Metaphors are still considered figurative language, so the meaning is not literal , even though there is a direct comparison.",
+      "audio": {
+        "sha256": "1d50b8048b5f80314ad5a971e43fc690c5be4781ea0ac6885bbf3b44dd778016",
+        "duration": 9.324,
+        "author": "Faith Pirlo",
+        "sourceUrl": "https://voa-audio.voanews.eu/vle/2022/04/27/5095f334-cd64-40ac-91ef-c540d7c1a7f1_hq.mp3?download=1",
+        "license": "Public domain, original VOA Learning English material with attribution"
+      },
+      "segments": [
+        {
+          "audioEnd": 9.2,
+          "audioStart": 0,
+          "end": 125,
+          "start": 0,
+          "text": "Metaphors are still considered figurative language, so the meaning is not literal , even though there is a direct comparison."
+        }
+      ]
+    },
+    {
+      "id": "0e8e3298977bb24c5e994a42a95d9bc21ab1f80bc5ecbc9a5f13f8f03d58247b",
+      "rootId": "voa-article-6696019",
+      "sourceHash": "88adb9e84a2cc145b20678c0577a186eaee7dbfd5445935205074bf3d9e2971a",
+      "sourceUrl": "https://learningenglish.voanews.com/a/grammar-and-clarity-abstract-subjects/6696019.html",
+      "text": "You will learn about the difference between clarity and grammar. You will also learn one of the best ways to check your presentation or writing for clarity.",
+      "audio": {
+        "sha256": "3bc8a5bdc4a99dd9cc6bc059731ee77fa9ebea6fcba5c6abfecef61e260aed5d",
+        "duration": 11.232,
+        "author": "John Russell",
+        "sourceUrl": "https://voa-audio.voanews.eu/vle/2022/08/10/019e0000-0aff-0242-7fc7-08da7afa7e84_hq.mp3?download=1",
+        "license": "Public domain, original VOA Learning English material with attribution"
+      },
+      "segments": [
+        {
+          "audioEnd": 10.88,
+          "audioStart": 0,
+          "end": 156,
+          "start": 0,
+          "text": "You will learn about the difference between clarity and grammar. You will also learn one of the best ways to check your presentation or writing for clarity."
+        }
+      ]
+    },
+    {
+      "id": "17502c20297c5493f1d58a116ded3cbe8f3bcec6685062b98ff714610f000410",
+      "rootId": "voa-article-6998098",
+      "sourceHash": "f767ee9a5ee8dea54e2a30ff51f5777895760cd304c7384b0bd83036abc17d23",
+      "sourceUrl": "https://learningenglish.voanews.com/a/play-explores-humor-complexity-of-learning-english/6998098.html",
+      "text": "Of all the students, she is the most excited about learning the language. Roya wants to learn English so she can communicate with her grandchildren who live in Canada.",
+      "audio": {
+        "sha256": "4bb8d48961690871c53392273986ed60b37d54427bb85e794917d4ad0c43ff13",
+        "duration": 12.132,
+        "author": "Dan Novak",
+        "sourceUrl": "https://voa-audio.voanews.eu/vle/2023/03/10/01000000-0aff-0242-5176-08db21803cd2_hq.mp3?download=1",
+        "license": "Public domain, original VOA Learning English material with attribution"
+      },
+      "segments": [
+        {
+          "audioEnd": 11.82,
+          "audioStart": 0,
+          "end": 167,
+          "start": 0,
+          "text": "Of all the students, she is the most excited about learning the language. Roya wants to learn English so she can communicate with her grandchildren who live in Canada."
+        }
+      ]
+    },
+    {
+      "id": "4bd73c3247d496466723bdb34299d9ff1c5a70c7f37408e6a03c5cfa0b031d38",
+      "rootId": "voa-article-7045997",
+      "sourceHash": "73d643c2bcca7268c4f13c480ac86af2cb1b1503adc5c5982a2d36a4332d00d4",
+      "sourceUrl": "https://learningenglish.voanews.com/a/pronouncing-years-in-american-english/7045997.html",
+      "text": "With the start of the new millennium , the way that we say the years changed a little.",
+      "audio": {
+        "sha256": "2ff4b262ef7f08598b96d3656238071079e1f874f949d9979134616fc7386872",
+        "duration": 6.408,
+        "author": "Faith Pirlo",
+        "sourceUrl": "https://voa-audio.voanews.eu/vle/2023/04/12/01000000-0aff-0242-419d-08db3b7889c3_hq.mp3?download=1",
+        "license": "Public domain, original VOA Learning English material with attribution"
+      },
+      "segments": [
+        {
+          "audioEnd": 6.2,
+          "audioStart": 0,
+          "end": 86,
+          "start": 0,
+          "text": "With the start of the new millennium , the way that we say the years changed a little."
+        }
+      ]
+    },
+    {
+      "id": "43efa819224aeb80480402894040624a17c92000431f90c1021a760ea02453d4",
+      "rootId": "voa-article-7451994",
+      "sourceHash": "374dc7165443e435b46396ffc9f70441a4d77f87d17a3d676220ca96491442e3",
+      "sourceUrl": "https://learningenglish.voanews.com/a/population-overpopulation-underpopulation/7451994.html",
+      "text": "When we examine the frequency of “population” and compare it to that of “populate,” we reach a clear finding: the noun “population” is much more commonly used.",
+      "audio": {
+        "sha256": "96add524f1fc5b8701d26a230399f2882a965b6c2e9e047716a5fed62dc8ec14",
+        "duration": 12.6,
+        "author": "John Russell",
+        "sourceUrl": "https://voa-audio.voanews.eu/vle/2024/01/24/01000000-c0a8-0242-cfa0-08dc1d075269_hq.mp3?download=1",
+        "license": "Public domain, original VOA Learning English material with attribution"
+      },
+      "segments": [
+        {
+          "audioEnd": 12.3,
+          "audioStart": 0,
+          "end": 159,
+          "start": 0,
+          "text": "When we examine the frequency of “population” and compare it to that of “populate,” we reach a clear finding: the noun “population” is much more commonly used."
+        }
+      ]
+    },
+    {
+      "id": "cff5dc7058bc72ae5dbb4620dfd2dd59ea68842d0bff41adf7404ab49d4d776f",
+      "rootId": "voa-article-3063743",
+      "sourceHash": "f9aae45ed355c7820852e1e08ccbcbc66b5a1d92a3492e77191f119294b86f0d",
+      "sourceUrl": "https://learningenglish.voanews.com/a/six-difference-between-britsh-and-american-english/3063743.html",
+      "text": "Noah Webster, an author, politician, and teacher, started an effort to reform English spelling in the late 1700s.",
+      "audio": {
+        "sha256": "8796e1643c351cfd83d0791fa003edd5e5e55a203d529172b8cace196a7b7e27",
+        "duration": 9.792,
+        "author": "Jill Robbins, John Russell, Claudia Milne",
+        "sourceUrl": "https://voa-audio.voanews.eu/vle/2015/11/18/ec21cde4-5167-4a3c-a742-02c1022d0252_hq.mp3?download=1",
+        "license": "Public domain, original VOA Learning English material with attribution"
+      },
+      "segments": [
+        {
+          "audioEnd": 9.64,
+          "audioStart": 0,
+          "end": 113,
+          "start": 0,
+          "text": "Noah Webster, an author, politician, and teacher, started an effort to reform English spelling in the late 1700s."
+        }
+      ]
+    },
+    {
+      "id": "7c2a59f0ee47fb82af33f154796468f80bea2620dbda252aa115ca68e6d20513",
+      "rootId": "voa-article-3337552",
+      "sourceHash": "effd7d0eb8b694857d0e6292e793717df24a1e0627868c3bf64f5a34d6cf0e23",
+      "sourceUrl": "https://learningenglish.voanews.com/a/are-you-how-you-talk/3337552.html",
+      "text": "George W. Bush is not alone. Many politicians change their speaking style to try to build a connection with their audience.",
+      "audio": {
+        "sha256": "3f0821ffebf3ab103fbac8463668b6baf2ae3695bdb1dc9e551e1e69ed44befb",
+        "duration": 11.484,
+        "author": "Jill Robbins, John Russell",
+        "sourceUrl": "https://voa-audio.voanews.eu/vle/2016/05/19/7be2a4a2-1578-4248-b484-08b3e18b0695_hq.mp3?download=1",
+        "license": "Public domain, original VOA Learning English material with attribution"
+      },
+      "segments": [
+        {
+          "audioEnd": 11.26,
+          "audioStart": 0,
+          "end": 123,
+          "start": 0,
+          "text": "George W. Bush is not alone. Many politicians change their speaking style to try to build a connection with their audience."
+        }
+      ]
+    },
+    {
+      "id": "e9376ef43f5dab06dd082fec36f6f4413b62cff075aee1418ece62f873e1fbba",
+      "rootId": "voa-article-3391128",
+      "sourceHash": "ca35adc6a327b8527c195ce313650ed40872842aaf4117fe40a930aa90bfad9e",
+      "sourceUrl": "https://learningenglish.voanews.com/a/everyday-grammar-could-have-should-have-would-have/3391128.html",
+      "text": "Each of these modals has a slightly different meaning. We’ll look at each of them using examples from movies and popular songs.",
+      "audio": {
+        "sha256": "d8ee88d048900c5f5fe63a24a737c0d31cdc06b949d0d504ce29d5f600347ec1",
+        "duration": 10.332,
+        "author": "John Russell, Dr. Jill Robbins",
+        "sourceUrl": "https://voa-audio.voanews.eu/vle/2016/06/24/905a3156-86dc-447e-8b94-6eb95946da75.mp3?download=1",
+        "license": "Public domain, original VOA Learning English material with attribution"
+      },
+      "segments": [
+        {
+          "audioEnd": 10,
+          "audioStart": 0,
+          "end": 127,
+          "start": 0,
+          "text": "Each of these modals has a slightly different meaning. We’ll look at each of them using examples from movies and popular songs."
+        }
+      ]
+    },
+    {
+      "id": "fc6a070efc30aa6bd11d46f3beaadb8c3f6cf7417e0cebe1ebfc3e809e3f7236",
+      "rootId": "voa-article-4624735",
+      "sourceHash": "369f03b5ffa4edfece1ff5be2a43e8b156da6567b2ecc59fc63ce48ced0dd42d",
+      "sourceUrl": "https://learningenglish.voanews.com/a/language-study-babies-learn-better-with-others-/4624735.html",
+      "text": "The study confirms earlier studies that found a child’s learning can be greatly improved when it happens together with another child.",
+      "audio": {
+        "sha256": "6f28206b64b16fc5ab3bb322b59551f68b694da33a13532372bc23a9c1dfe52d",
+        "duration": 12.456,
+        "author": "Bryan Lynn",
+        "sourceUrl": "https://voa-audio.voanews.eu/vle/2018/10/23/ac5ccd7f-59c7-49b5-8bf4-bbe5d8b41cf1_hq.mp3?download=1",
+        "license": "Public domain, original VOA Learning English material with attribution"
+      },
+      "segments": [
+        {
+          "audioEnd": 12.14,
+          "audioStart": 0,
+          "end": 133,
+          "start": 0,
+          "text": "The study confirms earlier studies that found a child’s learning can be greatly improved when it happens together with another child."
+        }
+      ]
+    },
+    {
+      "id": "fef3f60132bd1437e58b590baafd23dcfd1b676068299fa6db41818257e8a39e",
+      "rootId": "voa-article-5374838",
+      "sourceHash": "19bac6153a3f727f2d062fbaceeb820afa62726c74868073b4d07d0e9374421f",
+      "sourceUrl": "https://learningenglish.voanews.com/a/advice-modals-and-coronavirus-/5374838.html",
+      "text": "Let’s end this report with an idea for you: The best way to learn new information is to practice using it.",
+      "audio": {
+        "sha256": "78f66ef1b1a2acd6c58724cbfe5a961c83362e2e471b012f0afda387666178f6",
+        "duration": 10.584,
+        "author": "John Russell",
+        "sourceUrl": "https://voa-audio.voanews.eu/vle/2020/04/16/17c15367-f004-48c0-a63b-bfadcedd9d39_hq.mp3?download=1",
+        "license": "Public domain, original VOA Learning English material with attribution"
+      },
+      "segments": [
+        {
+          "audioEnd": 10.38,
+          "audioStart": 0,
+          "end": 106,
+          "start": 0,
+          "text": "Let’s end this report with an idea for you: The best way to learn new information is to practice using it."
+        }
+      ]
+    },
+    {
+      "id": "ef445767e9b6cb1921ee27ed90a37d49c35a1dcc35c6f954ce558f14e74d15fb",
+      "rootId": "voa-article-5587249",
+      "sourceHash": "75b3e3d00dec6d0b3353828f7ce94a9ddf921ce390154aa9822ab0a6139e51ad",
+      "sourceUrl": "https://learningenglish.voanews.com/a/what-are-intensive-pronouns-/5587249.html",
+      "text": "If you are unsure whether a word is acting like an intensive pronoun or reflexive pronoun, you can do a kind of test.",
+      "audio": {
+        "sha256": "f6a274628b9ae21e1e504103a41a7afea2d68e7b05808df439e8aef27bda38ed",
+        "duration": 10.008,
+        "author": "John Russell, Ashley Thompson",
+        "sourceUrl": "https://voa-audio.voanews.eu/vle/2020/09/17/fe27915d-f33f-412f-aadb-8f5ad48b3c5e_hq.mp3?download=1",
+        "license": "Public domain, original VOA Learning English material with attribution"
+      },
+      "segments": [
+        {
+          "audioEnd": 9.78,
+          "audioStart": 0,
+          "end": 117,
+          "start": 0,
+          "text": "If you are unsure whether a word is acting like an intensive pronoun or reflexive pronoun, you can do a kind of test."
+        }
+      ]
+    },
+    {
+      "id": "be2bfead2d515e43b06ec4667532e7e8c5bf022398f318b923835feb0298fbdf",
+      "rootId": "voa-article-6496265",
+      "sourceHash": "49bf5053dd03ccd584a6f267bc1f3c33fb0e7d0c17344d08185455844b1c5275",
+      "sourceUrl": "https://learningenglish.voanews.com/a/describing-your-life/6496265.html",
+      "text": "Notice how the sentences jump between past and present – a clear suggestion that the narrator is in the process of writing about his life.",
+      "audio": {
+        "sha256": "4fcee324c13271a3a809abaad803550daf1c6759ad0f391eb00b61da7204c0f2",
+        "duration": 11.34,
+        "author": "John Russell",
+        "sourceUrl": "https://voa-audio.voanews.eu/vle/2022/03/24/a9d7450e-bf26-48e4-af1d-a03186f65d7e_hq.mp3?download=1",
+        "license": "Public domain, original VOA Learning English material with attribution"
+      },
+      "segments": [
+        {
+          "audioEnd": 11.12,
+          "audioStart": 0,
+          "end": 138,
+          "start": 0,
+          "text": "Notice how the sentences jump between past and present – a clear suggestion that the narrator is in the process of writing about his life."
+        }
+      ]
+    },
+    {
+      "id": "72c9d65b076b5c7f5b1c83c842fec70ef1d819426d825adadae6eb531882af89",
+      "rootId": "voa-article-6656880",
+      "sourceHash": "b42196e2445db0711eb96410cad7ab97c6d6673ba6d5d489a3ef2d08b8808fa2",
+      "sourceUrl": "https://learningenglish.voanews.com/a/how-to-talk-about-a-movie-/6656880.html",
+      "text": "We also suggest changing “was thinking,” a verb form known as the past continuous, to “thought,” the simple past.",
+      "audio": {
+        "sha256": "a6f181c82dc2449256f53305c4c0c6490d3550469e0cdc13c7363d08cc812ef2",
+        "duration": 9.648,
+        "author": "John Russell",
+        "sourceUrl": "https://voa-audio.voanews.eu/vle/2022/07/14/09680000-0a00-0242-8e96-08da65b1f6b9_hq.mp3?download=1",
+        "license": "Public domain, original VOA Learning English material with attribution"
+      },
+      "segments": [
+        {
+          "audioEnd": 9.46,
+          "audioStart": 0,
+          "end": 113,
+          "start": 0,
+          "text": "We also suggest changing “was thinking,” a verb form known as the past continuous, to “thought,” the simple past."
+        }
+      ]
+    },
+    {
+      "id": "35461d6b7fad7ce13a729512bfc4d2d3e9f20a062ad80cd91332140dbe2e091e",
+      "rootId": "voa-article-7195665",
+      "sourceHash": "e1f8f9cbcf66c6ce0e083cea5e16d604597c013037631e5dff22931b14265172",
+      "sourceUrl": "https://learningenglish.voanews.com/a/grammar-and-libraries/7195665.html",
+      "text": "We will now explore three phrasal verbs that connect to the library: look up, look for, and check out.",
+      "audio": {
+        "sha256": "c88074c29270645007789384930e89f84bfd03856cc125cbf79bf0511238b509",
+        "duration": 9.684,
+        "author": "John Russell",
+        "sourceUrl": "https://voa-audio.voanews.eu/vle/2023/07/27/01000000-0a00-0242-9c01-08db8eb445f8_hq.mp3?download=1",
+        "license": "Public domain, original VOA Learning English material with attribution"
+      },
+      "segments": [
+        {
+          "audioEnd": 9.46,
+          "audioStart": 0,
+          "end": 102,
+          "start": 0,
+          "text": "We will now explore three phrasal verbs that connect to the library: look up, look for, and check out."
+        }
+      ]
+    },
+    {
+      "id": "8fe601160628f5dffe20d8a046f80bfbce9f3379186fe357d106566eb8b85d7d",
+      "rootId": "voa-article-7515878",
+      "sourceHash": "18c1d09313cbbadcb43e37a794978c3a7c2ee74b2505564345f392c5cc0affe5",
+      "sourceUrl": "https://learningenglish.voanews.com/a/learn-indefinite-pronouns-with-fast-car-/7515878.html",
+      "text": "Tracy Chapman has said she wrote the song about the lives of her parents. As a young couple, they struggled to create the kinds of lives they dreamed of.",
+      "audio": {
+        "sha256": "8eb8f5379f00ac4191e7a295af6c68789d5196ec0228dbf16a9a81fb0f9676cb",
+        "duration": 10.908,
+        "author": "Jill Robbins",
+        "sourceUrl": "https://voa-audio.voanews.eu/vle/2024/03/06/01000000-c0a8-0242-5e61-08dc3dd810aa_hq.mp3?download=1",
+        "license": "Public domain, original VOA Learning English material with attribution"
+      },
+      "segments": [
+        {
+          "audioEnd": 10.66,
+          "audioStart": 0,
+          "end": 153,
+          "start": 0,
+          "text": "Tracy Chapman has said she wrote the song about the lives of her parents. As a young couple, they struggled to create the kinds of lives they dreamed of."
+        }
+      ]
+    },
+    {
+      "id": "2621f03b7dd04d1f3954d9fb508e159362769673109706ac7e35057886441292",
+      "rootId": "voa-article-3391128",
+      "sourceHash": "ca35adc6a327b8527c195ce313650ed40872842aaf4117fe40a930aa90bfad9e",
+      "sourceUrl": "https://learningenglish.voanews.com/a/everyday-grammar-could-have-should-have-would-have/3391128.html",
+      "text": "In this song by the band Chicago, the singer is surprisingly happy that his ex-girlfriend cheated on him. Her infidelity gave him the opportunity to meet someone else.",
+      "audio": {
+        "sha256": "49e1b16160ed0185dd9a79cc1d6caaeef3338aac3795b844c711b0462c9cc422",
+        "duration": 14.364,
+        "author": "John Russell, Dr. Jill Robbins",
+        "sourceUrl": "https://voa-audio.voanews.eu/vle/2016/06/24/905a3156-86dc-447e-8b94-6eb95946da75.mp3?download=1",
+        "license": "Public domain, original VOA Learning English material with attribution"
+      },
+      "segments": [
+        {
+          "audioEnd": 14.18,
+          "audioStart": 0,
+          "end": 167,
+          "start": 0,
+          "text": "In this song by the band Chicago, the singer is surprisingly happy that his ex-girlfriend cheated on him. Her infidelity gave him the opportunity to meet someone else."
+        }
+      ]
+    },
+    {
+      "id": "24ba4d9cfe7d901686e012e53b3033378c5bbc85d969e5aefd51bd8172da10d5",
+      "rootId": "voa-article-5265544",
+      "sourceHash": "5e5d5cb7a0b58607c09bc10b33c1c04c9bf9378ee21a433e296429078f9cdbf6",
+      "sourceUrl": "https://learningenglish.voanews.com/a/months-of-planning-for-12-minute-super-bowl-half-time-show/5265544.html",
+      "text": "However, other people watch to see the Super Bowl halftime show. The musical performance takes place during a 12-minute break in play in the middle of the game.",
+      "audio": {
+        "sha256": "16fc03415dc25e7d01b4d2e943cf271e797a26739082d1f986c22a91a79efb97",
+        "duration": 14.976,
+        "author": "Caty Weaver",
+        "sourceUrl": "https://voa-audio.voanews.eu/vle/2020/01/31/90f613c5-6d58-49c0-9cd1-52e6d2da53fd_hq.mp3?download=1",
+        "license": "Public domain, original VOA Learning English material with attribution"
+      },
+      "segments": [
+        {
+          "audioEnd": 14.68,
+          "audioStart": 0,
+          "end": 160,
+          "start": 0,
+          "text": "However, other people watch to see the Super Bowl halftime show. The musical performance takes place during a 12-minute break in play in the middle of the game."
+        }
+      ]
+    },
+    {
+      "id": "24ea97d4a53995342024404f64017fc95280687b7d68c21b9b5c94185ae5f4c9",
+      "rootId": "voa-article-5615747",
+      "sourceHash": "ce82517d635b5abdef78a4c98cc384a551607a362403aa77ae5bcaf2a08acd26",
+      "sourceUrl": "https://learningenglish.voanews.com/a/remembering-eddie-van-halen-guitar-superstar/5615747.html",
+      "text": "The Van Halen brothers played around Los Angeles after finishing their high school studies. As they entered the world of rock and roll, Eddie began using alcohol and drugs.",
+      "audio": {
+        "sha256": "5edfbf69ab2f863d2a74b31d94ae50cdf07ffe4ecd46a98cb6dc29224a17c14a",
+        "duration": 14.328,
+        "author": "Caty Weaver",
+        "sourceUrl": "https://voa-audio.voanews.eu/vle/2020/10/09/38ed72ef-404b-47ff-ae34-336434d7f050_hq.mp3?download=1",
+        "license": "Public domain, original VOA Learning English material with attribution"
+      },
+      "segments": [
+        {
+          "audioEnd": 14.02,
+          "audioStart": 0,
+          "end": 172,
+          "start": 0,
+          "text": "The Van Halen brothers played around Los Angeles after finishing their high school studies. As they entered the world of rock and roll, Eddie began using alcohol and drugs."
+        }
+      ]
+    },
+    {
+      "id": "46a89ccd45cbd6b45272d05cc49e66306741d86ffba673999eaf2d5c7caf7513",
+      "rootId": "voa-article-5850386",
+      "sourceHash": "09c621faf99c1c0029d25c0b4f92142449936a16c62ff4a66e6161115a313375",
+      "sourceUrl": "https://learningenglish.voanews.com/a/longleaf-pine-trees-give-us-more-than-just-wood/5850386.html",
+      "text": "Farmers can gather the pine straw by hand or with use of a machine. Pine straw can be used instead of wood pieces or bark as a ground cover.",
+      "audio": {
+        "sha256": "f4d4c6fe277d8f8e2740acfde8439fc941385b5c563e629cccf3a96353f32e14",
+        "duration": 11.592,
+        "author": "Jill Robbins",
+        "sourceUrl": "https://voa-audio.voanews.eu/vle/2021/04/12/d072e845-7040-4331-bd84-6b288a214687_hq.mp3?download=1",
+        "license": "Public domain, original VOA Learning English material with attribution"
+      },
+      "segments": [
+        {
+          "audioEnd": 11.28,
+          "audioStart": 0,
+          "end": 140,
+          "start": 0,
+          "text": "Farmers can gather the pine straw by hand or with use of a machine. Pine straw can be used instead of wood pieces or bark as a ground cover."
+        }
+      ]
+    },
+    {
+      "id": "6be3641d0ef824d6c1e9e5f8edb1a47f77407d17048e1ff9cba8a1ec59b2d01c",
+      "rootId": "voa-article-6296865",
+      "sourceHash": "1b7c6e1755b888855530137c09b2bfa4b8cfdce2a011999d0ddd334f3a3e88f0",
+      "sourceUrl": "https://learningenglish.voanews.com/a/modifiers-in-science-writing-/6296865.html",
+      "text": "Let’s explore some science stories that have appeared recently on VOA Learning English’s website. You will see that modifiers play an important part in giving information about scientific studies.",
+      "audio": {
+        "sha256": "26c0308311dbfd958a31b9f6ba0499029b9b76c85080e139c71b3771fab6ce2b",
+        "duration": 16.848,
+        "author": "Jonathan Evans",
+        "sourceUrl": "https://voa-audio.voanews.eu/vle/2021/11/03/07c3d33d-f931-4b02-8f33-107c36a83798_hq.mp3?download=1",
+        "license": "Public domain, original VOA Learning English material with attribution"
+      },
+      "segments": [
+        {
+          "audioEnd": 16.46,
+          "audioStart": 0,
+          "end": 196,
+          "start": 0,
+          "text": "Let’s explore some science stories that have appeared recently on VOA Learning English’s website. You will see that modifiers play an important part in giving information about scientific studies."
+        }
+      ]
+    },
+    {
+      "id": "06c1d612d4a120f41e50e8d956e24cfd16d9df26ff9ac629c6926a71b042b8b3",
+      "rootId": "voa-article-7827536",
+      "sourceHash": "8710ebe094d8c354ed8de71f044896d5b69bb8b2cb54b53d4d3f1fd7b3de3448",
+      "sourceUrl": "https://learningenglish.voanews.com/a/scientists-say-they-have-bred-corals-to-better-resist-warm-oceans/7827536.html",
+      "text": "Scientists have for years been observing corals that show more heat-resistant qualities. These corals are used as the parents for new corals.",
+      "audio": {
+        "sha256": "c9f40b3cccf998ad02683a143fef4e1c73153473597dc4d1d1c6d74c489c3f78",
+        "duration": 13.644,
+        "author": "Bryan Lynn",
+        "sourceUrl": "https://voa-audio.voanews.eu/vle/2024/10/18/0f8ccd10-c689-4d4a-8c07-99cc21cea061_hq.mp3?download=1",
+        "license": "Public domain, original VOA Learning English material with attribution"
+      },
+      "segments": [
+        {
+          "audioEnd": 13.28,
+          "audioStart": 0,
+          "end": 141,
+          "start": 0,
+          "text": "Scientists have for years been observing corals that show more heat-resistant qualities. These corals are used as the parents for new corals."
+        }
+      ]
+    },
+    {
+      "id": "0b78d863d78c147085b55a6b6e1c156693c060070138599fa5289db1a8c0e31a",
+      "rootId": "voa-article-3325780",
+      "sourceHash": "dd7212c53091bbc63604728b78634c97c494f6545656438edd046be26f64f79a",
+      "sourceUrl": "https://learningenglish.voanews.com/a/who-makes-grammar-rules/3325780.html",
+      "text": "The rules are passed from one generation to another. Those who do not follow the rules are looked down upon as being careless or poorly educated.",
+      "audio": {
+        "sha256": "a1f555f2cc60257655eb55c29865bda7652d49dcfeb73efff2eb3a5a2e98d983",
+        "duration": 11.808,
+        "author": "Adam Brock",
+        "sourceUrl": "https://voa-audio.voanews.eu/vle/2015/10/14/b13784d7-d3ba-4ed4-b229-ee90f3843780_hq.mp3?download=1",
+        "license": "Public domain, original VOA Learning English material with attribution"
+      },
+      "segments": [
+        {
+          "audioEnd": 11.46,
+          "audioStart": 0,
+          "end": 145,
+          "start": 0,
+          "text": "The rules are passed from one generation to another. Those who do not follow the rules are looked down upon as being careless or poorly educated."
+        }
+      ]
+    },
+    {
+      "id": "13e51b610c22c83d7053734c2e7b9cfb1f4f0367f0a688965c2c9294594defcf",
+      "rootId": "voa-article-4108678",
+      "sourceHash": "57ff8149b5688c04bdbd3b9eadb49c4c97cf3481aa012611399ee596589207f5",
+      "sourceUrl": "https://learningenglish.voanews.com/a/europes-roma-still-struggle-to-get-good-education/4108678.html",
+      "text": "The Open Society Institute found that negative beliefs about the academic ability of Roma children are common throughout Central and Eastern Europe.",
+      "audio": {
+        "sha256": "c9b17f5df620ddff85231865b755444694f01f649e3f66d88fbdbda281ab7f75",
+        "duration": 13.176,
+        "author": "Alice Bryant, Bryan Lynn",
+        "sourceUrl": "https://voa-audio.voanews.eu/vle/2017/11/13/df848539-e41f-4a17-ade4-3568071aa615_hq.mp3?download=1",
+        "license": "Public domain, original VOA Learning English material with attribution"
+      },
+      "segments": [
+        {
+          "audioEnd": 12.94,
+          "audioStart": 0,
+          "end": 148,
+          "start": 0,
+          "text": "The Open Society Institute found that negative beliefs about the academic ability of Roma children are common throughout Central and Eastern Europe."
+        }
+      ]
+    },
+    {
+      "id": "93eb712f5cc3a2c9fa772b401513de93dcdc59605c44f368a9811abeda21b20c",
+      "rootId": "voa-article-4108678",
+      "sourceHash": "57ff8149b5688c04bdbd3b9eadb49c4c97cf3481aa012611399ee596589207f5",
+      "sourceUrl": "https://learningenglish.voanews.com/a/europes-roma-still-struggle-to-get-good-education/4108678.html",
+      "text": "The system of sending Romani children to special education schools is now being fought in courts throughout Europe.",
+      "audio": {
+        "sha256": "22545df17248487fc966096d9ca076a20e47dd8a862c65d29cb20206a78708c3",
+        "duration": 10.764,
+        "author": "Alice Bryant, Bryan Lynn",
+        "sourceUrl": "https://voa-audio.voanews.eu/vle/2017/11/13/df848539-e41f-4a17-ade4-3568071aa615_hq.mp3?download=1",
+        "license": "Public domain, original VOA Learning English material with attribution"
+      },
+      "segments": [
+        {
+          "audioEnd": 10.56,
+          "audioStart": 0,
+          "end": 115,
+          "start": 0,
+          "text": "The system of sending Romani children to special education schools is now being fought in courts throughout Europe."
+        }
+      ]
+    },
+    {
+      "id": "820c5af457705755cdf3105349f12e3e65afdb978ed1c4daae023a45d8f619ad",
+      "rootId": "voa-article-6371270",
+      "sourceHash": "6894a193c99e6d7d23d2a80c52e335dd6fdad0e82a2e2014475b1db8efaa2359",
+      "sourceUrl": "https://learningenglish.voanews.com/a/in-2021-schools-in-the-middle-of-debate-on-pandemic-restrictions-race/6371270.html",
+      "text": "She told VOA she sees a connection between states trying to control how to teach racism and George Floyd’s murder and the nationwide protests for racial equality.",
+      "audio": {
+        "sha256": "462db56e30d87a5ee72c976ec2f44057419286e55e20ada566a19d2183f39a50",
+        "duration": 14.112,
+        "author": "Jill Robbins, Dan Novak",
+        "sourceUrl": "https://voa-audio.voanews.eu/vle/2021/12/27/cb9dcbd1-8277-47b5-8cb5-92afb64a7a7b_hq.mp3?download=1",
+        "license": "Public domain, original VOA Learning English material with attribution"
+      },
+      "segments": [
+        {
+          "audioEnd": 13.86,
+          "audioStart": 0,
+          "end": 162,
+          "start": 0,
+          "text": "She told VOA she sees a connection between states trying to control how to teach racism and George Floyd’s murder and the nationwide protests for racial equality."
+        }
+      ]
+    },
+    {
+      "id": "e87c2254aa85ef8c87d0860446f3a29ee28565b673bee650101f0317fe5ec71a",
+      "rootId": "voa-article-6638037",
+      "sourceHash": "1959b9d6067ca9653a1b231c4a9552ce6b6067630875f5c9313d5e131c83b199",
+      "sourceUrl": "https://learningenglish.voanews.com/a/confucius-institutes-returning-to-us-schools-under-new-name/6638037.html",
+      "text": "Of 118 Confucius Institutes that once operated in the United States, 104 have closed or are in the process of closing, the report said.",
+      "audio": {
+        "sha256": "bc6e1955169fc4b1528083d1d896ec27d64c9068679f05f47e1ff8e0f93db383",
+        "duration": 13.716,
+        "author": "Faith Pirlo",
+        "sourceUrl": "https://voa-audio.voanews.eu/vle/2022/06/29/10070000-0aff-0242-9005-08da5a1b1ded_hq.mp3?download=1",
+        "license": "Public domain, original VOA Learning English material with attribution"
+      },
+      "segments": [
+        {
+          "audioEnd": 13.48,
+          "audioStart": 0,
+          "end": 135,
+          "start": 0,
+          "text": "Of 118 Confucius Institutes that once operated in the United States, 104 have closed or are in the process of closing, the report said."
+        }
+      ]
+    },
+    {
+      "id": "7c3712fb648ea4b6e17d89442047a9b5d4c2c9f91e423d2b82c2642ec9696363",
+      "rootId": "voa-article-7622698",
+      "sourceHash": "6396a261a1663cb1912543ac311b040a7c83f219412dc1f25eb7a770e14a174c",
+      "sourceUrl": "https://learningenglish.voanews.com/a/researchers-in-australia-develop-a-water-harvester-/7622698.html",
+      "text": "The Australian team said that unlike other atmospheric water generators , their invention works by heating air instead of cooling it.",
+      "audio": {
+        "sha256": "7063bd9e5d23238cb281543fa99f57ccf6468e1e65f5cfe13589465dddc9f48a",
+        "duration": 11.412,
+        "author": "John Russell",
+        "sourceUrl": "https://voa-audio.voanews.eu/vle/2024/05/22/01000000-0aff-0242-81f1-08dc7a82036d_hq.mp3?download=1",
+        "license": "Public domain, original VOA Learning English material with attribution"
+      },
+      "segments": [
+        {
+          "audioEnd": 11.2,
+          "audioStart": 0,
+          "end": 133,
+          "start": 0,
+          "text": "The Australian team said that unlike other atmospheric water generators , their invention works by heating air instead of cooling it."
+        }
+      ]
+    },
+    {
+      "id": "e45d4a9c8134b510b0409780af51f492d57dd8d7bade7fb272f8c4390ff065ae",
+      "rootId": "voa-article-3789406",
+      "sourceHash": "0b566c7220e007290df8c923a04173d9d24e04bb9d7ca128abb598291847a562",
+      "sourceUrl": "https://learningenglish.voanews.com/a/everyday-grammar-commas/3789406.html",
+      "text": "Imagine you are taking a trip in a foreign country. You are driving a rental car that you got at the airport.",
+      "audio": {
+        "sha256": "fd126e539e3022dd2cb5c68d46528c54ad492ab810bcaa3815c39a141632b6be",
+        "duration": 7.992,
+        "author": "Jill Robbins, John Russell",
+        "sourceUrl": "https://voa-audio.voanews.eu/vle/2017/03/30/f569233f-dc42-4d49-ac26-774080f2635b_hq.mp3?download=1",
+        "license": "Public domain, original VOA Learning English material with attribution"
+      },
+      "segments": [
+        {
+          "audioEnd": 7.76,
+          "audioStart": 0,
+          "end": 109,
+          "start": 0,
+          "text": "Imagine you are taking a trip in a foreign country. You are driving a rental car that you got at the airport."
+        }
+      ]
+    }
+  ]
+}

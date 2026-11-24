@@ -21,6 +21,22 @@ The generator verifies every advertised file's bytes/hash and rejects unsafe pat
 
 The retained teaching-context supplement is prepared with `node scripts/teaching-source-packs.mjs` before the commands above; `--check` verifies its exact current output without rewriting it. Its local input, `private/corpus/teaching-contexts/inputs.json`, references only previously inspected public source scopes and admitted continuous recordings. The script verifies registered source, native bounds, admission, media and companion-notice hashes before using the shared topic packager. It writes source-only packages and `content/corpus/teaching-source-packs.json`; the ordinary source-pack command validates and retains this supplement. It neither admits other privately retrieved works nor creates exercises. Private preparation inputs are not part of project recovery snapshots; ordinary builds and installation use the generated public assets and do not require those inputs.
 
+The first six-topic batch uses `node scripts/topic-expansion-packs.mjs READING_EXPORT READING_REVIEW LISTENING_EXPORT LISTENING_CREDITS` before the same commands. Pass the four verified directories under `private/corpus/` and add `--check` to reproduce the first-batch workspace. The packager binds passages to the retrieved canonical text, recordings to their source transcript and audio bytes, and each direct Wikivoyage passage to its pinned revision. [Batch evidence and export names](docs/history/2026-11-24-corpus-topic-expansion-execution.md#cloud-acquisition-processing-and-retrieval)
+
+The follow-up batch kept the five preceding reading shards with `--append-after=5` and used its source-bound listening adjudication. [Follow-up evidence](docs/history/2026-11-24-corpus-topic-expansion-follow-up.md)
+
+Verify the current all-topic output against its local cloud receipts and recovered archive using the following command. The bulk reading shards use the existing open reading resource group. The packager retains the eight earlier shards and their ZIPs.
+
+```sh
+CORPUS_BULK_EXPORT=private/corpus/bulk-topics-20261124/cloud
+node scripts/topic-expansion-packs.mjs \
+  "$CORPUS_BULK_EXPORT/reading-complete" "$CORPUS_BULK_EXPORT/reading-reviewed" \
+  "$CORPUS_BULK_EXPORT/listening-recovered" --append-after=8 --bulk-reading \
+  --listening-review="$CORPUS_BULK_EXPORT/listening-adjudication.json" --check
+```
+
+See the [all-topic evidence](docs/history/2026-11-24-corpus-bulk-all-topics.md) for counts, verification and raw archive recovery.
+
 ## Current topic package structure
 
 Normal learning uses original-source text/audio and generates questions in the client. A topic ZIP includes `manifest.json`, `sources.json`, `lessons.json` set to `[]`, and either `corpus.json` (reading) or `spoken.json` plus `media/*.mp3` (listening). Required source-specific licence/NOTICE files accompany the matching records. `materialCount` is zero for these corpus packages; a metadata level label is not a calibrated source or learner classification.

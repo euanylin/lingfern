@@ -1,7 +1,9 @@
 import { readSourcePackFixture } from './fixtures/source-pack-regression';
 import { readFileSync } from 'node:fs';
+import { strFromU8, unzipSync } from 'fflate';
 import { expect, it } from 'vitest';
 import { exposureSchema } from '../src/shared/exposure';
+import sourceCatalogue from '../content/source-packs.json';
 import fc from 'fast-check';
 import { corpusSchema, corpusRestoration, corpusWorkedExample } from '../src/core/corpus';
 import { corpusOperation, qualificationPrompt } from '../src/core/corpusPractice';
@@ -33,7 +35,7 @@ it('supports the expanded installed listening catalogue while bounding applicati
     [{ ...corpus, communityPackageId: undefined }])).toThrow('INVALID_SPOKEN_APPLICATION');
 });
 
-it('limits short recorded sentences to the allowlisted FLEURS source family', () => {
+it('rejects unverified short recordings and accepts allowlisted FLEURS sentences', () => {
   const corpus = bank(), source = corpus.records[0];
   const text = 'The river carries fresh water through the valley.';
   source.clips[0] = { ...source.clips[0], text, wordCount: text.split(/\s+/).length,
@@ -45,6 +47,36 @@ it('limits short recorded sentences to the allowlisted FLEURS source family', ()
   expect(spokenCorpusSchema.safeParse(corpus).success).toBe(true);
   source.downloadUrl = 'https://example.com/not-the-source';
   expect(spokenCorpusSchema.safeParse(corpus).success).toBe(false);
+});
+
+it('accepts the numeric canonical VOA URL only for the matching source identity', () => {
+  const corpus = bank(), source = corpus.records[0];
+  const url = 'https://learningenglish.voanews.com/a/6820695.html';
+  Object.assign(source, { id: 'voa-6820695', rootId: 'voa-article-6820695', sourceHash: 'a'.repeat(64),
+    originalUrl: url, downloadUrl: url, licenceUrl: 'https://learningenglish.voanews.com/p/6861.html' });
+  expect(spokenCorpusSchema.safeParse(corpus).success).toBe(true);
+  expect(spokenCorpusSchema.safeParse({ ...corpus, records: [{ ...source, rootId: 'voa-article-6820696' }] }).success).toBe(false);
+  expect(spokenCorpusSchema.safeParse({ ...corpus, records: [{ ...source, sourceHash: undefined }] }).success).toBe(false);
+  expect(spokenCorpusSchema.safeParse({ ...corpus, records: [{ ...source, downloadUrl: url.replace('6820695', '6820696') }] }).success).toBe(false);
+});
+
+it('binds a short VOA archive window to the verified source, audio bytes and segment times', async () => {
+  const rootId = 'voa-article-6820695';
+  const archives = sourceCatalogue.packs.filter(pack => pack.skill === 'listening' && pack.topic === 'film' && pack.sourceFamilies.includes('voa'));
+  const bytes = archives.map(pack => readFileSync('public' + pack.path)).find(archive => {
+    const spoken = JSON.parse(strFromU8(unzipSync(archive)['spoken.json']));
+    return spoken.records.some((row: { rootId: string }) => row.rootId === rootId);
+  });
+  expect(bytes).toBeDefined();
+  const bank = (await inspectCommunityPack(bytes!)).spoken!;
+  const source = bank.records.find(row => row.rootId === rootId)!;
+  expect(source.clips[0].wordCount).toBeLessThan(30);
+  expect(spokenCorpusSchema.safeParse(bank).success).toBe(true);
+  const changed = structuredClone(source);
+  changed.clips[0].segments[0].audioEnd -= .01;
+  expect(spokenCorpusSchema.safeParse({ ...bank, records: [changed] }).success).toBe(false);
+  source.clips[0].audio.sha256 = 'f'.repeat(64);
+  expect(spokenCorpusSchema.safeParse(bank).success).toBe(false);
 });
 
 it('bounds generated listening to installed media, distinct roots, exact word evidence and unscored interpretations', () => {

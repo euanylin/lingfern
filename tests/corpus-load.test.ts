@@ -232,8 +232,49 @@ it('loads every open-reading shard from its separate bounded resource group', as
   const corpus = await load('open-reading');
   const files = JSON.parse(readFileSync('content/offline-resources.json', 'utf8')).groups
     .find((group: { id: string }) => group.id === 'corpus-open-reading').files as { path: string }[];
-  expect(corpus.records).toEqual(files.flatMap(file => JSON.parse(readFileSync('public' + file.path, 'utf8')).records));
-  expect(fetch.mock.calls.map(call => call[0])).toEqual(files.map(file => file.path));
+  const openReading = files.filter(file => /^\/corpus\/open-reading(?:-\d+)?\.json$/.test(file.path));
+  expect(corpus.records).toEqual(openReading.flatMap(file => JSON.parse(readFileSync('public' + file.path, 'utf8')).records));
+  expect(fetch.mock.calls.map(call => call[0])).toEqual(openReading.map(file => file.path));
+});
+
+it('loads more than 3,000 distinct topic-expansion works through verified small shards', async () => {
+  vi.resetModules();
+  const { loadCorpus: load } = await import('../src/data/corpus');
+  const { runtimeResources } = await import('../src/data/runtimeResources');
+  const group = runtimeResources.offline.groups.find(group => group.id === 'corpus-open-reading')!;
+  const original = group.files;
+  const record = JSON.parse(readFileSync('public/corpus/topic-expansion.json', 'utf8')).records
+    .find((row: { id: string }) => row.id.startsWith('wikipedia-'));
+  const works = Array.from({ length: 3001 }, (_, index) => ({ ...record, passages: record.passages.slice(0, 1),
+    id: `wikipedia-${9000000 + index}`, rootId: `wikipedia-article-${9000000 + index}` }));
+  const shards = new Map<string, string>();
+  for (let start = 0; start < works.length; start += 100) {
+    const path = start ? `/corpus/topic-expansion-bulk-${start / 100 + 1}.json` : '/corpus/topic-expansion-bulk.json';
+    shards.set(path, JSON.stringify({ version: 1, failures: [], records: works.slice(start, start + 100) }));
+  }
+  group.files = [...shards].map(([path, contents]) => ({ path, bytes: Buffer.byteLength(contents),
+    sha256: createHash('sha256').update(contents).digest('hex') }));
+  vi.stubGlobal('fetch', vi.fn(async path => new Response(shards.get(path))));
+  try { expect((await load('topic-expansion-bulk')).records).toHaveLength(works.length); }
+  finally { group.files = original; }
+});
+
+it('counts immutable catalogue reading packs separately from custom imports', async () => {
+  const { loadReadingCorpus } = await import('../src/data/corpus');
+  const reading = sourcePacks.find(pack => pack.skill === 'reading')!;
+  const pack = await inspectCommunityPack(new Uint8Array(readFileSync('public' + reading.path)));
+  const profileId = 'catalogue-reading-capacity';
+  const stamp = '2026-11-24T00:00:00.000Z';
+  vi.stubGlobal('fetch', vi.fn(async () => { throw new TypeError('Offline'); }));
+  try {
+    const custom = (index: number) => ({ ...pack, id: `custom-reading-${index}`, hash: index.toString(16).padStart(64, '0'),
+      profileId, state: 'ready' as const, installedAt: stamp, corpus: { version: 1 as const, records: [], failures: [] } });
+    await communityPacks.bulkPut([{ ...pack, profileId, state: 'ready', installedAt: stamp },
+      ...Array.from({ length: 100 }, (_, index) => custom(index))]);
+    expect((await loadReadingCorpus(profileId)).records.length).toBeGreaterThan(0);
+    await communityPacks.put(custom(100));
+    await expect(loadReadingCorpus(profileId)).rejects.toThrow('CORPUS_LIMIT');
+  } finally { await communityPacks.where('profileId').equals(profileId).delete(); }
 });
 
 it('aborts the other parallel shard when corpus integrity fails', async () => {

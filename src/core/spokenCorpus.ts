@@ -37,6 +37,7 @@ import { spokenAttributionPairs, spokenAttributionMatchingPrompt } from './spoke
 import { spokenCondition, spokenConditionPrompt } from './spokenCondition';
 import { corpusReference, referenceSupport } from './corpusReference';
 import { admittedLongClip, admittedLongText, maxQualifiedSpokenWords, maxQualifiedSpokenSeconds } from './spokenLongAdmission';
+import topicExpansionShortListening from '../../content/corpus/topic-expansion-short-listening.json';
 import { z } from 'zod';
 import { corpusPreferencePool, corpusOperation } from './corpusPractice';
 import type { Preferences } from '../shared/preferences';
@@ -66,6 +67,30 @@ const clipSchema = z.object({
   }
   if (/[\p{L}\p{N}]/u.test(clip.text.slice(end))) ctx.addIssue({ code: 'custom', message: 'Unmatched transcript words' });
 });
+
+type ShortListeningAdmission = {
+  id: string; rootId: string; sourceHash: string; sourceUrl: string; text: string;
+  audio: Pick<z.infer<typeof clipSchema>['audio'], 'sha256' | 'duration' | 'author' | 'sourceUrl' | 'license'>;
+  segments: z.infer<typeof segmentSchema>[];
+};
+const shortListeningAdmissions: readonly ShortListeningAdmission[] = topicExpansionShortListening.records;
+const shortListeningById = new Map(shortListeningAdmissions.map(row => [row.id, row]));
+
+function admittedShortListening(source: { id: string; rootId: string; sourceHash?: string; originalUrl: string; downloadUrl: string; licenceUrl: string }, clip: z.infer<typeof clipSchema>) {
+  const expected = shortListeningById.get(clip.id);
+  return !!expected && source.id === expected.rootId.replace('voa-article-', 'voa-') && source.rootId === expected.rootId
+    && source.sourceHash === expected.sourceHash && source.originalUrl === expected.sourceUrl && source.downloadUrl === expected.sourceUrl
+    && source.licenceUrl === 'https://learningenglish.voanews.com/p/6861.html' && clip.credit.sourceUrl === expected.sourceUrl
+    && clip.text === expected.text && clip.audio.sha256 === expected.audio.sha256 && clip.audio.duration === expected.audio.duration
+    && clip.audio.author === expected.audio.author && clip.audio.sourceUrl === expected.audio.sourceUrl && clip.audio.license === expected.audio.license
+    && clip.audio.synthetic === false && !clip.qualityFlags.length && clip.segments.length === expected.segments.length
+    && clip.segments.every((segment, index) => {
+      const pinned = expected.segments[index];
+      return segment.start === pinned.start && segment.end === pinned.end && segment.text === pinned.text
+        && segment.audioStart === pinned.audioStart && segment.audioEnd === pinned.audioEnd;
+    });
+}
+
 export const spokenCorpusSchema = z.object({ version: z.literal(1), communityPackageId: z.string().regex(/^[a-f0-9]{64}$/).optional(),
   records: z.array(corpusSchema.shape.records.element.omit({ passages: true }).extend({ clips: z.array(clipSchema).min(1).max(100) })).min(1).max(40),
 }).strict().superRefine((bank, ctx) => {
@@ -76,14 +101,15 @@ export const spokenCorpusSchema = z.object({ version: z.literal(1), communityPac
     return !admitted || admitted.rootId !== source.rootId || admitted.sourceHash !== source.sourceHash || admitted.sourceUrl !== source.originalUrl
       || admitted.textLicence !== source.licence || admitted.textLicenceUrl !== source.licenceUrl || !source.attribution.startsWith(admitted.textAttributionPrefix);
   }))) ctx.addIssue({ code: 'custom', message: 'Long listening source identity mismatch' });
-  if (bank.records.some(source => !source.id.startsWith('fleurs-') && source.clips.some(clip => clip.wordCount < 30))) ctx.addIssue({ code: 'custom', message: 'Short listening requires a verified sentence source' });
+  if (bank.records.some(source => !source.id.startsWith('fleurs-') && source.clips.some(clip => clip.wordCount < 30 && !admittedShortListening(source, clip)))) ctx.addIssue({ code: 'custom', message: 'Short listening requires a verified sentence source' });
   const ids = bank.records.flatMap(record => record.clips.map(clip => clip.id));
   if (new Set(bank.records.map(record => record.id)).size !== bank.records.length || new Set(ids).size !== ids.length || new Set(bank.records.map(record => record.rootId)).size !== bank.records.length) ctx.addIssue({ code: 'custom', message: 'Duplicate spoken sources/roots/clips' });
   if (bank.records.some(record => record.clips.some(clip => bank.communityPackageId
     ? !clip.audio.src.startsWith(`/audio/community-${bank.communityPackageId}/`) : !clip.audio.src.startsWith('media/')))) ctx.addIssue({ code: 'custom', message: 'Audio must belong to this package' });
 });
 export type SpokenCorpus = z.infer<typeof spokenCorpusSchema>;
-export const maxInstalledSpokenBanks = 384;
+// Bound combined catalogue, retained and custom banks during generation.
+export const maxInstalledSpokenBanks = 512;
 const english = (en: string) => ({ en, 'zh-Hans': en, 'zh-Hant': en });
 
 /** Draft exact-word listening and self-assessed interpretation without estimating ability. */

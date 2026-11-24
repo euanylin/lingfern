@@ -7677,6 +7677,2190 @@
       "path": "/source-packs/reading-science-59961221a191.zip",
       "minWords": null,
       "minSeconds": null
+    },
+    {
+      "id": "listening-daily-life-ae3355f85dad",
+      "topic": "daily-life",
+      "title": {
+        "zh-Hans": "听力 · 日常生活",
+        "zh-Hant": "聽力 · 日常生活",
+        "en": "Listening · Daily life"
+      },
+      "skill": "listening",
+      "bytes": 243318,
+      "sha256": "7685a858470c486f2a5dc191df1aece39fce686846138e8fe9e5666c77535bf5",
+      "roots": 2,
+      "expandedBytes": 279225,
+      "mediaBytes": 228636,
+      "metadataBytes": 50589,
+      "audioSeconds": 28.44,
+      "clips": 2,
+      "sourceFamilies": [
+        "fleurs",
+        "voa"
+      ],
+      "path": "/source-packs/listening-daily-life-ae3355f85dad.zip",
+      "minWords": null,
+      "minSeconds": 20
+    },
+    {
+      "id": "listening-language-eb30de4090db",
+      "topic": "language",
+      "title": {
+        "zh-Hans": "听力 · 语言",
+        "zh-Hant": "聽力 · 語言",
+        "en": "Listening · Language"
+      },
+      "skill": "listening",
+      "bytes": 235234,
+      "sha256": "c0c23ccbceadc06dbefff48a6791b65d1fd1f3658d7f4b3b5cddf2de11c07078",
+      "roots": 2,
+      "expandedBytes": 271997,
+      "mediaBytes": 220284,
+      "metadataBytes": 51713,
+      "audioSeconds": 27.408,
+      "clips": 2,
+      "sourceFamilies": [
+        "fleurs",
+        "voa"
+      ],
+      "path": "/source-packs/listening-language-eb30de4090db.zip",
+      "minWords": null,
+      "minSeconds": 20
+    },
+    {
+      "id": "listening-sport-463004dc3620",
+      "topic": "sport",
+      "title": {
+        "zh-Hans": "听力 · 体育",
+        "zh-Hant": "聽力 · 體育",
+        "en": "Listening · Sport"
+      },
+      "skill": "listening",
+      "bytes": 274423,
+      "sha256": "7ccb2af94214b1574c6ea56909361af9210a025f140baadc414f17d47ac842c6",
+      "roots": 2,
+      "expandedBytes": 311323,
+      "mediaBytes": 259110,
+      "metadataBytes": 52213,
+      "audioSeconds": 32.244,
+      "clips": 2,
+      "sourceFamilies": [
+        "fleurs",
+        "voa"
+      ],
+      "path": "/source-packs/listening-sport-463004dc3620.zip",
+      "minWords": null,
+      "minSeconds": 20
+    },
+    {
+      "id": "listening-travel-ca4aecccf086",
+      "topic": "travel",
+      "title": {
+        "zh-Hans": "听力 · 旅行",
+        "zh-Hant": "聽力 · 旅行",
+        "en": "Listening · Travel"
+      },
+      "skill": "listening",
+      "bytes": 218922,
+      "sha256": "6c40f93753629bcd241395d898b658b792ff747be84da172fa4cc706305b7855",
+      "roots": 2,
+      "expandedBytes": 259300,
+      "mediaBytes": 208853,
+      "metadataBytes": 50447,
+      "audioSeconds": 25.944000000000003,
+      "clips": 2,
+      "sourceFamilies": [
+        "fleurs",
+        "voa"
+      ],
+      "path": "/source-packs/listening-travel-ca4aecccf086.zip",
+      "minWords": null,
+      "minSeconds": 20
+    },
+    {
+      "id": "reading-daily-life-25f8975f28b1",
+      "topic": "daily-life",
+      "title": {
+        "zh-Hans": "阅读 · 日常生活",
+        "zh-Hant": "閱讀 · 日常生活",
+        "en": "Reading · Daily life"
+      },
+      "skill": "reading",
+      "bytes": 144537,
+      "sha256": "7ffdb6360dc5684d87c42999ad17cd9c8e86e91d4dedcd9b4ca81a34a7f544b0",
+      "roots": 81,
+      "expandedBytes": 435981,
+      "mediaBytes": 0,
+      "metadataBytes": 435981,
+      "audioSeconds": 0,
+      "passages": 275,
+      "sourceFamilies": [
+        "wikipedia",
+        "wikivoyage"
+      ],
+      "path": "/source-packs/reading-daily-life-25f8975f28b1.zip",
+      "minWords": 120,
+      "minSeconds": null
+    },
+    {
+      "id": "reading-environment-a35ab39e5838",
+      "topic": "environment",
+      "title": {
+        "zh-Hans": "阅读 · 环境 · Sustainable transport / Green infrastructure",
+        "zh-Hant": "閱讀 · 環境 · Sustainable transport / Green infrastructure",
+        "en": "Reading · Environment · Sustainable transport / Green infrastructure"
+      },
+      "skill": "reading",
+      "bytes": 241601,
+      "sha256": "b98eda309ac388563b972c34953beebcf34c273e79bc472489d8d0f97bbe11c5",
+      "roots": 100,
+      "expandedBytes": 729889,
+      "mediaBytes": 0,
+      "metadataBytes": 729889,
+      "audioSeconds": 0,
+      "passages": 493,
+      "sourceFamilies": [
+        "wikipedia",
+        "wikivoyage"
+      ],
+      "path": "/source-packs/reading-environment-a35ab39e5838.zip",
+      "minWords": 120,
+      "minSeconds": null
+    },
+    {
+      "id": "reading-environment-ad81c1a60767",
+      "topic": "environment",
+      "title": {
+        "zh-Hans": "阅读 · 环境 · Berlin / Wellington",
+        "zh-Hant": "閱讀 · 環境 · Berlin / Wellington",
+        "en": "Reading · Environment · Berlin / Wellington"
+      },
+      "skill": "reading",
+      "bytes": 13051,
+      "sha256": "e8536e5aa06a8808f76c755e3e052115bd1882ab21ca9c684c27ebfe1dcac55c",
+      "roots": 7,
+      "expandedBytes": 39696,
+      "mediaBytes": 0,
+      "metadataBytes": 39696,
+      "audioSeconds": 0,
+      "passages": 7,
+      "sourceFamilies": [
+        "wikivoyage"
+      ],
+      "path": "/source-packs/reading-environment-ad81c1a60767.zip",
+      "minWords": 160,
+      "minSeconds": null
+    },
+    {
+      "id": "reading-food-452d28a88b81",
+      "topic": "food",
+      "title": {
+        "zh-Hans": "阅读 · 饮食 · Food preservation / Upcycling",
+        "zh-Hant": "閱讀 · 飲食 · Food preservation / Upcycling",
+        "en": "Reading · Food · Food preservation / Upcycling"
+      },
+      "skill": "reading",
+      "bytes": 225180,
+      "sha256": "f86aa2cf9b7e5ce186cb1ac1cbd56f1f9571eed5f6b214da6187f14930df7a23",
+      "roots": 100,
+      "expandedBytes": 659233,
+      "mediaBytes": 0,
+      "metadataBytes": 659233,
+      "audioSeconds": 0,
+      "passages": 443,
+      "sourceFamilies": [
+        "wikipedia",
+        "wikivoyage"
+      ],
+      "path": "/source-packs/reading-food-452d28a88b81.zip",
+      "minWords": 120,
+      "minSeconds": null
+    },
+    {
+      "id": "reading-food-69ec377978ff",
+      "topic": "food",
+      "title": {
+        "zh-Hans": "阅读 · 饮食 · Portland (Oregon) / Prague",
+        "zh-Hant": "閱讀 · 飲食 · Portland (Oregon) / Prague",
+        "en": "Reading · Food · Portland (Oregon) / Prague"
+      },
+      "skill": "reading",
+      "bytes": 50461,
+      "sha256": "0c5ad9579e6faa8cc93cbc0d2e953e24f302478fbc3aae9da83114b99b0d3f33",
+      "roots": 24,
+      "expandedBytes": 146240,
+      "mediaBytes": 0,
+      "metadataBytes": 146240,
+      "audioSeconds": 0,
+      "passages": 80,
+      "sourceFamilies": [
+        "wikivoyage"
+      ],
+      "path": "/source-packs/reading-food-69ec377978ff.zip",
+      "minWords": 160,
+      "minSeconds": null
+    },
+    {
+      "id": "reading-language-d7a7346df7ab",
+      "topic": "language",
+      "title": {
+        "zh-Hans": "阅读 · 语言 · Fingerspelling / Clothing swap",
+        "zh-Hant": "閱讀 · 語言 · Fingerspelling / Clothing swap",
+        "en": "Reading · Language · Fingerspelling / Clothing swap"
+      },
+      "skill": "reading",
+      "bytes": 287769,
+      "sha256": "6ae66dedd7589ba3d2a885922979d1515aa536a42258337bb0fa7067a89ce0f1",
+      "roots": 100,
+      "expandedBytes": 863401,
+      "mediaBytes": 0,
+      "metadataBytes": 863401,
+      "audioSeconds": 0,
+      "passages": 577,
+      "sourceFamilies": [
+        "wikipedia",
+        "wikivoyage"
+      ],
+      "path": "/source-packs/reading-language-d7a7346df7ab.zip",
+      "minWords": 120,
+      "minSeconds": null
+    },
+    {
+      "id": "reading-language-72186314a046",
+      "topic": "language",
+      "title": {
+        "zh-Hans": "阅读 · 语言 · Hong Kong / Hostels",
+        "zh-Hant": "閱讀 · 語言 · Hong Kong / Hostels",
+        "en": "Reading · Language · Hong Kong / Hostels"
+      },
+      "skill": "reading",
+      "bytes": 25952,
+      "sha256": "c008c5adaf6e9873f6eb1e8185953e96196a5a88e3dd909b38168c287396e8b7",
+      "roots": 19,
+      "expandedBytes": 84553,
+      "mediaBytes": 0,
+      "metadataBytes": 84553,
+      "audioSeconds": 0,
+      "passages": 33,
+      "sourceFamilies": [
+        "wikivoyage"
+      ],
+      "path": "/source-packs/reading-language-72186314a046.zip",
+      "minWords": 160,
+      "minSeconds": null
+    },
+    {
+      "id": "reading-sport-bdd089b3486b",
+      "topic": "sport",
+      "title": {
+        "zh-Hans": "阅读 · 体育",
+        "zh-Hant": "閱讀 · 體育",
+        "en": "Reading · Sport"
+      },
+      "skill": "reading",
+      "bytes": 179556,
+      "sha256": "896a2265ca9641e6dc5f3c001a40e7f0343e1e2ad20eef7a5d94df05ad229a98",
+      "roots": 73,
+      "expandedBytes": 541089,
+      "mediaBytes": 0,
+      "metadataBytes": 541089,
+      "audioSeconds": 0,
+      "passages": 367,
+      "sourceFamilies": [
+        "wikipedia",
+        "wikivoyage"
+      ],
+      "path": "/source-packs/reading-sport-bdd089b3486b.zip",
+      "minWords": 120,
+      "minSeconds": null
+    },
+    {
+      "id": "reading-travel-002c83f97cdf",
+      "topic": "travel",
+      "title": {
+        "zh-Hans": "阅读 · 旅行 · Sustainable transport / Inter-city rail",
+        "zh-Hant": "閱讀 · 旅行 · Sustainable transport / Inter-city rail",
+        "en": "Reading · Travel · Sustainable transport / Inter-city rail"
+      },
+      "skill": "reading",
+      "bytes": 164782,
+      "sha256": "437d474955aeb7969ee3061303d2993056b1abf9363defa7c51591ef1ab42155",
+      "roots": 100,
+      "expandedBytes": 514849,
+      "mediaBytes": 0,
+      "metadataBytes": 514849,
+      "audioSeconds": 0,
+      "passages": 312,
+      "sourceFamilies": [
+        "wikipedia"
+      ],
+      "path": "/source-packs/reading-travel-002c83f97cdf.zip",
+      "minWords": 120,
+      "minSeconds": null
+    },
+    {
+      "id": "reading-travel-81d82936e444",
+      "topic": "travel",
+      "title": {
+        "zh-Hans": "阅读 · 旅行 · Visitor center / Public transport timetable",
+        "zh-Hant": "閱讀 · 旅行 · Visitor center / Public transport timetable",
+        "en": "Reading · Travel · Visitor center / Public transport timetable"
+      },
+      "skill": "reading",
+      "bytes": 235104,
+      "sha256": "8d35e5c0d5367f2f56b03793078552b2a1cdb6ac2c4c51ec84cc4ec459da7c69",
+      "roots": 81,
+      "expandedBytes": 654566,
+      "mediaBytes": 0,
+      "metadataBytes": 654566,
+      "audioSeconds": 0,
+      "passages": 537,
+      "sourceFamilies": [
+        "wikipedia",
+        "wikivoyage"
+      ],
+      "path": "/source-packs/reading-travel-81d82936e444.zip",
+      "minWords": 120,
+      "minSeconds": null
+    },
+    {
+      "id": "listening-language-ac84435e06cc",
+      "topic": "language",
+      "title": {
+        "zh-Hans": "听力 · 语言",
+        "zh-Hant": "聽力 · 語言",
+        "en": "Listening · Language"
+      },
+      "skill": "listening",
+      "bytes": 232433,
+      "sha256": "959efb9192083d95151debdeefeab3a02cafd32792d2e438a9b53e292eddeb67",
+      "roots": 2,
+      "expandedBytes": 268546,
+      "mediaBytes": 216828,
+      "metadataBytes": 51718,
+      "audioSeconds": 26.976,
+      "clips": 2,
+      "sourceFamilies": [
+        "fleurs",
+        "voa"
+      ],
+      "path": "/source-packs/listening-language-ac84435e06cc.zip",
+      "minWords": null,
+      "minSeconds": 20
+    },
+    {
+      "id": "reading-daily-life-cdc06a80e778",
+      "topic": "daily-life",
+      "title": {
+        "zh-Hans": "阅读 · 日常生活 · Public toilet / Backyard",
+        "zh-Hant": "閱讀 · 日常生活 · Public toilet / Backyard",
+        "en": "Reading · Daily life · Public toilet / Backyard"
+      },
+      "skill": "reading",
+      "bytes": 127723,
+      "sha256": "21abd379bc19fa79354699474f95a488611afc5b8a2a7ea7723e33c09839cb66",
+      "roots": 100,
+      "expandedBytes": 426719,
+      "mediaBytes": 0,
+      "metadataBytes": 426719,
+      "audioSeconds": 0,
+      "passages": 232,
+      "sourceFamilies": [
+        "wikipedia",
+        "wikivoyage"
+      ],
+      "path": "/source-packs/reading-daily-life-cdc06a80e778.zip",
+      "minWords": 120,
+      "minSeconds": null
+    },
+    {
+      "id": "reading-daily-life-c5c166a2d5b6",
+      "topic": "daily-life",
+      "title": {
+        "zh-Hans": "阅读 · 日常生活 · Phone service / Working abroad",
+        "zh-Hant": "閱讀 · 日常生活 · Phone service / Working abroad",
+        "en": "Reading · Daily life · Phone service / Working abroad"
+      },
+      "skill": "reading",
+      "bytes": 12201,
+      "sha256": "51e1d4c949c5135902ed704cb6d3dbb385d25dba3ebcea124e81c2b3fb37393b",
+      "roots": 2,
+      "expandedBytes": 32278,
+      "mediaBytes": 0,
+      "metadataBytes": 32278,
+      "audioSeconds": 0,
+      "passages": 8,
+      "sourceFamilies": [
+        "wikivoyage"
+      ],
+      "path": "/source-packs/reading-daily-life-c5c166a2d5b6.zip",
+      "minWords": 160,
+      "minSeconds": null
+    },
+    {
+      "id": "reading-food-c8e2304a8dc9",
+      "topic": "food",
+      "title": {
+        "zh-Hans": "阅读 · 饮食",
+        "zh-Hant": "閱讀 · 飲食",
+        "en": "Reading · Food"
+      },
+      "skill": "reading",
+      "bytes": 76602,
+      "sha256": "faa146ad663adfb00454015654f0caccd37a78927c767a1444101a0ccade92ac",
+      "roots": 81,
+      "expandedBytes": 274889,
+      "mediaBytes": 0,
+      "metadataBytes": 274889,
+      "audioSeconds": 0,
+      "passages": 126,
+      "sourceFamilies": [
+        "wikipedia",
+        "wikivoyage"
+      ],
+      "path": "/source-packs/reading-food-c8e2304a8dc9.zip",
+      "minWords": 120,
+      "minSeconds": null
+    },
+    {
+      "id": "reading-language-8ca2b89b65ab",
+      "topic": "language",
+      "title": {
+        "zh-Hans": "阅读 · 语言",
+        "zh-Hant": "閱讀 · 語言",
+        "en": "Reading · Language"
+      },
+      "skill": "reading",
+      "bytes": 61834,
+      "sha256": "b7a60b23e7a6642f3873f15dc0a93852d218266632a757c928b83e7eafcd6dba",
+      "roots": 78,
+      "expandedBytes": 241288,
+      "mediaBytes": 0,
+      "metadataBytes": 241288,
+      "audioSeconds": 0,
+      "passages": 88,
+      "sourceFamilies": [
+        "wikipedia",
+        "wikivoyage"
+      ],
+      "path": "/source-packs/reading-language-8ca2b89b65ab.zip",
+      "minWords": 120,
+      "minSeconds": null
+    },
+    {
+      "id": "reading-sport-547e791c01a4",
+      "topic": "sport",
+      "title": {
+        "zh-Hans": "阅读 · 体育",
+        "zh-Hant": "閱讀 · 體育",
+        "en": "Reading · Sport"
+      },
+      "skill": "reading",
+      "bytes": 38718,
+      "sha256": "1c6d9b978162c771665269400770346060addc2f800b9690b0594bdc8a31e452",
+      "roots": 22,
+      "expandedBytes": 121963,
+      "mediaBytes": 0,
+      "metadataBytes": 121963,
+      "audioSeconds": 0,
+      "passages": 58,
+      "sourceFamilies": [
+        "wikipedia",
+        "wikivoyage"
+      ],
+      "path": "/source-packs/reading-sport-547e791c01a4.zip",
+      "minWords": 160,
+      "minSeconds": null
+    },
+    {
+      "id": "reading-business-9a1d43186b76",
+      "topic": "business",
+      "title": {
+        "zh-Hans": "阅读 · 商业",
+        "zh-Hant": "閱讀 · 商業",
+        "en": "Reading · Business"
+      },
+      "skill": "reading",
+      "bytes": 69287,
+      "sha256": "3053fa2640152302346db798e61d766c2ab06749f08ade27fb36713a37780f03",
+      "roots": 95,
+      "expandedBytes": 278429,
+      "mediaBytes": 0,
+      "metadataBytes": 278429,
+      "audioSeconds": 0,
+      "passages": 95,
+      "sourceFamilies": [
+        "wikipedia"
+      ],
+      "path": "/source-packs/reading-business-9a1d43186b76.zip",
+      "minWords": 120,
+      "minSeconds": null
+    },
+    {
+      "id": "reading-campus-647e9be10b49",
+      "topic": "campus",
+      "title": {
+        "zh-Hans": "阅读 · 校园与教育 · Marshall Scholarship / Minimally invasive education",
+        "zh-Hant": "閱讀 · 校園與教育 · Marshall Scholarship / Minimally invasive education",
+        "en": "Reading · Campus and education · Marshall Scholarship / Minimally invasive education"
+      },
+      "skill": "reading",
+      "bytes": 95565,
+      "sha256": "cf5cba93b4bbd5d6bc0482c7c1d0807ed7440b693783b24502cdf2bd802df554",
+      "roots": 100,
+      "expandedBytes": 363460,
+      "mediaBytes": 0,
+      "metadataBytes": 363460,
+      "audioSeconds": 0,
+      "passages": 152,
+      "sourceFamilies": [
+        "wikipedia"
+      ],
+      "path": "/source-packs/reading-campus-647e9be10b49.zip",
+      "minWords": 120,
+      "minSeconds": null
+    },
+    {
+      "id": "reading-campus-e2b216427a48",
+      "topic": "campus",
+      "title": {
+        "zh-Hans": "阅读 · 校园与教育 · Baumol effect / US–China Education Trust",
+        "zh-Hant": "閱讀 · 校園與教育 · Baumol effect / US–China Education Trust",
+        "en": "Reading · Campus and education · Baumol effect / US–China Education Trust"
+      },
+      "skill": "reading",
+      "bytes": 100250,
+      "sha256": "e8d7483045d7beb6233dd5ed0b517635af050400e2a5281b3507fee364c1a37c",
+      "roots": 100,
+      "expandedBytes": 374430,
+      "mediaBytes": 0,
+      "metadataBytes": 374430,
+      "audioSeconds": 0,
+      "passages": 160,
+      "sourceFamilies": [
+        "wikipedia"
+      ],
+      "path": "/source-packs/reading-campus-e2b216427a48.zip",
+      "minWords": 120,
+      "minSeconds": null
+    },
+    {
+      "id": "reading-campus-40f95c60c2aa",
+      "topic": "campus",
+      "title": {
+        "zh-Hans": "阅读 · 校园与教育 · Danuta Przeworska-Rolewicz / Open admissions",
+        "zh-Hant": "閱讀 · 校園與教育 · Danuta Przeworska-Rolewicz / Open admissions",
+        "en": "Reading · Campus and education · Danuta Przeworska-Rolewicz / Open admissions"
+      },
+      "skill": "reading",
+      "bytes": 27490,
+      "sha256": "68c654e92095d2b31120b0132cc0f0bce8d18af165bbb96b54bb7a9861cd44c0",
+      "roots": 23,
+      "expandedBytes": 96746,
+      "mediaBytes": 0,
+      "metadataBytes": 96746,
+      "audioSeconds": 0,
+      "passages": 32,
+      "sourceFamilies": [
+        "wikipedia",
+        "wikivoyage"
+      ],
+      "path": "/source-packs/reading-campus-40f95c60c2aa.zip",
+      "minWords": 160,
+      "minSeconds": null
+    },
+    {
+      "id": "reading-culture-0b0afba4a4a7",
+      "topic": "culture",
+      "title": {
+        "zh-Hans": "阅读 · 文化与艺术 · Woodcraft (youth movement) / Bicycle culture",
+        "zh-Hant": "閱讀 · 文化與藝術 · Woodcraft (youth movement) / Bicycle culture",
+        "en": "Reading · Culture and arts · Woodcraft (youth movement) / Bicycle culture"
+      },
+      "skill": "reading",
+      "bytes": 95304,
+      "sha256": "951226b3dd5e4871ddcd52b5c1bd0fff5d8b1d8e447ab537695d7c2d920b1f42",
+      "roots": 100,
+      "expandedBytes": 341917,
+      "mediaBytes": 0,
+      "metadataBytes": 341917,
+      "audioSeconds": 0,
+      "passages": 140,
+      "sourceFamilies": [
+        "wikipedia"
+      ],
+      "path": "/source-packs/reading-culture-0b0afba4a4a7.zip",
+      "minWords": 120,
+      "minSeconds": null
+    },
+    {
+      "id": "reading-culture-da754fbfaa53",
+      "topic": "culture",
+      "title": {
+        "zh-Hans": "阅读 · 文化与艺术 · National Museum of the Holodomor-Genocide / Australian Aboriginal artefacts",
+        "zh-Hant": "閱讀 · 文化與藝術 · National Museum of the Holodomor-Genocide / Australian Aboriginal artefacts",
+        "en": "Reading · Culture and arts · National Museum of the Holodomor-Genocide / Australian Aboriginal artefacts"
+      },
+      "skill": "reading",
+      "bytes": 102042,
+      "sha256": "1e6ef81b7fcdecb13d1a3acc61ab47e0e51d780025e60a0d2011f0ec515dc13b",
+      "roots": 100,
+      "expandedBytes": 360952,
+      "mediaBytes": 0,
+      "metadataBytes": 360952,
+      "audioSeconds": 0,
+      "passages": 145,
+      "sourceFamilies": [
+        "wikipedia"
+      ],
+      "path": "/source-packs/reading-culture-da754fbfaa53.zip",
+      "minWords": 160,
+      "minSeconds": null
+    },
+    {
+      "id": "reading-culture-263a8eaae544",
+      "topic": "culture",
+      "title": {
+        "zh-Hans": "阅读 · 文化与艺术 · Kurpie paper cutout / Northern (genre)",
+        "zh-Hant": "閱讀 · 文化與藝術 · Kurpie paper cutout / Northern (genre)",
+        "en": "Reading · Culture and arts · Kurpie paper cutout / Northern (genre)"
+      },
+      "skill": "reading",
+      "bytes": 50306,
+      "sha256": "2943ae047c1a2d3adbfe18601355aa14d413feaa97bd8c3bd384dedb7f75e5bc",
+      "roots": 49,
+      "expandedBytes": 175884,
+      "mediaBytes": 0,
+      "metadataBytes": 175884,
+      "audioSeconds": 0,
+      "passages": 71,
+      "sourceFamilies": [
+        "wikipedia",
+        "wikivoyage"
+      ],
+      "path": "/source-packs/reading-culture-263a8eaae544.zip",
+      "minWords": 160,
+      "minSeconds": null
+    },
+    {
+      "id": "reading-daily-life-d84f1c185ad7",
+      "topic": "daily-life",
+      "title": {
+        "zh-Hans": "阅读 · 日常生活",
+        "zh-Hant": "閱讀 · 日常生活",
+        "en": "Reading · Daily life"
+      },
+      "skill": "reading",
+      "bytes": 29513,
+      "sha256": "b7b0cc3b275d5ae994b7f0a02c3c0203972774f2a2794a59a3cb0b8d4ecc029e",
+      "roots": 29,
+      "expandedBytes": 102786,
+      "mediaBytes": 0,
+      "metadataBytes": 102786,
+      "audioSeconds": 0,
+      "passages": 34,
+      "sourceFamilies": [
+        "wikipedia",
+        "wikivoyage"
+      ],
+      "path": "/source-packs/reading-daily-life-d84f1c185ad7.zip",
+      "minWords": 120,
+      "minSeconds": null
+    },
+    {
+      "id": "reading-environment-35858830d7ad",
+      "topic": "environment",
+      "title": {
+        "zh-Hans": "阅读 · 环境 · Nature conservation / Heat recovery ventilation",
+        "zh-Hant": "閱讀 · 環境 · Nature conservation / Heat recovery ventilation",
+        "en": "Reading · Environment · Nature conservation / Heat recovery ventilation"
+      },
+      "skill": "reading",
+      "bytes": 99061,
+      "sha256": "2c8742c4cdf933a481e400551d9fbb693f4e5d0b94c33c5f8141adafea8bc62a",
+      "roots": 100,
+      "expandedBytes": 365471,
+      "mediaBytes": 0,
+      "metadataBytes": 365471,
+      "audioSeconds": 0,
+      "passages": 152,
+      "sourceFamilies": [
+        "wikipedia"
+      ],
+      "path": "/source-packs/reading-environment-35858830d7ad.zip",
+      "minWords": 160,
+      "minSeconds": null
+    },
+    {
+      "id": "reading-environment-5c6884bd7459",
+      "topic": "environment",
+      "title": {
+        "zh-Hans": "阅读 · 环境 · Landfill / Biodiversity banking",
+        "zh-Hant": "閱讀 · 環境 · Landfill / Biodiversity banking",
+        "en": "Reading · Environment · Landfill / Biodiversity banking"
+      },
+      "skill": "reading",
+      "bytes": 102354,
+      "sha256": "5635929e2753c81e2dc5ccb6a00f2a4aadcbac0c94b1791d9853b070d92d95c2",
+      "roots": 100,
+      "expandedBytes": 375606,
+      "mediaBytes": 0,
+      "metadataBytes": 375606,
+      "audioSeconds": 0,
+      "passages": 168,
+      "sourceFamilies": [
+        "wikipedia"
+      ],
+      "path": "/source-packs/reading-environment-5c6884bd7459.zip",
+      "minWords": 120,
+      "minSeconds": null
+    },
+    {
+      "id": "reading-environment-8f1782a29254",
+      "topic": "environment",
+      "title": {
+        "zh-Hans": "阅读 · 环境 · Tile drainage / Life cycle thinking",
+        "zh-Hant": "閱讀 · 環境 · Tile drainage / Life cycle thinking",
+        "en": "Reading · Environment · Tile drainage / Life cycle thinking"
+      },
+      "skill": "reading",
+      "bytes": 97826,
+      "sha256": "fa1c000002169419cd8b1e17504b51adf9696ad8c8bdc665a6b810577863f27a",
+      "roots": 100,
+      "expandedBytes": 357788,
+      "mediaBytes": 0,
+      "metadataBytes": 357788,
+      "audioSeconds": 0,
+      "passages": 152,
+      "sourceFamilies": [
+        "wikipedia"
+      ],
+      "path": "/source-packs/reading-environment-8f1782a29254.zip",
+      "minWords": 160,
+      "minSeconds": null
+    },
+    {
+      "id": "reading-environment-eb0842812456",
+      "topic": "environment",
+      "title": {
+        "zh-Hans": "阅读 · 环境 · Natural environment / Wildfire",
+        "zh-Hant": "閱讀 · 環境 · Natural environment / Wildfire",
+        "en": "Reading · Environment · Natural environment / Wildfire"
+      },
+      "skill": "reading",
+      "bytes": 100462,
+      "sha256": "3e9c7116987cc4b0d5f9548f1748609203fb827570c938d3ddbb82275b87ccdb",
+      "roots": 100,
+      "expandedBytes": 368739,
+      "mediaBytes": 0,
+      "metadataBytes": 368739,
+      "audioSeconds": 0,
+      "passages": 160,
+      "sourceFamilies": [
+        "wikipedia"
+      ],
+      "path": "/source-packs/reading-environment-eb0842812456.zip",
+      "minWords": 120,
+      "minSeconds": null
+    },
+    {
+      "id": "reading-environment-3df293f8d723",
+      "topic": "environment",
+      "title": {
+        "zh-Hans": "阅读 · 环境 · Microplastics and human health / Road salt",
+        "zh-Hant": "閱讀 · 環境 · Microplastics and human health / Road salt",
+        "en": "Reading · Environment · Microplastics and human health / Road salt"
+      },
+      "skill": "reading",
+      "bytes": 45037,
+      "sha256": "e6b98243049292b343fb764e9d2c7eca44eb7622fff25f15f9cbb6f41733efc0",
+      "roots": 43,
+      "expandedBytes": 159614,
+      "mediaBytes": 0,
+      "metadataBytes": 159614,
+      "audioSeconds": 0,
+      "passages": 59,
+      "sourceFamilies": [
+        "wikipedia",
+        "wikivoyage"
+      ],
+      "path": "/source-packs/reading-environment-3df293f8d723.zip",
+      "minWords": 160,
+      "minSeconds": null
+    },
+    {
+      "id": "reading-film-cc5695b79186",
+      "topic": "film",
+      "title": {
+        "zh-Hans": "阅读 · 影视与戏剧 · Scriptment / Political thriller",
+        "zh-Hant": "閱讀 · 影視與戲劇 · Scriptment / Political thriller",
+        "en": "Reading · Film and theatre · Scriptment / Political thriller"
+      },
+      "skill": "reading",
+      "bytes": 116899,
+      "sha256": "39a186cb894dc51e5937e7adce900de185fefc195b7b0534560e9612fc9f45f5",
+      "roots": 100,
+      "expandedBytes": 389765,
+      "mediaBytes": 0,
+      "metadataBytes": 389765,
+      "audioSeconds": 0,
+      "passages": 180,
+      "sourceFamilies": [
+        "wikipedia"
+      ],
+      "path": "/source-packs/reading-film-cc5695b79186.zip",
+      "minWords": 120,
+      "minSeconds": null
+    },
+    {
+      "id": "reading-film-1128581968b6",
+      "topic": "film",
+      "title": {
+        "zh-Hans": "阅读 · 影视与戏剧 · Exploitation film / Gendai-geki",
+        "zh-Hant": "閱讀 · 影視與戲劇 · Exploitation film / Gendai-geki",
+        "en": "Reading · Film and theatre · Exploitation film / Gendai-geki"
+      },
+      "skill": "reading",
+      "bytes": 43532,
+      "sha256": "ce61625fc6fa2bffa800623acc3b734ac614c2e012db715d25b9c382ffd1660c",
+      "roots": 32,
+      "expandedBytes": 138665,
+      "mediaBytes": 0,
+      "metadataBytes": 138665,
+      "audioSeconds": 0,
+      "passages": 56,
+      "sourceFamilies": [
+        "wikipedia"
+      ],
+      "path": "/source-packs/reading-film-1128581968b6.zip",
+      "minWords": 160,
+      "minSeconds": null
+    },
+    {
+      "id": "reading-food-4bdce37c6578",
+      "topic": "food",
+      "title": {
+        "zh-Hans": "阅读 · 饮食 · Fried plantain / Fish paste",
+        "zh-Hant": "閱讀 · 飲食 · Fried plantain / Fish paste",
+        "en": "Reading · Food · Fried plantain / Fish paste"
+      },
+      "skill": "reading",
+      "bytes": 97442,
+      "sha256": "e1c77767fe987033365061d48cd3f722a3b370738d85f697bf469e6ddd75e5a8",
+      "roots": 100,
+      "expandedBytes": 345810,
+      "mediaBytes": 0,
+      "metadataBytes": 345810,
+      "audioSeconds": 0,
+      "passages": 163,
+      "sourceFamilies": [
+        "wikipedia"
+      ],
+      "path": "/source-packs/reading-food-4bdce37c6578.zip",
+      "minWords": 120,
+      "minSeconds": null
+    },
+    {
+      "id": "reading-food-1a0e76ad434f",
+      "topic": "food",
+      "title": {
+        "zh-Hans": "阅读 · 饮食 · Peanut butter / Fenugreek",
+        "zh-Hant": "閱讀 · 飲食 · Peanut butter / Fenugreek",
+        "en": "Reading · Food · Peanut butter / Fenugreek"
+      },
+      "skill": "reading",
+      "bytes": 97968,
+      "sha256": "aaeec934f0627db8a96c93f3c40492efd56b76b57bfd6caa11b963c2a74f4d85",
+      "roots": 100,
+      "expandedBytes": 347429,
+      "mediaBytes": 0,
+      "metadataBytes": 347429,
+      "audioSeconds": 0,
+      "passages": 164,
+      "sourceFamilies": [
+        "wikipedia"
+      ],
+      "path": "/source-packs/reading-food-1a0e76ad434f.zip",
+      "minWords": 120,
+      "minSeconds": null
+    },
+    {
+      "id": "reading-food-45e82bf40eff",
+      "topic": "food",
+      "title": {
+        "zh-Hans": "阅读 · 饮食 · Hot salt frying / Grilling",
+        "zh-Hant": "閱讀 · 飲食 · Hot salt frying / Grilling",
+        "en": "Reading · Food · Hot salt frying / Grilling"
+      },
+      "skill": "reading",
+      "bytes": 98746,
+      "sha256": "f4a05da7c2e865f8e95c976de49c3551df4301995ca3aff520f816b536b67e71",
+      "roots": 100,
+      "expandedBytes": 348475,
+      "mediaBytes": 0,
+      "metadataBytes": 348475,
+      "audioSeconds": 0,
+      "passages": 164,
+      "sourceFamilies": [
+        "wikipedia",
+        "wikivoyage"
+      ],
+      "path": "/source-packs/reading-food-45e82bf40eff.zip",
+      "minWords": 120,
+      "minSeconds": null
+    },
+    {
+      "id": "reading-food-3db343e0ca71",
+      "topic": "food",
+      "title": {
+        "zh-Hans": "阅读 · 饮食 · Fruits and vegetables / Italian cuisine",
+        "zh-Hant": "閱讀 · 飲食 · Fruits and vegetables / Italian cuisine",
+        "en": "Reading · Food · Fruits and vegetables / Italian cuisine"
+      },
+      "skill": "reading",
+      "bytes": 51804,
+      "sha256": "8482ade3799f5e41c8038e7ac10afc87f146791a21e4b73c016ee73eeb4647ff",
+      "roots": 36,
+      "expandedBytes": 163957,
+      "mediaBytes": 0,
+      "metadataBytes": 163957,
+      "audioSeconds": 0,
+      "passages": 85,
+      "sourceFamilies": [
+        "wikivoyage"
+      ],
+      "path": "/source-packs/reading-food-3db343e0ca71.zip",
+      "minWords": 120,
+      "minSeconds": null
+    },
+    {
+      "id": "reading-health-91a6885fc443",
+      "topic": "health",
+      "title": {
+        "zh-Hans": "阅读 · 健康 · Excitotoxicity / Travelers' diarrhea",
+        "zh-Hant": "閱讀 · 健康 · Excitotoxicity / Travelers' diarrhea",
+        "en": "Reading · Health · Excitotoxicity / Travelers' diarrhea"
+      },
+      "skill": "reading",
+      "bytes": 71649,
+      "sha256": "46c181f147c6f7cc0153ab0db462bd98e0d77cc1e884ff4c80c93b6a6089d9f9",
+      "roots": 100,
+      "expandedBytes": 294366,
+      "mediaBytes": 0,
+      "metadataBytes": 294366,
+      "audioSeconds": 0,
+      "passages": 100,
+      "sourceFamilies": [
+        "wikipedia"
+      ],
+      "path": "/source-packs/reading-health-91a6885fc443.zip",
+      "minWords": 120,
+      "minSeconds": null
+    },
+    {
+      "id": "reading-health-439bab25a8bb",
+      "topic": "health",
+      "title": {
+        "zh-Hans": "阅读 · 健康 · Inhaler spacer / Particulate matter",
+        "zh-Hant": "閱讀 · 健康 · Inhaler spacer / Particulate matter",
+        "en": "Reading · Health · Inhaler spacer / Particulate matter"
+      },
+      "skill": "reading",
+      "bytes": 72697,
+      "sha256": "4fe643a36c1fb38ddc9851797804b3f57137d82768a329584103172b52923003",
+      "roots": 100,
+      "expandedBytes": 295951,
+      "mediaBytes": 0,
+      "metadataBytes": 295951,
+      "audioSeconds": 0,
+      "passages": 100,
+      "sourceFamilies": [
+        "wikipedia"
+      ],
+      "path": "/source-packs/reading-health-439bab25a8bb.zip",
+      "minWords": 120,
+      "minSeconds": null
+    },
+    {
+      "id": "reading-health-ea305f19fcc1",
+      "topic": "health",
+      "title": {
+        "zh-Hans": "阅读 · 健康 · Health security / Non-pharmaceutical intervention (epidemiology)",
+        "zh-Hant": "閱讀 · 健康 · Health security / Non-pharmaceutical intervention (epidemiology)",
+        "en": "Reading · Health · Health security / Non-pharmaceutical intervention (epidemiology)"
+      },
+      "skill": "reading",
+      "bytes": 48506,
+      "sha256": "e57a1faf74052edec29e557308b2104e95cd2ea94e986f0cd0adbbcd4ff83617",
+      "roots": 62,
+      "expandedBytes": 191576,
+      "mediaBytes": 0,
+      "metadataBytes": 191576,
+      "audioSeconds": 0,
+      "passages": 62,
+      "sourceFamilies": [
+        "wikipedia",
+        "wikivoyage"
+      ],
+      "path": "/source-packs/reading-health-ea305f19fcc1.zip",
+      "minWords": 120,
+      "minSeconds": null
+    },
+    {
+      "id": "reading-history-a36b7a52f821",
+      "topic": "history",
+      "title": {
+        "zh-Hans": "阅读 · 历史",
+        "zh-Hant": "閱讀 · 歷史",
+        "en": "Reading · History"
+      },
+      "skill": "reading",
+      "bytes": 74123,
+      "sha256": "67dc7cbbda8e1e898417b592e318463e769f24ae910226354c18903bad62b555",
+      "roots": 96,
+      "expandedBytes": 286500,
+      "mediaBytes": 0,
+      "metadataBytes": 286500,
+      "audioSeconds": 0,
+      "passages": 96,
+      "sourceFamilies": [
+        "wikipedia"
+      ],
+      "path": "/source-packs/reading-history-a36b7a52f821.zip",
+      "minWords": 160,
+      "minSeconds": null
+    },
+    {
+      "id": "reading-language-6c5c9619a9c1",
+      "topic": "language",
+      "title": {
+        "zh-Hans": "阅读 · 语言 · Running in board / Language bioprogram theory",
+        "zh-Hant": "閱讀 · 語言 · Running in board / Language bioprogram theory",
+        "en": "Reading · Language · Running in board / Language bioprogram theory"
+      },
+      "skill": "reading",
+      "bytes": 107538,
+      "sha256": "3255d75284db788f21b1dc9ea345686d14a69b330c97461a472ef5aefe981166",
+      "roots": 100,
+      "expandedBytes": 387487,
+      "mediaBytes": 0,
+      "metadataBytes": 387487,
+      "audioSeconds": 0,
+      "passages": 184,
+      "sourceFamilies": [
+        "wikipedia"
+      ],
+      "path": "/source-packs/reading-language-6c5c9619a9c1.zip",
+      "minWords": 120,
+      "minSeconds": null
+    },
+    {
+      "id": "reading-language-5e20f0bfb0fe",
+      "topic": "language",
+      "title": {
+        "zh-Hans": "阅读 · 语言 · Sarangi (Nepali) / Pig Latin",
+        "zh-Hant": "閱讀 · 語言 · Sarangi (Nepali) / Pig Latin",
+        "en": "Reading · Language · Sarangi (Nepali) / Pig Latin"
+      },
+      "skill": "reading",
+      "bytes": 110784,
+      "sha256": "745b826f3d0f1839ffec22eb813899c5cc5474b45dbb0843ec512e15d97c2590",
+      "roots": 100,
+      "expandedBytes": 395564,
+      "mediaBytes": 0,
+      "metadataBytes": 395564,
+      "audioSeconds": 0,
+      "passages": 184,
+      "sourceFamilies": [
+        "wikipedia"
+      ],
+      "path": "/source-packs/reading-language-5e20f0bfb0fe.zip",
+      "minWords": 120,
+      "minSeconds": null
+    },
+    {
+      "id": "reading-language-3d4f74a6d180",
+      "topic": "language",
+      "title": {
+        "zh-Hans": "阅读 · 语言 · Vernacular / Source text",
+        "zh-Hant": "閱讀 · 語言 · Vernacular / Source text",
+        "en": "Reading · Language · Vernacular / Source text"
+      },
+      "skill": "reading",
+      "bytes": 105449,
+      "sha256": "2af578d42eb49aee200b06eeef544c19979b06201933f70155521b686b86e546",
+      "roots": 100,
+      "expandedBytes": 379787,
+      "mediaBytes": 0,
+      "metadataBytes": 379787,
+      "audioSeconds": 0,
+      "passages": 167,
+      "sourceFamilies": [
+        "wikipedia"
+      ],
+      "path": "/source-packs/reading-language-3d4f74a6d180.zip",
+      "minWords": 120,
+      "minSeconds": null
+    },
+    {
+      "id": "reading-language-b9d1ee2854de",
+      "topic": "language",
+      "title": {
+        "zh-Hans": "阅读 · 语言 · Lexical innovation / Urdu propagation movement",
+        "zh-Hant": "閱讀 · 語言 · Lexical innovation / Urdu propagation movement",
+        "en": "Reading · Language · Lexical innovation / Urdu propagation movement"
+      },
+      "skill": "reading",
+      "bytes": 97899,
+      "sha256": "d5a6e982f668219b4fbb5d10e1c466f66101d424cc657445a3ea8fb7db519bac",
+      "roots": 100,
+      "expandedBytes": 360472,
+      "mediaBytes": 0,
+      "metadataBytes": 360472,
+      "audioSeconds": 0,
+      "passages": 160,
+      "sourceFamilies": [
+        "wikipedia",
+        "wikivoyage"
+      ],
+      "path": "/source-packs/reading-language-b9d1ee2854de.zip",
+      "minWords": 120,
+      "minSeconds": null
+    },
+    {
+      "id": "reading-language-05ae4dfc5c6f",
+      "topic": "language",
+      "title": {
+        "zh-Hans": "阅读 · 语言 · Basel / Basque phrasebook",
+        "zh-Hant": "閱讀 · 語言 · Basel / Basque phrasebook",
+        "en": "Reading · Language · Basel / Basque phrasebook"
+      },
+      "skill": "reading",
+      "bytes": 32835,
+      "sha256": "31a89bf88d1069b5b005a78779e8f267e7cf4a0c54bb4c9a8899d262279b155f",
+      "roots": 28,
+      "expandedBytes": 115188,
+      "mediaBytes": 0,
+      "metadataBytes": 115188,
+      "audioSeconds": 0,
+      "passages": 47,
+      "sourceFamilies": [
+        "wikivoyage"
+      ],
+      "path": "/source-packs/reading-language-05ae4dfc5c6f.zip",
+      "minWords": 120,
+      "minSeconds": null
+    },
+    {
+      "id": "reading-literature-272133e0d493",
+      "topic": "literature",
+      "title": {
+        "zh-Hans": "阅读 · 文学",
+        "zh-Hant": "閱讀 · 文學",
+        "en": "Reading · Literature"
+      },
+      "skill": "reading",
+      "bytes": 39618,
+      "sha256": "b840235f81f6c748b9f8c1d4c694a3991cec5576748be04e8cd8f8766646ba22",
+      "roots": 47,
+      "expandedBytes": 147679,
+      "mediaBytes": 0,
+      "metadataBytes": 147679,
+      "audioSeconds": 0,
+      "passages": 47,
+      "sourceFamilies": [
+        "wikipedia"
+      ],
+      "path": "/source-packs/reading-literature-272133e0d493.zip",
+      "minWords": 120,
+      "minSeconds": null
+    },
+    {
+      "id": "reading-music-a7c1d807e1a2",
+      "topic": "music",
+      "title": {
+        "zh-Hans": "阅读 · 音乐 · Musical instrument classification / Generalized keyboard",
+        "zh-Hant": "閱讀 · 音樂 · Musical instrument classification / Generalized keyboard",
+        "en": "Reading · Music · Musical instrument classification / Generalized keyboard"
+      },
+      "skill": "reading",
+      "bytes": 92555,
+      "sha256": "68063aeacd7311b2e6bb901f69cbb0c9fe9f691c2246f749e6fcf6aa405b3d3a",
+      "roots": 100,
+      "expandedBytes": 337475,
+      "mediaBytes": 0,
+      "metadataBytes": 337475,
+      "audioSeconds": 0,
+      "passages": 141,
+      "sourceFamilies": [
+        "wikipedia"
+      ],
+      "path": "/source-packs/reading-music-a7c1d807e1a2.zip",
+      "minWords": 160,
+      "minSeconds": null
+    },
+    {
+      "id": "reading-music-1c29dc429c9a",
+      "topic": "music",
+      "title": {
+        "zh-Hans": "阅读 · 音乐 · Romanian folk violin / Reed quintet",
+        "zh-Hant": "閱讀 · 音樂 · Romanian folk violin / Reed quintet",
+        "en": "Reading · Music · Romanian folk violin / Reed quintet"
+      },
+      "skill": "reading",
+      "bytes": 17579,
+      "sha256": "045508cd84ce0a779cb003bb80d7836ad11d0e34dfc3d73a0047c89e29a38043",
+      "roots": 7,
+      "expandedBytes": 50382,
+      "mediaBytes": 0,
+      "metadataBytes": 50382,
+      "audioSeconds": 0,
+      "passages": 16,
+      "sourceFamilies": [
+        "wikipedia"
+      ],
+      "path": "/source-packs/reading-music-1c29dc429c9a.zip",
+      "minWords": 160,
+      "minSeconds": null
+    },
+    {
+      "id": "reading-nature-45732671159b",
+      "topic": "nature",
+      "title": {
+        "zh-Hans": "阅读 · 自然 · Spring bloom / Farmer-managed natural regeneration",
+        "zh-Hant": "閱讀 · 自然 · Spring bloom / Farmer-managed natural regeneration",
+        "en": "Reading · Nature · Spring bloom / Farmer-managed natural regeneration"
+      },
+      "skill": "reading",
+      "bytes": 71422,
+      "sha256": "90ad90fac5edeb78a7d98b361cd4f665ac7f33756cf3475623258e270e4bf092",
+      "roots": 100,
+      "expandedBytes": 289503,
+      "mediaBytes": 0,
+      "metadataBytes": 289503,
+      "audioSeconds": 0,
+      "passages": 100,
+      "sourceFamilies": [
+        "wikipedia"
+      ],
+      "path": "/source-packs/reading-nature-45732671159b.zip",
+      "minWords": 160,
+      "minSeconds": null
+    },
+    {
+      "id": "reading-nature-f6f4e21f6edd",
+      "topic": "nature",
+      "title": {
+        "zh-Hans": "阅读 · 自然 · Selenium / Persicaria hydropiper",
+        "zh-Hant": "閱讀 · 自然 · Selenium / Persicaria hydropiper",
+        "en": "Reading · Nature · Selenium / Persicaria hydropiper"
+      },
+      "skill": "reading",
+      "bytes": 74895,
+      "sha256": "791bad5a8be94032e818fb69f0c0b1771c02757bcedb281a13a8e8620cec1a77",
+      "roots": 100,
+      "expandedBytes": 297362,
+      "mediaBytes": 0,
+      "metadataBytes": 297362,
+      "audioSeconds": 0,
+      "passages": 100,
+      "sourceFamilies": [
+        "wikipedia"
+      ],
+      "path": "/source-packs/reading-nature-f6f4e21f6edd.zip",
+      "minWords": 120,
+      "minSeconds": null
+    },
+    {
+      "id": "reading-nature-230e5be5c970",
+      "topic": "nature",
+      "title": {
+        "zh-Hans": "阅读 · 自然 · The Blob (Pacific Ocean) / Osmotic power",
+        "zh-Hant": "閱讀 · 自然 · The Blob (Pacific Ocean) / Osmotic power",
+        "en": "Reading · Nature · The Blob (Pacific Ocean) / Osmotic power"
+      },
+      "skill": "reading",
+      "bytes": 11491,
+      "sha256": "96d6aee130059986cbb63d043592af7f35fb724ac3e6025f6bf7695317cf9042",
+      "roots": 5,
+      "expandedBytes": 34106,
+      "mediaBytes": 0,
+      "metadataBytes": 34106,
+      "audioSeconds": 0,
+      "passages": 5,
+      "sourceFamilies": [
+        "wikipedia"
+      ],
+      "path": "/source-packs/reading-nature-230e5be5c970.zip",
+      "minWords": 160,
+      "minSeconds": null
+    },
+    {
+      "id": "reading-science-b9a5617a942e",
+      "topic": "science",
+      "title": {
+        "zh-Hans": "阅读 · 科学 · Pale Blue Dot / Sterigmatocystin",
+        "zh-Hant": "閱讀 · 科學 · Pale Blue Dot / Sterigmatocystin",
+        "en": "Reading · Science · Pale Blue Dot / Sterigmatocystin"
+      },
+      "skill": "reading",
+      "bytes": 74436,
+      "sha256": "0cb1bfc20dc24981f58df4036cc886ddd5f1b9e810d7f908bea7287b3250fff1",
+      "roots": 100,
+      "expandedBytes": 295511,
+      "mediaBytes": 0,
+      "metadataBytes": 295511,
+      "audioSeconds": 0,
+      "passages": 100,
+      "sourceFamilies": [
+        "wikipedia"
+      ],
+      "path": "/source-packs/reading-science-b9a5617a942e.zip",
+      "minWords": 120,
+      "minSeconds": null
+    },
+    {
+      "id": "reading-science-495688c89851",
+      "topic": "science",
+      "title": {
+        "zh-Hans": "阅读 · 科学 · Experimenter's regress / Disinfection by-product",
+        "zh-Hant": "閱讀 · 科學 · Experimenter's regress / Disinfection by-product",
+        "en": "Reading · Science · Experimenter's regress / Disinfection by-product"
+      },
+      "skill": "reading",
+      "bytes": 73083,
+      "sha256": "1aa5f2129544ffaad0bbc65e6527f8786f32a6a23477101728a4c6f33b9ada3f",
+      "roots": 100,
+      "expandedBytes": 295494,
+      "mediaBytes": 0,
+      "metadataBytes": 295494,
+      "audioSeconds": 0,
+      "passages": 100,
+      "sourceFamilies": [
+        "wikipedia"
+      ],
+      "path": "/source-packs/reading-science-495688c89851.zip",
+      "minWords": 120,
+      "minSeconds": null
+    },
+    {
+      "id": "reading-science-6ffb3c02a6da",
+      "topic": "science",
+      "title": {
+        "zh-Hans": "阅读 · 科学 · Ocean reanalysis / Miles per gallon gasoline equivalent",
+        "zh-Hant": "閱讀 · 科學 · Ocean reanalysis / Miles per gallon gasoline equivalent",
+        "en": "Reading · Science · Ocean reanalysis / Miles per gallon gasoline equivalent"
+      },
+      "skill": "reading",
+      "bytes": 32318,
+      "sha256": "329ba92596d981543cd7bf17360b4cd450cc25fce2ac38a83102af7b3ce1b5b4",
+      "roots": 37,
+      "expandedBytes": 121761,
+      "mediaBytes": 0,
+      "metadataBytes": 121761,
+      "audioSeconds": 0,
+      "passages": 37,
+      "sourceFamilies": [
+        "wikipedia"
+      ],
+      "path": "/source-packs/reading-science-6ffb3c02a6da.zip",
+      "minWords": 160,
+      "minSeconds": null
+    },
+    {
+      "id": "reading-society-56d16616204f",
+      "topic": "society",
+      "title": {
+        "zh-Hans": "阅读 · 社会 · Evolving capacities / Male bonding",
+        "zh-Hant": "閱讀 · 社會 · Evolving capacities / Male bonding",
+        "en": "Reading · Society · Evolving capacities / Male bonding"
+      },
+      "skill": "reading",
+      "bytes": 73904,
+      "sha256": "bf1af64c21f4119951abcf711ae6b641691b957f92e7311251eac0667b30150b",
+      "roots": 100,
+      "expandedBytes": 299576,
+      "mediaBytes": 0,
+      "metadataBytes": 299576,
+      "audioSeconds": 0,
+      "passages": 100,
+      "sourceFamilies": [
+        "wikipedia"
+      ],
+      "path": "/source-packs/reading-society-56d16616204f.zip",
+      "minWords": 120,
+      "minSeconds": null
+    },
+    {
+      "id": "reading-society-b560695ff9c0",
+      "topic": "society",
+      "title": {
+        "zh-Hans": "阅读 · 社会 · Free Breakfast for Children / Official community plan",
+        "zh-Hant": "閱讀 · 社會 · Free Breakfast for Children / Official community plan",
+        "en": "Reading · Society · Free Breakfast for Children / Official community plan"
+      },
+      "skill": "reading",
+      "bytes": 39136,
+      "sha256": "35dc6e5d8cf54d6583e68b6f07703f0c19e70277a63de673d2d08e3a3aff837a",
+      "roots": 45,
+      "expandedBytes": 149938,
+      "mediaBytes": 0,
+      "metadataBytes": 149938,
+      "audioSeconds": 0,
+      "passages": 45,
+      "sourceFamilies": [
+        "wikipedia"
+      ],
+      "path": "/source-packs/reading-society-b560695ff9c0.zip",
+      "minWords": 160,
+      "minSeconds": null
+    },
+    {
+      "id": "reading-sport-c24019d13fe5",
+      "topic": "sport",
+      "title": {
+        "zh-Hans": "阅读 · 体育 · Heelwork to music / Football team",
+        "zh-Hant": "閱讀 · 體育 · Heelwork to music / Football team",
+        "en": "Reading · Sport · Heelwork to music / Football team"
+      },
+      "skill": "reading",
+      "bytes": 107270,
+      "sha256": "a7eab83104653586f8b69da9f8fb1378a514b50ca0e3cffd2d5160b079dfe60e",
+      "roots": 100,
+      "expandedBytes": 380937,
+      "mediaBytes": 0,
+      "metadataBytes": 380937,
+      "audioSeconds": 0,
+      "passages": 181,
+      "sourceFamilies": [
+        "wikipedia"
+      ],
+      "path": "/source-packs/reading-sport-c24019d13fe5.zip",
+      "minWords": 120,
+      "minSeconds": null
+    },
+    {
+      "id": "reading-sport-4549f4065311",
+      "topic": "sport",
+      "title": {
+        "zh-Hans": "阅读 · 体育 · Dump tackle / Peteca",
+        "zh-Hant": "閱讀 · 體育 · Dump tackle / Peteca",
+        "en": "Reading · Sport · Dump tackle / Peteca"
+      },
+      "skill": "reading",
+      "bytes": 120616,
+      "sha256": "3026a1a8107d9931efc013e091b93c5b3fe328a77bf0d8bbef8ff0fbf5a567e3",
+      "roots": 100,
+      "expandedBytes": 413176,
+      "mediaBytes": 0,
+      "metadataBytes": 413176,
+      "audioSeconds": 0,
+      "passages": 218,
+      "sourceFamilies": [
+        "wikipedia",
+        "wikivoyage"
+      ],
+      "path": "/source-packs/reading-sport-4549f4065311.zip",
+      "minWords": 120,
+      "minSeconds": null
+    },
+    {
+      "id": "reading-sport-04fa1bebf099",
+      "topic": "sport",
+      "title": {
+        "zh-Hans": "阅读 · 体育 · Ice hockey in Europe / Gay Games",
+        "zh-Hant": "閱讀 · 體育 · Ice hockey in Europe / Gay Games",
+        "en": "Reading · Sport · Ice hockey in Europe / Gay Games"
+      },
+      "skill": "reading",
+      "bytes": 16258,
+      "sha256": "f1aea7b3cbfae3ec76a0d627f2e2011d40e02ec03321824a96a7689047c0c3eb",
+      "roots": 8,
+      "expandedBytes": 48241,
+      "mediaBytes": 0,
+      "metadataBytes": 48241,
+      "audioSeconds": 0,
+      "passages": 13,
+      "sourceFamilies": [
+        "wikivoyage"
+      ],
+      "path": "/source-packs/reading-sport-04fa1bebf099.zip",
+      "minWords": 160,
+      "minSeconds": null
+    },
+    {
+      "id": "reading-technology-9511ddba01d7",
+      "topic": "technology",
+      "title": {
+        "zh-Hans": "阅读 · 技术 · Electronic musical instrument / Pale Blue Dot",
+        "zh-Hant": "閱讀 · 技術 · Electronic musical instrument / Pale Blue Dot",
+        "en": "Reading · Technology · Electronic musical instrument / Pale Blue Dot"
+      },
+      "skill": "reading",
+      "bytes": 71529,
+      "sha256": "6492954ee100123a98bf1c13b94f7a8a077916b12ebdec04d9219373fcd390cd",
+      "roots": 100,
+      "expandedBytes": 288866,
+      "mediaBytes": 0,
+      "metadataBytes": 288866,
+      "audioSeconds": 0,
+      "passages": 100,
+      "sourceFamilies": [
+        "wikipedia"
+      ],
+      "path": "/source-packs/reading-technology-9511ddba01d7.zip",
+      "minWords": 120,
+      "minSeconds": null
+    },
+    {
+      "id": "reading-technology-11006019bf75",
+      "topic": "technology",
+      "title": {
+        "zh-Hans": "阅读 · 技术 · Watermill / Revox",
+        "zh-Hant": "閱讀 · 技術 · Watermill / Revox",
+        "en": "Reading · Technology · Watermill / Revox"
+      },
+      "skill": "reading",
+      "bytes": 71812,
+      "sha256": "91942321b3487bd722a82943ae99fb5b94c97449d7cd7f0b8b86ba3cd4930418",
+      "roots": 100,
+      "expandedBytes": 290093,
+      "mediaBytes": 0,
+      "metadataBytes": 290093,
+      "audioSeconds": 0,
+      "passages": 100,
+      "sourceFamilies": [
+        "wikipedia"
+      ],
+      "path": "/source-packs/reading-technology-11006019bf75.zip",
+      "minWords": 120,
+      "minSeconds": null
+    },
+    {
+      "id": "reading-technology-a7868dac20d6",
+      "topic": "technology",
+      "title": {
+        "zh-Hans": "阅读 · 技术 · Antarctic Technology Offshore Lagoon Laboratory / Power processing unit",
+        "zh-Hant": "閱讀 · 技術 · Antarctic Technology Offshore Lagoon Laboratory / Power processing unit",
+        "en": "Reading · Technology · Antarctic Technology Offshore Lagoon Laboratory / Power processing unit"
+      },
+      "skill": "reading",
+      "bytes": 71705,
+      "sha256": "06ba1f806d0250f7353f441e9d5fc2c4e08417ced26fcc6c31466f84814ee432",
+      "roots": 100,
+      "expandedBytes": 288413,
+      "mediaBytes": 0,
+      "metadataBytes": 288413,
+      "audioSeconds": 0,
+      "passages": 100,
+      "sourceFamilies": [
+        "wikipedia"
+      ],
+      "path": "/source-packs/reading-technology-a7868dac20d6.zip",
+      "minWords": 120,
+      "minSeconds": null
+    },
+    {
+      "id": "reading-technology-875a9cbe180b",
+      "topic": "technology",
+      "title": {
+        "zh-Hans": "阅读 · 技术 · Hybrid Broadcast Broadband TV / Toaster",
+        "zh-Hant": "閱讀 · 技術 · Hybrid Broadcast Broadband TV / Toaster",
+        "en": "Reading · Technology · Hybrid Broadcast Broadband TV / Toaster"
+      },
+      "skill": "reading",
+      "bytes": 71643,
+      "sha256": "1f3dec1a43bb98632a7415d16b41d3ce1be08973c8d95e5638aba4e9773196e5",
+      "roots": 100,
+      "expandedBytes": 288840,
+      "mediaBytes": 0,
+      "metadataBytes": 288840,
+      "audioSeconds": 0,
+      "passages": 100,
+      "sourceFamilies": [
+        "wikipedia"
+      ],
+      "path": "/source-packs/reading-technology-875a9cbe180b.zip",
+      "minWords": 120,
+      "minSeconds": null
+    },
+    {
+      "id": "reading-technology-b3d5641f94ea",
+      "topic": "technology",
+      "title": {
+        "zh-Hans": "阅读 · 技术 · Domestic robot / Gristmill",
+        "zh-Hant": "閱讀 · 技術 · Domestic robot / Gristmill",
+        "en": "Reading · Technology · Domestic robot / Gristmill"
+      },
+      "skill": "reading",
+      "bytes": 72384,
+      "sha256": "7c7d34e5a406d16058c024bed8b4c797e347e6ca0a1b788398275a5a9e471300",
+      "roots": 100,
+      "expandedBytes": 292193,
+      "mediaBytes": 0,
+      "metadataBytes": 292193,
+      "audioSeconds": 0,
+      "passages": 100,
+      "sourceFamilies": [
+        "wikipedia"
+      ],
+      "path": "/source-packs/reading-technology-b3d5641f94ea.zip",
+      "minWords": 120,
+      "minSeconds": null
+    },
+    {
+      "id": "reading-technology-e02c88164b71",
+      "topic": "technology",
+      "title": {
+        "zh-Hans": "阅读 · 技术 · Global microbial identifier / FreePBX Distro",
+        "zh-Hant": "閱讀 · 技術 · Global microbial identifier / FreePBX Distro",
+        "en": "Reading · Technology · Global microbial identifier / FreePBX Distro"
+      },
+      "skill": "reading",
+      "bytes": 72613,
+      "sha256": "b60315c37cc4909129450074c6512c129f9e193e78ea5db8241b25a008c58c61",
+      "roots": 100,
+      "expandedBytes": 291786,
+      "mediaBytes": 0,
+      "metadataBytes": 291786,
+      "audioSeconds": 0,
+      "passages": 100,
+      "sourceFamilies": [
+        "wikipedia"
+      ],
+      "path": "/source-packs/reading-technology-e02c88164b71.zip",
+      "minWords": 120,
+      "minSeconds": null
+    },
+    {
+      "id": "reading-technology-83bc708edd21",
+      "topic": "technology",
+      "title": {
+        "zh-Hans": "阅读 · 技术 · Synchronization (computer science) / Media Block",
+        "zh-Hant": "閱讀 · 技術 · Synchronization (computer science) / Media Block",
+        "en": "Reading · Technology · Synchronization (computer science) / Media Block"
+      },
+      "skill": "reading",
+      "bytes": 11398,
+      "sha256": "e6eca1d514d718ac4f804da3627188b1c1bd4a15f368ef96956792bf99662448",
+      "roots": 5,
+      "expandedBytes": 33939,
+      "mediaBytes": 0,
+      "metadataBytes": 33939,
+      "audioSeconds": 0,
+      "passages": 5,
+      "sourceFamilies": [
+        "wikipedia"
+      ],
+      "path": "/source-packs/reading-technology-83bc708edd21.zip",
+      "minWords": 160,
+      "minSeconds": null
+    },
+    {
+      "id": "reading-travel-d6e9bed241d3",
+      "topic": "travel",
+      "title": {
+        "zh-Hans": "阅读 · 旅行 · Polish Tourist and Sightseeing Society / Interlining",
+        "zh-Hant": "閱讀 · 旅行 · Polish Tourist and Sightseeing Society / Interlining",
+        "en": "Reading · Travel · Polish Tourist and Sightseeing Society / Interlining"
+      },
+      "skill": "reading",
+      "bytes": 113065,
+      "sha256": "a7bfa839423813d2179697989790ebecfe58bb97db8404050a34d86597281ab3",
+      "roots": 100,
+      "expandedBytes": 387390,
+      "mediaBytes": 0,
+      "metadataBytes": 387390,
+      "audioSeconds": 0,
+      "passages": 180,
+      "sourceFamilies": [
+        "wikipedia",
+        "wikivoyage"
+      ],
+      "path": "/source-packs/reading-travel-d6e9bed241d3.zip",
+      "minWords": 120,
+      "minSeconds": null
+    },
+    {
+      "id": "reading-travel-17073920f65a",
+      "topic": "travel",
+      "title": {
+        "zh-Hans": "阅读 · 旅行 · Buffalo/East Side / Antigua Guatemala",
+        "zh-Hant": "閱讀 · 旅行 · Buffalo/East Side / Antigua Guatemala",
+        "en": "Reading · Travel · Buffalo/East Side / Antigua Guatemala"
+      },
+      "skill": "reading",
+      "bytes": 115917,
+      "sha256": "c9a7b1d60370aef81f583081481e24326e3e27f01ed5a849534e97a4272456e8",
+      "roots": 88,
+      "expandedBytes": 379891,
+      "mediaBytes": 0,
+      "metadataBytes": 379891,
+      "audioSeconds": 0,
+      "passages": 207,
+      "sourceFamilies": [
+        "wikivoyage"
+      ],
+      "path": "/source-packs/reading-travel-17073920f65a.zip",
+      "minWords": 160,
+      "minSeconds": null
+    },
+    {
+      "id": "listening-business-acad7818e632",
+      "topic": "business",
+      "title": {
+        "zh-Hans": "听力 · 商业",
+        "zh-Hant": "聽力 · 商業",
+        "en": "Listening · Business"
+      },
+      "skill": "listening",
+      "bytes": 327928,
+      "sha256": "5d7fd264037fb28fe9f03aff594e28e620e8ddad6de308aef5cf4aa2062ddf28",
+      "roots": 2,
+      "expandedBytes": 347418,
+      "mediaBytes": 338351,
+      "metadataBytes": 9067,
+      "audioSeconds": 42.192,
+      "clips": 2,
+      "sourceFamilies": [
+        "voa"
+      ],
+      "path": "/source-packs/listening-business-acad7818e632.zip",
+      "minWords": null,
+      "minSeconds": 25
+    },
+    {
+      "id": "listening-campus-e1152fc132d8",
+      "topic": "campus",
+      "title": {
+        "zh-Hans": "听力 · 校园与教育",
+        "zh-Hant": "聽力 · 校園與教育",
+        "en": "Listening · Campus and education"
+      },
+      "skill": "listening",
+      "bytes": 2719000,
+      "sha256": "4b7602d27d65a607fdd41086b85231041316e4587b635834af146277845136a3",
+      "roots": 15,
+      "expandedBytes": 2872260,
+      "mediaBytes": 2789476,
+      "metadataBytes": 82784,
+      "audioSeconds": 347.68799999999993,
+      "clips": 23,
+      "sourceFamilies": [
+        "voa"
+      ],
+      "path": "/source-packs/listening-campus-e1152fc132d8.zip",
+      "minWords": null,
+      "minSeconds": 12
+    },
+    {
+      "id": "listening-culture-2b1caf095c54",
+      "topic": "culture",
+      "title": {
+        "zh-Hans": "听力 · 文化与艺术",
+        "zh-Hant": "聽力 · 文化與藝術",
+        "en": "Listening · Culture and arts"
+      },
+      "skill": "listening",
+      "bytes": 243925,
+      "sha256": "e6049a269890d5767458559a8407748a6475158b36755e6778a1aead0209106f",
+      "roots": 2,
+      "expandedBytes": 256004,
+      "mediaBytes": 247504,
+      "metadataBytes": 8500,
+      "audioSeconds": 30.851999999999997,
+      "clips": 2,
+      "sourceFamilies": [
+        "voa"
+      ],
+      "path": "/source-packs/listening-culture-2b1caf095c54.zip",
+      "minWords": null,
+      "minSeconds": 20
+    },
+    {
+      "id": "listening-daily-life-c20a185ac38f",
+      "topic": "daily-life",
+      "title": {
+        "zh-Hans": "听力 · 日常生活",
+        "zh-Hant": "聽力 · 日常生活",
+        "en": "Listening · Daily life"
+      },
+      "skill": "listening",
+      "bytes": 834279,
+      "sha256": "324010d7235538d3b992e350bfab9543875f74a159a7e52147c0f0d003bcde87",
+      "roots": 7,
+      "expandedBytes": 879852,
+      "mediaBytes": 852195,
+      "metadataBytes": 27657,
+      "audioSeconds": 106.20000000000002,
+      "clips": 7,
+      "sourceFamilies": [
+        "voa"
+      ],
+      "path": "/source-packs/listening-daily-life-c20a185ac38f.zip",
+      "minWords": null,
+      "minSeconds": 12
+    },
+    {
+      "id": "listening-environment-a33b4e0f5242",
+      "topic": "environment",
+      "title": {
+        "zh-Hans": "听力 · 环境",
+        "zh-Hant": "聽力 · 環境",
+        "en": "Listening · Environment"
+      },
+      "skill": "listening",
+      "bytes": 322999,
+      "sha256": "859d5d762b6dc676251a78f81888b70911ca912ff09147bbfcac574b3b953ee8",
+      "roots": 3,
+      "expandedBytes": 344591,
+      "mediaBytes": 331881,
+      "metadataBytes": 12710,
+      "audioSeconds": 41.327999999999996,
+      "clips": 3,
+      "sourceFamilies": [
+        "voa"
+      ],
+      "path": "/source-packs/listening-environment-a33b4e0f5242.zip",
+      "minWords": null,
+      "minSeconds": 20
+    },
+    {
+      "id": "listening-film-888c52aedf46",
+      "topic": "film",
+      "title": {
+        "zh-Hans": "听力 · 影视与戏剧",
+        "zh-Hant": "聽力 · 影視與戲劇",
+        "en": "Listening · Film and theatre"
+      },
+      "skill": "listening",
+      "bytes": 264663,
+      "sha256": "a01c32aba7059ce06ecb2ba9b12357cc7748c2d7478ad0010683641da6789a12",
+      "roots": 2,
+      "expandedBytes": 283971,
+      "mediaBytes": 275418,
+      "metadataBytes": 8553,
+      "audioSeconds": 34.344,
+      "clips": 2,
+      "sourceFamilies": [
+        "voa"
+      ],
+      "path": "/source-packs/listening-film-888c52aedf46.zip",
+      "minWords": null,
+      "minSeconds": 25
+    },
+    {
+      "id": "listening-food-19f459363921",
+      "topic": "food",
+      "title": {
+        "zh-Hans": "听力 · 饮食",
+        "zh-Hant": "聽力 · 飲食",
+        "en": "Listening · Food"
+      },
+      "skill": "listening",
+      "bytes": 852228,
+      "sha256": "6fd1823142813ac4c0d4f402f6b2796744232291e39dd9691deb858450fbd4c7",
+      "roots": 6,
+      "expandedBytes": 890326,
+      "mediaBytes": 861694,
+      "metadataBytes": 28632,
+      "audioSeconds": 107.28,
+      "clips": 8,
+      "sourceFamilies": [
+        "voa"
+      ],
+      "path": "/source-packs/listening-food-19f459363921.zip",
+      "minWords": null,
+      "minSeconds": 12
+    },
+    {
+      "id": "listening-health-d200f5b8716c",
+      "topic": "health",
+      "title": {
+        "zh-Hans": "听力 · 健康",
+        "zh-Hant": "聽力 · 健康",
+        "en": "Listening · Health"
+      },
+      "skill": "listening",
+      "bytes": 996012,
+      "sha256": "56dd24e9d6afd718fc7d0a9ff150c1761cfc8ac4e47cd51dd8287cb40271e749",
+      "roots": 8,
+      "expandedBytes": 1043720,
+      "mediaBytes": 1011507,
+      "metadataBytes": 32213,
+      "audioSeconds": 126.00000000000001,
+      "clips": 8,
+      "sourceFamilies": [
+        "voa"
+      ],
+      "path": "/source-packs/listening-health-d200f5b8716c.zip",
+      "minWords": null,
+      "minSeconds": 20
+    },
+    {
+      "id": "listening-history-67e7d7a1df0e",
+      "topic": "history",
+      "title": {
+        "zh-Hans": "听力 · 历史",
+        "zh-Hant": "聽力 · 歷史",
+        "en": "Listening · History"
+      },
+      "skill": "listening",
+      "bytes": 251115,
+      "sha256": "28007f6f6039b33bb67142842b2fc4cd511524dd39a91604df2aeb43ab2e7e60",
+      "roots": 2,
+      "expandedBytes": 268432,
+      "mediaBytes": 259984,
+      "metadataBytes": 8448,
+      "audioSeconds": 32.4,
+      "clips": 2,
+      "sourceFamilies": [
+        "voa"
+      ],
+      "path": "/source-packs/listening-history-67e7d7a1df0e.zip",
+      "minWords": null,
+      "minSeconds": 20
+    },
+    {
+      "id": "listening-language-6e3c7ec78549",
+      "topic": "language",
+      "title": {
+        "zh-Hans": "听力 · 语言 · Everyday Grammar: Introducing Phrasal Verbs / Six Differences Between British and American English",
+        "zh-Hant": "聽力 · 語言 · Everyday Grammar: Introducing Phrasal Verbs / Six Differences Between British and American English",
+        "en": "Listening · Language · Everyday Grammar: Introducing Phrasal Verbs / Six Differences Between British and American English"
+      },
+      "skill": "listening",
+      "bytes": 5367583,
+      "sha256": "99aefc259aabc0b45aba961a9a8d87719e186c8f79f96f358b2f3f4f69728510",
+      "roots": 40,
+      "expandedBytes": 5764133,
+      "mediaBytes": 5587406,
+      "metadataBytes": 176727,
+      "audioSeconds": 696.276,
+      "clips": 47,
+      "sourceFamilies": [
+        "voa"
+      ],
+      "path": "/source-packs/listening-language-6e3c7ec78549.zip",
+      "minWords": null,
+      "minSeconds": 8
+    },
+    {
+      "id": "listening-language-a119d4694192",
+      "topic": "language",
+      "title": {
+        "zh-Hans": "听力 · 语言 · What Is Your Country’s National Dish? — Just as cooking is about using food ingredients in special",
+        "zh-Hant": "聽力 · 語言 · What Is Your Country’s National Dish? — Just as cooking is about using food ingredients in special",
+        "en": "Listening · Language · What Is Your Country’s National Dish? — Just as cooking is about using food ingredients in special"
+      },
+      "skill": "listening",
+      "bytes": 91881,
+      "sha256": "116732fd3f63867423d96e7ccb012f834bf660d10eb88c6dddb8ce2f57c759e1",
+      "roots": 1,
+      "expandedBytes": 94876,
+      "mediaBytes": 90477,
+      "metadataBytes": 4399,
+      "audioSeconds": 11.268,
+      "clips": 1,
+      "sourceFamilies": [
+        "voa"
+      ],
+      "path": "/source-packs/listening-language-a119d4694192.zip",
+      "minWords": null,
+      "minSeconds": null
+    },
+    {
+      "id": "listening-literature-2c345ec0b32a",
+      "topic": "literature",
+      "title": {
+        "zh-Hans": "听力 · 文学",
+        "zh-Hant": "聽力 · 文學",
+        "en": "Listening · Literature"
+      },
+      "skill": "listening",
+      "bytes": 367992,
+      "sha256": "9a035193004617bb5310489484732e89d627f2d197e44cce42a3361575b8b171",
+      "roots": 2,
+      "expandedBytes": 384953,
+      "mediaBytes": 373959,
+      "metadataBytes": 10994,
+      "audioSeconds": 46.620000000000005,
+      "clips": 3,
+      "sourceFamilies": [
+        "voa"
+      ],
+      "path": "/source-packs/listening-literature-2c345ec0b32a.zip",
+      "minWords": null,
+      "minSeconds": 20
+    },
+    {
+      "id": "listening-music-148735cbaaa0",
+      "topic": "music",
+      "title": {
+        "zh-Hans": "听力 · 音乐",
+        "zh-Hant": "聽力 · 音樂",
+        "en": "Listening · Music"
+      },
+      "skill": "listening",
+      "bytes": 750193,
+      "sha256": "a797f04e752d0d3fcf5e2b6f8665b65674eb52593cc680c1b31b6e44e9fe945a",
+      "roots": 7,
+      "expandedBytes": 842685,
+      "mediaBytes": 813349,
+      "metadataBytes": 29336,
+      "audioSeconds": 101.34,
+      "clips": 7,
+      "sourceFamilies": [
+        "voa"
+      ],
+      "path": "/source-packs/listening-music-148735cbaaa0.zip",
+      "minWords": null,
+      "minSeconds": 12
+    },
+    {
+      "id": "listening-nature-060c31399bf0",
+      "topic": "nature",
+      "title": {
+        "zh-Hans": "听力 · 自然",
+        "zh-Hant": "聽力 · 自然",
+        "en": "Listening · Nature"
+      },
+      "skill": "listening",
+      "bytes": 383510,
+      "sha256": "3801ce5011c9b49e61d2d5f8c3f5bf91cea979766d2f311a7a68d68facce1f63",
+      "roots": 2,
+      "expandedBytes": 395451,
+      "mediaBytes": 384135,
+      "metadataBytes": 11316,
+      "audioSeconds": 47.88,
+      "clips": 3,
+      "sourceFamilies": [
+        "voa"
+      ],
+      "path": "/source-packs/listening-nature-060c31399bf0.zip",
+      "minWords": null,
+      "minSeconds": 20
+    },
+    {
+      "id": "listening-science-bd403396aa8c",
+      "topic": "science",
+      "title": {
+        "zh-Hans": "听力 · 科学",
+        "zh-Hant": "聽力 · 科學",
+        "en": "Listening · Science"
+      },
+      "skill": "listening",
+      "bytes": 276593,
+      "sha256": "44e66cb626f1ef3c347bc643a3f3031d8dc945e671874bfaaac992b9a779fc11",
+      "roots": 2,
+      "expandedBytes": 288708,
+      "mediaBytes": 279568,
+      "metadataBytes": 9140,
+      "audioSeconds": 34.848,
+      "clips": 2,
+      "sourceFamilies": [
+        "voa"
+      ],
+      "path": "/source-packs/listening-science-bd403396aa8c.zip",
+      "minWords": null,
+      "minSeconds": 25
+    },
+    {
+      "id": "listening-society-4d375380b935",
+      "topic": "society",
+      "title": {
+        "zh-Hans": "听力 · 社会",
+        "zh-Hant": "聽力 · 社會",
+        "en": "Listening · Society"
+      },
+      "skill": "listening",
+      "bytes": 1151402,
+      "sha256": "9966cdb1571fdea5e9314067c89b2264e4e27146b8218110bbc466185c004f07",
+      "roots": 6,
+      "expandedBytes": 1228169,
+      "mediaBytes": 1196835,
+      "metadataBytes": 31334,
+      "audioSeconds": 149.22,
+      "clips": 8,
+      "sourceFamilies": [
+        "voa"
+      ],
+      "path": "/source-packs/listening-society-4d375380b935.zip",
+      "minWords": null,
+      "minSeconds": 20
+    },
+    {
+      "id": "listening-sport-67e38747bc65",
+      "topic": "sport",
+      "title": {
+        "zh-Hans": "听力 · 体育",
+        "zh-Hant": "聽力 · 體育",
+        "en": "Listening · Sport"
+      },
+      "skill": "listening",
+      "bytes": 327340,
+      "sha256": "a058eef37dfd951e9d1688df9fb1a528670e1f8de6e415bb3f9bfe3ab3fde51a",
+      "roots": 2,
+      "expandedBytes": 337827,
+      "mediaBytes": 329104,
+      "metadataBytes": 8723,
+      "audioSeconds": 41.040000000000006,
+      "clips": 2,
+      "sourceFamilies": [
+        "voa"
+      ],
+      "path": "/source-packs/listening-sport-67e38747bc65.zip",
+      "minWords": null,
+      "minSeconds": 25
+    },
+    {
+      "id": "listening-technology-fd9aa67efc19",
+      "topic": "technology",
+      "title": {
+        "zh-Hans": "听力 · 技术",
+        "zh-Hant": "聽力 · 技術",
+        "en": "Listening · Technology"
+      },
+      "skill": "listening",
+      "bytes": 487594,
+      "sha256": "4930bf95d5adb02ac8a1cbfc86d84f5f5b847a75a1a2fe63d8c060384b2f99bc",
+      "roots": 4,
+      "expandedBytes": 513187,
+      "mediaBytes": 496248,
+      "metadataBytes": 16939,
+      "audioSeconds": 61.848,
+      "clips": 4,
+      "sourceFamilies": [
+        "voa"
+      ],
+      "path": "/source-packs/listening-technology-fd9aa67efc19.zip",
+      "minWords": null,
+      "minSeconds": 12
+    },
+    {
+      "id": "listening-travel-c1502b1451ac",
+      "topic": "travel",
+      "title": {
+        "zh-Hans": "听力 · 旅行",
+        "zh-Hant": "聽力 · 旅行",
+        "en": "Listening · Travel"
+      },
+      "skill": "listening",
+      "bytes": 489151,
+      "sha256": "adc755cb5f45019a4509b5a28f901458c34332433e28f3e6585e66379ebb76e8",
+      "roots": 4,
+      "expandedBytes": 527934,
+      "mediaBytes": 512214,
+      "metadataBytes": 15720,
+      "audioSeconds": 63.827999999999996,
+      "clips": 4,
+      "sourceFamilies": [
+        "voa"
+      ],
+      "path": "/source-packs/listening-travel-c1502b1451ac.zip",
+      "minWords": null,
+      "minSeconds": 20
     }
   ]
 }

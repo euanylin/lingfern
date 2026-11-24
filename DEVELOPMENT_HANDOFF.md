@@ -1,22 +1,19 @@
 # Current development handoff
 
-Updated 2026-11-22. [Implementation status](IMPLEMENTATION_STATUS.md) lists the features and their source files. [Issues](Issues.md) records open observations and evidence limits.
+Updated 2026-11-24. [Implementation status](IMPLEMENTATION_STATUS.md) lists the features and their source files. [Issues](Issues.md) records open observations and evidence limits.
 
 ## Current work and publication
 
-The latest recorded production acceptance was 0.2.2 on 2026-11-20. It includes update recovery and bounded parallel precaching. The final receipts in `private/verification/release-0.2.2-update-reliability-20261120-final/` identify the accepted deployment and its immediate predecessor.
+The November 24 all-topic Colab run adds 5,627 reading passages and 138 listening clips across all 18 topics. The local catalogue now contains 406 topic ZIPs. Every new item passed local question generation. The browser verified installed offline reading in Test and listening playback, seeking and answer recovery in Practice. Returning profiles with only older listening packs still encountered zero new clips in the default sample. [All-topic execution and acceptance](docs/history/2026-11-24-corpus-bulk-all-topics.md)
+
+The all-topic resource release uses version **0.2.4**. Its local publication and acceptance receipts are in `private/verification/release-corpus-20261124/`. The production baseline for this release was **0.2.3**, accepted at 100% on 2026-11-22 with the syntax-tree parser, editor and maintenance updates.
 
 | Recorded state | Worker version | Deployment | GitHub main |
 |---|---|---|---|
-| Accepted at 100% | `823ba4aa-a00f-446a-9c9c-c4a9da4b0050` | `5d3ed449-01fe-42da-a034-39ea8121808a` | `9ee1567980b25bb6297f612987c04367949ce590` |
-| Preceding deployment | `0d360537-a5cf-419e-849c-364ff8629672` | `67e0c4c7-bd0f-4e6c-b248-d6e39f9f8294` | `b7764e543663f8dd077c40289b52a14a1a964588` |
+| Accepted at 100% | `bc45df20-df9e-4576-85a4-2de9db820e5c` | `87d6390d-5b87-474d-bb1a-4242215c2d5f` | `783a56eebf4d6ca7e15c69c82de81cafae6e86b5` |
+| Previous Worker at 100% | `823ba4aa-a00f-446a-9c9c-c4a9da4b0050` | `b946e54c-4f62-465e-a507-54a29bc7cd61` | `9ee1567980b25bb6297f612987c04367949ce590` |
 
-The accepted source manifest is `184506a6d303f0a3807e33ebbfae894cd6c485efd100d72a639a12858651a8d0`. GitHub verified 2,046 source files and exact branch-protection restoration with zero CI runs. Use the release journal to identify the correct recovery target for any future operation.
-
-## Local changes since that release
-
-- The syntax-tree editor displays movement with matching subscripts and highlights paired indices on the canvas. The November 22 evaluations cover built-in parsing, model-backed phrase structure, dependencies, fallback and remaining errors. See the [parser evidence and limitations](Issues.md#syntax-analysis-boundaries) and [editor interaction review](Issues.md#syntax-tree-editor-interactions).
-- Project maintenance corrected wide-tree PDF export, refreshed reading-resource validation, backup argument handling and release utility startup in paths containing spaces. The maintenance record (`docs/history/2026-11-22-project-maintenance.md`) gives the checks and cleanup scope.
+The release verified 1,240 assets, public routes, key editor actions, wide-tree PDF export, and synthetic upgrade and offline recovery from 0.2.2. GitHub verified the same source tree and exact branch-protection restoration with zero CI runs. The accepted source manifest is `213d9843405c89ea96c0d7aa18c48f29e888655cf976e690a1fc846a4ba3a91a`.
 
 ## Operations
 

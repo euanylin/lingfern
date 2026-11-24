@@ -247,6 +247,11 @@ export async function prepareCorpusPractice({ profileId, preferences, history, r
         if (freshReview) next = corpusLesson(filterCorpusRoots(corpus, seenRoots), seen, seed, maxWords, preferences?.reading, interests, requestedFocus, requestedFocus ? focus?.operation : undefined);
         next ??= corpusLesson(corpus, seen, seed, maxWords, preferences?.reading, interests, requestedFocus, requestedFocus ? focus?.operation : undefined);
         if (next && unfamiliarGoals.has(next.goalId) && next.materials.some(material => seenRoots.has(material.rootId))) next = corpusLesson(filterCorpusRoots(corpus, seenRoots), seen, seed, maxWords, preferences?.reading, interests, ['explicit-person-description', 'claim-example-link', 'discourse-organization-in-context', 'register-audience-in-context', 'argument-boundaries-in-context', 'indirect-stance-in-context'].includes(next.goalId) ? 'matching' : 'choice', corpusOperation(next.materials[0].questions[0]));
+        // The automatic operation may lack a second work. Try an exact completion pair on the same draw.
+        if (!next && !focus && !topics.length && !['A1', 'A2'].includes(preferences?.reading ?? 'B2')) {
+          const completion = corpusLesson(corpus, seen, seed, maxWords, preferences?.reading, interests, 'completion');
+          if (completion?.materials.every(material => corpusOperation(material.questions[0]) === 'completion')) next = completion;
+        }
       }
     }
     else if (preferences?.listening === 'A1') {

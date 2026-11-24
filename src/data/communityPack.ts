@@ -18,6 +18,8 @@ const manifestSchema = z.object({
   files: z.record(z.string(), fileSchema),
 }).strict();
 const sourceSchema = z.object({ id: z.string().min(1).max(120), title: z.string().min(1).max(300), author: z.string().min(1).max(1000), license: z.string().min(1).max(300), attribution: z.string().min(1).max(1000), sourceUrl: z.url().startsWith('https://').optional() });
+const wikimediaReadingNotice = 'wikimedia-reading-CC-BY-SA-4.0.txt';
+const ccBySa40Sha256 = '28a9529c7d0bb4dc51f4bf5c116a3d16ef247a052f7591466768ddf563fd1cf5';
 export type CommunitySource = z.infer<typeof sourceSchema>;
 const dictionaryEntrySchema = z.object({ term: z.string().min(1).max(80), definition: z.string().min(1).max(800), example: z.string().min(1).max(500), sourceId: z.string().min(1).max(120) }).strict();
 export type CommunityDictionaryEntry = z.infer<typeof dictionaryEntrySchema>;
@@ -43,7 +45,7 @@ function validPng(bytes: Uint8Array) {
 export async function inspectCommunityPack(bytes: Uint8Array): Promise<CommunityPack> {
   const files = unpackZip(bytes, {
     maxCompressed: 100 * 1024 * 1024, maxExpanded: 300 * 1024 * 1024, maxFiles: 2000,
-    allowName: name => ['manifest.json', 'lessons.json', 'sources.json', 'dictionary.json', 'corpus.json', 'spoken.json', 'gutenberg-license.txt', 'gutenberg-terms.txt', 'wikiquote-CC-BY-SA-4.0.txt', 'wikiquote-README.md', 'open-reading-CC-BY-4.0.txt', 'open-reading-NOTICE.md', 'librispeech-CC-BY-4.0.txt', 'librispeech-NOTICE.md', 'fleurs-CC-BY-4.0.txt', 'fleurs-CC-BY-SA-4.0.txt', 'fleurs-NOTICE.md', ...longAdmission.notices.map(notice => notice.name), ...longAdmission.records.flatMap(entry => 'notices' in entry ? (entry.notices ?? []).map(notice => notice.name) : [])].includes(name) || /^media\/[a-z0-9-]+\.(mp3|png)$/.test(name), error: 'COMMUNITY',
+    allowName: name => ['manifest.json', 'lessons.json', 'sources.json', 'dictionary.json', 'corpus.json', 'spoken.json', 'gutenberg-license.txt', 'gutenberg-terms.txt', 'wikiquote-CC-BY-SA-4.0.txt', 'wikiquote-README.md', wikimediaReadingNotice, 'open-reading-CC-BY-4.0.txt', 'open-reading-NOTICE.md', 'librispeech-CC-BY-4.0.txt', 'librispeech-NOTICE.md', 'fleurs-CC-BY-4.0.txt', 'fleurs-CC-BY-SA-4.0.txt', 'fleurs-NOTICE.md', ...longAdmission.notices.map(notice => notice.name), ...longAdmission.records.flatMap(entry => 'notices' in entry ? (entry.notices ?? []).map(notice => notice.name) : [])].includes(name) || /^media\/[a-z0-9-]+\.(mp3|png)$/.test(name), error: 'COMMUNITY',
   });
   const parseJson = (name: string, max: number): unknown => {
     const data = files[name];
@@ -79,6 +81,11 @@ export async function inspectCommunityPack(bytes: Uint8Array): Promise<Community
     for (const record of corpus.records) for (const passage of record.passages) {
       if (passage.quoteProvenance && await digest(new TextEncoder().encode(passage.text)) !== passage.quoteProvenance.textSha256) throw new Error('COMMUNITY_INTEGRITY');
     }
+  }
+  const expandedTravel = corpus?.records.filter(record => record.id.startsWith('wikivoyage-')) ?? [];
+  if (expandedTravel.length && (!files[wikimediaReadingNotice] || await digest(files[wikimediaReadingNotice]) !== ccBySa40Sha256)) throw new Error('COMMUNITY_SOURCE');
+  for (const record of expandedTravel) {
+    for (const passage of record.passages) if (await digest(new TextEncoder().encode(passage.text)) !== passage.id) throw new Error('COMMUNITY_INTEGRITY');
   }
   if (corpus?.records.some(record => record.licenceUrl === openReadingLicenceUrl)) {
     for (const name of ['open-reading-CC-BY-4.0.txt', 'open-reading-NOTICE.md']) {

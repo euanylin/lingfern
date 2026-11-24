@@ -38,17 +38,17 @@
     },
     {
       "id": "corpus",
-      "version": "80e3b25445598253",
-      "path": "/packs/corpus-80e3b25445598253.zip",
-      "bytes": 10451862,
-      "sha256": "e8b7665f107351b882061cb5b3763216bdeac12b814e50d5f88d421940eeb2da"
+      "version": "fba1d48dc456b397",
+      "path": "/packs/corpus-fba1d48dc456b397.zip",
+      "bytes": 12145393,
+      "sha256": "15e9c6fc501b3d0be522b09f5c8f3cad894ab7d443c326847e6adb327c013040"
     },
     {
       "id": "corpus-open-reading",
-      "version": "66449e4c168f26a4",
-      "path": "/packs/corpus-open-reading-66449e4c168f26a4.zip",
-      "bytes": 4986805,
-      "sha256": "9421e6deb242aec9033ec029e90950cfa101193208c8e7d41ba259d6aad328c6"
+      "version": "ed61a2fbd7050436",
+      "path": "/packs/corpus-open-reading-ed61a2fbd7050436.zip",
+      "bytes": 8132741,
+      "sha256": "97cb1b88fedc8d65c2523196c95f121c430cb1e65944ba4e2d1d10ec2db37143"
     },
     {
       "id": "audio-beginner",
