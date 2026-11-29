@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import type { ResourceCatalogue } from '../../src/shared/resourceCatalogue';
+import { drawTree, exampleSentence, exampleTree, treeSource, treeText } from '../../src/shared/tree';
 
 const origin = 'http://127.0.0.1:8787';
 const model = '英语成分句法解析器（Charniak）';
@@ -23,7 +24,7 @@ test('uses an installed Charniak model offline and preserves automatic movement 
         }
         super(url, options);
         if (String(url).endsWith('/tree-parser/constituency-v1.js')) this.addEventListener('message', event => {
-          if (typeof event.data === 'string') Reflect.set(window, 'charniakReturned', true);
+          if (typeof event.data === 'string') Reflect.set(window, 'charniakOutput', event.data);
         });
       }
     };
@@ -56,9 +57,9 @@ test('uses an installed Charniak model offline and preserves automatic movement 
   await copy.click();
   expect(await copied()).toContain('[VBD lit]');
   expect(await page.evaluate(() => Reflect.get(window, 'charniakLaunchFailed'))).toBe(true);
-  expect(await page.evaluate(() => Reflect.get(window, 'charniakReturned'))).toBeUndefined();
+  expect(await page.evaluate(() => Reflect.get(window, 'charniakOutput'))).toBeUndefined();
   await source.press('Enter');
-  await expect.poll(() => page.evaluate(() => Reflect.get(window, 'charniakReturned'))).toBe(true);
+  await expect.poll(() => page.evaluate(() => Reflect.get(window, 'charniakOutput'))).toContain('(VBD lit)');
   await expect(page.locator('.tree-node').filter({ hasText: /^VBD$/u })).toHaveCount(2);
   await copy.click();
   expect(await copied()).toContain('[VBD lit]');
@@ -82,6 +83,53 @@ test('uses an installed Charniak model offline and preserves automatic movement 
   await source.press('Enter');
   await expect(page.getByRole('treeitem', { name: 'that₁', exact: true })).toBeVisible();
   await expect(page.getByRole('treeitem', { name: 't₁', exact: true })).toBeVisible();
+
+  await source.fill('Who does he think left?');
+  await source.press('Enter');
+  await expect.poll(() => page.evaluate(() => Reflect.get(window, 'charniakOutput'))).toContain('(VBN left)');
+  await expect(page.getByRole('treeitem', { name: 'left', exact: true })).toBeVisible();
+  await copy.click();
+  expect(await copied()).toContain('[S t₁ [VP [VBD left]]]');
+
+  const related = 'The girl who wrote the letter is my sister';
+  await source.fill(related);
+  await source.press('Enter');
+  await expect.poll(() => page.evaluate(() => Reflect.get(window, 'charniakOutput'))).toMatch(/^\(S1 \(NP .*\(AUX is\)/u);
+  await expect(page.getByRole('treeitem', { name: 'sister', exact: true })).toBeVisible();
+  await copy.click();
+  expect(await copied()).toBe(treeText(drawTree(related)));
+  const modified = 'The girl who the guards stopped left angrily';
+  await source.fill(modified);
+  await source.press('Enter');
+  await expect.poll(() => page.evaluate(() => Reflect.get(window, 'charniakOutput'))).toContain('(VBN left)');
+  await expect(page.getByRole('treeitem', { name: 'angrily', exact: true })).toBeVisible();
+  await copy.click();
+  expect(await copied()).toBe(treeText(drawTree(modified)));
+
+  for (const [fragment, raw, terminal] of [
+    ['The birds that followed cranes', '(NNS cranes)', 'cranes'],
+    ['The birds that followed foxes nest nearby', '(NN nest)', 'nearby'],
+    ['The bird that followed cranes', '(NN bird)', 'cranes'],
+    ['The bird that followed cranes flies', '(VBZ flies)', 'flies'],
+    ['The bird that followed cranes flew away', '(VBD flew)', 'away'],
+    ['The bird that followed cranes its neck', '(NN neck)', 'neck'],
+    ['The worker who fixes locks', '(VBZ locks)', 'locks'],
+  ]) {
+    await source.fill(fragment);
+    await source.press('Enter');
+    await expect.poll(() => page.evaluate(() => Reflect.get(window, 'charniakOutput'))).toContain(raw);
+    await expect(page.getByRole('treeitem', { name: terminal, exact: true })).toBeVisible();
+    await copy.click();
+    expect(await copied()).toBe(treeText(drawTree(fragment)));
+  }
+
+  await source.fill(exampleSentence);
+  await type.click();
+  await page.locator('[role=option][data-value=xbar]').press('Enter');
+  await expect(type).toHaveAttribute('data-value', 'xbar');
+  await expect.poll(() => page.evaluate(() => Reflect.get(window, 'charniakOutput'))).toContain('(AUX is)');
+  await copy.click();
+  expect(await copied()).toBe(treeSource(exampleTree('xbar')));
 });
 
 test('accepts the constituency ZIP and keeps WASM permission scoped to the parser Worker', async ({ page, context, request }) => {

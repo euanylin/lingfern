@@ -6,11 +6,14 @@ import type { Locale } from '../shared/content';
 import { findSavedTree, recordTree } from '../data/lookupHistory';
 import { readTreeDraft, saveTreeDraft } from '../data/treeDraft';
 import { offlineGroupReady } from '../data/offline';
+import { createTreeAnalysis } from '../data/treeAnalysis';
 import { createTreeParser } from '../data/treeParser';
 import { useExitPresence } from './DisclosurePanel';
 import { closeModal, cycleModalFocus, showModal } from './modal';
-import { addChild, addSibling, blankTree, canDropNode, drawTree, isClearedTree, isWrittenTreeInput, moveConstituent, movementTargets, cancelMovement, exampleSentence, exampleTree, labelAllowed, labelLines, layoutTree, moveNode, orderedDependencyNodes, removeNode, renameNode, reorderTo, reparentNode, sentenceFileName, treeEdgeLabelPoint, treeFileName, treeForms, treeArrowPath, treeArrowPoints, treePdf, treeSvg, treeText, type TreeDiagram as Diagram, type TreeForm, type TreePdfLabel } from '../shared/tree';
-import { loadWordNetPos, type PosLookup } from '../shared/wordnet-pos';
+import { addChild, addSibling, canDropNode, drawTree, writtenTreeInputHint, moveConstituent, movementTargets, cancelMovement, exampleSentence, exampleTree, labelAllowed, moveNode, removeNode, renameNode, reorderTo, reparentNode, sentenceFileName, treeFileName, treeSource } from '../shared/tree';
+import { blankTree, isClearedTree, maxLabel, maxTreeSourceLength, orderedDependencyNodes, treeForms, type TreeDiagram as Diagram, type TreeForm } from '../shared/tree-diagram';
+import { labelLines, layoutTree, treeEdgeLabelPoint, treeArrowPath } from '../shared/tree-render';
+import { exportExtension, exportFormats, saveTreeExport, type ExportFormat } from './tree-export';
 import { SettingsPicker } from './SettingsPicker';
 import { labelIndex, movementIndexMark, movementPairs } from '../shared/tree-movement';
 
@@ -19,9 +22,6 @@ const historyCopy = messages('lookupHistory_lookupHistoryCopy');
 const backupLabels = messages('profileBackup');
 const shortcutHoldMs = 500;
 type ExportKind = 'save' | 'export';
-const exportFormats = [['svg', 'SVG'], ['png', 'PNG'], ['webp', 'WebP'], ['jpeg', 'JPEG'], ['pdf', 'PDF']] as const;
-type ExportFormat = typeof exportFormats[number][0];
-const exportExtension: Record<ExportFormat, string> = { svg: 'svg', png: 'png', webp: 'webp', jpeg: 'jpg', pdf: 'pdf' };
 const treeSymbols = [
   ['prime', '′'],
   ['backslash', '\\'],
@@ -96,50 +96,6 @@ function acceptedName(value: string, fallback: string) {
   return filename;
 }
 
-function saveFile(blob: Blob, name: string) {
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = name;
-  document.body.appendChild(link);
-  link.click();
-  link.remove();
-  URL.revokeObjectURL(url);
-}
-
-function safeColor(value: string, fallback: string) {
-  return /^(?:rgb\(\d{1,3}, \d{1,3}, \d{1,3}\)|rgba\(\d{1,3}, \d{1,3}, \d{1,3}, (?:0|1|0?\.\d+)\)|#[0-9a-f]{6})$/i.test(value) ? value : fallback;
-}
-
-function labelBitmap(label: string): TreePdfLabel {
-  const rows = labelLines(label);
-  if (rows.every(line => [...line].every(char => { const code = char.charCodeAt(0); return code >= 32 && code <= 126; }))) return null;
-  const canvas = document.createElement('canvas');
-  const scale = 2;
-  const font = '600 16px system-ui, sans-serif';
-  const probe = canvas.getContext('2d');
-  if (!probe) throw new Error('TREE_EXPORT');
-  probe.font = font;
-  const cssWidth = Math.max(1, ...rows.map(line => Math.ceil(probe.measureText(line).width)));
-  const cssHeight = rows.length === 1 ? 20 : rows.length * 18;
-  canvas.width = cssWidth * scale;
-  canvas.height = cssHeight * scale;
-  const context = canvas.getContext('2d');
-  if (!context) throw new Error('TREE_EXPORT');
-  context.scale(scale, scale);
-  context.fillStyle = '#fff';
-  context.fillRect(0, 0, cssWidth, cssHeight);
-  context.fillStyle = '#000';
-  context.font = font;
-  context.textAlign = 'center';
-  context.textBaseline = 'middle';
-  rows.forEach((line, index) => context.fillText(line, cssWidth / 2, rows.length === 1 ? cssHeight / 2 : index * 18 + 9));
-  const pixels = context.getImageData(0, 0, canvas.width, canvas.height).data;
-  const rgb = new Uint8Array(canvas.width * canvas.height * 3);
-  for (let index = 0, target = 0; index < pixels.length; index += 4, target += 3) { rgb[target] = pixels[index]; rgb[target + 1] = pixels[index + 1]; rgb[target + 2] = pixels[index + 2]; }
-  return { width: canvas.width, height: canvas.height, cssWidth, cssHeight, rgb };
-}
-
 type NodeMenuState = { id: string; invoker: HTMLElement; rect: { left: number; right: number; top: number; bottom: number } };
 
 type NodeAction = { key: string; label: string; disabled?: boolean; hidden?: boolean; checked?: boolean; run: () => void };
@@ -195,15 +151,6 @@ function NodeMenu({ menu, label, items, onAction, onClose }: { menu: NodeMenuSta
   </div>;
 }
 
-function themeColors() {
-  const probe = document.createElement('span');
-  probe.style.borderColor = 'var(--control)';
-  document.body.appendChild(probe);
-  const colors = { line: safeColor(getComputedStyle(probe).borderColor, '#7A827A') };
-  probe.remove();
-  return colors;
-}
-
 export function TreeDiagram({ locale, profileId, initialQuery = '', disabled = false }: { locale: Locale; profileId: string; initialQuery?: string; disabled?: boolean }) {
   const t = labels[locale];
   const localeRef = useRef(locale);
@@ -233,9 +180,11 @@ export function TreeDiagram({ locale, profileId, initialQuery = '', disabled = f
   const longPress = useRef<{ timer: ReturnType<typeof setTimeout>; pointerId: number; x: number; y: number } | null>(null);
   const cancelLongPress = useCallback(() => { if (longPress.current) clearTimeout(longPress.current.timer); longPress.current = null; }, []);
   const editRevision = useRef(0);
-  const parser = useMemo(createTreeParser, []);
+  const analysis = useMemo(createTreeAnalysis, []);
+  const parser = useMemo(() => createTreeParser((input, signal) => analysis.run('model', input, signal)), [analysis]);
   const drawRequest = useRef<AbortController | undefined>(undefined);
-  useEffect(() => () => { drawRequest.current?.abort(); parser.dispose(); }, [parser, profileId]);
+  const [drawing, setDrawing] = useState(false);
+  useEffect(() => () => { drawRequest.current?.abort(); parser.dispose(); analysis.dispose(); }, [analysis, parser, profileId]);
   type Step = { diagram: Diagram; form: TreeForm; selected: string; source: string; draft: string; generated: boolean };
   const past = useRef<Step[]>([]);
   const future = useRef<Step[]>([]);
@@ -550,7 +499,10 @@ export function TreeDiagram({ locale, profileId, initialQuery = '', disabled = f
       const saved = await findSavedTree(profileId, query);
       const diagram = saved?.diagram;
       if (!diagram) return;
-      return { diagram, source: treeText(diagram), form: diagram.form ?? (diagram.kind === 'dependency' ? 'dependency' as const : 'constituency' as const), generated: false };
+      const written = treeSource(diagram);
+      // A saved board can be larger than the editable text field.
+      const source = written.length <= maxTreeSourceLength ? written : '';
+      return { diagram, source, form: diagram.form ?? (diagram.kind === 'dependency' ? 'dependency' as const : 'constituency' as const), generated: false };
     };
     load().then(saved => {
       if (!live || revision !== editRevision.current || !saved) return;
@@ -601,7 +553,11 @@ export function TreeDiagram({ locale, profileId, initialQuery = '', disabled = f
   }, [cancelLongPress, disabled, diagram]);
   const edited = (keepRequestedForm = false) => {
     editRevision.current += 1;
-    drawRequest.current?.abort();
+    if (drawRequest.current) {
+      drawRequest.current.abort();
+      drawRequest.current = undefined;
+      setDrawing(false);
+    }
     if (!keepRequestedForm) requestedForm.current = form;
   };
   const markHistory = () => {
@@ -664,6 +620,7 @@ export function TreeDiagram({ locale, profileId, initialQuery = '', disabled = f
     pushHistory();
     edited();
     setDiagram(next);
+    setGenerated(false);
     setSelected(id);
     setDraft(next.nodes.find(node => node.id === id)!.label);
     setNotice('');
@@ -779,7 +736,7 @@ export function TreeDiagram({ locale, profileId, initialQuery = '', disabled = f
   const finishDrag = () => { if (dragFrame.current) cancelAnimationFrame(dragFrame.current); setDraggingId(undefined); setDropId(undefined); };
   const toggleMovement = () => { setMoveOpen(open => !open); movementDrag.current = null; finishDrag(); };
   const copyTree = async () => {
-    const text = treeText(diagram);
+    const text = treeSource(diagram);
     try {
       if (navigator.clipboard?.writeText) await navigator.clipboard.writeText(text);
       else {
@@ -796,48 +753,60 @@ export function TreeDiagram({ locale, profileId, initialQuery = '', disabled = f
       setProblem('');
     } catch { setProblem(t.copyFailed); setNotice(''); }
   };
-  const draw = (text = source, nextForm = requestedForm.current) => {
-    const written = isWrittenTreeInput(text);
+  const draw = (text = source, nextForm = requestedForm.current, fromEditedTree = false) => {
     drawRequest.current?.abort();
     const request = new AbortController();
     drawRequest.current = request;
     const revision = ++editRevision.current;
-    const apply = (pos?: PosLookup, modeled?: Diagram) => {
-      if (request.signal.aborted || revision !== editRevision.current) return;
-      try {
-        const next = modeled ?? drawTree(text, written ? 'constituency' : nextForm, pos);
-        pushHistory();
-        edited();
-        setSource(text);
-        setGenerated(!written);
-        setDiagram(next);
-        commitForm(next.form ?? nextForm);
-        setSelected(next.root);
-        setDraft(next.nodes.find(node => node.id === next.root)?.label ?? '');
-        setEditingId(undefined);
-        setNotice('');
-        setProblem('');
-      } catch (error) {
-        requestedForm.current = form;
-        setProblem(error instanceof Error && error.message === 'TREE_TOO_BIG' ? t.tooBig : t.parseFailed);
-      }
+    const { signal } = request;
+    const current = () => !signal.aborted && revision === editRevision.current;
+    const apply = (next: Diagram, written: boolean) => {
+      if (!current()) return;
+      editRevision.current += 1;
+      pushHistory();
+      setSource(text);
+      setGenerated(!written);
+      setDiagram(next);
+      commitForm(next.form ?? nextForm);
+      setSelected(next.root);
+      setDraft(next.nodes.find(node => node.id === next.root)?.label ?? '');
+      setEditingId(undefined);
+      setNotice(fromEditedTree && !written ? t.formRegenerated : '');
+      setProblem('');
     };
-    if (written) { apply(); return; }
-    void parser.parse(text, request.signal, nextForm).then(async model => {
-      if (request.signal.aborted) return;
-      if (model) { apply(undefined, model); return; }
-      const dictionaryAvailable = navigator.onLine || await offlineGroupReady('dictionary').catch(() => false);
-      if (request.signal.aborted) return;
-      const pos = dictionaryAvailable ? await loadWordNetPos(text.split(/\s+/u)).catch(() => undefined) : undefined;
-      if (request.signal.aborted) return;
-      apply(pos);
-    });
+    const fail = (error: unknown) => {
+      if (!current()) return;
+      requestedForm.current = form;
+      setProblem(error instanceof Error && error.message === 'TREE_TOO_BIG' ? t.tooBig : t.parseFailed);
+    };
+    const finish = () => {
+      if (drawRequest.current !== request) return;
+      drawRequest.current = undefined;
+      setDrawing(false);
+    };
+    const writtenHint = writtenTreeInputHint(text);
+    if (writtenHint === true) {
+      try { apply(drawTree(text), true); } catch (error) { fail(error); } finally { finish(); }
+      return;
+    }
+    setDrawing(true);
+    void (async () => {
+      const written = writtenHint ?? await analysis.run('classify', text, signal);
+      signal.throwIfAborted();
+      let next = written ? undefined : await parser.parse(text, signal, nextForm);
+      if (!next) {
+        signal.throwIfAborted();
+        const dictionary = !written && (navigator.onLine || await offlineGroupReady('dictionary').catch(() => false));
+        next = await analysis.run('draw', { source: text, form: written ? 'constituency' : nextForm, dictionary }, signal);
+      }
+      apply(next, written);
+    })().catch(fail).finally(finish);
   };
   const chooseForm = (value: string) => {
     if (!treeForms.includes(value as TreeForm)) return;
     const nextForm = value as TreeForm;
     if (nextForm === requestedForm.current) return;
-    if (nextForm === form) { drawRequest.current?.abort(); requestedForm.current = form; return; }
+    if (nextForm === form) { edited(); return; }
     // A new sentence keeps this choice even while the dictionary request is pending.
     requestedForm.current = nextForm;
     if (blankNow) {
@@ -854,7 +823,7 @@ export function TreeDiagram({ locale, profileId, initialQuery = '', disabled = f
       return;
     }
     if (!source.trim()) { edited(); commitForm(nextForm); return; }
-    draw(source, nextForm);
+    draw(source, nextForm, !generated);
   };
   const changeLabel = (value: string) => {
     edited();
@@ -871,6 +840,7 @@ export function TreeDiagram({ locale, profileId, initialQuery = '', disabled = f
       future.current = [];
       markHistory();
       setDiagram(next);
+      setGenerated(false);
       setProblem('');
     }
     catch { setProblem(t.parseFailed); }
@@ -887,7 +857,7 @@ export function TreeDiagram({ locale, profileId, initialQuery = '', disabled = f
     const caretEnd = field.value.length;
     const start = live ? field.selectionStart ?? caretEnd : atEnd ? caretEnd : symbolCaret.current.start;
     const end = live ? field.selectionEnd ?? start : atEnd ? caretEnd : symbolCaret.current.end;
-    const limit = field.maxLength > 0 ? field.maxLength : 200_000;
+    const limit = field.maxLength > 0 ? field.maxLength : maxTreeSourceLength;
     if (field.value.length - (end - start) + symbol.length > limit) return;
     const next = field.value.slice(0, start) + symbol + field.value.slice(end);
     const caret = start + symbol.length;
@@ -946,59 +916,11 @@ export function TreeDiagram({ locale, profileId, initialQuery = '', disabled = f
   // Prefer edited labels, then fall back to the source sentence.
   const defaultName = () => {
     const drawn = treeFileName(diagram);
-    return drawn === 'syntax-tree' ? sentenceFileName(source) ?? drawn : drawn;
+    return drawn === 'syntax-tree' && writtenTreeInputHint(source) === false ? sentenceFileName(source) ?? drawn : drawn;
   };
   const openName = (kind: ExportKind) => { setNaming(kind); setFormat('svg'); setFormatsOpen(false); setFallback(defaultName()); setExportName(''); setExportError(''); };
   const chooseFormat = (value: ExportFormat) => { setFormat(value); setFormatsOpen(false); suffixRef.current?.focus({ preventScroll: true }); };
   const closeName = () => closeModal(nameDialog.current, () => { setNaming(undefined); (naming === 'export' ? exportButton : saveButton).current?.focus(); });
-  const rasterBlob = (background?: string, type = 'image/png', quality?: number) => new Promise<Blob | null>(resolve => {
-    const colors = themeColors();
-    // Browsers cap canvas dimensions, so very large trees are rendered at a reduced scale.
-    const scale = Math.min(2, 16000 / Math.max(layout.width, layout.height));
-    const canvas = document.createElement('canvas');
-    canvas.width = Math.ceil(layout.width * scale);
-    canvas.height = Math.ceil(layout.height * scale);
-    const context = canvas.getContext('2d', { alpha: !background });
-    if (!context) { resolve(null); return; }
-    context.scale(scale, scale);
-    if (background) { context.fillStyle = background; context.fillRect(0, 0, layout.width, layout.height); }
-    context.strokeStyle = colors.line;
-    context.lineWidth = 1.5;
-    for (const edge of layout.edges) {
-      context.beginPath();
-      if (edge.bend) {
-        const cx = (edge.x1 + edge.x2) / 2, cy = Math.min(edge.y1, edge.y2) - edge.bend;
-        context.moveTo(edge.x1, edge.y1);
-        context.quadraticCurveTo(cx, cy, edge.x2, edge.y2);
-      } else { context.moveTo(edge.x1, edge.y1); context.lineTo(edge.x2, edge.y2); }
-      context.stroke();
-    }
-    context.fillStyle = '#000';
-    context.textAlign = 'center';
-    context.textBaseline = 'middle';
-    context.font = '600 12px system-ui, sans-serif';
-    for (const edge of layout.edges) {
-      if (!edge.label) continue;
-      const { x, y } = treeEdgeLabelPoint(edge);
-      context.fillText(edge.label, x, y);
-    }
-    for (const edge of layout.edges) if (edge.arrow) {
-      const [tip, left, right] = treeArrowPoints(edge);
-      context.beginPath();
-      context.moveTo(tip.x, tip.y);
-      context.lineTo(left.x, left.y);
-      context.lineTo(right.x, right.y);
-      context.closePath();
-      context.fill();
-    }
-    context.font = '600 16px system-ui, sans-serif';
-    for (const node of layout.nodes) {
-      const rows = labelLines(node.label);
-      const top = node.y + node.height / 2 - (rows.length - 1) * 9;
-      rows.forEach((line, index) => context.fillText(line, node.x + node.width / 2, top + index * 18));
-    }
-    canvas.toBlob(resolve, type, quality);
-  });
   const confirmName = async () => {
     const dialog = nameDialog.current;
     if (!naming || !dialog?.open || dialog.dataset.closing || dialog.getAttribute('aria-busy') === 'true') return;
@@ -1008,27 +930,13 @@ export function TreeDiagram({ locale, profileId, initialQuery = '', disabled = f
     const stillOpen = () => dialog.open && dialog.isConnected && !dialog.dataset.closing;
     try {
       if (naming === 'save') await recordTree(profileId, filename, diagram);
-      else await saveExport(filename, format, stillOpen);
+      else await saveTreeExport(layout, filename, format, stillOpen);
       if (!stillOpen()) return;
       closeModal(dialog, () => { setNaming(undefined); setNotice(naming === 'save' ? t.saved : ''); setProblem(''); (naming === 'export' ? exportButton : saveButton).current?.focus(); });
     } catch {
       if (stillOpen()) setExportError(naming === 'save' ? historyCopy[locale].saveFailed : t.exportFailed);
     } finally { dialog.removeAttribute('aria-busy'); }
   };
-  async function saveExport(filename: string, selectedFormat: ExportFormat, stillOpen: () => boolean) {
-    const extension = exportExtension[selectedFormat];
-    if (selectedFormat === 'svg') { saveFile(new Blob([treeSvg(layout, themeColors())], { type: 'image/svg+xml' }), `${filename}.${extension}`); return; }
-    if (selectedFormat === 'pdf') {
-      saveFile(new Blob([treePdf(layout, layout.nodes.map(node => labelBitmap(node.label)), layout.edges.map(edge => edge.label ? labelBitmap(edge.label) : null))], { type: 'application/pdf' }), `${filename}.${extension}`);
-      return;
-    }
-    const type = selectedFormat === 'jpeg' ? 'image/jpeg' : selectedFormat === 'webp' ? 'image/webp' : 'image/png';
-    const blob = await rasterBlob(selectedFormat === 'jpeg' ? '#fff' : undefined, type, selectedFormat === 'jpeg' ? 0.92 : undefined);
-    if (!stillOpen()) return;
-    if (blob?.type !== type) throw new Error('TREE_EXPORT');
-    saveFile(blob, `${filename}.${extension}`);
-  }
-
   const showGeneratedReference = generated && !blankNow;
   const incompleteDerivation = showGeneratedReference && form === 'ccg' && diagram.nodes.some(node => node.label === '?');
   const canvasStyle = frame.measured
@@ -1078,6 +986,13 @@ export function TreeDiagram({ locale, profileId, initialQuery = '', disabled = f
     }
     if (disabled || naming || target.closest('[role="listbox"]')) return;
     const typing = target.isContentEditable || !!target.closest('input, textarea, select, [role="textbox"]');
+    if (event.key === 'Escape' && !isImeKey(event.nativeEvent) && drawRequest.current
+      && (target === sourceRef.current || target.closest('.tree-cancel-draw'))) {
+      event.preventDefault();
+      edited();
+      sourceRef.current?.focus({ preventScroll: true });
+      return;
+    }
     if ((event.metaKey || event.ctrlKey) && !event.altKey && /^[zy]$/i.test(event.key)) {
       if (typing && target !== labelRef.current && !target.classList.contains('tree-node-edit')) return;
       event.preventDefault();
@@ -1161,10 +1076,10 @@ export function TreeDiagram({ locale, profileId, initialQuery = '', disabled = f
     </div>
     <div className="tree-scroll" dir="ltr" ref={scrollRef} data-sideways={sideways ? '' : undefined} tabIndex={0} role="group" aria-label={t.zoom.group} onPointerDown={startGesture} onPointerMove={moveGesture} onPointerUp={endGesture} onPointerCancel={endGesture} onKeyDown={onBoardKeyDown}>
       <div className="tree-canvas" data-awaiting-fit={!frame.measured ? '' : undefined} style={canvasStyle}>
-        <div className="tree-board" data-movement={movementMode ? '' : undefined} dir="ltr" role="tree" aria-label={t.title} style={{ width: layout.width, height: layout.height, transform: frame.measured ? `scale(${scale})` : undefined }}>
+        <div className="tree-board" data-movement={movementMode ? '' : undefined} dir="ltr" role="tree" aria-label={t.title} aria-busy={drawing || undefined} style={{ width: layout.width, height: layout.height, transform: frame.measured ? `scale(${scale})` : undefined }}>
       <svg aria-hidden="true" width={layout.width} height={layout.height} viewBox={`0 0 ${layout.width} ${layout.height}`}>{layout.edges.map((edge, index) => edge.bend ? <path key={index} d={`M ${edge.x1} ${edge.y1} Q ${(edge.x1 + edge.x2) / 2} ${Math.min(edge.y1, edge.y2) - edge.bend} ${edge.x2} ${edge.y2}`} /> : <line key={index} x1={edge.x1} y1={edge.y1} x2={edge.x2} y2={edge.y2} />)}{layout.edges.map((edge, index) => edge.arrow ? <path key={`arrow-${index}`} className="tree-arrow" d={treeArrowPath(edge)} /> : null)}{layout.edges.map((edge, index) => edge.label ? <text key={`rel-${index}`} className="tree-edge-label" {...treeEdgeLabelPoint(edge)}>{edge.label}</text> : null)}</svg>
       {layout.nodes.map(node => editingId === node.id
-        ? <SingleLineField key={node.id} className="tree-node tree-node-edit" dir="auto" aria-label={editOrigin.current || node.label} maxLength={200} value={draft} disabled={disabled} style={{ left: node.x, top: node.y, width: Math.max(node.width, 44), height: node.height, paddingBlock: `calc((${node.height}px - 2px - 1lh) / 2)` }} autoFocus onFocus={event => { event.currentTarget.select(); noteSymbolField(event.currentTarget); }} onChange={event => changeLabel(event.target.value)} onBlur={event => { noteSymbolField(event.currentTarget); const toSymbols = event.relatedTarget instanceof Element && !!event.relatedTarget.closest('.tree-symbols'); if (toSymbols) return; finishEdit(); }} onKeyDown={event => { if (event.key === 'Enter') { event.preventDefault(); returnToNode.current = true; event.currentTarget.blur(); } if (event.key === 'Escape') { event.preventDefault(); cancelNodeEdit(); } }}/>
+        ? <SingleLineField key={node.id} className="tree-node tree-node-edit" dir="auto" aria-label={editOrigin.current || node.label} maxLength={maxLabel} value={draft} disabled={disabled} style={{ left: node.x, top: node.y, width: Math.max(node.width, 44), height: node.height, paddingBlock: `calc((${node.height}px - 2px - 1lh) / 2)` }} autoFocus onFocus={event => { event.currentTarget.select(); noteSymbolField(event.currentTarget); }} onChange={event => changeLabel(event.target.value)} onBlur={event => { noteSymbolField(event.currentTarget); const toSymbols = event.relatedTarget instanceof Element && !!event.relatedTarget.closest('.tree-symbols'); if (toSymbols) return; finishEdit(); }} onKeyDown={event => { if (event.key === 'Enter') { event.preventDefault(); returnToNode.current = true; event.currentTarget.blur(); } if (event.key === 'Escape') { event.preventDefault(); cancelNodeEdit(); } }}/>
         : <button key={node.id} type="button" className={`tree-node${draggingId === node.id ? ' tree-node-dragging' : ''}${dropId === node.id ? ' tree-node-drop' : ''}`} role="treeitem" aria-selected={node.id === selectedId} aria-label={labelLines(node.label).join(' ')} dir="auto" data-tree-node={node.id} draggable={!disabled && !movementMode && node.id !== diagram.root} disabled={disabled} style={{ left: node.x, top: node.y, width: node.width, height: node.height }} onClick={event => { if (suppressMoveClick.current) { suppressMoveClick.current = false; return; } if (movementMode && event.detail === 0 && selectedId !== diagram.root && selectedId !== node.id) moveTo(selectedId, node.id); else setSelected(node.id); }} onKeyDown={event => {
           if (isImeKey(event.nativeEvent)) return;
           if (event.key === 'ContextMenu' || (event.shiftKey && event.key === 'F10')) {
@@ -1188,8 +1103,9 @@ export function TreeDiagram({ locale, profileId, initialQuery = '', disabled = f
       const next = event.relatedTarget;
       if (editingId && !event.currentTarget.contains(next) && !(next instanceof Element && next.matches('.tree-node-edit'))) finishEdit();
     }}>{treeSymbols.map(([name, glyph]) => <button key={name} type="button" dir="ltr" disabled={disabled} aria-label={t.symbol[name]} onPointerDown={event => event.preventDefault()} onClick={() => insertSymbol(glyph)}>{glyph}</button>)}</div>
-    <label className="reference-search tree-source"><span className="tree-source-head">{t.source}{showGeneratedReference && <small id="tree-generated-reference" className="tree-generated-note">{t.generatedReference}{incompleteDerivation && <> <span id="tree-generated-note">{t.incomplete}</span></>}</small>}</span><textarea autoComplete="off" id="tree-source" dir="ltr" aria-label={t.source} aria-describedby={showGeneratedReference ? "tree-generated-reference" : undefined} ref={sourceRef} rows={1} value={source} maxLength={200_000} disabled={disabled} onFocus={event => noteSymbolField(event.currentTarget)} onBlur={event => noteSymbolField(event.currentTarget)} onChange={event => { edited(true); setSource(event.target.value); }} onKeyDown={event => { if (event.key === 'Enter' && !event.shiftKey && !isImeKey(event.nativeEvent)) { event.preventDefault(); draw(event.currentTarget.value); } }}/></label>
-    <label className="tree-field" htmlFor="tree-label">{t.label}<SingleLineField id="tree-label" dir="auto" ref={labelRef} value={draft} maxLength={200} disabled={disabled} onFocus={event => noteSymbolField(event.currentTarget)} onChange={event => changeLabel(event.target.value)} onBlur={event => { noteSymbolField(event.currentTarget); const toSymbols = event.relatedTarget instanceof Element && !!event.relatedTarget.closest('.tree-symbols'); if (!toSymbols) { labelUndo.current = undefined; setDraft(diagram.nodes.find(node => node.id === selectedId)?.label ?? draft); } }}/></label>
+    <label className="reference-search tree-source"><span className="tree-source-head">{t.source}{showGeneratedReference && <small id="tree-generated-reference" className="tree-generated-note">{t.generatedReference}{incompleteDerivation && <> <span id="tree-generated-note">{t.incomplete}</span></>}</small>}</span><textarea autoComplete="off" id="tree-source" dir="ltr" aria-label={t.source} aria-describedby={showGeneratedReference ? "tree-generated-reference" : undefined} ref={sourceRef} rows={1} value={source} maxLength={maxTreeSourceLength} disabled={disabled} onFocus={event => noteSymbolField(event.currentTarget)} onBlur={event => noteSymbolField(event.currentTarget)} onChange={event => { edited(true); setSource(event.target.value); }} onKeyDown={event => { if (event.key === 'Enter' && !event.shiftKey && !isImeKey(event.nativeEvent)) { event.preventDefault(); draw(event.currentTarget.value); } }}/></label>
+    {drawing && <button className="button tree-cancel-draw" type="button" aria-keyshortcuts="Escape" onClick={() => { edited(); sourceRef.current?.focus({ preventScroll: true }); }}>{backupLabels[locale].cancel}</button>}
+    <label className="tree-field" htmlFor="tree-label">{t.label}<SingleLineField id="tree-label" dir="auto" ref={labelRef} value={draft} maxLength={maxLabel} disabled={disabled} onFocus={event => noteSymbolField(event.currentTarget)} onChange={event => changeLabel(event.target.value)} onBlur={event => { noteSymbolField(event.currentTarget); const toSymbols = event.relatedTarget instanceof Element && !!event.relatedTarget.closest('.tree-symbols'); if (!toSymbols) { labelUndo.current = undefined; setDraft(diagram.nodes.find(node => node.id === selectedId)?.label ?? draft); } }}/></label>
     <div className="tree-actions tree-save-actions">
       <button className="button" type="button" disabled={disabled} onClick={() => void copyTree()}>{t.copy}</button>
       <button className="button" type="button" ref={saveButton} disabled={disabled} onClick={() => openName('save')}>{t.save}</button>

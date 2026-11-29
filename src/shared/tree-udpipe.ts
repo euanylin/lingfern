@@ -129,7 +129,8 @@ function refineAdjunct(rows: ModelDependencyRow[], row: ModelDependencyRow, head
   if (row.role === 'xcomp' && row.pos === 'VERB' && marker('to', 'mark') && rows[row.index - 2]?.lemma === 'to') {
     // Intransitive phone calls can introduce a purpose clause. An overt
     // addressee still licenses the object-control analysis.
-    const activity = /^(?:train|travel|hurry|practice|practise|campaign|compete)$/u.test(head.lemma)
+    const trainingPurpose = head.lemma === 'train' && !children[head.index].some(child => child.role === 'obj' && child.index < row.index);
+    const activity = trainingPurpose || /^(?:travel|hurry|practice|practise|campaign|compete)$/u.test(head.lemma)
       || head.lemma === 'work' && children[head.index].some(child => child.role === 'mark' && child.lemma === 'to');
     if (isIntransitiveCall(head, children) || activity) row.role = 'advcl';
   }

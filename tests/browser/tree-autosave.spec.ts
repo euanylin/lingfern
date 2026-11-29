@@ -1,5 +1,33 @@
 import { expect, test } from '@playwright/test';
 
+test('opens an oversized named snapshot and keeps edits recoverable in the draft', async ({ page }) => {
+  await page.goto('/library/trees');
+  const source = page.locator('#tree-source');
+  await expect(source).toBeEnabled();
+  await page.evaluate(async () => {
+    const dbPath = '/src/data/db.ts', historyPath = '/src/data/lookupHistory.ts';
+    const { profiles } = await import(dbPath);
+    const profile = await profiles.toCollection().first();
+    const { recordTree } = await import(historyPath);
+    const leaves = Array.from({ length: 1070 }, (_, index) => ({ id: 'n' + index, label: 'x'.repeat(190), children: [] }));
+    await recordTree(profile.id, 'Wide tree', { root: 's', nodes: [{ id: 's', label: 'SavedWide', children: leaves.map(node => node.id) }, ...leaves] });
+  });
+  await page.goto('/library/trees?q=Wide%20tree');
+  await expect(page.locator('#tree-label')).toHaveValue('SavedWide');
+  await expect(source).toHaveValue('');
+  await page.locator('#tree-label').fill('EditedWide');
+  await expect.poll(() => page.evaluate(async () => {
+    const dbPath = '/src/data/db.ts', draftPath = '/src/data/treeDraft.ts';
+    const { profiles } = await import(dbPath);
+    const { readTreeDraft } = await import(draftPath);
+    const profile = await profiles.toCollection().first();
+    const saved = await readTreeDraft(profile.id);
+    return saved?.diagram.nodes[0]?.label;
+  })).toBe('EditedWide');
+  await page.goto('/library/trees');
+  await expect(page.locator('#tree-label')).toHaveValue('EditedWide');
+});
+
 test('restores automatic drafts, keeps named saves separate and reopens cleared boards on the example', async ({ page }) => {
   await page.goto('/library/trees');
   const source = page.locator('#tree-source');

@@ -1,10 +1,10 @@
 // Bounded chart parser using Penn Treebank II bracket conventions.
 // https://languagelog.ldc.upenn.edu/myl/PennTreebank1995.pdf
-import { contentHeadIndex, headIndex, isFiniteVerbPhrase, isNominalList, passiveParticiple, selectsFiniteClause, takesRecipientClause, type RawNode } from './tree-forms';
+import { asAsideBody, bareComplementVerbs, commaDelimitedAdjunct, contentHeadIndex, degreeAdverbs, discourseAdverb, headIndex, invertedReportingQuestion, isExceptivePhrase, isFiniteVerbPhrase, isImperativeVerbPhrase, isNominalList, isReportingVerb, passiveParticiple, reportingPredicate, selectsFiniteClause, takesRecipientClause, type RawNode } from './tree-forms';
 import { artifactNouns, downParticleVerbs, fallbackLemmas, fallbackAdjectives, fallbackAdverbs, fallbackNouns, fallbackPos, fallbackVerbs, fallbackVerbReadings, objectInfinitiveVerbs } from './tree-lexicon';
-import { isTraceLabel, labelIndex, subscript, withIndex } from './tree-movement';
+import { isTraceLabel, labelIndex, subscript, withIndex, withoutIndex } from './tree-movement';
 import { lemmaCandidates, type PosLookup, type WordNetPos } from './wordnet-pos';
-import { describesMotion, isReportingVerb, selectChartTree, selectsInfinitive, takesDownParticle, type CandidatePreference, type ChartCandidate } from './tree-ranking';
+import { describesMotion, propositionalNoun, selectChartTree, selectsInfinitive, takesDownParticle, type CandidatePreference, type ChartCandidate } from './tree-ranking';
 import { auxiliaryKey } from './tree-auxiliary';
 import { calendarDateHead, calendarMonth } from './tree-dates';
 
@@ -28,7 +28,7 @@ const compoundPrepositions = [
   'ahead of', 'out of', 'in between', 'as for', 'rather than', 'such as', 'as well as',
   'as soon as', 'as long as', 'as far as', 'as if', 'as though', 'even though', 'even if', 'so that', 'in case',
   'in order not to', 'provided that', 'providing that', 'in order that', 'now that', 'in order to', 'if only', 'so as to',
-  'about to', 'going to', 'supposed to', 'due to be', 'set to',
+  'about to', 'supposed to', 'due to be', 'set to',
 ];
 const compoundDeterminers = ['a lot of', 'lots of', 'plenty of', 'a great deal of', 'a large number of', 'a couple of', 'a few', 'a little', 'not only', 'a bit of'];
 const compoundPronouns = ['each other', 'one another'];
@@ -39,8 +39,9 @@ const compoundAdverbs = ['no longer', 'no sooner', 'at least', 'at most', 'kind 
   'by far', 'than ever', 'than usual', 'than expected', 'for example', 'for instance', 'in fact', 'in general', 'in particular', 'for one thing',
   'above all', 'by the way', 'by contrast', 'in contrast', 'even so', 'in that case', 'after all', 'as a result', 'in addition', 'what is more',
   'that is to say', 'in other words', 'or rather', 'or so', 'if you like', 'or something', 'and things like that', 'on the one hand', 'on the other hand',
-  'as far as I know', 'as previously mentioned', 'if you ask me', 'mind you', 'you know', 'I mean', 'as it were', 'as such'];
-const compoundVerbs = ["let's", 'let us'];
+  'as far as I know', 'as previously mentioned', 'if you ask me', 'mind you', 'as it were', 'as such'];
+const compoundVerbs = ["let's"];
+const discourseStrings = new Set(['mind you', 'if you ask me']);
 const compoundConjunctions = ['but also'];
 const compoundPhrases = [...compoundPrepositions, ...compoundDeterminers, ...compoundPronouns, ...compoundMeasures, ...compoundModals, ...compoundAdverbs, ...compoundVerbs, ...compoundConjunctions]
   .sort((left, right) => right.length - left.length);
@@ -94,7 +95,7 @@ const beWords = new Set(['be', 'am', 'is', 'are', 'was', 'were', 'been', 'being'
 const haveWords = new Set(['have', 'has', 'had', "'s", "'d"]);
 const modalWords = new Set(['will', 'would', 'can', 'could', 'may', 'might', 'shall', 'should', 'must']);
 const determinerWords = new Set('the a an this that these those some any no every each another either neither such all both half my your his her its our their'.split(' '));
-const deicticAdverbs = new Set('tomorrow today yesterday tonight now then here later soon again already still always never often sometimes usually recently lately abroad'.split(' '));
+const deicticAdverbs = new Set('tomorrow today yesterday tonight now then here later soon again already still always never often sometimes usually recently lately abroad nearby'.split(' '));
 const timeNouns = new Set('day days week weeks month months year years morning afternoon evening night nights hour minute moment weekend spring summer autumn winter'.split(' '));
 const timeModifiers = new Set(['last', 'next', 'every', 'each', 'all', 'this']);
 const modifierAdverbs = new Set(['very', 'so', 'too', 'quite', 'rather', 'extremely', 'fairly', 'absolutely', 'completely', 'really', 'almost', 'more', 'less', 'most', 'least', 'as', 'how', 'enough', 'still', 'just', 'even', 'only', 'hardly', 'nearly', 'pretty', 'somewhat', 'slightly', 'highly', 'deeply', 'totally', 'entirely', 'unusually', 'surprisingly', 'remarkably']);
@@ -114,7 +115,20 @@ const noPluralVerb = /(?:ss|us|is|ous|as)$/u;
 const isPlural = (key: string) => key !== 'news' && (irregularPlurals.has(key)
   || (/[^su]s$/u.test(key) && !noPluralVerb.test(key))
   || /^[a-z]{3,}s-/u.test(key));
-const nounNumber = (key: string) => isPlural(key) ? 'NNS' : 'NN';
+const invariantNouns = new Set('sheep deer fish series species aircraft means crossroads offspring salmon trout'.split(' '));
+const singularDeterminer = /^(?:one|1|a|an|this|that|each|every)$/u;
+const nounNumber = (key: string, determiner?: string) =>
+  invariantNouns.has(key) && determiner && singularDeterminer.test(determiner) ? 'NN' : isPlural(key) ? 'NNS' : 'NN';
+
+function hasDegreeLemma(key: string, suffix: 'er' | 'est') {
+  return fallbackLemmas(key, 'adjective').some(base => {
+    if (!fallbackPos(base)?.some(([part]) => part === 'adjective')) return false;
+    // A short stressed vowel before a final consonant doubles that consonant.
+    if (/^[^aeiou]*[aeiou][bdgklmnprstz]$/u.test(base)) return key === base + base.at(-1) + suffix;
+    return key === base + suffix || base.endsWith('e') && key === base + suffix.slice(1)
+      || base.endsWith('y') && key === base.slice(0, -1) + 'i' + suffix;
+  });
+}
 
 type Candidate = { tag: Tag; cost: number };
 
@@ -169,7 +183,7 @@ function contentTags(word: string, index: number, previous: string | undefined, 
   if (number || /^[+-]?(?:\d+(?:[.,]\d+)?|\d{1,3}(?:,\d{3})+(?:\.\d+)?)$/u.test(word)) add('CD', 0.05);
   if (deicticAdverbs.has(key)) add('RB', 0.12);
   if (!parts.length) {
-    if (nounish) add(nounNumber(key), 0.7);
+    if (nounish) add(nounNumber(key, previous), 0.7);
     if (adjish) add('JJ', 0.7);
     if (advish) add('RB', 0.6);
     if (verbWord) add(irregularPast.includes(key) || /ed$/.test(key) ? 'VBD' : /[^su]s$/.test(key) ? 'VBZ' : 'VB', 0.7);
@@ -197,15 +211,16 @@ function contentTags(word: string, index: number, previous: string | undefined, 
       // A surface -ed form with a verb reading is not a nominal modifier.
       const verbal = has('verb') && (/(?:ed|en)$/u.test(key) || irregularPast.includes(key)) ? 1.2 : 0;
       const nounCost = cost + verbal;
-      if (isPlural(key)) add('NNS', nounCost);
+      if (nounNumber(key, previous) === 'NNS') add('NNS', nounCost);
       else add(capital ? 'NNP' : 'NN', nounCost);
+      if (invariantNouns.has(key) && !afterDeterminer) add('NN', nounCost + 0.3);
       if (capital) add('NN', cost + 0.6);
     } else if (part === 'verb') {
       // The inflection forms above already cover the surface verb; keep a base form as well.
       if (!/(?:ed|s)$/u.test(key) && !progressiveForm(key) && !participleOnly) add('VB', cost + 0.2);
     } else if (part === 'adjective') {
-      if (/est$/.test(key) || ['best', 'worst', 'most', 'least'].includes(key)) add('JJS', cost);
-      else if (/er$/.test(key) || ['better', 'worse', 'further', 'farther', 'more', 'less', 'elder'].includes(key)) add('JJR', cost);
+      if (key.endsWith('est') && hasDegreeLemma(key, 'est') || ['best', 'worst', 'most', 'least'].includes(key)) add('JJS', cost);
+      else if (key.endsWith('er') && hasDegreeLemma(key, 'er') || ['better', 'worse', 'further', 'farther', 'more', 'less', 'elder'].includes(key)) add('JJR', cost);
       else add('JJ', cost);
       // A participle with an adjective reading is that adjective: "very interesting", "tired".
       // After be the progressive reading leads, so the adjective reading is not added there.
@@ -288,7 +303,11 @@ function contentTags(word: string, index: number, previous: string | undefined, 
   // Do-support always leaves the verb bare, even when the subject sits between them:
   // "did you see", "he does not go".
   const doSupport = (previous !== undefined && doWords.has(previous.toLowerCase())) || (before !== undefined && doWords.has(before.toLowerCase()));
-  if (doSupport) { for (const item of out) if (/^VB/.test(item.tag)) item.cost += 0.7; out.push({ tag: 'VB', cost: 0.08 }); }
+  if (doSupport && verbWord && !progressiveForm(key)
+    && (sameFormVerbs.has(key) || !irregularPast.includes(key) && !/ed$/u.test(key))) {
+    for (const item of out) if (/^VB/.test(item.tag)) item.cost += 0.7;
+    add('VB', 0.08);
+  }
   // A wh-pronoun opens its clause, so the next word is that clause's verb: "who lives in Paris".
   if (previousTag !== undefined && ['WP', 'WDT'].includes(previousTag) && verbWord) {
     if (/ed$/.test(key) || irregularPast.includes(key)) add('VBD', 0.12);
@@ -312,6 +331,7 @@ function contentTags(word: string, index: number, previous: string | undefined, 
     if (!participleOnly) for (const item of out) if (item.tag === 'VBN' || item.tag === 'VBG') item.cost += 0.7;
     if (/ed$/.test(key) || irregularPast.includes(key)) add('VBD', 0.14);
     else if (participleOnly) { /* no finite base form exists for this word */ }
+    else if (progressiveForm(key)) add('VBG', 0.18);
     else if (/[^su]s$/.test(key) && !noPluralVerb.test(key)) add('VBZ', 0.14);
     else {
       // A nominal subject takes a finite present form, so a bare base reading is demoted:
@@ -338,7 +358,7 @@ function contentTags(word: string, index: number, previous: string | undefined, 
     // A word between a determiner and a noun is that noun's modifier: "the red coat".
     const beforeNoun = nextNominal || (nextTag !== undefined && ['NN', 'NNS', 'NNP', 'NNPS', 'JJ', 'CD'].includes(nextTag));
     if (adjish) add('JJ', nounish ? (beforeNoun ? 0.1 : 0.24) : 0.2);
-    if (nounish) add(nounNumber(key), beforeNoun && adjish ? 0.4 : 0.18);
+    if (nounish) add(nounNumber(key, previous), beforeNoun && adjish ? 0.4 : 0.18);
     else if (!key.includes('-') && (progressiveForm(key) && !beforeNoun || beforeNoun && verbWord && !progressiveForm(key) && !adjish && !advish)) add('NN', 1.1);
   }
   if (afterAdjective && nounish) {
@@ -350,7 +370,7 @@ function contentTags(word: string, index: number, previous: string | undefined, 
     else if (!finiteShapeAfterAdjective) add(nounNumber(key), 0.18);
   }
   if (previousTag === 'RB' && adjish) add('JJ', 0.45);
-  const degreeBefore = previous !== undefined && degreeWords.includes(previous.toLocaleLowerCase('en'));
+  const degreeBefore = previous !== undefined && degreeAdverbs.includes(previous.toLocaleLowerCase('en'));
   if (degreeBefore && participleShape) { add('JJ', 0.4); for (const item of out) if (/^VB/.test(item.tag)) item.cost += 0.8; }
   if (previous !== undefined && /^(?:just|already|never|often|always|still)$/u.test(previous.toLocaleLowerCase('en')) && participleShape) {
     add('VBN', 0.12);
@@ -394,7 +414,7 @@ function contentTags(word: string, index: number, previous: string | undefined, 
 const ambiguousFunctionWords = new Set(['her', 'please', 'near', 'close', 'so', 'that', 'as', 'since', 'while', 'before', 'after', 'until', 'when', 'where', 'why', 'how', 'what', 'which', 'who', 'whose', 'if', 'whether', 'for', 'to', 'like', 'than', 'but', 'yet', 'still', 'even', 'only', 'just', 'not', 'no', 'all', 'both', 'either', 'neither', 'some', 'any', 'many', 'much', 'more', 'most', 'few', 'little', 'half', 'one', 'this', 'these', 'those', 'such', 'another', 'other']);
 
 // These lexical frames distinguish stranded prepositions from separable particles.
-const strandedFrames: Record<string, readonly string[]> = { after: ['look'], in: ['sleep', 'slept'] };
+const strandedFrames: Record<string, readonly string[]> = { after: ['look'], at: ['look', 'stare', 'glance'], in: ['sleep', 'slept'] };
 const inParticles = new Set(['hand', 'turn']);
 function selectsStranded(word: string, preposition: string) {
   return Object.hasOwn(strandedFrames, preposition) && [word, ...lemmaCandidates(word, undefined, 'verb')].some(lemma => strandedFrames[preposition].includes(lemma));
@@ -403,10 +423,21 @@ function selectsStranded(word: string, preposition: string) {
 // Closed-class words, numbers and auxiliaries win outright; the rest are ranked by contentTags.
 function tagCandidates(word: string, index: number, next: string | undefined, nextTag: Tag | undefined, previous: string | undefined, previousTag: Tag | undefined, before: string | undefined, after?: string, pos?: PosLookup): Candidate[] {
   const key = auxiliaryKey(word, next !== undefined && auxiliaryKey(next) === "n't");
+  if (previous && invariantNouns.has(key)) {
+    const context = auxiliaryKey(previous);
+    if (singularDeterminer.test(context) && context !== 'that' && context !== 'this') return [{ tag: 'NN', cost: 0.1 }];
+    if (numberWords.has(context) || /^\d+$/u.test(context) || /^(?:these|those|both|many|several|few)$/u.test(context)) {
+      return [{ tag: 'NNS', cost: 0.1 }];
+    }
+  }
   if (key === 's' && /^it$/iu.test(previous ?? '') && nominalDeterminer.test(next ?? '')) return [{ tag: 'VBZ', cost: 0.04 }];
   if (titleAbbreviation.test(word) || /^[A-Z]\.$/u.test(word)) return [{ tag: 'NNP', cost: 0.05 }];
   const out: Candidate[] = [];
   for (const [tag, words] of closed) if (words.includes(key)) out.push({ tag, cost: 0.05 });
+  if ((!previous && next === ',' || previous === ',') && discourseAdverb.test(key)
+    || previous === ',' && next === ',' && key === 'perhaps') {
+    return [{ tag: 'RB', cost: 0.05 }];
+  }
   if (/^(?:hell|heck)$/u.test(key) && /^(?:yes|no)$/iu.test(next ?? '')) out.push({ tag: 'UH', cost: 0.04 });
   if (previous && selectsStranded(previous.toLowerCase(), key)) return [{ tag: 'IN', cost: 0.02 }];
   if (key === 'down' && before && /^(?:me|you|him|her|it|us|them)$/iu.test(previous ?? '')
@@ -526,6 +557,9 @@ function tagCandidates(word: string, index: number, next: string | undefined, ne
   const lexical = pos?.(word) ?? [];
   const nextNominal = next !== undefined && (nouns.has(next.toLowerCase()) || (pos?.(next)?.some(([part]) => part === 'noun') ?? false));
   out.push(...contentTags(word, index, previous, previousTag, next, nextTag, nextNominal, before, lexical, numeric, before !== undefined && (pos?.(before) ?? []).some(([part]) => part === 'verb')));
+  if (nextNominal && /^(?:at|by|for|from|in|of|on|to|with)$/u.test(key) && out.some(({ tag }) => tag === 'IN')) {
+    for (const candidate of out) if (/^NN/u.test(candidate.tag)) candidate.cost += 2;
+  }
   if (!out.length) out.push(...guessTag(word, index, previous, next));
   // Capitalised tokens are proper nouns unless a closed-class word already matched.
   if (index === 0 && /^\p{Lu}\p{Ll}/u.test(word) && !lexical.length && !out.some(choice => choice.cost <= 0.1)) out.push({ tag: 'NNP', cost: 0.42 });
@@ -597,6 +631,8 @@ function mergePhrases(tokens: string[], dependencyWords: boolean) {
     for (const phrase of compoundPhrases) {
       if (dependencyWords && !fixedDependencyMarkers.has(phrase)) continue;
       const parts = phrase.split(' ');
+      if (discourseStrings.has(phrase) && !/[,;:!?]$/u.test(rest[parts.length - 1] ?? '')
+        && !/^[,;:!?]$/u.test(rest[parts.length] ?? '')) continue;
       if (parts.every((part, offset) => part === (offset === parts.length - 1 ? rest[offset]?.replace(/[.,;:!?]+$/u, '') : rest[offset]))) {
         length = parts.length;
         break;
@@ -614,7 +650,7 @@ function mergePhrases(tokens: string[], dependencyWords: boolean) {
 
 function tokenize(input: string, dependencyWords = false) {
   const separated = input.split(/\s+/u).flatMap(token => /^[:;=8][-^']?[()]$/u.test(token) ? [token]
-    : token.replace(/(—|--+|(?<=[\p{L}"”])\.{3,}(?=\p{L})|[()"“”‘])/gu, ' $& ').replace(/’(?=[\s.,;:!?)]|$)/gu, ' ’ ').split(/\s+/u));
+    : token.replace(/(—|--+|(?<=[\p{L}"”])\.{3,}(?=\p{L})|\.{3,}(?=,)|[()"“”‘])/gu, ' $& ').replace(/’(?=[\s.,;:!?)]|$)/gu, ' ’ ').split(/\s+/u));
   const raw = mergePhrases(separated.filter(Boolean), dependencyWords);
   const splitClitic = (token: string): string[] => {
     if (fixedPhrases.has(token.toLocaleLowerCase('en'))) return [token];
@@ -644,7 +680,6 @@ function tokenize(input: string, dependencyWords = false) {
 
 // The only verbs that take a bare verb complement: causative and perception verbs. This is a
 // closed grammatical class, not a list of examples — every other verb takes "to" or "-ing".
-const bareComplementVerbs = ['let', 'lets', 'let us', "let's", 'lets us', 'make', 'makes', 'made', 'help', 'helps', 'helped', 'have', 'has', 'had', 'get', 'gets', 'got', 'watch', 'watches', 'watched', 'hear', 'hears', 'heard', 'see', 'sees', 'saw', 'seen', 'feel', 'feels', 'felt', 'notice', 'notices', 'noticed', 'observe', 'observes', 'observed'];
 
 // Prepositions that can stand without an object. Subordinators such as "that" and "because" cannot.
 const strandablePrepositions = ['of', 'in', 'on', 'at', 'for', 'with', 'from', 'by', 'about', 'over', 'under', 'into', 'onto', 'through', 'during', 'against', 'among', 'around', 'across', 'behind', 'below', 'above', 'toward', 'towards', 'upon', 'via', 'per', 'despite', 'throughout', 'past', 'beneath', 'underneath', 'alongside', 'beyond', 'besides', 'outside', 'inside', 'opposite', 'amid', 'amidst', 'atop', 'plus', 'minus', 'to', 'off', 'near', 'like', 'without', 'within', 'between', 'after', 'before', 'since', 'until'];
@@ -652,7 +687,6 @@ const approximators = ['about', 'around', 'approximately', 'roughly', 'nearly', 
 const quantifierWords = [...['a few', 'a little', 'a lot of', 'lots of', 'plenty of', 'a couple of', 'a great deal of', 'a large number of', 'a bit of'],'all', 'both', 'each', 'either', 'neither', 'some', 'any', 'no', 'none', 'many', 'much', 'more', 'most', 'less', 'few', 'fewer', 'little', 'several', 'enough', 'half', 'rest', 'one', 'part', 'lot', 'lots', 'plenty', 'number', 'amount', 'majority', 'minority', 'couple'];
 const auxiliaryVerbs = ['be', 'am', 'is', 'are', 'was', 'were', 'been', 'being', 'have', 'has', 'had', 'do', 'does', 'did', 'will', 'would', 'can', 'could', 'may', 'might', 'shall', 'should', 'must', "'s", "'d"];
 const semiModals = ['about to', 'going to', 'supposed to', 'due to be', 'set to', 'able to', 'unable to', 'bound to', 'meant to', 'free to', 'likely to'];
-const degreeWords = ['very', 'so', 'too', 'quite', 'rather', 'extremely', 'fairly', 'absolutely', 'completely', 'really', 'almost'];
 const operatorWords = ['do', 'does', 'did', 'have', 'has', 'had', 'am', 'is', 'are', 'was', 'were', 'will', 'would', 'can', 'could', 'may', 'might', 'shall', 'should', 'must', "'s", "'d"];
 
 type Rule = { parent: string; left: string; right: string; weight: number; chain?: 'left' | 'right'; leftWords?: string[]; rightWords?: string[]; headWords?: string[]; rightHeadWords?: string[]; leftStarts?: string[]; rightStarts?: string[]; leftHas?: string[]; leftLacks?: string[]; leftNoStart?: string[]; rightNoFronted?: boolean; needsObject?: boolean; rightNotNominative?: boolean; needsPronounObject?: boolean };
@@ -1069,14 +1103,27 @@ function independentPredicate(clause: RawNode | undefined) {
   return first.children.find(part => /^(?:VBD|VBP|VBZ|MD)$/u.test(part.label));
 }
 
+function quotedCommand(span: ReadonlyMap<string, Cell>): Cell | undefined {
+  const clause = span.get('S');
+  const parts = clause?.node.children;
+  // Headlines can keep a base verb with an overt subject ("Pair prank ...").
+  if (parts?.some((part, index) => part.label === 'NP' && parts[index + 1]?.label === 'VP')) return;
+  if (parts?.slice(0, -1).every(part => part.label === 'ADVP') && isImperativeVerbPhrase(parts.at(-1))) return clause;
+  const predicate = span.get('VP');
+  if (predicate && isImperativeVerbPhrase(predicate.node)) {
+    return { cost: predicate.cost, node: { label: 'S', children: [predicate.node] } };
+  }
+}
+
 function objectInfinitive(verb: string, clause: RawNode): boolean {
   const [object, predicate] = clause.children;
-  if (clause.children.length !== 2 || object?.label !== 'NP' || object.children.length !== 1
-    || object.children[0].label !== 'PRP' || predicate?.label !== 'VP' || leftmostTag(predicate) !== 'TO') return false;
-  const pronoun = leftmostWord(object);
+  if (clause.children.length !== 2 || object?.label !== 'NP' || predicate?.label !== 'VP' || leftmostTag(predicate) !== 'TO') return false;
+  const head = headWord(object).label.toLowerCase();
+  const usableObject = object.children.length === 1 && object.children[0].label === 'PRP'
+    ? /^(?:me|you|him|her|us|them)$/u.test(head)
+    : /^NN(?:P?S?)$/u.test(nominalHeadTag(object)) && !infinitiveNoun.test(head) && !propositionalNoun.test(head);
   // A nominal before “to” can itself license a modifying infinitive, as in “plans to leave”.
-  return /^(?:me|you|him|her|us|them)$/u.test(pronoun)
-    && [verb, ...lemmaCandidates(verb, undefined, 'verb')].some(lemma => objectInfinitiveVerbs.has(lemma));
+  return usableObject && [verb, ...lemmaCandidates(verb, undefined, 'verb')].some(lemma => objectInfinitiveVerbs.has(lemma));
 }
 
 function relativeAttachmentPenalty(left: RawNode, right: RawNode) {
@@ -1212,7 +1259,7 @@ function parseSentenceWords(words: string[], pos?: PosLookup): RawNode {
   const root = normalizeSentence(winner.node, content);
   if (opening) root.children.unshift({ label: '``', children: [{ label: left, children: [] }] });
   if (closingQuote) root.children.push({ label: "''", children: [{ label: right!, children: [] }] });
-  return indexMovement(root);
+  return indexMovement(recoverClauseGrammar(root));
 }
 
 function parseChart(words: string[], pos: PosLookup, prefers?: CandidatePreference, intersects?: (start: number, end: number) => boolean): Cell | undefined {
@@ -1231,6 +1278,7 @@ function parseChart(words: string[], pos: PosLookup, prefers?: CandidatePreferen
   if (stack.length && interrupted === undefined) throw new Error('TREE_PARSE');
   const delimiters = new Set([...pairs].flat());
   const closingDelimiters = new Set(pairs.values());
+  const quotationSpans = [...pairs].filter(([open]) => words[open] !== '(');
   if (interrupted !== undefined) delimiters.add(interrupted);
   const rulesForLeft = new WeakMap<Map<string, Cell>, Rule[]>();
   const chart: Map<string, Cell>[][] = Array.from({ length: words.length }, () => Array.from({ length: words.length + 1 }, () => new Map<string, Cell>()));
@@ -1321,7 +1369,16 @@ function parseChart(words: string[], pos: PosLookup, prefers?: CandidatePreferen
       const omitted = words[start] !== '(' && words[start + 1] === '...' && start + 2 < quotedEnd;
       const interior = chart[start + 1][quotedEnd];
       const excerpt = omitted ? chart[start + 2][quotedEnd].get('S') : undefined;
-      const readings = excerpt && !interior.has('S') ? new Map(interior).set('S', {
+      const stop = words[start] !== '(' && chart[quotedEnd - 1][quotedEnd].get('.');
+      const question = stop && words[quotedEnd - 1].includes('?') && chart[start + 1][quotedEnd - 1].get('SBARQ');
+      const command = words[start] !== '(' && !words[quotedEnd - 1].includes('?')
+        && quotedCommand(chart[start + 1][quotedEnd - Number(Boolean(stop))]);
+      const readings = stop && question ? new Map(interior).set('S', {
+        cost: question.cost + stop.cost, node: { label: 'S', children: [question.node, stop.node] },
+      }) : command ? new Map(interior).set('S', {
+        cost: command.cost + (stop ? stop.cost : 0),
+        node: { label: 'S', children: [...command.node.children, ...(stop ? [stop.node] : [])] },
+      }) : excerpt && !interior.has('S') ? new Map(interior).set('S', {
         cost: excerpt.cost, node: { label: 'S', children: [chart[start + 1][start + 2].get('.')!.node, ...excerpt.node.children] },
       }) : interior;
       for (const [label, cell] of readings) {
@@ -1345,7 +1402,10 @@ function parseChart(words: string[], pos: PosLookup, prefers?: CandidatePreferen
     const boundary = words[start];
     if (length >= 3 && [',', '—', '--', '–'].includes(boundary) && words[end - 1] === boundary) {
       const inside = chart[start + 1][end - 1];
-      const aside = inside.get('ADVP') ?? inside.get('PP') ?? (boundary !== ',' ? inside.get('S') : undefined);
+      const asClause = inside.get('SBAR');
+      const aside = commaReducedAsClause(chart, words, pos, start + 1, end - 1)
+        ?? (asAsideBody(asClause?.node) ? asClause : undefined)
+        ?? inside.get('ADVP') ?? inside.get('PP') ?? (boundary !== ',' ? inside.get('S') : undefined);
       const mark = boundary === ',' ? ',' : ':';
       if (aside) put(start, end, 'PRN', { cost: aside.cost + 0.4, node: {
         label: 'PRN', children: [chart[start][start + 1].get(mark)!.node, aside.node, chart[end - 1][end].get(mark)!.node],
@@ -1361,12 +1421,23 @@ function parseChart(words: string[], pos: PosLookup, prefers?: CandidatePreferen
         rulesForLeft.set(leftSpan, applicable);
       }
       for (const rule of applicable) {
-        const left = leftSpan.get(rule.left), right = rightSpan.get(rule.right);
+        let left = leftSpan.get(rule.left);
+        const right = rightSpan.get(rule.right);
         if (!left || !right) continue;
+        // The completed right span can prove an aside that was too long for the nominal's span.
+        if (rule.parent === 'S' && rule.left === 'NP' && rule.right === 'VP' && words[split] === ','
+          && commaDelimitedAdjunct(right.node.children[0]) && isFiniteVerbPhrase(right.node)) {
+          left = nominalRelativeWithBareObject(chart, words, pos, start, split, true) ?? left;
+        }
+        if (rule.parent === 'PP' && rule.left === 'IN' && singleWord(left.node)?.toLowerCase() === 'that') continue;
         if (rule.parent === 'SBAR' && rule.left === 'IN' && rule.right === 'S'
           && right.node.children.length === 1 && right.node.children[0].label === 'NP') continue;
         // Reuse dictionary clause frames rather than allowing every verb to absorb a sentence.
         if (rule.parent === 'VP' && verbTags.some(tag => tag === rule.left) && rule.right === 'S' && (!selectsFiniteClause(leftmostWord(left.node)) || !finiteClause(right.node))) continue;
+        if (quotationSpans.length && rule.parent === 'VP' && rule.right === 'ADJP' && haveWords.has(leftmostWord(left.node))) {
+          const report = reportingPredicate(rightSpan.get('VP')?.node)?.verb;
+          if (report?.label === 'VBN' && leftmostWord(report) === rightmostWord(right.node)) continue;
+        }
         if (rule.parent === 'ADJP' && rule.leftHas?.includes('CC') && (left.node.children[0]?.label === 'CC' || left.node.children.at(-1)?.label === 'CC')) continue;
         if (rule.parent === 'NP' && rule.rightHeadWords?.includes('of') && !right.node.children.some(child => child.label === 'NP')) continue;
         if (rule.parent === 'S' && rule.left === 'INF' && left.node.children[0]?.label === 'NP'
@@ -1433,10 +1504,19 @@ function parseChart(words: string[], pos: PosLookup, prefers?: CandidatePreferen
         const tagPenalty = rule.parent === 'TG' && (end - split > 4
           || !/^(?:i|we|you|he|she|it|they|there)$/iu.test(words[end - 1])
           || !auxiliaryWords.test(auxiliaryKey(words[split], true))) ? 4 : 0;
-        put(start, end, rule.parent, { cost: (postpositive ? 3 : 0) + tagPenalty + left.cost + right.cost + rule.weight + prepositionPenalty(rule, left.node) + relativePenalty + nominativePenalty, node: combine(rule.parent, rule, left.node, right.node) });
+        // Prefer attaching a subject-final adverbial to the following predicate.
+        const asidePenalty = rule.parent === 'S' && rule.left === 'NP' && rule.right === 'VP'
+          && commaDelimitedAdjunct(left.node.children.at(-1)) ? 1 : 0;
+        // A fragment reading should not consume a possible matrix verb as an NP modifier.
+        const modifier = rule.parent === 'S' && rule.left === 'NP' && rule.right === 'ADVP' ? left.node.children.at(-1) : undefined;
+        const fragmentPenalty = modifier?.label === 'PP' && left.node.children[0]?.label === 'NP'
+          && pos(leftmostWord(modifier))?.some(([part]) => part === 'verb') ? 2.5 : 0;
+        put(start, end, rule.parent, { cost: (postpositive ? 3 : 0) + tagPenalty + left.cost + right.cost + rule.weight + prepositionPenalty(rule, left.node) + relativePenalty + nominativePenalty + asidePenalty + fragmentPenalty, node: combine(rule.parent, rule, left.node, right.node) });
       }
     }
     while (close(start, end)) { /* unary closure */ }
+    const nominalRelative = nominalRelativeWithBareObject(chart, words, pos, start, end);
+    if (nominalRelative) chart[start][end].set('NP', nominalRelative);
     // A possessor NP ending in the genitive clitic takes the following nominal:
     // (NP (NP John (POS 's)) (NN book)). No other NP NOM sequence is a possessive.
     if (end - start >= 3) for (let middle = start + 1; middle < end; middle++) {
@@ -1515,6 +1595,16 @@ function parseChart(words: string[], pos: PosLookup, prefers?: CandidatePreferen
           } });
           while (close(start, end)) { /* close the modified nominal */ }
         }
+        const examples = /^including$/iu.test(words[middle + 1]) && chart[middle + 1][end - Number(finalComma)].get('PP');
+        // Keep the examples with their nominal when a quotation ends at the supplement.
+        if (left && examples && quotationSpans.some(([open, close]) => start > open && end === close - Number(/^[,.!?]+$/u.test(words[close - 1])))
+          && !independentPredicate(chart[start][middle].get('S')?.node)) {
+          const comma = chart[middle][middle + 1].get(',')!.node;
+          put(start, end, 'NP', { cost: left.cost + examples.cost + 0.2, node: {
+            label: 'NP', children: [left.node, comma, examples.node, ...(finalComma ? [chart[end - 1][end].get(',')!.node] : [])],
+          } });
+          while (close(start, end)) { /* close the modified nominal */ }
+        }
         // A reduced relative can interrupt the subject before its finite predicate.
         const reduced = finalComma && chart[middle + 1][end - 1].get('VP');
         if (left && reduced && /^(?:VBN|VBG)$/u.test(leftmostTag(reduced.node))) {
@@ -1587,6 +1677,19 @@ function parseChart(words: string[], pos: PosLookup, prefers?: CandidatePreferen
   }
   // Prefer an explicit closing comma to swallowing the matrix subject into a fronted adjunct.
   const clauseStart = chart[0][1].has('CC') && /^(?:and|but|or|yet|so)$/iu.test(words[0]) && words.length > 2 ? 1 : 0;
+  // An exceptive can precede a complete clause even when its comma is omitted.
+  if (words.length >= 5 && /^other$/iu.test(words[0]) && /^than$/iu.test(words[1])) {
+    for (let split = 3; split < words.length - 1; split++) {
+      const adjunct = chart[0][split].get('ADJP');
+      if (!adjunct || !isExceptivePhrase(adjunct.node)) continue;
+      const comma = words[split] === ',' ? chart[split][split + 1].get(',') : undefined;
+      const matrix = chart[split + Number(Boolean(comma))][words.length].get('S');
+      if (!matrix || !independentPredicate(matrix.node)) continue;
+      return { cost: adjunct.cost + matrix.cost + (comma?.cost ?? 0), node: { label: 'S', children: [
+        { label: 'ADJX', children: [adjunct.node, ...(comma ? [comma.node] : [])] }, matrix.node,
+      ] } };
+    }
+  }
   for (let comma = 1; comma < words.length - 1; comma++) {
     if (words[comma] !== ',' || comma <= clauseStart) continue;
     const adjunct = chart[clauseStart][comma].get('SBAR'), matrix = chart[comma + 1][words.length].get('S');
@@ -1639,6 +1742,24 @@ function parseChart(words: string[], pos: PosLookup, prefers?: CandidatePreferen
     const stop = chart[words.length - 1][words.length].get('.')
       ?? chart[words.length - 1][words.length].get(':');
     const end = stop ? words.length - 1 : words.length;
+    if (end >= 4 && words[end - 2] === ',' && discourseAdverb.test(words[end - 1])) {
+      const main = chart[0][end - 2].get('S');
+      const adverb = chart[end - 1][end].get('ADVP');
+      const comma = chart[end - 2][end - 1].get(',')!;
+      if (main && adverb && (independentPredicate(main.node) || finiteClause(main.node))) {
+        return { cost: main.cost + adverb.cost + comma.cost + (stop?.cost ?? 0), node: { label: 'S', children: [
+          ...main.node.children, { label: 'PRN', children: [comma.node, adverb.node] }, ...(stop ? [stop.node] : []),
+        ] } };
+      }
+    }
+    const nominalRelative = nominalRelativeWithBareObject(chart, words, pos, 0, end);
+    if (nominalRelative) return { cost: nominalRelative.cost + (stop?.cost ?? 0), node: {
+      label: 'NP', children: [...nominalRelative.node.children, ...(stop ? [stop.node] : [])],
+    } };
+    if (!independentPredicate(best?.node)) {
+      best = finalSingularRelativePredicate(chart, words, pos, end, stop)
+        ?? finalRelativePredicate(chart, words, end, stop) ?? best;
+    }
     const wh = stop?.node.children[0].label.includes('?') ? chart[0][end].get('WHADVP') : undefined;
     const reply = chart[0][end].get('INTJ');
     const interjection = reply ?? chart[0][end].get('UH'), adverbial = chart[0][end].get('ADVP');
@@ -1684,7 +1805,7 @@ function parseChart(words: string[], pos: PosLookup, prefers?: CandidatePreferen
     if (end !== words.length) continue;
     const quote = chart[at][end].get('QUOTE'), frame = chart[0][at - 1].get('S');
     const predicate = frame?.node.children.at(-1);
-    if (!quote || !frame || predicate?.label !== 'VP' || !isReportingVerb(rightmostWord(predicate))) continue;
+    if (!quote || !frame || !predicate || !reportingPredicate(predicate)) continue;
     const comma = chart[at - 1][at].get(words[at - 1])!.node;
     best = { cost: frame.cost + quote.cost, node: { label: 'S', children: [...frame.node.children.slice(0, -1), {
       label: 'VP', children: [...predicate.children, comma, quote.node],
@@ -1694,8 +1815,147 @@ function parseChart(words: string[], pos: PosLookup, prefers?: CandidatePreferen
   return best;
 }
 
+function commaReducedAsClause(chart: Map<string, Cell>[][], words: string[], pos: PosLookup, start: number, end: number): Cell | undefined {
+  if (words[start - 1] !== ',' || words[end] !== ',' || auxiliaryKey(words[start]) !== 'as') return;
+  for (let verbAt = start + 1; verbAt < end; verbAt++) {
+    const verb = chart[verbAt][verbAt + 1].get('VBN');
+    if (!verb || !(irregularParticiples.has(auxiliaryKey(words[verbAt])) || pos(words[verbAt])?.some(([part]) => part === 'verb'))) continue;
+    const prefix = verbAt > start + 1 ? chart[start + 1][verbAt].get('ADVP') : undefined;
+    const trailing = verbAt + 1 < end ? chart[verbAt + 1][end] : undefined;
+    const suffix = trailing?.get('ADVP') ?? (auxiliaryKey(words[verbAt + 1]) === 'by' ? trailing?.get('PP') : undefined);
+    if (verbAt > start + 1 && !prefix || trailing && !suffix) continue;
+    return { cost: verb.cost + (prefix?.cost ?? 0) + (suffix?.cost ?? 0) + 0.3, node: { label: 'SBAR', children: [
+      { label: 'IN', children: [{ label: words[start], children: [] }] },
+      { label: 'VP', children: [...(prefix ? [prefix.node] : []), verb.node, ...(suffix ? [suffix.node] : [])] },
+    ] } };
+  }
+}
+
+function nominalRelativeWithBareObject(chart: Map<string, Cell>[][], words: string[], pos: PosLookup, start: number, end: number, completedAside = false): Cell | undefined {
+  const markerAt = end - 3;
+  if (markerAt <= start || !/^(?:that|who|which)$/iu.test(words[markerAt])) return;
+  const antecedent = chart[start][markerAt].get('NP');
+  if (!antecedent || antecedent.node.children.some(part => ['CC', ',', 'SBAR'].includes(part.label))) return;
+  const number = nominalHeadTag(antecedent.node);
+  if (number !== 'NN' && number !== 'NNS') return;
+  const tail = chart[end - 1][end], object = tail.get('NNS');
+  const objectReadings = pos(words[end - 1]);
+  if (!object || tail.has('VBD') || !objectReadings?.some(([part]) => part === 'noun')) return;
+  const verbWord = auxiliaryKey(words[end - 2]);
+  if (![verbWord, ...fallbackLemmas(verbWord, 'verb')].some(lemma => objectActions.has(lemma)
+    || pursuitActions.has(lemma) || nominalRelativeActions.has(lemma))) return;
+  if (number !== 'NNS') {
+    // A third-person ending fits a singular subject. Check for a plausible complete verb reading.
+    const strongObject = !objectReadings.some(([part]) => part === 'verb')
+      || needsVerbComplement(verbWord) || needsVerbComplement(words[end - 1]);
+    const following = words[end];
+    const boundary = !following || /^[.!?:]$/u.test(following);
+    // A preverbal adverb, including a comma-delimited one, can precede the finite predicate.
+    const closingComma = following === ',' ? words.indexOf(',', end + 1) : -1;
+    const aside = closingComma > end + 1 ? chart[end + 1][closingComma] : undefined;
+    const reducedAs = aside && commaReducedAsClause(chart, words, pos, end + 1, closingComma);
+    const recognizedAside = aside?.has('ADVP') || aside?.has('PP') || reducedAs || asAsideBody(aside?.get('SBAR')?.node);
+    let nextAt = completedAside || recognizedAside ? closingComma + 1 : end;
+    while (nextAt + 1 < words.length && chart[nextAt][nextAt + 1].has('RB')
+      && (adverbs.has(words[nextAt]) || !pos(words[nextAt])?.some(([part]) => part === 'noun' || part === 'verb'))) nextAt++;
+    const next = words[nextAt];
+    const readings = next && next === next.toLowerCase() ? pos(next) ?? [] : [];
+    const pastFollows = next && chart[nextAt][nextAt + 1].has('VBD') && (irregularPast.includes(next)
+      || readings.some(([part]) => part === 'verb') && !readings.some(([part]) => part === 'noun'));
+    const auxiliaryFollows = next && Object.hasOwn(auxiliaries, next) && ['VBZ', 'VBD'].includes(auxiliaries[next]);
+    const modalFollows = next && chart[nextAt][nextAt + 1].has('MD');
+    const presentFollows = next && chart[nextAt][nextAt + 1].has('VBZ') && readings.some(([part]) => part === 'verb');
+    if (!pastFollows && !auxiliaryFollows && !modalFollows && !(strongObject && (boundary || presentFollows))) return;
+  }
+  const verbSpan = chart[end - 2][end - 1];
+  const predicate = verbSpan.get('VBD') ?? (number === 'NNS' ? verbSpan.get('VBP') ?? verbSpan.get('VB') : verbSpan.get('VBZ'));
+  if (!predicate) return;
+
+  const verb = { ...predicate, node: { ...predicate.node, label: predicate.node.label === 'VB' ? 'VBP' : predicate.node.label } };
+  return subjectRelative(antecedent, words[markerAt], verb, { cost: object.cost, node: { label: 'NP', children: [object.node] } });
+}
+
+function subjectRelative(antecedent: Cell, marker: string, verb: Cell, object?: Cell): Cell {
+  const operator = { label: 'WHNP', children: [{ label: /^who$/iu.test(marker) ? 'WP' : 'WDT', children: [{ label: marker, children: [] }] }] };
+  const vp = { label: 'VP', children: [verb.node, ...(object ? [object.node] : [])] };
+  return { cost: antecedent.cost + verb.cost + (object?.cost ?? 0) + 2, node: { label: 'NP', children: [antecedent.node, {
+    label: 'SBAR', children: [operator, { label: 'S', children: [vp] }],
+  }] } };
+}
+
+function finalSingularRelativePredicate(chart: Map<string, Cell>[][], words: string[], pos: PosLookup, end: number, stop?: Cell): Cell | undefined {
+  for (let split = 3; split < end; split++) {
+    const markerAt = split - 2, marker = words[markerAt];
+    if (!/^(?:that|who|which)$/iu.test(marker)) continue;
+    const readings = pos(words[split]);
+    if (!readings?.some(([part]) => part === 'noun') || !readings.some(([part]) => part === 'verb')) continue;
+    const antecedent = chart[0][markerAt].get('NP'), predicate = chart[split][end].get('VP');
+    if (!antecedent || nominalHeadTag(antecedent.node) !== 'NN' || predicate?.node.children[0]?.label !== 'VBZ'
+      || antecedent.node.children.some(part => ['CC', ',', 'SBAR'].includes(part.label))) continue;
+    const needsComplement = needsVerbComplement(words[split]);
+    if (split + 1 === end ? needsComplement : !needsComplement || !hasSingularMatrixObject(predicate.node)) continue;
+    const relative = chart[split - 1][split];
+    const relativeVerb = relative.get('VBD') ?? relative.get('VBZ');
+    if (!relativeVerb || !pos(words[split - 1])?.some(([part]) => part === 'verb')) continue;
+    const subject = subjectRelative(antecedent, marker, relativeVerb);
+    return { cost: subject.cost + predicate.cost + (stop?.cost ?? 0), node: {
+      label: 'S', children: [subject.node, predicate.node, ...(stop ? [stop.node] : [])],
+    } };
+  }
+}
+
+function hasSingularMatrixObject(predicate: RawNode) {
+  const [verb, object] = predicate.children;
+  return predicate.label === 'VP' && verb?.label === 'VBZ' && object?.label === 'NP'
+    && ['DT', 'PRP$'].includes(leftmostTag(object));
+}
+
+export function hasMatrixObjectAfterBareRelativeVerb(clause: RawNode) {
+  const [subject, predicate] = clause.children;
+  const relative = subject?.children.at(-1);
+  if (clause.label !== 'S' || subject?.label !== 'NP' || nominalHeadTag(subject) !== 'NN' || !predicate
+    || !hasSingularMatrixObject(predicate) || relative?.label !== 'SBAR' || relative.children[0]?.label !== 'WHNP') return false;
+  const body = relative.children[1];
+  const vp = body && verbPhraseOf(body);
+  return Boolean(vp?.children.length === 1 && /^VB/u.test(vp.children[0].label));
+}
+
+function finalRelativePredicate(chart: Map<string, Cell>[][], words: string[], end: number, stop?: Cell) {
+  let best: Cell | undefined;
+  for (let split = 4; split < end; split++) {
+    const key = auxiliaryKey(words[split]);
+    if (!irregularPast.includes(key) && !(/ed$/u.test(key) && fallbackVerbReadings.has(key))) continue;
+    const subject = chart[0][split].get('NP'), predicate = chart[split][end].get('VP');
+    const relative = subject?.node.children.at(-1);
+    if (!subject || !predicate || relative?.label !== 'SBAR' || leftmostTag(predicate.node) !== 'VBD'
+      || predicate.node.children.slice(1).some(part => !['ADVP', 'PRT', 'PP', 'NP-TMP'].includes(part.label))) continue;
+    const [operator, body] = relative.children;
+    const vp = body && verbPhraseOf(body);
+    const verb = vp?.children.find(part => /^VB/u.test(part.label));
+    if (!vp || !isFiniteVerbPhrase(vp) || !verb || (vp.children.length > 1 && selectsFiniteClause(leftmostWord(verb)))) continue;
+    if (key === 'left' && !body.children.some(part => part.label === 'NP')) continue;
+    const gap = operator?.label === 'IN' && leftmostWord(operator) === 'that' ? extractionSite(vp) : undefined;
+    if (operator?.label !== 'WHNP' && !isThatDemonstrative(operator) && !(gap && supportsObjectRelative(subject.node, gap))) continue;
+    const cost = subject.cost + predicate.cost + (stop?.cost ?? 0);
+    if (!best || cost < best.cost) best = { cost, node: {
+      label: 'S', children: [subject.node, predicate.node, ...(stop ? [stop.node] : [])],
+    } };
+  }
+  return best;
+}
+
 function normalizeSentence(node: RawNode, words: string[]) {
   const root = normalize(node);
+  const [nominal, ...terminal] = root.children;
+  const relative = nominal?.label === 'NP' ? nominal.children.at(-1) : undefined;
+  if (root.label === 'S' && relative?.label === 'SBAR' && terminal.every(part => part.label === '.')) {
+    const [operator, clause] = relative.children;
+    const vp = clause && verbPhraseOf(clause);
+    if ((operator?.label === 'WHNP' || isThatDemonstrative(operator)) && vp && isFiniteVerbPhrase(vp)
+      && vp.children.some(part => part.label === 'NP')) {
+      return { label: 'NP', children: [...nominal.children, ...terminal] };
+    }
+  }
   // Sentence-final punctuation scopes over the matrix clause, including its final complement.
   const quoted = root.children.length === 3 && root.children[0].label === '``' && root.children[2].label === "''";
   const clause = quoted ? root.children[1] : root;
@@ -1715,6 +1975,30 @@ function normalizeSentence(node: RawNode, words: string[]) {
   return root;
 }
 
+function quotedReportingQuestion(words: string[], start: number, end: number, chart: Map<string, Cell>[][]) {
+  const question = chart[start][end].get('SQ');
+  if (question && invertedReportingQuestion(question.node)) return question;
+  if (end - start < 3 || !auxiliaryWords.test(auxiliaryKey(words[start]))) return;
+  const tags = chart[start][start + 1];
+  const auxiliary = tags.get('MD') ?? tags.get('VBD') ?? tags.get('VBZ') ?? tags.get('VBP');
+  if (!auxiliary) return;
+  const negated = auxiliaryKey(words[start + 1]) === "n't";
+  const negation = negated ? chart[start + 1][start + 2].get('RB') : undefined;
+  if (negated && !negation) return;
+  const subjectStart = start + 1 + Number(negated);
+  let best: Cell | undefined;
+  // If the winning SQ obscures a recipient or contraction, test the local subject/VP split.
+  for (let split = subjectStart + 1; split < end; split++) {
+    const subject = chart[subjectStart][split].get('NP'), predicate = chart[split][end].get('VP');
+    if (!subject || !predicate || !reportingPredicate(predicate.node)) continue;
+    const cost = auxiliary.cost + (negation?.cost ?? 0) + subject.cost + predicate.cost;
+    if (!best || cost < best.cost) best = { cost, node: { label: 'SQ', children: [
+      auxiliary.node, ...(negation ? [negation.node] : []), subject.node, predicate.node,
+    ] } };
+  }
+  return best;
+}
+
 // Quoted speech and the following reporting clause have separate predicates.
 function leadingQuotation(words: string[], end: number | undefined, chart: Map<string, Cell>[][], pos?: PosLookup): Cell | undefined {
   if (end === undefined || end < 2 || words[0] === '(' || end + 1 >= words.length) return;
@@ -1723,9 +2007,14 @@ function leadingQuotation(words: string[], end: number | undefined, chart: Map<s
   const first = end + 1, last = words.length;
   const finalStop = chart[last - 1][last].get('.');
   const subjectEnd = finalStop ? last - 1 : last;
+  const question = !finalStop || words[last - 1].includes('?') ? quotedReportingQuestion(words, first, subjectEnd, chart) : undefined;
   const report = words[first].toLowerCase();
-  // In quoted-speech inversion the postverbal nominal is the reporting subject.
-  if (first + 1 < subjectEnd && isReportingVerb(report)) {
+  if (question) {
+    matrix = { cost: question.cost + (finalStop?.cost ?? 0), node: {
+      label: 'S', children: [question.node, ...(finalStop ? [finalStop.node] : [])],
+    } };
+  } else if (first + 1 < subjectEnd && isReportingVerb(report)) {
+    // In quoted-speech inversion the postverbal nominal is the reporting subject.
     const subject = chart[first + 1][subjectEnd].get('NP');
     const tag = chart[first][first + 1];
     const finite = tag.get('VBD') ?? tag.get('VBZ') ?? tag.get('VBP');
@@ -1733,24 +2022,31 @@ function leadingQuotation(words: string[], end: number | undefined, chart: Map<s
       { label: 'VP', children: [finite.node] }, subject.node, ...(finalStop ? [finalStop.node] : []),
     ] } };
   }
-  if (!matrix || matrix.node.label !== 'SINV' && (!verb || matrix.node.children[0]?.label !== 'NP'
-    || !isReportingVerb(leftmostWord(verb)))) return;
+  if (!matrix || !question && matrix.node.label !== 'SINV' && (matrix.node.children[0]?.label !== 'NP'
+    || !reportingPredicate(verb))) return;
 
   const stop = chart[end - 1][end].get('.') ?? chart[end - 1][end].get(',');
-  const contentEnd = stop ? end - 1 : end;
+  const beforeStop = stop ? end - 1 : end;
+  const ellipsis = words[beforeStop] === ',' && /^\.{3,}$/u.test(words[beforeStop - 1])
+    ? chart[beforeStop - 1][beforeStop].get('.') : undefined;
+  const contentEnd = beforeStop - Number(Boolean(ellipsis));
   const content = chart[1][contentEnd];
   const single = contentEnd === 2;
   const word = words[1].toLowerCase();
   const response = single && /^(?:okay|ok|thanks|hello|hi|goodbye)$/u.test(word)
     ? { node: { label: 'UH', children: [{ label: words[1], children: [] }] }, cost: 0 } : content.get('UH');
   const name = single && content.has('NNP') && !verbishKey(word, pos?.(word) ?? []) ? content.get('NP') : undefined;
-  const phrase = response ?? content.get('WHNP') ?? name ?? content.get('SBARQ') ?? content.get('S') ?? content.get('NP') ?? content.get('VP');
+  const punctuationQuestion = words[end - 1].includes('?');
+  const command = !punctuationQuestion ? quotedCommand(content) : undefined;
+  const whQuestion = content.get('SBARQ');
+  const phrase = response ?? (punctuationQuestion ? whQuestion : undefined) ?? content.get('WHNP') ?? name ?? command ?? whQuestion
+    ?? content.get('S') ?? content.get('NP') ?? content.get('VP');
   if (!phrase) return;
   const fullClause = ['S', 'SBARQ'].includes(phrase.node.label);
   const fragment = phrase.node.label === 'UH' ? { label: 'INTJ', children: [phrase.node] } : phrase.node;
   const speech = { label: fullClause ? phrase.node.label : 'FRAG', children: [
     { label: '``', children: [{ label: words[0], children: [] }] },
-    ...(fullClause ? phrase.node.children : [fragment]), ...(stop ? [stop.node] : []),
+    ...(fullClause ? phrase.node.children : [fragment]), ...(ellipsis ? [ellipsis.node] : []), ...(stop ? [stop.node] : []),
     { label: "''", children: [{ label: words[end], children: [] }] },
   ] };
   return { cost: matrix.cost + phrase.cost, node: { label: matrix.node.label, children: [speech, ...matrix.node.children] } };
@@ -1784,6 +2080,10 @@ function headWord(node: RawNode): RawNode {
 function verbPhraseOf(clause: RawNode): RawNode | undefined {
   if (clause.label === 'VP') return clause;
   return clause.children.find(child => child.label === 'VP');
+}
+
+function isThatDemonstrative(node: RawNode | undefined): node is RawNode {
+  return node?.label === 'NP' && node.children.length === 1 && node.children[0].label === 'DT' && leftmostWord(node) === 'that';
 }
 
 function hasComplement(vp: RawNode) {
@@ -1901,12 +2201,137 @@ function expletivePassive(subject: RawNode, passive: RawNode) {
 
 // A stranded preposition or a concrete antecedent with a transitive reading supports relative that.
 const objectActions = new Set('borrow build buy carry choose clean collect design fix lend make open own paint purchase read repair replace return sell use visit wash wear write'.split(' '));
+const writtenObjects = new Set('article essay letter manuscript message note paper poem text'.split(' '));
+const pursuitActions = new Set(['chase', 'pursue']);
+const nominalRelativeActions = new Set('catch eat fill follow grow hunt inspect observe pack plant print see study train watch'.split(' '));
+// Common verbs with a complement in every recorded Open English WordNet 2025 frame.
+const complementVerbs = new Set('borrow chase collect crane fix inspect own plant repair replace silence'.split(' '));
+function needsVerbComplement(word: string) {
+  const key = auxiliaryKey(word);
+  return complementVerbs.has(key) || fallbackLemmas(key, 'verb').some(lemma => complementVerbs.has(lemma));
+}
 function supportsObjectRelative(antecedent: RawNode, site: RawNode) {
   const noun = headWord(antecedent).label.toLowerCase();
-  if (![noun, ...fallbackLemmas(noun, 'noun')].some(word => artifactNouns.has(word))) return false;
-  if (site.label === 'PP') return true;
   const verb = firstWord(site.children.find(child => /^VB/u.test(child.label)))?.label.toLowerCase();
-  return site.label === 'VP' && verb && [verb, ...fallbackLemmas(verb, 'verb')].some(word => objectActions.has(word));
+  const readings = verb ? [verb, ...fallbackLemmas(verb, 'verb')] : [];
+  // Pursuit verbs also take people and animals as their objects.
+  if (site.label === 'VP' && !propositionalNoun.test(noun) && readings.some(word => pursuitActions.has(word))) return true;
+  if (![noun, ...fallbackLemmas(noun, 'noun')].some(word => artifactNouns.has(word) || writtenObjects.has(word))) return false;
+  if (site.label === 'PP') return true;
+  return site.label === 'VP' && readings.some(word => objectActions.has(word));
+}
+
+export function matrixVerbAfterBareRelativeObject(clause: RawNode) {
+  const [subject, predicate] = clause.children;
+  const relative = subject?.children.at(-1);
+  if (clause.label !== 'S' || subject?.label !== 'NP' || predicate?.label !== 'VP'
+    || relative?.label !== 'SBAR' || relative.children[0]?.label !== 'WHNP') return;
+  const tag = nominalHeadTag(subject), verb = predicate.children[0];
+  if (!(tag === 'NNS' && verb?.label === 'VBP' || tag === 'NN' && verb?.label === 'VBZ')) return;
+  const body = relative.children[1];
+  const object = body && verbPhraseOf(body)?.children.at(-1);
+  if (object?.label === 'NP' && object.children.length === 1 && object.children[0].label === 'NNS') return verb;
+}
+
+function relativeBoundaryWords(node: RawNode): string {
+  return node.children.length ? node.children.map(relativeBoundaryWords).filter(Boolean).join(' ')
+    : isTraceLabel(node.label) ? '' : withoutIndex(node.label);
+}
+
+function nounHeadedPredicate(node: RawNode): RawNode | undefined {
+  if (node.label === 'VP' && /^(?:NN|NNS)$/u.test(node.children[0]?.label ?? '')) return node;
+  for (const child of node.children) { const match = nounHeadedPredicate(child); if (match) return match; }
+}
+
+export function recoverModelRelativeBoundary(input: string, root: RawNode) {
+  const [modelSubject, modelPredicate, ...rest] = root.children;
+  const modelRelative = modelSubject?.children.at(-1);
+  if (root.label === 'S' && modelSubject?.label === 'NP' && modelPredicate?.label === 'VP') {
+    const modelAside = modelPredicate.children.at(-1);
+    const isNounTaggedMain = /^(?:NN|NNS)$/u.test(modelPredicate.children[0]?.label ?? '')
+      && modelAside?.label === 'ADVP' && discourseAdverb.test(leftmostWord(modelAside))
+      && modelPredicate.children.at(-2)?.label === ',';
+    const isAsideInsideRelative = modelRelative?.label === 'SBAR' && modelRelative.children[0]?.label === 'WHNP'
+      && / , as [^,]+ ,/iu.test(relativeBoundaryWords(modelRelative));
+    if (isNounTaggedMain || isAsideInsideRelative) {
+      let chart: RawNode;
+      try { chart = parseTaggedSentence(input); } catch { return; }
+      const [subject, predicate] = chart.children;
+      const tail = chart.children.find(part => part.label === 'PRN' && part.children[0]?.label === ',' && part.children.length === 2);
+      if (chart.label === 'S' && subject?.label === 'NP' && predicate && isFiniteVerbPhrase(predicate)
+        && relativeBoundaryWords(chart) === relativeBoundaryWords(root)
+        && (isNounTaggedMain && tail && leftmostWord(predicate) === leftmostWord(modelPredicate)
+          || isAsideInsideRelative && asAsideBody(commaDelimitedAdjunct(predicate.children[0]))
+            && leftmostWord(predicate.children.find(part => /^VB/u.test(part.label)) ?? predicate) === leftmostWord(modelPredicate))) return chart;
+    }
+  }
+  const relativeBody = modelRelative?.children[1];
+  const relativeVp = relativeBody && verbPhraseOf(relativeBody);
+  if (root.label === 'S' && modelSubject?.label === 'NP' && nominalHeadTag(modelSubject) === 'NN'
+    && modelRelative?.label === 'SBAR' && modelRelative.children[0]?.label === 'WHNP'
+    && relativeVp?.children.length === 1 && modelPredicate?.label === 'VP' && modelPredicate.children.length === 1
+    && modelPredicate.children[0].label === 'VBZ' && rest.every(part => part.label === '.')
+    && [relativeVp, modelPredicate].some(part => needsVerbComplement(leftmostWord(part)))) {
+    let chart: RawNode;
+    try { chart = parseTaggedSentence(input); } catch { return; }
+    if (chart.label === 'NP' && relativeBoundaryWords(chart) === relativeBoundaryWords(root)) return chart;
+  }
+  const nounPredicate = nounHeadedPredicate(root);
+  if (nounPredicate) {
+    // A model can label the main verb as a noun after the relative's bare plural object.
+    let chart: RawNode;
+    try { chart = parseTaggedSentence(input); } catch { return; }
+    const finite = matrixVerbAfterBareRelativeObject(chart);
+    if (finite && relativeBoundaryWords(chart.children[1]) === relativeBoundaryWords(nounPredicate)
+      && relativeBoundaryWords(chart) === relativeBoundaryWords(root)) {
+      chart.children[1] = { label: 'VP', children: [finite, ...nounPredicate.children.slice(1)] };
+      return chart;
+    }
+  }
+  if (root.label === 'FRAG' && root.children.slice(1).some(part => part.label !== '.')) return;
+  const subject = root.label === 'FRAG' ? root.children[0] : root;
+  if (subject?.label !== 'NP') return;
+  const relative = subject.children.findLast(part => part.label !== '.');
+  if (relative?.label !== 'SBAR' || relative.children.length !== 2) return;
+  const [operator, body] = relative.children;
+  if (operator.label !== 'WHNP' && !(operator.label === 'IN' && leftmostWord(operator) === 'that')) return;
+  const vp = verbPhraseOf(body);
+  if (!vp) return;
+  const [relativeVerb, possibleMain, possibleObject] = vp.children;
+  if (vp.children.length === 3 && /^VB/u.test(relativeVerb.label) && possibleObject.label === 'NP'
+    && ['VP', 'NP'].includes(possibleMain.label) && possibleMain.children.length === 1
+    && ['VBZ', 'NNS'].includes(possibleMain.children[0].label)
+    && ['DT', 'PRP$'].includes(leftmostTag(possibleObject))) {
+    let chart: RawNode;
+    try { chart = parseTaggedSentence(input); } catch { return; }
+    if (hasMatrixObjectAfterBareRelativeVerb(chart)
+      && relativeBoundaryWords(chart.children[1]) === [possibleMain, possibleObject].map(relativeBoundaryWords).join(' ')
+      && relativeBoundaryWords(chart) === relativeBoundaryWords(root)) return chart;
+  }
+  const [verb, tail] = vp.children;
+  if (vp.children.length !== 2 || !/^VB/u.test(verb.label)) return;
+  const embedded = tail.label === 'SBAR' && tail.children.length === 1 ? tail.children[0] : tail;
+  const [first, second] = embedded.children;
+  const object = embedded.label === 'S' && embedded.children.length === 2 && first.label === 'NP' ? first : undefined;
+  const matrix = object ? second : embedded.label === 'S' && embedded.children.length === 1 ? first : embedded;
+  if (object) {
+    if (!isFiniteVerbPhrase(matrix)) return;
+    // Preserve selected content clauses except where the noun is a likely direct object and the
+    // separate predicate identifies the relative's antecedent.
+    const barePlural = object.children.length === 1 && object.children[0].label === 'NNS' && needsVerbComplement(leftmostWord(object));
+    if (selectsFiniteClause(leftmostWord(verb)) && !barePlural && !(supportsObjectRelative(object, vp)
+      && beWords.has(leftmostWord(matrix)) && matrix.children[1]?.label === 'NP'
+      && leftmostTag(matrix.children[1]) === 'PRP$')) return;
+  } else if (!['VP', 'ADVP', 'X'].includes(matrix.label) || !irregularPast.includes(leftmostWord(matrix))) return;
+
+  // Require the independent chart to put exactly the same predicate outside the relative.
+  let chart: RawNode;
+  try { chart = parseTaggedSentence(input); } catch { return; }
+  const [chartSubject, chartPredicate] = chart.children;
+  const chartRelative = chartSubject?.children.at(-1);
+  if (chart.label !== 'S' || chartSubject?.label !== 'NP' || chartRelative?.label !== 'SBAR' || chartRelative.children[0]?.label !== 'WHNP'
+    || !chartPredicate || !isFiniteVerbPhrase(chartPredicate)) return;
+  if (relativeBoundaryWords(chartPredicate) === relativeBoundaryWords(matrix) && relativeBoundaryWords(chart) === relativeBoundaryWords(root)) return chart;
 }
 
 /**
@@ -1929,12 +2354,10 @@ export function indexMovement(root: RawNode, source: 'chart' | 'model' = 'chart'
     // Overt wh complements and nominal relatives share the extraction pass.
     if (copy.label === 'SBAR') {
       const [subject, predicate] = children;
-      const demonstrative = subject?.children[0];
       if (source === 'chart' && insideNominal && previous?.label === 'NP' && children.length === 2 && predicate && isFiniteVerbPhrase(predicate)
-        && subject?.label === 'NP' && subject.children.length === 1 && demonstrative?.label === 'DT'
-        && firstWord(demonstrative)?.label.toLocaleLowerCase('en') === 'that') {
+        && isThatDemonstrative(subject)) {
         // The lone postnominal “that” is the relativizer, not an overt clause subject.
-        children[0] = { label: 'WHNP', children: [{ ...demonstrative, label: 'WDT' }] };
+        children[0] = { label: 'WHNP', children: [{ ...subject.children[0], label: 'WDT' }] };
         children[1] = { label: 'S', children: [predicate] };
       }
       const clause = children.find(child => ['S', 'VP'].includes(child.label));
@@ -1947,7 +2370,7 @@ export function indexMovement(root: RawNode, source: 'chart' | 'model' = 'chart'
         && vp && isFiniteVerbPhrase(vp)) {
         const site = extractionSite(vp);
         if (site && (/^(?:some|any|every|no)(?:thing|one|body)$/iu.test(headWord(previous).label)
-          || source === 'chart' && supportsObjectRelative(previous, site))) {
+          || supportsObjectRelative(previous, site))) {
           children[0] = { label: 'WHNP', children: [{ ...marker, label: 'WDT' }] };
         }
       }
@@ -1957,8 +2380,9 @@ export function indexMovement(root: RawNode, source: 'chart' | 'model' = 'chart'
       // The preceding nominal supplies its grammatical head, excluding postmodifiers.
       const headOfNominal = previous ? headWord(previous) : undefined;
       const filler = thatRelative ? word : fillerOf(wh) ?? (wh ? undefined : headOfNominal);
+      const bareSite = vp && !wh && extractionSite(vp);
       const zeroRelative = !wh && insideNominal && previous?.label === 'NP' && children.length === 1
-        && clause?.label === 'S' && vp && extractionSite(vp)?.label === 'PP';
+        && clause?.label === 'S' && bareSite && (bareSite.label === 'PP' || supportsObjectRelative(previous, bareSite));
       if (clause && vp && filler && (source === 'chart' || wh || zeroRelative)) {
         // A zero relative puts the subject beside the verb phrase instead of inside an S node.
         const clauseIsPhrase = clause.label === 'VP';
@@ -2011,6 +2435,14 @@ export function indexMovement(root: RawNode, source: 'chart' | 'model' = 'chart'
           clause.children.unshift(gap);
           pairs.push({ trace: gap, filler });
         } else if (vp) {
+          const embedded = vp.children.find(part => part.label === 'S' && part.children.length === 1 && isFiniteVerbPhrase(part.children[0]));
+          const bridge = vp.children.find(part => /^VB/u.test(part.label));
+          if (wh.label === 'WHNP' && embedded && bridge && selectsFiniteClause(leftmostWord(bridge)) && !lowerHasTrace(embedded)) {
+            const gap = trace();
+            embedded.children.unshift(gap);
+            pairs.push({ trace: gap, filler });
+            return copy;
+          }
           const candidate = wh.label === 'WHNP' ? extractionSite(vp, true) : undefined;
           const site = candidate && !lowerHasTrace(candidate) ? candidate : undefined;
           const adjunct = isAdverbialWh(wh) && !lowerHasTrace(vp);
@@ -2180,4 +2612,69 @@ function normalize(node: RawNode): RawNode {
   }
   if (node.label === 'NOM') return { label: 'NOM', children: children.flatMap(child => child.label === 'NOM' ? child.children : [child]) };
   return { label: node.label, children };
+}
+
+// Follow the selected predicate across structural subjects and modifiers, never across a
+// separately introduced clause. Model preterminal tags use the same selection test.
+export function recoverClauseGrammar(root: RawNode): RawNode {
+  const verb = (node: RawNode) => node.label === 'VP' ? node.children.find(part => /^VB|^MD$/u.test(part.label)) : undefined;
+  const knownVerb = (word: string) => fallbackVerbReadings.has(word) || fallbackLemmas(word, 'verb').some(lemma => fallbackVerbReadings.has(lemma));
+  const walk = (node: RawNode) => {
+    node.children.forEach(walk);
+    if (['VP', 'SQ', 'SINV'].includes(node.label)) {
+      const operator = node.children.findIndex(part => /^(?:VB[DGNPZ]?|MD|TO)$/u.test(part.label));
+      const selector = node.children[operator];
+      let predicate = operator < 0 ? undefined : node.children.slice(operator + 1).find(part => part.label === 'VP');
+      let target = predicate && verb(predicate);
+      const key = selector && leftmostWord(selector);
+      const adverb = target && leftmostWord(target);
+      const inner = predicate?.children[1];
+      if (predicate && target && adverb && (deicticAdverbs.has(adverb) || /^(?:not|n't)$/u.test(adverb))
+        && predicate.children.length === 2 && inner?.label === 'VP' && (beWords.has(key) || haveWords.has(key) || selector.label === 'MD')) {
+        node.children.splice(node.children.indexOf(predicate), 1, { label: 'ADVP', children: [{ ...target, label: 'RB' }] }, inner);
+        predicate = inner;
+        target = verb(predicate);
+      }
+      if (target) {
+        const word = leftmostWord(target);
+        if (beWords.has(key) && progressiveForm(word) && knownVerb(word)) target.label = 'VBG';
+        else if (haveWords.has(key) && (irregularParticiples.has(word) || /ed$/u.test(word) && knownVerb(word))) target.label = 'VBN';
+        else if ((selector.label === 'MD' || selector.label === 'TO' || doWords.has(key))
+          && (sameFormVerbs.has(word) || knownVerb(word) && !progressiveForm(word) && !irregularPast.includes(word)
+            && !irregularParticiples.has(word) && !/ed$/u.test(word)
+            && (!/s$/u.test(word) || noPluralVerb.test(word)))) target.label = 'VB';
+      }
+    }
+    if (node.label !== 'SBARQ') return;
+    const wh = node.children.find(child => child.label === 'WHNP');
+    const clause = node.children.find(child => child.label === 'SQ');
+    if (!wh || !clause) return;
+    const [operator, complement] = clause.children;
+    if (clause.children.length === 2 && complement?.label === 'NP') {
+      const word = leftmostWord(operator), leaf = complement.children[0];
+      if (doWords.has(word)) {
+        clause.label = 'S';
+        clause.children = [{ label: 'VP', children: [operator, complement] }];
+      } else if (beWords.has(word) && complement.children.length === 1 && leaf
+        && progressiveForm(leftmostWord(leaf)) && knownVerb(leftmostWord(leaf))) {
+        clause.label = 'S';
+        clause.children = [{ label: 'VP', children: [operator, { label: 'VP', children: [{ ...leaf, label: 'VBG' }] }] }];
+      }
+    }
+    const matrix = clause.children.find(child => child.label === 'VP');
+    const head = matrix && verb(matrix);
+    if (!head || !clause.children.some(child => child.label === 'NP') || !selectsFiniteClause(leftmostWord(head))) return;
+    const tail = matrix.children.at(-1);
+    if (!tail || tail === head || matrix.children.length !== 2
+      || !['ADJP', 'ADVP', 'NP', 'VP'].includes(tail.label) || tail.children.length !== 1) return;
+    const predicate = tail.children[0];
+    const word = leftmostWord(predicate);
+    if (!predicate.children.length || predicate.children[0].children.length || !irregularPast.includes(word)) return;
+    // A bare finite past after a bridge verb has an open embedded subject.
+    matrix.children[matrix.children.length - 1] = { label: 'S', children: [
+      { label: 'VP', children: [{ ...predicate, label: 'VBD' }] },
+    ] };
+  };
+  walk(root);
+  return root;
 }

@@ -3,7 +3,7 @@ import { maxSyncCounter, type SyncCounter } from '../shared/syncCounter';
 import { db } from './db';
 import { profileIdSchema } from '../shared/repository';
 import { lookupHistorySchema, lookupKey, lookupRecordSchema, type LookupRecord as Lookup } from '../shared/lookupHistory';
-import type { TreeDiagram } from '../shared/tree';
+import type { TreeDiagram } from '../shared/tree-diagram';
 import { canonicalJson, projectLookupHistory, type SyncEvent } from '../shared/sync';
 import { appendSyncEvent, readSyncEvents } from './sync';
 

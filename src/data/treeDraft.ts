@@ -1,11 +1,11 @@
 import { z } from 'zod';
 import { db } from './db';
 import { profileIdSchema } from '../shared/repository';
-import { isClearedTree, treeDiagramSchema, treeForms } from '../shared/tree';
+import { isClearedTree, maxTreeSourceLength, treeDiagramSchema, treeForms } from '../shared/tree-diagram';
 
 const treeDraftSchema = z.object({
   diagram: treeDiagramSchema,
-  source: z.string().max(200_000),
+  source: z.string().max(maxTreeSourceLength),
   form: z.enum(treeForms),
   generated: z.boolean(),
 }).strict();

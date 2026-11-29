@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { treeDiagramSchema } from './tree';
+import { treeDiagramSchema } from './tree-diagram';
 
 const termSchema = z.string().trim().min(1).max(80).regex(/^[^\p{C}]+$/u);
 export const lookupBaseSchema = z.object({

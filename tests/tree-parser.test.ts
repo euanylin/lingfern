@@ -2,6 +2,8 @@ import { expect, test, vi } from 'vitest';
 import { offlineGroupReady } from '../src/data/offline';
 import { loadCachedRuntimeResources } from '../src/data/runtimeResources';
 import { createTreeParser } from '../src/data/treeParser';
+import holQuotes from './fixtures/hol-ccg-quotation-boundaries.json';
+import { quotedQuestionNode } from './fixtures/tree-reported-questions';
 
 vi.mock('../src/data/offline', () => ({ offlineGroupReady: vi.fn() }));
 vi.mock('../src/data/runtimeResources', () => ({ loadCachedRuntimeResources: vi.fn() }));
@@ -148,5 +150,65 @@ test('retries an ambiguous gloss one source span at a time and reuses the valida
     expect(first?.nodes.map(node => node.label)).toEqual(['(', 'obsolete', ')', '(', 'rare', ')', ':', 'specimen']);
     expect(await parser.parse(text, signal, 'dependency')).toEqual(first);
     expect(received).toEqual([text, '(obsolete)', '(rare):', 'specimen']);
+  } finally { parser.dispose(); vi.unstubAllGlobals(); }
+});
+
+test.each(['valid', 'different words', 'worker failure'] as const)('handles a %s reply to the isolated Hol-CCG quote request', async outcome => {
+  const { source, quote, auto, reply } = holQuotes[0];
+  const posts: string[] = [];
+  class MockWorker extends EventTarget {
+    postMessage(input: string) {
+      posts.push(input);
+      queueMicrotask(() => {
+        if (input === quote && outcome === 'worker failure') {
+          this.dispatchEvent(new Event('error'));
+          return;
+        }
+        const data = input !== quote ? auto : outcome === 'valid' ? reply : reply!.replace(/\bWhere\b/u, 'When');
+        this.dispatchEvent(new MessageEvent('message', { data }));
+      });
+    }
+    terminate() {}
+  }
+  vi.stubGlobal('Worker', MockWorker);
+  const parser = createTreeParser();
+  try {
+    vi.mocked(loadCachedRuntimeResources).mockResolvedValue(undefined);
+    vi.mocked(offlineGroupReady).mockImplementation(async pack => pack === 'tree-hol-ccg');
+    const signal = new AbortController().signal;
+    const diagram = await parser.parse(source, signal, 'ccg');
+    expect(quotedQuestionNode(diagram!, quote)?.label).toBe(outcome === 'valid' ? 'S[wq]' : 'S');
+    expect(diagram?.nodes.map(node => node.label)).toEqual(expect.arrayContaining(['she|NP', 'him|NP']));
+    if (outcome !== 'worker failure') expect(await parser.parse(source, signal, 'ccg')).toEqual(diagram);
+    expect(posts).toEqual([source, quote]);
+  } finally { parser.dispose(); vi.unstubAllGlobals(); }
+});
+
+test('ignores a late isolated quote reply after the user aborts its draw', async () => {
+  const { source, quote, auto, reply } = holQuotes[0];
+  const isolated = Promise.withResolvers<void>();
+  const workers: MockWorker[] = [];
+  class MockWorker extends EventTarget {
+    constructor() { super(); workers.push(this); }
+    postMessage(input: string) {
+      if (input === quote && this === workers[0]) { isolated.resolve(); return; }
+      queueMicrotask(() => this.dispatchEvent(new MessageEvent('message', { data: input === quote ? reply : auto })));
+    }
+    terminate() {}
+  }
+  vi.stubGlobal('Worker', MockWorker);
+  const parser = createTreeParser();
+  try {
+    vi.mocked(loadCachedRuntimeResources).mockResolvedValue(undefined);
+    vi.mocked(offlineGroupReady).mockImplementation(async pack => pack === 'tree-hol-ccg');
+    const controller = new AbortController();
+    const stale = parser.parse(source, controller.signal, 'ccg');
+    await isolated.promise;
+    controller.abort();
+    const fresh = parser.parse(source, new AbortController().signal, 'ccg');
+    workers[0].dispatchEvent(new MessageEvent('message', { data: reply }));
+    await expect(stale).resolves.toBeUndefined();
+    expect(quotedQuestionNode((await fresh)!, quote)?.label).toBe('S[wq]');
+    expect(workers).toHaveLength(2);
   } finally { parser.dispose(); vi.unstubAllGlobals(); }
 });

@@ -178,6 +178,14 @@ it('derives subject/object questions and relatives with licensed CCG extraction 
   expect(subject).toContain('think|((S\\NP)/NP)/(S\\NP)');
   const object = treeText(drawTree('the book which I read is old', 'ccg'));
   expect(object).toContain('which|(NP\\NP)/(S/NP)');
+  for (const sentence of ['The book she bought is new', 'The book I looked at is old']) {
+    const silent = drawTree(sentence, 'ccg');
+    const modifier = silent.nodes.find(node => node.label === 'NP\\NP')!;
+    expect(silent.nodes[0].label, sentence).toBe('S');
+    expect(modifier.children.map(id => silent.nodes.find(node => node.id === id)?.label), sentence).toEqual(['S/NP']);
+    expect(silent.nodes.map(node => node.label), sentence).not.toContain('?');
+  }
+  expect(treeText(drawTree('The claim that the cat chased surprised her.'))).not.toContain('t₁');
   expect(object).toContain('S/(S\\NP)');
   const invalid = drawTree('(S (DT the) (VBZ sleeps) (NN cat))', 'ccg');
   expect(invalid.nodes[0].label).toBe('?');

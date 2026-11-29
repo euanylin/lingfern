@@ -1,5 +1,5 @@
 // Score competing chart derivations before normalization or movement mutates their nodes.
-import { isFiniteVerbPhrase, takesRecipientClause, type RawNode } from './tree-forms';
+import { isFiniteVerbPhrase, isReportingVerb, takesRecipientClause, type RawNode } from './tree-forms';
 import { downParticleVerbs, fallbackLemmas, fallbackVerbReadings } from './tree-lexicon';
 import { auxiliaryKey } from './tree-auxiliary';
 
@@ -19,7 +19,7 @@ function nominalEnd(node: RawNode): boolean {
   return !!end && ['PP', 'ADJP'].includes(node.label) && nominalEnd(end);
 }
 
-const propositionalNoun = /^(?:claims?|facts?|ideas?|beliefs?|news|assumptions?|evidence|possibilit(?:y|ies)|hopes?|fears?|rumou?rs?|suggestions?|hypothes[ie]s)$/u;
+export const propositionalNoun = /^(?:claims?|facts?|ideas?|beliefs?|news|assumptions?|evidence|possibilit(?:y|ies)|hopes?|fears?|rumou?rs?|suggestions?|hypothes[ie]s)$/u;
 const infinitiveVerbs = new Set('afford agree aim arrange attempt begin bother care choose consent continue dare decide decline expect fail forget hesitate hope intend learn manage mean need offer opt plan prefer prepare pretend promise refuse resolve seek seem start tend swear threaten try undertake volunteer vow wait want wish'.split(' '));
 
 export function selectsInfinitive(word: string) {
@@ -125,12 +125,6 @@ function frontedDeclarative(part: RawNode): boolean {
   const clause = part.label === 'ADJX' ? part.children[0] : part;
   return clause?.label === 'SBAR' && clause.children[0]?.label === 'NP' && clause.children.some(child => child.label === 'VP')
     || part.label === 'ADJX' && clause?.label === 'VP' && isFiniteVerbPhrase(clause);
-}
-
-const reportingVerbs = new Set('sing say ask reply answer shout whisper write add report note explain tell announce comment recall read remark reveal warn argue state observe insist admit mock'.split(' '));
-
-export function isReportingVerb(word: string) {
-  return /^(?:sang|sung)$/u.test(word) || [word, ...fallbackLemmas(word, 'verb')].some(lemma => reportingVerbs.has(lemma));
 }
 
 // A local attachment preference must preserve an independently licensed matrix predicate.

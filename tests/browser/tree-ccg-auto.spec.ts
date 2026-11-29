@@ -32,6 +32,7 @@ test('copies and redraws a single lexical CCG node containing an email address',
   await source.fill(await page.evaluate(() => navigator.clipboard.readText()));
   await source.press('Enter');
   await expect(word).toBeVisible();
+  await expect(page.locator('.tree-form .setting-trigger')).toHaveAttribute('data-value', 'ccg');
   await expect(page.getByRole('treeitem')).toHaveCount(1);
   await expect(page.getByRole('alert')).toHaveCount(0);
 });

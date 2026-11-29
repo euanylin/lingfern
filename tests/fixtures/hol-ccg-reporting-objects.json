@@ -1,0 +1,18 @@
+{
+  "repairs": [
+    {
+      "source": "“Where are you going?” she asked him.",
+      "auto": "(<T S[dcl] 0 2> (<T S[dcl] 1 2> (<L S/S POS POS `` S/S>) (<T S[dcl] 1 2> (<L S/S POS POS Where S/S>) (<T S[dcl] 1 2> (<T S[q] 0 2> (<T S[q] 0 2> (<T S[q] 0 2> (<T S[q]/(S[ng]\\NP) 0 2> (<L (S[q]/(S[ng]\\NP))/NP POS POS are (S[q]/(S[ng]\\NP))/NP>) (<L NP POS POS you NP>) ) (<L S[ng]\\NP POS POS going S[ng]\\NP>) ) (<L . POS POS ? .>) ) (<L . POS POS '' .>) ) (<T S[dcl]\\S[q] 1 2> (<L NP POS POS she NP>) (<T (S[dcl]\\S[q])\\NP 0 2> (<L (S[dcl]\\S[q])\\NP POS POS asked (S[dcl]\\S[q])\\NP>) (<L S\\S POS POS him S\\S>) ) ) ) ) ) (<L . POS POS . .>) )",
+      "quotedTerminal": "Where|S/(S/PP)"
+    },
+    {
+      "source": "“Will you be there?” she asked him.",
+      "auto": "(<T S[dcl] 0 2> (<T S[dcl] 1 2> (<L S/S POS POS `` S/S>) (<T S[dcl] 1 2> (<T S[q] 0 2> (<T S[q] 0 2> (<T S[q] 0 2> (<T S[q]/(S[b]\\NP) 0 2> (<L (S[q]/(S[b]\\NP))/NP POS POS Will (S[q]/(S[b]\\NP))/NP>) (<L NP POS POS you NP>) ) (<T S[b]\\NP 0 2> (<L (S[b]\\NP)/(S[adj]\\NP) POS POS be (S[b]\\NP)/(S[adj]\\NP)>) (<L S[adj]\\NP POS POS there S[adj]\\NP>) ) ) (<L . POS POS ? .>) ) (<L . POS POS '' .>) ) (<T S[dcl]\\S[q] 1 2> (<L NP POS POS she NP>) (<T (S[dcl]\\S[q])\\NP 0 2> (<L (S[dcl]\\S[q])\\NP POS POS asked (S[dcl]\\S[q])\\NP>) (<L S\\S POS POS him S\\S>) ) ) ) ) (<L . POS POS . .>) )",
+      "quotedTerminal": "Will|(S[q]/(S[b]\\NP))/NP"
+    }
+  ],
+  "modifierControl": {
+    "source": "“Where are you going?” she asked him quietly.",
+    "auto": "(<T S[dcl] 1 2> (<T S/S 0 2> (<L S/S POS POS `` S/S>) (<L S/S POS POS Where S/S>) ) (<T S[dcl] 0 2> (<T S[dcl] 0 2> (<T S[dcl]/(S[ng]\\NP) 0 2> (<L (S[dcl]/(S[ng]\\NP))/NP POS POS are (S[dcl]/(S[ng]\\NP))/NP>) (<L NP POS POS you NP>) ) (<T S[ng]\\NP 0 2> (<L S[ng]\\NP POS POS going S[ng]\\NP>) (<L . POS POS ? .>) ) ) (<T S\\S 1 2> (<L , POS POS '' ,>) (<T S[dcl] 0 2> (<T S[dcl] 0 2> (<T S[dcl] 1 2> (<L NP POS POS she NP>) (<T S[dcl]\\NP 0 2> (<L (S[dcl]\\NP)/NP POS POS asked (S[dcl]\\NP)/NP>) (<L NP POS POS him NP>) ) ) (<L S\\S POS POS quietly S\\S>) ) (<L . POS POS . .>) ) ) ) )"
+  }
+}

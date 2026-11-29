@@ -52,6 +52,8 @@ class Node {
 }
 
 function bottom(node: Node) {
+  // Extend leaf contours past deeper siblings to preserve the left-to-right frontier.
+  if (!node.children.length) return Infinity;
   return node.y + node.height;
 }
 

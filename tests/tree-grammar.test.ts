@@ -96,7 +96,7 @@ it('keeps the reviewed clause, phrase and morphology frames', () => {
     ['she has finished the work', '(VP (VBZ has) (VP (VBN finished) (NP (DT the) (NN work))))'],
     ['she has been working all day', '(VP (VBN been) (VP (VBG working) (NP-TMP (DT all) (NN day))))'],
     ['she will come tomorrow', '(VP (MD will) (VP (VB come) (ADVP (RB tomorrow))))'],
-    ['she is going to visit us', '(VP (IN going to) (VP (VB visit) (NP (PRP us))))'],
+    ['she is going to visit us', '(VP (VBG going) (VP (TO to) (VP (VB visit) (NP (PRP us)))))'],
     ['she is about to leave', '(VP (IN about to) (VP (VB leave)))'],
     ['when she arrives, we will start', '(ADJX (SBAR (WHADVP (WRB when))'],
     ['she left two hours ago', '(ADVP (RB ago))'],

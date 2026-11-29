@@ -52,17 +52,28 @@ export async function pendingSyncBatch(profileId: string, database: Dexie = db):
   const selected: StoredEvent[] = await database.table('syncEvents').where('profileId').equals(profileId).filter(event => !event.batchId && event.type !== 'installation').toArray();
   // shortcut: pending-queue scan; add a profile/counter index if large queues slow sealing.
   selected.sort(compareSyncEvents);
-  selected.splice(500);
   // Recheck for batches sealed concurrently after the initial lookup.
   if (!selected.length) return database.table('syncBatches').where('[profileId+state]').equals([profileId, 'pending']).first();
   const clock: Clock | undefined = await database.table('syncClocks').get(profileId);
   if (!clock) throw new Error('SYNC_CLOCK_MISSING');
   const batch: SyncBatch = { product: 'Lingfern', formatVersion: 1, profileId: clock.logicalProfileId ?? profileId, deviceId: selected[0].deviceId, batchId: crypto.randomUUID(), events: [] };
-  // Count canonical events and separators without re-encoding the growing batch.
   const encoder = new TextEncoder();
+  const queue: StoredEvent[] = [];
+  for (const row of selected) {
+    if (row.type === 'lookup' && row.payload.kind === 'tree') {
+      // A wide snapshot can stay in local history and backups even when it cannot fit an upload.
+      const single = { ...batch, formatVersion: 3, deviceId: row.deviceId, events: [unstored(row)] };
+      if (encoder.encode(canonicalJson(single)).byteLength > syncByteLimit) continue;
+    }
+    queue.push(row);
+    if (queue.length === 500) break;
+  }
+  if (!queue.length) return database.table('syncBatches').where('[profileId+state]').equals([profileId, 'pending']).first();
+  batch.deviceId = queue[0].deviceId;
+  // Count canonical events and separators without re-encoding the growing batch.
   let byteLength = encoder.encode(canonicalJson(batch)).byteLength;
   let trees: boolean | undefined;
-  for (const row of selected) {
+  for (const row of queue) {
     if (row.deviceId !== batch.deviceId) continue;
     const event = unstored(row);
     const tree = hasTreeLookup(event);

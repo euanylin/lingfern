@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
-import { dependencyModelInput, drawInstalledDependency, drawUdpipeDependency, drawConlluDependency, drawModelCcg, drawModelConstituency, drawTree, isWrittenTreeInput, sentenceFileName, treeFileName, treeForms, treeText } from '../src/shared/tree';
+import { cancelMovement, dependencyModelInput, drawInstalledDependency, drawUdpipeDependency, drawConlluDependency, drawModelCcg, drawModelConstituency, drawTree, isWrittenTreeInput, sentenceFileName, treeFileName, treeForms, treeText } from '../src/shared/tree';
 import { isTraceLabel } from '../src/shared/tree-movement';
 import { lemmaCandidates, lemmaReadings, resolvePos, type PosLookup, type WordNetPos } from '../src/shared/wordnet-pos';
 
@@ -12,6 +12,133 @@ const lookup: PosLookup = word => {
   const readings = parts.filter(part => counts[part] > 0).map(part => [part, counts[part]] as const);
   return readings.length ? readings : undefined;
 };
+
+it.each([['offline', undefined], ['dictionary', lookup]] as const)('preserves lexical boundaries, predicates and inflections in audit contrasts (%s)', (_, pos) => {
+  const phrase = (sentence: string) => treeText(drawTree(sentence, 'constituency', pos));
+  const dep = (sentence: string) => treeText(drawTree(sentence, 'dependency', pos));
+  for (const [sentence, expected] of [
+    ['You know the answer.', '[NP [PRP You]] [VP [VBP know] [NP [DT the] [NN answer]]]'],
+    ['You know, I agree.', '[PRN [S [NP [PRP You]] [VP [VBP know]]] [, ,]] [S [NP [PRP I]] [VP [VBP agree]]]'],
+    ['She is going to school.', '[VBG going] [PP [IN to] [NP [NN school]]]'],
+    ['He is going to London.', '[VBG going] [PP [IN to] [NP [NNP London]]]'],
+    ['She is going to visit us.', '[VBG going] [VP [TO to] [VP [VB visit] [NP [PRP us]]]]'],
+    ['They let us go.', '[VBP let] [SBAR [NP [PRP us]] [VP [VB go]]]'],
+    ['Let us go.', '[VB Let] [SBAR [NP [PRP us]] [VP [VB go]]]'],
+    ['I like you.', '[VBP like] [NP [PRP you]]'],
+    ['I like you too.', '[VBP like] [NP [PRP you]] [ADVP [RB too]]'],
+    ['I like coffee now.', '[VBP like] [NP [NN coffee]] [ADVP [RB now]]'],
+    ['He too.', '[NP [PRP He]] [ADVP [RB too]]'],
+    ['Is he reading a book?', '[VBG reading] [NP [DT a] [NN book]]'],
+    ['Is he still reading?', '[ADVP [RB still]] [VP [VBG reading]]'],
+    ['Has he been reading?', '[VBN been] [VP [VBG reading]]'],
+    ['Are they running?', '[VBG running]'],
+    ['Was she singing?', '[VBG singing]'],
+    ['What is he doing?', '[VBG doing] t₁'],
+    ['Will the student read?', '[VB read]'],
+    ['Will he read a book?', '[VB read] [NP [DT a] [NN book]]'],
+    ['Could he swim?', '[VB swim]'],
+    ['Can he sing?', '[VB sing]'],
+    ['Who is running?', '[S t₁ [VP [VBZ is] [VP [VBG running]]]]'],
+    ['Which student is singing?', '[S t₁ [VP [VBZ is] [VP [VBG singing]]]]'],
+    ['What is happening?', '[S t₁ [VP [VBZ is] [VP [VBG happening]]]]'],
+    ['Who is happy?', '[S t₁ [VP [VBZ is] [ADJP [JJ happy]]]]'],
+    ['Who is the teacher?', '[SQ [VBZ is] [NP [DT the] [NN teacher]]]'],
+  ]) expect(phrase(sentence), sentence).toContain(expected);
+  for (const [word, tag] of [
+    ...['honest', 'modest', 'clever', 'bitter', 'eager', 'proper'].map(word => [word, 'JJ']),
+    ['happier', 'JJR'], ['happiest', 'JJS'], ['bigger', 'JJR'], ['biggest', 'JJS'], ['better', 'JJR'], ['best', 'JJS'],
+  ]) expect(phrase('She is ' + word + '.'), word).toContain('[' + tag + ' ' + word + ']');
+  for (const [noun, singularVerb, pluralVerb] of [
+    ['sheep', 'sleeps', 'sleep'], ['fish', 'swims', 'swim'], ['deer', 'runs', 'run'], ['series', 'begins', 'begin'],
+  ]) {
+    expect(phrase('One ' + noun + ' ' + singularVerb + '.')).toContain('[NN ' + noun + ']');
+    expect(phrase('Two ' + noun + ' ' + pluralVerb + '.')).toContain('[NNS ' + noun + ']');
+  }
+  for (const [sentence, edges] of [
+    ['I read the book at school.', ['4 book 2 obj', '5 at 6 case']],
+    ['I met her at school.', ['3 her 2 obj', '4 at 5 case']],
+    ['The teacher at school smiled.', ['3 at 4 case', '2 teacher 5 nsubj']],
+    ['Who did it?', ['1 Who 2 nsubj', '3 it 2 obj']],
+    ['Who did Mary see?', ['1 Who 4 obj', '3 Mary 4 nsubj']],
+    ['Who does he think left?', ['1 Who 5 nsubj', '3 he 4 nsubj', '5 left 4 ccomp']],
+    ['I believe him to be honest.', ['3 him 2 obj', '6 honest 2 xcomp']],
+    ['I saw him leave.', ['3 him 2 obj', '4 leave 2 xcomp']],
+    ['I want him to leave.', ['3 him 2 obj', '5 leave 2 xcomp']],
+    ['I believe that he is honest.', ['4 he 6 nsubj', '6 honest 2 ccomp']],
+    ['She called to say hello.', ['4 say 2 advcl']],
+  ] as const) for (const edge of edges) expect(dep(sentence).split('\n'), sentence).toContain(edge);
+});
+
+it('keeps question punctuation out of the projection choice and recognizes wrapped prose', () => {
+  for (const question of ['Is he happy', 'What is he doing', 'Which book did Mary read']) {
+    const plain = treeText(drawTree(question, 'xbar'));
+    expect(plain).toMatch(/^\[CP/u);
+    expect(treeText(drawTree(question + '?', 'xbar'))).toBe(plain.slice(0, -1) + ' [. ?]]');
+  }
+  for (const source of ['John left\n  after lunch.', 'John left\n  yesterday', 'John left\n  yesterday.',
+    'The professor that helped us\n  has read a lot of books']) {
+    expect(isWrittenTreeInput(source)).toBe(false);
+    for (const form of treeForms) expect(drawTree(source, form)).toEqual(drawTree(source.replace(/\n\s+/u, ' '), form));
+  }
+  expect(treeText(drawTree('(Yesterday) John left.'))).toContain('[PRN [-LRB- "("] [ADVP [RB Yesterday]] [-RRB- ")"]]');
+  expect(isWrittenTreeInput('My diagram\n  branch')).toBe(true);
+});
+
+it.each([['offline', undefined], ['dictionary', lookup]] as const)('keeps discourse modifiers and infinitival complements in their own clauses (%s)', (_, pos) => {
+  for (const [sentence, edges] of [
+    ['The bird flew away, however.', ['1 The 2 det', '2 bird 3 nsubj', '3 flew 0 root', '6 however 3 advmod']],
+    ['The cat, as we expected, slept.', ['4 as 6 mark', '5 we 6 nsubj', '6 expected 8 advcl']],
+    ['The bird, as usual, flew away.', ['4 as 5 mark', '5 usual 7 advcl']],
+    ['The bird that followed cranes, as predicted by the researchers from the university, flew away.',
+      ['4 followed 2 acl:relcl', '5 cranes 4 obj', '8 predicted 16 advcl', '16 flew 0 root']],
+    ["other than that i don't know.", ['4 i 7 nsubj', '5 do 7 aux', "6 n't 7 advmod", '7 know 0 root']],
+    ['“We’ve requested other nations to help us populate the zoo with different species of animals, including a pig,” Saqib said.',
+      ['2 We 4 nsubj', '3 ’ve 4 aux', '4 requested 25 ccomp', '6 nations 4 obj', '8 help 4 xcomp', '25 said 0 root']],
+    ['I requested plans to leave.', ['3 plans 2 obj', '5 leave 3 acl']],
+  ] as const) {
+    const dependency = treeText(drawTree(sentence, 'dependency', pos)).split('\n');
+    for (const edge of edges) expect(dependency, sentence).toContain(edge);
+  }
+});
+
+it('returns auto-indexed phrases and a moved head to their trace slots', () => {
+  for (const [sentence, expected] of [
+    ['Which book did Mary read', '[VP [VB read] [WHNP [WDT Which] [NOM [NN book]]]]'],
+    ['To whom did he speak?', '[VP [VB speak] [PP [IN To] [WHNP [WP whom]]]]'],
+    ['The letter was written by Mary', '[VBN written] [NP [DT The] [NN letter]]'],
+  ]) {
+    const diagram = drawTree(sentence);
+    const trace = diagram.nodes.find(node => node.label === 't₁')!;
+    const filler = diagram.nodes.find(node => node.label.endsWith('₁') && node !== trace)!;
+    const restored = cancelMovement(diagram, trace.id).diagram;
+    expect(cancelMovement(diagram, filler.id).diagram).toEqual(restored);
+    expect(treeText(restored), sentence).toContain(expected);
+    expect(restored.nodes.some(node => node.label.endsWith('₁') || !node.children.length && /^(?:WDT|WP|WHNP|T|C|V)$/u.test(node.label))).toBe(false);
+  }
+  const projected = drawTree('Which book did Mary read?', 'xbar');
+  const trace = projected.nodes.find(node => node.label === 't₂')!;
+  const restored = cancelMovement(projected, trace.id).diagram;
+  expect(treeText(restored)).toContain('[T did]');
+  expect(restored.nodes.some(node => node.label === 'C' && !node.children.length)).toBe(false);
+  for (const form of treeForms.filter(form => form !== 'dependency' && form !== 'ccg')) {
+    for (const [sentence, words] of [
+      ['Which book did Mary read', ['Which', 'book']],
+      ['To whom did he speak?', ['To', 'whom']],
+      ['The letter was written by Mary', ['The', 'letter']],
+    ] as const) {
+      const generated = drawTree(sentence, form);
+      const trace = generated.nodes.find(node => node.label === 't₁')!;
+      const { diagram, selected } = cancelMovement(generated, trace.id);
+      const index = new Map(diagram.nodes.map(node => [node.id, node]));
+      const leaves = (id: string): string[] => {
+        const node = index.get(id)!;
+        return node.children.length ? node.children.flatMap(leaves) : [node.label.split('|', 1)[0]];
+      };
+      expect(leaves(selected), form + ' ' + sentence).toEqual(words);
+      expect(diagram.nodes.some(node => node.label === 't₁')).toBe(false);
+    }
+  }
+});
 
 it('validates model dependency rows with the same rooted-tree rules as manual input', () => {
   const input = '# text = She left.\n1\tShe\tshe\tPRON\t_\t_\t2\tnsubj\t_\t_\n2\tleft\tleave\tVERB\t_\t_\t0\troot\t_\t_\n3\t.\t.\tPUNCT\t_\t_\t2\tpunct\t_\t_';
@@ -331,6 +458,47 @@ it('uses an original word boundary to distinguish a false negation from separate
   expect(drawUdpipeDependency('transplant unit', raw).nodes.map(node => node.label)).toEqual(['transplant', 'unit']);
   expect(drawUdpipeDependency('transpla nt unit', raw).nodes).toHaveLength(3);
   expect(drawConlluDependency(raw, 'transplant unit').nodes).toHaveLength(3);
+});
+
+it.each([
+  ['landed', 'land', 'flew', 'flew'],
+  ['followed', 'follow', 'cranes', 'insects'],
+])('validates the last word against the main predicate after %s', (verb, lemma, last, root) => {
+  const rows = [
+    ['The', 'the', 'DET', 'DT', 2, 'det'], ['insects', 'insect', 'NOUN', 'NNS', 0, 'root'],
+    ['that', 'that', 'PRON', 'WDT', 4, 'nsubj'], [verb, lemma, 'VERB', 'VBD', 2, 'acl:relcl'],
+    [last, last, 'NOUN', 'NN', 4, 'obj'],
+  ].map(([word, base, pos, tag, head, relation], index) => [index + 1, word, base, pos, tag, '_', head, relation, '_', '_'].join('\t')).join('\n');
+  const result = drawUdpipeDependency('The insects that ' + verb + ' ' + last, rows);
+  expect(result.nodes.find(node => node.id === result.root)?.label).toBe(root);
+  expect(result.nodes.find(node => node.label === verb)?.role).toBe('acl:relcl');
+  expect(drawConlluDependency(rows).root).toBe('n2');
+});
+
+it.each([
+  ['The insects that landed flew away', [2, 0, 4, 2, 4, 4], ['det', 'root', 'nsubj', 'acl:relcl', 'obj', 'advmod'],
+    ['DT', 'NNS', 'WDT', 'VBD', 'NN', 'RB'], [2, 5, 4, 2, 0, 5], ['det', 'nsubj', 'nsubj', 'acl:relcl', 'root', 'advmod']],
+  ['The dog that barked ran away', [2, 5, 4, 5, 0, 5], ['det', 'nsubj', 'nsubj', 'acl:relcl', 'root', 'advmod'],
+    ['DT', 'NN', 'WDT', 'VBD', 'VBD', 'RB'], [2, 5, 4, 2, 0, 5], ['det', 'nsubj', 'nsubj', 'acl:relcl', 'root', 'advmod']],
+  ['The birds that the cat chased flew away', [2, 0, 7, 5, 7, 7, 2, 7], ['det', 'root', 'obj', 'det', 'nsubj', 'amod', 'acl:relcl', 'advmod'],
+    ['DT', 'NNS', 'WDT', 'DT', 'NN', 'VBN', 'NN', 'RB'], [2, 7, 6, 5, 6, 2, 0, 7], ['det', 'nsubj', 'obj', 'det', 'nsubj', 'acl:relcl', 'root', 'advmod']],
+])('repairs affected attachments and preserves the model adverb in %s', (source, heads, labels, tags, repairedHeads, repairedLabels) => {
+  const pos: Record<string, string> = { DT: 'DET', WDT: 'PRON', NN: 'NOUN', NNS: 'NOUN', VBD: 'VERB', VBN: 'VERB', RB: 'ADV' };
+  const words = source.split(' ');
+  const rows = words.map((word, index) => [index + 1, word, word, pos[tags[index]], tags[index], '_', heads[index], labels[index], '_', '_'].join('\t')).join('\n');
+  const expected = words.map((word, index) => [index + 1, word, repairedHeads[index], repairedLabels[index]].join(' ')).join('\n');
+  expect(treeText(drawUdpipeDependency(source, rows))).toBe(expected);
+});
+
+it('restores a noun-tagged verb and a misattached compound after a plural relative', () => {
+  const sentence = 'The birds that followed foxes nest nearby';
+  const rows = [
+    ['The', 'DET', 'DT', 2, 'det'], ['birds', 'NOUN', 'NNS', 0, 'root'],
+    ['that', 'PRON', 'WDT', 4, 'nsubj'], ['followed', 'VERB', 'VBD', 2, 'acl:relcl'],
+    ['foxes', 'NOUN', 'NNS', 6, 'compound'], ['nest', 'NOUN', 'NN', 4, 'obj'], ['nearby', 'ADV', 'RB', 4, 'advmod'],
+  ].map(([word, pos, tag, head, role], i) => [i + 1, word, word, pos, tag, '_', head, role, '_', '_'].join('\t')).join('\n');
+  expect(treeText(drawUdpipeDependency(sentence, rows))).toBe(treeText(drawTree(sentence, 'dependency')));
+  expect(drawConlluDependency(rows).root).toBe('n2');
 });
 
 it.each([

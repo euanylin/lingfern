@@ -1,0 +1,137 @@
+import type { TreeDiagram } from '../../src/shared/tree';
+
+export function quotedQuestionNode(diagram: TreeDiagram, text: string) {
+  const byId = new Map(diagram.nodes.map(node => [node.id, node]));
+  const normalize = (value: string) => value.replace(/[“”]/gu, '"').replace(/’/gu, "'").replace(/\s+/gu, '');
+  const expected = normalize('"' + text + '"');
+  let quote: TreeDiagram['nodes'][number] | undefined;
+  const walk = (id: string): string => {
+    const node = byId.get(id)!;
+    if (!node.children.length) return normalize(node.label.split('|')[0]);
+    const surface = node.children.map(walk).join('');
+    if (surface === expected && (node.label === 'S' || node.label === 'S[wq]')) quote = node;
+    return surface;
+  };
+  walk(diagram.root);
+  return quote;
+}
+
+export const reportedQuestionCases: readonly {
+  source: string;
+  rule: readonly string[];
+  model: readonly [root: string, marker: string, terminal: string];
+  repair?: { subject: string; predicate: string; object?: string };
+  quote?: { text: string; retry?: true };
+}[] = [
+  { source: '“I have finished the work,” had he said?',
+    rule: [String.raw`had|((S\S)/(S\NP))/NP`, 'he|NP', String.raw`said|S\NP`],
+    model: ['S[dcl]', 'finished', String.raw`had|((S\S)/(S[pt]\NP))/NP`] },
+  { source: '“What is your name?” Ana asked him.',
+    rule: [String.raw`What|S/(S/NP)`, 'is|(S/NP)/NP', 'Ana|NP', String.raw`asked|((S\S)\NP)/NP`, 'him|NP'],
+    model: ['S', 'name', String.raw`What|S[wq]/(S[dcl]\NP)`], repair: { subject: 'Ana', predicate: 'asked' },
+    quote: { text: 'What is your name?' } },
+  { source: '“I will go tomorrow,” did Ana tell us?',
+    rule: [String.raw`did|((S\S)/(S\NP))/NP`, 'Ana|NP', String.raw`tell|(S\NP)/NP`],
+    model: ['S[dcl]', 'tomorrow', String.raw`tell|(S[b]\NP)/NP`] },
+  { source: '“You should leave,” will Bob have told them?',
+    rule: [String.raw`will|((S\S)/(S\NP))/NP`, String.raw`have|(S\NP)/(S\NP)`, String.raw`told|(S\NP)/NP`],
+    model: ['S[q]', 'Bob', String.raw`will|(S[q]/(S[b]\NP))/NP`] },
+  { source: '“Leave now,” did she say?',
+    rule: [String.raw`Leave|S\NP`, String.raw`did|((S\(S\NP))/(S\NP))/NP`],
+    model: ['S[q]', 'Leave', String.raw`did|(S[q]/(S[b]\NP))/NP`] },
+  { source: '“The work is done,” had Ana not said?',
+    rule: [String.raw`had|((S\S)/(S\NP))/NP`, String.raw`not|(S\NP)/(S\NP)`],
+    model: ['S[dcl]', 'done', String.raw`not|(S\NP)/(S\NP)`] },
+  { source: '“I have finished the work,” hadn’t he said?',
+    rule: [String.raw`n’t|(((S\S)/(S\NP))/NP)\(((S\S)/(S\NP))/NP)`, 'he|NP'],
+    model: ['S', 'finished', String.raw`finished|(S[pt]\NP)/NP`], repair: { subject: 'he', predicate: 'said' } },
+  { source: '“The work is done,” had he told Ana already?',
+    rule: [String.raw`had|((S\S)/(S\NP))/NP`, String.raw`told|(S\NP)/NP`, String.raw`already|(S\NP)\(S\NP)`],
+    model: ['S[q]', 'already', String.raw`told|(S[pt]\NP)/NP`] },
+  { source: '“I have finished,” should he have said that?',
+    rule: [String.raw`should|((S\S)/(S\NP))/NP`, String.raw`said|(S\NP)/NP`, 'that|NP'],
+    model: ['S[q]', 'that', String.raw`said|(S[pt]\NP)/NP`] },
+  { source: '“Who is the teacher?” Maria asked.',
+    rule: ['Who|S/(S/NP)', 'is|(S/NP)/NP'],
+    model: ['S[dcl]', 'teacher', String.raw`Who|S[wq]/(S[dcl]\NP)`] },
+  { source: '“What are your plans?” he asked.',
+    rule: ['What|S/(S/NP)', 'are|(S/NP)/NP'],
+    model: ['S[dcl]', 'plans', String.raw`are|(S[dcl]\NP)/NP`] },
+  { source: '“Whose book is this?” she asked.',
+    rule: ['Whose|(S/(S/NP))/N', 'book|N', 'this|NP'],
+    model: ['S', 'Whose', 'Whose|(S[wq]/(S[q]/NP))/N'], quote: { text: 'Whose book is this?' } },
+  { source: '“What happened next?” they wondered.',
+    rule: [String.raw`What|S/(S\NP)`, String.raw`happened|S\NP`, String.raw`wondered|(S\S)\NP`],
+    model: ['S[dcl]', 'wondered', String.raw`wondered|(S[dcl]\S[wq])\NP`] },
+  { source: 'Ana asked him, “What is your name?”',
+    rule: ['What|S/(S/NP)', String.raw`asked|((S\NP)/S)/NP`],
+    model: ['S', 'name', String.raw`What|S[wq]/(S[dcl]\NP)`], quote: { text: 'What is your name?' } },
+  { source: '“Which book did you buy?” Mia asked.',
+    rule: ['Which|(S/(S/NP))/N', String.raw`buy|(S\NP)/NP`],
+    model: ['S[dcl]', 'Which', 'Which|(S[wq]/(S[q]/NP))/N'] },
+  { source: '“Where are you going?” she asked him.',
+    rule: ['Where|S/(S/PP)', String.raw`going|(S\NP)/PP`, String.raw`asked|((S\S)\NP)/NP`],
+    model: ['S', 'Where', 'Where|S[wq]/S[q]'], repair: { subject: 'she', object: 'him', predicate: 'asked' },
+    quote: { text: 'Where are you going?', retry: true } },
+  { source: '“What’s your name?” Ana asked him.',
+    rule: ['What|S/(S/NP)', '’s|(S/NP)/NP'],
+    model: ['S', 'name', String.raw`'s|(S[dcl]\NP)/NP`], repair: { subject: 'Ana', predicate: 'asked' } },
+  { source: '“Why did she leave?” did he ask Ana?',
+    rule: ['Why|S/S', String.raw`did|((S\S)/(S\NP))/NP`, String.raw`ask|(S\NP)/NP`],
+    model: ['S', 'Why', 'Why|S[wq]/S[q]'], quote: { text: 'Why did she leave?' } },
+  { source: '“What was wrong?” Ana asked.',
+    rule: [String.raw`What|S/(S\NP)`, String.raw`wrong|S\NP`],
+    model: ['S[dcl]', 'wrong', String.raw`wrong|S[adj]\NP`] },
+  { source: '“How old are you?” Ana asked him.',
+    rule: [String.raw`are|(S/(S\NP))/NP`, String.raw`old|S\NP`],
+    model: ['S', 'How', String.raw`old|S[adj]\NP`], quote: { text: 'How old are you?', retry: true } },
+  { source: '“What is your age?” Leo asked her.',
+    rule: ['Leo|NP', String.raw`asked|((S\S)\NP)/NP`, 'her|NP'],
+    model: ['S', 'age', String.raw`What|S[wq]/(S[dcl]\NP)`], repair: { subject: 'Leo', predicate: 'asked' } },
+  { source: '“When can we leave?” Ben asked me.',
+    rule: ['Ben|NP', String.raw`asked|((S\S)\NP)/NP`, 'me|NP'],
+    model: ['S', 'When', 'When|S[wq]/S[q]'], repair: { subject: 'Ben', predicate: 'asked' } },
+  { source: '“Where do you live?” Nora asked him.',
+    rule: ['Nora|NP', String.raw`asked|((S\S)\NP)/NP`, 'him|NP'],
+    model: ['S', 'Nora', 'Where|S[wq]/S[q]'], repair: { subject: 'Nora', predicate: 'asked' } },
+  { source: '“What is your name?” Ana asked quietly.',
+    rule: ['Ana|NP', String.raw`asked|(S\S)\NP`],
+    model: ['S[dcl]', 'quietly', String.raw`quietly|S\S`] },
+  { source: '“Where are you going?” she asked her.',
+    rule: [String.raw`asked|((S\S)\NP)/NP`],
+    model: ['S', 'her', 'Where|S[wq]/S[q]'], repair: { subject: 'she', object: 'her', predicate: 'asked' },
+    quote: { text: 'Where are you going?', retry: true } },
+  { source: '“Where are you going?” he asked me.',
+    rule: [String.raw`asked|((S\S)\NP)/NP`],
+    model: ['S', 'me', 'Where|S[wq]/S[q]'], repair: { subject: 'he', object: 'me', predicate: 'asked' },
+    quote: { text: 'Where are you going?', retry: true } },
+  { source: '“How are you feeling?” she asked him.',
+    rule: [String.raw`asked|((S\S)\NP)/NP`],
+    model: ['S', 'feeling', 'How|S[wq]/S[q]'], repair: { subject: 'she', object: 'him', predicate: 'asked' },
+    quote: { text: 'How are you feeling?', retry: true } },
+  { source: '“What should I do?” she asked them.',
+    rule: [String.raw`asked|((S\S)\NP)/NP`],
+    model: ['S', 'them', 'What|S[wq]/(S[q]/NP)'], repair: { subject: 'she', object: 'them', predicate: 'asked' },
+    quote: { text: 'What should I do?', retry: true } },
+  { source: '“Will you be there?” she asked him.',
+    rule: [String.raw`asked|((S\S)\NP)/NP`],
+    model: ['S', 'Will', String.raw`Will|(S[q]/(S[b]\NP))/NP`], repair: { subject: 'she', object: 'him', predicate: 'asked' } },
+  { source: '“Where are they going?” she asked the boy.',
+    rule: ['she|NP', String.raw`asked|((S\S)\NP)/NP`, 'the|NP/N', 'boy|N'],
+    model: ['S', 'boy', 'Where|S[wq]/S[q]'], quote: { text: 'Where are they going?', retry: true } },
+  { source: '“Where are you going?” did she ask him?',
+    rule: ['she|NP', String.raw`ask|(S\NP)/NP`, 'him|NP'],
+    model: ['S', 'did', 'Where|S[wq]/S[q]'], quote: { text: 'Where are you going?' } },
+  { source: '“Where are you going?” she asked him quietly.',
+    rule: ['she|NP', String.raw`asked|((S\S)\NP)/NP`, 'him|NP'],
+    model: ['S', 'quietly', String.raw`quietly|((S\S)\NP)\((S\S)\NP)`], quote: { text: 'Where are you going?', retry: true } },
+  { source: 'She asked him, “Where are you going?”',
+    rule: ['She|NP', String.raw`asked|((S\NP)/S)/NP`, 'him|NP'],
+    model: ['S', 'going', 'Where|S[wq]/S[q]'], quote: { text: 'Where are you going?', retry: true } },
+  { source: '“Where will he go?!” Ana asked him.',
+    rule: ['Ana|NP', String.raw`asked|((S\S)\NP)/NP`, 'him|NP'],
+    model: ['S', 'will', 'Where|S[wq]/S[q]'], quote: { text: 'Where will he go?!', retry: true } },
+  { source: '“Where did you put it?” Ana asked him.',
+    rule: ['it|NP', 'Ana|NP', 'him|NP'],
+    model: ['S', 'put', 'Where|S[wq]/S[q]'], quote: { text: 'Where did you put it?' } },
+];

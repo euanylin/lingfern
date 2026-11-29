@@ -1,0 +1,6 @@
+{
+  "source": "“Where,” she asked him, “are you going?”",
+  "quote": "Where are you going?",
+  "auto": "(<T S[wq] 1 2> (<L S/S POS POS `` S/S>) (<T S[wq] 0 2> (<L S[wq]/S[q] POS POS Where S[wq]/S[q]>) (<T S[q] 1 2> (<T S/S 0 2> (<T S/S 0 2> (<T S[dcl] 1 2> (<L , POS POS , ,>) (<T S[dcl] 1 2> (<L , POS POS '' ,>) (<T S[dcl] 1 2> (<L NP POS POS she NP>) (<T S[dcl]\\NP 0 2> (<L (S[dcl]\\NP)/NP POS POS asked (S[dcl]\\NP)/NP>) (<L NP POS POS him NP>) ) ) ) ) (<L , POS POS , ,>) ) (<L RRB POS POS `` RRB>) ) (<T S[q] 0 2> (<T S[q] 0 2> (<T S[q] 0 2> (<T S[q]/(S[ng]\\NP) 0 2> (<L (S[q]/(S[ng]\\NP))/NP POS POS are (S[q]/(S[ng]\\NP))/NP>) (<L NP POS POS you NP>) ) (<L S[ng]\\NP POS POS going S[ng]\\NP>) ) (<L . POS POS ? .>) ) (<L . POS POS '' .>) ) ) ) )",
+  "reply": "(<T S[wq] 0 2> (<T S[wq] 0 2> (<L S[wq]/S[q] POS POS Where S[wq]/S[q]>) (<T S[q] 0 2> (<T S[q]/(S[ng]\\NP) 0 2> (<L (S[q]/(S[ng]\\NP))/NP POS POS are (S[q]/(S[ng]\\NP))/NP>) (<L NP POS POS you NP>) ) (<L S[ng]\\NP POS POS going S[ng]\\NP>) ) ) (<L . POS POS ? .>) )"
+}

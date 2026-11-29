@@ -232,6 +232,7 @@
     "autoSaveFailed": "Error al guardar automáticamente. Comprueba el espacio disponible y guarda manualmente.",
     "move": "Movimiento",
     "chooseTrace": "Selecciona la huella a la que quieres volver y cancela el movimiento.",
+    "formRegenerated": "El árbol se regeneró a partir del texto original. Usa Deshacer para recuperar tus cambios.",
     "moveIndexFull": "Los 99 índices de movimiento están en uso. Desvincula un movimiento para liberar un índice.",
     "moveClear": "Desvincular movimiento",
     "undo": "Deshacer",

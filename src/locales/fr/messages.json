@@ -232,6 +232,7 @@
     "autoSaveFailed": "Échec de l’enregistrement automatique. Vérifiez l’espace disponible et enregistrez manuellement.",
     "move": "Déplacement",
     "chooseTrace": "Sélectionnez la trace correspondant à la position de retour, puis annulez le déplacement.",
+    "formRegenerated": "L’arbre a été régénéré à partir du texte source. Utilisez Annuler pour retrouver vos modifications.",
     "moveIndexFull": "Les 99 indices de déplacement sont utilisés. Dissociez un déplacement pour libérer un indice.",
     "moveClear": "Dissocier le déplacement",
     "undo": "Annuler",

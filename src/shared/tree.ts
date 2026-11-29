@@ -1,135 +1,19 @@
-import { deflateSync } from 'fflate';
-import { z } from 'zod';
-import { tidyTreeLayout, type TidyInput } from './tidy-tree';
-import { fixedDependencyMarkers, indexMovement, parseTaggedSentence } from './tree-parse';
-import { isReportingVerb } from './tree-ranking';
+import { blankTree, maxChildren, maxDepth, maxLabel, maxNodes, maxRole, maxTreeSourceLength, orderedDependencyNodes, treeDiagramSchema, treeForms, type TreeDiagram, type TreeForm } from './tree-diagram';
+import { fixedDependencyMarkers, hasMatrixObjectAfterBareRelativeVerb, indexMovement, matrixVerbAfterBareRelativeObject, parseTaggedSentence, recoverClauseGrammar, recoverModelRelativeBoundary } from './tree-parse';
 import { glossParts, joinFalseNegations, proseListItem, refineModelAttachments, type ModelDependencyRow } from './tree-udpipe';
 import { calendarDateHead, calendarMonth } from './tree-dates';
 import { auxiliaryKey } from './tree-auxiliary';
 import type { PosLookup } from './wordnet-pos';
 import { isTraceLabel, labelIndex, movementPairs, nextIndex, normalizeMovementLabel, normalizeTreeInput, withIndex, withoutIndex } from './tree-movement';
-import { presentTree, phraseDependencies, rowsToDependency, type RawNode, type TreeForm } from './tree-forms';
-export type { TreeForm } from './tree-forms';
+import { discourseAdverb, headIndex, isFiniteVerbPhrase, isQuotedWhQuestion, isReportingVerb, presentReportingAside, presentTree, phraseDependencies, quotedReportingArguments, rowsToDependency, type RawNode } from './tree-forms';
+import { fallbackPos } from './tree-lexicon';
+export { blankTree, isClearedTree, orderedDependencyNodes, treeDiagramSchema, treeFormRoot, treeForms, type TreeDiagram, type TreeForm } from './tree-diagram';
+export { estimateLabelWidth, labelLines, layoutTree, treeArrowPath, treeArrowPoints, treeEdgeLabelPoint, treePdf, treeSvg, type TreeLayout, type TreePdfLabel } from './tree-render';
 
-// Bound memory use and recursion for imported trees.
-const maxNodes = 5000;
-const maxChildren = maxNodes;
-const maxDepth = 1000;
-const maxLabel = 200;
-const maxRole = 80;
-const nodeHeight = 44;
-const gapX = 16;
-const gapY = 28;
-const pad = 20;
-const labelSchema = z.string().trim().min(1).max(maxLabel).regex(/^[^\p{C}]+$/u);
-const roleSchema = z.string().trim().min(1).max(maxRole).regex(/^[^\p{C}]+$/u);
-const nodeIdSchema = z.string().regex(/^[a-z0-9]{1,10}$/);
-const nodeSchema = z.object({
-  id: nodeIdSchema,
-  label: labelSchema,
-  children: z.array(nodeIdSchema).max(maxChildren),
-  role: roleSchema.optional(),
-  order: z.number().int().min(0).max(999999).optional(),
-}).strict();
-
-export const treeForms = ['constituency', 'dependency', 'xbar', 'bare', 'tag', 'cst', 'ast', 'ccg', 'feature'] as const;
-
-export const treeDiagramSchema = z.object({
-  nodes: z.array(nodeSchema).min(1).max(maxNodes),
-  root: nodeIdSchema,
-  kind: z.enum(['phrase', 'dependency']).optional(),
-  form: z.enum(treeForms).optional(),
-}).strict().superRefine((diagram, ctx) => {
-  const byId = new Map<string, z.infer<typeof nodeSchema>>();
-  for (const node of diagram.nodes) {
-    if (byId.has(node.id)) { ctx.addIssue({ code: 'custom', message: 'Duplicate tree node' }); return; }
-    byId.set(node.id, node);
-  }
-  if (!byId.has(diagram.root)) { ctx.addIssue({ code: 'custom', message: 'Missing tree root' }); return; }
-  const parent = new Set<string>();
-  for (const node of diagram.nodes) {
-    for (const child of node.children) {
-      if (!byId.has(child) || parent.has(child) || child === diagram.root) { ctx.addIssue({ code: 'custom', message: 'Invalid tree link' }); return; }
-      parent.add(child);
-    }
-  }
-  const reached = new Set<string>();
-  const walk = (id: string, depth: number): boolean => {
-    if (depth > maxDepth) { ctx.addIssue({ code: 'custom', message: 'Tree too deep' }); return false; }
-    if (reached.has(id)) { ctx.addIssue({ code: 'custom', message: 'Cyclic tree' }); return false; }
-    reached.add(id);
-    return byId.get(id)!.children.every(child => walk(child, depth + 1));
-  };
-  if (!walk(diagram.root, 0) || reached.size !== diagram.nodes.length) ctx.addIssue({ code: 'custom', message: 'Disconnected tree' });
-});
-export type TreeDiagram = z.infer<typeof treeDiagramSchema>;
-export const treeFormRoot: Record<TreeForm, string> = {
-  constituency: 'S',
-  dependency: 'ROOT',
-  xbar: 'TP',
-  bare: 'v',
-  tag: 'S',
-  cst: 'S',
-  ast: 'S',
-  ccg: 'S',
-  feature: 'S|HEAD ?',
-};
 function carry(diagram: Pick<TreeDiagram, 'kind' | 'form'>) {
   return { ...(diagram.kind ? { kind: diagram.kind } : {}), ...(diagram.form ? { form: diagram.form } : {}) };
 }
 type Raw = { label: string; children: Raw[]; writtenRole?: string };
-type TreePoint = { x: number; y: number };
-export type TreeLayout = {
-  width: number;
-  height: number;
-  nodes: { id: string; label: string; x: number; y: number; width: number; height: number }[];
-  edges: { x1: number; y1: number; x2: number; y2: number; label?: string; bend?: number; level?: number; arrow?: boolean }[];
-};
-
-const round = (value: number) => Math.round(value * 100) / 100;
-
-export function treeEdgeLabelPoint(edge: TreeLayout['edges'][number]): TreePoint {
-  return {
-    x: round((edge.x1 + edge.x2) / 2),
-    y: round(edge.bend ? Math.min(edge.y1, edge.y2) - edge.bend * .72 : (edge.y1 + edge.y2) / 2),
-  };
-}
-
-export function labelLines(label: string) {
-  const lines = label.split('|').map(line => line.trim()).filter(Boolean);
-  return lines.length > 1 ? lines : [label];
-}
-
-// Fixed ASCII advances keep server and browser layouts aligned.
-const textWidths = [4, 6, 9, 11, 11, 16, 12, 5, 7, 7, 8, 11, 5, 8, 5, 5, 11, 8, 10, 11, 11, 11, 11, 10, 11, 11, 5, 5, 11, 11, 11, 9, 15, 12, 11, 12, 12, 10, 10, 12, 12, 5, 9, 11, 10, 14, 12, 13, 11, 13, 11, 11, 11, 12, 11, 16, 12, 11, 11, 7, 5, 7, 11, 10, 8, 9, 10, 9, 10, 10, 7, 10, 10, 10, 5, 5, 10, 5, 15, 10, 10, 10, 10, 7, 9, 7, 10, 9, 13, 9, 9, 9, 7, 5, 7, 11];
-
-export function estimateLabelWidth(label: string) {
-  let widest = 0;
-  for (const line of label.split('|')) {
-    let width = 0;
-    for (const char of line.trim()) {
-      const code = char.codePointAt(0) ?? 0;
-      width += code >= 32 && code <= 126 ? textWidths[code - 32] : 16;
-    }
-    widest = Math.max(widest, width);
-  }
-  return Math.max(nodeHeight, widest + 32);
-}
-
-export function blankTree(form: TreeForm = 'constituency'): TreeDiagram {
-  const label = treeFormRoot[form];
-  return treeDiagramSchema.parse({
-    root: 'n1',
-    form,
-    ...(form === 'dependency' ? { kind: 'dependency' as const } : {}),
-    nodes: [{ id: 'n1', label, children: [], ...(form === 'dependency' ? { order: 0 } : {}) }],
-  });
-}
-
-export function isClearedTree(diagram: TreeDiagram, source: string, form: TreeForm) {
-  return !source.trim() && diagram.nodes.length === 1 && diagram.nodes[0].label === treeFormRoot[form];
-}
-
 // The built-in example must render identically before and after hydration.
 export const exampleSentence = 'The man who caught the ball is my uncle';
 
@@ -255,18 +139,43 @@ export function cancelMovement(diagram: TreeDiagram, id: string) {
     if (id === head.id && traces.length > 1) throw new Error('TREE_CHOOSE_TRACE');
     const trace = id === head.id ? traces[0] : selected!;
     const site = diagram.nodes.find(node => node.children.includes(trace.id))!;
+    const parents = new Map(diagram.nodes.flatMap(node => node.children.map(child => [child, node.id] as const)));
+    const ancestry: TreeDiagram['nodes'] = [];
+    const byId = new Map(diagram.nodes.map(node => [node.id, node]));
+    for (let origin = byId.get(parents.get(head.id) ?? ''); origin && origin.id !== diagram.root;
+      origin = byId.get(parents.get(origin.id) ?? '')) ancestry.push(origin);
+    const origin = ancestry[0];
+    const phraseLabel = (node: TreeDiagram['nodes'][number]) => node.label.split('|', 1)[0];
+    const wh = ancestry.findIndex(node => /^(?:WHNP|WHPP|WHADVP|WHADJP|WhP)$/u.test(phraseLabel(node)));
+    const auxiliary = origin && /^(?:C|T|V)$/u.test(origin.label) && origin.children.length === 1;
+    const lexicalHead = origin?.children.length === 1 && /^(?:NNP?S?|WP\$?|WDT|WRB|N|Wh|Adv)$/u.test(origin.label);
+    const flatProjection = diagram.form === 'ast' || diagram.form === 'feature';
+    const whBoundary = ancestry.findIndex((node, at) => at > wh && /^(?:S|SQ|SBARQ?|CP)$/u.test(phraseLabel(node)));
+    const piedPiping = ancestry.slice(wh + 1, whBoundary < 0 ? undefined : whBoundary).find(node => phraseLabel(node) === 'PP');
+    const word = withoutIndex(head.label);
+    const bare = diagram.form === 'bare' && origin && origin.children.length > 1 && traces.length === 1
+      && (/^(?:who|whom|which|what|whose|where|when|why|how)$/iu.test(word)
+        || word === origin.label && !auxiliaryTags.has(auxiliaryKey(word)));
+    // Automatic indices sit on a visible head, while the landing slot belongs to the phrase.
+    const unit = head.children.length || auxiliary ? head
+      : (lexicalHead || flatProjection) && wh >= 0 ? piedPiping ?? ancestry[wh]
+        : bare ? origin : lexicalHead || flatProjection ? ancestry.find(node => phraseLabel(node) === 'NP') ?? head : head;
+    const wrap = unit !== head && site.id !== diagram.root && site.children.length === 1 && /^(?:NP|PP|ADVP|AP|ADJP)$/u.test(phraseLabel(site));
+    const landing = wrap ? site : trace;
     // Later edits may have placed the old site inside the moving subtree.
-    if (containsNode(diagram, head.id, site.id)) return { diagram, selected: id };
-    if (depths(diagram).get(site.id)! + 1 + subtreeHeight(diagram, head.id) > maxDepth) throw new Error('TREE_TOO_BIG');
+    if (containsNode(diagram, unit.id, site.id)) return { diagram, selected: id };
+    if (depths(diagram).get(landing.id)! + subtreeHeight(diagram, unit.id) > maxDepth) throw new Error('TREE_TOO_BIG');
     const next = clone(diagram);
-    next.nodes = next.nodes.filter(node => node.id !== trace.id);
+    const emptyOrigin = unit === head && auxiliary && origin !== site ? origin.id : undefined;
+    next.nodes = next.nodes.filter(node => node.id !== trace.id && (!wrap || node.id !== site.id) && node.id !== emptyOrigin);
     for (const node of next.nodes) {
-      node.children = node.children.filter(child => child !== head.id).map(child => child === trace.id ? head.id : child);
+      node.children = node.children.filter(child => child !== unit.id && child !== emptyOrigin).map(child => child === landing.id ? unit.id : child);
       if (node.id === head.id && traces.length === 1) node.label = withoutIndex(node.label);
     }
-    return { diagram: treeDiagramSchema.parse(next), selected: head.id };
+    return { diagram: treeDiagramSchema.parse(next), selected: unit.id };
   }
-  // Ambiguous legacy annotations have no recoverable landing site.
+  // A damaged trace chain has no safe landing site. Plain legacy label pairs still unlink.
+  if (traces.length && diagram.kind !== 'dependency') return { diagram, selected: id };
   return { diagram: treeDiagramSchema.parse({ ...diagram, nodes: diagram.nodes.map(node =>
     labelIndex(node.label) === index ? { ...node, label: withoutIndex(node.label) } : node) }), selected: id };
 }
@@ -322,10 +231,6 @@ export function moveNode(diagram: TreeDiagram, id: string, direction: -1 | 1) {
   if (target < 0 || target >= parent.children.length) return diagram;
   [parent.children[index], parent.children[target]] = [parent.children[target], parent.children[index]];
   return treeDiagramSchema.parse(next);
-}
-
-export function orderedDependencyNodes(diagram: TreeDiagram) {
-  return [...diagram.nodes].sort((left, right) => (left.order ?? 0) - (right.order ?? 0) || left.id.localeCompare(right.id));
 }
 
 function moveDependency(diagram: TreeDiagram, id: string, direction: -1 | 1) {
@@ -404,7 +309,14 @@ export function treeText(diagram: TreeDiagram) {
   };
   const text = write(diagram.root);
   const root = byId.get(diagram.root)!;
-  return !root.children.length && (root.role || root.label !== treeFormRoot[diagram.form ?? 'constituency']) ? `[${text}]` : text;
+  return root.children.length ? text : `[${text}]`;
+}
+
+export function treeSource(diagram: TreeDiagram) {
+  const body = treeText(diagram);
+  const { form } = diagram;
+  return diagram.kind !== 'dependency' && form && form !== 'constituency' && form !== 'dependency'
+    ? `# Lingfern tree ${form}\n${body}` : body;
 }
 
 function dependencyText(diagram: TreeDiagram) {
@@ -489,213 +401,6 @@ export function sentenceFileName(text: string, limit = 80) {
   if (!trimmed || isWrittenTreeInput(trimmed)) return;
   const kept = fileNameStem(trimmed.split(/\s+/u), limit);
   return kept.length > 1 ? kept.join('-') : undefined;
-}
-
-export function layoutTree(diagram: TreeDiagram, measure: (label: string) => number = estimateLabelWidth): TreeLayout {
-  if (diagram.kind === 'dependency') return layoutDependency(diagram, measure);
-  const byId = new Map(diagram.nodes.map(node => [node.id, node]));
-  const build = (id: string): TidyInput => {
-    const node = byId.get(id)!;
-    const lines = labelLines(node.label);
-    return {
-      id,
-      width: Math.max(nodeHeight, ...lines.map(measure)),
-      height: lines.length === 1 ? nodeHeight : lines.length * 18 + 16,
-      children: node.children.map(build),
-    };
-  };
-  const { placed, bounds } = tidyTreeLayout(build(diagram.root), gapX, gapY);
-  const dx = pad - bounds.left, dy = pad - bounds.top;
-  const nodes: TreeLayout['nodes'] = diagram.nodes.map(node => {
-    const { x, y, width, height } = placed.get(node.id)!;
-    return {
-      id: node.id,
-      label: node.label,
-      x: round(x + dx),
-      y: round(y + dy),
-      width,
-      height,
-    };
-  });
-  const byLayout = new Map(nodes.map(node => [node.id, node]));
-  const edges: TreeLayout['edges'] = diagram.nodes.flatMap(node => node.children.map(childId => {
-    const parent = byLayout.get(node.id)!, child = byLayout.get(childId)!, linked = byId.get(childId)!;
-    return { x1: round(parent.x + parent.width / 2), y1: round(parent.y + parent.height), x2: round(child.x + child.width / 2), y2: round(child.y), ...(linked.role ? { label: linked.role } : {}) };
-  }));
-  return { width: Math.ceil(bounds.right + dx + pad), height: Math.ceil(bounds.bottom + dy + pad), nodes, edges };
-}
-
-// Dependency arcs follow displaCy: one level per distinct span, so longer arcs sit higher.
-function layoutDependency(diagram: TreeDiagram, measure: (label: string) => number): TreeLayout {
-  const ordered = orderedDependencyNodes(diagram);
-  const index = new Map(ordered.map((node, position) => [node.id, position]));
-  const widths = ordered.map(node => Math.max(nodeHeight, measure(node.label)));
-  const centers: number[] = [];
-  let cursor = pad;
-  ordered.forEach((_, position) => { centers.push(cursor + widths[position] / 2); cursor += widths[position] + gapX; });
-  const arcs = diagram.nodes.flatMap(node => node.children.map(childId => {
-    const dependent = index.get(childId)!;
-    return { head: index.get(node.id)!, dependent, role: ordered[dependent].role };
-  }));
-  const spans = [...new Set(arcs.map(arc => Math.abs(arc.dependent - arc.head)))].sort((left, right) => left - right);
-  const levels = new Map(spans.map((span, index) => [span, index + 1]));
-  const step = 20, base = 12;
-  const top = Math.max(nodeHeight, pad + (spans.length + 1) * step);
-  const nodes = ordered.map((node, position) => ({ id: node.id, label: node.label, x: round(centers[position] - widths[position] / 2), y: top, width: widths[position], height: nodeHeight }));
-  const edges = arcs.map(arc => {
-    const level = levels.get(Math.abs(arc.dependent - arc.head))!;
-    return {
-      x1: round(centers[arc.head]), y1: top,
-      x2: round(centers[arc.dependent]), y2: top,
-      bend: base + level * step,
-      level,
-      arrow: true,
-      ...(arc.role ? { label: arc.role } : {}),
-    };
-  });
-  return { width: Math.ceil(cursor - gapX + pad), height: top + nodeHeight + pad, nodes, edges };
-}
-
-function escapeXml(text: string) {
-  return text.replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]!);
-}
-
-function concatBytes(parts: Uint8Array[]) {
-  const out = new Uint8Array(parts.reduce((sum, part) => sum + part.length, 0));
-  let offset = 0;
-  for (const part of parts) { out.set(part, offset); offset += part.length; }
-  return out;
-}
-
-// Helvetica-Bold advances for U+0020 through U+007E, in thousandths of an em.
-const helveticaBold = [278, 333, 474, 556, 556, 889, 722, 238, 333, 333, 389, 584, 278, 333, 278, 278, 556, 556, 556, 556, 556, 556, 556, 556, 556, 556, 333, 333, 584, 584, 584, 611, 975, 722, 722, 722, 722, 667, 611, 778, 722, 278, 556, 722, 611, 833, 722, 778, 667, 778, 722, 667, 611, 722, 667, 944, 667, 667, 611, 333, 278, 333, 584, 556, 333, 556, 611, 556, 611, 556, 333, 611, 611, 278, 278, 556, 278, 889, 611, 611, 611, 611, 389, 556, 333, 611, 556, 778, 556, 556, 500, 389, 280, 389, 584];
-
-export type TreePdfLabel = { width: number; height: number; cssWidth: number; cssHeight: number; rgb: Uint8Array } | null;
-
-function pdfHex(value: string) {
-  const bytes = [0xfe, 0xff];
-  for (const char of value) {
-    const code = char.codePointAt(0)!;
-    const encoded = code > 0xffff ? [0xd800 + ((code - 0x10000) >> 10), 0xdc00 + ((code - 0x10000) & 0x3ff)] : [code];
-    for (const unit of encoded) bytes.push(unit >> 8, unit & 0xff);
-  }
-  return `<${bytes.map(byte => byte.toString(16).padStart(2, '0')).join('')}>`;
-}
-
-function pdfLiteral(value: string) {
-  return `(${value.replace(/[\\()]/g, char => `\\${char}`)})`;
-}
-
-// Embed bitmap labels with their original text for PDF readers.
-export function treePdf(layout: TreeLayout, labels: TreePdfLabel[], edgeLabels: TreePdfLabel[] = []) {
-  if (labels.length !== layout.nodes.length || layout.width < 1 || layout.height < 1) throw new Error('TREE_EXPORT');
-  const fontSize = 16;
-  // Fit all drawing operations within the 14,400-point page limit.
-  const scale = Math.min(1, 14400 / Math.max(layout.width, layout.height));
-  const pageWidth = Math.min(14400, Math.ceil(layout.width * scale));
-  const pageHeight = Math.min(14400, Math.ceil(layout.height * scale));
-  const flip = layout.height;
-  const images: { name: string; label: Exclude<TreePdfLabel, null> }[] = [];
-  const drawing = [`q`, ...(scale < 1 ? [`${scale} 0 0 ${scale} 0 0 cm`] : []), `1 1 1 rg`, `0 0 ${layout.width} ${layout.height} re`, `f`, `0 0 0 RG`, `1.5 w`, `1 J`];
-  for (const edge of layout.edges) {
-    const y1 = round(flip - edge.y1), y2 = round(flip - edge.y2);
-    if (!edge.bend) { drawing.push(`${edge.x1} ${y1} m`, `${edge.x2} ${y2} l`, `S`); continue; }
-    const cx = (edge.x1 + edge.x2) / 2, cy = Math.min(edge.y1, edge.y2) - edge.bend, py = round(flip - cy);
-    const c1x = round(edge.x1 + (cx - edge.x1) * 2 / 3), c1y = round(y1 + (py - y1) * 2 / 3);
-    const c2x = round(edge.x2 + (cx - edge.x2) * 2 / 3), c2y = round(y2 + (py - y2) * 2 / 3);
-    drawing.push(`${edge.x1} ${y1} m`, `${c1x} ${c1y} ${c2x} ${c2y} ${edge.x2} ${y2} c`, `S`);
-  }
-  const printable = (value: string) => [...value].every(char => { const code = char.charCodeAt(0); return code >= 32 && code <= 126; });
-  layout.edges.forEach(edge => {
-    if (!edge.arrow) return;
-    const [tip, left, right] = treeArrowPoints(edge);
-    drawing.push('0 0 0 rg', `${tip.x} ${round(flip - tip.y)} m`, `${left.x} ${round(flip - left.y)} l`,
-      `${right.x} ${round(flip - right.y)} l`, 'h', 'f', '0 0 0 RG');
-  });
-  function drawLabel(text: string, lines: string[], image: TreePdfLabel | undefined, x: number, y: number, size: number) {
-    if (image) {
-      if (image.width < 1 || image.height < 1 || image.cssWidth < 1 || image.cssHeight < 1 || image.rgb.length !== image.width * image.height * 3) throw new Error('TREE_EXPORT');
-      const name = `Im${images.length}`;
-      images.push({ name, label: image });
-      const left = round(x - image.cssWidth / 2);
-      const bottom = round(flip - y - image.cssHeight / 2);
-      drawing.push(`/Span << /ActualText ${pdfHex(text)} >> BDC`, 'q', `${image.cssWidth} 0 0 ${image.cssHeight} ${left} ${bottom} cm`, `/${name} Do`, 'Q', 'EMC');
-      return;
-    }
-    for (const [index, line] of lines.entries()) {
-      if (!printable(line)) throw new Error('TREE_EXPORT');
-      const width = [...line].reduce((sum, char) => sum + helveticaBold[char.charCodeAt(0) - 32], 0) * size / 1000;
-      const left = round(x - width / 2);
-      const baseline = round(flip - y - (index - (lines.length - 1) / 2) * 18 - size * 0.25);
-      drawing.push('BT', `/F1 ${size} Tf`, '0 0 0 rg', `1 0 0 1 ${left} ${baseline} Tm`, `${pdfLiteral(line)} Tj`, 'ET');
-    }
-  }
-  layout.edges.forEach((edge, index) => {
-    if (!edge.label) return;
-    const { x, y } = treeEdgeLabelPoint(edge);
-    drawLabel(edge.label, [edge.label], edgeLabels[index], x, y, 12);
-  });
-  layout.nodes.forEach((node, index) => {
-    drawLabel(node.label, labelLines(node.label), labels[index], node.x + node.width / 2, node.y + node.height / 2, fontSize);
-  });
-  drawing.push(`Q`);
-  const encoded = new TextEncoder();
-  const content = encoded.encode(`${drawing.join('\n')}\n`);
-  const xobjects = images.map((image, index) => `/${image.name} ${6 + index} 0 R`).join(' ');
-  const objects = [
-    encoded.encode('<< /Type /Catalog /Pages 2 0 R >>'),
-    encoded.encode('<< /Type /Pages /Kids [3 0 R] /Count 1 >>'),
-    encoded.encode(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${pageWidth} ${pageHeight}] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> /XObject << ${xobjects} >> >> >>`),
-    concatBytes([encoded.encode(`<< /Length ${content.length} >>\nstream\n`), content, encoded.encode('endstream')]),
-    encoded.encode('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>'),
-    ...images.map(image => {
-      const bytes = deflateSync(image.label.rgb);
-      return concatBytes([encoded.encode(`<< /Type /XObject /Subtype /Image /Width ${image.label.width} /Height ${image.label.height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /FlateDecode /Length ${bytes.length} >>\nstream\n`), bytes, encoded.encode('\nendstream')]);
-    }),
-  ];
-  const header = encoded.encode('%PDF-1.4\n');
-  let cursor = header.length;
-  const offsets: number[] = [];
-  const body = objects.map((object, index) => {
-    offsets.push(cursor);
-    const wrapped = concatBytes([encoded.encode(`${index + 1} 0 obj\n`), object, encoded.encode('\nendobj\n')]);
-    cursor += wrapped.length;
-    return wrapped;
-  });
-  const xref = [`xref\n0 ${objects.length + 1}\n0000000000 65535 f \n`, ...offsets.map(offset => `${String(offset).padStart(10, '0')} 00000 n \n`), `trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${cursor}\n%%EOF`].join('');
-  return concatBytes([header, ...body, encoded.encode(xref)]);
-}
-
-export function treeArrowPoints(edge: TreeLayout['edges'][number]): [TreePoint, TreePoint, TreePoint] {
-  const base = round(edge.y2 - 8);
-  const half = 4.5;
-  return [{ x: edge.x2, y: edge.y2 }, { x: round(edge.x2 - half), y: base }, { x: round(edge.x2 + half), y: base }];
-}
-
-export function treeArrowPath(edge: TreeLayout['edges'][number]) {
-  const [tip, left, right] = treeArrowPoints(edge);
-  return `M ${tip.x} ${tip.y} L ${left.x} ${left.y} L ${right.x} ${right.y} Z`;
-}
-
-export function treeSvg(layout: TreeLayout, colors: { line: string }) {
-  const mark = (edge: TreeLayout['edges'][number]) => edge.bend
-    ? `<path d="M ${edge.x1} ${edge.y1} Q ${round((edge.x1 + edge.x2) / 2)} ${round(Math.min(edge.y1, edge.y2) - edge.bend)} ${edge.x2} ${edge.y2}" fill="none" stroke="${escapeXml(colors.line)}" stroke-width="1.5"/>`
-    : `<line x1="${edge.x1}" y1="${edge.y1}" x2="${edge.x2}" y2="${edge.y2}" stroke="${escapeXml(colors.line)}" stroke-width="1.5"/>`;
-  const arrows = layout.edges.filter(edge => edge.arrow)
-    .map(edge => `<path d="${treeArrowPath(edge)}" fill="#000" stroke="none"/>`).join('');
-  const lines = layout.edges.map(mark).join('');
-  const relations = layout.edges.filter(edge => edge.label).map(edge => {
-    const { x, y } = treeEdgeLabelPoint(edge);
-    return `<text x="${x}" y="${y}" fill="#000" font-family="system-ui,sans-serif" font-size="12" font-weight="600" text-anchor="middle" dominant-baseline="central">${escapeXml(edge.label!)}</text>`;
-  }).join('');
-  const labels = layout.nodes.map(node => {
-    const x = round(node.x + node.width / 2), y = round(node.y + node.height / 2), lines = labelLines(node.label);
-    const open = `<text x="${x}" y="${y}" fill="#000" font-family="system-ui,sans-serif" font-size="16" font-weight="600" text-anchor="middle" dominant-baseline="central">`;
-    if (lines.length === 1) return `${open}${escapeXml(node.label)}</text>`;
-    const start = y - (lines.length - 1) * 9;
-    return `${open}${lines.map((line, index) => `<tspan x="${x}" y="${round(start + index * 18)}">${escapeXml(line)}</tspan>`).join('')}</text>`;
-  }).join('');
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${layout.width}" height="${layout.height}" viewBox="0 0 ${layout.width} ${layout.height}">${lines}${arrows}${relations}${labels}</svg>`;
 }
 
 function splitRole(label: string) {
@@ -792,20 +497,21 @@ function parseBrackets(input: string) {
 const pennTokens = new Map([['-LRB-', '('], ['-RRB-', ')'], ['-LSB-', '['], ['-RSB-', ']'], ['-LCB-', '{'], ['-RCB-', '}'], ['``', '"'], ["''", '"']]);
 function checkedTreeInput(input: string) {
   const text = normalizeTreeInput(input).trim();
-  if (!text || text.length > 200_000 || /\p{C}/u.test(text.replace(/[\t\r\n]/gu, ''))) throw new Error('TREE_PARSE');
+  if (!text || text.length > maxTreeSourceLength || /\p{C}/u.test(text.replace(/[\t\r\n]/gu, ''))) throw new Error('TREE_PARSE');
   return text;
 }
 
 const modelSurface = (value: string) => normalizeTreeInput(value).replace(/[“”]/gu, '"').replace(/[‘’]/gu, "'").replace(/\s+/gu, ' ').trim();
+const normalizedModelSource = (value: string) => normalizeTreeInput(value).replace(/\s+/gu, ' ').trim();
 
-function matchesModelSurface(source: string, words: readonly string[], matched?: (index: number, spelling: string, joinedNext: boolean) => void) {
-  const surface = normalizeTreeInput(source).replace(/\s+/gu, ' ').trim();
+function matchesModelSurface(source: string, words: readonly string[], matched?: (index: number, spelling: string, joinedNext: boolean, offset: number) => void) {
+  const surface = normalizedModelSource(source);
   const comparable = modelSurface(surface);
   let at = 0;
   for (const [i, word] of words.entries()) {
     const token = modelSurface(word);
     if (!token || !comparable.startsWith(token, at)) return false;
-    matched?.(i, surface.slice(at, at + token.length), at + token.length < surface.length && surface[at + token.length] !== ' ');
+    matched?.(i, surface.slice(at, at + token.length), at + token.length < surface.length && surface[at + token.length] !== ' ', at);
     at += token.length;
     if (surface[at] === ' ') at++;
   }
@@ -905,7 +611,8 @@ export function drawModelConstituency(source: string, brackets: string, form: Tr
     && isReportingVerb(report?.children[0]?.label.toLowerCase() ?? '')) {
     clause.children.splice(0, 4, { label: 'FRAG', children: [open, name, comma, close] });
   }
-  const annotated = indexMovement(root.children[0], 'model');
+  recoverClauseGrammar(clause);
+  const annotated = recoverModelRelativeBoundary(source, clause) ?? indexMovement(clause, 'model');
   const diagram = assign(presentTree(annotated, form), form, false);
   if ((form === 'xbar' || form === 'bare') && !matchesModelSurface(source, surfaceWords(diagram))) throw new Error('TREE_PARSE');
   return diagram;
@@ -935,6 +642,7 @@ function parseOutline(input: string) {
 // Numbered head rows stay dependency trees, projective or crossing.
 const dependencyHeader = 'ID\tFORM\tHEAD\tDEPREL';
 const dependencyLine = /^(\d+)\s+(\S+)\s+(\d+)\s+(\S+)$/u;
+const treeFormHeader = /^# Lingfern tree ([a-z]+)\r?\n/u;
 const autoStart = /^(?:ID=[^\r\n]+\r?\n[ \t]*)?\(\s*<[LT](?=\s|>)/u;
 
 function parseCcgAuto(text: string): Raw {
@@ -973,45 +681,298 @@ function parseCcgAuto(text: string): Raw {
   return root;
 }
 
-export function drawModelCcg(source: string, auto: string) {
-  const root = parseCcgAuto(checkedTreeInput(auto));
-  const words: string[] = [];
-  const visit = (node: Raw) => {
-    if (node.children.length) { node.children.forEach(visit); return; }
-    const split = node.label.indexOf('|');
-    const word = node.label.slice(0, split);
-    const surface = pennTokens.get(word) ?? word;
-    node.label = surface + node.label.slice(split);
-    words.push(surface);
+function walkTokenSpans(tree: Raw, visit: (node: Raw, start: number, end: number) => void) {
+  let position = 0;
+  const walk = (node: Raw) => {
+    const start = position;
+    if (node.children.length) node.children.forEach(walk);
+    else if (!isTraceLabel(node.label)) position++;
+    visit(node, start, position);
   };
-  visit(root);
-  if (!matchesModelSurface(source, words)) throw new Error('TREE_PARSE');
-  return assign(root, 'ccg', false);
+  walk(tree);
 }
 
-export function isWrittenTreeInput(input: string) {
-  const text = normalizeTreeInput(input).trim();
-  if (autoStart.test(text) || text.split('\n', 1)[0].trimEnd() === dependencyHeader) return true;
+const ccgCategory = (node: Raw) => node.label.slice(node.label.lastIndexOf('|') + 1);
+const ccgWord = (node: Raw) => node.label.slice(0, node.label.lastIndexOf('|'));
+const sentenceModifier = /^S(?:\[[^\]]+\])?\\S(?:\[[^\]]+\])?$/u;
+
+type TextSpan = readonly [start: number, end: number];
+
+function alignedTextSpans(source: string, words: readonly string[]) {
+  const spans: TextSpan[] = [];
+  if (matchesModelSurface(source, words, (_, spelling, _joined, offset) => {
+    spans.push([offset, offset + spelling.length]);
+  })) return spans;
+}
+
+function completeCcgSpan(root: Raw, spans: TextSpan[], start: number, end: number, accepts: (type: string) => boolean) {
+  let match: Raw | undefined, unresolved = false;
+  walkTokenSpans(root, (node, first, last) => {
+    if (first === last) return;
+    const from = spans[first]?.[0], to = spans[last - 1]?.[1];
+    const type = ccgCategory(node);
+    if (from >= start && to <= end && type === '?') unresolved = true;
+    if (from === start && to === end && accepts(type)) match = node;
+  });
+  if (!unresolved) return match;
+}
+
+function completeQuoteBody(root: Raw, spans: TextSpan[], start: number, bodyEnd: number, punctuationEnd: number, accepts: (type: string) => boolean) {
+  const plain = completeCcgSpan(root, spans, start, bodyEnd, accepts);
+  if (plain) return { tree: plain, end: bodyEnd };
+  // Some model derivations only reach the WH category after incorporating the question mark.
+  if (punctuationEnd > bodyEnd) {
+    const punctuated = completeCcgSpan(root, spans, start, punctuationEnd, accepts);
+    if (punctuated) return { tree: punctuated, end: punctuationEnd };
+  }
+}
+
+function readModelCcg(source: string, auto: string) {
+  const root = parseCcgAuto(checkedTreeInput(auto));
+  const words: string[] = [];
+  const terminals: Raw[] = [];
+  const visit = (node: Raw) => {
+    if (node.children.length) { node.children.forEach(visit); return; }
+    const word = ccgWord(node);
+    const surface = pennTokens.get(word) ?? word;
+    node.label = surface + '|' + ccgCategory(node);
+    words.push(surface);
+    terminals.push(node);
+  };
+  visit(root);
+  const spans = alignedTextSpans(source, words);
+  if (!spans) throw new Error('TREE_PARSE');
+  return { root, words, terminals, spans };
+}
+
+type PreparedCcg = {
+  diagram: TreeDiagram;
+  quoteRetry?: { text: string; convert(output: string): TreeDiagram | undefined };
+};
+
+const interruptedQuestion = /^([“"])([^“”"]+)([”"])([^“”"]+)([“"])([^“”"]+)([”"])$/u;
+
+function prepareInterruptedCcg(source: string, pos?: PosLookup): PreparedCcg | undefined {
+  const parts = interruptedQuestion.exec(normalizedModelSource(source));
+  if (!parts) return;
+  const [, opening, first, closing, between, reopening, last, finalMark] = parts.map(part => part.trim());
+  const innerComma = first.endsWith(','), outerComma = between.startsWith(',');
+  const questionMark = last.lastIndexOf('?');
+  if (innerComma === outerComma || !between.endsWith(',') || questionMark < 0 || /[^!]/u.test(last.slice(questionMark + 1))
+    || (opening === '"') !== (closing === '"') || (reopening === '"') !== (finalMark === '"')) return;
+  const prefix = (innerComma ? first.slice(0, -1) : first).trim();
+  const reportText = between.slice(Number(outerComma), -1).trim();
+  if (!prefix || !reportText || /[.!?]$/u.test(prefix)) return;
+  const text = prefix + ' ' + last;
+  const punctuation = (word: string, starts = false): Raw => ({ label: word + (starts ? '|X/X' : '|X\\X'), children: [] });
+  try {
+    const chart = parseTaggedSentence(opening + text + closing + ' ' + reportText, pos);
+    const speech = quotedReportingArguments(chart)?.speech;
+    if (!speech || !isQuotedWhQuestion(speech)) return;
+    const report = presentReportingAside(chart);
+    if (report?.label !== 'S') return;
+    const aside: Raw = { label: 'S[par]', children: [
+      ...(innerComma ? [punctuation(',')] : []), punctuation(closing),
+      ...(outerComma ? [punctuation(',')] : []), report, punctuation(','), punctuation(reopening, true),
+    ] };
+    const join = (question: Raw, spans: TextSpan[]) => {
+      // Attach at the largest constituent that ends at the interruption, preserving the derivation and word order.
+      let anchor: Raw | undefined;
+      walkTokenSpans(question, (node, start, end) => {
+        if (end > start && spans[end - 1]?.[1] === prefix.length && ccgCategory(node) !== '?') anchor = node;
+      });
+      if (!anchor) return;
+      const type = ccgCategory(anchor);
+      const operand = /[/\\]/u.test(type) ? '(' + type + ')' : type;
+      const host = { ...anchor };
+      anchor.label = type;
+      anchor.children = [host, { label: operand + '\\' + operand, children: [aside] }];
+      return assign({ label: 'S[wq]', children: [punctuation(opening, true), question, punctuation(finalMark)] }, 'ccg', false);
+    };
+    const question = presentTree({ ...speech, children: speech.children.slice(1, -1) }, 'ccg');
+    const words: string[] = [];
+    walkTokenSpans(question, node => { if (!node.children.length) words.push(ccgWord(node)); });
+    const spans = alignedTextSpans(text, words);
+    const diagram = spans && join(question, spans);
+    if (!diagram) return;
+    return { diagram, quoteRetry: { text, convert(output) {
+      try {
+        const model = readModelCcg(text, output);
+        const body = completeCcgSpan(model.root, model.spans, 0, text.length, type => type === 'S[wq]');
+        if (body) return join(body, model.spans);
+      } catch { /* Keep the independently derived quote and report. */ }
+    } } };
+  } catch { /* Other quote patterns still use the standard parser. */ }
+}
+
+export function prepareModelCcg(source: string, auto: string): PreparedCcg {
+  const interrupted = prepareInterruptedCcg(source);
+  if (interrupted) return interrupted;
+  const model = readModelCcg(source, auto);
+  const original = () => ({ diagram: assign(model.root, 'ccg', false) });
+  const closingMark = /^["“]/u.test(source.trimStart()) ? model.words.findIndex((word, i) => i > 0 && /^["”]$/u.test(word)) : -1;
+  const modifier = (node: Raw) => sentenceModifier.test(ccgCategory(node));
+  const mayMislabel = closingMark >= 0 && model.terminals.slice(closingMark + 1).some(modifier);
+  const maySplitQuestion = /\?[?!]*\s*["”]/u.test(source);
+  if (!mayMislabel && !maySplitQuestion) return original();
+
+  let chart: RawNode;
+  try { chart = parseTaggedSentence(source); } catch { return original(); }
+  const args = quotedReportingArguments(chart);
+  if (!args?.speech) return original();
+  const wh = maySplitQuestion && isQuotedWhQuestion(args.speech);
+  if (!mayMislabel && !wh) return original();
+  // An embedded modifier inside a complex object is not evidence against its nominal head.
+  let objectHead = args.object;
+  while (objectHead?.children.length) objectHead = objectHead.children[headIndex(objectHead)];
+  const words: string[] = [];
+  const argumentSpans: TextSpan[] = [];
+  let firstQuote = -1, afterQuote = 0;
+  walkTokenSpans(chart, (node, start, end) => {
+    if (!node.children.length && end > start) words.push(withoutIndex(node.label));
+    if (node === args.speech) { firstQuote = start; afterQuote = end; }
+    if (node === args.subject || node === objectHead) argumentSpans.push([start, end]);
+  });
+  const chartSpans = alignedTextSpans(source, words);
+  if (!chartSpans || firstQuote < 0 || afterQuote - firstQuote < 3) return original();
+  let lastBody = afterQuote - 2;
+  while (lastBody > firstQuote && /^[.,:;!?]+$/u.test(words[lastBody])) lastBody--;
+  if (lastBody <= firstQuote) return original();
+  const quoteStart = chartSpans[firstQuote][0], quoteEnd = chartSpans[afterQuote - 1][1];
+  const bodyStart = chartSpans[firstQuote + 1][0], bodyEnd = chartSpans[lastBody][1];
+  const punctuationEnd = chartSpans[afterQuote - 2][1];
+  const mislabelled = mayMislabel && argumentSpans.some(([start, end]) =>
+    model.spans.some(([from, to], i) => from >= chartSpans[start][0] && to <= chartSpans[end - 1][1] && modifier(model.terminals[i])));
+  const isWh = (type: string) => type === 'S[wq]';
+  const fullBody = wh ? completeQuoteBody(model.root, model.spans, bodyStart, bodyEnd, punctuationEnd, isWh) : undefined;
+  const split = wh && (!fullBody || ![quoteStart, bodyStart].some(start => completeCcgSpan(model.root, model.spans, start, quoteEnd, isWh)));
+  if (!mislabelled && !split) return original();
+
+  // Derive a complete report independently before attaching either model quote.
+  let rule: Raw;
+  try { rule = presentTree(chart, 'ccg'); } catch { return original(); }
+  const ruleTerminals: Raw[] = [];
+  let unresolved = false;
+  walkTokenSpans(rule, node => {
+    if (!node.children.length) ruleTerminals.push(node);
+    if (node.label === '?') unresolved = true;
+  });
+  const ruleSpans = alignedTextSpans(source, ruleTerminals.map(ccgWord));
+  if (unresolved || !ruleSpans) return original();
+  const quote = completeCcgSpan(rule, ruleSpans, quoteStart, quoteEnd, type => ['S', 'S\\NP'].includes(type));
+  const opening = ruleTerminals[ruleSpans.findIndex(([start]) => start === quoteStart)];
+  const closing = ruleTerminals.map((terminal, i) => ({ terminal, start: ruleSpans[i][0], end: ruleSpans[i][1] }))
+    .filter(({ start, end }) => start >= bodyEnd && end <= quoteEnd);
+  if (!quote || !opening || ccgCategory(opening) !== 'X/X' || closing.some(({ terminal }) => ccgCategory(terminal) !== 'X\\X')) {
+    return { diagram: assign(rule, 'ccg', false) };
+  }
+  const ruleType = quote.label;
+  const compatible = (type: string) => type.replace(/\[[^\]]+\]/gu, '') === ruleType;
+  const keepQuote = (body: Raw, end: number) => {
+    const category = ccgCategory(body);
+    let retained = { label: category, children: [opening, body] };
+    for (const { terminal, start } of closing) {
+      if (start >= end) retained = { label: category, children: [retained, terminal] };
+    }
+    quote.label = retained.label;
+    quote.children = retained.children;
+    return assign(rule, 'ccg', false);
+  };
+  const body = wh ? fullBody : completeQuoteBody(model.root, model.spans, bodyStart, bodyEnd, punctuationEnd, compatible);
+  if (body && compatible(ccgCategory(body.tree))) return { diagram: keepQuote(body.tree, body.end) };
+  const diagram = assign(rule, 'ccg', false);
+  if (!split || ruleType !== 'S') return { diagram };
+  const text = normalizedModelSource(source).slice(bodyStart, chartSpans[afterQuote - 1][0]).trimEnd();
+  return { diagram, quoteRetry: { text, convert(output) {
+    try {
+      const retry = readModelCcg(text, output);
+      if (!isWh(ccgCategory(retry.root))) return;
+      const body = completeQuoteBody(retry.root, retry.spans, 0, bodyEnd - bodyStart, punctuationEnd - bodyStart, isWh);
+      if (body) return keepQuote(body.tree, body.end + bodyStart);
+    } catch { /* The validated rule tree remains the fallback. */ }
+  } } };
+}
+
+export function drawModelCcg(source: string, auto: string) {
+  return prepareModelCcg(source, auto).diagram;
+}
+
+export type ModelAnalysis = { source: string; form: TreeForm; output: string; isolatedQuote?: string };
+export type ProjectedTree = { diagram: TreeDiagram; retryQuote?: string; retainedQuote?: boolean };
+
+export function projectTreeModel({ source, form, output, isolatedQuote }: ModelAnalysis): ProjectedTree {
+  if (form === 'dependency') return { diagram: drawInstalledDependency(source, output) };
+  if (form !== 'ccg') return { diagram: drawModelConstituency(source, output, form) };
+  const { diagram, quoteRetry } = prepareModelCcg(source, output);
+  const withQuote = isolatedQuote && quoteRetry?.convert(isolatedQuote);
+  return { diagram: withQuote || diagram, retryQuote: quoteRetry?.text, retainedQuote: Boolean(withQuote) };
+}
+
+function wrappedAdverb(lines: string[]) {
+  const word = lines.length === 2 && /^\s+(\p{Ll}+)\s*$/u.exec(lines[1])?.[1];
+  return word && fallbackPos(word)?.some(([part]) => part === 'adverb') ? word : undefined;
+}
+
+function hasWrappedAdverb(text: string, word: string | undefined) {
+  if (!word) return false;
+  try {
+    const root = parseTaggedSentence(text);
+    const predicate = root.children.find(isFiniteVerbPhrase);
+    const modifier = predicate?.children.at(-1);
+    return root.label === 'S' && root.children[0]?.label === 'NP' && modifier?.label === 'ADVP'
+      && modifier.children.length === 1 && modifier.children[0].label === 'RB'
+      && modifier.children[0].children[0]?.label === word;
+  } catch { return false; }
+}
+
+function writtenInputHint(text: string) {
+  if (autoStart.test(text) || treeFormHeader.test(text) || text.split('\n', 1)[0].trimEnd() === dependencyHeader) return true;
   // Closed-class subjects and sentence punctuation distinguish prose from category-labelled trees.
   // shortcut: ambiguous bare labels retain bracket syntax; add explicit input modes if prose must override them.
   const subject = /^\(\s*(?:i|you|he|she|it|we|they|the|a|an|this|that|these|those|my|your|his|her|our|their)\b/iu.test(text);
   const framedText = text.replace(/(?<=\))[”"]$/u, '');
-  const leadingAside = /^\(\s*(?:see|compare|note|the|a|an|we|they|she|he)\s+[^)]*\)\s*(?:\(|[a-z])/iu.test(text) && !/^\(\s*[A-Z][A-Z0-9$-]*(?=\s|\()/u.test(text);
+  const leadingAside = /^\(\s*\p{L}+\s*\)\s+\p{L}/u.test(text)
+    || /^\(\s*(?:see|compare|note|the|a|an|we|they|she|he)\s+[^)]*\)\s*(?:\(|[a-z])/iu.test(text) && !/^\(\s*[A-Z][A-Z0-9$-]*(?=\s|\()/u.test(text);
   const proseParentheses = leadingAside || Boolean(proseListItem(text) || glossParts(text)) || text.startsWith('(') && /\)\s*[.!?]*$/u.test(framedText) && (subject || (/(?:[.!?]\s*\)|\)\s*[.!?]+)$/u.test(framedText)
     && !/^\(\s*(?:[A-Z][A-Z0-9$-]*|"[^"]*")(?=\s|[()])/u.test(text)));
   // Keep multi-level outlines explicit. A single lowercase continuation can wrap English prose.
-  const wrappedProse = /^(?:the|a|an|this|that|these|those|my|your|his|her|our|their|i|we|you|he|she|it|they)[ \t]+[^\r\n]+\r?\n[ \t]+/iu.test(text)
-    && /^[^\r\n]+\r?\n[ \t]+[a-z][^\r\n]*[.!?]$/u.test(text);
+  const lines = text.split(/\r?\n/u);
+  const wrappedProse = /^(?:\p{Lu}\p{L}*|i|we|you|he|she|it|they|the|this|that|these|those|a|an|my|your|his|her|our|their)[ \t]+[^\r\n]+\r?\n[ \t]+\p{Ll}/u.test(text)
+  if (wrappedProse && !lines.slice(1).every(line => /^\s+\p{Ll}+(?:\s+\p{L}|[.!?]+\s*$)/u.test(line))) {
+    if (wrappedAdverb(lines)) return undefined;
+    return true;
+  }
   return text.startsWith('[') || (text.startsWith('(') && !proseParentheses) || (!wrappedProse && /\n[\t ]+\S/u.test(text))
     || (Boolean(text) && text.split(/\r?\n/u).every(line => !line.trim() || dependencyLine.test(line.trim())));
+}
+
+// An indented single adverb may need a complete chart to distinguish prose from an outline.
+export function writtenTreeInputHint(input: string) {
+  return writtenInputHint(normalizeTreeInput(input).trim());
+}
+
+export function isWrittenTreeInput(input: string) {
+  const text = normalizeTreeInput(input).trim();
+  return writtenInputHint(text) ?? !hasWrappedAdverb(text, wrappedAdverb(text.split(/\r?\n/u)));
 }
 
 export function drawTree(input: string, form: TreeForm = 'constituency', pos?: PosLookup) {
   const text = checkedTreeInput(input);
   if (autoStart.test(text)) return assign(parseCcgAuto(text), 'ccg', false);
+  const header = treeFormHeader.exec(text);
+  if (header) {
+    const builtForm = treeForms.find(value => value === header[1]);
+    const body = text.slice(header[0].length).trimStart();
+    if (!builtForm || builtForm === 'dependency' || !body.startsWith('[')) throw new Error('TREE_PARSE');
+    return assign(parseBrackets(body), builtForm);
+  }
   const dependency = parseDependency(text);
   if (dependency) return dependency;
   const written = isWrittenTreeInput(text);
+  if (!written && form === 'ccg') {
+    const interrupted = prepareInterruptedCcg(text, pos);
+    if (interrupted) return interrupted.diagram;
+  }
   const raw = written ? text.startsWith('(') || text.startsWith('[') ? parseBrackets(text) : parseOutline(text) : parseTaggedSentence(text, pos, form === 'dependency');
   if (form === 'dependency') return dependencyDiagram(raw, !written);
   return assign(presentTree(raw, form), form, written);
@@ -1158,6 +1119,10 @@ function conlluDependency(input: string, source: string | undefined, legacyEngli
   if (rows.length > maxNodes) throw new Error('TREE_TOO_BIG');
   if (legacyEnglish) {
     const original = dependencyTreeFromRows(rows);
+    if (source && surface.length === rows.length) {
+      recoverRelativeDependency(source, rows);
+      recoverModelClauseEdges(source, rows);
+    }
     refineModelAttachments(rows);
     modernizeEnglishDependencies(rows, monthPositions);
     try { return dependencyTreeFromRows(checkNegation ? joinFalseNegations(rows, joined) : rows); }
@@ -1167,6 +1132,147 @@ function conlluDependency(input: string, source: string | undefined, legacyEngli
     }
   }
   return dependencyTreeFromRows(rows);
+}
+
+function recoverRelativeDependency(source: string, rows: ModelDependencyRow[]) {
+  const root = rows.find(row => row.head === 0)!;
+  const nominal = ['NOUN', 'PROPN'].includes(root.pos) ? root
+    : rows.find(row => row.head === root.index && row.role === 'nsubj' && ['NOUN', 'PROPN'].includes(row.pos));
+  if (!nominal) return;
+  const relative = rows.find(row => row.role === 'acl:relcl' && row.head === root.index && row.index > nominal.index);
+  if (!relative) return;
+  const operator = rows.find(row => row.head === relative.index && /^(?:who|which|that)$/iu.test(row.word));
+  if (!operator) return;
+
+  // Check whether the local grammar separates a relative from the predicate UDPipe attached to it.
+  let candidate: TreeDiagram;
+  let matrixObject: boolean;
+  let present: boolean;
+  let perfect = false;
+  try {
+    const parsed = parseTaggedSentence(source, undefined, true);
+    const predicate = parsed.children[1];
+    const past = parsed.label === 'S' && parsed.children[0]?.label === 'NP' && predicate?.label === 'VP' && predicate.children[0]?.label === 'VBD';
+    perfect = parsed.label === 'S' && parsed.children[0]?.label === 'NP' && predicate?.label === 'VP'
+      && /^(?:has|have|had)$/iu.test(predicate.children[0]?.children[0]?.label ?? '')
+      && predicate.children.some(part => part.label === 'VP' && part.children[0]?.label === 'VBN');
+    const presentVerb = matrixVerbAfterBareRelativeObject(parsed);
+    matrixObject = hasMatrixObjectAfterBareRelativeVerb(parsed);
+    present = matrixObject || presentVerb?.label === 'VBZ';
+    if (!past && !presentVerb && !matrixObject && !perfect) return;
+    candidate = dependencyDiagram(parsed, true);
+  } catch { return; }
+  const words = orderedDependencyNodes(candidate);
+  if (words.length !== rows.length || words.some((node, index) => node.label !== rows[index].word)) return;
+  const subject = words[nominal.index - 1];
+  const main = rows[words.findIndex(node => node.id === candidate.root)];
+  const clause = rows[words.findIndex(node => node.role === 'acl:relcl' && subject.children.includes(node.id))];
+  if (!clause || subject.role !== 'nsubj' || !words[main.index - 1].children.includes(subject.id)
+    || !words[clause.index - 1].children.includes(words[operator.index - 1].id)
+    || main.index <= clause.index || clause.index <= operator.index) return;
+
+  const perfectBoundary = perfect && main.role === 'ccomp' && main.tag === 'VBN'
+    && rows.some(row => row.head === main.index && row.role === 'aux' && /^(?:has|have|had)$/iu.test(row.word));
+  const misplacedMain = root === nominal && relative === clause && main.head === relative.index
+    && (perfectBoundary || ['obj', 'xcomp', 'advmod'].includes(main.role));
+  const swappedPredicates = root === nominal && relative === main && main.pos === 'NOUN' && clause.head === main.index && clause.tag === 'VBN';
+  const misplacedRelative = root !== nominal && relative === clause && main === root;
+  if (!misplacedMain && !swappedPredicates && !misplacedRelative) return;
+  if (matrixObject && (!misplacedMain || main.pos !== 'NOUN')) return;
+
+  const heads = new Map(words.flatMap((node, index) => node.children.map(child => [child, index + 1])));
+  for (const row of rows) {
+    const word = words[row.index - 1];
+    const head = heads.get(word.id) ?? 0;
+    if (row === operator || row === main || row === nominal || row === clause) {
+      row.head = head;
+      row.role = word.role ?? 'root';
+      if (row === main && present && row.pos === 'NOUN') {
+        row.pos = 'VERB';
+        row.tag = 'VBZ';
+      }
+    } else if (perfectBoundary && misplacedMain && row.head === main.index && row.role === 'nsubj'
+      && row.index > clause.index && row.index < main.index && head === clause.index && word.role === 'obj') {
+      row.head = head;
+      row.role = 'obj';
+    } else if (perfectBoundary && misplacedMain && row.head === nominal.index && row.role === 'punct' && head === main.index) {
+      row.head = head;
+    } else if (row.head === relative.index && (swappedPredicates && head === clause.index
+      || matrixObject && head === main.index && row.role === 'obj'
+      || row.index > main.index && head === main.index && ['advmod', 'obl', 'punct', 'compound:prt'].includes(row.role))) {
+      row.head = head;
+    } else if (row.head === main.index && row.index < main.index && row.role === 'compound'
+      && head === clause.index && word.role === 'obj') {
+      row.head = head;
+      row.role = 'obj';
+    }
+  }
+}
+
+function recoverModelClauseEdges(source: string, rows: ModelDependencyRow[]) {
+  const main = rows.find(row => row.head === 0)!;
+  const tail = rows.at(-1)?.tag === '.' ? rows.at(-2) : rows.at(-1);
+  const nounPredicate = main.pos === 'NOUN' && tail && discourseAdverb.test(tail.word)
+    && rows[tail.index - 2]?.word === ',';
+  const marker = rows.find((row, index) => index < main.index - 1 && /^as$/iu.test(row.word) && rows[index - 1]?.word === ',');
+  const aside = marker && rows[marker.head - 1];
+  const close = marker && rows.find(row => row.index > marker.index && row.index < main.index && row.word === ',');
+  const host = aside && rows[aside.head - 1];
+  const misplacedAside = aside && close && aside.index < close.index && host
+    && ['nsubj', 'acl:relcl'].includes(host.role) && ['nmod', 'advcl'].includes(aside.role);
+  const quotedEnd = /^(?:"|“)$/u.test(rows[0].word) && isReportingVerb(main.word)
+    && rows.find(row => row.index > 1 && row.index < main.index && /^(?:"|”)$/u.test(row.word));
+  const quote = quotedEnd && rows.find(row => row.index < quotedEnd.index && row.head === main.index && row.role === 'ccomp');
+  const quoteArguments = quote ? rows.slice(1, quote.index - 1).filter(row =>
+    row.head === main.index && ['nsubj', 'aux'].includes(row.role)) : [];
+  if (!nounPredicate && !misplacedAside && !quoteArguments.length) return;
+
+  // Keep the model analysis unless the chart confirms the same words and matrix head.
+  let parsed: RawNode;
+  let candidate: TreeDiagram;
+  try {
+    parsed = parseTaggedSentence(source, undefined, true);
+    if (parsed.label !== 'S') return;
+    candidate = dependencyDiagram(parsed, true);
+  } catch { return; }
+  const words = orderedDependencyNodes(candidate);
+  if (words.length !== rows.length || words[main.index - 1].id !== candidate.root
+    || words.some((node, index) => node.label !== rows[index].word)) return;
+  const heads = new Map(words.flatMap((node, index) => node.children.map(child => [child, index + 1])));
+  const agrees = (row: ModelDependencyRow, head: number, role: string) => {
+    const node = words[row.index - 1];
+    return node.role === role && heads.get(node.id) === head;
+  };
+
+  if (nounPredicate && agrees(tail, main.index, 'advmod')) {
+    const predicate = parsed.children.find(isFiniteVerbPhrase);
+    const verb = predicate?.children.find(part => /^VB/u.test(part.label) && part.children[0]?.label === main.word);
+    const subject = rows.find(row => row.index < main.index && row.head === main.index
+      && row.role === 'compound' && agrees(row, main.index, 'nsubj'));
+    if (verb && subject) {
+      main.pos = 'VERB';
+      main.tag = verb.label;
+      subject.role = 'nsubj';
+      for (const row of rows) {
+        if (row.head === main.index && row.role === 'det' && agrees(row, subject.index, 'det')) row.head = subject.index;
+      }
+    }
+  }
+  if (misplacedAside && marker && aside && close && agrees(aside, main.index, 'advcl') && agrees(marker, aside.index, 'mark')) {
+    aside.head = main.index;
+    aside.role = 'advcl';
+    marker.role = 'mark';
+    for (const comma of [rows[marker.index - 2], close]) {
+      if (agrees(comma, aside.index, 'punct')) comma.head = aside.index;
+    }
+  }
+  if (quote && quotedEnd && quoteArguments.length && agrees(quote, main.index, 'ccomp')) {
+    for (const row of quoteArguments) if (agrees(row, quote.index, row.role)) row.head = quote.index;
+    for (const row of rows.slice(quote.index, quotedEnd.index - 1)) {
+      if (row.head === quote.index && row.role === 'advcl' && row.tag === 'VB'
+        && rows[row.index - 2]?.word.toLowerCase() === 'to' && agrees(row, quote.index, 'xcomp')) row.role = 'xcomp';
+    }
+  }
 }
 
 function modernizeEnglishDependencies(rows: ModelDependencyRow[], monthPositions: number[]) {

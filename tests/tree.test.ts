@@ -22,8 +22,13 @@ import { findSavedTree, lookupHistoryUrl, readLookupHistory, recordLookup, recor
 import { pendingSyncBatch, receiveSyncBatch } from '../src/data/sync';
 import { isTraceLabel, withoutIndex } from '../src/shared/tree-movement';
 import { canonicalJson, validateSyncBatch } from '../src/shared/sync';
-import { addChild, addSibling, blankTree, canDropNode, drawTree, layoutTree, moveNode, removeNode, renameNode, reorderTo, reparentNode, exampleSentence, exampleTree, treeForms, sentenceFileName, treeDiagramSchema, treeFileName, treePdf, treeSvg, treeText, type TreeDiagram } from '../src/shared/tree';
+import { addChild, addSibling, blankTree, canDropNode, drawTree, layoutTree, moveNode, removeNode, renameNode, reorderTo, reparentNode, exampleSentence, exampleTree, treeForms, sentenceFileName, treeDiagramSchema, treeFileName, treePdf, treeSvg, treeSource, treeText, type TreeDiagram } from '../src/shared/tree';
 import { headIndex } from '../src/shared/tree-forms';
+
+it.each(treeForms)('round-trips the copied %s presentation without deriving it again', form => {
+  const example = exampleTree(form);
+  expect(drawTree(treeSource(example))).toEqual(example);
+});
 
 it('selects phrase heads by category and position and skips punctuation on fallback', () => {
   const head = (label: string, ...labels: string[]) => labels[headIndex({ label, children: labels.map(label => ({ label, children: [] })) })];
@@ -57,7 +62,8 @@ it('draws bracketed syntax trees, ordinary trees, outlines and quoted labels', (
   const outline = drawTree('公司\n  工程\n    前端\n    后端\n  设计', 'constituency', lookup);
   expect(treeText(outline)).toBe('[公司 [工程 前端 后端] 设计]');
   expect(shape(drawTree(treeText(outline)))).toBe(shape(outline));
-  expect(treeText(blankTree())).toBe('S');
+  expect(treeText(blankTree())).toBe('[S]');
+  expect(drawTree(treeText(blankTree()))).toEqual(blankTree());
   expect(() => drawTree('(S')).toThrow('TREE_PARSE');
   expect(() => drawTree('', 'constituency', lookup)).toThrow('TREE_PARSE');
   expect(() => drawTree('a\u0000b', 'constituency', lookup)).toThrow('TREE_PARSE');
@@ -265,6 +271,27 @@ it('assigns one dependency arc level per distinct span and marks arrow ends', ()
   const pdf = new TextDecoder().decode(treePdf(layout, layout.nodes.map(() => null)));
   expect(pdf).toContain(' c\n');
   expect(pdf).toContain('h\nf');
+});
+
+it('keeps an oversized saved tree without blocking following sync events', async () => {
+  await db.table('profiles').put({ id: 'p', name: 'Local', createdAt: '2026-11-14T00:00:00.000Z' });
+  const leaves = Array.from({ length: 1200 }, (_, index) => ({ id: 'n' + index, label: 'x'.repeat(190), children: [] }));
+  const wide = treeDiagramSchema.parse({ root: 's', nodes: [{ id: 's', label: 'S', children: leaves.map(node => node.id) }, ...leaves] });
+  await recordTree('p', 'Wide tree', wide);
+  await recordLookup('p', 'dictionary', 'apple');
+  await recordTree('p', 'Small tree', blankTree());
+
+  const ordinary = (await pendingSyncBatch('p'))!;
+  expect(ordinary.batch.events.map(event => event.type === 'lookup' && event.payload.term)).toEqual(['apple']);
+  await db.table('syncBatches').update(['p', ordinary.deviceId, ordinary.batchId], { state: 'confirmed' });
+  const tree = (await pendingSyncBatch('p'))!;
+  expect(tree.batch.formatVersion).toBe(3);
+  expect(tree.batch.events.map(event => event.type === 'lookup' && event.payload.term)).toEqual(['Small tree']);
+  await db.table('syncBatches').update(['p', tree.deviceId, tree.batchId], { state: 'confirmed' });
+  expect(await pendingSyncBatch('p')).toBeUndefined();
+  expect((await findSavedTree('p', 'Wide tree'))?.diagram).toEqual(wide);
+  const restored = await importBackup(await inspectBackup(await exportBackup('p')));
+  expect((await findSavedTree(restored, 'Wide tree'))?.diagram).toEqual(wide);
 });
 
 it('saves a tree in lookup history, syncs it apart from ordinary lookups, and restores backup format 8', async () => {
@@ -540,9 +567,9 @@ it('keeps derived phrase trees separate from elementary TAG tree kinds', () => {
 
 it('keeps bare-phrase order and abstracts only surface detail for AST', () => {
   expect(shape(drawTree('the children played and the parents talked', 'bare', lookup))).toBe('(and (T[past] (children the children) (T[past] T[past] played)) (and and (T[past] (parents the parents) (T[past] T[past] talked))))');
-  // The auxiliary is the syntactic head of the clause, so bare structure labels it, not the participle.
-  expect(shape(drawTree('she is reading a book', 'bare', lookup))).toBe('(is she (is is₁ (t t₁ (reading reading (book a book)))))');
-  expect(shape(drawTree('there is a book on the table', 'bare', lookup))).toBe('(is there (is is₁ (t (t t₁ (book a book)) (on on (table the table)))))');
+  // Both the raised auxiliary and its lower copy project the same head in Bare.
+  expect(shape(drawTree('she is reading a book', 'bare', lookup))).toBe('(is she (is is₁ (is t₁ (reading reading (book a book)))))');
+  expect(shape(drawTree('there is a book on the table', 'bare', lookup))).toBe('(is there (is is₁ (is (is t₁ (book a book)) (on on (table the table)))))');
   // AST keeps every word but drops punctuation and the part-of-speech layer.
   expect(shape(drawTree('the cat sat.', 'ast', lookup))).toBe('(S (NP the cat) (VP sat))');
   expect(shape(drawTree('she is reading a book', 'ast', lookup))).toBe('(S (NP she) (VP is (VP reading (NP a book))))');
@@ -676,9 +703,26 @@ it('keeps a pied-piped wh-phrase coherent in the phrase views', () => {
 
 it('opens on a capitalized example with a subject relative and a copular predicate', () => {
   expect(exampleSentence).toBe('The man who caught the ball is my uncle');
-  const expected = '(S (NP (NP (DT The) (NN man)) (SBAR (WHNP (WP who₁)) (S t₁ (VP (VBD caught) (NP (DT the) (NN ball)))))) (VP (VBZ is) (NP (PRP$ my) (NN uncle))))';
-  expect(shape(exampleTree())).toBe(expected);
-  expect(shape(drawTree(exampleSentence, 'constituency', lookup))).toBe(expected);
+  const phrase = '(S (NP (NP (DT The) (NN man)) (SBAR (WHNP (WP who₁)) (S t₁ (VP (VBD caught) (NP (DT the) (NN ball)))))) (VP (VBZ is) (NP (PRP$ my) (NN uncle))))';
+  const relativeBar = "(CP (WhP (Wh' (Wh who₁))) (C' (C ∅) (TP (NP t₁) (T' (T past) (VP (V' (V caught) (NP (Det the) (N' (N ball)))))))))";
+  const relativeBare = '(C[∅] who₁ (C[∅] C[∅] (T[past] t₁ (T[past] T[past] (caught caught (ball the ball))))))';
+  const expected = {
+    constituency: phrase, tag: phrase, cst: phrase,
+    xbar: `(TP (NP (Det The) (N' (N' (N man)) ${relativeBar})) (T' (T is₂) (VP (V' (V t₂) (NP (Det my) (N' (N uncle)))))))`,
+    bare: `(is (man The (man man ${relativeBare})) (is is₂ (is t₂ (uncle my uncle))))`,
+    ast: '(S (NP (NP The man) (SBAR (WHNP who₁) (S t₁ (VP caught (NP the ball))))) (VP is (NP my uncle)))',
+    ccg: String.raw`(S (NP (NP The|NP/N man|N) (NP\NP who|(NP\NP)/(S\NP) (S\NP caught|(S\NP)/NP (NP the|NP/N ball|N)))) (S\NP is|(S\NP)/NP (NP my|NP/N uncle|N)))`,
+    feature: '(S|HEAD is (NP|HEAD man (NP|HEAD man The|Det man|N) (SBAR|HEAD caught (WHNP|HEAD who who₁|Wh) (S|HEAD caught t₁ (VP|HEAD caught caught|V (NP|HEAD ball the|Det ball|N))))) (VP|HEAD is is|V (NP|HEAD uncle my|Det uncle|N)))',
+  };
+  for (const [form, analysis] of Object.entries(expected) as [keyof typeof expected, string][]) {
+    const diagram = exampleTree(form);
+    expect(shape(diagram), form).toBe(analysis);
+    const leafIds = new Set(diagram.nodes.filter(node => !node.children.length).map(node => node.id));
+    const leaves = layoutTree(diagram).nodes.filter(node => leafIds.has(node.id));
+    for (let index = 1; index < leaves.length; index++) {
+      expect(leaves[index - 1].x + leaves[index - 1].width, `${form}: ${leaves[index - 1].label} before ${leaves[index].label}`).toBeLessThanOrEqual(leaves[index].x);
+    }
+  }
   for (const form of treeForms) expect(exampleTree(form)).toEqual(drawTree(exampleSentence, form, lookup));
   const dependency = exampleTree('dependency');
   const byWord = new Map(dependency.nodes.map(node => [node.label, node]));
@@ -691,4 +735,11 @@ it('opens on a capitalized example with a subject relative and a copular predica
     expect(byWord.get(word)?.role, word).toBe(role);
     expect(byWord.get(head)?.children, word).toContain(byWord.get(word)?.id);
   }
+});
+
+it('attaches a restrictive object relative below the determiner and preserves a supplementary relative', () => {
+  const restrictive = shape(drawTree('The book which I read is old.', 'xbar'));
+  expect(restrictive).toContain("(NP (Det The) (N' (N' (N book)) (CP");
+  const supplementary = shape(drawTree('The book, which I read, is old.', 'xbar'));
+  expect(supplementary).toContain("(NP (NP (Det The) (N' (N book))) (, ,) (CP");
 });

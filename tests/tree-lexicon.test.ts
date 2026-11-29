@@ -82,6 +82,23 @@ it('prefers the dictionary reading when a word has noun and verb senses', () => 
   expect(shape(drawTree('the cat sat', 'constituency', lookup))).toBe('(S (NP (DT the) (NN cat)) (VP (VBD sat)))');
 });
 
+it('checks the singular relative boundary with the installed WordNet data', () => {
+  for (const [source, root, clause] of [
+    ['The birds that followed cranes', 'NP', '(VBD followed) (NP (NNS cranes))'],
+    ['The bird that followed cranes', 'NP', '(VBD followed) (NP (NNS cranes))'],
+    ['The worker who fixes locks', 'NP', '(VBZ fixes) (NP (NNS locks))'],
+    ['The student who studied plants', 'NP', '(VBD studied) (NP (NNS plants))'],
+    ['The bird that followed cranes flies', 'S', '(VBD followed) (NP (NNS cranes))'],
+    ['The bird that followed cranes its neck', 'S', '(VBD followed)'],
+  ]) {
+    const tree = drawTree(source, 'constituency', lookup);
+    expect(tree.nodes[0].label, source).toBe(root);
+    expect(shape(tree), source).toContain('(S t₁ (VP ' + clause + '))');
+  }
+  expect(shape(drawTree('The bird that followed cranes its neck', 'constituency', lookup))).toContain('(VP (VBZ cranes) (NP (PRP$ its) (NN neck)))');
+  expect(shape(drawTree('The bird that followed cranes flies', 'constituency', lookup))).toContain('(VP (VBZ flies))');
+});
+
 it('draws postmodified NPs and relative clauses with the dictionary lexicon', () => {
   expect(shape(drawTree('the tall student from Boston read the old book in the quiet library', 'constituency', lookup))).toBe('(S (NP (NP (DT the) (JJ tall) (NN student)) (PP (IN from) (NP (NNP Boston)))) (VP (VBD read) (NP (DT the) (JJ old) (NN book)) (PP (IN in) (NP (DT the) (JJ quiet) (NN library)))))');
   expect(shape(drawTree('the man who caught the ball is my uncle', 'constituency', lookup))).toContain('(SBAR (WHNP (WP who₁)) (S t₁ (VP (VBD caught) (NP (DT the) (NN ball)))))');
@@ -151,7 +168,7 @@ it('reads verbs by inflection and context rather than a saturated sense count', 
   expect(cst('the man whose car was stolen called the police')).toContain('(WHNP (WP$ whose₁) (NOM (NN car)))');
   // A participle projects a verb phrase rather than taking a bare object.
   expect(cst('she has been working all day')).toContain('(VP (VBN been) (VP (VBG working) (NP-TMP (DT all) (NN day))))');
-  expect(cst('we are going to visit the museum')).toContain('(VP (IN going to) (VP (VB visit)');
+  expect(cst('we are going to visit the museum')).toContain('(VP (VBG going) (VP (TO to) (VP (VB visit)');
 });
 
 // The offline fallback lexicon is generated from the installed dictionary, so it must be current and

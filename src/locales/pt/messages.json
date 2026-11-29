@@ -232,6 +232,7 @@
     "autoSaveFailed": "Falha ao guardar automaticamente. Verifique o espaço disponível e guarde manualmente.",
     "move": "Movimento",
     "chooseTrace": "Selecione o vestígio na posição de regresso e cancele o movimento.",
+    "formRegenerated": "A árvore foi gerada novamente a partir do texto original. Use Desfazer para recuperar as alterações.",
     "moveIndexFull": "Os 99 índices de movimento estão em uso. Desvincule um movimento para libertar um índice.",
     "moveClear": "Desvincular movimento",
     "undo": "Desfazer",

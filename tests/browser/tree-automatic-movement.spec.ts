@@ -82,3 +82,47 @@ test('retains independent and shared movement chains through named save and SVG 
   expect(svg.match(/>t₁</gu)).toHaveLength(2);
   expect(svg).toContain('>book₁<');
 });
+
+test('unlinks a whole automatic WH phrase and restores edits through history and a named save', async ({ page }) => {
+  await page.setViewportSize({ width: 1120, height: 900 });
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: { writeText: async (text: string) => { Reflect.set(window, 'copiedTree', text); } },
+    });
+  });
+  await page.goto('/library/trees');
+  const source = page.locator('#tree-source');
+  const copy = async () => {
+    await page.getByRole('button', { name: '复制文本', exact: true }).click();
+    return page.evaluate(() => Reflect.get(window, 'copiedTree') as string);
+  };
+  await source.fill('Which book did Mary read');
+  await source.press('Enter');
+  await expect(page.getByRole('treeitem', { name: 'Which₁', exact: true })).toBeVisible();
+  const trace = page.getByRole('treeitem', { name: 't₁', exact: true });
+  await expect(trace).toBeVisible();
+  await trace.press('6');
+  await expect(page.getByRole('treeitem', { name: 'Which', exact: true })).toBeVisible();
+  const restored = await copy();
+  expect(restored).toContain('[VP [VB read] [WHNP [WDT Which] [NOM [NN book]]]]');
+  await page.getByRole('button', { name: '撤销', exact: true }).click();
+  await expect(trace).toBeVisible();
+  await page.getByRole('button', { name: '重做', exact: true }).click();
+  expect(await copy()).toBe(restored);
+  const type = page.locator('.tree-form .setting-trigger');
+  await type.click();
+  await page.locator('[role=option][data-value=xbar]').click();
+  await expect(type).toHaveAttribute('data-value', 'xbar');
+  await expect(page.getByText('已从原文重新生成句法树。撤销可恢复你的编辑。')).toBeVisible();
+  await page.getByRole('button', { name: '撤销', exact: true }).click();
+  expect(await copy()).toBe(restored);
+  await page.locator('.tree-save-actions').getByRole('button', { name: '保存', exact: true }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByRole('textbox').fill('unlinked-wh-phrase');
+  await dialog.getByRole('button', { name: '保存', exact: true }).click();
+  await expect(dialog).toHaveCount(0);
+  await page.goto('/library/trees?q=unlinked-wh-phrase');
+  await expect(page.getByRole('treeitem', { name: 'Which', exact: true })).toBeVisible();
+  expect(await copy()).toBe(restored);
+});

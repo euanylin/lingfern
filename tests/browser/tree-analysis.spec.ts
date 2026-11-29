@@ -217,7 +217,7 @@ for (const action of ['none', 'clear', 'edit', 'empty-label', 'undo', 'draft', '
   const source = page.locator('#tree-source');
   await expect(source).toBeEnabled();
   const initialSource = await source.inputValue();
-  const dictionaryFinished = page.waitForResponse('**/dictionary/oewn-2025/forms.json');
+  const dictionaryFinished = action === 'none' ? page.waitForResponse('**/dictionary/oewn-2025/forms.json') : undefined;
   try {
     if (action === 'undo') await page.locator('#tree-label').fill('ManualRoot');
     await source.fill(action === 'error' ? 'the' : 'the cat slept.');
@@ -230,8 +230,9 @@ for (const action of ['none', 'clear', 'edit', 'empty-label', 'undo', 'draft', '
     if (action === 'draft' || action === 'error') await source.fill('this is my unfinished draft');
     if (action === 'symbol') await page.getByRole('button', { name: '特征分隔', exact: true }).click();
   } finally { release(); }
-  await (await dictionaryFinished).finished();
-  // The final response is tiny; two frames let its callbacks and React commit finish.
+  if (dictionaryFinished) await (await dictionaryFinished).finished();
+  else await expect(page.getByRole('tree')).not.toHaveAttribute('aria-busy', 'true');
+  // A completed lookup or a terminated worker must leave the current board intact.
   await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
   if (action === 'none') {
     await expect(page.getByRole('treeitem', { name: 'slept', exact: true })).toBeVisible();
