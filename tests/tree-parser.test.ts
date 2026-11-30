@@ -123,6 +123,27 @@ test('retries rejected Charniak punctuation and checks the original spelling on 
   } finally { parser.dispose(); vi.unstubAllGlobals(); }
 });
 
+test('passes attached em dashes to a phrase model as separate punctuation', async () => {
+  const post = vi.fn();
+  class MockWorker extends EventTarget {
+    postMessage(source: string) {
+      post(source);
+      const output = '(S1 (S (NP (NNS Birds)) (: —) (ADVP (RB surprisingly)) (: —) (VP (VBD sang)) (. .)))';
+      queueMicrotask(() => this.dispatchEvent(new MessageEvent('message', { data: output })));
+    }
+    terminate() {}
+  }
+  vi.stubGlobal('Worker', MockWorker);
+  const parser = createTreeParser();
+  try {
+    vi.mocked(loadCachedRuntimeResources).mockResolvedValue(undefined);
+    vi.mocked(offlineGroupReady).mockImplementation(async pack => pack === 'tree-constituency');
+    const diagram = await parser.parse('Birds—surprisingly—sang.', new AbortController().signal, 'constituency');
+    expect(post).toHaveBeenCalledExactlyOnceWith('Birds — surprisingly — sang.');
+    expect(diagram?.nodes.filter(node => !node.children.length).map(node => node.label)).toEqual(['Birds', '—', 'surprisingly', '—', 'sang', '.']);
+  } finally { parser.dispose(); vi.unstubAllGlobals(); }
+});
+
 test('retries an ambiguous gloss one source span at a time and reuses the validated result', async () => {
   const word = (id: number, label: string, head: number, role: string) =>
     [id, label, label, 'NOUN', 'NN', '_', head, role, '_', '_'].join('\t');

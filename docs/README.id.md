@@ -96,7 +96,7 @@ Di [Pustaka](https://lingfern.com/library), buka **Referensi** untuk mengakses a
 |---|---|
 | [Kamus](https://lingfern.com/library/dictionary) | Cari kata dengan definisi bahasa Inggris, termasuk dari teks bacaan yang dipilih. |
 | [Kamus penggunaan bahasa Inggris](https://lingfern.com/library/grammar) | Pencarian kata kunci, penelusuran alfabet, dan penjelasan yang dapat dibuka. |
-| [Bagan bunyi IPA](https://lingfern.com/library/ipa) | Tampilan sederhana/terperinci, pencarian bunyi, rekaman, dan kata contoh yang tersedia. |
+| [Bagan bunyi IPA](https://lingfern.com/library/ipa) | Putar bunyi di kedua tampilan. Tampilan sederhana memuat contoh kata bahasa Inggris. Tampilan terperinci memuat bagan IPA lengkap. |
 | [Pohon sintaksis](https://lingfern.com/library/trees) | Buat dan edit sembilan tampilan, simpan cuplikan bernama, dan ekspor SVG, PNG, WebP, JPEG, atau PDF. |
 
 Kamus penggunaan menampilkan penjelasan dalam bahasa antarmuka atau dalam bahasa Inggris jika terjemahan belum tersedia. Contoh, pola, dan perbandingan ditulis dalam bahasa Inggris.
@@ -135,14 +135,14 @@ Ganti profil melalui **Pengaturan → Cadangan**. Ekspor ZIP dengan nama `lingfe
 
 Periksa nama dan jumlah catatan sebelum mengimpor sebagai profil terpisah. Penghapusan profil lokal memerlukan konfirmasi; profil lain dan salinan repositori jarak jauh tetap ada.
 
-Cadangan berisi sesi, jawaban, draf, markah, riwayat pencarian, umpan balik, dan preferensi. Cadangan **tidak dienkripsi**, serta tidak mencakup paket/audio terpasang: simpan secara pribadi dan pasang sumber secara terpisah.
+Cadangan berisi sesi, jawaban, draf jawaban, markah, riwayat pencarian, umpan balik, dan preferensi. Cadangan **tidak dienkripsi**, serta tidak mencakup paket/audio terpasang: simpan secara pribadi dan pasang sumber secara terpisah.
 
 <a id="readme-sync"></a>
 
 ## Sinkronisasi GitHub otomatis
 
 1. Hubungkan GitHub di Pengaturan, lalu pilih profil akun atau salin profil lokal ke akun tersebut.
-2. Buat repositori data khusus yang **privat**, beri akses kepada GitHub App, lalu pilih dan verifikasi repositori saat pengaturan.
+2. Buat repositori data khusus yang **privat** dengan berkas README. Beri GitHub App akses ke repositori itu, lalu pilih dan verifikasi saat penyiapan.
 3. Sinkronisasi dua arah otomatis bertukar ringkasan belajar, markah, riwayat pencarian, preferensi, dan penghapusan yang didukung. Perubahan offline menunggu koneksi pulih.
 
 Kartu menampilkan sedang sinkron, sudah sinkron, menunggu offline, atau gagal serta waktu keberhasilan terakhir. Gunakan **Sinkronkan sekarang / Coba lagi**, jeda sinkronisasi otomatis, atau putuskan ikatan repositori saat pengaturan. Data konflik dapat diekspor saat pemulihan ditawarkan. Sesi lengkap, jawaban, dan audio terpasang tidak ditransfer; gunakan cadangan untuk catatan lengkap.
@@ -190,7 +190,6 @@ npm run preview
 
 Buka [pratinjau lokal](http://127.0.0.1:8787/today). Belajar lokal tidak memerlukan kredensial GitHub/Cloudflare.
 
-- [Panduan penggunaan (Inggris)](../README.md#readme-contents)
 - [Pengembangan dan pemeriksaan (Inggris)](development.md)
 - [Format ZIP komunitas](../community-content.md)
 - [Klien MCP (Inggris)](mcp-clients.md)

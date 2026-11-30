@@ -96,6 +96,29 @@ it('groups genuine first responses by goal and root without turning repeats or o
   expect(goal.entries.filter(entry => entry.attempt.rootId === original.rootId && entry.attempt.questionId === original.questionId)).toHaveLength(1);
 });
 
+it('retains first responses for distinct root and question IDs containing colons', () => {
+  const lesson = lessonSchema.parse({ ...learning, materials: learning.materials.map((material, index) => ({
+    ...material,
+    rootId: index === 0 ? 'root:section' : 'root',
+    questions: material.questions.map((question, position) => position === 0
+      ? { ...question, id: index === 0 ? 'detail' : 'section:detail' }
+      : question),
+  })) });
+  const saved = session('colon-ids', lesson);
+  const answers = [response(saved, 0, 'first', true), response(saved, lesson.materials[0].questions.length, 'second', true)];
+  expect(progressRecords([], [saved], answers).goals[0].entries.map(entry => entry.attempt.id)).toEqual(['first', 'second']);
+});
+
+it('keeps review evidence separate for session and root IDs containing colons', () => {
+  const makeSession = (id: string, rootId: string) => session(id, lessonSchema.parse({
+    ...learning, materials: learning.materials.map((material, index) => index === 1 ? { ...material, rootId } : material),
+  }));
+  const saved = [makeSession('practice', 'section:root'), makeSession('practice:section', 'root')];
+  const answers = saved.flatMap(item => questions(item.lesson).flatMap(({ material }, index) =>
+    material === item.lesson.materials[1] ? [response(item, index, `${item.id}:answer-${index}`, true)] : []));
+  const [review] = goalReviews([], saved, answers, new Date('2026-09-27T11:00:00Z')).values();
+  expect(review).toMatchObject({ practicedMaterials: 2, independentMaterials: 2 });
+});
 
 it('merges matching summaries without original answers, restores aliases once and excludes tombstones and missing versions', async () => {
   const hashBytes = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify(learning)));

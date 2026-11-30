@@ -47,14 +47,14 @@ export function TaskDetail({ lesson, locale, profileId, action, busy, onStart, o
       if (!disposed) { setSource(record ?? builtin); setMediaLoaded(true); }
     })().catch(() => { controller.abort(); if (!disposed) setFailed(true); });
     return () => { disposed = true; controller.abort(); };
-  // Keep one immutable lesson snapshot per keyed dialog opening.
   }, [lesson, additionalLesson, profileId]);
   const contentLocale = practiceLocale(lesson, locale);
   const mediaReady = !failed && mediaLoaded;
+  const focus = lesson.generation?.generator === 'corpus-v1' ? lesson.generation.focus : undefined;
   const recordings = lesson.materials.flatMap(material => material.audio ? [material.audio] : []);
   return createPortal(<dialog {...dialogProps} className="task-detail" aria-labelledby="task-detail-title">
     <div className="task-detail-body" {...bodyProps}><header><p className="eyebrow">{lesson.skill.toUpperCase()}</p><button className="button" type="button" onClick={close}>{t.close}</button></header>
-      <h2 id="task-detail-title" lang={!heading && contentText(lesson.title, locale) === lesson.title.en ? 'en' : undefined}>{heading ?? contentText(lesson.title, locale)}</h2>{heading && <h3 lang={contentText(lesson.title, locale) === lesson.title.en ? 'en' : undefined}>{contentText(lesson.title, locale)}</h3>}<p lang={contentLanguage(lesson.goal, contentLocale)}>{contentText(lesson.goal, contentLocale)}</p>{practiceReason && lesson.generation?.generator === 'corpus-v1' && lesson.generation.focus && <p className="muted">{t[practiceReason]}{lesson.generation.focus && <>: {t.kinds[lesson.generation.focus]}</>}</p>}
+      <h2 id="task-detail-title" lang={!heading && contentText(lesson.title, locale) === lesson.title.en ? 'en' : undefined}>{heading ?? contentText(lesson.title, locale)}</h2>{heading && <h3 lang={contentText(lesson.title, locale) === lesson.title.en ? 'en' : undefined}>{contentText(lesson.title, locale)}</h3>}<p lang={contentLanguage(lesson.goal, contentLocale)}>{contentText(lesson.goal, contentLocale)}</p>{practiceReason && focus && <p className="muted">{t[practiceReason]}: {t.kinds[focus]}</p>}
       <dl><dt>{t.types}</dt><dd>{[...new Set(lesson.materials.flatMap(material => material.questions.map(question => t.kinds['gaps' in question ? 'completion' : 'kind' in question ? question.kind : 'choice'])))].join(' / ')}</dd>
         {recordings.length > 0 && <><dt>{t.audio}</dt><dd>{[...new Set(recordings.map(audio => audio.synthetic ? t.synthetic : t.human))].join(' / ')} · {Math.round(recordings.reduce((sum, audio) => sum + audio.duration, 0))} {t.seconds}{lesson.mode === 'check' && <p>{t.check}</p>}</dd></>}
       </dl>

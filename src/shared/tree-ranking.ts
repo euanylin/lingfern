@@ -1,6 +1,6 @@
 // Score competing chart derivations before normalization or movement mutates their nodes.
-import { isFiniteVerbPhrase, isReportingVerb, takesRecipientClause, type RawNode } from './tree-forms';
-import { downParticleVerbs, fallbackLemmas, fallbackVerbReadings } from './tree-lexicon';
+import { isFiniteVerbPhrase, isReportingVerb, propositionalNoun, selectsInfinitive, takesRecipientClause, type RawNode } from './tree-forms';
+import { fallbackLemmas, fallbackVerbReadings } from './tree-lexicon';
 import { auxiliaryKey } from './tree-auxiliary';
 
 export interface ChartCandidate {
@@ -19,20 +19,9 @@ function nominalEnd(node: RawNode): boolean {
   return !!end && ['PP', 'ADJP'].includes(node.label) && nominalEnd(end);
 }
 
-export const propositionalNoun = /^(?:claims?|facts?|ideas?|beliefs?|news|assumptions?|evidence|possibilit(?:y|ies)|hopes?|fears?|rumou?rs?|suggestions?|hypothes[ie]s)$/u;
-const infinitiveVerbs = new Set('afford agree aim arrange attempt begin bother care choose consent continue dare decide decline expect fail forget hesitate hope intend learn manage mean need offer opt plan prefer prepare pretend promise refuse resolve seek seem start tend swear threaten try undertake volunteer vow wait want wish'.split(' '));
-
-export function selectsInfinitive(word: string) {
-  return infinitiveVerbs.has(word) || fallbackLemmas(word, 'verb').some(lemma => infinitiveVerbs.has(lemma));
-}
-
-const motionVerbs = new Set('climb drive fall fly go hike hurry jog march move race ride roll run rush sail slide sprint stroll swim travel walk wander'.split(' '));
+const motionVerbs = new Set('climb drive fall fly go hike hurry jog march move race ride roll run rush sail slide sprint stroll swim travel turn walk wander'.split(' '));
 export function describesMotion(word: string) {
   return motionVerbs.has(word) || fallbackLemmas(word, 'verb').some(lemma => motionVerbs.has(lemma));
-}
-
-export function takesDownParticle(verb: string) {
-  return downParticleVerbs.has(verb) || fallbackLemmas(verb, 'verb').some(lemma => downParticleVerbs.has(lemma));
 }
 
 function hasPredicate(node: RawNode): boolean {
@@ -79,10 +68,6 @@ function structurePenalty(node: RawNode) {
     const child = parts[i], previous = parts[i - 1];
     if (child.label === 'SBAR' && previous.label === 'PP' && nominalEnd(previous)
       && firstWord(child) === 'that' && child.children.some(isFiniteVerbPhrase)) penalty += 2;
-    if (child.label === 'PRT' && child.children[1]?.label === 'NP' && verb) {
-      const particle = firstWord(child), head = firstWord(verb);
-      if ((particle === 'down' && takesDownParticle(head)) || (/^(?:up|down)$/u.test(particle) && describesMotion(head))) penalty += 1.8;
-    }
     if (child.label === 'VP' && previous.label === 'NP' && previous.children.at(-1)?.label === ',' && child.children[0]?.label === 'VBG') penalty += 2;
     if (child.label === 'NP' && previous.label === 'NP') {
       const item = previous.children.at(-1);
@@ -117,8 +102,6 @@ function structurePenalty(node: RawNode) {
   return penalty;
 }
 
-// Grammar costs remain comparable across both searches. A constituent's evidence is counted
-// once on its actual tree, even when a grammar rule flattens a temporary projection.
 export type CandidatePreference = (candidate: ChartCandidate, previous: ChartCandidate) => boolean;
 
 function frontedDeclarative(part: RawNode): boolean {
@@ -127,8 +110,7 @@ function frontedDeclarative(part: RawNode): boolean {
     || part.label === 'ADJX' && clause?.label === 'VP' && isFiniteVerbPhrase(clause);
 }
 
-// A local attachment preference must preserve an independently licensed matrix predicate.
-// Use its token position so repeated subjects or verbs in embedded clauses remain distinct.
+// Track the matrix predicate by token position to distinguish repeated verbs.
 function matrixFinitePosition(root: RawNode, penalty: (node: RawNode) => number): number | undefined {
   let clause = root, displaced = false;
   while (clause.label === 'S') {
@@ -188,6 +170,7 @@ function conflictBoundaries(root: RawNode) {
 
 export function selectChartTree(search: (prefers?: CandidatePreference, intersects?: (start: number, end: number) => boolean) => ChartCandidate | undefined) {
   const cache = new WeakMap<RawNode, number>();
+  // Count each constituent once on its final tree, even after flattening.
   function penalty(node: RawNode): number {
     const known = cache.get(node);
     if (known !== undefined) return known;

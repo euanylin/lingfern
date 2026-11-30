@@ -127,6 +127,31 @@ test('highlights the matching indices in a multiline label and its trace', async
   await expect(board.getByRole('treeitem', { name: 'CO₂', exact: true }).locator('.tree-movement-index')).toHaveCount(0);
 });
 
+test('distinguishes lexical subscripts from generated movement indices', async ({ page }) => {
+  await page.goto('/library/trees');
+  const source = page.locator('#tree-source');
+  await expect(source).toBeEnabled();
+  const board = page.getByRole('tree');
+  const node = (name: string) => board.getByRole('treeitem', { name, exact: true });
+  await source.fill('They measured CO₂ and H₂.');
+  await source.press('Enter');
+  await expect(node('H₂')).toBeVisible();
+  await node('CO₂').click();
+  await expect(board.locator('.tree-movement-index')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: '取消移位', exact: true })).toHaveCount(0);
+  await source.fill('The model₃ we bought arrived.');
+  await source.press('Enter');
+  await expect(node('model₃_₁').locator('.tree-movement-index')).toHaveText('_₁');
+  await expect(node('t₁').locator('.tree-movement-index')).toHaveText('₁');
+  await expect.poll(() => page.evaluate(() => window.dispatchEvent(new Event('beforeunload', { cancelable: true })))).toBe(true);
+  await page.reload();
+  await expect(node('model₃_₁').locator('.tree-movement-index')).toHaveText('_₁');
+  await node('t₁').click();
+  await page.getByRole('button', { name: '取消移位', exact: true }).click();
+  await expect(node('model₃')).toBeVisible();
+  await expect(board.locator('.tree-movement-index')).toHaveCount(0);
+});
+
 test('successive keyboard moves survive reload and can return to an intermediate trace', async ({ page }) => {
   await page.route(/\/src\/data\/treeDraft\.ts(?:\?.*)?$/, async route => {
     const response = await route.fetch();

@@ -8,6 +8,19 @@ import { confirmFixtureTask as confirmTask } from './fixture-session';
 import { expect, test } from '@playwright/test';
 import { selectPicker } from '../browser/picker';
 
+test('serves partial precached audio offline before loading a resource catalogue', async ({ page, context }) => {
+  await page.route('**/cache-range-test', route => route.fulfill({ contentType: 'text/html', body: '<!doctype html><title>Offline audio range</title>' }));
+  await page.goto('/cache-range-test');
+  await page.evaluate(async () => { await navigator.serviceWorker.register('/sw.js'); await navigator.serviceWorker.ready; });
+  await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true);
+  await context.setOffline(true);
+  const result = await page.evaluate(async () => {
+    const response = await fetch('/audio/a1-words/word-1.mp3', { headers: { Range: 'bytes=0-99' } });
+    return { status: response.status, range: response.headers.get('content-range'), length: (await response.arrayBuffer()).byteLength };
+  });
+  expect(result).toEqual({ status: 206, range: expect.stringMatching(/^bytes 0-99\/\d+$/), length: 100 });
+});
+
 test('backup and Library deletion controls share their normal and keyboard-focus appearance', async ({ page, context }) => {
   await page.goto('/library');
   await page.getByRole('button', { name: /^通用材料/ }).last().click();
@@ -259,12 +272,13 @@ test('verified install reopens, looks up an unvisited word, plays audio and save
   await expect(page.getByRole('heading', { name: 'IPA 发音表' })).toBeVisible();
   await expect(page.getByRole('button', { name: '简易版', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await expect(page.locator('.ipa-grid .ipa-entry')).toHaveCount(41);
+  await expect(page.locator('.ipa-entry[data-ipa="i"] .ipa-word strong')).toHaveText('ee');
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.getByRole('button', { name: '详细版', exact: true }).click();
   await expect(page.locator('.ipa-entry')).toHaveCount(126);
   await expect(page.locator('.ipa-compound-tone')).toHaveCount(3);
   expect(await page.locator('.ipa-compound-tone svg').evaluateAll(marks => marks.every(mark => mark.getBoundingClientRect().width > 10))).toBe(true);
-  await expect(page.locator('.ipa-entry').first().locator('strong')).toHaveText('ee');
+  await expect(page.locator('.ipa-entry .ipa-word')).toHaveCount(0);
   await page.locator('audio').evaluate((audio: HTMLAudioElement) => { audio.muted = true; });
   await page.getByRole('button', { name: 'Play sound /i/' }).click();
   await expect.poll(() => page.locator('audio').evaluate((audio: HTMLAudioElement) => audio.ended && audio.duration > 0)).toBe(true);

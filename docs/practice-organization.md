@@ -4,7 +4,7 @@ This document describes current generation, persistence and workspace behavior. 
 
 ## Generation and source limits
 
-`src/core/practiceOrganization.ts` organizes eligible ordinary practice into a saved `organization: material-v1` snapshot. Test uses that same material/question/scoring snapshot through `asTestLesson`; it does not generate a replacement. Saved lessons are not rewritten merely to change their presentation. Strict independent checks keep their original organization and restrictions.
+`src/core/practiceOrganization.ts` saves eligible ordinary practice as an `organization: material-v1` snapshot. `asTestLesson` reuses its materials, questions and scoring. Existing lessons and strict independent checks retain their saved organization and restrictions.
 
 Organization follows existing rights, exclusions, holds, source eligibility, history, seed, two-root and focus selection. Stable source-coordinate question IDs and final schema validation preserve exact evidence. Additional candidates use existing reviewed completion, choice, evidence, date-table and sequencing rules; unsupported inference templates are not invented.
 
@@ -22,16 +22,12 @@ Backup/import validates workspace shape and references and retains old snapshots
 
 ## Shared responsive interaction
 
-`Learning.tsx` opens the shared `MaterialWorkspace.tsx` after session ownership and strict-check entry guards. `QuestionInputs.tsx` reuses shared fields, options and `SettingsPicker`. Existing saved lessons use this workspace without changing their material, answers or scoring.
+`src/app/Learning.tsx` opens `src/app/MaterialWorkspace.tsx` after the session ownership and strict-check entry guards. `QuestionInputs.tsx` reuses the shared controls. See the [learning workspace specification](../Interface_Design.md#5-learning-session) for breakpoints, reading-sheet behavior and keyboard access.
 
-- **Desktop Reading:** at widths of 1200 CSS pixels or more, the article sits on the left and follows document scrolling. The right-hand sticky answer card scrolls internally. Arabic local controls read RTL within the fixed columns, and English learning content reads LTR. Card height uses the grid's document coordinate and shared bottom clearance. Short desktop screens use document flow.
-- **Narrow Reading:** the bottom peek expands into the answer sheet. Its initial height is approximately 70% of the available viewport; the handle permits resizing within measured bounds below the session header. Material, Escape and outside actions close it. Collapsed answer content is inert. Keyboard/zoom bounds and reserved peek clearance keep content reachable without chasing focus during native scrolling.
-- **Listening:** a maximum-760px normal page column shows all groups for the current recording, with a sticky player above them. Short screens let the player flow naturally. Numbered navigation scrolls a noneditable target below the player and preserves the native audio node. Replay/seeking remain available, while completed-playback acceptance follows the saved mode's rules.
+Numbered navigation locates a question. Selecting its answer area activates editing. Navigation preserves saved material position and the current recording's audio element. Playback requirements follow the saved session mode.
 
-Both skills keep freely selectable numbered navigation, 44px controls, visible keyboard focus, reduced-motion behavior, autosaved drafts and atomic submission. Selecting a navigation number locates the question without opening an input; selecting its answer area activates editing. Saved material positions survive navigation.
-
-Practice exposes permitted dictionary support and the three goal/clue/language hints, while teaching examples remain in the guidance disclosure. Test withholds dictionary, hints, examples, self-assessment and AI. Answers and explanations appear only after completion; Practice may then offer self-assessment and AI handoff. Strict independent-check snapshots preserve their original no-assistance, unfamiliarity, original-device and delayed-feedback constraints.
+The [mode contract](../Product_Plan.md#34-generated-test-and-retained-independent-checks) governs assistance, feedback and recovery. Practice offers eligible guidance and supports post-completion self-assessment and AI handoff where available.
 
 ## Verification references
 
-Current regressions cover organization/quantity/spacing, schema validation, scoring, workspace persistence, backup/import, mode restrictions, navigation and responsive layout. Follow [AGENT_WORKFLOW.md](../AGENT_WORKFLOW.md) to choose checks for a change. The full local audit (local evidence: `docs/history/2026-11-01-full-local-audit.md`) records its actual environment and failure corrections; editing this document does not rerun those tests or establish new device/provider acceptance.
+Use the [agent workflow](../AGENT_WORKFLOW.md) to select regressions for organization, quantity, scoring, persistence or interaction. The local `docs/history/2026-11-01-full-local-audit.md` records the environment and scope of the earlier full audit.

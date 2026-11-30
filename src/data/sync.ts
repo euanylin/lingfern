@@ -9,8 +9,7 @@ export type StoredBatch = { profileId: string; deviceId: string; batchId: string
 export type Clock = { profileId: string; deviceId: string; counter: SyncCounter; logicalProfileId?: string; localRevision?: number; deleted?: true };
 export type NewEvent = SyncEvent extends infer Event ? Event extends Exclude<SyncEvent, { type: 'installation' }> ? Pick<Event, 'type' | 'payload'> : never : never;
 
-// Hash only imported IDs exceeding wire limits; preserve ordinary IDs and local validity.
-
+// Shorten overlong imported IDs for the wire format.
 export async function boundedReferences(value: NewEvent): Promise<NewEvent> {
   if (value.type === 'preferences' || value.type === 'setting') return value;
   const payload = { ...value.payload } as Record<string, unknown>;
@@ -24,7 +23,6 @@ export async function boundedReferences(value: NewEvent): Promise<NewEvent> {
   return { ...value, payload } as NewEvent;
 }
 
-// Scope operations to the profile without implicit account selection or network requests.
 export async function appendSyncEvent(profileId: string, value: NewEvent, database: Dexie = db, identity: { id?: string; occurredAt?: string } = {}) {
   profileIdSchema.parse(profileId);
   return database.transaction('rw', database.table('syncEvents'), database.table('syncClocks'), async () => {
@@ -61,7 +59,7 @@ export async function pendingSyncBatch(profileId: string, database: Dexie = db):
   const queue: StoredEvent[] = [];
   for (const row of selected) {
     if (row.type === 'lookup' && row.payload.kind === 'tree') {
-      // A wide snapshot can stay in local history and backups even when it cannot fit an upload.
+      // Oversize snapshots remain in local history and backups.
       const single = { ...batch, formatVersion: 3, deviceId: row.deviceId, events: [unstored(row)] };
       if (encoder.encode(canonicalJson(single)).byteLength > syncByteLimit) continue;
     }
@@ -77,7 +75,7 @@ export async function pendingSyncBatch(profileId: string, database: Dexie = db):
     if (row.deviceId !== batch.deviceId) continue;
     const event = unstored(row);
     const tree = hasTreeLookup(event);
-    // Keep ordinary events in format 1/2 so a tree diagram does not make them unreadable to an older client.
+    // Keep ordinary events readable by clients that lack tree support.
     if (trees !== undefined && tree !== trees) break;
     const addedBytes = encoder.encode(canonicalJson(event)).byteLength + (batch.events.length ? 1 : 0);
     if (byteLength + addedBytes > syncByteLimit) break;
@@ -275,7 +273,7 @@ export async function receiveSyncPage(profileId: string, raw: unknown, database:
       if (scope) {
         await database.table('syncReceipts').put({ ...scope, profileId, deviceId: value.batch.deviceId, batchId: value.batch.batchId, blobSha: value.blobSha, hash: value.hash });
         const key = [profileId, value.batch.deviceId, value.batch.batchId];
-        // A verified remote copy also confirms a write whose acknowledgement was lost.
+        // A verified remote copy confirms an unacknowledged write.
         if (result !== 'conflict' && (await database.table('syncBatches').get(key))?.state === 'pending') await database.table('syncBatches').update(key, { state: 'confirmed' });
       }
     }

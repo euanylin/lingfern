@@ -23,8 +23,7 @@ async function authorize(env: SharingEnv, auth: AuthInfo | undefined, permission
   return identity;
 }
 
-// Require authInfo from the OAuth Provider's protected handler.
-// Project catalogue entries from public teaching data, never check banks.
+// Accept auth only from the OAuth Provider's protected handler.
 export async function mcpFetch(request: Request, env: SharingEnv, auth: AuthInfo, catalogue: readonly TeachingSummary[]) {
   try {
     if (request.url !== `${env.LOCAL_AUTH === 'true' ? 'http://127.0.0.1:8787' : 'https://lingfern.com'}/mcp`) return privateJson({ error: 'NOT_AVAILABLE' }, 404);

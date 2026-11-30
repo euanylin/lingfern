@@ -29,7 +29,7 @@ export default function Learning({ ref, owner, id, profileId, locale, online, on
   const releasing = useRef<Promise<void> | undefined>(undefined);
   function release() {
     mounted.current = false;
-    // Navigation and unmount share one release after every queued write and claim.
+    // Drain writes and claims before releasing the lease once.
     return releasing.current ??= Promise.allSettled([claimPending.current, pending.current]).then(async () => {
       try { await releaseSession(id, owner); }
       catch { /* The lease expires if storage is unavailable. */ }
@@ -74,7 +74,7 @@ export default function Learning({ ref, owner, id, profileId, locale, online, on
       claimPending.current = claim;
       void claim.then(current => {
         if (!mounted.current || current.status === 'active' && !current.recordsDeleted) return;
-        // A different tab may have finished while this tab was suspended.
+        // Recheck progress after tab suspension.
         setSession(previous => previous?.status === current.status && previous.recordsDeleted === current.recordsDeleted ? previous : current);
         setError(previous => previous === 'BUSY' ? '' : previous);
       }).catch(cause => {
@@ -100,6 +100,6 @@ export default function Learning({ ref, owner, id, profileId, locale, online, on
     <dl><div><dt>{t.checkExpectedDuration}</dt><dd>{session.lesson.expectedMinutes} {t.checkMinutes}</dd></div><div><dt>{t.dictionary}</dt><dd>{t.checkDictionaryRule}</dd></div><div><dt>{t.checkAudioLabel}</dt><dd>{session.lesson.skill === 'listening' ? t.checkAudioRule : t.checkNoAudio}</dd></div></dl>
     <button className="primary" disabled={busy} onClick={async () => { setBusy(true); try { setSession(await beginCheck(id, owner)); } catch (cause) { setError(cause instanceof Error ? cause.message : 'READ'); } finally { setBusy(false); } }}>{t.checkBegin}</button>
   </section>;
-  // A transient storage failure must not discard the editor's unsaved input.
+  // Preserve unsaved input after transient storage failures.
   return <>{error === 'BUSY' ? retryAndLeave : error && <div className="error" role="alert">{message} <button className="button" onClick={() => void load()}>{t.retry}</button></div>}<MaterialWorkspace session={session} owner={owner} locale={locale} profileId={profileId} online={online} onlineDictionary={onlineDictionary} onSession={setSession} combinedSessions={combinedSessions} pending={pending} confirmLeave={confirmLeave}/></>;
 }

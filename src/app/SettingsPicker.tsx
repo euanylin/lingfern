@@ -58,7 +58,7 @@ export function SettingsPicker(props: Props) {
       const center = option.offsetTop + option.offsetHeight / 2;
       if (centerSelected) scroller.scrollTop = Math.max(0, center - scroller.clientHeight / 2);
       const rtl = getComputedStyle(trigger.current).direction === 'rtl';
-      // Align fields at the start and compact triggers at the end.
+      // Align fields to logical start and rows to end.
       const alignLeft = variant === 'field' ? !rtl : rtl;
       const placement = pickerMenuPosition(trigger.current.getBoundingClientRect(), { width: popup.offsetWidth, height: popup.offsetHeight }, viewport, alignLeft ? 'left' : 'right');
       const parent = popup.offsetParent;
@@ -78,7 +78,7 @@ export function SettingsPicker(props: Props) {
       window.removeEventListener('resize', reposition);
       visual?.removeEventListener('resize', reposition);
     };
-    // Reposition fading menus to avoid overflow.
+    // Keep fading menus within bounds.
     if (!open) return stopRepositioning;
     const openingScroll = new Map<EventTarget, { owner: Element; left: number; top: number }>();
     for (let owner: Element | null = root.current; owner; owner = owner.parentElement) openingScroll.set(owner, { owner, left: owner.scrollLeft, top: owner.scrollTop });
@@ -91,7 +91,7 @@ export function SettingsPicker(props: Props) {
       setOpen(false);
     };
     const scrolled = (event: Event) => {
-      // Ignore queued events from focus scrolling.
+      // Ignore settled focus-scroll events.
       const initial = event.target && openingScroll.get(event.target);
       if (initial && initial.owner.scrollLeft === initial.left && initial.owner.scrollTop === initial.top) return;
       if (event.target === visual && visual?.offsetLeft === visualLeft && visual?.offsetTop === visualTop) return;
@@ -100,7 +100,7 @@ export function SettingsPicker(props: Props) {
     let touchY: number | undefined;
     const touchStart = (event: TouchEvent) => { touchY = event.target instanceof Node && popup.contains(event.target) ? undefined : event.touches[0]?.clientY; };
     const touchMove = (event: TouchEvent) => { if (touchY !== undefined && Math.abs((event.touches[0]?.clientY ?? touchY) - touchY) > 10) dismiss(event); };
-    // Wait for focus scrolling before listening.
+    // Attach scroll handlers after focus settles.
     const frame = requestAnimationFrame(() => { update(); window.addEventListener('scroll', scrolled, true); });
     window.addEventListener('wheel', dismiss, { capture: true, passive: true });
     window.addEventListener('touchstart', touchStart, { capture: true, passive: true });
@@ -150,13 +150,18 @@ export function SettingsPicker(props: Props) {
   }
   function move(event: KeyboardEvent, index: number) {
     const next = event.key === 'ArrowDown' ? (index + 1) % options.length : event.key === 'ArrowUp' ? (index - 1 + options.length) % options.length : event.key === 'Home' ? 0 : event.key === 'End' ? options.length - 1 : -1;
-    if (next >= 0) { event.preventDefault(); if (next === focusIndex) focusOption(next); else setFocusIndex(next); }
+    if (next >= 0) {
+      event.preventDefault();
+      if (!open) show(next);
+      else if (next === focusIndex) focusOption(next);
+      else setFocusIndex(next);
+    }
     else if (event.key === 'Escape' && open) { event.preventDefault(); setOpen(false); trigger.current?.focus({ preventScroll: true }); }
   }
   return <div className={`setting${variant === 'field' ? ' setting-field' : ''}`} ref={root} onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false); }}>
     <span className={variant !== 'setting' ? 'sr-only' : undefined}><span>{label}</span>{description && <small id={`${id}-description`} className="setting-description">{description}</small>}</span>
     {/* Focus before Safari dispatches blur and click. */}
-    <button ref={trigger} className="setting-trigger" type="button" data-value={props.multiple ? props.value.join(',') : value} disabled={blocked} aria-label={`${label}: ${selectedText}`} aria-describedby={description ? `${id}-description` : undefined} aria-haspopup="listbox" aria-expanded={open} aria-controls={`${id}-options`} onPointerDown={() => trigger.current?.focus({ preventScroll: true })} onMouseDown={event => event.preventDefault()} onClick={toggle} onKeyDown={event => { if (!open && ['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) { event.preventDefault(); show(event.key === 'ArrowDown' ? (selected + 1) % options.length : event.key === 'ArrowUp' ? (selected - 1 + options.length) % options.length : event.key === 'Home' ? 0 : options.length - 1); } else move(event, selected); }}>
+    <button ref={trigger} className="setting-trigger" type="button" data-value={props.multiple ? props.value.join(',') : value} disabled={blocked} aria-label={`${label}: ${selectedText}`} aria-describedby={description ? `${id}-description` : undefined} aria-haspopup="listbox" aria-expanded={open} aria-controls={`${id}-options`} onPointerDown={() => trigger.current?.focus({ preventScroll: true })} onMouseDown={event => event.preventDefault()} onClick={toggle} onKeyDown={event => move(event, selected)}>
       {variant === 'field' && <span className="setting-field-label" aria-hidden="true">{label}</span>}<span><bdi lang={options[selected]?.lang}>{selectedText}</bdi></span>{variant !== 'field' && <span className="setting-chevron" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" focusable="false"><path d="m6 9 6 6 6-6"/></svg></span>}
     </button>
     {present && <div ref={menu} id={`${id}-options`} className="setting-menu" data-open={open} inert={!open || blocked} aria-hidden={!open || blocked} role="listbox" aria-label={label} aria-multiselectable={props.multiple || undefined}>

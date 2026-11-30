@@ -36,3 +36,11 @@ it('retains direct readings when the optional inflection resource fails', async 
   const lookup = await loadWordNetPos(['sat']);
   expect(lookup?.('sat')).toEqual([['noun', 1]]);
 });
+
+it.each(['They paused—went home.', 'They paused — went home.', 'They paused (went home).'])('loads the same irregular behind sentence punctuation in %s', async source => {
+  const requested = dictionary();
+  const { loadSentencePos } = await import('../src/shared/tree-parse');
+  const lookup = await loadSentencePos(source);
+  expect(lookup?.('went')).toEqual([['verb', 10]]);
+  expect(requested).toContain('/dictionary/oewn-2025/pos-g.json');
+});

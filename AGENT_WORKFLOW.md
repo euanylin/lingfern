@@ -1,6 +1,6 @@
 # Agent workflow
 
-This guide covers local development and release operations for Lingfern. It indexes existing requirements and tools; it does not grant production permission or change acceptance gates. User-facing replies default to concise Chinese; operational documentation uses English; code comments and docstrings use concise English as required by `AGENTS.md`.
+This guide maps Lingfern's development tasks to source files, verification and delivery. [AGENTS.md](AGENTS.md) sets project constraints and permissions. Keep operational documents and first-party code comments in concise English, and reply to the maintainer in Chinese by default.
 
 ## 1. Start with the requested scope
 
@@ -30,21 +30,20 @@ Use `rg` with explicit directories and exclude `backup/`, `private/`, `node_modu
 | Document | Responsibility | Update rule |
 |---|---|---|
 | `AGENTS.md` | Consolidated current project constraints | Change instructions only within the maintainer's request; retain safeguards |
-| Product/interface/logo specifications | Product, teaching, security, layout and brand requirements | Follow consolidated current behaviour; update owning sections rather than append conflicting overrides |
-| `AGENT_WORKFLOW.md` | Execution steps, file/command map and delivery format | Keep commands/paths consistent with actual scripts; avoid duplicating inventory |
-| `DEVELOPMENT_HANDOFF.md` | Newest state, evidence and next concrete step | Replace current state; link only useful retained evidence |
-| `IMPLEMENTATION_STATUS.md` | Current implementation/evidence boundary | Refresh scope table; link exact evidence without duplicating the handoff |
-| `Issues.md` | Difficult/deferred problems and acceptance criteria | Update current index after verification; retain historical issue IDs/evidence |
+| [Product plan](Product_Plan.md), [interface specification](Interface_Design.md) and [brand assets](docs/brand-assets.md) | Product behavior, UI specifications and logo usage | Update the owning section when a decision changes |
+| [Development](docs/development.md) and this workflow | Contributor quick start, implementation map and check selection | Keep detailed commands and test preconditions in this workflow |
+| [Handoff](DEVELOPMENT_HANDOFF.md) | Recorded release, unpublished work and next concrete step | Replace the current checkpoint and link supporting evidence |
+| [Implementation status](IMPLEMENTATION_STATUS.md) | Implemented behavior and owning source files | Link to the handoff for release and verification results |
+| [Issues](Issues.md) | Open defects and evidence limits | State impact and acceptance criteria, and retain issue IDs when archiving evidence |
 | `docs/release-runbook.md` | Acceptance boundaries, candidate/release/recovery procedure | Keep real-environment evidence, unexecuted actions and approval dependencies explicit |
 | `README.md` | Public introduction, with fourteen language versions | Keep product/use/privacy/licensing guidance clear; maintainer operation records belong in the handoff and release documents |
+| [History index](docs/history/README.md) | Dated decisions, incident records and verification | Preserve recording dates, scope and any limits on what the evidence establishes |
 
 Current runtime version comes from `package.json`, dependency pins from `package-lock.json`. Download/install metadata comes from `public/resources/catalogue.json`; topic ZIPs from `content/source-packs.json`; preparation coverage from `content/corpus/runtime-audit.json`. Those files describe different units: source roots, excerpts, ZIPs and resource groups are not interchangeable. Reconcile them before making a fresh inventory claim.
 
 ## 3. Read current rules once
 
-Physical-device/accessibility and mainland-network release checks are maintainer-accepted as of 2026-10-21, with no further standalone sample/sign-off requirement. Keep ordinary accessible-UI regression checks and the separate real two-device sync/security/release gates; see the acceptance record (local evidence: `docs/history/2026-10-21-release-gates.md`).
-
-Training/navigation, generation/review, cloud/sampling, permissions and security rules are consolidated in [AGENTS.md](AGENTS.md). Do not reconstruct them from historical overrides or duplicate another current-design list here. The product/interface documents provide detailed current behaviour, not superseded examples.
+Use [AGENTS.md](AGENTS.md) and the specifications for current rules. The [release acceptance table](docs/release-runbook.md#acceptance-boundaries) records the completed launch checks and their evidence boundaries. Apply the ordinary change-specific verification below.
 
 ## 4. Find the owning implementation
 
@@ -64,30 +63,32 @@ Search every caller before changing a shared function. Reuse current modules and
 
 ## 5. Environment, preview and checks
 
-Use Node **24.19.0** from `.nvmrc` (package range: `>=24.19.0 <25`); inspect the actual shell version. Select the installed compatible runtime if the actual shell version is outside that range. Do not change the dependency pins merely to accommodate the default shell. `npm ci` is needed for missing/inconsistent dependencies, not on every turn.
+Check the active Node version against [`.nvmrc`](.nvmrc) and the engine range in [`package.json`](package.json). Select the pinned runtime without changing dependency pins. Run `npm ci` when dependencies are missing or inconsistent.
 
 | Operation | Existing command | Preconditions / effects |
 |---|---|---|
-| Types / lint | `npm run typecheck` / `npm run lint` | No product rewrite |
+| Types / lint | `npm run typecheck` / `npm run lint` | Static checks |
 | Focused TypeScript tests | `npm exec -- vitest run tests/<name>.test.ts` | Replace the placeholder with the actual affected test |
 | Focused Node tests | `node --test tests/<name>.test.mjs` | Use actual test files; some other `.mjs` files are standalone runners |
-| Portable local unit suite | `npm test` | Portable Node guards, additional-corpus self-test and Vitest; works from protected backup without private evidence |
-| Local source-evidence suite | `npm run test:source-evidence` | Existing private corpus/source/cloud verification inputs required; all original source/hash/hold assertions remain; missing inputs fail explicitly |
+| Portable local suite | `npm test` | Node guards, additional-corpus self-test and Vitest. Runs without private evidence |
+| Local source-evidence suite | `npm run test:source-evidence` | Requires retained private corpus, source and cloud evidence. Missing inputs fail explicitly |
 | Production build | `npm run build` | Types/content/dictionary/offline/ZIP/notices/resource checks, then Vite; notices/build output can be written |
 | Production-like local preview | `npm run preview` | Existing `dist/`; Worker + Static Assets on 8787 |
 | Vite development | `npm run dev` | 5173; proxy APIs to `npm run worker:dev` on 8787 when needed |
-| First-screen page JS/CSS budget | `npm run test:first-screen` | Current8787build;isolated14locale browser contexts;visible quote and worst chunk bounds;gzip estimates,not production encoding |
+| First-screen JS/CSS budget | `npm run test:first-screen` | Current build on 8787 and installed Chrome. Checks all 14 locales, the visible quote and the largest quote/teaching chunks using local gzip estimates |
 | Local routes/headers | `npm run test:worker` | Uses a running 8787 preview; checks real statuses, assets and headers |
-| Fixture browser suite | `npm run test:e2e` | Fixture Vite 5173; avoid accidentally reusing an ordinary dev server there |
+| Fixture browser suite | `npm run test:e2e` | Build first for the Worker preview on 8787. Use fixture Vite on 5173, separate from ordinary development |
 | Built fixture offline suite | `npm run test:offline` | Builds isolated `/tmp` fixtures; local Worker on 8788 |
 | Service Worker update safety | `npm run test:update` | Rebuilds production assets and runs its own local HTTP server |
 | Local MCP protocol/security | `npm run test:mcp` | Built assets; isolated synthetic identity/state on 8789, not real clients |
+| Local sync integration | `npm run test:sync` | Isolated Worker and synthetic provider on 8791/8792, browser harness on 5191 |
 | Source/runtime reproducibility | `npm run corpus:source-check` / `npm run resources:check` | Checks prepared outputs; not new rights/audio acceptance |
+| Source-export boundary | `npm run release:files -- --check` | Check allowed files and credential signatures without creating an export |
 | Deployment dry run | `npm run deploy:check` | Built assets; no real upload or domain/provider acceptance |
 
 For broad application/source acceptance, run both `npm test` and `npm run test:source-evidence` when the retained corpus evidence is available. The latter checks preparation evidence, not learner data or native-speaker review, and must not be silently skipped or called a portable CI pass. Local release validation uses the portable guards and current public asset/source hashes; new/changed corpus preparation also requires the explicit local evidence suite. Do not copy private journals, raw research or credentials into public source or artifacts.
 
-Run resource generation and tests reading those outputs sequentially. Coordinate servers and ports; reuse only a verified matching server. Do not run concurrent jobs that rewrite the same fixtures, manifests or evidence output. Parallel read-only checks are fine when they have no shared output. Preserve failed evidence and repair causes; never relax exact-primary/hash/security assertions to obtain a pass.
+Run resource generation before tests that consume the output. Avoid concurrent writers to the same fixture, manifest or evidence path. Reuse a server only after checking its build, mode and lifetime.
 
 `test:first-screen` prints its report path and defaults to a unique timestamped directory under `private/verification/`; set `LINGFERN_FIRST_SCREEN_OUTPUT` only to a new task-owned directory, never a historical evidence directory.
 
@@ -95,13 +96,15 @@ Do not overlap any Vite production build with Vite development browser tests: bo
 
 Restart the fixture Vite server after source edits before broad browser acceptance. A warm HMR graph may import timestamped database modules while test helpers import the plain URL, creating separate Dexie instances and invalidating transaction/fault-injection checks. Keep source stable during the run and retain failed evidence before restarting; see the diagnosis (local evidence: `docs/history/2026-11-02-comprehensive-audit.md`).
 
-### Routine update budget — maintainer update,2026-10-26
+<a id="routine-update-budget--maintainer-update2026-10-26"></a>
+
+### Routine update budget
 
 Select the smallest sufficient path before editing. The table defines the default local scope for the local-first release procedure below. Necessary safety checks still take priority.
 
 | Change | Default verification |
 |---|---|
-| Documentation only | Ordinary content review; no CI, build, app tests, extra validators or restore drill |
+| Documentation only | Ordinary content and reference review |
 | CSS or small visual change | One affected view/control; no standalone TypeScript/ESLint checks for CSS-only edits |
 | Focused TypeScript/behaviour fix | Changed-file ESLint, one typecheck and the directly relevant existing unit/browser cases |
 | Shared responsive/platform UI | Representative narrow/desktop cases; another engine, theme or locale only for a concrete affected risk |
@@ -112,10 +115,9 @@ Stop after the relevant checks pass. Repeat only tests affected by a subsequent 
 
 - Build once after the code settles when a compiled preview or release needs it. `npm run build` already runs typecheck and content/resource/notices guards; do not separately repeat those same commands around it.
 - If the current build is fresh, use `node tests/sw-update.mjs` (with the existing focused options when applicable), not `npm run test:update`, which builds again. Do not run update/offline/MCP/sync suites for unrelated copy or CSS changes.
-- Use Vite fixtures for ordinary UI tests and compiled/SW-controlled pages for installation, offline or update paths. Reuse one matching fixture server across focused runs; do not run another runner against a server its owner is about to tear down, or regenerate the same fixture tree concurrently.
+- Use Vite fixtures for ordinary UI tests and compiled, Service Worker-controlled pages for installation, offline and update paths.
 - Test the reported defect first, then one representative use of a shared fix. Do not turn an unchanged translation/colour/browser matrix into the default for every caller. Add a specific regression only when the existing cases cannot catch the failure.
-- Reuse unchanged exact-source evidence within its original scope. Preserve failed attempts, but distinguish harness limitations from product failures before expanding application edits. Never replace a failing assertion with a weaker one merely to pass.
-- Keep before/after incremental snapshots. Full independent restoration is conditional as described below; do not make whole-project copies, source archives or recovery repositories for every small UI fix.
+- Reuse exact-source evidence within its original scope. Preserve failed attempts, distinguish harness limitations from product failures and keep exact-primary, hash and security assertions.
 - Keep one concise verification record and the necessary screenshots/logs. Prefer links from current handoff/status/issues over copying the detailed report into each file. Remove task-owned idle scratch copies after verification; preserve current preview state and necessary evidence.
 
 
@@ -124,9 +126,7 @@ Stop after the relevant checks pass. Repeat only tests affected by a subsequent 
 
 ### Local-first release and GitHub synchronization
 
-The canonical procedure is [Release and recovery](docs/release-runbook.md): applicable local tests → direct Cloudflare deployment and acceptance → identical-source GitHub synchronization with `[skip ci]`, without GitHub CI. Checks and Deploy remain disabled under the maintainer's 2026-11-01 approval. Retain their definitions and security guards; do not re-enable or run them without a later explicit instruction.
-
-An ordinary publication request authorizes that procedure, including its bounded required-check relaxation and immediate exact restoration. A local-only request does not authorize publication. Follow the runbook for source/configuration proofs, staged resource verification, ownership-checked recovery, branch protection and unknown-outcome handling.
+Follow [Release and recovery](docs/release-runbook.md#authorization-and-order) for publication authorization, staged Cloudflare verification, no-CI GitHub synchronization, and the bounded branch-protection exception.
 
 ## 6. Corpus and cloud work
 
@@ -136,19 +136,19 @@ Cloud input/privacy/hardware/ownership and acceptance rules are owned by `AGENTS
 
 `corpus:collect`, `corpus:spoken` and cloud scripts acquire/process inputs; `corpus:package`, `quotes:package`, `corpus:source-packs`, `offline:manifest`, `packs:build` and `resources:catalogue` write prepared/public outputs. They are not orientation checks. Back up first, read their input guards and run only the stages needed by the task. Unknown rights or failed/uninspected audio remain held. Publish nothing without the required permission.
 
-Preserve I137/I142's strict installed-primary equality, cross-package ownership/recovery, exact same-operation distinct roots, Practice/Test snapshot equality and the Wikiquote session cap. The latest handoff owns current open work. The72-cell teaching coverage and runtime catalogue are already locally accepted; reuse their unchanged evidence and follow the current local-candidate/release ledger rather than obsolete I065 checkpoints.
+Preserve exact installed-primary equality, cross-package ownership and recovery, distinct roots for the same operation, Practice/Test snapshot equality and the Wikiquote session cap. Reuse unchanged evidence from the [teaching coverage matrix](docs/teaching-coverage-matrix.md) and the recorded release. Consult the current handoff and issues for unresolved work.
 
 ## 7. Backup, permissions and finish
 
-Unless the current request explicitly overrides backups, run the required before-change/delivery incremental backup; follow the threshold authorisation in `AGENTS.md` and the chain/count/lock/exclusion procedure in [project backup guide](docs/project-backups.md). Its source/copy hash verification is sufficient for routine documentation, UI and focused code updates. Perform an independent full restore into a nonexistent destination only when changing backup/restore/retention logic, changing protected-file exclusions, retiring recovery points or when the affected release/data-recovery procedure requires it. Compare hashes and remove successful scratch restores. Permissions are owned by `AGENTS.md`; console setup is in [worker/identity-setup.md](worker/identity-setup.md).
+Follow the [project backup guide](docs/project-backups.md) before changes and delivery. It owns retention, lock handling, exclusions and the cases that require an independent restore.
 
 Keep current handoff/status/issues concise and update the owning document. Retain significant design, source, security and release evidence in `docs/history/` or its existing private verification scope; routine edits do not need a new task diary. When a durable verification record is needed, include:
 
 ```text
-Date / scope / runtime version (unchanged for docs-only)
+Date / scope / runtime version if affected
 Completed behaviour and changed files
 Executed commands: result, environment, exact evidence path
-Not exercised: real providers/devices/networks and remaining source/technical audio scope (actual audition is not required)
+Untested provider, device, network or source/audio boundaries if relevant
 Remaining issue: impact, next concrete step, acceptance criterion
 Backup point / preview status / production deployment yes or no
 ```

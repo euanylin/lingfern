@@ -1,6 +1,7 @@
 """Build dictionary assets from pinned OEWN 2025 JSON; keep Python and source ZIPs offline.
 
-Usage: python3 scripts/build-dictionary.py release.zip LICENSE.md WNDB_License.txt"""
+Usage: python3 scripts/build-dictionary.py release.zip LICENSE.md WNDB_License.txt
+       python3 scripts/build-dictionary.py --tree-inflections release.zip [--check]"""
 
 import hashlib
 import json
@@ -80,6 +81,43 @@ def clause_frames(path, check=False):
     print(f'Verified {len(verbs)} source-derived finite-clause lemmas')
 
 
+def tree_inflections(path, check=False):
+    entries, _ = read_source(path)
+    masks = {'noun': 1, 'verb': 2, 'adjective': 4, 'adverb': 8}
+    lemma_masks = {}
+    forms = {}
+    for headword, parts in entries.items():
+        lemma = normalise(headword).replace('’', "'")
+        for source_pos, entry in parts.items():
+            mask = masks[POS[source_pos.split('-', 1)[0]]]
+            lemma_masks[lemma] = lemma_masks.get(lemma, 0) | mask
+            for form in entry.get('form', []):
+                alias = normalise(form).replace('’', "'")
+                if alias == lemma:
+                    continue
+                candidates = forms.setdefault(alias, {})
+                candidates[lemma] = candidates.get(lemma, 0) | mask
+    restrictions = {}
+    for alias, candidates in forms.items():
+        narrower = {lemma: mask for lemma, mask in candidates.items() if mask != lemma_masks[lemma]}
+        if narrower:
+            restrictions[alias] = narrower
+    result = {
+        'source': 'https://en-word.net/static/english-wordnet-2025-json.zip',
+        'sourceSha256': SOURCE_SHA256,
+        'license': 'CC BY 4.0',
+        'attribution': 'Open English WordNet 2025; Princeton WordNet; adapted by Lingfern',
+        'forms': restrictions,
+    }
+    target = ROOT / 'content/tree-inflection-pos.json'
+    if check:
+        if json.loads(target.read_text()) != result:
+            raise ValueError('Tree inflection POS extraction is stale')
+    else:
+        write_json(target, result)
+    print(f'Verified POS restrictions for {len(restrictions)} inflected forms')
+
+
 def main(path, license_path, wndb_path):
     entries, synsets = read_source(path)
     buckets = {letter: {} for letter in 'abcdefghijklmnopqrstuvwxyz0'}
@@ -130,5 +168,7 @@ def main(path, license_path, wndb_path):
 if __name__ == '__main__':
     if len(sys.argv) >= 3 and sys.argv[1] == '--clause-frames':
         clause_frames(sys.argv[2], '--check' in sys.argv[3:])
+    elif len(sys.argv) >= 3 and sys.argv[1] == '--tree-inflections':
+        tree_inflections(sys.argv[2], '--check' in sys.argv[3:])
     else:
         main(*sys.argv[1:])

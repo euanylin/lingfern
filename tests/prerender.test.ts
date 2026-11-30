@@ -23,12 +23,12 @@ it('keeps public hydration state scoped to known public routes and valid dates',
 });
 
 it('extracts exact static style values without inline CSS, duplicate rules or malformed void elements', () => {
-  const source = '<div class="existing" style="visibility:hidden"><input style="visibility:hidden"/><svg style="width:0.5em"></svg></div>';
+  const source = '<div class="existing" style="visibility:hidden"><input style="visibility:hidden"/><svg style="width:0.5em;--price:$$"></svg></div>';
   const { html, css } = extractPublicStyles(source);
   expect(html).not.toMatch(/\sstyle="/);
   expect(html).toContain(' existing');
   expect(html).toMatch(/<input data-public-style="visibility:hidden" class="public-style-[a-f0-9]+"\/>/);
-  expect(html).toContain('data-public-style="width:0.5em"');
+  expect(html).toContain('data-public-style="width:0.5em;--price:$$"');
   expect(css.match(/visibility:hidden/g)).toHaveLength(1);
   expect(css).toContain('width:0.5em');
   expect(extractPublicStyles('<p>Plain body</p>')).toEqual({ html: '<p>Plain body</p>', css: '' });

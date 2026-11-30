@@ -230,7 +230,7 @@ export function TreeDiagram({ locale, profileId, initialQuery = '', disabled = f
   const formatsPresent = useExitPresence(formatsOpen, formatMenu);
   const frameRef = useRef<HTMLDivElement>(null);
   const fullscreenButton = useRef<HTMLButtonElement>(null);
-  // Vertical scrolling stays native until the board is wide enough for two-axis touch panning.
+  // Enable two-axis touch panning only on wide boards.
   const scrollRef = useRef<HTMLDivElement>(null);
   const [frame, setFrame] = useState({ width: 0, height: 0, left: 0, top: 0, measured: false });
   const [zoom, setZoom] = useState<number | null>(null);
@@ -245,14 +245,16 @@ export function TreeDiagram({ locale, profileId, initialQuery = '', disabled = f
   >(null);
   diagramRef.current = diagram;
   const selectedId = diagram.nodes.some(node => node.id === selected) ? selected : diagram.root;
-  const linkedNodes = useMemo(() => new Set(movementPairs(diagram.nodes, diagram.root).flatMap(pair => [pair.antecedent, pair.trace])), [diagram]);
+  const linkedNodes = useMemo(() => new Set(movementPairs(diagram.nodes, diagram.root, {
+    explicitOnly: generated, bare: diagram.form === 'bare',
+  }).flatMap(pair => [pair.antecedent, pair.trace])), [diagram, generated]);
   const layout = useMemo(() => layoutTree(diagram), [diagram]);
   const fitScale = frame.width > 0 && frame.height > 0 ? Math.min(1, frame.width / Math.max(1, layout.width), frame.height / Math.max(1, layout.height)) : 1;
   const minScale = Math.min(0.1, fitScale);
   const scale = zoom ?? fitScale;
   const contentWidth = layout.width * scale;
   const contentHeight = layout.height * scale;
-  // Horizontal pan is clamped so the content edge can never leave the frame; smaller content centred.
+  // Clamp wide boards and center narrow ones.
   const clampPan = (value: number, size: number, visible: number) => visible > 0 ? Math.max(Math.min(0, visible - size), Math.min(0, value)) : 0;
   const baseX = frame.width > 0 ? Math.max(0, (frame.width - contentWidth) / 2) : 0;
   const baseY = frame.height > 0 ? Math.max(0, (frame.height - contentHeight) / 2) : 0;
@@ -263,7 +265,7 @@ export function TreeDiagram({ locale, profileId, initialQuery = '', disabled = f
   const viewport = { scale, minScale, frame, baseX, baseY, panShift, contentWidth, width: layout.width, height: layout.height, sideways };
   const view = useRef(viewport);
   view.current = viewport;
-  // Applied after the new content height is in the DOM so the zoom anchor stays under the cursor.
+  // Restore the pointer anchor after the new height commits.
   useLayoutEffect(() => {
     if (pendingScroll.current === null || !scrollRef.current) return;
     scrollRef.current.scrollTop = pendingScroll.current;
@@ -278,7 +280,7 @@ export function TreeDiagram({ locale, profileId, initialQuery = '', disabled = f
     setPanX(clampPan(x - baseX - contentX * value, width, state.frame.width));
     pendingScroll.current = Math.max(0, baseY + contentY * value - y);
   };
-  // Zoom around a screen point so the content under the pointer stays put.
+  // Hold the diagram point under the pointer.
   const setScaleAt = (next: number, clientX: number, clientY: number) => {
     const element = scrollRef.current;
     const state = view.current;
@@ -315,7 +317,7 @@ export function TreeDiagram({ locale, profileId, initialQuery = '', disabled = f
     const root = document.documentElement;
     const previous = root.style.overflow;
     root.style.overflow = 'hidden';
-    // Keep the same mounted board while removing the obscured controls from focus and accessibility.
+    // Hide covered controls from focus and assistive technology.
     const background: HTMLElement[] = [];
     for (let element: HTMLElement = board; element.parentElement && element.parentElement !== document.body; element = element.parentElement) {
       for (const sibling of element.parentElement.children) {
@@ -370,7 +372,7 @@ export function TreeDiagram({ locale, profileId, initialQuery = '', disabled = f
     if (!state.sideways || movementDrag.current) return;
     const direct = event.pointerType === 'touch' || event.pointerType === 'pen';
     if (!direct && event.target instanceof Element && event.target.closest('.tree-node')) return;
-    // Wait for real movement so a click or double-click is never captured or treated as a drag.
+    // Capture the pointer only after the drag threshold.
     gesture.current = { mode: 'pending', x: event.clientX, y: event.clientY, direct, pointerId: event.pointerId };
   };
   const moveGesture = (event: ReactPointerEvent<HTMLDivElement>) => {
@@ -394,7 +396,7 @@ export function TreeDiagram({ locale, profileId, initialQuery = '', disabled = f
       if (dy) {
         const top = element.scrollTop - dy;
         element.scrollTop = top;
-        // Hand a nearly vertical swipe back to the page at the card's edge.
+        // Hand vertical swipes back to the page at the edge.
         if (!expanded && Math.abs(dx) < Math.abs(dy) / 4 && (top < 0 || top > element.scrollHeight - element.clientHeight)) window.scrollBy(0, top - element.scrollTop);
       }
       return;
@@ -419,7 +421,7 @@ export function TreeDiagram({ locale, profileId, initialQuery = '', disabled = f
     }
   };
 
-  // Pan horizontally without cancelling native vertical scrolling, including diagonal glides.
+  // Allow native vertical scrolling during horizontal pans.
   useEffect(() => {
     const element = scrollRef.current;
     if (!element) return;
@@ -523,7 +525,7 @@ export function TreeDiagram({ locale, profileId, initialQuery = '', disabled = f
     return () => { live = false; };
   }, [profileId, initialQuery, commitForm]);
 
-  // Keep the latest edit recoverable across a reload while IndexedDB commits it.
+  // Keep edits recoverable until IndexedDB commits.
   useLayoutEffect(() => {
     if (disabled || !editRevision.current) return;
     const warn = (event: BeforeUnloadEvent) => { event.preventDefault(); event.returnValue = ''; };
@@ -647,7 +649,7 @@ export function TreeDiagram({ locale, profileId, initialQuery = '', disabled = f
     cancelLongPress();
     if (!event.isPrimary) return;
     suppressMoveClick.current = false;
-    // Native touch dragging must not compete with the long-press menu.
+    // Reserve touch holds for the node menu.
     event.currentTarget.draggable = event.pointerType !== 'touch' && !disabled && !movementMode && id !== diagram.root;
     if (movementMode) startMovement(event, id);
     else if (event.pointerType !== 'touch') setSelected(id);
@@ -730,7 +732,7 @@ export function TreeDiagram({ locale, profileId, initialQuery = '', disabled = f
     event.stopPropagation();
     event.dataTransfer.effectAllowed = 'move';
     event.dataTransfer.setData('text/plain', id);
-    // A render during dragstart replaces the source node and cancels the drag.
+    // Rendering during dragstart cancels native dragging.
     dragFrame.current = requestAnimationFrame(() => { dragFrame.current = 0; setDraggingId(id); });
   };
   const finishDrag = () => { if (dragFrame.current) cancelAnimationFrame(dragFrame.current); setDraggingId(undefined); setDropId(undefined); };
@@ -807,7 +809,7 @@ export function TreeDiagram({ locale, profileId, initialQuery = '', disabled = f
     const nextForm = value as TreeForm;
     if (nextForm === requestedForm.current) return;
     if (nextForm === form) { edited(); return; }
-    // A new sentence keeps this choice even while the dictionary request is pending.
+    // Keep the model choice during dictionary loading.
     requestedForm.current = nextForm;
     if (blankNow) {
       edited();
@@ -848,7 +850,7 @@ export function TreeDiagram({ locale, profileId, initialQuery = '', disabled = f
   const insertSymbol = (symbol: string) => {
     const active = document.activeElement;
     const live = active === sourceRef.current ? sourceRef.current : active === labelRef.current ? labelRef.current : active instanceof HTMLTextAreaElement && active.classList.contains('tree-node-edit') ? active : null;
-    // A closed inline editor hands its caret back to the selected-node label field.
+    // Return the caret to the label field.
     const remembered = symbolInput.current;
     const rememberedField = remembered?.isConnected ? remembered : remembered?.classList.contains('tree-node-edit') ? labelRef.current : null;
     const field = live ?? rememberedField ?? sourceRef.current;
@@ -861,7 +863,7 @@ export function TreeDiagram({ locale, profileId, initialQuery = '', disabled = f
     if (field.value.length - (end - start) + symbol.length > limit) return;
     const next = field.value.slice(0, start) + symbol + field.value.slice(end);
     const caret = start + symbol.length;
-    // Keep focus within the tap gesture so touch keyboards can open without a page jump.
+    // Focus on tap to open the keyboard without moving the page.
     field.focus({ preventScroll: true });
     symbolCaret.current = { start: caret, end: caret };
     if (field === sourceRef.current) { pushHistory(); edited(true); setSource(next); }
@@ -943,7 +945,7 @@ export function TreeDiagram({ locale, profileId, initialQuery = '', disabled = f
     ? { left: frame.left + baseX + panShift, top: frame.top + baseY, width: contentWidth, height: contentHeight }
     : { '--tree-width': `${layout.width}px`, '--tree-height': `${layout.height}px` } as CSSProperties;
   const nodeActions = (id: string) => {
-    const indexed = diagram.nodes.some(node => node.id === id && labelIndex(node.label) !== undefined);
+    const indexed = generated ? linkedNodes.has(id) : diagram.nodes.some(node => node.id === id && labelIndex(node.label) !== undefined);
     return {
       addChild: { key: '1', label: t.addChild, run: () => createChild(id) },
       addSibling: { key: '2', label: t.addSibling, disabled: !parents.has(id), run: () => createSibling(id) },

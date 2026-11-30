@@ -63,7 +63,7 @@ export function Welcome({ locale, profileId, online, date, onDayChange, onContin
     const media = matchMedia('(prefers-reduced-motion: reduce)'), update = () => setReduced(media.matches);
     const resize = () => {
       const width = innerWidth, height = innerHeight;
-      // Narrow card geometry already follows CSS viewport units during browser-bar motion.
+      // CSS viewport units already handle browser-bar motion.
       setViewport(current => current.width === width && (width < 700 || current.height === height) ? current : { width, height });
     };
     update(); resize();
@@ -88,7 +88,7 @@ export function Welcome({ locale, profileId, online, date, onDayChange, onContin
       const distance = wrapCard(index - value + 4.5) - 1.5, away = Math.abs(distance);
       const x = distance * shift;
       const scale = 1 - .12 * Math.min(away, 1) - .1 * Math.max(0, away - 1);
-      // Project depth in two dimensions so the scroll surfaces stay flat.
+      // Project depth without tilting scroll surfaces.
       const projection = 1600 / (1600 + 100 * away);
       card.style.transform = reduced ? 'none' : `translate(${x}px,0) scale(${scale * projection})`;
       if (card.dataset.current !== String(index === next)) { card.dataset.current = String(index === next); card.setAttribute('aria-hidden', String(index !== next)); }
@@ -103,7 +103,7 @@ export function Welcome({ locale, profileId, online, date, onDayChange, onContin
         dot.style.transform = `scaleX(${(7 + 19 * weight) / 26})`; dot.style.opacity = String(.4 + .6 * weight); dot.style.borderRadius = `${3.5 * 26 / (7 + 19 * weight)}px / 3.5px`; }
     });
   }, [reduced, shift]);
-  // Keep queued frames on current geometry without restarting their spring.
+  // Refresh spring geometry without restarting it.
   const livePaint = useRef(paint);
   useLayoutEffect(() => { livePaint.current = paint; paint(current.current); }, [paint]);
   const go = useCallback((target: number, velocity = 0, followDirection = false) => {
@@ -113,7 +113,7 @@ export function Welcome({ locale, profileId, online, date, onDayChange, onContin
     // Choose the nearest loop copy, even during an unfinished drag.
     if (!followDirection) target = current.current + (wrapCard(target - current.current + 4.5) - 1.5);
     const offset = current.current - target, toward = Math.sign(-offset);
-    // Residual velocity away from the landing would make the card retreat before settling.
+    // Discard velocity away from the target.
     const speed = toward * Math.min(6, Math.max(0, toward * velocity), 18 * Math.abs(offset)), began = performance.now();
     destination.current = target;
     const finish = () => { frame.current = 0; autoRotating.current = false; destination.current = wrapCard(Math.round(target)); livePaint.current(destination.current); };
@@ -154,7 +154,7 @@ export function Welcome({ locale, profileId, online, date, onDayChange, onContin
       if (held?.axis) suppressClick.current = true;
       drag.current = undefined;
       if (held && stage.current?.hasPointerCapture(held.id)) stage.current.releasePointerCapture(held.id);
-      // Finish the invisible transition once; resume at its normal resting pose.
+      // Settle the transition while the carousel is hidden.
       destination.current = wrapCard(Math.round(destination.current));
       paint(destination.current);
     };
@@ -191,13 +191,13 @@ export function Welcome({ locale, profileId, online, date, onDayChange, onContin
     };
     const target = () => {
       if (typeof coast === 'object') return coast.target;
-      // A new flick advances from the committed card, even while it is still moving.
+      // Advance from the committed card during a snap.
       if (flick) return origin + Math.sign(total);
       if (Math.abs(total) < 36) return origin;
-      // Confirmed long contact can carry the next card before it reaches the midpoint.
+      // Long contact can select the next card early.
       const lead = sustainedContact ? Math.sign(total) * .35 : 0;
       const nearest = Math.round(start + total / dragDistance + lead);
-      // Finish near the visible position, including when a new stroke interrupts release.
+      // Settle near the visible position after an interruption.
       return total > 0 ? Math.max(Math.floor(start) + 1, nearest) : Math.min(Math.ceil(start) - 1, nearest);
     };
     const scheduleEnd = (delay = 200) => { clearRelease(); release = setTimeout(settle, Math.max(0, delay - (performance.now() - lastAt))); };
@@ -209,10 +209,10 @@ export function Welcome({ locale, profileId, online, date, onDayChange, onContin
       if (ending) scheduleEnd();
     };
     const off = gestures.on('wheel', event => {
-      // Deceleration can be held contact; settle only after the wheel stream stops.
+      // Wait for wheel silence before treating deceleration as release.
       if (event.isEnding) {
         if (event.isMomentumCancel) return;
-        // Inferred inertia can shorten the library timeout below a still-moving finger's cadence.
+        // Allow gaps between finger samples during inferred inertia.
         if (coast === 'free' && !settled) scheduleEnd(64);
         else if (typeof coast === 'object' && coast.native && event.isMomentum && !settled) settle();
         else if (release === undefined) scheduleEnd();
@@ -221,35 +221,35 @@ export function Welcome({ locale, profileId, online, date, onDayChange, onContin
       if (drag.current) return;
       clearRelease();
       if (cancelled) return;
-      // Let the snap finish without feeding the same gesture's inertia back into the spring.
+      // Ignore the inertia of a gesture already snapping.
       if (snapping && event.isMomentum) return;
       snapping = false;
       horizontal = true;
       const delta = event.axisDelta[0];
-      // Decide from contact distance before the first inertia sample can push it over the limit.
+      // Choose the target using contact distance alone.
       if (!settled && flick && event.isMomentum && delta * total > 0) { settle(); return; }
       const freshContact = coast === 'free' && event.isStart && !event.isMomentum;
       if (settled || freshContact) {
         flush();
-        // A manual stroke starts from the visible card, not a pending automatic destination.
+        // Start manual motion from the visible card.
         origin = frame.current && !autoRotating.current ? destination.current : Math.round(current.current);
         start = current.current; total = 0; settled = false;
         startedAt = lastAt; samples = 0; travel = 0;
         coast = undefined; sustainedContact = false; nativeContact = false;
       }
-      // Inertia can carry a card to its contact-selected destination, without selecting another.
+      // Keep the contact-selected target through inertia.
       if (!event.isMomentum) {
         if (typeof coast === 'object' && !reduced) total = (wheelPosition - start) * dragDistance;
         coast = undefined;
       } else if (!coast && Math.abs(total) >= 36 && delta * total > 0) {
         let landing = target(), native = false;
-        // Use release speed only when the browser confirms both contact and inertia.
+        // Use release speed after confirmed contact and inertia.
         if (nativeContact && 'momentum' in event.event && event.event.momentum === true
           && Math.abs(total) >= dragDistance * .4 && Math.abs(total) >= travel * .8 && velocity * total > 0) {
           const speed = Math.abs(velocity);
           const contactDistance = Math.abs(total) / dragDistance;
           if (speed >= 6 && (contactDistance >= 1 || contactDistance + speed * .16 >= 1.5)) {
-            // An intentional fast multi-card stroke follows native inertia until release ends.
+            // Honor native inertia for fast multi-card strokes.
             coast = 'free';
             sustainedContact = false;
           } else {
@@ -278,13 +278,13 @@ export function Welcome({ locale, profileId, online, date, onDayChange, onContin
       flick = samples > 1 && lastAt - startedAt <= 100 && distance >= 24 && distance <= flickLimit && distance >= travel * .8;
       velocity = event.axisVelocity[0] * 1000 / dragDistance;
       if (frame.current) { cancelAnimationFrame(frame.current); frame.current = 0; autoRotating.current = false; }
-      // Trackpad events can arrive faster than the display can present them.
+      // Coalesce trackpad updates per frame.
       let offset = total;
       let handoff = false;
       if (typeof coast === 'object') {
         const remaining = (coast.target - start) * dragDistance - coast.easeFrom;
         const progress = (total - coast.easeFrom) / remaining;
-        // Ease into the remaining distance with continuous speed at the transition.
+        // Preserve speed when entering the easing curve.
         if (progress > 0) {
           offset = coast.easeFrom - remaining * Math.expm1(-progress);
           velocity *= Math.exp(-progress);
@@ -293,7 +293,7 @@ export function Welcome({ locale, profileId, online, date, onDayChange, onContin
       }
       wheelPosition = reduced ? target() : start + offset / dragDistance;
       if (!wheelFrame) wheelFrame = requestAnimationFrame(paintWheel);
-      // Continue deceleration in the spring when the flick releases or the coast nears its target.
+      // Hand deceleration to the spring near the target or on release.
       if (handoff || flick && event.isMomentum) settle();
       else if (flick) scheduleEnd(110);
     });
@@ -302,22 +302,22 @@ export function Welcome({ locale, profileId, online, date, onDayChange, onContin
       idleUntil.current = performance.now() + 6000;
       const mode = event.deltaMode;
       if (event.shiftKey || mode === WheelEvent.DOM_DELTA_PAGE) { horizontal = false; return; }
-      // Vertical samples are still contact, even when their scrolling stays native.
+      // Count native vertical scroll samples as contact.
       lastAt = performance.now();
-      // Tolerate slight diagonal jitter during horizontal contact; clear vertical input stays native.
+      // Preserve native scrolling for predominantly vertical input.
       const horizontalRatio = horizontal ? 2 / 3 : 1;
       if (Math.abs(event.deltaX) <= Math.abs(event.deltaY) * horizontalRatio) {
         horizontal = false;
         if (release !== undefined) scheduleEnd();
         return;
       }
-      // WheelGestures normalizes pixel and line deltas before measuring the stroke.
+      // Use wheel deltas normalized to pixels.
       event.preventDefault(); keyboard.current = false;
       const momentum = (event as WheelEvent & { momentum?: boolean }).momentum;
       const gap = lastAt - lastHorizontalAt;
       const sameDirection = event.deltaX * lastDeltaX > 0;
       const magnitude = Math.abs(event.deltaX), previousMagnitude = Math.abs(lastDeltaX);
-      // Compare speed across coalesced pixel events using their input timestamps.
+      // Measure coalesced speed from event timestamps.
       const elapsed = Math.max(8, event.timeStamp - lastWheelTime);
       const recentSpeed = mode === WheelEvent.DOM_DELTA_PIXEL && sameDirection && elapsed < 40 ? recentWheelSpeed : 0;
       const coalescedMagnitude = recentSpeed * elapsed * 1.25;
@@ -325,7 +325,7 @@ export function Welcome({ locale, profileId, online, date, onDayChange, onContin
       lastWheelTime = event.timeStamp;
       if (momentum !== undefined || !sameDirection || gap >= 40 || magnitude > previousMagnitude) slowingSamples = 0;
       else if (magnitude < previousMagnitude) slowingSamples++;
-      // A renewed push can end an unmarked short stroke before its idle timer fires.
+      // Detect a new push before the idle timer fires.
       const renewedPush = gap >= 40 && magnitude > previousMagnitude * 1.15;
       const renewed = momentum === undefined && (
         snapping && (renewedPush || event.deltaX * lastDeltaX < 0) ||
@@ -336,7 +336,7 @@ export function Welcome({ locale, profileId, online, date, onDayChange, onContin
       const roundingNoise = mode === WheelEvent.DOM_DELTA_PIXEL ? 3 : 0;
       if (momentum === undefined && snapping && sameDirection && gap < 200
         && magnitude <= Math.max(roundingNoise, previousMagnitude * 1.15, coalescedMagnitude)) return;
-      // Recognize deceleration during contact before the stroke can pass its first landing.
+      // Detect contact deceleration before crossing the first target.
       const inferredCoast = slowingSamples >= 3 && !settled
         && Math.abs(total) >= dragDistance / 4 && Math.abs(total) < dragDistance * 1.25;
       if (renewed || inferredCoast) {
@@ -348,7 +348,7 @@ export function Welcome({ locale, profileId, online, date, onDayChange, onContin
     root.addEventListener('wheel', scroll, { passive: false });
     return () => {
       root.removeEventListener('wheel', scroll); clearRelease(); cancelAnimationFrame(wheelFrame); cancelWheel.current = () => {}; off(); gestures.disconnect();
-      // Geometry changes must finish pending contact; an unmounted carousel stays stopped.
+      // Settle pending contact before recalculating geometry.
       if (!settled && !drag.current && root.isConnected) { livePaint.current(wheelPosition); go(target(), velocity, flick || typeof coast === 'object'); }
     };
   }, [go, paint, dragDistance, reduced]);
@@ -360,7 +360,7 @@ export function Welcome({ locale, profileId, online, date, onDayChange, onContin
     if (held.axis) suppressClick.current = true;
     const velocity = event.type === 'pointercancel' || performance.now() - held.at > 100 ? 0 : held.velocity;
     if (held.axis === 'x' || Math.abs(current.current - Math.round(current.current)) > .001) {
-      // Keep swipe intent independent of the spacing used to follow the finger.
+      // Measure swipe intent independently of card spacing.
       const projected = held.position + (current.current - held.position + velocity * .16) * (dragDistance / swipeDistance);
       go(Math.max(Math.round(held.position) - 1, Math.min(Math.round(held.position) + 1, Math.round(projected))), velocity);
     } else paint(current.current);
@@ -394,13 +394,13 @@ export function Welcome({ locale, profileId, online, date, onDayChange, onContin
           const value = held.position + Math.max(-1, Math.min(1, -dx / dragDistance)), now = performance.now();
           held.velocity = (value - held.last) * 1000 / Math.max(8, now - held.at);
           held.at = now; held.last = value;
-          // Paint once per frame while retaining the final touch position.
+          // Paint the latest touch position once per frame.
           if (!inputFrame.current) inputFrame.current = requestAnimationFrame(() => { inputFrame.current = 0; if (drag.current === held) livePaint.current(held.last); });
         }
       }} onPointerUp={end} onPointerCancel={end}
       onClickCapture={event => { if (suppressClick.current) { suppressClick.current = false; if (event.detail > 0) { event.preventDefault(); event.stopPropagation(); } } }}>
       {previewPages.map((name, index) => <div key={name} ref={node => {
-        // These layers share the card's lifetime; keep lookups out of animation frames.
+        // Cache card layers outside the animation loop.
         cards.current[index] = node ? { card: node, window: node.querySelector<HTMLElement>('.welcome-window')!, shadow: node.querySelector<HTMLElement>('.welcome-shadow')!, shade: node.querySelector<HTMLElement>('.welcome-shade')! } : null;
       }} className="welcome-card" data-current={index === 0} role="group" aria-label={t.slideN.replace('{n}', String(index + 1))} aria-hidden={index !== 0}
           onClick={event => { if (event.target === event.currentTarget && index !== selected.current) selectCard(index); }}>

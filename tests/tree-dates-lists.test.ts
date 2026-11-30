@@ -63,6 +63,34 @@ it('keeps the object and conjuncts of an Oxford-comma list', () => {
   for (const word of ['pears', 'oranges']) expect(tree.nodes.find(node => node.label === word)?.role).toBe('conj');
 });
 
+it.each([
+  ['She brought pens, pencils, and paper.', 'brought', 'pens', 'pencils', 'paper', 'obj'],
+  ['Wool, silk, and cotton were exported.', 'exported', 'Wool', 'silk', 'cotton', 'nsubj:pass'],
+  ['They cooked rice, bread, and fish.', 'cooked', 'rice', 'bread', 'fish', 'obj'],
+] as const)('keeps the whole nominal series in %s', (sentence, root, first, middle, last, role) => {
+  const tree = drawTree(sentence, 'dependency');
+  const word = (label: string) => tree.nodes.find(node => node.label === label)!;
+  expect(tree.root).toBe(word(root).id);
+  expect(word(first).role).toBe(role);
+  for (const noun of [middle, last]) {
+    expect(word(noun).role).toBe('conj');
+    expect(word(first).children).toContain(word(noun).id);
+  }
+  expect(word(last).children).toContain(word('and').id);
+  const ccg = drawTree(sentence, 'ccg');
+  expect(ccg.nodes[0].label).toBe('S');
+  expect(ccg.nodes.some(node => node.label === '?' && node.children.length)).toBe(false);
+  expect(ccg.nodes.filter(node => !node.children.length).map(node => node.label.split('|')[0]))
+    .toEqual(sentence.match(/[\p{L}]+|[,.]/gu));
+});
+
+it('preserves a parallel verb list beside a direct object', () => {
+  const tree = drawTree('Maya counted chairs, slept, and waited.', 'dependency');
+  for (const [word, role] of [['chairs', 'obj'], ['slept', 'conj'], ['waited', 'conj']]) {
+    expect(tree.nodes.find(node => node.label === word)?.role).toBe(role);
+  }
+});
+
 it('keeps a comma-delimited nominal description as an apposition', () => {
   const tree = drawTree('my brother, a doctor, left.', 'dependency');
   expect(tree.nodes.find(node => node.id === tree.root)?.label).toBe('left');

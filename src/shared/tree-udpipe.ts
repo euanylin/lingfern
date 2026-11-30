@@ -153,6 +153,15 @@ export function refineModelAttachments(rows: ModelDependencyRow[]) {
     const head = rows[row.head - 1];
     if (!head) continue;
     const previous = rows[row.index - 2], next = rows[row.index];
+    // Contracted had/would cannot supply passive voice on its own.
+    if (row.role === 'aux:pass' && /^['’]d$/iu.test(row.word)) {
+      row.role = 'aux';
+      if (!children[head.index].some(child => child.role === 'aux:pass' || child.role === 'aux' && /^(?:be|get)$/u.test(child.lemma))) {
+        for (const subject of children[head.index]) {
+          if (/^[nc]subj:pass$/u.test(subject.role)) subject.role = subject.role.replace(/:pass$/u, '');
+        }
+      }
+    }
     // A finite conjunct can be attached below an argument of the preceding predicate.
     if (row.role === 'conj' && ['obj', 'obl'].includes(head.role) && !subject(head) && subject(row)
         && (row.pos === 'VERB' || children[row.index].some(child => child.role === 'cop'))

@@ -1,5 +1,5 @@
 import { drawTree, isWrittenTreeInput, projectTreeModel } from '../shared/tree';
-import { loadWordNetPos } from '../shared/wordnet-pos';
+import { loadSentencePos } from '../shared/tree-parse';
 import type { TreeAnalysisReply, TreeAnalysisRequest } from './treeAnalysis';
 
 self.addEventListener('message', async ({ data }: MessageEvent<TreeAnalysisRequest>) => {
@@ -9,7 +9,7 @@ self.addEventListener('message', async ({ data }: MessageEvent<TreeAnalysisReque
     switch (kind) {
       case 'classify': reply = { value: isWrittenTreeInput(input) }; break;
       case 'draw': {
-        const pos = input.dictionary ? await loadWordNetPos(input.source.split(/\s+/u)).catch(() => undefined) : undefined;
+        const pos = input.dictionary ? await loadSentencePos(input.source).catch(() => undefined) : undefined;
         reply = { value: drawTree(input.source, input.form, pos) };
         break;
       }

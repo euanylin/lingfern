@@ -96,7 +96,7 @@ In [Library](https://lingfern.com/library), open **Reference** for these tools.
 |---|---|
 | [Dictionary](https://lingfern.com/library/dictionary) | Look up words and their English definitions, including from selected reading text. |
 | [English usage dictionary](https://lingfern.com/library/grammar) | Keyword search, alphabetical browsing and expandable explanations. |
-| [IPA sound chart](https://lingfern.com/library/ipa) | Simple/Detailed views, sound search, recordings and English example words where available. |
+| [IPA sound chart](https://lingfern.com/library/ipa) | Play sounds in either view. Simple includes English example words. Detailed shows the full IPA chart. |
 | [Syntax tree](https://lingfern.com/library/trees) | Generate and edit nine tree presentations, save named snapshots, and export SVG, PNG, WebP, JPEG or PDF. |
 
 The usage dictionary shows explanations in the interface language, with English as a fallback. Examples, patterns and contrasts are in English.
@@ -135,7 +135,7 @@ Switch profiles in **Settings → Backup**. Export a ZIP using the suggested `li
 
 Preview the profile and record counts before importing into a separate profile, which becomes active. Delete a local profile only after confirmation; other profiles and remote repository copies are retained. Deleting the last profile creates a replacement local profile.
 
-Backups contain sessions, answers, drafts, bookmarks, query history, feedback and preferences. They are **unencrypted** and exclude installed resource packages/audio: keep them private and reinstall those resources separately.
+Backups contain sessions, answers and answer drafts, bookmarks, query history, feedback and preferences. They are **unencrypted** and exclude installed resource packages/audio: keep them private and reinstall those resources separately.
 
 <a id="readme-sync"></a>
 

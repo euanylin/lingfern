@@ -1,7 +1,7 @@
 import type { TreeDiagram, TreeForm } from '../shared/tree-diagram';
 import type { ModelAnalysis, ProjectedTree } from '../shared/tree';
 
-export type TreeAnalysisTasks = {
+type TreeAnalysisTasks = {
   classify: { input: string; result: boolean };
   draw: { input: { source: string; form: TreeForm; dictionary: boolean }; result: TreeDiagram };
   model: { input: ModelAnalysis; result: ProjectedTree };
@@ -29,7 +29,7 @@ export function createTreeAnalysis() {
       }
       function fail() {
         finish();
-        // Termination releases a running chart immediately, even while its event loop is busy.
+        // Terminate the worker to interrupt a busy chart.
         if (worker === current) dispose();
         reject(new Error('TREE_PARSE'));
       }

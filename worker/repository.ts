@@ -11,6 +11,7 @@ const repositorySchema = z.object({ id: z.number().int().positive(), name: repos
 const repositoriesSchema = z.object({ total_count: z.number().int().nonnegative(), repositories: z.array(repositorySchema).max(100) });
 const shaSchema = z.string().regex(/^[a-f0-9]{40}$/);
 const treeSchema = z.object({ truncated: z.boolean(), tree: z.array(z.object({ path: z.string().max(200), mode: z.string(), type: z.enum(['blob', 'tree', 'commit']), sha: shaSchema, size: z.number().int().nonnegative().optional() })).max(10002) });
+const batchBlobSchema = z.object({ encoding: z.literal('base64'), content: z.string().max(360000) });
 type InstallationState = { version: string; disabled: number };
 type Intent = { hash: string; session_hash: string; account_id: number; profile_id: string; repository_id: number; installation_id: number; installation_version: string; repository_version: string; repository_name: string; expires_at: number };
 const readyInstallation = (installation: z.infer<typeof installationSchema>, id: number) => installation.account.id === id && installation.account.type === 'User' && installation.repository_selection === 'selected' && !installation.suspended_at && installation.permissions.contents === 'write' && installation.permissions.metadata === 'read' && Object.keys(installation.permissions).every(key => ['contents', 'metadata'].includes(key));
@@ -60,6 +61,15 @@ async function inspect(api: ReturnType<typeof github>, accountId: number, choice
     if (profile.profileId !== choice.profileId) throw new ApiError('PROFILE_MISMATCH', 409);
   }
   return { repository, existing: Boolean(marker), head: head.sha, tree: tree.tree };
+}
+async function readBatchBlob(api: ReturnType<typeof github>, repository: z.infer<typeof repositorySchema>, sha: string, size: number) {
+  const { data } = await api('GET /repos/{owner}/{repo}/git/blobs/{file_sha}', { owner: repository.owner.login, repo: repository.name, file_sha: sha });
+  try {
+    const blob = batchBlobSchema.parse(data);
+    const bytes = Uint8Array.from(atob(blob.content.replaceAll('\n', '')), char => char.charCodeAt(0));
+    if (bytes.byteLength !== size || bytes.byteLength > syncByteLimit) throw new Error('size');
+    return await validateSyncBatch(JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes)));
+  } catch { throw new ApiError('SYNC_REMOTE_INVALID', 409); }
 }
 async function input<T>(request: Request, schema: z.ZodType<T>, limit = 4096): Promise<T> {
   if (!request.headers.get('Content-Type')?.startsWith('application/json')) throw new ApiError('CONTENT_TYPE', 415);
@@ -150,19 +160,14 @@ export async function repositoryRoute(request: Request, env: AuthEnv): Promise<R
       const batches: { batch: z.infer<typeof syncUploadSchema>['batch']; hash: string; blobSha: string }[] = [];
       if (!metadata) {
         const missing = page.filter((_, position) => !known.some(item => item.deviceId === files[position].deviceId && item.batchId === files[position].batchId && item.blobSha === files[position].blobSha));
-        // Fetch two blobs at once; never return partial-page cursors on failure.
+        // Limit parallel blob reads and return only complete pages.
         for (let offset = 0; offset < missing.length; offset += 2) {
           await allowed();
           const pair = await Promise.all(missing.slice(offset, offset + 2).map(async entry => {
-            const blob = z.object({ encoding: z.literal('base64'), content: z.string().max(360000) }).parse((await api('GET /repos/{owner}/{repo}/git/blobs/{file_sha}', { owner: checked.repository.owner.login, repo: checked.repository.name, file_sha: entry.sha })).data);
-            try {
-              const bytes = Uint8Array.from(atob(blob.content.replaceAll('\n', '')), c => c.charCodeAt(0));
-              if (bytes.byteLength !== entry.size || bytes.byteLength > syncByteLimit) throw new Error('size');
-              const payload = await validateSyncBatch(JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes)));
-              const [ , deviceId, name ] = entry.path.split('/');
-              if (payload.batch.profileId !== profile.data || payload.batch.deviceId !== deviceId || payload.batch.batchId !== name.slice(0, -5)) throw new Error('ownership');
-              return { batch: payload.batch, hash: payload.hash, blobSha: entry.sha };
-            } catch { throw new ApiError('SYNC_REMOTE_INVALID', 409); }
+            const { batch, hash } = await readBatchBlob(api, checked.repository, entry.sha, entry.size!);
+            const [, deviceId, name] = entry.path.split('/');
+            if (batch.profileId !== profile.data || batch.deviceId !== deviceId || batch.batchId !== name.slice(0, -5)) throw new ApiError('SYNC_REMOTE_INVALID', 409);
+            return { batch, hash, blobSha: entry.sha };
           }));
           batches.push(...pair);
         }
@@ -181,44 +186,45 @@ export async function repositoryRoute(request: Request, env: AuthEnv): Promise<R
       const { binding, allowed } = await syncBinding(request, env, session, payload.batch.profileId, credential.encrypted);
       if (value.scope.accountId !== session.id || value.scope.profileId !== payload.batch.profileId || value.scope.bindingVersion !== binding.binding_version) throw new ApiError('AUTHORISATION_CHANGED', 409);
       const file = `records/${payload.batch.deviceId}/${payload.batch.batchId}.json`;
-      const readExisting = async (checked: Awaited<ReturnType<typeof inspect>>) => {
-        const entry = checked.tree.find(entry => entry.path === file);
-        if (!entry) return false;
-        const blob = z.object({ encoding: z.literal('base64'), content: z.string().max(360000) }).parse((await api('GET /repos/{owner}/{repo}/git/blobs/{file_sha}', { owner: checked.repository.owner.login, repo: checked.repository.name, file_sha: entry.sha })).data);
-        try {
-          const bytes = Uint8Array.from(atob(blob.content.replaceAll('\n', '')), char => char.charCodeAt(0));
-          if (bytes.byteLength > syncByteLimit) throw new Error('size');
-          const existing = await validateSyncBatch(JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes)));
-          if (existing.hash !== payload.hash) throw new ApiError('SYNC_BATCH_CONFLICT', 409);
-        } catch (error) { if (error instanceof ApiError) throw error; throw new ApiError('SYNC_REMOTE_INVALID', 409); }
-        return true;
+      const confirmBlob = async (repository: z.infer<typeof repositorySchema>, sha: string, size: number) => {
+        const { hash } = await readBatchBlob(api, repository, sha, size);
+        if (hash !== payload.hash) throw new ApiError('SYNC_BATCH_CONFLICT', 409);
       };
-      // Attempt once plus three retries without overwriting existing paths.
       for (let attempt = 0; attempt <= 3; attempt++) {
         await allowed();
         const checked = await inspect(api, session.id, { installationId: binding.installation_id, repositoryId: binding.repository_id, name: binding.repository_name, profileId: payload.batch.profileId });
         if (!checked.existing) throw new ApiError('REPOSITORY_MARKER', 409);
-        if (await readExisting(checked)) { await allowed(); return privateJson({ scope: value.scope, batchId: payload.batch.batchId, hash: payload.hash, previouslyWritten: true }); }
+        const existing = checked.tree.find(entry => entry.path === file);
+        if (existing) {
+          await confirmBlob(checked.repository, existing.sha, existing.size!);
+          await allowed();
+          return privateJson({ scope: value.scope, batchId: payload.batch.batchId, hash: payload.hash, previouslyWritten: true });
+        }
         if (checked.tree.filter(entry => /^records\/[^/]+\/[^/]+\.json$/.test(entry.path)).length >= 5000 || checked.tree.reduce((size, entry) => size + (entry.size ?? 0), 0) + payload.bytes.byteLength > 20 * 1024 * 1024) throw new ApiError('REPOSITORY_CAPACITY', 413);
         await allowed();
         try {
           const written = await api('PUT /repos/{owner}/{repo}/contents/{path}', { owner: checked.repository.owner.login, repo: checked.repository.name, path: file, branch: checked.repository.default_branch, message: 'Save Lingfern structured batch', content: btoa(Array.from(payload.bytes, byte => String.fromCharCode(byte)).join('')) });
           const created = z.object({ content: z.object({ sha: shaSchema }) }).parse(written.data);
-          await readExisting({ ...checked, tree: [...checked.tree, { path: file, mode: '100644', type: 'blob', sha: created.content.sha, size: payload.bytes.byteLength }] });
+          await confirmBlob(checked.repository, created.content.sha, payload.bytes.byteLength);
           await allowed();
           return privateJson({ scope: value.scope, batchId: payload.batch.batchId, hash: payload.hash, previouslyWritten: false });
         } catch (error) {
+          if (error instanceof ApiError) throw error;
           const status = error && typeof error === 'object' && 'status' in error ? error.status : undefined;
           if (status !== 409 && status !== 422) throw error;
-          if (attempt === 3) throw new ApiError('SYNC_PENDING', 409);
-          // Respect 422 retry timing for races/rate limits; defer long waits to later client rounds.
-
+          // Defer long provider waits to the client.
           const headers = error && typeof error === 'object' && 'response' in error ? (error.response as { headers?: Record<string, string> })?.headers : undefined;
           const retry = Number(headers?.['retry-after'] ?? 0);
-          const reset = headers?.['x-ratelimit-remaining'] === '0' ? Math.max(0, Number(headers['x-ratelimit-reset']) * 1000 - Date.now()) : 0;
-          const wait = Math.max(retry * 1000, reset, 200 * 2 ** attempt + Math.random() * 200);
-          if (!Number.isFinite(wait) || wait > 2000) { const response = privateJson({ error: 'SYNC_RATE_LIMITED' }, 429); response.headers.set('Retry-After', String(Number.isFinite(wait) ? Math.max(1, Math.ceil(wait / 1000)) : 60)); return response; }
-          await new Promise(resolve => setTimeout(resolve, wait));
+          const exhausted = headers?.['x-ratelimit-remaining'] === '0';
+          const reset = exhausted ? Number(headers['x-ratelimit-reset']) * 1000 - Date.now() : 0;
+          const wait = Math.max(retry * 1000, reset);
+          if (!Number.isFinite(wait) || wait > 2000 || (attempt === 3 && (headers?.['retry-after'] !== undefined || exhausted))) {
+            const response = privateJson({ error: 'SYNC_RATE_LIMITED' }, 429);
+            response.headers.set('Retry-After', String(Number.isFinite(wait) ? Math.max(1, Math.ceil(wait / 1000)) : 60));
+            return response;
+          }
+          if (attempt === 3) throw new ApiError('SYNC_PENDING', 409);
+          await new Promise(resolve => setTimeout(resolve, Math.max(wait, 200 * 2 ** attempt + Math.random() * 200)));
         }
       }
     }
@@ -235,7 +241,6 @@ export async function repositoryRoute(request: Request, env: AuthEnv): Promise<R
       const personal = list.filter(installation => readyInstallation(installation, session.id));
       if (personal.length > 1) throw new ApiError('GITHUB_RESPONSE', 502);
       for (const installation of personal) {
-        // Personal ownership limits this App to one relevant installation.
         for (const repository of await installedRepositories(api, installation.id)) if (readyRepository(repository, session.id)) repositories.push({ installationId: installation.id, repositoryId: repository.id, name: repository.name });
       }
       const slug = env.GITHUB_APP_SLUG && /^[a-z0-9-]+$/.test(env.GITHUB_APP_SLUG) ? env.GITHUB_APP_SLUG : undefined;
@@ -248,7 +253,7 @@ export async function repositoryRoute(request: Request, env: AuthEnv): Promise<R
       const repositoryVersion = repositoryBefore?.version ?? randomSecret();
       const checked = await inspect(api, session.id, choice);
       const version = before?.version ?? randomSecret();
-      // Let revocation during inspection override verification.
+      // Let concurrent revocation win.
       const state = await db.prepare('INSERT INTO installation_states(id,version,disabled) VALUES(?,?,0) ON CONFLICT(id) DO UPDATE SET disabled=0 WHERE version=? RETURNING version').bind(choice.installationId, version, before?.version ?? '').first<{ version: string }>();
       if (!state) throw new ApiError('AUTHORISATION_CHANGED', 409);
       await db.prepare('INSERT OR IGNORE INTO repository_states(id,version) VALUES(?,?)').bind(choice.repositoryId, repositoryVersion).run();
@@ -272,8 +277,8 @@ export async function repositoryRoute(request: Request, env: AuthEnv): Promise<R
       if (current.id !== intent.repository_id || !readyRepository(current, session.id)) throw new ApiError('REPOSITORY_UNSAFE', 409);
       const stillAllowed = await db.prepare('SELECT hash FROM binding_intents WHERE hash=? AND consumed=1 AND expires_at>unixepoch() AND EXISTS(SELECT 1 FROM installation_states WHERE id=? AND version=? AND disabled=0) AND EXISTS(SELECT 1 FROM repository_states WHERE id=? AND version=?)').bind(intent.hash, intent.installation_id, intent.installation_version, intent.repository_id, intent.repository_version).first();
       if (!stillAllowed || !await requireSession(request, env, true)) throw new ApiError('AUTHORISATION_CHANGED', 409);
+      // Omit the SHA to prevent overwriting an existing marker.
       await api('PUT /repos/{owner}/{repo}/contents/{path}', { ...path, path: 'profile.json', branch: checked.repository.default_branch, message: 'Initialise Lingfern profile marker', content: btoa(JSON.stringify({ product: 'Lingfern', formatVersion: 1, profileId: intent.profile_id })) });
-      // Omit sha so existing markers cannot be overwritten, even in races.
       await inspect(api, session.id, { installationId: intent.installation_id, repositoryId: intent.repository_id, name: intent.repository_name, profileId: intent.profile_id });
     }
     const bindingVersion = randomSecret();

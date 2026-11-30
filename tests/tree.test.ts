@@ -126,7 +126,7 @@ it('follows Penn Treebank II bracketings for postmodifiers, relatives, clauses a
 
 it('labels X-bar terminals with lexical categories, not Penn Treebank tags', () => {
   const tree = shape(drawTree('the tall student read the old book', 'xbar', lookup));
-  expect(tree).toContain("(N' (A tall) (N student))");
+  expect(tree).toContain("(N' (AP (A' (A tall))) (N' (N student)))");
   expect(tree).toContain('(Det the)');
   expect(tree).toContain('(V read)');
   expect(tree).toMatch(/^\(TP /);
@@ -530,7 +530,7 @@ it('keeps X-bar projections well formed for coordination, expletives and infinit
   expect(xbar('she wants to read a book')).toContain("(T' (T to) (VP (V' (V read)");
   expect(xbar('she wants to read a book')).not.toContain('(V\' (T to)');
   // A small-clause complement keeps its subject and predicate: the clause body is not empty.
-  expect(xbar('she told him to leave tomorrow')).toContain("(T' (T to) (VP (V' (V leave)");
+  expect(xbar('she told him to leave tomorrow')).toContain("(TP (T' (T to) (VP (V' (V' (V leave)) (AdvP (Adv' (Adv tomorrow))))))");
   expect(xbar('she told him to leave tomorrow')).not.toContain("(C' (C ∅)))");
   // A pied-piped wh-prepositional phrase is the specifier of its clause.
   expect(xbar('the man with whom I spoke left')).toContain('(PP (P\' (P with)');
@@ -543,14 +543,14 @@ it('keeps X-bar projections well formed for coordination, expletives and infinit
   // A sentence adverb that precedes the auxiliary adjoins above the tense layer.
   expect(xbar('she certainly does not agree')).toContain('(TP (NP (N\' (N she))) (AdvP (Adv\' (Adv certainly))) (T\' (T does)');
   // Pre-head words keep their surface order; only the leftmost determiner is a specifier.
-  expect(xbar('the first three tall students arrived')).toContain("(N' (A first) (N' (Num three) (N' (A tall) (N students)))");
+  expect(xbar('the first three tall students arrived')).toContain("(N' (AP (A' (A first))) (N' (Num three) (N' (AP (A' (A tall))) (N' (N students)))))");
   expect(xbar('a week or so passed')).not.toContain('ConjP');
   // An infinitival body never raises an inner auxiliary past its own "to".
   expect(xbar('she believed him to be honest')).toContain("(T' (T to) (VP (V' (V be)");
   // A coordination keeps the material in front of its first conjunct.
   expect(xbar('she did not sing or dance')).toContain('(AdvP');
   // An infinitival postmodifier stays with the nominal it modifies.
-  expect(xbar('the book for him to read is here')).toContain("(NP (NP (Det the) (N' (N book))) (CP (C' (C for)");
+  expect(xbar('the book for him to read is here')).toContain("(NP (Det the) (N' (N' (N book)) (CP (C' (C for)");
   // A participle under an adjective phrase is an adjective.
   expect(xbar('they were very tired')).toContain("(A' (A tired))");
   // No bar level may dominate a whole phrase of the same projection.

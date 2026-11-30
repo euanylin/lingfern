@@ -3,7 +3,7 @@ import { glossParts, refineDictionaryAttachments } from '../shared/tree-udpipe';
 import { lookupDictionary } from '../shared/dictionary';
 import { offlineGroupReady } from './offline';
 import { loadCachedRuntimeResources } from './runtimeResources';
-import { dependencyModelInput, projectTreeModel, type ModelAnalysis, type ProjectedTree, type TreeDiagram, type TreeForm } from '../shared/tree';
+import { dependencyModelInput, projectTreeModel, separateModelDashes, type ModelAnalysis, type ProjectedTree, type TreeDiagram, type TreeForm } from '../shared/tree';
 
 function charniakRetryInput(source: string) {
   if (!/[“”‘’[\]{}]/u.test(source)) return source;
@@ -70,6 +70,7 @@ export function createTreeParser(project: (input: ModelAnalysis, signal: AbortSi
       if (!source || source.length > (dependency ? 8192 : 4096) || source.split(/\s+/u).length > (dependency ? 200 : 120)
           || /\p{C}/u.test(source.replace(/[\t\r\n]/gu, '')) || (!dependency && /[<>]/u.test(source))) return;
       if (signal.aborted) return;
+      const modelInput = dependency ? dependencyModelInput(source) : separateModelDashes(source);
       try { await loadCachedRuntimeResources(); } catch { return; }
       for (const engine of available) {
         if (signal.aborted) return;
@@ -94,7 +95,9 @@ export function createTreeParser(project: (input: ModelAnalysis, signal: AbortSi
           }
           active.pending = true;
           const deadline = performance.now() + 12_000;
-          let parsed = await requestParse(worker, dependency ? dependencyModelInput(source) : source, request, deadline);
+          // Charniak's tokenizer recognizes only a straight apostrophe within a word.
+          const engineInput = engine.pack === 'tree-constituency' ? modelInput.replace(/(?<=\p{L})’(?=\p{L})/gu, "'") : modelInput;
+          let parsed = await requestParse(worker, engineInput, request, deadline);
           if (request.aborted) return;
           let projected: ProjectedTree;
           try {
@@ -109,8 +112,8 @@ export function createTreeParser(project: (input: ModelAnalysis, signal: AbortSi
               for (const part of gloss) sections.push((await requestParse(worker, part, request, deadline)).trim());
               parsed = sections.join('\n\n');
             } else {
-              const adjusted = engine.retryInput?.(source);
-              if (!adjusted || adjusted === source) throw error;
+              const adjusted = engine.retryInput?.(engineInput);
+              if (!adjusted || adjusted === engineInput) throw error;
               parsed = await requestParse(worker, adjusted, request, deadline);
             }
             request.throwIfAborted();

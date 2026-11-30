@@ -8,9 +8,8 @@ import { boundedReferences } from './sync';
 export type CompletionSummary = Extract<SyncEvent, { type: 'completion' }>;
 export type ResolvedSummary = { event: CompletionSummary; lesson: Lesson };
 
-
 export type ProgressEntry = { attempt: Pick<Attempt, 'id' | 'sessionId' | 'questionId' | 'rootId' | 'correct' | 'assistance' | 'submittedAt'>; session: Pick<Session, 'id' | 'status' | 'lesson'>; localSessionId?: string; materialTitle: string; mark: '●' | '◐' | '○' | '×' | '◇' };
-export type ProgressGoal = { key: string; lesson: Lesson; entries: ProgressEntry[] };
+type ProgressGoal = { key: string; lesson: Lesson; entries: ProgressEntry[] };
 
 // Display answer coverage without implying correctness or ability.
 export function fernActivity(entries: ProgressEntry[]) {
@@ -78,14 +77,14 @@ export function progressRecords(lessons: Lesson[], sessions: Session[], attempts
   valid.sort((a, b) => a.attempt.submittedAt.localeCompare(b.attempt.submittedAt) || a.attempt.id.localeCompare(b.attempt.id));
   const first = new Set<string>();
   for (const entry of valid) {
-    const key = `${goalKey(entry.session.lesson)}:${entry.attempt.rootId}:${entry.attempt.questionId}`;
+    const goal = goalKey(entry.session.lesson);
+    const key = JSON.stringify([goal, entry.attempt.rootId, entry.attempt.questionId]);
     if (first.has(key)) continue;
     first.add(key);
-    goals.get(goalKey(entry.session.lesson))?.entries.push(entry);
+    goals.get(goal)?.entries.push(entry);
   }
   return { goals: [...goals.values()], valid };
 }
-
 
 // Resolve exact lesson snapshots without inventing original answers.
 export async function mergeLearningRecords(lessons: Lesson[], sessions: Session[], attempts: Attempt[], events: SyncEvent[]) {

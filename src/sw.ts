@@ -10,6 +10,7 @@ import { requestLocale } from './shared/locale';
 const sw = self as unknown as ServiceWorkerGlobalScope;
 const precache = new PrecacheController();
 const matchPrecache = (url: string) => precache.matchPrecache(url);
+const serveCached = (request: Request, response: Response) => request.headers.has('Range') ? createPartialResponse(request, response) : response;
 let resourcePaths: Promise<Map<string, { id: string; version: string; bytes: number; sha256: string }>> | undefined;
 const paths = () => resourcePaths ??= (async () => {
   const cached = await (await caches.open(catalogueCacheName)).match(cataloguePath);
@@ -25,19 +26,20 @@ registerRoute(({ request, url }) => request.method === 'GET' && url.origin === s
   const cache = await caches.open(`lingfern-community-${hash}`);
   if (!await cache.match(`/audio/community-${hash}/ready`)) return new Response('Not found', { status: 404 });
   const response = await cache.match(url.pathname);
-  return response ? request.headers.has('Range') ? createPartialResponse(request, response) : response : new Response('Not found', { status: 404 });
+  return response ? serveCached(request, response) : new Response('Not found', { status: 404 });
 });
 
 registerRoute(({ request, url }) => request.method === 'GET' && url.origin === sw.location.origin && url.pathname !== cataloguePath && publicResourcePathSchema.safeParse(url.pathname).success && !url.search && !request.headers.has('Authorization'), async ({ request, url }) => {
   const group = (await paths()).get(url.pathname);
-  if (!group) return await matchPrecache(url.pathname) ?? fetch(request);
-  const cache = await caches.open(`lingfern-public-${group.id}-${group.version}`);
-  if (await cache.match(`/offline-complete-${group.id}-${group.version}`)) {
-    const response = await cache.match(url.pathname);
-    if (response) return request.headers.has('Range') ? createPartialResponse(request, response) : response;
+  if (group) {
+    const cache = await caches.open(`lingfern-public-${group.id}-${group.version}`);
+    if (await cache.match(`/offline-complete-${group.id}-${group.version}`)) {
+      const response = await cache.match(url.pathname);
+      if (response) return serveCached(request, response);
+    }
   }
   // Reuse unchanged IPA files after an online catalogue update.
-  if (group.id === 'ipa') for (const name of (await caches.keys()).filter(name => /^lingfern-public-ipa-[a-f0-9]{16}$/.test(name) && name !== `lingfern-public-ipa-${group.version}`).reverse()) {
+  if (group?.id === 'ipa') for (const name of (await caches.keys()).filter(name => /^lingfern-public-ipa-[a-f0-9]{16}$/.test(name) && name !== `lingfern-public-ipa-${group.version}`).reverse()) {
     try {
       const previous = await caches.open(name), version = name.slice('lingfern-public-ipa-'.length);
       if (!await previous.match(`/offline-complete-ipa-${version}`)) continue;
@@ -46,12 +48,11 @@ registerRoute(({ request, url }) => request.method === 'GET' && url.origin === s
       const bytes = await response.clone().arrayBuffer();
       if (bytes.byteLength !== group.bytes) continue;
       const hash = [...new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))].map(value => value.toString(16).padStart(2, '0')).join('');
-      if (hash === group.sha256) return request.headers.has('Range') ? createPartialResponse(request, response) : response;
+      if (hash === group.sha256) return serveCached(request, response);
     } catch { continue; }
   }
   const firstTask = await matchPrecache(url.pathname);
-  if (firstTask) return request.headers.has('Range') ? createPartialResponse(request, firstTask) : firstTask;
-  return fetch(request);
+  return firstTask ? serveCached(request, firstTask) : fetch(request);
 });
 
 // @ts-expect-error Workbox injects this manifest literal.

@@ -1,6 +1,6 @@
 // A shared label subscript links a moved constituent to its trace across saves and exports.
-export const MOVEMENT_DIGITS = '₀₁₂₃₄₅₆₇₈₉';
-const subscriptRun = /[₀-₉]+(?=\||$)/u;
+const MOVEMENT_DIGITS = '₀₁₂₃₄₅₆₇₈₉';
+const subscriptRun = /(?<=[₀-₉])_[₀-₉]+$|[₀-₉]+$/u;
 // A trace is an empty node: the conventional "t", the empty-category glyph, or "e".
 const traceShape = /^(?:t|∅|e)(?:@[^@\s]+)?$/u;
 const maxIndex = 99;
@@ -10,15 +10,15 @@ export function subscript(value: number) {
 }
 
 export function movementIndexMark(label: string) {
-  const match = subscriptRun.exec(label);
+  const divider = label.indexOf('|');
+  const match = subscriptRun.exec(divider < 0 ? label : label.slice(0, divider));
   if (!match) return;
-  const digits = [...match[0]].map(character => MOVEMENT_DIGITS.indexOf(character)).join('');
+  const digits = [...match[0].replace(/^_/u, '')].map(character => MOVEMENT_DIGITS.indexOf(character)).join('');
   const index = Number(digits);
   if (index >= 1 && index <= maxIndex) return { index, text: match[0], offset: match.index };
 }
 
-/** Splits a label into its base and movement index, if it carries one. */
-export function splitIndex(label: string): { base: string; index?: number } {
+function splitIndex(label: string): { base: string; index?: number } {
   const mark = movementIndexMark(label);
   if (!mark) return { base: label };
   return { base: label.slice(0, mark.offset) + label.slice(mark.offset + mark.text.length), index: mark.index };
@@ -28,11 +28,13 @@ export function labelIndex(label: string): number | undefined {
   return movementIndexMark(label)?.index;
 }
 
-/** Replaces any existing index, so linking twice never produces "what₁₂". */
-export function withIndex(label: string, index: number): string {
-  const base = splitIndex(label).base;
+/** A lexical suffix and a separate coindex can coexist, as in CO₂_₁. */
+export function withIndex(label: string, index: number, preserveLexicalSubscript = false): string {
+  const base = preserveLexicalSubscript ? label : splitIndex(label).base;
   const divider = base.indexOf('|');
-  return divider < 0 ? `${base}${subscript(index)}` : `${base.slice(0, divider)}${subscript(index)}${base.slice(divider)}`;
+  const word = divider < 0 ? base : base.slice(0, divider);
+  const suffix = divider < 0 ? '' : base.slice(divider);
+  return `${word}${/[₀-₉]$/u.test(word) ? '_' : ''}${subscript(index)}${suffix}`;
 }
 
 export function withoutIndex(label: string): string {
@@ -62,13 +64,10 @@ export function nextIndex(labels: Iterable<string>): number {
 }
 
 type MovementNode = { id: string; label: string; children: string[] };
+type PairOptions = { explicitOnly?: boolean; bare?: boolean };
 
-/**
- * Pairs the two nodes that share a movement index: the position the constituent left (the trace, or
- * the deeper node when a learner linked two ordinary nodes by hand) and the constituent itself (the
- * shallower node, because the moved constituent is drawn above the position it came from).
- */
-export function movementPairs(nodes: readonly MovementNode[], root: string) {
+// For a manually linked pair, treat the deeper node as the trace.
+export function movementPairs(nodes: readonly MovementNode[], root: string, { explicitOnly = false, bare = false }: PairOptions = {}) {
   const byId = new Map(nodes.map(node => [node.id, node]));
   const position = new Map<string, { depth: number; order: number }>();
   const walk = (id: string, level: number) => {
@@ -82,6 +81,8 @@ export function movementPairs(nodes: readonly MovementNode[], root: string) {
   for (const node of nodes) {
     const index = labelIndex(node.label);
     if (index === undefined) continue;
+    // Bare Merge repeats an inherited head on its projection above the same spelling.
+    if (bare && node.children.some(child => byId.get(child)?.label === node.label)) continue;
     const group = groups.get(index);
     if (group) group.push(node);
     else groups.set(index, [node]);
@@ -97,6 +98,7 @@ export function movementPairs(nodes: readonly MovementNode[], root: string) {
       if (antecedent) for (const trace of traces) pairs.push({ trace: trace.id, antecedent: antecedent.id, index });
       continue;
     }
+    if (explicitOnly) continue;
     // Use child order to break equal-depth ties, independent of snapshot storage order.
     const trace = group.sort((a, b) => depth(b) - depth(a) || order(a) - order(b))[0];
     const antecedent = group
@@ -108,10 +110,7 @@ export function movementPairs(nodes: readonly MovementNode[], root: string) {
   return pairs;
 }
 
-/**
- * Normalises a label the way the editor always has, without destroying a movement index: NFKC turns
- * the subscript digits into plain digits, so the index is set aside and re-attached afterwards.
- */
+/** Normalizes an editor label while retaining lexical and movement subscripts. */
 export function normalizeMovementLabel(label: string): string {
   return normalizeTreeInput(label).trim().replace(/\s+/g, ' ');
 }

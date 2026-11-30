@@ -82,7 +82,7 @@ export async function decodeHolCcg(tokens, encoded, rules, scoreBatch) {
   const budget = { checked: 0, scored: 0 };
   const search = threshold => searchChart(tokens, encoded, rules, scoreBatch, threshold, budget);
   const best = await search(defaultThreshold);
-  // Reuse the encoder and the remaining work budget when pruning discarded every full derivation.
+  // Retry pruned derivations within the remaining budget.
   return best ?? search(defaultThreshold / 10);
 }
 

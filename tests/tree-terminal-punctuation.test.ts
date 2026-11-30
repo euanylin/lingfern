@@ -84,6 +84,23 @@ it.each([';', ':', '.', '...'])('keeps independent clauses separated by %s', sep
   expect(tree.nodes.find(node => node.label === separator)?.role).toBe('punct');
 });
 
+it.each([['5:30', '.'], ['07:45:10', '!']])('retains the numerical time %s and its own punctuation', (time, stop) => {
+  const sentence = 'We met at ' + time + stop;
+  expect(treeText(drawTree(sentence))).toContain('[PP [IN at] [NP [CD ' + time + ']]]');
+  expect(treeText(drawTree(sentence, 'dependency')).split('\n')).toEqual([
+    '1 We 2 nsubj', '2 met 0 root', '3 at 4 case', '4 ' + time + ' 2 obl', '5 ' + stop + ' 2 punct',
+  ]);
+});
+
+it.each([
+  ['She paused;he stayed.', 'She paused; he stayed.', '5 stayed 2 parataxis'],
+  ['He went,then came home.', 'He went, then came home.', '5 came 2 conj'],
+])('uses the same clause boundaries with adjacent punctuation in %s', (input, spaced, relation) => {
+  const tree = drawTree(input, 'dependency');
+  expect(tree).toEqual(drawTree(spaced, 'dependency'));
+  expect(treeText(tree).split('\n')).toContain(relation);
+});
+
 it.each([
   ['Dr. Smith left.', 'Dr.', 'left'],
   ['the U.S. grew.', 'U.S.', 'grew'],

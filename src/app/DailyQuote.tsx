@@ -23,7 +23,7 @@ export function prepareDailyQuote() {
   const date = new Date();
   const load = () => import('../core/dailyQuoteOnDemand').then(module => module.dailyQuoteOnDemand(date, previous));
   let cancel: (() => void) | undefined;
-  // Let the existing SSR body paint first when the entry arrives before FCP.
+  // Let prerendered content paint before the quote arrives.
   const promise = performance.getEntriesByName('first-contentful-paint', 'paint').length ? load() : new Promise<DailyQuoteSelection>((resolve, reject) => {
     let frame = 0, task = 0, started = false, observer: PerformanceObserver | undefined;
     const start = () => {
@@ -33,7 +33,7 @@ export function prepareDailyQuote() {
       void load().then(resolve, reject);
     };
     cancel = () => { started = true; observer?.disconnect(); cancelAnimationFrame(frame); clearTimeout(task); reject(new DOMException('Cancelled', 'AbortError')); };
-    // The first-visit shell has no content to paint before Welcome arrives.
+    // First visits wait for Welcome before painting.
     if (document.getElementById('root')?.dataset.publicPage && typeof PerformanceObserver !== 'undefined' && PerformanceObserver.supportedEntryTypes?.includes('paint')) {
       try {
         observer = new PerformanceObserver(list => { if (list.getEntries().some(entry => entry.name === 'first-contentful-paint')) start(); });
@@ -46,7 +46,7 @@ export function prepareDailyQuote() {
       start();
     }, 0); });
   });
-  // Handle early failures now; the consuming component still receives the original rejection.
+  // Handle early failures while preserving the consumer's rejection.
   void promise.catch(() => {});
   preparedQuote = { day: localDay(date), previous, promise, cancel };
   window.addEventListener('popstate', discardPreparedQuote, { once: true });
@@ -107,7 +107,7 @@ export function DailyQuote({ locale, onDayChange, initialSelection, onSelection 
     let disposed = false, observedWidth: number | undefined;
     const measure = () => {
       if (disposed) return;
-      // Measure overflow without expanding the page during browser-bar motion.
+      // Measure overflow without disturbing browser-bar motion.
       const needed = quoteNeedsExpansion(element.scrollHeight, parseFloat(getComputedStyle(element).lineHeight));
       element.style.setProperty('--quote-height', `${element.scrollHeight}px`);
       setOverflow(current => current && current.id === id && current.needed === needed ? current : { id, needed });

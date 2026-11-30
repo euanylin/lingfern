@@ -1,33 +1,41 @@
 # Search metadata
 
-Public search entries are defined in `src/shared/seo.ts` and `public/sitemap.xml`. The six entries are Introduction, Dictionary, IPA, English usage, Syntax tree and About. `robots.txt` declares `/sitemap.xml` and `/sitemap` returns 404. Learner state and practice identifiers stay outside the sitemap.
+The six public search entries are Introduction, Dictionary, IPA, Usage, Syntax tree and About. [The route map](../src/shared/seo.ts) and [sitemap](../public/sitemap.xml) own the URL list. `robots.txt` declares `/sitemap.xml`. The old `/sitemap` path returns 404.
 
 ## HTML and navigation
 
-Vite fills the single `<!--seo:start-->` / `<!--seo:end-->` block in the app shell. The Worker and cached Service Worker navigation replace that block and set the document's language/direction before client scripts run. Cached responses discard stale entity/length/encoding headers and retain the route's robots/cache policy without changing the cached template. `src/app/pageMetadata.ts` applies the same metadata using the selected interface language after client navigation, language changes and offline loading. Preserve both markers and keep unrelated head elements outside them.
+### Metadata and locale
 
-Public pages use the concise English titles `Dictionary`, `IPA chart`, `Usage`, `Syntax tree` and `About`, without a brand suffix, and have descriptions in all fourteen dedicated `src/locales/<locale>/seo.json` packages, including Open Graph and summary-card descriptions. Root and Introduction use the title `Lingfern` without a tagline. The 404 title uses its existing localized page name without a suffix. The 512px installation icon supplies the social thumbnail. Root and Introduction share the Introduction canonical; only these entry pages supply truthful `WebSite` JSON-LD. The interface still follows the saved language setting. About's body remains English, with its own `lang="en" dir="ltr"`; its surrounding interface and metadata may be localized.
+Vite fills the single `<!--seo:start-->` / `<!--seo:end-->` block. The Worker and Service Worker use the same renderer to replace that block and set `lang` and `dir` before client scripts run. After hydration, [the page metadata module](../src/app/pageMetadata.ts) uses the active interface language for client navigation and language changes. Keep unrelated head elements outside the markers.
 
-The maintainer chose the current six public URLs, with English as the default when no supported request language is supplied. There are no additional language routes, query aliases, sitemap entries or invented `hreflang` targets. The Worker negotiates the supported `Accept-Language` preferences by quality and returns matching descriptions, root language/direction and public prerendered body. HTML responses use `Content-Language` and `Vary: Accept-Language`; existing public `no-cache` and personal `private, no-store` policies remain. Only the exact root `/` was added to `run_worker_first` so the home address can negotiate language too; static resource/protocol routing stays selective. Client changes use the selected profile language without adding another preference cookie.
+Public page titles are concise English names without a brand suffix. Root and Introduction use `Lingfern`, share the Introduction canonical and supply `WebSite` JSON-LD. The standalone 404 title is localized. All fourteen `src/locales/<locale>/seo.json` packages supply page, Open Graph and summary-card descriptions. The 512px installation icon supplies the social thumbnail. About's body remains English with its own `lang="en" dir="ltr"`.
 
-This is locale-adaptive delivery, not fourteen separately indexed editions. Googlebot generally sends no `Accept-Language`, so it normally receives the default English version and may not crawl/index every language variant. Snippets are chosen by the search engine from page content and metadata. The implementation does not guarantee a particular snippet, multilingual indexing or ranking. See [Google's locale-adaptive guidance](https://developers.google.com/search/docs/specialty/international/locale-adaptive-pages) and [snippet guidance](https://developers.google.com/search/docs/appearance/snippet).
+The Worker selects a supported `Accept-Language` preference by quality, defaulting to English. HTML responses carry `Content-Language` and `Vary: Accept-Language`. This adapts the response at the same URL. Keep the sitemap limited to the six canonical URLs and add language aliases or `hreflang` only if the indexing design changes. Crawlers that omit `Accept-Language` receive English. Search engines choose their snippets and may index only some variants. [Google locale-adaptive guidance](https://developers.google.com/search/docs/specialty/international/locale-adaptive-pages) · [Snippet guidance](https://developers.google.com/search/docs/appearance/snippet)
 
-Personal pages use `noindex, follow` with no canonical or private `og:url`. Lookup URLs with a `q` parameter also use `noindex`, retaining their public base canonical. Tracking parameters are removed from canonical URLs. No query text, profile names or practice IDs enter metadata. Protocol responses use `X-Robots-Tag: noindex, nofollow`; authentication and authorization remain unchanged. No new robots.txt crawl block prevents crawlers from reading these directives. Indexing directives are not access controls.
+### Route and cache boundaries
 
-Known HTML routes accept ordinary HTML, XHTML and generic crawler requests. Explicit JSON-only requests and unknown routes keep real errors. Metadata rendering strips stale entity/length/encoding headers and conditional/range requests to the small underlying shell; private document responses are not publicly cached.
+| Request | Response |
+|---|---|
+| Public routes without search parameters | Localized initial body, `index, follow`, public canonical, `Cache-Control: no-cache` |
+| Root `/` | Shared Introduction metadata with the ordinary shell. The client chooses Introduction, starting choices or Today from local state |
+| Public lookup routes with `q` | Ordinary shell, `noindex, follow`, base canonical, `private, no-store` |
+| Other public query variants | Ordinary shell and the public base canonical. Tracking parameters stay out of the canonical |
+| Personal pages | Ordinary shell, `noindex, follow`, `private, no-store`, no canonical or private `og:url` |
+| Protocol responses | `X-Robots-Tag: noindex, nofollow`, subject to their own authorization |
+
+Canonical HTML routes accept HTML, XHTML and generic requests. JSON-only requests to those pages and requests for unknown paths retain their error status. The Worker strips conditional and range headers before fetching a shell, and the Worker and Service Worker strip stale entity, encoding and length headers from rendered responses. Metadata carries no query text, profile names or practice IDs. Crawlers can see the directives in the response. Access control remains in the application and protocol handlers.
+
+### Prerender and hydration
+
+[`scripts/prerender.ts`](../scripts/prerender.ts) renders the existing React components into one template per public route and locale. Shared grammar and IPA data are loaded once each per build and included in the relevant documents. Grammar explanations appear when opened. The syntax-tree page includes the worked example and controls. Sentence analysis loads the needed WordNet part-of-speech buckets.
+
+Static style properties share content-hashed same-origin stylesheets. Bootstrap restores them through CSSOM before hydration and keeps the CSP unchanged. It hydrates in the template language, then applies saved language, appearance and profile preferences. Controls that write profile data wait for the profile loader.
+
+Internal `/prerender/**/*.html.txt` assets are marked noindex and excluded from the sitemap and Service Worker precache. The filename avoids Static Assets' HTML redirects. Public routes serve those files as HTML. Offline navigation uses the cached shell and the shared metadata renderer.
 
 ## Verification and release
 
-- Focused checks: `npm exec -- vitest run tests/seo.test.ts`; browser cases in `tests/browser/seo.spec.ts` and `routes.spec.ts` use the compiled preview on port 8787.
-- Build once with `npm run build`. Deployment checks require that the local HTML template matches its sealed manifest hash, derive each route's exact expected bytes from that template, and retain version pinning, all-file checks and recovery guards. A title change is not accepted merely because the response is HTML.
-- For a new public page, align the route, public metadata map, sitemap and corresponding regression; do not automatically index stateful pages.
-
-Canonical public paths also contain the existing initial page body. `scripts/prerender.ts` uses Vite's server module loader and the existing React components at build time; `src/prerender.tsx` loads their actual modules and language package before rendering. Shared grammar/IPA input files are read once each per build. Each public page has one prerendered template per supported locale. Bootstrap prepares the template's language before hydration, retaining the server body even when saved preferences differ. It then applies the saved language, theme and profile through the existing local-data loader. Profile-writing controls stay disabled until that loader is ready.
-
-Grammar and IPA receive their validated public data in the document, avoiding a second initial JSON request. The syntax-tree page is rendered with its heading, short introduction, built-in worked example and controls; its WordNet part-of-speech buckets load only when a sentence is drawn. Existing disclosure behavior remains: closed grammar explanations are rendered when opened. No learner database is read while producing public documents. The root `/` retains its existing profile-dependent introduction/start/Today routing; query variants and personal routes retain the empty client shell. They do not receive a public bootstrap snapshot.
-
-Static style properties are emitted as a small same-origin stylesheet, then restored through CSSOM before hydration. No inline-script/style permission is added to CSP. Identical generated CSS is shared across language variants through one content-hashed URL. Internal `/prerender/*.html.txt` and `/prerender/<locale>/*.html.txt` objects avoid Static Assets' automatic HTML redirects; only canonical page routes return them as HTML. These helper objects are marked noindex and excluded from the sitemap. They are excluded from SW precaching because offline navigation already uses the ordinary cached shell, with the same language-aware metadata renderer.
-
-No crawler-specific body, telemetry, artificial rating, fake date or Search Console token is supplied. Search Console/Bing verification, submission and live crawl inspection require the deployed site and authorized account access. This local configuration does not claim indexing or rich-result acceptance.
-
-References: [Google JavaScript SEO](https://developers.google.com/search/docs/crawling-indexing/javascript/javascript-seo-basics), [canonical URLs](https://developers.google.com/search/docs/crawling-indexing/consolidate-duplicate-urls), [site names](https://developers.google.com/search/docs/appearance/site-names), [Open Graph](https://ogp.me/).
+- Run `npm exec -- vitest run tests/seo.test.ts tests/prerender.test.ts` for SEO and template checks.
+- For rendered behavior, build once and use the compiled preview on 8787 with [SEO](../tests/browser/seo.spec.ts), [routes](../tests/browser/routes.spec.ts) and [prerender](../tests/browser/public-prerender.spec.ts) browser cases.
+- For a new public route, align route handling, the metadata map, sitemap and regression coverage. Use the [release runbook](release-runbook.md#3-deploy-and-verify) for exact HTML bytes, version pinning, asset hashes and recovery.
+- Search Console or Bing verification, submission and live crawl inspection require an authorized account and the deployed site. Local verification covers the implementation. Indexing and rich results are determined by the search engine.

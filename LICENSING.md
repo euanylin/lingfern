@@ -20,7 +20,7 @@ Contributors: **Lingfern contributors**
 Project link: **https://lingfern.com**  
 Source repository: **https://github.com/euanylin/lingfern**
 
-The project link identifies Lingfern; it does not imply that a hosted service is currently available.
+Use the project link in attribution. Service and release information is maintained in the [project handoff](DEVELOPMENT_HANDOFF.md).
 
 For Apache-licensed software, preserve the notices required by the licence and the supplied [NOTICE](NOTICE). NOTICE includes the Lingfern name and project link as informational attribution. It does not require a badge, advertising or prior approval, and it adds no commercial-use restriction or other licence condition.
 
@@ -44,7 +44,7 @@ The [original Java tidy-tree algorithm](https://github.com/cwi-swat/non-layered-
 
 ### Phrase-head rule provenance
 
-Lingfern replaced the previous rule table with [first-party English phrase-head heuristics](src/shared/tree-forms.ts). The new implementation uses grammatical category groups and constituent position. The [Penn Treebank II bracketing guidelines](https://languagelog.ldc.upenn.edu/myl/PennTreebank1995.pdf) describe the label vocabulary. The earlier table and its CoreNLP reference are absent from the release source and build.
+Lingfern replaced the previous rule table with first-party heuristics based on grammatical categories and constituent position. The Penn Treebank II bracketing guidelines describe the label vocabulary. [Phrase-head implementation](src/shared/tree-forms.ts) · [Penn Treebank II guidelines](https://languagelog.ldc.upenn.edu/myl/PennTreebank1995.pdf)
 
 Private learning data, credentials and private evidence are not licensed for publication by these terms. The public source contains no grant to access a user's learning records or connected services.
 

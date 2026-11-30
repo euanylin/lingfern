@@ -89,6 +89,31 @@ test('native usage expansion records the displayed entry', async ({ page }) => {
   await expect.poll(() => page.evaluate(async () => (await (await import('/src/data/lookupHistory.ts' as string)).readLookupHistory('local-guest')).some((row: { kind: string; term: string }) => row.kind === 'grammar' && row.term === 'each / every'))).toBe(true);
 });
 
+test('usage history reopens its entry after a delayed translation loads', async ({ page }) => {
+  await page.goto('/settings');
+  const language = page.locator('.settings-language .setting-trigger');
+  await selectPicker(page, (await language.getAttribute('aria-label'))!, 'fr');
+  await page.evaluate(async () => {
+    const { recordLookup } = await import('/src/data/lookupHistory.ts' as string);
+    await recordLookup('local-guest', 'grammar', 'each / every');
+  });
+  await page.goto('/library/history');
+  const overlayReady = Promise.withResolvers<void>();
+  await page.route('**/grammar/i18n/fr.json', async route => {
+    await overlayReady.promise;
+    await route.continue();
+  });
+  const grammarResponse = page.waitForResponse('**/grammar/entries.json');
+  await page.getByRole('link', { name: /each \/ every/ }).click();
+  await (await grammarResponse).finished();
+  await page.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+  overlayReady.resolve();
+  const entry = page.locator('#grammar-each-every');
+  await expect(entry.locator('summary small')).toHaveAttribute('lang', 'fr');
+  await expect(entry).toHaveAttribute('open', '');
+  await expect(entry.locator('.grammar-detail')).toBeVisible();
+});
+
 test('related usage navigation records its destination', async ({ page }) => {
   await page.goto('/library/grammar');
   const entry = page.locator('#grammar-each-every');

@@ -246,6 +246,14 @@
       ]
     },
     {
+      "name": "English Wikivoyage contributors",
+      "terms": "CC BY-SA 4.0 for retained article prose, with revision and contributor history links in each source credit",
+      "url": "https://en.wikivoyage.org/wiki/Wikivoyage:Copyleft",
+      "families": [
+        "wikivoyage"
+      ]
+    },
+    {
       "name": "English Wikiquote",
       "terms": "CC BY-SA 4.0 editorial arrangement; quoted works keep separate rights",
       "url": "https://en.wikiquote.org/",

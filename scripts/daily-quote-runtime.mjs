@@ -2,7 +2,9 @@ import assert from 'node:assert/strict';
 import { readFile, writeFile, rename, mkdir, readdir } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 
-assert(process.argv.slice(2).every(arg => arg === '--check'), 'Unsupported daily quote runtime option');
+const args = process.argv.slice(2);
+assert(args.every(arg => arg === '--check'), 'Unsupported daily quote runtime option');
+const check = args.includes('--check');
 const sourceBytes = await readFile('content/daily-quotes.json');
 const catalogue = JSON.parse(sourceBytes);
 assert.equal(catalogue.source.url, 'https://en.wikiquote.org/');
@@ -37,14 +39,13 @@ const index = runtime.quotes.map((quote, position) => {
 assert(catalogue.quotes.every(quote => /^wikiquote-[a-f0-9]{64}$/.test(quote.id)), 'Unexpected quote ID format');
 assert.equal(new Set(index.map(quote => quote.id)).size, index.length, 'Quote selection key collision');
 const chunkRoot = 'content/daily-quote-chunks';
-if (!process.argv.includes('--check')) await mkdir(chunkRoot, { recursive: true });
+if (!check) await mkdir(chunkRoot, { recursive: true });
 const outputs = chunks.map((quotes, position) => [`${chunkRoot}/${String(position).padStart(3, '0')}.json`, JSON.stringify(quotes) + '\n']);
 outputs.push(['content/daily-quote-index.json', JSON.stringify(index) + '\n']);
-if (process.argv.includes('--check')) assert.deepEqual((await readdir(chunkRoot)).sort(), chunks.map((_, position) => `${String(position).padStart(3, '0')}.json`), 'Unexpected quote chunk files');
-// Preserve full source/rights evidence offline; initially load the selected display chunk.
-// Keep full evidence byte-verifiable; include display fields only in eager JavaScript.
+if (check) assert.deepEqual((await readdir(chunkRoot)).sort(), chunks.map((_, position) => `${String(position).padStart(3, '0')}.json`), 'Unexpected quote chunk files');
+// Keep complete evidence offline and load display chunks on demand.
 for (const [path, content] of [...outputs, ['content/daily-quotes-runtime.json', JSON.stringify(runtime, null, 2) + '\n'], ['public/daily-quotes/catalogue.json', full]]) {
-  if (process.argv.includes('--check')) assert(await readFile(path, 'utf8') === content, `${path} is stale; run npm run quotes:runtime`);
+  if (check) assert(await readFile(path, 'utf8') === content, `${path} is stale; run npm run quotes:runtime`);
   else { await writeFile(path + '.tmp', content); await rename(path + '.tmp', path); }
 }
 console.log(`Verified ${runtime.quotes.length} display records and complete unchanged quote/source/rights evidence`);

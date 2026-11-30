@@ -111,7 +111,7 @@ test.each(holObjects.repairs)('restores the object and subject of asked in $sour
 test('preserves an intact quote and a legitimate reporting modifier', () => {
   const { source, auto } = holReporting.modifierControl;
   const imported = drawTree(auto, 'ccg');
-  const expected = imported.nodes.map(node => ({ ...node, label: node.label.replace(/^(?:``|'')\|/u, '"|') }));
+  const expected = imported.nodes.map(node => ({ ...node, label: node.label.replace(/^``\|/u, '“|').replace(/^''\|/u, '”|') }));
   const diagram = drawModelCcg(source, auto);
   expect(diagram.nodes).toEqual(expected);
   expect(diagram.nodes.map(node => node.label)).toContain(String.raw`quietly|S\S`);

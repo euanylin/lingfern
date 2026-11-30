@@ -2,9 +2,9 @@
 
 ## Reading and listening topic downloads
 
-Library → Offline content reads `/resources/catalogue.json` at runtime. The catalogue describes topic ZIPs, names, counts, sizes, durations, paths and hashes. A standard prepared topic pack can be added through the catalogue and assets. Updates are revalidated online, and the last validated catalogue works offline. ZIP import and installation intentions use the same catalogue.
+In [Library](https://lingfern.com/library), **Offline content** reads the [resource catalogue](public/resources/catalogue.json) to list package contents and download sizes. Lingfern revalidates the catalogue online and uses the last validated copy offline. Official ZIP recognition uses the same catalogue. Installation is managed on the current device.
 
-For newly prepared source corpora, retain the cloud/raw provenance and rights/exclusion results, then generate the current topic packages and directory:
+For newly prepared corpora, retain the source, rights and exclusion evidence described in the [corpus guide](content/corpus/README.md). Generate and verify the affected packages and catalogue in this order.
 
 ```sh
 npm run corpus:source-packs
@@ -15,17 +15,15 @@ npm run corpus:source-check
 npm run resources:check
 ```
 
-Publish the generated `public/source-packs/*.zip`, any changed public resource files/`public/packs/*.zip`, and `public/resources/catalogue.json` together through the existing same-origin Workers Static Assets publication process. Keep unchanged frontend assets. Publish resource bytes before the directory that advertises them; never replace bytes at an immutable package URL with a different digest. Uploading a raw file alone does not advertise it: Static Assets does not enumerate files to the client, and an upload cannot establish source permissions or preparation eligibility. A prepared package and matching validated metadata are required. Existing source preparation rules and `content/source-packs.json` remain the generator input; no learner-facing source picker or authored question bank is introduced.
+The generation checks cover paths, sizes, hashes and catalogue consistency. Client installation separately checks archive integrity, source metadata and recordings. Use versioned URLs for changed ZIP bytes and keep prior immutable packages required by supported clients. The [release runbook](docs/release-runbook.md) covers authorization and staging the exact resources with their catalogue.
 
-The generator verifies every advertised file's bytes/hash and rejects unsafe paths, conflicting entries, stale catalogues and assets exceeding publishing limits. The client separately validates bounded catalogue input, archive integrity, source/evidence metadata and playable recordings before installation. Source links and raw/held records are not offline-ready learning assets. The website fetches public resources directly from Static Assets; the runtime directory revalidates, while versioned ZIPs retain immutable caching. Production publication still requires the maintainer's authorization.
+### Reproducing retained preparation
 
-The retained teaching-context supplement is prepared with `node scripts/teaching-source-packs.mjs` before the commands above; `--check` verifies its exact current output without rewriting it. Its local input, `private/corpus/teaching-contexts/inputs.json`, references only previously inspected public source scopes and admitted continuous recordings. The script verifies registered source, native bounds, admission, media and companion-notice hashes before using the shared topic packager. It writes source-only packages and `content/corpus/teaching-source-packs.json`; the ordinary source-pack command validates and retains this supplement. It neither admits other privately retrieved works nor creates exercises. Private preparation inputs are not part of project recovery snapshots; ordinary builds and installation use the generated public assets and do not require those inputs.
+- The [teaching-context packager](scripts/teaching-source-packs.mjs) reads the local `private/corpus/teaching-contexts/inputs.json` to reproduce the prepared supplement. Use `--check` to verify outputs without rewriting them. The ordinary source-pack command validates and retains the generated supplement.
+- The [topic expansion packager](scripts/topic-expansion-packs.mjs) uses verified source captures, reviewed scopes and recovered audio. The first November 24 batch used its verified reading export, reading review, listening export and listening credits as four positional arguments. The follow-up used its own adjudication and `--append-after=5`. See the local receipts in the [corpus and teaching evidence index](docs/history/README.md#corpus-and-teaching).
+- Ordinary builds and installs use the generated public files. The retained private inputs are outside project snapshots and are needed only to reproduce those preparation runs.
 
-The first six-topic batch uses `node scripts/topic-expansion-packs.mjs READING_EXPORT READING_REVIEW LISTENING_EXPORT LISTENING_CREDITS` before the same commands. Pass the four verified directories under `private/corpus/` and add `--check` to reproduce the first-batch workspace. The packager binds passages to the retrieved canonical text, recordings to their source transcript and audio bytes, and each direct Wikivoyage passage to its pinned revision. [Batch evidence and export names](docs/history/2026-11-24-corpus-topic-expansion-execution.md#cloud-acquisition-processing-and-retrieval)
-
-The follow-up batch kept the five preceding reading shards with `--append-after=5` and used its source-bound listening adjudication. [Follow-up evidence](docs/history/2026-11-24-corpus-topic-expansion-follow-up.md)
-
-Verify the current all-topic output against its local cloud receipts and recovered archive using the following command. The bulk reading shards use the existing open reading resource group. The packager retains the eight earlier shards and their ZIPs.
+With the original all-topic evidence available locally, reproduce its package checks in read-only mode. The command retains eight preceding reading shards and uses the open reading resource group for the bulk additions.
 
 ```sh
 CORPUS_BULK_EXPORT=private/corpus/bulk-topics-20261124/cloud
@@ -34,8 +32,6 @@ node scripts/topic-expansion-packs.mjs \
   "$CORPUS_BULK_EXPORT/listening-recovered" --append-after=8 --bulk-reading \
   --listening-review="$CORPUS_BULK_EXPORT/listening-adjudication.json" --check
 ```
-
-See the [all-topic evidence](docs/history/2026-11-24-corpus-bulk-all-topics.md) for counts, verification and raw archive recovery.
 
 ## Current topic package structure
 
@@ -49,7 +45,7 @@ The authoritative runtime schemas and bounds are in `src/core/corpus.ts`, `src/c
 
 Official base-resource ZIPs use the separate `lingfern-public-resources` manifest generated by `scripts/resource-packs.mjs`. They are recognized through the current runtime directory and exact hashes, not a filename guess. Imports remain scoped to the selected local profile. Keep the original ZIPs: learner-record backups preserve saved session content and credits, but do not archive the entire unopened corpus/media collection.
 
-`tests/fixtures/` contains isolated fictional/authored regression data, not a current learner-facing curriculum or an alternative publishing workflow. Historical review reports and raw/excluded material remain evidence; they are not blanket publication approval. No source picker, compatibility catalogue, item bank or migration layer is required by this package workflow.
+Keep regression fixtures in `tests/fixtures/`. Retain held sources and historical review reports as evidence for their original scope.
 
 ## Reference resources
 

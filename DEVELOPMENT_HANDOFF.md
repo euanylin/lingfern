@@ -1,20 +1,34 @@
-# Current development handoff
+# Development handoff
 
-Updated 2026-11-24. [Implementation status](IMPLEMENTATION_STATUS.md) lists the features and their source files. [Issues](Issues.md) records open observations and evidence limits.
+Updated locally on 2026-11-30. See [implementation status](IMPLEMENTATION_STATUS.md) for current workspace behavior and [issues](Issues.md) for open work and regression links.
 
 ## Current work and publication
 
-The November 24 all-topic Colab run adds 5,627 reading passages and 138 listening clips across all 18 topics. The local catalogue now contains 406 topic ZIPs. Every new item passed local question generation. The browser verified installed offline reading in Test and listening playback, seeking and answer recovery in Practice. Returning profiles with only older listening packs still encountered zero new clips in the default sample. [All-topic execution and acceptance](docs/history/2026-11-24-corpus-bulk-all-topics.md)
+### Local candidate
 
-The all-topic resource release uses version **0.2.4**. Its local publication and acceptance receipts are in `private/verification/release-corpus-20261124/`. The production baseline for this release was **0.2.3**, accepted at 100% on 2026-11-22 with the syntax-tree parser, editor and maintenance updates.
+The November 30 syntax-tree work repairs lexical selection, clause boundaries, movement and projection cases, and alignment with all four installed models. It also restores English Wikivoyage attribution in About and the generated notices. [Tree audit and verification](docs/history/README.md#tree-and-appearance-records) (local evidence: `docs/history/2026-11-30-tree-system-audit.md`)
+
+The subsequent repository audit fixes language-loading and active-profile races, goal-evidence keys, offline audio ranges, sync confirmation and retry behavior, and resource catalogue replacement. The audit passed 2,567 portable tests, 226 source-evidence tests, 20 focused Chrome regressions, lint, the build, local Worker route checks, isolated sync/MCP, and an old-to-new Service Worker update. Retained logs are in `private/verification/repository-audit-20261130/`. [Repair index](Issues.md#november-30-repository-audit)
+
+The November 30 release candidate includes these changes and the documentation review, with the application version kept at 0.2.5. Its Cloudflare and GitHub acceptance receipts are tracked in `private/verification/release-audit-20261130/`. The baseline below identifies the previously accepted source.
+
+### Last recorded production release
+
+Version **0.2.5** improved quotation and syntax-tree disambiguation and made long sentence analysis cancellable in a background Worker.
 
 | Recorded state | Worker version | Deployment | GitHub main |
 |---|---|---|---|
-| Accepted at 100% | `bc45df20-df9e-4576-85a4-2de9db820e5c` | `87d6390d-5b87-474d-bb1a-4242215c2d5f` | `783a56eebf4d6ca7e15c69c82de81cafae6e86b5` |
-| Previous Worker at 100% | `823ba4aa-a00f-446a-9c9c-c4a9da4b0050` | `b946e54c-4f62-465e-a507-54a29bc7cd61` | `9ee1567980b25bb6297f612987c04367949ce590` |
+| 0.2.5 accepted at 100% | `5b4c5201-e3f0-4ae7-8fcf-c47a3cac5401` | `9429f51b-85f9-4dd8-b951-784e14761cd1` | `362943d5a6b1c83f56e16ba1efd68922a8d2bddb` |
+| 0.2.4 recovery baseline | `bc6c8e36-614a-4a64-a355-874be2822578` | `adeaf26a-518f-4a9c-99f7-a2bcfdaad758` | `3d87ff17395fea945fdc95bc3cee3859971239fa` |
 
-The release verified 1,240 assets, public routes, key editor actions, wide-tree PDF export, and synthetic upgrade and offline recovery from 0.2.2. GitHub verified the same source tree and exact branch-protection restoration with zero CI runs. The accepted source manifest is `213d9843405c89ea96c0d7aa18c48f29e888655cf976e690a1fc846a4ba3a91a`.
+The accepted source manifest is `0d5effed54fffae7b32d4b3a14107367287cc4ec4a92897ffa612ee5a107ae39`. Local verification covered 612 focused tests and 42 release guards, including browser recovery of a draft and named tree. Both production passes verified 1,378 assets and the route contract. GitHub matched all 2,203 source files, restored branch protection exactly and recorded zero Actions runs.
+
+The initial update probe stalled during navigation. Recovery matched the previous `/today` and `/sw.js` hashes. The retry reused the uploaded candidate and checked the loaded scripts and saved trees directly. Exact local receipts: `private/verification/release-tree-20261129/` and `private/verification/release-tree-20261129-retry/`.
+
+## Previous corpus release
+
+The 0.2.4 all-topic expansion added 5,627 reading passages and 138 listening clips across 18 topics. The [corpus acceptance record](docs/history/README.md#corpus-and-teaching) (local evidence: `docs/history/2026-11-24-corpus-bulk-all-topics.md`) owns those counts, the installed offline checks and the returning-profile finding. [Open corpus issue](Issues.md#open-observation)
 
 ## Operations
 
-Use the [workflow](AGENT_WORKFLOW.md) for local checks, preview and authorized release. Earlier launch, provider, device and network acceptance is indexed in the [release runbook](docs/release-runbook.md#acceptance-boundaries). The dated zone settings (`docs/history/2026-11-01-cloudflare-settings.md`) and www redirect (`docs/history/2026-11-01-www-redirect.md`) records retain the configuration evidence.
+The [release acceptance record](docs/release-runbook.md#acceptance-boundaries) indexes first launch, GitHub/two-device sync, MCP, device and network evidence. The zone settings and `www` redirect receipts are dated 2026-11-01 and retained locally under `docs/history/`.

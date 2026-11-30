@@ -1,14 +1,8 @@
 # Lingfern Web App Product and Development Plan
 
-**Product name: Lingfern**  
-**Website domain: lingfern.com**  
-**Purpose: to guide Codex in implementing the product, testing its functionality, and deploying its services.**
+This plan defines the teaching goals, learning behaviour, data model, authorisation and offline guarantees for [Lingfern](https://lingfern.com). Start development with [AGENTS.md](AGENTS.md) and [the workflow](AGENT_WORKFLOW.md). The [interface specification](Interface_Design.md) owns visual behaviour. [Implementation status](IMPLEMENTATION_STATUS.md) identifies the working code and [the handoff](DEVELOPMENT_HANDOFF.md) records release evidence.
 
-Start with `AGENTS.md` in this directory. See `Interface_Design.md` for implementation details for pages, components, colours, and responsive behaviour, and `docs/brand-assets.md` for brand assets and their selection.
-
-The interface document takes the user's design draft as its visual foundation and integrates it with this plan. This plan defines teaching, data, authorisation, and offline behaviour. The mapping from personal records to the six fern shapes is explicitly defined as display configuration in Section 6.8; it is not a CEFR ability scale.
-
-This document covers product goals, curriculum structure, pages, data, synchronisation, AI interoperability, deployment, and acceptance requirements, and can be used directly as a development specification. Open-source tool selection, usage, and licensing boundaries are consolidated in Sections 20 and 21. Code snippets guide integration; they do not mean that this package has installed or verified every third-party runtime. Item counts, durations, thresholds, and capacities are starting configurations that require testing, not demonstrated learning outcomes or performance results.
+Sections 20 and 21 cover dependency and research-tool choices. Their research examples illustrate integration and do not establish installed tooling, calibrated items or learning outcomes.
 
 ## Contents
 
@@ -28,8 +22,8 @@ This document covers product goals, curriculum structure, pages, data, synchroni
 14. ChatGPT, Claude, and Browser Assistants
 15. MCP Service
 16. Security, Privacy, and Data Deletion
-17. Building, Deployment, and Maintenance
-18. Implementation Order and Delivery Requirements
+17. Build, Deployment, and Maintenance
+18. Execution and Completion
 19. Testing and Release Acceptance
 20. Open-Source Assessment Tools and Integration
 21. Other Open-Source Components and Integration
@@ -49,9 +43,7 @@ The basic product flow is:
 
 **Understand the goal → study the material → obtain necessary support → respond → examine evidence and feedback → practise in a new context → review at intervals.**
 
-The site uses **Cloudflare Workers Static Assets**. One production Worker serves both static pages and necessary endpoints at `https://lingfern.com`. GitHub stores source code. Routine releases complete tests/builds locally, deploy directly to Cloudflare, then synchronize the verified source to GitHub without GitHub CI (maintainer update,2026-11-01). Browser-based learning does not retrieve application code, dictionary data, or course audio from GitHub in real time. Static Assets and Worker code can be deployed together, with separate routing for static resources and dynamic endpoints. [4][5]
-
-Learning data is saved in the browser first. Users may sign in with GitHub to synchronise progress through their own dedicated private repository. External ChatGPT and Claude clients provide optional tutoring; Lingfern does not manage their accounts, models, or usage allowances. Do not add R2 by default. Add a public-content bucket only when public files genuinely do not fit Static Assets.
+The core saves in the browser first and loads its runtime resources from `https://lingfern.com`. One Cloudflare Worker and Workers Static Assets serve the site. Optional GitHub sign-in enables sync through a dedicated private repository. External assistant clients provide optional tutoring under their own account, model and usage rules. See Sections 10 and 17 for architecture and release boundaries. [4][5]
 
 GitHub sign-in, repository sync and MCP were required at the first public launch on 2026-10-26. Learners can use installed learning resources offline without an account. The [release runbook](docs/release-runbook.md#acceptance-boundaries) records the accepted provider, two-device and client checks. [AGENT_WORKFLOW.md](AGENT_WORKFLOW.md) governs verification and authorization for later changes.
 
@@ -78,9 +70,9 @@ GitHub sign-in, repository sync and MCP were required at the first public launch
 
 Do not build examination-specific preparation, official score prediction, certificates, leaderboards, an energy system, compulsory daily check-ins, a built-in AI chat platform, model selection, AI-key management, an extension store, a teacher backend, or real-time multi-user collaboration.
 
-Writing and recordings may be saved as personal work after tasks. Open-ended feedback primarily comes from external AI or self-assessment, and is not a prerequisite for completing the listening-and-reading core. Private-file import initially supports text and Markdown. Add complex PDF, EPUB, and long-audio processing only after the basic product works.
+Open-ended answers and optional feedback belong to the learning workflow in Sections 4.5 and 14. Future personal-work formats such as recordings, PDF or EPUB need their own scope and validation.
 
-Project-owned code and documentation follow a permissive attribution-based reuse policy: reuse must mention Lingfern and provide a project link. Apache-2.0 is suggested for code, and CC BY 4.0 for documentation and original non-code content; the maintainer confirms the final release text. Third-party dependencies, corpora, dictionary data, audio, and brand assets retain their respective terms. The project's permissive policy cannot override or rewrite them. [16][17]
+[Licensing](LICENSING.md) records Apache-2.0 for first-party software, CC BY 4.0 for the covered documentation and original non-code content, and separate terms for brand artwork and third-party material. Preserve the applicable attribution and notices. [16][17]
 
 ### 1.4 Separate Teaching Levels from Measurement Conclusions
 
@@ -96,7 +88,7 @@ Initially, the product may recommend “Start with A2 everyday-information tasks
 
 ### 1.5 Mainland China Access Goals and Boundaries
 
-Maintainer acceptance update (2026-10-21): physical-device/accessibility and mainland-network use have been tried by the maintainer without problems; both are removed from pending first-launch gates. No additional device/reader/carrier matrix or standalone sign-off is required. Preserve accessible behaviour, the same-origin/offline requirements below and the separate two-device sync, identity/MCP security and release gates. See the acceptance record (local evidence: `docs/history/2026-10-21-release-gates.md`).
+The maintainer accepted physical-device/accessibility and mainland-network use on 2026-10-21. Relevant accessibility, offline and access regressions remain in scope. The [release runbook](docs/release-runbook.md#acceptance-boundaries) records the separate provider and release acceptance.
 
 “Complete core learning without special network-access tools” is an engineering goal, not a verified availability finding. Cloudflare's ordinary global network is not Cloudflare China Network. Cross-border links may affect latency and reliability; do not infer that this deployment must be faster or more stable than another provider. [20]
 
@@ -172,7 +164,7 @@ Users may be at different stages for different goals. Do not require completion 
 
 ### 2.4 Supporting Beginners Without Depending on a Native Language
 
-Maintainer update (2026-10-16): B1–C2 instructional goals, before-start guidance, worked examples, hints, explanations and next steps use English in every interface language, including previously saved lessons. General navigation/actions use fourteen dedicated interface packages (maintainer update 2026-10-17). A1–A2 reviewed instructional support uses the selected language in all fourteen packages; the eleven non-Chinese/English languages each own `teaching.json`. Arabic interface text and local actions use RTL. Global navigation, fixed page columns and physical tool directions stay consistent across languages. English material, answers and instructions remain LTR. Unknown private/older instructional text also retains an English fallback; saved snapshots are never rewritten for language changes. Select the display language without rewriting saved learning snapshots.
+B1–C2 goals, before-start guidance, examples, hints, explanations and next steps use English in every interface locale, including previously saved lessons. Reviewed A1–A2 guidance uses the selected language across all fourteen packages. Unknown or private content retains English fallback and its language/direction. Changing the display language leaves saved snapshots intact. See the [interface language rules](Interface_Design.md#k7-interface-languages-and-validation) for RTL and page layout.
 
 A1/A2 difficulties must not be solved by “send the entire English passage to an external AI”. Include:
 
@@ -221,7 +213,7 @@ Normal curriculum is generated from minimally prepared eligible bulk sources, no
 
 The collection objective is at least 1,000 distinct complete articles and 1,000 real recordings. Raw acquisition, prepared excerpts, accepted playable audio and usable same-operation source roots are separate counts. Collection volume does not waive suitability, rights or audio gates, and does not prove a comprehensive curriculum.
 
-Public-trial acceptance requires real coverage of the goal families in Section 2.3, simple A1 support, precise C2 meaning/discourse, genuine same-operation application across different underlying roots, available audio, source rights and actual offline/device/network/provider acceptance. If suitable material is exhausted, report the missing scope rather than create fake courses, join unrelated excerpts or relax evidence rules.
+Content acceptance requires coverage of Section 2.3 goal families, simple A1 support, precise C2 meaning and discourse, same-operation application across distinct roots, source rights, playable audio and installed offline use. Historical launch acceptance and current release checks belong to the [release runbook](docs/release-runbook.md#acceptance-boundaries). If suitable material is exhausted, report the missing scope rather than create fake courses, join unrelated excerpts or relax evidence rules.
 
 ---
 
@@ -309,7 +301,7 @@ Do not depend on online TTS or assume that device speech services work offline w
 | Phone call, screen lock, headphone change | Save position and interruption reason; record extra playback on recovery according to the item type |
 | Missing offline audio | Block that listening testlet before starting; do not deduct marks after playback fails |
 
-File presence and successful decoding are separate checks. Verify actual compatibility on Safari/iOS, Chrome/Android, and desktop browsers. Start with a tested, widely supported compressed format; do not rely on uncertain codec support to save a small amount of bandwidth.
+File presence and successful decoding are separate checks. Verify affected playback and codec behaviour in the relevant browsers. Consult the recorded device acceptance for its actual scope. Start with a tested, widely supported compressed format; do not rely on uncertain codec support to save a small amount of bandwidth.
 
 ### 4.3 Dictation
 
@@ -325,15 +317,15 @@ Use three layers:
 
 - Course-specific simple definitions, examples, and collocation notes, especially comprehensible explanations of A1/A2 target words.
 - Clearly licensed, broad-coverage lexical data for supplementary lookup. Prioritise the common-vocabulary core of Open English WordNet, retaining its CC BY and applicable inherited notices. It is not a ready-made A1–C2 learner's dictionary; simple definitions and course-to-sense mappings still require project editing. See Section 21.7 for construction and attribution. [13][54]
-- Optional online enhancement: open the relevant Cambridge Dictionary entry after an explicit user click, or offer in-app online lookup later if a suitable interface and authorisation are obtained. It is supplementary, not part of offline functionality or an initial-load dependency.
+- Optional online lookup opens the chosen provider explicitly. Cambridge is the default. [The interface rules](Interface_Design.md#9-dictionary) define the available providers. Any in-app online result requires a suitable interface and authorisation.
 
 Support basic lemmatisation, irregular-form mappings, multi-word expressions, and prioritisation of the sense pre-annotated for the current material. Runtime disambiguation must not require a language model. When no sense annotation exists, show candidates rather than claiming precise recognition.
 
-Display phonetic transcriptions/recordings only when reliable data exists; otherwise leave them absent. State “Not included in the offline dictionary” when no definition exists. Offer “View in Cambridge Dictionary” only as an explicit online action; never scrape silently. Looking up a word does not automatically save it. Bookmarks are save/remove controls only, without review scheduling or mastery claims.
+Display phonetic transcriptions and recordings only when reliable data exists. State “Not included in the offline dictionary” when no definition exists. Looking up a word does not automatically save it. Bookmarks are save/remove controls only, without review scheduling or mastery claims.
 
 ### 4.5 Optional Personal Work
 
-Users may leave a short summary, note, or recording after a task. Implement text first. Detect browser recording capabilities; denying permission must not affect listening and reading. Work can be exported locally and reviewed by an external assistant.
+Keep short open responses and feedback notes local. Permitted completed-task context can be exported for an external assistant under Section 14. If personal recordings are added, require an explicit, supported recording action and keep practice usable when microphone access is unavailable.
 
 Do not build a full essay examination, automatic pronunciation scoring, or speech-recognition service. Do not ask an AI that received only text to assess pronunciation accuracy.
 
@@ -363,7 +355,7 @@ Use the actual source corpus to validate each implemented operation: beginner na
 Automated design checks verify literal source evidence, unique/acceptable answer sets, distractor scope, normalisation, correct/incorrect/null scoring, invalid input, bounded failure, exhaustion, seed determinism, same-operation distinct-root application, saved snapshots and Practice/Test equality. Ambiguous interpretations stay open and unscored. Record precise Codex/AI inspection of source suitability and semantic rule design separately from automated checks; rights/audio acceptance remains separate.
 
 
-Maintainer implementation update (2026-10-17): fresh ordinary sessions are organised per material with free question navigation,independent autosaved drafts and a final atomic submission. A recording may serve mixed question groups;one `gap-fill` group contains individually numbered/validated/scored blanks and exact source references. Reading quantity is planned from source structure,information and effort before creating extra questions;insufficient safe evidence reduces the result. Preserve original semantic question frames and separate unfamiliar-root application;never manufacture additional inference questions to fill a quota. Verified segment bounds may locate listening gaps;do not interpolate word times. All saved legacy lesson formats and strict checks remain supported. [Current generation/data/UI contract](docs/practice-organization.md).
+New ordinary sessions group questions by material with free navigation, autosaved drafts and a final atomic submission. The [practice contract](docs/practice-organization.md) specifies mixed listening groups, individually scored blanks, source-based quantity and exact segment bounds. Preserve saved legacy formats and retained strict checks.
 
 ### 5.3 Reusable Task Structure
 
@@ -500,9 +492,9 @@ Do not randomly change numbers, names, or places in scientific facts or actual p
 
 Retain lawful original text/audio, metadata and permission evidence → process explicitly allowlisted public inputs with the configured Colab CLI → preserve exact exclusions/holds and conservation → retrieve/verify archive and member hashes → integrate eligible prepared sources into current topic packages/catalogue → verify local generated lessons, scoring, installation/offline and recovery.
 
-Codex/AI review is accepted for corpus text, level suitability, questions/evidence and audio/transcript consistency. Record actual inspected scopes, source hashes, decisions and unresolved defects; never label AI/automatic checks as human review or approve uninspected source/audio in bulk. Question-type automated validation replaces per-instance approval; source rights, text exclusions, full audio-window alignment/boundaries and physical-device acceptance remain separate.
+Codex/AI review is accepted for corpus text, level suitability, questions/evidence and audio/transcript consistency. Record actual inspected scopes, source hashes, decisions and unresolved defects; never label AI/automatic checks as human review or approve uninspected source/audio in bulk. Question-type automated validation replaces per-instance approval. Keep separate evidence for source rights, text exclusions, full audio-window alignment and installed offline behaviour.
 
-Use Readability/spaCy only when preprocessing needs them. Compare extracted text against originals and preserve exact UTF-16 evidence. No actual audition is required for listening audio. Validate source-bound transcript/evidence alignment, full decoding, technical quality and exact continuous-window boundaries; retain unresolved disagreements or defects. NLP/ASR, parsing, file hashes and player success alone do not approve semantic suitability, source permissions, teaching/scoring or installed offline/device acceptance. Historical unperformed audition remains accurately recorded and is not a current approval gate.
+Use Readability/spaCy only when preprocessing needs them. Compare extracted text against originals and preserve exact UTF-16 evidence. No actual audition is required for listening audio. Validate source-bound transcript/evidence alignment, full decoding, technical quality and exact continuous-window boundaries; retain unresolved disagreements or defects. Record semantic suitability, source permissions, teaching/scoring and installed offline behaviour separately from parsing, ASR, hash and playback results. Historical unperformed audition remains accurately recorded and is not a current approval gate.
 
 Cloud privacy, hardware, owned-runtime and Wikiquote sampling rules are consolidated in `AGENTS.md`; concrete processing stages are in `scripts/wikiquote-colab-cli.md` and `scripts/listening-colab.md`. Do not upload private data or use browser Colab.
 
@@ -581,7 +573,7 @@ Use a small “stage → validate → mark ready” process. On failure, remove 
 
 Prefer fflate's streaming interfaces. Validate actual output, entry metadata, and paths in the project; do not check declared ZIP sizes and then synchronously decompress everything. See Section 21.5 for cancellation, limits, and security.
 
-Initial import limits: compressed size 100 MiB, expanded size 300 MiB, 2,000 files. These are mobile safety budgets and may be reduced after testing. Reject directory traversal, absolute paths, symbolic links, duplicate filenames, nested archives, scripts, HTML, and oversized media. Reject community SVGs by default to avoid active content. Convert needed illustrations to permitted static-image formats first.
+Community ZIP limits are 100 MiB compressed, 300 MiB expanded and 2,000 entries. Official base-resource ZIPs allow 20 MiB compressed, 40 MiB expanded and 2,000 entries. See [community import](src/data/communityPack.ts) and [official resource import](src/data/resourcePack.ts) for the enforced limits. Reject directory traversal, absolute paths, symbolic links, duplicate filenames, nested archives, scripts, HTML, and oversized media. Reject community SVGs by default to avoid active content. Convert needed illustrations to permitted static-image formats first.
 
 ### 8.6 Public Content Distribution
 
@@ -598,7 +590,7 @@ Serve all official learning resources through the project domain. Source hosting
 /assets/...                        Built JS/CSS
 ```
 
-Set a project limit of **20 MiB per released ZIP**, leaving room below platform limits. A basic offline collection may total 20–40 MiB, split into two or more independently installable packages, rather than requiring a 40 MiB static file. Limit expanded size separately. The current Static Assets maximum is 25 MiB per file, with up to 20,000 static files per deployment on the free plan. Recheck actual platform documentation before release. [21]
+Set a project limit of **20 MiB per released ZIP**, leaving room below platform limits. A basic offline collection may total 20–40 MiB, split into two or more independently installable packages, rather than requiring a 40 MiB static file. Limit expanded size separately. The catalogue checker enforces a 25 MiB static-file ceiling and 20,000-file build ceiling. Confirm the applicable platform limits before release. [21]
 
 Split by level/theme into complete, independently installable packages. Do not evade limits by cutting one ZIP into arbitrary binary fragments that cannot be validated independently. Use appropriate compression and sensible segmentation for long audio without losing context required for understanding.
 
@@ -619,7 +611,7 @@ Basic listening-and-reading courses must be deliverable without enabling R2. Cat
 
 Downloads are user-triggered, with actual bytes received, expected total, cancellation, and retry controls. Fetch only a few files concurrently. If a larger download fails, retain independently completed and verified packages rather than restarting the entire course collection.
 
-Initial policy: approximately 20 seconds waiting for response headers or 30 seconds without data constitutes a retryable failure. Retry automatically at most twice with backoff. Do not interrupt a slow download that continues receiving data using a short fixed total timeout. Distinguish background suspension, insufficient quota, and hash mismatch from “slow network”. Tune timings on real phones and weak connections.
+Keep cancellation and retry available during slow or interrupted transfers. If adding automatic retry, bound it and back off. Avoid a short fixed total timeout while bytes are still arriving. Distinguish background suspension, insufficient quota and hash mismatch from connectivity failures.
 
 Implement reliable complete downloads first, not a complex resumable protocol immediately. If resumption is added, check the object's ETag and final whole-file hash; never combine bytes from different objects. Show “Available offline” only after file/reference validation and successful writes.
 
@@ -629,9 +621,7 @@ Implement reliable complete downloads first, not a complex resumable protocol im
 
 ### 9.1 Interface Implementation Specification
 
-See **`Interface_Design.md`** in this directory for complete dimensions, colours, typography, states, responsive behaviour, motion, accessibility, and textual wireframes. The two documents jointly define implementation: this plan determines learning, data, authorisation, and offline behaviour; the interface document expresses those requirements on screen. Do not change data scope, scoring conditions, or actual capability claims to accommodate a visual component.
-
-Use editorial typography, sage green, system fonts, fine dividers, and open lists. Growth illustrations appear only on the introduction's Today preview and Today. Learning and checks centre on materials, responses, and feedback. Detailed integration of source projects and third-party components remains in Sections 20 and 21; using a separate UI document does not reduce implementation scope.
+The [interface specification](Interface_Design.md) owns page layouts, colours, typography, component states, motion and accessibility. Preserve this plan's data scope, scoring conditions and evidence boundaries when implementing those controls.
 
 ### 9.2 Navigation and Routes
 
@@ -695,23 +685,19 @@ The introduction's Today preview and Today use centred compositions. Control the
 
 ### 9.5 Typography, Themes, and Responsive Behaviour
 
-Use system sans-serif fonts for the interface. English materials may use a selectable serif face, initially around 19px/32px on desktop and 18px/30px on phones, with user-adjustable size. Mark interface Chinese and English materials with their respective languages. Do not depend on remotely loaded fonts; follow the interface document for font stacks and themes.
+Use [the interface typography, layout and palette rules](Interface_Design.md#c-design-parameters). The interface uses system fonts and marks English materials separately from localized controls. Platform and browser enlargement, language direction, fixed navigation clearance and reduced-motion preferences apply across the site.
 
-The main content maximum is 1120px. Enable two learning columns from a 1200px viewport when usable width permits. At 1440px: material 640 + gap 48 + questions 432 = 1120. Narrow reading uses the shared material workspace and its peek/expand answer sheet; listening retains its shared player and question layout. Keep top navigation and the existing mobile bottom navigation viewport-fixed, including short screens and input focus. Reserve their measured heights and keep optional learning panels scrollable; do not shrink 44px touch targets.
-
-Settings offers **33 palettes**: independent **Default** (stable ID `basic`) plus 32 alternatives including original **Fern**. Each supports light/dark; System/Light/Dark is an independent preference. Choose Default to restore the default, without a separate reset button. Restore preferences before paint across the site, Introduction, consent and installed offline use. Keep the logo/Today fern in their original mode-specific brand colors. The interface specification owns swatches, ordering, state tokens and neutral dark surfaces.
-
-All palettes/modes retain state text, shapes, and explicit focus. Treat identifying control borders differently from decorative rules. A contrast result on one background is not a whole-page accessibility pass. Reduced motion respects system and user choices.
+Settings saves palette and display mode independently. The selected appearance restores before visible content, including direct and offline Introduction visits and consent pages. Brand colours follow the display mode and remain independent of palette selection.
 
 ### 9.6 Logo
 
-Use `public/icon.svg` as the sole logo source, directly or as a CSS mask in the original mode-specific brand accent (`#536F5B` light / `#A8BBA3` dark), independent of the selected palette. Keep its complete outline and square proportions. The required 192px and 512px PNG installation icons derive from this same version. Do not restore handwritten wordmarks, signatures, alternate logo designs or editable masters. See [brand assets](docs/brand-assets.md). The growth illustration remains separate from the formal logo.
+The [brand asset specification](docs/brand-assets.md) owns the sole source symbol, proportional display, mode-specific accent and size-specific derivatives. The growth illustration is a separate graphic.
 
 ### 9.7 States and Validation
 
 Save all responses before showing feedback. Initial rendering must not wait for GitHub, MCP, or the online dictionary. Distinguish offline status, unconfigured remote features, save failures, read failures, and missing content. Temporary defaults after settings-read failure must not automatically overwrite the profile.
 
-Deliver all fourteen interface languages together and identify unknown results as unknown. Implement repository setup, disconnecting sync, disconnecting GitHub, and revoking MCP separately under Sections 12–15; do not collapse them through one ambiguous “Disconnect” label. Settings retains only Disconnect GitHub identity (maintainer update, 2026-10-25), with its explicit all-device/provider confirmation; the separate server session-logout endpoint remains available.
+Deliver all fourteen interface languages together and identify unknown results as unknown. Implement repository setup, disconnecting sync, disconnecting GitHub, and revoking MCP separately under Sections 12–15; do not collapse them through one ambiguous “Disconnect” label. Section 12.5 defines identity and web-session scope.
 
 Design coverage includes current routes and training/record/reference/settings surfaces, widths from 320 to 1440, short 640px-high screens, 200% text enlargement, 400% page zoom, keyboard/screen reader, both themes, real media, offline use, and failure states. Select checks for the changed behaviour using `AGENT_WORKFLOW.md`; the maintainer's device/accessibility and mainland-network acceptance is complete, not a recurring standalone gate. The final section of `Interface_Design.md` contains visual checks; unperformed tests must not be reported as passed.
 
@@ -723,7 +709,7 @@ Design coverage includes current routes and training/record/reference/settings s
 
 | Part | Implementation |
 |---|---|
-| Frontend | React, TypeScript, Vite; client-side rendering, no second marketing-site project |
+| Frontend | React, TypeScript and Vite, with public-page prerendering in the same app |
 | Page routing | Clean paths with narrow known-route HTML fallback; production root `/` |
 | Local structured data | IndexedDB through Dexie |
 | Offline app and public media | Service Worker and Cache Storage using an established Workbox/PWA integration |
@@ -830,7 +816,7 @@ One runtime validation library, such as Zod, is enough. API requests, imported f
 
 | Request | Handler | Normal response/failure behaviour |
 |---|---|---|
-| `/`, build resources, `/icon.svg`, `/icon-192.png`, `/icon-512.png`, `/content/*` | Static Assets | Public resources; missing files return 404, not apparent download success |
+| Root HTML, build assets, icon files and public content such as `/corpus/*`, `/packs/*` and `/source-packs/*` | Static Assets | Public resources. Missing files return 404 |
 | `/api/session` | Worker | Current session summary; signed-out is a normal state, not automatic user creation |
 | `/api/auth/*` | Worker | Sign-in callback, installation return, sign-out, webhook; never homepage fallback |
 | `/api/sync/*` | Worker | Authenticated JSON; explicit 4xx/5xx errors, not HTML 200 |
@@ -865,9 +851,11 @@ On IndexedDB save failure, explicitly show “Could not save”, retain current 
 
 When multiple tabs open the same profile, use browser locking; if unavailable, provide equivalent protection with a lease inside an IndexedDB transaction. A session has one editor at a time. Deduplicate repeated clicks by the same submission ID.
 
-### 11.2 Suggested Local Tables
+<a id="112-suggested-local-tables"></a>
 
-`settings`, `sessions`, `attempts`, `targets`, `exposures`, `favorites`, `packs`, `files`, `outbox`, `receivedBatches`, `drafts`. Use `memories` for saved dictionary meanings and existing event storage for save/remove operations.
+### 11.2 Local storage and profile scope
+
+[The Dexie schema](src/data/db.ts) owns table and index names. It stores profiles and settings, sessions and attempts, material exposure, dictionary memories, feedback notes, community package state and optional sync records. Public media files use Cache Storage. Goal recommendations are derived from retained learning evidence.
 
 Isolate data by local profile. Switching accounts switches profiles; do not “merge” by changing every record's ownership. Binding a temporary guest profile to an account requires explicit confirmation.
 
@@ -981,7 +969,7 @@ Signing out removes the current web-session cookie. “Disconnect sync” remove
 
 Verify raw-request-body signatures on GitHub authorisation/installation revocation webhooks. Process them idempotently and disable associated credentials. If a webhook is missing or delayed, API 401/403 responses must still stop the use of invalid authorisation.
 
-Settings exposes Disconnect GitHub identity without a separate website-session sign-out action (maintainer update, 2026-10-25). The server session-logout endpoint remains separate. Neither identity disconnection nor session logout deletes the local profile; local backup and profile deletion retain their own controls and confirmation.
+Settings exposes **Disconnect GitHub identity** with a confirmation covering all related sessions and provider access. The current-session logout remains a separate server endpoint. Neither identity disconnection nor session logout deletes the local profile; local backup and profile deletion retain their own controls and confirmation.
 
 ### 12.6 When GitHub Is Unreachable
 
@@ -1022,7 +1010,7 @@ records/
 
 A batch contains at most 500 events and no more than 250 KiB decoded. Each event has an ID, logical order, type, and constrained payload. Types cover task completion, exposure, bookmark changes, preferences/settings, completion-time corrections, query history and deletion markers. Query events preserve the existing kind, normalized term and original lookup time; the current view retains the latest100 distinct kind/term pairs. New bookmark events contain only a stable sense ID and save/remove state, excluding private definitions. Historical review and installation events remain strictly validated and byte-preserved for sync/backup integrity; the retired review interface and calculations stay removed.
 
-After explicit account/profile association and private-repository configuration, enable automatic bidirectional sync by default, preserving explicit scoped opt-out. Debounce local changes for2seconds with a10second maximum wait; coordinate foreground rounds across tabs, with a15second minimum automatic request gap and a2minute remote poll. Check on startup, sign-in, online recovery and foreground return; keep one Sync now/retry action. Read and merge every remote page before upload, then recheck remote state after writes. A bounded partial round remains pending and resumes from its persisted cursor; only a fully read/applied/drained round updates the success time. Offline events survive reload. Use finite backoff and respect rate limits; closed pages do not promise background execution.
+After explicit account/profile association and private-repository configuration, enable automatic bidirectional sync by default, with a scoped opt-out. Debounce local changes for 2 seconds with a 10-second maximum wait. Coordinate foreground rounds across tabs with a 15-second minimum automatic request gap and a 2-minute remote poll. Check on startup, sign-in, online recovery and foreground return; keep one Sync now/retry action. Read and merge every remote page before upload, then recheck remote state after writes. A bounded partial round remains pending and resumes from its persisted cursor; only a fully read/applied/drained round updates the success time. Offline events survive reload. Use finite backoff and respect rate limits; closed pages do not promise background execution.
 
 ### 13.3 Upload Flow
 
@@ -1165,7 +1153,6 @@ Actually implement handshake, `tools/list`, calls, and required HTTP methods. Sh
 After selecting “Make available to a connected assistant”, the user explicitly chooses content and destination client. Store a small temporary server-side snapshot:
 
 - Default lifetime 24 hours; check expiry on every read.
-- Maintainer acceptance update (2026-10-25): verify expiry using one explicitly approved five-minute synthetic share while its connection remains valid, then verify normal revocation and old-bearer rejection. A full24-hour observation is not a release gate; the normal24-hour product lifetime remains unchanged.
 - Maximum 32 KiB each and 20 active snapshots per user.
 - Store in a temporary D1 sharing table, not Git commit history.
 - Bind to account, profile, and approved client; knowing its ID does not grant access.
@@ -1224,7 +1211,7 @@ If remote client metadata is fetched, restrict HTTPS, response length, redirects
 
 ### 15.5 Test Sequence
 
-For an integration acceptance run, test the six tools locally with synthetic snapshots, then real GitHub identity sign-in/authorisation, and finally actual available ChatGPT and Claude clients. Preserve the completed launch evidence; routine changes use the applicable regressions in `AGENT_WORKFLOW.md`.
+For relevant integration changes, test the affected tools and permissions locally with synthetic snapshots. The approved expiry regression uses a five-minute synthetic share with its connection valid before and after expiry, checks the empty list and `SHARE_NOT_FOUND`, then checks revocation and rejection of the old bearer. The normal lifetime remains 24 hours. The [release runbook](docs/release-runbook.md#acceptance-boundaries) records real GitHub identity and client acceptance separately.
 
 A health page, installed SDK, `/mcp` string, anonymous private-data access, or success only in a mock client does not constitute completion.
 
@@ -1308,11 +1295,7 @@ Unknown API/script/ZIP/MCP paths cannot return homepage HTML 200. Worker-generat
 
 ### 17.3 Local Verification, Cloudflare Release and GitHub Synchronization
 
-Maintainer update (2026-11-01): routine updates run applicable tests locally, deploy the exact verified build directly to the existing Cloudflare Worker, accept production, then synchronize the same source to GitHub without running GitHub CI. Use the detailed budget and guarded sequence in [AGENT_WORKFLOW.md](AGENT_WORKFLOW.md#local-first-release-and-github-synchronization). Reuse identical-source evidence and build once; do not repeat complete suites for unchanged small changes.
-
-Keep source/build hashes, resource/HTML/header/404 verification before and after promotion, concurrency/ownership checks, old-client/local-data recovery and verified backups. Production-resource, credential, domain, incompatible-data or destructive changes still require their own precise scope. Source synchronization uses a forward commit and `[skip ci]`. Retain main protection; a bounded temporary required-check exception and exact restoration are authorized as part of a routine release, without administrator bypass, force-push or a fabricated CI result.
-
-The maintainer explicitly approved long-term disabling of Checks and Deploy on GitHub (2026-11-01). Keep `checks.yml` and `deploy.yml` intact as optional tooling, but do not re-enable, dispatch or rerun them without a later explicit maintainer instruction. Preserve least-privilege permissions, protected secrets, fork isolation and pinned third-party Actions. They do not form an automatic second deployment path competing with the accepted Cloudflare release.[19][28]
+Routine publication uses applicable local checks, direct deployment and production acceptance, then an identical-source GitHub fast-forward. [AGENTS.md](AGENTS.md#verification-preview-and-delivery) owns authorization and the bounded branch-protection exception. The [release runbook](docs/release-runbook.md) owns exact source/build proof, staging, recovery, branch restoration and verification. Checks and Deploy remain disabled on GitHub unless explicitly reauthorized.[19][28]
 
 Content production uses reviewed inputs, not full-site rescraping on every deployment. Without demonstrated repetitive work, do not add a separate content backend or multiple workflow systems. User sync jobs, persistent MCP services and per-question generation remain outside release validation.
 
@@ -1344,7 +1327,7 @@ Before deployment, inspect existing DNS, email MX/TXT records, certificates, and
 | Optional Actions credentials | Scoped `CLOUDFLARE_API_TOKEN`, account identifier; no token committed or placed in VITE parameters; not required for the routine local-login release path |
 | MCP | Production `/mcp`, actual discovery endpoints, and authorisation callbacks reachable without HTML challenges |
 | R2 | Public-content bucket/binding only if actually adopted; not mandatory at first deployment |
-| Test identities | At least two users, two device types, and their dedicated private test repositories; no genuine learner private data |
+| Test identities | Use authorized test identities and dedicated private repositories for real provider acceptance. Preserve the recorded two-device scope in the [release runbook](docs/release-runbook.md#acceptance-boundaries) |
 | Sources/licences | Distribution permissions and attribution obtained; code licence text confirmed by maintainer |
 
 Ordinary users choose local learning or follow GitHub sign-in guidance. The maintainer performs console setup once. Codex must not request secrets in chat; explain console/CLI entry locations without echoing values.
@@ -1356,7 +1339,7 @@ Ordinary users choose local learning or follow GitHub sign-in guidance. The main
 | Essential first-screen JS/CSS | Aim for ≤1 MiB compressed; initial public resources for a complete learning flow approximately 2–3 MiB, audio on demand |
 | Demonstration task | One short material and small audio; do not fetch all six levels automatically |
 | Basic offline collection | Approximately 20–40 MiB across independent small packages |
-| Individual Static Assets file | Project budget ≤20 MiB; current platform hard limit 25 MiB [21] |
+| Individual Static Assets file | Release ZIP budget ≤20 MiB. See Section 8.6 for the static-asset validator [21] |
 | Extension package | Prefer 5–20 MiB; consider R2 only if a larger file is necessary; installation remains optional |
 | Local scoring | Reference target around 100 ms on an ordinary phone; measure before optimising |
 | Sync | Batch at task completion/in foreground, not per keystroke |
@@ -1451,7 +1434,7 @@ Delivery procedure, commands, backup and preview are consolidated in [AGENT_WORK
 
 **Integration tests** cover IndexedDB transactions, package staging/recovery, audio access, server identity, idempotent batch writes, and MCP ownership.
 
-**Browser tests** cover the pre-login learning cycle, offline operation, reopening, updates, languages, narrow screens, focus, and files. Playwright WebKit does not replace actual iPhone audio/installation testing.
+**Browser tests** cover the pre-login learning cycle, offline operation, reopening, updates, languages, narrow screens, focus and files. Report browser and physical-device evidence within their respective scopes.
 
 **Real external tests** cover GitHub authorisation/writes, multiple accounts, revocation, actual-browser sync, and available ChatGPT/Claude clients. Report test-double and real-service results separately.
 
@@ -1469,7 +1452,7 @@ One frontend, one main plan, one shared type system, one production Worker with 
 
 ### 19.5 Mainland-China Ordinary-Network Acceptance
 
-First-launch acceptance is closed by the maintainer's 2026-10-21 report of successful actual use. The following sampling guide is optional for diagnosing concrete access problems; it is not a remaining release gate or a requirement to collect missing carrier/region/time combinations.
+Section 1.5 records the maintainer's first-launch acceptance. Use the sampling guide below when diagnosing a concrete access problem.
 
 When sampling is useful for a reported defect, record actual network, device, build, actions, timing and failures. Do not invent coverage or present a successful sample as long-term nationwide availability; remote debugging, CI and cloud probes retain their actual scope.
 
@@ -1487,7 +1470,7 @@ When sampling is useful for a reported defect, record actual network, device, bu
 
 An initial experience target may be an actionable homepage within about 8 seconds for most representative normal-network samples, and short audio playable after an explicit wait. This is tunable, not a nationwide promise. Investigate, lighten resources, or adjust downloads when exceeded; do not simply delete failed samples.
 
-When external resources, deployment, or audio distribution change, run relevant cold-start, listening and offline regressions. A new carrier matrix or physical-device sign-off is not required for first launch. Record actual test conditions and results, excluding full public IPs or unrelated identity data.
+When external resources, deployment or audio distribution change, run relevant cold-start, listening and offline regressions. Record actual conditions and results, excluding full public IPs and unrelated identity data.
 
 ### 19.6 Handling Acceptance Failure
 
@@ -1553,7 +1536,7 @@ Selection considers traceable authors/institutions, methods papers/documentation
 
 ### 20.3 Licensing and Reuse Boundaries
 
-Lingfern-owned code/documentation follows a permissive attribution-based reuse intention: reuse must mention Lingfern and link to the original project. Apache-2.0 is suggested for code and CC BY 4.0 for documents/original non-code content. Third-party rights and obligations remain governed by their own licences; project notices cannot override them. Preserve copyrights, licences, and required NOTICE content for MIT/BSD/Apache components. Check data, recordings, model weights, and item banks separately.[68–70]
+[The licensing policy](LICENSING.md) owns first-party terms and attribution. Preserve each third-party copyright, licence and required NOTICE. Check data, recordings, model weights and item banks separately.[68–70]
 
 Use this conservative integration boundary for GPL tools:
 
@@ -1822,7 +1805,7 @@ Prefer general infrastructure capabilities, not another learning platform. “Ad
 | [Workbox](https://github.com/GoogleChrome/workbox) | Precise precaching/offline resources | MIT | Required subpackages only; no caching private APIs site-wide [60] |
 | [fflate](https://github.com/101arrowz/fflate) | ZIP compression/streaming extraction | MIT | Packages/backup; project validates paths, sizes, types separately [61] |
 | [MiniSearch](https://github.com/lucaong/minisearch) | Local full-text search | MIT | Course/dictionary search when needed [62] |
-| [Open English WordNet](https://github.com/globalwordnet/english-wordnet) | Definitions, parts of speech, examples, lexical relationships | Data CC BY 4.0; retain inherited notices | Dictionary-data candidate; author beginner definitions separately, omit large proper-name extensions [54] |
+| [Open English WordNet](https://github.com/globalwordnet/english-wordnet) | Definitions, parts of speech, examples, lexical relationships | Data CC BY 4.0 and inherited notices | Installed dictionary data. Course definitions have separate provenance [54] |
 | [spaCy](https://github.com/explosion/spaCy) | Sentence, lemma, POS, text-feature preprocessing | Code MIT; models checked separately | Build/editor computer as content grows, not browser [55] |
 | [Mozilla Readability](https://github.com/mozilla/readability) | Main-text extraction from lawfully obtained HTML | Apache-2.0 | Optional local production, not copyright permission [56] |
 | [DOMPurify](https://github.com/cure53/DOMPurify) | Sanitise necessary rich text | Apache-2.0 or MPL-2.0; record Apache route | Only when rendering HTML; unnecessary for plain text [57] |
@@ -1837,42 +1820,19 @@ Continue React, TypeScript, Vite, Vitest, Playwright, and other foundations unde
 
 ### 21.2 Dictionary Bookmarks
 
-Maintainer update (2026-10-24): save/remove dictionary meanings only, using stable sense IDs. The filled/outline star sits left of the definition. Cancelled rows remain visible until refresh or reopening and can be saved again. There is no word-sense review, rating, scheduler, due date or vocabulary-driven practice routing. Keep bookmark operations transactional and sync only IDs/save state, without private definitions. Backup preserves term, definition and saved time. Retired review tables and old backup formats need no restoration. Valid historical sync-event shapes remain only for wire/hash integrity under Section13; they do not restore review behaviour. Goal-level recommendations in Section 6 remain separate and unchanged.
+Save or remove each dictionary meaning by stable sense ID. Keep operations transactional. Sync sends the ID and saved state, while backups retain the term, definition and saved time. Preserve retired event shapes only where existing batch hashes require them (Section 13). The [saved-items interface](Interface_Design.md#8-library) defines the star and visible removal state. Goal-level recommendations use the evidence in Section 6.
 
 ### 21.3 Dexie: Local Transactions and Recoverable Data
 
 Use `dexie` for Section 11's tables/indexes. Finish network calls, extraction, hashing, and unrelated asynchronous work outside transactions, then atomically write responses, learning state, and pending events in a short transaction. Waiting for networking must not invalidate a transaction.[58]
 
-```ts
-// Transaction-boundary example only; define db table types/fields once in src/shared.
-await db.transaction('rw', db.attempts, db.outbox, async () => {
-  await db.attempts.add(attempt);
-  if (syncEvent !== undefined) await db.outbox.add(syncEvent);
-});
-// Show "Saved" only here; trigger remote sync separately.
-```
+See [answer submission](src/data/practice.ts) and [the database schema](src/data/db.ts) for the implemented transaction boundaries.
 
 Migrate schemas through Dexie's database-upgrade mechanism, not deletion/recreation for field changes. Test transaction failure, quota exhaustion, refused persistence, and tab contention. Dexie does not resolve GitHub sync conflicts automatically. Do not also add Dexie Cloud, another account system, or multiple sync plugins.
 
 ### 21.4 vite-plugin-pwa and Workbox: Controlled Offline Behaviour
 
-Use `injectManifest` for explicit caching rules and prompted updates. Precache the shell, public code, and logo; courses/audio are installed by user action. Do not precache the full A1–C2 audio library.[59][60][76]
-
-```ts
-// Plugin fragment inside vite.config.ts; retain existing Vite/React configuration.
-VitePWA({
-  strategies: 'injectManifest',
-  srcDir: 'src',
-  filename: 'sw.ts',
-  registerType: 'prompt',
-  injectManifest: {
-    globPatterns: ['**/*.{js,css,html,svg,ico,webmanifest}'],
-    globIgnores: ['content/**', 'downloads/**']
-  }
-});
-```
-
-`src/sw.ts` uses `precacheAndRoute(self.__WB_MANIFEST)` for an explicit manifest. File-extension filters do not replace review of its final contents. Do not cache `/api`, `/oauth`, `/mcp`, discovery responses with private state, or credentialled data. Never apply CacheFirst to every same-origin GET.
+[The Vite configuration](vite.config.ts) uses `injectManifest` with prompted updates. [The Service Worker](src/sw.ts) installs the explicit manifest in bounded parallel batches using Workbox's precache keys and checks. The shell, public code and selected first-use assets are precached. Wider courses and audio install separately. Review the emitted manifest for public files only. Leave API, OAuth, MCP, discovery and credentialled responses out of the cache.[59][60][76]
 
 Do not send update-activation messages while learning/check sessions are active. Prompt only after local saving and no active checks in any tab. Reopening may load a new program, so retain installed materials and rule identifiers needed by historical sessions. Cleanup removes only unreferenced public assets, not learning tables.
 
@@ -1896,7 +1856,7 @@ Section 8's complete security policy still applies. Installing a ZIP library doe
 
 ### 21.6 MiniSearch: Local Course and Dictionary Search
 
-Use `minisearch` for a small index of installed content. Index titles, public summaries, topics, goals, and definitions only—not hidden check answers or private responses sent to a search service.[62]
+Consider MiniSearch if installed content needs a full-text index. Index titles, public summaries, topics, goals, and definitions only—not hidden check answers or private responses sent to a search service.[62]
 
 ```ts
 import MiniSearch from 'minisearch';
@@ -2063,7 +2023,7 @@ A project's UI, sample items, images, audio, models, and dictionary are not auto
 
 ### 21.15 Installation and Acceptance Order
 
-**Web foundation:** adopt Dexie, Zod, PWA/Workbox, fflate according to existing needs; MiniSearch when needed. Bundle dependencies from the site and first pass offline listening/reading and import-security checks.
+**Web foundation:** maintain Dexie, Zod, PWA/Workbox and fflate. Add MiniSearch only for a documented need. Bundle runtime dependencies from the site and retain offline and import-security checks.
 
 **Bookmarks:** sense save/remove, private backup and deduplicated sync; keep goal recommendations separate.
 

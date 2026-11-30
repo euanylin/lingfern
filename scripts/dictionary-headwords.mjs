@@ -27,9 +27,7 @@ const terms = new Set([...buckets.flatMap(bucket => Object.keys(bucket)), ...Obj
 const content = JSON.stringify([...terms].sort()) + '\n';
 const output = new URL('headwords.json', dictionary);
 
-// A compact POS index per headword lets the syntax-tree parser read the installed dictionary
-// instead of guessing. Each four-bit field holds a capped sense count: noun, verb, adjective, adverb.
-// Sense counts are a rough lexical-frequency proxy, so "book" prefers its noun reading over its verb.
+// Four-bit sense counts estimate POS frequency in noun, verb, adjective, adverb order.
 const posBuckets = letters.map((letter, index) => {
   const entries = Object.entries(buckets[index]).map(([term, senses]) => {
     const counts = { noun: 0, verb: 0, adjective: 0, adverb: 0 };

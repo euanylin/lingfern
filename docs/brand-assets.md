@@ -1,9 +1,12 @@
 # Lingfern symbol
 
-The single source artwork is [public/icon.svg](../public/icon.svg): the green fern symbol used by the application, its authorisation pages and the project documentation.
+The [fern SVG](../public/icon.svg) is the single artwork source for the app, authorisation pages and documentation. The [brand policy](../BRAND.md) governs permission to use it.
 
-The application displays this same SVG as a CSS mask or inline SVG in the original brand accent (`#536F5B` in light mode and `#A8BBA3` in dark mode), independent of the selected palette. Its geometry stays unchanged in light and dark themes. The PNG files [icon-192.png](../public/icon-192.png) and [icon-512.png](../public/icon-512.png) are size-specific installation icons, not alternative logo designs. `public/apple-touch-icon.png` (180px) and `public/favicon.ico` (16/32/48px) are compatibility derivatives of the same icon.
+Use the SVG directly, inline or as a CSS mask. The app uses `#536F5B` in light mode and `#A8BBA3` in dark mode across all palettes. The complete outline and square proportions stay the same. Keep clear space around the symbol and give it an accessible name when it identifies Lingfern. A labelled link may treat the accompanying symbol as decorative.
 
-When authorised to use the artwork, preserve its complete outline and square proportions. Leave clear space around it. Do not stretch, crop, redraw or combine it with replacement lettering. Use a meaningful accessible label when the symbol conveys the project identity; decorative copies beside labelled links can be hidden from assistive technology.
+| Use | Artwork |
+|---|---|
+| Web app installation | [192px PNG](../public/icon-192.png) and [512px PNG](../public/icon-512.png) |
+| Browser compatibility | [180px Apple touch icon](../public/apple-touch-icon.png) and [16/32/48px favicon](../public/favicon.ico) |
 
-The artwork is covered by the separate [brand policy](../BRAND.md), rather than automatically by the software or documentation licence.
+Derive compatibility sizes from the complete SVG, without stretching, cropping, redrawing or adding lettering.

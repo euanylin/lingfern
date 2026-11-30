@@ -78,7 +78,7 @@ export default function MaterialWorkspace({ session, owner, locale, profileId, o
     const bounds = panel.getBoundingClientRect();
     const selectedAnswer = document.getElementById(`answer-${selected}-${selectedSlot}`) ?? document.getElementById(`prompt-${selected}`)?.closest('.workspace-question')?.querySelectorAll<HTMLElement>('.setting')[selectedSlot];
     const selectedBounds = selectedAnswer?.getBoundingClientRect();
-    // A clamped last-page jump can leave earlier slots visible above its target.
+    // A bottom-clamped jump can leave earlier slots visible.
     if (document.activeElement?.id === `prompt-${selected}` && selectedBounds && selectedBounds.top >= bounds.top && selectedBounds.bottom <= bounds.bottom) { setVisibleNumber(undefined); return; }
     let fallback: number | undefined;
     for (const item of visible) {
@@ -115,7 +115,7 @@ export default function MaterialWorkspace({ session, owner, locale, profileId, o
   useEffect(() => {
     const materialChanged = previousMaterial.current !== playbackMaterial.id; previousMaterial.current = playbackMaterial.id;
     const player = audio.current;
-    // Metadata may load before this effect; preserve the native duration.
+    // Preserve duration when metadata is already loaded.
     setAudioStarting(false); setPlaying(false); setElapsed(0); setDuration(player && Number.isFinite(player.duration) ? player.duration : 0); setAudioError(false);
     const frame = requestAnimationFrame(() => {
       if (materialChanged && !listening) scrollTo(0, positions.current.get(material.id) ?? 0);
@@ -147,7 +147,7 @@ export default function MaterialWorkspace({ session, owner, locale, profileId, o
       } else if (panel) {
         panel.scrollTop += anchor!.getBoundingClientRect().top - panel.getBoundingClientRect().top - 16;
       }
-      // Keep the navigation anchor visible until the sheet finishes expanding.
+      // Preserve the anchor through sheet expansion.
       if (panel?.closest('.question-panel')?.getAnimations().some(animation => animation.playState === 'running')) frame = requestAnimationFrame(focusQuestion);
       else focusRequest.current = undefined;
     };
@@ -168,7 +168,7 @@ export default function MaterialWorkspace({ session, owner, locale, profileId, o
   async function refresh() {
     const previous = live.current, selectedVersion = selection.current.version, request = ++refreshRevision.current;
     const current = await sessions.get(session.id);
-    // Do not replace a newer selection, submission or annotation with an older read.
+    // Discard reads superseded by edits or submissions.
     if (current && request === refreshRevision.current && previous === live.current && selectedVersion === selection.current.version) publishSession(current);
   }
   function persist(change: { questionId: string; answer?: Answer; skipped?: boolean }) {
@@ -271,7 +271,7 @@ export default function MaterialWorkspace({ session, owner, locale, profileId, o
     validationInvoker.current = invoker instanceof HTMLElement ? invoker : null;
     setBusy(true); setError('');
     retryDrafts();
-    // Keep the session claimed until the submission transaction settles.
+    // Hold the session lease through submission.
     pending.current = pending.current.then(async () => {
       try {
         if (unsaved.current.size) throw new Error('SAVE');

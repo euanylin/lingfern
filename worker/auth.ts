@@ -10,7 +10,7 @@ export interface AuthEnv {
   GITHUB_WEBHOOK_SECRET?: string;
   GITHUB_APP_SLUG?: string;
 }
-// Reject remote exchange when configuration is missing or invalid.
+type SessionEnv = Omit<AuthEnv, 'AUTH_DB'> & { AUTH_DB?: Pick<D1Database, 'prepare'> };
 export const syncEnabled = (env: AuthEnv) => env.SYNC_ENABLED === 'true' && Boolean(env.AUTH_DB && env.GITHUB_CLIENT_ID && env.GITHUB_CLIENT_SECRET && env.TOKEN_ENCRYPTION_KEY && env.GITHUB_WEBHOOK_SECRET);
 export type WebSession = { hash: string; csrf: string; id: number; login: string };
 export class ApiError extends Error {
@@ -35,18 +35,18 @@ function cookie(request: Request, name: string) {
   const values = (request.headers.get('Cookie') ?? '').split(';').map(part => part.trim()).filter(part => part.startsWith(`${name}=`));
   return values.length === 1 ? values[0].slice(name.length + 1) : '';
 }
-function origin(request: Request, env: AuthEnv) {
+function origin(request: Request, env: SessionEnv) {
   const actual = new URL(request.url).origin;
   if (actual === 'https://lingfern.com') return actual;
   if (env.LOCAL_AUTH === 'true' && actual === 'http://127.0.0.1:8787') return actual;
   throw new Error('ORIGIN');
 }
-export async function readSession(request: Request, env: AuthEnv): Promise<WebSession | null> {
+export async function readSession(request: Request, env: SessionEnv): Promise<WebSession | null> {
   const site = origin(request, env), credential = cookie(request, names(site.startsWith('http:')).session);
   const now = Math.floor(Date.now() / 1000);
   return /^[\w-]{43}$/.test(credential) && env.AUTH_DB ? env.AUTH_DB.prepare('SELECT sessions.hash,sessions.csrf,accounts.id,accounts.login FROM sessions JOIN accounts ON accounts.id=sessions.account_id WHERE sessions.hash=? AND sessions.expires_at>? AND sessions.absolute_expires_at>? AND accounts.revoked=0').bind(await digest(credential), now, now).first<WebSession>() : null;
 }
-export async function requireSession(request: Request, env: AuthEnv, write = false) {
+export async function requireSession(request: Request, env: SessionEnv, write = false) {
   let site: string;
   try { site = origin(request, env); } catch { throw new ApiError('ORIGIN', 403); }
   const actual = request.headers.get('Origin');
@@ -119,7 +119,7 @@ export async function githubToken(env: AuthEnv, accountId: number): Promise<stri
     if (!account || account.revoked) throw new Error('REAUTHORISE');
     if (account.refresh_lease) {
       if (account.refresh_until <= now) {
-        // Never reuse refresh tokens after a lost response; the provider may have consumed them.
+        // GitHub may already have consumed the refresh token.
         await revokeAccount(db, accountId, account.encrypted_tokens, account.refresh_lease);
         throw new Error('REAUTHORISE');
       }
@@ -185,7 +185,7 @@ export async function authRoute(request: Request, env: AuthEnv): Promise<Respons
       const state = url.searchParams.getAll('state'), code = url.searchParams.getAll('code');
       const browser = cookie(request, name.browser);
       if (state.length !== 1 || !/^[\w-]{43}$/.test(state[0]) || !/^[\w-]{43}$/.test(browser)) return privateJson({ error: 'AUTH_STATE' }, 400);
-      // Consume state atomically with DELETE RETURNING before exchanging the code.
+      // Consume state before exchanging the code.
       const record = await db.prepare('DELETE FROM auth_states WHERE hash=? AND browser_hash=? AND expires_at>? RETURNING verifier,return_path').bind(await digest(state[0]), await digest(browser), now).first<{ verifier: string; return_path: string }>();
       if (!record) return privateJson({ error: 'AUTH_STATE' }, 400);
       if (url.searchParams.has('error')) return redirect('/settings?auth=cancelled', [setCookie(name.browser, '', 0, local)]);
@@ -214,8 +214,7 @@ export async function authRoute(request: Request, env: AuthEnv): Promise<Respons
         if ((error instanceof GithubError && error.status === 401) || (error instanceof Error && error.message === 'REAUTHORISE')) return privateJson({ account: null, syncAvailable: false });
         throw error;
       }
-      // Renew only the verified generation; recheck logout, expiry, and rotation after reading the binding.
-
+      // Recheck the session and token generation before returning bindings.
       const verifiedAt = Math.floor(Date.now() / 1000);
       const renewed = await db.prepare('UPDATE sessions SET expires_at=MIN(?,absolute_expires_at) WHERE hash=? AND account_id=? AND csrf=? AND expires_at>? AND absolute_expires_at>? AND EXISTS(SELECT 1 FROM accounts WHERE id=? AND revoked=0 AND encrypted_tokens=?) RETURNING hash').bind(verifiedAt + 7 * 86400, session.hash, session.id, session.csrf, verifiedAt, verifiedAt, session.id, checkedTokens).first();
       if (!renewed) return privateJson({ account: null, syncAvailable: false });

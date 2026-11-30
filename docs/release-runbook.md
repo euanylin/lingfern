@@ -1,10 +1,10 @@
 # Release and recovery
 
-This is the operational release procedure and acceptance reference. [Development](development.md) covers local commands; the [handoff](../DEVELOPMENT_HANDOFF.md) owns the latest deployed and unpublished state, and [Issues](../Issues.md) owns unresolved defects. Historical approvals and version IDs are evidence, not reusable command arguments.
+Use this runbook for authorized publication and recovery. [Development](development.md) covers local commands. The [handoff](../DEVELOPMENT_HANDOFF.md) records deployed and unpublished work, and [Issues](../Issues.md) records unresolved defects. Read dated approvals and version IDs within their recorded scope.
 
 ## Acceptance boundaries
 
-The maintainer approved the first public launch of 0.1.146 on 2026-10-26. Routine updates do not restart completed launch setup, unchanged-source rights review, the 72-cell teaching audit or native-speaker proofreading.
+The maintainer approved the first public launch of 0.1.146 on 2026-10-26. Reuse verified launch, unchanged-source and teaching evidence within its scope. Native-speaker proofreading is not an acceptance condition.
 
 | Accepted scope | Evidence and limits |
 |---|---|
@@ -16,11 +16,13 @@ The maintainer approved the first public launch of 0.1.146 on 2026-10-26. Routin
 
 Earlier failed/interrupted natural 24-hour observations remain historical attempts, not pending acceptance. Natural long website-session expiry, key-loss/off-site disaster recovery and nationwide network performance were not established by the narrower accepted tests. Investigate concrete new defects without relabeling those limits as passed.
 
-For each update, use [AGENT_WORKFLOW](../AGENT_WORKFLOW.md) to select checks for changed behavior. Preserve transaction/import failure, conflict/deletion/replay, account isolation, expiry/revocation and offline-update recovery checks where those paths change. Local synthetic tests do not establish new real-provider acceptance. Documentation-only work needs content/link review, without app suites or CI; publication follows the source, resource and recovery guards below.
+Select checks for changed behavior in the [workflow](../AGENT_WORKFLOW.md#routine-update-budget). Preserve transaction and import failure, conflict, deletion and replay, account isolation, expiry and revocation, and offline update recovery checks where applicable. Treat synthetic and real-provider results as distinct evidence.
 
 ## Authorization and order
 
-The maintainer's 2026-11-01 policy is **applicable local tests → direct Cloudflare deployment and acceptance → identical-source GitHub synchronization without GitHub CI**. An ordinary publication request authorizes this sequence and the bounded main-check exception below. Local-only work stops before publication; documentation-only source updates need no website build or deployment.
+An ordinary website publication request authorizes the maintainer's 2026-11-01 sequence: **applicable local tests → direct Cloudflare deployment and acceptance → identical-source GitHub synchronization without GitHub CI**. It includes the bounded main-check exception below. Local-only work stops before publication.
+
+For documentation-only work outside the website build and served assets, use the [local review workflow](../AGENT_WORKFLOW.md#routine-update-budget). A standalone source publication needs its own authorized scope. The main-check exception below is limited to the verified website release sequence.
 
 Checks and Deploy are disabled long-term on GitHub. Keep their files, pinned Actions, protected secrets, fork isolation and verification guards. Do not enable, dispatch or rerun them without a later explicit maintainer instruction. Use `[skip ci]` as an additional commit guard; never fabricate a successful check.
 
@@ -29,10 +31,10 @@ Resource/account/domain changes, new incompatible migrations, secret rotation, p
 ## 1. Prepare the exact source
 
 1. Inspect the live checkout, current remote head/protection and Cloudflare state. Preserve uncommitted work and all Git history; do not use reset, clean or force-push. A predominantly untracked workspace is not disposable.
-2. Finish the applicable checks in [AGENT_WORKFLOW](../AGENT_WORKFLOW.md#routine-update-budget--maintainer-update2026-10-26) on stable source. Reuse unchanged evidence within its exact scope. Expand only for changed behavior, failures or unresolved risks.
+2. Finish the applicable [local checks](../AGENT_WORKFLOW.md#routine-update-budget) on stable source.
 3. Review the current export boundary in `scripts/release-files.mjs`. `npm run release:files -- --check` checks allowed source without making a copy. If publication needs an export, pass a new absolute destination. Do not use an old frozen allowlist as today's source inventory.
 4. Record source hashes, Node/lockfile versions, configuration and migration hashes, resource catalogue, build flags and every released file's size/SHA. Exclude private originals/evidence, credentials, real profiles, browser data, backups, dependencies and diagnostic output. Keep third-party notices and precise source holds; unchanged sources do not need a blanket new rights audit.
-5. Build once when the source settles; check public output and run `npm run deploy:check`. The dry run does not upload and does not establish provider/production acceptance. Follow the normal project recovery procedure unless the maintainer explicitly overrides backups for this task.
+5. For a website release, build once, check public output and run `npm run deploy:check`. The dry run establishes bundling readiness only. Follow the [project backup procedure](project-backups.md) before edits and delivery.
 
 ## 2. Preserve production configuration
 
@@ -58,7 +60,7 @@ On failure, the shared pipeline may restore only its own uniquely marked staged/
 
 ## 4. Synchronize GitHub without CI
 
-After production acceptance, synchronize the identical reviewed source in one forward commit marked `[skip ci]`. Use one batched transfer and one complete remote-tree comparison, rather than per-file API writes. Inspect unexpected workflow-state changes; do not silently reconfigure another operator's settings.
+After production acceptance, synchronize the identical reviewed source in one forward commit marked `[skip ci]`. Use one batched transfer and one complete remote-tree comparison. Inspect unexpected workflow-state changes before continuing.
 
 If the retained required `checks` context blocks main, standing approval covers only this bounded exception:
 
@@ -69,7 +71,7 @@ If the retained required `checks` context blocks main, standing approval covers 
 
 Do not create a redundant PR or synthetic success status. Confirm zero Actions runs for the source SHA with one bounded read. Clean only explicitly authorized task-owned completed branches with expected-SHA checks. A GitHub synchronization failure after healthy Cloudflare acceptance is a source-sync task, not a reason to redeploy or roll back the site.
 
-Retain the source/build proof, actual Cloudflare version/deployment/resource acceptance, GitHub commit, protection-restoration result and applicable recovery information. Report actual untested boundaries. Keep the local 8787 preview after website edits and verify rendered 今日 and the exact `/sw.js`.
+Retain the source/build proof, Cloudflare version and deployment, resource acceptance, GitHub commit, protection restoration and applicable recovery information. Report the actual verification boundary and apply the local preview check in [AGENTS.md](../AGENTS.md) after website edits.
 
 ## Recovery boundaries
 
@@ -82,4 +84,4 @@ Retain the source/build proof, actual Cloudflare version/deployment/resource acc
 | Browser/profile failure | Export retained data; validate and import into a new profile | Original profile unchanged; answers/snapshots and strict-device constraints preserved |
 | Remote outage/quota | Keep pending batch IDs and bounded retry state | Installed learning, local saving and export continue |
 
-Project backup/restore commands and exclusions are owned by [project backup guide](project-backups.md). Restore only an existing verified point into a nonexistent isolated destination; do not overwrite the workspace or browser. Project snapshots exclude credentials, private evidence, IndexedDB and production services. No release process can guarantee that a provider will never review an account.
+Use the [project backup guide](project-backups.md) for local source restoration, exclusions and retention.

@@ -8,7 +8,7 @@ import { sharingLimit, type SharingEnv } from './sharing';
 import { publicTeachingCatalogue } from './catalogue';
 
 export type OAuthEnv = SharingEnv & { OAUTH_KV?: KVNamespace; OAUTH_PROVIDER?: OAuthHelpers };
-// Permit only the exact presentation bootstrap on otherwise script-free consent pages.
+// Pin the only script allowed on consent pages.
 const appearanceIntegrity = 'sha256-n/fT1xACnhVP3Ufy0Gyk9lpBtvS1yEqlPAR64MmbYNA=';
 const scopes = ['mcp:read', 'contexts:read', 'materials:read', 'offline_access'];
 const site = (env: OAuthEnv) => env.LOCAL_AUTH === 'true' ? 'http://127.0.0.1:8787' : 'https://lingfern.com';
@@ -23,8 +23,9 @@ function language(request: Request) {
 }
 function html(request: Request, content: string, headers = new Headers(), redirectUri?: string) {
   headers.set('Content-Type', 'text/html; charset=utf-8'); headers.set('Cache-Control', 'private, no-store');
-  // Allow form-action redirects as well as consent form targets.
-  headers.set('Content-Security-Policy', `default-src 'none'; script-src '${appearanceIntegrity}'; style-src 'self'; img-src 'self'; form-action 'self'${redirectUri ? ` ${(new URL(redirectUri).origin === 'null' ? new URL(redirectUri).protocol : new URL(redirectUri).origin)}` : ''}; base-uri 'none'; frame-ancestors 'none'`);
+  const target = redirectUri ? new URL(redirectUri) : undefined;
+  const redirect = target ? ` ${target.origin === 'null' ? target.protocol : target.origin}` : '';
+  headers.set('Content-Security-Policy', `default-src 'none'; script-src '${appearanceIntegrity}'; style-src 'self'; img-src 'self'; form-action 'self'${redirect}; base-uri 'none'; frame-ancestors 'none'`);
   headers.set('X-Content-Type-Options', 'nosniff');
   return new Response(`<!doctype html><html lang="${language(request)}"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><script src="/appearance.js" integrity="${appearanceIntegrity}" crossorigin="anonymous"></script><link rel="stylesheet" href="/oauth-consent.css"><title>Lingfern</title><main><span class="logo" role="img" aria-label="Lingfern"></span>${content}</main></html>`, { headers });
 }
@@ -42,7 +43,7 @@ async function consent(request: Request, env: OAuthEnv) {
       if (!pending) throw new ApiError('MCP_LOGIN_EXPIRED', 400);
       validatedRequest = new Request(pending.authorize_url, { headers: request.headers });
     }
-    // Require explicit short-lived read consent when scopes are omitted.
+    // Default to short-lived context access.
     const authorizationUrl = new URL(validatedRequest.url);
     if (!authorizationUrl.searchParams.get('scope')?.trim()) {
       authorizationUrl.searchParams.set('scope', 'mcp:read contexts:read');
@@ -50,7 +51,7 @@ async function consent(request: Request, env: OAuthEnv) {
     }
     const auth = await oauth.parseAuthRequest(validatedRequest);
     if (!auth.scope.includes('mcp:read') || auth.scope.some(scope => !scopes.includes(scope))) throw new ApiError('MCP_SCOPE', 400);
-    const details = await oauth.describeConsent(auth), session = await readSession(request, { ...env, AUTH_DB: db as unknown as D1Database });
+    const details = await oauth.describeConsent(auth), session = await readSession(request, { ...env, AUTH_DB: db });
     const t = labels[language(request)];
     if (!session) {
       if (request.url.length > 8192) throw new ApiError('MCP_REQUEST_SIZE', 413);
@@ -74,7 +75,7 @@ async function consent(request: Request, env: OAuthEnv) {
   try { form = new URLSearchParams(new TextDecoder('utf-8', { fatal: true }).decode(bytes)); } catch { throw new ApiError('FORM', 400); }
   if (['handle', 'csrf', 'decision'].some(key => form.getAll(key).length !== 1) || [...form.keys()].some(key => !['handle', 'csrf', 'decision', 'scope'].includes(key))) throw new ApiError('FORM', 400);
   const headers = new Headers(request.headers); headers.set('X-CSRF-Token', form.get('csrf')!);
-  const session = await requireSession(new Request(request.url, { headers }), { ...env, AUTH_DB: db as unknown as D1Database }, true);
+  const session = await requireSession(new Request(request.url, { headers }), { ...env, AUTH_DB: db }, true);
   await sharingLimit(db, session.id);
   if (form.get('decision') === 'deny') {
     const denied = await oauth.denyConsent(request, form.get('handle')!);
@@ -87,7 +88,7 @@ async function consent(request: Request, env: OAuthEnv) {
   const client = await oauth.lookupClient(approved.request.clientId);
   if (!client) throw new ApiError('MCP_CLIENT', 400);
   const id = crypto.randomUUID();
-  // Client lookup may outlive the website session; fence expiry at the atomic write.
+  // Recheck the website session after client lookup.
   const inserted = await db.prepare('INSERT INTO mcp_connections(id,account_id,client_id,name,created_at,expires_at,contexts_read,materials_read) SELECT ?,?,?,?,unixepoch(),unixepoch()+?,?,? WHERE EXISTS(SELECT 1 FROM sessions JOIN accounts ON accounts.id=sessions.account_id WHERE sessions.hash=? AND accounts.id=? AND accounts.revoked=0 AND sessions.expires_at>unixepoch() AND sessions.absolute_expires_at>unixepoch()) AND (SELECT count(*) FROM mcp_connections WHERE account_id=? AND revoked=0 AND expires_at>unixepoch())<100 RETURNING id').bind(id, session.id, approved.request.clientId, (client.clientName?.trim() || client.clientId).slice(0, 120), scope.includes('offline_access') ? 30 * 86400 : 3600, Number(scope.includes('contexts:read')), Number(scope.includes('materials:read')), session.hash, session.id, session.id).first();
   if (!inserted) throw new ApiError('MCP_APPROVAL_CHANGED_OR_FULL', 409);
   try {
@@ -162,9 +163,9 @@ export async function oauthRoute(request: Request, env: OAuthEnv, ctx: Execution
     }
     const response = await provider.fetch(boundedRequest, env, ctx);
     const headers = new Headers(response.headers); headers.set('Cache-Control', 'private, no-store'); headers.set('X-Content-Type-Options', 'nosniff');
-    // Preserve same-origin Origin for native forms and omit external referrers.
+    // Keep native consent form origins without leaking referrers.
     headers.set('Referrer-Policy', headers.get('Content-Type')?.startsWith('text/html') ? 'same-origin' : 'no-referrer');
-    // Advertise useful read scopes; catalogue-only grants need just the protocol baseline.
+    // Advertise the default scopes for client discovery.
     const readScopes = 'mcp:read contexts:read';
     if (url.pathname === '/mcp' && response.status === 401) {
       const challenge = headers.get('WWW-Authenticate');

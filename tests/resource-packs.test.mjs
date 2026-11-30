@@ -25,6 +25,13 @@ test('resource updates delete verified superseded outputs and preserve failed up
     await assert.rejects(run('--check'));
     assert.deepEqual(await readFile(join(root, 'public/packs', oldName)), oldBytes);
     await assert.rejects(readdir(join(root, 'private/resource-pack-archive')));
+    const catalogueFile = join(root, 'content/resource-packs.json');
+    const oldCatalogue = await readFile(catalogueFile);
+    await mkdir(catalogueFile + '.tmp');
+    await assert.rejects(run(), /EISDIR/);
+    assert.deepEqual(await readFile(catalogueFile), oldCatalogue);
+    assert.deepEqual(await readFile(join(root, 'public/packs', oldName)), oldBytes);
+    await rm(catalogueFile + '.tmp', { recursive: true });
     await run();
     assert.deepEqual((await readdir(join(root, 'public/packs'))).sort(), ['corpus-2222222222222222.zip', 'unrelated.zip']);
     await assert.rejects(readFile(join(root, 'public/packs', oldName)), /ENOENT/);
@@ -40,11 +47,12 @@ test('resource updates delete verified superseded outputs and preserve failed up
     await writeFile(join(root, 'content/offline-resources.json'), catalogue('3333333333333333'));
     await assert.rejects(run(), /Previous resource package changed/);
     assert.deepEqual(await readFile(join(root, 'content/resource-packs.json')), currentCatalogue);
+    await assert.rejects(readFile(join(root, 'public/packs/corpus-3333333333333333.zip')), /ENOENT/);
+    await writeFile(join(root, 'public/packs/corpus-2222222222222222.zip'), currentPack);
     await rm(join(root, 'public/corpus/text.txt'));
     await assert.rejects(run(), /ENOENT/);
     assert.deepEqual(await readFile(join(root, 'content/resource-packs.json')), currentCatalogue);
     await writeFile(join(root, 'public/corpus/text.txt'), 'Third source revision.');
-    await writeFile(join(root, 'public/packs/corpus-2222222222222222.zip'), currentPack);
     await writeFile(join(root, 'content/retained-resource-packs.json'), currentCatalogue);
     await run(); await run('--check');
     assert.deepEqual(await readFile(join(root, 'public/packs/corpus-2222222222222222.zip')), currentPack);

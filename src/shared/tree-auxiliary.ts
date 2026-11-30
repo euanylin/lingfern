@@ -3,6 +3,6 @@ const spellings = new Map([["'m", 'am'], ["'re", 'are'], ["'ve", 'have'], ["'ll"
 const negativeStems = new Map([['ca', 'can'], ['wo', 'will'], ['sha', 'shall']]);
 
 export function auxiliaryKey(word: string, negated = false) {
-  const key = word.toLocaleLowerCase('en').replaceAll('’', "'");
+  const key = word.toLowerCase().replaceAll('’', "'");
   return spellings.get(key) ?? (negated ? negativeStems.get(key) : undefined) ?? key;
 }

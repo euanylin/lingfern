@@ -21,7 +21,7 @@ export function showModal(dialog: HTMLDialogElement | null) {
     root.style.setProperty('--modal-right-gutter', `${gutter - root.clientLeft}px`);
   }
   if (!dialog.open) {
-    // Native dialogs can send boundary Tab presses to browser chrome.
+    // Keep boundary Tab presses inside the dialog.
     const cycle = (event: KeyboardEvent) => cycleModalFocus(event, dialog);
     dialog.addEventListener('keydown', cycle);
     dialog.addEventListener('close', () => dialog.removeEventListener('keydown', cycle), { once: true });
@@ -37,7 +37,7 @@ export function closeModal(dialog: HTMLDialogElement | null, onClosed: () => voi
   const block = (event: Event) => { event.preventDefault(); event.stopImmediatePropagation(); };
   const finish = () => {
     cleanup();
-    // Navigation or a profile switch may have already closed or removed this dialog.
+    // Check the dialog after navigation or profile switches.
     if (dialog.isConnected && dialog.open) { dialog.close(); onClosed(); }
   };
   const changed = () => { if (reduced.matches) finish(); };

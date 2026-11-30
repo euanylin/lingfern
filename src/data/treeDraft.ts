@@ -9,7 +9,7 @@ const treeDraftSchema = z.object({
   form: z.enum(treeForms),
   generated: z.boolean(),
 }).strict();
-export type TreeDraft = z.infer<typeof treeDraftSchema>;
+type TreeDraft = z.infer<typeof treeDraftSchema>;
 const key = (profileId: string) => `profile:${profileIdSchema.parse(profileId)}:treeDraft`;
 
 export async function readTreeDraft(profileId: string): Promise<TreeDraft | undefined> {
@@ -17,7 +17,7 @@ export async function readTreeDraft(profileId: string): Promise<TreeDraft | unde
   if (!row) return;
   if (row.value.length > 4_000_000) throw new Error('TREE_DRAFT_TOO_BIG');
   const draft = treeDraftSchema.parse(JSON.parse(row.value));
-  // Clearing is temporary; reopening starts with the worked example instead of an empty board.
+  // Restore the worked example after a clear.
   if (isClearedTree(draft.diagram, draft.source, draft.form)) return;
   return draft;
 }

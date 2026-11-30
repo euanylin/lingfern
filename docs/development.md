@@ -20,22 +20,11 @@ For frontend development, run `npm run dev`. If you also need the local API, run
 
 ## Checks
 
-| Command | Purpose |
-|---|---|
-| `npm run typecheck` | TypeScript checks. |
-| `npm run lint` | Source linting. |
-| `npm test` | Portable Node and unit tests. |
-| `npm run build` | Content and resource checks, then the production build. |
-| `npm run test:e2e` | Browser tests with isolated fixtures. |
-| `npm run test:offline` | Built offline fixture tests. |
-| `npm run test:update` | Service Worker update and saved-work recovery. |
-| `npm run test:sync` | Isolated Worker, database and synthetic upstream sync failures. |
-| `npm run test:mcp` | Isolated MCP protocol, authorisation and revocation checks. |
-| `npm run test:worker` | Route, cache and security-header checks against the local preview. |
-| `npm run release:files -- --check` | Check the current public-source boundary without copying or uploading it. |
-| `npm run deploy:check` | Validate and bundle the Worker without deploying it. |
+Use the [command and precondition table](../AGENT_WORKFLOW.md#5-environment-preview-and-checks) to select checks for the change. `npm test` is the portable suite. `npm run test:source-evidence` requires retained originals and verification data outside the public repository.
 
-Local browser tests use installed Google Chrome by default; cross-engine cases also require Playwright WebKit (`npx playwright install webkit`). CI-mode browser checks use Playwright Chromium (`npx playwright install chromium`). These browser choices do not authorize running GitHub workflows. Some local tests use retained source evidence that is intentionally absent from the public repository; `npm run test:source-evidence` requires that evidence. Do not replace missing originals with invented data or relax the assertions.
+Local browser tests use installed Google Chrome. Install Playwright WebKit with `npx playwright install webkit` for the cases that use it. The local CI-mode browser configuration uses Playwright Chromium, available through `npx playwright install chromium`.
+
+`npm run build` regenerates `Dependency_Notices.md` from the installed dependencies. Review platform-specific optional-package differences before including that file in a source change.
 
 ## Source layout
 
@@ -55,17 +44,15 @@ Prepared source records are not all eligible learning materials. Preserve source
 
 ## Tree and appearance maintenance
 
-`src/shared/tree-parse.ts` owns bounded phrase analysis, `tree-forms.ts` presentation/dependency conversion, `tree-movement.ts` coindices and `tree.ts` validation/editing/layout/export. `TreeDiagram.tsx` owns the editor and gestures. `src/data/treeDraft.ts` stores device-local automatic drafts; named snapshots use `lookupHistory.ts` and supported profile backup/sync. Improved parsing must not overwrite saved diagrams. Check gap parents, incomplete CCG derivations and word conservation across forms. Report linguistic accuracy separately.
+Use the [implementation map](../AGENT_WORKFLOW.md#4-find-the-owning-implementation) for tree/editor code and checks. Keep device-local drafts and named snapshots separate. Check gap parents, incomplete CCG derivations and word conservation across forms. Report linguistic accuracy separately from editor behavior.
 
 `npm run tree:lexicon` regenerates `src/shared/tree-lexicon.ts` from installed WordNet data and `content/tree-clause-frames.json`; do not patch entries for individual sentences. `scripts/build-dictionary.py --clause-frames <source-zip> --check` checks the retained extraction when its input changes. Routine tree use/builds require neither Python nor the private source ZIP.
 
-Optional parser routing lives in `src/data/treeParser.ts`. UDPipe supplies dependencies and Stanza's tags. The seven phrase presentations try Stanza, then Charniak. The adapter checks source words, annotates supported gaps on that tree and projects the requested form. X-bar and bare projections also check the final word sequence. Hol-CCG supplies CCG. Use the paired generation evaluation (`docs/history/2026-11-22-tree-model-accuracy.md`) for the movement and phrase metrics. Library installs UDPipe and Charniak from the catalogue or official ZIPs. Stanza and Hol-CCG install as individual verified files because of their size. See [browser model rebuilding](../scripts/tree-neural/README.md) and [resource packages](../community-content.md#reference-resources).
+Optional parser routing lives in `src/data/treeParser.ts`. See [implementation status](../IMPLEMENTATION_STATUS.md) for current routing, [browser model rebuilding](../scripts/tree-neural/README.md) for exporter inputs and [resource packages](../community-content.md#reference-resources) for installation formats. The paired generation evaluation records movement and phrase metrics (local evidence: `docs/history/2026-11-22-tree-model-accuracy.md`).
 
 Palette IDs/order live in `src/shared/palettes.ts`; localized names remain indexed by stable IDs. Default keeps the saved ID `basic`. Keep the synchronous `public/appearance.js` catalogue, CSS and sync/backup validation aligned when changing choices. `SettingsPicker` is shared with tree types, language and practice settings: check the changed caller and one representative shared use. Preserve independent display mode, original brand colors and pre-paint/offline restoration.
 
 About reads `content/about-credits.json` and English copy from `src/app/aboutCopy.ts`. Add verified direct dependencies and vendored components there, retain original notices, and run `npm run notices`. [Licensing](../LICENSING.md) records source provenance.
-
-The [workflow](../AGENT_WORKFLOW.md#4-find-the-owning-implementation) maps focused checks; [status](../IMPLEMENTATION_STATUS.md) and [handoff](../DEVELOPMENT_HANDOFF.md) distinguish local source features from recorded production.
 
 ## Suggest a change
 
@@ -73,7 +60,7 @@ For a bug, describe how to reproduce it and what you expected. For a contributio
 
 Changes to saving, imports, offline resources or sync need checks that existing records survive failures and retries. Changes to text or audio need accurate source credits and the applicable redistribution permission. Do not remove existing rights restrictions to make a check pass.
 
-Routine releases use applicable local tests → direct Cloudflare acceptance → identical-source GitHub synchronization without GitHub CI. The [release runbook](release-runbook.md) owns authorization, exact-source proofs, staged resource verification, recovery and branch protection. Checks and Deploy remain disabled until a later explicit maintainer instruction; a local-only request does not authorize publication. `npm run deploy` is retained Actions-only tooling, not the local-login release command.
+Follow the [release runbook](release-runbook.md) for authorized publication. The retained `npm run deploy` entry requires the protected manual Actions context. [Handoff](../DEVELOPMENT_HANDOFF.md) records the accepted production version and any unpublished work.
 
 Use the [agent workflow](../AGENT_WORKFLOW.md) for check selection and implementation entry points, [identity setup](../worker/identity-setup.md) for optional API configuration, and [project backups](project-backups.md) for source recovery. [User profile backups](../README.md#readme-backup) are separate from project recovery.
 

@@ -6,7 +6,7 @@ import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 const fingerprint = value => createHash('sha256').update(value).digest('hex');
-const codeFiles = ['src/shared/tree.ts', 'src/shared/tree-parse.ts', 'src/shared/tree-ranking.ts', 'src/shared/tree-forms.ts', 'src/shared/tree-auxiliary.ts', 'src/shared/tree-dates.ts', 'src/shared/tree-movement.ts', 'src/shared/wordnet-pos.ts', 'src/shared/tree-lexicon.ts', 'src/shared/tree-fallback-lexicon.ts', 'scripts/tree-benchmark.mjs'];
+const codeFiles = ['src/shared/tree.ts', 'src/shared/tree-parse.ts', 'src/shared/tree-ranking.ts', 'src/shared/tree-forms.ts', 'src/shared/tree-auxiliary.ts', 'src/shared/tree-dates.ts', 'src/shared/tree-movement.ts', 'src/shared/wordnet-pos.ts', 'src/shared/tree-lexicon.ts', 'src/shared/tree-fallback-lexicon.ts', 'content/tree-inflection-pos.json', 'scripts/tree-benchmark.mjs'];
 const dictionaryFiles = [...'abcdefghijklmnopqrstuvwxyz0'].map(letter => `public/dictionary/oewn-2025/pos-${letter}.json`).concat('public/dictionary/oewn-2025/forms.json');
 const hashes = paths => Object.fromEntries(paths.map(path => [path, fingerprint(readFileSync(path))]));
 
@@ -114,7 +114,7 @@ export async function benchmark(input, output, withDictionary = true) {
   let requests = 0;
   try {
     const { drawTree } = await server.ssrLoadModule('/src/shared/tree.ts');
-    const { loadWordNetPos } = await server.ssrLoadModule('/src/shared/wordnet-pos.ts');
+    const { loadSentencePos } = await server.ssrLoadModule('/src/shared/tree-parse.ts');
     // Exercise the page's actual conditional bucket/inflection loading, not an oracle lexicon.
     globalThis.fetch = async url => {
       requests++;
@@ -126,7 +126,7 @@ export async function benchmark(input, output, withDictionary = true) {
       const start = performance.now();
       let predicted = [], failure;
       try {
-        const lookup = withDictionary ? await loadWordNetPos(sentence.text.split(/\s+/u)) : undefined;
+        const lookup = withDictionary ? await loadSentencePos(sentence.text) : undefined;
         predicted = dependencyTokens(drawTree(sentence.text, 'dependency', lookup));
       }
       catch (error) { failure = error instanceof Error ? error.message : 'UNKNOWN'; }

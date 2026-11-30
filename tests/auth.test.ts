@@ -691,6 +691,24 @@ test('lost batch acknowledgement retries the original path and recovers the exis
   expect(fixture.batchWrites).toBe(1);
 });
 
+test('a remote blob with inconsistent size cannot confirm a queued upload', async () => {
+  const { invoke, fixture, upstream } = await boundEnvironment(), value = await uploadValue();
+  expect((await invoke('/api/sync/batches', value)).status).toBe(200);
+  const normal = upstream.getMockImplementation()!;
+  upstream.mockImplementation(async (url, init) => {
+    const response = await normal(url, init);
+    if (!url.includes('/git/trees/')) return response;
+    const tree = await response.json() as { truncated: boolean; tree: { path: string; size: number }[] };
+    const batch = tree.tree.find(entry => entry.path === 'records/device-a/fixed-batch.json')!;
+    batch.size++;
+    return Response.json(tree);
+  });
+  const retry = await invoke('/api/sync/batches', value);
+  expect(retry.status).toBe(409);
+  expect(await retry.json()).toEqual({ error: 'SYNC_REMOTE_INVALID' });
+  expect(fixture.batchWrites).toBe(1);
+});
+
 test('upload trust boundaries reject wrong CSRF, arbitrary destinations, bad hashes and another profile', async () => {
   const { invoke, fixture } = await boundEnvironment(), value = await uploadValue();
   expect((await invoke('/api/sync/batches', value, { 'X-CSRF-Token': 'wrong' })).status).toBe(403);
@@ -741,6 +759,20 @@ test('exhausted branch conflicts stop after three retries with no invented confi
   const response = await invoke('/api/sync/batches', await uploadValue());
   expect(response.status).toBe(409); expect(await response.json()).toEqual({ error: 'SYNC_PENDING' });
   expect(fixture.conflicts).toBe(6); expect(fixture.batchWrites).toBe(0);
+});
+
+test('provider retry timing survives the last upload attempt', async () => {
+  const { invoke, fixture, upstream } = await boundEnvironment();
+  fixture.conflicts = 3;
+  const normal = upstream.getMockImplementation()!;
+  upstream.mockImplementation((url, init) => {
+    if (fixture.conflicts === 0 && init.method === 'PUT' && url.includes('/contents/records')) fixture.retryAfter = '60';
+    return normal(url, init);
+  });
+  const response = await invoke('/api/sync/batches', await uploadValue());
+  expect(response.status).toBe(429);
+  expect(response.headers.get('Retry-After')).toBe('60');
+  expect(fixture.batchWrites).toBe(0);
 });
 
 test('capacity and private-field validation stop uploads without changing repository contents', async () => {

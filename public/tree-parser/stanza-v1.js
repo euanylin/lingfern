@@ -23,22 +23,20 @@ function taggedWords(conllu) {
   return rows.map((line, index) => {
     const [id, word, , , tag, , head, role] = line.split('\t');
     if (Number(id) !== index + 1 || !word || !tag || tag === '_' || /\s/u.test(word)) throw new Error('TREE_MODEL_TAGS');
-    // UDPipe can give a standalone quotation mark a lexical POS. PTB punctuation
-    // supplies the neural parser with the boundary while the leaf retains its spelling.
+    // Retag standalone quotes as PTB punctuation while preserving their text.
     if (/^[“”"]$/u.test(word)) {
       const opens = word === '“' || word === '"' && (tag === '``' || tag !== "''" && !inQuote);
       inQuote = opens;
       return [word, opens ? '``' : "''", Number(head), role];
     }
-    // The checkpoint shares its two bracket POS tags across all three delimiter shapes.
+    // The model shares POS tags across bracket shapes.
     if (['(', '[', '{'].includes(word)) return [word, '-LRB-', Number(head), role];
     if ([')', ']', '}'].includes(word)) return [word, '-RRB-', Number(head), role];
     return [word, tag, Number(head), role];
   });
 }
 
-// An in-order parse can bury the matrix VP inside a subject relative. The tagger
-// has already produced independent dependency heads for these same token positions.
+// Use dependency heads to recover a matrix VP buried in a subject relative.
 function recoverRelativeMatrix(fragment, tagged) {
   if (fragment.label !== 'FRAG') return fragment;
   const [subject, ...tail] = fragment.children;

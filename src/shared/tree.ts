@@ -1,12 +1,12 @@
 import { blankTree, maxChildren, maxDepth, maxLabel, maxNodes, maxRole, maxTreeSourceLength, orderedDependencyNodes, treeDiagramSchema, treeForms, type TreeDiagram, type TreeForm } from './tree-diagram';
-import { fixedDependencyMarkers, hasMatrixObjectAfterBareRelativeVerb, indexMovement, matrixVerbAfterBareRelativeObject, parseTaggedSentence, recoverClauseGrammar, recoverModelRelativeBoundary } from './tree-parse';
+import { fixedDependencyMarkers, hasMatrixObjectAfterBareRelativeVerb, indexMovement, isAttestedParticiple, matrixVerbAfterBareRelativeObject, parseTaggedSentence, recoverClauseGrammar, recoverModelRelativeBoundary } from './tree-parse';
 import { glossParts, joinFalseNegations, proseListItem, refineModelAttachments, type ModelDependencyRow } from './tree-udpipe';
 import { calendarDateHead, calendarMonth } from './tree-dates';
 import { auxiliaryKey } from './tree-auxiliary';
 import type { PosLookup } from './wordnet-pos';
 import { isTraceLabel, labelIndex, movementPairs, nextIndex, normalizeMovementLabel, normalizeTreeInput, withIndex, withoutIndex } from './tree-movement';
 import { discourseAdverb, headIndex, isFiniteVerbPhrase, isQuotedWhQuestion, isReportingVerb, presentReportingAside, presentTree, phraseDependencies, quotedReportingArguments, rowsToDependency, type RawNode } from './tree-forms';
-import { fallbackPos } from './tree-lexicon';
+import { fallbackPos, fallbackVerbReadings } from './tree-lexicon';
 export { blankTree, isClearedTree, orderedDependencyNodes, treeDiagramSchema, treeFormRoot, treeForms, type TreeDiagram, type TreeForm } from './tree-diagram';
 export { estimateLabelWidth, labelLines, layoutTree, treeArrowPath, treeArrowPoints, treeEdgeLabelPoint, treePdf, treeSvg, type TreeLayout, type TreePdfLabel } from './tree-render';
 
@@ -41,7 +41,7 @@ function freshId(nodes: { id: string }[]) {
   throw new Error('TREE_TOO_BIG');
 }
 
-// Depth of every node, computed without recursion so very deep trees stay safe.
+// Compute depths iteratively to bound stack use.
 function depths(diagram: TreeDiagram) {
   const byId = new Map(diagram.nodes.map(node => [node.id, node]));
   const result = new Map<string, number>();
@@ -257,8 +257,7 @@ function containsNode(diagram: TreeDiagram, id: string, target: string) {
   return false;
 }
 
-// Drop rules follow hierplane: a sibling drop reorders, any other drop reparents.
-// A node cannot land on itself, its parent, or its own descendant.
+// Follow hierplane's sibling reordering and reparenting rules.
 export function canDropNode(diagram: TreeDiagram, fromId: string, toId: string) {
   if (!fromId || !toId || fromId === toId || fromId === diagram.root || containsNode(diagram, fromId, toId)) return false;
   const parent = diagram.nodes.find(node => node.children.includes(fromId));
@@ -337,23 +336,24 @@ export function parentId(diagram: TreeDiagram, id: string) {
   return diagram.nodes.find(node => node.children.includes(id))?.id;
 }
 
-// A view can draw a feature where a word would be: T carries a tense feature (`past`) when no
-// auxiliary raised, and an empty complementizer is `∅`. Neither belongs to the sentence.
+// Tense features and empty complementizers take no surface-word position.
 const tenseFeatures = new Set(['past', 'pres', 'inf', 'modal']);
 const isFeature = (label: string, parent: string | undefined) => label === '∅' || /^(?:T\[(?:past|pres|inf|modal)\]|C\[∅\])$/u.test(label) || (parent === 'T' && tenseFeatures.has(label));
 
 // Words in surface order: a phrase tree reads its leaves, a dependency tree its ordered words.
-function surfaceWords(diagram: TreeDiagram) {
+function surfaceWords(diagram: TreeDiagram, lexicalTraceIndices?: ReadonlySet<number>) {
   if (diagram.kind === 'dependency') return orderedDependencyNodes(diagram).map(node => node.label);
   const byId = new Map(diagram.nodes.map(node => [node.id, node]));
-  const linked = new Set(movementPairs(diagram.nodes, diagram.root).flatMap(pair => [pair.antecedent, pair.trace]));
+  const syntacticTrace = (label: string) => isTraceLabel(label) && !lexicalTraceIndices?.has(labelIndex(label)!);
+  const linked = new Set(movementPairs(diagram.nodes, diagram.root, { explicitOnly: true, bare: diagram.form === 'bare' })
+    .flatMap(pair => syntacticTrace(byId.get(pair.trace)!.label) ? [pair.antecedent] : []));
   const words: string[] = [];
   const walk = (id: string, parent?: string) => {
     const node = byId.get(id);
     if (!node) return;
-    // A movement trace is not a word of the sentence, and a moved constituent's index is notation.
+    // Omit traces and strip movement indices from their antecedents.
     if (!node.children.length) {
-      if (isFeature(node.label, parent) || isTraceLabel(node.label)) return;
+      if (isFeature(node.label, parent) || syntacticTrace(node.label)) return;
       words.push(linked.has(id) ? withoutIndex(node.label) : node.label);
       return;
     }
@@ -365,8 +365,7 @@ function surfaceWords(diagram: TreeDiagram) {
 
 const punctuationOnly = /^[^\p{L}\p{N}]+$/u;
 
-// Words become a hyphenated file stem, dropping characters a filename cannot hold. A clitic such
-// as `'s` or `n't` is its own token in a drawing, so it rejoins the word it belongs to.
+// Rejoin clitics before forming a hyphenated filename.
 function fileNameStem(words: readonly string[], limit: number) {
   const cleaned = words
     .flatMap(word => word.split(/\s+/u))
@@ -387,15 +386,14 @@ function fileNameStem(words: readonly string[], limit: number) {
   return kept;
 }
 
-// A saved or exported diagram is named after its own sentence: every word in surface order, joined
-// by hyphens. Presented views carry a category after a bar (`the|Det`), so only the word is kept.
+// Use the diagram's surface words without category labels.
 export function treeFileName(diagram: TreeDiagram, fallback = 'syntax-tree', limit = 80) {
   const words = surfaceWords(diagram).map(word => word.split('|')[0]!);
   const kept = fileNameStem(words, limit);
   return kept.length > 1 ? kept.join('-') : fallback;
 }
 
-// The sentence that was typed, when the field holds words rather than brackets or an outline.
+// Derive a fallback name from plain sentence input.
 export function sentenceFileName(text: string, limit = 80) {
   const trimmed = text.trim();
   if (!trimmed || isWrittenTreeInput(trimmed)) return;
@@ -504,15 +502,52 @@ function checkedTreeInput(input: string) {
 const modelSurface = (value: string) => normalizeTreeInput(value).replace(/[“”]/gu, '"').replace(/[‘’]/gu, "'").replace(/\s+/gu, ' ').trim();
 const normalizedModelSource = (value: string) => normalizeTreeInput(value).replace(/\s+/gu, ' ').trim();
 
-function matchesModelSurface(source: string, words: readonly string[], matched?: (index: number, spelling: string, joinedNext: boolean, offset: number) => void) {
+// The installed tokenizers separate established reductions and the learner spelling “alot”.
+const joinedModelForms = new Set(['a|lot', 'can|not', 'du|nno', 'dun|no', 'gim|me', 'gon|na', 'got|ta', 'lem|me', 'out|ta', 'wan|na']);
+const negativeStems = /^(?:ai|am|are|ca|can|could|dare|did|do|does|had|has|have|is|may|might|must|need|ought|sha|shall|should|was|were|wo|would)$/u;
+const cliticStems = /^(?:i|you|he|she|it|we|they|that|this|there|here|who|where|what|when|how)$/u;
+const letterAtEnd = /[\p{L}\p{M}]$/u;
+const letterAtStart = /^[\p{L}\p{M}]/u;
+const wordAtEnd = /[\p{L}\p{M}\p{N}]$/u;
+const wordAtStart = /^[\p{L}\p{M}\p{N}]/u;
+const subscriptAtEnd = /[₀-₉]$/u;
+const subscriptAtStart = /^[₀-₉]/u;
+
+function allowsModelWordSplit(source: string, boundary: number) {
+  const left = /[\p{L}\p{M}]+(?:'[\p{L}\p{M}]+)*$/u.exec(source.slice(0, boundary))?.[0].toLowerCase() ?? '';
+  const right = /^[\p{L}\p{M}]+(?:'[\p{L}\p{M}]+)*/u.exec(source.slice(boundary))?.[0].toLowerCase() ?? '';
+  return joinedModelForms.has(`${left}|${right}`)
+    || negativeStems.test(left) && /^(?:n'?t)$/u.test(right)
+    || cliticStems.test(left) && /^(?:d|ll|m|re|s|ve)$/u.test(right);
+}
+
+type ModelSurfaceOptions = { allowJoinedBoundary?: (next: number) => boolean; normalizeSubscripts?: boolean };
+
+function matchesModelSurface(source: string, words: readonly string[], matched?: (index: number, spelling: string, joinedNext: boolean, offset: number) => void,
+  { allowJoinedBoundary, normalizeSubscripts = false }: ModelSurfaceOptions = {}) {
+  const comparableText = (spelling: string) => {
+    const text = modelSurface(spelling);
+    return normalizeSubscripts ? text.replace(/[₀-₉]/gu, digit => digit.normalize('NFKC')) : text;
+  };
   const surface = normalizedModelSource(source);
-  const comparable = modelSurface(surface);
+  const comparable = comparableText(surface);
   let at = 0;
   for (const [i, word] of words.entries()) {
-    const token = modelSurface(word);
+    const token = comparableText(word);
     if (!token || !comparable.startsWith(token, at)) return false;
-    matched?.(i, surface.slice(at, at + token.length), at + token.length < surface.length && surface[at + token.length] !== ' ', at);
-    at += token.length;
+    const end = at + token.length;
+    const next = surface.codePointAt(end);
+    const joined = next !== undefined && next !== 32;
+    if (joined) {
+      const nextCharacter = String.fromCodePoint(next);
+      const splitsSubscript = subscriptAtEnd.test(surface[end - 1]) && wordAtStart.test(nextCharacter)
+        || wordAtEnd.test(token) && subscriptAtStart.test(nextCharacter);
+      // Clitics can split inside a spelling. A lexical subscript stays with its word.
+      const splitsWord = letterAtEnd.test(token) && letterAtStart.test(nextCharacter) && !allowsModelWordSplit(comparable, end);
+      if ((splitsSubscript || splitsWord) && !allowJoinedBoundary?.(i + 1)) return false;
+    }
+    matched?.(i, surface.slice(at, end), joined, at);
+    at = end;
     if (surface[at] === ' ') at++;
   }
   return at === surface.length;
@@ -521,13 +556,14 @@ const auxiliaryTags = new Map([
   ['am', 'VBP'], ['are', 'VBP'], ['were', 'VBD'], ['was', 'VBD'], ['is', 'VBZ'], ["'s", 'VBZ'],
   ['be', 'VB'], ['been', 'VBN'], ['being', 'VBG'], ['has', 'VBZ'], ['having', 'VBG'],
   ['does', 'VBZ'], ['did', 'VBD'], ['done', 'VBN'], ['doing', 'VBG'],
+  ['will', 'MD'],
 ]);
 
 type VerbSlot = 'finite' | 'base' | 'participle';
 
-function auxiliarySlot(parent: Raw, index: number, inherited?: VerbSlot, relativeSubject = false): VerbSlot | undefined {
+function auxiliarySlot(parent: Raw, index: number, inherited?: VerbSlot, implicitSubject = false): VerbSlot | undefined {
   const child = parent.children[index];
-  if (child.label !== 'AUX' && child.label !== 'VP') return;
+  if (!['AUX', 'AUXG', 'VP'].includes(child.label) && auxiliaryKey(child.children[0]?.label ?? '') !== "'d") return;
   const before = parent.children.slice(0, index);
   if (parent.label === 'S') {
     const subject = before.find(item => item.label === 'NP');
@@ -536,7 +572,7 @@ function auxiliarySlot(parent: Raw, index: number, inherited?: VerbSlot, relativ
     const [aux, negation, complement] = child.children;
     if (aux?.label === 'AUX' && /^do$/iu.test(aux.children[0]?.label ?? '') && negation?.label === 'RB'
       && /^(?:not|n['’]t)$/iu.test(negation.children[0]?.label ?? '') && complement?.label === 'VP') return 'base';
-    return relativeSubject ? 'finite' : undefined;
+    return implicitSubject ? 'finite' : undefined;
   }
   const inverted = parent.label === 'SQ' || parent.label === 'SINV';
   if (inverted && child.label === 'AUX' && !before.some(item => item.label === 'NP')) return 'finite';
@@ -545,13 +581,19 @@ function auxiliarySlot(parent: Raw, index: number, inherited?: VerbSlot, relativ
   if (!selector) return inherited;
   const word = auxiliaryKey(selector.children[0]?.label ?? '');
   if (selector.label === 'MD' || selector.label === 'TO' || ['do', 'did', 'does'].includes(word)) return 'base';
-  if (['have', 'has', 'had'].includes(word)) return 'participle';
+  if (['have', 'has', 'had'].includes(word) || word === "'d" && selector.label === 'VBD'
+    || /^(?:am|are|is|was|were|be|been|being)$/u.test(word) && child.label === 'VP') return 'participle';
 }
 
-function auxiliaryTag(word: string, slot?: VerbSlot) {
+function auxiliaryTag(word: string, slot?: VerbSlot, nextPredicate?: Raw) {
   const key = auxiliaryKey(word);
   if (key === 'had') return slot === 'finite' ? 'VBD' : slot === 'participle' ? 'VBN' : undefined;
   if (key === 'have' || key === 'do') return slot === 'finite' ? 'VBP' : slot === 'base' ? 'VB' : undefined;
+  if (key === "'d" && slot === 'finite' && nextPredicate?.label === 'VP') {
+    const head = nextPredicate.children.find(part => part.label !== 'ADVP' && part.label !== 'RB');
+    const tag = head && ['AUX', 'AUXG'].includes(head.label) ? auxiliaryTag(head.children[0]?.label ?? '', 'participle') : head?.label;
+    if (tag === 'VBN') return 'VBD';
+  }
   return auxiliaryTags.get(key);
 }
 
@@ -560,7 +602,7 @@ export function drawModelConstituency(source: string, brackets: string, form: Tr
   if (root.label !== 'S1' || root.children.length !== 1) throw new Error('TREE_PARSE');
   const words: string[] = [];
   const leaves: Raw[] = [];
-  const visit = (node: Raw, slot?: VerbSlot, atEnd = false, relativeSubject = false) => {
+  const visit = (node: Raw, slot?: VerbSlot, atEnd = false, implicitSubject = false, nextPredicate?: Raw) => {
     // A closing quotation mark alone cannot project a predicate or modifier.
     const only = node.children.length === 1 ? node.children[0] : undefined;
     if (atEnd && ['ADJP', 'ADVP', 'VP'].includes(node.label) && only?.children.length === 1
@@ -577,24 +619,39 @@ export function drawModelConstituency(source: string, brackets: string, form: Tr
     if (!leaf) {
       if (!node.children.length || node.children.some(child => !child.children.length)) throw new Error('TREE_PARSE');
       const start = words.length;
+      if (node.label === 'VP' && (slot === 'base' || slot === 'participle')
+        && !node.children.some(child => /^(?:VB[DGNPZ]?|MD|TO|VP|AUXG?)$/u.test(child.label))) {
+        // An overt selector disambiguates a homograph that the tagger placed inside its VP.
+        const head = node.children.find(child => child.label !== 'ADVP' && child.label !== 'RB');
+        const word = head?.children[0]?.label ?? '';
+        if (head && /^(?:NN|JJ|RBR|RBS)$/u.test(head.label)) {
+          if (slot === 'base' && fallbackVerbReadings.has(auxiliaryKey(word))) head.label = 'VB';
+          if (slot === 'participle' && isAttestedParticiple(word)) head.label = 'VBN';
+        }
+      }
       node.children.forEach((child, index) => {
         // A finite complementizer licenses its own clause, independent of the outer VP.
         const marker = node.children[0];
         const finiteClause = child.label === 'S' && (node.label === 'S' && slot === 'finite' && node.children.some(part => part.label === 'CC')
           || node.label === 'SBAR' && (marker.label.startsWith('WH') || marker.label === 'S'
             || marker.label === 'IN' && /^(?:that|because|when|although|if|whether|than|while|since|unless|though)$/iu.test(marker.children[0]?.label ?? '')));
-        visit(child, finiteClause ? 'finite' : auxiliarySlot(node, index, slot, relativeSubject), atEnd && index === node.children.length - 1,
-          node.label === 'SBAR' && marker.label === 'WHNP' && child.label === 'S');
+        const following = auxiliaryKey(child.children[0]?.label ?? '') === "'d"
+          ? node.children.slice(index + 1).find(part => part.label !== 'ADVP' && part.label !== 'RB') : undefined;
+        visit(child, finiteClause ? 'finite' : auxiliarySlot(node, index, slot, implicitSubject), atEnd && index === node.children.length - 1,
+          finiteClause && node.label === 'SBAR' && (marker.label.startsWith('WH') || marker === child), following);
       });
       if (/^WH(?:NP|ADJP|ADVP|PP)$/u.test(node.label) && !words.slice(start).some(word => /[\p{L}\p{N}]/u.test(word))) throw new Error('TREE_PARSE');
       return;
     }
     if (/^["“”]$/u.test(pennTokens.get(leaf.label) ?? leaf.label) && /^[A-Z]/u.test(node.label) && !['PUNCT', 'SYM', 'NFP'].includes(node.label)) throw new Error('TREE_PARSE');
+    if (leaf.label === '—' && /^VB[DGNPZ]?$/u.test(node.label)) throw new Error('TREE_PARSE');
     if (node.label === '-NONE-' || /^WH(?:NP|ADJP|ADVP|PP)$/u.test(node.label)) throw new Error('TREE_PARSE');
     if (node.label === 'AUX' || node.label === 'AUXG') {
-      const tag = auxiliaryTag(leaf.label, slot);
+      const tag = auxiliaryTag(leaf.label, slot, nextPredicate);
       if (!tag) throw new Error('TREE_PARSE');
       node.label = tag;
+    } else if (nextPredicate && auxiliaryKey(leaf.label) === "'d") {
+      node.label = auxiliaryTag(leaf.label, slot, nextPredicate) ?? node.label;
     }
     leaf.label = pennTokens.get(leaf.label) ?? leaf.label;
     words.push(leaf.label);
@@ -603,6 +660,13 @@ export function drawModelConstituency(source: string, brackets: string, form: Tr
   const clause = root.children[0];
   visit(clause, clause.label === 'S' ? 'finite' : undefined, true);
   if (!matchesModelSurface(source, words, (i, spelling) => { leaves[i].label = spelling; })) throw new Error('TREE_PARSE');
+  const [nominal, question] = clause.children;
+  const determiner = nominal?.children[0];
+  if (clause.label === 'SBARQ' && nominal?.label === 'NP' && ['S', 'SQ'].includes(question?.label)
+    && determiner?.label === 'DT' && /^(?:what|which|whose)$/iu.test(determiner.children[0]?.label ?? '')) {
+    nominal.label = 'WHNP';
+    determiner.label = /^whose$/iu.test(determiner.children[0].label) ? 'WP$' : 'WDT';
+  }
   // A quoted vocative before a reporting clause forms one fronted fragment.
   const [open, name, comma, close, subject, predicate] = clause.children;
   const report = predicate?.children.find(part => /^VB/u.test(part.label));
@@ -614,7 +678,10 @@ export function drawModelConstituency(source: string, brackets: string, form: Tr
   recoverClauseGrammar(clause);
   const annotated = recoverModelRelativeBoundary(source, clause) ?? indexMovement(clause, 'model');
   const diagram = assign(presentTree(annotated, form), form, false);
-  if ((form === 'xbar' || form === 'bare') && !matchesModelSurface(source, surfaceWords(diagram))) throw new Error('TREE_PARSE');
+  if (form === 'xbar' || form === 'bare') {
+    const literalTraceIndices = new Set(words.filter(isTraceLabel).map(word => labelIndex(word)!));
+    if (!matchesModelSurface(source, surfaceWords(diagram, literalTraceIndices))) throw new Error('TREE_PARSE');
+  }
   return diagram;
 }
 
@@ -638,8 +705,7 @@ function parseOutline(input: string) {
   return root;
 }
 
-// Brackets and outlines keep the written structure. A sentence follows PTB II conventions.
-// Numbered head rows stay dependency trees, projective or crossing.
+// Preserve written structure and use PTB II conventions for sentences.
 const dependencyHeader = 'ID\tFORM\tHEAD\tDEPREL';
 const dependencyLine = /^(\d+)\s+(\S+)\s+(\d+)\s+(\S+)$/u;
 const treeFormHeader = /^# Lingfern tree ([a-z]+)\r?\n/u;
@@ -734,14 +800,17 @@ function readModelCcg(source: string, auto: string) {
   const visit = (node: Raw) => {
     if (node.children.length) { node.children.forEach(visit); return; }
     const word = ccgWord(node);
-    const surface = pennTokens.get(word) ?? word;
-    node.label = surface + '|' + ccgCategory(node);
-    words.push(surface);
+    words.push(pennTokens.get(word) ?? word);
     terminals.push(node);
   };
   visit(root);
-  const spans = alignedTextSpans(source, words);
-  if (!spans) throw new Error('TREE_PARSE');
+  const spans: TextSpan[] = [];
+  // Hol-CCG normalizes the digits before scoring. Restore their exact spelling from the source.
+  if (!matchesModelSurface(source, words, (i, spelling, _, offset) => {
+    terminals[i].label = spelling + '|' + ccgCategory(terminals[i]);
+    words[i] = spelling;
+    spans.push([offset, offset + spelling.length]);
+  }, { normalizeSubscripts: true })) throw new Error('TREE_PARSE');
   return { root, words, terminals, spans };
 }
 
@@ -1022,10 +1091,13 @@ export function drawUdpipeDependency(source: string, input: string) {
   return conlluDependency(input, source, true);
 }
 
+export function separateModelDashes(source: string) {
+  return source.replace(/(?<=\S)—|—(?=\S)/gu, ' — ');
+}
+
 export function dependencyModelInput(source: string) {
   const body = source.slice(proseListItem(source)?.[0].length ?? 0);
-  return body.replace(/(?<=[\p{L}\p{N}])—(?=[\p{L}\p{N}])/gu, ' — ')
-    .replace(/(\bblood pressure\s+)(\d{2,3})\/(\d{2,3})\b/giu, '$1$2 / $3');
+  return separateModelDashes(body).replace(/(\bblood pressure\s+)(\d{2,3})\/(\d{2,3})\b/giu, '$1$2 / $3');
 }
 
 export function drawInstalledDependency(source: string, input: string) {
@@ -1115,23 +1187,89 @@ function conlluDependency(input: string, source: string | undefined, legacyEngli
   const joined = new Set<number>();
   const checkNegation = legacyEnglish && surface.length === rows.length && rows.some(row => row.word === 'nt' && row.lemma === 'not');
   const noteBoundary = (i: number, _word: string, joinedNext: boolean) => { if (joinedNext) joined.add(i); };
-  if (rows.length < multiwordEnd || (source !== undefined && !matchesModelSurface(source, surface, checkNegation ? noteBoundary : undefined))) throw new Error('TREE_PARSE');
+  // Explicitly imported CoNLL-U owns its token boundaries. Installed output can repair a false nt split.
+  const allowJoinedBoundary = !legacyEnglish ? () => true
+    : checkNegation ? (next: number) => rows[next]?.word === 'nt' && rows[next].lemma === 'not' : undefined;
+  if (rows.length < multiwordEnd || (source !== undefined && !matchesModelSurface(source, surface, checkNegation ? noteBoundary : undefined, { allowJoinedBoundary }))) throw new Error('TREE_PARSE');
   if (rows.length > maxNodes) throw new Error('TREE_TOO_BIG');
   if (legacyEnglish) {
     const original = dependencyTreeFromRows(rows);
     if (source && surface.length === rows.length) {
+      recoverPrematureAuxiliary(source, rows);
       recoverRelativeDependency(source, rows);
       recoverModelClauseEdges(source, rows);
     }
     refineModelAttachments(rows);
     modernizeEnglishDependencies(rows, monthPositions);
-    try { return dependencyTreeFromRows(checkNegation ? joinFalseNegations(rows, joined) : rows); }
+    const converted = checkNegation ? joinFalseNegations(rows, joined) : rows;
+    const originalMatches = () => source === undefined || matchesModelSurface(source, surface);
+    if (checkNegation && source !== undefined && !matchesModelSurface(source, converted.map(row => row.word))) throw new Error('TREE_PARSE');
+    try { return dependencyTreeFromRows(converted); }
     catch (error) {
-      if (!(error instanceof Error) || error.message !== 'TREE_PARSE') throw error;
+      if (!(error instanceof Error) || error.message !== 'TREE_PARSE' || checkNegation && !originalMatches()) throw error;
       return original;
     }
   }
   return dependencyTreeFromRows(rows);
+}
+
+function recoverPrematureAuxiliary(source: string, rows: ModelDependencyRow[]) {
+  // The tagger can treat an inverted subject and its predicate as one nominal phrase.
+  const inverted = rows.at(-1)?.word === '?';
+  const auxiliary = inverted
+    ? rows.find(row => row.tag === 'MD' || /^(?:VBD|VBP|VBZ)$/u.test(row.tag) && /^(?:have|be|do)$/u.test(row.lemma))
+    : rows.find(row => /^['’]d$/iu.test(row.word) && !/^aux(?::pass)?$/u.test(row.role));
+  if (!auxiliary) return;
+  // Existential be has an overt expletive and an independent nominal associate.
+  if (auxiliary.lemma === 'be' && auxiliary.head === 0 && rows.some(row => row.head === auxiliary.index
+    && row.role === 'expl' && /^there$/iu.test(row.word))) return;
+  const modelHead = rows[auxiliary.head - 1];
+  const modelSubjects = rows.filter(row => row.head === auxiliary.head && /^nsubj(?::pass)?$/u.test(row.role));
+  const possibleLowerSubject = inverted && rows.slice(0, auxiliary.index - 1).some(row => row.head === auxiliary.head && row.role === 'obj')
+    && rows.some(row => row.head === auxiliary.head && row.role === 'ccomp'
+      && !rows.some(child => child.head === row.index && /^(?:nsubj|csubj)(?::|$)/u.test(child.role)));
+  if (/^aux(?::pass)?$/u.test(auxiliary.role) && modelHead?.pos === 'VERB' && modelSubjects.length === 1
+    && modelSubjects[0].index > auxiliary.index && modelSubjects[0].index < modelHead.index && !possibleLowerSubject) return;
+  let parsed: RawNode;
+  let candidate: TreeDiagram;
+  try {
+    parsed = parseTaggedSentence(source, undefined, true);
+    if (inverted && !['SQ', 'SBARQ'].includes(parsed.label) && !parsed.children.some(part => ['SQ', 'SBARQ'].includes(part.label))) return;
+    candidate = dependencyDiagram(parsed, true);
+  } catch { return; }
+  const words = orderedDependencyNodes(candidate);
+  if (words.length !== rows.length || words.some((node, index) => node.label !== rows[index].word)) return;
+  const predicate = words.find(node => node.id === candidate.root)!;
+  const subjects = words.filter(node => predicate.children.includes(node.id) && /^nsubj(?::pass)?$/u.test(node.role ?? ''));
+  const subject = subjects[0];
+  const expectedAuxiliary = words[auxiliary.index - 1];
+  if (subjects.length !== 1 || subject.order! >= predicate.order! || (inverted ? subject.order! <= auxiliary.index : subject.order! >= auxiliary.index)
+    || !predicate.children.includes(expectedAuxiliary.id) || !/^aux(?::pass)?$/u.test(expectedAuxiliary.role ?? '')) return;
+  const heads = new Map(words.flatMap(node => node.children.map(child => [child, node.order!])));
+  const dependents = new Set([subject.id, expectedAuxiliary.id]);
+  // An inverted WH phrase can be an object here or a subject of a selected clause.
+  for (const wh of inverted ? words.slice(0, auxiliary.index - 1) : []) {
+    const head = words[(heads.get(wh.id) ?? 0) - 1];
+    if (!head || !predicate.children.includes(head.id) && head !== predicate) continue;
+    if (head === predicate && /^(?:obj|iobj|obl|advmod)$/u.test(wh.role ?? '')
+      || head.role === 'ccomp' && /^nsubj(?::pass)?$/u.test(wh.role ?? '')) {
+      dependents.add(wh.id);
+      if (head !== predicate) dependents.add(head.id);
+    }
+  }
+  const oldRoot = rows.find(row => row.head === 0)!;
+  if (oldRoot.index !== predicate.order && !dependents.has(words[oldRoot.index - 1].id)) return;
+  for (const row of rows) {
+    const word = words[row.index - 1];
+    const head = heads.get(word.id) ?? 0;
+    if (word === predicate || dependents.has(word.id)
+      || row.head === oldRoot.index && head === predicate.order && /^(?:punct|advmod|aux)(?::|$)/u.test(word.role ?? '')
+      || row.head === subject.order && head === predicate.order && row.index > predicate.order! && word.role === 'advmod'
+      || word.role === 'det' && dependents.has(words[head - 1]?.id)) {
+      row.head = head;
+      row.role = word.role ?? 'root';
+    }
+  }
 }
 
 function recoverRelativeDependency(source: string, rows: ModelDependencyRow[]) {
@@ -1139,15 +1277,17 @@ function recoverRelativeDependency(source: string, rows: ModelDependencyRow[]) {
   const nominal = ['NOUN', 'PROPN'].includes(root.pos) ? root
     : rows.find(row => row.head === root.index && row.role === 'nsubj' && ['NOUN', 'PROPN'].includes(row.pos));
   if (!nominal) return;
-  const relative = rows.find(row => row.role === 'acl:relcl' && row.head === root.index && row.index > nominal.index);
+  const relative = rows.find(row => row.head === root.index && row.index > nominal.index && (row.role === 'acl:relcl'
+    || row.role === 'advcl' && (root === nominal || row.index < root.index) && rows.some(marker => marker.head === row.index
+      && marker.index > nominal.index && marker.index < row.index && /^(?:where|when)$/iu.test(marker.word))));
   if (!relative) return;
-  const operator = rows.find(row => row.head === relative.index && /^(?:who|which|that)$/iu.test(row.word));
+  const operator = rows.find(row => row.head === relative.index && /^(?:who|which|that|where|when)$/iu.test(row.word));
   if (!operator) return;
 
   // Check whether the local grammar separates a relative from the predicate UDPipe attached to it.
   let candidate: TreeDiagram;
   let matrixObject: boolean;
-  let present: boolean;
+  let finiteTag: string | undefined;
   let perfect = false;
   try {
     const parsed = parseTaggedSentence(source, undefined, true);
@@ -1158,7 +1298,7 @@ function recoverRelativeDependency(source: string, rows: ModelDependencyRow[]) {
       && predicate.children.some(part => part.label === 'VP' && part.children[0]?.label === 'VBN');
     const presentVerb = matrixVerbAfterBareRelativeObject(parsed);
     matrixObject = hasMatrixObjectAfterBareRelativeVerb(parsed);
-    present = matrixObject || presentVerb?.label === 'VBZ';
+    finiteTag = past ? 'VBD' : matrixObject ? 'VBZ' : presentVerb?.label;
     if (!past && !presentVerb && !matrixObject && !perfect) return;
     candidate = dependencyDiagram(parsed, true);
   } catch { return; }
@@ -1174,28 +1314,33 @@ function recoverRelativeDependency(source: string, rows: ModelDependencyRow[]) {
   const perfectBoundary = perfect && main.role === 'ccomp' && main.tag === 'VBN'
     && rows.some(row => row.head === main.index && row.role === 'aux' && /^(?:has|have|had)$/iu.test(row.word));
   const misplacedMain = root === nominal && relative === clause && main.head === relative.index
-    && (perfectBoundary || ['obj', 'xcomp', 'advmod'].includes(main.role));
+    && (perfectBoundary || ['obj', 'xcomp', 'advmod', 'discourse'].includes(main.role));
   const swappedPredicates = root === nominal && relative === main && main.pos === 'NOUN' && clause.head === main.index && clause.tag === 'VBN';
   const misplacedRelative = root !== nominal && relative === clause && main === root;
-  if (!misplacedMain && !swappedPredicates && !misplacedRelative) return;
+  // A pied-piped operator can make the tagger promote the relative's subject instead of its predicate.
+  const nominalRelativeHead = root === nominal && ['NOUN', 'PROPN'].includes(relative.pos) && relative.index < clause.index
+    && clause.head === relative.index && clause.role === 'acl' && main.head === clause.index && main.role === 'xcomp'
+    && words[relative.index - 1].role === 'nsubj' && words[clause.index - 1].children.includes(words[relative.index - 1].id)
+    && words[operator.index - 1].role === 'obl' && rows.some(row => row.index < operator.index && row.head === operator.index && row.role === 'case');
+  if (!misplacedMain && !swappedPredicates && !misplacedRelative && !nominalRelativeHead) return;
   if (matrixObject && (!misplacedMain || main.pos !== 'NOUN')) return;
 
   const heads = new Map(words.flatMap((node, index) => node.children.map(child => [child, index + 1])));
   for (const row of rows) {
     const word = words[row.index - 1];
     const head = heads.get(word.id) ?? 0;
-    if (row === operator || row === main || row === nominal || row === clause) {
+    if (row === operator || row === main || row === nominal || row === clause || nominalRelativeHead && row === relative) {
       row.head = head;
       row.role = word.role ?? 'root';
-      if (row === main && present && row.pos === 'NOUN') {
+      if (row === main && finiteTag && ['NOUN', 'ADJ', 'ADV', 'INTJ'].includes(row.pos)) {
         row.pos = 'VERB';
-        row.tag = 'VBZ';
+        row.tag = finiteTag;
       }
     } else if (perfectBoundary && misplacedMain && row.head === main.index && row.role === 'nsubj'
       && row.index > clause.index && row.index < main.index && head === clause.index && word.role === 'obj') {
       row.head = head;
       row.role = 'obj';
-    } else if (perfectBoundary && misplacedMain && row.head === nominal.index && row.role === 'punct' && head === main.index) {
+    } else if ((misplacedMain || nominalRelativeHead) && row.head === nominal.index && row.role === 'punct' && head === main.index && /^[.!?]$/u.test(row.word)) {
       row.head = head;
     } else if (row.head === relative.index && (swappedPredicates && head === clause.index
       || matrixObject && head === main.index && row.role === 'obj'
@@ -1280,8 +1425,7 @@ function modernizeEnglishDependencies(rows: ModelDependencyRow[], monthPositions
     row.role = row.role.replace(/^(obl|nmod):(?:tmod|npmod)$/u, '$1:unmarked');
     if (row.role === 'mark' && row.pos === 'ADV' && /^(?:when|where|whenever|wherever)$/iu.test(row.word)) row.role = 'advmod';
   }
-  // Rehead a connected calendar expression as a unit. Its external governor and
-  // attached preposition follow the new head. Separate dates keep their own scope.
+  // Move external edges with each connected date's head while keeping separate dates apart.
   for (const month of monthPositions) {
     const start = /^\d{1,2}(?:st|nd|rd|th)?$/iu.test(rows[month - 1]?.word ?? '') ? month - 1 : month;
     const words = rows.slice(start, start + 4).map(row => row.word);

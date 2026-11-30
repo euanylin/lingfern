@@ -1,4 +1,4 @@
-// Hide the static fallback only while a working script loader can restore it on failure.
+// Restore the fallback if the application fails to load.
 (() => {
   const page = document.documentElement;
   page.dataset.notFoundPending = '';

@@ -13,7 +13,7 @@ export function extractPublicStyles(body: string) {
     if (/[&<>]/.test(style)) throw Error('PUBLIC_STYLE_ENCODING');
     const name = `public-style-${createHash('sha256').update(style).digest('hex').slice(0, 12)}`;
     rules.set(name, style);
-    tag = tag.replace(/\sstyle="[^"]*"/, ` data-public-style="${style}"`);
+    tag = tag.replace(/\sstyle="[^"]*"/, () => ` data-public-style="${style}"`);
     return /\sclass="/.test(tag) ? tag.replace(/\sclass="/, ` class="${name} `) : tag.replace(/(\/?)>$/, ` class="${name}"$1>`);
   });
   return { html, css: [...rules].map(([name, style]) => `.${name}{${style}}`).join('\n') };
@@ -47,7 +47,7 @@ export function publicPrerender(): Plugin {
             if (/<script\b|<!--\$!-->|hidden id="S:/.test(body)) throw Error('PUBLIC_BODY_INCOMPLETE');
             const styled = extractPublicStyles(body);
             const json = JSON.stringify(state).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
-            let html = renderPageHtml(template, path, '', locale).replace('<div id="root"></div>', `<div id="root" data-public-page="${json}">${styled.html}</div>`);
+            let html = renderPageHtml(template, path, '', locale).replace('<div id="root"></div>', () => `<div id="root" data-public-page="${json}">${styled.html}</div>`);
             if (asset && !html.includes(`href="/${asset.fileName}"`)) html = html.replace('</head>', `<link rel="stylesheet" href="/${asset.fileName}"></head>`);
             if (html === template || !html.includes('data-public-page=') || Buffer.byteLength(html) > 1024 * 1024) throw Error('PUBLIC_HTML_INVALID');
             const file = join(options.dir, prerenderPath(path, locale)!.slice(1));

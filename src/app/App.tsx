@@ -166,7 +166,7 @@ export function App({ initialPage, initialInterface }: { initialPage?: PublicPag
     if (!ready || path !== '/settings' || location.hash !== '#mcp') return;
     const locate = () => { const target = document.getElementById('mcp'); target?.scrollIntoView(); return !!target; };
     if (locate()) return;
-    // The lazy identity card may mount after the browser's initial fragment scroll.
+    // Retry fragment scrolling after the lazy card mounts.
     const observer = new MutationObserver(() => { if (locate()) observer.disconnect(); });
     observer.observe(document.getElementById('main')!, { childList: true, subtree: true });
     return () => observer.disconnect();
@@ -201,7 +201,7 @@ export function App({ initialPage, initialInterface }: { initialPage?: PublicPag
     let loadingProfile: string | undefined;
     setError('');
     try {
-      // Reopen after a transient IndexedDB failure instead of retrying a closed connection.
+      // Reopen IndexedDB after a transient failure.
       await db.open();
       const profileId = await db.transaction('rw', profiles, settings, async () => {
         const selected = (await settings.get('activeProfile'))?.value;
@@ -229,17 +229,17 @@ export function App({ initialPage, initialInterface }: { initialPage?: PublicPag
         syncClocks.get(profileId), readSyncEvents(profileId, db, ['completion', 'completion_timing', 'deletion']),
         readLookupHistory(profileId).then(rows => rows.length).catch(() => undefined),
       ]);
-      const available = await Promise.all(imported.map(async pack => ({ pack, ready: await communityPackageReady(pack) })));
+      const available = (await Promise.all(imported.map(async pack => await communityPackageReady(pack) ? pack : undefined))).filter(pack => pack !== undefined);
       if (current !== loadRevision.current) return;
-      const importedLessons = available.filter(item => item.ready).flatMap(item => item.pack.lessons);
-      setCommunityLessons(importedLessons);
-      setLocalCorpus(available.some(item => item.ready && !!item.pack.corpus?.records.length));
-      setLocalSpoken(available.some(item => item.ready && !!item.pack.spoken?.records.length));
+      const importedLessons = available.flatMap(pack => pack.lessons);
       const effective = await mergeLearningRecords([...catalogue, ...importedLessons], all, answers, events);
       const logicalProfileId = clock?.logicalProfileId ?? profileId;
       if (current !== loadRevision.current) return;
-      // A completed local save takes precedence over an earlier projected snapshot.
+      // Prefer local saves over older snapshots.
       if (preferencesAtStart !== localPreferenceRevision.current) return load(rejectFailure);
+      setCommunityLessons(importedLessons);
+      setLocalCorpus(available.some(pack => !!pack.corpus?.records.length));
+      setLocalSpoken(available.some(pack => !!pack.spoken?.records.length));
       setTimingRows(effective.timingRows); setSummaries(effective.summaries); setUnavailableSummaries(effective.unavailable); setSummaryConflicts(effective.conflicting.size);
       currentProfile.current = profileId; setActiveProfile(profileId);
       setLogicalProfile(logicalProfileId);
@@ -262,7 +262,7 @@ export function App({ initialPage, initialInterface }: { initialPage?: PublicPag
     } catch {
       if (current === loadRevision.current) {
         setError('read');
-        // Keep the open editor through a refresh failure on the same profile.
+        // Preserve the editor on same-profile refresh failures.
         if (!learning.current || loadingProfile && loadingProfile !== currentProfile.current) setReady(false);
       }
       if (rejectFailure) throw new Error('SYNC_APPLY_FAILED');
@@ -369,7 +369,7 @@ export function App({ initialPage, initialInterface }: { initialPage?: PublicPag
       const frozenTest = selected.mode === 'test' && history.some(s => !s.lesson.mode && s.lesson.id === selected.id && JSON.stringify(asTestLesson(s.lesson)) === JSON.stringify(selected));
       const prepared = prior || frozenTest ? selected : (await import('../core/practiceOrganization')).organizePractice(selected);
       const session = prior ?? await createSession(prepared, activeProfile);
-      // Keep the saved session available without undoing a later dismissal/navigation.
+      // Retain the session after dismissal or navigation.
       if (request !== practiceRequest.current || activeProfile !== currentProfile.current) { await syncLoad.current(); return; }
       if (window.history.state?.practicePreview) replacePageHistory(null, `/learn/${session.id}`); else pushPageHistory(null, `/learn/${session.id}`);
       setCombinedDetail(undefined); setPath(route()); scrollTo(0, 0);
@@ -389,10 +389,12 @@ export function App({ initialPage, initialInterface }: { initialPage?: PublicPag
     combinedInvoker.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     setCombinedPreparing(true); setCombinedError('');
     try {
-      if (combinedPracticeSession?.lesson.mode === 'test' && !combinedTopicsChanged && combinedPeers.every(session => practiceSelectionMatches(session.lesson, practiceSelections[session.lesson.skill]))) {
-        pushPageHistory(null, `/learn/${combinedPracticeSession.id}`); setPath(route()); scrollTo(0, 0);
-      } else if (combinedPracticeSession && !combinedTopicsChanged && combinedPeers.every(session => practiceSelectionMatches(session.lesson, practiceSelections[session.lesson.skill]))) {
-        setCombinedDetail([combinedPeers.find(item => item.lesson.skill === 'reading')!.lesson, combinedPeers.find(item => item.lesson.skill === 'listening')!.lesson]);
+      if (combinedPracticeSession && !combinedTopicsChanged && combinedPeers.every(session => practiceSelectionMatches(session.lesson, practiceSelections[session.lesson.skill]))) {
+        if (combinedPracticeSession.lesson.mode === 'test') {
+          pushPageHistory(null, `/learn/${combinedPracticeSession.id}`); setPath(route()); scrollTo(0, 0);
+        } else {
+          setCombinedDetail([combinedPeers.find(item => item.lesson.skill === 'reading')!.lesson, combinedPeers.find(item => item.lesson.skill === 'listening')!.lesson]);
+        }
       } else {
         const reading = await prepareCorpusPractice({ locale, profileId: activeProfile, preferences, history, records, online, skill: 'reading', selection: practiceSelections.reading });
         if (request !== practiceRequest.current) return;

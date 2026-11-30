@@ -99,7 +99,7 @@ it('keeps the reviewed clause, phrase and morphology frames', () => {
     ['she is going to visit us', '(VP (VBG going) (VP (TO to) (VP (VB visit) (NP (PRP us)))))'],
     ['she is about to leave', '(VP (IN about to) (VP (VB leave)))'],
     ['when she arrives, we will start', '(ADJX (SBAR (WHADVP (WRB when))'],
-    ['she left two hours ago', '(ADVP (RB ago))'],
+    ['she left two hours ago', '(ADVP (NP (CD two) (NNS hours)) (RB ago))'],
     // 700-735: modality.
     ['she can swim', '(S (NP (PRP she)) (VP (MD can) (VP (VB swim))))'],
     ['she should have called', '(VP (MD should) (VP (VB have) (VP (VBN called)))'],
@@ -111,7 +111,7 @@ it('keeps the reviewed clause, phrase and morphology frames', () => {
     ['the students were given a test', '(VP (VBN given) t₁ (NP (DT a) (NN test)))'],
     ['she was seen leaving', '(VP (VBN seen) t₁ (VP (VBG leaving)))'],
     // Causative "have" keeps its object and its participial complement inside one verb phrase.
-    ['she had her car repaired', '(VP (VBD had) (NP (NP (PRP$ her) (NN car)) (ADJP (VBN repaired)))'],
+    ['she had her car repaired', '(VP (VBD had) (NP (PRP$ her) (NN car)) (VP (VBN repaired)))'],
     // 845-902: negation.
     ['she does not like coffee', '(S (NP (PRP she)) (VP (VBZ does) (VP (ADVP (RB not)) (VB like) (NP (NN coffee)))))'],
     ['do not go', '(VP (VBP do) (VP (ADVP (RB not)) (VB go)))'],
@@ -210,7 +210,7 @@ it('keeps the reviewed clause, phrase and morphology frames', () => {
     ['he likes tea, whereas she prefers coffee', '(S (S (NP (PRP he)) (VP (VBZ likes) (NP (NN tea))) (, ,)) (SBAR (IN whereas)'],
     ['it is time we left', '(S (NP (PRP it)) (VP (VBZ is) (NP (NN time)) (SBAR (NP (PRP we)) (VP (VBD left))))'],
     ['I would rather you came tomorrow', '(VP (MD would) (VP (RB rather) (S (NP (PRP you)) (VP (VBD came)'],
-    ['she has more books than I need', '(NP (QP (JJR more)) (NNS books)) (SBAR (IN than) (S (NP (PRP I)) (VP (VBD need))))'],
+    ['she has more books than I need', '(NP (QP (JJR more)) (NNS books)) (SBAR (IN than) (S (NP (PRP I)) (VP (VBP need))))'],
     ['the more you read, the more you learn', '(S (S (CMP (DT the) (QP (JJ more))) (S (NP (PRP you)) (VP (VBD read)) (, ,))) (S (CMP (DT the) (QP (JJ more))) (S (NP (PRP you)) (VP (VBP learn))))'],
     ['the weather is getting better and better', '(JJR better)'],
     // The five parse defects recorded in Issues.md, each now drawn from general rules.

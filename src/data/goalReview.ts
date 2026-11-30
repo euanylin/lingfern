@@ -32,7 +32,7 @@ export function goalReviews(lessons: Lesson[], sessions: Session[], attempts: At
     previous.roots.add(entry.attempt.rootId);
     if (entry.attempt.submittedAt >= previous.at) previous.at = entry.attempt.submittedAt;
     practice.set(goalKey, previous);
-    const key = `${goalKey}:${entry.session.id}:${entry.attempt.rootId}`;
+    const key = JSON.stringify([goalKey, entry.session.id, entry.attempt.rootId]);
     const group = grouped.get(key) ?? [];
     group.push(entry);
     grouped.set(key, group);
@@ -49,7 +49,7 @@ export function goalReviews(lessons: Lesson[], sessions: Session[], attempts: At
     if (material.questions.some(question => !first.has(question.id))) continue;
     const responses = [...first.values()];
     if (responses.some(entry => entry.mark === '◇')) {
-      // Schedule recurrence from mixed practice without treating self-assessment as independent success.
+      // Schedule review even when self-assessment cannot establish independent success.
       if (session.status === 'completed' && responses.some(entry => entry.mark !== '◇')) {
         const key = `${session.lesson.skill}:${session.lesson.targetLevel}:${session.lesson.goalId}`;
         const at = responses.at(-1)!.attempt.submittedAt;
@@ -62,7 +62,9 @@ export function goalReviews(lessons: Lesson[], sessions: Session[], attempts: At
     const at = responses.at(-1)!.attempt.submittedAt;
     if (!Number.isFinite(Date.parse(at))) continue;
     const key = `${session.lesson.skill}:${session.lesson.targetLevel}:${session.lesson.goalId}`;
-    events.set(key, [...(events.get(key) ?? []), { rootId: attempt.rootId, at, result, supportLevel: Math.max(...responses.map(entry => entry.attempt.assistance.hintLevel)), dictionaryUsed: responses.some(entry => !!entry.attempt.assistance.dictionaryUsed) }]);
+    const timeline = events.get(key) ?? [];
+    timeline.push({ rootId: attempt.rootId, at, result, supportLevel: Math.max(...responses.map(entry => entry.attempt.assistance.hintLevel)), dictionaryUsed: responses.some(entry => !!entry.attempt.assistance.dictionaryUsed) });
+    events.set(key, timeline);
   }
   const reviews = new Map<string, GoalReview>();
   for (const goal of goals) {

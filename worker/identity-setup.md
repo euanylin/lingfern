@@ -1,6 +1,6 @@
 # Identity, sync and MCP configuration
 
-Production identity, repository sync and MCP are already configured for `https://lingfern.com`; current bindings and public App identifiers are in [`wrangler.jsonc`](../wrangler.jsonc). Reuse the existing resources. Do not repeat old registration/setup steps, rotate stable keys or reapply migrations merely to publish an update. [Release and recovery](../docs/release-runbook.md) owns publication and its [acceptance boundaries](../docs/release-runbook.md#acceptance-boundaries) record completed real-provider scope.
+Reuse the existing production GitHub App and Worker bindings for `https://lingfern.com`. [`wrangler.jsonc`](../wrangler.jsonc) lists the bindings and public App identifiers. [Release and recovery](../docs/release-runbook.md) records the authorization, publication and completed real-provider acceptance.
 
 ## Local development
 
@@ -12,11 +12,11 @@ For local API work, apply all current local migrations:
 npx wrangler d1 migrations apply lingfern-identity-local --env local --local
 ```
 
-Run `npm run worker:dev` on 8787 alongside `npm run dev` on 5173, or use the built `npm run preview` on 8787. Only one process may use each port. Browser origin/site storage determines which local records are visible; use disposable profiles for tests.
+Start the [local preview or development servers](../docs/development.md#local-preview). Use a disposable browser profile for API tests and keep the same frontend origin when checking its saved data.
 
-Real development sign-in additionally needs a separately authorized GitHub App and dedicated private repositories. Its callback is `http://127.0.0.1:8787/api/auth/callback`, with installation return `/api/auth/setup`. Keep Metadata read and Contents read/write only, selected repositories and token expiry. Do not request email, administration, workflow, repository creation or deletion permissions.
+Real local sign-in needs a separately authorized development GitHub App. Its callback is `http://127.0.0.1:8787/api/auth/callback`, with installation return `/api/auth/setup`. For sync tests, select dedicated private repositories with Metadata read, Contents read/write and token expiry. Do not request email, administration, workflow, repository creation or deletion permissions.
 
-Enter local configuration only in ignored `.dev.vars.local`, never chat, Git, `VITE_*`, screenshots or project backups:
+Put authorized development variable values in ignored `.dev.vars.local`. Keep server values out of Git, chat, `VITE_*`, screenshots and backups.
 
 | Variable/binding | Purpose |
 |---|---|
@@ -27,13 +27,12 @@ Enter local configuration only in ignored `.dev.vars.local`, never chat, Git, `V
 | `SHARE_ENCRYPTION_KEY` | A different stable 32-byte Base64 key for temporary shares |
 | `GITHUB_APP_SLUG` | Optional verified public App slug; otherwise use installation settings |
 | `SYNC_ENABLED` | Must be `true` along with required identity bindings/secrets for sync availability |
-| `AUTH_DB` / `OAUTH_KV` | Identity/revocation D1 / separate OAuth-library state KV |
 
-`syncEnabled` in `auth.ts` checks configuration, while session/binding/Origin/CSRF checks still protect each request. Missing remote setup must not block local learning. Connect through official GitHub sign-in; Lingfern does not accept passwords or personal access tokens.
+Wrangler configures the `AUTH_DB` binding for identity/revocation and `OAUTH_KV` for separate OAuth-library state. `syncEnabled` in [`auth.ts`](auth.ts) checks the sync flag, D1 and required App/token/webhook configuration. Request handlers also enforce the session, binding, Origin and CSRF requirements. Connect through official GitHub sign-in. Local learning remains available without remote setup.
 
 ## Production maintenance
 
-Resource, domain, credential and migration changes require a concrete approved scope. Inspect current Cloudflare/DNS/email/binding state before changing it; never replace production IDs with local placeholders. Secrets stay on the Worker, not in frontend assets or ordinary source exports. Secret-entry commands can upload/deploy; treat them as production operations rather than harmless setup.
+Resource, domain, credential and migration changes require concrete approval. Inspect the affected configuration and retain production IDs. Store secrets on the Worker outside source exports and frontend assets. Secret-entry commands can upload or deploy a Worker version, so follow the approved production procedure.
 
 Token and share keys must remain distinct and stable. Losing the token key makes upstream tokens unreadable; share-key rotation makes existing snapshots unreadable. Revoke/expire affected grants under a reviewed rotation/recovery plan. Server-managed encryption is not end-to-end encryption; code rollback does not restore keys or D1 data.
 
@@ -54,6 +53,4 @@ Production website cookies are Secure, HttpOnly and host-only `__Host-` cookies.
 
 Use existing auth/sync/sharing tests and `npm run test:sync` / `npm run test:mcp` for isolated synthetic Worker/D1/KV checks. Preserve one-use OAuth state, concurrent refresh, private-repository binding, same-ID retry/hash conflict, bounded fixed-commit downloads, transactional merge/deletion/account switching, signed webhook deduplication and rate limits. Local learning and export must survive remote failure.
 
-For MCP changes, check discovery, scopes/audience, owner/client isolation, expiry/revocation on every read and the absence of an HTML challenge/public cache. A synthetic local pass does not establish a new real-provider/client acceptance. Repository visibility can change and Git history can retain old text; do not promise permanent privacy or remote erasure.
-
-Routine releases use local Cloudflare authentication and leave GitHub Checks/Deploy disabled. The retained Actions definitions and least-privilege environment/fork guards remain optional tooling, not a reason to create a new CI token or restart hosted checks.
+For MCP changes, check discovery, scopes and audience, owner/client isolation, per-read expiry and revocation, and responses free of HTML challenges or public caching. Record synthetic local and real-provider evidence separately. Repository visibility can change and Git history can retain old text.

@@ -303,6 +303,7 @@ Individual author/source/edition and adaptation credits are retained with materi
 - [PLOS](https://plos.org/): Article-specific CC BY 4.0 original prose.
 - [Frontiers](https://www.frontiersin.org/): Article-specific CC BY 4.0 original prose.
 - [Wikipedia](https://en.wikipedia.org/): CC BY-SA 4.0 text, with source-specific exceptions.
+- [English Wikivoyage contributors](https://en.wikivoyage.org/wiki/Wikivoyage:Copyleft): CC BY-SA 4.0 for retained article prose, with revision and contributor history links in each source credit.
 - [English Wikiquote](https://en.wikiquote.org/): CC BY-SA 4.0 editorial arrangement; quoted works keep separate rights.
 - [Wikimedia Commons / Spoken Wikipedia](https://commons.wikimedia.org/): Individual recording licences, including CC BY, CC BY-SA, CC0 and public domain.
 - [LibriSpeech / LibriVox readers](https://www.openslr.org/12/): LibriSpeech recordings: CC BY 4.0; source books have separate text rights.

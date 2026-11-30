@@ -75,7 +75,7 @@ export const reportedQuestionCases: readonly {
     quote: { text: 'Where are you going?', retry: true } },
   { source: '“What’s your name?” Ana asked him.',
     rule: ['What|S/(S/NP)', '’s|(S/NP)/NP'],
-    model: ['S', 'name', String.raw`'s|(S[dcl]\NP)/NP`], repair: { subject: 'Ana', predicate: 'asked' } },
+    model: ['S', 'name', String.raw`’s|(S[dcl]\NP)/NP`], repair: { subject: 'Ana', predicate: 'asked' } },
   { source: '“Why did she leave?” did he ask Ana?',
     rule: ['Why|S/S', String.raw`did|((S\S)/(S\NP))/NP`, String.raw`ask|(S\NP)/NP`],
     model: ['S', 'Why', 'Why|S[wq]/S[q]'], quote: { text: 'Why did she leave?' } },

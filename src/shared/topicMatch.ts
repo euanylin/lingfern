@@ -26,5 +26,5 @@ export function validateInterests(interests: Preferences['interests']) {
 }
 export function corpusInterestMatch(text: string, interests: Preferences['interests'] = []) {
   validateInterests(interests);
-  return interests.some(interest => [...text.matchAll(interestWords[interest])].length > 0);
+  return interests.some(interest => !text.matchAll(interestWords[interest]).next().done);
 }

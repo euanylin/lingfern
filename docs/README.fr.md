@@ -96,7 +96,7 @@ Dans la [Bibliothèque](https://lingfern.com/library), la section **Référence*
 |---|---|
 | [Dictionnaire](https://lingfern.com/library/dictionary) | Recherche de mots avec définitions en anglais, y compris depuis un texte sélectionné. |
 | [Dictionnaire d’usage anglais](https://lingfern.com/library/grammar) | Recherche par mot-clé, parcours alphabétique et explications dépliables. |
-| [Tableau phonétique IPA](https://lingfern.com/library/ipa) | Vues simple/détaillée, recherche de sons, enregistrements et exemples anglais disponibles. |
+| [Tableau phonétique IPA](https://lingfern.com/library/ipa) | Écoutez les sons dans les deux vues. La vue simple contient des exemples de mots anglais. La vue détaillée affiche le tableau complet de l’API. |
 | [Arbre syntaxique](https://lingfern.com/library/trees) | Générer et modifier neuf représentations, enregistrer des instantanés nommés et exporter en SVG, PNG, WebP, JPEG ou PDF. |
 
 Le dictionnaire d’usage affiche les explications dans la langue de l’interface ou en anglais si nécessaire. Les exemples, les constructions et les contrastes sont en anglais.
@@ -135,14 +135,14 @@ Changez de profil dans **Paramètres → Sauvegarde**. Exportez un ZIP nommé `l
 
 Vérifiez nom et nombre d’enregistrements avant l’import dans un profil distinct. La suppression d’un profil local demande confirmation ; les autres profils et les copies du dépôt distant sont conservés.
 
-Les sauvegardes contiennent sessions, réponses, brouillons, favoris, historique, retours et préférences. Elles sont **non chiffrées**, sans les packs ni l’audio installés : gardez-les privées et réinstallez les ressources séparément.
+Les sauvegardes contiennent sessions, réponses, brouillons de réponses, favoris, historique, retours et préférences. Elles sont **non chiffrées**, sans les packs ni l’audio installés : gardez-les privées et réinstallez les ressources séparément.
 
 <a id="readme-sync"></a>
 
 ## Synchronisation GitHub automatique
 
 1. Connectez GitHub dans les Paramètres ; choisissez un profil du compte ou copiez-y votre profil local.
-2. Créez un dépôt de données dédié **privé**, accordez l’accès à la GitHub App, puis sélectionnez et vérifiez le dépôt pendant la configuration.
+2. Créez un dépôt de données dédié **privé** avec un fichier README. Donnez accès à la GitHub App, puis sélectionnez et vérifiez le dépôt pendant la configuration.
 3. La synchronisation bidirectionnelle échange résumés d’apprentissage, favoris, historique, préférences et suppressions prises en charge. Les changements hors ligne attendent la reconnexion.
 
 La carte indique synchronisation en cours, terminée, en attente hors ligne ou échec, ainsi que la dernière réussite. Utilisez **Synchroniser / Réessayer**, suspendez l’automatisme ou détachez le dépôt dans la configuration. Les données conflictuelles sont exportables lorsque cette récupération est proposée. Sessions complètes, réponses et audio ne sont pas transférés : utilisez une sauvegarde pour tous les enregistrements.
@@ -190,7 +190,6 @@ npm run preview
 
 Ouvrez [l’aperçu local](http://127.0.0.1:8787/today). L’apprentissage local ne demande pas d’identifiants GitHub/Cloudflare.
 
-- [Guide d’utilisation (anglais)](../README.md#readme-contents)
 - [Développement et vérifications (anglais)](development.md)
 - [Format ZIP communautaire](../community-content.md)
 - [Clients MCP (anglais)](mcp-clients.md)

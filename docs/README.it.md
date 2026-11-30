@@ -96,7 +96,7 @@ Nella [Biblioteca](https://lingfern.com/library), apri **Riferimento** per acced
 |---|---|
 | [Dizionario](https://lingfern.com/library/dictionary) | Consultazione di parole con definizioni inglesi, anche dal testo selezionato. |
 | [Dizionario d’uso inglese](https://lingfern.com/library/grammar) | Ricerca per parola chiave, consultazione alfabetica e spiegazioni espandibili. |
-| [Tabella dei suoni IPA](https://lingfern.com/library/ipa) | Viste semplice/dettagliata, ricerca di suoni, registrazioni e parole d’esempio disponibili. |
+| [Tabella dei suoni IPA](https://lingfern.com/library/ipa) | Ascolta i suoni in entrambe le viste. La vista semplice include esempi di parole inglesi e quella dettagliata mostra la tabella IPA completa. |
 | [Albero sintattico](https://lingfern.com/library/trees) | Genera e modifica nove rappresentazioni, salva istantanee con nome ed esporta SVG, PNG, WebP, JPEG o PDF. |
 
 Il dizionario d’uso mostra le spiegazioni nella lingua dell’interfaccia e usa l’inglese quando manca una traduzione. Esempi, schemi e confronti sono in inglese.
@@ -135,14 +135,14 @@ Cambia profilo in **Impostazioni → Backup**. Esporta un ZIP con `lingfern-YYYY
 
 Controlla nome e numero di record prima di importare in un profilo distinto. Eliminare un profilo locale richiede conferma; gli altri profili e le copie nel repository remoto rimangono.
 
-I backup contengono sessioni, risposte, bozze, preferiti, cronologia, feedback e preferenze. **Non sono cifrati** e non includono pacchetti/audio installati: conservali privatamente e reinstalla le risorse a parte.
+I backup contengono sessioni, risposte, bozze delle risposte, preferiti, cronologia, feedback e preferenze. **Non sono cifrati** e non includono pacchetti/audio installati: conservali privatamente e reinstalla le risorse a parte.
 
 <a id="readme-sync"></a>
 
 ## Sincronizzazione GitHub automatica
 
 1. Collega GitHub nelle Impostazioni e scegli un profilo dell’account o copiaci quello locale.
-2. Crea un repository dati dedicato **privato**, autorizza la GitHub App e seleziona/verifica il repository durante la configurazione.
+2. Crea un repository dati dedicato **privato** con un file README. Concedi l’accesso alla GitHub App, quindi seleziona e verifica il repository durante la configurazione.
 3. La sincronizzazione bidirezionale scambia riepiloghi di apprendimento, preferiti, cronologia, preferenze ed eliminazioni supportate. Le modifiche offline attendono la riconnessione.
 
 La scheda mostra sincronizzazione in corso, completata, in attesa offline o errore e l’ultimo successo. Usa **Sincronizza ora / Riprova**, sospendi l’automatismo o scollega il repository nella configurazione. I dati in conflitto sono esportabili quando viene proposta la funzione di recupero. Sessioni complete, risposte e audio installato non vengono trasferiti: usa un backup per tutti i record.
@@ -190,7 +190,6 @@ npm run preview
 
 Apri l’[anteprima locale](http://127.0.0.1:8787/today). L’apprendimento locale non richiede credenziali GitHub/Cloudflare.
 
-- [Guida utente (inglese)](../README.md#readme-contents)
 - [Sviluppo e verifiche (inglese)](development.md)
 - [Formato ZIP comunitario](../community-content.md)
 - [Client MCP (inglese)](mcp-clients.md)

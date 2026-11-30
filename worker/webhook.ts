@@ -47,7 +47,7 @@ export async function webhookRoute(request: Request, env: AuthEnv): Promise<Resp
       );
     } else if (kind === 'installation_repositories') {
       const event = z.object({ action: z.string(), installation: z.object({ id: z.number().int().positive() }) }).parse(rawEvent);
-      // Require fresh inspection after selection changes without disabling identity.
+      // Invalidate inspection after repository selection changes.
       changes.push(
         db.prepare(`INSERT INTO installation_states(id,version,disabled) SELECT ?,?,0 WHERE ${guard} ON CONFLICT(id) DO UPDATE SET version=excluded.version`).bind(event.installation.id, randomSecret(), delivery, hash),
         db.prepare(`UPDATE repository_bindings SET disabled=1 WHERE installation_id=? AND ${guard}`).bind(event.installation.id, delivery, hash),
@@ -62,7 +62,7 @@ export async function webhookRoute(request: Request, env: AuthEnv): Promise<Resp
         db.prepare(`DELETE FROM binding_intents WHERE repository_id=? AND ${guard}`).bind(event.repository.id, delivery, hash),
       );
     } else return privateJson({ accepted: true, applied: false }, 202);
-    // Commit receipt and invalidation together so duplicates cannot revoke newer logins.
+    // Commit revocation and receipt together to prevent replay.
     await db.batch([
       db.prepare('INSERT OR IGNORE INTO webhook_deliveries(id,body_hash,received_at) VALUES(?,?,?)').bind(delivery, hash, Math.floor(Date.now() / 1000)),
       ...changes,

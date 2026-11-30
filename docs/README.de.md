@@ -96,7 +96,7 @@ In der [Bibliothek](https://lingfern.com/library) findest du diese Werkzeuge unt
 |---|---|
 | [Wörterbuch](https://lingfern.com/library/dictionary) | Wörter mit englischen Definitionen nachschlagen, auch aus ausgewähltem Lesetext. |
 | [Wörterbuch zum englischen Sprachgebrauch](https://lingfern.com/library/grammar) | Stichwortsuche, alphabetisches Blättern und aufklappbare Erläuterungen. |
-| [IPA-Lauttabelle](https://lingfern.com/library/ipa) | Einfache/detaillierte Ansicht, Lautsuche, verfügbare Aufnahmen und englische Beispielwörter. |
+| [IPA-Lauttabelle](https://lingfern.com/library/ipa) | Beide Ansichten spielen Laute ab. Die einfache Ansicht enthält englische Beispielwörter, die detaillierte zeigt die vollständige IPA-Tabelle. |
 | [Syntaxbaum](https://lingfern.com/library/trees) | Neun Darstellungen erzeugen und bearbeiten, benannte Momentaufnahmen speichern sowie SVG, PNG, WebP, JPEG oder PDF exportieren. |
 
 Das Gebrauchswörterbuch zeigt Erklärungen in der Sprache der Benutzeroberfläche und greift bei fehlender Übersetzung auf Englisch zurück. Beispiele, Muster und Gegenüberstellungen sind auf Englisch.
@@ -135,14 +135,14 @@ Wechsle Profile unter **Einstellungen → Sicherung**. Exportiere ein ZIP mit `l
 
 Prüfe Namen und Datensatzanzahl vor dem Import als separates Profil. Das Löschen eines lokalen Profils verlangt Bestätigung; andere Profile und entfernte Repository-Kopien bleiben erhalten.
 
-Sicherungen enthalten Sitzungen, Antworten, Entwürfe, Lesezeichen, Suchverlauf, Rückmeldungen und Präferenzen. Sie sind **unverschlüsselt** und enthalten keine installierten Ressourcen/Audios: privat aufbewahren und Ressourcen getrennt installieren.
+Sicherungen enthalten Sitzungen, Antworten, Antwortentwürfe, Lesezeichen, Suchverlauf, Rückmeldungen und Präferenzen. Sie sind **unverschlüsselt** und enthalten keine installierten Ressourcen/Audios: privat aufbewahren und Ressourcen getrennt installieren.
 
 <a id="readme-sync"></a>
 
 ## Automatische GitHub-Synchronisierung
 
 1. Verbinde GitHub in den Einstellungen und wähle ein Kontoprofil oder kopiere das lokale Profil dorthin.
-2. Erstelle ein eigenes **privates** Daten-Repository, gewähre der GitHub App Zugriff und wähle/prüfe es bei der Einrichtung.
+2. Erstelle ein eigenes **privates** Daten-Repository mit einer README-Datei. Gewähre der GitHub App Zugriff und wähle und prüfe das Repository bei der Einrichtung.
 3. Die bidirektionale Synchronisierung überträgt Lernzusammenfassungen, Lesezeichen, Suchverlauf, Präferenzen und unterstützte Löschungen. Offline-Änderungen bleiben bis zur Wiederverbindung erhalten.
 
 Die Karte zeigt laufende/abgeschlossene Synchronisierung, Offline-Wartestatus oder Fehler sowie den letzten Erfolg. Nutze **Jetzt synchronisieren / Erneut versuchen**, pausiere die Automatik oder löse die Repository-Bindung in der Einrichtung. Konfliktdaten lassen sich beim entsprechenden Wiederherstellungsangebot exportieren. Vollständige Sitzungen, Antworten und installierte Audios werden nicht übertragen; dafür dient die Sicherung.
@@ -190,7 +190,6 @@ npm run preview
 
 Öffne die [lokale Vorschau](http://127.0.0.1:8787/today). Lokales Lernen benötigt keine GitHub-/Cloudflare-Zugangsdaten.
 
-- [Benutzerhandbuch (Englisch)](../README.md#readme-contents)
 - [Entwicklung und Prüfungen (Englisch)](development.md)
 - [Community-ZIP-Format](../community-content.md)
 - [MCP-Clients (Englisch)](mcp-clients.md)
