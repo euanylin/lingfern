@@ -1,70 +1,142 @@
-export function checkServiceWorkerUpdate(registration: ServiceWorkerRegistration, preparing: () => void, signal: AbortSignal): Promise<boolean> {
-  if (signal.aborted) return Promise.reject(signal.reason);
-  if (registration.waiting) return Promise.resolve(true);
-  const firstInstall = !registration.active;
-  return new Promise((resolve, reject) => {
-    let worker: ServiceWorker | null = null, finished = false;
-    const cleanup = () => {
-      clearTimeout(timeout);
-      registration.removeEventListener('updatefound', observe);
-      worker?.removeEventListener('statechange', changed);
-      signal.removeEventListener('abort', aborted);
-    };
-    const complete = (error?: unknown, available?: boolean) => {
-      if (finished) return;
-      finished = true; cleanup();
-      if (available === undefined) reject(error); else resolve(available);
-    };
-    const changed = () => {
-      if (finished) return;
-      if (worker?.state === 'activated') complete(undefined, !firstInstall);
-      else if (registration.waiting && !firstInstall) complete(undefined, true);
-      else if (registration.installing && registration.installing !== worker) observe();
-      else if (worker?.state === 'redundant') complete(new Error('UPDATE_INSTALL_FAILED'));
-    };
-    const observe = () => {
-      if (finished) return;
-      const next = registration.installing;
-      if (next && next !== worker) {
-        worker?.removeEventListener('statechange', changed);
-        worker = next; worker.addEventListener('statechange', changed);
-        // Downloading a discovered update needs its own budget after the quick version check.
-        clearTimeout(timeout);
-        timeout = setTimeout(() => complete(new Error('UPDATE_TIMEOUT')), 120000);
-        preparing();
-      }
-      changed();
-    };
-    const aborted = () => complete(signal.reason);
-    let timeout = setTimeout(() => complete(new Error('UPDATE_TIMEOUT')), 15000);
-    registration.addEventListener('updatefound', observe);
-    signal.addEventListener('abort', aborted, { once: true });
-    observe();
-    // Reuse an installation already in progress instead of queueing another check.
-    if (!worker && !finished) {
-      try {
-        void registration.update().then(() => {
-          observe();
-          if (!worker && !finished) complete(undefined, false);
-        }, error => complete(error));
-      } catch (error) { complete(error); }
+export type UpdateCandidate = { registration: ServiceWorkerRegistration; worker: ServiceWorker };
+type CheckResult = UpdateCandidate | 'current' | 'offline' | 'unavailable';
+type CheckProgress = 'delayed' | 'preparing';
+
+const discoveryDeadline = 60_000, installationDeadline = 120_000, slowResponse = 15_000;
+
+// Native registration and update promises cannot be cancelled. Stop our observers and
+// guard every subsequent action even when a browser promise resolves after the deadline.
+async function withDeadline<T>(signal: AbortSignal, duration: number,
+  run: (signal: AbortSignal, extend: (ms: number) => void) => Promise<T>,
+): Promise<T> {
+  signal.throwIfAborted();
+  const operation = new AbortController();
+  const cancel = () => operation.abort(signal.reason);
+  signal.addEventListener('abort', cancel, { once: true });
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const extend = (ms: number) => {
+    clearTimeout(timer);
+    timer = setTimeout(() => operation.abort(new DOMException('UPDATE_TIMEOUT', 'TimeoutError')), ms);
+  };
+  const stopped = new Promise<never>((_, reject) => {
+    operation.signal.addEventListener('abort', () => reject(operation.signal.reason), { once: true });
+  });
+  extend(duration);
+  try { return await Promise.race([stopped, run(operation.signal, extend)]); }
+  finally { clearTimeout(timer); signal.removeEventListener('abort', cancel); operation.abort(); }
+}
+
+// Follow the registration as workers move between installing, waiting and active.
+function observeRegistration(registration: ServiceWorkerRegistration, changed: () => void) {
+  let worker: ServiceWorker | null = null;
+  const observe = () => {
+    const next = registration.installing ?? registration.waiting ?? registration.active;
+    if (next !== worker) {
+      worker?.removeEventListener('statechange', observe);
+      worker = next;
+      worker?.addEventListener('statechange', observe);
     }
+    changed();
+  };
+  registration.addEventListener('updatefound', observe);
+  return { observe, stop() {
+    registration.removeEventListener('updatefound', observe);
+    worker?.removeEventListener('statechange', observe);
+  } };
+}
+
+export function observeAppUpdate(container: ServiceWorkerContainer, registration: ServiceWorkerRegistration,
+  documentController: ServiceWorker | null, publish: (candidate: UpdateCandidate | null) => void,
+) {
+  const refresh = () => {
+    // A first install claims the initial page without requiring a refresh.
+    documentController ??= container.controller;
+    const { active, waiting } = registration;
+    const changedController = active && documentController && active !== documentController &&
+      (active === container.controller || active.state === 'activating');
+    const worker = (active && waiting) || (changedController ? active : null);
+    publish(worker ? { registration, worker } : null);
+  };
+  const observer = observeRegistration(registration, refresh);
+  container.addEventListener('controllerchange', refresh);
+  observer.observe();
+  return () => { observer.stop(); container.removeEventListener('controllerchange', refresh); };
+}
+
+export function checkServiceWorkerUpdate(container: ServiceWorkerContainer, signal: AbortSignal,
+  options: {
+    progress: (phase: CheckProgress) => void;
+    online: () => boolean;
+    register?: () => Promise<ServiceWorkerRegistration>;
+    onRegistration?: (registration: ServiceWorkerRegistration) => void;
+  },
+): Promise<CheckResult> {
+  return withDeadline<CheckResult>(signal, discoveryDeadline, async (operation, extend) => {
+    const slow = setTimeout(() => options.progress('delayed'), slowResponse);
+    operation.addEventListener('abort', () => clearTimeout(slow), { once: true });
+    let registration = await container.getRegistration('/');
+    operation.throwIfAborted();
+    const fresh = !registration;
+    if (!registration) {
+      if (!options.online()) return 'offline';
+      if (!options.register) return 'unavailable';
+      registration = await options.register();
+      operation.throwIfAborted();
+    }
+    options.onRegistration?.(registration);
+    operation.throwIfAborted();
+    const reg = registration;
+    if (reg.active && reg.waiting) return { registration: reg, worker: reg.waiting };
+    const firstInstall = !reg.active || (reg.active.state === 'activating' &&
+      (!container.controller || reg.active === container.controller));
+    if (!reg.installing && !reg.waiting && reg.active?.state !== 'activating') {
+      if (fresh && reg.active) return 'current';
+      if (!options.online()) return 'offline';
+    }
+    return new Promise<CheckResult>((resolve, reject) => {
+      let installing: ServiceWorker | null = null;
+      const observer = observeRegistration(reg, () => {
+        const next = reg.installing ?? reg.waiting ?? (reg.active?.state === 'activating' ? reg.active : null);
+        if (next && next !== installing) {
+          if (!installing) {
+            clearTimeout(slow); extend(installationDeadline); options.progress('preparing');
+          }
+          installing = next;
+        }
+        if (reg.waiting && !firstInstall) resolve({ registration: reg, worker: reg.waiting });
+        else if (installing?.state === 'activated') resolve(firstInstall ? 'current' : { registration: reg, worker: installing });
+        else if (installing?.state === 'redundant') reject(new Error('UPDATE_INSTALL_FAILED'));
+      });
+      operation.addEventListener('abort', observer.stop, { once: true });
+      observer.observe();
+      if (!installing && !fresh) {
+        void reg.update().then(() => {
+          if (operation.aborted) return;
+          observer.observe();
+          if (!installing) resolve('current');
+        }, reject);
+      }
+    });
   });
 }
 
-// Another tab may activate a worker outside this tab's Workbox lifecycle.
-export async function activateWaitingUpdate(container: ServiceWorkerContainer, registration: ServiceWorkerRegistration) {
-  const worker = registration.waiting;
-  if (!worker) return;
-  await new Promise<void>((resolve, reject) => {
-    const cleanup = () => { clearTimeout(timeout); container.removeEventListener('controllerchange', changed); };
+export function activateWaitingUpdate(container: ServiceWorkerContainer, { registration, worker }: UpdateCandidate,
+  signal: AbortSignal, whenIdle: (activate: () => void) => Promise<boolean>,
+): Promise<boolean> {
+  return withDeadline(signal, 15_000, operation => new Promise<boolean>((resolve, reject) => {
     const changed = () => {
-      if (container.controller !== worker) return;
-      cleanup(); resolve();
+      if (worker.state === 'redundant') reject(new Error('UPDATE_REPLACED'));
+      else if (container.controller === worker) resolve(true);
+      else if (registration.waiting !== worker && registration.active !== worker) reject(new Error('UPDATE_REPLACED'));
     };
-    const timeout = setTimeout(() => { cleanup(); reject(new Error('UPDATE_TIMEOUT')); }, 15000);
-    container.addEventListener('controllerchange', changed);
-    try { worker.postMessage({ type: 'SKIP_WAITING' }); changed(); }
-    catch (error) { cleanup(); reject(error); }
-  });
+    void whenIdle(() => {
+      operation.throwIfAborted();
+      container.addEventListener('controllerchange', changed, { signal: operation });
+      worker.addEventListener('statechange', changed, { signal: operation });
+      if (container.controller !== worker && registration.waiting === worker && worker.state !== 'redundant') {
+        worker.postMessage({ type: 'SKIP_WAITING' });
+      }
+      changed();
+    }).then(allowed => { if (!allowed) resolve(false); }, reject);
+  }));
 }

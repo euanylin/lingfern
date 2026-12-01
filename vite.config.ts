@@ -6,6 +6,7 @@ import { VitePWA } from 'vite-plugin-pwa';
 import { renderPageHtml } from './src/shared/seo.ts';
 import { generatorInputs } from './scripts/generator-inputs.ts';
 import { publicPrerender } from './scripts/prerender.ts';
+import { serviceWorkerBuild } from './scripts/service-worker-build.ts';
 
 // Preserve full public provenance; load display credits only.
 const audioCredits = (path: string) => JSON.stringify(JSON.parse(readFileSync(path, 'utf8')).map((item: Record<string, unknown>) => Object.fromEntries(['ipa', 'source', 'author', 'license', 'licenseUrl', 'changes'].map(key => [key, item[key]]))));
@@ -17,6 +18,8 @@ function generatorHash() {
 }
 
 const fixtureRoot = process.env.LINGFERN_OFFLINE_FIXTURES === '1' ? '/tmp/lingfern-offline-fixtures-resources' : '/tmp/lingfern-test-fixtures-resources';
+
+const workerBuild = serviceWorkerBuild();
 
 export default defineConfig(({ mode }) => ({
   publicDir: mode === 'test-fixtures' ? `${fixtureRoot}/public` : 'public',
@@ -34,13 +37,14 @@ export default defineConfig(({ mode }) => ({
     manifest: { id: '/', name: 'Lingfern', short_name: 'Lingfern', description: 'Read, listen, and grow into English.', start_url: '/', scope: '/', display: 'standalone', background_color: '#FFFFFF', theme_color: '#FFFFFF', icons: [{ src: '/icon-192.png', sizes: '192x192', type: 'image/png' }, { src: '/icon-512.png', sizes: '512x512', type: 'image/png' }, { src: '/icon.svg', sizes: 'any', type: 'image/svg+xml' }] },
     // Keep the full quote catalogue and evidence available offline.
     injectManifest: {
-      maximumFileSizeToCacheInBytes: 4 * 1024 * 1024, globIgnores: ['prerender/**'], globPatterns: ['**/*.{html,js,css,svg,png,webmanifest}', 'audio/a1-words/word-*.mp3', 'daily-quotes/*.{md,txt,json}', 'THIRD_PARTY_NOTICES.md', 'ipa/CC-BY-SA-*.txt', 'licenses/**/*', 'corpus/*.{md,txt}', 'dictionary/oewn-2025/{README.md,LICENSE.md,WNDB_License.txt}'],
+      buildPlugins: { vite: [workerBuild.worker] },
+      maximumFileSizeToCacheInBytes: 4 * 1024 * 1024, globIgnores: ['prerender/**', 'assets/sw-runtime-*.js', 'assets/sw-precache-*.js'], globPatterns: ['**/*.{html,js,css,svg,png,webmanifest}', 'audio/a1-words/word-*.mp3', 'daily-quotes/*.{md,txt,json}', 'THIRD_PARTY_NOTICES.md', 'ipa/CC-BY-SA-*.txt', 'licenses/**/*', 'corpus/*.{md,txt}', 'dictionary/oewn-2025/{README.md,LICENSE.md,WNDB_License.txt}'],
       // Refetch notices cached before their browser-readable Content-Type was set.
       manifestTransforms: [entries => ({ manifest: entries.map(entry => entry.url.startsWith('licenses/') || [
         'THIRD_PARTY_NOTICES.md', 'dictionary/oewn-2025/README.md', 'dictionary/oewn-2025/LICENSE.md', 'daily-quotes/README.md',
       ].includes(entry.url) ? { ...entry, revision: `${entry.revision}-text-plain` } : entry) })],
     },
-  })],
+  }), workerBuild.entry],
   // Keep shared validation outside the entry to avoid its async catalogue cycle.
   build: { sourcemap: true, rolldownOptions: { input: ['index.html', '404.html'], output: { codeSplitting: { groups: [{ name: id => `messages-${id.split(/[\\/]/).at(-2)}`, test: /src[\\/]locales[\\/](?!en[\\/])[^/\\]+[\\/]messages\.json$/ }, { name: 'content', test: /src[\\/]shared[\\/]content\.ts$/ }, { name: 'app-shell', tags: ['$initial'], entriesAware: true }, { name: 'text-review', test: /content[\\/]corpus[\\/]text-review-rules\.json$/ }] } } } },
   server: { proxy: Object.fromEntries(['/api', '/mcp', '/oauth', '/.well-known'].map(route => [route, 'http://127.0.0.1:8787'])) },

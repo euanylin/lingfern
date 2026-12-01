@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { bindRepositorySchema, inspectRepositorySchema, profileIdSchema, repositoryMarkerSchema, repositoryNameSchema } from '../src/shared/repository';
+import { bindRepositorySchema, disconnectRepositorySchema, inspectRepositorySchema, profileIdSchema, repositoryMarkerSchema, repositoryNameSchema } from '../src/shared/repository';
 import { ApiError, boundedBody, digest, githubCredential, privateJson, randomSecret, requireSession, revokeAccount, syncEnabled, type AuthEnv, type WebSession } from './auth';
 import { github } from './github';
 import { syncUploadSchema, syncKnownFilesSchema, syncByteLimit, validateSyncBatch } from '../src/shared/sync';
@@ -123,8 +123,16 @@ export async function repositoryRoute(request: Request, env: AuthEnv): Promise<R
     const limit = await db.prepare('INSERT INTO auth_limits(key,count,expires_at) VALUES(?,1,?) ON CONFLICT(key) DO UPDATE SET count=count+1 RETURNING count').bind(key, now + 120).first<{ count: number }>();
     if (!limit || limit.count > 20) { const response = privateJson({ error: 'RATE_LIMITED' }, 429); response.headers.set('Retry-After', String(60 - now % 60)); return response; }
     if (url.pathname === '/api/sync/disconnect') {
-      const value = await input(request, z.object({ profileId: profileIdSchema, confirm: z.literal(true) }).strict());
-      await db.batch([db.prepare('DELETE FROM repository_bindings WHERE account_id=? AND profile_id=?').bind(session.id, value.profileId), db.prepare('DELETE FROM binding_intents WHERE account_id=? AND profile_id=?').bind(session.id, value.profileId)]);
+      const { profileId, binding } = await input(request, disconnectRepositorySchema);
+      if (!binding) throw new ApiError('AUTHORISATION_CHANGED', 409);
+      // Legacy rows have an empty generation. Every new confirmation assigns a fresh one.
+      const target = 'account_id=? AND profile_id=? AND owner_login=? AND repository_name=? AND binding_version=? AND EXISTS(SELECT 1 FROM sessions JOIN accounts ON accounts.id=sessions.account_id WHERE sessions.hash=? AND accounts.revoked=0 AND sessions.expires_at>unixepoch() AND sessions.absolute_expires_at>unixepoch())';
+      const parameters = [session.id, profileId, binding.owner, binding.name, binding.bindingVersion ?? '', session.hash];
+      const [, removed] = await db.batch([
+        db.prepare(`DELETE FROM binding_intents WHERE account_id=? AND profile_id=? AND EXISTS(SELECT 1 FROM repository_bindings WHERE ${target})`).bind(session.id, profileId, ...parameters),
+        db.prepare(`DELETE FROM repository_bindings WHERE ${target} RETURNING profile_id`).bind(...parameters),
+      ]);
+      if (!removed.results.length) throw new ApiError('AUTHORISATION_CHANGED', 409);
       return privateJson({ disconnected: true });
     }
     const credential = await githubCredential(env, session.id);

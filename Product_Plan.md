@@ -1832,7 +1832,7 @@ Migrate schemas through Dexie's database-upgrade mechanism, not deletion/recreat
 
 ### 21.4 vite-plugin-pwa and Workbox: Controlled Offline Behaviour
 
-[The Vite configuration](vite.config.ts) uses `injectManifest` with prompted updates. [The Service Worker](src/sw.ts) installs the explicit manifest in bounded parallel batches using Workbox's precache keys and checks. The shell, public code and selected first-use assets are precached. Wider courses and audio install separately. Review the emitted manifest for public files only. Leave API, OAuth, MCP, discovery and credentialled responses out of the cache.[59][60][76]
+[The Vite configuration](vite.config.ts) uses `injectManifest` with prompted updates. The small update entry imports the content-addressed manifest and Worker code. [The Service Worker](src/sw.ts) checks the Workbox revision keys and installs missing assets with up to six concurrent downloads. The shell, public code and selected first-use assets are precached. Wider courses and audio install separately. Review the emitted manifest for public files only. Leave API, OAuth, MCP, discovery and credentialled responses out of the cache.[59][60][76]
 
 Do not send update-activation messages while learning/check sessions are active. Prompt only after local saving and no active checks in any tab. Reopening may load a new program, so retain installed materials and rule identifiers needed by historical sessions. Cleanup removes only unreferenced public assets, not learning tables.
 

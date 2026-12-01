@@ -63,6 +63,19 @@ export async function saveFeedbackNote(note: FeedbackNote) {
 }
 // Web Locks allow immediate handoff; the 15s lease protects fallback sessions.
 const LEASE_MS = 15_000;
+export const sessionLockName = (id: string) => `lingfern-session:${id}`;
+
+export async function whenLearningIdle(activate: () => boolean): Promise<boolean> {
+  // Suspended tabs may still own their Web Lock after the heartbeat lease expires.
+  const snapshot = await navigator.locks?.query?.();
+  const held = new Set(snapshot?.held?.map(lock => lock.name));
+  return db.transaction('r', sessions, async () => {
+    const now = Date.now();
+    const busy = await sessions.where('status').equals('active')
+      .filter(session => held.has(sessionLockName(session.id)) || !!session.owner && session.leaseUntil > now).first();
+    return !busy && activate();
+  });
+}
 
 // Keep the installation ID across account/profile changes; never import or sync it.
 const CHECK_DEVICE_KEY = 'check-device-id';

@@ -1,11 +1,26 @@
 import { afterEach, expect, it, vi } from 'vitest';
-import { activateWaitingUpdate, checkServiceWorkerUpdate } from '../src/app/serviceWorkerUpdate';
+import { activateWaitingUpdate, checkServiceWorkerUpdate, observeAppUpdate } from '../src/app/serviceWorkerUpdate';
+
+function deferred<T>() {
+  let resolve!: (value: T) => void;
+  const promise = new Promise<T>(done => { resolve = done; });
+  return { promise, resolve };
+}
+
+function fakeWorker(state: ServiceWorkerState = 'installed') {
+  return Object.assign(new EventTarget(), { state, postMessage: vi.fn() });
+}
+type Worker = ReturnType<typeof fakeWorker>;
+function asRegistration(value: unknown) { return value as ServiceWorkerRegistration; }
 
 function setup() {
-  const events = new EventTarget();
-  const worker = { postMessage: vi.fn() };
-  const container = Object.assign(events, { controller: null as unknown });
-  return { worker, container, activate: () => activateWaitingUpdate(container as ServiceWorkerContainer, { waiting: worker } as unknown as ServiceWorkerRegistration) };
+  const worker = fakeWorker(), active = fakeWorker('activated');
+  const registration = { waiting: worker as Worker | null, active };
+  const container = Object.assign(new EventTarget(), { controller: active });
+  const controller = new AbortController();
+  const activate = (guard = async (send: () => void) => { send(); return true; }) => activateWaitingUpdate(
+    container as unknown as ServiceWorkerContainer, { registration: asRegistration(registration), worker: worker as unknown as ServiceWorker }, controller.signal, guard);
+  return { worker, registration, container, controller, activate };
 }
 afterEach(() => vi.useRealTimers());
 
@@ -14,32 +29,68 @@ it('waits for the actual waiting worker to control this tab, including externall
   let complete = false;
   const result = activate().then(() => { complete = true; });
   expect(worker.postMessage).toHaveBeenCalledWith({ type: 'SKIP_WAITING' });
-  container.controller = {}; container.dispatchEvent(new Event('controllerchange'));
+  container.controller = fakeWorker(); container.dispatchEvent(new Event('controllerchange'));
   await Promise.resolve(); expect(complete).toBe(false);
   container.controller = worker; container.dispatchEvent(new Event('controllerchange'));
   await result; expect(complete).toBe(true);
 });
-it('handles an already activated worker without waiting for an event that already happened', async () => {
-  const { container } = setup();
-  await expect(activateWaitingUpdate(container as ServiceWorkerContainer, { waiting: null } as ServiceWorkerRegistration)).resolves.toBeUndefined();
+it('recognizes the same worker after another tab activated it, without sending a second message', async () => {
+  const { registration, worker, container, activate } = setup();
+  registration.waiting = null; registration.active = container.controller = worker;
+  await expect(activate()).resolves.toBe(true);
+  expect(worker.postMessage).not.toHaveBeenCalled();
+});
+it('refuses to refresh for a candidate that was replaced before confirmation', async () => {
+  const { registration, worker, activate } = setup();
+  registration.waiting = fakeWorker();
+  await expect(activate()).rejects.toThrow('UPDATE_REPLACED');
+  expect(worker.postMessage).not.toHaveBeenCalled(); expect(registration.waiting.postMessage).not.toHaveBeenCalled();
 });
 it('reports failed activation rather than silently leaving an inert confirmation', async () => {
   vi.useFakeTimers();
   const { activate } = setup();
   const result = expect(activate()).rejects.toThrow('UPDATE_TIMEOUT');
-  await vi.advanceTimersByTimeAsync(15000); await result;
+  await vi.advanceTimersByTimeAsync(15_000); await result;
+});
+it('honors a blocked task even if the candidate already controls this page', async () => {
+  const { container, worker, activate } = setup();
+  container.controller = worker;
+  await expect(activate(async () => false)).resolves.toBe(false);
+  expect(worker.postMessage).not.toHaveBeenCalled();
+});
+it.each(['timeout', 'abort'])('never sends a late activation after a stalled task guard (%s)', async reason => {
+  vi.useFakeTimers();
+  const { worker, activate, controller } = setup();
+  const gate = deferred<void>();
+  const result = expect(activate(async send => { await gate.promise; send(); return true; })).rejects.toThrow();
+  if (reason === 'abort') controller.abort();
+  else await vi.advanceTimersByTimeAsync(15_000);
+  await result; gate.resolve(); await Promise.resolve();
+  expect(worker.postMessage).not.toHaveBeenCalled(); expect(vi.getTimerCount()).toBe(0);
+});
+it('detects activation failure immediately if the worker becomes redundant', async () => {
+  const { worker, activate } = setup();
+  const result = expect(activate()).rejects.toThrow('UPDATE_REPLACED');
+  worker.state = 'redundant'; worker.dispatchEvent(new Event('statechange')); await result;
 });
 
 function checking(installing = false) {
-  const worker = Object.assign(new EventTarget(), { state: 'installing' as ServiceWorkerState });
+  const worker = fakeWorker('installing'), active = fakeWorker('activated');
   const registration = Object.assign(new EventTarget(), {
-    active: worker as typeof worker | null,
-    waiting: null as typeof worker | null,
-    installing: installing ? worker : null,
+    active: active as Worker | null, waiting: null as Worker | null, installing: installing ? worker : null,
     update: vi.fn(async () => {}),
   });
-  const controller = new AbortController(), preparing = vi.fn();
-  return { worker, registration, controller, preparing, check: () => checkServiceWorkerUpdate(registration as unknown as ServiceWorkerRegistration, preparing, controller.signal) };
+  const container = Object.assign(new EventTarget(), { controller: active, getRegistration: vi.fn(async (): Promise<ServiceWorkerRegistration | undefined> => asRegistration(registration)) });
+  const controller = new AbortController(), preparing = vi.fn(), progress = vi.fn((phase: string) => { if (phase === 'preparing') preparing(); });
+  const options = { progress, online: vi.fn(() => true), register: vi.fn(async () => asRegistration(registration)) };
+  const checkResult = () => checkServiceWorkerUpdate(container as unknown as ServiceWorkerContainer, controller.signal, options);
+  const check = async () => {
+    const result = await checkResult();
+    if (result === 'current') return false;
+    expect(result).toEqual({ registration, worker });
+    return true;
+  };
+  return { worker, registration, container, controller, preparing, options, check, checkResult };
 }
 
 it('uses a ready update without a redundant network check', async () => {
@@ -60,7 +111,7 @@ it('reports preparation immediately while keeping an unfinished update unavailab
     registration.installing = worker; registration.dispatchEvent(new Event('updatefound'));
   });
   let finished = false; const result = check().then(ready => { finished = true; return ready; });
-  expect(preparing).toHaveBeenCalledOnce();
+  await Promise.resolve(); expect(preparing).toHaveBeenCalledOnce();
   await vi.advanceTimersByTimeAsync(1800); expect(finished).toBe(false);
   registration.waiting = worker; registration.installing = null; worker.state = 'installed'; worker.dispatchEvent(new Event('statechange'));
   await expect(result).resolves.toBe(true); expect(vi.getTimerCount()).toBe(0);
@@ -68,7 +119,7 @@ it('reports preparation immediately while keeping an unfinished update unavailab
 it('reuses an existing installation without queueing another update', async () => {
   const { registration, worker, check, preparing } = checking(true);
   const result = check();
-  expect(preparing).toHaveBeenCalledOnce(); expect(registration.update).not.toHaveBeenCalled();
+  await Promise.resolve(); expect(preparing).toHaveBeenCalledOnce(); expect(registration.update).not.toHaveBeenCalled();
   registration.waiting = worker; worker.state = 'installed'; worker.dispatchEvent(new Event('statechange'));
   await expect(result).resolves.toBe(true);
 });
@@ -76,7 +127,7 @@ it('lets the initial offline installation finish without prompting for a reload'
   const { registration, worker, check, preparing } = checking(true);
   registration.active = null;
   const result = check();
-  expect(preparing).toHaveBeenCalledOnce();
+  await Promise.resolve(); expect(preparing).toHaveBeenCalledOnce();
   expect(registration.update).not.toHaveBeenCalled();
   registration.installing = null;
   worker.state = 'activated';
@@ -84,20 +135,41 @@ it('lets the initial offline installation finish without prompting for a reload'
   await expect(result).resolves.toBe(false);
 });
 
+it('does not offer a reload when the initial worker has already claimed the page during activation', async () => {
+  const { container, registration, checkResult } = checking();
+  const first = container.controller;
+  first.state = 'activating';
+  const result = checkResult(); await Promise.resolve();
+  first.state = 'activated'; first.dispatchEvent(new Event('statechange'));
+  await expect(result).resolves.toBe('current');
+  expect(registration.update).not.toHaveBeenCalled();
+});
+
 it('does not report a failed installation as the latest version', async () => {
   vi.useFakeTimers();
   const { registration, worker, check } = checking(true);
   const result = expect(check()).rejects.toThrow('UPDATE_INSTALL_FAILED');
-  registration.installing = null; worker.state = 'redundant'; worker.dispatchEvent(new Event('statechange'));
+  await Promise.resolve(); registration.installing = null; worker.state = 'redundant'; worker.dispatchEvent(new Event('statechange'));
   await result; expect(vi.getTimerCount()).toBe(0);
 });
+it('accepts a successful mobile check after 18 seconds without starting a second request', async () => {
+  vi.useFakeTimers();
+  const { registration, check } = checking();
+  registration.update.mockImplementation(() => new Promise<void>(resolve => setTimeout(resolve, 18_000)));
+  const result = expect(check()).resolves.toBe(false);
+  await vi.advanceTimersByTimeAsync(18_000);
+  await result;
+  expect(registration.update).toHaveBeenCalledOnce();
+  expect(vi.getTimerCount()).toBe(0);
+});
+
 it('bounds a stalled network check and ignores its late result', async () => {
   vi.useFakeTimers();
   const { registration, worker, check, preparing } = checking();
   let release!: () => void;
   registration.update.mockImplementation(() => new Promise<void>(resolve => { release = resolve; }));
-  const result = expect(check()).rejects.toThrow('UPDATE_TIMEOUT');
-  await vi.advanceTimersByTimeAsync(15000); await result;
+  const result = expect(check()).rejects.toMatchObject({ name: 'TimeoutError' });
+  await vi.advanceTimersByTimeAsync(60_000); await result;
   registration.installing = worker; registration.dispatchEvent(new Event('updatefound')); release(); await Promise.resolve();
   expect(preparing).not.toHaveBeenCalled(); expect(vi.getTimerCount()).toBe(0);
 });
@@ -115,11 +187,11 @@ it.each([false, true])('lets a real installation finish beyond the check deadlin
   let outcome = 'pending';
   const result = check().then(value => { outcome = value ? 'ready' : 'current'; }, () => { outcome = 'failed'; });
   if (!installing) {
-    await vi.advanceTimersByTimeAsync(14000);
+    await vi.advanceTimersByTimeAsync(59_000);
     registration.installing = worker; registration.dispatchEvent(new Event('updatefound')); release();
   }
-  await vi.advanceTimersByTimeAsync(20000);
-  expect(preparing).toHaveBeenCalledOnce(); expect(outcome).toBe('pending');
+  await vi.advanceTimersByTimeAsync(65_000);
+  await Promise.resolve(); expect(preparing).toHaveBeenCalledOnce(); expect(outcome).toBe('pending');
   registration.waiting = worker; registration.installing = null; worker.state = 'installed'; worker.dispatchEvent(new Event('statechange'));
   await result; expect(outcome).toBe('ready'); expect(vi.getTimerCount()).toBe(0);
 });
@@ -129,7 +201,7 @@ it.each([false, true])('cancels listeners and timers during an update (installin
   registration.update.mockImplementation(() => new Promise(() => {}));
   const remove = vi.spyOn(registration, 'removeEventListener'), removeWorker = vi.spyOn(worker, 'removeEventListener');
   const result = expect(check()).rejects.toThrow('Cancelled check');
-  controller.abort(new Error('Cancelled check')); await result;
+  await Promise.resolve(); controller.abort(new Error('Cancelled check')); await result;
   expect(remove).toHaveBeenCalledWith('updatefound', expect.any(Function));
   if (installing) expect(removeWorker).toHaveBeenCalledWith('statechange', expect.any(Function));
   registration.dispatchEvent(new Event('updatefound')); expect(preparing).toHaveBeenCalledTimes(installing ? 1 : 0);
@@ -142,7 +214,7 @@ it('does not begin an aborted check', async () => {
 });
 it('handles another tab activating the candidate without losing the refresh action', async () => {
   const { worker, check } = checking(true);
-  const result = check(); worker.state = 'activated'; worker.dispatchEvent(new Event('statechange'));
+  const result = check(); await Promise.resolve(); worker.state = 'activated'; worker.dispatchEvent(new Event('statechange'));
   await expect(result).resolves.toBe(true);
 });
 it('cleans up after a synchronous update failure', async () => {
@@ -152,9 +224,75 @@ it('cleans up after a synchronous update failure', async () => {
   await expect(check()).rejects.toThrow('Network failure'); expect(vi.getTimerCount()).toBe(0);
 });
 
-
 it.each([undefined, null])('keeps a rejected check as a failure even without an Error value (%s)', async reason => {
   const { registration, check } = checking();
   registration.update.mockRejectedValue(reason);
   await expect(check()).rejects.toBe(reason);
+});
+
+it.each(['lookup', 'registration'])('starts the discovery deadline before %s and ignores a late result', async phase => {
+  vi.useFakeTimers();
+  const { container, registration, options, checkResult } = checking();
+  const late = deferred<ServiceWorkerRegistration>();
+  if (phase === 'lookup') container.getRegistration.mockReturnValue(late.promise);
+  else { container.getRegistration.mockResolvedValue(undefined); options.register.mockReturnValue(late.promise); }
+  const result = expect(checkResult()).rejects.toMatchObject({ name: 'TimeoutError' });
+  await vi.advanceTimersByTimeAsync(15_000);
+  expect(options.progress).toHaveBeenCalledWith('delayed');
+  await vi.advanceTimersByTimeAsync(45_000); await result;
+  late.resolve(asRegistration(registration)); await Promise.resolve();
+  expect(options.register).toHaveBeenCalledTimes(phase === 'lookup' ? 0 : 1);
+  expect(registration.update).not.toHaveBeenCalled(); expect(vi.getTimerCount()).toBe(0);
+});
+it('does not start a fallback registration for a cancelled lookup', async () => {
+  const { controller, container, options, checkResult } = checking();
+  const late = deferred<undefined>();
+  container.getRegistration.mockReturnValue(late.promise);
+  const result = expect(checkResult()).rejects.toMatchObject({ name: 'AbortError' });
+  controller.abort(); await result; late.resolve(undefined); await Promise.resolve();
+  expect(options.register).not.toHaveBeenCalled();
+});
+it('can use a waiting update offline and avoids network calls without one', async () => {
+  const { options, container, registration, worker, checkResult } = checking();
+  options.online.mockReturnValue(false);
+  registration.waiting = worker;
+  await expect(checkResult()).resolves.toEqual({ registration, worker });
+  registration.waiting = null; await expect(checkResult()).resolves.toBe('offline');
+  container.getRegistration.mockResolvedValue(undefined); await expect(checkResult()).resolves.toBe('offline');
+  expect(registration.update).not.toHaveBeenCalled(); expect(options.register).not.toHaveBeenCalled();
+});
+it('tracks a replacement installation without resetting the installation budget', async () => {
+  vi.useFakeTimers();
+  const { worker, registration, preparing, checkResult } = checking(true);
+  const result = expect(checkResult()).rejects.toMatchObject({ name: 'TimeoutError' });
+  await vi.advanceTimersByTimeAsync(110_000);
+  registration.installing = fakeWorker('installing'); worker.state = 'redundant';
+  worker.dispatchEvent(new Event('statechange')); registration.dispatchEvent(new Event('updatefound'));
+  await vi.advanceTimersByTimeAsync(10_000); await result;
+  expect(preparing).toHaveBeenCalledOnce();
+});
+
+it('observes first install, waiting, replacement and controller changes without requesting activation', () => {
+  const { worker, registration, container } = checking(true);
+  registration.active = null;
+  const service = Object.assign(new EventTarget(), { controller: null as Worker | null });
+  const publish = vi.fn();
+  const stop = observeAppUpdate(service as unknown as ServiceWorkerContainer, asRegistration(registration), null, publish);
+  expect(publish).toHaveBeenLastCalledWith(null);
+  registration.installing = null; registration.active = service.controller = worker; worker.state = 'activated';
+  service.dispatchEvent(new Event('controllerchange'));
+  expect(publish).toHaveBeenLastCalledWith(null);
+  const replacement = fakeWorker('installing');
+  registration.installing = replacement; registration.dispatchEvent(new Event('updatefound'));
+  expect(publish).toHaveBeenLastCalledWith(null);
+  replacement.state = 'installed'; registration.installing = null; registration.waiting = replacement;
+  replacement.dispatchEvent(new Event('statechange'));
+  expect(publish).toHaveBeenLastCalledWith({ registration, worker: replacement });
+  registration.waiting = null; replacement.state = 'redundant'; replacement.dispatchEvent(new Event('statechange'));
+  expect(publish).toHaveBeenLastCalledWith(null);
+  registration.active = service.controller = container.controller; service.dispatchEvent(new Event('controllerchange'));
+  expect(publish).toHaveBeenLastCalledWith({ registration, worker: container.controller });
+  expect(worker.postMessage).not.toHaveBeenCalled();
+  stop(); publish.mockClear(); service.dispatchEvent(new Event('controllerchange'));
+  registration.dispatchEvent(new Event('updatefound')); expect(publish).not.toHaveBeenCalled();
 });

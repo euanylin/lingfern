@@ -57,6 +57,19 @@ async function editingAboveKeyboard(page: Page, workspace: boolean, width: numbe
   return { id, panel, input };
 }
 
+test('Escape used by an input method keeps the reading answer sheet open', async ({ page }) => {
+  const { panel, input } = await editingAboveKeyboard(page, true, 375);
+  for (const state of [{ isComposing: true }, { keyCode: 229 }]) {
+    await input.dispatchEvent('keydown', { key: 'Escape', ...state });
+    await expect(panel).toHaveAttribute('data-open', 'true');
+    await expect(input).toBeFocused();
+    await expect(input).toHaveValue('kept');
+  }
+  await input.press('Escape');
+  await expect(panel).toHaveAttribute('data-open', 'false');
+  await expect(panel.locator('.question-sheet-toggle')).toBeFocused();
+});
+
 for (const [workspace, width] of [[true, 375], [false, 375], [true, 768]] as const) test(`article scrolling keeps the editing sheet steady without changing focus: ${workspace}/${width}`, async ({ page }, info) => {
   const { id, panel, input } = await editingAboveKeyboard(page, workspace, width);
   const before = (await panel.boundingBox())!;

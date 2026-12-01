@@ -10,7 +10,7 @@ Updated 2026-12-01. Use the [handoff](DEVELOPMENT_HANDOFF.md) for release state 
 |---|---|---|
 | CORPUS-TOPIC-BALANCE | The November 24 run added 5,627 reading passages and 138 listening clips across 18 topics. In the sampled 1,536 starts per profile, new primary listening appeared in 103 fresh online starts, zero returning online starts with older packs and 605 starts offline with the new packs. Six topics gained only two clips each. | Collect publisher-confirmed continuous recordings for the sparsest topics. Recheck returning exposure with the same seed and history profiles, including the earlier five-point topic-exposure and repeated-work criteria. [Results and criteria](docs/history/README.md#corpus-and-teaching) |
 | TREE-FIRST-PAINT-FIT | The reported mobile trace had CLS 0.106. Compiled Chrome at 412 × 823 px confirmed the fit fix reused the root node with 0.047 px movement and no layout-shift entries. The test used isolated browser data and stubbed API and Service Worker registration. The prerendered toolbar shows 100% until hydration. | After publication, repeat the live PageSpeed run for the same route to check the shift and confirm fit, zoom and fullscreen controls. |
-| DEVELOPMENT-DEPENDENCY-ADVISORIES | The 2026-11-15 audit recorded 12 development-only findings (2 low, 10 moderate), with zero runtime, high or critical findings at that check. The remaining paths involved `minimatch` through TypeScript ESLint, `glob` through Workbox and `deepmerge`. Inspected callers used owned patterns and hardcoded defaults and did not pass an abort signal to `glob`. | Recheck resolved dependency versions before updating. Require lint, the unit suite and a build for an upgrade. Preserve the existing no-force policy and record the audit result and any remaining reachable paths. |
+| DEVELOPMENT-DEPENDENCY-ADVISORIES | The December 1 npm audit found 10 moderate development dependency entries through the `minimatch` and `glob` chains. The production dependency audit returned zero findings. Updating `cross-spawn` from 7.0.6 to 7.1.2 cleared the critical Windows development-tool advisory. Workbox calls `globSync` with build-owned patterns and no abort signal. ESLint uses the project tsconfig. | Recheck compatible upstream releases for both chains and run lint, unit tests and the production build before changing them. [Windows advisory](https://github.com/advisories/GHSA-ghv9-86vm-4v8m) |
 
 ## Syntax-analysis boundaries
 
@@ -26,6 +26,30 @@ The November 30 audit validated specific repairs across the rule route and four 
 `src/shared/tree-lexicon.ts` is generated from the installed WordNet buckets. Regenerate it with `npm run tree:lexicon` after dictionary changes. [Lexicon regression](tests/tree-lexicon.test.ts)
 
 ## Resolved maintenance issues
+
+### December 1 release review
+
+| Reproduction | Repair and regression |
+|---|---|
+| One tab confirms an update while another keeps the old document. The second tab opens a previously unused code-split feature offline. | The Worker keeps fingerprinted scripts and styles for open documents and collects obsolete chunks on a later activation after their owners leave. [Service Worker](src/sw.ts) · [Compiled upgrade checks](tests/sw-update.mjs) |
+| Press Escape to cancel an input-method candidate in the narrow reading answer sheet. | The sheet preserves the focused draft during composition and closes on ordinary Escape. The 375 × 640 Chrome regression reproduced the original focus loss. [Keyboard regression](tests/browser/question-sheet-keyboard.spec.ts) |
+| One device opens repository settings, another changes the binding, then the first device confirms disconnection from the old view. | The disconnect request identifies the displayed repository and generation. The Worker checks this target in the same transaction that removes the binding and its intents. A stale confirmation preserves the new binding. [Worker](worker/repository.ts) · [Isolated sync check](tests/sync-worker.mjs) |
+
+### December 1 mobile update check
+
+The maintainer reported a Chrome update check failing after about 15 seconds. In a 393px Pixel 7 emulation, the released build showed the failure after 15.0 seconds even when a local server returned the valid, unchanged Worker script after an 18-second delay. The public site passed a normal-speed check in the same emulation. The phone’s network trace was unavailable.
+
+The Settings row now offers retry after 15 seconds and continues observing the original check. A valid response can complete the check for up to 60 seconds of discovery. Installation retains its separate 120-second budget. Retrying cancels the old observer. [Update handling](src/app/serviceWorkerUpdate.ts) · [Timing and cancellation tests](tests/serviceWorkerUpdate.test.ts) · [Compiled Settings regression](tests/sw-update.mjs)
+
+The follow-up review reproduced a Library tab reloading and losing typed text after the user chose Later in that tab and confirmed an update in Settings elsewhere. It also reproduced a registration lookup completing after the 60-second discovery deadline and overwriting the status. The page now observes the native registration and reloads only on confirmation of the specific worker. The full lookup, fallback registration and script check share the discovery deadline. Late results from expired or cancelled requests cannot start a new check. A prepared local update remains usable offline. [Registration and discovery](src/app/useAppUpdate.ts) · [Lifecycle regressions](tests/serviceWorkerUpdate.test.ts)
+
+Confirmation bounds the learning guard and controller change together. A held session lock still protects the lesson when its heartbeat lease expires. A failed or superseded candidate leaves the dialog retryable. Local compiled Chrome coverage includes a suspended heartbeat, per-tab dismissal and later offline confirmation, and a required precache asset returning HTTP 503. The previous worker continued to serve the app offline. The released-to-local upgrade preserved the stored lesson and answer or draft. [Session guard](src/data/db.ts) · [Compiled regressions](tests/sw-update.mjs) · [Dialog recovery](tests/browser/desktop-layout.spec.ts)
+
+### December 1 update speed
+
+An unchanged check downloaded the complete compiled Worker, and installation waited for the slowest write in each batch before scheduling more downloads. The no-store entry now imports the manifest and runtime by content hash. Workbox retains all 237 manifest entries and their revisions. The installer enumerates its own cache once and schedules missing keys in six slots. A failed download stops new work and leaves the current offline app available. [Build](scripts/service-worker-build.ts) · [Installation](src/sw.ts)
+
+A local gzip server with fixed per-file delays exercised fresh installs, warm no-update checks and 30 changed resources in mobile Chrome. The median transfer for an unchanged check fell from 45,622 to 166 body bytes. Revision repair, a missing imported script, HTTP 503 for a required icon, retry, offline use and an upgrade from the released build passed in isolated profiles. The reporting phone’s network was outside this benchmark. [Compiled regression](tests/sw-update.mjs) · Local measurements in `private/verification/update-speed-20261201/`.
 
 ### December 1 repository audit
 

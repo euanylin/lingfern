@@ -5,13 +5,12 @@ import { closeModal, isBackdropClick, showModal } from './modal';
 import { Component, lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState, useTransition, type ReactNode, type ComponentType, type ComponentProps } from 'react';
 import { createPortal } from 'react-dom';
 import { liveQuery } from 'dexie';
-import { registerSW } from 'virtual:pwa-register';
 import type { LearningHandle } from './Learning';
 import { version as appVersion } from '../../package.json';
 import { localDay } from '../core/dailyQuoteFormat';
 import { communityPackageReady } from '../data/communityInstall';
 import type { CompletionTime } from '../data/completionTiming';
-import { attempts, bootstrapSyncEvents, communityPacks, createCombinedPractice, createSession, db, profiles, projectPreferences, saveSetting, sessions, settings, syncClocks, type Attempt, type Session } from '../data/db';
+import { attempts, bootstrapSyncEvents, communityPacks, createCombinedPractice, createSession, db, profiles, projectPreferences, saveSetting, sessions, settings, syncClocks, whenLearningIdle, type Attempt, type Session } from '../data/db';
 import { purgeDeletedRecords, restartPractice } from '../data/deletion';
 import { installedOfflineGroups } from '../data/offline';
 import { activeCombinedPractice, activeCorpusPractice, selectPractice } from '../data/practice';
@@ -40,13 +39,19 @@ import { defaultOnlineDictionary, onlineDictionaries, type OnlineDictionaryId } 
 import { PracticeCard, practiceCardProgress } from './PracticeCard';
 import { PracticeOptions } from './PracticeOptions';
 import { scrollbarVisibility } from './scrollbarVisibility';
-import { activateWaitingUpdate, checkServiceWorkerUpdate } from './serviceWorkerUpdate';
+import { activateWaitingUpdate, type UpdateCandidate } from './serviceWorkerUpdate';
+import { useAppUpdate } from './useAppUpdate';
 import { PreferencePicker } from './SettingsPicker';
 import { TaskCatalogue } from './TaskCatalogue';
 import { TaskDetail } from './TaskDetail';
 import { touchFeedback } from './touchFeedback';
 import { useGithubSession } from './useGithubSession';
 import { retryPage } from './retryPage';
+
+const updateStatusKeys = {
+  checking: 'updateChecking', delayed: 'updateDelayed', preparing: 'updatePreparing', current: 'updateCurrent',
+  offline: 'updateOffline', unavailable: 'updateUnavailable', failed: 'updateFailed',
+} as const;
 
 const publicViews = {
   '/introduction': () => import('./Welcome').then(module => ({ default: module.Welcome })),
@@ -195,14 +200,13 @@ export function App({ initialPage, initialInterface }: { initialPage?: PublicPag
   const [starting, setStarting] = useState(false);
   const [offlineSnapshot, setOfflineSnapshot] = useState<{ profileId: string; groups: Set<string> }>();
   const [installedGroups, setInstalledGroups] = useState<Set<string>>(new Set());
-  const [updateAvailable, setUpdateAvailable] = useState(false);
-  const [updateBlocked, setUpdateBlocked] = useState(false);
-  const [updateDismissed, setUpdateDismissed] = useState(false);
-  const [confirmUpdate, setConfirmUpdate] = useState(false);
+  const { candidate: update, checkState: updateCheck, check: checkForUpdates } = useAppUpdate();
+  const [dismissedUpdate, setDismissedUpdate] = useState<ServiceWorker | null>(null);
+  const [confirmUpdate, setConfirmUpdate] = useState<UpdateCandidate | null>(null);
+  const [applyError, setApplyError] = useState<'blocked' | 'failed' | null>(null);
   const [applyingUpdate, setApplyingUpdate] = useState(false);
+  const activation = useRef<AbortController | null>(null);
   const updateDialog = useRef<HTMLDialogElement>(null), updateCancel = useRef<HTMLButtonElement>(null), updateTrigger = useRef<HTMLButtonElement | null>(null);
-  const [updateCheck, setUpdateCheck] = useState<'idle' | 'checking' | 'preparing' | 'current' | 'offline' | 'unavailable' | 'failed'>('idle');
-  const updateOperation = useRef<AbortController | undefined>(undefined);
   const updateBusy = updateCheck === 'checking' || updateCheck === 'preparing';
   const t = copy[locale];
   const sessionId = path.startsWith('/learn/') ? path.slice(7) : undefined;
@@ -322,10 +326,6 @@ export function App({ initialPage, initialInterface }: { initialPage?: PublicPag
     return () => observer.unsubscribe();
   }, [activeProfile, ready]);
   useEffect(() => {
-    registerSW({ immediate: true, onNeedRefresh: () => { updateOperation.current?.abort(); setUpdateCheck('idle'); setUpdateAvailable(true); setUpdateDismissed(false); } });
-    return () => updateOperation.current?.abort();
-  }, []);
-  useEffect(() => {
     let live = true, revision = 0;
     const refresh = () => {
       const current = ++revision;
@@ -436,44 +436,37 @@ export function App({ initialPage, initialInterface }: { initialPage?: PublicPag
     } catch { if (request === practiceRequest.current && activeProfile === currentProfile.current) setError('save'); } finally { setStarting(false); }
   }
   useEffect(() => { if (confirmUpdate) { showModal(updateDialog.current); updateCancel.current?.focus(); } }, [confirmUpdate]);
-  function requestUpdate(trigger: HTMLButtonElement) { updateTrigger.current = trigger; setUpdateBlocked(false); setConfirmUpdate(true); }
-  function closeUpdate() { if (applyingUpdate) return; closeModal(updateDialog.current, () => { setConfirmUpdate(false); updateTrigger.current?.focus(); }); }
-  async function applyUpdate() {
-    if (applyingUpdate) return;
-    setApplyingUpdate(true);
-    try {
-      const current = await sessions.where('status').equals('active').toArray();
-      if (sessionId || current.some(session => session.owner && session.leaseUntil > Date.now())) { setUpdateBlocked(true); return; }
-      setUpdateBlocked(false); setUpdateCheck('idle');
-      const registration = await navigator.serviceWorker?.getRegistration('/');
-      if (!registration?.active) throw new Error('UPDATE_UNAVAILABLE');
-      await activateWaitingUpdate(navigator.serviceWorker, registration);
-      window.location.reload();
-    } catch { setUpdateCheck('failed'); } finally { setApplyingUpdate(false); }
+  useEffect(() => {
+    setConfirmUpdate(null); setApplyingUpdate(false); setApplyError(null);
+    return () => { activation.current?.abort(); activation.current = null; };
+  }, [path]);
+  function requestUpdate(trigger: HTMLButtonElement) {
+    if (!update) return;
+    updateTrigger.current = trigger; setApplyError(null); setConfirmUpdate(update);
   }
-  async function checkForUpdates() {
-    if (updateOperation.current) return;
-    if (!navigator.onLine) { setUpdateCheck('offline'); return; }
+  function closeUpdate() {
+    if (activation.current) return;
+    closeModal(updateDialog.current, () => { setConfirmUpdate(null); updateTrigger.current?.focus(); });
+  }
+  async function applyUpdate() {
+    if (!confirmUpdate || activation.current) return;
     const operation = new AbortController();
-    updateOperation.current = operation; setUpdateCheck('checking');
+    activation.current = operation;
+    setApplyError(null); setApplyingUpdate(true);
     try {
-      const container = navigator.serviceWorker;
-      if (!container) { setUpdateCheck('unavailable'); return; }
-      const existing = await container.getRegistration('/');
+      const activated = await activateWaitingUpdate(navigator.serviceWorker, confirmUpdate, operation.signal,
+        activate => whenLearningIdle(() => {
+          if (currentPath.current.startsWith('/learn/')) return false;
+          activate(); return true;
+        }));
       if (operation.signal.aborted) return;
-      if (!existing && !import.meta.env.PROD) { setUpdateCheck('unavailable'); return; }
-      const registration = existing ?? await container.register('/sw.js', { scope: '/' });
-      if (operation.signal.aborted) return;
-      const available = await checkServiceWorkerUpdate(registration, () => setUpdateCheck('preparing'), operation.signal);
-      if (operation.signal.aborted) return;
-      if (available) { setUpdateAvailable(true); setUpdateDismissed(false); setUpdateCheck('idle'); }
-      else setUpdateCheck('current');
-    } catch (error) {
-      if (!operation.signal.aborted) {
-        const blocked = error instanceof DOMException && error.name === 'SecurityError';
-        setUpdateCheck(!navigator.onLine ? 'offline' : blocked ? 'unavailable' : 'failed');
-      }
-    } finally { if (updateOperation.current === operation) updateOperation.current = undefined; }
+      if (!activated || currentPath.current.startsWith('/learn/')) setApplyError('blocked');
+      else window.location.reload();
+    } catch {
+      if (!operation.signal.aborted) setApplyError('failed');
+    } finally {
+      if (activation.current === operation) { activation.current = null; setApplyingUpdate(false); }
+    }
   }
   const individualHistory = history.filter(item => !item.practiceGroupId || item.status !== 'active');
   const todayReading = selectPractice(catalogue, individualHistory, records, 'reading', undefined, new Date(), preferences, summaries);
@@ -552,11 +545,11 @@ export function App({ initialPage, initialInterface }: { initialPage?: PublicPag
           <SyncConflicts key={activeProfile} locale={locale} profileId={activeProfile}/>
           <PageBoundary locale={locale}><Suspense fallback={<p className="sr-only" role="status">{t.loading}</p>}><ProfileBackup locale={locale} activeProfile={activeProfile} onProfileChange={load}/></Suspense></PageBoundary>
         </div><section className="settings-update settings-card settings-about-update" aria-label={t.softwareUpdate}>
-          <button className="update-action settings-about-row settings-update-row" type="button" disabled={updateBusy} aria-disabled={updateBusy} aria-busy={updateBusy} data-update-ready={updateAvailable} onClick={event => { if (updateAvailable) requestUpdate(event.currentTarget); else void checkForUpdates(); }}>
+          <button className="update-action settings-about-row settings-update-row" type="button" disabled={updateBusy} aria-disabled={updateBusy} aria-busy={updateBusy} data-update-ready={!!update} onClick={event => { if (update) requestUpdate(event.currentTarget); else void checkForUpdates(); }}>
             <span>{t.checkUpdate}</span>
-            <span id="settings-update-value" className="settings-update-value" role="status" aria-live="polite" data-update-ready={updateAvailable && !updateBlocked}>
+            <span id="settings-update-value" className="settings-update-value" role="status" aria-live="polite" data-update-ready={!!update}>
               {updateBusy && <svg className="settings-update-spinner" viewBox="0 0 16 16" fill="none" aria-hidden="true"><circle cx="8" cy="8" r="6" stroke="currentColor" strokeWidth="2" opacity=".3"/><path d="M8 2a6 6 0 0 1 6 6" stroke="currentColor" strokeWidth="2" strokeLinecap="round"/></svg>}
-              {updateCheck === 'checking' ? t.updateChecking : updateCheck === 'preparing' ? t.updatePreparing : updateBlocked ? t.updateBlocked : updateAvailable ? t.updateNow : updateCheck === 'current' ? t.updateCurrent : updateCheck === 'offline' ? t.updateOffline : updateCheck === 'unavailable' ? t.updateUnavailable : updateCheck === 'failed' ? t.updateFailed : `v${appVersion.split('.').slice(0, 2).join('.')}`}
+              {update ? t.updateNow : updateCheck === 'idle' ? `v${appVersion.split('.').slice(0, 2).join('.')}` : t[updateStatusKeys[updateCheck]]}
             </span>
           </button>
           <a className="settings-about-row settings-about-link" href="/settings/about"><span>{t.about}</span><span dir="ltr" aria-hidden="true">→</span></a>
@@ -590,7 +583,7 @@ export function App({ initialPage, initialInterface }: { initialPage?: PublicPag
       </>}
     </header>}
     <main id="main" tabIndex={-1} className={missing ? 'not-found-main' : introducing ? 'welcome-main' : undefined}>
-      {updateAvailable && !updateDismissed && path !== '/settings' && <div className="notice update-notice"><span className="update-message" role="status">{t.updateReady}</span><div className="update-notice-actions"><button className="update-later" type="button" onClick={() => setUpdateDismissed(true)}>{t.updateLater}</button>{!sessionId && <button className="primary update-action" type="button" onClick={event => requestUpdate(event.currentTarget)}>{t.updateNow}</button>}</div></div>}
+      {update && dismissedUpdate !== update.worker && path !== '/settings' && <div className="notice update-notice"><span className="update-message" role="status">{sessionId ? t.updateAfterTask : t.updateReady}</span><div className="update-notice-actions"><button className="update-later" type="button" onClick={() => setDismissedUpdate(update.worker)}>{t.updateLater}</button>{!sessionId && <button className="primary update-action" type="button" onClick={event => requestUpdate(event.currentTarget)}>{t.updateNow}</button>}</div></div>}
       {error && <div className="error" role="alert">{error === 'read' ? t.readError : t.saveError} <button className="button" onClick={() => void load()}>{t.retry}</button> {lesson && <button className="button" onClick={() => setUnsavedDemo(true)}>{unsavedCopy[locale].open}</button>}</div>}
       <Suspense fallback={<p className="muted" role="status">{t.loadingPage}</p>}><PageBoundary key={path} locale={locale}>
       {missing ? <NotFound locale={locale}/> : unsavedDemo && lesson ? <UnsavedDemo lesson={lesson} locale={locale} onClose={() => setUnsavedDemo(false)}/> : !pageReady ? (!error && <p className="sr-only" role="status">{t.loading}</p>) : sessionId ? <Learning ref={learning} owner={owner} key={`${activeProfile}:${sessionId}`} id={sessionId} profileId={activeProfile} locale={locale} online={online} onlineDictionary={onlineDictionary} combinedSessions={history.filter(item => item.checkGroupId || item.practiceGroupId)}/> : introducing ? <Welcome locale={locale} profileId={activeProfile} online={online} date={todayDate} onDayChange={setTodayDate} onContinue={beginFirstRun} settings={settingsPage}/> : path === '/start' ? <FirstRun key={activeProfile} onComplete={completeFirstRun} profileId={activeProfile} initial={preferences} locale={locale} onLocale={previewFirstRunLocale} onSaved={value => { localPreferenceRevision.current++; setPreferences(value); }}/> : path === '/today' ? <>
@@ -631,8 +624,8 @@ export function App({ initialPage, initialInterface }: { initialPage?: PublicPag
     </main>
     {confirmUpdate && createPortal(<dialog ref={updateDialog} className="update-confirm-dialog" aria-labelledby="update-confirm-title" aria-describedby="update-confirm-description" onCancel={event => { event.preventDefault(); closeUpdate(); }} onClick={event => { if (isBackdropClick(event)) closeUpdate(); }}>
       <h2 id="update-confirm-title">{t.updateConfirm}</h2><p id="update-confirm-description">{t.updateConfirmDetail}</p>
-      {updateCheck === 'failed' && <p role="alert">{t.updateFailed}</p>}
-      {updateBlocked && <p className="error" role="alert">{t.updateBlocked}</p>}
+      {applyError === 'failed' && <p role="alert">{t.updateApplyFailed}</p>}
+      {applyError === 'blocked' && <p className="error" role="alert">{t.updateBlocked}</p>}
       <div className="update-confirm-actions"><button className="button" ref={updateCancel} type="button" disabled={applyingUpdate} onClick={closeUpdate}>{t.updateCancel}</button><button className="primary" type="button" disabled={applyingUpdate} aria-busy={applyingUpdate} onClick={() => void applyUpdate()}>{t.updateNow}</button></div>
     </dialog>, document.body)}
     {showMobileNav && <nav className="mobile-nav" dir="ltr" data-display={mobileNavDisplay ?? 'both'} data-pending={!mobileNavDisplay && error !== 'read' ? '' : undefined} aria-label={t.navigation}>{nav.map(n => <a key={n} aria-label={t[n]} aria-current={activeNav === n ? 'page' : undefined} href={`/${n}`}><NavIcon name={n}/><span className="nav-label" dir="auto">{t[n]}</span></a>)}</nav>}

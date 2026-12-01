@@ -1,6 +1,6 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import raw from './fixtures/content/a1-reading.json';
-import { advance, attempts, claimSession, createSession, db, recordDictionaryUse, releaseSession, revealHint, saveDraft, sessions, submit } from '../src/data/db';
+import { advance, attempts, claimSession, createSession, db, recordDictionaryUse, releaseSession, revealHint, saveDraft, sessionLockName, sessions, submit, whenLearningIdle } from '../src/data/db';
 
 beforeEach(async () => { await Promise.all(db.tables.map(table => table.clear())); });
 describe('local answer transactions', () => {
@@ -58,6 +58,25 @@ describe('local answer transactions', () => {
     const legacy = await createSession(raw);
     await claimSession(legacy.id, 'old-tab');
     await expect(claimSession(legacy.id, 'new-tab', Date.now(), undefined, true)).rejects.toThrow('BUSY');
+  });
+  it('allows an update after lease expiry only when no active lesson still holds its lock', async () => {
+    const session = await createSession(raw);
+    const activate = vi.fn(() => true);
+    vi.stubGlobal('navigator', {});
+    try {
+      await claimSession(session.id, 'fallback');
+      await expect(whenLearningIdle(activate)).resolves.toBe(false);
+      await sessions.update(session.id, { leaseUntil: 0 });
+      const held = [{ name: sessionLockName(session.id) }];
+      vi.stubGlobal('navigator', { locks: { query: async () => ({ held }) } });
+      await expect(whenLearningIdle(activate)).resolves.toBe(false);
+      expect(activate).not.toHaveBeenCalled();
+      held.pop();
+      await expect(whenLearningIdle(activate)).resolves.toBe(true);
+      held.push({ name: sessionLockName(session.id) });
+      await sessions.update(session.id, { status: 'completed' });
+      await expect(whenLearningIdle(activate)).resolves.toBe(true);
+    } finally { vi.unstubAllGlobals(); }
   });
   it('rolls back the answer when session writing fails, including completion', async () => {
     const s = await createSession(raw); await claimSession(s.id, 'tab-a');

@@ -1,5 +1,5 @@
 import { useEffect, useImperativeHandle, useRef, useState, type Ref } from 'react';
-import { beginCheck, claimSession, markExposure, releaseSession, sessions, type Session } from '../data/db';
+import { beginCheck, claimSession, markExposure, releaseSession, sessionLockName, sessions, type Session } from '../data/db';
 import { contentLanguage, contentText } from '../locales';
 import { practiceLocale, type Locale } from '../shared/content';
 import { deletionCopy } from './DeleteRecord';
@@ -13,7 +13,7 @@ const blockingErrors = ['CHECK_EXPOSED', 'CHECK_DEVICE', 'BUSY', 'NOT_FOUND', 'C
 function acquireSessionLock(id: string): Promise<(() => void) | undefined> {
   if (!navigator.locks) return Promise.resolve(undefined);
   return new Promise((resolve, reject) => {
-    void navigator.locks.request(`lingfern-session:${id}`, { ifAvailable: true }, lock => {
+    void navigator.locks.request(sessionLockName(id), { ifAvailable: true }, lock => {
       if (!lock) throw new Error('BUSY');
       return new Promise<void>(release => resolve(release));
     }).catch(reject);

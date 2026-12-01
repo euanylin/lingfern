@@ -25,7 +25,7 @@ function environment() {
       const query = { bind(...parameters: (string | number)[]) { values = parameters; return query; }, async first() { return sqlite.prepare(sql).get(...values) ?? null; }, async run() { return sqlite.prepare(sql).run(...values); }, async all() { return { results: sqlite.prepare(sql).all(...values) }; } };
       return query;
     },
-    async batch(queries: { run(): Promise<unknown> }[]) { sqlite.exec('BEGIN'); try { const result = []; for (const query of queries) result.push(await query.run()); sqlite.exec('COMMIT'); return result; } catch (error) { sqlite.exec('ROLLBACK'); throw error; } },
+    async batch(queries: { all(): Promise<unknown> }[]) { sqlite.exec('BEGIN'); try { const result = []; for (const query of queries) result.push(await query.all()); sqlite.exec('COMMIT'); return result; } catch (error) { sqlite.exec('ROLLBACK'); throw error; } },
   };
   const env: AuthEnv = { AUTH_DB: database as unknown as D1Database, LOCAL_AUTH: 'true', GITHUB_CLIENT_ID: 'test-app', GITHUB_CLIENT_SECRET: 'test-secret', TOKEN_ENCRYPTION_KEY: btoa('k'.repeat(32)) };
   return { env, sqlite };
@@ -467,14 +467,30 @@ test('repository discovery and installation return verify actual scope; confirma
   expect((await invoke('/api/sync/bind', { ...intent, confirm: false })).status).toBe(400);
   expect((await invoke('/api/sync/bind', { ...intent, confirm: true }, { 'X-CSRF-Token': 'wrong' })).status).toBe(403);
   expect(fixture.putCount).toBe(0);
-  expect((await invoke('/api/sync/bind', { ...intent, confirm: true })).status).toBe(200);
+  const first = await invoke('/api/sync/bind', { ...intent, confirm: true });
+  expect(first.status).toBe(200);
+  const original = repositoryBindingSchema.parse((await first.json() as { binding: unknown }).binding);
   expect(fixture.marker).toEqual({ product: 'Lingfern', formatVersion: 1, profileId: 'local-guest' });
   expect(sqlite.prepare('SELECT profile_id,repository_id,disabled FROM repository_bindings').get()).toEqual(expect.objectContaining({ profile_id: 'local-guest', repository_id: 21, disabled: 0 }));
   expect((await invoke('/api/sync/bind', { ...intent, confirm: true })).status).toBe(409);
   const again = await verify();
-  expect((await invoke('/api/sync/bind', { ...again, confirm: true })).status).toBe(200);
+  const replacement = await invoke('/api/sync/bind', { ...again, confirm: true });
+  expect(replacement.status).toBe(200);
+  const current = repositoryBindingSchema.parse((await replacement.json() as { binding: unknown }).binding);
+  expect(current.bindingVersion).not.toBe(original.bindingVersion);
   expect(fixture.putCount).toBe(1);
-  expect((await invoke('/api/sync/disconnect', { profileId: 'local-guest', confirm: true })).status).toBe(200);
+  await verify();
+  const disconnect = { profileId: 'local-guest', confirm: true };
+  const target = { owner: current.owner, name: current.name, bindingVersion: current.bindingVersion };
+  for (const stale of [undefined, { ...target, name: 'another-repository' }, { ...target, bindingVersion: original.bindingVersion }, { name: current.name, owner: current.owner }]) {
+    const response = await invoke('/api/sync/disconnect', { ...disconnect, binding: stale });
+    expect(response.status).toBe(409);
+    expect(await response.json()).toEqual({ error: 'AUTHORISATION_CHANGED' });
+    expect(sqlite.prepare('SELECT binding_version FROM repository_bindings').get()?.binding_version).toBe(current.bindingVersion);
+    expect(sqlite.prepare('SELECT count(*) AS n FROM binding_intents WHERE consumed=0').get()?.n).toBe(1);
+  }
+  expect((await invoke('/api/sync/disconnect', { ...disconnect, binding: target })).status).toBe(200);
+  expect(sqlite.prepare('SELECT count(*) AS n FROM binding_intents').get()?.n).toBe(0);
   expect(sqlite.prepare('SELECT count(*) AS n FROM repository_bindings').get()!.n).toBe(0);
   expect(sqlite.prepare('SELECT hash FROM sessions').get()!.hash).toBe(hash);
 });
@@ -966,7 +982,10 @@ test('sync availability is explicit, fails closed at transport, and never grants
   env.SYNC_ENABLED = 'false';
   expect((await invoke('/api/sync/changes?profileId=local-guest')).status).toBe(503);
   expect((await invoke('/api/sync/batches', {}, { 'X-CSRF-Token': 'wrong' })).status).toBe(403);
-  expect((await invoke('/api/sync/disconnect', { profileId: 'local-guest', confirm: true })).status).toBe(200);
+  sqlite.exec("UPDATE repository_bindings SET binding_version=''");
+  const legacy = { profileId: binding.profileId, confirm: true, binding: { name: binding.name, owner: binding.owner } };
+  expect((await invoke('/api/sync/disconnect', { ...legacy, binding: { ...legacy.binding, name: 'another-repository' } })).status).toBe(409);
+  expect((await invoke('/api/sync/disconnect', legacy)).status).toBe(200);
   env.SYNC_ENABLED = 'true'; sqlite.exec('UPDATE accounts SET revoked=1');
   expect((await invoke('/api/sync/changes?profileId=local-guest')).status).toBe(401);
   expect(sessionSummarySchema.parse(await (await authRoute(request('/api/session', { headers }), env))!.json()).syncAvailable).toBe(false);

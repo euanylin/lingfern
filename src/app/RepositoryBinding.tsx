@@ -58,11 +58,18 @@ export function RepositoryBinding({ locale, profileId, localProfileId, summary, 
     catch (error) { setIntent(undefined); fail(error); } finally { await resume?.().catch(() => setMessage('failed')); setBusy(false); }
   }
   async function disconnect() {
-    if (!confirm(t.disconnectConfirm)) return;
+    if (!binding || !confirm(`${binding.owner}/${binding.name}\n\n${t.disconnectConfirm}`)) return;
     setBusy(true); setMessage(undefined);
     let resume: (() => Promise<unknown>) | undefined;
-    try { resume = await pauseSyncConfiguration(localProfileId); await call('/api/sync/disconnect', { profileId, confirm: true }); setIntent(undefined); setMessage('disconnected'); await reload(); }
-    catch (error) { fail(error); } finally { await resume?.().catch(() => setMessage('failed')); setBusy(false); }
+    try {
+      resume = await pauseSyncConfiguration(localProfileId);
+      const { name, owner, bindingVersion } = binding;
+      await call('/api/sync/disconnect', { profileId, confirm: true, binding: { name, owner, bindingVersion } });
+      setIntent(undefined); setMessage('disconnected'); await reload();
+    } catch (error) {
+      fail(error);
+      if (error instanceof Error && error.message === 'AUTHORISATION_CHANGED') { setIntent(undefined); await reload(); }
+    } finally { await resume?.().catch(() => setMessage('failed')); setBusy(false); }
   }
   const connected = binding && !binding.disabled;
   const canInspect = choices?.some(choice => String(choice.repositoryId) === selected);

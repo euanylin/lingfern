@@ -1,34 +1,72 @@
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { createServer } from 'node:http';
-import { readFile } from 'node:fs/promises';
+import { readFile, readdir } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { chromium, expect } from '@playwright/test';
 
 const root = resolve('dist');
 const previousBuild = process.argv.find(argument => argument.startsWith('--previous-dist='))?.slice('--previous-dist='.length);
 const previousRoot = previousBuild ? resolve(previousBuild) : root;
+const entry = await readFile(join(root, 'sw.js'), 'utf8');
+const imports = [...entry.matchAll(/["'](\/assets\/sw-(?:precache|runtime)-[0-9a-f]{64}\.js)["']/g)].map(match => match[1]);
+const manifestPath = imports.find(path => path.startsWith('/assets/sw-precache-'));
+const runtimePath = imports.find(path => path.startsWith('/assets/sw-runtime-'));
+assert(manifestPath && runtimePath, 'The root worker imports the versioned manifest and runtime');
+const sha = body => createHash('sha256').update(body).digest('hex');
+for (const path of imports) assert(path.endsWith(sha(await readFile(join(root, path))) + '.js'));
+const manifestScript = await readFile(join(root, manifestPath), 'utf8');
+const runtimeUpdate = Buffer.concat([await readFile(join(root, runtimePath)), Buffer.from('\n// Isolated runtime revision.\n')]);
+const runtimeUpdatePath = '/assets/sw-runtime-' + sha(runtimeUpdate) + '.js';
+const runtimeUpdateEntry = entry.replace(runtimePath, runtimeUpdatePath);
+const entries = JSON.parse(manifestScript.slice('self.lingfernPrecache='.length).trimEnd().slice(0, -1));
+assert(entries.some(item => item.url === 'index.html'));
+assert(entries.every(item => !item.url.startsWith('assets/sw-')));
+assert(entries.some(item => item.url === 'icon-192.png'));
+const brokenEntries = entries.map(item => item.url === 'icon-192.png' ? { ...item, revision: 'unavailable-icon' } : item);
+const brokenManifest = `self.lingfernPrecache=${JSON.stringify(brokenEntries)};\n`;
+const brokenManifestPath = '/assets/sw-precache-' + sha(brokenManifest) + '.js';
+const repair = entries.find(item => item.url.startsWith('licenses/'));
+assert(repair);
+const requests = [];
 let updated = false;
 let invalidUpdate = false;
-let rejectedScripts = 0;
+let rejectedScripts = 0, rejectedAssets = 0;
 let installDelay = 0;
+let checkDelay = 0;
 const mime = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.webmanifest': 'application/manifest+json', '.json': 'application/json' };
 const server = createServer(async (request, response) => {
   const pathname = new URL(request.url ?? '/', 'http://localhost').pathname;
-  if (pathname === '/sw.js' && invalidUpdate === 'unavailable') {
+  requests.push(pathname);
+  if ((pathname === '/sw.js' && invalidUpdate === 'unavailable') || pathname === '/assets/missing-worker-runtime.js') {
     rejectedScripts++;
     response.writeHead(503).end();
     return;
   }
+  if (invalidUpdate === 'asset' && pathname === '/icon-192.png') {
+    rejectedAssets++; response.writeHead(503).end(); return;
+  }
+  if (pathname === '/sw.js' && checkDelay) await new Promise(resolve => setTimeout(resolve, checkDelay));
   const pageRoute = /^\/(start|today|progress|library(?:\/(?:dictionary|saved|ipa|grammar|history|trees))?|settings(?:\/about)?|learn\/[^/]+)$/.test(pathname);
   const servingRoot = updated ? root : previousRoot;
   const file = resolve(join(servingRoot, pathname === '/' || pageRoute ? 'index.html' : pathname.slice(1)));
   if (!file.startsWith(servingRoot + '/') && file !== join(servingRoot, 'index.html')) { response.writeHead(404).end(); return; }
   try {
-    const original = await readFile(file);
-    const body = pathname === '/sw.js' && invalidUpdate ? Buffer.from('This is deliberately invalid JavaScript for an isolated update failure.')
-      : pathname === '/sw.js' && updated ? Buffer.concat([original, Buffer.from(`\n// verified-update-2\n${installDelay ? `self.addEventListener('install', event => event.waitUntil(new Promise(resolve => setTimeout(resolve, ${installDelay}))));` : ''}\n`)]) : original;
+    let body;
+    if (pathname === brokenManifestPath) body = Buffer.from(brokenManifest);
+    else if (pathname === runtimeUpdatePath) body = runtimeUpdate;
+    else if (pathname === '/sw.js' && (invalidUpdate === 'asset' || invalidUpdate === 'restored')) {
+      body = Buffer.from(runtimeUpdateEntry.replace(manifestPath, brokenManifestPath));
+    } else if (pathname === '/sw.js' && invalidUpdate === 'import') {
+      body = Buffer.from(entry.replace(runtimePath, '/assets/missing-worker-runtime.js'));
+    } else if (pathname === '/sw.js' && invalidUpdate === true) {
+      body = Buffer.from('This is deliberately invalid JavaScript for an isolated update failure.');
+    } else if (pathname === '/sw.js' && updated && !previousBuild) {
+      const delay = installDelay ? `self.addEventListener('install', event => event.waitUntil(new Promise(resolve => setTimeout(resolve, ${installDelay}))));` : '';
+      body = Buffer.from(runtimeUpdateEntry + delay);
+    } else body = await readFile(file);
     const extension = file.slice(file.lastIndexOf('.'));
-    response.writeHead(200, { 'Content-Type': mime[extension] ?? 'application/octet-stream', 'Cache-Control': pathname === '/sw.js' ? 'no-store' : 'no-cache', 'Content-Length': body.byteLength });
+    response.writeHead(200, { 'Content-Type': mime[extension] ?? 'application/octet-stream', 'Cache-Control': pathname === '/sw.js' ? 'no-store' : pathname.startsWith('/assets/') ? 'public, max-age=31536000, immutable' : 'no-cache', 'Content-Length': body.byteLength });
     response.end(body);
   } catch { response.writeHead(404).end(); }
 });
@@ -39,7 +77,7 @@ const origin = `http://127.0.0.1:${address.port}`;
 const browser = await chromium.launch({ channel: 'chrome', headless: true });
 try {
   if (!previousBuild) {
-    const fresh = await browser.newContext({ locale: 'zh-CN' });
+    const fresh = await browser.newContext({ locale: 'zh-CN', viewport: { width: 393, height: 851 }, isMobile: true, hasTouch: true });
     try {
       invalidUpdate = 'unavailable';
       const firstVisit = await fresh.newPage();
@@ -52,7 +90,14 @@ try {
       await firstVisit.waitForFunction(() => !!navigator.serviceWorker.controller);
       assert.equal(await firstVisit.locator('.update-notice').count(), 0);
       console.log('Update check: initial registration recovered from HTTP 503.');
-    } finally { invalidUpdate = false; await fresh.close(); }
+      checkDelay = 18_000;
+      const checkButton = firstVisit.locator('.settings-update-row');
+      await checkButton.tap();
+      await expect(firstVisit.getByText('响应较慢，可点按重试。')).toBeVisible({ timeout: 18_000 });
+      await expect(checkButton).toBeEnabled();
+      await expect(firstVisit.getByText('已是最新版本。')).toBeVisible({ timeout: 15_000 });
+      console.log('Mobile update check: slow script response completed without a second tap.');
+    } finally { invalidUpdate = false; checkDelay = 0; await fresh.close(); }
   }
   const context = await browser.newContext({ locale: 'zh-CN' });
   context.setDefaultTimeout(30_000);
@@ -74,14 +119,74 @@ try {
   assert.deepEqual(await page.locator('script[type=module]').evaluateAll(scripts => scripts.map(script => script.getAttribute('src'))), previousScripts);
   if (previousBuild) assert.notDeepEqual([previousStyle, previousScripts], [currentStyle, currentScripts], 'The archived predecessor must exercise a real application asset revision');
   await page.goto(`${origin}/settings`);
+  const beforeCheck = requests.length;
   await page.getByRole('button', { name: '检查更新' }).click();
   await page.getByText('已是最新版本。').waitFor();
+  if (!previousBuild) {
+    const check = requests.slice(beforeCheck);
+    assert(check.includes('/sw.js'));
+    assert(!check.includes(runtimePath) && !check.includes(manifestPath), 'An unchanged version reuses both fresh immutable imports');
+  }
   await context.setOffline(true);
   await page.getByRole('button', { name: '检查更新' }).click();
   await page.getByText('检查更新需要联网。').waitFor();
   await context.setOffline(false);
   console.log('Update check: current and offline checks passed.');
-  if (process.argv.includes('--settings-only')) {
+  if (process.argv.includes('--retained-tab')) {
+    assert(previousBuild, 'Provide an archived application with a different lazy module and independent tab confirmation');
+    const [oldFiles, newFiles] = await Promise.all([previousRoot, root].map(dir => readdir(join(dir, 'assets'))));
+    const references = [
+      { name: 'Dictionary', route: '/library/dictionary', heading: '.dictionary-heading h1' },
+      { name: 'TreeDiagram', route: '/library/trees', heading: '.tree-page h1' },
+      { name: 'IpaChart', route: '/library/ipa', heading: 'main h1' },
+      { name: 'GrammarLookup', route: '/library/grammar', heading: 'main h1' },
+    ];
+    const reference = references.find(ref => oldFiles.some(name => name.startsWith(ref.name + '-') && name.endsWith('.js') && !newFiles.includes(name)));
+    assert(reference, 'At least one real reference module must have a different content hash');
+    const chunk = '/assets/' + oldFiles.find(name => name.startsWith(reference.name + '-') && name.endsWith('.js') && !newFiles.includes(name));
+    const library = await context.newPage();
+    await library.goto(origin + '/library');
+    await library.locator('.offline-search textarea').fill('retained tab');
+    const document = await library.evaluate(() => performance.timeOrigin);
+    updated = true;
+    await page.evaluate(async () => { await (await navigator.serviceWorker.getRegistration('/')).update(); });
+    await library.locator('.update-later').click();
+    await page.locator('.settings-update-row[data-update-ready=true]').click();
+    const refreshed = page.waitForEvent('load');
+    await page.getByRole('dialog').getByRole('button', { name: '立即更新', exact: true }).click();
+    await refreshed;
+    await expect(page.getByRole('heading', { name: '设置', exact: true })).toBeVisible();
+    await expect(library.locator('.offline-search textarea')).toHaveValue('retained tab');
+    assert.equal(await library.evaluate(() => performance.timeOrigin), document);
+    assert.equal(await library.evaluate(path => performance.getEntriesByName(location.origin + path).length, chunk), 0);
+    const cdp = await context.newCDPSession(library);
+    await context.setOffline(true);
+    await cdp.send('Network.clearBrowserCache');
+    await cdp.send('ServiceWorker.enable');
+    await cdp.send('ServiceWorker.stopAllWorkers');
+    await library.locator(`a[href="${reference.route}"]`).first().click();
+    await expect(library.locator(reference.heading)).toBeVisible();
+    assert.equal(await library.evaluate(() => performance.timeOrigin), document);
+    assert(await library.evaluate(path => performance.getEntriesByName(location.origin + path).length, chunk));
+    console.log('PASS: the dismissed tab first opened ' + reference.route + ' offline using its retired ' + chunk + ' after the Worker restarted.');
+  } else if (process.argv.includes('--settings-only')) {
+    const library = previousBuild ? null : await context.newPage();
+    if (library) {
+      await library.goto(`${origin}/library`);
+      await library.locator('.offline-search textarea').fill('audit-draft');
+      await library.evaluate(() => { window.originalController = navigator.serviceWorker.controller; });
+    }
+    const libraryDocument = await library?.evaluate(() => performance.timeOrigin);
+    if (!previousBuild) {
+      // Evict one unchanged revision to verify that an upgrade repairs only what is missing.
+      const removed = await page.evaluate(async item => {
+        const store = (await caches.keys()).find(name => name.startsWith('workbox-precache-'));
+        const key = new URL(item.url, location.origin); key.searchParams.set('__WB_REVISION__', item.revision);
+        return (await caches.open(store)).delete(key);
+      }, repair);
+      assert(removed);
+    }
+    const installStart = requests.length;
     installDelay = previousBuild ? 0 : 8000;
     updated = true;
     const section = page.locator('.settings-update');
@@ -113,6 +218,22 @@ try {
 
     }
     await section.getByText('立即更新', { exact: true }).waitFor();
+    if (!previousBuild) {
+      const installed = requests.slice(installStart);
+      assert(installed.includes(runtimeUpdatePath) && !installed.includes(manifestPath), 'A runtime change reuses its unchanged manifest');
+      assert.deepEqual(installed.filter(path => path.startsWith('/licenses/')), ['/' + repair.url]);
+      const missing = await page.evaluate(async entries => {
+        const store = (await caches.keys()).find(name => name.startsWith('workbox-precache-'));
+        const cached = new Set((await (await caches.open(store)).keys()).map(request => request.url));
+        return entries.filter(({url,revision}) => {
+          const key = new URL(url, location.origin);
+          if (revision) key.searchParams.set('__WB_REVISION__', revision);
+          return !cached.has(key.href);
+        });
+      }, entries);
+      assert.deepEqual(missing, []);
+      console.log('PASS: unchanged checks fetched only the entry, and upgrading repaired the one evicted revision with all precache keys present.');
+    }
     assert.equal(await section.getByRole('button').count(), 1);
     assert.equal(await section.locator('button[data-update-ready=true]').count(), 1);
     assert.equal(await section.getByRole('link').getAttribute('href'), '/settings/about');
@@ -167,6 +288,10 @@ try {
     await confirmation.waitFor({ state: 'hidden' });
     assert.equal(await section.locator('button[data-update-ready=true]').evaluate(button => button === document.activeElement), true);
     await section.locator('button[data-update-ready=true]').click();
+    if (library) {
+      await library.locator('.update-later').click();
+      await expect(library.locator('.update-notice')).toHaveCount(0);
+    }
     const refreshed = page.waitForEvent('load');
     await confirmation.getByRole('button', { name: '立即更新', exact: true }).click();
     await refreshed;
@@ -178,13 +303,64 @@ try {
     await page.setViewportSize({ width: 1280, height: 900 });
     await section.evaluate(element => element.scrollIntoView({ block: 'center' }));
     await page.screenshot({ path: 'output/playwright/update-refreshed.png' });
+    if (library) {
+      await library.waitForFunction(() => navigator.serviceWorker.controller && navigator.serviceWorker.controller !== window.originalController);
+      assert.equal(await library.evaluate(() => performance.timeOrigin), libraryDocument);
+      await expect(library.locator('.offline-search textarea')).toHaveValue('audit-draft');
+      await expect(library.locator('.update-notice')).toHaveCount(0);
+      await context.setOffline(true);
+      await library.locator('nav a[href="/settings"]:visible').first().click();
+      await library.locator('.settings-update-row[data-update-ready=true]').click();
+      const optedIn = library.waitForEvent('load');
+      await library.getByRole('dialog').getByRole('button', { name: '立即更新', exact: true }).click();
+      await optedIn;
+      await expect(library.getByRole('heading', { name: '设置', exact: true })).toBeVisible();
+      assert.notEqual(await library.evaluate(() => performance.timeOrigin), libraryDocument);
+      await context.setOffline(false); await library.close();
+      console.log('PASS: the dismissed tab kept its document and search, then refreshed offline on its own confirmation.');
+    }
     invalidUpdate = true;
     await section.getByRole('button', { name: /^检查更新/ }).click();
     await section.getByText('检查更新失败，请重试。', { exact: true }).waitFor();
     assert.equal(await page.evaluate(async () => (await navigator.serviceWorker.getRegistration())?.active?.state), 'activated');
     assert.equal(await page.evaluate(async () => !!(await navigator.serviceWorker.getRegistration())?.waiting), false);
-    await context.setOffline(true); await page.reload();
+    if (!previousBuild) {
+      invalidUpdate = 'import';
+      const beforeImport = requests.length;
+      await section.getByRole('button', { name: /^检查更新/ }).click();
+      await expect.poll(() => requests.slice(beforeImport).includes('/assets/missing-worker-runtime.js')).toBe(true);
+      await section.getByText('检查更新失败，请重试。', { exact: true }).waitFor();
+      assert.equal(await page.evaluate(async () => !!(await navigator.serviceWorker.getRegistration())?.waiting), false);
+      invalidUpdate = 'asset';
+      const beforeManifest = requests.length;
+      await section.getByRole('button', { name: /^检查更新/ }).click();
+      await expect.poll(() => rejectedAssets).toBeGreaterThan(0);
+      await section.getByText('检查更新失败，请重试。', { exact: true }).waitFor();
+      assert.deepEqual(await page.evaluate(async () => {
+        const reg = await navigator.serviceWorker.getRegistration();
+        return [reg.active === navigator.serviceWorker.controller, reg.active.state, !!reg.waiting];
+      }), [true, 'activated', false]);
+      assert(requests.slice(beforeManifest).includes(brokenManifestPath) && !requests.slice(beforeManifest).includes(runtimeUpdatePath),
+        'A revised manifest reuses its unchanged runtime');
+    }
+    await context.setOffline(true);
+    if (!previousBuild) {
+      const browserWorker = await context.newCDPSession(page);
+      await browserWorker.send('Network.clearBrowserCache');
+      await browserWorker.send('ServiceWorker.enable');
+      await browserWorker.send('ServiceWorker.stopAllWorkers');
+      await browserWorker.detach();
+    }
+    await page.reload();
     await page.getByRole('heading', { name: '设置', exact: true }).waitFor();
+    if (!previousBuild) {
+      invalidUpdate = 'restored';
+      await context.setOffline(false);
+      await page.evaluate(async () => (await navigator.serviceWorker.ready).update());
+      await section.locator('button[data-update-ready=true]').waitFor();
+      assert.equal(await page.evaluate(async () => (await navigator.serviceWorker.getRegistration())?.waiting?.state), 'installed');
+      console.log('PASS: runtime-only and manifest-only upgrades reused their unchanged script. The installed worker restarted offline after clearing the HTTP cache, and retry installed the repaired candidate.');
+    }
     console.log('PASS: preparation is distinct from checking; the real waiting worker activates after confirmation; failed next update preserves the active offline application; six widths/themes and200% text pass.');
   } else {
   await page.goto(`${origin}/today`);
@@ -282,6 +458,24 @@ try {
   await second.getByRole('dialog').locator('button[data-mode=practice]').click();
   await second.waitForURL(url => url.pathname === sessionPath);
   await answerVisible(second); assert.deepEqual(await savedState(second), saved);
+  if (!previousBuild) {
+    // Simulate an expired heartbeat in the confirming tab without changing the lesson or its owner.
+    await page.clock.setFixedTime(new Date(Date.now() + 120_000));
+    const locked = await page.evaluate(async id => {
+      const locks = await navigator.locks.query();
+      const lease = await new Promise((resolve, reject) => {
+        const open = indexedDB.open('lingfern');
+        open.onerror = () => reject(open.error);
+        open.onsuccess = () => {
+          const db = open.result, read = db.transaction('sessions').objectStore('sessions').get(id);
+          read.onsuccess = () => { db.close(); resolve(!!read.result.owner && read.result.leaseUntil < Date.now()); };
+          read.onerror = () => reject(read.error);
+        };
+      });
+      return { expired: lease, held: locks.held.some(lock => lock.name === `lingfern-session:${id}`) };
+    }, saved.sessions[0].id);
+    assert.deepEqual(locked, { expired: true, held: true });
+  }
   await page.getByRole('button', { name: '立即更新' }).click();
   await page.getByRole('dialog').getByRole('button', { name: '立即更新', exact: true }).click();
   await page.getByText('另一标签页仍在进行任务。请先完成或离开该任务。').waitFor();
@@ -307,3 +501,5 @@ try {
   console.log('PASS: invalid update preserved the active worker and offline answer; valid update waited during learning, another active tab blocked activation, exact saved draft/formal answer and lesson snapshot retained.');
   }
 } finally { await browser.close(); await new Promise(resolve => server.close(resolve)); }
+
+if (process.argv.length === 2) await import('./sw-asset-history.mjs');

@@ -173,6 +173,33 @@ test('checking updates keeps the action and status layout stable', async ({ page
   }
 });
 
+test('update confirmation recovers from activation timeout and clears the error on reopening', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto('/settings');
+  await page.evaluate(() => {
+    const waiting = Object.assign(new EventTarget(), { state: 'installed', postMessage() {} });
+    const registration = { active: {}, waiting } as unknown as ServiceWorkerRegistration;
+    navigator.serviceWorker.getRegistration = async () => registration;
+  });
+  const row = page.locator('.settings-update-row');
+  await row.click();
+  await expect(row).toHaveAttribute('data-update-ready', 'true');
+  await row.click();
+  const dialog = page.getByRole('dialog', { name: '现在更新？' });
+  const confirm = dialog.getByRole('button', { name: '立即更新', exact: true });
+  await page.clock.install();
+  await confirm.click();
+  await expect(confirm).toBeDisabled();
+  await page.clock.fastForward(16_000);
+  await expect(dialog.getByRole('alert')).toHaveText('未能应用更新。请关闭此窗口后重试。');
+  await expect(confirm).toBeEnabled();
+  await page.keyboard.press('Escape');
+  await expect(row).toBeFocused();
+  await row.press('Enter');
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByRole('alert')).toHaveCount(0);
+});
+
 test('desktop navigation and reference pages use the main content width without losing reading order', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/library');

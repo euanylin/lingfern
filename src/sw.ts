@@ -6,8 +6,9 @@ import { createPartialResponse } from 'workbox-range-requests';
 import { catalogueCacheName, cataloguePath, publicResourcePathSchema, resourceCatalogueSchema } from './shared/resourceCatalogue';
 import { pageSeo, renderPageHtml } from './shared/seo';
 import { requestLocale } from './shared/locale';
+import { isBuildAsset, nextAssetHistory, type AssetHistory } from './workerAssetHistory';
 
-const sw = self as unknown as ServiceWorkerGlobalScope;
+const sw = self as unknown as ServiceWorkerGlobalScope & { lingfernPrecache: PrecacheEntry[] };
 const precache = new PrecacheController();
 const matchPrecache = (url: string) => precache.matchPrecache(url);
 const serveCached = (request: Request, response: Response) => request.headers.has('Range') ? createPartialResponse(request, response) : response;
@@ -55,22 +56,62 @@ registerRoute(({ request, url }) => request.method === 'GET' && url.origin === s
   return firstTask ? serveCached(request, firstTask) : fetch(request);
 });
 
-// @ts-expect-error Workbox injects this manifest literal.
-const manifest: PrecacheEntry[] = self.__WB_MANIFEST;
-precache.addToCacheList(manifest);
+precache.addToCacheList(sw.lingfernPrecache);
 sw.addEventListener('install', event => {
-  // Reuse Workbox's cache keys and response checks with bounded parallel downloads.
   event.waitUntil((async () => {
-    for (let start = 0; start < manifest.length; start += 6) {
-      await Promise.all(manifest.slice(start, start + 6).flatMap(({ url, revision, integrity }) =>
-        precache.strategy.handleAll({ event, request: new Request(new URL(url, sw.location.href), {
-          integrity, cache: revision ? 'reload' : 'default', credentials: 'same-origin',
-        }) })));
-    }
+    const cache = await caches.open(precache.strategy.cacheName);
+    const cached = new Set((await cache.keys()).map(request => request.url));
+    const missing = [...precache.getURLsToCacheKeys()].filter(([, key]) => !cached.has(key));
+    const queue = missing.values(), downloads = new AbortController();
+    // Each slot takes the next revision as soon as its previous cache write finishes.
+    const download = async () => {
+      for (const [url, cacheKey] of queue) {
+        downloads.signal.throwIfAborted();
+        const request = new Request(url, {
+          cache: url === cacheKey ? 'default' : 'reload', credentials: 'same-origin',
+          integrity: precache.getIntegrityForCacheKey(cacheKey), signal: downloads.signal,
+        });
+        await Promise.all(precache.strategy.handleAll({ event, request, params: { cacheKey } }));
+      }
+    };
+    try { await Promise.all(Array.from({ length: Math.min(6, missing.length) }, download)); }
+    catch (error) { downloads.abort(); throw error; }
   })());
 });
-sw.addEventListener('activate', precache.activate);
+const historyCache = 'lingfern-build-asset-history-v1', historyKey = '/build-asset-history';
+let history: Promise<AssetHistory | undefined> | undefined;
+const loadHistory = () => history ??= (async () => {
+  const stored = await (await caches.open(historyCache)).match(historyKey);
+  return stored?.json() as Promise<AssetHistory> | undefined;
+})();
+
+sw.addEventListener('activate', event => {
+  event.waitUntil((async () => {
+    const cache = await caches.open(precache.strategy.cacheName);
+    const [cached, previous, windows] = await Promise.all([
+      cache.keys(), loadHistory(), sw.clients.matchAll({ type: 'window', includeUncontrolled: true }),
+    ]);
+    const expected = new Set(precache.getURLsToCacheKeys().values());
+    const paths = (urls: Iterable<string>) => Array.from(urls, url => url.slice(sw.location.origin.length))
+      .filter(isBuildAsset);
+    const next = nextAssetHistory(previous, paths(expected), paths(cached.map(key => key.url)), windows.map(client => client.id));
+    await (await caches.open(historyCache)).put(historyKey, new Response(JSON.stringify(next)));
+    history = Promise.resolve(next);
+    for (const { paths } of next.documents) for (const path of paths) expected.add(sw.location.origin + path);
+    for (const key of cached) if (!expected.has(key.url)) await cache.delete(key);
+    await sw.clients.claim();
+  })());
+});
 registerRoute(new PrecacheRoute(precache));
+registerRoute(({ request, url }) => url.origin === sw.location.origin && !url.search &&
+  !request.headers.has('Authorization') && isBuildAsset(url.pathname), async ({ event, request, url }) => {
+  const state = await loadHistory();
+  if (state?.documents.some(group => group.clients.includes((event as FetchEvent).clientId) && group.paths.includes(url.pathname))) {
+    const cached = await (await caches.open(precache.strategy.cacheName)).match(url.href);
+    if (cached) return cached;
+  }
+  return fetch(request);
+});
 registerRoute(({ request, url }) => request.mode === 'navigate' && url.origin === sw.location.origin && (pageRoute(url.pathname) || canonicalPagePath(url.pathname) || url.pathname === '/'), async ({ request, url }) => {
   const canonical = canonicalPagePath(url.pathname);
   if (canonical) return Response.redirect(new URL(canonical + url.search, url).href, 301);
@@ -86,7 +127,6 @@ registerRoute(({ request, url }) => request.mode === 'navigate' && url.origin ==
   return new Response(renderPageHtml(await shell.text(), url.pathname, url.search, locale), { status: shell.status, headers });
 });
 sw.addEventListener('message', event => {
-  if (event.data?.type === 'SKIP_WAITING') void sw.skipWaiting();
+  if (event.data?.type === 'SKIP_WAITING') event.waitUntil(sw.skipWaiting());
   if (event.data?.type === 'RESOURCES_CATALOGUE_UPDATED') resourcePaths = undefined;
 });
-sw.addEventListener('activate', event => { event.waitUntil(sw.clients.claim()); });

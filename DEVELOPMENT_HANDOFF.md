@@ -4,7 +4,21 @@ Updated locally on 2026-12-01. See [implementation status](IMPLEMENTATION_STATUS
 
 ## Current work and publication
 
-### Local candidate
+### December 1 update release
+
+This release uses application version **0.2.5**. The release review covers per-tab updates and offline lazy loading, answer-sheet input methods, stale repository disconnect confirmations and the Windows development-tool dependency update. [Repairs and regressions](Issues.md#december-1-release-review)
+
+The verified parent is Worker `57c88330-c378-43f4-9730-ef1ece0d0b49` and GitHub `2686a7c1be6c549270c78f166987f2278fcd2772`. Check `private/verification/release-update-audit-20261201/accepted.json` for production acceptance and `github-accepted.json` in the same directory for the matching source and restored protection. These receipts are written only after the respective checks complete.
+
+### Update behavior and local review
+
+Settings offers retry after 15 seconds of discovery and accepts a slow response for up to 60 seconds from the original tap, including registration lookup. Installation has a separate 120-second budget. Each document remembers the offered worker and reloads on its own confirmation. Learning tabs protect active work with their session lease and Web Lock, including a suspended heartbeat.
+
+The released Chrome failure was reproduced under an 18-second script delay. The local build also corrected a reproduced cross-tab refresh that erased a Library query and a late lookup that overwrote the status after timeout. The compiled upgrades from the December 1 release and previous local preview retained the saved answer or draft and exact lesson snapshot. Chrome and Firefox verified independent tab confirmation. The portable suite passed 95 Node tests and 2,520 Vitest cases. The maintainer selected local preview for this work. [Issue and regression coverage](Issues.md#december-1-mobile-update-check) · Local evidence in `private/verification/update-review-20261201/` and `private/verification/mobile-update-20261201/`.
+
+The local speed follow-up reduced the root Worker script to 195 bytes. Its versioned imports separate changes to the runtime from changes to the precache manifest. The installer enumerates the existing revision keys once and feeds missing assets to six download slots. Three sequential mobile Chrome trials per build measured median unchanged checks of 191 vs 66 ms, first offline installs of 14.34 vs 9.68 s, and 30 changed resources ready in 1.17 vs 0.90 s. The archived release upgraded with its synthetic learning records intact. [Speed regression and scope](Issues.md#december-1-update-speed) · Local evidence in `private/verification/update-speed-20261201/`.
+
+### December 1 published changes
 
 The December 1 repository audit repaired practice recovery, backup validation, resource installation and removal, sync binding, and consent language selection. It also aligned build-time catalogue validation and generation fingerprints with the client. The local portable suite passed 95 Node tests and 2,506 Vitest cases. The retained source suite passed 32 Node tests and 197 Vitest cases. [Repair index](Issues.md#december-1-repository-audit). Scope, browser results and verification limits are recorded in `private/verification/system-audit-20261201/`.
 
@@ -24,12 +38,13 @@ The November 30 syntax-tree work repairs lexical selection, clause boundaries, m
 
 The subsequent repository audit fixes language-loading and active-profile races, goal-evidence keys, offline audio ranges, sync confirmation and retry behavior, and resource catalogue replacement. The audit passed 2,567 portable tests, 226 source-evidence tests, 20 focused Chrome regressions, lint, the build, local Worker route checks, isolated sync/MCP, and an old-to-new Service Worker update. Retained logs are in `private/verification/repository-audit-20261130/`. [Repair index](Issues.md#november-30-repository-audit)
 
-### Last recorded production release
+### Previous production release
 
-The November 30 repository and documentation audit shipped as **0.2.5**. The December 1 changes above have only local verification.
+The December 1 changes shipped as **0.2.5**. Both the staged and ordinary production checks verified 1,378 assets, 14 page routes and five missing paths. An isolated Chrome profile upgraded from the November 30 Worker and retained its offline tree draft and named snapshot. The new client imported the grammar package and opened Today offline. The 696px dark navigation and Library filter also passed on production. GitHub matched all 2,239 released source files, the original main protection was restored, and this commit triggered zero Actions runs. Receipts are in `private/verification/release-20261201/`.
 
 | Recorded state | Worker version | Deployment | GitHub main |
 |---|---|---|---|
+| December 1, 0.2.5 accepted at 100% | `57c88330-c378-43f4-9730-ef1ece0d0b49` | `2d6dc9b5-6678-40ba-b800-5223b6a4b645` | `2686a7c1be6c549270c78f166987f2278fcd2772` |
 | November 30, 0.2.5 accepted at 100% | `4e6b640f-5a29-4303-bff2-00527f7e504a` | `90bbc012-58a0-4d01-be43-b022986f4eaf` | `1620347bf77d754e429a86a153770a69e6a3bd1b` |
 | November 29, previous 0.2.5 | `5b4c5201-e3f0-4ae7-8fcf-c47a3cac5401` | `9429f51b-85f9-4dd8-b951-784e14761cd1` | `362943d5a6b1c83f56e16ba1efd68922a8d2bddb` |
 | 0.2.4 recovery baseline | `bc6c8e36-614a-4a64-a355-874be2822578` | `adeaf26a-518f-4a9c-99f7-a2bcfdaad758` | `3d87ff17395fea945fdc95bc3cee3859971239fa` |

@@ -9,5 +9,9 @@ export const repositoryMarkerSchema = z.object({ product: z.literal('Lingfern'),
 export const bindingIntentSchema = z.object({ intent: z.string().regex(/^[\w-]{43}$/), name: repositoryNameSchema, owner: z.string().regex(/^[a-zA-Z0-9-]{1,39}$/), profileId: profileIdSchema, existing: z.boolean(), expiresAt: z.number().int().positive() }).strict();
 export const bindRepositorySchema = z.object({ intent: z.string().regex(/^[\w-]{43}$/), confirm: z.literal(true) }).strict();
 export const repositoryBindingSchema = z.object({ name: repositoryNameSchema, owner: z.string().regex(/^[a-zA-Z0-9-]{1,39}$/), profileId: profileIdSchema, disabled: z.boolean(), bindingVersion: z.string().regex(/^[\w-]{43}$/).optional() }).strict();
+export const disconnectRepositorySchema = z.object({
+  profileId: profileIdSchema, confirm: z.literal(true),
+  binding: repositoryBindingSchema.pick({ owner: true, name: true, bindingVersion: true }).optional(),
+}).strict();
 export type RepositoryChoice = z.infer<typeof repositoryChoiceSchema>;
 export type BindingIntent = z.infer<typeof bindingIntentSchema>;

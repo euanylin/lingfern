@@ -60,7 +60,7 @@ test('disconnect confirmation can cancel and reports upstream revocation failure
 });
 
 test('private repository binding is inspected before confirmation and disconnect stays separate', async ({ page }) => {
-  let binding: { name: string; owner: string; profileId: string; disabled: boolean } | undefined;
+  let binding: { name: string; owner: string; profileId: string; disabled: boolean; bindingVersion: string } | undefined;
   let markerWrites = 0, sessionReads = 0, release!: () => void, delivered!: () => void;
   const pending = new Promise<void>(resolve => { release = resolve; });
   const completed = new Promise<void>(resolve => { delivered = resolve; });
@@ -77,11 +77,17 @@ test('private repository binding is inspected before confirmation and disconnect
   });
   await page.route('**/api/sync/bind', route => {
     expect(route.request().postDataJSON()).toEqual({ intent: 'i'.repeat(43), confirm: true });
-    markerWrites++; binding = { name: 'lingfern-data', owner: 'test-learner', profileId: 'local-guest', disabled: false };
+    markerWrites++; binding = { name: 'lingfern-data', owner: 'test-learner', profileId: 'local-guest', disabled: false, bindingVersion: 'a'.repeat(43) };
     return route.fulfill({ json: { binding, syncAvailable: false } });
   });
   await page.route('**/api/sync/disconnect', route => {
-    expect(route.request().postDataJSON()).toEqual({ profileId: 'local-guest', confirm: true });
+    const { binding: expected } = route.request().postDataJSON();
+    if (expected.bindingVersion === 'a'.repeat(43)) {
+      expect(expected.name).toBe('lingfern-data');
+      binding = { ...binding!, name: 'replacement', bindingVersion: 'b'.repeat(43) };
+      return route.fulfill({ status: 409, json: { error: 'AUTHORISATION_CHANGED' } });
+    }
+    expect(route.request().postDataJSON()).toEqual({ profileId: 'local-guest', confirm: true, binding: { name: 'replacement', owner: 'test-learner', bindingVersion: 'b'.repeat(43) } });
     binding = undefined; return route.fulfill({ json: { disconnected: true } });
   });
   await page.setViewportSize({ width: 320, height: 640 });
@@ -112,7 +118,11 @@ test('private repository binding is inspected before confirmation and disconnect
     await page.setViewportSize({ width, height: 900 });
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   }
-  page.once('dialog', dialog => dialog.accept());
+  page.once('dialog', dialog => { expect(dialog.message()).toContain('test-learner/lingfern-data'); return dialog.accept(); });
+  await page.getByRole('button', { name: '断开资料库同步绑定' }).click();
+  await expect(page.locator('.repository-reset>summary')).toContainText('test-learner/replacement');
+  await page.locator('.repository-reset>summary').click();
+  page.once('dialog', dialog => { expect(dialog.message()).toContain('test-learner/replacement'); return dialog.accept(); });
   await page.getByRole('button', { name: '断开资料库同步绑定' }).click();
   await expect(page.getByRole('button', { name: '断开资料库同步绑定' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: '断开 GitHub 身份', exact: true })).toBeVisible();

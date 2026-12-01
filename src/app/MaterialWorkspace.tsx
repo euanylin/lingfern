@@ -4,6 +4,7 @@ import './MaterialWorkspace.css';
 import { localeDirection } from '../shared/locale';
 import { useQuestionSheetLayout } from './useQuestionSheetLayout';
 import { QuestionSheetResize } from './QuestionSheetResize';
+import { isImeKey } from './SingleLineField';
 import { useEffect, useRef, useState, type RefObject } from 'react';
 import { contentText, contentLanguage, messages } from '../locales';
 import { answerText, correctAnswerText, explanationText, practiceLocale, questions, scoreParts, materialPackageId, type Answer, type Locale } from '../shared/content';
@@ -165,7 +166,9 @@ export default function MaterialWorkspace({ session, owner, locale, profileId, o
   }
   useEffect(() => {
     if (!mobile || listening || pane !== 'question') return;
-    const close = (event: KeyboardEvent) => { if (event.key === 'Escape' && !event.defaultPrevented && !validationDialog.current?.open) switchPane('material'); };
+    const close = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && !isImeKey(event) && !event.defaultPrevented && !validationDialog.current?.open) switchPane('material');
+    };
     document.addEventListener('keydown', close); return () => document.removeEventListener('keydown', close);
   }, [mobile, listening, pane]);
   function publishSession(current: Session) { live.current = current; onSession(current); }

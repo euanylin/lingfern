@@ -46,6 +46,8 @@ for (const width of [320, 390, 640]) test(`learning update stays clear of listen
   await expect(page.locator('.settings-update .update-action')).toHaveAttribute('data-update-ready', 'true');
   await page.goBack(); await expect(page).toHaveURL(new RegExp(`/learn/${id}$`));
   const notice = page.locator('.update-notice'), question = page.locator('.workspace-question').first();
+  await expect(notice.getByRole('status')).toHaveText('完成或离开任务后可更新。');
+  await expect(notice.getByRole('button', { name: '立即更新' })).toHaveCount(0);
   await expect(notice).toBeVisible(); await expect(question).toBeVisible();
   await expect(notice).toHaveCSS('position', 'static');
   expect((await notice.boundingBox())!.y + (await notice.boundingBox())!.height).toBeLessThanOrEqual((await question.boundingBox())!.y);

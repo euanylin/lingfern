@@ -8824,7 +8824,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 
 
-## cross-spawn 7.0.6
+## cross-spawn 7.1.2
 
 Declared license: MIT. Source: git@github.com:moxystudio/node-cross-spawn.git
 

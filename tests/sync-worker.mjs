@@ -179,6 +179,15 @@ try {
   await control('conflict'); assert.ok((await client('download')).value);
   const conflicts = await page.evaluate(() => globalThis.integration.db.table('syncConflicts').where('profileId').equals('local-a').count()); assert.equal(conflicts, 1); evidence.operations.push('Changed same-path remote batch with new blob SHA is quarantined; no incoming conflicting completion projected');
   const after = await page.evaluate(async () => { const { readSyncEvents } = await import('/src/data/sync.ts'); const { projectSyncEvents } = await import('/src/shared/sync.ts'); const events = await readSyncEvents('local-a'); return { completions: projectSyncEvents(events).completions.length, originalCorrect: events.find(event => event.type === 'completion').payload.correct }; }); assert.deepEqual(after, { completions: 0, originalCorrect: true });
+  const { owner, name, bindingVersion } = summary.bindings[0];
+  const disconnect = { profileId: logical, confirm: true, binding: { owner, name, bindingVersion } };
+  const stale = await request('/api/sync/disconnect', { ...disconnect, binding: { owner, name, bindingVersion: 'x'.repeat(43) } });
+  assert.equal(stale.status, 409); assert.deepEqual(await stale.json(), { error: 'AUTHORISATION_CHANGED' });
+  assert.equal((await (await request('/api/session')).json()).bindings[0].bindingVersion, bindingVersion);
+  const removed = await request('/api/sync/disconnect', disconnect);
+  assert.equal(removed.status, 200); assert.deepEqual(await removed.json(), { disconnected: true });
+  assert.deepEqual((await (await request('/api/session')).json()).bindings, []);
+  evidence.operations.push('A stale binding confirmation preserves the replacement. Its exact generation disconnects in local D1.');
   await control('redirect'); const disconnected = await request('/api/auth/disconnect', { confirm: true });
   assert.equal(disconnected.status, 200); assert.deepEqual(await disconnected.json(), { disconnected: true, providerRevoked: false });
   assert.equal((await (await request('/api/session')).json()).account, null); assert.equal(secondRequests, 0);
