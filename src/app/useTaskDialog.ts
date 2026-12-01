@@ -1,9 +1,9 @@
 import { pushPageHistory, replacePageHistory } from './pageHistory';
-import { showModal } from './modal';
+import { isBackdropClick, showModal } from './modal';
 import { useEffect, useRef, useState } from 'react';
 import { cardInteraction } from './cardInteraction';
 
-export function useTaskDialog(id: string, onClose: () => void, historyKey = 'practicePreview') {
+export function useTaskDialog(id: string, onClose: () => void, historyKey = 'practicePreview', onRequestClose?: () => void) {
   const dialog = useRef<HTMLDialogElement>(null), enterFrame = useRef(0), closeTimer = useRef<number | undefined>(undefined), touchInput = useRef(false);
   const closing = useRef(false);
   const [open, setOpen] = useState(false), [contact, setContact] = useState(false), [hovered, setHovered] = useState(false);
@@ -46,9 +46,10 @@ export function useTaskDialog(id: string, onClose: () => void, historyKey = 'pra
     document.addEventListener('visibilitychange', visibility);
     return () => { cancelAnimationFrame(enterFrame.current); clearTimeout(closeTimer.current); interaction?.dispose(); query.removeEventListener('change', update); window.removeEventListener('blur', leave); window.removeEventListener('pagehide', leave); document.removeEventListener('visibilitychange', visibility); };
   }, []);
+  const requestClose = onRequestClose ?? close;
   return {
     open, close,
-    dialogProps: { ref: dialog, 'data-open': open, 'data-blur': hovered || contact, onClose, onCancel: (event: React.SyntheticEvent) => { event.preventDefault(); close(); }, onClick: (event: React.MouseEvent) => { if (event.target === event.currentTarget) close(); }, onTransitionEnd: (event: React.TransitionEvent) => { if (closeTimer.current !== undefined && event.target === event.currentTarget && !event.nativeEvent.pseudoElement && event.propertyName === 'opacity') finishClose(); } },
+    dialogProps: { ref: dialog, 'data-open': open, 'data-blur': hovered || contact, onClose, onCancel: (event: React.SyntheticEvent) => { event.preventDefault(); requestClose(); }, onClick: (event: React.MouseEvent<HTMLDialogElement>) => { if (isBackdropClick(event)) requestClose(); }, onTransitionEnd: (event: React.TransitionEvent) => { if (closeTimer.current !== undefined && event.target === event.currentTarget && !event.nativeEvent.pseudoElement && event.propertyName === 'opacity') finishClose(); } },
     bodyProps: {
       onPointerDownCapture: (event: React.PointerEvent) => { if (event.pointerType === 'touch' || event.pointerType === 'pen') { touchInput.current = true; setHovered(false); } },
       onPointerEnter: (event: React.PointerEvent) => { if (event.pointerType === 'mouse' && !touchInput.current) setHovered(true); },

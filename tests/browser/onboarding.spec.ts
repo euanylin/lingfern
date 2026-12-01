@@ -1,5 +1,17 @@
 import { expect, test, type Locator } from '@playwright/test';
 
+test('only the current caption is exposed as the Introduction page heading', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/introduction');
+  const slides = page.locator('.welcome-dots button');
+  for (const [index, title] of ['今日', '资料库', '设置'].entries()) {
+    await slides.nth(index).click();
+    const heading = page.getByRole('heading', { level: 1 });
+    await expect(heading).toHaveCount(1);
+    await expect(heading).toHaveText(title);
+  }
+});
+
 test('a trackpad burst paints once per frame without losing its distance or final card', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 }); await page.goto('/introduction');
   await expect(page.locator('.welcome-stage')).toBeVisible();
@@ -278,6 +290,28 @@ test('idle rotation waits until contact, scrolling and keyboard activity end and
   await expect(current).toHaveAttribute('aria-label', '第 3 张，共 3 张');
   await expect(current).toHaveCSS('transform', 'none'); await expect(current.locator('.welcome-window')).toHaveCSS('filter', 'none');
   await expect(current.locator('.welcome-shade')).toBeHidden();
+});
+
+test('tabbing into a preview pauses rotation and arrow keys keep focus in the active card', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.clock.install();
+  await page.goto('/introduction');
+  const current = page.locator('.welcome-card[data-current=true]');
+  await expect(current).toBeVisible();
+  await page.locator('.skip').focus();
+  await page.keyboard.press('Tab');
+  const currentLink = current.locator('.desktop-nav [aria-current=page]');
+  await expect(currentLink).toBeFocused();
+  await page.clock.fastForward(8000);
+  await page.clock.runFor(900);
+  await expect(currentLink).toHaveAttribute('href', '/today');
+  await expect(currentLink).toBeFocused();
+  for (const href of ['/library', '/settings']) {
+    await page.keyboard.press('ArrowRight');
+    await page.clock.runFor(900);
+    await expect(currentLink).toHaveAttribute('href', href);
+    await expect(currentLink).toBeFocused();
+  }
 });
 
 test('a trackpad flick takes over from the visible card during automatic rotation', async ({ page }) => {
@@ -1643,6 +1677,7 @@ test('side card drags do not become clicks and reduced-motion navigation does no
   await first.locator('.desktop-nav a[href="/library"]').focus();
   await page.keyboard.press('Enter');
   await expect(side).toHaveAttribute('data-current','true');
+  await expect(side.locator('.desktop-nav a[aria-current=page]')).toBeFocused();
   await expect(side).toHaveCSS('transform','none');
   await expect(page).toHaveURL(/\/introduction$/);
 });

@@ -81,6 +81,23 @@ test('listening answers share the player page and playback waits, cancels and st
 });
 
 
+test('listening seek controls stay visible and keyboard-operable with system colors and reduced motion', async ({ page }, info) => {
+  await page.setViewportSize({ width: 375, height: 700 });
+  await page.emulateMedia({ forcedColors: 'active', reducedMotion: 'reduce' });
+  await openSnapshot(page, 'a1-listening', true);
+  const slider = page.getByRole('slider');
+  await expect(slider).toBeEnabled();
+  await slider.screenshot({ path: info.outputPath('system-color-timeline.png') });
+  await expect(slider).toHaveCSS('appearance', 'auto');
+  await page.locator('.audio-play').press('Tab');
+  await expect(slider).toBeFocused();
+  await expect(slider).toHaveCSS('outline-style', 'solid');
+  const before = Number(await slider.inputValue());
+  await slider.press('ArrowRight');
+  await expect.poll(async () => Number(await slider.inputValue())).toBeGreaterThan(before);
+  await expect(slider).toHaveAttribute('aria-valuetext', /\d+:\d{2} \/ \d+:\d{2}/);
+});
+
 test('listening layout uses shared controls in three locales, both themes and narrow screens', async ({ page }) => {
   await page.goto('/today');
   await page.locator('.primary-task:not(.reading-task):not(.combined-training)').getByRole('button', { name: '开始', exact: true }).click();

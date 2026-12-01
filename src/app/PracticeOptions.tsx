@@ -52,11 +52,14 @@ export function PracticeOptions(props: Props) {
 
 function PracticeOptionsPanel({ locale, skill, value, onChange, onClose, materials, loading, loadError, onRefresh }: Props & { onClose: () => void; materials: Material[]; loading: boolean; loadError: string; onRefresh: () => void }) {
   const t = messages('practiceOptions')[locale], automatic = messages('corpusPractice_automatic')[locale];
-  const id = useId(), motion = useTaskDialog(id, onClose, 'practiceSettings');
+  const id = useId(), motion = useTaskDialog(id, onClose, 'practiceSettings', close);
   const [draft, setDraft] = useState(value), [query, setQuery] = useState('');
   const initialMaterials = useRef(value.materials);
+  const automaticButton = useRef<HTMLButtonElement>(null);
   const saveQueue = useRef(Promise.resolve(true)), revision = useRef(0);
   const [saving, setSaving] = useState(false), [error, setError] = useState('');
+  const [collapsedMatches, setCollapsedMatches] = useState(new Set<string>());
+  const searching = !!query.trim();
   const [expanded, setExpanded] = useState(() => new Set(['general', 'unavailable', 'community']));
   useEffect(() => { setExpanded(previous => new Set([...previous, ...materials.filter(item => initialMaterials.current.includes(item.value)).map(item => item.group)])); }, [materials]);
   const change = useCallback((next: PracticeSelection) => {
@@ -71,7 +74,26 @@ function PracticeOptionsPanel({ locale, skill, value, onChange, onClose, materia
     });
   }, [onChange, t.failed]);
   const toggleMaterial = useCallback((value: string, checked: boolean) => change({ ...draft, materials: checked ? [...draft.materials, value] : draft.materials.filter(item => item !== value) }), [change, draft]);
-  const toggleGroup = useCallback((group: string) => setExpanded(previous => { const next = new Set(previous); if (next.has(group)) next.delete(group); else next.add(group); return next; }), []);
+  function removeSelected(value: string, button: HTMLButtonElement) {
+    if (document.activeElement === button) {
+      const target = button.nextElementSibling ?? button.previousElementSibling ?? automaticButton.current;
+      if (target instanceof HTMLButtonElement) target.focus();
+    }
+    toggleMaterial(value, false);
+  }
+  const toggleGroup = useCallback((group: string) => {
+    const update = searching ? setCollapsedMatches : setExpanded;
+    update(previous => {
+      const next = new Set(previous);
+      if (next.has(group)) next.delete(group); else next.add(group);
+      return next;
+    });
+  }, [searching]);
+  const groupOpen = useCallback((group: string) => searching ? !collapsedMatches.has(group) : expanded.has(group), [searching, collapsedMatches, expanded]);
+  function searchMaterials(text: string) {
+    setQuery(text);
+    setCollapsedMatches(new Set());
+  }
   function close() {
     if (!saving) { motion.close(); return; }
     const request = revision.current;
@@ -89,19 +111,19 @@ function PracticeOptionsPanel({ locale, skill, value, onChange, onClose, materia
     return [...buckets].filter(([, items]) => items.length).map(([group, items]) => ({ group, items }));
   }, [draft.materials, known, locale, materials, missing, query]);
   const selected = draft.materials.length;
-  return createPortal(<dialog {...motion.dialogProps} className="task-detail practice-options-dialog" aria-labelledby={id} onCancel={event => { event.preventDefault(); close(); }} onClick={event => { if (event.target === event.currentTarget) close(); }}>
+  return createPortal(<dialog {...motion.dialogProps} className="task-detail practice-options-dialog" aria-labelledby={id}>
     <div className="task-detail-body practice-options-body" {...motion.bodyProps}>
-      <header><div><p className="eyebrow" lang="en">{skill.toUpperCase()}</p><h2 id={id}>{t[skill === 'reading' ? 'readingSettings' : 'listeningSettings']}</h2></div><button className="button" type="button" disabled={saving} onClick={close}>{messages('taskDetail')[locale].close}</button></header>
+      <header><h2 id={id}>{t[skill === 'reading' ? 'readingSettings' : 'listeningSettings']}</h2><button className="button" type="button" disabled={saving} onClick={close}>{messages('taskDetail')[locale].close}</button></header>
       <div className="practice-option-fields">
         <SettingsPicker variant="field" label={messages('corpusPractice_topic')[locale]} multiple value={draft.topics} options={[{ value: '', label: automatic }, ...topicSchema.options.map((value, index) => ({ value, label: firstRunCopy[locale].themes[index] }))]} onChange={topics => change({ ...draft, topics: topicSchema.array().parse(topics) })}/>
         <SettingsPicker variant="field" label={t.kind} multiple value={draft.kinds} options={[{ value: '', label: automatic }, ...corpusQuestionKindSchema.options.map(value => ({ value, label: messages('taskDetail')[locale].kinds[value] }))]} onChange={kinds => change({ ...draft, kinds: corpusQuestionKindSchema.array().parse(kinds) })}/>
       </div>
       <fieldset><legend className="sr-only">{t.materials}</legend><div className="practice-material-heading"><span aria-hidden="true">{t.materials}</span>{selected > 0 && <small role="status">{t.selected.replace('{count}', String(selected))}</small>}</div>
-        <div className="practice-material-search"><button className="button" type="button" aria-pressed={!selected} onClick={() => { if (selected) change({ ...draft, materials: [] }); }}>{automatic}{!selected ? ' ✓' : ''}</button><label className="task-search"><span className="sr-only">{t.search}</span><SingleLineField enterKeyHint="search" placeholder={t.search} value={query} onChange={event => setQuery(event.target.value)}/></label></div>
-        {selected > 0 && <div className="practice-selected-materials">{draft.materials.map(value => <button className="button" key={value} type="button" aria-pressed="true" onClick={() => change({ ...draft, materials: draft.materials.filter(item => item !== value) })}><bdi lang="en">{known.get(value)?.label ?? missing(value).label}</bdi><span aria-hidden="true">×</span></button>)}</div>}
+        <div className="practice-material-search"><button ref={automaticButton} className="button" type="button" aria-pressed={!selected} onClick={() => { if (selected) change({ ...draft, materials: [] }); }}>{automatic}{!selected ? ' ✓' : ''}</button><label className="task-search"><span className="sr-only">{t.search}</span><SingleLineField enterKeyHint="search" placeholder={t.search} value={query} onChange={event => searchMaterials(event.target.value)}/></label></div>
+        {selected > 0 && <div className="practice-selected-materials">{draft.materials.map(value => <button className="button" key={value} type="button" aria-pressed="true" onClick={event => removeSelected(value, event.currentTarget)}><bdi lang="en">{known.get(value)?.label ?? missing(value).label}</bdi><span aria-hidden="true">×</span></button>)}</div>}
         {selected === 1 && <p className="muted" role="status">{t.materialHint}</p>}
         {loading && <p className="muted" role="status">{t.loading}</p>}
-        <PracticeMaterialList groups={groups} selected={draft.materials} expanded={expanded} searching={!!query.trim()} locale={locale} id={id} onToggle={toggleMaterial} onExpand={toggleGroup}/>
+        <PracticeMaterialList groups={groups} selected={draft.materials} isOpen={groupOpen} locale={locale} id={id} onToggle={toggleMaterial} onExpand={toggleGroup}/>
         {!loading && !groups.length && <p>{t.empty}</p>}
       </fieldset>
       {(error || loadError) && <p className="error" role="alert">{error || loadError} <button className="button" type="button" disabled={saving} onClick={() => error ? change(draft) : onRefresh()}>{messages('app')[locale].retry}</button></p>}
@@ -110,10 +132,10 @@ function PracticeOptionsPanel({ locale, skill, value, onChange, onClose, materia
   </dialog>, document.body);
 }
 
-const PracticeMaterialList = memo(function PracticeMaterialList({ groups, selected, expanded, searching, locale, id, onToggle, onExpand }: { groups: MaterialGroup[]; selected: string[]; expanded: Set<string>; searching: boolean; locale: Locale; id: string; onToggle: (value: string, checked: boolean) => void; onExpand: (group: string) => void }) {
+const PracticeMaterialList = memo(function PracticeMaterialList({ groups, selected, isOpen, locale, id, onToggle, onExpand }: { groups: MaterialGroup[]; selected: string[]; isOpen: (group: string) => boolean; locale: Locale; id: string; onToggle: (value: string, checked: boolean) => void; onExpand: (group: string) => void }) {
   const t = messages('practiceOptions')[locale], ui = messages('offlineInstall_libraryLabels')[locale], checked = new Set(selected);
   return <div className="practice-material-list">{groups.map(bucket => {
-          const open = searching || expanded.has(bucket.group), title = bucket.group === 'community' ? messages('communityImport')[locale].installed : bucket.group === 'general' ? ui.general : bucket.group === 'unavailable' ? t.unavailable : firstRunCopy[locale].themes[topicSchema.options.indexOf(topicSchema.parse(bucket.group))];
+          const open = isOpen(bucket.group), title = bucket.group === 'community' ? messages('communityImport')[locale].installed : bucket.group === 'general' ? ui.general : bucket.group === 'unavailable' ? t.unavailable : firstRunCopy[locale].themes[topicSchema.options.indexOf(topicSchema.parse(bucket.group))];
           return <div className="offline-source-group" key={bucket.group}>
             <div className="offline-source-group-heading"><button className="offline-source-group-toggle" type="button" aria-expanded={open} aria-controls={`${id}-${bucket.group}`} onClick={() => onExpand(bucket.group)}><span>{title}</span><small>{ui.count.replace('{count}', String(bucket.items.length))}</small><span className="offline-group-chevron" aria-hidden="true">⌄</span></button></div>
             <DisclosurePanel id={`${id}-${bucket.group}`} open={open}>{() => <div className="package-list offline-group-items">{bucket.items.slice(0, 80).map(item => <label key={item.value} className="option"><input type="checkbox" checked={checked.has(item.value)} disabled={!checked.has(item.value) && selected.length >= 32} onChange={event => onToggle(item.value, event.target.checked)}/><span lang="en" dir="ltr">{item.label}</span></label>)}{bucket.items.length > 80 && <p className="muted">{t.refine}</p>}</div>}</DisclosurePanel>

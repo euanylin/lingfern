@@ -364,8 +364,10 @@ test('a failed selected package preserves earlier packages and learning records'
   await context.setOffline(true);
   await page.goto('/library/grammar');
   await expect(page.getByRole('heading', { name: '英语用法词典' })).toBeVisible();
-  await page.getByRole('textbox', { name: '搜索单词、搭配或用法疑问' }).fill('被动');
-  await expect(page.locator('.grammar-results details')).toHaveCount(1);
+  await page.getByRole('textbox', { name: '搜索单词、搭配或用法疑问' }).fill('用被动语态突出受事');
+  const result = page.locator('.grammar-results details');
+  await expect(result).toHaveCount(1);
+  await expect(result.locator('summary strong')).toHaveText('active / passive');
   await page.goto('/progress');
   await expectSavedHistory(page, 4);
 });
@@ -443,7 +445,7 @@ test('first-run choices persist and route to available reading while disconnecte
   expect(await page.evaluate(() => localStorage.getItem('lingfern.onboarding.seen'))).toBe('1');
   for (let step = 0; step < 3; step++) {
     await page.getByRole('button', { name: '跳过这一步' }).click();
-    await expect(page.locator('.first-run-top span')).toHaveText(`第 ${step + 2} 步，共 4 步`);
+    await expect(page.locator('.first-run-top > span')).toHaveText(`第 ${step + 2} 步，共 4 步`);
   }
   await page.getByRole('group', { name: '阅读', exact: true }).getByRole('radio', { name: /^B1/ }).check();
   await page.getByRole('button', { name: '保存并前往今日' }).click();

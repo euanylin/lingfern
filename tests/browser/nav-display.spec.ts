@@ -1,5 +1,94 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Locator } from '@playwright/test';
 import { selectPicker } from './picker';
+
+async function expectNoNavStrokes(links: Locator) {
+  const generated = await links.evaluateAll(items => items.flatMap(link => {
+    const parts = [link, ...link.querySelectorAll('.nav-label')];
+    return parts.flatMap(part => ['::before', '::after'].filter(pseudo => !['none', 'normal'].includes(getComputedStyle(part, pseudo).content)));
+  }));
+  expect(generated).toEqual([]);
+}
+
+test('enlarged navigation labels stay inside their targets and clear the last row', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.goto('/settings');
+  await selectPicker(page, '移动端导航', 'text');
+  await selectPicker(page, '语言', 'de');
+  await page.evaluate(() => { document.documentElement.style.fontSize = '200%'; });
+  const nav = page.locator('#root>.mobile-nav');
+  for (const link of await nav.getByRole('link').all()) {
+    const bounds = (await link.boundingBox())!;
+    const label = (await link.locator('.nav-label').boundingBox())!;
+    expect(label.x).toBeGreaterThanOrEqual(bounds.x - .5);
+    expect(label.x + label.width).toBeLessThanOrEqual(bounds.x + bounds.width + .5);
+  }
+  const height = (await nav.boundingBox())!.height;
+  expect(height).toBeGreaterThan(64);
+  await expect(page.locator('html')).toHaveCSS('scroll-padding-bottom', `${Math.round(height) + 20}px`);
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  const lastRow = (await page.locator('.settings-about-link').boundingBox())!;
+  expect(lastRow.y + lastRow.height).toBeLessThanOrEqual((await nav.boundingBox())!.y);
+  await nav.locator('[href="/library"]').press('Enter');
+  await expect(nav.locator('[aria-current]')).toHaveAttribute('href', '/library');
+});
+
+for (const reduced of [false, true]) test(`navigation keeps selection, hover and keyboard feedback without strokes (reduced preferences: ${reduced})`, async ({ page, context }) => {
+  const cdp = await context.newCDPSession(page);
+  if (reduced) await cdp.send('Emulation.setEmulatedMedia', { features: [
+    { name: 'prefers-reduced-transparency', value: 'reduce' },
+    { name: 'prefers-reduced-motion', value: 'reduce' },
+  ] });
+  await page.goto('/progress');
+  for (const width of [1280, 390]) {
+    await page.setViewportSize({ width, height: 800 });
+    const nav = page.locator(width < 768 ? '#root>.mobile-nav' : '#root .desktop-nav');
+    const current = nav.locator('[aria-current]');
+    const other = nav.locator('a[href="/library"]');
+    await expect(current).toHaveAttribute('href', '/today');
+    await expect(nav.getByRole('link')).toHaveCount(3);
+    await page.mouse.move(0, 0);
+    const idle = await other.evaluate(el => getComputedStyle(el).backgroundColor);
+    await expect.poll(() => current.evaluate(el => getComputedStyle(el).backgroundColor)).not.toBe(idle);
+    await expectNoNavStrokes(nav.getByRole('link'));
+    await current.hover();
+    await expectNoNavStrokes(current);
+    await other.hover();
+    await expect.poll(() => other.evaluate(el => getComputedStyle(el).backgroundColor)).not.toBe(idle);
+    await expectNoNavStrokes(other);
+    await page.mouse.move(0, 0);
+    await current.focus();
+    await page.keyboard.press('Tab');
+    await expect(other).toBeFocused();
+    await expect(other).toHaveCSS('outline-style', 'solid');
+    await expect(other).toHaveCSS('text-decoration-line', 'none');
+    expect(await other.evaluate(el => parseFloat(getComputedStyle(el).outlineWidth))).toBeGreaterThan(0);
+    await expectNoNavStrokes(other);
+    if (reduced) {
+      const bar = width < 768 ? nav : page.locator('#root>header');
+      expect(await bar.evaluate(el => getComputedStyle(el, '::before').backdropFilter)).toBe('none');
+    }
+  }
+  await cdp.detach();
+});
+
+test('introduction previews and real 404 navigation share the stroke-free links', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  for (const width of [1280, 390]) {
+    await page.setViewportSize({ width, height: 812 });
+    const selector = width < 768 ? '.mobile-nav' : '.desktop-nav';
+    await page.goto('/introduction');
+    const preview = page.locator(`.welcome-card[data-current=true] ${selector}`);
+    await expect(preview.locator('[aria-current]')).toBeVisible();
+    await expect(preview.getByRole('link')).toHaveCount(3);
+    await expectNoNavStrokes(preview.getByRole('link'));
+    const response = await page.goto('http://127.0.0.1:8787/missing-page');
+    expect(response?.status()).toBe(404);
+    const missing = page.locator(selector);
+    await expect(missing.getByRole('link')).toHaveCount(3);
+    await missing.locator('a[href="/library"]').hover();
+    await expectNoNavStrokes(missing.getByRole('link'));
+  }
+});
 
 for (const [locale, theme, width] of [['zh-Hans', 'dark', 375], ['en', 'light', 1440], ['zh-Hant', 'light', 320]] as const) test(`header logo stays static during touch: ${locale}/${theme}/${width}`, async ({ page, context }) => {
   await page.setViewportSize({ width, height: 812 }); await page.goto('/settings');

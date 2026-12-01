@@ -26,22 +26,22 @@ Dimensions assume a 16px root. Let typography and layouts scale, keeping borders
 
 ### A.1 Visual Language
 
-1. **Organise information through typography.** Use system serif fonts for selected headings and optional English reading text; system sans-serif for controls, explanations, and Chinese. Warm filled surfaces distinguish practice, reference, records and settings areas; cards and controls have no decorative outlines or shadows. Retain visible keyboard focus and semantic evidence boundaries.
+1. **Organise information through typography.** Use the installed serif heading stack across interface languages. Controls, explanations and the reading passage use the inherited system sans-serif stack. Warm filled surfaces distinguish practice, reference, records and settings areas; cards and controls have no decorative outlines or shadows. Retain visible keyboard focus and semantic evidence boundaries.
 2. **Preserve the existing brand.** Keep the complete fern symbol in `public/icon.svg`, with its original geometry and proportions. Use the same source directly or as a CSS mask; do not restore handwritten lettering or personal signatures.
 3. **One growth fern.** Retain a related botanical visual in the centre of the introduction's Today preview and Today. No large plants on Learning, Check, or Settings. The fern represents saved activity; it is not a proficiency score.
 4. **Use palette tokens on quiet surfaces.** The logo and growth fern retain their mode-specific brand accents. Keep body surfaces subdued and readable, and preserve the translucent navigation backdrop. Section I owns palette behaviour.
 5. **Prioritise reading and action.** Growth imagery must not delay the main action. Long-form reading, touch, keyboard access, offline status, and save feedback take precedence over decoration.
 6. **Every state has text.** Correctness, assistance, sync, and downloads have explicit wording and shapes; colour, animation, or leaf counts must not be the sole explanation.
 7. **Levels describe material targets.** Use `Practising with B1-targeted material`, not “You are B1”. Initial self-report sets a starting point; it does not create an “evidence-backed” mature high-level plant.
-8. **Use small, purposeful motion.** Preserve accepted continuous fern/resting motion and the lively translucent navigation underline; overlay and feedback transitions can be skipped. Reduced motion uses static states. No watering, wilting, XP, streak rewards, or level-gated courses.
+8. **Use small, purposeful motion.** Preserve accepted continuous fern/resting motion. Overlay and feedback transitions can be skipped. Reduced motion uses static states. No watering, wilting, XP, streak rewards, or level-gated courses.
 
 ### A.2 Design Decisions
 
 | Question | Implementation decision |
 |---|---|
-| How to draw the fern | Round-ended rachis and curled tip, with simplified filled pinnae. Preserve one plant, root, and skeleton. Implement six stable forms before short transitions. |
+| How to draw the fern | Keep one rooted skeleton with a curled tip and narrow filled pinnae. Vary the stem and each side continuously with saved activity. |
 | Relationship to the logo | Share restrained colour, soft curves, and the fiddlehead motif. The growth fern is a page illustration, not a replacement or enlarged transformation of the logo. |
-| Plant placement | Centre it in the introduction's Today preview and above practice on Today; keep the dedicated History view focused on records without a second plant. Retain the maintainer-confirmed existing desktop two-region layout; use vertical composition on narrow screens. |
+| Plant placement | Centre the fern within its Today region and the Introduction preview. Practice sits to its left on wider screens. On mobile the fern comes before the daily quote and Practice. History contains the record list. |
 | Paper texture | None. A paper-like quality comes from whitespace, background, typography, and fine lines. |
 | Avoiding lifestyle-brand associations | No potted scenes, coffee imagery, hand-drawn decorative arrows, or green slogans. State reading/listening clearly on the first screen and keep task data and controls explicit. |
 | Progress visualisation | Today shows saved activity through the growth fern; History shows compact session and response records without aggregate statistics or a goal matrix. No fabricated total score, radar chart, or confidence labels without a model. |
@@ -57,7 +57,7 @@ Dimensions assume a 16px root. Let typography and layouts scale, keeping borders
 ## B. Design Rules
 
 1. One primary action per decision area. The same start action may recur at a page's beginning and end, but competing Primary buttons must not crowd the first screen.
-2. Page-level elements and overlays use filled surfaces without decorative shadows; retain accessible focus and error indicators.
+2. Use filled surfaces and spacing for page-level groups. Follow the owning popover, drawer or dialog for its border, shadow and backdrop. Retain accessible focus and error indicators.
 3. Prefer the shared spacing scale while allowing optical adjustment, text metrics, and SVG coordinates. Do not prohibit values so rigidly that real typography becomes impossible.
 4. Today retains the most recently answered active practice emphasis through its single primary action without a tag; without answered active work, all Start actions use the secondary filled style. Do not fabricate a diagnosis or duplicate explanatory prose.
 5. Express material levels, self-report, completed records, and validated proficiency estimates separately. The interface cannot create confidence categories or advancement thresholds.
@@ -65,7 +65,7 @@ Dimensions assume a 16px root. Let typography and layouts scale, keeping borders
 7. Learning/check tasks contain no unrelated recommendations or plants. Generated Test uses the shared practice preview; retained strict checks do not preview passages. Record exposure when text actually appears and do not treat previewed roots as unfamiliar independent evidence.
 8. Distinguish waiting, success, and failure for asynchronous work. Saving and sync have separate states. After failure, do not continue showing “Recorded”.
 9. Offline is normally neutral. Explain not-downloaded, corrupt-file, decoding, and save failures separately rather than calling them all poor connectivity.
-10. Graphical states have text equivalents. Single-character shortcuts can be disabled and are scoped. Mobile users never rely on hover or swiping as the sole means of completing an action.
+10. Graphical states have text equivalents. Scope single-character shortcuts to their owning component as described in K.2. Mobile users never rely on hover or swiping as the sole means of completing an action.
 11. Fixed-height specifications mean minimum heights. Text enlargement, long Chinese labels, software keyboards, and landscape orientation must not crop text, logos, or primary actions.
 12. Production screens show actual content and results. Example data is for development only and cannot substantiate “Certified”, “Synced”, or “Course complete”.
 
@@ -119,7 +119,7 @@ The scale supports illustrations and states; every page need not show every shad
 | Warning | `#7F5A10` | `#F5EDD8` |
 | Information | `#3C5B70` | `#E5ECF1` |
 
-Retain ✓/×, wording, and solid/dashed distinctions. Results must not rely only on border colour. The paler semantic borders in the supplied design may be decorative only; use the darker colours above for required state boundaries.
+Show correctness with the ✓ or × symbol and a localized result label. Keep the result understandable without colour. The paler semantic borders in the supplied design may be decorative only; use the darker colours above for required state boundaries.
 
 ### C.2 Dark Theme
 
@@ -136,39 +136,28 @@ See Section I for full combinations. A passing contrast result on one background
 
 ### C.3 Font Stacks and Languages
 
-| Use | Preferred installed-font stack, completed for the active language |
+| Use | Current typography |
 |---|---|
-| English headings and optional serif reading | Iowan Old Style → Charter → Bitstream Charter → Palatino Linotype → Palatino → Book Antiqua → Georgia → appropriate CJK fonts → serif |
-| Sans-serif interface | system-ui → -apple-system → Segoe UI → Roboto → Helvetica Neue → Arial → appropriate CJK fonts → sans-serif |
-| Simplified Chinese | PingFang SC → Hiragino Sans GB → Microsoft YaHei → Noto Sans CJK SC → Source Han Sans SC |
-| Traditional Chinese | PingFang TC → Microsoft JhengHei → Noto Sans CJK TC → Source Han Sans TC |
-| Timecodes and technical previews | ui-monospace → SFMono-Regular → Consolas → Liberation Mono → monospace |
+| Headings | `--font-heading` in `public/ui-tokens.css` combines installed CJK and Latin serif fonts. The base H1–H3 styles use this token at weight 600. Follow explicit component overrides. |
+| Interface body, controls and reading passages | The shared system sans-serif stack includes Segoe UI, PingFang SC/TC and Microsoft YaHei fallbacks. |
+| Timecodes | Use tabular figures so elapsed time can update within a stable width. |
 
-Use installed fonts only, with no Google Fonts or other CDN requests. Place generic `serif`/`sans-serif` last; a generic fallback placed first must not be expected to defer to later Chinese fonts. Mark interface and English material languages separately. Chinese headings default to system sans-serif; English material uses the reader's typography. Support browser text enlargement.
+Use installed fonts. Mark interface and English material languages separately and preserve browser text enlargement.
 
 English reader body text uses book-like inter-word justification with a natural start-aligned last line, including lines ending at an original hard break. Limit the reading measure to 68ch within the available column. Retain native English hyphenation and emergency overflow fallback; prefer words of at least six letters with at least three letters on each side of an automatic hyphen. Use supported WebKit limits, including a two-line consecutive-hyphen limit, as progressive enhancement. Keep existing font, size, line height, paragraph spacing, source text and annotation offsets; do not insert soft hyphens into saved material. Other languages, headings, question controls and explanations retain their own alignment.
 
-Chinese interface headings may use 600 and English serif headings 400. Do not add character-splitting machinery merely to vary weight within mixed-language text. No negative tracking for Chinese; use tabular figures for timecodes. System glyphs differ by platform; pixel-identical rendering is not promised.
+Preserve the active component’s heading weight and natural spacing in mixed-language text. System glyphs vary by platform.
 
 ### C.4 Type Scale
 
-| Role | Face | Desktop: size/line-height/weight | Mobile: size/line-height/weight | Tracking |
-|---|---|---|---|---|
-| Display | Serif/Chinese sans-serif | 52/60/400 | 34/42/400 | English −0.01em; Chinese 0 |
-| H1 | Serif/Chinese sans-serif | 40/48/400 | 30/38/400 | English −0.005em; Chinese 0 |
-| H2 | Serif/Chinese sans-serif | 28/36/400 | 24/32/400 | 0 |
-| H3 | Sans-serif | 19/28/600 | 18/26/600 | 0 |
-| Lead | Sans-serif | 18/30/400 | 17/28/400 | 0 |
-| Interface body | Sans-serif | 16/26/400 | 16/26/400 | 0 |
-| English material | Reader typeface | 19/32/400 | 18/30/400 | 0 |
-| Question | Sans-serif | 18/28/500 | 17/26/500 | 0 |
-| Supporting body | Sans-serif | 14/22/400 | 14/22/400 | 0 |
-| Label | Sans-serif | 14/20/500 | 14/20/500 | 0.01em; Chinese 0 |
-| Eyebrow | Sans-serif | 12/18/600 | 12/18/600 | English uppercase may use 0.06em; Chinese 0 |
-| Caption | Sans-serif | 13/20/400 | 13/20/400 | 0 |
-| A1–C2 label | Monospace | 13/18/600 | 13/18/600 | 0 |
+| Role | Current shared or workspace style |
+|---|---|
+| Base H1 / H2 / H3 | 1.875rem / 1.3125rem / 1.125rem at weight 600. A component may override the shared size, face or weight. |
+| Reading material title | 1.5rem with 1.4 line height. |
+| English reading passage | 1rem with 1.85 line height and 20px bottom margin per passage block. |
+| Workspace question and separate completion source sentence | Use the existing question and sentence selectors in `src/app/MaterialWorkspace.css`. The source sentence uses the heading font and preserves line breaks. |
 
-Use 600 for Chinese headings as above, with an optional extra 2–4 of line-height. Long explanations are at least 14; do not reduce necessary privacy/error text to difficult-to-read 12px. If reader-size presets are introduced, use 18/20/22/24 and retain further system enlargement. Font size is not a fixed container height.
+Use the nearest existing screen for supporting text, captions, headings and controls. Let containers grow when the reader enlarges text.
 
 ### C.5 Spacing and Shape
 
@@ -187,8 +176,8 @@ Use a shared page-start gap from the fixed navigation bottom to the first visibl
 | Controls, panels, popovers, modals and sheets | Same radius; joined edges may have square inner corners |
 | Pill shape | Filters and round play buttons only, not every card |
 | Default border | 1px for inputs and structural dividers; buttons use solid fills |
-| Selected option | Inset accent edge without shifting content |
-| Focus | 2px ring + 2px gap; test actual adjacent backgrounds |
+| Selected option | Use the owning control’s selected fill and check. Workspace answers keep their checked input visible. |
+| Focus | Retain the control’s keyboard focus treatment. Depending on the component this is an outline, contrasting fill, or field boundary. |
 
 No floating shadows on page content. Popovers may use `0 1px 2px rgba(36,42,37,0.06), 0 8px 24px rgba(36,42,37,0.10)`; modals/drawers may use `0 2px 4px rgba(36,42,37,0.06), 0 24px 64px rgba(36,42,37,0.16)`. Prefer overlay colour plus border in dark mode rather than heavy black shadows.
 
@@ -200,22 +189,21 @@ No floating shadows on page content. Popovers may use `0 1px 2px rgba(36,42,37,0
 | Settings / first-run maximum | 760px / 560px |
 | Standalone dictionary body | Maximum 760px |
 | Reading measure | Maximum 68ch, constrained by actual column width; no forced 45ch minimum on small screens |
-| Page gutters | ≥1440: 64; 1200–1439: 48; 768–1199: 32; 375–767: 20; 320–374: 16 |
-| Learning columns | ≥1200; material 640 + gap 48 + remaining question width, maximum 432 |
-| Desktop/mobile header minimum | 64/56; scale the complete SVG proportionally |
-| Session Bar minimum | 56/52 |
+| Ordinary main content width | Cap at 1120px. The shell reserves 96px of total width at 1200–1439px, 64px at 768–1199px, 40px at 375–767px and 32px below 375px. Headers and full-bleed views own their insets. |
+| Reading columns | At 1200px and above, give material and questions flexible 1.15fr and 1fr columns with a 32px gap. Listening stays in one column. |
+| Global header and Session Bar | Base header minimum 72px, mobile 64px. Reserve the actual rendered height when labels, zoom or safe areas increase the space required. |
 | Mobile global bottom navigation | 64 + safe area |
-| Mobile learning action bar | 64 + safe area; return to flow if space is insufficient |
-| Modal content width | 440/560/720, never wider than viewport minus gutters |
-| Dictionary/sharing drawer | 420/520; use sheet/standalone page on narrow screens |
-| Sheet maximum height | Approximately 92% of available dynamic viewport; may become full-screen with keyboard or zoom |
+| Narrow learning controls | Reading uses the bottom answer sheet below 1200px with clearance for its measured height and the safe area. Listening keeps its actions in the single-column workspace. |
+| Dialog and drawer sizes | Follow the owning component. The compact update confirmation is 400px wide, constrained to viewport width minus 32px. TaskDetail has its own desktop drawer and full-screen mobile layouts. |
+| Reading selection dictionary / AI handoff | Use a viewport-bounded nonmodal popup for selection lookup and an inline disclosure for the handoff in completed ordinary Practice. |
+| Reading answer sheet | Open at 70% of the visible viewport, clamped between the available minimum and a top edge at least 24px below the visible header. Recalculate on keyboard and viewport changes. |
 | Hit targets | At least 44×44; primary touch buttons 48–52 high |
 
 There is no fixed `ch`-to-pixel conversion; test actual fonts. Count annotations, scrollbars, and borders in available width rather than adding a 40px paragraph gutter outside 1120 and causing overflow.
 
 ### C.7 Motion and Contrast Calculations
 
-Press feedback is approximately 80ms; hover 140ms; ordinary states 220ms; overlays 220–360ms. Total plant transitions are at most 900ms, with an optional 1200ms Landing transition. See Section J. Reduced motion switches directly, without compulsory fading or sliding.
+Filled buttons transition their background, text and transform over 160ms. Use the duration defined by the owning overlay or disclosure in Section J. The personal fern retargets continuously. The Introduction preview has a reversible 1.6-second timeline. See Section J. Reduced motion switches directly, without compulsory fading or sliding.
 
 The following are **sRGB calculations for specified opaque colour pairs**, not whole-page browser tests or accessibility certification. Generally check body text against 4.5:1 and important control boundaries against 3:1. Fine lines, transparency, and neighbouring backgrounds still need actual testing.[UI1][UI2]
 
@@ -230,34 +218,19 @@ The following are **sRGB calculations for specified opaque colour pairs**, not w
 | `#778177` / `#262624` | 3.75:1 |
 | `#F5F4EE` / `#1F1E1D` | 15.10:1 |
 
-The final two rows use the current dark-theme tokens: control border on the raised surface, then reading/UI text on the page background. They do not cover translucent overlays or other nested surfaces.
+The final two rows use Fern’s dark control border on its raised surface and Fern’s reading/UI text on its page background. They do not cover translucent overlays or other nested surfaces.
 
 ---
 
 ## D. Growth Fern and Learning Records
 
-### D.1 One Skeleton, Six Forms
+### D.1 Shared Fern Geometry
 
-Use the product's selected **ostrich-fern fiddlehead and pinnate-frond imagery**. The following describes an abstract graphic, not botanical measurements or a claim that real plants grow in six levels. Retain the supplied design's continuous plant identity, curled tip, and wider upper-middle silhouette. Do not copy photographs or redraw the logo.
-
-The artboard is 240 × 360, with root anchor (120, 352). The rachis is a subtle S-curve with a curled tip and slightly offset left/right pinnae. Up to 12 pinnae per side. Keep the rachis shape and root position consistent. Use round-ended curves for rachis/tip and narrow lanceolate pinnae with softened tips, without veins, serrations, or shadows.
-
-| Form | Coiled | Extending | First unfolding | Unfolding | Leafy | Fully unfurled |
-|---|---:|---:|---:|---:|---:|---:|
-| Internal stage index | 0 | 1 | 2 | 3 | 4 | 5 |
-| Drawing interpolation position | 0.10 | 0.28 | 0.46 | 0.64 | 0.82 | 1.00 |
-| Total height/artboard units | 108 | 162 | 216 | 270 | 317 | 345 |
-| Tip curl turns | 2.25 | 1.5 | 1 | 0.6 | 0.25 | Naturally bent tip |
-| Maximum unfolded pinnae per side | 0 | 2 | 4 | 7 | 10 | 12 |
-| Maximum pinna length | — | 22 | 44 | 64 | 78 | 84 |
-| Main unfolding angle | 10° | 25–30° | 35–55° | 60–70° | 70–75° | 40–78° |
-| Rachis weight/artboard units | 4→3 | 4.5→3 | 5→2.5 | 5.5→2.5 | 6→2.5 | 6→2.5 |
-
-The final form may retain a small fiddlehead at its base to indicate continuing learning. It is not a new goal, task reminder, or “unfinished” indicator. Slight asymmetry is sufficient; do not define naturalness as “the left must be 6% longer”.
+The ostrich-fern illustration uses a curled fiddlehead and narrow, filled pinnae on one shared skeleton. `src/core/fern.ts` owns the geometry. `src/app/Fern.tsx` renders a 240 × 180 SVG with its root anchored at (120, 171). The stem morphs continuously from the coiled shape toward an open frond. Each side reveals up to twelve pinnae according to its own activity. The stem is a round-ended 5-unit stroke and the leaves are filled paths.
 
 ### D.2 Separate Course Presentation from Personal Growth
 
-**Course illustrations** may pair the six forms with A1–C2 teaching goals. These illustrations are separate from personal data and do not require a catalogue or six-level landing page. Do not promise “from zero to complete fluency” or “understand any text”. The introduction preview animates the shared fern without implying the visitor's personal level.
+**Course illustrations** may pair six illustrative forms with A1–C2 teaching goals. These illustrations are separate from personal data and do not require a catalogue or six-level landing page. Do not promise “from zero to complete fluency” or “understand any text”. The introduction preview animates the shared fern without implying the visitor's personal level.
 
 **Personal growth** follows Product Plan6.8’s saved-activity display (maintainer correction2026-10-12): full Test/check3, practice1, unfinished sessions proportional to distinct saved answers at practice weight; unique reference entries0.02, capped at1 total. Reading is left and listening right. The `x / (x + 24)` curve grows quickly early and progressively slower later. Preserve one skeleton and smooth motion; do not infer CEFR, mastered goals or ability from the drawing.
 
@@ -272,20 +245,16 @@ Expose the personal fern’s activity summary through its accessible name. Today
 | Page | Placement and size | Behaviour |
 |---|---|---|
 | Introduction | Within the actual Today preview, preserving its component proportions | Shared decorative growth timeline; Start stays usable. No personal records or level conclusion. |
-| Today | Centre near the date/heading; responsive size keeps training controls usable | History entry belongs to Reading top right; no plant-linked record jump or duplicate fern in History. |
+| Today | Centre near the date/heading; responsive size keeps training controls usable | History opens from the right end of the Practice heading; no plant-linked record jump or duplicate fern in History. |
 | Learning/Check/Settings | No growth fern | Necessary logo symbol only. Feedback says “Record saved”, not a decorative leaf reward. |
 
-On mobile, thin the graphic to at most 8 visible pinnae per side. A stage still represents the same saved activity; thinning changes neither counts nor data. Below 88px, the graphic can only serve as decoration alongside text. Do not make users count leaves to understand records.
+Mobile uses the same geometry and activity values in a smaller display area. Expose the activity summary through the graphic’s accessible name at every size.
 
 ### D.5 Implementation and Motion Budget
 
-Start with one SVG skeleton and six ordinary parameter sets. One component receives colours, left/right unfolding counts, and root position. Do not build an L-system, physics simulation, plant engine, or large animation dependency. “Parametric” does not mean solving arbitrary plant growth in real time.
+Keep path construction in `src/core/fern.ts` and rendering in `src/app/Fern.tsx`. When the saved target changes, retain the current shape and velocity as the SVG paths move toward the new target. The visible personal fern has a gentle resting movement. Pause frame updates while it is offscreen or the document is hidden. Reduced motion renders the target shape immediately.
 
-First accept the static forms and side mapping. Then use CSS transforms, opacity, and pre-matched local curves for transitions. Do not force continuous morphing between paths of different topology. All animation support levels must show the same final state.
-
-Finite growth transitions last at most 900ms including staggering; an optional Landing unfolding lasts at most 1,200ms. Preserve the existing continuous resting movement without replaying seedling-to-full growth on every visit. Actions remain immediately usable. Reduced motion renders a clear static state.
-
-The plant makes no server requests and stores no separate “level”. Derive it deterministically from merged records; synchronised devices should draw the same state. A local marker used only to prevent repeated animation is excluded from sync, scoring, and privacy exports.
+The Introduction preview uses a reversible 1.6-second illustration timeline. Today uses the current profile’s retained activity. Its in-memory animation state allows a return to Today to resume the existing shape and movement. The underlying target can always be recomputed from the records.
 
 ---
 
@@ -295,7 +264,9 @@ Primary navigation is **Today / Library / Settings**. Use clean real links: `/to
 
 All surfaces use the sole fern symbol from `public/icon.svg` with unchanged geometry and proportions. Today, Library, Settings and session chrome display it at 40px; do not restore horizontal wordmarks or signatures. Mobile uses the same symbol and the existing three-entry bottom navigation, minimum 64 plus safe area; top targets remain 44px. End padding accounts for the actual bar. No direction-based auto-hide.
 
-Preserve the translucent backdrop and animated shared underline. Reduced motion uses a static underline. Keep global top navigation, the existing mobile bottom navigation and the learning Session Bar fixed through inertial scrolling, zoom, short viewports and keyboard focus. Session pages hide global navigation. Reserve actual rendered heights and safe areas, preserve native scrolling and retain 44px targets. Separate fixed layers from scrolling content, and coalesce header and sheet-size observation outside ResizeObserver delivery.
+Preserve the translucent navigation backdrop. Mark the active main navigation link with `aria-current="page"` and a rounded background fill. Use a solid fill on desktop and a translucent fill on mobile, with a solid fallback for reduced transparency or unavailable backdrop filtering. Keep links free of underlines across selection, hover and focus. Use a background change for hover on inactive links and a distinct outline for keyboard focus. Reduced motion applies the state immediately. Keep global top navigation, the existing mobile bottom navigation and the learning Session Bar fixed through inertial scrolling, zoom, short viewports and keyboard focus. Session pages hide global navigation. Reserve actual rendered heights and safe areas, preserve native scrolling and retain 44px targets. Separate fixed layers from scrolling content, and coalesce header and sheet-size observation outside ResizeObserver delivery.
+
+When a keyboard user follows an internal page link, move focus to the destination’s main content so the next Tab reaches its controls.
 
 Do not add global single-character search/dictionary shortcuts. Optional task shortcuts remain scoped, default off, and cannot bypass Test/retained-check restrictions. Dictionary access is an explicit Library or permitted learning action.
 
@@ -324,9 +295,9 @@ Fit the window aspect and card arrangement to the viewport. Opaque cards slide s
 
 #### Purpose and Layout
 
-Help users start a real task, not register for a service. No GitHub, email, or native-language collection. Desktop uses a centred 560-wide column with Back/step/Skip at the top and a 40–64 content gap. Mobile gutters 20; actions may sit at the bottom, returning to flow when space is insufficient.
+Help users start a real task, not register for a service. No GitHub, email, or native-language collection. Desktop uses a centred 560-wide column with Back/step/Skip at the top and a 32px gap below the step controls. The action follows the choices in normal flow.
 
-Present heading, choices, Continue, and short explanation in that order. All nonessential decisions are skippable. Setup has four steps; the last action saves and opens Today.
+Follow the heading with the choices for the current step and the Continue or Save action. Place selection guidance with the choices and show any save error beside the action. All nonessential decisions are skippable. Setup has four steps; the last action saves and opens Today.
 
 #### Exact Sections
 
@@ -334,7 +305,7 @@ Present heading, choices, Continue, and short explanation in that order. All non
 |---|---|---|
 | Interface language | All fourteen supported interface languages; preselect from browser language | A valid default is enough to continue; no repeated question required |
 | Purpose | Everyday life, study, work, travel, reading for pleasure/not sure | Skippable; selections support recommendations, not profile scoring |
-| Interests | Five main themes: campus, daily life, popular science, humanities/culture, travel | Select 0–5; add catalogue subtopics only as real content exists |
+| Interests | Localized catalogue topics from `topicSchema.options`, currently 18 | Select up to five. Keep the selected count visible and allow deselection at the limit. |
 | Starting point | Separate reading/listening choices with short A1–C2 can-do descriptions or “Not sure” | May differ and may be skipped; recommendation starting points only, not measured proficiency |
 
 The step indicator reports the current step out of four. Step 4 ends with “Save and go to Today” (简体中文：“保存并前往今日”). Back preserves local selections and reopening may resume. An unfinished draft on the retired fifth step resumes at the fourth step with its choices intact. Skipping must not penalise the growth graphic.
@@ -347,7 +318,7 @@ Self-reported starting points are not independent evidence. The fern shows only 
 
 #### Desktop / Tablet / Mobile
 
-Desktop Continue sits at the content end, right-aligned; mobile is full-width and at least 48 high. A fixed bottom bar is acceptable at ordinary heights; with enlarged text or keyboard, return it to flow. Topic choices may wrap or form two columns, retaining 44 hit targets.
+Continue sits at the end of the choices, aligned to the inline end. At 600px and below it fills the available width. Keep its 48px minimum height and let the page scroll. Topic choices may wrap or form two columns, retaining 44 hit targets.
 
 #### Empty / Loading / Error
 
@@ -363,7 +334,7 @@ The TaskDetail backdrop interpolates blur from 0 to 3px and dimming over 260ms, 
 
 Each module opens the existing `TaskDetail` material preview with equal side-by-side Practice/Test actions. Show a concise goal and plain question-type names. Omit time estimates from primary and Combined previews, and place Practice/Test above the source divider. Show audio provenance/duration only when audio exists; omit the no-audio row, generic replay explanation and redundant resource-size/local-installation prose. Keep media-readiness/error guards, mandatory independent-check restrictions and full source/licence attribution. Test starts answering directly without a second preview. Preview exposure is recorded and cannot become unfamiliar independent evidence.
 
-Use a Practice heading above three stacked cards with the shared 16px radius, 16px vertical and 20px horizontal padding and a 16px gap. Use a 20px serif title and a 3px progress indicator driven by saved work. Topics and compact actions share the title row with 44px targets and 36px topic or 40px button fills. The Combined action wraps to full width on narrow screens. Unknown duration is omitted. Practice uses compact pill topic triggers and the latest below-value frosted menu: checked item has a checkmark only; hover/keyboard focus has a subtle fill. Other SettingsPicker triggers, menu geometry, checkmarks and keyboard behavior remain. Mobile Daily quote appears directly below the fern, before Practice. Use one primary recommendation only when active practice has saved answers; without saved answers, all Start actions remain secondary filled. Place compact History (历史记录 / 歷史紀錄 / History) as an independent mini surface at the Practice/Reading area top right, outside every practice card, retaining a 44px hit area; it opens `/progress`. No History link beside Today’s heading, inline record expansion or Library jump beside practice. Main navigation remains three entries.
+Use a Practice heading above three stacked cards with the shared 16px radius, 16px vertical and 20px horizontal padding and a 16px gap. Use a 20px serif title and a 3px progress indicator driven by saved work. The title row holds Restart when available. Below the progress indicator, the action row contains practice settings and Start or Continue. Each skill opens its own settings dialog with multi-select topic and question-type fields plus searchable material choices. Combined offers both Reading and Listening settings, and its Start or Continue action takes the full row at widths up to 480px. Use the shared picker’s checkmarks and keyboard controls for topics and question types. Mobile Daily quote appears directly below the fern, before Practice. Use one primary recommendation only when active practice has saved answers; without saved answers, all Start actions remain secondary filled. Place compact History (历史记录 / 歷史紀錄 / History) as an independent mini surface at the right end of the Practice heading, outside every practice card, retaining a 44px hit area; it opens `/progress`. No History link beside Today’s heading, inline record expansion or Library jump beside practice. Main navigation remains three entries.
 
 Use a 160px desktop fern and 96px mobile fern with a 32px mobile gap before the quote. Present the quote on the page surface at 20px desktop or 18px narrow, with 1.45 line height and a measure of `min(60ch, 720px)`. Leave 40px between quote and Practice on mobile. Keep a quiet 13px source disclosure and grey 44px refresh action. Expand long quotes after four measured lines and show short quotes in full. Measure overflow without changing the live clip or shifting layout. The source label uses the exact locator or actual page title and expands to the complete citation and fixed revision. Use real catalogue/day selection.
 
@@ -381,11 +352,11 @@ Any supported imported community task list is a section of Today, not `/tasks` o
 
 #### Purpose
 
-Readable materials, usable responses, evidence-based feedback, and reliable local saving. The flow is goal, material, teaching/example, supported practice, feedback, and new-context application—not a question-only testing shell.
+Start with the goal and any ordinary Practice teaching, followed by the material and its questions. Save editable drafts during the session and present evidence-based feedback after final submission. Use a distinct application material to revisit the goal.
 
 #### Layout and Visual Hierarchy
 
-**Session Bar:** minimum 56, mobile 52. Left: Leave and the standalone 40px symbol (the same mark as the global header; do not add a second wordmark). Keep the article title in the reader. Ordinary Listening retains an accessible session title without a repeated visible heading;its material title is in Source and licence. Reading question counts/progress stay in the question panel or sheet toggle. Do not render a separate top row repeating the English skill label and question count, or duplicate these in the session bar. Mode and permitted dictionary actions stay with the question panel. Test and independent-check may show a compact mode label in the bar. AI handoff appears only after the learning task is complete, never during a check.
+**Session Bar.** The fixed bar has a minimum height of 72px on desktop and 64px below 768px. On desktop the Leave arrow, 40px fern symbol and optional Test or independent-check label sit together at the left. On narrow screens the arrow stays at the left, the symbol is centred and the mode label is hidden. The arrow has a localized accessible name. Reading keeps the article title in the passage and the question count in the panel or its sheet toggle. Permitted dictionary lookup opens from selected passage text. Listening exposes the session title to assistive technology and the material title in Source and licence. AI handoff is available in completed ordinary Practice review.
 
 **Reading ≥1200:** two columns within `min(1120, viewport width minus both gutters)`. The article follows document scrolling, without its own height limit or scroll container. Answer-card height fills the available viewport from its document anchor to a16px bottom margin and stays constant during page scrolling;window resizing recalculates it. Keep the answer card sticky below the Session Bar, with an independent internal question scroll area. Do not exceed the container or hide overflow to compensate. Short screens let the card return to page flow instead of clipping controls.
 
@@ -393,31 +364,31 @@ Readable materials, usable responses, evidence-based feedback, and reliable loca
 
 #### Exact Sections
 
-**Goal and teaching:** one actionable goal before the material, necessary short explanation, and an unscored worked example. A1 copy is short and demonstrable; C2 retains needed background. Visually distinguish examples from practice; a correct example is not user performance.
+**Goal and teaching.** Show one actionable goal before the material. In ordinary Practice, the Before you start disclosure contains the teaching text and the authored, unscored worked example. Keep A1 copy short and demonstrable and retain the background a C2 task requires. Record instruction as assistance and score only learner responses.
 
-**Reading material:** title 28/36, source caption, body desktop 19/32 and mobile 18/30 by default, with sans-serif and enlargement options. Paragraph gap 20. Retain emphasis, discourse structure, and direction. Wide-screen paragraph numbers may use a margin within a 32-unit budget, counted inside the container; put them inline on narrow screens.
+**Reading material:** use the material heading and English passage styles in `src/app/MaterialWorkspace.css`. Each source block keeps its text, direction, optional heading and annotation offsets. Passage text inherits the body font and reflows under browser enlargement. See C.3–C.4 for measure and type sizes.
 
 **Dictionary and selection:** available in learning. A1/A2 may mark a small set of target words, not underline every word. Preserve drag-selection, system long-press, and copy. Do not add each word to Tab order. Keyboard users search or select text and activate an explicit lookup action. Missing pronunciation data means no fake play button.
 
-**Listening:** use the shared tokens, SVG icons and native controls. Keep a 760px maximum page column with plain questions and no enclosing answer-card surface or fixed side panel. Source/licence opens the material title and actual attribution;Practice goal/guidance remains in a concise Before you start disclosure. The Session Bar is opaque. A56px neutral player with44px play/seek targets,explicit time and LTR seek track sticks beneath it at ordinary heights;short layout viewports return it to page flow. Remove the redundant answered-progress bar/count and permanent saved-success line;retain accessible save status and visible actionable errors. Use a plain Answer card disclosure,compact44px numbers with8px gaps and one filled current number. Both skills share concise localized Hint labels,restrained rounded inputs,and separate unchanged multiline completion instruction/source sentence typography. One-line legacy prompts remain whole. Navigation focuses stable answer-control IDs and scrolls below the player without remounting audio or resetting time. Mobile displays every question for the current recording. Transcript use remains assistance and cannot count as unaided listening.
+**Listening.** Keep all questions for the current recording in one column, capped at 760px. Show the goal above the Before you start disclosure. Source and licence contains the material title and attribution. The session header is opaque. The player below it has a 44px play control, a left-to-right timeline and elapsed/total time. It returns to document flow at viewport heights of 560px or less. The Answer card disclosure uses 44px numbered buttons, 8px gaps and one filled current number. Keep save status accessible and show actionable errors. In both skills, preserve the localized Hint label, rounded inputs and separate typography for a multiline completion instruction and source sentence. Keep one-line prompts intact. Numbered navigation focuses the prompt and scrolls the requested slot into view without restarting the current recording. Treat transcript access as assistance wherever it is offered.
 
 New ordinary Practice and Test snapshots use `organization: material-v1`. Reading shows the current material's questions in a sticky desktop answer card or a mobile peek/expand sheet. Mobile can close from Material, Escape or outside the sheet and retains its reading position. Mobile backdrop blur follows clicks, dragging or scrolling inside the card. Idle hover and typing leave it clear. Listening keeps all current-audio questions in flow beneath the player. Both skills offer free numbered navigation with 44px targets and one current response. Desktop Reading scroll position updates the highlighted number without saving a different answer. Keep full-width feedback within its pane.
 
-Drafts save by stable question ID. Failed writes retain input and offer retry or export. A final transaction commits all answers before completion or permitted feedback. Review reports actual groups, blanks and response slots, with each blank's score and exact text or aligned segment. Keep one audio element per material and preserve legacy snapshots, unscored open responses and all Test restrictions. See the [practice contract](docs/practice-organization.md).
+Save drafts by stable question ID. A failed write retains the input for retry. Draft export offers local recovery in ordinary Practice. A final transaction commits the eligible answers before completion and feedback. Review reports groups, blanks and response slots with their scores and supporting text or audio ranges. Identify estimated audio ranges. Reuse the audio element for the same recording, including question groups that share it. Preserve legacy snapshots, unscored open responses and Test restrictions. See the [practice contract](docs/practice-organization.md).
 
 Mobile reading sheets use the stable small viewport for ordinary height and a native bottom anchor. Use visible-viewport compensation for text entry or zoom. Opening focuses the prompt without summoning the keyboard. The open sheet has a 44px continuous resize handle with a keyboard equivalent. Internal overscroll stays in the sheet. The article remains independently scrollable while typing. Panning notifications with unchanged geometry leave sheet size, input focus and input scroll alone. Resize for actual keyboard/orientation/zoom changes and explicit handle movement. Measure untransformed preview height and close transient selection popups when the mobile visual viewport moves.
 
-**Questions:** explicit type and prompt. Options minimum 56 high, gap 8, natural wrapping. Use native single-choice groups; implement multiple choice, sorting, tables, and dictation as the actual plan requires rather than forcing everything into four options.
+**Questions.** Use the numbered English prompt and the input for the snapshot’s question type. Choice and evidence-selection rows use a native radio group, a 52px minimum row height and wrapping text. Use the existing controls for matching, sequencing, tables, completion, passage gaps and open responses. The ordering controls support keyboard operation.
 
-**Hints:** exactly the plan's sequence: goal reminder, clue location, language explanation. Do not silently turn layer three into automatic option elimination. An editorially reviewed special elimination hint is recorded separately, not made the global default.
+**Hints.** Where an ordinary Practice question supplies hints, reveal its three authored layers in order. The editorial sequence is goal reminder, clue location and language explanation. Record assistance when the learner requests a layer. Any special elimination hint requires editorial review.
 
-**Submission and saving:** fix the submission ID and commit locally before showing results or enabling Next. While saving, `Saving…` prevents duplicate submission; failures preserve input. Explain how to answer when nothing is selected. Submit shortcuts act on the current valid form, not a page-wide Enter listener.
+**Submission and saving.** Save edits as drafts while learners move freely among questions. Next opens the next material. On the final material, Submit all waits for pending writes and validates the complete response set and required listening exposure. The local transaction uses stable attempt IDs and commits before showing results. A validation dialog explains incomplete responses. A storage failure preserves input for retry. Submit through the workspace form.
 
-**Feedback:** result, text/audio evidence, why an answer is unsupported, next step. User error and the correct answer have distinct wording, symbols, and lines, not just colours. Say “Record saved”, not “Independent evidence added” for every response. Locate evidence only after an explicit action so long passages are not scrolled away automatically; focus the feedback heading in the question area.
+**Feedback.** On completion, focus the review heading. Show the learner’s answer, the expected or possible response when supplied, per-slot results, source excerpts and the explanation. Listening evidence includes time ranges and marks estimated timing with ≈. The review displays the evidence in place. Use localized result text alongside the success or error symbol. Display the lesson’s next step when supplied.
 
-**New-context application:** save separately from the initial practice. A goal may recur; already displayed text cannot become unfamiliar again. Review shows the first response and later correction, never overwriting the first.
+**New-context application.** Ordinary Practice includes a distinct application material. Record each response against its question and source root. Retain prior attempts and their exposure and assistance conditions when a goal recurs.
 
-**Completion:** summarise goals, assistance, and suggestions, then open review/external AI. Reviewing a check waits for its completion. Back to Today is primary, repeating the material secondary.
+**Completion.** Show the session totals and review. Completed ordinary Practice can offer self-assessment for open responses and AI handoff for a recorded response. The primary action continues to the other active session in a combined task when available, or returns to Today.
 
 #### Desktop
 
@@ -425,37 +396,39 @@ Question panel: shared raised surface, rounded-rectangle radius and padding, wit
 
 #### Tablet / Mobile
 
-Use the shared `MaterialWorkspace`: reading keeps its article and peek/expand answer sheet; listening keeps its existing player/question arrangement. Do not restore a Material/Question tab switch or per-question answer page. Opening, closing or moving between questions retains scroll, input and playback counts; evidence actions locate the permitted source span. A return/leave route stays available.
+Use the shared material workspace. Reading keeps the article and expandable answer sheet. Listening keeps the player and question list. Opening and closing the reading sheet preserves article position. Question navigation retains drafts and the current recording. Review quotes the permitted source span with a block title or material title. Keep Leave available in the session bar.
 
 Keep the Session Bar viewport-fixed with measured clearance, including short screens and input focus. Adapt optional player/panel regions to available height, retain native scrolling and keep 44px controls reachable without covering material or input.
 
 #### Keyboard / Focus
 
-Ordinary Tab, radio arrows, space, and form semantics already complete the task. Optional number/letter shortcuts work only with the question component focused and shortcuts enabled. Do not globally intercept inputs, contenteditable, composition input, dialogs, or screen-reader browsing. D/H also check mode and scope.
+Use native Tab, radio-arrow, Space and form behaviour, the numbered navigation buttons and the keyboard-operable sheet resize control. Escape closes the open reading sheet when its validation dialog is closed. Keep typing, composition and screen-reader browsing available to their native controls.
 
-Next focuses the prompt; failed saving focuses actionable error text; closing dictionary returns to the trigger. Do not combine assertive announcements for every correct response with forced focus movement and duplicate reading.
+Numbered navigation focuses the prompt and scrolls the requested slot into view. The incomplete-answer dialog focuses Close. A storage failure shows an alert with the available recovery actions. Completion moves focus to the review heading.
 
 #### Empty / Loading / Error
 
-Missing questions are content errors: return to catalogue/diagnostics, not invented answers. Unverified files cannot begin listening. Playback failure may offer transcript reading, but reclassify conditions rather than retaining standard independent-listening status.
+Missing questions are content errors. Direct the learner to catalogue or diagnostics. The preview checks listening media readiness before starting. On playback failure, offer retry, repair for an eligible installed source pack and a route to Library. Keep any future transcript-based alternative separate from unaided listening evidence.
 
-Storage-full/transaction failure blocks completion while retaining input for retry/export. Leaving with unsaved input explains the risk; already saved work does not require repetitive meaningless confirmations.
+Storage failure blocks completion and retains input for retry. Ordinary Practice also offers a local draft export. Ask before leaving when a draft or reading annotation still has unsaved changes.
 
 ---
 
 ### 6. Test and Retained Strict Independent Checks
 
-Generated Test shares the learning layout, material and question snapshot, scoring, save/recovery and ordinary replay/seeking. It starts directly from the preview's Test action. Show mode and saved status; disable dictionary, hints, teaching examples, self-assessment and AI in controls, shortcuts and exports. Submission reveals no correctness/evidence until completion. Open responses are saved but unscored. No separate Test page or approved item bank.
+Generated Test shares the Practice workspace, materials, question formats, scoring, draft recovery and listening controls. It starts from the preview’s Test action. Show the mode in the desktop session bar and provide an accessible save status. Suppress dictionary lookup, hints, teaching examples, self-assessment and AI throughout Test, including review. Correctness and evidence appear after final submission. Open responses remain unscored.
 
-Retained strict independent-check snapshots use their original playback, unfamiliar-root, assistance, interruption and original-device recovery constraints. No pre-start passage/transcript/clue preview for those checks; no resetting counters on remount or exporting unfinished answers. Do not impose their historical catalogue gates on generated Test.
+Retained strict independent checks retain their original administration and playback conditions, unfamiliar-root gate, assistance limits and original-device recovery. Their introduction shows the goal, duration and rules. Reserve passages, transcripts and clues until the relevant stage. The shared player records playback requests and shows read-only progress. Preserve counts across remounts. Unfinished strict-check answers must stay inside the session. Generated Test starts directly from the shared preview.
 
-All modes commit answers locally before Next/completion. Save/audio faults retain input/records, offer actual retry/repair/exit and never become incorrect language answers. Ending/switching to learning preserves genuine completed records and records the changed assistance conditions for later work. Completion/review may reveal permitted feedback/dictionary/AI; results are task evidence, not CEFR/examination conclusions.
+During an active retained strict check, omit draft download from both the incomplete-answer dialog and save-error recovery. Keep Close available for validation failures and Retry available for failed draft writes. Ordinary Practice offers the current answers as a local JSON download from either error state.
+
+All modes save drafts while learners navigate and commit attempts at final submission. Save and audio failures retain input and offer the available recovery actions. Leaving preserves the session for resumption. A retained strict check also has an explicit End check action that preserves existing records. Further Practice uses its own session and assistance conditions. Completed Test or check review can show recorded answers and evidence. Keep dictionary lookup, self-assessment and AI handoff restricted to their permitted modes. Results describe the task evidence.
 
 Use the same shared material workspace, fixed navigation clearance, 44px targets, keyboard focus and short-screen scrolling as learning. Mode restrictions require relevant interaction checks, including delayed feedback, no assistance, save failure, reload and completed review.
 
 ### 7. History
 
-History is the dedicated `/progress` view reached from Reading's top-right action, with Today active. Use a 760px maximum and one rounded list of compact session rows. Each row has title/date, a response disclosure and a separate red Delete action. Provide full titles and response counts in accessible detail. Preserve original responses, their conditions and available resume/review links. Synced summaries show only received information. Keep aggregate statistics, skill breakdowns, goals and the growth fern outside this records view.
+History is the dedicated `/progress` view reached from the History link in the Practice heading, with Today active. Use a 760px maximum and one rounded list of compact session rows. Each row has title/date, a response disclosure and a separate red Delete action. Provide full titles and response counts in accessible detail. Preserve original responses, their conditions and available resume/review links. Synced summaries show only received information. Keep aggregate statistics, skill breakdowns, goals and the growth fern outside this records view.
 
 Deletion confirms the title and scope, with one additional line if both linked parts will be removed. Remove the selected answers, drafts and feedback atomically, including paired parts. Preserve material familiarity and individual-answer controls, and reject deletion while another tab holds an active editing lease. Synced tombstones prevent restored deleted data from returning.
 
@@ -475,26 +448,22 @@ No records shows a factual empty state. Missing original media does not erase sa
 
 #### Purpose and Layout
 
-The main Library column is up to 880px wide and contains references, offline content, installed resources and community import. Lookup history sits at the top right. Saved words open from Dictionary. Reference links share a card with a 20px serif heading, 20px top/side padding and 8px bottom padding. Use four vertical rows with 52px minimum heights, ordered Dictionary, Usage, IPA and Syntax tree. Use text labels, inset dividers, 8px hover corners and visible keyboard focus. Detailed IPA follows the horizontal-only chart scrolling in Section H.
+The main Library column is up to 880px wide and contains references, offline content, installed resources and community import. Lookup history sits at the top right. Saved words open from Dictionary. Reference links share a card with a 20px serif heading, 20px top/side padding and 8px bottom padding. Use four vertical rows with 52px minimum heights, ordered Dictionary, Usage, IPA and Syntax tree. Use text labels, inset dividers, the shared control radius on the row and visible keyboard focus. Detailed IPA follows the horizontal-only chart scrolling in Section H.
 
 #### Exact Sections
 
-**Offline content:** estimated usage, installed packages, required resources. Example copy such as “This origin uses approximately 120 MiB; the browser estimates about 600 MiB remaining” must come from actual estimates and is not guaranteed device disk capacity. A thin proportional bar supplements readable values and cleanup controls.
+**Offline content:** show package sizes, installed status, selected download size and actual download progress. A separate origin-storage estimate is specified in Product Plan §11.5. The download bar measures bytes transferred for selected packages.
 
 Group general reading and general audio under their respective “General materials” disclosures. Group optional parser downloads under “Syntax tree” within References. Use shared group checkboxes, mixed selection, search expansion, installed counts, floating actions and keyboard controls. Preserve package identity and installation state.
 
-Package rows show name, applicable targets, skills, actual material counts and download size, with precise installation state. Use the [package limits](Product_Plan.md#86-public-content-distribution).
+Package rows show the resource name, download size, available catalogue details and an installed label where applicable. Use the [package limits](Product_Plan.md#86-public-content-distribution).
 
-| State | Visible action |
+| Selection or state | Visible action |
 |---|---|
-| Not installed | Download; explain connection requirement offline |
-| Downloading | Actual byte progress, Cancel |
-| Verifying/installing | Explicit “Verifying/Saving”, not still “Downloading” |
-| Installed | View content, Details, Remove |
-| Needs repair | Repair/reinstall while preserving learning records |
-| Update available | Actual size of the entire new package; no delta-download promise without implementation |
-
-Default to Cancel/Retry. Do not show Pause/Resume without real resumable downloading. Successfully installed independent packages remain when another package fails.
+| Available packages selected | The floating action bar shows the selection count, download size and Download. An offline message explains when a connection is required. |
+| Download in progress | Show the active package, received and total bytes, progress bar and Cancel. |
+| Installed packages selected | Offer Remove and confirm the selected count and size before removal. |
+| Failure or cancellation | Show the outcome and retain completed independent packages. Remaining packages can be selected for another attempt. |
 
 **Lookup history:** use one rounded list with full-row links, the query on the left, localized reference category on the right and local-calendar dates without seconds. Mark today's rows with the localized Today label. Record opened/related usage entries and selected IPA sounds independently of audio success; preserve profile boundaries and encoded return destinations.
 
@@ -504,11 +473,15 @@ Place a separate 44px Delete button beside each lookup link. Its confirmation sh
 
 **Saved items:** one rounded list with separators. Put the word/phrase on the left and muted, un-underlined online lookup, the dictionary's filled/outline star and shared chevron on the right. Definitions align with the word heading and remain English. Each meaning is independently collapsible, initially expanded; collapsed rows retain lookup and star actions. Cancellation persists immediately, while the row stays until refresh or reopening. Keep row order stable through toggles; sort by saved time when building a fresh page list. Pressing nested stars/links must not scale the parent heading. No word-sense review, rating or due date. Saving does not mean mastery.
 
-**Dictionary:** search with an offline-definition/optional-Cambridge-link explanation, opening the dedicated page. Backup/restore links to the same Settings implementation, not a second import flow.
+**Dictionary:** the Library reference row opens the dedicated search page. It offers offline definitions and explicit external provider links. Profile backup and restore are in Settings.
 
 #### Syntax-tree Editor
 
 At `/library/trees`, start with **The man who caught the ball is my uncle** and its worked tree, or restore a nonempty per-profile local draft. Clear is undoable during the visit; reopening a genuinely cleared draft restores the example. Save creates a separate named history snapshot and uses ordinary secondary styling. Autosave never replaces named history; automatic drafts are device-local and excluded from profile backup/sync.
+
+When switching type, use newly entered text if present. For a submitted bracketed or indented constituency tree, project the current manual edits into the new view. Older manual drafts can contain a different bracket tree in the input. Switching type uses the visible tree, and pressing Enter applies the input. English sentence input regenerates from the sentence. Undo restores the previous view, selection and input. A dependency table, CCGbank AUTO derivation or explicitly typed Lingfern tree keeps its declared type. An incompatible choice keeps the edits and explains which input supports switching.
+
+In ordinary dependency editing, dragging one sibling word onto another changes its position in the sentence. Adding a sibling inserts the new word immediately after the selection. Both preserve the existing head links. Escape during inline renaming restores the original node and its generation notice, preserves Undo and Redo, and returns focus to the node.
 
 Place type, undo/redo/clear and node-edit controls **above the canvas** in one wrapping toolbar, using a single row when natural widths fit. Let the type picker and the shortcuts/history group wrap at narrow widths. Keep button labels fully visible. Use 8px between adjacent controls and the same icon colors for undo, redo and clear. Name the node action **Delete node** (删除节点), distinct from the clear/trash icon. Keep Copy text / Save / Export below the source and label inputs. Symbol helpers sit **directly below the canvas**, before sentence input, preserving the active field/caret; coarse-pointer targets are at least 48px high with readable glyphs.
 
@@ -524,37 +497,36 @@ Use accurate labels for all nine views, without claiming independent complete gr
 
 Confirm package removal as removing course resources only, preserving records. Do not promise retained passage replay after deletion. Protect active task dependencies; one-click cleanup must not remove the current audio.
 
-Desktop rows have title, state and action columns. On narrow screens, long resource names and group counts wrap beside the checkbox, installed state and disclosure control. Download progress stays inline and wraps the active resource name. Keep controls actionable and preserve their hit targets.
+Catalogue rows pair a selection checkbox with the package title, metadata and installed state. The selection action bar controls the batch. On narrow screens, long resource names and group counts wrap beside the checkbox, installed state and disclosure control. Download progress stays inline and wraps the active resource name. Keep controls actionable and preserve their hit targets.
 
 #### Empty / Loading / Error
 
 No content: download through Library or import a supported ZIP. No saved items: explain saving during dictionary lookup. External AI content is never fetched automatically.
 
-If capacity APIs are unavailable, say “Cannot estimate”, while permitting reasonable small-package installation with error handling. Distinguish missing files from hash failures and network failures. Failed imports leave the current profile intact, without automatic reset/rebuild.
+Handle an exhausted quota as an installation error. When implementing the planned capacity estimate, label unavailable estimates and keep eligible smaller downloads accessible. Distinguish missing files from hash failures and network failures. Failed imports leave the current profile intact, without automatic reset/rebuild.
 
 ---
 
 ### 9. Dictionary
 
-#### Purpose and Three Forms
+#### Reading lookup and Library search
 
 | Form | Use | Layout |
 |---|---|---|
-| Short popup | Quickly understand a selected word during learning without leaving the passage | Desktop around 320 wide; short, naturally sized mobile sheet |
-| Drawer | More senses, search, saved items | Desktop right 420; mobile modal sheet/standalone page |
-| Standalone page | Repeated searches from Library | Maximum content 760px, with full navigation back |
+| Reading selection | Choose Lookup for selected text during permitted practice | Nonmodal popup, up to 380px wide and constrained to the visible viewport |
+| Standalone page | Search from Library and bookmark individual WordNet senses | A dedicated search page up to 760px wide, with a link to Saved words |
 
 During independent checks, menus, shortcuts, word selection, and automatic calls must not bypass dictionary restrictions. Learning permits explicit lookup of all words without placing every word in Tab order.
 
 #### Popup
 
-`bg/raised`, shared rounded-rectangle radius, padding 20, popover shadow. Prefer 8 below the triggering word, moving above or becoming a sheet if space is insufficient. Show headword 22/28, available IPA/audio, part of speech, relevant simple meaning, one licensed example, Save, More.
+Show the selected headword, a labelled Close button, available course and community definitions, and up to two WordNet senses initially. More expands the remaining senses in place. Position the popup on the side of the selection with more space and use the visible viewport when the selection has too little room. Keep long results scrollable inside the shared rounded surface.
 
 **Show only available data:** no empty play buttons for missing UK/US audio, IPA, examples, or collocations; no guessed pronunciation. Prefer editorially mapped course senses. Without mappings, identify candidates rather than treating spelling similarity as successful disambiguation.
 
-#### Drawer / Standalone Page
+#### Standalone Page
 
-Search at top, headword 32/40, source, and part of speech. Course definitions first, with simple English explanations/examples for A1/A2. Collocations appear as short lines, not decorative chips. More senses is a collapsed Open English WordNet section showing definitions, synonyms, broader/narrower/opposite relations in text—not a semantic-graph engine.
+Keep search and Saved words at the top. Search results identify the headword and matched base form when applicable, then show available course entries, community entries with attribution and WordNet senses. Show up to six WordNet senses initially, each with its own bookmark star. More reveals the rest.
 
 Offer explicit external lookup through Cambridge, Oxford, Wiktionary or Merriam-Webster. The selected provider is the default in shared word lookup. Build the link from an official destination and the encoded word or phrase only. Keep external pages outside the app. Avoid prefetch, proxying, hotlinked pronunciation and silent caching.
 
@@ -562,15 +534,15 @@ Treat `navigator.onLine` as a connectivity hint. Explain the network requirement
 
 #### Interaction
 
-A nonmodal desktop dictionary drawer does not dim the entire page and allows return to the material. If insufficient width remains, use a modal or standalone page; do not obscure the question while claiming the two-column interface remains usable. Focus enters the actual popup controls and returns to the trigger on close; lookup must not depend on hover.
+Opening the reading lookup focuses Close. Keep the popup nonmodal at all widths so the passage remains readable. Close and Escape return focus to the reading workspace. A pointer press outside, scrolling outside the popup or a viewport change dismisses the contextual result.
 
-Mobile sheets have a visible 44-hit-target close control and Back/Esc support. Dragging is optional. With the software keyboard, search/results remain scrollable; do not insist on fixed 92vh and hide Close. Lookup history retains the latest 100 distinct queries within the active profile and participates in optional sync; deletion/clear events prevent observed entries from returning after a merge.
+Keep Close reachable on small screens and preserve native scrolling inside long results. Lookup history retains the latest 100 distinct queries within the active profile and participates in optional sync; deletion/clear events prevent observed entries from returning after a merge.
 
 #### Empty / Loading / Error
 
-No entry: explain that the offline dictionary does not include it yet, with actual existing spelling suggestions and a Cambridge link. Search suggestions do not score answers. If WordNet is not ready, show the course layer first and accurately name the unavailable part.
+No entry: explain that the offline dictionary does not include it yet, with available spelling suggestions. Reading lookup offers the preferred online provider when online. Library search lists the available external providers. Search suggestions do not score answers. If WordNet is not ready, show the course layer first and accurately name the unavailable part.
 
-Corrupt dictionary data offers repair. Pronunciation failure and missing definitions are separate and do not block reading. Community/AI entries retain their sources, not automatic Cambridge/WordNet attribution.
+Report dictionary read failures separately from an empty result. Pronunciation failure and missing definitions are separate and do not block reading. Community/AI entries retain their sources, not automatic Cambridge/WordNet attribution.
 
 ---
 
@@ -582,7 +554,7 @@ Settings → GitHub sync. The main interface shows local saving, pending sync, a
 
 #### Layout
 
-Maximum 560. Connect account → choose dedicated private repository → confirm sync scope. The overview is an open list, with bordered sections only for exceptions. After configuration, default to automatic bidirectional sync. Keep one automatic-sync setting, clear syncing/synced/offline-pending/failure text, the last successful time and one Sync now/retry action. Do not show upload/download/overwrite direction controls or recurring confirmations. Mobile stacks content; targets remain at least 44.
+Use the GitHub service card in the shared Settings column. Connect account → choose dedicated private repository → confirm sync scope. Group identity, repository setup and sync controls within the card, using row dividers and the existing disclosures. After configuration, default to automatic bidirectional sync. Keep one automatic-sync setting, clear syncing/synced/offline-pending/failure text, the last successful time and one Sync now/retry action. Do not show upload/download/overwrite direction controls or recurring confirmations. Mobile stacks content; targets remain at least 44.
 
 #### States and Interaction
 
@@ -629,37 +601,34 @@ Stop private uploads if a repository becomes public, ownership is wrong, or perm
 
 Offer “Ask AI” only after task completion and permitted feedback disclosure. During unfinished independent checks, disable buttons, shortcuts, exports, and temporary sharing. Submitting one question must not leak later questions on the same material.
 
-Do not keep an answer-revealing chat entry in the active Session Bar. Completion/review pages use a sharing arrow and text, not an assistant avatar, magic wand, or model selector.
+Do not keep an answer-revealing chat entry in the active Session Bar. Each saved answer in completed ordinary Practice has a labelled AI handoff disclosure.
 
 #### Layout and Sequence
 
-Desktop: 520-wide modal drawer. Mobile: full-screen or up to 92dvh sheet. With a virtual keyboard, let content scroll naturally and keep confirmation from covering input.
+Use the inline `AiHandoff` disclosure in completed ordinary Practice review at all viewport widths. Keep the surrounding material and page scroll accessible as the disclosure expands.
 
-1. H2: “What will be shared”.
-2. Explain separately: copy/download produces a local handoff; sharing with a connected assistant uploads a selected small snapshot to Lingfern for an approved client to read. Do not generalise this as “Lingfern does not communicate with AI”.
-3. Selectable content: necessary original text/transcript, task, current response, permitted feedback, goal summary. Do not include private notes/responses automatically; explicit selection shows the full preview.
-4. Four ordinary requests: explain an error, give another example, comment on a summary, suggest next practice. Retain free-question input, not a prompt-engineering workbench.
-5. Preview: readable prose by default, expandable technical Markdown/JSON. Identify source, word count, and excerpts; no silent truncation of long materials.
-6. Actions: copy text, download Markdown/JSON, system sharing. Fall back to manual copying/downloading when capabilities are missing.
-7. Separate “Make available to a connected assistant” section: actual client, upload scope, default 24-hour expiry, and revocation control; execute only after confirmation.
+1. Choose one of four requests to explain an error, give another example, comment on a summary or suggest the next practice task.
+2. Display the included goal, material, task, response and permitted feedback controls before the readable preview. Let the learner remove fields or select a labelled material excerpt, and retain source attribution. Keep private notes out of the outbound handoff. Review the response in the local preview before sharing it.
+3. Copy the preview as Markdown, download Markdown or JSON, or invoke system sharing where available. Keep local copy and download available independently of an assistant connection.
+4. Remote sharing has a separate disclosure. Show the account and profile, let the learner choose an authorised client, and require explicit confirmation before sending the snapshot. Provide revocation in Settings.
 
 #### MCP States
 
 Signed out: explain that remote sharing requires GitHub identity, not a sync repository. Local copying remains available.
 
-No authorised client: open connection guidance in Settings with copyable `https://lingfern.com/mcp`. Authorised: list the user's actual clients, not “all MCP clients” as a default audience.
+Load eligible clients on request. With no authorised client, show connection guidance and the link to sharing settings. Otherwise the learner chooses a recipient from their current context-reading grants.
 
-Snapshot creation: at most 32 KiB each and 20 active snapshots per user, validated under the plan. If exceeded, ask for an excerpt or deletion of previous shares. After success show the actual snapshot and expiry. Revocation blocks future reads, not copies already inside external conversations.
+Snapshot creation: at most 32 KiB each and 20 active snapshots per user, validated under the plan. If exceeded, ask for an excerpt or deletion of previous shares. After creation, show the confirmed expiry. The preview identifies the content before upload, and Settings lists active shares. If the upload result is uncertain, direct the learner to Settings to check before retrying. Revocation blocks future reads, not copies already inside external conversations.
 
 #### Feedback Import
 
-Pasted text becomes a local note. Structured JSON up to 64 KiB is validated and kept as a draft. Preview proposed exercises/goals and require confirmation. Do not change original answers, scores, content review, or calibration status.
+Preview pasted plain text or validated JSON (up to 64 KiB each) before the learner chooses Save note. Show suggested exercises and goals as text in the note preview and flag unrecognised references. Do not change original answers, scores, content review, or calibration status.
 
 #### Accessibility and States
 
 Copy success means clipboard success, not delivery to ChatGPT/Claude. Download is not upload. Cancelled system sharing is not success. Failed MCP snapshot creation must not show availability; protocol connection and access to a particular snapshot are separately tested.
 
-Modal drawers trap focus and restore it on close. Large previews allow keyboard scrolling; privacy fields have clear labels. Failures offer retry or local handoff, not automatic switching to another service.
+The disclosure uses native summary keyboard interaction. Large previews allow page scrolling and privacy fields have clear labels. Failures offer retry or local handoff, not automatic switching to another service.
 
 ---
 
@@ -675,7 +644,7 @@ Settings uses a grouped column up to 760px wide, with minimum action sizes and w
 |---|---|
 | Preferences | Interface language, display mode, palette, desktop/mobile navigation display and default online dictionary. Edit starting choices at `/start`. Follow Sections I and K.7 for appearance and language behaviour. |
 | GitHub and AI | Identity, dedicated private repository, actual sync state, separate disconnections, approved clients and temporary shares. Use F.10–F.11 for scope. |
-| Profiles and backup | Choose the current profile, download or import a local ZIP and confirm destructive actions by scope. Keep course management and storage estimates in Library. |
+| Profiles and backup | Choose the current profile, download or import a local ZIP and confirm destructive actions by scope. Keep package selection, download sizes and installation status in Library. |
 | Updates and About | A two-row card shows actual update status or the displayed version, and a localized About link with a trailing arrow. About content stays English with `lang="en" dir="ltr"` and copy in `src/app/aboutCopy.ts`. About shows source, licences and third-party credit. |
 
 Browser text enlargement and system reduced motion stay available. Any later reading-aid, font, motion or shortcut settings must respect accessibility and Test restrictions.
@@ -704,26 +673,26 @@ Temporary defaults may render after a settings-read failure, with an explicit wa
 
 | Type | Default | Hover/press | Use |
 |---|---|---|---|
-| Primary | Brand fill, on-accent text, weight 600 | One/two darker steps; no layout movement | Main action in current decision area |
+| Primary | Selected palette’s `--primary-surface` with `--primary-ink` | Shared primary hover and press feedback | Main action in the current decision area |
 | Secondary | Shared subdued fill, secondary text, no decorative outline | Shared hover fill | Review, inspect, secondary action |
-| Ghost | No border, dark sage text | Pale sage fill | Back, skip, expand |
-| Destructive | Dark error fill, light text, explicit verb | Darker step | Confirmed deletion |
-| Secondary destructive | Error text/border, no large red fill | Pale error fill | Open deletion confirmation |
+| Quiet action | Use the existing surface-specific return link, disclosure summary or icon control | Preserve its focus and pointer feedback | Back, skip, expand |
+| Destructive confirmation | Error-coloured text on the shared neutral fill | Error-tinted feedback fill | Confirm deletion or removal with the actual scope visible |
+| Destructive entry | Use the owning list or service action style and a specific accessible name | Keep the action separate from the row link | Open the confirmation |
 | Icon | Icon around 20, hit target 44 or 48 | Sunken fill | Settings, close, player menu |
 
-Large buttons 48 high, standard 44, primary touch actions may use 52. Horizontal padding 28/20, shared rounded-rectangle radius. Compact desktop buttons may look 36 high but still have nonoverlapping 44 hit targets. All heights become minima with enlarged text.
+Large buttons 48 high, standard 44, primary touch actions may use 52. Use the owning control’s horizontal padding and the shared rounded-rectangle radius. Compact desktop buttons may look 36 high but still have nonoverlapping 44 hit targets. All heights become minima with enlarged text.
 
-Unified focus 2px ring + 2px gap. Keep width during loading, with specific verbs such as “Saving”/“Connecting”. Sync success requires confirmation. Disabled states explain why, not only grey colour. Reject duplicate submissions during saving while retaining accessible status.
+Keep keyboard focus visible with the treatment defined for each control. Filled actions use their feedback fill and gain a system-colour outline in forced colours. Main navigation uses its inset focus outline. Keep width during loading, with specific verbs such as “Saving”/“Connecting”. Sync success requires confirmation. Disabled states explain why, not only grey colour. Reject duplicate submissions during saving while retaining accessible status.
 
 ### G.2 Text Links
 
-Body links have underlines and dark sage text; hover deepens colour without movement. Standalone navigation links may omit default underlines, but focus is always visible. External links have ↗ and an “Opens in a new tab” accessible name, accessing the destination only on user action. Pale underlines are decorative; link identity remains distinguishable from surrounding text.
+Body links use the selected palette’s accent and an underline. Preserve each surface’s hover and focus treatment. Main navigation links use the current-page fill and keyboard focus outline specified in [Section E](#e-navigation). Open external lookups on user action. Use the existing lookup link’s outward arrow and localized destination-and-query label. Source and licence links retain their descriptive text. Pale underlines are decorative; link identity remains distinguishable from surrounding text.
 
 ### G.3 Containers and Task Items
 
 **Panels:** reuse the existing raised surfaces, shared rounded-rectangle radius and padding; avoid decorative outlines. Lists/settings use their existing filled groups and inset dividers. Retain semantic evidence boundaries and visible focus; shadows follow the specific overlay rules.
 
-**Task rows:** minimum 88 high, vertical padding 20; level column around 56, flexible title/metadata, status area around 120. Switch three columns to vertical flow when space is insufficient; do not truncate essential mode/resource information. The row link is focusable. Additional buttons require separate semantic targets, not nested interactive elements. Completion does not reduce body-text opacity.
+**Imported task rows:** stack the skill, title, goal and wrapping status metadata inside each entry. The dedicated action button opens the shared task preview. Give any additional actions separate semantic targets and keep completion metadata readable.
 
 “Downloaded”, “12 MiB download required”, and “Completed” have text/icons. Counts come from the catalogue. Truncated titles remain fully readable in details.
 
@@ -731,78 +700,74 @@ Body links have underlines and dark sage text; hover deepens colour without move
 
 **Material level:** monospace 13/18, muted grey-green, no rainbow palette. Include “Target material” or a clear column heading; it is not an attained user level.
 
-**Level selection:** each A1–C2 segment has an effective 44 target and may wrap. Selected fill and tick work together; no six-step “achieved level” ladder. Personal progress has no unvalidated score or confidence track.
+**Level selection:** First Run has separate reading and listening radio groups. Each group offers an unsure choice and A1–C2 labels that can wrap inside the option. To revise the choices later, follow the starting-choices link in Settings. A starting choice describes the learner’s self-report.
 
 **Record rows:** use F.7's compact session/response rows, dates and support conditions. Give disclosure and deletion controls complete accessible names and 44px targets; do not restore a goal matrix or leaf-based observation marks.
 
 ### G.5 Tabs and Segmented Controls
 
-Tabs switch peer content within a page: minimum 44 high, gap 24, 2px selected underline, 1px parent rule. Implement arrows/Home/End according to control semantics; ordinary page links remain links, not false tabs.
+Use links for page navigation and the segmented control below for the IPA display choices. If a future view uses a tablist, give each tab an associated panel and support keyboard movement within the tablist. Section E defines the active state for main navigation.
 
-Segmented controls are single-choice views/filters, height 44, inner padding 2, shared rounded-rectangle radius. Selected segment uses charcoal with light text, unselected hover a sunken fill. Do not use one control as both multi-select and a single-choice group.
+The IPA Simple/Detailed switch uses single-choice buttons with `aria-pressed`, at least 44px targets and 4px group padding. The selected segment uses `--button-surface` and `--ink` on the raised group. Wrap the group when labels need more room.
 
-Overflow may scroll within the component on mobile, preserving accessible labels and scrolling focused choices into view. Shared pickers mix the secondary-control surface at 55% with 24px blur and 140% saturation. Show a check for the selected option and a 6% hover tint on unselected choices. Use solid surfaces when reduced transparency is preferred or backdrop filters are unavailable.
+Overflow may scroll within the component on mobile, preserving accessible labels and scrolling focused choices into view. Shared pickers mix the secondary-control surface at 55% with 24px blur and 140% saturation. Show a check for the selected option. Reuse the unselected option tint for the owning surface (6% in the base menu, 4% on hover in Settings). Use solid surfaces when reduced transparency is preferred or backdrop filters are unavailable.
 
 ### G.6 Filter Chips
 
-Visual height 36–40, effective target 44, horizontal padding 14, pill shape. Selection uses a tick and dark 2px inset border, not pale green alone. Removal × also has an effective 44 target; no tiny 32px button cramped against other targets. Read-only topics are metadata, not apparently interactive chips.
+Practice topics open the shared picker. Its menu shows a check beside each selected option. In material selection, the Automatic action shows its checked state, and each selected material is a single removable button with a visible ×. Keep targets at least 44px and let long labels wrap. Read-only topics remain plain metadata.
 
 ### G.7 Audio Player
 
-Minimum height desktop 72/mobile 64; main circular play button 44–48 with at least 8–10 surrounding space. One primary playback source at a time. Pause task audio according to policy before dictionary audio begins; checks must not bypass restrictions through pronunciation entries.
+The shared player uses one audio element for the current recording. The 44px circular playback button sits in a row with 6px vertical padding. Show elapsed and total time together after the left-to-right timeline. The same controls appear on mobile. At viewport heights of 560px or less the player scrolls with the page.
 
-| Element | Learning | Generated Test / retained strict check |
+| Element | Ordinary Practice and generated Test | Retained strict check |
 |---|---|---|
-| Play/pause | Explicit button according to task state | Test: ordinary controls; retained check: saved playback policy |
-| Time/duration | Tabular figures | Same |
-| Progress | Draggable with keyboard/jump alternative | Test: seeking allowed; retained check: only when its policy permits |
-| Replay/back | Segment repetition, optional 5-second back | Test: ordinary replay; retained check: hide prohibited controls/shortcuts |
-| Speed | Initial menu 0.75, 0.9, 1.0, 1.25, adjustable by product | Locked to specified conditions with explanation |
-| Transcript | Explicit reveal, assistance recorded | No early disclosure; post-check review or explicitly selected accommodation |
-| Play count | Actual playback record | No invented global play limit; retained checks show their actual saved allowance |
+| Playback | Play, pause, cancel a pending start and replay a finished recording | Apply the saved check conditions and record playback requests |
+| Timeline | Native seek slider with keyboard support once duration is available | Native read-only progress indicator |
+| Completion | Require coverage of the full recording to commit its answers | Same full-recording requirement |
+| Evidence | Show source excerpts and available time ranges in final review. Mark estimated ranges with ≈ | Keep evidence out of the active check |
 
-Mobile retains play, time/progress, and More, with other actions in the menu. Short screens return the player to flow rather than a 32-high control strip. Touch slider handles remain visible, not hover-only. Read-only progress has no slider role or dragging.
-
-Playback failure has text, retry, and exit, not a language penalty. Audio/transcript align by sentence. Do not force-scroll while the user reads; offer follow/stop following.
+Playback failure shows a message, retry, a route to Library and source-pack repair when available. Segment replay controls, speed selection and a synchronized transcript are possible extensions. Any transcript assistance needs explicit recording and mode restrictions.
 
 ### G.8 Questions and Answers
 
-Question number/mode uses Caption; prompt 17–18 with line-height 26–28; instructions use clear English or interface help. Implement information selection, multiple selection, sorting, evidence location, tables, and dictation as specified. Sorting needs movement buttons and keyboard access.
+Show the question number and English prompt. Use the input for the authored question type. Sequence questions provide add, move up, move down and remove buttons. Multiline completion prompts separate the instruction from the source sentence.
 
-Options minimum 56 high, padding 14×16, shared rounded-rectangle radius, letter marker around 28, text gap 12, body 16/24, option gap 8. The entire option is the selection target; the letter circle is not a duplicate button.
+Choice and evidence-selection questions use a full-width label around one native radio and its wrapping text. Each row has a 52px minimum height, 14px by 16px padding and the shared corner radius.
 
 | State | Presentation |
 |---|---|
-| Default | Control border, transparent fill |
-| Hover | Sunken fill, no elevation |
-| Focus | Standard focus ring |
-| Selected | 2px brand inset border, pale green, filled letter marker, selected state |
-| User correct | Dark success border/light fill, ✓ + “Your answer / Correct” |
-| User incorrect | Dark error border/light fill, × + “Your answer” |
-| Correct answer revealed | Dark dashed success border, ✓ + “Correct answer” |
-| Other locked options | Immutable but readable, not low opacity alone |
+| Default | Borderless button surface and native radio |
+| Hover or press | Shared pointer feedback on an eligible row |
+| Keyboard focus | Selection background and visible focus outline on the row |
+| Selected during answering | Checked radio and selection background |
+| Reviewed selected answer | Success or error surface with ✓ or × and localized result text |
+| Expected answer | Named separately in the completed review |
+| Other reviewed options | Readable labels in a disabled native group |
 
-Check submissions show only selected state and “Answer saved”, not early correctness colours/icons. A failed save must not lock the response as submitted or let Next bypass the failed transaction.
+Selecting a radio updates its editable draft. Numbered navigation moves between responses. Final submission validates saved drafts and reveals results only after the transaction commits.
 
 ### G.9 Hints and Feedback
 
-Default hints: **goal reminder → clue location → language explanation**. Trigger: “Need a hint? 0/3 used”, with counts from the actual task and no fake buttons for absent layers. Use a 2px dark/pale sage left rule, padding 12×16, short label, and body. Announce new content politely. Layer three is not automatic global option elimination.
+Ordinary Practice questions can supply three authored hints in the sequence **goal reminder → clue location → language explanation**. Show the localized Hint button only when a set exists. After the first reveal, append the count (1/3, 2/3, 3/3). Show revealed paragraphs below the actions and disable the button after the third. Record assistance on reveal.
 
-Feedback order: **result → evidence → explanation → next step**. A semantic top edge is allowed, with text for every result. Show evidence only when permitted, with source/time location. Explain unsupported answers without inferring personality or overall language ability. One Next button shared with the action area.
+Final review gives group, blank and response-slot totals, followed by the recorded answer, expected or possible answer where available, per-slot results, source evidence and explanation. Surface the authored next step when provided. Quote the source in place. Mark estimated audio times with ≈. Explain the response in terms of the task and its evidence.
 
-Ordinary feedback says “Record saved”. Show independent-completion records in summaries only when the plan's conditions are met; shared-passage items are not automatically statistically independent.
+The primary action continues a combined task or returns to Today. Save progress is announced separately while answering. Classify independent performance only when the relevant evidence conditions are met.
 
 ### G.10 Dictionary Overlays
 
-Popup 320px, drawer 420px, standalone page 760px; see F.9 for complete behaviour. Play controls require real audio. Saving uses the same filled/outline star as the saved-item list. A Save animation is not a learning result.
+Use the viewport-bounded nonmodal popup for selection lookup and the Library search page for browsing and saving senses. See F.9 for placement, focus and sense limits. The standalone page and Saved words use the same filled/outline star for each bookmark.
 
 ### G.11 Modals, Drawers, and Sheets
 
-Modal widths 440/560/720, padding 32 desktop/24 mobile, shared rounded-rectangle radius. Use the ordinary dim backdrop, with component-specific blur for TaskDetail and active reading sheets. Heading 24/32, body 16/26, action gap 12. Destructive confirmations state actual scope; Esc equals Cancel.
+Size the modal to its existing content. The restart dialog is at most 440px wide. Update and package-removal confirmations are at most 400px. These compact dialogs use 24px padding and the shared radius. Use the ordinary dim backdrop, with component-specific blur for TaskDetail and active reading sheets. Use the owning dialog’s heading and action spacing. State the scope of destructive changes. Escape follows Cancel while dismissal is available.
 
-Modal layers trap focus and block background interaction. Nonmodal dictionaries do neither and retain readable material. Drawers 420/520, full-height scrollable content, 44 close target in header. Insufficient width means modal sheet or standalone page.
+For dialogs with backdrop dismissal, require both the press and release outside the dialog bounds. A tap on inner padding or a selection drag from an input onto the backdrop keeps the dialog open.
 
-Mobile sheets may reach 92% of available viewport, with optional dragging and visible Close. Do not insist on fixed height/bottom actions with keyboard or zoom. Button order follows reading/action logic; mobile must not make a destructive action the default.
+Modal layers trap focus and block background interaction. Nonmodal dictionaries do neither and retain readable material. TaskDetail uses a scrollable inner body inside its fixed frame and a labelled close action. Its desktop drawer is at most 520px wide and it fills narrow screens.
+
+The reading sheet uses the visual viewport and measured header clearance. Its expanded height starts near 70% and can be adjusted with the drag handle or keyboard separator. Provide a visible return to the passage. Do not insist on fixed height/bottom actions with keyboard or zoom. Button order follows reading/action logic; mobile must not make a destructive action the default.
 
 ### G.12 Toasts and System States
 
@@ -810,7 +775,7 @@ Use the existing `.service-toast` for nonblocking feedback: shared rounded corne
 
 Use the selected palette’s secondary-control surface and readable ink in both modes. Supported translucent toasts mix that surface at 85% with 24px backdrop blur and 140% saturation; reduced-transparency and unsupported browsers retain the solid surface. Menus use their separate 55% tint. Copy feedback may say “Copied”, not “Sent to AI”.
 
-**Sync:** disabled, synced, pending, syncing, needs attention, and expired permission have distinct text/icons. Header icons have 44 targets. Do not animate without an actual request. Last-sync time uses real confirmation only.
+**Sync:** the account and repository controls in Settings show a localized status for disabled, offline, pending, syncing, synced or failed sync. Show the specific recovery message when an error is known. Display the last successful sync time only when a confirmed timestamp exists.
 
 **Offline:** neutral. Say downloaded learning is available only when installed resources actually work. Uninstalled actions explain connectivity needs. Local-save failures are not offline failures. On network recovery, request sync only when enabled with genuinely pending data.
 
@@ -818,7 +783,7 @@ Use the selected palette’s secondary-control surface and readable ink in both 
 
 Left-align empty states with actual next actions; no invented courses or redundant explanatory prose. The growth plant belongs to Today/Landing, not generic empty states or History.
 
-Usually no placeholder before 300ms, but action buttons respond immediately. After 300ms use static skeletons; measurable downloads show actual bytes/files, not invented percentages. Loading, no records, and read failure differ.
+Indicate pending work when it starts. Route loading uses a polite screen-reader status. Measurable downloads show actual bytes or files. Give loading, an empty result and a read failure distinct states.
 
 Errors may be inline, sectional, or page-wide, with known facts and executable actions. Save failures retain input. Failed aggregation does not become an empty database. Do not guarantee data is intact when unknown. Retry, export, return, and repair must correspond to implemented behaviour.
 
@@ -828,13 +793,13 @@ Errors may be inline, sectional, or page-wide, with known facts and executable a
 
 Use both available content width and height, not device names. Include enlarged text, long Chinese copy, safe areas, browser chrome, and software keyboards in layout calculations.
 
-| Width | Gutter | Navigation | Learning page | Other main changes |
+| Viewport width | Ordinary main content width | Navigation | Learning page | Other main changes |
 |---|---:|---|---|---|
-| ≥1440 | 64 | Sole fern symbol, fixed header | 640 + 48 + 432 = 1120 | Today: small central fern/three practice cards; History stays focused on record lists |
-| 1200–1439 | 48 | Sole fern symbol, fixed header | 640 + 48 + remaining questions; 416 at 1200 | Obey available width; do not overflow by adding incompatible column minima |
-| 768–1199 | 32 | Sole fern symbol, existing navigation | Reading article with peek/expand answer sheet | Filters move above; History lists stack |
-| 375–767 | 20 | Sole fern symbol; fixed top and existing bottom navigation | Shared narrow workspace with 44px controls | Smaller plant and naturally wrapping task rows |
-| 320–374 | 16 | Same fixed navigation with measured clearance | Scrollable workspace; long words may wrap | No forced 45ch minimum or full-page overflow from filters |
+| ≥1440 | Up to 1120px | Sole fern symbol, fixed header | Reading uses proportional columns (1.15fr / 1fr) with a 32px gap. Listening has one column up to 760px wide. | Today: small central fern/three practice cards; History stays focused on record lists |
+| 1200–1439 | Viewport minus 96px, capped at 1120px | Sole fern symbol, fixed header | Same proportional reading columns and 32px gap. Listening stays single-column. | Obey available width; do not overflow by adding incompatible column minima |
+| 768–1199 | Viewport minus 64px, capped at 1120px | Sole fern symbol, existing navigation | Reading article with peek/expand answer sheet | History uses its compact record lists |
+| 375–767 | Viewport minus 40px | Sole fern symbol; fixed top and existing bottom navigation | Shared narrow workspace with 44px controls | Smaller plant and naturally wrapping task rows |
+| 320–374 | Viewport minus 32px | Same fixed navigation with measured clearance | Scrollable workspace; long words may wrap | No forced 45ch minimum or full-page overflow from filters |
 
 **Height:** retain fixed top navigation/Session Bar and the existing mobile bottom navigation. Reserve their measured heights, adapt optional learning panels and preserve native scrolling during input focus and zoom. Do not keep a larger plant/header by shrinking primary hit targets to 32.
 
@@ -870,21 +835,21 @@ Retain line-height and weight rather than making everything bold for clarity. Pr
 | Information | `#9AB9CC` | `#1B2730` | `#809FB2` |
 | Material evidence | Body text colour | `#3A3420` | Annotation `#C9A659` |
 
-Keep wording, symbols, and solid/dashed distinctions. Dim borders/colour alone do not replace readable state labels. Theme never changes correctness.
+Keep the same correctness label and ✓ or × symbol in both display modes. Choose colours that keep each label legible on its result surface.
 
 ### I.3 Logo and Plant
 
 Use `public/icon.svg` directly or as a CSS mask in the original brand accent (`#536F5B` in light mode and `#A8BBA3` in dark mode). Palette selection never recolours the logo or Today fern. Preserve its geometry; light and dark modes use this same version. The 192px and 512px PNG installation icons are required derivatives, not alternate designs.
 
-Growth fern may use rachis `#8FA58B`, mature pinnae `#A4B99F`, new leaves `#6E8570`. Low-contrast new-leaf portions are decorative transition only; important record states require clear outlines/text. Missing records are not glowing gaps.
+The growth fern inherits `--brand-accent`. Its stem stroke and leaf fills both use `currentColor`. The accessible activity summary supplies the meaning of the drawing.
 
 ### I.4 Overlays, Images, and Theme Switching
 
-Overlays use background plus 1px divider, without heavy shadows/glow. Backdrop may be rgba(0,0,0,.55); modal semantics still distinguish menus from the background. Toasts reverse to a light surface with dark text and links.
+Follow the existing component for the overlay surface, edge, shadow and backdrop. TaskDetail uses the theme-specific drawer treatment in F.3. Service and network toasts use the selected palette’s secondary-control surface and readable ink in both modes, with the transparency fallback in G.12.
 
 Do not automatically darken teaching photographs/diagrams by 8%. Colour or brightness may be material information; changes require content-asset permission. No global inversion of external assets. Provide an unchanged background container and explanation where necessary.
 
-A short colour transition is permitted; reduced motion switches immediately. Default is the default palette (white page in light mode, neutral grey in dark mode); System remains the default display mode. Settings offers palette names, a single accent-only 64×32px swatch with half the shared card corner radius for its smaller size (8px at the current 16px token), keeping visible straight sides rather than a pill, and selected state. Do not show background/text swatches. Keep Default and Fern first; arrange the remaining choices by color family from warm reds/oranges through yellow/green, blue, purple and pink, with Cocoa/Sand/Slate beside their related hues. Select Default to restore the default; there is no separate reset button. Selecting Default changes only the palette. Existing valid explicit palette choices survive upgrades; an old default without a palette choice migrates to Default. Keep display mode and palette separately saved. Apply both before first visible content, including direct, internal, refreshed and offline Introduction visits. Switching palettes must not redownload courses, refresh the page, or interrupt playback.
+A short colour transition is permitted; reduced motion switches immediately. Default is the default palette (white page in light mode, neutral grey in dark mode); System remains the default display mode. Settings offers palette names, a single accent-only 64×32px swatch with half the shared card corner radius (currently 8px), and a separate selected state. Swatches use the dark-mode accent in both display modes. Do not show background/text swatches. Keep Default and Fern first; arrange the remaining choices by color family from warm reds/oranges through yellow/green, blue, purple and pink, with Cocoa/Sand/Slate beside their related hues. Select Default to restore the default; there is no separate reset button. Selecting Default changes only the palette. Existing valid explicit palette choices survive upgrades; an old default without a palette choice migrates to Default. Keep display mode and palette separately saved. Apply both before first visible content, including direct, internal, refreshed and offline Introduction visits. Switching palettes must not redownload courses, refresh the page, or interrupt playback.
 
 ---
 
@@ -892,11 +857,11 @@ A short colour transition is permitted; reduced motion switches immediately. Def
 
 | Situation | Trigger | Duration and method | Reduced motion |
 |---|---|---|---|
-| Landing plant | Optional initial display after page/action readiness | Total ≤1200ms; partial unfolding, not necessarily smallest-to-largest | Static |
-| Personal growth | Saved activity changes form after successful aggregation | Total ≤900ms including stagger; new portions only | Static plus change text |
-| Route change | Navigation | Approximately 140–220ms fade; optional movement ≤8px | Direct display |
-| Option selection | User choice | 140ms colour/border, no scale | Direct switch |
-| Submission feedback | Successful local transaction | 220–360ms expansion/fade | Direct display, normal focus |
+| Introduction preview fern | Today preview becomes active or inactive | Play or reverse the 1.6-second illustration timeline | Show the corresponding static shape |
+| Personal growth | Retained activity changes the target | Smoothly retarget the current stem and both sides, preserving velocity | Render the new target immediately |
+| Route change | In-app navigation | 180ms opacity transition on the destination content | Direct display |
+| Option selection | User choice | Checked control and selection fill update in place using the shared 160ms colour transitions | Direct switch |
+| Submission feedback | Successful local transaction | 220ms content reveal | Direct display, normal focus |
 | Hint | Request next layer | 220ms reveal/fade after assistance is saved | Direct display |
 | Drawer/modal | User opens/closes | 220–360ms entry; compact confirmations exit in 180ms, without spring | Direct switch |
 | Setup, lookup and reference views | Change step, receive results or change view | 160–220ms fade, optional 4px reveal | Direct display |
@@ -904,14 +869,14 @@ A short colour transition is permitted; reduced motion switches immediately. Def
 | Saved/playback/copy state | Successful action or actual playback state | Short icon or colour transition, stable control bounds | Direct state |
 | Disclosure | Native details, resource/material groups, history and full quote | 220ms height change; downward chevrons flip vertically with 200ms ease | Direct switch |
 | Settings picker | Open/close an option menu | 160ms fade; same vertical chevron flip | Direct switch |
-| Evidence location | Explicit link | Optional smooth scroll approximately 360ms | Direct positioning |
-| Hover/press | Pointer/keyboard | Existing small underline/colour motion, no unstable control bounds | Clear static state |
+| Answer evidence | Review of a saved answer | Display the quoted source span with the answer and show timing when available | Same content |
+| Hover/press | Pointer/keyboard | Brief colour or background transition within stable control bounds | Clear static state |
 | Download progress | Actual bytes received | No fictitious automatic advance; short transition if needed | Immediate actual values |
 | Sync | Real request underway | Static opposing arrows and text suffice; looping not required | Same |
 
-Use ordinary ease-out, for example cubic-bezier(0.2,0,0,1); the plant may use cubic-bezier(0.33,0,0.15,1). These describe timing, not a need for an animation library.
+Reuse the existing CSS easing for controls and disclosures. The personal fern uses the continuous motion in D.5.
 
-Honour system reduced-motion requests. The app may additionally reduce motion, but must not override the system by default and force playback. No particles, scroll-jacking, reward confetti or mandatory transitions. Existing fern/resting motion and translucent underlines remain light and purposeful, with a static reduced-motion state.
+Honour system reduced-motion requests. The app may additionally reduce motion, but must not override the system by default and force playback. No particles, scroll-jacking, reward confetti or mandatory transitions. Existing fern/resting motion remains light and purposeful, with a static reduced-motion state.
 
 Cancelling animation does not cancel saving, reset playback, or lose focus. Determine data and graphic state before choosing to animate, never infer learning state from animation-completed events.
 
@@ -927,19 +892,19 @@ Extend restrained motion to the remaining shared surfaces: confirmation panels/b
 
 Target body contrast 4.5:1, checking larger text and significant controls/states under applicable requirements; identifying non-text boundaries generally target 3:1. Decorative dividers need not all be darkened to meet control thresholds. Do not round a failing ratio upwards into a pass. Check actual backgrounds, alpha, fonts, and focus.[UI1][UI2]
 
-Provide system fonts, enlarged reading text, and serif/sans-serif selection. At 200% text and 400% page zoom, important content remains uncropped. Necessary two-dimensional content such as tables may scroll in explicit containers; passages must reflow.
+Use installed fonts and support browser or system text enlargement. At 200% text and 400% page zoom, important content remains uncropped. Necessary two-dimensional content such as tables may scroll in explicit containers; passages must reflow.
 
 ### K.2 Keyboard and Focus
 
 All tasks work with standard Tab, forms, radio arrows, and button space activation. Single-character shortcuts must be disableable/remappable or active only while the relevant component has focus. Checking only “not in an input” is not comprehensive shortcut compliance.[UI3]
 
-Optional single-character shortcuts are off by default. When enabled, verify mode, component focus, input method, dialogs, and editing state. Global search, task search, and dictionary must not compete for `/`. D/H in checks cannot bypass dictionary/hint restrictions.
+Scope single-character commands to the component that implements them. The tree editor handles unmodified digits while focus is inside it, with guards for editing, IME, lists and dialogs. Keep search, dictionary and hint actions explicit and enforce assistance restrictions in checks.
 
-Each page has Skip to main content, one H1, and ordered headings. Modals trap focus, Esc cancels, and closure returns to the trigger. Nonmodal dictionary allows return to the passage without lost focus. Reserve actual sticky-region scroll spacing; focused controls must not be obscured.
+Each page has Skip to main content, one H1, and ordered headings. Keep focus inside open modals. On cancellation, return focus to the opener when available. When a confirmed history deletion removes the opener, focus the surviving main content. An in-flight operation may temporarily block dismissal. Nonmodal dictionary allows return to the passage without lost focus. Reserve actual sticky-region scroll spacing; focused controls must not be obscured.
 
 ### K.3 Screen Readers
 
-Use genuine HTML for passages, tasks, and sources, not Canvas. Label Chinese interface and English materials separately. Questions use forms, fieldsets, and labels. After submission, options add actual states such as “Your answer/Correct answer”.
+Use genuine HTML for passages, tasks, and sources, not Canvas. Label Chinese interface and English materials separately. Questions use forms, fieldsets, and labels. After final submission, the selected scored option shows its result label and symbol. The review also identifies the learner’s answer and the expected answer when applicable.
 
 Hide decorative plants from assistive technology. Personal plants have a brief alternative description and complete adjacent text. No separate Tab stops or lengthy names for 24 leaves. Record disclosures retain actual response/date/support relationships and accessible names.
 
@@ -949,7 +914,7 @@ Evidence may use semantic mark with a purpose label. Unrevealed answers must not
 
 Announce success only after saving. Ordinary changes are polite. Use assertive only for urgent errors genuinely blocking action, not repeated interruptions for a wrong answer. Avoid duplicate reading of the same long passage through focus movement and live regions.
 
-Errors remain findable. Toasts confirm; undo also exists in its list/settings rather than only an 8-second window. Pause toast expiry on dwell/hover. Distinguish download, sync, playback, and database errors without guarantees about unverified data safety.
+Keep failures and recovery actions available on their owning page. Use transient status for confirmations such as a network change. Distinguish download, sync, playback and database errors, and describe the recovery the app can actually offer.
 
 ### K.5 Touch and Small Screens
 
@@ -981,15 +946,13 @@ These are placement guides, not synthetic learner data or runtime acceptance:
 ```text
 Today / Library / Settings navigation
 Today: date + central fern + 今日 heading
-  Reading                                  History
-    Start/Continue → shared preview → Practice | Test
-  Listening
-    Start/Continue → shared preview → Practice | Test
-  Combined training
-    Start/Continue → shared preview → Practice | Test
+  Practice                                 History
+    Reading, Listening, Combined training
+      Start/Continue → shared preview → Practice | Test
+  Daily quote (before Practice on mobile)
 History: Back to Today → saved-session rows, response disclosures and deletion
 Learning/Test: Session Bar → material + questions → transactional save → permitted feedback
-Library: lookup history / dictionary / IPA / usage / import / downloads / installed resources
+Library: lookup history / references (Dictionary, Usage, IPA, Syntax tree) / downloads / installed resources / community import
 Settings: shared pickers / identity-sync-sharing / backup-privacy / updates / About
 ```
 
@@ -1001,16 +964,16 @@ Two learning columns start at 1200 when actual available width permits; narrow/s
 
 ### M.1 Current Component Reuse
 
-Reuse `SettingsPicker`, `TaskDetail`, `OnlineLookup`, `PlaybackIcon`, `.primary`/`.button`, `.option` and shared text-entry focus; colours/surfaces/radii come from `public/ui-tokens.css` and `src/app/style.css`. Inspect callers before extending a shared component. Intentional differences follow function, such as audio timelines/autocomplete, not the owning page. No cosmetic dependency or design framework.
+Reuse `SettingsPicker`, `TaskDetail`, `OnlineLookup`, `PlaybackIcon`, `.primary`/`.button`, `.option` and shared text-entry focus; use `public/ui-tokens.css` for shared roles, `public/palettes.css` for palette overrides and `public/button-feedback.css` for filled action states. Inspect callers before extending a shared component. Intentional differences follow function, such as audio timelines/autocomplete, not the owning page. No cosmetic dependency or design framework.
 
 ### M.2 Copy and Operational States
 
-Use restrained labels/actions. Retain concise actionable save/error/deletion/authorisation/backup information and source licences, without repeatedly promoting original/local/authentic content or implementation status. Empty update status stays hidden; actual status takes its natural text height, without fixed blank reservations. Preserve accepted backdrop/underline/fern motion, focus, disabled and selected states.
+Use restrained labels/actions. Retain concise actionable save/error/deletion/authorisation/backup information and source licences, without repeatedly promoting original/local/authentic content or implementation status. Empty update status stays hidden; actual status takes its natural text height, without fixed blank reservations. Preserve accepted backdrop and fern motion, focus, disabled and selected states.
 
 
 ### M.3 Most Likely Failure Points
 
-**The plant is mistaken for a proficiency level.** Explain course illustrations and personal progress differently. Personal pages do not label six forms as A1–C2 advancement. Independent-goal records remain traceable. Screenshot copy also describes target materials, without “Share my level” cards.
+**The plant is mistaken for a proficiency level.** Explain course illustrations and personal progress differently. Personal growth varies continuously with retained activity. Independent-goal records remain traceable. Screenshot copy also describes target materials, without “Share my level” cards.
 
 **The plant returns to a corner or overwhelms tasks.** Check centred composition in the introduction's Today preview and Today while limiting actual height. First-screen tasks/actions have priority. Learning has no decorative fern.
 
@@ -1039,7 +1002,7 @@ Start with the existing component and route, then verify the affected interactio
 | Data | No advancement before save success; local/pending/remote-confirmed states distinguishable |
 | Sync | Official creation guidance, binding validation, conflict isolation, distinct sync/identity disconnection |
 | Sharing | Copy/download local; MCP upload scope/client/expiry explicit; revocation does not falsely recall external copies |
-| Dictionary | Missing entries/IPA/audio, unreachable Cambridge, offline queries have truthful states |
+| Dictionary | Check missing entries, lookup errors, offline provider-link states and individual WordNet bookmarks. Verify that an explicit online lookup opens the chosen provider. |
 | Content | All fourteen interface languages with complete keys/placeholders, understandable A1, C2 not reduced to obscure vocabulary; sample numbers not actual results |
 
 Choose relevant checks from this coverage table using `AGENT_WORKFLOW.md`; it is not a full matrix to repeat for every change. Report actual runtime checks separately from document and design review. Codex reports actual browsers, devices, build commits, and results, marking untested content accordingly. Wireframes do not replace screenshots or real behaviour.

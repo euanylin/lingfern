@@ -39,6 +39,19 @@ it('removes a selected batch without deleting another profile’s shared media o
   expect(await communityPacks.get(['isolated-profile', first.sha256])).toBeUndefined();
   expect(changed).toHaveBeenCalledTimes(1);
 });
+it('keeps the last owner registered for retry when cache deletion fails', async () => {
+  const profileId = 'source-removal-retry', key: [string, string] = [profileId, entry.sha256];
+  const record = { profileId, hash: entry.sha256, id: entry.id, lessons: [], sources: [], state: 'ready' as const, installedAt: new Date().toISOString() };
+  await communityPacks.put(record);
+  const cache = { delete: vi.fn(async () => true).mockRejectedValueOnce(new Error('CACHE_BUSY')), has: async () => false };
+  vi.stubGlobal('caches', cache);
+  try {
+    await expect(removeSourcePack(entry.id, profileId)).rejects.toThrow('CACHE_BUSY');
+    expect(await communityPacks.get(key)).toEqual(record);
+    await removeSourcePack(entry.id, profileId);
+    expect(await communityPacks.get(key)).toBeUndefined();
+  } finally { await communityPacks.delete(key); }
+});
 it('generates from the repaired inspected whole article and retains excluded spelling targets', async () => {
   let inspected;
   for (const entry of sourcePacks.filter(pack => pack.skill === 'reading')) {

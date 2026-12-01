@@ -6,6 +6,31 @@ import { currentSnapshot, fillQuestion, focusQuestion } from './workspace';
 
 test.use({ launchOptions: { ignoreDefaultArgs: ['--hide-scrollbars'] } });
 
+test('taps inside the export dialog preserve its filename and tapping the backdrop dismisses it', async ({ browser }) => {
+  const context = await browser.newContext({ hasTouch: true, viewport: { width: 390, height: 844 }, locale: 'zh-CN', reducedMotion: 'reduce' });
+  try {
+    const page = await context.newPage();
+    await page.goto('/settings');
+    const trigger = page.locator('.backup-download');
+    await trigger.tap();
+    const dialog = page.locator('.backup-export-dialog');
+    const name = dialog.getByRole('textbox');
+    await name.fill('Practice backup');
+    const box = (await dialog.boundingBox())!;
+    const field = (await name.boundingBox())!;
+    await page.mouse.move(field.x + 6, field.y + field.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(box.x - 12, box.y - 12, { steps: 8 });
+    await page.mouse.up();
+    await expect(name).toHaveValue('Practice backup');
+    await page.touchscreen.tap(box.x + box.width / 2, box.y + 5);
+    await expect(name).toHaveValue('Practice backup');
+    await page.touchscreen.tap(box.x + box.width / 2, box.y - 12);
+    await expect(dialog).toHaveCount(0);
+    await expect(trigger).toBeFocused();
+  } finally { await context.close(); }
+});
+
 test.describe('visible native scrollbar geometry', () => {
   for (const [width, locale] of [[1512, 'zh-Hans'], [375, 'ar']] as const) test(`repeated reading settings preserve background geometry at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 812 });

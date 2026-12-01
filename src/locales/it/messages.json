@@ -52,7 +52,7 @@
     "choose": "Importa ZIP",
     "busy": "Verifica e installazione…",
     "done": "Risorse installate.",
-    "failed": "Pacchetto non valido o installazione fallita; risorse esistenti invariate.",
+    "failed": "Pacchetto non valido o installazione fallita.",
     "cancel": "Annulla",
     "installed": "Lezioni installate",
     "lessons": "lezioni",
@@ -233,6 +233,7 @@
     "move": "Movimento",
     "chooseTrace": "Seleziona la traccia nella posizione a cui vuoi tornare, poi annulla il movimento.",
     "formRegenerated": "L’albero è stato rigenerato dal testo di partenza. Usa Annulla per ripristinare le modifiche.",
+    "formSourceNeeded": "Questa notazione specifica il tipo di albero. Per usarne un altro, inserisci una frase o un albero tra parentesi senza indicazione del tipo.",
     "moveIndexFull": "Tutti i 99 indici di movimento sono in uso. Scollega un movimento per liberare un indice.",
     "moveClear": "Scollega movimento",
     "undo": "Annulla",
@@ -338,6 +339,7 @@
       "reference": "Riferimenti"
     },
     "title": "Contenuti offline",
+    "catalogueFailed": "Impossibile caricare l’elenco dei contenuti offline.",
     "checking": "Verifica file locali…",
     "ready": "Installato",
     "start": "Scarica selezionati",
@@ -682,6 +684,7 @@
     "nativeName": "Italiano"
   },
   "app": {
+    "loadingPage": "Caricamento della pagina…",
     "startListening": "Inizia ad ascoltare",
     "pause": "Pausa",
     "playbackProgress": "Avanzamento riproduzione",

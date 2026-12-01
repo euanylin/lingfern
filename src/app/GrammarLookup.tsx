@@ -1,7 +1,8 @@
 import { SingleLineField } from './SingleLineField';
+import { useReferenceData } from './useReferenceData';
 import { AnimatedDetails } from './AnimatedDetails';
 import { messages } from '../locales';
-import { memo, useCallback, useEffect, useMemo, useState } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { z } from 'zod';
 import { cambridgeGrammarUrl } from './onlineDictionaries';
 import type { Locale } from '../shared/content';
@@ -29,27 +30,26 @@ function proseFor(entry: Entry, locale: Locale, overlay: Overlay | null): { pros
 
 export function GrammarLookup({ locale, online, profileId, initialQuery = '', initialData, disabled = false }: { locale: Locale; online: boolean; profileId: string; initialQuery?: string; initialData?: unknown; disabled?: boolean }) {
   const t = labels[locale];
-  const [entries, setEntries] = useState<Entry[] | undefined>(() => initialData ? referenceSchema.parse(initialData).entries : undefined);
+  const reference = useReferenceData('/grammar/entries.json', referenceSchema, initialData);
+  const entries = reference.data?.entries;
+  const searchInput = useRef<HTMLTextAreaElement>(null);
   const [translation, setTranslation] = useState<{ locale: Locale; overlay: Overlay | null }>();
   const translated = translation?.locale === locale ? translation : undefined;
   const overlay = translated?.overlay ?? null;
   const visibleEntries = bundled(locale) || translated ? entries : undefined;
-  const [query, setQuery] = useState(initialQuery.slice(0, 80));
+  const [query, setQuery] = useState(() => initialQuery.slice(0, 80).replace(/\p{Cs}$/u, ''));
   const [letter, setLetter] = useState('');
-  const [error, setError] = useState(false);
+  const [destination, setDestination] = useState<{ headword: string; focus: boolean } | null>(() => initialQuery ? { headword: initialQuery, focus: false } : null);
   const [historyError, setHistoryError] = useState(false);
   const remember = useCallback(async (term: string) => {
     if (disabled || !term.trim()) return;
     try { await recordLookup(profileId, 'grammar', term); setHistoryError(false); }
     catch { setHistoryError(true); }
   }, [profileId, disabled]);
-  const showRelated = useCallback((entry: Entry) => { setQuery(entry.headword); setLetter(''); void remember(entry.headword); }, [remember]);
-  useEffect(() => {
-    if (initialData) return;
-    let live = true;
-    fetch('/grammar/entries.json').then(async response => { if (!response.ok) throw new Error('GRAMMAR_UNAVAILABLE'); return referenceSchema.parse(await response.json()); }).then(data => { if (live) setEntries(data.entries); }).catch(() => { if (live) setError(true); });
-    return () => { live = false; };
-  }, [initialData]);
+  const showRelated = useCallback((entry: Entry) => {
+    setQuery(entry.headword); setLetter('');
+    setDestination({ headword: entry.headword, focus: true });
+  }, []);
   useEffect(() => {
     if (bundled(locale)) return;
     let live = true;
@@ -57,10 +57,16 @@ export function GrammarLookup({ locale, online, profileId, initialQuery = '', in
     return () => { live = false; };
   }, [locale]);
   useEffect(() => {
-    const entry = visibleEntries?.find(item => item.headword === initialQuery);
+    if (disabled || !destination || !visibleEntries) return;
+    const entry = visibleEntries.find(item => item.headword === destination.headword);
     const detail = entry && document.getElementById(`grammar-${entry.id}`);
-    if (detail instanceof HTMLDetailsElement) detail.open = true;
-  }, [visibleEntries, initialQuery]);
+    if (detail instanceof HTMLDetailsElement) {
+      if (detail.open && destination.focus) void remember(destination.headword);
+      detail.open = true;
+      if (destination.focus) detail.querySelector('summary')?.focus();
+    }
+    setDestination(null);
+  }, [visibleEntries, destination, disabled, remember]);
   const term = query.normalize('NFKC').trim().toLocaleLowerCase(locale);
   const indexed = useMemo(() => visibleEntries?.map(entry => {
     const { prose } = proseFor(entry, locale, overlay);
@@ -72,12 +78,15 @@ export function GrammarLookup({ locale, online, profileId, initialQuery = '', in
     .sort((a, b) => term ? Number(b.headword === term) - Number(a.headword === term) || Number(b.headword.startsWith(term)) - Number(a.headword.startsWith(term)) : 0).map(item => item.entry);
   const letters = [...new Set(indexed.map(item => item.initial))].sort();
   return <section className="reference-page grammar-page"><h1>{t.title}</h1>
-    <label className="reference-search">{t.search}<SingleLineField disabled={disabled} enterKeyHint="search" value={query} onChange={event => { setQuery(event.target.value); setLetter(''); }} onBlur={() => void remember(query)} onKeyDown={event => { if (event.key === 'Enter') void remember(query); }} maxLength={80}/></label>
+    <label className="reference-search">{t.search}<SingleLineField ref={searchInput} disabled={disabled} enterKeyHint="search" value={query} onChange={event => { setQuery(event.target.value); setLetter(''); }} onBlur={() => void remember(query)} onKeyDown={event => { if (event.key === 'Enter') void remember(query); }} maxLength={80}/></label>
     <section className="online-lookup" aria-label={t.online}>
       <div className="online-lookup-links">{online ? <a href={cambridgeGrammarUrl(query)} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer" onClick={() => void remember(query)}>{t.online} <span aria-hidden="true">↗</span></a> : <span className="online-lookup-disabled" aria-disabled="true">{t.online} ↗</span>}</div>
       <p className="muted">{online ? t.privacy : t.offline}</p>
     </section>
-    {!visibleEntries && !error && <p role="status">{t.loading}</p>}{error && <p role="alert" className="error">{t.failed}</p>}
+    {!visibleEntries && !reference.failed && <p role="status">{t.loading}</p>}{reference.failed && <p role="alert" className="error">{t.failed} <button type="button" className="button" onClick={event => {
+      if (event.detail === 0) searchInput.current?.focus();
+      reference.retry();
+    }}>{messages('app')[locale].retry}</button></p>}
     {historyError && <p role="alert" className="error">{messages('lookupHistory_lookupHistoryCopy')[locale].saveFailed}</p>}
     {visibleEntries && <><nav className="grammar-index" aria-label={t.index}><button type="button" aria-pressed={!letter && !term} onClick={() => { setQuery(''); setLetter(''); }}>{t.all}</button>{letters.map(char => <button key={char} type="button" aria-pressed={letter === char && !term} onClick={() => { setQuery(''); setLetter(char); }}>{char}</button>)}</nav>{matches.length === 0 && <p>{t.none}</p>}<div className="grammar-results">{matches.map(entry => <GrammarEntry key={entry.id} entry={entry} entries={visibleEntries} locale={locale} overlay={overlay} onRemember={remember} onRelated={showRelated}/>)}</div></>}
   </section>;

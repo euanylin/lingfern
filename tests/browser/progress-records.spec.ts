@@ -57,6 +57,42 @@ for (const testMode of [false, true]) test(`skipped history stays visible only w
   await expect(details).not.toContainText('暂无已提交的作答。');
 });
 
+test('an untouched test and cleared drafts stay empty while saved test responses stay hidden', async ({ page }) => {
+  await page.goto('/today');
+  const rows = await page.evaluate(async () => {
+    const data = await import('/src/data/db.ts' as string);
+    const { asTestLesson } = await import('/src/shared/content.ts' as string);
+    const choice = (await import('/tests/fixtures/content/a1-reading.json' as string)).default;
+    const open = (await import('/tests/fixtures/content/b1-summary-reading.json' as string)).default;
+    const matching = (await import('/tests/fixtures/content/a1-matching-reading.json' as string)).default;
+    const firstChoice = matching.materials[0].questions[0].choices[0];
+    const cases = [
+      { raw: choice, edits: [], saved: false },
+      { raw: open, edits: ['hello', '  '], saved: false },
+      { raw: matching, edits: [[firstChoice, ''], ['', '']], saved: false },
+      { raw: matching, edits: [[firstChoice, '']], saved: true },
+      { raw: choice, edits: [0], saved: true },
+    ];
+    const rows = [];
+    for (const { raw, edits, saved } of cases) {
+      const session = await data.createSession(asTestLesson(raw));
+      const question = session.lesson.materials[0].questions[0];
+      await data.claimSession(session.id, 'test-history');
+      for (const answer of edits) await data.saveWorkspaceDraft(session.id, 'test-history', question.id, answer);
+      await data.releaseSession(session.id, 'test-history');
+      rows.push({ id: session.id, prompt: question.prompt, saved });
+    }
+    return rows;
+  });
+  await page.goto('/progress');
+  for (const { id, prompt, saved } of rows) {
+    const row = page.locator('.history').filter({ has: page.locator(`a[href="/learn/${id}"]`) });
+    await row.locator('.history-records-toggle').click();
+    await expect(row.locator('.history-entry-records')).toHaveText(saved ? '作答已保存。测试结束后显示答案。' : '暂无已提交的作答。');
+    await expect(row.locator('.history-entry-records')).not.toContainText(prompt);
+  }
+});
+
 test('history shows saved responses without statistics or goal panels', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await seedLegacyAnswers(page, 1); await page.goto('/progress');

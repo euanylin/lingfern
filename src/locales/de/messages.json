@@ -52,7 +52,7 @@
     "choose": "ZIP importieren",
     "busy": "Prüfen und installieren…",
     "done": "Ressourcen installiert.",
-    "failed": "Ungültiges Paket oder Installation fehlgeschlagen; bestehende Ressourcen unverändert.",
+    "failed": "Ungültiges Paket oder Installation fehlgeschlagen.",
     "cancel": "Abbrechen",
     "installed": "Installierte Lektionen",
     "lessons": "Lektionen",
@@ -233,6 +233,7 @@
     "move": "Bewegung",
     "chooseTrace": "Wähle die Spur an der gewünschten Rückkehrposition und hebe dann die Bewegung auf.",
     "formRegenerated": "Der Baum wurde aus dem Ausgangstext neu erstellt. Mit Rückgängig stellst du deine Änderungen wieder her.",
+    "formSourceNeeded": "Diese Notation gibt den Baumtyp vor. Für einen anderen Typ gib einen Satz oder einen geklammerten Baum ohne Typangabe ein.",
     "moveIndexFull": "Alle 99 Bewegungsindizes sind belegt. Hebe eine Bewegungsverknüpfung auf, um einen Index freizugeben.",
     "moveClear": "Bewegung lösen",
     "undo": "Rückgängig",
@@ -338,6 +339,7 @@
       "reference": "Nachschlagewerke"
     },
     "title": "Offline-Inhalte",
+    "catalogueFailed": "Die Liste der Offline-Inhalte konnte nicht geladen werden.",
     "checking": "Lokale Dateien prüfen…",
     "ready": "Installiert",
     "start": "Auswahl herunterladen",
@@ -682,6 +684,7 @@
     "nativeName": "Deutsch"
   },
   "app": {
+    "loadingPage": "Seite wird geladen…",
     "startListening": "Hören starten",
     "pause": "Pause",
     "playbackProgress": "Wiedergabefortschritt",

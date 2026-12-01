@@ -19,7 +19,7 @@ The generation checks cover paths, sizes, hashes and catalogue consistency. Clie
 
 ### Reproducing retained preparation
 
-- The [teaching-context packager](scripts/teaching-source-packs.mjs) reads the local `private/corpus/teaching-contexts/inputs.json` to reproduce the prepared supplement. Use `--check` to verify outputs without rewriting them. The ordinary source-pack command validates and retains the generated supplement.
+- The [teaching-context packager](scripts/teaching-source-packs.mjs) reads the local `private/corpus/teaching-contexts/inputs.json` to reproduce the prepared supplement. Use `--check` to verify outputs without rewriting them. The ordinary source-pack command requires both supplemental manifests before it writes output. It checks the previous base-pack inventory and the archive bytes before removing any replaced base packages.
 - The [topic expansion packager](scripts/topic-expansion-packs.mjs) uses verified source captures, reviewed scopes and recovered audio. The first November 24 batch used its verified reading export, reading review, listening export and listening credits as four positional arguments. The follow-up used its own adjudication and `--append-after=5`. See the local receipts in the [corpus and teaching evidence index](docs/history/README.md#corpus-and-teaching).
 - Ordinary builds and installs use the generated public files. The retained private inputs are outside project snapshots and are needed only to reproduce those preparation runs.
 

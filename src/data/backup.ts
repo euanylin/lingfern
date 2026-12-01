@@ -139,8 +139,9 @@ export async function inspectBackup(bytes: Uint8Array): Promise<BackupInspection
   if (manifest.version < 8 && (savedSyncEvents.some(hasTreeLookup) || [...savedSyncBatches, ...savedSyncConflicts].some(row => row.batch.formatVersion === 3 || row.batch.events.some(hasTreeLookup)))) throw new Error('BACKUP_REFERENCE');
   if (savedSyncClocks.length > 1 || [...savedSyncEvents, ...savedSyncBatches, ...savedSyncClocks, ...savedSyncConflicts].some(row => row.profileId !== manifest.sourceProfileId)) throw new Error('BACKUP_REFERENCE');
   const logicalProfileId = savedSyncClocks[0]?.logicalProfileId ?? manifest.sourceProfileId;
-  if (new Set(savedSyncEvents.map(event => event.id)).size !== savedSyncEvents.length || new Set(savedSyncBatches.map(row => `${row.deviceId}/${row.batchId}`)).size !== savedSyncBatches.length || new Set(savedSyncConflicts.map(row => row.hash)).size !== savedSyncConflicts.length) throw new Error('BACKUP_DUPLICATE');
+  const batchMembers = new Map(savedSyncBatches.map(row => [`${row.deviceId}/${row.batchId}`, new Set(row.batch.events.map(event => event.id))]));
   const syncById = new Map(savedSyncEvents.map(({ profileId: _profile, batchId: _batch, ...event }) => { void _profile; void _batch; return [event.id, event] as const; }));
+  if (syncById.size !== savedSyncEvents.length || batchMembers.size !== savedSyncBatches.length || new Set(savedSyncConflicts.map(row => row.hash)).size !== savedSyncConflicts.length) throw new Error('BACKUP_DUPLICATE');
   for (const row of [...savedSyncBatches, ...savedSyncConflicts]) {
     const validated = await validateSyncBatch(row.batch);
     if (validated.hash !== row.hash || row.batch.profileId !== logicalProfileId) throw new Error('BACKUP_INTEGRITY');
@@ -150,11 +151,12 @@ export async function inspectBackup(bytes: Uint8Array): Promise<BackupInspection
       if (!existing || canonicalJson(existing) !== canonicalJson(event)) throw new Error('BACKUP_REFERENCE');
     }
   }
-  for (const event of savedSyncEvents) if (event.batchId && !savedSyncBatches.some(row => row.deviceId === event.deviceId && row.batchId === event.batchId && row.batch.events.some(item => item.id === event.id))) throw new Error('BACKUP_REFERENCE');
+  for (const event of savedSyncEvents) if (event.batchId && !batchMembers.get(`${event.deviceId}/${event.batchId}`)?.has(event.id)) throw new Error('BACKUP_REFERENCE');
   if (savedSyncEvents.length && (!savedSyncClocks.length || compareSyncCounters(savedSyncClocks[0].counter, savedSyncEvents.reduce((counter, event) => maxSyncCounter(counter, event.counter), 0 as Clock['counter'])) < 0)) throw new Error('BACKUP_REFERENCE');
   const byId = new Map(savedSessions.map(session => [session.id, session]));
+  const attemptIds = new Set(savedAttempts.map(attempt => attempt.id));
   const checkGroups = new Map<string, Session[]>(), practiceGroups = new Map<string, Session[]>();
-  if (byId.size !== savedSessions.length || new Set(savedAttempts.map(attempt => attempt.id)).size !== savedAttempts.length || new Set(savedExposures.map(exposure => exposure.rootId)).size !== savedExposures.length) throw new Error('BACKUP_DUPLICATE');
+  if (byId.size !== savedSessions.length || attemptIds.size !== savedAttempts.length || new Set(savedExposures.map(exposure => exposure.rootId)).size !== savedExposures.length) throw new Error('BACKUP_DUPLICATE');
   for (const session of savedSessions) {
     if (session.practiceGroupId) {
       const pair = practiceGroups.get(session.practiceGroupId) ?? [];
@@ -198,7 +200,11 @@ export async function inspectBackup(bytes: Uint8Array): Promise<BackupInspection
       if (attempt.selfAssessment !== undefined) validateSelfAssessment(item.question, attempt.selfAssessment);
     } else if (attempt.correct === null || attempt.selfAssessment !== undefined) throw new Error('BACKUP_REFERENCE');
   }
-  const attemptIds = new Set(savedAttempts.map(attempt => attempt.id));
+  for (const session of savedSessions) {
+    if (session.status !== 'completed' || session.recordsDeleted) continue;
+    const skipped = new Set(session.workspace?.skipped);
+    if (questions(session.lesson).some(({ question }) => !attemptIds.has(`${session.id}:${question.id}`) && !skipped.has(question.id))) throw new Error('BACKUP_REFERENCE');
+  }
   if (new Set(savedFeedback.map(note => note.id)).size !== savedFeedback.length || savedFeedback.some(note => note.profileId !== manifest.sourceProfileId || !attemptIds.has(note.attemptId))) throw new Error('BACKUP_REFERENCE');
   if (savedExposures.some(exposure => exposure.profileId !== manifest.sourceProfileId)) throw new Error('BACKUP_REFERENCE');
   for (const exposure of savedExposures) for (const contact of exposure.contacts ?? []) {

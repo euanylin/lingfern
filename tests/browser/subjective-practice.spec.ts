@@ -4,7 +4,7 @@ import { groupedListening } from '../fixtures/workspace-lessons';
 import { questionSlots } from '../../src/shared/practiceWorkspace';
 import type { Lesson } from '../../src/shared/content';
 import { languagePacks } from '../../src/locales';
-import { fillQuestion, playMaterial } from './workspace';
+import { fillQuestion, focusQuestion, openSnapshot, playMaterial } from './workspace';
 
 const english = (en: string) => ({ en, 'zh-Hans': en, 'zh-Hant': en });
 function mixedReading() {
@@ -12,6 +12,16 @@ function mixedReading() {
   for (const material of lesson.materials) material.questions.push({ kind: 'response', id: `${material.id}-response`, blockId: material.blocks[0].id, prompt: 'Explain the source wording.', evidence: material.questions[0].evidence, criteria: [english('Use the source.'), english('Preserve meaning.')], hints: material.questions[0].hints, explanation: lesson.goal });
   lesson.organization = 'material-v1'; return lesson;
 }
+test('reports only unscored responses for an open-response session', async ({ page }) => {
+  const { lesson } = await openSnapshot(page, 'b1-summary-reading');
+  const questions = lesson.materials.flatMap(material => material.questions);
+  for (const [index, question] of questions.entries()) await fillQuestion(await focusQuestion(page, lesson, index), question);
+  await page.locator('form button[type=submit]').click();
+  const feedback = page.locator('.material-workspace .feedback');
+  await expect(feedback.locator('#workspace-result')).toBeVisible();
+  await expect(feedback).toContainText(`${questions.length} ${languagePacks['zh-Hans'].app.unscored}`);
+  await expect(feedback).not.toContainText('0/0');
+});
 for (const [skill, width, locale, theme, testMode] of [
   ['reading',1440,'en','light',false], ['reading',390,'ar','dark',true], ['reading',375,'ar','light',false], ['listening',390,'zh-Hans','dark',false], ['listening',1440,'en','light',true],
 ] as const) test.describe(`subjective ${skill}/${locale}/${testMode}`, () => {

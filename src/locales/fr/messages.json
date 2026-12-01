@@ -52,7 +52,7 @@
     "choose": "Importer un ZIP",
     "busy": "Vérification et installation…",
     "done": "Ressources installées.",
-    "failed": "Paquet invalide ou installation échouée ; les ressources existantes restent inchangées.",
+    "failed": "Paquet invalide ou échec de l’installation.",
     "cancel": "Annuler",
     "installed": "Leçons installées",
     "lessons": "leçons",
@@ -233,6 +233,7 @@
     "move": "Déplacement",
     "chooseTrace": "Sélectionnez la trace correspondant à la position de retour, puis annulez le déplacement.",
     "formRegenerated": "L’arbre a été régénéré à partir du texte source. Utilisez Annuler pour retrouver vos modifications.",
+    "formSourceNeeded": "Cette notation définit le type d’arbre. Pour en utiliser un autre, saisissez une phrase ou un arbre entre crochets sans indication de type.",
     "moveIndexFull": "Les 99 indices de déplacement sont utilisés. Dissociez un déplacement pour libérer un indice.",
     "moveClear": "Dissocier le déplacement",
     "undo": "Annuler",
@@ -338,6 +339,7 @@
       "reference": "Références"
     },
     "title": "Contenu hors ligne",
+    "catalogueFailed": "Impossible de charger la liste des contenus hors ligne.",
     "checking": "Vérification des fichiers locaux…",
     "ready": "Installé",
     "start": "Télécharger la sélection",
@@ -682,6 +684,7 @@
     "nativeName": "Français"
   },
   "app": {
+    "loadingPage": "Chargement de la page…",
     "startListening": "Commencer l’écoute",
     "pause": "Pause",
     "playbackProgress": "Progression de la lecture audio",

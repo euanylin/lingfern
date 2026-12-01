@@ -1,8 +1,9 @@
 import './IpaChart.css';
 import { messages } from '../locales';
 import { useEffect, useRef, useState } from 'react';
-import { ipaChartSchema, ipaSymbols, officialIpaChart, rhoticRows, diphthongRows, type IpaCell, type IpaEntry } from './ipaTables';
-import { fullIpaAudioSchema, fullIpaSoundSymbols, type FullIpaSound } from './ipaFullAudio';
+import { ipaChartSchema, ipaSymbols, officialIpaChart, rhoticRows, diphthongRows, type IpaCell } from './ipaTables';
+import { useReferenceData } from './useReferenceData';
+import { fullIpaAudioSchema, fullIpaSoundSymbols } from './ipaFullAudio';
 import type { Locale } from '../shared/content';
 import { recordLookup } from '../data/lookupHistory';
 
@@ -30,10 +31,10 @@ function revealChartControl(target: EventTarget) {
 
 export function IpaChart({ locale, profileId, initialQuery = '', initialEntries, initialSounds, disabled = false }: { locale: Locale; profileId: string; initialQuery?: string; initialEntries?: unknown; initialSounds?: unknown; disabled?: boolean }) {
   const t = labels[locale];
-  const [entries, setEntries] = useState<IpaEntry[] | undefined>(() => initialEntries ? ipaChartSchema.parse(initialEntries).entries : undefined);
-  const [sounds, setSounds] = useState<FullIpaSound[] | undefined>(() => initialSounds ? fullIpaAudioSchema.parse(initialSounds).entries : undefined);
-  const [fullError, setFullError] = useState(false);
-  const [error, setError] = useState(false);
+  const base = useReferenceData('/ipa/entries.json', ipaChartSchema, initialEntries);
+  const full = useReferenceData('/ipa/full-sounds.json', fullIpaAudioSchema, initialSounds);
+  const entries = base.data?.entries, sounds = full.data?.entries;
+  const [audioFailed, setAudioFailed] = useState(false);
   const [playing, setPlaying] = useState('');
   const [view, setView] = useState<'simple' | 'detailed'>(() => fullIpaSoundSymbols.includes(initialQuery) && !ipaSymbols.includes(initialQuery) ? 'detailed' : 'simple');
   const [markEnglish, setMarkEnglish] = useState(true);
@@ -42,14 +43,12 @@ export function IpaChart({ locale, profileId, initialQuery = '', initialEntries,
   const player = useRef<HTMLAudioElement>(null);
   const playback = useRef({ id: '', request: 0 });
   const focusedEntry = useRef<HTMLElement>(null);
+  const viewButton = useRef<HTMLButtonElement>(null);
+  const restoredQuery = useRef('');
+  useEffect(() => () => { playback.current.request++; playback.current.id = ''; player.current?.pause(); }, []);
   useEffect(() => {
-    let live = true;
-    if (!initialEntries) fetch('/ipa/entries.json').then(async response => { if (!response.ok) throw new Error('IPA_UNAVAILABLE'); return ipaChartSchema.parse(await response.json()); }).then(data => { if (live) setEntries(data.entries); }).catch(() => { if (live) setError(true); });
-    if (!initialSounds) fetch('/ipa/full-sounds.json').then(async response => { if (!response.ok) throw new Error('IPA_UNAVAILABLE'); return fullIpaAudioSchema.parse(await response.json()); }).then(data => { if (live) setSounds(data.entries); }).catch(() => { if (live) setFullError(true); });
-    return () => { live = false; playback.current.request++; playback.current.id = ''; player.current?.pause(); };
-  }, [initialEntries, initialSounds]);
-  useEffect(() => {
-    if (initialQuery && focusedEntry.current) {
+    if (initialQuery && initialQuery !== restoredQuery.current && focusedEntry.current) {
+      restoredQuery.current = initialQuery;
       focusedEntry.current.scrollIntoView({ block: 'center' });
       focusedEntry.current.focus({ preventScroll: true });
     }
@@ -64,7 +63,7 @@ export function IpaChart({ locale, profileId, initialQuery = '', initialEntries,
       playback.current.id = ''; setPlaying(''); return;
     }
     playback.current.id = id;
-    setError(false); setPlaying(id);
+    setAudioFailed(false); setPlaying(id);
     audio.src = src;
     // Record the selection independently of audio availability.
     void recordLookup(profileId, 'ipa', term).then(
@@ -72,13 +71,25 @@ export function IpaChart({ locale, profileId, initialQuery = '', initialEntries,
       () => { if (request === playback.current.request) setHistoryError(true); },
     );
     try { await audio.play(); } catch {
-      if (request === playback.current.request) { playback.current.id = ''; setPlaying(''); setError(true); }
+      if (request === playback.current.request) { playback.current.id = ''; setPlaying(''); setAudioFailed(true); }
       return;
     }
   }
   const bySymbol = new Map(entries?.map(entry => [entry.ipa, entry]));
   const bySound = new Map(sounds?.map(entry => [entry.ipa, entry]));
-  const failed = error || view === 'detailed' && fullError;
+  function changeView(next: typeof view) {
+    if (next === view) return;
+    const id = playback.current.id;
+    if (id && (id.startsWith('word:') || (next === 'simple' ? !bySymbol.has(id) : !sounds))) {
+      playback.current.request++;
+      playback.current.id = '';
+      player.current?.pause();
+      setPlaying('');
+    }
+    setView(next);
+  }
+  const referenceFailed = base.failed || view === 'detailed' && full.failed;
+  const failed = referenceFailed || audioFailed;
   const marked = view === 'detailed' && markEnglish;
   function renderEntry(symbol: string) {
     const entry = bySymbol.get(symbol);
@@ -123,14 +134,18 @@ export function IpaChart({ locale, profileId, initialQuery = '', initialEntries,
     </div>
     <div className="ipa-chart-controls">
       <div className="progress-skill-tabs ipa-view-switch" role="group" aria-label={t.view}>
-        {(['simple', 'detailed'] as const).map(value => <button key={value} type="button" aria-pressed={view === value} onClick={() => setView(value)}>{t[value]}</button>)}
+        {(['simple', 'detailed'] as const).map(value => <button key={value} type="button" ref={view === value ? viewButton : undefined} aria-pressed={view === value} onClick={() => changeView(value)}>{t[value]}</button>)}
       </div>
       {view === 'detailed' && <button type="button" className="ipa-english-marks" aria-pressed={markEnglish} onClick={() => setMarkEnglish(value => !value)}><span className="ipa-english-marks-mark" aria-hidden="true"/>{t.englishMarks}</button>}
     </div>
     {(!entries || view === 'detailed' && !sounds) && !failed && <p role="status">{t.loading}</p>}
-    {failed && <p role="alert" className="error">{t.failed}</p>}
+    {failed && <p role="alert" className="error">{t.failed} {referenceFailed && <button type="button" className="button" onClick={event => {
+      if (event.detail === 0) viewButton.current?.focus();
+      if (base.failed) base.retry();
+      if (view === 'detailed' && full.failed) full.retry();
+    }}>{messages('app')[locale].retry}</button>}</p>}
     {historyError && <p role="alert" className="error">{messages('lookupHistory_lookupHistoryCopy')[locale].saveFailed}</p>}
-    <audio ref={player} preload="none" onPause={() => { if (player.current?.paused) { playback.current.id = ''; setPlaying(''); } }} onEnded={() => { if (player.current?.ended) { playback.current.id = ''; setPlaying(''); } }} onError={() => { if (player.current?.error) { playback.current.id = ''; setPlaying(''); setError(true); } }}/>
+    <audio ref={player} preload="none" onPause={() => { if (player.current?.paused) { playback.current.id = ''; setPlaying(''); } }} onEnded={() => { if (player.current?.ended) { playback.current.id = ''; setPlaying(''); } }} onError={() => { if (player.current?.error) { playback.current.id = ''; setPlaying(''); setAudioFailed(true); } }}/>
     {entries && (view === 'simple' ? (['vowel', 'consonant'] as const).map(group => <section className="ipa-group" key={group}>
       <h2>{t.groups[group]}</h2>
       {group === 'consonant' && <section className="ipa-category"><h3>{t.contrast}</h3><div className="ipa-pairs" dir="ltr">{entries.filter(entry => entry.voicing === 'voiceless' && entry.pair).map(entry => <div className="ipa-pair" key={entry.ipa}><span>/{entry.ipa}/</span><span aria-hidden="true">↔</span><span>/{entry.pair}/</span></div>)}</div></section>}

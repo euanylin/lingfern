@@ -3,8 +3,27 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { communityPacks, db } from '../src/data/db';
 import { mutateResourceCache } from '../src/data/resourceMutation';
 import { communityDictionary, communityDictionaryTerms } from '../src/data/communityInstall';
+import { offlineCacheName, offlineGroups, removeOfflineResources } from '../src/data/offline';
 
 afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
+
+it('notifies observers of a failed batch only after its other cache removals finish', async () => {
+  const [first, second] = offlineGroups, order: string[] = [];
+  const cache = {
+    delete: async (name: string) => {
+      if (name === offlineCacheName(first)) throw new Error('DELETE_FAILED');
+      await new Promise(resolve => setTimeout(resolve, 5));
+      order.push('removed');
+      return true;
+    },
+    has: async () => false,
+  };
+  vi.stubGlobal('caches', cache);
+  vi.stubGlobal('window', { caches: cache, dispatchEvent: () => order.push('notified') });
+  vi.stubGlobal('navigator', { locks: { request: (_name: string, _options: LockOptions, work: () => Promise<void>) => work() } });
+  await expect(removeOfflineResources([first.id, second.id])).rejects.toThrow('DELETE_FAILED');
+  expect(order).toEqual(['removed', 'notified']);
+});
 
 it('uses the browser cache lock and passes cancellation through without running rejected work', async () => {
   const controller = new AbortController(), work = vi.fn(async () => true);

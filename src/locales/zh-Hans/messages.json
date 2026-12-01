@@ -52,7 +52,7 @@
     "choose": "导入 ZIP",
     "busy": "正在校验与安装…",
     "done": "资源已安装。",
-    "failed": "资源包无效或安装失败；已有资源未更改。",
+    "failed": "资源包无效或安装失败。",
     "cancel": "取消",
     "installed": "已安装课程",
     "lessons": "课",
@@ -233,6 +233,7 @@
     "move": "移位",
     "chooseTrace": "这条链有多个语迹。请选择要返回的语迹，再按「取消移位」。",
     "formRegenerated": "已从原文重新生成句法树。撤销可恢复你的编辑。",
+    "formSourceNeeded": "这份输入已指定树形。要使用其他树形，请输入句子或不带类型标记的括号树。",
     "moveIndexFull": "99 个移位编号均已使用。请先取消一组移位，释放一个编号。",
     "moveClear": "取消移位",
     "undo": "撤销",
@@ -338,6 +339,7 @@
       "reference": "参考资料"
     },
     "title": "离线内容",
+    "catalogueFailed": "无法加载离线内容列表。",
     "checking": "正在检查本机文件…",
     "ready": "已安装",
     "start": "下载所选资源",
@@ -682,6 +684,7 @@
     "nativeName": "简体中文"
   },
   "app": {
+    "loadingPage": "正在加载页面…",
     "communityLessons": "私人或社区课程",
     "startListening": "开始听力",
     "pause": "暂停",

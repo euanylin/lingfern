@@ -113,6 +113,7 @@ for (const [locale, width, theme, input] of [['zh-Hans', 1440, 'light', 'mouse']
       };
       await toggle(dictionaryStar); await expect(dictionaryStar).toHaveAttribute('aria-pressed', 'true');
       await expect(dictionaryStar).toBeEnabled();
+      if (input === 'keyboard') await expect(dictionaryStar).toBeFocused();
       const filledAppearance = await starAppearance(dictionaryStar), removeLabel = await dictionaryStar.getAttribute('aria-label');
       await page.goto('/library/saved');
       const savedStar = page.locator('.saved-word .sense-star');
@@ -149,6 +150,7 @@ for (const [locale, width, theme, input] of [['zh-Hans', 1440, 'light', 'mouse']
       await context.setOffline(true);
       await toggle(savedStar); await expect(savedStar).toHaveAttribute('aria-pressed', 'false');
       await expect(savedStar).toBeEnabled(); await expect(savedStar).toContainText('☆');
+      if (input === 'keyboard') await expect(savedStar).toBeFocused();
       expect(await starAppearance(savedStar)).toEqual(emptyAppearance);
       await expect(page.locator('.saved-word h2')).toHaveText('apple');
       await expect(page.locator('.saved-word button')).toHaveCount(1);
@@ -163,6 +165,38 @@ for (const [locale, width, theme, input] of [['zh-Hans', 1440, 'light', 'mouse']
     } finally { await context.close(); }
   });
 }
+
+test('bookmarks distinguish pending and failed reads from an empty list and retry in place', async ({ page }) => {
+  await page.goto('/library/dictionary');
+  const link = page.locator('.dictionary-bookmarks');
+  await expect(link).toBeVisible();
+  await page.evaluate(async () => {
+    const { saveSense } = await import('/src/data/memory.ts' as string);
+    await saveSense('local-guest', 'retry-test', 'example', 'A synthetic definition.');
+    const { db, memories } = await import('/src/data/db.ts' as string);
+    const transaction = db.transaction.bind(db);
+    db.transaction = (...args: unknown[]) => {
+      if (args[0] === 'r' && args[1] === memories) {
+        db.transaction = transaction;
+        return new Promise((_, reject) => {
+          (window as unknown as { failBookmarkRead: () => void }).failBookmarkRead = () => reject(new Error('READ_FAILURE'));
+        });
+      }
+      return transaction(...args);
+    };
+  });
+  await link.click();
+  const bookmarks = page.locator('.saved-words');
+  await expect(bookmarks.getByRole('status')).toBeVisible();
+  await expect(bookmarks.getByText('还没有书签。')).toHaveCount(0);
+  await page.waitForFunction(() => 'failBookmarkRead' in window);
+  await page.evaluate(() => (window as unknown as { failBookmarkRead: () => void }).failBookmarkRead());
+  await expect(bookmarks.getByRole('alert')).toBeVisible();
+  await expect(bookmarks.getByText('还没有书签。')).toHaveCount(0);
+  await bookmarks.getByRole('button', { name: '重试', exact: true }).press('Enter');
+  await expect(bookmarks.getByRole('heading', { name: 'example' })).toBeVisible();
+  await expect(bookmarks.getByRole('alert')).toHaveCount(0);
+});
 
 test('received public bookmarks resolve without transferring private definitions', async ({ page }) => {
   await page.goto('/today');

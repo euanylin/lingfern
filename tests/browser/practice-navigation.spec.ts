@@ -3,6 +3,23 @@ import { readFileSync } from 'node:fs';
 import { groupedListening } from '../fixtures/workspace-lessons';
 import { questionSlots } from '../../src/shared/practiceWorkspace';
 import type { Lesson } from '../../src/shared/content';
+import { focusQuestion, openSnapshot } from './workspace';
+
+for (const [fixture, width, height] of [['a2-reading', 1440, 480], ['a2-listening', 844, 390]] as const) {
+  test(`numbered navigation reveals the prompt in short ${fixture} sessions`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    const { lesson } = await openSnapshot(page, fixture);
+    const section = await focusQuestion(page, lesson, 1);
+    const heading = section.getByRole('heading').first();
+    await expect(heading).toBeFocused();
+    await expect.poll(() => heading.evaluate(element => {
+      const target = element.getBoundingClientRect();
+      return target.top >= document.querySelector('.session-header')!.getBoundingClientRect().bottom && target.bottom <= innerHeight;
+    })).toBe(true);
+    await page.keyboard.press('Tab');
+    expect(await section.evaluate(element => element.contains(document.activeElement))).toBe(true);
+  });
+}
 
 for (const mobile of [false, true]) test.describe(`question navigation mobile=${mobile}`, () => {
   test.use({ viewport: mobile ? { width: 390, height: 844 } : { width: 1440, height: 900 }, hasTouch: mobile, isMobile: mobile });

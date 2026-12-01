@@ -22,17 +22,24 @@ test('documents need no application checks; UI selects real callers and regressi
   assert.equal(plan.kind, 'ui');
   assert(plan.browser.includes('tests/browser/modal-surfaces.spec.ts') && plan.browser.includes('tests/browser/desktop-layout.spec.ts'));
   for (const name of [...plan.browser, ...plan.units, ...Object.values(uiTargets).flat()]) await access(name);
-  const translated = await classifyChanges(changed('src/locales/ar/ui.json', 'tests/locales.test.ts'));
+  const translated = await classifyChanges(changed('src/locales/ar/messages.json', 'tests/locales.test.ts'));
   assert.equal(translated.kind, 'ui'); assert(translated.browser.includes('tests/browser/locales.spec.ts'));
 });
 
 test('safety, storage, shared contracts, resources, build and unknown paths retain full checks', async () => {
-  for (const name of ['src/data/db.ts', 'src/data/sync.ts', 'src/shared/contracts.ts', 'src/sw.ts', 'worker/auth.ts', 'worker/migrations/new.sql', '.github/workflows/checks.yml', 'scripts/ci-scope.mjs', 'src/app/App.tsx', 'src/app/ProfileBackup.tsx', 'src/app/MaterialWorkspace.tsx', 'src/app/GithubIdentity.tsx', 'src/locales/index.ts', 'public/source-packs/a.zip', 'content/corpus/a.json', 'vite.config.ts', 'playwright.config.ts', 'wrangler.jsonc', '.nvmrc', 'new-feature.ts']) {
+  for (const name of ['src/data/db.ts', 'src/data/sync.ts', 'src/shared/contracts.ts', 'src/sw.ts', 'worker/auth.ts', 'worker/migrations/new.sql', '.github/workflows/checks.yml', 'scripts/ci-scope.mjs', 'src/app/App.tsx', 'src/app/ProfileBackup.tsx', 'src/app/MaterialWorkspace.tsx', 'src/app/GithubIdentity.tsx', 'src/locales/index.ts', 'src/locales/ar/consent.json', 'src/locales/en/seo.json', 'public/source-packs/a.zip', 'content/corpus/a.json', 'vite.config.ts', 'playwright.config.ts', 'wrangler.jsonc', '.nvmrc', 'new-feature.ts']) {
     assert.equal((await classifyChanges(changed('src/app/modal.ts', name))).kind, 'full', name);
   }
   assert.equal((await classifyChanges(Array.from({ length: 300 }, () => changed('README.md')[0]))).kind, 'full');
   assert.equal((await classifyChanges(undefined)).kind, 'full');
   assert.equal((await classifyChanges([{ filename: 'README.md', status: 'unknown' }])).kind, 'full');
+});
+
+test('changes to distributed notices and their sources require the build checks', async () => {
+  for (const filename of ['LICENSE', 'NOTICE', 'BRAND.md', 'LICENSES/CC-BY-4.0.txt', 'public/THIRD_PARTY_NOTICES.md', 'public/dictionary/oewn-2025/LICENSE.md']) {
+    assert.equal((await classifyChanges(changed(filename))).kind, 'full', filename);
+    assert.equal((await classifyChanges([{ filename: 'docs/notice.md', previous_filename: filename, status: 'renamed' }])).kind, 'full', filename);
+  }
 });
 
 test('renaming/deleting executable code cannot be disguised as documentation or safe UI', async () => {

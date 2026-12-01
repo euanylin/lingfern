@@ -35,3 +35,23 @@ test('a partly ordered A2 response survives leaving and reopening', async ({ pag
   await page.locator('.sequence-controls button').nth(3).press('Enter');
   await expect(page.locator('.sequence-order li').first()).toContainText(steps[1]);
 });
+
+test('keyboard users can add, reorder and remove sequence steps without leaving the question', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  const { lesson } = await openSnapshot(page, 'a2-reading');
+  await page.evaluate(() => { document.documentElement.style.fontSize = '200%'; });
+  const section = await focusQuestion(page, lesson, 3);
+  const choices = section.locator('.sequence-choices button'), rows = section.locator('.sequence-order li');
+  const total = await choices.count();
+  await choices.first().press('Enter');
+  await expect(choices.first()).toBeFocused();
+  for (let index = 1; index < total; index++) await page.keyboard.press('Enter');
+  await expect(rows).toHaveCount(total);
+  await expect(rows.last().getByRole('button').first()).toBeFocused();
+  for (let index = 1; index < total; index++) await page.keyboard.press('Enter');
+  await expect(rows.first().getByRole('button').nth(1)).toBeFocused();
+  const step = await rows.first().locator(':scope > span').innerText();
+  await rows.first().getByRole('button').last().press('Enter');
+  await expect(choices.first()).toBeFocused();
+  await expect(choices.first()).toHaveText(`${step} ＋`);
+});

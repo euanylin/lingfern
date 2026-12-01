@@ -2,9 +2,16 @@ import fs from 'node:fs';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {createServer} from 'vite';
+import { generatorInputs } from './generator-inputs.ts';
 const coverageOutput=process.argv.find(arg=>arg.startsWith('--coverage-output='))?.slice(18);
 if(process.argv.includes('--coverage')&&(!coverageOutput||!/^private\/corpus\/teaching-[a-z0-9-]+\.json$/.test(coverageOutput)||fs.existsSync(coverageOutput)))throw Error('Coverage requires a fresh private/corpus/teaching-*.json output path.');
-const generatorHashes=['scripts/check-starting-points.mjs','src/core/corpus.ts','src/core/corpusPractice.ts','src/core/beginnerListening.ts','src/core/wordListening.ts','src/core/spokenCorpus.ts','src/core/spokenAttribution.ts','src/core/corpusReference.ts','src/core/spokenLongAdmission.ts','content/corpus/long-listening-admission.json','src/data/corpus.ts','src/shared/content.ts'].map(path=>({path,sha256:createHash('sha256').update(fs.readFileSync(path)).digest('hex')}));
+const auditInputs = new Set([
+  'scripts/check-starting-points.mjs', 'src/core/corpus.ts', 'src/core/corpusPractice.ts', 'src/core/beginnerListening.ts',
+  'src/core/wordListening.ts', 'src/core/spokenCorpus.ts', 'src/core/spokenAttribution.ts', 'src/core/corpusReference.ts',
+  'src/core/spokenLongAdmission.ts', 'content/corpus/long-listening-admission.json', 'src/data/corpus.ts', 'src/shared/content.ts',
+  'scripts/generator-inputs.ts', ...generatorInputs,
+]);
+const generatorHashes = [...auditInputs].map(path => ({ path, sha256: createHash('sha256').update(fs.readFileSync(path)).digest('hex') }));
 // Probe actual starting bounds and packages without claiming CEFR calibration.
 const server=await createServer({optimizeDeps:{noDiscovery:true,include:[]},server:{middlewareMode:true,hmr:false,ws:false}});
 try {

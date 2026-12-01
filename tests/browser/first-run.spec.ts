@@ -2,6 +2,38 @@ import { expect, test } from '@playwright/test';
 import { selectPicker } from './picker';
 import { languagePacks } from '../../src/locales';
 
+test.describe('starting choices with long labels', () => {
+  test.use({ locale: 'de-DE', viewport: { width: 320, height: 640 } });
+  test('enlarged German choices fit the page and show each question once', async ({ page }) => {
+    await page.goto('/start');
+    const t = languagePacks.de.firstRun_firstRunCopy;
+    await expect(page.getByRole('heading', { name: t.headings[0], exact: true })).toBeVisible();
+    await page.evaluate(() => { document.documentElement.style.fontSize = '200%'; });
+    for (const heading of t.headings.slice(0, 3)) {
+      const group = page.getByRole('group', { name: heading, exact: true });
+      await expect(group).toBeVisible();
+      expect((await page.locator('.first-run').innerText()).split('\n').filter(line => line === heading)).toHaveLength(1);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+      await page.getByRole('button', { name: t.next, exact: true }).click();
+    }
+  });
+});
+
+test('finishing setup by keyboard starts Today at the top, with focus in the page', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 620 });
+  await page.goto('/start');
+  const next = page.locator('.first-run > .primary');
+  for (let step = 0; step < 4; step++) {
+    await expect(page.locator('.first-run h1')).toHaveText(languagePacks['zh-Hans'].firstRun_firstRunCopy.headings[step]);
+    await next.press('Enter');
+  }
+  await expect(page).toHaveURL(/\/today$/);
+  await expect(page.locator('main')).toBeFocused();
+  await expect.poll(() => page.evaluate(() => scrollY)).toBe(0);
+  await page.keyboard.press('Tab');
+  await expect(page.locator('.practice-section-heading .records-link')).toBeFocused();
+});
+
 test('first site visit opens starting choices once, then Settings owns the edit entry', async ({ page }) => {
   await page.goto('/');
   await expect(page).toHaveURL(/\/introduction$/);
@@ -25,6 +57,85 @@ test('first site visit opens starting choices once, then Settings owns the edit 
   expect((await edit.boundingBox())!.height).toBeGreaterThanOrEqual(44);
   await edit.click();
   await expect(page).toHaveURL(/\/start$/);
+});
+
+test('editing completed starting choices resumes on reload and keeps Today as the home page', async ({ page }) => {
+  const t = languagePacks['zh-Hans'].firstRun_firstRunCopy;
+  await page.goto('/start');
+  for (let step = 0; step < 4; step++) await page.getByRole('button', { name: t.skip, exact: true }).click();
+  await expect(page).toHaveURL(/\/today$/);
+  await page.goto('/settings');
+  const edit = page.getByRole('link', { name: t.edit, exact: true });
+  const next = page.getByRole('button', { name: t.next, exact: true });
+  await edit.click();
+  await next.click();
+  await page.getByRole('radio', { name: t.purposes[3], exact: true }).check();
+  await next.click();
+  await expect(page.getByRole('heading', { name: t.headings[2], exact: true })).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole('heading', { name: t.headings[2], exact: true })).toBeVisible();
+  await page.goBack();
+  await expect(page).toHaveURL(/\/settings$/);
+  await page.goto('/');
+  await expect(page.getByRole('heading', { name: '今日', exact: true })).toBeVisible();
+  await expect(page).toHaveURL(/\/today$/);
+  await page.goto('/settings');
+  await edit.click();
+  await expect(page.getByRole('heading', { name: t.headings[0], exact: true })).toBeVisible();
+  await next.click();
+  await expect(page.getByRole('radio', { name: t.purposes[3], exact: true })).toBeChecked();
+  await page.evaluate(async () => {
+    const { profiles, settings } = await import('/src/data/db.ts' as string);
+    await profiles.add({ id: 'other', name: 'Other', createdAt: new Date().toISOString(), preferences: { interests: [], step: 3, completed: true } });
+    await settings.put({ key: 'activeProfile', value: 'other' });
+  });
+  await expect(page.getByRole('heading', { name: t.headings[0], exact: true })).toBeVisible();
+});
+
+for (const destination of ['another profile', 'Settings'] as const) test(`a delayed First Run language cannot overwrite ${destination}`, async ({ page, context }) => {
+  const teaching = /\/src\/locales\/ja\/teaching\.json/;
+  const held = Promise.withResolvers<void>();
+  await page.route(teaching, async route => { await held.promise; await route.continue(); });
+  await page.goto('/settings');
+  await page.locator('.settings-start-link').click();
+  const picker = page.locator('.first-run .setting-trigger');
+  const request = page.waitForRequest(teaching);
+  await picker.click();
+  await page.getByRole('listbox').locator('[data-value=ja]').click();
+  await request;
+  await expect(picker).toBeDisabled();
+
+  const profile = destination === 'another profile' ? 'second' : 'local-guest';
+  const locale = destination === 'another profile' ? 'en' : 'fr';
+  if (destination === 'another profile') {
+    await page.evaluate(async () => {
+      const { profiles, saveSetting } = await import('/src/data/db.ts' as string);
+      await profiles.add({ id: 'second', name: 'Second', createdAt: new Date().toISOString() });
+      await saveSetting('second', 'locale', 'en');
+    });
+    const other = await context.newPage();
+    await other.goto('/settings');
+    await selectPicker(other, '当前档案', profile);
+    await expect(picker).toHaveAttribute('data-value', locale);
+    await other.close();
+  } else {
+    await page.goBack();
+    await expect(page).toHaveURL(/\/settings$/);
+    await selectPicker(page, '语言', locale);
+  }
+  const response = page.waitForResponse(teaching);
+  held.resolve();
+  await (await response).finished();
+  await page.evaluate(async () => {
+    await (await import('/src/locales/teaching.ts' as string)).loadInstructionLocale('ja');
+    await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+  });
+  await expect(page.locator('html')).toHaveAttribute('lang', locale);
+  if (destination === 'another profile') {
+    await page.locator('.first-run .primary').click();
+    await expect(page.locator('.first-run h1')).toHaveText(languagePacks.en.firstRun_firstRunCopy.headings[1]);
+  }
+  expect(await page.evaluate(async profileId => (await (await import('/src/data/db.ts' as string)).settings.get(`profile:${profileId}:locale`))?.value, profile)).toBe(locale);
 });
 
 test('first run saves optional choices, resumes and changes separate task recommendations without growth', async ({ page }) => {
@@ -87,7 +198,7 @@ test('a completed starting-choice save does not navigate back after the learner 
   await page.goto('/settings');
   await page.getByRole('link', { name: /调整起点与兴趣/ }).click();
   for (let index = 0; index < 3; index++) await page.locator('.first-run > .primary').click();
-  await expect(page.locator('.first-run-top span')).toHaveText('第 4 步，共 4 步');
+  await expect(page.locator('.first-run-top > span')).toHaveText('第 4 步，共 4 步');
   await page.evaluate(async () => {
     const data = await import('/src/data/db.ts' as string), transaction = data.db.transaction.bind(data.db);
     data.db.transaction = (...args: unknown[]) => {
@@ -118,7 +229,7 @@ for (const skip of [false, true]) test(`legacy trial-step drafts retain their ch
   });
   await page.reload();
   await expect(page.getByRole('heading', { name: '你选择的阅读与听力起点', exact: true })).toBeVisible();
-  await expect(page.locator('.first-run-top span')).toHaveText('第 4 步，共 4 步');
+  await expect(page.locator('.first-run-top > span')).toHaveText('第 4 步，共 4 步');
   await expect(page.getByRole('group', { name: '阅读', exact: true }).getByRole('radio', { name: /^B2/ })).toBeChecked();
   await expect(page.getByRole('group', { name: '听力', exact: true }).getByRole('radio', { name: /^A2/ })).toBeChecked();
   expect(await page.evaluate(async () => (await import('/src/data/db.ts' as string)).syncEvents.where('profileId').equals('local-guest').toArray())).toEqual(original);
@@ -137,7 +248,7 @@ test('first run supports Traditional Chinese, dark mode, six widths and enlarged
   await page.goto('/start');
   for (let index = 0; index < 3; index++) {
     await page.getByRole('button', { name: '跳過這一步' }).click();
-    await expect(page.locator('.first-run-top span')).toHaveText(`第 ${index + 2} 步，共 4 步`);
+    await expect(page.locator('.first-run-top > span')).toHaveText(`第 ${index + 2} 步，共 4 步`);
   }
   for (const width of [1440, 1200, 1024, 768, 375, 320]) {
     await page.setViewportSize({ width, height: 720 });

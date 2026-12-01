@@ -52,7 +52,7 @@
     "choose": "Import ZIP",
     "busy": "Verifying and installing…",
     "done": "Resources installed.",
-    "failed": "Invalid package or installation failed; existing resources were not changed.",
+    "failed": "Invalid package or installation failed.",
     "cancel": "Cancel",
     "installed": "Installed lessons",
     "lessons": "lessons",
@@ -233,6 +233,7 @@
     "move": "Move",
     "chooseTrace": "Select the trace to return to, then choose Unlink move.",
     "formRegenerated": "The tree was regenerated from the source. Undo to restore your edits.",
+    "formSourceNeeded": "This notation specifies its own tree type. To use another type, enter a sentence or an unmarked bracketed tree.",
     "moveIndexFull": "All 99 movement indices are in use. Unlink a movement to free an index.",
     "moveClear": "Unlink move",
     "undo": "Undo",
@@ -338,6 +339,7 @@
       "reference": "References"
     },
     "title": "Offline content",
+    "catalogueFailed": "The offline content list could not be loaded.",
     "checking": "Checking local files…",
     "ready": "Installed",
     "start": "Download selected",
@@ -682,6 +684,7 @@
     "nativeName": "English"
   },
   "app": {
+    "loadingPage": "Loading page…",
     "startListening": "Start listening",
     "pause": "Pause",
     "playbackProgress": "Playback progress",

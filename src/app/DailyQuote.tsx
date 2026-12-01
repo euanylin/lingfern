@@ -99,25 +99,24 @@ export function DailyQuote({ locale, onDayChange, initialSelection, onSelection 
   const chooseRef = useRef(choose); chooseRef.current = choose;
   const t = labels[locale];
   const [expandedId, setExpandedId] = useState<string>();
-  const quoteElement = useRef<HTMLQuoteElement>(null);
+  const quoteText = useRef<HTMLSpanElement>(null);
   const [overflow, setOverflow] = useState<{ id: string; needed: boolean }>();
   useLayoutEffect(() => {
-    const element = quoteElement.current, id = selection?.quote.id;
-    if (!element || !id) return;
-    let disposed = false, observedWidth: number | undefined;
+    const text = quoteText.current, element = text?.parentElement, id = selection?.quote.id;
+    if (!text || !element || !id) return;
+    let disposed = false;
     const measure = () => {
       if (disposed) return;
       // Measure overflow without disturbing browser-bar motion.
-      const needed = quoteNeedsExpansion(element.scrollHeight, parseFloat(getComputedStyle(element).lineHeight));
-      element.style.setProperty('--quote-height', `${element.scrollHeight}px`);
+      const height = text.offsetHeight;
+      const needed = quoteNeedsExpansion(height, parseFloat(getComputedStyle(element).lineHeight));
+      element.style.setProperty('--quote-height', `${height}px`);
       setOverflow(current => current && current.id === id && current.needed === needed ? current : { id, needed });
     };
     measure();
-    const observer = new ResizeObserver(entries => {
-      const width = entries[0]?.contentRect.width;
-      if (width !== undefined && (observedWidth === undefined || Math.abs(width - observedWidth) > .1)) { observedWidth = width; measure(); }
-    });
-    observer.observe(element);
+    // Observe the full text, including when its parent clips it to four lines.
+    const observer = new ResizeObserver(measure);
+    observer.observe(text);
     document.fonts?.addEventListener('loadingdone', measure);
     void document.fonts?.ready.then(measure);
     return () => { disposed = true; observer.disconnect(); document.fonts?.removeEventListener('loadingdone', measure); };
@@ -142,7 +141,7 @@ export function DailyQuote({ locale, onDayChange, initialSelection, onSelection 
   return <section className="daily-quote" aria-labelledby="daily-quote-title" data-quote-id={selection.quote.id}>
     {failed && <p role="status">{t.loadError} <button disabled={retrying} aria-busy={retrying} onClick={() => void retry()}>{messages('app')[locale].retry}</button></p>}
     <div className="daily-quote-heading"><h2 id="daily-quote-title" className="sr-only">{t.title}</h2></div>
-    <blockquote ref={quoteElement} data-expanded={expanded} key={selection.quote.id} id="daily-quote-text" lang="en-US" dir="ltr" aria-live="polite">{selection.quote.text}</blockquote>
+    <blockquote data-expanded={expanded} key={selection.quote.id} id="daily-quote-text" lang="en-US" dir="ltr" aria-live="polite"><span ref={quoteText}>{selection.quote.text}</span></blockquote>
     {canExpand && <button type="button" className="update-action" aria-expanded={expanded} aria-controls="daily-quote-text" onClick={() => setExpandedId(expanded ? undefined : selection.quote.id)}>{expanded ? t.collapse : t.expand}</button>}
     <div className="daily-quote-source-row">
       <div className="daily-quote-credit">

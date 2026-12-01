@@ -51,7 +51,14 @@ for (const [width, locale, theme] of [[375, 'en', 'light'], [320, 'zh-Hans', 'da
   for (const word of ['cat', 'bed']) {
     await dialog.getByRole('textbox', { name: t.search }).fill(word);
     await expect(dialog.getByRole('textbox', { name: t.search })).toHaveValue(word);
-    await dialog.getByRole('checkbox', { name: word, exact: true }).check();
+    const checkbox = dialog.getByRole('checkbox', { name: word, exact: true });
+    const panelId = await checkbox.evaluate(el => el.closest('.disclosure-panel')!.id);
+    const group = dialog.locator(`button[aria-controls="${panelId}"]`);
+    await group.press('Enter');
+    await expect(group).toHaveAttribute('aria-expanded', 'false');
+    await group.press('Enter');
+    await expect(group).toHaveAttribute('aria-expanded', 'true');
+    await checkbox.check();
   }
   await dialog.getByRole('textbox', { name: t.search }).fill('');
   expect(await dialog.evaluate(element => { const rect = element.getBoundingClientRect(); return rect.left >= 0 && rect.right <= innerWidth && rect.top >= 0 && rect.bottom <= innerHeight && element.scrollWidth <= element.clientWidth; })).toBe(true);
@@ -76,6 +83,12 @@ for (const [width, locale, theme] of [[375, 'en', 'light'], [320, 'zh-Hans', 'da
   await expect(dialog.getByRole('button', { name: t.kind }).and(dialog.locator('.setting-trigger'))).toHaveAttribute('data-value', 'completion,choice');
   await expect(dialog.getByRole('checkbox', { name: 'cat', exact: true })).toBeChecked();
   await expect(dialog.getByRole('checkbox', { name: 'bed', exact: true })).toBeChecked();
+  const chips = dialog.locator('.practice-selected-materials button');
+  await chips.first().press('Enter');
+  await expect(chips).toHaveCount(1);
+  await expect(chips.first()).toBeFocused();
+  await chips.first().press('Space');
+  await expect(dialog.locator('.practice-material-search > button')).toBeFocused();
   await dialog.getByRole('button', { name: languagePacks[locale].taskDetail.close, exact: true }).click();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
@@ -209,9 +222,18 @@ test('shared menus close on page or drawer scroll but keep their own options scr
   await page.goto('/settings');
   await page.locator('.settings-language .setting-trigger').click();
   const menu = page.getByRole('listbox');
-  await menu.hover();
+  const scroller = menu.locator('.setting-menu-scroll');
+  // locator.hover() first scrolls the document to satisfy its scroll-padding.
+  const point = await scroller.evaluate(element => {
+    const box = element.getBoundingClientRect();
+    const x = box.left + box.width / 2, y = box.top + box.height / 2;
+    return { x, y, hit: element.contains(document.elementFromPoint(x, y)), pageTop: scrollY };
+  });
+  expect(point.hit).toBe(true);
+  await page.mouse.move(point.x, point.y);
   await page.mouse.wheel(0, 160);
-  await expect.poll(() => menu.locator('.setting-menu-scroll').evaluate(element => element.scrollTop)).toBeGreaterThan(0);
+  await expect.poll(() => scroller.evaluate(element => element.scrollTop)).toBeGreaterThan(0);
+  expect(await page.evaluate(() => scrollY)).toBe(point.pageTop);
   await expect(menu).toBeVisible();
   await page.mouse.move(372, 400);
   await page.mouse.wheel(0, 150);

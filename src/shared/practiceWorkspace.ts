@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { questions, validateAnswer, type Lesson, type Question, type Answer } from './content';
+import { questions, validateAnswer, validGapAnswer, type Lesson, type Question, type Answer } from './content';
 export { questionSlots } from './practiceQuantity';
 export const assistanceSchema = z.object({ hintLevel: z.number().int().min(0).max(3), playbackRequests: z.number().int().nonnegative().optional(), audioCompleted: z.boolean().optional(), dictionaryUsed: z.boolean().optional(), teachingProvided: z.boolean().optional() }).strict();
 export const workspaceSchema = z.object({
@@ -22,7 +22,8 @@ export function validateWorkspace(lesson: Lesson, raw: unknown) {
 }
 export function slotAnswered(question: Question, answer: Answer | undefined, slot: number) {
   if (answer === undefined) return false;
-  if ('gaps' in question || 'rows' in question || 'pairs' in question || 'criteria' in question && question.parts) return Array.isArray(answer) && !!answer[slot]?.trim();
+  if ('gaps' in question) return Array.isArray(answer) && !!question.gaps[slot] && validGapAnswer(answer[slot], question.gaps[slot].maxWords);
+  if ('rows' in question || 'pairs' in question || 'criteria' in question && question.parts) return Array.isArray(answer) && !!answer[slot]?.trim();
   try { validateAnswer(question, answer); return true; } catch { return false; }
 }
 

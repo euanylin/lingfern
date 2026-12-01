@@ -25,8 +25,11 @@ for (const removeExposure of [false, true]) test(`record deletion requires confi
   })).toBe(true);
   await remove.click();
   const cancel = page.getByRole('button', { name: '取消', exact: true }), confirm = page.getByRole('button', { name: '确认删除', exact: true });
+  await expect(cancel).toBeFocused();
+  await page.getByRole('checkbox', { name: '同时删除本题的接触记录', exact: true }).check();
   await confirm.focus(); await page.keyboard.press('Tab'); await expect(cancel).toBeFocused();
   await expect(cancel).not.toHaveCSS('box-shadow', 'none'); await cancel.press('Enter');
+  await expect(remove).toBeFocused();
   expect(await page.evaluate(async id => { const path = '/src/data/db.ts'; return Boolean(await (await import(path)).attempts.get(id)); }, id)).toBe(true);
   await remove.click(); await expect(page.getByText('旧备份和 Git 历史保留。', { exact: false })).toBeVisible();
   await expect(page.locator('.record-delete>.muted')).toHaveCount(1);

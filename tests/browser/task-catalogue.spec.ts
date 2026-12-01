@@ -11,7 +11,7 @@ test('actual catalogue counts, search and desktop filters preserve unavailable c
   for (const badge of await rows.locator('.eyebrow').all()) await expect(badge).not.toContainText(/\b(?:A[12]|B[12]|C[12])\b/);
   await selectPicker(page, '技能', 'reading');
   await expect(rows).toHaveCount(10);
-  await expect(rows.first().locator('.eyebrow')).toHaveText('READING · 学习');
+  await expect(rows.first().locator('.eyebrow')).toHaveText('阅读 · 学习');
   await page.getByLabel('搜索任务', { exact: true }).fill('不存在的任务');
   await expect(rows).toHaveCount(0);
   await expect(page.locator('.task-catalogue-list')).toContainText('没有符合当前筛选');

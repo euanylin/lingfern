@@ -1,4 +1,6 @@
 import { createHash } from 'node:crypto';
+import { readFile } from 'node:fs/promises';
+import { join } from 'node:path';
 import { readFileSync } from 'node:fs';
 import { zipSync } from 'fflate';
 export const sha = value => createHash('sha256').update(value).digest('hex');
@@ -9,6 +11,26 @@ const excerpts = entry => entry.record[entry.skill === 'reading' ? 'passages' : 
 export function coverageKeys(entries) {
   return entries.flatMap(entry => excerpts(entry).map(excerpt => `${entry.skill}\0${entry.record.rootId}\0${entry.record.sourceHash}\0${excerpt.id}\0${sha(JSON.stringify(excerpt))}`)).sort();
 }
+// Only archives recorded by the previous base-pack run can be retired here.
+export async function obsoleteTopicFiles(publicRoot, obsolete, previousBasePacks) {
+  const owned = new Map(previousBasePacks.map(pack => [pack.id, pack]));
+  const files = [];
+  for (const entry of obsolete) {
+    const previous = owned.get(entry.id);
+    if (!previous || previous.path !== entry.path || previous.sha256 !== entry.sha256
+        || !/^(reading|listening)-[a-z-]+-[a-f0-9]{12}$/.test(entry.id) || entry.path !== '/source-packs/' + entry.id + '.zip') {
+      throw Error('OBSOLETE_TOPIC_OWNERSHIP: ' + entry.id);
+    }
+    const path = join(publicRoot, entry.path.slice(1));
+    // A retry can start after an earlier removal but before the catalogue was saved.
+    const bytes = await readFile(path).catch(error => { if (error.code !== 'ENOENT') throw error; });
+    if (bytes === undefined) continue;
+    if (bytes.length !== entry.bytes || sha(bytes) !== entry.sha256) throw Error('OBSOLETE_TOPIC_INTEGRITY: ' + entry.id);
+    files.push(path);
+  }
+  return files;
+}
+
 function filesFor(entries, terms) {
   const skill = entries[0].skill, ids = new Set(entries.flatMap(entry => [entry.record.id, ...((entry.record.clips ?? []).map(clip => clip.audioSourceId))]));
   const sources = new Map();

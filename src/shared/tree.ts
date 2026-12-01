@@ -182,6 +182,7 @@ export function cancelMovement(diagram: TreeDiagram, id: string) {
 
 export function renameNode(diagram: TreeDiagram, id: string, label: string) {
   const next = normalizeMovementLabel(label);
+  if (diagram.nodes.find(node => node.id === id)?.label === next) return diagram;
   return treeDiagramSchema.parse({ ...carry(diagram), root: diagram.root, nodes: diagram.nodes.map(node => node.id === id ? { ...node, label: next } : node) });
 }
 
@@ -204,8 +205,13 @@ export function addSibling(diagram: TreeDiagram, id: string, label = 'X') {
   if ((depths(diagram).get(parent.id) ?? 0) + 1 > maxDepth) throw new Error('TREE_TOO_BIG');
   const sibling = freshId(next.nodes);
   parent.children.splice(parent.children.indexOf(id) + 1, 0, sibling);
-  const order = diagram.kind === 'dependency' ? Math.max(0, ...next.nodes.map(node => node.order ?? 0)) + 1 : undefined;
-  next.nodes.push({ id: sibling, label, children: [], ...(order !== undefined ? { order, role: 'dep' } : {}) });
+  const node = { id: sibling, label, children: [], ...(diagram.kind === 'dependency' ? { role: 'dep' } : {}) };
+  next.nodes.push(node);
+  if (diagram.kind === 'dependency') {
+    const ordered = orderedDependencyNodes(diagram);
+    ordered.splice(ordered.findIndex(item => item.id === id) + 1, 0, node);
+    return withDependencyOrder(next, ordered);
+  }
   return treeDiagramSchema.parse(next);
 }
 
@@ -239,6 +245,10 @@ function moveDependency(diagram: TreeDiagram, id: string, direction: -1 | 1) {
   const target = index + direction;
   if (index < 0 || target < 0 || target >= ordered.length) return diagram;
   [ordered[index], ordered[target]] = [ordered[target], ordered[index]];
+  return withDependencyOrder(diagram, ordered);
+}
+
+function withDependencyOrder(diagram: TreeDiagram, ordered: TreeDiagram['nodes']) {
   const positions = new Map(ordered.map((node, index) => [node.id, index + 1]));
   return treeDiagramSchema.parse({ ...diagram, nodes: diagram.nodes.map(node => ({ ...node, order: positions.get(node.id) })) });
 }
@@ -277,6 +287,13 @@ export function reorderTo(diagram: TreeDiagram, id: string, targetId: string) {
   const from = parent.children.indexOf(id), to = parent.children.indexOf(targetId);
   const [moved] = parent.children.splice(from, 1);
   parent.children.splice(to, 0, moved);
+  if (diagram.kind === 'dependency') {
+    const ordered = orderedDependencyNodes(diagram);
+    const target = ordered.findIndex(node => node.id === targetId);
+    const [word] = ordered.splice(ordered.findIndex(node => node.id === id), 1);
+    ordered.splice(target, 0, word);
+    return withDependencyOrder(next, ordered);
+  }
   return treeDiagramSchema.parse(next);
 }
 
@@ -994,8 +1011,18 @@ function hasWrappedAdverb(text: string, word: string | undefined) {
   } catch { return false; }
 }
 
+function fixedTreeNotation(text: string) {
+  const first = text.split('\n', 1)[0].trimEnd();
+  return autoStart.test(text) || treeFormHeader.test(text) || first === dependencyHeader
+    || (dependencyLine.test(first) && text.split(/\r?\n/u).every(line => !line.trim() || dependencyLine.test(line.trim())));
+}
+
+export function hasFixedTreeForm(input: string) {
+  return fixedTreeNotation(normalizeTreeInput(input).trim());
+}
+
 function writtenInputHint(text: string) {
-  if (autoStart.test(text) || treeFormHeader.test(text) || text.split('\n', 1)[0].trimEnd() === dependencyHeader) return true;
+  if (fixedTreeNotation(text)) return true;
   // Closed-class subjects and sentence punctuation distinguish prose from category-labelled trees.
   // shortcut: ambiguous bare labels retain bracket syntax; add explicit input modes if prose must override them.
   const subject = /^\(\s*(?:i|you|he|she|it|we|they|the|a|an|this|that|these|those|my|your|his|her|our|their)\b/iu.test(text);
@@ -1011,8 +1038,7 @@ function writtenInputHint(text: string) {
     if (wrappedAdverb(lines)) return undefined;
     return true;
   }
-  return text.startsWith('[') || (text.startsWith('(') && !proseParentheses) || (!wrappedProse && /\n[\t ]+\S/u.test(text))
-    || (Boolean(text) && text.split(/\r?\n/u).every(line => !line.trim() || dependencyLine.test(line.trim())));
+  return text.startsWith('[') || (text.startsWith('(') && !proseParentheses) || (!wrappedProse && /\n[\t ]+\S/u.test(text));
 }
 
 // An indented single adverb may need a complete chart to distinguish prose from an outline.

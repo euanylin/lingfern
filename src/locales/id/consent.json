@@ -1,0 +1,15 @@
+{
+  "title": "Izinkan asisten",
+  "allow": "Izinkan",
+  "deny": "Tolak",
+  "client": "Klien",
+  "destination": "Alamat tujuan kembali",
+  "identity": "Akun",
+  "warning": "Nama ini diberikan oleh klien. Lanjutkan hanya jika Anda yang memulai koneksi ini.",
+  "contexts": "Membaca konten yang secara tegas Anda bagikan kepada klien ini",
+  "materials": "Mencari materi pembelajaran publik",
+  "refresh": "Tetap terhubung (hingga 30 hari)",
+  "local": "Setelah memberikan izin, Anda akan kembali ke aplikasi di komputer ini.",
+  "limitation": "Pencabutan izin menghentikan pembacaan berikutnya. Asisten mungkin masih menyimpan salinan yang sudah diterimanya.",
+  "login": "Masuk dengan GitHub untuk melanjutkan"
+}

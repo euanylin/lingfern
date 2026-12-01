@@ -16,8 +16,76 @@ try{
  await page.goto('http://127.0.0.1:8787/library');
  await expect(page.getByRole('heading',{name:'资源导入',exact:true})).toBeVisible();
  await expect(page.locator('.library-page input[type=file]')).toHaveCount(1);
- await page.getByLabel('导入 ZIP',{exact:true}).setInputFiles([{name:'grammar.zip',mimeType:'application/zip',buffer:await readFile('public'+grammar.path)},{name:'private.zip',mimeType:'application/zip',buffer:custom}]);
- await expect(page.locator('.community-import [role=status]')).toHaveText('资源已安装。');
+ const chooser = page.getByLabel('导入 ZIP', {exact:true});
+ const status = page.locator('.community-import [role=status]');
+ const official = {name:'grammar.zip',mimeType:'application/zip',buffer:await readFile('public'+grammar.path)};
+ const sample = {name:'private.zip',mimeType:'application/zip',buffer:custom};
+ const bad = {name:'broken.zip',mimeType:'application/zip',buffer:Buffer.from('invalid')};
+ await chooser.setInputFiles([official,bad,sample]);
+ await expect(status).toContainText('资源包无效或安装失败。');
+ await expect(status).toContainText('broken.zip');
+ await expect(status).toContainText('已装 1/3');
+ await expect(page.locator('.package-row').filter({hasText:'英语用法词典'})).toContainText('已安装');
+ await expect(page.locator('.installed-resources').getByText('ui-import-test', {exact:true})).toHaveCount(0);
+
+ // Pause a real cache write on either side of publishing the ready marker.
+ const offlineGroups=JSON.parse(await readFile('content/offline-resources.json')).groups;
+ const lastGrammarFile=offlineGroups.find(group=>group.id===grammar.id).files.at(-1).path;
+ for(const [phase,expected] of [['before',0],['after',1]]) {
+   await page.evaluate(async ({version,lastGrammarFile,phase})=>{
+     const marker=`/offline-complete-grammar-${version}`;
+     await (await caches.open(`lingfern-public-grammar-${version}`)).delete(marker);
+     const target=phase==='before'?lastGrammarFile:marker,put=Cache.prototype.put;
+     window.resumeZipWrite=undefined;
+     Cache.prototype.put=async function(request,response) {
+       const path=new URL(request instanceof Request?request.url:request,location.origin).pathname;
+       await put.call(this,request,response);
+       if(path===target) {
+         Cache.prototype.put=put;
+         await new Promise(resolve=>{window.resumeZipWrite=resolve;});
+       }
+     };
+   },{version:grammar.version,lastGrammarFile,phase});
+   await chooser.setInputFiles([official,{...official,name:'unread.zip'}]);
+   await page.waitForFunction(()=>typeof window.resumeZipWrite==='function');
+   await page.locator('.community-import').getByRole('button',{name:'取消',exact:true}).click();
+   await page.evaluate(()=>window.resumeZipWrite());
+   await expect(status).toContainText('已取消');
+   await expect(status).toContainText(`已装 ${expected}/2`);
+   const ready=await page.evaluate(async version=>Boolean(await (await caches.open(`lingfern-public-grammar-${version}`)).match(`/offline-complete-grammar-${version}`)),grammar.version);
+   assert.equal(ready,Boolean(expected));
+ }
+ // Keep the second file unread, including if a regression moves reading back to the page.
+ await page.evaluate(() => {
+   const read = File.prototype.arrayBuffer;
+   File.prototype.arrayBuffer = function() {
+     if (this.name === 'paused.zip') {
+       window.zipReadBlocked = true;
+       return new Promise(() => {});
+     }
+     return read.call(this);
+   };
+   const post = Worker.prototype.postMessage;
+   Worker.prototype.postMessage = function(file, ...options) {
+     if (file instanceof File && file.name === 'paused.zip') {
+       window.zipReadBlocked = true;
+       const terminate = this.terminate.bind(this);
+       this.terminate = () => { window.unreadZipTerminated = true; terminate(); };
+       return;
+     }
+     return post.call(this, file, ...options);
+   };
+ });
+ await chooser.setInputFiles([official,{...sample,name:'paused.zip'},sample]);
+ await page.waitForFunction(() => window.zipReadBlocked);
+ await page.locator('.community-import').getByRole('button',{name:'取消',exact:true}).click();
+ await expect(status).toContainText('已取消');
+ await expect(status).toContainText('已装 1/3');
+ await expect(chooser).toBeEnabled();
+ assert(await page.evaluate(() => window.unreadZipTerminated));
+ await expect(page.locator('.installed-resources').getByText('ui-import-test', {exact:true})).toHaveCount(0);
+ await chooser.setInputFiles([official,sample]);
+ await expect(status).toHaveText('已装 2/2');
  await expect(page.locator('.package-row').filter({hasText:'英语用法词典'})).toContainText('已安装');
  const installed=page.locator('.installed-resources');
  await expect(installed).not.toHaveAttribute('open');
@@ -45,5 +113,5 @@ try{
  await context.setOffline(true);await page.goto('http://127.0.0.1:8787/library/grammar');
  await expect(page.locator('.grammar-results details').first()).toBeVisible();
  await page.goto('http://127.0.0.1:8787/today');await expect(page.getByRole('heading',{name:'今日',exact:true})).toBeVisible();
- console.log('PASS: one ZIP input; mixed official/private install; immediate offline-list status; installed list between offline content and final import/collapsed/reopen; bad ZIP preserves packages; six widths; always-visible search, installed-list spacing and footer separation; installed grammar offline; Today. Isolated private regression fixture only.');
+ console.log('PASS: one ZIP input; cancellation before/after publication reports 0/2 or 1/2; partial ZIP failure and cancellation keep 1/3 installed; retry installs 2/2; mixed official/private install; immediate offline-list status; installed list between offline content and final import/collapsed/reopen; bad ZIP preserves packages; six widths; always-visible search, installed-list spacing and footer separation; installed grammar offline; Today. Isolated private regression fixture only.');
 }finally{await browser.close();}

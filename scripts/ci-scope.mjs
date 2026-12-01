@@ -24,7 +24,9 @@ const targets = {
 export const uiTargets = Object.fromEntries(Object.entries(targets).map(([name, tests]) => ['src/app/' + name, tests]));
 uiTargets['public/ui-tokens.css'] = controls;
 const unitTargets = ['tests/locales.test.ts', 'tests/localeLoading.test.ts', 'tests/fern.test.ts', 'tests/settingsPickerPosition.test.ts'];
-const document = name => /\.md$/.test(name) || ['LICENSE', 'NOTICE', 'LICENSES/CC-BY-4.0.txt'].includes(name);
+// Public assets and licence sources are build inputs, including their Markdown files.
+const document = name => name.endsWith('.md') && name !== 'BRAND.md'
+  && (!name.includes('/') || name.startsWith('docs/') || name.startsWith('scripts/') || name === 'src/locales/README.md');
 const full = () => ({ kind: 'full', browser: [], units: [] });
 
 export async function classifyChanges(files, read = async () => { throw Error('Missing version snapshots'); }) {
@@ -37,7 +39,7 @@ export async function classifyChanges(files, read = async () => { throw Error('M
     const name = file.filename;
     if (['package.json', 'package-lock.json'].includes(name) && file.status === 'modified') { versions.push(name); continue; }
     if (uiTargets[name]) { uiTargets[name].forEach(test => selected.add(test)); continue; }
-    if (/^src\/locales\/[\w/-]+\.json$/.test(name)) { browser('locales').forEach(test => selected.add(test)); continue; }
+    if (/^src\/locales\/[\w-]+\/(messages|teaching)\.json$/.test(name)) { browser('locales').forEach(test => selected.add(test)); continue; }
     if (Object.values(uiTargets).some(tests => tests.includes(name)) || name === 'tests/browser/locales.spec.ts') { selected.add(name); continue; }
     if (unitTargets.includes(name)) continue;
     return full();

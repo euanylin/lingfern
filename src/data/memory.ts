@@ -3,6 +3,18 @@ import { projectSyncEvents, type SyncEvent } from '../shared/sync';
 import { appendSyncEvent, readSyncEvents } from './sync';
 import { db, memories, syncEvents, syncClocks, type Memory } from './db';
 
+export function savedSenseIds(profileId: string, ids: string[]) {
+  return db.transaction('r', memories, syncEvents, async () => {
+    const rows = await memories.bulkGet(ids.map(id => [profileId, id]));
+    const events = await readSyncEvents(profileId, db, ['saved_item']);
+    const saved = new Map(ids.map((id, index) => [id, Boolean(rows[index])]));
+    for (const event of events) {
+      if (event.type === 'saved_item' && saved.has(event.payload.memoryId)) saved.set(event.payload.memoryId, event.payload.saved);
+    }
+    return ids.filter(id => saved.get(id));
+  });
+}
+
 export async function saveSense(profileId: string, memoryId: string, term: string, definition: string) {
   if (!memoryId || !term || !definition) throw new Error('MEMORY_INVALID');
   await projectMemories(profileId);

@@ -19,5 +19,3 @@ export const fullIpaAudioSchema = z.object({
   }).strict()).length(fullIpaSoundSymbols.length),
 }).strict().refine(data => new Set(data.entries.map(entry => entry.ipa)).size === fullIpaSoundSymbols.length
   && data.entries.every(entry => fullIpaSoundSymbols.includes(entry.ipa)), 'Expected every independent sound in the full IPA chart');
-
-export type FullIpaSound = z.infer<typeof fullIpaAudioSchema>['entries'][number];

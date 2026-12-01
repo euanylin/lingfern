@@ -104,7 +104,7 @@ test('dragging the background pans sideways when zoomed in', async ({ page }) =>
   expect((await read(page)).canvasLeft).toBeLessThan(start.canvasLeft);
 });
 
-test('touch pinch zooms and lets one finger pan both axes', async ({ browser }) => {
+test('touch pinch zooms and one finger pans both axes from the canvas background', async ({ browser }) => {
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, locale: 'zh-CN' });
   const page = await context.newPage();
   try {
@@ -138,11 +138,12 @@ test('touch pinch zooms and lets one finger pan both axes', async ({ browser }) 
         card.scrollTop = top;
         for (let y = Math.max(bounds.top + 125, 170); y < Math.min(bounds.bottom - 20, innerHeight - 80); y += 16) {
           for (let x = bounds.left + 85; x < bounds.right - 8; x += 16) {
-            if (document.elementFromPoint(x, y)?.closest('[data-tree-node]:not([aria-selected=true])')) return { x, y };
+            const hit = document.elementFromPoint(x, y);
+            if (hit && card.contains(hit) && !hit.closest('[data-tree-node]')) return { x, y };
           }
         }
       }
-      throw new Error('No visible node with space for the touch path');
+      throw new Error('No visible canvas background with space for the touch path');
     });
     const selected = await page.locator('.tree-node[aria-selected=true]').getAttribute('data-tree-node');
     const before = await read(page);
@@ -177,7 +178,12 @@ test('touch pinch zooms and lets one finger pan both axes', async ({ browser }) 
     const edge = await page.locator('.tree-scroll').evaluate(card => {
       card.scrollTop = card.scrollHeight;
       const rect = card.getBoundingClientRect();
-      return { x: rect.left + rect.width / 2, y: Math.min(rect.bottom, innerHeight - 80) - 25 };
+      const y = Math.min(rect.bottom, innerHeight - 80) - 25;
+      for (let x = rect.left + rect.width / 2; x < rect.right - 16; x += 16) {
+        const hit = document.elementFromPoint(x, y);
+        if (hit && card.contains(hit) && !hit.closest('[data-tree-node]')) return { x, y };
+      }
+      throw new Error('No visible canvas background at the scroll edge');
     });
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [edge] });
     for (const dy of [25, 50, 80]) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: edge.x, y: edge.y - dy }] });

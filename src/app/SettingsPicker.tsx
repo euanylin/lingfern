@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
+import { useEffect, useLayoutEffect, useId, useRef, useState, type KeyboardEvent, type RefObject } from 'react';
 import { useExitPresence } from './DisclosurePanel';
 
 export function pickerMenuPosition(anchor: { left: number; top: number; right: number; height: number }, popup: { width: number; height: number }, viewport: { left: number; top: number; width: number; height: number }, align: 'left' | 'right' = 'right') {
@@ -11,7 +11,7 @@ export function pickerMenuPosition(anchor: { left: number; top: number; right: n
 }
 
 type Option = { value: string; label: string; lang?: string; palette?: string };
-type Props = { label: string; options: Option[]; disabled?: boolean; variant?: 'setting' | 'field'; description?: string } & ({ multiple?: false; value: string; onChange: (value: string) => void } | { multiple: true; value: string[]; onChange: (value: string[]) => void });
+type Props = { triggerRef?: RefObject<HTMLButtonElement | null>; label: string; options: Option[]; disabled?: boolean; variant?: 'setting' | 'field'; description?: string } & ({ multiple?: false; value: string; onChange: (value: string) => void } | { multiple: true; value: string[]; onChange: (value: string[]) => void });
 
 export function SettingsPicker(props: Props) {
   const { label, value, options, disabled = false, variant = 'setting', description } = props;
@@ -19,7 +19,8 @@ export function SettingsPicker(props: Props) {
   const [focusIndex, setFocusIndex] = useState(0);
   const id = useId();
   const root = useRef<HTMLDivElement>(null);
-  const trigger = useRef<HTMLButtonElement>(null);
+  const ownTrigger = useRef<HTMLButtonElement>(null);
+  const trigger = props.triggerRef ?? ownTrigger;
   const menu = useRef<HTMLDivElement>(null);
   const present = useExitPresence(open, menu);
   const scroll = useRef<HTMLDivElement>(null);
@@ -43,16 +44,24 @@ export function SettingsPicker(props: Props) {
       if (!trigger.current || !root.current) return;
       const visual = window.visualViewport;
       let viewport = { left: visual?.offsetLeft ?? 0, top: visual?.offsetTop ?? 0, width: visual?.width ?? innerWidth, height: visual?.height ?? innerHeight };
-      // Clip menus to the visible panel.
+      // Page menus sit between the fixed bars; dialogs have their own scrollport.
       const clip = popup.closest('.question-sheet-content,.task-detail-body')?.getBoundingClientRect();
       if (clip) {
         const left = Math.max(viewport.left, clip.left), top = Math.max(viewport.top, clip.top);
         viewport = { left, top, width: Math.max(0, Math.min(viewport.left + viewport.width, clip.right) - left), height: Math.max(0, Math.min(viewport.top + viewport.height, clip.bottom) - top) };
+      } else if (!popup.closest('dialog')) {
+        const header = document.querySelector('#root > header')?.getBoundingClientRect();
+        const nav = document.querySelector('#root > .mobile-nav')?.getBoundingClientRect();
+        const top = Math.max(viewport.top, header?.bottom ?? viewport.top);
+        const bottom = Math.min(viewport.top + viewport.height, nav?.height ? nav.top : Infinity);
+        viewport = { ...viewport, top, height: Math.max(0, bottom - top) };
       }
       const width = Math.max(0, viewport.width - 16), height = Math.max(0, viewport.height - 16);
+      const anchor = trigger.current.getBoundingClientRect();
+      const spaceBesideTrigger = Math.max(anchor.top - viewport.top, viewport.top + viewport.height - anchor.bottom) - 12;
       popup.style.minWidth = `${Math.min(160, width)}px`;
       popup.style.maxWidth = `${Math.min(320, width)}px`;
-      popup.style.maxHeight = `${Math.min(340, viewport.height * .7, height)}px`;
+      popup.style.maxHeight = `${Math.min(340, viewport.height * .7, height, Math.max(56, spaceBesideTrigger))}px`;
       const option = popup.querySelectorAll<HTMLButtonElement>('[role=option]')[selected];
       if (!option) return;
       const center = option.offsetTop + option.offsetHeight / 2;
@@ -60,7 +69,7 @@ export function SettingsPicker(props: Props) {
       const rtl = getComputedStyle(trigger.current).direction === 'rtl';
       // Align fields to logical start and rows to end.
       const alignLeft = variant === 'field' ? !rtl : rtl;
-      const placement = pickerMenuPosition(trigger.current.getBoundingClientRect(), { width: popup.offsetWidth, height: popup.offsetHeight }, viewport, alignLeft ? 'left' : 'right');
+      const placement = pickerMenuPosition(anchor, { width: popup.offsetWidth, height: popup.offsetHeight }, viewport, alignLeft ? 'left' : 'right');
       const parent = popup.offsetParent;
       // A closing dialog can hide its fading menu.
       if (!(parent instanceof HTMLElement)) return;
@@ -171,4 +180,35 @@ export function SettingsPicker(props: Props) {
       </div>
     </div>}
   </div>;
+}
+
+
+type PreferenceProps = Omit<Extract<Props, { multiple?: false }>, 'onChange' | 'triggerRef'> & {
+  onSave: (value: string) => Promise<void>;
+  saveError: string;
+  retry: string;
+};
+
+export function PreferencePicker({ onSave, saveError, retry, ...props }: PreferenceProps) {
+  const trigger = useRef<HTMLButtonElement>(null), revision = useRef(0);
+  const [failure, setFailure] = useState<{ value: string; retrying: boolean }>();
+  async function persist(value: string, retryButton?: HTMLButtonElement) {
+    const request = ++revision.current;
+    setFailure(retryButton ? { value, retrying: true } : undefined);
+    try {
+      await onSave(value);
+      if (request !== revision.current) return;
+      if (retryButton && document.activeElement === retryButton) trigger.current?.focus({ preventScroll: true });
+      setFailure(undefined);
+    } catch {
+      if (request === revision.current) setFailure({ value, retrying: false });
+    }
+  }
+  return <>
+    <SettingsPicker {...props} triggerRef={trigger} onChange={value => void persist(value)}/>
+    {failure && <p className="preference-save-error error" role="alert">
+      <bdi>{props.options.find(option => option.value === failure.value)?.label}</bdi> · {saveError}{' '}
+      <button className="button" type="button" aria-busy={failure.retrying} aria-disabled={failure.retrying} onClick={event => { if (!failure.retrying) void persist(failure.value, event.currentTarget); }}>{retry}</button>
+    </p>}
+  </>;
 }

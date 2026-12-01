@@ -1,0 +1,48 @@
+import { globSync } from 'node:fs';
+
+// Keep the previous rule inputs in their original byte order, then include
+// the remaining generator modules and the reviewed source conditions they use.
+const originalInputs = [
+  'src/core/corpus.ts',
+  'src/core/practiceOrganization.ts',
+  'src/shared/practiceQuantity.ts',
+  'src/core/spokenCorpus.ts',
+  'src/core/spokenCondition.ts',
+  'src/core/spokenAttribution.ts',
+  'src/core/corpusPractice.ts',
+  'src/core/corpusSegments.ts',
+  'src/core/corpusRhetoricalFunction.ts', 'content/corpus/c2-rhetorical-function-scopes.json',
+  'src/core/corpusDisagreementSynthesis.ts', 'content/corpus/c2-disagreement-synthesis-scopes.json',
+  'src/core/corpusFaithfulParaphrase.ts', 'content/corpus/c2-faithful-paraphrase-scopes.json',
+  'src/core/corpusComplexPragmatics.ts', 'content/corpus/c2-complex-pragmatics-scopes.json',
+  'src/core/corpusLayeredPosition.ts', 'content/corpus/c2-layered-position-scopes.json',
+  'src/core/corpusNuancedMeaning.ts', 'content/corpus/c2-nuanced-meaning-scopes.json',
+  'src/core/corpusInformationDensity.ts', 'content/corpus/c1-information-density-scopes.json',
+  'src/core/corpusIndirectStance.ts', 'content/corpus/c1-indirect-stance-scopes.json',
+  'src/core/corpusArgumentBoundaries.ts', 'content/corpus/c1-argument-boundaries-scopes.json',
+  'src/core/corpusRegisterAudience.ts', 'content/corpus/c1-register-audience-scopes.json',
+  'src/core/corpusDiscourseOrganization.ts', 'content/corpus/c1-discourse-organization-scopes.json',
+  'src/core/corpusReference.ts',
+  'src/core/spokenLongAdmission.ts', 'content/corpus/long-listening-admission.json',
+  'src/app/prepareCorpusPractice.ts',
+  'src/shared/practiceSelection.ts',
+  'src/core/wordListening.ts',
+  'src/core/beginnerListening.ts',
+];
+const ruleFiles = globSync([
+  'src/core/{a2Listening,b1Listening,beginnerListening,corpus*,heard*,pairedInterpretation,practiceOrganization,spoken*,wordListening}.ts',
+  'content/corpus/{a2,b1,b2,c1,c2}-*-scopes.json',
+  'public/audio/{a1-sentences,a2-speech,b1-speech}/*.json',
+]).map(path => path.replaceAll('\\', '/')).sort();
+
+export const generatorInputs = [...new Set([
+  ...originalInputs,
+  ...ruleFiles,
+  'src/data/corpus.ts', 'src/data/goalReview.ts', 'src/data/progress.ts',
+  'src/shared/content.ts', 'src/shared/openReading.ts', 'src/shared/quoteLanguage.ts', 'src/shared/topicMatch.ts',
+  'content/corpus/beginner-meaning-scopes.json', 'content/corpus/short-reading-scopes.json',
+  'content/corpus/short-listening-overlaps.json', 'content/corpus/retained-listening-packs.json',
+  'content/corpus/text-review-rules.json', 'content/corpus/topic-expansion-short-listening.json',
+  'content/corpus/topic-expansion-sources.json', 'content/corpus/runtime-audit.json',
+  'content/daily-quote-exclusions.json', 'public/ipa/SOURCES.json',
+])];

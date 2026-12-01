@@ -46,7 +46,7 @@ for (const width of [1440, 320]) test(`history rows expose confirmed deletion wi
     await expect(remove).toHaveCSS('color', destructiveColor);
     if (width === 320) await remove.tap(); else { await remove.focus(); await remove.press('Enter'); }
     const dialog = page.getByRole('dialog');
-    await expect(dialog.getByRole('button', { name: '确认删除', exact: true })).toHaveCSS('color', width === 320 ? 'rgb(227, 148, 132)' : 'rgb(156, 69, 55)');
+    await expect(dialog.getByRole('button', { name: '确认删除', exact: true })).toHaveCSS('color', destructiveColor);
     await expect(dialog.locator('p')).toHaveCount(1);
     await expect(dialog.getByRole('button', { name: '取消', exact: true })).toBeFocused();
     await page.keyboard.press('Escape'); await expect(remove).toBeFocused();

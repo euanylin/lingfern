@@ -70,6 +70,47 @@ test('external feedback is reviewed and saved as a note without changing the ans
   expect(await page.evaluate(async () => (await (await import('/src/data/db.ts' as string)).attempts.toArray()).map((attempt: {correct:boolean; answer:number}) => ({correct:attempt.correct,answer:attempt.answer})))).toEqual([{correct:true,answer:1},{correct:true,answer:1}]);
 });
 
+test('external feedback edits and independently imported JSON preserve the latest plain-text draft', async ({ page }) => {
+  const { lesson } = await openSnapshot(page, 'a1-reading', true);
+  await completeWorkspace(page, lesson);
+  const handoff = page.locator('.ai-handoff').first();
+  await handoff.locator(':scope > summary').click();
+  const pasted = handoff.getByLabel('粘贴纯文本反馈');
+  const review = handoff.getByRole('button', { name: '检查反馈', exact: true });
+  const save = handoff.getByRole('button', { name: '保存为笔记', exact: true });
+  await pasted.fill('First synthetic draft.');
+  await review.press('Enter');
+  await expect(save).toBeVisible();
+  await pasted.fill('Edited synthetic draft.');
+  await expect(save).toHaveCount(0);
+  await handoff.getByLabel('选择 JSON 反馈').setInputFiles({ name: 'feedback.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ explanation: 'Imported synthetic feedback.' })) });
+  await save.press('Enter');
+  await expect(handoff.getByRole('status')).toContainText('反馈已保存为笔记。');
+  await expect(pasted).toHaveValue('Edited synthetic draft.');
+  await expect(pasted).toBeFocused();
+  await review.press('Enter');
+  await page.evaluate(async () => {
+    const { feedbackNotes } = await import('/src/data/db.ts' as string);
+    const add = feedbackNotes.add.bind(feedbackNotes);
+    feedbackNotes.add = async () => {
+      feedbackNotes.add = add;
+      throw new Error('Synthetic write failure');
+    };
+  });
+  await save.press('Enter');
+  await expect(handoff.getByRole('status')).toHaveText('未能保存，请重试。');
+  await expect(save).toBeFocused();
+  await expect(pasted).toHaveValue('Edited synthetic draft.');
+  await save.press('Enter');
+  await expect(pasted).toHaveValue('');
+  await expect(pasted).toBeFocused();
+  const notes = await page.evaluate(async () => (await (await import('/src/data/db.ts' as string)).feedbackNotes.toArray()).map((note: { content: string }) => note.content));
+  expect(notes).toHaveLength(2);
+  expect(notes).toContain('Edited synthetic draft.');
+  expect(notes.join(' ')).toContain('Imported synthetic feedback.');
+  await expect(page.locator('.slot-result')).toHaveText([/✓/, /✓/]);
+});
+
 test('pending feedback saves reject duplicate clicks and preserve the approved draft', async ({ page }) => {
   const { lesson } = await openSnapshot(page, 'a1-reading', true);
   await completeWorkspace(page, lesson);

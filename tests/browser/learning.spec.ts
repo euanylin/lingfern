@@ -85,7 +85,7 @@ test('small screen, theme and all interface languages', async ({ page }) => {
   await start.hover();
   await expect.poll(() => start.evaluate(el => getComputedStyle(el).backgroundColor)).not.toBe(initial);
   await page.mouse.move(0, 0);
-  await expect.poll(() => start.evaluate(el => getComputedStyle(el).transform)).toBe('none');
+  await expect.poll(() => start.evaluate(el => new DOMMatrixReadOnly(getComputedStyle(el).transform).isIdentity)).toBe(true);
   const box = await start.boundingBox();
   expect(box && box.y + box.height <= 812).toBeTruthy();
   await page.screenshot({ path: 'output/playwright/today-375x812-light-zh-Hans-empty.png', fullPage: true });
@@ -137,7 +137,7 @@ test('small screen, theme and all interface languages', async ({ page }) => {
   await expect.poll(() => darkStart.evaluate(el => getComputedStyle(el).transform)).toBe('none');
   const reducedNav = page.getByRole('link', { name: 'Settings', exact: true });
   await reducedNav.hover();
-  expect(await reducedNav.evaluate(el => getComputedStyle(el, '::after').animationName)).toBe('none');
+  expect(await reducedNav.evaluate(el => getComputedStyle(el, '::after').content)).toBe('none');
   await page.getByRole('link', { name: 'Settings', exact: true }).click();
   await selectPicker(page, 'Language', 'zh-Hant');
   await expect(page.getByRole('heading', { name: '設定', exact: true })).toBeVisible();

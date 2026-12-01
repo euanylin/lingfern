@@ -1,4 +1,6 @@
 import { AnimatedDetails } from './AnimatedDetails';
+import { localeDirection, type Locale } from '../shared/locale';
+import { copy } from './i18n';
 import { aboutCopy as t } from './aboutCopy';
 import audioSources from '../../content/audio-sources.json';
 import wordSources from '../../public/ipa/SOURCES.json';
@@ -17,9 +19,9 @@ function projectRows(projects: { name: string; license: string; url: string; rol
   return projects.map(({ name, license, url, role, notice }) => <li key={name}><a href={url} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer">{name} ↗</a> <span>{license} · {role}</span>{notice && <a href={notice} aria-label={`${name}: ${t.sourceNotice}`}>{t.sourceNotice}</a>}</li>);
 }
 
-export function About() {
+export function About({ locale }: { locale: Locale }) {
   return <section className="about-page" lang="en" dir="ltr">
-    <a className="about-back back-button" href="/settings" aria-label={t.settings}>←</a>
+    <a className="about-back back-button" href="/settings" lang={locale} dir={localeDirection(locale)} aria-label={copy[locale].settings}><span dir="ltr" aria-hidden="true">←</span></a>
     <h1>{t.title}</h1>
     <div className="about-logo" role="img" aria-label="Lingfern">
       <span className="brand-symbol" aria-hidden="true"/>

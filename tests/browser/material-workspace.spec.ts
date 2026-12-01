@@ -364,6 +364,8 @@ test('multi-gap mobile controls reflow at 320px and 200 percent with explicit bl
   const { multiGapListening } = await import('../fixtures/workspace-lessons');
   await page.setViewportSize({ width: 320, height: 812 }); await start(page, multiGapListening());
   await expect(page.locator('.inline-gap textarea')).toHaveCount(2);
+  await page.locator('.inline-gap textarea').first().fill('two words');
+  await expect(page.locator('.workspace-card button').first()).toHaveAttribute('data-answered', 'false');
   await page.locator('.inline-gap textarea').nth(1).fill('draft');
   await expect(page.locator('.workspace-card button[data-answered=true]')).toHaveCount(1);
   for (const scale of ['100%', '200%']) {

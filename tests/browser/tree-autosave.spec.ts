@@ -1,5 +1,35 @@
 import { expect, test } from '@playwright/test';
 
+for (const oldSource of ['', '(S (NP (N kittens)) (VP (V play)))']) test(`switches a legacy manual board with ${oldSource ? 'different input' : 'an empty source'}`, async ({ page }) => {
+  await page.goto('/library/trees');
+  const source = page.locator('#tree-source');
+  await expect(source).toBeEnabled();
+  await page.evaluate(async source => {
+    const dbPath = '/src/data/db.ts', draftPath = '/src/data/treeDraft.ts', treePath = '/src/shared/tree.ts';
+    const { profiles } = await import(dbPath);
+    const { saveTreeDraft } = await import(draftPath);
+    const { drawTree } = await import(treePath);
+    const profile = await profiles.toCollection().first();
+    await saveTreeDraft(profile.id, { diagram: drawTree('[S [NP [N cats]] [VP [V play]]]'), form: 'dependency', source, generated: false });
+  }, oldSource);
+  await page.reload();
+  const picker = page.locator('.tree-form .setting-trigger');
+  await expect(page.getByRole('treeitem', { name: 'cats', exact: true })).toBeVisible();
+  await expect(picker).toHaveAttribute('data-value', 'constituency');
+  await picker.click();
+  await page.getByRole('option', { name: '依存树', exact: true }).click();
+  await expect(picker).toHaveAttribute('data-value', 'dependency');
+  await expect(page.locator('.tree-board .tree-arrow')).toHaveCount(1);
+  await expect(page.getByRole('treeitem', { name: 'cats', exact: true })).toBeVisible();
+  await page.getByRole('button', { name: '撤销', exact: true }).click();
+  await expect(picker).toHaveAttribute('data-value', 'constituency');
+  await expect(source).toHaveValue(oldSource);
+  if (oldSource) {
+    await source.press('Enter');
+    await expect(page.getByRole('treeitem', { name: 'kittens', exact: true })).toBeVisible();
+  }
+});
+
 test('opens an oversized named snapshot and keeps edits recoverable in the draft', async ({ page }) => {
   await page.goto('/library/trees');
   const source = page.locator('#tree-source');

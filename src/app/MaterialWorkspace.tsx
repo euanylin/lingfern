@@ -1,5 +1,5 @@
 import { AnimatedDetails } from './AnimatedDetails';
-import { closeModal, showModal } from './modal';
+import { closeModal, isBackdropClick, showModal } from './modal';
 import './MaterialWorkspace.css';
 import { localeDirection } from '../shared/locale';
 import { useQuestionSheetLayout } from './useQuestionSheetLayout';
@@ -18,10 +18,13 @@ import { SelfAssessment } from './SelfAssessment';
 import { AiHandoff } from './AiHandoff';
 import { installSourcePack, listeningSourcePack } from '../data/sourcePacks';
 import type { OnlineDictionaryId } from './onlineDictionaries';
+import { downloadTextFile } from './downloadTextFile';
 
 export default function MaterialWorkspace({ session, owner, locale, profileId, online, onlineDictionary, onSession, combinedSessions, pending, confirmLeave }: { session: Session; owner: string; locale: Locale; profileId: string; online: boolean; onlineDictionary: OnlineDictionaryId; onSession: (session: Session) => void; combinedSessions: Session[]; pending: RefObject<Promise<void>>; confirmLeave: RefObject<() => boolean> }) {
   const t = copy[locale], w = messages('workspace')[locale], lesson = session.lesson, all = questions(lesson), instructionLocale = practiceLocale(lesson, locale);
   const material = all[session.position].material, listening = lesson.skill === 'listening', finished = session.status !== 'active';
+  const canExportDraft = lesson.mode !== 'check' || finished;
+  const saveErrorMessage = canExportDraft ? t.saveError : readingAnnotationCopy[locale].error;
   const [answers, setAnswers] = useState<Record<string, Answer>>({ ...(session.draft !== undefined ? { [all[session.position].question.id]: session.draft } : {}), ...session.workspace?.drafts });
   const [skipped, setSkipped] = useState(() => new Set(session.workspace?.skipped));
   const [selected, setSelected] = useState(session.workspace?.selected ?? all[session.position].question.id);
@@ -106,12 +109,12 @@ export default function MaterialWorkspace({ session, owner, locale, profileId, o
     }).catch(() => { if (current) setError(t.readError); });
     return () => { current = false; };
   }, [finished, session.id, t.readError]);
-  confirmLeave.current = () => !(unsaved.current.size || annotationDirty.current) || confirm(unsaved.current.size ? t.saveError : readingAnnotationCopy[locale].leave);
+  confirmLeave.current = () => !(unsaved.current.size || annotationDirty.current) || confirm(unsaved.current.size ? saveErrorMessage : readingAnnotationCopy[locale].leave);
   useEffect(() => {
     const warn = (event: BeforeUnloadEvent) => { if (unsaved.current.size || annotationDirty.current) { event.preventDefault(); event.returnValue = ''; } };
     addEventListener('beforeunload', warn);
     return () => { removeEventListener('beforeunload', warn); };
-  }, [t.saveError]);
+  }, []);
   useEffect(() => {
     const materialChanged = previousMaterial.current !== playbackMaterial.id; previousMaterial.current = playbackMaterial.id;
     const player = audio.current;
@@ -140,12 +143,13 @@ export default function MaterialWorkspace({ session, owner, locale, profileId, o
         return;
       }
       if (!request.focused) { request.focused = element; element.focus({ preventScroll: true }); }
-      if (listening) {
-        const bar = document.querySelector<HTMLElement>('.workspace-questions .question-progress');
-        const offset = bar && getComputedStyle(bar).position === 'sticky' ? parseFloat(getComputedStyle(bar).top) + bar.getBoundingClientRect().height + 16 : 16;
-        scrollTo(0, scrollY + anchor!.getBoundingClientRect().top - offset);
-      } else if (panel) {
+      if (!listening && panel && getComputedStyle(panel).overflowY !== 'visible') {
         panel.scrollTop += anchor!.getBoundingClientRect().top - panel.getBoundingClientRect().top - 16;
+      } else {
+        const header = document.querySelector('.session-header')?.getBoundingClientRect().bottom ?? 0;
+        const bar = listening ? document.querySelector('.workspace-questions .question-progress') : null;
+        const player = bar && getComputedStyle(bar).position === 'sticky' ? bar.getBoundingClientRect().height : 0;
+        scrollTo(0, scrollY + anchor!.getBoundingClientRect().top - header - player - 16);
       }
       // Preserve the anchor through sheet expansion.
       if (panel?.closest('.question-panel')?.getAnimations().some(animation => animation.playState === 'running')) frame = requestAnimationFrame(focusQuestion);
@@ -183,7 +187,7 @@ export default function MaterialWorkspace({ session, owner, locale, profileId, o
         else await saveWorkspaceDraft(session.id, owner, questionId, change.answer!);
         if (pendingVersions.current.get(key) === revision) unsaved.current.delete(key);
         if (!unsaved.current.size) setError('');
-      } catch { setError(t.saveError); }
+      } catch { setError(saveErrorMessage); }
       finally { if (revision === version.current) setSaving(false); }
     });
   }
@@ -203,7 +207,7 @@ export default function MaterialWorkspace({ session, owner, locale, profileId, o
       if (updated.lesson.skill === 'reading' && target.material.id !== material.id) await markExposure(updated);
       if (target.material.id !== material.id && !listening) positions.current.set(material.id, scrollY);
       if (revision === selection.current.version) publishSession(updated);
-    } catch { if (revision !== selection.current.version) return; if (focusRequest.current === request) focusRequest.current = undefined; setError(t.saveError); }
+    } catch { if (revision !== selection.current.version) return; if (focusRequest.current === request) focusRequest.current = undefined; setError(saveErrorMessage); }
   }
   function activateQuestion(item: (typeof all)[number], target: HTMLElement) {
     if (submitting.current || live.current.status !== 'active') return;
@@ -217,7 +221,7 @@ export default function MaterialWorkspace({ session, owner, locale, profileId, o
     if (selection.current.questionId === item.question.id) return;
     selection.current.questionId = item.question.id; setSelected(item.question.id);
     const revision = ++selection.current.version;
-    void selectWorkspaceQuestion(session.id, owner, item.question.id).then(updated => { if (revision === selection.current.version) publishSession(updated); }).catch(() => { if (revision === selection.current.version) setError(t.saveError); });
+    void selectWorkspaceQuestion(session.id, owner, item.question.id).then(updated => { if (revision === selection.current.version) publishSession(updated); }).catch(() => { if (revision === selection.current.version) setError(saveErrorMessage); });
   }
   async function lookup() { await recordDictionaryUse(session.id, owner, all[live.current.position].question.id); await refresh(); }
   async function play() {
@@ -257,7 +261,7 @@ export default function MaterialWorkspace({ session, owner, locale, profileId, o
       const current = questions(live.current.lesson)[live.current.position];
       if (audio.current !== player || !sameAudio(current.material, material)) return;
       await recordPlayback(session.id, owner, current.question.id, true); await refresh();
-    } catch { if (audio.current === player) setError(t.saveError); }
+    } catch { if (audio.current === player) setError(saveErrorMessage); }
   }
   function retryDrafts() {
     for (const change of unsaved.current.values()) persist(change);
@@ -281,20 +285,22 @@ export default function MaterialWorkspace({ session, owner, locale, profileId, o
         const reason = cause instanceof Error ? cause.message : '';
         if (reason === 'NO_AUDIO') setError(t.listenFirst);
         else if (reason === 'UNSAVED' || reason === 'INVALID_ANSWER') setError(t.invalidAnswer);
-        else { retrySubmission.current = true; setError(t.saveError); }
+        else { retrySubmission.current = true; setError(saveErrorMessage); }
       } finally {
         submitting.current = false;
         setBusy(false);
       }
     });
   }
-  function download() {
-    const url = URL.createObjectURL(new Blob([JSON.stringify({ sessionId: session.id, answers, skipped: [...skipped], status: 'draft' })], { type: 'application/json' }));
-    const link = document.createElement('a'); link.href = url; link.download = 'lingfern-answer-drafts.json'; link.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
+  function downloadDraft() {
+    if (!canExportDraft) return;
+    downloadTextFile('lingfern-answer-drafts.json', JSON.stringify({ sessionId: session.id, answers, skipped: [...skipped], status: 'draft' }), 'application/json');
   }
+  const draftExportButton = canExportDraft && <button className="button" type="button" onClick={downloadDraft}>{t.export}</button>;
   const repairPack = listeningSourcePack(materialPackageId(lesson, material));
   const next = (session.practiceGroupId || session.checkGroupId) && combinedSessions.find(item => (session.practiceGroupId ? item.practiceGroupId === session.practiceGroupId : item.checkGroupId === session.checkGroupId) && item.id !== session.id && item.status === 'active');
   const points = saved.flatMap(record => scoreParts(all.find(item => item.question.id === record.questionId)!.question, record.answer));
+  const scoredPoints = points.filter(point => point.correct !== null);
   return <section className="material-workspace" data-pane={pane} data-listening={listening}>
     {listening && <h1 className="session-title sr-only" lang={contentLanguage(lesson.title, instructionLocale)}>{contentText(lesson.title, instructionLocale)}</h1>}
     {mobile && !listening && <button className="question-sheet-scrim" type="button" aria-label={t.material} aria-hidden={pane !== 'question'} tabIndex={pane === 'question' ? 0 : -1} data-open={pane === 'question'} data-blur={sheet.blurBackground} onClick={() => switchPane('material')}/>}
@@ -324,12 +330,13 @@ export default function MaterialWorkspace({ session, owner, locale, profileId, o
         <div ref={questionContent} id="workspace-sheet-content" className="question-sheet-content" inert={mobile && !listening && pane !== 'question'} onScroll={!listening ? event => followVisibleQuestion(event.currentTarget) : undefined}>
         <AnimatedDetails ref={questionCard} className="workspace-card" open onFocus={() => { focusRequest.current = undefined; }}><summary><span>{w.card}</span></summary><nav id="workspace-question-nav" dir="ltr" aria-label={w.card}>{numbered.flatMap(item => Array.from({ length: questionSlots(item.question) }, (_, slot) => <button type="button" key={`${item.question.id}:${slot}`} aria-label={`${item.start + slot}. ${skipped.has(item.question.id) ? w.skipped : slotAnswered(item.question, answers[item.question.id], slot) ? w.answered : w.unanswered}`} aria-current={displayedNumber === item.start + slot ? 'step' : undefined} data-skipped={skipped.has(item.question.id)} data-answered={skipped.has(item.question.id) || slotAnswered(item.question, answers[item.question.id], slot)} onClick={() => void navigate(item.question.id, slot)}>{item.start + slot}</button>))}</nav></AnimatedDetails>
 
-        <p className="saved workspace-save-status sr-only" role="status">{saving ? t.saving : unsaved.current.size ? t.saveError : t.saved}</p>
-        {error && error !== t.invalidAnswer && <div className="error" role="alert"><p>{error}</p>{(retrySubmission.current || unsaved.current.size > 0) && <button className="button" type="button" disabled={busy || saving} onClick={event => retrySubmission.current ? submitAll(event.currentTarget) : retryDrafts()}>{t.retry}</button>}<button className="button" type="button" onClick={download}>{t.export}</button></div>}
+        <p className="saved workspace-save-status sr-only" role="status">{saving ? t.saving : unsaved.current.size ? saveErrorMessage : t.saved}</p>
+        {error && error !== t.invalidAnswer && <div className="error" role="alert"><p>{error}</p>{(retrySubmission.current || unsaved.current.size > 0) && <button className="button" type="button" disabled={busy || saving} onClick={event => retrySubmission.current ? submitAll(event.currentTarget) : retryDrafts()}>{t.retry}</button>}{draftExportButton}</div>}
         <form autoComplete="off" onSubmit={event => { event.preventDefault(); if (!nextMaterial) submitAll((event.nativeEvent as SubmitEvent).submitter ?? event.currentTarget.querySelector('button[type=submit]')); }}>
           {visible.map(item => {
             const split = 'kind' in item.question && item.question.kind === 'completion' ? item.question.prompt.indexOf('\n') : -1;
-            const canSkip = 'criteria' in item.question && !finished && !saved.some(record => record.questionId === item.question.id);
+            const record = saved.find(record => record.questionId === item.question.id);
+            const canSkip = 'criteria' in item.question && !finished && !record;
             const hints = !lesson.mode && !finished ? item.question.hints : undefined;
             return <section className="workspace-question" data-selected={selected === item.question.id} key={item.question.id} onFocus={event => activateQuestion(item, event.target as HTMLElement)} onPointerDown={event => {
             const target = event.target as HTMLElement;
@@ -339,12 +346,12 @@ export default function MaterialWorkspace({ session, owner, locale, profileId, o
             {listening && afterListeningQuestion(item.question) && <p lang="en" dir="ltr">After listening</p>}
             <h2 id={`prompt-${item.question.id}`} tabIndex={-1} lang="en" dir="ltr">{item.start}{questionSlots(item.question) > 1 ? `–${item.start + questionSlots(item.question) - 1}` : ''}. {split > 0 ? item.question.prompt.slice(0, split) : item.question.prompt}</h2>
             {split > 0 && <p className="question-sentence" lang="en" dir="ltr">{item.question.prompt.slice(split + 1)}</p>}
-            <QuestionInputs question={item.question} answer={answers[item.question.id]} start={item.start} locale={locale} instructionLocale={instructionLocale} listening={listening} disabled={busy || finished || skipped.has(item.question.id) || saved.some(record => record.questionId === item.question.id)} onChange={answer => persist({ questionId: item.question.id, answer })}/>
+            <QuestionInputs question={item.question} answer={answers[item.question.id]} start={item.start} locale={locale} instructionLocale={instructionLocale} listening={listening} reviewCorrect={finished ? record?.correct : undefined} disabled={busy || finished || skipped.has(item.question.id) || !!record} onChange={answer => persist({ questionId: item.question.id, answer })}/>
             {(canSkip || hints) && <div className="workspace-question-actions">
               {canSkip && <button className="button" type="button" disabled={busy} onClick={() => persist({ questionId: item.question.id, skipped: !skipped.has(item.question.id) })}>{skipped.has(item.question.id) ? w.resumeAnswer : w.skip}</button>}
               {hints && <button className="button hint" type="button" disabled={busy || (hintLevels[item.question.id] ?? 0) >= 3} onClick={async () => {
               try { await revealHint(session.id, owner); await refresh(); setHintLevels(previous => ({ ...previous, [item.question.id]: Math.min(3, (previous[item.question.id] ?? 0) + 1) })); }
-              catch { setError(t.saveError); }
+              catch { setError(saveErrorMessage); }
             }}>{w.hint}{hintLevels[item.question.id] ? ` ${hintLevels[item.question.id] ?? 0}/3` : ''}</button>}
             </div>}
             {canSkip && skipped.has(item.question.id) && <p className="workspace-skip-status muted" role="status">{w.skipped}</p>}
@@ -352,18 +359,18 @@ export default function MaterialWorkspace({ session, owner, locale, profileId, o
           </section>; })}
           {!finished && (nextMaterial ? <button className="button" type="button" onClick={() => void navigate(nextMaterial.questions[0].id)} disabled={busy || saving}>{t.next}</button> : <button className="primary" disabled={busy || saving} type="submit">{busy ? t.saving : w.submitAll}</button>)}
         </form>
-        {lesson.mode === 'check' && !finished && <button className="button" type="button" disabled={busy || saving} onClick={async () => { setBusy(true); try { await pending.current; if (unsaved.current.size) throw new Error('SAVE'); publishSession(await endCheck(session.id, owner)); } catch { setError(t.saveError); } finally { setBusy(false); } }}>{t.endCheck}</button>}
-        {finished && <section className="feedback"><h2 id="workspace-result" tabIndex={-1}>{session.status === 'ended' ? t.checkEnded : t.completed}</h2><p className="muted">{w.groups}: {all.length} · {w.blank}: {all.reduce((sum, item) => sum + ('gaps' in item.question ? item.question.gaps.length : 'rows' in item.question ? item.question.rows.length : 'kind' in item.question && item.question.kind === 'completion' ? 1 : 0), 0)} · {w.slots}: {number - 1}</p>{session.status === 'completed' && points.length > 0 && <p>{w.score}: {points.filter(point => point.correct === true).length}/{points.filter(point => point.correct !== null).length} · {points.filter(point => point.correct === null).length} {t.unscored}</p>}{numbered.map(item => {
+        {lesson.mode === 'check' && !finished && <button className="button" type="button" disabled={busy || saving} onClick={async () => { setBusy(true); try { await pending.current; if (unsaved.current.size) throw new Error('SAVE'); publishSession(await endCheck(session.id, owner)); } catch { setError(saveErrorMessage); } finally { setBusy(false); } }}>{t.endCheck}</button>}
+        {finished && <section className="feedback"><h2 id="workspace-result" tabIndex={-1}>{session.status === 'ended' ? t.checkEnded : t.completed}</h2><p className="muted">{w.groups}: {all.length} · {w.blank}: {all.reduce((sum, item) => sum + ('gaps' in item.question ? item.question.gaps.length : 'rows' in item.question ? item.question.rows.length : 'kind' in item.question && item.question.kind === 'completion' ? 1 : 0), 0)} · {w.slots}: {number - 1}</p>{session.status === 'completed' && points.length > 0 && <p>{scoredPoints.length > 0 && <>{w.score}: {scoredPoints.filter(point => point.correct).length}/{scoredPoints.length} · </>}{points.length - scoredPoints.length} {t.unscored}</p>}{numbered.map(item => {
           const record = saved.find(record => record.questionId === item.question.id);
           if (!record && session.workspace?.skipped?.includes(item.question.id)) return <article className="workspace-review" key={item.question.id}><h3 lang="en">{item.start}. {item.question.prompt}</h3><p>{w.skipped}</p></article>;
-          return record && <article className="workspace-review" key={record.id}><h3 lang="en">{item.start}. {item.question.prompt}</h3><p>{t.yourAnswer}: <span lang="en" dir="ltr">{answerText(item.question, record.answer)}</span></p>{(!('criteria' in item.question) || item.question.modelAnswer) && !('gaps' in item.question) && <p>{'criteria' in item.question ? t.possibleResponse : t.answer}: <span lang="en" dir="ltr">{correctAnswerText(item.question)}</span></p>}<ul>{scoreParts(item.question, record.answer).map((part, index) => <li key={part.id}><span className="slot-result" data-correct={part.correct ?? undefined}>{item.start + index}: {part.correct === null ? t.unscored : part.correct ? `✓ ${t.correct}` : `× ${t.incorrect}`}</span>{'gaps' in item.question && <><p>{t.yourAnswer}: <span lang="en" dir="ltr">{Array.isArray(record.answer) ? record.answer[index] : ''}</span></p><p>{t.answer}: <span lang="en" dir="ltr">{item.question.gaps[index].answer}</span></p><blockquote className="slot-evidence" lang="en" dir="ltr">{item.material.blocks.find(block => block.id === item.question.blockId)?.text.slice(item.question.gaps[index].evidence.start, item.question.gaps[index].evidence.end)}{item.material.audio && <cite>{item.question.gaps[index].evidence.audioTiming ? '≈ ' : ''}{item.question.gaps[index].evidence.audioStart}–{item.question.gaps[index].evidence.audioEnd} s</cite>}</blockquote></>}</li>)}</ul>{[{ blockId: item.question.blockId, ...item.question.evidence }, ...(item.question.additionalEvidence ?? [])].map((span, index) => <blockquote lang="en" dir="ltr" key={index}><cite className="evidence-source">{item.material.blocks.find(block => block.id === span.blockId)?.title ?? item.material.title}</cite>{item.material.blocks.find(block => block.id === span.blockId)?.text.slice(span.start, span.end)}{item.material.audio && <cite>{span.audioTiming ? '≈ ' : ''}{span.audioStart}–{span.audioEnd} s</cite>}</blockquote>)}<p lang={contentLanguage('explanation' in item.question ? item.question.explanation : item.question.explanations[0], instructionLocale)}>{explanationText(item.question, record.answer, instructionLocale)}</p>{!lesson.mode && <>{'criteria' in item.question && <SelfAssessment locale={instructionLocale} question={item.question} attempt={record} owner={owner} onSaved={updated => setSaved(previous => previous.map(record => record.id === updated.id ? updated : record))}/>}<AiHandoff locale={locale} lesson={lesson} material={item.material} question={item.question} attempt={record}/></>}</article>;
+          return record && <article className="workspace-review" key={record.id}><h3 lang="en">{item.start}. {item.question.prompt}</h3><p>{t.yourAnswer}: <span lang="en" dir="ltr">{answerText(item.question, record.answer)}</span></p>{(!('criteria' in item.question) || item.question.modelAnswer) && !('gaps' in item.question) && <p>{'criteria' in item.question ? t.possibleResponse : t.answer}: <span lang="en" dir="ltr">{correctAnswerText(item.question)}</span></p>}<ul>{scoreParts(item.question, record.answer).map((part, index) => <li key={part.id}><span className="slot-result result-status" data-result={part.correct === null ? undefined : part.correct ? 'correct' : 'incorrect'}>{item.start + index}: {part.correct === null ? t.unscored : part.correct ? `✓ ${t.correct}` : `× ${t.incorrect}`}</span>{'gaps' in item.question && <><p>{t.yourAnswer}: <span lang="en" dir="ltr">{Array.isArray(record.answer) ? record.answer[index] : ''}</span></p><p>{t.answer}: <span lang="en" dir="ltr">{item.question.gaps[index].answer}</span></p><blockquote className="slot-evidence" lang="en" dir="ltr">{item.material.blocks.find(block => block.id === item.question.blockId)?.text.slice(item.question.gaps[index].evidence.start, item.question.gaps[index].evidence.end)}{item.material.audio && <cite>{item.question.gaps[index].evidence.audioTiming ? '≈ ' : ''}{item.question.gaps[index].evidence.audioStart}–{item.question.gaps[index].evidence.audioEnd} s</cite>}</blockquote></>}</li>)}</ul>{[{ blockId: item.question.blockId, ...item.question.evidence }, ...(item.question.additionalEvidence ?? [])].map((span, index) => <blockquote lang="en" dir="ltr" key={index}><cite className="evidence-source">{item.material.blocks.find(block => block.id === span.blockId)?.title ?? item.material.title}</cite>{item.material.blocks.find(block => block.id === span.blockId)?.text.slice(span.start, span.end)}{item.material.audio && <cite>{span.audioTiming ? '≈ ' : ''}{span.audioStart}–{span.audioEnd} s</cite>}</blockquote>)}<p lang={contentLanguage('explanation' in item.question ? item.question.explanation : item.question.explanations[0], instructionLocale)}>{explanationText(item.question, record.answer, instructionLocale)}</p>{!lesson.mode && <>{'criteria' in item.question && <SelfAssessment locale={instructionLocale} question={item.question} attempt={record} owner={owner} onSaved={updated => setSaved(previous => previous.map(record => record.id === updated.id ? updated : record))}/>}<AiHandoff locale={locale} lesson={lesson} material={item.material} question={item.question} attempt={record}/></>}</article>;
         })}{lesson.nextStep && <p lang={contentLanguage(lesson.nextStep, instructionLocale)}>{contentText(lesson.nextStep, instructionLocale)}</p>}<a className={`button primary${next ? '' : ' back-button'}`} href={next ? `/learn/${next.id}` : '/today'} aria-label={next ? undefined : t.finish}>{next ? t.startListening : <span dir="ltr" aria-hidden="true">←</span>}</a></section>}
         </div>
       </section>
     </div>
-    <dialog ref={validationDialog} className="update-confirm-dialog" aria-label={w.submitAll} aria-describedby="workspace-validation-message" onCancel={event => { event.preventDefault(); closeModal(validationDialog.current, () => setError('')); }} onClose={() => { if (error === t.invalidAnswer) setError(''); }} onClick={event => { if (event.target === event.currentTarget) closeModal(validationDialog.current, () => setError('')); }}>
+    <dialog ref={validationDialog} className="update-confirm-dialog" aria-label={w.submitAll} aria-describedby="workspace-validation-message" onCancel={event => { event.preventDefault(); closeModal(validationDialog.current, () => setError('')); }} onClose={() => { if (error === t.invalidAnswer) setError(''); }} onClick={event => { if (isBackdropClick(event)) closeModal(validationDialog.current, () => setError('')); }}>
       <p id="workspace-validation-message" role={error === t.invalidAnswer ? 'alert' : undefined}>{error === t.invalidAnswer ? error : ''}</p>
-      <div className="update-confirm-actions"><button className="button" type="button" onClick={download}>{t.export}</button><button className="button" ref={validationClose} type="button" onClick={() => closeModal(validationDialog.current, () => setError(''))}>{messages('taskDetail')[locale].close}</button></div>
+      <div className="update-confirm-actions">{draftExportButton}<button className="button" ref={validationClose} type="button" onClick={() => closeModal(validationDialog.current, () => setError(''))}>{messages('taskDetail')[locale].close}</button></div>
     </dialog>
   </section>;
 }

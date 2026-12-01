@@ -4,10 +4,17 @@ import { createHash } from 'node:crypto';
 import { defineConfig } from 'vitest/config';
 import { VitePWA } from 'vite-plugin-pwa';
 import { renderPageHtml } from './src/shared/seo.ts';
+import { generatorInputs } from './scripts/generator-inputs.ts';
 import { publicPrerender } from './scripts/prerender.ts';
 
 // Preserve full public provenance; load display credits only.
 const audioCredits = (path: string) => JSON.stringify(JSON.parse(readFileSync(path, 'utf8')).map((item: Record<string, unknown>) => Object.fromEntries(['ipa', 'source', 'author', 'license', 'licenseUrl', 'changes'].map(key => [key, item[key]]))));
+
+function generatorHash() {
+  const hash = createHash('sha256');
+  for (const path of generatorInputs) hash.update(readFileSync(path));
+  return hash.digest('hex');
+}
 
 const fixtureRoot = process.env.LINGFERN_OFFLINE_FIXTURES === '1' ? '/tmp/lingfern-offline-fixtures-resources' : '/tmp/lingfern-test-fixtures-resources';
 
@@ -17,7 +24,7 @@ export default defineConfig(({ mode }) => ({
   define: {
     __LINGFERN_SOURCE_TOPICS__: JSON.stringify(JSON.parse(readFileSync('content/corpus/runtime-audit.json', 'utf8')).topicCoverage.decisions.map(({ rootId, sourceHash, topic }: { rootId: string; sourceHash: string; topic: string }) => ({ rootId, sourceHash, topic }))),
     __LINGFERN_IPA_SOUND_SOURCES__: audioCredits('public/ipa/PHONEME_SOURCES.json'),
-    __LINGFERN_RULE_HASHES__: JSON.stringify({ scoring: createHash('sha256').update(readFileSync('src/shared/content.ts')).update(readFileSync('src/shared/practiceQuantity.ts')).digest('hex'), generator: createHash('sha256').update(readFileSync('src/core/corpus.ts')).update(readFileSync('src/core/practiceOrganization.ts')).update(readFileSync('src/shared/practiceQuantity.ts')).update(readFileSync('src/core/spokenCorpus.ts')).update(readFileSync('src/core/spokenCondition.ts')).update(readFileSync('src/core/spokenAttribution.ts')).update(readFileSync('src/core/corpusPractice.ts')).update(readFileSync('src/core/corpusSegments.ts')).update(readFileSync('src/core/corpusRhetoricalFunction.ts')).update(readFileSync('content/corpus/c2-rhetorical-function-scopes.json')).update(readFileSync('src/core/corpusDisagreementSynthesis.ts')).update(readFileSync('content/corpus/c2-disagreement-synthesis-scopes.json')).update(readFileSync('src/core/corpusFaithfulParaphrase.ts')).update(readFileSync('content/corpus/c2-faithful-paraphrase-scopes.json')).update(readFileSync('src/core/corpusComplexPragmatics.ts')).update(readFileSync('content/corpus/c2-complex-pragmatics-scopes.json')).update(readFileSync('src/core/corpusLayeredPosition.ts')).update(readFileSync('content/corpus/c2-layered-position-scopes.json')).update(readFileSync('src/core/corpusNuancedMeaning.ts')).update(readFileSync('content/corpus/c2-nuanced-meaning-scopes.json')).update(readFileSync('src/core/corpusInformationDensity.ts')).update(readFileSync('content/corpus/c1-information-density-scopes.json')).update(readFileSync('src/core/corpusIndirectStance.ts')).update(readFileSync('content/corpus/c1-indirect-stance-scopes.json')).update(readFileSync('src/core/corpusArgumentBoundaries.ts')).update(readFileSync('content/corpus/c1-argument-boundaries-scopes.json')).update(readFileSync('src/core/corpusRegisterAudience.ts')).update(readFileSync('content/corpus/c1-register-audience-scopes.json')).update(readFileSync('src/core/corpusDiscourseOrganization.ts')).update(readFileSync('content/corpus/c1-discourse-organization-scopes.json')).update(readFileSync('src/core/corpusReference.ts')).update(readFileSync('src/core/spokenLongAdmission.ts')).update(readFileSync('content/corpus/long-listening-admission.json')).update(readFileSync('src/app/prepareCorpusPractice.ts')).update(readFileSync('src/shared/practiceSelection.ts')).update(readFileSync('src/core/wordListening.ts')).update(readFileSync('src/core/beginnerListening.ts')).digest('hex') }) },
+    __LINGFERN_RULE_HASHES__: JSON.stringify({ scoring: createHash('sha256').update(readFileSync('src/shared/content.ts')).update(readFileSync('src/shared/practiceQuantity.ts')).digest('hex'), generator: generatorHash() }) },
   plugins: [publicPrerender(), { name: 'page-metadata', transformIndexHtml: (html, context) => context.path === '/404.html' ? html : renderPageHtml(html, '/') }, { name: 'omit-finder-metadata', writeBundle(options) {
     if (!options.dir) return;
     for (const file of readdirSync(options.dir, { recursive: true, withFileTypes: true }))

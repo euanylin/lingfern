@@ -108,7 +108,7 @@ try {
   const browser = await chromium.launch({ channel: process.env.CI ? undefined : 'chrome', headless: true });
   try {
     await mkdir('output/playwright', { recursive: true });
-    for (const [locale, width, height, colorScheme, heading] of [['zh-CN', 375, 812, 'light', '授权助手'], ['en-US', 1440, 900, 'dark', 'Authorize an assistant'], ['zh-TW', 320, 640, 'dark', '授權助手']]) {
+    for (const [locale, width, height, colorScheme, heading] of [['zh-CN', 375, 812, 'light', '授权助手'], ['en-US', 1440, 900, 'dark', 'Authorize an assistant'], ['zh-TW', 320, 640, 'dark', '授權助手'], ['ar', 320, 640, 'light', 'تخويل المساعد']]) {
       const context = await browser.newContext({ locale, viewport: { width, height }, colorScheme });
       await context.addCookies([{ name: 'lingfern_local_session', value: cookie, url: address }]);
       await context.addInitScript(({ mode }) => localStorage.setItem('lingfern-appearance-v1', JSON.stringify({ palette: 'plum', mode })), { mode: colorScheme });
@@ -116,6 +116,12 @@ try {
       assert.equal(document.headers()['referrer-policy'], 'same-origin');
       assert.equal(document.headers()['content-security-policy'].match(/form-action ([^;]+)/)[1], `'self' ${callbackOrigin}`);
       await page.getByRole('heading', { name: heading }).waitFor();
+      if (locale === 'ar') {
+        assert.equal(await page.locator('html').getAttribute('dir'), 'rtl');
+        await page.getByRole('button', { name: 'السماح', exact: true }).focus();
+        await page.keyboard.press('Tab');
+        assert.ok(await page.getByRole('button', { name: 'رفض', exact: true }).evaluate(button => button === document.activeElement));
+      }
       assert.ok(await page.getByRole('img', { name: 'Lingfern', exact: true }).evaluate(el => getComputedStyle(el).maskImage.includes('/icon.svg')));
       assert.ok(await page.evaluate(async () => { const image = new Image(); image.src = '/icon.svg'; await image.decode(); return image.naturalWidth > 0 && image.naturalWidth === image.naturalHeight; }));
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
@@ -172,6 +178,12 @@ try {
   assert.ok(token.access_token && token.refresh_token);
   const connection = (await json(await request('/api/ai/connections'), 200)).connections[0];
   const shared = await json(await request('/api/ai/shares', { method: 'POST', headers: { 'Content-Type': 'application/json', Origin: origin, 'X-CSRF-Token': csrf }, body: JSON.stringify({ profileId: 'local-guest', connectionId: connection.id, title: 'Synthetic context', text: 'Synthetic private text', confirm: true }) }), 201);
+  const checkExpiry = process.argv.includes('--check-share-expiry');
+  const expiresAt = shared.createdAt + 300;
+  if (checkExpiry) {
+    assert.equal(shared.expiresAt - shared.createdAt, 86400);
+    sql(`UPDATE shared_contexts SET expires_at=${expiresAt} WHERE id='${shared.id}' AND created_at=${shared.createdAt} AND expires_at=${shared.expiresAt}`);
+  }
   const rpc = async (method, params = {}, access = token.access_token, browserOrigin) => {
     const response = await request('/mcp', { method: 'POST', headers: { Authorization: `Bearer ${access}`, 'Content-Type': 'application/json', Accept: 'application/json, text/event-stream', 'MCP-Protocol-Version': '2025-11-25', ...(browserOrigin ? { Origin: browserOrigin } : {}) }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }) }, new Map());
     const raw = await response.text();
@@ -204,6 +216,14 @@ try {
   for (const method of ['GET', 'DELETE']) assert.equal((await request('/mcp', { method, headers: { Authorization: `Bearer ${token.access_token}`, 'MCP-Protocol-Version': '2025-11-25' } }, new Map())).status, 405);
   const refreshed = await json(await request('/oauth/token', post({ grant_type: 'refresh_token', refresh_token: token.refresh_token, client_id: registered.client_id, resource: `${origin}/mcp` })), 200);
   assert.ok(refreshed.access_token);
+  if (checkExpiry) {
+    assert.deepEqual((await rpc('tools/call', { name: 'list_shared_contexts', arguments: {} }, refreshed.access_token)).body.result.structuredContent.contexts.map(item => item.id), [shared.id]);
+    assert.equal((await rpc('tools/call', { name: 'read_shared_context', arguments: { id: shared.id } }, refreshed.access_token)).body.result.structuredContent.text, 'Synthetic private text');
+    await new Promise(resolve => setTimeout(resolve, Math.max(0, expiresAt * 1000 - Date.now() + 250)));
+    assert.equal((await rpc('tools/list', {}, refreshed.access_token)).response.status, 200);
+    assert.deepEqual((await rpc('tools/call', { name: 'list_shared_contexts', arguments: {} }, refreshed.access_token)).body.result.structuredContent.contexts, []);
+    assert.equal((await rpc('tools/call', { name: 'read_shared_context', arguments: { id: shared.id } }, refreshed.access_token)).body.result.content[0].text, 'SHARE_NOT_FOUND');
+  }
   // An active website account must not revive an already-revoked MCP connection.
   sql(`UPDATE mcp_connections SET revoked=1 WHERE id='${connection.id}'`);
   assert.equal((await rpc('tools/list', {}, refreshed.access_token)).response.status, 401);
@@ -253,7 +273,7 @@ try {
   const limited = await request('/oauth/authorize'); assert.equal(limited.status, 429); assert.equal(limited.headers.get('Retry-After'), '60');
   sql('DELETE FROM auth_limits');
   assert.equal((await request('/oauth/register', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: 'x'.repeat(65537) })).status, 413);
-  assert.equal(callbacks.length, 4);
+  assert.equal(callbacks.length, 5);
   console.log('PASS: actual isolated Worker/Provider/KV/D1 consent, PKCE code exchange, SDK tools, refresh, ownership and immediate business/library revocation. Synthetic identity only; no GitHub or external client acceptance.');
 } finally {
   callbackServer.closeAllConnections();

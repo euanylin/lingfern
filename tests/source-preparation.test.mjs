@@ -140,3 +140,16 @@ test('compact quote keys reject collisions and invalid IDs before writing output
     }
   } finally { await rm(directory, { recursive: true, force: true }); }
 });
+
+test('base packaging requires the expansion manifest before touching existing outputs', async t => {
+  const root = await mkdtemp(join(tmpdir(), 'lingfern-missing-supplement-'));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  await mkdir(join(root, 'content/corpus'), { recursive: true });
+  await writeFile(join(root, 'content/corpus/teaching-source-packs.json'), JSON.stringify({ version: 1, packs: [] }));
+  const existing = join(root, 'content/source-packs.json');
+  await writeFile(existing, 'previous catalogue');
+  const result = spawnSync(process.execPath, [fileURLToPath(new URL('../scripts/source-packs.mjs', import.meta.url))], { cwd: root, encoding: 'utf8' });
+  assert.notEqual(result.status, 0);
+  assert.match(result.stderr, /ENOENT.*topic-expansion-source-packs/);
+  assert.equal(await readFile(existing, 'utf8'), 'previous catalogue');
+});

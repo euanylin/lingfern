@@ -211,6 +211,19 @@ it('reorders a dragged sibling and reparents onto another node', () => {
   expect(moved.nodes.find(node => node.label === 'VP')!.children).toEqual([id('sat'), id('the')]);
 });
 
+it('moves and inserts dependency siblings in surface order while retaining their heads', () => {
+  const source = drawTree('1 Cats 3 nsubj\n2 often 3 advmod\n3 play 0 root\n4 outside 3 advmod');
+  const id = (label: string) => source.nodes.find(node => node.label === label)!.id;
+  for (const diagram of [source, { ...source, nodes: source.nodes.map(node => ({ ...node, order: undefined })) }]) {
+    const reordered = reorderTo(diagram, id('Cats'), id('outside'));
+    expect(treeText(reordered)).toBe('1 often 2 advmod\n2 play 0 root\n3 outside 2 advmod\n4 Cats 2 nsubj');
+    const added = addSibling(reordered, id('often'), 'still');
+    expect(treeText(added)).toBe('1 often 3 advmod\n2 still 3 dep\n3 play 0 root\n4 outside 3 advmod\n5 Cats 3 nsubj');
+    expect(added.nodes.at(-1)?.label).toBe('still');
+    expect(treeText(diagram)).toBe(treeText(source));
+  }
+});
+
 it('draws tree branches as vectors and keeps non-Latin labels as text', () => {
   const layout = layoutTree(drawTree('(S NP)'));
   const edge = layout.edges[0];

@@ -1,6 +1,6 @@
 import { readResourceBytes } from './resourceBytes';
 import { loadRuntimeResources, runtimeResources } from './runtimeResources';
-import { notifyResourceChange } from './resourceChanges';
+import { notifyResourceChange, removeResources } from './resourceChanges';
 import { mutateResourceCache } from './resourceMutation';
 
 export const offlineGroups = runtimeResources.offline.groups;
@@ -57,19 +57,13 @@ export async function installedOfflineGroups() {
 
 export async function removeOfflineResources(ids: string | string[]) {
   await loadRuntimeResources();
-  const selected = [...new Set(typeof ids === 'string' ? [ids] : ids)];
-  if (selected.some(id => !group(id))) throw new Error('UNKNOWN_PACKAGE');
+  const names = [...new Set(typeof ids === 'string' ? [ids] : ids)].map(offlineCacheName);
   if (!('caches' in window)) throw new Error('UNSUPPORTED');
-  try {
-    for (let offset = 0; offset < selected.length; offset += 4) await Promise.all(selected.slice(offset, offset + 4).map(id => {
-      const name = offlineCacheName(id);
-      return mutateResourceCache(name, async assertActive => {
-        assertActive();
-        await caches.delete(name);
-        if (await caches.has(name)) throw new Error('REMOVE_FAILED');
-      });
-    }));
-  } finally { notifyResourceChange(); }
+  await removeResources(names, name => mutateResourceCache(name, async assertActive => {
+    assertActive();
+    await caches.delete(name);
+    if (await caches.has(name)) throw new Error('REMOVE_FAILED');
+  }));
 }
 
 export async function installOfflineResources(id: string, onProgress: (bytes: number) => void, signal: AbortSignal) {

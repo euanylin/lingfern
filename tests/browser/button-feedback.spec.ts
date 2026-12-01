@@ -1,5 +1,48 @@
 import { expect, test, type Locator } from '@playwright/test';
 
+test('system colors retain keyboard focus on both backup actions', async ({ page }) => {
+  await page.emulateMedia({ forcedColors: 'active', reducedMotion: 'reduce' });
+  await page.goto('/settings');
+  const download = page.locator('.backup-download');
+  await expect(download).toBeEnabled();
+  await download.press('Tab');
+  await page.keyboard.press('Shift+Tab');
+  await expect(download).toBeFocused();
+  await expect(download).toHaveCSS('outline-style', 'solid');
+  const file = page.locator('.profile-backup .backup-file-label');
+  await file.locator('input').press('Tab');
+  await page.keyboard.press('Shift+Tab');
+  await expect(file.locator('input')).toBeFocused();
+  await expect(file.locator('.backup-file-button')).toHaveCSS('outline-style', 'solid');
+});
+
+test('system colors distinguish selection, navigation and the brand mark', async ({ page }) => {
+  await page.setViewportSize({ width: 1024, height: 640 });
+  await page.emulateMedia({ forcedColors: 'active', reducedMotion: 'reduce' });
+  await page.goto('/start');
+  const next = page.locator('.first-run > .primary');
+  await next.click();
+  const radio = page.getByRole('radio').nth(1);
+  await radio.press('Space');
+  await expect(radio).toBeChecked();
+  await expect(radio).toHaveCSS('appearance', 'auto');
+  await next.click();
+  const checkbox = page.getByRole('checkbox').first();
+  await checkbox.press('Space');
+  await expect(checkbox).toBeChecked();
+  await expect(checkbox).toHaveCSS('appearance', 'auto');
+  await checkbox.press('Space');
+  await expect(checkbox).not.toBeChecked();
+  await page.goto('/today');
+  const active = page.locator('.desktop-nav [aria-current]');
+  await expect(active).toBeVisible();
+  const inactive = page.locator('.desktop-nav a:not([aria-current])').first();
+  expect(await active.evaluate(el => getComputedStyle(el).backgroundColor)).not.toBe(await inactive.evaluate(el => getComputedStyle(el).backgroundColor));
+  expect(await active.evaluate(el => getComputedStyle(el, '::after').content)).toBe('none');
+  const logo = page.locator('.home-mark .brand-symbol');
+  expect(await logo.evaluate(el => getComputedStyle(el).backgroundColor)).not.toBe(await page.locator('body').evaluate(el => getComputedStyle(el).backgroundColor));
+});
+
 for (const width of [390, 1440]) for (const scheme of ['light', 'dark'] as const) for (const touch of [false, true]) {
   test(`filled actions share feedback: ${width}/${scheme}/${touch ? 'touch' : 'mouse'}`, async ({ browser }, info) => {
     const context = await browser.newContext({ baseURL: info.project.use.baseURL, hasTouch: touch, viewport: { width, height: 900 }, colorScheme: scheme, locale: 'zh-CN' });

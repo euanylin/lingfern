@@ -2,6 +2,21 @@ import { expect, test } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 
+for (const width of [390, 1280]) test(`keyboard navigation enters the destination content at ${width}px`, async ({ page }) => {
+  await page.setViewportSize({ width, height: 844 });
+  await page.goto('/today');
+  const nav = page.locator(width < 768 ? '.mobile-nav' : '.desktop-nav');
+  await nav.getByRole('link', { name: '设置', exact: true }).press('Enter');
+  const main = page.getByRole('main');
+  await expect(main.getByRole('heading', { name: '设置', exact: true })).toBeVisible();
+  await expect(main).toBeFocused();
+  await page.keyboard.press('Tab');
+  expect(await main.evaluate(element => element.contains(document.activeElement))).toBe(true);
+  await nav.getByRole('link', { name: '资料库', exact: true }).click();
+  await expect(main.getByRole('heading', { name: '资料库', exact: true })).toBeVisible();
+  await expect(main).not.toBeFocused();
+});
+
 test('page links use clean URLs and support direct entry, refresh, back', async ({ page }) => {
   await page.goto('/today');
   await expect(page).toHaveURL(/\/today$/);

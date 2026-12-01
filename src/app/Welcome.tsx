@@ -24,8 +24,8 @@ type TodayPreviewProps = Pick<WelcomeProps, 'locale' | 'profileId' | 'date' | 'o
 const TodayPreview = memo(function TodayPreview({ locale, profileId, date, onDayChange, onContinue, active }: TodayPreviewProps) {
   const app = messages('app')[locale], first = firstRunCopy[locale], training = messages('app_training')[locale];
   return <div className="today-home">
-    <div className="today-layout"><section className="hero today-hero"><p className="eyebrow"><time dateTime={date}>{new Date(`${date}T12:00:00`).toLocaleDateString(locale, { year: 'numeric', month: 'long', day: 'numeric' })}</time></p><Fern profileId={profileId} entries={[]} locale={locale} illustrationActive={active}/><h1>{app.today}</h1></section>
-      <section className="practice-section" aria-labelledby="welcome-practice-title" inert><header className="practice-section-heading"><h2 id="welcome-practice-title">{messages('app_practice')[locale]}</h2><a className="button records-link" href="/progress">{messages('app_history')[locale]}</a></header><div className="task-grid today-grid">
+    <div className="today-layout"><section className="hero today-hero"><p className="eyebrow"><time dateTime={date}>{new Date(`${date}T12:00:00`).toLocaleDateString(locale, { year: 'numeric', month: 'long', day: 'numeric' })}</time></p><Fern profileId={profileId} entries={[]} locale={locale} illustrationActive={active}/><h1 aria-hidden="true">{app.today}</h1></section>
+      <section className="practice-section" aria-labelledby="welcome-practice-title" inert aria-hidden="true"><header className="practice-section-heading"><h2 id="welcome-practice-title">{messages('app_practice')[locale]}</h2><a className="button records-link" href="/progress">{messages('app_history')[locale]}</a></header><div className="task-grid today-grid">
         {(['reading', 'listening'] as const).map(skill => <div className={`primary-task${skill === 'reading' ? ' reading-task' : ''}`} key={skill}><PracticeCard title={first[skill]} locale={locale} records={[]} dataSkill={skill} onStart={onContinue}><PracticeOptions locale={locale} profileId={profileId} skill={skill} value={automaticPractice} history={[]} records={[]} disabled={false} onChange={async () => {}}/></PracticeCard></div>)}
         <div className="primary-task combined-training"><PracticeCard title={training.title} locale={locale} records={[]} dataSkill="combined" onStart={onContinue}>{(['reading','listening'] as const).map(skill => <PracticeOptions key={skill} locale={locale} profileId={profileId} skill={skill} value={automaticPractice} history={[]} records={[]} disabled={false} onChange={async () => {}}/>)}</PracticeCard></div>
       </div></section>
@@ -79,6 +79,7 @@ export function Welcome({ locale, profileId, online, date, onDayChange, onContin
   const paint = useCallback((value: number) => {
     current.current = value;
     const next = wrapCard(Math.round(value));
+    const followFocus = next !== selected.current && keyboard.current && cards.current[selected.current]?.window.contains(document.activeElement);
     if (next !== selected.current) { selected.current = next; setActive(next); }
     const todayActive = Math.abs(wrapCard(value + 4.5) - 1.5) < .25;
     if (todayActive !== growing.current) { growing.current = todayActive; setFernActive(todayActive); }
@@ -91,9 +92,9 @@ export function Welcome({ locale, profileId, online, date, onDayChange, onContin
       // Project depth without tilting scroll surfaces.
       const projection = 1600 / (1600 + 100 * away);
       card.style.transform = reduced ? 'none' : `translate(${x}px,0) scale(${scale * projection})`;
-      if (card.dataset.current !== String(index === next)) { card.dataset.current = String(index === next); card.setAttribute('aria-hidden', String(index !== next)); }
       const inert = index !== next || drag.current?.axis === 'x';
       if (window.inert !== inert) window.inert = inert;
+      if (card.dataset.current !== String(index === next)) { card.dataset.current = String(index === next); card.setAttribute('aria-hidden', String(index !== next)); }
       shadow.style.opacity = String(reduced ? 1 : 1 - .8 * Math.min(away, 1));
       shade.style.opacity = String(reduced ? 0 : Math.min(.25, away * .18));
       const dot = dots.current[index], weight = Math.max(0, 1 - away);
@@ -102,6 +103,11 @@ export function Welcome({ locale, profileId, online, date, onDayChange, onContin
         if (button.hasAttribute('aria-current') !== (index === next)) { if (index === next) button.setAttribute('aria-current', 'true'); else button.removeAttribute('aria-current'); }
         dot.style.transform = `scaleX(${(7 + 19 * weight) / 26})`; dot.style.opacity = String(.4 + .6 * weight); dot.style.borderRadius = `${3.5 * 26 / (7 + 19 * weight)}px / 3.5px`; }
     });
+    if (followFocus) {
+      const links = cards.current[next]?.window.querySelectorAll<HTMLAnchorElement>('nav a[aria-current="page"]');
+      const visibleLink = links && Array.from(links).find(link => link.getClientRects().length > 0);
+      (visibleLink ?? dots.current[next]?.parentElement)?.focus({ preventScroll: true });
+    }
   }, [reduced, shift]);
   // Refresh spring geometry without restarting it.
   const livePaint = useRef(paint);
@@ -378,7 +384,10 @@ export function Welcome({ locale, profileId, online, date, onDayChange, onContin
       </a>)}
     </nav>;
   }
-  return <section className="welcome" aria-label={t.carousel} style={{ '--welcome-card-ratio': viewport.width > 0 ? Math.max(.9, Math.min(1.85, screenRatio)) : undefined } as React.CSSProperties} onFocusCapture={() => { idleUntil.current = performance.now() + 6000; }} onKeyDownCapture={() => { keyboard.current = true; idleUntil.current = performance.now() + 6000; }} onKeyDown={event => { if (!['ArrowLeft', 'ArrowRight'].includes(event.key) || (event.target instanceof Element && event.target.closest('input,textarea,select,[role=listbox]'))) return; event.preventDefault(); cancelWheel.current(); go(Math.round(current.current) + (event.key === 'ArrowRight' ? 1 : -1)); }}>
+  return <section className="welcome" aria-label={t.carousel} style={{ '--welcome-card-ratio': viewport.width > 0 ? Math.max(.9, Math.min(1.85, screenRatio)) : undefined } as React.CSSProperties} onFocusCapture={event => {
+    if (event.target.matches(':focus-visible') && !document.documentElement.hasAttribute('data-pointer-input')) keyboard.current = true;
+    idleUntil.current = performance.now() + 6000;
+  }} onKeyDownCapture={() => { keyboard.current = true; idleUntil.current = performance.now() + 6000; }} onKeyDown={event => { if (!['ArrowLeft', 'ArrowRight'].includes(event.key) || (event.target instanceof Element && event.target.closest('input,textarea,select,[role=listbox]'))) return; event.preventDefault(); cancelWheel.current(); go(Math.round(current.current) + (event.key === 'ArrowRight' ? 1 : -1)); }}>
     <div className="welcome-stage" ref={stage} role="region" aria-roledescription={t.carousel} aria-label={t.carousel}
       onPointerDown={event => { keyboard.current = false; idleUntil.current = performance.now() + 6000; suppressClick.current = false; if (event.isPrimary && event.button === 0) { cancelWheel.current(); cancelAnimationFrame(inputFrame.current); inputFrame.current = 0; cancelAnimationFrame(frame.current); drag.current = { id: event.pointerId, x: event.clientX, y: event.clientY, position: current.current, at: performance.now(), last: current.current, velocity: 0 }; } }}
       onPointerMove={event => {
@@ -407,7 +416,7 @@ export function Welcome({ locale, profileId, online, date, onDayChange, onContin
           <div className="welcome-shadow"/>
           <div className="welcome-window" inert={index !== 0}>
             <header className="welcome-site-header" dir="ltr"><span className="home-mark" role="img" aria-label="Lingfern"><span className="brand-symbol" aria-hidden="true" dangerouslySetInnerHTML={{ __html: previewFernSymbol }}/></span><span className="mobile-brand" role="img" aria-label="Lingfern"><span className="brand-symbol" aria-hidden="true" dangerouslySetInnerHTML={{ __html: previewFernSymbol }}/></span>{previewNav(index)}</header>
-            <div className="welcome-content">{name === 'today' ? <TodayPreview locale={locale} profileId={profileId} date={date} onDayChange={onDayChange} onContinue={onContinue} active={fernActive}/> : name === 'library' ? <div inert><LibraryPreview locale={locale} profileId={profileId} online={online}/></div> : <div inert>{settings}</div>}</div>
+            <div className="welcome-content">{name === 'today' ? <TodayPreview locale={locale} profileId={profileId} date={date} onDayChange={onDayChange} onContinue={onContinue} active={fernActive}/> : name === 'library' ? <div inert aria-hidden="true"><LibraryPreview key={profileId} locale={locale} profileId={profileId} online={online}/></div> : <div inert aria-hidden="true">{settings}</div>}</div>
             {previewNav(index, true)}
             <div className="welcome-shade"/>
           </div>

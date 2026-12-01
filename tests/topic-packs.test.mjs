@@ -2,7 +2,10 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { unzipSync } from 'fflate';
 import { readFileSync } from 'node:fs';
-import { createTopicPacks, coverageKeys, excludeHeldAudio, excludeUnavailableAudio, inferSourceTopic, sha } from '../scripts/topic-packs.mjs';
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { createTopicPacks, obsoleteTopicFiles, coverageKeys, excludeHeldAudio, excludeUnavailableAudio, inferSourceTopic, sha } from '../scripts/topic-packs.mjs';
 
 test('unusable public recordings are excluded without changing retained data or raw inputs',()=>{
  const clip=(id,qualityFlags=[])=>({id,qualityFlags,audio:{sha256:sha(id)}});
@@ -101,4 +104,21 @@ test('subject labels follow the actual title and introduction rather than incide
   assert.equal(inferSourceTopic({id:'wikipedia-3',title:'Ayn Rand',originalText:'Ayn Rand was a Russian-American novelist and philosopher.\n\nShe is known for her fiction.\n\nHer university education appears in later sections.'}).topic,'literature');
   assert.equal(inferSourceTopic({id:'wikipedia-4',title:'Stretford',originalText:'Stretford is a town in England.\n\nIt is part of a metropolitan borough.\n\nSchools include a local grammar school.'}).topic,'society');
   assert.equal(inferSourceTopic({id:'wikipedia-5',title:'An untitled device',originalText:'A general device.'},'Spoken Wikipedia articles about technology|Audio versions from 2012').topic,'technology');
+});
+
+test('retirement preflights all base archives and preserves independently prepared supplements', async t => {
+  const root = await mkdtemp(join(tmpdir(), 'lingfern-base-packs-'));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  await mkdir(join(root, 'source-packs'));
+  const bytes = Buffer.from('original pack');
+  const pack = id => ({ id, path: '/source-packs/' + id + '.zip', bytes: bytes.length, sha256: sha(bytes) });
+  const first = pack('reading-history-0123456789ab'), second = pack('listening-travel-123456789abc');
+  const path = join(root, first.path);
+  await writeFile(path, bytes);
+  await assert.rejects(obsoleteTopicFiles(root, [first, second], [first]), /OBSOLETE_TOPIC_OWNERSHIP/);
+  await writeFile(join(root, second.path), 'changed');
+  await assert.rejects(obsoleteTopicFiles(root, [first, second], [first, second]), /OBSOLETE_TOPIC_INTEGRITY/);
+  assert.deepEqual(await readFile(path), bytes);
+  await rm(join(root, second.path));
+  assert.deepEqual(await obsoleteTopicFiles(root, [first, second], [first, second]), [path]);
 });

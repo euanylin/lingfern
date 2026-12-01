@@ -24,6 +24,10 @@ for (const width of [1440, 390]) test(`Arabic copy keeps its direction inside fi
     await leftOf(page.locator('header .home-mark'), today);
     await leftOf(page.locator('.practice-section'), page.locator('.today-hero'));
   }
+  const reading = page.locator('.reading-task .practice-card-actions');
+  const action = reading.locator('.practice-card-action');
+  await expect(action).toBeVisible();
+  expect(Math.abs((await action.boundingBox())!.x - (await reading.boundingBox())!.x)).toBeLessThanOrEqual(1);
   await leftOf(today, library);
   await leftOf(library, settings);
   await expect(today.locator('.nav-label')).toHaveCSS('direction', 'rtl');
@@ -71,6 +75,7 @@ test('Arabic study keeps the article left and questions right at desktop width',
   await confirmTask(page);
   await leftOf(page.locator('.workspace-material'), page.locator('.workspace-questions'));
   await expect(page.locator('.workspace-questions')).toHaveCSS('direction', 'rtl');
+  await expect(page.locator('.session-header .back-button > span')).toHaveCSS('transform', 'matrix(-1, 0, 0, 1, 0, 0)');
   await expect(page.locator('.passage').first()).toHaveCSS('direction', 'ltr');
   await expect(page.locator('.workspace-question h2').first()).toHaveCSS('direction', 'ltr');
   await expect(page.locator('#workspace-question-nav')).toHaveCSS('direction', 'ltr');

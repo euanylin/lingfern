@@ -182,6 +182,8 @@ test('verifying a bound repository reads current choices and never substitutes a
   await page.getByRole('button', { name: '查找已授权资料库', exact: true }).click();
   await expect(page.getByRole('button', { name: '核验资料库', exact: true })).toHaveCount(0);
   await expect(page.locator('.repository-binding')).toContainText('资料库不存在或暂不可访问');
+  await selectPicker(page, '语言', 'en');
+  await expect(page.locator('.repository-binding')).toContainText('The repository is missing or inaccessible.');
   expect(inspections).toBe(1);
 });
 

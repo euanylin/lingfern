@@ -13,8 +13,8 @@ beforeEach(async () => {
 it('keeps the latest complete draft per profile without adding history events', async () => {
   await saveTreeDraft('p', draft);
   await saveTreeDraft('other', { ...draft, source: 'unfinished sentence' });
-  await saveTreeDraft('p', { ...draft, source: 'new text' });
-  expect(await readTreeDraft('p')).toEqual({ ...draft, source: 'new text' });
+  await saveTreeDraft('p', { ...draft, source: 'new text', sourceState: 'input' });
+  expect(await readTreeDraft('p')).toEqual({ ...draft, source: 'new text', sourceState: 'input' });
   expect(await readTreeDraft('other')).toEqual({ ...draft, source: 'unfinished sentence' });
   expect(await readTreeDraft('missing')).toBeUndefined();
   expect(await db.table('syncEvents').count()).toBe(0);

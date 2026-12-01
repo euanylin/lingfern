@@ -1,5 +1,5 @@
 import { messages } from '../locales';
-import { useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { activeCorpusPractice } from '../data/practice';
 import type { Attempt, Session } from '../data/db';
 import { type Lesson, type Locale } from '../shared/content';
@@ -25,22 +25,42 @@ export function CorpusPractice({ locale, profileId, preferences, selection, onSe
   const preview = useRef<string[]>([]);
   const previewRoots = useRef(new Set<string>());
   const [detailReason, setDetailReason] = useState<'reteach' | 'retry' | 'review'>();
+  const preparation = useRef(0);
+  const selectionKey = JSON.stringify(selection);
+  const previousSelection = useRef(selectionKey);
+  function resetPreview() {
+    preview.current = []; previewRoots.current = new Set();
+    setDetail(undefined); setDetailReason(undefined); setError('');
+  }
+  useLayoutEffect(() => {
+    if (previousSelection.current !== selectionKey) {
+      previousSelection.current = selectionKey;
+      setTopicChanged(true); setLoading(false); resetPreview();
+    }
+    return () => { preparation.current++; };
+  }, [selectionKey]);
   const previous = activeCorpusPractice(history, profileId, skill);
   const configured = !!(selection.topics.length || selection.kinds.length || selection.materials.length);
   const active = previous && practiceSelectionMatches(previous.lesson, selection) ? previous : !configured ? fallback?.session : undefined;
   async function choose() {
+    const request = ++preparation.current;
     setLoading(true); setError('');
     try {
-      if (fallback && !configured) { const { organizePractice } = await import('../core/practiceOrganization'); setDetailReason(undefined); setDetail(organizePractice(fallback.lesson)); return; }
+      if (fallback && !configured) {
+        const { organizePractice } = await import('../core/practiceOrganization');
+        if (request === preparation.current) { setDetailReason(undefined); setDetail(organizePractice(fallback.lesson)); }
+        return;
+      }
       const { lesson: next, reason, downloadFailed } = await prepareCorpusPractice({ locale, profileId, preferences, history, records, online, skill, selection, previewIds: selection.materials.length ? [] : preview.current, previewRoots: selection.materials.length ? new Set() : previewRoots.current });
+      if (request !== preparation.current) return;
       if (next) {
         setDetailReason(reason);
         previewRoots.current = new Set(next.materials.map(material => material.rootId));
         preview.current = next.materials.map(material => material.id.slice('corpus-'.length));
         setDetail(next);
       } else setError(downloadFailed ? t.failed : selection.kinds.length || selection.materials.length ? messages('practiceOptions')[locale].unsuitable : selection.topics.length ? (messages('corpusPractice_no_suitable_materials_for_this')[locale]) : t.empty);
-    } catch { setError(t.failed); }
-    finally { setLoading(false); }
+    } catch { if (request === preparation.current) setError(t.failed); }
+    finally { if (request === preparation.current) setLoading(false); }
   }
   return <>
     <PracticeCard title={t.title} locale={locale} dataSkill={skill} sessions={active && !topicChanged ? [active] : []} records={records} recommended={recommended} busy={busy || loading} onStart={() => {
@@ -50,9 +70,9 @@ export function CorpusPractice({ locale, profileId, preferences, selection, onSe
       else void onStart(active.lesson);
     }} onRestart={active && !topicChanged && onRestart ? async () => {
       await onRestart(active);
-      preview.current = []; previewRoots.current = new Set(); setDetail(undefined); setDetailReason(undefined); setError('');
+      resetPreview();
     } : undefined}>
-      <PracticeOptions history={history} records={records} locale={locale} profileId={profileId} skill={skill} preferences={preferences} value={selection} disabled={busy || loading} onChange={async value => { await onSelection(value); setTopicChanged(true); setDetail(undefined); setDetailReason(undefined); setError(''); preview.current = []; previewRoots.current = new Set(); }}/>
+      <PracticeOptions history={history} records={records} locale={locale} profileId={profileId} skill={skill} preferences={preferences} value={selection} disabled={busy || loading} onChange={onSelection}/>
     </PracticeCard>
     {error && <p className="practice-status" role="status">{error} <a href="/library">{t.install}</a></p>}
     {detail && <TaskDetail key={detail.id} lesson={detail} locale={locale} profileId={profileId} action={t.confirm} practiceReason={detailReason} available={true} busy={busy} onStart={onStart} onCheck={onCheck} onClose={() => { setDetail(undefined); requestAnimationFrame(() => { if (invoker.current?.isConnected && !invoker.current.matches(':disabled')) invoker.current.focus({ preventScroll: true }); }); }} startError={startError}/>}

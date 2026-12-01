@@ -152,3 +152,32 @@ test('Today retains its chosen quotation across navigation while refresh and day
 });
 
 });
+
+
+test('retrying a failed appearance choice saves that choice and restores the picker focus', async ({ page }) => {
+  await page.goto('/settings');
+  const theme = page.locator('.settings-appearance .setting-trigger').first();
+  await expect(theme).toBeEnabled();
+  await page.evaluate(async () => {
+    const { settings } = await import('/src/data/db.ts' as string);
+    const put = settings.put.bind(settings);
+    settings.put = (row: { key: string }, ...args: unknown[]) => {
+      if (row.key.endsWith(':theme')) {
+        settings.put = put;
+        throw new Error('temporary write failure');
+      }
+      return put(row, ...args);
+    };
+  });
+  await theme.click();
+  await page.getByRole('listbox').locator('[data-value="dark"]').click();
+  await expect(theme).not.toHaveAttribute('data-value', 'dark');
+  const message = page.getByRole('alert').filter({ has: page.getByRole('button', { name: '重试' }) });
+  await expect(message).toBeVisible();
+  await message.getByRole('button', { name: '重试' }).press('Enter');
+  await expect(theme).toHaveAttribute('data-value', 'dark');
+  await expect(theme).toBeFocused();
+  await expect(message).toHaveCount(0);
+  await page.reload();
+  await expect(theme).toHaveAttribute('data-value', 'dark');
+});

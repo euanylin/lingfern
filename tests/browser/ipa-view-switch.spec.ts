@@ -1,9 +1,68 @@
 import { expect, test } from '@playwright/test';
 import { readFileSync } from 'node:fs';
-import { languagePacks } from '../../src/locales';
+import { languageOptions, languagePacks } from '../../src/locales';
 import { selectPicker } from './picker';
 
 const chart = JSON.parse(readFileSync('public/ipa/entries.json', 'utf8'));
+test('a background IPA resource finishing after a history link keeps the user’s new focus', async ({ page }) => {
+  let release!: () => void;
+  const pending = new Promise<void>(resolve => { release = resolve; });
+  await page.route('**/ipa/full-sounds.json', async route => { await pending; await route.continue(); });
+  await page.goto('/library/ipa?q=i');
+  const entry = page.locator('.ipa-entry[data-ipa="i"]');
+  await expect(entry).toBeFocused();
+  const word = entry.locator('.ipa-word');
+  await word.focus();
+  await expect(word).toBeFocused();
+  const received = page.waitForResponse('**/ipa/full-sounds.json');
+  release();
+  await (await received).finished();
+  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+  await expect(word).toBeFocused();
+});
+
+test('detailed IPA can reload just the failed chart while keeping the selected view', async ({ page }) => {
+  let fullReads = 0, baseReads = 0;
+  await page.route('**/ipa/entries.json', route => { baseReads++; return route.continue(); });
+  await page.route('**/ipa/full-sounds.json', route => ++fullReads === 1 ? route.abort() : route.continue());
+  await page.goto('/library/ipa');
+  await expect(page.locator('.ipa-entry').first()).toBeVisible();
+  const detailed = page.getByRole('button', { name: '详细版', exact: true });
+  await detailed.click();
+  const error = page.getByRole('alert');
+  await expect(error).toBeVisible();
+  await error.getByRole('button', { name: '重试' }).press('Enter');
+  await expect(page.locator('.ipa-full-chart')).toBeVisible();
+  await expect(detailed).toHaveAttribute('aria-pressed', 'true');
+  await expect(detailed).toBeFocused();
+  await expect(error).toHaveCount(0);
+  expect(fullReads).toBe(2);
+  expect(baseReads).toBe(1);
+});
+
+test('enlarged IPA chart controls remain readable and operable across all interface languages', async ({ browser, baseURL }) => {
+  test.setTimeout(90_000);
+  for (const { value: locale } of languageOptions) await test.step(locale, async () => {
+    const context = await browser.newContext({ baseURL, locale, viewport: { width: 320, height: 568 }, reducedMotion: 'reduce' });
+    try {
+      const page = await context.newPage();
+      await page.goto('/library/ipa');
+      await expect(page.locator('html')).toHaveAttribute('lang', locale);
+      await page.evaluate(() => { document.documentElement.style.fontSize = '200%'; });
+      const modes = page.locator('.ipa-view-switch button');
+      await modes.last().press('Enter');
+      await expect(modes.last()).toHaveAttribute('aria-pressed', 'true');
+      const controls = page.locator('.ipa-chart-controls button');
+      expect(await controls.evaluateAll(buttons => buttons.every(button => {
+        const box = button.getBoundingClientRect();
+        return box.left >= 0 && box.right <= innerWidth + 1 && box.width >= 44 && box.height >= 44 && button.scrollWidth <= button.clientWidth + 1;
+      }))).toBe(true);
+      await modes.first().click();
+      await expect(modes.first()).toHaveAttribute('aria-pressed', 'true');
+    } finally { await context.close(); }
+  });
+});
+
 for (const locale of ['zh-Hans', 'zh-Hant', 'en', 'ar'] as const) for (const theme of ['light', 'dark'] as const) test(`original simple IPA and detailed switch at ${locale}/${theme}`, async ({ page }, testInfo) => {
   await page.goto('/settings');
   await selectPicker(page, (await page.locator('.settings-language .setting-trigger').getAttribute('aria-label'))!, locale);

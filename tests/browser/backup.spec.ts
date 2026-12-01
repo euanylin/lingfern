@@ -113,6 +113,55 @@ test('another tab switching profiles clears a stale backup preview and export di
   expect(await page.pageErrors()).toEqual([]);
 });
 
+test('backup preview can be cancelled and restore feedback follows the current language and profile', async ({ page, context }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.goto('/settings');
+  const card = page.locator('.profile-backup');
+  const picker = card.locator('.setting-trigger');
+  await expect(picker).toHaveAttribute('data-value', 'local-guest');
+  const bytes = await page.evaluate(async () => {
+    const { exportBackup } = await import('/src/data/backup.ts' as string);
+    return Array.from(new Uint8Array(await exportBackup('local-guest', 'W'.repeat(80))));
+  });
+  const file = { name: 'sample.zip', mimeType: 'application/zip', buffer: Buffer.from(bytes) };
+  const chooser = card.locator('input[type=file]');
+  await chooser.setInputFiles(file);
+  const preview = card.locator('.backup-preview');
+  const cancel = preview.getByRole('button', { name: '取消', exact: true });
+  await expect(preview.locator('strong bdi')).toHaveText('W'.repeat(80));
+  expect(await preview.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+  await cancel.focus();
+  await cancel.press('Enter');
+  await expect(preview).toHaveCount(0);
+  await expect(card.locator('.backup-file-name')).toHaveCount(0);
+  await expect(chooser).toBeFocused();
+  await expect(picker).toHaveAttribute('data-value', 'local-guest');
+  expect(await page.evaluate(async () => (await import('/src/data/db.ts' as string)).profiles.count())).toBe(1);
+
+  await chooser.setInputFiles(file);
+  await preview.getByRole('button', { name: '导入为新档案', exact: true }).click();
+  const status = card.getByRole('status');
+  await expect(status).toHaveText(languagePacks['zh-Hans'].profileBackup.done);
+  await selectPicker(page, '语言', 'en');
+  await expect(status).toHaveText(languagePacks.en.profileBackup.done);
+  await expect(status).toHaveClass('muted');
+  await chooser.setInputFiles({ ...file, buffer: Buffer.from('invalid zip') });
+  await expect(status).toHaveText(languagePacks.en.profileBackup.bad);
+  await selectPicker(page, 'Language', 'zh-Hans');
+  await expect(status).toHaveText(languagePacks['zh-Hans'].profileBackup.bad);
+  await expect(status).toHaveClass('error');
+  const restored = await picker.getAttribute('data-value');
+  const other = await context.newPage();
+  await other.goto('/settings');
+  await selectPicker(other, '当前档案', 'local-guest');
+  await expect(picker).toHaveAttribute('data-value', 'local-guest');
+  await expect(status).toHaveCount(0);
+  await selectPicker(other, '当前档案', restored!);
+  await expect(picker).toHaveAttribute('data-value', restored!);
+  await expect(status).toHaveCount(0);
+});
+
 test('a delayed earlier profile load cannot overwrite the latest profile language', async ({ page, context }) => {
   let release!: () => void, started!: () => void;
   const held = new Promise<void>(resolve => { release = resolve; });
@@ -205,7 +254,7 @@ for (const [locale, profileLabel, exportLabel, importLabel, copyLabel, done] of 
 for (const locale of ['zh-Hans', 'en', 'ar'] as const) test(`backup filename dialog supports time defaults, custom names and cancellation: ${locale}`, async ({ page }) => {
   const t = languagePacks[locale].profileBackup;
   await page.addInitScript(() => document.addEventListener('focusin', event => {
-    if (event.target instanceof HTMLInputElement && event.target.id === 'backup-export-name') event.target.dataset.entered = 'true';
+    if (event.target instanceof HTMLTextAreaElement && event.target.id === 'backup-export-name') event.target.dataset.entered = 'true';
   }));
   await page.goto('/settings');
   await expect(page.locator('.profile-backup .setting-trigger')).toBeVisible();
@@ -274,6 +323,8 @@ for (const locale of ['zh-Hans', 'en', 'ar'] as const) test(`backup filename dia
   await dialog.getByRole('button', { name: t.save, exact: true }).click();
   await expect(dialog.getByRole('alert')).toHaveText(t.invalidName);
   await expect(input).toHaveAttribute('aria-invalid', 'true');
+  await expect(input).toHaveAccessibleDescription(`.zip ${t.invalidName}`);
+  await expect(input).toBeFocused();
   await input.fill('My backup');
   await expect(input).toHaveAttribute('data-default', 'false');
   await expect(dialog.getByRole('alert')).toHaveCount(0);

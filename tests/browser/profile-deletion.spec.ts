@@ -24,6 +24,7 @@ for (const [locale, remove, cancel] of [['zh-Hans', '删除档案', '取消'], [
       await trigger.click();
       const dialog = page.getByRole('alertdialog');
       await expect(dialog).toContainText(profileName);
+      await expect(dialog).toHaveAccessibleDescription(new RegExp(profileName));
       await expect(dialog.getByRole('button', { name: cancel, exact: true })).toBeFocused();
       expect(await dialog.getByRole('button').evaluateAll(buttons => buttons.every(button => button.getBoundingClientRect().height >= 44))).toBe(true);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);

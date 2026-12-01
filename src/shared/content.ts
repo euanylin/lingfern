@@ -228,9 +228,14 @@ export function questions(lesson: Lesson) {
 function normalizeAnswer(value: string) { return value.normalize('NFKC').trim().toLowerCase().replace(/\s+/g, ' ').replace(/\b([ap])\.m\./g, '$1m'); }
 function normalizeCompletion(value: string) { return value.normalize('NFKC').toLowerCase().replace(/[\p{P}\p{S}]+/gu, ' ').replace(/\s+/g, ' ').trim(); }
 
+export function validGapAnswer(value: unknown, maxWords: number, partial = false) {
+  return typeof value === 'string' && value.length <= 80
+    && (partial || Boolean(normalizeCompletion(value)) && value.trim().split(/\s+/).length <= maxWords);
+}
+
 export function validateAnswer(question: Question, answer: Answer, partial = false) {
   if ('gaps' in question) {
-    if (!Array.isArray(answer) || answer.length !== question.gaps.length || answer.some((value, index) => typeof value !== 'string' || value.length > 80 || (!partial && (!normalizeCompletion(value) || value.trim().split(/\s+/).length > question.gaps[index].maxWords)))) throw new Error('INVALID_ANSWER');
+    if (!Array.isArray(answer) || answer.length !== question.gaps.length || answer.some((value, index) => !validGapAnswer(value, question.gaps[index].maxWords, partial))) throw new Error('INVALID_ANSWER');
   } else if ('criteria' in question) {
     if (question.parts ? !Array.isArray(answer) || answer.length !== question.parts.length || answer.some(value => typeof value !== 'string' || value.length > 4000 || !partial && !value.trim()) : typeof answer !== 'string' || answer.length > 4000 || !partial && !answer.trim()) throw new Error('INVALID_ANSWER');
   } else if ('pairs' in question) {

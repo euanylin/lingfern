@@ -62,7 +62,7 @@ GitHub sign-in, repository sync and MCP were required at the first public launch
 | AI interoperability | Copy, download, or share context; import feedback; offer an authorised remote MCP service |
 | Interface languages | Simplified Chinese, Traditional Chinese, English, Japanese, Korean, French, Spanish, German, Portuguese, Italian, Russian, Arabic, Hindi and Indonesian, in dedicated language directories |
 | Native-language independence | No required native-language field; learning and scoring do not depend on translation |
-| Dictionary | Built-in offline English–English dictionary, with simple beginner-friendly explanations and examples; optional Cambridge Dictionary online lookup |
+| Dictionary | Built-in offline English–English dictionary, with simple beginner-friendly explanations and examples; optional external dictionary lookup with Cambridge as the default |
 | Brand | Use the single fern symbol in `public/icon.svg`; sage green, warm neutrals, and light/dark themes |
 | Pricing and privacy | Free, no ads; donations do not affect functionality; research sharing is not enabled by default |
 
@@ -237,11 +237,11 @@ A typical unit follows this sequence:
 |---|---|---|
 | Enter | Show goal, material preview, source/licence and actual media readiness | Create a local session; fix material and item snapshots |
 | Understand | Read/first playback, preceded by a meaningful goal | Record first exposure; do not infer comprehension from dwell time alone |
-| Instruction | Show concise goal and before-start guidance; worked examples follow submission | Record support; do not count it as independent accuracy |
+| Instruction | In ordinary Practice, the Before you start disclosure presents teaching and the unscored worked example above the material | Record teaching support independently of the learner’s responses |
 | Practice | Answer all questions in the shared material workspace; optionally use dictionary, hints, and replay | Save drafts by stable question ID; commit all answers in one final transaction before completion or feedback |
-| Feedback | Show permitted explanations, worked examples, answer evidence and the most important one or two issues | Save scoring source, rule identifier, and support conditions |
+| Feedback | After final submission, review responses, expected or possible answers where supplied, per-slot results, source evidence and explanations | Save the scoring source, rule identifier and assistance conditions |
 | Apply again | Same goal using new material | Separately mark whether the material is unfamiliar |
-| Finish | Summarise completed tasks, goals to practise, and next review | Save completion; add to the sync queue when enabled |
+| Finish | Show session totals and the authored next step when available. Continue a combined task or return to Today | Commit completion and the applicable local sync events |
 
 Do not count a system explanation as a correct user response. Using hints during learning must not penalise participation records.
 
@@ -257,11 +257,11 @@ Reveal complete answers and distractor explanations only after submission. A cor
 
 ### 3.4 Generated Test and Retained Independent Checks
 
-Each Today module uses the shared material preview and equal Practice/Test actions. Generated Test reuses the ordinary generated snapshot and starts answering directly after selection, without another metadata screen or separately approved bank. Disable dictionary, hints, teaching examples, self-assessment and AI; retain ordinary replay/seeking. Save every answer transactionally and defer correctness/evidence until completion. Open responses remain unscored.
+Each Today module offers Practice and Test in the shared material preview. Test uses the generated materials, questions and scoring rules, removes teaching aids and starts directly from the Test action. Keep ordinary replay and seeking. Save drafts by question ID during free navigation. The final transaction commits answers and unlocks review of correctness and evidence. Dictionary lookup, hints, teaching examples, self-assessment and AI handoff stay unavailable in Test. Open responses remain unscored.
 
 Saved strict independent checks retain their original administration, unfamiliar-root, permitted playback, no-assistance and original-device recovery conditions. Their initial metadata cannot disclose passages, transcripts or clues. Do not require their catalogue approval for new generated Tests or create another Test entry page.
 
-Users may end a test/check and switch to learning while retaining genuine completed records. Subsequent assisted responses do not retain the former independent conditions. These modes constrain Lingfern's own functionality, not outside tabs/extensions/devices; they offer no anti-cheating or validated ability guarantee.
+Leaving a Test or check preserves its saved session for resumption. A retained strict check also has an explicit End check action that preserves previously recorded responses. Start ordinary Practice separately so subsequent assistance is recorded under its own conditions. These modes govern Lingfern’s controls. External aids remain outside that scope, and the results describe performance on these tasks.
 
 
 ### 3.5 Putting Positive Washback into the Interface
@@ -280,9 +280,9 @@ Later research may compare whether feedback changes material choice, evidence se
 
 ### 4.1 Reading
 
-Use selectable HTML for passages, supporting enlargement, system reading aids, and keyboards. Number paragraphs. Bind evidence references to stable text-block IDs and character ranges, not screen coordinates.
+Use selectable HTML for passages, with browser enlargement, system reading aids and keyboard access. Each source block has a stable ID and displays its authored heading when present. Evidence and highlights refer to character ranges inside the block.
 
-During learning, allow word lookup, saving expressions, and opening background explanations. Preserve reading position in long passages and enable navigation between a question and its relevant paragraphs. Do not highlight evidence by default; otherwise the task tests following cues rather than understanding.
+Ordinary Practice supports dictionary lookup from a reading selection. The reader supports local highlights and a note for the material. Preserve each passage’s scroll position during question and material navigation. Keep answer evidence out of the active passage and quote its labelled source excerpt in final review.
 
 After submission, show the correct answer, supporting evidence, why the selected option is unsuitable, and a next practice step separately. When an error's cause is unknown, use “You may have missed…” rather than diagnosing a psychological or linguistic deficit from one item.
 
@@ -294,11 +294,11 @@ Do not depend on online TTS or assume that device speech services work offline w
 
 | Situation | Playback behaviour |
 |---|---|
-| Learning | Pause, segment replay, progressive transcript access, and speed adjustment are allowed; record assistance |
-| Generated Test | Ordinary replay/seeking remain; no transcript/dictionary/hints/AI or early feedback |
-| Retained strict independent check | Preserve its saved playback/pause/seeking conditions |
-| Playback failure | Do not mark an answer wrong; offer repair or exit/make-up options |
-| Phone call, screen lock, headphone change | Save position and interruption reason; record extra playback on recovery according to the item type |
+| Learning | Play, pause, replay and seek with the native slider. Count playback requests and full-recording coverage. The learning policy also permits dedicated speed and segment controls and progressive transcript access as future, recorded assistance |
+| Generated Test | Use ordinary playback and seeking. Keep transcripts, dictionary lookup, hints, AI handoff and early feedback unavailable |
+| Retained strict independent check | Preserve the saved playback conditions. Record playback requests and require full-recording coverage before final submission. Show elapsed time with a read-only progress indicator |
+| Playback failure | Offer retry, source-pack repair when available and a route to Library. A technical failure does not produce an incorrect answer |
+| Phone call, screen lock, headphone change | Recover saved drafts and recorded playback conditions. Saving an exact playhead and a device interruption reason is a recovery design goal |
 | Missing offline audio | Block that listening testlet before starting; do not deduct marks after playback fails |
 
 File presence and successful decoding are separate checks. Verify affected playback and codec behaviour in the relevant browsers. Consult the recorded device acceptance for its actual scope. Start with a tested, widely supported compressed format; do not rely on uncertain codec support to save a small amount of bandwidth.
@@ -625,7 +625,7 @@ The [interface specification](Interface_Design.md) owns page layouts, colours, t
 
 ### 9.2 Navigation and Routes
 
-Primary navigation is **Today / Library / Settings**. Today owns Reading, Listening, Combined training and any imported community task list. Each module opens shared `TaskDetail` with Practice/Test actions. History sits at Reading top right and opens the actual dedicated record view at `/progress`; Today remains selected. No inline records, standalone Tasks/Test page or extra Library jump beside practice.
+Primary navigation is **Today / Library / Settings**. Mark the active destination with the rounded background fill defined in the [navigation specification](Interface_Design.md#e-navigation). Today owns Reading, Listening, Combined training and any imported community task list. Each module opens shared `TaskDetail` with Practice/Test actions. History sits at the right end of the Practice heading and opens the actual dedicated record view at `/progress`; Today remains selected. No inline records, standalone Tasks/Test page or extra Library jump beside practice.
 
 ```text
 /                       First-visit introduction or returning learner's Today
@@ -658,8 +658,8 @@ Use clean-path routing and a narrow HTML fallback for known routes. `/tasks`, `/
 | Learning | Teaching/examples, materials, questions, three hint layers, feedback after saving, application in a new context | Questions without teaching, or success shown before records are lost in the background |
 | Check | Fixed conditions, saved status, review after completion | Marking missing-audio attempts wrong or bypassing rules through dictionary shortcuts |
 | History | Compact saved-session/response rows, support conditions, dates, deletion and recovery | Inline Today records, aggregate statistics, a goal matrix, second growth fern or unvalidated proficiency labels |
-| Library | Reference links, lookup history, content states, estimated capacity, installed resources and community import | Guaranteed device storage, unimplemented Notes tabs or a second backup flow |
-| Dictionary | Local definitions, genuinely available IPA/audio, user-triggered Cambridge link | Scraping, embedding, or an API falsely described as licensed by Cambridge |
+| Library | Reference links, lookup history, package sizes and download progress, installed resources and community import | Guaranteed device storage, unimplemented Notes tabs or a second backup flow |
+| Dictionary | Offline definitions and examples, WordNet sense bookmarks, and explicit external dictionary links with Cambridge as the default | Scraping, embedding, or an API falsely described as licensed by Cambridge |
 | Sync | Separate local/remote states, dedicated-repository guidance, explicit failures | Automatically expanded repository-creation permissions or “no server-side data” claims |
 | AI sharing | Separate local handoff and MCP upload, explicit data and client scope | Built-in chat, answer export during unfinished checks, or unscoped “Make available” actions |
 
@@ -677,9 +677,9 @@ Generation uses the bounded local parser, installed WordNet POS/inflection evide
 
 ### 9.4 Growth Fern and Progress
 
-Use the selected ostrich-fern fiddlehead and pinnate-frond imagery: a shared SVG skeleton, six stable forms, and left/right sides representing reading/listening records. Construction parameters are abstract design specifications, not botanical measurements or learning curves.
+Use the ostrich-fern fiddlehead and pinnate-frond illustration. Today uses one continuous SVG skeleton, with reading activity unfolding the left side and listening activity unfolding the right.
 
-**Course illustrations** may pair the six forms with A1–C2 target descriptions. **Personal pages** use saved activity under Section 6.8; six plant stages must not be equated with six CEFR levels. A high self-reported level must not produce a mature plant, and not signing in or breaking a streak must not cause wilting.
+**Course illustrations** may pair six illustrative forms with A1–C2 target descriptions. **Personal pages** derive the drawing from retained activity under Section 6.8. Self-report, sign-in and streaks have no effect on its shape.
 
 The introduction's Today preview and Today use centred compositions. Control the plant's size on Today so the main task remains readily actionable. Do not add plant watermarks to Learning, Check, or Settings. Preserve the accepted continuous fern/resting motion and clear static reduced-motion state; do not add a plant simulation engine or a large animation dependency.
 
@@ -892,7 +892,7 @@ After the browser is terminated by the system, reopen at the last successfully s
 
 Browsers may clear data according to origin, capacity, user actions, and storage policies. Persistence requests are not guaranteed to be granted.[9]
 
-Provide capacity estimates using `navigator.storage.estimate()` and request `persist()`. Handle `QuotaExceededError`. Clean up unused, redownloadable public media before learning records; never delete those records automatically. Recommend backups in private browsing or when persistence is unavailable.
+Installer code requests persistent storage with `persist()` where supported and reports `QuotaExceededError`. An origin-capacity display based on `navigator.storage.estimate()` remains a design requirement. Library currently shows package and transfer sizes. Clean up unused, redownloadable public media before learning records; never delete those records automatically. Recommend backups in private browsing or when persistence is unavailable.
 
 Backups are ordinary ZIP files containing structured records, necessary private attachments, and an integrity manifest. Exclude large redownloadable official audio by default, and exclude GitHub cookies, tokens, and MCP credentials.
 
@@ -1095,7 +1095,7 @@ Users open, paste, or upload the content themselves in ChatGPT/Claude web or app
 
 ### 14.2 Context Format
 
-The default context contains only:
+The following fields define the intended limits for a shared context. The local preview currently starts with goal, material, task, response and permitted feedback selected. The learner can deselect any of them. Choosing a recipient and confirming the resulting preview are separate, mandatory steps for a remote upload.
 
 ```text
 Product: Lingfern
@@ -1120,7 +1120,7 @@ Do not build an extension that scrapes other websites. Third-party extensions' c
 
 ### 14.4 External Feedback Import
 
-Users may paste plain-text feedback or import constrained JSON. Plain text initially becomes a note; structured content is a draft requiring review before saving.
+Users may paste plain-text feedback or import constrained JSON. Both forms first open a local preview. The learner chooses Save note to attach the reviewed text to the original attempt.
 
 Structured feedback supports only explanations, evidence referencing the current context, suggested review goals, and optional practice drafts. Reject scripts, arbitrary HTML, automatic external downloads, original-response edits, formal-score changes, or marking questions calibrated.
 
@@ -1820,7 +1820,7 @@ Continue React, TypeScript, Vite, Vitest, Playwright, and other foundations unde
 
 ### 21.2 Dictionary Bookmarks
 
-Save or remove each dictionary meaning by stable sense ID. Keep operations transactional. Sync sends the ID and saved state, while backups retain the term, definition and saved time. Preserve retired event shapes only where existing batch hashes require them (Section 13). The [saved-items interface](Interface_Design.md#8-library) defines the star and visible removal state. Goal-level recommendations use the evidence in Section 6.
+Save or remove individual Open English WordNet meanings by stable sense ID on the Dictionary page. Reading lookup shows definitions in place, and Saved words also supports removing or restoring a bookmark. Keep operations transactional. Sync sends the ID and saved state, while backups retain the term, definition and saved time. Preserve retired event shapes only where existing batch hashes require them (Section 13). The [saved-items interface](Interface_Design.md#8-library) defines the star and visible removal state. Goal-level recommendations use the evidence in Section 6.
 
 ### 21.3 Dexie: Local Transactions and Recoverable Data
 

@@ -11,19 +11,19 @@ import { jsonRequest } from '../data/syncClient';
 const labels = messages('sharingManagement');
 export function SharingManagement({ locale, accountId }: { locale: Locale; accountId: number }) {
   const t = labels[locale], id = useId();
-  const [open, setOpen] = useState(false), [toast, setToast] = useState('');
+  const [open, setOpen] = useState(false), [revokedTitle, setRevokedTitle] = useState<string>();
   const root = useRef<HTMLDetailsElement>(null), disclosure = useRef<HTMLElement>(null);
   const focusIndex = useRef<number | undefined>(undefined);
   const [data, setData] = useState<{ connections: z.infer<typeof sharingConnectionsSchema>['connections']; shares: z.infer<typeof sharingSummariesSchema>['shares'] }>();
-  const [busy, setBusy] = useState(false), [message, setMessage] = useState('');
+  const [busy, setBusy] = useState(false), [message, setMessage] = useState<'limited' | 'offline' | 'changed' | 'unavailable' | 'failed'>();
   const operation = useRef<AbortController | undefined>(undefined);
   const cooldown = useRef(0);
   useEffect(() => () => operation.current?.abort(), [accountId]);
   useEffect(() => {
-    if (!toast) return;
-    const timer = setTimeout(() => setToast(''), 3000);
+    if (revokedTitle === undefined) return;
+    const timer = setTimeout(() => setRevokedTitle(undefined), 3000);
     return () => clearTimeout(timer);
-  }, [toast]);
+  }, [revokedTitle]);
   useEffect(() => {
     if (focusIndex.current === undefined) return;
     const buttons = root.current?.querySelectorAll<HTMLButtonElement>('[data-revoke]');
@@ -32,13 +32,13 @@ export function SharingManagement({ locale, accountId }: { locale: Locale; accou
   }, [data]);
   async function run(path?: string, title?: string) {
     if (operation.current) return;
-    if (Date.now() < cooldown.current) { setMessage(t.limited); return; }
-    if (!navigator.onLine) { setMessage(t.offline); return; }
+    if (Date.now() < cooldown.current) { setMessage('limited'); return; }
+    if (!navigator.onLine) { setMessage('offline'); return; }
     if (path && !confirm(`${title}\n\n${t.confirm}`)) return;
     const nextFocus = Array.from(root.current?.querySelectorAll('[data-revoke]') ?? []).indexOf(document.activeElement!);
     const controller = new AbortController(); operation.current = controller;
     const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(30_000)]);
-    setBusy(true); setMessage(''); setToast('');
+    setBusy(true); setMessage(undefined); setRevokedTitle(undefined);
     try {
       const session = sessionSummarySchema.parse(await jsonRequest('/api/session', signal));
       if (session.account?.id !== accountId || !session.csrfToken) throw new Error('SHARING_ACCOUNT_CHANGED');
@@ -50,7 +50,7 @@ export function SharingManagement({ locale, accountId }: { locale: Locale; accou
       signal.throwIfAborted();
       if (path) {
         focusIndex.current = Math.max(0, nextFocus);
-        setToast(messages('sharingManagement', { name: title ?? '' })[locale].done);
+        setRevokedTitle(title ?? '');
       }
       setData({ connections, shares });
     } catch (error) {
@@ -59,7 +59,7 @@ export function SharingManagement({ locale, accountId }: { locale: Locale; accou
       const retryAt = error instanceof Error && error.cause && typeof error.cause === 'object' && 'retryAt' in error.cause ? Number(error.cause.retryAt) : 0;
       if (Number.isFinite(retryAt)) cooldown.current = retryAt;
       setData(undefined);
-      setMessage(code === 'SHARING_ACCOUNT_CHANGED' ? t.changed : code.endsWith('NOT_CONFIGURED') ? t.unavailable : code.endsWith('RATE_LIMITED') ? t.limited : t.failed);
+      setMessage(code === 'SHARING_ACCOUNT_CHANGED' ? 'changed' : code.endsWith('NOT_CONFIGURED') ? 'unavailable' : code.endsWith('RATE_LIMITED') ? 'limited' : 'failed');
     } finally {
       if (operation.current === controller) operation.current = undefined;
       if (!controller.signal.aborted) setBusy(false);
@@ -70,9 +70,9 @@ export function SharingManagement({ locale, accountId }: { locale: Locale; accou
   return <><AnimatedDetails className="sharing-management service-disclosure" ref={root} onExpandedChange={expanded => { setOpen(expanded); if (expanded && !data) void run(); }}><summary ref={disclosure} aria-controls={`${id}-permissions`} aria-expanded={open}>{t.title}</summary>
     {open && <button className="sharing-refresh" type="button" aria-label={t.load} aria-busy={busy} disabled={busy} onClick={() => void run()}><RefreshIcon/></button>}
     <div id={`${id}-permissions`} aria-busy={busy}>
-    {(busy || message) && <p className="muted" role="status">{busy ? t.loading : message}</p>}
+    {(busy || message) && <p className="muted" role="status">{busy ? t.loading : message && t[message]}</p>}
     {data && <><h3>{t.shares}</h3>{!data.shares.length && <p className="sharing-empty">{t.empty}</p>}{data.shares.map(share => <article key={share.id}><div><h4>{share.title}</h4><p>{granted(share.createdAt)}<br/>{data.connections.find(client => client.id === share.connectionId)?.name}<br/>{t.profile}: {share.profileId}<br/>{t.expires}: {date(share.expiresAt)}</p></div><button className="button service-danger" data-revoke type="button" disabled={busy} aria-label={`${t.revokeShare}: ${share.title}`} onClick={() => void run(`/api/ai/shares/${share.id}`, share.title)}>{t.revoke}</button></article>)}
     <h3>{t.clients}</h3>{!data.connections.length && <p className="sharing-empty">{t.empty}</p>}{data.connections.map(client => <article key={client.id}><div><h4>{client.name}</h4><p>{granted(client.createdAt)}<br/>{[client.contextsRead ? t.context : '', client.materialsRead ? t.material : ''].filter(Boolean).join(' · ')}<br/>{t.expires}: {date(client.expiresAt)}</p></div><button className="button service-danger" data-revoke type="button" disabled={busy} aria-label={`${t.revokeClient}: ${client.name}`} onClick={() => void run(`/api/ai/connections/${client.id}`, client.name)}>{t.revoke}</button></article>)}</>}
     </div>
-  </AnimatedDetails><div className="service-toast" role="status" aria-live="polite" aria-atomic="true">{toast}</div></>;
+  </AnimatedDetails><div className="service-toast" role="status" aria-live="polite" aria-atomic="true">{revokedTitle !== undefined && messages('sharingManagement', { name: revokedTitle })[locale].done}</div></>;
 }

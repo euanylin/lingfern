@@ -2,7 +2,7 @@ import { readResourceBytes } from './resourceBytes';
 import { loadRuntimeResources, runtimeResources } from './runtimeResources';
 import { communityPacks } from './db';
 import { communityCacheName, communityPackageReady, installCommunityPack } from './communityInstall';
-import { notifyResourceChange } from './resourceChanges';
+import { removeResources } from './resourceChanges';
 import { mutateResourceCache } from './resourceMutation';
 
 export const sourcePacks = runtimeResources.sources.packs;
@@ -43,17 +43,18 @@ export async function removeSourcePack(ids: string | string[], profileId: string
   await loadRuntimeResources();
   const selected = [...new Set(typeof ids === 'string' ? [ids] : ids)];
   const entries = selected.map(id => { const entry = sourcePacks.find(pack => pack.id === id); if (!entry) throw new Error('UNKNOWN_PACKAGE'); return entry; });
-  try {
-    for (let offset = 0; offset < entries.length; offset += 4) await Promise.all(entries.slice(offset, offset + 4).map(entry => {
-      const name = communityCacheName(entry.sha256);
-      return mutateResourceCache(name, async assertActive => {
-        await communityPacks.delete([profileId, entry.sha256]);
-        // Recheck shared ownership while installations of this hash are excluded.
-        if ((await communityPacks.toCollection().primaryKeys()).some(key => key[1] === entry.sha256)) return;
+  await removeResources(entries, entry => {
+    const name = communityCacheName(entry.sha256);
+    return mutateResourceCache(name, async assertActive => {
+      // Keep the final owner registered until cache removal succeeds so it can retry.
+      const shared = (await communityPacks.toCollection().primaryKeys()).some(([owner, hash]) => owner !== profileId && hash === entry.sha256);
+      if (!shared) {
         assertActive();
         await caches.delete(name);
         if (await caches.has(name)) throw new Error('REMOVE_FAILED');
-      });
-    }));
-  } finally { notifyResourceChange(); }
+      }
+      assertActive();
+      await communityPacks.delete([profileId, entry.sha256]);
+    });
+  });
 }

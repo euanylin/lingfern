@@ -1,6 +1,6 @@
 # Current issues and limits
 
-Updated 2026-11-30. Use the [handoff](DEVELOPMENT_HANDOFF.md) for release state and [implementation status](IMPLEMENTATION_STATUS.md) for the feature and source map.
+Updated 2026-12-01. Use the [handoff](DEVELOPMENT_HANDOFF.md) for release state and [implementation status](IMPLEMENTATION_STATUS.md) for the feature and source map.
 
 <a id="open-observation"></a>
 
@@ -26,6 +26,83 @@ The November 30 audit validated specific repairs across the rule route and four 
 `src/shared/tree-lexicon.ts` is generated from the installed WordNet buckets. Regenerate it with `npm run tree:lexicon` after dictionary changes. [Lexicon regression](tests/tree-lexicon.test.ts)
 
 ## Resolved maintenance issues
+
+### December 1 repository audit
+
+| Reproduction | Repair and regression |
+|---|---|
+| Change the selection while another practice entry is preparing, or start a single activity that shares a lesson ID with a combined session. | An obsolete preview is discarded. Single practice resumes the matching saved snapshot and keeps combined sessions separate. [Practice entry](tests/browser/combined-preparation.spec.ts) |
+| Switch profiles during conflict export or while the installed-package list loads. A long grammar query can also end at the first half of a Unicode surrogate pair. | Late results stay with the original profile. Grammar history accepts the bounded query without a rendering error. [Conflicts](tests/browser/sync-conflicts.spec.ts) · [Library](tests/browser/library-groups.spec.ts) · [Lookup history](tests/browser/lookup-history.spec.ts) |
+| Inspect a completed backup missing a required answer, fail a community-cache readiness check, or interrupt a parallel removal. | Import checks the saved completion evidence. Readiness follows cache verification. Removal waits for in-flight changes before notifying other views and keeps failed cleanup retryable. [Backups](tests/backup-data.test.ts) · [Resources](tests/resource-mutation.test.ts) |
+| Lose the new repository marker during binding, or revalidate a session after the GitHub account has been renamed. | Binding requires the marker to survive the final inspection. Session verification refreshes the account login. The standalone consent page uses all fourteen locale packages. [Binding and login](tests/auth.test.ts) · [Consent](tests/mcp-worker.mjs) |
+| Build a catalogue with inconsistent file totals, or rebuild topic packs with the expansion manifest missing. | Packaging uses the client catalogue schema. Both supplement manifests are required and only previous base archives with matching ownership and bytes can be retired. [Catalogue](tests/runtime-resources.test.mjs) · [Package retirement](tests/topic-packs.test.mjs) |
+| Change an omitted teaching rule or run the original-source suite after changing the short listening windows. | Build and preparation checks share the generation fingerprint inputs. The suite includes the short-window evidence tests. [Generation inputs](scripts/generator-inputs.ts) · [Test selection](scripts/test-suite.mjs) |
+| Offline browser checks matched six grammar entries for a broad query, counted an icon as an onboarding step, or entered a draft in a different question from the one reloaded after skipping. | The checks identify the intended grammar entry, the visible step counter and the same response field across offline reloads. [Library and setup](tests/offline/offline.spec.ts) · [Draft recovery](tests/offline/workspace.spec.ts) |
+
+### December 1 interface workflow review
+
+| Reproduction | Repair and regression |
+|---|---|
+| Finish starting choices by keyboard on a short mobile screen. Today opened partway down the page. Introduction also exposed duplicate page headings. | Today opens at the top with focus on the main content. The next Tab reaches History. Each Introduction card exposes its current caption as the page heading. [Setup](tests/browser/first-run.spec.ts) · [Introduction](tests/browser/onboarding.spec.ts) |
+| Open a slow reference page, or change a preference while the local write fails. Navigation gave no feedback and the settings retry reloaded the previous value. | A delayed route announces loading while the current page stays usable. Back or another destination clears the notice. A failed preference identifies the selected value and retries that write in place. [Navigation](tests/browser/lazy-loading.spec.ts) · [Preferences](tests/browser/settings-ready.spec.ts) |
+| Fail the Library catalogue, saved words or lookup history read, clear a no-results search, or toggle a bookmark by keyboard. | The catalogue search stays visible and disabled on cold load. A failed revalidation suspends download and removal while preserving the selection for retry. Saved words and history distinguish read failures from empty results. Clearing the filter returns focus to search, and bookmark writes keep focus on the star. [Library](tests/browser/library-groups.spec.ts) · [Saved words](tests/browser/memory.spec.ts) · [Lookup history](tests/browser/lookup-history.spec.ts) |
+| Interrupt the listening preview download, seek audio with forced colors, or edit external feedback after previewing it. | The same listening preview can retry its audio check. The seek track and thumb remain visible in system colors. Feedback saves the current preview and preserves an independent text draft when JSON is imported. [Training](tests/browser/training-entry.spec.ts) · [Playback](tests/browser/listening.spec.ts) · [Feedback](tests/browser/handoff.spec.ts) |
+| Open IPA from history and move to audio controls before data arrive. Fail a grammar or IPA reference request, submit an invalid tree filename, or Tab out of the export format menu. | Reference loads preserve the current query, view and focus through retry. Invalid tree names return focus to the named field and its error. Tabbing out closes the format list and preserves the chosen extension. [IPA](tests/browser/ipa-view-switch.spec.ts) · [Grammar](tests/browser/lookup-history.spec.ts) · [Tree dialogs](tests/browser/tree-picker-review.spec.ts) |
+
+### December 1 detailed interface review
+
+| Reproduction | Repair and regression |
+|---|---|
+| At 320px and 200% root text size, long Today actions and Library selection labels widened the page. Raising the text size after expanding a quotation still clipped its last lines. | Headings and actions wrap independently. The full quote text is measured as it changes size. [Today](tests/browser/today-scroll.spec.ts) |
+| In practice settings, filter materials and try to collapse a matching group, or remove the last selected material with the keyboard. | A search remembers which matching groups were closed until the query changes. Removing a selection moves focus to the adjacent selection or the Automatic button. [Practice settings](tests/browser/practice-options.spec.ts) |
+| Move between questions in a short reading or listening window, or use only the keyboard to build and revise a sequence answer. | The active prompt stays below the fixed header. Adding, reordering and removing steps keeps keyboard focus on an available control. [Navigation](tests/browser/practice-navigation.spec.ts) · [Sequencing](tests/browser/a2-table.spec.ts) |
+| Select a word in a short reading viewport with enlarged text. The heading filled the lookup card and the definition and online lookup link were clipped. | When neither side of the selection has enough space, the card uses the visible viewport. Its contents scroll together, and closing from the keyboard returns focus to the passage. [In-passage lookup](tests/browser/dictionary.spec.ts) |
+| Use End on mobile dictionary suggestions, read long grammar links and IPA mode labels at 200%, or open the tree export suffix menu with the pointer and continue with the keyboard. | Suggestions use the space between fixed bars and scroll the active result into view. Text wraps in grammar and IPA controls. The export menu supports arrows, Home, End and Escape from the trigger and from its options. [Dictionary](tests/browser/dictionary.spec.ts) · [Grammar](tests/browser/lookup-history.spec.ts) · [IPA](tests/browser/ipa-view-switch.spec.ts) · [Tree export](tests/browser/tree-picker-review.spec.ts) |
+| Open sharing permissions at 320px, import a backup with a long profile name, or enter an invalid export filename in a short window. Change language while a local error is showing. | The permissions heading and refresh action have separate hit areas. Long names and repository identifiers wrap, backup errors are associated with the input, and local errors follow the active language. [Backups](tests/browser/backup.spec.ts) · [Permissions](src/app/SharingManagement.tsx) |
+| Hover Library while Settings is active in the top or bottom navigation. Both links showed a short bar and the hovered bar oscillated horizontally. | Removed the generated bar, its keyframes and the narrow and reduced-motion overrides. Current links retain a filled background. Keyboard focus uses a visible outline and overrides the ordinary text-link underline. [Navigation](tests/browser/nav-display.spec.ts) |
+| Enable system forced colors and inspect a checked setup choice, the site symbol, the active navigation link or keyboard focus. | Setup uses native selection marks. The symbol uses system text color. The selected link uses a system-colored fill and focused controls have an outline. [High-contrast controls](tests/browser/button-feedback.spec.ts) |
+
+### December 1 interface consistency
+
+| Reproduction | Repair and regression |
+|---|---|
+| At 320px with 200% text, German navigation labels crossed their links and starting choices widened the page. A tall language menu could sit behind the fixed header. | Labels wrap inside their targets, fixed actions reserve the measured navigation height, and pickers use the visible space between the bars. Setup shows each question once. [Navigation](tests/browser/nav-display.spec.ts) · [Pickers](tests/browser/picker.spec.ts) · [Setup](tests/browser/first-run.spec.ts) |
+| Tab into an Introduction preview and wait, or use the keyboard to switch cards. | Rotation pauses while using the keyboard. Switching from a preview moves focus to the visible navigation on the new card. [Introduction](tests/browser/onboarding.spec.ts) |
+| Compare Practice and Test in a preview, review a submitted choice, or leave an Arabic learning session. | Both mode buttons have equal emphasis, submitted choices use the same correct/incorrect text, symbols and colors as the review, and the return arrow follows the interface language. [Training modes](tests/browser/training-entry.spec.ts) · [Arabic navigation](tests/browser/arabic-layout.spec.ts) |
+| Search for an English completion in Arabic, open bookmarks in Chinese, or use the detailed IPA tables. | Prefixes and endings read left to right. The bookmark, related usage links and detailed IPA table controls have at least 44px targets. [Dictionary](tests/browser/dictionary.spec.ts) · [IPA tables](tests/browser/ipa-tables.spec.ts) |
+| Select a Library download with an update waiting, or navigate backup actions with system colors enabled. | The update notice clears the measured download bar, and the backup controls retain a keyboard focus outline in forced colors. [Library actions](tests/browser/library-groups.spec.ts) · [Keyboard feedback](tests/browser/button-feedback.spec.ts) |
+
+### December 1 interaction code review
+
+| Reproduction | Repair and regression |
+|---|---|
+| Clear a node label, type a replacement, then undo | The input now restores the selected node’s committed label. Normalization-only edits preserve generated status and undo history. [Keyboard editing](tests/browser/tree-node-menu.spec.ts) |
+| Drag from the backup filename field into the backdrop, or switch profiles in another tab after a ZIP error | Backdrop dismissal requires a press and release outside the dialog. Backup status belongs to its profile, including after restoration or deletion. [Dialog input](tests/browser/modal-surfaces.spec.ts) · [Backup status](tests/browser/backup.spec.ts) |
+| Change profiles or leave starting choices while its selected language is loading | A late language load cannot replace the next profile’s language or a newer choice in Settings. [Starting choices](tests/browser/first-run.spec.ts) |
+| Cancel a batch while its next ZIP is still being read | The import worker owns both reading and inspection. Cancelling terminates that worker so the file picker is immediately available and earlier installations remain usable. [Interrupted import](tests/library-import-browser.mjs) |
+| Change the same dictionary bookmark in two tabs, or change IPA views before the detailed audio catalogue loads | Bookmark buttons reflect the latest stored selection. Switching charts stops any playback that would lose its control. [Bookmark race](tests/browser/dictionary.spec.ts) · [IPA controls](tests/browser/ipa-tables.spec.ts) |
+
+### December 1 site interactions
+
+| Workflow | Observed behavior and regression |
+|---|---|
+| Starting choices | Editing a completed setup could send the next home visit back through onboarding. Changes now preserve completion. Refresh resumes the current profile’s edit, and opening the editor again starts at the first step. [First-run regression](tests/browser/first-run.spec.ts) |
+| Answering and history | An overlong gap answer counted towards progress even though submission rejected it. The navigator and submission now share the same check. Open-response-only results omit the empty score, and active test history distinguishes an untouched or cleared draft from saved input. Cancelling a single-record deletion clears the optional exposure deletion on the next confirmation. [Practice progress](tests/practiceCard.test.ts) · [Open responses](tests/browser/subjective-practice.spec.ts) · [History](tests/browser/progress-records.spec.ts) · [Deletion](tests/browser/deletion.spec.ts) |
+| Library | Filtered resource groups can be collapsed and clearing the search restores their earlier state. Related usage links focus their destination, dictionary stars track bookmarks changed in another tab, and switching IPA views stops audio whose control disappears. [Resource groups](tests/browser/library-groups.spec.ts) · [Usage links](tests/browser/lookup-history.spec.ts) · [Bookmarks](tests/browser/dictionary.spec.ts) · [IPA playback](tests/browser/ipa-tables.spec.ts) |
+| Import and backup | A partially installed batch could report that nothing had changed. Failures identify the affected file. Cancelling during the final write counts a package when it is ready for the current profile, and the download list clears completed selections. Backup previews can be cancelled before creating a profile, with focus returned to file selection. [ZIP batches](tests/library-import-browser.mjs) · [Cancellation timing](tests/resource-cancellation.test.ts) · [Backup](tests/browser/backup.spec.ts) |
+| Navigation and dialogs | Activating navigation with a keyboard left focus in the fixed navigation bar. Focus now enters the new main content. Tapping the empty padding inside a dialog used to dismiss it. Only a tap outside its bounds dismisses it through the backdrop. [Keyboard navigation](tests/browser/routes.spec.ts) · [Touch dismissal](tests/browser/modal-surfaces.spec.ts) |
+
+### December 1 syntax-tree editing
+
+| Workflow | Repair and regression |
+|---|---|
+| Switching type | A different selection could reapply old bracket text and silently leave the original tree type selected. A submitted manual constituency tree now projects its current edits, and a new input takes priority. Fixed-type notation reports an incompatible choice without changing the board or history. Empty-source manual boards and older drafts restore the actual tree type. [Picker regression](tests/browser/tree-picker-review.spec.ts) · [Draft recovery](tests/browser/tree-autosave.spec.ts) |
+| Dependency word order | Dragging siblings reordered the parent’s child list while the words stayed in place on screen. Drag and Add sibling now update sentence order for the canvas and copied table while retaining each word’s head and relation. [Order regression](tests/tree.test.ts) · [Mouse and touch](tests/browser/tree-movement-mode.spec.ts) |
+| Cancelling a rename | Escape restored the label but lost the generated-reference notice. Cancelling now restores the original diagram, edit history and focus. [Keyboard regression](tests/browser/tree-node-menu.spec.ts) |
+
+### December 1 syntax-tree touch drag
+
+**TREE-TOUCH-DRAG** — Chrome at 390 px reproduced a dropped sibling leaving the original order in ordinary editing. Touch now uses the node pointer-drag path for reordering and reparenting as well as indexed Movement. Starting on a movable node gives the drag priority. Starting on the canvas background preserves panning and page scroll chaining. Browser checks cover both edits, cancellation, long press, pinch, mouse and keyboard. Physical handsets remain untested. [Drag regression](tests/browser/tree-movement-mode.spec.ts) · [Gesture regression](tests/browser/tree-gestures.spec.ts) · [Long-press regression](tests/browser/tree-node-menu.spec.ts)
 
 ### November 30 repository audit
 

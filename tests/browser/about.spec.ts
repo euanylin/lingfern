@@ -23,7 +23,7 @@ test('every display language opens the same English About page with local artwor
     await expect(page.locator('.about-page')).toHaveAttribute('dir', 'ltr');
     expect(await page.locator('.about-page').evaluate(el => getComputedStyle(el).direction)).toBe('ltr');
     await expect(page.locator('.about-back')).toHaveText('←');
-    await expect(page.locator('.about-back')).toHaveAccessibleName('Settings');
+    await expect(page.locator('.about-back')).toHaveAccessibleName(languagePacks[locale].app.settings);
     await expect(page.getByRole('link', { name: 'Lingfern on GitHub', exact: true })).toHaveAttribute('href', 'https://github.com/euanylin/lingfern');
     const text = await page.locator('.about-page').innerText();
     englishText ??= text;
@@ -117,7 +117,8 @@ for (const locale of ['zh-Hans', 'en', 'ar'] as const) test(`${locale} keeps Abo
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     const back = page.locator('.about-back');
     await expect(back).toHaveText('←');
-    await expect(back).toHaveAccessibleName('Settings');
+    await expect(back).toHaveAccessibleName(languagePacks[locale].app.settings);
+    await expect(back.locator('span')).toHaveCSS('transform', locale === 'ar' ? 'matrix(-1, 0, 0, 1, 0, 0)' : 'none');
     await expect(back).toHaveCSS('text-decoration-line', 'none');
     const bounds = await back.boundingBox();
     expect(bounds!.height).toBeGreaterThanOrEqual(44);

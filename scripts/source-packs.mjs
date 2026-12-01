@@ -2,20 +2,24 @@ import {createHash} from 'node:crypto';
 import {unzipSync} from 'fflate';
 import {createServer} from 'vite';
 import {readFile,writeFile,mkdir,readdir,unlink} from 'node:fs/promises';
-import {createTopicPacks,coverageKeys,excludeHeldAudio,excludeUnavailableAudio,inferSourceTopic,sha} from './topic-packs.mjs';
+import {createTopicPacks,obsoleteTopicFiles,coverageKeys,excludeHeldAudio,excludeUnavailableAudio,inferSourceTopic,sha} from './topic-packs.mjs';
 import {readSourceReview,reviewedExcerpt,reviewedAudioHolds} from './corpus-review.mjs';
 import {excludeUnavailableReading} from './reading-availability.mjs';
 import {cloudListeningInputs} from './cloud-listening.mjs';
 import {recoveredListeningInputs,recoveredListeningBatchInputs,recoveredListeningContinuationInputs} from './recovered-listening.mjs';
 import {continuedListeningInputs} from './continued-listening.mjs';
 import {appendShortListening} from './short-listening.mjs';
+const [teachingPacks,topicExpansionPacks]=await Promise.all(['teaching-source-packs','topic-expansion-source-packs'].map(async name=>{
+ const manifest=JSON.parse(await readFile('content/corpus/'+name+'.json','utf8'));
+ if(manifest.version!==1||!Array.isArray(manifest.packs))throw Error('SUPPLEMENTAL_SOURCE_CATALOGUE: '+name);
+ return manifest;
+}));
 const server=await createServer({configFile:false,cacheDir:'node_modules/.vite-source-packs',optimizeDeps:{noDiscovery:true,include:[]},server:{middlewareMode:true,hmr:false,ws:false},appType:'custom'});
 const {inspectCommunityPack}=await server.ssrLoadModule('/src/data/communityPack.ts');
 const {spokenCorpusLesson}=await server.ssrLoadModule('/src/core/spokenCorpus.ts');
 const {gutenbergTerms}=await server.ssrLoadModule('/src/shared/sourceLicence.ts');
-const {corpusSchema}=await server.ssrLoadModule('/src/core/corpus.ts');
-const {corpusLesson}=await server.ssrLoadModule('/src/core/corpus.ts');
 const readingRules=await server.ssrLoadModule('/src/core/corpus.ts');
+const {corpusSchema,corpusLesson}=readingRules;
 const {spokenCondition}=await server.ssrLoadModule('/src/core/spokenCondition.ts');
 const {spokenAttributionPairs}=await server.ssrLoadModule('/src/core/spokenAttribution.ts');
 const rows=[], catalogue=[], topicInputs=[], excludedHeldAudio=[], preparedListeningIdentities=[], preparedPublicFiles=[], excludedUnavailableReading=[];
@@ -134,7 +138,7 @@ for(const name of publicCorpusNames) {
 }
 const readingExclusionJournal=excludedUnavailableReading.length?{scope:'Exact current-rule reading preparation exclusions only; raw source, originalText, daily quotes, earlier journals and saved learning retained.',excluded:excludedUnavailableReading}:JSON.parse(await readFile('private/corpus/unavailable-reading-exclusions.json','utf8').catch(error=>{if(error.code==='ENOENT')return '{"excluded":[]}';throw error;}));
 if(!process.argv.includes('--check')&&excludedUnavailableReading.length)await writeFile('private/corpus/unavailable-reading-exclusions.json',JSON.stringify(readingExclusionJournal,null,2)+'\n');
-// Add three bounded windows from existing works, without claiming new recordings.
+// Add only reviewed windows from the original recordings.
 const shortListening=appendShortListening(topicInputs);
 for(const entry of topicInputs.filter(e=>e.skill==='listening')){
  const clips=entry.record.clips.filter(c=>shortListening.accepted.some(r=>r.id===c.id&&r.rootId===entry.record.rootId));
@@ -199,14 +203,8 @@ for(const pack of themed) {
  catalogue.push({...pack.entry,minWords:pack.entry.skill==='reading'?minimum:null,minSeconds:pack.entry.skill==='listening'?minimum:null});
 }
 if(JSON.stringify(coverageKeys(topicInputs))!==JSON.stringify(packedIdentities.sort()))throw Error('TOPIC_SERIALIZED_EXCERPT_COVERAGE');
-if(!process.argv.includes('--check'))await writeFile('private/corpus/theme-pack-coverage.json',JSON.stringify({verifiedAt:new Date().toISOString(),kind:'Exact source/excerpt/hash conservation; not rights/audio/level approval',inputEqualsSerializedOutput:true,identities:packedIdentities,excludedHeldAudio,packs:catalogue.map(pack=>({id:pack.id,sha256:pack.sha256,path:pack.path}))},null,2)+'\n');
+const basePacks=catalogue.map(({id,sha256,path})=>({id,sha256,path}));
 // Preserve exact independently prepared teaching windows during regeneration.
-const teachingPacks=JSON.parse(await readFile('content/corpus/teaching-source-packs.json','utf8'));
-const topicExpansionPacks=JSON.parse(await readFile('content/corpus/topic-expansion-source-packs.json','utf8').catch(error=>{
- if(error.code==='ENOENT')return '{"version":1,"packs":[]}';
- throw error;
-}));
-for(const supplement of [teachingPacks,topicExpansionPacks])if(supplement.version!==1||!Array.isArray(supplement.packs))throw Error('SUPPLEMENTAL_SOURCE_CATALOGUE');
 for(const entry of [...teachingPacks.packs,...topicExpansionPacks.packs]){
  if(!/^(?:reading|listening)-[a-z-]+-[a-f0-9]{12}$/.test(entry.id)||!['reading','listening'].includes(entry.skill)||entry.path!=='/source-packs/'+entry.id+'.zip'||catalogue.some(pack=>pack.id===entry.id))throw Error('TEACHING_SOURCE_PATH');
  const bytes=new Uint8Array(await readFile('public'+entry.path)),pack=await inspectCommunityPack(bytes),bank=entry.skill==='reading'?pack.corpus:pack.spoken;
@@ -215,6 +213,11 @@ for(const entry of [...teachingPacks.packs,...topicExpansionPacks.packs]){
 }
 // Replace generated outputs only; manage recovery through the backup chain.
 const obsoleteThemes=previousCatalogue.packs.filter(entry=>/^(?:reading|listening)-[a-z-]+-[a-f0-9]{12}$/.test(entry.id)&&!catalogue.some(current=>current.sha256===entry.sha256));
+const obsoleteFiles=obsoleteThemes.length&&!process.argv.includes('--check')
+ ? await obsoleteTopicFiles('public',obsoleteThemes,JSON.parse(await readFile('private/corpus/theme-pack-coverage.json','utf8')).packs)
+ : [];
+const expectedFiles=new Set([...catalogue.map(entry=>'public'+entry.path),...obsoleteFiles]);
+for(const file of await readdir('public/source-packs'))if(file.endsWith('.zip')&&!expectedFiles.has('public/source-packs/'+file))throw Error('UNLISTED_SOURCE_ASSET: '+file);
 const retainedPath='content/corpus/retained-listening-packs.json';
 const retained=JSON.parse(await readFile(retainedPath,'utf8'));
 for(const entry of obsoleteThemes.filter(entry=>entry.skill==='listening')){
@@ -225,15 +228,10 @@ for(const entry of obsoleteThemes.filter(entry=>entry.skill==='listening')){
 const retainedBytes=JSON.stringify(retained,null,2)+'\n';
 if(process.argv.includes('--check')){if(await readFile(retainedPath,'utf8')!==retainedBytes)throw Error('RETAINED_SITE_PACKS');}
 else await writeFile(retainedPath,retainedBytes);
-if(!process.argv.includes('--check'))for(const entry of obsoleteThemes){
- if(entry.path!=='/source-packs/'+entry.id+'.zip')throw Error('OBSOLETE_TOPIC_PATH');
- const bytes=await readFile('public'+entry.path);
- if(bytes.length!==entry.bytes||sha(bytes)!==entry.sha256)throw Error('OBSOLETE_TOPIC_INTEGRITY');
- await unlink('public'+entry.path);
-}
-for(const file of await readdir('public/source-packs'))if(file.endsWith('.zip')&&!catalogue.some(pack=>pack.path==='/source-packs/'+file))throw Error('UNLISTED_SOURCE_ASSET: '+file);
+for(const file of obsoleteFiles)await unlink(file);
 const manifest=JSON.stringify({version:1,packs:catalogue},null,2)+'\n';
 if(process.argv.includes('--check')) {if(await readFile('content/source-packs.json','utf8')!==manifest)throw Error('SOURCE_CATALOGUE');}
 else { await writeFile('content/source-packs.json',manifest); await writeFile('content/corpus/runtime-audit.json',JSON.stringify({checkedAt:new Date().toISOString(),kind:'automated generation and package integrity; not editorial or audio listening approval',textReview:reviewed.review,teachingSupplement:{sourceOnly:true,manifest:'content/corpus/teaching-source-packs.json',manifestSha256:sha(await readFile('content/corpus/teaching-source-packs.json')),packs:teachingPacks.packs.map(({id,sha256,path})=>({id,sha256,path})),readingContexts:teachingPacks.packs.reduce((n,p)=>n+(p.passages??0),0),continuousRecordings:teachingPacks.packs.reduce((n,p)=>n+(p.clips??0),0),scope:'Separate already-inspected complete source windows; current source/teaching/audio decisions and original holds retained. Integrity and local installation are not CEFR/rights/device/effect approval.'},topicCoverage:{preparedPublicFiles,inputExcerptCount:coverageKeys(topicInputs).length,outputExcerptCount:coverageKeys(themed.flatMap(pack=>pack.inputs)).length,identitySha256:sha(JSON.stringify(coverageKeys(topicInputs))),roots:[...new Set(topicInputs.map(entry=>entry.skill+':'+entry.record.rootId))].length,packs:themed.length,withheldTextRoots:reviewed.review.withheld.length,excludedHeldAudio,unavailableAudio,unavailableReading:{newlyExcluded:excludedUnavailableReading.length,journalRows:readingExclusionJournal.excluded},decisions:topicDecisions},acquired:original.map(source=>({rootId:source.rootId,textSha256:source.textSha256,audioSha256:source.audioSha256,readingPrepared:rows.some(row=>row.skill==='reading'&&row.rootId===source.rootId),listeningPrepared:rows.some(row=>row.skill==='listening'&&row.rootId===source.rootId)})),rows},null,2)+'\n'); }
+if(!process.argv.includes('--check'))await writeFile('private/corpus/theme-pack-coverage.json',JSON.stringify({verifiedAt:new Date().toISOString(),kind:'Exact source/excerpt/hash conservation; not rights/audio/level approval',inputEqualsSerializedOutput:true,identities:packedIdentities,excludedHeldAudio,packs:basePacks},null,2)+'\n');
 console.log(JSON.stringify({topicPackages:catalogue.length,sourceFamilies:[...new Set(catalogue.flatMap(pack=>pack.sourceFamilies))].sort(),preparedPublicFiles,readingSafeRoots:new Set(topicInputs.filter(entry=>entry.skill==='reading').map(entry=>entry.record.rootId)).size,listeningSafeRoots:new Set(topicInputs.filter(entry=>entry.skill==='listening').map(entry=>entry.record.rootId)).size,excludedHeldClips:excludedHeldAudio.length,reading:rows.filter(r=>r.skill==='reading').length,readingUsable:rows.filter(r=>r.skill==='reading'&&r.generates).length,listening:rows.filter(r=>r.skill==='listening').length,listeningUsable:rows.filter(r=>r.skill==='listening'&&r.generates).length,listeningClips:rows.flatMap(row=>row.clips??[]).length,listeningUsableClips:rows.flatMap(row=>row.clips??[]).filter(clip=>clip.generates).length,eligibleBanks:Object.fromEntries([8,12,20,25,35,60,75,91].map(s=>[s,catalogue.filter(e=>e.skill==='listening'&&e.minSeconds!==null&&e.minSeconds<=s).length]))}));
 await server.close();

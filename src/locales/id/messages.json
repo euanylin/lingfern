@@ -52,7 +52,7 @@
     "choose": "Impor ZIP",
     "busy": "Memeriksa dan memasang…",
     "done": "Sumber daya terpasang.",
-    "failed": "Paket tidak valid atau pemasangan gagal; sumber daya lama tetap.",
+    "failed": "Paket tidak valid atau pemasangan gagal.",
     "cancel": "Batal",
     "installed": "Pelajaran terpasang",
     "lessons": "pelajaran",
@@ -233,6 +233,7 @@
     "move": "Pemindahan",
     "chooseTrace": "Pilih jejak di posisi tujuan kembali, lalu batalkan pemindahan.",
     "formRegenerated": "Pohon dibuat ulang dari teks sumber. Gunakan Urungkan untuk memulihkan perubahan Anda.",
+    "formSourceNeeded": "Notasi ini sudah menentukan jenis pohon. Untuk menggunakan jenis lain, masukkan kalimat atau pohon dalam tanda kurung tanpa penanda jenis.",
     "moveIndexFull": "Semua 99 indeks perpindahan sudah digunakan. Lepaskan tautan perpindahan untuk mengosongkan satu indeks.",
     "moveClear": "Lepas pemindahan",
     "undo": "Urungkan",
@@ -338,6 +339,7 @@
       "reference": "Referensi"
     },
     "title": "Konten luring",
+    "catalogueFailed": "Daftar konten luring tidak dapat dimuat.",
     "checking": "Memeriksa berkas lokal…",
     "ready": "Terpasang",
     "start": "Unduh pilihan",
@@ -682,6 +684,7 @@
     "nativeName": "Bahasa Indonesia"
   },
   "app": {
+    "loadingPage": "Memuat halaman…",
     "startListening": "Mulai menyimak",
     "pause": "Jeda",
     "playbackProgress": "Progres pemutaran",

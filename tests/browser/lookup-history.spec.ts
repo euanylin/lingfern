@@ -1,6 +1,59 @@
 import { expect, test } from '@playwright/test';
 import { selectPicker } from './picker';
 
+test('a grammar search link truncates a long query at a Unicode character boundary', async ({ page }) => {
+  const prefix = 'a'.repeat(79);
+  await page.goto('/library/grammar?q=' + encodeURIComponent(prefix + '🌿'));
+  await expect(page.locator('.reference-search textarea')).toHaveValue(prefix);
+  await expect(page.locator('.online-lookup-links a')).toHaveAttribute('href', new RegExp('q=' + prefix + '$'));
+});
+
+test('lookup history recovers from a transient read error without leaving the page', async ({ page }) => {
+  await page.goto('/library');
+  const link = page.locator('.library-history-entry a');
+  await expect(link).toBeVisible();
+  await page.evaluate(async () => {
+    const { recordLookup } = await import('/src/data/lookupHistory.ts' as string);
+    const { db } = await import('/src/data/db.ts' as string);
+    await recordLookup('local-guest', 'dictionary', 'example');
+    const table = db.table('syncEvents'), where = table.where.bind(table);
+    table.where = (index: string) => {
+      const clause = where(index), anyOf = clause.anyOf.bind(clause);
+      clause.anyOf = (keys: string[][]) => {
+        if (keys.some(([, type]) => type === 'lookup')) throw new Error('TRANSIENT_READ_FAILURE');
+        return anyOf(keys);
+      };
+      return clause;
+    };
+    (window as unknown as { restoreHistoryRead: () => void }).restoreHistoryRead = () => { table.where = where; };
+  });
+  await link.click();
+  const history = page.locator('.lookup-history');
+  await expect(history.getByRole('alert')).toBeVisible();
+  await page.evaluate(() => (window as unknown as { restoreHistoryRead: () => void }).restoreHistoryRead());
+  await history.getByRole('button', { name: '重试', exact: true }).press('Enter');
+  await expect(history.locator('.history strong')).toHaveText('example');
+  await expect(history.getByRole('alert')).toHaveCount(0);
+  await expect(history.getByRole('heading', { level: 1 })).toBeFocused();
+});
+
+test('enlarged German grammar headings and lookup links wrap inside the narrow page', async ({ browser, baseURL }) => {
+  const context = await browser.newContext({ baseURL, locale: 'de-DE', viewport: { width: 320, height: 568 }, reducedMotion: 'reduce' });
+  try {
+    const page = await context.newPage();
+    await page.goto('/library/grammar');
+    await expect(page.locator('html')).toHaveAttribute('lang', 'de');
+    await page.evaluate(() => { document.documentElement.style.fontSize = '200%'; });
+    await page.locator('.grammar-results summary').first().waitFor();
+    const items = page.locator('.online-lookup-links a, .grammar-results summary');
+    expect(await items.evaluateAll(elements => elements.every(element => {
+      const box = element.getBoundingClientRect();
+      return box.left >= 0 && box.right <= innerWidth && element.scrollWidth <= element.clientWidth + 1;
+    }))).toBe(true);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+  } finally { await context.close(); }
+});
+
 test('reference history persists per profile and reopens dictionary, usage and IPA destinations', async ({ page }) => {
   await page.goto('/library');
   await page.locator('.library-history-entry a').click();
@@ -83,6 +136,22 @@ test('a failed history write preserves lookup results and reports the save failu
   await expect(page.locator('.dictionary [role=alert]')).toContainText('查询记录未保存');
 });
 
+test('usage entries retry after a temporary failure while preserving the search', async ({ page }) => {
+  let reads = 0;
+  await page.route('**/grammar/entries.json', route => ++reads === 1 ? route.abort() : route.continue());
+  await page.goto('/library/grammar');
+  const search = page.getByRole('textbox');
+  await search.fill('each / every');
+  const error = page.getByRole('alert');
+  await expect(error).toBeVisible();
+  await error.getByRole('button', { name: '重试' }).press('Enter');
+  await expect(page.locator('#grammar-each-every summary')).toBeVisible();
+  await expect(search).toHaveValue('each / every');
+  await expect(search).toBeFocused();
+  await expect(error).toHaveCount(0);
+  expect(reads).toBe(2);
+});
+
 test('native usage expansion records the displayed entry', async ({ page }) => {
   await page.goto('/library/grammar?q=each%20%2F%20every');
   await expect(page.locator('#grammar-each-every')).toHaveAttribute('open', '');
@@ -119,8 +188,13 @@ test('related usage navigation records its destination', async ({ page }) => {
   const entry = page.locator('#grammar-each-every');
   await entry.locator('summary').click();
   const related = entry.locator('.grammar-related').first(), target = (await related.innerText()).trim();
-  await related.click();
+  await related.focus();
+  await related.press('Enter');
   await expect(page.getByRole('textbox')).toHaveValue(target);
+  const destination = page.locator('.grammar-results details').filter({ has: page.getByText(target, { exact: true }).and(page.locator('summary strong')) });
+  await expect(destination).toHaveAttribute('open', '');
+  await expect(destination.locator('summary')).toBeFocused();
+  await expect(destination.locator('.grammar-detail')).toBeVisible();
   await expect.poll(() => page.evaluate(async term => (await (await import('/src/data/lookupHistory.ts' as string)).readLookupHistory('local-guest')).some((row: { kind: string; term: string }) => row.kind === 'grammar' && row.term === term), target)).toBe(true);
 });
 

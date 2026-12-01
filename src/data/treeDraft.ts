@@ -3,9 +3,12 @@ import { db } from './db';
 import { profileIdSchema } from '../shared/repository';
 import { isClearedTree, maxTreeSourceLength, treeDiagramSchema, treeForms } from '../shared/tree-diagram';
 
+const sourceStateSchema = z.enum(['input', 'phrase', 'edited-phrase']);
+export type TreeSourceState = z.infer<typeof sourceStateSchema>;
 const treeDraftSchema = z.object({
   diagram: treeDiagramSchema,
   source: z.string().max(maxTreeSourceLength),
+  sourceState: sourceStateSchema.optional(),
   form: z.enum(treeForms),
   generated: z.boolean(),
 }).strict();

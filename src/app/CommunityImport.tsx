@@ -2,67 +2,86 @@ import { AnimatedDetails } from './AnimatedDetails';
 import { messages } from '../locales';
 import { notifyResourceChange } from '../data/resourceChanges';
 import { liveQuery } from 'dexie';
-import type { ResourcePack } from '../data/resourcePack';
+import type { InspectedPack } from '../data/installImportedPack';
 import { isSourcePack } from '../data/sourcePacks';
 import { useEffect, useRef, useState } from 'react';
 import type { Locale } from '../shared/content';
-import type { CommunityPack } from '../data/communityPack';
 import { communityPacks, type CommunityPackageRecord } from '../data/db';
-import { communityPackageReady, installCommunityPack } from '../data/communityInstall';
+import { communityPackageReady } from '../data/communityInstall';
 
 const labels = messages('communityImport');
+type ImportResult = { status: 'done' | 'failed' | 'unsupported' | 'cancelled'; installed: number; total: number; filename?: string };
+
+async function inspectFile(file: File, signal: AbortSignal) {
+  signal.throwIfAborted();
+  const worker = new Worker(new URL('../data/importPack.worker.ts', import.meta.url), { type: 'module' });
+  let abort!: () => void;
+  try {
+    return await new Promise<InspectedPack>((resolve, reject) => {
+      abort = () => reject(signal.reason);
+      signal.addEventListener('abort', abort, { once: true });
+      worker.onmessage = (event: MessageEvent<InspectedPack | { error: string }>) => {
+        if ('pack' in event.data) resolve(event.data);
+        else reject(new Error(event.data.error ?? 'COMMUNITY_INVALID'));
+      };
+      worker.onerror = () => reject(new Error('COMMUNITY_INVALID'));
+      worker.postMessage(file);
+    });
+  } finally {
+    signal.removeEventListener('abort', abort);
+    worker.terminate();
+  }
+}
 
 export function CommunityImport({ locale, profileId, onInstalled }: { locale: Locale; profileId: string; onInstalled: () => void }) {
   const t = labels[locale];
   const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState('');
+  const [result, setResult] = useState<ImportResult>();
   const [progress, setProgress] = useState('');
   const controller = useRef<AbortController | null>(null);
-  const worker = useRef<Worker | null>(null);
-  useEffect(() => () => { controller.current?.abort(); worker.current?.terminate(); }, [profileId]);
+  useEffect(() => {
+    setBusy(false); setProgress(''); setResult(undefined);
+    return () => {
+      controller.current?.abort(); controller.current = null;
+    };
+  }, [profileId]);
   async function importFiles(selected?: FileList) {
     const files = Array.from(selected ?? []);
-    if (!files.length) return;
-    if (files.length > 100 || files.some(file => file.size > 100 * 1024 * 1024)) { setMessage(t.failed); return; }
+    if (!files.length || controller.current) return;
+    const total = files.length;
+    const oversized = files.find(file => file.size > 100 * 1024 * 1024);
+    if (total > 100 || oversized) { setResult({ status: 'failed', installed: 0, total, filename: oversized?.name }); return; }
     const request = new AbortController(); controller.current = request;
-    setBusy(true); setMessage('');
+    let installed = 0;
+    let status: ImportResult['status'] = 'done';
+    setBusy(true); setResult(undefined);
     try {
-      for (const [index, file] of files.entries()) {
-      setProgress(`${index + 1}/${files.length}`);
-      if (request.signal.aborted) throw new DOMException('Cancelled', 'AbortError');
-      const bytes = new Uint8Array(await file.arrayBuffer());
-      if (request.signal.aborted) throw new DOMException('Cancelled', 'AbortError');
-      const pack = await new Promise<{ kind: 'community'; pack: CommunityPack } | { kind: 'resource'; pack: ResourcePack }>((resolve, reject) => {
-        const instance = new Worker(new URL('../data/importPack.worker.ts', import.meta.url), { type: 'module' });
-        worker.current = instance;
-        const abort = () => { instance.terminate(); reject(new DOMException('Cancelled', 'AbortError')); };
-        request.signal.addEventListener('abort', abort, { once: true });
-        instance.onmessage = (event: MessageEvent<({ kind: 'community'; pack: CommunityPack } | { kind: 'resource'; pack: ResourcePack }) | { error: string }>) => {
-          request.signal.removeEventListener('abort', abort);
-          instance.terminate(); worker.current = null;
-          if ('pack' in event.data) resolve(event.data);
-          else reject(new Error(event.data.error ?? 'COMMUNITY_INVALID'));
-        };
-        instance.onerror = () => { request.signal.removeEventListener('abort', abort); instance.terminate(); worker.current = null; reject(new Error('COMMUNITY_INVALID')); };
-        instance.postMessage(bytes, [bytes.buffer]);
-      });
-      if (pack.kind === 'resource') await (await import('../data/resourcePack')).installResourcePack(pack.pack, request.signal);
-      else await installCommunityPack(pack.pack, profileId, request.signal);
-      notifyResourceChange();
+      for (const file of files) {
+        setProgress(`${installed + 1}/${total}`);
+        const pack = await inspectFile(file, request.signal);
+        const { installImportedPack } = await import('../data/installImportedPack');
+        await installImportedPack(pack, profileId, request.signal);
+        installed++;
+        notifyResourceChange();
       }
-      setMessage(t.done);
-    } catch (error) { setMessage(error instanceof Error && error.message === 'UNSUPPORTED' ? t.unsupported : error instanceof DOMException && error.name === 'AbortError' ? t.cancel : t.failed); }
-    finally {
-      try {
-        onInstalled();
-      } catch { setMessage(t.failed); }
-      setProgress(''); worker.current?.terminate(); worker.current = null; controller.current = null; setBusy(false);
+    } catch (error) {
+      status = request.signal.aborted ? 'cancelled' : error instanceof Error && error.message === 'UNSUPPORTED' ? 'unsupported' : 'failed';
+    } finally {
+      if (controller.current === request) {
+        controller.current = null;
+        setResult({ status, installed, total, filename: status === 'failed' ? files[installed]?.name : undefined });
+        setProgress(''); setBusy(false);
+        if (installed) onInstalled();
+      }
     }
   }
+  const feedback = result?.status === 'cancelled' ? messages('offlineInstall')[locale].cancelled : result && t[result.status];
+  const batchCount = result && result.total > 1
+    ? messages('offlineInstall_libraryLabels', { count: `${result.installed}/${result.total}` })[locale].installed : '';
   return <section className="community-import"><header className="community-import-header"><h2>{t.title}</h2>
     <label className="backup-file-label"><input className="sr-only" type="file" multiple accept=".zip,application/zip" aria-label={t.choose} disabled={busy} onChange={event => { void importFiles(event.target.files ?? undefined); event.target.value = ''; }}/><span className="button backup-file-button">{busy ? t.busy : t.choose}</span></label></header>
     {busy && <><span role="status">{t.busy} {progress}</span><button className="button" type="button" onClick={() => controller.current?.abort()}>{t.cancel}</button></>}
-    {message && <p role="status">{message}</p>}
+    {result && <p role="status">{result.status === 'done' && batchCount ? batchCount : <>{feedback}{result.filename && <> <bdi className="backup-file-name">{result.filename}</bdi></>}{batchCount && <> · {batchCount}</>}</>}</p>}
 
   </section>;
 }

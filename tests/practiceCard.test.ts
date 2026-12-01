@@ -4,7 +4,8 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { corpusLesson, corpusSchema } from '../src/core/corpus';
 import { PracticeCard, practiceCardProgress } from '../src/app/PracticeCard';
-import { questions } from '../src/shared/content';
+import { questions, validateAnswer } from '../src/shared/content';
+import { multiGapListening } from './fixtures/workspace-lessons';
 import type { Attempt, Session } from '../src/data/db';
 
 const lesson = corpusLesson(corpusSchema.parse(JSON.parse(readFileSync('public/corpus/voa.json', 'utf8'))), new Set(), 0)!;
@@ -21,6 +22,19 @@ it('counts saved answers once and ignores position, deleted sessions, foreign pr
 it('combines real peer question totals without confusing the same question IDs across sessions', () => {
   const peer = { ...session, id: 'card-listening', lesson: { ...lesson, skill: 'listening' as const } };
   expect(practiceCardProgress([session, peer], [attempt, { ...attempt, id: 'peer-answer', sessionId: peer.id }])).toMatchObject({ answered: 2, total: 2 * questions(lesson).length });
+});
+
+it('counts a gap draft only when the entry meets the submission rules, regardless of correctness', () => {
+  const lesson = multiGapListening(), question = lesson.materials[0].questions[0];
+  if (!('gaps' in question)) throw new Error('Expected a gap question');
+  for (const [first, count] of [['', 1], ['...', 1], ['two words', 1], ['wrong', 2]] as const) {
+    const answer = [first, question.gaps[1].answer];
+    const workspace = { drafts: { [question.id]: answer }, assistance: {} };
+    expect(() => validateAnswer(question, answer, true)).not.toThrow();
+    if (count < 2) expect(() => validateAnswer(question, answer)).toThrow('INVALID_ANSWER');
+    else expect(() => validateAnswer(question, answer)).not.toThrow();
+    expect(practiceCardProgress([{ ...session, lesson, workspace }], []).answered).toBe(count);
+  }
 });
 
 it('shows one progress bar and tag only for saved answers, with topic before the main action', () => {

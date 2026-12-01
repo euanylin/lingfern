@@ -6,6 +6,8 @@
 
 Use named placeholders such as `{count}`. Values are inserted literally. Preserve source text, learner input, names, URLs, copyright and licence names. Format dates with the browser's `Intl` implementation.
 
+The standalone OAuth consent page reads its own `consent.json` from each language package. The Worker selects the language from the request's `Accept-Language` header and applies the matching text direction to both sign-in and approval.
+
 Settings and First Run share native language names. An explicit saved choice takes precedence over browser preferences. Sync and profile ZIP validation accept the same fourteen codes. Load UI and teaching resources before applying a changed locale. On load failure, keep the existing selection and release the busy state.
 
 ## Teaching and usage

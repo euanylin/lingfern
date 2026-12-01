@@ -5,7 +5,6 @@ export const aboutCopy = {
   "projectText": "Original text: CC BY 4.0",
   "projectNotice": "Project attribution",
   "brandTerms": "Name and artwork have separate terms",
-  "settings": "Settings",
   "openSource": "Open-source projects",
   "syntaxProjects": "Syntax tree editor and parsers",
   "sourceNotice": "Source and licence notes",

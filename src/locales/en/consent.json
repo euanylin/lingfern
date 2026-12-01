@@ -1,0 +1,15 @@
+{
+  "title": "Authorize an assistant",
+  "allow": "Allow",
+  "deny": "Deny",
+  "client": "Client",
+  "destination": "Return address",
+  "identity": "Account",
+  "warning": "The client supplies its own name. Continue only if you started this connection.",
+  "contexts": "Read contexts you explicitly share with this client",
+  "materials": "Search public learning materials",
+  "refresh": "Keep connected (up to 30 days)",
+  "local": "Authorization returns to an app on this computer.",
+  "limitation": "Revocation stops later reads. The assistant may retain copies it has already received.",
+  "login": "Sign in with GitHub to continue"
+}

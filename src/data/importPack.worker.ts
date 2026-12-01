@@ -1,14 +1,15 @@
 import { inspectResourcePack } from './resourcePack';
 import { inspectCommunityPack } from './communityPack';
 
-self.onmessage = async (event: MessageEvent<Uint8Array>) => {
+self.onmessage = async (event: MessageEvent<File>) => {
   try {
+    const bytes = new Uint8Array(await event.data.arrayBuffer());
     // Fall back only during inspection; never retry installation as another format.
     let resource;
-    try { resource = await inspectResourcePack(event.data); } catch { /* Validate alternative formats independently. */ }
+    try { resource = await inspectResourcePack(bytes); } catch { /* Validate alternative formats independently. */ }
     if (resource) self.postMessage({ kind: 'resource', pack: resource }, { transfer: Object.values(resource.files).map(file => file.buffer) });
     else {
-      const pack = await inspectCommunityPack(event.data);
+      const pack = await inspectCommunityPack(bytes);
       self.postMessage({ kind: 'community', pack }, { transfer: Object.values(pack.media).map(file => file.buffer) });
     }
   } catch (error) {

@@ -1,8 +1,8 @@
 import { appearanceMode, applyAppearance, paletteId, paletteIds, paletteOrder } from '../shared/palettes';
 import { pageRoute } from '../shared/pageRoutes';
 import { acceptPageHistory, initializePageHistory, pushPageHistory, replacePageHistory } from './pageHistory';
-import { closeModal, showModal } from './modal';
-import { Component, lazy, startTransition, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type ComponentType, type ComponentProps } from 'react';
+import { closeModal, isBackdropClick, showModal } from './modal';
+import { Component, lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState, useTransition, type ReactNode, type ComponentType, type ComponentProps } from 'react';
 import { createPortal } from 'react-dom';
 import { liveQuery } from 'dexie';
 import { registerSW } from 'virtual:pwa-register';
@@ -41,7 +41,7 @@ import { PracticeCard, practiceCardProgress } from './PracticeCard';
 import { PracticeOptions } from './PracticeOptions';
 import { scrollbarVisibility } from './scrollbarVisibility';
 import { activateWaitingUpdate, checkServiceWorkerUpdate } from './serviceWorkerUpdate';
-import { SettingsPicker } from './SettingsPicker';
+import { PreferencePicker } from './SettingsPicker';
 import { TaskCatalogue } from './TaskCatalogue';
 import { TaskDetail } from './TaskDetail';
 import { touchFeedback } from './touchFeedback';
@@ -115,6 +115,7 @@ function welcomeSeen() {
 export function App({ initialPage, initialInterface }: { initialPage?: PublicPageState; initialInterface?: InitialInterface }) {
   useEffect(touchFeedback, []);
   const [path, setPath] = useState(() => initialPage?.path ?? route());
+  const [navigating, startNavigation] = useTransition();
   const githubSession = useGithubSession(path === '/settings');
   const currentPath = useRef(path); currentPath.current = path;
   const learning = useRef<LearningHandle>(null), leaving = useRef(false);
@@ -137,6 +138,9 @@ export function App({ initialPage, initialInterface }: { initialPage?: PublicPag
   const [preferences, setPreferences] = useState<Preferences>();
   const [activeProfile, setActiveProfile] = useState('local-guest');
   const currentProfile = useRef(activeProfile); currentProfile.current = activeProfile;
+  useLayoutEffect(() => {
+    if (path === '/start') return () => { localeRequest.current++; };
+  }, [path, activeProfile]);
   const [logicalProfile, setLogicalProfile] = useState('local-guest');
   const [online, setOnline] = useState(() => initialPage ? true : navigator.onLine);
   const [error, setError] = useState('');
@@ -160,8 +164,15 @@ export function App({ initialPage, initialInterface }: { initialPage?: PublicPag
     updatePageMetadata(path, pageSearch, locale);
     document.body.classList.toggle('not-found', missing);
   }, [path, pageSearch, locale, missing]);
-  const resetNavigationScroll = useRef(false);
-  useLayoutEffect(() => { if (resetNavigationScroll.current) { resetNavigationScroll.current = false; document.getElementById('main')?.setAttribute('data-navigated', ''); scrollTo(0, 0); } }, [path, pageSearch]);
+  const linkNavigation = useRef<'keyboard' | 'pointer' | undefined>(undefined);
+  useLayoutEffect(() => {
+    if (!linkNavigation.current) return;
+    const main = document.getElementById('main');
+    main?.setAttribute('data-navigated', '');
+    if (linkNavigation.current === 'keyboard') main?.focus({ preventScroll: true });
+    linkNavigation.current = undefined;
+    scrollTo(0, 0);
+  }, [path, pageSearch]);
   useEffect(() => {
     if (!ready || path !== '/settings' || location.hash !== '#mcp') return;
     const locate = () => { const target = document.getElementById('mcp'); target?.scrollIntoView(); return !!target; };
@@ -241,6 +252,7 @@ export function App({ initialPage, initialInterface }: { initialPage?: PublicPag
       setLocalCorpus(available.some(pack => !!pack.corpus?.records.length));
       setLocalSpoken(available.some(pack => !!pack.spoken?.records.length));
       setTimingRows(effective.timingRows); setSummaries(effective.summaries); setUnavailableSummaries(effective.unavailable); setSummaryConflicts(effective.conflicting.size);
+      if (currentProfile.current !== profileId) setCombinedTopicsChanged(false);
       currentProfile.current = profileId; setActiveProfile(profileId);
       setLogicalProfile(logicalProfileId);
       const { preferences: storedPreferences, values: savedValues, nextLocale } = context;
@@ -278,9 +290,10 @@ export function App({ initialPage, initialInterface }: { initialPage?: PublicPag
     const navigate = (event?: PopStateEvent) => {
       if (event && !acceptPageHistory(() => route() === currentPath.current || (learning.current?.confirmLeave() ?? true))) return;
       practiceRequest.current++;
-      const next = route(); resetNavigationScroll.current = !event;
+      const next = route();
+      if (event) linkNavigation.current = undefined;
       if (next !== currentPath.current && currentPath.current.startsWith('/learn/')) setReady(false);
-      startTransition(() => { setPath(next); setPageSearch(location.search); });
+      startNavigation(() => { setPath(next); setPageSearch(location.search); });
     };
     const click = (event: MouseEvent) => {
       if (event.defaultPrevented || event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || !(event.target instanceof Element)) return;
@@ -291,6 +304,7 @@ export function App({ initialPage, initialInterface }: { initialPage?: PublicPag
       event.preventDefault();
       if (url.pathname === location.pathname && url.search === location.search) return;
       if (learning.current && !learning.current.confirmLeave()) return;
+      linkNavigation.current = event.detail === 0 ? 'keyboard' : 'pointer';
       pushPageHistory(null, url.pathname + url.search);
       navigate();
     };
@@ -343,29 +357,30 @@ export function App({ initialPage, initialInterface }: { initialPage?: PublicPag
     systemDark.addEventListener('change', syncThemeMetadata);
     return () => systemDark.removeEventListener('change', syncThemeMetadata);
   }, [theme, palette]);
+  async function previewFirstRunLocale(value: Locale) {
+    const request = ++localeRequest.current;
+    await Promise.all([loadUiLocale(value), loadInstructionLocale(value)]);
+    if (request === localeRequest.current && activeProfile === currentProfile.current) setLocale(value);
+  }
   async function setting(key: string, value: string) {
     const request = key === 'locale' ? ++localeRequest.current : undefined;
-    try {
-      if (key === 'locale') { await Promise.all([loadUiLocale(value as Locale), loadInstructionLocale(value as Locale)]); if (request !== localeRequest.current) return; }
-      await saveSetting(activeProfile, key, value);
-      localPreferenceRevision.current++;
-      if (activeProfile !== currentProfile.current || (key === 'locale' && request !== localeRequest.current)) return;
-      if (key === 'locale') setLocale(value as Locale);
-      else if (key === 'theme') setTheme(value);
-      else if (key === 'palette') setPalette(paletteId(value));
-      else if (key === 'desktopNavDisplay' && navDisplay(value)) setDesktopNavDisplay(value);
-      else if (key === 'mobileNavDisplay' && navDisplay(value)) setMobileNavDisplay(value);
-      else if (key === 'onlineDictionary') setOnlineDictionary(defaultOnlineDictionary(value));
-      setError('');
-    }
-    catch { if (activeProfile === currentProfile.current && (key !== 'locale' || request === localeRequest.current)) setError('save'); }
+    if (key === 'locale') { await Promise.all([loadUiLocale(value as Locale), loadInstructionLocale(value as Locale)]); if (request !== localeRequest.current) return; }
+    await saveSetting(activeProfile, key, value);
+    localPreferenceRevision.current++;
+    if (activeProfile !== currentProfile.current || (key === 'locale' && request !== localeRequest.current)) return;
+    if (key === 'locale') setLocale(value as Locale);
+    else if (key === 'theme') setTheme(value);
+    else if (key === 'palette') setPalette(paletteId(value));
+    else if (key === 'desktopNavDisplay' && navDisplay(value)) setDesktopNavDisplay(value);
+    else if (key === 'mobileNavDisplay' && navDisplay(value)) setMobileNavDisplay(value);
+    else if (key === 'onlineDictionary') setOnlineDictionary(defaultOnlineDictionary(value));
   }
   async function start(selected: Lesson) {
     const request = ++practiceRequest.current;
     setStarting(true); setError('');
     try {
       if (selected.mode === 'check') throw new Error('CHECK_UNAVAILABLE');
-      const prior = history.find(s => s.status === 'active' && s.lesson.id === selected.id && s.lesson.mode === selected.mode && (!selected.mode || JSON.stringify(s.lesson) === JSON.stringify(selected)));
+      const prior = individualHistory.find(s => s.status === 'active' && !s.recordsDeleted && s.lesson.id === selected.id && s.lesson.mode === selected.mode && JSON.stringify(s.lesson) === JSON.stringify(selected));
       const frozenTest = selected.mode === 'test' && history.some(s => !s.lesson.mode && s.lesson.id === selected.id && JSON.stringify(asTestLesson(s.lesson)) === JSON.stringify(selected));
       const prepared = prior || frozenTest ? selected : (await import('../core/practiceOrganization')).organizePractice(selected);
       const session = prior ?? await createSession(prepared, activeProfile);
@@ -487,32 +502,45 @@ export function App({ initialPage, initialInterface }: { initialPage?: PublicPag
   const introducing = path === '/introduction';
   const entryPending = !initialPage && location.pathname === '/' && !ready && !error;
   const pageReady = ready || initialPage?.path === path;
+  const showMobileNav = !sessionId && !introducing && !entryPending && path !== '/start';
   useLayoutEffect(() => {
-    const header = document.querySelector<HTMLElement>('#root>header'), root = document.documentElement;
+    const root = document.documentElement;
+    const header = document.querySelector<HTMLElement>('#root>header');
+    const nav = document.querySelector<HTMLElement>('#root>.mobile-nav');
     if (!header) return;
     let frame = 0;
-    const observer = new ResizeObserver(([entry]) => {
-      const height = `${Math.ceil(entry.borderBoxSize?.[0]?.blockSize ?? header.offsetHeight)}px`;
-      cancelAnimationFrame(frame);
-      frame = requestAnimationFrame(() => { if (root.style.getPropertyValue('--site-header-height') !== height) root.style.setProperty('--site-header-height', height); });
+    const measure = () => {
+      frame = 0;
+      root.style.setProperty('--site-header-height', `${header.offsetHeight}px`);
+      if (nav) root.style.setProperty('--mobile-nav-height', `${nav.offsetHeight}px`);
+    };
+    const observer = new ResizeObserver(() => {
+      if (!frame) frame = requestAnimationFrame(measure);
     });
-    observer.observe(header);
-    return () => { cancelAnimationFrame(frame); observer.disconnect(); root.style.removeProperty('--site-header-height'); };
-  }, [introducing, entryPending]);
+    observer.observe(header, { box: 'border-box' });
+    if (nav) observer.observe(nav, { box: 'border-box' });
+    return () => {
+      cancelAnimationFrame(frame);
+      observer.disconnect();
+      root.style.removeProperty('--site-header-height');
+      root.style.removeProperty('--mobile-nav-height');
+    };
+  }, [introducing, entryPending, showMobileNav]);
+  const preferenceFeedback = { saveError: firstRunCopy[locale].error, retry: t.retry };
   const settingsPage = <section className="settings-page">
         <h1>{t.settings}</h1>
-        <section className="settings-preferences settings-group" aria-labelledby="settings-preferences-title">
+        <section key={activeProfile} className="settings-preferences settings-group" aria-labelledby="settings-preferences-title">
           <h2 id="settings-preferences-title">{t.preferences}</h2>
           <div className="settings-group-list">
-            <div className="settings-language settings-card"><SettingsPicker label={t.language} value={locale} options={languageOptions} onChange={value => void setting('locale', value)}/></div>
+            <div className="settings-language settings-card"><PreferencePicker {...preferenceFeedback} label={t.language} value={locale} options={languageOptions} onSave={value => setting('locale', value)}/></div>
             <div className="settings-appearance settings-card">
-              <SettingsPicker label={t.theme} value={theme} options={[{ value: 'system', label: t.system }, { value: 'light', label: t.light }, { value: 'dark', label: t.dark }]} onChange={value => void setting('theme', value)}/>
-              <SettingsPicker label={t.palette} value={palette} options={paletteOrder.map(value => ({ value, label: t.paletteNames[paletteIds.indexOf(value)], palette: value }))} onChange={value => void setting('palette', value)}/>
-              <SettingsPicker label={t.desktopNavDisplay} value={desktopNavDisplay ?? 'text'} options={[{ value: 'text', label: t.navText }, { value: 'icon', label: t.navIcons }, { value: 'both', label: t.navBoth }]} onChange={value => void setting('desktopNavDisplay', value)}/>
-              <SettingsPicker label={t.mobileNavDisplay} value={mobileNavDisplay ?? 'both'} options={[{ value: 'text', label: t.navText }, { value: 'icon', label: t.navIcons }, { value: 'both', label: t.navBoth }]} onChange={value => void setting('mobileNavDisplay', value)}/>
+              <PreferencePicker {...preferenceFeedback} label={t.theme} value={theme} options={[{ value: 'system', label: t.system }, { value: 'light', label: t.light }, { value: 'dark', label: t.dark }]} onSave={value => setting('theme', value)}/>
+              <PreferencePicker {...preferenceFeedback} label={t.palette} value={palette} options={paletteOrder.map(value => ({ value, label: t.paletteNames[paletteIds.indexOf(value)], palette: value }))} onSave={value => setting('palette', value)}/>
+              <PreferencePicker {...preferenceFeedback} label={t.desktopNavDisplay} value={desktopNavDisplay ?? 'text'} options={[{ value: 'text', label: t.navText }, { value: 'icon', label: t.navIcons }, { value: 'both', label: t.navBoth }]} onSave={value => setting('desktopNavDisplay', value)}/>
+              <PreferencePicker {...preferenceFeedback} label={t.mobileNavDisplay} value={mobileNavDisplay ?? 'both'} options={[{ value: 'text', label: t.navText }, { value: 'icon', label: t.navIcons }, { value: 'both', label: t.navBoth }]} onSave={value => setting('mobileNavDisplay', value)}/>
             </div>
             <div className="settings-dictionary-row settings-card">
-              <SettingsPicker label={t.defaultOnlineDictionary} description={t.onlineLookupPrivacy} value={onlineDictionary} options={onlineDictionaries.map(dictionary => ({ value: dictionary.id, label: dictionary.shortName }))} onChange={value => void setting('onlineDictionary', value)}/>
+              <PreferencePicker {...preferenceFeedback} label={t.defaultOnlineDictionary} description={t.onlineLookupPrivacy} value={onlineDictionary} options={onlineDictionaries.map(dictionary => ({ value: dictionary.id, label: dictionary.shortName }))} onSave={value => setting('onlineDictionary', value)}/>
             </div>
             <a className="setting settings-start-link settings-card" href="/start"><span>{firstRunCopy[locale].edit}</span><span dir="ltr" aria-hidden="true">→</span></a>
           </div>
@@ -521,7 +549,7 @@ export function App({ initialPage, initialInterface }: { initialPage?: PublicPag
         
         <div className="settings-data settings-service-groups">
           <PageBoundary locale={locale}><Suspense fallback={<p className="sr-only" role="status">{t.loading}</p>}><GithubIdentity session={githubSession} locale={locale} profileId={logicalProfile} localProfileId={activeProfile} onProfileChange={load}/></Suspense></PageBoundary>
-          <SyncConflicts locale={locale} profileId={activeProfile}/>
+          <SyncConflicts key={activeProfile} locale={locale} profileId={activeProfile}/>
           <PageBoundary locale={locale}><Suspense fallback={<p className="sr-only" role="status">{t.loading}</p>}><ProfileBackup locale={locale} activeProfile={activeProfile} onProfileChange={load}/></Suspense></PageBoundary>
         </div><section className="settings-update settings-card settings-about-update" aria-label={t.softwareUpdate}>
           <button className="update-action settings-about-row settings-update-row" type="button" disabled={updateBusy} aria-disabled={updateBusy} aria-busy={updateBusy} data-update-ready={updateAvailable} onClick={event => { if (updateAvailable) requestUpdate(event.currentTarget); else void checkForUpdates(); }}>
@@ -546,11 +574,16 @@ export function App({ initialPage, initialInterface }: { initialPage?: PublicPag
     } catch { setError('save'); }
     finally { leaving.current = false; }
   }
+  function completeFirstRun(keyboard: boolean) {
+    linkNavigation.current = keyboard ? 'keyboard' : 'pointer';
+    pushPageHistory(null, '/today');
+    setPath('/today'); setPageSearch('');
+  }
   function beginFirstRun() { try { localStorage.setItem('lingfern.onboarding.seen', '1'); } catch { /* Continue when persistent storage is unavailable. */ } pushPageHistory(null, '/start'); setPath('/start'); scrollTo(0, 0); }
   return <>
     <a className="skip" href="#main" onClick={e => { e.preventDefault(); document.getElementById('main')?.focus(); }}>{t.skip}</a>
     {!introducing && !entryPending && <header dir="ltr" className={sessionId ? 'session-header' : ''}>
-      {sessionId ? <><a className="back-button" href="/today" aria-label={t.leave} onClick={e => { e.preventDefault(); void leaveTask(); }}>←</a><span className="brand-symbol symbol" role="img" aria-label="Lingfern"/>{history.find(session => session.id === sessionId)?.lesson.mode === 'check' ? <span dir="auto">{t.independentCheck}</span> : history.find(session => session.id === sessionId)?.lesson.mode === 'test' ? <span dir="auto">{(messages('app_test')[locale])}</span> : null}</> : <>
+      {sessionId ? <><a className="back-button" dir={localeDirection(locale)} href="/today" aria-label={t.leave} onClick={e => { e.preventDefault(); void leaveTask(); }}><span dir="ltr" aria-hidden="true">←</span></a><span className="brand-symbol symbol" role="img" aria-label="Lingfern"/>{history.find(session => session.id === sessionId)?.lesson.mode === 'check' ? <span dir="auto">{t.independentCheck}</span> : history.find(session => session.id === sessionId)?.lesson.mode === 'test' ? <span dir="auto">{(messages('app_test')[locale])}</span> : null}</> : <>
         <a className="home-mark" href="/today" aria-label="Lingfern"><span className="brand-symbol" aria-hidden="true"/></a>
         <a className="mobile-brand" href="/today" aria-label="Lingfern"><span className="brand-symbol" aria-hidden="true"/></a>
         <nav className="desktop-nav" data-display={desktopNavDisplay ?? 'text'} data-pending={!desktopNavDisplay && error !== 'read' ? '' : undefined} aria-label={t.navigation}>{nav.map(n => <a key={n} aria-label={t[n]} aria-current={activeNav === n ? 'page' : undefined} href={`/${n}`}><NavIcon name={n}/><span className="nav-label" dir="auto">{t[n]}</span></a>)}</nav>
@@ -559,8 +592,8 @@ export function App({ initialPage, initialInterface }: { initialPage?: PublicPag
     <main id="main" tabIndex={-1} className={missing ? 'not-found-main' : introducing ? 'welcome-main' : undefined}>
       {updateAvailable && !updateDismissed && path !== '/settings' && <div className="notice update-notice"><span className="update-message" role="status">{t.updateReady}</span><div className="update-notice-actions"><button className="update-later" type="button" onClick={() => setUpdateDismissed(true)}>{t.updateLater}</button>{!sessionId && <button className="primary update-action" type="button" onClick={event => requestUpdate(event.currentTarget)}>{t.updateNow}</button>}</div></div>}
       {error && <div className="error" role="alert">{error === 'read' ? t.readError : t.saveError} <button className="button" onClick={() => void load()}>{t.retry}</button> {lesson && <button className="button" onClick={() => setUnsavedDemo(true)}>{unsavedCopy[locale].open}</button>}</div>}
-      <Suspense fallback={<p className="sr-only" role="status">{t.loading}</p>}><PageBoundary key={path} locale={locale}>
-      {missing ? <NotFound locale={locale}/> : unsavedDemo && lesson ? <UnsavedDemo lesson={lesson} locale={locale} onClose={() => setUnsavedDemo(false)}/> : !pageReady ? (!error && <p className="sr-only" role="status">{t.loading}</p>) : sessionId ? <Learning ref={learning} owner={owner} key={`${activeProfile}:${sessionId}`} id={sessionId} profileId={activeProfile} locale={locale} online={online} onlineDictionary={onlineDictionary} combinedSessions={history.filter(item => item.checkGroupId || item.practiceGroupId)}/> : introducing ? <Suspense fallback={<p className="sr-only" role="status">{t.loading}</p>}><Welcome locale={locale} profileId={activeProfile} online={online} date={todayDate} onDayChange={setTodayDate} onContinue={beginFirstRun} settings={settingsPage}/></Suspense> : path === '/start' ? <FirstRun key={activeProfile} profileId={activeProfile} initial={preferences} locale={locale} onLocale={async value => { await Promise.all([loadUiLocale(value), loadInstructionLocale(value)]); setLocale(value); }} onSaved={value => { localPreferenceRevision.current++; setPreferences(value); }}/> : path === '/today' ? <>
+      <Suspense fallback={<p className="muted" role="status">{t.loadingPage}</p>}><PageBoundary key={path} locale={locale}>
+      {missing ? <NotFound locale={locale}/> : unsavedDemo && lesson ? <UnsavedDemo lesson={lesson} locale={locale} onClose={() => setUnsavedDemo(false)}/> : !pageReady ? (!error && <p className="sr-only" role="status">{t.loading}</p>) : sessionId ? <Learning ref={learning} owner={owner} key={`${activeProfile}:${sessionId}`} id={sessionId} profileId={activeProfile} locale={locale} online={online} onlineDictionary={onlineDictionary} combinedSessions={history.filter(item => item.checkGroupId || item.practiceGroupId)}/> : introducing ? <Welcome locale={locale} profileId={activeProfile} online={online} date={todayDate} onDayChange={setTodayDate} onContinue={beginFirstRun} settings={settingsPage}/> : path === '/start' ? <FirstRun key={activeProfile} onComplete={completeFirstRun} profileId={activeProfile} initial={preferences} locale={locale} onLocale={previewFirstRunLocale} onSaved={value => { localPreferenceRevision.current++; setPreferences(value); }}/> : path === '/today' ? <>
         <div className="today-home"><div className="today-layout"><section className="hero today-hero"><p className="eyebrow"><time dateTime={todayDate}>{new Date(`${todayDate}T12:00:00`).toLocaleDateString(locale, { year: 'numeric', month: 'long', day: 'numeric' })}</time></p><Fern key={activeProfile} profileId={activeProfile} entries={todayEntries} locale={locale} initialLookups={fernLookups}/><h1>{t.today}</h1></section>
         <section className="practice-section" aria-labelledby="practice-section-title"><header className="practice-section-heading"><h2 id="practice-section-title">{messages('app_practice')[locale]}</h2><a className="button records-link" href="/progress">{messages('app_history')[locale]}</a></header>
         <div className="task-grid today-grid">{(['reading', 'listening'] as const).map(skill => {
@@ -585,29 +618,36 @@ export function App({ initialPage, initialInterface }: { initialPage?: PublicPag
           { path: 'grammar', title: t.grammar },
           { path: 'ipa', title: t.ipa },
           { path: 'trees', title: t.trees },
-        ].map(reference => <a className="library-reference-tile" key={reference.path} href={`/library/${reference.path}`}>{reference.title}</a>)}</section><OfflineInstall initialInstalled={offlineSnapshot?.profileId === activeProfile ? offlineSnapshot.groups : undefined} key={activeProfile} profileId={activeProfile} locale={locale} online={online} onReady={setInstalledGroups}/><InstalledResources locale={locale} profileId={activeProfile}/><CommunityImport locale={locale} profileId={activeProfile} onInstalled={() => void load()}/></div>
+        ].map(reference => <a className="library-reference-tile" key={reference.path} href={`/library/${reference.path}`}>{reference.title}</a>)}</section><OfflineInstall initialInstalled={offlineSnapshot?.profileId === activeProfile ? offlineSnapshot.groups : undefined} key={activeProfile} profileId={activeProfile} locale={locale} online={online} onReady={setInstalledGroups}/><InstalledResources key={`installed:${activeProfile}`} locale={locale} profileId={activeProfile}/><CommunityImport locale={locale} profileId={activeProfile} onInstalled={() => void load()}/></div>
       : path === '/library/history' ? <LookupHistory key={activeProfile} locale={locale} profileId={activeProfile}/>
       : path === '/library/dictionary' ? <div className="library-page"><Dictionary disabled={!ready} key={`${activeProfile}:${pageSearch}`} locale={locale} online={online} profileId={activeProfile} initialQuery={lookupQuery}/></div>
       : path === '/library/saved' ? <div className="library-page"><SavedWords key={activeProfile} locale={locale} profileId={activeProfile} online={online} defaultId={onlineDictionary}/></div>
-      : path === '/library/ipa' ? <Suspense fallback={<p className="sr-only" role="status">{t.loading}</p>}><IpaChart disabled={!ready} key={`${activeProfile}:${pageSearch}`} locale={locale} profileId={activeProfile} initialQuery={lookupQuery} initialEntries={initialPage?.ipa} initialSounds={initialPage?.sounds}/></Suspense>
+      : path === '/library/ipa' ? <IpaChart disabled={!ready} key={`${activeProfile}:${pageSearch}`} locale={locale} profileId={activeProfile} initialQuery={lookupQuery} initialEntries={initialPage?.ipa} initialSounds={initialPage?.sounds}/>
       : path === '/library/grammar' ? <GrammarLookup disabled={!ready} key={`${activeProfile}:${pageSearch}`} locale={locale} online={online} profileId={activeProfile} initialQuery={lookupQuery} initialData={initialPage?.grammar}/>
       : path === '/library/trees' ? <TreeDiagram disabled={!ready} key={`${activeProfile}:${pageSearch}`} locale={locale} profileId={activeProfile} initialQuery={lookupQuery}/>
-      : path === '/settings/about' ? <Suspense fallback={<p className="sr-only" role="status">{t.loading}</p>}><About/></Suspense>
+      : path === '/settings/about' ? <About locale={locale}/>
       : path === '/settings' ? settingsPage : <NotFound locale={locale}/>}
       </PageBoundary></Suspense>
     </main>
-    {confirmUpdate && createPortal(<dialog ref={updateDialog} className="update-confirm-dialog" aria-labelledby="update-confirm-title" aria-describedby="update-confirm-description" onCancel={event => { event.preventDefault(); closeUpdate(); }} onClick={event => { if (event.target === event.currentTarget) closeUpdate(); }}>
+    {confirmUpdate && createPortal(<dialog ref={updateDialog} className="update-confirm-dialog" aria-labelledby="update-confirm-title" aria-describedby="update-confirm-description" onCancel={event => { event.preventDefault(); closeUpdate(); }} onClick={event => { if (isBackdropClick(event)) closeUpdate(); }}>
       <h2 id="update-confirm-title">{t.updateConfirm}</h2><p id="update-confirm-description">{t.updateConfirmDetail}</p>
       {updateCheck === 'failed' && <p role="alert">{t.updateFailed}</p>}
       {updateBlocked && <p className="error" role="alert">{t.updateBlocked}</p>}
       <div className="update-confirm-actions"><button className="button" ref={updateCancel} type="button" disabled={applyingUpdate} onClick={closeUpdate}>{t.updateCancel}</button><button className="primary" type="button" disabled={applyingUpdate} aria-busy={applyingUpdate} onClick={() => void applyUpdate()}>{t.updateNow}</button></div>
     </dialog>, document.body)}
-    {!sessionId && !introducing && !entryPending && path !== '/start' && <nav className="mobile-nav" dir="ltr" data-display={mobileNavDisplay ?? 'both'} data-pending={!mobileNavDisplay && error !== 'read' ? '' : undefined} aria-label={t.navigation}>{nav.map(n => <a key={n} aria-label={t[n]} aria-current={activeNav === n ? 'page' : undefined} href={`/${n}`}><NavIcon name={n}/><span className="nav-label" dir="auto">{t[n]}</span></a>)}</nav>}
-    <NetworkStatus online={online} locale={locale}/>
+    {showMobileNav && <nav className="mobile-nav" dir="ltr" data-display={mobileNavDisplay ?? 'both'} data-pending={!mobileNavDisplay && error !== 'read' ? '' : undefined} aria-label={t.navigation}>{nav.map(n => <a key={n} aria-label={t[n]} aria-current={activeNav === n ? 'page' : undefined} href={`/${n}`}><NavIcon name={n}/><span className="nav-label" dir="auto">{t[n]}</span></a>)}</nav>}
+    <PageStatus online={online} locale={locale} navigating={navigating}/>
   </>;
 }
 
-function NetworkStatus({ online, locale }: { online: boolean; locale: Locale }) {
+function PageStatus({ online, locale, navigating }: { online: boolean; locale: Locale; navigating: boolean }) {
+  const [slowNavigation, setSlowNavigation] = useState(false);
+  useEffect(() => {
+    if (!navigating) { setSlowNavigation(false); return; }
+    // Keep fast local route changes free of a transient announcement.
+    const timer = setTimeout(() => setSlowNavigation(true), 450);
+    return () => clearTimeout(timer);
+  }, [navigating]);
   const wasOnline = useRef(online);
   const [state, setState] = useState<'offline' | 'online' | undefined>(online ? undefined : 'offline');
   useEffect(() => {
@@ -618,9 +658,10 @@ function NetworkStatus({ online, locale }: { online: boolean; locale: Locale }) 
     return () => clearTimeout(timer);
   }, [online]);
   const t = copy[locale];
-  return <div className="network-status" data-state={state} role="status" aria-live="polite" aria-atomic="true">{state && <div className="service-toast network-status-content" key={state}>
-    <span className="network-status-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{state === 'online' ? <path d="m5 12 4 4L19 6"/> : <><path d="m2 2 20 20M2 8.8a16 16 0 0 1 3.7-2.4M10.7 5A16 16 0 0 1 22 8.8M5 12.5a11 11 0 0 1 4-2.2M14 10.2a11 11 0 0 1 5 2.3M8.5 16a5.5 5.5 0 0 1 7 0"/><circle cx="12" cy="20" r="1" fill="currentColor" stroke="none"/></>}</svg></span>
-    <span>{state === 'online' ? t.online : t.offline}</span>
+  const status = state ?? (navigating && slowNavigation ? 'loading' : undefined);
+  return <div className="network-status" data-state={status} role="status" aria-live="polite" aria-atomic="true">{status && <div className="service-toast network-status-content" key={status}>
+    {status !== 'loading' && <span className="network-status-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{state === 'online' ? <path d="m5 12 4 4L19 6"/> : <><path d="m2 2 20 20M2 8.8a16 16 0 0 1 3.7-2.4M10.7 5A16 16 0 0 1 22 8.8M5 12.5a11 11 0 0 1 4-2.2M14 10.2a11 11 0 0 1 5 2.3M8.5 16a5.5 5.5 0 0 1 7 0"/><circle cx="12" cy="20" r="1" fill="currentColor" stroke="none"/></>}</svg></span>}
+    <span>{status === 'loading' ? t.loadingPage : status === 'online' ? t.online : t.offline}</span>
   </div>}</div>;
 }
 

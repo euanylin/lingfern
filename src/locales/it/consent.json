@@ -1,0 +1,15 @@
+{
+  "title": "Autorizza un assistente",
+  "allow": "Consenti",
+  "deny": "Nega",
+  "client": "Client",
+  "destination": "Indirizzo di ritorno",
+  "identity": "Account",
+  "warning": "Il nome è fornito dal client. Continua solo se hai avviato questa connessione.",
+  "contexts": "Leggere i contenuti che condividi esplicitamente con questo client",
+  "materials": "Cercare materiali didattici pubblici",
+  "refresh": "Mantenere la connessione (fino a 30 giorni)",
+  "local": "Dopo l’autorizzazione tornerai a un’app su questo computer.",
+  "limitation": "La revoca impedisce ulteriori letture. L’assistente può conservare le copie già ricevute.",
+  "login": "Accedi con GitHub per continuare"
+}

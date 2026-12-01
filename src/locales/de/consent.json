@@ -1,0 +1,15 @@
+{
+  "title": "Einen Assistenten autorisieren",
+  "allow": "Erlauben",
+  "deny": "Ablehnen",
+  "client": "Client",
+  "destination": "Rücksprungadresse",
+  "identity": "Konto",
+  "warning": "Der Client gibt seinen Namen selbst an. Fahre nur fort, wenn du diese Verbindung selbst gestartet hast.",
+  "contexts": "Inhalte lesen, die du ausdrücklich mit diesem Client teilst",
+  "materials": "Öffentliche Lernmaterialien suchen",
+  "refresh": "Verbindung aufrechterhalten (bis zu 30 Tage)",
+  "local": "Nach der Autorisierung kehrst du zu einer App auf diesem Computer zurück.",
+  "limitation": "Ein Widerruf verhindert weitere Lesezugriffe. Bereits erhaltene Kopien können beim Assistenten verbleiben.",
+  "login": "Mit GitHub anmelden und fortfahren"
+}

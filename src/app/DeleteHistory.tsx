@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import { messages } from '../locales';
 import type { Locale } from '../shared/content';
 import { deletionCopy } from './DeleteRecord';
-import { closeModal, showModal } from './modal';
+import { closeModal, isBackdropClick, showModal } from './modal';
 
 export function DeleteHistory({ locale, title, linked = false, onDelete, onChange }: { locale: Locale; title: string; linked?: boolean; onDelete: () => Promise<void>; onChange?: () => Promise<void> }) {
   const t = messages('historyDeletion')[locale], common = deletionCopy[locale];
@@ -27,7 +27,7 @@ export function DeleteHistory({ locale, title, linked = false, onDelete, onChang
     finally { pending.current = false; setBusy(false); }
   }
   return <><button type="button" className="history-delete" ref={trigger} aria-label={`${t.remove}: ${title}`} onClick={() => setConfirming(true)}>{t.remove}</button>
-    {confirming && createPortal(<dialog ref={dialog} className="practice-restart-dialog" aria-labelledby={headingId} onCancel={event => { event.preventDefault(); close(); }} onClick={event => { if (event.target === event.currentTarget) close(); }}>
+    {confirming && createPortal(<dialog ref={dialog} className="practice-restart-dialog" aria-labelledby={headingId} onCancel={event => { event.preventDefault(); close(); }} onClick={event => { if (isBackdropClick(event)) close(); }}>
       <h2 id={headingId}>{common.confirm}</h2><p lang="en" dir="ltr">{title}</p>{linked && <p>{t.linked}</p>}
       {error && <p className="error" role="alert">{error}</p>}
       <div className="practice-restart-actions"><button className="button" type="button" ref={cancel} disabled={busy} onClick={close}>{common.cancel}</button><button type="button" className="button offline-remove-confirm" disabled={busy} onClick={() => void remove()}>{common.confirm}</button></div>

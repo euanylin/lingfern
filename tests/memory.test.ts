@@ -1,6 +1,6 @@
 import { beforeEach, afterEach, expect, it, vi } from 'vitest';
 import { db, memories } from '../src/data/db';
-import { removeSense, saveSense, projectMemories } from '../src/data/memory';
+import { removeSense, saveSense, savedSenseIds, projectMemories } from '../src/data/memory';
 import { compareSyncEvents, validateSyncBatch, type SyncEvent } from '../src/shared/sync';
 import * as dictionary from '../src/shared/dictionary';
 import { receiveSyncBatch, appendSyncEvent, readSyncEvents } from '../src/data/sync';
@@ -14,6 +14,18 @@ async function receive(events: SyncEvent[], batchId: string) {
   await receiveSyncBatch('p', value.batch, value.hash);
 }
 const savedEvent = (saved: boolean, counter = 1, deviceId = 'a'): Extract<SyncEvent, { type: 'saved_item' }> => ({ id: `saved-${deviceId}-${counter}`, deviceId, counter, occurredAt: '2026-09-01T10:00:00.000Z', type: 'saved_item', payload: { memoryId: 'apple%1:13:00::', saved } });
+
+it('reads stars for the current search from legacy rows and synced changes without looking up definitions', async () => {
+  const lookup = vi.spyOn(dictionary, 'lookupDictionarySense');
+  const id = 'apple%1:13:00::';
+  await memories.put({ profileId: 'p', memoryId: 'legacy', term: 'legacy', definition: 'Older row', savedAt: '2026-09-01T10:00:00.000Z' });
+  await receive([savedEvent(true)], 'first');
+  expect(await savedSenseIds('p', ['unrelated', id, 'legacy'])).toEqual([id, 'legacy']);
+  expect(await savedSenseIds('other', [id, 'legacy'])).toEqual([]);
+  await receive([savedEvent(false, 2)], 'remove');
+  expect(await savedSenseIds('p', [id, 'legacy'])).toEqual(['legacy']);
+  expect(lookup).not.toHaveBeenCalled();
+});
 
 it('saves each meaning once and records only bookmark changes', async () => {
   await saveSense('p', 'sense-1', 'take off', 'to leave the ground');

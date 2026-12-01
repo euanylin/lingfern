@@ -50,7 +50,7 @@ async function inspect(api: ReturnType<typeof github>, accountId: number, choice
     const record = /^records\/[\w-]{1,64}\/[\w-]{1,64}\.json$/.test(entry.path);
     const directory = entry.type === 'tree' && /^records(?:\/[\w-]{1,64})?$/.test(entry.path) && marker;
     if (directory && entry.mode === '040000') continue;
-    if (entry.type !== 'blob' || entry.mode !== '100644' || (!ordinary && !(marker && record)) || entry.size === undefined || entry.size > (record ? 256000 : 65536)) throw new ApiError('REPOSITORY_NOT_DEDICATED', 409);
+    if (entry.type !== 'blob' || entry.mode !== '100644' || (!ordinary && !(marker && record)) || entry.size === undefined || entry.size > (record ? syncByteLimit : 65536)) throw new ApiError('REPOSITORY_NOT_DEDICATED', 409);
   }
   if (marker) {
     if (marker.size! > 1024) throw new ApiError('REPOSITORY_MARKER', 409);
@@ -270,16 +270,19 @@ export async function repositoryRoute(request: Request, env: AuthEnv): Promise<R
     if (!intent) throw new ApiError('BINDING_EXPIRED', 409);
     const state = await db.prepare('SELECT version,disabled FROM installation_states WHERE id=?').bind(intent.installation_id).first<InstallationState>();
     if (!state || state.disabled || state.version !== intent.installation_version) throw new ApiError('AUTHORISATION_CHANGED', 409);
-    const checked = await inspect(api, session.id, { installationId: intent.installation_id, repositoryId: intent.repository_id, name: intent.repository_name, profileId: intent.profile_id });
+    const choice = { installationId: intent.installation_id, repositoryId: intent.repository_id, name: intent.repository_name, profileId: intent.profile_id };
+    let checked = await inspect(api, session.id, choice);
     const path = { owner: checked.repository.owner.login, repo: checked.repository.name };
     if (!checked.existing) {
       const current = repositorySchema.parse((await api('GET /repos/{owner}/{repo}', path)).data);
       if (current.id !== intent.repository_id || !readyRepository(current, session.id)) throw new ApiError('REPOSITORY_UNSAFE', 409);
       const stillAllowed = await db.prepare('SELECT hash FROM binding_intents WHERE hash=? AND consumed=1 AND expires_at>unixepoch() AND EXISTS(SELECT 1 FROM installation_states WHERE id=? AND version=? AND disabled=0) AND EXISTS(SELECT 1 FROM repository_states WHERE id=? AND version=?)').bind(intent.hash, intent.installation_id, intent.installation_version, intent.repository_id, intent.repository_version).first();
-      if (!stillAllowed || !await requireSession(request, env, true)) throw new ApiError('AUTHORISATION_CHANGED', 409);
+      if (!stillAllowed) throw new ApiError('AUTHORISATION_CHANGED', 409);
+      await requireSession(request, env, true);
       // Omit the SHA to prevent overwriting an existing marker.
       await api('PUT /repos/{owner}/{repo}/contents/{path}', { ...path, path: 'profile.json', branch: checked.repository.default_branch, message: 'Initialise Lingfern profile marker', content: btoa(JSON.stringify({ product: 'Lingfern', formatVersion: 1, profileId: intent.profile_id })) });
-      await inspect(api, session.id, { installationId: intent.installation_id, repositoryId: intent.repository_id, name: intent.repository_name, profileId: intent.profile_id });
+      checked = await inspect(api, session.id, choice);
+      if (!checked.existing) throw new ApiError('REPOSITORY_MARKER', 409);
     }
     const bindingVersion = randomSecret();
     const saved = await db.prepare('INSERT INTO repository_bindings(account_id,profile_id,repository_id,installation_id,owner_login,repository_name,branch,updated_at,binding_version) SELECT ?,?,?,?,?,?,?,?,? WHERE EXISTS(SELECT 1 FROM installation_states WHERE id=? AND version=? AND disabled=0) AND EXISTS(SELECT 1 FROM sessions JOIN accounts ON accounts.id=sessions.account_id WHERE sessions.hash=? AND accounts.revoked=0 AND sessions.expires_at>unixepoch() AND sessions.absolute_expires_at>unixepoch()) AND EXISTS(SELECT 1 FROM binding_intents WHERE hash=? AND consumed=1 AND expires_at>unixepoch()) AND EXISTS(SELECT 1 FROM repository_states WHERE id=? AND version=?) ON CONFLICT(account_id,profile_id) DO UPDATE SET repository_id=excluded.repository_id,installation_id=excluded.installation_id,owner_login=excluded.owner_login,repository_name=excluded.repository_name,branch=excluded.branch,disabled=0,updated_at=excluded.updated_at,binding_version=excluded.binding_version RETURNING profile_id').bind(session.id, intent.profile_id, intent.repository_id, intent.installation_id, checked.repository.owner.login, checked.repository.name, checked.repository.default_branch, now, bindingVersion, intent.installation_id, intent.installation_version, session.hash, intent.hash, intent.repository_id, intent.repository_version).first();

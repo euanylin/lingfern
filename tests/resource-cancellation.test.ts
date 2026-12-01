@@ -3,6 +3,7 @@ import { beforeEach, expect, it, vi } from 'vitest';
 import { db } from '../src/data/db';
 import { installOfflineResources, offlineCacheName, offlineGroupReady, offlineGroups, offlineMarker } from '../src/data/offline';
 import { installResourcePack } from '../src/data/resourcePack';
+import { installImportedPack } from '../src/data/installImportedPack';
 
 beforeEach(async () => { await Promise.all(db.tables.map(table => table.clear())); });
 
@@ -64,6 +65,36 @@ it.each(installers.flatMap(installer => ['cached', 'marker', 'final readiness'].
     } else if (install === installers[0].install) {
       expect(storage.delete).toHaveBeenCalledExactlyOnceWith(expect.stringMatching(new RegExp(`^${name}-staged-`)));
     } else expect(storage.delete).not.toHaveBeenCalled();
+  } finally { vi.unstubAllGlobals(); }
+});
+
+it.each(['before commit', 'after commit', 'repair', 'before installation'])('counts a public ZIP in an interrupted batch only when usable: %s', async phase => {
+  const controller = new AbortController(), name = offlineCacheName(group), marker = offlineMarker(group);
+  const entries = new Set<string>();
+  if (phase === 'repair' || phase === 'before installation') entries.add(marker);
+  if (phase === 'before installation') {
+    group.files.forEach(file => entries.add(file.path));
+    controller.abort();
+  }
+  const last = group.files[group.files.length - 1].path;
+  const cache = {
+    put: async (path: string) => {
+      entries.add(path);
+      if (path === (phase === 'after commit' ? marker : last)) controller.abort();
+    },
+    keys: async () => [...entries].map(path => new Request(new URL(path, 'https://lingfern.test'))),
+  };
+  const storage = { has: vi.fn(async (key: string) => key === name), open: async () => cache };
+  vi.stubGlobal('location', { origin: 'https://lingfern.test' });
+  vi.stubGlobal('window', { caches: storage }); vi.stubGlobal('caches', storage);
+  vi.stubGlobal('navigator', { serviceWorker: { ready: Promise.resolve({ active: {} }), getRegistration: async () => ({ active: {} }) } });
+  try {
+    const task = installImportedPack({ kind: 'resource', pack: { id: group.id, version: group.version, files } }, 'batch-import', controller.signal);
+    if (phase === 'after commit' || phase === 'repair') await expect(task).resolves.toBeUndefined();
+    else await expect(task).rejects.toMatchObject({ name: 'AbortError' });
+    expect(controller.signal.aborted).toBe(true);
+    if (phase === 'before installation') expect(storage.has).not.toHaveBeenCalled();
+    expect(await offlineGroupReady(group)).toBe(phase !== 'before commit');
   } finally { vi.unstubAllGlobals(); }
 });
 

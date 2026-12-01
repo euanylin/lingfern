@@ -20,7 +20,7 @@ For frontend development, run `npm run dev`. If you also need the local API, run
 
 ## Checks
 
-Use the [command and precondition table](../AGENT_WORKFLOW.md#5-environment-preview-and-checks) to select checks for the change. `npm test` is the portable suite. `npm run test:source-evidence` requires retained originals and verification data outside the public repository.
+Use the [command and precondition table](../AGENT_WORKFLOW.md#5-environment-preview-and-checks) to select checks for the change. `npm test` is the portable suite. `npm run test:source-evidence` requires retained originals and verification data outside the public repository. The [suite runner](../scripts/test-suite.mjs) lists the tests that require those inputs. New top-level Node and Vitest test files run in the portable suite by default.
 
 Local browser tests use installed Google Chrome. Install Playwright WebKit with `npx playwright install webkit` for the cases that use it. The local CI-mode browser configuration uses Playwright Chromium, available through `npx playwright install chromium`.
 

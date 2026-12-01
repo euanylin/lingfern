@@ -15,6 +15,14 @@ test('isolated practice snapshot uses the shared detail action and test restrict
   await page.goto('/settings');
   await selectPicker(page, '语言', 'en');
   const before = await page.evaluate(async () => (await import('/src/data/db.ts' as string)).sessions.count());
+  let failed = false;
+  let releaseMedia!: () => void;
+  const retryPending = new Promise<void>(resolve => { releaseMedia = resolve; });
+  await page.route('**/audio/a1-words/word-1.mp3', async route => {
+    if (!failed) { failed = true; await route.fulfill({ status: 503 }); return; }
+    await retryPending;
+    await route.continue();
+  });
   await page.evaluate(async fixture => {
     const { mountTaskDetail } = await import('/tests/fixtures/mountTaskDetail.ts' as string);
     // Keep valid practice fixtures outside normal curriculum installs.
@@ -32,6 +40,30 @@ test('isolated practice snapshot uses the shared detail action and test restrict
   const dialog = page.getByRole('dialog');
   await expect(dialog.locator('[data-mode=practice]')).toHaveText('Practice');
   await expect(dialog.locator('[data-mode=test]')).toHaveText('Test');
+  await expect(dialog.locator('.error')).toBeVisible();
+  await expect(dialog.locator('[data-mode=practice]')).toBeDisabled();
+  await expect(dialog.locator('[data-mode=test]')).toBeDisabled();
+  const heading = await dialog.getByRole('heading').first().textContent();
+  const retry = dialog.getByRole('button', { name: 'Retry', exact: true });
+  try {
+    await expect(retry).toBeVisible();
+    await retry.press('Enter');
+    await expect(dialog.getByRole('status')).toContainText('Loading');
+    await expect(dialog.locator('[data-mode=test]')).toBeDisabled();
+  } finally { releaseMedia(); }
+  await expect(dialog.locator('[data-mode=practice]')).toBeEnabled();
+  await expect(dialog.getByRole('heading').first()).toHaveText(heading!);
+  await expect(dialog.locator('[data-mode=practice]')).toBeFocused();
+  await expect(dialog.getByRole('button', { name: 'Retry', exact: true })).toHaveCount(0);
+  await dialog.getByRole('button', { name: 'Close', exact: true }).focus();
+  await page.mouse.move(0, 0);
+  await expect(dialog.locator('[data-mode=practice]')).toHaveCSS('transform', 'matrix(1, 0, 0, 1, 0, 0)');
+  await expect(dialog).toHaveCSS('opacity', '1');
+  const buttons = await dialog.locator('button[data-mode]').evaluateAll(elements => elements.map(button => {
+    const style = getComputedStyle(button), bounds = button.getBoundingClientRect();
+    return { background: style.backgroundColor, ink: style.color, width: Math.round(bounds.width), height: bounds.height, top: bounds.top };
+  }));
+  expect(buttons[0]).toEqual(buttons[1]);
   await expect(dialog.locator('audio,.passage')).toHaveCount(0);
   expect(await page.evaluate(async () => (await import('/src/data/db.ts' as string)).sessions.count())).toBe(before);
   await dialog.locator('[data-mode=test]').click();
@@ -64,7 +96,7 @@ test('isolated draft provider audio uses test controls without approving the sou
   await expect(page.locator('.audio-timeline input[type=range]')).toBeVisible();
   await expect(page.locator('.teaching,.hint,.ai-handoff,.self-assessment,.selection-dictionary,.check-end')).toHaveCount(0);
   await fillWorkspace(page);
-  await expect(page.locator('.workspace-review,.feedback')).toHaveCount(0);
+  await expect(page.locator('.workspace-review,.feedback,.option[data-result]')).toHaveCount(0);
   await page.reload(); await expect(page.locator('.workspace-review,.feedback')).toHaveCount(0);
   await fillWorkspace(page); await submitWorkspace(page);
   await expect(page.locator('.workspace-review')).toHaveCount(5);

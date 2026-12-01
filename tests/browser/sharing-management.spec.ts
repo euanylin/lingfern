@@ -56,3 +56,26 @@ test('sharing management is explicit, retains native confirmation, and fences ac
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   }
 });
+
+test('sharing refresh and its disclosure keep separate targets while errors follow the interface language', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 560 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.route('**/api/session', route => route.fulfill({ json: { account: { id: 1234, login: 'synthetic' }, csrfToken: 'c'.repeat(43), syncAvailable: false } }));
+  let requests = 0;
+  await page.route('**/api/ai/**', route => { requests++; return route.fulfill({ status: 503, json: { error: 'SHARING_NOT_CONFIGURED' } }); });
+  await page.goto('/settings');
+  const panel = page.locator('.sharing-management');
+  const summary = panel.locator('summary');
+  await summary.press('Enter');
+  for (const [label, locale] of [['语言', 'fr'], ['Langue', 'ar']] as const) {
+    await selectPicker(page, label, locale);
+    await expect(panel.getByRole('status')).toHaveText(languagePacks[locale].sharingManagement.unavailable);
+    const refresh = panel.locator('.sharing-refresh');
+    const a = (await summary.boundingBox())!, b = (await refresh.boundingBox())!;
+    expect(locale === 'ar' ? b.x + b.width <= a.x : a.x + a.width <= b.x).toBe(true);
+    await summary.focus();
+    await page.keyboard.press('Tab');
+    await expect(refresh).toBeFocused();
+  }
+  expect(requests).toBe(1);
+});

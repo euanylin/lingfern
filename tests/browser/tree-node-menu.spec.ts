@@ -85,10 +85,15 @@ test('touch opens the node menu only after a stationary long press', async ({ br
     const position = await start('A₁');
     const scroll = await page.evaluate(() => scrollY);
     await session.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ id: 1, x: position.x, y: position.y - 80 }] });
-    await end();
     await page.waitForTimeout(650);
     await expect(page.getByRole('menu')).toHaveCount(0);
-    expect(await page.evaluate(() => scrollY)).toBeGreaterThan(scroll);
+    await end();
+    expect(await page.evaluate(() => scrollY)).toBe(scroll);
+    const x = (await page.locator('.tree-scroll').boundingBox())!.x + 8;
+    await session.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ id: 1, x, y: position.y }] });
+    await session.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ id: 1, x, y: position.y - 80 }] });
+    await end();
+    await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(scroll);
     const multi = await start('A₁');
     await session.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ id: 1, ...multi }, { id: 2, x: multi.x + 60, y: multi.y + 30 }] });
     await page.waitForTimeout(650);
@@ -243,6 +248,18 @@ test('cancelling an inline rename preserves redo and returns focus to the node',
   await page.goto('/library/trees');
   const source = page.locator('#tree-source');
   await expect(source).toBeEnabled();
+  const reference = page.locator('#tree-generated-reference');
+  const exampleWord = page.getByRole('treeitem', { name: 'uncle', exact: true });
+  await expect(reference).toBeVisible();
+  await exampleWord.dblclick();
+  await page.locator('.tree-node-edit').fill('relative');
+  await page.locator('.tree-node-edit').press('Escape');
+  await expect(exampleWord).toBeFocused();
+  await expect(reference).toBeVisible();
+  await expect(page.getByRole('button', { name: '撤销', exact: true })).toBeDisabled();
+  await page.reload();
+  await expect(reference).toBeVisible();
+  await expect(exampleWord).toBeVisible();
   await source.fill('(Root (A) (B))');
   await source.press('Enter');
   const node = page.getByRole('treeitem', { name: 'A', exact: true });
@@ -258,6 +275,39 @@ test('cancelling an inline rename preserves redo and returns focus to the node',
   await expect(label).toHaveValue('A');
   await node.press('Control+Shift+z');
   await expect(page.getByRole('treeitem', { name: 'Renamed' })).toBeVisible();
+});
+
+test('keyboard rename history restores the committed label after clearing the field', async ({ page }) => {
+  await page.goto('/library/trees');
+  const label = page.locator('#tree-label');
+  const node = (name: string) => page.getByRole('treeitem', { name, exact: true });
+  const generated = page.locator('#tree-generated-reference');
+  await node('uncle').click();
+  await label.press('End');
+  await label.press('Space');
+  await expect(label).toHaveValue('uncle ');
+  await expect(generated).toBeVisible();
+  await expect(page.getByRole('button', { name: '撤销', exact: true })).toBeDisabled();
+
+  await label.press('ControlOrMeta+a');
+  await label.press('Backspace');
+  await label.pressSequentially('new name');
+  await expect(node('new name')).toHaveAttribute('aria-selected', 'true');
+  await label.press('Control+z');
+  await expect(node('uncle')).toHaveAttribute('aria-selected', 'true');
+  await expect(label).toHaveValue('uncle');
+  await expect(generated).toBeVisible();
+
+  await node('uncle').press('Enter');
+  const inline = page.locator('.tree-node-edit');
+  await inline.press('Backspace');
+  await inline.pressSequentially('temp');
+  await inline.press('Escape');
+  await expect(node('uncle')).toBeFocused();
+  await expect(label).toHaveValue('uncle');
+  await page.keyboard.press('Control+Shift+z');
+  await expect(node('new name')).toHaveAttribute('aria-selected', 'true');
+  await expect(label).toHaveValue('new name');
 });
 
 test('renaming then selecting another node keeps the active label in sync', async ({ page }) => {

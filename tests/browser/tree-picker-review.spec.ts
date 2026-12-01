@@ -1,6 +1,67 @@
 import { expect, test, type Locator } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 
+test('tree export format keys navigate from the suffix in both open and closed states', async ({ page }) => {
+  await page.goto('/library/trees');
+  await expect(page.locator('#tree-source')).toBeEnabled();
+  await page.locator('.tree-save-actions > button').last().click();
+  const suffix = page.locator('.tree-format-suffix');
+  await suffix.click();
+  await suffix.press('ArrowDown');
+  await expect(page.getByRole('option', { name: 'PNG' })).toBeFocused();
+  await page.keyboard.press('Home');
+  await expect(page.getByRole('option', { name: 'SVG' })).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(suffix).toBeFocused();
+  await suffix.press('End');
+  await expect(page.getByRole('option', { name: 'PDF' })).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(suffix).toHaveText('.pdf');
+  await expect(suffix).toBeFocused();
+});
+
+test('tree naming returns invalid filenames to the field in both dialogs', async ({ page }) => {
+  await page.setViewportSize({ width: 600, height: 275 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/library/trees');
+  await expect(page.locator('#tree-source')).toBeEnabled();
+  const actions = page.locator('.tree-save-actions > button');
+  for (const trigger of [actions.nth(1), actions.last()]) {
+    await trigger.click();
+    const dialog = page.getByRole('dialog');
+    const name = dialog.locator('#tree-export-name');
+    await name.fill('bad/name');
+    await dialog.locator('[type=submit]').click();
+    const error = dialog.getByRole('alert');
+    await expect(error).toBeVisible();
+    await expect(name).toBeFocused();
+    await expect(name).toHaveAttribute('aria-invalid', 'true');
+    expect((await name.getAttribute('aria-describedby'))?.split(' ')).toContain(await error.getAttribute('id'));
+    await name.fill('Valid name');
+    await expect(name).toHaveAttribute('aria-invalid', 'false');
+    await expect(error).toHaveCount(0);
+    await page.keyboard.press('Escape');
+    await expect(trigger).toBeFocused();
+  }
+});
+
+test('Tab leaves the tree format list in both directions without altering the extension', async ({ page }) => {
+  await page.goto('/library/trees');
+  await expect(page.locator('#tree-source')).toBeEnabled();
+  await page.locator('.tree-save-actions > button').last().click();
+  const suffix = page.locator('.tree-format-suffix');
+  await suffix.press('ArrowDown');
+  await expect(page.getByRole('option', { name: 'PNG' })).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(page.locator('.offline-remove-dialog-actions button').first()).toBeFocused();
+  await expect(suffix).toHaveAttribute('aria-expanded', 'false');
+  await suffix.press('End');
+  await page.keyboard.press('Shift+Tab');
+  await expect(page.locator('#tree-export-name')).toBeFocused();
+  await expect(suffix).toHaveAttribute('aria-expanded', 'false');
+  await expect(suffix).toHaveText('.svg');
+});
+
 test('selecting the current tree presentation preserves manual edits', async ({ page }) => {
   await page.goto('/library/trees');
   await expect(page.locator('#tree-source')).toBeEnabled();
@@ -10,6 +71,65 @@ test('selecting the current tree presentation preserves manual edits', async ({ 
   await page.getByRole('button', { name: '类型: 成分树', exact: true }).click();
   await page.getByRole('option', { name: '成分树', exact: true }).click();
   await expect(page.getByRole('treeitem', { name: 'EditedRoot', exact: true })).toBeVisible();
+});
+
+test('switches an edited bracket tree, respects new input and preserves the board on incompatible choices', async ({ page }) => {
+  await page.goto('/library/trees');
+  const source = page.locator('#tree-source');
+  const picker = page.locator('.tree-form .setting-trigger');
+  const choose = async (name: string) => {
+    await picker.click();
+    await page.getByRole('option', { name, exact: true }).click();
+  };
+  const bracketed = '(S (NP (N cats)) (VP (V play)))';
+  await source.fill(bracketed);
+  await source.press('Enter');
+  await choose('依存树');
+  await expect(picker).toHaveAttribute('data-value', 'dependency');
+  await expect(source).toHaveValue(bracketed);
+  await page.getByRole('button', { name: '撤销', exact: true }).click();
+  await page.getByRole('treeitem', { name: 'cats', exact: true }).click();
+  await page.locator('#tree-label').fill('birds');
+  await expect.poll(() => page.evaluate(() => window.dispatchEvent(new Event('beforeunload', { cancelable: true })))).toBe(true);
+  await page.reload();
+  const birds = page.getByRole('treeitem', { name: 'birds', exact: true });
+  await expect(birds).toBeVisible();
+  await choose('依存树');
+  await expect(picker).toHaveAttribute('data-value', 'dependency');
+  await expect(page.locator('.tree-board .tree-arrow')).toHaveCount(1);
+  await expect(birds).toBeVisible();
+  await expect(page.locator('#tree-generated-reference')).toBeVisible();
+  await page.getByRole('button', { name: '撤销', exact: true }).click();
+  await expect(picker).toHaveAttribute('data-value', 'constituency');
+  await expect(birds).toBeVisible();
+  await expect(source).toHaveValue(bracketed);
+  await page.getByRole('button', { name: '重做', exact: true }).click();
+  await expect(picker).toHaveAttribute('data-value', 'dependency');
+  await expect(birds).toBeVisible();
+  await page.getByRole('button', { name: '撤销', exact: true }).click();
+
+  await source.fill('[S [NP [N bees]] [VP [V fly]]]');
+  await choose('依存树');
+  await expect(picker).toHaveAttribute('data-value', 'dependency');
+  await expect(page.getByRole('treeitem', { name: 'bees', exact: true })).toBeVisible();
+  await expect(birds).toHaveCount(0);
+
+  await source.fill('1 Cats 2 nsubj\n2 play 0 root');
+  await source.press('Enter');
+  const cats = page.getByRole('treeitem', { name: 'Cats', exact: true });
+  await expect(page.locator('#tree-generated-reference')).toHaveCount(0);
+  await cats.click();
+  await page.locator('#tree-label').fill('Birds');
+  await choose('成分树');
+  await expect(picker).toHaveAttribute('data-value', 'dependency');
+  await expect(page.getByRole('alert')).toContainText('输入');
+  await expect(page.getByRole('treeitem', { name: 'Birds', exact: true })).toHaveAttribute('aria-selected', 'true');
+  await page.getByRole('button', { name: '撤销', exact: true }).click();
+  await expect(cats).toBeVisible();
+  await source.fill('Birds fly.');
+  await choose('成分树');
+  await expect(picker).toHaveAttribute('data-value', 'constituency');
+  await expect(page.getByRole('treeitem', { name: 'fly', exact: true })).toBeVisible();
 });
 
 test('IME confirmation keeps source, inline labels and filenames in editing mode', async ({ page }) => {

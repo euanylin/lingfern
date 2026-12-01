@@ -20,30 +20,30 @@ export function RepositoryBinding({ locale, profileId, localProfileId, summary, 
   const [selected, setSelected] = useState('');
   const [installationUrl, setInstallationUrl] = useState('https://github.com/settings/installations');
   const [intent, setIntent] = useState<BindingIntent>();
-  const [busy, setBusy] = useState(false), [message, setMessage] = useState('');
+  const [busy, setBusy] = useState(false), [message, setMessage] = useState<keyof typeof t>();
   async function call(path: string, body?: unknown) {
     return jsonRequest(path, AbortSignal.timeout(30000), body ? { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': summary.csrfToken! }, body: JSON.stringify(body) } : {});
   }
   function fail(error: unknown) {
     const code = error instanceof Error ? error.message : '';
     const key = ['REPOSITORY_UNSAFE', 'REPOSITORY_NOT_DEDICATED', 'REPOSITORY_MARKER'].includes(code) ? 'unsafe' : code === 'REPOSITORY_UNINITIALISED' ? 'uninitialised' : code === 'REPOSITORY_UNAVAILABLE' ? 'unavailable' : code === 'PROFILE_MISMATCH' ? 'mismatch' : ['BINDING_EXPIRED', 'AUTHORISATION_CHANGED'].includes(code) ? 'expired' : code === 'REPOSITORY_CAPACITY' ? 'capacity' : ['GITHUB_PERMISSION', 'INSTALLATION_SCOPE', 'REPOSITORY_ACCESS', 'UNAUTHENTICATED'].includes(code) ? 'permission' : code === 'RATE_LIMITED' ? 'limited' : 'failed';
-    setMessage(t[key]);
+    setMessage(key);
   }
   async function repositories() {
     const result = repositoryChoicesSchema.parse(await call('/api/sync/repositories'));
     setChoices(result.repositories);
     const choice = binding ? result.repositories.find(value => value.name === binding.name) : result.repositories.find(value => value.name === 'lingfern-data') ?? result.repositories[0];
     setSelected(String(choice?.repositoryId ?? ''));
-    if (binding && !choice) setMessage(t.unavailable);
+    if (binding && !choice) setMessage('unavailable');
     if (result.installationUrl) setInstallationUrl(result.installationUrl);
     return result.repositories;
   }
   async function find() {
-    setBusy(true); setMessage(''); setIntent(undefined);
+    setBusy(true); setMessage(undefined); setIntent(undefined);
     try { await repositories(); } catch (error) { fail(error); } finally { setBusy(false); }
   }
   async function verify() {
-    setBusy(true); setMessage(''); setIntent(undefined);
+    setBusy(true); setMessage(undefined); setIntent(undefined);
     try {
       const choice = choices?.find(value => String(value.repositoryId) === selected);
       if (!choice) throw new Error('REPOSITORY_UNAVAILABLE');
@@ -52,24 +52,24 @@ export function RepositoryBinding({ locale, profileId, localProfileId, summary, 
   }
   async function bind() {
     if (!intent) return;
-    setBusy(true); setMessage('');
+    setBusy(true); setMessage(undefined);
     let resume: (() => Promise<unknown>) | undefined;
     try { resume = await pauseSyncConfiguration(localProfileId); const result = await call('/api/sync/bind', { intent: intent.intent, confirm: true }) as { binding: unknown }; repositoryBindingSchema.parse(result.binding); setIntent(undefined); await reload(); }
-    catch (error) { setIntent(undefined); fail(error); } finally { await resume?.().catch(() => setMessage(t.failed)); setBusy(false); }
+    catch (error) { setIntent(undefined); fail(error); } finally { await resume?.().catch(() => setMessage('failed')); setBusy(false); }
   }
   async function disconnect() {
     if (!confirm(t.disconnectConfirm)) return;
-    setBusy(true); setMessage('');
+    setBusy(true); setMessage(undefined);
     let resume: (() => Promise<unknown>) | undefined;
-    try { resume = await pauseSyncConfiguration(localProfileId); await call('/api/sync/disconnect', { profileId, confirm: true }); setIntent(undefined); setMessage(t.disconnected); await reload(); }
-    catch (error) { fail(error); } finally { await resume?.().catch(() => setMessage(t.failed)); setBusy(false); }
+    try { resume = await pauseSyncConfiguration(localProfileId); await call('/api/sync/disconnect', { profileId, confirm: true }); setIntent(undefined); setMessage('disconnected'); await reload(); }
+    catch (error) { fail(error); } finally { await resume?.().catch(() => setMessage('failed')); setBusy(false); }
   }
   const connected = binding && !binding.disabled;
   const canInspect = choices?.some(choice => String(choice.repositoryId) === selected);
   const disconnectButton = <button className="button service-danger" type="button" disabled={busy} onClick={() => void disconnect()}>{t.disconnect}</button>;
   const setup = <RepositorySetup locale={locale} installationUrl={installationUrl} busy={busy} onFind={() => void find()}/>;
   const configuration = <>{Boolean(choices?.length) && <SettingsPicker label={t.select} value={selected} disabled={busy} options={[...(!selected ? [{ value: '', label: t.select }] : []), ...choices!.map(value => ({ value: String(value.repositoryId), label: value.name }))]} onChange={value => { setSelected(value); setIntent(undefined); }}/>}{(canInspect || binding) && <div className="repository-actions">{canInspect && <button className="button" type="button" disabled={busy} onClick={() => void verify()}>{t.inspect}</button>}{binding && disconnectButton}</div>}
-    {intent && <div className="backup-preview"><strong>{intent.owner}/{intent.name}</strong><p>{t.verified}</p><p>{intent.existing ? t.existing : t.marker}</p><p className="muted">{t.boundary}</p><div className="backup-actions"><button className="button" type="button" disabled={busy} onClick={() => setIntent(undefined)}>{t.cancel}</button><button className="button" type="button" disabled={busy} onClick={() => void bind()}>{t.confirm}</button></div></div>}</>;
+    {intent && <div className="backup-preview"><strong><bdi>{intent.owner}/{intent.name}</bdi></strong><p>{t.verified}</p><p>{intent.existing ? t.existing : t.marker}</p><p className="muted">{t.boundary}</p><div className="backup-actions"><button className="button" type="button" disabled={busy} onClick={() => setIntent(undefined)}>{t.cancel}</button><button className="button" type="button" disabled={busy} onClick={() => void bind()}>{t.confirm}</button></div></div>}</>;
   const setupPanel = <>{binding && <h4>{t.reset}</h4>}<p className="muted">{syncLabels[locale].detail}</p>{setup}{configuration}{choices?.length === 0 && <p role="status">{t.empty}</p>}</>;
   return <section className="repository-binding"><h3 className="sr-only">{t.title}</h3>
     {connected ? <>
@@ -82,6 +82,6 @@ export function RepositoryBinding({ locale, profileId, localProfileId, summary, 
       {binding && <p className="muted" role="status"><bdi>{binding.owner}/{binding.name}</bdi> · {t.disabled}</p>}
       <div className="repository-configuration">{setupPanel}</div>
     </>}
-    {(busy || message) && <p role="status">{busy ? t.busy : message}</p>}
+    {(busy || message) && <p role="status">{busy ? t.busy : message && t[message]}</p>}
   </section>;
 }

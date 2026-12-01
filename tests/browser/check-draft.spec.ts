@@ -1,10 +1,72 @@
 import { showLearningPane } from './learning-pane';
-import { expect, test } from '@playwright/test';
+import { expect, test, type Locator } from '@playwright/test';
+import { languagePacks } from '../../src/locales';
 import { readFileSync } from 'node:fs';
 import type { StoredBatch } from '../../src/data/sync';
 import { selectPicker } from './picker';
 
 const draft = JSON.parse(readFileSync(new URL('../fixtures/content/a1-check-reading.json', import.meta.url), 'utf8'));
+
+for (const mode of ['retained check', 'ordinary practice'] as const) {
+  test(`${mode} draft export during save and validation failures`, async ({ page }) => {
+    await page.goto('/settings');
+    await selectPicker(page, '语言', 'en');
+    const strict = mode === 'retained check';
+    const lesson = strict ? draft : JSON.parse(readFileSync(new URL('../fixtures/content/a1-reading.json', import.meta.url), 'utf8'));
+    const id = await page.evaluate(async lesson => (await (await import('/src/data/db.ts' as string)).createSession(lesson)).id, lesson);
+    await page.goto(`/learn/${id}`);
+    if (strict) await page.getByRole('button', { name: 'Begin check', exact: true }).click();
+    await showLearningPane(page, 'question');
+    await page.locator('.workspace-card button').last().click();
+
+    const questionId: string = lesson.materials.at(-1).questions.at(-1).id;
+    const choice = page.locator(`#prompt-${questionId}`).locator('..').getByRole('radio').nth(1);
+    await expect(choice).toBeVisible();
+    await page.evaluate(async questionId => {
+      const { sessions } = await import('/src/data/db.ts' as string);
+      const update = sessions.update.bind(sessions);
+      sessions.update = (id: string, changes: { workspace?: { drafts: Record<string, unknown> } }) => {
+        if (changes.workspace?.drafts[questionId] === 1) {
+          sessions.update = update;
+          throw new Error('DISK_FULL');
+        }
+        return update(id, changes);
+      };
+    }, questionId);
+
+    const { app, workspace } = languagePacks.en;
+    async function verifyExport(container: Locator) {
+      const button = container.getByRole('button', { name: app.export, exact: true });
+      if (strict) {
+        await expect(button).toHaveCount(0);
+        return;
+      }
+      const pending = page.waitForEvent('download');
+      await button.click();
+      const file = await pending;
+      expect(file.suggestedFilename()).toBe('lingfern-answer-drafts.json');
+      expect(JSON.parse(readFileSync((await file.path())!, 'utf8'))).toEqual({
+        sessionId: id, answers: { [questionId]: 1 }, skipped: [], status: 'draft',
+      });
+    }
+
+    await choice.check();
+    const failure = page.locator('.workspace-questions').getByRole('alert');
+    await expect(failure.locator('p')).toHaveText(strict ? languagePacks.en.readingMaterial_readingAnnotationCopy.error : app.saveError);
+    await verifyExport(failure);
+    await failure.getByRole('button', { name: app.retry, exact: true }).click();
+    await expect(failure).toHaveCount(0);
+    await expect(choice).toBeChecked();
+
+    await page.getByRole('button', { name: workspace.submitAll, exact: true }).click();
+    const validation = page.getByRole('dialog', { name: workspace.submitAll });
+    await expect(validation.getByRole('alert')).toHaveText(app.invalidAnswer);
+    await verifyExport(validation);
+    await validation.getByRole('button', { name: languagePacks.en.taskDetail.close, exact: true }).click();
+    await expect(validation).not.toBeVisible();
+    await expect(choice).toBeChecked();
+  });
+}
 
 test('unfinished checks conceal answers across pages and reveal them only after completion', async ({ page }) => {
   await page.goto('/settings');

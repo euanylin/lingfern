@@ -203,12 +203,13 @@ export async function authRoute(request: Request, env: AuthEnv): Promise<Respons
     const session = await readSession(request, env);
     if (url.pathname === '/api/session') {
       if (!session) return privateJson({ account: null, syncAvailable: false });
-      let checkedTokens: string | undefined;
+      let checkedTokens: string | undefined, verifiedLogin: string;
       try {
         const { access, encrypted } = await githubCredential(env, session.id);
         checkedTokens = encrypted;
         const actual = userSchema.parse(await githubJson('https://api.github.com/user', { headers: { Authorization: `Bearer ${access}`, Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28', 'User-Agent': 'Lingfern' } }));
         if (actual.id !== session.id) throw new GithubError(401);
+        verifiedLogin = actual.login;
       } catch (error) {
         if (error instanceof GithubError && error.status === 401 && checkedTokens) await revokeAccount(db, session.id, checkedTokens);
         if ((error instanceof GithubError && error.status === 401) || (error instanceof Error && error.message === 'REAUTHORISE')) return privateJson({ account: null, syncAvailable: false });
@@ -218,6 +219,9 @@ export async function authRoute(request: Request, env: AuthEnv): Promise<Respons
       const verifiedAt = Math.floor(Date.now() / 1000);
       const renewed = await db.prepare('UPDATE sessions SET expires_at=MIN(?,absolute_expires_at) WHERE hash=? AND account_id=? AND csrf=? AND expires_at>? AND absolute_expires_at>? AND EXISTS(SELECT 1 FROM accounts WHERE id=? AND revoked=0 AND encrypted_tokens=?) RETURNING hash').bind(verifiedAt + 7 * 86400, session.hash, session.id, session.csrf, verifiedAt, verifiedAt, session.id, checkedTokens).first();
       if (!renewed) return privateJson({ account: null, syncAvailable: false });
+      if (session.login !== verifiedLogin) {
+        await db.prepare('UPDATE accounts SET login=? WHERE id=? AND revoked=0 AND encrypted_tokens=? AND login=?').bind(verifiedLogin, session.id, checkedTokens, session.login).run();
+      }
       const bindings = await db.prepare('SELECT repository_name AS name,owner_login AS owner,profile_id AS profileId,disabled,binding_version AS bindingVersion FROM repository_bindings WHERE account_id=? LIMIT 100').bind(session.id).all<{ name: string; owner: string; profileId: string; disabled: number; bindingVersion: string }>();
       const finalAt = Math.floor(Date.now() / 1000);
       const current = await db.prepare('SELECT accounts.login FROM sessions JOIN accounts ON accounts.id=sessions.account_id WHERE sessions.hash=? AND sessions.account_id=? AND sessions.csrf=? AND sessions.expires_at>? AND sessions.absolute_expires_at>? AND accounts.revoked=0 AND accounts.encrypted_tokens=?').bind(session.hash, session.id, session.csrf, finalAt, finalAt, checkedTokens).first<{ login: string }>();

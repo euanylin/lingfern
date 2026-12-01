@@ -23,6 +23,28 @@ async function recordedQuote(page: Page, predicate: (quote: { text: string }) =>
 }
 
 
+test.describe('large text on a narrow screen', () => {
+  test.use({ locale: 'ru', viewport: { width: 320, height: 568 }, reducedMotion: 'reduce' });
+  test('Today actions wrap and an expanded quotation follows the reader’s text size', async ({ page }) => {
+    await recordedQuote(page, quote => quote.text.length > 1500);
+    await page.goto('/today');
+    const expand = page.locator('.daily-quote .update-action');
+    await expand.click();
+    const quotation = page.locator('#daily-quote-text');
+    await expect(quotation).toHaveAttribute('data-expanded', 'true');
+    await page.evaluate(() => { document.documentElement.style.fontSize = '200%'; });
+    await expect.poll(() => quotation.evaluate(el => el.scrollHeight - el.clientHeight)).toBeLessThanOrEqual(1);
+    await expand.click();
+    await expect(quotation).toHaveAttribute('data-expanded', 'false');
+    for (const control of [expand, page.locator('.practice-section-heading .records-link')]) {
+      const box = (await control.boundingBox())!;
+      expect(box.x).toBeGreaterThanOrEqual(0);
+      expect(box.x + box.width).toBeLessThanOrEqual(320);
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+  });
+});
+
 for (const width of [375, 768, 1440]) test(`quote measurement leaves page position and full-quote controls stable at ${width}px`, async ({ page }) => {
   const recorded = await recordedQuote(page, quote => quote.text.length > 1500);
   await page.setViewportSize({ width, height: 812 }); await page.goto('/today');

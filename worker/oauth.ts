@@ -2,7 +2,8 @@ import OAuthProvider, { AuthorizationError, OAuthError, getOAuthApi, type OAuthH
 import { z } from 'zod';
 import { ApiError, boundedBody, digest, privateJson, readSession, requireSession } from './auth';
 import { mcpFetch } from './mcp';
-import { contentLocale, requestLocale } from '../src/shared/locale';
+import { consentCopy } from '../src/locales/consent';
+import { localeDirection, requestLocale, type Locale } from '../src/shared/locale';
 import { shareIdSchema } from '../src/shared/sharing';
 import { sharingLimit, type SharingEnv } from './sharing';
 import { publicTeachingCatalogue } from './catalogue';
@@ -13,21 +14,13 @@ const appearanceIntegrity = 'sha256-n/fT1xACnhVP3Ufy0Gyk9lpBtvS1yEqlPAR64MmbYNA=
 const scopes = ['mcp:read', 'contexts:read', 'materials:read', 'offline_access'];
 const site = (env: OAuthEnv) => env.LOCAL_AUTH === 'true' ? 'http://127.0.0.1:8787' : 'https://lingfern.com';
 const escape = (value: string) => value.replace(/[&<>"']/g, character => `&#${character.charCodeAt(0)};`);
-const labels = {
-  'zh-Hans': { title: '授权助手', allow: '允许', deny: '拒绝', client: '客户端', destination: '返回地址', identity: '账号', warning: '客户端名称由其自行提供。仅在你主动发起连接时继续。', contexts: '读取你明确分享给此客户端的内容', materials: '检索公开学习资料', refresh: '保持连接（最长 30 天）', local: '授权将返回本机应用。', limitation: '撤销后将停止后续读取，但无法收回助手已经取得的副本。', login: '登录 GitHub 后继续' },
-  'zh-Hant': { title: '授權助手', allow: '允許', deny: '拒絕', client: '用戶端', destination: '返回位址', identity: '帳號', warning: '用戶端名稱由其自行提供。僅在你主動發起連線時繼續。', contexts: '讀取你明確分享給此用戶端的內容', materials: '檢索公開學習資料', refresh: '保持連線（最長 30 天）', local: '授權將返回本機應用程式。', limitation: '撤銷後將停止後續讀取，但無法收回助手已經取得的副本。', login: '登入 GitHub 後繼續' },
-  en: { title: 'Authorize an assistant', allow: 'Allow', deny: 'Deny', client: 'Client', destination: 'Return address', identity: 'Account', warning: 'The client supplies its own name. Continue only if you started this connection.', contexts: 'Read contexts you explicitly share with this client', materials: 'Search public learning materials', refresh: 'Keep connected (up to 30 days)', local: 'Authorization returns to an app on this computer.', limitation: 'Revocation stops later reads; it cannot recall copies already received by the assistant.', login: 'Sign in with GitHub to continue' },
-};
-function language(request: Request) {
-  return contentLocale(requestLocale(request.headers.get('Accept-Language')));
-}
-function html(request: Request, content: string, headers = new Headers(), redirectUri?: string) {
+function html(locale: Locale, content: string, headers = new Headers(), redirectUri?: string) {
   headers.set('Content-Type', 'text/html; charset=utf-8'); headers.set('Cache-Control', 'private, no-store');
   const target = redirectUri ? new URL(redirectUri) : undefined;
   const redirect = target ? ` ${target.origin === 'null' ? target.protocol : target.origin}` : '';
   headers.set('Content-Security-Policy', `default-src 'none'; script-src '${appearanceIntegrity}'; style-src 'self'; img-src 'self'; form-action 'self'${redirect}; base-uri 'none'; frame-ancestors 'none'`);
   headers.set('X-Content-Type-Options', 'nosniff');
-  return new Response(`<!doctype html><html lang="${language(request)}"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><script src="/appearance.js" integrity="${appearanceIntegrity}" crossorigin="anonymous"></script><link rel="stylesheet" href="/oauth-consent.css"><title>Lingfern</title><main><span class="logo" role="img" aria-label="Lingfern"></span>${content}</main></html>`, { headers });
+  return new Response(`<!doctype html><html lang="${locale}" dir="${localeDirection(locale)}"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><script src="/appearance.js" integrity="${appearanceIntegrity}" crossorigin="anonymous"></script><link rel="stylesheet" href="/oauth-consent.css"><title>Lingfern</title><main><span class="logo" role="img" aria-label="Lingfern"></span>${content}</main></html>`, { headers });
 }
 const cookieName = (env: OAuthEnv) => env.LOCAL_AUTH === 'true' ? 'lingfern_local_mcp_return' : '__Host-lingfern-mcp-return';
 const returnCookie = (env: OAuthEnv, value: string, maxAge: number) => `${cookieName(env)}=${value}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAge}${env.LOCAL_AUTH === 'true' ? '' : '; Secure'}`;
@@ -52,20 +45,21 @@ async function consent(request: Request, env: OAuthEnv) {
     const auth = await oauth.parseAuthRequest(validatedRequest);
     if (!auth.scope.includes('mcp:read') || auth.scope.some(scope => !scopes.includes(scope))) throw new ApiError('MCP_SCOPE', 400);
     const details = await oauth.describeConsent(auth), session = await readSession(request, { ...env, AUTH_DB: db });
-    const t = labels[language(request)];
+    const locale = requestLocale(request.headers.get('Accept-Language'));
+    const t = consentCopy[locale];
     if (!session) {
       if (request.url.length > 8192) throw new ApiError('MCP_REQUEST_SIZE', 413);
       const credential = Array.from(crypto.getRandomValues(new Uint8Array(32)), byte => byte.toString(16).padStart(2, '0')).join('');
       await db.prepare('DELETE FROM mcp_login_requests WHERE expires_at<=?').bind(time).run();
       await db.prepare('INSERT INTO mcp_login_requests(hash,authorize_url,expires_at) VALUES(?,?,?)').bind(await digest(credential), request.url, time + 600).run();
       const headers = new Headers({ 'Set-Cookie': returnCookie(env, credential, 600) });
-      return html(request, `<h1>${t.title}</h1><p>${t.client}: ${escape(details.clientName)}</p><p>${t.warning}</p><a href="/api/auth/start?return=%2Foauth%2Fresume">${t.login}</a>`, headers);
+      return html(locale, `<h1>${t.title}</h1><p>${t.client}: <bdi>${escape(details.clientName)}</bdi></p><p>${t.warning}</p><a href="/api/auth/start?return=%2Foauth%2Fresume">${t.login}</a>`, headers);
     }
     await sharingLimit(db, session.id);
     const transaction = await oauth.beginConsent(auth);
     transaction.headers.append('Set-Cookie', returnCookie(env, '', 0));
     const options = auth.scope.filter(scope => scope !== 'mcp:read').map(scope => `<label><input type="checkbox" name="scope" value="${scope}" checked> ${scope === 'contexts:read' ? t.contexts : scope === 'materials:read' ? t.materials : t.refresh}</label>`).join('');
-    return html(request, `<h1>${t.title}</h1><p>${t.identity}: ${escape(session.login)}</p><p>${t.client}: <strong>${escape(details.clientName)}</strong></p><p>${t.destination}: ${escape(details.redirectHost)}</p><p>${t.warning}</p>${details.redirectIsLoopback ? `<p>${t.local}</p>` : ''}<form method="post" action="/oauth/authorize"><input type="hidden" name="handle" value="${escape(transaction.handle)}"><input type="hidden" name="csrf" value="${escape(session.csrf)}">${options}<p>${t.limitation}</p><button name="decision" value="approve">${t.allow}</button> <button name="decision" value="deny">${t.deny}</button></form>`, transaction.headers, auth.redirectUri);
+    return html(locale, `<h1>${t.title}</h1><p>${t.identity}: <bdi>${escape(session.login)}</bdi></p><p>${t.client}: <strong><bdi>${escape(details.clientName)}</bdi></strong></p><p>${t.destination}: <bdi dir="ltr">${escape(details.redirectHost)}</bdi></p><p>${t.warning}</p>${details.redirectIsLoopback ? `<p>${t.local}</p>` : ''}<form method="post" action="/oauth/authorize"><input type="hidden" name="handle" value="${escape(transaction.handle)}"><input type="hidden" name="csrf" value="${escape(session.csrf)}">${options}<p>${t.limitation}</p><button name="decision" value="approve">${t.allow}</button> <button name="decision" value="deny">${t.deny}</button></form>`, transaction.headers, auth.redirectUri);
   }
   if (request.method !== 'POST' || url.pathname !== '/oauth/authorize') return privateJson({ error: 'METHOD' }, 405);
   if (request.headers.get('Origin') !== site(env)) throw new ApiError('ORIGIN', 403);

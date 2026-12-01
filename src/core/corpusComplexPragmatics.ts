@@ -1,5 +1,5 @@
 import scopes from '../../content/corpus/c2-complex-pragmatics-scopes.json';
-const english = (en: string) => ({ en, 'zh-Hans': en, 'zh-Hant': en });
+import { english, pairedInterpretation } from './pairedInterpretation';
 export const complexPragmaticsOperation = 'choice:complex-pragmatics';
 export const complexPragmaticsPrompt = 'Which account is supported for both A and B? Keep literal wording, interactional force, roles and the actual response or commitment in context.';
 // shortcut: inspected pragmatic relations; review competing interpretations before extending.
@@ -245,32 +245,8 @@ const relations = [
     ]
   }
 ];
-const pairs = [[0, 1], [0, 2], [0, 3], [1, 2], [1, 3], [2, 3]];
 export function corpusComplexPragmatics(text: string, seed: number) {
-  if (!Number.isSafeInteger(seed) || seed < 0 || seed > 0xffffffff || text.length > 12000) throw new Error('INVALID_COMPLEX_PRAGMATICS');
-  const scope = [...scopes.reading, ...scopes.listening].find(s => s.text === text);
-  if (!scope || scope.parts.length !== 4) return;
-  const frames = scope.parts.map(part => {
-    if (!part.contextEvidence.length) return;
-    const spans = [{ start: part.start, end: part.end }, ...part.contextEvidence];
-    if (spans.some(s => !Number.isSafeInteger(s.start) || !Number.isSafeInteger(s.end) || s.start < 0 || s.end <= s.start || s.end > text.length)) return;
-    const focus = text.slice(part.start, part.end), matches = relations.filter(r => r.focus === focus);
-    if (text.indexOf(focus) !== text.lastIndexOf(focus) || matches.length !== 1) return;
-    const frame = matches[0];
-    if (frame.errors.length !== 2 || new Set([frame.interpretation, ...frame.errors.map(e => e.interpretation)]).size !== 3) return;
-    return { ...frame, evidence: { start: part.start, end: part.end }, context: part.contextEvidence.map(s => ({ ...s })) };
-  });
-  if (frames.some(f => !f) || new Set(frames.map(f => f?.interpretation)).size !== 4) return;
-  const [a, b] = pairs[Math.floor(seed / 4) % pairs.length], selected = [frames[a]!, frames[b]!];
-  const states = [[0, 0], [1, 1], [2, 0], [0, 2]], rotation = seed % 4;
-  const order = states.slice(rotation).concat(states.slice(0, rotation));
-  const value = (n: number, state: number) => state === 0 ? selected[n].interpretation : selected[n].errors[state - 1].interpretation;
-  const reason = (n: number, state: number) => state === 0 ? selected[n].reason : selected[n].errors[state - 1].reason;
-  const extra = [selected[1].evidence, ...selected[0].context, ...selected[1].context];
-  return { prompt: `${complexPragmaticsPrompt}\nA: ${selected[0].focus}\nB: ${selected[1].focus}`,
-    options: order.map(([x, y]) => `A: ${value(0, x)} B: ${value(1, y)}`), answer: (4 - rotation) % 4,
-    evidence: { ...selected[0].evidence }, additionalEvidence: extra.filter((s, i) => (s.start !== selected[0].evidence.start || s.end !== selected[0].evidence.end) && extra.findIndex(other => other.start === s.start && other.end === s.end) === i).map(s => ({ ...s })),
-    explanations: order.map(([x, y]) => english(`A: ${reason(0, x)} B: ${reason(1, y)}`)) };
+  return pairedInterpretation(text, seed, scopes, relations, complexPragmaticsPrompt, 'INVALID_COMPLEX_PRAGMATICS');
 }
 const instruction = "Read or replay the complete exchange. Begin with the literal wording, then check what the utterance does at that point: it may request, invite, challenge, refuse, warn or assure. Several functions can coexist. Use earlier turns, assumed relationships, claimed roles and the later response to test the account. A courtesy formula can soften refusal, and a promise can threaten its addressee. Keep a local permission, request or undertaking separate from broader agreement and from a result not yet shown. Choose the account supported for both quotations.";
 export const complexPragmaticsSupport = {

@@ -36,7 +36,7 @@ Preserve GitHub sign-in, dedicated private-repository sync and MCP, accepted at 
 
 Main navigation is Today / Library / Settings only. Today has Reading, Listening and Combined training (综合训练 / 綜合訓練). Each opens the shared `TaskDetail` preview with equal Practice/Test actions. Combined ordinary practice runs Reading then Listening and preserves both saved sessions. No separate Tasks/Test page or extra Library jump beside practice.
 
-History (历史记录 / 歷史紀錄 / History) is a compact entry at the top right of Today’s Reading section. It opens the dedicated record view at `/progress`, with Today active in navigation and a back link. Records do not expand inline; there is no second growth fern there. `/progress` is the actual record route, not a deprecated alias. Do not add old `/tasks` or `/tests` redirects; unmatched routes return real errors.
+History (历史记录 / 歷史紀錄 / History) is a compact entry at the end of Today’s Practice heading. It opens the dedicated record view at `/progress`, with Today active in navigation and a back link. Records do not expand inline; there is no second growth fern there. `/progress` is the actual record route, not a deprecated alias. Do not add old `/tasks` or `/tests` redirects; unmatched routes return real errors.
 
 Generated Test reuses the same practice snapshot, materials, questions and scoring. Selecting Test starts answering directly, without a second metadata preview or separate test catalogue. Disable dictionary, hints, teaching examples, self-assessment and AI; reveal feedback only after completion. Ordinary replay/seeking remain available; open responses stay unscored. Do not gate this mode on legacy independent-check catalogue approval.
 
@@ -104,7 +104,7 @@ Use the shared `MaterialWorkspace` for reading/listening answers. Do not restore
 
 Follow the [brand specification](docs/brand-assets.md) for the canonical symbol and its required derivatives. Keep alternative logos, editable artwork, wordmarks and personal signatures out of site/source exports. Preserve meaningful labels and 44px logo targets. Any public Git history rewrite requires explicit approval. Build and verify a clean baseline before authorized removal of affected recovery points.
 
-Use the [appearance specification](Interface_Design.md#i-dark-theme) for the 33 palettes and independent System/Light/Dark mode. Restore valid saved preferences or Default (`basic`) before visible content, including offline Introduction and consent. Keep the logo and Today fern in mode-specific brand colours. Derive the central growth fern from [saved activity](Product_Plan.md#68-display-rules-for-the-growth-graphic-and-personal-progress) using one skeleton with six forms. Keep the illustration separate from proficiency and goal evidence.
+Use the [appearance specification](Interface_Design.md#i-dark-theme) for the 33 palettes and independent System/Light/Dark mode. Restore valid saved preferences or Default (`basic`) before visible content, including offline Introduction and consent. Keep the logo and Today fern in mode-specific brand colours. Derive the central growth fern from [saved activity](Product_Plan.md#68-display-rules-for-the-growth-graphic-and-personal-progress) using a single skeleton that unfolds continuously. Keep the illustration separate from proficiency and goal evidence.
 
 Use the [layout and navigation rules](Interface_Design.md#e-navigation) for fixed top and mobile bottom bars, measured clearance, native scrolling and 44px controls. The three hints remain goal reminder, clue location and language explanation, subject to each mode. Keep repository setup, sync disconnection, identity disconnection and MCP revocation separate. Settings exposes identity disconnection with all-device/provider confirmation and local-data protection. Current-session logout remains a separate server endpoint.
 
@@ -116,7 +116,7 @@ Keep all fourteen READMEs and other user guides focused on current features and 
 
 Keep every card/control scrollbar within its owning surface and rounded corners. Preserve native scrolling, keyboard access and focus visibility.
 
-Use the existing lively translucent navigation underline and related small purposeful motion for controls, navigation, selections and state changes. Preserve accepted continuous fern/resting motion and live mobile backdrop; keep geometry, reading and actions stable. Do not reserve empty update-status space or fixed spare lines. `prefers-reduced-motion: reduce` gets a clear static state; no separate animation framework.
+Mark the current top or bottom navigation link with `aria-current` and its rounded background fill. Keep keyboard focus visible and use small purposeful motion for controls, navigation, selections and state changes. Preserve accepted continuous fern/resting motion and live mobile backdrop; keep geometry, reading and actions stable. Do not reserve empty update-status space or fixed spare lines. `prefers-reduced-motion: reduce` gets a clear static state; no separate animation framework.
 
 ## Verification, preview and delivery
 

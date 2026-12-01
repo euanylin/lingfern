@@ -8,6 +8,8 @@ import { mcpFetch } from '../worker/mcp';
 import { cleanupShares, listSharedContexts, readSharedContext, sharingRoute, type SharingEnv } from '../worker/sharing';
 import { oauthRoute, type OAuthEnv } from '../worker/oauth';
 import { sharingConnectionsSchema } from '../src/shared/sharing';
+import { localeSchema, localeDirection } from '../src/shared/locale';
+import { consentCopy } from '../src/locales/consent';
 
 // Isolate the consent handler; real Provider/KV/PKCE behaviour has workerd coverage.
 vi.mock('@cloudflare/workers-oauth-provider', () => ({
@@ -43,6 +45,21 @@ async function fixture() {
   const create = (body: unknown = value) => sharingRoute(request('/api/ai/shares', 'POST', body), env).then(response => response!);
   return { env, sqlite, value, request, create, primary, intercept: (callback?: typeof beforeQuery) => { beforeQuery = callback; } };
 }
+
+test.each(localeSchema.options)('the standalone consent page uses the negotiated %s language for its login notice', async locale => {
+  const f = await fixture();
+  const oauth = {
+    parseAuthRequest: async () => ({ clientId: 'synthetic-client', scope: ['mcp:read', 'contexts:read'] }),
+    describeConsent: async () => ({ clientName: 'External client' }),
+  };
+  const env = { ...f.env, OAUTH_KV: {} as KVNamespace, OAUTH_PROVIDER: oauth as unknown as OAuthEnv['OAUTH_PROVIDER'] };
+  const response = (await oauthRoute(new Request('http://127.0.0.1:8787/oauth/authorize', { headers: { 'Accept-Language': locale } }), env, {} as ExecutionContext))!;
+  expect(response.status).toBe(200);
+  const html = await response.text();
+  expect(html).toContain(`lang="${locale}" dir="${localeDirection(locale)}"`);
+  expect(html).toContain(`<h1>${consentCopy[locale].title}</h1>`);
+  expect(html).toContain(consentCopy[locale].login);
+});
 
 test('shares are encrypted, explicitly approved, scoped, expiring and absent from metadata responses', async () => {
   const f = await fixture();

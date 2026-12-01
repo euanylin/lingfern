@@ -140,8 +140,9 @@ export async function installCommunityPack(pack: CommunityPack, profileId: strin
       }
       signal?.throwIfAborted(); assertActive();
       await cache.put(communityMarker(pack.hash), new Response('ready'));
-      assertActive(); await save();
+      signal?.throwIfAborted(); assertActive();
       if (!await communityPackageReady(pack)) throw new Error('INCOMPLETE_PACKAGE');
+      assertActive(); await save();
       signal?.throwIfAborted(); assertActive();
     }, signal);
   } catch (error) {

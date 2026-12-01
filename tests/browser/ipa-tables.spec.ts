@@ -28,6 +28,37 @@ test('IPA playback ignores superseded requests and the active button stops playb
   expect(await page.locator('audio').evaluate((audio: HTMLAudioElement) => audio.paused)).toBe(true);
 });
 
+test('switching IPA charts stops hidden audio and keeps a shared sound controllable', async ({ page }) => {
+  const catalogue = Promise.withResolvers<void>();
+  await page.route('**/ipa/full-sounds.json', async route => { await catalogue.promise; await route.continue(); });
+  await page.goto('/library/ipa');
+  const audio = page.locator('audio');
+  await audio.evaluate((element: HTMLAudioElement) => { element.muted = true; element.loop = true; });
+  const simple = page.getByRole('button', { name: '简易版', exact: true });
+  const detailed = page.getByRole('button', { name: '详细版', exact: true });
+  const playing = () => audio.evaluate((element: HTMLAudioElement) => !element.paused);
+  const symbol = page.getByRole('button', { name: '听音标 /i/', exact: true });
+  await symbol.click();
+  await expect.poll(playing).toBe(true);
+  await detailed.click();
+  await expect(page.locator('.ipa-entry')).toHaveCount(0);
+  await expect.poll(playing).toBe(false);
+  catalogue.resolve();
+  const detailedSymbol = page.getByRole('button', { name: 'Play sound /i/', exact: true });
+  await expect(detailedSymbol).toBeVisible();
+  await simple.click();
+  await page.locator('.ipa-grid .ipa-word').first().click();
+  await expect.poll(playing).toBe(true);
+  await detailed.click();
+  await expect.poll(playing).toBe(false);
+  await detailedSymbol.click();
+  await expect.poll(playing).toBe(true);
+  await simple.click();
+  await expect(symbol).toHaveAttribute('aria-pressed', 'true');
+  await symbol.click();
+  await expect.poll(playing).toBe(false);
+});
+
 test('IPA playback clears an external pause and restarts with one click', async ({ page }) => {
   await page.goto('/library/ipa');
   const now = page.getByRole('button', { name: '听音标 /aʊ/', exact: true });
@@ -221,7 +252,7 @@ for (const locale of ['zh-Hans', 'zh-Hant', 'en', 'ar'] as const) for (const the
         return box.left >= bounds.left - 1 && box.right <= bounds.right + 1;
       });
     })).toBe(true);
-    expect(await page.locator('.ipa-symbol-item .ipa-entry button').evaluateAll(buttons => buttons.length > 0 && buttons.every(button => { const box = button.getBoundingClientRect(); return box.width >= 44 && box.height >= 44; }))).toBe(true);
+    expect(await page.locator('.ipa-symbol-item .ipa-entry button, .ipa-table .ipa-entry button, .ipa-airstream .ipa-entry button').evaluateAll(buttons => buttons.length > 0 && buttons.every(button => { const box = button.getBoundingClientRect(); return box.width >= 44 && box.height >= 44; }))).toBe(true);
     expect(await page.locator('.ipa-table-scroll .ipa-entry button, .ipa-vowel-scroll .ipa-entry button').evaluateAll(buttons => buttons.length > 0 && buttons.every(button => parseFloat(getComputedStyle(button).fontSize) >= 16))).toBe(true);
     expect(await page.locator('.ipa-entry button').count()).toBe(126);
     await expect(page.locator('.ipa-entry .playback-icon')).toHaveCount(0);

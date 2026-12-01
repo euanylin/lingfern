@@ -22,11 +22,15 @@ test('Library navigation keeps the current page until its lazy modules are ready
   await expect(practice).toBeVisible();
   expect(await page.evaluate(() => scrollY)).toBe(initialScroll);
   await expect(page.locator('main > p[role=status]')).toHaveCount(0);
+  const notice = page.getByRole('status').filter({ hasText: languagePacks['zh-Hans'].app.loadingPage });
+  await expect(notice).toBeVisible();
+  expect(await page.evaluate(() => scrollY)).toBe(initialScroll);
   release();
   await expect(page.locator('.offline-search textarea')).toBeEnabled();
   await expect(page.locator('.library-page-heading')).toBeVisible();
   expect(await page.evaluate(() => scrollY)).toBe(0);
   await expect(practice).toHaveCount(0);
+  await expect(notice).toHaveCount(0);
 });
 
 for (const destination of ['back', 'settings']) test(`a pending Library navigation can be replaced by ${destination}`, async ({ page }) => {
@@ -38,10 +42,13 @@ for (const destination of ['back', 'settings']) test(`a pending Library navigati
   const loading = page.waitForRequest('**/src/app/OfflineInstall.tsx*');
   await page.locator('nav a[href="/library"]:visible').first().click();
   await loading;
+  const notice = page.locator('.network-status[data-state=loading]');
+  await expect(notice).toBeVisible();
   if (destination === 'back') await page.goBack();
   else await page.locator('nav a[href="/settings"]:visible').first().click();
   const expected = destination === 'back' ? '/today' : '/settings';
   await expect(page).toHaveURL(new RegExp(`${expected}$`));
+  await expect(notice).toHaveCount(0);
   release();
   await page.evaluate("import('/src/app/OfflineInstall.tsx')");
   await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));

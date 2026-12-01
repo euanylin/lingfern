@@ -2,9 +2,10 @@ import { expect, it, vi } from 'vitest';
 import { cachedFilesPresent, waitForOfflineWorker } from '../src/data/offline';
 import { communityPackageReady, communityMarker, installCommunityPack } from '../src/data/communityInstall';
 import { communityPacks } from '../src/data/db';
+import { installImportedPack } from '../src/data/installImportedPack';
 import { lessonSchema } from '../src/shared/content';
 import listening from './fixtures/content/a1-listening.json';
-import Dexie from 'dexie';
+import Dexie, { type Transaction } from 'dexie';
 
 it('checks complete cached URL sets once without opening media responses or accepting another origin', async () => {
   vi.stubGlobal('location', { origin: 'https://lingfern.test' });
@@ -105,6 +106,54 @@ it('removes its unregistered new cache when cancelled while its ready marker is 
     expect(cache.put).toHaveBeenCalledTimes(1);
     expect(storage.delete.mock.calls).toEqual([[`lingfern-community-${hash}`]]);
   } finally { await communityPacks.delete([profileId, hash]); vi.unstubAllGlobals(); }
+});
+
+it('keeps an incomplete new package out of the profile and discards its unowned cache', async () => {
+  const profileId = 'incomplete-import', hash = '6'.repeat(64);
+  const pack = { id: 'incomplete-reading', hash, lessons: [], sources: [], dictionary: [], media: {} };
+  let exists = false;
+  const cache = { put: async () => {}, keys: async () => [] };
+  const storage = { has: async () => exists, open: async () => { exists = true; return cache; }, delete: vi.fn(async () => { exists = false; return true; }) };
+  vi.stubGlobal('location', { origin: 'https://lingfern.test' });
+  vi.stubGlobal('window', { caches: storage }); vi.stubGlobal('caches', storage);
+  vi.stubGlobal('navigator', { serviceWorker: { ready: Promise.resolve({ active: {} }) } });
+  try {
+    await expect(installCommunityPack(pack, profileId)).rejects.toThrow('INCOMPLETE_PACKAGE');
+    expect(await communityPacks.get([profileId, hash])).toBeUndefined();
+    expect(exists).toBe(false);
+  } finally { await communityPacks.delete([profileId, hash]); vi.unstubAllGlobals(); }
+});
+
+it.each(['before registration', 'after registration', 'repair'])('counts a cancelled community import against the requesting profile: %s', async phase => {
+  const profileId = 'batch-import-target', other = 'batch-import-other', hash = 'b'.repeat(64), marker = communityMarker(hash);
+  const pack = { id: 'batch-import', hash, lessons: [], sources: [], dictionary: [], media: {} };
+  const row = { ...pack, state: 'ready' as const, installedAt: '2026-11-01T00:00:00.000Z' };
+  const controller = new AbortController();
+  let marked = false;
+  const cache = {
+    put: async () => { marked = true; if (phase !== 'after registration') controller.abort(); },
+    keys: async () => marked ? [new Request(new URL(marker, 'https://lingfern.test'))] : [],
+  };
+  const storage = { has: async () => true, open: async () => cache, delete: vi.fn() };
+  vi.stubGlobal('location', { origin: 'https://lingfern.test' });
+  vi.stubGlobal('window', { caches: storage }); vi.stubGlobal('caches', storage);
+  vi.stubGlobal('navigator', { serviceWorker: { ready: Promise.resolve({ active: {} }) } });
+  const afterRegistration = (_key: unknown, record: { profileId: string }, transaction: Transaction) => {
+    if (record.profileId === profileId && phase === 'after registration') transaction.on('complete', () => controller.abort());
+  };
+  communityPacks.hook('creating', afterRegistration);
+  try {
+    await communityPacks.put({ ...row, profileId: other });
+    if (phase === 'repair') await communityPacks.put({ ...row, profileId });
+    const task = installImportedPack({ kind: 'community', pack }, profileId, controller.signal);
+    if (phase === 'before registration') await expect(task).rejects.toMatchObject({ name: 'AbortError' });
+    else await expect(task).resolves.toBeUndefined();
+    expect(controller.signal.aborted).toBe(true);
+    expect(await communityPackageReady(pack)).toBe(true);
+    expect(!!(await communityPacks.get([profileId, hash]))).toBe(phase !== 'before registration');
+    expect((await communityPacks.get([other, hash]))?.state).toBe('ready');
+    expect(storage.delete).not.toHaveBeenCalled();
+  } finally { communityPacks.hook('creating').unsubscribe(afterRegistration); await communityPacks.bulkDelete([[profileId, hash], [other, hash]]); vi.unstubAllGlobals(); }
 });
 
 it('preserves a completed package when another concurrent installer is cancelled', async () => {

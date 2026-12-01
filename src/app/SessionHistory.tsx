@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { contentText, messages, instructionLanguage, translateInstruction } from '../locales';
-import { answerText, explanationText, practiceLocale, questions, teachingSupport, type Locale } from '../shared/content';
+import { answerText, explanationText, practiceLocale, questions, teachingSupport, type Answer, type Locale } from '../shared/content';
 import type { Attempt, Session } from '../data/db';
 import { isGutenbergSource } from '../shared/sourceLicence';
 import { questionSlots } from '../shared/practiceQuantity';
@@ -12,6 +12,10 @@ import { DisclosurePanel } from './DisclosurePanel';
 import { deleteLearningSession } from '../data/deletion';
 
 const noAnswers: Attempt[] = [];
+
+function hasDraftContent(answer: Answer | undefined) {
+  return typeof answer === 'number' || (Array.isArray(answer) ? answer.some(part => part.trim()) : !!answer?.trim());
+}
 
 type Props = { history: Session[]; records: Attempt[]; locale: Locale; profileId: string; onChange: () => Promise<void> };
 
@@ -36,9 +40,10 @@ function HistoryEntry({ session: s, records, locale, profileId, onChange }: Omit
     : started.toLocaleString(locale, { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
   const count = records.reduce((sum, record) => { const item = items.find(item => item.question.id === record.questionId); return sum + (item ? questionSlots(item.question) : 0); }, 0);
   const skipped = items.filter(item => s.workspace?.skipped?.includes(item.question.id));
+  const hasResponses = count > 0 || skipped.length > 0 || hasDraftContent(s.draft) || Object.values(s.workspace?.drafts ?? {}).some(hasDraftContent);
   return <article className="history"><div className="history-entry-heading"><a className="history-entry-link" href={`/learn/${s.id}`} title={title}><span lang={title === s.lesson.title.en ? 'en' : undefined}>{title}</span><time dateTime={s.startedAt}>{time}</time></a><button className="history-records-toggle" type="button" title={`${t.count}: ${count}`} aria-label={`${t.count}: ${count}`} aria-expanded={open} aria-controls={`history-records-${s.id}`} onClick={() => setOpen(value => !value)}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false"><path d="m6 9 6 6 6-6"/></svg></button><DeleteHistory locale={locale} title={s.lesson.title.en} linked={!!(s.practiceGroupId || s.checkGroupId)} onDelete={() => deleteLearningSession(profileId, s.id)} onChange={onChange}/></div>
     <DisclosurePanel className="history-records-panel" id={`history-records-${s.id}`} open={open}>{() => <div className="history-entry-records">
-      {(s.lesson.mode === 'check' || s.lesson.mode === 'test') && s.status === 'active' ? <p>{t.checkResponseSaved}</p> : <>
+      {(s.lesson.mode === 'check' || s.lesson.mode === 'test') && s.status === 'active' ? <p>{hasResponses ? t.checkResponseSaved : t.historyEmpty}</p> : <>
       {!count && !skipped.length && <p>{t.historyEmpty}</p>}
       {records.map(r => {
         const item = items.find(item => item.question.id === r.questionId);

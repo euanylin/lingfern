@@ -14,6 +14,10 @@ for (const touch of [false, true]) test(`movement mode moves the subtree and lea
     await mode.click();
     await expect(mode).toHaveAttribute('aria-pressed', 'true');
     await expect(page.locator('.tree-move-picker')).toHaveCount(0);
+    const expectCopiedTree = async (text: string) => {
+      await page.getByRole('button', { name: '复制文本', exact: true }).click();
+      await expect.poll(() => page.evaluate(() => Reflect.get(window, 'copiedMovementTree'))).toBe(text);
+    };
     const drag = async (from: string, to: string, cancel = false) => {
       const first = page.getByRole('treeitem', { name: from, exact: true });
       await first.scrollIntoViewIfNeeded();
@@ -69,8 +73,7 @@ for (const touch of [false, true]) test(`movement mode moves the subtree and lea
       await expect(node).not.toHaveCSS('color', red);
     }
     await expect(mode).toHaveAttribute('aria-pressed', 'true');
-    await page.getByRole('button', { name: '复制文本', exact: true }).click();
-    await expect.poll(() => page.evaluate(() => Reflect.get(window, 'copiedMovementTree'))).toBe('[Root t₁ [B A₁] C]');
+    await expectCopiedTree('[Root t₁ [B A₁] C]');
     await expect(page.locator('.tree-board svg path')).toHaveCount(0);
     await expect(page.locator('.tree-board svg line')).toHaveCount(4);
     await page.getByRole('button', { name: '撤销', exact: true }).click();
@@ -85,10 +88,38 @@ for (const touch of [false, true]) test(`movement mode moves the subtree and lea
     await expect(page.getByRole('treeitem', { name: 'A', exact: true })).toHaveCount(1);
     await mode.click();
     await expect(mode).toHaveAttribute('aria-pressed', 'false');
-    await page.getByRole('treeitem', { name: 'A', exact: true }).dragTo(page.getByRole('treeitem', { name: 'C', exact: true }));
-    await page.getByRole('button', { name: '复制文本', exact: true }).click();
-    await expect.poll(() => page.evaluate(() => Reflect.get(window, 'copiedMovementTree'))).toBe('[Root B C A]');
+    if (touch) {
+      await drag('A', 'C', true);
+      await expectCopiedTree('[Root A B C]');
+      await drag('A', 'C');
+    } else {
+      await page.getByRole('treeitem', { name: 'A', exact: true }).dragTo(page.getByRole('treeitem', { name: 'C', exact: true }));
+    }
+    await expectCopiedTree('[Root B C A]');
+    if (touch) {
+      await source.fill('(Root (A) (B (D)) (C))');
+      await source.press('Enter');
+      await drag('D', 'C');
+      await expectCopiedTree('[Root A B [C D]]');
+    }
     await page.screenshot({ path: info.outputPath('movement-mode.png'), fullPage: true });
+    const dependency = '1 Cats 3 nsubj\n2 often 3 advmod\n3 play 0 root';
+    await source.fill(dependency);
+    await source.press('Enter');
+    await drag('Cats', 'often');
+    await expectCopiedTree('1 often 3 advmod\n2 Cats 3 nsubj\n3 play 0 root');
+    const wordOrder = () => page.getByRole('treeitem').evaluateAll(items => items
+      .sort((a, b) => a.getBoundingClientRect().left - b.getBoundingClientRect().left)
+      .map(item => item.textContent));
+    expect(await wordOrder()).toEqual(['often', 'Cats', 'play']);
+    await page.getByRole('treeitem', { name: 'often', exact: true }).click();
+    await page.getByRole('button', { name: '添加同级', exact: true }).click();
+    await expectCopiedTree('1 often 4 advmod\n2 X 4 dep\n3 Cats 4 nsubj\n4 play 0 root');
+    expect(await wordOrder()).toEqual(['often', 'X', 'Cats', 'play']);
+    await page.getByRole('button', { name: '撤销', exact: true }).click();
+    await expectCopiedTree('1 often 3 advmod\n2 Cats 3 nsubj\n3 play 0 root');
+    await page.getByRole('button', { name: '撤销', exact: true }).click();
+    await expectCopiedTree(dependency);
   } finally { await context.close(); }
 });
 

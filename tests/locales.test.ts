@@ -132,9 +132,9 @@ for (const locale of ['ja', 'ko', 'fr', 'es', 'de', 'pt', 'it', 'ru', 'ar', 'hi'
 });
 
 it('keeps About-owned copy outside every display-language package', () => {
-  const { title, settings, ...aboutKeys } = aboutCopy;
+  const { title, ...aboutKeys } = aboutCopy;
   expect(title).toBe('About');
-  expect(settings).toBe('Settings');
+  expect(languagePacks.en.app.settings).toBe('Settings');
   for (const pack of Object.values(languagePacks)) {
     for (const key of Object.keys(aboutKeys)) expect(pack.additional).not.toHaveProperty(key);
     expect(pack.app.about).toBeTruthy();

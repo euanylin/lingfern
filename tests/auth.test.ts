@@ -524,6 +524,25 @@ test('unknown marker-write acknowledgement recovers by reinspection without repl
   expect(fixture.putCount).toBe(1);
 });
 
+test('binding requires the profile marker to remain present on the default branch after its write', async () => {
+  const { fixture, verify, invoke, sqlite } = await repositoryEnvironment();
+  fixture.duringPut = async () => { fixture.marker = undefined; };
+  const response = await invoke('/api/sync/bind', { ...await verify(), confirm: true });
+  expect(response.status).toBe(409);
+  expect(await response.json()).toEqual({ error: 'REPOSITORY_MARKER' });
+  expect(sqlite.prepare('SELECT count(*) AS n FROM repository_bindings').get()!.n).toBe(0);
+  fixture.duringPut = undefined;
+  expect((await invoke('/api/sync/bind', { ...await verify(), confirm: true })).status).toBe(200);
+});
+
+test('session verification updates a renamed GitHub login while keeping the same account and session', async () => {
+  const { env, headers, sqlite } = await repositoryEnvironment();
+  sqlite.prepare('UPDATE accounts SET login=? WHERE id=1').run('former-name');
+  const response = (await authRoute(request('/api/session', { headers }), env))!;
+  expect(await response.json()).toMatchObject({ account: { id: 1, login: 'user' }, csrfToken: headers['X-CSRF-Token'] });
+  expect(sqlite.prepare('SELECT login FROM accounts WHERE id=1').get()!.login).toBe('user');
+});
+
 test('installation revocation wins over an in-flight bind and invalidates associated identity sessions', async () => {
   const { env, fixture, verify, invoke, sqlite, headers } = await repositoryEnvironment();
   const intent = await verify();

@@ -118,7 +118,7 @@ describe('local ZIP backup', () => {
     expect(await Promise.all(db.tables.map(table => table.toArray()))).toEqual(before);
   });
 
-  it('uses the local-profile fallback for a nameless v5 backup without inferring a date', async () => {
+  it('uses the local-profile fallback for a backup without a profile name', async () => {
     const session = await createSession(raw);
     const files = unzipSync(await exportBackup('local-guest'));
     const manifest = JSON.parse(new TextDecoder().decode(files['manifest.json']));
@@ -343,19 +343,19 @@ describe('local ZIP backup', () => {
     files['manifest.json'] = new TextEncoder().encode(JSON.stringify(manifest));
     await expect(inspectBackup(zipSync(files))).rejects.toThrow('BACKUP_REFERENCE');
   });
-  it('rejects a forged ended status on a learning session', async () => {
+  it.each(['ended', 'completed'])('rejects an unsupported %s status on an unanswered learning session', async status => {
     await createSession(raw);
     const files = unzipSync(await exportBackup('local-guest'));
     const manifest = JSON.parse(new TextDecoder().decode(files['manifest.json']));
     const saved = JSON.parse(new TextDecoder().decode(files['sessions.json']));
-    saved[0].status = 'ended';
+    saved[0].status = status;
     files['sessions.json'] = new TextEncoder().encode(JSON.stringify(saved));
     manifest.files['sessions.json'].bytes = files['sessions.json'].length;
     manifest.files['sessions.json'].sha256 = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', files['sessions.json'])), value => value.toString(16).padStart(2, '0')).join('');
     files['manifest.json'] = new TextEncoder().encode(JSON.stringify(manifest));
     await expect(inspectBackup(zipSync(files))).rejects.toThrow('BACKUP_REFERENCE');
   });
-  it.each([1, 2, 3, 4])('rejects obsolete backup version %i without changing records', async version => {
+  it.each([1, 2, 3, 4, 5])('rejects obsolete backup version %i without changing records', async version => {
     const session = await createSession(raw);
     const files = unzipSync(await exportBackup('local-guest'));
     const manifest = JSON.parse(new TextDecoder().decode(files['manifest.json']));

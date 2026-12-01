@@ -4,8 +4,11 @@ export async function expectPickerAlignment(trigger: Locator) {
   const bounds = await trigger.evaluate(trigger => {
     const root = trigger.closest('.setting')!, menu = root.querySelector<HTMLElement>('.setting-menu')!, anchor = trigger.getBoundingClientRect(), box = menu.getBoundingClientRect();
     const clip = menu.closest('.question-sheet-content,.task-detail-body')?.getBoundingClientRect();
-    const visual = window.visualViewport, left = Math.max(visual?.offsetLeft ?? 0, clip?.left ?? 0), top = Math.max(visual?.offsetTop ?? 0, clip?.top ?? 0);
-    const right = Math.min((visual?.offsetLeft ?? 0) + (visual?.width ?? innerWidth), clip?.right ?? Infinity), bottom = Math.min((visual?.offsetTop ?? 0) + (visual?.height ?? innerHeight), clip?.bottom ?? Infinity);
+    const onPage = !clip && !menu.closest('dialog');
+    const header = onPage ? document.querySelector('#root > header')?.getBoundingClientRect() : undefined;
+    const nav = onPage ? document.querySelector('#root > .mobile-nav')?.getBoundingClientRect() : undefined;
+    const visual = window.visualViewport, left = Math.max(visual?.offsetLeft ?? 0, clip?.left ?? 0), top = Math.max(visual?.offsetTop ?? 0, clip?.top ?? header?.bottom ?? 0);
+    const right = Math.min((visual?.offsetLeft ?? 0) + (visual?.width ?? innerWidth), clip?.right ?? Infinity), bottom = Math.min((visual?.offsetTop ?? 0) + (visual?.height ?? innerHeight), clip?.bottom ?? (nav?.height ? nav.top : Infinity));
     const rtl = getComputedStyle(trigger).direction === 'rtl', field = root.classList.contains('setting-field');
     const aligned = field ? rtl ? anchor.right - box.width : anchor.left : rtl ? anchor.left : anchor.right - box.width;
     return { anchor: anchor.toJSON(), menu: box.toJSON(), left, right, top, bottom, transform: getComputedStyle(trigger).transform, expectedLeft: Math.max(left + 8, Math.min(aligned, right - box.width - 8)) };

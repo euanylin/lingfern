@@ -55,6 +55,9 @@ test('local suggestions rank exact entries first and support keyboard and touch-
   await page.setViewportSize({ width: 320, height: 640 });
   await page.goto('/library/dictionary');
   const query = page.getByRole('textbox', { name: '查询单词或短语' });
+  const bookmark = await page.locator('.dictionary-bookmarks').boundingBox();
+  expect(bookmark!.width).toBeGreaterThanOrEqual(44);
+  expect(bookmark!.height).toBeGreaterThanOrEqual(44);
   await expect(page.getByRole('button', { name: '查询', exact: true })).toHaveCount(0);
   await query.fill('a');
   const options = page.getByRole('listbox', { name: '查询建议' }).getByRole('option');
@@ -80,6 +83,55 @@ test('local suggestions rank exact entries first and support keyboard and touch-
   await expect(query).toHaveValue('library');
   await expect(page.locator('.dictionary-results h3')).toHaveText('library');
   await expect(page.locator('footer .footer-wordmark')).toHaveCount(0);
+});
+
+test('English completion prefixes precede their endings in an Arabic dictionary', async ({ page }) => {
+  await page.goto('/settings');
+  const language = page.locator('.settings-language .setting-trigger');
+  await selectPicker(page, (await language.getAttribute('aria-label'))!, 'ar');
+  await page.goto('/library/dictionary');
+  await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+  const query = page.locator('#dictionary-query');
+  await query.fill('appl');
+  const word = page.getByRole('option', { name: 'apple', exact: true });
+  await expect(word).toBeVisible();
+  expect(await word.evaluate(option => {
+    const prefix = option.querySelector('strong')!;
+    const ending = document.createRange();
+    ending.selectNodeContents(prefix.nextSibling!);
+    return prefix.getBoundingClientRect().right <= ending.getBoundingClientRect().left + 1;
+  })).toBe(true);
+  await query.press('ArrowDown');
+  await expect(word).toHaveAttribute('aria-selected', 'true');
+  await query.press('Enter');
+  await expect(page.locator('.dictionary-results h3')).toHaveText('apple');
+});
+
+test('dictionary keyboard suggestions stay reachable between fixed navigation bars', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 440 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/library/dictionary');
+  await page.locator('#dictionary-query').waitFor();
+  await page.evaluate(() => { document.documentElement.style.fontSize = '200%'; });
+  const query = page.locator('#dictionary-query');
+  await query.fill('a');
+  const list = page.getByRole('listbox');
+  await expect(list.getByRole('option')).toHaveCount(64);
+  const before = await page.evaluate(() => scrollY);
+  for (const key of ['ArrowUp', 'ArrowDown', 'ArrowUp']) {
+    await query.press(key);
+    await expect(query).toBeFocused();
+    await expect.poll(() => list.getByRole('option', { selected: true }).evaluate(item => {
+      const box = item.getBoundingClientRect();
+      const header = document.querySelector('#root > header')!.getBoundingClientRect();
+      const nav = document.querySelector('#root > .mobile-nav')!.getBoundingClientRect();
+      return box.top >= header.bottom - 1 && box.bottom <= nav.top + 1 &&
+        item.contains(document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2));
+    })).toBe(true);
+    expect(await page.evaluate(() => scrollY)).toBe(before);
+  }
+  await query.press('Escape');
+  await expect(list).toBeHidden();
 });
 
 test('a refreshed dictionary suggestion list cannot submit a removed keyboard selection', async ({ page }) => {
@@ -219,6 +271,53 @@ communityDictionary = async function(...args) {
   await expect(page.locator('.dictionary-results .sense-star[aria-pressed=true]')).toHaveCount(1);
   await expect(page.locator('.dictionary-results .sense-star[aria-pressed=false]')).toHaveCount(1);
   expect(await page.evaluate(() => (window as unknown as { bookmarkReads: number }).bookmarkReads)).toBe(0);
+  const bookmarks = await page.context().newPage();
+  await bookmarks.goto('/library/saved');
+  const savedStar = bookmarks.locator('.saved-word .sense-star').first();
+  const dictionaryStar = page.locator('.dictionary-results .sense-star').first();
+  await savedStar.click();
+  await expect(dictionaryStar).toHaveAttribute('aria-pressed', 'false');
+  await savedStar.click();
+  await expect(dictionaryStar).toHaveAttribute('aria-pressed', 'true');
+  await bookmarks.close();
+});
+
+test('a delayed bookmark write respects the other tab and repeated clicks', async ({ page }) => {
+  await page.route(/\/src\/data\/memory\.ts(?:\?.*)?$/, async route => {
+    const response = await route.fetch();
+    await route.fulfill({ response, body: `${await response.text()}
+const removeNormally = removeSense;
+let removedOnce = false;
+removeSense = async function(...args) {
+  await removeNormally(...args);
+  if (!removedOnce) {
+    removedOnce = true;
+    await new Promise(resolve => window.finishBookmarkRemoval = resolve);
+  }
+};` });
+  });
+  await page.goto('/library/dictionary?q=book');
+  const star = page.locator('.dictionary-results .sense-star').first();
+  await star.click();
+  await expect(star).toHaveAttribute('aria-pressed', 'true');
+  const bookmarks = await page.context().newPage();
+  await bookmarks.goto('/library/saved');
+  const otherStar = bookmarks.locator('.saved-word .sense-star').first();
+  await expect(otherStar).toHaveAttribute('aria-pressed', 'true');
+  await star.click();
+  await expect(star).toBeDisabled();
+  await expect(otherStar).toHaveAttribute('aria-pressed', 'false');
+  await otherStar.click();
+  await expect(otherStar).toHaveAttribute('aria-pressed', 'true');
+  await page.evaluate(() => (window as unknown as { finishBookmarkRemoval: () => void }).finishBookmarkRemoval());
+  await expect(star).toBeEnabled();
+  await expect(star).toHaveAttribute('aria-pressed', 'true');
+  await star.click();
+  await star.click();
+  await expect(star).toBeEnabled();
+  await expect(star).toHaveAttribute('aria-pressed', 'true');
+  await expect(otherStar).toHaveAttribute('aria-pressed', 'true');
+  await bookmarks.close();
 });
 
 test('leaving a pending dictionary lookup does not add an unseen history entry', async ({ page }) => {
@@ -339,6 +438,40 @@ test('selection actions and lookup fit the panned visual viewport after zoom', a
   await expect(popup.getByText('A place where you can read or borrow books.')).toBeVisible();
   await expect(popup).toHaveCSS('transform', 'none'); await bounds(popup);
   await page.keyboard.press('Escape'); await expect(popup).toHaveCount(0);
+});
+
+for (const [width, term] of [[568, 'library'], [320, 'Meet at the library at ten. Bring your student card. We will read together.']] as const) test(`enlarged learning lookups scroll inside a short viewport at ${width}px`, async ({ page }) => {
+  await page.setViewportSize({ width, height: 320 });
+  await openSnapshot(page, 'a1-reading', true);
+  await page.evaluate(() => { document.documentElement.style.fontSize = '200%'; });
+  const point = await highlightPassageWord(page, term);
+  await page.evaluate(async y => {
+    const selection = getSelection()!, range = selection.getRangeAt(0).cloneRange();
+    selection.removeAllRanges();
+    scrollBy(0, y - innerHeight / 2);
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    selection.addRange(range);
+  }, point.y);
+  await page.locator('.selection-dictionary-menu button').first().press('Enter');
+  const card = page.getByRole('dialog');
+  await expect(card.getByRole('heading', { name: term, exact: true })).toBeAttached();
+  await expect(card.getByRole('status')).toHaveCount(0);
+  const bounds = (await card.boundingBox())!;
+  expect(bounds.y).toBeGreaterThanOrEqual(8);
+  expect(bounds.y + bounds.height).toBeLessThanOrEqual(312);
+  const position = await page.evaluate(() => scrollY);
+  await card.hover();
+  await page.mouse.wheel(0, 2500);
+  await expect.poll(() => card.evaluate(el => el.scrollTop)).toBeGreaterThan(0);
+  const online = card.locator('.selection-dictionary-online');
+  await expect(online).toBeInViewport();
+  expect(await online.evaluate(el => {
+    const rect = el.getBoundingClientRect();
+    return el.contains(document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2));
+  })).toBe(true);
+  expect(await page.evaluate(() => scrollY)).toBe(position);
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.reading-workspace')).toBeFocused();
 });
 
 test.describe('touch selection', () => {

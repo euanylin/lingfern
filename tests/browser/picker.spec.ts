@@ -3,6 +3,26 @@ import { expectPickerAlignment } from './picker';
 
 test.use({ launchOptions: { ignoreDefaultArgs: ['--hide-scrollbars'] } });
 
+test('a short settings page keeps the language options and trigger clear of both navigation bars', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 520 });
+  await page.goto('/settings');
+  const trigger = page.locator('.settings-language .setting-trigger');
+  await trigger.click();
+  const bounds = await expectPickerAlignment(trigger);
+  expect(bounds.menu.bottom <= bounds.anchor.top || bounds.menu.top >= bounds.anchor.bottom).toBe(true);
+  const menu = page.getByRole('listbox');
+  for (const [key, option] of [['Home', menu.getByRole('option').first()], ['End', menu.getByRole('option').last()]] as const) {
+    await page.keyboard.press(key);
+    await expect(option).toBeFocused();
+    expect(await option.evaluate(element => {
+      const box = element.getBoundingClientRect();
+      return element.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2));
+    })).toBe(true);
+  }
+  await page.keyboard.press('Escape');
+  await expect(trigger).toBeFocused();
+});
+
 test('dragging the thumb keeps the menu open and outer scrolling dismisses it', async ({ page, browserName, headless }) => {
   test.skip(browserName === 'webkit' || browserName === 'firefox' && headless, 'WebKit does not capture this drag; headless Firefox forces scrollbars hidden.');
   await page.setViewportSize({ width: 1280, height: 850 }); await page.goto('/settings');
