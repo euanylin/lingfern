@@ -67,8 +67,67 @@ describe.each([['resource-free', undefined], ['WordNet', lookup]] as const)('phr
     const ordinary = dependency('We met up with the others.');
     ordinary.arc('up', 'met', 'compound:prt');
     ordinary.arc('with', 'others', 'case');
-    expect(phraseTree('Which hook did she put the coat on?')).toMatch(/\[PP \[IN on\] t[₀-₉]+\]/u);
     expect(phraseTree('The paper was written on.')).toMatch(/\[PP \[IN on\] t[₀-₉]+\]/u);
+  });
+
+  it.each([
+    ['Which book did Mary put on the table?', 'VB', 'book', 'on', 'table'],
+    ['What did Mary put in the box?', 'VB', 'What', 'in', 'box'],
+    ['Which book did she think Mary put on the table?', 'VBD', 'book', 'on', 'table'],
+  ])('leaves an object gap before the locative in %s', (sentence, tag, filler, prep, place) => {
+    expect(phraseTree(sentence)).toContain(`[VP [${tag} put] t₁ [PP [IN ${prep}] [NP`);
+    expect(treeText(drawTree(sentence, 'xbar', pos))).toContain(`[V put] [NP t₁] [PP [P' [P ${prep}]`);
+    const graph = dependency(sentence);
+    graph.arc(filler, 'put', 'obj');
+    graph.arc(prep, place, 'case');
+    graph.arc(place, 'put', 'obl');
+  });
+
+  it('resolves the same placement frame inside an object relative', () => {
+    const sentence = 'The book that Mary put on the table fell.';
+    expect(phraseTree(sentence)).toContain('[VP [VBD put] t₁ [PP [IN on] [NP');
+    const graph = dependency(sentence);
+    graph.arc('that', 'put', 'obj');
+    graph.arc('on', 'table', 'case');
+    graph.arc('table', 'put', 'obl');
+  });
+
+  it.each([
+    ['Which box did she put the book in?', 'box', 'book', 'in'],
+    ['Which hook did she put the coat on?', 'hook', 'coat', 'on'],
+    ['Which box did she put it in?', 'box', 'it', 'in'],
+    ['Which box did he say Mary put the book in?', 'box', 'book', 'in'],
+  ])('leaves the gap inside the stranded locative in %s', (sentence, filler, object, prep) => {
+    expect(phraseTree(sentence)).toContain(`[PP [IN ${prep}] t₁]`);
+    expect(treeText(drawTree(sentence, 'xbar', pos))).toContain(`[PP [P' [P ${prep}] [NP t₁]]]`);
+    const graph = dependency(sentence);
+    graph.arc(object, 'put', 'obj');
+    graph.arc(filler, 'put', 'obl');
+    graph.arc(prep, filler, 'case');
+  });
+
+  it.each(['Who put on the coat?', 'Who put the coat on?', 'Where did Mary put on the coat?', 'When did Mary put the coat on?', 'Which day did Mary put on the coat?'])(
+    'retains the particle when the overt NP is the object in %s', sentence => {
+      const graph = dependency(sentence);
+      graph.arc('on', 'put', 'compound:prt');
+      graph.arc('coat', 'put', 'obj');
+    });
+
+  it('parses an adjective as the complement of a full nominal object', () => {
+    const sentence = 'Alice considers Bob intelligent.';
+    expect(phraseTree(sentence)).toContain('[VP [VBZ considers] [NP [NNP Bob]] [ADJP [JJ intelligent]]]');
+    expect(treeText(drawTree(sentence, 'xbar', pos))).toContain("[V considers] [NP [N' [N Bob]]] [AP [A' [A intelligent]]]");
+    const graph = dependency(sentence);
+    graph.arc('Bob', 'considers', 'obj');
+    graph.arc('intelligent', 'considers', 'xcomp');
+    const expanded = dependency('Alice considers the new student very intelligent.');
+    expanded.arc('student', 'considers', 'obj');
+    expanded.arc('intelligent', 'considers', 'xcomp');
+    expanded.arc('very', 'intelligent', 'advmod');
+    dependency('We kept the door open.').arc('open', 'kept', 'xcomp');
+    dependency('Alice considers him intelligent.').arc('intelligent', 'considers', 'xcomp');
+    dependency('She found something useful.').arc('useful', 'something', 'amod');
+    dependency('She met someone intelligent.').arc('intelligent', 'someone', 'amod');
   });
 
   it.each([

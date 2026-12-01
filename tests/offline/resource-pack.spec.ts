@@ -24,6 +24,9 @@ test('prepared Library state follows installs and removals in another tab', asyn
   const row = page.locator('.package-row').filter({ hasText: '英语用法词典' });
   await expect(row).toContainText('已安装');
   await expect(page.locator('.offline-install')).toHaveAttribute('aria-busy', 'false');
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await expect(row).toContainText('已安装');
+  await expect(row.locator('input')).toBeEnabled();
   release(); await page.unrouteAll({ behavior: 'wait' });
   await otherRow.locator('input').check();
   await other.getByRole('button', { name: '删除所选资源', exact: true }).click();
@@ -57,6 +60,57 @@ test('imports a verified ZIP offline and leaves an existing package intact after
   await page.goto('/library/grammar');
   await page.getByRole('textbox', { name: '搜索单词、搭配或用法疑问' }).fill('条件句');
   await expect.poll(() => page.locator('.grammar-results details').count()).toBeGreaterThanOrEqual(2);
+});
+
+test('a catalogue upgrade reuses only matching files from a completed grammar installation offline', async ({ page, context }) => {
+  await page.goto('/library');
+  await page.evaluate(() => navigator.serviceWorker.ready);
+  await page.reload();
+  await page.getByLabel('导入 ZIP').setInputFiles(pack('grammar'));
+  const row = page.locator('.package-row').filter({ hasText: '英语用法词典' });
+  await expect(row).toContainText('已安装');
+
+  const catalogue: ResourceCatalogue = await (await page.request.get('/resources/catalogue.json')).json();
+  const grammar = catalogue.offline.groups.find(item => item.id === 'grammar')!;
+  const oldVersion = grammar.version;
+  grammar.version = 'next-grammar';
+  const retained = grammar.files.find(file => file.path === '/grammar/entries.json')!;
+  const changed = grammar.files.find(file => file.path === '/grammar/i18n/de.json')!;
+  changed.sha256 = '0'.repeat(64);
+  const removed = grammar.files.find(file => file.path === '/grammar/i18n/ar.json')!;
+  grammar.files = grammar.files.filter(file => file !== removed);
+  grammar.bytes -= removed.bytes;
+  catalogue.downloads.packs.find(pack => pack.id === grammar.id)!.version = grammar.version;
+  const audio = catalogue.offline.groups.find(item => item.id === 'audio-a1')!;
+  audio.version = 'next-audio';
+  const precachedWord = audio.files.find(file => file.path.endsWith('/word-1.mp3'))!;
+  precachedWord.sha256 = '0'.repeat(64);
+  catalogue.downloads.packs.find(pack => pack.id === audio.id)!.version = audio.version;
+  await page.route('**/resources/catalogue.json', route => route.fulfill({ json: catalogue }));
+  await page.reload();
+  await expect.poll(() => page.evaluate(async () => {
+    const cached = await caches.match('/resources/catalogue.json', { cacheName: 'lingfern-resource-catalogue' });
+    return ((await cached?.json()) as ResourceCatalogue)?.offline.groups.find(group => group.id === 'grammar')?.version;
+  })).toBe(grammar.version);
+  await expect(row).not.toContainText('已安装');
+  await context.setOffline(true);
+  const digest = (path: string) => page.evaluate(async path => {
+    try {
+      const response = await fetch(path, { cache: 'no-store' });
+      if (!response.ok) return null;
+      const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', await response.arrayBuffer()));
+      return Array.from(hash, byte => byte.toString(16).padStart(2, '0')).join('');
+    } catch { return null; }
+  }, path);
+  expect(await digest(retained.path)).toBe(retained.sha256);
+  expect(await digest(changed.path)).toBeNull();
+  expect(await digest(removed.path)).toBeNull();
+  expect(await digest(precachedWord.path)).toBeNull();
+  await page.evaluate(async version => {
+    const cache = await caches.open(`lingfern-public-grammar-${version}`);
+    await cache.delete(`/offline-complete-grammar-${version}`);
+  }, oldVersion);
+  expect(await digest(retained.path)).toBeNull();
 });
 
 test('downloads and removes multiple resources without creating sync events', async ({ page }) => {

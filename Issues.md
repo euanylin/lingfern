@@ -10,7 +10,6 @@ Updated 2026-12-01. Use the [handoff](DEVELOPMENT_HANDOFF.md) for release state 
 |---|---|---|
 | CORPUS-TOPIC-BALANCE | The November 24 run added 5,627 reading passages and 138 listening clips across 18 topics. In the sampled 1,536 starts per profile, new primary listening appeared in 103 fresh online starts, zero returning online starts with older packs and 605 starts offline with the new packs. Six topics gained only two clips each. | Collect publisher-confirmed continuous recordings for the sparsest topics. Recheck returning exposure with the same seed and history profiles, including the earlier five-point topic-exposure and repeated-work criteria. [Results and criteria](docs/history/README.md#corpus-and-teaching) |
 | TREE-FIRST-PAINT-FIT | The reported mobile trace had CLS 0.106. Compiled Chrome at 412 × 823 px confirmed the fit fix reused the root node with 0.047 px movement and no layout-shift entries. The test used isolated browser data and stubbed API and Service Worker registration. The prerendered toolbar shows 100% until hydration. | After publication, repeat the live PageSpeed run for the same route to check the shift and confirm fit, zoom and fullscreen controls. |
-| DEVELOPMENT-DEPENDENCY-ADVISORIES | The December 1 npm audit found 10 moderate development dependency entries through the `minimatch` and `glob` chains. The production dependency audit returned zero findings. Updating `cross-spawn` from 7.0.6 to 7.1.2 cleared the critical Windows development-tool advisory. Workbox calls `globSync` with build-owned patterns and no abort signal. ESLint uses the project tsconfig. | Recheck compatible upstream releases for both chains and run lint, unit tests and the production build before changing them. [Windows advisory](https://github.com/advisories/GHSA-ghv9-86vm-4v8m) |
 
 ## Syntax-analysis boundaries
 
@@ -26,6 +25,18 @@ The November 30 audit validated specific repairs across the rule route and four 
 `src/shared/tree-lexicon.ts` is generated from the installed WordNet buckets. Regenerate it with `npm run tree:lexicon` after dictionary changes. [Lexicon regression](tests/tree-lexicon.test.ts)
 
 ## Resolved maintenance issues
+
+### December 1 GitHub review repairs
+
+| Reproduction | Repair and regression |
+|---|---|
+| Refresh the public catalogue over a stalled connection with an installed copy. | Ordinary reads use the validated local catalogue. Installations can await the in-flight refresh, which has a 10-second network timeout. If the catalogue is unavailable on a cold start, the reading generator can still use a previously imported corpus. [Runtime catalogue](src/data/runtimeResources.ts) · [Cold-start regression](tests/runtime-resources.test.ts) |
+| Change one file in an installed resource group and reopen offline. | The worker can serve individual files from an older completed installation of that group after checking the current path, byte length and SHA-256. The group still requires its current complete installation to show as ready. [Offline regression](tests/offline/resource-pack.spec.ts) |
+| Submit `5` to a completion or gap that only accepts `-5`. Reopen a previously graded worksheet after upgrading. | New attempts preserve numeric signs. Reviews use the stored single-answer outcome and the recorded gap rule. An attempt graded after its session's scoring hash changed carries its own hash in sync and backup. A profile ZIP containing an attempt-level hash uses format 9. [Community ZIP submission](tests/communityPack.test.ts) · [Historical review](tests/browser/material-workspace.spec.ts) |
+| Expire the editing heartbeat while a second tab tries to delete a record, restart a combined session or remove the profile. | Local deletion and restart check the held session Web Lock as well as the lease inside the write transaction. [Session deletion](tests/session-deletion.test.ts) · [Record deletion](tests/deletion.test.ts) |
+| Generate a tree for “Which book did Mary put on the table?” or “Alice considers Bob intelligent.” | The rule parser retains the object gap and locative phrase in the question and separates the adjective complement from the noun phrase in the statement. [Tree regressions](tests/tree-audit-phrases.test.ts) |
+| Build the same topic ZIP in New York and Shanghai, or shrink the daily quote runtime from 65 to two records. | ZIP writers use the published calendar timestamp. Quote generation removes obsolete numbered chunks after the new output is written. [Package regression](tests/topic-packs.test.mjs) · [Quote generator](scripts/daily-quote-runtime.mjs) |
+| **DEVELOPMENT-DEPENDENCY-ADVISORIES** and review test timeouts | Updated the TypeScript ESLint development packages and pinned Workbox's build-time glob implementation. Native byte comparisons retain full resource equality and the 150-seed corpus property has its own time budget. [Dependency pins](package.json) · [Cancellation](tests/resource-cancellation.test.ts) · [Corpus property](tests/corpus-b1-reference.test.ts) |
 
 ### December 1 release review
 

@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { readFileSync } from 'node:fs';
-import { zipSync } from 'fflate';
+import { zipPackage } from './package-zip.mjs';
 export const sha = value => createHash('sha256').update(value).digest('hex');
 const metadataLimit = 5 * 1024 * 1024, assetLimit = 20 * 1024 * 1024;
 const json = value => Buffer.from(JSON.stringify(value));
@@ -105,7 +105,7 @@ export function createTopicPacks(entries, titles, terms) {
         files: Object.fromEntries(Object.entries(files).map(([name, bytes]) => [name, { bytes: bytes.length, sha256: sha(bytes) }])) };
       const manifestBytes = json(manifest);
       if (manifestBytes.length > 64 * 1024) throw Error('TOPIC_MANIFEST_LIMIT');
-      const bytes = zipSync(Object.fromEntries(Object.entries({ ...files, 'manifest.json': manifestBytes }).map(([name, bytes]) => [name, [bytes, { mtime: new Date('1980-01-01T00:00:00Z') }]])), { level: 6 });
+      const bytes = zipPackage({ ...files, 'manifest.json': manifestBytes });
       if (bytes.length > assetLimit) throw Error('TOPIC_STATIC_ASSET_LIMIT');
       const mediaBytes = Object.entries(files).filter(([name]) => name.startsWith('media/')).reduce((total, [, data]) => total + data.length, 0);
       const expandedBytes = manifestBytes.length + Object.values(files).reduce((total, data) => total + data.length, 0);

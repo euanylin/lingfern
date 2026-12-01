@@ -1,9 +1,9 @@
-import { beforeEach, expect, it } from 'vitest';
+import { beforeEach, expect, it, vi } from 'vitest';
 import reading from './fixtures/content/a1-reading.json';
 import listening from './fixtures/content/a1-listening.json';
 import check from './fixtures/content/a1-check-reading.json';
-import { advance, attempts, claimSession, createCombinedPractice, createSession, db, exposures, feedbackNotes, markExposure, releaseSession, saveDraft, sessions, settings, submit } from '../src/data/db';
-import { deleteLearningSession, purgeDeletedRecords } from '../src/data/deletion';
+import { advance, attempts, claimSession, createCombinedPractice, createSession, db, exposures, feedbackNotes, markExposure, releaseSession, saveDraft, sessionLockName, sessions, settings, submit } from '../src/data/db';
+import { deleteLearningSession, purgeDeletedRecords, restartPractice, deleteLocalProfile } from '../src/data/deletion';
 import { exportBackup, importBackup, inspectBackup } from '../src/data/backup';
 import { pendingSyncBatch, readSyncEvents, receiveSyncBatch } from '../src/data/sync';
 import { projectSyncEvents, validateSyncBatch } from '../src/shared/sync';
@@ -50,6 +50,24 @@ it('deletes both combined parts, including an unanswered draft, and leaves anoth
   await deleteLearningSession('p', pair[1].id);
   expect((await sessions.toArray()).map(session => session.id).sort()).toEqual(other.map(session => session.id).sort());
   await expect(claimSession(pair[0].id, 'reader')).rejects.toThrow('NOT_FOUND');
+});
+
+it('protects a suspended editor across deletion, restart and profile removal until its Web Lock releases', async () => {
+  const pair = await createCombinedPractice(reading, listening, 'p');
+  await db.table('profiles').put({ id: 'p', name: 'Profile', createdAt: new Date().toISOString() });
+  await settings.put({ key: 'activeProfile', value: 'p' });
+  await claimSession(pair[1].id, 'editor', Date.now() - 60_000, 'p', true);
+  const held = [{ name: sessionLockName(pair[1].id) }];
+  vi.stubGlobal('navigator', { locks: { query: async () => ({ held }), request: async (_name: string, _options: unknown, fn: (lock: object) => unknown) => fn({}) } });
+  try {
+    await expect(deleteLearningSession('p', pair[0].id)).rejects.toThrow('BUSY');
+    await expect(restartPractice('p', pair[0].id)).rejects.toThrow('BUSY');
+    await expect(deleteLocalProfile('p', 'Profile')).rejects.toThrow('BUSY');
+    expect(await sessions.count()).toBe(2);
+    held.pop();
+    await deleteLearningSession('p', pair[0].id);
+    expect(await sessions.count()).toBe(0);
+  } finally { vi.unstubAllGlobals(); }
 });
 
 it('keeps profile and live-editor guards and rolls back all changes on storage failure', async () => {

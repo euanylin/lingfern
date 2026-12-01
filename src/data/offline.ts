@@ -2,6 +2,7 @@ import { readResourceBytes } from './resourceBytes';
 import { loadRuntimeResources, runtimeResources } from './runtimeResources';
 import { notifyResourceChange, removeResources } from './resourceChanges';
 import { mutateResourceCache } from './resourceMutation';
+import { previousOfflineCaches } from '../shared/resourceCatalogue';
 
 export const offlineGroups = runtimeResources.offline.groups;
 type OfflineGroup = (typeof offlineGroups)[number];
@@ -56,18 +57,27 @@ export async function installedOfflineGroups() {
 }
 
 export async function removeOfflineResources(ids: string | string[]) {
-  await loadRuntimeResources();
-  const names = [...new Set(typeof ids === 'string' ? [ids] : ids)].map(offlineCacheName);
+  await loadRuntimeResources('await-refresh');
+  const selected = [...new Set(typeof ids === 'string' ? [ids] : ids)].map(id => {
+    const item = group(id);
+    if (!item) throw new Error('UNKNOWN_PACKAGE');
+    return item;
+  });
   if (!('caches' in window)) throw new Error('UNSUPPORTED');
-  await removeResources(names, name => mutateResourceCache(name, async assertActive => {
+  const names = await caches.keys();
+  const remove = (name: string) => mutateResourceCache(name, async assertActive => {
     assertActive();
     await caches.delete(name);
     if (await caches.has(name)) throw new Error('REMOVE_FAILED');
-  }));
+  });
+  await removeResources(selected, async item => {
+    for await (const old of previousOfflineCaches(item, names)) await remove(old);
+    await remove(offlineCacheName(item));
+  });
 }
 
 export async function installOfflineResources(id: string, onProgress: (bytes: number) => void, signal: AbortSignal) {
-  await loadRuntimeResources();
+  await loadRuntimeResources('await-refresh');
   const item = group(id);
   if (!item) throw new Error('UNKNOWN_PACKAGE');
   if (!('caches' in window) || !crypto.subtle) throw new Error('UNSUPPORTED');

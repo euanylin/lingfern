@@ -8,7 +8,7 @@ import { appendSyncEvent, boundedReferences, readSyncEvents, type NewEvent } fro
 import { migrateLookupHistory } from './lookupHistory';
 import { canonicalJson, exposureContactKey, projectSyncEvents, syncSettingSchema } from '../shared/sync';
 import Dexie, { type Table } from 'dexie';
-import { teachingSupport, lessonSchema, questions, score, validateAnswer, validateSelfAssessment, type Answer, type Lesson, type SelfAssessment } from '../shared/content';
+import { teachingSupport, lessonSchema, savedLessonSchema, questions, score, validateAnswer, validateSelfAssessment, type Answer, type Lesson, type Question, type SelfAssessment } from '../shared/content';
 import type { SpokenCorpus } from '../core/spokenCorpus';
 import type { Corpus } from '../core/corpus';
 import type { CommunityDictionaryEntry, CommunitySource } from './communityPack';
@@ -26,7 +26,7 @@ export type Session = {
 };
 export type Attempt = {
   id: string; syncRecordId?: string; sessionId: string; profileId: string; questionId: string; rootId: string;
-  answer: Answer; correct: boolean | null; rule: string; assistance: Assistance; submittedAt: string;
+  answer: Answer; correct: boolean | null; rule: string; scoringHash?: string; assistance: Assistance; submittedAt: string;
   selfAssessment?: SelfAssessment;
 };
 export type Profile = { id: string; name: string; nameIsCustom?: true; createdAt: string; preferences?: Preferences };
@@ -65,14 +65,18 @@ export async function saveFeedbackNote(note: FeedbackNote) {
 const LEASE_MS = 15_000;
 export const sessionLockName = (id: string) => `lingfern-session:${id}`;
 
-export async function whenLearningIdle(activate: () => boolean): Promise<boolean> {
-  // Suspended tabs may still own their Web Lock after the heartbeat lease expires.
-  const snapshot = await navigator.locks?.query?.();
+export async function sessionInUse() {
+  // A suspended tab can keep its Web Lock after the heartbeat lease expires.
+  const snapshot = typeof navigator !== 'undefined' ? await navigator.locks?.query?.() : undefined;
   const held = new Set(snapshot?.held?.map(lock => lock.name));
+  const now = Date.now();
+  return (session: Session) => held.has(sessionLockName(session.id)) || !!session.owner && session.leaseUntil > now;
+}
+
+export async function whenLearningIdle(activate: () => boolean): Promise<boolean> {
+  const isBusy = await sessionInUse();
   return db.transaction('r', sessions, async () => {
-    const now = Date.now();
-    const busy = await sessions.where('status').equals('active')
-      .filter(session => held.has(sessionLockName(session.id)) || !!session.owner && session.leaseUntil > now).first();
+    const busy = await sessions.where('status').equals('active').filter(isBusy).first();
     return !busy && activate();
   });
 }
@@ -177,7 +181,7 @@ async function owned(id: string, owner: string) {
   if (!session) throw new Error('NOT_FOUND');
   if (session.recordsDeleted) throw new Error('RECORD_DELETED');
   if (session.owner !== owner) throw new Error('BUSY');
-  lessonSchema.parse(session.lesson);
+  savedLessonSchema.parse(session.lesson);
   await assertCheckDevice(session);
   if (session.workspace) validateWorkspace(session.lesson, session.workspace);
   const now = Date.now();
@@ -322,14 +326,20 @@ async function captureExposure(profileId: string, event: Extract<NewEvent, { typ
   await appendSyncEvent(profileId, bounded, db, { occurredAt });
 }
 
+function scoreForSession(session: Session, question: Question, answer: Answer) {
+  const result = score(question, answer);
+  const scoringHash = __LINGFERN_RULE_HASHES__.scoring;
+  return session.ruleHashes?.scoring === scoringHash ? result : { ...result, scoringHash };
+}
+
 function taskSyncEvents(session: Session, saved: Attempt, item: ReturnType<typeof questions>[number]): NewEvent[] {
-  const id = session.id;
+  const id = session.id, scoringHash = saved.scoringHash ?? session.ruleHashes?.scoring;
   return [
     { type: 'completion', payload: {
       recordId: saved.syncRecordId ?? saved.id, sessionId: session.syncSessionId ?? id, questionId: saved.questionId, rootId: saved.rootId,
       goalId: session.lesson.goalId, skill: session.lesson.skill, level: session.lesson.targetLevel,
       mode: session.lesson.mode === 'check' ? 'check' : 'practice', contentHash: session.contentHash,
-      ...(session.ruleHashes ? { scoringHash: session.ruleHashes.scoring } : {}), correct: saved.correct,
+      ...(scoringHash ? { scoringHash } : {}), correct: saved.correct,
       assistance: { hintLevel: saved.assistance.hintLevel, dictionaryUsed: !!saved.assistance.dictionaryUsed,
         audioCompleted: !!saved.assistance.audioCompleted, playbackRequests: saved.assistance.playbackRequests ?? 0,
         ...(saved.assistance.teachingProvided ? { teachingProvided: true } : {}) },
@@ -346,7 +356,6 @@ export async function submit(id: string, owner: string, answer: Answer) {
     const all = questions(session.lesson);
     const { material, question } = all[session.position];
     if (session.lesson.skill === 'listening' && !session.assistance.audioCompleted) throw new Error('NO_AUDIO');
-    const result = score(question, answer);
     const attemptId = `${id}:${question.id}`;
     const existing = await attempts.get(attemptId);
     if (existing) {
@@ -355,7 +364,7 @@ export async function submit(id: string, owner: string, answer: Answer) {
     }
     const attempt: Attempt = {
       id: attemptId, ...(session.syncSessionId ? { syncRecordId: `${session.syncSessionId}:${question.id}` } : {}), sessionId: id, profileId: session.profileId, questionId: question.id,
-      rootId: material.rootId, answer, ...result, assistance: { ...session.assistance, ...(teachingSupport(session.lesson, material.rootId, session.assistance.teachingProvided) ? { teachingProvided: true } : {}) }, submittedAt: new Date().toISOString(),
+      rootId: material.rootId, answer, ...scoreForSession(session, question, answer), assistance: { ...session.assistance, ...(teachingSupport(session.lesson, material.rootId, session.assistance.teachingProvided) ? { teachingProvided: true } : {}) }, submittedAt: new Date().toISOString(),
     };
     await attempts.add(attempt);
     await sessions.update(id, { draft: answer, status: session.position === all.length - 1 ? 'completed' : 'active' });
@@ -499,7 +508,7 @@ export async function bootstrapSyncEvents(profileId: string) {
     }
     for (const session of localSessions) {
       if (session.status !== 'completed') continue;
-      const all = questions(lessonSchema.parse(session.lesson));
+      const all = questions(savedLessonSchema.parse(session.lesson));
       if (!all.every(item => {
         const attempt = answers.get(`${session.id}:${item.question.id}`);
         return attempt?.sessionId === session.id && attempt.rootId === item.material.rootId || 'criteria' in item.question && session.workspace?.skipped?.includes(item.question.id);
@@ -587,15 +596,15 @@ export async function submitWorkspace(id: string, owner: string) {
       if (workspace.skipped?.includes(item.question.id)) { if (existing) throw new Error('CONFLICT'); continue; }
       const answer = workspace.drafts[item.question.id] ?? existing?.answer ?? (all[session.position].question.id === item.question.id ? session.draft : undefined);
       if (answer === undefined) throw new Error('UNSAVED');
-      const result = score(item.question, answer), assistance = workspaceAssistance(session.lesson, workspace, item.material);
       workspace.drafts[item.question.id] = answer;
       if (existing) {
         if (JSON.stringify(existing.answer) !== JSON.stringify(answer)) throw new Error('CONFLICT');
         saved.push(existing); continue;
       }
+      const assistance = workspaceAssistance(session.lesson, workspace, item.material);
       if (session.lesson.skill === 'listening' && !assistance.audioCompleted) throw new Error('NO_AUDIO');
       const attempt: Attempt = { id: recordId, ...(session.syncSessionId ? { syncRecordId: `${session.syncSessionId}:${item.question.id}` } : {}), sessionId: id, profileId: session.profileId,
-        questionId: item.question.id, rootId: item.material.rootId, answer, ...result, assistance, submittedAt: new Date().toISOString() };
+        questionId: item.question.id, rootId: item.material.rootId, answer, ...scoreForSession(session, item.question, answer), assistance, submittedAt: new Date().toISOString() };
       await attempts.add(attempt); saved.push(attempt);
     }
     if (session.status !== 'completed') for (const record of saved) for (const event of taskSyncEvents(session, record, all.find(item => item.question.id === record.questionId)!)) {

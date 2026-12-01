@@ -19,7 +19,7 @@ export async function installedSourcePacks(profileId: string) {
   return new Set(sourcePacks.filter(pack => ready.has(pack.sha256)).map(pack => pack.id));
 }
 export async function installSourcePack(id: string, profileId: string, signal?: AbortSignal, onProgress: (bytes: number) => void = () => {}) {
-  await loadRuntimeResources();
+  await loadRuntimeResources('await-refresh');
   const entry = sourcePacks.find(pack => pack.id === id || pack.sha256 === id);
   if (!entry) throw new Error('UNKNOWN_PACKAGE');
   const response = await fetch(entry.path, { cache: 'no-cache', redirect: 'error', credentials: 'omit', signal });
@@ -40,7 +40,7 @@ export async function installSourcePack(id: string, profileId: string, signal?: 
       clips: await reviewedExcerpts(record, record.clips) })))).filter(record => record.clips.length) } } : {}) };
 }
 export async function removeSourcePack(ids: string | string[], profileId: string) {
-  await loadRuntimeResources();
+  await loadRuntimeResources('await-refresh');
   const selected = [...new Set(typeof ids === 'string' ? [ids] : ids)];
   const entries = selected.map(id => { const entry = sourcePacks.find(pack => pack.id === id); if (!entry) throw new Error('UNKNOWN_PACKAGE'); return entry; });
   await removeResources(entries, entry => {

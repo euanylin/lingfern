@@ -314,6 +314,29 @@ for (const raw of [worksheet, listening]) test(`Test hides teaching, hints, dict
   await expect(page.locator('.workspace-review')).toHaveCount(0);
 });
 
+test('keeps signed completion and gap results consistent when reopening an older submission', async ({ page }) => {
+  const { signedNumberReading } = await import('../fixtures/workspace-lessons');
+  const { id } = await start(page, signedNumberReading());
+  await page.locator('.completion-answer textarea').fill('5');
+  await page.locator('.workspace-questions form > button').click();
+  const inputs = page.locator('.inline-gap textarea');
+  await inputs.nth(0).fill('5');
+  await inputs.nth(1).fill('+6');
+  await page.getByRole('button', { name: '提交练习', exact: true }).click();
+  const results = page.locator('.workspace-review .slot-result');
+  await expect(results).toHaveText([/×/, /×/, /✓/]);
+  await page.evaluate(async sessionId => {
+    const { attempts } = await import('/src/data/db.ts' as string);
+    await attempts.where('sessionId').equals(sessionId).modify((row: { rule: string; correct: boolean }) => {
+      row.rule = row.rule.replace(/-v2$/, '-v1');
+      row.correct = true;
+    });
+  }, id);
+  await page.reload();
+  await expect(results).toHaveText([/✓/, /✓/, /✓/]);
+  await expect(page.locator('.feedback')).toContainText('3/3');
+});
+
 test('real recording multi-gap input saves independently, keeps playback and reports a partial group score after submission', async ({ page }) => {
   const { multiGapListening } = await import('../fixtures/workspace-lessons');
   const lesson = multiGapListening(), { id } = await start(page, lesson);

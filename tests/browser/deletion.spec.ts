@@ -1,5 +1,46 @@
 import { expect, test } from '@playwright/test';
 
+test('a suspended editor tab protects its session after the heartbeat expires', async ({ page, context }) => {
+  await page.goto('/today');
+  await expect(page.getByRole('heading', { name: '今日', exact: true })).toBeVisible();
+  const { id, lockName } = await page.evaluate(async () => {
+    const data = await import('/src/data/db.ts' as string);
+    const { default: fixture } = await import('/tests/fixtures/content/a1-reading.json' as string);
+    const session = await data.createSession(fixture);
+    return { id: session.id, lockName: data.sessionLockName(session.id) };
+  });
+  const editor = await context.newPage();
+  await editor.goto(`/learn/${id}`);
+  await expect(editor.locator('.material-workspace')).toBeVisible();
+  const cdp = await context.newCDPSession(editor);
+  await cdp.send('Page.setWebLifecycleState', { state: 'frozen' });
+  await page.goto('/progress');
+  const lockHeld = () => page.evaluate(async name => (await navigator.locks.query()).held?.some(lock => lock.name === name), lockName);
+  await expect.poll(lockHeld).toBe(true);
+  await page.evaluate(async id => {
+    const { sessions } = await import('/src/data/db.ts' as string);
+    await sessions.update(id, { leaseUntil: Date.now() - 1 });
+  }, id);
+  await expect(page.evaluate(async id => {
+    const { deleteLearningSession } = await import('/src/data/deletion.ts' as string);
+    await deleteLearningSession('local-guest', id);
+  }, id)).rejects.toThrow('BUSY');
+  await page.locator('.history-delete').click();
+  const dialog = page.getByRole('dialog');
+  const confirm = dialog.getByRole('button', { name: '确认删除', exact: true });
+  await confirm.click();
+  await expect(dialog.getByRole('alert')).toBeVisible();
+  await editor.close();
+  await expect.poll(lockHeld).toBe(false);
+  await confirm.click();
+  await expect(dialog).toHaveCount(0);
+  await expect(page.locator('.history-delete')).toHaveCount(0);
+  expect(await page.evaluate(async id => {
+    const { sessions } = await import('/src/data/db.ts' as string);
+    return await sessions.get(id);
+  }, id)).toBeUndefined();
+});
+
 for (const removeExposure of [false, true]) test(`record deletion requires confirmation and persists after reopening (remove exposure: ${removeExposure})`, async ({ page }) => {
   const width = removeExposure ? 1440 : 320, theme = removeExposure ? 'dark' : 'light';
   await page.setViewportSize({ width, height: 900 }); await page.emulateMedia({ colorScheme: theme });
@@ -11,6 +52,7 @@ for (const removeExposure of [false, true]) test(`record deletion requires confi
     const session = await data.createSession(raw).catch((error: Error) => { throw new Error(`create: ${error.name}: ${error.message}`); }); await data.claimSession(session.id, 'test'); await data.markExposure(session).catch((error: Error) => { throw new Error(`exposure: ${error.name}: ${error.message}`); });
     for (const answer of [1, 2, 1]) { await data.submit(session.id, 'test', answer); await data.advance(session.id, 'test'); }
     await data.submit(session.id, 'test', 2);
+    await data.releaseSession(session.id, 'test');
     const record = (await data.attempts.where('sessionId').equals(session.id).toArray()).find((item: { questionId: string }) => item.questionId === session.lesson.materials[0].questions[0].id)!;
     await data.feedbackNotes.put({ id: 'private-note', profileId: 'local-guest', attemptId: record.id, kind: 'text', content: 'private feedback', unknownReferences: false, createdAt: new Date().toISOString() });
     return { id: record.id, prompt: session.lesson.materials[0].questions[0].prompt };
@@ -50,6 +92,7 @@ for (const removeExposure of [false, true]) test(`record deletion requires confi
   }
   await page.locator('.record-delete').filter({ has: confirm }).screenshot({ path: `output/playwright/record-deletion-confirm-${width}-zh-Hans-${theme}.png` });
   await page.getByRole('button', { name: '确认删除', exact: true }).click();
+  await expect(confirm).toHaveCount(0);
   await expect(page.getByRole('button', { name: '删除此记录', exact: true })).toHaveCount(3);
   const stored = await page.evaluate(async id => {
     const path = '/src/data/db.ts', syncPath = '/src/data/sync.ts'; const data = await import(path);

@@ -64,7 +64,12 @@ export function OfflineInstall({ locale, online, onReady, profileId, initialInst
   const [active, setActive] = useState('');
   const [error, setError] = useState('');
   const controller = useRef<AbortController | null>(null), busy = useRef(false), progressTime = useRef(0);
-  useEffect(() => { if (initialInstalled) setInstalled(initialInstalled); }, [initialInstalled]);
+  useEffect(() => {
+    if (initialInstalled) {
+      setInstalled(initialInstalled);
+      if (offlineGroups.length || sourcePacks.length) setCatalogueState('ready');
+    }
+  }, [initialInstalled]);
   const onReadyRef = useRef(onReady);
   onReadyRef.current = onReady;
   useLayoutEffect(() => {

@@ -6,7 +6,7 @@ import { mutateResourceCache } from './resourceMutation';
 const decoder = new TextDecoder('utf-8', { fatal: true });
 
 export async function inspectResourcePack(bytes: Uint8Array) {
-  await loadRuntimeResources();
+  await loadRuntimeResources('await-refresh');
   const knownPaths = new Set(offlineGroups.flatMap(group => group.files.map(file => file.path.slice(1))));
   if (bytes.length > 20 * 1024 * 1024) throw new Error('PACKAGE_SIZE');
   const digest = [...new Uint8Array(await crypto.subtle.digest('SHA-256', new Uint8Array(bytes)))].map(byte => byte.toString(16).padStart(2, '0')).join('');
@@ -27,7 +27,7 @@ export type ResourcePack = Awaited<ReturnType<typeof inspectResourcePack>>;
 
 // Keep database mutations out of inspection-worker imports.
 export async function installResourcePack(pack: ResourcePack, signal?: AbortSignal) {
-  await loadRuntimeResources();
+  await loadRuntimeResources('await-refresh');
   // The inspection worker can have a newer catalogue than the open page.
   const group = offlineGroups.find(item => item.id === pack.id && item.version === pack.version);
   if (!group) throw new Error('PACKAGE_MANIFEST');

@@ -1,6 +1,6 @@
 import { beforeEach, expect, it, vi } from 'vitest';
 import raw from './fixtures/content/a1-reading.json';
-import { advance, attempts, claimSession, createSession, db, exposures, feedbackNotes, markExposure, saveReadingAnnotation, sessions, settings, submit } from '../src/data/db';
+import { advance, attempts, claimSession, createSession, db, exposures, feedbackNotes, markExposure, saveReadingAnnotation, releaseSession, sessionLockName, sessions, settings, submit } from '../src/data/db';
 import { deleteLearningRecord, purgeDeletedRecords } from '../src/data/deletion';
 import { appendSyncEvent, pendingSyncBatch, readSyncEvents, receiveSyncBatch } from '../src/data/sync';
 import { projectSyncEvents, validateSyncBatch } from '../src/shared/sync';
@@ -12,6 +12,7 @@ async function completed() {
   const session = await createSession(raw, 'p'); await claimSession(session.id, 'owner'); await markExposure(session);
   for (const answer of [1, 2, 1]) { await submit(session.id, 'owner', answer); await advance(session.id, 'owner'); }
   await submit(session.id, 'owner', 2);
+  await releaseSession(session.id, 'owner');
   const record = (await attempts.where('sessionId').equals(session.id).toArray()).find(item => item.questionId === session.lesson.materials[0].questions[0].id)!;
   await feedbackNotes.put({ id: 'note', profileId: 'p', attemptId: record.id, kind: 'text', content: 'private feedback', unknownReferences: false, createdAt: new Date().toISOString() });
   return { session, record };
@@ -30,7 +31,9 @@ it('leaves an archive without tombstones intact without scanning its answers or 
 
 it('deletes private answer/feedback atomically, keeps exposure and immutable batches, and prevents old replay', async () => {
   const { session, record } = await completed();
+  await claimSession(session.id, 'owner');
   await saveReadingAnnotation(session.id, 'owner', { materialId: session.lesson.materials[0].id, note: 'private reading note', highlights: [] });
+  await releaseSession(session.id, 'owner');
   const sealed = (await pendingSyncBatch('p'))!;
   await deleteLearningRecord('p', record.id);
   expect(await attempts.get(record.id)).toBeUndefined(); expect(await feedbackNotes.get('note')).toBeUndefined();
@@ -45,6 +48,15 @@ it('deletes private answer/feedback atomically, keeps exposure and immutable bat
   expect((await readSyncEvents('p')).filter(event => event.type === 'deletion')).toHaveLength(1);
   await claimSession(session.id, 'other');
   await expect(submit(session.id, 'other', 2)).rejects.toThrow('RECORD_DELETED');
+});
+
+it('blocks deleting a submitted answer while its review tab still holds the session lock', async () => {
+  const { session, record } = await completed();
+  vi.stubGlobal('navigator', { locks: { query: async () => ({ held: [{ name: sessionLockName(session.id) }] }) } });
+  try {
+    await expect(deleteLearningRecord('p', record.id)).rejects.toThrow('BUSY');
+    expect(await attempts.get(record.id)).toEqual(record);
+  } finally { vi.unstubAllGlobals(); }
 });
 
 it('failed deletion rolls back the marker and private text; active or foreign profiles cannot be deleted', async () => {

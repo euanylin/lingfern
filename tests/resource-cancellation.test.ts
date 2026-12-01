@@ -59,7 +59,7 @@ it.each(installers.flatMap(installer => ['cached', 'marker', 'final readiness'].
     const retained = entries.get(name)!;
     expect(retained.size).toBe(group.files.length + 1);
     expect(await retained.get(marker)!.clone().text()).toBe(group.version);
-    for (const file of group.files) expect(new Uint8Array(await retained.get(file.path)!.clone().arrayBuffer())).toEqual(files[file.path.slice(1)]);
+    for (const file of group.files) expect(Buffer.from(await retained.get(file.path)!.clone().arrayBuffer()).equals(files[file.path.slice(1)]), file.path).toBe(true);
     if (phase === 'cached') {
       expect(storage.delete).not.toHaveBeenCalled(); expect(put).not.toHaveBeenCalled(); expect(fetch).not.toHaveBeenCalled();
     } else if (install === installers[0].install) {
@@ -140,7 +140,7 @@ it.each(installers.flatMap(installer => ['worker readiness', 'cache write'].map(
     expect(await entries.get(name)?.get(`/offline-complete-${group.id}-${group.version}`)?.clone().text()).toBe(group.version);
     for (const file of group.files) {
       const retained = entries.get(name)?.get(file.path);
-      if (retained) expect(new Uint8Array(await retained.clone().arrayBuffer())).toEqual(files[file.path.slice(1)]);
+      if (retained) expect(Buffer.from(await retained.clone().arrayBuffer()).equals(files[file.path.slice(1)]), file.path).toBe(true);
     }
   } finally { offlineGroups.splice(index, 1, group); vi.unstubAllGlobals(); }
 });

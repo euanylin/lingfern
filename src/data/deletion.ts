@@ -1,5 +1,5 @@
 import Dexie from 'dexie';
-import { attempts, db, exposures, feedbackNotes, profiles, sessions, settings, syncClocks, syncEvents, type Session } from './db';
+import { attempts, db, exposures, feedbackNotes, profiles, sessionInUse, sessions, settings, syncClocks, syncEvents, type Session } from './db';
 import { appendSyncEvent, boundedReferences, readSyncEvents } from './sync';
 import { exposureContactKey, projectSyncEvents } from '../shared/sync';
 import { questions } from '../shared/content';
@@ -10,7 +10,8 @@ export async function deleteLocalProfile(profileId: string, expectedName: string
   const remove = () => db.transaction('rw', db.tables, async () => {
     const profile = await profiles.get(profileId);
     if (!profile || profile.name !== expectedName || (await settings.get('activeProfile'))?.value !== profileId) throw new Error('SYNC_SCOPE_CHANGED');
-    if (await sessions.where('profileId').equals(profileId).filter(session => !!session.owner && session.leaseUntil > Date.now()).count()) throw new Error('BUSY');
+    const isBusy = await Dexie.waitFor(sessionInUse());
+    if (await sessions.where('profileId').equals(profileId).filter(isBusy).first()) throw new Error('BUSY');
     const lease = await settings.get(`profile:${profileId}:syncLease`);
     if (lease && JSON.parse(lease.value).expiresAt > Date.now()) throw new Error('BUSY');
     for (const table of db.tables) {
@@ -101,6 +102,8 @@ export async function deleteLearningRecord(profileId: string, recordId: string, 
     if (local) {
       const session = await sessions.get(local.sessionId);
       if (!session || session.profileId !== profileId || session.status === 'active') throw new Error('BUSY');
+      const isBusy = await Dexie.waitFor(sessionInUse());
+      if (isBusy(session)) throw new Error('BUSY');
     } else if (!original.some(item => item.type === 'completion' && item.payload.recordId === event.payload.targetId) && !projected.deletedRecords.has(event.payload.targetId)) throw new Error('NOT_FOUND');
     if (removeExposure) {
       const completion = original.find(item => item.type === 'completion' && item.payload.recordId === event.payload.targetId);
@@ -131,7 +134,7 @@ export async function restartPractice(profileId: string, sessionId: string) {
       : [current];
     if (selected.some(session => session.profileId !== profileId || session.lesson.mode === 'check' || session.checkGroupId || session.lesson.mode !== current.lesson.mode || !['active', 'completed'].includes(session.status))
       || current.practiceGroupId && (selected.length !== 2 || new Set(selected.map(session => session.lesson.skill)).size !== 2)) throw new Error('PRACTICE_RESTRICTED');
-    if (selected.some(session => session.owner && session.leaseUntil > Date.now())) throw new Error('BUSY');
+    if (selected.some(await Dexie.waitFor(sessionInUse()))) throw new Error('BUSY');
     await deleteSessions(profileId, selected, true);
   });
 }
@@ -146,7 +149,7 @@ export async function deleteLearningSession(profileId: string, sessionId: string
     const selected = await sessions.where('profileId').equals(profileId).filter(session => session.id === sessionId
       || !!current.practiceGroupId && session.practiceGroupId === current.practiceGroupId
       || !!current.checkGroupId && session.checkGroupId === current.checkGroupId).toArray();
-    if (selected.some(session => session.owner && session.leaseUntil > Date.now())) throw new Error('BUSY');
+    if (selected.some(await Dexie.waitFor(sessionInUse()))) throw new Error('BUSY');
     await deleteSessions(profileId, selected, false);
   });
 }

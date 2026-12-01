@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { mkdir, readFile, writeFile, rename, unlink } from 'node:fs/promises';
 import { join } from 'node:path';
-import { zipSync } from 'fflate';
+import { zipPackage } from './package-zip.mjs';
 import assert from 'node:assert/strict';
 
 const publicRoot = process.env.LINGFERN_RESOURCE_PUBLIC_ROOT ?? 'public';
@@ -41,11 +41,9 @@ if (!check) {
 const packs = [];
 for (const group of groups) {
   const manifest = { format: 'lingfern-public-resources', version: 1, groupId: group.id, groupVersion: group.version, files: group.files };
-  // Preserve published 08:00 ZIP wall-time fields in every timezone.
-  const mtime = new Date(1980, 0, 1, 8);
-  const entries = { 'manifest.json': [new TextEncoder().encode(JSON.stringify(manifest)), { mtime }] };
-  for (const file of group.files) entries[file.path.slice(1)] = [await readFile(join(publicRoot, file.path)), { mtime }];
-  const zip = zipSync(entries, { level: 6 });
+  const entries = { 'manifest.json': new TextEncoder().encode(JSON.stringify(manifest)) };
+  for (const file of group.files) entries[file.path.slice(1)] = await readFile(join(publicRoot, file.path));
+  const zip = zipPackage(entries);
   if (zip.length > 20 * 1024 * 1024) throw new Error(`Package exceeds 20 MiB: ${group.id}`);
   const path = packPath(group);
   const pathname = join(publicRoot, path);

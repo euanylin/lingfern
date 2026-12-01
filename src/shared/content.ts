@@ -89,7 +89,7 @@ export const recordingSchema = z.object({
   license: z.string().min(1), synthetic: z.boolean().optional(),
 }).strict();
 const bundledShortListeningSources = [...personalListeningSources.need, ...personalListeningSources.preference, ...orderListeningSources, ...changeListeningSources, ...reasonListeningSources, ...ruleListeningSources, ...mainPointListeningSources, ...conditionListeningSources, ...referenceListeningSources, ...motiveListeningSources, ...intentionListeningSources, ...procedureListeningSources];
-export const lessonSchema = z.object({
+const lessonShape = z.object({
   id: z.string().min(1), targetLevel: levelSchema, skill: z.enum(['reading', 'listening']),
   themes: z.array(topicSchema).min(1).max(5).optional(),
   title: localizedSchema, goal: localizedSchema, goalId: z.string().min(1),
@@ -111,7 +111,8 @@ export const lessonSchema = z.object({
     blocks: z.array(z.object({ id: z.string().min(1), title: z.string().min(1).optional(), text: z.string().min(1) }).strict()).min(1),
     questions: z.array(questionSchema).min(1),
   }).strict()).min(1),
-}).strict().superRefine((lesson, ctx) => {
+}).strict();
+const validateLesson = (normalize: (value: string) => string) => lessonShape.superRefine((lesson, ctx) => {
   if (lesson.materials.some(material => material.quantity) && answerPointCount(lesson.materials.flatMap(material => material.questions)) > (lesson.skill === 'reading' ? 12 : 20)) ctx.addIssue({ code: 'custom', message: 'Practice exceeds the shared answer-point budget' });
   if (lesson.generation?.generator === 'corpus-check-v1' ? lesson.mode !== 'check' || lesson.skill !== 'reading' || !!lesson.communityPackageId || lesson.targetLevel !== lesson.generation.startingPoint : lesson.generation && (lesson.mode === 'check' || lesson.reviewStatus !== 'draft' || (lesson.communityPackageId && (lesson.generation.generator !== 'corpus-v1' || lesson.skill !== 'listening')))) ctx.addIssue({ code: 'custom', message: 'Generated practice stays draft; generated checks require the dedicated reading-check shape' });
   if (lesson.communityPackageId && (lesson.mode === 'check' || lesson.reviewStatus !== 'draft')) ctx.addIssue({ code: 'custom', message: 'Community lessons are draft learning only' });
@@ -160,7 +161,7 @@ export const lessonSchema = z.object({
         const unique = new Set<string>(); let end = q.evidence.start, audioEnd = 0;
         for (const gap of q.gaps) {
           const token = `{{${gap.id}}}`;
-          if (unique.has(gap.id) || restored.split(token).length !== 2 || gap.evidence.start < end || gap.evidence.end > q.evidence.end || text?.slice(gap.evidence.start, gap.evidence.end) !== gap.answer || !gap.accepted.some(value => normalizeCompletion(value) === normalizeCompletion(gap.answer)) || gap.accepted.some(value => value.trim().split(/\s+/).length > gap.maxWords)) ctx.addIssue({ code: 'custom', message: 'Invalid gap source/answer/marker' });
+          if (unique.has(gap.id) || restored.split(token).length !== 2 || gap.evidence.start < end || gap.evidence.end > q.evidence.end || text?.slice(gap.evidence.start, gap.evidence.end) !== gap.answer || !gap.accepted.some(value => normalize(value) === normalize(gap.answer)) || gap.accepted.some(value => value.trim().split(/\s+/).length > gap.maxWords)) ctx.addIssue({ code: 'custom', message: 'Invalid gap source/answer/marker' });
           if (material.audio && (gap.evidence.audioStart === undefined || gap.evidence.audioEnd === undefined || gap.evidence.audioStart < audioEnd || gap.evidence.audioStart < (q.evidence.audioStart ?? 0) || gap.evidence.audioEnd > (q.evidence.audioEnd ?? material.audio.duration) || gap.evidence.audioStart >= gap.evidence.audioEnd || gap.evidence.audioEnd > material.audio.duration)) ctx.addIssue({ code: 'custom', message: 'Invalid aligned gap timing' });
           restored = restored.replace(token, gap.answer); unique.add(gap.id); end = gap.evidence.end; audioEnd = gap.evidence.audioEnd ?? 0;
         }
@@ -169,7 +170,14 @@ export const lessonSchema = z.object({
       const invalidChoice = 'options' in q && (q.answer >= q.options.length || new Set(q.options).size !== q.options.length || q.explanations.length !== q.options.length);
       const invalidTable = 'rows' in q && (new Set(q.rows.map(row => row.label)).size !== q.rows.length || q.rows.some(row => !row.accepted.map(normalizeAnswer).includes(normalizeAnswer(row.answer))));
       const invalidSequence = 'steps' in q && (new Set(q.steps).size !== q.steps.length || q.acceptedOrders.some(order => order.length !== q.steps.length || new Set(order).size !== q.steps.length || order.some(step => !q.steps.includes(step))) || new Set(q.acceptedOrders.map(order => JSON.stringify(order))).size !== q.acceptedOrders.length);
-      const invalidCompletion = 'kind' in q && q.kind === 'completion' && (new Set(q.accepted.map(normalizeCompletion)).size !== q.accepted.length || !q.accepted.map(normalizeCompletion).includes(normalizeCompletion(q.answer)) || !normalizeCompletion(text?.slice(q.evidence.start, q.evidence.end) ?? '').includes(normalizeCompletion(q.answer)));
+      const invalidCompletion = 'kind' in q && q.kind === 'completion' && (() => {
+        const accepted = q.accepted.map(normalize), answer = normalize(q.answer);
+        const evidence = normalize(text?.slice(q.evidence.start, q.evidence.end) ?? '');
+        const numbers = /[+±∓-]*[.,]?\p{Nd}+(?:[.,]\p{Nd}+)*/gu;
+        const numericAnswer = normalize === normalizeCompletion && answer.match(numbers)?.[0] === answer;
+        const supported = numericAnswer ? evidence.match(numbers)?.includes(answer) : evidence.includes(answer);
+        return new Set(accepted).size !== accepted.length || !accepted.includes(answer) || !supported;
+      })();
       const invalidMatching = 'pairs' in q && (new Set(q.choices.map(normalizeAnswer)).size !== q.choices.length || new Set(q.pairs.map(pair => normalizeAnswer(pair.label))).size !== q.pairs.length || q.pairs.some(pair => !q.choices.includes(pair.answer)));
       const invalidEvidence = 'spans' in q && (() => {
         const rangeKey = (span: { blockId: string; start: number; end: number }) => `${span.blockId}:${span.start}:${span.end}`;
@@ -197,6 +205,9 @@ export const lessonSchema = z.object({
     }
   }
 });
+export const lessonSchema = validateLesson(normalizeCompletion);
+// Older snapshots can contain authored variants that passed the original punctuation rules.
+export const savedLessonSchema = lessonSchema.or(validateLesson(legacyCompletion));
 export type Lesson = z.infer<typeof lessonSchema>;
 export function asTestLesson(raw: Lesson): Lesson {
   const snapshot = structuredClone(lessonSchema.parse(raw));
@@ -226,7 +237,14 @@ export function questions(lesson: Lesson) {
 }
 
 function normalizeAnswer(value: string) { return value.normalize('NFKC').trim().toLowerCase().replace(/\s+/g, ' ').replace(/\b([ap])\.m\./g, '$1m'); }
-function normalizeCompletion(value: string) { return value.normalize('NFKC').toLowerCase().replace(/[\p{P}\p{S}]+/gu, ' ').replace(/\s+/g, ' ').trim(); }
+function normalizeCompletion(value: string) {
+  // Retain a number's sign and separators while tolerating punctuation around words.
+  return value.normalize('NFKC').toLowerCase()
+    .replace(/([+±∓−-]+)\s*(?=[.,]?\p{Nd})|([.,])(?=\p{Nd})|[\p{P}\p{S}]/gu,
+      (_, sign: string | undefined, separator: string | undefined) => sign?.replaceAll('−', '-') ?? separator ?? ' ')
+    .replace(/\s+/g, ' ').trim();
+}
+function legacyCompletion(value: string) { return value.normalize('NFKC').toLowerCase().replace(/[\p{P}\p{S}]+/gu, ' ').replace(/\s+/g, ' ').trim(); }
 
 export function validGapAnswer(value: unknown, maxWords: number, partial = false) {
   return typeof value === 'string' && value.length <= 80
@@ -253,10 +271,10 @@ export function validateAnswer(question: Question, answer: Answer, partial = fal
 
 export function score(question: Question, answer: Answer): { correct: boolean | null; rule: string } {
   validateAnswer(question, answer);
-  if ('gaps' in question) return { correct: scoreParts(question, answer).every(part => part.correct), rule: 'gap-fill-exact-source-v1' };
+  if ('gaps' in question) return { correct: scoreParts(question, answer).every(part => part.correct), rule: 'gap-fill-exact-source-v2' };
   if ('criteria' in question) return { correct: null, rule: 'open-response-unscored-v1' };
   if ('pairs' in question) return { correct: question.pairs.every((pair, index) => pair.answer === (answer as string[])[index]), rule: 'matching-authored-pairs-v1' };
-  if ('kind' in question && question.kind === 'completion') return { correct: question.accepted.some(value => normalizeCompletion(value) === normalizeCompletion(answer as string)), rule: 'completion-authored-variants-v1' };
+  if ('kind' in question && question.kind === 'completion') return { correct: question.accepted.some(value => normalizeCompletion(value) === normalizeCompletion(answer as string)), rule: 'completion-authored-variants-v2' };
   if ('steps' in question) return { correct: question.acceptedOrders.some(order => order.every((step, index) => step === (answer as string[])[index])), rule: 'sequence-authored-orders-v1' };
   if ('spans' in question) return { correct: question.accepted.includes(answer as number), rule: 'evidence-authored-ranges-v1' };
   if ('rows' in question) {
@@ -266,12 +284,15 @@ export function score(question: Question, answer: Answer): { correct: boolean | 
   return { correct: answer === question.answer, rule: 'exact-option-v1' };
 }
 
-export function scoreParts(question: Question, answer: Answer): { id: string; correct: boolean | null }[] {
+export function scoreParts(question: Question, answer: Answer, saved?: { rule: string; correct: boolean | null }): { id: string; correct: boolean | null }[] {
   if ('criteria' in question && question.parts) return question.parts.map((_, index) => ({ id: String(index + 1), correct: null }));
-  if ('gaps' in question) return question.gaps.map((gap, index) => ({ id: gap.id, correct: gap.accepted.some(value => normalizeCompletion(value) === normalizeCompletion(Array.isArray(answer) ? answer[index] ?? '' : '')) }));
+  if ('gaps' in question) {
+    const normalize = saved?.rule === 'gap-fill-exact-source-v1' ? legacyCompletion : normalizeCompletion;
+    return question.gaps.map((gap, index) => ({ id: gap.id, correct: gap.accepted.some(value => normalize(value) === normalize(Array.isArray(answer) ? answer[index] ?? '' : '')) }));
+  }
   if ('pairs' in question) return question.pairs.map((pair, index) => ({ id: String(index + 1), correct: Array.isArray(answer) && answer[index] === pair.answer }));
   if ('rows' in question) return question.rows.map((row, index) => ({ id: String(index + 1), correct: row.accepted.some(value => normalizeAnswer(value) === normalizeAnswer(Array.isArray(answer) ? answer[index] ?? '' : '')) }));
-  return [{ id: question.id, correct: score(question, answer).correct }];
+  return [{ id: question.id, correct: saved ? saved.correct : score(question, answer).correct }];
 }
 
 export function answerText(question: Question, answer: Answer) {

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { readFile, writeFile, rename, mkdir, readdir } from 'node:fs/promises';
+import { readFile, writeFile, rename, mkdir, readdir, unlink } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 
 const args = process.argv.slice(2);
@@ -40,12 +40,19 @@ assert(catalogue.quotes.every(quote => /^wikiquote-[a-f0-9]{64}$/.test(quote.id)
 assert.equal(new Set(index.map(quote => quote.id)).size, index.length, 'Quote selection key collision');
 const chunkRoot = 'content/daily-quote-chunks';
 if (!check) await mkdir(chunkRoot, { recursive: true });
-const outputs = chunks.map((quotes, position) => [`${chunkRoot}/${String(position).padStart(3, '0')}.json`, JSON.stringify(quotes) + '\n']);
+const chunkNames = chunks.map((_, position) => `${String(position).padStart(3, '0')}.json`);
+const outputs = chunks.map((quotes, position) => [`${chunkRoot}/${chunkNames[position]}`, JSON.stringify(quotes) + '\n']);
 outputs.push(['content/daily-quote-index.json', JSON.stringify(index) + '\n']);
-if (check) assert.deepEqual((await readdir(chunkRoot)).sort(), chunks.map((_, position) => `${String(position).padStart(3, '0')}.json`), 'Unexpected quote chunk files');
 // Keep complete evidence offline and load display chunks on demand.
 for (const [path, content] of [...outputs, ['content/daily-quotes-runtime.json', JSON.stringify(runtime, null, 2) + '\n'], ['public/daily-quotes/catalogue.json', full]]) {
   if (check) assert(await readFile(path, 'utf8') === content, `${path} is stale; run npm run quotes:runtime`);
   else { await writeFile(path + '.tmp', content); await rename(path + '.tmp', path); }
 }
+// Retire old numbered chunks only after the replacement catalogue and index are in place.
+const expected = new Set(chunkNames);
+const extras = (await readdir(chunkRoot, { withFileTypes: true })).filter(entry => !expected.has(entry.name));
+for (const entry of extras) {
+  assert(!check && entry.isFile() && /^(?:\d{3}|[1-9]\d{3,})\.json$/.test(entry.name), `Unexpected quote chunk file: ${entry.name}`);
+}
+for (const entry of extras) await unlink(`${chunkRoot}/${entry.name}`);
 console.log(`Verified ${runtime.quotes.length} display records and complete unchanged quote/source/rights evidence`);

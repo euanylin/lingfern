@@ -16,6 +16,19 @@ test('unusable public recordings are excluded without changing retained data or 
 });
 const titles = { science: { 'zh-Hans': '科学', 'zh-Hant': '科學', en: 'Science' } };
 const make = (skill, rootId, values) => ({ skill, topic: 'science', record: { id: 'nasa-'+rootId, rootId:'nasa-article-'+rootId, sourceHash:sha(rootId), originalUrl:'https://www.nasa.gov/example/', ...(skill==='reading'?{passages:values}:{clips:values}) }, sources:[{id:'nasa-'+rootId,title:'Science',author:'NASA',license:'Public domain',attribution:'NASA',sourceUrl:'https://www.nasa.gov/example/'}],media:{} });
+test('topic archive bytes match the original Shanghai build in every timezone', t => {
+  const entry = make('reading', '1', [{ id: sha('time'), text: 'Exact source.' }]);
+  const originalZone = process.env.TZ;
+  t.after(() => {
+    if (originalZone === undefined) delete process.env.TZ;
+    else process.env.TZ = originalZone;
+  });
+  for (const zone of ['Asia/Shanghai', 'UTC', 'America/New_York']) {
+    process.env.TZ = zone;
+    const [pack] = createTopicPacks([entry], titles);
+    assert.equal(sha(pack.bytes), 'dd80e4cc498cc255cb4c8c4d53a5eb6b71d2956ed77912ac4d3a8b14a8276dbf', zone);
+  }
+});
 test('retains exact companion notices and rejects conflicting, oversized or unsafe notice members', () => {
  const a=make('reading','1',[{id:sha('one'),text:'First source.'}]),b=make('reading','2',[{id:sha('two'),text:'Second source.'}]);
  const notice=Buffer.from('Recording credit, unchanged licence and precise holds.\n');

@@ -117,6 +117,8 @@ const temporalClauseModifiers = ['just', 'right', 'shortly', 'immediately', 'lon
 const timeModifiers = new Set(['last', 'next', 'every', 'each', 'all', 'this']);
 const modifierAdverbs = new Set(['very', 'so', 'too', 'quite', 'rather', 'extremely', 'fairly', 'absolutely', 'completely', 'really', 'almost', 'more', 'less', 'most', 'least', 'as', 'how', 'enough', 'still', 'just', 'even', 'only', 'hardly', 'nearly', 'pretty', 'somewhat', 'slightly', 'highly', 'deeply', 'totally', 'entirely', 'unusually', 'surprisingly', 'remarkably']);
 const perceptionVerbs = new Set(['see', 'saw', 'seen', 'hear', 'heard', 'watch', 'watched', 'notice', 'noticed', 'feel', 'felt', 'find', 'found', 'catch', 'caught', 'keep', 'kept', 'leave', 'left', 'observe', 'observed']);
+const adjectiveObjectVerbs = new Set('believe call consider deem declare find get judge keep leave make paint pronounce prove render'.split(' '));
+const indefinitePronoun = /^(?:some|any|every|no)(?:thing|one|body)$/iu;
 const namingVerbs = new Set(['baptize', 'call', 'christen', 'dub', 'label', 'name', 'nickname', 'term', 'title']);
 const doWords = new Set(['do', 'does', 'did']);
 // A past participle has -ed/-en or an irregular form; other be-complements are adjectives.
@@ -855,7 +857,7 @@ const auxiliaryVerbs = ['be', 'am', 'is', 'are', 'was', 'were', 'been', 'being',
 const semiModals = ['about to', 'going to', 'supposed to', 'due to be', 'set to', 'able to', 'unable to', 'bound to', 'meant to', 'free to', 'likely to'];
 const operatorWords = ['do', 'does', 'did', 'have', 'has', 'had', 'am', 'is', 'are', 'was', 'were', 'will', 'would', 'can', 'could', 'may', 'might', 'shall', 'should', 'must', "'s", "'d"];
 
-type Rule = { parent: string; left: string; right: string; weight: number; chain?: 'left' | 'right'; leftWords?: string[]; rightWords?: string[]; headWords?: string[]; rightHeadWords?: string[]; leftStarts?: string[]; rightStarts?: string[]; leftHas?: string[]; leftLacks?: string[]; leftNoStart?: string[]; rightNoFronted?: boolean; needsObject?: boolean; rightNotNominative?: boolean; needsPronounObject?: boolean };
+type Rule = { parent: string; left: string; right: string; weight: number; chain?: 'left' | 'right'; leftWords?: string[]; rightWords?: string[]; headWords?: string[]; rightHeadWords?: string[]; leftStarts?: string[]; rightStarts?: string[]; leftHas?: string[]; leftLacks?: string[]; leftNoStart?: string[]; rightNoFronted?: boolean; needsObject?: boolean; rightNotNominative?: boolean };
 type Unary = { parent: string; child: string; weight: number; childWords?: string[]; strandable?: boolean };
 type Cell = ChartCandidate;
 const subjectVerbRule: Rule = { parent: 'S', left: 'NP', right: 'VP', weight: 1.3 };
@@ -874,6 +876,7 @@ const infinitiveAfterModifierRule: Rule = { parent: 'VP', left: 'VP', right: 'VP
 const objectAfterCalendarAdjunct: Rule = { parent: 'VP', left: 'VP', right: 'NP', weight: 0.7, chain: 'left', leftStarts: ['VBD', 'VBP', 'VBZ', 'VB'], rightStarts: ['DT', 'PRP$'] };
 const causativeParticiple: Rule = { parent: 'VP', left: 'VP', right: 'VP', weight: 0.35, chain: 'left', rightStarts: ['VBN'] };
 const bareObjectComplement: Rule = { parent: 'VP', left: 'VP', right: 'VP', weight: 0.3, chain: 'left', rightStarts: ['VB'] };
+const adjectiveObjectComplement: Rule = { parent: 'VP', left: 'VP', right: 'ADJP', weight: 0.6, chain: 'left' };
 const participleCausatives = /^(?:have|has|had|having|get|gets|got|getting)$/u;
 const permissiveForms = new Set(['let', 'lets', 'letting']);
 
@@ -1127,10 +1130,7 @@ const rules: Rule[] = [
   { parent: 'VP', left: 'VP', right: 'SBAR', weight: 0.45, chain: 'left' },
   // A short time adjunct can precede a full direct object: "announced on Monday a new plan".
   objectAfterCalendarAdjunct,
-  // A resultative or extraposed adjective complement: "she made it clear", "leave it open". A
-  // pronoun object cannot carry the adjective inside its own phrase, so the adjective is the
-  // complement; a full nominal keeps the adjective inside the nominal ("met something strange").
-  { parent: 'VP', left: 'VP', right: 'ADJP', weight: 0.6, chain: 'left', needsPronounObject: true },
+  adjectiveObjectComplement,
   { parent: 'VP', left: 'VP', right: 'PRT', weight: 0.8, chain: 'left' },
   // An auxiliary heads the verb phrase it introduces: "is reading", "has finished", "did go".
   { parent: 'VP', left: 'VB', right: 'VP', weight: 0.8, leftWords: auxiliaryVerbs },
@@ -2389,9 +2389,14 @@ function parseChart(words: string[], pos: PosLookup, prefers?: CandidatePreferen
         if (rule.leftHas && !left.node.children.some(child => rule.leftHas!.includes(child.label))) continue;
         // A subject-auxiliary clause that already has a predicate takes no second one.
         if (rule.leftLacks && left.node.children.some(child => rule.leftLacks!.includes(child.label))) continue;
-        if (rule.needsPronounObject) {
+        if (rule === adjectiveObjectComplement) {
           const object = left.node.children.find(child => child.label === 'NP');
-          if (!object || !(object.children.length === 1 && object.children[0].label === 'PRP')) continue;
+          if (!object) continue;
+          if (!(object.children.length === 1 && object.children[0].label === 'PRP')) {
+            const verb = contentVerbWord(left.node);
+            if (object !== left.node.children.at(-1) || indefinitePronoun.test(headWord(object).label)
+              || ![verb, ...fallbackLemmas(verb, 'verb')].some(lemma => adjectiveObjectVerbs.has(lemma))) continue;
+          }
         }
         // A wh-determiner takes a nominal, never a separate subject or a second determiner.
         if (rule.parent === 'WHNP' && ['WDT', 'WP$'].includes(rule.left) && rule.right === 'NP') {
@@ -2497,7 +2502,8 @@ function parseChart(words: string[], pos: PosLookup, prefers?: CandidatePreferen
         if (rule.parent === 'VP' && rule.right === 'PRT' && prepositionalParticles.has(leftmostWord(right.node)) && rule.left === 'VP') {
           const particle = leftmostWord(right.node), verb = auxiliaryKey(headWord(left.node).label);
           const extracted = words.slice(0, start).some(word => /^(?:which|what|who|whom|whose|where)$/iu.test(word));
-          if (extracted || !takesParticle(verb, particle) || !left.node.children.some(child => child.label === 'NP')) continue;
+          if (extracted && !selectsObjectPP(verb, particle) || !takesParticle(verb, particle)
+            || !left.node.children.some(child => child.label === 'NP')) continue;
         }
         const timePreference = rule.parent === 'PP' && rule.left === 'IN' && rule.right === 'NP'
           && leftmostWord(left.node) === 'around' && rightmostWord(right.node) === 'time'
@@ -3524,6 +3530,15 @@ function objectBeforePreposition(vp: RawNode) {
   return verb && prep && selectsObjectPP(verb, prep);
 }
 
+// A nominal filler can supply the missing object of "put _ on the table".
+function particleWithLocativeObject(vp: RawNode) {
+  const [verb, particle, object, ...rest] = vp.children;
+  return vp.label === 'VP' && /^VB/u.test(verb?.label ?? '') && particle?.label === 'PRT'
+    && particle.children.length === 1 && particle.children[0].label === 'RP' && object?.label === 'NP'
+    && rest.every(part => ['ADVP', 'NP-TMP', 'PP'].includes(part.label))
+    && selectsObjectPP(leftmostWord(verb), leftmostWord(particle));
+}
+
 const adjunctPrepositions = new Set('after at before during in inside near on outside under with'.split(' '));
 
 function allowsObjectBeforeAdjunct(vp: RawNode) {
@@ -3574,13 +3589,15 @@ function doubleObjectPosition(vp: RawNode, wh: RawNode | undefined) {
 
 // A locative can compete with an adverb or particle until a nominal extraction site is known.
 function strandedLocative(vp: RawNode) {
-  const [verb, modifier] = vp.children;
-  if (vp.label !== 'VP' || vp.children.length !== 2 || !/^VB/u.test(verb.label)
+  const [verb, object, tail] = vp.children;
+  const modifier = tail ?? object;
+  if (vp.label !== 'VP' || vp.children.length < 2 || vp.children.length > 3 || !/^VB/u.test(verb.label)
     || !['ADVP', 'ADJP', 'PRT'].includes(modifier.label) || modifier.children.length !== 1
     || !['RB', 'JJ', 'RP'].includes(modifier.children[0].label)) return;
   const prep = leftmostWord(modifier);
   if (prep !== 'in' && prep !== 'on' && prep !== 'at') return;
   const predicate = leftmostWord(verb);
+  if (tail) return object.label === 'NP' && selectsObjectPP(predicate, prep) ? modifier : undefined;
   if ([predicate, ...fallbackLemmas(predicate, 'verb')].some(lemma => /^(?:live|reside|dwell|stay|sleep|sit|stand|work)$/u.test(lemma))) return modifier;
 }
 
@@ -3609,9 +3626,13 @@ function extractionSite(vp: RawNode, overtObject = false, wh?: RawNode): RawNode
   }
   const stranded = vp.children.find(child => child.label === 'PP' && child.children.length === 1 && ['IN', 'TO'].includes(child.children[0].label));
   if (stranded) return stranded;
-  if (overtObject && wh && !timeNouns.has(leftmostWord(headWord(wh)))) {
-    const locative = strandedLocative(vp);
-    if (locative) return locative;
+  if (overtObject && wh) {
+    const nominal = wh.label === 'WHNP' ? wh.children.find(child => child.label === 'NOM' || child.label === 'NP') ?? wh : wh;
+    if (!timeNouns.has(leftmostWord(headWord(nominal)))) {
+      const locative = strandedLocative(vp);
+      if (locative) return locative;
+      if (particleWithLocativeObject(vp)) return vp;
+    }
   }
   const complement = vp.children.find(child => child.label === 'SBAR' && child.children[0]?.label === 'IN' && firstWord(child.children[0])?.label.toLocaleLowerCase('en') === 'that');
   const zeroComplement = vp.children.find(child => child.label === 'SBAR' && child.children.length === 1 && finiteClause(child.children[0]));
@@ -3658,6 +3679,11 @@ function insertNominalGap(site: RawNode, gap: RawNode, wh?: RawNode) {
   }
   const doubleObject = doubleObjectPosition(site, wh);
   if (doubleObject !== undefined) { site.children.splice(doubleObject, 0, gap); return; }
+  if (particleWithLocativeObject(site)) {
+    const [, particle, object] = site.children;
+    site.children.splice(1, 2, gap, { label: 'PP', children: [{ ...particle.children[0], label: 'IN' }, object] });
+    return;
+  }
   const verb = site.children.findIndex(child => /^VB/u.test(child.label));
   const adjunct = verb < 0 ? -1 : site.children.findIndex((child, index) =>
     index > verb && (['ADVP', 'NP-TMP', 'PP'].includes(child.label) || child.label === 'VP' && leftmostTag(child) === 'TO'));
@@ -3722,6 +3748,7 @@ function supportsObjectRelative(antecedent: RawNode, site: RawNode) {
   if (site.label === 'PP') return true;
   if (propositionalNoun.test(noun)) return readings.some(word => contentObjectActions.has(word));
   if (prepositionGap(site)) return true;
+  if (objectBeforePreposition(site) || particleWithLocativeObject(site)) return true;
   // The same lexical object frames license an extracted object at an open argument site.
   if (site.label === 'VP' && readings.some(word => plainObjectVerbs.has(word))) return true;
   if (site.label === 'VP' && verb && /^(?:have|has|had)$/u.test(verb)) return true;
@@ -3884,7 +3911,7 @@ export function indexMovement(root: RawNode, source: 'chart' | 'model' = 'chart'
         && clause?.label === 'S' && clause.children.some(child => child.label === 'NP')
         && vp && isFiniteVerbPhrase(vp)) {
         const site = extractionSite(vp, true, previous);
-        if (site && (/^(?:some|any|every|no)(?:thing|one|body)$/iu.test(headWord(previous).label)
+        if (site && (indefinitePronoun.test(headWord(previous).label)
           || supportsObjectRelative(previous, site) || doubleObjectPosition(site, previous) !== undefined
           || !propositionalNoun.test(auxiliaryKey(headWord(previous).label)) && allowsObjectBeforeAdjunct(site))) {
           children[0] = { label: 'WHNP', children: [{ ...marker, label: 'WDT' }] };

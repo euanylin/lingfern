@@ -3,7 +3,8 @@ import { canonicalPagePath, pageRoute } from './shared/pageRoutes';
 import { PrecacheController, PrecacheRoute, type PrecacheEntry } from 'workbox-precaching';
 import { registerRoute } from 'workbox-routing';
 import { createPartialResponse } from 'workbox-range-requests';
-import { catalogueCacheName, cataloguePath, publicResourcePathSchema, resourceCatalogueSchema } from './shared/resourceCatalogue';
+import { catalogueCacheName, cataloguePath, previousOfflineCaches, publicResourcePathSchema, resourceCatalogueSchema } from './shared/resourceCatalogue';
+import { readResourceBytes } from './data/resourceBytes';
 import { pageSeo, renderPageHtml } from './shared/seo';
 import { requestLocale } from './shared/locale';
 import { isBuildAsset, nextAssetHistory, type AssetHistory } from './workerAssetHistory';
@@ -21,6 +22,19 @@ const paths = () => resourcePaths ??= (async () => {
 })().catch(() => new Map());
 const communityMedia = /^\/(?:audio\/community-([a-f0-9]{64})\/[a-z0-9-]+\.mp3|images\/community-([a-f0-9]{64})\/[a-z0-9-]+\.png)$/;
 
+async function verifiedResource(response: Response | undefined, file: { bytes: number; sha256: string }) {
+  if (response?.status !== 200 || !response.body) return;
+  try {
+    const bytes = await readResourceBytes(response.body, file.bytes, 'RESOURCE_SIZE');
+    const hash = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)), byte => byte.toString(16).padStart(2, '0')).join('');
+    if (hash !== file.sha256) return;
+    const headers = new Headers(response.headers);
+    headers.delete('Content-Encoding');
+    headers.set('Content-Length', String(file.bytes));
+    return new Response(bytes.buffer, { headers });
+  } catch { return; }
+}
+
 registerRoute(({ request, url }) => request.method === 'GET' && url.origin === sw.location.origin && communityMedia.test(url.pathname) && !url.search && !request.headers.has('Authorization'), async ({ request, url }) => {
   const match = communityMedia.exec(url.pathname)!;
   const hash = match[1] ?? match[2];
@@ -33,27 +47,22 @@ registerRoute(({ request, url }) => request.method === 'GET' && url.origin === s
 registerRoute(({ request, url }) => request.method === 'GET' && url.origin === sw.location.origin && url.pathname !== cataloguePath && publicResourcePathSchema.safeParse(url.pathname).success && !url.search && !request.headers.has('Authorization'), async ({ request, url }) => {
   const group = (await paths()).get(url.pathname);
   if (group) {
-    const cache = await caches.open(`lingfern-public-${group.id}-${group.version}`);
-    if (await cache.match(`/offline-complete-${group.id}-${group.version}`)) {
-      const response = await cache.match(url.pathname);
+    const current = { cacheName: `lingfern-public-${group.id}-${group.version}` };
+    const marker = await caches.match(`/offline-complete-${group.id}-${group.version}`, current);
+    if (marker?.ok && await marker.text().catch(() => undefined) === group.version) {
+      const response = await caches.match(url.pathname, current);
       if (response) return serveCached(request, response);
     }
-  }
-  // Reuse unchanged IPA files after an online catalogue update.
-  if (group?.id === 'ipa') for (const name of (await caches.keys()).filter(name => /^lingfern-public-ipa-[a-f0-9]{16}$/.test(name) && name !== `lingfern-public-ipa-${group.version}`).reverse()) {
-    try {
-      const previous = await caches.open(name), version = name.slice('lingfern-public-ipa-'.length);
-      if (!await previous.match(`/offline-complete-ipa-${version}`)) continue;
-      const response = await previous.match(url.pathname);
-      if (!response?.ok || response.headers.get('Content-Length') !== String(group.bytes)) continue;
-      const bytes = await response.clone().arrayBuffer();
-      if (bytes.byteLength !== group.bytes) continue;
-      const hash = [...new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))].map(value => value.toString(16).padStart(2, '0')).join('');
-      if (hash === group.sha256) return serveCached(request, response);
-    } catch { continue; }
+    for await (const cacheName of previousOfflineCaches(group, (await caches.keys()).reverse())) {
+      const response = await caches.match(url.pathname, { cacheName });
+      if (response?.headers.get('Content-Length') !== String(group.bytes)) continue;
+      const verified = await verifiedResource(response, group);
+      if (verified) return serveCached(request, verified);
+    }
   }
   const firstTask = await matchPrecache(url.pathname);
-  return firstTask ? serveCached(request, firstTask) : fetch(request);
+  const fallback = group ? await verifiedResource(firstTask, group) : firstTask;
+  return fallback ? serveCached(request, fallback) : fetch(request);
 });
 
 precache.addToCacheList(sw.lingfernPrecache);

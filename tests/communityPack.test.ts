@@ -1,8 +1,10 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { zipSync } from 'fflate';
+import { unzipSync, zipSync } from 'fflate';
 import rawReading from './fixtures/content/a1-reading.json';
 import rawListening from './fixtures/content/a1-listening.json';
+import { savedLessonSchema, lessonSchema, score, scoreParts } from '../src/shared/content';
+import { signedNumberReading } from './fixtures/workspace-lessons';
 import { inspectCommunityPack } from '../src/data/communityPack';
 
 const encoder = new TextEncoder();
@@ -24,6 +26,47 @@ async function packageZip(lesson: Record<string, unknown>, extra: Record<string,
 }
 
 describe('community lesson packages', () => {
+  it('preserves signs in authored numbers through ZIP inspection, submission and backup', async () => {
+    const { claimSession, createSession, saveWorkspaceDraft, submitWorkspace, sessions, attempts: allAttempts } = await import('../src/data/db');
+    const { exportBackup, inspectBackup, importBackup } = await import('../src/data/backup');
+    const raw = signedNumberReading(), pack = await inspectCommunityPack(await packageZip(raw));
+    const profile = crypto.randomUUID(), session = await createSession(pack.lessons[0], profile);
+    const [completion, gaps] = session.lesson.materials.map(material => material.questions[0]);
+    for (const answer of ['−5', '－５', '(-5).']) expect(score(completion, answer).correct).toBe(true);
+    for (const answer of ['5', '+5', '±5', '∓5', '--5']) expect(score(completion, answer).correct).toBe(false);
+    expect(score(gaps, ['−5', '+6']).correct).toBe(true);
+    const oldHash = 'a'.repeat(64);
+    await sessions.update(session.id, { ruleHashes: { scoring: oldHash } });
+    await claimSession(session.id, 'owner');
+    await saveWorkspaceDraft(session.id, 'owner', completion.id, '5');
+    await saveWorkspaceDraft(session.id, 'owner', gaps.id, ['5', '+6']);
+    const { attempts } = await submitWorkspace(session.id, 'owner');
+    expect(attempts.map(a => [a.correct, a.rule])).toEqual([[false, 'completion-authored-variants-v2'], [false, 'gap-fill-exact-source-v2']]);
+    const bytes = await exportBackup(profile), backup = await inspectBackup(bytes);
+    const files = unzipSync(bytes), manifest = JSON.parse(new TextDecoder().decode(files['manifest.json']));
+    expect(manifest.version).toBe(9);
+    files['manifest.json'] = encoder.encode(JSON.stringify({ ...manifest, version: 8 }));
+    await expect(inspectBackup(zipSync(files))).rejects.toThrow('BACKUP_REFERENCE');
+    expect(backup.records.sessions[0].ruleHashes?.scoring).toBe(oldHash);
+    expect(backup.records.attempts.map(a => a.scoringHash)).toEqual(Array(2).fill(__LINGFERN_RULE_HASHES__.scoring));
+    const restored = await importBackup(backup);
+    const restoredAttempts = await allAttempts.where('profileId').equals(restored).toArray();
+    expect(restoredAttempts).toHaveLength(2);
+    expect(restoredAttempts.every(a => a.correct === false && a.scoringHash === __LINGFERN_RULE_HASHES__.scoring)).toBe(true);
+    const { readSyncEvents } = await import('../src/data/sync');
+    const completions = (await readSyncEvents(profile)).filter(e => e.type === 'completion');
+    expect(completions.map(e => e.payload.scoringHash)).toEqual(Array(2).fill(__LINGFERN_RULE_HASHES__.scoring));
+    expect(scoreParts(gaps, attempts[1].answer, attempts[1]).map(p => p.correct)).toEqual([false, true]);
+    expect(scoreParts(gaps, ['5', 'wrong'], { correct: false, rule: 'gap-fill-exact-source-v1' }).map(p => p.correct)).toEqual([true, false]);
+    const old = raw.materials[0].questions[0];
+    if (!('kind' in old) || old.kind !== 'completion') throw new Error('Expected completion');
+    old.answer = '5';
+    expect(lessonSchema.safeParse(raw).success).toBe(false);
+    expect(savedLessonSchema.parse(raw)).toEqual(raw);
+    old.accepted = ['5'];
+    expect(lessonSchema.safeParse(raw).success).toBe(false);
+  });
+
   it('rejects material IDs that cannot keep workspace state separate and restorable', async () => {
     const duplicate = structuredClone(rawReading);
     duplicate.materials[1].id = duplicate.materials[0].id;

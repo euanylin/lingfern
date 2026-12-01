@@ -4,6 +4,12 @@ Updated locally on 2026-12-01. See [implementation status](IMPLEMENTATION_STATUS
 
 ## Current work and publication
 
+### December 1 GitHub review release (0.2.6)
+
+This patch addresses the seven findings against GitHub commit `03fba72e0404`. The repairs cover catalogue refresh and offline reuse, signed-number scoring and historical results, two parser rules, reproducible ZIPs and obsolete quote chunks. Local deletion also respects a suspended editor's Web Lock. Development dependency advisories fell from ten moderate entries to zero. The Workbox-specific glob override can be removed once upstream accepts a patched version. [Reproduction and regression links](Issues.md#december-1-github-review-repairs)
+
+Node 24.19.0 passed the portable suite (97 Node, 2,553 Vitest), source-evidence suite (32 Node, 197 Vitest), lint and the production build. Subsequent focused tests covered cold catalogue timeout with a persisted reading ZIP and format-9 profile restoration. In isolated Chrome, eight offline cases and four scoring/deletion cases passed. An upgrade from the preceding local build retained the exact lesson and saved answer or draft. The 8787 preview served the compiled worker and rendered 今日. The original review evidence is in `private/verification/github-review-repairs-20261201/`. The release proof uses `accepted.json` and `github-accepted.json` in `private/verification/release-github-review-20261201/`.
+
 ### December 1 update release
 
 This release uses application version **0.2.5**. The release review covers per-tab updates and offline lazy loading, answer-sheet input methods, stale repository disconnect confirmations and the Windows development-tool dependency update. [Repairs and regressions](Issues.md#december-1-release-review)

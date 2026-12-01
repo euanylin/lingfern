@@ -1,8 +1,10 @@
 import { catalogueCacheName, catalogueMaxBytes, cataloguePath, resourceCatalogueSchema, type ResourceCatalogue } from '../shared/resourceCatalogue';
+import { notifyResourceChange } from './resourceChanges';
 
 export const runtimeResources: ResourceCatalogue = { version: 1, offline: { version: '', groups: [] }, sources: { version: 1, packs: [] }, downloads: { version: 1, packs: [] } };
 let loaded = false;
 let inflight: Promise<ResourceCatalogue> | undefined;
+let cachedLoad: Promise<void> | undefined;
 async function readCatalogue(response: Response) {
   const length = response.headers.get('content-length');
   const failure = !response.ok || !response.body || /text\/html/i.test(response.headers.get('content-type') ?? '') ? 'RESOURCE_CATALOGUE_HTTP'
@@ -36,34 +38,46 @@ async function readCachedCatalogue() {
 }
 export async function loadCachedRuntimeResources() {
   if (loaded) return;
-  const cached = await readCachedCatalogue();
-  if (cached && !loaded) applyCatalogue(cached);
+  return cachedLoad ??= readCachedCatalogue().then(cached => {
+    if (cached && !loaded) applyCatalogue(cached);
+  }).finally(() => { cachedLoad = undefined; });
 }
-export async function loadRuntimeResources(force = false): Promise<ResourceCatalogue> {
-  if (inflight) return inflight;
-  if (loaded && !force) return runtimeResources;
-  inflight = (async () => {
+export async function loadRuntimeResources(refresh: boolean | 'await-refresh' = false): Promise<ResourceCatalogue> {
+  if (loaded && !refresh) return runtimeResources;
+  if (refresh === 'await-refresh' && loaded && !inflight) return runtimeResources;
+  const request = inflight ??= (async () => {
+    const deadline = AbortSignal.timeout(10_000);
     try {
-      const response = await fetch(cataloguePath, { cache: 'no-cache', credentials: 'omit', redirect: 'error' });
+      const response = await fetch(cataloguePath, { cache: 'no-cache', credentials: 'omit', redirect: 'error', signal: deadline });
       if (response.url && typeof location !== 'undefined' && new URL(response.url).origin !== location.origin) {
         await response.body?.cancel().catch(() => {});
         throw new Error('RESOURCE_CATALOGUE_ORIGIN');
       }
       const value = await readCatalogue(response);
+      const serialized = JSON.stringify(value);
       if (typeof caches !== 'undefined') {
         try {
           const cache = await caches.open(catalogueCacheName);
-          await cache.put(cataloguePath, new Response(JSON.stringify(value), { headers: { 'Content-Type': 'application/json' } }));
+          await cache.put(cataloguePath, new Response(serialized, { headers: { 'Content-Type': 'application/json' } }));
           if (typeof navigator !== 'undefined') navigator.serviceWorker?.controller?.postMessage({ type: 'RESOURCES_CATALOGUE_UPDATED' });
         } catch { /* A cache failure must not discard the validated online catalogue. */ }
       }
-      return applyCatalogue(value);
+      const changed = loaded && serialized !== JSON.stringify(runtimeResources);
+      applyCatalogue(value);
+      if (changed) notifyResourceChange();
+      return runtimeResources;
     } catch (error) {
-      const cached = await readCachedCatalogue();
-      if (cached) return applyCatalogue(cached);
+      await loadCachedRuntimeResources().catch(() => {});
+      if (loaded) return runtimeResources;
+      // Installed-corpus readers treat fetch transport failures as recoverable.
+      if (deadline.aborted && error instanceof DOMException && (error.name === 'TimeoutError' || error.name === 'AbortError')) {
+        throw new TypeError('RESOURCE_CATALOGUE_TIMEOUT', { cause: error });
+      }
       throw error;
     }
-  })();
-  try { return await inflight; } finally { inflight = undefined; }
+  })().finally(() => { inflight = undefined; });
+  if (refresh) return request;
+  // Ordinary readers can use the installed catalogue while the network updates it.
+  return Promise.race([request, loadCachedRuntimeResources().then(() => loaded ? runtimeResources : request, () => request)]);
 }
 export { catalogueCacheName, cataloguePath };

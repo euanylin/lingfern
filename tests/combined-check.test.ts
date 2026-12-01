@@ -3,7 +3,7 @@ import { unzipSync, zipSync } from 'fflate';
 import reading from './fixtures/content/a1-check-reading.json';
 import practice from './fixtures/content/a1-reading.json';
 import listeningChecks from './fixtures/retired-content/voa-listening-checks.json';
-import { attempts, beginCheck, claimSession, createCombinedCheck, createSession, db, endCheck, saveDraft, sessions, settings, submit } from '../src/data/db';
+import { attempts, beginCheck, claimSession, createCombinedCheck, createSession, db, endCheck, releaseSession, saveDraft, sessions, settings, submit } from '../src/data/db';
 import { exportBackup, importBackup, inspectBackup } from '../src/data/backup';
 import { deleteLearningRecord } from '../src/data/deletion';
 
@@ -78,6 +78,7 @@ it('keeps a partially ended pair restorable after deleting a saved response', as
   const partial = await inspectBackup(await exportBackup('local-guest'));
   expect(partial.records.sessions).toHaveLength(2);
   expect(partial.records.attempts).toHaveLength(1);
+  await releaseSession(pair[0].id, 'original');
   await deleteLearningRecord('local-guest', saved.id);
   const deleted = await inspectBackup(await exportBackup('local-guest'));
   expect(deleted.records.sessions).toHaveLength(2);

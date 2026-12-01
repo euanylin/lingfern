@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
-import { unzipSync, zipSync } from 'fflate';
+import { unzipSync } from 'fflate';
+import { zipPackage } from './package-zip.mjs';
 import { chromium } from '@playwright/test';
 import { readCorpusLanguage } from './corpus-language.mjs';
 import { readSourceReview, reviewedLanguage, reviewedExcerpt, reviewedAudioHolds, groupSpokenSources } from './corpus-review.mjs';
@@ -87,7 +88,7 @@ for (let offset = 0; offset < prepared.records.length;) {
   if (files['spoken.json'].length > 5 * 1024 * 1024) throw new Error('BANK_LIMIT');
   const manifest = { format: 'lingfern-community-content', version: 1, id, language: 'en', levels: ['B2'], materialCount: 0,
     files: Object.fromEntries(Object.entries(files).map(([name, bytes]) => [name, { bytes: bytes.length, sha256: sha(bytes) }])) };
-  const zip = zipSync(Object.fromEntries(Object.entries({ ...files, 'manifest.json': Buffer.from(JSON.stringify(manifest)) }).map(([name, bytes]) => [name, [bytes, { mtime: new Date('1980-01-01T00:00:00Z') }]])), { level: 6 });
+  const zip = zipPackage({ ...files, 'manifest.json': Buffer.from(JSON.stringify(manifest)) });
   if (zip.length > 100 * 1024 * 1024) throw new Error('BANK_LIMIT');
   await writeFile(`${target}/${id}.zip`, zip);
   packs.push({ id, bytes: zip.length, sha256: sha(zip), roots: batch.length, clips: records.reduce((sum, source) => sum + source.clips.length, 0) });

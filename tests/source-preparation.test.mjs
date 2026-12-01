@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFile, mkdir, mkdtemp, writeFile, rm } from 'node:fs/promises';
+import { readFile, mkdir, mkdtemp, readdir, writeFile, rm } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -139,6 +139,44 @@ test('compact quote keys reject collisions and invalid IDs before writing output
       await assert.rejects(readFile(join(directory, 'content/daily-quote-index.json')), { code: 'ENOENT' });
     }
   } finally { await rm(directory, { recursive: true, force: true }); }
+});
+
+test('regenerating a smaller quote catalogue removes only obsolete numbered chunks', async t => {
+  const root = await mkdtemp(join(tmpdir(), 'lingfern-shrinking-quotes-'));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const content = join(root, 'content');
+  await mkdir(content);
+  await mkdir(join(root, 'public/daily-quotes'), { recursive: true });
+  for (const name of ['daily-quote-exclusions.json', 'quote-language-rules.json']) {
+    await writeFile(join(content, name), await readFile(join('content', name)));
+  }
+  const catalogue = JSON.parse(await readFile('content/daily-quotes.json', 'utf8'));
+  const setCount = count => writeFile(join(content, 'daily-quotes.json'), JSON.stringify({ ...catalogue, quotes: catalogue.quotes.slice(0, count) }));
+  const script = fileURLToPath(new URL('../scripts/daily-quote-runtime.mjs', import.meta.url));
+  const run = (...args) => spawnSync(process.execPath, [script, ...args], { cwd: root, encoding: 'utf8' });
+  const chunkRoot = join(content, 'daily-quote-chunks');
+  await setCount(65);
+  assert.equal(run().status, 0);
+  assert.deepEqual((await readdir(chunkRoot)).sort(), ['000.json', '001.json']);
+  await setCount(2);
+  const oldChunk = await readFile(join(chunkRoot, '001.json'));
+  assert.notEqual(run('--check').status, 0);
+  assert.deepEqual(await readFile(join(chunkRoot, '001.json')), oldChunk);
+  assert.equal(run().status, 0);
+  assert.deepEqual(await readdir(chunkRoot), ['000.json']);
+  assert.equal(run('--check').status, 0);
+
+  // The former writer could already have saved the new index while leaving an orphan.
+  await writeFile(join(chunkRoot, '001.json'), oldChunk);
+  assert.match(run('--check').stderr, /Unexpected quote chunk file: 001.json/);
+  assert.deepEqual(await readFile(join(chunkRoot, '001.json')), oldChunk);
+  assert.equal(run().status, 0);
+  assert.equal(run('--check').status, 0);
+
+  const unrelated = join(chunkRoot, 'notes.json');
+  await writeFile(unrelated, 'Unrelated file');
+  assert.match(run().stderr, /Unexpected quote chunk file: notes.json/);
+  assert.equal(await readFile(unrelated, 'utf8'), 'Unrelated file');
 });
 
 test('base packaging requires the expansion manifest before touching existing outputs', async t => {

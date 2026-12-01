@@ -43,3 +43,15 @@ export const resourceCatalogueSchema = z.object({
   for (const item of value.downloads.packs) if (!value.offline.groups.some(x => x.id === item.id && x.version === item.version)) fail('UNKNOWN_DOWNLOAD_GROUP');
 });
 export type ResourceCatalogue = z.infer<typeof resourceCatalogueSchema>;
+
+export async function* previousOfflineCaches(group: { id: string; version: string }, names: string[]) {
+  const prefix = `lingfern-public-${group.id}-`;
+  for (const name of names) {
+    if (!name.startsWith(prefix)) continue;
+    const previous = name.slice(prefix.length);
+    if (previous === group.version || !version.safeParse(previous).success) continue;
+    // Group IDs and versions may both contain dashes. The marker body identifies the owner.
+    const marker = await caches.match(`/offline-complete-${group.id}-${previous}`, { cacheName: name });
+    if (marker?.ok && await marker.text().catch(() => undefined) === previous) yield name;
+  }
+}

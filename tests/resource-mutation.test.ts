@@ -10,6 +10,7 @@ afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 it('notifies observers of a failed batch only after its other cache removals finish', async () => {
   const [first, second] = offlineGroups, order: string[] = [];
   const cache = {
+    keys: async () => [],
     delete: async (name: string) => {
       if (name === offlineCacheName(first)) throw new Error('DELETE_FAILED');
       await new Promise(resolve => setTimeout(resolve, 5));
@@ -23,6 +24,27 @@ it('notifies observers of a failed batch only after its other cache removals fin
   vi.stubGlobal('navigator', { locks: { request: (_name: string, _options: LockOptions, work: () => Promise<void>) => work() } });
   await expect(removeOfflineResources([first.id, second.id])).rejects.toThrow('DELETE_FAILED');
   expect(order).toEqual(['removed', 'notified']);
+});
+
+it('removes reusable older versions before the current one and preserves another group with a matching prefix', async () => {
+  const item = offlineGroups.find(group => group.id === 'corpus')!;
+  const current = offlineCacheName(item), older = 'lingfern-public-corpus-v1', other = 'lingfern-public-corpus-open-reading-v1';
+  const names = new Set([current, older, other, current + '-staged-123']);
+  const removed: string[] = [];
+  const cache = {
+    keys: async () => [...names],
+    match: async (path: string, { cacheName }: MultiCacheQueryOptions) =>
+      (cacheName === older && path === '/offline-complete-corpus-v1' || cacheName === other && path === '/offline-complete-corpus-open-reading-v1')
+        ? new Response('v1') : undefined,
+    delete: async (name: string) => { removed.push(name); return names.delete(name); },
+    has: async (name: string) => names.has(name),
+  };
+  vi.stubGlobal('caches', cache);
+  vi.stubGlobal('window', { caches: cache, dispatchEvent: vi.fn() });
+  vi.stubGlobal('navigator', { locks: { request: (_name: string, _options: LockOptions, work: () => Promise<void>) => work() } });
+  await removeOfflineResources(item.id);
+  expect(removed).toEqual([older, current]);
+  expect([...names]).toEqual([other, current + '-staged-123']);
 });
 
 it('uses the browser cache lock and passes cancellation through without running rejected work', async () => {

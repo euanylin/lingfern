@@ -1,4 +1,4 @@
-import { teachingSupport, lessonSchema, questions, type Lesson } from '../shared/content';
+import { teachingSupport, savedLessonSchema, questions, type Lesson } from '../shared/content';
 import type { Attempt, Session } from './db';
 import { completionTiming } from './completionTiming';
 import { canonicalJson, projectSyncEvents, type SyncEvent } from '../shared/sync';
@@ -108,7 +108,7 @@ export async function mergeLearningRecords(lessons: Lesson[], sessions: Session[
   const remote = [...byRecord.values()].filter(event => !localIds.has(event.payload.recordId) && !conflicting.has(event.payload.recordId) && !timing.invalidRecords.has(event.payload.recordId)).map(event => timing.recordTimes.has(event.payload.recordId) ? { ...event, occurredAt: timing.recordTimes.get(event.payload.recordId)! } : event);
   const byHash = new Map(sessions.map(session => [session.contentHash, session.lesson]));
   for (const raw of lessons) {
-    const lesson = lessonSchema.parse(raw);
+    const lesson = savedLessonSchema.parse(raw);
     const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify(lesson)));
     byHash.set(Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join(''), lesson);
   }

@@ -5491,77 +5491,6 @@ Declared license: LGPL-3.0-or-later. Source: git+https://github.com/lovell/sharp
 
 License text not included in this installed package; upstream review pending. Package metadata is not the full license.
 
-## @isaacs/cliui 9.0.0
-
-Declared license: BlueOak-1.0.0. Source: git+ssh://git@github.com:isaacs/cliui
-
-### LICENSE.md
-
-Several modules are vendored under `./src`, which are used and
-distributed according to their respective licenses, each provided
-in the same directory as the code.
-
-Everything else is released under the following license.
-
-----
-
-# Blue Oak Model License
-
-Version 1.0.0
-
-## Purpose
-
-This license gives everyone as much permission to work with
-this software as possible, while protecting contributors
-from liability.
-
-## Acceptance
-
-In order to receive this license, you must agree to its
-rules. The rules of this license are both obligations
-under that agreement and conditions to your license.
-You must not do anything with this software that triggers
-a rule that you cannot or will not follow.
-
-## Copyright
-
-Each contributor licenses you to do everything with this
-software that would otherwise infringe that contributor's
-copyright in it.
-
-## Notices
-
-You must ensure that everyone who gets a copy of
-any part of this software from you, with or without
-changes, also gets the text of this license or a link to
-<https://blueoakcouncil.org/license/1.0.0>.
-
-## Excuse
-
-If anyone notifies you in writing that you have not
-complied with [Notices](#notices), you can keep your
-license by taking all practical steps to comply within 30
-days after the notice. If you do not do so, your license
-ends immediately.
-
-## Patent
-
-Each contributor licenses you to do everything with this
-software that would otherwise infringe any patent claims
-they can license or become able to license.
-
-## Reliability
-
-No contributor can revoke this license.
-
-## No Liability
-
-**_As far as the law allows, this software comes as is,
-without any warranty or condition, and no contributor
-will be liable to anyone for any damages related to this
-software or this license, under any kind of legal claim._**
-
-
 ## @isaacs/nonrecursive-glob-match 1.1.0
 
 Declared license: BlueOak-1.0.0. Source: https://registry.npmjs.org/@isaacs/nonrecursive-glob-match/-/nonrecursive-glob-match-1.1.0.tgz
@@ -7021,7 +6950,7 @@ Declared license: MIT. Source: https://github.com/DefinitelyTyped/DefinitelyType
     SOFTWARE
 
 
-## @typescript-eslint/eslint-plugin 8.72.2
+## @typescript-eslint/eslint-plugin 8.74.0
 
 Declared license: MIT. Source: https://github.com/typescript-eslint/typescript-eslint.git
 
@@ -7050,7 +6979,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 
-## ignore 7.0.14
+## ignore 7.0.17
 
 Declared license: MIT. Source: https://github.com/kaelzhang/node-ignore.git
 
@@ -7078,7 +7007,7 @@ LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
 OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION
 WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
-## @typescript-eslint/parser 8.72.2
+## @typescript-eslint/parser 8.74.0
 
 Declared license: MIT. Source: https://github.com/typescript-eslint/typescript-eslint.git
 
@@ -7107,7 +7036,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 
-## @typescript-eslint/project-service 8.72.2
+## @typescript-eslint/project-service 8.74.0
 
 Declared license: MIT. Source: https://github.com/typescript-eslint/typescript-eslint.git
 
@@ -7136,7 +7065,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 
-## @typescript-eslint/scope-manager 8.72.2
+## @typescript-eslint/scope-manager 8.74.0
 
 Declared license: MIT. Source: https://github.com/typescript-eslint/typescript-eslint.git
 
@@ -7165,7 +7094,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 
-## @typescript-eslint/tsconfig-utils 8.72.2
+## @typescript-eslint/tsconfig-utils 8.74.0
 
 Declared license: MIT. Source: https://github.com/typescript-eslint/typescript-eslint.git
 
@@ -7194,7 +7123,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 
-## @typescript-eslint/type-utils 8.72.2
+## @typescript-eslint/type-utils 8.74.0
 
 Declared license: MIT. Source: https://github.com/typescript-eslint/typescript-eslint.git
 
@@ -7223,7 +7152,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 
-## @typescript-eslint/types 8.72.2
+## @typescript-eslint/types 8.74.0
 
 Declared license: MIT. Source: https://github.com/typescript-eslint/typescript-eslint.git
 
@@ -7252,7 +7181,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 
-## @typescript-eslint/typescript-estree 8.72.2
+## @typescript-eslint/typescript-estree 8.74.0
 
 Declared license: MIT. Source: https://github.com/typescript-eslint/typescript-eslint.git
 
@@ -7281,7 +7210,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 
-## @typescript-eslint/utils 8.72.2
+## @typescript-eslint/utils 8.74.0
 
 Declared license: MIT. Source: https://github.com/typescript-eslint/typescript-eslint.git
 
@@ -7310,7 +7239,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 
-## @typescript-eslint/visitor-keys 8.72.2
+## @typescript-eslint/visitor-keys 8.74.0
 
 Declared license: MIT. Source: https://github.com/typescript-eslint/typescript-eslint.git
 
@@ -11186,29 +11115,6 @@ SOFTWARE.
 
 
 
-## foreground-child 3.3.1
-
-Declared license: ISC. Source: git+https://github.com/tapjs/foreground-child.git
-
-### LICENSE
-
-The ISC License
-
-Copyright (c) 2015-2023 Isaac Z. Schlueter and Contributors
-
-Permission to use, copy, modify, and/or distribute this software for any
-purpose with or without fee is hereby granted, provided that the above
-copyright notice and this permission notice appear in all copies.
-
-THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES
-WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
-MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR
-ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
-WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
-ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF OR
-IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
-
-
 ## fs-extra 9.1.0
 
 Declared license: MIT. Source: https://github.com/jprichardson/node-fs-extra
@@ -11485,7 +11391,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 
-## glob 11.1.0
+## glob 14.0.7
 
 Declared license: BlueOak-1.0.0. Source: git@github.com:isaacs/node-glob.git
 
@@ -12803,69 +12709,6 @@ ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF OR
 IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 
 
-## jackspeak 4.2.3
-
-Declared license: BlueOak-1.0.0. Source: git+https://github.com/isaacs/jackspeak.git
-
-### LICENSE.md
-
-# Blue Oak Model License
-
-Version 1.0.0
-
-## Purpose
-
-This license gives everyone as much permission to work with
-this software as possible, while protecting contributors
-from liability.
-
-## Acceptance
-
-In order to receive this license, you must agree to its
-rules. The rules of this license are both obligations
-under that agreement and conditions to your license.
-You must not do anything with this software that triggers
-a rule that you cannot or will not follow.
-
-## Copyright
-
-Each contributor licenses you to do everything with this
-software that would otherwise infringe that contributor's
-copyright in it.
-
-## Notices
-
-You must ensure that everyone who gets a copy of
-any part of this software from you, with or without
-changes, also gets the text of this license or a link to
-<https://blueoakcouncil.org/license/1.0.0>.
-
-## Excuse
-
-If anyone notifies you in writing that you have not
-complied with [Notices](#notices), you can keep your
-license by taking all practical steps to comply within 30
-days after the notice. If you do not do so, your license
-ends immediately.
-
-## Patent
-
-Each contributor licenses you to do everything with this
-software that would otherwise infringe any patent claims
-they can license or become able to license.
-
-## Reliability
-
-No contributor can revoke this license.
-
-## No Liability
-
-**_As far as the law allows, this software comes as is,
-without any warranty or condition, and no contributor
-will be liable to anyone for any damages related to this
-software or this license, under any kind of legal claim._**
-
-
 ## jake 10.9.4
 
 Declared license: Apache-2.0. Source: git://github.com/jakejs/jake.git
@@ -14080,9 +13923,9 @@ Declared license: MIT. Source: https://github.com/cloudflare/workers-sdk.git
 
 License text not included in this installed package; upstream review pending. Package metadata is not the full license.
 
-## minimatch 10.2.6
+## minimatch 11.0.10
 
-Declared license: BlueOak-1.0.0. Source: git@github.com:isaacs/minimatch
+Declared license: BlueOak-1.0.0. Source: git+ssh://git@github.com/isaacs/minimatch.git
 
 ### LICENSE.md
 
@@ -14507,77 +14350,6 @@ The above copyright notice and this permission notice shall be included in all c
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 
-## package-json-from-dist 1.0.1
-
-Declared license: BlueOak-1.0.0. Source: git+https://github.com/isaacs/package-json-from-dist.git
-
-### LICENSE.md
-
-All packages under `src/` are licensed according to the terms in
-their respective `LICENSE` or `LICENSE.md` files.
-
-The remainder of this project is licensed under the Blue Oak
-Model License, as follows:
-
------
-
-# Blue Oak Model License
-
-Version 1.0.0
-
-## Purpose
-
-This license gives everyone as much permission to work with
-this software as possible, while protecting contributors
-from liability.
-
-## Acceptance
-
-In order to receive this license, you must agree to its
-rules.  The rules of this license are both obligations
-under that agreement and conditions to your license.
-You must not do anything with this software that triggers
-a rule that you cannot or will not follow.
-
-## Copyright
-
-Each contributor licenses you to do everything with this
-software that would otherwise infringe that contributor's
-copyright in it.
-
-## Notices
-
-You must ensure that everyone who gets a copy of
-any part of this software from you, with or without
-changes, also gets the text of this license or a link to
-<https://blueoakcouncil.org/license/1.0.0>.
-
-## Excuse
-
-If anyone notifies you in writing that you have not
-complied with [Notices](#notices), you can keep your
-license by taking all practical steps to comply within 30
-days after the notice.  If you do not do so, your license
-ends immediately.
-
-## Patent
-
-Each contributor licenses you to do everything with this
-software that would otherwise infringe any patent claims
-they can license or become able to license.
-
-## Reliability
-
-No contributor can revoke this license.
-
-## No Liability
-
-***As far as the law allows, this software comes as is,
-without any warranty or condition, and no contributor
-will be liable to anyone for any damages related to this
-software or this license, under any kind of legal claim.***
-
-
 ## path-exists 4.0.0
 
 Declared license: MIT. Source: sindresorhus/path-exists
@@ -14641,7 +14413,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 
-## path-scurry 2.0.2
+## path-scurry 3.0.3
 
 Declared license: BlueOak-1.0.0. Source: git+https://github.com/isaacs/path-scurry
 
@@ -14704,7 +14476,7 @@ will be liable to anyone for any damages related to this
 software or this license, under any kind of legal claim.***
 
 
-## lru-cache 11.5.3
+## lru-cache 11.5.4
 
 Declared license: BlueOak-1.0.0. Source: git+ssh://git@github.com/isaacs/node-lru-cache.git
 
@@ -17140,30 +16912,6 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 
-## signal-exit 4.1.0
-
-Declared license: ISC. Source: https://github.com/tapjs/signal-exit.git
-
-### LICENSE.txt
-
-The ISC License
-
-Copyright (c) 2015-2023 Benjamin Coe, Isaac Z. Schlueter, and Contributors
-
-Permission to use, copy, modify, and/or distribute this software
-for any purpose with or without fee is hereby granted, provided
-that the above copyright notice and this permission notice
-appear in all copies.
-
-THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES
-WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES
-OF MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE
-LIABLE FOR ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES
-OR ANY DAMAGES WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS,
-WHETHER IN AN ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION,
-ARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
-
-
 ## smob 1.6.2
 
 Declared license: MIT. Source: git+https://github.com/Tada5hi/smob.git
@@ -18021,7 +17769,7 @@ If the Work includes a "NOTICE" text file as part of its distribution, then any 
 END OF TERMS AND CONDITIONS
 
 
-## typescript-eslint 8.72.2
+## typescript-eslint 8.74.0
 
 Declared license: MIT. Source: https://github.com/typescript-eslint/typescript-eslint.git
 

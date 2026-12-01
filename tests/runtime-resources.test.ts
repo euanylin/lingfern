@@ -1,5 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { catalogueMaxBytes, resourceCatalogueSchema } from '../src/shared/resourceCatalogue';
+import { readSourcePackFixture } from './fixtures/source-pack-regression';
+vi.unmock('../src/data/runtimeResources');
 const hash = 'a'.repeat(64);
 const fixture = () => ({ version: 1, offline: { version: 'r1', groups: [{ id: 'future-dictionary', version: 'v1', bytes: 5, files: [{ path: '/resources/new-book.txt', bytes: 5, sha256: hash }] }] }, sources: { version: 1, packs: [] }, downloads: { version: 1, packs: [{ id: 'future-dictionary', version: 'v1', path: '/packs/future-v1.zip', bytes: 4, sha256: hash }] } });
 afterEach(() => { vi.unstubAllGlobals(); vi.resetModules(); });
@@ -38,14 +40,14 @@ describe('runtime resource catalogue trust boundary', () => {
     const module = await vi.importActual<typeof import('../src/data/runtimeResources')>('../src/data/runtimeResources');
     const identity = module.runtimeResources.offline.groups;
     await Promise.all([module.loadRuntimeResources(true), module.loadRuntimeResources(true)]); expect(fetcher).toHaveBeenCalledTimes(1); expect(put).toHaveBeenCalledTimes(1);
-    expect(fetcher.mock.calls[0]).toEqual(['/resources/catalogue.json', { cache: 'no-cache', credentials: 'omit', redirect: 'error' }]);
+    expect(fetcher.mock.calls[0]).toEqual(['/resources/catalogue.json', { cache: 'no-cache', credentials: 'omit', redirect: 'error', signal: expect.any(AbortSignal) }]);
     const next = fixture(); next.offline.groups.push({ id: 'new-group', version: 'v2', bytes: 1, files: [{ path: '/resources/another.txt', bytes: 1, sha256: hash }] });
     fetcher.mockImplementation(async () => new Response(JSON.stringify(next))); await module.loadRuntimeResources(true);
     expect(module.runtimeResources.offline.groups).toBe(identity); expect(identity).toHaveLength(2);
     fetcher.mockImplementation(async () => new Response('x'.repeat(catalogueMaxBytes + 1))); await module.loadRuntimeResources(true); expect(put).toHaveBeenCalledTimes(2); expect(identity).toHaveLength(2);
     fetcher.mockRejectedValue(new Error('offline')); await module.loadRuntimeResources(true); expect(identity).toHaveLength(2);
   });
-  it('loads the installed catalogue while a network refresh is pending', async () => {
+  it('serves cold and warm readers from the installed catalogue while mutations await the refresh', async () => {
     const cached = fixture(), fresh = fixture();
     fresh.offline.version = 'r2';
     const response = Promise.withResolvers<Response>();
@@ -54,12 +56,63 @@ describe('runtime resource catalogue trust boundary', () => {
       open: async () => ({ match: async () => new Response(JSON.stringify(cached)), put: async () => {} }),
     });
     vi.stubGlobal('fetch', () => response.promise);
+    const notify = vi.fn();
+    vi.stubGlobal('window', { dispatchEvent: notify });
     const module = await vi.importActual<typeof import('../src/data/runtimeResources')>('../src/data/runtimeResources');
     const refresh = module.loadRuntimeResources(true);
-    await module.loadCachedRuntimeResources();
-    expect(module.runtimeResources.offline.version).toBe('r1');
+    const mutation = module.loadRuntimeResources('await-refresh').then(catalogue => catalogue.offline.version);
+    expect((await module.loadRuntimeResources()).offline.version).toBe('r1');
+    expect((await module.loadRuntimeResources()).offline.version).toBe('r1');
     response.resolve(new Response(JSON.stringify(fresh)));
-    expect((await refresh).offline.version).toBe('r2');
+    expect((await refresh).offline.version).toBe('r2'); expect(await mutation).toBe('r2');
+    expect(notify).toHaveBeenCalledWith(expect.objectContaining({ type: 'lingfern-resources-installed' }));
+  });
+  it('bounds stalled requests, retries after a cold timeout and keeps a loaded catalogue without storage', async () => {
+    const signal = new AbortController();
+    const timeout = vi.spyOn(AbortSignal, 'timeout').mockReturnValue(signal.signal);
+    try {
+      vi.stubGlobal('caches', undefined);
+      vi.stubGlobal('fetch', (_path: string, init: RequestInit) => new Promise((_resolve, reject) => {
+        init.signal!.addEventListener('abort', () => reject(init.signal!.reason), { once: true });
+      }));
+      const module = await vi.importActual<typeof import('../src/data/runtimeResources')>('../src/data/runtimeResources');
+      const pending = module.loadRuntimeResources();
+      expect(timeout).toHaveBeenCalledWith(10_000);
+      signal.abort(new DOMException('Timed out', 'TimeoutError'));
+      await expect(pending).rejects.toMatchObject({ name: 'TypeError', message: 'RESOURCE_CATALOGUE_TIMEOUT', cause: signal.signal.reason });
+      vi.stubGlobal('fetch', async () => new Response(JSON.stringify(fixture())));
+      await module.loadRuntimeResources();
+      vi.stubGlobal('fetch', async () => { throw new TypeError('offline'); });
+      expect((await module.loadRuntimeResources(true)).offline.version).toBe('r1');
+    } finally { timeout.mockRestore(); }
+  });
+  it('reads an installed community corpus after a cold catalogue timeout and still rejects invalid online metadata', async () => {
+    const { loadReadingCorpus } = await import('../src/data/corpus');
+    const { communityPacks } = await import('../src/data/db');
+    const { inspectCommunityPack } = await import('../src/data/communityPack');
+    const pack = await inspectCommunityPack(new Uint8Array(readSourcePackFixture('wikipedia-reading-001')));
+    const profileId = 'installed-reading-without-catalogue';
+    const deadline = new AbortController(), requested = Promise.withResolvers<void>();
+    const timeout = vi.spyOn(AbortSignal, 'timeout').mockReturnValue(deadline.signal);
+    try {
+      await communityPacks.put({ ...pack, profileId, state: 'ready', installedAt: new Date().toISOString() });
+      vi.stubGlobal('caches', undefined);
+      vi.stubGlobal('fetch', (_path: string, init: RequestInit) => new Promise((_resolve, reject) => {
+        requested.resolve();
+        init.signal!.addEventListener('abort', () => reject(init.signal!.reason), { once: true });
+      }));
+      const reading = loadReadingCorpus(profileId);
+      await requested.promise;
+      deadline.abort(new DOMException('Timed out', 'TimeoutError'));
+      const corpus = await reading;
+      const passage = corpus.records[0].passages[0];
+      expect(pack.corpus!.records.find(record => record.rootId === corpus.records[0].rootId)?.passages).toContainEqual(passage);
+      vi.stubGlobal('fetch', async () => new Response('{}'));
+      await expect(loadReadingCorpus(profileId)).rejects.toMatchObject({ name: 'ZodError' });
+    } finally {
+      timeout.mockRestore();
+      await communityPacks.where('profileId').equals(profileId).delete();
+    }
   });
   it('does not install anything or accept an uncached oversized or invalid catalogue', async () => {
     vi.stubGlobal('caches', undefined); vi.stubGlobal('fetch', vi.fn(async () => new Response('{}')));
