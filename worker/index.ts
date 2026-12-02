@@ -1,7 +1,7 @@
 import { canonicalPagePath, pageRoute } from '../src/shared/pageRoutes';
 import { sharingRoute, cleanupShares, type SharingEnv } from './sharing';
 import { webhookRoute } from './webhook';
-import { authRoute } from './auth';
+import { authRoute, privateJson } from './auth';
 import { repositoryRoute } from './repository';
 import { oauthRoute, type OAuthEnv } from './oauth';
 import { pageSeo, prerenderPath, renderPageHtml } from '../src/shared/seo';
@@ -28,10 +28,7 @@ export default {
     if (sharing) return unindexed(sharing);
     const pathname = new URL(request.url).pathname;
     if (/^\/(api|mcp|oauth)(\/|$)/.test(pathname) || pathname.startsWith('/.well-known/')) {
-      return Response.json({ error: 'NOT_AVAILABLE' }, {
-        status: 404,
-        headers: { 'Cache-Control': 'private, no-store', 'X-Robots-Tag': 'noindex, nofollow', 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer', 'Content-Security-Policy': "default-src 'none'; frame-ancestors 'none'" },
-      });
+      return unindexed(privateJson({ error: 'NOT_AVAILABLE' }, 404));
     }
     const accept = request.headers.get('Accept') ?? '*/*';
     const canonical = canonicalPagePath(pathname);

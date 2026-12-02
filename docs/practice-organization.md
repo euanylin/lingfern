@@ -1,6 +1,6 @@
 # Material-based reading and listening practice
 
-This document describes current generation, persistence and workspace behavior. User steps are in [README](../README.md#readme-contents); layout rules are in [Interface_Design.md](../Interface_Design.md). Current release status belongs to [the handoff](../DEVELOPMENT_HANDOFF.md).
+For learner instructions, see the [user guide](../README.md#readme-contents).
 
 ## Generation and source limits
 
@@ -16,7 +16,9 @@ Listening reuses installed, qualified audio and its exact hashes/duration. Match
 
 `gap-fill` stores source-preserving `{{g1}}` markers, stable gap IDs, accepted forms, word limits and exact text evidence with optional audio bounds. Validation checks marker uniqueness, reconstruction, answer/source references and bounded timing. Other question types retain their schemas and scoring rules. `scoreParts` reports individual gap/row/pair results; original whole-group correctness remains available to record consumers. Open responses are unscored. Feedback distinguishes question groups, blanks and answer points without converting them to proficiency scores.
 
-`Session.workspace` stores per-question drafts, selection, skipped open responses and material-level assistance. Shared operations in `src/data/db.ts` validate question ownership and references. Queued writes and per-question revisions prevent late saves from replacing newer input. Navigation does not submit an answer; skipping retains drafts without creating a scored attempt. The final transaction validates responses and required listening exposure, writes deterministic attempts and local sync events, then marks completion. Failed writes retain recoverable drafts and retries do not duplicate records. Remote synchronization cannot roll back that local transaction.
+`Session.workspace` stores per-question drafts, selection, skipped open responses and material-level assistance. Queued writes and per-question revisions protect newer input. [Storage operations](../src/data/db.ts) validate question ownership and references, and save the time of a changed draft or skip in the same transaction. Today uses that time to order practices with answer progress. Navigation keeps the draft time, and skipping preserves the draft without scoring it.
+
+Final submission validates responses and required listening exposure, writes deterministic attempts and local sync events, and marks the session complete in one transaction. Failed writes preserve recoverable drafts. Retries do not duplicate attempts, and sync failure cannot roll back local learning.
 
 Backup/import validates workspace shape and references and retains old snapshots. Record deletion removes associated drafts and annotations. Legacy sequential data APIs reject material-workspace sessions to prevent partial completion; their remaining compatibility and strict-check guards must not be removed as unused UI code.
 

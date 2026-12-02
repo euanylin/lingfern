@@ -1,12 +1,10 @@
 # Project backups
 
-[Lingfern](https://lingfern.com)
-
 Run `npm run backup` before changes and before delivery unless the maintainer explicitly excludes backups for the task. Use `node scripts/backup.mjs` when dependencies are unavailable. A verified full baseline starts the chain. Incremental snapshots contain changed and new files plus deletion records. With unchanged input, the command returns the existing point. Treat snapshots as immutable and count only directories with a complete manifest.
 
 After an explicitly authorized purge without replacement, leave the directory empty until the next authorized backup.
 
-The script excludes secrets and local credential stores, `private/`, Git history, dependencies, build and test output, Wrangler and browser-tool state, logs and nested backups. It includes original public assets and resource ZIPs required for restoration. Browser IndexedDB, production services and off-site disaster recovery require separate recovery plans.
+The [backup script](../scripts/backup.mjs) excludes recognized secret filenames, credential directories, `private/`, Git history, dependencies, build and test output, Wrangler and browser-tool state, logs and nested backups. It includes original public assets and resource ZIPs required for restoration. Browser IndexedDB, production services and off-site disaster recovery require separate recovery plans.
 
 ## Restore
 
@@ -36,6 +34,6 @@ At the retention threshold, or at another explicit maintainer request, run:
 node scripts/backup.mjs --compact
 ```
 
-This resolves the latest complete snapshot, copies its required files into a new full baseline and verifies every source/copy hash and the standalone manifest before deleting captured older timestamp directories. It removes old recovery points; it does not remove current project files. Validation/copy failure preserves the old chain. Allow free space for one extra full baseline during consolidation. The ordinary backup script does not enforce retention automatically; the agent must check this rule before creating a new recovery point.
+Consolidation resolves the latest complete snapshot and copies its files into a new full baseline. It checks each source and copy hash and the standalone manifest before removing captured older timestamp directories. Allow space for one extra full baseline. The ordinary backup command leaves retention to the operator.
 
 Backup and consolidation share an exclusive `backup/.lock`. Restore reads the chain without taking that lock, so complete the restore before starting consolidation. Verify that no backup or consolidation is running before removing a stale lock. Preserve every chain link referenced by a retained snapshot.

@@ -9,10 +9,12 @@ import { readPracticeSelection } from './practiceSelection';
 import { lookupBaseSchema, lookupKey, lookupRecordSchema } from './lookupHistory';
 
 export const syncByteLimit = 250 * 1024;
+export const syncReferenceLimit = 160;
+export const syncPlaybackLimit = 10_000;
 const id = z.string().regex(/^[a-zA-Z0-9_-]{1,64}$/);
-const reference = z.string().min(1).max(160);
+const reference = z.string().min(1).max(syncReferenceLimit);
 const hash = z.string().regex(/^[a-f0-9]{64}$/);
-const assistance = z.object({ hintLevel: z.number().int().min(0).max(3), dictionaryUsed: z.boolean(), audioCompleted: z.boolean(), playbackRequests: z.number().int().min(0).max(10000), teachingProvided: z.boolean().optional() }).strict();
+const assistance = z.object({ hintLevel: z.number().int().min(0).max(3), dictionaryUsed: z.boolean(), audioCompleted: z.boolean(), playbackRequests: z.number().int().min(0).max(syncPlaybackLimit), teachingProvided: z.boolean().optional() }).strict();
 const settingPayload = z.discriminatedUnion('key', [
   z.object({ key: z.literal('locale'), value: localeSchema }).strict(),
   z.object({ key: z.literal('palette'), value: z.enum(paletteIds) }).strict(),

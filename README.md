@@ -60,14 +60,14 @@ Lingfern combines English reading and listening practice with reference tools fo
 
 ## Practice and Test
 
-Configure reading/listening separately by goal level, topics, materials and question types, or keep **Automatic**. Choices are saved per profile. Depending on the material, tasks include multiple choice, completion/gaps, evidence selection, matching, tables, sequencing and open responses.
+On Today, choose topics, materials and question types separately for Reading and Listening, or keep **Automatic**. To adjust either starting level, open Settings → [Change starting points and interests](https://lingfern.com/start). Choices are saved per profile. Depending on the material, tasks include multiple choice, completion/gaps, evidence selection, matching, tables, sequencing and open responses.
 
 | Mode | Behaviour |
 |---|---|
 | Practice | Teaching examples, three hints (goal, clue, language), dictionary support and self-assessment where available. |
 | Test | The same practice snapshot without assistance or AI; feedback after completion. Audio replay/seeking remain available. |
 
-Objective answers receive task-specific scores and explanations. Open responses stay unscored; **Skip this question / Resume answering** preserves their drafts without counting a skipped response as correct or completed.
+Objective answers receive task-specific scores and explanations. Open responses stay unscored. **Skip question** keeps your draft. Use **Resume answering** to return to it before you submit.
 
 <a id="readme-workspace"></a>
 
@@ -82,7 +82,7 @@ Objective answers receive task-specific scores and explanations. Open responses 
 
 ## History and progress
 
-Use History on Today to reopen sessions, review answers or resume work. You can delete a session or a standalone synced record after confirmation. Deleting a Combined session removes both linked parts. Confirm completion times if clock-correction controls appear.
+Open [History](https://lingfern.com/progress) from Today to reopen sessions, review answers or resume work. You can delete a session or a standalone synced record after confirmation. Deleting a Combined session removes both linked parts. Confirm completion times if clock-correction controls appear.
 
 The activity fern reflects saved work, not certified proficiency. Daily quotations include their source, expansion for long text and a control to choose another quote.
 
@@ -162,7 +162,7 @@ The card shows syncing/synced/offline-pending/failure status and the last succes
 
 Fourteen interface languages; light/dark/system themes; separate desktop/mobile text, icon or combined navigation; default online dictionary; adjustable starting points and interests; keyboard/touch access and reduced-motion support.
 
-Color themes are in **Settings** → **Color theme**. Choose from **33 palettes**: **Default** plus 32 alternatives including **Fern**, each with light and dark colors. System/Light/Dark is saved separately. Select Default to restore the default palette. Saved colors apply across the site, Introduction and installed offline use; the logo and Today fern retain their original brand colors.
+Color themes are in **Settings** → **Color theme**. Choose from **33 palettes**: **Default** plus 32 alternatives including **Fern**, each with light and dark colors. System/Light/Dark is saved separately. Saved colors apply across the site, Introduction and installed offline use; the logo and Today fern retain their original brand colors.
 
 English material stays English. A1–A2 reviewed guidance has translated support; B1–C2 guidance and About remain English.
 

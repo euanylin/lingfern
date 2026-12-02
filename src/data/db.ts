@@ -6,7 +6,7 @@ import { preferencesSchema, type Preferences } from '../shared/preferences';
 import { exposureSchema, type Exposure } from '../shared/exposure';
 import { appendSyncEvent, boundedReferences, readSyncEvents, type NewEvent } from './sync';
 import { migrateLookupHistory } from './lookupHistory';
-import { canonicalJson, exposureContactKey, projectSyncEvents, syncSettingSchema } from '../shared/sync';
+import { canonicalJson, exposureContactKey, projectSyncEvents, syncPlaybackLimit, syncSettingSchema } from '../shared/sync';
 import Dexie, { type Table } from 'dexie';
 import { teachingSupport, lessonSchema, savedLessonSchema, questions, score, validateAnswer, validateSelfAssessment, type Answer, type Lesson, type Question, type SelfAssessment } from '../shared/content';
 import type { SpokenCorpus } from '../core/spokenCorpus';
@@ -22,7 +22,7 @@ export type Session = {
   checkStartedAt?: string; checkEndedAt?: string; checkDeviceId?: string; checkGroupId?: string;
   practiceGroupId?: string;
   workspace?: Workspace;
-  readingAnnotations?: ReadingAnnotation[]; draft?: Answer; assistance: Assistance; owner?: string; leaseUntil: number; lockMode?: 'web-lock';
+  readingAnnotations?: ReadingAnnotation[]; draft?: Answer; draftSavedAt?: string; assistance: Assistance; owner?: string; leaseUntil: number; lockMode?: 'web-lock';
 };
 export type Attempt = {
   id: string; syncRecordId?: string; sessionId: string; profileId: string; questionId: string; rootId: string;
@@ -30,6 +30,7 @@ export type Attempt = {
   selfAssessment?: SelfAssessment;
 };
 export type Profile = { id: string; name: string; nameIsCustom?: true; createdAt: string; preferences?: Preferences };
+export const maxBookmarkIdLength = 4096;
 export type Memory = { profileId: string; memoryId: string; term: string; definition: string; savedAt: string };
 export type FeedbackNote = { id: string; profileId: string; attemptId: string; kind: 'text' | 'structured'; content: string; unknownReferences: boolean; createdAt: string };
 export type CommunityPackageRecord = { profileId: string; hash: string; id: string; lessons: Lesson[]; sources: CommunitySource[]; dictionary?: CommunityDictionaryEntry[]; corpus?: Corpus; spoken?: SpokenCorpus; state: 'staged' | 'ready'; installedAt: string };
@@ -267,7 +268,7 @@ export async function saveDraft(id: string, owner: string, answer: Answer) {
     if (session.lesson.organization) throw new Error('CONFLICT');
     if (session.status === 'ended' || (session.lesson.mode === 'check' && !session.checkStartedAt)) throw new Error('CHECK_RESTRICTED');
     validateAnswer(questions(session.lesson)[session.position].question, answer, true);
-    await sessions.update(id, { draft: answer });
+    if (JSON.stringify(session.draft) !== JSON.stringify(answer)) await sessions.update(id, { draft: answer, draftSavedAt: new Date().toISOString() });
   });
 }
 
@@ -341,7 +342,7 @@ function taskSyncEvents(session: Session, saved: Attempt, item: ReturnType<typeo
       mode: session.lesson.mode === 'check' ? 'check' : 'practice', contentHash: session.contentHash,
       ...(scoringHash ? { scoringHash } : {}), correct: saved.correct,
       assistance: { hintLevel: saved.assistance.hintLevel, dictionaryUsed: !!saved.assistance.dictionaryUsed,
-        audioCompleted: !!saved.assistance.audioCompleted, playbackRequests: saved.assistance.playbackRequests ?? 0,
+        audioCompleted: !!saved.assistance.audioCompleted, playbackRequests: Math.min(syncPlaybackLimit, saved.assistance.playbackRequests ?? 0),
         ...(saved.assistance.teachingProvided ? { teachingProvided: true } : {}) },
     } },
     exposureSyncEvent(session, item),
@@ -367,7 +368,7 @@ export async function submit(id: string, owner: string, answer: Answer) {
       rootId: material.rootId, answer, ...scoreForSession(session, question, answer), assistance: { ...session.assistance, ...(teachingSupport(session.lesson, material.rootId, session.assistance.teachingProvided) ? { teachingProvided: true } : {}) }, submittedAt: new Date().toISOString(),
     };
     await attempts.add(attempt);
-    await sessions.update(id, { draft: answer, status: session.position === all.length - 1 ? 'completed' : 'active' });
+    await sessions.update(id, { draft: answer, draftSavedAt: undefined, status: session.position === all.length - 1 ? 'completed' : 'active' });
     if (session.position === all.length - 1) {
       for (const item of all) {
         const saved = await attempts.get(`${id}:${item.question.id}`);
@@ -520,9 +521,7 @@ export async function bootstrapSyncEvents(profileId: string) {
       }
     }
     for (const memory of await memories.where('profileId').equals(profileId).toArray()) {
-      const saved: NewEvent = await Dexie.waitFor(boundedReferences({ type: 'saved_item', payload: { memoryId: memory.memoryId, saved: true } }));
-      if (saved.type !== 'saved_item') throw new Error('SYNC_EVENT_CONFLICT');
-      await queue(saved, memory.savedAt);
+      await queue({ type: 'saved_item', payload: { memoryId: memory.memoryId, saved: true } }, memory.savedAt);
     }
     if (profile?.preferences && !merged.preferences) await queue({ type: 'preferences', payload: preferencesSchema.parse(profile.preferences) });
     const prefix = `profile:${profileId}:`;
@@ -544,8 +543,9 @@ export async function saveWorkspaceDraft(id: string, owner: string, questionId: 
     if (!item) throw new Error('INVALID_ANSWER');
     validateAnswer(item.question, answer, true);
     const workspace = session.workspace ?? { drafts: {}, assistance: {} };
+    if (JSON.stringify(workspace.drafts[questionId]) === JSON.stringify(answer)) return;
     workspace.drafts[questionId] = answer;
-    await sessions.update(id, { workspace });
+    await sessions.update(id, { workspace, draftSavedAt: new Date().toISOString() });
   });
 }
 
@@ -556,9 +556,10 @@ export async function skipWorkspaceQuestion(id: string, owner: string, questionI
     const item = questions(session.lesson).find(item => item.question.id === questionId);
     if (!item || !('criteria' in item.question) || await attempts.get(`${id}:${questionId}`)) throw new Error('INVALID_ANSWER');
     const workspace = session.workspace ?? { drafts: {}, assistance: {} }, ids = new Set(workspace.skipped);
+    if (ids.has(questionId) === skipped) return;
     if (skipped) ids.add(questionId); else ids.delete(questionId);
     if (ids.size) workspace.skipped = [...ids]; else delete workspace.skipped;
-    await sessions.update(id, { workspace });
+    await sessions.update(id, { workspace, draftSavedAt: new Date().toISOString() });
   });
 }
 
@@ -611,7 +612,7 @@ export async function submitWorkspace(id: string, owner: string) {
       if (event.type === 'exposure') await captureExposure(session.profileId, event, record.submittedAt);
       else await appendSyncEvent(session.profileId, event, db, { occurredAt: record.submittedAt });
     }
-    session.status = 'completed'; session.workspace = workspace;
+    session.status = 'completed'; session.workspace = workspace; delete session.draftSavedAt;
     if (session.lesson.mode === 'check') session.checkEndedAt ??= new Date().toISOString();
     await sessions.put(session);
     return { session, attempts: saved };

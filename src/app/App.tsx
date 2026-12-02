@@ -482,8 +482,8 @@ export function App({ initialPage, initialInterface }: { initialPage?: PublicPag
   const recommendation = ([
     { skill: 'reading', progress: practiceCardProgress(individualSessions.reading ? [individualSessions.reading] : [], records) },
     { skill: 'listening', progress: practiceCardProgress(individualSessions.listening ? [individualSessions.listening] : [], records) },
-    { skill: 'combined', progress: practiceCardProgress(combinedPeers, records) },
-  ] as const).filter(item => item.progress.answered > 0).sort((a, b) => (b.progress.lastActivityAt ?? '').localeCompare(a.progress.lastActivityAt ?? ''))[0]?.skill;
+    { skill: 'combined', progress: practiceCardProgress(combinedTopicsChanged ? [] : combinedPeers, records) },
+  ] as const).filter(item => item.progress.lastActivityAt).sort((a, b) => Date.parse(b.progress.lastActivityAt!) - Date.parse(a.progress.lastActivityAt!))[0]?.skill;
   async function restartSelected(session: Session) {
     await restartPractice(activeProfile, session.id);
     setCombinedDetail(undefined); setCombinedError('');

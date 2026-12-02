@@ -4,21 +4,14 @@ import { syncChangesSchema, validateSyncBatch } from '../src/shared/sync';
 import { repositoryRoute } from '../worker/repository';
 import { webhookRoute } from '../worker/webhook';
 import { DatabaseSync } from 'node:sqlite';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { afterEach, expect, test, vi } from 'vitest';
 import { authRoute, boundedBody, digest, githubJson, githubToken, randomSecret, revokeAccount, sealTokens, type AuthEnv } from '../worker/auth';
 import { github } from '../worker/github';
 
 function environment() {
   const sqlite = new DatabaseSync(':memory:');
-  sqlite.exec(readFileSync('worker/migrations/0001_identity.sql', 'utf8'));
-  sqlite.exec(readFileSync('worker/migrations/0002_token_refresh.sql', 'utf8'));
-  sqlite.exec(readFileSync('worker/migrations/0003_repository_binding.sql', 'utf8'));
-  sqlite.exec(readFileSync('worker/migrations/0004_binding_confirmation.sql', 'utf8'));
-  sqlite.exec(readFileSync('worker/migrations/0005_repository_revocation.sql', 'utf8'));
-  sqlite.exec(readFileSync('worker/migrations/0006_binding_generation.sql', 'utf8'));
-  sqlite.exec(readFileSync('worker/migrations/0007_temporary_sharing.sql', 'utf8'));
-  // Back the minimal D1 adapter with real SQLite and atomic DELETE RETURNING.
+  for (const file of readdirSync('worker/migrations').filter(file => file.endsWith('.sql')).sort()) sqlite.exec(readFileSync(`worker/migrations/${file}`, 'utf8'));
   const database = {
     prepare(sql: string) {
       let values: (string | number)[] = [];
@@ -527,6 +520,27 @@ test('binding intents are session-bound, expire and recheck privacy before writi
   expect((await invoke('/api/sync/bind', { ...fresh, confirm: true })).status).toBe(409);
   expect(fixture.putCount).toBe(0);
   expect((await repositoryRoute(request('/api/sync/inspect', { method: 'POST', headers: { Origin: 'https://evil.test' }, body: '{}' }), env))!.status).toBe(403);
+});
+
+test('a confirmed binding supersedes earlier confirmations and inspections still in flight', async () => {
+  const { invoke, verify, upstream, choice, sqlite } = await repositoryEnvironment();
+  const first = await verify(), stale = await verify();
+  const normal = upstream.getMockImplementation()!;
+  let generation: string | undefined;
+  upstream.mockImplementation(async (url, init) => {
+    const response = await normal(url, init);
+    if (url.includes('/git/trees/')) {
+      upstream.mockImplementation(normal);
+      const saved = await invoke('/api/sync/bind', { ...first, confirm: true });
+      expect(saved.status).toBe(200);
+      generation = (await saved.json() as { binding: { bindingVersion: string } }).binding.bindingVersion;
+    }
+    return response;
+  });
+  expect((await invoke('/api/sync/inspect', choice)).status).toBe(409);
+  expect((await invoke('/api/sync/bind', { ...stale, confirm: true })).status).toBe(409);
+  expect(sqlite.prepare('SELECT binding_version FROM repository_bindings').get()?.binding_version).toBe(generation);
+  expect((await invoke('/api/sync/bind', { ...await verify(), confirm: true })).status).toBe(200);
 });
 
 test('unknown marker-write acknowledgement recovers by reinspection without replacing or duplicating it', async () => {

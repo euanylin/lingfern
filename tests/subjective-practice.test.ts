@@ -41,7 +41,14 @@ it('persists skip/undo without losing partial answers, submits only real answers
     const lesson = testMode ? asTestLesson(mixedLesson()) : mixedLesson(), session = await createSession(lesson, 'p'); await claimSession(session.id, 'owner');
     const all = questions(lesson), open = all.filter(item => 'criteria' in item.question), first = open[0].question;
     await saveWorkspaceDraft(session.id, 'owner', first.id, 'Retained partial response.');
+    const previous = '2026-01-01T00:00:00.000Z';
+    await sessions.update(session.id, { draftSavedAt: previous });
     await skipWorkspaceQuestion(session.id, 'owner', first.id, true);
+    const changedAt = (await sessions.get(session.id))?.draftSavedAt;
+    expect(changedAt).toBeTruthy(); expect(changedAt).not.toBe(previous);
+    await sessions.update(session.id, { draftSavedAt: previous });
+    await skipWorkspaceQuestion(session.id, 'owner', first.id, true);
+    expect((await sessions.get(session.id))?.draftSavedAt).toBe(previous);
     const partialBackup = await inspectBackup(await exportBackup('p'));
     expect(partialBackup.records.sessions.find(item => item.id === session.id)!.workspace?.skipped).toContain(first.id);
     await skipWorkspaceQuestion(session.id, 'owner', first.id, false);

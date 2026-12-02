@@ -60,14 +60,14 @@ O Lingfern combina a prática de leitura e compreensão oral em inglês com ferr
 
 ## Prática e teste
 
-Defina separadamente nível-alvo, temas, materiais e tipos de pergunta para leitura e compreensão oral, ou mantenha **Automático**. As escolhas são guardadas por perfil. Conforme o material, há escolha múltipla, lacunas, seleção de evidências, correspondências, tabelas, sequências e respostas abertas.
+Em Hoje, escolha separadamente os temas, os materiais e os tipos de pergunta para leitura e compreensão oral, ou mantenha **Automático**. Para ajustar o nível inicial de cada competência, abra Configurações → [Alterar pontos iniciais e interesses](https://lingfern.com/start). As escolhas são guardadas por perfil. Conforme o material, há escolha múltipla, lacunas, seleção de evidências, correspondências, tabelas, sequências e respostas abertas.
 
 | Modo | Funcionamento |
 |---|---|
 | Prática | Exemplos, três pistas (objetivo, indício, língua), dicionário e autoavaliação quando disponíveis. |
 | Teste | O mesmo exercício sem ajuda nem IA; feedback após concluir. Permite repetir e avançar/recuar no áudio. |
 
-As perguntas objetivas recebem correção e explicações. As respostas abertas não têm avaliação automática; **Saltar / Retomar resposta** mantém o rascunho sem contar a omissão como acerto.
+As perguntas objetivas recebem correção e explicações. As respostas abertas não têm avaliação automática; **Pular questão / Continuar respondendo** mantém o rascunho sem contar a omissão como acerto.
 
 <a id="readme-workspace"></a>
 
@@ -82,7 +82,7 @@ As perguntas objetivas recebem correção e explicações. As respostas abertas 
 
 ## Histórico e progresso
 
-Abra o histórico em Hoje para rever sessões e respostas ou retomar uma sessão. Após confirmar, pode apagar uma sessão ou um registro sincronizado independente. Ao apagar uma sessão combinada, as duas partes vinculadas são removidas. Confirme a hora de conclusão se houver uma opção de correção.
+Abra o [Histórico](https://lingfern.com/progress) em Hoje para rever sessões e respostas ou retomar uma sessão. Após confirmar, pode apagar uma sessão ou um registro sincronizado independente. Ao apagar uma sessão combinada, as duas partes vinculadas são removidas. Confirme a hora de conclusão se houver uma opção de correção.
 
 O feto representa atividade guardada, não proficiência certificada. As citações diárias incluem fonte, expansão de texto longo e escolha de outra citação.
 
@@ -133,7 +133,7 @@ Se o navegador permitir, instale o Lingfern ou adicione-o ao ecrã inicial para 
 
 Mude de perfil em **Configurações → Backup**. Exporte um ZIP com `lingfern-YYYY-MM-DD` ou um nome próprio; o nome também é guardado internamente para o perfil restaurado. Mudar o nome externo do ZIP não altera esse nome interno.
 
-Confira nome e quantidade de registos antes de importar como perfil separado. Eliminar um perfil local exige confirmação; os outros perfis e as cópias do repositório remoto ficam intactos.
+Confira o nome e o número de registos antes de importar. Após a confirmação, o perfil importado é ativado como perfil separado. A eliminação de um perfil local exige confirmação. Os outros perfis e as cópias do repositório remoto são preservados. Se eliminar o último perfil, será criado um novo perfil local.
 
 As cópias incluem sessões, respostas, rascunhos de respostas, favoritos, histórico, feedback e preferências. **Não são encriptadas** e não incluem pacotes/áudio instalados: guarde-as em privado e reinstale os recursos separadamente.
 
@@ -162,7 +162,7 @@ O cartão mostra a sincronização em curso, concluída, pendente offline ou fal
 
 Catorze idiomas; tema claro/escuro/sistema; navegação de texto, ícones ou mista separada para computador/telemóvel; dicionário externo predefinido; pontos de partida e interesses ajustáveis; teclado, toque e preferência por movimento reduzido.
 
-Mude as cores em **Configurações** → **Paleta**. Existem **33 paletas**: **Padrão** e 32 alternativas, incluindo **Samambaia**, todas com cores claras e escuras. O modo sistema/claro/escuro é guardado separadamente. Escolha Padrão para repor a paleta inicial. A seleção aplica-se ao site, à introdução e às páginas instaladas sem ligação; o logótipo e a samambaia de Hoje mantêm as cores originais.
+Mude as cores em **Configurações** → **Paleta**. Existem **33 paletas**: **Padrão** e 32 alternativas, incluindo **Samambaia**, todas com cores claras e escuras. O modo sistema/claro/escuro é guardado separadamente. A seleção aplica-se ao site, à introdução e às páginas instaladas sem ligação; o logótipo e a samambaia de Hoje mantêm as cores originais.
 
 Os materiais ingleses mantêm-se em inglês. As instruções A1–A2 revistas têm apoio traduzido; B1–C2 e About mantêm-se em inglês.
 

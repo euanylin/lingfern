@@ -220,9 +220,14 @@ it('can replay unfinished listening groups beside an immutable previously submit
   for (const item of questions(lesson).slice(1)) await saveWorkspaceDraft(current.id, 'owner', item.question.id, answerFor(item.question));
   await selectWorkspaceQuestion(current.id, 'owner', second.questions[0].id);
   await recordPlayback(current.id, 'owner', second.questions[0].id, false); await recordPlayback(current.id, 'owner', second.questions[0].id, true);
+  await sessions.update(current.id, { 'assistance.playbackRequests': 10_000 });
+  await recordPlayback(current.id, 'owner', second.questions[0].id, false);
   const result = await submitWorkspace(current.id, 'owner');
   expect(result.attempts).toHaveLength(4); expect(result.attempts[0]).toEqual(committed);
   expect(result.attempts[1].assistance).toMatchObject({ audioCompleted: true, dictionaryUsed: true });
+  expect(result.attempts.at(-1)?.assistance.playbackRequests).toBe(10_001);
+  const { readSyncEvents } = await import('../src/data/sync');
+  expect((await readSyncEvents('p')).some(event => event.type === 'completion' && event.payload.assistance.playbackRequests === 10_000)).toBe(true);
 });
 
 
@@ -231,5 +236,28 @@ it('counts the persisted single-question draft in the Today progress before the 
   const lesson = lessonSchema.parse(raw), current = await createSession(lesson, 'p'); await claimSession(current.id, 'owner');
   const question = questions(lesson)[0].question;
   await saveDraft(current.id, 'owner', answerFor(question));
+  expect((await sessions.get(current.id))?.draftSavedAt).toBeTruthy();
   expect(practiceCardProgress([(await sessions.get(current.id))!], []).answered).toBe(questionSlots(question));
+});
+
+it('retains the last changed draft across navigation, retries and profile restores', async () => {
+  const { unzipSync, zipSync } = await import('fflate');
+  const lesson = lessonSchema.parse(raw), current = await createSession(lesson, 'p');
+  await claimSession(current.id, 'owner');
+  const [first, second] = questions(lesson);
+  const write = () => saveWorkspaceDraft(current.id, 'owner', first.question.id, answerFor(first.question));
+  expect(current.draftSavedAt).toBeUndefined();
+  await write();
+  expect((await sessions.get(current.id))?.draftSavedAt).toBeTruthy();
+  const at = '2026-01-01T00:00:00.000Z';
+  await sessions.update(current.id, { draftSavedAt: at });
+  await write();
+  await selectWorkspaceQuestion(current.id, 'owner', second.question.id);
+  const bytes = await exportBackup('p'), files = unzipSync(bytes);
+  const manifest = JSON.parse(new TextDecoder().decode(files['manifest.json']));
+  expect(manifest.version).toBe(10);
+  const restored = await importBackup(await inspectBackup(bytes));
+  expect((await sessions.where('profileId').equals(restored).first())?.draftSavedAt).toBe(at);
+  files['manifest.json'] = new TextEncoder().encode(JSON.stringify({ ...manifest, version: 9 }));
+  await expect(inspectBackup(zipSync(files))).rejects.toThrow('BACKUP_REFERENCE');
 });

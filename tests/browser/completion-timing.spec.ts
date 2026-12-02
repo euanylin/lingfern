@@ -4,6 +4,41 @@ import { lessonSchema, questions } from '../../src/shared/content';
 import { validateSyncBatch } from '../../src/shared/sync';
 
 const lesson = lessonSchema.parse(JSON.parse(readFileSync(new URL('../fixtures/content/a1-reading.json', import.meta.url), 'utf8')));
+
+test.describe('daylight-saving clock changes', () => {
+  test.use({ timezoneId: 'America/New_York' });
+
+  test('preserves a repeated hour and rejects a nonexistent hour', async ({ page }) => {
+    const saved = '2025-11-02T06:30:00.000Z';
+    await page.goto('/today');
+    await page.evaluate(async ({ lesson, saved }) => {
+      const { appendSyncEvent } = await import('/src/data/sync.ts' as string);
+      const { eventHash } = await import('/src/shared/sync.ts' as string);
+      const material = lesson.materials[0];
+      const source = await appendSyncEvent('local-guest', { type: 'completion', payload: {
+        recordId: 'dst-record', sessionId: 'dst-session', questionId: material.questions[0].id, rootId: material.rootId,
+        goalId: lesson.goalId, skill: lesson.skill, level: lesson.targetLevel, mode: 'practice', contentHash: 'a'.repeat(64),
+        correct: true, assistance: { hintLevel: 0, dictionaryUsed: false, audioCompleted: false, playbackRequests: 0 },
+      } });
+      await appendSyncEvent('local-guest', { type: 'completion_timing', payload: { sourceId: source.id, sourceHash: await eventHash(source), time: saved } });
+    }, { lesson, saved });
+    await page.goto('/progress');
+    const panel = page.locator('.completion-timing'), input = panel.locator('input'), confirm = panel.getByRole('button');
+    await panel.locator('summary').click();
+    await expect(input).toHaveValue('2025-11-02T01:30');
+    const times = () => page.evaluate(async () => {
+      const { readSyncEvents } = await import('/src/data/sync.ts' as string);
+      return (await readSyncEvents('local-guest')).filter((event: { type: string }) => event.type === 'completion_timing').map((event: { payload: { time: string } }) => event.payload.time);
+    });
+    await confirm.press('Enter');
+    await expect.poll(times).toEqual([saved, saved]);
+    await input.fill('2025-03-09T02:30');
+    await confirm.press('Enter');
+    await expect(panel.locator('.error')).toBeVisible();
+    expect(await times()).toEqual([saved, saved]);
+  });
+});
+
 for (const [locale, title, confirm] of [['zh-Hans', '核对学习记录时间', '使用此时间'], ['zh-Hant', '核對學習紀錄時間', '使用此時間'], ['en', 'Check learning record times', 'Use this time']]) test(`completion timing preserves original summaries and survives reopening (${locale})`, async ({ page }) => {
   const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify(lesson)));
   const contentHash = Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('');

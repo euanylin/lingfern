@@ -4,11 +4,8 @@ This guide maps Lingfern's development tasks to source files, verification and d
 
 ## 1. Start with the requested scope
 
-1. Read [AGENTS.md](AGENTS.md), including all consolidated current rules. On first entry, read [Product_Plan.md](Product_Plan.md), [Interface_Design.md](Interface_Design.md) and [docs/brand-assets.md](docs/brand-assets.md) in full. In an ongoing session, reuse already-read requirements and inspect changed/relevant sections.
-2. Read the compact current state in [DEVELOPMENT_HANDOFF.md](DEVELOPMENT_HANDOFF.md), [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md), and relevant entries in [Issues.md](Issues.md). Search by issue ID or feature; historical logs need not be reread end to end. Headings labelled “Latest” inside older history are not the current checkpoint.
-3. Inspect the workspace, live implementation, callers, tests, dependencies and configuration. Do not infer a disposable workspace from untracked files. Do not reset, clean, initialise another project or publish by inference.
-4. For explicit development continuation, follow the current handoff and this workflow. For a focused request, finish that scope without starting unrelated development.
-5. Before editing, follow the backup procedure below unless the current request explicitly overrides it. Change existing shared code where possible, finish affected callers/fixtures and run relevant checks before delivery.
+1. Follow the [first-entry reading requirements](AGENTS.md#start-and-scope). Read the current [handoff](DEVELOPMENT_HANDOFF.md), [implementation status](IMPLEMENTATION_STATUS.md) and relevant [issues](Issues.md). Use the handoff priorities for an explicit continuation. A focused request keeps its own scope.
+2. Inspect the checkout, callers, tests, dependency pins and configuration. Preserve untracked work. Follow the [backup guide](docs/project-backups.md) before editing unless the maintainer explicitly excludes backups.
 
 Useful read-only orientation:
 
@@ -39,11 +36,9 @@ Use `rg` with explicit directories and exclude `backup/`, `private/`, `node_modu
 | `README.md` | Public introduction, with fourteen language versions | Keep product/use/privacy/licensing guidance clear; maintainer operation records belong in the handoff and release documents |
 | [History index](docs/history/README.md) | Dated decisions, incident records and verification | Preserve recording dates, scope and any limits on what the evidence establishes |
 
-Current runtime version comes from `package.json`, dependency pins from `package-lock.json`. Download/install metadata comes from `public/resources/catalogue.json`; topic ZIPs from `content/source-packs.json`; preparation coverage from `content/corpus/runtime-audit.json`. Those files describe different units: source roots, excerpts, ZIPs and resource groups are not interchangeable. Reconcile them before making a fresh inventory claim.
+## 3. Check versions and inventories
 
-## 3. Read current rules once
-
-Use [AGENTS.md](AGENTS.md) and the specifications for current rules. The [release acceptance table](docs/release-runbook.md#acceptance-boundaries) records the completed launch checks and their evidence boundaries. Apply the ordinary change-specific verification below.
+Read the application version from `package.json`, the Node version from `.nvmrc` and dependency pins from `package-lock.json`. Check download groups in `public/resources/catalogue.json`, topic ZIPs in `content/source-packs.json` and preparation coverage in `content/corpus/runtime-audit.json`. State which unit a count describes. The [release acceptance table](docs/release-runbook.md#acceptance-boundaries) records the scope of completed launch checks.
 
 ## 4. Find the owning implementation
 
@@ -81,7 +76,7 @@ Check the active Node version against [`.nvmrc`](.nvmrc) and the engine range in
 | Built fixture offline suite | `npm run test:offline` | Builds isolated `/tmp` fixtures; local Worker on 8788 |
 | Service Worker update safety | `npm run test:update` | Rebuilds production assets and runs its own local HTTP server |
 | Local MCP protocol/security | `npm run test:mcp` | Built assets; isolated synthetic identity/state on 8789, not real clients |
-| Local sync integration | `npm run test:sync` | Isolated Worker and synthetic provider on 8791/8792, browser harness on 5191 |
+| Local sync integration | `npm run test:sync` | Isolated Worker with an in-process synthetic GitHub provider on 8791, redirect listener on 8792 and browser harness on 5191 |
 | Source/runtime reproducibility | `npm run corpus:source-check` / `npm run resources:check` | Checks prepared outputs; not new rights/audio acceptance |
 | Source-export boundary | `npm run release:files -- --check` | Check allowed files and credential signatures without creating an export |
 | Deployment dry run | `npm run deploy:check` | Built assets; no real upload or domain/provider acceptance |
@@ -94,7 +89,7 @@ Run resource generation before tests that consume the output. Avoid concurrent w
 
 Do not overlap any Vite production build with Vite development browser tests: both ordinary and fixture builds can invalidate the shared dependency optimizer cache and cause `504 Outdated Optimize Dep` failures. Finish builds before starting the fixture server; after such a failure, restart that server with `--force` and verify a rendered page before acceptance. Browser mounting helpers must import React through the normal Vite module graph; do not hardcode `.vite/deps` URLs.
 
-Restart the fixture Vite server after source edits before broad browser acceptance. A warm HMR graph may import timestamped database modules while test helpers import the plain URL, creating separate Dexie instances and invalidating transaction/fault-injection checks. Keep source stable during the run and retain failed evidence before restarting; see the diagnosis (local evidence: `docs/history/2026-11-02-comprehensive-audit.md`).
+Restart fixture Vite after source edits before broad browser acceptance. Hot reload can create two Dexie instances when the app and the test helper import different URLs for the same module. Keep the source stable during the run and retain any failed test evidence.
 
 <a id="routine-update-budget--maintainer-update2026-10-26"></a>
 

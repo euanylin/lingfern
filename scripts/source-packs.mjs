@@ -1,8 +1,8 @@
 import {createHash} from 'node:crypto';
 import {unzipSync} from 'fflate';
 import {createServer} from 'vite';
-import {readFile,writeFile,mkdir,readdir,unlink} from 'node:fs/promises';
-import {createTopicPacks,obsoleteTopicFiles,coverageKeys,excludeHeldAudio,excludeUnavailableAudio,inferSourceTopic,sha} from './topic-packs.mjs';
+import {readFile,writeFile,mkdir,readdir} from 'node:fs/promises';
+import {createTopicPacks,publishTopicPacks,writeAtomic,coverageKeys,excludeHeldAudio,excludeUnavailableAudio,inferSourceTopic,sha} from './topic-packs.mjs';
 import {readSourceReview,reviewedExcerpt,reviewedAudioHolds} from './corpus-review.mjs';
 import {excludeUnavailableReading} from './reading-availability.mjs';
 import {cloudListeningInputs} from './cloud-listening.mjs';
@@ -33,7 +33,6 @@ const reviewRules=JSON.stringify({version:1,records:[...reviewed.spanExclusions]
 })},null,2)+'\n';
 if(process.argv.includes('--check')) {if(await readFile('content/corpus/text-review-rules.json','utf8')!==reviewRules)throw Error('SOURCE_REVIEW_RULES');}
 else await writeFile('content/corpus/text-review-rules.json',reviewRules);
-const previousCatalogue=JSON.parse(await readFile('content/source-packs.json','utf8'));
 const sentenceClips=JSON.parse(await readFile('private/corpus/spoken/sentence-listening-clips/index.json','utf8'));
 const audioReview=JSON.parse(await readFile('private/corpus/spoken/codex-audio-holds.json','utf8'));
 reviewedAudioHolds(original,sentenceClips.records,audioReview);
@@ -194,9 +193,7 @@ for(const pack of themed) {
  const file=pack.entry.skill==='reading'?'corpus.json':'spoken.json',serialized=unzipSync(pack.bytes,{filter:entry=>entry.name===file})[file];
  packedIdentities.push(...coverageKeys(JSON.parse(new TextDecoder().decode(serialized)).records.map(record=>({skill:pack.entry.skill,record}))));
  const inspected=await inspectCommunityPack(pack.bytes);
- if(inspected.hash!==pack.entry.sha256)throw Error('TOPIC_PACKAGE_INTEGRITY');
- if(process.argv.includes('--check')){if(!Buffer.from(pack.bytes).equals(await readFile('public'+pack.entry.path)))throw Error('SOURCE_ASSET: '+pack.entry.id);}
- else await writeFile('public'+pack.entry.path,pack.bytes);
+ if(inspected.hash!==pack.entry.sha256||pack.bytes.length!==pack.entry.bytes)throw Error('TOPIC_PACKAGE_INTEGRITY');
  const bank=pack.entry.skill==='reading'?inspected.corpus:inspected.spoken;
  const bounds=pack.entry.skill==='reading'?[120,160,220,300,500,700]:[8,12,20,25,35,60,75,91];
  const minimum=bounds.find(value=>pack.entry.skill==='reading'?corpusLesson(bank,new Set(),0,value,'B2'):spokenCorpusLesson(bank,new Set(),0,value,'B2'))??null;
@@ -211,27 +208,8 @@ for(const entry of [...teachingPacks.packs,...topicExpansionPacks.packs]){
  if(bytes.length!==entry.bytes||pack.hash!==entry.sha256||pack.id!==entry.id||pack.lessons.length||!bank||bank.records.length!==entry.roots||bank.records.reduce((sum,record)=>sum+(record.passages??record.clips).length,0)!==(entry.passages??entry.clips))throw Error('TEACHING_SOURCE_PACK');
  catalogue.push(entry);
 }
-// Replace generated outputs only; manage recovery through the backup chain.
-const obsoleteThemes=previousCatalogue.packs.filter(entry=>/^(?:reading|listening)-[a-z-]+-[a-f0-9]{12}$/.test(entry.id)&&!catalogue.some(current=>current.sha256===entry.sha256));
-const obsoleteFiles=obsoleteThemes.length&&!process.argv.includes('--check')
- ? await obsoleteTopicFiles('public',obsoleteThemes,JSON.parse(await readFile('private/corpus/theme-pack-coverage.json','utf8')).packs)
- : [];
-const expectedFiles=new Set([...catalogue.map(entry=>'public'+entry.path),...obsoleteFiles]);
-for(const file of await readdir('public/source-packs'))if(file.endsWith('.zip')&&!expectedFiles.has('public/source-packs/'+file))throw Error('UNLISTED_SOURCE_ASSET: '+file);
-const retainedPath='content/corpus/retained-listening-packs.json';
-const retained=JSON.parse(await readFile(retainedPath,'utf8'));
-for(const entry of obsoleteThemes.filter(entry=>entry.skill==='listening')){
- const known=retained.records.find(record=>record.id===entry.id);
- if(known&&known.sha256!==entry.sha256)throw Error('RETAINED_SITE_PACK_CHANGED');
- if(!known)retained.records.push({id:entry.id,sha256:entry.sha256});
-}
-const retainedBytes=JSON.stringify(retained,null,2)+'\n';
-if(process.argv.includes('--check')){if(await readFile(retainedPath,'utf8')!==retainedBytes)throw Error('RETAINED_SITE_PACKS');}
-else await writeFile(retainedPath,retainedBytes);
-for(const file of obsoleteFiles)await unlink(file);
-const manifest=JSON.stringify({version:1,packs:catalogue},null,2)+'\n';
-if(process.argv.includes('--check')) {if(await readFile('content/source-packs.json','utf8')!==manifest)throw Error('SOURCE_CATALOGUE');}
-else { await writeFile('content/source-packs.json',manifest); await writeFile('content/corpus/runtime-audit.json',JSON.stringify({checkedAt:new Date().toISOString(),kind:'automated generation and package integrity; not editorial or audio listening approval',textReview:reviewed.review,teachingSupplement:{sourceOnly:true,manifest:'content/corpus/teaching-source-packs.json',manifestSha256:sha(await readFile('content/corpus/teaching-source-packs.json')),packs:teachingPacks.packs.map(({id,sha256,path})=>({id,sha256,path})),readingContexts:teachingPacks.packs.reduce((n,p)=>n+(p.passages??0),0),continuousRecordings:teachingPacks.packs.reduce((n,p)=>n+(p.clips??0),0),scope:'Separate already-inspected complete source windows; current source/teaching/audio decisions and original holds retained. Integrity and local installation are not CEFR/rights/device/effect approval.'},topicCoverage:{preparedPublicFiles,inputExcerptCount:coverageKeys(topicInputs).length,outputExcerptCount:coverageKeys(themed.flatMap(pack=>pack.inputs)).length,identitySha256:sha(JSON.stringify(coverageKeys(topicInputs))),roots:[...new Set(topicInputs.map(entry=>entry.skill+':'+entry.record.rootId))].length,packs:themed.length,withheldTextRoots:reviewed.review.withheld.length,excludedHeldAudio,unavailableAudio,unavailableReading:{newlyExcluded:excludedUnavailableReading.length,journalRows:readingExclusionJournal.excluded},decisions:topicDecisions},acquired:original.map(source=>({rootId:source.rootId,textSha256:source.textSha256,audioSha256:source.audioSha256,readingPrepared:rows.some(row=>row.skill==='reading'&&row.rootId===source.rootId),listeningPrepared:rows.some(row=>row.skill==='listening'&&row.rootId===source.rootId)})),rows},null,2)+'\n'); }
-if(!process.argv.includes('--check'))await writeFile('private/corpus/theme-pack-coverage.json',JSON.stringify({verifiedAt:new Date().toISOString(),kind:'Exact source/excerpt/hash conservation; not rights/audio/level approval',inputEqualsSerializedOutput:true,identities:packedIdentities,excludedHeldAudio,packs:basePacks},null,2)+'\n');
+await publishTopicPacks('.',catalogue,themed,process.argv.includes('--check'));
+if(!process.argv.includes('--check'))await writeFile('content/corpus/runtime-audit.json',JSON.stringify({checkedAt:new Date().toISOString(),kind:'automated generation and package integrity; not editorial or audio listening approval',textReview:reviewed.review,teachingSupplement:{sourceOnly:true,manifest:'content/corpus/teaching-source-packs.json',manifestSha256:sha(await readFile('content/corpus/teaching-source-packs.json')),packs:teachingPacks.packs.map(({id,sha256,path})=>({id,sha256,path})),readingContexts:teachingPacks.packs.reduce((n,p)=>n+(p.passages??0),0),continuousRecordings:teachingPacks.packs.reduce((n,p)=>n+(p.clips??0),0),scope:'Separate already-inspected complete source windows; current source/teaching/audio decisions and original holds retained. Integrity and local installation are not CEFR/rights/device/effect approval.'},topicCoverage:{preparedPublicFiles,inputExcerptCount:coverageKeys(topicInputs).length,outputExcerptCount:coverageKeys(themed.flatMap(pack=>pack.inputs)).length,identitySha256:sha(JSON.stringify(coverageKeys(topicInputs))),roots:[...new Set(topicInputs.map(entry=>entry.skill+':'+entry.record.rootId))].length,packs:themed.length,withheldTextRoots:reviewed.review.withheld.length,excludedHeldAudio,unavailableAudio,unavailableReading:{newlyExcluded:excludedUnavailableReading.length,journalRows:readingExclusionJournal.excluded},decisions:topicDecisions},acquired:original.map(source=>({rootId:source.rootId,textSha256:source.textSha256,audioSha256:source.audioSha256,readingPrepared:rows.some(row=>row.skill==='reading'&&row.rootId===source.rootId),listeningPrepared:rows.some(row=>row.skill==='listening'&&row.rootId===source.rootId)})),rows},null,2)+'\n');
+if(!process.argv.includes('--check'))await writeAtomic('private/corpus/theme-pack-coverage.json',JSON.stringify({verifiedAt:new Date().toISOString(),kind:'Exact source/excerpt/hash conservation; not rights/audio/level approval',inputEqualsSerializedOutput:true,identities:packedIdentities,excludedHeldAudio,packs:basePacks},null,2)+'\n');
 console.log(JSON.stringify({topicPackages:catalogue.length,sourceFamilies:[...new Set(catalogue.flatMap(pack=>pack.sourceFamilies))].sort(),preparedPublicFiles,readingSafeRoots:new Set(topicInputs.filter(entry=>entry.skill==='reading').map(entry=>entry.record.rootId)).size,listeningSafeRoots:new Set(topicInputs.filter(entry=>entry.skill==='listening').map(entry=>entry.record.rootId)).size,excludedHeldClips:excludedHeldAudio.length,reading:rows.filter(r=>r.skill==='reading').length,readingUsable:rows.filter(r=>r.skill==='reading'&&r.generates).length,listening:rows.filter(r=>r.skill==='listening').length,listeningUsable:rows.filter(r=>r.skill==='listening'&&r.generates).length,listeningClips:rows.flatMap(row=>row.clips??[]).length,listeningUsableClips:rows.flatMap(row=>row.clips??[]).filter(clip=>clip.generates).length,eligibleBanks:Object.fromEntries([8,12,20,25,35,60,75,91].map(s=>[s,catalogue.filter(e=>e.skill==='listening'&&e.minSeconds!==null&&e.minSeconds<=s).length]))}));
 await server.close();

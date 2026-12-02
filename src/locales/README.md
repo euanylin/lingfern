@@ -6,9 +6,9 @@
 
 Use named placeholders such as `{count}`. Values are inserted literally. Preserve source text, learner input, names, URLs, copyright and licence names. Format dates with the browser's `Intl` implementation.
 
-The standalone OAuth consent page reads its own `consent.json` from each language package. The Worker selects the language from the request's `Accept-Language` header and applies the matching text direction to both sign-in and approval.
+Each package has a `seo.json` for page descriptions and a `consent.json` for the standalone OAuth sign-in and approval screens. The Worker chooses the initial language from `Accept-Language` and defaults to English. [Page metadata](../shared/seo.ts) · [Consent screens](../../worker/oauth.ts)
 
-Settings and First Run share native language names. An explicit saved choice takes precedence over browser preferences. Sync and profile ZIP validation accept the same fourteen codes. Load UI and teaching resources before applying a changed locale. On load failure, keep the existing selection and release the busy state.
+Settings and First Run list the native names from [the language picker](index.ts) before the selected package loads. Keep its labels in sync with `meta.nativeName` in each `messages.json`. An explicit saved choice takes precedence over browser preferences. Load UI and teaching resources before applying a changed locale. On load failure, keep the existing selection. Sync and profile ZIP validation accept the same fourteen codes.
 
 ## Teaching and usage
 
@@ -24,4 +24,4 @@ Arabic labels and local action rows use RTL. Keep global navigation, Today and r
 
 About is always English and has its own [copy](../app/aboutCopy.ts). Localize the Settings entry and surrounding navigation in the normal message packages.
 
-In tree editing, distinguish Delete node from Clear, Movement from Unlink, and named Save from the device draft. Keep all 33 palette names in stable [palette-ID order](../shared/palettes.ts), including the displayed Default with its saved ID `basic`. Update the corresponding user guides when workflow or labels change.
+In tree editing, distinguish **Delete node** from **Clear**, **Move** from **Unlink move**, and named **Save** from the device draft. Keep all 33 palette names in stable [palette-ID order](../shared/palettes.ts), including the displayed Default with its saved ID `basic`. Update the corresponding user guides when workflows or labels change.

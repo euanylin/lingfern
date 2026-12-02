@@ -1,5 +1,5 @@
 import { messages } from '../locales';
-import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { lookupLocalDictionary, type communityDictionary } from '../data/communityInstall';
 import { type lookupDictionary, suggestDictionary } from '../shared/dictionary';
 import type { Locale } from '../shared/content';
@@ -26,10 +26,16 @@ export function SelectionDictionary({ selected, locale, profileId, online, defau
   const request = useRef(0);
   useEffect(() => () => { request.current++; }, []);
 
-  useEffect(() => {
-    if (open || !root.current) return;
-    const observer = new ResizeObserver(([entry]) => setMenuSize({ width: entry.borderBoxSize[0].inlineSize, height: entry.borderBoxSize[0].blockSize }));
-    observer.observe(root.current);
+  useLayoutEffect(() => {
+    const element = root.current;
+    if (open || !element) return;
+    const measure = () => {
+      const { width, height } = element.getBoundingClientRect();
+      setMenuSize(previous => previous.width === width && previous.height === height ? previous : { width, height });
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(element, { box: 'border-box' });
     return () => observer.disconnect();
   }, [open]);
 

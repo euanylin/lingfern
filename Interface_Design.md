@@ -73,11 +73,9 @@ Dimensions assume a 16px root. Let typography and layouts scale, keeping borders
 
 ## C. Design Parameters
 
-The C.1/C.2 tables retain the original Fern visual reference. Current selectable palettes and independent display modes are specified in Section I and implemented by the shared token files; Default is the current default palette. Do not apply Fern reference values to every palette.
+The following tables specify the original Fern palette. [Section I](#i-dark-theme) covers selection, independent display modes and the overrides in `public/palettes.css`. New profiles use Default.
 
 ### C.1 Light Theme
-
-The C.1/C.2 tables retain the original Fern reference palette. Default and the other palettes use the current overrides in `public/palettes.css`; Section I owns selection, mode and brand-color behavior. Do not apply these Fern reference values to every palette.
 
 | Role | Colour | Use |
 |---|---|---|
@@ -185,7 +183,6 @@ No floating shadows on page content. Popovers may use `0 1px 2px rgba(36,42,37,0
 
 | Item | Specification |
 |---|---|
-| Main content maximum | 1120 |
 | Settings / first-run maximum | 760px / 560px |
 | Standalone dictionary body | Maximum 760px |
 | Reading measure | Maximum 68ch, constrained by actual column width; no forced 45ch minimum on small screens |
@@ -203,7 +200,7 @@ There is no fixed `ch`-to-pixel conversion; test actual fonts. Count annotations
 
 ### C.7 Motion and Contrast Calculations
 
-Filled buttons transition their background, text and transform over 160ms. Use the duration defined by the owning overlay or disclosure in Section J. The personal fern retargets continuously. The Introduction preview has a reversible 1.6-second timeline. See Section J. Reduced motion switches directly, without compulsory fading or sliding.
+Filled buttons transition their background, text and transform over 160ms. [Section J](#j-motion) defines overlay and disclosure timings, continuous fern motion, the reversible 1.6-second Introduction preview and direct reduced-motion states.
 
 The following are **sRGB calculations for specified opaque colour pairs**, not whole-page browser tests or accessibility certification. Generally check body text against 4.5:1 and important control boundaries against 3:1. Fine lines, transparency, and neighbouring backgrounds still need actual testing.[UI1][UI2]
 
@@ -232,9 +229,7 @@ The ostrich-fern illustration uses a curled fiddlehead and narrow, filled pinnae
 
 **Course illustrations** may pair six illustrative forms with A1–C2 teaching goals. These illustrations are separate from personal data and do not require a catalogue or six-level landing page. Do not promise “from zero to complete fluency” or “understand any text”. The introduction preview animates the shared fern without implying the visitor's personal level.
 
-**Personal growth** follows Product Plan6.8’s saved-activity display (maintainer correction2026-10-12): full Test/check3, practice1, unfinished sessions proportional to distinct saved answers at practice weight; unique reference entries0.02, capped at1 total. Reading is left and listening right. The `x / (x + 24)` curve grows quickly early and progressively slower later. Preserve one skeleton and smooth motion; do not infer CEFR, mastered goals or ability from the drawing.
-
-Canonical session/answer deduplication, exact snapshot coverage, retained-record deletion and sync recovery determine the current state. The same question’s multiple saves within one session do not multiply growth; legitimate repeated sessions remain activity. Zero saved work and no reference history show the initial fiddlehead. Starting-level self-report, streaks, time and FSRS parameters do not add growth. No inactivity decay; deletion may reduce growth. Preserve last-known reference state on read failure with the existing error.
+**Personal growth** uses the [saved-activity calculation](Product_Plan.md#68-display-rules-for-the-growth-graphic-and-personal-progress). Zero activity shows the initial fiddlehead. Reading unfolds the left side and listening the right, with progressively smaller changes as activity accumulates. Preserve the last known reference state on read failure and show the error.
 
 ### D.3 Copy and Legend
 
@@ -338,7 +333,7 @@ Use a Practice heading above three stacked cards with the shared 16px radius, 16
 
 Use a 160px desktop fern and 96px mobile fern with a 32px mobile gap before the quote. Present the quote on the page surface at 20px desktop or 18px narrow, with 1.45 line height and a measure of `min(60ch, 720px)`. Leave 40px between quote and Practice on mobile. Keep a quiet 13px source disclosure and grey 44px refresh action. Expand long quotes after four measured lines and show short quotes in full. Measure overflow without changing the live clip or shifting layout. The source label uses the exact locator or actual page title and expands to the complete citation and fixed revision. Use real catalogue/day selection.
 
-A missing/exhausted source, offline resource or failed audio has an actionable unavailable/repair state; no fabricated course/test. Database read/save errors preserve visible input and do not show success. Growth follows retained saved activity and the small capped reference contribution under Product Plan6.8; no activity means the initial fiddlehead, never self-report-derived maturity.
+If a source is exhausted, a required offline resource is missing or audio fails, show the available repair or download action. Preserve visible input on database errors. The fern follows the [personal growth rules](#d2-separate-course-presentation-from-personal-growth).
 
 At 1440–320 widths retain central composition, natural wrapping and existing shared controls. Keep measured clearance for fixed navigation in narrow/short/zoom/keyboard states. Select relevant locale, theme/motion/focus and Preview→Practice/Test→save/reload/History checks by the changed behaviour in `AGENT_WORKFLOW.md`.
 
@@ -358,7 +353,7 @@ Start with the goal and any ordinary Practice teaching, followed by the material
 
 **Session Bar.** The fixed bar has a minimum height of 72px on desktop and 64px below 768px. On desktop the Leave arrow, 40px fern symbol and optional Test or independent-check label sit together at the left. On narrow screens the arrow stays at the left, the symbol is centred and the mode label is hidden. The arrow has a localized accessible name. Reading keeps the article title in the passage and the question count in the panel or its sheet toggle. Permitted dictionary lookup opens from selected passage text. Listening exposes the session title to assistive technology and the material title in Source and licence. AI handoff is available in completed ordinary Practice review.
 
-**Reading ≥1200:** two columns within `min(1120, viewport width minus both gutters)`. The article follows document scrolling, without its own height limit or scroll container. Answer-card height fills the available viewport from its document anchor to a16px bottom margin and stays constant during page scrolling;window resizing recalculates it. Keep the answer card sticky below the Session Bar, with an independent internal question scroll area. Do not exceed the container or hide overflow to compensate. Short screens let the card return to page flow instead of clipping controls.
+**Reading at 1200px and above** uses two columns within `min(1120px, viewport width minus both gutters)`. The article follows document scrolling. The answer card fills the available height from its document anchor to a 16px bottom margin. Its height stays constant during page scrolling and recalculates on resize. Keep it sticky below the Session Bar with independent question scrolling. On short screens it returns to page flow to keep all controls reachable.
 
 **Reading <1200:** the article remains in document flow with the accepted bottom peek/expand answer sheet. Preserve page position when opening/closing the sheet or changing materials. The measured peek/expanded heights animate in both directions;reduced motion switches immediately. The initial expanded height is70% of the visible viewport. After opening, a44px drag handle continuously adjusts the height without snap points, within the visible viewport and at least24px below the actual visible Session Bar,including short-screen and keyboard states. Opening focuses the question prompt without focusing a text editor;explicit answer navigation and field selection retain their normal focus behavior. Keep square bottom corners,an inert hidden answer region and immediate focus return to the peek. Reserve the fixed Session Bar's measured height and keep content scrollable instead of shrinking targets.
 
@@ -973,15 +968,10 @@ Use restrained labels/actions. Retain concise actionable save/error/deletion/aut
 
 ### M.3 Most Likely Failure Points
 
-**The plant is mistaken for a proficiency level.** Explain course illustrations and personal progress differently. Personal growth varies continuously with retained activity. Independent-goal records remain traceable. Screenshot copy also describes target materials, without “Share my level” cards.
-
-**The plant returns to a corner or overwhelms tasks.** Check centred composition in the introduction's Today preview and Today while limiting actual height. First-screen tasks/actions have priority. Learning has no decorative fern.
-
-**Interaction appearance precedes real functionality.** Lists, percentages, dictionary audio, confidence, and sync success require data. No playback success without audio, connection success without APIs, or course cards without courses.
-
-**Multiple fixed mobile bars crowd content.** Select affected narrow, short, landscape and keyboard states. Keep fixed navigation with measured clearance; optional learning panels may return to flow. Do not add another 32-high toolbar.
-
-**Visual copy rewrites functional rules.** Recheck hint sequence, test previews, dictionary conditions, copying/uploading, sign-out/disconnection, and failed saving every time. “The draft designed it this way” is not a reason to broaden permissions or scoring scope.
+- Check that the centred Today fern leaves the practice action in reach. Use course-target wording in screenshots and keep independent-goal evidence traceable.
+- Show lists, percentages, dictionary playback and sync success only when the underlying resources and operations support them.
+- Check fixed-bar clearance in the affected narrow, short, landscape and keyboard states. Secondary learning panels may return to document flow.
+- Verify that hints, Test previews, dictionary access, sharing, disconnection and save failures preserve the permissions and scoring conditions of their owning flows.
 
 ### M.4 Implementation Order
 
@@ -1005,7 +995,7 @@ Start with the existing component and route, then verify the affected interactio
 | Dictionary | Check missing entries, lookup errors, offline provider-link states and individual WordNet bookmarks. Verify that an explicit online lookup opens the chosen provider. |
 | Content | All fourteen interface languages with complete keys/placeholders, understandable A1, C2 not reduced to obscure vocabulary; sample numbers not actual results |
 
-Choose relevant checks from this coverage table using `AGENT_WORKFLOW.md`; it is not a full matrix to repeat for every change. Report actual runtime checks separately from document and design review. Codex reports actual browsers, devices, build commits, and results, marking untested content accordingly. Wireframes do not replace screenshots or real behaviour.
+Use the [workflow](AGENT_WORKFLOW.md) to select checks affected by the change. Report the browser, device, build and observed results separately from design review, and identify any untested conditions.
 
 ### Sources Used for Checks
 

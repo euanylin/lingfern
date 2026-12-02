@@ -14,7 +14,7 @@ npm run build
 npm run preview
 ```
 
-Open [Today](http://127.0.0.1:8787/today). No GitHub or Cloudflare credentials are needed for local learning. Stop the preview before rebuilding, then restart it to load the new build. Keep the same address and browser profile to return to the same local records.
+Open [Today](http://127.0.0.1:8787/today). Local learning needs no GitHub or Cloudflare credentials. After rebuilding, check that the preview serves the new `dist/sw.js` and renders Today. Restart the local Worker if it still serves the previous build. Use the same address and browser profile to return to saved records.
 
 For frontend development, run `npm run dev`. If you also need the local API, run `npm run worker:dev` in another terminal. The Vite frontend uses port 5173 and the local Worker uses port 8787. Only one process can use each port. Real GitHub login, sync and remote MCP need separately configured services; a local preview does not enable them.
 
@@ -44,11 +44,11 @@ Prepared source records are not all eligible learning materials. Preserve source
 
 ## Tree and appearance maintenance
 
-Use the [implementation map](../AGENT_WORKFLOW.md#4-find-the-owning-implementation) for tree/editor code and checks. Keep device-local drafts and named snapshots separate. Check gap parents, incomplete CCG derivations and word conservation across forms. Report linguistic accuracy separately from editor behavior.
+Use the [implementation map](../AGENT_WORKFLOW.md#4-find-the-owning-implementation) for tree/editor code and checks. Keep device-local drafts and named snapshots separate. Verify attachment, token order and incomplete CCG derivations when changing a parser.
 
 `npm run tree:lexicon` regenerates `src/shared/tree-lexicon.ts` from installed WordNet data and `content/tree-clause-frames.json`; do not patch entries for individual sentences. `scripts/build-dictionary.py --clause-frames <source-zip> --check` checks the retained extraction when its input changes. Routine tree use/builds require neither Python nor the private source ZIP.
 
-Optional parser routing lives in `src/data/treeParser.ts`. See [implementation status](../IMPLEMENTATION_STATUS.md) for current routing, [browser model rebuilding](../scripts/tree-neural/README.md) for exporter inputs and [resource packages](../community-content.md#reference-resources) for installation formats. The paired generation evaluation records movement and phrase metrics (local evidence: `docs/history/2026-11-22-tree-model-accuracy.md`).
+Optional parser routing lives in [treeParser.ts](../src/data/treeParser.ts). See [browser model rebuilding](../scripts/tree-neural/README.md) for exporter inputs and [resource packages](../community-content.md#reference-resources) for installation formats.
 
 Palette IDs/order live in `src/shared/palettes.ts`; localized names remain indexed by stable IDs. Default keeps the saved ID `basic`. Keep the synchronous `public/appearance.js` catalogue, CSS and sync/backup validation aligned when changing choices. `SettingsPicker` is shared with tree types, language and practice settings: check the changed caller and one representative shared use. Preserve independent display mode, original brand colors and pre-paint/offline restoration.
 
@@ -62,7 +62,7 @@ Changes to saving, imports, offline resources or sync need checks that existing 
 
 Follow the [release runbook](release-runbook.md) for authorized publication. The retained `npm run deploy` entry requires the protected manual Actions context. [Handoff](../DEVELOPMENT_HANDOFF.md) records the accepted production version and any unpublished work.
 
-Use the [agent workflow](../AGENT_WORKFLOW.md) for check selection and implementation entry points, [identity setup](../worker/identity-setup.md) for optional API configuration, and [project backups](project-backups.md) for source recovery. [User profile backups](../README.md#readme-backup) are separate from project recovery.
+See [identity setup](../worker/identity-setup.md) for optional API configuration, [project backups](project-backups.md) for source recovery and [profile backups](../README.md#readme-backup) for learner records.
 
 ## Reuse
 

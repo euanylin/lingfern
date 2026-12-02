@@ -16,6 +16,13 @@ for (const viewport of [{ width: 1120, height: 900 }, { width: 390, height: 320 
     const box = (await node.boundingBox())!;
     await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2, { button: 'right' });
   };
+  const firstPosition = page.evaluate(() => new Promise<number[]>(resolve => {
+    const observer = new MutationObserver(() => {
+      const rect = document.querySelector('.tree-node-menu')?.getBoundingClientRect();
+      if (rect) { observer.disconnect(); resolve([rect.x, rect.y]); }
+    });
+    observer.observe(document.body, { childList: true, subtree: true });
+  }));
   await openNodeMenu('A₁');
   const menu = page.getByRole('menu');
   await expect(menu.getByRole('menuitem', { name: '添加子节点', exact: true })).toBeFocused();
@@ -29,6 +36,7 @@ for (const viewport of [{ width: 1120, height: 900 }, { width: 390, height: 320 
   const move = menu.getByRole('menuitemcheckbox', { name: '移位', exact: true });
   await expect(move).toHaveAttribute('aria-checked', 'false');
   const box = (await menu.boundingBox())!;
+  expect(await firstPosition).toEqual([box.x, box.y]);
   expect(box.y).toBeGreaterThanOrEqual(0);
   expect(box.y + box.height).toBeLessThanOrEqual(viewport.height);
   await move.focus();

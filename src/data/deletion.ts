@@ -48,7 +48,7 @@ async function purge(profileId: string) {
     await feedbackNotes.where('attemptId').equals(attempt.id).filter(note => note.profileId === profileId).delete();
     await attempts.delete(attempt.id);
     const session = await sessions.get(attempt.sessionId);
-    if (session?.profileId === profileId) await sessions.update(session.id, { workspace: undefined, draft: undefined, readingAnnotations: undefined, recordsDeleted: true, owner: undefined, leaseUntil: 0 });
+    if (session?.profileId === profileId) await sessions.update(session.id, { workspace: undefined, draft: undefined, draftSavedAt: undefined, readingAnnotations: undefined, recordsDeleted: true, owner: undefined, leaseUntil: 0 });
   }
   for (const exposure of projected.deletedExposures.size || projected.deletedContacts.size ? await exposures.where('profileId').equals(profileId).toArray() : []) {
     if (projected.deletedExposures.has(exposure.rootId)) { await exposures.delete([profileId, exposure.rootId]); continue; }
@@ -118,8 +118,6 @@ export async function deleteLearningRecord(profileId: string, recordId: string, 
     await purge(profileId);
   });
 }
-
-// Retain tombstones so sync cannot restore deleted answers or contacts.
 
 export async function restartPractice(profileId: string, sessionId: string) {
   profileIdSchema.parse(profileId);

@@ -6,7 +6,7 @@ Reuse the existing production GitHub App and Worker bindings for `https://lingfe
 
 Local learning needs no remote credentials. The `local` Wrangler environment uses emulated `AUTH_DB` and `OAUTH_KV`, zero placeholder IDs and `LOCAL_AUTH=true`; none may reach production.
 
-For local API work, apply all current local migrations:
+For a preview that uses local identity state, apply the current migrations to the emulated database:
 
 ```sh
 npx wrangler d1 migrations apply lingfern-identity-local --env local --local
@@ -14,7 +14,7 @@ npx wrangler d1 migrations apply lingfern-identity-local --env local --local
 
 Start the [local preview or development servers](../docs/development.md#local-preview). Use a disposable browser profile for API tests and keep the same frontend origin when checking its saved data.
 
-Real local sign-in needs a separately authorized development GitHub App. Its callback is `http://127.0.0.1:8787/api/auth/callback`, with installation return `/api/auth/setup`. For sync tests, select dedicated private repositories with Metadata read, Contents read/write and token expiry. Do not request email, administration, workflow, repository creation or deletion permissions.
+Real local sign-in needs a separately authorized development GitHub App. Its callback is `http://127.0.0.1:8787/api/auth/callback`, with installation return `/api/auth/setup`. For an authorized real-provider check, select a dedicated private repository with Metadata read, Contents read/write and token expiry. Keep email, administration, workflow, repository creation and deletion permissions out of the App. The automated `test:sync` suite creates its own database and synthetic provider.
 
 Put authorized development variable values in ignored `.dev.vars.local`. Keep server values out of Git, chat, `VITE_*`, screenshots and backups.
 
@@ -28,7 +28,7 @@ Put authorized development variable values in ignored `.dev.vars.local`. Keep se
 | `GITHUB_APP_SLUG` | Optional verified public App slug; otherwise use installation settings |
 | `SYNC_ENABLED` | Must be `true` along with required identity bindings/secrets for sync availability |
 
-Wrangler configures the `AUTH_DB` binding for identity/revocation and `OAUTH_KV` for separate OAuth-library state. `syncEnabled` in [`auth.ts`](auth.ts) checks the sync flag, D1 and required App/token/webhook configuration. Request handlers also enforce the session, binding, Origin and CSRF requirements. Connect through official GitHub sign-in. Local learning remains available without remote setup.
+Wrangler binds `AUTH_DB` for identity and revocation and `OAUTH_KV` for OAuth-library state. [`syncEnabled`](auth.ts) checks the sync flag, D1 and required App, token and webhook configuration. A sync batch upload also requires a valid session, matching repository binding, Origin and CSRF token.
 
 ## Production maintenance
 

@@ -41,6 +41,14 @@ assert.equal(new Set(index.map(quote => quote.id)).size, index.length, 'Quote se
 const chunkRoot = 'content/daily-quote-chunks';
 if (!check) await mkdir(chunkRoot, { recursive: true });
 const chunkNames = chunks.map((_, position) => `${String(position).padStart(3, '0')}.json`);
+const expected = new Set(chunkNames);
+const extras = [];
+for (const entry of await readdir(chunkRoot, { withFileTypes: true })) {
+  assert(entry.isFile(), `Unexpected quote chunk file: ${entry.name}`);
+  if (expected.has(entry.name)) continue;
+  assert(!check && /^(?:\d{3}|[1-9]\d{3,})\.json$/.test(entry.name), `Unexpected quote chunk file: ${entry.name}`);
+  extras.push(entry.name);
+}
 const outputs = chunks.map((quotes, position) => [`${chunkRoot}/${chunkNames[position]}`, JSON.stringify(quotes) + '\n']);
 outputs.push(['content/daily-quote-index.json', JSON.stringify(index) + '\n']);
 // Keep complete evidence offline and load display chunks on demand.
@@ -48,11 +56,6 @@ for (const [path, content] of [...outputs, ['content/daily-quotes-runtime.json',
   if (check) assert(await readFile(path, 'utf8') === content, `${path} is stale; run npm run quotes:runtime`);
   else { await writeFile(path + '.tmp', content); await rename(path + '.tmp', path); }
 }
-// Retire old numbered chunks only after the replacement catalogue and index are in place.
-const expected = new Set(chunkNames);
-const extras = (await readdir(chunkRoot, { withFileTypes: true })).filter(entry => !expected.has(entry.name));
-for (const entry of extras) {
-  assert(!check && entry.isFile() && /^(?:\d{3}|[1-9]\d{3,})\.json$/.test(entry.name), `Unexpected quote chunk file: ${entry.name}`);
-}
-for (const entry of extras) await unlink(`${chunkRoot}/${entry.name}`);
+// Retire old chunks after the new index is in place.
+for (const name of extras) await unlink(`${chunkRoot}/${name}`);
 console.log(`Verified ${runtime.quotes.length} display records and complete unchanged quote/source/rights evidence`);

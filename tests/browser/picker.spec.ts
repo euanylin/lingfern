@@ -3,6 +3,33 @@ import { expectPickerAlignment } from './picker';
 
 test.use({ launchOptions: { ignoreDefaultArgs: ['--hide-scrollbars'] } });
 
+test('reopening a fading settings menu continues from its visible opacity', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.goto('/settings');
+  const trigger = page.locator('.settings-language .setting-trigger');
+  const menu = page.locator('.settings-language .setting-menu');
+  await trigger.click();
+  await expect(menu).toHaveCSS('opacity', '1');
+  const { before, after } = await trigger.evaluate(async (trigger: HTMLButtonElement) => {
+    const popup = document.getElementById(trigger.getAttribute('aria-controls')!)!;
+    trigger.click();
+    await Promise.resolve();
+    const closing = popup.getAnimations().find(animation => animation instanceof CSSTransition && animation.transitionProperty === 'opacity');
+    if (!closing?.effect) throw new Error('Missing opacity transition');
+    closing.pause();
+    closing.currentTime = Number(closing.effect.getTiming().duration) / 3;
+    const before = Number(getComputedStyle(popup).opacity);
+    trigger.click();
+    await Promise.resolve();
+    return { before, after: Number(getComputedStyle(popup).opacity) };
+  });
+  expect(before).toBeGreaterThan(0.1);
+  expect(before).toBeLessThan(0.9);
+  expect(after).toBeCloseTo(before, 2);
+  await expect(menu).toHaveCSS('opacity', '1');
+  await expect(menu.getByRole('option', { selected: true })).toBeFocused();
+});
+
 test('a short settings page keeps the language options and trigger clear of both navigation bars', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 520 });
   await page.goto('/settings');

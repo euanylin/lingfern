@@ -60,14 +60,14 @@ Lingfern unisce la pratica di lettura e ascolto in inglese a strumenti di consul
 
 ## Pratica e test
 
-Imposta separatamente livello obiettivo, argomenti, materiali e tipi di domanda per lettura/ascolto, oppure mantieni **Automatico**. Le scelte sono salvate per profilo. Secondo il materiale: scelta multipla, completamento, selezione di prove nel testo, abbinamenti, tabelle, sequenze e risposte aperte.
+In Oggi, scegli separatamente argomenti, materiali e tipi di domanda per lettura e ascolto, oppure mantieni **Automatico**. Per modificare il livello iniziale di ciascuna abilità, apri Impostazioni → [Cambia punti di partenza e interessi](https://lingfern.com/start). Le scelte sono salvate per profilo. Secondo il materiale: scelta multipla, completamento, selezione di prove nel testo, abbinamenti, tabelle, sequenze e risposte aperte.
 
 | Modalità | Comportamento |
 |---|---|
 | Pratica | Esempi, tre suggerimenti (obiettivo, indizio, lingua), dizionario e autovalutazione quando disponibili. |
 | Test | Lo stesso esercizio senza aiuti né IA; feedback dopo il completamento. Restano ripetizione e navigazione nell’audio. |
 
-Le domande oggettive ricevono valutazioni e spiegazioni. Le risposte aperte non sono valutate automaticamente; **Salta / Riprendi risposta** conserva la bozza senza considerare corretta la domanda saltata.
+Le domande oggettive ricevono valutazioni e spiegazioni. Le risposte aperte non sono valutate automaticamente; **Salta domanda / Riprendi la risposta** conserva la bozza senza considerare corretta la domanda saltata.
 
 <a id="readme-workspace"></a>
 
@@ -82,7 +82,7 @@ Le domande oggettive ricevono valutazioni e spiegazioni. Le risposte aperte non 
 
 ## Cronologia e progressi
 
-Apri la cronologia da Oggi per rivedere sessioni e risposte o riprendere un’attività. Dopo aver confermato, puoi eliminare una sessione o un risultato sincronizzato autonomo. L’eliminazione di una sessione combinata include entrambe le parti collegate. Conferma l’ora di completamento se compare la correzione dell’orario.
+Da Oggi apri [Cronologia](https://lingfern.com/progress) per rivedere sessioni e risposte o riprendere un’attività. Dopo aver confermato, puoi eliminare una sessione o un risultato sincronizzato autonomo. L’eliminazione di una sessione combinata include entrambe le parti collegate. Conferma l’ora di completamento se compare la correzione dell’orario.
 
 La felce rappresenta attività salvate, non competenza certificata. Le citazioni quotidiane includono fonte, espansione dei testi lunghi e scelta di un’altra citazione.
 
@@ -133,7 +133,7 @@ Se il browser lo consente, installa Lingfern o aggiungilo alla schermata inizial
 
 Cambia profilo in **Impostazioni → Backup**. Esporta un ZIP con `lingfern-YYYY-MM-DD` o un nome personale: il nome viene anche salvato all’interno per il profilo ripristinato. Rinominare il file ZIP non modifica il nome interno.
 
-Controlla nome e numero di record prima di importare in un profilo distinto. Eliminare un profilo locale richiede conferma; gli altri profili e le copie nel repository remoto rimangono.
+Controlla il nome e il numero di record prima dell’importazione. Alla conferma, il profilo importato diventa attivo e resta distinto dagli altri. La rimozione di un profilo locale richiede conferma. Gli altri profili e le copie nel repository remoto si conservano. Se elimini l’ultimo profilo, viene creato un nuovo profilo locale.
 
 I backup contengono sessioni, risposte, bozze delle risposte, preferiti, cronologia, feedback e preferenze. **Non sono cifrati** e non includono pacchetti/audio installati: conservali privatamente e reinstalla le risorse a parte.
 
@@ -162,7 +162,7 @@ La scheda mostra sincronizzazione in corso, completata, in attesa offline o erro
 
 Quattordici lingue; tema chiaro/scuro/sistema; navigazione testo, icone o mista separata per desktop/mobile; dizionario online predefinito; livelli iniziali e interessi modificabili; tastiera, tocco e preferenza per movimento ridotto.
 
-Cambia i colori in **Impostazioni** → **Tema colori**. Sono disponibili **33 palette**: **Predefinito** e 32 alternative, tra cui **Felce**, tutte con colori chiari e scuri. La modalità sistema/chiara/scura si salva separatamente. Scegli Predefinito per ripristinare la palette iniziale. La scelta vale per sito, introduzione e pagine installate offline; logo e felce di Oggi conservano i colori originali.
+Cambia i colori in **Impostazioni** → **Tema colori**. Sono disponibili **33 palette**: **Predefinito** e 32 alternative, tra cui **Felce**, tutte con colori chiari e scuri. La modalità sistema/chiara/scura si salva separatamente. La scelta vale per sito, introduzione e pagine installate offline; logo e felce di Oggi conservano i colori originali.
 
 I materiali inglesi restano in inglese. Le istruzioni A1–A2 revisionate hanno supporto tradotto; B1–C2 e About restano in inglese.
 

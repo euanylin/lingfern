@@ -8,7 +8,6 @@ import { readTreeDraft, saveTreeDraft, type TreeSourceState } from '../data/tree
 import { offlineGroupReady } from '../data/offline';
 import { createTreeAnalysis } from '../data/treeAnalysis';
 import { createTreeParser } from '../data/treeParser';
-import { useExitPresence } from './DisclosurePanel';
 import { closeModal, cycleModalFocus, isBackdropClick, showModal } from './modal';
 import { addChild, addSibling, canDropNode, drawTree, hasFixedTreeForm, writtenTreeInputHint, moveConstituent, movementTargets, cancelMovement, exampleSentence, exampleTree, labelAllowed, moveNode, removeNode, renameNode, reorderTo, reparentNode, sentenceFileName, treeFileName, treeSource } from '../shared/tree';
 import { blankTree, isClearedTree, maxLabel, maxTreeSourceLength, orderedDependencyNodes, treeForms, type TreeDiagram as Diagram, type TreeForm } from '../shared/tree-diagram';
@@ -120,10 +119,16 @@ function NodeMenu({ menu, label, items, onAction, onClose }: { menu: NodeMenuSta
     viewport?.addEventListener('resize', dismiss);
     return () => { document.removeEventListener('pointerdown', outside); window.removeEventListener('scroll', scroll, true); window.removeEventListener('resize', dismiss); viewport?.removeEventListener('scroll', dismiss); viewport?.removeEventListener('resize', dismiss); };
   }, [menu, onClose]);
-  useEffect(() => {
-    if (!root.current) return;
-    const observer = new ResizeObserver(([entry]) => setSize({ width: entry.borderBoxSize[0].inlineSize, height: entry.borderBoxSize[0].blockSize }));
-    observer.observe(root.current);
+  useLayoutEffect(() => {
+    const element = root.current;
+    if (!element) return;
+    const measure = () => {
+      const { width, height } = element.getBoundingClientRect();
+      setSize(previous => previous.width === width && previous.height === height ? previous : { width, height });
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(element, { box: 'border-box' });
     return () => observer.disconnect();
   }, []);
   const viewport = window.visualViewport;
@@ -227,7 +232,6 @@ export function TreeDiagram({ locale, profileId, initialQuery = '', disabled = f
   const suffixRef = useRef<HTMLButtonElement>(null);
   const formatMenu = useRef<HTMLDivElement>(null);
   const pendingFormatFocus = useRef<number | undefined>(undefined);
-  const formatsPresent = useExitPresence(formatsOpen, formatMenu);
   const frameRef = useRef<HTMLDivElement>(null);
   const fullscreenButton = useRef<HTMLButtonElement>(null);
   // Enable two-axis touch panning only on wide boards.
@@ -1175,7 +1179,11 @@ export function TreeDiagram({ locale, profileId, initialQuery = '', disabled = f
         <h2 id="tree-export-title">{naming === 'save' ? t.save : t.export}</h2>
         <label className="backup-export-label" htmlFor="tree-export-name">{backupLabels[locale].fileName}</label>
         <div className="backup-export-field" dir="ltr"><SingleLineField id="tree-export-name" ref={nameField} dir="auto" maxLength={80} value={exportName} placeholder={fallback} data-default={!exportName.trim()} aria-describedby={[naming === 'export' && 'tree-export-extension', nameInvalid && 'tree-export-error'].filter(Boolean).join(' ') || undefined} aria-invalid={nameInvalid} onChange={event => { setExportName(event.target.value); setExportError(undefined); }}/>{naming === 'export' && <button ref={suffixRef} id="tree-export-extension" className="tree-format-suffix" type="button" dir="ltr" aria-haspopup="listbox" aria-expanded={formatsOpen} aria-controls="tree-format-menu" aria-label={`${t.format}: .${exportExtension[format]}`} onClick={event => { if (!formatsOpen && event.detail === 0) openFormatAt(formatIndex); else setFormatsOpen(open => !open); }} onKeyDown={event => { if (event.key === 'Escape' && formatsOpen) { event.preventDefault(); setFormatsOpen(false); return; } const next = nextFormatOption(event.key, formatIndex); if (next >= 0) { event.preventDefault(); openFormatAt(next); } }}>.{exportExtension[format]}<span className="tree-format-chevron" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" focusable="false"><path d="m6 9 6 6 6-6"/></svg></span></button>}</div>
-        {naming === 'export' && formatsPresent && <div ref={formatMenu} id="tree-format-menu" className="tree-format-menu" data-open={formatsOpen} role="listbox" aria-label={t.format} aria-hidden={!formatsOpen} inert={!formatsOpen}><div className="tree-format-menu-clip"><div className="tree-format-options">{exportFormats.map(([value, label], index) => <button key={value} type="button" role="option" tabIndex={-1} aria-selected={format === value} onClick={() => chooseFormat(value)} onKeyDown={event => { if (event.key === 'Escape') { event.preventDefault(); setFormatsOpen(false); suffixRef.current?.focus({ preventScroll: true }); return; } const next = nextFormatOption(event.key, index); if (next >= 0) { event.preventDefault(); focusFormat(next); } }}><span className="setting-check" aria-hidden="true">{format === value && <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m3 8 3 3 7-8"/></svg>}</span>{label}</button>)}</div></div></div>}
+        {naming === 'export' && <div ref={formatMenu} id="tree-format-menu" className="tree-format-menu" data-open={formatsOpen} role="listbox" aria-label={t.format} aria-hidden={!formatsOpen} inert={!formatsOpen} onTransitionEnd={event => {
+          if (!formatsOpen || event.target !== event.currentTarget || event.propertyName !== 'grid-template-rows') return;
+          const option = document.activeElement;
+          if (option && event.currentTarget.contains(option)) option.scrollIntoView({ block: 'nearest' });
+        }}><div className="tree-format-menu-clip"><div className="tree-format-options">{exportFormats.map(([value, label], index) => <button key={value} type="button" role="option" tabIndex={-1} aria-selected={format === value} onClick={() => chooseFormat(value)} onKeyDown={event => { if (event.key === 'Escape') { event.preventDefault(); setFormatsOpen(false); suffixRef.current?.focus({ preventScroll: true }); return; } const next = nextFormatOption(event.key, index); if (next >= 0) { event.preventDefault(); focusFormat(next); } }}><span className="setting-check" aria-hidden="true">{format === value && <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m3 8 3 3 7-8"/></svg>}</span>{label}</button>)}</div></div></div>}
         {exportError && <p className="error" id="tree-export-error" role="alert">{nameInvalid ? backupLabels[locale].invalidName : naming === 'save' ? historyCopy[locale].saveFailed : t.exportFailed}</p>}
         <div className="offline-remove-dialog-actions"><button className="button" ref={nameCancel} type="button" onClick={closeName}>{backupLabels[locale].cancel}</button><button className="primary" type="submit">{backupLabels[locale].save}</button></div>
       </form>

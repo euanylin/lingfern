@@ -1,6 +1,6 @@
 # Implementation status
 
-Updated 2026-12-01. This map describes the workspace. Check the [handoff](DEVELOPMENT_HANDOFF.md) for the last verified production source and additional local work.
+Updated 2026-12-02. This map describes the workspace. Check the [handoff](DEVELOPMENT_HANDOFF.md) for the last verified production source and additional local work.
 
 | Area | Behavior and owning implementation |
 |---|---|
@@ -24,7 +24,9 @@ Updated 2026-12-01. This map describes the workspace. Check the [handoff](DEVELO
 | Ordinary data | 1 | 6 |
 | Counters beyond the former safe-integer range | 2 | 7 |
 | Named syntax-tree lookup records | 3 | 8 |
+| An attempt with its own scoring hash | Selected by event data | 9 |
+| A saved draft timestamp or a local bookmark ID longer than 160 UTF-16 code units | Selected by event data | 10 |
 
-The current readers accept these formats. Older readers reject formats they cannot interpret. Device-local tree drafts are distinct from named lookup records. [Sync schema](src/shared/sync.ts) · [ZIP reader and writer](src/data/backup.ts) · [Historical compatibility checks](docs/history/README.md#authorization-release-and-security) (local evidence: `docs/history/2026-11-01-full-local-audit.md#compatibility`)
+The ZIP writer selects the minimum format needed. The reader accepts formats 6 through 10. Local bookmark IDs can contain up to 4,096 UTF-16 code units. Sync hashes IDs longer than 160, and older ZIPs containing these IDs can also be restored within the local limit. Existing drafts without a timestamp use the session start or a recorded answer to order active practice. Device-local tree drafts are distinct from named lookup records. [Sync schema](src/shared/sync.ts) · [ZIP reader and writer](src/data/backup.ts) · [Historical compatibility checks](docs/history/README.md#authorization-release-and-security) (local evidence: `docs/history/2026-11-01-full-local-audit.md#compatibility`)
 
 The [release acceptance record](docs/release-runbook.md#acceptance-boundaries) owns the original production, provider, device and network evidence. The [issue tracker](Issues.md) owns unresolved observations and source holds.

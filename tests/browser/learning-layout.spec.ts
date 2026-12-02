@@ -92,6 +92,41 @@ test('learning header keeps the regular logo size without an extra page label', 
   await expect(header).not.toContainText('学习');
 });
 
+test('the reading sheet keeps its handle space while reversing and fades its preview', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await startLongReading(page);
+  const sheet = page.locator('.workspace-questions');
+  const toggle = sheet.locator('.question-sheet-toggle');
+  const handle = sheet.locator('.question-sheet-resize');
+  await expect(handle).toBeAttached();
+  await expect(sheet.getByRole('separator')).toHaveCount(0);
+  const offsets = () => sheet.evaluate(panel => {
+    const top = panel.getBoundingClientRect().top;
+    return ['.question-progress', '.question-sheet-content'].map(selector => panel.querySelector(selector)!.getBoundingClientRect().top - top);
+  });
+  const collapsed = await offsets();
+  await toggle.click();
+  await expect(toggle).toHaveAttribute('inert', '');
+  await expect(sheet.getByRole('separator')).toBeVisible();
+  expect(await offsets()).toEqual(collapsed);
+  expect(await toggle.evaluate(element => getComputedStyle(element).transitionProperty.split(',').map(value => value.trim()))).toContain('visibility');
+
+  await sheet.locator('.question-close').evaluate(button => (button as HTMLButtonElement).click());
+  await expect(handle).toHaveAttribute('inert', '');
+  expect(await offsets()).toEqual(collapsed);
+  await expect(toggle).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(sheet.locator('.workspace-question h2').first()).toBeFocused();
+  expect(await offsets()).toEqual(collapsed);
+  await page.keyboard.press('Escape');
+  await expect(toggle).toBeFocused();
+  await expect(handle).toBeHidden();
+  expect(await toggle.evaluate(element => {
+    const box = element.getBoundingClientRect();
+    return box.height >= 44 && element.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2));
+  })).toBe(true);
+});
+
 test('mobile answer sheet peeks from below, expands, and closes without losing reading or answers', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 812 });
   await startLongReading(page);

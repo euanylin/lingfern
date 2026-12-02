@@ -5,15 +5,27 @@ import { confirmCompletionTime, type CompletionTime } from '../data/completionTi
 import type { Locale } from '../shared/content';
 
 const labels = messages('completionTiming');
+const wallTime = (date: Date) => date.getTime() - date.getTimezoneOffset() * 60_000;
 
 export function CompletionTiming({ locale, profileId, rows, onChange }: { locale: Locale; profileId: string; rows: CompletionTime[]; onChange: () => Promise<void> }) {
   const t = labels[locale];
   const [drafts, setDrafts] = useState<Record<string, string>>({}), [busy, setBusy] = useState(false), [failed, setFailed] = useState(false);
   if (!rows.length) return null;
-  const localTime = (time: string) => { const date = new Date(time); return new Date(date.getTime() - date.getTimezoneOffset() * 60_000).toISOString().slice(0, 23); };
+  const localTime = (time: string) => new Date(wallTime(new Date(time))).toISOString().slice(0, 23);
   async function confirm(row: CompletionTime) {
     setBusy(true); setFailed(false);
-    try { await confirmCompletionTime(profileId, row.id, row.hash, new Date(drafts[row.id] ?? localTime(row.time)).toISOString()); await onChange(); }
+    try {
+      let time = new Date(row.time);
+      const draft = drafts[row.id];
+      if (draft !== undefined) {
+        const entered = Date.parse(draft + 'Z');
+        // Preserve the saved offset during a repeated hour.
+        if (entered !== wallTime(time)) time = new Date(draft);
+        if (wallTime(time) !== entered) throw new Error('COMPLETION_CLOCK');
+      }
+      await confirmCompletionTime(profileId, row.id, row.hash, time.toISOString());
+      await onChange();
+    }
     catch { setFailed(true); }
     finally { setBusy(false); }
   }

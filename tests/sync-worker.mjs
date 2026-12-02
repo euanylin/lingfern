@@ -3,20 +3,20 @@ import { mkdtemp, writeFile, rm, mkdir, readFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { spawn, execFileSync } from 'node:child_process';
-import { createHash, webcrypto } from 'node:crypto';
+import { createHash, randomUUID, webcrypto } from 'node:crypto';
 import { chromium } from '@playwright/test';
 import { createServer } from 'vite';
 import { createServer as createHttpServer } from 'node:http';
 
-// Connect real browsers to isolated workerd/D1 with a synthetic GitHub provider.
-// Enable only this isolated synthetic candidate through explicit server configuration.
+// Run Chrome against isolated workerd, D1 and a synthetic GitHub provider.
 const root = process.cwd(), directory = await mkdtemp(path.join(tmpdir(), 'lingfern-sync-test-'));
+const instance = randomUUID();
 const origin = 'http://127.0.0.1:8787', address = 'http://127.0.0.1:8791', browserOrigin = 'http://127.0.0.1:5191';
 const state = path.join(directory, 'state'), entry = path.join(directory, 'worker.ts'), configPath = path.join(directory, 'wrangler.json');
 const cookie = 's'.repeat(43), cookie2 = 'u'.repeat(43), csrf = 'c'.repeat(43), logical = 'integration-shared';
 const hash = value => createHash('sha256').update(value).digest('base64url');
 const cli = ['wrangler', '--config', configPath];
-await writeFile(entry, `import worker from ${JSON.stringify(path.join(root, 'worker/index.ts'))};import {installProvider,fixtureControl} from ${JSON.stringify(path.join(root, 'tests/fixtures/sync-provider.ts'))};export default {async fetch(request,env,ctx){const url=new URL(request.url);if(url.pathname==='/__fixture')return fixtureControl(request,env);installProvider(env);url.port='8787';const headers=new Headers(request.headers);if(headers.get('Origin')==='${browserOrigin}')headers.set('Origin','${origin}');return worker.fetch(new Request(url,{method:request.method,headers,body:['GET','HEAD'].includes(request.method)?undefined:request.body}),env,ctx)}};`);
+await writeFile(entry, `import worker from ${JSON.stringify(path.join(root, 'worker/index.ts'))};import {installProvider,fixtureControl} from ${JSON.stringify(path.join(root, 'tests/fixtures/sync-provider.ts'))};export default {async fetch(request,env,ctx){const url=new URL(request.url);if(url.pathname==='/__sync_test_instance')return new Response('${instance}');if(url.pathname==='/__fixture')return fixtureControl(request,env);installProvider(env);url.port='8787';const headers=new Headers(request.headers);if(headers.get('Origin')==='${browserOrigin}')headers.set('Origin','${origin}');return worker.fetch(new Request(url,{method:request.method,headers,body:['GET','HEAD'].includes(request.method)?undefined:request.body}),env,ctx)}};`);
 await writeFile(configPath, JSON.stringify({ name: 'lingfern-sync-test', main: entry, compatibility_date: '2026-09-27', version_metadata: { binding: 'CF_VERSION_METADATA' }, compatibility_flags: ['nodejs_compat'], d1_databases: [{ binding: 'AUTH_DB', database_name: 'sync-test', database_id: '00000000-0000-0000-0000-000000000002', migrations_dir: path.join(root, 'worker/migrations') }], vars: { SYNC_ENABLED: 'true', LOCAL_AUTH: 'true', GITHUB_CLIENT_ID: 'synthetic-app', GITHUB_CLIENT_SECRET: 'synthetic-secret', TOKEN_ENCRYPTION_KEY: btoa('k'.repeat(32)), GITHUB_APP_SLUG: 'synthetic', GITHUB_WEBHOOK_SECRET: 'synthetic-webhook' } }));
 function sql(command) { execFileSync('npx', [...cli, 'd1', 'execute', 'sync-test', '--local', '--persist-to', state, '--command', command], { stdio: 'pipe' }); }
 execFileSync('npx', [...cli, 'd1', 'migrations', 'apply', 'sync-test', '--local', '--persist-to', state], { stdio: 'pipe' });
@@ -34,14 +34,23 @@ try { const prior = JSON.parse(await readFile('private/verification/sync-worker-
 async function request(route, body) { return fetch(address + route, { method: body ? 'POST' : 'GET', headers: { Cookie: `lingfern_local_session=${cookie}`, Origin: origin, 'X-CSRF-Token': csrf, 'Content-Type': 'application/json' }, ...(body ? { body: JSON.stringify(body) } : {}) }); }
 async function control(mode) { const response = await request('/__fixture?mode=' + mode); assert.equal(response.status, 200); return response.json(); }
 try {
-  for (let i = 0; i < 120; i++) { try { if ((await request('/__fixture?mode=stats')).status === 200) break; } catch { /* Wait for the isolated child to start. */ } await new Promise(resolve => setTimeout(resolve, 250)); }
+  let ready = false;
+  for (let i = 0; i < 120; i++) {
+    assert.equal(server.exitCode, null, 'isolated sync Worker exited before startup');
+    try { if (await (await fetch(address + '/__sync_test_instance', { signal: AbortSignal.timeout(1000) })).text() === instance) { ready = true; break; } } catch { /* The listener is starting. */ }
+    await new Promise(resolve => setTimeout(resolve, 250));
+  }
+  assert.ok(ready, 'isolated sync Worker did not start');
   const original = await (await request('/api/session')).json();
   if (original.error) evidence.diagnostic = { ...await control('diagnostic'), ...await control('native-redirect') };
   assert.equal(original.syncAvailable, true, JSON.stringify({ original, diagnostic: evidence.diagnostic })); assert.equal(original.account.id, 1);
   const choice = { installationId: 31, repositoryId: 21, name: 'lingfern-data', profileId: logical };
   const inspected = await request('/api/sync/inspect', choice); assert.equal(inspected.status, 200);
   const intent = (await inspected.json()).intent;
+  const competing = await request('/api/sync/inspect', choice); assert.equal(competing.status, 200);
   const bound = await request('/api/sync/bind', { intent, confirm: true }); assert.equal(bound.status, 200); assert.equal((await bound.json()).syncAvailable, true);
+  const outdated = await request('/api/sync/bind', { intent: (await competing.json()).intent, confirm: true });
+  assert.equal(outdated.status, 409); assert.deepEqual(await outdated.json(), { error: 'BINDING_EXPIRED' });
   const summary = await (await request('/api/session')).json(); assert.equal(summary.syncAvailable, true);
   const scope = { accountId: 1, profileId: logical, bindingVersion: summary.bindings[0].bindingVersion };
   const firstPage = await (await request(`/api/sync/changes?profileId=${logical}&metadata=1`)).json();
@@ -55,7 +64,7 @@ try {
   sql('DELETE FROM auth_limits');
 
   secondOrigin = createHttpServer((_request, response) => { secondRequests++; response.end('forbidden synthetic second origin'); });
-  await new Promise(resolve => secondOrigin.listen(8792, '127.0.0.1', resolve));
+  await new Promise((resolve, reject) => { secondOrigin.once('error', reject); secondOrigin.listen(8792, '127.0.0.1', resolve); });
   assert.equal((await control('native-manual')).status, 302);
   const beforeRedirect = await control('redirect');
   assert.equal((await request('/api/session')).status, 503);

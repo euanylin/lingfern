@@ -1,19 +1,9 @@
 import { labelLines, treeArrowPoints, treeEdgeLabelPoint, treePdf, treeSvg, type TreeLayout, type TreePdfLabel } from '../shared/tree-render';
+import { downloadBlob } from './downloadTextFile';
 
 export const exportFormats = [['svg', 'SVG'], ['png', 'PNG'], ['webp', 'WebP'], ['jpeg', 'JPEG'], ['pdf', 'PDF']] as const;
 export type ExportFormat = typeof exportFormats[number][0];
 export const exportExtension: Record<ExportFormat, string> = { svg: 'svg', png: 'png', webp: 'webp', jpeg: 'jpg', pdf: 'pdf' };
-
-function saveFile(blob: Blob, name: string) {
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = name;
-  document.body.appendChild(link);
-  link.click();
-  link.remove();
-  URL.revokeObjectURL(url);
-}
 
 function safeColor(value: string, fallback: string) {
   return /^(?:rgb\(\d{1,3}, \d{1,3}, \d{1,3}\)|rgba\(\d{1,3}, \d{1,3}, \d{1,3}, (?:0|1|0?\.\d+)\)|#[0-9a-f]{6})$/i.test(value) ? value : fallback;
@@ -107,15 +97,15 @@ const rasterBlob = (layout: TreeLayout, background?: string, type = 'image/png',
 });
 
 export async function saveTreeExport(layout: TreeLayout, filename: string, selectedFormat: ExportFormat, stillOpen: () => boolean) {
-  const extension = exportExtension[selectedFormat];
-  if (selectedFormat === 'svg') { saveFile(new Blob([treeSvg(layout, themeColors())], { type: 'image/svg+xml' }), `${filename}.${extension}`); return; }
+  const name = `${filename}.${exportExtension[selectedFormat]}`;
+  if (selectedFormat === 'svg') { downloadBlob(name, new Blob([treeSvg(layout, themeColors())], { type: 'image/svg+xml' })); return; }
   if (selectedFormat === 'pdf') {
-    saveFile(new Blob([treePdf(layout, layout.nodes.map(node => labelBitmap(node.label)), layout.edges.map(edge => edge.label ? labelBitmap(edge.label) : null))], { type: 'application/pdf' }), `${filename}.${extension}`);
+    downloadBlob(name, new Blob([treePdf(layout, layout.nodes.map(node => labelBitmap(node.label)), layout.edges.map(edge => edge.label ? labelBitmap(edge.label) : null))], { type: 'application/pdf' }));
     return;
   }
   const type = selectedFormat === 'jpeg' ? 'image/jpeg' : selectedFormat === 'webp' ? 'image/webp' : 'image/png';
   const blob = await rasterBlob(layout, selectedFormat === 'jpeg' ? '#fff' : undefined, type, selectedFormat === 'jpeg' ? 0.92 : undefined);
   if (!stillOpen()) return;
   if (blob?.type !== type) throw new Error('TREE_EXPORT');
-  saveFile(blob, `${filename}.${extension}`);
+  downloadBlob(name, blob);
 }

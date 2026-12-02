@@ -60,14 +60,14 @@ Lingfern menggabungkan latihan membaca dan menyimak bahasa Inggris dengan alat r
 
 ## Latihan dan tes
 
-Atur tingkat sasaran, topik, bahan, dan jenis soal membaca/menyimak secara terpisah, atau biarkan **Otomatis**. Pilihan disimpan per profil. Bergantung pada bahan, tersedia pilihan ganda, isian, pemilihan bukti, pencocokan, tabel, pengurutan, dan jawaban terbuka.
+Di Hari Ini, pilih topik, bahan, dan jenis soal secara terpisah untuk membaca dan menyimak, atau biarkan **Otomatis**. Untuk mengubah tingkat awal tiap keterampilan, buka Pengaturan → [Ubah titik awal dan minat](https://lingfern.com/start). Pilihan disimpan per profil. Bergantung pada bahan, tersedia pilihan ganda, isian, pemilihan bukti, pencocokan, tabel, pengurutan, dan jawaban terbuka.
 
 | Mode | Perilaku |
 |---|---|
 | Latihan | Contoh, tiga petunjuk (tujuan, petunjuk sumber, bahasa), kamus, dan penilaian mandiri bila tersedia. |
 | Tes | Latihan yang sama tanpa bantuan atau AI; umpan balik setelah selesai. Pemutaran ulang dan pencarian posisi audio tetap tersedia. |
 
-Soal objektif mendapat penilaian dan penjelasan sesuai jenisnya. Jawaban terbuka tidak dinilai otomatis; **Lewati / Lanjutkan menjawab** mempertahankan draf tanpa menghitung soal yang dilewati sebagai benar.
+Soal objektif mendapat penilaian dan penjelasan sesuai jenisnya. Jawaban terbuka tidak dinilai otomatis; **Lewati soal / Lanjutkan menjawab** mempertahankan draf tanpa menghitung soal yang dilewati sebagai benar.
 
 <a id="readme-workspace"></a>
 
@@ -82,7 +82,7 @@ Soal objektif mendapat penilaian dan penjelasan sesuai jenisnya. Jawaban terbuka
 
 ## Riwayat dan kemajuan
 
-Buka riwayat dari Hari Ini untuk meninjau sesi dan jawaban atau melanjutkan sesi. Setelah konfirmasi, sesi atau catatan sinkron mandiri dapat dihapus. Menghapus sesi gabungan juga menghapus kedua bagian terkait. Konfirmasikan waktu selesai jika opsi koreksi waktu muncul.
+Buka [Riwayat](https://lingfern.com/progress) dari Hari Ini untuk meninjau sesi dan jawaban atau melanjutkan sesi. Setelah konfirmasi, sesi atau catatan sinkron mandiri dapat dihapus. Menghapus sesi gabungan juga menghapus kedua bagian terkait. Konfirmasikan waktu selesai jika opsi koreksi waktu muncul.
 
 Pakis mencerminkan aktivitas tersimpan, bukan tingkat kemahiran bersertifikat. Kutipan harian menyertakan sumber, pembukaan teks panjang, dan pilihan kutipan lain.
 
@@ -133,7 +133,7 @@ Jika didukung browser, gunakan pemasangan aplikasi atau tambahkan ke layar utama
 
 Ganti profil melalui **Pengaturan → Cadangan**. Ekspor ZIP dengan nama `lingfern-YYYY-MM-DD` atau nama sendiri; nama itu juga disimpan di dalamnya untuk profil yang dipulihkan. Mengganti nama berkas ZIP tidak mengubah nama internal.
 
-Periksa nama dan jumlah catatan sebelum mengimpor sebagai profil terpisah. Penghapusan profil lokal memerlukan konfirmasi; profil lain dan salinan repositori jarak jauh tetap ada.
+Periksa nama dan jumlah catatan sebelum mengimpor. Setelah dikonfirmasi, profil hasil impor menjadi profil aktif yang terpisah. Menghapus profil lokal memerlukan konfirmasi. Profil lain dan salinan di repositori jarak jauh tetap ada. Jika profil terakhir dihapus, profil lokal baru akan dibuat.
 
 Cadangan berisi sesi, jawaban, draf jawaban, markah, riwayat pencarian, umpan balik, dan preferensi. Cadangan **tidak dienkripsi**, serta tidak mencakup paket/audio terpasang: simpan secara pribadi dan pasang sumber secara terpisah.
 
@@ -162,7 +162,7 @@ Kartu menampilkan sedang sinkron, sudah sinkron, menunggu offline, atau gagal se
 
 Empat belas bahasa antarmuka; tema terang/gelap/sistem; navigasi teks, ikon, atau gabungan yang terpisah untuk desktop/ponsel; kamus online bawaan; tingkat awal dan minat yang dapat diubah; dukungan papan ketik, sentuh, dan pengurangan gerakan.
 
-Ubah warna di **Pengaturan** → **Tema warna**. Tersedia **33 palet**: **Default** dan 32 alternatif termasuk **Pakis**, masing-masing mendukung warna terang dan gelap. Mode sistem/terang/gelap disimpan terpisah. Pilih Default untuk memulihkan palet awal. Preferensi berlaku di seluruh situs, pengantar, dan halaman terpasang saat luring; logo dan pakis Hari Ini tetap memakai warna merek aslinya.
+Ubah warna di **Pengaturan** → **Tema warna**. Tersedia **33 palet**: **Default** dan 32 alternatif termasuk **Pakis**, masing-masing mendukung warna terang dan gelap. Mode sistem/terang/gelap disimpan terpisah. Preferensi berlaku di seluruh situs, pengantar, dan halaman terpasang saat luring; logo dan pakis Hari Ini tetap memakai warna merek aslinya.
 
 Bahan bahasa Inggris tetap dalam bahasa Inggris. Panduan A1–A2 yang ditinjau memiliki bantuan terjemahan; B1–C2 dan About tetap dalam bahasa Inggris.
 

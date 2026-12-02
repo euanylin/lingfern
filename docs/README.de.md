@@ -60,14 +60,14 @@ Lingfern verbindet englisches Lese- und Hörtraining mit Nachschlagewerkzeugen f
 
 ## Übung und Test
 
-Zielniveau, Themen, Materialien und Fragetypen lassen sich für Lesen und Hören getrennt wählen oder auf **Automatisch** belassen. Die Auswahl wird pro Profil gespeichert. Je nach Material gibt es Auswahlfragen, Lücken, Belegauswahl, Zuordnungen, Tabellen, Reihenfolgen und offene Antworten.
+Wähle auf Heute Themen, Materialien und Fragetypen für Lesen und Hören getrennt aus oder behalte **Automatisch** bei. Das jeweilige Startniveau änderst du unter Einstellungen → [Startpunkte und Interessen ändern](https://lingfern.com/start). Die Auswahl wird pro Profil gespeichert. Je nach Material gibt es Auswahlfragen, Lücken, Belegauswahl, Zuordnungen, Tabellen, Reihenfolgen und offene Antworten.
 
 | Modus | Verhalten |
 |---|---|
 | Übung | Verfügbare Beispiele, drei Hinweise (Ziel, Anhaltspunkt, Sprache), Wörterbuch und Selbsteinschätzung. |
 | Test | Dieselbe Übung ohne Hilfen oder KI; Rückmeldung nach Abschluss. Wiederholen und Springen im Audio bleiben möglich. |
 
-Objektive Fragen werden mit passenden Erklärungen bewertet. Offene Antworten erhalten keine automatische Bewertung. **Überspringen / Antwort fortsetzen** bewahrt Entwürfe und zählt Überspringen nicht als richtig.
+Objektive Fragen werden mit passenden Erklärungen bewertet. Offene Antworten erhalten keine automatische Bewertung. **Frage überspringen / Antwort fortsetzen** bewahrt Entwürfe und zählt Überspringen nicht als richtig.
 
 <a id="readme-workspace"></a>
 
@@ -76,13 +76,13 @@ Objektive Fragen werden mit passenden Erklärungen bewertet. Offene Antworten er
 - Markiere Text zum Nachschlagen oder Hervorheben und speichere Materialnotizen.
 - Die Antwortübersicht springt zur Frage, ohne die Eingabe zu öffnen. Auf Mobilgeräten lässt sich der Antwortbereich ausklappen und vergrößern; am Desktop scrollt der Text mit der Seite und der Antwortbereich separat.
 - Alle Gruppen und Fragen zur aktuellen Aufnahme erscheinen der Reihe nach. Pause, Wiederholung, Audiosuche und Fragenwechsel erhalten Wiedergabe und Entwürfe.
-- Entwürfe werden beim Antworten gespeichert. Gib nach der letzten Frage ab, setze unvollständige Sitzungen fort oder bestätige **Neu beginnen**, um eine Sitzung zu ersetzen. Nutze bei Speicherfehlern vor dem Verlassen Wiederholung, Wiederherstellung oder Entwurfsexport.
+- Entwürfe werden beim Antworten gespeichert. Gib nach der letzten Frage ab, setze unvollständige Sitzungen fort oder bestätige **Neu starten**, um eine Sitzung zu ersetzen. Nutze bei Speicherfehlern vor dem Verlassen Wiederholung, Wiederherstellung oder Entwurfsexport.
 
 <a id="readme-history"></a>
 
 ## Verlauf und Fortschritt
 
-Öffnen Sie den Verlauf über Heute, um Übungen und Antworten anzusehen oder eine Übung fortzusetzen. Nach Bestätigung lassen sich eine Übung oder ein eigenständiger synchronisierter Eintrag löschen. Das Löschen einer kombinierten Übung entfernt beide verbundenen Teile. Wenn die Zeitkorrektur angeboten wird, können Sie den Abschlusszeitpunkt bestätigen.
+Öffne auf Heute den [Verlauf](https://lingfern.com/progress), um Übungen und Antworten anzusehen oder eine Übung fortzusetzen. Nach Bestätigung lassen sich eine Übung oder ein eigenständiger synchronisierter Eintrag löschen. Das Löschen einer kombinierten Übung entfernt beide verbundenen Teile. Wenn die Zeitkorrektur angeboten wird, kannst du den Abschlusszeitpunkt bestätigen.
 
 Der Farn zeigt gespeicherte Aktivität, keine zertifizierte Fähigkeit. Tageszitate haben Quellenangaben, eine Aufklappfunktion für lange Texte und einen Wechsel zum nächsten Zitat.
 
@@ -121,7 +121,7 @@ Pro Profil wird ein lokaler Entwurf automatisch gespeichert und wiederhergestell
 
 Suche unter **Offline-Inhalte** oder stöbere in **Lesen**, **Hören** und **Nachschlagewerke**. Wähle die gewünschten Pakete und dann **Herunterladen**. Um Speicher freizugeben, wähle installierte Pakete und dann **Entfernen**. Installierte Pakete stehen auf diesem Gerät offline zur Verfügung.
 
-Optionale Syntaxmodelle findest du unter **Offline-Inhalte → Nachschlagewerke → Syntaxbaum**. UDPipe analysiert Abhängigkeiten. Für Konstituenten verwendet Lingfern Stanza (mit UDPipe) oder das installierte Charniak-Modell. Hol-CCG erzeugt CCG-Ableitungen. Die eingebauten Regeln funktionieren offline, wenn ein Modell fehlt oder sein Ergebnis verworfen wird. Prüfen Sie erzeugte Analysen vor der Verwendung.
+Optionale Syntaxmodelle findest du unter **Offline-Inhalte → Nachschlagewerke → Syntaxbaum**. UDPipe analysiert Abhängigkeiten. Für Konstituenten verwendet Lingfern Stanza (mit UDPipe) oder das installierte Charniak-Modell. Hol-CCG erzeugt CCG-Ableitungen. Die eingebauten Regeln funktionieren offline, wenn ein Modell fehlt oder sein Ergebnis verworfen wird. Prüfe erzeugte Analysen vor der Verwendung.
 
 Installiere eine kompatible ZIP-Datei über **Ressourcen importieren → ZIP importieren**. Bewahre die Datei für eine erneute Installation oder ein anderes Gerät auf.
 
@@ -133,7 +133,7 @@ Unterstützte Browser können Lingfern über „Installieren/Zum Startbildschirm
 
 Wechsle Profile unter **Einstellungen → Sicherung**. Exportiere ein ZIP mit `lingfern-YYYY-MM-DD` oder eigenem Namen; dieser wird auch intern für das wiederhergestellte Profil gespeichert. Umbenennen der ZIP-Datei ändert den internen Namen nicht.
 
-Prüfe Namen und Datensatzanzahl vor dem Import als separates Profil. Das Löschen eines lokalen Profils verlangt Bestätigung; andere Profile und entfernte Repository-Kopien bleiben erhalten.
+Prüfe vor dem Import Namen und Anzahl der Einträge. Nach der Bestätigung wird das importierte Profil als separates Profil aktiviert. Das Löschen eines lokalen Profils erfordert eine Bestätigung. Andere Profile und Kopien im entfernten Repository bleiben erhalten. Löschst du das letzte Profil, wird ein neues lokales Profil angelegt.
 
 Sicherungen enthalten Sitzungen, Antworten, Antwortentwürfe, Lesezeichen, Suchverlauf, Rückmeldungen und Präferenzen. Sie sind **unverschlüsselt** und enthalten keine installierten Ressourcen/Audios: privat aufbewahren und Ressourcen getrennt installieren.
 
@@ -162,7 +162,7 @@ Die Karte zeigt laufende/abgeschlossene Synchronisierung, Offline-Wartestatus od
 
 Vierzehn Oberflächensprachen; helles/dunkles/Systemdesign; getrennte Text-, Symbol- oder gemischte Navigation für Desktop/Mobilgerät; Standard-Onlinewörterbuch; anpassbare Ausgangsniveaus und Interessen; Tastatur, Touch und reduzierte Bewegung.
 
-Die Palette lässt sich unter **Einstellungen** → **Farbthema** ändern. Es gibt **33 Paletten**: **Standard** und 32 Alternativen einschließlich **Farn**, jeweils mit hellen und dunklen Farben. System/Hell/Dunkel wird separat gespeichert. Standard stellt die Ausgangspalette wieder her. Die Auswahl gilt für die gesamte Website, Einführung und installierte Offline-Seiten; Logo und Farn auf Heute behalten ihre ursprünglichen Markenfarben.
+Die Palette lässt sich unter **Einstellungen** → **Farbthema** ändern. Es gibt **33 Paletten**: **Standard** und 32 Alternativen einschließlich **Farn**, jeweils mit hellen und dunklen Farben. System/Hell/Dunkel wird separat gespeichert. Die Auswahl gilt für die gesamte Website, Einführung und installierte Offline-Seiten; Logo und Farn auf Heute behalten ihre ursprünglichen Markenfarben.
 
 Englische Materialien bleiben Englisch. Geprüfte A1–A2-Anleitungen haben Übersetzungshilfen; B1–C2 und About bleiben Englisch.
 

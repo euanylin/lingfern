@@ -60,14 +60,14 @@ Lingfern combina la práctica de lectura y comprensión auditiva en inglés con 
 
 ## Práctica y prueba
 
-Configura por separado nivel objetivo, temas, materiales y tipos de preguntas, o conserva **Automático**. Las elecciones se guardan por perfil. Según el material hay opción múltiple, huecos, selección de pruebas textuales, emparejamiento, tablas, secuencias y respuestas abiertas.
+En Hoy, elige temas, materiales y tipos de preguntas por separado para lectura y comprensión oral, o conserva **Automático**. Para ajustar el nivel inicial de cada destreza, ve a Ajustes → [Cambiar los puntos de partida y los intereses](https://lingfern.com/start). Las elecciones se guardan por perfil. Según el material hay opción múltiple, huecos, selección de pruebas textuales, emparejamiento, tablas, secuencias y respuestas abiertas.
 
 | Modo | Comportamiento |
 |---|---|
 | Práctica | Ejemplos, tres pistas (objetivo, indicio, lengua), diccionario y autoevaluación cuando estén disponibles. |
 | Prueba | El mismo ejercicio sin ayuda ni IA; comentarios tras finalizar. Permite repetir y desplazarse por el audio. |
 
-Las preguntas objetivas tienen corrección y explicaciones. Las respuestas abiertas no se puntúan automáticamente; **Omitir / Reanudar respuesta** conserva el borrador sin contar la omisión como acierto.
+Las preguntas objetivas tienen corrección y explicaciones. Las respuestas abiertas no se puntúan automáticamente; **Omitir pregunta / Continuar respondiendo** conserva el borrador sin contar la omisión como acierto.
 
 <a id="readme-workspace"></a>
 
@@ -82,7 +82,7 @@ Las preguntas objetivas tienen corrección y explicaciones. Las respuestas abier
 
 ## Historial y progreso
 
-Abre el historial desde Hoy para revisar sesiones y respuestas o reanudar una sesión. Tras confirmar, puedes eliminar una sesión o un registro sincronizado independiente. Al eliminar una sesión combinada se borran sus dos partes vinculadas. Confirma la hora de finalización si aparece la opción de corrección.
+Abre el [Historial](https://lingfern.com/progress) desde Hoy para revisar sesiones y respuestas o reanudar una sesión. Tras confirmar, puedes eliminar una sesión o un registro sincronizado independiente. Al eliminar una sesión combinada se borran sus dos partes vinculadas. Confirma la hora de finalización si aparece la opción de corrección.
 
 El helecho representa actividad guardada, no un nivel certificado. Las citas diarias incluyen fuente, expansión de textos largos y selección de otra cita.
 
@@ -133,7 +133,7 @@ Si tu navegador lo permite, instala Lingfern o añádelo a la pantalla de inicio
 
 Cambia de perfil en **Ajustes → Copia de seguridad**. Exporta un ZIP con `lingfern-YYYY-MM-DD` o un nombre propio; también se guarda dentro como nombre del perfil restaurado. Renombrar el archivo ZIP no cambia ese nombre interno.
 
-Revisa nombre y número de registros antes de importar como perfil separado. Eliminar un perfil local exige confirmación; otros perfiles y las copias del repositorio remoto se conservan.
+Revisa el nombre y el número de registros antes de importar. Al confirmar, se activa el nuevo perfil independiente. Eliminar un perfil local requiere confirmación. Los demás perfiles y las copias del repositorio remoto se conservan. Si eliminas el último perfil, se crea uno local nuevo.
 
 Las copias incluyen sesiones, respuestas, borradores de respuestas, marcadores, historial, comentarios y preferencias. **No están cifradas** y excluyen paquetes/audio instalados: guárdalas en privado y reinstala los recursos por separado.
 
@@ -162,7 +162,7 @@ La tarjeta muestra sincronizando, sincronizado, pendiente sin conexión o error 
 
 Catorce idiomas; tema claro/oscuro/sistema; navegación de texto, iconos o mixta independiente para móvil/escritorio; diccionario externo predeterminado; puntos de partida e intereses modificables; teclado, pantalla táctil y reducción de movimiento.
 
-Cambia los colores en **Ajustes** → **Paleta**. Hay **33 paletas**: **Predeterminado** y 32 alternativas, incluida **Helecho**, todas con colores claros y oscuros. El modo sistema/claro/oscuro se guarda aparte. Selecciona Predeterminado para restaurar la paleta inicial. Se aplica a todo el sitio, la introducción y las páginas instaladas sin conexión; el logotipo y el helecho de Hoy mantienen sus colores originales.
+Cambia los colores en **Ajustes** → **Paleta**. Hay **33 paletas**: **Predeterminado** y 32 alternativas, incluida **Helecho**, todas con colores claros y oscuros. El modo sistema/claro/oscuro se guarda aparte. La paleta se aplica a todo el sitio, la introducción y las páginas instaladas sin conexión; el logotipo y el helecho de Hoy mantienen sus colores originales.
 
 Los materiales ingleses permanecen en inglés. Las instrucciones revisadas A1–A2 cuentan con traducción; B1–C2 y About siguen en inglés.
 

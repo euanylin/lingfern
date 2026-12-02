@@ -227,7 +227,6 @@ export function Welcome({ locale, profileId, online, date, onDayChange, onContin
       if (drag.current) return;
       clearRelease();
       if (cancelled) return;
-      // Ignore the inertia of a gesture already snapping.
       if (snapping && event.isMomentum) return;
       snapping = false;
       horizontal = true;
@@ -284,7 +283,6 @@ export function Welcome({ locale, profileId, online, date, onDayChange, onContin
       flick = samples > 1 && lastAt - startedAt <= 100 && distance >= 24 && distance <= flickLimit && distance >= travel * .8;
       velocity = event.axisVelocity[0] * 1000 / dragDistance;
       if (frame.current) { cancelAnimationFrame(frame.current); frame.current = 0; autoRotating.current = false; }
-      // Coalesce trackpad updates per frame.
       let offset = total;
       let handoff = false;
       if (typeof coast === 'object') {
@@ -317,13 +315,11 @@ export function Welcome({ locale, profileId, online, date, onDayChange, onContin
         if (release !== undefined) scheduleEnd();
         return;
       }
-      // Use wheel deltas normalized to pixels.
       event.preventDefault(); keyboard.current = false;
       const momentum = (event as WheelEvent & { momentum?: boolean }).momentum;
       const gap = lastAt - lastHorizontalAt;
       const sameDirection = event.deltaX * lastDeltaX > 0;
       const magnitude = Math.abs(event.deltaX), previousMagnitude = Math.abs(lastDeltaX);
-      // Measure coalesced speed from event timestamps.
       const elapsed = Math.max(8, event.timeStamp - lastWheelTime);
       const recentSpeed = mode === WheelEvent.DOM_DELTA_PIXEL && sameDirection && elapsed < 40 ? recentWheelSpeed : 0;
       const coalescedMagnitude = recentSpeed * elapsed * 1.25;
@@ -403,7 +399,6 @@ export function Welcome({ locale, profileId, online, date, onDayChange, onContin
           const value = held.position + Math.max(-1, Math.min(1, -dx / dragDistance)), now = performance.now();
           held.velocity = (value - held.last) * 1000 / Math.max(8, now - held.at);
           held.at = now; held.last = value;
-          // Paint the latest touch position once per frame.
           if (!inputFrame.current) inputFrame.current = requestAnimationFrame(() => { inputFrame.current = 0; if (drag.current === held) livePaint.current(held.last); });
         }
       }} onPointerUp={end} onPointerCancel={end}

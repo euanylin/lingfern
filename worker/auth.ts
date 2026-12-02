@@ -77,6 +77,9 @@ export async function githubJson(url: string, init: RequestInit) {
   }
   return JSON.parse(new TextDecoder().decode(await boundedBody(response.body, 65536)));
 }
+async function githubUser(access: string) {
+  return userSchema.parse(await githubJson('https://api.github.com/user', { headers: { Authorization: `Bearer ${access}`, Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28', 'User-Agent': 'Lingfern' } }));
+}
 export async function boundedBody(body: ReadableStream<Uint8Array> | null, limit: number) {
   const reader = body?.getReader();
   if (!reader) throw new Error('BODY');
@@ -185,13 +188,12 @@ export async function authRoute(request: Request, env: AuthEnv): Promise<Respons
       const state = url.searchParams.getAll('state'), code = url.searchParams.getAll('code');
       const browser = cookie(request, name.browser);
       if (state.length !== 1 || !/^[\w-]{43}$/.test(state[0]) || !/^[\w-]{43}$/.test(browser)) return privateJson({ error: 'AUTH_STATE' }, 400);
-      // Consume state before exchanging the code.
       const record = await db.prepare('DELETE FROM auth_states WHERE hash=? AND browser_hash=? AND expires_at>? RETURNING verifier,return_path').bind(await digest(state[0]), await digest(browser), now).first<{ verifier: string; return_path: string }>();
       if (!record) return privateJson({ error: 'AUTH_STATE' }, 400);
       if (url.searchParams.has('error')) return redirect('/settings?auth=cancelled', [setCookie(name.browser, '', 0, local)]);
       if (code.length !== 1 || !/^[a-zA-Z0-9_-]{1,200}$/.test(code[0])) return privateJson({ error: 'AUTH_CODE' }, 400);
       const tokens = tokenSchema.parse(await githubJson('https://github.com/login/oauth/access_token', { method: 'POST', headers: { Accept: 'application/json', 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ client_id: env.GITHUB_CLIENT_ID, client_secret: env.GITHUB_CLIENT_SECRET, code: code[0], code_verifier: record.verifier, redirect_uri: `${site}/api/auth/callback` }) }));
-      const user = userSchema.parse(await githubJson('https://api.github.com/user', { headers: { Authorization: `Bearer ${tokens.access_token}`, Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28', 'User-Agent': 'Lingfern' } }));
+      const user = await githubUser(tokens.access_token);
       const credential = randomSecret(), csrf = randomSecret();
       const encrypted = await sealTokens({ ...tokens, obtainedAt: now }, env.TOKEN_ENCRYPTION_KEY, user.id);
       await db.batch([
@@ -207,7 +209,7 @@ export async function authRoute(request: Request, env: AuthEnv): Promise<Respons
       try {
         const { access, encrypted } = await githubCredential(env, session.id);
         checkedTokens = encrypted;
-        const actual = userSchema.parse(await githubJson('https://api.github.com/user', { headers: { Authorization: `Bearer ${access}`, Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28', 'User-Agent': 'Lingfern' } }));
+        const actual = await githubUser(access);
         if (actual.id !== session.id) throw new GithubError(401);
         verifiedLogin = actual.login;
       } catch (error) {

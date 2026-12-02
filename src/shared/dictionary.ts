@@ -19,7 +19,7 @@ async function asset<T>(name: string, schema: z.ZodType<T>): Promise<T> {
 }
 
 export function normaliseTerm(value: string) {
-  const term = value.normalize('NFKC').toLocaleLowerCase('en-US').trim().replace(/\s+/g, ' ');
+  const term = value.normalize('NFKC').toLocaleLowerCase('en-US').replaceAll('’', "'").replaceAll('‐', '-').trim().replace(/\s+/g, ' ');
   return term.length <= 80 && /^[\p{L}\p{N}][\p{L}\p{N} .'-]*$/u.test(term) ? term : '';
 }
 

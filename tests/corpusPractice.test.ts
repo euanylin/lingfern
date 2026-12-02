@@ -62,6 +62,18 @@ it('uses the current qualification operation without rewriting a saved lesson', 
   expect(material.questions[0].prompt).toBe(oldPrompt);
 });
 
+it('keeps distinct root and question pairs when their IDs contain colons', () => {
+  const first = session('first', 'reading', structuredClone(transferLesson));
+  const second = session('second', 'reading', structuredClone(transferLesson));
+  first.lesson.materials[0].rootId = 'source:section';
+  first.lesson.materials[0].questions[0].id = 'detail';
+  second.lesson.materials[0].rootId = 'source';
+  second.lesson.materials[0].questions[0].id = 'section:detail';
+  const correct = answers(first)[0];
+  const wrong = { ...answers(second)[0], correct: false, submittedAt: '2026-09-03T00:00:00.000Z' };
+  expect(route([first, second], [correct, wrong]).focus).toMatchObject({ kind: 'completion', reason: 'retry' });
+});
+
 it('keeps unrelated matching errors separate and does not let another operation mask a retry', () => {
   const make = (id: string, prompt: string, at: string) => {
     const s = session(id, 'reading', structuredClone(transferLesson));

@@ -1,6 +1,12 @@
 import { expect, test, webkit, type Locator, type Page } from '@playwright/test';
 
 async function stableRow(page: Page, toggle: Locator) {
+  if (await toggle.getAttribute('aria-expanded') === 'true') {
+    await toggle.click();
+    const panel = await toggle.getAttribute('aria-controls');
+    await expect(page.locator(`[id="${panel}"] > .disclosure-clip`)).toBeHidden();
+  }
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
   await toggle.scrollIntoViewIfNeeded(); await page.mouse.move(1, 1);
   await expect(toggle).toHaveCSS('transform', 'none');
   const initial = (await toggle.boundingBox())!;
@@ -17,6 +23,7 @@ async function stableRow(page: Page, toggle: Locator) {
   await page.waitForTimeout(190);
   for (let index = 0; index < 4; index++) {
     await page.mouse.down(); await page.waitForTimeout(70); await page.mouse.up(); await page.waitForTimeout(90);
+    await expect(toggle).toHaveAttribute('aria-expanded', String(index % 2 === 0));
   }
   await page.waitForTimeout(300);
   const frames = await page.evaluate(() => {

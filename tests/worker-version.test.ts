@@ -1,9 +1,18 @@
 import { expect, it, vi } from 'vitest';
+import { readFileSync } from 'node:fs';
 import worker from '../worker/index';
 import { prerenderPath, renderPageHtml } from '../src/shared/seo';
 
-// The OAuth provider's cloudflare: runtime is covered by the workerd integration tests.
+// The OAuth provider runs in the workerd integration suite.
 vi.mock('../worker/oauth', () => ({ oauthRoute: async () => null }));
+
+it('keeps Worker runtime bindings and routes aligned in the production template', () => {
+  const config = JSON.parse(readFileSync('wrangler.jsonc', 'utf8'));
+  const template = JSON.parse(readFileSync('worker/production.template.jsonc', 'utf8'));
+  expect(template.version_metadata).toEqual(config.version_metadata);
+  expect(template.compatibility_flags).toEqual(config.compatibility_flags);
+  expect(template.assets.run_worker_first).toEqual(config.assets.run_worker_first);
+});
 
 it('marks the actual HTML Worker version while retaining document bodies and route cache policy', async () => {
   const id = '22222222-2222-4222-8222-222222222222';

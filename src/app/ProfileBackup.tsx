@@ -8,6 +8,7 @@ import type { Locale } from '../shared/content';
 import type { BackupInspection } from '../data/backup';
 import { db, profiles, settings, type Profile } from '../data/db';
 import { SettingsPicker } from './SettingsPicker';
+import { downloadBlob } from './downloadTextFile';
 
 const labels = messages('profileBackup');
 type BackupFeedback = { profileId: string; key: 'bad' | 'failed' | 'done' | 'deleted' };
@@ -42,7 +43,7 @@ export function ProfileBackup({ locale, activeProfile, onProfileChange }: { loca
     return () => { observer.unsubscribe(); revision.current++; };
   }, [activeProfile]);
   useEffect(() => { if (confirming) { showModal(dialog.current); cancel.current?.focus(); } }, [confirming]);
-  // React autoFocus runs before showModal; the native attribute controls its initial focus.
+  // Set native autofocus before opening the dialog.
   useEffect(() => { if (exporting) { exportCancel.current?.setAttribute('autofocus', ''); showModal(exportDialog.current); } }, [exporting]);
   async function finishProfileChange(profileId: string, key: 'done' | 'deleted') {
     await onProfileChange();
@@ -85,9 +86,7 @@ export function ProfileBackup({ locale, activeProfile, onProfileChange }: { loca
       const { exportBackup } = await import('../data/backup');
       const bytes = await exportBackup(activeProfile, filename);
       if (current !== revision.current) return;
-      const url = URL.createObjectURL(new Blob([new Uint8Array(bytes)], { type: 'application/zip' }));
-      const a = document.createElement('a'); a.href = url; a.download = `${filename}.zip`; a.click();
-      setTimeout(() => URL.revokeObjectURL(url), 10_000);
+      downloadBlob(`${filename}.zip`, new Blob([new Uint8Array(bytes)], { type: 'application/zip' }));
       closeModal(exportDialog.current, () => {
         setExporting(undefined);
         requestAnimationFrame(() => {

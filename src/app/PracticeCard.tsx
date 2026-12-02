@@ -15,6 +15,7 @@ export function practiceCardProgress(sessions: readonly Session[], records: read
   for (const session of sessions) {
     if (session.recordsDeleted || seen.has(session.id)) continue;
     seen.add(session.id);
+    const previousCount = answered;
     const items = questions(session.lesson), roots = new Map(items.map(item => [item.question.id, item.material.rootId]));
     const saved = records.filter(record => record.sessionId === session.id && record.profileId === session.profileId && roots.get(record.questionId) === record.rootId), committed = new Set(saved.map(record => record.questionId));
     for (const { question } of items) {
@@ -22,7 +23,7 @@ export function practiceCardProgress(sessions: readonly Session[], records: read
       const answer = session.workspace?.drafts[question.id] ?? (items[session.position]?.question.id === question.id ? session.draft : undefined);
       answered += committed.has(question.id) || session.workspace?.skipped?.includes(question.id) ? slots : Array.from({ length: slots }, (_, index) => slotAnswered(question, answer, index)).filter(Boolean).length;
     }
-    latest(session.startedAt);
+    if (answered > previousCount) latest(session.draftSavedAt ?? session.startedAt);
     saved.forEach(record => latest(record.submittedAt));
   }
   return { answered, total, lastActivityAt };

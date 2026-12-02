@@ -1,22 +1,31 @@
 import { lookupDictionarySense } from '../shared/dictionary';
-import { projectSyncEvents, type SyncEvent } from '../shared/sync';
-import { appendSyncEvent, readSyncEvents } from './sync';
-import { db, memories, syncEvents, syncClocks, type Memory } from './db';
+import { projectSyncEvents, syncReferenceLimit, type SyncEvent } from '../shared/sync';
+import { appendSyncEvent, readSyncEvents, syncReference } from './sync';
+import { db, maxBookmarkIdLength, memories, syncEvents, syncClocks, type Memory } from './db';
 
-export function savedSenseIds(profileId: string, ids: string[]) {
+async function localSenseIds(ids: string[]) {
+  const aliases = new Map<string, string>();
+  for (const id of ids) if (id.length > syncReferenceLimit) aliases.set(await syncReference(id), id);
+  return aliases;
+}
+
+export async function savedSenseIds(profileId: string, ids: string[]) {
+  const aliases = await localSenseIds(ids);
   return db.transaction('r', memories, syncEvents, async () => {
     const rows = await memories.bulkGet(ids.map(id => [profileId, id]));
     const events = await readSyncEvents(profileId, db, ['saved_item']);
     const saved = new Map(ids.map((id, index) => [id, Boolean(rows[index])]));
     for (const event of events) {
-      if (event.type === 'saved_item' && saved.has(event.payload.memoryId)) saved.set(event.payload.memoryId, event.payload.saved);
+      if (event.type !== 'saved_item') continue;
+      const id = aliases.get(event.payload.memoryId) ?? event.payload.memoryId;
+      if (saved.has(id)) saved.set(id, event.payload.saved);
     }
     return ids.filter(id => saved.get(id));
   });
 }
 
 export async function saveSense(profileId: string, memoryId: string, term: string, definition: string) {
-  if (!memoryId || !term || !definition) throw new Error('MEMORY_INVALID');
+  if (!memoryId || memoryId.length > maxBookmarkIdLength || !term || !definition) throw new Error('MEMORY_INVALID');
   await projectMemories(profileId);
   await db.transaction('rw', memories, syncEvents, syncClocks, async () => {
     if (!await memories.get([profileId, memoryId])) {
@@ -28,10 +37,11 @@ export async function saveSense(profileId: string, memoryId: string, term: strin
 
 export async function removeSense(profileId: string, memoryId: string) {
   await projectMemories(profileId);
+  const reference = await syncReference(memoryId);
   await db.transaction('rw', memories, syncEvents, syncClocks, async () => {
-    if (!await memories.get([profileId, memoryId]) && !projectSyncEvents(await readSyncEvents(profileId, db, ['saved_item'])).savedItems.get(memoryId)?.payload.saved) return;
+    if (!await memories.get([profileId, memoryId]) && !projectSyncEvents(await readSyncEvents(profileId, db, ['saved_item'])).savedItems.get(reference)?.payload.saved) return;
     await memories.delete([profileId, memoryId]);
-    await appendSyncEvent(profileId, { type: 'saved_item', payload: { memoryId, saved: false } });
+    await appendSyncEvent(profileId, { type: 'saved_item', payload: { memoryId: reference, saved: false } });
   });
 }
 
@@ -44,11 +54,13 @@ export async function projectMemories(profileId: string) {
     events: await readSyncEvents(profileId, db, ['saved_item']),
   }));
   type SavedEvent = Extract<SyncEvent, { type: 'saved_item' }>;
+  const aliases = await localSenseIds(snapshot.items.map(item => item.memoryId));
   const changes = new Map<string, { latest: SavedEvent; first?: SavedEvent; reset: boolean }>();
   // Events are ordered by their logical clock; keep the current saved cycle in one pass.
   for (const event of snapshot.events) if (event.type === 'saved_item') {
-    const prior = changes.get(event.payload.memoryId);
-    changes.set(event.payload.memoryId, {
+    const memoryId = aliases.get(event.payload.memoryId) ?? event.payload.memoryId;
+    const prior = changes.get(memoryId);
+    changes.set(memoryId, {
       latest: event,
       first: event.payload.saved ? prior?.first ?? event : undefined,
       reset: !event.payload.saved || !!prior?.reset,

@@ -73,68 +73,68 @@ export const heardMeaningPrompts = { location: 'Listen. Which location is stated
 export const heardDescriptionPrompt = 'Listen. Which description answers the question?';
 export const readingPolarityPrompt = 'Read. Does the text say this?';
 export function corpusOperation(question: Lesson['materials'][number]['questions'][number] | undefined) {
-  if (question && 'kind' in question && question.kind === 'matching' && question.prompt === indirectStancePrompt) return indirectStanceOperation;
-  if (question && 'kind' in question && question.kind === 'matching' && question.prompt === argumentBoundariesPrompt) return argumentBoundariesOperation;
-  if (question && 'kind' in question && question.kind === 'matching' && question.prompt === registerAudiencePrompt) return registerAudienceOperation;
-  if (question && 'kind' in question && question.kind === 'matching' && question.prompt === discourseOrganizationPrompt) return discourseOrganizationOperation;
-  if (question && !('kind' in question) && question.prompt.startsWith(rhetoricalFunctionPrompt)) return rhetoricalFunctionOperation;
-  if (question && !('kind' in question) && question.prompt.startsWith(disagreementSynthesisPrompt)) return disagreementSynthesisOperation;
-  if (question && !('kind' in question) && question.prompt.startsWith(faithfulParaphrasePrompt)) return faithfulParaphraseOperation;
-  if (question && !('kind' in question) && question.prompt.startsWith(complexPragmaticsPrompt)) return complexPragmaticsOperation;
-  if (question && !('kind' in question) && question.prompt.startsWith(layeredPositionPrompt)) return layeredPositionOperation;
-  if (question && !('kind' in question) && question.prompt.startsWith(nuancedMeaningPrompt)) return nuancedMeaningOperation;
-  if (question && !('kind' in question) && question.prompt === informationDensityPrompt) return informationDensityOperation;
-  if (question && !('kind' in question) && question.prompt === implicitIntentionPrompt) return implicitIntentionOperation;
-  if (question && !('kind' in question) && question.prompt === viewAttributionPrompt) return viewAttributionOperation;
-  if (question && !('kind' in question) && question.prompt === informationSynthesisPrompt) return informationSynthesisOperation;
-  if (question && !('kind' in question) && question.prompt === speakerAttitudePrompt) return speakerAttitudeOperation;
-  if (question && !('kind' in question) && question.prompt === qualifiedConcessionPrompt) return qualifiedConcessionOperation;
-  if (question && !('kind' in question) && question.prompt === comparisonPrompt) return comparisonOperation;
-  if (question && !('kind' in question) && question.prompt === mainPointPrompt) return 'choice:main-point';
-  if (question && !('kind' in question)) for (const [kind, prompt] of Object.entries(personalGoalPrompts)) if (question.prompt.startsWith(prompt + '\n')) return `choice:personal-${kind}`;
-  if (question && !('kind' in question) && question.prompt === plannedOrderPrompt) return 'choice:planned-order';
-  if (question && !('kind' in question) && question.prompt.startsWith('Read the time stated for this question.\n')) return 'choice:stated-time';
-  if (question && !('kind' in question) && question.prompt.startsWith('How many? Read the stated count.\n')) return 'choice:small-quantity';
-  if (question && !('kind' in question) && question.prompt.startsWith('Read. Is this detail correct?\n')) return 'choice:detail-verification';
-  if (question && !('kind' in question) && question.prompt.startsWith('Where is the place?\n')) return 'choice:stated-location';
-  if (question && !('kind' in question) && question.prompt.startsWith('What are you asked to do?\n')) return 'choice:basic-instruction';
   if (!question) return;
-  if (!('kind' in question) && question.prompt.startsWith(heardReasonPrompt + '\n')) return 'choice:heard-stated-reason';
-  if (!('kind' in question) && question.prompt.startsWith(heardRulePrompt + '\n')) return 'choice:heard-stated-rule';
-  if (!('kind' in question) && question.prompt.startsWith(heardIntegrationPrompt + '\n')) return 'choice:heard-short-integration';
-  if (!('kind' in question) && question.prompt === heardChangePrompt) return 'choice:heard-state-change';
-  if (!('kind' in question) && question.prompt === heardActionOrderPrompt) return 'choice:heard-action-order';
-  if (!('kind' in question) && question.prompt === heardPersonalNeedPrompt) return 'choice:heard-personal-need';
-  if (!('kind' in question) && question.prompt.startsWith(heardPersonalPreferencePrompt) && / say they like(?:d)?\?$/.test(question.prompt)) return 'choice:heard-personal-preference';
-  if (!('kind' in question) && (question.prompt.startsWith(readingPolarityPrompt + '\n') || question.prompt === 'Read. Does the text say yes or no about this object or place?')) return 'choice:stated-polarity';
-  if (!('kind' in question)) for (const [kind, prompt] of Object.entries(heardNumericPrompts)) if (question.prompt.startsWith(prompt + '\n')) return `choice:heard-${kind}`;
-  if (!('kind' in question)) for (const [kind, prompt] of Object.entries(heardMeaningPrompts)) if (question.prompt === prompt) return `choice:heard-${kind}`;
-  if (!('kind' in question) && question.prompt === beginnerPolarityPrompt) return 'choice:heard-polarity';
-  if (!('kind' in question) && question.prompt.startsWith(heardDescriptionPrompt + '\n')) return 'choice:heard-description';
-  if (!('kind' in question) && question.prompt.startsWith(referencePrompt + '\n')) return 'choice:reference';
-  if (!('kind' in question) && /^What does “I want to” mean here\?\n[A-Z][a-z]{1,20}(?: [A-Z][a-z]{1,20})?: “[a-z ]{2,80}”$/.test(question.prompt)) return 'choice:stated-intention';
-  if (!('kind' in question) && question.prompt === politeRequestPrompt) return 'choice:polite-request';
-  if (!('kind' in question) && question.prompt === qualifiedTimingPrompt) return 'choice:qualified-timing';
-  if (!('kind' in question) && question.prompt === concessiveRelationPrompt) return 'choice:concessive-relation';
-  if (!('kind' in question) && question.prompt === explicitContrastPrompt) return 'choice:explicit-contrast';
-  if (!('kind' in question) && question.prompt === outcomePrompt) return 'choice:stated-outcome';
-  if (!('kind' in question) && /^Where does [A-Z][a-z]{1,20}(?: [A-Z][a-z]{1,20})? say they are from\?$/.test(question.prompt)) return 'choice:stated-origin';
-  if (!('kind' in question) && question.prompt.startsWith(negatedNecessityPrompt + '\n')) return 'choice:negated-necessity';
-  if (!('kind' in question) && question.prompt === conditionalMeaningPrompt) return 'choice:condition-outcome';
-  if (!('kind' in question) && question.prompt.startsWith(proceduralPlanPrompt + '\n')) return 'choice:procedural-plan';
-  if (!('kind' in question) && question.prompt.startsWith(specificIntentionPrompt + '\n')) return 'choice:specific-intention';
-  if (!('kind' in question) && question.prompt.startsWith(narrativeMotivePrompt + '\n')) return 'choice:narrative-motive';
-  if (!('kind' in question) && question.prompt.startsWith(qualifiedCausePrompt + '\n')) return 'choice:qualified-cause';
-  if (!('kind' in question) && question.prompt === workPhonePrompt) return 'choice:work-phone';
-  if (!('kind' in question) && question.prompt === requestedAddressPrompt) return 'choice:requested-address';
-  if (!('kind' in question)) return question.prompt.startsWith(actionSelectionPrompt + ' if ') || question.prompt.startsWith(stageActionPrompt + ' ') ? 'choice:conditional-action' : undefined;
-  if (question.kind === 'response') return;
-  if (question.kind === 'matching' && question.prompt === pairedReliancePrompt) return pairedRelianceOperation;
-  return question.kind === 'matching' || question.kind === 'evidence' || question.kind === 'table'
-    ? `${question.kind}:${question.prompt}` : question.kind;
+  if ('kind' in question) {
+    if (question.kind === 'matching' && question.prompt === indirectStancePrompt) return indirectStanceOperation;
+    if (question.kind === 'matching' && question.prompt === argumentBoundariesPrompt) return argumentBoundariesOperation;
+    if (question.kind === 'matching' && question.prompt === registerAudiencePrompt) return registerAudienceOperation;
+    if (question.kind === 'matching' && question.prompt === discourseOrganizationPrompt) return discourseOrganizationOperation;
+    if (question.kind === 'response') return;
+    return question.kind === 'matching' || question.kind === 'evidence' || question.kind === 'table'
+      ? `${question.kind}:${question.prompt}` : question.kind;
+  }
+  if (question.prompt.startsWith(rhetoricalFunctionPrompt)) return rhetoricalFunctionOperation;
+  if (question.prompt.startsWith(disagreementSynthesisPrompt)) return disagreementSynthesisOperation;
+  if (question.prompt.startsWith(faithfulParaphrasePrompt)) return faithfulParaphraseOperation;
+  if (question.prompt.startsWith(complexPragmaticsPrompt)) return complexPragmaticsOperation;
+  if (question.prompt.startsWith(layeredPositionPrompt)) return layeredPositionOperation;
+  if (question.prompt.startsWith(nuancedMeaningPrompt)) return nuancedMeaningOperation;
+  if (question.prompt === informationDensityPrompt) return informationDensityOperation;
+  if (question.prompt === implicitIntentionPrompt) return implicitIntentionOperation;
+  if (question.prompt === viewAttributionPrompt) return viewAttributionOperation;
+  if (question.prompt === informationSynthesisPrompt) return informationSynthesisOperation;
+  if (question.prompt === speakerAttitudePrompt) return speakerAttitudeOperation;
+  if (question.prompt === qualifiedConcessionPrompt) return qualifiedConcessionOperation;
+  if (question.prompt === comparisonPrompt) return comparisonOperation;
+  if (question.prompt === mainPointPrompt) return 'choice:main-point';
+  for (const [kind, prompt] of Object.entries(personalGoalPrompts)) if (question.prompt.startsWith(prompt + '\n')) return `choice:personal-${kind}`;
+  if (question.prompt === plannedOrderPrompt) return 'choice:planned-order';
+  if (question.prompt.startsWith('Read the time stated for this question.\n')) return 'choice:stated-time';
+  if (question.prompt.startsWith('How many? Read the stated count.\n')) return 'choice:small-quantity';
+  if (question.prompt.startsWith('Read. Is this detail correct?\n')) return 'choice:detail-verification';
+  if (question.prompt.startsWith('Where is the place?\n')) return 'choice:stated-location';
+  if (question.prompt.startsWith('What are you asked to do?\n')) return 'choice:basic-instruction';
+  if (question.prompt.startsWith(heardReasonPrompt + '\n')) return 'choice:heard-stated-reason';
+  if (question.prompt.startsWith(heardRulePrompt + '\n')) return 'choice:heard-stated-rule';
+  if (question.prompt.startsWith(heardIntegrationPrompt + '\n')) return 'choice:heard-short-integration';
+  if (question.prompt === heardChangePrompt) return 'choice:heard-state-change';
+  if (question.prompt === heardActionOrderPrompt) return 'choice:heard-action-order';
+  if (question.prompt === heardPersonalNeedPrompt) return 'choice:heard-personal-need';
+  if (question.prompt.startsWith(heardPersonalPreferencePrompt) && / say they like(?:d)?\?$/.test(question.prompt)) return 'choice:heard-personal-preference';
+  if ((question.prompt.startsWith(readingPolarityPrompt + '\n') || question.prompt === 'Read. Does the text say yes or no about this object or place?')) return 'choice:stated-polarity';
+  for (const [kind, prompt] of Object.entries(heardNumericPrompts)) if (question.prompt.startsWith(prompt + '\n')) return `choice:heard-${kind}`;
+  for (const [kind, prompt] of Object.entries(heardMeaningPrompts)) if (question.prompt === prompt) return `choice:heard-${kind}`;
+  if (question.prompt === beginnerPolarityPrompt) return 'choice:heard-polarity';
+  if (question.prompt.startsWith(heardDescriptionPrompt + '\n')) return 'choice:heard-description';
+  if (question.prompt.startsWith(referencePrompt + '\n')) return 'choice:reference';
+  if (/^What does “I want to” mean here\?\n[A-Z][a-z]{1,20}(?: [A-Z][a-z]{1,20})?: “[a-z ]{2,80}”$/.test(question.prompt)) return 'choice:stated-intention';
+  if (question.prompt === politeRequestPrompt) return 'choice:polite-request';
+  if (question.prompt === qualifiedTimingPrompt) return 'choice:qualified-timing';
+  if (question.prompt === concessiveRelationPrompt) return 'choice:concessive-relation';
+  if (question.prompt === explicitContrastPrompt) return 'choice:explicit-contrast';
+  if (question.prompt === outcomePrompt) return 'choice:stated-outcome';
+  if (/^Where does [A-Z][a-z]{1,20}(?: [A-Z][a-z]{1,20})? say they are from\?$/.test(question.prompt)) return 'choice:stated-origin';
+  if (question.prompt.startsWith(negatedNecessityPrompt + '\n')) return 'choice:negated-necessity';
+  if (question.prompt === conditionalMeaningPrompt) return 'choice:condition-outcome';
+  if (question.prompt.startsWith(proceduralPlanPrompt + '\n')) return 'choice:procedural-plan';
+  if (question.prompt.startsWith(specificIntentionPrompt + '\n')) return 'choice:specific-intention';
+  if (question.prompt.startsWith(narrativeMotivePrompt + '\n')) return 'choice:narrative-motive';
+  if (question.prompt.startsWith(qualifiedCausePrompt + '\n')) return 'choice:qualified-cause';
+  if (question.prompt === workPhonePrompt) return 'choice:work-phone';
+  if (question.prompt === requestedAddressPrompt) return 'choice:requested-address';
+  return question.prompt.startsWith(actionSelectionPrompt + ' if ') || question.prompt.startsWith(stageActionPrompt + ' ') ? 'choice:conditional-action' : undefined;
 }
 
-/** Describe local practice conditions without estimating level or ability. */
 export function corpusPracticeHistory(history: Session[], records: Attempt[], profileId: string, skill: 'reading' | 'listening', source: 'voa' | 'gutenberg' | 'wikipedia' | 'all', startingPoint?: Preferences['reading'], reviews: ReadonlyMap<string, Pick<GoalReview, 'state' | 'nextSuggestedAt'>> = new Map(), goalId?: string) {
   const point = startingPoint ?? 'B2';
   if (!Object.hasOwn(startingBounds, point)) throw new Error('INVALID_CORPUS_STARTING_POINT');
@@ -161,8 +161,9 @@ export function corpusPracticeHistory(history: Session[], records: Attempt[], pr
     return (grouped.get(session.id) ?? []).filter(answer => expected.get(answer.questionId) === answer.rootId);
   };
   const lastSaved = (session: Session) => answersFor(session).reduce((last, answer) => answer.submittedAt > last ? answer.submittedAt : last, session.startedAt);
-  const recent = originals.filter(session => session.status === 'completed' && !session.recordsDeleted)
-    .sort((a, b) => lastSaved(b).localeCompare(lastSaved(a)) || b.id.localeCompare(a.id))[0];
+  const completed = originals.filter(session => session.status === 'completed' && !session.recordsDeleted);
+  const recent = completed.map(session => ({ session, at: lastSaved(session) }))
+    .sort((a, b) => b.at.localeCompare(a.at) || b.session.id.localeCompare(a.session.id))[0]?.session;
   const active = originals.find(session => session.status === 'active' && !session.recordsDeleted);
   const expected = new Set(recent?.lesson.materials.flatMap(material => material.questions
     .filter(question => !('kind' in question) || question.kind !== 'response').map(question => question.id)) ?? []);
@@ -176,7 +177,6 @@ export function corpusPracticeHistory(history: Session[], records: Attempt[], pr
   const scoredHistory = recent ? answersFor(recent).filter(answer => expected.has(answer.questionId) && typeof answer.correct === 'boolean') : [];
   const needsSupport = scoredHistory.some(answer => !answer.correct || answer.assistance.hintLevel > 0 || answer.assistance.dictionaryUsed
     || skill === 'listening' && (answer.assistance.playbackRequests ?? 0) > 1);
-  const completed = originals.filter(session => session.status === 'completed' && !session.recordsDeleted);
   const now = Date.now();
   const applicationRoots = new Set<string>();
   const targetOperation = recent && corpusOperation(recent.lesson.materials[0].questions[0]);
@@ -197,7 +197,7 @@ export function corpusPracticeHistory(history: Session[], records: Attempt[], pr
         // Uncertain reservations cannot prove a source was unfamiliar.
         return !Number.isFinite(priorStart) || priorStart > now + 300000 || priorStart <= startedAt;
       })) continue;
-      const required = new Set(material.questions.filter(question => !('kind' in question) || question.kind !== 'response').map(question => question.id));
+      const required = new Set(scoredQuestions.map(question => question.id));
       const saved = answersFor(session).filter(answer => answer.rootId === material.rootId && required.has(answer.questionId));
       if (required.size && new Set(saved.map(answer => answer.questionId)).size === required.size && saved.every(answer => answer.correct === true
         && Number.isFinite(Date.parse(answer.submittedAt)) && Date.parse(answer.submittedAt) <= now + 300000
@@ -217,13 +217,13 @@ export function corpusPracticeHistory(history: Session[], records: Attempt[], pr
     .sort((a, b) => a.answer.submittedAt.localeCompare(b.answer.submittedAt) || a.answer.id.localeCompare(b.answer.id));
   for (const { session, answer } of events) {
     const question = session.lesson.materials.flatMap(material => material.questions).find(item => item.id === answer.questionId);
-    if (!question || !corpusOperation(question)
+    const operation = corpusOperation(question);
+    if (!question || !operation
       || typeof answer.correct !== 'boolean' || !Number.isFinite(Date.parse(answer.submittedAt)) || Date.parse(answer.submittedAt) > now + 300000) continue;
-    const key = `${answer.rootId}:${answer.questionId}`;
+    const key = JSON.stringify([answer.rootId, answer.questionId]);
     if (firstQuestions.has(key)) continue;
     firstQuestions.add(key);
     const kind = ('kind' in question ? question.kind : 'choice') as CorpusQuestionKind;
-    const operation = corpusOperation(question)!;
     const roots = byOperation.get(operation) ?? new Map();
     roots.set(answer.rootId, { kind, correct: answer.correct, helped: answer.assistance.hintLevel > 0 || !!answer.assistance.dictionaryUsed
       || skill === 'listening' && (answer.assistance.playbackRequests ?? 0) > 1, at: answer.submittedAt, goalKey: `${session.lesson.skill}:${session.lesson.targetLevel}:${session.lesson.goalId}` });
@@ -240,7 +240,7 @@ export function corpusPracticeHistory(history: Session[], records: Attempt[], pr
     if ((operation === viewAttributionOperation || operation === informationSynthesisOperation || operation === speakerAttitudeOperation || operation === qualifiedConcessionOperation || operation === claimExampleOperation || operation === comparisonOperation) && point !== 'B2') return [];
     if ((operation === 'choice:concessive-relation' || operation === 'choice:qualified-timing' || operation === 'choice:polite-request') && skill !== 'reading') return [];
     if (operation === 'choice:stated-outcome' && (skill !== 'listening' || point === 'A1' || point === 'A2')) return [];
-    if (['choice:main-point', 'choice:condition-outcome', 'choice:narrative-motive', 'choice:specific-intention', 'choice:procedural-plan'].includes(operation ?? '') && point !== 'B1') return [];
+    if (['choice:main-point', 'choice:condition-outcome', 'choice:narrative-motive', 'choice:specific-intention', 'choice:procedural-plan'].includes(operation) && point !== 'B1') return [];
     if (['choice:planned-order', 'choice:personal-need', 'choice:personal-preference', 'choice:personal-update', 'choice:personal-reason', 'choice:personal-rule', 'choice:personal-integration'].includes(operation) && (skill !== 'reading' || point !== 'A2')) return [];
     if ((operation.startsWith('choice:heard-personal-') || operation === 'choice:heard-action-order' || operation === 'choice:heard-state-change' || operation === 'choice:heard-stated-reason' || operation === 'choice:heard-stated-rule' || operation === 'choice:heard-short-integration') && (skill !== 'listening' || point !== 'A2')) return [];
     if (operation === 'choice:stated-origin' && point !== 'A2') return [];

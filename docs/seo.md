@@ -23,11 +23,11 @@ The Worker selects a supported `Accept-Language` preference by quality, defaulti
 | Personal pages | Ordinary shell, `noindex, follow`, `private, no-store`, no canonical or private `og:url` |
 | Protocol responses | `X-Robots-Tag: noindex, nofollow`, subject to their own authorization |
 
-Canonical HTML routes accept HTML, XHTML and generic requests. JSON-only requests to those pages and requests for unknown paths retain their error status. The Worker strips conditional and range headers before fetching a shell, and the Worker and Service Worker strip stale entity, encoding and length headers from rendered responses. Metadata carries no query text, profile names or practice IDs. Crawlers can see the directives in the response. Access control remains in the application and protocol handlers.
+The Worker renders known pages for HTML, XHTML and generic requests. Other requests pass to Static Assets. For example, a JSON-only request to `/library/ipa` returns 404, while the same request to `/` reaches the static index. For rendered HTML, the Worker removes `If-None-Match`, `If-Modified-Since` and `Range` before fetching the template. The Worker and Service Worker remove stale entity tags, encoding and length headers. Metadata excludes query text, profile names and practice IDs.
 
 ### Prerender and hydration
 
-[`scripts/prerender.ts`](../scripts/prerender.ts) renders the existing React components into one template per public route and locale. Shared grammar and IPA data are loaded once each per build and included in the relevant documents. Grammar explanations appear when opened. The syntax-tree page includes the worked example and controls. Sentence analysis loads the needed WordNet part-of-speech buckets.
+[`scripts/prerender.ts`](../scripts/prerender.ts) renders the React components into one template per public route and locale. It reads the grammar and IPA data once per route and embeds them in the corresponding documents. The syntax-tree template includes the worked example and controls.
 
 Static style properties share content-hashed same-origin stylesheets. Bootstrap restores them through CSSOM before hydration and keeps the CSP unchanged. It hydrates in the template language, then applies saved language, appearance and profile preferences. Controls that write profile data wait for the profile loader.
 

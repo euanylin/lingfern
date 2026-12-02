@@ -16,6 +16,7 @@ describe('dictionary suggestions', () => {
   it('keeps phrases and accented terms queryable', () => {
     expect(rankDictionarySuggestions('front desk', ['desk', 'front desk', 'front door'])[0]).toBe('front desk');
     expect(rankDictionarySuggestions('cafe', ['coffee', 'café'])).toContain('café');
+    expect(rankDictionarySuggestions('driver’s license', ["driver's license"])).toEqual(["driver's license"]);
   });
 });
 
@@ -78,6 +79,11 @@ it('prioritises inspected course senses without assigning swimming-pool equivale
     expect(cafe.senses.map(sense => sense.id)).toEqual(['cafe%1:06:00::']);
     expect(await lookupDictionarySense(cafe.senses[0].id)).toEqual({ term: 'cafe', definition: cafe.senses[0].definition });
     expect((await lookupDictionary('résumé')).senses.some(sense => sense.id.startsWith('resume%'))).toBe(false);
+    for (const [printed, headword] of [['driver’s license', "driver's license"], ['well‑being', 'well-being']]) {
+      const result = await lookupDictionary(printed);
+      expect(result.matched).toBe(headword);
+      expect(result.senses.length).toBeGreaterThan(0);
+    }
   } finally { vi.unstubAllGlobals(); }
 });
 

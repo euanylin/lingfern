@@ -2,10 +2,10 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { unzipSync } from 'fflate';
 import { readFileSync } from 'node:fs';
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import fs, { mkdir, mkdtemp, readFile, rm, stat, utimes, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { createTopicPacks, obsoleteTopicFiles, coverageKeys, excludeHeldAudio, excludeUnavailableAudio, inferSourceTopic, sha } from '../scripts/topic-packs.mjs';
+import { createTopicPacks, obsoleteTopicFiles, publishTopicPacks, coverageKeys, excludeHeldAudio, excludeUnavailableAudio, inferSourceTopic, sha } from '../scripts/topic-packs.mjs';
 
 test('unusable public recordings are excluded without changing retained data or raw inputs',()=>{
  const clip=(id,qualityFlags=[])=>({id,qualityFlags,audio:{sha256:sha(id)}});
@@ -134,4 +134,80 @@ test('retirement preflights all base archives and preserves independently prepar
   assert.deepEqual(await readFile(path), bytes);
   await rm(join(root, second.path));
   assert.deepEqual(await obsoleteTopicFiles(root, [first, second], [first, second]), [path]);
+});
+
+async function publication(t) {
+  const root = await mkdtemp(join(tmpdir(), 'lingfern-publish-packs-'));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  for (const dir of ['public/source-packs', 'content/corpus', 'private/corpus']) await mkdir(join(root, dir), { recursive: true });
+  const pack = (skill, text) => {
+    const bytes = Buffer.from(text), digest = sha(bytes), id = skill + '-science-' + digest.slice(0, 12);
+    return { bytes, entry: { id, skill, path: '/source-packs/' + id + '.zip', bytes: bytes.length, sha256: digest } };
+  };
+  const stale = pack('reading', 'old reading'), staleAudio = pack('listening', 'old listening');
+  const same = pack('reading', 'unchanged'), supplement = pack('listening', 'independent'), added = pack('reading', 'new');
+  const archive = ({ entry }) => join(root, 'public', entry.path);
+  const oldPacks = [stale, staleAudio, same, supplement];
+  const newPacks = [same, added, supplement].map(pack => pack.entry);
+  const catalogue = join(root, 'content/source-packs.json');
+  const journal = join(root, 'private/corpus/pending-topic-retirement.json');
+  const retained = join(root, 'content/corpus/retained-listening-packs.json');
+  for (const item of oldPacks) await writeFile(archive(item), item.bytes);
+  await writeFile(catalogue, JSON.stringify({ version: 1, packs: oldPacks.map(pack => pack.entry) }, null, 2) + '\n');
+  await writeFile(retained, JSON.stringify({ records: [] }, null, 2) + '\n');
+  await writeFile(join(root, 'private/corpus/theme-pack-coverage.json'), JSON.stringify({ packs: [stale, staleAudio, same].map(pack => pack.entry) }));
+  return { root, archive, catalogue, journal, retained, oldPacks, newPacks, stale, staleAudio, same, added, supplement,
+    publish: (check = false) => publishTopicPacks(root, newPacks, [same, added], check) };
+}
+
+test('failed catalogue replacement preserves all published archives and retries without rewriting matching bytes', async t => {
+  const f = await publication(t), before = await readFile(f.catalogue);
+  for (const pack of [f.same, f.supplement]) await utimes(f.archive(pack), 1, 1);
+  const rename = fs.rename;
+  const failure = t.mock.method(fs, 'rename', async (from, to) => {
+    if (to === f.catalogue) throw Error('catalogue write failed');
+    return rename(from, to);
+  });
+  await assert.rejects(f.publish(), /catalogue write failed/);
+  assert.deepEqual(await readFile(f.catalogue), before);
+  for (const pack of f.oldPacks) assert.deepEqual(await readFile(f.archive(pack)), pack.bytes);
+  failure.mock.restore();
+  await f.publish();
+  assert.deepEqual(JSON.parse(await readFile(f.catalogue)).packs, f.newPacks);
+  assert.deepEqual(JSON.parse(await readFile(f.retained)).records, [{ id: f.staleAudio.entry.id, sha256: f.staleAudio.entry.sha256 }]);
+  for (const pack of [f.stale, f.staleAudio]) await assert.rejects(stat(f.archive(pack)), { code: 'ENOENT' });
+  for (const pack of [f.same, f.supplement]) assert.equal((await stat(f.archive(pack))).mtimeMs, 1000);
+  await f.publish(true);
+});
+
+test('cleanup resumes from the ownership receipt after the catalogue switches', async t => {
+  const f = await publication(t);
+  const unlink = fs.unlink;
+  const failure = t.mock.method(fs, 'unlink', async path => {
+    if (path === f.archive(f.staleAudio)) throw Error('cleanup interrupted');
+    return unlink(path);
+  });
+  await assert.rejects(f.publish(), /cleanup interrupted/);
+  assert.deepEqual(JSON.parse(await readFile(f.catalogue)).packs, f.newPacks);
+  await assert.rejects(stat(f.archive(f.stale)), { code: 'ENOENT' });
+  assert.deepEqual(await readFile(f.archive(f.staleAudio)), f.staleAudio.bytes);
+  failure.mock.restore();
+  await assert.rejects(f.publish(true), /PENDING_TOPIC_RETIREMENT/);
+  await writeFile(f.archive(f.staleAudio), 'changed file');
+  await assert.rejects(f.publish(), /OBSOLETE_TOPIC_INTEGRITY/);
+  await writeFile(f.archive(f.staleAudio), f.staleAudio.bytes);
+  await f.publish();
+  await assert.rejects(stat(f.journal), { code: 'ENOENT' });
+  await assert.rejects(stat(f.archive(f.staleAudio)), { code: 'ENOENT' });
+  for (const pack of [f.same, f.added, f.supplement]) assert.deepEqual(await readFile(f.archive(pack)), pack.bytes);
+  await f.publish(true);
+});
+
+test('refuses a reused published path even if its old file is missing', async t => {
+  const f = await publication(t), before = await readFile(f.catalogue);
+  const changed = { ...f.same, entry: { ...f.same.entry, sha256: sha('different') } };
+  await rm(f.archive(f.same));
+  await assert.rejects(publishTopicPacks(f.root, [changed.entry], [changed]), /PUBLISHED_TOPIC_CHANGED/);
+  assert.deepEqual(await readFile(f.catalogue), before);
+  await assert.rejects(stat(f.archive(f.same)), { code: 'ENOENT' });
 });

@@ -16,7 +16,8 @@ Follow the provider's setup guide for your client, version, plan and administrat
 
 | Client | Connection path | Official reference |
 |---|---|---|
-| ChatGPT / Codex | Use the client's remote MCP setup with the endpoint above and OAuth. | [OpenAI MCP servers](https://developers.openai.com/api/docs/mcp) |
+| ChatGPT | Add the endpoint as a custom MCP server where your workspace permits it. Choose OAuth and complete sign-in. | [ChatGPT custom MCP setup](https://help.openai.com/en/articles/12584461-connecting-custom-mcp-servers-in-chatgpt) |
+| Codex CLI | Run `codex mcp add lingfern --url https://lingfern.com/mcp`. If sign-in is still pending, run `codex mcp login lingfern`. | [Codex MCP settings](https://developers.openai.com/codex/mcp) |
 | Claude / Claude Code | Add a remote HTTP MCP server and complete its OAuth sign-in. | [Claude Code MCP](https://code.claude.com/docs/en/mcp) |
 | Cursor IDE / CLI / Cloud Agents | Add an HTTP server by URL. Use each person's OAuth connection; do not share a personal bearer token across a team. | [Cursor MCP](https://cursor.com/docs/mcp), [Cloud Agent capabilities](https://cursor.com/docs/cloud-agent/capabilities) |
 | VS Code Copilot | Add an HTTP MCP server through the MCP Servers customization screen or the applicable configuration file; authenticate when prompted. | [VS Code MCP](https://code.visualstudio.com/docs/agent-customization/mcp-servers) |
@@ -50,4 +51,4 @@ The existing SDK serves stateless legacy initialization and modern per-request d
 
 OAuth discovery, PKCE, registered HTTPS/loopback/native callbacks, missing-scope consent, refresh and revocation are checked using isolated local Worker/KV/D1 and synthetic identities. CIMD uses the existing Provider's strictly-public fetch guard; local/private client-document URLs are rejected. It is not an arbitrary URL proxy. Browser-origin checks remain in force, including rejection of opaque `null` origins. Native clients can omit Origin and still must provide their verified bearer token.
 
-These are local protocol results. The [release runbook](release-runbook.md#acceptance-boundaries) records the scope of provider and release acceptance.
+The client table links setup instructions. The [release runbook](release-runbook.md#acceptance-boundaries) records the specific provider and release checks completed for Lingfern.

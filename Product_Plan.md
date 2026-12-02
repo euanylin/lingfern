@@ -369,7 +369,7 @@ A practice branch may insert a short explanation after an error and then return 
 
 ### 6.1 Implementation Principles
 
-Implement `selectPractice()` and `selectCheckModule()` in two ordinary TypeScript modules. They share item and exposure data, but have different purposes, eligibility rules, and returned explanations.
+Keep practice recommendations in ordinary TypeScript. Today uses [practice selection](src/data/practice.ts) and the generated corpus snapshot. [Mode and recovery rules](#34-generated-test-and-retained-independent-checks) distinguish generated Test from saved strict checks.
 
 See Section 20 for assessment reuse: mirt calibrates in a separate local research environment; catsim simulates and cross-checks. The browser reads reviewed parameters and runs lightweight calculations only. Without real calibration results, the rule-based checks below remain fully usable. Installing a statistical library does not change score claims. Dictionary bookmarks are separate from goal-level recommendations; see Section 21.2.
 
@@ -379,9 +379,7 @@ Do not build a general-purpose rule language, plug-in algorithm marketplace, mul
 
 Route reading/listening separately from actual goals, valid performance, support and exposure. Self-report chooses a starting point, not a measured level; A1/C2 remain teaching boundaries. Do not manufacture ability scales, values beyond those boundaries or error penalties for missing audio/data.
 
-Generated Test uses the same eligible ordinary practice snapshot and scoring. Apply mode restrictions in Section 3.4, rather than a separate item bank/catalogue. Preserve exact question/material snapshots and answer transactions. No available suitable material returns a real unavailable state, not relaxed source/evidence/audio rules.
-
-Existing `selectCheckModule()` and saved strict independent-check records remain for their original recovery/administration scope. Preserve original unfamiliar-root exclusion and withheld feedback. Do not create new separate check entry pages or use those historical catalogue gates to disable Today Test.
+The Test action applies `asTestLesson` to the eligible practice snapshot. If suitable material runs out, show its unavailable state. Saved strict checks retain their unfamiliar-root and device checks in the [session data layer](src/data/db.ts).
 
 ### 6.3 Session Length and Coverage
 
@@ -437,19 +435,20 @@ Record adequate item, material, scoring-rule, and assistance information to supp
 
 ### 6.8 Display Rules for the Growth Graphic and Personal Progress
 
-The growth fern supplements learning records. It is not CEFR classification, an IRT scale, or the output of a memory algorithm. Course introductions may pair six shapes with six curriculum target levels. Personal growth does not use that correspondence, avoiding the impression of ability certification even when wording is changed to “Working at”.
+Today’s fern shows saved activity under the maintainer’s 2026-10-12 decision. Reading unfolds the left side and listening the right. Course illustrations may pair six forms with A1–C2 teaching targets. Personal goal evidence and recommendations use the distinct-root and independence rules in [§6.6](#66-goal-level-review-rules).
 
-**Current personal activity display (maintainer correction2026-10-12):** Today’s fern represents saved activity, not independently mastered goals. Reading opens the left side; listening the right. A full practice contributes1 unit. A full generated Test or retained strict check contributes3 units; an unfinished session contributes only its distinct saved-answer fraction at practice weight, even if a remote per-answer summary says completed. Correctness, assistance and goal-evidence standards remain separate in the learning records: mistakes do not erase effort or create ability evidence.
+| Saved activity | Contribution |
+|---|---|
+| Complete ordinary Practice | 1 unit |
+| Complete generated Test or retained strict check | 3 units |
+| Partial session in any mode | Fraction of distinct answers present in its exact snapshot, at Practice weight. A remote per-answer completion alone does not earn the full-session bonus. |
+| Unique retained reference-history entry | 0.02 unit after case-normalized deduplication, capped at 1 unit total, split equally between the two sides |
 
-Aggregate retained exact-snapshot answers by canonical session ID and distinct root/question pair. Local/sync/recovery aliases and repeated saves count once. A missing/deleted answer reduces coverage and removes the full-test bonus; missing snapshots, invalid answers and unsaved work contribute nothing. Repeated legitimate sessions remain activity, not additional independent goals. Do not store another plant score or migrate original answers.
+Count each canonical session and root/question pair once across local, synced and recovered records. Repeated sessions count as activity. Missing snapshots, invalid answers and unsaved work contribute zero. Deleting an answer reduces coverage and removes any full-Test bonus. Correctness and assistance remain separate learning evidence. A reference-history read error keeps the last known counts and displays the error.
 
-Each unique retained reference-history entry contributes0.02 unit, capped at1 total unit, divided equally between the sides. The existing case-normalized history deduplication remains. Lookup-only growth stays below4% of stem unfolding and cannot create a mature plant. A history-read failure retains the last known state and shows the existing error without clearing records.
+Each dimension unfolds as `x / (x + 24)`. The stem uses all units. Each side uses its skill units plus half the reference units. Zero activity shows the bud, 24 units give 50% unfolding, and 216 give 90%. Lookups alone can unfold at most 4% of the stem. Self-report, selected levels, streaks, elapsed time, FSRS parameters, sign-ins, sync and donations add no units. Inactivity causes no decay. Recompute from retained records without storing a plant score or rewriting old answers to preserve a previous size.
 
-Each dimension unfolds as `x / (x + 24)`; stem uses reading + listening + reference units, left/right use their respective skill + half the reference units. Equal additional work produces strictly smaller increments as activity grows;24 skill units give50% unfolding and216 give90%. These are presentation choices, not calibration or CEFR thresholds. Zero activity remains the existing bud. Shapes, resting motion, reduced-motion states and continuous retargeting retain the same SVG skeleton.
-
-Self-report, level choices, streaks, time spent, FSRS parameters, sign-ins, sync operations and donations add no units. No decay after inactivity. Deletion and deduplication recompute from retained data, never from a separate synchronized plant fact. The localized accessible label reports reading/listening sessions, lookups and complete tests, and explicitly identifies activity rather than proficiency. The changed mapping may produce a smaller fern from the same old history; do not rewrite records to preserve its prior size.
-
-Goal evidence and recommendations still follow Section6.6 and the existing distinct-root/independence standards. A mature activity graphic does not establish mastered goals, English ability, learning effects or completion of language learning.
+The [fern specification](Interface_Design.md#d-growth-fern-and-learning-records) owns the shared SVG, continuous motion, reduced-motion state and localized accessible activity summary. The graphic provides no estimate of proficiency, mastery or learning effects.
 
 ---
 
@@ -677,11 +676,7 @@ Generation uses the bounded local parser, installed WordNet POS/inflection evide
 
 ### 9.4 Growth Fern and Progress
 
-Use the ostrich-fern fiddlehead and pinnate-frond illustration. Today uses one continuous SVG skeleton, with reading activity unfolding the left side and listening activity unfolding the right.
-
-**Course illustrations** may pair six illustrative forms with A1–C2 target descriptions. **Personal pages** derive the drawing from retained activity under Section 6.8. Self-report, sign-in and streaks have no effect on its shape.
-
-The introduction's Today preview and Today use centred compositions. Control the plant's size on Today so the main task remains readily actionable. Do not add plant watermarks to Learning, Check, or Settings. Preserve the accepted continuous fern/resting motion and clear static reduced-motion state; do not add a plant simulation engine or a large animation dependency.
+Centre the fern in Today and its Introduction preview, keeping the main task reachable. [§6.8](#68-display-rules-for-the-growth-graphic-and-personal-progress) owns the activity calculation. The [interface specification](Interface_Design.md#d-growth-fern-and-learning-records) defines the drawing, placement and motion. Keep Learning, Check and Settings free of decorative plants or a simulation engine.
 
 ### 9.5 Typography, Themes, and Responsive Behaviour
 
@@ -792,13 +787,13 @@ Reuse: Dexie/fflate in `data`; MiniSearch for catalogue search when needed; PWA/
 | Learning goal | ID, level, reading/listening skill, goal description, reference descriptor location |
 | Material | ID, content hash, source, target level, text blocks, media, purpose, root-material relationships |
 | Question | ID, material ID, goal ID, type, prompt, options, answer rules, evidence, feedback, variant group |
-| Session | ID, mode, material hashes, actual question snapshots, start time, current question position, status |
+| Session | ID, mode, material hashes, actual question snapshots, start time, current question position, status, last draft change when available |
 | Response | ID, session, question-snapshot reference, original answer, score, support conditions, submission time |
 | Goal-learning state | Distinct practised materials, recent performance, last date, next goal-revisit date |
 | Dictionary bookmark | memoryId, term, definition and savedAt; not a proficiency value |
 | Calibration parameters | Question/content hashes, skill, model and parameterisation, parameters, applicable conditions, review evidence; absent if unavailable |
 | Exposure | Root material, question/variant group, first/last exposure times, related sessions |
-| Saved item | Stable entry/expression ID, saved date, deletion state |
+| Bookmark sync event | Sense reference and saved/removed state, ordered by logical counter |
 | Sync batch | Batch ID, profile ID, device ID, events, content hash, sync state |
 | AI share | Share ID, explicitly selected content, authorised client, creation and expiry times |
 
@@ -1414,7 +1409,7 @@ Delivery procedure, commands, backup and preview are consolidated in [AGENT_WORK
 | Expired/revoked snapshot | No subsequent retrieval |
 | Another user/client guesses ID | No cross-owner access |
 | Switch interface language | Complete copy, errors, privacy; materials/answers unchanged |
-| Logo in narrow headers/enlarged text | Aspect ratio and descenders preserved |
+| Logo in narrow headers/enlarged text | Complete fern symbol at its original proportions and a reachable 44px target |
 | Uncalibrated item bank | Rule checks remain; no synthetic ability or parameters reverse-engineered from teaching levels |
 | Same parameterisation as reference tools | Probability, information, and selected estimator agree under specified conditions |
 | Calibration export includes unadministered items | Missing values, not errors; do not concatenate six independent scales |
@@ -1497,7 +1492,7 @@ Accept the current routes/surfaces, components and checklist in `Interface_Desig
 
 Personal-growth tests cover zero records despite self-reported C2, deduplicated saves within each session, legitimate repeated sessions as activity, exact full-test coverage, capped reference activity, consistent post-merge graphics and deletion recalculation. Goal evidence separately retains the distinct-material and assistance rules; neither bookmarks nor streaks imply mastery.
 
-Choose affected layouts and states from widths 1440, 1200, 1024, 768, 375, 320, short 640-high screens, software keyboards and text enlargement according to `AGENT_WORKFLOW.md`. Opaque-colour calculations, SVG validation, and document checks are not live browser accessibility tests; report separately. Do not hide missing API/course/audio implementation behind normal-state screenshots.
+Choose affected layouts and input states from the [interface delivery checklist](Interface_Design.md#m5-delivery-checklist) using the [verification workflow](AGENT_WORKFLOW.md). Report live accessibility and failure-state checks separately from colour calculations, SVG validation and document review.
 
 ---
 
@@ -1658,7 +1653,7 @@ Initialiser, selector, estimator, and stopper must agree. Before strategies such
 
 ### 20.6 Browser: Only the Required Mathematics, No Python or R
 
-Keep `selectCheckModule()`, adding a few pure functions such as `probability2PL()`, `information2PL()`, and `estimateEap()` only with suitable parameters. No general model-loading platform, Pyodide, R/WASM, or remote Python API.
+If an applicable calibrated bank meets the [measurement research conditions](#67-conditions-for-enabling-measurement-research), implement the required probability, information and EAP functions in pure TypeScript. Keep R, Python and model training in the local research environment.
 
 **Independently written basic formulas:**
 
@@ -1856,25 +1851,9 @@ Section 8's complete security policy still applies. Installing a ZIP library doe
 
 ### 21.6 MiniSearch: Local Course and Dictionary Search
 
-Consider MiniSearch if installed content needs a full-text index. Index titles, public summaries, topics, goals, and definitions only—not hidden check answers or private responses sent to a search service.[62]
+Use ordinary filtering for small catalogues. If installed material needs full-text search, MiniSearch may index public titles, summaries, topics, goals and definitions. Keep hidden check answers and private responses out of the index. Prefix and fuzzy matches are suggestions. Exact dictionary lookup uses normalized forms, inflection mappings and sense IDs first. [62]
 
-```ts
-import MiniSearch from 'minisearch';
-
-const index = new MiniSearch({
-  fields: ['title', 'summary'],
-  storeFields: ['title', 'targetLevel', 'skill']
-});
-index.addAll(installedMaterials.map(m => ({
-  id: m.id, title: m.title, summary: m.summary,
-  targetLevel: m.targetLevel, skill: m.skill
-})));
-const matches = index.search(query, { prefix: true, fuzzy: 0.15 });
-```
-
-Filter matches by installed state, permitted learning use, and target level. Search hits do not grant check eligibility. Exact dictionary lookup first uses normalised inflection mappings/ID indexes, then fuzzy search; similar spelling must not silently replace the queried word. Persisted indexes record content hash and library compatibility; rebuild on mismatch rather than force-reading incompatible JSON.
-
-Ordinary filtering suffices for small catalogues. Add MiniSearch when actual full-text search is required, not a vector database or downloaded embedding model.
+Filter by installation, target level and permitted use. A search hit grants no check eligibility. Record the content hash and compatible library version on a persisted index and rebuild it on mismatch. The browser needs no vector database, embedding model or remote search service.
 
 ### 21.7 Open English WordNet: Offline English Dictionary Data
 
@@ -1892,59 +1871,15 @@ Acceptance covers course-target vocabulary, polysemy, plurals/irregular forms, m
 
 ### 21.8 spaCy: Editorial-Stage Language Preprocessing Only
 
-Install `spacy` and a selected English model when content volume justifies NLP. After initial model acquisition, run locally/in controlled builds. Pin model licence, compatible release, and hash separately. The library's MIT licence does not make every model/training corpus freely distributable.[55]
+Use the [corpus annotation workflow](content/corpus/nlp-tools/README.md) for the pinned spaCy library, English model, calls and licence evidence. The [annotation script](scripts/annotate-corpus.py) runs in a private editorial environment. It normalizes text to NFC, hashes it and records sentence and token positions in UTF-16 code units. Recompute ranges when the displayed text changes. Preserve separate library, model and training-source notices. [55]
 
-```python
-import unicodedata
-import spacy
-
-nlp = spacy.load("en_core_web_sm", exclude=["ner"])
-text = unicodedata.normalize("NFC", raw_text)
-doc = nlp(text)
-
-def utf16_offset(s: str, codepoint_offset: int) -> int:
-    # JavaScript indexes UTF-16 code units; Python offsets cannot be used directly.
-    return len(s[:codepoint_offset].encode("utf-16-le")) // 2
-
-sentences = [{
-    "text": sent.text,
-    "start": utf16_offset(text, sent.start_char),
-    "end": utf16_offset(text, sent.end_char),
-} for sent in doc.sents]
-lemmas = [{"text": token.text, "lemma": token.lemma_, "pos": token.pos_}
-          for token in doc if not token.is_space]
-```
-
-This assists editors; authors review sentence boundaries, lemmas, connectives, and evidence references. Features do not directly classify a passage as C1, nor does POS substitution alone generate valid distractors. Normalise before calculating evidence ranges/hashes and display the same final text. Test curly quotes, dashes, combining characters, and non-BMP characters to prevent misaligned highlighting.
-
-Manually annotate a few initial examples if easier. Do not add Python solely for uniform automation. Browsers do not download spaCy/models.
+Editors review sentence boundaries, lemmas, connectives and evidence references. Test curly quotes, dashes, combining marks and non-BMP characters. Use manual annotation for small scopes where appropriate. POS alone cannot validate distractors or classify a passage as C1. Keep Python and its models out of browser downloads.
 
 ### 21.9 Readability and DOMPurify: Separate Extraction from Safe Display
 
-**Readability.** `@mozilla/readability` extracts main text from lawfully obtained HTML.[56] On the build computer, use a restricted DOM parser without script execution, external resources, or arbitrary requests. Keep original HTML/licence evidence in the editorial environment.
+Use `@mozilla/readability` where editorial extraction of lawfully acquired HTML needs it. Keep the original HTML and licence evidence. Run a bounded local DOM parser with scripts, resource loads and arbitrary requests disabled. Compare the extracted text with the original for missing tables, notes, sidebars and qualifications. If extraction fails or omits essential context, review it manually. Cite the final reviewed text in answers. This workflow grants no copyright clearance and exposes no remote fetching interface. [56]
 
-```ts
-// Local content-production script; jsdom is also a development dependency requiring licence review.
-const dom = new JSDOM(licensedHtml, { url: approvedSourceUrl });
-const article = new Readability(dom.window.document, {
-  maxElemsToParse: 20000
-}).parse();
-if (!article?.textContent) throw new Error('Manual extraction required');
-const textForEditorialReview = article.textContent;
-```
-
-Readability does not provide copyright clearance or completeness review. It may remove tables, notes, sidebars, or important qualifications, and may not suit very short A1 notices. Compare output with the original. Official answers cite the final reviewed text, not automatically removed sections. Do not wrap it as a Worker arbitrary-URL scraping proxy.
-
-**DOMPurify.** React plain text uses escaped text nodes directly. Only when limited rich HTML is genuinely needed use `dompurify` with a strict allowlist, for example `p/em/strong/ul/ol/li/br`, excluding arbitrary attributes, iframes, scripts, forms, and remote images.[57]
-
-```ts
-const safeHtml = DOMPurify.sanitize(untrustedHtml, {
-  ALLOWED_TAGS: ['p', 'em', 'strong', 'ul', 'ol', 'li', 'br'],
-  ALLOWED_ATTR: []
-});
-```
-
-Do not append untrusted attributes by string concatenation after sanitising. Workers lack browser DOM; do not add a DOM emulator for simple text. Use shared server validation for structured plain text. Import, dictionary, AI feedback, and jsPsych HTML each need their own boundary checks; one sanitised entry point does not protect all routes.
+React escapes structured plain text. If a feature requires rich HTML, use `dompurify` with an explicit element allowlist such as `p/em/strong/ul/ol/li/br` and no arbitrary attributes, forms, frames, scripts or remote images. Preserve the sanitized result without concatenating untrusted attributes. Check imports, dictionary content, AI feedback and jsPsych independently. Keep structured text validation in the shared schema without adding a DOM emulator to the Worker. [57]
 
 ### 21.10 Octokit: Restricted GitHub Access, Not a General Repository Proxy
 
@@ -1970,23 +1905,7 @@ Integration sequence:
 9. Retain dedicated OAuth KV; D1 stores business revocation/temporary snapshots. No new long-term learning database or Durable Object added merely for an example.
 10. Test initialization, listing, authorisation, and refusal with a real Inspector/protocol client, then available ChatGPT/Claude clients. Account-permission gaps remain explicitly untested.
 
-The following illustrates schema/capability scope only. The read function must implement complete permission checks:
-
-```ts
-server.registerTool('read_shared_context', {
-  description: 'Read a learning context explicitly shared by this user.',
-  inputSchema: z.object({ id: z.string().min(1).max(80) }).strict(),
-  annotations: { readOnlyHint: true, destructiveHint: false }
-}, async ({ id }, ctx) => {
-  // authInfo is the verified request identity passed to handler.fetch.
-  const auth = ctx.http?.authInfo;
-  if (!auth) throw new Error('Authenticated request required');
-  const share = await readAuthorizedShare(auth, id);
-  return { content: [{ type: 'text', text: share.text }] };
-});
-```
-
-`readOnlyHint` describes capability, not permissions. `readAuthorizedShare` is a project function to implement/test, not replace with a direct ID lookup. Test full SDK/Provider lifecycle, responses, resource validation, and cancellation in the same Worker. Copying this snippet does not complete MCP.
+The [Worker handler](worker/mcp.ts) registers `read_shared_context` with the shared ID schema. The handler authorizes the current request, reads the snapshot for that account, client and connection, and rechecks authorization before returning it. The [sharing layer](worker/sharing.ts) enforces snapshot scope and expiry. Retain SDK/Provider lifecycle, response, resource-validation and cancellation tests. `readOnlyHint` is descriptive metadata.
 
 ### 21.12 Zod and fast-check: Testable Security and Mathematical Constraints
 

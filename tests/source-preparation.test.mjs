@@ -175,8 +175,12 @@ test('regenerating a smaller quote catalogue removes only obsolete numbered chun
 
   const unrelated = join(chunkRoot, 'notes.json');
   await writeFile(unrelated, 'Unrelated file');
+  const previousIndex = await readFile(join(content, 'daily-quote-index.json'));
+  await setCount(65);
   assert.match(run().stderr, /Unexpected quote chunk file: notes.json/);
   assert.equal(await readFile(unrelated, 'utf8'), 'Unrelated file');
+  assert.deepEqual(await readFile(join(content, 'daily-quote-index.json')), previousIndex);
+  assert.deepEqual((await readdir(chunkRoot)).sort(), ['000.json', 'notes.json']);
 });
 
 test('base packaging requires the expansion manifest before touching existing outputs', async t => {

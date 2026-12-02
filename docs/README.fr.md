@@ -60,14 +60,14 @@ Lingfern associe des exercices de lecture et de compréhension orale en anglais 
 
 ## Entraînement et test
 
-Réglez séparément niveau cible, sujets, supports et types de questions pour la lecture et l’écoute, ou gardez **Automatique**. Les choix sont enregistrés par profil. Selon le support : QCM, textes à trous, sélection de preuves, associations, tableaux, remise en ordre et réponses ouvertes.
+Dans Aujourd’hui, choisissez séparément les sujets, les supports et les types de questions pour la lecture et l’écoute, ou gardez **Automatique**. Pour ajuster chaque niveau de départ, ouvrez Paramètres → [Modifier les points de départ et les centres d’intérêt](https://lingfern.com/start). Les choix sont enregistrés par profil. Selon le support : QCM, textes à trous, sélection de preuves, associations, tableaux, remise en ordre et réponses ouvertes.
 
 | Mode | Fonctionnement |
 |---|---|
 | Entraînement | Exemples, trois indices (objectif, piste, langue), dictionnaire et autoévaluation lorsqu’ils sont disponibles. |
 | Test | Le même exercice, sans assistance ni IA ; retour après la fin. Réécoute et déplacement dans l’audio restent possibles. |
 
-Les questions objectives reçoivent une correction et une explication. Les réponses ouvertes ne sont pas notées automatiquement ; **Passer / Reprendre la réponse** conserve le brouillon sans attribuer de réussite.
+Les questions objectives reçoivent une correction et une explication. Les réponses ouvertes ne sont pas notées automatiquement ; **Passer cette question / Reprendre la réponse** conserve le brouillon sans attribuer de réussite.
 
 <a id="readme-workspace"></a>
 
@@ -82,7 +82,7 @@ Les questions objectives reçoivent une correction et une explication. Les répo
 
 ## Historique et progression
 
-Dans Aujourd’hui, ouvrez l’historique pour revoir les séances et réponses ou reprendre une séance. Vous pouvez supprimer une séance ou un résultat synchronisé autonome après confirmation. Supprimer une séance combinée efface ses deux parties liées. Confirmez l’heure de fin si l’option de correction apparaît.
+Dans Aujourd’hui, ouvrez l’[Historique](https://lingfern.com/progress) pour revoir les séances et réponses ou reprendre une séance. Vous pouvez supprimer une séance ou un résultat synchronisé autonome après confirmation. Supprimer une séance combinée efface ses deux parties liées. Confirmez l’heure de fin si l’option de correction apparaît.
 
 La fougère représente l’activité sauvegardée, pas un niveau certifié. Les citations quotidiennes indiquent leur source ; un texte long peut être déplié et une autre citation choisie.
 
@@ -133,7 +133,7 @@ Si le navigateur le permet, utilisez son option d’installation ou d’ajout à
 
 Changez de profil dans **Paramètres → Sauvegarde**. Exportez un ZIP nommé `lingfern-YYYY-MM-DD` ou avec votre propre nom : ce nom est aussi enregistré à l’intérieur pour le profil restauré. Renommer le fichier ZIP ne modifie pas ce nom interne.
 
-Vérifiez nom et nombre d’enregistrements avant l’import dans un profil distinct. La suppression d’un profil local demande confirmation ; les autres profils et les copies du dépôt distant sont conservés.
+Vérifiez le nom et le nombre d’enregistrements avant l’import. Une fois l’import confirmé, le nouveau profil devient actif. La suppression d’un profil local demande confirmation. Les autres profils et les copies du dépôt distant sont conservés. Si vous supprimez le dernier profil, un nouveau profil local est créé.
 
 Les sauvegardes contiennent sessions, réponses, brouillons de réponses, favoris, historique, retours et préférences. Elles sont **non chiffrées**, sans les packs ni l’audio installés : gardez-les privées et réinstallez les ressources séparément.
 
@@ -162,7 +162,7 @@ La carte indique synchronisation en cours, terminée, en attente hors ligne ou �
 
 Quatorze langues d’interface ; thème clair/sombre/système ; navigation texte, icônes ou mixte distincte sur ordinateur et mobile ; dictionnaire externe par défaut ; points de départ et intérêts modifiables ; clavier, tactile et préférence de réduction des animations.
 
-Changez de couleurs dans **Paramètres** → **Palette**. **33 palettes** sont proposées : **Par défaut** et 32 alternatives, dont **Fougère**, toutes en clair et sombre. Le mode système/clair/sombre est enregistré séparément. Choisissez Par défaut pour rétablir la palette initiale. Les couleurs suivent vos préférences sur le site, l’introduction et les pages installées hors ligne ; le logo et la fougère d’Aujourd’hui gardent leurs couleurs d’origine.
+Changez de couleurs dans **Paramètres** → **Palette**. **33 palettes** sont proposées : **Par défaut** et 32 alternatives, dont **Fougère**, toutes en clair et sombre. Le mode système/clair/sombre est enregistré séparément. Les couleurs suivent vos préférences sur le site, l’introduction et les pages installées hors ligne ; le logo et la fougère d’Aujourd’hui gardent leurs couleurs d’origine.
 
 Les supports anglais restent en anglais. Les consignes A1–A2 révisées ont une aide traduite ; les consignes B1–C2 et About restent en anglais.
 

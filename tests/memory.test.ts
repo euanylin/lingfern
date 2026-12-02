@@ -1,9 +1,9 @@
 import { beforeEach, afterEach, expect, it, vi } from 'vitest';
-import { db, memories } from '../src/data/db';
+import { db, maxBookmarkIdLength, memories } from '../src/data/db';
 import { removeSense, saveSense, savedSenseIds, projectMemories } from '../src/data/memory';
 import { compareSyncEvents, validateSyncBatch, type SyncEvent } from '../src/shared/sync';
 import * as dictionary from '../src/shared/dictionary';
-import { receiveSyncBatch, appendSyncEvent, readSyncEvents } from '../src/data/sync';
+import { receiveSyncBatch, appendSyncEvent, readSyncEvents, syncReference } from '../src/data/sync';
 import { exportBackup, importBackup, inspectBackup } from '../src/data/backup';
 
 beforeEach(async () => { await Promise.all(db.tables.map(table => table.clear())); });
@@ -27,6 +27,29 @@ it('reads stars for the current search from legacy rows and synced changes witho
   expect(lookup).not.toHaveBeenCalled();
 });
 
+it('restores long local IDs and applies remote bookmark removals to their original rows', async () => {
+  const { unzipSync, zipSync } = await import('fflate');
+  const id = 'imported-sense-'.repeat(17);
+  await saveSense('p', id, 'word', 'meaning');
+  const [event] = await readSyncEvents('p');
+  if (event.type !== 'saved_item') throw new Error('Expected bookmark');
+  expect(event.payload.memoryId).toMatch(/^sha256:/);
+  expect((await projectMemories('p')).problems).toEqual([]);
+  const zip = await exportBackup('p'), files = unzipSync(zip);
+  const manifest = JSON.parse(new TextDecoder().decode(files['manifest.json']));
+  expect(manifest.version).toBe(10);
+  const restored = await importBackup(await inspectBackup(zip));
+  expect((await projectMemories(restored)).items.map(item => item.memoryId)).toEqual([id]);
+  files['manifest.json'] = new TextEncoder().encode(JSON.stringify({ ...manifest, version: 6 }));
+  expect((await inspectBackup(zipSync(files))).records.memories[0].memoryId).toBe(id);
+  const removal = savedEvent(false, 2, 'other');
+  removal.payload.memoryId = event.payload.memoryId;
+  await receive([removal], 'remove-long');
+  expect(await savedSenseIds('p', [id])).toEqual([]);
+  expect((await projectMemories('p')).items).toEqual([]);
+  expect(await memories.get(['p', id])).toBeUndefined();
+});
+
 it('saves each meaning once and records only bookmark changes', async () => {
   await saveSense('p', 'sense-1', 'take off', 'to leave the ground');
   const item = await memories.get(['p', 'sense-1']);
@@ -35,6 +58,28 @@ it('saves each meaning once and records only bookmark changes', async () => {
   expect(await readSyncEvents('p')).toHaveLength(1);
   expect(Object.keys(item!).sort()).toEqual(['definition', 'memoryId', 'profileId', 'savedAt', 'term']);
   expect(db.tables.map(table => table.name)).not.toContain('memoryReviews');
+});
+
+it('applies the same local ID limit when saving and exporting bookmarks', async () => {
+  const id = 'x'.repeat(maxBookmarkIdLength);
+  await saveSense('p', id, 'word', 'meaning');
+  expect((await inspectBackup(await exportBackup('p'))).records.memories[0].memoryId).toBe(id);
+  const tooLong = id + 'x';
+  await expect(saveSense('p', tooLong, 'word', 'meaning')).rejects.toThrow('MEMORY_INVALID');
+  await memories.add({ profileId: 'p', memoryId: tooLong, term: 'word', definition: 'meaning', savedAt: new Date().toISOString() });
+  await expect(exportBackup('p')).rejects.toThrow('BACKUP_SIZE');
+  expect(await memories.count()).toBe(2);
+});
+
+it('removes a received bookmark by its full dictionary ID before a local definition exists', async () => {
+  const id = 'imported-sense-'.repeat(17);
+  const event = savedEvent(true);
+  event.payload.memoryId = await syncReference(id);
+  await receive([event], 'remote-save');
+  expect(await savedSenseIds('p', [id])).toEqual([id]);
+  await removeSense('p', id);
+  expect(await savedSenseIds('p', [id])).toEqual([]);
+  expect(await memories.count()).toBe(0);
 });
 
 it('removes one meaning without touching another meaning or profile', async () => {

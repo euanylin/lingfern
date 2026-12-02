@@ -1,10 +1,8 @@
 # Local corpus language annotation
 
-[Lingfern](https://lingfern.com)
+The [source-preparation workflow](../../../Product_Plan.md#218-spacy-editorial-stage-language-preprocessing-only) uses spaCy 3.8.16 and `en_core_web_sm` 3.8.0 in a private Python 3.12 environment. The annotation script disables NER. Editors check sentence boundaries, POS and dependency predictions. The website and its build do not load the model or infer comprehension scores from it.
 
-The source-preparation pipeline described in Product Plan section 21.8 uses spaCy 3.8.16 and `en_core_web_sm` 3.8.0 in a private editorial Python 3.12 environment. Neither Python nor the model is required by the website, production build or deployment. The annotation script loads the official trained pipeline with NER disabled. Its sentence/POS/dependency predictions require editorial checking; no CEFR or automatic comprehension score is inferred.
-
-Retained original library/model/source notices are alongside this file. Model source: https://github.com/explosion/spacy-models/releases/tag/en_core_web_sm-3.8.0 ; compatibility metadata: https://raw.githubusercontent.com/explosion/spacy-models/master/meta/en_core_web_sm-3.8.0.json . Model 3.8.0 declares `spacy>=3.8.0,<3.9.0`. Preserve model and training-source notices separately from library rights.
+The [model release](https://github.com/explosion/spacy-models/releases/tag/en_core_web_sm-3.8.0) declares `spacy>=3.8.0,<3.9.0` in its [compatibility metadata](https://raw.githubusercontent.com/explosion/spacy-models/master/meta/en_core_web_sm-3.8.0.json). Preserve the separate library, model and training-source notices alongside this file.
 
 Reproduce with an isolated environment and the pinned spaCy version plus the official model wheel. The installed package list is private/corpus/spoken/nlp-environment.txt. Run from the project root.
 

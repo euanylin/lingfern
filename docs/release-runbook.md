@@ -30,11 +30,11 @@ Resource/account/domain changes, new incompatible migrations, secret rotation, p
 
 ## 1. Prepare the exact source
 
-1. Inspect the live checkout, current remote head/protection and Cloudflare state. Preserve uncommitted work and all Git history; do not use reset, clean or force-push. A predominantly untracked workspace is not disposable.
+1. Inspect the checkout, current remote head, branch protection and Cloudflare state. Preserve uncommitted work and Git history. Do not use reset, clean or force-push. Follow the [project backup procedure](project-backups.md) before edits and before delivery unless the maintainer explicitly excludes backups.
 2. Finish the applicable [local checks](../AGENT_WORKFLOW.md#routine-update-budget) on stable source.
 3. Review the current export boundary in `scripts/release-files.mjs`. `npm run release:files -- --check` checks allowed source without making a copy. If publication needs an export, pass a new absolute destination. Do not use an old frozen allowlist as today's source inventory.
 4. Record source hashes, Node/lockfile versions, configuration and migration hashes, resource catalogue, build flags and every released file's size/SHA. Exclude private originals/evidence, credentials, real profiles, browser data, backups, dependencies and diagnostic output. Keep third-party notices and precise source holds; unchanged sources do not need a blanket new rights audit.
-5. For a website release, build once, check public output and run `npm run deploy:check`. The dry run establishes bundling readiness only. Follow the [project backup procedure](project-backups.md) before edits and delivery.
+5. For a website release, build once, check public output and run `npm run deploy:check`. The dry run checks bundling. Staging and production acceptance follow below.
 
 ## 2. Preserve production configuration
 

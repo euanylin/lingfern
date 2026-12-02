@@ -32,9 +32,7 @@ Check eligible teaching and scoring, distinct original roots for the same operat
 
 ## FLEURS English public-input scope, 2026-10-11
 
-The October 11 acquisition retrieved and verified all six original files and their audio-member, TSV and ASR bindings (local evidence: `docs/history/2026-10-11-listening-diverse-expansion.md`). [The allowlist](fleurs-listening-allowlist.json) fixes `google/fleurs`, `en_us`, revision `d7c758a6dceecd54a98cac43404d3d576e721f07` and every file's byte size and SHA-256. The dataset licence is CC BY 4.0. Underlying article text requires its own rights evidence. [Pinned source card](https://huggingface.co/datasets/google/fleurs/blob/d7c758a6dceecd54a98cac43404d3d576e721f07/README.md)
-
-Every input uses the fixed base `https://huggingface.co/datasets/google/fleurs/resolve/d7c758a6dceecd54a98cac43404d3d576e721f07/` and one of these six paths. Exact file sizes and SHA-256 remain in the allowlist and must match the downloaded bytes before processing.
+The October 11 acquisition verified six original files and their audio-member, TSV and ASR bindings. The local receipt is `docs/history/2026-10-11-listening-diverse-expansion.md`. The [allowlist](fleurs-listening-allowlist.json) pins the `google/fleurs` English configuration, six download URLs at revision `d7c758a6dceecd54a98cac43404d3d576e721f07`, byte sizes and SHA-256 hashes. Verify each file before processing. The dataset carries CC BY 4.0, and each underlying article requires separate rights evidence. [Pinned source card](https://huggingface.co/datasets/google/fleurs/blob/d7c758a6dceecd54a98cac43404d3d576e721f07/README.md)
 
 | Split | Audio path | Metadata path | Metadata candidate rows |
 |---|---|---|---:|

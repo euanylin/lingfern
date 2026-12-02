@@ -1,7 +1,7 @@
 import Dexie from 'dexie';
 import { incrementSyncCounter, maxSyncCounter, type SyncCounter } from '../shared/syncCounter';
 import { db } from './db';
-import { assertSyncObservation, canonicalJson, hasExtendedSyncCounter, hasTreeLookup, syncAcknowledgementSchema, syncDownloadScopeSchema, syncKnownFilesSchema, syncChangesSchema, compareSyncEvents, mergeSyncEvents, syncEventSchema, validateSyncBatch, syncByteLimit, type SyncBatch, type SyncEvent, type SyncDownloadScope } from '../shared/sync';
+import { assertSyncObservation, canonicalJson, hasExtendedSyncCounter, hasTreeLookup, syncAcknowledgementSchema, syncDownloadScopeSchema, syncKnownFilesSchema, syncChangesSchema, compareSyncEvents, mergeSyncEvents, syncEventSchema, validateSyncBatch, syncByteLimit, syncReferenceLimit, type SyncBatch, type SyncEvent, type SyncDownloadScope } from '../shared/sync';
 import { profileIdSchema } from '../shared/repository';
 
 export type StoredEvent = SyncEvent & { profileId: string; batchId?: string };
@@ -9,16 +9,18 @@ export type StoredBatch = { profileId: string; deviceId: string; batchId: string
 export type Clock = { profileId: string; deviceId: string; counter: SyncCounter; logicalProfileId?: string; localRevision?: number; deleted?: true };
 export type NewEvent = SyncEvent extends infer Event ? Event extends Exclude<SyncEvent, { type: 'installation' }> ? Pick<Event, 'type' | 'payload'> : never : never;
 
-// Shorten overlong imported IDs for the wire format.
+export async function syncReference(reference: string) {
+  if (reference.length <= syncReferenceLimit) return reference;
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(reference));
+  return `sha256:${Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('')}`;
+}
+
 export async function boundedReferences(value: NewEvent): Promise<NewEvent> {
   if (value.type === 'preferences' || value.type === 'setting') return value;
   const payload = { ...value.payload } as Record<string, unknown>;
   for (const key of ['recordId', 'questionId', 'rootId', 'goalId', 'materialId', 'variantGroup', 'memoryId', 'targetId']) {
     const reference = payload[key];
-    if (typeof reference === 'string' && reference.length > 160) {
-      const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(reference));
-      payload[key] = `sha256:${Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('')}`;
-    }
+    if (typeof reference === 'string' && reference.length > syncReferenceLimit) payload[key] = await syncReference(reference);
   }
   return { ...value, payload } as NewEvent;
 }

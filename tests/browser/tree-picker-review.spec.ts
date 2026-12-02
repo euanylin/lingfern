@@ -20,6 +20,71 @@ test('tree export format keys navigate from the suffix in both open and closed s
   await expect(suffix).toBeFocused();
 });
 
+test('End keeps the focused export format inside a short dialog after expansion', async ({ page }) => {
+  await page.setViewportSize({ width: 600, height: 275 });
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.goto('/library/trees');
+  await page.getByRole('button', { name: '导出', exact: true }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.locator('[aria-haspopup="listbox"]').press('End');
+  const pdf = dialog.getByRole('option', { name: 'PDF' });
+  await expect(pdf).toBeFocused();
+  await dialog.evaluate(element => Promise.allSettled(element.getAnimations({ subtree: true }).map(animation => animation.finished)));
+  await expect.poll(() => pdf.evaluate(option => {
+    const bounds = option.closest('dialog')!.getBoundingClientRect();
+    const rect = option.getBoundingClientRect();
+    return rect.top >= bounds.top && rect.bottom <= bounds.bottom;
+  })).toBe(true);
+  await expect(pdf).toBeFocused();
+});
+
+test('tree export formats expand and collapse continuously through a reversal', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/library/trees');
+  await page.getByRole('button', { name: '导出', exact: true }).click();
+  const suffix = page.getByRole('dialog').locator('[aria-haspopup="listbox"]');
+  const toggle = (fractions: number[] = []) => suffix.evaluate(async (element, fractions) => {
+    const button = element as HTMLButtonElement;
+    const save = button.form!.querySelector<HTMLButtonElement>('[type="submit"]')!;
+    const gap = () => save.getBoundingClientRect().top - button.getBoundingClientRect().bottom;
+    const before = gap();
+    button.click();
+    await Promise.resolve();
+    const start = gap();
+    const animations = button.form!.getAnimations({ subtree: true });
+    const samples = fractions.map(fraction => {
+      for (const animation of animations) {
+        if (fraction === 1) animation.finish();
+        else {
+          animation.pause();
+          animation.currentTime = Number(animation.effect!.getComputedTiming().duration) * fraction;
+        }
+      }
+      return gap();
+    });
+    return { before, start, samples };
+  }, fractions);
+
+  const reducedOpen = await toggle([1]), reducedClose = await toggle([1]);
+  const closed = reducedOpen.before, open = reducedOpen.samples[0];
+  expect(open).toBeGreaterThan(closed + 1);
+  expect(reducedOpen.start).toBeCloseTo(open, 0);
+  expect(reducedClose.start).toBeCloseTo(closed, 0);
+
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  for (const opening of [true, false]) {
+    const { samples: [early, middle] } = await toggle([.15, .45]);
+    expect(early).toBeGreaterThan(closed + 1);
+    expect(early).toBeLessThan(open - 1);
+    if (opening) expect(middle).toBeGreaterThan(early);
+    else expect(middle).toBeLessThan(early);
+    const reversed = await toggle([1]);
+    expect(reversed.start).toBeCloseTo(middle, 0);
+    expect(reversed.samples[0]).toBeCloseTo(opening ? closed : open, 0);
+    if (opening) await toggle([1]);
+  }
+});
+
 test('tree naming returns invalid filenames to the field in both dialogs', async ({ page }) => {
   await page.setViewportSize({ width: 600, height: 275 });
   await page.emulateMedia({ reducedMotion: 'reduce' });

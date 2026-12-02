@@ -4,8 +4,7 @@ type CheckProgress = 'delayed' | 'preparing';
 
 const discoveryDeadline = 60_000, installationDeadline = 120_000, slowResponse = 15_000;
 
-// Native registration and update promises cannot be cancelled. Stop our observers and
-// guard every subsequent action even when a browser promise resolves after the deadline.
+// Ignore late results from uncancellable browser operations.
 async function withDeadline<T>(signal: AbortSignal, duration: number,
   run: (signal: AbortSignal, extend: (ms: number) => void) => Promise<T>,
 ): Promise<T> {
@@ -26,7 +25,6 @@ async function withDeadline<T>(signal: AbortSignal, duration: number,
   finally { clearTimeout(timer); signal.removeEventListener('abort', cancel); operation.abort(); }
 }
 
-// Follow the registration as workers move between installing, waiting and active.
 function observeRegistration(registration: ServiceWorkerRegistration, changed: () => void) {
   let worker: ServiceWorker | null = null;
   const observe = () => {

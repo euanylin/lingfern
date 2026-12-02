@@ -22,6 +22,8 @@ it('counts saved answers once and ignores position, deleted sessions, foreign pr
 it('combines real peer question totals without confusing the same question IDs across sessions', () => {
   const peer = { ...session, id: 'card-listening', lesson: { ...lesson, skill: 'listening' as const } };
   expect(practiceCardProgress([session, peer], [attempt, { ...attempt, id: 'peer-answer', sessionId: peer.id }])).toMatchObject({ answered: 2, total: 2 * questions(lesson).length });
+  const unopened = { ...peer, startedAt: '2026-10-20T00:00:00.000Z' };
+  expect(practiceCardProgress([session, unopened], [attempt]).lastActivityAt).toBe(attempt.submittedAt);
 });
 
 it('counts a gap draft only when the entry meets the submission rules, regardless of correctness', () => {

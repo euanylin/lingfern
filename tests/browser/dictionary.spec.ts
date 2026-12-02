@@ -85,6 +85,26 @@ test('local suggestions rank exact entries first and support keyboard and touch-
   await expect(page.locator('footer .footer-wordmark')).toHaveCount(0);
 });
 
+test('refining a prefix keeps matching suggestions visible and preserves the selected word on refresh', async ({ page }) => {
+  await page.goto('/library/dictionary');
+  const input = page.locator('#dictionary-query');
+  const list = page.getByRole('listbox');
+  await input.fill('appl');
+  await expect(list.getByRole('option', { name: 'apple', exact: true })).toBeVisible();
+  await expect(list).toHaveCSS('opacity', '1');
+  await page.clock.install();
+  await page.clock.pauseAt(new Date(await page.evaluate(() => Date.now()) + 1000));
+  await input.press('End');
+  await input.press('e');
+  await expect(list.getByRole('option').first()).toHaveText('apple');
+  await expect(list).toHaveCSS('opacity', '1');
+  await input.press('ArrowDown');
+  await page.clock.runFor(200);
+  await expect(list.locator('[aria-selected=true]')).toHaveText('apple');
+  await input.press('Enter');
+  await expect(page.locator('.dictionary-results h3')).toHaveText('apple');
+});
+
 test('English completion prefixes precede their endings in an Arabic dictionary', async ({ page }) => {
   await page.goto('/settings');
   const language = page.locator('.settings-language .setting-trigger');
@@ -398,7 +418,18 @@ test('selected-word popup fits a narrow dark learning view and closes with Escap
   await page.emulateMedia({ colorScheme: 'dark' });
   await page.goto('/today');
   await page.locator('.primary-task.reading-task').getByRole('button', { name: '开始', exact: true }).click(); await confirmTask(page);
+  const firstPosition = page.evaluate(() => new Promise<number[]>(resolve => {
+    const observer = new MutationObserver(() => {
+      const rect = document.querySelector('.selection-dictionary-menu')?.getBoundingClientRect();
+      if (rect) { observer.disconnect(); resolve([rect.x, rect.y]); }
+    });
+    observer.observe(document.body, { childList: true, subtree: true });
+  }));
   await selectPassageWord(page, 'library');
+  const toolbar = page.locator('.selection-dictionary-menu');
+  await expect(toolbar).toHaveCSS('opacity', '1');
+  const position = (await toolbar.boundingBox())!;
+  expect(await firstPosition).toEqual([position.x, position.y]);
   expect(await page.locator('.passage').first().evaluate(el => el.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true })))).toBe(true);
   await page.getByRole('button', { name: '查词', exact: true }).click();
   const popup = page.getByRole('dialog', { name: '查词: library' });

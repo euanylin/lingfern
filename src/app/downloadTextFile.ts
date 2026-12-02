@@ -1,11 +1,17 @@
 export function downloadTextFile(name: string, text: string, type: string) {
-  const url = URL.createObjectURL(new Blob([text], { type }));
+  downloadBlob(name, new Blob([text], { type }));
+}
+
+export function downloadBlob(name: string, blob: Blob) {
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
   try {
-    const link = document.createElement('a');
     link.href = url;
     link.download = name;
+    document.body.appendChild(link);
     link.click();
   } finally {
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 10_000);
   }
 }

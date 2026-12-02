@@ -1,5 +1,5 @@
-import { createHash } from 'node:crypto';
-import { readFile } from 'node:fs/promises';
+import { createHash, randomUUID } from 'node:crypto';
+import fs, { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { readFileSync } from 'node:fs';
 import { zipPackage } from './package-zip.mjs';
@@ -11,6 +11,20 @@ const excerpts = entry => entry.record[entry.skill === 'reading' ? 'passages' : 
 export function coverageKeys(entries) {
   return entries.flatMap(entry => excerpts(entry).map(excerpt => `${entry.skill}\0${entry.record.rootId}\0${entry.record.sourceHash}\0${excerpt.id}\0${sha(JSON.stringify(excerpt))}`)).sort();
 }
+const topicId = /^(reading|listening)-[a-z-]+-[a-f0-9]{12}$/;
+const optionalFile = path => readFile(path).catch(error => { if (error.code !== 'ENOENT') throw error; });
+
+export async function writeAtomic(path, bytes, createOnly = false) {
+  const temp = path + '.' + randomUUID() + '.tmp';
+  try {
+    await fs.writeFile(temp, bytes, { flag: 'wx' });
+    if (createOnly) await fs.link(temp, path);
+    else await fs.rename(temp, path);
+  } finally {
+    await fs.rm(temp, { force: true });
+  }
+}
+
 // Only archives recorded by the previous base-pack run can be retired here.
 export async function obsoleteTopicFiles(publicRoot, obsolete, previousBasePacks) {
   const owned = new Map(previousBasePacks.map(pack => [pack.id, pack]));
@@ -18,17 +32,69 @@ export async function obsoleteTopicFiles(publicRoot, obsolete, previousBasePacks
   for (const entry of obsolete) {
     const previous = owned.get(entry.id);
     if (!previous || previous.path !== entry.path || previous.sha256 !== entry.sha256
-        || !/^(reading|listening)-[a-z-]+-[a-f0-9]{12}$/.test(entry.id) || entry.path !== '/source-packs/' + entry.id + '.zip') {
+        || !topicId.test(entry.id) || entry.path !== '/source-packs/' + entry.id + '.zip') {
       throw Error('OBSOLETE_TOPIC_OWNERSHIP: ' + entry.id);
     }
     const path = join(publicRoot, entry.path.slice(1));
-    // A retry can start after an earlier removal but before the catalogue was saved.
-    const bytes = await readFile(path).catch(error => { if (error.code !== 'ENOENT') throw error; });
+    const bytes = await optionalFile(path);
     if (bytes === undefined) continue;
     if (bytes.length !== entry.bytes || sha(bytes) !== entry.sha256) throw Error('OBSOLETE_TOPIC_INTEGRITY: ' + entry.id);
     files.push(path);
   }
   return files;
+}
+
+export async function publishTopicPacks(root, packs, generated, check = false) {
+  const publicRoot = join(root, 'public');
+  const cataloguePath = join(root, 'content/source-packs.json');
+  const retainedPath = join(root, 'content/corpus/retained-listening-packs.json');
+  const pendingPath = join(root, 'private/corpus/pending-topic-retirement.json');
+  const previous = await readFile(cataloguePath, 'utf8');
+  const pending = await optionalFile(pendingPath);
+  if (check && pending) throw Error('PENDING_TOPIC_RETIREMENT');
+  const current = new Map(packs.map(entry => [entry.path, entry]));
+  const obsolete = new Map();
+  for (const entry of [...(pending ? JSON.parse(pending) : []), ...JSON.parse(previous).packs]) {
+    const existing = current.get(entry.path) ?? obsolete.get(entry.path);
+    if (existing && (existing.sha256 !== entry.sha256 || existing.bytes !== entry.bytes)) throw Error('PUBLISHED_TOPIC_CHANGED: ' + entry.path);
+    if (!existing && topicId.test(entry.id)) obsolete.set(entry.path, entry);
+  }
+  const retired = [...obsolete.values()];
+  const obsoleteFiles = retired.length && !check
+    ? await obsoleteTopicFiles(publicRoot, retired, JSON.parse(await readFile(join(root, 'private/corpus/theme-pack-coverage.json'), 'utf8')).packs)
+    : [];
+  const expected = new Set([...packs.map(entry => join(publicRoot, entry.path)), ...obsoleteFiles]);
+  for (const name of await fs.readdir(join(publicRoot, 'source-packs'))) {
+    if (name.endsWith('.zip') && !expected.has(join(publicRoot, 'source-packs', name))) throw Error('UNLISTED_SOURCE_ASSET: ' + name);
+  }
+
+  const retainedText = await readFile(retainedPath, 'utf8');
+  const retained = JSON.parse(retainedText);
+  for (const entry of retired.filter(entry => entry.skill === 'listening')) {
+    const known = retained.records.find(record => record.id === entry.id);
+    if (known && known.sha256 !== entry.sha256) throw Error('RETAINED_SITE_PACK_CHANGED');
+    if (!known) retained.records.push({ id: entry.id, sha256: entry.sha256 });
+  }
+  const retainedBytes = JSON.stringify(retained, null, 2) + '\n';
+  const manifest = JSON.stringify({ version: 1, packs }, null, 2) + '\n';
+  for (const { entry, bytes } of generated) {
+    const file = join(publicRoot, entry.path);
+    const existing = await optionalFile(file);
+    if (existing?.equals(bytes)) continue;
+    if (existing || check) throw Error('SOURCE_ASSET: ' + entry.id);
+    await writeAtomic(file, bytes, true);
+  }
+  if (check) {
+    if (retainedText !== retainedBytes) throw Error('RETAINED_SITE_PACKS');
+    if (previous !== manifest) throw Error('SOURCE_CATALOGUE');
+    return;
+  }
+  if (retainedText !== retainedBytes) await writeAtomic(retainedPath, retainedBytes);
+  // Keep retirement evidence through the catalogue switch and every unlink.
+  if (retired.length) await writeAtomic(pendingPath, JSON.stringify(retired));
+  if (previous !== manifest) await writeAtomic(cataloguePath, manifest);
+  for (const file of obsoleteFiles) await fs.unlink(file);
+  if (retired.length || pending) await fs.unlink(pendingPath);
 }
 
 function filesFor(entries, terms) {

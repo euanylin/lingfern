@@ -9,6 +9,72 @@ async function heights(control: Locator) {
   });
 }
 
+test('a two-column usage entry keeps its position and size through a reversal', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/library/grammar');
+  const entry = page.locator('.grammar-results > details').nth(1);
+  await expect(entry).toBeVisible();
+  const boxes = await entry.evaluate(async element => {
+    const summary = element.querySelector('summary')!;
+    const box = () => {
+      const rect = element.getBoundingClientRect(), grid = element.parentElement!.getBoundingClientRect();
+      return [rect.left - grid.left, rect.top - grid.top, rect.width, rect.height];
+    };
+    const closed = box();
+    summary.click();
+    const start = box();
+    await new Promise(requestAnimationFrame);
+    const opening = element.getAnimations()[0];
+    opening.pause(); opening.currentTime = Number(opening.effect!.getComputedTiming().duration) * .45;
+    const middle = box();
+    summary.click();
+    const reversed = box();
+    await new Promise(requestAnimationFrame);
+    element.getAnimations()[0].finish();
+    const end = box();
+    await new Promise(requestAnimationFrame); await new Promise(requestAnimationFrame);
+    return { closed, start, middle, reversed, end, settled: box() };
+  });
+  expect(boxes.middle[2]).toBeGreaterThan(boxes.closed[2] + 1);
+  for (const [actual, expected] of [[boxes.start, boxes.closed], [boxes.reversed, boxes.middle], [boxes.end, boxes.closed], [boxes.settled, boxes.closed]]) {
+    actual.forEach((value, index) => expect(value).toBeCloseTo(expected[index], 0));
+  }
+});
+
+test('closing a large Library group keeps its visible rows painted while it shrinks', async ({ page }) => {
+  await page.goto('/library');
+  const toggle = page.locator('[aria-controls="offline-group-items-reading:literature"]');
+  await toggle.click();
+  const panel = page.locator('[id="offline-group-items-reading:literature"]');
+  await panel.evaluate(element => Promise.allSettled(element.getAnimations().map(animation => animation.finished)));
+  const blankHeights = await toggle.evaluate(async button => {
+    const panel = document.getElementById(button.getAttribute('aria-controls')!)!;
+    (button as HTMLButtonElement).click();
+    await Promise.resolve();
+    const animations = panel.getAnimations();
+    const duration = Math.max(...animations.map(a => Number(a.effect!.getComputedTiming().duration)));
+    return [.25, .5, .75, .9].map(fraction => {
+      for (const animation of animations) {
+        animation.pause();
+        animation.currentTime = Math.min(duration * fraction, Number(animation.effect!.getComputedTiming().duration));
+      }
+      return Number(getComputedStyle(panel).opacity) === 0 ? panel.getBoundingClientRect().height : 0;
+    });
+  });
+  expect(Math.max(...blankHeights)).toBeLessThan(1);
+});
+
+test('closing a foldout returns focus to its summary with reduced motion', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/settings/about');
+  const detail = page.locator('.about-credit-details').first(), summary = detail.locator('summary');
+  await summary.click();
+  await detail.getByRole('link').first().focus();
+  await summary.evaluate(element => (element as HTMLElement).click());
+  await expect(detail).toHaveJSProperty('open', false);
+  await expect(summary).toBeFocused();
+});
+
 for (const engine of ['chromium', 'webkit'] as const) test(`shared disclosures animate settings, About, grammar and Library in ${engine}`, async ({ browser }) => {
   const alternate = engine === 'webkit' ? await webkit.launch({ channel: '' }) : undefined;
   const context = await (alternate ?? browser).newContext({ viewport: { width: engine === 'webkit' ? 320 : 1440, height: 900 }, colorScheme: engine === 'webkit' ? 'dark' : 'light', locale: 'zh-CN', hasTouch: engine === 'webkit' });
