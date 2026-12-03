@@ -6,16 +6,17 @@ Updated December 3, 2026. For feature ownership and supported data formats, see 
 
 ## Production publication records
 
-The December 3 release uses application version 0.2.6. Its Cloudflare and GitHub receipts are `accepted.json` and `github-accepted.json` under `private/verification/release-20261203-same-version/`. Each receipt is written after its corresponding verification succeeds. The December 2 receipts are under `private/verification/release-20261202-same-version/`.
+The December 3 release uses application version 0.2.6. Ordinary traffic is 100% on the new Worker. The previous Worker remains attached at 0%. Receipts are `accepted.json` and `github-accepted.json` under `private/verification/release-20261203-same-version/`. The December 2 receipts are under `private/verification/release-20261202-same-version/`.
 
-| December 1, 2026 | Accepted value |
+| December 3, 2026 | Accepted value |
 |---|---|
 | Application and traffic | 0.2.6 at 100% |
-| Cloudflare Worker | `2e146b20-3c0e-40e4-9f55-bb336a3efefb` |
-| Deployment | `3dadc246-0838-43ec-871c-83300a2032ae` |
-| GitHub main | `fb264e1ff87730d4c0499c9ca39cb80097230093` |
+| Cloudflare Worker | `0ea75e40-21f2-474a-ba50-d3d844158018` |
+| Deployment | `4a7332b4-22c9-44ac-af7f-8b852c34c351` |
+| Previous Worker at 0% | `453967d7-1e41-4058-a598-459d1c4ee929` |
+| GitHub main | `17e41947a72b7721e4df84dfc27a292f876471fe` |
 
-The deployment receipt verified 1,378 built assets. The GitHub receipt matched 2,244 source files and recorded restored branch protection and zero Actions runs. Both receipts are in `private/verification/release-github-review-20261201/` as `accepted.json` and `github-accepted.json`. Earlier deployments and dated checks are in the [history index](docs/history/README.md#release-records).
+The live receipt matched 1,380 built assets. The GitHub receipt matched 2,248 source files, restored branch protection, and recorded zero Actions runs. The December 1 receipt verified 1,378 assets and 2,244 source files under `private/verification/release-github-review-20261201/`. Earlier deployments and dated checks are in the [history index](docs/history/README.md#release-records).
 
 ## December 2 local code audit
 
@@ -35,4 +36,4 @@ Refreshing the app restores page content, saved selections and scroll position. 
 
 ## Continuing work
 
-The same publication includes the documentation review and repairs to the [tree export picker](Issues.md#tree-export-format-picker), [other menus, foldouts and the reading sheet](Issues.md#menus-and-foldouts). See the [workflow](AGENT_WORKFLOW.md) for test selection and the [release runbook](docs/release-runbook.md#authorization-and-order) for future authorized publication.
+The published source includes the documentation review and repairs to the [tree export picker](Issues.md#tree-export-format-picker), [other menus, foldouts and the reading sheet](Issues.md#menus-and-foldouts). The handoff identifiers above were recorded after that commit. See the [workflow](AGENT_WORKFLOW.md) for test selection and the [release runbook](docs/release-runbook.md#authorization-and-order) for future authorized publication.
