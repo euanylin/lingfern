@@ -264,7 +264,7 @@ export function TreeDiagram({ locale, profileId, initialQuery = '', disabled = f
   const baseY = frame.height > 0 ? Math.max(0, (frame.height - contentHeight) / 2) : 0;
   const panShift = clampPan(panX, contentWidth, frame.width);
   const sideways = frame.width > 0 && contentWidth > frame.width + 0.5;
-  const percent = Math.round(scale * 100);
+  const zoomLabel = frame.measured ? `${Math.round(scale * 100)}%` : '';
   const limit = (value: number, minimum: number) => Math.min(4, Math.max(minimum, Number(value.toFixed(3))));
   const viewport = { scale, minScale, frame, baseX, baseY, panShift, contentWidth, width: layout.width, height: layout.height, sideways };
   const view = useRef(viewport);
@@ -497,6 +497,7 @@ export function TreeDiagram({ locale, profileId, initialQuery = '', disabled = f
     field.style.height = `${field.scrollHeight}px`;
   }, [source, frame.width]);
   useEffect(() => {
+    if (disabled) return;
     const query = initialQuery.trim();
     const revision = editRevision.current;
     let live = true;
@@ -535,7 +536,10 @@ export function TreeDiagram({ locale, profileId, initialQuery = '', disabled = f
     }).catch(() => { if (live && revision === editRevision.current) setProblem(historyCopy[localeRef.current].failed); })
       .finally(() => { if (live) setDraftReady(true); });
     return () => { live = false; };
-  }, [profileId, initialQuery, commitForm]);
+  }, [profileId, initialQuery, commitForm, disabled]);
+  useLayoutEffect(() => {
+    if (draftReady) delete document.documentElement.dataset.treeRestorePending;
+  }, [draftReady]);
 
   // Keep edits recoverable until IndexedDB commits.
   useLayoutEffect(() => {
@@ -1121,7 +1125,7 @@ export function TreeDiagram({ locale, profileId, initialQuery = '', disabled = f
     <div ref={frameRef} className="tree-frame" data-expanded={expanded ? '' : undefined} role={expanded ? 'dialog' : undefined} aria-modal={expanded || undefined} aria-label={expanded ? t.title : undefined} onKeyDown={expanded ? event => cycleModalFocus(event, event.currentTarget) : undefined}>
     <div className="tree-zoom" dir="ltr" role="group" aria-label={t.zoom.group}>
       <button type="button" aria-label={t.zoom.out} title={t.zoom.out} disabled={scale <= minScale} onClick={() => zoomAtCentre(1 / 1.25)}><ZoomIcon direction="out"/></button>
-      <button type="button" className="tree-zoom-level" aria-label={`${t.zoom.fit}: ${percent}%`} title={t.zoom.fit} onClick={fitToCard}>{percent}%</button>
+      <button type="button" className="tree-zoom-level" aria-label={zoomLabel ? `${t.zoom.fit}: ${zoomLabel}` : t.zoom.fit} title={t.zoom.fit} onClick={fitToCard}>{zoomLabel || '—'}</button>
       <button type="button" aria-label={t.zoom.in} title={t.zoom.in} disabled={scale >= 4} onClick={() => zoomAtCentre(1.25)}><ZoomIcon direction="in"/></button>
       <button ref={fullscreenButton} type="button" className="tree-zoom-fullscreen" aria-label={expanded ? t.zoom.exitFullscreen : t.zoom.fullscreen} title={expanded ? t.zoom.exitFullscreen : t.zoom.fullscreen} aria-pressed={expanded} onClick={() => setFullscreen(!expanded)}><FullscreenIcon exit={expanded}/></button>
     </div>

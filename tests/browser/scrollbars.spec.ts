@@ -5,6 +5,29 @@ import { selectPicker } from './picker';
 test.use({ launchOptions: { ignoreDefaultArgs: ['--hide-scrollbars'] } });
 const transparent = 'rgba(0, 0, 0, 0) rgba(0, 0, 0, 0)';
 
+test('reloading a long Library restores its scroll position and respects new input', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/library');
+  const downloads = page.locator('.offline-install');
+  await expect(downloads).toHaveAttribute('aria-busy', 'false');
+  await page.evaluate(() => scrollTo(0, 1200));
+  await expect.poll(() => page.evaluate(() => scrollY)).toBe(1200);
+  await page.reload();
+  await expect.poll(() => page.evaluate(() => scrollY)).toBe(1200);
+  const chunk = '**/src/app/OfflineInstall.tsx*';
+  let release!: () => void;
+  const pending = new Promise<void>(resolve => { release = resolve; });
+  await page.route(chunk, async route => { await pending; await route.continue(); });
+  try {
+    await Promise.all([page.waitForRequest(chunk), page.reload({ waitUntil: 'commit' })]);
+    await expect(page.locator('.library-references')).toBeVisible();
+    await page.keyboard.press('Home');
+    release();
+    await expect(downloads).toHaveAttribute('aria-busy', 'false');
+    expect(await page.evaluate(() => scrollY)).toBe(0);
+  } finally { release(); await page.unrouteAll({ behavior: 'wait' }); }
+});
+
 test.describe('touch scrollbar activity', () => {
   test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, colorScheme: 'dark' });
 

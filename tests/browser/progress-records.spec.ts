@@ -5,6 +5,29 @@ import { selectPicker } from './picker';
 
 const reading = JSON.parse(readFileSync('tests/fixtures/content/a1-reading.json', 'utf8')) as { id: string; title: Record<string, string>; goal: Record<string, string>; materials: { questions: { answer: number }[] }[] };
 
+test('refreshing History keeps its back link usable while saved sessions load', async ({ page }) => {
+  const { id } = await openSnapshot(page, 'a1-reading', true);
+  const saved = page.locator(`.history-entry-link[href="/learn/${id}"]`);
+  await page.goto('/progress');
+  await expect(saved).toBeVisible();
+  const chunk = '**/src/app/SessionHistory.tsx*';
+  let release!: () => void;
+  const pending = new Promise<void>(resolve => { release = resolve; });
+  await page.route(chunk, async route => { await pending; await route.continue(); });
+  try {
+    await Promise.all([page.waitForRequest(chunk), page.reload({ waitUntil: 'commit' })]);
+    const back = page.locator('#today-records .records-back');
+    await expect(page.getByRole('heading', { name: '记录', exact: true })).toBeVisible();
+    await expect(page.locator('.progress-empty')).toHaveCount(0);
+    await back.focus();
+    release();
+    await expect(saved).toBeVisible();
+    await expect(back).toBeFocused();
+    await back.press('Enter');
+    await expect(page.getByRole('heading', { name: '今日', exact: true })).toBeVisible();
+  } finally { release(); await page.unrouteAll({ behavior: 'wait' }); }
+});
+
 for (const width of [1440, 320]) test(`unsubmitted history explains its empty details and preserves drafts at ${width}px`, async ({ page }) => {
   await page.setViewportSize({ width, height: 900 });
   const { id, lesson } = await openSnapshot(page, 'a1-reading', true);

@@ -19,6 +19,24 @@ test.describe('starting choices with long labels', () => {
   });
 });
 
+test('reloading a long setup step preserves its reading position and heading focus', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 640 });
+  await page.goto('/start');
+  const next = page.locator('.first-run > .primary');
+  for (let step = 0; step < 3; step++) {
+    await expect(page.locator('.first-run h1')).toHaveText(languagePacks['zh-Hans'].firstRun_firstRunCopy.headings[step]);
+    await next.press('Enter');
+  }
+  const heading = page.locator('.first-run h1');
+  await expect(heading).toBeFocused();
+  await page.evaluate(() => scrollTo(0, 480));
+  await expect.poll(() => page.evaluate(() => scrollY)).toBe(480);
+  await page.reload();
+  await expect(heading).toHaveText(languagePacks['zh-Hans'].firstRun_firstRunCopy.headings[3]);
+  await expect(heading).toBeFocused();
+  await expect.poll(() => page.evaluate(() => scrollY)).toBe(480);
+});
+
 test('finishing setup by keyboard starts Today at the top, with focus in the page', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 620 });
   await page.goto('/start');

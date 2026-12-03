@@ -43,6 +43,6 @@ export const generatorInputs = [...new Set([
   'content/corpus/beginner-meaning-scopes.json', 'content/corpus/short-reading-scopes.json',
   'content/corpus/short-listening-overlaps.json', 'content/corpus/retained-listening-packs.json',
   'content/corpus/text-review-rules.json', 'content/corpus/topic-expansion-short-listening.json',
-  'content/corpus/topic-expansion-sources.json', 'content/corpus/runtime-audit.json',
+  'content/corpus/topic-expansion-sources.json', 'content/corpus/runtime-audit.json', 'content/corpus/source-topics.json',
   'content/daily-quote-exclusions.json', 'public/ipa/SOURCES.json',
 ])];

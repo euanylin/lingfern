@@ -11,6 +11,15 @@ import { serviceWorkerBuild } from './scripts/service-worker-build.ts';
 // Preserve full public provenance; load display credits only.
 const audioCredits = (path: string) => JSON.stringify(JSON.parse(readFileSync(path, 'utf8')).map((item: Record<string, unknown>) => Object.fromEntries(['ipa', 'source', 'author', 'license', 'licenseUrl', 'changes'].map(key => [key, item[key]]))));
 
+function sourceTopics() {
+  type Topic = { rootId: string; sourceHash: string; topic: string };
+  const audited: Topic[] = JSON.parse(readFileSync('content/corpus/runtime-audit.json', 'utf8')).topicCoverage.decisions;
+  const reviewed: Topic[] = JSON.parse(readFileSync('content/corpus/source-topics.json', 'utf8')).records;
+  const auditedRoots = new Set(audited.map(record => record.rootId));
+  return [...audited, ...reviewed.filter(record => !auditedRoots.has(record.rootId))]
+    .map(({ rootId, sourceHash, topic }) => ({ rootId, sourceHash, topic }));
+}
+
 function generatorHash() {
   const hash = createHash('sha256');
   for (const path of generatorInputs) hash.update(readFileSync(path));
@@ -25,7 +34,7 @@ export default defineConfig(({ mode }) => ({
   publicDir: mode === 'test-fixtures' ? `${fixtureRoot}/public` : 'public',
   optimizeDeps: { entries: ['index.html'] },
   define: {
-    __LINGFERN_SOURCE_TOPICS__: JSON.stringify(JSON.parse(readFileSync('content/corpus/runtime-audit.json', 'utf8')).topicCoverage.decisions.map(({ rootId, sourceHash, topic }: { rootId: string; sourceHash: string; topic: string }) => ({ rootId, sourceHash, topic }))),
+    __LINGFERN_SOURCE_TOPICS__: JSON.stringify(sourceTopics()),
     __LINGFERN_IPA_SOUND_SOURCES__: audioCredits('public/ipa/PHONEME_SOURCES.json'),
     __LINGFERN_RULE_HASHES__: JSON.stringify({ scoring: createHash('sha256').update(readFileSync('src/shared/content.ts')).update(readFileSync('src/shared/practiceQuantity.ts')).digest('hex'), generator: generatorHash() }) },
   plugins: [publicPrerender(), { name: 'page-metadata', transformIndexHtml: (html, context) => context.path === '/404.html' ? html : renderPageHtml(html, '/') }, { name: 'omit-finder-metadata', writeBundle(options) {

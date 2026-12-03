@@ -113,19 +113,28 @@ test('introduction SSR card geometry matches hydration before the main script is
   const page = await context.newPage();
   let releaseMain: () => void = () => undefined;
   const main = new Promise<void>(resolve => { releaseMain = resolve; });
-  await page.route('**/assets/index-*.js', async route => { await main; await route.continue(); });
+  await page.route('**/assets/*.js', async route => { await main; await route.continue(); });
   try {
     await page.goto('/introduction', { waitUntil: 'commit' });
     const card = page.locator('.welcome-card[data-current=true]');
     await expect(card).toBeVisible();
+    await expect(page.locator('#root')).toHaveAttribute('data-public-page', /introduction/);
     expect(await page.evaluate(() => CSS.supports('aspect-ratio', 'calc(100vw / 100dvh)'))).toBe(true);
     await expect(card).toHaveCSS('height', '578.25px');
     expect(await page.locator('.welcome').evaluate(element => (element as HTMLElement).style.getPropertyValue('--welcome-card-ratio'))).toBe('');
     const initial = await card.boundingBox();
+    const previewGeometry = () => page.locator('.welcome-card, .welcome-dots button[aria-current=true] span').evaluateAll(elements => elements.map(element => {
+      const { x, y, width, height } = element.getBoundingClientRect();
+      return [x, y, width, height].map(Math.round);
+    }));
+    const beforeHydration = await previewGeometry();
+    expect(beforeHydration[1][0]).toBeGreaterThan(beforeHydration[0][0]);
+    expect(beforeHydration[2][0]).toBeLessThan(beforeHydration[0][0]);
     await test.info().attach('introduction-ssr-before-main.png', { body: await page.screenshot(), contentType: 'image/png' });
     releaseMain();
     await expect.poll(() => page.locator('.welcome').evaluate(element => (element as HTMLElement).style.getPropertyValue('--welcome-card-ratio'))).toBe(String(1920 / 1080));
     const hydrated = await card.boundingBox();
+    expect(await previewGeometry()).toEqual(beforeHydration);
     expect(Math.abs(hydrated!.height - initial!.height)).toBeLessThanOrEqual(1);
     expect(Math.abs(hydrated!.y - initial!.y)).toBeLessThanOrEqual(1);
     await test.info().attach('introduction-ssr-hydration-geometry', { body: JSON.stringify({ initial, hydrated }), contentType: 'application/json' });

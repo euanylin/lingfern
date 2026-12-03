@@ -1,5 +1,16 @@
 import { useEffect, useState } from 'react';
 
+// Coalesce a fast restore, then expose the controls if the reference request is slow.
+export function useBriefReferenceWait(pending: boolean) {
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    if (!pending) { setSlow(false); return; }
+    const timer = setTimeout(() => setSlow(true), 120);
+    return () => clearTimeout(timer);
+  }, [pending]);
+  return pending && !slow;
+}
+
 export function useReferenceData<T>(url: string, schema: { parse: (input: unknown) => T }, initial: unknown) {
   const [data, setData] = useState(() => initial === undefined ? undefined : schema.parse(initial));
   const [failed, setFailed] = useState(false);

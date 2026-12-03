@@ -122,7 +122,17 @@ function matchesListeningScope(scope: Pick<typeof indirectStanceScopes.listening
       && JSON.stringify(scope.segments) === JSON.stringify(clip.segments);
 }
 
-export function spokenCorpusLesson(bank: SpokenCorpus, seen: ReadonlySet<string>, seed: number, maxSeconds = 60, startingPoint?: z.infer<typeof levelSchema>, interests: Preferences['interests'] = [], focus?: CorpusQuestionKind, focusOperation?: string, applicationBanks: readonly SpokenCorpus[] = [], includeResponse = true) {
+// These VOA editions share the same author's extended sprint/marathon teaching analogy.
+const sprintEditions = ['voa-article-5596551', 'voa-article-7444324'] as const;
+function listeningWork({ source }: { source: { rootId: string } }) {
+  return source.rootId === sprintEditions[1] ? sprintEditions[0] : source.rootId;
+}
+
+export function relatedListeningRoots(roots: ReadonlySet<string>): ReadonlySet<string> {
+  return sprintEditions.some(root => roots.has(root)) ? new Set([...roots, ...sprintEditions]) : roots;
+}
+
+export function spokenCorpusLesson(bank: SpokenCorpus, seen: ReadonlySet<string>, seed: number, maxSeconds = 60, startingPoint?: z.infer<typeof levelSchema>, interests: Preferences['interests'] = [], focus?: CorpusQuestionKind, focusOperation?: string, applicationBanks: readonly SpokenCorpus[] = [], includeResponse = true): Lesson | undefined {
   if (!bank.communityPackageId || !Number.isInteger(seed) || seed < 0 || seed > 0xffffffff || !Number.isFinite(maxSeconds) || maxSeconds < 8 || maxSeconds > maxQualifiedSpokenSeconds) throw new Error('INVALID_SPOKEN_GENERATION');
   if (applicationBanks.length > maxInstalledSpokenBanks || applicationBanks.some(other => !other.communityPackageId)) throw new Error('INVALID_SPOKEN_APPLICATION');
   const beginner = startingPoint === 'A1' || startingPoint === 'A2';
@@ -249,35 +259,35 @@ export function spokenCorpusLesson(bank: SpokenCorpus, seen: ReadonlySet<string>
   if (choices.some(({ clip }) => semantic(clip.text, seed))) operationKinds.push('evidence');
   if (choices.some(({ clip }) => restore(clip.text, seed, clip.language))) operationKinds.push('completion');
   if (choices.some(({ source, clip }) => matching(source, clip, seed))) operationKinds.push('matching');
-  const outcomeRoots = new Set([...choices, ...foreign].filter(({ clip }) => outcome(clip.text, seed)).map(({ source }) => source.rootId));
+  const outcomeRoots = new Set([...choices, ...foreign].filter(({ clip }) => outcome(clip.text, seed)).map(listeningWork));
   if (choices.some(({ clip }) => outcome(clip.text, seed))) operationKinds.push('choice');
   if (choices.some(({ clip }) => reference(clip.text, seed)) && !operationKinds.includes('choice')) operationKinds.push('choice');
-  const referenceRoots = new Set([...choices, ...foreign].filter(({ clip }) => reference(clip.text, seed)).map(({ source }) => source.rootId));
-  const rhetoricAvailable = new Set([...choices, ...foreign].filter(({ source, clip }) => rhetoric(source, clip, seed)).map(({ source }) => source.rootId)).size > 1;
+  const referenceRoots = new Set([...choices, ...foreign].filter(({ clip }) => reference(clip.text, seed)).map(listeningWork));
+  const rhetoricAvailable = new Set([...choices, ...foreign].filter(({ source, clip }) => rhetoric(source, clip, seed)).map(listeningWork)).size > 1;
   if (rhetoricAvailable && choices.some(({ source, clip }) => rhetoric(source, clip, seed)) && !operationKinds.includes('choice')) operationKinds.push('choice');
-  const disagreementAvailable = new Set([...choices, ...foreign].filter(({ source, clip }) => disagreement(source, clip, seed)).map(({ source }) => source.rootId)).size > 1;
+  const disagreementAvailable = new Set([...choices, ...foreign].filter(({ source, clip }) => disagreement(source, clip, seed)).map(listeningWork)).size > 1;
   if (disagreementAvailable && choices.some(({ source, clip }) => disagreement(source, clip, seed)) && !operationKinds.includes('choice')) operationKinds.push('choice');
-  const paraphraseAvailable = new Set([...choices, ...foreign].filter(({ source, clip }) => paraphrase(source, clip, seed)).map(({ source }) => source.rootId)).size > 1;
+  const paraphraseAvailable = new Set([...choices, ...foreign].filter(({ source, clip }) => paraphrase(source, clip, seed)).map(listeningWork)).size > 1;
   if (paraphraseAvailable && choices.some(({ source, clip }) => paraphrase(source, clip, seed)) && !operationKinds.includes('choice')) operationKinds.push('choice');
-  const pragmaticsAvailable = new Set([...choices, ...foreign].filter(({ source, clip }) => pragmatics(source, clip, seed)).map(({ source }) => source.rootId)).size > 1;
+  const pragmaticsAvailable = new Set([...choices, ...foreign].filter(({ source, clip }) => pragmatics(source, clip, seed)).map(listeningWork)).size > 1;
   if (pragmaticsAvailable && choices.some(({ source, clip }) => pragmatics(source, clip, seed)) && !operationKinds.includes('choice')) operationKinds.push('choice');
-  const layersAvailable = new Set([...choices, ...foreign].filter(({ source, clip }) => layers(source, clip, seed)).map(({ source }) => source.rootId)).size > 1;
+  const layersAvailable = new Set([...choices, ...foreign].filter(({ source, clip }) => layers(source, clip, seed)).map(listeningWork)).size > 1;
   if (layersAvailable && choices.some(({ source, clip }) => layers(source, clip, seed)) && !operationKinds.includes('choice')) operationKinds.push('choice');
-  const nuanceAvailable = new Set([...choices, ...foreign].filter(({ source, clip }) => nuance(source, clip, seed)).map(({ source }) => source.rootId)).size > 1;
+  const nuanceAvailable = new Set([...choices, ...foreign].filter(({ source, clip }) => nuance(source, clip, seed)).map(listeningWork)).size > 1;
   if (nuanceAvailable && choices.some(({ source, clip }) => nuance(source, clip, seed)) && !operationKinds.includes('choice')) operationKinds.push('choice');
-  const densityAvailable = new Set([...choices, ...foreign].filter(({ source, clip }) => density(source, clip, seed)).map(({ source }) => source.rootId)).size > 1;
+  const densityAvailable = new Set([...choices, ...foreign].filter(({ source, clip }) => density(source, clip, seed)).map(listeningWork)).size > 1;
   if (densityAvailable && choices.some(({ source, clip }) => density(source, clip, seed)) && !operationKinds.includes('choice')) operationKinds.push('choice');
-  const implicitAvailable = new Set([...choices, ...foreign].filter(({ source, clip }) => implicit(source, clip, seed)).map(({ source }) => source.rootId)).size > 1;
+  const implicitAvailable = new Set([...choices, ...foreign].filter(({ source, clip }) => implicit(source, clip, seed)).map(listeningWork)).size > 1;
   if (implicitAvailable && choices.some(({ source, clip }) => implicit(source, clip, seed)) && !operationKinds.includes('choice')) operationKinds.push('choice');
-  const viewsAvailable = new Set([...choices, ...foreign].filter(({ source, clip }) => views(source, clip, seed)).map(({ source }) => source.rootId)).size > 1;
+  const viewsAvailable = new Set([...choices, ...foreign].filter(({ source, clip }) => views(source, clip, seed)).map(listeningWork)).size > 1;
   if (viewsAvailable && choices.some(({ source, clip }) => views(source, clip, seed)) && !operationKinds.includes('choice')) operationKinds.push('choice');
-  const synthesisAvailable = new Set([...choices, ...foreign].filter(({ source, clip }) => synthesis(source, clip, seed)).map(({ source }) => source.rootId)).size > 1;
+  const synthesisAvailable = new Set([...choices, ...foreign].filter(({ source, clip }) => synthesis(source, clip, seed)).map(listeningWork)).size > 1;
   if (synthesisAvailable && choices.some(({ source, clip }) => synthesis(source, clip, seed)) && !operationKinds.includes('choice')) operationKinds.push('choice');
-  const attitudeAvailable = new Set([...choices, ...foreign].filter(({ source, clip }) => attitude(source, clip, seed)).map(({ source }) => source.rootId)).size > 1;
+  const attitudeAvailable = new Set([...choices, ...foreign].filter(({ source, clip }) => attitude(source, clip, seed)).map(listeningWork)).size > 1;
   if (attitudeAvailable && choices.some(({ source, clip }) => attitude(source, clip, seed)) && !operationKinds.includes('choice')) operationKinds.push('choice');
-  const limitedAvailable = new Set([...choices, ...foreign].filter(({ source, clip }) => limited(source, clip, seed)).map(({ source }) => source.rootId)).size > 1;
+  const limitedAvailable = new Set([...choices, ...foreign].filter(({ source, clip }) => limited(source, clip, seed)).map(listeningWork)).size > 1;
   if (limitedAvailable && choices.some(({ source, clip }) => limited(source, clip, seed)) && !operationKinds.includes('choice')) operationKinds.push('choice');
-  const comparisonRoots = new Set([...choices, ...foreign].filter(({ source, clip }) => comparison(source, clip, seed)).map(({ source }) => source.rootId));
+  const comparisonRoots = new Set([...choices, ...foreign].filter(({ source, clip }) => comparison(source, clip, seed)).map(listeningWork));
   const comparisonAvailable = comparisonRoots.size > 1;
   if (comparisonAvailable && choices.some(({ source, clip }) => comparison(source, clip, seed)) && !operationKinds.includes('choice')) operationKinds.push('choice');
   const referenceAvailable = referenceRoots.size > 1;
@@ -393,14 +403,25 @@ export function spokenCorpusLesson(bank: SpokenCorpus, seen: ReadonlySet<string>
   const kind = 'kind' in taught.questions[0] ? taught.questions[0].kind : undefined;
   const target = !('kind' in taught.questions[0]) ? 'choice' : kind === 'matching' ? 'matching' : kind === 'table' ? 'table' : kind === 'evidence' ? 'evidence' : kind === 'sequence' ? 'sequence' : 'completion';
   const targetOperation = corpusOperation(taught.questions[0]);
-  const other = [...new Map([...choices, ...foreign].filter(item => item.source.rootId !== first.source.rootId).map(item => [item.clip.id, item])).values()];
+  if (focus && target !== focus || focusOperation && targetOperation !== focusOperation) return;
+  const firstWork = listeningWork(first);
+  const other = [...new Map([...choices, ...foreign].filter(item => listeningWork(item) !== firstWork).map(item => [item.clip.id, item])).values()];
   const focusedOther = other.filter(({ source, clip }) => target === 'completion' ? !!restore(clip.text, seed + 1, clip.language) : target === 'sequence' ? !!sequenceFor(clip.text, seed + 1) : target === 'table' ? !!dates(clip.text, seed + 1) : target === 'matching' ? !!matching(source, clip, seed + 1, targetOperation) : target === 'choice' ? !!outcome(clip.text, seed + 1, targetOperation) || !!reference(clip.text, seed + 1, targetOperation) || !!comparison(source, clip, seed + 1, targetOperation) || !!limited(source, clip, seed + 1, targetOperation) || !!attitude(source, clip, seed + 1, targetOperation) || !!synthesis(source, clip, seed + 1, targetOperation) || !!views(source, clip, seed + 1, targetOperation) || !!rhetoric(source, clip, seed + 1, targetOperation) || !!disagreement(source, clip, seed + 1, targetOperation) || !!paraphrase(source, clip, seed + 1, targetOperation) || !!pragmatics(source, clip, seed + 1, targetOperation) || !!layers(source, clip, seed + 1, targetOperation) || !!nuance(source, clip, seed + 1, targetOperation) || !!density(source, clip, seed + 1, targetOperation) || !!implicit(source, clip, seed + 1, targetOperation) : target === 'evidence' && !!semantic(clip.text, seed + 1, targetOperation));
-  if ((target === 'choice' || targetOperation === claimExampleOperation) && !focusedOther.length) return;
-  const otherCandidates = focusedOther.length ? focusedOther : choices.filter(item => item.source.rootId !== first.source.rootId);
-  const secondPool = corpusPreferencePool(otherCandidates, ({ source, clip }) => ({ title: source.title, text: clip.text, seconds: clip.audio.duration }), interests, seed + 1, startingPoint);
+  if (!focusedOther.length) {
+    // Retry the complete pair when only the first work supports this operation.
+    if (!focus && !focusOperation && other.length && target !== 'completion' && target !== 'choice' && targetOperation !== claimExampleOperation) {
+      const fallback = spokenCorpusLesson(bank, seen, seed, maxSeconds, startingPoint, interests, 'completion', undefined, applicationBanks, includeResponse);
+      if (fallback?.generation?.generator === 'corpus-v1') delete fallback.generation.focus;
+      return fallback;
+    }
+    return;
+  }
+  const secondPool = corpusPreferencePool(focusedOther, ({ source, clip }) => ({ title: source.title, text: clip.text, seconds: clip.audio.duration }), interests, seed + 1, startingPoint);
   const second = secondPool[(seed + 1) % secondPool.length];
   if (!second) return;
-  const materials = [taught, materialFor(second, 1, target, targetOperation)];
+  const application = materialFor(second, 1, target, targetOperation);
+  if (corpusOperation(application.questions[0]) !== targetOperation) return;
+  const materials = [taught, application];
   const conditional = taught.questions[0].prompt === spokenConditionPrompt;
   const attributed = target === 'evidence' && taught.questions[0].prompt.includes('attributes');
   const narratedAttribution = (attributed || target === 'matching') && materials.some(material => ['corpus-0c859fe0f5d6df248c475e869da3838dd70072ca46d9ccd601b5d629556c4b2a', 'corpus-2934d38c2c9997c9444ae5089cb38dee83b7a234f30704616b5298013cfc1697', 'corpus-bba9dc18c3fca9e625a2c72f1068459a3fc9e4953f901ca56849a50a8e991f95', 'corpus-76f5439a53548b5b3b33b1fa1b007bba2c4ed7c1ea9e4a1cb334c21ae53c552c', 'corpus-947c953b6370f2683f0272bc633e4f96df9a2aec8eb7b48b6df1b1763126e9d6'].includes(material.id));

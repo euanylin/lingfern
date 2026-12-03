@@ -4,7 +4,7 @@ import type { Corpus } from '../src/core/corpus';
 import { corpusLesson } from '../src/core/corpus';
 import { prepareCorpusPractice } from '../src/app/CorpusPractice';
 import { loadReadingCorpus, loadSpokenCorpora } from '../src/data/corpus';
-import { installSourcePack, sourcePacks } from '../src/data/sourcePacks';
+import { installedSourcePacks, installSourcePack, sourcePacks } from '../src/data/sourcePacks';
 
 vi.mock('../src/core/corpus', async importOriginal => ({ ...await importOriginal<typeof import('../src/core/corpus')>(), corpusLesson: vi.fn() }));
 vi.mock('../src/data/corpus', async importOriginal => ({ ...await importOriginal<typeof import('../src/data/corpus')>(), loadReadingCorpus: vi.fn(), loadSpokenCorpora: vi.fn() }));
@@ -139,6 +139,52 @@ it('never hides a local integrity failure behind an automatic download', async (
   vi.mocked(loadReadingCorpus).mockRejectedValue(new Error('CORPUS_INTEGRITY'));
   await expect(prepareCorpusPractice({ locale: 'en', profileId: 'integrity-start', history: [], records: [], online: true, skill: 'reading' })).rejects.toThrow('CORPUS_INTEGRITY');
   expect(installSourcePack).not.toHaveBeenCalled();
+});
+
+it('gives eligible listening topics equal turns even when one has more downloadable packs', async () => {
+  const available = sourcePacks.filter(pack => pack.skill === 'listening' && pack.minSeconds !== null && pack.minSeconds <= 25);
+  const literature = available.filter(pack => pack.topic === 'literature').slice(0, 2);
+  const sport = available.find(pack => pack.topic === 'sport')!;
+  const remaining = [...literature, sport];
+  const installed = new Set(sourcePacks.filter(pack => !remaining.includes(pack)).map(pack => pack.id));
+  vi.mocked(loadSpokenCorpora).mockResolvedValue([]);
+  const draw = vi.spyOn(crypto, 'getRandomValues');
+  for (let seed = 0; seed < 4; seed++) {
+    draw.mockReturnValue(new Uint32Array([seed, 0]));
+    vi.mocked(installedSourcePacks).mockResolvedValueOnce(installed);
+    await prepareCorpusPractice({ ...base, skill: 'listening', online: true, preferences: { listening: 'B2', interests: [], step: 4, completed: true } });
+  }
+  const ids = vi.mocked(installSourcePack).mock.calls.map(([id]) => id);
+  expect(ids.filter(id => id === sport.id)).toHaveLength(2);
+  expect(literature.map(pack => ids.filter(id => id === pack.id).length)).toEqual([1, 1]);
+});
+
+it('tries unfamiliar installed listening works across packs and reuses familiar works on exhaustion', async () => {
+  const { inspectCommunityPack } = await import('../src/data/communityPack');
+  const { exposures } = await import('../src/data/db');
+  const actual = await vi.importActual<typeof import('../src/core/spokenCorpus')>('../src/core/spokenCorpus');
+  const packs = await Promise.all(['listening-history-88ddbeeb9643', 'listening-science-031f621b8ae2'].map(id =>
+    inspectCommunityPack(new Uint8Array(readFileSync(`tests/fixtures/source-packs/${id}.zip`)))));
+  const banks = packs.map(pack => pack.spoken!);
+  vi.mocked(loadSpokenCorpora).mockResolvedValue(banks);
+  vi.mocked(spokenCorpusLesson).mockImplementation(actual.spokenCorpusLesson);
+  vi.spyOn(crypto, 'getRandomValues').mockReturnValue(new Uint32Array([0, 0]));
+  const profileId = 'local-returning-listener';
+  const prepare = () => prepareCorpusPractice({ ...base, profileId, skill: 'listening', online: true, preferences: { listening: 'B2', interests: [], step: 4, completed: true } });
+  const known = new Set<string>();
+  try {
+    for (const bank of banks) {
+      const { lesson } = await prepare();
+      expect(lesson!.materials.every(material => !known.has(material.rootId))).toBe(true);
+      for (const record of bank.records) known.add(record.rootId);
+      await exposures.bulkPut([...known].map(rootId => ({ profileId, rootId, firstSeenAt: '2026-11-24T00:00:00.000Z' })));
+    }
+    const { lesson } = await prepare();
+    expect(lesson!.materials.every(material => known.has(material.rootId))).toBe(true);
+    expect(installSourcePack).not.toHaveBeenCalled();
+  } finally {
+    await exposures.where('profileId').equals(profileId).delete();
+  }
 });
 
 it('downloads only after local exhaustion and then uses all available reading sources', async () => {
@@ -927,4 +973,30 @@ it('reaches C2 disagreement-preserving synthesis from each actual installed sour
     expect((await prepareCorpusPractice({ ...base, history: [], records: [], previewRoots: new Set([lesson.materials[0].rootId]) })).lesson?.goalId).not.toBe('disagreement-synthesis');
     expect(installSourcePack).not.toHaveBeenCalled(); vi.restoreAllMocks();
   }
+});
+
+it('prefers other works after contact with a related VOA edition and excludes both editions from a repeated preview', async () => {
+  const { inspectCommunityPack } = await import('../src/data/communityPack');
+  const actual = await vi.importActual<typeof import('../src/core/spokenCorpus')>('../src/core/spokenCorpus');
+  const [old, sport, business] = await Promise.all(['listening-language-eb30de4090db', 'listening-sport-6ba0be65c8a8', 'listening-business-b78ea7e240a6']
+    .map(async id => (await inspectCommunityPack(readFileSync('public/source-packs/' + id + '.zip'))).spoken!));
+  const oldRoot = 'voa-article-7444324', sportRoot = 'voa-article-5596551';
+  const oldLesson = actual.spokenCorpusLesson(old, new Set(), 0, 60, 'B2')!;
+  expect(oldLesson.materials.some(material => material.rootId === oldRoot)).toBe(true);
+  const profileId = 'isolated-related-editions';
+  const base = { locale: 'en' as const, skill: 'listening' as const, online: false, profileId, records: [] };
+  const history: Session[] = [{ id: 'old-edition', profileId, lesson: oldLesson, status: 'completed', position: 1,
+    contentHash: 'isolated-test', assistance: { hintLevel: 0 }, leaseUntil: 0, startedAt: '2026-11-23T00:00:00Z' }];
+  vi.mocked(spokenCorpusLesson).mockImplementation(actual.spokenCorpusLesson);
+  vi.spyOn(crypto, 'getRandomValues').mockReturnValue(new Uint32Array([0, 1]));
+  vi.mocked(loadSpokenCorpora).mockResolvedValue([sport, business]);
+  const fresh = (await prepareCorpusPractice({ ...base, history: [] })).lesson!;
+  expect(fresh.materials[0].rootId).toBe(sportRoot);
+  const returning = (await prepareCorpusPractice({ ...base, history })).lesson!;
+  expect(returning.materials.every(material => material.rootId !== sportRoot && material.rootId !== oldRoot)).toBe(true);
+  expect(new Set(returning.materials.map(material => material.rootId)).size).toBe(2);
+  vi.mocked(loadSpokenCorpora).mockResolvedValue([sport]);
+  expect((await prepareCorpusPractice({ ...base, history: [], previewRoots: new Set([oldRoot]) })).lesson).toBeUndefined();
+  // Ordinary review can reuse known works after every fresh pair has been exhausted.
+  expect((await prepareCorpusPractice({ ...base, history })).lesson?.materials.some(material => material.rootId === sportRoot)).toBe(true);
 });

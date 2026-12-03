@@ -1,8 +1,8 @@
 import './IpaChart.css';
 import { messages } from '../locales';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ipaChartSchema, ipaSymbols, officialIpaChart, rhoticRows, diphthongRows, type IpaCell } from './ipaTables';
-import { useReferenceData } from './useReferenceData';
+import { useBriefReferenceWait, useReferenceData } from './useReferenceData';
 import { fullIpaAudioSchema, fullIpaSoundSymbols } from './ipaFullAudio';
 import type { Locale } from '../shared/content';
 import { recordLookup } from '../data/lookupHistory';
@@ -46,7 +46,7 @@ export function IpaChart({ locale, profileId, initialQuery = '', initialEntries,
   const viewButton = useRef<HTMLButtonElement>(null);
   const restoredQuery = useRef('');
   useEffect(() => () => { playback.current.request++; playback.current.id = ''; player.current?.pause(); }, []);
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (initialQuery && initialQuery !== restoredQuery.current && focusedEntry.current) {
       restoredQuery.current = initialQuery;
       focusedEntry.current.scrollIntoView({ block: 'center' });
@@ -79,6 +79,7 @@ export function IpaChart({ locale, profileId, initialQuery = '', initialEntries,
   const bySound = new Map(sounds?.map(entry => [entry.ipa, entry]));
   function changeView(next: typeof view) {
     if (next === view) return;
+    restoredQuery.current = initialQuery;
     const id = playback.current.id;
     if (id && (id.startsWith('word:') || (next === 'simple' ? !bySymbol.has(id) : !sounds))) {
       playback.current.request++;
@@ -90,6 +91,8 @@ export function IpaChart({ locale, profileId, initialQuery = '', initialEntries,
   }
   const referenceFailed = base.failed || view === 'detailed' && full.failed;
   const failed = referenceFailed || audioFailed;
+  const waitingForChart = !entries || view === 'detailed' && !sounds;
+  const restoringSymbol = useBriefReferenceWait(restoredQuery.current !== initialQuery && (ipaSymbols.includes(initialQuery) || fullIpaSoundSymbols.includes(initialQuery)) && waitingForChart && !referenceFailed);
   const marked = view === 'detailed' && markEnglish;
   function renderEntry(symbol: string) {
     const entry = bySymbol.get(symbol);
@@ -126,7 +129,7 @@ export function IpaChart({ locale, profileId, initialQuery = '', initialEntries,
       </div>
     </section>;
   }
-  return <section className={`reference-page ipa-page ipa-${view}`}>
+  return <section className={`reference-page ipa-page ipa-${view}`} hidden={restoringSymbol}>
     <div className="ipa-heading">
       <h1>{t.title}</h1>
       <a className="ipa-official-link" href={officialIpaChart} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer">{t.officialChart} <span aria-hidden="true">↗</span></a>
@@ -138,7 +141,7 @@ export function IpaChart({ locale, profileId, initialQuery = '', initialEntries,
       </div>
       {view === 'detailed' && <button type="button" className="ipa-english-marks" aria-pressed={markEnglish} onClick={() => setMarkEnglish(value => !value)}><span className="ipa-english-marks-mark" aria-hidden="true"/>{t.englishMarks}</button>}
     </div>
-    {(!entries || view === 'detailed' && !sounds) && !failed && <p role="status">{t.loading}</p>}
+    {waitingForChart && !failed && <p role="status">{t.loading}</p>}
     {failed && <p role="alert" className="error">{t.failed} {referenceFailed && <button type="button" className="button" onClick={event => {
       if (event.detail === 0) viewButton.current?.focus();
       if (base.failed) base.retry();

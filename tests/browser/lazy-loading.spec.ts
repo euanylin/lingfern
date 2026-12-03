@@ -4,6 +4,83 @@ import { languagePacks } from '../../src/locales';
 import { confirmTask } from './task-start';
 import { selectPicker } from './picker';
 
+for (const entry of [
+  { path: '/library', heading: '.library-page-heading', sections: ['.offline-install', '.community-import'], modules: ['OfflineInstall', 'CommunityImport'] },
+  { path: '/progress', heading: '#today-records h1', sections: ['.history-entry-link'], modules: ['SessionHistory'] },
+]) test(`ready sections share the first content frame on refreshing ${entry.path}`, async ({ page }) => {
+  if (entry.path === '/progress') await openSnapshot(page, 'a1-reading', true);
+  await page.goto(entry.path);
+  await expect(page.locator(entry.sections[0]).first()).toBeVisible();
+  const requested = new Set<string>();
+  page.on('request', request => requested.add(new URL(request.url()).pathname));
+  await page.addInitScript(({ heading, sections }) => {
+    function sample() {
+      if (document.querySelector(heading)?.getClientRects().length) {
+        Object.assign(window, { firstContentSections: sections.map(selector => !!document.querySelector(selector)?.getClientRects().length) });
+      } else requestAnimationFrame(sample);
+    }
+    requestAnimationFrame(sample);
+  }, entry);
+  await page.route(/\/src\/data\/progress\.ts(?:\?.*)?$/, async route => {
+    const response = await route.fetch();
+    await route.fulfill({ response, body: `${await response.text()}\nconst mergeBeforeEntry = mergeLearningRecords; mergeLearningRecords = async (...args) => { await new Promise(resolve => window.finishEntryRead = resolve); return mergeBeforeEntry(...args); };` });
+  });
+  await page.reload({ waitUntil: 'commit' });
+  const paths = entry.modules.map(module => `/src/app/${module}.tsx`);
+  await expect.poll(() => paths.every(path => requested.has(path))).toBe(true);
+  await page.waitForFunction(() => typeof Reflect.get(window, 'finishEntryRead') === 'function');
+  await page.evaluate(async paths => {
+    await Promise.all(paths.map(path => import(path)));
+    Reflect.get(window, 'finishEntryRead')();
+  }, paths);
+  await expect.poll(() => page.evaluate(() => Reflect.get(window, 'firstContentSections'))).toEqual(entry.sections.map(() => true));
+});
+
+for (const chunk of ['OfflineInstall', 'CommunityImport']) test(`refreshing Library keeps references and its other section usable while ${chunk} loads`, async ({ browser }) => {
+  const context = await browser.newContext({ locale: 'zh-CN', serviceWorkers: 'block' });
+  const page = await context.newPage();
+  const dictionary = page.locator('main a[href="/library/dictionary"]');
+  const downloadSearch = page.locator('.offline-search textarea');
+  const importFile = page.locator('.community-import input[type=file]');
+  let release!: () => void;
+  const gate = new Promise<void>(resolve => { release = resolve; });
+  try {
+    await page.goto('http://127.0.0.1:8787/library');
+    await expect(downloadSearch).toBeEnabled();
+    await expect(importFile).toBeEnabled();
+    const url = `**/assets/${chunk}-*.js`;
+    await page.route(url, async route => { await gate; await route.continue(); });
+    await Promise.all([page.waitForRequest(url), page.reload({ waitUntil: 'commit' })]);
+    await expect(dictionary).toBeVisible();
+    await expect(chunk === 'OfflineInstall' ? importFile : downloadSearch).toBeEnabled();
+    await dictionary.focus();
+    release();
+    await expect(downloadSearch).toBeEnabled();
+    await expect(importFile).toBeEnabled();
+    await expect(dictionary).toBeFocused();
+    expect(await page.pageErrors()).toEqual([]);
+  } finally { release(); await page.unrouteAll({ behavior: 'wait' }); await context.close(); }
+});
+
+test('Library keeps reference links and imports available when offline downloads fail to load', async ({ browser }) => {
+  const context = await browser.newContext({ locale: 'zh-CN', serviceWorkers: 'block' });
+  try {
+    const page = await context.newPage();
+    const downloadChunk = '**/assets/OfflineInstall-*.js';
+    await page.route(downloadChunk, route => route.abort('failed'));
+    await page.goto('http://127.0.0.1:8787/library');
+    const error = page.locator('.library-page').getByRole('alert');
+    await expect(error).toBeVisible();
+    await expect(page.locator('.library-reference-tile').first()).toBeVisible();
+    await expect(page.locator('.community-import label')).toBeVisible();
+    await page.unroute(downloadChunk);
+    await error.getByRole('button').click();
+    await expect(page.locator('.offline-search textarea')).toBeEnabled();
+    await expect(error).toHaveCount(0);
+    await expect(page).toHaveURL(/\/library$/);
+  } finally { await context.close(); }
+});
+
 test('Library navigation keeps the current page until its lazy modules are ready', async ({ page }) => {
   await page.setViewportSize({ width: 460, height: 772 });
   await page.goto('/today');

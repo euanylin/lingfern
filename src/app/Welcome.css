@@ -4,6 +4,13 @@
 .welcome-stage{position:relative;display:grid;grid-template-columns:minmax(0,900px);grid-template-rows:minmax(0,1fr);height:100%;min-height:0;justify-content:center;align-items:end;padding:20px 0;touch-action:pan-y;container-type:inline-size}
 .welcome-card{grid-area:1/1;position:relative;width:100%;height:min(100%,var(--welcome-window-height));min-width:0;align-self:end;transform-origin:50% 100%;will-change:transform;container-type:inline-size;--welcome-window-height:clamp(260px,calc(var(--welcome-card-width,900px) / var(--welcome-card-ratio) + 72px),min(72svh,800px));--welcome-card-width:min(100cqw,900px);isolation:isolate;cursor:pointer;z-index:1}
 .welcome-card[data-current=true]{cursor:auto;z-index:3}
+.welcome-card{--welcome-card-spacing:max(calc(92% + 12px),calc((100vw + 80% + 64px) / 3))}
+@media(prefers-reduced-motion:no-preference){
+  .welcome-card:nth-child(2){transform:translateX(var(--welcome-card-spacing)) scale(calc(.88 * 1600 / 1700))}
+  .welcome-card:nth-child(3){transform:translateX(calc(-1 * var(--welcome-card-spacing))) scale(calc(.88 * 1600 / 1700))}
+  .welcome-card:not(:first-child)>.welcome-shadow{opacity:.2}
+  .welcome-card:not(:first-child) .welcome-shade{opacity:.18}
+}
 .welcome-window{position:relative;overflow:hidden;display:flex;flex-direction:column;height:100%;border-radius:var(--corner-radius);background:var(--bg);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--ink) 6%,transparent)}
 .welcome-shadow{position:absolute;inset:0;border-radius:var(--corner-radius);box-shadow:0 2px 4px light-dark(rgb(24 29 24 / .06),rgb(0 0 0 / .12)),0 12px 28px -10px light-dark(rgb(24 29 24 / .18),rgb(0 0 0 / .24));pointer-events:none}
 .welcome-content{position:relative;flex:1;min-height:0;min-width:0;padding:var(--page-top-space) 20px var(--page-bottom-space);overflow:auto;touch-action:pan-y;overscroll-behavior-x:contain;border-radius:0 0 var(--corner-radius) var(--corner-radius)}
@@ -18,6 +25,7 @@
 .welcome-caption{text-align:center;max-width:640px;margin:auto;width:100%}.welcome-caption h1{margin:0;font-size:1.75rem;text-wrap:balance}.welcome-caption p{margin:6px 0 0;color:var(--muted);text-wrap:balance}
 .welcome-controls{display:flex;align-items:center;justify-content:center;gap:8px;margin:8px 0 12px}.welcome-dots{display:flex;justify-content:center}.welcome-dots button{display:grid;place-items:center;min-width:44px;height:44px;padding:0;background:transparent}.welcome-dots button:is(:hover,:active,:focus-visible){transform:none}.welcome-dots span{width:26px;height:7px;border-radius:99px;background:var(--ink);transform:scaleX(.26923);opacity:.4}
 .welcome-start{width:min(100%,260px);min-height:48px}
+.welcome-dots button[aria-current=true] span{transform:scaleX(1);opacity:1}
 @media(min-width:700px){.welcome-stage{padding-block:0}}
 @media(min-width:768px){
   .welcome-content .today-layout{margin-top:0;padding-top:0;align-items:start}
@@ -27,6 +35,10 @@
 @media(max-width:767px){
   .welcome-content{overflow-x:hidden}
   .welcome-content .fern{max-width:100%}
+}
+@media(max-width:767px) and (scripting:enabled){
+  /* The inert examples follow the quotation at its actual height. */
+  .welcome-content .today-home:has(>.daily-quote[data-pending]) .practice-section{visibility:hidden}
 }
 @media(max-width:699px){
   .welcome{gap:12px}

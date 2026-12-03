@@ -158,6 +158,10 @@ it.each([['offline', undefined], ['dictionary', lookup]] as const)('combines fin
 
 it.each([['offline', undefined], ['dictionary', lookup]] as const)('derives quoted clauses and their reporting frames (%s)', (_, pos) => {
   for (const [sentence, terminals] of [
+    ['“We agree,” the mayor had been quoted as saying.',
+      [String.raw`quoted|((S\S)\NP)/PP`, String.raw`as|PP/(S\NP)`, String.raw`saying|S\NP`]],
+    ['“We agree,” was he quoted as saying?', [String.raw`was|((S\S)/(S\NP))/NP`, String.raw`quoted|(S\NP)/PP`]],
+    ['“We can help,” she quoted the nurse.', [String.raw`quoted|((S\S)\NP)/NP`]],
     ['“We’ve requested other nations to help us populate the zoo with different species of animals, including a pig,” Saqib said.',
       [String.raw`said|(S\S)\NP`, String.raw`requested|((S\NP)/(S\NP))/NP`, String.raw`including|(NP\NP)/NP`, 'nations|N', 'species|N']],
     ['“We’ve requested other nations to help us populate the zoo …,” Saqib said.',

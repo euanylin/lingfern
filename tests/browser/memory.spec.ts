@@ -63,6 +63,7 @@ test('stars toggle a single sense and bookmarks open the chosen default online d
   await page.getByRole('link', { name: '书签' }).click();
   await expect(page).toHaveURL(/\/library\/saved$/);
   await expect(page.getByRole('heading', { name: 'apple', exact: true })).toBeVisible();
+  await expect(page.locator('.saved-word .sense-star > span')).toHaveCSS('animation-name', 'none');
   const link = page.locator('.saved-word-lookup');
   await expect(link).toHaveAttribute('aria-label', /在 Oxford Learner’s Dictionaries 中查询“apple”/);
   await expect(link).toHaveAttribute('href', /www\.oxfordlearnersdictionaries\.com\/search\/english\/\?q=apple/);
@@ -187,7 +188,7 @@ test('bookmarks distinguish pending and failed reads from an empty list and retr
   });
   await link.click();
   const bookmarks = page.locator('.saved-words');
-  await expect(bookmarks.getByRole('status')).toBeVisible();
+  await expect(bookmarks.getByRole('status')).toHaveCSS('clip', 'rect(0px, 0px, 0px, 0px)');
   await expect(bookmarks.getByText('还没有书签。')).toHaveCount(0);
   await page.waitForFunction(() => 'failBookmarkRead' in window);
   await page.evaluate(() => (window as unknown as { failBookmarkRead: () => void }).failBookmarkRead());

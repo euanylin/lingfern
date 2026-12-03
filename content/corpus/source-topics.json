@@ -468,6 +468,46 @@
         "policyUrl": "https://www.gutenberg.org/policy/license.html",
         "method": "Hash-bound historical original book subject, edition and rights reviewed by Codex/AI."
       }
+    },
+    {
+      "rootId": "voa-article-3673701",
+      "sourceHash": "739f94f27842ed0774c25e911d1d7dbfe43eb5aa02ef8d547b8bc04b1be52e04",
+      "topic": "business",
+      "provenance": {
+        "url": "https://learningenglish.voanews.com/a/the-cost-of-doing-business-words-and-their-stories/3673701.html",
+        "policyUrl": "https://learningenglish.voanews.com/p/6861.html",
+        "method": "Codex/AI reviewed the source title and the recording excerpt about starting a sign-making company."
+      }
+    },
+    {
+      "rootId": "voa-article-5596551",
+      "sourceHash": "a9eedbc748fb3bfaf29c697ae32198f97200d51c1271e481d18c27c32bc82801",
+      "topic": "sport",
+      "provenance": {
+        "url": "https://learningenglish.voanews.com/a/do-you-have-a-sprinter-or-marathon-mentality-/5596551.html",
+        "policyUrl": "https://learningenglish.voanews.com/p/6861.html",
+        "method": "Codex/AI reviewed the source title and the recording excerpt comparing speed and endurance in foot races."
+      }
+    },
+    {
+      "rootId": "voa-article-4017536",
+      "sourceHash": "2dbeda1dfb2c16c7b2ba1d7d7d81492431b2259ea1bd1d900cc5fe191730e5d1",
+      "topic": "food",
+      "provenance": {
+        "url": "https://learningenglish.voanews.com/a/portuguese-food-influencing-americans-and-people-around-the-world/4017536.html",
+        "policyUrl": "https://learningenglish.voanews.com/p/6861.html",
+        "method": "Codex/AI matched the existing food topic in the recovered November source review to the article on Portuguese food and its international influence."
+      }
+    },
+    {
+      "rootId": "voa-article-4050334",
+      "sourceHash": "f9199ca1a5ce74fb1e6e33c7bd794ec0a3b857cd2c22775f4e6d913a4264390d",
+      "topic": "sport",
+      "provenance": {
+        "url": "https://learningenglish.voanews.com/a/nba-international-influence/4050334.html",
+        "policyUrl": "https://learningenglish.voanews.com/p/6861.html",
+        "method": "Codex/AI reviewed the source title and the recording excerpt about Mahinmi's interest in soccer and France's World Cup win."
+      }
     }
   ]
 }

@@ -48,9 +48,8 @@ it('retains two actual package owners and the taught operation, rejecting forged
   expect([lesson.materials[1].title, fallback.materials[1].title].sort()).toEqual(['Colocation centre', 'Cookie Clicker']);
   expect(corpusOperation(fallback.materials[1].questions[0])).toBe(`evidence:${spokenConditionPrompt}`);
   seen.add(fallback.materials[1].id.slice(7));
-  const exhausted = spokenCorpusLesson(primary.spoken!, seen, 0, 91, 'C2', [], 'evidence', `evidence:${spokenConditionPrompt}`, [application.spoken!])!;
-  expect(exhausted.materials.every(material => !seen.has(material.id.slice(7)))).toBe(true);
-  expect(lessonPackageIds(exhausted)).toEqual([primary.hash]);
+  const exhausted = spokenCorpusLesson(primary.spoken!, seen, 0, 91, 'C2', [], 'evidence', `evidence:${spokenConditionPrompt}`, [application.spoken!]);
+  expect(exhausted).toBeUndefined();
 });
 
 it('blocks missing and corrupted second media without storing a session, and restores exact two-owner snapshots', async () => {

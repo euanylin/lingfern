@@ -17393,7 +17393,7 @@ The above copyright notice and this permission notice shall be included in all c
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 
-## terser 5.51.2
+## terser 5.51.4
 
 Declared license: BSD-2-Clause. Source: https://github.com/terser/terser
 
@@ -22198,7 +22198,7 @@ Declared license: MIT OR Apache-2.0. Source: https://github.com/cloudflare/worke
 
 The installed package omits its license files. The tagged release includes [MIT](https://github.com/cloudflare/workers-sdk/blob/wrangler%404.153.0/LICENSE-MIT) and [Apache-2.0](https://github.com/cloudflare/workers-sdk/blob/wrangler%404.153.0/LICENSE-APACHE).
 
-## ws 8.21.0
+## ws 8.23.1
 
 Declared license: MIT. Source: git+https://github.com/websockets/ws.git
 

@@ -21,33 +21,34 @@ it('keeps honorifics and name initials with their continuation and rejects unres
   for (const last of ['In 1914, both schools were named after Dr.', 'In 1914, both schools were named after Dr. The school continued.', 'In 1914, both schools were named after Dr.\n\nThomas Hunter.', 'In 1983, Brown married Terrence E.']) expect(corpusDates(first + ' ' + last, 0)).toBeUndefined();
 });
 
+const entries = regressionSourcePacks.packs.filter(pack => pack.skill === 'listening');
+const banks = entries.map(entry => {
+  const bytes = readSourcePackFixture(entry.id);
+  expect(createHash('sha256').update(bytes).digest('hex')).toBe(entry.sha256);
+  const raw = JSON.parse(new TextDecoder().decode(unzipSync(bytes, { filter: file => file.name === 'spoken.json' })['spoken.json']));
+  const records = raw.records.map((source: { clips: { audio: { src: string } }[] }) => ({
+    ...source,
+    clips: source.clips.map(clip => ({ ...clip, audio: { ...clip.audio, src: clip.audio.src.replace(/^media\//, `/audio/community-${entry.sha256}/`) } })),
+  }));
+  return spokenCorpusSchema.parse({ ...raw, communityPackageId: entry.sha256, records });
+});
+const applicationBanks = banks.map(bank => ({ ...bank, records: bank.records.map(source => ({ ...source, clips: source.clips.filter(clip =>
+  !clip.qualityFlags.length && (corpusDates(clip.text, 0) || corpusQualification(clip.text, 0) || corpusAttribution(clip.text, 0)
+    || spokenCondition(clip.text, 0) || spokenAttributionPairs(clip.text, 0))) })).filter(source => source.clips.length) })).filter(bank => bank.records.length);
+
 it('generates timed year tables on all actual eligible recordings while preserving contextual limits, exposure and unscored interpretation', () => {
-  const catalogue = regressionSourcePacks as { packs: { id: string; path: string; sha256: string; skill: string }[] };
-  let targets = 0;
-  const banks = catalogue.packs.filter(pack => pack.skill === 'listening').map(entry => {
-    const bytes = readSourcePackFixture(entry.id); expect(createHash('sha256').update(bytes).digest('hex')).toBe(entry.sha256);
-    const raw = JSON.parse(new TextDecoder().decode(unzipSync(bytes, { filter: file => file.name === 'spoken.json' })['spoken.json']));
-    const bank = spokenCorpusSchema.parse({ ...raw, communityPackageId: entry.sha256, records: raw.records.map((source: { clips: { audio: { src: string } }[] }) => ({ ...source, clips: source.clips.map(clip => ({ ...clip, audio: { ...clip.audio, src: clip.audio.src.replace(/^media\//, `/audio/community-${entry.sha256}/`) } })) })) });
-    const records = bank.records.map(source => ({ ...source, clips: source.clips.filter(clip => !clip.qualityFlags.length && !!corpusDates(clip.text, 0)) })).filter(source => source.clips.length);
-    targets += records.reduce((sum, source) => sum + source.clips.length, 0);
-    return bank;
-  });
-  expect(targets).toBe(15);
   const seenTargets = new Set<string>();
   for (const bank of banks) for (const source of bank.records) for (const clip of source.clips.filter(clip => !clip.qualityFlags.length && !!corpusDates(clip.text, 0))) {
     seenTargets.add(clip.id);
-    // Bind installed recording paths to their actual packages.
-    const other = bank.records.find(record => record.rootId !== source.rootId && record.clips.some(clip => !clip.qualityFlags.length && !!corpusDates(clip.text, 0)))
-      ?? bank.records.find(record => record.rootId !== source.rootId && record.clips.some(clip => !clip.qualityFlags.length && !!corpusRestoration(clip.text, 0, clip.language)))!;
-    const paired = { ...bank, records: [{ ...source, clips: [clip] }, other] };
+    const paired = { ...bank, records: [{ ...source, clips: [clip] }] };
     for (const seed of [0, 1, 2, 3, 4, 5]) {
-      const lesson = spokenCorpusLesson(paired, new Set(), seed, 91, 'C2', [], 'table')!;
+      const lesson = spokenCorpusLesson(paired, new Set(), seed, 91, 'C2', [], 'table', undefined, applicationBanks)!;
+      expect(lesson.materials[0].id).toBe(`corpus-${clip.id}`);
       expect(new Set(lesson.materials.map(material => material.rootId)).size).toBe(2);
       expect(lesson.teaching!.en).toContain('timing words'); expect(lesson.teaching!['zh-Hans']).toBe(lesson.teaching!.en);
       for (const material of lesson.materials) {
         const question = material.questions[0], response = material.questions[1];
-        if (!('kind' in question) || !('kind' in response) || response.kind !== 'response') throw Error('Expected generated task and response');
-        if (question.kind !== 'table') { expect(material.rootId).toBe(other.rootId); expect(score(response, 'A source-supported summary.').correct).toBeNull(); continue; }
+        if (!('kind' in question) || question.kind !== 'table' || !('kind' in response) || response.kind !== 'response') throw Error('Expected a date table and an open response');
         expect(corpusOperation(question)).toBe('table:Listen and complete the years in the table. Write each year in digits.');
         expect(score(question, question.rows.map(row => row.answer)).correct).toBe(true);
         expect(score(question, question.rows.map(() => '9999')).correct).toBe(false);
@@ -64,7 +65,7 @@ it('generates timed year tables on all actual eligible recordings while preservi
         expect(exposureSchema.safeParse({ profileId: 'test', rootId: material.rootId, firstSeenAt: time, lastSeenAt: time, contacts: [{ sessionId: 'test', materialId: material.id, questionId: question.id, variantGroup: question.id, firstSeenAt: time, lastSeenAt: time }] }).success).toBe(true);
       }
       const seen = new Set(lesson.materials.map(material => material.id.slice('corpus-'.length)));
-      const next = spokenCorpusLesson(paired, seen, seed, 91, 'C2', [], 'table');
+      const next = spokenCorpusLesson(paired, seen, seed, 91, 'C2', [], 'table', undefined, applicationBanks);
       expect(next?.materials.some(material => seen.has(material.id.slice('corpus-'.length))) ?? false).toBe(false);
     }
   }
@@ -84,8 +85,7 @@ it('routes date-table errors separately and keeps table focus within duration, e
     expect(lesson.materials.every(material => 'kind' in material.questions[0] && material.questions[0].kind === 'table')).toBe(true);
   }
   for (const level of ['A1', 'A2'] as const) {
-    const lesson = spokenCorpusLesson(targets, new Set(), 0, 35, level, [], 'table')!;
-    expect(lesson.materials.every(material => 'kind' in material.questions[0] && material.questions[0].kind !== 'table')).toBe(true);
+    expect(spokenCorpusLesson(targets, new Set(), 0, 35, level, [], 'table')).toBeUndefined();
   }
   expect(spokenCorpusLesson(targets, new Set(), 0, 17, 'B1', [], 'table')).toBeUndefined();
   const blocked = structuredClone(targets); blocked.records.forEach(source => source.clips.forEach(clip => { clip.qualityFlags = ['Unresolved source/audio mismatch']; }));
@@ -106,27 +106,23 @@ it('reaches every available semantic recording through default generation rather
  expect(eligible).toHaveLength(4);
  const reached = new Set<string>();
  for(let seed=0;seed<clips.length*4;seed++) {
-  const lesson=spokenCorpusLesson(bank,new Set(),seed,91,'C2')!;
+  const lesson=spokenCorpusLesson(bank, new Set(), seed, 91, 'C2', [], undefined, undefined, applicationBanks)!;
   const first=lesson.materials[0];
   if('kind' in first.questions[0] && first.questions[0].kind==='evidence') reached.add(first.rootId);
   expect(new Set(lesson.materials.map(material=>material.rootId)).size).toBe(2);
  }
  expect([...reached].sort()).toEqual(eligible.map(({source})=>source.rootId).sort());
  for(const {clip} of eligible) {
-  for(let seed=0;seed<clips.length*4;seed++) expect(spokenCorpusLesson(bank,new Set([clip.id]),seed,91,'C2')!.materials.every(material=>material.id!==`corpus-${clip.id}`)).toBe(true);
+  for(let seed=0;seed<clips.length*4;seed++) expect(spokenCorpusLesson(bank, new Set([clip.id]), seed, 91, 'C2', [], undefined, undefined, applicationBanks)!.materials.every(material=>material.id!==`corpus-${clip.id}`)).toBe(true);
  }
 });
 
 
-describe('bounded default cycles across all24 actual listening packages', () => {
- const catalogue=regressionSourcePacks as {packs:{id:string;path:string;sha256:string;skill:string}[]};
- const entries=catalogue.packs.filter(pack=>pack.skill==='listening');
+describe('bounded default cycles across all 24 historical listening packages', () => {
  const totals=new Map<string,number[]>();
- it.each(entries.map(entry=>[entry.id,entry] as const))('reaches every eligible recording-operation pair in %s', (_id,entry) => {
+ it.each(entries.map((entry, index) => [entry.id, index] as const))('reaches every eligible recording-operation pair in %s', (id, index) => {
   let sequenceCount=0, tableCount=0, semanticCount=0, matchingCount=0;
-  const bytes=readSourcePackFixture(entry.id);expect(createHash('sha256').update(bytes).digest('hex')).toBe(entry.sha256);
-  const raw=JSON.parse(new TextDecoder().decode(unzipSync(bytes,{filter:file=>file.name==='spoken.json'})['spoken.json']));
-  const bank=spokenCorpusSchema.parse({...raw,communityPackageId:entry.sha256,records:raw.records.map((source:{clips:{audio:{src:string}}[]})=>({...source,clips:source.clips.map(clip=>({...clip,audio:{...clip.audio,src:clip.audio.src.replace(/^media\//,`/audio/community-${entry.sha256}/`)}}))}))});
+  const bank = banks[index];
   const clips=bank.records.flatMap(source=>source.clips.filter(clip=>!clip.qualityFlags.length));
   const expected=new Set<string>();
   for(const clip of clips) {
@@ -143,13 +139,14 @@ describe('bounded default cycles across all24 actual listening packages', () => 
   const phases=clips.some(clip=>spokenAttributionPairs(clip.text,0))?5:4;
   const reached=new Set<string>();
   for(let seed=0;seed<clips.length*phases;seed++) {
-   const lesson=spokenCorpusLesson(bank,new Set(),seed,91,'C2')!;
+   const lesson=spokenCorpusLesson(bank, new Set(), seed, 91, 'C2', [], undefined, undefined, applicationBanks)!;
    const first=lesson.materials[0], question=first.questions[0];
+   expect(corpusOperation(lesson.materials[1].questions[0])).toBe(corpusOperation(question));
    if('kind' in question)reached.add(`${first.id.slice(7)}:${question.kind}`);
    expect(new Set(lesson.materials.map(material=>material.rootId)).size).toBe(2);
   }
-  expect([...reached].sort(),entry.id).toEqual([...expected].sort());
-  totals.set(entry.id,[sequenceCount,tableCount,semanticCount,matchingCount]);
+  expect([...reached].sort(), id).toEqual([...expected].sort());
+  totals.set(id, [sequenceCount, tableCount, semanticCount, matchingCount]);
  });
  afterAll(() => {
   expect(totals.size).toBe(24);

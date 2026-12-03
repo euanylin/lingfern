@@ -207,7 +207,7 @@ export const corpusSchema = z.object({
 export type Corpus = z.infer<typeof corpusSchema>;
 
 /** Track exposure and transfer by original work, including Wikiquote copies. */
-export function corpusMaterialRoot(source: Corpus['records'][number], passage: Corpus['records'][number]['passages'][number]) {
+export function corpusMaterialRoot(source: { rootId: string }, passage: { quoteProvenance?: { rightsEvidence: { workId: string } } }) {
   return passage.quoteProvenance ? passage.quoteProvenance.rightsEvidence.workId.replace('gutenberg-', 'gutenberg-book-') : source.rootId;
 }
 

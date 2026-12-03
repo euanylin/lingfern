@@ -778,7 +778,13 @@ Use the selected palette’s secondary-control surface and readable ink in both 
 
 Left-align empty states with actual next actions; no invented courses or redundant explanatory prose. The growth plant belongs to Today/Landing, not generic empty states or History.
 
-Indicate pending work when it starts. Route loading uses a polite screen-reader status. Measurable downloads show actual bytes or files. Give loading, an empty result and a read failure distinct states.
+On direct entry or refresh, paint navigation, the heading and ready sections together. Start the current page’s module requests alongside local reads. Use the saved navigation display and interface language from the first visible frame. On Settings, the account and backup sections should occupy their positions from the first content frame, so the update and About rows stay in place. The first Today quotation appears at full opacity. Choosing another quotation can trigger a short fade.
+
+Restore the content the learner opened. A saved tree, an IPA symbol link, an active answer sheet and a completed result should first appear at their intended position. Preserve the reading position on a normal reload of a long page and give new keyboard, touch or wheel input priority. Show saved choices, playback controls and Introduction preview cards in their resting positions. Animate subsequent interactions.
+
+Announce pending local reads through a visually hidden, polite status. Keep navigation available during a slow local read. Library reference links, the History back link and local Settings preferences stay usable while individual sections load or offer retry. Introduction’s Start action works while optional Settings previews hydrate. On Today, the growth fern can wait for lookup history while practice controls are available. A slow internal link transition keeps the current page on screen and uses the existing delayed navigation status.
+
+Show progress for an ongoing action in its own control or section. Measurable downloads show actual bytes or files. Show an empty result only after a successful read. On History, pending time corrections and conflicting summaries also count as records.
 
 Errors may be inline, sectional, or page-wide, with known facts and executable actions. Save failures retain input. Failed aggregation does not become an empty database. Do not guarantee data is intact when unknown. Retry, export, return, and repair must correspond to implemented behaviour.
 

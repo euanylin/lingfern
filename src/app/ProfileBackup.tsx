@@ -13,11 +13,12 @@ import { downloadBlob } from './downloadTextFile';
 const labels = messages('profileBackup');
 type BackupFeedback = { profileId: string; key: 'bad' | 'failed' | 'done' | 'deleted' };
 
-export function ProfileBackup({ locale, activeProfile, onProfileChange }: { locale: Locale; activeProfile: string; onProfileChange: () => Promise<void> }) {
+export function ProfileBackup({ locale, activeProfile, selectedProfile, onProfileChange }: { locale: Locale; activeProfile: string; selectedProfile?: Profile; onProfileChange: () => Promise<void> }) {
   const t = labels[locale];
   const segmenter = locale === 'zh-Hans' || locale === 'zh-Hant' ? new Intl.Segmenter(locale, { granularity: 'word' }) : undefined;
   const wrapWords = (text: string) => segmenter ? <span className="backup-copy">{Array.from(segmenter.segment(text), part => part.isWordLike ? <span className="backup-word" key={part.index}>{part.segment}</span> : part.segment)}</span> : text;
-  const [items, setItems] = useState<Profile[]>([]);
+  const [items, setItems] = useState<Profile[]>();
+  const displayedProfiles = items ?? (selectedProfile ? [selectedProfile] : []);
   const [inspection, setInspection] = useState<BackupInspection>();
   const [fileName, setFileName] = useState('');
   const [busy, setBusy] = useState(false);
@@ -140,11 +141,11 @@ export function ProfileBackup({ locale, activeProfile, onProfileChange }: { loca
   return <section className="profile-backup"><h2>{t.title}</h2>
     <p className="muted">{wrapWords(t.shortNote)}</p>
     <div className="backup-profile-row">
-    <SettingsPicker label={t.profile} value={activeProfile} disabled={busy} options={items.map(profile => ({ value: profile.id, label: name(profile.name, profile.nameIsCustom) }))} onChange={value => void switchProfile(value)}/>
+    <SettingsPicker label={t.profile} value={activeProfile} disabled={busy || !items} options={displayedProfiles.map(profile => ({ value: profile.id, label: name(profile.name, profile.nameIsCustom) }))} onChange={value => void switchProfile(value)}/>
     </div>
     <div className="backup-actions offline-actions"><button ref={downloadButton} className="primary backup-download" type="button" disabled={busy} onClick={startExport}>{wrapWords(busy ? t.busy : t.export)}</button>
     <label className="backup-file-label"><input ref={fileInput} className="sr-only" type="file" accept=".zip,application/zip" aria-label={t.choose} disabled={busy} onChange={event => { void choose(event.target.files?.[0]); event.target.value = ''; }}/><span className="button backup-file-button">{wrapWords(t.choose)}</span></label>
-    <button ref={removeButton} className="button offline-remove" type="button" disabled={busy || !items.some(profile => profile.id === activeProfile)} onClick={() => { setDeleteError(''); setConfirming(items.find(profile => profile.id === activeProfile)); }}>{wrapWords(t.delete)}</button></div>
+    <button ref={removeButton} className="button offline-remove" type="button" disabled={busy || !items?.some(profile => profile.id === activeProfile)} onClick={() => { setDeleteError(''); setConfirming(items?.find(profile => profile.id === activeProfile)); }}>{wrapWords(t.delete)}</button></div>
     {fileName && <p className="backup-file-name"><bdi>{fileName}</bdi></p>}
     {exporting && createPortal(<dialog ref={exportDialog} className="offline-remove-dialog backup-export-dialog" aria-labelledby="backup-export-title" onCancel={event => { event.preventDefault(); closeExport(); }} onClick={event => { if (isBackdropClick(event)) closeExport(); }}><form autoComplete="off" onSubmit={event => { event.preventDefault(); void download(); }}><h2 id="backup-export-title">{t.exportTitle}</h2><label className="backup-export-label" htmlFor="backup-export-name">{t.fileName}</label><div className="backup-export-field"><SingleLineField ref={exportNameField} id="backup-export-name" dir="auto" maxLength={80} disabled={busy} value={exportName} placeholder={exporting} data-default={!exportName.trim()} aria-describedby={exportError === 'invalidName' ? 'backup-export-extension backup-export-error' : 'backup-export-extension'} aria-invalid={exportError === 'invalidName'} onChange={event => { setExportName(event.target.value); setExportError(''); }}/><span id="backup-export-extension" className="muted" dir="ltr">.zip</span></div>{exportError && <p id="backup-export-error" className="error" role="alert">{t[exportError]}</p>}<div className="offline-remove-dialog-actions"><button className="button" ref={exportCancel} type="button" disabled={busy} onClick={closeExport}>{t.cancel}</button><button className="primary" type="submit" disabled={busy}>{busy ? t.busy : t.save}</button></div></form></dialog>, document.body)}
     {confirming && createPortal(<dialog role="alertdialog" ref={dialog} className="offline-remove-dialog profile-delete-dialog" aria-labelledby="profile-delete-title" aria-describedby="profile-delete-name profile-delete-detail" onCancel={event => { event.preventDefault(); closeDelete(); }} onClick={event => { if (isBackdropClick(event)) closeDelete(); }}><h2 id="profile-delete-title">{t.deleteTitle}</h2><p id="profile-delete-name" className="backup-file-name"><bdi>{name(confirming.name, confirming.nameIsCustom)}</bdi></p><p id="profile-delete-detail" className="muted">{t.deleteDetail}</p>{deleteError && <p className="error" role="alert">{t[deleteError]}</p>}<div className="offline-remove-dialog-actions"><button className="button" ref={cancel} type="button" disabled={busy} onClick={closeDelete}>{t.cancel}</button><button className="button offline-remove-confirm" type="button" disabled={busy} onClick={() => void remove()}>{wrapWords(t.delete)}</button></div></dialog>, document.body)}

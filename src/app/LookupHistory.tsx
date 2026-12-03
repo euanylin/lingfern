@@ -8,22 +8,22 @@ import { DeleteHistory } from './DeleteHistory';
 
 const lookupHistoryCopy = messages('lookupHistory_lookupHistoryCopy');
 
-export function LookupHistory({ locale, profileId }: { locale: Locale; profileId: string }) {
+export function LookupHistory({ locale, profileId, entryPending, onEntryRead }: { locale: Locale; profileId: string; entryPending?: boolean; onEntryRead?: () => void }) {
   const t = lookupHistoryCopy[locale];
   const [rows, setRows] = useState<LookupRecord[]>();
   const [error, setError] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
-    const observer = liveQuery(() => readLookupHistory(profileId)).subscribe({ next(result) { setRows(result); setError(false); }, error() { setError(true); } });
+    const observer = liveQuery(() => readLookupHistory(profileId)).subscribe({ next(result) { setRows(result); setError(false); onEntryRead?.(); }, error() { setError(true); onEntryRead?.(); } });
     return () => observer.unsubscribe();
-  }, [profileId, attempt]);
+  }, [profileId, attempt, onEntryRead]);
   const today = new Date().toDateString();
   const timeFormat = new Intl.DateTimeFormat(locale, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
   const dateFormat = new Intl.DateTimeFormat(locale, { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
   return <section className="library-page lookup-history">
-    <a className="records-back back-button" href="/library" aria-label={copy[locale].library}><span dir="ltr" aria-hidden="true">←</span></a><h1 ref={heading} tabIndex={-1}>{t.title}</h1>
-    {error ? <p className="error" role="alert">{t.failed} <button className="button" type="button" onClick={() => { heading.current?.focus(); setError(false); setRows(undefined); setAttempt(previous => previous + 1); }}>{copy[locale].retry}</button></p> : !rows ? <p role="status">{copy[locale].loading}</p> : !rows.length ? <p>{t.empty}</p> : <ul className="lookup-history-list">{rows.map(row => {
+    {!entryPending && <><a className="records-back back-button" href="/library" aria-label={copy[locale].library}><span dir="ltr" aria-hidden="true">←</span></a><h1 ref={heading} tabIndex={-1}>{t.title}</h1></>}
+    {error ? <p className="error" role="alert">{t.failed} <button className="button" type="button" onClick={() => { heading.current?.focus(); setError(false); setRows(undefined); setAttempt(previous => previous + 1); }}>{copy[locale].retry}</button></p> : !rows ? <p className="sr-only" role="status">{copy[locale].loading}</p> : !rows.length ? <p>{t.empty}</p> : <ul className="lookup-history-list">{rows.map(row => {
       const date = new Date(row.lookedUpAt);
       return <li className="history" key={row.id}><a href={lookupHistoryUrl(row)}>
         <strong lang={row.kind === 'tree' ? undefined : 'en'} dir="ltr">{row.kind === 'ipa' ? `/${row.term}/` : row.term}</strong>

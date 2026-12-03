@@ -23,13 +23,14 @@ export function FirstRun({ profileId, initial, locale, onLocale, onSaved, onComp
   });
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
+  const [stepChanged, setStepChanged] = useState(false);
   const headingId = useId();
   const heading = useRef<HTMLHeadingElement>(null);
   const live = useRef(true);
   const localeFocus = useRef<HTMLElement | null>(null);
   const t = firstRunCopy[locale];
   useEffect(() => { live.current = true; return () => { live.current = false; }; }, []);
-  useEffect(() => { heading.current?.focus(); }, [value.step]);
+  useEffect(() => { heading.current?.focus({ preventScroll: !stepChanged }); }, [value.step, stepChanged]);
   useEffect(() => {
     if (!busy && localeFocus.current) { localeFocus.current.focus(); localeFocus.current = null; }
   }, [busy]);
@@ -52,14 +53,14 @@ export function FirstRun({ profileId, initial, locale, onLocale, onSaved, onComp
       if (value.completed) {
         replacePageHistory({ ...history.state, firstRunEdit: finished ? null : { profileId, step: next.step } }, location.href);
       }
-      setValue(next); onSaved(saved);
+      setStepChanged(true); setValue(next); onSaved(saved);
       if (finished) onComplete(keyboard);
     } catch { if (live.current) setFailed(true); } finally { if (live.current) setBusy(false); }
   }
   return <section className="first-run">
     <div className="first-run-top"><button className="back-button" aria-label={t.back} disabled={busy || value.step === 0} onClick={() => void move(value.step - 1)}><span dir="ltr" aria-hidden="true">←</span></button><span>{t.step.replace('{n}', String(value.step + 1))}</span><button className="button" disabled={busy} onClick={event => void move(value.step + 1, true, event.detail === 0)}>{t.skip}</button></div>
     <h1 id={headingId} ref={heading} tabIndex={-1}>{t.headings[value.step]}</h1>
-    <fieldset key={value.step} disabled={busy} aria-labelledby={headingId} className="first-run-choices">
+    <fieldset key={value.step} disabled={busy} aria-labelledby={headingId} className="first-run-choices" data-step-changed={stepChanged || undefined}>
       {value.step === 0 && <SettingsPicker label={t.headings[0]} value={locale} options={languageOptions} onChange={value => void changeLocale(value as Locale)}/>}
       {value.step === 1 && [undefined, ...purposes].map((purpose, index) => <label className="option" key={purpose ?? 'none'}><input type="radio" name="purpose" checked={value.purpose === purpose} onChange={() => setValue({ ...value, purpose })}/><span>{index === 0 ? t.unsure : t.purposes[index - 1]}</span></label>)}
       {value.step === 2 && <><p className="muted">{t.interestLimit} · {value.interests.length}/5</p>{themes.map((theme, index) => <label className="option" key={theme}><input type="checkbox" disabled={!value.interests.includes(theme) && value.interests.length >= 5} checked={value.interests.includes(theme)} onChange={event => setValue({ ...value, interests: event.target.checked ? [...value.interests, theme] : value.interests.filter(item => item !== theme) })}/><span>{t.themes[index]}</span></label>)}</>}

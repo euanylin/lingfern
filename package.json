@@ -83,6 +83,9 @@
   "overrides": {
     "workbox-build": {
       "glob": "14.0.7"
+    },
+    "miniflare": {
+      "ws": "8.23.1"
     }
   }
 }

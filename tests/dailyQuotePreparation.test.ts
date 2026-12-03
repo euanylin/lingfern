@@ -75,11 +75,24 @@ it('handles an early rejection while preserving the existing component load-erro
   await expect(takePreparedDailyQuote(new Date(), previous)).rejects.toBe(failure);
 });
 
-it('does not start quotation requests during SSR or outside canonical Introduction', async () => {
+it('starts the Today quotation during local startup and consumes it once', async () => {
+  address.pathname = '/today';
+  paintExists.mockReturnValue(false);
+  const paint = observePaint();
+  const { prepareDailyQuote, takePreparedDailyQuote } = await import('../src/app/DailyQuote');
+  const date = new Date();
+  prepareDailyQuote(); prepareDailyQuote();
+  expect(await takePreparedDailyQuote(date, previous)).toBe(selection);
+  expect(choose).toHaveBeenCalledExactlyOnceWith(date, previous);
+  expect(paint.observe).not.toHaveBeenCalled();
+  expect(takePreparedDailyQuote(date, previous)).toBeUndefined();
+});
+
+it('does not start quotation requests during SSR or outside canonical Introduction and Today', async () => {
   const { prepareDailyQuote } = await import('../src/app/DailyQuote');
   vi.stubGlobal('window', undefined); prepareDailyQuote();
   vi.stubGlobal('window', new EventTarget());
-  for (const path of ['/', '/start', '/today', '/settings', '/library/dictionary']) { address.pathname = path; prepareDailyQuote(); }
+  for (const path of ['/', '/start', '/settings', '/library/dictionary']) { address.pathname = path; prepareDailyQuote(); }
   address.pathname = '/introduction'; address.search = '?visual-check=1'; prepareDailyQuote();
   await Promise.resolve();
   expect(choose).not.toHaveBeenCalled();

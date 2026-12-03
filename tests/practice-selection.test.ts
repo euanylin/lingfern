@@ -1,7 +1,9 @@
 import { readFileSync } from 'node:fs';
+import { strFromU8, unzipSync } from 'fflate';
 import { beforeEach, expect, it, vi } from 'vitest';
 import { db } from '../src/data/db';
 import { corpusSchema } from '../src/core/corpus';
+import { spokenCorpusSchema } from '../src/core/spokenCorpus';
 import { asTestLesson, topicSchema } from '../src/shared/content';
 import { practiceSelectionSchema, practiceSelectionMatches, readPracticeSelection } from '../src/shared/practiceSelection';
 import { practiceMaterials, prepareCorpusPractice } from '../src/app/prepareCorpusPractice';
@@ -47,6 +49,22 @@ it('uses only selected reading roots and one requested kind, including additiona
   expect(practiceSelectionMatches(test, selection)).toBe(true);
   expect(test.materials.map(material => material.id)).toEqual(result.lesson!.materials.map(material => material.id));
   expect(installSourcePack).not.toHaveBeenCalled();
+});
+
+it.each([
+  { pack: 'listening-business-b78ea7e240a6', topics: { 'voa-article-3673701': 'business', 'voa-article-4017536': 'food' } },
+  { pack: 'listening-sport-6ba0be65c8a8', topics: { 'voa-article-5596551': 'sport', 'voa-article-4050334': 'sport' } },
+])('groups each reviewed work in $pack only for its matching source hash', async ({ pack, topics }) => {
+  const files = unzipSync(readFileSync(`public/source-packs/${pack}.zip`), { filter: file => file.name === 'spoken.json' });
+  const bank = spokenCorpusSchema.parse(JSON.parse(strFromU8(files['spoken.json'])));
+  const preferences = { listening: 'B2' as const, interests: [], step: 4, completed: true };
+  vi.mocked(loadSpokenCorpora).mockResolvedValueOnce([bank]);
+  const choices = await practiceMaterials(base.profileId, 'listening', preferences);
+  for (const [rootId, topic] of Object.entries(topics)) expect(choices.find(choice => choice.value === rootId)?.group).toBe(topic);
+  for (const record of bank.records) record.sourceHash = '0'.repeat(64);
+  vi.mocked(loadSpokenCorpora).mockResolvedValueOnce([bank]);
+  const updated = await practiceMaterials(base.profileId, 'listening', preferences);
+  for (const rootId of Object.keys(topics)) expect(updated.find(choice => choice.value === rootId)?.group).toBe('general');
 });
 
 it('retains exact A1 word recordings and A2 same-operation source guards under explicit choices', async () => {

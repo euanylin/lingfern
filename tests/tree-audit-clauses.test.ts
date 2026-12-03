@@ -58,6 +58,18 @@ describe.each([['offline', undefined], ['WordNet', lookup]] as const)('clause au
     expectStructure('“When did she leave,” he asked.', ['[WRB When₁]', '[ADVP t₁]'], ['5 leave 9 ccomp', '9 asked 0 root'], 1);
   });
 
+  it('attaches the quotation to the reporting predicate in active, passive and inverted clauses', () => {
+    expectStructure('“We agree,” the mayor had been quoted as saying.',
+      ['[NN mayor₁]', '[VBN quoted] t₁ [PP [IN as] [VP [VBG saying]]]'],
+      ['3 agree 10 ccomp', '7 mayor 10 nsubj:pass', '8 had 10 aux', '9 been 10 aux:pass', '10 quoted 0 root', '11 as 12 mark', '12 saying 10 advcl'], 1);
+    expectStructure('“We agree,” was he quoted as saying?', ['[SQ [VBD was] [NP [PRP he₁]] [VP [VBN quoted] t₁'],
+      ['3 agree 8 ccomp', '6 was 8 aux:pass', '7 he 8 nsubj:pass', '8 quoted 0 root', '10 saying 8 advcl'], 1);
+    expectStructure('“We can help,” she quoted the nurse.', ['[VBD quoted] [NP [DT the] [NN nurse]]'],
+      ['4 help 8 ccomp', '7 she 8 nsubj', '8 quoted 0 root', '10 nurse 8 obj'], 0);
+    expectStructure('The editor quoted a price.', ['[VBD quoted] [NP'], ['3 quoted 0 root', '5 price 3 obj'], 0);
+    expectStructure('The quote was brief.', ['[NN quote]'], ['2 quote 4 nsubj', '4 brief 0 root'], 0);
+  });
+
   it('keeps an as-PP, a selected relative predicate and the following finite clause separate', () => {
     const source = 'News of the retreat came as a great shock to Danish public opinion which had considered the Danevirke to be impregnable, and General de Meza was promptly relieved of his command.';
     expectStructure(source, [

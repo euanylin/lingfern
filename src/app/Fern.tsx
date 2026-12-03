@@ -10,10 +10,27 @@ import type { Locale } from '../shared/content';
 type FernMotion = { growth: FernGrowth; velocity: FernGrowth; seconds: number; lookups: number };
 const shown = new Map<string, FernMotion>();
 
-export function Fern({ profileId, entries, locale, illustrationActive, initialLookups }: { profileId: string; entries: ProgressEntry[]; locale: Locale; illustrationActive?: boolean; initialLookups?: number }) {
+type FernProps = { profileId: string; entries: ProgressEntry[]; locale: Locale; illustrationActive?: boolean };
+
+export function Fern(props: FernProps) {
+  const { profileId, locale, illustrationActive } = props;
   const illustrating = illustrationActive !== undefined;
-  const [lookups, setLookups] = useState<number | undefined>(() => illustrating ? 0 : initialLookups ?? shown.get(profileId)?.lookups);
+  const [lookups, setLookups] = useState<number | undefined>(() => illustrating ? 0 : shown.get(profileId)?.lookups);
   const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    if (illustrating) return;
+    const observer = liveQuery(() => readLookupHistory(profileId)).subscribe({
+      next(rows) { setLookups(rows.length); setFailed(false); },
+      error() { setLookups(previous => previous ?? 0); setFailed(true); },
+    });
+    return () => observer.unsubscribe();
+  }, [profileId, illustrating]);
+  if (lookups === undefined) return <div className="fern-space" aria-hidden="true"/>;
+  return <><FernDrawing {...props} lookups={lookups}/>{failed && <p role="alert" className="error">{messages('lookupHistory_lookupHistoryCopy')[locale].failed}</p>}</>;
+}
+
+function FernDrawing({ profileId, entries, locale, illustrationActive, lookups }: FernProps & { lookups: number }) {
+  const illustrating = illustrationActive !== undefined;
   const [reduced, setReduced] = useState(false);
   const [visible, setVisible] = useState(!illustrating);
   const { reading, listening, activity } = useMemo(() => ({
@@ -21,8 +38,8 @@ export function Fern({ profileId, entries, locale, illustrationActive, initialLo
     listening: new Set(entries.filter(entry => entry.session.lesson.skill === 'listening').map(entry => entry.session.id)).size,
     activity: fernActivity(entries),
   }), [entries]);
-  const target = illustrating ? illustrationActive ? fernGrowth(10, 8, 15) : fernGrowth(0, 0, 0) : fernGrowth(activity.reading, activity.listening, lookups ?? 0);
-  const initial = useRef((illustrating ? undefined : shown.get(profileId)) ?? { growth: illustrating ? fernGrowth(0, 0, 0) : target, velocity: { stem: 0, left: 0, right: 0 }, seconds: 0, lookups: lookups ?? 0 });
+  const target = illustrating ? illustrationActive ? fernGrowth(10, 8, 15) : fernGrowth(0, 0, 0) : fernGrowth(activity.reading, activity.listening, lookups);
+  const initial = useRef((illustrating ? undefined : shown.get(profileId)) ?? { growth: illustrating ? fernGrowth(0, 0, 0) : target, velocity: { stem: 0, left: 0, right: 0 }, seconds: 0, lookups });
   const illustration = useRef({ phase: 0, target: 0 });
   const motion = useRef({ ...initial.current });
   const destination = useRef(target);
@@ -36,14 +53,6 @@ export function Fern({ profileId, entries, locale, illustrationActive, initialLo
     document.addEventListener('visibilitychange', update); update();
     return () => { observer.disconnect(); document.removeEventListener('visibilitychange', update); };
   }, []);
-  useEffect(() => {
-    if (illustrating) return;
-    const observer = liveQuery(() => readLookupHistory(profileId)).subscribe({
-      next(rows) { setLookups(rows.length); setFailed(false); },
-      error() { setLookups(previous => previous ?? 0); setFailed(true); },
-    });
-    return () => observer.unsubscribe();
-  }, [profileId, illustrating]);
   useLayoutEffect(() => {
     const media = matchMedia('(prefers-reduced-motion: reduce)');
     const change = () => setReduced(media.matches);
@@ -54,7 +63,6 @@ export function Fern({ profileId, entries, locale, illustrationActive, initialLo
   const { stem, left, right } = target;
   useLayoutEffect(() => () => { cancelAnimationFrame(frame.current); frame.current = 0; }, []);
   useLayoutEffect(() => {
-    if (lookups === undefined) return;
     const to = { stem, left, right };
     destination.current = to;
     motion.current.lookups = lookups;
@@ -110,9 +118,9 @@ export function Fern({ profileId, entries, locale, illustrationActive, initialLo
     frame.current = requestAnimationFrame(animate);
   }, [stem, left, right, lookups, profileId, reduced, visible, illustrating, illustrationActive]);
   const shape = fernShape(initial.current.growth, reduced ? 0 : initial.current.seconds);
-  const description = illustrating ? messages('onboarding')[locale].carousel : messages('additional', { reading, listening, lookups: lookups ?? 0, tests: activity.tests })[locale].activity;
-  return <><svg ref={svg} className="fern" viewBox="0 0 240 180" role="img" aria-label={description} aria-busy={lookups === undefined} visibility={lookups === undefined ? 'hidden' : 'visible'} data-growth={initial.current.growth.stem} data-motion={reduced ? 'reduced' : visible ? 'active' : 'paused'}>
+  const description = illustrating ? messages('onboarding')[locale].carousel : messages('additional', { reading, listening, lookups, tests: activity.tests })[locale].activity;
+  return <svg ref={svg} className="fern fern-space" viewBox="0 0 240 180" role="img" aria-label={description} aria-busy="false" data-growth={initial.current.growth.stem} data-motion={reduced ? 'reduced' : visible ? 'active' : 'paused'}>
     <g fill="currentColor">{shape.left.map((d, index) => <path className="fern-pinna" key={`left-${index}`} d={d}/>)}{shape.right.map((d, index) => <path className="fern-pinna" key={`right-${index}`} d={d}/>)}</g>
     <path className="fern-stem" d={shape.stem} fill="none" stroke="currentColor" strokeWidth="5" strokeLinecap="round"/>
-  </svg>{failed && <p role="alert" className="error">{messages('lookupHistory_lookupHistoryCopy')[locale].failed}</p>}</>;
+  </svg>;
 }

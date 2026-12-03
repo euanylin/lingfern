@@ -1,8 +1,7 @@
-import { readFileSync } from 'node:fs';
-import { unzipSync } from 'fflate';
+import { catalogueSpokenBanks } from './fixtures/catalogue-spoken';
 import { expect, it } from 'vitest';
 import { spokenAttributionPairs, spokenAttributionMatchingPrompt } from '../src/core/spokenAttribution';
-import { spokenCorpusLesson, spokenCorpusSchema } from '../src/core/spokenCorpus';
+import { spokenCorpusLesson } from '../src/core/spokenCorpus';
 import { score } from '../src/shared/content';
 
 it('rejects non-claims, incomplete quotations and duplicate source identities', () => {
@@ -15,16 +14,14 @@ it('rejects non-claims, incomplete quotations and duplicate source identities', 
 });
 
 it('generates exact timed named-source matching from the actual catalogue, preserving scoring, context and exposure', () => {
-  const catalogue = JSON.parse(readFileSync('content/source-packs.json', 'utf8')) as { packs: { skill: string; path: string; sha256: string }[] };
+  const banks = catalogueSpokenBanks(text => !!spokenAttributionPairs(text, 0));
   const inspected = new Set<string>();
-  for (const entry of catalogue.packs.filter(pack => pack.skill === 'listening')) {
-    const raw = JSON.parse(new TextDecoder().decode(unzipSync(readFileSync('public' + entry.path), { filter: file => file.name === 'spoken.json' })['spoken.json']));
-    const bank = spokenCorpusSchema.parse({ ...raw, communityPackageId: entry.sha256, records: raw.records.map((source: { clips: { audio: { src: string } }[] }) => ({ ...source, clips: source.clips.map(clip => ({ ...clip, audio: { ...clip.audio, src: clip.audio.src.replace(/^media\//, `/audio/community-${entry.sha256}/`) } })) })) });
+  for (const bank of banks) {
     for (const source of bank.records) for (const clip of source.clips) {
-      if (clip.qualityFlags.length || !spokenAttributionPairs(clip.text, 0)) continue;
+      const primary = { ...bank, records: [{ ...source, clips: [clip] }] };
       inspected.add(source.rootId + ':' + clip.id);
-      const seen = new Set(bank.records.flatMap(record => record.clips.filter(other => other.id !== clip.id && record.rootId === source.rootId).map(other => other.id)));
-      const lesson = spokenCorpusLesson(bank, seen, 0, 91, 'C2', [], 'matching', `matching:${spokenAttributionMatchingPrompt}`)!;
+      const lesson = spokenCorpusLesson(primary, new Set(), 0, 91, 'C2', [], 'matching', `matching:${spokenAttributionMatchingPrompt}`, banks)!;
+      expect(lesson.materials.every(part => part.questions[0].prompt === spokenAttributionMatchingPrompt)).toBe(true);
       const material = lesson.materials.find(part => part.id === `corpus-${clip.id}`)!;
       expect(material).toBeDefined();
       expect(new Set(lesson.materials.map(part => part.rootId)).size).toBe(2);
@@ -46,7 +43,7 @@ it('generates exact timed named-source matching from the actual catalogue, prese
       expect('kind' in response && response.kind).toBe('response');
       expect(response.prompt).toContain('surrounding context');
       expect(score(response, 'A learner interpretation.').correct).toBeNull();
-      const excluded = spokenCorpusLesson(bank, new Set([clip.id]), 0, 91, 'C2', [], 'matching', `matching:${spokenAttributionMatchingPrompt}`);
+      const excluded = spokenCorpusLesson(primary, new Set([clip.id]), 0, 91, 'C2', [], 'matching', `matching:${spokenAttributionMatchingPrompt}`, banks);
       expect(excluded?.materials.some(part => part.id === material.id) ?? false).toBe(false);
       for (const level of ['A1', 'A2'] as const) expect(spokenCorpusLesson(bank, new Set(), 0, 91, level)?.materials.some(part => part.questions[0].prompt === spokenAttributionMatchingPrompt) ?? false).toBe(false);
     }

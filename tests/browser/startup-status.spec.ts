@@ -47,6 +47,20 @@ test('quote overflow ignores viewport-only events but responds to actual width a
   await expect(page.locator('.daily-quote .update-action')).toHaveCount(overflowing ? 1 : 0);
 });
 
+test('the initial quote paints at full opacity and only a requested replacement fades', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.goto('/today');
+  const quote = page.locator('#daily-quote-text');
+  await expect(quote).toHaveCSS('animation-name', 'none');
+  await expect(quote).toHaveCSS('opacity', '1');
+  const first = await quote.textContent();
+  await page.locator('.daily-quote-next').press('Enter');
+  await expect(quote).not.toHaveText(first!);
+  await expect(quote).toHaveCSS('animation-name', 'quote-appear');
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await expect(quote).toHaveCSS('animation-name', 'none');
+});
+
 test('network and fern presentation changes reuse unchanged learning progress', async ({ page }) => {
   await page.route(/\/src\/data\/progress\.ts(?:\?.*)?$/, async route => {
     const response = await route.fetch();
@@ -107,11 +121,14 @@ test('startup prepares locale beside records and an obsolete load cannot replace
   await page.reload();
   await expect.poll(() => page.evaluate(() => typeof (window as unknown as { releaseMerge?: unknown }).releaseMerge)).toBe('function');
   expect(teachingRequested).toBe(true);
+  const today = page.locator('nav:visible a[href="/today"]').first();
+  await expect(today).toBeVisible();
+  await expect(page.locator('.settings-page')).toHaveCount(0);
   await page.evaluate(async () => {
     const { settings } = await import('/src/data/db.ts' as string);
     await settings.put({ key: 'activeProfile', value: 'isolated-next-profile' });
-    history.pushState(null, '', '/today'); dispatchEvent(new PopStateEvent('popstate'));
   });
+  await today.press('Enter');
   await expect(page.locator('#practice-section-title')).toBeVisible(); await expect(page.locator('html')).toHaveAttribute('lang', 'en');
   await page.evaluate(() => (window as unknown as { releaseMerge: () => void }).releaseMerge());
   await expect.poll(() => page.evaluate(() => (window as unknown as { mergeReleased?: boolean }).mergeReleased)).toBe(true);
@@ -164,7 +181,7 @@ for (const [locale, width, colorScheme] of [['zh-Hans', 390, 'dark'], ['en', 144
     expect(await page.pageErrors()).toEqual([]);
   });
 
-  test(`refresh keeps the record-reading status accessible without visible text: ${locale}`, async ({ page }) => {
+  test(`refresh keeps record and page loading statuses accessible without visible text: ${locale}`, async ({ page }) => {
     await page.setViewportSize({ width, height: 844 });
     await page.emulateMedia({ colorScheme, reducedMotion: locale === 'ar' ? 'reduce' : 'no-preference' });
     await page.goto('/settings');
@@ -183,7 +200,7 @@ for (const [locale, width, colorScheme] of [['zh-Hans', 390, 'dark'], ['en', 144
         }
       };
       new MutationObserver(records => { for (const record of records) for (const node of record.addedNodes) inspect(node); }).observe(document, { childList: true, subtree: true });
-    }, Object.values(languagePacks).map(pack => pack.app.loading));
+    }, Object.values(languagePacks).flatMap(pack => [pack.app.loading, pack.app.loadingPage]));
     for (const path of ['/today', '/library', '/settings']) {
       await page.goto(path);
       for (let reload = 0; reload < 2; reload++) {

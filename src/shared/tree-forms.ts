@@ -18,7 +18,7 @@ export const isFiniteVerbPhrase = (node: RawNode) =>
 export const selectsFiniteClause = (word: string) => finiteClauseVerbs.has(word)
   || !fallbackVerbReadings.has(word) && lemmaCandidates(word, undefined, 'verb').some(lemma => finiteClauseVerbs.has(lemma));
 
-const reportingVerbs = new Set('sing say ask reply answer shout whisper write add report note explain tell announce comment recall read remark reveal warn argue state observe insist admit mock wonder exclaim beam'.split(' '));
+const reportingVerbs = new Set('sing say ask reply answer shout whisper write add report quote note explain tell announce comment recall read remark reveal warn argue state observe insist admit mock wonder exclaim beam'.split(' '));
 
 export function isReportingVerb(word: string) {
   return /^(?:sang|sung)$/u.test(word) || [word, ...fallbackLemmas(word, 'verb')].some(lemma => reportingVerbs.has(lemma));
@@ -1219,7 +1219,8 @@ export function isQuotedWhQuestion(node: RawNode) {
 }
 
 function isDirectReportingObject(argument: RawNode, verb: RawNode) {
-  return argument.label === 'NP' && (takesRecipientClause(firstWord(verb))
+  const word = firstWord(verb);
+  return argument.label === 'NP' && (takesRecipientClause(word) || /^(?:quote[ds]?|quoting)$/u.test(word)
     || argument.children.length === 1 && /^(?:it|this|that)$/u.test(firstWord(argument)));
 }
 
@@ -1248,7 +1249,7 @@ export function presentReportingAside(root: RawNode) {
   const predicate = inverted ? first : second;
   if (subject?.label !== 'NP' || predicate?.label !== 'VP') return;
   const typed = structuredClone(predicate);
-  if (!typeReportingPredicate(typed, inverted ? 'S/NP' : 'S\\NP')) return;
+  if (!typeReportingPredicate(typed, inverted ? 'S/NP' : 'S\\NP', subject)) return;
   return presentTree({ label: 'S', children: inverted ? [typed, subject] : [subject, typed] }, 'ccg');
 }
 
@@ -1278,12 +1279,16 @@ function quoteAttachment(speech: RawNode) {
   return speech.label === quotedImperative ? 'S\\(S\\NP)' : 'S\\S';
 }
 
-function typeReportingPredicate(predicate: RawNode, frame: string) {
+function typeReportingPredicate(predicate: RawNode, frame: string, subject: RawNode) {
   const report = reportingPredicate(predicate);
   if (!report) return false;
   const categories = new Map<RawNode, string>();
+  const subjectIndex = labelIndex(lexicalHead(subject));
   for (const { phrase, head } of report.layers) {
-    const content = phrase.children.filter(child => child.label !== 'ADVP');
+    // Only the gap bound by the passive subject is already saturated.
+    const passiveGap = head.label === 'VBN' && subjectIndex !== undefined
+      ? phrase.children.find(part => isTraceLabel(part.label) && labelIndex(part.label) === subjectIndex) : undefined;
+    const content = phrase.children.filter(child => child.label !== 'ADVP' && child !== passiveGap);
     const [first, second] = content;
     let argument: RawNode | undefined;
     let lexical = frame;
@@ -1296,6 +1301,10 @@ function typeReportingPredicate(predicate: RawNode, frame: string) {
           && isPreterminal(argument.children[0]) && wordKey(firstWord(argument.children[0])) === 'to') {
           lexical = '(' + frame + ')/PP';
           categories.set(argument.children[0], 'PP/NP');
+        } else if (passiveGap && firstWord(head) === 'quoted' && argument.label === 'PP' && argument.children.length === 2
+          && argument.children[0].label === 'IN' && firstWord(argument.children[0]) === 'as' && argument.children[1].label === 'VP') {
+          lexical = '(' + frame + ')/PP';
+          categories.set(argument.children[0], 'PP/(S\\NP)');
         } else return false;
       }
       categories.set(head, lexical);
@@ -1372,7 +1381,7 @@ function ccgExtraction(input: RawNode): RawNode {
       const subject = inverted ? second : first, predicate = inverted ? first : second;
       const frame = '(' + quoteAttachment(speech) + ')' + (inverted ? '/' : '\\') + 'NP';
       if (subject?.label === 'NP' && predicate?.label === 'VP'
-        && typeReportingPredicate(predicate, frame)) node.label = 'S';
+        && typeReportingPredicate(predicate, frame, subject)) node.label = 'S';
     }
     if (node.label === 'VP') {
       // An aside between a verb and its object modifies the predicate.
@@ -1479,7 +1488,7 @@ function ccgExtraction(input: RawNode): RawNode {
       const report = parent?.label === 'S' && parent.children[1] === node && isQuotedClause(speech) ? invertedReportingQuestion(node) : undefined;
       if (report && speech) {
         const predicate = { ...report.predicate, children: [...report.adverbs, ...report.predicate.children] };
-        if (typeReportingPredicate(predicate, 'S\\NP')) {
+        if (typeReportingPredicate(predicate, 'S\\NP', report.subject)) {
           // The inverted auxiliary first consumes its subject and then the bare predicate.
           const auxiliaryType = '((' + quoteAttachment(speech) + ')/(S\\NP))/NP';
           report.auxiliary.label = auxiliaryType;
@@ -1917,7 +1926,7 @@ function dependencyHeadIndex(node: RawNode): number {
   if (node.label === 'NP' && node.children.every(part => part.label === 'NNP')) return 0;
   if (asAsideBody(node)?.label === 'ADJP') return 1;
   if (['S', 'SINV'].includes(node.label) && node.children[0]?.children[0]?.label === '``') {
-    const report = node.children.findIndex(child => child.label === 'VP');
+    const report = node.children.findIndex(child => child.label === 'VP' || child.label === 'SQ');
     if (report >= 0) return report;
   }
   // A clause is headed by its predicate: the verb is the head, not the subject or the marker.

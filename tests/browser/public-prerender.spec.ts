@@ -13,6 +13,7 @@ for (const width of [412, 1440]) test(`the syntax tree fits before hydration at 
   let release = () => {};
   const pending = new Promise<void>(resolve => { release = resolve; });
   const canvas = page.locator('.tree-canvas');
+  const zoom = page.locator('.tree-zoom-level');
   const node = page.getByRole('treeitem', { name: 'S', exact: true }).first();
   try {
     await page.route('**/assets/*.js', async route => { await pending; await route.continue(); });
@@ -20,6 +21,8 @@ for (const width of [412, 1440]) test(`the syntax tree fits before hydration at 
     await expect(page.locator('#root')).toHaveAttribute('data-public-page', /library\/trees/);
     await expect(page.locator('.tree-scroll')).toHaveCSS('overflow-x', 'hidden');
     await expect(node).toBeVisible();
+    await expect(zoom).toHaveText('—');
+    await expect(zoom).toHaveAccessibleName('Fit to width');
     await page.locator('.tree-frame').evaluate(frame => Promise.all(frame.getAnimations().map(animation => animation.finished)));
     const viewport = (await page.locator('.tree-scroll').boundingBox())!;
     const before = (await canvas.boundingBox())!;
@@ -31,6 +34,10 @@ for (const width of [412, 1440]) test(`the syntax tree fits before hydration at 
     release();
     await expect(page.locator('#root')).not.toHaveAttribute('data-public-page');
     await expect(canvas).not.toHaveAttribute('data-awaiting-fit');
+    const percent = await page.locator('.tree-board').evaluate(board =>
+      Math.round(new DOMMatrixReadOnly(getComputedStyle(board).transform).a * 100) + '%');
+    await expect(zoom).toHaveText(percent);
+    await expect(zoom).toHaveAccessibleName('Fit to width: ' + percent);
     const fittedNode = (await node.boundingBox())!;
     for (const key of ['x', 'y', 'width', 'height'] as const) expect(Math.abs(fittedNode[key] - firstNode[key]), key).toBeLessThan(1);
     await page.locator('.tree-zoom button').nth(2).click();
@@ -51,12 +58,43 @@ for (const locale of ['fr', 'ar'] as const) test(`public markup keeps its headin
     await page.route('**/assets/*.js', async route => { await pending; await route.continue(); });
     await page.goto(origin + '/library/dictionary', { waitUntil: 'commit' });
     await expect(page.locator('.dictionary h1')).toHaveText(languagePacks['zh-Hans'].dictionary.title);
+    await expect(page.locator('.dictionary h1')).toBeHidden();
     await page.evaluate(() => { (window as unknown as { originalHeading: Element | null }).originalHeading = document.querySelector('.dictionary h1'); });
     release();
     await expect(page.locator('.dictionary h1')).toHaveText(languagePacks[locale].dictionary.title);
+    await expect(page.locator('.dictionary h1')).toBeVisible();
     await expect(page.locator('#root')).not.toHaveAttribute('data-public-page');
     expect(errors).toEqual([]);
     expect(await page.evaluate(() => (window as unknown as { originalHeading: Element | null }).originalHeading === document.querySelector('.dictionary h1'))).toBe(true);
+  } finally { release(); await page.unrouteAll({ behavior: 'wait' }); await context.close(); }
+});
+
+test('public navigation uses the saved display modes alongside the prerendered heading', async ({ browser }) => {
+  const context = await browser.newContext({ locale: 'zh-CN', serviceWorkers: 'block' });
+  const page = await context.newPage();
+  let release!: () => void;
+  const pending = new Promise<void>(resolve => { release = resolve; });
+  try {
+    await page.goto(origin + '/settings');
+    await selectPicker(page, '桌面端导航', 'both');
+    await selectPicker(page, '移动端导航', 'icon');
+    const chunk = '**/assets/About-*.js';
+    await page.route(chunk, async route => { await pending; await route.continue(); });
+    await Promise.all([page.waitForRequest(chunk), page.goto(origin + '/settings/about', { waitUntil: 'commit' })]);
+    await expect(page.locator('main h1')).toBeVisible();
+    await page.setViewportSize({ width: 1280, height: 800 });
+    const desktop = page.locator('#root .desktop-nav');
+    await expect(desktop.locator('svg').first()).toBeVisible();
+    await expect(desktop.locator('.nav-label').first()).toBeVisible();
+    await page.setViewportSize({ width: 390, height: 844 });
+    const mobile = page.locator('#root>.mobile-nav');
+    await expect(mobile.locator('svg').first()).toBeVisible();
+    await expect(mobile.locator('.nav-label').first()).toBeHidden();
+    const first = await mobile.boundingBox();
+    release();
+    await expect(page.locator('#root')).not.toHaveAttribute('data-public-page');
+    expect(await mobile.boundingBox()).toEqual(first);
+    expect(await page.pageErrors()).toEqual([]);
   } finally { release(); await page.unrouteAll({ behavior: 'wait' }); await context.close(); }
 });
 
@@ -85,6 +123,25 @@ test('public preview chunks download while the main view is pending', async ({ b
   } finally { release(); await page.unrouteAll({ behavior: 'wait' }); await context.close(); }
 });
 
+test('Introduction can start while a Settings preview module is still loading', async ({ browser }) => {
+  const context = await browser.newContext({ locale: 'zh-CN', serviceWorkers: 'block' });
+  const page = await context.newPage(), errors: string[] = [];
+  page.on('console', message => { if (message.type() === 'error' && /hydrat|Minified React error/i.test(message.text())) errors.push(message.text()); });
+  let release!: () => void;
+  const pending = new Promise<void>(resolve => { release = resolve; });
+  const chunk = '**/assets/SyncConflicts-*.js';
+  await page.route(chunk, async route => { await pending; await route.continue(); });
+  try {
+    await Promise.all([page.waitForRequest(chunk), page.goto(origin + '/introduction', { waitUntil: 'commit' })]);
+    await expect(page.locator('#root')).not.toHaveAttribute('data-public-page');
+    await page.locator('.welcome-start').click();
+    await expect(page).toHaveURL(/\/start$/);
+    await expect(page.locator('.first-run')).toBeVisible();
+    expect(errors).toEqual([]);
+    expect(await page.pageErrors()).toEqual([]);
+  } finally { release(); await page.unrouteAll({ behavior: 'wait' }); await context.close(); }
+});
+
 test('reference and settings pages keep quotation data unloaded', async ({ browser }) => {
   for (const path of ['/library/dictionary', '/library/ipa', '/library/grammar', '/settings', '/settings/about']) {
     const context = await browser.newContext({ locale: 'en-US', serviceWorkers: 'block' });
@@ -98,6 +155,76 @@ test('reference and settings pages keep quotation data unloaded', async ({ brows
       expect(quotes, path).toEqual([]);
     } finally { await context.close(); }
   }
+});
+
+test('a Settings refresh paints prepared account and backup sections with preferences while the account request waits', async ({ browser }) => {
+  const context = await browser.newContext({ locale: 'zh-CN', serviceWorkers: 'block' });
+  const page = await context.newPage();
+  let release!: () => void;
+  const pending = new Promise<void>(resolve => { release = resolve; });
+  try {
+    await page.goto(origin + '/settings');
+    await expect(page.locator('.profile-backup')).toBeVisible();
+    await page.evaluate(() => new Promise<void>((resolve, reject) => {
+      const request = indexedDB.open('lingfern');
+      request.onerror = () => reject(request.error);
+      request.onsuccess = () => {
+        const db = request.result, tx = db.transaction(['profiles', 'settings'], 'readwrite');
+        tx.objectStore('profiles').put({ id: 'frame-test', name: 'Synthetic selected profile', nameIsCustom: true, createdAt: new Date().toISOString() });
+        tx.objectStore('settings').put({ key: 'activeProfile', value: 'frame-test' });
+        tx.oncomplete = () => { db.close(); resolve(); };
+        tx.onabort = () => { db.close(); reject(tx.error); };
+      };
+    }));
+    await page.addInitScript(() => {
+      function sample() {
+        if (!document.querySelector('.settings-preferences')) { requestAnimationFrame(sample); return; }
+        const present = (selector: string) => !!document.querySelector(selector)?.getBoundingClientRect().height;
+        Reflect.set(window, 'settingsFirstFrame', {
+          sections: ['.github-identity', '.mcp-settings', '.profile-backup', '.settings-update'].map(present),
+          profile: document.querySelector('.backup-profile-row .setting-trigger bdi')?.textContent,
+        });
+      }
+      requestAnimationFrame(sample);
+    });
+    await page.route('**/api/session', async route => { await pending; await route.continue(); });
+    await page.reload({ waitUntil: 'commit' });
+    await page.waitForFunction(() => Reflect.has(window, 'settingsFirstFrame'));
+    expect(await page.evaluate(() => Reflect.get(window, 'settingsFirstFrame'))).toEqual({ sections: [true, true, true, true], profile: 'Synthetic selected profile' });
+    await expect(page.locator('.github-status-line .github-status')).toHaveCSS('animation-name', 'none');
+    await expect(page.locator('#settings-update-value')).toHaveCSS('animation-name', 'none');
+    const profiles = page.locator('.backup-profile-row .setting-trigger');
+    await expect(profiles).toBeEnabled();
+    await profiles.press('Enter');
+    await expect(page.getByRole('option')).toHaveCount(2);
+    await page.keyboard.press('Escape');
+    await page.locator('.settings-language .setting-trigger').press('Enter');
+    await expect(page.getByRole('listbox')).toBeVisible();
+  } finally { release(); await page.unrouteAll({ behavior: 'wait' }); await context.close(); }
+});
+
+test('refreshing Settings keeps local preferences usable while the sync panel loads', async ({ browser }) => {
+  const context = await browser.newContext({ locale: 'zh-CN', colorScheme: 'dark', serviceWorkers: 'block' });
+  const page = await context.newPage();
+  const heading = page.getByRole('heading', { name: languagePacks['zh-Hans'].app.settings, exact: true });
+  const language = page.locator('.settings-language .setting-trigger');
+  let release!: () => void;
+  const pending = new Promise<void>(resolve => { release = resolve; });
+  try {
+    await page.goto(origin + '/settings');
+    await expect(language).toBeEnabled();
+    const chunk = '**/assets/SyncConflicts-*.js';
+    await page.route(chunk, async route => { await pending; await route.continue(); });
+    await Promise.all([page.waitForRequest(chunk), page.reload({ waitUntil: 'commit' })]);
+    await expect(heading).toBeVisible();
+    await language.press('Enter');
+    await expect(page.getByRole('listbox')).toBeVisible();
+    await page.keyboard.press('Escape');
+    release();
+    await page.waitForLoadState('networkidle');
+    await expect(language).toBeFocused();
+    expect(await page.pageErrors()).toEqual([]);
+  } finally { release(); await page.unrouteAll({ behavior: 'wait' }); await context.close(); }
 });
 
 test('a failed public route chunk keeps the existing retry and recovers after reload', async ({ browser }) => {
@@ -189,6 +316,23 @@ test('both simple IPA controls wait for local storage and recover through its ex
     await controls.first().click();
     await expect(page.locator('.ipa-page audio')).toHaveAttribute('src', /\.mp3$/);
   } finally { await context.close(); }
+});
+
+test('narrow Today keeps practice and navigation usable when its first quotation stalls', async ({ browser }) => {
+  const context = await browser.newContext({ locale: 'en', viewport: { width: 390, height: 844 }, serviceWorkers: 'block' });
+  const page = await context.newPage();
+  let release = () => {};
+  const pending = new Promise<void>(resolve => { release = resolve; });
+  try {
+    await page.route(/\/assets\/\d{3}-[^/]+\.js$/, async route => { await pending; await route.continue(); });
+    await page.goto(origin + '/today', { waitUntil: 'domcontentloaded' });
+    await expect(page.locator('.daily-quote[data-pending]')).toBeVisible();
+    await expect(page.locator('.mobile-nav a[aria-current=page]')).toHaveAttribute('href', '/today');
+    const history = page.locator('.practice-section-heading a');
+    await expect(history).toBeVisible();
+    await history.press('Enter');
+    await expect(page).toHaveURL(/\/progress$/);
+  } finally { release(); await page.unrouteAll({ behavior: 'wait' }); await context.close(); }
 });
 
 test('the normal root keeps first-visit onboarding and its saved seen state', async ({ browser }) => {
@@ -337,6 +481,7 @@ for (const [part, asset] of [
     await expect(page.locator('#root')).not.toHaveAttribute('data-public-page');
     const quote = page.locator('.daily-quote');
     await expect(quote.getByRole('status')).toHaveText('引文加载失败，请重新加载页面。');
+    await expect(page.locator('.welcome-content .practice-section')).toBeVisible();
     expect(errors).toEqual([]);
     expect(failedRequests).toBeGreaterThan(0);
     await expect(page.locator('.welcome-start')).toBeEnabled();
@@ -402,6 +547,7 @@ for (const [entry, gate] of [['/introduction', 'messages-zh-Hans'], ['/introduct
     await expect(page.locator('#root')).not.toHaveAttribute('data-public-page');
     const quote = page.locator('.daily-quote');
     await expect(quote.getByRole('status')).toHaveText('正在加载引文…');
+    await expect(page.locator('.welcome-content .practice-section')).toBeHidden();
     if (entry === '/introduction' && gate === 'Welcome') {
       await expect.poll(() => page.evaluate(() => (window as unknown as { quotePreviousReads: () => number }).quotePreviousReads())).toBe(2);
       expect(await page.evaluate(() => (window as unknown as { quoteDrawCount: () => number }).quoteDrawCount())).toBe(expectedDraws);
@@ -417,6 +563,7 @@ for (const [entry, gate] of [['/introduction', 'messages-zh-Hans'], ['/introduct
     await page.locator('.welcome-dots button').first().click();
     releaseQuote();
     await expect(quote).toHaveAttribute('data-quote-id', /^wikiquote-[a-f0-9]{64}$/);
+    await expect(page.locator('.welcome-content .practice-section')).toBeVisible();
     const id = await quote.getAttribute('data-quote-id'), displayed = catalogue.quotes.find(entry => entry.id === id);
     expect(displayed).toBeDefined(); expect(id).not.toBe(previous.id);
     expect(await quote.locator('blockquote').textContent()).toBe(displayed!.text);

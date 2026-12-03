@@ -57,11 +57,46 @@ test('a rejected learning claim releases its Web Lock before retry', async ({ pa
     await claimSession(session.id, 'synthetic-held-owner');
     return session.id;
   }, lesson);
+  await page.route(/\/src\/data\/db\.ts(?:\?.*)?$/, async route => {
+    const response = await route.fetch();
+    await route.fulfill({ response, body: `${await response.text()}\nconst originalClaim = claimSession; claimSession = async (...args) => { claimSession = originalClaim; await new Promise(resolve => window.releaseLearningClaim = resolve); return originalClaim(...args); };` });
+  });
   await page.goto(`/learn/${id}`);
+  const status = page.locator('main section').getByRole('status');
+  await expect(status).toHaveText(languagePacks['zh-Hans'].app.loading);
+  await expect(status).toHaveCSS('clip', 'rect(0px, 0px, 0px, 0px)');
+  await expect(page.locator('main h1, .material-workspace')).toHaveCount(0);
+  await expect(page.locator('.session-header .back-button')).toBeVisible();
+  await page.waitForFunction(() => typeof Reflect.get(window, 'releaseLearningClaim') === 'function');
+  await page.evaluate(() => Reflect.get(window, 'releaseLearningClaim')());
   await expect(page.getByRole('alert')).toContainText(languagePacks['zh-Hans'].app.busy);
   await expect.poll(() => page.evaluate(async id => (await navigator.locks.query()).held?.some(lock => lock.name === `lingfern-session:${id}`), id)).toBe(false);
   await page.evaluate(async id => { const { releaseSession } = await import('/src/data/db.ts' as string); await releaseSession(id, 'synthetic-held-owner'); }, id);
   await page.getByRole('button', { name: languagePacks['zh-Hans'].app.retry, exact: true }).click();
+  await expect(page.locator('.material-workspace')).toBeVisible();
+});
+
+test('a failed initial answer read releases the claimed session and retries before showing the workspace', async ({ page }) => {
+  const { id } = await openSnapshot(page, 'a1-reading', true);
+  await page.route(/\/src\/data\/db\.ts(?:\?.*)?$/, async route => {
+    const response = await route.fetch();
+    await route.fulfill({ response, body: `${await response.text()}
+      const originalWhere = attempts.where.bind(attempts);
+      attempts.where = key => {
+        if (key !== 'sessionId') return originalWhere(key);
+        attempts.where = originalWhere;
+        return { equals: () => ({ toArray: async () => { throw new Error('READ'); } }) };
+      };` });
+  });
+  await page.reload();
+  await expect(page.getByRole('alert')).toContainText(languagePacks['zh-Hans'].app.readError);
+  await expect(page.locator('.material-workspace')).toHaveCount(0);
+  await expect.poll(() => page.evaluate(async id => {
+    const { sessions } = await import('/src/data/db.ts' as string);
+    const row = await sessions.get(id);
+    return [row?.owner ?? null, row?.leaseUntil];
+  }, id)).toEqual([null, 0]);
+  await page.getByRole('button', { name: languagePacks['zh-Hans'].app.retry, exact: true }).press('Enter');
   await expect(page.locator('.material-workspace')).toBeVisible();
 });
 

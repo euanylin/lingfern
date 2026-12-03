@@ -2184,6 +2184,54 @@
       "path": "/source-packs/listening-travel-c1502b1451ac.zip",
       "minWords": null,
       "minSeconds": 20
+    },
+    {
+      "id": "listening-business-b78ea7e240a6",
+      "topic": "business",
+      "title": {
+        "zh-Hans": "听力 · 商业",
+        "zh-Hant": "聽力 · 商業",
+        "en": "Listening · Business"
+      },
+      "skill": "listening",
+      "bytes": 340286,
+      "sha256": "d02289318548344a9e917062699009721c33ae6487d6446c3fe28b8a9d298d8e",
+      "roots": 2,
+      "expandedBytes": 357877,
+      "mediaBytes": 348126,
+      "metadataBytes": 9751,
+      "audioSeconds": 43.341,
+      "clips": 2,
+      "sourceFamilies": [
+        "voa"
+      ],
+      "path": "/source-packs/listening-business-b78ea7e240a6.zip",
+      "minWords": null,
+      "minSeconds": 25
+    },
+    {
+      "id": "listening-sport-6ba0be65c8a8",
+      "topic": "sport",
+      "title": {
+        "zh-Hans": "听力 · 体育",
+        "zh-Hant": "聽力 · 體育",
+        "en": "Listening · Sport"
+      },
+      "skill": "listening",
+      "bytes": 313398,
+      "sha256": "8a55da458ec67c6f6cd232942060f8ced40880112891e05ff75967c9c4e91c4e",
+      "roots": 2,
+      "expandedBytes": 323684,
+      "mediaBytes": 314128,
+      "metadataBytes": 9556,
+      "audioSeconds": 39.091,
+      "clips": 2,
+      "sourceFamilies": [
+        "voa"
+      ],
+      "path": "/source-packs/listening-sport-6ba0be65c8a8.zip",
+      "minWords": null,
+      "minSeconds": 25
     }
   ]
 }

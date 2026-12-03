@@ -1,5 +1,5 @@
 import { SingleLineField } from './SingleLineField';
-import { useReferenceData } from './useReferenceData';
+import { useBriefReferenceWait, useReferenceData } from './useReferenceData';
 import { AnimatedDetails } from './AnimatedDetails';
 import { messages } from '../locales';
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -21,6 +21,7 @@ const initial = (headword: string) => headword.match(/[a-z]/i)?.[0].toUpperCase(
 const bundled = (locale: Locale): locale is 'zh-Hans' | 'zh-Hant' | 'en' => locale === 'zh-Hans' || locale === 'zh-Hant' || locale === 'en';
 const labelText = (locale: Locale, label: string) => `${label}${locale === 'zh-Hans' || locale === 'zh-Hant' || locale === 'ja' ? '：' : ': '}`;
 
+
 function proseFor(entry: Entry, locale: Locale, overlay: Overlay | null): { prose: Prose; lang: string } {
   const translated = overlay?.[entry.id];
   if (!bundled(locale) && translated) return { lang: locale, prose: translated };
@@ -28,15 +29,17 @@ function proseFor(entry: Entry, locale: Locale, overlay: Overlay | null): { pros
   return { lang, prose: { title: entry.title[lang], question: entry.question[lang], summary: entry.summary[lang], usage: entry.usage[lang], pitfall: entry.pitfall[lang] } };
 }
 
-export function GrammarLookup({ locale, online, profileId, initialQuery = '', initialData, disabled = false }: { locale: Locale; online: boolean; profileId: string; initialQuery?: string; initialData?: unknown; disabled?: boolean }) {
+export function GrammarLookup({ locale, online, profileId, initialQuery = '', initialData, initialTranslation, disabled = false }: { locale: Locale; online: boolean; profileId: string; initialQuery?: string; initialData?: unknown; initialTranslation?: unknown; disabled?: boolean }) {
   const t = labels[locale];
   const reference = useReferenceData('/grammar/entries.json', referenceSchema, initialData);
   const entries = reference.data?.entries;
   const searchInput = useRef<HTMLTextAreaElement>(null);
+  const initialOverlay = useMemo(() => initialTranslation === undefined ? undefined : overlaySchema.parse(initialTranslation), [initialTranslation]);
   const [translation, setTranslation] = useState<{ locale: Locale; overlay: Overlay | null }>();
-  const translated = translation?.locale === locale ? translation : undefined;
+  const translated = initialOverlay !== undefined ? { locale, overlay: initialOverlay } : translation?.locale === locale ? translation : undefined;
   const overlay = translated?.overlay ?? null;
   const visibleEntries = bundled(locale) || translated ? entries : undefined;
+  const restoringEntries = useBriefReferenceWait((initialData !== undefined || !!initialQuery) && !visibleEntries && !reference.failed);
   const [query, setQuery] = useState(() => initialQuery.slice(0, 80).replace(/\p{Cs}$/u, ''));
   const [letter, setLetter] = useState('');
   const [destination, setDestination] = useState<{ headword: string; focus: boolean } | null>(() => initialQuery ? { headword: initialQuery, focus: false } : null);
@@ -51,17 +54,17 @@ export function GrammarLookup({ locale, online, profileId, initialQuery = '', in
     setDestination({ headword: entry.headword, focus: true });
   }, []);
   useEffect(() => {
-    if (bundled(locale)) return;
+    if (bundled(locale) || initialTranslation !== undefined) return;
     let live = true;
     void fetch(`/grammar/i18n/${locale}.json`).then(async response => { if (!response.ok) throw new Error('GRAMMAR_LOCALE_UNAVAILABLE'); return overlaySchema.parse(await response.json()); }).catch(() => null).then(overlay => { if (live) setTranslation({ locale, overlay }); });
     return () => { live = false; };
-  }, [locale]);
+  }, [locale, initialTranslation]);
   useEffect(() => {
     if (disabled || !destination || !visibleEntries) return;
     const entry = visibleEntries.find(item => item.headword === destination.headword);
     const detail = entry && document.getElementById(`grammar-${entry.id}`);
     if (detail instanceof HTMLDetailsElement) {
-      if (detail.open && destination.focus) void remember(destination.headword);
+      if (detail.open) void remember(destination.headword);
       detail.open = true;
       if (destination.focus) detail.querySelector('summary')?.focus();
     }
@@ -77,7 +80,7 @@ export function GrammarLookup({ locale, online, profileId, initialQuery = '', in
   const matches = indexed.filter(item => term ? item.terms.some(value => value.includes(term)) : !letter || item.initial === letter)
     .sort((a, b) => term ? Number(b.headword === term) - Number(a.headword === term) || Number(b.headword.startsWith(term)) - Number(a.headword.startsWith(term)) : 0).map(item => item.entry);
   const letters = [...new Set(indexed.map(item => item.initial))].sort();
-  return <section className="reference-page grammar-page"><h1>{t.title}</h1>
+  return <section className="reference-page grammar-page" hidden={restoringEntries}><h1>{t.title}</h1>
     <label className="reference-search">{t.search}<SingleLineField ref={searchInput} disabled={disabled} enterKeyHint="search" value={query} onChange={event => { setQuery(event.target.value); setLetter(''); }} onBlur={() => void remember(query)} onKeyDown={event => { if (event.key === 'Enter') void remember(query); }} maxLength={80}/></label>
     <section className="online-lookup" aria-label={t.online}>
       <div className="online-lookup-links">{online ? <a href={cambridgeGrammarUrl(query)} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer" onClick={() => void remember(query)}>{t.online} <span aria-hidden="true">↗</span></a> : <span className="online-lookup-disabled" aria-disabled="true">{t.online} ↗</span>}</div>
@@ -88,13 +91,13 @@ export function GrammarLookup({ locale, online, profileId, initialQuery = '', in
       reference.retry();
     }}>{messages('app')[locale].retry}</button></p>}
     {historyError && <p role="alert" className="error">{messages('lookupHistory_lookupHistoryCopy')[locale].saveFailed}</p>}
-    {visibleEntries && <><nav className="grammar-index" aria-label={t.index}><button type="button" aria-pressed={!letter && !term} onClick={() => { setQuery(''); setLetter(''); }}>{t.all}</button>{letters.map(char => <button key={char} type="button" aria-pressed={letter === char && !term} onClick={() => { setQuery(''); setLetter(char); }}>{char}</button>)}</nav>{matches.length === 0 && <p>{t.none}</p>}<div className="grammar-results">{matches.map(entry => <GrammarEntry key={entry.id} entry={entry} entries={visibleEntries} locale={locale} overlay={overlay} onRemember={remember} onRelated={showRelated}/>)}</div></>}
+    {visibleEntries && <><nav className="grammar-index" aria-label={t.index}><button type="button" aria-pressed={!letter && !term} onClick={() => { setQuery(''); setLetter(''); }}>{t.all}</button>{letters.map(char => <button key={char} type="button" aria-pressed={letter === char && !term} onClick={() => { setQuery(''); setLetter(char); }}>{char}</button>)}</nav>{matches.length === 0 && <p>{t.none}</p>}<div className="grammar-results">{matches.map(entry => <GrammarEntry key={entry.id} entry={entry} entries={visibleEntries} initialOpen={destination?.focus === false && destination.headword === entry.headword} locale={locale} overlay={overlay} onRemember={remember} onRelated={showRelated}/>)}</div></>}
   </section>;
 }
 
-const GrammarEntry = memo(function GrammarEntry({ entry, entries, locale, overlay, onRemember, onRelated }: { entry: Entry; entries: Entry[]; locale: Locale; overlay: Overlay | null; onRemember: (term: string) => Promise<void>; onRelated: (entry: Entry) => void }) {
-  const [open, setOpen] = useState(false), t = labels[locale];
+const GrammarEntry = memo(function GrammarEntry({ entry, entries, initialOpen, locale, overlay, onRemember, onRelated }: { entry: Entry; entries: Entry[]; initialOpen: boolean; locale: Locale; overlay: Overlay | null; onRemember: (term: string) => Promise<void>; onRelated: (entry: Entry) => void }) {
+  const [open, setOpen] = useState(initialOpen), t = labels[locale];
   const { prose, lang } = proseFor(entry, locale, overlay);
   const dir = lang === 'ar' ? 'rtl' : 'ltr';
-  return <AnimatedDetails id={`grammar-${entry.id}`} onExpandedChange={expanded => { if (expanded) { setOpen(true); void onRemember(entry.headword); } }} onToggle={event => setOpen(event.currentTarget.open)}><summary><span><strong lang="en" dir="ltr">{entry.headword}</strong><small lang={lang} dir={dir}>{prose.question}</small></span></summary>{open && <div className="grammar-detail"><p><strong lang={locale}>{labelText(locale, t.answer)}</strong><span lang={lang} dir={dir}>{prose.summary}</span></p><div><strong lang={locale}>{labelText(locale, t.usage)}</strong>{prose.usage.split('\n\n').map((paragraph, index) => <p key={index} lang={lang} dir={dir}>{paragraph}</p>)}</div><p><strong lang={locale}>{labelText(locale, t.pattern)}</strong><span lang="en" dir="ltr">{entry.pattern}</span></p><div><strong lang={locale}>{t.examples}</strong><ul lang="en" dir="ltr">{entry.examples.map(example => <li key={example}>{example}</li>)}</ul></div><p><strong lang={locale}>{labelText(locale, t.pitfall)}</strong><span lang={lang} dir={dir}>{prose.pitfall}</span></p><p><strong lang={locale}>{labelText(locale, t.contrast)}</strong><span lang="en" dir="ltr">{entry.contrast}</span></p>{entry.related.length > 0 && <p className="muted">{labelText(locale, t.related)}{entry.related.map(id => { const related = entries.find(other => other.id === id); return related && <button className="grammar-related" key={id} type="button" onClick={() => onRelated(related)}>{related.headword}</button>; })}</p>}</div>}</AnimatedDetails>;
+  return <AnimatedDetails id={`grammar-${entry.id}`} open={open} onExpandedChange={expanded => { if (expanded) { setOpen(true); void onRemember(entry.headword); } }} onToggle={event => setOpen(event.currentTarget.open)}><summary><span><strong lang="en" dir="ltr">{entry.headword}</strong><small lang={lang} dir={dir}>{prose.question}</small></span></summary>{open && <div className="grammar-detail"><p><strong lang={locale}>{labelText(locale, t.answer)}</strong><span lang={lang} dir={dir}>{prose.summary}</span></p><div><strong lang={locale}>{labelText(locale, t.usage)}</strong>{prose.usage.split('\n\n').map((paragraph, index) => <p key={index} lang={lang} dir={dir}>{paragraph}</p>)}</div><p><strong lang={locale}>{labelText(locale, t.pattern)}</strong><span lang="en" dir="ltr">{entry.pattern}</span></p><div><strong lang={locale}>{t.examples}</strong><ul lang="en" dir="ltr">{entry.examples.map(example => <li key={example}>{example}</li>)}</ul></div><p><strong lang={locale}>{labelText(locale, t.pitfall)}</strong><span lang={lang} dir={dir}>{prose.pitfall}</span></p><p><strong lang={locale}>{labelText(locale, t.contrast)}</strong><span lang="en" dir="ltr">{entry.contrast}</span></p>{entry.related.length > 0 && <p className="muted">{labelText(locale, t.related)}{entry.related.map(id => { const related = entries.find(other => other.id === id); return related && <button className="grammar-related" key={id} type="button" onClick={() => onRelated(related)}>{related.headword}</button>; })}</p>}</div>}</AnimatedDetails>;
 });

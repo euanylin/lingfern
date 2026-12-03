@@ -42,12 +42,13 @@ export function publicPrerender(): Plugin {
           const asset = style ? Object.values(bundle).find(item => item.type === 'asset' && item.names.includes(style)) : undefined;
           if (style && !asset) throw Error(`PUBLIC_CSS_MISSING:${style}`);
           for (const locale of localeSchema.options) {
-            const state = { ...base, locale };
+            const state: PublicPageState = { ...base, locale };
+            if (path === '/library/grammar' && !['en', 'zh-Hans', 'zh-Hant'].includes(locale)) state.grammarTranslation = await data(`grammar/i18n/${locale}.json`);
             const body = await render(state);
             if (/<script\b|<!--\$!-->|hidden id="S:/.test(body)) throw Error('PUBLIC_BODY_INCOMPLETE');
             const styled = extractPublicStyles(body);
-            const json = JSON.stringify(state).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
-            let html = renderPageHtml(template, path, '', locale).replace('<div id="root"></div>', () => `<div id="root" data-public-page="${json}">${styled.html}</div>`);
+            const json = JSON.stringify(state).replace(/&/g, '&amp;').replace(/'/g, '&#39;').replace(/</g, '&lt;');
+            let html = renderPageHtml(template, path, '', locale).replace('<div id="root"></div>', () => `<div id="root" data-public-page='${json}'>${styled.html}</div>`);
             if (asset && !html.includes(`href="/${asset.fileName}"`)) html = html.replace('</head>', `<link rel="stylesheet" href="/${asset.fileName}"></head>`);
             if (html === template || !html.includes('data-public-page=') || Buffer.byteLength(html) > 1024 * 1024) throw Error('PUBLIC_HTML_INVALID');
             const file = join(options.dir, prerenderPath(path, locale)!.slice(1));

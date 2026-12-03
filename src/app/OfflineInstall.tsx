@@ -243,7 +243,7 @@ export function OfflineInstall({ locale, online, onReady, profileId, initialInst
     <div className="offline-package-details">
       <fieldset disabled={!catalogueReady || installing || deleting || confirmingRemoval} aria-label={t.select}>
         <label className="offline-search"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4.5 4.5"/></svg><span className="sr-only">{ui.search}</span><SingleLineField ref={searchField} enterKeyHint="search" name="resource-search" value={query} placeholder={ui.search} onChange={event => changeSearch(event.target.value)}/></label>
-        {catalogueReady && <>
+        {(catalogueReady || (checking && downloadableGroups.length > 0)) && <>
           <div className="offline-package-heading"><span aria-live="polite">{t.selectedCount.replace('{count}', String(selected.size))}</span>{visible.length > 0 && <button className="offline-select-all" type="button" onClick={() => selectGroups(visible.map(group => group.id))}>{allVisibleSelected ? t.clear : t.all}</button>}</div>
           {search && !visible.length && <p className="muted" role="status">{ui.empty} <button className="button" type="button" onClick={() => { changeSearch(''); searchField.current?.focus(); }}>{ui.clearSearch}</button></p>}
           <div className="offline-categories">{categories.filter(category => category.groups.some(group => visibleIds.has(group.id))).map(category => <section className="offline-category" key={category.id}><h3>{t.categories[category.id]}</h3>{categoryRows(category)}</section>)}</div>

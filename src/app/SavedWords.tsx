@@ -12,7 +12,7 @@ const problemCopy = messages('savedWords_problemCopy');
 const labels = messages('savedWords');
 const dictionaryLabels = messages('dictionary');
 
-export function SavedWords({ locale, profileId, online, defaultId }: { locale: Locale; profileId: string; online: boolean; defaultId: OnlineDictionaryId }) {
+export function SavedWords({ locale, profileId, online, defaultId, entryPending, onEntryRead }: { locale: Locale; profileId: string; online: boolean; defaultId: OnlineDictionaryId; entryPending?: boolean; onEntryRead?: () => void }) {
   const t = labels[locale];
   const star = dictionaryLabels[locale];
   const [items, setItems] = useState<Memory[]>([]);
@@ -22,6 +22,7 @@ export function SavedWords({ locale, profileId, online, defaultId }: { locale: L
   const [readAttempt, setReadAttempt] = useState(0);
   const [writeFailed, setWriteFailed] = useState(false);
   const readRevision = useRef(0);
+  const addedSense = useRef<string | undefined>(undefined);
   const heading = useRef<HTMLHeadingElement>(null);
   const [busy, setBusy] = useState(false);
   async function load() {
@@ -38,14 +39,15 @@ export function SavedWords({ locale, profileId, online, defaultId }: { locale: L
       setSavedIds(result.items.map(item => item.memoryId)); setProblems(result.problems);
       setReadState('ready');
     } catch { if (revision === readRevision.current) setReadState('failed'); }
+    if (revision === readRevision.current) onEntryRead?.();
   }
   useEffect(() => {
     const observer = liveQuery(() => syncEvents.where('[profileId+type]').equals([profileId, 'saved_item']).count()).subscribe({
       next: () => { void load(); },
-      error: () => { readRevision.current++; setReadState('failed'); },
+      error: () => { readRevision.current++; setReadState('failed'); onEntryRead?.(); },
     });
     return () => { readRevision.current++; observer.unsubscribe(); };
-  }, [profileId, readAttempt]);
+  }, [profileId, readAttempt, onEntryRead]);
   async function act(fn?: () => Promise<unknown>) {
     if (busy || readState !== 'ready') return;
     setBusy(true); setWriteFailed(false);
@@ -54,8 +56,8 @@ export function SavedWords({ locale, profileId, online, defaultId }: { locale: L
     finally { setBusy(false); }
   }
   const blocked = busy || readState !== 'ready';
-  return <section className="saved-words"><h1 ref={heading} tabIndex={-1}>{t.title}</h1>
-    {readState === 'loading' && <p role="status">{copy[locale].loading}</p>}
+  return <section className="saved-words"><h1 hidden={entryPending} ref={heading} tabIndex={-1}>{t.title}</h1>
+    {readState === 'loading' && <p className="sr-only" role="status">{copy[locale].loading}</p>}
     {readState === 'failed' && <p role="alert" className="error">{copy[locale].readError} <button className="button" type="button" onClick={() => { heading.current?.focus(); setReadState('loading'); setReadAttempt(previous => previous + 1); }}>{copy[locale].retry}</button></p>}
     {writeFailed && <p role="alert" className="error">{t.failed}</p>}
     {readState === 'ready' && !items.length && !problems.length && <p>{t.empty}</p>}{!online && !!items.length && <p role="status" className="muted">{copy[locale].onlineLookupOffline}</p>}
@@ -66,7 +68,8 @@ export function SavedWords({ locale, profileId, online, defaultId }: { locale: L
       const dictionary = onlineDictionaries.find(entry => entry.id === defaultId)!;
       const onlineLabel = copy[locale].onlineLookupLink.replace('{dictionary}', dictionary.name).replace('{query}', item.term);
       return <article key={item.memoryId} className="saved-word"><AnimatedDetails open><summary className="saved-word-heading"><h2 lang="en" dir="ltr">{item.term}</h2><span className="saved-word-actions">{online ? <a className="saved-word-lookup" href={onlineDictionaryUrl(item.term, defaultId)} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer" title={onlineLabel} aria-label={onlineLabel}>{copy[locale].onlineLookup} ↗</a> : <span className="saved-word-lookup muted" aria-disabled="true">{copy[locale].onlineLookup} ↗</span>}
-        <button type="button" aria-disabled={blocked} className="sense-star" aria-pressed={saved} aria-label={`${saved ? star.remove : star.save} ${item.definition}`} title={saved ? star.remove : star.save} onClick={() => void act(async () => {
+        <button type="button" aria-disabled={blocked} className="sense-star" data-added={addedSense.current === item.memoryId || undefined} aria-pressed={saved} aria-label={`${saved ? star.remove : star.save} ${item.definition}`} title={saved ? star.remove : star.save} onClick={() => void act(async () => {
+          addedSense.current = saved ? undefined : item.memoryId;
           if (saved) await removeSense(profileId, item.memoryId);
           else await saveSense(profileId, item.memoryId, item.term, item.definition);
         })}><span aria-hidden="true">{saved ? '★' : '☆'}</span></button></span></summary><div className="sense-definition"><p lang="en" dir="ltr">{item.definition}</p></div>

@@ -118,6 +118,28 @@ test('cold Library does not enable unchecked content before its first resource r
   await expect(page.locator('.offline-search textarea')).toBeEnabled();
 });
 
+test('a cached Library catalogue keeps its rows while installation status is pending', async ({ page }) => {
+  await page.goto('/library');
+  const dictionary = page.locator('.package-row').filter({ has: page.getByRole('checkbox', { name: '英英词典', exact: true }) });
+  await expect(dictionary).toBeVisible();
+  await page.route(/\/src\/data\/offline\.ts(?:\?.*)?$/, async route => {
+    const response = await route.fetch();
+    await route.fulfill({ response, body: `${await response.text()}\nconst pendingScan = new Promise(resolve => window.finishInstallScan = resolve); installedOfflineGroups = async () => { await pendingScan; return new Set(['dictionary']); };` });
+  });
+  await page.reload();
+  const checkbox = dictionary.getByRole('checkbox');
+  await expect(dictionary).toBeVisible();
+  await expect(checkbox).toBeDisabled();
+  await expect(dictionary.locator('.package-status')).toHaveCount(0);
+  await expect(page.locator('.offline-selection-actions')).toHaveCount(0);
+  await page.evaluate(() => Reflect.get(window, 'finishInstallScan')());
+  await expect(checkbox).toBeEnabled();
+  await expect(dictionary.locator('.package-status')).toHaveText('已安装');
+  await checkbox.check();
+  await expect(page.locator('.offline-remove')).toBeEnabled();
+  await expect(page.locator('.offline-actions .primary')).toHaveCount(0);
+});
+
 for (const [locale, width, colorScheme] of [['zh-Hans', 390, 'dark'], ['en', 1440, 'light'], ['ar', 375, 'dark']] as const) test.describe(`navigation state: ${locale}, ${width}px`, () => {
   test.use({ viewport: { width, height: 844 }, locale: locale === 'zh-Hans' ? 'zh-CN' : locale, colorScheme, reducedMotion: locale === 'ar' ? 'reduce' : 'no-preference' });
 

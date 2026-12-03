@@ -247,7 +247,18 @@ test('desktop reading follows page scrolling beside a pinned answer card, with f
   await page.getByRole('button', { name: '提交练习', exact: true }).click();
   await expect(page.locator('#workspace-result')).toBeVisible(); await expect(page.locator('#workspace-result')).toBeFocused(); await expect(page.locator('.workspace-review')).toHaveCount(all.length);
   expect(await page.evaluate(async id => (await (await import('/src/data/db.ts' as string)).attempts.where('sessionId').equals(id).toArray()).every((attempt: {correct: boolean}) => attempt.correct), id)).toBe(true);
+  await page.addInitScript(() => {
+    function sample() {
+      const review = document.querySelector('.feedback');
+      if (!review) { requestAnimationFrame(sample); return; }
+      Reflect.set(window, 'firstSavedReview', { rows: review.querySelectorAll('.workspace-review').length, animation: getComputedStyle(review).animationName, focus: document.activeElement?.id, jump: !!document.querySelector('.question-jump'), number: document.querySelector('.question-number > span')?.textContent });
+    }
+    requestAnimationFrame(sample);
+  });
   await page.setViewportSize({ width: 375, height: 812 }); await page.reload();
+  await expect(page.locator('.question-jump')).toBeVisible();
+  const number = await page.locator('.question-number > span').textContent();
+  await expect.poll(() => page.evaluate(() => Reflect.get(window, 'firstSavedReview'))).toEqual({ rows: all.length, animation: 'none', focus: 'workspace-result', jump: true, number });
   await expect(page.locator('.workspace-questions')).toHaveAttribute('data-open', 'true');
   await expect(page.locator('#workspace-result')).toBeVisible();
 });

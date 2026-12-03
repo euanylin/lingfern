@@ -261,6 +261,35 @@ test('a cold reload paints complete records in the first fern frame', async ({ p
   expect(result.ready.growth).toBeCloseTo(fernGrowth(0, 0, 100).stem, 12);
 });
 
+test('a slow lookup read leaves Library and Today available and reserves the fern space', async ({ page }) => {
+  await page.route(/\/src\/data\/lookupHistory\.ts(?:\?.*)?$/, async route => {
+    const response = await route.fetch();
+    await route.fulfill({ response, body: `${await response.text()}\nconst originalRead = readLookupHistory; readLookupHistory = async (...args) => { readLookupHistory = originalRead; await new Promise(resolve => window.releaseLookupRead = resolve); return originalRead(...args); };` });
+  });
+  await page.goto('/library');
+  const historyLink = page.locator('.library-history-entry a');
+  await expect(historyLink).toBeVisible();
+  expect(await page.evaluate(() => 'releaseLookupRead' in window)).toBe(false);
+  await historyLink.click();
+  const history = page.locator('.lookup-history');
+  await expect(history.getByRole('status')).toHaveCSS('clip', 'rect(0px, 0px, 0px, 0px)');
+  await expect(history.getByText('暂无查询记录。')).toHaveCount(0);
+  await page.waitForFunction(() => typeof Reflect.get(window, 'releaseLookupRead') === 'function');
+  await page.evaluate(() => Reflect.get(window, 'releaseLookupRead')());
+  await expect(history.getByText('暂无查询记录。')).toBeVisible();
+
+  await page.goto('/today');
+  await expect(page.locator('.primary-task.reading-task button').first()).toBeEnabled();
+  const slot = page.locator('.today-hero .fern-space');
+  await expect(slot).toHaveAttribute('aria-hidden', 'true');
+  const bounds = await slot.boundingBox();
+  await page.waitForFunction(() => typeof Reflect.get(window, 'releaseLookupRead') === 'function');
+  await page.evaluate(() => Reflect.get(window, 'releaseLookupRead')());
+  const fern = page.locator('.today-hero .fern');
+  await expect(fern).toHaveAttribute('aria-label', /查询 0 项/);
+  expect(await fern.boundingBox()).toEqual(bounds);
+});
+
 test('retargets a running animation without replacing nodes or restarting from rest', async ({ page }) => {
   await page.goto('/today');
   await expect(page.locator('.fern')).toHaveAttribute('data-growth', '0');

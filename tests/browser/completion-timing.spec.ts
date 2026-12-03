@@ -53,6 +53,7 @@ for (const [locale, title, confirm] of [['zh-Hans', '核对学习记录时间', 
   await page.goto('/progress');
   const panel = page.locator('.completion-timing');
   await panel.locator('summary').click();
+  await expect(page.locator('.progress-empty')).toHaveCount(0);
   await expect(panel.locator('summary')).toHaveText(title);
   await expect(panel.locator('time')).toHaveCount(4);
   for (let index = 0; index < 4; index++) {

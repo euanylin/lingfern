@@ -10,7 +10,7 @@ import orderListeningSources from '../../public/audio/a2-speech/ORDER.json';
 import personalListeningSources from '../../public/audio/a2-speech/PERSONAL.json';
 import { sourcePacks, installedSourcePacks, installSourcePack } from '../data/sourcePacks';
 import { goalReviews } from '../data/goalReview';
-import { spokenCorpusLesson } from '../core/spokenCorpus';
+import { relatedListeningRoots, spokenCorpusLesson } from '../core/spokenCorpus';
 import { filterCorpusRoots, corpusLesson } from '../core/corpus';
 import { beginnerSentenceReady, corpusInterestMatch, corpusPreferenceScore, corpusOperation, corpusPracticeHistory } from '../core/corpusPractice';
 import { wordListeningLesson, wordListeningWords } from '../core/wordListening';
@@ -126,7 +126,7 @@ async function selectedPractice(selection: PracticeSelection, input: { preferenc
   return practiceSelectionMatches(result, selection) ? result : undefined;
 }
 
-export async function prepareCorpusPractice({ profileId, preferences, history, records, online, skill, topic, selection, previewIds = [], previewRoots = new Set<string>() }: {
+export async function prepareCorpusPractice({ profileId, preferences, history, records, online, skill, topic, selection, previewIds = [], previewRoots: previousPreviewRoots = new Set<string>() }: {
   locale: Locale; profileId: string; preferences?: Preferences; history: Session[]; records: Attempt[]; online: boolean; skill: 'reading' | 'listening'; topic?: Preferences['interests'][number]; selection?: PracticeSelection; previewIds?: string[]; previewRoots?: ReadonlySet<string>;
 }): Promise<{ lesson?: Lesson; reason?: PracticeReason; downloadFailed: boolean }> {
   if (selection) selection = practiceSelectionSchema.parse(selection);
@@ -142,7 +142,9 @@ export async function prepareCorpusPractice({ profileId, preferences, history, r
   const freshReview = focus?.reason === 'review';
   const contacts = await exposures.where('profileId').equals(profileId).toArray();
   const seen = new Set([...reserved, ...previewIds, ...contacts.flatMap(exposure => (exposure.contacts ?? []).map(contact => contact.materialId)).filter(id => id.startsWith('corpus-')).map(id => id.slice('corpus-'.length))]);
-  const seenRoots = qualifiedKnownRoots([...ownHistory.flatMap(session => session.lesson.materials.map(material => material.rootId)), ...contacts.map(contact => contact.rootId)], ownHistory.flatMap(session => session.lesson.materials));
+  const knownRoots = qualifiedKnownRoots([...ownHistory.flatMap(session => session.lesson.materials.map(material => material.rootId)), ...contacts.map(contact => contact.rootId)], ownHistory.flatMap(session => session.lesson.materials));
+  const seenRoots = skill === 'listening' ? relatedListeningRoots(knownRoots) : knownRoots;
+  const previewRoots = skill === 'listening' ? relatedListeningRoots(previousPreviewRoots) : previousPreviewRoots;
   const [packSeed, seed] = crypto.getRandomValues(new Uint32Array(2));
   if (selection && (selection.kinds.length || selection.materials.length)) {
     const resources = practiceResources(profileId, maxWords);
@@ -226,7 +228,15 @@ export async function prepareCorpusPractice({ profileId, preferences, history, r
       const installedPacks = await installedSourcePacks(profileId);
       const available = sourcePacks.filter(pack => pack.skill === skill && (!topics.length || topics.some(topic => topic === pack.topic)) && !installedPacks.has(pack.id) && (skill === 'listening' ? pack.minSeconds !== null && pack.minSeconds <= maxSeconds : pack.minWords !== null && pack.minWords <= maxWords));
       if (available.length) {
-        try { yield await installSourcePack(available[packSeed % available.length].id, profileId); }
+        let chosen = available[packSeed % available.length];
+        if (skill === 'listening' && !interests?.length) {
+          // Extra ZIPs for the same topic should not increase its share of ordinary starts.
+          const availableTopics = [...new Set(available.map(pack => pack.topic))];
+          const topic = availableTopics[packSeed % availableTopics.length];
+          const packs = available.filter(pack => pack.topic === topic);
+          chosen = packs[Math.floor(packSeed / availableTopics.length) % packs.length];
+        }
+        try { yield await installSourcePack(chosen.id, profileId); }
         catch { downloadFailed = true; }
         if (skill === 'listening') yield undefined;
       }
@@ -281,11 +291,13 @@ export async function prepareCorpusPractice({ profileId, preferences, history, r
       const installedBanks = topics.length ? loadedBanks.map(bank => ({ ...bank, records: bank.records.map(record => ({ ...record, clips: record.clips.filter(clip => corpusInterestMatch(record.title + '\n' + clip.text, topics)) })).filter(record => record.clips.length) })).filter(bank => bank.records.length) : loadedBanks;
       const qualifiedSeconds = qualifiedLongSeconds(installedBanks, preferences?.listening, maxSeconds);
       const banks = (source?.spoken && !interests?.length ? [source.spoken] : installedBanks).map(bank => ({ ...bank, records: bank.records.filter(source => !previewRoots.has(source.rootId)) }));
-      for (const freshOnly of freshReview ? [true, false] : [false]) {
+      const preferNewWorks = freshReview || (!focus && seenRoots.size > 0);
+      for (const freshOnly of preferNewWorks ? [true, false] : [false]) {
+        const applicationBanks = installedBanks.map(other => ({ ...other, records: other.records.filter(record => !previewRoots.has(record.rootId) && (!freshOnly || !seenRoots.has(record.rootId))) }));
         for (let offset = 0; offset < banks.length; offset++) {
           const bank = banks[(packSeed + offset) % banks.length];
-          const applicationBanks = installedBanks.map(other => ({ ...other, records: other.records.filter(record => !previewRoots.has(record.rootId) && (!freshOnly || !seenRoots.has(record.rootId))) }));
           const eligible = freshOnly ? { ...bank, records: bank.records.filter(source => !seenRoots.has(source.rootId)) } : bank;
+          if (freshOnly && !eligible.records.length) continue;
           let candidate = spokenCorpusLesson(eligible, seen, seed, qualifiedSeconds, preferences?.listening, interests, requestedFocus, requestedFocus ? focus?.operation : undefined, applicationBanks);
           if (candidate && unfamiliarGoals.has(candidate.goalId) && candidate.materials.some(material => seenRoots.has(material.rootId))) {
             const unseen = { ...eligible, records: eligible.records.filter(record => !seenRoots.has(record.rootId)) };

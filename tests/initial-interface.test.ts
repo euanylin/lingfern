@@ -27,6 +27,15 @@ it('uses the same first-profile fallback as the application without changing sel
   expect((await settings.get('activeProfile'))?.value).toBe('missing');
 });
 
+it('checks for a draft only for the selected tree editor', async () => {
+  await profiles.bulkAdd(['a', 'b'].map(id => ({ id, name: id, createdAt: new Date().toISOString() })));
+  await settings.bulkPut([{ key: 'activeProfile', value: 'b' }, { key: 'profile:a:treeDraft', value: '{}' }]);
+  expect(await readInitialInterface('en', true)).toEqual(defaultInterface('en'));
+  await settings.put({ key: 'profile:b:treeDraft', value: '{}' });
+  expect(await readInitialInterface('en')).toEqual(defaultInterface('en'));
+  expect(await readInitialInterface('en', true)).toEqual({ ...defaultInterface('en'), hasTreeDraft: true });
+});
+
 it('rejects invalid display values without replacing stored settings', async () => {
   await profiles.add({ id: 'a', name: 'A', createdAt: new Date().toISOString() });
   await settings.bulkPut(['locale', 'theme', 'desktopNavDisplay', 'mobileNavDisplay'].map(key => ({ key: `profile:a:${key}`, value: '<invalid>' })));

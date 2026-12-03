@@ -87,11 +87,10 @@ export function Welcome({ locale, profileId, online, date, onDayChange, onContin
       if (!layers) return;
       const { card, window, shadow, shade } = layers;
       const distance = wrapCard(index - value + 4.5) - 1.5, away = Math.abs(distance);
-      const x = distance * shift;
       const scale = 1 - .12 * Math.min(away, 1) - .1 * Math.max(0, away - 1);
       // Project depth without tilting scroll surfaces.
       const projection = 1600 / (1600 + 100 * away);
-      card.style.transform = reduced ? 'none' : `translate(${x}px,0) scale(${scale * projection})`;
+      card.style.transform = reduced ? 'none' : `translateX(calc(${distance} * var(--welcome-card-spacing))) scale(${scale * projection})`;
       const inert = index !== next || drag.current?.axis === 'x';
       if (window.inert !== inert) window.inert = inert;
       if (card.dataset.current !== String(index === next)) { card.dataset.current = String(index === next); card.setAttribute('aria-hidden', String(index !== next)); }
@@ -108,7 +107,7 @@ export function Welcome({ locale, profileId, online, date, onDayChange, onContin
       const visibleLink = links && Array.from(links).find(link => link.getClientRects().length > 0);
       (visibleLink ?? dots.current[next]?.parentElement)?.focus({ preventScroll: true });
     }
-  }, [reduced, shift]);
+  }, [reduced]);
   // Refresh spring geometry without restarting it.
   const livePaint = useRef(paint);
   useLayoutEffect(() => { livePaint.current = paint; paint(current.current); }, [paint]);

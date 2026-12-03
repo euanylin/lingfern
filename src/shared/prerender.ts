@@ -7,6 +7,7 @@ export const publicPageStateSchema = z.object({
   day: z.iso.date(),
   locale: localeSchema.optional(),
   grammar: z.unknown().optional(),
+  grammarTranslation: z.unknown().optional(),
   ipa: z.unknown().optional(),
   sounds: z.unknown().optional(),
 }).strict();

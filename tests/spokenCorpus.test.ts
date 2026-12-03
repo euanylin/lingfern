@@ -171,6 +171,31 @@ it('keeps multiple recordings of one original work under one bounded root', () =
  expect(spokenCorpusSchema.safeParse(corpus).success).toBe(false);
 });
 
+it('keeps the two VOA sprint and marathon editions from serving as independent practice for each other', async () => {
+  const roots = ['voa-article-5596551', 'voa-article-7444324'];
+  const banks = await Promise.all(roots.map(async (root, index) => {
+    const topic = index === 0 ? 'sport' : 'language';
+    for (const entry of sourceCatalogue.packs.filter(pack => pack.skill === 'listening' && pack.topic === topic && pack.sourceFamilies.includes('voa'))) {
+      const bytes = readFileSync('public' + entry.path);
+      const raw = JSON.parse(strFromU8(unzipSync(bytes)['spoken.json']));
+      if (!raw.records.some((record: { rootId: string }) => record.rootId === root)) continue;
+      return (await inspectCommunityPack(bytes)).spoken!;
+    }
+    throw Error('Missing verified recording ' + root);
+  }));
+  const editions = banks.map((bank, index) => ({ ...bank, records: bank.records.filter(record => record.rootId === roots[index]) }));
+  for (const [index, primary] of editions.entries()) {
+    const related = editions[1 - index];
+    const independent = { ...banks[index], records: banks[index].records.filter(record => record.rootId !== roots[index]) };
+    for (const seed of [0, 1, 17]) {
+      const generate = (partners: typeof editions) => spokenCorpusLesson(primary, new Set(), seed, 60, 'B2', [], 'completion', undefined, partners);
+      expect(generate([related])).toBeUndefined();
+      expect(generate([related, independent])?.materials.map(material => material.rootId))
+        .toEqual([roots[index], independent.records[0].rootId]);
+    }
+  }
+});
+
 it('uses source sentence order when a valid recording contains no restoration word', () => {
   const corpus = bank();
   const text = 'The red bus stops by the old shop each day. We get on and sit near the back. Then we go past the park and the lake and head back to the shop.';
@@ -306,7 +331,7 @@ it('generates the requested listening task within eligible clips and records the
     expect(lesson.generation).toMatchObject({ focus: kind });
     expect(lesson.materials.every(material => 'kind' in material.questions[0] && material.questions[0].kind === kind)).toBe(true);
   }
-  expect(spokenCorpusLesson(bank(), new Set(), 0, 60, 'B1', [], 'matching')).toBeDefined();
+  expect(spokenCorpusLesson(bank(), new Set(), 0, 60, 'B1', [], 'matching')).toBeUndefined();
 });
 
 
@@ -334,23 +359,24 @@ it('generates exact semantic listening evidence with a different-root same-opera
     const seen = new Set(lesson.materials.map(material => material.id.slice('corpus-'.length)));
     expect(spokenCorpusLesson(corpus, seen, seed, 35, 'B2', [], 'evidence', operation)?.materials.some(material => seen.has(material.id.slice('corpus-'.length)))).not.toBe(true);
   }
-  const beginner = spokenCorpusLesson(corpus, new Set(), 2, 35, 'A2', [], 'evidence')!;
-  expect(beginner.materials.every(material => !('kind' in material.questions[0]) || material.questions[0].kind !== 'evidence')).toBe(true);
+  expect(spokenCorpusLesson(corpus, new Set(), 2, 35, 'A2', [], 'evidence')).toBeUndefined();
 });
 
 it('follows actual qualified and attributed recordings with contextual unscored interpretation, not a generic summary', async () => {
   const corpus = (await inspectCommunityPack(readSourcePackFixture('wikipedia-listening-001'))).spoken!;
   const qualification = `evidence:${qualificationPrompt}`;
   const attribution = 'evidence:Which sentence explicitly attributes a claim to a named source?';
+  const partner = (await inspectCommunityPack(readSourcePackFixture('wikipedia-listening-009'))).spoken!;
+  expect(spokenCorpusLesson(corpus, new Set(), 0, 60, 'B2', [], 'evidence', attribution)).toBeUndefined();
   const inspected = new Set<string>();
   for (const operation of [qualification, attribution]) for (const point of ['B1', 'B2', 'C1', 'C2'] as const) for (let seed = 0; seed < 12; seed++) {
-    const lesson = spokenCorpusLesson(corpus, new Set(), seed, 60, point, [], 'evidence', operation)!;
+    const lesson = spokenCorpusLesson(corpus, new Set(), seed, 60, point, [], 'evidence', operation, operation === attribution ? [partner] : [])!;
     expect(corpusOperation(lesson.materials[0].questions[0])).toBe(operation);
     expect(lesson.goal.en).toBe(lesson.goal['zh-Hans']);
     expect(lesson.teaching!.en).toBe(lesson.teaching!['zh-Hant']);
     for (const material of lesson.materials) {
       const evidence = material.questions[0], response = material.questions[1];
-      if (corpusOperation(evidence) !== operation) continue;
+      expect(corpusOperation(evidence)).toBe(operation);
       inspected.add(material.id.slice('corpus-'.length));
       if (!('kind' in response) || response.kind !== 'response') throw new Error('Expected unscored interpretation');
       expect(response.prompt).not.toContain('Summarize');
@@ -370,27 +396,24 @@ it('follows actual qualified and attributed recordings with contextual unscored 
         expect(response.explanation.en).toContain('does not establish truth');
       }
     }
-    if (operation === attribution) {
-      // Preserve fallback when only one source supports an operation; claim no transfer.
-      expect(corpusOperation(lesson.materials[1].questions[0])).not.toBe(operation);
-    }
+    expect(lesson.materials[0].rootId).not.toBe(lesson.materials[1].rootId);
   }
-  expect(inspected.size).toBe(4);
+  expect(inspected.size).toBe(5);
   for (const point of ['A1', 'A2'] as const) {
     const beginner = spokenCorpusLesson(corpus, new Set(), 2, 60, point)!;
     for (const material of beginner.materials) expect(material.questions[1].prompt).toBe('Write one short sentence about what you heard. Use a few words from the recording.');
   }
 });
 
-it('prefers a recording supporting the default operation without inventing a same-operation fallback', () => {
+it('falls back to a complete same-operation pair only for an automatic listening start', () => {
   const corpus = bank();
   const texts = ['The visitors entered the museum through the main entrance during the morning.', 'The museum opened its doors in June. Visitors entered through the main gate. The guide described the collection inside.'];
   corpus.records.forEach((record, index) => { const clip = record.clips[0]; clip.text = texts[index]; clip.wordCount = clip.text.split(/\s+/).length; clip.segments = [{ ...clip.segments[0], text: clip.text, start: 0, end: clip.text.length }]; });
   for (const point of ['A2', 'B1', 'C2'] as const) {
     const lesson = spokenCorpusLesson(corpus, new Set(), 0, 20, point)!;
-    expect(corpusOperation(lesson.materials[0].questions[0])).toBe('sequence');
-    expect(lesson.materials[0].rootId).toBe(corpus.records[1].rootId);
-    expect(corpusOperation(lesson.materials[1].questions[0])).toBe('completion');
+    expect(lesson.materials.map(material => corpusOperation(material.questions[0]))).toEqual(['completion', 'completion']);
+    expect(lesson.generation).not.toHaveProperty('focus');
+    expect(spokenCorpusLesson(corpus, new Set(), 0, 20, point, [], 'sequence')).toBeUndefined();
     expect(new Set(lesson.materials.map(material => material.rootId)).size).toBe(2);
     expect(lesson.communityPackageId).toBe(corpus.communityPackageId);
     const explicit = spokenCorpusLesson(corpus, new Set(), 2, 20, point, [], 'completion')!;

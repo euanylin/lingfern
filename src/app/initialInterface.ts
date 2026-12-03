@@ -4,11 +4,19 @@ import { localeSchema, type Locale } from '../shared/locale';
 
 export type NavDisplay = 'text' | 'icon' | 'both';
 export const navDisplay = (value?: string): value is NavDisplay => value === 'text' || value === 'icon' || value === 'both';
-export type InitialInterface = { locale: Locale; theme: string; palette: PaletteId; desktopNavDisplay: NavDisplay; mobileNavDisplay: NavDisplay };
+export type InitialInterface = { locale: Locale; theme: string; palette: PaletteId; desktopNavDisplay: NavDisplay; mobileNavDisplay: NavDisplay; hasTreeDraft?: true };
 export const defaultInterface = (locale: Locale): InitialInterface => ({ locale, theme: 'system', palette: 'basic', desktopNavDisplay: 'text', mobileNavDisplay: 'both' });
 
+export function applyInterfaceDisplay(locale: Locale, desktop: NavDisplay, mobile: NavDisplay) {
+  const root = document.documentElement;
+  root.dataset.desktopNav = desktop;
+  root.dataset.mobileNav = mobile;
+  try { localStorage.setItem('lingfern-interface-v1', JSON.stringify({ locale, desktop, mobile })); }
+  catch { /* The profile remains authoritative when storage is unavailable. */ }
+}
+
 // Read presentation settings together before the first client paint; never save defaults.
-export async function readInitialInterface(fallback: Locale): Promise<InitialInterface> {
+export async function readInitialInterface(fallback: Locale, checkTreeDraft = false): Promise<InitialInterface> {
   return db.transaction('r', profiles, settings, async () => {
     const selected = (await settings.get('activeProfile'))?.value;
     const profile = (selected ? await profiles.get(selected) : undefined) ?? await profiles.toCollection().first();
@@ -21,6 +29,7 @@ export async function readInitialInterface(fallback: Locale): Promise<InitialInt
       palette: paletteId(palette?.value),
       desktopNavDisplay: navDisplay(desktop?.value) ? desktop.value : 'text',
       mobileNavDisplay: navDisplay(mobile?.value) ? mobile.value : 'both',
+      ...(checkTreeDraft && await settings.where(':id').equals(`profile:${profile.id}:treeDraft`).count() ? { hasTreeDraft: true } : {}),
     };
   });
 }

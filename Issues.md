@@ -1,6 +1,6 @@
 # Current issues and limits
 
-Updated 2026-12-02. Use the [handoff](DEVELOPMENT_HANDOFF.md) for release state and [implementation status](IMPLEMENTATION_STATUS.md) for the feature and source map.
+Updated 2026-12-03. Use the [handoff](DEVELOPMENT_HANDOFF.md) for release state and [implementation status](IMPLEMENTATION_STATUS.md) for the feature and source map.
 
 <a id="open-observation"></a>
 
@@ -8,13 +8,13 @@ Updated 2026-12-02. Use the [handoff](DEVELOPMENT_HANDOFF.md) for release state 
 
 | ID | Evidence and impact | Next action and acceptance |
 |---|---|---|
-| CORPUS-TOPIC-BALANCE | The November 24 run added 5,627 reading passages and 138 listening clips across 18 topics. In the sampled 1,536 starts per profile, new primary listening appeared in 103 fresh online starts, zero returning online starts with older packs and 605 starts offline with the new packs. Six topics gained only two clips each. | Collect publisher-confirmed continuous recordings for the sparsest topics. Recheck returning exposure with the same seed and history profiles, including the earlier five-point topic-exposure and repeated-work criteria. [Results and criteria](docs/history/README.md#corpus-and-teaching) |
-| TREE-FIRST-PAINT-FIT | The reported mobile trace had CLS 0.106. Compiled Chrome at 412 × 823 px confirmed the fit fix reused the root node with 0.047 px movement and no layout-shift entries. The test used isolated browser data and stubbed API and Service Worker registration. The prerendered toolbar shows 100% until hydration. | Repeat the mobile PageSpeed run on the published tree route, record the deployment tested, and check fit, zoom and fullscreen controls. |
-| DEVELOPMENT-DEPENDENCY-ADVISORIES | The December 1 fix pins `glob` for `workbox-build` in [package.json](package.json). | When Workbox accepts a patched version, remove the override and verify the resolved dependency and offline build. |
+| CORPUS-TOPIC-BALANCE | Two more VOA recordings qualified for local business and sport practice. In the follow-up comparison of 1,280 fresh A2–C2 listening starts, the six priority topics appeared in 360 primary materials (previously 355) and 365 application materials (previously 372). | Qualify independent recordings for sparse topics and compare both sides of practice across skills and installation states. The five-percentage-point target remains open. [Listening selection](#december-3-listening-selection) · [New recordings and pairing](#december-3-recordings-and-pairing) |
+| TREE-FIRST-PAINT-FIT | The original mobile trace reported CLS 0.106. On December 3, Lighthouse 13.7.0 and a separate throttled Chrome trace both measured CLS 0 on the published tree at 412 × 823 px. Lighthouse reported LCP 3.75 s. The page returned HTTP 200 from Worker `453967d7-1e41-4058-a598-459d1c4ee929`. Google Public DNS returned both A and AAAA records. | Obtain a hosted mobile PageSpeed report when available. The anonymous API returned HTTP 429 for its daily quota and the web form could not resolve the URL. Measurements are under `private/verification/issue-followup-20261203/` and `private/verification/tree-first-paint-20261203/`. |
+| DEVELOPMENT-DEPENDENCY-ADVISORIES | The December 3 full-lock npm audit reports zero advisories after updating Terser to 5.51.4 and Miniflare's ws to 8.23.1. Workbox Build 7.4.1 still requests glob ^11.0.1 and the current Miniflare pins ws 8.21.0. | Keep the two scoped [overrides](package.json) until their respective upstreams accept patched versions. Remove each independently and rerun the audit, dependency resolution and affected offline build or local Worker check. |
 
 ## Syntax-analysis boundaries
 
-The November 30 audit validated specific repairs across the rule route and four installed models. New comparisons should retain source-token alignment, both lexical routes, exact gap parents, ambiguity controls, per-sentence dependency gains and declines, and warmed long-input timing. [Latest evidence](docs/history/README.md#tree-and-appearance-records) (local evidence: `docs/history/2026-11-30-tree-system-audit.md#integrated-review-of-lexical-evidence-clauses-and-model-alignment`)
+The November 30 audit covered the rule route and four installed models. The [December 3 quotation repair](#december-3-syntax-tree) was compared on the built-in and WordNet lexical routes. Future comparisons should retain source-token alignment, exact gap parents, ambiguity controls, per-sentence dependency gains and declines, and warmed long-input timing. [Model audit](docs/history/README.md#tree-and-appearance-records)
 
 | ID | Remaining limitation and verification |
 |---|---|
@@ -26,6 +26,52 @@ The November 30 audit validated specific repairs across the rule route and four 
 `src/shared/tree-lexicon.ts` is generated from the installed WordNet buckets. Regenerate it with `npm run tree:lexicon` after dictionary changes. [Lexicon regression](tests/tree-lexicon.test.ts)
 
 ## Resolved maintenance issues
+
+### Settings refresh
+
+Refreshing Settings could replace its preferences with “Loading page…” while the sync-conflict module loaded. Settings now keeps the preferences usable during that wait. The shared route fallback uses a visually hidden status on direct entry and refresh. The delayed-chunk comparison on the compiled Settings and Bookmarks pages is under `private/verification/refresh-loading-20261203/`. [Settings keyboard regression](tests/browser/public-prerender.spec.ts) · [Startup status checks](tests/browser/startup-status.spec.ts) · [Interface guidance](Interface_Design.md#g13-empty-slow-and-failed-states)
+
+### Refreshing Library, History and Introduction
+
+Slow download or import modules hid Library’s reference links. A slow session list hid the History back link, and pending time corrections could appear alongside an empty-history message. These sections now load independently on refresh. Introduction’s Start button also works while the optional Settings preview loads. Browser comparisons are in `private/verification/route-loading-audit-20261203/`. [Library navigation and retry](tests/browser/lazy-loading.spec.ts) · [History navigation](tests/browser/progress-records.spec.ts) · [Time corrections](tests/browser/completion-timing.spec.ts) · [Introduction](tests/browser/public-prerender.spec.ts)
+
+The app also waited for a lookup-history count on every page. Today now reads it for the growth fern while practice is available. Bookmarks, lookup history and learning sessions announce an initial read to assistive technology and show actionable errors on failure. [Delayed reads and fern first paint](tests/browser/fern.spec.ts) · [Bookmark retry](tests/browser/memory.spec.ts) · [Session recovery](tests/browser/learning-scope.spec.ts)
+
+On an ordinary 390 px Settings reload, the account and backup sections appeared about 317 and 617 ms after preferences, moving the update and About rows. Library and populated History showed a similar 300 ms gap. The current route now begins fetching its modules during the profile read and uses ready sections in the first render. Settings uses the confirmed profile name immediately. Library can show cached catalogue rows while it checks installation status. The initial Today quotation and Settings status text start at full opacity. Desktop and narrow Chrome frame captures are in `private/verification/refresh-first-frame-20261203/`. [Settings first frame](tests/browser/public-prerender.spec.ts) · [Library and History first frames](tests/browser/lazy-loading.spec.ts) · [Catalogue readiness](tests/browser/settings-ready.spec.ts) · [Quotation and slow-storage checks](tests/browser/startup-status.spec.ts)
+
+### Refreshing tools, onboarding and saved work
+
+A reload could show the example tree before a saved draft, the top of the IPA chart before a linked symbol, or the top of a completed exercise before its result. Introduction’s side cards moved out from the centre, and a narrow Today page could move Practice and History when its quote arrived. These views now restore the opened content and its position for the first visible frame. The public tools also restore the saved language and navigation display, and completed exercises restore the current question alongside its results. [Reference tools](tests/browser/reference-refresh.spec.ts) · [Introduction and public navigation](tests/browser/public-prerender.spec.ts) · [Learning workspace](tests/browser/material-workspace.spec.ts)
+
+On Settings and Library, a reload from the bottom previously returned to the top. Reloading now restores the scroll offset when the content is tall enough and yields to fresh input. At 390 px the measured offsets were 551 and 2,970 px respectively. At 1,280 px they were 531 and 3,006 px. All four were preserved. Local frame captures and installed offline comparisons are in `private/verification/other-refresh-20261203/`. [Scroll restoration](tests/browser/scrollbars.spec.ts) · [Setup focus and reading position](tests/browser/first-run.spec.ts)
+
+### December 3 recordings and pairing
+
+Two continuous VOA excerpts qualified for ordinary local listening. *The Cost of Doing Business* contributes 22.425 s and *Do You Have a Sprinter or Marathon Mentality?* contributes 20.875 s. Each has five source-aligned sentences. Codex checked the original article, speaker, reuse scope, transcript, decoded audio and sentence boundaries. The two ZIPs each include a previously admitted recording from a different work. The 2020 and 2024 editions of the running analogy count as one work for pairing, preview exclusion and familiarity. The material picker groups the four works by their reviewed source and hash. [Grouping regression](tests/practice-selection.test.ts) · [Preview and familiarity regressions](tests/corpus-prepare.test.ts) · [Reviewed topic labels](content/corpus/source-topics.json)
+
+Generating a task from the new packs reproduced an older defect. When only the primary recording supported an operation such as sequencing, the application could silently switch to a wording gap. Automatic listening now uses a supported operation on both recordings. An explicit operation with no independent partner reports exhaustion. The 406 earlier ZIPs kept their hashes. [Listening generation and exhaustion tests](tests/spokenCorpus.test.ts) · [Two-package ownership and recovery](tests/spokenPackages.test.ts)
+
+Across 5,328 fixed starts on three installation profiles, every lesson generated two distinct works with the same scored operation. The new business recording appeared seven times as a primary and six times as an application in 1,280 fresh A2–C2 starts. Sport appeared three times as an application. The other two frozen profiles had older eligible material and did not encounter either new clip. Sample review also excluded two exact older excerpts from new sessions. One presents a demeaning description of Indigenous people without critical context. The other stops before the author rejects the position being described. Exact IDs and adjacent-recording regressions are in [the loader tests](tests/corpus-review-load.test.ts). The text labels, roles and ambiguity bounds are under `private/verification/corpus-topic-balance-recordings-20261203/`.
+
+### December 3 syntax tree
+
+The pre-rendered fit control showed 100% before the browser knew the canvas dimensions. It now exposes the localized fit action immediately and displays the measured percentage when available. [Before- and after-hydration regression](tests/browser/public-prerender.spec.ts)
+
+Direct quotations followed by passive reporting frames such as “We agree,” the mayor had been quoted as saying now attach to the reporting verb. In a paired comparison of 1,004 sentences on each of two lexical routes, one formerly failing PUD sentence generated with 27 of 32 reference dependencies correct. Other results were identical. The five remaining edges involve the nominal reading of *standing*. A trial that also misclassified *a patient standing in the doorway* was discarded. Eight short reference cases had complete CCG output. The long PUD sentence retained 13 unresolved combinations. The paired comparisons are under `private/verification/tree-quotation-attribution-20261203/`. [Clause and dependency tests](tests/tree-audit-clauses.test.ts) · [CCG tests](tests/tree-ccg-adjunct.test.ts)
+
+### December 3 development dependency fixes
+
+The full npm audit initially reported four affected package entries from two advisories. The lockfile now resolves Terser 5.51.4 and ws 8.23.1. A local Miniflare Worker handled the WebSocket upgrade, echo and normal close. Terser emitted minified code and a source map without embedded source text when configured to omit it. [Terser advisory](https://github.com/advisories/GHSA-6jpm-p5cq-9q44) · [ws advisory](https://github.com/advisories/GHSA-37g9-w4hg-h9qr)
+
+### December 3 listening selection
+
+The previous automatic download drew uniformly from ZIP files. Literature occupied 140 of 298 listening ZIPs. When local audio cannot serve a start and no topic preference applies, the client now draws an eligible topic first, then a package within it. During unfocused listening it searches installed banks for two unfamiliar works before reusing familiar ones. [Selector regressions](tests/corpus-prepare.test.ts)
+
+The comparison used the same seeds, A1–C2 levels and three installation profiles before and after the change. Each phase produced 4,608 independent starts and 720 starts in ten-session chains. Every start generated two different works. Repeat encounters across both material positions within a chain fell from 171 to 71 for fresh online users, 115 to 0 with older installed packs, and 14 to 0 offline with new packs.
+
+For fresh online A2–C2 listening, 283 of 1,280 primary texts met the six priority topics before the changes and 355 afterward (22.1% to 27.7%). Codex reviewed 454 distinct texts for the final comparison and reused prior exact-text labels for 113. There were 92 ambiguous starts before and 61 after. Consistently assigning each ambiguous text to either category gives a gain from 0 to 8.83 percentage points. Independent starts in the other two profiles yielded the same materials in both phases. Reading exposure was outside this listening comparison. The seed pairs, texts, labels and results are under `private/verification/corpus-topic-balance-20261203/`.
+
+The sample review confirmed that new practice should exclude Chesterton's *Orthodoxy* and the LibriSpeech chapter retelling David's life in *Our Little Jewish Cousin*. None of the 15 affected listening excerpts appeared in either material position in the final sample. The earlier scene-specific A2 music preference admission still applies. [Runtime exclusion tests](tests/corpus-review-load.test.ts)
 
 ### Tree export format picker
 
