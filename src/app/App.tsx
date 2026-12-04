@@ -27,7 +27,7 @@ import { automaticPractice, practiceSelectionMatches, readPracticeSelection, typ
 import { preferencesSchema, type Preferences } from '../shared/preferences';
 import { CorpusPractice, prepareCorpusPractice } from './CorpusPractice';
 import { DailyQuote, prepareDailyQuote, type DailyQuoteSelection } from './DailyQuote';
-import { Fern } from './Fern';
+import { Fern, preloadLookupCount } from './Fern';
 import { FirstRun, firstRunCopy } from './FirstRun';
 import { copy, initialLocale } from './i18n';
 import { NavIcon } from './NavIcon';
@@ -267,6 +267,8 @@ export function App({ initialPage, initialInterface }: { initialPage?: PublicPag
       loadingProfile = profileId;
       await bootstrapSyncEvents(profileId).catch(() => { if (current === loadRevision.current) setError('save'); });
       await purgeDeletedRecords(profileId);
+      // Keep the fern in the same frame as Today. A failed count still opens the page.
+      const todayLookups = currentPath.current === '/today' ? preloadLookupCount(profileId).catch(() => undefined) : undefined;
       const [all, answers, imported, context, clock, events] = await Promise.all([
         sessions.where('profileId').equals(profileId).toArray(), attempts.where('profileId').equals(profileId).toArray(),
         communityPacks.where('profileId').equals(profileId).filter(pack => pack.state === 'ready').toArray(),
@@ -277,6 +279,7 @@ export function App({ initialPage, initialInterface }: { initialPage?: PublicPag
           return { ...snapshot, nextLocale };
         }),
         syncClocks.get(profileId), readSyncEvents(profileId, db, ['completion', 'completion_timing', 'deletion']),
+        todayLookups,
       ]);
       const available = (await Promise.all(imported.map(async pack => await communityPackageReady(pack) ? pack : undefined))).filter(pack => pack !== undefined);
       if (current !== loadRevision.current) return;
@@ -554,7 +557,8 @@ export function App({ initialPage, initialInterface }: { initialPage?: PublicPag
   const entryPending = initialRead && (choosingRoot || !slowInitialRead);
   const pageReady = ready || initialPage?.path === path;
   const hasProgressSummaries = !!(summaries.length || unavailableSummaries.length || summaryConflicts);
-  const showMobileNav = !sessionId && !introducing && !entryPending && path !== '/start';
+  const hideShell = introducing || choosingRoot;
+  const showMobileNav = !hideShell && !sessionId && path !== '/start';
   useLayoutEffect(() => {
     const root = document.documentElement;
     const header = document.querySelector<HTMLElement>('#root>header');
@@ -578,7 +582,7 @@ export function App({ initialPage, initialInterface }: { initialPage?: PublicPag
       root.style.removeProperty('--site-header-height');
       root.style.removeProperty('--mobile-nav-height');
     };
-  }, [introducing, entryPending, showMobileNav]);
+  }, [hideShell, showMobileNav]);
   const preferenceFeedback = { saveError: firstRunCopy[locale].error, retry: t.retry };
   const settingsPage = <section className="settings-page">
         <h1>{t.settings}</h1>
@@ -635,7 +639,7 @@ export function App({ initialPage, initialInterface }: { initialPage?: PublicPag
   function beginFirstRun() { try { localStorage.setItem('lingfern.onboarding.seen', '1'); } catch { /* Continue when persistent storage is unavailable. */ } pushPageHistory(null, '/start'); setPath('/start'); scrollTo(0, 0); }
   return <>
     <a className="skip" href="#main" onClick={e => { e.preventDefault(); document.getElementById('main')?.focus(); }}>{t.skip}</a>
-    {!introducing && !entryPending && <header dir="ltr" className={sessionId ? 'session-header' : ''}>
+    {!hideShell && <header dir="ltr" className={sessionId ? 'session-header' : ''}>
       {sessionId ? <><a className="back-button" dir={localeDirection(locale)} href="/today" aria-label={t.leave} onClick={e => { e.preventDefault(); void leaveTask(); }}><span dir="ltr" aria-hidden="true">←</span></a><span className="brand-symbol symbol" role="img" aria-label="Lingfern"/>{history.find(session => session.id === sessionId)?.lesson.mode === 'check' ? <span dir="auto">{t.independentCheck}</span> : history.find(session => session.id === sessionId)?.lesson.mode === 'test' ? <span dir="auto">{(messages('app_test')[locale])}</span> : null}</> : <>
         <a className="home-mark" href="/today" aria-label="Lingfern"><span className="brand-symbol" aria-hidden="true"/></a>
         <a className="mobile-brand" href="/today" aria-label="Lingfern"><span className="brand-symbol" aria-hidden="true"/></a>

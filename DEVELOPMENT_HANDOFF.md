@@ -6,17 +6,17 @@ Updated December 3, 2026. For feature ownership and supported data formats, see 
 
 ## Production publication records
 
-The December 4 selection release uses application version 0.2.6. Ordinary traffic is 100% on the new Worker. Receipts are `accepted.json` and `github-accepted.json` under `private/verification/release-20261203-selection/`. The earlier December 3 receipts are under `private/verification/release-20261203-same-version/`. The December 2 receipts are under `private/verification/release-20261202-same-version/`.
+The December 4 selection follow-up uses application version 0.2.6. Ordinary traffic is 100% on the new Worker. Receipts are `accepted.json` and `github-accepted.json` under `private/verification/release-20261204-selection/`. The earlier December 4 receipts are under `private/verification/release-20261203-selection/`; December 3 and 2 receipts remain under their own folders.
 
 | December 4, 2026 | Accepted value |
 |---|---|
 | Application and traffic | 0.2.6 at 100% |
-| Cloudflare Worker | `f82004c8-d4ef-4b36-9229-949899173ad5` |
-| Deployment | `3fd6569b-7b32-4b08-8267-dfa6f0a28a68` |
-| Previous Worker | `0ea75e40-21f2-474a-ba50-d3d844158018` |
-| GitHub main | `4e8530d3bea2ebf7593bee6b134e66056405d1c8` |
+| Cloudflare Worker | `1c57a91d-05b0-4b8e-a61b-722fab837b2b` |
+| Deployment | `dfa0b010-4f4f-4806-8dc7-32fecbe17b45` |
+| Previous Worker | `f82004c8-d4ef-4b36-9229-949899173ad5` |
+| GitHub main | `d425aab53038fa4da83cbc2a05344870cbc9afc0` |
 
-The live receipt matched 1,380 built assets. The GitHub receipt matched 2,248 source files, restored branch protection, and recorded zero Actions runs. Production Today showed 今日, with navigation and the Practice heading unselectable and the daily quote selectable. The December 3 receipt verified the same asset count under `private/verification/release-20261203-same-version/`. Earlier deployments and dated checks are in the [history index](docs/history/README.md#release-records).
+The live receipt matched 1,380 built assets. The GitHub receipt matched 2,248 source files, restored branch protection, and recorded zero Actions runs. Production checked that navigation, practice headings and section chrome are unselectable, the daily quote stays selectable, the MCP endpoint remains copyable, and IPA symbols and example words are selectable. The browser pass made no writes and reported no page errors. The preceding December 4 receipt is under `private/verification/release-20261203-selection/`. Earlier deployments and dated checks are in the [history index](docs/history/README.md#release-records).
 
 ## December 2 local code audit
 

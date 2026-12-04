@@ -9,13 +9,30 @@ import type { Locale } from '../shared/content';
 // Pause all presentation motion when Today is inactive.
 type FernMotion = { growth: FernGrowth; velocity: FernGrowth; seconds: number; lookups: number };
 const shown = new Map<string, FernMotion>();
+const lookupCounts = new Map<string, number>();
+const lookupReads = new Map<string, Promise<number>>();
+
+// Read the count with the page body so the fern paints in Today's first frame.
+export function preloadLookupCount(profileId: string) {
+  const running = lookupReads.get(profileId);
+  if (running) return running;
+  const read: Promise<number> = readLookupHistory(profileId).then(rows => {
+    lookupCounts.set(profileId, rows.length);
+    return rows.length;
+  });
+  lookupReads.set(profileId, read);
+  // Forget the read once it settles so the next Today entry sees current counts.
+  const settle = () => { if (lookupReads.get(profileId) === read) lookupReads.delete(profileId); };
+  void read.then(settle, settle);
+  return read;
+}
 
 type FernProps = { profileId: string; entries: ProgressEntry[]; locale: Locale; illustrationActive?: boolean };
 
 export function Fern(props: FernProps) {
   const { profileId, locale, illustrationActive } = props;
   const illustrating = illustrationActive !== undefined;
-  const [lookups, setLookups] = useState<number | undefined>(() => illustrating ? 0 : shown.get(profileId)?.lookups);
+  const [lookups, setLookups] = useState<number | undefined>(() => illustrating ? 0 : shown.get(profileId)?.lookups ?? lookupCounts.get(profileId));
   const [failed, setFailed] = useState(false);
   useEffect(() => {
     if (illustrating) return;
@@ -25,8 +42,7 @@ export function Fern(props: FernProps) {
     });
     return () => observer.unsubscribe();
   }, [profileId, illustrating]);
-  if (lookups === undefined) return <div className="fern-space" aria-hidden="true"/>;
-  return <><FernDrawing {...props} lookups={lookups}/>{failed && <p role="alert" className="error">{messages('lookupHistory_lookupHistoryCopy')[locale].failed}</p>}</>;
+  return <><FernDrawing {...props} lookups={lookups ?? 0}/>{failed && <p role="alert" className="error">{messages('lookupHistory_lookupHistoryCopy')[locale].failed}</p>}</>;
 }
 
 function FernDrawing({ profileId, entries, locale, illustrationActive, lookups }: FernProps & { lookups: number }) {
