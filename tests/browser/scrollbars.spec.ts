@@ -183,14 +183,14 @@ for (const [locale, width, theme] of [['zh-Hans',375,'light'],['en',1440,'dark']
   await page.setViewportSize({ width, height: 640 }); await page.goto('/settings');
   await selectPicker(page, (await page.locator('.settings-language .setting-trigger').getAttribute('aria-label'))!, locale);
   await selectPicker(page, (await page.locator('.settings-appearance .setting-trigger').first().getAttribute('aria-label'))!, theme);
-  const surface = async (selector: string) => {
+  const surface = async (selector: string, width: 'thin' | 'none' = 'thin') => {
     const element = page.locator(selector).first();
     await expect(element).toBeVisible();
     await expect.poll(() => element.evaluate(el => { const box = el.getBoundingClientRect(); return box.left >= 0 && box.right <= innerWidth + 1; })).toBe(true);
     expect(await element.evaluate(el => {
       const style = getComputedStyle(el), box = el.getBoundingClientRect(), frame = el.closest('dialog');
       return { width: style.scrollbarWidth, corners: frame ? style.borderRadius === getComputedStyle(frame).borderRadius : parseFloat(style.borderRadius) > 0, fits: box.left >= 0 && box.right <= innerWidth + 1, native: ['auto','scroll'].includes(style.overflowY) || ['auto','scroll'].includes(style.overflowX) };
-    })).toEqual({ width: 'thin', corners: true, fits: true, native: true });
+    })).toEqual({ width, corners: true, fits: true, native: true });
   };
   await page.locator('.settings-language .setting-trigger').click(); await surface('.setting-menu-scroll');
   await page.keyboard.press('End'); await expect(page.getByRole('option').last()).toBeInViewport();
@@ -209,8 +209,10 @@ for (const [locale, width, theme] of [['zh-Hans',375,'light'],['en',1440,'dark']
   await page.screenshot({ path: test.info().outputPath(`scrollbar-${locale}-${width}-${theme}.png`) });
   await page.keyboard.press('Escape'); await page.goto('/library/ipa');
   await page.locator('.ipa-view-switch button').nth(1).click();
-  await surface('.ipa-table-scroll');
+  // The wide IPA charts scroll horizontally without a visible bar to keep symbols aligned.
+  await surface('.ipa-table-scroll', 'none');
   const horizontal = page.locator('.ipa-table-scroll').filter({ has: page.locator('.ipa-table-consonants') });
+  expect(await horizontal.evaluate(el => el.scrollWidth > el.clientWidth)).toBe(true);
   await horizontal.evaluate(el => el.scrollLeft = el.scrollWidth);
   expect(await horizontal.evaluate(el => el.scrollWidth <= el.clientWidth || el.scrollLeft > 0)).toBe(true);
 });

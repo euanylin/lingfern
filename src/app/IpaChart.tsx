@@ -94,6 +94,13 @@ export function IpaChart({ locale, profileId, initialQuery = '', initialEntries,
   const waitingForChart = !entries || view === 'detailed' && !sounds;
   const restoringSymbol = useBriefReferenceWait(restoredQuery.current !== initialQuery && (ipaSymbols.includes(initialQuery) || fullIpaSoundSymbols.includes(initialQuery)) && waitingForChart && !referenceFailed);
   const marked = view === 'detailed' && markEnglish;
+  // Let a drag select the symbol or word without also starting playback.
+  const pressOrigin = useRef<{ x: number; y: number } | undefined>(undefined);
+  const tapped = (event: React.MouseEvent<HTMLButtonElement>) => {
+    const origin = pressOrigin.current;
+    pressOrigin.current = undefined;
+    return !origin || Math.hypot(event.clientX - origin.x, event.clientY - origin.y) <= 4;
+  };
   function renderEntry(symbol: string) {
     const entry = bySymbol.get(symbol);
     const sound = entry ?? bySound.get(symbol);
@@ -108,10 +115,10 @@ export function IpaChart({ locale, profileId, initialQuery = '', initialEntries,
     }
     const variant = !entry && marked && englishVariants.includes(symbol);
     return <article className={entry ? "ipa-entry" : "ipa-entry ipa-reference-entry"} key={symbol} data-ipa={symbol} ref={symbol === initialQuery ? focusedEntry : undefined} tabIndex={symbol === initialQuery ? -1 : undefined}>
-      <button disabled={disabled} type="button" className="ipa-symbol" aria-label={`${chartLabels.sound} /${symbol}/`} aria-description={variant ? 'English accent variant or allophone' : undefined} aria-pressed={playing === symbol} onClick={() => void play(symbol, sound.soundAudio)}>
+      <button disabled={disabled} type="button" className="ipa-symbol" aria-label={`${chartLabels.sound} /${symbol}/`} aria-description={variant ? 'English accent variant or allophone' : undefined} aria-pressed={playing === symbol} onPointerDown={event => { pressOrigin.current = { x: event.clientX, y: event.clientY }; }} onClick={event => { if (tapped(event)) void play(symbol, sound.soundAudio); }}>
         <span className={variant ? 'ipa-english-variant' : entry && marked ? 'ipa-english-circle' : undefined} lang="en" dir="ltr">{view === 'simple' ? `/${symbol}/` : symbol}</span>
       </button>
-      {entry && view === 'simple' && <button disabled={disabled} type="button" className="ipa-word" aria-label={`${t.word} ${entry.example}`} aria-pressed={playing === `word:${symbol}`} onClick={() => void play(`word:${symbol}`, entry.audio, symbol)}><span lang="en" dir="ltr">{entry.before}<strong>{entry.bold}</strong>{entry.after}</span></button>}
+      {entry && view === 'simple' && <button disabled={disabled} type="button" className="ipa-word" aria-label={`${t.word} ${entry.example}`} aria-pressed={playing === `word:${symbol}`} onPointerDown={event => { pressOrigin.current = { x: event.clientX, y: event.clientY }; }} onClick={event => { if (tapped(event)) void play(`word:${symbol}`, entry.audio, symbol); }}><span lang="en" dir="ltr">{entry.before}<strong>{entry.bold}</strong>{entry.after}</span></button>}
     </article>;
   }
   function symbolList(title: string, items: readonly (readonly [string, string])[], columns = '', note?: string) {

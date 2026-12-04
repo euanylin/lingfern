@@ -6,17 +6,17 @@ Updated December 3, 2026. For feature ownership and supported data formats, see 
 
 ## Production publication records
 
-The December 3 release uses application version 0.2.6. Ordinary traffic is 100% on the new Worker. The previous Worker remains attached at 0%. Receipts are `accepted.json` and `github-accepted.json` under `private/verification/release-20261203-same-version/`. The December 2 receipts are under `private/verification/release-20261202-same-version/`.
+The December 4 selection release uses application version 0.2.6. Ordinary traffic is 100% on the new Worker. Receipts are `accepted.json` and `github-accepted.json` under `private/verification/release-20261203-selection/`. The earlier December 3 receipts are under `private/verification/release-20261203-same-version/`. The December 2 receipts are under `private/verification/release-20261202-same-version/`.
 
-| December 3, 2026 | Accepted value |
+| December 4, 2026 | Accepted value |
 |---|---|
 | Application and traffic | 0.2.6 at 100% |
-| Cloudflare Worker | `0ea75e40-21f2-474a-ba50-d3d844158018` |
-| Deployment | `4a7332b4-22c9-44ac-af7f-8b852c34c351` |
-| Previous Worker at 0% | `453967d7-1e41-4058-a598-459d1c4ee929` |
-| GitHub main | `17e41947a72b7721e4df84dfc27a292f876471fe` |
+| Cloudflare Worker | `f82004c8-d4ef-4b36-9229-949899173ad5` |
+| Deployment | `3fd6569b-7b32-4b08-8267-dfa6f0a28a68` |
+| Previous Worker | `0ea75e40-21f2-474a-ba50-d3d844158018` |
+| GitHub main | `4e8530d3bea2ebf7593bee6b134e66056405d1c8` |
 
-The live receipt matched 1,380 built assets. The GitHub receipt matched 2,248 source files, restored branch protection, and recorded zero Actions runs. The December 1 receipt verified 1,378 assets and 2,244 source files under `private/verification/release-github-review-20261201/`. Earlier deployments and dated checks are in the [history index](docs/history/README.md#release-records).
+The live receipt matched 1,380 built assets. The GitHub receipt matched 2,248 source files, restored branch protection, and recorded zero Actions runs. Production Today showed 今日, with navigation and the Practice heading unselectable and the daily quote selectable. The December 3 receipt verified the same asset count under `private/verification/release-20261203-same-version/`. Earlier deployments and dated checks are in the [history index](docs/history/README.md#release-records).
 
 ## December 2 local code audit
 

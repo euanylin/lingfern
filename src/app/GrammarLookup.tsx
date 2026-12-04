@@ -2,7 +2,7 @@ import { SingleLineField } from './SingleLineField';
 import { useBriefReferenceWait, useReferenceData } from './useReferenceData';
 import { AnimatedDetails } from './AnimatedDetails';
 import { messages } from '../locales';
-import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { z } from 'zod';
 import { cambridgeGrammarUrl } from './onlineDictionaries';
 import type { Locale } from '../shared/content';
@@ -20,6 +20,24 @@ const labels = messages('grammarLookup');
 const initial = (headword: string) => headword.match(/[a-z]/i)?.[0].toUpperCase() ?? '#';
 const bundled = (locale: Locale): locale is 'zh-Hans' | 'zh-Hant' | 'en' => locale === 'zh-Hans' || locale === 'zh-Hant' || locale === 'en';
 const labelText = (locale: Locale, label: string) => `${label}${locale === 'zh-Hans' || locale === 'zh-Hant' || locale === 'ja' ? '：' : ': '}`;
+
+/** Choose equal columns that fit, keeping each row's button count as close as the width allows. */
+export function grammarIndexColumns(count: number, width: number, minItem = 44, gap = 6) {
+  if (count <= 1 || width <= 0) return 1;
+  const max = Math.max(1, Math.min(count, Math.floor((width + gap) / (minItem + gap))));
+  let best = max, bestScore = Infinity, bestShortfall = Infinity;
+  for (let columns = 1; columns <= max; columns++) {
+    const remainder = count % columns;
+    const shortfall = remainder === 0 ? 0 : columns - remainder;
+    const score = shortfall + (max - columns);
+    if (score < bestScore || (score === bestScore && (shortfall < bestShortfall || (shortfall === bestShortfall && columns > best)))) {
+      best = columns;
+      bestScore = score;
+      bestShortfall = shortfall;
+    }
+  }
+  return best;
+}
 
 
 function proseFor(entry: Entry, locale: Locale, overlay: Overlay | null): { prose: Prose; lang: string } {
@@ -80,6 +98,28 @@ export function GrammarLookup({ locale, online, profileId, initialQuery = '', in
   const matches = indexed.filter(item => term ? item.terms.some(value => value.includes(term)) : !letter || item.initial === letter)
     .sort((a, b) => term ? Number(b.headword === term) - Number(a.headword === term) || Number(b.headword.startsWith(term)) - Number(a.headword.startsWith(term)) : 0).map(item => item.entry);
   const letters = [...new Set(indexed.map(item => item.initial))].sort();
+  const indexNav = useRef<HTMLElement>(null);
+  useLayoutEffect(() => {
+    const nav = indexNav.current;
+    if (!nav) return;
+    const sample = nav.querySelector('button');
+    let minItem = 44;
+    if (sample) {
+      const probe = sample.cloneNode(true) as HTMLButtonElement;
+      probe.style.cssText = 'position:absolute;visibility:hidden;width:max-content;min-width:44px;min-height:0;padding:8px 4px';
+      document.body.appendChild(probe);
+      minItem = Math.max(44, probe.offsetWidth);
+      probe.remove();
+    }
+    const apply = () => {
+      if (nav.clientWidth <= 0) return;
+      nav.style.setProperty('--grammar-index-columns', String(grammarIndexColumns(nav.childElementCount, nav.clientWidth, minItem)));
+    };
+    apply();
+    const observer = new ResizeObserver(apply);
+    observer.observe(nav);
+    return () => observer.disconnect();
+  }, [letters.join(''), t.all]);
   return <section className="reference-page grammar-page" hidden={restoringEntries}><h1>{t.title}</h1>
     <label className="reference-search">{t.search}<SingleLineField ref={searchInput} disabled={disabled} enterKeyHint="search" value={query} onChange={event => { setQuery(event.target.value); setLetter(''); }} onBlur={() => void remember(query)} onKeyDown={event => { if (event.key === 'Enter') void remember(query); }} maxLength={80}/></label>
     <section className="online-lookup" aria-label={t.online}>
@@ -91,7 +131,7 @@ export function GrammarLookup({ locale, online, profileId, initialQuery = '', in
       reference.retry();
     }}>{messages('app')[locale].retry}</button></p>}
     {historyError && <p role="alert" className="error">{messages('lookupHistory_lookupHistoryCopy')[locale].saveFailed}</p>}
-    {visibleEntries && <><nav className="grammar-index" aria-label={t.index}><button type="button" aria-pressed={!letter && !term} onClick={() => { setQuery(''); setLetter(''); }}>{t.all}</button>{letters.map(char => <button key={char} type="button" aria-pressed={letter === char && !term} onClick={() => { setQuery(''); setLetter(char); }}>{char}</button>)}</nav>{matches.length === 0 && <p>{t.none}</p>}<div className="grammar-results">{matches.map(entry => <GrammarEntry key={entry.id} entry={entry} entries={visibleEntries} initialOpen={destination?.focus === false && destination.headword === entry.headword} locale={locale} overlay={overlay} onRemember={remember} onRelated={showRelated}/>)}</div></>}
+    {visibleEntries && <><nav className="grammar-index" ref={indexNav} aria-label={t.index}><button type="button" aria-pressed={!letter && !term} onClick={() => { setQuery(''); setLetter(''); }}>{t.all}</button>{letters.map(char => <button key={char} type="button" aria-pressed={letter === char && !term} onClick={() => { setQuery(''); setLetter(char); }}>{char}</button>)}</nav>{matches.length === 0 && <p>{t.none}</p>}<div className="grammar-results">{matches.map(entry => <GrammarEntry key={entry.id} entry={entry} entries={visibleEntries} initialOpen={destination?.focus === false && destination.headword === entry.headword} locale={locale} overlay={overlay} onRemember={remember} onRelated={showRelated}/>)}</div></>}
   </section>;
 }
 
