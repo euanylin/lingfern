@@ -170,21 +170,48 @@ export function Writing({ locale, profileId, ready, profileError, onToday, confi
     const shell = workspace.current?.closest<HTMLElement>('main.writing-workspace');
     const visual = window.visualViewport;
     if (!shell || !visual || !matchMedia('(pointer: coarse)').matches) return;
+    let closedHeight = visual.height;
+    let layoutWidth = innerWidth;
+    let fittedHeight: number | undefined;
+    let keyboardReturn: number | undefined;
     const clearKeyboard = () => {
+      keyboardReturn = undefined;
+      fittedHeight = undefined;
       delete shell.dataset.writingKeyboard;
       shell.style.removeProperty('--writing-viewport-height');
       shell.style.removeProperty('--writing-viewport-top');
     };
-    const fitKeyboard = () => {
+    const fitKeyboard = (event?: Event) => {
+      if (layoutWidth !== innerWidth) {
+        layoutWidth = innerWidth;
+        closedHeight = innerHeight;
+        fittedHeight = undefined;
+      }
       const active = document.activeElement;
-      // Browser zoom and an unfocused viewport do not resize the workspace.
-      if (visual.scale === 1 && innerHeight - visual.height >= 64 &&
-        (shell.hasAttribute('data-writing-keyboard') || (shell.contains(active) && textEntry(active)))) {
-        shell.dataset.writingKeyboard = visual.height < 180 ? 'compact' : 'visible';
-        shell.style.setProperty('--writing-viewport-height', Math.floor(visual.height) + 'px');
+      const textFocused = shell.contains(active) && textEntry(active);
+      const refocusing = event?.type === 'focusin' && textFocused;
+      const keyboard = shell.hasAttribute('data-writing-keyboard');
+      if (visual.scale !== 1) {
+        clearTimeout(keyboardReturn);
+        clearKeyboard();
+      } else if (innerHeight - visual.height >= 64 && (keyboard || textFocused)) {
+        clearTimeout(keyboardReturn);
+        keyboardReturn = undefined;
+        // Ignore oversized readings while the browser animates its keyboard inset.
+        if (visual.height < closedHeight) fittedHeight = visual.height;
+        const height = fittedHeight ?? closedHeight;
+        shell.dataset.writingKeyboard = height < 180 ? 'compact' : 'visible';
+        shell.style.setProperty('--writing-viewport-height', Math.floor(height) + 'px');
         // The browser can pan the visible viewport to the caret without resizing it.
         shell.style.setProperty('--writing-viewport-top', Math.max(0, visual.offsetTop) + 'px');
-      } else clearKeyboard();
+      } else if (keyboard && (keyboardReturn === undefined || refocusing)) {
+        // Let the old keyboard finish closing or transfer to the newly focused field.
+        clearTimeout(keyboardReturn);
+        keyboardReturn = window.setTimeout(() => {
+          closedHeight = visual.height;
+          clearKeyboard();
+        }, refocusing ? 300 : 120);
+      } else if (!keyboard) closedHeight = visual.height;
     };
     visual.addEventListener('resize', fitKeyboard);
     visual.addEventListener('scroll', fitKeyboard);
@@ -196,6 +223,7 @@ export function Writing({ locale, profileId, ready, profileError, onToday, confi
       visual.removeEventListener('scroll', fitKeyboard);
       window.removeEventListener('resize', fitKeyboard);
       shell.removeEventListener('focusin', fitKeyboard);
+      clearTimeout(keyboardReturn);
       clearKeyboard();
     };
   }, []);

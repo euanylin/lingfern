@@ -76,6 +76,7 @@ export default forwardRef<EditorHandle, {
   const [active, setActive] = useState(0);
   const [count, setCount] = useState(0);
   const findInput = useRef<HTMLInputElement>(null);
+  const findButton = useRef<HTMLButtonElement>(null);
   const imageInput = useRef<HTMLInputElement>(null);
   const [matchCase, setMatchCase] = useState(false);
   const [wholeWord, setWholeWord] = useState(false);
@@ -370,13 +371,17 @@ export default forwardRef<EditorHandle, {
         <button type="button" className="button writing-format" aria-label={t.undo} title={t.undo} disabled={!can?.undo()} onClick={() => editor.current?.chain().focus().undo().run()}><WritingIcon name="undo"/></button>
         <button type="button" className="button writing-format" aria-label={t.redo} title={t.redo} disabled={!can?.redo()} onClick={() => editor.current?.chain().focus().redo().run()}><WritingIcon name="redo"/></button>
         <span className="writing-format-divider" aria-hidden="true"/>
-        <button type="button" className="button writing-format" aria-label={t.find} title={t.find} aria-expanded={findOpen} onClick={() => findOpen ? setFindOpen(false) : showFind()}><WritingIcon name="search"/></button>
+        <button type="button" ref={findButton} className="button writing-format" aria-label={t.find} title={t.find} aria-expanded={findOpen} onClick={() => findOpen ? setFindOpen(false) : showFind()}><WritingIcon name="search"/></button>
       </div>
     </div>
     {findOpen && <FindBar t={t} findInput={findInput} term={term} setTerm={setTerm} count={count} active={active}
       step={step} replacement={replacement} setReplacement={setReplacement} replaceOne={() => replaceMatches(false)} replaceEvery={() => replaceMatches(true)}
       matchCase={matchCase} setMatchCase={setMatchCase} wholeWord={wholeWord} setWholeWord={setWholeWord}
-      close={() => { setFindOpen(false); editor.current?.commands.focus(); }}/>}
+      close={() => {
+        setFindOpen(false);
+        if (document.documentElement.hasAttribute('data-touch-input')) findButton.current?.focus({ preventScroll: true });
+        else editor.current?.commands.focus();
+      }}/>}
     <PageZoom zoom={zoom ?? 1} setZoom={setZoom} auto={() => setZoom(undefined)} isFit={zoom === undefined}/>
     <div className="writing-page-scroll" onKeyDown={event => {
       if (event.key === 'Escape' && !event.nativeEvent.isComposing && event.keyCode !== 229) setFindOpen(false);

@@ -30,7 +30,7 @@ function DraftColor({ t, ready, apply, highlight = false }: { t: WritingCopy; re
       const anchor = trigger.current, visual = window.visualViewport;
       const position = () => fitPickerPopover(popup, anchor, 320, true);
       position();
-      const dismiss = dismissOnScroll(popup, () => popup.hidePopover());
+      const dismiss = dismissOnScroll(popup, () => popup.hidePopover(), { onViewportScroll: position });
       window.addEventListener('resize', position);
       visual?.addEventListener('resize', position);
       stop = () => {

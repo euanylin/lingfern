@@ -52,7 +52,7 @@ function WordFind({ t, close }: { t: WritingCopy; close: () => void }) {
       truncated={search.truncated} pending={search.isPending}
       step={direction => search.goTo((Math.max(0, search.activeIndex) + direction + search.matches.length) % search.matches.length)}
       replacement={replacement} setReplacement={setReplacement} replaceOne={() => replace(false)} replaceEvery={() => replace(true)}
-      close={() => { search.clear(); close(); editor?.focus(); }}/>
+      close={() => { search.clear(); close(); }}/>
     {refused && <p className="error" role="alert">{t.wordEditUnsupported}</p>}
   </>;
 }
@@ -140,6 +140,7 @@ function WordSession({ bytes, parts, locale, title, t, markdown, firstFormat, un
   const [chartOpen, setChartOpen] = useState(false);
   const [navigation, setNavigation] = useState(false);
   const navButton = useRef<HTMLButtonElement>(null);
+  const findButton = useRef<HTMLButtonElement>(null);
   const pages = useRef<HTMLDivElement>(null);
   const [paneWidth, setPaneWidth] = useState(0);
   useLayoutEffect(() => {
@@ -182,7 +183,7 @@ function WordSession({ bytes, parts, locale, title, t, markdown, firstFormat, un
         // Word restores the selection on Escape.
         next.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
       };
-      const release = dismissOnScroll(next, close);
+      const release = dismissOnScroll(next, close, { onViewportScroll: fit });
       const strip = next.closest('.writing-word-command-strip');
       const left = strip?.scrollLeft;
       const scrollTools = () => { if (strip?.scrollLeft !== left) close(); };
@@ -381,7 +382,7 @@ function WordSession({ bytes, parts, locale, title, t, markdown, firstFormat, un
               if (!navigation) requestAnimationFrame(() => navButton.current?.closest('.writing-word-editor')
                 ?.querySelector<HTMLButtonElement>('.docx-nav [role=tab][aria-selected=true]')?.focus({ preventScroll: true }));
             }}><WritingIcon name="outline"/></button>
-          <button className="button writing-icon-button" type="button" aria-label={t.find} title={t.find}
+          <button ref={findButton} className="button writing-icon-button" type="button" aria-label={t.find} title={t.find}
             aria-expanded={finding} onClick={() => { setNavigation(false); setFinding(!finding); }}><WritingIcon name="search"/></button>
         </div>
         <WordTools ready={ready} t={t} onReady={setEditor}/>
@@ -401,7 +402,11 @@ function WordSession({ bytes, parts, locale, title, t, markdown, firstFormat, un
             <Toolbar.Slot slotId="image.editChart" hidden/>
           </Toolbar>
         </WordToolbarScroll>
-        {finding && <WordFind t={t} close={() => setFinding(false)}/>}
+        {finding && <WordFind t={t} close={() => {
+          setFinding(false);
+          if (document.documentElement.hasAttribute('data-touch-input')) findButton.current?.focus({ preventScroll: true });
+          else editor?.focus();
+        }}/>}
         {showRuler && <DocxEditor.HorizontalRuler/>}
         <DocxEditor.FontNotice/>
         <div className="writing-word-pages" ref={pages} onClickCapture={event => {

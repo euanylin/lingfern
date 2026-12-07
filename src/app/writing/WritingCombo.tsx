@@ -1,6 +1,7 @@
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { Editor } from '@docx-editor.dev/core';
 import { dismissOnScroll, fitPickerPopover } from '../SettingsPicker';
+import { textEntry } from '../cardInteraction';
 import { WritingIcon } from './WritingIcon';
 
 type Choice = { value: string; label: string; detail?: string; aliases?: string[] };
@@ -137,7 +138,7 @@ export function WritingCombo({ editor = null, label, value, options = [], apply,
     };
     document.addEventListener('pointerdown', outside);
     document.addEventListener('keydown', escape, true);
-    const stop = dismissOnScroll(popup, dismiss);
+    const stop = dismissOnScroll(popup, dismiss, { onViewportScroll: position });
     window.addEventListener('resize', position);
     visual?.addEventListener('resize', position);
     return () => {
@@ -227,7 +228,11 @@ export function WritingCombo({ editor = null, label, value, options = [], apply,
           if (!['ArrowUp', 'ArrowDown', 'Enter', 'Escape'].includes(key)) return;
           event.preventDefault();
           event.stopPropagation();
-          if (key === 'Escape') { event.currentTarget.blur(); editor?.focus(); return; }
+          if (key === 'Escape') {
+            if (typography && matchMedia('(pointer: coarse)').matches) trigger.current?.focus({ preventScroll: true });
+            else { event.currentTarget.blur(); editor?.focus(); }
+            return;
+          }
           if (key === 'Enter') {
             if (!open && !draft) { show(); return; }
             const choice = items[active] ?? exact;
@@ -242,8 +247,10 @@ export function WritingCombo({ editor = null, label, value, options = [], apply,
         }}/>
       {hasChoices && <button ref={trigger} type="button" tabIndex={-1} disabled={disabled} aria-label={label} aria-haspopup="listbox" aria-expanded={visible}
         className="writing-combo-trigger" aria-controls={id}
-        onMouseDown={event => event.preventDefault()} onClick={() => {
-          if (!typography && !matchMedia('(pointer: coarse)').matches) {
+        onMouseDown={event => event.preventDefault()} onClick={event => {
+          const coarse = matchMedia('(pointer: coarse)').matches;
+          if (typography && coarse && textEntry(document.activeElement)) event.currentTarget.focus({ preventScroll: true });
+          if (!typography && !coarse) {
             input.current?.focus({ preventScroll: true });
             input.current?.select();
           }
@@ -251,8 +258,8 @@ export function WritingCombo({ editor = null, label, value, options = [], apply,
         }}><WritingIcon name="chevron"/></button>}
       {visible && <div className={'setting-menu writing-choices writing-choices-' + kind} popover="manual" ref={list}
         onMouseDown={event => event.preventDefault()}>
-        {custom && <button type="button" className="button writing-choices-custom"
-          onClick={() => input.current?.focus({ preventScroll: true })}>{custom}</button>}
+        {custom && <button type="button" className="writing-choices-custom"
+          onClick={() => input.current?.focus({ preventScroll: true })}><WritingIcon name="rename"/><bdi>{custom}</bdi></button>}
         <div className="setting-menu-scroll" id={id} role="listbox" aria-label={label} aria-busy={fallback && !fonts || undefined}>
         {fallback && !fonts && <div className="writing-font-notice" role="status">…</div>}
         {fallback && fonts && <div className="writing-font-notice" role="status">{unavailable}</div>}

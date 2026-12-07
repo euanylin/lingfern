@@ -25,7 +25,9 @@ export function fitPickerPopover(popup: HTMLElement, trigger: HTMLElement, maxHe
   popup.style.top = pos.top + 'px';
 }
 
-export function dismissOnScroll(popup: HTMLElement, close: () => void, update?: () => void) {
+export function dismissOnScroll(popup: HTMLElement, close: () => void, { update, onViewportScroll }: {
+  update?: () => void; onViewportScroll?: () => void;
+} = {}) {
   const visual = window.visualViewport;
   const openingScroll = new Map<EventTarget, { owner: Element; left: number; top: number }>();
   for (let owner: Element | null = popup; owner; owner = owner.parentElement) openingScroll.set(owner, { owner, left: owner.scrollLeft, top: owner.scrollTop });
@@ -41,6 +43,11 @@ export function dismissOnScroll(popup: HTMLElement, close: () => void, update?: 
     const initial = event.target && openingScroll.get(event.target);
     if (!initial && event.target instanceof Element) return;
     if (initial && initial.owner.scrollLeft === initial.left && initial.owner.scrollTop === initial.top) return;
+    if (event.target === document && onViewportScroll && getComputedStyle(document.documentElement).overflowY === 'hidden') {
+      // iOS pans even a locked document as its keyboard changes the visual viewport.
+      onViewportScroll();
+      return;
+    }
     if (event.target === visual && visual?.offsetLeft === visualLeft && visual?.offsetTop === visualTop) return;
     dismiss(event);
   };
@@ -52,14 +59,15 @@ export function dismissOnScroll(popup: HTMLElement, close: () => void, update?: 
   window.addEventListener('wheel', dismiss, { capture: true, passive: true });
   window.addEventListener('touchstart', touchStart, { capture: true, passive: true });
   window.addEventListener('touchmove', touchMove, { capture: true, passive: true });
-  visual?.addEventListener('scroll', scrolled);
+  const viewportScrolled = onViewportScroll ?? scrolled;
+  visual?.addEventListener('scroll', viewportScrolled);
   return () => {
     cancelAnimationFrame(frame);
     window.removeEventListener('scroll', scrolled, true);
     window.removeEventListener('wheel', dismiss, true);
     window.removeEventListener('touchstart', touchStart, true);
     window.removeEventListener('touchmove', touchMove, true);
-    visual?.removeEventListener('scroll', scrolled);
+    visual?.removeEventListener('scroll', viewportScrolled);
   };
 }
 
@@ -162,7 +170,7 @@ export function SettingsPicker(props: Props) {
     const stopDismiss = dismissOnScroll(popup, () => {
       if (popup.contains(document.activeElement)) trigger.current?.focus({ preventScroll: true });
       setOpen(false);
-    }, update);
+    }, { update });
     return () => { stopDismiss(); stopRepositioning(); };
   }, [open, present, selected, options, props.multiple, variant, props.floating]);
   function focusOption(index: number) {

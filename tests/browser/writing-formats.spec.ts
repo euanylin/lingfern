@@ -913,18 +913,31 @@ test('mobile Word chrome follows the keyboard when the visual viewport pans', as
     })));
     const workspace = page.locator('main.writing-workspace');
     const editor = page.locator('.docx-pages');
+    await expect(workspace).toHaveCSS('position', 'fixed');
     await editor.getByText('Keyboard fixture', { exact: true }).tap();
     await expect(editor).toBeFocused();
-    const keyboard = (height: number | null, top: number | null, event: 'resize' | 'scroll') => page.evaluate(({ height, top, event }) => {
+    const keyboard = (height: number | null, top: number | null, event: 'resize' | 'scroll', layoutHeight?: number) => page.evaluate(({ height, top, event, layoutHeight }) => {
       const viewport = window.visualViewport!;
       for (const [key, value] of Object.entries({ height, offsetTop: top })) {
         if (value === null) Reflect.deleteProperty(viewport, key);
         else Object.defineProperty(viewport, key, { value, configurable: true });
       }
+      const original = Object.getOwnPropertyDescriptor(window, 'innerHeight')!;
+      if (layoutHeight !== undefined) Object.defineProperty(window, 'innerHeight', { value: layoutHeight, configurable: true });
       viewport.dispatchEvent(new Event(event));
-    }, { height, top, event });
+      if (layoutHeight !== undefined) Object.defineProperty(window, 'innerHeight', original);
+    }, { height, top, event, layoutHeight });
+    await keyboard(888, 0, 'resize', 1200);
+    await expect(workspace).toHaveCSS('height', '844px');
     await keyboard(500, 0, 'resize');
     await expect(workspace).toHaveAttribute('data-writing-keyboard', 'visible');
+    await keyboard(888, 0, 'resize', 1200);
+    await expect(workspace).toHaveCSS('height', '500px');
+    await keyboard(844, 0, 'resize');
+    await editor.dispatchEvent('focusin');
+    await page.waitForTimeout(150);
+    await expect(workspace).toHaveAttribute('data-writing-keyboard', 'visible');
+    await keyboard(500, 0, 'resize');
     for (const top of [94, 146, 32]) {
       await keyboard(500, top, 'scroll');
       await expect.poll(() => workspace.evaluate(shell => {
@@ -945,7 +958,7 @@ test('mobile Word chrome follows the keyboard when the visual viewport pans', as
 });
 
 test('mobile typography browses without text focus and stays anchored when the keyboard shrinks the viewport', async ({ browser }) => {
-  const page = await browser.newPage({ locale: 'zh-CN', isMobile: true, hasTouch: true, viewport: { width: 390, height: 844 } });
+  const page = await browser.newPage({ locale: 'zh-CN', isMobile: true, hasTouch: true, colorScheme: 'dark', viewport: { width: 390, height: 844 } });
   try {
     await page.addInitScript(() => Object.defineProperty(window, 'queryLocalFonts', { value: undefined }));
     await page.goto(origin + '/writing');
@@ -973,19 +986,47 @@ test('mobile typography browses without text focus and stays anchored when the k
         visualViewport?.dispatchEvent(new Event('resize'));
       }, viewportHeight);
       const menu = word.locator('.writing-choices');
+      await expect(menu).toHaveCSS('backdrop-filter', /blur/);
       await expect.poll(async () => (await menu.boundingBox())!.y).toBeCloseTo(box.y + box.height + 4, 0);
       const bounds = (await menu.boundingBox())!;
       expect(bounds.y + bounds.height).toBeLessThanOrEqual(viewportHeight - 8);
+      await page.evaluate(() => Reflect.deleteProperty(visualViewport!, 'height'));
       await button.tap();
       await expect(list).toBeHidden();
-      await page.evaluate(() => Reflect.deleteProperty(visualViewport!, 'height'));
+      const editor = word.locator('.docx-pages');
+      await editor.getByText('Mobile fonts', { exact: true }).tap();
+      await expect(editor).toBeFocused();
+      await button.tap();
+      await expect(button).toBeFocused();
+      await expect(list).toBeVisible();
+      await button.tap();
+      await expect(list).toBeHidden();
     }
     const font = word.getByRole('combobox', { name: '字体', exact: true });
     const openFont = () => word.getByRole('button', { name: '字体', exact: true }).tap();
     const custom = word.getByRole('button', { name: '自定义…', exact: true });
+    const fieldStyle = () => font.evaluate(field => {
+      const style = getComputedStyle(field);
+      return [style.backgroundColor, style.borderColor, style.boxShadow, style.outlineStyle];
+    });
+    const restingStyle = await fieldStyle();
     await openFont();
     await custom.tap();
     await expect(font).toBeFocused();
+    expect(await fieldStyle()).toEqual(restingStyle);
+    await page.evaluate(async () => {
+      await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
+      Object.defineProperty(document.scrollingElement!, 'scrollTop', { value: 2, configurable: true });
+      document.dispatchEvent(new Event('scroll'));
+      Object.defineProperty(visualViewport, 'offsetTop', { value: 30, configurable: true });
+      visualViewport?.dispatchEvent(new Event('scroll'));
+    });
+    await expect(font).toBeFocused();
+    await expect(custom).toBeVisible();
+    await page.evaluate(() => {
+      Reflect.deleteProperty(document.scrollingElement!, 'scrollTop');
+      Reflect.deleteProperty(visualViewport!, 'offsetTop');
+    });
     await font.fill('Custom mobile font');
     await font.press('Enter');
     await expect(font).toHaveValue('Custom mobile font');
@@ -998,6 +1039,58 @@ test('mobile typography browses without text focus and stays anchored when the k
       const menuAllowed = field.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
       return { menuAllowed, collapsed: field.selectionStart === field.selectionEnd };
     })).toEqual({ menuAllowed: false, collapsed: true });
+  } finally { await page.close(); }
+});
+
+test('closing Find by touch returns focus to its toolbar button in drafts and Word', async ({ browser }) => {
+  const page = await browser.newPage({ locale: 'zh-CN', isMobile: true, hasTouch: true, viewport: { width: 390, height: 844 } });
+  try {
+    await page.goto(origin + '/writing');
+    for (const [name, buffer] of [
+      ['Mobile find.md', Buffer.from('Find this fixture.')],
+      ['Mobile find.docx', await Packer.toBuffer(new Document({ sections: [{ children: [new Paragraph('Find this fixture.')] }] }))],
+    ] as const) {
+      await openFile(page, name, buffer);
+      const trigger = page.getByRole('button', { name: '查找替换', exact: true });
+      await trigger.tap();
+      const search = page.getByRole('search', { name: '查找替换' });
+      const field = search.getByRole('textbox', { name: '查找内容' });
+      await expect(field).toBeFocused();
+      await field.fill('fixture');
+      await expect(search.getByRole('status')).toHaveText('1/1');
+      await search.getByRole('button', { name: '关闭查找' }).tap();
+      await expect(search).toBeHidden();
+      await expect(trigger).toBeFocused();
+    }
+  } finally { await page.close(); }
+});
+
+test('mobile table and color inputs stay open while the visual viewport pans', async ({ browser }) => {
+  const page = await browser.newPage({ locale: 'zh-CN', isMobile: true, hasTouch: true, viewport: { width: 390, height: 844 } });
+  try {
+    await page.goto(origin + '/writing');
+    await page.locator('.writing-empty-create').tap();
+    const keepTyping = async (field: ReturnType<Page['locator']>, value: string) => {
+      await field.tap();
+      await field.fill(value);
+      await page.evaluate(() => {
+        Object.defineProperty(visualViewport, 'offsetTop', { value: 36, configurable: true });
+        visualViewport?.dispatchEvent(new Event('scroll'));
+      });
+      await expect(field).toBeFocused();
+      await expect(field).toHaveValue(value);
+      await page.evaluate(() => Reflect.deleteProperty(visualViewport!, 'offsetTop'));
+      await field.press('Escape');
+    };
+    await page.getByRole('button', { name: '表格', exact: true }).tap();
+    await keepTyping(page.locator('.writing-draft-tools [name=rows]'), '5');
+    await page.locator('.writing-draft-color').tap();
+    await keepTyping(page.locator('#writing-draft-color input'), '#C00000');
+
+    await openFile(page, 'Mobile color.docx', await Packer.toBuffer(new Document({ sections: [{ children: [new Paragraph('Color fixture')] }] })));
+    const color = page.locator('.docx-toolbar__colorsplit[data-slot="text.color"] .docx-toolbar__colorsplit-caret');
+    await color.tap();
+    await keepTyping(page.locator('.docx-toolbar__swatch-hex'), 'C00000');
   } finally { await page.close(); }
 });
 
@@ -1049,6 +1142,14 @@ test('mobile formatting presets avoid text focus and fit the visible viewport', 
     await zoomValue.tap();
     await expect(zoomValue).toBeFocused();
     await zoomValue.fill('110');
+    await page.evaluate(() => {
+      Object.defineProperty(visualViewport, 'height', { value: 480, configurable: true });
+      Object.defineProperty(visualViewport, 'offsetTop', { value: 48, configurable: true });
+      visualViewport?.dispatchEvent(new Event('resize'));
+      visualViewport?.dispatchEvent(new Event('scroll'));
+    });
+    await expect(zoomValue).toBeFocused();
+    await expect(zoomValue).toHaveValue('110');
     await dialog.locator('.writing-numeric-confirm').tap();
     await expect(zoom).toHaveAttribute('data-value', '1.1');
   } finally { await page.close(); }

@@ -20,7 +20,7 @@ export function DraftTools({ editor, t }: { editor?: Editor; t: WritingCopy }) {
     const observer = new ResizeObserver(position);
     observer.observe(popup);
     observer.observe(popup.parentElement!);
-    const stop = dismissOnScroll(popup, () => popup.hidePopover());
+    const stop = dismissOnScroll(popup, () => popup.hidePopover(), open === 'table' ? { onViewportScroll: position } : undefined);
     window.addEventListener('resize', position);
     window.visualViewport?.addEventListener('resize', position);
     (popup.querySelector('button') ?? popup).focus({ preventScroll: true });
