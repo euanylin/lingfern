@@ -8,9 +8,9 @@ React renders the application and route-specific workspaces. IndexedDB stores pr
 
 ## Writing
 
-[Writing](src/app/writing/Writing.tsx) coordinates the document rail, editor and Assistant. [Draft state](src/app/writing/useWriting.ts) serializes saves per document. It keeps the draft and its base revision together until the save commits or the writer recovers a copy. [Sync](src/data/writingSync.ts) reads the revision, queued events and remote base in one transaction. A local commit can succeed while an upload is deferred.
+[Writing](src/app/writing/Writing.tsx) coordinates the document rail, editor and Assistant. [Draft state](src/app/writing/useWriting.ts) serializes saves per document. It keeps the draft and its base revision together until the save commits or the writer recovers a copy. [Writing sync](src/data/writingSync.ts) records a saved revision and its parent links in the sync queue. Incoming revisions advance a local copy only when the local revision agrees with its recorded sync base. A local commit can succeed while an upload is deferred.
 
-The workspace uses Tiptap for Markdown drafts and a lazy-loaded paginated editor for Word. [Writing storage](src/data/writing.ts) commits the current revision and any checkpoint in one IndexedDB transaction. Word saves keep the OOXML package alongside the Markdown projection. [Package validation](src/app/writing/nativeWordPackage.ts) checks the editor output before a save, and [format conversion](src/app/writing/formats.ts) selects the representation appropriate for export. [Writing](docs/writing.md) · [Word compatibility](docs/writing-docx.md)
+The workspace uses Tiptap for Markdown drafts and a lazy-loaded paginated editor for Word. [Writing storage](src/data/writing.ts) commits the current revision and any checkpoint in one IndexedDB transaction. Word saves keep the OOXML package alongside the Markdown projection. [Package validation](src/app/writing/nativeWordPackage.ts) checks native editor output and retains untouched parts. [Format conversion](src/app/writing/formats.ts) uses the package for Word exports and the current text for draft exports. [Writing](docs/writing.md) · [Word compatibility](docs/writing-docx.md)
 
 ## API and external services
 

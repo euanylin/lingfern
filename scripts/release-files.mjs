@@ -11,7 +11,7 @@ export function allowed(name) {
   if (name === 'docs/history/README.md') return true;
   if ((name === 'logo' || name.startsWith('logo/')) || name === 'public/logo' || name.startsWith('public/logo/')) return false;
   const parts = name.split('/');
-  return !path.isAbsolute(name) && !name.includes('\\') && parts.every(part => part && !excludedParts.has(part) && !/^(\.env|\.dev\.vars)(\.|$)/.test(part) && !/\.(pem|key|p12|pfx|log|tsbuildinfo|m4a|rds|csv|har|bak|old|orig|swp|swo)$/i.test(part) && !part.endsWith('~')) && (files.includes(name) || roots.includes(parts[0])) && !name.startsWith('docs/history/');
+  return !path.isAbsolute(name) && !name.includes('\\') && parts.every(part => part && !excludedParts.has(part) && !/^(\.env|\.dev\.vars)(\.|$)/.test(part) && !/\.(pem|key|p12|pfx|log|tmp|tsbuildinfo|m4a|rds|csv|har|bak|old|orig|swp|swo)$/i.test(part) && !part.endsWith('~')) && (files.includes(name) || roots.includes(parts[0])) && !name.startsWith('docs/history/');
 }
 export async function inventory(base) {
   const entries = [];

@@ -629,6 +629,86 @@ test('a saved profile and RTL preferences load before public actions write recor
   } finally { await context.close(); }
 });
 
+test('mobile introduction hydrates with the saved theme and palette already applied', async ({ browser }) => {
+  const context = await browser.newContext({ locale: 'en-US', viewport: { width: 390, height: 844 }, hasTouch: true, serviceWorkers: 'block' });
+  const page = await context.newPage();
+  let release!: () => void;
+  const pending = new Promise<void>(resolve => { release = resolve; });
+  try {
+    await page.goto(origin + '/settings');
+    await selectPicker(page, languagePacks.en.app.theme, 'dark');
+    await selectPicker(page, languagePacks.en.app.palette, 'ocean');
+    await page.route('**/assets/*.js', async route => { await pending; await route.continue(); });
+    await page.goto(origin + '/introduction', { waitUntil: 'commit' });
+    const heading = await page.locator('.welcome-caption h1').first().elementHandle();
+    const root = page.locator('html');
+    await expect(root).toHaveAttribute('data-theme', 'dark');
+    await expect(root).toHaveAttribute('data-palette', 'ocean');
+    release();
+    await expect(page.locator('#root')).not.toHaveAttribute('data-public-page');
+    await expect(page.locator('.welcome-stage .settings-appearance .setting-trigger').first()).toHaveAttribute('data-value', 'dark');
+    await expect(page.locator('.welcome-stage .settings-appearance .setting-trigger').nth(1)).toHaveAttribute('data-value', 'ocean');
+    expect(await heading?.evaluate(node => node.isConnected)).toBe(true);
+    expect(await page.pageErrors()).toEqual([]);
+  } finally { release(); await context.close(); }
+});
+
+test('mobile Arabic preview keeps its prerendered date across browser date formatting differences', async ({ browser }) => {
+  const context = await browser.newContext({ locale: 'ar-EG', viewport: { width: 320, height: 640 }, hasTouch: true });
+  const page = await context.newPage();
+  await page.addInitScript(() => {
+    const format = Date.prototype.toLocaleDateString;
+    Date.prototype.toLocaleDateString = function (locale?: Intl.LocalesArgument, options?: Intl.DateTimeFormatOptions) {
+      const text = format.call(this, locale, options);
+      return locale === 'ar' && options?.month === 'long' ? text + '،' : text;
+    };
+  });
+  let release!: () => void;
+  const pending = new Promise<void>(resolve => { release = resolve; });
+  await page.route('**/assets/*.js', async route => { await pending; await route.continue(); });
+  try {
+    await page.goto(origin + '/introduction', { waitUntil: 'commit' });
+    const time = page.locator('.welcome-stage time').first();
+    await expect(time).toBeVisible();
+    const initial = await time.elementHandle();
+    const dayLabel = await time.textContent();
+    const browserLabel = await time.evaluate(node => new Date(`${node.getAttribute('datetime')}T12:00:00`).toLocaleDateString('ar', { year: 'numeric', month: 'long', day: 'numeric' }));
+    expect(dayLabel).not.toBe(browserLabel);
+    release();
+    await expect(page.locator('#root')).not.toHaveAttribute('data-public-page');
+    expect(await initial?.evaluate(node => node.isConnected)).toBe(true);
+    await expect(time).toHaveText(dayLabel!);
+    expect(await page.pageErrors()).toEqual([]);
+  } finally { release(); await context.close(); }
+});
+
+test('mobile Chinese backup preview hydrates with different browser word boundaries', async ({ browser }) => {
+  const context = await browser.newContext({ locale: 'zh-CN', viewport: { width: 390, height: 844 }, hasTouch: true });
+  const page = await context.newPage();
+  await page.addInitScript(() => {
+    const segment = Intl.Segmenter.prototype.segment;
+    Intl.Segmenter.prototype.segment = function (text: string) {
+      const { locale, granularity } = this.resolvedOptions();
+      return locale.startsWith('zh') && granularity === 'word'
+        ? segment.call(new Intl.Segmenter(locale, { granularity: 'grapheme' }), text)
+        : segment.call(this, text);
+    };
+  });
+  let release!: () => void;
+  const pending = new Promise<void>(resolve => { release = resolve; });
+  await page.route('**/assets/*.js', async route => { await pending; await route.continue(); });
+  try {
+    await page.goto(origin + '/introduction', { waitUntil: 'commit' });
+    const copy = page.locator('.profile-backup > p.muted');
+    const initial = await copy.elementHandle();
+    release();
+    await expect(page.locator('#root')).not.toHaveAttribute('data-public-page');
+    await expect(copy.locator('.backup-copy')).toHaveCount(1);
+    expect(await initial?.evaluate(node => node.isConnected)).toBe(true);
+    expect(await page.pageErrors()).toEqual([]);
+  } finally { release(); await context.close(); }
+});
+
 for (const path of paths) test(`public markup hydrates without replacement or errors: ${path}`, async ({ browser }) => {
   const context = await browser.newContext({ locale: 'zh-CN', viewport: { width: path === '/introduction' ? 390 : 1440, height: 844 } });
   const page = await context.newPage(), errors: string[] = [];

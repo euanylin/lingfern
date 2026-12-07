@@ -12,7 +12,7 @@ Tree views share the underlying analysis and project it for the chosen notation.
 
 ## Documents and provider access
 
-Word compatibility depends on the package and target renderer. Verify protected, complex or review-heavy documents in the target application. Preserve exports or backups before clearing local browser data. API and MCP availability depends on the configured provider and credentials. [Word compatibility](docs/writing-docx.md) · [Data and privacy](README.md#readme-privacy)
+For document exchange and browser data recovery, follow the [Word compatibility](docs/writing-docx.md) and [backup](docs/writing.md#storage-and-exchange) guidance. API and MCP availability depends on the configured provider and credentials. [Data and privacy](README.md#readme-privacy)
 
 ## Service and recovery
 

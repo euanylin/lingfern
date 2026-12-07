@@ -23,7 +23,7 @@ When reloading the same tab at the same size, Writing can show a noninteractive 
 
 ## Storage and exchange
 
-Open a file from the **File** menu or drop it on the workspace. Choose **Save as** to export the active document.
+Open a file from the **File** menu or drop it on the workspace. Choose **Save as** to export the active document. The export reads the stored document when you confirm, including any pending draft text in this tab. If the paginated editor cannot save pending changes, use the recovery controls shown in the editor.
 
 | Format | Import and export |
 | --- | --- |
@@ -32,7 +32,7 @@ Open a file from the **File** menu or drop it on the workspace. Choose **Save as
 | Portable JSON | Stores one document with its title, folder, Markdown and any Word packages. Open a large portable document by itself. |
 | DOCX and DOC | DOCX import retains the source package. Export to DOCX for native editing or DOC for a binary Word file. Convert DOC to DOCX or HTML before importing it. [Word compatibility](writing-docx.md) |
 | OpenDocument (`.odt`) | Exchange basic headings, table headers and inline bold, italic, underline and strikethrough. Check complex page styles, revisions and merged table layouts in the receiving application. |
-| RTF | Import extracts text and supported embedded images. Export carries basic formatting. |
+| RTF | Import extracts Unicode text, escaped text in common Windows code pages, typographic punctuation and supported embedded images. Export carries basic formatting. |
 | PDF | Import extracts the text layer from up to 250 pages. Run OCR separately on scanned files. **Print / Save PDF** opens the browser's print dialog. |
 | ZIP | Import Markdown, text and HTML archives. The document rail exports current drafts as Markdown. |
 
@@ -54,11 +54,13 @@ For command-line conversion or browser DOC export through LibreOffice, use the [
 
 In [Settings](https://lingfern.com/settings), bind the current profile to its dedicated private repository and enable sync. Eligible saves, imports and Writing JSON restores then queue for upload, including changes to the title, folder, Markdown, embedded images, available Word packages and trash status. Enabling sync does not upload the entire existing workspace or its local version history.
 
-Each serialized revision, including parent IDs, must fit in 220,000 UTF-8 bytes. Larger revisions stay local. A successful local save does not confirm an upload. A conflicting remote revision leaves an unsynced draft intact. Moving a document to trash does not erase previous versions from Git history.
+Each serialized revision, including parent IDs and any encoded Word package, must fit in 220,000 UTF-8 bytes. Larger revisions stay local. Use a document export or a backup to transfer them. A successful local save does not confirm an upload. A conflicting remote revision leaves an unsynced draft intact. Moving a document to trash does not erase previous versions from Git history.
 
 ## AI and extensions
 
-When you send a request, the Worker forwards it and the chosen credential to the provider. Review the selection shown in the composer, your instruction, attachments and attached tool results. The Assistant also sends up to ten preceding messages from this chat, limited to 16,000 UTF-16 code units per message. Replacing the active key or switching credentials cancels an in-flight request and clears the conversation, including pending proposals. Review unsent text and attachments before sending them to a different recipient. Clear the conversation to start fresh. Review the proposed changes before accepting them. If the provider reports a truncated response, retry with less material.
+When you send a request, the Worker forwards it and the chosen credential to the provider. The request includes the active document or its selected passage, your instruction, attachments and any tool result you attached. The Assistant sends up to ten preceding messages from this chat, limited to 16,000 UTF-16 code units per message. Regenerating uses the preceding instruction and text scope. Attachments and tool results are sent only with the request to which you added them.
+
+Review the proposed changes before accepting them. The Assistant checks the document revision at acceptance. If the document changed, generate a new proposal against the current text. The Assistant's undo action applies to the last accepted proposal and checks the saved revision again. Replacing the active key or switching credentials cancels an in-flight request and clears the conversation and pending proposals. Review any unsent material before sending it to a different recipient.
 
 Open **Settings → API** to manage providers and models for Writing, Reading and Listening. Choose OpenAI, Anthropic, Google or a custom OpenAI-compatible endpoint. Save a key and use **Fetch available models** to test the connection. For a custom OpenAI-compatible provider, include the API prefix in the HTTPS base URL. Check the endpoint and masked key above the catalogue. A successful catalogue request does not guarantee permission to generate text. Select one or more available models or enter a model ID manually. Saved models remain checked. Batch actions appear when models can be added. A profile can keep up to 24 models. Set a global default and choose a different model for any of the three features when needed. The Writing Assistant can change its own model from the same catalogue. Only models with a matching credential are selectable.
 

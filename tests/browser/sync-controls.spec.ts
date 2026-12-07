@@ -90,7 +90,7 @@ test('automatic controls use one retry and an enduring opt-out in three language
   await page.setViewportSize({ width: 375, height: 812 }); await page.emulateMedia({ colorScheme: 'dark' }); await page.clock.install();
   const server = autoSyncFixture(); await server.attach(context); await connectSync(page); await synced(page);
   await page.goto('/settings'); const controls = page.locator('.sync-controls'); await expect(controls).toBeVisible();
-  expect(await controls.getByRole('button').count()).toBe(2);
+  await expect(controls.getByRole('button')).toHaveCount(2);
   await page.evaluate(async () => { const { pauseSyncConfiguration } = await import('/src/data/syncClient.ts' as string); (window as unknown as { resumeSyncTest: () => Promise<void> }).resumeSyncTest = await pauseSyncConfiguration('local-guest'); });
   await expect(controls.locator('.setting-trigger')).toBeDisabled();
   await expect(controls.locator('.backup-actions')).toHaveCount(0);

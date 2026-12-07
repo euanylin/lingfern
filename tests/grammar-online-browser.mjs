@@ -19,7 +19,7 @@ try {
   const grammarPack = page.locator('.package-row').filter({ hasText: '英语用法词典' });
   await grammarPack.getByRole('checkbox').check();
   await page.getByRole('button', { name: '下载所选资源', exact: true }).click();
-  await expect(grammarPack).toContainText('已安装');
+  await expect(grammarPack).toContainText('已安装', { timeout: 90_000 });
   await page.goto(origin + '/library/grammar');
   for (const [locale, language, label] of [['zh-Hans', '语言', '剑桥语法查询'], ['en', '语言', 'Cambridge grammar'], ['zh-Hant', 'Language', '劍橋文法查詢']]) {
     if (locale !== 'zh-Hans') {

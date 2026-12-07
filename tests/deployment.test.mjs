@@ -13,7 +13,8 @@ const old = '11111111-1111-4111-8111-111111111111', next = '22222222-2222-4222-8
 const hash = bytes => createHash('sha256').update(bytes).digest('hex');
 const htmlTemplate = '<!doctype html><head><!--seo:start--><title>Lingfern</title><!--seo:end--></head><body>exact HTML</body>';
 const pageTemplates = Object.fromEntries(Object.keys(publicPages).map(path => [path, renderPageHtml(htmlTemplate.replace('exact HTML', `exact public content ${path}`), path)]));
-const contents = { 'index.html': Buffer.from(htmlTemplate), '404.html': Buffer.from('<h1>Page not found</h1>'), 'sw.js': Buffer.alloc(120142, 7), 'source-packs/listening.zip': Buffer.from('exact ZIP'), ...Object.fromEntries(Object.entries(pageTemplates).map(([path, html]) => [prerenderPath(path).slice(1), Buffer.from(html)])) };
+const candidateChunk = 'assets/ApiSettings-candidate.js';
+const contents = { 'index.html': Buffer.from(htmlTemplate), '404.html': Buffer.from('<h1>Page not found</h1>'), 'sw.js': Buffer.alloc(120142, 7), 'source-packs/listening.zip': Buffer.from('exact ZIP'), [candidateChunk]: Buffer.from('export default () => {}'), [candidateChunk + '.map']: Buffer.from('{"mappings":"AAAA"}'), ...Object.fromEntries(Object.entries(pageTemplates).map(([path, html]) => [prerenderPath(path).slice(1), Buffer.from(html)])) };
 const files = Object.entries(contents).map(([path, bytes]) => ({ path, bytes: bytes.length, sha256: hash(bytes) }));
 const verify = (input, options) => verifyPublicBuild(input, { htmlTemplate, pageTemplates, ...options });
 
@@ -99,7 +100,7 @@ test('unsealed public content fails before any publication request', async () =>
   assert.equal(fixture.requests.length, 0);
 });
 
-test('waits only for bounded version propagation; status failures never retry', async () => {
+test('waits for the pinned Worker version and fails immediately on page 500', async () => {
   const fixture = fetchFixture(); let waiting = 0, calls = 0;
   const fetcher = (url, options) => ++calls <= 2 ? Promise.resolve(new Response(contents['index.html'], { headers: { 'x-lingfern-version': old } })) : fixture.fetcher(url, options);
   await verify(files, { version: next, pin: true, fetcher, pause: async () => { waiting++; } });
@@ -107,6 +108,18 @@ test('waits only for bounded version propagation; status failures never retry', 
   let failures = 0;
   await assert.rejects(verify(files, { version: next, fetcher: async () => { failures++; return new Response(null, { status: 500 }); }, pause: async () => assert.fail('No status retry') }), /PUBLIC_STATUS/);
   assert.equal(failures, 1);
+});
+
+test('pinned asset failures and ordinary page 404 or asset 500 fail immediately', async () => {
+  for (const [pin, path, status] of [[true, candidateChunk, 404], [false, 'today', 404], [false, candidateChunk, 500]]) {
+    const fixture = fetchFixture({ change: pathname => pathname === '/' + path ? new Response(null, { status }) : undefined });
+    await assert.rejects(verify(files, { version: next, pin, fetcher: fixture.fetcher, pause: async () => assert.fail('Unexpected retry') }), /PUBLIC_STATUS/);
+    assert.equal(fixture.requests.filter(({ url }) => new URL(url).pathname === '/' + path).length, 1);
+  }
+  const fixture = fetchFixture();
+  const fetcher = (url, options) => url.endsWith('/assets/release-missing.js')
+    ? Promise.resolve(new Response('unexpected fallback')) : fixture.fetcher(url, options);
+  await assert.rejects(verify(files, { version: next, fetcher, pause: async () => assert.fail('Unexpected retry') }), /PUBLIC_STATUS.*release-missing.*200/);
 });
 
 test('a ZIP500 fails immediately with ray evidence; no retry or HTML fallback can pass', async () => {
@@ -157,6 +170,52 @@ test('publication uploads without traffic, validates0% before100%, then validate
   const f = publicationFixture(); assert.equal(await publishVerified(f.deps), next);
   assert.deepEqual(f.calls, ['capture', 'upload', `${old}@100,${next}@0`, 'verify candidate', `${next}@100`, 'verify ordinary']);
   assert.equal(f.events.at(-1).phase, 'accepted');
+});
+
+test('ordinary cutover waits for a candidate chunk and its map after candidate HTML is already served', async () => {
+  const f = publicationFixture();
+  const missing = new Set(['/' + candidateChunk, '/' + candidateChunk + '.map']);
+  const reports = [];
+  f.deps.verify = (version, pin) => verify(files, {
+    version, pin, pause: async () => {}, report: row => reports.push(row),
+    fetcher: fetchFixture({ change: pathname => !pin && missing.delete(pathname)
+      ? new Response(null, { status: 404, headers: { 'cf-ray': 'synthetic-HKG' } }) : undefined }).fetcher,
+  });
+  assert.equal(await publishVerified(f.deps), next);
+  const accepted = f.events.at(-1);
+  assert.equal(accepted.phase, 'accepted');
+  assert.equal(accepted.proof.propagationRetries, 2);
+  const ordinary = reports.filter(row => !row.pin);
+  assert.equal(ordinary[0].path, '/today');
+  assert.equal(ordinary[0].status, 200);
+  for (const path of [candidateChunk, candidateChunk + '.map']) {
+    const rows = ordinary.filter(row => row.path === '/' + path);
+    assert.deepEqual(rows.map(row => row.status), [404, 200]);
+    assert.equal(rows[0].cfRay, 'synthetic-HKG');
+    assert.equal(rows[1].sha256, hash(contents[path]));
+  }
+  assert(!f.events.some(event => event.phase === 'recover'));
+});
+
+test('expired ordinary propagation and mismatched bytes after propagation both roll back', async t => {
+  let now = 0;
+  t.mock.method(performance, 'now', () => now);
+  for (const expired of [true, false]) {
+    const f = publicationFixture();
+    let calls = 0;
+    f.deps.verify = (version, pin) => verify(files, {
+      version, pin, pause: async () => { if (expired) now += 120_000; },
+      fetcher: fetchFixture({ change: (pathname, body) => {
+        if (pin || pathname !== '/' + candidateChunk) return;
+        if (++calls === 1 || expired) return new Response(null, { status: 404 });
+        return new Response(Buffer.alloc(body.length));
+      } }).fetcher,
+    });
+    await assert.rejects(publishVerified(f.deps), expired ? /PUBLIC_STATUS.*404/ : /ApiSettings-candidate/);
+    assert.equal(calls, expired ? 1 : 2);
+    assert.equal(f.calls.at(-1), 'verify recovery');
+    assert(!f.events.some(event => event.phase === 'accepted'));
+  }
 });
 
 test('candidate or ordinary verification failure restores old code and verifies original entry/SW', async () => {

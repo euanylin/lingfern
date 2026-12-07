@@ -230,14 +230,18 @@ export async function writingRoute(request: Request, env: { LOCAL_AUTH?: string 
   const legacyThinking = new URL(target).hostname === 'api.deepseek.com'
     ? model === 'deepseek-chat' ? 'disabled' : model === 'deepseek-reasoner' ? 'enabled' : undefined
     : undefined;
+  const chat = provider === 'google' ? [] : messages.map((message, index) =>
+    index === messages.length - 1 && attachments.length
+      ? { ...message, content: [{ type: 'text', text: message.content }, ...attachmentParts(attachments, anthropic ? 'anthropic' : 'openai')] }
+      : message);
 
   let upstream;
   try {
     upstream = await fetch(target, {
       method: 'POST', headers, redirect: 'manual', signal: AbortSignal.any([request.signal, AbortSignal.timeout(grading ? 50_000 : 120_000)]),
-      body: anthropic ? JSON.stringify({ model, stream: true, max_tokens: maxTokens, ...(effort && { output_config: { effort }, ...(input.adaptive && { thinking: { type: 'adaptive' } }) }), system, messages: messages.map((message, index) => index === messages.length - 1 && attachments.length ? { ...message, content: [{ type: 'text', text: message.content }, ...attachmentParts(attachments, 'anthropic')] } : message) })
+      body: anthropic ? JSON.stringify({ model, stream: true, max_tokens: maxTokens, ...(effort && { output_config: { effort }, ...(input.adaptive && { thinking: { type: 'adaptive' } }) }), system, messages: chat })
         : provider === 'google' ? googleBody(system, messages, attachments, maxTokens, effort)
-        : JSON.stringify({ model: legacyThinking ? 'deepseek-flash' : model, ...(effort ? { reasoning_effort: effort } : legacyThinking && { thinking: { type: legacyThinking } }), stream: true, ...(provider === 'openai' ? { max_completion_tokens: maxTokens } : { max_tokens: maxTokens }), messages: [{ role: 'system', content: system }, ...messages.map((message, index) => index === messages.length - 1 && attachments.length ? { ...message, content: [{ type: 'text', text: message.content }, ...attachmentParts(attachments, 'openai')] } : message)] }),
+        : JSON.stringify({ model: legacyThinking ? 'deepseek-flash' : model, ...(effort ? { reasoning_effort: effort } : legacyThinking && { thinking: { type: legacyThinking } }), stream: true, ...(provider === 'openai' ? { max_completion_tokens: maxTokens } : { max_tokens: maxTokens }), messages: [{ role: 'system', content: system }, ...chat] }),
     });
   } catch { return privateJson({ error: 'PROVIDER_UNAVAILABLE', reason: 'unavailable' }, 502); }
   if (refused(upstream)) {
@@ -248,7 +252,10 @@ export async function writingRoute(request: Request, env: { LOCAL_AUTH?: string 
   const type = upstream.headers.get('Content-Type')?.toLowerCase() ?? '';
   if (upstream.ok && compatible && type.includes('application/json')) {
     try {
-      const payload = z.object({ choices: z.array(z.object({ finish_reason: z.literal('stop').nullish(), message: z.object({ content: z.string().trim().min(1).max(200_000) }) })).min(1) }).parse(await boundedJson(upstream));
+      const payload = z.object({ choices: z.array(z.object({
+        finish_reason: z.literal('stop').nullish(),
+        message: z.object({ content: z.string().max(200_000).refine(text => text.trim().length > 0) }),
+      })).min(1) }).parse(await boundedJson(upstream));
       const event = JSON.stringify({ delta: { text: payload.choices[0].message.content } });
       return new Response('data: ' + event + '\n\ndata: [DONE]\n\n', { headers: streamHeaders });
     } catch { return privateJson({ error: 'PROVIDER_REJECTED', reason: 'unavailable' }, 502); }

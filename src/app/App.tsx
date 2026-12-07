@@ -8,7 +8,7 @@ import { createPortal } from 'react-dom';
 import { liveQuery } from 'dexie';
 import type { LearningHandle } from './Learning';
 import { version as appVersion } from '../../package.json';
-import { localDay } from '../core/dailyQuoteFormat';
+import { formatCalendarDay, localDay } from '../core/dailyQuoteFormat';
 import { communityPackageReady } from '../data/communityInstall';
 import type { CompletionTime } from '../data/completionTiming';
 import { attempts, bootstrapSyncEvents, communityPacks, createCombinedPractice, createSession, db, profiles, projectPreferences, saveSetting, sessions, settings, syncClocks, whenLearningIdle, type Attempt, type Profile, type Session } from '../data/db';
@@ -174,14 +174,17 @@ export function App({ initialPage, initialInterface }: { initialPage?: PublicPag
   const [unsavedDemo, setUnsavedDemo] = useState(false);
   useEffect(() => { setUnsavedDemo(false); }, [path]);
   const [locale, setLocale] = useState<Locale>(() => initialPage ? initialPage.locale ?? 'en' : initialInterface?.locale ?? initialLocale());
+  // The build and the browser can use different locale data for the same date.
+  const prerenderedDayLabel = initialPage?.day === todayDate && (initialPage.locale ?? 'en') === locale ? initialPage.dayLabel : undefined;
   const localeRequest = useRef(0);
-  const [theme, setTheme] = useState(initialInterface?.theme ?? 'system');
-  const [palette, setPalette] = useState(paletteId(initialInterface?.palette));
+  const [theme, setTheme] = useState(initialPage ? undefined : initialInterface?.theme ?? 'system');
+  const [palette, setPalette] = useState(initialPage ? undefined : paletteId(initialInterface?.palette));
   const [desktopNavDisplay, setDesktopNavDisplay] = useState<NavDisplay | undefined>(initialPage ? undefined : initialInterface?.desktopNavDisplay ?? 'text');
   const [mobileNavDisplay, setMobileNavDisplay] = useState<NavDisplay | undefined>(initialPage ? undefined : initialInterface?.mobileNavDisplay ?? 'both');
   useLayoutEffect(() => {
     if (!initialPage || !initialInterface) return;
     setLocale(initialInterface.locale);
+    setTheme(initialInterface.theme); setPalette(initialInterface.palette);
     setDesktopNavDisplay(initialInterface.desktopNavDisplay); setMobileNavDisplay(initialInterface.mobileNavDisplay);
   }, [initialPage, initialInterface]);
   const [onlineDictionary, setOnlineDictionary] = useState<OnlineDictionaryId>('cambridge');
@@ -417,6 +420,7 @@ export function App({ initialPage, initialInterface }: { initialPage?: PublicPag
     delete document.getElementById('root')!.dataset.publicPage;
   }, [locale, desktopNavDisplay, mobileNavDisplay]);
   useLayoutEffect(() => {
+    if (!theme || !palette) return;
     applyAppearance(theme, palette);
     const systemDark = matchMedia('(prefers-color-scheme: dark)');
     const syncThemeMetadata = () => {
@@ -615,8 +619,8 @@ export function App({ initialPage, initialInterface }: { initialPage?: PublicPag
           <div className="settings-group-list">
             <div className="settings-language settings-card"><PreferencePicker {...preferenceFeedback} label={t.language} value={locale} options={languageOptions} onSave={value => setting('locale', value)}/></div>
             <div className="settings-appearance settings-card">
-              <PreferencePicker {...preferenceFeedback} label={t.theme} value={theme} options={[{ value: 'system', label: t.system }, { value: 'light', label: t.light }, { value: 'dark', label: t.dark }]} onSave={value => setting('theme', value)}/>
-              <PreferencePicker {...preferenceFeedback} label={t.palette} value={palette} options={paletteOrder.map(value => ({ value, label: t.paletteNames[paletteIds.indexOf(value)], palette: value }))} onSave={value => setting('palette', value)}/>
+              <PreferencePicker {...preferenceFeedback} label={t.theme} value={theme ?? 'system'} options={[{ value: 'system', label: t.system }, { value: 'light', label: t.light }, { value: 'dark', label: t.dark }]} onSave={value => setting('theme', value)}/>
+              <PreferencePicker {...preferenceFeedback} label={t.palette} value={palette ?? 'basic'} options={paletteOrder.map(value => ({ value, label: t.paletteNames[paletteIds.indexOf(value)], palette: value }))} onSave={value => setting('palette', value)}/>
               <PreferencePicker {...preferenceFeedback} label={t.desktopNavDisplay} value={desktopNavDisplay ?? 'text'} options={[{ value: 'text', label: t.navText }, { value: 'icon', label: t.navIcons }, { value: 'both', label: t.navBoth }]} onSave={value => setting('desktopNavDisplay', value)}/>
               <PreferencePicker {...preferenceFeedback} label={t.mobileNavDisplay} value={mobileNavDisplay ?? 'both'} options={[{ value: 'text', label: t.navText }, { value: 'icon', label: t.navIcons }, { value: 'both', label: t.navBoth }]} onSave={value => setting('mobileNavDisplay', value)}/>
             </div>
@@ -674,8 +678,8 @@ export function App({ initialPage, initialInterface }: { initialPage?: PublicPag
       {update && dismissedUpdate !== update.worker && path !== '/settings' && <div className="notice update-notice"><span className="update-message" role="status">{sessionId ? t.updateAfterTask : t.updateReady}</span><div className="update-notice-actions"><button className="update-later" type="button" onClick={() => setDismissedUpdate(update.worker)}>{t.updateLater}</button>{!sessionId && <button className="primary update-action" type="button" onClick={event => requestUpdate(event.currentTarget)}>{t.updateNow}</button>}</div></div>}
       {(!writingPage || unsavedDemo) && pageError}
       <Suspense fallback={<p className="sr-only" role="status">{t.loadingPage}</p>}><PageBoundary key={path} locale={locale}>
-      {missing ? <NotFound locale={locale}/> : unsavedDemo && lesson ? <UnsavedDemo lesson={lesson} locale={locale} onClose={() => setUnsavedDemo(false)}/> : !pageReady && !writingPage ? (!error && <p className="sr-only" role="status">{t.loading}</p>) : sessionId ? <Learning ref={learning} onEntryRead={onEntryRead} owner={owner} key={`${activeProfile}:${sessionId}`} id={sessionId} profileId={activeProfile} locale={locale} online={online} onlineDictionary={onlineDictionary} combinedSessions={history.filter(item => item.checkGroupId || item.practiceGroupId)}/> : introducing ? <Welcome locale={locale} profileId={activeProfile} online={online} date={todayDate} onDayChange={setTodayDate} onContinue={beginFirstRun} settings={settingsPage}/> : path === '/start' ? <FirstRun key={activeProfile} onComplete={goToToday} profileId={activeProfile} initial={preferences} locale={locale} onLocale={previewFirstRunLocale} onSaved={value => { localPreferenceRevision.current++; setPreferences(value); }}/> : path === '/today' ? <>
-        <div className="today-home"><div className="today-layout"><section className="hero today-hero"><p className="eyebrow"><time dateTime={todayDate}>{new Date(`${todayDate}T12:00:00`).toLocaleDateString(locale, { year: 'numeric', month: 'long', day: 'numeric' })}</time></p><Fern key={activeProfile} profileId={activeProfile} entries={todayEntries} locale={locale}/><h1>{t.today}</h1></section>
+      {missing ? <NotFound locale={locale}/> : unsavedDemo && lesson ? <UnsavedDemo lesson={lesson} locale={locale} onClose={() => setUnsavedDemo(false)}/> : !pageReady && !writingPage ? (!error && <p className="sr-only" role="status">{t.loading}</p>) : sessionId ? <Learning ref={learning} onEntryRead={onEntryRead} owner={owner} key={`${activeProfile}:${sessionId}`} id={sessionId} profileId={activeProfile} locale={locale} online={online} onlineDictionary={onlineDictionary} combinedSessions={history.filter(item => item.checkGroupId || item.practiceGroupId)}/> : introducing ? <Welcome locale={locale} profileId={activeProfile} online={online} date={todayDate} dateLabel={prerenderedDayLabel} onDayChange={setTodayDate} onContinue={beginFirstRun} settings={settingsPage}/> : path === '/start' ? <FirstRun key={activeProfile} onComplete={goToToday} profileId={activeProfile} initial={preferences} locale={locale} onLocale={previewFirstRunLocale} onSaved={value => { localPreferenceRevision.current++; setPreferences(value); }}/> : path === '/today' ? <>
+        <div className="today-home"><div className="today-layout"><section className="hero today-hero"><p className="eyebrow"><time dateTime={todayDate}>{formatCalendarDay(todayDate, locale)}</time></p><Fern key={activeProfile} profileId={activeProfile} entries={todayEntries} locale={locale}/><h1>{t.today}</h1></section>
         <section className="practice-section" aria-labelledby="practice-section-title"><header className="practice-section-heading"><h2 id="practice-section-title">{messages('app_practice')[locale]}</h2><a className="button records-link" href="/progress">{messages('app_history')[locale]}</a></header>
         <div className="task-grid today-grid">{(['reading', 'listening'] as const).map(skill => {
           const choice = skill === 'reading' ? todayReading : todayListening;

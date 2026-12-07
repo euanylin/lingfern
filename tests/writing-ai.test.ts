@@ -238,12 +238,13 @@ it('keeps a model bound to the selected key, including duplicate model IDs', () 
 it('queues a custom completion at its explicit API prefix and accepts JSON and SSE responses', async () => {
   const input = { provider: 'custom' as const, model: 'fixture', key: 'synthetic', intent: 'ask' as const,
     baseUrl: 'https://gateway.example.com/api/paas/v4', messages: [{ role: 'user' as const, content: 'Hi' }] };
-  const upstream = vi.fn(async () => Response.json({ choices: [{ message: { content: 'Answer' } }] }));
+  const formatted = '    Answer with code indentation\n';
+  const upstream = vi.fn(async () => Response.json({ choices: [{ message: { content: formatted } }] }));
   vi.stubGlobal('fetch', upstream);
   const output = await writingRoute(request('generate', input), {});
   expect(upstream).toHaveBeenCalledWith('https://gateway.example.com/api/paas/v4/chat/completions', expect.anything());
   expect(customEndpoint(input.baseUrl, 'models')).toBe('https://gateway.example.com/api/paas/v4/models');
-  expect(await output?.text()).toContain('data: {"delta":{"text":"Answer"}}');
+  expect(await output?.text()).toContain('data: ' + JSON.stringify({ delta: { text: formatted } }));
 
   vi.stubGlobal('fetch', vi.fn(async () => new Response('data: {"choices":[{"delta":{"content":"Answer"},"finish_reason":"stop"}]}')));
   const render = vi.fn();

@@ -77,6 +77,9 @@
   background: var(--button-hover);
   border-color: transparent;
 }
+@media (pointer: coarse) {
+  .api-settings input:is(.writing-secret, [inputmode=url], :not([type])) { font-size: max(16px, 1rem); }
+}
 .api-settings :is(.writing-saved-models, .writing-credentials) { gap: 0; }
 .api-settings :is(.writing-saved-models, .writing-credentials) > li + li { border-block-start: 1px solid var(--line); }
 .api-settings :is(.writing-saved-model, .writing-credential-open) {

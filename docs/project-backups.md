@@ -1,6 +1,6 @@
 # Source recovery
 
-`npm run backup` reports a recovery point. An unchanged tree reuses the previous one. These snapshots exclude credentials, private evidence, [browser records](../README.md#readme-backup) and production state. Recovery depends on every parent manifest and its files.
+`npm run backup` reports a recovery point. An unchanged tree reuses the previous one. These snapshots exclude credentials, private evidence, generated caches and staging files, [browser records](../README.md#readme-backup) and production state. Recovery depends on every parent manifest and its files.
 
 ## Restore
 

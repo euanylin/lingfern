@@ -1,7 +1,7 @@
 import { SingleLineField } from './SingleLineField';
 import { closeModal, isBackdropClick, showModal } from './modal';
 import { messages } from '../locales';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
 import { liveQuery } from 'dexie';
 import type { Locale } from '../shared/content';
@@ -11,11 +11,14 @@ import { SettingsPicker } from './SettingsPicker';
 import { downloadBlob } from './downloadTextFile';
 
 const labels = messages('profileBackup');
+const subscribe = () => () => {};
 type BackupFeedback = { profileId: string; key: 'bad' | 'failed' | 'done' | 'deleted' };
 
 export function ProfileBackup({ locale, activeProfile, selectedProfile, onProfileChange }: { locale: Locale; activeProfile: string; selectedProfile?: Profile; onProfileChange: () => Promise<void> }) {
   const t = labels[locale];
-  const segmenter = locale === 'zh-Hans' || locale === 'zh-Hant' ? new Intl.Segmenter(locale, { granularity: 'word' }) : undefined;
+  // Render plain text for hydration because engines can split the same Chinese text differently.
+  const inBrowser = useSyncExternalStore(subscribe, () => true, () => false);
+  const segmenter = inBrowser && (locale === 'zh-Hans' || locale === 'zh-Hant') ? new Intl.Segmenter(locale, { granularity: 'word' }) : undefined;
   const wrapWords = (text: string) => segmenter ? <span className="backup-copy">{Array.from(segmenter.segment(text), part => part.isWordLike ? <span className="backup-word" key={part.index}>{part.segment}</span> : part.segment)}</span> : text;
   const [items, setItems] = useState<Profile[]>();
   const displayedProfiles = items ?? (selectedProfile ? [selectedProfile] : []);

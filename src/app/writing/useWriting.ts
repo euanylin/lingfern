@@ -133,8 +133,10 @@ export function useWriting(profileId: string, ready: boolean) {
 
   async function latest(row: WritingRevision) {
     const saved = await readWritingDocument(profileId, row.id);
-    if (!saved) throw new Error('WRITING_CONFLICT');
-    return currentContent(saved);
+    if (saved) return currentContent(saved);
+    const draft = pending.current.get(row.id);
+    if (draft) return { ...draft.base, ...draft.content };
+    throw new Error('WRITING_CONFLICT');
   }
 
   function flushDraft(id: string) {

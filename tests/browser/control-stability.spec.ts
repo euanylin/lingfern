@@ -2,6 +2,20 @@ import { expect, test, webkit, type Locator, type Page } from '@playwright/test'
 import { openSnapshot, focusQuestion } from './workspace';
 import { showLearningPane } from './learning-pane';
 
+test('mobile resource search and API text fields stay at a readable size when focused', async ({ browser }) => {
+  const context = await browser.newContext({ locale: 'de-DE', hasTouch: true, viewport: { width: 320, height: 640 } });
+  try {
+    const page = await context.newPage();
+    for (const [path, selector] of [['/library', '.offline-search textarea'], ['/settings/api', '.api-settings .writing-secret']] as const) {
+      await page.goto(`http://127.0.0.1:8787${path}`);
+      const field = page.locator(selector).first();
+      await field.tap();
+      await expect(field).toBeFocused();
+      expect(await field.evaluate(node => parseFloat(getComputedStyle(node).fontSize))).toBeGreaterThanOrEqual(16);
+    }
+  } finally { await context.close(); }
+});
+
 async function geometry(page: Page, control: Locator, keyboard = false) {
   await control.scrollIntoViewIfNeeded(); await page.mouse.move(1, 1); await page.waitForTimeout(200);
   await control.evaluate(element => {

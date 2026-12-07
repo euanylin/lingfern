@@ -1,11 +1,12 @@
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import { strToU8, Zip, ZipDeflate, zipSync } from 'fflate';
+import * as downloads from '../src/app/downloadTextFile';
 import { importBatch } from '../src/app/writing/files';
 import { importExtensions } from '../src/app/writing/extensionStore';
 import { readWriting } from '../src/data/writing';
 import { unpackZip } from '../src/data/zip';
 import {
-  importZip, parsePortableDocument, portableDocumentJson,
+  exportDocuments, importZip, parsePortableDocument, portableDocumentJson,
   rtfToMarkdown,
 } from '../src/app/writing/formats';
 
@@ -43,6 +44,23 @@ it('imports a workspace ZIP containing more than 50 drafts in one batch', async 
   expect(imported).toContainEqual(expect.objectContaining({ title: '50', folder: 'Notes', markdown: 'Draft 50' }));
 });
 
+it('exports duplicate draft titles without colliding with numbered or differently cased titles', async () => {
+  const download = vi.spyOn(downloads, 'downloadBlob').mockImplementation(() => {});
+  try {
+    exportDocuments(['Report', 'report-2', 'report', 'Report'].map((title, index) => ({
+      id: crypto.randomUUID(), revision: crypto.randomUUID(), updatedAt: new Date().toISOString(),
+      title, folder: 'Review', markdown: 'Draft ' + index, deleted: false,
+    })));
+    const [name, blob] = download.mock.calls[0];
+    const drafts = await importZip(new File([blob], name), '');
+    expect(Object.fromEntries(drafts.map(({ title, markdown }) => [title, markdown]))).toEqual({
+      Report: 'Draft 0', 'report-2': 'Draft 1', 'report-3': 'Draft 2', 'Report-4': 'Draft 3',
+    });
+  } finally {
+    download.mockRestore();
+  }
+});
+
 it('reimports a portable document with two Word packages beyond the ordinary batch limit', async () => {
   const profile = crypto.randomUUID();
   const packageBytes = 'QUJD'.repeat(3_100_000);
@@ -74,6 +92,10 @@ it('imports portable JSON and Unicode RTF with an embedded picture locally', () 
   expect(round.markdown).toBe('# Hello');
 
   expect(rtfToMarkdown('{\\rtf1\\ansi Hello\\par World\\line Again}')).toBe('Hello\n\nWorld  \nAgain');
+  expect(rtfToMarkdown(String.raw`{\rtf1\ansi \ldblquote A\~B\emdash C\rdblquote\par pre\_test\-ing}`))
+    .toBe('“A\u00a0B—C”\n\npre\u2011test\u00ading');
+  expect(rtfToMarkdown(String.raw`{\rtf1\ansi\ansicpg936 \'c4
+\'e3\'ba\'c3 \uc2\u20320\'c4\'e3\'ba\'c3}`)).toBe('你好 你好');
 
   expect(rtfToMarkdown('{\\rtf1\\ansi{\\fonttbl{\\f0 Arial;}}\\uc1 \\u20320? {\\pict\\pngblip\\picw1\n89504e470d0a1a0a}}')).toBe('你 \n\n![](data:image/png;base64,iVBORw0KGgo=)');
 });

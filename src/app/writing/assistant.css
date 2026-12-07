@@ -136,13 +136,21 @@
   .writing-compose-options .writing-add-model > span { display: none; }
   .writing-compose-options .writing-add-model > svg { display: block; }
 }
-.writing-compose-options .setting-trigger > span { min-width: 0; white-space: normal; overflow-wrap: anywhere; }
+.writing-compose-options .setting-trigger > span:not(.setting-field-label),
+.writing-compose-options .setting-menu [role=option] > bdi {
+  min-inline-size: 0; white-space: normal; overflow-wrap: anywhere;
+}
+.writing-compose-options .setting-trigger-detail {
+  display: block; contain: inline-size; color: var(--muted);
+  font-size: .75rem; font-weight: 500; line-height: 1.35;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.writing-compose-options .setting-trigger-detail:empty { block-size: 1lh; }
 @container (width < 310px) {
   .writing-compose-options .setting-trigger { padding-inline: 2px; gap: 2px; font-size: .8125rem; }
 }
 
 .writing-compose-options .setting-menu[role=dialog] { inline-size: 280px; overflow-y: auto; }
-.writing-compose-options .setting-trigger[aria-haspopup=dialog] > span:nth-child(2) { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .writing-compose-options .setting-menu:has(.writing-model-effort) .setting-menu-scroll { min-height: 44px; }
 .writing-model-effort {
   display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px; align-items: center;

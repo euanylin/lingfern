@@ -170,6 +170,11 @@ export function Writing({ locale, profileId, ready, profileError, onToday, confi
     const shell = workspace.current?.closest<HTMLElement>('main.writing-workspace');
     const visual = window.visualViewport;
     if (!shell || !visual || !matchMedia('(pointer: coarse)').matches) return;
+    const clearKeyboard = () => {
+      delete shell.dataset.writingKeyboard;
+      shell.style.removeProperty('--writing-viewport-height');
+      shell.style.removeProperty('--writing-viewport-top');
+    };
     const fitKeyboard = () => {
       const active = document.activeElement;
       // Browser zoom and an unfocused viewport do not resize the workspace.
@@ -177,21 +182,21 @@ export function Writing({ locale, profileId, ready, profileError, onToday, confi
         (shell.hasAttribute('data-writing-keyboard') || (shell.contains(active) && textEntry(active)))) {
         shell.dataset.writingKeyboard = visual.height < 180 ? 'compact' : 'visible';
         shell.style.setProperty('--writing-viewport-height', Math.floor(visual.height) + 'px');
-      } else {
-        delete shell.dataset.writingKeyboard;
-        shell.style.removeProperty('--writing-viewport-height');
-      }
+        // The browser can pan the visible viewport to the caret without resizing it.
+        shell.style.setProperty('--writing-viewport-top', Math.max(0, visual.offsetTop) + 'px');
+      } else clearKeyboard();
     };
     visual.addEventListener('resize', fitKeyboard);
+    visual.addEventListener('scroll', fitKeyboard);
     window.addEventListener('resize', fitKeyboard);
     shell.addEventListener('focusin', fitKeyboard);
     fitKeyboard();
     return () => {
       visual.removeEventListener('resize', fitKeyboard);
+      visual.removeEventListener('scroll', fitKeyboard);
       window.removeEventListener('resize', fitKeyboard);
       shell.removeEventListener('focusin', fitKeyboard);
-      delete shell.dataset.writingKeyboard;
-      shell.style.removeProperty('--writing-viewport-height');
+      clearKeyboard();
     };
   }, []);
 
@@ -595,7 +600,11 @@ export function Writing({ locale, profileId, ready, profileError, onToday, confi
     disabled={viewPending} onClick={event => toggle('assistant', event.currentTarget)}><WritingIcon name="assistant"/></button>;
   const files = <WritingFiles archive={menu === 'archive'} close={closeMenu} busy={menuBusy} setBusy={setMenuBusy} profileId={profileId} t={t}
     folder={row?.folder ?? ''} document={row} documents={rows ?? []} currentContent={data.currentContent}
-    onNew={create} onChoose={openDocument} onImported={data.remember} onBackup={data.settleForBackup}/>;
+    onNew={create} onChoose={openDocument} onImported={data.remember} onBackup={data.settleForBackup}
+    onReadDocument={async document => {
+      if (!await flushPages()) throw new Error('WRITING_SAVE');
+      return data.latest(document);
+    }}/>;
   const createButton = (empty = false) => <button type="button" className={empty ? 'primary writing-empty-create' : 'button writing-icon-button writing-new'}
     title={t.newDocument} aria-label={t.newDocument} disabled={!rows || data.loadError} onClick={() => void run(() => create())}><WritingIcon name="plus"/>{empty && t.newDocument}</button>;
 

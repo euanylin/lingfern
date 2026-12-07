@@ -8,6 +8,7 @@ output/
 test-results/
 *.tsbuildinfo
 *.log
+*.tmp
 
 # Local credentials; examples contain names and placeholders only.
 .env

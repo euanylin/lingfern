@@ -18,7 +18,7 @@ A website publication request authorizes this sequence. Run the applicable local
 
 For documentation-only work outside the website build and served assets, use the [repository tests](../tests/repository.test.mjs). A standalone source publication needs its own authorized scope. The main-check exception below is limited to the verified website release sequence.
 
-Checks and Deploy are disabled long-term on GitHub. Keep their definitions and verification guards. Use least-privilege secrets, fork isolation and Actions pinned to verified commits. Do not enable, dispatch or rerun them without a later explicit maintainer instruction. Use `[skip ci]` as an additional commit guard; never fabricate a successful check.
+Keep Checks and Deploy disabled on GitHub. Retain their definitions and verification guards. Use least-privilege secrets, fork isolation and Actions pinned to verified commits. Enabling, dispatching or rerunning a workflow requires explicit maintainer authorization. Use `[skip ci]` as an additional commit guard.
 
 Resource/account/domain changes, new incompatible migrations, secret rotation, production data restoration, destructive actions or wider protection bypasses need their own explicit scope. Routine publication preserves the existing account, Worker, domain, bindings and stable secrets. Never request secret values in chat.
 
@@ -47,8 +47,10 @@ The file's command-line entry and `npm run deploy` are retained **Actions-only**
 1. Capture the current single 100% deployment, actual version, configuration and entry/SW hashes before upload.
 2. Upload exactly one reviewed candidate. Recheck the active deployment, then stage baseline at 100% and candidate at 0% under a unique marker.
 3. Verify the candidate's actual Worker version, every asset byte/hash, known page bodies/headers and missing-route failures before promotion. Preserve the existing bounded wrong-version propagation wait; bad status/hash is a failure.
-4. Promote the candidate to 100%, repeat ordinary public verification and confirm no concurrent deployment intervened. A successful upload alone is not acceptance.
+4. Promote the candidate to 100% and run full verification through ordinary public requests. The shared verifier allows a two-minute window from the start of ordinary verification for edge propagation. In that window, only a wrong Worker version on a known page or a `404` while reading a file from the sealed asset manifest is retried. Verification requires the expected status, headers and bytes. Other failures, including hash mismatches and `5xx` responses, stop verification immediately. Confirm no concurrent deployment intervened before accepting the candidate.
 5. Verify affected production controls and relevant installed-update/offline/data preservation in isolated synthetic profiles. Preserve immutable resources needed by supported installed snapshots. Do not inspect or overwrite real learner records.
+
+Cloudflare selects the Worker and its asset set per request. A successful ordinary verification covers the locations that handled the probes. Related requests may briefly use different versions during traffic changes. [Cloudflare version skew and static assets](https://developers.cloudflare.com/workers/versions-and-deployments/version-skew/)
 
 On failure, the shared pipeline may restore only its own uniquely marked staged/promoted deployment and must verify the original entry/SW. Never overwrite another operator. After timeout or unknown outcome, inspect the existing operation before retrying an upload, traffic change or push. Stop mutations on suspension, invalid credentials or permission denial; honor provider retry/reset guidance without switching accounts or tokens.
 

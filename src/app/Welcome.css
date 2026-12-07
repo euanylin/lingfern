@@ -33,6 +33,7 @@
 .welcome-writing-empty p{margin:0;color:var(--muted)}
 .welcome-writing-empty a{overflow-wrap:anywhere}
 .welcome-caption-copy{display:grid}.welcome-caption-slide{grid-area:1/1}
+.welcome-caption-slide[aria-hidden=true]{visibility:hidden}
 .welcome-caption{text-align:center;max-width:640px;margin:auto;width:100%}.welcome-caption h1{margin:0;font-size:1.75rem;text-wrap:balance}.welcome-caption p{margin:6px 0 0;color:var(--muted);text-wrap:balance}
 .welcome-controls{display:flex;align-items:center;justify-content:center;gap:8px;margin:8px 0 12px}.welcome-dots{display:flex;justify-content:center}.welcome-dots button{display:grid;place-items:center;min-width:44px;height:44px;padding:0;background:transparent}.welcome-dots button:is(:hover,:active,:focus-visible){transform:none}.welcome-dots span{width:26px;height:7px;border-radius:99px;background:var(--ink);transform:scaleX(.26923);opacity:.4}
 .welcome-start{width:min(100%,260px);min-height:48px}

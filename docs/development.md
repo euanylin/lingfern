@@ -16,11 +16,11 @@ Use `npm run dev` for live editing on 5173. API calls go to the Worker. The brow
 | Code and data | Run `npm run lint` and `npm test`. The [test runner](../scripts/test-suite.mjs) separates `npm run test:source-evidence`, which needs retained originals outside the public checkout. |
 | Built site | `npm run build` checks types, content and packaged resources and regenerates platform-dependent notices. With the preview running, use `npm run test:worker` for routes and assets and `npm run test:first-screen` for initial downloads. `npm run deploy:check` performs a bundling dry run. |
 | Worker bindings | `npm run worker:types -- --check` checks the generated declarations. Run `npm run worker:types` after changing the Worker configuration or Wrangler. |
-| Browser | After building, run `npm run test:e2e`. Leave 5173 free so Playwright can prepare fixtures and start Vite in `test-fixtures` mode. If reusing a server, it must serve the same fixtures. Fixture mode uses its own Vite dependency cache. The suite also uses the built Worker on 8787. Run `npm run test:e2e -- --grep 'writing[-.]'` for the Writing suites. |
+| Browser | After building, run `npm run test:e2e`. Leave 5173 free so Playwright can prepare fixtures and start Vite in `test-fixtures` mode. If reusing a server, it must serve the same fixtures. Fixture mode uses its own Vite dependency cache. The suite also uses the built Worker on 8787. Run `npm run test:e2e -- tests/browser/writing` for the Writing suites. |
 | Offline and upgrades | `npm run test:offline` builds separate fixtures for 8788. `npm run test:update` rebuilds the site and exercises update recovery. To test a specific previous build against the current `dist`, run `node tests/sw-update.mjs --previous-dist=/path/to/previous/dist`. |
 | Optional services | `npm run test:mcp` and `npm run test:sync` start isolated local Workers on 8789 and 8791 respectively. These tests use simulated identities and services. |
 
-Local browser tests use installed Google Chrome and Playwright WebKit (`npx playwright install webkit`). CI installs Chromium and WebKit. Keep source and `dist` stable while tests run. [CI selection](../scripts/ci-scope.mjs) maps shared controls to their callers’ browser tests.
+The full browser suite targets Chromium. Local runs use installed Google Chrome. Install Playwright WebKit with `npx playwright install webkit` for the scoped compatibility checks. Keep source and `dist` stable while browser tests run. [Browser configuration](../playwright.config.ts) · [CI selection](../scripts/ci-scope.mjs)
 
 ## Local Word conversion
 

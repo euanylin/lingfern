@@ -904,6 +904,46 @@ test('Save exports the current text and typography after an empty Word autosave'
   await page.evaluate(() => window.dispatchEvent(new Event('afterprint')));
 });
 
+test('mobile Word chrome follows the keyboard when the visual viewport pans', async ({ browser }) => {
+  const page = await browser.newPage({ locale: 'zh-CN', isMobile: true, hasTouch: true, viewport: { width: 390, height: 844 } });
+  try {
+    await page.goto(origin + '/writing');
+    await openFile(page, 'Mobile keyboard.docx', await Packer.toBuffer(new Document({
+      sections: [{ children: [new Paragraph('Keyboard fixture')] }],
+    })));
+    const workspace = page.locator('main.writing-workspace');
+    const editor = page.locator('.docx-pages');
+    await editor.getByText('Keyboard fixture', { exact: true }).tap();
+    await expect(editor).toBeFocused();
+    const keyboard = (height: number | null, top: number | null, event: 'resize' | 'scroll') => page.evaluate(({ height, top, event }) => {
+      const viewport = window.visualViewport!;
+      for (const [key, value] of Object.entries({ height, offsetTop: top })) {
+        if (value === null) Reflect.deleteProperty(viewport, key);
+        else Object.defineProperty(viewport, key, { value, configurable: true });
+      }
+      viewport.dispatchEvent(new Event(event));
+    }, { height, top, event });
+    await keyboard(500, 0, 'resize');
+    await expect(workspace).toHaveAttribute('data-writing-keyboard', 'visible');
+    for (const top of [94, 146, 32]) {
+      await keyboard(500, top, 'scroll');
+      await expect.poll(() => workspace.evaluate(shell => {
+        const viewport = window.visualViewport!;
+        const toolbar = shell.querySelector('.writing-editor-toolbar')!.getBoundingClientRect();
+        const footer = shell.querySelector('.writing-footer')!.getBoundingClientRect();
+        return [Math.round(toolbar.top - viewport.offsetTop), Math.round(footer.bottom - viewport.offsetTop - viewport.height)];
+      })).toEqual([0, 0]);
+      await expect(editor).toBeFocused();
+    }
+    await editor.press('End');
+    await page.keyboard.insertText(' remains editable');
+    await expect(editor).toContainText('Keyboard fixture remains editable');
+    await keyboard(null, null, 'resize');
+    await expect(workspace).not.toHaveAttribute('data-writing-keyboard');
+    await expect.poll(async () => Math.round((await workspace.boundingBox())!.y)).toBe(0);
+  } finally { await page.close(); }
+});
+
 test('mobile typography browses without text focus and stays anchored when the keyboard shrinks the viewport', async ({ browser }) => {
   const page = await browser.newPage({ locale: 'zh-CN', isMobile: true, hasTouch: true, viewport: { width: 390, height: 844 } });
   try {

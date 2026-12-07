@@ -394,6 +394,33 @@ test('a failed draft can still be copied after a different tab purges the source
   await expect(editor).toHaveText('Local changes to keep');
 });
 
+test('Save As reads a stored revision even while the editor displays the previous one', async ({ page }) => {
+  await page.goto('/writing');
+  await page.locator('.writing-empty-create').click();
+  const editor = page.locator('.writing-editor .tiptap');
+  await editor.fill('Version rendered in this tab');
+  await expect(page.locator('.writing-footer [data-saved]')).toBeVisible();
+  await page.locator('.writing-file-trigger').click();
+  await page.getByRole('button', { name: '另存为', exact: true }).click();
+  // Commit directly so the live query has yet to observe the new revision.
+  await page.evaluate(async () => {
+    const { db } = await import('/src/data/db.ts' as string) as typeof import('../../src/data/db');
+    const [row] = await db.table('writingDocuments').where('profileId').equals('local-guest').toArray();
+    await new Promise<void>((resolve, reject) => {
+      const transaction = db.backendDB().transaction('writingDocuments', 'readwrite');
+      transaction.oncomplete = () => resolve();
+      transaction.onabort = () => reject(transaction.error);
+      transaction.objectStore('writingDocuments').put({ ...row, revision: crypto.randomUUID(), markdown: 'Latest committed version' });
+    });
+  });
+  await expect(editor).toHaveText('Version rendered in this tab');
+  const downloading = page.waitForEvent('download');
+  await page.getByRole('button', { name: '保存', exact: true }).click();
+  const chunks: Buffer[] = [];
+  for await (const chunk of await (await downloading).createReadStream()) chunks.push(Buffer.from(chunk));
+  expect(Buffer.concat(chunks).toString()).toBe('Latest committed version');
+});
+
 test('browser Back keeps a failed draft available for retry when leaving is cancelled', async ({ page }) => {
   await page.goto(origin + '/today');
   await page.locator('.desktop-nav a[href="/writing"]').click();

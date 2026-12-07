@@ -46,7 +46,7 @@ test('incremental backup saves only changed files and restores the chain', async
     await mkdir(path.join(root, 'private'));
     await mkdir(path.join(root, 'backups'));
     await writeFile(path.join(root, 'backups/copy.ts'), 'private');
-    for (const name of ['app.ts.bak', 'app.ts~', '.app.ts.swp']) await writeFile(path.join(root, 'src', name), 'private');
+    for (const name of ['app.ts.bak', 'app.ts~', '.app.ts.swp', 'catalogue.json.tmp']) await writeFile(path.join(root, 'src', name), 'temporary');
     await mkdir(path.join(root, 'output'));
     await writeFile(path.join(root, 'output/screenshot.png'), 'generated');
     await writeFile(path.join(root, 'src/app.ts'), 'original');

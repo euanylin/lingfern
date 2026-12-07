@@ -1,5 +1,5 @@
 {
-  "version": "e8251c01ab7df575",
+  "version": "ff9d467676db0840",
   "groups": [
     {
       "id": "dictionary",
@@ -1297,8 +1297,8 @@
     },
     {
       "id": "grammar",
-      "version": "9a22abc76b320a66",
-      "bytes": 3049001,
+      "version": "9ed2bcbe1b1dcea8",
+      "bytes": 3048561,
       "files": [
         {
           "path": "/grammar/entries.json",
@@ -1362,8 +1362,8 @@
         },
         {
           "path": "/grammar/README.md",
-          "bytes": 3298,
-          "sha256": "46b9866d15403dd68bd38b6e706575e0a9771bde73425aad1f245f1b4fb8173f"
+          "bytes": 2858,
+          "sha256": "9c41436825be63cf391f2324905c7a48ab806b1e4af5010a9ba474ff9758228f"
         }
       ]
     },

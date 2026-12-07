@@ -11,7 +11,9 @@ import { prerenderPath, publicPages, renderPageHtml } from '../src/shared/seo.ts
 const origin = 'https://lingfern.com';
 const uuid = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/;
 const digest = bytes => createHash('sha256').update(bytes).digest('hex');
-const pages = ['introduction', 'start', 'today', 'progress', 'library', 'library/dictionary', 'library/saved', 'library/ipa', 'library/grammar', 'library/history', 'library/trees', 'settings', 'settings/about', 'learn/release-probe'];
+const pages = ['today', 'introduction', 'start', 'progress', 'library', 'library/dictionary', 'library/saved', 'library/ipa', 'library/grammar', 'library/history', 'library/trees', 'settings', 'settings/about', 'learn/release-probe'];
+const propagationWindowMs = 120_000;
+const propagationPollMs = 5000;
 
 export function redactCommandOutput(output, token) {
   assert(typeof token === 'string' && token.length > 0);
@@ -56,7 +58,9 @@ async function publicGet(pathname, { version, pin, fetcher, expected, status = 2
   try {
     response = await fetcher(origin + pathname, { method: 'GET', headers, credentials: 'omit', redirect: 'error', signal: AbortSignal.any([signal, AbortSignal.timeout(60000)]) });
     Object.assign(row, { status: response.status, cfRay: response.headers.get('cf-ray'), cache: response.headers.get('cf-cache-status') });
-    if (response.status !== status) assert.fail(`PUBLIC_STATUS ${pathname}: ${response.status}`);
+    if (response.status !== status) {
+      throw Object.assign(Error(`PUBLIC_STATUS ${pathname}: ${response.status}`), { code: 'PUBLIC_STATUS', status: response.status });
+    }
     if (html && version && response.headers.get('x-lingfern-version') !== version) {
       throw Object.assign(Error('WRONG_WORKER_VERSION'), { code: 'WRONG_WORKER_VERSION' });
     }
@@ -97,30 +101,46 @@ export async function verifyPublicBuild(files, { version, htmlTemplate, pageTemp
   };
   assert(files.some(file => file.path === 'sw.js'));
   const options = { version, pin, fetcher, report, signal: AbortSignal.timeout(15 * 60000) };
-  // The header proves the override reached the candidate even when its HTML is unchanged.
-  for (let attempt = 0; ; attempt++) {
-    try { await publicGet('/today', { ...options, expected: pageFile('/today'), html: true }); break; }
-    catch (error) {
-      if (error.code !== 'WRONG_WORKER_VERSION' || attempt === 9) throw error;
-      await pause(1000);
+  const propagationDeadline = performance.now() + propagationWindowMs;
+  let propagationRetries = 0, failure;
+  async function get(pathname, request) {
+    for (let attempt = 0; ; attempt++) {
+      try { return await publicGet(pathname, { ...options, ...request }); }
+      catch (error) {
+        const wrongVersion = error.code === 'WRONG_WORKER_VERSION';
+        if (pin) {
+          if (pathname !== '/today' || !wrongVersion || attempt === 9) throw error;
+          await pause(1000);
+          propagationRetries++;
+          continue;
+        }
+        // Cloudflare selects a version for each request, including static assets.
+        const missingAsset = request.expected && !request.html && error.code === 'PUBLIC_STATUS' && error.status === 404;
+        if (failure || (!wrongVersion && !missingAsset) || attempt >= propagationWindowMs / propagationPollMs ||
+            performance.now() + propagationPollMs >= propagationDeadline) throw error;
+        await pause(propagationPollMs);
+        if (failure) throw failure;
+        if (performance.now() >= propagationDeadline) throw error;
+        propagationRetries++;
+      }
     }
   }
-  for (const page of pages) await publicGet('/' + page, { ...options, expected: pageFile('/' + page), html: true });
-  for (const pathname of ['/api/unknown', '/assets/release-missing.js', '/resources/release-missing.zip', '/_headers', '/sitemap']) await publicGet(pathname, { ...options, status: 404 });
-  let cursor = 0, stopped = false;
+  // Check the actual Worker even when the candidate's HTML is unchanged.
+  for (const page of pages) await get('/' + page, { expected: pageFile('/' + page), html: true });
+  for (const pathname of ['/api/unknown', '/assets/release-missing.js', '/resources/release-missing.zip', '/_headers', '/sitemap']) await get(pathname, { status: 404 });
+  let cursor = 0;
   async function worker() {
     try {
-      while (!stopped && cursor < files.length) {
+      while (!failure && cursor < files.length) {
         const file = files[cursor++];
         const pathname = file.path === 'index.html' ? '/' : file.path === '404.html' ? '/404' : '/' + file.path.split('/').map(encodeURIComponent).join('/');
-        await publicGet(pathname, { ...options, expected: file });
+        await get(pathname, { expected: file });
       }
-    } catch (error) { stopped = true; throw error; }
+    } catch (error) { failure ??= error; }
   }
-  const results = await Promise.allSettled([worker(), worker()]);
-  const failed = results.find(result => result.status === 'rejected');
-  if (failed) throw failed.reason;
-  return { version, pin, files: files.length, pages: pages.length, missingPaths: 5 };
+  await Promise.all([worker(), worker()]);
+  if (failure) throw failure;
+  return { version, pin, files: files.length, pages: pages.length, missingPaths: 5, propagationRetries };
 }
 
 export async function capturePublicEntry(fetcher = fetch) {

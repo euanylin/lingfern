@@ -8,11 +8,12 @@ import type { Format } from './formats';
 import { readWritingText, fileStem, importAccept, importBatch } from './files';
 import { WritingIcon } from './WritingIcon';
 
-export function WritingFiles({ archive, close, busy, setBusy, profileId, t, folder, document, documents, currentContent, onNew, onChoose, onImported, onBackup }: {
+export function WritingFiles({ archive, close, busy, setBusy, profileId, t, folder, document, documents, currentContent, onNew, onChoose, onImported, onBackup, onReadDocument }: {
   archive: boolean; profileId: string; t: WritingCopy; folder: string; document?: WritingRevision; documents: WritingRevision[];
   close: () => void; busy: boolean; setBusy: (busy: boolean) => void;
   currentContent: (row: WritingRevision) => WritingRevision;
   onNew: () => Promise<unknown>; onChoose: (id: string) => Promise<void>; onImported: (rows: WritingRevision[]) => void; onBackup: () => Promise<void>;
+  onReadDocument: (row: WritingRevision) => Promise<WritingRevision>;
 }) {
   const root = useRef<HTMLElement>(null);
   const back = useRef<HTMLButtonElement>(null);
@@ -73,8 +74,9 @@ export function WritingFiles({ archive, close, busy, setBusy, profileId, t, fold
           disabled={busy} onChange={value => setFormat(value as typeof format)}/>
         {format === 'doc' && <p className="writing-file-status">{t.wordLegacyNote}</p>}
         <button className="primary" type="button" disabled={busy} onClick={() => void run(async () => {
+          const latest = await onReadDocument(document);
           const { printDocument, exportLegacyWord, exportDocument } = await import('./formats');
-          return format === 'pdf' ? printDocument(document) : format === 'doc' ? exportLegacyWord(document) : exportDocument(document, format);
+          return format === 'pdf' ? printDocument(latest) : format === 'doc' ? exportLegacyWord(latest) : exportDocument(latest, format);
         }, true)}>{format === 'pdf' ? t.print : t.save}</button>
       </>}
       {archive && <>

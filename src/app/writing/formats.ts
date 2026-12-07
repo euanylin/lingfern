@@ -13,15 +13,22 @@ export const zipImportLimit = { maxCompressed: 24_000_000, maxExpanded: 32_000_0
 const textExtensions = new Set(['md', 'markdown', 'txt', 'text']);
 
 const escapeMarkdown = (text: string) => text.replace(/[\\`*_{}\[\]()#+\-.!|<>~$]/g, '\\$&');
+const rtfCharacters = new Map([
+  ['emdash', '—'], ['endash', '–'], ['lquote', '‘'], ['rquote', '’'], ['ldblquote', '“'], ['rdblquote', '”'],
+  ['bullet', '•'], ['~', '\u00a0'], ['_', '\u2011'], ['-', '\u00ad'],
+]);
+const rtfCodePages = new Map([
+  [874, 'windows-874'], [932, 'shift_jis'], [936, 'gbk'], [949, 'euc-kr'], [950, 'big5'], [65001, 'utf-8'],
+]);
 
 export function rtfToMarkdown(rtf: string) {
   if (!rtf.trimStart().startsWith('{\\rtf')) throw new Error('WRITING_FORMAT');
   const parts: string[] = [];
   const groups = [{ skip: false, fallback: 1 }];
-  const windows1252 = new TextDecoder('windows-1252');
+  let ansi: TextDecoder | undefined = new TextDecoder('windows-1252', { fatal: true });
   let remaining = 0;
   let depth = 1;
-  const tokens = /\{\\pict\b([^{}]*)\}|\{(?=\\(\*|fonttbl\b|colortbl\b|stylesheet\b|info\b|listtable\b|listoverridetable\b|object\b))|[{}]|\\'([a-f\d]{2})|\\([a-z]+)(-?\d+)? ?|\\([^\r\n])|[^{}\\\r\n]+/gi;
+  const tokens = /\{\\pict\b([^{}]*)\}|\{(?=\\(\*|fonttbl\b|colortbl\b|stylesheet\b|info\b|listtable\b|listoverridetable\b|object\b))|[{}]|((?:\\'[a-f\d]{2}[\r\n]*)+)|\\([a-z]+)(-?\d+)? ?|\\([^\r\n])|[^{}\\\r\n]+/gi;
   for (const token of rtf.matchAll(tokens)) {
     const [raw, picture, hidden, hex, word, arg, symbol] = token;
     const group = groups[depth - 1];
@@ -39,7 +46,25 @@ export function rtfToMarkdown(rtf: string) {
       if (data.length > 1_536_000) throw new Error('WRITING_IMAGE');
       const binary = data.replace(/../g, pair => String.fromCharCode(parseInt(pair, 16)));
       parts.push('\n\n![](data:image/' + type + ';base64,' + btoa(binary) + ')\n\n');
+    } else if (hex) {
+      const escapes = hex.replace(/[\r\n]/g, '');
+      const count = escapes.length / 4;
+      const skipped = Math.min(remaining, count);
+      remaining -= skipped;
+      if (skipped === count) continue;
+      if (!ansi) throw new Error('WRITING_FORMAT');
+      const bytes = new Uint8Array(count - skipped);
+      for (let index = 0; index < bytes.length; index++) {
+        const offset = (index + skipped) * 4;
+        bytes[index] = parseInt(escapes.slice(offset + 2, offset + 4), 16);
+      }
+      parts.push(escapeMarkdown(ansi.decode(bytes)));
     } else if (word) {
+      if (word === 'ansicpg' && arg !== undefined) {
+        const page = Number(arg);
+        const encoding = page >= 1250 && page <= 1258 ? 'windows-' + page : rtfCodePages.get(page);
+        ansi = encoding ? new TextDecoder(encoding, { fatal: true }) : undefined;
+      }
       if (word === 'uc') group.fallback = Math.max(0, Math.min(16, Number(arg) || 0));
       if (word === 'u' && arg !== undefined) {
         parts.push(escapeMarkdown(String.fromCharCode(Number(arg))));
@@ -48,9 +73,10 @@ export function rtfToMarkdown(rtf: string) {
       if (word === 'par') parts.push('\n\n');
       if (word === 'line') parts.push('  \n');
       if (word === 'tab') parts.push('\t');
-      if (word === 'bullet') parts.push('• ');
+      const character = rtfCharacters.get(word);
+      if (character) parts.push(character);
     } else {
-      const text = hex ? windows1252.decode(Uint8Array.of(parseInt(hex, 16))) : symbol ?? raw;
+      const text = symbol ? rtfCharacters.get(symbol) ?? symbol : raw;
       parts.push(escapeMarkdown(text.slice(remaining)));
       remaining = Math.max(0, remaining - text.length);
     }
@@ -271,13 +297,17 @@ export function exportDocuments(documents: WritingRevision[]) {
   const entries: Record<string, Uint8Array> = Object.create(null);
   let total = 0;
   const names = new Set<string>();
+  const suffixes = new Map<string, number>();
   for (const document of documents) {
     const data = strToU8(document.markdown);
     total += data.length;
     if (total > zipImportLimit.maxExpanded || names.size >= zipImportLimit.maxFiles) throw new Error('WRITING_SIZE');
     const stem = [...document.folder.split('/').filter(Boolean), document.title].map(fileStem).join('/');
+    const key = stem.toLowerCase();
     let path = stem + '.md';
-    for (let n = 2; names.has(path.toLowerCase()); n++) path = stem + '-' + n + '.md';
+    let suffix = suffixes.get(key) ?? 2;
+    while (names.has(path.toLowerCase())) path = stem + '-' + suffix++ + '.md';
+    suffixes.set(key, suffix);
     names.add(path.toLowerCase());
     entries[path] = data;
   }

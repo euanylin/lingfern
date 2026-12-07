@@ -5,6 +5,7 @@ import { WheelGestures } from 'wheel-gestures';
 import { NavIcon } from './NavIcon';
 import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type PointerEvent as ReactPointerEvent } from 'react';
 import { messages } from '../locales';
+import { formatCalendarDay } from '../core/dailyQuoteFormat';
 import { type Locale } from '../shared/content';
 import { DailyQuote } from './DailyQuote';
 import { Fern } from './Fern';
@@ -21,13 +22,13 @@ const previewPages = ['today', 'library', 'writing', 'settings'] as const;
 const wrapCard = (value: number) => ((value % previewPages.length) + previewPages.length) % previewPages.length;
 const nearestCardOffset = (value: number) => wrapCard(value + previewPages.length / 2) - previewPages.length / 2;
 
-type WelcomeProps = { locale: Locale; profileId: string; online: boolean; date: string; onDayChange: (day: string) => void; onContinue: () => void; settings: ReactNode };
-type TodayPreviewProps = Pick<WelcomeProps, 'locale' | 'profileId' | 'date' | 'onDayChange' | 'onContinue'> & { active: boolean };
+type WelcomeProps = { locale: Locale; profileId: string; online: boolean; date: string; dateLabel?: string; onDayChange: (day: string) => void; onContinue: () => void; settings: ReactNode };
+type TodayPreviewProps = Pick<WelcomeProps, 'locale' | 'profileId' | 'date' | 'dateLabel' | 'onDayChange' | 'onContinue'> & { active: boolean };
 
-const TodayPreview = memo(function TodayPreview({ locale, profileId, date, onDayChange, onContinue, active }: TodayPreviewProps) {
+const TodayPreview = memo(function TodayPreview({ locale, profileId, date, dateLabel, onDayChange, onContinue, active }: TodayPreviewProps) {
   const app = messages('app')[locale], first = firstRunCopy[locale], training = messages('app_training')[locale];
   return <div className="today-home">
-    <div className="today-layout"><section className="hero today-hero"><p className="eyebrow"><time dateTime={date}>{new Date(`${date}T12:00:00`).toLocaleDateString(locale, { year: 'numeric', month: 'long', day: 'numeric' })}</time></p><Fern profileId={profileId} entries={[]} locale={locale} illustrationActive={active}/><h1 aria-hidden="true">{app.today}</h1></section>
+    <div className="today-layout"><section className="hero today-hero"><p className="eyebrow"><time dateTime={date}>{dateLabel ?? formatCalendarDay(date, locale)}</time></p><Fern profileId={profileId} entries={[]} locale={locale} illustrationActive={active}/><h1 aria-hidden="true">{app.today}</h1></section>
       <section className="practice-section" aria-labelledby="welcome-practice-title" inert aria-hidden="true"><header className="practice-section-heading"><h2 id="welcome-practice-title">{messages('app_practice')[locale]}</h2><a className="button records-link" href="/progress">{messages('app_history')[locale]}</a></header><div className="task-grid today-grid">
         {(['reading', 'listening'] as const).map(skill => <div className={`primary-task${skill === 'reading' ? ' reading-task' : ''}`} key={skill}><PracticeCard title={first[skill]} locale={locale} records={[]} dataSkill={skill} onStart={onContinue}><PracticeOptions locale={locale} profileId={profileId} skill={skill} value={automaticPractice} history={[]} records={[]} disabled={false} onChange={async () => {}}/></PracticeCard></div>)}
         <div className="primary-task combined-training"><PracticeCard title={training.title} locale={locale} records={[]} dataSkill="combined" onStart={onContinue}>{(['reading','listening'] as const).map(skill => <PracticeOptions key={skill} locale={locale} profileId={profileId} skill={skill} value={automaticPractice} history={[]} records={[]} disabled={false} onChange={async () => {}}/>)}</PracticeCard></div>
@@ -62,7 +63,7 @@ function WritingPreview({ locale, openWriting }: { locale: Locale; openWriting: 
   </div>;
 }
 
-export function Welcome({ locale, profileId, online, date, onDayChange, onContinue, settings }: WelcomeProps) {
+export function Welcome({ locale, profileId, online, date, dateLabel, onDayChange, onContinue, settings }: WelcomeProps) {
   const t = messages('onboarding')[locale], app = messages('app')[locale];
   const titles = { ...app, writing: messages('writing')[locale].title };
   const subtitles = { today: t.subToday, library: t.subLibrary, writing: t.subWriting, settings: `${app.preferences} · ${t.subSync}` };
@@ -436,7 +437,7 @@ export function Welcome({ locale, profileId, online, date, onDayChange, onContin
           <div className="welcome-window" inert={index !== 0}>
             <header className="welcome-site-header" dir="ltr"><span className="home-mark" role="img" aria-label="Lingfern"><span className="brand-symbol" aria-hidden="true" dangerouslySetInnerHTML={{ __html: previewFernSymbol }}/></span><span className="mobile-brand" role="img" aria-label="Lingfern"><span className="brand-symbol" aria-hidden="true" dangerouslySetInnerHTML={{ __html: previewFernSymbol }}/></span>{previewNav(index)}</header>
             <div className="welcome-content">
-              {name === 'today' && <TodayPreview locale={locale} profileId={profileId} date={date} onDayChange={onDayChange} onContinue={onContinue} active={fernActive}/>}
+              {name === 'today' && <TodayPreview locale={locale} profileId={profileId} date={date} dateLabel={dateLabel} onDayChange={onDayChange} onContinue={onContinue} active={fernActive}/>}
               {name === 'library' && <div inert aria-hidden="true"><LibraryPreview key={profileId} locale={locale} profileId={profileId} online={online}/></div>}
               {name === 'writing' && <WritingPreview locale={locale} openWriting={t.openWriting}/>}
               {name === 'settings' && <div inert aria-hidden="true">{settings}</div>}
@@ -446,7 +447,7 @@ export function Welcome({ locale, profileId, online, date, onDayChange, onContin
           </div>
         </div>)}
     </div>
-    <div className="welcome-caption"><div className="welcome-caption-copy" aria-live="polite" aria-atomic="true">{previewPages.map((name, index) => <div key={name} className="welcome-caption-slide" aria-hidden={index !== active} style={{ visibility: index === active ? 'visible' : 'hidden' }}><h1>{titles[name]}</h1><p>{subtitles[name]}</p></div>)}</div>
+    <div className="welcome-caption"><div className="welcome-caption-copy" aria-live="polite" aria-atomic="true">{previewPages.map((name, index) => <div key={name} className="welcome-caption-slide" aria-hidden={index !== active}><h1>{titles[name]}</h1><p>{subtitles[name]}</p></div>)}</div>
       <div className="welcome-controls"><div className="welcome-dots" dir="ltr">{previewPages.map((name, index) => <button key={name} type="button" aria-label={t.slideN.replace('{n}', String(index + 1))} aria-current={index === 0 ? 'true' : undefined} onClick={() => selectCard(index)}><span ref={node => { dots.current[index] = node; }}/></button>)}</div></div>
       <button type="button" className="primary welcome-start" onClick={onContinue}>{messages('corpusPractice')[locale].start}</button>
     </div>

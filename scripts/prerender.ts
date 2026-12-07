@@ -5,6 +5,7 @@ import { createServer, type Plugin, type ResolvedConfig } from 'vite';
 import { publicPages, prerenderPath, renderPageHtml } from '../src/shared/seo.ts';
 import { localeSchema } from '../src/shared/locale.ts';
 import type { PublicPageState } from '../src/shared/prerender.ts';
+import { formatCalendarDay } from '../src/core/dailyQuoteFormat.ts';
 
 export function extractPublicStyles(body: string) {
   const rules = new Map<string, string>();
@@ -51,6 +52,7 @@ export function publicPrerender(): Plugin {
           });
           for (const locale of localeSchema.options) {
             const state: PublicPageState = { ...base, locale };
+            if (path === '/introduction') state.dayLabel = formatCalendarDay(day, locale);
             if (path === '/library/grammar' && !['en', 'zh-Hans', 'zh-Hant'].includes(locale)) state.grammarTranslation = await data(`grammar/i18n/${locale}.json`);
             const body = await render(state);
             if (/<script\b|<!--\$!-->|hidden id="S:/.test(body)) throw Error('PUBLIC_BODY_INCOMPLETE');

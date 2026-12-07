@@ -519,7 +519,7 @@ function Assistant({ profileId, removedSkills, locale, document, selection, bloc
           <WritingIcon name="sliders"/><span>{t.addModel}</span>
         </button>
             : <SettingsPicker variant="field" label={t.chooseModel} disabled={running || !!proposals.length} pending={switching}
-              value={selectedModel} display={modelLabel && savedEffortLabel ? modelLabel + ' · ' + savedEffortLabel : modelLabel ?? t.chooseModel}
+              value={selectedModel} display={modelLabel ?? t.chooseModel} displayDetail={effort ? savedEffortLabel : undefined}
               options={[...modelOptions, { value: addModel, label: t.addModel }]}
               footer={modelOptions.some(option => option.keepOpen) ? (effort ? <div className="writing-model-effort" role="group" aria-label={t.effort}>
                 <div className="writing-effort-heading"><span>{t.effort}</span><bdi>{effortLabel}</bdi></div>

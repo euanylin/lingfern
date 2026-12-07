@@ -12,17 +12,17 @@ A direct browser visit may show HTTP 401. MCP clients use the endpoint's `WWW-Au
 
 ## Client families
 
-Follow the provider's setup guide for your client, version, plan and administrator policy. See [protocol compatibility](#protocol-compatibility) for the scope of local tests.
+Follow the provider's setup guide and the administrator policy for your client. See [protocol compatibility](#protocol-compatibility) for the scope of local tests.
 
 | Client | Connection path | Official reference |
 |---|---|---|
 | ChatGPT | Add the endpoint as a custom MCP server where your workspace permits it. Choose OAuth and complete sign-in. | [ChatGPT custom MCP setup](https://help.openai.com/en/articles/12584461-connecting-custom-mcp-servers-in-chatgpt) |
-| Codex CLI | Run `codex mcp add lingfern --url https://lingfern.com/mcp`. If sign-in is still pending, run `codex mcp login lingfern`. | [Codex MCP settings](https://developers.openai.com/codex/mcp) |
+| Codex CLI | Run `codex mcp add lingfern --url https://lingfern.com/mcp`. If sign-in is still pending, run `codex mcp login lingfern`. | [Codex MCP settings](https://learn.chatgpt.com/docs/extend/mcp?surface=cli) |
 | Claude / Claude Code | Add a remote HTTP MCP server and complete its OAuth sign-in. | [Claude Code MCP](https://code.claude.com/docs/en/mcp) |
-| Cursor IDE / CLI / Cloud Agents | Add an HTTP server by URL. Use each person's OAuth connection; do not share a personal bearer token across a team. | [Cursor MCP](https://cursor.com/docs/mcp), [Cloud Agent capabilities](https://cursor.com/docs/cloud-agent/capabilities) |
+| Agents Window / Cursor IDE and CLI | Add a Streamable HTTP server by URL and complete OAuth. Use a separate connection for each person. | [Agents Window MCP](https://docs.grok.com/build/agents-window/mcp) |
 | VS Code Copilot | Add an HTTP MCP server through the MCP Servers customization screen or the applicable configuration file; authenticate when prompted. | [VS Code MCP](https://code.visualstudio.com/docs/agent-customization/mcp-servers) |
 | Gemini CLI | Use `httpUrl` for Streamable HTTP and dynamic OAuth discovery. If configuring scopes explicitly, use `mcp:read` and `contexts:read`. | [Gemini CLI MCP](https://geminicli.com/docs/tools/mcp-server/) |
-| Cherry Studio | Select the version's remote Streamable HTTP transport. OAuth support must be available in that installed version; an SSE-only configuration is a different transport. | [Cherry Studio MCP](https://www.cherryai.com.cn/docs/zh-cn/advanced-basic/extensions/mcp/) |
+| Cherry Studio | Configure a remote Streamable HTTP server in a client that offers OAuth for custom servers. | [Cherry Studio MCP](https://www.cherryai.com.cn/docs/zh-cn/advanced-basic/extensions/mcp/) |
 | Grok / Grok Bot / Team Bots | Add a custom remote HTTPS MCP connector where the applicable product and team policy allow it. Complete OAuth for your own account. A team's connector policy does not grant access to another learner's shares. | [Grok connectors](https://docs.grok.com/grok/connectors), [Grok Bot MCP](https://docs.grok.com/grok-bot/mcp), [Team Bots](https://docs.grok.com/grok-bot/team-bots) |
 | Grok Build | Add a remote HTTP MCP server and complete the browser OAuth flow. | [Grok Build MCP](https://docs.grok.com/build/features/mcp-servers) |
 | Grok / xAI Responses API and other hosted agent SDKs | Supply the MCP URL and a current token obtained by the application's own OAuth client. Keep token acquisition, refresh and storage in that application, outside model prompts. | [xAI remote MCP](https://docs.x.ai/developers/tools/remote-mcp) |

@@ -8,8 +8,9 @@ import { Document, Header, Packer, Paragraph } from 'docx';
 const origin = 'http://127.0.0.1:8787';
 
 test.use({ serviceWorkers: 'block' });
-test.beforeEach(async ({ context }) => {
-  await context.route(/\/api\/writing\/(?:models|generate)$/, route => route.abort());
+test.beforeEach(async ({ context, serviceWorkers }) => {
+  // Firefox bypasses offline Service Worker navigation when routing is enabled.
+  if (serviceWorkers === 'block') await context.route(/\/api\/writing\/(?:models|generate)$/, route => route.abort());
 });
 
 async function toggleDocuments(page: Page) {
@@ -1756,6 +1757,42 @@ test('extension manager removes and restores built-in packs and members across r
   await expect(rail.getByRole('option')).toHaveCount(21);
 });
 
+test('long assistant model names stay readable in the composer and model list', async ({ page }) => {
+  const first = 'deepseek-v3.2-long-context-reasoning-2025-12-01';
+  const second = 'deepseek-v3.2-long-context-reasoning-2025-12-19';
+  await page.route('**/api/writing/models', route => route.fulfill({ json: {
+    models: [first, second].map(id => ({ id, effort: { levels: ['low', 'high'] } })),
+  } }));
+  await page.setViewportSize({ width: 320, height: 800 });
+  await page.goto(origin + '/writing');
+  await openWritingPanels(page, 'assistant');
+  const assistant = page.locator('#writing-assistant');
+  const picker = assistant.locator('.writing-compose-options .setting-trigger');
+  await addModel(assistant, first);
+  await picker.click();
+  await assistant.getByRole('option', { name: '添加模型', exact: true }).click();
+  await pickCatalogModels(assistant, second);
+  await expect(picker).toHaveAccessibleName(`选择模型: ${second}`);
+
+  const textFits = (label: Locator) => label.evaluate(node => {
+    const range = document.createRange();
+    range.selectNodeContents(node);
+    const bounds = node.parentElement!.getBoundingClientRect();
+    const lines = [...range.getClientRects()];
+    return lines.length > 0 && lines.every(line => line.left >= bounds.left - 1 && line.right <= bounds.right + 1);
+  });
+  await expect.poll(() => textFits(picker.locator('bdi'))).toBe(true);
+  await expect(assistant.getByRole('button', { name: '发送给服务商', exact: true })).toBeInViewport();
+  await picker.click();
+  const other = assistant.getByRole('option', { name: first, exact: true });
+  await expect(other).toBeVisible();
+  await expect.poll(() => textFits(other.locator('bdi'))).toBe(true);
+  await other.click();
+  await expect(picker).toHaveAccessibleName(`选择模型: ${first}`);
+  await expect(assistant.getByRole('slider', { name: '思考强度' })).toBeVisible();
+  await expect.poll(() => textFits(picker.locator('bdi'))).toBe(true);
+});
+
 for (const width of [390, 1440]) test.describe(`model and reasoning at ${width}px`, () => {
   test.use({ viewport: { width, height: 820 }, hasTouch: width === 390, isMobile: width === 390 });
   test('the combined picker keeps reasoning effort in sync with the selected model', async ({ page }) => {
@@ -1773,13 +1810,16 @@ for (const width of [390, 1440]) test.describe(`model and reasoning at ${width}p
     const assistant = page.locator('#writing-assistant');
     await addModel(assistant);
     const picker = assistant.getByRole('button', { name: /^选择模型:/ });
+    const detail = picker.locator('.setting-trigger-detail');
     const slider = assistant.getByRole('slider', { name: '思考强度' });
     const compose = assistant.locator('.writing-chat-compose textarea');
     await expect(slider).toHaveCount(0);
+    await expect(detail).toHaveCount(0);
     if (width === 390) await picker.tap();
     else await picker.press('Enter');
     const panel = assistant.getByRole('dialog', { name: '选择模型' });
     await expect(panel.getByRole('option', { name: 'synthetic-model' })).toHaveAttribute('aria-selected', 'true');
+    await expect(detail).toHaveText('');
     await expect(slider).toHaveAttribute('aria-valuetext', '默认 · high');
     await expect(slider).toHaveValue('2');
     const track = (await slider.boundingBox())!;
@@ -1797,13 +1837,13 @@ for (const width of [390, 1440]) test.describe(`model and reasoning at ${width}p
       await expect(slider).toHaveAttribute('aria-valuetext', 'deep');
       await expect(picker).toHaveAttribute('aria-label', '选择模型: synthetic-model');
     } finally { await release(); }
-    await expect(picker).toContainText('synthetic-model · deep');
+    await expect(picker).toHaveAccessibleDescription('deep');
     expect(await slider.boundingBox()).toEqual(track);
     await slider.press('Escape');
     await expect(picker).toBeFocused();
     await expect(slider).toBeHidden();
     await page.reload();
-    await expect(picker).toContainText('synthetic-model · deep');
+    await expect(picker).toHaveAccessibleDescription('deep');
     await compose.fill('First');
     await compose.press('Enter');
     await expect.poll(() => sent[0]?.effort).toBe('deep');
@@ -1815,7 +1855,9 @@ for (const width of [390, 1440]) test.describe(`model and reasoning at ${width}p
     await panel.getByRole('button', { name: '恢复 · 默认' }).click();
     await expect(slider).toHaveAttribute('aria-valuetext', '默认 · high');
     await expect(slider).toHaveValue('2');
+    await expect(detail).toHaveText('');
     await slider.press('Escape');
+    await expect(detail).toHaveCount(0);
     await compose.fill('Default');
     await compose.press('Enter');
     await expect.poll(() => sent.length).toBe(2);

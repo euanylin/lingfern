@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 
 const excluded = new Set(['backup', '__pycache__', 'output', '.playwright-cli', '.git', 'node_modules', 'dist', '.wrangler', 'private', 'coverage', 'test-results', 'playwright-report', '.DS_Store', '.npmrc', '.netrc', '.ssh', '.aws']);
 const hash = bytes => createHash('sha256').update(bytes).digest('hex');
-const omit = name => excluded.has(name) || /^(\.env|\.dev\.vars)(\.|$)/.test(name) || /\.(pem|key|p12|pfx|log|tsbuildinfo)$/.test(name);
+const omit = name => excluded.has(name) || /^(\.env|\.dev\.vars)(\.|$)/.test(name) || /\.(pem|key|p12|pfx|log|tmp|tsbuildinfo)$/i.test(name);
 const safePath = name => typeof name === 'string' && name.length > 0 && !path.isAbsolute(name) && name.split(/[\\/]/).every(part => part && part !== '.' && part !== '..');
 
 async function chain(backupRoot, name) {
