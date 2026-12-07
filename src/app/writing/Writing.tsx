@@ -35,9 +35,9 @@ const railLimits = { left: { min: 180, max: 380, fallback: 240 }, right: { min: 
 const clampWidth = (value: number, { min, max }: { min: number; max: number }) => Math.min(max, Math.max(min, Math.round(value)));
 const sameSelection = (a?: DocumentSelection | null, b?: DocumentSelection | null) => a === b || Boolean(a && b && a.start === b.start && a.end === b.end && a.source === b.source);
 
-export function Writing({ locale, profileId, ready, profileError, onToday, confirmLeave }: {
+export function Writing({ locale, profileId, ready, profileError, onToday, confirmLeave, onEntryReady }: {
   locale: Locale; profileId: string; ready: boolean; profileError: ReactNode;
-  onToday: (keyboard: boolean) => void; confirmLeave: RefObject<(() => boolean) | null>;
+  onToday: (keyboard: boolean) => void; confirmLeave: RefObject<(() => boolean) | null>; onEntryReady: () => void;
 }) {
   const t = messages('writing')[locale];
   const data = useWriting(profileId, ready);
@@ -162,14 +162,19 @@ export function Writing({ locale, profileId, ready, profileError, onToday, confi
   useLayoutEffect(() => {
     if (profileError || data.loadError || draft || pageDirty || (panelsReady && !loading && (!row || stats !== null))) {
       document.getElementById('writing-refresh-chrome')?.remove();
+      onEntryReady();
     }
-  }, [profileError, data.loadError, draft, pageDirty, panelsReady, loading, row, stats]);
+  }, [profileError, data.loadError, draft, pageDirty, panelsReady, loading, row, stats, onEntryReady]);
   useEffect(() => () => { document.getElementById('writing-refresh-chrome')?.remove(); }, []);
 
   useLayoutEffect(() => {
     const shell = workspace.current?.closest<HTMLElement>('main.writing-workspace');
     const visual = window.visualViewport;
     if (!shell || !visual || !matchMedia('(pointer: coarse)').matches) return;
+    const nativeKeyboard = (navigator as Navigator & { virtualKeyboard?: EventTarget & {
+      overlaysContent: boolean; boundingRect: DOMRectReadOnly;
+    } }).virtualKeyboard;
+    const previousOverlay = nativeKeyboard?.overlaysContent ?? false;
     let closedHeight = visual.height;
     let layoutWidth = innerWidth;
     let fittedHeight: number | undefined;
@@ -186,6 +191,10 @@ export function Writing({ locale, profileId, ready, profileError, onToday, confi
         layoutWidth = innerWidth;
         closedHeight = innerHeight;
         fittedHeight = undefined;
+      }
+      if (nativeKeyboard?.boundingRect.height && visual.scale === 1) {
+        fitNativeKeyboard();
+        return;
       }
       const active = document.activeElement;
       const textFocused = shell.contains(active) && textEntry(active);
@@ -211,14 +220,42 @@ export function Writing({ locale, profileId, ready, profileError, onToday, confi
           closedHeight = visual.height;
           clearKeyboard();
         }, refocusing ? 300 : 120);
-      } else if (!keyboard) closedHeight = visual.height;
+      } else if (!keyboard && (!nativeKeyboard || !textFocused)) closedHeight = visual.height;
     };
+    const fitNativeKeyboard = () => {
+      if (!nativeKeyboard) return;
+      clearTimeout(keyboardReturn);
+      const bounds = nativeKeyboard.boundingRect;
+      if (!bounds.height) { clearKeyboard(); return; }
+      // Chromium can report the keyboard's top relative to a stale viewport.
+      const height = Math.max(0, Math.floor(Math.min(closedHeight, visual.height) - bounds.height));
+      shell.dataset.writingKeyboard = height < 180 ? 'compact' : 'visible';
+      shell.style.setProperty('--writing-viewport-height', height + 'px');
+      shell.style.removeProperty('--writing-viewport-top');
+      const active = document.activeElement;
+      const selection = document.getSelection();
+      const scroller = active?.closest('.writing-word-surface, .writing-page-scroll');
+      if (!scroller || !selection?.focusNode || !active?.contains(selection.focusNode)) return;
+      const caret = document.createRange();
+      caret.setStart(selection.focusNode, selection.focusOffset);
+      const rect = caret.getBoundingClientRect();
+      const viewport = scroller.getBoundingClientRect();
+      if (rect.height && rect.bottom > viewport.bottom - 8) scroller.scrollTop += rect.bottom - viewport.bottom + 8;
+    };
+    if (nativeKeyboard) {
+      nativeKeyboard.overlaysContent = true;
+      nativeKeyboard.addEventListener('geometrychange', fitNativeKeyboard);
+    }
     visual.addEventListener('resize', fitKeyboard);
     visual.addEventListener('scroll', fitKeyboard);
     window.addEventListener('resize', fitKeyboard);
     shell.addEventListener('focusin', fitKeyboard);
     fitKeyboard();
     return () => {
+      if (nativeKeyboard) {
+        nativeKeyboard.removeEventListener('geometrychange', fitNativeKeyboard);
+        nativeKeyboard.overlaysContent = previousOverlay;
+      }
       visual.removeEventListener('resize', fitKeyboard);
       visual.removeEventListener('scroll', fitKeyboard);
       window.removeEventListener('resize', fitKeyboard);
@@ -737,14 +774,14 @@ export function Writing({ locale, profileId, ready, profileError, onToday, confi
         {profileError}
         {error && <p className="error" role="alert">{error}</p>}
         <h1 className="sr-only">{t.title}</h1>
-        {loading ? <div className="writing-empty" aria-busy="true" aria-label={t.document}/>
+        {loading ? <div className="writing-paged writing-paper-loading" aria-busy="true" aria-label={t.document}/>
           : data.loadError ? <div className="writing-paged" role="alert">{t.error} <button className="button" onClick={data.retryLoad}>{t.retry}</button></div>
           : !row || !saved ? <div className="writing-empty"><WritingIcon name="document"/><p>{t.empty}</p>
             {createButton(true)}</div>
           : <>
           {fallback === row.id && <p role="alert" className="error">{t.wordEditUnsupported}</p>}
           <ZoomHost.Provider value={{ host: zoomHost, documentId: row.id, profileId, labels: { ...messages('treeDiagram')[locale].zoom, custom: t.wordCustom, confirm: t.confirm, cancel: t.cancel } }}>
-          <Suspense fallback={<div className="writing-paged" aria-busy="true" aria-label={t.document}/>}>
+          <Suspense fallback={<div className="writing-paged writing-paper-loading" aria-busy="true" aria-label={t.document}/>}>
           {usesWord ? <WordWorkspace key={id + ':' + session} row={saved} profileId={profileId} locale={locale} t={t} dirty={pageDirty}
               onState={state => {
                 setPageDraft(previous => state === 'saved' ? undefined : { row: previous?.row ?? saved, state });

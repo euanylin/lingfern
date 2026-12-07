@@ -135,6 +135,9 @@ nav a{min-width:44px;text-align:center}@media(max-width:374px){header:not(.sessi
 #root>main,#root>footer{width:100%}@media(max-width:1439px){#root>main,#root>footer{width:calc(100% - 96px)}}@media(max-width:1199px){#root>main,#root>footer{width:calc(100% - 64px)}}@media(max-width:767px){#root>main,#root>footer{width:calc(100% - 40px)}}@media(max-width:374px){#root>main,#root>footer{width:calc(100% - 32px)}}
 /* Reserve the Writing viewport while its route loads. */
 html:has(main.writing-workspace) { overflow-y: auto; }
+:root:active-view-transition-type(writing-entry)::view-transition-group(root),
+:root:active-view-transition-type(writing-entry)::view-transition-old(root),
+:root:active-view-transition-type(writing-entry)::view-transition-new(root) { animation: none; }
 #root > main.writing-workspace {
   display: flex; flex: none; flex-direction: column; width: 100%; max-width: none; min-height: 0;
   height: var(--writing-viewport-height, 100dvh); margin: 0; padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);

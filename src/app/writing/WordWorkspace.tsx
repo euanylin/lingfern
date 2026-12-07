@@ -69,7 +69,7 @@ export default function WordWorkspace({ row, profileId, locale, t, settle, remem
     remember([saved]);
   }
 
-  return <div className="writing-paged" role="region" aria-label={t.document} aria-busy={!source}>
+  return <div className={source ? 'writing-paged' : 'writing-paged writing-paper-loading'} role="region" aria-label={t.document} aria-busy={!source}>
     {source && <source.Editor key={source.key} bytes={source.bytes} parts={source.parts} catalogue={source.catalogue} locale={locale}
       t={t} title={row.title} markdown={row.markdown} firstFormat={firstFormat} unsupported={unsupported} report={report} onText={onText}
       commit={commit} openFiles={openFiles} handle={handle} onState={onState} discard={discard}/>}

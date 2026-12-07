@@ -418,6 +418,7 @@ body:has(> #writing-refresh-chrome) #root .writing-main :is(.writing-editor-tool
 :is(.writing-word-tools, .writing-word-command-row) {
   flex: none; min-inline-size: 0; background: var(--raised); padding: 1px 4px; font-size: .84rem;
 }
+.writing-word-tools { padding-inline: 10px; }
 .writing-word-command-row { border-block-end: 1px solid var(--line); }
 :is(.writing-word-strip, .writing-word-command-strip) {
   flex: 1; min-inline-size: 0; overflow-x: auto; overscroll-behavior-inline: contain; scrollbar-width: none; padding-block: 2px;
@@ -514,7 +515,7 @@ body:has(> #writing-refresh-chrome) #root .writing-main :is(.writing-editor-tool
 .writing-page .setting-trigger:not(:disabled):is(:focus-visible, :hover:where(:root:not([data-touch-input]) *), [data-touch-active]) bdi {
   color: var(--writing-accent);
 }
-.writing-page :is(input:not([type=checkbox], [type=range], [type=file]), textarea):focus-visible:not(:where(:root[data-touch-input] .writing-word-setting .writing-combo input)) {
+.writing-page :is(input:not([type=checkbox], [type=range], [type=file]), textarea):focus-visible:not(:where(.writing-combo > input:is([data-kind=font], [data-kind=size]), :root[data-touch-input] .writing-word-setting .writing-combo input)) {
   border-color: var(--line);
   background: transparent;
 }
@@ -563,7 +564,8 @@ body:has(> #writing-refresh-chrome) #root .writing-main :is(.writing-editor-tool
   .writing-word-menu { padding-inline: 4px; gap: 2px; }
   .writing-word-menu > button { font-size: .85rem; max-inline-size: 26cqi; overflow-wrap: anywhere; }
   .writing-word-editor .docx-menubar { min-inline-size: 44px; }
-  :is(.writing-word-tools, .writing-word-command-row) { padding-inline: 0; gap: 0; }
+  :is(.writing-word-tools, .writing-word-command-row) { gap: 0; }
+  .writing-word-command-row { padding-inline: 0; }
   .writing-page .writing-word-setting input.writing-word-font { width: clamp(7em, 34cqi, 10em); }
 }
 @media (pointer: fine) and (min-width: 768px) {
@@ -581,7 +583,7 @@ body:has(> #writing-refresh-chrome) #root .writing-main :is(.writing-editor-tool
 }
 .writing-paged .writing-word-editor { min-block-size: 345px; }
 .writing-combo { position: relative; display: flex; align-items: center; }
-.writing-combo > input:is([data-kind=font], [data-kind=size]) { -webkit-touch-callout: none; }
+.writing-combo > input:is([data-kind=font], [data-kind=size]) { -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
 .writing-page .writing-word-setting .writing-combo input { padding-inline: 10px 26px; text-overflow: ellipsis; }
 .writing-page .writing-combo > button {
   position: absolute; inset-inline-end: 4px; inset-block: 1px; display: grid; place-items: center;
@@ -737,7 +739,8 @@ body:has(> #writing-refresh-chrome) #root .writing-main :is(.writing-editor-tool
 .writing-page .writing-word-editor :is(input, select):not(.docx-nav__search-input, .writing-combo input, [type=checkbox], [type=radio], [type=range], [data-docx-form-dropdown]):focus-visible {
   outline: none; border-color: var(--focus); box-shadow: none;
 }
-.writing-page .writing-combo input:focus:where(:root:not([data-touch-input]) *),
+.writing-page .writing-combo input:not([data-kind=font], [data-kind=size]):focus:where(:root:not([data-touch-input]) *),
+.writing-page .writing-combo input:is([data-kind=font], [data-kind=size]):focus-visible:where(:root:not([data-pointer-input]) *),
 .writing-page .writing-word-paragraph-fields .writing-combo input:focus:where(:root:not([data-touch-input]) *) {
   border-color: transparent; box-shadow: inset 0 0 0 1px var(--focus);
 }
@@ -761,11 +764,14 @@ body:has(> #writing-refresh-chrome) #root .writing-main :is(.writing-editor-tool
   .writing-page .writing-word-setting .setting-trigger { min-height: 26px; height: 26px; font-size: .81rem; }
 }
 @media (pointer: coarse) {
-  .writing-documents-footer, .writing-footer { block-size: 51px; }
+  .writing-documents-footer { block-size: 51px; }
+  .writing-footer { block-size: auto; min-block-size: 51px; }
+  .writing-footer > span:first-child { white-space: normal; overflow-wrap: anywhere; }
+  :is(.writing-word-tools, .writing-footer) { padding-inline: 12px; }
   .writing-zoom > button, .writing-page .writing-zoom .setting-trigger { min-height: 44px; min-width: 44px; }
 }
 @container (width < 420px) {
-  .writing-footer { gap: 2px 4px; padding-inline: 6px; }
+  .writing-footer { gap: 2px 4px; }
   .writing-footer [data-saved] { font-size: 0; gap: 0; }
 }
 
@@ -798,4 +804,13 @@ body:has(> #writing-refresh-chrome) #root .writing-main :is(.writing-editor-tool
   .writing-page :is(textarea, select, input:not([type]), input:is([type=text], [type=search], [type=password], [type=url], [type=email], [type=number])) {
     font-size: max(1rem, 16px);
   }
+}
+.writing-paper-loading::before {
+  content: "";
+  display: block;
+  flex: none;
+  inline-size: min(49rem, 72%);
+  aspect-ratio: 210 / 297;
+  margin: 24px auto;
+  background: var(--bg);
 }

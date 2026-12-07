@@ -64,6 +64,56 @@ test('the fern returns to Today after saving the latest Word edit', async ({ pag
   await expect(page.locator('.writing-word-surface')).toContainText('Hello 你好 again');
 });
 
+test('Writing waits for the saved Word document before revealing the workspace', async ({ browser }) => {
+  const context = await browser.newContext({ serviceWorkers: 'block', locale: 'zh-CN', isMobile: true, hasTouch: true, viewport: { width: 390, height: 844 } });
+  const page = await context.newPage();
+  try {
+    await page.goto(origin + '/writing');
+    await openFile(page, 'Delayed.docx', await Packer.toBuffer(new Document({ sections: [{ children: [new Paragraph('Saved first frame')] }] })));
+    await expect(page.locator('.docx-pages')).toContainText('Saved first frame');
+    await page.goto(origin + '/today');
+    test.skip(!await page.evaluate(() => CSS.supports('selector(:active-view-transition-type(writing-entry))')), 'Typed view transitions are unavailable');
+    const nativeWord = '**/assets/NativeWord-*.js';
+    let allowWord!: () => void;
+    const delayed = new Promise<void>(resolve => { allowWord = resolve; });
+    await page.route(nativeWord, async route => {
+      await delayed;
+      await route.continue();
+    });
+    await page.locator('.mobile-nav a[href="/writing"]').tap();
+    try {
+      await expect(page.locator('html:active-view-transition-type(writing-entry)')).toHaveCount(1);
+      await expect(page.locator('.writing-paper-loading')).toBeAttached();
+      await expect(page.locator('.docx-pages')).toHaveCount(0);
+    } finally {
+      allowWord();
+    }
+    await expect(page.locator('.docx-pages')).toContainText('Saved first frame', { timeout: 12_000 });
+    await expect(page.locator('html:active-view-transition-type(writing-entry)')).toHaveCount(0);
+  } finally {
+    await context.close();
+  }
+});
+
+test('Writing navigation works with callback-only view transitions', async ({ page }) => {
+  await page.addInitScript(() => {
+    const supports = CSS.supports.bind(CSS);
+    CSS.supports = (property: string, value?: string) => value === undefined
+      ? property !== 'selector(:active-view-transition-type(writing-entry))' && supports(property)
+      : supports(property, value);
+    document.startViewTransition = update => {
+      if (typeof update !== 'function') throw new TypeError('Expected a view transition callback');
+      throw new Error('Writing should use direct navigation');
+    };
+  });
+  await page.goto(origin + '/today');
+  await page.locator('.desktop-nav a[href="/writing"]').click();
+  await expect(page.getByRole('heading', { name: '写作', exact: true })).toBeAttached();
+  await expect(page.locator('.writing-empty-create')).toBeVisible();
+  await page.goBack();
+  await expect(page.getByRole('heading', { name: '今日', exact: true })).toBeVisible();
+});
+
 test('Word navigation keeps the page stable and header options scroll without moving the document', async ({ page }) => {
   await page.setViewportSize({ width: 1470, height: 630 });
   await page.goto(origin + '/writing');
@@ -523,6 +573,7 @@ test('the format toolbar scrolls without side buttons when space is limited', as
   const arrows = page.locator('.writing-word-tools > button');
   const strip = page.locator('.writing-word-strip');
   await expect(arrows).toHaveCount(0);
+  await expect(page.locator('.writing-word-tools')).toHaveCSS('padding-inline-start', '10px');
   await strip.hover();
   await page.mouse.wheel(280, 0);
   await expect.poll(() => strip.evaluate(row => row.scrollLeft)).toBeGreaterThan(0);
@@ -907,6 +958,10 @@ test('Save exports the current text and typography after an empty Word autosave'
 test('mobile Word chrome follows the keyboard when the visual viewport pans', async ({ browser }) => {
   const page = await browser.newPage({ locale: 'zh-CN', isMobile: true, hasTouch: true, viewport: { width: 390, height: 844 } });
   try {
+    await page.addInitScript(() => {
+      const keyboard = Object.assign(new EventTarget(), { overlaysContent: false, boundingRect: new DOMRect() });
+      Object.defineProperty(navigator, 'virtualKeyboard', { value: keyboard });
+    });
     await page.goto(origin + '/writing');
     await openFile(page, 'Mobile keyboard.docx', await Packer.toBuffer(new Document({
       sections: [{ children: [new Paragraph('Keyboard fixture')] }],
@@ -954,8 +1009,52 @@ test('mobile Word chrome follows the keyboard when the visual viewport pans', as
     await keyboard(null, null, 'resize');
     await expect(workspace).not.toHaveAttribute('data-writing-keyboard');
     await expect.poll(async () => Math.round((await workspace.boundingBox())!.y)).toBe(0);
+    const overlay = (height: number) => page.evaluate(height => {
+      const keyboard = Reflect.get(navigator, 'virtualKeyboard');
+      if (!keyboard.overlaysContent) throw new Error('Writing must opt into an overlay keyboard');
+      keyboard.boundingRect = new DOMRect(0, 53, innerWidth, height);
+      keyboard.dispatchEvent(new Event('geometrychange'));
+    }, height);
+    const fullHeight = await workspace.evaluate(node => node.clientHeight);
+    await overlay(312);
+    await expect(workspace).toHaveCSS('height', (fullHeight - 312) + 'px');
+    await keyboard(1200, 0, 'resize', 1200);
+    await expect(workspace).toHaveCSS('height', (fullHeight - 312) + 'px');
+    await expect(workspace).toHaveCSS('top', '0px');
+    await keyboard(null, null, 'resize');
+    await overlay(0);
+    await expect(workspace).not.toHaveAttribute('data-writing-keyboard');
   } finally { await page.close(); }
 });
+
+for (const { locale, width, label } of [
+  { locale: 'de', width: 390, label: '0 Wörter · 0 Zeichen' },
+  { locale: 'en', width: 414, label: '0 words · 0 characters' },
+]) {
+  test(`the mobile Writing counter stays readable in ${locale} at ${width}px`, async ({ browser }) => {
+    const page = await browser.newPage({ locale, isMobile: true, hasTouch: true, viewport: { width, height: 844 } });
+    try {
+      await page.goto(origin + '/writing');
+      await page.locator('.writing-file-trigger').tap();
+      await page.locator('#writing-file-menu input[type=file]').first().setInputFiles({
+        name: 'Empty.docx', mimeType: 'application/octet-stream',
+        buffer: await Packer.toBuffer(new Document({ sections: [{ children: [new Paragraph('')] }] })),
+      });
+      const footer = page.locator('.writing-footer');
+      const count = footer.locator(':scope > span').first();
+      await expect(count).toHaveText(label);
+      await expect(footer.locator('.writing-zoom')).toBeVisible();
+      expect(await count.evaluate(node => {
+        const range = document.createRange();
+        range.selectNodeContents(node);
+        const text = range.getBoundingClientRect();
+        const box = node.getBoundingClientRect();
+        return text.left >= box.left - 1 && text.right <= box.right + 1 &&
+          text.top >= box.top - 1 && text.bottom <= box.bottom + 1;
+      })).toBe(true);
+    } finally { await page.close(); }
+  });
+}
 
 test('mobile typography browses without text focus and stays anchored when the keyboard shrinks the viewport', async ({ browser }) => {
   const page = await browser.newPage({ locale: 'zh-CN', isMobile: true, hasTouch: true, colorScheme: 'dark', viewport: { width: 390, height: 844 } });
@@ -966,6 +1065,23 @@ test('mobile typography browses without text focus and stays anchored when the k
       sections: [{ children: [new Paragraph({ children: [new TextRun({ text: 'Mobile fonts', font: 'Document Font' })] })] }],
     })));
     const word = page.locator('.writing-word-editor');
+    const fontField = word.locator('input[data-kind=font]');
+    const footer = page.locator('.writing-footer');
+    await expect(fontField).toBeEnabled({ timeout: 12_000 });
+    for (const width of [320, 390]) {
+      await page.setViewportSize({ width, height: 844 });
+      await expect.poll(() => fontField.evaluate(input => {
+        const tools = input.closest('.writing-word-tools')!;
+        return Math.round(input.getBoundingClientRect().left - tools.getBoundingClientRect().left);
+      })).toBe(12);
+      await expect(footer.locator('span').first()).toContainText('字符');
+      expect(await footer.evaluate(node => {
+        const bar = node.getBoundingClientRect();
+        const [count, zoom, status] = Array.from(node.children, child => child.getBoundingClientRect());
+        return [Math.round(count.left - bar.left), Math.round(bar.right - status.right),
+          Math.round((zoom.left + zoom.right - bar.left - bar.right) / 2)];
+      })).toEqual([12, 12, 0]);
+    }
     for (const [label, option] of [['字体', 'Arial'], ['字号（磅）', '五号 10.5 pt']]) {
       const button = word.getByRole('button', { name: label, exact: true });
       const field = word.getByRole('combobox', { name: label, exact: true });

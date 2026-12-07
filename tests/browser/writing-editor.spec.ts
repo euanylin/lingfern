@@ -661,10 +661,24 @@ test('dark Writing pickers match Language and dismiss on external scrolling', as
   await expect(menu).toBeVisible();
   await page.locator('.writing-word-strip').evaluate(el => el.scrollLeft += 50);
   await expect(menu).toBeHidden();
-  await size.click();
-  await expect(size).toBeFocused();
-  await expect(size).toHaveCSS('box-shadow', /inset/);
-  await size.press('Escape');
+  for (const kind of ['font', 'size']) {
+    const field = page.locator(`[data-kind=${kind}]`);
+    const rest = await field.evaluate(surface);
+    const border = await field.evaluate(async node => {
+      await Promise.allSettled(node.getAnimations().map(animation => animation.finished));
+      return getComputedStyle(node).borderColor;
+    });
+    await field.click();
+    await expect(field).toBeFocused();
+    expect(await field.evaluate(surface)).toEqual(rest);
+    await expect(field).toHaveCSS('border-color', border);
+    await page.keyboard.press('Tab');
+    await expect(page.locator('.writing-choices-' + kind)).toBeHidden();
+    await field.focus();
+    await expect(field).toBeFocused();
+    await expect(field).toHaveCSS('box-shadow', /inset/);
+    await field.press('Escape');
+  }
   await page.locator('.writing-history-trigger').click();
   const history = page.locator('.writing-history');
   await expect(history).toBeVisible();

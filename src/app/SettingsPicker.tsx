@@ -14,6 +14,8 @@ export function fitPickerPopover(popup: HTMLElement, trigger: HTMLElement, maxHe
   const visual = window.visualViewport;
   const viewport = { left: visual?.offsetLeft ?? 0, top: visual?.offsetTop ?? 0,
     width: visual?.width ?? innerWidth, height: visual?.height ?? innerHeight };
+  const writing = trigger.closest('main.writing-workspace[data-writing-keyboard]');
+  if (writing) viewport.height = Math.min(viewport.height, writing.getBoundingClientRect().height);
   const anchor = trigger.getBoundingClientRect();
   const below = viewport.top + viewport.height - anchor.bottom;
   // Keep choice lists below the trigger while there is still room to browse.
@@ -61,7 +63,11 @@ export function dismissOnScroll(popup: HTMLElement, close: () => void, { update,
   window.addEventListener('touchmove', touchMove, { capture: true, passive: true });
   const viewportScrolled = onViewportScroll ?? scrolled;
   visual?.addEventListener('scroll', viewportScrolled);
+  const writing = onViewportScroll && popup.closest('main.writing-workspace');
+  const observer = writing && new ResizeObserver(onViewportScroll);
+  if (writing && observer) observer.observe(writing);
   return () => {
+    observer?.disconnect();
     cancelAnimationFrame(frame);
     window.removeEventListener('scroll', scrolled, true);
     window.removeEventListener('wheel', dismiss, true);

@@ -214,6 +214,8 @@ export function App({ initialPage, initialInterface }: { initialPage?: PublicPag
   const [combinedTopicsChanged, setCombinedTopicsChanged] = useState(false);
   const [history, setHistory] = useState<Session[]>([]);
   const [pageSearch, setPageSearch] = useState(initialPage ? '' : location.search);
+  const writingReady = useRef<(() => void) | undefined>(undefined);
+  const markWritingReady = useCallback(() => writingReady.current?.(), []);
   useEffect(scrollbarVisibility, [path, pageSearch]);
   const missing = !pageRoute(path);
   useLayoutEffect(() => {
@@ -352,14 +354,38 @@ export function App({ initialPage, initialInterface }: { initialPage?: PublicPag
   }, [activeProfile, ready, githubSession.status, githubSession.summary]);
   useEffect(() => {
     initializePageHistory();
+    let writingEntry: ViewTransition | undefined;
+    let navigation = 0;
     const canLeave = () => (learning.current?.confirmLeave() ?? true) && (confirmWritingLeave.current?.() ?? true);
     const navigate = (event?: PopStateEvent) => {
       if (event && !acceptPageHistory(() => route() === currentPath.current || canLeave())) return;
       practiceRequest.current++;
       const next = route();
+      const revision = ++navigation;
+      writingEntry?.skipTransition();
+      writingEntry = undefined;
+      writingReady.current?.();
       if (event) linkNavigation.current = undefined;
       if (next !== currentPath.current && currentPath.current.startsWith('/learn/')) setReady(false);
-      startNavigation(() => { setPath(next); setPageSearch(location.search); });
+      const commit = () => startNavigation(() => { setPath(next); setPageSearch(location.search); });
+      if (next !== '/writing' || next === currentPath.current || !document.startViewTransition ||
+          !CSS.supports('selector(:active-view-transition-type(writing-entry))') || document.visibilityState !== 'visible') {
+        commit();
+        return;
+      }
+      writingEntry = document.startViewTransition({ types: ['writing-entry'], update: () => new Promise<void>(resolve => {
+        if (revision !== navigation) { resolve(); return; }
+        const done = () => {
+          clearTimeout(timeout);
+          writingReady.current = undefined;
+          resolve();
+        };
+        // A failed editor import must still leave the destination reachable.
+        const timeout = window.setTimeout(done, 2500);
+        writingReady.current = done;
+        commit();
+      }) });
+      void writingEntry.finished.catch(() => {});
     };
     const click = (event: MouseEvent) => {
       if (event.defaultPrevented || event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || !(event.target instanceof Element)) return;
@@ -377,7 +403,12 @@ export function App({ initialPage, initialInterface }: { initialPage?: PublicPag
     const network = () => setOnline(navigator.onLine);
     network();
     document.addEventListener('click', click); addEventListener('popstate', navigate); addEventListener('online', network); addEventListener('offline', network);
-    return () => { document.removeEventListener('click', click); removeEventListener('popstate', navigate); removeEventListener('online', network); removeEventListener('offline', network); };
+    return () => {
+      navigation++;
+      writingEntry?.skipTransition();
+      writingReady.current?.();
+      document.removeEventListener('click', click); removeEventListener('popstate', navigate); removeEventListener('online', network); removeEventListener('offline', network);
+    };
   }, []);
   useEffect(() => { void load(); }, [path]);
   useEffect(() => {
@@ -720,7 +751,7 @@ export function App({ initialPage, initialInterface }: { initialPage?: PublicPag
       : path === '/library/grammar' ? <GrammarLookup disabled={!ready} key={`${activeProfile}:${pageSearch}`} locale={locale} online={online} profileId={activeProfile} initialQuery={lookupQuery} initialData={initialPage?.grammar} initialTranslation={initialPage?.locale === locale ? initialPage.grammarTranslation : undefined}/>
       : path === '/library/trees' ? <TreeDiagram disabled={!ready} key={`${activeProfile}:${pageSearch}`} locale={locale} profileId={activeProfile} initialQuery={lookupQuery}/>
       : writingPage ? <Writing key={writingProfileId} profileId={writingProfileId} ready={ready} locale={locale} onToday={goToToday} confirmLeave={confirmWritingLeave}
-        profileError={pageError}/>
+        profileError={pageError} onEntryReady={markWritingReady}/>
       : path === '/settings/about' ? <About locale={locale}/>
       : path === '/settings/api' ? <ApiSettings key={activeProfile} profileId={activeProfile} locale={locale}/>
       : path === '/settings' ? settingsPage : <NotFound locale={locale}/>}
