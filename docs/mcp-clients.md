@@ -23,8 +23,8 @@ Follow the provider's setup guide for your client, version, plan and administrat
 | VS Code Copilot | Add an HTTP MCP server through the MCP Servers customization screen or the applicable configuration file; authenticate when prompted. | [VS Code MCP](https://code.visualstudio.com/docs/agent-customization/mcp-servers) |
 | Gemini CLI | Use `httpUrl` for Streamable HTTP and dynamic OAuth discovery. If configuring scopes explicitly, use `mcp:read` and `contexts:read`. | [Gemini CLI MCP](https://geminicli.com/docs/tools/mcp-server/) |
 | Cherry Studio | Select the version's remote Streamable HTTP transport. OAuth support must be available in that installed version; an SSE-only configuration is a different transport. | [Cherry Studio MCP](https://www.cherryai.com.cn/docs/zh-cn/advanced-basic/extensions/mcp/) |
-| Grok / Grok Bot / Team Bots | Add a custom **Remote HTTPS** MCP connector. Use per-person OAuth, including in a team bot; connecting a bot does not grant other people access to a learner's shares. | [Grok connectors](https://docs.x.ai/grok/connectors), [Team Bots](https://docs.x.ai/grok-bot/team-bots) |
-| Grok Build | Add a remote HTTP MCP server and complete the browser OAuth flow. | [Grok Build MCP](https://docs.x.ai/build/features/mcp-servers) |
+| Grok / Grok Bot / Team Bots | Add a custom remote HTTPS MCP connector where the applicable product and team policy allow it. Complete OAuth for your own account. A team's connector policy does not grant access to another learner's shares. | [Grok connectors](https://docs.grok.com/grok/connectors), [Grok Bot MCP](https://docs.grok.com/grok-bot/mcp), [Team Bots](https://docs.grok.com/grok-bot/team-bots) |
+| Grok Build | Add a remote HTTP MCP server and complete the browser OAuth flow. | [Grok Build MCP](https://docs.grok.com/build/features/mcp-servers) |
 | Grok / xAI Responses API and other hosted agent SDKs | Supply the MCP URL and a current token obtained by the application's own OAuth client. Keep token acquisition, refresh and storage in that application, outside model prompts. | [xAI remote MCP](https://docs.x.ai/developers/tools/remote-mcp) |
 | Other MCP agents, including editor extensions and bots | Use the same endpoint if the client supports remote Streamable HTTP plus OAuth discovery/DCR or CIMD. A stdio-only or deprecated two-endpoint SSE client needs a supported client/transport upgrade. | [MCP authorization](https://modelcontextprotocol.io/specification/latest/basic/authorization) |
 
@@ -43,7 +43,7 @@ Discovery suggests `mcp:read contexts:read`. If a client omits the scope, consen
 
 `search(query)` searches the **titles** of up to 20 unexpired shares for that connection. `fetch(id)` reads one authorized snapshot. Their URLs open authenticated sharing settings.
 
-The endpoint returns structured JSON and matching JSON text. `list_shared_contexts` and `read_shared_context` use the same share boundary. `search_materials` uses the separate material scope. `get_practice_template` currently returns `NO_REVIEWED_TEMPLATE` for an authorized request.
+The endpoint returns structured JSON and matching JSON text. `list_shared_contexts` and `read_shared_context` use the same share boundary. `search_materials` uses the separate material scope. `get_practice_template` returns `NO_REVIEWED_TEMPLATE` when there is no reviewed template to deliver.
 
 ## Protocol compatibility
 

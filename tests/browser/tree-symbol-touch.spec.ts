@@ -73,6 +73,15 @@ test('touch symbols preserve the target, selection and scrolling beneath the can
     await expect(label).toHaveValue('VPλ/');
     await expect(label).toBeFocused();
     await expect(source).toHaveValue('aλ/d');
+    const selection = await slash.evaluate(button => {
+      const field = document.querySelector<HTMLTextAreaElement>('#tree-label')!;
+      (button as HTMLButtonElement).click();
+      return new Promise<number[]>(resolve => queueMicrotask(() => {
+        field.select();
+        requestAnimationFrame(() => resolve([field.selectionStart, field.selectionEnd]));
+      }));
+    });
+    expect(selection).toEqual([0, 'VPλ//'.length]);
     await label.fill('x'.repeat(200));
     await label.evaluate(field => (field as HTMLTextAreaElement).setSelectionRange(200, 200));
     await prime.tap();

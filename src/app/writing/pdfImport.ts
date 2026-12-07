@@ -13,7 +13,7 @@ export async function pdfText(bytes: Uint8Array<ArrayBuffer>) {
     for (let i = 1; i <= pdf.numPages; i++) {
       const page = await pdf.getPage(i);
       const content = await page.getTextContent();
-      const text = content.items.flatMap(item => 'str' in item ? [item.str, item.hasEOL ? '\n' : ' '] : []).join('').trim();
+      const text = content.items.map(item => 'str' in item ? item.str + (item.hasEOL ? '\n' : '') : '').join('').trim();
       length += text.length + 2;
       if (length > writingLimit) throw new Error('WRITING_SIZE');
       pages.push(text);

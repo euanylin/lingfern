@@ -81,7 +81,7 @@
 .api-settings :is(.writing-saved-models, .writing-credentials) > li + li { border-block-start: 1px solid var(--line); }
 .api-settings :is(.writing-saved-model, .writing-credential-open) {
   min-height: 52px;
-  padding-inline: 4px;
+  padding-inline: 12px;
   --button-feedback: var(--interactive-hover);
 }
 .api-settings :is(.writing-saved-model, .writing-credential-open):is([aria-current], [aria-pressed=true]) { --button-rest-ink: var(--secondary-ink); }
@@ -137,9 +137,10 @@
 .api-settings .writing-model-discover { scroll-margin-block-start: var(--page-top-space); }
 .api-settings p.error { margin: 0; }
 .api-settings :is(.writing-model-discover .writing-actions > p, .writing-model-sync .error) { margin: 0; font-size: 13px; color: var(--muted); }
-.api-settings .writing-model-catalog { border: 0; border-radius: 0; }
-.api-settings .writing-model-option { min-block-size: 52px; padding-inline: 4px; }
-.api-settings .writing-model-option[data-disabled]:has(> input:checked) { background: transparent; }
+.api-settings .writing-model-catalog { border: 0; background: var(--button-surface); }
+.api-settings .writing-model-option { min-block-size: 52px; align-content: center; padding: 8px 12px; }
+.api-settings .writing-model-option:not(:has(> small)) > input { grid-row: auto; }
+.api-settings .writing-model-option:not([data-disabled]):has(> input:checked) { background: var(--selection); }
 .api-settings .writing-model-sync .writing-actions {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

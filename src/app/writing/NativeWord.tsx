@@ -1,5 +1,5 @@
 import { writingShortcut } from './shortcuts';
-import { dismissOnScroll, pickerMenuPosition } from '../SettingsPicker';
+import { dismissOnScroll, fitPickerPopover } from '../SettingsPicker';
 import { PageZoom, writingPageFit } from './PageZoom';
 import { memo, useCallback, useEffect, useEffectEvent, useImperativeHandle, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import type { DocxEditorInstance } from '@docx-editor.dev/core';
@@ -17,7 +17,8 @@ import { WritingIcon } from './WritingIcon';
 import { WordFormatting, WordToolbarScroll, type FirstFormat } from './WordFormatting';
 import { applyFirstFormat, applyFormat } from './wordFormatActions';
 import { uniqueRange } from './offsets';
-import type { PageHandle, ReportPassage } from './WordWorkspace';
+import type { PageHandle } from './WordWorkspace';
+import type { ReportSelection } from './offsets';
 import { WordEditUnsupported, wordMime } from './wordRoundTrip';
 
 const { Menu, Toolbar } = DocxEditor;
@@ -119,7 +120,7 @@ function WordTools({ t, ready, onReady }: { t: WritingCopy; ready: boolean; onRe
 type Props = {
   bytes: Uint8Array<ArrayBuffer>; parts: Record<string, Uint8Array>; locale: Locale; catalogue: Translations; title: string; t: WritingCopy; markdown: string; firstFormat?: FirstFormat; unsupported: () => void;
   commit: (bytes: Uint8Array<ArrayBuffer>) => Promise<void>; openFiles: () => void;
-  handle: RefObject<PageHandle | null>; report?: ReportPassage; onText: (text: string) => void; onState: (state: 'saving' | 'error' | 'saved') => void; discard: () => void;
+  handle: RefObject<PageHandle | null>; report?: ReportSelection; onText: (text: string) => void; onState: (state: 'saving' | 'error' | 'saved') => void; discard: () => void;
 };
 
 export default function NativeWord(props: Props) {
@@ -156,12 +157,7 @@ function WordSession({ bytes, parts, locale, title, t, markdown, firstFormat, un
           popup.setAttribute('popover', 'manual');
           popup.showPopover();
         }
-        const visual = window.visualViewport;
-        const { left, top } = pickerMenuPosition(popup.parentElement.getBoundingClientRect(), popup.getBoundingClientRect(),
-          { left: visual?.offsetLeft ?? 0, top: visual?.offsetTop ?? 0,
-            width: visual?.width ?? window.innerWidth, height: visual?.height ?? window.innerHeight }, 'left');
-        popup.style.left = left + 'px';
-        popup.style.top = top + 'px';
+        fitPickerPopover(popup, popup.parentElement, 416);
       }
     };
     const resize = new ResizeObserver(() => {
@@ -194,7 +190,12 @@ function WordSession({ bytes, parts, locale, title, t, markdown, firstFormat, un
       stop = () => { release(); strip?.removeEventListener('scroll', scrollTools); };
     });
     watch.observe(host, { childList: true, subtree: true });
-    return () => { resize.disconnect(); watch.disconnect(); stop?.(); };
+    const visual = window.visualViewport;
+    visual?.addEventListener('resize', fit);
+    return () => {
+      visual?.removeEventListener('resize', fit);
+      resize.disconnect(); watch.disconnect(); stop?.();
+    };
   }, [ready]);
   const [showRuler, setShowRuler] = useState(false);
   const initial = useRef(firstFormat);
@@ -216,8 +217,8 @@ function WordSession({ bytes, parts, locale, title, t, markdown, firstFormat, un
       setMedia(Object.keys(parts).some(name => name.startsWith('word/media/')));
       if (initial.current) {
         if (!applyFirstFormat(editor, initial.current)) { unsupported(); return; }
+        if (initial.current.focusEditor) requestAnimationFrame(() => { if (active) editor.focus(); });
         initial.current = undefined;
-        requestAnimationFrame(() => { if (active) editor.focus(); });
       }
       setReady(true);
     }).catch(() => { if (active) unsupported(); });
@@ -265,13 +266,15 @@ function WordSession({ bytes, parts, locale, title, t, markdown, firstFormat, un
   function reportSelection() {
     if (!report || !editor || !ready || changes.current !== stored.current) return;
     const range = editor.getSelectionRange();
-    if (!range || range.scope.kind !== 'body') { report(); return; }
+    if (!range) { report(); return; }
+    const text = editor.query({ type: 'selectedText' });
+    if (!text) { report(); return; }
+    if (range.scope.kind !== 'body') { report(null); return; }
     const block = editor.getParagraphText(range.head.blockId);
     const paragraph = block ? uniqueRange(markdown, block.acceptedText) : undefined;
-    const text = editor.query({ type: 'selectedText' });
     const selection = paragraph && range.head.blockId === range.anchor.blockId
       ? uniqueRange(markdown, text, paragraph.start, paragraph.end) : uniqueRange(markdown, text);
-    report(text ? selection ?? null : undefined, paragraph);
+    report(selection ? { ...selection, source: markdown } : null);
   }
   useImperativeHandle(handle, () => ({
     flush: save, report: reportSelection,
@@ -318,7 +321,7 @@ function WordSession({ bytes, parts, locale, title, t, markdown, firstFormat, un
   return <>
     {error && <p className="error" role="alert">{error}</p>}
     {error && changes.current !== stored.current && <div className="writing-actions">
-      {!recovery && <button className="button" type="button" onClick={() => void save()}>{t.retry}</button>}
+      {error !== t.conflict && <button className="button" type="button" onClick={() => void save()}>{t.retry}</button>}
       {recovery && <button className="button" type="button" onClick={() => download(recovery)}>{t.fileSaveAs}</button>}
       <button className="button" type="button" onClick={() => {
         if (!window.confirm(t.wordDiscard)) return;
@@ -382,7 +385,7 @@ function WordSession({ bytes, parts, locale, title, t, markdown, firstFormat, un
             aria-expanded={finding} onClick={() => { setNavigation(false); setFinding(!finding); }}><WritingIcon name="search"/></button>
         </div>
         <WordTools ready={ready} t={t} onReady={setEditor}/>
-        <WordToolbarScroll className="writing-word-command-row" stripClassName="writing-word-command-strip" t={t}>
+        <WordToolbarScroll className="writing-word-command-row" stripClassName="writing-word-command-strip">
           <Toolbar t={translate} className="writing-word-commands" overflow={false}>
             <Toolbar.Undo hidden/>
             <Toolbar.Redo hidden/>
@@ -401,7 +404,21 @@ function WordSession({ bytes, parts, locale, title, t, markdown, firstFormat, un
         {finding && <WordFind t={t} close={() => setFinding(false)}/>}
         {showRuler && <DocxEditor.HorizontalRuler/>}
         <DocxEditor.FontNotice/>
-        <div className="writing-word-pages" ref={pages}>
+        <div className="writing-word-pages" ref={pages} onClickCapture={event => {
+          if (!document.documentElement.hasAttribute('data-touch-input')) return;
+          const item = event.target instanceof Element && event.target.closest<HTMLButtonElement>('.docx-nav__heading');
+          const surface = event.currentTarget.querySelector<HTMLElement>('.docx-pages');
+          if (!item || !surface || surface.inputMode === 'none') return;
+          const focus = item.closest('.docx-nav--overlay') ? navButton.current : item;
+          const mode = surface.getAttribute('inputmode');
+          // Word briefly focuses the canvas while it lands the caret and closes the overlay.
+          surface.inputMode = 'none';
+          requestAnimationFrame(() => {
+            focus?.focus({ preventScroll: true });
+            if (mode === null) surface.removeAttribute('inputmode');
+            else surface.inputMode = mode;
+          });
+        }}>
           <DocxEditor.Navigation t={translate} findShortcut={false} toggle={false} open={navigation} paneWidth={paneWidth}
             onOpenChange={open => { if (open) setFinding(false); setNavigation(open); }}>
             <DocxEditor.Navigation.Header>

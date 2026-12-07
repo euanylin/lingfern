@@ -9,8 +9,30 @@ const lists = {
   resources: { list: 'resources/list', call: 'resources/read', scope: 'uri' },
   prompts: { list: 'prompts/list', call: 'prompts/get', scope: 'name' },
 } as const;
-const entry = z.object({ name: z.string().min(1).max(512), description: z.string().max(5000).optional(), uri: z.string().max(2000).optional(), inputSchema: z.unknown().optional() });
-type Entry = z.infer<typeof entry> & { kind: keyof typeof lists };
+type List = keyof typeof lists;
+const entry = z.object({ name: z.string().min(1).max(512), description: z.string().max(5000).optional(), uri: z.string().min(1).max(2000).optional(), inputSchema: z.unknown().optional() });
+const pageEntries = z.array(entry).max(500);
+const cursorField = z.string().max(8000).optional();
+type Entry = z.infer<typeof entry> & { kind: List };
+
+async function discover(mcp: Awaited<ReturnType<typeof connectWritingMcp>>, kind: List, signal: AbortSignal) {
+  const entries: Entry[] = [];
+  let cursor: string | undefined;
+  const seen = new Set<string>();
+  for (;;) {
+    signal.throwIfAborted();
+    const response = await mcp.call(lists[kind].list, cursor === undefined ? undefined : { cursor }, signal);
+    for (const item of pageEntries.parse(response?.[kind])) {
+      if (kind === 'resources' && !item.uri) continue;
+      entries.push({ ...item, kind });
+      if (entries.length === 500) return entries;
+    }
+    cursor = cursorField.parse(response?.nextCursor);
+    if (cursor === undefined) return entries;
+    if (seen.has(cursor) || seen.size >= 19) throw new Error('MCP_DISCOVERY');
+    seen.add(cursor);
+  }
+}
 
 export function McpControls({ content, t, onContext }: { content: string; t: WritingCopy; onContext: (value: string) => void }) {
   const [token, setToken] = useState('');
@@ -40,11 +62,7 @@ export function McpControls({ content, t, onContext }: { content: string; t: Wri
     <div className="writing-actions"><button className="button" disabled={busy} onClick={() => void run(async signal => {
       connection.current = undefined; setEntries([]); setChosen(undefined);
       const mcp = await connectWritingMcp(readMcpEndpoint(content), token, signal);
-      const available = await Promise.allSettled(Object.entries(lists).map(async ([key, method]) => {
-        const kind = key as keyof typeof lists;
-        const listing = await mcp.call(method.list, undefined, signal);
-        return z.array(entry).max(500).parse(listing?.[kind]).map(item => ({ ...item, kind }));
-      }));
+      const available = await Promise.allSettled((Object.keys(lists) as List[]).map(kind => discover(mcp, kind, signal)));
       if (signal.aborted) return;
       if (available.every(item => item.status === 'rejected')) throw new Error('MCP_DISCOVERY');
       connection.current = mcp;
@@ -58,7 +76,10 @@ export function McpControls({ content, t, onContext }: { content: string; t: Wri
       if (!connection.current) return;
       void run(async signal => {
         const spec = lists[chosen.kind];
-        const parameters = { [spec.scope]: spec.scope === 'uri' ? chosen.uri : chosen.name, ...(spec.scope === 'name' && { arguments: z.record(z.string(), z.unknown()).parse(JSON.parse(args)) }) };
+        const parameters = spec.scope === 'uri' ? { uri: chosen.uri } : {
+          name: chosen.name,
+          arguments: z.record(z.string(), chosen.kind === 'prompts' ? z.string() : z.unknown()).parse(JSON.parse(args)),
+        };
         const value = await connection.current!.call(spec.call, parameters, signal);
         if (!signal.aborted) setResult(JSON.stringify(value, null, 2).slice(0, 32_000));
         setStatus(t.connected);

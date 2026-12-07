@@ -1,4 +1,4 @@
-import { openWritingPanels } from './writing-workspace';
+import { openWritingPanels, writingFixturePdf } from './writing-workspace';
 import { readFile } from 'node:fs/promises';
 import { expect, test, type Page } from '@playwright/test';
 import { CommentRangeEnd, CommentRangeStart, CommentReference, Document, Footer, FootnoteReferenceRun, Header, HeadingLevel, ImageRun, Packer, PageNumber, Paragraph, Table, TableCell, TableRow, TextRun } from 'docx';
@@ -133,7 +133,27 @@ test('Word navigation keeps the page stable and header options scroll without mo
   expect(await page.evaluate(() => scrollY)).toBe(0);
 });
 
-test('embeds an inserted image in Office downloads and loads it again on import', async ({ page }, info) => {
+test('touching a Word outline heading reveals it without focusing the document', async ({ browser }) => {
+  const page = await browser.newPage({ locale: 'zh-CN', isMobile: true, hasTouch: true, viewport: { width: 390, height: 820 } });
+  try {
+    await page.goto(origin + '/writing');
+    await openFile(page, 'Word outline.docx', await Packer.toBuffer(new Document({ sections: [{ children: [
+      new Paragraph({ text: 'Opening heading', heading: HeadingLevel.HEADING_1 }),
+      ...Array.from({ length: 75 }, () => new Paragraph('Outline fixture paragraph')),
+      new Paragraph({ text: 'Deep Word heading', heading: HeadingLevel.HEADING_2 }),
+    ] }] })));
+    const trigger = page.locator('.writing-navigation-trigger');
+    await trigger.tap();
+    const panel = page.locator('.docx-nav__panel-shell');
+    await panel.getByRole('button', { name: 'Deep Word heading' }).tap();
+    await expect(panel).toBeHidden();
+    await expect(page.locator('.docx-page').getByText('Deep Word heading', { exact: true })).toBeInViewport();
+    await expect(page.locator('.docx-pages')).not.toBeFocused();
+    await expect(trigger).toBeFocused();
+  } finally { await page.close(); }
+});
+
+test('embeds an inserted image in Office downloads and loads it again on import', async ({ page, browserName }, info) => {
   test.setTimeout(75_000);
   await page.goto(origin + '/writing');
   await openFile(page, 'Format fixture.md', Buffer.from('# Picture fixture\n\nWord-compatible body'));
@@ -189,17 +209,21 @@ test('embeds an inserted image in Office downloads and loads it again on import'
   await saveAs(page, 'pdf');
   await page.getByRole('button', { name: '打印 / 保存 PDF', exact: true }).click();
   await expect(page.locator('body')).toHaveAttribute('data-print-image-width', /^[1-9]\d*$/);
-  await page.pdf({ path: info.outputPath('picture.pdf') });
+  if (browserName === 'chromium') await page.pdf({ path: info.outputPath('picture.pdf') });
   await page.evaluate(() => window.dispatchEvent(new Event('afterprint')));
   await expect(page.locator('.writing-print-sheet')).toHaveCount(0);
 });
 
-test('imports the text layer of an actual PDF', async ({ page }) => {
-  await page.setContent('<h1>PDF import fixture</h1><p>PDF text layer round trip.</p>');
-  const pdf = await page.pdf();
+test('imports the text layer of an actual PDF without splitting mixed-font words', async ({ page, browserName }) => {
+  const text = 'Mixed-font PDF text cooperates.';
+  let bytes: Buffer = writingFixturePdf(text);
+  if (browserName === 'chromium') {
+    await page.setContent('<p>Mixed-font PDF text co<strong>operates</strong>.</p>');
+    bytes = await page.pdf();
+  }
   await page.goto(origin + '/writing');
-  await openFile(page, 'PDF fixture.pdf', pdf);
-  await expect(page.getByRole('textbox', { name: '文档正文' })).toContainText('PDF text layer round trip.');
+  await openFile(page, 'PDF fixture.pdf', bytes);
+  await expect(page.getByRole('textbox', { name: '文档正文' })).toHaveText(text);
 });
 
 test('exports genuine Word 97–2003 DOC with text and images without a converter service', async ({ page }, info) => {
@@ -403,6 +427,30 @@ test('toolbar focus stays inside the control and Word menu rows use the site rad
   await expect(menu.locator('button:disabled')).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
 });
 
+test('the Word style trigger and anchored menu stay compact at desktop and phone widths', async ({ page }) => {
+  await page.setViewportSize({ width: 1512, height: 820 });
+  await page.goto(origin + '/writing');
+  await openFile(page, 'Styles.docx', await Packer.toBuffer(new Document({ sections: [{ children: [new Paragraph('Style sample')] }] })));
+  const trigger = page.locator('.docx-toolbar__style-trigger');
+  const menu = page.locator('.docx-toolbar__style-content');
+  for (const width of [1512, 390]) {
+    await page.setViewportSize({ width, height: 820 });
+    await expect(trigger).toBeEnabled();
+    expect((await trigger.boundingBox())!.width).toBeLessThanOrEqual(112);
+    await trigger.click();
+    await expect(menu).toHaveAttribute('data-writing-toolbar-menu', '');
+    const popup = (await menu.boundingBox())!;
+    const anchor = (await trigger.boundingBox())!;
+    expect(popup.width).toBeLessThanOrEqual(192);
+    expect(popup.x).toBeCloseTo(Math.max(8, anchor.x), 0);
+    expect(popup.x + popup.width).toBeLessThanOrEqual(width - 8);
+    const style = width === 1512 ? '标题 2' : '正文';
+    await menu.getByRole('option', { name: style, exact: true }).click();
+    await expect(menu).toBeHidden();
+    await expect(trigger).toHaveText(style);
+  }
+});
+
 test('Word formatting commands have one toolbar entry and advanced paragraph options stay available', async ({ page }) => {
   await page.setViewportSize({ width: 1512, height: 820 });
   await page.goto(origin + '/writing');
@@ -466,7 +514,7 @@ test('Word chrome follows every palette and open layout pickers stay unframed', 
   }
 });
 
-test('format arrows only appear when the controls need scrolling', async ({ page }) => {
+test('the format toolbar scrolls without side buttons when space is limited', async ({ page }) => {
   await page.setViewportSize({ width: 1790, height: 800 });
   await page.goto(origin + '/writing');
   await openWritingPanels(page, 'documents', 'assistant');
@@ -474,18 +522,19 @@ test('format arrows only appear when the controls need scrolling', async ({ page
   await expect(page.locator('.writing-word-font')).toBeEnabled();
   const arrows = page.locator('.writing-word-tools > button');
   const strip = page.locator('.writing-word-strip');
-  await expect(arrows).toHaveCount(2);
-  await arrows.last().click();
+  await expect(arrows).toHaveCount(0);
+  await strip.hover();
+  await page.mouse.wheel(280, 0);
   await expect.poll(() => strip.evaluate(row => row.scrollLeft)).toBeGreaterThan(0);
   await page.locator('#writing-assistant').getByRole('button', { name: '关闭', exact: true }).click();
   await expect(arrows).toHaveCount(0);
   expect(await strip.evaluate(row => row.clientWidth === row.scrollWidth && row.scrollLeft === 0)).toBe(true);
   await page.locator('.writing-editor-toolbar .writing-agent-trigger').click();
-  await expect(arrows).toHaveCount(2);
+  await expect(arrows).toHaveCount(0);
   await page.setViewportSize({ width: 2300, height: 800 });
   await expect(arrows).toHaveCount(0);
   await page.setViewportSize({ width: 390, height: 800 });
-  await expect(arrows).toHaveCount(2);
+  await expect(arrows).toHaveCount(0);
 });
 
 test('Word commands scroll in one row and their menus open above the scrollport', async ({ page }) => {
@@ -499,13 +548,11 @@ test('Word commands scroll in one row and their menus open above the scrollport'
   const strip = row.locator('.writing-word-command-strip');
   const arrows = row.locator(':scope > button');
   const mode = row.locator('.docx-toolbar__mode button').first();
-  await expect(arrows).toHaveCount(2);
+  await expect(arrows).toHaveCount(0);
   await expect(row.locator('.docx-toolbar__more, .docx-toolbar__more-panel, .writing-agent-trigger')).toHaveCount(0);
   await expect(mode).not.toBeInViewport();
-  await arrows.last().hover();
-  await expect(arrows.last()).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
-  await expect(arrows.last()).toHaveCSS('transform', 'none');
-  await arrows.last().click();
+  await strip.hover();
+  await page.mouse.wheel(280, 0);
   await expect.poll(() => strip.evaluate(node => node.scrollLeft)).toBeGreaterThan(0);
   await strip.evaluate(node => node.scrollLeft = node.scrollWidth);
   await expect(mode).toBeInViewport();
@@ -517,6 +564,17 @@ test('Word commands scroll in one row and their menus open above the scrollport'
     const rect = node.getBoundingClientRect();
     return node.contains(document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2));
   })).toBe(true);
+  const anchor = (await mode.boundingBox())!;
+  const height = anchor.y + anchor.height + 64;
+  await page.evaluate(height => {
+    Object.defineProperty(visualViewport, 'height', { value: height, configurable: true });
+    visualViewport?.dispatchEvent(new Event('resize'));
+  }, height);
+  await expect.poll(async () => {
+    const box = (await menu.boundingBox())!;
+    return box.y + box.height <= height - 8;
+  }).toBe(true);
+  await page.evaluate(() => Reflect.deleteProperty(visualViewport!, 'height'));
   await strip.evaluate(node => node.scrollLeft = 0);
   await expect(menu).toBeHidden();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
@@ -846,8 +904,8 @@ test('Save exports the current text and typography after an empty Word autosave'
   await page.evaluate(() => window.dispatchEvent(new Event('afterprint')));
 });
 
-test('mobile typography arrows browse without focusing and show available fonts without the font API', async ({ browser }) => {
-  const page = await browser.newPage({ locale: 'zh-CN', hasTouch: true, viewport: { width: 390, height: 844 } });
+test('mobile typography browses without text focus and stays anchored when the keyboard shrinks the viewport', async ({ browser }) => {
+  const page = await browser.newPage({ locale: 'zh-CN', isMobile: true, hasTouch: true, viewport: { width: 390, height: 844 } });
   try {
     await page.addInitScript(() => Object.defineProperty(window, 'queryLocalFonts', { value: undefined }));
     await page.goto(origin + '/writing');
@@ -858,22 +916,41 @@ test('mobile typography arrows browse without focusing and show available fonts 
     for (const [label, option] of [['字体', 'Arial'], ['字号（磅）', '五号 10.5 pt']]) {
       const button = word.getByRole('button', { name: label, exact: true });
       const field = word.getByRole('combobox', { name: label, exact: true });
-      await button.tap();
+      await expect(field).toBeEnabled({ timeout: 12_000 });
+      await expect(field).toHaveCSS('font-size', '16px');
+      const box = (await field.boundingBox())!;
+      await page.touchscreen.tap(box.x + 12, box.y + box.height / 2);
       const list = word.getByRole('listbox', { name: label, exact: true });
       await expect(list.getByRole('option', { name: option, exact: true })).toBeVisible();
       if (label === '字体') await expect(list.getByRole('option', { name: 'Document Font', exact: true })).toHaveCount(1);
       await expect(button).not.toBeFocused();
       await expect(field).not.toBeFocused();
+      await expect(field).toHaveAttribute('autocomplete', 'off');
+      expect(await field.boundingBox()).toEqual(box);
+      const viewportHeight = box.y + box.height + 112;
+      await page.evaluate(height => {
+        Object.defineProperty(visualViewport, 'height', { value: height, configurable: true });
+        visualViewport?.dispatchEvent(new Event('resize'));
+      }, viewportHeight);
+      const menu = word.locator('.writing-choices');
+      await expect.poll(async () => (await menu.boundingBox())!.y).toBeCloseTo(box.y + box.height + 4, 0);
+      const bounds = (await menu.boundingBox())!;
+      expect(bounds.y + bounds.height).toBeLessThanOrEqual(viewportHeight - 8);
       await button.tap();
       await expect(list).toBeHidden();
+      await page.evaluate(() => Reflect.deleteProperty(visualViewport!, 'height'));
     }
     const font = word.getByRole('combobox', { name: '字体', exact: true });
-    await font.tap();
+    const openFont = () => word.getByRole('button', { name: '字体', exact: true }).tap();
+    const custom = word.getByRole('button', { name: '自定义…', exact: true });
+    await openFont();
+    await custom.tap();
     await expect(font).toBeFocused();
     await font.fill('Custom mobile font');
     await font.press('Enter');
     await expect(font).toHaveValue('Custom mobile font');
-    await font.tap();
+    await openFont();
+    await custom.tap();
     await expect(font).toBeFocused();
     expect(await font.evaluate((field: HTMLInputElement) => field.selectionStart === field.selectionEnd)).toBe(true);
     expect(await font.evaluate((field: HTMLInputElement) => {
@@ -881,6 +958,59 @@ test('mobile typography arrows browse without focusing and show available fonts 
       const menuAllowed = field.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
       return { menuAllowed, collapsed: field.selectionStart === field.selectionEnd };
     })).toEqual({ menuAllowed: false, collapsed: true });
+  } finally { await page.close(); }
+});
+
+test('mobile formatting presets avoid text focus and fit the visible viewport', async ({ browser }) => {
+  const page = await browser.newPage({ locale: 'zh-CN', isMobile: true, hasTouch: true, viewport: { width: 390, height: 844 } });
+  try {
+    await page.goto(origin + '/writing');
+    await page.locator('.writing-empty-create').tap();
+    const color = page.locator('.writing-draft-color');
+    const palette = page.locator('#writing-draft-color');
+    await color.tap();
+    const trigger = (await color.boundingBox())!;
+    const height = trigger.y + trigger.height + 112;
+    await page.evaluate(height => {
+      Object.defineProperty(visualViewport, 'height', { value: height, configurable: true });
+      visualViewport?.dispatchEvent(new Event('resize'));
+    }, height);
+    await expect.poll(async () => {
+      const menu = (await palette.boundingBox())!;
+      return [Math.round(menu.y - trigger.y - trigger.height), menu.y + menu.height <= height - 8];
+    }).toEqual([4, true]);
+    await expect(palette.locator('input')).not.toBeFocused();
+    await page.evaluate(() => Reflect.deleteProperty(visualViewport!, 'height'));
+    await page.keyboard.press('Escape');
+    await color.tap();
+    await palette.getByRole('button', { name: '#C00000', exact: true }).tap();
+    await expect(page.locator('.writing-word-editor input[data-kind=font]')).toBeEnabled({ timeout: 12_000 });
+    await expect(page.locator('.docx-pages')).not.toBeFocused();
+
+    await openFile(page, 'Mobile spacing.docx', await Packer.toBuffer(new Document({
+      sections: [{ children: [new Paragraph('Paragraph spacing fixture')] }],
+    })));
+    for (const [label, value] of [['起始缩进（磅）', '18'], ['行距（倍）', '1.5']]) {
+      const field = page.getByRole('combobox', { name: label, exact: true });
+      await field.locator('+ button').tap();
+      await expect(field).not.toBeFocused();
+      const combo = field.locator('..');
+      await combo.getByRole('option', { name: value, exact: true }).tap();
+      await expect(field).toHaveValue(value);
+      await expect(field).not.toBeFocused();
+      await expect(field.locator('+ button')).toBeFocused();
+    }
+    const zoom = page.locator('.writing-zoom .setting-trigger');
+    await zoom.tap();
+    await page.getByRole('option', { name: '自定义…', exact: true }).tap();
+    const dialog = page.getByRole('dialog', { name: /^缩放/ });
+    const zoomValue = dialog.getByRole('textbox');
+    await expect(zoomValue).not.toBeFocused();
+    await zoomValue.tap();
+    await expect(zoomValue).toBeFocused();
+    await zoomValue.fill('110');
+    await dialog.locator('.writing-numeric-confirm').tap();
+    await expect(zoom).toHaveAttribute('data-value', '1.1');
   } finally { await page.close(); }
 });
 
@@ -951,7 +1081,7 @@ test('a searchable Chinese size writes both half-point properties and reopens by
   const list = page.getByRole('listbox', { name: '字体' });
   await list.hover();
   await page.mouse.wheel(0, 420);
-  await expect.poll(() => list.locator('.setting-menu-scroll').evaluate(element => element.scrollTop)).toBeGreaterThan(0);
+  await expect.poll(() => list.evaluate(element => element.scrollTop)).toBeGreaterThan(0);
   expect(await page.evaluate(() => scrollY)).toBe(0);
   await page.keyboard.press('Escape');
   await page.locator('.writing-draft-color').click();
@@ -1331,7 +1461,7 @@ test('uses the same document, assistant and history when changing page layout', 
   const word = page.locator('.writing-paged');
   await expect(page.locator('.writing-main .writing-paged')).toBeVisible();
   await expect(word.getByRole('combobox', { name: '字体', exact: true })).toHaveValue('Arial');
-  await expect(page.locator('.writing-context-scope')).toHaveText('选中文字');
+  await expect(page.locator('.writing-chat-compose .writing-selection')).toHaveText('已选择 1 行');
   await expect(page.locator('#writing-assistant')).toBeVisible();
   await expect(page.locator('#writing-documents')).toBeVisible();
   await expect(page.locator('.writing-filename')).toHaveValue('Source');
@@ -1470,6 +1600,32 @@ test('Word save conflict keeps the local package downloadable without replacing 
   await other.reload();
   await expect(body).toContainText('Original 原文 external');
   await other.close();
+});
+
+test('a pending Word edit stays downloadable when another tab trashes its document', async ({ page, context }, info) => {
+  await page.goto(origin + '/writing');
+  await openFile(page, 'Recovery.docx', await Packer.toBuffer(new Document({ sections: [{ children: [new Paragraph('Original')] }] })));
+  const other = await context.newPage();
+  await other.goto(origin + '/writing');
+  await openWritingPanels(other, 'documents');
+  const rail = other.locator('#writing-documents');
+  await rail.locator('.writing-documents-more').click();
+  const word = page.locator('.writing-paged');
+  await word.locator('.docx-page').getByText('Original', { exact: true }).click();
+  await page.keyboard.press('End');
+  await page.keyboard.insertText(' pending');
+  await expect(page.locator('.writing-footer [data-saved]')).toHaveCount(0);
+  await rail.getByRole('menuitem', { name: '移到回收站' }).click();
+  await expect(rail.locator('.writing-documents-trash-link')).toHaveAttribute('aria-label', '回收站: 1');
+  await expect(word.getByRole('alert')).toBeVisible();
+  const download = page.waitForEvent('download');
+  await word.getByRole('button', { name: '另存为', exact: true }).click();
+  const path = info.outputPath('trashed-recovery.docx');
+  await (await download).saveAs(path);
+  expect(strFromU8(unzipSync(await readFile(path))['word/document.xml'])).toContain('pending');
+  page.once('dialog', dialog => dialog.accept());
+  await word.getByRole('button', { name: '取消', exact: true }).click();
+  await expect(page.locator('.writing-empty-create')).toBeVisible();
 });
 
 test('Word find filters matches before replacing and saving', async ({ page }) => {

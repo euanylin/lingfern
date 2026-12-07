@@ -49,6 +49,10 @@ Webhooks require reachable authorized HTTPS and SSL verification. Select the `re
 
 Production website cookies are Secure, HttpOnly and host-only `__Host-` cookies. MCP bearer tokens, website sessions and upstream GitHub tokens remain separate. MCP does not require a sync repository and may read only explicitly shared snapshots for the authorized owner/client. Identity disconnection, repository disconnection, server session logout, connection revocation and share revocation have different effects; Settings exposes identity disconnection rather than a separate website sign-out action.
 
+## Writing MCP connections
+
+Set `WRITING_MCP_ENDPOINTS` to a comma-separated list of trusted HTTPS endpoint URLs for outbound Writing connections. Use the full URL, including the path, exactly as entered in the Writing extension. Omit query parameters, fragments, credentials and explicit ports. An empty allowlist disables the outbound adapter. The Worker checks each request against the list and rejects upstream redirects. Users enter any bearer token in their own connection controls. [End-user setup](../docs/writing.md#imported-extensions)
+
 ## Verification when these paths change
 
 Use existing auth/sync/sharing tests and `npm run test:sync` / `npm run test:mcp` for isolated synthetic Worker/D1/KV checks. Preserve one-use OAuth state, concurrent refresh, private-repository binding, same-ID retry/hash conflict, bounded fixed-commit downloads, transactional merge/deletion/account switching, signed webhook deduplication and rate limits. Local learning and export must survive remote failure.

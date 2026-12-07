@@ -135,9 +135,10 @@ nav a{min-width:44px;text-align:center}@media(max-width:374px){header:not(.sessi
 #root>main,#root>footer{width:100%}@media(max-width:1439px){#root>main,#root>footer{width:calc(100% - 96px)}}@media(max-width:1199px){#root>main,#root>footer{width:calc(100% - 64px)}}@media(max-width:767px){#root>main,#root>footer{width:calc(100% - 40px)}}@media(max-width:374px){#root>main,#root>footer{width:calc(100% - 32px)}}
 /* Reserve the Writing viewport while its route loads. */
 html:has(main.writing-workspace) { overflow-y: auto; }
+#root:has(> .writing-workspace[data-writing-keyboard]) { min-height: 0; }
 #root > main.writing-workspace {
   display: flex; flex: none; flex-direction: column; width: 100%; max-width: none; min-height: 0;
-  height: 100dvh; margin: 0; padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  height: var(--writing-viewport-height, 100dvh); margin: 0; padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
 }
 .profile-backup{border-top:1px solid var(--line);padding:20px 0 0;margin:24px 0 0}.profile-backup h3{margin:0 0 8px}.profile-backup>.muted{margin:12px 0 0}.backup-actions{display:flex;align-items:center;flex-wrap:wrap;gap:8px 22px}.backup-actions>button:not(.offline-remove),.backup-file-button{min-height:44px;margin:0;padding:8px 2px;border:0;background:transparent;color:var(--accent);text-decoration:underline;text-underline-offset:5px}.backup-actions>button:not(.offline-remove):not(:disabled):hover,.backup-file-label:not(:has(input:disabled)):hover .backup-file-button{background:transparent;text-decoration-thickness:2px}.profile-backup .backup-file-label{display:inline-flex;align-items:center;flex-wrap:wrap;gap:10px;cursor:pointer}.backup-file-label:has(input:disabled){opacity:.65;cursor:default}.backup-file-name{min-width:0;overflow-wrap:anywhere;color:var(--muted);font-size:.875rem}.backup-preview{overflow-wrap:anywhere;padding:16px;border:1px solid var(--line);border-radius:var(--corner-radius);background:var(--raised)}.backup-preview p{margin:8px 0}
 .saved-word{padding:10px 18px}.saved-word+.saved-word{border-top:1px solid var(--line)}.saved-word h2{margin:0}.saved-word .sense-definition p{margin:6px 0 10px;color:var(--muted);font-size:.9rem;line-height:1.55}

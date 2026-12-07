@@ -76,5 +76,6 @@ export async function streamProvider(path: '/api/writing/generate' | '/api/ai/gr
     return answer;
   } finally {
     await reader.cancel().catch(() => {});
+    reader.releaseLock();
   }
 }

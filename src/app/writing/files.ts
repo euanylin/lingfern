@@ -1,4 +1,5 @@
 import { saveWritingEdits } from '../../data/writing';
+import { writingDocumentLimit, writingDocxLimit, writingLimit } from '../../shared/writing';
 
 export function decodeWritingText(bytes: Uint8Array) {
   const littleEndian = bytes[0] === 0xff && bytes[1] === 0xfe;
@@ -9,10 +10,13 @@ export function decodeWritingText(bytes: Uint8Array) {
 export const readWritingText = async (file: File) => decodeWritingText(new Uint8Array(await file.arrayBuffer()));
 
 export const importAccept = '.md,.markdown,.txt,.text,.html,.htm,.json,.zip,.docx,.odt,.rtf,.pdf';
-export const fileStem = (title: string) => title.replace(/[\\/:*?"<>|\u0000-\u001f]/g, '_').replace(/^\.+/, '').slice(0, 120) || 'document';
+export const fileStem = (title: string) => title.replace(/[\\/:*?"<>|\u0000-\u001f\u007f]/g, '_').replace(/^\.+/, '').slice(0, 120) || 'document';
 
 export async function importBatch(profileId: string, files: File[], folder: string, untitled: string, allowPartial = false) {
-  if (files.length > 50 || files.reduce((size, file) => size + file.size, 0) > 24_000_000) throw new Error('WRITING_SIZE');
+  // A portable document can hold two base64 Word packages and escaped Markdown.
+  const maxBytes = files.length === 1 && /\.json$/i.test(files[0].name)
+    ? writingDocxLimit * 8 / 3 + writingLimit * 6 + 8192 : writingDocxLimit;
+  if (files.length > 50 || files.reduce((size, file) => size + file.size, 0) > maxBytes) throw new Error('WRITING_SIZE');
   const { importWritingFiles } = await import('./formats');
   const inputs = [];
   let failed = false;
@@ -25,7 +29,7 @@ export async function importBatch(profileId: string, files: File[], folder: stri
       if (!allowPartial) throw error;
       failed = true;
     }
-    if (inputs.length > 50) throw new Error('WRITING_SIZE');
+    if (inputs.length > (files.length === 1 ? writingDocumentLimit : 50)) throw new Error('WRITING_SIZE');
   }
   if (!inputs.length) throw new Error('WRITING_FORMAT');
   return { imported: await saveWritingEdits(profileId, inputs), failed };

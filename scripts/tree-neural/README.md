@@ -5,7 +5,7 @@ The ordinary site build uses the checked-in browser assets. These Python tools r
 ## Inputs for an exact rebuild
 
 - Hol-CCG uses [source revision 0213ca8](https://github.com/ryosuke-yamaki/hol-ccg/tree/0213ca85d2397c5a4fb2c03bc1b20cf1a6283d26) and the [RoBERTa-base checkpoint at 5d8a7ea](https://huggingface.co/ryosuke-yamaki/hol-ccg-roberta-base/tree/5d8a7eaeafbc5b91562b2ce1249042627bbf09d4). The source model's treebank rules are used.
-- Stanza uses [English v1.13.0 model files](https://huggingface.co/stanfordnlp/stanza-en/tree/v1.13.0/models). The checkpoint directory is the local `en` model directory containing `constituency/ptb3-revised_charlm.pt`, `pretrain/conll17.pt`, and both `forward_charlm/1billion.pt` and `backward_charlm/1billion.pt`.
+- Stanza uses the [pinned English model files](https://huggingface.co/stanfordnlp/stanza-en/tree/v1.13.0/models). The checkpoint directory is the local `en` model directory containing `constituency/ptb3-revised_charlm.pt`, `pretrain/conll17.pt`, and both `forward_charlm/1billion.pt` and `backward_charlm/1billion.pt`.
 - Put the Stanza and Hol-CCG Python dependencies in their own local environments. Use only the verified pinned checkpoints when loading native model files.
 - The browser uses the pinned ONNX Runtime Web CPU WASM build and Hugging Face tokenizers. The vendored modules are `dist/ort.wasm.bundle.min.mjs` and `dist/tokenizers.min.mjs`, with their source-map references removed. The packs include the unmodified `dist/ort-wasm-simd-threaded.wasm` binary from the same ONNX Runtime npm build.
 

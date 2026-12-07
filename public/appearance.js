@@ -50,7 +50,7 @@
   if (typeof location === 'undefined') return;
   const key = 'lingfern-writing-refresh-v1';
   const bars = '.writing-editor-toolbar,.writing-word-menu,.writing-word-tools,.writing-word-command-row,.writing-format-bar,.docx-ruler-frame,.writing-footer';
-  const panels = '.writing-documents-header,.writing-documents-tools,.writing-documents-scroll,.writing-documents-footer,.writing-chat-header,.writing-chat-context > summary,.writing-effort,.writing-chat-empty,.writing-compose-options,.writing-compose-actions > button';
+  const panels = '.writing-documents-header,.writing-documents-tools,.writing-documents-scroll,.writing-documents-footer,.writing-chat-header,.writing-chat-empty,.writing-compose-options,.writing-compose-actions > button';
   const tags = new Set('section div ul li h2 p br details summary form span a button label input select option fieldset bdi strong small b i u s svg g path rect circle line polygon polyline ellipse text'.split(' '));
   const attributes = /^(?:class|dir|lang|role|type|value|disabled|selected|checked|hidden|placeholder|aria-(?:hidden|pressed|expanded|selected)|data-[\w-]+|viewBox|width|height|x|y|x[12]|y[12]|cx|cy|r|rx|ry|d|points|transform|fill|fill-rule|stroke|stroke-width|stroke-linecap|stroke-linejoin|stroke-dasharray)$/;
   const paintStyle = /^(?:--[\w-]+|color|background-color|display|font-family|font-weight|font-size)$/;
@@ -116,7 +116,10 @@
         const { x, y, width } = panel.getBoundingClientRect();
         if (!width || width > innerWidth) continue;
         const children = [...panel.children].map(node => capture(node, false, true)).filter(Boolean);
-        const composerHeight = panel.querySelector('.writing-chat-compose')?.getBoundingClientRect().height;
+        const composer = panel.querySelector('.writing-chat-compose');
+        const selection = composer?.querySelector('.writing-selection');
+        const composerHeight = composer && composer.getBoundingClientRect().height -
+          (selection ? selection.getBoundingClientRect().height + (parseFloat(getComputedStyle(composer).rowGap) || 0) : 0);
         if (children.length) rails.push({ x, y, width, documents: panel.id === 'writing-documents', children, composerHeight });
       }
       const saved = JSON.stringify({

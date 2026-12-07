@@ -8,6 +8,8 @@
 
 Lingfern combines English reading and listening practice with reference tools for vocabulary, usage, pronunciation and syntax. For learners aged 16 and up with A1–C2 goals, practice is generated on the device from texts and recordings. Install the resources you need to study offline without an account.
 
+Writing offers local drafts, paginated Word editing and an optional AI assistant for feedback and suggested edits.
+
 <a id="readme-languages"></a>
 
 <details>

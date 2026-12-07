@@ -21,7 +21,7 @@ export async function connectWritingMcp(endpoint: string, token: string, signal:
     return result.message?.result;
   }
   const hello = await call('initialize', { protocolVersion: protocol, capabilities: {}, clientInfo: { name: 'Lingfern Writing', version: '1.0.0' } });
-  protocol = mcpProtocol.parse(hello.protocolVersion);
+  protocol = z.object({ protocolVersion: mcpProtocol }).parse(hello).protocolVersion;
   await call('notifications/initialized');
   return { call };
 }

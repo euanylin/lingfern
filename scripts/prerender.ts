@@ -43,7 +43,7 @@ export function publicPrerender(): Plugin {
           if (path === '/library/grammar') base.grammar = await data('grammar/entries.json');
           if (path === '/library/ipa') { base.ipa = await data('ipa/entries.json'); base.sounds = await data('ipa/full-sounds.json'); }
           const styles = path === '/introduction' ? ['Welcome.css'] : path === '/library/ipa' ? ['IpaChart.css']
-            : path === '/writing' ? ['writing.css', 'assistant.css'] : [];
+            : path === '/writing' ? ['writing.css'] : [];
           const sheets = styles.map(style => {
             const asset = Object.values(bundle).find(item => item.type === 'asset' && item.names.includes(style));
             if (!asset) throw Error(`PUBLIC_CSS_MISSING:${style}`);

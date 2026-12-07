@@ -1,4 +1,4 @@
-import { openWritingPanels } from './writing-workspace';
+import { openWritingPanels, writingFixturePdf } from './writing-workspace';
 import { expect, test, type Page } from '@playwright/test';
 
 const origin = 'http://127.0.0.1:8787';
@@ -155,13 +155,10 @@ test('the composer attaches text and images, and the request carries them', asyn
   expect((image?.data?.length ?? 0) > 32).toBe(true);
 });
 
-test('the assistant picker reads documents, worksheets, slides and source files without a format filter', async ({ page, context }) => {
+test('the assistant picker reads documents, worksheets, slides and source files without a format filter', async ({ page }) => {
   const { Document, Packer, Paragraph } = await import('docx');
   const { zipSync, strToU8 } = await import('fflate');
-  const pdfPage = await context.newPage();
-  await pdfPage.setContent('<p>PDF attachment text</p>');
-  const pdf = await pdfPage.pdf();
-  await pdfPage.close();
+  const pdf = writingFixturePdf('PDF attachment text');
 
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto(origin + '/writing');

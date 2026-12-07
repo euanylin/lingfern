@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useId, useRef, useState, type KeyboardEvent, type RefObject } from 'react';
+import { useEffect, useLayoutEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from 'react';
 import { useExitPresence } from './DisclosurePanel';
 
 export function pickerMenuPosition(anchor: { left: number; top: number; right: number; height: number }, popup: { width: number; height: number }, viewport: { left: number; top: number; width: number; height: number }, align: 'left' | 'right' = 'right') {
@@ -8,6 +8,21 @@ export function pickerMenuPosition(anchor: { left: number; top: number; right: n
   const preferredTop = below + popup.height <= viewport.top + viewport.height - margin ? below : anchor.top - popup.height - 4;
   const top = Math.max(viewport.top + margin, Math.min(preferredTop, viewport.top + viewport.height - popup.height - margin));
   return { left, top };
+}
+
+export function fitPickerPopover(popup: HTMLElement, trigger: HTMLElement, maxHeight: number, preferBelow = false) {
+  const visual = window.visualViewport;
+  const viewport = { left: visual?.offsetLeft ?? 0, top: visual?.offsetTop ?? 0,
+    width: visual?.width ?? innerWidth, height: visual?.height ?? innerHeight };
+  const anchor = trigger.getBoundingClientRect();
+  const below = viewport.top + viewport.height - anchor.bottom;
+  // Keep choice lists below the trigger while there is still room to browse.
+  const available = preferBelow && below >= 100 ? below : Math.max(anchor.top - viewport.top, below);
+  popup.style.maxHeight = Math.max(0, Math.min(maxHeight, viewport.height - 16, available - 12)) + 'px';
+  popup.style.maxWidth = Math.max(0, viewport.width - 16) + 'px';
+  const pos = pickerMenuPosition(anchor, popup.getBoundingClientRect(), viewport, getComputedStyle(trigger).direction === 'rtl' ? 'right' : 'left');
+  popup.style.left = pos.left + 'px';
+  popup.style.top = pos.top + 'px';
 }
 
 export function dismissOnScroll(popup: HTMLElement, close: () => void, update?: () => void) {
@@ -48,11 +63,12 @@ export function dismissOnScroll(popup: HTMLElement, close: () => void, update?: 
   };
 }
 
-type Option = { value: string; label: string; lang?: string; palette?: string };
-type Props = { floating?: boolean; display?: string; triggerRef?: RefObject<HTMLButtonElement | null>; label: string; options: Option[]; disabled?: boolean; variant?: 'setting' | 'field'; description?: string } & ({ multiple?: false; value: string; onChange: (value: string) => void } | { multiple: true; value: string[]; onChange: (value: string[]) => void });
+type Option = { value: string; label: string; lang?: string; palette?: string; keepOpen?: boolean };
+type Props = { floating?: boolean; display?: string; triggerRef?: RefObject<HTMLButtonElement | null>; label: string; options: Option[]; disabled?: boolean; pending?: boolean; variant?: 'setting' | 'field'; description?: string; footer?: ReactNode } & ({ multiple?: false; value: string; onChange: (value: string) => void } | { multiple: true; value: string[]; onChange: (value: string[]) => void });
 
 export function SettingsPicker(props: Props) {
-  const { label, value, options, disabled = false, variant = 'setting', description } = props;
+  const { label, value, options, disabled = false, pending, variant = 'setting', description, footer } = props;
+  const hasFooter = footer !== undefined;
   const [open, setOpen] = useState(false);
   const [focusIndex, setFocusIndex] = useState(0);
   const id = useId();
@@ -156,13 +172,14 @@ export function SettingsPicker(props: Props) {
   }
   useLayoutEffect(() => {
     if (!open || blocked) return;
+    if (hasFooter && menu.current?.contains(document.activeElement) && !scroll.current?.contains(document.activeElement)) return;
     const index = Math.min(focusIndex, options.length - 1);
     if (index !== focusIndex) setFocusIndex(index);
     focusOption(index);
-  }, [open, blocked, focusIndex, options]);
+  }, [open, blocked, focusIndex, options, hasFooter]);
 
   function show(index = selected) {
-    if (blocked) return;
+    if (blocked || pending) return;
     setFocusIndex(index);
     setOpen(true);
   }
@@ -171,12 +188,16 @@ export function SettingsPicker(props: Props) {
     else show();
   }
   function choose(option: Option, index: number) {
-    if (blocked) return;
+    if (blocked || pending) return;
     if (props.multiple) {
       setFocusIndex(index); focusOption(index);
       props.onChange(!option.value ? [] : props.value.includes(option.value) ? props.value.filter(value => value !== option.value) : [...props.value, option.value]);
     }
-    else { props.onChange(option.value); setOpen(false); trigger.current?.focus({ preventScroll: true }); }
+    else {
+      props.onChange(option.value);
+      if (option.keepOpen) { setFocusIndex(index); focusOption(index); }
+      else { setOpen(false); trigger.current?.focus({ preventScroll: true }); }
+    }
   }
   function move(event: KeyboardEvent, index: number) {
     const next = event.key === 'ArrowDown' ? (index + 1) % options.length : event.key === 'ArrowUp' ? (index - 1 + options.length) % options.length : event.key === 'Home' ? 0 : event.key === 'End' ? options.length - 1 : -1;
@@ -191,14 +212,16 @@ export function SettingsPicker(props: Props) {
   return <div className={`setting${variant === 'field' ? ' setting-field' : ''}`} ref={root} onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false); }}>
     <span className={variant !== 'setting' ? 'sr-only' : undefined}><span>{label}</span>{description && <small id={`${id}-description`} className="setting-description">{description}</small>}</span>
     {/* Focus before Safari dispatches blur and click. */}
-    <button ref={trigger} className="setting-trigger" type="button" data-value={props.multiple ? props.value.join(',') : value} disabled={blocked} aria-label={`${label}: ${selectedText}`} aria-describedby={description ? `${id}-description` : undefined} aria-haspopup="listbox" aria-expanded={open} aria-controls={`${id}-options`} onPointerDown={() => trigger.current?.focus({ preventScroll: true })} onMouseDown={event => event.preventDefault()} onClick={toggle} onKeyDown={event => move(event, selected)}>
+    <button ref={trigger} className="setting-trigger" type="button" data-value={props.multiple ? props.value.join(',') : value} disabled={blocked} aria-disabled={pending || undefined} aria-label={`${label}: ${selectedText}`} aria-describedby={description ? `${id}-description` : undefined} aria-haspopup={hasFooter ? 'dialog' : 'listbox'} aria-expanded={open} aria-controls={`${id}-options`} onPointerDown={() => trigger.current?.focus({ preventScroll: true })} onMouseDown={event => event.preventDefault()} onClick={toggle} onKeyDown={event => move(event, selected)}>
       {variant === 'field' && <span className="setting-field-label" aria-hidden="true">{label}</span>}<span><bdi lang={options[selected]?.lang}>{selectedText}</bdi></span>{variant !== 'field' && <span className="setting-chevron" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" focusable="false"><path d="m6 9 6 6 6-6"/></svg></span>}
     </button>
-    {present && <div ref={menu} id={`${id}-options`} className="setting-menu" popover={props.floating ? 'manual' : undefined} data-open={open} inert={!open || blocked} aria-hidden={!open || blocked} role="listbox" aria-label={label} aria-multiselectable={props.multiple || undefined}>
-      <div ref={scroll} className="setting-menu-scroll" tabIndex={-1} onKeyDown={event => { if (event.target === event.currentTarget) move(event, focusIndex); }}>
+    {present && <div ref={menu} id={`${id}-options`} className="setting-menu" popover={props.floating ? 'manual' : undefined} data-open={open} inert={!open || blocked} aria-hidden={!open || blocked} role={hasFooter ? 'dialog' : 'listbox'} aria-label={label} aria-busy={pending || undefined} aria-multiselectable={!hasFooter && props.multiple || undefined}
+      onKeyDown={event => { if (hasFooter && event.key === 'Escape' && !event.defaultPrevented) move(event, focusIndex); }}>
+      <div ref={scroll} className="setting-menu-scroll" role={hasFooter ? 'listbox' : undefined} aria-label={hasFooter ? label : undefined} tabIndex={-1} onKeyDown={event => { if (event.target === event.currentTarget) move(event, focusIndex); }}>
         {/* Keep Safari focus in the menu until click. */}
-        {options.map((option, index) => <button key={option.value} type="button" role="option" tabIndex={-1} disabled={blocked} data-value={option.value} aria-selected={isSelected(option)} onMouseDown={event => event.preventDefault()} onClick={() => choose(option, index)} onKeyDown={event => move(event, index)}><span className="setting-check" aria-hidden="true">{isSelected(option) && <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m3 8 3 3 7-8"/></svg>}</span>{option.palette && <span aria-hidden="true" className="palette-swatches" data-palette={option.palette}/>}<bdi lang={option.lang}>{option.label}</bdi></button>)}
+        {options.map((option, index) => <button key={option.value} type="button" role="option" tabIndex={hasFooter && index === focusIndex ? 0 : -1} disabled={blocked} aria-disabled={pending || undefined} data-value={option.value} aria-selected={isSelected(option)} onMouseDown={event => event.preventDefault()} onClick={() => choose(option, index)} onKeyDown={event => move(event, index)}><span className="setting-check" aria-hidden="true">{isSelected(option) && <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m3 8 3 3 7-8"/></svg>}</span>{option.palette && <span aria-hidden="true" className="palette-swatches" data-palette={option.palette}/>}<bdi lang={option.lang}>{option.label}</bdi></button>)}
       </div>
+      {footer}
     </div>}
   </div>;
 }

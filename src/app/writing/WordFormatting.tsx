@@ -1,7 +1,7 @@
 import { WritingNumericPopover } from './WritingNumericPopover';
 import { centimetersToTwips, defaultPageHeight, defaultPageMargin, defaultPageWidth, maxPageLength, twipsToCentimeters } from './pageLayout';
-import { dismissOnScroll, SettingsPicker } from '../SettingsPicker';
-import { useEffect, useLayoutEffect, useRef, useState, type ComponentProps, type ReactNode } from 'react';
+import { dismissOnScroll, fitPickerPopover, SettingsPicker } from '../SettingsPicker';
+import { useEffect, useRef, useState, type ComponentProps, type ReactNode } from 'react';
 import type { Editor, EditorCommand, RunFormatting } from '@docx-editor.dev/core';
 import { WritingCombo } from './WritingCombo';
 import { WritingIcon } from './WritingIcon';
@@ -11,7 +11,7 @@ export type FormatAction = EditorCommand | { type: 'script'; slot: 'script.super
   type: 'wordField'; slot: 'font.family' | 'font.size' | 'text.color' | 'text.highlight'; value: string;
 };
 type Position = { index: number; offset: number };
-export type FirstFormat = { action: FormatAction; paragraphs: string[]; start: Position; end: Position };
+export type FirstFormat = { action: FormatAction; paragraphs: string[]; start: Position; end: Position; focusEditor: boolean };
 type Apply = (action: FormatAction) => boolean;
 type ToolIcon = ComponentProps<typeof WritingIcon>['name'];
 
@@ -19,13 +19,25 @@ type ToolIcon = ComponentProps<typeof WritingIcon>['name'];
 function DraftColor({ t, ready, apply, highlight = false }: { t: WritingCopy; ready: boolean; apply: Apply; highlight?: boolean }) {
   const [hex, setHex] = useState('');
   const menu = useRef<HTMLDivElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     const popup = menu.current;
     if (!popup) return;
     let stop: (() => void) | undefined;
     const toggle = () => {
       stop?.();
-      if (popup.matches(':popover-open')) stop = dismissOnScroll(popup, () => popup.hidePopover());
+      if (!popup.matches(':popover-open') || !trigger.current) return;
+      const anchor = trigger.current, visual = window.visualViewport;
+      const position = () => fitPickerPopover(popup, anchor, 320, true);
+      position();
+      const dismiss = dismissOnScroll(popup, () => popup.hidePopover());
+      window.addEventListener('resize', position);
+      visual?.addEventListener('resize', position);
+      stop = () => {
+        dismiss();
+        window.removeEventListener('resize', position);
+        visual?.removeEventListener('resize', position);
+      };
     };
     popup.addEventListener('toggle', toggle);
     return () => { stop?.(); popup.removeEventListener('toggle', toggle); };
@@ -39,17 +51,16 @@ function DraftColor({ t, ready, apply, highlight = false }: { t: WritingCopy; re
     ['magenta', t.wordMagenta], ['red', t.wordRed], ['blue', t.wordBlue], ['lightGray', t.wordLightGray]]
     : ['000000', 'C00000', 'FF0000', 'FFC000', '008000', '00B050', '0070C0', '002060', '7030A0', 'FFFFFF'].map(color => [color, '#' + color]);
   return <>
-    <button type="button" className={'button ' + id} disabled={!ready} aria-label={label}
-      title={label} popoverTarget={id}><WritingIcon name={highlight ? 'highlight' : 'textColor'}/></button>
+    <button ref={trigger} type="button" className={'button ' + id} disabled={!ready} aria-label={label}
+      title={label} popoverTarget={id} onClick={event => {
+        const popup = menu.current;
+        if (!popup || popup.matches(':popover-open')) return;
+        event.preventDefault();
+        popup.showPopover({ source: event.currentTarget });
+        fitPickerPopover(popup, event.currentTarget, 320, true);
+      }}><WritingIcon name={highlight ? 'highlight' : 'textColor'}/></button>
     <div popover="auto" ref={menu} className="writing-choices writing-draft-palette" id={id}
-      onBeforeToggle={event => {
-        if (event.newState !== 'open') return;
-        const popup = event.currentTarget;
-        const anchor = popup.previousElementSibling!.getBoundingClientRect();
-        popup.style.left = Math.max(8, Math.min(anchor.left, innerWidth - 248)) + 'px';
-        popup.style.top = anchor.bottom + 4 + 'px';
-        setHex('');
-      }}>
+      onBeforeToggle={event => { if (event.newState === 'open') setHex(''); }}>
       <button type="button" className="button" onClick={() => pick(highlight ? 'none' : 'auto')}>
         {highlight ? t.wordNoHighlight : t.wordAutomaticColor}
       </button>
@@ -92,7 +103,7 @@ function WordParagraphTools({ editor, format, t, saving, apply }: {
   const disabled = (command: EditorCommand) => saving || !!editor && !editor.can(command).ok;
 
   function indentField(field: 'left' | 'right' | 'firstLine', label: string) {
-    return <WritingCombo editor={editor} label={label}
+    return <WritingCombo editor={editor} label={label} custom={t.wordCustom}
       icon={field === 'left' ? 'leftIndent' : field === 'right' ? 'rightIndent' : 'firstIndent'} kind="number"
       disabled={disabled({ type: 'setIndent', [field]: 0 })}
       value={indent && !indent.mixed[field] ? String(indent[field] / 20) : ''}
@@ -115,7 +126,7 @@ function WordParagraphTools({ editor, format, t, saving, apply }: {
         disabled={disabled({ type: 'setLineSpacing', rule: 'multiple', value: 1 })}
         options={[['multiple', t.wordLineMultiple], ['exact', t.wordLineExact], ['atLeast', t.wordLineMinimum]]}
         apply={rule => apply({ type: 'setLineSpacing', rule, value: rule === 'multiple' ? 1.15 : 12 })}/>
-      <WritingCombo editor={editor} icon="lineSpacing" label={rule === 'multiple' ? t.wordLineSpacing : t.wordLineSpacingPoints}
+      <WritingCombo editor={editor} icon="lineSpacing" label={rule === 'multiple' ? t.wordLineSpacing : t.wordLineSpacingPoints} custom={t.wordCustom}
         kind="number" disabled={disabled({ type: 'setLineSpacing', rule, value: 1 })}
         value={spacing ? String(spacing.value) : ''} options={rule === 'multiple' ? ['1', '1.15', '1.5', '2', '2.5', '3'] : ['12', '18', '24', '30']}
         apply={value => /^\d+(?:[.,]\d+)?$/.test(value) && apply({
@@ -131,42 +142,11 @@ const paperSizes = new Map([
 ]);
 const margins = [720, defaultPageMargin, 1440, 1800];
 
-export function WordToolbarScroll({ children, className, label, t, stripClassName = 'writing-word-strip' }: {
-  children: ReactNode; className: string; label?: string; t: WritingCopy; stripClassName?: string;
+export function WordToolbarScroll({ children, className, label, stripClassName = 'writing-word-strip' }: {
+  children: ReactNode; className: string; label?: string; stripClassName?: string;
 }) {
-  const strip = useRef<HTMLDivElement>(null);
-  const [overflow, setOverflow] = useState(false);
-  useLayoutEffect(() => {
-    const row = strip.current!, bar = row.parentElement!;
-    // Exclude the arrows from the overflow check.
-    const measure = () => {
-      const style = getComputedStyle(bar);
-      setOverflow(row.scrollWidth > bar.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight));
-    };
-    const observer = new ResizeObserver(measure);
-    const observeControls = () => {
-      observer.disconnect();
-      observer.observe(bar);
-      for (const control of row.children) observer.observe(control);
-      measure();
-    };
-    const changes = new MutationObserver(observeControls);
-    changes.observe(row, { childList: true });
-    observeControls();
-    return () => { observer.disconnect(); changes.disconnect(); };
-  }, []);
-  function scroll(direction: number) {
-    const node = strip.current;
-    if (node) node.scrollBy({ left: direction * Math.max(44, node.clientWidth - 44) * (getComputedStyle(node).direction === 'rtl' ? -1 : 1) });
-  }
   return <div className={className} role={label ? 'toolbar' : undefined} aria-label={label}>
-    {overflow && <button className="button writing-icon-button" type="button" aria-label={t.wordPreviousTools} title={t.wordPreviousTools}
-      onMouseDown={event => event.preventDefault()} onClick={() => scroll(-1)}><WritingIcon name="back"/></button>}
-    <div className={stripClassName} ref={strip}>
-      {children}
-    </div>
-    {overflow && <button className="button writing-icon-button" type="button" aria-label={t.wordNextTools} title={t.wordNextTools}
-      onMouseDown={event => event.preventDefault()} onClick={() => scroll(1)}><WritingIcon name="forward"/></button>}
+    <div className={stripClassName}>{children}</div>
   </div>;
 }
 
@@ -222,12 +202,12 @@ export function WordFormatting({ editor = null, ready, t, apply, fontTools }: {
       <WritingIcon name={icon}/>
     </button>;
 
-  return <WordToolbarScroll label={t.wordFont + ' · ' + t.wordParagraphFormat} t={t} className="writing-word-tools">
+  return <WordToolbarScroll label={t.wordFont + ' · ' + t.wordParagraphFormat} className="writing-word-tools">
     <WritingCombo editor={editor} label={t.wordFont} value={format?.fontFamily ?? ''}
-      unavailable={t.wordFontUnavailable} disabled={!ready}
+      unavailable={t.wordFontUnavailable} custom={t.wordCustom} disabled={!ready}
       apply={value => apply({ type: 'wordField', slot: 'font.family', value })}/>
     <WritingCombo editor={editor} label={t.wordFontSize} value={fontSize}
-      disabled={!ready} kind="size"
+      disabled={!ready} kind="size" custom={t.wordCustom}
       apply={value => {
         const size = Number(value.replace(',', '.'));
         return /^\d+(?:[.,][05])?$/.test(value) && size >= 1 && size <= 1638 && apply({ type: 'wordField', slot: 'font.size', value });

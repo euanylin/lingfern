@@ -205,10 +205,13 @@ test('keyboard selection, library input, export dialog and RTL use the selected 
   await page.locator('[role=option][data-value=dark]').click();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
   await page.goto('/library/trees');
-  await expect(page.locator('#tree-source')).toBeEnabled();
-  await page.locator('#tree-source').focus();
+  const source = page.locator('#tree-source');
+  await expect(source).toBeEnabled();
   const colors = await readColors(page);
-  await expect(page.locator('#tree-source')).toHaveCSS('background-color', colors['button-surface']);
+  await expect(source).toHaveCSS('background-color', colors['button-surface']);
+  await page.keyboard.press('Tab');
+  await source.focus();
+  await expect(source).toHaveCSS('background-color', colors['button-hover']);
   await page.getByRole('button', { name: '导出', exact: true }).click();
   await expect(page.getByRole('dialog')).toBeVisible();
   await expect(page.getByRole('dialog')).toHaveCSS('background-color', colors.raised);

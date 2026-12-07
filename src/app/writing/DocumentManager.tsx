@@ -11,11 +11,11 @@ import { intersect, modifierOf, withModifier } from './selection';
 export type BatchAction = 'move' | 'trash' | 'purge' | 'export';
 export type BatchResult = { done: number; failed: number };
 
-function FolderField({ folders, label, initial = '', cancel }: {
-  folders: string[]; label: string; initial?: string; cancel: () => void;
+function FolderField({ folders, label, custom, initial = '', cancel }: {
+  folders: string[]; label: string; custom: string; initial?: string; cancel: () => void;
 }) {
   const [path, setPath] = useState(initial);
-  return <WritingCombo kind="folder" label={label} value={path} options={folders}
+  return <WritingCombo kind="folder" label={label} value={path} options={folders} custom={custom}
     apply={next => { setPath(next); return true; }} onCancel={cancel}/>;
 }
 
@@ -163,7 +163,7 @@ function DocumentManagerView({ t, locale, documents, selected, drafts, onSelect,
           const value = String(new FormData(event.currentTarget).get('folder') ?? '');
           void runBatch('move', value);
         }}>
-          <FolderField folders={folders} label={t.moveTo} cancel={() => setBatch('idle')}/>
+          <FolderField folders={folders} label={t.moveTo} custom={t.wordCustom} cancel={() => setBatch('idle')}/>
           <button type="submit" className="button primary" disabled={busy || blockedRows.length > 0}>{t.batchMove}</button>
         </form>
         : batch === 'confirm'
@@ -256,7 +256,7 @@ function DocumentManagerView({ t, locale, documents, selected, drafts, onSelect,
         setMoving(undefined);
         onMove(row, value);
       }}>
-        <FolderField folders={folders} label={t.moveTo} initial={row.folder} cancel={() => setMoving(undefined)}/>
+        <FolderField folders={folders} label={t.moveTo} custom={t.wordCustom} initial={row.folder} cancel={() => setMoving(undefined)}/>
         <button type="submit" className="button primary">{t.save}</button>
       </form>}
     </li>;

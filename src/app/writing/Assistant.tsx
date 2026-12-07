@@ -1,9 +1,10 @@
 import { liveQuery } from 'dexie';
-import { lazy, memo, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { lazy, memo, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { writeApiSettings } from '../../data/apiSettings';
 import { saveWritingEdits } from '../../data/writing';
+import { effectiveApiModel } from '../../shared/apiSettings';
 import type { WritingRevision } from '../../shared/writing';
-import { writingMessageLimit, writingConversationLimit, writingAnswerProposals, writingModelIdentity as modelId, type WritingModel, type WritingMessage, type WritingAttachment } from '../../shared/writingAi';
+import { writingMessageLimit, writingConversationLimit, writingAnswerProposals, type WritingModel, type WritingMessage, type WritingAttachment } from '../../shared/writingAi';
 import { contentOf } from './useWriting';
 import { addAttachments, attachmentLabel, type AttachmentFailure } from './attachments';
 import { dismissOnScroll, SettingsPicker } from '../SettingsPicker';
@@ -22,10 +23,9 @@ import { researchSkills, researchAllowsEdits, researchReferences, researchTitle,
 import type { Locale } from '../../shared/locale';
 import { providerFailureText, streamWriting } from '../api/provider';
 import type { WritingCopy } from './copy';
-import type { Range as Passage } from './offsets';
+import type { DocumentSelection } from './offsets';
 import './assistant.css';
 
-type Scope = 'none' | 'selection' | 'paragraph' | 'current' | 'multiple';
 type ConversationMessage = WritingMessage & { proposalCount?: number };
 type Proposal = { id: string; base?: WritingRevision; title: string; before: string; after: string; full: string };
 
@@ -33,24 +33,27 @@ const addModel = 'add-model';
 
 const AssistantReply = lazy(() => import('./AssistantReply').catch(() => ({ default: ({ text }: { text: string }) => text })));
 
-function Assistant({ profileId, removedSkills, locale, document, documents, selection, paragraph, blocked, t, onApplied, onClose, resizing, onReady }: {
-  profileId: string; removedSkills?: string[]; locale: Locale; document?: WritingRevision; documents: WritingRevision[]; selection?: Passage | null; paragraph?: Passage;
+function Assistant({ profileId, removedSkills, locale, document, selection, blocked, t, onApplied, onClose, resizing, onReady }: {
+  profileId: string; removedSkills?: string[]; locale: Locale; document?: WritingRevision; selection?: DocumentSelection | null;
   blocked: boolean; t: WritingCopy; onApplied: (rows: WritingRevision[]) => void;
   resizing: boolean; onClose: () => void; onReady: (ready: boolean) => void;
 }) {
   const api = useApiSettings(profileId, 'writing');
   const { credentials, models, available: availableModels } = api;
-  const restoring = useRef(Boolean(globalThis.document.getElementById('writing-refresh-chrome')));
   useLayoutEffect(() => { if (api.ready) onReady(true); }, [api.ready, onReady]);
   const activeModel = api.active?.item;
   const credential = api.active?.credential;
-  const effortChoice = api.value?.writingEffort?.level ?? '';
+  const selectedModel = api.active?.id ?? '';
   const effort = activeModel?.effort;
+  const savedEffort = api.value?.writingEffort?.modelId === selectedModel ? api.value.writingEffort.level : '';
+  const [effortUpdate, setEffortUpdate] = useState<{ modelId: string; level: string; saved?: boolean }>();
+  const effortChoice = effortUpdate?.modelId === selectedModel ? effortUpdate.level : savedEffort;
   const selectedEffort = effort?.levels.includes(effortChoice) ? effortChoice : '';
+  useLayoutEffect(() => {
+    if (effortUpdate && (effortUpdate.modelId !== selectedModel ||
+      (effortUpdate.saved && (effortUpdate.level === savedEffort || effortUpdate.level !== selectedEffort)))) setEffortUpdate(undefined);
+  }, [effortUpdate, selectedModel, savedEffort, selectedEffort]);
   const [modelError, setModelError] = useState('');
-  const [scopeChoice, setScope] = useState<Scope>();
-  const scope = scopeChoice ?? (document ? 'current' : 'none');
-  const [selected, setSelected] = useState<string[]>([]);
   const [prompt, setPrompt] = useState('');
   const [attachments, setAttachments] = useState<WritingAttachment[]>([]);
   const attachCurrent = useRef(attachments);
@@ -79,10 +82,14 @@ function Assistant({ profileId, removedSkills, locale, document, documents, sele
     });
     fileQueue.current = pending;
   };
-  const context = scope === 'none' ? [] : scope === 'multiple' ? documents.filter(row => selected.includes(row.id)) : document ? [document] : [];
-  const scopeLabel = scope === 'selection' && selection === null ? t.noSelection : scope === 'current' && document ? document.title
-    : scope === 'multiple' && context.length ? t.selectedCount.replace('{count}', String(context.length)) : t[scope];
-  const missingContext = (scope !== 'none' && !context.length) || (scope === 'selection' && !selection) || (scope === 'paragraph' && !paragraph);
+  const documentRange = selection && selection.source === document?.markdown ? selection : undefined;
+  const missingContext = selection !== undefined && !documentRange;
+  const selectionLabel = useMemo(() => {
+    if (!documentRange) return t.noSelection;
+    const { source, start, end } = documentRange;
+    const lines = source.slice(start, end).split(/\r\n|[\r\n]/).length;
+    return t.selectedLines.replace('{count}', String(lines));
+  }, [documentRange, t.noSelection, t.selectedLines]);
   const emptyLines = t.chatEmpty;
   const pickEmptyLine = () => emptyLines[Math.floor(Math.random() * emptyLines.length)] ?? emptyLines[0] ?? '';
   const [emptyLine, setEmptyLine] = useState(() => {
@@ -127,7 +134,7 @@ function Assistant({ profileId, removedSkills, locale, document, documents, sele
   const controller = useRef<AbortController>(null);
   const lastPrompt = history.at(-2)?.content;
   const lastBuiltInSkills = useRef<Pick<ReturnType<typeof skillsFor>, 'builtIn' | 'research'>>(undefined);
-  const contextMenu = useRef<HTMLDetailsElement>(null);
+  const lastDocument = useRef<{ id: string; markdown: string; range?: DocumentSelection }>(undefined);
   useLayoutEffect(() => {
     const box = composer.current;
     const panel = box?.closest('.writing-chat');
@@ -141,27 +148,6 @@ function Assistant({ profileId, removedSkills, locale, document, documents, sele
     observer.observe(panel);
     return () => observer.disconnect();
   }, [prompt, view]);
-  useEffect(() => {
-    const close = (event: PointerEvent) => {
-      const menu = contextMenu.current;
-      if (menu?.open && !menu.contains(event.target as Node)) menu.open = false;
-    };
-    const escape = (event: KeyboardEvent) => {
-      const menu = contextMenu.current;
-      if (event.key === 'Escape' && menu?.open) { event.preventDefault(); menu.open = false; menu.querySelector('summary')?.focus(); }
-    };
-    const context = contextMenu.current;
-    const stop = context && dismissOnScroll(context, () => { context.open = false; });
-    globalThis.document.addEventListener('pointerdown', close);
-    globalThis.document.addEventListener('keydown', escape);
-    return () => { stop?.(); globalThis.document.removeEventListener('pointerdown', close); globalThis.document.removeEventListener('keydown', escape); };
-  }, [view]);
-  const closeContext = () => {
-    const menu = contextMenu.current;
-    if (!menu?.open) return;
-    menu.open = false;
-    menu.querySelector('summary')?.focus();
-  };
   useEffect(() => {
     const sub = liveQuery(() => readExtensions(profileId)).subscribe({ next: items => {
       setExtensions(items);
@@ -189,15 +175,12 @@ function Assistant({ profileId, removedSkills, locale, document, documents, sele
     globalThis.document.addEventListener('keydown', escape);
     return () => { stop?.(); globalThis.document.removeEventListener('pointerdown', outside); globalThis.document.removeEventListener('keydown', escape); };
   }, [menu]);
-  // An unmappable selection must never expand to the whole document.
-  useLayoutEffect(() => {
-    setScope(value => selection !== undefined ? 'selection' : value === 'selection' ? 'current' : value);
-  }, [selection]);
   useLayoutEffect(() => {
     if (previousView.current === view) return;
     previousView.current = view;
-    if (view === 'chat') composer.current?.focus();
-    else viewSwitch.current?.focus();
+    const touch = globalThis.document.documentElement.hasAttribute('data-touch-input');
+    const target = view === 'chat' ? (touch ? menuButton : composer) : viewSwitch;
+    target.current?.focus({ preventScroll: true });
   }, [view]);
   useEffect(() => {
     if (view === 'chat' && pinThread.current && thread.current) thread.current.scrollTop = thread.current.scrollHeight;
@@ -225,12 +208,15 @@ function Assistant({ profileId, removedSkills, locale, document, documents, sele
     const { provider, model } = activeModel;
     if (!credential) return;
     const key = credential.key;
-    const documentRange = scope === 'selection' ? selection : scope === 'paragraph' ? paragraph : undefined;
-    if (missingContext) { setError(t.stale); return; }
-    const scopes = new Map(context.map(row => [row.id, { row, range: row.id === document?.id ? documentRange : undefined }]));
-    const docs = [...scopes.values()].map(({ row, range }) => ({
-      id: row.id, title: row.title, markdown: range ? row.markdown.slice(range.start, range.end) : row.markdown,
-    }));
+    const previousDocument = lastDocument.current;
+    if (redo ? previousDocument?.id !== document?.id || previousDocument?.markdown !== document?.markdown : missingContext) {
+      setError(t.stale);
+      return;
+    }
+    const range = redo ? previousDocument?.range : documentRange;
+    const docs = document ? [{ id: document.id, title: document.title,
+      markdown: range ? document.markdown.slice(range.start, range.end) : document.markdown,
+    }] : [];
     const skills = skillsFor(instruction);
     if (redo && lastBuiltInSkills.current) {
       skills.builtIn = lastBuiltInSkills.current.builtIn.filter(installed);
@@ -247,7 +233,7 @@ function Assistant({ profileId, removedSkills, locale, document, documents, sele
     ];
     const message: WritingMessage = { role: 'user', content: JSON.stringify({
       instruction, documents: docs, ...(!redo && mcpResult && { externalToolResult: mcpResult }),
-      ...((research || skills.builtIn.length) && { documentScope: scope }),
+      documentScope: range ? 'selection' : document ? 'current' : 'none',
       ...(research && { researchWorkspace }),
       requestedSkills,
     }) };
@@ -275,13 +261,12 @@ function Assistant({ profileId, removedSkills, locale, document, documents, sele
         const used = new Set<string>();
         const next = parsed.data.map(item => {
           if (item.id === 'new') {
-            if (research || skills.builtIn.length && documentRange) throw new Error('SCOPE');
+            if (research || skills.builtIn.length && range) throw new Error('SCOPE');
             return { id: crypto.randomUUID(), title: item.title ?? t.untitled, before: '', after: item.replacement, full: item.replacement };
           }
-          const source = scopes.get(item.id);
-          if (!source || used.has(item.id)) throw new Error('SCOPE');
+          if (!document || document.id !== item.id || used.has(item.id)) throw new Error('SCOPE');
           used.add(item.id);
-          const { row, range } = source;
+          const row = document;
           const before = range ? row.markdown.slice(range.start, range.end) : row.markdown;
           const full = range ? row.markdown.slice(0, range.start) + item.replacement + row.markdown.slice(range.end) : item.replacement;
           return { id: row.id, base: row, title: row.title, before, after: item.replacement, full };
@@ -290,6 +275,7 @@ function Assistant({ profileId, removedSkills, locale, document, documents, sele
         proposalCount = next.length;
       }
       lastBuiltInSkills.current = { builtIn: skills.builtIn, research: skills.research };
+      lastDocument.current = document ? { id: document.id, markdown: document.markdown, range } : undefined;
       setHistory([...previous.slice(-10), { role: 'user', content: instruction }, { role: 'assistant', content: answer, proposalCount }]);
       setStream('');
       if (!redo) setAttachments([]);
@@ -307,14 +293,24 @@ function Assistant({ profileId, removedSkills, locale, document, documents, sele
     if (blocked || applying) return;
     setApplying(true); setError('');
     try {
-      const saved = await saveWritingEdits(profileId, changes.map(change => ({
-        id: change.id, expected: change.base?.revision,
-        content: { ...(change.base ? contentOf(change.base) : { folder: '', deleted: false, title: change.title }), markdown: change.full },
-      })));
+      const edits = await Promise.all(changes.map(async ({ base, id, title, full }) => {
+        const content = { ...(base ? contentOf(base) : { folder: '', deleted: false, title }), markdown: full };
+        if (base?.docx) {
+          const [{ exportWord }, { encodeWordSource }] = await Promise.all([import('./formats'), import('./wordRoundTrip')]);
+          const word = await exportWord({ ...base, markdown: full });
+          const docx = encodeWordSource(new Uint8Array(await word.arrayBuffer()));
+          if (docx !== base.docx) return { id, expected: base.revision, content: { ...content, docx, originalDocx: base.originalDocx ?? base.docx } };
+        }
+        return { id, expected: base?.revision, content };
+      }));
+      const saved = await saveWritingEdits(profileId, edits);
       setUndone(changes.map((proposal, index) => ({ proposal, saved: saved[index] })));
       setProposals(prior => prior.filter(item => !changes.includes(item)));
       onApplied(saved);
-    } catch { setError(t.stale); }
+    } catch (error) {
+      setError(error instanceof Error && error.name === 'WordEditUnsupported' ? t.wordEditUnsupported
+        : error instanceof Error && error.message === 'WRITING_CONFLICT' ? t.stale : t.saveError);
+    }
     finally { setApplying(false); }
   }
 
@@ -326,7 +322,7 @@ function Assistant({ profileId, removedSkills, locale, document, documents, sele
         id: saved.id, expected: saved.revision, content: proposal.base ? contentOf(proposal.base) : { ...contentOf(saved), deleted: true },
       })));
       setUndone([]); onApplied(restored);
-    } catch { setError(t.stale); }
+    } catch (error) { setError(error instanceof Error && error.message === 'WRITING_CONFLICT' ? t.stale : t.saveError); }
     finally { setApplying(false); }
   }
 
@@ -364,7 +360,7 @@ function Assistant({ profileId, removedSkills, locale, document, documents, sele
 
   function chooseModel(value: string) {
     if (value === addModel) { openModels(); return; }
-    if (availableModels.some(({ item }) => modelId(item) === value)) {
+    if (value !== selectedModel && availableModels.some(({ id }) => id === value)) {
       void persistModel(value).catch(() => setError(t.error));
     }
   }
@@ -373,7 +369,33 @@ function Assistant({ profileId, removedSkills, locale, document, documents, sele
     await persistModel(id, next);
   }
 
-  const selectedModel = api.active?.id ?? '';
+  function changeEffort(level: string) {
+    if (!selectedModel || switching || running || level === selectedEffort) return;
+    const update = { modelId: selectedModel, level };
+    setEffortUpdate(update);
+    void writeApiSettings(profileId, prior => effectiveApiModel(prior, 'writing') !== selectedModel ? prior : {
+      ...prior, writingEffort: level ? update : undefined,
+    }).then(result => {
+      const saved = (result.writingEffort?.level ?? '') === level;
+      setEffortUpdate(current => current === update ? (saved ? { ...update, saved } : undefined) : current);
+    }).catch(() => {
+      setEffortUpdate(current => current === update ? undefined : current);
+      setError(t.error);
+    });
+  }
+
+  const modelOptions = availableModels.map(({ item, id, credential }) => ({
+    value: id, keepOpen: Boolean(item.effort),
+    label: availableModels.some(other => other.id !== id && other.item.model === item.model)
+      ? item.model + ' · ' + credentialName(credential) : item.model,
+  }));
+  const modelLabel = modelOptions.find(option => option.value === selectedModel)?.label;
+  const savedEffortLabel = effort?.levels.includes(savedEffort) ? savedEffort : '';
+  const effortLevels = [...new Set(effort?.levels)];
+  const defaultIndex = effortLevels.indexOf(effort?.defaultLevel ?? '');
+  if (defaultIndex < 0) effortLevels.unshift('');
+  const effortIndex = selectedEffort ? effortLevels.indexOf(selectedEffort) : Math.max(0, defaultIndex);
+  const effortLabel = selectedEffort || (effort?.defaultLevel ? t.effortDefault + ' · ' + effort.defaultLevel : t.effortDefault);
   const canRegenerate = selectedModel && !switching && !running && !proposals.length && lastPrompt;
   const sendDisabled = switching || !prompt.trim() || blocked || readingFiles || missingContext || Boolean(proposals.length);
   const send = () => {
@@ -384,6 +406,7 @@ function Assistant({ profileId, removedSkills, locale, document, documents, sele
 
   function clearConversation() {
     lastBuiltInSkills.current = undefined;
+    lastDocument.current = undefined;
     setActive([]); setMcpResult('');
     setHistory([]); setStream(''); setProposals([]); setUndone([]); setError('');
     setEmptyLine(pickEmptyLine());
@@ -443,55 +466,11 @@ function Assistant({ profileId, removedSkills, locale, document, documents, sele
       {extensionItems.some(item => item.enabled && item.kind === 'skill') &&
         <button type="button" className="button writing-extension-auto" aria-pressed={auto} onClick={() => setAuto(!auto)}>{t.auto}</button>}
     </div>
-    <div className="writing-chat-tools" hidden={view !== 'chat'}>
-      <details className="writing-chat-context" ref={contextMenu} onBlur={event => {
-        if (!globalThis.document.documentElement.hasAttribute('data-pointer-input') && event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) event.currentTarget.open = false;
-      }}>
-        <summary aria-label={`${t.context}: ${scopeLabel}`} title={t.context}>
-          <WritingIcon name="document"/>
-          <span className="writing-context-label">{t.context}</span>
-          <span className="writing-context-scope" data-title-id={scope === 'current' ? document?.id : undefined} dir="auto">{scopeLabel}</span>
-          <span className="writing-context-caret" aria-hidden="true"/>
-        </summary>
-        <div className="writing-context-menu">
-          <fieldset>
-            <legend className="sr-only">{t.context}</legend>
-            {(['none', 'selection', 'paragraph', 'current', 'multiple'] as const).map(choice => {
-              const reason = choice === 'selection' && !selection ? t.noSelection
-                : choice === 'paragraph' && !paragraph ? t.noParagraph
-                : (choice === 'current' && !document) || (choice === 'multiple' && !documents.length) ? t.empty : undefined;
-              return <label key={choice} className="writing-context-option" data-disabled={reason ? 'true' : undefined}>
-                <input type="radio" name="writing-scope" value={choice} checked={scope === choice} disabled={running || Boolean(reason)}
-                  onChange={() => { setScope(choice); closeContext(); }} onClick={() => { if (scope === choice) closeContext(); }}/>
-                <span>{t[choice]}</span>{reason && <small>{reason}</small>}
-              </label>;
-            })}
-          </fieldset>
-        </div>
-      </details>
-      {effort && <div className="writing-effort">
-        <SettingsPicker variant="field" label={t.effort} value={selectedEffort} disabled={switching || running}
-          options={[{ value: '', label: effort.defaultLevel ? t.effortDefault + ' · ' + effort.defaultLevel : t.effortDefault },
-            ...effort.levels.map(level => ({ value: level, label: level }))]} onChange={level => {
-              const modelId = api.active?.id;
-              void writeApiSettings(profileId, prior => ({
-                ...prior, writingEffort: level && modelId ? { modelId, level } : undefined,
-              })).catch(() => setError(t.error));
-            }}/>
-      </div>}
-      {scope === 'multiple' && <div className="writing-context" role="group" aria-label={t.multiple}>
-        {documents.map(row => <label key={row.id}>
-          <input type="checkbox" disabled={running} checked={selected.includes(row.id)}
-            onChange={event => setSelected(event.target.checked ? [...selected, row.id] : selected.filter(id => id !== row.id))}/>
-          <bdi>{row.title}</bdi>
-        </label>)}
-      </div>}
-    </div>
     <div className="writing-chat-thread" ref={thread} hidden={view !== 'chat'} role="log" aria-label={t.assistant}
       data-empty={empty || undefined}
       onScroll={event => { const viewport = event.currentTarget; pinThread.current = viewport.scrollHeight - viewport.scrollTop - viewport.clientHeight < 48; }}>
       {empty && <div className="writing-chat-empty">
-        <AssistantMark animated={!restoring.current}/>
+        <AssistantMark animated/>
         <EmptyQuote text={emptyLine} resizing={resizing}/>
       </div>}
       {history.map((item, index) => <div className="writing-chat-message" key={index} data-role={item.role} dir="auto">
@@ -509,7 +488,7 @@ function Assistant({ profileId, removedSkills, locale, document, documents, sele
       {(proposals.length > 1 || undone.length > 0 || canRegenerate) && <div className="writing-actions writing-chat-replies">
         {proposals.length > 1 && <button className="primary" disabled={blocked || applying} onClick={() => void accept(proposals)}>{t.acceptAll}</button>}
         {undone.length > 0 && <button className="button" disabled={blocked || applying} onClick={() => void undoAccepted()}>{t.undo}</button>}
-        {canRegenerate && <button type="button" className="button" disabled={blocked || readingFiles || missingContext} onClick={() => void generate(lastPrompt, true)}>{t.regenerate}</button>}
+        {canRegenerate && <button type="button" className="button" disabled={blocked || readingFiles} onClick={() => void generate(lastPrompt, true)}>{t.regenerate}</button>}
       </div>}
     </div>
     <form autoComplete="off" className="writing-chat-compose" hidden={view !== 'chat'} onSubmit={event => { event.preventDefault(); send(); }}
@@ -521,6 +500,10 @@ function Assistant({ profileId, removedSkills, locale, document, documents, sele
         event.stopPropagation();
         addFiles(files);
       }}>
+      {selection !== undefined && <div className="writing-selection" role="status">
+        <WritingIcon name="document"/>
+        <span>{selectionLabel}</span>
+      </div>}
       {mcpResult && <button className="button" type="button" onClick={() => setMcpResult('')}>{t.remove} · {t.mcp}</button>}
       {attachments.length > 0 && <ul className="writing-attachments" aria-label={t.attachFiles}>
         {attachments.map((attachment, index) => <li key={attachment.name + index} className="writing-attachment-chip">
@@ -535,15 +518,22 @@ function Assistant({ profileId, removedSkills, locale, document, documents, sele
         modelPicker={!availableModels.length ? <button type="button" className="button writing-add-model" aria-label={t.addModel} title={t.addModel} onClick={openModels}>
           <WritingIcon name="sliders"/><span>{t.addModel}</span>
         </button>
-            : <SettingsPicker variant="field" label={t.chooseModel} disabled={switching || running || !!proposals.length}
-              value={selectedModel} display={selectedModel ? undefined : t.chooseModel}
-              options={[
-                ...availableModels.map(({ item, credential }) => ({
-                  value: modelId(item),
-                  label: availableModels.some(other => other.item !== item && other.item.model === item.model)
-                    ? item.model + ' · ' + credentialName(credential) : item.model,
-                })),
-                { value: addModel, label: t.addModel }]}
+            : <SettingsPicker variant="field" label={t.chooseModel} disabled={running || !!proposals.length} pending={switching}
+              value={selectedModel} display={modelLabel && savedEffortLabel ? modelLabel + ' · ' + savedEffortLabel : modelLabel ?? t.chooseModel}
+              options={[...modelOptions, { value: addModel, label: t.addModel }]}
+              footer={modelOptions.some(option => option.keepOpen) ? (effort ? <div className="writing-model-effort" role="group" aria-label={t.effort}>
+                <div className="writing-effort-heading"><span>{t.effort}</span><bdi>{effortLabel}</bdi></div>
+                <div className="writing-effort-slider" style={{ '--effort-progress': `${effortIndex / Math.max(1, effortLevels.length - 1) * 100}%` } as CSSProperties}>
+                  <div className="writing-effort-track" aria-hidden="true">{effortLevels.map(level => <span key={level}/>)}</div>
+                  <input type="range" min={0} max={effortLevels.length - 1} step={1} value={effortIndex} tabIndex={0}
+                    aria-label={t.effort} aria-valuetext={effortLabel} disabled={switching}
+                    onPointerDown={event => event.currentTarget.focus({ preventScroll: true })}
+                    onChange={event => changeEffort(effortLevels[event.currentTarget.valueAsNumber])}/>
+                </div>
+                <button className="button writing-icon-button" type="button" aria-label={`${t.restore} · ${t.effortDefault}`}
+                  title={`${t.restore} · ${t.effortDefault}`} aria-disabled={!selectedEffort || switching} tabIndex={0}
+                  onMouseDown={event => event.preventDefault()} onClick={() => changeEffort('')}><WritingIcon name="restore"/></button>
+              </div> : null) : undefined}
               onChange={chooseModel}/>}
         submitButton={running ? <button type="button" className="primary writing-icon-button" aria-label={t.stop} title={t.stop} onClick={() => controller.current?.abort()}><WritingIcon name="stop"/></button>
           : <button className="primary writing-icon-button" aria-label={t.send} title={t.send} disabled={sendDisabled}><WritingIcon name="send"/></button>}/>

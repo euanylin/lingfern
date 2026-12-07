@@ -1,6 +1,6 @@
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { Editor } from '@docx-editor.dev/core';
-import { dismissOnScroll, pickerMenuPosition } from '../SettingsPicker';
+import { dismissOnScroll, fitPickerPopover } from '../SettingsPicker';
 import { WritingIcon } from './WritingIcon';
 
 type Choice = { value: string; label: string; detail?: string; aliases?: string[] };
@@ -60,15 +60,17 @@ function sizeChoices(): Choice[] {
   return [...named, ...points.map(pt => ({ label: String(pt), value: String(pt) }))];
 }
 
-export function WritingCombo({ editor = null, label, value, options = [], apply, icon, kind = 'font', disabled, unavailable, onCancel }: {
+export function WritingCombo({ editor = null, label, value, options = [], apply, icon, kind = 'font', disabled, unavailable, custom, onCancel }: {
   icon?: 'leftIndent' | 'rightIndent' | 'firstIndent' | 'lineSpacing';
-  unavailable?: string; editor?: Editor | null; label: string; value: string; options?: readonly string[];
+  unavailable?: string; custom?: string; editor?: Editor | null; label: string; value: string; options?: readonly string[];
   apply: (value: string) => boolean; kind?: 'font' | 'size' | 'number' | 'folder'; disabled?: boolean; onCancel?: () => void;
 }) {
   const folder = kind === 'folder';
-  const browseOnly = kind === 'font' || kind === 'size';
+  const typography = kind === 'font' || kind === 'size';
+  const hasChoices = !folder || options.length > 0;
   const id = useId();
   const input = useRef<HTMLInputElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
   const list = useRef<HTMLDivElement>(null);
   const selection = useRef<ReturnType<Editor['retainSelection']>>(null);
   const [open, setOpen] = useState(false);
@@ -79,7 +81,7 @@ export function WritingCombo({ editor = null, label, value, options = [], apply,
   const detected = useMemo(() => fonts?.length === 0 ? availableCommonFonts() : [], [fonts]);
   const pending = useRef(false);
   function show() {
-    setOpen(!folder || options.length > 0);
+    setOpen(hasChoices);
     if (kind !== 'font' || open || pending.current) return;
     // Request font access only on user input.
     pending.current = true;
@@ -114,17 +116,7 @@ export function WritingCombo({ editor = null, label, value, options = [], apply,
     if (!field || !popup || !visible) return;
     popup.showPopover();
     const visual = window.visualViewport;
-    const position = () => {
-      const anchor = field.getBoundingClientRect();
-      const viewport = { left: visual?.offsetLeft ?? 0, top: visual?.offsetTop ?? 0,
-        width: visual?.width ?? innerWidth, height: visual?.height ?? innerHeight };
-      const space = Math.max(anchor.top - viewport.top, viewport.top + viewport.height - anchor.bottom);
-      popup.style.maxHeight = Math.max(40, Math.min(320, space - 12)) + 'px';
-      popup.style.maxWidth = viewport.width - 16 + 'px';
-      const pos = pickerMenuPosition(anchor, popup.getBoundingClientRect(), viewport, getComputedStyle(field).direction === 'rtl' ? 'right' : 'left');
-      popup.style.left = pos.left + 'px';
-      popup.style.top = pos.top + 'px';
-    };
+    const position = () => fitPickerPopover(popup, field, 320, !folder);
     const observer = new ResizeObserver(position);
     observer.observe(popup);
     observer.observe(field);
@@ -137,7 +129,7 @@ export function WritingCombo({ editor = null, label, value, options = [], apply,
       if (!field.parentElement?.contains(event.target as Node)) dismiss();
     };
     const escape = (event: KeyboardEvent) => {
-      if (!folder && event.key === 'Escape' && document.activeElement !== field) {
+      if (event.key === 'Escape' && document.activeElement !== field) {
         event.preventDefault();
         event.stopPropagation();
         dismiss();
@@ -146,12 +138,14 @@ export function WritingCombo({ editor = null, label, value, options = [], apply,
     document.addEventListener('pointerdown', outside);
     document.addEventListener('keydown', escape, true);
     const stop = dismissOnScroll(popup, dismiss);
+    window.addEventListener('resize', position);
     visual?.addEventListener('resize', position);
     return () => {
       observer.disconnect();
       document.removeEventListener('pointerdown', outside);
       document.removeEventListener('keydown', escape, true);
       stop();
+      window.removeEventListener('resize', position);
       visual?.removeEventListener('resize', position);
       popup.hidePopover();
     };
@@ -161,29 +155,39 @@ export function WritingCombo({ editor = null, label, value, options = [], apply,
   useLayoutEffect(() => {
     if (!open || !list.current) return;
     const index = active >= 0 ? active : draft ? 0 : selected;
-    const option = list.current.querySelector<HTMLElement>('[data-index="' + index + '"]');
-    if (option) option.scrollIntoView({ block: draft || active >= 0 ? 'nearest' : 'center' });
-    else list.current.querySelector('.setting-menu-scroll')?.scrollTo(0, 0);
+    const scroller = list.current.querySelector<HTMLElement>('.setting-menu-scroll');
+    if (!scroller) return;
+    const option = scroller.querySelector<HTMLElement>('[data-index="' + index + '"]');
+    if (!option) scroller.scrollTop = 0;
+    else if (!draft && active < 0) scroller.scrollTop = option.offsetTop + (option.offsetHeight - scroller.clientHeight) / 2;
+    else if (option.offsetTop < scroller.scrollTop) scroller.scrollTop = option.offsetTop;
+    else if (option.offsetTop + option.offsetHeight > scroller.scrollTop + scroller.clientHeight)
+      scroller.scrollTop = option.offsetTop + option.offsetHeight - scroller.clientHeight;
   }, [open, active, draft, selected]);
 
   function commit(next: string) {
-    if (!apply(next)) { setInvalid(true); return; }
     const typing = document.activeElement === input.current;
+    const keepToolbarFocus = editor && document.documentElement.hasAttribute('data-touch-input');
+    // An unfocused Word surface can claim DOM focus when it repaints the selection.
+    if (keepToolbarFocus && !typing) trigger.current?.focus({ preventScroll: true });
+    if (!apply(next)) { setInvalid(true); return; }
     setDraft(undefined);
     setOpen(false);
     if (typing) {
-      input.current?.blur();
-      editor?.focus();
+      if (keepToolbarFocus) trigger.current?.focus({ preventScroll: true });
+      else { input.current?.blur(); editor?.focus(); }
     }
   }
 
   return <div className={folder ? 'writing-folder-field' : 'writing-word-setting'} title={icon ? label : undefined}>
     {icon && <WritingIcon name={icon}/>}
     <div className="writing-combo">
-      <input ref={input} autoComplete="off" spellCheck={false} role="combobox" aria-label={label}
+      <input ref={input} autoComplete="off" autoCorrect="off"
+        autoCapitalize="none" spellCheck={false} role="combobox" aria-label={label}
         aria-controls={id} aria-expanded={visible} aria-autocomplete="list"
         aria-activedescendant={open && items[active] ? id + '-' + active : undefined}
-        name={folder ? 'folder' : undefined} autoFocus={folder} dir={folder ? 'auto' : undefined} maxLength={folder ? 200 : undefined}
+        name={folder ? 'folder' : undefined} autoFocus={folder && !matchMedia('(pointer: coarse)').matches}
+        dir={folder ? 'auto' : undefined} maxLength={folder ? 200 : undefined}
         className={folder ? undefined : kind === 'font' ? 'writing-word-font' : 'writing-word-number'} data-kind={kind}
         value={draft ?? (kind === 'size' ? current?.label : undefined) ?? value}
         inputMode={kind === 'number' ? 'decimal' : 'text'} placeholder={editor || kind === 'number' ? '—' : label.replace(/\s*[(（].*$/, '')}
@@ -191,9 +195,9 @@ export function WritingCombo({ editor = null, label, value, options = [], apply,
         onFocus={event => {
           setInvalid(false);
           selection.current = editor?.retainSelection() ?? null;
-          if (!browseOnly || !document.documentElement.hasAttribute('data-touch-input')) event.currentTarget.select();
+          if (!typography || !document.documentElement.hasAttribute('data-touch-input')) event.currentTarget.select();
         }}
-        onContextMenu={browseOnly ? event => {
+        onContextMenu={typography ? event => {
           event.preventDefault();
           const field = event.currentTarget, caret = field.selectionEnd;
           field.setSelectionRange(caret, caret);
@@ -236,17 +240,20 @@ export function WritingCombo({ editor = null, label, value, options = [], apply,
           const from = active >= 0 ? active : draft ? -1 : selected;
           setActive(!items.length ? -1 : key === 'ArrowDown' ? (from + 1) % items.length : from <= 0 ? items.length - 1 : from - 1);
         }}/>
-      {(!folder || options.length > 0) && <button type="button" tabIndex={-1} disabled={disabled} aria-label={label} aria-haspopup="listbox" aria-expanded={visible}
+      {hasChoices && <button ref={trigger} type="button" tabIndex={-1} disabled={disabled} aria-label={label} aria-haspopup="listbox" aria-expanded={visible}
+        className="writing-combo-trigger" aria-controls={id}
         onMouseDown={event => event.preventDefault()} onClick={() => {
-          if (!browseOnly) {
+          if (!typography && !matchMedia('(pointer: coarse)').matches) {
             input.current?.focus({ preventScroll: true });
             input.current?.select();
           }
           setDraft(undefined); setInvalid(false); setActive(-1); if (open) setOpen(false); else show();
         }}><WritingIcon name="chevron"/></button>}
-      {visible && <div className={'setting-menu writing-choices writing-choices-' + kind} id={id} popover="manual" ref={list}
-        role="listbox" aria-label={label} aria-busy={fallback && !fonts || undefined} onMouseDown={event => event.preventDefault()}>
-        <div className="setting-menu-scroll">
+      {visible && <div className={'setting-menu writing-choices writing-choices-' + kind} popover="manual" ref={list}
+        onMouseDown={event => event.preventDefault()}>
+        {custom && <button type="button" className="button writing-choices-custom"
+          onClick={() => input.current?.focus({ preventScroll: true })}>{custom}</button>}
+        <div className="setting-menu-scroll" id={id} role="listbox" aria-label={label} aria-busy={fallback && !fonts || undefined}>
         {fallback && !fonts && <div className="writing-font-notice" role="status">…</div>}
         {fallback && fonts && <div className="writing-font-notice" role="status">{unavailable}</div>}
         {kind === 'size' && invalid && <div className="writing-font-notice" role="alert">1–1638 pt · 0.5 pt</div>}

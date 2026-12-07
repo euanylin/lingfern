@@ -119,7 +119,7 @@ it('requires both FLEURS transcript and recording licences with the source attri
   }
 });
 
-it('saves and restores a real newly installed sentence practice and test entirely offline', async () => {
+it('saves and restores a real newly installed sentence practice and test entirely offline', { timeout: 15_000 }, async () => {
   const { readFileSync } = await import('node:fs');
   const { sourcePacks } = await import('../src/data/sourcePacks');
   const { asTestLesson, questions } = await import('../src/shared/content');

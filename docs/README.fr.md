@@ -8,6 +8,8 @@
 
 Lingfern associe des exercices de lecture et de compréhension orale en anglais à des outils de référence sur le vocabulaire, l’usage, la prononciation et la syntaxe. Les exercices sont générés sur votre appareil à partir de textes et d’enregistrements, pour les personnes de 16 ans et plus qui visent des objectifs de A1 à C2. Une fois les ressources nécessaires installées, vous pouvez étudier hors ligne sans compte.
 
+L’espace de rédaction permet d’enregistrer des brouillons localement, de modifier les documents Word en mode page et de demander des commentaires ou des suggestions à un assistant IA facultatif.
+
 <a id="readme-languages"></a>
 
 <details>

@@ -76,11 +76,15 @@ export async function applyWritingSync(profileId: string) {
     if (current && current.title === version.title && current.folder === version.folder
       && current.markdown === version.markdown && current.deleted === version.deleted && current.docx === version.docx && current.originalDocx === version.originalDocx) {
       await db.transaction('rw', docs, bases, async () => {
-        if ((await docs.get(keys[index]))?.revision === current.revision)
+        const previous = prior[index];
+        const base = await bases.get(keys[index]);
+        if (base?.local === previous?.local && JSON.stringify(base?.parents) === JSON.stringify(previous?.parents)
+          && (await docs.get(keys[index]))?.revision === current.revision)
           await bases.put({ profileId, id: version.id, local: current.revision, parents: [version.revision] });
       });
       continue;
     }
+    if (current && prior[index]?.local !== current.revision) { conflicts++; continue; }
     try {
       await adoptWriting(profileId, version, current?.revision, true);
       applied++;

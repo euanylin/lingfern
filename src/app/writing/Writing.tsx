@@ -10,7 +10,7 @@ import { downloadTextFile } from '../downloadTextFile';
 import { copy } from '../i18n';
 import { SingleLineField } from '../SingleLineField';
 import { closeModal, cycleModalFocus } from '../modal';
-import type { Range as Passage } from './offsets';
+import type { DocumentSelection } from './offsets';
 import { DocumentManager, type BatchAction, type BatchResult } from './DocumentManager';
 import type { FirstFormat } from './WordFormatting';
 import type { PageHandle } from './WordWorkspace';
@@ -33,7 +33,7 @@ const minEditorWidth = 220;
 const splitRailLimits = { left: { fallback: 180 }, right: { min: 240, fallback: 260 } };
 const railLimits = { left: { min: 180, max: 380, fallback: 240 }, right: { min: 260, max: 520, fallback: 360 } };
 const clampWidth = (value: number, { min, max }: { min: number; max: number }) => Math.min(max, Math.max(min, Math.round(value)));
-const samePassage = (a?: Passage | null, b?: Passage | null) => a === b || (!!a && !!b && a.start === b.start && a.end === b.end);
+const sameSelection = (a?: DocumentSelection | null, b?: DocumentSelection | null) => a === b || Boolean(a && b && a.start === b.start && a.end === b.end && a.source === b.source);
 
 export function Writing({ locale, profileId, ready, profileError, onToday, confirmLeave }: {
   locale: Locale; profileId: string; ready: boolean; profileError: ReactNode;
@@ -41,13 +41,14 @@ export function Writing({ locale, profileId, ready, profileError, onToday, confi
 }) {
   const t = messages('writing')[locale];
   const data = useWriting(profileId, ready);
+  const workspace = useRef<HTMLElement>(null);
   const fileTrigger = useRef<HTMLButtonElement>(null);
   const pages = useRef<PageHandle>(null);
   const [firstFormat, setFirstFormat] = useState<FirstFormat & { id: string }>();
   const [fallback, setFallback] = useState<string>();
   const [session, setSession] = useState(0);
-  const [pageState, setPageState] = useState<'saved' | 'saving' | 'error'>('saved');
-  const pageDirty = pageState !== 'saved';
+  const [pageDraft, setPageDraft] = useState<{ state: 'saving' | 'error'; row: WritingRevision }>();
+  const pageDirty = Boolean(pageDraft);
   useImperativeHandle(confirmLeave, () => () => {
     return !pageDirty && !Object.keys(data.edits).length || window.confirm(t.wordDiscard);
   });
@@ -60,8 +61,7 @@ export function Writing({ locale, profileId, ready, profileError, onToday, confi
   const [mobile, setMobile] = useState(false);
   const [viewportWidth, setViewportWidth] = useState(1440);
   const [error, setError] = useState('');
-  const [selection, setSelection] = useState<Passage | null>();
-  const [paragraph, setParagraph] = useState<Passage>();
+  const [selection, setSelection] = useState<{ id: string; range: DocumentSelection | null }>();
   const editor = useRef<EditorHandle>(null);
   const [history, setHistory] = useState<WritingRevision[]>([]);
   const historyId = useRef<string>(undefined);
@@ -84,10 +84,18 @@ export function Writing({ locale, profileId, ready, profileError, onToday, confi
   const loading = rows === undefined && !data.loadError;
   const docs = useMemo(() => rows?.filter(row => !row.deleted) ?? [], [rows]);
   const preferred = selected ?? data.view?.selected;
-  const saved = docs.find(item => item.id === preferred) ?? docs[0];
+  // Keep the Word editor mounted for recovery when the source disappears.
+  const saved = pageDraft ? docs.find(item => item.id === pageDraft.row.id) ?? pageDraft.row
+    : docs.find(item => item.id === preferred) ?? docs[0];
   const id = saved?.id;
+  const titleInput = useRef<HTMLTextAreaElement>(null);
+  const titleAtFocus = useRef('');
   const draft = id ? data.edits[id] : undefined;
   const row = useMemo(() => saved && { ...saved, ...draft?.content, deleted: saved.deleted }, [saved, draft]);
+  useLayoutEffect(() => {
+    const input = titleInput.current;
+    if (input && document.activeElement !== input && row) input.value = row.title;
+  }, [id, row?.title]);
   const usesWord = row && fallback !== row.id && (row.docx || firstFormat?.id === row.id);
   const activeId = useRef(id);
   activeId.current = id;
@@ -106,7 +114,7 @@ export function Writing({ locale, profileId, ready, profileError, onToday, confi
   const [Assistant, setAssistant] = useState<typeof import('./Assistant').default>();
   const [assistantReady, setAssistantReady] = useState(false);
   const [assistantError, setAssistantError] = useState(false);
-  const focusAssistant = useRef(false);
+  const focusAssistant = useRef<Element | null>(null);
   useEffect(() => {
     if (open.documents) setDocumentsOpened(true);
   }, [open.documents]);
@@ -120,10 +128,11 @@ export function Writing({ locale, profileId, ready, profileError, onToday, confi
     return () => { live = false; };
   }, [open.assistant, Assistant]);
   useLayoutEffect(() => {
-    if (!open.assistant) { focusAssistant.current = false; return; }
-    if (!focusAssistant.current || (!Assistant && !assistantError)) return;
-    focusAssistant.current = false;
-    if (document.activeElement === document.body || document.activeElement === aiDialog.current) {
+    if (!open.assistant) { focusAssistant.current = null; return; }
+    const previousFocus = focusAssistant.current;
+    if (!previousFocus || (!Assistant && !assistantError)) return;
+    focusAssistant.current = null;
+    if (document.activeElement === previousFocus || document.activeElement === document.body) {
       aiDialog.current?.querySelector<HTMLButtonElement>('.writing-dismiss')?.focus();
     }
   }, [open.assistant, Assistant, assistantError]);
@@ -156,6 +165,35 @@ export function Writing({ locale, profileId, ready, profileError, onToday, confi
     }
   }, [profileError, data.loadError, draft, pageDirty, panelsReady, loading, row, stats]);
   useEffect(() => () => { document.getElementById('writing-refresh-chrome')?.remove(); }, []);
+
+  useLayoutEffect(() => {
+    const shell = workspace.current?.closest<HTMLElement>('main.writing-workspace');
+    const visual = window.visualViewport;
+    if (!shell || !visual || !matchMedia('(pointer: coarse)').matches) return;
+    const fitKeyboard = () => {
+      const active = document.activeElement;
+      // Browser zoom and an unfocused viewport do not resize the workspace.
+      if (visual.scale === 1 && innerHeight - visual.height >= 64 &&
+        (shell.hasAttribute('data-writing-keyboard') || (shell.contains(active) && textEntry(active)))) {
+        shell.dataset.writingKeyboard = visual.height < 180 ? 'compact' : 'visible';
+        shell.style.setProperty('--writing-viewport-height', Math.floor(visual.height) + 'px');
+      } else {
+        delete shell.dataset.writingKeyboard;
+        shell.style.removeProperty('--writing-viewport-height');
+      }
+    };
+    visual.addEventListener('resize', fitKeyboard);
+    window.addEventListener('resize', fitKeyboard);
+    shell.addEventListener('focusin', fitKeyboard);
+    fitKeyboard();
+    return () => {
+      visual.removeEventListener('resize', fitKeyboard);
+      window.removeEventListener('resize', fitKeyboard);
+      shell.removeEventListener('focusin', fitKeyboard);
+      delete shell.dataset.writingKeyboard;
+      shell.style.removeProperty('--writing-viewport-height');
+    };
+  }, []);
 
   useLayoutEffect(() => {
     const media = matchMedia(drawerViewport);
@@ -276,13 +314,14 @@ export function Writing({ locale, profileId, ready, profileError, onToday, confi
       reportPassage();
     });
   }
-  function reportPassage(nextSelection?: Passage | null, nextParagraph?: Passage) {
-    setSelection(current => samePassage(current, nextSelection) ? current : nextSelection);
-    setParagraph(current => samePassage(current, nextParagraph) ? current : nextParagraph);
+  function reportPassage(range?: DocumentSelection | null) {
+    if (!id || id !== activeId.current) return;
+    setSelection(current => range === undefined ? undefined
+      : current?.id === id && sameSelection(current.range, range) ? current : { id, range });
   }
   function choose(id: string, close = true) {
     void data.flushAll();
-    setFirstFormat(undefined); setFallback(undefined); setSelected(id); setSelection(undefined); setParagraph(undefined); setHistory([]); setMenu(undefined);
+    setFirstFormat(undefined); setFallback(undefined); setSelected(id); setSelection(undefined); setHistory([]); setMenu(undefined);
     changeView({ selected: id });
     if (mobile && close && panel === 'documents') dismiss();
   }
@@ -308,7 +347,8 @@ export function Writing({ locale, profileId, ready, profileError, onToday, confi
     }
     const next = !open[name];
     saveRails({ ...(bothRailsFit ? open : closedRails), [name]: next, last: next ? name : undefined });
-    if (name === 'assistant' && next) focusAssistant.current = true;
+    if (name === 'assistant' && next) focusAssistant.current = document.activeElement;
+    if (!next) trigger.focus({ preventScroll: true });
   }
   function collapse(name: 'documents' | 'assistant') {
     if (mobile) { dismiss(); return; }
@@ -330,7 +370,7 @@ export function Writing({ locale, profileId, ready, profileError, onToday, confi
     setDropping(true);
   }
   function dragLeave(event: DragEvent) {
-    if (event.currentTarget.contains(event.relatedTarget as Node | null)) return;
+    if (event.relatedTarget instanceof Node && event.currentTarget.contains(event.relatedTarget)) return;
     setDropping(false);
   }
   function dropFiles(event: DragEvent) {
@@ -355,8 +395,8 @@ export function Writing({ locale, profileId, ready, profileError, onToday, confi
       } else others.push(...images);
       if (!others.length) return;
       const { imported, failed } = await importBatch(profileId, others, row?.folder ?? '', t.untitled, true);
-      if (!await flushPages()) return;
       data.remember(imported);
+      if (!await flushPages()) return;
       choose(imported.at(-1)!.id);
       if (failed) setError(t.dropFailed);
     });
@@ -438,7 +478,6 @@ export function Writing({ locale, profileId, ready, profileError, onToday, confi
     rail.current.remember(applied);
     if (applied.some(row => row.id === activeId.current)) {
       setSelection(undefined);
-      setParagraph(undefined);
     }
   }, []);
   const railSelect = useCallback((next: string) => rail.current.choose(next), []);
@@ -449,15 +488,17 @@ export function Writing({ locale, profileId, ready, profileError, onToday, confi
   const railDownload = useCallback((row: WritingRevision) => rail.current.download(row), []);
   const railBatch = useCallback((action: BatchAction, chosen: WritingRevision[], folder?: string) => rail.current.batch(action, chosen, folder), []);
 
+  function changeTitle(value: string) {
+    const title = value.trim() || t.untitled;
+    if (saved && title !== data.currentContent(saved).title) void data.change(saved, { title });
+  }
   const titleField = row && saved && <label className="writing-document-name">
-    <SingleLineField key={row.id + ':' + row.title} className="writing-filename" data-title-id={row.id} dir="auto" aria-label={t.name} defaultValue={row.title}
-      maxLength={160} onBlur={event => {
-        const title = event.target.value.trim() || t.untitled;
-        event.target.value = title;
-        if (title !== row.title) void data.change(saved, { title });
-      }} onKeyDown={event => {
+    <SingleLineField key={row.id} ref={titleInput} className="writing-filename" data-title-id={row.id} dir="auto" aria-label={t.name} defaultValue={row.title}
+      maxLength={160} onFocus={event => { titleAtFocus.current = event.currentTarget.value; }}
+      onChange={event => changeTitle(event.currentTarget.value)}
+      onBlur={event => { event.currentTarget.value = data.currentContent(saved).title; }} onKeyDown={event => {
         if (event.nativeEvent.isComposing || event.keyCode === 229) return;
-        if (event.key === 'Escape') event.currentTarget.value = row.title;
+        if (event.key === 'Escape') changeTitle(titleAtFocus.current);
         else if (event.key !== 'Enter') return;
         event.preventDefault();
         event.stopPropagation();
@@ -558,7 +599,7 @@ export function Writing({ locale, profileId, ready, profileError, onToday, confi
   const createButton = (empty = false) => <button type="button" className={empty ? 'primary writing-empty-create' : 'button writing-icon-button writing-new'}
     title={t.newDocument} aria-label={t.newDocument} disabled={!rows || data.loadError} onClick={() => void run(() => create())}><WritingIcon name="plus"/>{empty && t.newDocument}</button>;
 
-  return <section className="writing-page" data-untitled={t.untitled} data-nosnippet={ready ? '' : undefined}>
+  return <section ref={workspace} className="writing-page" data-untitled={t.untitled} data-nosnippet={ready ? '' : undefined}>
     <div className="writing-layout" style={{ '--writing-left': activeLeft + 'px', '--writing-right': activeRight + 'px' } as CSSProperties}
       data-documents={open.documents} data-assistant={open.assistant} data-view-pending={viewPending || undefined}
       onDragOver={dragOver} onDragLeave={dragLeave} onDrop={dropFiles}>
@@ -595,6 +636,10 @@ export function Writing({ locale, profileId, ready, profileError, onToday, confi
           void run(async () => { if (await flushPages()) await data.flushDraft(id); });
         }}
         onBlur={event => {
+          if (event.relatedTarget instanceof Node && aiDialog.current?.contains(event.relatedTarget)) {
+            editor.current?.flushReport();
+            pages.current?.report();
+          }
           if (id && event.target.closest('.writing-editor, .writing-document-name')) void data.flushDraft(id);
         }}
         onClick={event => {
@@ -655,7 +700,7 @@ export function Writing({ locale, profileId, ready, profileError, onToday, confi
         {profileError}
         {error && <p className="error" role="alert">{error}</p>}
         <h1 className="sr-only">{t.title}</h1>
-        {loading ? <div className="writing-paged" aria-busy="true" aria-label={t.document}/>
+        {loading ? <div className="writing-empty" aria-busy="true" aria-label={t.document}/>
           : data.loadError ? <div className="writing-paged" role="alert">{t.error} <button className="button" onClick={data.retryLoad}>{t.retry}</button></div>
           : !row || !saved ? <div className="writing-empty"><WritingIcon name="document"/><p>{t.empty}</p>
             {createButton(true)}</div>
@@ -665,10 +710,10 @@ export function Writing({ locale, profileId, ready, profileError, onToday, confi
           <Suspense fallback={<div className="writing-paged" aria-busy="true" aria-label={t.document}/>}>
           {usesWord ? <WordWorkspace key={id + ':' + session} row={saved} profileId={profileId} locale={locale} t={t} dirty={pageDirty}
               onState={state => {
-                setPageState(state);
+                setPageDraft(previous => state === 'saved' ? undefined : { row: previous?.row ?? saved, state });
                 if (state === 'saved') setFirstFormat(undefined);
               }} discard={() => {
-                setPageState('saved');
+                setPageDraft(undefined);
                 setFirstFormat(undefined);
                 setSession(value => value + 1);
                 reportPassage();
@@ -695,7 +740,7 @@ export function Writing({ locale, profileId, ready, profileError, onToday, confi
         <div className="writing-footer">
           <span>{row && stats}</span>
           <div ref={setZoomHost} className="writing-zoom-host"/>
-          <span role="status" data-saved={(row && !draft && !pageDirty) || undefined}>{!row || pageState === 'error' ? '' : pageDirty ? t.saving : draft ? (draft.status === 'saving' ? t.saving : '') : <><WritingIcon name="check"/>{t.saved}</>}</span>
+          <span role="status" data-saved={(row && !draft && !pageDirty) || undefined}>{!row || pageDraft?.state === 'error' ? '' : pageDirty ? t.saving : draft ? (draft.status === 'saving' ? t.saving : '') : <><WritingIcon name="check"/>{t.saved}</>}</span>
         </div>
       </section>
       <dialog className="writing-panel writing-assistant" id="writing-assistant" aria-label={t.assistant} hidden={!mobile && !open.assistant} ref={aiDialog}
@@ -708,7 +753,8 @@ export function Writing({ locale, profileId, ready, profileError, onToday, confi
         }}>
         {assistantError && <p className="error" role="alert">{t.error} <button className="button writing-dismiss" type="button" onClick={() => collapse('assistant')}>{t.close}</button></p>}
         {open.assistant && !Assistant && !assistantError && <span className="sr-only" role="status">{copy[locale].loadingPage}</span>}
-        {Assistant && <Assistant profileId={profileId} removedSkills={data.view?.removedSkills} locale={locale} t={t} document={row?.deleted ? undefined : saved} documents={docs} selection={selection} paragraph={paragraph}
+        {Assistant && <Assistant profileId={profileId} removedSkills={data.view?.removedSkills} locale={locale} t={t} document={row?.deleted ? undefined : saved}
+          selection={selection?.id === id ? selection?.range : undefined}
           resizing={resizingAssistant} onReady={setAssistantReady}
           onClose={closeAssistant} blocked={draftIds.length > 0} onApplied={onApplied}/>}
       </dialog>

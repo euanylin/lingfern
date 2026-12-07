@@ -265,6 +265,10 @@ test('shared API settings stay usable in all palettes at mobile and desktop widt
   await expect(panel.getByRole('heading', { level: 2 })).toHaveText(['API 密钥', '模型分配', '加密密钥备份']);
   await expect(panel.getByRole('heading', { level: 3 })).toHaveText(['可用模型', '模型设置']);
   await expect(panel.locator('.writing-model-source')).toContainText(/可用模型.*Test gateway/);
+  const catalogue = panel.locator('.writing-model-catalog');
+  const card = panel.locator('.api-card').first();
+  await expect(catalogue).toHaveCSS('border-radius', await card.evaluate(node => getComputedStyle(node).borderRadius));
+  await expect(catalogue).toHaveCSS('overflow-y', 'auto');
   const backup = panel.getByRole('region', { name: '加密密钥备份' });
   const passphrase = backup.getByLabel('备份口令', { exact: true });
   await expect(passphrase).toHaveAttribute('autocomplete', 'off');

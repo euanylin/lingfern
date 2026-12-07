@@ -4,6 +4,8 @@ const space = (character: string) => /\s/.test(character);
 const normalize = (text: string) => text.replace(/[*_~`>#|]/g, '').replace(/\s+/g, ' ').trim();
 
 export type Range = { start: number; end: number };
+export type DocumentSelection = Range & { source: string };
+export type ReportSelection = (selection?: DocumentSelection | null) => void;
 
 export function tolerantRange(markdown: string, text: string, from = 0, to = markdown.length): Range | undefined {
   const needle = normalize(text);

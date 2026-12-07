@@ -8,6 +8,8 @@
 
 Lingfern menggabungkan latihan membaca dan menyimak bahasa Inggris dengan alat rujukan untuk kosakata, penggunaan bahasa, pelafalan, dan sintaksis. Latihan dibuat di perangkat dari teks dan rekaman bagi pelajar berusia 16 tahun ke atas dengan sasaran A1–C2. Setelah memasang sumber yang diperlukan, Anda dapat belajar secara luring tanpa akun.
 
+Ruang menulis menyediakan draf lokal, penyuntingan dokumen Word dalam tampilan halaman, dan asisten AI opsional untuk umpan balik serta saran perubahan.
+
 <a id="readme-languages"></a>
 
 <details>

@@ -1,7 +1,7 @@
 import { useId, useLayoutEffect, useRef, useState } from 'react';
 import type { Editor } from '@tiptap/core';
 import { closeHistory } from '@tiptap/pm/history';
-import { dismissOnScroll, pickerMenuPosition } from '../SettingsPicker';
+import { dismissOnScroll, fitPickerPopover } from '../SettingsPicker';
 import type { WritingCopy } from './copy';
 import { WritingIcon } from './WritingIcon';
 
@@ -15,26 +15,19 @@ export function DraftTools({ editor, t }: { editor?: Editor; t: WritingCopy }) {
     const button = anchor.current;
     if (!popup || !open || !button) return;
     popup.showPopover();
-    const position = () => {
-      const bounds = button.getBoundingClientRect();
-      const visual = window.visualViewport;
-      const viewport = { left: visual?.offsetLeft ?? 0, top: visual?.offsetTop ?? 0,
-        width: visual?.width ?? innerWidth, height: visual?.height ?? innerHeight };
-      popup.style.maxHeight = Math.max(44, Math.min(360, Math.max(bounds.top - viewport.top, viewport.height + viewport.top - bounds.bottom) - 12)) + 'px';
-      const pos = pickerMenuPosition(bounds, popup.getBoundingClientRect(), viewport, button.matches(':dir(rtl)') ? 'right' : 'left');
-      popup.style.left = pos.left + 'px';
-      popup.style.top = pos.top + 'px';
-    };
+    const position = () => fitPickerPopover(popup, button, 360);
     position();
     const observer = new ResizeObserver(position);
     observer.observe(popup);
     observer.observe(popup.parentElement!);
     const stop = dismissOnScroll(popup, () => popup.hidePopover());
+    window.addEventListener('resize', position);
     window.visualViewport?.addEventListener('resize', position);
     (popup.querySelector('button') ?? popup).focus({ preventScroll: true });
     return () => {
       observer.disconnect();
       stop();
+      window.removeEventListener('resize', position);
       window.visualViewport?.removeEventListener('resize', position);
     };
   }, [open]);
@@ -75,7 +68,13 @@ export function DraftTools({ editor, t }: { editor?: Editor; t: WritingCopy }) {
       {open === 'outline' && (headings.length ? headings.map(({ text, level, pos }) =>
         <button key={pos} type="button" className="writing-file-row" onClick={() => {
           menu.current?.hidePopover();
-          editor?.chain().focus().setTextSelection(pos).scrollIntoView().run();
+          if (!editor) return;
+          if (document.documentElement.hasAttribute('data-touch-input')) {
+            anchor.current?.focus({ preventScroll: true });
+            editor.commands.setTextSelection(pos);
+            const heading = editor.view.nodeDOM(pos - 1);
+            if (heading instanceof Element) heading.scrollIntoView({ block: 'nearest' });
+          } else editor.chain().focus().setTextSelection(pos).scrollIntoView().run();
         }}><small>H{level}</small><bdi>{text}</bdi></button>) : <p>{t.emptyOutline}</p>)}
       {open === 'table' && editor && (inTable ? actions.map(([label, command]) =>
         <button key={command} type="button" className="writing-file-row" disabled={!editor.can()[command]()}

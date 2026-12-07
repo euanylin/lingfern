@@ -36,6 +36,26 @@ it('keeps nested ZIP skills in the same pack without sharing private references'
   expect(two).toMatchObject({ enabled: false, pack: one.pack, files: [{ path: 'notes.txt', text: 'Nested only' }] });
 });
 
+it('imports a workspace ZIP containing more than 50 drafts in one batch', async () => {
+  const zip = zipSync(Object.fromEntries(Array.from({ length: 51 }, (_, index) => [`Notes/${index}.md`, strToU8('Draft ' + index)])));
+  const { imported } = await importBatch(crypto.randomUUID(), [new File([new Uint8Array(zip)], 'lingfern-writing.zip')], '', 'Draft');
+  expect(imported).toHaveLength(51);
+  expect(imported).toContainEqual(expect.objectContaining({ title: '50', folder: 'Notes', markdown: 'Draft 50' }));
+});
+
+it('reimports a portable document with two Word packages beyond the ordinary batch limit', async () => {
+  const profile = crypto.randomUUID();
+  const packageBytes = 'QUJD'.repeat(3_100_000);
+  const content = { title: 'Large document', folder: 'Notes', markdown: 'Hello', deleted: false, docx: packageBytes, originalDocx: packageBytes };
+  const file = new File([portableDocumentJson({ ...content, id: crypto.randomUUID(), revision: crypto.randomUUID(), updatedAt: new Date().toISOString() })], 'Large document.json');
+  expect(file.size).toBeGreaterThan(24_000_000);
+  const { imported } = await importBatch(profile, [file], '', 'Draft');
+  expect(imported).toHaveLength(1);
+  expect(imported[0].markdown).toBe(content.markdown);
+  expect(imported[0].docx === packageBytes && imported[0].originalDocx === packageBytes).toBe(true);
+  await expect(importBatch(profile, [file, new File(['Another'], 'another.txt')], '', 'Draft')).rejects.toThrow('WRITING_SIZE');
+});
+
 it('preserves BOM-marked UTF-16 and refuses damaged text instead of saving replacement characters', async () => {
   const bytes = Buffer.from('\uFEFF你好\r\nCafé', 'utf16le');
   const [draft] = (await importBatch(crypto.randomUUID(), [new File([bytes], 'draft.md')], '', 'Draft')).imported;
@@ -53,8 +73,7 @@ it('imports portable JSON and Unicode RTF with an embedded picture locally', () 
   const round = JSON.parse(portableDocumentJson({ id: crypto.randomUUID(), revision: crypto.randomUUID(), updatedAt: new Date().toISOString(), ...portable, deleted: false }));
   expect(round.markdown).toBe('# Hello');
 
-  expect(rtfToMarkdown('{\\rtf1\\ansi Hello\\par World}')).toContain('Hello');
-  expect(rtfToMarkdown('{\\rtf1\\ansi Hello\\par World}')).toContain('World');
+  expect(rtfToMarkdown('{\\rtf1\\ansi Hello\\par World\\line Again}')).toBe('Hello\n\nWorld  \nAgain');
 
   expect(rtfToMarkdown('{\\rtf1\\ansi{\\fonttbl{\\f0 Arial;}}\\uc1 \\u20320? {\\pict\\pngblip\\picw1\n89504e470d0a1a0a}}')).toBe('你 \n\n![](data:image/png;base64,iVBORw0KGgo=)');
 });

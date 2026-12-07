@@ -7,7 +7,7 @@ import { findKey, findPlugin } from './find';
 import { DraftTools } from './DraftTools';
 import { SettingsPicker } from '../SettingsPicker';
 import type { WritingCopy } from './copy';
-import { blockOffsets, selectedRange, tolerantRange, uniqueRange, type Range } from './offsets';
+import { blockOffsets, selectedRange, tolerantRange, uniqueRange, type Range, type ReportSelection } from './offsets';
 import { localImage, writingEditor } from './editor';
 import { WordFormatting, type FirstFormat } from './WordFormatting';
 import { FindBar } from './FindBar';
@@ -38,7 +38,7 @@ function toolbarSignature(editor: TiptapEditor) {
 
 export default forwardRef<EditorHandle, {
   t: WritingCopy; markdown: string; readOnly: boolean; onFormat?: (request: FirstFormat) => void; draftPending: boolean; hasPending: () => boolean;
-  onText: (text: string) => void; onChange: (markdown: string) => void; onImageError: () => void; onReport?: (selection?: Range | null, paragraph?: Range) => void;
+  onText: (text: string) => void; onChange: (markdown: string) => void; onImageError: () => void; onReport?: ReportSelection;
 }>(function DocumentEditor({ t, markdown, readOnly, onFormat, onText, onChange, onImageError, onReport, draftPending, hasPending }, ref) {
   const mount = useRef<HTMLDivElement>(null);
   const [zoom, setZoom] = useState<number>();
@@ -108,6 +108,7 @@ export default forwardRef<EditorHandle, {
     pending.current = undefined;
     if (!target || target.isDestroyed || !report.current) return;
     const { doc, selection } = target.state;
+    if (selection.empty) { report.current(); return; }
     const full = emitted.current;
     // Selection changes reuse the immutable document's Markdown offsets.
     if (cache.current?.doc !== doc || cache.current.full !== full) {
@@ -120,12 +121,11 @@ export default forwardRef<EditorHandle, {
     const blockText = block.textBetween(0, block.content.size, ' ');
     const span = cache.current.spans?.[index];
     const paragraph = span ? tolerantRange(full, blockText, span.start, span.end) ?? span : uniqueRange(full, blockText);
-    if (selection.empty) { report.current(undefined, paragraph); return; }
     const text = doc.textBetween(selection.from, selection.to, ' ');
     const prefix = selection.$from.depth ? doc.textBetween(selection.$from.start(1), selection.from, ' ') : '';
     const withinBlock = selection.$to.index(0) === index;
     const picked = selectedRange(full, text, prefix, withinBlock ? paragraph : undefined);
-    report.current(picked ?? null, paragraph);
+    report.current(picked ? { ...picked, source: full } : null);
   }, []);
   const scheduleReport = useCallback((target: TiptapEditor, settle = true) => {
     if (!report.current) return;
@@ -189,7 +189,7 @@ export default forwardRef<EditorHandle, {
     if (!instance || markdown === emitted.current) return;
     if (draftPending || pendingSave.current() || instance.view.composing) return;
     // Ignore trailing whitespace changes to preserve the caret.
-    if (markdown.trimEnd() === emitted.current.trimEnd()) { emitted.current = markdown; return; }
+    if (markdown.trimEnd() === emitted.current.trimEnd()) { emitted.current = markdown; scheduleReport(instance, false); return; }
     emitted.current = markdown;
     instance.commands.setContent(markdown, { contentType: 'markdown', emitUpdate: false });
     setToolbar(toolbarSignature(instance));
@@ -328,7 +328,8 @@ export default forwardRef<EditorHandle, {
       const start = at(Math.max(selection.from, starts[0]));
       const end = at(Math.min(selection.to, starts.at(-1)! + paragraphs.at(-1)!.length));
       if (start.index < 0 || end.offset > paragraphs[end.index].length) return false;
-      onFormat({ action, paragraphs, start, end });
+      const focusEditor = live.view.hasFocus() || !document.documentElement.hasAttribute('data-touch-input');
+      onFormat({ action, paragraphs, start, end, focusEditor });
       return true;
     }}/>}
     <div className="writing-format-bar" role="toolbar" aria-label={t.formatting}

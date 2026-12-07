@@ -1,6 +1,6 @@
 import { renderToString } from 'katex';
 import { strToU8, zipSync } from 'fflate';
-import { writingContent, writingDocxLimit, writingLimit, type WritingRevision } from '../../shared/writing';
+import { writingContent, writingDocxLimit, writingDocumentLimit, writingLimit, type WritingRevision } from '../../shared/writing';
 import { unpackZip } from '../../data/zip';
 import { downloadBlob, downloadTextFile } from '../downloadTextFile';
 import { decodeWritingText, readWritingText, fileStem } from './files';
@@ -8,7 +8,7 @@ import { cleanWritingHtml, writingEditor } from './editor';
 
 export type Format = 'md' | 'txt' | 'html' | 'json' | 'rtf' | 'docx' | 'odt';
 
-export const zipImportLimit = { maxCompressed: 24_000_000, maxExpanded: 32_000_000, maxFiles: 50 };
+export const zipImportLimit = { maxCompressed: 24_000_000, maxExpanded: 32_000_000, maxFiles: writingDocumentLimit };
 
 const textExtensions = new Set(['md', 'markdown', 'txt', 'text']);
 
@@ -45,7 +45,8 @@ export function rtfToMarkdown(rtf: string) {
         parts.push(escapeMarkdown(String.fromCharCode(Number(arg))));
         remaining = group.fallback;
       }
-      if (word === 'par' || word === 'line') parts.push('\n');
+      if (word === 'par') parts.push('\n\n');
+      if (word === 'line') parts.push('  \n');
       if (word === 'tab') parts.push('\t');
       if (word === 'bullet') parts.push('• ');
     } else {
@@ -271,10 +272,9 @@ export function exportDocuments(documents: WritingRevision[]) {
   let total = 0;
   const names = new Set<string>();
   for (const document of documents) {
-    if (document.deleted) continue;
     const data = strToU8(document.markdown);
     total += data.length;
-    if (total > 32 * 1024 * 1024) throw new Error('WRITING_SIZE');
+    if (total > zipImportLimit.maxExpanded || names.size >= zipImportLimit.maxFiles) throw new Error('WRITING_SIZE');
     const stem = [...document.folder.split('/').filter(Boolean), document.title].map(fileStem).join('/');
     let path = stem + '.md';
     for (let n = 2; names.has(path.toLowerCase()); n++) path = stem + '-' + n + '.md';
@@ -282,6 +282,7 @@ export function exportDocuments(documents: WritingRevision[]) {
     entries[path] = data;
   }
   const zip = zipSync(entries);
+  if (zip.length > zipImportLimit.maxCompressed) throw new Error('WRITING_SIZE');
   downloadBlob('lingfern-writing.zip', new Blob([new Uint8Array(zip)], { type: 'application/zip' }));
 }
 

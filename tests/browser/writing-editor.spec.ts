@@ -66,6 +66,22 @@ test('typing formats inline and the toolbar writes the same Markdown the file me
   await expect.poll(() => storedMarkdown(page)).toContain('# ');
 });
 
+test('the document title autosaves without blurring and Escape restores its original value', async ({ page }) => {
+  await openDocument(page);
+  const title = page.locator('.writing-filename');
+  const row = page.locator('#writing-documents .writing-documents-title');
+  await title.fill('保留标题');
+  await expect(row).toHaveText('保留标题');
+  await expect(page.locator('.writing-footer [data-saved]')).toBeVisible();
+  await expect(title).toBeFocused();
+  await page.reload();
+  await expect(title).toHaveValue('保留标题');
+  await title.fill('要取消的标题');
+  await expect(row).toHaveText('要取消的标题');
+  await title.press('Escape');
+  await expect(row).toHaveText('保留标题');
+});
+
 test('toolbar formatting and undo stay inside the saved document', async ({ page }) => {
   const editable = await openDocument(page);
   await page.keyboard.type('First');
@@ -74,7 +90,7 @@ test('toolbar formatting and undo stay inside the saved document', async ({ page
   await page.keyboard.press('ControlOrMeta+Shift+ArrowLeft');
   // A real selection scopes the assistant automatically; there is no footer button to press.
   await expect(page.getByRole('button', { name: /AI 助手 · 选中文字/ })).toHaveCount(0);
-  await expect(page.locator('#writing-assistant .writing-chat-context > summary')).toContainText('选中文字');
+  await expect(page.locator('#writing-assistant .writing-chat-compose .writing-selection')).toHaveText('已选择 1 行');
   await page.getByRole('button', { name: '斜体', exact: true }).click();
   await expect(editable.locator('em')).toHaveCount(1);
   await expect.poll(() => storedMarkdown(page)).toBe('First\n\n*Second*');
@@ -465,6 +481,28 @@ test('outline jumps to a deep heading and visible text drives the counters', asy
   await expect(editor).toBeFocused();
   await editor.press('ControlOrMeta+s');
   await expect.poll(() => storedMarkdown(page)).toContain('#### Last');
+});
+
+test('touching a draft outline heading scrolls to it without focusing the editor', async ({ browser }) => {
+  const page = await browser.newPage({ locale: 'zh-CN', isMobile: true, hasTouch: true, viewport: { width: 390, height: 740 } });
+  try {
+    await page.goto(origin + '/writing');
+    await page.locator('.writing-file-trigger').tap();
+    const markdown = '# First\n\n' + 'Paragraph fixture.\n\n'.repeat(80) + '## Deep heading';
+    await page.locator('.writing-file-menu input[type=file]').setInputFiles({
+      name: 'Outline.md', mimeType: 'text/markdown', buffer: Buffer.from(markdown),
+    });
+    const editor = page.locator('.writing-editor .tiptap');
+    const heading = editor.getByRole('heading', { name: 'Deep heading' });
+    await expect(heading).toBeAttached();
+    await expect(heading).not.toBeInViewport();
+    const trigger = page.getByRole('button', { name: '文档大纲', exact: true });
+    await trigger.tap();
+    await page.locator('.writing-draft-tools').getByRole('button', { name: /Deep heading/ }).tap();
+    await expect(heading).toBeInViewport();
+    await expect(editor).not.toBeFocused();
+    await expect(trigger).toBeFocused();
+  } finally { await page.close(); }
 });
 
 test('draft table picker accepts custom dimensions on narrow screens', async ({ page }) => {

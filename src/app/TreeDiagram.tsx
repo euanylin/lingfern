@@ -2,7 +2,7 @@ import { keyboardClick } from './cardInteraction';
 import { isImeKey, SingleLineField } from './SingleLineField';
 import { messages } from '../locales';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type DragEvent, type KeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react';
-import { createPortal } from 'react-dom';
+import { createPortal, flushSync } from 'react-dom';
 import type { Locale } from '../shared/content';
 import { findSavedTree, recordTree } from '../data/lookupHistory';
 import { readTreeDraft, saveTreeDraft, type TreeSourceState } from '../data/treeDraft';
@@ -903,9 +903,11 @@ export function TreeDiagram({ locale, profileId, initialQuery = '', disabled = f
     // Focus on tap to open the keyboard without moving the page.
     field.focus({ preventScroll: true });
     symbolCaret.current = { start: caret, end: caret };
-    if (field === sourceRef.current) { pushHistory(); editSource(next); }
-    else changeLabel(next);
-    requestAnimationFrame(() => { if (field.isConnected) field.setSelectionRange(caret, caret); });
+    flushSync(() => {
+      if (field === sourceRef.current) { pushHistory(); editSource(next); }
+      else changeLabel(next);
+    });
+    if (field.isConnected) field.setSelectionRange(caret, caret);
   };
   const noteSymbolField = (field: HTMLTextAreaElement) => {
     symbolInput.current = field;

@@ -119,6 +119,31 @@ it('resumes sync after restoring a matching document without creating a duplicat
   expect(await writingHistory('local', restored.id)).toEqual([restored]);
 });
 
+it('keeps the local sync parent when a matching download overlaps an upload queue', async () => {
+  const profile = 'local';
+  await syncClocks.put({ profileId: profile, logicalProfileId: 'shared', deviceId: 'browser1', counter: 0 });
+  await settings.bulkPut([
+    { key: 'profile:local:syncAccount', value: JSON.stringify({ accountId: 1, profileId: 'shared' }) },
+    { key: 'profile:local:syncConsent', value: JSON.stringify({ id: crypto.randomUUID(), scope: { accountId: 1, profileId: 'shared', bindingVersion: 's'.repeat(43) } }) },
+  ]);
+  const local = await saveWriting(profile, crypto.randomUUID(), undefined, content);
+  await appendSyncEvent(profile, { type: 'writing_version', payload: { ...local, revision: crypto.randomUUID(), parents: [] } });
+  const transaction = db.transaction.bind(db);
+  const intercept = vi.spyOn(db, 'transaction').mockImplementation((...args) => {
+    intercept.mockRestore();
+    expect(args[0]).toBe('r');
+    return transaction(...args).then(async snapshot => {
+      await queueWriting(profile, local);
+      return snapshot;
+    });
+  });
+  try { await applyWritingSync(profile); } finally { intercept.mockRestore(); }
+  const next = await saveWriting(profile, local.id, local.revision, { ...content, markdown: 'Next draft' });
+  await queueWriting(profile, next);
+  const events = await readSyncEvents(profile, db, ['writing_version']);
+  expect(events).toContainEqual(expect.objectContaining({ payload: expect.objectContaining({ revision: next.revision, parents: [local.revision] }) }));
+});
+
 it('adopts a single remote writing head and leaves a conflicting pair to the writer', async () => {
   await profiles.put({ id: 'local', name: 'Synthetic', createdAt: new Date().toISOString() });
   await syncClocks.put({ profileId: 'local', logicalProfileId: 'shared', deviceId: 'browser1', counter: 0 });

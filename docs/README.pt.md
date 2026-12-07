@@ -8,6 +8,8 @@
 
 O Lingfern combina a prática de leitura e compreensão oral em inglês com ferramentas de consulta sobre vocabulário, uso, pronúncia e sintaxe. Os exercícios são gerados no seu dispositivo a partir de textos e gravações, para pessoas a partir dos 16 anos com objetivos de A1 a C2. Depois de instalar os recursos necessários, pode estudar offline sem conta.
 
+O espaço de escrita permite guardar rascunhos localmente, editar documentos Word em vista de página e pedir comentários ou propostas de alterações a um assistente de IA opcional.
+
 <a id="readme-languages"></a>
 
 <details>

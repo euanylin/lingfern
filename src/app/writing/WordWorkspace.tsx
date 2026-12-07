@@ -7,11 +7,10 @@ import type { WritingCopy } from './copy';
 import { exportWord, projectWord, renderMarkdown } from './formats';
 import { wordLocale } from './wordLocale';
 import { contentOf } from './useWriting';
-import type { Range } from './offsets';
+import type { ReportSelection } from './offsets';
 import './word-workspace.css';
 
 export type PageHandle = { selectAll(): void; flush: () => Promise<boolean>; report: () => void };
-export type ReportPassage = (selection?: Range | null, paragraph?: Range) => void;
 
 function sameBody(a: WritingRevision, b: WritingRevision) {
   return a.markdown === b.markdown && a.docx === b.docx;
@@ -21,7 +20,7 @@ export default function WordWorkspace({ row, profileId, locale, t, settle, remem
   row: WritingRevision; profileId: string; locale: Locale; t: WritingCopy;
   settle: () => Promise<void>; remember: (rows: WritingRevision[]) => void; openFiles: () => void;
   dirty: boolean; onState: (state: 'saving' | 'error' | 'saved') => void; discard: () => void;
-  handle: RefObject<PageHandle | null>; report?: ReportPassage; onText: (text: string) => void; firstFormat?: FirstFormat; unsupported: () => void;
+  handle: RefObject<PageHandle | null>; report?: ReportSelection; onText: (text: string) => void; firstFormat?: FirstFormat; unsupported: () => void;
 }) {
   const revision = useRef<WritingRevision>(null);
   const lastCheckpoint = useRef(0);

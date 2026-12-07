@@ -10,11 +10,11 @@ React renders the application and route-specific workspaces. IndexedDB stores pr
 
 [Writing](src/app/writing/Writing.tsx) coordinates the document rail, editor and Assistant. [Draft state](src/app/writing/useWriting.ts) serializes saves per document. It keeps the draft and its base revision together until the save commits or the writer recovers a copy. [Sync](src/data/writingSync.ts) reads the revision, queued events and remote base in one transaction. A local commit can succeed while an upload is deferred.
 
-The draft editor and the paginated Word editor use the same workspace controls and distinct document representations. A revision check prevents local saves and AI proposals from silently replacing a different revision. Word saves keep the OOXML package alongside its Markdown projection. Export uses the representation appropriate for the selected format. [Writing](docs/writing.md) · [Word compatibility](docs/writing-docx.md)
+The workspace uses Tiptap for Markdown drafts and a lazy-loaded paginated editor for Word. [Writing storage](src/data/writing.ts) commits the current revision and any checkpoint in one IndexedDB transaction. Word saves keep the OOXML package alongside the Markdown projection. [Package validation](src/app/writing/nativeWordPackage.ts) checks the editor output before a save, and [format conversion](src/app/writing/formats.ts) selects the representation appropriate for export. [Writing](docs/writing.md) · [Word compatibility](docs/writing-docx.md)
 
 ## API and external services
 
-The active profile supplies a shared model catalogue for Writing, Reading and Listening. An encrypted device-local vault holds provider keys. The Worker selects the provider protocol and sends context only when the user initiates the request. The browser validates AI grading results, and Writing previews proposed edits before applying accepted changes. Writing MCP connections are limited to configured endpoints and user-selected operations. [Provider configuration](docs/writing.md#ai-and-extensions) · [MCP sharing](docs/mcp-clients.md)
+The active profile supplies a shared model catalogue for Writing, Reading and Listening. [The device-local vault](src/data/aiVault.ts) stores encrypted keys. [Worker routes](worker/writing.ts) select the provider protocol. The browser validates grading results and stages Writing edits for preview. Accepting an AI proposal checks the source revisions in the same transaction that saves the affected documents. The outbound Writing MCP adapter uses a Worker allowlist, and the inbound MCP service exposes explicitly shared learning snapshots. [Provider configuration](docs/writing.md#ai-and-extensions) · [MCP sharing](docs/mcp-clients.md)
 
 ## Synchronization and deployment
 

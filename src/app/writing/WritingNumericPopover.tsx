@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState } from 'react';
-import { dismissOnScroll, pickerMenuPosition } from '../SettingsPicker';
+import { dismissOnScroll, fitPickerPopover } from '../SettingsPicker';
 
 type Field = { label: string; value: string; unit: string };
 
@@ -14,20 +14,10 @@ export function WritingNumericPopover({ anchor, title, fields, confirm, cancel, 
     if (!panel || !anchor) return;
     panel.showPopover({ source: anchor });
     const visual = window.visualViewport;
-    const position = () => {
-      const bounds = { left: visual?.offsetLeft ?? 0, top: visual?.offsetTop ?? 0,
-        width: visual?.width ?? innerWidth, height: visual?.height ?? innerHeight };
-      const trigger = anchor.getBoundingClientRect();
-      const available = Math.max(trigger.top - bounds.top, bounds.top + bounds.height - trigger.bottom);
-      panel.style.maxHeight = Math.max(48, available - 12) + 'px';
-      panel.style.maxWidth = bounds.width - 16 + 'px';
-      const alignment = getComputedStyle(anchor).direction === 'rtl' ? 'right' : 'left';
-      const place = pickerMenuPosition(trigger, panel.getBoundingClientRect(), bounds, alignment);
-      panel.style.left = place.left + 'px';
-      panel.style.top = place.top + 'px';
-    };
+    const position = () => fitPickerPopover(panel, anchor, Infinity);
     position();
-    panel.querySelector('input')?.focus({ preventScroll: true });
+    const focus = document.documentElement.hasAttribute('data-touch-input') ? panel : panel.querySelector('input');
+    focus?.focus({ preventScroll: true });
     const observer = new ResizeObserver(position);
     observer.observe(panel);
     const stop = dismissOnScroll(panel, () => panel.hidePopover());
@@ -47,7 +37,7 @@ export function WritingNumericPopover({ anchor, title, fields, confirm, cancel, 
     onClose();
   }
 
-  return <div ref={popup} popover="auto" role="dialog" className="setting-menu writing-numeric-popover" aria-label={title}
+  return <div ref={popup} popover="auto" role="dialog" tabIndex={-1} className="setting-menu writing-numeric-popover" aria-label={title}
     dir={document.documentElement.dir || 'ltr'}
     onToggle={event => { if (event.newState === 'closed') onClose(); }}
     onKeyDown={event => {

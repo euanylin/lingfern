@@ -49,6 +49,7 @@ export function ModelSettings({ visible, profileId, t, api, credentials, models,
   const [status, setStatus] = useState('');
   const [refresh, setRefresh] = useState(0);
   const [revealModel, setRevealModel] = useState<string>();
+  const [revealCatalog, setRevealCatalog] = useState<string>();
   const savedList = useRef<HTMLUListElement>(null);
   const discovery = useRef<HTMLElement>(null);
   const providerButton = useRef<HTMLButtonElement>(null);
@@ -80,6 +81,14 @@ export function ModelSettings({ visible, profileId, t, api, credentials, models,
     button.scrollIntoView({ block: 'center' });
     setRevealModel(undefined);
   }, [visible, revealModel, models]);
+
+  useLayoutEffect(() => {
+    const panel = discovery.current;
+    if (!visible || !catalogOpen || !panel || !revealCatalog || revealCatalog !== credential?.id) return;
+    panel.focus({ preventScroll: true });
+    panel.scrollIntoView({ block: 'start' });
+    setRevealCatalog(undefined);
+  }, [visible, catalogOpen, revealCatalog, credential?.id]);
 
   useEffect(() => {
     setPicked([]); setFilter(''); setManual(false); setManualId('');
@@ -115,12 +124,9 @@ export function ModelSettings({ visible, profileId, t, api, credentials, models,
     return () => operation.abort();
   }, [visible, credential?.id, credential?.key, credential?.baseUrl, refresh, browseCatalog]);
 
-  function showDiscovery() {
+  function showDiscovery(id: string) {
     if (inSettings) setShowCatalog(true);
-    requestAnimationFrame(() => {
-      discovery.current?.focus({ preventScroll: true });
-      discovery.current?.scrollIntoView({ block: 'start' });
-    });
+    setRevealCatalog(id);
   }
 
   function add(event: FormEvent) {
@@ -133,7 +139,7 @@ export function ModelSettings({ visible, profileId, t, api, credentials, models,
     setSavingKey(true);
     void persist(next).then(() => {
       setSelected(next.id); setLabel(''); setKey(''); setFailure(''); setAdding(false);
-      showDiscovery();
+      showDiscovery(next.id);
     }).catch(() => setFailure(t.error)).finally(() => setSavingKey(false));
   }
 
@@ -269,10 +275,12 @@ export function ModelSettings({ visible, profileId, t, api, credentials, models,
         const id = writingModelIdentity(item);
         const bound = credentialFor(credentials, item);
         const detail = bound ? credentialName(bound) : t.missingKey;
+        const source = bound && (inSettings ? item.baseUrl || writingProviderLabel[bound.provider]
+          : !customLabel(bound) && (bound.baseUrl ? new URL(bound.baseUrl).host : writingProviderLabel[bound.provider]));
         return <li key={id}>
           <button className="button writing-saved-model" type="button" aria-current={bound && id === activeModel ? 'true' : undefined}
             data-reveal={id === revealModel || undefined} disabled={saving || !bound} onClick={() => void saveModels(models, id, true)}>
-            <span dir="ltr">{item.model}</span><small>{bound && <>{item.baseUrl || writingProviderLabel[item.provider]} · </>}<bdi>{detail}</bdi></small>
+            <span dir="ltr">{item.model}</span><small>{source && <><bdi>{source}</bdi> · </>}<bdi>{detail}</bdi></small>
           </button>
           {bound && id === activeModel && <WritingIcon name="check"/>}
           <button className="button writing-icon-button" type="button" disabled={saving}
@@ -330,9 +338,9 @@ export function ModelSettings({ visible, profileId, t, api, credentials, models,
                 aria-expanded={inSettings ? catalogOpen && item.id === credential?.id : undefined}
                 onClick={() => {
                   if (inSettings && catalogOpen && item.id === credential?.id) { setShowCatalog(false); return; }
-                  setSelected(item.id); setAdding(false); setKey(''); showDiscovery();
+                  setSelected(item.id); setAdding(false); setKey(''); showDiscovery(item.id);
                 }}>
-                <span dir="auto">{customLabel(item) || writingProviderLabel[item.provider]}</span>
+                <span dir="auto">{customLabel(item) || (item.provider === 'custom' ? t.customProvider : writingProviderLabel[item.provider])}</span>
                 <small>{item.baseUrl || (customLabel(item) && writingProviderLabel[item.provider])} ····{item.key.slice(-4)}</small>
                 {inSettings && <span className="api-disclosure-chevron" aria-hidden="true"/>}
               </button>}
@@ -402,7 +410,7 @@ export function ModelSettings({ visible, profileId, t, api, credentials, models,
             const checked = saved || picked.includes(item.id);
             const blocked = saved || (!checked && room <= picked.length);
             return <li key={item.id}>
-              <label className="writing-context-option writing-model-option" data-disabled={blocked || undefined}>
+              <label className="writing-model-option" data-disabled={blocked || undefined}>
                 <input type="checkbox" checked={checked} disabled={saving || blocked} onChange={event => togglePick(item.id, event.target.checked)}/>
                 <span dir="ltr">{item.label ?? item.id}</span>
                 {saved ? <small>{t.modelSaved}</small> : item.label && item.label !== item.id ? <small dir="ltr">{item.id}</small> : null}

@@ -67,7 +67,13 @@ export function SkillInput({ t, groups, input, prompt, setPrompt, items, active,
     !!item.pack === (token[1] === '@') && (item.label + ' ' + item.name).toLowerCase().includes(query)) : [];
   const current = highlight < options.length ? highlight : 0;
   const show = options.length > 0;
-  useLayoutEffect(() => { selected.current?.scrollIntoView({ block: 'nearest' }); }, [current, prompt, show]);
+  useLayoutEffect(() => {
+    const option = selected.current, menu = option?.parentElement;
+    if (!option || !menu) return;
+    const end = option.offsetTop + option.offsetHeight;
+    if (option.offsetTop < menu.scrollTop) menu.scrollTop = option.offsetTop;
+    else if (end > menu.scrollTop + menu.clientHeight) menu.scrollTop = end - menu.clientHeight;
+  }, [current, prompt, show]);
 
   function update(box: HTMLTextAreaElement) {
     setCursor(box.selectionStart === box.selectionEnd ? box.selectionStart : undefined);
@@ -77,7 +83,7 @@ export function SkillInput({ t, groups, input, prompt, setPrompt, items, active,
   function choose(option: Choice) {
     setActive([...new Set([...active, ...option.ids])]);
     setPicking(false);
-    input.current?.focus();
+    if (!picking || !document.documentElement.hasAttribute('data-touch-input')) input.current?.focus({ preventScroll: true });
     if (picking || !token || cursor === undefined) return;
     let start = cursor - token[2].length - 1;
     if (start && prompt[start - 1] === ' ' && (cursor === prompt.length || prompt[cursor] === ' ')) start--;
@@ -103,9 +109,9 @@ export function SkillInput({ t, groups, input, prompt, setPrompt, items, active,
   return <>
     {chosen.length > 0 ? <div className="writing-selected-skills" aria-label={t.extensions} role="group">
       {chosen.map(item => <button key={item.ids[0]} className="button writing-chat-skills" type="button" title={[item.label, item.source].filter(Boolean).join(' · ')}
-        aria-label={t.remove + ' · ' + item.label} onClick={() => {
+        aria-label={t.remove + ' · ' + item.label} onMouseDown={event => event.preventDefault()} onClick={() => {
           setActive(active.filter(key => !item.ids.includes(key)));
-          input.current?.focus();
+          if (!document.documentElement.hasAttribute('data-touch-input')) input.current?.focus({ preventScroll: true });
         }}>
         <bdi>{item.pack ? '@' : '/'}</bdi><span dir="auto">{item.label}</span><WritingIcon name="close"/>
       </button>)}

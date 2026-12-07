@@ -8,6 +8,8 @@
 
 Lingfern verbindet englisches Lese- und Hörtraining mit Nachschlagewerkzeugen für Wortschatz, Sprachgebrauch, Aussprache und Satzbau. Die Übungen entstehen auf deinem Gerät aus Texten und Aufnahmen und richten sich an Lernende ab 16 Jahren mit Zielen von A1 bis C2. Nach der Installation der benötigten Materialien kannst du offline und ohne Konto lernen.
 
+Im Schreibbereich kannst du lokale Entwürfe und Word-Dokumente in der Seitenansicht bearbeiten und optional einen KI-Assistenten um Feedback oder Änderungsvorschläge bitten.
+
 <a id="readme-languages"></a>
 
 <details>

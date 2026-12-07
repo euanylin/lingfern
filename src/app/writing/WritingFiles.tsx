@@ -78,7 +78,7 @@ export function WritingFiles({ archive, close, busy, setBusy, profileId, t, fold
         }, true)}>{format === 'pdf' ? t.print : t.save}</button>
       </>}
       {archive && <>
-        <button className="writing-file-row" type="button" disabled={busy || !documents.some(item => !item.deleted)} onClick={() => void run(async () => (await import('./formats')).exportDocuments(documents.map(currentContent)))}><WritingIcon name="archive"/>{t.batch}</button>
+        <button className="writing-file-row" type="button" disabled={busy || !documents.some(item => !item.deleted)} onClick={() => void run(async () => (await import('./formats')).exportDocuments(documents.filter(item => !item.deleted).map(currentContent)))}><WritingIcon name="archive"/>{t.batch}</button>
         <button className="writing-file-row" type="button" disabled={busy} onClick={() => void run(async () => {
           await onBackup();
           const backup = JSON.stringify(await exportWriting(profileId));

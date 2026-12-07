@@ -181,14 +181,14 @@ test('mobile and desktop Writing controls share feedback and release it after to
       for (const [panel, controls] of [
         ['editor', ['.writing-file-trigger', '.writing-history-trigger', '.writing-documents-trigger']],
         ['documents', ['.writing-documents-trash-link', '.writing-new']],
-        ['assistant', ['.writing-attach', '.writing-skill-picker', '.writing-chat-context > summary']],
+        ['assistant', ['.writing-attach', '.writing-skill-picker']],
       ] as const) {
         if (panel !== 'editor') await openWritingPanels(p, panel);
         for (const selector of controls) {
           const control = p.locator('#root ' + selector).first();
           const style = () => control.evaluate(el => {
             const { backgroundColor, transform } = getComputedStyle(el);
-            const icon = el.querySelector('.writing-context-scope') ?? el.querySelector('svg') ?? el;
+            const icon = el.querySelector('svg') ?? el;
             return [getComputedStyle(icon).color, backgroundColor, transform];
           });
           await p.mouse.move(1, 1);
@@ -380,6 +380,39 @@ test('collapsed folders stay out of selection and keyboard navigation', async ({
   await expect(rail.getByRole('checkbox', { name: /Hidden/ })).not.toBeChecked();
 });
 
+test('mobile move browses existing folders without focusing the path field', async ({ browser }) => {
+  const page = await browser.newPage({ locale: 'zh-CN', isMobile: true, hasTouch: true, viewport: { width: 1280, height: 844 } });
+  try {
+    await page.goto(origin + '/writing');
+    await openWritingPanels(page, 'documents');
+    const rail = page.locator('#writing-documents');
+    const field = rail.getByRole('combobox', { name: '移动到文件夹' });
+    const move = async (title: string) => {
+      await rail.locator('.writing-documents-row').filter({ hasText: title }).locator('.writing-documents-more').tap();
+      await rail.getByRole('menuitem', { name: '移动到文件夹' }).tap();
+    };
+    await createDoc(rail, 'Existing folder fixture');
+    await openWritingPanels(page, 'documents');
+    await move('Existing folder fixture');
+    await expect(field).not.toBeFocused();
+    await field.tap();
+    await field.fill('Notes');
+    await field.press('Enter');
+    await createDoc(rail, 'Move fixture');
+    await page.setViewportSize({ width: 390, height: 844 });
+    await openWritingPanels(page, 'documents');
+    await move('Move fixture');
+    await expect(field).not.toBeFocused();
+    await rail.getByRole('button', { name: '移动到文件夹', exact: true }).tap();
+    await expect(field).not.toBeFocused();
+    await rail.getByRole('option', { name: 'Notes', exact: true }).tap();
+    await expect(field).toHaveValue('Notes');
+    await expect(field).not.toBeFocused();
+    await rail.locator('.writing-documents-move button[type=submit]').tap();
+    await expect(rail.getByRole('list', { name: 'Notes', exact: true })).toContainText('Move fixture');
+  } finally { await page.close(); }
+});
+
 test('trash view restores a document into the folder it came from', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 940 });
   await page.goto(origin + '/writing');
@@ -408,6 +441,15 @@ test('trash view restores a document into the folder it came from', async ({ pag
   await expect(rail.locator('.writing-trash-row')).toHaveCount(1);
   // The trashed row still shows the folder it will return to.
   await expect(rail.locator('.writing-trash-row')).toContainText('研究/文献');
+
+  await rail.getByRole('button', { name: '全选' }).click();
+  const downloading = page.waitForEvent('download');
+  await rail.getByRole('button', { name: '批量下载' }).click();
+  const download = await downloading;
+  const stream = await download.createReadStream();
+  const chunks: Buffer[] = [];
+  for await (const chunk of stream) chunks.push(Buffer.from(chunk));
+  expect(Buffer.concat(chunks).toString('utf8')).toContain('研究/文献/文献笔记.md');
 
   await rail.getByRole('button', { name: '恢复' }).click();
   await expect(rail.locator('.writing-documents-empty')).toContainText('回收站是空的');

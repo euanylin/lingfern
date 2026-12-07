@@ -8,11 +8,31 @@ import { selectPicker } from './picker';
 const origin = 'http://127.0.0.1:8787';
 const paths = Object.keys(publicPages);
 
+for (const width of [390, 1440]) test(`Writing keeps the empty workspace stable on first paint at ${width}px`, async ({ page }) => {
+  await page.setViewportSize({ width, height: 820 });
+  let releaseApp!: () => void;
+  const app = new Promise<void>(resolve => { releaseApp = resolve; });
+  await page.route('**/assets/*.js', async route => { await app; await route.continue(); });
+  try {
+    await page.goto(origin + '/writing', { waitUntil: 'commit' });
+    const workspace = page.locator('.writing-main');
+    await expect(workspace).toHaveCSS('display', 'flex');
+    const loading = await workspace.locator(':scope > [aria-busy=true]').boundingBox();
+    expect(loading?.height).toBeGreaterThan(600);
+
+    releaseApp();
+    await expect(workspace.locator('.writing-empty-create')).toBeEnabled();
+    expect(await workspace.locator('.writing-empty').boundingBox()).toEqual(loading);
+    const styles = await page.evaluate(() => Array.from(document.styleSheets, sheet => sheet.href));
+    expect(styles.some(url => /\/assistant-[^/]+\.css$/.test(url ?? ''))).toBe(false);
+  } finally { releaseApp(); }
+});
+
 for (const width of [390, 740, 1440]) test(`Writing keeps its controls visible while reloading at ${width}px`, async ({ browser }) => {
   const word = width === 740;
   const context = await browser.newContext({
     locale: 'zh-CN', viewport: { width, height: 820 }, hasTouch: width === 390, serviceWorkers: 'block',
-    colorScheme: word ? 'dark' : 'light',
+    colorScheme: word ? 'dark' : 'light', reducedMotion: 'no-preference',
   });
   const page = await context.newPage();
   const workspace = page.locator('#root .writing-main'), preview = page.locator('#writing-refresh-chrome');
@@ -97,8 +117,8 @@ for (const width of [390, 740, 1440]) test(`Writing keeps its controls visible w
       if (width >= 768) {
         await expect(preview.locator('.writing-documents-title')).toHaveText('未命名');
         await expect(preview.locator('.writing-refresh-filename')).toHaveText('未命名');
-        await expect(preview.locator('.writing-context-scope')).toHaveText('未命名');
         await expect(preview.locator('.writing-skill-picker')).toBeVisible();
+        await expect(preview.locator('.writing-assistant-mark')).toHaveCSS('animation-name', 'none');
         expect(rails).toHaveLength(6);
         expect(await railGeometry(preview)).toEqual(rails);
       }
@@ -136,6 +156,19 @@ for (const width of [390, 740, 1440]) test(`Writing keeps its controls visible w
       return elements[0] === original[0] && elements.at(-1) === original.at(-1);
     })).toBe(true);
     expect(await page.pageErrors()).toEqual([]);
+    if (width >= 768) {
+      const assistant = page.locator('#writing-assistant');
+      const mark = assistant.locator('.writing-chat-empty .writing-assistant-mark');
+      await expect(mark).toHaveCSS('animation-name', 'writing-mark-sway');
+      await assistant.locator('.writing-dismiss').click();
+      await expect(assistant).toBeHidden();
+      await page.locator('.writing-agent-trigger').click();
+      await expect(mark).toBeVisible();
+      await expect(mark).toHaveCSS('animation-name', 'writing-mark-sway');
+      await expect(mark.locator('[data-part="0"]')).toHaveCSS('animation-name', 'writing-mark-grow');
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      await expect(mark).toHaveCSS('animation-name', 'none');
+    }
   } finally {
     releaseApp(); releaseEditor();
     await page.unrouteAll({ behavior: 'wait' });
