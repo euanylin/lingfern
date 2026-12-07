@@ -1,5 +1,13 @@
 import { saveWritingEdits } from '../../data/writing';
 
+export function decodeWritingText(bytes: Uint8Array) {
+  const littleEndian = bytes[0] === 0xff && bytes[1] === 0xfe;
+  const bigEndian = bytes[0] === 0xfe && bytes[1] === 0xff;
+  return new TextDecoder(littleEndian ? 'utf-16le' : bigEndian ? 'utf-16be' : 'utf-8', { fatal: true }).decode(bytes);
+}
+
+export const readWritingText = async (file: File) => decodeWritingText(new Uint8Array(await file.arrayBuffer()));
+
 export const importAccept = '.md,.markdown,.txt,.text,.html,.htm,.json,.zip,.docx,.odt,.rtf,.pdf';
 export const fileStem = (title: string) => title.replace(/[\\/:*?"<>|\u0000-\u001f]/g, '_').replace(/^\.+/, '').slice(0, 120) || 'document';
 

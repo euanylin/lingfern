@@ -24,7 +24,7 @@ try {
   for (const [locale, language, label] of [['zh-Hans', '语言', '剑桥语法查询'], ['en', '语言', 'Cambridge grammar'], ['zh-Hant', 'Language', '劍橋文法查詢']]) {
     if (locale !== 'zh-Hans') {
       await page.goto(origin + '/settings');
-      await page.getByRole('button', { name: language, exact: true }).click();
+      await page.locator('.settings-preferences .setting-trigger').first().click();
       await page.getByRole('listbox', { name: language, exact: true }).locator(`[data-value="${locale}"]`).click();
       await expect(page.getByRole('heading', { name: locale === 'en' ? 'Settings' : '設定', exact: true })).toBeVisible();
       await page.goto(origin + '/library/grammar');

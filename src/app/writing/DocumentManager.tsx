@@ -1,3 +1,4 @@
+import { writingShortcut } from './shortcuts';
 import { memo, useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent } from 'react';
 import type { Locale } from '../../shared/locale';
 import type { WritingRevision } from '../../shared/writing';
@@ -238,7 +239,7 @@ function DocumentManagerView({ t, locale, documents, selected, drafts, onSelect,
             aria-pressed={picked.length ? active : undefined}
             onClick={event => rowClick(event, row)}>
             <span className="writing-documents-text">
-              <span className="writing-documents-title" dir="auto">{row.title}</span>
+              <span className="writing-documents-title" data-title-id={row.id} dir="auto">{row.title}</span>
               <span className="writing-documents-meta">{date.format(new Date(row.updatedAt))}</span>
             </span>
           </button>}
@@ -270,7 +271,7 @@ function DocumentManagerView({ t, locale, documents, selected, drafts, onSelect,
   return <div className="writing-documents-manager" ref={rail} data-view={view}
     onKeyDown={event => {
       if (event.key === 'Escape' && picked.length && !menu && !event.defaultPrevented) { event.preventDefault(); setPicked([]); setBatch('idle'); setStatus(''); return; }
-      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'a') {
+      if (writingShortcut(event.nativeEvent, 'a')) {
         const target = event.target as HTMLElement;
         if (target.matches('input,textarea')) return;
         event.preventDefault();
@@ -340,7 +341,7 @@ function DocumentManagerView({ t, locale, documents, selected, drafts, onSelect,
               <label className="writing-trash-head">
                 <span className="writing-row-select">{checkbox(row)}</span>
                 <span className="writing-documents-text">
-                  <span className="writing-documents-title" dir="auto">{row.title}</span>
+                  <span className="writing-documents-title" data-title-id={row.id} dir="auto">{row.title}</span>
                   <span className="writing-documents-meta">{[row.folder && row.folder, date.format(new Date(row.updatedAt))].filter(Boolean).join(' · ')}</span>
                 </span>
               </label>

@@ -153,7 +153,9 @@ Die Karte zeigt laufende/abgeschlossene Synchronisierung, Offline-Wartestatus od
 
 ## Schreiben, KI und MCP
 
-Bearbeite, speichere und exportiere Dokumente lokal unter [Schreiben](https://lingfern.com/writing). Der optionale Assistent bietet Hilfen für englisches Schreiben und Forschung. Konfiguriere die Modelle unter **Einstellungen → API**. Sie können nach einer Übung auch Feedback zu offenen Lese- und Höraufgaben geben. [Schreib- und API-Anleitung auf Englisch](writing.md)
+Bearbeite, speichere und exportiere Dokumente lokal unter [Schreiben](https://lingfern.com/writing). Der optionale Assistent bietet Hilfen für englisches Schreiben und Forschung. Konfiguriere die Modelle unter **Einstellungen → API**. Sie können nach einer Übung auch Feedback zu offenen Lese- und Höraufgaben geben. [Schreib- und API-Anleitung auf Englisch](writing.md) · `+` · `/` Skill · `@` Paket
+
+Prüfe die Änderungen vor dem Übernehmen und bewahre bei [komplexen Word-Layouts](writing-docx.md) das Original auf.
 
 - Wähle für geeignete gespeicherte Antworten Ziel, Material/Ausschnitt, Aufgabe, Antwort und Rückmeldung. Vorschau, Kopieren, Markdown-/JSON-Export und unterstützte Systemfreigabe sind möglich. Erhaltenes Feedback einfügen/importieren, prüfen und separat speichern; ursprüngliche Antworten und Bewertungen bleiben unverändert.
 - Verbinde einen **Streamable HTTP + OAuth**-Client mit `https://lingfern.com/mcp` und teile ausdrücklich einen Schnappschuss mit dieser Verbindung. Freigaben enden nach **24 Stunden** oder beim früheren Verbindungsablauf. Verwalte/widerrufe Freigaben und Clients in den Einstellungen. Berechtigte Clients können ihre Schnappschüsse suchen/lesen und mit eigener Berechtigung öffentliche Materialzusammenfassungen durchsuchen. [Einrichtung und Werkzeuge (Englisch)](mcp-clients.md).

@@ -4,7 +4,7 @@ import { localeSchema, type Locale } from '../shared/locale';
 
 export type NavDisplay = 'text' | 'icon' | 'both';
 export const navDisplay = (value?: string): value is NavDisplay => value === 'text' || value === 'icon' || value === 'both';
-export type InitialInterface = { locale: Locale; theme: string; palette: PaletteId; desktopNavDisplay: NavDisplay; mobileNavDisplay: NavDisplay; hasTreeDraft?: true };
+export type InitialInterface = { locale: Locale; theme: string; palette: PaletteId; desktopNavDisplay: NavDisplay; mobileNavDisplay: NavDisplay; hasTreeDraft?: true; writingProfileId?: string };
 export const defaultInterface = (locale: Locale): InitialInterface => ({ locale, theme: 'system', palette: 'basic', desktopNavDisplay: 'text', mobileNavDisplay: 'both' });
 
 export function applyInterfaceDisplay(locale: Locale, desktop: NavDisplay, mobile: NavDisplay) {
@@ -16,7 +16,7 @@ export function applyInterfaceDisplay(locale: Locale, desktop: NavDisplay, mobil
 }
 
 // Read presentation settings together before the first client paint; never save defaults.
-export async function readInitialInterface(fallback: Locale, checkTreeDraft = false): Promise<InitialInterface> {
+export async function readInitialInterface(fallback: Locale, checkTreeDraft = false, writingEntry = false): Promise<InitialInterface> {
   return db.transaction('r', profiles, settings, async () => {
     const selected = (await settings.get('activeProfile'))?.value;
     const profile = (selected ? await profiles.get(selected) : undefined) ?? await profiles.toCollection().first();
@@ -29,6 +29,7 @@ export async function readInitialInterface(fallback: Locale, checkTreeDraft = fa
       palette: paletteId(palette?.value),
       desktopNavDisplay: navDisplay(desktop?.value) ? desktop.value : 'text',
       mobileNavDisplay: navDisplay(mobile?.value) ? mobile.value : 'both',
+      ...(writingEntry && { writingProfileId: profile.id }),
       ...(checkTreeDraft && await settings.where(':id').equals(`profile:${profile.id}:treeDraft`).count() ? { hasTreeDraft: true } : {}),
     };
   });

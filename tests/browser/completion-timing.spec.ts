@@ -58,6 +58,7 @@ for (const [locale, title, confirm] of [['zh-Hans', '核对学习记录时间', 
   await expect(panel.locator('time')).toHaveCount(4);
   for (let index = 0; index < 4; index++) {
     const input = panel.locator('input').nth(index);
+    await expect(input).toHaveAttribute('autocomplete', 'off');
     await input.fill('2026-09-27T10:00');
     await input.blur();
     await panel.getByRole('button', { name: confirm, exact: true }).nth(index).click();

@@ -62,6 +62,7 @@ export function SettingsPicker(props: Props) {
   const menu = useRef<HTMLDivElement>(null);
   const present = useExitPresence(open, menu);
   const scroll = useRef<HTMLDivElement>(null);
+  const wasOpen = useRef(false);
   const isSelected = (option: Option) => props.multiple ? option.value ? props.value.includes(option.value) : !props.value.length : option.value === props.value;
   const selected = Math.max(0, options.findIndex(isSelected));
   const selectedText = props.display ?? (props.multiple ? options.filter(isSelected).map(option => option.label).join(' / ') : options.find(isSelected)?.label ?? '—');
@@ -126,7 +127,9 @@ export function SettingsPicker(props: Props) {
       popup.style.left = `${placement.left - origin.left - parent.clientLeft + parent.scrollLeft}px`;
       popup.style.top = `${placement.top - origin.top - parent.clientTop + parent.scrollTop}px`;
     };
-    update(open && !props.multiple);
+    // Save and layout updates can rerender an open menu while the user scrolls it.
+    update(open && !wasOpen.current && !props.multiple);
+    wasOpen.current = open;
     const visual = window.visualViewport;
     const reposition = () => update();
     window.addEventListener('resize', reposition);
@@ -146,7 +149,7 @@ export function SettingsPicker(props: Props) {
   function focusOption(index: number) {
     if (!menu.current || !scroll.current) return;
     const scroller = scroll.current, option = menu.current.querySelectorAll<HTMLButtonElement>('[role=option]')[index];
-    if (!option) return;
+    if (!option || document.activeElement === option) return;
     option.focus({ preventScroll: true });
     if (option.offsetTop < scroller.scrollTop) scroller.scrollTop = option.offsetTop;
     else if (option.offsetTop + option.offsetHeight > scroller.scrollTop + scroller.clientHeight) scroller.scrollTop = option.offsetTop + option.offsetHeight - scroller.clientHeight;

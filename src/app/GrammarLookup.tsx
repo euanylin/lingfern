@@ -1,3 +1,4 @@
+import { keyboardClick } from './cardInteraction';
 import { SingleLineField } from './SingleLineField';
 import { useBriefReferenceWait, useReferenceData } from './useReferenceData';
 import { AnimatedDetails } from './AnimatedDetails';
@@ -127,7 +128,7 @@ export function GrammarLookup({ locale, online, profileId, initialQuery = '', in
       <p className="muted">{online ? t.privacy : t.offline}</p>
     </section>
     {!visibleEntries && !reference.failed && <p role="status">{t.loading}</p>}{reference.failed && <p role="alert" className="error">{t.failed} <button type="button" className="button" onClick={event => {
-      if (event.detail === 0) searchInput.current?.focus();
+      if (keyboardClick(event.nativeEvent)) searchInput.current?.focus();
       reference.retry();
     }}>{messages('app')[locale].retry}</button></p>}
     {historyError && <p role="alert" className="error">{messages('lookupHistory_lookupHistoryCopy')[locale].saveFailed}</p>}
@@ -143,7 +144,7 @@ const GrammarEntry = memo(function GrammarEntry({ entry, entries, initialOpen, l
   return <AnimatedDetails id={`grammar-${entry.id}`} open={initiallyOpen} onExpandedChange={expanded => { if (expanded) { setOpen(true); void onRemember(entry.headword); } }} onToggle={event => setOpen(event.currentTarget.open)} onClickCapture={event => {
     const origin = pressOrigin.current;
     pressOrigin.current = undefined;
-    if (!origin || event.detail === 0 || Math.hypot(event.clientX - origin.x, event.clientY - origin.y) <= 4) return;
+    if (!origin || keyboardClick(event.nativeEvent) || Math.hypot(event.clientX - origin.x, event.clientY - origin.y) <= 4) return;
     const selection = window.getSelection();
     const summary = event.target instanceof Element ? event.target.closest('summary') : null;
     if (selection?.isCollapsed === false && summary?.contains(selection.anchorNode)) event.preventDefault();

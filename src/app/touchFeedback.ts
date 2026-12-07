@@ -13,6 +13,7 @@ export function touchFeedback() {
     // Keep touch mode while typing.
     if (textEntry(event.target) && !['Tab', 'Escape'].includes(event.key)) return;
     cancel();
+    document.documentElement.dataset.keyboardInput = '';
     delete document.documentElement.dataset.touchInput;
     delete document.documentElement.dataset.pointerInput;
   };
@@ -20,11 +21,12 @@ export function touchFeedback() {
     cancel();
     if (event.isPrimary) {
       document.documentElement.dataset.pointerInput = '';
+      delete document.documentElement.dataset.keyboardInput;
       if (['touch', 'pen'].includes(event.pointerType)) document.documentElement.dataset.touchInput = '';
       else delete document.documentElement.dataset.touchInput;
     }
     if (!event.isPrimary || !['touch', 'pen'].includes(event.pointerType) || !(event.target instanceof Element)) return;
-    const control = event.target.closest<HTMLElement>('button,a[href],summary,select,[role=option],label.option,label.package-row,label.offline-group-check,label.backup-file-label,input[type=range]');
+    const control = event.target.closest<HTMLElement>('button,a[href],summary,select,[role=option],label.option,label.package-row,label.offline-group-check,label.backup-file-label,label.writing-attach,label.writing-file,label.writing-context-option,input[type=range]');
     if (!control || control.matches(':disabled,[aria-disabled=true],.question-sheet-scrim') || control.closest('[inert],[aria-disabled=true]') || control.querySelector('input:disabled')) return;
     target = control; pointer = { id: event.pointerId, x: event.clientX, y: event.clientY }; state.start();
   };
@@ -51,6 +53,7 @@ export function touchFeedback() {
     cancel(); state.dispose();
     delete document.documentElement.dataset.touchInput;
     delete document.documentElement.dataset.pointerInput;
+    delete document.documentElement.dataset.keyboardInput;
     document.removeEventListener('pointerdown', start, true);
     document.removeEventListener('keydown', keyboard, true);
     document.removeEventListener('pointermove', move);

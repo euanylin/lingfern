@@ -9,7 +9,7 @@ page.on('pageerror', error => errors.push(error.message));
 await page.route('**/*', route => { if (route.request().url().startsWith(origin + '/')) return route.continue(); external.push(route.request().url()); return route.abort(); });
 const history = () => page.evaluate(() => new Promise((resolve, reject) => {
   const open = indexedDB.open('lingfern'); open.onerror = () => reject(open.error);
-  open.onsuccess = () => { const db = open.result, request = db.transaction('settings').objectStore('settings').get('profile:local-guest:lookupHistory'); request.onsuccess = () => { resolve(JSON.parse(request.result?.value ?? '[]')); db.close(); }; request.onerror = () => reject(request.error); };
+  open.onsuccess = () => { const db = open.result, request = db.transaction('syncEvents').objectStore('syncEvents').getAll(); request.onsuccess = () => { resolve(request.result.filter(event => event.profileId === 'local-guest' && event.type === 'lookup').map(event => event.payload)); db.close(); }; request.onerror = () => reject(request.error); };
 }));
 try {
   await page.goto(origin + '/library'); await page.evaluate(() => navigator.serviceWorker.ready); await page.reload();

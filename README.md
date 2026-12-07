@@ -153,7 +153,9 @@ The card shows syncing/synced/offline-pending/failure status and the last succes
 
 ## Writing, AI and MCP
 
-Use [Writing](https://lingfern.com/writing) to edit, save and export documents locally. Its optional Assistant offers English writing and research skills. Manage models in **Settings → API**, which also powers optional feedback on open Reading and Listening answers after practice. [Writing and API guide](docs/writing.md)
+Use [Writing](https://lingfern.com/writing) to edit, save and export documents locally. Its optional Assistant offers English writing and research skills. Manage models in **Settings → API**, which also powers optional feedback on open Reading and Listening answers after practice. [Writing and API guide](docs/writing.md) · `+` · `/` skill · `@` pack
+
+Review changes before accepting them and keep the original file for [complex Word layouts](docs/writing-docx.md).
 
 - For eligible saved responses, select the goal, material/excerpt, task, answer and feedback to include. Preview, copy, export Markdown/JSON or use system sharing where supported. Paste/import returned feedback, review it and save it separately; original answers and scores do not change.
 - Connect a compatible **Streamable HTTP + OAuth** client at `https://lingfern.com/mcp`, then explicitly share a snapshot with that connection. Shares expire after **24 hours**, or earlier when the connection expires. Manage/revoke shares and clients in Settings. Authorised clients can search/read their shared snapshots and, with the separate permission, search public material summaries. See [client setup and tools (English)](docs/mcp-clients.md).

@@ -45,6 +45,21 @@ test('failed audio never permits scoring and recovers on an explicit replay', as
   expect(records).toHaveLength(4); expect(records[0].assistance.audioCompleted).toBe(true); expect(records[0].assistance.playbackRequests).toBe(2);
 });
 
+test('retry restarts the recording after a failed request', async ({ page }) => {
+  let available = false;
+  await page.route('**/audio/**/*.mp3', route => available ? route.continue() : route.abort());
+  await openSnapshot(page, 'a1-listening', true);
+  const audio = page.locator('audio'), play = page.locator('.audio-play');
+  await audio.evaluate(element => { (element as HTMLAudioElement).muted = true; });
+  await play.click();
+  const alert = page.getByRole('alert').filter({ hasText: '音频播放失败' });
+  await expect(alert).toBeVisible();
+  available = true;
+  await alert.getByRole('button', { name: '重试', exact: true }).click();
+  await expect.poll(() => audio.evaluate(element => (element as HTMLAudioElement).ended)).toBe(true);
+  await expect(alert).toHaveCount(0);
+});
+
 test('listening answers share the player page and playback waits, cancels and stops on leaving', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 812 });
   await openSnapshot(page, 'a1-listening', true);
@@ -81,7 +96,40 @@ test('listening answers share the player page and playback waits, cancels and st
 });
 
 
-test('listening seek controls stay visible and keyboard-operable with system colors and reduced motion', async ({ page }, info) => {
+test('cancels stalled media and offers replay after startup times out', async ({ page }) => {
+  await openSnapshot(page, 'a1-listening', true);
+  await page.clock.install();
+  const audio = page.locator('audio'), play = page.locator('.audio-play');
+  await audio.evaluate((element: HTMLAudioElement) => {
+    const pause = element.pause.bind(element);
+    let rejectPlayback: ((reason: DOMException) => void) | undefined;
+    element.play = () => new Promise((_, reject) => {
+      rejectPlayback = reject;
+      element.dataset.playRequested = '';
+    });
+    element.pause = () => {
+      rejectPlayback?.(new DOMException('Playback paused', 'AbortError'));
+      rejectPlayback = undefined;
+      delete element.dataset.playRequested;
+      pause();
+    };
+  });
+  await play.click();
+  await page.clock.runFor(1500);
+  await expect(audio).toHaveAttribute('data-play-requested', '');
+  await play.click();
+  await expect(play).toHaveAccessibleName('播放 / 重听');
+  await expect(audio).not.toHaveAttribute('data-play-requested');
+
+  await play.click();
+  await page.clock.runFor(1500);
+  await expect(audio).toHaveAttribute('data-play-requested', '');
+  await page.clock.fastForward(15_000);
+  await expect(page.getByRole('alert')).toContainText('音频启动超时');
+  await expect(play).toHaveAccessibleName('播放 / 重听');
+});
+
+test('listening seek controls stay visible and keyboard-operable with system colors and reduced motion', async ({ page, browserName }, info) => {
   await page.setViewportSize({ width: 375, height: 700 });
   await page.emulateMedia({ forcedColors: 'active', reducedMotion: 'reduce' });
   await openSnapshot(page, 'a1-listening', true);
@@ -89,7 +137,7 @@ test('listening seek controls stay visible and keyboard-operable with system col
   await expect(slider).toBeEnabled();
   await slider.screenshot({ path: info.outputPath('system-color-timeline.png') });
   await expect(slider).toHaveCSS('appearance', 'auto');
-  await page.locator('.audio-play').press('Tab');
+  await page.locator('.audio-play').press(browserName === 'webkit' && process.platform === 'darwin' ? 'Alt+Tab' : 'Tab');
   await expect(slider).toBeFocused();
   await expect(slider).toHaveCSS('outline-style', 'solid');
   const before = Number(await slider.inputValue());

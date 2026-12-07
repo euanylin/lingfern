@@ -1,3 +1,4 @@
+import { keyboardClick } from './cardInteraction';
 import { replacePageHistory } from './pageHistory';
 import { messages, languageOptions } from '../locales';
 import { topicSchema } from '../shared/content';
@@ -58,7 +59,7 @@ export function FirstRun({ profileId, initial, locale, onLocale, onSaved, onComp
     } catch { if (live.current) setFailed(true); } finally { if (live.current) setBusy(false); }
   }
   return <section className="first-run">
-    <div className="first-run-top"><button className="back-button" aria-label={t.back} disabled={busy || value.step === 0} onClick={() => void move(value.step - 1)}><span dir="ltr" aria-hidden="true">←</span></button><span>{t.step.replace('{n}', String(value.step + 1))}</span><button className="button" disabled={busy} onClick={event => void move(value.step + 1, true, event.detail === 0)}>{t.skip}</button></div>
+    <div className="first-run-top"><button className="back-button" aria-label={t.back} disabled={busy || value.step === 0} onClick={() => void move(value.step - 1)}><span dir="ltr" aria-hidden="true">←</span></button><span>{t.step.replace('{n}', String(value.step + 1))}</span><button className="button" disabled={busy} onClick={event => void move(value.step + 1, true, keyboardClick(event.nativeEvent))}>{t.skip}</button></div>
     <h1 id={headingId} ref={heading} tabIndex={-1}>{t.headings[value.step]}</h1>
     <fieldset key={value.step} disabled={busy} aria-labelledby={headingId} className="first-run-choices" data-step-changed={stepChanged || undefined}>
       {value.step === 0 && <SettingsPicker label={t.headings[0]} value={locale} options={languageOptions} onChange={value => void changeLocale(value as Locale)}/>}
@@ -66,6 +67,6 @@ export function FirstRun({ profileId, initial, locale, onLocale, onSaved, onComp
       {value.step === 2 && <><p className="muted">{t.interestLimit} · {value.interests.length}/5</p>{themes.map((theme, index) => <label className="option" key={theme}><input type="checkbox" disabled={!value.interests.includes(theme) && value.interests.length >= 5} checked={value.interests.includes(theme)} onChange={event => setValue({ ...value, interests: event.target.checked ? [...value.interests, theme] : value.interests.filter(item => item !== theme) })}/><span>{t.themes[index]}</span></label>)}</>}
       {value.step === 3 && <>{(['reading', 'listening'] as const).map(skill => <fieldset key={skill}><legend>{t[skill]}</legend>{[undefined, ...levels].map((level, index) => <label className="option" key={level ?? 'none'}><input type="radio" name={skill} checked={value[skill] === level} onChange={() => setValue({ ...value, [skill]: level })}/><span>{level ? `${level} · ${t.levels[index - 1]}` : t.unsure}</span></label>)}</fieldset>)}</>}
     </fieldset>
-    <button className="primary" disabled={busy} onClick={event => void move(value.step + 1, false, event.detail === 0)}>{value.step === lastStep ? t.today : t.next}</button>{failed && <p role="alert" className="error">{t.error}</p>}
+    <button className="primary" disabled={busy} onClick={event => void move(value.step + 1, false, keyboardClick(event.nativeEvent))}>{value.step === lastStep ? t.today : t.next}</button>{failed && <p role="alert" className="error">{t.error}</p>}
   </section>;
 }

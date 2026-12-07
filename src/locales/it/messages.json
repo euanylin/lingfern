@@ -1,4 +1,5 @@
 {
+  "audioStartupTimeout": "La riproduzione audio ha impiegato troppo tempo ad avviarsi. Controlla l’uscita audio e riprova.",
   "api": {
     "noProviders": "Nessun fornitore API configurato.",
     "credentials": "Chiavi API",
@@ -61,6 +62,9 @@
     "count": "{count} documenti",
     "fileConnection": "Connessione GitHub",
     "message": "Scrivi all’assistente",
+    "effort": "Intensità di ragionamento",
+    "effortDefault": "Predefinita",
+    "chooseSkills": "Scegli un’abilità o un pacchetto",
     "filter": "Filtra documenti",
     "githubImport": "Importa da un repository GitHub pubblico",
     "connect": "Connetti",
@@ -269,8 +273,6 @@
     "add": "Nuova estensione",
     "save": "Salva",
     "auto": "Abbina le competenze alla richiesta",
-    "useInChat": "Usa in questa chat",
-    "backToChat": "Torna alla chat",
     "researchSkills": "Ricerca in linguistica applicata",
     "researchSkillsGuide": "Usa i manoscritti e le fonti forniti. I flussi locali con Python, Word e Zotero richiedono il pacchetto autonomo.",
     "builtInSkills": {
@@ -282,7 +284,13 @@
       "assessment": "Valutazione della scrittura",
       "feedback": "Feedback per l’apprendimento"
     },
-    "extensionGuide": "Controlla le estensioni importate prima di attivarle. Le abilità e le regole selezionate vengono inviate al modello con i messaggi.",
+    "contextLimit": "Riduci le abilità, i documenti o la cronologia e riprova.",
+    "builtInPacks": "Pacchetti integrati",
+    "installedExtensions": "Estensioni installate",
+    "extensionHelp": "Uso e privacy",
+    "newShort": "Crea",
+    "importShort": "Importa",
+    "extensionGuide": "Controlla le estensioni importate prima di attivarle. Le abilità e le regole selezionate vengono inviate al modello con i messaggi. / abilità   @ pacchetto",
     "importing": "Importazione…",
     "extensionImportError": "Importazione non riuscita. Controlla il formato del file o il repository, il commit e il percorso.",
     "importFromGithub": "Importa da GitHub",
@@ -1255,9 +1263,11 @@
   "onboarding": {
     "subToday": "Citazione del giorno ed esercizi di lettura e ascolto",
     "subLibrary": "Dizionario, tabella IPA e guida all’uso",
+    "subWriting": "Bozze locali, modifica di file Word e pareri facoltativi dell’IA",
+    "openWriting": "Apri Scrittura",
     "subSync": "Salvati su questo dispositivo; sincronizzabili con il tuo repository GitHub privato",
     "carousel": "Panoramica",
-    "slideN": "Scheda {n} di 3"
+    "slideN": "Scheda {n} di 4"
   },
   "practiceOptions": {
     "kind": "Tipo di domanda",

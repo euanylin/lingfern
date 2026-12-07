@@ -1,22 +1,24 @@
 import { liveQuery } from 'dexie';
-import { lazy, memo, Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { lazy, memo, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { writeApiSettings } from '../../data/apiSettings';
 import { saveWritingEdits } from '../../data/writing';
 import type { WritingRevision } from '../../shared/writing';
-import { writingAnswerProposals, writingModelIdentity as modelId, type WritingModel, type WritingMessage, type WritingAttachment } from '../../shared/writingAi';
+import { writingMessageLimit, writingConversationLimit, writingAnswerProposals, writingModelIdentity as modelId, type WritingModel, type WritingMessage, type WritingAttachment } from '../../shared/writingAi';
 import { contentOf } from './useWriting';
 import { addAttachments, attachmentLabel, type AttachmentFailure } from './attachments';
 import { dismissOnScroll, SettingsPicker } from '../SettingsPicker';
 import { ModelSettings } from '../api/ModelSettings';
-import { chooseApiModel, credentialFor, credentialName, saveApiModels, useApiSettings } from '../api/useApiSettings';
+import { chooseApiModel, credentialName, saveApiModels, useApiSettings } from '../api/useApiSettings';
 import { apiCopy } from '../api/copy';
 import { WritingIcon } from './WritingIcon';
 import { AssistantMark } from './AssistantMark';
 import { EmptyQuote } from './EmptyQuote';
 import { WritingDiff } from './WritingDiff';
+import { skillPacks, SkillInput } from './SkillInput';
 import { Extensions } from './Extensions';
 import { readExtensions, type WritingExtension } from './extensionStore';
-import { selectBuiltInSkills } from './builtInSkills';
-import { researchAllowsEdits, researchReferences, researchTitle, researchWorkspace, selectResearchSkills } from './researchSkills';
+import { builtInSkills, selectBuiltInSkills } from './builtInSkills';
+import { researchSkills, researchAllowsEdits, researchReferences, researchTitle, researchWorkspace, selectResearchSkills } from './researchSkills';
 import type { Locale } from '../../shared/locale';
 import { providerFailureText, streamWriting } from '../api/provider';
 import type { WritingCopy } from './copy';
@@ -31,14 +33,20 @@ const addModel = 'add-model';
 
 const AssistantReply = lazy(() => import('./AssistantReply').catch(() => ({ default: ({ text }: { text: string }) => text })));
 
-function Assistant({ profileId, locale, document, documents, selection, paragraph, blocked, t, onApplied, onClose, resizing }: {
-  profileId: string; locale: Locale; document?: WritingRevision; documents: WritingRevision[]; selection?: Passage | null; paragraph?: Passage;
+function Assistant({ profileId, removedSkills, locale, document, documents, selection, paragraph, blocked, t, onApplied, onClose, resizing, onReady }: {
+  profileId: string; removedSkills?: string[]; locale: Locale; document?: WritingRevision; documents: WritingRevision[]; selection?: Passage | null; paragraph?: Passage;
   blocked: boolean; t: WritingCopy; onApplied: (rows: WritingRevision[]) => void;
-  resizing: boolean; onClose: () => void;
+  resizing: boolean; onClose: () => void; onReady: (ready: boolean) => void;
 }) {
   const api = useApiSettings(profileId, 'writing');
   const { credentials, models, available: availableModels } = api;
+  const restoring = useRef(Boolean(globalThis.document.getElementById('writing-refresh-chrome')));
+  useLayoutEffect(() => { if (api.ready) onReady(true); }, [api.ready, onReady]);
   const activeModel = api.active?.item;
+  const credential = api.active?.credential;
+  const effortChoice = api.value?.writingEffort?.level ?? '';
+  const effort = activeModel?.effort;
+  const selectedEffort = effort?.levels.includes(effortChoice) ? effortChoice : '';
   const [modelError, setModelError] = useState('');
   const [scopeChoice, setScope] = useState<Scope>();
   const scope = scopeChoice ?? (document ? 'current' : 'none');
@@ -77,9 +85,19 @@ function Assistant({ profileId, locale, document, documents, selection, paragrap
   const missingContext = (scope !== 'none' && !context.length) || (scope === 'selection' && !selection) || (scope === 'paragraph' && !paragraph);
   const emptyLines = t.chatEmpty;
   const pickEmptyLine = () => emptyLines[Math.floor(Math.random() * emptyLines.length)] ?? emptyLines[0] ?? '';
-  const [emptyLine, setEmptyLine] = useState(pickEmptyLine);
+  const [emptyLine, setEmptyLine] = useState(() => {
+    try {
+      const index = sessionStorage.getItem('lingfern-writing-quote');
+      if (index !== null && emptyLines[Number(index)]) return emptyLines[Number(index)];
+    } catch { /* The greeting works without session storage. */ }
+    return pickEmptyLine();
+  });
   useEffect(() => {
     if (!emptyLines.includes(emptyLine)) setEmptyLine(pickEmptyLine());
+    else {
+      try { sessionStorage.setItem('lingfern-writing-quote', String(emptyLines.indexOf(emptyLine))); }
+      catch { /* Storage may be unavailable. */ }
+    }
   }, [emptyLines, emptyLine]);
   const [history, setHistory] = useState<ConversationMessage[]>([]);
   const [view, setView] = useState<'chat' | 'settings' | 'extensions'>('chat');
@@ -97,6 +115,10 @@ function Assistant({ profileId, locale, document, documents, selection, paragrap
   const [undone, setUndone] = useState<{ proposal: Proposal; saved: WritingRevision }[]>([]);
   const [extensionItems, setExtensions] = useState<WritingExtension[]>([]);
   const [active, setActive] = useState<string[]>([]);
+  const packs = useMemo(() => skillPacks(t, locale, removedSkills), [t, locale, removedSkills]);
+  useLayoutEffect(() => {
+    if (removedSkills?.length) setActive(ids => ids.some(id => removedSkills.includes(id)) ? ids.filter(id => !removedSkills.includes(id)) : ids);
+  }, [removedSkills]);
   const [mcpResult, setMcpResult] = useState('');
   const [auto, setAuto] = useState(false);
   const [menu, setMenu] = useState(false);
@@ -141,7 +163,11 @@ function Assistant({ profileId, locale, document, documents, selection, paragrap
     menu.querySelector('summary')?.focus();
   };
   useEffect(() => {
-    const sub = liveQuery(() => readExtensions(profileId)).subscribe({ next: setExtensions, error: () => setError(t.error) });
+    const sub = liveQuery(() => readExtensions(profileId)).subscribe({ next: items => {
+      setExtensions(items);
+      setActive(ids => ids.filter(id => builtInSkills.some(item => item.id === id) || researchSkills.some(item => item.id === id) ||
+        items.some(item => item.id === id && item.enabled && (item.kind === 'skill' || item.kind === 'rule'))));
+    }, error: () => setError(t.error) });
     return () => sub.unsubscribe();
   }, [profileId, t.error]);
   useEffect(() => () => controller.current?.abort(), []);
@@ -177,14 +203,15 @@ function Assistant({ profileId, locale, document, documents, selection, paragrap
     if (view === 'chat' && pinThread.current && thread.current) thread.current.scrollTop = thread.current.scrollHeight;
   }, [history, requestText, stream, proposals, view]);
 
+  const installed = (skill: { id: string }) => !removedSkills?.includes(skill.id);
   function skillsFor(instruction: string) {
     const tokens = instruction.toLowerCase().match(/[\p{L}\p{N}-]{4,}/gu) ?? [];
     const custom = extensionItems.filter(item => item.enabled && (item.kind === 'skill' || item.kind === 'rule') &&
-      (active.includes(item.id) || auto && item.kind === 'skill' && tokens.some(token => (item.name + ' ' + item.description).toLowerCase().includes(token))));
-    const writing = selectBuiltInSkills(instruction, active, t.builtInSkills);
-    const manualWriting = writing.some(skill => active.includes(skill.id));
-    const research = selectResearchSkills(manualWriting ? '' : instruction, active);
-    return { builtIn: research.length && !manualWriting ? [] : writing, research, custom };
+      (active.includes(item.id) || !active.length && auto && item.kind === 'skill' && tokens.some(token => (item.name + ' ' + item.description).toLowerCase().includes(token))));
+    const text = active.length ? '' : instruction;
+    const research = selectResearchSkills(active.includes(researchSkills[0].id) ? instruction : text, active).filter(installed);
+    const builtIn = research.length && !active.length ? [] : selectBuiltInSkills(text, active, t.builtInSkills).filter(installed);
+    return { builtIn, research, custom };
   }
   const preview = skillsFor(prompt);
   const previewSkills = [
@@ -196,7 +223,6 @@ function Assistant({ profileId, locale, document, documents, selection, paragrap
   async function generate(instruction: string, redo = false) {
     if (!activeModel || !instruction.trim() || running || fileQueue.current || blocked || proposals.length) return;
     const { provider, model } = activeModel;
-    const credential = credentialFor(credentials, activeModel);
     if (!credential) return;
     const key = credential.key;
     const documentRange = scope === 'selection' ? selection : scope === 'paragraph' ? paragraph : undefined;
@@ -206,7 +232,10 @@ function Assistant({ profileId, locale, document, documents, selection, paragrap
       id: row.id, title: row.title, markdown: range ? row.markdown.slice(range.start, range.end) : row.markdown,
     }));
     const skills = skillsFor(instruction);
-    if (redo && lastBuiltInSkills.current) Object.assign(skills, lastBuiltInSkills.current);
+    if (redo && lastBuiltInSkills.current) {
+      skills.builtIn = lastBuiltInSkills.current.builtIn.filter(installed);
+      skills.research = lastBuiltInSkills.current.research.filter(installed);
+    }
     const research = skills.research.length > 0;
     const requestedSkills = [
       ...[...skills.builtIn, ...skills.custom].map(({ name, content, files }) => ({
@@ -224,7 +253,10 @@ function Assistant({ profileId, locale, document, documents, selection, paragrap
     }) };
     // Omit previous document payloads from chat history.
     const previous = redo ? history.slice(0, -2) : history;
-    const messages = [...previous.slice(-10).map(({ role, content }) => ({ role, content })), message];
+    const messages = [...previous.slice(-10).map(({ role, content }) => ({ role, content: content.slice(0, 16_000) })), message];
+    if (message.content.length > writingMessageLimit || messages.reduce((size, item) => size + item.content.length, 0) > writingConversationLimit) {
+      setError(t.contextLimit); return;
+    }
     const operation = new AbortController();
     controller.current = operation;
     const sendingDraft = !redo && instruction === prompt;
@@ -232,7 +264,9 @@ function Assistant({ profileId, locale, document, documents, selection, paragrap
     setRequestText(instruction); pinThread.current = true;
     setError(''); setStream(''); setRunning(true);
     try {
-      const answer = await streamWriting({ provider, model, key, messages, attachments: redo ? [] : attachments, ...(activeModel.baseUrl ? { baseUrl: activeModel.baseUrl } : {}) }, operation.signal, setStream);
+      const answer = await streamWriting({ provider, model, key, messages,
+        ...(selectedEffort && { effort: selectedEffort, adaptive: effort?.adaptive }), attachments: redo ? [] : attachments, ...(activeModel.baseUrl ? { baseUrl: activeModel.baseUrl } : {}) }, operation.signal, setStream);
+      operation.signal.throwIfAborted();
       let proposalCount: number | undefined;
       const parsed = writingAnswerProposals(answer);
       if (parsed.success) {
@@ -256,7 +290,7 @@ function Assistant({ profileId, locale, document, documents, selection, paragrap
         proposalCount = next.length;
       }
       lastBuiltInSkills.current = { builtIn: skills.builtIn, research: skills.research };
-      setHistory([...previous.slice(-10), { role: 'user', content: instruction }, { role: 'assistant', content: answer.slice(0, 16_000), proposalCount }]);
+      setHistory([...previous.slice(-10), { role: 'user', content: instruction }, { role: 'assistant', content: answer, proposalCount }]);
       setStream('');
       if (!redo) setAttachments([]);
       if (!redo && mcpResult) setMcpResult(current => current === mcpResult ? '' : current);
@@ -305,13 +339,23 @@ function Assistant({ profileId, locale, document, documents, selection, paragrap
   const [switching, setSwitching] = useState(false);
   useLayoutEffect(() => { setSwitching(false); }, [api.active?.id]);
 
+  // A second tab or a key replacement can also change the recipient.
+  const recipient = useRef(credential);
+  useLayoutEffect(() => {
+    const prior = recipient.current;
+    recipient.current = credential;
+    if (prior && (prior.id !== credential?.id || prior.provider !== credential.provider
+      || prior.baseUrl !== credential.baseUrl || prior.key !== credential.key)) {
+      controller.current?.abort();
+      clearConversation();
+    }
+  }, [credential]);
+
   async function persistModel(id: string | undefined, next?: WritingModel[]) {
-    const choice = (next ?? models).find(item => modelId(item) === id);
     if (id !== api.active?.id) setSwitching(true);
     try {
       if (next) await saveApiModels(profileId, models, next, id, 'writing');
       else await chooseApiModel(profileId, 'writing', id);
-      if (activeModel && (!choice || activeModel.provider !== choice.provider || activeModel.baseUrl !== choice.baseUrl || activeModel.credentialId !== choice.credentialId)) clearConversation();
     } catch (error) {
       setSwitching(false);
       throw error;
@@ -329,12 +373,12 @@ function Assistant({ profileId, locale, document, documents, selection, paragrap
     await persistModel(id, next);
   }
 
-  const selectedModel = activeModel && availableModels.some(({ item }) => item === activeModel) ? modelId(activeModel) : '';
+  const selectedModel = api.active?.id ?? '';
   const canRegenerate = selectedModel && !switching && !running && !proposals.length && lastPrompt;
   const sendDisabled = switching || !prompt.trim() || blocked || readingFiles || missingContext || Boolean(proposals.length);
   const send = () => {
     if (sendDisabled || running || fileQueue.current) return;
-    if (!activeModel || !credentialFor(credentials, activeModel)) { openModels(); return; }
+    if (!credential) { openModels(); return; }
     void generate(prompt);
   };
 
@@ -358,7 +402,7 @@ function Assistant({ profileId, locale, document, documents, selection, paragrap
         <h2>{view === 'chat' ? t.assistant : view === 'settings' ? t.models : t.extensions}</h2>
       </div>
       <div className="writing-chat-controls">
-        {view === 'chat' && <div className="writing-chat-menu" onBlur={event => {
+        {view === 'chat' && <div className="writing-chat-menu" onMouseDown={event => event.preventDefault()} onBlur={event => {
           if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) setMenu(false);
         }}>
           <button type="button" ref={menuButton} className="button writing-icon-button" aria-label={t.assistantMenu} title={t.assistantMenu}
@@ -390,14 +434,14 @@ function Assistant({ profileId, locale, document, documents, selection, paragrap
       {modelError && <p className="error" role="alert">{modelError}</p>}
     </div>
     <div className="writing-chat-settings" hidden={view !== 'extensions'}>
-      {extensionItems.some(item => item.enabled && item.kind === 'skill') &&
-        <label className="writing-check writing-extension-auto"><input type="checkbox" checked={auto} onChange={event => setAuto(event.target.checked)}/> {t.auto}</label>}
-      <Extensions profileId={profileId} locale={locale} t={t} items={extensionItems} onDone={() => setView('chat')} active={active} setActive={setActive}
+      <Extensions profileId={profileId} packs={packs} t={t} items={extensionItems} onDisable={id => setActive(ids => ids.filter(key => key !== id))}
         onContext={value => { setMcpResult(value); setView('chat'); }} onPrompt={value => {
           const next = prompt ? prompt + '\n' + value : value;
           if (next.length > 8000) return false;
           setPrompt(next); setView('chat'); return true;
         }}/>
+      {extensionItems.some(item => item.enabled && item.kind === 'skill') &&
+        <button type="button" className="button writing-extension-auto" aria-pressed={auto} onClick={() => setAuto(!auto)}>{t.auto}</button>}
     </div>
     <div className="writing-chat-tools" hidden={view !== 'chat'}>
       <details className="writing-chat-context" ref={contextMenu} onBlur={event => {
@@ -406,7 +450,7 @@ function Assistant({ profileId, locale, document, documents, selection, paragrap
         <summary aria-label={`${t.context}: ${scopeLabel}`} title={t.context}>
           <WritingIcon name="document"/>
           <span className="writing-context-label">{t.context}</span>
-          <span className="writing-context-scope" dir="auto">{scopeLabel}</span>
+          <span className="writing-context-scope" data-title-id={scope === 'current' ? document?.id : undefined} dir="auto">{scopeLabel}</span>
           <span className="writing-context-caret" aria-hidden="true"/>
         </summary>
         <div className="writing-context-menu">
@@ -425,6 +469,16 @@ function Assistant({ profileId, locale, document, documents, selection, paragrap
           </fieldset>
         </div>
       </details>
+      {effort && <div className="writing-effort">
+        <SettingsPicker variant="field" label={t.effort} value={selectedEffort} disabled={switching || running}
+          options={[{ value: '', label: effort.defaultLevel ? t.effortDefault + ' · ' + effort.defaultLevel : t.effortDefault },
+            ...effort.levels.map(level => ({ value: level, label: level }))]} onChange={level => {
+              const modelId = api.active?.id;
+              void writeApiSettings(profileId, prior => ({
+                ...prior, writingEffort: level && modelId ? { modelId, level } : undefined,
+              })).catch(() => setError(t.error));
+            }}/>
+      </div>}
       {scope === 'multiple' && <div className="writing-context" role="group" aria-label={t.multiple}>
         {documents.map(row => <label key={row.id}>
           <input type="checkbox" disabled={running} checked={selected.includes(row.id)}
@@ -437,7 +491,7 @@ function Assistant({ profileId, locale, document, documents, selection, paragrap
       data-empty={empty || undefined}
       onScroll={event => { const viewport = event.currentTarget; pinThread.current = viewport.scrollHeight - viewport.scrollTop - viewport.clientHeight < 48; }}>
       {empty && <div className="writing-chat-empty">
-        <AssistantMark animated/>
+        <AssistantMark animated={!restoring.current}/>
         <EmptyQuote text={emptyLine} resizing={resizing}/>
       </div>}
       {history.map((item, index) => <div className="writing-chat-message" key={index} data-role={item.role} dir="auto">
@@ -467,9 +521,6 @@ function Assistant({ profileId, locale, document, documents, selection, paragrap
         event.stopPropagation();
         addFiles(files);
       }}>
-      {previewSkills.length > 0 && <button type="button" className="button writing-chat-skills" title={previewSkills.join(' · ')} onClick={() => setView('extensions')}>
-        <WritingIcon name="puzzle"/><span>{t.extensions} ({previewSkills.length}) · {previewSkills.join(' · ')}</span>
-      </button>}
       {mcpResult && <button className="button" type="button" onClick={() => setMcpResult('')}>{t.remove} · {t.mcp}</button>}
       {attachments.length > 0 && <ul className="writing-attachments" aria-label={t.attachFiles}>
         {attachments.map((attachment, index) => <li key={attachment.name + index} className="writing-attachment-chip">
@@ -479,23 +530,11 @@ function Assistant({ profileId, locale, document, documents, selection, paragrap
             onClick={() => setAttachments(items => items.filter((_, position) => position !== index))}><WritingIcon name="close"/></button>
         </li>)}
       </ul>}
-      <textarea autoComplete="off" ref={composer} rows={1} aria-label={t.instruction} placeholder={t.message} required maxLength={8000} value={prompt} onChange={event => setPrompt(event.target.value)}
-        onPaste={event => {
-          const files = [...(event.clipboardData?.files ?? [])];
-          if (files.length) { event.preventDefault(); addFiles(files); }
-        }}
-        onKeyDown={event => {
-          if (event.key !== 'Enter' || event.shiftKey || event.nativeEvent.isComposing || event.keyCode === 229 || !prompt.trim() || running) return;
-          event.preventDefault(); send();
-        }}/>
-      <div className="writing-compose-actions">
-        <div className="writing-compose-options">
-          <label className="button writing-icon-button writing-attach" title={t.attach} aria-label={t.attach}>
-            <WritingIcon name="attach"/>
-            <input type="file" multiple aria-label={t.attach} aria-busy={readingFiles} disabled={running || readingFiles}
-              onChange={event => { const files = [...(event.currentTarget.files ?? [])]; event.currentTarget.value = ''; addFiles(files); }}/>
-          </label>
-          {!availableModels.length ? <button type="button" className="button writing-add-model" onClick={openModels}>{t.addModel}</button>
+      <SkillInput t={t} groups={packs} input={composer} prompt={prompt} setPrompt={setPrompt} items={extensionItems}
+        active={active} setActive={setActive} preview={previewSkills} running={running} send={send} addFiles={addFiles} readingFiles={readingFiles}
+        modelPicker={!availableModels.length ? <button type="button" className="button writing-add-model" aria-label={t.addModel} title={t.addModel} onClick={openModels}>
+          <WritingIcon name="sliders"/><span>{t.addModel}</span>
+        </button>
             : <SettingsPicker variant="field" label={t.chooseModel} disabled={switching || running || !!proposals.length}
               value={selectedModel} display={selectedModel ? undefined : t.chooseModel}
               options={[
@@ -506,10 +545,8 @@ function Assistant({ profileId, locale, document, documents, selection, paragrap
                 })),
                 { value: addModel, label: t.addModel }]}
               onChange={chooseModel}/>}
-        </div>
-        {running ? <button type="button" className="primary writing-icon-button" aria-label={t.stop} title={t.stop} onClick={() => controller.current?.abort()}><WritingIcon name="stop"/></button>
-          : <button className="primary writing-icon-button" aria-label={t.send} title={t.send} disabled={sendDisabled}><WritingIcon name="send"/></button>}
-      </div>
+        submitButton={running ? <button type="button" className="primary writing-icon-button" aria-label={t.stop} title={t.stop} onClick={() => controller.current?.abort()}><WritingIcon name="stop"/></button>
+          : <button className="primary writing-icon-button" aria-label={t.send} title={t.send} disabled={sendDisabled}><WritingIcon name="send"/></button>}/>
     </form>
   </div>;
 }

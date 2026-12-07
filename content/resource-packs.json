@@ -17,10 +17,10 @@
     },
     {
       "id": "grammar",
-      "version": "8374359e8f546e1c",
-      "path": "/packs/grammar-8374359e8f546e1c.zip",
-      "bytes": 859839,
-      "sha256": "dfd36a2fcda84a5c741881bb06eaaf9754ccb01fc7c8a8fbd4e7ae2853ae62d0"
+      "version": "9a22abc76b320a66",
+      "path": "/packs/grammar-9a22abc76b320a66.zip",
+      "bytes": 859736,
+      "sha256": "11afe331ad842f8693ce550a53832e8888ff6fd96035be2085e240e6d28ff3c1"
     },
     {
       "id": "tree-parser",
@@ -59,10 +59,10 @@
     },
     {
       "id": "audio-a1",
-      "version": "89b2522e30289fbf",
-      "path": "/packs/audio-a1-89b2522e30289fbf.zip",
-      "bytes": 1274006,
-      "sha256": "fd29bbcfe8fbb4670b9605b44fd4202bc08d896c687ad67d4c7051e296c4840a"
+      "version": "d77cadc37e8a8a03",
+      "path": "/packs/audio-a1-d77cadc37e8a8a03.zip",
+      "bytes": 1273990,
+      "sha256": "ff7ef1de11e08721e076e08410a4b3146f1da1cf429cdfcd09682760acd7ae59"
     },
     {
       "id": "audio-a2",

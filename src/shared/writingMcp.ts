@@ -10,6 +10,6 @@ export const writingMcpRequest = z.object({
   protocol: mcpProtocol, message: z.object({
     jsonrpc: z.literal('2.0'), id: z.number().int().positive().optional(), method: z.enum(methods),
     params: z.record(z.string(), z.unknown()).optional(),
-  }).strict(),
+  }).strict().refine(message => (message.method === 'notifications/initialized') === (message.id === undefined)),
 }).strict();
 export type WritingMcpMethod = typeof methods[number];

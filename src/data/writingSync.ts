@@ -57,11 +57,14 @@ export async function adoptWriting(profileId: string, incoming: WritingSyncVersi
 
 // Only a single agreed head can advance the local copy.
 export async function applyWritingSync(profileId: string) {
-  const heads = await syncedWriting(profileId);
-  if (!heads.length) return { applied: 0, conflicts: 0 };
-  const byId = new Map(heads.map(head => [head.id, head]));
-  const keys = [...byId.keys()].map(id => [profileId, id]);
-  const [rows, prior] = await db.transaction('r', docs, bases, () => Promise.all([docs.bulkGet(keys), bases.bulkGet(keys)]));
+  // Never compare stale heads against a newer local save and its newly queued base.
+  const { byId, keys, rows, prior } = await db.transaction('r', events, docs, bases, async () => {
+    const heads = await syncedWriting(profileId);
+    const byId = new Map(heads.map(head => [head.id, head]));
+    const keys = [...byId.keys()].map(id => [profileId, id]);
+    const [rows, prior] = await Promise.all([docs.bulkGet(keys), bases.bulkGet(keys)]);
+    return { byId, keys, rows, prior };
+  });
   let applied = 0, conflicts = 0;
   for (const [index, { version, conflict }] of [...byId.values()].entries()) {
     if (conflict) { conflicts++; continue; }

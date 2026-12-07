@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { writingMcpRequest } from '../src/shared/writingMcp';
-import { customEndpoint, legacyDeepSeekBaseUrl, writingAiRequest, writingModelListRequest, writingModelListResponse, type WritingAttachment, type WritingMessage, type WritingModelListRequest } from '../src/shared/writingAi';
+import { effortLevel, type EffortOptions, customEndpoint, legacyDeepSeekBaseUrl, writingAiRequest, writingModelListRequest, writingModelListResponse, type WritingAttachment, type WritingMessage, type WritingModelListRequest } from '../src/shared/writingAi';
 import { boundedBody, privateJson } from './auth';
 import { gradeContextSchema } from '../src/shared/aiGrading';
 
@@ -33,8 +33,8 @@ function googleStream(body: ReadableStream<Uint8Array>) {
       if (!line.startsWith('data:')) continue;
       const raw = line.slice(5).trim();
       if (!raw) continue;
-      if (raw === '[DONE]') { finished = true; continue; }
-      let payload: { error?: unknown; promptFeedback?: { blockReason?: string }; candidates?: { content?: { parts?: { text?: unknown }[] }; finishReason?: string }[] };
+      if (raw === '[DONE]') continue;
+      let payload: { error?: unknown; promptFeedback?: { blockReason?: string }; candidates?: { content?: { parts?: { text?: unknown; thought?: boolean }[] }; finishReason?: string }[] };
       try { payload = JSON.parse(raw); } catch { throw new Error('PROVIDER_INVALID'); }
       const candidate = payload?.candidates?.[0];
       const reason = candidate?.finishReason;
@@ -44,7 +44,7 @@ function googleStream(body: ReadableStream<Uint8Array>) {
         return;
       }
       if (reason === 'STOP') finished = true;
-      const text = (candidate?.content?.parts ?? []).map(part => typeof part?.text === 'string' ? part.text : '').join('');
+      const text = (candidate?.content?.parts ?? []).map(part => typeof part?.text === 'string' && !part.thought ? part.text : '').join('');
       if (!text) continue;
       total += text.length;
       if (total > 200_000) throw new Error('PROVIDER_CAPACITY');
@@ -61,7 +61,7 @@ function googleStream(body: ReadableStream<Uint8Array>) {
   }));
 }
 
-function googleBody(system: string, messages: WritingMessage[], attachments: WritingAttachment[], maxTokens: number) {
+function googleBody(system: string, messages: WritingMessage[], attachments: WritingAttachment[], maxTokens: number, effort?: string) {
   return JSON.stringify({
     ...(system ? { systemInstruction: { parts: [{ text: system }] } } : {}),
     contents: messages.map((message, index) => ({
@@ -69,7 +69,7 @@ function googleBody(system: string, messages: WritingMessage[], attachments: Wri
       // Attach files only to the current turn.
       parts: index === messages.length - 1 ? [{ text: message.content }, ...attachmentParts(attachments, 'google')] : [{ text: message.content }],
     })),
-    generationConfig: { maxOutputTokens: maxTokens },
+    generationConfig: { maxOutputTokens: maxTokens, ...(effort && { thinkingConfig: { thinkingLevel: effort } }) },
   });
 }
 
@@ -114,11 +114,30 @@ async function boundedJson(response: Response): Promise<unknown> {
   return JSON.parse(new TextDecoder().decode(await boundedBody(response.body, 1_000_000)));
 }
 
+const item = (value: unknown) => (value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : undefined);
+
+function modelEffort(provider: WritingModelListRequest['provider'], model: Record<string, unknown>): EffortOptions | undefined {
+  const capabilities = item(model.capabilities);
+  const effort = item(model.effort) ?? item(capabilities?.effort) ?? item(model.reasoning_effort);
+  if (effort?.supported === false) return;
+  const advertised = effort?.supported_levels ?? effort?.enum ?? model.supported_reasoning_efforts ??
+    model.reasoning_effort_levels ?? model.supportedThinkingLevels ?? model.supported_reasoning_levels;
+  const listed = Array.isArray(advertised) ? advertised : Object.entries(effort ?? {})
+    .filter(([, option]) => item(option)?.supported === true).map(([name]) => name);
+  const levels = [...new Set(listed.flatMap(value => {
+    const parsed = effortLevel.safeParse(item(value)?.effort ?? value);
+    return parsed.success ? [parsed.data] : [];
+  }))].slice(0, 32);
+  if (!levels.length) return;
+  const preferred = effort?.default_level ?? model.default_reasoning_effort;
+  const adaptive = provider === 'anthropic' && item(item(item(capabilities?.thinking)?.types)?.adaptive)?.supported === true;
+  return { levels, ...(typeof preferred === 'string' && levels.includes(preferred) && { defaultLevel: preferred }), ...(adaptive && { adaptive: true }) };
+}
+
 function modelEntries(input: WritingModelListRequest, payload: unknown) {
-  const item = (value: unknown) => (value && typeof value === 'object' ? value as Record<string, unknown> : undefined);
   const list = input.provider === 'google' ? item(payload)?.models : item(payload)?.data;
   if (!Array.isArray(list)) throw new Error('MODEL_LIST_SHAPE');
-  const entries = new Map<string, { id: string; label?: string }>();
+  const entries = new Map<string, { id: string; label?: string; effort?: EffortOptions }>();
   for (const entry of list.slice(0, 500)) {
     const value = item(entry);
     if (!value) continue;
@@ -127,7 +146,7 @@ function modelEntries(input: WritingModelListRequest, payload: unknown) {
     if (typeof raw !== 'string' || !/^[a-zA-Z0-9._:/-]{1,120}$/.test(raw)) continue;
     const label = typeof value.displayName === 'string' ? value.displayName.slice(0, 200)
       : typeof value.display_name === 'string' ? value.display_name.slice(0, 200) : undefined;
-    if (!entries.has(raw) && entries.size < 200) entries.set(raw, { id: raw, ...(label ? { label } : {}) });
+    if (!entries.has(raw) && entries.size < 200) entries.set(raw, { id: raw, effort: modelEffort(input.provider, value), ...(label ? { label } : {}) });
   }
   return [...entries.values()].sort((a, b) => a.id.localeCompare(b.id));
 }
@@ -197,7 +216,7 @@ export async function writingRoute(request: Request, env: { LOCAL_AUTH?: string 
       input = writingAiRequest.parse({ ...connection, messages: [{ role: 'user', content: JSON.stringify(context) }] });
     } else input = writingAiRequest.parse(raw);
   } catch { return privateJson({ error: 'INPUT' }, 400); }
-  const { provider, model, key, messages, attachments } = input;
+  const { provider, model, key, messages, attachments, effort } = input;
   const system = grading ? gradingPrompt : systemPrompt;
   const maxTokens = grading ? 4096 : 8192;
   const anthropic = provider === 'anthropic';
@@ -216,9 +235,9 @@ export async function writingRoute(request: Request, env: { LOCAL_AUTH?: string 
   try {
     upstream = await fetch(target, {
       method: 'POST', headers, redirect: 'manual', signal: AbortSignal.any([request.signal, AbortSignal.timeout(grading ? 50_000 : 120_000)]),
-      body: anthropic ? JSON.stringify({ model, stream: true, max_tokens: maxTokens, system, messages: messages.map((message, index) => index === messages.length - 1 && attachments.length ? { ...message, content: [{ type: 'text', text: message.content }, ...attachmentParts(attachments, 'anthropic')] } : message) })
-        : provider === 'google' ? googleBody(system, messages, attachments, maxTokens)
-        : JSON.stringify({ model: legacyThinking ? 'deepseek-flash' : model, ...(legacyThinking && { thinking: { type: legacyThinking } }), stream: true, ...(provider === 'openai' ? { max_completion_tokens: maxTokens } : { max_tokens: maxTokens }), messages: [{ role: 'system', content: system }, ...messages.map((message, index) => index === messages.length - 1 && attachments.length ? { ...message, content: [{ type: 'text', text: message.content }, ...attachmentParts(attachments, 'openai')] } : message)] }),
+      body: anthropic ? JSON.stringify({ model, stream: true, max_tokens: maxTokens, ...(effort && { output_config: { effort }, ...(input.adaptive && { thinking: { type: 'adaptive' } }) }), system, messages: messages.map((message, index) => index === messages.length - 1 && attachments.length ? { ...message, content: [{ type: 'text', text: message.content }, ...attachmentParts(attachments, 'anthropic')] } : message) })
+        : provider === 'google' ? googleBody(system, messages, attachments, maxTokens, effort)
+        : JSON.stringify({ model: legacyThinking ? 'deepseek-flash' : model, ...(effort ? { reasoning_effort: effort } : legacyThinking && { thinking: { type: legacyThinking } }), stream: true, ...(provider === 'openai' ? { max_completion_tokens: maxTokens } : { max_tokens: maxTokens }), messages: [{ role: 'system', content: system }, ...messages.map((message, index) => index === messages.length - 1 && attachments.length ? { ...message, content: [{ type: 'text', text: message.content }, ...attachmentParts(attachments, 'openai')] } : message)] }),
     });
   } catch { return privateJson({ error: 'PROVIDER_UNAVAILABLE', reason: 'unavailable' }, 502); }
   if (refused(upstream)) {
@@ -290,12 +309,16 @@ export async function writingMcpRoute(request: Request, env: { LOCAL_AUTH?: stri
       return privateJson({ error: 'MCP_UPSTREAM' }, 502);
     }
     const type = upstream.headers.get('Content-Type') ?? '';
-    if (upstream.status === 202) return privateJson({ session: session ?? null, message: null });
-    if (!type.includes('application/json') && !type.includes('text/event-stream')) throw new Error('MCP_MEDIA_TYPE');
+    if (upstream.status === 202 || (!type.includes('application/json') && !type.includes('text/event-stream'))) {
+      await upstream.body?.cancel().catch(() => {});
+      if (upstream.status === 202 && message.id === undefined) return privateJson({ session: session ?? null, message: null });
+      throw new Error('MCP_RESPONSE');
+    }
     let payload;
     if (type.includes('text/event-stream')) payload = await readMcpReply(upstream.body, message.id);
     else payload = JSON.parse(new TextDecoder().decode(await boundedBody(upstream.body, 384_000)));
-    if (!payload || payload.jsonrpc !== '2.0' || payload.id !== message.id) throw new Error('MCP_RESPONSE');
+    if (!payload || payload.jsonrpc !== '2.0' || payload.id !== message.id || message.id === undefined
+      || ('result' in payload) === ('error' in payload)) throw new Error('MCP_RESPONSE');
     return privateJson({ session: upstream.headers.get('Mcp-Session-Id') ?? session ?? null, message: payload });
   } catch { return privateJson({ error: 'MCP_UPSTREAM' }, 502); }
 }

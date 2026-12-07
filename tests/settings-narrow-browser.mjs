@@ -20,14 +20,15 @@ try {
         const label = await row.locator(':scope > span').boundingBox();
         const rowBox = await row.boundingBox();
         const bounds = await trigger.boundingBox();
-        const required = await row.evaluate(el => { const text = el.querySelector(':scope > span'); const button = el.querySelector('button'); return text.offsetWidth + button.offsetWidth + 12 + 30; });
+        const required = await row.evaluate(el => { const text = el.querySelector(':scope > span'); const button = el.querySelector('button'); const style = getComputedStyle(el);
+          return text.offsetWidth + button.offsetWidth + parseFloat(style.columnGap) + parseFloat(style.paddingLeft) + parseFloat(style.paddingRight); });
         if (required > rowBox.width + 1) assert(bounds.y >= label.y + label.height - 1, 'Insufficient space must wrap the control');
         else assert(bounds.y < label.y + label.height, 'Fitting controls must stay inline');
         assert.equal(await value.evaluate(el => getComputedStyle(el).overflow), 'visible');
         const button = await trigger.boundingBox(), text = await value.boundingBox();
         assert(text.x >= button.x - 1 && text.x + text.width <= button.x + button.width + 1);
         await trigger.click();
-        const menu = page.locator('.setting-menu');
+        const menu = page.getByRole('listbox');
         const box = await menu.boundingBox();
         assert(box.x >= 0 && box.x + box.width <= width + 1);
         assert.equal(await menu.evaluate(el => el.scrollWidth > el.clientWidth), false);

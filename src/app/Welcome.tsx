@@ -1,3 +1,4 @@
+import { keyboardClick } from './cardInteraction';
 import './Welcome.css';
 import fernSymbol from '../../public/icon.svg?raw';
 import { WheelGestures } from 'wheel-gestures';
@@ -13,10 +14,12 @@ import { PracticeOptions } from './PracticeOptions';
 import { automaticPractice } from '../shared/practiceSelection';
 import { OfflineInstall } from './OfflineInstall';
 import { CommunityImport, InstalledResources } from './CommunityImport';
+import { WritingIcon } from './writing/WritingIcon';
 
 const previewFernSymbol = fernSymbol.replace(' role="img" aria-labelledby="title desc"', '').replace(/<(title|desc)\b[^>]*>[^<]*<\/\1>/g, '');
-const previewPages = ['today', 'library', 'settings'] as const;
+const previewPages = ['today', 'library', 'writing', 'settings'] as const;
 const wrapCard = (value: number) => ((value % previewPages.length) + previewPages.length) % previewPages.length;
+const nearestCardOffset = (value: number) => wrapCard(value + previewPages.length / 2) - previewPages.length / 2;
 
 type WelcomeProps = { locale: Locale; profileId: string; online: boolean; date: string; onDayChange: (day: string) => void; onContinue: () => void; settings: ReactNode };
 type TodayPreviewProps = Pick<WelcomeProps, 'locale' | 'profileId' | 'date' | 'onDayChange' | 'onContinue'> & { active: boolean };
@@ -44,9 +47,25 @@ const LibraryPreview = memo(function LibraryPreview({ locale, profileId, online 
   </div>;
 });
 
+function WritingPreview({ locale, openWriting }: { locale: Locale; openWriting: string }) {
+  const t = messages('writing')[locale];
+  return <div className="welcome-writing-preview">
+    <div className="welcome-writing-toolbar" aria-hidden="true">
+      <span><WritingIcon name="folder"/>{t.documents}</span>
+      <span><WritingIcon name="assistant"/>{t.assistant}</span>
+    </div>
+    <div className="welcome-writing-empty">
+      <WritingIcon name="document"/>
+      <p>{t.empty}</p>
+      <a className="button primary" href="/writing">{openWriting}</a>
+    </div>
+  </div>;
+}
+
 export function Welcome({ locale, profileId, online, date, onDayChange, onContinue, settings }: WelcomeProps) {
   const t = messages('onboarding')[locale], app = messages('app')[locale];
-  const subtitles = [t.subToday, t.subLibrary, `${app.preferences} · ${t.subSync}`];
+  const titles = { ...app, writing: messages('writing')[locale].title };
+  const subtitles = { today: t.subToday, library: t.subLibrary, writing: t.subWriting, settings: `${app.preferences} · ${t.subSync}` };
   const [active, setActive] = useState(0), [fernActive, setFernActive] = useState(true);
   const [width, setWidth] = useState(0), [reduced, setReduced] = useState(false);
   const [viewport, setViewport] = useState({ width: 0, height: 1 });
@@ -81,12 +100,12 @@ export function Welcome({ locale, profileId, online, date, onDayChange, onContin
     const next = wrapCard(Math.round(value));
     const followFocus = next !== selected.current && keyboard.current && cards.current[selected.current]?.window.contains(document.activeElement);
     if (next !== selected.current) { selected.current = next; setActive(next); }
-    const todayActive = Math.abs(wrapCard(value + 4.5) - 1.5) < .25;
+    const todayActive = Math.abs(nearestCardOffset(value)) < .25;
     if (todayActive !== growing.current) { growing.current = todayActive; setFernActive(todayActive); }
     cards.current.forEach((layers, index) => {
       if (!layers) return;
       const { card, window, shadow, shade } = layers;
-      const distance = wrapCard(index - value + 4.5) - 1.5, away = Math.abs(distance);
+      const distance = nearestCardOffset(index - value), away = Math.abs(distance);
       const scale = 1 - .12 * Math.min(away, 1) - .1 * Math.max(0, away - 1);
       // Project depth without tilting scroll surfaces.
       const projection = 1600 / (1600 + 100 * away);
@@ -116,7 +135,7 @@ export function Welcome({ locale, profileId, online, date, onDayChange, onContin
     idleUntil.current = performance.now() + 6000;
     cancelAnimationFrame(frame.current);
     // Choose the nearest loop copy, even during an unfinished drag.
-    if (!followDirection) target = current.current + (wrapCard(target - current.current + 4.5) - 1.5);
+    if (!followDirection) target = current.current + nearestCardOffset(target - current.current);
     const offset = current.current - target, toward = Math.sign(-offset);
     // Discard velocity away from the target.
     const speed = toward * Math.min(6, Math.max(0, toward * velocity), 18 * Math.abs(offset)), began = performance.now();
@@ -375,7 +394,7 @@ export function Welcome({ locale, profileId, online, date, onDayChange, onContin
     return <nav className={mobile ? 'mobile-nav welcome-mobile-nav' : 'desktop-nav'} dir="ltr" data-display={mobile ? 'both' : 'text'} aria-label={app.navigation}>
       {previewPages.map((name, target) => <a key={name} href={`/${name}`} aria-current={index === target ? 'page' : undefined}
         onClick={event => { event.preventDefault(); selectCard(target); }}>
-        {mobile && <NavIcon name={name}/>}<span className="nav-label" dir="auto">{app[name]}</span>
+        {mobile && <NavIcon name={name}/>}<span className="nav-label" dir="auto">{titles[name]}</span>
       </a>)}
     </nav>;
   }
@@ -407,7 +426,7 @@ export function Welcome({ locale, profileId, online, date, onDayChange, onContin
           if (!inputFrame.current) inputFrame.current = requestAnimationFrame(() => { inputFrame.current = 0; if (drag.current === held) livePaint.current(held.last); });
         }
       }} onPointerUp={end} onPointerCancel={end}
-      onClickCapture={event => { if (suppressClick.current) { suppressClick.current = false; if (event.detail > 0) { event.preventDefault(); event.stopPropagation(); } } }}>
+      onClickCapture={event => { if (suppressClick.current) { suppressClick.current = false; if (!keyboardClick(event.nativeEvent)) { event.preventDefault(); event.stopPropagation(); } } }}>
       {previewPages.map((name, index) => <div key={name} ref={node => {
         // Cache card layers outside the animation loop.
         cards.current[index] = node ? { card: node, window: node.querySelector<HTMLElement>('.welcome-window')!, shadow: node.querySelector<HTMLElement>('.welcome-shadow')!, shade: node.querySelector<HTMLElement>('.welcome-shade')! } : null;
@@ -416,13 +435,18 @@ export function Welcome({ locale, profileId, online, date, onDayChange, onContin
           <div className="welcome-shadow"/>
           <div className="welcome-window" inert={index !== 0}>
             <header className="welcome-site-header" dir="ltr"><span className="home-mark" role="img" aria-label="Lingfern"><span className="brand-symbol" aria-hidden="true" dangerouslySetInnerHTML={{ __html: previewFernSymbol }}/></span><span className="mobile-brand" role="img" aria-label="Lingfern"><span className="brand-symbol" aria-hidden="true" dangerouslySetInnerHTML={{ __html: previewFernSymbol }}/></span>{previewNav(index)}</header>
-            <div className="welcome-content">{name === 'today' ? <TodayPreview locale={locale} profileId={profileId} date={date} onDayChange={onDayChange} onContinue={onContinue} active={fernActive}/> : name === 'library' ? <div inert aria-hidden="true"><LibraryPreview key={profileId} locale={locale} profileId={profileId} online={online}/></div> : <div inert aria-hidden="true">{settings}</div>}</div>
+            <div className="welcome-content">
+              {name === 'today' && <TodayPreview locale={locale} profileId={profileId} date={date} onDayChange={onDayChange} onContinue={onContinue} active={fernActive}/>}
+              {name === 'library' && <div inert aria-hidden="true"><LibraryPreview key={profileId} locale={locale} profileId={profileId} online={online}/></div>}
+              {name === 'writing' && <WritingPreview locale={locale} openWriting={t.openWriting}/>}
+              {name === 'settings' && <div inert aria-hidden="true">{settings}</div>}
+            </div>
             {previewNav(index, true)}
             <div className="welcome-shade"/>
           </div>
         </div>)}
     </div>
-    <div className="welcome-caption"><div className="welcome-caption-copy" aria-live="polite" aria-atomic="true">{previewPages.map((name, index) => <div key={name} className="welcome-caption-slide" aria-hidden={index !== active} style={{ visibility: index === active ? 'visible' : 'hidden' }}><h1>{app[name]}</h1><p>{subtitles[index]}</p></div>)}</div>
+    <div className="welcome-caption"><div className="welcome-caption-copy" aria-live="polite" aria-atomic="true">{previewPages.map((name, index) => <div key={name} className="welcome-caption-slide" aria-hidden={index !== active} style={{ visibility: index === active ? 'visible' : 'hidden' }}><h1>{titles[name]}</h1><p>{subtitles[name]}</p></div>)}</div>
       <div className="welcome-controls"><div className="welcome-dots" dir="ltr">{previewPages.map((name, index) => <button key={name} type="button" aria-label={t.slideN.replace('{n}', String(index + 1))} aria-current={index === 0 ? 'true' : undefined} onClick={() => selectCard(index)}><span ref={node => { dots.current[index] = node; }}/></button>)}</div></div>
       <button type="button" className="primary welcome-start" onClick={onContinue}>{messages('corpusPractice')[locale].start}</button>
     </div>

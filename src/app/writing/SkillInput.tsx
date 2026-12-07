@@ -1,0 +1,161 @@
+import { useId, useLayoutEffect, useRef, useState, type FocusEvent, type KeyboardEvent, type ReactNode, type RefObject } from 'react';
+import type { Locale } from '../../shared/locale';
+import type { WritingCopy } from './copy';
+import type { WritingExtension } from './extensionStore';
+import { builtInSkills } from './builtInSkills';
+import { researchSkills, researchTitle } from './researchSkills';
+import { WritingIcon } from './WritingIcon';
+
+type Choice = { label: string; name: string; ids: string[]; pack?: boolean; source?: string };
+
+export function skillPacks(t: WritingCopy, locale: Locale, removed?: string[]) {
+  const skill = ({ id, name }: { id: string; name: string }, label: string) => ({ id, name, label, installed: !removed?.includes(id) });
+  return [
+    { name: 'writing', label: t.builtInSkills.title, skills: builtInSkills.map(item => skill(item, t.builtInSkills[item.purpose])) },
+    { name: 'apling', label: t.researchSkills, skills: researchSkills.map(item => skill(item, researchTitle(item, locale))) },
+  ];
+}
+
+export function SkillInput({ t, groups, input, prompt, setPrompt, items, active, setActive, preview, running, send, addFiles, readingFiles, modelPicker, submitButton }: {
+  t: WritingCopy; groups: ReturnType<typeof skillPacks>; input: RefObject<HTMLTextAreaElement | null>; prompt: string; setPrompt: (value: string) => void;
+  items: WritingExtension[]; active: string[]; setActive: (ids: string[]) => void; preview: string[];
+  readingFiles: boolean; modelPicker: ReactNode; submitButton: ReactNode;
+  running: boolean; send: () => void; addFiles: (files: File[]) => void;
+}) {
+  const id = useId();
+  const [picking, setPicking] = useState(false);
+  const [cursor, setCursor] = useState<number>();
+  const [highlight, setHighlight] = useState(0);
+  const caret = useRef<number | null>(null);
+  useLayoutEffect(() => {
+    if (caret.current === null) return;
+    input.current?.setSelectionRange(caret.current, caret.current);
+    caret.current = null;
+  }, [input, prompt]);
+  const selected = useRef<HTMLButtonElement>(null);
+  const [composing, setComposing] = useState(false);
+  const custom = items.filter(item => item.enabled && (item.kind === 'skill' || item.kind === 'rule'));
+  const singles: Choice[] = [];
+  const packs: Choice[] = [];
+  for (const group of groups) {
+    const ids = [];
+    for (const item of group.skills) {
+      if (!item.installed) continue;
+      singles.push({ label: item.label, source: group.label, name: item.name, ids: [item.id] });
+      ids.push(item.id);
+    }
+    if (ids.length) packs.push({ label: group.label, name: group.name, ids, pack: true });
+  }
+  const imported = new Map<string, Choice>();
+  for (const item of custom) {
+    singles.push({ label: item.name, name: item.name, source: item.pack?.name, ids: [item.id] });
+    if (!item.pack || item.kind !== 'skill') continue;
+    const { id, name } = item.pack;
+    if (!imported.has(id)) imported.set(id, { label: name, name, ids: [], pack: true });
+    imported.get(id)!.ids.push(item.id);
+  }
+  packs.push(...[...imported.values()].filter(pack => pack.ids.length > 1));
+  const chosen = packs.filter(pack => pack.ids.every(key => active.includes(key)));
+  const grouped = new Set(chosen.flatMap(pack => pack.ids));
+  chosen.push(...singles.filter(item => active.includes(item.ids[0]) && !grouped.has(item.ids[0])));
+
+  // Recognise a command only at a word boundary, never inside a URL or email address.
+  const token = !composing && cursor !== undefined && prompt.slice(0, cursor).match(/(?:^|\s)([/@])([^\s/@]*)$/u);
+  const query = token ? token[2].toLowerCase() : '';
+  const available = [...packs, ...singles].filter(item => item.ids.some(key => !active.includes(key)));
+  const options = picking ? available : token ? available.filter(item =>
+    !!item.pack === (token[1] === '@') && (item.label + ' ' + item.name).toLowerCase().includes(query)) : [];
+  const current = highlight < options.length ? highlight : 0;
+  const show = options.length > 0;
+  useLayoutEffect(() => { selected.current?.scrollIntoView({ block: 'nearest' }); }, [current, prompt, show]);
+
+  function update(box: HTMLTextAreaElement) {
+    setCursor(box.selectionStart === box.selectionEnd ? box.selectionStart : undefined);
+    setHighlight(0);
+  }
+
+  function choose(option: Choice) {
+    setActive([...new Set([...active, ...option.ids])]);
+    setPicking(false);
+    input.current?.focus();
+    if (picking || !token || cursor === undefined) return;
+    let start = cursor - token[2].length - 1;
+    if (start && prompt[start - 1] === ' ' && (cursor === prompt.length || prompt[cursor] === ' ')) start--;
+    setPrompt(prompt.slice(0, start) + prompt.slice(cursor));
+    setCursor(undefined);
+    caret.current = start;
+  }
+
+  function navigate(event: KeyboardEvent) {
+    if (show && !event.shiftKey && ['ArrowDown', 'ArrowUp', 'Enter', 'Tab', 'Escape'].includes(event.key)) {
+      event.preventDefault(); event.stopPropagation();
+      if (event.key === 'Escape') { setCursor(undefined); setPicking(false); }
+      else if (event.key === 'Enter' || event.key === 'Tab') choose(options[current]);
+      else setHighlight((current + (event.key === 'ArrowDown' ? 1 : -1) + options.length) % options.length);
+      return true;
+    }
+    return false;
+  }
+  function blur(event: FocusEvent) {
+    if (!event.relatedTarget?.closest('.writing-skill-menu')) { setPicking(false); setCursor(undefined); }
+  }
+
+  return <>
+    {chosen.length > 0 ? <div className="writing-selected-skills" aria-label={t.extensions} role="group">
+      {chosen.map(item => <button key={item.ids[0]} className="button writing-chat-skills" type="button" title={[item.label, item.source].filter(Boolean).join(' · ')}
+        aria-label={t.remove + ' · ' + item.label} onClick={() => {
+          setActive(active.filter(key => !item.ids.includes(key)));
+          input.current?.focus();
+        }}>
+        <bdi>{item.pack ? '@' : '/'}</bdi><span dir="auto">{item.label}</span><WritingIcon name="close"/>
+      </button>)}
+    </div> : preview.length > 0 && <div className="writing-chat-skills writing-matched" title={preview.join(' · ')} role="status">
+      <WritingIcon name="puzzle"/><span>{preview.length === 1 ? preview[0] : t.extensions + ' (' + preview.length + ')'}</span>
+    </div>}
+    {show && <div className="writing-skill-menu" id={id} role="listbox" aria-label={t.chooseSkills}>
+      {options.map((option, index) => <button key={(option.pack ? '@' : '/') + option.ids[0]} id={id + '-' + index} type="button" role="option"
+        ref={current === index ? selected : null} aria-selected={current === index} tabIndex={-1}
+        onMouseDown={event => event.preventDefault()} onClick={() => choose(option)}>
+        <bdi>{option.pack ? '@' : '/'}</bdi><span dir="auto">{option.label}</span>
+        {option.pack ? <small>{option.ids.length}</small> : option.source && <small dir="auto" title={option.source}>{option.source}</small>}
+      </button>)}
+    </div>}
+    <textarea autoComplete="off" ref={input} rows={1} aria-label={t.instruction} placeholder={t.message} required maxLength={8000}
+      aria-autocomplete="list" aria-controls={show ? id : undefined} aria-activedescendant={show ? id + '-' + current : undefined}
+      value={prompt} onChange={event => { setPrompt(event.target.value); update(event.target); }}
+      onSelect={event => {
+        const box = event.currentTarget;
+        if (cursor !== undefined && (box.selectionStart !== cursor || box.selectionEnd !== cursor)) update(box);
+      }} onBlur={blur}
+      onCompositionStart={() => setComposing(true)} onCompositionEnd={event => { setComposing(false); update(event.currentTarget); }}
+      onPaste={event => {
+        const files = [...(event.clipboardData?.files ?? [])];
+        if (files.length) { event.preventDefault(); addFiles(files); }
+      }}
+      onKeyDown={event => {
+        if (event.nativeEvent.isComposing || composing || event.keyCode === 229) return;
+        if (navigate(event)) return;
+        if (event.key !== 'Enter' || event.shiftKey || !prompt.trim() || running) return;
+        event.preventDefault(); send();
+      }}/>
+    <div className="writing-compose-actions">
+      <div className="writing-compose-options">
+        <label className="writing-icon-button writing-attach" title={t.attach} aria-label={t.attach}>
+          <WritingIcon name="attach"/>
+          <input type="file" multiple aria-label={t.attach} aria-busy={readingFiles} disabled={running || readingFiles}
+            onChange={event => { const files = [...(event.currentTarget.files ?? [])]; event.currentTarget.value = ''; addFiles(files); }}/>
+        </label>
+        <button type="button" className="button writing-icon-button writing-skill-picker" aria-label={t.chooseSkills} title={t.chooseSkills}
+          aria-haspopup="listbox" aria-expanded={picking} aria-controls={picking ? id : undefined} disabled={!available.length}
+          onMouseDown={event => event.preventDefault()} onClick={event => {
+            event.currentTarget.focus({ preventScroll: true });
+            setHighlight(0); setCursor(undefined); setPicking(!picking);
+          }} onKeyDown={event => { if (picking && event.key !== 'Tab') navigate(event); }} onBlur={blur}>
+          <WritingIcon name="plus"/>
+        </button>
+        {modelPicker}
+      </div>
+      {submitButton}
+    </div>
+  </>;
+}

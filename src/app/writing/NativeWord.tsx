@@ -1,3 +1,4 @@
+import { writingShortcut } from './shortcuts';
 import { dismissOnScroll, pickerMenuPosition } from '../SettingsPicker';
 import { PageZoom, writingPageFit } from './PageZoom';
 import { memo, useCallback, useEffect, useEffectEvent, useImperativeHandle, useLayoutEffect, useRef, useState, type RefObject } from 'react';
@@ -63,7 +64,7 @@ const wordPopup = [
   '.docx-toolbar__chart-insert-menu', '.docx-hf-chrome__options-menu', '.docx-notes-menu',
   '.docx-contextmenu', '.docx-content-control-menu', '.docx-content-control-widget-popup', '.docx-review__comment-menu-panel',
 ].join(',');
-const wordFields = 'form, input:not([type=file], [type=hidden], [type=checkbox], [type=radio], [type=range]), textarea, select, [contenteditable=true]';
+const wordFields = ':is(form, input:not([type=file], [type=hidden], [type=checkbox], [type=radio], [type=range]), textarea, select, [contenteditable=true]):not([autocomplete=off])';
 function disableAutofill(root: Element) {
   if (root.matches(wordFields)) root.setAttribute('autocomplete', 'off');
   for (const field of root.querySelectorAll(wordFields)) field.setAttribute('autocomplete', 'off');
@@ -172,7 +173,6 @@ function WordSession({ bytes, parts, locale, title, t, markdown, firstFormat, un
     let stop: (() => void) | undefined;
     const watch = new MutationObserver(records => {
       for (const record of records) {
-        if (record.target instanceof Element && record.target.closest('.docx-page')) continue;
         for (const node of record.addedNodes) if (node instanceof Element) disableAutofill(node);
       }
       if (!records.some(record => record.target instanceof Element && !record.target.closest('.docx-page'))) return;
@@ -273,7 +273,10 @@ function WordSession({ bytes, parts, locale, title, t, markdown, firstFormat, un
       ? uniqueRange(markdown, text, paragraph.start, paragraph.end) : uniqueRange(markdown, text);
     report(text ? selection ?? null : undefined, paragraph);
   }
-  useImperativeHandle(handle, () => ({ flush: save, report: reportSelection }));
+  useImperativeHandle(handle, () => ({
+    flush: save, report: reportSelection,
+    selectAll() { editor?.focus(); editor?.exec({ type: 'selectAll' }); },
+  }));
   const syncSelection = useEffectEvent(reportSelection);
   const reporting = !!report;
   useEffect(() => {
@@ -334,7 +337,7 @@ function WordSession({ bytes, parts, locale, title, t, markdown, firstFormat, un
           event.target.parentElement?.querySelector<HTMLButtonElement>('.docx-toolbar__swatch-apply:enabled')?.click();
           return;
         }
-        if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'f') {
+        if (writingShortcut(event.nativeEvent, 'f')) {
           event.preventDefault();
           setNavigation(false);
           setFinding(true);

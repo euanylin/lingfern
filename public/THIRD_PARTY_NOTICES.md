@@ -417,14 +417,6 @@ Source: https://github.com/ueberdosis/tiptap
 
 - [LICENSE.md](licenses/@tiptap__extension-dropcursor@3.35.1/LICENSE.md)
 
-## @tiptap/extension-file-handler 3.35.1
-
-Scope: runtime. License: MIT.
-
-Source: https://github.com/ueberdosis/tiptap
-
-- [LICENSE.md](licenses/@tiptap__extension-file-handler@3.35.1/LICENSE.md)
-
 ## @tiptap/extension-gapcursor 3.35.1
 
 Scope: runtime. License: MIT.
@@ -552,14 +544,6 @@ Scope: runtime. License: MIT.
 Source: https://github.com/ueberdosis/tiptap
 
 - [LICENSE.md](licenses/@tiptap__extension-text@3.35.1/LICENSE.md)
-
-## @tiptap/extension-text-style 3.35.1
-
-Scope: runtime. License: MIT.
-
-Source: https://github.com/ueberdosis/tiptap
-
-- [LICENSE.md](licenses/@tiptap__extension-text-style@3.35.1/LICENSE.md)
 
 ## @tiptap/extension-underline 3.35.1
 

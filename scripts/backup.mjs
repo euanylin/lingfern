@@ -45,7 +45,7 @@ async function backupUnlocked(root) {
   const current = new Map();
   async function scan(relative = '') {
     for (const entry of (await readdir(path.join(root, relative))).sort()) {
-      if (omit(entry)) continue;
+      if (omit(entry) || entry === 'backups' || /\.(bak|old|orig|swp|swo)$/i.test(entry) || entry.endsWith('~')) continue;
       const name = path.join(relative, entry);
       const stat = await lstat(path.join(root, name));
       if (stat.isSymbolicLink()) throw new Error(`Refusing symlink: ${name}`);

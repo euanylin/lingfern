@@ -8,7 +8,7 @@ import { paletteIds } from '../../src/shared/palettes';
 const origin = 'http://127.0.0.1:8787';
 
 async function openFile(page: Page, name: string, buffer: Buffer) {
-  await page.locator('.writing-file-trigger').click();
+  await page.locator('#root .writing-file-trigger').click();
   await page.getByRole('region', { name: '文件', exact: true }).getByLabel('打开', { exact: true })
     .setInputFiles({ name, mimeType: 'application/octet-stream', buffer });
   await expect(page.getByRole('region', { name: '文件', exact: true })).toBeHidden();
@@ -20,7 +20,7 @@ async function pick(page: Page, label: string, value: string) {
 }
 
 async function saveAs(page: Page, format: string) {
-  await page.locator('.writing-file-trigger').click();
+  await page.locator('#root .writing-file-trigger').click();
   await page.getByRole('button', { name: '另存为', exact: true }).click();
   await pick(page, '另存为', format);
 }
@@ -691,7 +691,7 @@ test('edits Word page orientation and retains the original and unrelated package
   await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller), { timeout: 30_000 }).toBe(true);
   await context.setOffline(true);
   await page.reload();
-  const layout = page.locator('.writing-paged');
+  const layout = page.locator('#root .writing-paged');
   await expect(layout).toBeVisible();
   await expect(layout.locator('.writing-word-surface')).toContainText('Native Word page');
   await expect(layout.locator('.docx-page')).toHaveCount(2);
@@ -846,6 +846,97 @@ test('Save exports the current text and typography after an empty Word autosave'
   await page.evaluate(() => window.dispatchEvent(new Event('afterprint')));
 });
 
+test('mobile typography arrows browse without focusing and show available fonts without the font API', async ({ browser }) => {
+  const page = await browser.newPage({ locale: 'zh-CN', hasTouch: true, viewport: { width: 390, height: 844 } });
+  try {
+    await page.addInitScript(() => Object.defineProperty(window, 'queryLocalFonts', { value: undefined }));
+    await page.goto(origin + '/writing');
+    await openFile(page, 'Mobile fonts.docx', await Packer.toBuffer(new Document({
+      sections: [{ children: [new Paragraph({ children: [new TextRun({ text: 'Mobile fonts', font: 'Document Font' })] })] }],
+    })));
+    const word = page.locator('.writing-word-editor');
+    for (const [label, option] of [['字体', 'Arial'], ['字号（磅）', '五号 10.5 pt']]) {
+      const button = word.getByRole('button', { name: label, exact: true });
+      const field = word.getByRole('combobox', { name: label, exact: true });
+      await button.tap();
+      const list = word.getByRole('listbox', { name: label, exact: true });
+      await expect(list.getByRole('option', { name: option, exact: true })).toBeVisible();
+      if (label === '字体') await expect(list.getByRole('option', { name: 'Document Font', exact: true })).toHaveCount(1);
+      await expect(button).not.toBeFocused();
+      await expect(field).not.toBeFocused();
+      await button.tap();
+      await expect(list).toBeHidden();
+    }
+    const font = word.getByRole('combobox', { name: '字体', exact: true });
+    await font.tap();
+    await expect(font).toBeFocused();
+    await font.fill('Custom mobile font');
+    await font.press('Enter');
+    await expect(font).toHaveValue('Custom mobile font');
+    await font.tap();
+    await expect(font).toBeFocused();
+    expect(await font.evaluate((field: HTMLInputElement) => field.selectionStart === field.selectionEnd)).toBe(true);
+    expect(await font.evaluate((field: HTMLInputElement) => {
+      field.select();
+      const menuAllowed = field.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
+      return { menuAllowed, collapsed: field.selectionStart === field.selectionEnd };
+    })).toEqual({ menuAllowed: false, collapsed: true });
+  } finally { await page.close(); }
+});
+
+test('a burst of mobile pinch moves scales Word from the initial distance and follows the midpoint', async ({ browser, browserName }) => {
+  test.skip(browserName !== 'chromium', 'Touch panning uses the Chromium protocol');
+  const page = await browser.newPage({ locale: 'zh-CN', hasTouch: true, viewport: { width: 390, height: 844 } });
+  try {
+    await page.goto(origin + '/writing');
+    await openFile(page, 'Pinch.docx', await Packer.toBuffer(new Document({
+      sections: [{ children: Array.from({ length: 72 }, (_, index) => new Paragraph('Pinch line ' + index)) }],
+    })));
+    const zoom = page.locator('.writing-zoom .setting-trigger');
+    await zoom.tap();
+    await page.locator('.writing-zoom [data-value="0.75"][role=option]').tap();
+    await expect(zoom).toHaveAttribute('data-value', '0.75');
+    const area = page.locator('.writing-word-surface');
+    const sheet = area.locator('.docx-page').first();
+    await area.evaluate(node => node.scrollTop = 230);
+    const start = (await area.boundingBox())!;
+    const before = (await sheet.boundingBox())!;
+    const x = start.x + 195, y = start.y + 120;
+    await area.evaluate((element, { x, y }) => {
+      function send(type: string, radius: number, centerY: number) {
+        const points = [-1, 1].map((sign, identifier) => new Touch({
+          identifier, target: element, clientX: x + radius * sign, clientY: centerY,
+        }));
+        element.dispatchEvent(new TouchEvent(type, { bubbles: true, cancelable: true,
+          touches: type === 'touchend' ? [] : points, changedTouches: points }));
+      }
+      send('touchstart', 40, y);
+      send('touchmove', 48, y + 10);
+      send('touchmove', 53, y + 20);
+      send('touchmove', 60, y + 30);
+      send('touchend', 64, y + 30);
+    }, { x, y });
+    await expect(zoom).toHaveAttribute('data-value', '1.2');
+    await expect.poll(async () => Math.abs((await sheet.boundingBox())!.y + (y - before.y) * 1.2 / .75 - (y + 30))).toBeLessThan(4);
+    const currentScroll = await area.evaluate(node => node.scrollTop);
+    const cdp = await page.context().newCDPSession(page);
+    for (const offset of [0, 30, 80, 120]) {
+      await cdp.send('Input.dispatchTouchEvent', { type: offset ? 'touchMove' : 'touchStart', touchPoints: [{ x, y: y + 60 - offset }] });
+    }
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await expect.poll(() => area.evaluate(node => node.scrollTop)).toBeGreaterThan(currentScroll + 40);
+    await expect(zoom).toHaveAttribute('data-value', '1.2');
+    expect(await page.evaluate(() => visualViewport?.scale)).toBe(1);
+    for (const radius of [64, 54, 48]) {
+      await cdp.send('Input.dispatchTouchEvent', { type: radius === 64 ? 'touchStart' : 'touchMove',
+        touchPoints: [-1, 1].map((sign, id) => ({ x: x + sign * radius, y, id })) });
+      if (radius !== 64) await expect(zoom).toHaveAttribute('data-value', radius === 54 ? '1.01' : '0.9');
+    }
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await expect(zoom).toHaveAttribute('data-value', '0.9');
+  } finally { await page.close(); }
+});
+
 test('a searchable Chinese size writes both half-point properties and reopens by name', async ({ page }, info) => {
   await page.goto(origin + '/writing');
   await page.locator('.writing-empty-create').click();
@@ -947,7 +1038,7 @@ test('round-trips mixed-script Word fonts and sizes with selection and undo', as
   await expect(size).toHaveValue('11');
   await expect(layout.locator('.writing-word-menu').getByRole('button', { name: '保存', exact: true })).toHaveCount(0);
   await font.click();
-  await expect(list.getByRole('option')).toHaveText(['Arial Unicode MS', 'Local Serif']);
+  await expect(list.getByRole('option')).toHaveText(['Arial Unicode MS', 'Local Serif', 'Cambria', 'Geeza Pro', 'Songti SC']);
   await font.fill('localserif-bold');
   await expect(list.getByRole('option')).toHaveText(['Local Serif']);
   await font.press('ArrowDown');

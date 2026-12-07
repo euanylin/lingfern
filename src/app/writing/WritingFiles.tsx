@@ -5,7 +5,7 @@ import type { WritingRevision } from '../../shared/writing';
 import { downloadTextFile } from '../downloadTextFile';
 import type { WritingCopy } from './copy';
 import type { Format } from './formats';
-import { fileStem, importAccept, importBatch } from './files';
+import { readWritingText, fileStem, importAccept, importBatch } from './files';
 import { WritingIcon } from './WritingIcon';
 
 export function WritingFiles({ archive, close, busy, setBusy, profileId, t, folder, document, documents, currentContent, onNew, onChoose, onImported, onBackup }: {
@@ -90,7 +90,7 @@ export function WritingFiles({ archive, close, busy, setBusy, profileId, t, fold
           const file = event.currentTarget.files?.[0]; event.currentTarget.value = '';
           if (file) void run(async () => {
             if (file.size > 64_000_000) throw new Error('WRITING_SIZE');
-            onImported(await restoreWriting(profileId, JSON.parse(await file.text())));
+            onImported(await restoreWriting(profileId, JSON.parse(await readWritingText(file))));
             setDone(t.restored);
           });
         }}/></label>

@@ -50,8 +50,8 @@ it('waits for activation before installation, bounds unsupported startup and res
     expect(finished).toBe(true);
     expect(vi.getTimerCount()).toBe(0);
     vi.stubGlobal('navigator', { serviceWorker: { ready: new Promise(() => {}) } });
-    const unavailable = expect(waitForOfflineWorker()).rejects.toThrow('UNSUPPORTED');
-    await vi.advanceTimersByTimeAsync(10_000);
+    const unavailable = expect(waitForOfflineWorker()).rejects.toThrow('WORKER_START_TIMEOUT');
+    await vi.advanceTimersByTimeAsync(60_000);
     await unavailable;
     expect(vi.getTimerCount()).toBe(0);
     const controller = new AbortController();

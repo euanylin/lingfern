@@ -29,7 +29,11 @@ export function publicPrerender(): Plugin {
       const index = bundle['index.html'];
       if (index?.type !== 'asset' || typeof index.source !== 'string') throw Error('PUBLIC_HTML_TEMPLATE');
       const template = index.source;
-      const server = await createServer({ mode: config.mode, server: { middlewareMode: true, watch: null, hmr: false, ws: false }, logLevel: 'error' });
+      // The renderer only loads SSR modules. Do not replace a running dev server's browser dependencies.
+      const server = await createServer({
+        mode: config.mode, optimizeDeps: { noDiscovery: true, include: [] }, logLevel: 'error',
+        server: { middlewareMode: true, watch: null, hmr: false, ws: false },
+      });
       try {
         const { render } = await server.ssrLoadModule('/src/prerender.tsx') as typeof import('../src/prerender');
         const day = new Date().toISOString().slice(0, 10);
@@ -38,9 +42,13 @@ export function publicPrerender(): Plugin {
           const base: PublicPageState = { path, day };
           if (path === '/library/grammar') base.grammar = await data('grammar/entries.json');
           if (path === '/library/ipa') { base.ipa = await data('ipa/entries.json'); base.sounds = await data('ipa/full-sounds.json'); }
-          const style = path === '/introduction' ? 'Welcome.css' : path === '/library/ipa' ? 'IpaChart.css' : undefined;
-          const asset = style ? Object.values(bundle).find(item => item.type === 'asset' && item.names.includes(style)) : undefined;
-          if (style && !asset) throw Error(`PUBLIC_CSS_MISSING:${style}`);
+          const styles = path === '/introduction' ? ['Welcome.css'] : path === '/library/ipa' ? ['IpaChart.css']
+            : path === '/writing' ? ['writing.css', 'assistant.css'] : [];
+          const sheets = styles.map(style => {
+            const asset = Object.values(bundle).find(item => item.type === 'asset' && item.names.includes(style));
+            if (!asset) throw Error(`PUBLIC_CSS_MISSING:${style}`);
+            return '/' + asset.fileName;
+          });
           for (const locale of localeSchema.options) {
             const state: PublicPageState = { ...base, locale };
             if (path === '/library/grammar' && !['en', 'zh-Hans', 'zh-Hant'].includes(locale)) state.grammarTranslation = await data(`grammar/i18n/${locale}.json`);
@@ -49,7 +57,9 @@ export function publicPrerender(): Plugin {
             const styled = extractPublicStyles(body);
             const json = JSON.stringify(state).replace(/&/g, '&amp;').replace(/'/g, '&#39;').replace(/</g, '&lt;');
             let html = renderPageHtml(template, path, '', locale).replace('<div id="root"></div>', () => `<div id="root" data-public-page='${json}'>${styled.html}</div>`);
-            if (asset && !html.includes(`href="/${asset.fileName}"`)) html = html.replace('</head>', `<link rel="stylesheet" href="/${asset.fileName}"></head>`);
+            for (const sheet of sheets) {
+              if (!html.includes(`href="${sheet}"`)) html = html.replace('</head>', `<link rel="stylesheet" href="${sheet}"></head>`);
+            }
             if (html === template || !html.includes('data-public-page=') || Buffer.byteLength(html) > 1024 * 1024) throw Error('PUBLIC_HTML_INVALID');
             const file = join(options.dir, prerenderPath(path, locale)!.slice(1));
             await mkdir(dirname(file), { recursive: true });

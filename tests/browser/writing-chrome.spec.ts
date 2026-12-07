@@ -53,6 +53,31 @@ async function overlaps(page: import('@playwright/test').Page, scope: string) {
   }, scope);
 }
 
+for (const hasTouch of [false, true]) {
+  test('document and editor footers stay aligned with ' + (hasTouch ? 'touch' : 'mouse') + ' input', async ({ browser }) => {
+    const context = await browser.newContext({ hasTouch, locale: 'zh-CN', colorScheme: hasTouch ? 'light' : 'dark' });
+    try {
+      const page = await context.newPage();
+      await page.goto(origin + '/writing');
+      for (const editing of [false, true]) {
+        if (editing) {
+          await page.locator('.writing-empty-create').click();
+          await expect(page.locator('.writing-editor .tiptap')).toBeVisible();
+        }
+        for (const [width, height] of [[320, 568], [390, 844], [640, 320], [736, 752], [767, 520], [768, 520], [1024, 768], [1440, 900]]) {
+          await page.setViewportSize({ width, height });
+          await openWritingPanels(page, 'documents');
+          await expect.poll(() => page.evaluate(() => {
+            const rail = document.querySelector('.writing-documents-footer')!.getBoundingClientRect();
+            const editor = document.querySelector('.writing-main .writing-footer')!.getBoundingClientRect();
+            return Math.max(Math.abs(rail.top - editor.top), Math.abs(rail.bottom - editor.bottom), Math.abs(rail.bottom - innerHeight));
+          }), { message: [width, height, editing].join('/') }).toBeLessThanOrEqual(0.5);
+        }
+      }
+    } finally { await context.close(); }
+  });
+}
+
 test('model settings, document rail and file menu keep every control clear of its neighbours', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 940 });
   await page.goto(origin + '/writing');
@@ -68,6 +93,151 @@ test('model settings, document rail and file menu keep every control clear of it
 
   await page.locator('.writing-file-trigger').click();
   expect(await overlaps(page, '.writing-file-menu')).toEqual([]);
+});
+
+const tabKey = (browser: string) => browser === 'webkit' && process.platform === 'darwin' ? 'Alt+Tab' : 'Tab';
+
+test('composer focus leaves its surface unchanged and only recolors the attachment icon', async ({ page, browserName }) => {
+  await page.goto(origin + '/writing');
+  await openWritingPanels(page, 'assistant');
+  const compose = page.locator('.writing-chat-compose');
+  const attach = compose.locator('.writing-attach');
+  const icon = attach.locator('svg');
+  const appearance = () => compose.evaluate(form => [form, form.querySelector('.writing-attach')!].map(node => {
+    const { border, outline, backgroundColor, boxShadow, transform } = getComputedStyle(node);
+    const { width, height } = node.getBoundingClientRect();
+    return { border, outline, backgroundColor, boxShadow, transform, width, height };
+  }));
+  for (const colorScheme of ['light', 'dark'] as const) {
+    await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' });
+    await page.mouse.move(1, 1);
+    await compose.locator('.writing-skill-picker').focus();
+    const rest = await appearance();
+    expect(rest[1]).toMatchObject({ backgroundColor: 'rgba(0, 0, 0, 0)', boxShadow: 'none', transform: 'none' });
+    const normal = await icon.evaluate(el => getComputedStyle(el).color);
+    await compose.locator('textarea').click();
+    await expect(compose.locator('.writing-skill-picker svg')).toHaveCSS('color', normal);
+    await expect(icon).toHaveCSS('color', normal);
+    expect(await appearance()).toEqual(rest);
+    await page.keyboard.press(tabKey(browserName));
+    await expect(attach.locator('input')).toBeFocused();
+    await expect(icon).not.toHaveCSS('color', normal);
+    expect(await appearance()).toEqual(rest);
+    await compose.locator('textarea').click();
+    await expect(icon).toHaveCSS('color', normal);
+    await attach.hover();
+    await expect(icon).not.toHaveCSS('color', normal);
+    expect(await appearance()).toEqual(rest);
+  }
+});
+
+test('Writing keeps selections inside editable content and out of the surrounding controls', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 820 });
+  await page.goto(origin + '/writing');
+  await page.locator('.writing-empty-create').click();
+  const editor = page.locator('.writing-editor .tiptap');
+  await editor.fill('Synthetic editable draft');
+  await openWritingPanels(page, 'documents', 'assistant');
+  const composer = page.locator('.writing-chat-compose textarea');
+  await expect(page.locator('.writing-chat-empty-quote')).toBeVisible();
+  const title = page.locator('.writing-filename');
+  await title.fill('Synthetic title');
+  await title.press('Enter');
+  await page.locator('.writing-file-trigger').focus();
+  await page.keyboard.press('ControlOrMeta+a');
+  // WebKit includes the paragraph boundary in Selection.toString(). Check clipboard text separately.
+  const selection = () => page.evaluate(() => window.getSelection()?.toString().replace(/\n$/, ''));
+  await expect.poll(selection).toBe('Synthetic editable draft');
+  for (const control of ['.writing-documents-total', '.writing-footer', '.writing-chat-empty-quote', '.writing-filename', '.writing-chat-compose textarea']) {
+    const node = page.locator('#root ' + control);
+    await expect(node).toHaveCSS('user-select', 'none');
+  }
+  await editor.click();
+  await editor.press('ControlOrMeta+a');
+  expect(await selection()).toBe('Synthetic editable draft');
+  const copied = await editor.evaluate(node => {
+    const event = new ClipboardEvent('copy', { clipboardData: new DataTransfer(), bubbles: true, cancelable: true });
+    node.dispatchEvent(event);
+    return event.clipboardData?.getData('text/plain');
+  });
+  expect(copied).toBe('Synthetic editable draft');
+  for (const field of [title, composer]) {
+    await field.click();
+    await field.fill('Select text');
+    await field.press('ControlOrMeta+a');
+    expect(await field.evaluate((el: HTMLTextAreaElement) => el.value.slice(el.selectionStart, el.selectionEnd))).toBe('Select text');
+  }
+});
+
+test('mobile and desktop Writing controls share feedback and release it after touch', async ({ browser }) => {
+  const read = async (hasTouch: boolean) => {
+    const p = await browser.newPage({ hasTouch, locale: 'zh-CN', colorScheme: 'dark', reducedMotion: 'reduce',
+      viewport: { width: hasTouch ? 390 : 1440, height: 820 } });
+    try {
+      await p.goto(origin + '/writing');
+      await p.locator('.writing-empty-create').click();
+      await expect(p.locator('.writing-editor .tiptap')).toBeVisible();
+      const states: string[][] = [];
+      for (const [panel, controls] of [
+        ['editor', ['.writing-file-trigger', '.writing-history-trigger', '.writing-documents-trigger']],
+        ['documents', ['.writing-documents-trash-link', '.writing-new']],
+        ['assistant', ['.writing-attach', '.writing-skill-picker', '.writing-chat-context > summary']],
+      ] as const) {
+        if (panel !== 'editor') await openWritingPanels(p, panel);
+        for (const selector of controls) {
+          const control = p.locator('#root ' + selector).first();
+          const style = () => control.evaluate(el => {
+            const { backgroundColor, transform } = getComputedStyle(el);
+            const icon = el.querySelector('.writing-context-scope') ?? el.querySelector('svg') ?? el;
+            return [getComputedStyle(icon).color, backgroundColor, transform];
+          });
+          await p.mouse.move(1, 1);
+          const rest = await style();
+          const touch = { pointerType: 'touch', isPrimary: true, pointerId: 10 };
+          if (hasTouch) await control.dispatchEvent('pointerdown', touch);
+          else await control.hover();
+          const pressed = await style();
+          states.push(rest, pressed);
+          expect(pressed, selector).not.toEqual(rest);
+          if (hasTouch) await control.dispatchEvent('pointerup', touch);
+          else await p.mouse.move(1, 1);
+          await expect.poll(style, { message: selector }).toEqual(rest);
+        }
+      }
+      if (hasTouch) {
+        const input = p.locator('.writing-chat-compose textarea');
+        await input.tap();
+        await expect(input).toBeFocused();
+        await p.locator('.writing-skill-picker').tap();
+        await expect(p.locator('.writing-skill-menu')).toBeVisible();
+        await p.locator('.writing-skill-picker').tap();
+        await expect(p.locator('.writing-skill-menu')).toBeHidden();
+      }
+      return states;
+    } finally { await p.close(); }
+  };
+  expect(await read(true)).toEqual(await read(false));
+});
+
+test('the trash control changes only its ink on hover and keyboard focus', async ({ page, browserName }) => {
+  await page.goto(origin + '/writing');
+  await openWritingPanels(page, 'documents');
+  const trash = page.locator('#writing-documents .writing-documents-trash-link');
+  const style = () => trash.evaluate(el => {
+    const { color, backgroundColor, transform } = getComputedStyle(el);
+    return { color, backgroundColor, transform };
+  });
+  const rest = await style();
+  expect(rest).toMatchObject({ backgroundColor: 'rgba(0, 0, 0, 0)', transform: 'none' });
+  await trash.hover();
+  await expect.poll(async () => (await style()).color).not.toBe(rest.color);
+  expect(await style()).toMatchObject({ backgroundColor: rest.backgroundColor, transform: rest.transform });
+  await page.mouse.move(500, 120);
+  await page.locator('#writing-documents .writing-documents-selectall').focus();
+  await page.keyboard.press(tabKey(browserName));
+  await expect(trash).toBeFocused();
+  await expect.poll(async () => (await style()).color).not.toBe(rest.color);
+  expect(await style()).toMatchObject({ backgroundColor: rest.backgroundColor, transform: rest.transform });
 });
 
 test('multi-selection supports whole-row clicks, modifier keys and batch trash', async ({ page }) => {
@@ -494,11 +664,28 @@ for (const locale of Object.keys(languagePacks) as Locale[]) {
       await assistant.getByRole('button', { name: t.back, exact: true }).click();
       await assistant.getByRole('button', { name: t.assistantMenu, exact: true }).click();
       await assistant.getByRole('menuitem', { name: t.extensions, exact: true }).click();
-      const builtIn = assistant.locator('.writing-builtin-skills');
-      await builtIn.getByText(t.builtInSkills.title, { exact: true }).click();
-      await expect(builtIn.getByRole('checkbox')).toHaveCount(6);
-      expect.soft(await controlsOutside(assistant, controls), 'built-in skills').toEqual([]);
-      await builtIn.getByText(t.builtInSkills.title, { exact: true }).click();
+      await expect(assistant.locator('.writing-extensions input[type=checkbox]')).toHaveCount(0);
+      await assistant.locator('.writing-pack-name').last().click();
+      await expect(assistant.locator('.writing-pack-member')).toHaveCount(13);
+      expect.soft(await controlsOutside(assistant, '.writing-extension-actions > *, .writing-pack-row > *'), 'extension manager').toEqual([]);
+      await assistant.getByRole('button', { name: t.back, exact: true }).click();
+      const prompt = assistant.getByRole('textbox', { name: t.instruction });
+      await expect(prompt).toHaveAttribute('placeholder', t.message);
+      const picker = assistant.getByRole('button', { name: t.chooseSkills });
+      await picker.click();
+      await expect(assistant.locator('.writing-skill-menu button')).toHaveCount(21);
+      await picker.press('Escape');
+      await prompt.fill('@');
+      const packs = assistant.locator('.writing-skill-menu');
+      await expect(packs.getByRole('option')).toHaveCount(2);
+      await expect(packs).toContainText(t.builtInSkills.title);
+      expect.soft(await controlsOutside(assistant, '.writing-skill-menu, .writing-skill-menu button'), 'skill packs').toEqual([]);
+      await prompt.press('Escape');
+      await prompt.fill('/');
+      await expect(packs.getByRole('option')).toHaveCount(19);
+      await prompt.press('Escape');
+      await assistant.getByRole('button', { name: t.assistantMenu, exact: true }).click();
+      await assistant.getByRole('menuitem', { name: t.extensions, exact: true }).click();
       await assistant.getByRole('button', { name: t.add, exact: true }).click();
       const type = assistant.locator('.writing-extension-editor .setting-trigger');
       await expect(type).toBeVisible();

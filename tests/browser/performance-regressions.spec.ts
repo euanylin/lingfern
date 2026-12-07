@@ -27,6 +27,7 @@ test('resource topic rows mount on expansion and retain their selection through 
 test('dictionary suggestions reuse community terms while typing and refresh after a local package change', async ({ page }) => {
   await page.goto('/library/dictionary');
   await expect(page.getByRole('textbox')).toBeVisible();
+  await expect(page.getByRole('textbox')).toBeEnabled();
   await page.evaluate(async () => {
     const path = '/src/data/db.ts', data = await import(path), where = data.communityPacks.where.bind(data.communityPacks);
     Reflect.set(window, 'dictionaryReads', 0);

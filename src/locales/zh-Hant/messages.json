@@ -1,4 +1,5 @@
 {
+  "audioStartupTimeout": "音訊啟動逾時。請檢查音訊輸出裝置後再試一次。",
   "api": {
     "noProviders": "尚未設定 API 服務商。",
     "credentials": "API 金鑰",
@@ -61,6 +62,9 @@
     "count": "{count} 個文件",
     "fileConnection": "GitHub 連線",
     "message": "輸入訊息",
+    "effort": "思考強度",
+    "effortDefault": "預設",
+    "chooseSkills": "選擇技能或技能包",
     "filter": "篩選文件",
     "githubImport": "從公開 GitHub 儲存庫匯入",
     "connect": "連線",
@@ -269,8 +273,6 @@
     "add": "新增擴充功能",
     "save": "儲存",
     "auto": "依指令配對技能",
-    "useInChat": "用於目前對話",
-    "backToChat": "返回對話",
     "researchSkills": "應用語言學研究",
     "researchSkillsGuide": "以提供的稿件與證據為依據。Python 指令碼、Word 修訂匯出與 Zotero 工作流程請使用獨立技能包。",
     "builtInSkills": {
@@ -282,7 +284,13 @@
       "assessment": "寫作評量",
       "feedback": "學習回饋"
     },
-    "extensionGuide": "匯入後先檢查內容，再啟用擴充功能。勾選的技能和規則會隨訊息傳給模型。",
+    "contextLimit": "請減少技能、文件或對話內容後重試。",
+    "builtInPacks": "內建技能包",
+    "installedExtensions": "已安裝",
+    "extensionHelp": "使用與隱私",
+    "newShort": "建立",
+    "importShort": "匯入",
+    "extensionGuide": "請先檢查擴充功能再啟用。輸入 / 選擇技能或規則，輸入 @ 選擇技能包。所選內容會隨訊息傳送給模型。",
     "importing": "正在匯入…",
     "extensionImportError": "匯入失敗。請檢查檔案格式或儲存庫、提交和路徑。",
     "importFromGithub": "從 GitHub 匯入",
@@ -1255,9 +1263,11 @@
   "onboarding": {
     "subToday": "每日一句和聽讀練習",
     "subLibrary": "詞典、發音表和用法詞典",
+    "subWriting": "本機儲存草稿、編輯 Word 文件，按需取得 AI 回饋",
+    "openWriting": "開啟寫作",
     "subSync": "儲存在本機，可同步到你的私人 GitHub 儲存庫",
     "carousel": "功能介紹",
-    "slideN": "第 {n} 張，共 3 張"
+    "slideN": "第 {n} 張，共 4 張"
   },
   "practiceOptions": {
     "kind": "題型",

@@ -21,6 +21,7 @@ try{
  const official = {name:'grammar.zip',mimeType:'application/zip',buffer:await readFile('public'+grammar.path)};
  const sample = {name:'private.zip',mimeType:'application/zip',buffer:custom};
  const bad = {name:'broken.zip',mimeType:'application/zip',buffer:Buffer.from('invalid')};
+ await page.evaluate(() => navigator.serviceWorker.ready.then(() => true));
  await chooser.setInputFiles([official,bad,sample]);
  await expect(status).toContainText('资源包无效或安装失败。');
  await expect(status).toContainText('broken.zip');

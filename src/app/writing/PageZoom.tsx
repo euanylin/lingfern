@@ -14,6 +14,24 @@ const presets = [.25, .5, .75, 1, 1.25, 1.5, 2];
 const sheet = '.writing-page-sheet, .docx-page';
 const surfaceSelector = '.writing-page-scroll, .writing-word-surface';
 type Position = { id: string; word: boolean; left: number; top: number; scale: number; fit: boolean };
+type Anchor = { index: number; x: number; y: number; dx: number; dy: number };
+
+function pageAnchor(area: HTMLElement, zoom: number, x: number, y: number): Anchor | undefined {
+  const pages = [...area.querySelectorAll(sheet)];
+  const page = document.elementFromPoint(x, y)?.closest(sheet) ?? pages.find(item => {
+    const rect = item.getBoundingClientRect();
+    return y >= rect.top && y < rect.bottom;
+  }) ?? pages[0];
+  if (!page || !area.contains(page)) return;
+  const rect = page.getBoundingClientRect();
+  return { index: pages.indexOf(page), x, y, dx: (x - rect.left) / zoom, dy: (y - rect.top) / zoom };
+}
+
+function alignPage(area: HTMLElement, point: Anchor, zoom: number) {
+  // Word can replace page nodes when zoom changes.
+  const rect = area.querySelectorAll(sheet)[point.index]?.getBoundingClientRect();
+  if (rect) area.scrollBy({ left: rect.left + point.dx * zoom - point.x, top: rect.top + point.dy * zoom - point.y, behavior: 'instant' });
+}
 
 function readPosition(key: string, id: string, word: boolean): Position | undefined {
   try {
@@ -32,27 +50,22 @@ export function PageZoom({ zoom, setZoom, auto, isFit, levels = presets }: {
   const [custom, setCustom] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
   const viewport = useRef<HTMLElement | null>(null);
-  const anchor = useRef<{ index: number; x: number; y: number; dx: number; dy: number } | null>(null);
+  const anchor = useRef<Anchor>(undefined);
   const min = levels[0], max = levels[levels.length - 1];
 
-  function change(next: number, x?: number, y?: number) {
+  function change(next: number, x?: number, y?: number, point?: Anchor) {
     const area = viewport.current;
     if (!area) return;
     const scale = Math.max(min, Math.min(max, Math.round(next * 100) / 100));
-    if (scale === zoom) { if (isFit) setZoom(scale); return; }
+    if (scale === zoom) {
+      if (point) alignPage(area, point, zoom);
+      if (isFit) setZoom(scale);
+      return;
+    }
     const box = area.getBoundingClientRect();
     x ??= box.left + box.width / 2;
     y ??= box.top + box.height / 2;
-    const pointY = y;
-    const pages = [...area.querySelectorAll(sheet)];
-    const page = document.elementFromPoint(x, y)?.closest(sheet) ?? pages.find(item => {
-      const rect = item.getBoundingClientRect();
-      return pointY >= rect.top && pointY < rect.bottom;
-    }) ?? pages[0];
-    if (page && area.contains(page)) {
-      const rect = page.getBoundingClientRect();
-      anchor.current = { index: pages.indexOf(page), x, y, dx: (x - rect.left) / zoom, dy: (y - rect.top) / zoom };
-    }
+    anchor.current = point ?? pageAnchor(area, zoom, x, y);
     setZoom(scale);
   }
 
@@ -60,10 +73,8 @@ export function PageZoom({ zoom, setZoom, auto, isFit, levels = presets }: {
   useLayoutEffect(() => {
     const area = viewport.current, point = anchor.current;
     if (!area || !point) return;
-    anchor.current = null;
-    // DOCX replaces page nodes on zoom.
-    const rect = area.querySelectorAll(sheet)[point.index]?.getBoundingClientRect();
-    if (rect) area.scrollBy({ left: rect.left + point.dx * zoom - point.x, top: rect.top + point.dy * zoom - point.y, behavior: 'instant' });
+    anchor.current = undefined;
+    alignPage(area, point, zoom);
   }, [zoom]);
 
   const profileId = context?.profileId;
@@ -127,39 +138,84 @@ export function PageZoom({ zoom, setZoom, auto, isFit, levels = presets }: {
   useEffect(() => { scheduleSave.current?.(); }, [zoom, isFit]);
 
   const scaleBy = useEffectEvent((ratio: number, x: number, y: number) => change(zoom * ratio, x, y));
+  const startPinch = useEffectEvent((area: HTMLElement, x: number, y: number) => ({ zoom, point: pageAnchor(area, zoom, x, y) }));
+  const applyPinch = useEffectEvent((next: number, x: number, y: number, point?: Anchor) => change(next, x, y, point && { ...point, x, y }));
   useEffect(() => {
     const area = host?.closest('.writing-main')?.querySelector<HTMLElement>(surfaceSelector);
     if (!area) return;
     viewport.current = area;
-    let distance = 0, safariScale = 0;
+    let gestureScale = 0, frame = 0;
+    let start: (ReturnType<typeof startPinch> & { distance: number; ids: [number, number] }) | undefined;
+    let latest: { scale: number; x: number; y: number; point?: Anchor } | undefined;
+    let tracking: AbortController | undefined;
+    const stopPinch = () => {
+      start = undefined;
+      tracking?.abort();
+      tracking = undefined;
+    };
+    const paint = () => {
+      frame = 0;
+      if (!latest) return;
+      const { scale, x, y, point } = latest;
+      latest = undefined;
+      applyPinch(scale, x, y, point);
+    };
     const wheel = (event: WheelEvent) => {
-      if ((!event.ctrlKey && !event.metaKey) || !event.deltaY || safariScale) return;
+      if ((!event.ctrlKey && !event.metaKey) || !event.deltaY || gestureScale || start) return;
       event.preventDefault();
       const delta = event.deltaY * (event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? area.clientHeight : 1);
       scaleBy(Math.exp(-Math.max(-.25, Math.min(.25, delta * .01))), event.clientX, event.clientY);
     };
     const pinch = (event: TouchEvent) => {
-      if (event.touches.length !== 2) { distance = 0; return; }
-      event.preventDefault();
-      const [a, b] = event.touches;
-      const next = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
-      if (distance && next && event.type === 'touchmove') {
-        scaleBy(next / distance, (a.clientX + b.clientX) / 2, (a.clientY + b.clientY) / 2);
+      if (event.type === 'touchcancel') {
+        stopPinch();
+        latest = undefined;
+        return;
       }
-      distance = next;
+      const initial = start;
+      const ending = event.type === 'touchend' && initial;
+      let a: Touch | undefined = event.touches[0], b: Touch | undefined = event.touches[1];
+      if (ending) {
+        stopPinch();
+        const points = [...event.touches, ...event.changedTouches];
+        [a, b] = ending.ids.map(id => points.find(point => point.identifier === id));
+      } else if (event.touches.length !== 2) {
+        stopPinch();
+        return;
+      }
+      if (event.cancelable && (a && b || ending)) event.preventDefault();
+      if (!a || !b) return;
+      const distance = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
+      if (!distance) return;
+      const x = (a.clientX + b.clientX) / 2, y = (a.clientY + b.clientY) / 2;
+      if (!initial) { start = { ...startPinch(area, x, y), distance, ids: [a.identifier, b.identifier] }; return; }
+      if (event.type !== 'touchmove' && !ending) return;
+      // Intermediate touch events can arrive before the editor has committed the last scale.
+      latest = { scale: initial.zoom * distance / initial.distance, x, y, point: initial.point };
+      if (!frame) frame = requestAnimationFrame(paint);
     };
     const gesture = (event: Event) => {
       event.preventDefault();
       const { scale, clientX, clientY } = event as MouseEvent & { scale: number };
-      if (!distance && event.type === 'gesturechange' && safariScale) scaleBy(scale / safariScale, clientX, clientY);
-      safariScale = event.type === 'gestureend' ? 0 : scale;
+      if (!start && event.type === 'gesturechange' && gestureScale) scaleBy(scale / gestureScale, clientX, clientY);
+      gestureScale = event.type === 'gestureend' ? 0 : scale;
     };
     const controller = new AbortController();
     const options = { passive: false, signal: controller.signal };
     area.addEventListener('wheel', wheel, options);
-    for (const type of ['touchstart', 'touchmove', 'touchend', 'touchcancel'] as const) area.addEventListener(type, pinch, options);
+    area.addEventListener('touchstart', event => {
+      pinch(event);
+      if (!start || tracking) return;
+      tracking = new AbortController();
+      // Word replaces the touched page. Subsequent events still target the original nodes.
+      for (const target of new Set([...event.touches].map(touch => touch.target))) {
+        for (const type of ['touchmove', 'touchend', 'touchcancel'] as const) {
+          target.addEventListener(type, pinch as EventListener, { passive: false, signal: tracking.signal });
+        }
+      }
+    }, { ...options, capture: true });
     for (const type of ['gesturestart', 'gesturechange', 'gestureend']) area.addEventListener(type, gesture, options);
-    return () => { controller.abort(); viewport.current = null; };
+    return () => { controller.abort(); stopPinch(); cancelAnimationFrame(frame); viewport.current = null; };
   }, [host]);
 
   if (!context || !host) return null;

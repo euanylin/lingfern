@@ -29,6 +29,7 @@ export const portableMcpConfig = z.object({ url: z.url({ protocol: /^https$/ }).
 export const writingExtension = z.object({
   id: writingId, kind: writingExtensionKinds, name: z.string().trim().min(1).max(150), description: z.string().max(1024),
   content: z.string().max(64_000), enabled: z.boolean(),
+  pack: z.object({ id: writingId, name: z.string().trim().min(1).max(150) }).strict().optional(),
   files: z.array(z.object({ path: z.string().max(240).refine(path => path.split('/').every(segment => segment && segment !== '.' && segment !== '..' && !segment.includes('\\'))), text: z.string().max(64_000) }).strict()).max(64),
 }).strict().refine(item => {
   if (item.kind === 'mcp') {

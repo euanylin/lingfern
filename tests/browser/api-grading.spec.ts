@@ -244,16 +244,54 @@ test('shared API settings stay usable in all palettes at mobile and desktop widt
   const addKey = page.locator('.writing-add-credential');
   await expect(page.locator('.writing-model-form')).toHaveCount(0);
   await addKey.click();
-  await page.locator('.writing-model-form input[type=password]').press('Escape');
+  const newKey = page.locator('.writing-model-form').getByLabel('API 密钥', { exact: true });
+  const keyName = page.locator('.writing-model-form').getByLabel(/^密钥名称/);
+  await expect(newKey).toHaveAttribute('autocomplete', 'off');
+  await expect(newKey).toHaveAttribute('type', 'text');
+  await expect(newKey).toHaveCSS('-webkit-text-security', 'disc');
+  for (const width of [320, 448, 1440]) {
+    await page.setViewportSize({ width, height: 820 });
+    const nameBox = (await keyName.boundingBox())!, keyBox = (await newKey.boundingBox())!;
+    expect(keyBox.x).toBeCloseTo(nameBox.x, 0);
+    expect(keyBox.width).toBeCloseTo(nameBox.width, 0);
+    expect(keyBox.height).toBeCloseTo(nameBox.height, 0);
+    await expect(newKey).toHaveCSS('border-top-color', 'rgba(0, 0, 0, 0)');
+  }
+  await newKey.press('Escape');
   await expect(addKey).toBeFocused();
   await expect(page.locator('.writing-model-form')).toHaveCount(0);
   await setupProvider(page, 'synthetic-' + 'modelname'.repeat(11));
   const panel = page.locator('.api-settings');
   await expect(panel.getByRole('heading', { level: 2 })).toHaveText(['API 密钥', '模型分配', '加密密钥备份']);
-  await expect(panel.getByRole('heading', { level: 3 })).toHaveText([/可用模型.*Test gateway/, '模型设置']);
+  await expect(panel.getByRole('heading', { level: 3 })).toHaveText(['可用模型', '模型设置']);
+  await expect(panel.locator('.writing-model-source')).toContainText(/可用模型.*Test gateway/);
   const backup = panel.getByRole('region', { name: '加密密钥备份' });
-  const passphrase = backup.locator('input[type=password]');
-  await expect(passphrase).toBeVisible();
+  const passphrase = backup.getByLabel('备份口令', { exact: true });
+  await expect(passphrase).toHaveAttribute('autocomplete', 'off');
+  await expect(passphrase).toHaveCSS('-webkit-text-security', 'disc');
+  for (const width of [320, 448, 1440]) {
+    await page.setViewportSize({ width, height: 820 });
+    await expect(passphrase.locator('..')).toHaveCSS('display', 'grid');
+    await expect(passphrase).toHaveCSS('border-top-color', 'rgba(0, 0, 0, 0)');
+    const actions = (await backup.locator('.writing-actions').boundingBox())!;
+    const restore = (await backup.getByRole('button', { name: '恢复旧版备份' }).boundingBox())!;
+    if (width < 560) {
+      const field = (await passphrase.boundingBox())!;
+      expect(field.x).toBeCloseTo(actions.x, 0);
+      expect(field.width).toBeCloseTo(actions.width, 0);
+      expect(restore.width).toBeCloseTo(actions.width, 0);
+    } else {
+      const exportButton = (await backup.getByRole('button', { name: '导出加密密钥' }).boundingBox())!;
+      expect(restore.y).toBeCloseTo(exportButton.y, 0);
+      expect(restore.width).toBeCloseTo(exportButton.width, 0);
+    }
+  }
+  await panel.getByRole('button', { name: /^编辑密钥:/ }).click();
+  const replacement = panel.locator('.writing-credential-rename').getByLabel('API 密钥', { exact: true });
+  await expect(replacement).toHaveAttribute('autocomplete', 'off');
+  await expect(replacement).toHaveCSS('-webkit-text-security', 'disc');
+  await expect(replacement).toHaveValue('');
+  await replacement.press('Escape');
   await expect(backup.locator('summary')).toHaveCount(0);
   await passphrase.fill('synthetic-test-passphrase');
   const download = page.waitForEvent('download');

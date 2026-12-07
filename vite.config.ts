@@ -31,6 +31,8 @@ const fixtureRoot = process.env.LINGFERN_OFFLINE_FIXTURES === '1' ? '/tmp/lingfe
 const workerBuild = serviceWorkerBuild();
 
 export default defineConfig(({ mode }) => ({
+  // A development server can otherwise invalidate the fixture server's optimized modules.
+  cacheDir: mode === 'test-fixtures' ? 'node_modules/.vite-fixtures' : undefined,
   publicDir: mode === 'test-fixtures' ? `${fixtureRoot}/public` : 'public',
   optimizeDeps: { entries: ['index.html'] },
   define: {

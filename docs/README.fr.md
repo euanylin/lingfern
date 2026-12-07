@@ -153,7 +153,9 @@ La carte indique synchronisation en cours, terminée, en attente hors ligne ou �
 
 ## Écriture, IA et MCP
 
-Modifiez, enregistrez et exportez vos documents localement dans [Écriture](https://lingfern.com/writing). L’assistant facultatif propose des compétences en rédaction anglaise et en recherche. Configurez les modèles dans **Paramètres → API** pour demander aussi un retour sur les réponses libres après les exercices de lecture et d’écoute. [Guide de l’écriture et de l’API en anglais](writing.md)
+Modifiez, enregistrez et exportez vos documents localement dans [Écriture](https://lingfern.com/writing). L’assistant facultatif propose des compétences en rédaction anglaise et en recherche. Configurez les modèles dans **Paramètres → API** pour demander aussi un retour sur les réponses libres après les exercices de lecture et d’écoute. [Guide de l’écriture et de l’API en anglais](writing.md) · `+` · `/` compétence · `@` pack
+
+Vérifiez les modifications avant de les accepter et conservez le fichier original pour les [mises en page Word complexes](writing-docx.md).
 
 - Pour une réponse enregistrée compatible, choisissez objectif, support/extrait, question, réponse et retour. Prévisualisez, copiez, exportez en Markdown/JSON ou utilisez le partage système disponible. Collez/importez le retour reçu, vérifiez-le et enregistrez-le séparément ; réponses et scores d’origine restent intacts.
 - Connectez un client **Streamable HTTP + OAuth** à `https://lingfern.com/mcp`, puis partagez explicitement un instantané avec cette connexion. Il expire après **24 heures**, ou avant si la connexion expire. Gérez/révoquez partages et clients dans les Paramètres. Les clients autorisés recherchent/lisent leurs instantanés et, avec une permission distincte, recherchent les résumés de supports publics. [Configuration et outils (anglais)](mcp-clients.md).

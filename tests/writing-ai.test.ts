@@ -67,6 +67,41 @@ it('maps each provider catalogue to sorted model IDs', async () => {
 
 // workerd rejects `redirect: 'error'` before the request leaves the Worker, so every provider call
 // would fail as PROVIDER_UNAVAILABLE. The edge path must use `manual` and refuse a redirect itself.
+it('discovers provider-defined effort levels without inferring them from model names', async () => {
+  const upstream = vi.fn(async () => Response.json({ data: [
+    { id: 'deepseek-flash', effort: { supported_levels: ['light', 'deep', 'deep', 'bad value', null], default_level: 'deep' } },
+    { id: 'unknown', capabilities: { effort: { supported: true, precise: { supported: true }, low: { supported: false } },
+      thinking: { types: { adaptive: { supported: true } } } } },
+    { id: 'opaque', thinking: true },
+  ] }));
+  vi.stubGlobal('fetch', upstream);
+  const response = await writingRoute(request('models', { provider: 'anthropic', key: 'synthetic' }), {});
+  expect(await response?.json()).toEqual({ models: [
+    { id: 'deepseek-flash', effort: { levels: ['light', 'deep'], defaultLevel: 'deep' } },
+    { id: 'opaque' },
+    { id: 'unknown', effort: { levels: ['precise'], adaptive: true } },
+  ] });
+});
+
+it('maps effort to the selected API and leaves provider defaults alone', async () => {
+  const bodies: Record<string, unknown>[] = [];
+  vi.stubGlobal('fetch', async (_: string, init: RequestInit) => {
+    bodies.push(JSON.parse(String(init.body)));
+    return new Response('data: [DONE]\n\n', { headers: { 'Content-Type': 'text/event-stream' } });
+  });
+  const base = { key: 'synthetic', model: 'synthetic', messages: [{ role: 'user', content: 'Hello' }] };
+  for (const extra of [
+    { provider: 'openai' }, { provider: 'custom', baseUrl: 'https://api.example.com', effort: 'exact' },
+    { provider: 'anthropic', effort: 'exact', adaptive: true }, { provider: 'google', effort: 'EXACT' },
+  ]) await writingRoute(request('generate', { ...base, ...extra }), {});
+  expect(bodies[0]).not.toHaveProperty('reasoning_effort');
+  expect(bodies[1]).toMatchObject({ reasoning_effort: 'exact' });
+  expect(bodies[2]).toMatchObject({ output_config: { effort: 'exact' }, thinking: { type: 'adaptive' } });
+  expect(bodies[3]).toMatchObject({ generationConfig: { thinkingConfig: { thinkingLevel: 'EXACT' } } });
+  expect((await writingRoute(request('generate', { ...base, provider: 'openai', effort: {} }), {}))?.status).toBe(400);
+  expect(bodies).toHaveLength(4);
+});
+
 it('never asks the runtime for an unsupported redirect mode and refuses provider redirects', async () => {
   const discovery = vi.fn(async () => new Response('{"data":[{"id":"gpt-4.1"}]}', { status: 200, headers: { 'Content-Type': 'application/json' } }));
   vi.stubGlobal('fetch', discovery);
@@ -98,7 +133,7 @@ it('refuses cross-origin model discovery and passes provider rejections through'
 
 it('streams Google candidates as deltas and keeps the base URL off other providers', async () => {
   const upstream = vi.fn(async () => new Response(
-    'data: {"candidates":[{"content":{"parts":[{"text":"Hello "}]}}]}\n\ndata: {"candidates":[{"content":{"parts":[{"text":"world"}]},"finishReason":"STOP"}]}',
+    'data: {"candidates":[{"content":{"parts":[{"thought":true,"text":"private"},{"text":"Hello "}]}}]}\n\ndata: {"candidates":[{"content":{"parts":[{"text":"world"}]},"finishReason":"STOP"}]}',
     { headers: { 'Content-Type': 'text/event-stream' } }));
   vi.stubGlobal('fetch', upstream);
   const body = { provider: 'google', model: 'gemini-3-pro', key: 'synthetic', intent: 'ask', messages: [{ role: 'user', content: 'Hi' }, { role: 'assistant', content: 'Hey' }] };
@@ -110,9 +145,11 @@ it('streams Google candidates as deltas and keeps the base URL off other provide
   expect(JSON.parse(String(init.body))).toMatchObject({ contents: [{ role: 'user', parts: [{ text: 'Hi' }] }, { role: 'model', parts: [{ text: 'Hey' }] }] });
 });
 
-it.each([undefined, 'SAFETY', 'MAX_TOKENS'])('rejects an incomplete Google reply (%s)', async finishReason => {
+it.each([undefined, 'SAFETY', 'MAX_TOKENS', 'terminator only'])('rejects an incomplete Google reply (%s)', async reason => {
+  const finishReason = reason === 'terminator only' ? undefined : reason;
+  const suffix = reason === 'terminator only' ? 'data: [DONE]\n\n' : '';
   const candidate = { content: { parts: [{ text: 'Partial' }] }, finishReason };
-  vi.stubGlobal('fetch', async () => new Response('data: ' + JSON.stringify({ candidates: [candidate] }) + '\n\n',
+  vi.stubGlobal('fetch', async () => new Response('data: ' + JSON.stringify({ candidates: [candidate] }) + '\n\n' + suffix,
     { headers: { 'Content-Type': 'text/event-stream' } }));
   const input = { provider: 'google' as const, model: 'test', key: 'synthetic', messages: [{ role: 'user' as const, content: 'Hi' }] };
   const output = await writingRoute(request('generate', input), {});

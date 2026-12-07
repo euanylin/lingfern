@@ -1,4 +1,5 @@
 {
+  "audioStartupTimeout": "O áudio demorou demais para começar. Verifique a saída de áudio e tente novamente.",
   "api": {
     "noProviders": "Nenhum provedor de API configurado.",
     "credentials": "Chaves de API",
@@ -61,6 +62,9 @@
     "count": "{count} documentos",
     "fileConnection": "Conexão com GitHub",
     "message": "Escreva para o assistente",
+    "effort": "Esforço de raciocínio",
+    "effortDefault": "Padrão",
+    "chooseSkills": "Escolher uma habilidade ou um pacote",
     "filter": "Filtrar documentos",
     "githubImport": "Importar de um repositório público do GitHub",
     "connect": "Conectar",
@@ -269,8 +273,6 @@
     "add": "Nova extensão",
     "save": "Salvar",
     "auto": "Selecionar habilidades pela instrução",
-    "useInChat": "Usar nesta conversa",
-    "backToChat": "Voltar à conversa",
     "researchSkills": "Pesquisa em linguística aplicada",
     "researchSkillsGuide": "Usa os manuscritos e as fontes fornecidos. Os fluxos locais de Python, Word e Zotero exigem o pacote independente.",
     "builtInSkills": {
@@ -282,7 +284,13 @@
       "assessment": "Avaliação da escrita",
       "feedback": "Feedback de aprendizagem"
     },
-    "extensionGuide": "Reveja as extensões importadas antes de as ativar. As competências e regras selecionadas são enviadas ao modelo com as mensagens.",
+    "contextLimit": "Reduza as habilidades, os documentos ou o histórico e tente de novo.",
+    "builtInPacks": "Pacotes integrados",
+    "installedExtensions": "Extensões instaladas",
+    "extensionHelp": "Uso e privacidade",
+    "newShort": "Criar",
+    "importShort": "Importar",
+    "extensionGuide": "Reveja as extensões importadas antes de as ativar. As competências e regras selecionadas são enviadas ao modelo com as mensagens. / habilidade   @ pacote",
     "importing": "A importar…",
     "extensionImportError": "Falha na importação. Verifique o formato do ficheiro ou o repositório, o commit e o caminho.",
     "importFromGithub": "Importar do GitHub",
@@ -1255,9 +1263,11 @@
   "onboarding": {
     "subToday": "Citação do dia e prática de leitura e audição",
     "subLibrary": "Dicionário, tabela do AFI e guia de uso",
+    "subWriting": "Rascunhos locais, edição de Word e sugestões opcionais da IA",
+    "openWriting": "Abrir Escrita",
     "subSync": "Salvo neste dispositivo; pode ser sincronizado com seu repositório privado no GitHub",
     "carousel": "Apresentação",
-    "slideN": "Cartão {n} de 3"
+    "slideN": "Cartão {n} de 4"
   },
   "practiceOptions": {
     "kind": "Tipo de pergunta",

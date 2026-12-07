@@ -15,6 +15,8 @@ Writing uses a paginated editor for supported DOCX files and stores the Markdown
 
 Choose **Save as → Word (.docx) → Save**. Keep the source file when exchanging documents that contain protected content, fields, tracked edits or embedded objects. Compare the exported file in the application that will open it.
 
+Before sharing a file, reopen the exported DOCX in the receiving application. Compare page breaks, headers and footers, section orientation, fields, tracked changes and chart labels with the source. Verify the final print layout with the intended fonts installed. A matching text preview alone cannot establish layout fidelity.
+
 ## Local storage and validation
 
 The document row stores its body and revision together. When a paginated edit saves, the original import is also retained if applicable. Checkpoints and Writing or profile backups may include both packages. Large documents and their histories consume local and backup storage. A ZIP archive of Markdown includes neither Word package.

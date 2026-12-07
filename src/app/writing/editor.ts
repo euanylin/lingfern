@@ -58,7 +58,7 @@ export function writingEditor(content: string, element: HTMLElement | null, upda
   return instance;
 }
 
-export function localImage(file: File) {
+export async function localImage(file: File) {
   if (file.size > 768_000 || !/^image\/(png|jpeg|webp|gif)$/.test(file.type)) throw new Error('WRITING_IMAGE');
   return new Promise<string>((resolve, reject) => {
     const reader = new FileReader();

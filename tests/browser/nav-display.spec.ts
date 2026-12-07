@@ -79,7 +79,7 @@ test('introduction previews and real 404 navigation share the stroke-free links'
     await page.goto('/introduction');
     const preview = page.locator(`.welcome-card[data-current=true] ${selector}`);
     await expect(preview.locator('[aria-current]')).toBeVisible();
-    await expect(preview.getByRole('link')).toHaveCount(3);
+    await expect(preview.getByRole('link')).toHaveCount(4);
     await expectNoNavStrokes(preview.getByRole('link'));
     const response = await page.goto('http://127.0.0.1:8787/missing-page');
     expect(response?.status()).toBe(404);

@@ -1,3 +1,4 @@
+import { writingShortcut } from './shortcuts';
 import { PageZoom } from './PageZoom';
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState } from 'react';
 import type { Editor as TiptapEditor } from '@tiptap/core';
@@ -12,7 +13,7 @@ import { WordFormatting, type FirstFormat } from './WordFormatting';
 import { FindBar } from './FindBar';
 import { WritingIcon } from './WritingIcon';
 
-export type EditorHandle = { insertImage(src: string, alt: string): boolean | undefined; flushReport(): void };
+export type EditorHandle = { selectAll(): void; insertImage(src: string, alt: string): boolean | undefined; flushReport(): void };
 const styleValue = (editor: TiptapEditor) => editor.isActive('heading') ? 'h' + editor.getAttributes('heading').level
   : editor.isActive('codeBlock') ? 'codeBlock' : editor.isActive('blockquote') ? 'quote' : 'p';
 
@@ -144,11 +145,10 @@ export default forwardRef<EditorHandle, {
       label: t.document,
       find: findPlugin(),
       keyDown: (event, next) => {
-        const mod = event.metaKey || event.ctrlKey;
         if (event.isComposing || event.keyCode === 229) return false;
-        if (mod && event.key.toLowerCase() === 'f') { event.preventDefault(); showFind(); return true; }
-        if (mod && event.key.toLowerCase() === 'k') { event.preventDefault(); link(); return true; }
-        if (event.key === 'Tab' && !mod) {
+        if (writingShortcut(event, 'f')) { event.preventDefault(); showFind(); return true; }
+        if (writingShortcut(event, 'k')) { event.preventDefault(); link(); return true; }
+        if (event.key === 'Tab' && !event.ctrlKey && !event.metaKey && !event.altKey) {
           const list = next.isActive('listItem');
           if (!list) return false;
           event.preventDefault();
@@ -210,6 +210,7 @@ export default forwardRef<EditorHandle, {
   }, [reporting, scheduleReport, t.document]);
 
   useImperativeHandle(ref, () => ({
+    selectAll: () => editor.current?.chain().focus().selectAll().run(),
     insertImage: (src, alt) => editor.current?.chain().focus().setImage({ src, alt }).run(),
     flushReport: emit,
   }), [emit]);
@@ -353,7 +354,7 @@ export default forwardRef<EditorHandle, {
             event.currentTarget.value = '';
             const instance = editor.current;
             if (!file || !instance) return;
-            void Promise.resolve().then(() => localImage(file)).then(src => {
+            void localImage(file).then(src => {
               if (!instance.isDestroyed && instance.isEditable) instance.chain().focus().setImage({ src, alt: file.name }).run();
             }).catch(onImageError);
           }}/>

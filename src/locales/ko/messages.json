@@ -1,4 +1,5 @@
 {
+  "audioStartupTimeout": "오디오 재생 시작 시간이 초과되었습니다. 오디오 출력 장치를 확인한 후 다시 시도하세요.",
   "api": {
     "noProviders": "설정된 API 제공업체가 없습니다.",
     "credentials": "API 키",
@@ -61,6 +62,9 @@
     "count": "문서 {count}개",
     "fileConnection": "GitHub 연결",
     "message": "메시지 입력",
+    "effort": "추론 강도",
+    "effortDefault": "기본값",
+    "chooseSkills": "스킬 또는 스킬 팩 선택",
     "filter": "문서 필터",
     "githubImport": "공개 GitHub 저장소에서 가져오기",
     "connect": "연결",
@@ -269,8 +273,6 @@
     "add": "새 확장 만들기",
     "save": "저장",
     "auto": "지시에 맞는 스킬 선택",
-    "useInChat": "이 채팅에서 사용",
-    "backToChat": "채팅으로 돌아가기",
     "researchSkills": "응용언어학 연구",
     "researchSkillsGuide": "제공한 원고와 자료를 사용합니다. 로컬 Python, Word, Zotero 작업에는 별도의 팩이 필요합니다.",
     "builtInSkills": {
@@ -282,7 +284,13 @@
       "assessment": "글쓰기 평가",
       "feedback": "학습 피드백"
     },
-    "extensionGuide": "가져온 내용을 확인한 후 활성화하세요. 선택한 스킬과 규칙은 메시지와 함께 모델에 전송됩니다.",
+    "contextLimit": "스킬이나 문서 수를 줄이거나 대화 기록을 지운 후 다시 시도하세요.",
+    "builtInPacks": "기본 스킬 팩",
+    "installedExtensions": "설치됨",
+    "extensionHelp": "사용법 및 개인정보 보호",
+    "newShort": "새로 만들기",
+    "importShort": "가져오기",
+    "extensionGuide": "가져온 내용을 확인한 후 활성화하세요. 선택한 스킬과 규칙은 메시지와 함께 모델에 전송됩니다. / 스킬   @ 스킬 팩",
     "importing": "가져오는 중…",
     "extensionImportError": "가져오지 못했습니다. 파일 형식 또는 저장소, 커밋과 경로를 확인하세요.",
     "importFromGithub": "GitHub에서 가져오기",
@@ -1255,9 +1263,11 @@
   "onboarding": {
     "subToday": "오늘의 문장과 읽기·듣기 연습",
     "subLibrary": "사전, 발음표, 용법 사전",
+    "subWriting": "기기에 초안 저장, Word 편집, 선택형 AI 피드백",
+    "openWriting": "글쓰기 열기",
     "subSync": "이 기기에 저장되며 비공개 GitHub 저장소와 동기화할 수 있습니다",
     "carousel": "기능 소개",
-    "slideN": "3개 중 {n}번째"
+    "slideN": "4개 중 {n}번째"
   },
   "practiceOptions": {
     "kind": "문제 유형",

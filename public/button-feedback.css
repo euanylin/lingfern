@@ -6,14 +6,14 @@
 :is(button.button,button.primary,a.button,.backup-file-button):not(:disabled,[aria-disabled=true]),:is(button.button,button.primary,a.button):is(:disabled,[aria-disabled=true]),.backup-file-label:has(input:disabled) .backup-file-button{background:var(--button-rest)!important;color:var(--button-rest-ink)!important;transform:var(--button-rest-transform,scale(1))!important}
 button.primary:disabled{--button-rest:var(--button-surface);--button-rest-ink:var(--muted)}
 @media(hover:hover) and (pointer:fine){:root :is(button.button,button.primary,a.button):not(:disabled,[aria-disabled=true]):hover:where(:root:not([data-touch-input]) *),:root .backup-file-label:where(:not(:has(input:disabled))):hover:where(:root:not([data-touch-input]) *) .backup-file-button{background:var(--button-feedback)!important;color:var(--button-feedback-ink)!important;transform:var(--button-hover-transform,scale(1.025))!important}}
-:root :is(button.button,button.primary,a.button):not(:disabled,[aria-disabled=true]):focus-visible:where(:root:not([data-pointer-input]) *),:root .backup-file-label:where(:not(:has(input:disabled))):where(:has(input:focus-visible)):where(:root:not([data-pointer-input]) *) .backup-file-button{background:var(--button-feedback)!important;color:var(--button-feedback-ink)!important;transform:var(--button-hover-transform,scale(1.025))!important}
+:root :is(button.button,button.primary,a.button):not(:disabled,[aria-disabled=true]):is(:focus-visible,:focus:where(:root[data-keyboard-input] *)):where(:root:not([data-pointer-input]) *),:root .backup-file-label:where(:not(:has(input:disabled))):where(:has(input:focus-visible),:has(input:focus):is(:root[data-keyboard-input] *)):where(:root:not([data-pointer-input]) *) .backup-file-button{background:var(--button-feedback)!important;color:var(--button-feedback-ink)!important;transform:var(--button-hover-transform,scale(1.025))!important}
 :root :is(button.button,button.primary,a.button):not(:disabled,[aria-disabled=true]):is(:active,[data-touch-active]),:root .backup-file-label:where(:not(:has(input:disabled))):is(:active,[data-touch-active]) .backup-file-button{background:var(--button-feedback)!important;color:var(--button-feedback-ink)!important;transform:var(--button-press-transform,scale(.98))!important}
 @media(prefers-reduced-motion:reduce){:root{--button-rest-transform:none;--button-hover-transform:none;--button-press-transform:none}:is(button.button,button.primary,a.button,.backup-file-button){transition:none!important}}
 
 /* System colors can flatten both fills. Keep keyboard focus visible on the action. */
 @media (forced-colors: active) {
-  :root :is(button.button,button.primary,a.button):focus-visible,
-  :root .backup-file-label:has(input:focus-visible) .backup-file-button {
+  :root :is(button.button,button.primary,a.button):is(:focus-visible,:focus:where(:root[data-keyboard-input] *)),
+  :root .backup-file-label:is(:has(input:focus-visible),:has(input:focus):where(:root[data-keyboard-input] *)) .backup-file-button {
     outline:2px solid Highlight!important;
     outline-offset:-3px;
   }

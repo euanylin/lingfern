@@ -10,7 +10,7 @@ import { contentOf } from './useWriting';
 import type { Range } from './offsets';
 import './word-workspace.css';
 
-export type PageHandle = { flush: () => Promise<boolean>; report: () => void };
+export type PageHandle = { selectAll(): void; flush: () => Promise<boolean>; report: () => void };
 export type ReportPassage = (selection?: Range | null, paragraph?: Range) => void;
 
 function sameBody(a: WritingRevision, b: WritingRevision) {

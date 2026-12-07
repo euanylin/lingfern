@@ -20,7 +20,7 @@ async function boot() {
   prepareDailyQuote();
   const locale = initialLocale();
   const treeEntry = location.pathname === '/library/trees';
-  const initialInterface = await readInitialInterface(locale, treeEntry).catch(() => {
+  const initialInterface = await readInitialInterface(locale, treeEntry, location.pathname === '/writing').catch(() => {
     // The blocking appearance script has already restored the last local selection.
     const { theme, palette } = document.documentElement.dataset;
     return { ...defaultInterface(locale), theme: appearanceMode(theme), palette: paletteId(palette) };

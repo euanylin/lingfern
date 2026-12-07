@@ -1,4 +1,5 @@
 import { AnimatedDetails } from './AnimatedDetails';
+import { AudioStartupTimeout, startAudio } from './audioPlayback';
 import { closeModal, isBackdropClick, showModal } from './modal';
 import './MaterialWorkspace.css';
 import { localeDirection } from '../shared/locale';
@@ -51,8 +52,9 @@ export default function MaterialWorkspace({ session, initialAttempts, owner, loc
   const pendingVersions = useRef(new Map<string, number>());
   const unsaved = useRef(new Map<string, { questionId: string; answer?: Answer; skipped?: boolean }>()), version = useRef(0), annotationDirty = useRef(false);
   const audio = useRef<HTMLAudioElement>(null), playback = useRef<Promise<void>>(Promise.resolve()), audioStart = useRef<AbortController | undefined>(undefined), live = useRef(session);
+  const audioPlayButton = useRef<HTMLButtonElement>(null);
   live.current = session;
-  const [audioStarting, setAudioStarting] = useState(false), [playing, setPlaying] = useState(false), [elapsed, setElapsed] = useState(0), [duration, setDuration] = useState(0), [audioError, setAudioError] = useState(false);
+  const [audioStarting, setAudioStarting] = useState(false), [playing, setPlaying] = useState(false), [elapsed, setElapsed] = useState(0), [duration, setDuration] = useState(0), [audioError, setAudioError] = useState<'failed' | 'timeout'>();
   const playbackMaterial = listening ? lesson.materials.find(item => sameAudio(item, material))! : material;
   const previousMaterial = useRef(playbackMaterial.id);
   const positions = useRef(new Map<string, number>());
@@ -140,7 +142,7 @@ export default function MaterialWorkspace({ session, initialAttempts, owner, loc
     const materialChanged = previousMaterial.current !== playbackMaterial.id; previousMaterial.current = playbackMaterial.id;
     const player = audio.current;
     // Preserve duration when metadata is already loaded.
-    setAudioStarting(false); setPlaying(false); setElapsed(0); setDuration(player && Number.isFinite(player.duration) ? player.duration : 0); setAudioError(false);
+    setAudioStarting(false); setPlaying(false); setElapsed(0); setDuration(player && Number.isFinite(player.duration) ? player.duration : 0); setAudioError(undefined);
     const frame = requestAnimationFrame(() => {
       if (materialChanged && !listening) scrollTo(0, positions.current.get(material.id) ?? 0);
     });
@@ -250,10 +252,10 @@ export default function MaterialWorkspace({ session, initialAttempts, owner, loc
   async function play() {
     const player = audio.current;
     if (!player) return;
-    if (audioStart.current) { audioStart.current.abort(); return; }
+    if (audioStart.current) { audioStart.current.abort(); player.pause(); return; }
     if (!player.paused) { player.pause(); setPlaying(false); return; }
     const start = new AbortController(); audioStart.current = start;
-    setAudioStarting(true); setAudioError(false);
+    setAudioStarting(true); setAudioError(undefined);
     try {
       const ready = await new Promise<boolean>(resolve => {
         const timer = window.setTimeout(() => resolve(true), 1500);
@@ -264,12 +266,15 @@ export default function MaterialWorkspace({ session, initialAttempts, owner, loc
       if (start.signal.aborted || audio.current !== player) return;
       if (audioError) player.load();
       if (player.ended || audioError) player.currentTime = 0;
-      await player.play();
+      await startAudio(player, start.signal);
       if (start.signal.aborted || audio.current !== player) { player.pause(); return; }
       const exposure = markExposure(live.current); playback.current = exposure; await exposure;
       if (start.signal.aborted || audio.current !== player) { player.pause(); return; }
       setPlaying(true); await refresh();
-    } catch { player.pause(); if (!start.signal.aborted) setAudioError(true); }
+    } catch (error) {
+      player.pause();
+      if (!start.signal.aborted) setAudioError(error instanceof AudioStartupTimeout ? 'timeout' : 'failed');
+    }
     finally { if (audioStart.current === start) { audioStart.current = undefined; setAudioStarting(false); } }
   }
   async function ended() {
@@ -336,7 +341,7 @@ export default function MaterialWorkspace({ session, initialAttempts, owner, loc
           {material.illustration && <img className="material-illustration" src={material.illustration.src} alt={contentText(material.illustration.alt, locale)}/>}
 
           <p className="sr-only" role="status">{audioStarting ? t.audioPreparing : session.assistance.audioCompleted ? t.audioDone : t.listenFirst}</p>
-          {audioError && <div className="error" role="alert"><p>{t.audioError}</p><button className="button" type="button" onClick={() => { audio.current?.load(); setAudioError(false); }}>{t.retry}</button>{repairPack && <button className="button" type="button" disabled={!online || busy} onClick={async () => { setBusy(true); try { await installSourcePack(repairPack.sha256, profileId); audio.current?.load(); setAudioError(false); } catch { setError(t.audioRepairFailed); } finally { setBusy(false); } }}>{t.audioRepair}</button>}<a href="/library">{t.material}</a></div>}
+          {audioError && <div className="error" role="alert"><p>{audioError === 'timeout' ? messages('audioStartupTimeout')[locale] : t.audioError}</p><button className="button" type="button" disabled={busy} onClick={() => { audioPlayButton.current?.focus({ preventScroll: true }); void play(); }}>{t.retry}</button>{audioError === 'failed' && repairPack && <button className="button" type="button" disabled={!online || busy} onClick={async () => { setBusy(true); try { await installSourcePack(repairPack.sha256, profileId); audio.current?.load(); setAudioError(undefined); } catch { setError(t.audioRepairFailed); } finally { setBusy(false); } }}>{t.audioRepair}</button>}<a href="/library">{t.material}</a></div>}
           <AnimatedDetails className="source"><summary>{messages('taskDetail')[locale].source}</summary><h2>{material.title}</h2><p>{material.credit?.attribution ?? material.audio.author}</p><p>{material.credit?.license ?? material.audio.license}</p>{(material.credit?.sourceUrl ?? material.audio.sourceUrl).startsWith('https://') && <a href={material.credit?.sourceUrl ?? material.audio.sourceUrl} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer">{material.credit?.sourceUrl ?? material.audio.sourceUrl}</a>}</AnimatedDetails>
           {material.audio.synthetic && <p>{t.syntheticCredit}</p>}
         </section> : <ReadingMaterial key={material.id} material={material} locale={locale} label={t.material} sessionId={session.id} owner={owner} annotation={session.readingAnnotations?.find(item => item.materialId === material.id)} checking={!!lesson.mode} profileId={profileId} online={online} defaultId={onlineDictionary} onLookup={lookup} onDirty={value => { annotationDirty.current = value; }} onSaved={readingAnnotations => publishSession({ ...live.current, readingAnnotations })}/>}
@@ -346,8 +351,8 @@ export default function MaterialWorkspace({ session, initialAttempts, owner, loc
         <button className="question-sheet-toggle" type="button" inert={pane === 'question'} aria-controls="workspace-sheet-content" aria-expanded={pane === 'question'} onClick={() => switchPane('question')}><span className="question-sheet-label"><span>{t.question} <bdi dir="ltr">{currentNumber}/{number - 1}</bdi></span><span className="question-sheet-preview" lang="en" dir="ltr">{active.question.prompt}</span></span></button>
         <div className="question-progress" inert={mobile && !listening && pane !== 'question'}>{!listening && <div className="question-number">{jumpHidden && <button type="button" className="question-jump" aria-label={w.card} title={w.card} aria-controls="workspace-question-nav" onClick={openQuestionCard}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true"><path d="M3 4h4v4H3zM10 4h4v4h-4zM17 4h4v4h-4zM3 11h4v4H3zM10 11h4v4h-4zM17 11h4v4h-4zM3 18h4v3H3zM10 18h4v3h-4zM17 18h4v3h-4z"/></svg></button>}<span>{t.question} <bdi dir="ltr">{displayedNumber}/{number - 1}</bdi></span>{mobile && !listening && <button type="button" className="question-close" onClick={() => switchPane('material')}>{t.material}</button>}</div>}
       {listening && material.audio && <div className="workspace-player-bar">
-          <audio key={playbackMaterial.id} ref={audio} src={material.audio.src} preload="metadata" onLoadedMetadata={() => setDuration(audio.current?.duration ?? 0)} onTimeUpdate={() => setElapsed(audio.current?.currentTime ?? 0)} onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)} onEnded={() => void ended()} onError={() => { setAudioError(true); setPlaying(false); }}/>
-          <div className="audio-player" dir="ltr"><button type="button" className="audio-play" aria-label={audioStarting ? t.cancelPlayback : playing ? t.pause : t.play} disabled={busy} onClick={event => { event.currentTarget.dataset.operated = ''; void play(); }}><PlaybackIcon state={audioStarting ? 'stop' : playing ? 'pause' : 'play'}/></button><div className="audio-timeline" dir="ltr">{lesson.mode === 'check' ? <progress aria-label={t.playbackProgress} max={duration || material.audio.duration} value={Math.min(elapsed, duration || material.audio.duration)}/> : <input type="range" aria-label={t.playbackProgress} min={0} max={duration || material.audio.duration} step="0.1" value={Math.min(elapsed, duration || material.audio.duration)} aria-valuetext={`${Math.floor(elapsed / 60)}:${String(Math.floor(elapsed % 60)).padStart(2, '0')} / ${Math.floor((duration || material.audio.duration) / 60)}:${String(Math.floor((duration || material.audio.duration) % 60)).padStart(2, '0')}`} disabled={!duration || busy || audioError} style={{ backgroundImage: `linear-gradient(to right, var(--playback-fill, var(--accent)) ${elapsed / (duration || material.audio.duration) * 100}%, var(--line) 0%)` }} onChange={event => { if (audio.current) { audio.current.currentTime = Number(event.target.value); setElapsed(Number(event.target.value)); } }}/>}<div className="audio-times"><span>{Math.floor(elapsed / 60)}:{String(Math.floor(elapsed % 60)).padStart(2, '0')}</span><span>{Math.floor((duration || material.audio.duration) / 60)}:{String(Math.floor((duration || material.audio.duration) % 60)).padStart(2, '0')}</span></div></div></div>
+          <audio key={playbackMaterial.id} ref={audio} src={material.audio.src} preload="metadata" onLoadedMetadata={() => setDuration(audio.current?.duration ?? 0)} onTimeUpdate={() => setElapsed(audio.current?.currentTime ?? 0)} onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)} onEnded={() => void ended()} onError={() => { setAudioError(current => current ?? 'failed'); setPlaying(false); }}/>
+          <div className="audio-player" dir="ltr"><button ref={audioPlayButton} type="button" className="audio-play" aria-label={audioStarting ? t.cancelPlayback : playing ? t.pause : t.play} disabled={busy} onClick={event => { event.currentTarget.dataset.operated = ''; void play(); }}><PlaybackIcon state={audioStarting ? 'stop' : playing ? 'pause' : 'play'}/></button><div className="audio-timeline" dir="ltr">{lesson.mode === 'check' ? <progress aria-label={t.playbackProgress} max={duration || material.audio.duration} value={Math.min(elapsed, duration || material.audio.duration)}/> : <input type="range" aria-label={t.playbackProgress} min={0} max={duration || material.audio.duration} step="0.1" value={Math.min(elapsed, duration || material.audio.duration)} aria-valuetext={`${Math.floor(elapsed / 60)}:${String(Math.floor(elapsed % 60)).padStart(2, '0')} / ${Math.floor((duration || material.audio.duration) / 60)}:${String(Math.floor((duration || material.audio.duration) % 60)).padStart(2, '0')}`} disabled={!duration || busy || !!audioError} style={{ backgroundImage: `linear-gradient(to right, var(--playback-fill, var(--accent)) ${elapsed / (duration || material.audio.duration) * 100}%, var(--line) 0%)` }} onChange={event => { if (audio.current) { audio.current.currentTime = Number(event.target.value); setElapsed(Number(event.target.value)); } }}/>}<div className="audio-times"><span>{Math.floor(elapsed / 60)}:{String(Math.floor(elapsed % 60)).padStart(2, '0')}</span><span>{Math.floor((duration || material.audio.duration) / 60)}:{String(Math.floor((duration || material.audio.duration) % 60)).padStart(2, '0')}</span></div></div></div>
       </div>}
         </div>
         <div ref={questionContent} id="workspace-sheet-content" className="question-sheet-content" inert={mobile && !listening && pane !== 'question'} onScroll={!listening ? event => followVisibleQuestion(event.currentTarget) : undefined}>

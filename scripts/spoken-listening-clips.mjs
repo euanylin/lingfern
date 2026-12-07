@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { readFile, writeFile, mkdir, rename, stat } from 'node:fs/promises';
 import { execFile } from 'node:child_process';
-import { promisify } from 'node:util';
+import { isDeepStrictEqual, promisify } from 'node:util';
 import { fileURLToPath } from 'node:url';
 import { resolve, basename } from 'node:path';
 
@@ -120,6 +120,8 @@ async function main() {
   }
   await mkdir(`${target}/audio`, { recursive: true });
   if (scoped) await writeFile(`${target}/preparation-mode.json`, JSON.stringify({ mode, limits, scope, reviewStatus: 'pending', published: false }));
+  // Resume the exact source spans. Sentence segmentation can vary with the runtime.
+  const pinned = new Map((scoped ? [] : previous?.records ?? []).map(record => [record.rootId, record]));
   const existing = new Map((previous?.records ?? []).flatMap(record => record.clips.map(clip => [clip.id, clip])));
   const records = scoped ? (previous?.records ?? []).filter(record => !roots.includes(record.rootId)) : [];
   const checkpoint = async complete => {
@@ -137,7 +139,11 @@ async function main() {
     if (!source || sha(source.text) !== row.textSha256 || source.audioSha256 !== row.audioSha256 || row.offsetUnit !== 'utf16-code-units') throw new Error('SOURCE_INTEGRITY');
     // shortcut: two draft clips per root; review content and mobile timings before expanding.
     const segments = scoped ? row.segments.filter(segment => segment.start >= scope.start && segment.end <= scope.end) : row.segments;
-    const selected = listeningRuns(source.text, segments, source.decodedDuration, limits).slice(0, 2);
+    const retained = pinned.get(row.rootId);
+    const selected = retained ? retained.clips.map(({ start, end, text, wordCount }) => {
+      if (source.text.slice(start, end) !== text || text.trim().split(/\s+/).length !== wordCount) throw new Error('CLIP_INTEGRITY');
+      return { start, end, text, wordCount, segments: segments.filter(segment => segment.start >= start && segment.end <= end) };
+    }) : listeningRuns(source.text, segments, source.decodedDuration, limits).slice(0, 2);
     if (scoped && (selected.length !== 1 || selected[0].start !== scope.start || selected[0].end !== scope.end)) throw new Error('LONG_SPAN_ALIGNMENT');
     if (!selected.length) continue;
     const audio = `${directory}/audio/${row.fileId}.ogg`;
@@ -161,6 +167,7 @@ async function main() {
       const id = sha(`${row.audioSha256}\0${row.textSha256}\0${excerpt.start}:${excerpt.end}\0${start}:${end}\0mp3-64k-mono-22050-v1`);
       const filename = `${target}/audio/${id}.mp3`;
       const saved = existing.get(id);
+      if (retained && !saved) throw new Error('CLIP_INTEGRITY');
       if (saved) {
         if (sha(await readFile(filename)) !== saved.sha256) throw new Error('CLIP_INTEGRITY');
       } else {
@@ -179,8 +186,11 @@ async function main() {
     }
     records.push({ rootId: row.rootId, fileId: row.fileId, textSha256: row.textSha256, audioSha256: row.audioSha256,
       provenance: row.provenance, model: row.model, modelRevision: row.modelRevision, qualityFlags: row.qualityFlags, clips });
+    if (retained && !isDeepStrictEqual(records.at(-1), retained)) throw new Error('CLIP_INTEGRITY');
+    pinned.delete(row.rootId);
     if (records.length % 10 === 0) await checkpoint(false);
   }
+  if (pinned.size) throw new Error('CLIP_ROOT_NOT_FOUND');
   await checkpoint(true);
   await writeFile(`${target}/README.md`, (long ? '# Private long listening candidates\n\nPending complete-window audio/transcript and rights review. Old clip quality holds remain in force even when candidate IDs differ. Do not feed this index to public package builders.\n\n' : '') + (long ? '## Original recording excerpts\n\nFinite' : '# Private original recording excerpts\n\nFinite') + ' draft preparation from exact-token alignment candidates. Full recordings remain in the acquisition bank; these bounded clips do not count as new original recordings. Source UTF-16 text offsets, original recording times, clip-local evidence times, hashes and separate text/audio rights are retained. Every output fully decodes. Automatic matching and decode checks do not constitute human transcript, suitability or rights approval. Not published. Separate explicit-import listening packages are built by scripts/spoken-listening-packs.mjs; this index is the preparation record, not evidence of installation or approval. Retain original source data and this index.\n');
 }

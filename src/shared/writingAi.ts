@@ -51,12 +51,20 @@ const writingModelShape = {
   baseUrl: writingBaseUrl.optional(),
 };
 
-export const writingModel = z.object({ ...writingModelShape, credentialId: z.uuid().optional() }).strict().superRefine(modelRefinement);
+export const effortLevel = z.string().regex(/^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,39}$/);
+const effortOptions = z.object({
+  levels: z.array(effortLevel).min(1).max(32), defaultLevel: effortLevel.optional(), adaptive: z.literal(true).optional(),
+}).strict();
+export type EffortOptions = z.infer<typeof effortOptions>;
+
+export const writingModel = z.object({ ...writingModelShape, effort: effortOptions.optional(), credentialId: z.uuid().optional() }).strict().superRefine(modelRefinement);
 export type WritingModel = z.infer<typeof writingModel>;
 export const writingModelIdentity = (choice: WritingModel) => choice.provider + '/' + choice.model + (choice.credentialId ? '#' + choice.credentialId : '');
 export const modelCap = 24;
 export const writingModelList = z.array(writingModel).max(modelCap);
-const writingMessage = z.object({ role: z.enum(['user', 'assistant']), content: z.string().min(1).max(100_000) }).strict();
+export const writingMessageLimit = 100_000;
+export const writingConversationLimit = 160_000;
+const writingMessage = z.object({ role: z.enum(['user', 'assistant']), content: z.string().min(1).max(writingMessageLimit) }).strict();
 export type WritingMessage = z.infer<typeof writingMessage>;
 
 // Send raw base64. The Worker adds the provider-specific wrapper.
@@ -72,9 +80,10 @@ export const attachmentSize = (item: WritingAttachment) => item.kind === 'text' 
 export const writingAiRequest = z.object({
   ...writingModelShape,
   key: providerKey,
+  effort: effortLevel.optional(), adaptive: z.literal(true).optional(),
   // Accept legacy intent fields without changing the prompt.
   intent: z.enum(['ask', 'edit']).optional(),
-  messages: z.array(writingMessage).min(1).max(21).refine(messages => messages.reduce((size, item) => size + item.content.length, 0) <= 160_000),
+  messages: z.array(writingMessage).min(1).max(21).refine(messages => messages.reduce((size, item) => size + item.content.length, 0) <= writingConversationLimit),
   attachments: z.array(writingAttachment).max(writingAttachmentLimit)
     .refine(items => items.reduce((size, item) => size + attachmentSize(item), 0) <= writingAttachmentBudget, { message: 'ATTACHMENT_BUDGET' })
     .default([]),
@@ -88,6 +97,7 @@ export type WritingModelListRequest = z.infer<typeof writingModelListRequest>;
 export const writingModelListResponse = z.object({
   models: z.array(z.object({
     id: writingModelShape.model,
+    effort: effortOptions.optional(),
     label: z.string().max(200).optional(),
   }).strict()).max(200),
 }).strict();

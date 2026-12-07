@@ -62,6 +62,7 @@ test('typing formats inline and the toolbar writes the same Markdown the file me
   await page.getByRole('button', { name: /^段落样式:/ }).click();
   await page.getByRole('option', { name: '标题 1', exact: true }).click();
   await expect(editable.locator('h1')).toHaveCount(2);
+  await expect(editable.locator('h1').first()).toHaveCSS('user-select', 'text');
   await expect.poll(() => storedMarkdown(page)).toContain('# ');
 });
 
@@ -82,6 +83,34 @@ test('toolbar formatting and undo stay inside the saved document', async ({ page
   await expect(editable.locator('em')).toHaveCount(0);
   await editable.press('ControlOrMeta+Shift+z');
   await expect(editable.locator('em')).toHaveCount(1);
+});
+
+test('browser fullscreen shortcuts stay available in drafts, Word, the title, toolbar and assistant', async ({ page }) => {
+  const editor = await openDocument(page);
+  const check = async (selector: string) => {
+    const control = page.locator(selector).first();
+    await control.focus();
+    const handled = await control.evaluate(element => [
+      { key: 'f', code: 'KeyF', ctrlKey: true, metaKey: true },
+      { key: 'F11', code: 'F11' },
+    ].map(init => {
+      const event = new KeyboardEvent('keydown', { ...init, bubbles: true, cancelable: true });
+      element.dispatchEvent(event);
+      return event.defaultPrevented;
+    }));
+    expect(handled, selector).toEqual([false, false]);
+    await expect(page.locator('.writing-find-bar')).toHaveCount(0);
+  };
+  for (const selector of ['.writing-filename', '.writing-file-trigger', '.writing-chat-compose textarea', '.writing-editor .tiptap']) await check(selector);
+  await editor.fill('Fullscreen sample');
+  await editor.press('ControlOrMeta+a');
+  const size = page.locator('[data-kind=size]');
+  await size.fill('14');
+  await size.press('Enter');
+  await expect(page.locator('.docx-page')).toContainText('Fullscreen sample');
+  await check('.writing-word-pages .docx-pages');
+  await page.keyboard.press('ControlOrMeta+f');
+  await expect(page.locator('.writing-find-bar')).toBeVisible();
 });
 
 test('find and replace works from the toolbar and from the keyboard', async ({ page }) => {
@@ -250,7 +279,7 @@ test('the paragraph style menu opens over the toolbar at every width', async ({ 
   }
 });
 
-test('the narrow formatting toolbar scrolls as one row', async ({ page }) => {
+test('the narrow formatting toolbar scrolls as one row', async ({ page, browserName }) => {
   await openDocument(page, { width: 390, height: 820 });
   const toolbar = page.getByRole('toolbar', { name: '文字格式' });
   const scrollport = toolbar.locator('.writing-format-scroll');
@@ -261,13 +290,14 @@ test('the narrow formatting toolbar scrolls as one row', async ({ page }) => {
   expect((await find.boundingBox())!.y).toBe((await bold.boundingBox())!.y);
 
   await bold.hover();
-  await page.mouse.wheel(600, 0);
+  for (let step = 0; step < 3; step++) await page.mouse.wheel(400, 0);
   await expect(find).toBeInViewport();
 
   await bold.focus();
   await expect(find).not.toBeInViewport();
   const enabledButtons = await scrollport.locator('button:enabled').count();
-  for (let step = 1; step < enabledButtons; step++) await page.keyboard.press('Tab');
+  const tab = browserName === 'webkit' && process.platform === 'darwin' ? 'Alt+Tab' : 'Tab';
+  for (let step = 1; step < enabledButtons; step++) await page.keyboard.press(tab);
   await expect(find).toBeFocused();
   await expect(find).toBeInViewport();
   await find.press('Enter');
@@ -317,6 +347,35 @@ test('a failed draft stays editable, downloads current text and saves after retr
   await expect(page.locator('.writing-footer')).toContainText('已保存到本机');
   await page.reload();
   await expect(editable).toHaveText('Draft kept after a failed save.');
+});
+
+test('a failed draft can still be copied after a different tab purges the source', async ({ page, context }) => {
+  await page.goto('/writing');
+  await page.locator('.writing-empty-create').click();
+  const editor = page.locator('.writing-editor .tiptap');
+  await expect(editor).toBeVisible();
+  await failNextDraftSave(page);
+  await editor.fill('Local changes to keep');
+  const warning = page.locator('.writing-main [role=alert]');
+  await expect(warning).toContainText('保存失败');
+  const other = await context.newPage();
+  await other.goto('/writing');
+  await other.evaluate(async () => {
+    const { readWritingDocuments, saveWriting, purgeWriting } = await import('/src/data/writing.ts' as string);
+    const profile = 'local-guest';
+    const [row] = await readWritingDocuments(profile);
+    const { id, revision, title, markdown, folder } = row;
+    await saveWriting(profile, id, revision, { title, markdown, folder, deleted: true });
+    await purgeWriting(profile, [id]);
+  });
+  await other.close();
+  await warning.getByRole('button', { name: '重试' }).click();
+  await expect(warning).toContainText('另一标签页');
+  await expect(editor).toHaveText('Local changes to keep');
+  await warning.getByRole('button').first().click();
+  await expect(page.locator('.writing-footer [data-saved]')).toBeVisible();
+  await page.reload();
+  await expect(editor).toHaveText('Local changes to keep');
 });
 
 test('browser Back keeps a failed draft available for retry when leaving is cancelled', async ({ page }) => {
@@ -413,6 +472,8 @@ test('draft table picker accepts custom dimensions on narrow screens', async ({ 
   await page.getByRole('button', { name: '表格', exact: true }).click();
   const picker = page.locator('.writing-draft-tools');
   await expect(picker).toBeInViewport({ ratio: 1 });
+  await expect(picker.getByLabel('行数')).toHaveAttribute('autocomplete', 'off');
+  await expect(picker.getByLabel('列数')).toHaveAttribute('autocomplete', 'off');
   await picker.getByLabel('行数').fill('0');
   const insert = picker.getByRole('button', { name: '插入表格', exact: true });
   await insert.click();
@@ -522,18 +583,23 @@ test('dark Writing pickers match Language and dismiss on external scrolling', as
   await arrow.hover();
   await expect(arrow).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
   await arrow.click();
-  await expect(size).toBeFocused();
+  await expect(size).not.toBeFocused();
+  await expect(arrow).not.toBeFocused();
   await expect(arrow).toHaveCSS('box-shadow', 'none');
   const menu = page.locator('.writing-choices-size');
   await expect(menu).toBeVisible();
   expect(await menu.evaluate(surface)).toEqual(reference);
   expect(await size.boundingBox()).toEqual(box);
-  await expect(size).toHaveCSS('box-shadow', /inset/);
+  await expect(size).toHaveCSS('box-shadow', 'none');
   await expect(size).toHaveCSS('outline-style', 'none');
   await menu.locator('.setting-menu-scroll').evaluate(el => el.scrollTop += 60);
   await expect(menu).toBeVisible();
   await page.locator('.writing-word-strip').evaluate(el => el.scrollLeft += 50);
   await expect(menu).toBeHidden();
+  await size.click();
+  await expect(size).toBeFocused();
+  await expect(size).toHaveCSS('box-shadow', /inset/);
+  await size.press('Escape');
   await page.locator('.writing-history-trigger').click();
   const history = page.locator('.writing-history');
   await expect(history).toBeVisible();
@@ -546,7 +612,7 @@ test('dark Writing pickers match Language and dismiss on external scrolling', as
 test('both editors keep zoom in the footer and gesture zoom leaves the shell unchanged', async ({ page }) => {
   const draft = await openDocument(page, { width: 1280, height: 760 });
   await draft.fill('Zoom anchor');
-  const toggle = page.locator('.writing-toolbar-toggle');
+  const toggle = page.locator('#root .writing-toolbar-toggle');
   for (const word of [false, true]) {
     if (word) {
       await draft.press('ControlOrMeta+a');
@@ -615,20 +681,24 @@ test('reloading Word shows the saved layout from the first frame without a loadi
   await expect(page.locator('.writing-footer [data-saved]')).toBeVisible();
 
   await page.addInitScript(() => {
-    const watch = new MutationObserver(() => {
-      const main = document.querySelector<HTMLElement>('.writing-main');
-      if (!main) return;
-      main.dataset.firstWidth ??= String(main.offsetLeft);
-      if (main.innerText.includes('正在加载文档')) main.dataset.flashed = 'true';
-      if (main.querySelector('.writing-word-editor:not([inert]) .docx-page')) watch.disconnect();
-    });
-    watch.observe(document, { childList: true, subtree: true, attributeFilter: ['inert'] });
+    // Parser mutations can run before blocking stylesheets have loaded. Check every painted frame.
+    const frame = () => {
+      const main = document.querySelector<HTMLElement>('#root .writing-main');
+      if (main) {
+        const width = String(main.offsetLeft);
+        main.dataset.firstWidth ??= width;
+        if (main.dataset.firstWidth !== width || main.innerText.includes('正在加载文档')) main.dataset.flashed = 'true';
+        if (main.querySelector('.writing-word-editor:not([inert]) .docx-page')) return;
+      }
+      requestAnimationFrame(frame);
+    };
+    requestAnimationFrame(frame);
   });
   await page.reload();
   await expect(page.locator('.docx-page')).toBeVisible();
   await expect(page.locator('.docx-page')).toContainText('Reload sample');
-  await expect(page.locator('.writing-main')).toHaveAttribute('data-first-width', width!);
-  await expect(page.locator('.writing-main')).not.toHaveAttribute('data-flashed', 'true');
+  await expect(page.locator('#root .writing-main')).toHaveAttribute('data-first-width', width!);
+  await expect(page.locator('#root .writing-main')).not.toHaveAttribute('data-flashed', 'true');
 });
 
 test('two-finger pinch zooms the sheet independently of the browser', async ({ browser, browserName }) => {

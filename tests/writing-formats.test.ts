@@ -24,6 +24,27 @@ it('imports multilingual ZIP folders without accepting unsafe paths or unrelated
   ]);
 });
 
+it('keeps nested ZIP skills in the same pack without sharing private references', async () => {
+  const archive = zipSync({
+    'SKILL.md': strToU8('---\nname: one\ndescription: Root\n---\nReview'),
+    'two/SKILL.md': strToU8('---\nname: two\ndescription: Nested\n---\nRevise'),
+    'two/notes.txt': strToU8('Nested only'),
+  });
+  const [one, two] = await importExtensions(new File([new Uint8Array(archive)], 'team.zip'));
+  expect(one.pack).toEqual({ id: expect.any(String), name: 'team' });
+  expect(one).toMatchObject({ enabled: false, files: [] });
+  expect(two).toMatchObject({ enabled: false, pack: one.pack, files: [{ path: 'notes.txt', text: 'Nested only' }] });
+});
+
+it('preserves BOM-marked UTF-16 and refuses damaged text instead of saving replacement characters', async () => {
+  const bytes = Buffer.from('\uFEFF你好\r\nCafé', 'utf16le');
+  const [draft] = (await importBatch(crypto.randomUUID(), [new File([bytes], 'draft.md')], '', 'Draft')).imported;
+  expect(draft.markdown).toBe('你好\nCafé');
+  const archive = zipSync({ 'draft.md': bytes.swap16() });
+  await expect(importZip(new File([new Uint8Array(archive)], 'draft.zip'), '')).resolves.toMatchObject([{ markdown: draft.markdown }]);
+  await expect(importBatch(crypto.randomUUID(), [new File([Uint8Array.of(0xc3)], 'bad.txt')], '', 'Draft')).rejects.toThrow();
+});
+
 it('imports portable JSON and Unicode RTF with an embedded picture locally', () => {
   const portable = parsePortableDocument(JSON.stringify({ title: 'Note', folder: 'Inbox', markdown: '# Hello' }));
   expect(portable.markdown).toBe('# Hello');

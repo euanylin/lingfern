@@ -13,4 +13,4 @@ The original Ogg files are retained unchanged. Lingfern converted them to MP3 wi
 | cup | [En-us-cup.ogg](https://commons.wikimedia.org/wiki/File:En-us-cup.ogg) | [En-us-cup.ogg](En-us-cup.ogg) | [MP3](word-4.mp3) |
 | pen | [En-us-pen.ogg](https://commons.wikimedia.org/wiki/File:En-us-pen.ogg) | [En-us-pen.ogg](En-us-pen.ogg) | [MP3](word-2.mp3) |
 
-Retrieved 2026-09-27. SHA-1, SHA-256 and duration records are in [`content/audio-sources.json`](../../../content/audio-sources.json). Source descriptions identify the spoken words. These files support word recognition; they do not by themselves establish sentence comprehension or a CEFR classification.
+SHA-1, SHA-256 and duration records are in [`content/audio-sources.json`](../../../content/audio-sources.json). Source descriptions identify the spoken words. These files support word recognition; they do not by themselves establish sentence comprehension or a CEFR classification.

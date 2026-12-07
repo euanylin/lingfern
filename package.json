@@ -59,7 +59,6 @@
     "@modelcontextprotocol/server": "2.3.0",
     "@octokit/request": "10.0.16",
     "@tiptap/core": "3.35.1",
-    "@tiptap/extension-file-handler": "3.35.1",
     "@tiptap/extension-image": "3.35.1",
     "@tiptap/extension-mathematics": "3.35.1",
     "@tiptap/extension-table": "3.35.1",

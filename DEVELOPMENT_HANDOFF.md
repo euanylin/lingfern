@@ -8,6 +8,8 @@ React renders the application and route-specific workspaces. IndexedDB stores pr
 
 ## Writing
 
+[Writing](src/app/writing/Writing.tsx) coordinates the document rail, editor and Assistant. [Draft state](src/app/writing/useWriting.ts) serializes saves per document. It keeps the draft and its base revision together until the save commits or the writer recovers a copy. [Sync](src/data/writingSync.ts) reads the revision, queued events and remote base in one transaction. A local commit can succeed while an upload is deferred.
+
 The draft editor and the paginated Word editor use the same workspace controls and distinct document representations. A revision check prevents local saves and AI proposals from silently replacing a different revision. Word saves keep the OOXML package alongside its Markdown projection. Export uses the representation appropriate for the selected format. [Writing](docs/writing.md) · [Word compatibility](docs/writing-docx.md)
 
 ## API and external services

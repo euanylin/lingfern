@@ -24,7 +24,10 @@ test('About contact links match mouse hover while touched', async ({ page, brows
     const cdp = await touch.newCDPSession(mobile);
     for (const link of await links.all()) {
       await readyForTouch(link);
-      const idle = await link.evaluate(el => getComputedStyle(el).color);
+      // Trial clicks move the mouse even in a context that also supports touch.
+      await mobile.mouse.move(0, 0);
+      const idle = await link.evaluate(el => getComputedStyle(el.parentElement!).color);
+      await expect(link).toHaveCSS('color', idle);
       expect(idle).not.toBe(hover);
       const { x, y, width, height } = (await link.boundingBox())!;
       await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: x + width / 2, y: y + height / 2 }] });

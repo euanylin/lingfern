@@ -1,4 +1,5 @@
 {
+  "audioStartupTimeout": "音声の再生が始まりませんでした。音声出力先を確認して、もう一度お試しください。",
   "api": {
     "noProviders": "API プロバイダーが設定されていません。",
     "credentials": "API キー",
@@ -61,6 +62,9 @@
     "count": "{count} 件のドキュメント",
     "fileConnection": "GitHub 接続",
     "message": "メッセージを入力",
+    "effort": "思考の強度",
+    "effortDefault": "既定",
+    "chooseSkills": "スキルまたはスキルパックを選択",
     "filter": "文書を絞り込む",
     "githubImport": "公開 GitHub リポジトリから読み込む",
     "connect": "接続",
@@ -269,8 +273,6 @@
     "add": "拡張機能を作成",
     "save": "保存",
     "auto": "指示に合うスキルを選ぶ",
-    "useInChat": "このチャットで使う",
-    "backToChat": "チャットに戻る",
     "researchSkills": "応用言語学研究",
     "researchSkillsGuide": "提供された原稿や資料を使います。ローカルの Python、Word、Zotero の作業には独立したパックが必要です。",
     "builtInSkills": {
@@ -282,7 +284,13 @@
       "assessment": "ライティング評価",
       "feedback": "学習フィードバック"
     },
-    "extensionGuide": "取り込んだ内容を確認してから有効にしてください。選択したスキルとルールはメッセージと一緒にモデルに送信されます。",
+    "contextLimit": "スキル、文書、会話の量を減らして再試行してください。",
+    "builtInPacks": "標準スキルパック",
+    "installedExtensions": "インストール済み",
+    "extensionHelp": "使い方とプライバシー",
+    "newShort": "新規",
+    "importShort": "読込",
+    "extensionGuide": "取り込んだ内容を確認してから有効にしてください。選択したスキルとルールはメッセージと一緒にモデルに送信されます。 / スキル　@ パック",
     "importing": "インポート中…",
     "extensionImportError": "インポートできません。ファイル形式またはリポジトリ、コミット、パスを確認してください。",
     "importFromGithub": "GitHub からインポート",
@@ -1255,9 +1263,11 @@
   "onboarding": {
     "subToday": "今日の一文と読解・リスニング練習",
     "subLibrary": "辞書、発音表、用法辞典",
+    "subWriting": "下書きを端末に保存し、Word 編集や AI フィードバックを利用",
+    "openWriting": "執筆ページを開く",
     "subSync": "この端末に保存。非公開の GitHub リポジトリと同期できます",
     "carousel": "機能紹介",
-    "slideN": "3 枚中 {n} 枚目"
+    "slideN": "4 枚中 {n} 枚目"
   },
   "practiceOptions": {
     "kind": "問題形式",

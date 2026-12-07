@@ -59,18 +59,22 @@
   border-block-start: 1px solid var(--line);
   border-radius: 0;
 }
-.api-settings label:has(> input:is([type=password], [inputmode=url], :not([type]))) {
+.api-settings label:has(> input:is(.writing-secret, [inputmode=url], :not([type]))) {
   display: grid;
   align-items: center;
   gap: 8px 16px;
   min-inline-size: 0;
   font-size: 15px;
 }
-.api-settings input:is([type=password], [inputmode=url], :not([type])) {
+.api-settings input:is(.writing-secret, [inputmode=url], :not([type])) {
   min-inline-size: 0;
   min-block-size: 48px;
   inline-size: 100%;
   background: var(--button-surface);
+  border-color: transparent;
+}
+.api-settings input:is(.writing-secret, [inputmode=url], :not([type])):focus-visible {
+  background: var(--button-hover);
   border-color: transparent;
 }
 .api-settings :is(.writing-saved-models, .writing-credentials) { gap: 0; }
@@ -138,13 +142,20 @@
 .api-settings .writing-model-option[data-disabled]:has(> input:checked) { background: transparent; }
 .api-settings .writing-model-sync .writing-actions {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 160px), 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
 }
+.api-settings .writing-model-sync .writing-actions > :last-child { grid-column: 1 / -1; }
 .api-settings .writing-model-sync .writing-file { justify-content: center; }
 .api-settings .writing-file:has(input:disabled) { opacity: .65; cursor: default; }
+.api-settings .writing-file:has(> input:focus-visible) {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
 
 @media (min-width: 560px) {
-  .api-settings label:has(> input:is([type=password], [inputmode=url], :not([type]))) {
+  .api-settings label:has(> input:is(.writing-secret, [inputmode=url], :not([type]))) {
     grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
   }
+  .api-settings .writing-model-sync .writing-actions { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .api-settings .writing-model-sync .writing-actions > :last-child { grid-column: auto; }
 }

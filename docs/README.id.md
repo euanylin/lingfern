@@ -153,7 +153,9 @@ Kartu menampilkan sedang sinkron, sudah sinkron, menunggu offline, atau gagal se
 
 ## Menulis, AI, dan MCP
 
-Sunting, simpan, dan ekspor dokumen secara lokal di [Menulis](https://lingfern.com/writing). Asisten opsional menyediakan keterampilan menulis bahasa Inggris dan riset. Atur model melalui **Pengaturan → API**. Model ini juga dapat memberi umpan balik opsional atas jawaban terbuka setelah latihan membaca dan menyimak. [Panduan menulis dan API dalam bahasa Inggris](writing.md)
+Sunting, simpan, dan ekspor dokumen secara lokal di [Menulis](https://lingfern.com/writing). Asisten opsional menyediakan keterampilan menulis bahasa Inggris dan riset. Atur model melalui **Pengaturan → API**. Model ini juga dapat memberi umpan balik opsional atas jawaban terbuka setelah latihan membaca dan menyimak. [Panduan menulis dan API dalam bahasa Inggris](writing.md) · `+` · `/` keterampilan · `@` paket
+
+Tinjau perubahan sebelum menerimanya dan simpan berkas asli untuk [tata letak Word yang rumit](writing-docx.md).
 
 - Untuk jawaban tersimpan yang didukung, pilih tujuan, bahan/kutipan, soal, jawaban, dan umpan balik. Pratinjau, salin, ekspor Markdown/JSON, atau gunakan berbagi sistem bila tersedia. Tempel/impor umpan balik yang diterima, tinjau, dan simpan terpisah; jawaban serta nilai asli tidak berubah.
 - Hubungkan klien **Streamable HTTP + OAuth** ke `https://lingfern.com/mcp`, lalu bagikan snapshot secara eksplisit ke koneksi itu. Masa berlaku **24 jam**, atau lebih singkat jika koneksi kedaluwarsa. Kelola/cabut berbagi dan klien di Pengaturan. Klien berizin dapat mencari/membaca snapshot miliknya serta mencari ringkasan bahan publik dengan izin terpisah. [Pengaturan klien dan alat (Inggris)](mcp-clients.md).

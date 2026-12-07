@@ -58,6 +58,7 @@ export function ProfileBackup({ locale, activeProfile, selectedProfile, onProfil
   function closeExport() { if (busy) return; closeModal(exportDialog.current, () => { setExporting(undefined); downloadButton.current?.focus(); }); }
   function startExport() {
     if (busy) return;
+    downloadButton.current?.focus({ preventScroll: true });
     const now = new Date();
     const timestamp = `lingfern-${[now.getFullYear(), now.getMonth() + 1, now.getDate()].map(part => String(part).padStart(2, '0')).join('-')}`;
     setExporting(timestamp); setExportName(''); setExportError(''); setFeedback(undefined);

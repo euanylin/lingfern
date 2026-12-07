@@ -436,9 +436,9 @@ test('first-run choices persist and route to available reading while disconnecte
   await expect(page.locator('.daily-quote[data-quote-id] blockquote')).toBeVisible();
   await page.reload(); await expect(page.locator('.welcome')).toBeVisible();
   await expect(page.locator('.daily-quote[data-quote-id] blockquote')).toBeVisible();
-  for (const index of [1, 2, 0]) {
+  for (const index of [1, 2, 3, 0]) {
     await page.locator('.welcome-dots button').nth(index).click();
-    await expect(page.locator('.welcome-card[data-current=true]')).toHaveAttribute('aria-label', `第 ${index + 1} 张，共 3 张`);
+    await expect(page.locator('.welcome-card[data-current=true]')).toHaveAttribute('aria-label', `第 ${index + 1} 张，共 4 张`);
   }
   expect(await page.evaluate(() => localStorage.getItem('lingfern.onboarding.seen'))).toBeNull();
   await page.locator('.welcome-start').click(); await expect(page.locator('.first-run')).toBeVisible();

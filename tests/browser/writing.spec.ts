@@ -133,7 +133,8 @@ test.describe('installed Writing', () => {
     await restored.click();
     await page.keyboard.press('ControlOrMeta+a');
     await page.keyboard.insertText('Offline changes');
-    await expect(page.getByText('已保存到本机')).toBeVisible();
+    await expect(restored).toHaveText('Offline changes');
+    await expect(page.locator('#root .writing-footer [data-saved]')).toHaveText('已保存到本机');
     await page.reload();
     await expect(page.getByRole('textbox', { name: '文档正文' })).toHaveText('Offline changes');
   });
@@ -636,6 +637,7 @@ test('adds models with an existing key and removes them independently of the key
   await assistant.getByRole('button', { name: '添加所选模型', exact: true }).click();
   await expect(saved.locator('li')).toHaveCount(2);
   await expect(assistant.getByRole('checkbox', { name: /^second-model(?:$|\s)/ })).toBeDisabled();
+  await expect(assistant.getByRole('button', { name: /^(全选|取消选择|添加所选模型)$/ })).toHaveCount(0);
   await saved.getByRole('button', { name: /^移除: second-model/ }).click();
   await expect(saved.locator('li')).toHaveCount(1);
   await expect(saved.locator('[aria-current=true]')).toContainText('synthetic-model');
@@ -1556,11 +1558,12 @@ test('assistant previews selected extensions, sends only the intended content an
   await expect(assistant.getByRole('alert')).toHaveCount(0);
   await expect(skill.getByRole('checkbox')).toHaveCount(0);
   await skill.getByRole('button', { name: '启用' }).click();
-  const use = skill.getByRole('checkbox', { name: '用于当前对话' });
-  await expect(use).not.toBeChecked();
-  await use.check();
-  await skill.getByRole('button', { name: '返回对话' }).click();
-  const preview = assistant.getByRole('button', { name: /扩展.*proofread/ });
+  await expect(skill.getByRole('checkbox')).toHaveCount(0);
+  await assistant.getByRole('button', { name: '返回', exact: true }).click();
+  await composer.fill('Original draft /proofread');
+  await expect(assistant.getByRole('option', { name: /proofread$/ }).last().locator('small')).toHaveCount(0);
+  await assistant.getByRole('option', { name: /proofread$/ }).last().click();
+  const preview = assistant.locator('.writing-chat-skills');
   await expect(preview).toBeVisible();
   await expect(composer).toHaveValue('Original draft');
   expect(requests).toHaveLength(0);
@@ -1568,10 +1571,11 @@ test('assistant previews selected extensions, sends only the intended content an
   await expect(assistant.getByRole('log')).toContainText('Done');
   expect(requests).toEqual([[{ name: 'proofread', content: 'Check punctuation.', references: [] }]]);
   await composer.fill('Continue');
-  await preview.click();
+  await assistant.getByRole('button', { name: '助手设置' }).click();
+  await assistant.getByRole('menuitem', { name: '扩展', exact: true }).click();
   await skill.getByRole('button', { name: '禁用' }).click();
   await skill.getByRole('button', { name: '启用' }).click();
-  await expect(use).not.toBeChecked();
+  await expect(assistant.locator('.writing-selected-skills')).toHaveCount(0);
   await upload('plugin.json', JSON.stringify({ commands: [{ name: 'Append example', prompt: 'Add an example' }] }));
   const plugin = assistant.locator('.writing-extensions li').filter({ hasText: 'plugin.json' });
   await plugin.getByRole('button', { name: '启用' }).click();
@@ -1582,28 +1586,188 @@ test('assistant previews selected extensions, sends only the intended content an
   await expect.poll(() => requests[1]).toEqual([]);
   await assistant.getByRole('button', { name: '助手设置' }).click();
   await assistant.getByRole('menuitem', { name: '扩展', exact: true }).click();
-  await assistant.getByRole('checkbox', { name: '按指令匹配技能' }).check();
+  await assistant.getByRole('button', { name: '按指令匹配技能' }).click();
   await assistant.getByRole('button', { name: '返回', exact: true }).click();
   await composer.fill('Check clarity');
   await expect(preview).toBeVisible();
   await composer.fill('Another task');
   await expect(preview).toHaveCount(0);
-  await assistant.getByRole('button', { name: '助手设置' }).click();
-  await assistant.getByRole('menuitem', { name: '扩展', exact: true }).click();
-  const builtIn = assistant.locator('.writing-builtin-skills');
-  await builtIn.locator('summary').press('Enter');
-  await expect(builtIn.getByRole('checkbox')).toHaveCount(6);
-  await builtIn.getByRole('checkbox', { name: '用于当前对话 · 学习反馈' }).check();
-  await use.check();
-  await builtIn.getByRole('button', { name: '返回对话' }).click();
+  await composer.fill('Another task /学习反馈');
+  await composer.press('Enter');
+  await composer.pressSequentially(' /proofread');
+  await assistant.getByRole('option', { name: /proofread$/ }).last().click();
   await expect(composer).toHaveValue('Another task');
-  await expect(preview).toContainText('学习反馈');
-  await expect(preview).toContainText('proofread');
+  await expect(preview).toHaveText(['/学习反馈', '/proofread']);
   await composer.press('Enter');
   await expect.poll(() => requests.at(-1)).toEqual([
     expect.objectContaining({ name: 'english-learning-feedback' }),
     { name: 'proofread', content: 'Check punctuation.', references: [] },
   ]);
+});
+
+test('extension manager removes and restores built-in packs and members across reloads and retries', async ({ page }) => {
+  await stubModels(page);
+  const counts: number[] = [];
+  await page.route('**/api/writing/generate', route => {
+    counts.push(JSON.parse(route.request().postDataJSON().messages.at(-1).content).requestedSkills.length);
+    return route.fulfill({ contentType: 'text/event-stream', body: 'data: {"choices":[{"delta":{"content":"Done"}}]}\n\ndata: [DONE]\n\n' });
+  });
+  await page.goto(origin + '/writing');
+  await openWritingPanels(page, 'assistant');
+  const rail = page.locator('#writing-assistant');
+  await addModel(rail);
+  const input = rail.locator('.writing-chat-compose textarea');
+  const button = (name: string) => rail.getByRole('button', { name, exact: true });
+  const manage = async () => {
+    await button('助手设置').click();
+    await rail.getByRole('menuitem', { name: '扩展' }).click();
+  };
+  await input.fill('Check my grammar /写作批改');
+  await input.press('Enter');
+  await input.press('Enter');
+  await expect(rail.getByRole('log')).toContainText('Done');
+  const reply = rail.locator('.writing-chat-message[data-role=assistant]').last();
+  await reply.dblclick();
+  await page.keyboard.press('ControlOrMeta+a');
+  await expect.poll(() => page.evaluate(() => window.getSelection()?.toString().trim())).toBe('Done');
+  await manage();
+  await rail.locator('.writing-pack-name').first().click();
+  await button('移除 · 写作批改').click();
+  await expect(button('恢复 · 写作批改')).toBeVisible();
+  await expect(rail.locator('.writing-pack-name').first()).toContainText('5/6');
+  await button('返回').click();
+  await expect(rail.locator('.writing-selected-skills')).toHaveCount(0);
+  await button('重新生成').click();
+  await expect.poll(() => counts).toEqual([1, 0]);
+  await input.fill('Check my grammar');
+  await expect(rail.locator('.writing-matched')).toHaveCount(0);
+  await manage();
+  await button('恢复 · 写作批改').click();
+  await expect(rail.locator('.writing-pack-name').first()).toContainText('6/6');
+  await button('移除 · 英语写作技能').click();
+  await expect(button('恢复 · 英语写作技能')).toBeVisible();
+  await page.reload();
+  await input.fill('@');
+  await expect(rail.getByRole('option')).toHaveCount(1);
+  await expect(rail.getByRole('option')).toContainText('应用语言学研究');
+  await input.fill('/');
+  await expect(rail.getByRole('option')).toHaveCount(13);
+  await input.press('Escape');
+  await manage();
+  await button('移除 · 应用语言学研究').click();
+  await expect(button('恢复 · 应用语言学研究')).toBeVisible();
+  await button('返回').click();
+  await expect(button('选择技能或技能包')).toBeDisabled();
+  await manage();
+  for (const name of ['英语写作技能', '应用语言学研究']) {
+    await button('恢复 · ' + name).click();
+    await expect(button('移除 · ' + name)).toBeVisible();
+  }
+  await page.reload();
+  await button('选择技能或技能包').click();
+  await expect(rail.getByRole('option')).toHaveCount(21);
+});
+
+test('reasoning effort follows the credential catalogue and never carries over a removed level', async ({ page }) => {
+  let levels = ['gentle', 'deep'];
+  const sent: { effort?: string }[] = [];
+  await page.route('**/api/writing/models', route => route.fulfill({ json: {
+    models: [{ id: 'synthetic-model', ...(levels.length && { effort: { levels, defaultLevel: levels[0] } }) }],
+  } }));
+  await page.route('**/api/writing/generate', route => {
+    sent.push(route.request().postDataJSON());
+    return route.fulfill({ contentType: 'text/event-stream', body: 'data: {"choices":[{"delta":{"content":"Done"}}]}\n\ndata: [DONE]\n\n' });
+  });
+  await page.goto(origin + '/writing');
+  await openWritingPanels(page, 'assistant');
+  const assistant = page.locator('#writing-assistant');
+  await addModel(assistant);
+  const picker = assistant.locator('.writing-effort .setting-trigger');
+  await expect(picker).toContainText('默认 · gentle');
+  await picker.click();
+  await expect(assistant.getByRole('option')).toHaveText(['默认 · gentle', 'gentle', 'deep']);
+  await assistant.getByRole('option', { name: 'deep', exact: true }).click();
+  await expect(picker).toHaveAttribute('data-value', 'deep');
+  await page.reload();
+  await expect(picker).toHaveAttribute('data-value', 'deep');
+  const compose = assistant.locator('.writing-chat-compose textarea');
+  await compose.fill('First');
+  await compose.press('Enter');
+  await expect.poll(() => sent[0]?.effort).toBe('deep');
+  await expect(assistant.getByRole('log')).toContainText('Done');
+  for (levels of [['variable'], []]) {
+    await assistant.getByRole('button', { name: '助手设置' }).click();
+    const discovery = page.waitForResponse('**/api/writing/models');
+    await assistant.getByRole('menuitem', { name: '模型设置' }).click();
+    await discovery;
+    if (levels.length) await expect(picker).toContainText('默认 · variable');
+    else await expect(picker).toHaveCount(0);
+    await assistant.getByRole('button', { name: '返回', exact: true }).click();
+  }
+  await compose.fill('Second');
+  await compose.press('Enter');
+  await expect.poll(() => sent.length).toBe(2);
+  expect(sent[1]).not.toHaveProperty('effort');
+});
+
+test('slash and at commands preserve prose and send only explicitly chosen skills and packs', async ({ page }) => {
+  await stubModels(page);
+  await page.goto(origin + '/writing');
+  await openWritingPanels(page, 'assistant');
+  const assistant = page.locator('#writing-assistant');
+  await addModel(assistant);
+  const input = assistant.getByRole('textbox', { name: '你想如何处理？' });
+  const menu = assistant.locator('.writing-skill-menu');
+  const requests: { instruction: string; requestedSkills: { name: string }[] }[] = [];
+  await page.route('**/api/writing/generate', route => {
+    requests.push(JSON.parse(route.request().postDataJSON().messages.at(-1).content));
+    return route.fulfill({ contentType: 'text/event-stream', body: 'data: {"choices":[{"delta":{"content":"Done"}}]}\n\ndata: [DONE]\n\n' });
+  });
+  await expect(input).toHaveAttribute('placeholder', '输入消息');
+  const plus = assistant.getByRole('button', { name: '选择技能或技能包', exact: true });
+  await expect(assistant.locator('.writing-attach + .writing-skill-picker + .setting')).toHaveCount(1);
+  await input.fill('Keep this draft');
+  for (const label of ['学习反馈', '英语写作技能']) {
+    await plus.click();
+    await expect(menu.getByRole('option')).toHaveCount(21);
+    const option = menu.getByRole('option', { name: new RegExp(label) }).filter({ has: page.locator('bdi', { hasText: label === '学习反馈' ? '/' : '@' }) });
+    if (label === '学习反馈') await expect(option.locator('small')).toHaveText('英语写作技能');
+    await option.click();
+    await expect(input).toHaveValue('Keep this draft');
+    await expect(input).toBeFocused();
+    await assistant.locator('.writing-selected-skills button').click();
+  }
+  await plus.click();
+  await plus.press('Escape');
+  await expect(menu).toHaveCount(0);
+  expect(requests).toHaveLength(0);
+  for (const value of ['mail@example.com', 'https://example.com/path', '1/2']) {
+    await input.fill(value);
+    await expect(menu).toHaveCount(0);
+  }
+  await input.fill('/');
+  await expect(menu.getByRole('option')).toHaveCount(19);
+  await input.press('ArrowDown');
+  await expect(menu.getByRole('option').nth(1)).toHaveAttribute('aria-selected', 'true');
+  await input.press('Escape');
+  await expect(menu).toHaveCount(0);
+  await expect(input).toHaveValue('/');
+  for (const [label, count] of [['英语写作技能', 6], ['应用语言学研究', 13]] as const) {
+    await input.fill('Review this @');
+    await expect(menu.getByRole('option')).toHaveCount(2);
+    await menu.getByRole('option', { name: new RegExp(label) }).click();
+    await expect(input).toHaveValue('Review this');
+    const chip = assistant.locator('.writing-selected-skills button');
+    await expect(chip).toHaveCount(1);
+    await expect(chip).toHaveText('@' + label);
+    await input.press('Enter');
+    await expect.poll(() => requests.at(-1)?.requestedSkills.length).toBe(count);
+    expect(requests.at(-1)?.instruction).toBe('Review this');
+    await expect(assistant.getByRole('log')).toContainText('Done');
+    await chip.click();
+    await expect(chip).toHaveCount(0);
+  }
+  expect(requests).toHaveLength(2);
 });
 
 test('the research pack sends a scoped audit and supports manually selected manuscript edits', async ({ page }) => {
@@ -1639,12 +1803,9 @@ test('the research pack sends a scoped audit and supports manually selected manu
   await expect(assistant.getByRole('alert')).toBeVisible();
   await expect(assistant.locator('.writing-proposal')).toHaveCount(0);
   await expect(editor).toHaveText('Ten learners completed the task.');
-  await preview.click();
-  const research = assistant.locator('.writing-research-skills');
-  await research.locator('summary').press('Enter');
-  await expect(research.getByRole('checkbox')).toHaveCount(13);
-  await research.getByRole('checkbox', { name: '用于当前对话 · 学术语言编辑' }).check();
-  await research.getByRole('button', { name: '返回对话' }).click();
+  await composer.fill('/language-editor');
+  await expect(assistant.getByRole('option', { name: /学术语言编辑/ })).toBeVisible();
+  await composer.press('Tab');
   await composer.fill('Please revise this sentence without changing the meaning or count.');
   await expect(preview).toContainText('学术语言编辑');
   await composer.press('Enter');
@@ -1713,6 +1874,8 @@ test('extension import and editing stay readable and usable in the narrow assist
   const assistant = page.locator('#writing-assistant');
   await assistant.getByRole('button', { name: '助手设置' }).click();
   await assistant.getByRole('menuitem', { name: '扩展', exact: true }).click();
+  await expect(assistant.locator('.writing-extension-import')).toHaveCount(0);
+  await assistant.getByRole('button', { name: '从公开 GitHub 仓库导入', exact: true }).click();
   await expect(assistant.getByRole('heading', { name: '从公开 GitHub 仓库导入', exact: true })).toBeVisible();
   const imports = assistant.locator('.writing-extension-import form');
   await imports.getByLabel('owner/repository').fill('sample/extensions');
@@ -1733,6 +1896,12 @@ test('extension import and editing stay readable and usable in the narrow assist
   await expect(editor).toBeHidden();
   await item.getByRole('button', { name: '编辑', exact: true }).click();
   await expect(editor.getByRole('textbox', { name: '内容', exact: true })).toHaveValue('Updated instructions');
+  await editor.getByRole('button', { name: '取消' }).click();
+  await item.getByRole('button', { name: '移除' }).click();
+  await item.getByRole('button', { name: '取消' }).click();
+  await item.getByRole('button', { name: '移除' }).click();
+  await item.getByRole('button', { name: '确认' }).click();
+  await expect(item).toHaveCount(0);
   expect(await assistant.locator('.writing-chat-settings:visible').evaluate(node => node.scrollWidth <= node.clientWidth)).toBe(true);
 });
 

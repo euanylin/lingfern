@@ -1,4 +1,5 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Locator } from '@playwright/test';
+import { Document, Packer, Paragraph } from 'docx';
 import { readFileSync } from 'node:fs';
 import { publicPages, prerenderPath } from '../../src/shared/seo';
 import { languagePacks } from '../../src/locales';
@@ -6,6 +7,141 @@ import { selectPicker } from './picker';
 
 const origin = 'http://127.0.0.1:8787';
 const paths = Object.keys(publicPages);
+
+for (const width of [390, 740, 1440]) test(`Writing keeps its controls visible while reloading at ${width}px`, async ({ browser }) => {
+  const word = width === 740;
+  const context = await browser.newContext({
+    locale: 'zh-CN', viewport: { width, height: 820 }, hasTouch: width === 390, serviceWorkers: 'block',
+    colorScheme: word ? 'dark' : 'light',
+  });
+  const page = await context.newPage();
+  const workspace = page.locator('#root .writing-main'), preview = page.locator('#writing-refresh-chrome');
+  const toolbarSelector = '.writing-editor-toolbar, .writing-word-menu, .writing-word-tools, .writing-word-command-row, .writing-format-bar, .writing-footer';
+  const bars = workspace.locator(toolbarSelector);
+  const toggle = workspace.locator('.writing-toolbar-toggle');
+  const chevron = (area: Locator) => area.locator('.writing-toolbar-toggle svg').evaluate(icon => getComputedStyle(icon).transform);
+  const geometry = (area: Locator) => area.locator(toolbarSelector).evaluateAll(elements => elements.flatMap(element => {
+    const { x, y, width, height } = element.getBoundingClientRect();
+    return width && height ? [[x, y, width, height].map(Math.round)] : [];
+  }));
+  let releaseApp!: () => void, releaseEditor!: () => void;
+  let navigation = 0, editorPending = false;
+  const app = new Promise<void>(resolve => { releaseApp = resolve; });
+  const editorChunk = new Promise<void>(resolve => { releaseEditor = resolve; });
+  try {
+    await page.route('**/assets/*.js', async route => {
+      const generation = navigation;
+      if (generation) {
+        await app;
+        if (generation === navigation && /\/(?:RichEditor|WordWorkspace|NativeWord)-[^/]+\.js$/.test(new URL(route.request().url()).pathname)) {
+          editorPending = true;
+          await editorChunk;
+        }
+      }
+      if (generation === navigation) await route.continue();
+      else await route.abort().catch(() => {});
+    });
+    await page.goto(origin + '/writing');
+    const editor = workspace.locator(word ? '.docx-page' : '.writing-editor .tiptap').first();
+    if (word) {
+      await page.locator('.writing-file-trigger').click();
+      const buffer = await Packer.toBuffer(new Document({ sections: [{ children: [new Paragraph('Synthetic reload draft')] }] }));
+      await page.getByRole('region', { name: '文件', exact: true }).getByLabel('打开', { exact: true })
+        .setInputFiles({ name: 'Synthetic.docx', mimeType: 'application/octet-stream', buffer });
+      await expect(editor).toContainText('Synthetic reload draft');
+      await expect(workspace.locator('.writing-word-font')).toBeEnabled();
+    } else {
+      await page.locator('.writing-empty-create').click();
+      await editor.fill('Synthetic reload draft');
+    }
+    await expect(page.locator('.writing-footer [data-saved]')).toBeVisible();
+    if (width >= 768) {
+      await page.locator('.writing-documents-trigger').click();
+      await expect(page.locator('#writing-documents')).toBeVisible();
+      await page.locator('.writing-agent-trigger').click();
+      await expect(page.locator('#writing-assistant')).toBeVisible();
+      await toggle.click();
+    }
+    await expect(page.locator('.writing-footer .writing-zoom')).toBeVisible();
+    await expect(workspace.locator('.writing-footer > span').first()).not.toBeEmpty();
+    const railGeometry = (root: Locator) => root.locator('.writing-documents, .writing-documents-header, .writing-documents-footer, .writing-assistant, .writing-chat-header, .writing-chat-compose').evaluateAll(nodes => nodes.map(node => {
+      const { x, y, width, height } = node.getBoundingClientRect();
+      return [x, y, width, height];
+    }));
+    if (width >= 768) {
+      await page.locator('#writing-assistant textarea[aria-autocomplete=list]').fill('Synthetic private prompt');
+      await page.locator('.writing-documents-search input').fill('Synthetic private search');
+      await page.locator('.writing-documents-search input').clear();
+      await expect(page.locator('#root .writing-documents-title')).toHaveText('未命名');
+    }
+    const rails = await railGeometry(page.locator('#root'));
+    const before = await geometry(workspace);
+    const direction = await chevron(workspace);
+    const footer = before.at(-1)!;
+    expect(before.length).toBeGreaterThanOrEqual(word ? 5 : 2);
+    expect(footer[1] + footer[3]).toBe(820);
+    const zoom = await workspace.locator('.writing-zoom .setting-trigger').innerText();
+    const stats = await workspace.locator('.writing-footer > span').first().innerText();
+    const wordButtons = word ? await workspace.locator('.writing-word-command-row .docx-toolbar__button').count() : 0;
+    const wordFont = word ? await workspace.locator('.writing-word-font').inputValue() : '';
+
+    async function reloadWithControls() {
+      navigation++;
+      const response = await page.reload({ waitUntil: 'commit' });
+      const html = await response!.text();
+      expect(html).not.toContain('Synthetic reload draft');
+      expect(html).not.toContain('writing-intro');
+      await expect(preview).toBeVisible();
+      await expect(preview).not.toContainText('Synthetic reload draft');
+      expect(await page.evaluate(() => sessionStorage.getItem('lingfern-writing-refresh-v1'))).not.toContain('Synthetic private');
+      if (width >= 768) {
+        await expect(preview.locator('.writing-documents-title')).toHaveText('未命名');
+        await expect(preview.locator('.writing-refresh-filename')).toHaveText('未命名');
+        await expect(preview.locator('.writing-context-scope')).toHaveText('未命名');
+        await expect(preview.locator('.writing-skill-picker')).toBeVisible();
+        expect(rails).toHaveLength(6);
+        expect(await railGeometry(preview)).toEqual(rails);
+      }
+      await expect(preview.locator('.writing-zoom .setting-trigger')).toHaveText(zoom, { useInnerText: true });
+      await expect(preview.locator('.writing-footer > span').first()).toHaveText(stats);
+      if (word) {
+        expect(wordButtons).toBeGreaterThan(0);
+        await expect(preview.locator('.writing-word-command-row .docx-toolbar__button')).toHaveCount(wordButtons);
+        await expect(preview.locator('.writing-word-font')).toHaveValue(wordFont);
+        await expect(preview.locator('input[type=file]')).toHaveCount(0);
+      }
+      await expect.poll(() => geometry(preview)).toEqual(before);
+      expect(await chevron(preview)).toBe(direction);
+      await bars.evaluateAll(elements => { Object.assign(window, { writingRefreshBars: elements }); });
+    }
+
+    await reloadWithControls();
+    if (word) await reloadWithControls();
+
+    releaseApp();
+    await expect(workspace.locator('.writing-filename')).toBeAttached();
+    if (word) await expect.poll(async () => editorPending || await editor.count() > 0).toBe(true);
+    if (editorPending) {
+      await expect(editor).toHaveCount(0);
+      expect(await geometry(preview)).toEqual(before);
+      if (word) await reloadWithControls();
+    }
+    releaseEditor();
+    await expect(editor).toContainText('Synthetic reload draft');
+    await expect(preview).toHaveCount(0);
+    expect(await geometry(workspace)).toEqual(before);
+    expect(await chevron(workspace)).toBe(direction);
+    expect(await bars.evaluateAll(elements => {
+      const original = (window as unknown as { writingRefreshBars: Element[] }).writingRefreshBars;
+      return elements[0] === original[0] && elements.at(-1) === original.at(-1);
+    })).toBe(true);
+    expect(await page.pageErrors()).toEqual([]);
+  } finally {
+    releaseApp(); releaseEditor();
+    await page.unrouteAll({ behavior: 'wait' });
+    await context.close();
+  }
+});
 
 for (const width of [412, 1440]) test(`the syntax tree fits before hydration at ${width}px`, async ({ browser }) => {
   const context = await browser.newContext({ locale: 'en-US', viewport: { width, height: 823 }, isMobile: width < 768, hasTouch: width < 768, serviceWorkers: 'block' });
@@ -362,9 +498,11 @@ for (const locale of ['en', 'zh-Hans'] as const) test(`canonical public document
       if (path === '/library/ipa') expect(await page.locator('.ipa-entry').count()).toBeGreaterThan(30);
       if (path === '/settings/about') await expect(page.locator('.about-projects')).toContainText('React');
       if (path === '/writing') {
-        await expect(page.locator('.writing-intro h1')).toHaveText(languagePacks[locale].writing.title);
-        await expect(page.locator('.writing-intro p')).toContainText('Markdown');
-        await expect(page.locator('.writing-page, [contenteditable]')).toHaveCount(0);
+        await expect(page.locator('.writing-main h1')).toHaveText(languagePacks[locale].writing.title);
+        await expect(page.locator('.writing-intro')).toHaveCount(0);
+        await expect(page.locator('.writing-editor-toolbar')).toBeVisible();
+        await expect(page.locator('.writing-footer')).toBeVisible();
+        await expect(page.locator('[contenteditable]')).toHaveCount(0);
       }
       if (path === '/introduction') await expect(page.locator('.welcome-caption')).toContainText(languagePacks[locale].app.today);
     }
@@ -449,6 +587,7 @@ test('a saved profile and RTL preferences load before public actions write recor
     await expect(page.locator('.writing-footer [data-saved]')).toBeVisible();
     const response = await page.reload();
     expect(await response!.text()).not.toContain('Synthetic private');
+    expect(await page.evaluate(() => sessionStorage.getItem('lingfern-writing-refresh-v1'))).not.toContain('Synthetic private');
     await expect(editor).toHaveText('Synthetic private body');
     await expect(page.locator('.writing-filename')).toHaveValue('Synthetic private title');
     expect(await page.locator('head').innerHTML()).not.toContain('Synthetic private');

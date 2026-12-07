@@ -1,15 +1,27 @@
 import { expect, test, type Locator } from '@playwright/test';
 
+function visibleOffset(distance: number, spacing: number) {
+  const loop = 4 * spacing;
+  return ((distance + loop / 2) % loop + loop) % loop - loop / 2;
+}
+
 test('only the current caption is exposed as the Introduction page heading', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/introduction');
   const slides = page.locator('.welcome-dots button');
-  for (const [index, title] of ['今日', '资料库', '设置'].entries()) {
+  for (const [index, title] of ['今日', '资料库', '写作', '设置'].entries()) {
     await slides.nth(index).click();
     const heading = page.getByRole('heading', { level: 1 });
     await expect(heading).toHaveCount(1);
     await expect(heading).toHaveText(title);
   }
+  await expect(page.getByRole('link', { name: '打开写作' })).toHaveCount(0);
+  await slides.nth(2).click();
+  await expect(page.locator('.welcome-caption-slide[aria-hidden=false] p')).toHaveText(languagePacks['zh-Hans'].onboarding.subWriting);
+  await page.getByRole('link', { name: '打开写作' }).press('Enter');
+  await expect(page).toHaveURL(/\/writing$/);
+  await expect(page.locator('.writing-empty-create')).toBeEnabled();
+  expect(await page.evaluate(() => localStorage.getItem('lingfern.onboarding.seen'))).toBeNull();
 });
 
 test('a trackpad burst paints once per frame without losing its distance or final card', async ({ page }) => {
@@ -25,8 +37,8 @@ test('a trackpad burst paints once per frame without losing its distance or fina
     await new Promise(requestAnimationFrame); await Promise.resolve(); observer.disconnect();
     return { immediate, writes, x: new DOMMatrixReadOnly(getComputedStyle(cards[0]).transform).m41 };
   });
-  expect(probe.immediate).toBe(0); expect(probe.writes).toBe(3); expect(probe.x).toBeCloseTo(-40, 1);
-  await expect(page.locator('.welcome-card[data-current=true]')).toHaveAttribute('aria-label', '第 2 张，共 3 张');
+  expect(probe.immediate).toBe(0); expect(probe.writes).toBe(4); expect(probe.x).toBeCloseTo(-40, 1);
+  await expect(page.locator('.welcome-card[data-current=true]')).toHaveAttribute('aria-label', '第 2 张，共 4 张');
 });
 
 test('introduction reuses the startup catalogue while Library still revalidates on each visit', async ({ page }) => {
@@ -225,7 +237,7 @@ for (const width of [1440, 900, 375]) test(`pages and introduction previews shar
     expect(await page.locator(selector).evaluate(el => el.getBoundingClientRect().top - document.querySelector('#root>header')!.getBoundingClientRect().bottom)).toBeCloseTo(gap, 0);
   }
   await page.goto('/introduction');
-  for (const [index, selector] of [[0, width < 768 ? '.today-hero .eyebrow' : '.practice-section-heading'], [1, '.library-page-heading h1'], [2, '.settings-page>h1']] as const) {
+  for (const [index, selector] of [[0, width < 768 ? '.today-hero .eyebrow' : '.practice-section-heading'], [1, '.library-page-heading h1'], [3, '.settings-page>h1']] as const) {
     await page.locator('.welcome-dots button').nth(index).click();
     const card = page.locator('.welcome-card[data-current=true]'); await expect(card.locator(selector)).toBeVisible();
     expect(await card.locator(selector).evaluate(el => el.getBoundingClientRect().top - el.closest('.welcome-window')!.querySelector('.welcome-site-header')!.getBoundingClientRect().bottom)).toBeCloseTo(gap, 0);
@@ -278,25 +290,25 @@ test('idle rotation waits until contact, scrolling and keyboard activity end and
   const current = page.locator('.welcome-card[data-current=true]');
   await expect(page.locator('.welcome-playback,.welcome-arrow')).toHaveCount(0);
   await page.clock.fastForward(6500); await page.clock.runFor(800);
-  await expect(current).toHaveAttribute('aria-label', '第 2 张，共 3 张');
+  await expect(current).toHaveAttribute('aria-label', '第 2 张，共 4 张');
   const stage = (await page.locator('.welcome-stage').boundingBox())!;
   await page.mouse.move(stage.x + stage.width / 2, stage.y + 2); await page.mouse.down();
   await page.clock.fastForward(15000); await page.clock.runFor(800);
-  await expect(current).toHaveAttribute('aria-label', '第 2 张，共 3 张');
+  await expect(current).toHaveAttribute('aria-label', '第 2 张，共 4 张');
   await page.mouse.up();
   // Native scrolling may continue after contact ends outside the stage.
   for (let i = 0; i < 5; i++) { await page.clock.fastForward(3000); await page.mouse.wheel(0, 40); await page.clock.runFor(100); }
-  await expect(current).toHaveAttribute('aria-label', '第 2 张，共 3 张');
+  await expect(current).toHaveAttribute('aria-label', '第 2 张，共 4 张');
   await page.clock.fastForward(5000); await page.clock.runFor(100);
-  await expect(current).toHaveAttribute('aria-label', '第 2 张，共 3 张');
+  await expect(current).toHaveAttribute('aria-label', '第 2 张，共 4 张');
   await page.clock.fastForward(1500); await page.clock.runFor(800);
-  await expect(current).toHaveAttribute('aria-label', '第 3 张，共 3 张');
+  await expect(current).toHaveAttribute('aria-label', '第 3 张，共 4 张');
   await page.locator('.welcome-start').focus(); await page.keyboard.press('Shift');
   await page.clock.fastForward(15000); await page.clock.runFor(800);
-  await expect(current).toHaveAttribute('aria-label', '第 3 张，共 3 张');
+  await expect(current).toHaveAttribute('aria-label', '第 3 张，共 4 张');
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.clock.fastForward(15000); await page.clock.runFor(800);
-  await expect(current).toHaveAttribute('aria-label', '第 3 张，共 3 张');
+  await expect(current).toHaveAttribute('aria-label', '第 3 张，共 4 张');
   await expect(current).toHaveCSS('transform', 'none'); await expect(current.locator('.welcome-window')).toHaveCSS('filter', 'none');
   await expect(current.locator('.welcome-shade')).toBeHidden();
 });
@@ -315,7 +327,7 @@ test('tabbing into a preview pauses rotation and arrow keys keep focus in the ac
   await page.clock.runFor(900);
   await expect(currentLink).toHaveAttribute('href', '/today');
   await expect(currentLink).toBeFocused();
-  for (const href of ['/library', '/settings']) {
+  for (const href of ['/library', '/writing', '/settings']) {
     await page.keyboard.press('ArrowRight');
     await page.clock.runFor(900);
     await expect(currentLink).toHaveAttribute('href', href);
@@ -339,7 +351,7 @@ test('a trackpad flick takes over from the visible card during automatic rotatio
     await page.clock.runFor(16);
   }
   await page.clock.runFor(850);
-  await expect(page.locator('.welcome-card').nth(2)).toHaveAttribute('data-current', 'true');
+  await expect(page.locator('.welcome-card').nth(3)).toHaveAttribute('data-current', 'true');
 });
 
 test('only horizontal trackpad gestures switch cards; wheel and Shift+wheel keep native scrolling', async ({ page }) => {
@@ -349,20 +361,20 @@ test('only horizontal trackpad gestures switch cards; wheel and Shift+wheel keep
   await content.hover(); const top = await page.evaluate(() => scrollY);
   await page.mouse.wheel(0, 120); await page.mouse.wheel(0, 20); await page.mouse.wheel(0, 10);
   await expect.poll(() => content.evaluate(el => el.scrollTop)).toBeGreaterThan(0);
-  await expect(current).toHaveAttribute('aria-label', '第 1 张，共 3 张');
+  await expect(current).toHaveAttribute('aria-label', '第 1 张，共 4 张');
   await page.mouse.wheel(120, 0); await page.mouse.wheel(20, 0); await page.mouse.wheel(10, 0);
-  await expect(current).toHaveAttribute('aria-label', '第 2 张，共 3 张');
+  await expect(current).toHaveAttribute('aria-label', '第 2 张，共 4 张');
   expect(await page.evaluate(() => scrollY)).toBe(top);
   await page.waitForTimeout(220); await page.mouse.wheel(70, 0);
-  await expect(current).toHaveAttribute('aria-label', '第 3 张，共 3 张');
+  await expect(current).toHaveAttribute('aria-label', '第 3 张，共 4 张');
   await page.waitForTimeout(220); await page.mouse.wheel(-90, 0);
-  await expect(current).toHaveAttribute('aria-label', '第 2 张，共 3 张');
+  await expect(current).toHaveAttribute('aria-label', '第 2 张，共 4 张');
   await page.waitForTimeout(220); await page.keyboard.down('Shift'); await page.mouse.wheel(0, -90); await page.keyboard.up('Shift');
   await page.waitForTimeout(900);
-  await expect(current).toHaveAttribute('aria-label', '第 2 张，共 3 张');
+  await expect(current).toHaveAttribute('aria-label', '第 2 张，共 4 张');
   const wheel = await current.evaluate(el => { const e = new WheelEvent('wheel', {deltaX:3,deltaMode:1,bubbles:true,cancelable:true}); el.dispatchEvent(e); return e.defaultPrevented; });
   expect(wheel).toBe(true);
-  await expect(current).toHaveAttribute('aria-label', '第 3 张，共 3 张');
+  await expect(current).toHaveAttribute('aria-label', '第 3 张，共 4 张');
 });
 
 test('a brief trackpad flick tracks each delta then promptly settles one card', async ({ page }) => {
@@ -385,7 +397,7 @@ test('a brief trackpad flick tracks each delta then promptly settles one card', 
   await page.clock.runFor(144);
   expect(await first.evaluate(el => new DOMMatrixReadOnly(getComputedStyle(el).transform).m41)).toBeLessThan(-100);
   await page.clock.runFor(1000);
-  await expect(page.locator('.welcome-card[data-current=true]')).toHaveAttribute('aria-label', '第 2 张，共 3 张');
+  await expect(page.locator('.welcome-card[data-current=true]')).toHaveAttribute('aria-label', '第 2 张，共 4 张');
   await expect.poll(() => first.evaluate(el => new DOMMatrixReadOnly(getComputedStyle(el).transform).m41)).toBeLessThan(-100);
 });
 
@@ -473,14 +485,14 @@ test('desktop trackpad inertia stops at the card selected during contact', async
   // Browsers without an inertia flag can still report a recognizable deceleration curve.
   for (let i = 0; i < 42; i++) { await feed(90 * .97 ** i); await page.clock.runFor(16); }
   await page.clock.runFor(800);
-  await expect(first).toHaveAttribute('data-current', 'true');
+  await expect(page.locator('.welcome-card').nth(3)).toHaveAttribute('data-current', 'true');
 
   // A fast, uneven unmarked tail can pass a card before velocity inference catches up.
   for (const [index, delta] of [210, 195, 180, 165, 150, 140, 130, 120, 110, 100, 85, 70].entries()) {
     await feed(delta); await page.clock.runFor(index % 2 ? 24 : 8);
   }
   await page.clock.runFor(800);
-  await expect(page.locator('.welcome-card').nth(1)).toHaveAttribute('data-current', 'true');
+  await expect(first).toHaveAttribute('data-current', 'true');
 });
 
 test('sparse forward trackpad contact does not spring backwards between samples', async ({ page }) => {
@@ -516,7 +528,7 @@ test('a slowing trackpad stream keeps following contact through renewed accelera
     expect(await first.evaluate(el => new DOMMatrixReadOnly(getComputedStyle(el).transform).m41)).toBeCloseTo(-distance, 1);
   }
   await page.clock.runFor(1500);
-  await expect(page.locator('.welcome-card[data-current=true]')).toHaveAttribute('aria-label', '第 2 张，共 3 张');
+  await expect(page.locator('.welcome-card[data-current=true]')).toHaveAttribute('aria-label', '第 2 张，共 4 张');
 });
 
 test('crossing the switch threshold does not release sparse ongoing trackpad contact', async ({ page }) => {
@@ -535,7 +547,7 @@ test('crossing the switch threshold does not release sparse ongoing trackpad con
     expect(await first.evaluate(el => new DOMMatrixReadOnly(getComputedStyle(el).transform).m41)).toBeCloseTo(-distance, 1);
   }
   await page.clock.runFor(1500);
-  await expect(page.locator('.welcome-card[data-current=true]')).toHaveAttribute('aria-label', '第 2 张，共 3 张');
+  await expect(page.locator('.welcome-card[data-current=true]')).toHaveAttribute('aria-label', '第 2 张，共 4 张');
 });
 
 test('decelerating trackpad contact keeps following when later samples arrive sixty or one hundred milliseconds apart', async ({ page }) => {
@@ -555,7 +567,7 @@ test('decelerating trackpad contact keeps following when later samples arrive si
     expect(await first.evaluate(el => new DOMMatrixReadOnly(getComputedStyle(el).transform).m41)).toBeCloseTo(-distance, 1);
   }
   await page.clock.runFor(1500);
-  await expect(page.locator('.welcome-card[data-current=true]')).toHaveAttribute('aria-label', '第 2 张，共 3 张');
+  await expect(page.locator('.welcome-card[data-current=true]')).toHaveAttribute('aria-label', '第 2 张，共 4 张');
 });
 
 test('successive trackpad strokes keep moving through multiple cards and reverse immediately', async ({ page }) => {
@@ -579,13 +591,13 @@ test('successive trackpad strokes keep moving through multiple cards and reverse
     samples.push({ delta: deltaX, distance, positions });
     // Compare both visible loop phases rather than mistaking wraparound for reversal.
     for (let index = 0; index < positions.length; index++) {
-      const phase = ((index - distance / shift + 4.5) % 3 + 3) % 3 - 1.5;
-      expect(positions[index], `card ${index}, accumulated wheel distance ${distance}`).toBeCloseTo(phase * shift, 1);
+      const offset = visibleOffset(index * shift - distance, shift);
+      expect(positions[index], `card ${index}, accumulated wheel distance ${distance}`).toBeCloseTo(offset, 1);
     }
   }
   await test.info().attach('multi-card-wheel-positions', { body: JSON.stringify({ shift, samples }), contentType: 'application/json' });
   await page.clock.runFor(1500);
-  const selected = ((Math.round(distance / shift) % 3) + 3) % 3;
+  const selected = ((Math.round(distance / shift) % 4) + 4) % 4;
   await expect(page.locator('.welcome-card').nth(selected)).toHaveAttribute('data-current', 'true');
   expect(await page.locator('.welcome-card').nth(selected).evaluate(el => new DOMMatrixReadOnly(getComputedStyle(el).transform).m41)).toBeCloseTo(0, 1);
 });
@@ -659,12 +671,12 @@ test('a fast native coast keeps moving while Chrome is still delivering inertia'
   await page.clock.runFor(16);
   const first = page.locator('.welcome-card').first();
   const position = () => first.evaluate(el => new DOMMatrixReadOnly(getComputedStyle(el).transform).m41);
-  expect(await position()).toBeCloseTo(shift * 3 - 2138, 1);
+  expect(await position()).toBeCloseTo(visibleOffset(-2138, shift), 1);
   await feed([63, 60, 57, 54, 51, 48], true);
   await page.clock.runFor(16);
-  expect(await position()).toBeCloseTo(shift * 3 - 2471, 1);
+  expect(await position()).toBeCloseTo(visibleOffset(-2471, shift), 1);
   await page.clock.runFor(850);
-  await expect(page.locator('.welcome-card').nth(1)).toHaveAttribute('data-current', 'true');
+  await expect(first).toHaveAttribute('data-current', 'true');
 });
 
 test('a fast trackpad stroke keeps coasting on a narrow desktop carousel', async ({ page }) => {
@@ -689,7 +701,7 @@ test('a fast trackpad stroke keeps coasting on a narrow desktop carousel', async
   await feed([1, 4, 2, 7, 14, 3, 27, 20, 21, 13, 16, 18], false);
   await feed([25, 31, 33, 35, 35, 34, 37, 35, 34, 34, 32, 32, 30, 29, 28, 28, 27, 25, 25, 24], true);
   await page.clock.runFor(16);
-  expect(await first.evaluate(el => new DOMMatrixReadOnly(getComputedStyle(el).transform).m41)).toBeCloseTo(shift * 3 - 759, 1);
+  expect(await first.evaluate(el => new DOMMatrixReadOnly(getComputedStyle(el).transform).m41)).toBeCloseTo(visibleOffset(-759, shift), 1);
 });
 
 test('a new same-direction trackpad stroke during early release does not jump to the reverse loop copy', async ({ page }) => {
@@ -825,7 +837,7 @@ test('an explicit carousel selection cancels pending release and its wheel tail 
   await page.clock.runFor(1500); await expect(first).toHaveAttribute('data-current', 'true');
   await page.locator('.welcome-dots button').first().click();
   await feed(80); await page.clock.runFor(1500);
-  await expect(page.locator('.welcome-card[data-current=true]')).toHaveAttribute('aria-label', '第 2 张，共 3 张');
+  await expect(page.locator('.welcome-card[data-current=true]')).toHaveAttribute('aria-label', '第 2 张，共 4 张');
 });
 
 test('horizontal trackpad contact tolerates diagonal jitter but yields to clear vertical scrolling', async ({ page }) => {
@@ -851,7 +863,7 @@ test('horizontal trackpad contact tolerates diagonal jitter but yields to clear 
   await page.mouse.wheel(0, 40); await page.clock.runFor(32);
   await expect.poll(() => content.evaluate(el => el.scrollTop)).toBeGreaterThan(0);
   await page.clock.runFor(1200);
-  await expect(page.locator('.welcome-card[data-current=true]')).toHaveAttribute('aria-label', '第 2 张，共 3 张');
+  await expect(page.locator('.welcome-card[data-current=true]')).toHaveAttribute('aria-label', '第 2 张，共 4 张');
 });
 
 test('continuous vertical wheel samples do not release an unfinished horizontal trackpad gesture', async ({ page }) => {
@@ -875,7 +887,7 @@ test('continuous vertical wheel samples do not release an unfinished horizontal 
   expect(await feed(20)).toBe(true); await page.clock.runFor(16);
   expect(await position()).toBeCloseTo(-70, 1);
   await page.clock.runFor(1500);
-  await expect(page.locator('.welcome-card[data-current=true]')).toHaveAttribute('aria-label', '第 2 张，共 3 张');
+  await expect(page.locator('.welcome-card[data-current=true]')).toHaveAttribute('aria-label', '第 2 张，共 4 张');
 });
 
 test('a delayed decaying wheel tail cannot pull the selected card back', async ({ page }) => {
@@ -889,7 +901,7 @@ test('a delayed decaying wheel tail cannot pull the selected card back', async (
     samples.push(await first.evaluate(el => new DOMMatrixReadOnly(getComputedStyle(el).transform).m41));
   }
   await page.clock.runFor(1100);
-  await expect(page.locator('.welcome-card[data-current=true]')).toHaveAttribute('aria-label', '第 2 张，共 3 张');
+  await expect(page.locator('.welcome-card[data-current=true]')).toHaveAttribute('aria-label', '第 2 张，共 4 张');
   expect(samples.every((x, i) => !i || x <= samples[i - 1] + .1)).toBe(true);
   await test.info().attach('late-momentum-positions', { body: JSON.stringify(samples), contentType: 'application/json' });
 });
@@ -901,7 +913,7 @@ test('a horizontal trackpad gesture can accelerate after small separated samples
     await page.clock.runFor(delay); await page.mouse.wheel(delta, 0);
   }
   await page.clock.runFor(1800);
-  await expect(page.locator('.welcome-card[data-current=true]')).toHaveAttribute('aria-label', '第 3 张，共 3 张');
+  await expect(page.locator('.welcome-card[data-current=true]')).toHaveAttribute('aria-label', '第 4 张，共 4 张');
 });
 
 test('small horizontal pixel samples accumulate across brief pauses without fighting the release', async ({ page }) => {
@@ -909,7 +921,7 @@ test('small horizontal pixel samples accumulate across brief pauses without figh
   await page.locator('.welcome-content').first().hover(); await page.clock.pauseAt(new Date(await page.evaluate(() => Date.now()) + 1000));
   for (const delay of [0, 392, 104]) { await page.clock.runFor(delay); await page.mouse.wheel(-18, 0); }
   await page.clock.runFor(1500);
-  await expect(page.locator('.welcome-card[data-current=true]')).toHaveAttribute('aria-label', '第 3 张，共 3 张');
+  await expect(page.locator('.welcome-card[data-current=true]')).toHaveAttribute('aria-label', '第 4 张，共 4 张');
 });
 
 test('reversing a wheel gesture interrupts the release without snapping or replacing page content', async ({ page }) => {
@@ -923,11 +935,11 @@ test('reversing a wheel gesture interrupts the release without snapping or repla
   const after = await first.evaluate(el => new DOMMatrixReadOnly(getComputedStyle(el).transform).m41);
   expect(after).toBeGreaterThan(before); expect(after - before).toBeLessThan(150);
   await page.clock.runFor(1200);
-  await expect(page.locator('.welcome-card[data-current=true]')).toHaveAttribute('aria-label', '第 1 张，共 3 张');
+  await expect(page.locator('.welcome-card[data-current=true]')).toHaveAttribute('aria-label', '第 1 张，共 4 张');
   expect(await first.evaluate(el => el.querySelector('.today-home') === (window as unknown as { originalPreview: Element }).originalPreview)).toBe(true);
-  for (const card of await page.locator('.welcome-card').all()) {
-    const current = (await card.getAttribute('data-current')) === 'true';
-    await expect(card).toHaveCSS('z-index', current ? '3' : '1'); expect(await card.locator('.welcome-shade').evaluate(el => getComputedStyle(el).opacity)).toBe(current ? '0' : '0.18');
+  for (const [index, card] of (await page.locator('.welcome-card').all()).entries()) {
+    await expect(card).toHaveCSS('z-index', index === 0 ? '3' : '1');
+    await expect(card.locator('.welcome-shade')).toHaveCSS('opacity', ['0', '0.18', '0.25', '0.18'][index]);
   }
 });
 
@@ -938,7 +950,7 @@ for (const [locale, theme] of [['zh-Hans', 'light'], ['en', 'dark'], ['ar', 'dar
     const samples: { width: number; selected: number; offset: number; gaps: number[] }[] = [];
     for (const [width, height] of [[1440, 900], [390, 844], [844, 390], [2560, 900]]) {
       await page.setViewportSize({ width, height }); await page.goto('/introduction'); await expect(page.locator('.welcome')).toBeVisible();
-      for (let selected = 0; selected < 3; selected++) {
+      for (let selected = 0; selected < 4; selected++) {
         await page.locator('.welcome-dots button').nth(selected).click(); await page.clock.runFor(1000);
         const box = (await page.locator('.welcome-stage').boundingBox())!;
         const cardWidth = await page.locator('.welcome-card').first().evaluate(el => (el as HTMLElement).offsetWidth);
@@ -951,7 +963,7 @@ for (const [locale, theme] of [['zh-Hans', 'light'], ['en', 'dark'], ['ar', 'dar
           const surfaces = await page.locator('.welcome-card').evaluateAll(elements => elements.map(el => {
             const r = el.getBoundingClientRect(); return { left: r.left, right: r.right, opacity: getComputedStyle(el).opacity };
           }).sort((a, b) => a.left - b.left));
-          expect(surfaces.map(card => card.opacity)).toEqual(['1', '1', '1']);
+          expect(surfaces.map(card => card.opacity)).toEqual(['1', '1', '1', '1']);
           const gaps = surfaces.slice(1).map((card, i) => card.left - surfaces[i].right);
           samples.push({ width, selected, offset, gaps });
           for (const gap of gaps) expect(gap, `card gap at ${width}px, card ${selected}, drag ${offset}`).toBeGreaterThan(8);
@@ -976,7 +988,7 @@ test('narrow-view trackpad gestures belong to the cards while normal browser Bac
   });
   await content.hover();
   for (const delta of [14, 14, 14, 14]) { await page.mouse.wheel(delta, 0); await page.evaluate(() => new Promise(requestAnimationFrame)); }
-  await expect(page.locator('.welcome-card[data-current=true]')).toHaveAttribute('aria-label', '第 2 张，共 3 张');
+  await expect(page.locator('.welcome-card[data-current=true]')).toHaveAttribute('aria-label', '第 2 张，共 4 张');
   const ownership = await page.evaluate(() => (window as unknown as {wheelOwnership:boolean[]}).wheelOwnership);
   expect(ownership.length).toBeGreaterThan(0); expect(ownership.every(Boolean)).toBe(true);
   await expect(page).toHaveURL(/\/introduction$/);
@@ -1077,7 +1089,7 @@ test.describe('native touch carousel', () => {
       }
       if (held) await page.clock.runFor(200);
       await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await page.clock.runFor(1000);
-      await expect(current).toHaveAttribute('aria-label', held ? '第 1 张，共 3 张' : '第 2 张，共 3 张');
+      await expect(current).toHaveAttribute('aria-label', held ? '第 1 张，共 4 张' : '第 2 张，共 4 张');
     }
     await cdp.detach();
   });
@@ -1102,7 +1114,7 @@ test.describe('native touch carousel', () => {
     expect(events.filter(e => e === 'pointermove').length).toBeGreaterThanOrEqual(6);
     expect(positions.every((x, i) => !i || x <= positions[i - 1] + .1)).toBe(true);
     expect(positions.every((x, i) => !i || Math.abs(x - positions[i - 1]) < 20)).toBe(true);
-    await expect(page.locator('.welcome-card[data-current=true]')).toHaveAttribute('aria-label', '第 2 张，共 3 张');
+    await expect(page.locator('.welcome-card[data-current=true]')).toHaveAttribute('aria-label', '第 2 张，共 4 张');
     await expect(content).toHaveJSProperty('scrollLeft', 0);
     await test.info().attach('content-swipe-positions', {body:JSON.stringify({events,positions}),contentType:'application/json'});
     await cdp.detach();
@@ -1110,10 +1122,10 @@ test.describe('native touch carousel', () => {
   test('mobile preview contents do not scroll horizontally while vertical scrolling and card switching remain available', async ({ page }) => {
     for (const width of [320, 390, 767]) {
       await page.setViewportSize({ width, height: 600 }); await page.goto('/introduction');
-      for (let index = 0; index < 3; index++) {
+      for (let index = 0; index < 4; index++) {
         await page.locator('.welcome-dots button').nth(index).tap();
         const current = page.locator('.welcome-card[data-current=true]');
-        await expect(current).toHaveAttribute('aria-label', `第 ${index + 1} 张，共 3 张`);
+        await expect(current).toHaveAttribute('aria-label', `第 ${index + 1} 张，共 4 张`);
         const content = current.locator('.welcome-content');
         await expect(content).toHaveCSS('overflow-x', 'hidden');
         await expect(content).toHaveCSS('overflow-y', 'auto');
@@ -1133,7 +1145,7 @@ test.describe('native touch carousel', () => {
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: point.x - 100, y: point.y + 2 }] });
     expect(await page.locator('.welcome-card').first().evaluate(el => getComputedStyle(el).transform)).not.toBe('none');
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-    await expect(page.locator('.welcome-card[data-current=true]')).toHaveAttribute('aria-label', '第 2 张，共 3 张');
+    await expect(page.locator('.welcome-card[data-current=true]')).toHaveAttribute('aria-label', '第 2 张，共 4 张');
     await expect(page.locator('.first-run')).toHaveCount(0); await expect(page.getByRole('listbox')).toHaveCount(0);
     expect(await page.evaluate(() => localStorage.getItem('lingfern.onboarding.seen'))).toBeNull(); await cdp.detach();
   });
@@ -1168,10 +1180,10 @@ test.describe('native touch carousel', () => {
 
 for (const [locale, colorScheme, width] of [['zh-Hans', 'light', 393], ['en', 'dark', 320], ['ar', 'dark', 767]] as const) test.describe(`native preview scrolling ${locale}`, () => {
   test.use({ locale, colorScheme, hasTouch: true, isMobile: true, deviceScaleFactor: 2.75 });
-  test('every card scrolls in both directions after switching, including over inert controls', async ({ page, context }) => {
+  test('the longer previews scroll in both directions after switching, including over inert controls', async ({ page, context }) => {
     await page.setViewportSize({ width, height: 851 }); await page.goto('/introduction');
     const cdp = await context.newCDPSession(page), samples: { card: number; down: number; up: number }[] = [];
-    for (let card = 0; card < 3; card++) {
+    for (const card of [0, 1, 3]) {
       await page.locator('.welcome-dots button').nth(card).tap();
       const current = page.locator('.welcome-card[data-current=true]');
       await expect(current).toHaveAttribute('aria-label', languagePacks[locale].onboarding.slideN.replace('{n}', String(card + 1)));
@@ -1222,7 +1234,7 @@ test('all fourteen language packages render the introduction without horizontal 
   for (const locale of Object.keys(languagePacks) as (keyof typeof languagePacks)[]) {
     const context = await browser.newContext({ baseURL: test.info().project.use.baseURL, locale, reducedMotion: 'reduce', viewport: { width: 375, height: 812 } });
     const page = await context.newPage(); await page.goto('/'); await expect(page.locator('.welcome')).toBeVisible();
-    for (let index = 0; index < 3; index++) {
+    for (let index = 0; index < 4; index++) {
       await page.locator('.welcome-dots button').nth(index).click();
       await expect(page.locator('.welcome-card[data-current=true]')).toHaveAttribute('aria-label', languagePacks[locale].onboarding.slideN.replace('{n}', String(index + 1)));
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(376);
@@ -1240,18 +1252,18 @@ for (const [locale, theme] of [['zh-Hans', 'light'], ['en', 'dark'], ['de', 'lig
     const shapes: { width: number; height: number; cardWidth: number; cardHeight: number; ratio: string }[] = [];
     for (const [width, height] of [[390, 844], [320, 700], [768, 1024], [1024, 768], [1440, 900], [1920, 1080], [844, 390]]) {
       await page.setViewportSize({ width, height });
-      for (let index = 0; index < 3; index++) {
+      for (let index = 0; index < 4; index++) {
         await page.locator('.welcome-dots button').nth(index).click();
         const current = page.locator('.welcome-card[data-current=true]'); await expect(current).toHaveAttribute('aria-label', languagePacks[locale].onboarding.slideN.replace('{n}', String(index + 1)));
         await expect(current).toHaveCSS('transform', 'matrix(1, 0, 0, 1, 0, 0)');
         expect((await page.locator('.welcome-dots [aria-current] span').boundingBox())!.width).toBeCloseTo(26, 1);
         if (await page.evaluate(() => matchMedia('(min-width:768px)').matches)) {
           await expect(current.locator('.welcome-site-header')).toBeVisible();
-          await expect(current.locator('.desktop-nav a[aria-current]')).toHaveAttribute('href', `/${['today', 'library', 'settings'][index]}`);
+          await expect(current.locator('.desktop-nav a[aria-current]')).toHaveAttribute('href', `/${['today', 'library', 'writing', 'settings'][index]}`);
         } else {
           await expect(current.locator('.welcome-site-header')).toBeVisible(); await expect(current.locator('.welcome-site-header .mobile-brand .brand-symbol')).toBeVisible(); await expect(current.locator('.welcome-site-header .desktop-nav')).toBeHidden();
-          const nav = current.locator('.welcome-mobile-nav'); await expect(nav).toBeVisible(); await expect(nav.locator('svg')).toHaveCount(3);
-          await expect(nav.locator('a[aria-current]')).toHaveAttribute('href', `/${['today', 'library', 'settings'][index]}`);
+          const nav = current.locator('.welcome-mobile-nav'); await expect(nav).toBeVisible(); await expect(nav.locator('svg')).toHaveCount(4);
+          await expect(nav.locator('a[aria-current]')).toHaveAttribute('href', `/${['today', 'library', 'writing', 'settings'][index]}`);
           expect(Math.abs(await nav.evaluate(el => el.getBoundingClientRect().bottom - el.parentElement!.getBoundingClientRect().bottom))).toBeLessThanOrEqual(1);
         }
         const card = (await current.boundingBox())!;
@@ -1279,7 +1291,7 @@ test('both neighbouring cards stay visible while only quote and navigation contr
     await page.setViewportSize({ width, height: 900 }); await page.goto('/'); await expect(page.locator('.welcome')).toBeVisible();
     const current = page.locator('.welcome-card[data-current=true]');
     const front = (await current.boundingBox())!;
-    for (const side of await page.locator('.welcome-card[data-current=false]').all()) {
+    for (const side of [page.locator('.welcome-card').nth(1), page.locator('.welcome-card').nth(3)]) {
       const box = (await side.boundingBox())!;
       expect(Math.max(front.x - box.x, box.x + box.width - front.x - front.width, front.y - box.y)).toBeGreaterThanOrEqual(14);
       expect(await side.locator('.welcome-shade').evaluate(el => getComputedStyle(el).backdropFilter)).toBe('none');
@@ -1287,13 +1299,13 @@ test('both neighbouring cards stay visible while only quote and navigation contr
     }
     if (width >= 768) {
       await current.locator('.desktop-nav a[href="/library"]').click();
-      await expect(current).toHaveAttribute('aria-label', '第 2 张，共 3 张');
+      await expect(current).toHaveAttribute('aria-label', '第 2 张，共 4 张');
     } else await current.locator('.welcome-mobile-nav a[href="/library"]').click();
     await expect(current.locator('.library-reference-tile')).toHaveCount(4);
     await expect(current.locator('.library-reference-tile').first()).toHaveJSProperty('inert', false);
     expect(await current.locator('.library-reference-tile').first().evaluate(el => !!el.closest('[inert]'))).toBe(true);
     await current.locator(width >= 768 ? '.desktop-nav a[href="/settings"]' : '.welcome-mobile-nav a[href="/settings"]').click();
-    await expect(current).toHaveAttribute('aria-label', '第 3 张，共 3 张');
+    await expect(current).toHaveAttribute('aria-label', '第 4 张，共 4 张');
     await expect(current.locator('.settings-page .github-identity')).toHaveCount(1);
     await expect(current.locator('.settings-page .settings-language')).toHaveCount(1);
     expect(await current.locator('.settings-page').evaluate(el => !!el.closest('[inert]'))).toBe(true);
@@ -1327,7 +1339,7 @@ for (const width of [390, 1440]) test(`preview keeps the same practice appearanc
   await expect.poll(() => scroll.evaluate(el => el.scrollTop)).toBeGreaterThan(0);
   expect(await scroll.evaluate(el => getComputedStyle(el).scrollbarColor)).toBe(scrollbarColor);
   expect(await scroll.evaluate(el => el.clientWidth)).toBe(contentWidth);
-  await expect(page.locator('.welcome-card[data-current=true]')).toHaveAttribute('aria-label', '第 1 张，共 3 张');
+  await expect(page.locator('.welcome-card[data-current=true]')).toHaveAttribute('aria-label', '第 1 张，共 4 张');
   await scroll.evaluate(el => el.scrollTop = el.scrollHeight); await expect(preview.locator('.practice-card-action')).not.toHaveAttribute('disabled');
   await normal.close();
   await scroll.evaluate(el => {
@@ -1347,7 +1359,7 @@ for (const [locale, theme, width] of [['zh-Hans','light',390],['en','dark',1440]
   test.use({ locale, colorScheme: theme });
   test('shows the actual Settings functions without permitting preview changes', async ({ page, context }) => {
     await page.setViewportSize({ width, height: 900 }); await page.goto('/introduction');
-    await page.locator('.welcome-dots button').nth(2).click();
+    await page.locator('.welcome-dots button').nth(3).click();
     const preview = page.locator('.welcome-card[data-current=true] .settings-page'); await expect(preview).toBeVisible();
     expect(await page.locator('.welcome-card[data-current=true] .welcome-window').evaluate(el => [...el.querySelectorAll('a,button,input,select,textarea,summary,[tabindex]')].filter(node => !node.closest('[inert]')).every(node => !!node.closest('.daily-quote,.desktop-nav,.welcome-mobile-nav')))).toBe(true);
     const normal = await context.newPage(); await normal.goto('/settings');
@@ -1447,7 +1459,7 @@ test.describe('mobile transition follow-up', () => {
     expect(samples.slice(1).every((value, i) => value < samples[i] - .1)).toBe(true);
     for (let i = 1; i < samples.length; i++) expect(samples[i] - samples[i - 1]).toBeCloseTo(-20, 1);
     await cdp.send('Input.dispatchTouchEvent', {type:'touchEnd',touchPoints:[]});
-    await expect(page.locator('.welcome-card[data-current=true]')).toHaveAttribute('aria-label','第 2 张，共 3 张');
+    await expect(page.locator('.welcome-card[data-current=true]')).toHaveAttribute('aria-label','第 2 张，共 4 张');
     await expect(page.locator('.welcome-card[data-current=true] .welcome-window')).toHaveJSProperty('inert',false);
     await test.info().attach('long-contact-positions',{body:JSON.stringify(samples),contentType:'application/json'});
     await cdp.detach();
@@ -1491,7 +1503,7 @@ for (const locale of ['zh-Hans','en','ar'] as const) test.describe(`stable capti
       await page.setViewportSize({width,height}); await page.goto('/introduction');
       await page.evaluate(()=>document.fonts.ready);
       const rows:number[][]=[];
-      for (const index of [0,1,2,0]) {
+      for (const index of [0,1,2,3,0]) {
         await page.locator('.welcome-dots button').nth(index).click();
         await expect(page.locator('.welcome-card[data-current=true]')).toHaveAttribute('aria-label',languagePacks[locale].onboarding.slideN.replace('{n}',String(index+1)));
         rows.push(await page.evaluate(()=>[...document.querySelectorAll('.welcome-stage,.welcome-start')].flatMap(el=>{const r=el.getBoundingClientRect();return [r.y,r.height];})));
@@ -1618,7 +1630,7 @@ for (const [locale, colorScheme] of [['zh-Hans', 'light'], ['en', 'dark'], ['ar'
       await page.setViewportSize({ width, height });
       await page.locator('.welcome-caption').evaluate((element, font) => { (element as HTMLElement).style.fontFamily = font ?? ''; }, font);
       await expect(page.locator('.welcome-stage')).toHaveCSS('overflow', 'visible');
-      for (let index = 0; index < 3; index++) {
+      for (let index = 0; index < 4; index++) {
         await page.locator('.welcome-dots button').nth(index).click();
         const current = page.locator('.welcome-card[data-current=true]');
         await expect(current).toHaveAttribute('aria-label', languagePacks[locale].onboarding.slideN.replace('{n}', String(index + 1)));
@@ -1657,7 +1669,7 @@ for (const [locale, colorScheme] of [['zh-Hans','light'],['en','dark'],['ar','da
   test('select either visible neighbour without activating its inert content', async ({ page }) => {
     for (const [width,height] of [[1440,900],[390,844],[960,600]]) {
       await page.setViewportSize({width,height}); await page.goto('/introduction');
-      for (const index of [1,0,2,0]) {
+      for (const index of [1,0,3,0]) {
         const side = page.locator('.welcome-card').nth(index);
         await expect(side).toHaveAttribute('data-current','false');
         await expect(side.locator('.welcome-window')).toHaveJSProperty('inert',true);

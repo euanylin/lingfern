@@ -22,11 +22,13 @@ test-results/
 *.pfx
 .npmrc
 .netrc
+.ssh/
+.aws/
 
 # Private research inputs, learner exports and local diagnostics belong here.
 private/
 backup/
-/backups/
+backups/
 
 # Regenerable browser snapshots and Python bytecode.
 .playwright-cli/

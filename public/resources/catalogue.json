@@ -1,7 +1,7 @@
 {
   "version": 1,
   "offline": {
-    "version": "52954441d122fd74",
+    "version": "e8251c01ab7df575",
     "groups": [
       {
         "id": "dictionary",
@@ -1299,8 +1299,8 @@
       },
       {
         "id": "grammar",
-        "version": "8374359e8f546e1c",
-        "bytes": 3049147,
+        "version": "9a22abc76b320a66",
+        "bytes": 3049001,
         "files": [
           {
             "path": "/grammar/entries.json",
@@ -1364,8 +1364,8 @@
           },
           {
             "path": "/grammar/README.md",
-            "bytes": 3444,
-            "sha256": "0f695270a227b157e7d34d61679baa3041d41cb01cf759b9c21167730f5f9ef4"
+            "bytes": 3298,
+            "sha256": "46b9866d15403dd68bd38b6e706575e0a9771bde73425aad1f245f1b4fb8173f"
           }
         ]
       },
@@ -2075,8 +2075,8 @@
       },
       {
         "id": "audio-a1",
-        "version": "89b2522e30289fbf",
-        "bytes": 1307107,
+        "version": "d77cadc37e8a8a03",
+        "bytes": 1307085,
         "files": [
           {
             "path": "/audio/a1-words/CC-BY-SA-3.0.txt",
@@ -2085,8 +2085,8 @@
           },
           {
             "path": "/audio/a1-words/README.md",
-            "bytes": 1492,
-            "sha256": "8808f34200269b55b661828830c906510b3c2e512c3686ba4600a688f101e08a"
+            "bytes": 1470,
+            "sha256": "15853c080f24498d2c5618d7395299e028ed95151a1e0910c68c61f9d8ca7a42"
           },
           {
             "path": "/audio/a1-words/voa-commute-check.mp3",
@@ -12530,10 +12530,10 @@
       },
       {
         "id": "grammar",
-        "version": "8374359e8f546e1c",
-        "path": "/packs/grammar-8374359e8f546e1c.zip",
-        "bytes": 859839,
-        "sha256": "dfd36a2fcda84a5c741881bb06eaaf9754ccb01fc7c8a8fbd4e7ae2853ae62d0"
+        "version": "9a22abc76b320a66",
+        "path": "/packs/grammar-9a22abc76b320a66.zip",
+        "bytes": 859736,
+        "sha256": "11afe331ad842f8693ce550a53832e8888ff6fd96035be2085e240e6d28ff3c1"
       },
       {
         "id": "tree-parser",
@@ -12572,10 +12572,10 @@
       },
       {
         "id": "audio-a1",
-        "version": "89b2522e30289fbf",
-        "path": "/packs/audio-a1-89b2522e30289fbf.zip",
-        "bytes": 1274006,
-        "sha256": "fd29bbcfe8fbb4670b9605b44fd4202bc08d896c687ad67d4c7051e296c4840a"
+        "version": "d77cadc37e8a8a03",
+        "path": "/packs/audio-a1-d77cadc37e8a8a03.zip",
+        "bytes": 1273990,
+        "sha256": "ff7ef1de11e08721e076e08410a4b3146f1da1cf429cdfcd09682760acd7ae59"
       },
       {
         "id": "audio-a2",

@@ -10,7 +10,7 @@ import { publicTeachingCatalogue } from './catalogue';
 
 export type OAuthEnv = SharingEnv & { OAUTH_KV?: KVNamespace; OAUTH_PROVIDER?: OAuthHelpers };
 // Pin the only script allowed on consent pages.
-const appearanceIntegrity = 'sha256-gpQ7NanIZzshIQnQAXadc+mH3Aepb5KIQyAkSobArlM=';
+const appearanceIntegrity = 'sha256-AWN0y9gy2jUHvf0O5dmPfuSiwD/p5REZQ15lLf4VYYE=';
 const scopes = ['mcp:read', 'contexts:read', 'materials:read', 'offline_access'];
 const site = (env: OAuthEnv) => env.LOCAL_AUTH === 'true' ? 'http://127.0.0.1:8787' : 'https://lingfern.com';
 const escape = (value: string) => value.replace(/[&<>"']/g, character => `&#${character.charCodeAt(0)};`);
@@ -59,7 +59,7 @@ async function consent(request: Request, env: OAuthEnv) {
     const transaction = await oauth.beginConsent(auth);
     transaction.headers.append('Set-Cookie', returnCookie(env, '', 0));
     const options = auth.scope.filter(scope => scope !== 'mcp:read').map(scope => `<label><input type="checkbox" name="scope" value="${scope}" checked> ${scope === 'contexts:read' ? t.contexts : scope === 'materials:read' ? t.materials : t.refresh}</label>`).join('');
-    return html(locale, `<h1>${t.title}</h1><p>${t.identity}: <bdi>${escape(session.login)}</bdi></p><p>${t.client}: <strong><bdi>${escape(details.clientName)}</bdi></strong></p><p>${t.destination}: <bdi dir="ltr">${escape(details.redirectHost)}</bdi></p><p>${t.warning}</p>${details.redirectIsLoopback ? `<p>${t.local}</p>` : ''}<form method="post" action="/oauth/authorize"><input type="hidden" name="handle" value="${escape(transaction.handle)}"><input type="hidden" name="csrf" value="${escape(session.csrf)}">${options}<p>${t.limitation}</p><button name="decision" value="approve">${t.allow}</button> <button name="decision" value="deny">${t.deny}</button></form>`, transaction.headers, auth.redirectUri);
+    return html(locale, `<h1>${t.title}</h1><p>${t.identity}: <bdi>${escape(session.login)}</bdi></p><p>${t.client}: <strong><bdi>${escape(details.clientName)}</bdi></strong></p><p>${t.destination}: <bdi dir="ltr">${escape(details.redirectHost)}</bdi></p><p>${t.warning}</p>${details.redirectIsLoopback ? `<p>${t.local}</p>` : ''}<form autocomplete="off" method="post" action="/oauth/authorize"><input type="hidden" name="handle" value="${escape(transaction.handle)}"><input type="hidden" name="csrf" value="${escape(session.csrf)}">${options}<p>${t.limitation}</p><button name="decision" value="approve">${t.allow}</button> <button name="decision" value="deny">${t.deny}</button></form>`, transaction.headers, auth.redirectUri);
   }
   if (request.method !== 'POST' || url.pathname !== '/oauth/authorize') return privateJson({ error: 'METHOD' }, 405);
   if (request.headers.get('Origin') !== site(env)) throw new ApiError('ORIGIN', 403);

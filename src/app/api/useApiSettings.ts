@@ -22,13 +22,13 @@ export const customLabel = (item: Credential) => item.label === item.key.slice(-
 export const credentialName = (item: Credential) => [customLabel(item), '····' + item.key.slice(-4)].filter(Boolean).join(' ');
 
 export function useApiSettings(profileId: string, feature?: ApiFeature, enabled = true) {
-  const [preferences, setPreferences] = useState<ApiSettings>();
+  const [preferences, setPreferences] = useState<ApiSettings | null>();
   const [loaded, setLoaded] = useState<{ profileId: string; credentials: Credential[] }>();
   const [error, setError] = useState(false);
   useEffect(() => {
     if (!enabled) return;
     const failed = () => setError(true);
-    const settings = liveQuery(() => readApiSettings(profileId)).subscribe({ next: setPreferences, error: failed });
+    const settings = liveQuery(() => readApiSettings(profileId)).subscribe({ next: value => setPreferences(value ?? null), error: failed });
     const credentials = liveQuery(() => readAiCredentials(profileId)).subscribe({
       next: credentials => setLoaded({ profileId, credentials }), error: failed,
     });
@@ -42,7 +42,8 @@ export function useApiSettings(profileId: string, feature?: ApiFeature, enabled 
     const credential = credentialFor(credentials, model);
     return credential ? [{ item: model, credential, id: writingModelIdentity(model) }] : [];
   }), [models, credentials]);
-  return { value, credentials, models, modelId, available, active: available.find(model => model.id === modelId), error };
+  const ready = error || (loaded?.profileId === profileId && (preferences === null || value !== undefined));
+  return { ready, value, credentials, models, modelId, available, active: available.find(model => model.id === modelId), error };
 }
 
 export function chooseApiModel(profileId: string, feature: ApiFeature | undefined, id: string | undefined) {

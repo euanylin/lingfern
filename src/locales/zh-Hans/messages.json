@@ -1,4 +1,5 @@
 {
+  "audioStartupTimeout": "音频启动超时。请检查音频输出设备后重试。",
   "api": {
     "noProviders": "尚未配置 API 服务商。",
     "credentials": "API 密钥",
@@ -61,6 +62,9 @@
     "count": "{count} 个文档",
     "fileConnection": "GitHub 连接",
     "message": "输入消息",
+    "effort": "思考强度",
+    "effortDefault": "默认",
+    "chooseSkills": "选择技能或技能包",
     "filter": "筛选文档",
     "githubImport": "从公开 GitHub 仓库导入",
     "connect": "连接",
@@ -269,8 +273,6 @@
     "add": "新建扩展",
     "save": "保存",
     "auto": "按指令匹配技能",
-    "useInChat": "用于当前对话",
-    "backToChat": "返回对话",
     "researchSkills": "应用语言学研究",
     "researchSkillsGuide": "基于提供的稿件和证据工作。Python 脚本、Word 修订导出和 Zotero 工作流请使用独立技能包。",
     "builtInSkills": {
@@ -282,7 +284,13 @@
       "assessment": "写作评价",
       "feedback": "学习反馈"
     },
-    "extensionGuide": "导入后先检查内容，再启用扩展。勾选的技能和规则会随消息发送给模型。",
+    "contextLimit": "请减少技能、文档或对话内容后重试。",
+    "builtInPacks": "内置技能包",
+    "installedExtensions": "已安装",
+    "extensionHelp": "使用与隐私",
+    "newShort": "新建",
+    "importShort": "导入",
+    "extensionGuide": "请先检查扩展再启用。输入 / 选择技能或规则，输入 @ 选择技能包。所选内容会随消息发送给模型。",
     "importing": "正在导入…",
     "extensionImportError": "导入失败。请检查文件格式或仓库、提交和路径。",
     "importFromGithub": "从 GitHub 导入",
@@ -1255,9 +1263,11 @@
   "onboarding": {
     "subToday": "每日一句和听读练习",
     "subLibrary": "词典、发音表和用法词典",
+    "subWriting": "本机保存草稿、编辑 Word 文档，按需获取 AI 反馈",
+    "openWriting": "打开写作",
     "subSync": "保存在本机，可同步到你的私有 GitHub 仓库",
     "carousel": "功能介绍",
-    "slideN": "第 {n} 张，共 3 张"
+    "slideN": "第 {n} 张，共 4 张"
   },
   "practiceOptions": {
     "kind": "题型",

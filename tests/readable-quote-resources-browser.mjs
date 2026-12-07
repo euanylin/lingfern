@@ -12,7 +12,8 @@ await page.route('**/*',route=>route.request().url().startsWith(origin+'/')?rout
 try{
  await page.goto(origin+'/library');
  await page.waitForFunction(async()=>(await navigator.serviceWorker.getRegistration())?.active?.state==='activated');await page.reload();
- const pack=page.locator('.package-row').filter({hasText:'阅读语料'});await pack.getByRole('checkbox').check();await page.getByRole('button',{name:'下载所选资源',exact:true}).click();await expect(pack).toContainText('已安装',{timeout:90000});
+ await page.locator('.offline-search textarea').fill('阅读语料');
+ const pack=page.locator('.package-row').filter({has:page.getByRole('checkbox',{name:'阅读语料',exact:true})});await pack.getByRole('checkbox').check();await page.getByRole('button',{name:'下载所选资源',exact:true}).click();await expect(pack).toContainText('已安装',{timeout:90000});
  const installed=await page.evaluate(async()=>{
   const rows=[];
   for(const name of await caches.keys()){
@@ -27,7 +28,7 @@ try{
  for(const quote of admitted){const passage=installed.find(row=>row.text===quote.text);assert(passage);assert.deepEqual(passage.quoteProvenance.rightsEvidence,quote.rightsEvidence);}
  assert(!installed.some(row=>exclusions.some(exclusion=>exclusion.text===row.text)));
  assert(!installed.some(row=>/\b(?:thou|thee|thy|thine|hath|doth|dost|shalt|whilom|yclept)\b/i.test(row.text)));
- await context.setOffline(true);await page.reload();await expect(pack).toContainText('已安装');
+ await context.setOffline(true);await page.reload();await page.locator('.offline-search textarea').fill('阅读语料');await expect(pack).toContainText('已安装');
  assert.equal((await page.request.get(origin+'/sw.js')).status(),200);assert.deepEqual(errors,[]);
  console.log(`PASS: real reading resource download/install, ${installed.length} exact source excerpts including the retained 19 modern quotes, language/religion holds, installed offline reload; isolated profile only.`);
 }finally{await context.close();await browser.close();}

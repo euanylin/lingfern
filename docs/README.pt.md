@@ -153,7 +153,9 @@ O cartão mostra a sincronização em curso, concluída, pendente offline ou fal
 
 ## Escrita, IA e MCP
 
-Edite, guarde e exporte documentos localmente em [Escrita](https://lingfern.com/writing). O assistente opcional oferece competências de escrita em inglês e investigação. Configure os modelos em **Configurações → API** para também pedir comentários sobre respostas abertas depois dos exercícios de leitura e escuta. [Guia de escrita e API em inglês](writing.md)
+Edite, guarde e exporte documentos localmente em [Escrita](https://lingfern.com/writing). O assistente opcional oferece competências de escrita em inglês e investigação. Configure os modelos em **Configurações → API** para também pedir comentários sobre respostas abertas depois dos exercícios de leitura e escuta. [Guia de escrita e API em inglês](writing.md) · `+` · `/` habilidade · `@` pacote
+
+Revise as alterações antes de aceitá-las e guarde o arquivo original para [layouts complexos do Word](writing-docx.md).
 
 - Para respostas guardadas compatíveis, escolha objetivo, material/excerto, pergunta, resposta e feedback. Pré-visualize, copie, exporte Markdown/JSON ou use a partilha do sistema quando suportada. Cole/importe o feedback recebido, reveja e guarde separadamente; respostas e pontuações originais não mudam.
 - Ligue um cliente **Streamable HTTP + OAuth** a `https://lingfern.com/mcp` e partilhe explicitamente um instantâneo com essa ligação. Expira após **24 horas**, ou antes se a ligação expirar. Gira/revogue partilhas e clientes nas Configurações. Clientes autorizados pesquisam/leem os seus instantâneos e, com permissão separada, pesquisam resumos de materiais públicos. [Configuração e ferramentas (inglês)](mcp-clients.md).

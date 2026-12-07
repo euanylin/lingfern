@@ -34,7 +34,14 @@ try{
     }
    }
    for(const field of await page.locator('main input:not([type=radio],[type=checkbox],[type=file],[type=range]),main textarea').all()){
-    if(!await field.isVisible())continue;await field.focus();assert(await field.evaluate(element=>{const style=getComputedStyle(element);return style.outlineStyle==='none'&&style.boxShadow==='none'&&style.borderRadius===getComputedStyle(document.documentElement).getPropertyValue('--corner-radius').trim();}));await field.blur();
+    if(!await field.isVisible())continue;
+    await field.focus();
+    const focus=await field.evaluate(element=>{
+      const style=getComputedStyle(element);
+      return {field:element.className,parent:element.parentElement.className,outline:style.outlineStyle,shadow:style.boxShadow,radius:getComputedStyle(element.closest('.offline-search') ?? element).borderRadius,expected:style.getPropertyValue('--corner-radius').trim()};
+    });
+    assert(focus.outline==='none'&&focus.shadow==='none'&&focus.radius===focus.expected,route+JSON.stringify(focus));
+    await field.blur();
    }
    if(locale==='zh-Hans'&&['settings','library/ipa','today'].includes(route)&&[375,1440].includes(width))await page.screenshot({animations:'disabled',path:`output/playwright/ui-audit-${route.replaceAll('/','-')}-${width}-${theme}.png`});views++;
   }

@@ -3,14 +3,13 @@ import { strToU8, zipSync } from 'fflate';
 import { writingContent, writingDocxLimit, writingLimit, type WritingRevision } from '../../shared/writing';
 import { unpackZip } from '../../data/zip';
 import { downloadBlob, downloadTextFile } from '../downloadTextFile';
-import { fileStem } from './files';
+import { decodeWritingText, readWritingText, fileStem } from './files';
 import { cleanWritingHtml, writingEditor } from './editor';
 
 export type Format = 'md' | 'txt' | 'html' | 'json' | 'rtf' | 'docx' | 'odt';
 
 export const zipImportLimit = { maxCompressed: 24_000_000, maxExpanded: 32_000_000, maxFiles: 50 };
 
-const decoder = new TextDecoder('utf-8', { fatal: true });
 const textExtensions = new Set(['md', 'markdown', 'txt', 'text']);
 
 const escapeMarkdown = (text: string) => text.replace(/[\\`*_{}\[\]()#+\-.!|<>~$]/g, '\\$&');
@@ -115,7 +114,7 @@ export async function importZip(file: File, folder: string) {
   });
   return Object.entries(files).sort(([a], [b]) => a.localeCompare(b)).map(([path, data]) => {
     const ext = extensionOf(path);
-    const markdown = markdownFromText(decoder.decode(data), ext);
+    const markdown = markdownFromText(decodeWritingText(data), ext);
     if (markdown.length > writingLimit) throw new Error('WRITING_SIZE');
     const parent = path.split('/').slice(0, -1).join('/');
     return { title: titleFromPath(path), folder: [folder, parent].filter(Boolean).join('/'), markdown };
@@ -125,8 +124,8 @@ export async function importZip(file: File, folder: string) {
 export async function importDocument(file: File) {
   const ext = extensionOf(file.name);
   if (ext === 'zip') throw new Error('WRITING_FORMAT');
-  if (ext === 'json') return normalizeEndings(parsePortableDocument(await file.text()).markdown);
-  if (ext === 'rtf') return rtfToMarkdown(await file.text());
+  if (ext === 'json') return normalizeEndings(parsePortableDocument(await readWritingText(file)).markdown);
+  if (ext === 'rtf') return rtfToMarkdown(await readWritingText(file));
   if (ext === 'docx' || ext === 'odt') {
     const { importOffice } = await import('./officeImport');
     const markdown = markdownFromText(await importOffice(await bytesFrom(file, zipImportLimit.maxCompressed), ext), 'html');
@@ -138,14 +137,14 @@ export async function importDocument(file: File) {
     return markdownFromText(await pdfText(await bytesFrom(file, zipImportLimit.maxCompressed)), 'txt');
   }
   if (!textExtensions.has(ext) && ext !== 'html' && ext !== 'htm') throw new Error('WRITING_FORMAT');
-  return markdownFromText(await file.text(), ext);
+  return markdownFromText(await readWritingText(file), ext);
 }
 
 export async function importWritingFiles(file: File, folder: string, untitled: string) {
   const ext = extensionOf(file.name);
   if (ext === 'zip') return importZip(file, folder);
   if (ext === 'json') {
-    const doc = parsePortableDocument(await file.text());
+    const doc = parsePortableDocument(await readWritingText(file));
     return [{ title: doc.title, folder: doc.folder || folder, markdown: normalizeEndings(doc.markdown), docx: doc.docx, originalDocx: doc.originalDocx }];
   }
   const title = file.name.replace(/\.[^.]+$/, '').slice(0, 160) || untitled;

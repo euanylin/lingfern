@@ -1,10 +1,32 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { Editor } from '@docx-editor.dev/core';
 import { dismissOnScroll, pickerMenuPosition } from '../SettingsPicker';
 import { WritingIcon } from './WritingIcon';
 
 type Choice = { value: string; label: string; detail?: string; aliases?: string[] };
 type LocalFace = { family: string; fullName: string; postscriptName: string };
+
+// Mobile browsers can render these families even when they cannot enumerate installed fonts.
+const commonFamilies = [
+  'Arial', 'Calibri', 'Cambria', 'Courier New', 'Georgia', 'Helvetica', 'Helvetica Neue', 'Times New Roman', 'Verdana',
+  'Roboto', 'Roboto Mono', 'Google Sans', 'Noto Sans', 'Noto Serif', 'Noto Sans CJK SC', 'Noto Serif CJK SC',
+  'PingFang SC', 'PingFang TC', 'Songti SC', 'Hiragino Sans', 'Apple SD Gothic Neo', 'Droid Sans', 'Droid Sans Mono',
+  'Microsoft YaHei', 'SimSun', 'SimHei', 'KaiTi', 'FangSong',
+];
+
+function availableCommonFonts() {
+  const canvas = document.createElement('canvas').getContext('2d');
+  if (!canvas) return [];
+  const sample = 'MWmwil10@& 汉字한글日本語العربية';
+  const fallbacks = ['monospace', 'serif'].map(family => {
+    canvas.font = '32px ' + family;
+    return { family, width: canvas.measureText(sample).width };
+  });
+  return commonFamilies.filter(family => fallbacks.every(fallback => {
+    canvas.font = '32px ' + JSON.stringify(family) + ', ' + fallback.family;
+    return Math.abs(canvas.measureText(sample).width - fallback.width) > .01;
+  }));
+}
 
 async function localFonts(): Promise<Choice[]> {
   const host = window as Window & { queryLocalFonts?: () => Promise<LocalFace[]> };
@@ -44,6 +66,7 @@ export function WritingCombo({ editor = null, label, value, options = [], apply,
   apply: (value: string) => boolean; kind?: 'font' | 'size' | 'number' | 'folder'; disabled?: boolean; onCancel?: () => void;
 }) {
   const folder = kind === 'folder';
+  const browseOnly = kind === 'font' || kind === 'size';
   const id = useId();
   const input = useRef<HTMLInputElement>(null);
   const list = useRef<HTMLDivElement>(null);
@@ -53,6 +76,7 @@ export function WritingCombo({ editor = null, label, value, options = [], apply,
   const [active, setActive] = useState(-1);
   const [invalid, setInvalid] = useState(false);
   const [fonts, setFonts] = useState<Choice[]>();
+  const detected = useMemo(() => fonts?.length === 0 ? availableCommonFonts() : [], [fonts]);
   const pending = useRef(false);
   function show() {
     setOpen(!folder || options.length > 0);
@@ -62,9 +86,14 @@ export function WritingCombo({ editor = null, label, value, options = [], apply,
     void localFonts().then(setFonts, () => setFonts([])).finally(() => { pending.current = false; });
   }
   const fallback = kind === 'font' && open && !fonts?.length;
-  const listValues = fallback ? editor?.getDocumentFonts() ?? [] : options;
-  const all = kind === 'size' ? sizeChoices() : kind === 'font' && fonts?.length ? fonts
-    : listValues.map<Choice>(n => ({ label: n, value: n }));
+  const documentFonts = kind === 'font' && open
+    ? [...editor?.getDocumentFonts() ?? [], value, ...detected] : [];
+  const families = new Map((fonts ?? []).map(font => [font.value.toLowerCase(), font]));
+  for (const family of documentFonts) if (family && !families.has(family.toLowerCase())) {
+    families.set(family.toLowerCase(), { label: family, value: family });
+  }
+  const all = kind === 'size' ? sizeChoices() : kind === 'font' ? [...families.values()]
+    : options.map<Choice>(n => ({ label: n, value: n }));
   const current = all.find(item => item.value === value);
   const raw = kind === 'size' ? draft?.normalize('NFKC').trim().replace(/(pt|磅|點|点)$/i, '').trim() : draft?.trim();
   const query = normalize(raw ?? '');
@@ -100,20 +129,33 @@ export function WritingCombo({ editor = null, label, value, options = [], apply,
     observer.observe(popup);
     observer.observe(field);
     position();
+    const dismiss = () => {
+      if (document.activeElement === field) field.blur();
+      else setOpen(false);
+    };
     const outside = (event: PointerEvent) => {
-      if (!field.parentElement?.contains(event.target as Node)) field.blur();
+      if (!field.parentElement?.contains(event.target as Node)) dismiss();
+    };
+    const escape = (event: KeyboardEvent) => {
+      if (!folder && event.key === 'Escape' && document.activeElement !== field) {
+        event.preventDefault();
+        event.stopPropagation();
+        dismiss();
+      }
     };
     document.addEventListener('pointerdown', outside);
-    const stop = dismissOnScroll(popup, () => field.blur());
+    document.addEventListener('keydown', escape, true);
+    const stop = dismissOnScroll(popup, dismiss);
     visual?.addEventListener('resize', position);
     return () => {
       observer.disconnect();
       document.removeEventListener('pointerdown', outside);
+      document.removeEventListener('keydown', escape, true);
       stop();
       visual?.removeEventListener('resize', position);
       popup.hidePopover();
     };
-  }, [visible]);
+  }, [visible, folder]);
 
   const selected = current ? items.indexOf(current) : -1;
   useLayoutEffect(() => {
@@ -126,10 +168,13 @@ export function WritingCombo({ editor = null, label, value, options = [], apply,
 
   function commit(next: string) {
     if (!apply(next)) { setInvalid(true); return; }
+    const typing = document.activeElement === input.current;
     setDraft(undefined);
     setOpen(false);
-    input.current?.blur();
-    editor?.focus();
+    if (typing) {
+      input.current?.blur();
+      editor?.focus();
+    }
   }
 
   return <div className={folder ? 'writing-folder-field' : 'writing-word-setting'} title={icon ? label : undefined}>
@@ -146,8 +191,13 @@ export function WritingCombo({ editor = null, label, value, options = [], apply,
         onFocus={event => {
           setInvalid(false);
           selection.current = editor?.retainSelection() ?? null;
-          event.currentTarget.select();
+          if (!browseOnly || !document.documentElement.hasAttribute('data-touch-input')) event.currentTarget.select();
         }}
+        onContextMenu={browseOnly ? event => {
+          event.preventDefault();
+          const field = event.currentTarget, caret = field.selectionEnd;
+          field.setSelectionRange(caret, caret);
+        } : undefined}
         onClick={show}
         onChange={event => { if (folder) apply(event.currentTarget.value); setDraft(event.currentTarget.value); setInvalid(false); setActive(-1); show(); }}
         onBlur={() => {
@@ -188,9 +238,11 @@ export function WritingCombo({ editor = null, label, value, options = [], apply,
         }}/>
       {(!folder || options.length > 0) && <button type="button" tabIndex={-1} disabled={disabled} aria-label={label} aria-haspopup="listbox" aria-expanded={visible}
         onMouseDown={event => event.preventDefault()} onClick={() => {
-          input.current?.focus({ preventScroll: true });
-          input.current?.select();
-          setDraft(undefined); setActive(-1); if (open) setOpen(false); else show();
+          if (!browseOnly) {
+            input.current?.focus({ preventScroll: true });
+            input.current?.select();
+          }
+          setDraft(undefined); setInvalid(false); setActive(-1); if (open) setOpen(false); else show();
         }}><WritingIcon name="chevron"/></button>}
       {visible && <div className={'setting-menu writing-choices writing-choices-' + kind} id={id} popover="manual" ref={list}
         role="listbox" aria-label={label} aria-busy={fallback && !fonts || undefined} onMouseDown={event => event.preventDefault()}>

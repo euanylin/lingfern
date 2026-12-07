@@ -1,4 +1,5 @@
 {
+  "audioStartupTimeout": "Audio terlalu lama untuk mulai diputar. Periksa perangkat keluaran audio, lalu coba lagi.",
   "api": {
     "noProviders": "Belum ada penyedia API yang dikonfigurasi.",
     "credentials": "Kunci API",
@@ -61,6 +62,9 @@
     "count": "{count} dokumen",
     "fileConnection": "Koneksi GitHub",
     "message": "Tulis pesan",
+    "effort": "Tingkat penalaran",
+    "effortDefault": "Bawaan",
+    "chooseSkills": "Pilih keterampilan atau paket keterampilan",
     "filter": "Filter dokumen",
     "githubImport": "Impor dari repositori GitHub publik",
     "connect": "Hubungkan",
@@ -269,8 +273,6 @@
     "add": "Ekstensi baru",
     "save": "Simpan",
     "auto": "Cocokkan keterampilan dengan instruksi",
-    "useInChat": "Gunakan di obrolan ini",
-    "backToChat": "Kembali ke obrolan",
     "researchSkills": "Riset linguistik terapan",
     "researchSkillsGuide": "Menggunakan naskah dan bukti yang Anda berikan. Alur lokal Python, Word, dan Zotero memerlukan paket terpisah.",
     "builtInSkills": {
@@ -282,7 +284,13 @@
       "assessment": "Penilaian tulisan",
       "feedback": "Umpan balik pembelajaran"
     },
-    "extensionGuide": "Periksa ekstensi yang diimpor sebelum mengaktifkannya. Keterampilan dan aturan yang dipilih dikirim ke model bersama pesan Anda.",
+    "contextLimit": "Kurangi keterampilan, dokumen, atau riwayat percakapan lalu coba lagi.",
+    "builtInPacks": "Paket bawaan",
+    "installedExtensions": "Terinstal",
+    "extensionHelp": "Penggunaan dan privasi",
+    "newShort": "Baru",
+    "importShort": "Impor",
+    "extensionGuide": "Periksa ekstensi yang diimpor sebelum mengaktifkannya. Keterampilan dan aturan yang dipilih dikirim ke model bersama pesan Anda. / keterampilan   @ paket",
     "importing": "Mengimpor…",
     "extensionImportError": "Impor gagal. Periksa format berkas atau repositori, commit, dan jalur.",
     "importFromGithub": "Impor dari GitHub",
@@ -1255,9 +1263,11 @@
   "onboarding": {
     "subToday": "Kutipan harian dan latihan membaca serta menyimak",
     "subLibrary": "Kamus, tabel IPA, dan panduan penggunaan",
+    "subWriting": "Draf lokal, penyuntingan Word, dan masukan AI opsional",
+    "openWriting": "Buka ruang menulis",
     "subSync": "Disimpan di perangkat ini; dapat disinkronkan ke repositori GitHub pribadi Anda",
     "carousel": "Ikhtisar fitur",
-    "slideN": "Kartu {n} dari 3"
+    "slideN": "Kartu {n} dari 4"
   },
   "practiceOptions": {
     "kind": "Jenis soal",

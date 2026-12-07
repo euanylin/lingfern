@@ -75,9 +75,11 @@ async function putKey(profileId: string, input: KeyInput, sealed: { iv: string; 
   await records.put({ ...record, profileId });
   await secrets.put({ profileId, id: record.id, ...sealed });
   const config = await api.get(profileId);
-  if (!config || !existing || existing.baseUrl === record.baseUrl && existing.provider === record.provider) return record;
+  if (!config || !existing) return record;
+  if (existing.baseUrl === record.baseUrl && existing.provider === record.provider &&
+    !config.models.some(model => model.credentialId === record.id && model.effort)) return record;
   const models = config.models.map(model => model.credentialId !== record.id ? model
-    : { ...model, provider: record.provider, baseUrl: record.baseUrl });
+    : { ...model, provider: record.provider, baseUrl: record.baseUrl, effort: undefined });
   const remap = (id: string | undefined) => {
     const position = config.models.findIndex(model => writingModelIdentity(model) === id);
     return position < 0 ? undefined : writingModelIdentity(models[position]);

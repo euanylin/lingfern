@@ -4,7 +4,7 @@ import type { Table } from 'dexie';
 
 type Row = WritingRevision & { profileId: string };
 export type WritingRails = { documents: boolean; assistant: boolean; last?: 'documents' | 'assistant' };
-export type WritingView = { rails?: WritingRails; profileId: string; selected?: string; toolbarHidden?: boolean; left?: number; right?: number };
+export type WritingView = { removedSkills?: string[]; rails?: WritingRails; profileId: string; selected?: string; toolbarHidden?: boolean; left?: number; right?: number };
 
 export const writingPositionKey = (profileId: string) => 'lingfern-writing-position-v1:' + profileId;
 const documents = db.table('writingDocuments') as Table<Row, [string, string]>;
@@ -28,10 +28,12 @@ export async function readWritingDocument(profileId: string, id: string) {
   return row && publicRow(row);
 }
 
-export async function writeView(profileId: string, patch: Partial<Omit<WritingView, 'profileId'>>) {
+type ViewPatch = Partial<Omit<WritingView, 'profileId'>>;
+export async function writeView(profileId: string, patch: ViewPatch | ((view: WritingView) => ViewPatch)) {
   await db.transaction('rw', state, syncClocks, async () => {
     if ((await syncClocks.get(profileId))?.deleted) throw new Error('PROFILE_DELETED');
-    await state.put({ ...await state.get(profileId), ...patch, profileId });
+    const view = await state.get(profileId) ?? { profileId };
+    await state.put({ ...view, ...(typeof patch === 'function' ? patch(view) : patch), profileId });
   });
 }
 
@@ -78,7 +80,12 @@ export async function restoreWriting(profileId: string, raw: unknown) {
     await versions.bulkAdd(backup.versions.map(row));
     if (backup.extensions?.length) {
       if (await extensions.where('profileId').equals(profileId).count() + backup.extensions.length > 128) throw new Error('WRITING_EXTENSIONS');
-      await extensions.bulkAdd(backup.extensions.map(item => ({ ...item, id: crypto.randomUUID(), enabled: false, profileId })));
+      const packs = new Map<string, string>();
+      await extensions.bulkAdd(backup.extensions.map(item => {
+        const pack = item.pack;
+        if (pack && !packs.has(pack.id)) packs.set(pack.id, crypto.randomUUID());
+        return { ...item, pack: pack && { ...pack, id: packs.get(pack.id)! }, id: crypto.randomUUID(), enabled: false, profileId };
+      }));
     }
   });
   return restored.map(publicRow);

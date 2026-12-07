@@ -32,8 +32,10 @@ export async function focusQuestion(page: Page, lesson: Lesson, index: number) {
 export async function fillQuestion(section: Locator, question: Question) {
   if ('pairs' in question) {
     for (const [index, pair] of question.pairs.entries()) {
-      await section.locator('.setting-trigger').nth(index).click();
+      const trigger = section.locator('.setting-trigger').nth(index);
+      await trigger.click();
       await section.page().getByRole('listbox').getByRole('option', { name: pair.answer, exact: true }).click();
+      await expect(trigger).toHaveAttribute('data-value', pair.answer);
     }
   } else if ('rows' in question) {
     for (const [index, row] of question.rows.entries()) await section.getByRole('textbox').nth(index).fill(row.answer);

@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { existsSync, globSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { test } from 'node:test';
@@ -20,6 +21,8 @@ test('one application, lockfile and Worker share the release inputs', () => {
   assert.equal(pkg.engines.node.split(' ')[0], '>=' + read('.nvmrc').trim());
   const worker = json('wrangler.jsonc');
   assert.equal(worker.main, 'worker/index.ts');
+  const integrity = 'sha256-' + createHash('sha256').update(readFileSync('public/appearance.js')).digest('base64');
+  assert(read('worker/oauth.ts').includes(integrity), 'OAuth script integrity must match public/appearance.js');
   assert.equal(worker.assets.directory, './dist');
   checkReleaseConfig(worker);
   assert.equal(worker.send_metrics, false);
@@ -42,6 +45,7 @@ test('all language guides retain the same public destinations and isolate local 
     const translations = [...guide.matchAll(/<a href="([^"]+\.md)"/g)].map(([, path]) => join(dirname(file), path));
     assert.deepEqual(translations.sort(), guides, file);
     assert(guide.includes('writing.md#github-sync)'), file);
+    assert(guide.includes('writing-docx.md)'), file);
     assert(!guide.includes('Lingfern ' + version) && !guide.includes('Lingfern v' + version), file);
     assert.doesNotMatch(guide.replace(/<a id="readme-development">[\s\S]*?(?=<a id=)/, ''), /https?:\/\/(?:localhost|127\.0\.0\.1)\b/i, file);
   }

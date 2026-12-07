@@ -91,8 +91,8 @@ export function DraftTools({ editor, t }: { editor?: Editor; t: WritingCopy }) {
             const fields = new FormData(event.currentTarget);
             insertTable(Number(fields.get('rows')), Number(fields.get('cols')));
           }}>
-            <label>{t.tableRows}<input name="rows" type="number" min="1" max="100" required defaultValue="3"/></label>
-            <label>{t.tableColumns}<input name="cols" type="number" min="1" max="63" required defaultValue="3"/></label>
+            <label>{t.tableRows}<input name="rows" type="number" autoComplete="off" min="1" max="100" required defaultValue="3"/></label>
+            <label>{t.tableColumns}<input name="cols" type="number" autoComplete="off" min="1" max="63" required defaultValue="3"/></label>
             <button type="submit" className="button">{t.insertTable}</button>
           </form>
         </>)}

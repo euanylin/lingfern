@@ -153,7 +153,9 @@ La scheda mostra sincronizzazione in corso, completata, in attesa offline o erro
 
 ## Scrittura, IA e MCP
 
-Modifica, salva ed esporta documenti in locale in [Scrittura](https://lingfern.com/writing). L’assistente facoltativo offre competenze di scrittura in inglese e ricerca. Configura i modelli in **Impostazioni → API** per richiedere anche un riscontro sulle risposte aperte dopo gli esercizi di lettura e ascolto. [Guida alla scrittura e alle API in inglese](writing.md)
+Modifica, salva ed esporta documenti in locale in [Scrittura](https://lingfern.com/writing). L’assistente facoltativo offre competenze di scrittura in inglese e ricerca. Configura i modelli in **Impostazioni → API** per richiedere anche un riscontro sulle risposte aperte dopo gli esercizi di lettura e ascolto. [Guida alla scrittura e alle API in inglese](writing.md) · `+` · `/` abilità · `@` pacchetto
+
+Controlla le modifiche prima di accettarle e conserva il file originale per le [impaginazioni complesse di Word](writing-docx.md).
 
 - Per risposte salvate compatibili, scegli obiettivo, materiale/estratto, domanda, risposta e feedback. Visualizza l’anteprima, copia, esporta Markdown/JSON o usa la condivisione di sistema disponibile. Incolla/importa il feedback ricevuto, rivedilo e salvalo separatamente; risposte e punteggi originali restano invariati.
 - Collega un client **Streamable HTTP + OAuth** a `https://lingfern.com/mcp`, poi condividi esplicitamente un’istantanea con quella connessione. Scade dopo **24 ore** o prima se scade la connessione. Gestisci/revoca condivisioni e client nelle Impostazioni. I client autorizzati cercano/leggono le proprie istantanee e, con un permesso distinto, cercano riepiloghi di materiali pubblici. [Configurazione e strumenti (inglese)](mcp-clients.md).

@@ -1,4 +1,5 @@
 {
+  "audioStartupTimeout": "Le démarrage de la lecture audio a pris trop de temps. Vérifiez la sortie audio, puis réessayez.",
   "api": {
     "noProviders": "Aucun fournisseur d’API configuré.",
     "credentials": "Clés API",
@@ -61,6 +62,9 @@
     "count": "{count} documents",
     "fileConnection": "Connexion GitHub",
     "message": "Écrire à l’assistant",
+    "effort": "Effort de raisonnement",
+    "effortDefault": "Par défaut",
+    "chooseSkills": "Choisir une compétence ou un pack",
     "filter": "Filtrer les documents",
     "githubImport": "Importer depuis un dépôt GitHub public",
     "connect": "Connecter",
@@ -269,8 +273,6 @@
     "add": "Nouvelle extension",
     "save": "Enregistrer",
     "auto": "Choisir les compétences selon la consigne",
-    "useInChat": "Utiliser dans cette discussion",
-    "backToChat": "Retour à la discussion",
     "researchSkills": "Recherche en linguistique appliquée",
     "researchSkillsGuide": "Travaille sur les textes et sources fournis. Les tâches locales avec Python, Word ou Zotero nécessitent le pack autonome.",
     "builtInSkills": {
@@ -282,7 +284,13 @@
       "assessment": "Évaluation de l’écrit",
       "feedback": "Retour pédagogique"
     },
-    "extensionGuide": "Vérifiez les extensions importées avant de les activer. Les compétences et règles choisies sont envoyées au modèle avec vos messages.",
+    "contextLimit": "Réduisez les compétences, les documents ou le contenu de la discussion.",
+    "builtInPacks": "Packs intégrés",
+    "installedExtensions": "Extensions installées",
+    "extensionHelp": "Utilisation et confidentialité",
+    "newShort": "Créer",
+    "importShort": "Importer",
+    "extensionGuide": "Vérifiez les extensions importées avant de les activer. Les compétences et règles choisies sont envoyées au modèle avec vos messages. / compétence   @ pack",
     "importing": "Importation…",
     "extensionImportError": "Échec de l’importation. Vérifiez le format du fichier ou le dépôt, le commit et le chemin.",
     "importFromGithub": "Importer depuis GitHub",
@@ -1255,9 +1263,11 @@
   "onboarding": {
     "subToday": "Citation du jour et exercices de lecture et d’écoute",
     "subLibrary": "Dictionnaire, tableau API et guide d’usage",
+    "subWriting": "Brouillons en local, édition Word et retours de l’IA en option",
+    "openWriting": "Ouvrir l’espace de rédaction",
     "subSync": "Enregistré sur cet appareil ; synchronisable avec votre dépôt GitHub privé",
     "carousel": "Présentation",
-    "slideN": "Carte {n} sur 3"
+    "slideN": "Carte {n} sur 4"
   },
   "practiceOptions": {
     "kind": "Type de question",

@@ -65,13 +65,14 @@ test('places a zero relative under its noun and preserves its stranded prepositi
 });
 
 test('serves the current compiled service worker and renders Today in an isolated context', async ({ page, request }) => {
+  const { version } = JSON.parse(readFileSync('package.json', 'utf8')) as { version: string };
   const sw = await request.get('http://127.0.0.1:8787/sw.js');
   expect(sw.status()).toBe(200);
   expect(await sw.text()).toBe(readFileSync('dist/sw.js', 'utf8'));
   await page.goto('http://127.0.0.1:8787/today');
   await expect(page.getByRole('heading', { name: '今日', exact: true })).toBeVisible();
   await page.goto('http://127.0.0.1:8787/settings');
-  await expect(page.locator('#settings-update-value')).toHaveText('v0.2');
+  await expect(page.locator('#settings-update-value')).toHaveText(`v${version.split('.').slice(0, 2).join('.')}`);
 });
 
 test('keeps a contracted auxiliary attached to its predicate after sentence punctuation', async ({ page }) => {

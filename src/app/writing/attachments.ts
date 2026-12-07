@@ -1,4 +1,5 @@
 import { attachmentSize, writingAttachmentBudget, writingAttachmentLimit, type WritingAttachment } from '../../shared/writingAi';
+import { readWritingText } from './files';
 
 const imageExtensions = new Set(['png', 'jpg', 'jpeg', 'webp', 'gif', 'bmp', 'avif', 'ico', 'tif', 'tiff', 'heic', 'heif']);
 const documentExtensions = new Set(['pdf', 'docx', 'docm', 'odt', 'rtf', 'pptx', 'pptm', 'xlsx', 'xlsm']);
@@ -24,18 +25,16 @@ async function readImage(file: File): Promise<{ mime: 'image/png' | 'image/jpeg'
   canvas.width = Math.max(1, Math.round(bitmap.width * scale));
   canvas.height = Math.max(1, Math.round(bitmap.height * scale));
   const context = canvas.getContext('2d');
-  if (!context) { bitmap.close(); throw new Error('ATTACHMENT_TYPE'); }
-  context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-  bitmap.close();
+  try {
+    if (!context) throw new Error('ATTACHMENT_TYPE');
+    context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  } finally { bitmap.close(); }
   return { mime, data: base64(canvas.toDataURL(mime, .85)) };
 }
 
 async function readText(file: File) {
   if (file.size > MAX_TEXT * 4 + 3) throw new Error('ATTACHMENT_SIZE');
-  const bytes = new Uint8Array(await file.arrayBuffer());
-  const littleEndian = bytes[0] === 0xff && bytes[1] === 0xfe;
-  const bigEndian = bytes[0] === 0xfe && bytes[1] === 0xff;
-  const text = new TextDecoder(littleEndian ? 'utf-16le' : bigEndian ? 'utf-16be' : 'utf-8', { fatal: true }).decode(bytes);
+  const text = await readWritingText(file);
   if (/[\x00-\x08\x0b\x0e-\x1f]/.test(text)) throw new Error('ATTACHMENT_TYPE');
   return text;
 }

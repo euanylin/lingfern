@@ -1,18 +1,21 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { modelCap, legacyDeepSeekBaseUrl, normalizeBaseUrl, writingModel, writingModelList, writingModelIdentity, writingProvider, writingProviderLabel, writingProviderOptions, type WritingModel, type WritingProvider } from '../../shared/writingAi';
 import { mergeAiKeys, openAiKeys, sealAiKeys, removeAiKey, saveAiKey, savedAiKeysBlob } from '../../data/aiVault';
+import { writeApiSettings } from '../../data/apiSettings';
 import { listModels, providerFailureText } from './provider';
 import { SettingsPicker } from '../SettingsPicker';
 import { WritingIcon } from '../writing/WritingIcon';
+import { secretFieldProps } from '../writing/secretField';
 import type { WritingCopy } from '../writing/copy';
 
 import { credentialFor, credentialName, customLabel, type Credential } from './useApiSettings';
 import { downloadTextFile } from '../downloadTextFile';
 import type { ApiCopy } from './copy';
 
-type Catalog = { status: 'idle' | 'loading' | 'error'; error?: string; models: { id: string; label?: string }[] };
+type Catalog = { status: 'idle' | 'loading' | 'error'; error?: string; models: Awaited<ReturnType<typeof listModels>> };
 
-const modelChoice = (credential: Credential, model: string) => writingModel.safeParse({
+const modelChoice = (credential: Credential, model: string, catalog: Catalog) => writingModel.safeParse({
+  effort: catalog.models.find(item => item.id === model)?.effort,
   provider: credential.provider, model, credentialId: credential.id, ...(credential.baseUrl ? { baseUrl: credential.baseUrl } : {}),
 });
 
@@ -24,6 +27,7 @@ export function ModelSettings({ visible, profileId, t, api, credentials, models,
   onDone?: () => void; onError: () => void;
 }) {
   const inSettings = Boolean(assignments);
+  const secretField = secretFieldProps();
   const [adding, setAdding] = useState(false);
   const [showCatalog, setShowCatalog] = useState(false);
   const [savingKey, setSavingKey] = useState(false);
@@ -66,6 +70,7 @@ export function ModelSettings({ visible, profileId, t, api, credentials, models,
     return catalog.models.filter(item => item.id.toLowerCase().includes(query) || (item.label?.toLowerCase().includes(query) ?? false));
   }, [catalog.models, filter]);
   const addable = visibleModels.filter(item => !savedIds.has(item.id));
+  const showSelection = addable.length > 0 || picked.length > 0;
 
   useLayoutEffect(() => {
     if (!visible || !revealModel) return;
@@ -91,6 +96,17 @@ export function ModelSettings({ visible, profileId, t, api, credentials, models,
         if (operation.signal.aborted) return;
         setCatalog({ status: 'idle', models: found, error: found.length ? undefined : t.modelsUnavailable });
         setPicked(current => current.filter(id => found.some(item => item.id === id)));
+        // Only update capability metadata. Concurrent model assignments belong to their own tab.
+        const byId = new Map(found.map(item => [item.id, item.effort]));
+        const refreshEffort = (item: WritingModel) => {
+          if (item.credentialId !== credential.id || !byId.has(item.model)) return item;
+          const effort = byId.get(item.model);
+          return JSON.stringify(item.effort) === JSON.stringify(effort) ? item : { ...item, effort };
+        };
+        if (models.some(item => refreshEffort(item) !== item)) {
+          void writeApiSettings(profileId, prior => operation.signal.aborted ? prior :
+            { ...prior, models: prior.models.map(refreshEffort) }).catch(() => setFailure(t.error));
+        }
       })
       .catch(error => {
         if (operation.signal.aborted) return;
@@ -144,7 +160,7 @@ export function ModelSettings({ visible, profileId, t, api, credentials, models,
 
   function apply(model: string) {
     if (!credential) return;
-    const choice = modelChoice(credential, model);
+    const choice = modelChoice(credential, model, catalog);
     if (!choice.success) { setFailure(t.error); return; }
     const next = mergeModel(models, choice.data);
     if (!writingModelList.safeParse(next).success) { setFailure(t.modelsFull); return; }
@@ -158,7 +174,7 @@ export function ModelSettings({ visible, profileId, t, api, credentials, models,
     let lastId: string | undefined;
     for (const model of picked) {
       if (savedIds.has(model)) continue;
-      const choice = modelChoice(credential, model);
+      const choice = modelChoice(credential, model, catalog);
       if (!choice.success) { setFailure(t.error); return; }
       next = mergeModel(next, choice.data);
       lastId = writingModelIdentity(choice.data);
@@ -301,7 +317,7 @@ export function ModelSettings({ visible, profileId, t, api, credentials, models,
                 {(item.provider === 'custom' || item.provider === 'deepseek') && <input name="baseUrl" dir="ltr" inputMode="url"
                   aria-label={t.baseUrl} defaultValue={item.baseUrl || (item.provider === 'deepseek' ? legacyDeepSeekBaseUrl : '')}
                   placeholder="https://api.deepseek.com" maxLength={300} required autoComplete="off" spellCheck={false}/>}
-                <input name="key" type="password" aria-label={t.aiKey} placeholder={t.aiKey} maxLength={4096} autoComplete="off" spellCheck={false}/>
+                <input {...secretField} name="key" aria-label={t.aiKey} placeholder={t.aiKey} maxLength={4096}/>
                 <p className="writing-model-note">{t.keepKey}</p>
                 <div className="writing-actions">
                   <button className="button" type="submit" disabled={savingKey}>{t.save}</button>
@@ -349,18 +365,24 @@ export function ModelSettings({ visible, profileId, t, api, credentials, models,
         {provider === 'custom' && <label>{t.baseUrl}<input autoComplete="off" dir="ltr" inputMode="url" placeholder="https://api.deepseek.com" required value={baseUrl}
           onChange={event => { setBaseUrl(event.target.value); if (failure === t.baseUrlInvalid) setFailure(''); }} onBlur={() => { if (baseUrl && !normalizeBaseUrl(baseUrl)) setFailure(t.baseUrlInvalid); }}/></label>}
         <label>{t.keyLabel}<input autoComplete="off" maxLength={60} value={label} onChange={event => setLabel(event.target.value)}/></label>
-        <label>{t.aiKey}<input type="password" autoComplete="off" spellCheck={false} maxLength={4096} required value={key} onChange={event => setKey(event.target.value)}/></label>
+        <label>{t.aiKey}<input {...secretField} maxLength={4096} required value={key} onChange={event => setKey(event.target.value)}/></label>
         <p className="writing-model-note">{t.keysLocal}</p>
         <button className="primary" disabled={savingKey || !key.trim() || (provider === 'custom' && !normalizeBaseUrl(baseUrl))}>{t.addKey}</button>
       </form>}
     </div>;
   const error = failure && <p className="error" role="alert">{failure}</p>;
   const available = credential && catalogOpen && <section className="writing-model-discover" ref={discovery} tabIndex={-1} aria-label={t.availableModels}>
-      <h3>{t.availableModels} · <bdi>{credentialName(credential)}</bdi></h3>
-      <div className="writing-actions">
+      <div className="writing-model-source">
+        <h3>{t.availableModels}</h3>
+        <bdi>{credentialName(credential)}</bdi>
+        <p className="writing-model-endpoint" dir="ltr">{credential.provider === 'custom' && credential.baseUrl
+          ? credential.baseUrl
+          : credential.provider === 'openai' ? 'https://api.openai.com/v1' : credential.provider === 'anthropic' ? 'https://api.anthropic.com/v1' : 'https://generativelanguage.googleapis.com/v1beta'}</p>
+        {catalog.status === 'idle' && catalog.models.length > 0 && <p className="writing-model-status" role="status"><WritingIcon name="check"/>{api.verified}</p>}
+      </div>
+      <div className="writing-actions writing-model-actions">
         <button type="button" className="button" disabled={catalog.status === 'loading'} aria-busy={catalog.status === 'loading'}
           onClick={() => setRefresh(value => value + 1)}>{catalog.status === 'loading' ? t.fetching : t.fetchModels}</button>
-        {catalog.status === 'idle' && catalog.models.length > 0 && <p role="status">{api.verified}</p>}
         {catalog.models.length > 0 && <button type="button" className="button" aria-pressed={manual} onClick={() => setManual(value => !value)}>{manual ? t.availableModels : t.manualModel}</button>}
       </div>
       {catalog.error && <p className="error" role="alert">{catalog.error}</p>}
@@ -368,11 +390,11 @@ export function ModelSettings({ visible, profileId, t, api, credentials, models,
         {catalog.models.length > 6 && <label className="writing-model-filter">{t.filterModels}
           <input autoComplete="off" dir="ltr" value={filter} maxLength={120} onChange={event => setFilter(event.target.value)}/>
         </label>}
-        <div className="writing-actions">
-          <button type="button" className="button" disabled={!addable.length || room === 0} onClick={selectAddable}>{t.selectAll}</button>
+        {showSelection && <div className="writing-actions writing-model-selection">
+          <button type="button" className="button" disabled={picked.length >= room || !addable.some(item => !picked.includes(item.id))} onClick={selectAddable}>{t.selectAll}</button>
           <button type="button" className="button" disabled={!picked.length} onClick={() => setPicked([])}>{t.clearSelection}</button>
           {picked.length > 0 && <p className="writing-model-picked">{t.selectedCount.replace('{count}', String(picked.length))}</p>}
-        </div>
+        </div>}
         {!visibleModels.length && <p className="writing-model-note" role="status">{t.noMatches}</p>}
         <ul className="writing-model-catalog" aria-label={t.availableModels}>
           {visibleModels.map(item => {
@@ -388,15 +410,12 @@ export function ModelSettings({ visible, profileId, t, api, credentials, models,
             </li>;
           })}
         </ul>
-        <button type="button" className="primary" disabled={saving || !picked.length} onClick={addSelected}>{t.addSelectedModels}</button>
+        {showSelection && <button type="button" className="primary" disabled={saving || !picked.length} onClick={addSelected}>{t.addSelectedModels}</button>}
       </>}
       {(manual || catalog.models.length === 0) && <form autoComplete="off" className="writing-model-manual" onSubmit={event => { event.preventDefault(); apply(manualId.trim()); }}>
         <label>{t.manualModel}<input autoComplete="off" dir="ltr" required pattern="[a-zA-Z0-9._:\/\-]{1,120}" maxLength={120} value={manualId} onChange={event => { setManual(true); setManualId(event.target.value); }}/></label>
         <button className="primary" disabled={saving || !manualId.trim()}>{t.addModel}</button>
       </form>}
-      <p className="writing-model-endpoint" dir="ltr">{credential.provider === 'custom' && credential.baseUrl
-        ? credential.baseUrl
-        : credential.provider === 'openai' ? 'https://api.openai.com/v1' : credential.provider === 'anthropic' ? 'https://api.anthropic.com/v1' : 'https://generativelanguage.googleapis.com/v1beta'}</p>
     </section>;
 
   return <div className="writing-model-settings">
@@ -419,7 +438,7 @@ export function ModelSettings({ visible, profileId, t, api, credentials, models,
       <Heading id="writing-model-sync-heading">{api.vaultBackup}</Heading>
       <div className="writing-model-sync-body">
         <p className="writing-model-note">{api.vaultHint}</p>
-        <label>{t.passphrase}<input type="password" autoComplete="off" spellCheck={false} maxLength={200} value={passphrase} onChange={event => setPassphrase(event.target.value)}/></label>
+        <label>{t.passphrase}<input {...secretField} maxLength={200} value={passphrase} onChange={event => setPassphrase(event.target.value)}/></label>
         <div className="writing-actions">
           <button type="button" className="button" disabled={vault === 'busy' || !passphrase.trim()} aria-busy={vault === 'busy'} onClick={() => void backUp()}>{api.exportKeys}</button>
           <label className="button writing-file">{api.importKeys}<input type="file" accept=".json" disabled={vault === 'busy' || !passphrase.trim()} onChange={event => {

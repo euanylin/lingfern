@@ -204,6 +204,25 @@ it('streams only to the selected fixed provider and rejects cross-origin and unk
   } finally { vi.unstubAllGlobals(); }
 });
 
+it('requires a matching MCP reply for calls and accepts an empty acknowledgment only for notifications', async () => {
+  const endpoint = 'https://approved.example/mcp';
+  const send = (message: object) => writingMcpRoute(new Request('https://lingfern.com/api/writing/mcp', {
+    method: 'POST', headers: { Origin: 'https://lingfern.com', 'Content-Type': 'application/json' },
+    body: JSON.stringify({ endpoint, token: '', protocol: '2025-11-25', message: { jsonrpc: '2.0', ...message } }),
+  }), { WRITING_MCP_ENDPOINTS: endpoint });
+  const upstream = vi.fn(async () => new Response(null, { status: 202 }));
+  vi.stubGlobal('fetch', upstream);
+  try {
+    expect((await send({ method: 'tools/call' }))?.status).toBe(400);
+    expect((await send({ method: 'notifications/initialized', id: 2 }))?.status).toBe(400);
+    expect(upstream).not.toHaveBeenCalled();
+    expect((await send({ method: 'notifications/initialized' }))?.status).toBe(200);
+    expect((await send({ method: 'tools/call', id: 1 }))?.status).toBe(502);
+    upstream.mockResolvedValueOnce(Response.json({ jsonrpc: '2.0', id: 1, method: 'tools/call' }));
+    expect((await send({ method: 'tools/call', id: 1 }))?.status).toBe(502);
+  } finally { vi.unstubAllGlobals(); }
+});
+
 it('lists and invokes an allowlisted MCP operation through a bounded SSE response', async () => {
   const captured: { endpoint: string; request?: RequestInit }[] = [];
   vi.stubGlobal('fetch', async (endpoint: string, request?: RequestInit) => {

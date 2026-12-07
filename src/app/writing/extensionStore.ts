@@ -1,3 +1,4 @@
+import { decodeWritingText, readWritingText } from './files';
 import { readMcpEndpoint } from './mcpClient';
 import { z } from 'zod';
 import { parse } from 'yaml';
@@ -43,18 +44,20 @@ export function fromExtensionFile(path: string, text: string, files: WritingExte
 
 export async function importExtensions(file: File) {
   if (file.size > 1_000_000) throw new Error('EXTENSION_SIZE');
-  if (!file.name.toLowerCase().endsWith('.zip')) return [fromExtensionFile(file.name, await file.text())];
-  const decoder = new TextDecoder('utf-8', { fatal: true });
+  if (!file.name.toLowerCase().endsWith('.zip')) return [fromExtensionFile(file.name, await readWritingText(file))];
   const archive = unpackZip(new Uint8Array(await file.arrayBuffer()), {
     maxCompressed: 1_000_000, maxExpanded: 600_000, maxFiles: 128, allowDirectories: true, writingNames: true, allowName: path => path.length <= 240, error: 'EXTENSION',
   });
   const entries = Object.keys(archive);
   const roots = entries.filter(path => /(?:^|\/)SKILL\.md$/.test(path));
   if (!roots.length) throw new Error('SKILL_NOT_FOUND');
+  const pack = roots.length > 1 ? { id: crypto.randomUUID(), name: file.name.replace(/\.zip$/i, '').trim().slice(0, 150) || 'ZIP' } : undefined;
   return roots.map(path => {
     const prefix = path.slice(0, -'SKILL.md'.length);
-    const files = entries.filter(name => name !== path && name.startsWith(prefix) && /\.(?:md|txt|json|yaml|yml|csv|py|js|sh|ts)$/.test(name))
-      .map(name => ({ path: name.slice(prefix.length), text: decoder.decode(archive[name]) }));
-    return fromExtensionFile(path, decoder.decode(archive[path]), files);
+    const nested = roots.filter(other => other !== path && other.startsWith(prefix)).map(other => other.slice(0, -'SKILL.md'.length));
+    const files = entries.filter(name => name !== path && name.startsWith(prefix) && !nested.some(dir => name.startsWith(dir)) && /\.(?:md|txt|json|yaml|yml|csv|py|js|sh|ts)$/.test(name))
+      .map(name => ({ path: name.slice(prefix.length), text: decodeWritingText(archive[name]) }));
+    const skill = fromExtensionFile(path, decodeWritingText(archive[path]), files);
+    return pack ? { ...skill, pack } : skill;
   });
 }

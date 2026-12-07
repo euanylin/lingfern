@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { liveQuery } from 'dexie';
 import { readWritingDocuments, readWritingView, readWritingDocument, purgeWriting, saveWriting, type WritingView } from '../../data/writing';
 import { queueWriting } from '../../data/writingSync';
@@ -8,12 +8,11 @@ export function contentOf({ title, folder, markdown, deleted, docx, originalDocx
   return { title, folder, markdown, deleted, docx, originalDocx };
 }
 
-type Draft = { content: WritingContent; expected: string; status: 'saving' | 'error' | 'conflict'; checkpoint?: boolean };
+type Draft = { base: WritingRevision; content: WritingContent; expected: string; status: 'saving' | 'error' | 'conflict'; checkpoint?: boolean };
 
-export function useWriting(profileId: string) {
+export function useWriting(profileId: string, ready: boolean) {
   const [documents, setDocuments] = useState<WritingRevision[]>();
   const [view, setView] = useState<WritingView | null>();
-  const snapshot = documents && view !== undefined ? { documents, view: view ?? undefined } : undefined;
   const [loadError, setLoadError] = useState(false);
   const [reload, setReload] = useState(0);
   const [edits, setEdits] = useState<Record<string, Draft>>({});
@@ -32,12 +31,13 @@ export function useWriting(profileId: string) {
   }, [documents]);
 
   useEffect(() => {
+    if (!ready) return;
     // Panel changes must not reload document bodies.
     const error = () => setLoadError(true);
     const rows = liveQuery(() => readWritingDocuments(profileId)).subscribe({ next: setDocuments, error });
     const prefs = liveQuery(() => readWritingView(profileId)).subscribe({ next: value => setView(value ?? null), error });
     return () => { rows.unsubscribe(); prefs.unsubscribe(); };
-  }, [profileId, reload]);
+  }, [profileId, ready, reload]);
 
   useEffect(() => {
     const prevent = (event: BeforeUnloadEvent) => {
@@ -99,6 +99,7 @@ export function useWriting(profileId: string) {
     const prior = pending.current.get(row.id);
     const base = committed.current.get(row.id) ?? row;
     const draft = {
+      base: prior?.base ?? base,
       content: { ...contentOf(prior?.content ?? base), ...patch },
       expected: prior?.expected ?? base.revision,
       status: checkpoint && prior?.status === 'error' ? 'saving' : prior?.status ?? 'saving',
@@ -174,5 +175,17 @@ export function useWriting(profileId: string) {
     return purgeWriting(profileId, ids);
   }
 
-  return { snapshot, loadError, retryLoad: () => { setLoadError(false); setReload(value => value + 1); }, edits, change, commit, remember, currentContent, latest, retry, recover, purge, flushDraft, flushAll, settleForBackup, hasPending: (id: string) => pending.current.has(id) };
+  // Keep an unsaved draft reachable when another tab trashes or purges its row.
+  const visible = useMemo(() => {
+    if (!documents) return;
+    let rows = documents;
+    for (const { base, content } of Object.values(edits)) {
+      if (content.deleted || base.deleted) continue;
+      const current = rows.find(row => row.id === base.id);
+      if (!current || current.deleted) rows = [...rows.filter(row => row !== current), base];
+    }
+    return rows;
+  }, [documents, edits]);
+
+  return { documents: visible, view, loadError, retryLoad: () => { setLoadError(false); setReload(value => value + 1); }, edits, change, commit, remember, currentContent, latest, retry, recover, purge, flushDraft, flushAll, settleForBackup, hasPending: (id: string) => pending.current.has(id) };
 }

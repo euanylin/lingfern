@@ -125,7 +125,6 @@
       "url": "https://github.com/ueberdosis/tiptap",
       "packages": [
         "@tiptap/core",
-        "@tiptap/extension-file-handler",
         "@tiptap/extension-image",
         "@tiptap/extension-mathematics",
         "@tiptap/extension-table",

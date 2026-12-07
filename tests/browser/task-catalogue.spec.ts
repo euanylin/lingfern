@@ -12,7 +12,13 @@ test('actual catalogue counts, search and desktop filters preserve unavailable c
   await selectPicker(page, '技能', 'reading');
   await expect(rows).toHaveCount(10);
   await expect(rows.first().locator('.eyebrow')).toHaveText('阅读 · 学习');
-  await page.getByLabel('搜索任务', { exact: true }).fill('不存在的任务');
+  const search = page.locator('.task-search textarea');
+  await search.fill('不存在的任务'.repeat(20));
+  await search.press('ArrowLeft');
+  await expect(search).toHaveAccessibleName('搜索任务');
+  await expect(search).toHaveAttribute('autocomplete', 'off');
+  await expect(search).toHaveCSS('scrollbar-width', 'none');
+  expect(await search.evaluate(field => field.scrollLeft > 0)).toBe(true);
   await expect(rows).toHaveCount(0);
   await expect(page.locator('.task-catalogue-list')).toContainText('没有符合当前筛选');
   await expect(page.getByRole('button', { name: '清除筛选', exact: true })).toHaveCount(1);
@@ -21,7 +27,7 @@ test('actual catalogue counts, search and desktop filters preserve unavailable c
   await expect(page.locator('[aria-label=模式]')).toHaveCount(0);
   for (const width of [1440, 1200, 1024, 768, 375, 320]) {
     await page.setViewportSize({ width, height: 812 });
-    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth - innerWidth), { message: `Catalogue fits at ${width}px` }).toBeLessThanOrEqual(0);
     await page.evaluate(() => scrollTo(0, 0));
     await page.screenshot({ path: `output/playwright/task-catalogue-${width}-light-zh-Hans.png` });
   }

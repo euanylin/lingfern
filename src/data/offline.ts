@@ -25,7 +25,8 @@ export async function waitForOfflineWorker(signal?: AbortSignal) {
   let abort: (() => void) | undefined;
   try {
     const registration = await Promise.race([navigator.serviceWorker.ready, new Promise<never>((_, reject) => {
-      timeout = setTimeout(() => reject(new Error('UNSUPPORTED')), 10_000);
+      // A first install validates and caches the offline application before activation.
+      timeout = setTimeout(() => reject(new Error('WORKER_START_TIMEOUT')), 60_000);
       abort = () => reject(signal?.reason);
       signal?.addEventListener('abort', abort, { once: true });
     })]);

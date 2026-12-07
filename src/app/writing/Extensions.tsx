@@ -1,12 +1,12 @@
+import { writeView } from '../../data/writing';
+import { WritingIcon } from './WritingIcon';
+import type { skillPacks } from './SkillInput';
 import { SettingsPicker } from '../SettingsPicker';
 import { McpControls } from './McpControls';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { fromExtensionFile, importExtensions, removeExtension, saveExtensions, type ExtensionKind, type WritingExtension } from './extensionStore';
 import { z } from 'zod';
 import type { WritingCopy } from './copy';
-import { builtInSkills } from './builtInSkills';
-import { researchSkills, researchTitle } from './researchSkills';
-import type { Locale } from '../../shared/locale';
 
 function commands(item: WritingExtension) {
   if (item.kind !== 'plugin' || !item.enabled) return [];
@@ -14,9 +14,12 @@ function commands(item: WritingExtension) {
   catch { return []; }
 }
 
-export function Extensions({ profileId, locale, items, t, onDone, active, setActive, onContext, onPrompt }: {
-  profileId: string; locale: Locale; items: WritingExtension[]; t: WritingCopy; onDone: () => void; active: string[]; setActive: (ids: string[]) => void; onContext: (value: string) => void; onPrompt: (value: string) => boolean;
+export function Extensions({ profileId, packs, items, t, onDisable, onContext, onPrompt }: {
+  profileId: string; packs: ReturnType<typeof skillPacks>; items: WritingExtension[]; t: WritingCopy; onDisable: (id: string) => void; onContext: (value: string) => void; onPrompt: (value: string) => boolean;
 }) {
+  const [github, setGithub] = useState(false);
+  const [deleting, setDeleting] = useState<string>();
+  const [expanded, setExpanded] = useState<string>();
   const [repository, setRepository] = useState('');
   const [commit, setCommit] = useState('');
   const [path, setPath] = useState('');
@@ -46,51 +49,29 @@ export function Extensions({ profileId, locale, items, t, onDone, active, setAct
     try {
       const imported = await read();
       await saveExtensions(profileId, ...imported);
+      setGithub(false);
       setReveal(imported[0].id);
     } catch { setError(t.extensionImportError); }
     finally { setImporting(false); }
   }
 
-  function skillToggle(id: string, label?: string) {
-    return <label className="writing-check"><input type="checkbox" checked={active.includes(id)} aria-label={label && t.useInChat + ' · ' + label}
-      onChange={event => setActive(event.target.checked ? [...active, id] : active.filter(item => item !== id))}/> {t.useInChat}</label>;
+  function manage(label: string, ids: string[], installed: boolean) {
+    const action = installed ? t.remove : t.restore;
+    return <button type="button" title={action} aria-label={action + ' · ' + label}
+      className={installed ? 'button writing-icon-button' : 'button writing-restore-skill'}
+      onClick={() => void handle(() => writeView(profileId, ({ removedSkills = [] }) => ({
+        removedSkills: installed ? [...new Set([...removedSkills, ...ids])] : removedSkills.filter(id => !ids.includes(id)),
+      })))}>
+      <WritingIcon name={installed ? 'trash' : 'restore'}/>{!installed && action}
+    </button>;
   }
 
   return <section className="writing-extensions" aria-label={t.extensions}>
-    <p className="writing-model-note">{t.extensionGuide}</p>
-    <details className="writing-builtin-skills">
-      <summary>{t.builtInSkills.title}</summary>
-      <ul className="writing-list">{builtInSkills.map(({ id, purpose }) => <li key={id} data-builtin-skill={purpose}>
-        <strong>{t.builtInSkills[purpose]}</strong>
-        {skillToggle(id, t.builtInSkills[purpose])}
-      </li>)}</ul>
-      {builtInSkills.some(item => active.includes(item.id)) && <button className="primary" onClick={onDone}>{t.backToChat}</button>}
-    </details>
-    <details className="writing-research-skills">
-      <summary>{t.researchSkills}</summary>
-      <p className="writing-model-note">{t.researchSkillsGuide}</p>
-      <ul className="writing-list">{researchSkills.map(skill => {
-        const title = researchTitle(skill, locale);
-        return <li key={skill.id} data-research-skill={skill.name}>
-          <strong dir="auto">{title}</strong>
-          {skillToggle(skill.id, title)}
-        </li>;
-      })}</ul>
-      {researchSkills.some(item => active.includes(item.id)) && <button className="primary" onClick={onDone}>{t.backToChat}</button>}
-    </details>
-    <div className="writing-actions">
-      <button className="button" disabled={!!editing} onClick={() => setEditing({ id: crypto.randomUUID(), kind: 'skill', name: '', description: '', content: '', files: [], enabled: false })}>{t.add}</button>
-      <label className="button writing-file">{t.import}<input type="file" disabled={importing} accept=".zip,.md,.mdc,.json,.cursorrules" onChange={event => {
-        const file = event.currentTarget.files?.[0]; event.currentTarget.value = '';
-        if (file) void runImport(() => importExtensions(file));
-      }}/></label>
-    </div>
-    <p className="writing-model-note"><bdi>SKILL.md · ZIP · MD · MDC · JSON · .cursorrules</bdi><br/>{t.extensionLimit}</p>
     {importing && <p className="writing-model-note" role="status">{t.importing}</p>}
     {error && <p className="error" role="alert" tabIndex={-1} ref={alert}>{error}</p>}
     {editing && <form autoComplete="off" key={editing.id} className="writing-form writing-extension-editor" onSubmit={event => {
       event.preventDefault();
-      void handle(async () => { await saveExtensions(profileId, editing); setEditing(undefined); setReveal(editing.id); });
+      void handle(async () => { await saveExtensions(profileId, editing); onDisable(editing.id); setEditing(undefined); setReveal(editing.id); });
     }}>
       <SettingsPicker variant="field" label={t.extensionType} value={editing.kind} onChange={kind => setEditing({ ...editing, kind: kind as ExtensionKind })}
         options={(['skill', 'rule', 'plugin', 'mcp'] as const).map(value => ({ value, label: t[value] }))}/>
@@ -100,27 +81,65 @@ export function Extensions({ profileId, locale, items, t, onDone, active, setAct
       {editing.files.map(file => <details key={file.path}><summary>{file.path}</summary><pre>{file.text}</pre></details>)}
       <div className="writing-actions"><button className="primary">{t.save}</button><button className="button" type="button" onClick={() => setEditing(undefined)}>{t.cancel}</button></div>
     </form>}
-    {items.length > 0 && <ul className="writing-list" ref={list}>{items.map(item => <li key={item.id} tabIndex={-1} data-reveal={reveal === item.id || undefined}>
-      <div className="writing-extension-heading"><strong dir="auto">{item.name}</strong><span>{t[item.kind]}</span></div>
-      {item.description && <p className="writing-model-note" dir="auto">{item.description}</p>}
-      <div className="writing-actions">
-        <button className="button" disabled={!!editing} onClick={() => setEditing(item)}>{t.editExtension}</button>
-        <button className="button" disabled={editing?.id === item.id} onClick={() => void handle(async () => {
-          await saveExtensions(profileId, { ...item, enabled: !item.enabled });
-          if (item.enabled) setActive(active.filter(id => id !== item.id));
-        })}>{item.enabled ? t.disable : t.enable}</button>
-        <button className="button" disabled={editing?.id === item.id} onClick={() => void handle(async () => {
-          await removeExtension(profileId, item.id);
-          setActive(active.filter(id => id !== item.id));
-        })}>{t.remove}</button>
+    {!editing && !github && <>
+      <div className="writing-extension-actions">
+        <button className="button" aria-label={t.add} title={t.add} disabled={importing} onClick={() => {
+          setError('');
+          setEditing({ id: crypto.randomUUID(), kind: 'skill', name: '', description: '', content: '', files: [], enabled: false });
+        }}><WritingIcon name="plus"/>{t.newShort}</button>
+        <label className="button writing-file" title={t.import}><WritingIcon name="folder"/>{t.importShort}
+          <input type="file" aria-label={t.import} disabled={importing} accept=".zip,.md,.mdc,.json,.cursorrules" onChange={event => {
+            const file = event.currentTarget.files?.[0]; event.currentTarget.value = '';
+            if (file) void runImport(() => importExtensions(file));
+          }}/>
+        </label>
+        <button className="button" aria-label={t.githubImport} title={t.githubImport} disabled={importing}
+          onClick={() => { setError(''); setGithub(true); }}>GitHub</button>
       </div>
-      {commands(item).map((command, index) => <button key={index} className="button" onClick={() => setError(onPrompt(command.prompt) ? '' : t.error)}>{command.name}</button>)}
-      {item.enabled && item.kind === 'mcp' && <McpControls key={item.content} content={item.content} t={t} onContext={onContext}/>}
-      {item.enabled && (item.kind === 'skill' || item.kind === 'rule') && <>{skillToggle(item.id)}
-        {active.includes(item.id) && <button className="primary" onClick={onDone}>{t.backToChat}</button>}
-      </>}
-    </li>)}</ul>}
-    <section className="writing-extension-import" aria-labelledby="writing-extension-import-heading">
+      {items.length > 0 && <><h3>{t.installedExtensions} · {items.length}</h3><ul className="writing-list" ref={list}>{items.map(item => <li key={item.id} tabIndex={-1} data-reveal={reveal === item.id || undefined}>
+          <div className="writing-extension-heading"><strong dir="auto">{item.name}</strong><span>{t[item.kind]}{item.pack && <> · <bdi>{item.pack.name}</bdi></>}</span></div>
+          {item.description && <p className="writing-model-note" dir="auto">{item.description}</p>}
+          <div className="writing-actions">
+            <button className="button" onClick={() => { setError(''); setEditing(item); }}>{t.editExtension}</button>
+            <button className="button" onClick={() => void handle(async () => {
+              await saveExtensions(profileId, { ...item, enabled: !item.enabled });
+              if (item.enabled) onDisable(item.id);
+            })}>{item.enabled ? t.disable : t.enable}</button>
+            {deleting === item.id ? <>
+              <button className="button" onClick={() => void handle(async () => {
+                await removeExtension(profileId, item.id);
+                onDisable(item.id); setDeleting(undefined);
+              })}>{t.confirm}</button>
+              <button className="button" onClick={() => setDeleting(undefined)}>{t.cancel}</button>
+            </> : <button className="button" onClick={() => setDeleting(item.id)}>{t.remove}</button>}
+          </div>
+          {commands(item).map((command, index) => <button key={index} className="button" onClick={() => setError(onPrompt(command.prompt) ? '' : t.error)}>{command.name}</button>)}
+          {item.enabled && item.kind === 'mcp' && <McpControls key={item.content} content={item.content} t={t} onContext={onContext}/>}
+        </li>)}</ul></>}
+      <h3>{t.builtInPacks}</h3>
+      <div className="writing-packs">{packs.map(pack => {
+        const count = pack.skills.filter(item => item.installed).length;
+        const open = expanded === pack.name;
+        return <div key={pack.name}>
+          <div className="writing-pack-row">
+            <button className="button writing-pack-name" aria-expanded={open} onClick={() => setExpanded(open ? undefined : pack.name)}>
+              <WritingIcon name="chevron"/>
+              <span>{pack.label}<small dir="ltr">@{pack.name} · {count}/{pack.skills.length}</small></span>
+            </button>
+            {manage(pack.label, pack.skills.map(item => item.id), count > 0)}
+          </div>
+          {open && pack.skills.map(item => <div className="writing-pack-row writing-pack-member" key={item.id}>
+            <span dir="auto">{item.label}</span>{manage(item.label, [item.id], item.installed)}
+          </div>)}
+        </div>;
+      })}</div>
+      <details className="writing-extension-help">
+        <summary>{t.extensionHelp}</summary>
+        <p className="writing-model-note">{t.extensionGuide}</p>
+        <p className="writing-model-note"><bdi>SKILL.md · ZIP · MD · MDC · JSON · .cursorrules</bdi><br/>{t.extensionLimit}</p>
+      </details>
+    </>}
+    {github && <section className="writing-extension-import" aria-labelledby="writing-extension-import-heading">
       <h3 id="writing-extension-import-heading">{t.githubImport}</h3>
       <p className="writing-model-note">{t.githubImportHint}</p>
       <form autoComplete="off" className="writing-form" onSubmit={event => {
@@ -135,11 +154,14 @@ export function Extensions({ profileId, locale, items, t, onDone, active, setAct
           return [fromExtensionFile(file.path, file.text, files.filter(item => item !== file).map(item => ({ ...item, path: item.path.slice(target.length + 1) })))];
         });
       }}>
-        <input autoComplete="off" required placeholder="owner/repository" aria-label="owner/repository" value={repository} onChange={event => setRepository(event.target.value)}/>
+        <input autoFocus autoComplete="off" required placeholder="owner/repository" aria-label="owner/repository" value={repository} onChange={event => setRepository(event.target.value)}/>
         <input autoComplete="off" required placeholder="Commit SHA" aria-label="Commit SHA" pattern="[a-fA-F0-9]{40}" value={commit} onChange={event => setCommit(event.target.value.trim())}/>
         <input autoComplete="off" required placeholder="path/to/skill" aria-label={t.folder} value={path} onChange={event => setPath(event.target.value)}/>
-        <button className="button" disabled={importing}>{importing ? t.importing : t.importFromGithub}</button>
+        <div className="writing-actions">
+          <button className="button" disabled={importing}>{importing ? t.importing : t.importFromGithub}</button>
+          <button className="button" type="button" disabled={importing} onClick={() => { setError(''); setGithub(false); }}>{t.cancel}</button>
+        </div>
       </form>
-    </section>
+    </section>}
   </section>;
 }
