@@ -4,5 +4,6 @@
   "ipa": "Esplora l’alfabeto fonetico internazionale con tabelle di vocali e consonanti, guide all’articolazione ed esempi di pronuncia.",
   "grammar": "Esplora gli usi dell’inglese con spiegazioni, esempi, errori comuni e voci correlate. Scarica la guida per consultarla offline.",
   "trees": "Disegna alberi sintattici (costituenti, dipendenze, X-barra, CCG e altro) da parentesi, schemi o frasi ed esportali in SVG, PNG o PDF.",
+  "writing": "Crea e modifica documenti Markdown e Word in Lingfern, anche offline. Salva le bozze sul dispositivo e ripristina le versioni precedenti.",
   "about": "Scopri Lingfern, il suo software open source, le risorse didattiche, le licenze e i contatti."
 }

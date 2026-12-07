@@ -22,7 +22,7 @@ const bundled = (locale: Locale): locale is 'zh-Hans' | 'zh-Hant' | 'en' => loca
 const labelText = (locale: Locale, label: string) => `${label}${locale === 'zh-Hans' || locale === 'zh-Hant' || locale === 'ja' ? '：' : ': '}`;
 
 /** Choose equal columns that fit, keeping each row's button count as close as the width allows. */
-export function grammarIndexColumns(count: number, width: number, minItem = 44, gap = 6) {
+function grammarIndexColumns(count: number, width: number, minItem = 44, gap = 6) {
   if (count <= 1 || width <= 0) return 1;
   const max = Math.max(1, Math.min(count, Math.floor((width + gap) / (minItem + gap))));
   let best = max, bestScore = Infinity, bestShortfall = Infinity;
@@ -136,8 +136,16 @@ export function GrammarLookup({ locale, online, profileId, initialQuery = '', in
 }
 
 const GrammarEntry = memo(function GrammarEntry({ entry, entries, initialOpen, locale, overlay, onRemember, onRelated }: { entry: Entry; entries: Entry[]; initialOpen: boolean; locale: Locale; overlay: Overlay | null; onRemember: (term: string) => Promise<void>; onRelated: (entry: Entry) => void }) {
-  const [open, setOpen] = useState(initialOpen), t = labels[locale];
+  const [initiallyOpen] = useState(initialOpen), [open, setOpen] = useState(initiallyOpen), t = labels[locale];
   const { prose, lang } = proseFor(entry, locale, overlay);
   const dir = lang === 'ar' ? 'rtl' : 'ltr';
-  return <AnimatedDetails id={`grammar-${entry.id}`} open={open} onExpandedChange={expanded => { if (expanded) { setOpen(true); void onRemember(entry.headword); } }} onToggle={event => setOpen(event.currentTarget.open)}><summary><span><strong lang="en" dir="ltr">{entry.headword}</strong><small lang={lang} dir={dir}>{prose.question}</small></span></summary>{open && <div className="grammar-detail"><p><strong lang={locale}>{labelText(locale, t.answer)}</strong><span lang={lang} dir={dir}>{prose.summary}</span></p><div><strong lang={locale}>{labelText(locale, t.usage)}</strong>{prose.usage.split('\n\n').map((paragraph, index) => <p key={index} lang={lang} dir={dir}>{paragraph}</p>)}</div><p><strong lang={locale}>{labelText(locale, t.pattern)}</strong><span lang="en" dir="ltr">{entry.pattern}</span></p><div><strong lang={locale}>{t.examples}</strong><ul lang="en" dir="ltr">{entry.examples.map(example => <li key={example}>{example}</li>)}</ul></div><p><strong lang={locale}>{labelText(locale, t.pitfall)}</strong><span lang={lang} dir={dir}>{prose.pitfall}</span></p><p><strong lang={locale}>{labelText(locale, t.contrast)}</strong><span lang="en" dir="ltr">{entry.contrast}</span></p>{entry.related.length > 0 && <p className="muted">{labelText(locale, t.related)}{entry.related.map(id => { const related = entries.find(other => other.id === id); return related && <button className="grammar-related" key={id} type="button" onClick={() => onRelated(related)}>{related.headword}</button>; })}</p>}</div>}</AnimatedDetails>;
+  const pressOrigin = useRef<{ x: number; y: number } | undefined>(undefined);
+  return <AnimatedDetails id={`grammar-${entry.id}`} open={initiallyOpen} onExpandedChange={expanded => { if (expanded) { setOpen(true); void onRemember(entry.headword); } }} onToggle={event => setOpen(event.currentTarget.open)} onClickCapture={event => {
+    const origin = pressOrigin.current;
+    pressOrigin.current = undefined;
+    if (!origin || event.detail === 0 || Math.hypot(event.clientX - origin.x, event.clientY - origin.y) <= 4) return;
+    const selection = window.getSelection();
+    const summary = event.target instanceof Element ? event.target.closest('summary') : null;
+    if (selection?.isCollapsed === false && summary?.contains(selection.anchorNode)) event.preventDefault();
+  }}><summary onPointerDown={event => { pressOrigin.current = { x: event.clientX, y: event.clientY }; }}><span><strong lang="en" dir="ltr">{entry.headword}</strong><small lang={lang} dir={dir}>{prose.question}</small></span></summary>{open && <div className="grammar-detail"><p><strong lang={locale}>{labelText(locale, t.answer)}</strong><span lang={lang} dir={dir}>{prose.summary}</span></p><div><strong lang={locale}>{labelText(locale, t.usage)}</strong>{prose.usage.split('\n\n').map((paragraph, index) => <p key={index} lang={lang} dir={dir}>{paragraph}</p>)}</div><p><strong lang={locale}>{labelText(locale, t.pattern)}</strong><span lang="en" dir="ltr">{entry.pattern}</span></p><div><strong lang={locale}>{t.examples}</strong><ul lang="en" dir="ltr">{entry.examples.map(example => <li key={example}>{example}</li>)}</ul></div><p><strong lang={locale}>{labelText(locale, t.pitfall)}</strong><span lang={lang} dir={dir}>{prose.pitfall}</span></p><p><strong lang={locale}>{labelText(locale, t.contrast)}</strong><span lang="en" dir="ltr">{entry.contrast}</span></p>{entry.related.length > 0 && <p className="muted">{labelText(locale, t.related)}{entry.related.map(id => { const related = entries.find(other => other.id === id); return related && <button className="grammar-related" key={id} type="button" onClick={() => onRelated(related)}>{related.headword}</button>; })}</p>}</div>}</AnimatedDetails>;
 });

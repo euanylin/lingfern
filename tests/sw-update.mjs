@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { pageRoute } from '../src/shared/pageRoutes.ts';
 import { createHash } from 'node:crypto';
 import { createServer } from 'node:http';
 import { readFile, readdir } from 'node:fs/promises';
@@ -47,9 +48,8 @@ const server = createServer(async (request, response) => {
     rejectedAssets++; response.writeHead(503).end(); return;
   }
   if (pathname === '/sw.js' && checkDelay) await new Promise(resolve => setTimeout(resolve, checkDelay));
-  const pageRoute = /^\/(start|today|progress|library(?:\/(?:dictionary|saved|ipa|grammar|history|trees))?|settings(?:\/about)?|learn\/[^/]+)$/.test(pathname);
   const servingRoot = updated ? root : previousRoot;
-  const file = resolve(join(servingRoot, pathname === '/' || pageRoute ? 'index.html' : pathname.slice(1)));
+  const file = resolve(join(servingRoot, pathname === '/' || pageRoute(pathname) ? 'index.html' : pathname.slice(1)));
   if (!file.startsWith(servingRoot + '/') && file !== join(servingRoot, 'index.html')) { response.writeHead(404).end(); return; }
   try {
     let body;

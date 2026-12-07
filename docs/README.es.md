@@ -40,7 +40,7 @@ Lingfern combina la práctica de lectura y comprensión auditiva en inglés con 
 6. [Descargas sin conexión e importación de ZIP](#readme-offline)
 7. [Perfiles y copias de seguridad](#readme-backup)
 8. [Sincronización automática con GitHub](#readme-sync)
-9. [Transferencia a IA y MCP](#readme-ai)
+9. [Escritura, IA y MCP](#readme-ai)
 10. [Idioma y apariencia](#readme-preferences)
 11. [Datos y privacidad](#readme-privacy)
 12. [Ejecución local y contribuciones](#readme-development)
@@ -135,7 +135,7 @@ Cambia de perfil en **Ajustes → Copia de seguridad**. Exporta un ZIP con `ling
 
 Revisa el nombre y el número de registros antes de importar. Al confirmar, se activa el nuevo perfil independiente. Eliminar un perfil local requiere confirmación. Los demás perfiles y las copias del repositorio remoto se conservan. Si eliminas el último perfil, se crea uno local nuevo.
 
-Las copias incluyen sesiones, respuestas, borradores de respuestas, marcadores, historial, comentarios y preferencias. **No están cifradas** y excluyen paquetes/audio instalados: guárdalas en privado y reinstala los recursos por separado.
+El ZIP del perfil **no está cifrado**. Contiene sesiones, respuestas y borradores, marcadores, historial de consultas, comentarios, preferencias y documentos de escritura, incluidos la papelera y el historial de versiones. Guárdalo en privado. Reinstala los recursos y el audio por separado. Las claves de API tienen su propia exportación cifrada.
 
 <a id="readme-sync"></a>
 
@@ -143,7 +143,7 @@ Las copias incluyen sesiones, respuestas, borradores de respuestas, marcadores, 
 
 1. Conecta GitHub desde Ajustes y selecciona un perfil de la cuenta o copia el local a ella.
 2. Crea un repositorio de datos **privado** con un archivo README. Concede acceso a la GitHub App y selecciona y verifica el repositorio durante la configuración.
-3. La sincronización bidireccional intercambia resúmenes de aprendizaje, marcadores, historial, preferencias y eliminaciones compatibles. Los cambios sin conexión esperan la reconexión.
+3. Se sincronizan los resúmenes de aprendizaje, marcadores, consultas, preferencias y eliminaciones compatibles. Al activar la sincronización también se suben las [versiones de documentos](writing.md#github-sync) que cumplen el límite de tamaño, con imágenes incrustadas y archivos de Word. Los cambios sin conexión se envían al volver a conectarte.
 
 La tarjeta muestra sincronizando, sincronizado, pendiente sin conexión o error y la última sincronización correcta. Usa **Sincronizar ahora / Reintentar**, pausa el modo automático o desvincula el repositorio en la configuración. Los conflictos pueden exportarse cuando aparezca la recuperación. No se transfieren sesiones completas, respuestas ni audio instalado: usa copias de seguridad para todos los registros.
 
@@ -151,7 +151,9 @@ La tarjeta muestra sincronizando, sincronizado, pendiente sin conexión o error 
 
 <a id="readme-ai"></a>
 
-## Transferencia a IA y MCP
+## Escritura, IA y MCP
+
+Edita, guarda y exporta documentos localmente en [Escritura](https://lingfern.com/writing). El asistente opcional ofrece habilidades de escritura en inglés e investigación. Configura los modelos en **Ajustes → API** para solicitar también comentarios sobre respuestas abiertas tras las prácticas de lectura y escucha. [Guía de escritura y API en inglés](writing.md)
 
 - En respuestas guardadas compatibles, selecciona objetivo, material/extracto, pregunta, respuesta y comentarios. Previsualiza, copia, exporta Markdown/JSON o usa el uso compartido del sistema cuando exista. Pega/importa los comentarios recibidos, revísalos y guárdalos aparte; respuestas y puntuaciones originales no cambian.
 - Conecta un cliente **Streamable HTTP + OAuth** a `https://lingfern.com/mcp` y comparte explícitamente una instantánea con esa conexión. Caduca a las **24 horas** o antes si caduca la conexión. Gestiona/revoca clientes y elementos compartidos en Ajustes. Los clientes autorizados buscan/leen sus instantáneas y, con un permiso distinto, buscan resúmenes de materiales públicos. [Configuración y herramientas (inglés)](mcp-clients.md).
@@ -162,7 +164,7 @@ La tarjeta muestra sincronizando, sincronizado, pendiente sin conexión o error 
 
 Catorce idiomas; tema claro/oscuro/sistema; navegación de texto, iconos o mixta independiente para móvil/escritorio; diccionario externo predeterminado; puntos de partida e intereses modificables; teclado, pantalla táctil y reducción de movimiento.
 
-Cambia los colores en **Ajustes** → **Paleta**. Hay **33 paletas**: **Predeterminado** y 32 alternativas, incluida **Helecho**, todas con colores claros y oscuros. El modo sistema/claro/oscuro se guarda aparte. La paleta se aplica a todo el sitio, la introducción y las páginas instaladas sin conexión; el logotipo y el helecho de Hoy mantienen sus colores originales.
+Cambia los colores en **Ajustes** → **Paleta**. Hay **33 paletas**: **Predeterminado** y 32 alternativas, incluida **Helecho**, todas con colores claros y oscuros. El modo sistema/claro/oscuro se guarda aparte. La paleta se aplica a todo el sitio, la introducción y las páginas instaladas sin conexión, incluidos el logotipo y el helecho de Hoy.
 
 Los materiales ingleses permanecen en inglés. Las instrucciones revisadas A1–A2 cuentan con traducción; B1–C2 y About siguen en inglés.
 
@@ -174,7 +176,7 @@ Los materiales ingleses permanecen en inglés. Las instrucciones revisadas A1–
 
 Los registros permanecen en el almacenamiento del sitio de este navegador. Exporta una copia antes de borrar datos o cambiar de dispositivo. GitHub es opcional y su sincronización no sustituye una copia completa.
 
-Sin publicidad ni telemetría activada por defecto. La IA solo recibe contexto seleccionado/compartido, no el historial privado. Revocar no borra copias ya recibidas por otro servicio. Los resultados describen el desempeño en tareas, no un nivel MCER certificado ni una nota de examen.
+Sin publicidad ni telemetría activada por defecto. Al usar la IA, el proveedor recibe el contexto de tu solicitud. El asistente de escritura puede incluir hasta diez mensajes anteriores de la misma conversación. Revocar no borra copias ya recibidas por otro servicio. Los resultados describen el desempeño en tareas, no un nivel MCER certificado ni una nota de examen.
 
 <a id="readme-development"></a>
 

@@ -1,39 +1,19 @@
-# Development handoff
+# Application architecture
 
-Updated December 3, 2026. For feature ownership and supported data formats, see [implementation status](IMPLEMENTATION_STATUS.md). For outstanding work and acceptance criteria, see [open issues](Issues.md#open-issues).
+Lingfern is a learning and writing web application. The browser owns the active profile, practice snapshots, documents and installed resource state. The Worker serves static assets and mediates authenticated requests. [User guide](README.md) · [Local development](docs/development.md)
 
-<a id="last-recorded-production-release"></a>
+## Browser and offline storage
 
-## Production publication records
+React renders the application and route-specific workspaces. IndexedDB stores profile-scoped records and immutable sync events. Practice uses stored content snapshots so a resumed session retains its questions and scoring rules. The Service Worker precaches the app shell and serves verified resources installed for offline use. Confirm that an update is compatible with open learning and writing tabs before activation. [Offline resources](README.md#readme-offline) · [Source recovery](docs/project-backups.md)
 
-The December 4 selection follow-up uses application version 0.2.6. Ordinary traffic is 100% on the new Worker. Receipts are `accepted.json` and `github-accepted.json` under `private/verification/release-20261204-selection/`. The earlier December 4 receipts are under `private/verification/release-20261203-selection/`; December 3 and 2 receipts remain under their own folders.
+## Writing
 
-| December 4, 2026 | Accepted value |
-|---|---|
-| Application and traffic | 0.2.6 at 100% |
-| Cloudflare Worker | `1c57a91d-05b0-4b8e-a61b-722fab837b2b` |
-| Deployment | `dfa0b010-4f4f-4806-8dc7-32fecbe17b45` |
-| Previous Worker | `f82004c8-d4ef-4b36-9229-949899173ad5` |
-| GitHub main | `d425aab53038fa4da83cbc2a05344870cbc9afc0` |
+The draft editor and the paginated Word editor use the same workspace controls and distinct document representations. A revision check prevents local saves and AI proposals from silently replacing a different revision. Word saves keep the OOXML package alongside its Markdown projection. Export uses the representation appropriate for the selected format. [Writing](docs/writing.md) · [Word compatibility](docs/writing-docx.md)
 
-The live receipt matched 1,380 built assets. The GitHub receipt matched 2,248 source files, restored branch protection, and recorded zero Actions runs. Production checked that navigation, practice headings and section chrome are unselectable, the daily quote stays selectable, the MCP endpoint remains copyable, and IPA symbols and example words are selectable. The browser pass made no writes and reported no page errors. The preceding December 4 receipt is under `private/verification/release-20261203-selection/`. Earlier deployments and dated checks are in the [history index](docs/history/README.md#release-records).
+## API and external services
 
-## December 2 local code audit
+The active profile supplies a shared model catalogue for Writing, Reading and Listening. An encrypted device-local vault holds provider keys. The Worker selects the provider protocol and sends context only when the user initiates the request. The browser validates AI grading results, and Writing previews proposed edits before applying accepted changes. Writing MCP connections are limited to configured endpoints and user-selected operations. [Provider configuration](docs/writing.md#ai-and-extensions) · [MCP sharing](docs/mcp-clients.md)
 
-Changes reviewed for the December 2 publication cover practice recovery and scoring, dictionary bookmarks, repository confirmations and package updates. Backup, tree and feedback exports share one download path. [Reproductions and tests](Issues.md#december-2-repository-audit) · [Profile ZIP compatibility](IMPLEMENTATION_STATUS.md#data-compatibility)
+## Synchronization and deployment
 
-Node 24.19.0 passed lint, the production build, 100 Node and 2,561 Vitest portable tests, and 32 Node and 197 Vitest source-evidence tests. The read-only source check reproduced 406 topic packages. Chrome passed eight interaction and eight offline cases and retained saved work across the upgrade. Local Worker routes, sync and five-minute MCP expiry passed. The 8787 preview rendered 今日 and served the compiled Service Worker byte for byte. The audit evidence is in `private/verification/code-audit-20261202/`.
-
-## December 3 issue fixes
-
-Listening downloads now draw by topic when local material is insufficient and no topic preference applies. Ordinary listening tries unfamiliar installed works before repeating a work. Two source holds discovered in the sample apply to new starts. The full-lock npm audit reports zero after the Terser and ws updates. [Selection measurements](Issues.md#december-3-listening-selection) · [Dependency and production PageSpeed follow-up](Issues.md#open-issues)
-
-The follow-up adds two VOA listening ZIPs, enforces the same scored operation in both materials, and excludes two more contextually unsuitable excerpts from new sessions. The tree editor now measures its initial zoom label and handles passive quotation attribution. [Recordings and 5,328-start comparison](Issues.md#december-3-recordings-and-pairing) · [Tree comparisons](Issues.md#december-3-syntax-tree)
-
-Both new recordings passed Practice and Test in Chrome 158 from Today, starting online and starting offline after installation. All eight cases played the expected audio bytes, sought and restored a saved answer offline. The tree passed the 412 px and 1,440 px fit checks and the offline quotation check. The local 8787 preview serves the compiled Service Worker and renders 今日. Receipts are under `private/verification/voa-topic-packs-20261203/` and `private/verification/issue-followup-20261203/`.
-
-Refreshing the app restores page content, saved selections and scroll position. The reference tools, onboarding, Settings and saved work were checked at desktop and narrow widths. Practice, Test and completed results were also checked offline using synthetic records. [Refresh comparisons and regressions](Issues.md#refreshing-tools-onboarding-and-saved-work)
-
-## Continuing work
-
-The published source includes the documentation review and repairs to the [tree export picker](Issues.md#tree-export-format-picker), [other menus, foldouts and the reading sheet](Issues.md#menus-and-foldouts). The handoff identifiers above were recorded after that commit. See the [workflow](AGENT_WORKFLOW.md) for test selection and the [release runbook](docs/release-runbook.md#authorization-and-order) for future authorized publication.
+GitHub sync belongs to a dedicated private repository. Batches are validated before application, and consent is bound to a profile and repository. Keep profile backups for local data outside the sync scope. The release procedure verifies the exact build and deployment before advancing the public site. [GitHub sync](README.md#readme-sync) · [Identity configuration](worker/identity-setup.md) · [Release procedure](docs/release-runbook.md)

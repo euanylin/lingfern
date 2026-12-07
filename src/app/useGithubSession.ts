@@ -4,7 +4,7 @@ import { disconnectSummarySchema, sessionSummarySchema, type SessionSummary } fr
 type IdentityState = { summary?: SessionSummary; status: 'loading' | 'ready' | 'unavailable' | 'failed' };
 
 // Keep display state in this app instance; protected operations still verify their session.
-export function useGithubSession(active: boolean) {
+export function useGithubSession(active: boolean, enabled: boolean) {
   const [state, setState] = useState<IdentityState>({ status: 'loading' });
   const request = useRef<AbortController | undefined>(undefined);
   const mutating = useRef(false);
@@ -51,6 +51,7 @@ export function useGithubSession(active: boolean) {
     finally { if (request.current === abort) { request.current = undefined; mutating.current = false; } }
   }, [state]);
   useEffect(() => {
+    if (!enabled) return;
     let endingTimer: ReturnType<typeof setTimeout> | undefined;
     const wake = () => { if (!ending.current && document.visibilityState === 'visible' && navigator.onLine && !request.current) void refresh(); };
     const changes = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel('lingfern-identity') : undefined;
@@ -72,7 +73,7 @@ export function useGithubSession(active: boolean) {
     void refresh();
     window.addEventListener('online', wake); document.addEventListener('visibilitychange', wake);
     return () => { clearTimeout(endingTimer); request.current?.abort(); request.current = undefined; mutating.current = false; changes?.close(); channel.current = undefined; window.removeEventListener('online', wake); document.removeEventListener('visibilitychange', wake); };
-  }, [refresh]);
+  }, [enabled, refresh]);
   useEffect(() => {
     if (state.status === 'ready' || state.status === 'unavailable') { retries.current = 0; return; }
     if (state.status !== 'failed' || ending.current || !navigator.onLine || retries.current >= 2) return;

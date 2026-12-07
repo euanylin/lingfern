@@ -40,7 +40,7 @@ O Lingfern combina a prática de leitura e compreensão oral em inglês com ferr
 6. [Transferências offline e importação de ZIP](#readme-offline)
 7. [Perfis e cópias de segurança](#readme-backup)
 8. [Sincronização automática com GitHub](#readme-sync)
-9. [Transferência para IA e MCP](#readme-ai)
+9. [Escrita, IA e MCP](#readme-ai)
 10. [Idioma e aparência](#readme-preferences)
 11. [Dados e privacidade](#readme-privacy)
 12. [Execução local e contribuições](#readme-development)
@@ -135,7 +135,7 @@ Mude de perfil em **Configurações → Backup**. Exporte um ZIP com `lingfern-Y
 
 Confira o nome e o número de registos antes de importar. Após a confirmação, o perfil importado é ativado como perfil separado. A eliminação de um perfil local exige confirmação. Os outros perfis e as cópias do repositório remoto são preservados. Se eliminar o último perfil, será criado um novo perfil local.
 
-As cópias incluem sessões, respostas, rascunhos de respostas, favoritos, histórico, feedback e preferências. **Não são encriptadas** e não incluem pacotes/áudio instalados: guarde-as em privado e reinstale os recursos separadamente.
+O ZIP do perfil **não é encriptado**. Inclui sessões, respostas e rascunhos, favoritos, histórico de consultas, feedback, preferências e documentos de escrita, incluindo a reciclagem e as versões guardadas. Guarde-o em segurança. Reinstale os pacotes e o áudio em separado. As chaves de API têm uma exportação encriptada própria.
 
 <a id="readme-sync"></a>
 
@@ -143,7 +143,7 @@ As cópias incluem sessões, respostas, rascunhos de respostas, favoritos, hist�
 
 1. Ligue o GitHub nas Configurações e escolha um perfil da conta ou copie o perfil local para ela.
 2. Crie um repositório de dados dedicado **privado** com um ficheiro README. Conceda acesso à GitHub App e selecione e verifique o repositório na configuração.
-3. A sincronização bidirecional troca resumos de aprendizagem, favoritos, histórico, preferências e eliminações suportadas. As alterações offline aguardam a reconexão.
+3. A sincronização transfere resumos de aprendizagem, favoritos, histórico, preferências e eliminações suportadas. Quando está ativa, também envia as [versões dos documentos](writing.md#github-sync) que respeitam o limite de tamanho, incluindo imagens incorporadas e ficheiros Word. As alterações offline são enviadas quando a ligação é restabelecida.
 
 O cartão mostra a sincronização em curso, concluída, pendente offline ou falhada e a última operação bem-sucedida. Use **Sincronizar agora / Tentar novamente**, pause o modo automático ou desligue o repositório na configuração. Os dados em conflito podem ser exportados quando a recuperação for oferecida. Sessões completas, respostas e áudio instalado não são transferidos: use uma cópia de segurança para os registos completos.
 
@@ -151,7 +151,9 @@ O cartão mostra a sincronização em curso, concluída, pendente offline ou fal
 
 <a id="readme-ai"></a>
 
-## Transferência para IA e MCP
+## Escrita, IA e MCP
+
+Edite, guarde e exporte documentos localmente em [Escrita](https://lingfern.com/writing). O assistente opcional oferece competências de escrita em inglês e investigação. Configure os modelos em **Configurações → API** para também pedir comentários sobre respostas abertas depois dos exercícios de leitura e escuta. [Guia de escrita e API em inglês](writing.md)
 
 - Para respostas guardadas compatíveis, escolha objetivo, material/excerto, pergunta, resposta e feedback. Pré-visualize, copie, exporte Markdown/JSON ou use a partilha do sistema quando suportada. Cole/importe o feedback recebido, reveja e guarde separadamente; respostas e pontuações originais não mudam.
 - Ligue um cliente **Streamable HTTP + OAuth** a `https://lingfern.com/mcp` e partilhe explicitamente um instantâneo com essa ligação. Expira após **24 horas**, ou antes se a ligação expirar. Gira/revogue partilhas e clientes nas Configurações. Clientes autorizados pesquisam/leem os seus instantâneos e, com permissão separada, pesquisam resumos de materiais públicos. [Configuração e ferramentas (inglês)](mcp-clients.md).
@@ -162,7 +164,7 @@ O cartão mostra a sincronização em curso, concluída, pendente offline ou fal
 
 Catorze idiomas; tema claro/escuro/sistema; navegação de texto, ícones ou mista separada para computador/telemóvel; dicionário externo predefinido; pontos de partida e interesses ajustáveis; teclado, toque e preferência por movimento reduzido.
 
-Mude as cores em **Configurações** → **Paleta**. Existem **33 paletas**: **Padrão** e 32 alternativas, incluindo **Samambaia**, todas com cores claras e escuras. O modo sistema/claro/escuro é guardado separadamente. A seleção aplica-se ao site, à introdução e às páginas instaladas sem ligação; o logótipo e a samambaia de Hoje mantêm as cores originais.
+Mude as cores em **Configurações** → **Paleta**. Existem **33 paletas**: **Padrão** e 32 alternativas, incluindo **Samambaia**, todas com cores claras e escuras. O modo sistema/claro/escuro é guardado separadamente. A seleção aplica-se ao site, à introdução e às páginas instaladas sem ligação, incluindo o logótipo e a samambaia de Hoje.
 
 Os materiais ingleses mantêm-se em inglês. As instruções A1–A2 revistas têm apoio traduzido; B1–C2 e About mantêm-se em inglês.
 
@@ -174,7 +176,7 @@ Os materiais ingleses mantêm-se em inglês. As instruções A1–A2 revistas t�
 
 Os registos ficam no armazenamento do site deste navegador. Exporte uma cópia antes de limpar os dados ou mudar de dispositivo. O GitHub é opcional e a sincronização não substitui uma cópia completa.
 
-Sem publicidade nem telemetria ativa por defeito. A IA recebe apenas contexto selecionado/partilhado, não o histórico privado. Revogar não elimina cópias já recebidas por outro serviço. Os resultados descrevem desempenho em tarefas, não um nível QECR certificado nem uma nota de exame.
+Sem publicidade nem telemetria ativa por defeito. Quando usa a IA, o fornecedor recebe o contexto do pedido. O assistente de escrita pode incluir até dez mensagens anteriores da mesma conversa. Revogar não elimina cópias já recebidas por outro serviço. Os resultados descrevem desempenho em tarefas, não um nível QECR certificado nem uma nota de exame.
 
 <a id="readme-development"></a>
 

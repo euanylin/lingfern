@@ -8,11 +8,11 @@ Add `https://lingfern.com/mcp` to the client's **Streamable HTTP** server settin
 2. Expand **Make available to a connected assistant**, choose **Load authorised clients**, select the **Recipient client**, approve the displayed content and select **Confirm upload**.
 3. In **Settings → MCP → Sharing and client permissions**, refresh the list to inspect or revoke shares and connections. A snapshot expires 24 hours after upload or when the connection expires, whichever comes first.
 
-A direct browser visit may show HTTP 401. MCP clients use the endpoint's `WWW-Authenticate` discovery challenge to start OAuth. Repository sync is configured separately.
+A direct browser visit may show HTTP 401. MCP clients use the endpoint's `WWW-Authenticate` discovery challenge to start OAuth. Configure repository sync separately. To let the Writing Assistant call another MCP server, use the [Writing extension settings](writing.md#imported-extensions).
 
 ## Client families
 
-Follow the provider's setup guide for your client, version, plan and administrator policy. See the verification section below for the Lingfern test scope.
+Follow the provider's setup guide for your client, version, plan and administrator policy. See [protocol compatibility](#protocol-compatibility) for the scope of local tests.
 
 | Client | Connection path | Official reference |
 |---|---|---|
@@ -26,7 +26,7 @@ Follow the provider's setup guide for your client, version, plan and administrat
 | Grok / Grok Bot / Team Bots | Add a custom **Remote HTTPS** MCP connector. Use per-person OAuth, including in a team bot; connecting a bot does not grant other people access to a learner's shares. | [Grok connectors](https://docs.x.ai/grok/connectors), [Team Bots](https://docs.x.ai/grok-bot/team-bots) |
 | Grok Build | Add a remote HTTP MCP server and complete the browser OAuth flow. | [Grok Build MCP](https://docs.x.ai/build/features/mcp-servers) |
 | Grok / xAI Responses API and other hosted agent SDKs | Supply the MCP URL and a current token obtained by the application's own OAuth client. Keep token acquisition, refresh and storage in that application, outside model prompts. | [xAI remote MCP](https://docs.x.ai/developers/tools/remote-mcp) |
-| Other MCP agents, including editor extensions and bots | Use the same endpoint if the client supports remote Streamable HTTP plus OAuth discovery/DCR or CIMD. A stdio-only or deprecated two-endpoint SSE client needs a supported client/transport upgrade. | [MCP authorization](https://modelcontextprotocol.io/specification/2025-11-25/basic/authorization) |
+| Other MCP agents, including editor extensions and bots | Use the same endpoint if the client supports remote Streamable HTTP plus OAuth discovery/DCR or CIMD. A stdio-only or deprecated two-endpoint SSE client needs a supported client/transport upgrade. | [MCP authorization](https://modelcontextprotocol.io/specification/latest/basic/authorization) |
 
 No tunnel, sign-in proxy, shared API key or GitHub token is needed. Never put website cookies, upstream GitHub credentials or a bearer token in a prompt, repository, screenshot or command argument. A hosted agent may require its own model/API subscription; Lingfern's local checks do not make paid provider calls.
 
@@ -45,10 +45,10 @@ Discovery suggests `mcp:read contexts:read`. If a client omits the scope, consen
 
 The endpoint returns structured JSON and matching JSON text. `list_shared_contexts` and `read_shared_context` use the same share boundary. `search_materials` uses the separate material scope. `get_practice_template` currently returns `NO_REVIEWED_TEMPLATE` for an authorized request.
 
-## Protocol compatibility and verification boundary
+## Protocol compatibility
 
-The existing SDK serves stateless legacy initialization and modern per-request discovery. The local regression matrix covers 2024-11-05, 2025-03-26, 2025-06-18 and 2025-11-25 initialization, and 2026-07-28 `server/discover`. GET/DELETE session operations return 405 by design; clients should use POST exchanges, not require a persistent session or deprecated SSE endpoint.
+Use POST for Streamable HTTP exchanges. Lingfern supports stateless initialization and per-request discovery. Session GET and DELETE return 405. Clients that require persistent sessions or the separate SSE endpoint cannot connect directly.
 
-OAuth discovery, PKCE, registered HTTPS/loopback/native callbacks, missing-scope consent, refresh and revocation are checked using isolated local Worker/KV/D1 and synthetic identities. CIMD uses the existing Provider's strictly-public fetch guard; local/private client-document URLs are rejected. It is not an arbitrary URL proxy. Browser-origin checks remain in force, including rejection of opaque `null` origins. Native clients can omit Origin and still must provide their verified bearer token.
+The Worker verifies registered HTTPS, loopback and native callbacks. OAuth discovery, PKCE, scope consent, refresh and revocation can be exercised with synthetic identities using `npm run test:mcp`. Client metadata URLs must resolve to public endpoints. Browser requests require a permitted Origin. Native clients can omit Origin and must provide a valid bearer token.
 
-The client table links setup instructions. The [release runbook](release-runbook.md#acceptance-boundaries) records the specific provider and release checks completed for Lingfern.
+Verify a client’s consent, share discovery and revocation flows with a synthetic profile. [Release acceptance](release-runbook.md#acceptance-boundaries)

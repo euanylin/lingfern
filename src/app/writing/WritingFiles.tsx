@@ -1,0 +1,102 @@
+import { SettingsPicker } from '../SettingsPicker';
+import { useEffect, useRef, useState } from 'react';
+import { exportWriting, restoreWriting } from '../../data/writing';
+import type { WritingRevision } from '../../shared/writing';
+import { downloadTextFile } from '../downloadTextFile';
+import type { WritingCopy } from './copy';
+import type { Format } from './formats';
+import { fileStem, importAccept, importBatch } from './files';
+import { WritingIcon } from './WritingIcon';
+
+export function WritingFiles({ archive, close, busy, setBusy, profileId, t, folder, document, documents, currentContent, onNew, onChoose, onImported, onBackup }: {
+  archive: boolean; profileId: string; t: WritingCopy; folder: string; document?: WritingRevision; documents: WritingRevision[];
+  close: () => void; busy: boolean; setBusy: (busy: boolean) => void;
+  currentContent: (row: WritingRevision) => WritingRevision;
+  onNew: () => Promise<unknown>; onChoose: (id: string) => Promise<void>; onImported: (rows: WritingRevision[]) => void; onBackup: () => Promise<void>;
+}) {
+  const root = useRef<HTMLElement>(null);
+  const back = useRef<HTMLButtonElement>(null);
+  const [view, setView] = useState<'file' | 'save'>('file');
+  const [format, setFormat] = useState<Format | 'pdf' | 'doc'>('md');
+  const formatOptions: { value: Format | 'pdf' | 'doc'; label: string }[] = [
+    { value: 'md', label: t.formatMd }, { value: 'txt', label: t.formatTxt }, { value: 'html', label: t.formatHtml },
+    { value: 'json', label: t.formatJson }, { value: 'rtf', label: t.formatRtf }, { value: 'docx', label: t.formatDocx },
+    { value: 'doc', label: 'Word 97–2003 (.doc)' },
+    { value: 'odt', label: t.formatOdt }, { value: 'pdf', label: t.formatPdf },
+  ];
+  const [error, setError] = useState('');
+  const [done, setDone] = useState('');
+
+  useEffect(() => {
+    if (view === 'file') {
+      if (window.document.activeElement?.matches(':focus-visible')) root.current?.querySelector<HTMLElement>('button:enabled, input:enabled')?.focus();
+      return;
+    }
+    back.current?.focus();
+  }, [view]);
+
+  const switchView = (next: typeof view) => { setError(''); setDone(''); setView(next); };
+  async function run(action: () => Promise<unknown> | void, dismiss = false) {
+    if (busy) return;
+    setBusy(true); setError(''); setDone('');
+    try { await action(); if (dismiss) close(); }
+    catch (failure) { setError(failure instanceof Error && failure.name === 'WordEditUnsupported' ? t.wordEditUnsupported : t.error); }
+    finally { setBusy(false); }
+  }
+
+  const title = archive ? t.fileEdit : view === 'save' ? t.fileSaveAs : t.file;
+  const name = document && fileStem(document.title);
+  const suffix = format === 'pdf' ? '' : '.' + format;
+  return <section ref={root} id={archive ? 'writing-archive-menu' : 'writing-file-menu'}
+    className={archive ? 'writing-dropdown writing-archive-menu' : 'writing-dropdown writing-file-menu'} aria-label={title} aria-busy={busy}>
+    {view === 'save' && <div className="writing-save-heading">
+      <button type="button" ref={back} className="button writing-icon-button writing-file-back" aria-label={t.back}
+        disabled={busy} onClick={() => switchView('file')}><WritingIcon name="back"/></button>
+      <div>{title}{name && <small dir="ltr" title={name + suffix}><bdi>{name}</bdi>{suffix}</small>}</div>
+    </div>}
+    <div className={'writing-file-body' + (view === 'save' ? ' writing-file-format' : '')}>
+      {!archive && view === 'file' && <>
+        <button className="writing-file-row" type="button" disabled={busy} onClick={() => void run(onNew, true)}><WritingIcon name="plus"/>{t.newDocument}</button>
+        <label className="writing-file-row writing-file"><WritingIcon name="folder"/>{t.fileOpen}<input type="file" aria-label={t.fileOpen} disabled={busy} multiple accept={importAccept} onChange={event => {
+          const files = [...(event.currentTarget.files ?? [])]; event.currentTarget.value = '';
+          if (!files.length) return;
+          void run(async () => {
+            const { imported } = await importBatch(profileId, files, folder, t.untitled);
+            onImported(imported);
+            await onChoose(imported.at(-1)!.id);
+          }, true);
+        }}/></label>
+        <button className="writing-file-row" type="button" disabled={!document || busy} onClick={() => { setFormat(document?.docx ? 'docx' : 'md'); switchView('save'); }}><WritingIcon name="download"/><span>{t.fileSaveAs}{document && <small aria-hidden="true" dir="auto">{document.title}</small>}</span><WritingIcon name="chevron"/></button>
+      </>}
+      {view === 'save' && document && <>
+        <SettingsPicker variant="field" floating label={t.fileSaveAs} value={format} options={formatOptions}
+          disabled={busy} onChange={value => setFormat(value as typeof format)}/>
+        {format === 'doc' && <p className="writing-file-status">{t.wordLegacyNote}</p>}
+        <button className="primary" type="button" disabled={busy} onClick={() => void run(async () => {
+          const { printDocument, exportLegacyWord, exportDocument } = await import('./formats');
+          return format === 'pdf' ? printDocument(document) : format === 'doc' ? exportLegacyWord(document) : exportDocument(document, format);
+        }, true)}>{format === 'pdf' ? t.print : t.save}</button>
+      </>}
+      {archive && <>
+        <button className="writing-file-row" type="button" disabled={busy || !documents.some(item => !item.deleted)} onClick={() => void run(async () => (await import('./formats')).exportDocuments(documents.map(currentContent)))}><WritingIcon name="archive"/>{t.batch}</button>
+        <button className="writing-file-row" type="button" disabled={busy} onClick={() => void run(async () => {
+          await onBackup();
+          const backup = JSON.stringify(await exportWriting(profileId));
+          if (new Blob([backup]).size > 64_000_000) throw new Error('WRITING_SIZE');
+          downloadTextFile('lingfern-writing.json', backup, 'application/json');
+          setDone(t.saved);
+        })}><WritingIcon name="download"/>{t.backup}</button>
+        <label className="writing-file-row writing-file"><WritingIcon name="restore"/>{t.restoreBackup}<input type="file" disabled={busy} accept=".json" onChange={event => {
+          const file = event.currentTarget.files?.[0]; event.currentTarget.value = '';
+          if (file) void run(async () => {
+            if (file.size > 64_000_000) throw new Error('WRITING_SIZE');
+            onImported(await restoreWriting(profileId, JSON.parse(await file.text())));
+            setDone(t.restored);
+          });
+        }}/></label>
+        {done && <p role="status" className="writing-file-status">{done}</p>}
+      </>}
+      {error && <p className="error" role="alert">{error}</p>}
+    </div>
+  </section>;
+}

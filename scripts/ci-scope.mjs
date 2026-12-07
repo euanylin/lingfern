@@ -5,7 +5,7 @@ import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 const browser = names => names.split(' ').map(name => `tests/browser/${name}.spec.ts`);
-const controls = browser('desktop-layout nav-display picker modal-surfaces learning-layout reference');
+const controls = browser('desktop-layout nav-display picker modal-surfaces learning-layout reference button-feedback arabic-layout refresh-paint theme-palettes');
 const targets = {
   'style.css': controls,
   'MaterialWorkspace.css': browser('learning-layout reader-ui material-workspace question-sheet-keyboard'),
@@ -13,8 +13,8 @@ const targets = {
   'About.tsx': browser('about'), 'aboutCopy.ts': browser('about'), 'GutenbergLicence.tsx': browser('about reference'),
   'Fern.tsx': browser('fern'), 'NavIcon.tsx': browser('nav-display'),
   'PlaybackIcon.tsx': browser('listening'),
-  'SettingsPicker.tsx': browser('picker theme-metadata practice-options'),
-  'touchFeedback.ts': browser('touch-feedback nav-display'),
+  'SettingsPicker.tsx': browser('picker theme-metadata practice-options theme-palettes settings-picker-toggle'),
+  'touchFeedback.ts': browser('touch-feedback nav-display button-feedback'),
   'cardInteraction.ts': browser('touch-feedback task-detail-motion'),
   'scrollbarVisibility.ts': browser('scrollbars'),
   'modal.ts': browser('modal-surfaces question-sheet-keyboard'),
@@ -23,7 +23,7 @@ const targets = {
 };
 export const uiTargets = Object.fromEntries(Object.entries(targets).map(([name, tests]) => ['src/app/' + name, tests]));
 uiTargets['public/ui-tokens.css'] = controls;
-const unitTargets = ['tests/locales.test.ts', 'tests/localeLoading.test.ts', 'tests/fern.test.ts', 'tests/settingsPickerPosition.test.ts'];
+const unitTargets = ['tests/locales.test.ts', 'tests/localeLoading.test.ts', 'tests/fern.test.ts', 'tests/settingsPickerPosition.test.ts', 'tests/palettes.test.ts', 'tests/initial-interface.test.ts'];
 // Public assets and licence sources are build inputs, including their Markdown files.
 const document = name => name.endsWith('.md') && name !== 'BRAND.md'
   && (!name.includes('/') || name.startsWith('docs/') || name.startsWith('scripts/') || name === 'src/locales/README.md');

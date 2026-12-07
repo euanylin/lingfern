@@ -1,5 +1,5 @@
 {
-  "version": "143a51958b667673",
+  "version": "52954441d122fd74",
   "groups": [
     {
       "id": "dictionary",
@@ -310,8 +310,8 @@
     },
     {
       "id": "ipa",
-      "version": "e80442fbb47daa9c",
-      "bytes": 3997458,
+      "version": "9dcee44f0e5aeb60",
+      "bytes": 3996777,
       "files": [
         {
           "path": "/ipa/audio/about.mp3",
@@ -1285,8 +1285,8 @@
         },
         {
           "path": "/ipa/README.md",
-          "bytes": 2809,
-          "sha256": "475a40f725cea35ff8cc38695c155d103957b87b6c8952e2f44c569f4f5d0e48"
+          "bytes": 2128,
+          "sha256": "2d2ff2d9c24d18554c6fbf7cc5460dc89d0122b9d08bfa808b10766e09beeac8"
         },
         {
           "path": "/ipa/SOURCES.json",
@@ -1297,8 +1297,8 @@
     },
     {
       "id": "grammar",
-      "version": "5ecb8c7e2f612912",
-      "bytes": 3049810,
+      "version": "8374359e8f546e1c",
+      "bytes": 3049147,
       "files": [
         {
           "path": "/grammar/entries.json",
@@ -1362,8 +1362,8 @@
         },
         {
           "path": "/grammar/README.md",
-          "bytes": 4107,
-          "sha256": "e7350dba59591dfe6c9807a995aed9c65ead0877daa42f33390c6fc710475e49"
+          "bytes": 3444,
+          "sha256": "0f695270a227b157e7d34d61679baa3041d41cb01cf759b9c21167730f5f9ef4"
         }
       ]
     },

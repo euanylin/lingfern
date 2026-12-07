@@ -1,5 +1,5 @@
 /* Palette tokens extend the existing surfaces, geometry and semantic status colors. */
-:root{--brand-accent:light-dark(#536F5B,#A8BBA3);--primary-active:#97AB92}
+:root{--brand-accent:var(--accent);--primary-active:#97AB92}
 :root:not([data-palette=original]),.palette-swatches:not([data-palette=original]){
 --palette-h:0;--palette-s:0%;
 --accent-h:var(--palette-h);--accent-s:var(--palette-s);

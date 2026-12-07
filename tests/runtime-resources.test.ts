@@ -67,6 +67,28 @@ describe('runtime resource catalogue trust boundary', () => {
     expect((await refresh).offline.version).toBe('r2'); expect(await mutation).toBe('r2');
     expect(notify).toHaveBeenCalledWith(expect.objectContaining({ type: 'lingfern-resources-installed' }));
   });
+  it('shares revalidation while requiring a recoverable catalogue for online resource controls', async () => {
+    let online = true, persisted = false;
+    const cached = JSON.stringify(fixture());
+    vi.stubGlobal('navigator', { get onLine() { return online; } });
+    vi.stubGlobal('caches', {
+      has: async () => persisted,
+      open: async () => ({ match: async () => new Response(cached) }),
+    });
+    const fetcher = vi.fn(async () => new Response('', { status: 503 }));
+    vi.stubGlobal('fetch', fetcher);
+    const module = await vi.importActual<typeof import('../src/data/runtimeResources')>('../src/data/runtimeResources');
+    module.applyRuntimeCatalogue(fixture());
+    const ordinary = module.loadRuntimeResources(true);
+    await expect(module.loadRuntimeResources('verify')).rejects.toThrow('RESOURCE_CATALOGUE_HTTP');
+    await expect(ordinary).resolves.toBe(module.runtimeResources);
+    expect(fetcher).toHaveBeenCalledTimes(1);
+    persisted = true;
+    await expect(module.loadRuntimeResources('verify')).resolves.toBe(module.runtimeResources);
+    persisted = false;
+    online = false;
+    await expect(module.loadRuntimeResources('verify')).resolves.toBe(module.runtimeResources);
+  });
   it('bounds stalled requests, retries after a cold timeout and keeps a loaded catalogue without storage', async () => {
     const signal = new AbortController();
     const timeout = vi.spyOn(AbortSignal, 'timeout').mockReturnValue(signal.signal);

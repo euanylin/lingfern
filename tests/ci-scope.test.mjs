@@ -18,10 +18,14 @@ test('same-repository pull requests may be scoped; forks, manual runs and reruns
 
 test('documents need no application checks; UI selects real callers and regression tests', async () => {
   assert.deepEqual(await classifyChanges(changed('README.md', 'AGENTS.md', 'docs/development.md')), { kind: 'docs', browser: [], units: [] });
-  const plan = await classifyChanges(changed('src/app/modal.ts', 'AGENT_WORKFLOW.md'));
+  const plan = await classifyChanges(changed('src/app/modal.ts', 'docs/development.md'));
   assert.equal(plan.kind, 'ui');
   assert(plan.browser.includes('tests/browser/modal-surfaces.spec.ts') && plan.browser.includes('tests/browser/desktop-layout.spec.ts'));
   for (const name of [...plan.browser, ...plan.units, ...Object.values(uiTargets).flat()]) await access(name);
+  const picker = await classifyChanges(changed('src/app/SettingsPicker.tsx'));
+  assert(picker.browser.includes('tests/browser/theme-palettes.spec.ts') && picker.units.includes('tests/palettes.test.ts'));
+  const shared = await classifyChanges(changed('public/ui-tokens.css'));
+  assert(shared.browser.includes('tests/browser/button-feedback.spec.ts') && shared.browser.includes('tests/browser/arabic-layout.spec.ts'));
   const translated = await classifyChanges(changed('src/locales/ar/messages.json', 'tests/locales.test.ts'));
   assert.equal(translated.kind, 'ui'); assert(translated.browser.includes('tests/browser/locales.spec.ts'));
 });

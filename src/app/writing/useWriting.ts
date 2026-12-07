@@ -1,0 +1,178 @@
+import { useEffect, useRef, useState } from 'react';
+import { liveQuery } from 'dexie';
+import { readWritingDocuments, readWritingView, readWritingDocument, purgeWriting, saveWriting, type WritingView } from '../../data/writing';
+import { queueWriting } from '../../data/writingSync';
+import type { WritingContent, WritingRevision } from '../../shared/writing';
+
+export function contentOf({ title, folder, markdown, deleted, docx, originalDocx }: WritingContent) {
+  return { title, folder, markdown, deleted, docx, originalDocx };
+}
+
+type Draft = { content: WritingContent; expected: string; status: 'saving' | 'error' | 'conflict'; checkpoint?: boolean };
+
+export function useWriting(profileId: string) {
+  const [documents, setDocuments] = useState<WritingRevision[]>();
+  const [view, setView] = useState<WritingView | null>();
+  const snapshot = documents && view !== undefined ? { documents, view: view ?? undefined } : undefined;
+  const [loadError, setLoadError] = useState(false);
+  const [reload, setReload] = useState(0);
+  const [edits, setEdits] = useState<Record<string, Draft>>({});
+  const pending = useRef(new Map<string, Draft>());
+  const running = useRef(new Map<string, Promise<void>>());
+  const lastVersion = useRef(new Map<string, number>());
+  // Keep saved content and revision paired until the next render.
+  const committed = useRef(new Map<string, WritingRevision>());
+  const timers = useRef(new Map<string, ReturnType<typeof setTimeout>>());
+  const settle = 400;
+
+  useEffect(() => {
+    for (const row of documents ?? []) {
+      if (committed.current.get(row.id)?.revision === row.revision) committed.current.delete(row.id);
+    }
+  }, [documents]);
+
+  useEffect(() => {
+    // Panel changes must not reload document bodies.
+    const error = () => setLoadError(true);
+    const rows = liveQuery(() => readWritingDocuments(profileId)).subscribe({ next: setDocuments, error });
+    const prefs = liveQuery(() => readWritingView(profileId)).subscribe({ next: value => setView(value ?? null), error });
+    return () => { rows.unsubscribe(); prefs.unsubscribe(); };
+  }, [profileId, reload]);
+
+  useEffect(() => {
+    const prevent = (event: BeforeUnloadEvent) => {
+      if (!pending.current.size) return;
+      event.preventDefault();
+      event.returnValue = true;
+    };
+    const leaving = () => { if (document.visibilityState === 'hidden' && pending.current.size) void flushAll(); };
+    window.addEventListener('beforeunload', prevent);
+    document.addEventListener('visibilitychange', leaving);
+    return () => { window.removeEventListener('beforeunload', prevent); document.removeEventListener('visibilitychange', leaving); };
+  }, []);
+
+  function flush(id: string) {
+    clearTimeout(timers.current.get(id));
+    timers.current.delete(id);
+    const previous = running.current.get(id);
+    if (previous) return previous;
+    const operation = (async () => {
+      while (pending.current.has(id)) {
+        const draft = pending.current.get(id)!;
+        const now = Date.now();
+        const version = draft.checkpoint || now - (lastVersion.current.get(id) ?? 0) >= 30_000;
+        try {
+          const saved = await saveWriting(profileId, id, draft.expected, draft.content, version);
+          committed.current.set(id, saved);
+          // Offline saves succeed independently of sync.
+          void queueWriting(profileId, saved).catch(() => {});
+          if (version) lastVersion.current.set(id, now);
+          const next = pending.current.get(id);
+          if (next && next !== draft) {
+            next.expected = saved.revision;
+            continue;
+          }
+          pending.current.delete(id);
+          setDocuments(prior => prior?.map(row => row.id === id ? saved : row));
+          setEdits(prior => { const { [id]: done, ...rest } = prior; void done; return rest; });
+        } catch (error) {
+          const latest = pending.current.get(id) ?? draft;
+          latest.status = error instanceof Error && error.message === 'WRITING_CONFLICT' ? 'conflict' : 'error';
+          setEdits(prior => ({ ...prior, [id]: { ...latest } }));
+          return;
+        }
+      }
+    })().finally(() => {
+      running.current.delete(id);
+      if (pending.current.get(id)?.status === 'saving') schedule(id);
+    });
+    running.current.set(id, operation);
+    return operation;
+  }
+
+  function schedule(id: string) {
+    clearTimeout(timers.current.get(id));
+    timers.current.set(id, setTimeout(() => { void flush(id); }, settle));
+  }
+
+  function change(row: WritingRevision, patch: Partial<WritingContent>, checkpoint = false) {
+    const prior = pending.current.get(row.id);
+    const base = committed.current.get(row.id) ?? row;
+    const draft = {
+      content: { ...contentOf(prior?.content ?? base), ...patch },
+      expected: prior?.expected ?? base.revision,
+      status: checkpoint && prior?.status === 'error' ? 'saving' : prior?.status ?? 'saving',
+      checkpoint: checkpoint || prior?.checkpoint,
+    } satisfies Draft;
+    pending.current.set(row.id, draft);
+    setEdits(edits => ({ ...edits, [row.id]: draft }));
+    if (draft.status !== 'saving') return Promise.resolve();
+    if (checkpoint) return flush(row.id);
+    schedule(row.id);
+    return Promise.resolve();
+  }
+
+  async function commit(row: WritingRevision, patch: Partial<WritingContent>) {
+    await change(row, patch, true);
+    return !pending.current.has(row.id);
+  }
+
+  function remember(rows: WritingRevision[]) {
+    const ids = new Set(rows.map(row => row.id));
+    for (const row of rows) {
+      committed.current.set(row.id, row);
+      void queueWriting(profileId, row).catch(() => {});
+    }
+    setDocuments(prior => prior && [...prior.filter(row => !ids.has(row.id)), ...rows]);
+  }
+
+  function currentContent(row: WritingRevision) {
+    return { ...row, ...pending.current.get(row.id)?.content };
+  }
+
+  async function latest(row: WritingRevision) {
+    const saved = await readWritingDocument(profileId, row.id);
+    if (!saved) throw new Error('WRITING_CONFLICT');
+    return currentContent(saved);
+  }
+
+  function flushDraft(id: string) {
+    if (pending.current.get(id)?.status === 'saving') return flush(id);
+  }
+
+  function flushAll() {
+    return Promise.all([...pending.current.keys()].map(id => flush(id)));
+  }
+
+  async function settleForBackup() {
+    await flushAll();
+    if (pending.current.size) throw new Error('WRITING_SAVE');
+  }
+
+  async function recover(row: WritingRevision) {
+    const draft = pending.current.get(row.id);
+    if (!draft) return;
+    const copy = await saveWriting(profileId, crypto.randomUUID(), undefined, { ...draft.content, deleted: false });
+    if (pending.current.get(row.id) === draft) {
+      pending.current.delete(row.id);
+      setEdits(prior => { const { [row.id]: recovered, ...rest } = prior; void recovered; return rest; });
+    }
+    return copy;
+  }
+
+  function retry(id: string) {
+    const current = pending.current.get(id);
+    if (current?.status === 'error') {
+      current.status = 'saving';
+      setEdits(prior => ({ ...prior, [id]: { ...current } }));
+      return flush(id);
+    }
+  }
+
+  async function purge(ids: string[]) {
+    if (ids.some(id => pending.current.has(id))) throw new Error('WRITING_BUSY');
+    return purgeWriting(profileId, ids);
+  }
+
+  return { snapshot, loadError, retryLoad: () => { setLoadError(false); setReload(value => value + 1); }, edits, change, commit, remember, currentContent, latest, retry, recover, purge, flushDraft, flushAll, settleForBackup, hasPending: (id: string) => pending.current.has(id) };
+}

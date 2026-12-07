@@ -37,7 +37,7 @@ it('retains valid history after failed writes and rejects corrupt storage withou
   await settings.put({ key: 'profile:p:lookupHistory', value: '{broken' });
   await expect(recordLookup('p', 'dictionary', 'apple')).rejects.toThrow();
   expect((await settings.get('profile:p:lookupHistory'))?.value).toBe('{broken');
-  expect(db.verno).toBe(10);
+  expect(db.verno).toBe(13);
 });
 
 it('backfills legacy history even after the previous bootstrap, without re-creating removed entries', async () => {

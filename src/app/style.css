@@ -14,7 +14,7 @@
 /* Status lines, counters and navigation chrome report state rather than content. */
 :where(.offline-package-heading,.offline-selection-actions,.offline-source-group-heading,.offline-download-progress,.offline-install>.muted,.offline-category,.setting-description,.github-identity>.muted,.github-status,.github-status-line,.github-profile-row,.sync-summary,.mcp-settings>.muted,.profile-backup>.muted,.library-page-heading,.library-references,.community-import-header,.installed-resource-heading,.installed-resource-meta,.reference-search,.task-search,.tree-field,.online-lookup .muted,.repository-steps,.repository-binding h4,.resource-pack-tools,.lookup-history-kind,.welcome-caption,.first-run-top,.first-run .muted,.practice-status,.update-message){-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
 /* Works, prompts, headwords, citations and errors stay selectable, including inside a disclosure. */
-:where(.source h2,.task-row h2,.task-detail :is(h2,h3),.task-detail-credits dd,.saved-word h2,.selection-dictionary-heading h2,.dictionary-results :is(h3,p:not(.eyebrow)),.reading-workspace :is(h1,h3),.question-panel h2,.question-sheet-preview,.workspace-review :is(h3,p),.grammar-detail,.grammar-results summary :is(strong,small),.sharing-endpoint,.backup-file-name,.backup-preview :is(strong,p),.ai-preview :is(h3,h4,p),.gutenberg-licence :is(p,li),.ipa-symbol,.ipa-word,.ipa-pair,.ipa-reference-symbol,.sequence-order > li > span,.matching-answers .setting > span,.error){-webkit-touch-callout:default;-webkit-user-select:text;user-select:text}
+:where(.source h2,.task-row h2,.task-detail :is(h2,h3),.task-detail-credits dd,.saved-word h2,.selection-dictionary-heading h2,.dictionary-results :is(h3,p:not(.eyebrow)),.reading-workspace :is(h1,h3),.question-panel h2,.workspace-review :is(h3,p),.grammar-detail,.grammar-results summary :is(strong,small),.sharing-endpoint,.backup-file-name,.backup-preview :is(strong,p),.ai-preview :is(h3,h4,p),.gutenberg-licence :is(p,li),.ipa-symbol,.ipa-word,.ipa-pair,.ipa-reference-symbol,.sequence-order > li > span,.matching-answers .setting > span,.error){-webkit-touch-callout:default;-webkit-user-select:text;user-select:text}
 .about-links a>span:not(.about-link-label,.about-link-arrow){-webkit-touch-callout:default;-webkit-user-select:text;user-select:text}
 .welcome-card[data-current=true] .welcome-content{-webkit-touch-callout:default;-webkit-user-select:text;user-select:text}
 .welcome-card[data-current=true] .welcome-content :where(button,.button,summary,nav a,.setting,.option,.library-reference-tile,.dictionary-bookmarks){-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
@@ -50,7 +50,7 @@ header>a:active{transform:scale(.98)}
 #root:has(>header){padding-top:var(--site-header-height,72px)}
 html{scroll-padding-top:calc(var(--site-header-height,72px) + 16px)}
 #root>header::before{content:"";position:absolute;inset:0 auto 0 50%;width:100vw;transform:translateX(-50%);z-index:-1;pointer-events:none;background:var(--bg);border-bottom:1px solid var(--line)}
-@supports ((-webkit-backdrop-filter:blur(1px)) or (backdrop-filter:blur(1px))){#root>header::before{background:color-mix(in srgb,var(--bg) 78%,transparent);-webkit-backdrop-filter:blur(16px) saturate(120%);backdrop-filter:blur(16px) saturate(120%)}}
+@supports ((-webkit-backdrop-filter:blur(1px)) or (backdrop-filter:blur(1px))){:is(#root>header,.welcome-site-header)::before{background:color-mix(in srgb,var(--bg) 78%,transparent);-webkit-backdrop-filter:blur(16px) saturate(120%);backdrop-filter:blur(16px) saturate(120%)}}
 .passage{white-space:pre-line}
 .evidence-source{font-size:.875rem;color:var(--muted);margin:12px 0 4px}
 .library-page{max-width:760px;margin:auto}.dictionary{max-width:760px}.dictionary h2{margin:16px 0}.dictionary-search label{display:block;margin-bottom:8px}.dictionary-search-field{position:relative}.dictionary-search textarea{display:block;width:100%;min-width:0;min-height:48px;padding:9px 12px;color:var(--ink)}.dictionary-results{margin-top:24px}.dictionary-results h3{font-size:1.5rem;margin-bottom:10px}.dictionary-results article{padding:12px 0;border-bottom:1px solid var(--line)}.dictionary-results article p{margin:6px 0}
@@ -66,7 +66,7 @@ html{scroll-padding-top:calc(var(--site-header-height,72px) + 16px)}
 
 @media(prefers-reduced-motion:reduce){.dictionary-suggestions,.dictionary-suggestions li{transition:none}}
 .dictionary-heading,.saved-word-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
-.dictionary-heading{margin-bottom:24px}.dictionary-heading h1{margin:0}
+.dictionary-heading{margin-bottom:24px}.dictionary-heading h1{display:flex;align-items:center;min-height:44px;margin:0}
 .dictionary-bookmarks{display:inline-flex;align-items:center;justify-content:center;min-width:44px;min-height:44px;max-width:100%;font-size:.875rem;overflow-wrap:anywhere}
 :is(.dictionary-bookmarks,.ipa-official-link,.about-credits a):is([data-touch-active],:hover:where(:root:not([data-touch-input]) *)){background:transparent;color:var(--ink);text-decoration-line:underline}
 .dictionary-bookmarks:is([data-touch-active],:hover:where(:root:not([data-touch-input]) *)){text-decoration-thickness:2px}
@@ -132,6 +132,14 @@ nav a{min-width:44px;text-align:center}@media(max-width:374px){header:not(.sessi
 .grammar-detail{padding:4px 4px 20px;max-width:70ch}.grammar-detail p{margin:10px 0 16px}.grammar-detail strong{color:var(--accent)}.grammar-detail ul{margin:6px 0 18px;padding-inline-start:1.5em}.grammar-detail li{margin:6px 0;overflow-wrap:anywhere}.grammar-results details[open]{background:var(--raised)}
 #root{min-height:100vh;min-height:100dvh;display:flex;flex-direction:column}#root>main{flex-grow:1}
 #root>main,#root>footer{width:100%}@media(max-width:1439px){#root>main,#root>footer{width:calc(100% - 96px)}}@media(max-width:1199px){#root>main,#root>footer{width:calc(100% - 64px)}}@media(max-width:767px){#root>main,#root>footer{width:calc(100% - 40px)}}@media(max-width:374px){#root>main,#root>footer{width:calc(100% - 32px)}}
+/* Reserve the Writing viewport while its route loads. */
+html:has(main.writing-workspace) { overflow-y: auto; }
+.writing-intro { margin: auto; padding: 24px; max-width: 52ch; text-align: center; text-wrap: balance; }
+.writing-intro p { color: var(--muted); }
+#root > main.writing-workspace {
+  display: flex; flex: none; flex-direction: column; width: 100%; max-width: none; min-height: 0;
+  height: 100dvh; margin: 0; padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
 .profile-backup{border-top:1px solid var(--line);padding:20px 0 0;margin:24px 0 0}.profile-backup h3{margin:0 0 8px}.profile-backup>.muted{margin:12px 0 0}.backup-actions{display:flex;align-items:center;flex-wrap:wrap;gap:8px 22px}.backup-actions>button:not(.offline-remove),.backup-file-button{min-height:44px;margin:0;padding:8px 2px;border:0;background:transparent;color:var(--accent);text-decoration:underline;text-underline-offset:5px}.backup-actions>button:not(.offline-remove):not(:disabled):hover,.backup-file-label:not(:has(input:disabled)):hover .backup-file-button{background:transparent;text-decoration-thickness:2px}.profile-backup .backup-file-label{display:inline-flex;align-items:center;flex-wrap:wrap;gap:10px;cursor:pointer}.backup-file-label:has(input:disabled){opacity:.65;cursor:default}.backup-file-name{min-width:0;overflow-wrap:anywhere;color:var(--muted);font-size:.875rem}.backup-preview{overflow-wrap:anywhere;padding:16px;border:1px solid var(--line);border-radius:var(--corner-radius);background:var(--raised)}.backup-preview p{margin:8px 0}
 .saved-word{padding:10px 18px}.saved-word+.saved-word{border-top:1px solid var(--line)}.saved-word h2{margin:0}.saved-word .sense-definition p{margin:6px 0 10px;color:var(--muted);font-size:.9rem;line-height:1.55}
 @media(max-width:767px){.saved-word-heading h2{font-size:1.0625rem}}
@@ -212,7 +220,7 @@ footer{border-top:0}
   header.session-header{width:100%;max-width:none;min-height:64px;padding:6px 20px;gap:0;position:sticky}
   header.session-header>span:not(.symbol){display:none}
   header.session-header>.symbol{position:absolute;left:50%;top:12px;transform:translateX(-50%);opacity:.76}
-  .mobile-nav{position:fixed;isolation:isolate;contain:paint;inset:auto 0 0;z-index:25;display:grid;flex:none;grid-template-columns:repeat(3,minmax(0,1fr));gap:0;min-height:64px;padding:4px max(6px,env(safe-area-inset-right)) calc(4px + env(safe-area-inset-bottom)) max(6px,env(safe-area-inset-left));border-top:1px solid var(--line);background:transparent;transform:translateZ(0);will-change:transform}
+  .mobile-nav{position:fixed;isolation:isolate;contain:paint;inset:auto 0 0;z-index:25;display:grid;flex:none;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;min-height:64px;padding:4px max(6px,env(safe-area-inset-right)) calc(4px + env(safe-area-inset-bottom)) max(6px,env(safe-area-inset-left));border-top:1px solid var(--line);background:transparent;transform:translateZ(0);will-change:transform}
   /* Isolate backdrop sampling from composited control feedback. */
   .mobile-nav::before{content:"";position:absolute;inset:0;z-index:0;pointer-events:none;background:var(--bg)}
   .mobile-nav a{z-index:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:4px 2px;color:var(--muted);font-size:.625rem;line-height:1.2}
@@ -337,7 +345,7 @@ button,.button{color:var(--secondary-ink);border-radius:var(--corner-radius);box
 @media(hover:hover) and (pointer:fine){.library-reference-tile:hover::before,.library-reference-tile:hover+.library-reference-tile::before{opacity:0}}
 
 
-.settings-preferences.settings-group{padding-bottom:4px}.settings-service-groups>section>:last-child{margin-bottom:0}.settings-page a.settings-about-link{justify-content:space-between;gap:16px;text-decoration:none}.settings-page a.settings-about-link>span:last-child{color:var(--muted)}
+.settings-preferences.settings-group{padding-bottom:4px}.settings-service-groups>section>:last-child{margin-bottom:0}.settings-page a.settings-about-link{justify-content:space-between;gap:16px;text-decoration:none}.settings-page :is(a.settings-about-link,a.settings-api-link)>span:last-child{color:var(--muted)}
 
 .today-grid{gap:16px}.today-grid .practice-card{padding:16px 20px}.today-grid .practice-card-heading{min-height:32px;margin:0;gap:8px}.today-grid .practice-card-heading h2{font-size:20px;font-weight:600}.practice-card-actions{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-top:12px}.practice-card-actions .practice-card-topics{display:contents}.practice-card-actions .practice-card-topics>.setting{margin:0;max-width:100%}.today-grid .practice-card-action{width:auto;min-width:min(112px,100%);min-height:44px;max-width:100%;margin:0;margin-inline-start:auto;padding:4px 20px;border-block:2px solid transparent;background-clip:padding-box;font-size:.9375rem;font-weight:600;line-height:1.4;overflow-wrap:anywhere}.practice-card-actions .topic-picker .setting-trigger{max-width:100%;min-height:44px;height:auto;padding:0 12px;border-block:4px solid transparent;background-clip:padding-box;border-radius:var(--corner-radius);font-size:14px}.practice-card-actions .topic-picker .setting-chevron{margin-inline-start:6px;color:var(--muted)}.practice-card-progress{margin:10px 0 0}.practice-card-restart{margin-block:-6px}
 @media(max-width:480px){.practice-card[data-skill=combined] .practice-card-action{flex-basis:100%;width:100%;margin-inline-start:0}}
@@ -354,11 +362,12 @@ button:not([role=option]):focus-visible,a.button:focus-visible,a.settings-card:f
 @media(hover:hover) and (pointer:fine){:is(.practice-section-heading,.library-history-entry) .records-link:hover{background:var(--button-hover);text-decoration:none}}
 .setting-menu [role=option]:focus-visible{box-shadow:inset 0 0 0 var(--focus-ring-width,2px) var(--focus)}.backup-file-label:has(input:focus-visible) .backup-file-button{outline:none;box-shadow:inset 0 0 0 var(--focus-ring-width,2px) var(--focus)}
 
-.settings-service-groups>:is(.github-identity,.mcp-settings,.profile-backup){padding:20px;border-radius:var(--corner-radius)}.settings-service-groups>:is(.github-identity,.mcp-settings,.profile-backup)>h2,.settings-preferences.settings-group>h2{font-family:var(--font-heading);font-size:20px;font-weight:600;margin:0 0 4px}.settings-service-groups>:is(.github-identity,.mcp-settings,.profile-backup)>.muted{font-size:13px;margin:0 0 16px;line-height:1.5}.github-status-line{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px}.github-status{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--muted)}.github-status-dot{flex:none;width:8px;height:8px;border-radius:50%;background:var(--muted)}.github-status-line[data-status=connected] .github-status-dot{background:var(--accent)}.github-status-line .github-connect{display:inline-flex;align-items:center;justify-content:center;min-width:112px;min-height:44px;padding:0 20px;border-radius:var(--corner-radius);font-size:15px;font-weight:600}.profile-backup .backup-actions>button.backup-download{background:var(--primary-surface);color:var(--primary-ink)}.profile-backup .backup-file-button{background:var(--button-surface);color:var(--secondary-ink)}.mcp-endpoint-field{display:flex;align-items:center;gap:8px;min-height:48px;padding:2px 4px 2px 16px;border-radius:var(--corner-radius);background:var(--button-surface)}.mcp-endpoint-field .sharing-endpoint{flex:1;min-width:0;margin:0;padding:0;background:none;font-size:14px;color:var(--ink);overflow-wrap:anywhere}.mcp-copy-button{flex:none;display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;min-width:44px;padding:0;border-radius:var(--corner-radius);background:none;color:var(--muted);font-weight:400}.mcp-copy-button[data-copied=true]{padding:0 12px;color:var(--secondary-ink);background:var(--selection);font-size:14px}
+.settings-service-groups>:is(.github-identity,.mcp-settings,.profile-backup,.api-settings-summary),.api-settings .settings-card.api-card{padding:20px;border-radius:var(--corner-radius)}.settings-service-groups>:is(.github-identity,.mcp-settings,.profile-backup,.api-settings-summary)>h2,.settings-preferences.settings-group>h2{font-family:var(--font-heading);font-size:20px;font-weight:600;margin:0 0 4px}.settings-service-groups>:is(.github-identity,.mcp-settings,.profile-backup)>.muted{font-size:13px;margin:0 0 16px;line-height:1.5}.github-status-line{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px}.github-status{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--muted)}.github-status-dot{flex:none;width:8px;height:8px;border-radius:50%;background:var(--muted)}.github-status-line[data-status=connected] .github-status-dot{background:var(--accent)}.github-status-line .github-connect{display:inline-flex;align-items:center;justify-content:center;min-width:112px;min-height:44px;padding:0 20px;border-radius:var(--corner-radius);font-size:15px;font-weight:600}.profile-backup .backup-actions>button.backup-download{background:var(--primary-surface);color:var(--primary-ink)}.profile-backup .backup-file-button{background:var(--button-surface);color:var(--secondary-ink)}.mcp-endpoint-field{display:flex;align-items:center;gap:8px;min-height:48px;padding:2px 4px 2px 16px;border-radius:var(--corner-radius);background:var(--button-surface)}.mcp-endpoint-field .sharing-endpoint{flex:1;min-width:0;margin:0;padding:0;background:none;font-size:14px;color:var(--ink);overflow-wrap:anywhere}.mcp-copy-button{flex:none;display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;min-width:44px;padding:0;border-radius:var(--corner-radius);background:none;color:var(--muted);font-weight:400}.mcp-copy-button[data-copied=true]{padding:0 12px;color:var(--secondary-ink);background:var(--selection);font-size:14px}
 .settings-preferences.settings-group{padding:20px 20px 8px}.settings-preferences.settings-group>h2{margin-bottom:8px}.settings-preferences .settings-card>.setting,.settings-preferences .settings-group-list>.setting,.github-identity .sync-controls>.setting{min-height:52px;padding:4px 0;font-size:15px}.settings-preferences .settings-appearance>.setting{min-height:52px;padding:4px 0}.setting>span:first-child small{display:block;font-size:13px;font-weight:400;color:var(--muted);line-height:1.5;white-space:normal}.setting:not(.topic-picker) .setting-trigger{color:var(--muted);font-size:15px;font-weight:400;gap:8px}.setting:not(.topic-picker) .setting-chevron{background:none;width:auto;height:auto;padding:0;border-radius:0;font-size:18px;color:var(--muted)}.settings-preferences .settings-group-list>a.settings-start-link{min-height:52px;margin-inline:-12px;padding:4px 12px;font-size:15px;flex-wrap:nowrap}.settings-preferences a.settings-start-link>span:first-child{flex:1;min-width:0}.settings-preferences a.settings-start-link>span:last-child{color:var(--muted)}
-.setting-menu{display:flex;flex-direction:column;overflow:hidden;min-width:160px;padding:6px;border:0;border-radius:var(--corner-radius);background:color-mix(in srgb,var(--button-surface) 55%,transparent);-webkit-backdrop-filter:blur(24px) saturate(140%);backdrop-filter:blur(24px) saturate(140%);box-shadow:0 12px 32px rgb(0 0 0 / .45)}.setting-menu-scroll{position:relative;min-height:0;overflow-y:auto;border-radius:var(--corner-radius)}.setting-menu [role=option]{min-height:44px;padding:0 12px;gap:8px;border:0;border-radius:var(--corner-radius);background:none;font-size:15px;font-weight:400;color:var(--ink)}.setting-menu [role=option][aria-selected=true]{background:none;color:var(--ink)}.setting-menu .setting-check{width:16px;color:var(--secondary-ink)}.setting-menu [role=option]:hover,.setting-menu [role=option]:focus-visible{background:color-mix(in srgb,var(--ink) 6%,transparent);outline:none;box-shadow:none}
-@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){.setting-menu{background:var(--button-surface)}}
-@media(prefers-reduced-transparency:reduce){.setting-menu{background:var(--button-surface);-webkit-backdrop-filter:none;backdrop-filter:none}}
+:root{--picker-surface:color-mix(in srgb,var(--button-surface) 55%,transparent);--picker-blur:blur(24px) saturate(140%);--picker-shadow:0 12px 32px rgb(0 0 0 / .45)}
+.setting-menu{display:flex;flex-direction:column;overflow:hidden;min-width:160px;padding:6px;border:0;border-radius:var(--corner-radius);background:var(--picker-surface);-webkit-backdrop-filter:var(--picker-blur);backdrop-filter:var(--picker-blur);box-shadow:var(--picker-shadow)}.setting-menu-scroll{position:relative;min-height:0;overflow-y:auto;border-radius:var(--corner-radius)}.setting-menu [role=option]{min-height:44px;padding:0 12px;gap:8px;border:0;border-radius:var(--corner-radius);background:none;font-size:15px;font-weight:400;color:var(--ink)}.setting-menu [role=option][aria-selected=true]{background:none;color:var(--ink)}.setting-menu .setting-check{width:16px;color:var(--secondary-ink)}.setting-menu [role=option]:hover,.setting-menu [role=option]:focus-visible{background:color-mix(in srgb,var(--ink) 6%,transparent);outline:none;box-shadow:none}
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){:root{--picker-surface:var(--button-surface)}}
+@media(prefers-reduced-transparency:reduce){:root{--picker-surface:var(--button-surface);--picker-blur:none}}
 
 
 
@@ -417,6 +426,16 @@ button:not([role=option]):focus-visible,a.button:focus-visible,a.settings-card:f
 @keyframes update-spin{to{transform:rotate(360deg)}}
 @media(prefers-reduced-motion:reduce){.settings-update-spinner{animation:none}}
 
+.api-settings-summary{background:var(--card)}
+.api-settings-summary .settings-api-link{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px;margin:-8px -8px 0;padding:0 8px;border-radius:var(--corner-radius);color:var(--ink);text-decoration:none}
+.api-settings-summary .settings-api-link>span:last-child{color:var(--muted);font:500 16px/1 sans-serif}
+.api-settings-summary .settings-api-link:is(:focus-visible,[data-touch-active]){background:var(--interactive-hover)}
+@media(hover:hover) and (pointer:fine){.api-settings-summary .settings-api-link:hover{background:var(--interactive-hover)}}
+.api-settings-summary>.muted{margin:4px 0 0;font-size:.8125rem;line-height:1.5}
+.api-provider-list{list-style:none;margin:8px 0 0;padding:0}
+.api-provider-list>li{display:flex;align-items:center;justify-content:space-between;gap:4px 16px;min-height:44px;padding:8px 0;border-block-start:1px solid var(--line);font-size:.9375rem;overflow-wrap:anywhere}
+.api-provider-list>li>small{max-inline-size:55%;color:var(--muted);text-align:end}
+
 .offline-group-check{width:44px;margin-inline:-6px;padding-inline:6px;min-height:52px}
 /* Disclosure targets and full-row answers stay anchored during pointer feedback. */
 button[aria-expanded]:is(:hover,:active),.sequence-choices>button:is(:hover,:active){transform:none}
@@ -437,7 +456,7 @@ button[aria-expanded]:is(:hover,:active),.sequence-choices>button:is(:hover,:act
 @media(max-width:767px){.notice.update-notice{--notice-bottom:calc(var(--mobile-nav-height) + 12px)}}
 @media(max-width:767px) and (max-height:560px){.notice.update-notice{position:static;transform:none;width:auto;margin:16px}}
 @media(max-width:767px){#root:has(input:focus:not([type=radio]):not([type=checkbox]):not([type=file]),textarea:focus) .notice.update-notice{position:static;transform:none;width:auto;margin:16px}}
-@media(prefers-reduced-transparency:reduce){#root>header::before,.mobile-nav::before{background:var(--bg);-webkit-backdrop-filter:none;backdrop-filter:none}.notice.update-notice,.mobile-nav a[aria-current]{background:var(--raised);-webkit-backdrop-filter:none;backdrop-filter:none}}
+@media(prefers-reduced-transparency:reduce){#root>header::before,.welcome-site-header::before,.mobile-nav::before{background:var(--bg);-webkit-backdrop-filter:none;backdrop-filter:none}.notice.update-notice,.mobile-nav a[aria-current]{background:var(--raised);-webkit-backdrop-filter:none;backdrop-filter:none}}
 @supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){.notice.update-notice,.mobile-nav a[aria-current]{background:var(--raised)}}
 
 @media(max-width:767px){.offline-search textarea{scroll-margin-block:80px}}
@@ -492,7 +511,7 @@ details[open]:not(.installed-resources)>summary::after{transform:rotateX(180deg)
 .today-layout:dir(rtl)>*{direction:rtl}
 :is(.eyebrow,.practice-card-heading,.session-title):lang(ar){letter-spacing:normal}
 /* Only directional actions inside RTL controls reflect their arrows. */
-:is(.settings-start-link,.settings-about-link,.back-button):dir(rtl)>span[dir=ltr]{transform:scaleX(-1)}
+:is(.settings-start-link,.settings-api-link,.settings-about-link,.back-button):dir(rtl)>span[dir=ltr]{transform:scaleX(-1)}
 .topic-picker:dir(rtl) .setting-chevron{direction:ltr;transform:scaleX(-1)}
 
 /* Keep listening in one column with native playback and save recovery. */
@@ -517,7 +536,7 @@ details[open]:not(.installed-resources)>summary::after{transform:rotateX(180deg)
 .repository-steps li::before{content:counter(repository-step) ".";position:absolute;inset-inline-start:0;top:10px;width:24px;font-size:15px;color:var(--muted)}
 .repository-steps a{display:inline-flex;align-items:center;gap:6px;min-height:44px;text-decoration:none;color:var(--ink);font-size:15px}
 .repository-steps a span{font-size:12px;color:var(--muted)}
-.repository-steps p{margin:0 0 8px;font-size:13px;line-height:1.5}.repository-steps button{margin:0;color:var(--ink)}
+.repository-steps p{margin:0 0 8px;font-size:13px;line-height:1.5;-webkit-user-select:text;user-select:text}.repository-steps button{margin:0}
 .service-disclosure{position:relative;border:0;border-top:1px solid var(--line);margin:28px 0 0;padding:0}
 .service-disclosure>summary{display:flex;align-items:center;justify-content:space-between;gap:8px;list-style:none;min-height:52px;padding:8px 0;color:var(--ink);font-size:15px;font-weight:400;border-radius:var(--corner-radius)}
 .service-disclosure>summary::-webkit-details-marker{display:none}.service-disclosure>summary::marker{content:""}
@@ -535,7 +554,7 @@ details[open]:not(.installed-resources)>summary::after{transform:rotateX(180deg)
 .service-toast:empty{display:none}
 /* Keep the standard declaration last through CSS minification. */
 @supports ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){.service-toast{background:color-mix(in srgb,var(--button-surface) 85%,transparent);-webkit-backdrop-filter:blur(24px) saturate(140%);backdrop-filter:blur(24px) saturate(140%)}}
-@media(min-width:768px){.settings-service-groups>:is(.github-identity,.mcp-settings){padding:24px}}
+@media(min-width:768px){.settings-service-groups>:is(.github-identity,.mcp-settings,.api-settings-summary),.api-settings .settings-card.api-card{padding:24px}}
 @media(max-width:767px){.service-toast{bottom:calc(var(--mobile-nav-height) + 16px);width:auto}.sharing-management article{gap:8px}}
 @media(prefers-reduced-transparency:reduce){.service-toast{background:var(--button-surface);-webkit-backdrop-filter:none;backdrop-filter:none}}
 @keyframes sharing-refresh{to{transform:rotate(360deg)}}
@@ -560,6 +579,7 @@ details[open]:not(.installed-resources)>summary::after{transform:rotateX(180deg)
 .setting:has(>.setting-trigger[data-touch-active]){background:color-mix(in srgb,var(--ink) 4%,var(--raised))}
 :is(.practice-section-heading,.library-history-entry) .records-link[data-touch-active]{background:var(--button-hover);text-decoration:none;transform:scale(1.04)}
 .mobile-nav a[data-touch-active] svg{transform:translateY(-2px) rotate(-3deg)}
+:root[data-pointer-input] .mobile-nav a[href]:focus-visible{outline:none}
 .daily-quote-next[data-touch-active] svg{transform:rotate(30deg)}
 @media(prefers-reduced-motion:reduce){.mobile-nav a[data-touch-active] svg,.daily-quote-next[data-touch-active] svg,:is(.practice-section-heading,.library-history-entry) .records-link[data-touch-active]{transform:none}}
 
@@ -827,3 +847,8 @@ textarea.tree-node-edit{margin:0;padding:0 8px;border-radius:var(--corner-radius
 .tree-shortcuts-dialog kbd{display:grid;place-items:center;min-width:2rem;min-height:2rem;border-radius:8px;background:var(--button-surface);color:var(--secondary-ink);font-family:inherit;font-size:.875rem;font-weight:600;font-variant-numeric:tabular-nums}
 
 .preference-save-error{margin:0 0 12px;overflow-wrap:anywhere}.preference-save-error .button{max-width:100%}
+
+.writing-diff{display:grid;gap:5px;grid-template-columns:repeat(2,minmax(0,1fr))}
+.writing-diff>div{min-width:0;padding:6px;background:var(--raised);border-radius:8px}
+.writing-diff mark{color:inherit;background:var(--button-surface);text-decoration:underline;text-decoration-skip-ink:none}
+.writing-diff>:first-child mark{text-decoration-line:line-through}

@@ -1,21 +1,18 @@
-import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
-import {unzipSync} from 'fflate';
-import {expect,it} from 'vitest';
-import catalogue from '../content/source-packs.json';
+import {beforeAll,expect,it} from 'vitest';
+import {loadReadingPacks} from './fixtures/readingPacks';
 import scopes from '../content/corpus/short-reading-scopes.json';
 import {corpusLesson,corpusSchema,filterCorpusRoots,selectCorpusPassage,registerCorpusSeenText} from '../src/core/corpus';
 import {corpusOperation} from '../src/core/corpusPractice';
-import {reviewedReading,mergeReadingRecords} from '../src/data/corpus';
+import {reviewedReading} from '../src/data/corpus';
 import {asTestLesson,questions,score} from '../src/shared/content';
 const sha=(text:string)=>createHash('sha256').update(text).digest('hex');
-function current(){return mergeReadingRecords(catalogue.packs.filter(pack=>pack.skill==='reading').flatMap(pack=>{
- const bytes=readFileSync('public'+pack.path);expect(createHash('sha256').update(bytes).digest('hex')).toBe(pack.sha256);
- const bank=corpusSchema.parse(JSON.parse(new TextDecoder().decode(unzipSync(bytes,{filter:file=>file.name==='corpus.json'})['corpus.json'])));
- return bank.records.filter(record=>scopes.records.some(scope=>scope.rootId===record.rootId)||record.rootId==='wikipedia-article-182053'||record.rootId==='openstax-book-introduction-philosophy'||record.rootId==='gutenberg-book-1661');
-}));}
+let sources: ReturnType<typeof loadReadingPacks>;
+beforeAll(() => {
+ sources=loadReadingPacks().filter(record=>scopes.records.some(scope=>scope.rootId===record.rootId)||record.rootId==='wikipedia-article-182053'||record.rootId==='openstax-book-introduction-philosophy'||record.rootId==='gutenberg-book-1661');
+});
 it('projects only inspected intact paragraph scopes and preserves original records, provenance and token offsets',async()=>{
- const original=current(),before=JSON.stringify(original),records=await reviewedReading(original,220);
+ const original=sources,before=JSON.stringify(original),records=await reviewedReading(original,220);
  expect(JSON.stringify(original)).toBe(before);
  for(const scope of scopes.records){const source=records.find(source=>source.rootId===scope.rootId)!;const parent=source.passages.find(p=>p.id===scope.parentId)!;
   expect(sha(parent.text)).toBe(scope.parentSha256);expect(parent.text.slice(scope.start,scope.end)).toHaveLength(scope.end-scope.start);
@@ -28,7 +25,7 @@ it('projects only inspected intact paragraph scopes and preserves original recor
  const withheld=await reviewedReading(changed,220);for(const scope of scopes.records)expect(withheld.find(s=>s.rootId===scope.rootId)?.passages.some(p=>p.id===scope.sha256)??false).toBe(false);
 });
 it('closes exact B1 short action/request and supported matching/assignment pairs without relaxing bounds or scoring',async()=>{
- const original=current();for(const [maxWords,kind,operation,expectedRoots]of [
+ const original=sources;for(const [maxWords,kind,operation,expectedRoots]of [
   [220,'choice','choice:conditional-action',['wikipedia-article-198435','wikipedia-article-3016491']],
   [220,'matching','matching:Match each action to what the request asks for or rules out.',['gutenberg-book-1661','wikipedia-article-18362']],
   [160,'matching','matching:Match each claim to the source named in the passage.',['voa-article-3574029','gutenberg-book-2814']],
@@ -48,7 +45,7 @@ it('closes exact B1 short action/request and supported matching/assignment pairs
 });
 
 it('rejects both parent-to-short and saved-short-to-parent exposure across changed bounds',async()=>{
- const originals=current();
+ const originals=sources;
  for(const scope of scopes.records){
   const original=originals.find(s=>s.rootId===scope.rootId)!;const projected=(await reviewedReading([original],scope.words))[0];
   const short=projected.passages.find(p=>p.id===scope.sha256)!;const parent=projected.passages.find(p=>p.id===scope.parentId)!;

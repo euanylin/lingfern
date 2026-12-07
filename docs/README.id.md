@@ -40,7 +40,7 @@ Lingfern menggabungkan latihan membaca dan menyimak bahasa Inggris dengan alat r
 6. [Unduhan luring dan impor ZIP](#readme-offline)
 7. [Profil dan cadangan](#readme-backup)
 8. [Sinkronisasi GitHub otomatis](#readme-sync)
-9. [Penyerahan konteks ke AI dan MCP](#readme-ai)
+9. [Menulis, AI, dan MCP](#readme-ai)
 10. [Bahasa dan tampilan](#readme-preferences)
 11. [Data dan privasi](#readme-privacy)
 12. [Menjalankan secara lokal dan berkontribusi](#readme-development)
@@ -135,7 +135,7 @@ Ganti profil melalui **Pengaturan → Cadangan**. Ekspor ZIP dengan nama `lingfe
 
 Periksa nama dan jumlah catatan sebelum mengimpor. Setelah dikonfirmasi, profil hasil impor menjadi profil aktif yang terpisah. Menghapus profil lokal memerlukan konfirmasi. Profil lain dan salinan di repositori jarak jauh tetap ada. Jika profil terakhir dihapus, profil lokal baru akan dibuat.
 
-Cadangan berisi sesi, jawaban, draf jawaban, markah, riwayat pencarian, umpan balik, dan preferensi. Cadangan **tidak dienkripsi**, serta tidak mencakup paket/audio terpasang: simpan secara pribadi dan pasang sumber secara terpisah.
+ZIP profil **tidak dienkripsi**. Isinya mencakup sesi, jawaban dan draf, markah, riwayat pencarian, umpan balik, preferensi, serta dokumen tulisan, termasuk isi tempat sampah dan versi tersimpan. Simpan dengan aman. Pasang ulang paket dan audio secara terpisah. Kunci API memiliki ekspor terenkripsi tersendiri.
 
 <a id="readme-sync"></a>
 
@@ -143,7 +143,7 @@ Cadangan berisi sesi, jawaban, draf jawaban, markah, riwayat pencarian, umpan ba
 
 1. Hubungkan GitHub di Pengaturan, lalu pilih profil akun atau salin profil lokal ke akun tersebut.
 2. Buat repositori data khusus yang **privat** dengan berkas README. Beri GitHub App akses ke repositori itu, lalu pilih dan verifikasi saat penyiapan.
-3. Sinkronisasi dua arah otomatis bertukar ringkasan belajar, markah, riwayat pencarian, preferensi, dan penghapusan yang didukung. Perubahan offline menunggu koneksi pulih.
+3. Sinkronisasi mencakup ringkasan belajar, markah, riwayat pencarian, preferensi, dan penghapusan yang didukung. Jika diaktifkan, [versi dokumen](writing.md#github-sync) yang memenuhi batas ukuran juga diunggah beserta gambar tersemat dan berkas Word. Perubahan luring dikirim saat tersambung kembali.
 
 Kartu menampilkan sedang sinkron, sudah sinkron, menunggu offline, atau gagal serta waktu keberhasilan terakhir. Gunakan **Sinkronkan sekarang / Coba lagi**, jeda sinkronisasi otomatis, atau putuskan ikatan repositori saat pengaturan. Data konflik dapat diekspor saat pemulihan ditawarkan. Sesi lengkap, jawaban, dan audio terpasang tidak ditransfer; gunakan cadangan untuk catatan lengkap.
 
@@ -151,7 +151,9 @@ Kartu menampilkan sedang sinkron, sudah sinkron, menunggu offline, atau gagal se
 
 <a id="readme-ai"></a>
 
-## Penyerahan konteks ke AI dan MCP
+## Menulis, AI, dan MCP
+
+Sunting, simpan, dan ekspor dokumen secara lokal di [Menulis](https://lingfern.com/writing). Asisten opsional menyediakan keterampilan menulis bahasa Inggris dan riset. Atur model melalui **Pengaturan → API**. Model ini juga dapat memberi umpan balik opsional atas jawaban terbuka setelah latihan membaca dan menyimak. [Panduan menulis dan API dalam bahasa Inggris](writing.md)
 
 - Untuk jawaban tersimpan yang didukung, pilih tujuan, bahan/kutipan, soal, jawaban, dan umpan balik. Pratinjau, salin, ekspor Markdown/JSON, atau gunakan berbagi sistem bila tersedia. Tempel/impor umpan balik yang diterima, tinjau, dan simpan terpisah; jawaban serta nilai asli tidak berubah.
 - Hubungkan klien **Streamable HTTP + OAuth** ke `https://lingfern.com/mcp`, lalu bagikan snapshot secara eksplisit ke koneksi itu. Masa berlaku **24 jam**, atau lebih singkat jika koneksi kedaluwarsa. Kelola/cabut berbagi dan klien di Pengaturan. Klien berizin dapat mencari/membaca snapshot miliknya serta mencari ringkasan bahan publik dengan izin terpisah. [Pengaturan klien dan alat (Inggris)](mcp-clients.md).
@@ -162,7 +164,7 @@ Kartu menampilkan sedang sinkron, sudah sinkron, menunggu offline, atau gagal se
 
 Empat belas bahasa antarmuka; tema terang/gelap/sistem; navigasi teks, ikon, atau gabungan yang terpisah untuk desktop/ponsel; kamus online bawaan; tingkat awal dan minat yang dapat diubah; dukungan papan ketik, sentuh, dan pengurangan gerakan.
 
-Ubah warna di **Pengaturan** → **Tema warna**. Tersedia **33 palet**: **Default** dan 32 alternatif termasuk **Pakis**, masing-masing mendukung warna terang dan gelap. Mode sistem/terang/gelap disimpan terpisah. Preferensi berlaku di seluruh situs, pengantar, dan halaman terpasang saat luring; logo dan pakis Hari Ini tetap memakai warna merek aslinya.
+Ubah warna di **Pengaturan** → **Tema warna**. Tersedia **33 palet**: **Default** dan 32 alternatif termasuk **Pakis**, masing-masing mendukung warna terang dan gelap. Mode sistem/terang/gelap disimpan terpisah. Preferensi berlaku di seluruh situs, pengantar, dan halaman terpasang saat luring, termasuk logo dan pakis Hari Ini.
 
 Bahan bahasa Inggris tetap dalam bahasa Inggris. Panduan A1–A2 yang ditinjau memiliki bantuan terjemahan; B1–C2 dan About tetap dalam bahasa Inggris.
 
@@ -174,7 +176,7 @@ Bahan bahasa Inggris tetap dalam bahasa Inggris. Panduan A1–A2 yang ditinjau m
 
 Catatan disimpan dalam penyimpanan situs browser ini. Ekspor cadangan sebelum membersihkan data atau mengganti perangkat. Sinkronisasi GitHub bersifat opsional dan bukan pengganti cadangan lengkap.
 
-Tanpa iklan atau telemetri yang aktif secara bawaan. AI hanya menerima konteks yang dipilih/dibagikan, bukan riwayat pribadi. Pencabutan tidak menghapus salinan yang sudah diterima layanan lain. Hasil menggambarkan kinerja tugas, bukan tingkat CEFR bersertifikat atau nilai ujian.
+Tanpa iklan atau telemetri yang aktif secara bawaan. Saat Anda menggunakan AI, penyedia menerima konteks permintaan Anda. Asisten penulisan dapat menyertakan hingga sepuluh pesan sebelumnya dari percakapan yang sama. Pencabutan tidak menghapus salinan yang sudah diterima layanan lain. Hasil menggambarkan kinerja tugas, bukan tingkat CEFR bersertifikat atau nilai ujian.
 
 <a id="readme-development"></a>
 

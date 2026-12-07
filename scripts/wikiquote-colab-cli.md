@@ -1,10 +1,10 @@
 # Reading and Wikiquote preparation with Colab CLI
 
-Use this guide for cloud preparation. [AGENTS.md](../AGENTS.md) owns corpus, privacy, hardware and acceptance rules. [Community content](../community-content.md) owns local packaging. Keep Wikiquote acquisition manifests, source hashes and exclusion decisions under `private/wikiquote/`.
+Use this guide for cloud preparation. Follow the [corpus constraints](../content/corpus/README.md#review-scope) for privacy, hardware, sampling and acceptance. [Community content](../community-content.md) owns local packaging. Keep Wikiquote acquisition manifests, source hashes and exclusion decisions under `private/wikiquote/`.
 
 ## Prepare a scoped public workload
 
-1. Use the [handoff](../DEVELOPMENT_HANDOFF.md) and source, rights and hold evidence to select the work. Keep PG4710 held. Upload only explicitly allowlisted public inputs.
+1. Choose work from the [source records](../content/corpus/README.md#recovery-and-provenance) after checking rights and holds. Keep PG4710 held. Upload only explicitly allowlisted public inputs.
 2. Check the driver's inputs and outputs. Wikiquote uses the bundle and run scripts below, edition and work allowlists, and exact-text matchers. Use `reading-expansion-colab.py`, `reading-expansion-additional-colab.py` and `reading-expansion-scope-colab.py` for new non-Wikiquote reading where their allowlists fit.
 3. Build the Wikiquote public bundle and run its local parser/path/manifest self-check:
 
@@ -40,4 +40,4 @@ After required outputs are safely retrieved/verified and the owned runtime is id
 colab --auth oauth2 --config "$PWD/private/colab-cli/sessions.json" stop -s "$LINGFERN_COLAB_SESSION"
 ```
 
-Record actual execution, retrieval and runtime release in the handoff and dated private journal. Apply separate rights and product acceptance before any authorized publication.
+Record actual execution, retrieval and runtime release in the dated private journal. Apply separate rights and product acceptance before any authorized publication.

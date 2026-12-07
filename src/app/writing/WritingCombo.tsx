@@ -1,0 +1,213 @@
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import type { Editor } from '@docx-editor.dev/core';
+import { dismissOnScroll, pickerMenuPosition } from '../SettingsPicker';
+import { WritingIcon } from './WritingIcon';
+
+type Choice = { value: string; label: string; detail?: string; aliases?: string[] };
+type LocalFace = { family: string; fullName: string; postscriptName: string };
+
+async function localFonts(): Promise<Choice[]> {
+  const host = window as Window & { queryLocalFonts?: () => Promise<LocalFace[]> };
+  if (!host.queryLocalFonts) return [];
+  const families = new Map<string, Choice>();
+  for (const face of await host.queryLocalFonts()) {
+    const family = face.family.trim();
+    if (!family || family.startsWith('.')) continue;
+    const key = family.toLowerCase();
+    const item = families.get(key) ?? { label: family, value: family, aliases: [] as string[] };
+    item.aliases?.push(face.fullName, face.postscriptName);
+    families.set(key, item);
+  }
+  const order = new Intl.Collator(document.documentElement.lang || undefined, { numeric: true, sensitivity: 'base' });
+  return [...families.values()].sort((a, b) => order.compare(a.label, b.label));
+}
+
+const normalize = (text: string) => text.normalize('NFKC').toLowerCase().replace('號', '号');
+const chineseSizes = [
+  ['初号', 42], ['小初', 36], ['一号', 26], ['小一', 24], ['二号', 22], ['小二', 18],
+  ['三号', 16], ['小三', 15], ['四号', 14], ['小四', 12], ['五号', 10.5], ['小五', 9],
+  ['六号', 7.5], ['小六', 6.5], ['七号', 5.5], ['八号', 5],
+] as const;
+// Allow numeric equivalents of named sizes.
+const points = [...new Set([...chineseSizes.map(([, pt]) => pt), 6, 7, 8, 8.5, 9.5, 10, 11, 11.5, 13, 20, 28, 48, 72])].sort((a, b) => a - b);
+function sizeChoices(): Choice[] {
+  const lang = document.documentElement.lang;
+  const named = lang.startsWith('zh') ? chineseSizes.map(([name, pt]) => ({
+    label: lang.startsWith('zh-Hant') ? name.replace('号', '號') : name, value: String(pt), detail: pt + ' pt',
+  })) : [];
+  return [...named, ...points.map(pt => ({ label: String(pt), value: String(pt) }))];
+}
+
+export function WritingCombo({ editor = null, label, value, options = [], apply, icon, kind = 'font', disabled, unavailable, onCancel }: {
+  icon?: 'leftIndent' | 'rightIndent' | 'firstIndent' | 'lineSpacing';
+  unavailable?: string; editor?: Editor | null; label: string; value: string; options?: readonly string[];
+  apply: (value: string) => boolean; kind?: 'font' | 'size' | 'number' | 'folder'; disabled?: boolean; onCancel?: () => void;
+}) {
+  const folder = kind === 'folder';
+  const id = useId();
+  const input = useRef<HTMLInputElement>(null);
+  const list = useRef<HTMLDivElement>(null);
+  const selection = useRef<ReturnType<Editor['retainSelection']>>(null);
+  const [open, setOpen] = useState(false);
+  const [draft, setDraft] = useState<string>();
+  const [active, setActive] = useState(-1);
+  const [invalid, setInvalid] = useState(false);
+  const [fonts, setFonts] = useState<Choice[]>();
+  const pending = useRef(false);
+  function show() {
+    setOpen(!folder || options.length > 0);
+    if (kind !== 'font' || open || pending.current) return;
+    // Request font access only on user input.
+    pending.current = true;
+    void localFonts().then(setFonts, () => setFonts([])).finally(() => { pending.current = false; });
+  }
+  const fallback = kind === 'font' && open && !fonts?.length;
+  const listValues = fallback ? editor?.getDocumentFonts() ?? [] : options;
+  const all = kind === 'size' ? sizeChoices() : kind === 'font' && fonts?.length ? fonts
+    : listValues.map<Choice>(n => ({ label: n, value: n }));
+  const current = all.find(item => item.value === value);
+  const raw = kind === 'size' ? draft?.normalize('NFKC').trim().replace(/(pt|磅|點|点)$/i, '').trim() : draft?.trim();
+  const query = normalize(raw ?? '');
+  const items = query ? all.filter(item => [item.label, item.detail, item.value, ...item.aliases ?? []].some(
+    text => text && normalize(text).includes(query))) : all;
+  const typed = raw && (kind === 'font' ? !fonts?.length : /^-?\d+(?:[.,]\d+)?$/.test(raw));
+  if (raw && typed && !items.length) items.push({ label: raw, value: raw });
+  const exact = items.find(item => normalize(item.value) === query || normalize(item.label) === query);
+
+  const visible = open && (!folder || items.length > 0);
+  useEffect(() => () => {
+    if (selection.current) editor?.releaseSelection(selection.current);
+    selection.current = null;
+  }, [editor]);
+
+  useLayoutEffect(() => {
+    const field = input.current, popup = list.current;
+    if (!field || !popup || !visible) return;
+    popup.showPopover();
+    const visual = window.visualViewport;
+    const position = () => {
+      const anchor = field.getBoundingClientRect();
+      const viewport = { left: visual?.offsetLeft ?? 0, top: visual?.offsetTop ?? 0,
+        width: visual?.width ?? innerWidth, height: visual?.height ?? innerHeight };
+      const space = Math.max(anchor.top - viewport.top, viewport.top + viewport.height - anchor.bottom);
+      popup.style.maxHeight = Math.max(40, Math.min(320, space - 12)) + 'px';
+      popup.style.maxWidth = viewport.width - 16 + 'px';
+      const pos = pickerMenuPosition(anchor, popup.getBoundingClientRect(), viewport, getComputedStyle(field).direction === 'rtl' ? 'right' : 'left');
+      popup.style.left = pos.left + 'px';
+      popup.style.top = pos.top + 'px';
+    };
+    const observer = new ResizeObserver(position);
+    observer.observe(popup);
+    observer.observe(field);
+    position();
+    const outside = (event: PointerEvent) => {
+      if (!field.parentElement?.contains(event.target as Node)) field.blur();
+    };
+    document.addEventListener('pointerdown', outside);
+    const stop = dismissOnScroll(popup, () => field.blur());
+    visual?.addEventListener('resize', position);
+    return () => {
+      observer.disconnect();
+      document.removeEventListener('pointerdown', outside);
+      stop();
+      visual?.removeEventListener('resize', position);
+      popup.hidePopover();
+    };
+  }, [visible]);
+
+  const selected = current ? items.indexOf(current) : -1;
+  useLayoutEffect(() => {
+    if (!open || !list.current) return;
+    const index = active >= 0 ? active : draft ? 0 : selected;
+    const option = list.current.querySelector<HTMLElement>('[data-index="' + index + '"]');
+    if (option) option.scrollIntoView({ block: draft || active >= 0 ? 'nearest' : 'center' });
+    else list.current.querySelector('.setting-menu-scroll')?.scrollTo(0, 0);
+  }, [open, active, draft, selected]);
+
+  function commit(next: string) {
+    if (!apply(next)) { setInvalid(true); return; }
+    setDraft(undefined);
+    setOpen(false);
+    input.current?.blur();
+    editor?.focus();
+  }
+
+  return <div className={folder ? 'writing-folder-field' : 'writing-word-setting'} title={icon ? label : undefined}>
+    {icon && <WritingIcon name={icon}/>}
+    <div className="writing-combo">
+      <input ref={input} autoComplete="off" spellCheck={false} role="combobox" aria-label={label}
+        aria-controls={id} aria-expanded={visible} aria-autocomplete="list"
+        aria-activedescendant={open && items[active] ? id + '-' + active : undefined}
+        name={folder ? 'folder' : undefined} autoFocus={folder} dir={folder ? 'auto' : undefined} maxLength={folder ? 200 : undefined}
+        className={folder ? undefined : kind === 'font' ? 'writing-word-font' : 'writing-word-number'} data-kind={kind}
+        value={draft ?? (kind === 'size' ? current?.label : undefined) ?? value}
+        inputMode={kind === 'number' ? 'decimal' : 'text'} placeholder={editor || kind === 'number' ? '—' : label.replace(/\s*[(（].*$/, '')}
+        disabled={disabled} aria-invalid={invalid || undefined}
+        onFocus={event => {
+          setInvalid(false);
+          selection.current = editor?.retainSelection() ?? null;
+          event.currentTarget.select();
+        }}
+        onClick={show}
+        onChange={event => { if (folder) apply(event.currentTarget.value); setDraft(event.currentTarget.value); setInvalid(false); setActive(-1); show(); }}
+        onBlur={() => {
+          setOpen(false); setDraft(undefined); setActive(-1); setInvalid(false);
+          if (selection.current) editor?.releaseSelection(selection.current);
+          selection.current = null;
+        }}
+        onKeyDown={event => {
+          if (event.nativeEvent.isComposing || event.keyCode === 229) return;
+          const key = event.key;
+          if (folder && key === 'Escape') { event.preventDefault(); onCancel?.(); return; }
+          if (folder && (key === 'Tab' || (key === 'Enter' && !items[active]))) return;
+          if (key === 'Tab') {
+            if (raw && !invalid) {
+              const match = items[active] ?? exact;
+              if ((match || typed) && !apply(match?.value ?? raw)) { event.preventDefault(); setInvalid(true); }
+            }
+            return;
+          }
+          if (open && (key === 'Home' || key === 'End') && draft === undefined) {
+            event.preventDefault(); setActive(key === 'Home' ? 0 : items.length - 1); return;
+          }
+          if (!['ArrowUp', 'ArrowDown', 'Enter', 'Escape'].includes(key)) return;
+          event.preventDefault();
+          event.stopPropagation();
+          if (key === 'Escape') { event.currentTarget.blur(); editor?.focus(); return; }
+          if (key === 'Enter') {
+            if (!open && !draft) { show(); return; }
+            const choice = items[active] ?? exact;
+            const next = choice?.value ?? (!query ? value : typed ? raw : kind === 'font' && items.length === 1 ? items[0].value : undefined);
+            if (next) commit(next);
+            else setInvalid(true);
+            return;
+          }
+          if (!open) { show(); return; }
+          const from = active >= 0 ? active : draft ? -1 : selected;
+          setActive(!items.length ? -1 : key === 'ArrowDown' ? (from + 1) % items.length : from <= 0 ? items.length - 1 : from - 1);
+        }}/>
+      {(!folder || options.length > 0) && <button type="button" tabIndex={-1} disabled={disabled} aria-label={label} aria-haspopup="listbox" aria-expanded={visible}
+        onMouseDown={event => event.preventDefault()} onClick={() => {
+          input.current?.focus({ preventScroll: true });
+          input.current?.select();
+          setDraft(undefined); setActive(-1); if (open) setOpen(false); else show();
+        }}><WritingIcon name="chevron"/></button>}
+      {visible && <div className={'setting-menu writing-choices writing-choices-' + kind} id={id} popover="manual" ref={list}
+        role="listbox" aria-label={label} aria-busy={fallback && !fonts || undefined} onMouseDown={event => event.preventDefault()}>
+        <div className="setting-menu-scroll">
+        {fallback && !fonts && <div className="writing-font-notice" role="status">…</div>}
+        {fallback && fonts && <div className="writing-font-notice" role="status">{unavailable}</div>}
+        {kind === 'size' && invalid && <div className="writing-font-notice" role="alert">1–1638 pt · 0.5 pt</div>}
+        {!items.length && !fallback && !invalid && <div role="option" aria-disabled="true">{kind === 'size' ? '1–1638 pt · 0.5 pt' : '—'}</div>}
+        {items.map((item, index) => <div key={index} data-index={index} id={id + '-' + index} role="option"
+          aria-selected={selected === index} data-active={active === index || undefined}
+          onClick={() => commit(item.value)}>
+          <span className="setting-check" aria-hidden="true">{index === selected && <WritingIcon name="check"/>}</span>
+          <bdi dir="auto" style={kind === 'font' ? { fontFamily: JSON.stringify(item.value) } : undefined}>{item.label}</bdi>
+          {item.detail && <small>{item.detail}</small>}
+        </div>)}
+        </div>
+      </div>}
+    </div>
+  </div>;
+}

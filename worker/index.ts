@@ -5,6 +5,7 @@ import { authRoute, privateJson } from './auth';
 import { repositoryRoute } from './repository';
 import { oauthRoute, type OAuthEnv } from './oauth';
 import { pageSeo, prerenderPath, renderPageHtml } from '../src/shared/seo';
+import { writingRoute, writingMcpRoute, writingExtensionRoute } from './writing';
 import { requestLocale } from '../src/shared/locale';
 
 function unindexed(response: Response) {
@@ -26,6 +27,8 @@ export default {
     if (repository) return unindexed(repository);
     const sharing = await sharingRoute(request, env);
     if (sharing) return unindexed(sharing);
+    const writing = await writingRoute(request, env) ?? await writingMcpRoute(request, env) ?? await writingExtensionRoute(request, env);
+    if (writing) return unindexed(writing);
     const pathname = new URL(request.url).pathname;
     if (/^\/(api|mcp|oauth)(\/|$)/.test(pathname) || pathname.startsWith('/.well-known/')) {
       return unindexed(privateJson({ error: 'NOT_AVAILABLE' }, 404));
@@ -67,4 +70,4 @@ export default {
     headers.set('Cache-Control', 'no-cache');
     return new Response(request.method === 'HEAD' ? null : page.body, { status: 404, headers });
   },
-} satisfies ExportedHandler<Env & SharingEnv & OAuthEnv>;
+} satisfies ExportedHandler<Env & SharingEnv & OAuthEnv & { WRITING_MCP_ENDPOINTS?: string }>;

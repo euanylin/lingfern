@@ -6,7 +6,7 @@ const readColors = async (page: import('@playwright/test').Page) => page.evaluat
   const probe = document.createElement('span');
   document.body.appendChild(probe);
   const color = (name: string) => { probe.style.color = `var(--${name})`; return getComputedStyle(probe).color; };
-  const values = Object.fromEntries(['bg', 'raised', 'line', 'button-hover', 'selection', 'tag-surface', 'ink', 'muted', 'accent', 'on-accent', 'button-surface', 'primary-surface', 'primary-ink', 'primary-hover', 'focus', 'control', 'success', 'success-surface', 'error', 'error-surface', 'warning', 'warning-surface'].map(name => [name, color(name)]));
+  const values = Object.fromEntries(['brand-accent', 'bg', 'raised', 'line', 'button-hover', 'selection', 'tag-surface', 'ink', 'muted', 'accent', 'on-accent', 'button-surface', 'primary-surface', 'primary-ink', 'primary-hover', 'focus', 'control', 'success', 'success-surface', 'error', 'error-surface', 'warning', 'warning-surface'].map(name => [name, color(name)]));
   probe.remove();
   return values;
 });
@@ -24,6 +24,10 @@ for (const width of [1120, 390]) test(`all 33 palettes work in both modes at ${w
   await page.setViewportSize({ width, height: 900 });
   await page.goto('/settings');
   await expect(page.getByRole('button', { name: '主题配色: 默认', exact: true })).toBeVisible();
+  const home = page.locator('header a[href="/today"]:visible').filter({ has: page.locator('.brand-symbol') });
+  await expect(home).toHaveAccessibleName('Lingfern');
+  const bounds = await home.boundingBox();
+  expect(Math.min(bounds!.width, bounds!.height)).toBeGreaterThanOrEqual(44);
   const samples = [];
   const lightSwatches = new Map<string, string>();
   for (const mode of ['light', 'dark'] as const) {
@@ -38,6 +42,7 @@ for (const width of [1120, 390]) test(`all 33 palettes work in both modes at ${w
       await page.locator(`[role=option][data-value=${palette}]`).click();
       await expect(page.locator('html')).toHaveAttribute('data-palette', palette);
       const colors = await readColors(page);
+      expect(colors['brand-accent'], palette).toBe(colors.accent);
       if (mode === 'light') {
         lightSwatches.set(palette, swatchColor);
       } else {
@@ -73,7 +78,7 @@ for (const width of [1120, 390]) test(`all 33 palettes work in both modes at ${w
       expect(contrast(colors['primary-ink'], colors['primary-surface'])).toBeGreaterThanOrEqual(4.5);
       expect(contrast(colors['on-accent'], colors.accent)).toBeGreaterThanOrEqual(4.5);
       for (const state of ['success', 'error', 'warning']) expect(contrast(colors[state], colors[`${state}-surface`])).toBeGreaterThanOrEqual(4.5);
-      expect(await page.locator('.brand-symbol').first().evaluate(e => getComputedStyle(e).backgroundColor)).toBe(mode === 'light' ? 'rgb(83, 111, 91)' : 'rgb(168, 187, 163)');
+      expect(await page.locator('.brand-symbol').first().evaluate(e => getComputedStyle(e).backgroundColor)).toBe(colors['brand-accent']);
       samples.push({ palette, mode, ...colors });
     }
   }
@@ -107,11 +112,12 @@ for (const width of [1120, 390]) test(`introduction and Today preserve palette, 
       await page.reload();
       await expect(page.locator('html')).toHaveAttribute('data-palette', 'plum');
       await expect(page.locator('html')).toHaveAttribute('data-theme', mode);
-      if (path === '/today') await expect(page.locator('.fern')).toHaveCSS('color', mode === 'dark' ? 'rgb(168, 187, 163)' : 'rgb(83, 111, 91)');
+      const brand = (await readColors(page))['brand-accent'];
+      if (path === '/today') await expect(page.locator('.fern')).toHaveCSS('color', brand);
       else {
         await expect(page.locator('.welcome-main')).toBeVisible();
         await expect(page.locator('.welcome-site-header .brand-symbol:visible').first()).toBeVisible();
-        await expect(page.locator('.welcome-site-header .brand-symbol:visible').first()).toHaveCSS('color', mode === 'dark' ? 'rgb(168, 187, 163)' : 'rgb(83, 111, 91)');
+        await expect(page.locator('.welcome-site-header .brand-symbol:visible').first()).toHaveCSS('color', brand);
       }
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
       await page.screenshot({ path: info.outputPath(`${path.slice(1)}-${mode}.png`), fullPage: true });

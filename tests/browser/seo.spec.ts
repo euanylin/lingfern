@@ -45,7 +45,7 @@ test('metadata follows saved language changes without changing page addresses', 
 });
 
 test('raw HTML exposes accurate public metadata and keeps personal routes unindexed', async ({ page, context }) => {
-  const paths = ['/', ...Object.keys(publicPages), '/today', '/settings', '/progress', '/start', '/library', '/library/saved', '/library/history', '/learn/synthetic-private-id', '/library/dictionary?q=synthetic-secret-query'];
+  const paths = ['/', ...Object.keys(publicPages), '/today', '/settings', '/progress', '/start', '/library', '/library/saved', '/library/history', '/learn/synthetic-private-id', '/library/dictionary?q=synthetic-secret-query', '/writing?document=synthetic-private-id'];
   for (const path of paths) {
     const response = await context.request.get(origin + path, { headers: { Accept: 'text/html', ...(path === '/' ? {} : { 'If-None-Match': '*', Range: 'bytes=0-4' }) } });
     expect(response.status()).toBe(200);
@@ -133,7 +133,7 @@ test('cached navigation has destination metadata before client scripts can chang
   await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true);
   for (const offline of [false, true]) {
     await context.setOffline(offline);
-    for (const path of ['/today', '/settings', '/progress', '/settings/about', '/library/dictionary?q=synthetic-secret-query', '/introduction']) {
+    for (const path of ['/today', '/settings', '/progress', '/settings/about', '/library/dictionary?q=synthetic-secret-query', '/writing', '/writing?document=synthetic-private-id', '/introduction']) {
       const response = (await page.goto(origin + path))!;
       expect(response.fromServiceWorker()).toBe(true);
       const source = await response.text(), url = new URL(path, origin), seo = pageSeo(url.pathname, url.search);
@@ -151,7 +151,7 @@ test('cached navigation has destination metadata before client scripts can chang
 });
 
 test('protocol responses preserve errors and forbid indexing', async ({ context }) => {
-  for (const [path, status] of [['/api/session', 503], ['/mcp', 503], ['/.well-known/oauth-protected-resource/mcp', 503], ['/api/unknown', 404], ['/oauth/missing', 404]] as const) {
+  for (const [path, status] of [['/api/session', 503], ['/api/writing/generate', 405], ['/api/writing/models', 405], ['/api/writing/mcp', 405], ['/mcp', 503], ['/.well-known/oauth-protected-resource/mcp', 503], ['/api/unknown', 404], ['/oauth/missing', 404]] as const) {
     const response = await context.request.get(origin + path);
     expect(response.status()).toBe(status);
     expect(response.headers()['x-robots-tag']).toBe('noindex, nofollow');

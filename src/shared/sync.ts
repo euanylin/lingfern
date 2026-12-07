@@ -1,3 +1,4 @@
+import { writingSyncVersion } from './writing';
 import { paletteIds } from './palettes';
 import { z } from 'zod';
 import { compareSyncCounters, maxSyncCounter, syncEventCounterSchema, type SyncCounter } from './syncCounter';
@@ -7,6 +8,7 @@ import { preferencesSchema } from './preferences';
 import { levelSchema } from './content';
 import { readPracticeSelection } from './practiceSelection';
 import { lookupBaseSchema, lookupKey, lookupRecordSchema } from './lookupHistory';
+import { aiKeySetting } from './aiVault';
 
 export const syncByteLimit = 250 * 1024;
 export const syncReferenceLimit = 160;
@@ -22,6 +24,8 @@ const settingPayload = z.discriminatedUnion('key', [
   z.object({ key: z.enum(['desktopNavDisplay', 'mobileNavDisplay']), value: z.enum(['text', 'icon', 'both']) }).strict(),
   z.object({ key: z.literal('onlineDictionary'), value: z.enum(['cambridge', 'oxford', 'wiktionary', 'merriam-webster']) }).strict(),
   z.object({ key: z.enum(['readingPractice', 'listeningPractice']), value: z.string().max(6000).refine(value => { try { readPracticeSelection(value); return true; } catch { return false; } }) }).strict(),
+  // Sealed provider keys: the synced value is ciphertext opened only with the writer's passphrase.
+  aiKeySetting,
 ]);
 export { settingPayload as syncSettingSchema };
 const base = z.object({ id, deviceId: id, counter: syncEventCounterSchema, occurredAt: z.iso.datetime() });
@@ -42,9 +46,12 @@ export const syncEventSchema = z.discriminatedUnion('type', [
   base.extend({ type: z.literal('memory_review'), payload: z.object({ memoryId: reference, rating: z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4)]), configId: reference, assistance: z.object({ answerRevealed: z.boolean(), hintUsed: z.boolean() }).strict() }).strict() }).strict(),
   base.extend({ type: z.literal('lookup'), payload: lookupRecordSchema }).strict(),
   base.extend({ type: z.literal('lookup_remove'), payload: lookupBaseSchema.pick({ kind: true, term: true }).extend({ seen: lookupContext }).strict() }).strict(),
+  base.extend({ type: z.literal('writing_version'), payload: writingSyncVersion }).strict(),
   base.extend({ type: z.literal('lookup_clear'), payload: z.object({ seen: lookupContext }).strict() }).strict(),
 ]);
 export type SyncEvent = z.infer<typeof syncEventSchema>;
+export const legacyKeyEvent = (event: Pick<SyncEvent, 'type' | 'payload'>) =>
+  event.type === 'setting' && 'key' in event.payload && event.payload.key === 'aiKeys';
 export function hasExtendedSyncCounter(event: SyncEvent) {
   return typeof event.counter === 'string' || (event.type === 'lookup_remove' || event.type === 'lookup_clear') && Object.values(event.payload.seen).some(counter => typeof counter === 'string');
 }
@@ -55,7 +62,8 @@ export function hasTreeLookup(event: SyncEvent) {
 export function assertSyncObservation(event: SyncEvent) {
   if ((event.type === 'lookup_remove' || event.type === 'lookup_clear') && Object.values(event.payload.seen).some(counter => compareSyncCounters(counter, event.counter) >= 0)) throw new Error('SYNC_CLOCK_INVALID');
 }
-export const syncBatchSchema = z.object({ product: z.literal('Lingfern'), formatVersion: z.union([z.literal(1), z.literal(2), z.literal(3)]), profileId: profileIdSchema, deviceId: id, batchId: id, events: z.array(syncEventSchema).min(1).max(500) }).strict().superRefine((batch, ctx) => {
+export const syncBatchSchema = z.object({ product: z.literal('Lingfern'), formatVersion: z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4)]), profileId: profileIdSchema, deviceId: id, batchId: id, events: z.array(syncEventSchema).min(1).max(500) }).strict().superRefine((batch, ctx) => {
+  if (batch.events.some(event => (event.type === 'writing_version') !== (batch.formatVersion === 4))) ctx.addIssue({ code: 'custom', message: 'Writing requires isolated format 4 batches' });
   if (batch.formatVersion < 3 && batch.events.some(hasTreeLookup)) ctx.addIssue({ code: 'custom', message: 'Tree lookups require batch format 3' });
   if (batch.formatVersion === 1 && batch.events.some(hasExtendedSyncCounter)) ctx.addIssue({ code: 'custom', message: 'Extended counters require batch format 2' });
   const ids = new Set<string>();

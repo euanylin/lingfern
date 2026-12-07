@@ -1,6 +1,6 @@
 # Identity, sync and MCP configuration
 
-Reuse the existing production GitHub App and Worker bindings for `https://lingfern.com`. [`wrangler.jsonc`](../wrangler.jsonc) lists the bindings and public App identifiers. [Release and recovery](../docs/release-runbook.md) records the authorization, publication and completed real-provider acceptance.
+Reuse the existing production GitHub App and Worker bindings for `https://lingfern.com`. [`wrangler.jsonc`](../wrangler.jsonc) lists the bindings and public App identifiers. [Release and recovery](../docs/release-runbook.md) defines authorization and [real-provider checks](../docs/release-runbook.md#acceptance-boundaries). Record the outcome separately for each deployment.
 
 ## Local development
 

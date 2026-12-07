@@ -40,7 +40,7 @@ Lingfern verbindet englisches Lese- und Hörtraining mit Nachschlagewerkzeugen f
 6. [Offline-Downloads und ZIP-Import](#readme-offline)
 7. [Profile und Sicherungen](#readme-backup)
 8. [Automatische GitHub-Synchronisierung](#readme-sync)
-9. [KI-Übergabe und MCP](#readme-ai)
+9. [Schreiben, KI und MCP](#readme-ai)
 10. [Sprache und Darstellung](#readme-preferences)
 11. [Daten und Datenschutz](#readme-privacy)
 12. [Lokal ausführen und beitragen](#readme-development)
@@ -135,7 +135,7 @@ Wechsle Profile unter **Einstellungen → Sicherung**. Exportiere ein ZIP mit `l
 
 Prüfe vor dem Import Namen und Anzahl der Einträge. Nach der Bestätigung wird das importierte Profil als separates Profil aktiviert. Das Löschen eines lokalen Profils erfordert eine Bestätigung. Andere Profile und Kopien im entfernten Repository bleiben erhalten. Löschst du das letzte Profil, wird ein neues lokales Profil angelegt.
 
-Sicherungen enthalten Sitzungen, Antworten, Antwortentwürfe, Lesezeichen, Suchverlauf, Rückmeldungen und Präferenzen. Sie sind **unverschlüsselt** und enthalten keine installierten Ressourcen/Audios: privat aufbewahren und Ressourcen getrennt installieren.
+Die ZIP-Datei des Profils ist **unverschlüsselt**. Sie enthält Sitzungen, Antworten und Entwürfe, Lesezeichen, Suchverlauf, Rückmeldungen, Einstellungen und Schreibdokumente samt Papierkorb und gespeicherten Versionen. Bewahre sie sicher auf. Installiere Ressourcen und Audios separat und exportiere API-Schlüssel über die verschlüsselte Schlüsselsicherung.
 
 <a id="readme-sync"></a>
 
@@ -143,7 +143,7 @@ Sicherungen enthalten Sitzungen, Antworten, Antwortentwürfe, Lesezeichen, Suchv
 
 1. Verbinde GitHub in den Einstellungen und wähle ein Kontoprofil oder kopiere das lokale Profil dorthin.
 2. Erstelle ein eigenes **privates** Daten-Repository mit einer README-Datei. Gewähre der GitHub App Zugriff und wähle und prüfe das Repository bei der Einrichtung.
-3. Die bidirektionale Synchronisierung überträgt Lernzusammenfassungen, Lesezeichen, Suchverlauf, Präferenzen und unterstützte Löschungen. Offline-Änderungen bleiben bis zur Wiederverbindung erhalten.
+3. Die Synchronisierung überträgt Lernzusammenfassungen, Lesezeichen, Suchverlauf, Einstellungen und unterstützte Löschungen. Ist sie aktiv, lädt sie auch [Dokumentversionen](writing.md#github-sync) innerhalb der Größengrenze samt eingebetteten Bildern und Word-Dateien hoch. Offline-Änderungen werden nach Wiederherstellung der Verbindung übertragen.
 
 Die Karte zeigt laufende/abgeschlossene Synchronisierung, Offline-Wartestatus oder Fehler sowie den letzten Erfolg. Nutze **Jetzt synchronisieren / Erneut versuchen**, pausiere die Automatik oder löse die Repository-Bindung in der Einrichtung. Konfliktdaten lassen sich beim entsprechenden Wiederherstellungsangebot exportieren. Vollständige Sitzungen, Antworten und installierte Audios werden nicht übertragen; dafür dient die Sicherung.
 
@@ -151,7 +151,9 @@ Die Karte zeigt laufende/abgeschlossene Synchronisierung, Offline-Wartestatus od
 
 <a id="readme-ai"></a>
 
-## KI-Übergabe und MCP
+## Schreiben, KI und MCP
+
+Bearbeite, speichere und exportiere Dokumente lokal unter [Schreiben](https://lingfern.com/writing). Der optionale Assistent bietet Hilfen für englisches Schreiben und Forschung. Konfiguriere die Modelle unter **Einstellungen → API**. Sie können nach einer Übung auch Feedback zu offenen Lese- und Höraufgaben geben. [Schreib- und API-Anleitung auf Englisch](writing.md)
 
 - Wähle für geeignete gespeicherte Antworten Ziel, Material/Ausschnitt, Aufgabe, Antwort und Rückmeldung. Vorschau, Kopieren, Markdown-/JSON-Export und unterstützte Systemfreigabe sind möglich. Erhaltenes Feedback einfügen/importieren, prüfen und separat speichern; ursprüngliche Antworten und Bewertungen bleiben unverändert.
 - Verbinde einen **Streamable HTTP + OAuth**-Client mit `https://lingfern.com/mcp` und teile ausdrücklich einen Schnappschuss mit dieser Verbindung. Freigaben enden nach **24 Stunden** oder beim früheren Verbindungsablauf. Verwalte/widerrufe Freigaben und Clients in den Einstellungen. Berechtigte Clients können ihre Schnappschüsse suchen/lesen und mit eigener Berechtigung öffentliche Materialzusammenfassungen durchsuchen. [Einrichtung und Werkzeuge (Englisch)](mcp-clients.md).
@@ -162,7 +164,7 @@ Die Karte zeigt laufende/abgeschlossene Synchronisierung, Offline-Wartestatus od
 
 Vierzehn Oberflächensprachen; helles/dunkles/Systemdesign; getrennte Text-, Symbol- oder gemischte Navigation für Desktop/Mobilgerät; Standard-Onlinewörterbuch; anpassbare Ausgangsniveaus und Interessen; Tastatur, Touch und reduzierte Bewegung.
 
-Die Palette lässt sich unter **Einstellungen** → **Farbthema** ändern. Es gibt **33 Paletten**: **Standard** und 32 Alternativen einschließlich **Farn**, jeweils mit hellen und dunklen Farben. System/Hell/Dunkel wird separat gespeichert. Die Auswahl gilt für die gesamte Website, Einführung und installierte Offline-Seiten; Logo und Farn auf Heute behalten ihre ursprünglichen Markenfarben.
+Die Palette lässt sich unter **Einstellungen** → **Farbthema** ändern. Es gibt **33 Paletten**: **Standard** und 32 Alternativen einschließlich **Farn**, jeweils mit hellen und dunklen Farben. System/Hell/Dunkel wird separat gespeichert. Die Auswahl gilt für die gesamte Website, Einführung und installierte Offline-Seiten einschließlich Logo und Farn auf Heute.
 
 Englische Materialien bleiben Englisch. Geprüfte A1–A2-Anleitungen haben Übersetzungshilfen; B1–C2 und About bleiben Englisch.
 
@@ -174,7 +176,7 @@ Englische Materialien bleiben Englisch. Geprüfte A1–A2-Anleitungen haben Übe
 
 Daten liegen im Websitespeicher dieses Browsers. Sichere sie vor dem Löschen von Websitedaten oder Gerätewechsel. GitHub-Synchronisierung ist optional und ersetzt keine vollständige Sicherung.
 
-Keine Werbung oder standardmäßig aktive Telemetrie. KI erhält nur ausgewählten/geteilten Kontext, nicht den privaten Verlauf. Ein Widerruf entfernt keine bereits empfangenen Kopien bei Dritten. Ergebnisse beschreiben Aufgabenleistung, kein zertifiziertes GER-Niveau oder Prüfungsergebnis.
+Keine Werbung oder standardmäßig aktive Telemetrie. Bei der Nutzung von KI erhält der Anbieter den Kontext deiner Anfrage. Der Schreibassistent kann bis zu zehn frühere Nachrichten aus demselben Chat mitsenden. Ein Widerruf entfernt keine bereits empfangenen Kopien bei Dritten. Ergebnisse beschreiben Aufgabenleistung, kein zertifiziertes GER-Niveau oder Prüfungsergebnis.
 
 <a id="readme-development"></a>
 

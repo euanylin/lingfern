@@ -39,13 +39,13 @@ it('continues writing after restoring numeric exhaustion and round-trips the ext
   const clocks = [{ profileId: 'clock-source', deviceId: 'remote', counter: Number.MAX_SAFE_INTEGER }];
   files['syncClocks.json'] = encoder.encode(JSON.stringify(clocks));
   const manifest = JSON.parse(decoder.decode(files['manifest.json']));
-  expect(manifest.version).toBe(6);
+  expect(manifest.version).toBe(11);
   manifest.files['syncClocks.json'] = { count: 1, bytes: files['syncClocks.json'].length, sha256: [...new Uint8Array(await crypto.subtle.digest('SHA-256', files['syncClocks.json']))].map(value => value.toString(16).padStart(2, '0')).join('') };
   files['manifest.json'] = encoder.encode(JSON.stringify(manifest));
   const restored = await importBackup(await inspectBackup(zipSync(files)));
   await expect(saveSetting(restored, 'theme', 'dark')).resolves.toBeUndefined();
   const extended = await exportBackup(restored);
-  expect(JSON.parse(decoder.decode(unzipSync(extended)['manifest.json'])).version).toBe(7);
+  expect(JSON.parse(decoder.decode(unzipSync(extended)['manifest.json'])).version).toBe(11);
   const mislabeled = unzipSync(extended), header = JSON.parse(decoder.decode(mislabeled['manifest.json']));
   header.version = 6; mislabeled['manifest.json'] = encoder.encode(JSON.stringify(header));
   await expect(inspectBackup(zipSync(mislabeled))).rejects.toThrow('BACKUP_REFERENCE');

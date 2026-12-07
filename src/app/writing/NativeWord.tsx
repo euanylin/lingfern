@@ -1,0 +1,425 @@
+import { dismissOnScroll, pickerMenuPosition } from '../SettingsPicker';
+import { PageZoom, writingPageFit } from './PageZoom';
+import { memo, useCallback, useEffect, useEffectEvent, useImperativeHandle, useLayoutEffect, useRef, useState, type RefObject } from 'react';
+import type { DocxEditorInstance } from '@docx-editor.dev/core';
+import { DocxEditor, LocaleProvider, useDocumentSearch, useDocxEditor, useTranslation, useZoom, type DocxEditorPopups } from '@docx-editor.dev/react';
+import type { TranslationKey, Translations } from '@docx-editor.dev/i18n';
+import '@docx-editor.dev/core/styles/editor.css';
+import type { Locale } from '../../shared/locale';
+import { downloadBlob } from '../downloadTextFile';
+import { fileStem } from './files';
+import type { WritingCopy } from './copy';
+import { prepareNativeWord } from './nativeWordPackage';
+import { ChartButton, ChartPanel, WordChart } from './WordChart';
+import { FindBar } from './FindBar';
+import { WritingIcon } from './WritingIcon';
+import { WordFormatting, WordToolbarScroll, type FirstFormat } from './WordFormatting';
+import { applyFirstFormat, applyFormat } from './wordFormatActions';
+import { uniqueRange } from './offsets';
+import type { PageHandle, ReportPassage } from './WordWorkspace';
+import { WordEditUnsupported, wordMime } from './wordRoundTrip';
+
+const { Menu, Toolbar } = DocxEditor;
+const popups: DocxEditorPopups = {
+  hyperlink: props => <DocxEditor.HyperLink {...props}/>,
+  equation: () => <DocxEditor.Equation/>,
+  contextMenu: props => <DocxEditor.ContextMenu {...props}/>,
+  contentControl: props => <DocxEditor.ContentControl {...props}/>,
+};
+
+function WordFind({ t, close }: { t: WritingCopy; close: () => void }) {
+  const editor = useDocxEditor();
+  const input = useRef<HTMLInputElement>(null);
+  const [replacement, setReplacement] = useState('');
+  const [refused, setRefused] = useState(false);
+  const search = useDocumentSearch();
+  useEffect(() => { input.current?.focus(); }, []);
+  function replace(all: boolean) {
+    const match = search.activeMatch ?? search.matches[0];
+    if (!editor || !match || search.isPending) return;
+    const result = all
+      ? editor.exec({ type: 'replaceAllMatches', query: search.query, text: replacement, matchCase: search.matchCase, wholeWord: search.wholeWord })
+      : editor.exec({ type: 'replaceMatch', match, text: replacement });
+    setRefused(!result.ok || !!result.replacements?.skipped);
+    search.find(search.query, { selectFirst: true });
+  }
+  return <>
+    <FindBar t={t} findInput={input} term={search.query} setTerm={value => { setRefused(false); search.setQuery(value); }}
+      count={search.isPending ? 0 : search.matches.length} active={Math.max(0, search.activeIndex)}
+      matchCase={search.matchCase} setMatchCase={search.setMatchCase} wholeWord={search.wholeWord} setWholeWord={search.setWholeWord}
+      truncated={search.truncated} pending={search.isPending}
+      step={direction => search.goTo((Math.max(0, search.activeIndex) + direction + search.matches.length) % search.matches.length)}
+      replacement={replacement} setReplacement={setReplacement} replaceOne={() => replace(false)} replaceEvery={() => replace(true)}
+      close={() => { search.clear(); close(); editor?.focus(); }}/>
+    {refused && <p className="error" role="alert">{t.wordEditUnsupported}</p>}
+  </>;
+}
+
+// Word mounts its own dialogs asynchronously.
+const wordPopup = [
+  '.docx-menubar__menu', '.docx-toolbar__menu', '.docx-toolbar__mode-menu', '.docx-toolbar__more-panel',
+  '.docx-toolbar__swatch-popup', '.docx-toolbar__alignment-popup', '.docx-editor-toolbar__alignment-popup', '.docx-toolbar__line-spacing-menu',
+  '.docx-toolbar__image-wrap-menu', '.docx-toolbar__reviewers-menu', '.docx-toolbar__table-insert-menu',
+  '.docx-toolbar__chart-insert-menu', '.docx-hf-chrome__options-menu', '.docx-notes-menu',
+  '.docx-contextmenu', '.docx-content-control-menu', '.docx-content-control-widget-popup', '.docx-review__comment-menu-panel',
+].join(',');
+const wordFields = 'form, input:not([type=file], [type=hidden], [type=checkbox], [type=radio], [type=range]), textarea, select, [contenteditable=true]';
+function disableAutofill(root: Element) {
+  if (root.matches(wordFields)) root.setAttribute('autocomplete', 'off');
+  for (const field of root.querySelectorAll(wordFields)) field.setAttribute('autocomplete', 'off');
+  // Allow a pasted hex prefix.
+  const hex = root.querySelector<HTMLInputElement>('.docx-toolbar__swatch-hex');
+  if (hex) hex.maxLength = 7;
+}
+
+// Keep header and footer options inside the viewport.
+function fitPageMenu(viewport: HTMLElement, menu: HTMLElement | null) {
+  if (!menu?.parentElement) return;
+  const anchor = menu.parentElement.getBoundingClientRect();
+  const bounds = viewport.getBoundingClientRect();
+  const above = anchor.top - bounds.top - 8;
+  const below = bounds.bottom - anchor.bottom - 8;
+  const up = below < menu.scrollHeight && above > below;
+  menu.style.top = up ? 'auto' : 'calc(100% + 4px)';
+  menu.style.bottom = up ? 'calc(100% + 4px)' : 'auto';
+  menu.style.maxHeight = Math.max(0, up ? above : below) + 'px';
+  menu.style.translate = 'none';
+  const box = menu.getBoundingClientRect();
+  const left = Math.max(bounds.left + 4, Math.min(box.left, bounds.left + viewport.clientWidth - box.width - 4));
+  menu.style.translate = (left - box.left) + 'px';
+}
+
+// Refresh zoom-dependent controls without losing the selection.
+const WordContent = memo(function WordContent() {
+  useZoom();
+  return <LocaleProvider i18n={{}}><DocxEditor.Content/></LocaleProvider>;
+});
+
+function WordTools({ t, ready, onReady }: { t: WritingCopy; ready: boolean; onReady: (editor: DocxEditorInstance) => void }) {
+  const editor = useDocxEditor();
+  const { t: label } = useTranslation();
+  const zoom = useZoom();
+  useEffect(() => { if (editor) onReady(editor); }, [editor, onReady]);
+  const step = (up: boolean) => {
+    const command = { type: up ? 'increaseFontSize' : 'decreaseFontSize' } as const;
+    const title = label(up ? 'fontSize.increase' : 'fontSize.decrease');
+    return <button type="button" className="button writing-icon-button" aria-label={title} title={title} disabled={!ready}
+      onMouseDown={event => event.preventDefault()} onClick={() => {
+        if (editor) { applyFormat(editor, command); editor.focus(); }
+      }}><WritingIcon name={up ? 'fontLarger' : 'fontSmaller'}/></button>;
+  };
+  return <>
+    <WordFormatting ready={ready} editor={editor} t={t} apply={action => !!editor && applyFormat(editor, action)}
+      fontTools={<>{step(false)}{step(true)}</>}/>
+    {ready && <PageZoom {...zoom} auto={() => zoom.setMode(writingPageFit)}/>}
+  </>;
+}
+
+type Props = {
+  bytes: Uint8Array<ArrayBuffer>; parts: Record<string, Uint8Array>; locale: Locale; catalogue: Translations; title: string; t: WritingCopy; markdown: string; firstFormat?: FirstFormat; unsupported: () => void;
+  commit: (bytes: Uint8Array<ArrayBuffer>) => Promise<void>; openFiles: () => void;
+  handle: RefObject<PageHandle | null>; report?: ReportPassage; onText: (text: string) => void; onState: (state: 'saving' | 'error' | 'saved') => void; discard: () => void;
+};
+
+export default function NativeWord(props: Props) {
+  return <LocaleProvider i18n={props.catalogue}><WordSession {...props}/></LocaleProvider>;
+}
+
+function WordSession({ bytes, parts, locale, title, t, markdown, firstFormat, unsupported, commit, openFiles, handle, report, onText, onState, discard }: Props) {
+  const { t: lookup } = useTranslation();
+  const translate = useCallback((key: string, params?: Record<string, string | number>) => lookup(key as TranslationKey, params), [lookup]);
+  const baseline = useRef<ReturnType<typeof prepareNativeWord>>(null);
+  const [editor, setEditor] = useState<DocxEditorInstance | null>(null);
+  const [ready, setReady] = useState(false);
+  const [media, setMedia] = useState(false);
+  const [recovery, setRecovery] = useState<Uint8Array<ArrayBuffer>>();
+  const [error, setError] = useState('');
+  const [finding, setFinding] = useState(false);
+  const [chartOpen, setChartOpen] = useState(false);
+  const [navigation, setNavigation] = useState(false);
+  const navButton = useRef<HTMLButtonElement>(null);
+  const pages = useRef<HTMLDivElement>(null);
+  const [paneWidth, setPaneWidth] = useState(0);
+  useLayoutEffect(() => {
+    const viewport = pages.current?.querySelector<HTMLElement>('.writing-word-surface');
+    const host = pages.current?.closest('.writing-word-editor');
+    if (!viewport || !host) return;
+    disableAutofill(host);
+    let popup: HTMLElement | null = null;
+    const fit = () => {
+      if (popup?.matches('.docx-hf-chrome__options-menu')) fitPageMenu(viewport, popup);
+      if (popup?.closest('.writing-word-commands') && popup.parentElement) {
+        // Let menus escape the toolbar scrollport.
+        if (!popup.matches(':popover-open')) {
+          popup.dataset.writingToolbarMenu = '';
+          popup.setAttribute('popover', 'manual');
+          popup.showPopover();
+        }
+        const visual = window.visualViewport;
+        const { left, top } = pickerMenuPosition(popup.parentElement.getBoundingClientRect(), popup.getBoundingClientRect(),
+          { left: visual?.offsetLeft ?? 0, top: visual?.offsetTop ?? 0,
+            width: visual?.width ?? window.innerWidth, height: visual?.height ?? window.innerHeight }, 'left');
+        popup.style.left = left + 'px';
+        popup.style.top = top + 'px';
+      }
+    };
+    const resize = new ResizeObserver(() => {
+      // Opening navigation must not rescale the page.
+      setPaneWidth(viewport.clientWidth);
+      fit();
+    });
+    resize.observe(viewport);
+    let stop: (() => void) | undefined;
+    const watch = new MutationObserver(records => {
+      for (const record of records) {
+        if (record.target instanceof Element && record.target.closest('.docx-page')) continue;
+        for (const node of record.addedNodes) if (node instanceof Element) disableAutofill(node);
+      }
+      if (!records.some(record => record.target instanceof Element && !record.target.closest('.docx-page'))) return;
+      const next = host.querySelector<HTMLElement>(wordPopup);
+      if (popup === next) return;
+      stop?.();
+      popup = next;
+      fit();
+      if (!next) return;
+      const close = () => {
+        // Word restores the selection on Escape.
+        next.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+      };
+      const release = dismissOnScroll(next, close);
+      const strip = next.closest('.writing-word-command-strip');
+      const left = strip?.scrollLeft;
+      const scrollTools = () => { if (strip?.scrollLeft !== left) close(); };
+      strip?.addEventListener('scroll', scrollTools);
+      stop = () => { release(); strip?.removeEventListener('scroll', scrollTools); };
+    });
+    watch.observe(host, { childList: true, subtree: true });
+    return () => { resize.disconnect(); watch.disconnect(); stop?.(); };
+  }, [ready]);
+  const [showRuler, setShowRuler] = useState(false);
+  const initial = useRef(firstFormat);
+  const [generation, setGeneration] = useState(0);
+  const changes = useRef(0);
+  const stored = useRef(0);
+  const writing = useRef<Promise<boolean> | null>(null);
+  const [saving, setSaving] = useState(false);
+  const theme = document.documentElement.dataset.theme;
+  const colorMode = theme === 'dark' || theme === 'light' ? theme : 'system';
+  const dark = colorMode === 'dark' || (colorMode === 'system' && matchMedia('(prefers-color-scheme: dark)').matches);
+
+  useEffect(() => {
+    if (!editor) return;
+    let active = true;
+    void editor.save().then(saved => {
+      if (!active) return;
+      baseline.current = prepareNativeWord(parts, bytes, new Uint8Array(saved));
+      setMedia(Object.keys(parts).some(name => name.startsWith('word/media/')));
+      if (initial.current) {
+        if (!applyFirstFormat(editor, initial.current)) { unsupported(); return; }
+        initial.current = undefined;
+        requestAnimationFrame(() => { if (active) editor.focus(); });
+      }
+      setReady(true);
+    }).catch(() => { if (active) unsupported(); });
+    return () => { active = false; baseline.current = null; };
+  }, [editor, bytes, parts, t.wordEditUnsupported]);
+
+  function download(output: Uint8Array<ArrayBuffer>) {
+    downloadBlob(fileStem(title) + '.docx', new Blob([output], { type: wordMime }));
+  }
+
+  async function persist() {
+    const verify = baseline.current;
+    if (!editor || !verify) return false;
+    const target = changes.current;
+    setSaving(true);
+    onState('saving');
+    setRecovery(undefined);
+    setError('');
+    let verified: Uint8Array<ArrayBuffer> | undefined;
+    try {
+      verified = verify(new Uint8Array(await editor.save()));
+      if (verified !== bytes || stored.current) await commit(verified);
+      stored.current = target;
+      if (target === changes.current) onState('saved');
+      return true;
+    } catch (failure) {
+      onState('error');
+      setRecovery(verified);
+      setError(failure instanceof WordEditUnsupported ? t.wordEditUnsupported
+        : failure instanceof Error && failure.message === 'WRITING_CONFLICT' ? t.conflict : t.saveError);
+      return false;
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function save() {
+    while (stored.current !== changes.current) {
+      writing.current ??= persist().finally(() => { writing.current = null; });
+      if (!await writing.current) return false;
+    }
+    return true;
+  }
+
+  function reportSelection() {
+    if (!report || !editor || !ready || changes.current !== stored.current) return;
+    const range = editor.getSelectionRange();
+    if (!range || range.scope.kind !== 'body') { report(); return; }
+    const block = editor.getParagraphText(range.head.blockId);
+    const paragraph = block ? uniqueRange(markdown, block.acceptedText) : undefined;
+    const text = editor.query({ type: 'selectedText' });
+    const selection = paragraph && range.head.blockId === range.anchor.blockId
+      ? uniqueRange(markdown, text, paragraph.start, paragraph.end) : uniqueRange(markdown, text);
+    report(text ? selection ?? null : undefined, paragraph);
+  }
+  useImperativeHandle(handle, () => ({ flush: save, report: reportSelection }));
+  const syncSelection = useEffectEvent(reportSelection);
+  const reporting = !!report;
+  useEffect(() => {
+    if (!reporting || !ready || !editor) return;
+    let timer: ReturnType<typeof setTimeout>;
+    const update = () => { clearTimeout(timer); timer = setTimeout(syncSelection, 120); };
+    update();
+    const stop = editor.on('selectionChange', update);
+    return () => { stop(); clearTimeout(timer); };
+  }, [reporting, ready, editor, markdown, saving]);
+
+  useEffect(() => {
+    if (!ready || !editor) return;
+    const timer = setTimeout(() => onText(editor.getParagraphs().map(block => block.acceptedText.replaceAll('\uFFFC', '')).join('\n')), 180);
+    return () => clearTimeout(timer);
+  }, [ready, editor, generation, onText]);
+
+  const autosave = useEffectEvent(() => { void save(); });
+  useEffect(() => {
+    if (!ready || generation === stored.current || error || saving) return;
+    const timer = setTimeout(autosave, 1500);
+    return () => clearTimeout(timer);
+  }, [generation, ready, error, saving]);
+
+  useLayoutEffect(() => {
+    const leaving = () => { if (document.visibilityState === 'hidden') autosave(); };
+    const leave = (event: BeforeUnloadEvent) => {
+      if (changes.current !== stored.current) event.preventDefault();
+    };
+    window.addEventListener('beforeunload', leave);
+    document.addEventListener('visibilitychange', leaving);
+    return () => {
+      window.removeEventListener('beforeunload', leave);
+      document.removeEventListener('visibilitychange', leaving);
+      if (stored.current !== changes.current) autosave();
+    };
+  }, []);
+
+  return <>
+    {error && <p className="error" role="alert">{error}</p>}
+    {error && changes.current !== stored.current && <div className="writing-actions">
+      {!recovery && <button className="button" type="button" onClick={() => void save()}>{t.retry}</button>}
+      {recovery && <button className="button" type="button" onClick={() => download(recovery)}>{t.fileSaveAs}</button>}
+      <button className="button" type="button" onClick={() => {
+        if (!window.confirm(t.wordDiscard)) return;
+        stored.current = changes.current;
+        discard();
+      }}>{t.cancel}</button>
+    </div>}
+    {ready && media && <p className="writing-file-status" role="status">{t.wordMediaPreview}</p>}
+    <div className={'writing-word-editor docx-editor' + (dark ? ' dark' : '')} inert={!ready}
+      onKeyDownCapture={event => {
+        // Prevent Enter from editing the restored selection.
+        if (event.key === 'Enter' && event.target instanceof HTMLInputElement &&
+          event.target.matches('.docx-toolbar__swatch-hex') && !event.nativeEvent.isComposing && event.keyCode !== 229) {
+          event.preventDefault();
+          event.stopPropagation();
+          event.target.parentElement?.querySelector<HTMLButtonElement>('.docx-toolbar__swatch-apply:enabled')?.click();
+          return;
+        }
+        if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'f') {
+          event.preventDefault();
+          setNavigation(false);
+          setFinding(true);
+          event.currentTarget.querySelector<HTMLInputElement>('.writing-find-bar input')?.select();
+        }
+      }}>
+      <DocxEditor.Root document={bytes} locale={locale} colorMode={colorMode} mode="edit" zoomMode={writingPageFit}
+        popups={popups} onChange={change => {
+          if (!baseline.current || change.source) return;
+          setGeneration(++changes.current);
+          setError('');
+          setRecovery(undefined);
+          onState('saving');
+        }}>
+        <DocxEditor.UnsupportedElement match={element => element.graphicKind === 'chart'}>
+          {({ element }) => <WordChart drawingNodeId={element.nodeId}/>}
+        </DocxEditor.UnsupportedElement>
+        <div className="writing-word-menu">
+          <Menu t={translate} onSave={() => void save()} reportIssue={false} onOpen={openFiles}>
+            <Menu.File hidden/>
+            <Menu.Format>
+              <Menu.Item slotId="text.bold" hidden/>
+              <Menu.Item slotId="text.italic" hidden/>
+              <Menu.Item slotId="text.underline" hidden/>
+              <Menu.Item slotId="text.strike" hidden/>
+              <Menu.Item slotId="format.painter" hidden/>
+              <Menu.Item slotId="format.clear" hidden/>
+              <Menu.PageSetup/>
+              <Menu.Row active={showRuler} onSelect={() => setShowRuler(value => !value)}>{lookup('ruler.horizontal')}</Menu.Row>
+            </Menu.Format>
+          </Menu>
+          <ChartButton open={chartOpen} toggle={() => setChartOpen(!chartOpen)}/>
+          <button ref={navButton} className="button writing-icon-button writing-navigation-trigger" type="button"
+            aria-label={lookup('navigation.ariaLabel')} title={lookup('navigation.ariaLabel')} aria-expanded={navigation}
+            onClick={() => {
+              setFinding(false);
+              setNavigation(!navigation);
+              if (!navigation) requestAnimationFrame(() => navButton.current?.closest('.writing-word-editor')
+                ?.querySelector<HTMLButtonElement>('.docx-nav [role=tab][aria-selected=true]')?.focus({ preventScroll: true }));
+            }}><WritingIcon name="outline"/></button>
+          <button className="button writing-icon-button" type="button" aria-label={t.find} title={t.find}
+            aria-expanded={finding} onClick={() => { setNavigation(false); setFinding(!finding); }}><WritingIcon name="search"/></button>
+        </div>
+        <WordTools ready={ready} t={t} onReady={setEditor}/>
+        <WordToolbarScroll className="writing-word-command-row" stripClassName="writing-word-command-strip" t={t}>
+          <Toolbar t={translate} className="writing-word-commands" overflow={false}>
+            <Toolbar.Undo hidden/>
+            <Toolbar.Redo hidden/>
+            <Toolbar.Superscript hidden/>
+            <Toolbar.Subscript hidden/>
+            <Toolbar.Alignment hidden/>
+            <Toolbar.LineSpacing hidden/>
+            <Toolbar.Slot slotId="font.family" hidden/>
+            <Toolbar.Slot slotId="font.size" hidden/>
+            <Toolbar.Slot slotId="zoom.level" hidden/>
+            <Toolbar.Slot slotId="chart.title" hidden/>
+            <Toolbar.Slot slotId="chart.legend" hidden/>
+            <Toolbar.Slot slotId="image.editChart" hidden/>
+          </Toolbar>
+        </WordToolbarScroll>
+        {finding && <WordFind t={t} close={() => setFinding(false)}/>}
+        {showRuler && <DocxEditor.HorizontalRuler/>}
+        <DocxEditor.FontNotice/>
+        <div className="writing-word-pages" ref={pages}>
+          <DocxEditor.Navigation t={translate} findShortcut={false} toggle={false} open={navigation} paneWidth={paneWidth}
+            onOpenChange={open => { if (open) setFinding(false); setNavigation(open); }}>
+            <DocxEditor.Navigation.Header>
+              <DocxEditor.Navigation.Title/>
+              <DocxEditor.Navigation.Close><WritingIcon name="close"/></DocxEditor.Navigation.Close>
+            </DocxEditor.Navigation.Header>
+            <DocxEditor.Navigation.Tabs/>
+            <DocxEditor.Navigation.Headings/>
+            <DocxEditor.Navigation.Find/>
+            <DocxEditor.Navigation.GoTo/>
+          </DocxEditor.Navigation>
+          <DocxEditor.Viewport className="writing-word-surface">
+            <DocxEditor.HeaderFooterChrome/>
+            <DocxEditor.NotesChrome/>
+            <WordContent/>
+          </DocxEditor.Viewport>
+          {chartOpen && <ChartPanel close={() => setChartOpen(false)}/>}
+          <DocxEditor.PageNumber/>
+          <DocxEditor.Loading overlay/>
+        </div>
+      </DocxEditor.Root>
+    </div>
+  </>;
+}

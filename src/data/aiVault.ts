@@ -1,0 +1,151 @@
+import { db, syncClocks } from './db';
+import { aiVaultBlob, aiVaultPayload, aiVaultRecord, type AiVaultBlob, type AiVaultPayload, type AiVaultRecord } from '../shared/aiVault';
+import { cleanApiSettings, type ApiSettings } from '../shared/apiSettings';
+import { providerKey, writingModelIdentity } from '../shared/writingAi';
+
+const records = db.table('aiVaultRecords');
+const secrets = db.table('aiVaultSecrets');
+const device = db.table('aiVaultDevice');
+const api = db.table<ApiSettings, string>('apiSettings');
+
+const encoder = new TextEncoder();
+const decoder = new TextDecoder();
+const iterations = 210_000;
+const additional = encoder.encode('lingfern:ai-vault');
+
+function encode(bytes: Uint8Array) { let text = ''; for (const byte of bytes) text += String.fromCharCode(byte); return btoa(text).replaceAll('+', '-').replaceAll('/', '_').replaceAll('=', ''); }
+function decode(value: string) { const text = atob(value.replaceAll('-', '+').replaceAll('_', '/')); return Uint8Array.from(text, character => character.charCodeAt(0)); }
+
+// A non-extractable device key keeps stored secrets unreadable outside this browser origin.
+async function deviceKey() {
+  const stored = await device.get('device');
+  if (stored?.key) return stored.key as CryptoKey;
+  const key = await crypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+  return db.transaction('rw', device, async () => {
+    const current = await device.get('device');
+    if (current?.key) return current.key as CryptoKey;
+    await device.add({ id: 'device', key });
+    return key;
+  });
+}
+
+async function sealValue(value: string, key: CryptoKey) {
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const data = await crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: additional }, key, encoder.encode(value));
+  return { iv: encode(iv), data: encode(new Uint8Array(data)) };
+}
+
+async function openValue(sealed: { iv: string; data: string } | undefined, key: CryptoKey | undefined) {
+  if (!sealed || !key) throw new Error('AI_KEY_MISSING');
+  const data = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: decode(sealed.iv), additionalData: additional }, key, decode(sealed.data));
+  return decoder.decode(data);
+}
+
+async function passphraseKey(passphrase: string, salt: Uint8Array<ArrayBuffer>, rounds: number, usage: KeyUsage[]) {
+  const base = await crypto.subtle.importKey('raw', encoder.encode(passphrase), 'PBKDF2', false, ['deriveKey']);
+  return crypto.subtle.deriveKey({ name: 'PBKDF2', hash: 'SHA-256', salt, iterations: rounds }, base, { name: 'AES-GCM', length: 256 }, false, usage);
+}
+
+export async function listAiKeys(profileId: string): Promise<AiVaultRecord[]> {
+  const rows = await records.where('profileId').equals(profileId).toArray();
+  return rows.map(row => aiVaultRecord.parse({
+    id: row.id, provider: row.provider, label: row.label, ...(row.baseUrl ? { baseUrl: row.baseUrl } : {}),
+    ...(row.model ? { model: row.model } : {}), createdAt: row.createdAt, updatedAt: row.updatedAt,
+  })).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+}
+
+type KeyInput = Pick<AiVaultRecord, 'id' | 'provider' | 'label' | 'baseUrl' | 'model'> & { key: string };
+
+export async function saveAiKey(profileId: string, input: KeyInput) {
+  const sealed = await sealValue(providerKey.parse(input.key), await deviceKey());
+  return db.transaction('rw', records, secrets, api, syncClocks, () => putKey(profileId, input, sealed));
+}
+
+async function putKey(profileId: string, input: KeyInput, sealed: { iv: string; data: string }) {
+  const now = new Date().toISOString();
+  const name = input.label.trim() || input.key.slice(-4);
+  if ((await syncClocks.get(profileId))?.deleted) throw new Error('PROFILE_DELETED');
+  const existing = await records.get([profileId, input.id]);
+  const model = input.model ?? existing?.model;
+  const record = aiVaultRecord.parse({
+    id: input.id, provider: input.provider, label: name,
+    ...(input.baseUrl ? { baseUrl: input.baseUrl.replace(/\/+$/, '') } : {}), ...(model ? { model } : {}),
+    createdAt: existing?.createdAt ?? now, updatedAt: now,
+  });
+  await records.put({ ...record, profileId });
+  await secrets.put({ profileId, id: record.id, ...sealed });
+  const config = await api.get(profileId);
+  if (!config || !existing || existing.baseUrl === record.baseUrl && existing.provider === record.provider) return record;
+  const models = config.models.map(model => model.credentialId !== record.id ? model
+    : { ...model, provider: record.provider, baseUrl: record.baseUrl });
+  const remap = (id: string | undefined) => {
+    const position = config.models.findIndex(model => writingModelIdentity(model) === id);
+    return position < 0 ? undefined : writingModelIdentity(models[position]);
+  };
+  await api.put(cleanApiSettings({ ...config, models, defaultModel: remap(config.defaultModel),
+    choices: Object.fromEntries(Object.entries(config.choices).map(([feature, id]) => [feature, remap(id)])) }));
+  return record;
+}
+
+function credentialSnapshot(profileId: string) {
+  return db.transaction('r', records, secrets, device, async () => {
+    const rows = await listAiKeys(profileId);
+    return { rows, sealed: await secrets.bulkGet(rows.map(row => [profileId, row.id])), key: (await device.get('device'))?.key as CryptoKey | undefined };
+  });
+}
+
+export async function readAiCredentials(profileId: string) {
+  const { rows, sealed, key } = await credentialSnapshot(profileId);
+  if (!key) return [];
+  const decoded = await Promise.allSettled(rows.map(async (row, index) => ({
+    ...row, key: await openValue(sealed[index], key),
+  })));
+  return decoded.flatMap(result => result.status === 'fulfilled' ? [result.value] : []);
+}
+
+export async function removeAiKey(profileId: string, id: string) {
+  await db.transaction('rw', records, secrets, async () => {
+    await records.delete([profileId, id]);
+    await secrets.delete([profileId, id]);
+  });
+}
+
+// An explicitly requested local export uses a separate passphrase.
+export async function sealAiKeys(profileId: string, passphrase: string): Promise<AiVaultBlob> {
+  const { rows, sealed, key: deviceSecret } = await credentialSnapshot(profileId);
+  const entries = await Promise.all(rows.map(async (row, i) => [row.id, await openValue(sealed[i], deviceSecret)]));
+  const content = { ids: rows.map(row => row.id), secrets: Object.fromEntries(entries) };
+  const payload = aiVaultPayload.parse({ records: rows, content });
+  const salt = crypto.getRandomValues(new Uint8Array(16));
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const key = await passphraseKey(passphrase, salt, iterations, ['encrypt']);
+  const data = await crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: additional }, key, encoder.encode(JSON.stringify(payload)));
+  return aiVaultBlob.parse({ v: 1, kdf: 'PBKDF2-SHA256', iterations, salt: encode(salt), iv: encode(iv), data: encode(new Uint8Array(data)) });
+}
+
+export async function openAiKeys(passphrase: string, blob: AiVaultBlob): Promise<AiVaultPayload> {
+  const sealed = aiVaultBlob.parse(blob);
+  const key = await passphraseKey(passphrase, decode(sealed.salt), sealed.iterations, ['decrypt']);
+  try {
+    const data = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: decode(sealed.iv), additionalData: additional }, key, decode(sealed.data));
+    return aiVaultPayload.parse(JSON.parse(decoder.decode(data)));
+  } catch { throw new Error('AI_VAULT_PASSPHRASE'); }
+}
+
+// Allow manual recovery of a legacy encrypted settings record.
+export async function savedAiKeysBlob(profileId: string) {
+  const row = await db.table('settings').get(`profile:${profileId}:aiKeys`);
+  if (!row) return;
+  try { return aiVaultBlob.safeParse(JSON.parse(row.value)).data; } catch { return; }
+}
+
+// Encrypt before the transaction so an interrupted restore cannot leave half the keys replaced.
+export async function mergeAiKeys(profileId: string, payload: AiVaultPayload) {
+  const { records: rows, content } = aiVaultPayload.parse(payload);
+  if (!rows.length) return;
+  const key = await deviceKey();
+  const sealed = await Promise.all(rows.map(row => sealValue(content.secrets[row.id], key)));
+  await db.transaction('rw', records, secrets, api, syncClocks, async () => {
+    for (const [i, row] of rows.entries()) await putKey(profileId, { ...row, key: content.secrets[row.id] }, sealed[i]);
+  });
+}

@@ -168,9 +168,11 @@ test('a failed learning download offers retry without losing the saved session',
 });
 
 test('a failed optional account module leaves local settings and backup usable', async ({ page }) => {
-  await page.route('**/src/app/GithubIdentity.tsx', route => route.abort('failed'));
+  let blocked = 0;
+  await page.route('**/src/app/GithubIdentity.tsx*', route => { blocked++; return route.abort('failed'); });
   await page.goto('/settings');
   await expect(page.getByRole('alert')).toContainText(languagePacks['zh-Hans'].app.readError);
+  expect(blocked).toBeGreaterThan(0);
   await expect(page.getByRole('button', { name: '下载备份', exact: true })).toBeVisible();
   await expect(page.locator('.settings-language .setting-trigger')).toBeEnabled();
   const download = page.waitForEvent('download');

@@ -23,7 +23,7 @@ for (const width of [1440, 320]) test(`history rows expose confirmed deletion wi
     const back = page.locator('.records-back');
     await expect(back).toHaveText('←'); await expect(back).toHaveAccessibleName('今日');
     await expect(back).toHaveCSS('text-decoration-line', 'none');
-    expect((await back.boundingBox())!.width).toBeGreaterThanOrEqual(44);
+    await expect.poll(async () => (await back.boundingBox())?.width ?? 0).toBeGreaterThanOrEqual(44);
     await back.focus(); await back.press('Enter'); await expect(page).toHaveURL(/\/today$/);
     await page.locator('.records-link').click();
     await expect(page.getByRole('heading', { name: '已保存任务', exact: true })).toHaveCount(0);
@@ -37,7 +37,7 @@ for (const width of [1440, 320]) test(`history rows expose confirmed deletion wi
     await expect(disclosure).toHaveAttribute('aria-expanded', 'true');
     await expect(page.locator('.history-entry-records section')).toHaveCount(1);
     await disclosure.click(); await expect(page.locator('.history-entry-records section')).toHaveCount(0);
-    await page.screenshot({ path: `output/playwright/history-polish-today-${width}.png`, fullPage: true });
+    await page.screenshot({ path: test.info().outputPath(`history-polish-today-${width}.png`), fullPage: true });
     const remove = page.locator('.history-entry-heading .history-delete');
     await expect(remove).toBeVisible();
     const toggleRect = await disclosure.boundingBox(), deleteRect = await remove.boundingBox();
@@ -53,7 +53,7 @@ for (const width of [1440, 320]) test(`history rows expose confirmed deletion wi
     await remove.click(); await dialog.getByRole('button', { name: '取消', exact: true }).click();
     await expect(page.locator('.history-grid .history')).toHaveCount(1);
     await remove.click();
-    await page.screenshot({ path: `output/playwright/history-delete-confirm-${width}.png`, fullPage: true });
+    await page.screenshot({ path: test.info().outputPath(`history-delete-confirm-${width}.png`), fullPage: true });
     await dialog.getByRole('button', { name: '确认删除', exact: true }).click();
     await expect(page.locator('.history-grid .history')).toHaveCount(0);
     expect(await page.evaluate(async id => (await import('/src/data/db.ts' as string)).sessions.get(id), id)).toBeUndefined();
@@ -69,7 +69,7 @@ for (const width of [1440, 320]) test(`history rows expose confirmed deletion wi
     const kindRect = await first.locator('.lookup-history-kind').boundingBox();
     expect(rect!.x + rect!.width).toBeLessThanOrEqual(kindRect!.x);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-    await page.screenshot({ path: `output/playwright/history-delete-library-${width}.png`, fullPage: true });
+    await page.screenshot({ path: test.info().outputPath(`history-delete-library-${width}.png`), fullPage: true });
     await lookupRemove.click(); await page.keyboard.press('Escape'); await expect(lookupRemove).toBeFocused();
     for (let count = 3; count > 0; count--) {
       await page.locator('.lookup-history-list .history-delete').first().click();

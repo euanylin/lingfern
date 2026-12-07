@@ -8,6 +8,7 @@ export const publicPages: Readonly<Record<string, { title: string; descriptionKe
   '/library/ipa': { title: 'IPA chart', descriptionKey: 'ipa' },
   '/library/grammar': { title: 'Usage', descriptionKey: 'grammar' },
   '/library/trees': { title: 'Syntax tree', descriptionKey: 'trees' },
+  '/writing': { title: 'Writing', descriptionKey: 'writing' },
   '/settings/about': { title: 'About', descriptionKey: 'about' },
 };
 // Text objects avoid Static Assets' automatic redirects for HTML filenames.
@@ -16,7 +17,7 @@ export const prerenderPath = (path: string, locale: Locale = 'en') => Object.has
 export function pageSeo(pathname: string, search = '', locale: Locale = 'en') {
   const path = pathname === '/' ? '/introduction' : pathname;
   const page = publicPages[path];
-  const query = path.startsWith('/library/') && new URLSearchParams(search).has('q');
+  const query = path === '/writing' ? Boolean(search) : path.startsWith('/library/') && new URLSearchParams(search).has('q');
   return {
     title: page?.title ?? 'Lingfern',
     description: page ? seoCopy[locale][page.descriptionKey] : seoCopy[locale].description,

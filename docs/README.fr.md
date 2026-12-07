@@ -40,7 +40,7 @@ Lingfern associe des exercices de lecture et de compréhension orale en anglais 
 6. [Téléchargements hors ligne et import de ZIP](#readme-offline)
 7. [Profils et sauvegardes](#readme-backup)
 8. [Synchronisation GitHub automatique](#readme-sync)
-9. [Transfert vers une IA et MCP](#readme-ai)
+9. [Écriture, IA et MCP](#readme-ai)
 10. [Langue et apparence](#readme-preferences)
 11. [Données et confidentialité](#readme-privacy)
 12. [Exécution locale et contributions](#readme-development)
@@ -135,7 +135,7 @@ Changez de profil dans **Paramètres → Sauvegarde**. Exportez un ZIP nommé `l
 
 Vérifiez le nom et le nombre d’enregistrements avant l’import. Une fois l’import confirmé, le nouveau profil devient actif. La suppression d’un profil local demande confirmation. Les autres profils et les copies du dépôt distant sont conservés. Si vous supprimez le dernier profil, un nouveau profil local est créé.
 
-Les sauvegardes contiennent sessions, réponses, brouillons de réponses, favoris, historique, retours et préférences. Elles sont **non chiffrées**, sans les packs ni l’audio installés : gardez-les privées et réinstallez les ressources séparément.
+Le ZIP du profil est **non chiffré**. Il contient les sessions, réponses et brouillons, favoris, recherches, retours, préférences et documents de rédaction, y compris la corbeille et les versions enregistrées. Gardez-le en lieu sûr. Réinstallez les ressources et les fichiers audio séparément. Les clés API disposent de leur propre export chiffré.
 
 <a id="readme-sync"></a>
 
@@ -143,7 +143,7 @@ Les sauvegardes contiennent sessions, réponses, brouillons de réponses, favori
 
 1. Connectez GitHub dans les Paramètres ; choisissez un profil du compte ou copiez-y votre profil local.
 2. Créez un dépôt de données dédié **privé** avec un fichier README. Donnez accès à la GitHub App, puis sélectionnez et vérifiez le dépôt pendant la configuration.
-3. La synchronisation bidirectionnelle échange résumés d’apprentissage, favoris, historique, préférences et suppressions prises en charge. Les changements hors ligne attendent la reconnexion.
+3. La synchronisation transfère les résumés d’apprentissage, favoris, recherches, préférences et suppressions prises en charge. Une fois activée, elle envoie aussi les [versions des documents](writing.md#github-sync) respectant la limite de taille, images intégrées et fichiers Word compris. Les modifications hors ligne sont envoyées à la reconnexion.
 
 La carte indique synchronisation en cours, terminée, en attente hors ligne ou échec, ainsi que la dernière réussite. Utilisez **Synchroniser / Réessayer**, suspendez l’automatisme ou détachez le dépôt dans la configuration. Les données conflictuelles sont exportables lorsque cette récupération est proposée. Sessions complètes, réponses et audio ne sont pas transférés : utilisez une sauvegarde pour tous les enregistrements.
 
@@ -151,7 +151,9 @@ La carte indique synchronisation en cours, terminée, en attente hors ligne ou �
 
 <a id="readme-ai"></a>
 
-## Transfert vers une IA et MCP
+## Écriture, IA et MCP
+
+Modifiez, enregistrez et exportez vos documents localement dans [Écriture](https://lingfern.com/writing). L’assistant facultatif propose des compétences en rédaction anglaise et en recherche. Configurez les modèles dans **Paramètres → API** pour demander aussi un retour sur les réponses libres après les exercices de lecture et d’écoute. [Guide de l’écriture et de l’API en anglais](writing.md)
 
 - Pour une réponse enregistrée compatible, choisissez objectif, support/extrait, question, réponse et retour. Prévisualisez, copiez, exportez en Markdown/JSON ou utilisez le partage système disponible. Collez/importez le retour reçu, vérifiez-le et enregistrez-le séparément ; réponses et scores d’origine restent intacts.
 - Connectez un client **Streamable HTTP + OAuth** à `https://lingfern.com/mcp`, puis partagez explicitement un instantané avec cette connexion. Il expire après **24 heures**, ou avant si la connexion expire. Gérez/révoquez partages et clients dans les Paramètres. Les clients autorisés recherchent/lisent leurs instantanés et, avec une permission distincte, recherchent les résumés de supports publics. [Configuration et outils (anglais)](mcp-clients.md).
@@ -162,7 +164,7 @@ La carte indique synchronisation en cours, terminée, en attente hors ligne ou �
 
 Quatorze langues d’interface ; thème clair/sombre/système ; navigation texte, icônes ou mixte distincte sur ordinateur et mobile ; dictionnaire externe par défaut ; points de départ et intérêts modifiables ; clavier, tactile et préférence de réduction des animations.
 
-Changez de couleurs dans **Paramètres** → **Palette**. **33 palettes** sont proposées : **Par défaut** et 32 alternatives, dont **Fougère**, toutes en clair et sombre. Le mode système/clair/sombre est enregistré séparément. Les couleurs suivent vos préférences sur le site, l’introduction et les pages installées hors ligne ; le logo et la fougère d’Aujourd’hui gardent leurs couleurs d’origine.
+Changez de couleurs dans **Paramètres** → **Palette**. **33 palettes** sont proposées : **Par défaut** et 32 alternatives, dont **Fougère**, toutes en clair et sombre. Le mode système/clair/sombre est enregistré séparément. Les couleurs suivent vos préférences sur le site, l’introduction et les pages installées hors ligne, y compris le logo et la fougère d’Aujourd’hui.
 
 Les supports anglais restent en anglais. Les consignes A1–A2 révisées ont une aide traduite ; les consignes B1–C2 et About restent en anglais.
 
@@ -174,7 +176,7 @@ Les supports anglais restent en anglais. Les consignes A1–A2 révisées ont un
 
 Les données restent dans le stockage du site de ce navigateur. Sauvegardez avant de l’effacer ou de changer d’appareil. La synchronisation GitHub est facultative et ne remplace pas une sauvegarde complète.
 
-Aucune publicité ni télémétrie activée par défaut. L’IA ne reçoit que le contexte sélectionné/partagé, pas l’historique privé. Une révocation ne peut effacer les copies déjà reçues ailleurs. Les résultats décrivent des performances aux tâches, pas un niveau CECR certifié ni une note d’examen.
+Aucune publicité ni télémétrie activée par défaut. Lorsque vous utilisez l’IA, le fournisseur reçoit le contexte de votre demande. L’assistant de rédaction peut y joindre jusqu’à dix messages précédents de la même conversation. Une révocation ne peut effacer les copies déjà reçues ailleurs. Les résultats décrivent des performances aux tâches, pas un niveau CECR certifié ni une note d’examen.
 
 <a id="readme-development"></a>
 

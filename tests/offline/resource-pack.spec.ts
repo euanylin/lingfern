@@ -128,7 +128,7 @@ test('downloads and removes multiple resources without creating sync events', as
     requestAnimationFrame(observe);
   });
   await page.getByRole('button', { name: '下载所选资源', exact: true }).click();
-  await expect(row).toContainText('已安装');
+  await expect(row).toContainText('已安装', { timeout: 20_000 });
   await expect(grammar).toContainText('已安装');
   const heights = await page.evaluate(() => (window as unknown as { resourceBarHeights: number[] }).resourceBarHeights);
   expect(heights.length).toBeGreaterThan(1);

@@ -4,6 +4,7 @@ import { appendSyncEvent, boundedReferences, readSyncEvents } from './sync';
 import { exposureContactKey, projectSyncEvents } from '../shared/sync';
 import { questions } from '../shared/content';
 import { profileIdSchema } from '../shared/repository';
+import { writingPositionKey } from './writing';
 
 export async function deleteLocalProfile(profileId: string, expectedName: string) {
   profileIdSchema.parse(profileId);
@@ -16,6 +17,9 @@ export async function deleteLocalProfile(profileId: string, expectedName: string
     if (lease && JSON.parse(lease.value).expiresAt > Date.now()) throw new Error('BUSY');
     for (const table of db.tables) {
       if (table.name === 'profiles' || table.name === 'settings') continue;
+      // The device key is shared by every profile and holds no learner data; only stray rows that
+      // claim this profile are removed, so the shared key survives.
+      if (table.name === 'aiVaultDevice') { await table.filter((row: { profileId?: string }) => row.profileId === profileId).delete(); continue; }
       if (table.name === 'exposures') await table.where('[profileId+rootId]').between([profileId, Dexie.minKey], [profileId, Dexie.maxKey]).delete();
       else await table.where('profileId').equals(profileId).delete();
     }
@@ -31,11 +35,13 @@ export async function deleteLocalProfile(profileId: string, expectedName: string
     await settings.put({ key: 'activeProfile', value: next.id });
     return next.id;
   });
-  if (typeof navigator !== 'undefined' && navigator.locks) return navigator.locks.request(`lingfern-sync:${profileId}`, { ifAvailable: true }, lock => {
-    if (!lock) throw new Error('BUSY');
-    return remove();
-  });
-  return remove();
+  const next = typeof navigator !== 'undefined' && navigator.locks
+    ? await navigator.locks.request(`lingfern-sync:${profileId}`, { ifAvailable: true }, lock => {
+      if (!lock) throw new Error('BUSY');
+      return remove();
+    }) : await remove();
+  try { localStorage.removeItem(writingPositionKey(profileId)); } catch { /* Storage may be unavailable. */ }
+  return next;
 }
 
 async function purge(profileId: string) {

@@ -1,0 +1,25 @@
+---
+name: journal-adapter
+description: Build descriptive journal profiles from classified local full texts, or compare an existing applied-linguistics manuscript with verified journal requirements and eligible style references. Use for journal profile BUILD and scoped adaptation APPLY; does not recommend journals or submit manuscripts.
+---
+
+# Journal adaptation
+
+Read the [workflow](https://github.com/euanylin/applied-linguistics-research-skill-pack/blob/578c2c74ece463a99575aa89ad6c3d2e68d8845c/references/workflow.md) and [protocol](../../references/protocol.md), then the [journal-profile rules](https://github.com/euanylin/applied-linguistics-research-skill-pack/blob/578c2c74ece463a99575aa89ad6c3d2e68d8845c/journals/README.md).
+
+Select `mode: build` for corpus/profile construction and read [BUILD](https://github.com/euanylin/applied-linguistics-research-skill-pack/blob/578c2c74ece463a99575aa89ad6c3d2e68d8845c/references/journal-build.md); save its unique profile directory and audit without requiring a manuscript workspace. For manuscript checks/adaptations use `mode: apply`, read [APPLY](../../references/journal-apply.md), and use the normal proposal workspace. Missing full texts cannot be replaced with metadata or abstract statistics.
+
+When asked to run BUILD checks on a supplied manifest, keep `journal-adapter` as the primary task even if a missing classification or empty pool prevents style metrics. Report the gate result using the declared scope. An explicitly unsupported operation such as pooling mixed-methods registered-report stages still follows the unsupported-task route.
+
+- Establish the journal, official article type, and authorized scope. Internal `empirical-article` does not automatically map to every journal's Original Manuscript; first verify type mappings, study tags, and registered-report stages.
+- Look up the journal in the [profile catalogue](https://github.com/euanylin/applied-linguistics-research-skill-pack/blob/578c2c74ece463a99575aa89ad6c3d2e68d8845c/journals/README.md), including Foreign Language Education in China. For another journal, save the verified official rules and their provenance in the run. Use the [BUILD procedure](https://github.com/euanylin/applied-linguistics-research-skill-pack/blob/578c2c74ece463a99575aa89ad6c3d2e68d8845c/references/journal-build.md) to compare editions and prepare original-source spot checks.
+- Check each rule's applicability, `required/recommended` status, source location, verification date, and verification status. Only applicable, `verified`, mandatory rules can support compliance decisions; an unknown `null` value does not mean there is no requirement. At submission depth, recheck the official source during the current run. Inaccessible, conflicting, or stale rules remain unresolved; do not mark cached rules as passed without rechecking.
+- Separate submission requirements, scientific argument, and optional style. Recheck each corpus metric's matching scope, non-synthetic status, reviewed pool/metric quality, and effective n>=15 before using it. Descriptive quartiles and frequent moves are optional references. Do not invent statistics or substitute exemplars for official requirements.
+- Use the [submission procedure](../../references/submission-checks.md) for counts, anonymity and reference checks. A request for submission checks alone routes directly to submission-checker.
+- “Save a report only” selects report-only APPLY. Run `run_workspace.py init` before drafting, write the comparison to the returned run's `report.md`, and retain the profile identity, evidence and audit there. Finalize and verify the run and link its report. Omit the candidate and diff. Use an embedded audit in a single file only when the user explicitly forbids saving **internal working records**. In that case state that a run seal is unavailable. Revise target text only with user authorization. For Word delivery, follow the [tracked export procedure](https://github.com/euanylin/applied-linguistics-research-skill-pack/blob/578c2c74ece463a99575aa89ad6c3d2e68d8845c/references/word-and-zotero.md).
+
+If the author requests adaptation and the supplied passage lacks results needed for a factual rewrite, deliver a short author-fillable scaffold in the report. Tie the prompts to the supplied passage, identify which result or design detail would resolve each gap, and label the scaffold as optional author work. Respect report-only requests and limits on additional files. Leave the manuscript unchanged unless the supplied evidence supports a specific authorized edit. An offline rule check remains unresolved.
+
+Do not upload the manuscript to a new service or submit it. Preserve a user's choice to depart from a requirement, but do not mark the affected item compliant.
+
+Use the [selected-example workflow](https://github.com/euanylin/applied-linguistics-research-skill-pack/blob/578c2c74ece463a99575aa89ad6c3d2e68d8845c/references/workflow.md) for separately attributed suggestions from a named reference collection.

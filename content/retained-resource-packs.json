@@ -66,6 +66,20 @@
       "path": "/packs/corpus-open-reading-66449e4c168f26a4.zip",
       "bytes": 4986805,
       "sha256": "9421e6deb242aec9033ec029e90950cfa101193208c8e7d41ba259d6aad328c6"
+    },
+    {
+      "id": "ipa",
+      "version": "e80442fbb47daa9c",
+      "path": "/packs/ipa-e80442fbb47daa9c.zip",
+      "bytes": 3596925,
+      "sha256": "226ecc3362cd799d4baf9d2f20774336c3b41cd374e0e7f0b8fad23acd3453bc"
+    },
+    {
+      "id": "grammar",
+      "version": "5ecb8c7e2f612912",
+      "path": "/packs/grammar-5ecb8c7e2f612912.zip",
+      "bytes": 860148,
+      "sha256": "84859a9e5cee59cf95c97f48b6c62e48153d2a65289d24727195f5704863e7c5"
     }
   ]
 }

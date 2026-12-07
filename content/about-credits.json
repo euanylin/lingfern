@@ -1,6 +1,41 @@
 {
   "software": [
     {
+      "name": "EigenPal DOCX Editor",
+      "license": "Apache-2.0",
+      "url": "https://github.com/eigenpal/docx-editor",
+      "packages": ["@docx-editor.dev/core", "@docx-editor.dev/i18n", "@docx-editor.dev/react"],
+      "role": "Edits paginated Word documents and section layout locally."
+    },
+    {
+      "name": "docx",
+      "license": "MIT",
+      "url": "https://github.com/dolanmiu/docx",
+      "packages": ["docx"],
+      "role": "Creates Word documents with embedded media."
+    },
+    {
+      "name": "documents.js",
+      "license": "MIT",
+      "url": "https://github.com/ExaDev/documents.js",
+      "packages": ["archive-codec", "doc-codec", "ooxml.js"],
+      "role": "Reads legacy Word files and their document containers locally."
+    },
+    {
+      "name": "Mammoth",
+      "license": "BSD-2-Clause",
+      "url": "https://github.com/mwilliamson/mammoth.js",
+      "packages": ["mammoth"],
+      "role": "Imports Word documents and embedded media."
+    },
+    {
+      "name": "PDF.js",
+      "license": "Apache-2.0",
+      "url": "https://github.com/mozilla/pdf.js",
+      "packages": ["pdfjs-dist"],
+      "role": "Extracts text from PDF files on the device."
+    },
+    {
       "name": "React and React DOM",
       "license": "MIT",
       "url": "https://github.com/react/react",
@@ -83,6 +118,49 @@
         "@octokit/request"
       ],
       "role": "Requests to the GitHub API."
+    },
+    {
+      "name": "Tiptap",
+      "license": "MIT",
+      "url": "https://github.com/ueberdosis/tiptap",
+      "packages": [
+        "@tiptap/core",
+        "@tiptap/extension-file-handler",
+        "@tiptap/extension-image",
+        "@tiptap/extension-mathematics",
+        "@tiptap/extension-table",
+        "@tiptap/markdown",
+        "@tiptap/pm",
+        "@tiptap/starter-kit"
+      ],
+      "role": "ProseMirror-based visual writing editor and Markdown conversion."
+    },
+    {
+      "name": "DOMPurify",
+      "license": "(MPL-2.0 OR Apache-2.0)",
+      "url": "https://github.com/cure53/DOMPurify",
+      "packages": [
+        "dompurify"
+      ],
+      "role": "Sanitization of imported and exported writing HTML."
+    },
+    {
+      "name": "KaTeX",
+      "license": "MIT",
+      "url": "https://github.com/KaTeX/KaTeX",
+      "packages": [
+        "katex"
+      ],
+      "role": "Offline rendering of mathematical notation in Writing."
+    },
+    {
+      "name": "yaml",
+      "license": "ISC",
+      "url": "https://github.com/eemeli/yaml",
+      "packages": [
+        "yaml"
+      ],
+      "role": "Agent Skills metadata parsing."
     },
     {
       "name": "Octicons",

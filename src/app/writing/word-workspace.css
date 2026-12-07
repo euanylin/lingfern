@@ -1,0 +1,88 @@
+/* Theme the chrome without changing authored colours. */
+.writing-page .writing-main .writing-paged .docx-editor {
+  --doc-surface: var(--bg); --doc-bg: var(--raised); --doc-bg-subtle: var(--raised); --doc-card: var(--raised);
+  --doc-bg-input: var(--button-surface); --doc-bg-hover: var(--interactive-hover);
+  --doc-text: var(--ink); --doc-text-muted: var(--writing-muted); --doc-text-subtle: var(--writing-muted);
+  --doc-text-placeholder: var(--writing-muted); --doc-border: var(--line); --doc-border-light: var(--line);
+  --doc-border-input: var(--line); --doc-border-dark: var(--control);
+  --doc-primary: var(--writing-accent); --doc-primary-hover: var(--primary-hover); --doc-on-primary: var(--on-accent);
+  --doc-accent: var(--writing-accent); --doc-focus-ring: var(--focus); --doc-primary-light: var(--selection);
+  --doc-accent-bg: var(--selection); --doc-toggle-active-bg: var(--selection); --doc-toggle-active-fg: var(--writing-accent);
+  --doc-popover-bg: var(--bg); --doc-popover-fg: var(--ink);
+  --doc-selection: var(--writing-selection);
+  --doc-cell-selection: color-mix(in srgb, var(--writing-accent) 22%, transparent);
+}
+/* Keep the viewport measurable during startup. */
+.writing-word-editor[inert] { visibility: hidden; }
+.writing-word-editor, .writing-word-pages { flex: 1; min-block-size: 0; min-inline-size: 0; position: relative; }
+.writing-paged .docx-font-notice { gap: 8px; padding: 3px 10px; font-size: .78rem; line-height: 1.35; overflow-wrap: anywhere; }
+.writing-paged .docx-font-notice .docx-font-notice__dismiss { min-width: 0; min-height: 26px; height: auto; padding: 2px 8px; font-size: .76rem; }
+@media (pointer: fine) {
+  .writing-word-editor :is(.docx-hf-chrome__options, .docx-hf-chrome__options-menu, .docx-nav) :is(button, input[type=search], input[type=text]) { min-height: 30px; }
+}
+@media (pointer: coarse) {
+  .writing-paged .docx-font-notice .docx-font-notice__dismiss { min-height: 38px; }
+}
+.writing-word-editor .docx-hf-chrome__options-menu {
+  min-width: min(260px, 100cqi - 10px); max-width: calc(100cqi - 10px); overflow-y: auto; overscroll-behavior: contain;
+}
+.writing-word-editor :is(.docx-hf-chrome__menu-item, .docx-hf-chrome__menu-row) { white-space: normal; overflow-wrap: anywhere; }
+.writing-word-editor :is(.docx-notes-menu, .docx-nav__list, .docx-nav__goto-list) { overscroll-behavior: contain; }
+.writing-word-editor :is(.docx-toolbar__menu, .docx-toolbar__mode-menu, .docx-toolbar__more-panel, .docx-menubar__menu, .docx-toolbar__zoom-menu, .docx-toolbar__line-spacing-menu):not(:has(.docx-menubar__submenu-panel)) {
+  max-height: clamp(88px, 100dvh - 216px, 26rem); overflow-y: auto; overscroll-behavior: contain;
+}
+.writing-word-pages { display: flex; overflow: hidden; background: var(--raised); isolation: isolate; }
+.writing-word-pages .writing-chart { display: block; background: white; font-family: system-ui, sans-serif; pointer-events: none; }
+.writing-word-editor .writing-word-pages .docx-image-selection-overlay__handle {
+  min-height: 0; border-radius: 50%; background: white; border: 1.5px solid var(--doc-accent);
+}
+.writing-word-pages .docx-image-selection-overlay__handle::before { content: ""; position: absolute; inset: -8px; }
+.writing-word-editor .writing-word-pages .writing-chart-panel { flex: none; width: min(292px, 100%); max-width: 40%; background: var(--bg); color: var(--ink); border-inline-start: 1px solid var(--line); }
+.writing-chart-switch { display: flex; gap: 4px; padding-block: 4px 8px; background: var(--bg); position: sticky; top: 0; z-index: 1; }
+.writing-chart-switch button { flex: 1; background: transparent; border-radius: var(--corner-radius); font-size: .85rem; padding-inline: 4px; }
+.writing-chart-switch button[aria-pressed=true] { background: var(--selection); color: var(--ink); }
+.writing-word-pages .writing-chart-panel .docx-side-panel__body { overscroll-behavior: contain; padding: 0 14px 16px; scroll-padding-top: 52px; }
+.writing-word-pages .writing-chart-panel .docx-side-panel__head { padding: 6px 10px 4px 14px; }
+.writing-word-pages .writing-chart-panel .docx-chart-pane__section { gap: 8px; margin-block: 8px; }
+.writing-chart-panel input[type=checkbox] { appearance: auto; accent-color: var(--writing-accent); }
+@media (pointer: fine) {
+  .writing-page .writing-chart-panel :is(button, input:not([type=checkbox]), select) { min-height: 32px; padding-block: 3px; }
+  .writing-page .writing-chart-panel label:has(input[type=checkbox]) { min-height: 26px; }
+}
+@container (max-width: 720px) {
+  .writing-word-editor .writing-word-pages .writing-chart-panel { position: absolute; inset-block: 0; inset-inline-end: 0; z-index: 50; max-width: 100%; }
+}
+.writing-word-pages .docx-nav .docx-nav__panel-shell {
+  inset-inline-start: 0; background: var(--bg); color: var(--ink); border-inline-end: 1px solid var(--line);
+  padding: 4px 8px 8px; overflow: auto; overscroll-behavior: contain;
+}
+.writing-word-pages .docx-nav.docx-nav--overlay .docx-nav__panel-shell {
+  inset-inline-end: auto; width: min(288px, 100%); box-shadow: var(--picker-shadow);
+}
+.writing-word-pages .docx-nav .docx-nav__searchbox { border-radius: var(--corner-radius); gap: 8px; }
+.writing-word-pages .docx-nav .docx-nav__search-input { min-height: 26px; padding: 0; border: 0; background: transparent; }
+.writing-word-pages .docx-nav .docx-nav__search-input::placeholder { color: var(--writing-muted); opacity: 1; }
+.writing-word-pages .docx-nav .docx-nav__header { padding: 0 4px; justify-content: space-between; }
+.writing-word-pages .docx-nav .docx-nav__title { font-size: .94rem; font-weight: 600; color: var(--ink); }
+.writing-word-pages .docx-nav .docx-nav__close { padding: 0; border-radius: var(--corner-radius); color: var(--writing-muted); }
+.writing-word-pages .docx-nav .docx-nav__close svg { width: 17px; height: 17px; }
+@media (pointer: fine) {
+  .writing-word-pages .docx-nav .docx-nav__searchbox { padding: 2px 8px; }
+}
+.writing-word-pages .docx-nav .docx-nav__tabs { overflow-x: auto; flex-wrap: wrap; gap: 2px; margin-block-end: 8px; }
+.writing-word-pages .docx-nav .docx-nav__tab { border-radius: 0; padding-inline: 6px; overflow-wrap: anywhere; }
+.writing-word-pages .docx-nav .docx-nav__tab--selected { color: var(--writing-accent); border-block-end: 2px solid currentColor; }
+.writing-word-menu { display: flex; align-items: center; gap: 6px; padding: 2px 8px; background: var(--bg); }
+.writing-word-menu .docx-menubar { flex: 1; min-inline-size: 0; }
+.writing-word-menu > button { padding: 4px 8px; min-block-size: 44px; }
+.writing-paged .writing-file-status { margin: 2px 10px; font-size: .8rem; }
+@supports (appearance: base-select) {
+  .writing-word-editor select, .writing-word-editor select::picker(select) { appearance: base-select; }
+  .writing-word-editor select { background: var(--button-surface); border-radius: var(--corner-radius); }
+  .writing-word-editor select::picker(select) {
+    border: 0; padding: 6px; border-radius: var(--corner-radius); color: var(--ink);
+    background: var(--picker-surface); backdrop-filter: var(--picker-blur); box-shadow: var(--picker-shadow);
+  }
+  .writing-word-editor select option { min-height: 44px; padding-inline: 12px; border-radius: var(--corner-radius); font: 400 .9375rem/1.4 var(--font-body, system-ui); }
+  .writing-word-editor select option::checkmark { color: var(--writing-accent); }
+}

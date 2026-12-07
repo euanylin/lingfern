@@ -128,7 +128,15 @@ try {
       assert.ok(await page.locator('button[value=approve]').isVisible());
       assert.equal(await page.locator('html').getAttribute('data-palette'), 'plum');
       assert.equal(await page.locator('html').getAttribute('data-theme'), colorScheme);
-      assert.equal(await page.locator('.logo').evaluate(el => getComputedStyle(el).backgroundColor), colorScheme === 'dark' ? 'rgb(168, 187, 163)' : 'rgb(83, 111, 91)');
+      const brand = await page.evaluate(() => {
+        const sample = document.createElement('span');
+        sample.style.color = 'var(--brand-accent)';
+        document.body.append(sample);
+        const color = getComputedStyle(sample).color;
+        sample.remove();
+        return color;
+      });
+      assert.equal(await page.locator('.logo').evaluate(el => getComputedStyle(el).backgroundColor), brand);
       await page.screenshot({ path: `output/playwright/oauth-consent-${width}-${locale}-${colorScheme}.png`, fullPage: true });
       if (locale === 'en-US') {
         await page.route('https://foreign.example/**', route => route.abort());

@@ -338,24 +338,28 @@ test.describe('touch feedback', () => {
     await expect(page.locator('[data-touch-active]')).toHaveCount(0); await cdp.detach();
   });
 
-  test('touch and keyboard navigation use filled focus cues without bright rings', async ({ page, context }, info) => {
+  test('mobile navigation keeps a visible keyboard focus ring and suppresses it on touch', async ({ page, context }, info) => {
     await page.setViewportSize({ width: 390, height: 844 }); await page.goto('/settings');
     const library = page.locator('.mobile-nav a[href="/library"]');
     await expect(library).toBeVisible();
     await library.press('Tab'); await page.keyboard.press('Shift+Tab');
     await expect(library).toBeFocused();
-    await expect(library).toHaveCSS('outline-width', '0px');
+    await expect(library).toHaveCSS('outline-width', '2px');
     const box = (await library.boundingBox())!, cdp = await context.newCDPSession(page);
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: box.x + box.width / 2, y: box.y + box.height / 2 }] });
     await expect.poll(() => library.locator('svg').evaluate(el => { const value = getComputedStyle(el).transform; return value === 'none' ? 0 : new DOMMatrixReadOnly(value).m42; })).toBeCloseTo(-2, 1);
-    await expect(library).toHaveCSS('outline-width', '0px');
+    await expect(library).toHaveCSS('outline-style', 'none');
     await page.screenshot({ path: info.outputPath('touch-navigation-no-ring.png') });
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-    await expect(page).toHaveURL(/\/library$/); await expect(library).toHaveCSS('outline-width', '0px');
+    await expect(page).toHaveURL(/\/library$/); await expect(library).toHaveCSS('outline-style', 'none');
     await expect(library.locator('svg')).toHaveCSS('transform', 'none');
     await page.keyboard.press('Tab');
+    const writing = page.locator('.mobile-nav a[href="/writing"]');
+    await expect(writing).toBeFocused();
+    await expect(writing).toHaveCSS('outline-width', '2px');
+    await page.keyboard.press('Tab');
     await expect(page.locator('.mobile-nav a[href="/settings"]')).toBeFocused();
-    await expect(page.locator('.mobile-nav a[href="/settings"]')).toHaveCSS('outline-width', '0px');
+    await expect(page.locator('.mobile-nav a[href="/settings"]')).toHaveCSS('outline-width', '2px');
     await cdp.detach();
   });
 

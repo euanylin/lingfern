@@ -184,6 +184,27 @@ try {
   assert.equal(invalidUpload.status, 400); assert.deepEqual(await invalidUpload.json(), { error: 'SYNC_INTEGRITY' });
   assert.equal((await control('stats')).writes, writesBeforeInvalid);
   evidence.operations.push('Worker rejects a correctly hashed but causally impossible observation with400 SYNC_INTEGRITY before any provider write');
+
+  sql('DELETE FROM auth_limits');
+  await page.evaluate(async () => {
+    const { db } = globalThis.integration;
+    const { saveWriting } = await import('/src/data/writing.ts');
+    const { queueWriting } = await import('/src/data/writingSync.ts');
+    await db.table('settings').put({ key: 'activeProfile', value: 'local-a' });
+    const draft = await saveWriting('local-a', crypto.randomUUID(), undefined, { title: 'Synthetic note', folder: 'Sample', markdown: '# Draft', deleted: false });
+    await queueWriting('local-a', draft);
+  });
+  await drain('local-a');
+  assert.ok((await client('download', 'local-b')).value);
+  const writingVersions = await page.evaluate(async () => {
+    const { syncedWriting } = await import('/src/data/writingSync.ts');
+    const { readWriting } = await import('/src/data/writing.ts');
+    return { imported: await syncedWriting('local-b'), drafts: (await readWriting('local-b')).documents };
+  });
+  assert.equal(writingVersions.imported.length, 1);
+  assert.equal(writingVersions.imported[0].version.markdown, '# Draft');
+  assert.deepEqual(writingVersions.drafts, []);
+  evidence.operations.push('Writing format4 travels through the browser, Worker and synthetic GitHub repository; download leaves the local draft untouched until adopted');
   sql('DELETE FROM auth_limits');
   await control('conflict'); assert.ok((await client('download')).value);
   const conflicts = await page.evaluate(() => globalThis.integration.db.table('syncConflicts').where('profileId').equals('local-a').count()); assert.equal(conflicts, 1); evidence.operations.push('Changed same-path remote batch with new blob SHA is quarantined; no incoming conflicting completion projected');

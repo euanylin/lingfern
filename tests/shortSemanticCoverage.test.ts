@@ -1,22 +1,15 @@
-import {readFileSync} from 'node:fs';
-import {createHash} from 'node:crypto';
-import {unzipSync} from 'fflate';
-import {expect,it} from 'vitest';
+import {beforeAll,expect,it} from 'vitest';
 import fc from 'fast-check';
-import catalogue from '../content/source-packs.json';
-import {corpusLesson,corpusRoleActions,corpusQualifiedCause,corpusSchema,filterCorpusRoots,corpusStartingPoint} from '../src/core/corpus';
+import {loadReadingPacks} from './fixtures/readingPacks';
+import {corpusLesson,corpusRoleActions,corpusQualifiedCause,filterCorpusRoots,corpusStartingPoint} from '../src/core/corpus';
 import {pairedRelianceOperation,corpusOperation,startingBounds} from '../src/core/corpusPractice';
-import {reviewedReading,mergeReadingRecords} from '../src/data/corpus';
+import {reviewedReading} from '../src/data/corpus';
 import {asTestLesson,questions,score} from '../src/shared/content';
 const definitions='Momentum is a measure of the motion of an object and depends on both its mass and its velocity. Angular momentum is a measure of the motion of a spinning or revolving object and depends on its mass, velocity, and distance from the point around which it revolves.';
 const trees='The trees inside the parks were growing more slowly, probably because they are bigger.';
 const storm='Possibly due to its fast forward motion, the storm became disorganized and weakened.';
-const sha=(bytes:Uint8Array)=>createHash('sha256').update(bytes).digest('hex');
-let sources: ReturnType<typeof corpusSchema.parse>['records']|undefined;
-function current(){return sources??=mergeReadingRecords(catalogue.packs.filter(pack=>pack.skill==='reading').flatMap(pack=>{
- const bytes=readFileSync('public'+pack.path);expect(sha(bytes)).toBe(pack.sha256);
- return corpusSchema.parse(JSON.parse(new TextDecoder().decode(unzipSync(bytes,{filter:file=>file.name==='corpus.json'})['corpus.json']))).records;
-}));}
+let sources: ReturnType<typeof loadReadingPacks>;
+beforeAll(() => { sources=loadReadingPacks(); });
 it('matches complete adjacent self-contained definitions without inferring reciprocity or resolving outside pronouns',()=>{
  fc.assert(fc.property(fc.integer({min:0,max:0xffffffff}),seed=>{const task=corpusRoleActions(definitions,seed)!;expect(task).toBeDefined();expect(task).toEqual(corpusRoleActions(definitions,seed));expect(definitions.slice(task.evidence.start,task.evidence.end)).toBe(definitions);expect(new Map(task.pairs.map(pair=>[pair.answer,pair.label]))).toEqual(new Map([
   ['Momentum','both its mass and its velocity'],['Angular momentum','its mass, velocity, and distance from the point around which it revolves'],
@@ -35,7 +28,7 @@ it.each([
   [300,'choice:qualified-cause','choice',['frontiers-article-10.3389-frym.2022.729784','wikipedia-article-3511662']],
 
 ] as const)('generates supported/normal semantics at %i words for %s with exact source, feedback, teaching and two roots', async (bounds, operation, kind, roots) => {
- const bank={version:1 as const,failures:[],records:(await reviewedReading(current(),bounds)).filter(source=>roots.includes(source.rootId as never))};for(const point of ['B1','B2']as const)for(let seed=0;seed<8;seed++){
+ const bank={version:1 as const,failures:[],records:(await reviewedReading(sources,bounds)).filter(source=>roots.includes(source.rootId as never))};for(const point of ['B1','B2']as const)for(let seed=0;seed<8;seed++){
   const lesson=corpusLesson(bank,new Set(),seed,bounds,point,[],kind,operation)!;expect(lesson).toBeDefined();expect(new Set(lesson.materials.map(m=>m.rootId))).toEqual(new Set(roots));expect(lesson.teaching!.en).toBeTruthy();expect(lesson.workedExample!.en).toContain('Example:');
   for(const {material,question:q}of questions(lesson)){expect(material.blocks[0].text.split(/\s+/).length).toBeLessThanOrEqual(bounds);const text=material.blocks[0].text.slice(q.evidence.start,q.evidence.end);expect(text).toBeTruthy();
    if('kind'in q&&q.kind==='response'){expect(score(q,'Source-supported interpretation.').correct).toBeNull();continue;}
@@ -47,6 +40,6 @@ it.each([
  }
 });
 it('retains four original cause roots at the actual independent B2 bound without fresh-root or snapshot shortcuts',async()=>{
- const roots=['frontiers-article-10.3389-frym.2022.729784','wikipedia-article-3511662','wikipedia-article-159895','wikipedia-article-40685706'];const maxWords=startingBounds.B2.words[2];const bank={version:1 as const,failures:[],records:(await reviewedReading(current(),maxWords)).filter(source=>roots.includes(source.rootId))};
+ const roots=['frontiers-article-10.3389-frym.2022.729784','wikipedia-article-3511662','wikipedia-article-159895','wikipedia-article-40685706'];const maxWords=startingBounds.B2.words[2];const bank={version:1 as const,failures:[],records:(await reviewedReading(sources,maxWords)).filter(source=>roots.includes(source.rootId))};
  const first=corpusLesson(bank,new Set(),0,maxWords,'B2',[],'choice','choice:qualified-cause')!;expect(first).toBeDefined();const seen=new Set(first.materials.map(m=>m.rootId));const second=corpusLesson(filterCorpusRoots(bank,seen),new Set(),1,maxWords,'B2',[],'choice','choice:qualified-cause')!;expect(second).toBeDefined();expect(new Set([...first.materials,...second.materials].map(m=>m.rootId))).toEqual(new Set(roots));for(const lesson of [first,second])expect(lesson.materials.every(m=>corpusOperation(m.questions[0])==='choice:qualified-cause')).toBe(true);expect(corpusLesson(filterCorpusRoots(bank,new Set(roots)),new Set(),2,maxWords,'B2',[],'choice','choice:qualified-cause')).toBeUndefined();
 });

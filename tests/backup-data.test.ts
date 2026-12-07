@@ -8,10 +8,18 @@ import { exportBackup, importBackup, inspectBackup } from '../src/data/backup';
 import { attempts, claimSession, createSession, db, exposures, feedbackNotes, markExposure, profiles, projectPreferences, saveDraft, saveFeedbackNote, saveSetting, sessions, settings, submit } from '../src/data/db';
 import { gutenbergTerms } from '../src/shared/sourceLicence';
 import { deleteLocalProfile } from '../src/data/deletion';
+import { saveWriting } from '../src/data/writing';
 
 beforeEach(async () => { await Promise.all(db.tables.map(table => table.clear())); });
 
 describe('local ZIP backup', () => {
+  it.each([['writingDocuments', 5001], ['writingVersions', 20001]] as const)('rejects excess %s before exporting a profile', async (name, count) => {
+    const table = db.table(name);
+    const query = vi.spyOn(table, 'where').mockReturnValue({ equals: () => ({ toArray: async () => Array(count).fill({}) }) } as unknown as ReturnType<typeof table.where>);
+    try { await expect(exportBackup('local-guest')).rejects.toThrow('BACKUP_SIZE'); }
+    finally { query.mockRestore(); }
+  });
+
   it.each(['rows', 'expanded bytes'])('rejects exports exceeding the import %s limit instead of downloading an unrestorable ZIP', async limit => {
     const session = await createSession(raw);
     await claimSession(session.id, 'tab');
@@ -169,7 +177,7 @@ describe('local ZIP backup', () => {
     const files = unzipSync(await exportBackup('local-guest'));
     expect(new TextDecoder().decode(files['gutenberg-license.txt'])).toBe(gutenbergTerms);
     const manifest = JSON.parse(new TextDecoder().decode(files['manifest.json']));
-    expect(manifest.version).toBe(6);
+    expect(manifest.version).toBe(11);
     expect(manifest.files['gutenberg-license.txt']).toMatchObject({ bytes: new TextEncoder().encode(gutenbergTerms).length, count: 1 });
     const inspection = await inspectBackup(zipSync(files));
     const restoredId = await importBackup(inspection);
@@ -177,6 +185,71 @@ describe('local ZIP backup', () => {
     expect(await attempts.where('profileId').equals(restoredId).count()).toBe(1);
     expect(new TextDecoder().decode(unzipSync(await exportBackup(restoredId))['gutenberg-license.txt'])).toBe(gutenbergTerms);
   });
+  it('round-trips writing documents, their folders and saved versions', async () => {
+    const first = await saveWriting('local-guest', crypto.randomUUID(), undefined, { title: '论文', folder: '研究/文献', markdown: '# 初稿', deleted: false });
+    await saveWriting('local-guest', first.id, first.revision, { title: '论文', folder: '研究/文献', markdown: '# 二稿', deleted: false }, true);
+    const trashed = await saveWriting('local-guest', crypto.randomUUID(), undefined, { title: 'Notes', folder: '', markdown: 'plain', deleted: true });
+    const files = unzipSync(await exportBackup('local-guest'));
+    const manifest = JSON.parse(new TextDecoder().decode(files['manifest.json']));
+    expect(manifest.version).toBe(11);
+    expect(manifest.files['writingDocuments.json'].count).toBe(2);
+    expect(manifest.files['writingVersions.json'].count).toBe(1);
+
+    await db.table('writingDocuments').clear();
+    await db.table('writingVersions').clear();
+    const inspection = await inspectBackup(zipSync(files));
+    expect(inspection.summary).toMatchObject({ documents: 2, versions: 1 });
+    const restoredId = await importBackup(inspection);
+    const documents = await db.table('writingDocuments').where('profileId').equals(restoredId).toArray();
+    expect(documents.map(row => JSON.stringify([row.id, row.title, row.folder, row.markdown, row.deleted])).sort())
+      .toEqual([
+        JSON.stringify([first.id, '论文', '研究/文献', '# 二稿', false]),
+        JSON.stringify([trashed.id, 'Notes', '', 'plain', true]),
+      ].sort());
+    const versions = await db.table('writingVersions').where('profileId').equals(restoredId).toArray();
+    expect(versions).toHaveLength(1);
+    expect(versions[0]).toMatchObject({ id: first.id, revision: first.revision, markdown: '# 初稿' });
+    // The exported profile is untouched by the import.
+    expect(await db.table('writingDocuments').where('profileId').equals('local-guest').count()).toBe(0);
+  });
+
+  it('rejects a tampered writing document instead of importing it', async () => {
+    await saveWriting('local-guest', crypto.randomUUID(), undefined, { title: 'Tampered', folder: '', markdown: 'body', deleted: false });
+    const files = unzipSync(await exportBackup('local-guest'));
+    files['writingDocuments.json'] = new TextEncoder().encode('[]');
+    const manifest = JSON.parse(new TextDecoder().decode(files['manifest.json']));
+    manifest.files['writingDocuments.json'] = { ...manifest.files['writingDocuments.json'], bytes: 2, count: 0 };
+    files['manifest.json'] = new TextEncoder().encode(JSON.stringify(manifest));
+    await expect(inspectBackup(zipSync(files))).rejects.toThrow('BACKUP_INTEGRITY');
+  });
+
+  it('still imports a backup written before the writing workspace existed', async () => {
+    await createSession(raw);
+    const files = unzipSync(await exportBackup('local-guest'));
+    const manifest = JSON.parse(new TextDecoder().decode(files['manifest.json']));
+    manifest.version = 10;
+    delete files['writingDocuments.json'];
+    delete files['writingVersions.json'];
+    delete manifest.files['writingDocuments.json'];
+    delete manifest.files['writingVersions.json'];
+    files['manifest.json'] = new TextEncoder().encode(JSON.stringify(manifest));
+    const inspection = await inspectBackup(zipSync(files));
+    expect(inspection.summary).toMatchObject({ sessions: 1, documents: 0, versions: 0 });
+    expect(await importBackup(inspection)).toBeTruthy();
+  });
+
+  it('deletes a profile\'s writing documents while leaving another profile intact', async () => {
+    await profiles.bulkAdd(['source', 'other'].map(id => ({ id, name: id, createdAt: new Date().toISOString() })));
+    await settings.put({ key: 'activeProfile', value: 'source' });
+    await saveWriting('source', crypto.randomUUID(), undefined, { title: 'Gone', folder: 'Notes', markdown: 'body', deleted: false });
+    await saveWriting('other', crypto.randomUUID(), undefined, { title: 'Kept', folder: '', markdown: 'body', deleted: false });
+    await deleteLocalProfile('source', 'source');
+    expect(await db.table('writingDocuments').where('profileId').equals('source').count()).toBe(0);
+    expect(await db.table('writingDocuments').where('profileId').equals('other').count()).toBe(1);
+    expect(await db.table('writingVersions').where('profileId').equals('source').count()).toBe(0);
+    expect(await profiles.get('other')).toBeTruthy();
+  });
+
   it('requires complete terms when a current backup contains Gutenberg credits', async () => {
     await createSession({ ...raw, materials: raw.materials.map(material => ({ ...material, credit: { attribution: 'Synthetic fixture', license: 'Project Gutenberg terms', sourceUrl: 'https://www.gutenberg.org/ebooks/1661' } })) });
     const files = unzipSync(await exportBackup('local-guest'));
@@ -375,8 +448,9 @@ it('reopens the current database without losing snapshots, drafts, answers or se
   const savedSession = await sessions.get(session.id);
   const savedAnswers = await attempts.toArray();
   const schemas = db.tables.map(table => ({ name: table.name, key: table.schema.primKey.src, indexes: table.schema.indexes.map(index => index.src) }));
-  expect(schemas).toHaveLength(15);
-  expect(db.verno).toBe(10);
+  expect(schemas).toHaveLength(24);
+  expect(db.verno).toBe(13);
+  expect(schemas).toContainEqual({ name: 'apiSettings', key: 'profileId', indexes: [] });
   expect(db.table('syncEvents').schema.indexes.map(index => index.src)).toContain('[profileId+type]');
   db.close();
   await db.open();

@@ -384,7 +384,13 @@ export function Welcome({ locale, profileId, online, date, onDayChange, onContin
     idleUntil.current = performance.now() + 6000;
   }} onKeyDownCapture={() => { keyboard.current = true; idleUntil.current = performance.now() + 6000; }} onKeyDown={event => { if (!['ArrowLeft', 'ArrowRight'].includes(event.key) || (event.target instanceof Element && event.target.closest('input,textarea,select,[role=listbox]'))) return; event.preventDefault(); cancelWheel.current(); go(Math.round(current.current) + (event.key === 'ArrowRight' ? 1 : -1)); }}>
     <div className="welcome-stage" ref={stage} role="region" aria-roledescription={t.carousel} aria-label={t.carousel}
-      onPointerDown={event => { keyboard.current = false; idleUntil.current = performance.now() + 6000; suppressClick.current = false; if (event.isPrimary && event.button === 0) { cancelWheel.current(); cancelAnimationFrame(inputFrame.current); inputFrame.current = 0; cancelAnimationFrame(frame.current); drag.current = { id: event.pointerId, x: event.clientX, y: event.clientY, position: current.current, at: performance.now(), last: current.current, velocity: 0 }; } }}
+      onPointerDown={event => {
+        keyboard.current = false; idleUntil.current = performance.now() + 6000; suppressClick.current = false;
+        if (!event.isPrimary || event.button !== 0) return;
+        if (event.pointerType === 'mouse' && event.target instanceof Element && event.target.closest('.daily-quote blockquote span')) return;
+        cancelWheel.current(); cancelAnimationFrame(inputFrame.current); inputFrame.current = 0; cancelAnimationFrame(frame.current);
+        drag.current = { id: event.pointerId, x: event.clientX, y: event.clientY, position: current.current, at: performance.now(), last: current.current, velocity: 0 };
+      }}
       onPointerMove={event => {
         idleUntil.current = performance.now() + 6000;
         const held = drag.current; if (!held || held.id !== event.pointerId) return;

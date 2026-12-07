@@ -1,0 +1,304 @@
+import { renderToString } from 'katex';
+import { strToU8, zipSync } from 'fflate';
+import { writingContent, writingDocxLimit, writingLimit, type WritingRevision } from '../../shared/writing';
+import { unpackZip } from '../../data/zip';
+import { downloadBlob, downloadTextFile } from '../downloadTextFile';
+import { fileStem } from './files';
+import { cleanWritingHtml, writingEditor } from './editor';
+
+export type Format = 'md' | 'txt' | 'html' | 'json' | 'rtf' | 'docx' | 'odt';
+
+export const zipImportLimit = { maxCompressed: 24_000_000, maxExpanded: 32_000_000, maxFiles: 50 };
+
+const decoder = new TextDecoder('utf-8', { fatal: true });
+const textExtensions = new Set(['md', 'markdown', 'txt', 'text']);
+
+const escapeMarkdown = (text: string) => text.replace(/[\\`*_{}\[\]()#+\-.!|<>~$]/g, '\\$&');
+
+export function rtfToMarkdown(rtf: string) {
+  if (!rtf.trimStart().startsWith('{\\rtf')) throw new Error('WRITING_FORMAT');
+  const parts: string[] = [];
+  const groups = [{ skip: false, fallback: 1 }];
+  const windows1252 = new TextDecoder('windows-1252');
+  let remaining = 0;
+  let depth = 1;
+  const tokens = /\{\\pict\b([^{}]*)\}|\{(?=\\(\*|fonttbl\b|colortbl\b|stylesheet\b|info\b|listtable\b|listoverridetable\b|object\b))|[{}]|\\'([a-f\d]{2})|\\([a-z]+)(-?\d+)? ?|\\([^\r\n])|[^{}\\\r\n]+/gi;
+  for (const token of rtf.matchAll(tokens)) {
+    const [raw, picture, hidden, hex, word, arg, symbol] = token;
+    const group = groups[depth - 1];
+    if (raw === '{') {
+      if (depth >= 256) throw new Error('WRITING_FORMAT');
+      groups[depth++] = { ...group, skip: group.skip || Boolean(hidden) };
+      continue;
+    }
+    if (raw === '}') { depth = Math.max(1, depth - 1); continue; }
+    if (group.skip) continue;
+    if (picture !== undefined) {
+      const type = /\\pngblip\b/.test(picture) ? 'png' : /\\jpegblip\b/.test(picture) ? 'jpeg' : '';
+      const data = picture.replace(/\\[a-z]+-?\d* ?|\s+/gi, '');
+      if (!type || !/^(?:[0-9a-f]{2})+$/i.test(data)) continue;
+      if (data.length > 1_536_000) throw new Error('WRITING_IMAGE');
+      const binary = data.replace(/../g, pair => String.fromCharCode(parseInt(pair, 16)));
+      parts.push('\n\n![](data:image/' + type + ';base64,' + btoa(binary) + ')\n\n');
+    } else if (word) {
+      if (word === 'uc') group.fallback = Math.max(0, Math.min(16, Number(arg) || 0));
+      if (word === 'u' && arg !== undefined) {
+        parts.push(escapeMarkdown(String.fromCharCode(Number(arg))));
+        remaining = group.fallback;
+      }
+      if (word === 'par' || word === 'line') parts.push('\n');
+      if (word === 'tab') parts.push('\t');
+      if (word === 'bullet') parts.push('• ');
+    } else {
+      const text = hex ? windows1252.decode(Uint8Array.of(parseInt(hex, 16))) : symbol ?? raw;
+      parts.push(escapeMarkdown(text.slice(remaining)));
+      remaining = Math.max(0, remaining - text.length);
+    }
+  }
+  const text = parts.join('').trim();
+  if (!text) throw new Error('WRITING_FORMAT');
+  return text;
+}
+
+export function parsePortableDocument(raw: string) {
+  const value = JSON.parse(raw);
+  if (value && typeof value === 'object' && typeof value.markdown === 'string') {
+    const parsed = writingContent.safeParse({
+      title: typeof value.title === 'string' && value.title.trim() ? value.title.trim() : 'Imported',
+      folder: typeof value.folder === 'string' ? value.folder.trim() : '',
+      markdown: value.markdown,
+      deleted: false,
+      docx: value.docx,
+      originalDocx: value.originalDocx,
+    });
+    if (!parsed.success) throw new Error('WRITING_FORMAT');
+    return parsed.data;
+  }
+  throw new Error('WRITING_FORMAT');
+}
+
+export function portableDocumentJson(document: WritingRevision) {
+  return JSON.stringify({ title: document.title, folder: document.folder, markdown: document.markdown, docx: document.docx, originalDocx: document.originalDocx }, undefined, 2);
+}
+
+function extensionOf(name: string) {
+  return name.includes('.') ? name.split('.').pop()!.toLowerCase() : '';
+}
+
+function titleFromPath(path: string) {
+  const base = path.split('/').pop() ?? path;
+  return base.replace(/\.[^.]+$/, '').slice(0, 160) || 'document';
+}
+
+async function bytesFrom(file: File, limit: number) {
+  if (file.size > limit) throw new Error('WRITING_SIZE');
+  return new Uint8Array(await file.arrayBuffer());
+}
+
+// Normalize line endings before mapping selections.
+const normalizeEndings = (text: string) => text.replace(/\r\n?/g, '\n');
+
+function markdownFromText(text: string, ext: string) {
+  if (ext === 'md' || ext === 'markdown') return normalizeEndings(text);
+  if (ext === 'txt' || ext === 'text') return escapeMarkdown(normalizeEndings(text));
+  if (ext === 'html' || ext === 'htm') {
+    const editor = writingEditor(text, null, undefined, 'html');
+    try { return editor.getMarkdown(); } finally { editor.destroy(); }
+  }
+  throw new Error('WRITING_FORMAT');
+}
+
+export async function importZip(file: File, folder: string) {
+  const files = unpackZip(await bytesFrom(file, zipImportLimit.maxCompressed), {
+    ...zipImportLimit, allowDirectories: true, writingNames: true, error: 'WRITING',
+    allowName: (name, directory) => directory || /\.(md|markdown|txt|text|html|htm)$/i.test(name),
+  });
+  return Object.entries(files).sort(([a], [b]) => a.localeCompare(b)).map(([path, data]) => {
+    const ext = extensionOf(path);
+    const markdown = markdownFromText(decoder.decode(data), ext);
+    if (markdown.length > writingLimit) throw new Error('WRITING_SIZE');
+    const parent = path.split('/').slice(0, -1).join('/');
+    return { title: titleFromPath(path), folder: [folder, parent].filter(Boolean).join('/'), markdown };
+  });
+}
+
+export async function importDocument(file: File) {
+  const ext = extensionOf(file.name);
+  if (ext === 'zip') throw new Error('WRITING_FORMAT');
+  if (ext === 'json') return normalizeEndings(parsePortableDocument(await file.text()).markdown);
+  if (ext === 'rtf') return rtfToMarkdown(await file.text());
+  if (ext === 'docx' || ext === 'odt') {
+    const { importOffice } = await import('./officeImport');
+    const markdown = markdownFromText(await importOffice(await bytesFrom(file, zipImportLimit.maxCompressed), ext), 'html');
+    if (!markdown.trim()) throw new Error('WRITING_FORMAT');
+    return markdown;
+  }
+  if (ext === 'pdf') {
+    const { pdfText } = await import('./pdfImport');
+    return markdownFromText(await pdfText(await bytesFrom(file, zipImportLimit.maxCompressed)), 'txt');
+  }
+  if (!textExtensions.has(ext) && ext !== 'html' && ext !== 'htm') throw new Error('WRITING_FORMAT');
+  return markdownFromText(await file.text(), ext);
+}
+
+export async function importWritingFiles(file: File, folder: string, untitled: string) {
+  const ext = extensionOf(file.name);
+  if (ext === 'zip') return importZip(file, folder);
+  if (ext === 'json') {
+    const doc = parsePortableDocument(await file.text());
+    return [{ title: doc.title, folder: doc.folder || folder, markdown: normalizeEndings(doc.markdown), docx: doc.docx, originalDocx: doc.originalDocx }];
+  }
+  const title = file.name.replace(/\.[^.]+$/, '').slice(0, 160) || untitled;
+  if (ext === 'docx') {
+    const bytes = await bytesFrom(file, writingDocxLimit);
+    const { encodeWordSource } = await import('./wordRoundTrip');
+    const markdown = await projectWord(bytes);
+    return [{ title, folder, markdown, docx: encodeWordSource(bytes) }];
+  }
+  return [{ title, folder, markdown: await importDocument(file) }];
+}
+
+function formattedHtml(html: string) {
+  const content = globalThis.document.createElement('div');
+  content.innerHTML = cleanWritingHtml(html);
+  for (const formula of content.querySelectorAll('[data-latex]')) {
+    const latex = formula.getAttribute('data-latex') ?? '';
+    formula.innerHTML = renderToString(latex, { output: 'mathml', trust: false, throwOnError: false, maxExpand: 100, maxSize: 20 });
+  }
+  return content.innerHTML;
+}
+
+export function renderMarkdown(markdown: string) {
+  const editor = writingEditor(markdown, null);
+  try { return formattedHtml(editor.getHTML()); } finally { editor.destroy(); }
+}
+
+function plainText(markdown: string) {
+  const editor = writingEditor(markdown, null);
+  try { return editor.getText({ blockSeparator: '\n\n' }); } finally { editor.destroy(); }
+}
+
+const mime: Record<Format, string> = {
+  md: 'text/markdown;charset=utf-8', txt: 'text/plain;charset=utf-8', html: 'text/html;charset=utf-8',
+  json: 'application/json;charset=utf-8', rtf: 'application/rtf;charset=utf-8', docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', odt: 'application/vnd.oasis.opendocument.text',
+};
+
+async function currentWord(source: string, markdown: string) {
+  const { openWordSource, writeWordChanges, WordEditUnsupported, wordProjectionHtml } = await import('./wordRoundTrip');
+  const { bytes, files } = openWordSource(source);
+  const { wordHtml } = await import('./officeImport');
+  const baseline = markdownFromText(await wordHtml(files), 'html');
+  if (markdown === baseline) return { bytes, files };
+  const sourceHtml = wordProjectionHtml(renderMarkdown(baseline));
+  const editedHtml = wordProjectionHtml(renderMarkdown(markdown));
+  const expected = editedHtml.innerHTML;
+  if (sourceHtml.innerHTML === expected) return { bytes, files };
+  const updated = writeWordChanges(files, sourceHtml, editedHtml);
+  if (!updated) throw new WordEditUnsupported();
+  // Verify the projection after reimport.
+  if (wordProjectionHtml(renderMarkdown(markdownFromText(await wordHtml(updated), 'html'))).innerHTML !== expected) throw new WordEditUnsupported('reimport differs');
+  const packed = new Uint8Array(zipSync(updated));
+  if (packed.length > writingDocxLimit) throw new WordEditUnsupported();
+  return { bytes: packed, files: updated };
+}
+
+async function exportBody(row: WritingRevision) {
+  if (row.docx) {
+    const { formattedWordBody, WordEditUnsupported } = await import('./wordRoundTrip');
+    try {
+      const { files } = await currentWord(row.docx, row.markdown);
+      return await formattedWordBody(files);
+    } catch (error) {
+      // A structural edit in the fallback editor exists only in the current draft.
+      if (!(error instanceof WordEditUnsupported)) throw error;
+    }
+  }
+  const root = document.createElement('div');
+  root.innerHTML = renderMarkdown(row.markdown);
+  return root;
+}
+
+export async function exportWord(row: WritingRevision) {
+  if (!row.docx) {
+    const { exportOffice } = await import('./officeExport');
+    return exportOffice(await exportBody(row), 'docx', row.title);
+  }
+  const { bytes } = await currentWord(row.docx, row.markdown);
+  return new Blob([bytes], { type: mime.docx });
+}
+
+export async function projectWord(bytes: Uint8Array<ArrayBuffer>) {
+  const { officePackage, wordHtml } = await import('./officeImport');
+  return markdownFromText(await wordHtml(officePackage(bytes)), 'html');
+}
+
+export async function exportLegacyWord(row: WritingRevision) {
+  const docx = await exportWord(row);
+  const route = '/api/writing/local-doc';
+  const adapter = location.hostname === '127.0.0.1' && docx.size <= 4_000_000 &&
+    await fetch(route, { cache: 'no-store', signal: AbortSignal.timeout(2000) })
+      .then(reply => reply.ok && reply.headers.get('X-Lingfern-DOC') === '1').catch(() => false);
+  let output: Blob;
+  if (adapter) {
+    const response = await fetch(route, { method: 'POST', body: docx, redirect: 'error', signal: AbortSignal.timeout(90_000) });
+    if (!response.ok || response.headers.get('Content-Type') !== 'application/msword') throw new Error('WRITING_FORMAT');
+    output = await response.blob();
+  } else {
+    const { legacyWord } = await import('./legacyWord');
+    output = new Blob([legacyWord(new Uint8Array(await docx.arrayBuffer()))], { type: 'application/msword' });
+  }
+  downloadBlob(fileStem(row.title) + '.doc', output);
+}
+
+export async function exportDocument(row: WritingRevision, format: Format) {
+  const name = fileStem(row.title) + '.' + format;
+  if (format === 'docx') {
+    downloadBlob(name, await exportWord(row));
+    return;
+  }
+  if (format === 'odt' || format === 'rtf') {
+    const { exportOffice } = await import('./officeExport');
+    downloadBlob(name, await exportOffice(await exportBody(row), format, row.title));
+    return;
+  }
+  const payload = format === 'json' ? portableDocumentJson(row)
+    : format === 'html' ? '<!doctype html><meta charset="utf-8"><article dir="auto">' + (await exportBody(row)).innerHTML + '</article>'
+    : format === 'md' ? row.markdown : plainText(row.markdown);
+  downloadTextFile(name, payload, mime[format]);
+}
+
+export function exportDocuments(documents: WritingRevision[]) {
+  const entries: Record<string, Uint8Array> = Object.create(null);
+  let total = 0;
+  const names = new Set<string>();
+  for (const document of documents) {
+    if (document.deleted) continue;
+    const data = strToU8(document.markdown);
+    total += data.length;
+    if (total > 32 * 1024 * 1024) throw new Error('WRITING_SIZE');
+    const stem = [...document.folder.split('/').filter(Boolean), document.title].map(fileStem).join('/');
+    let path = stem + '.md';
+    for (let n = 2; names.has(path.toLowerCase()); n++) path = stem + '-' + n + '.md';
+    names.add(path.toLowerCase());
+    entries[path] = data;
+  }
+  const zip = zipSync(entries);
+  downloadBlob('lingfern-writing.zip', new Blob([new Uint8Array(zip)], { type: 'application/zip' }));
+}
+
+export async function printDocument(row: WritingRevision) {
+  const sheet = document.createElement('article');
+  sheet.className = 'writing-print-sheet';
+  sheet.dir = 'auto';
+  const title = document.createElement('h1');
+  title.textContent = row.title;
+  sheet.appendChild(title);
+  sheet.appendChild(await exportBody(row));
+  document.body.appendChild(sheet);
+  const cleanup = () => { sheet.remove(); window.removeEventListener('afterprint', cleanup); };
+  try {
+    await Promise.all([...sheet.querySelectorAll<HTMLImageElement>('img[src]')].map(image => image.decode()));
+    window.addEventListener('afterprint', cleanup, { once: true });
+    window.print();
+  } catch (error) { cleanup(); throw error; }
+}

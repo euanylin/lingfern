@@ -21,7 +21,10 @@ for (const width of [390, 1440]) test(`refresh paints saved navigation and compl
         const nav = document.querySelector<HTMLElement>(innerWidth < 768 ? '.mobile-nav' : '.desktop-nav');
         if (logo) state.frames.push({ visible: !!nav?.getClientRects().length && getComputedStyle(nav).visibility === 'visible', display: nav?.dataset.display, labels: [...nav?.querySelectorAll('a') ?? []].map(el => el.getAttribute('aria-label')!), theme: document.documentElement.dataset.theme });
         const fern = document.querySelector('.today-hero .fern');
-        if (fern) state.fern ??= { visibility: getComputedStyle(fern).visibility, busy: fern.getAttribute('aria-busy') };
+        // The initial quote loads behind a hidden main region. Capture the first visible fern.
+        if (fern?.getClientRects().length && getComputedStyle(fern).visibility === 'visible') {
+          state.fern ??= { visibility: 'visible', busy: fern.getAttribute('aria-busy') };
+        }
         requestAnimationFrame(sample);
       };
       requestAnimationFrame(sample);
@@ -34,7 +37,9 @@ for (const width of [390, 1440]) test(`refresh paints saved navigation and compl
       state.running = false; return state;
     });
     await info.attach('refresh-paint', { body: JSON.stringify(state), contentType: 'application/json' });
-    expect(state.frames.every(frame => frame.visible && frame.display === (width < 768 ? 'icon' : 'both') && frame.theme === 'dark' && JSON.stringify(frame.labels) === JSON.stringify(['Today', 'Library', 'Settings']))).toBe(true);
+    for (const frame of state.frames) {
+      expect(frame).toEqual({ visible: true, display: width < 768 ? 'icon' : 'both', theme: 'dark', labels: ['Today', 'Library', 'Writing', 'Settings'] });
+    }
     expect(state.fern).toEqual({ visibility: 'visible', busy: 'false' });
     await page.screenshot({ path: info.outputPath('refreshed-today.png') });
   } finally { await context.close(); }

@@ -44,7 +44,7 @@ describe('community lesson packages', () => {
     expect(attempts.map(a => [a.correct, a.rule])).toEqual([[false, 'completion-authored-variants-v2'], [false, 'gap-fill-exact-source-v2']]);
     const bytes = await exportBackup(profile), backup = await inspectBackup(bytes);
     const files = unzipSync(bytes), manifest = JSON.parse(new TextDecoder().decode(files['manifest.json']));
-    expect(manifest.version).toBe(9);
+    expect(manifest.version).toBe(11);
     files['manifest.json'] = encoder.encode(JSON.stringify({ ...manifest, version: 8 }));
     await expect(inspectBackup(zipSync(files))).rejects.toThrow('BACKUP_REFERENCE');
     expect(backup.records.sessions[0].ruleHashes?.scoring).toBe(oldHash);

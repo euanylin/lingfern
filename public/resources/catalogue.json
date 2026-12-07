@@ -1,7 +1,7 @@
 {
   "version": 1,
   "offline": {
-    "version": "143a51958b667673",
+    "version": "52954441d122fd74",
     "groups": [
       {
         "id": "dictionary",
@@ -312,8 +312,8 @@
       },
       {
         "id": "ipa",
-        "version": "e80442fbb47daa9c",
-        "bytes": 3997458,
+        "version": "9dcee44f0e5aeb60",
+        "bytes": 3996777,
         "files": [
           {
             "path": "/ipa/audio/about.mp3",
@@ -1287,8 +1287,8 @@
           },
           {
             "path": "/ipa/README.md",
-            "bytes": 2809,
-            "sha256": "475a40f725cea35ff8cc38695c155d103957b87b6c8952e2f44c569f4f5d0e48"
+            "bytes": 2128,
+            "sha256": "2d2ff2d9c24d18554c6fbf7cc5460dc89d0122b9d08bfa808b10766e09beeac8"
           },
           {
             "path": "/ipa/SOURCES.json",
@@ -1299,8 +1299,8 @@
       },
       {
         "id": "grammar",
-        "version": "5ecb8c7e2f612912",
-        "bytes": 3049810,
+        "version": "8374359e8f546e1c",
+        "bytes": 3049147,
         "files": [
           {
             "path": "/grammar/entries.json",
@@ -1364,8 +1364,8 @@
           },
           {
             "path": "/grammar/README.md",
-            "bytes": 4107,
-            "sha256": "e7350dba59591dfe6c9807a995aed9c65ead0877daa42f33390c6fc710475e49"
+            "bytes": 3444,
+            "sha256": "0f695270a227b157e7d34d61679baa3041d41cb01cf759b9c21167730f5f9ef4"
           }
         ]
       },
@@ -12523,17 +12523,17 @@
       },
       {
         "id": "ipa",
-        "version": "e80442fbb47daa9c",
-        "path": "/packs/ipa-e80442fbb47daa9c.zip",
-        "bytes": 3596925,
-        "sha256": "226ecc3362cd799d4baf9d2f20774336c3b41cd374e0e7f0b8fad23acd3453bc"
+        "version": "9dcee44f0e5aeb60",
+        "path": "/packs/ipa-9dcee44f0e5aeb60.zip",
+        "bytes": 3596664,
+        "sha256": "bef2586350e6689d2c06e3b3539a77c2a56f7b3eb534eb0e900f31df4b987838"
       },
       {
         "id": "grammar",
-        "version": "5ecb8c7e2f612912",
-        "path": "/packs/grammar-5ecb8c7e2f612912.zip",
-        "bytes": 860148,
-        "sha256": "84859a9e5cee59cf95c97f48b6c62e48153d2a65289d24727195f5704863e7c5"
+        "version": "8374359e8f546e1c",
+        "path": "/packs/grammar-8374359e8f546e1c.zip",
+        "bytes": 859839,
+        "sha256": "dfd36a2fcda84a5c741881bb06eaaf9754ccb01fc7c8a8fbd4e7ae2853ae62d0"
       },
       {
         "id": "tree-parser",

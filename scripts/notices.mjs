@@ -26,11 +26,36 @@ for (const [directory, entry] of Object.entries(lock.packages).sort()) {
     for (const name of files) development.push(`### ${name}`, '', await readFile(path.join(directory, name), 'utf8'), '');
     if (!pkg.name.startsWith('workbox-') || pkg.name === 'workbox-build') continue;
   }
-  if (!files.length) throw new Error(`Review missing runtime license files: ${pkg.name}`);
+  // PDF.js uses browser canvas and does not distribute its optional Node native binaries.
+  if (entry.optional && pkg.name.startsWith('@napi-rs/canvas-')) continue;
+  if (!files.length && ['isarray@1.0.0', 'react-remove-scroll-bar@2.3.8'].includes(id)) files.push('README.md');
+  if (pkg.name === '@docx-editor.dev/core' || pkg.name === '@docx-editor.dev/react') {
+    files.push('THIRD_PARTY_NOTICES.md', ...(await readdir(path.join(directory, 'licenses'))).map(name => 'licenses/' + name));
+  }
   const target = path.join('public', 'licenses', id);
-  await mkdir(target, { recursive: true });
-  for (const name of files) await copyFile(path.join(directory, name), path.join(target, name));
-  notices.push(`## ${pkg.name} ${pkg.version}`, '', `Scope: ${entry.dev ? 'installed Workbox component; selected modules are bundled in the browser' : 'runtime'}. License: ${pkg.license ?? entry.license ?? 'See original files'}.`, '', `Source: ${typeof pkg.repository === 'string' ? pkg.repository : pkg.repository?.url ?? pkg.homepage ?? entry.resolved}`, '', ...files.map(name => `- [${name}](licenses/${id}/${name})`), '');
+  let source = typeof pkg.repository === 'string' ? pkg.repository : pkg.repository?.url ?? pkg.homepage ?? entry.resolved;
+  if (!files.length && id === '@nodable__entities@3.1.0') {
+    // This release omits its MIT licence from the npm tarball.
+    source = 'https://github.com/nodable/val-parsers/tree/ac48e7ea591da372be023a481875c747535812b3';
+    await readFile(path.join(target, 'LICENSE'));
+    files.push('LICENSE');
+  } else {
+    if (!files.length) throw new Error(`Review missing runtime license files: ${pkg.name}`);
+    for (const name of files) {
+      const destination = path.join(target, name);
+      await mkdir(path.dirname(destination), { recursive: true });
+      await copyFile(path.join(directory, name), destination);
+    }
+  }
+  if (id === 'react-remove-scroll-bar@2.3.8') {
+    // The tarball declares MIT in its README and lists its author only in package.json.
+    const terms = await readFile('node_modules/react-remove-scroll/LICENSE', 'utf8');
+    const start = terms.indexOf('Permission is hereby granted');
+    if (pkg.license !== 'MIT' || start < 0) throw new Error('Review react-remove-scroll-bar terms');
+    await writeFile(path.join(target, 'NOTICE'), `react-remove-scroll-bar ${pkg.version} — ${pkg.author}\nMIT License\n\n${terms.slice(start)}`);
+    files.push('NOTICE');
+  }
+  notices.push(`## ${pkg.name} ${pkg.version}`, '', `Scope: ${entry.dev ? 'installed Workbox component; selected modules are bundled in the browser' : 'runtime'}. License: ${pkg.license ?? entry.license ?? 'See original files'}.`, '', `Source: ${source}`, '', ...files.map(name => `- [${name}](licenses/${id}/${name})`), '');
 }
 notices.push('## Vendored and adapted components', '', ...[...credits.software.filter(project => project.notice), ...credits.syntax]
   .map(({ name, url, license, role, notice }) => `- [${name}](${url}) — ${license}. ${role} [Source and licence notes](${notice.slice(1)}).`), '',

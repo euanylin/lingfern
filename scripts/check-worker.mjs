@@ -9,7 +9,7 @@ assert.equal(home.status, 200);
 assert.match(home.headers.get('content-type'), /text\/html/);
 assert.match(home.headers.get('content-security-policy'), /frame-ancestors 'none'/);
 const html = await home.text();
-for (const pathname of ['/introduction', '/start', '/today', '/progress', '/library', '/library/dictionary', '/library/saved', '/library/ipa', '/library/grammar', '/library/history', '/library/trees', '/settings', '/settings/about', '/learn/test-id']) {
+for (const pathname of ['/introduction', '/start', '/today', '/progress', '/writing', '/library', '/library/dictionary', '/library/saved', '/library/ipa', '/library/grammar', '/library/history', '/library/trees', '/settings', '/settings/about', '/settings/api', '/learn/test-id']) {
   const response = await fetch(origin + pathname, { headers: { Accept: 'text/html' } });
   assert.equal(response.status, 200, pathname);
   assert.match(response.headers.get('content-type'), /text\/html/);
@@ -19,7 +19,7 @@ for (const pathname of ['/introduction', '/start', '/today', '/progress', '/libr
   assert.equal(await response.text(), renderPageHtml(template, pathname));
   assert.equal(response.headers.get('x-robots-tag'), pageSeo(pathname).robots);
 }
-for (const path of ['/introduction', '/today', '/library', '/settings', '/settings/about', '/learn/test-id']) {
+for (const path of ['/introduction', '/today', '/library', '/settings', '/settings/about', '/settings/api', '/learn/test-id']) {
   const response = await fetch(origin + path + '/?q=one%20two&x=1', { redirect: 'manual' });
   assert.equal(response.status, 301, path);
   assert.equal(response.headers.get('Location'), origin + path + '?q=one%20two&x=1');
@@ -33,12 +33,19 @@ const sitemap = await fetch(origin + '/sitemap.xml', { headers: { Accept: 'text/
 assert.equal(sitemap.status, 200);
 assert.match(sitemap.headers.get('content-type'), /^application\/xml/);
 assert.equal(await sitemap.text(), sitemapXml);
+assert.ok(!sitemapXml.includes('/settings/api'));
+for (const [requestOrigin, code] of [[origin, 400], ['https://untrusted.example', 403]]) {
+  const response = await fetch(origin + '/api/ai/grade', { method: 'POST', headers: { Origin: requestOrigin, 'Content-Type': 'application/json' }, body: '{}' });
+  assert.equal(response.status, code);
+  assert.match(response.headers.get('cache-control'), /no-store/);
+}
 for (const method of ['GET', 'HEAD']) assert.equal((await fetch(origin + '/sitemap', { method })).status, 404);
 const robots = await fetch(origin + '/robots.txt');
 assert.equal(robots.status, 200);
 assert.match(robots.headers.get('content-type'), /^text\/plain/);
 assert.equal(await robots.text(), await readFile('public/robots.txt', 'utf8'));
 assert.equal(serviceWorker.status, 200);
+assert.deepEqual(Buffer.from(await serviceWorker.arrayBuffer()), await readFile('dist/sw.js'), 'Preview is serving a different Service Worker build');
 assert.match(serviceWorker.headers.get('content-type'), /javascript/);
 assert.match(serviceWorker.headers.get('cache-control'), /no-store/);
 const manifest = await fetch(origin + '/manifest.webmanifest');

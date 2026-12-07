@@ -255,7 +255,7 @@ it('retains the last changed draft across navigation, retries and profile restor
   await selectWorkspaceQuestion(current.id, 'owner', second.question.id);
   const bytes = await exportBackup('p'), files = unzipSync(bytes);
   const manifest = JSON.parse(new TextDecoder().decode(files['manifest.json']));
-  expect(manifest.version).toBe(10);
+  expect(manifest.version).toBe(11);
   const restored = await importBackup(await inspectBackup(bytes));
   expect((await sessions.where('profileId').equals(restored).first())?.draftSavedAt).toBe(at);
   files['manifest.json'] = new TextEncoder().encode(JSON.stringify({ ...manifest, version: 9 }));

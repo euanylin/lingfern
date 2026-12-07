@@ -102,3 +102,23 @@ test('rejects an empty snapshot name before creating a restore directory', async
     assert.deepEqual(await readdir(root), []);
   } finally { await rm(root, { recursive: true, force: true }); }
 });
+
+test('at 30 completed backups only changed snapshots require consolidation', async () => {
+  const root = await mkdtemp(path.join(tmpdir(), 'lingfern-retention-'));
+  try {
+    await writeFile(path.join(root, 'entry'), 'before');
+    const first = await backup(root);
+    const manifest = await readFile(path.join(first, 'manifest.json'));
+    for (let i = 1; i <= 30; i++) {
+      const folder = path.join(root, 'backup', '2000-01-' + String(i).padStart(2, '0') + 'T00-00-00.000Z');
+      await mkdir(folder);
+      if (i < 29) await writeFile(path.join(folder, 'manifest.json'), manifest);
+    }
+    await writeFile(path.join(root, 'entry'), 'at limit');
+    const last = await backup(root);
+    assert.equal(await backup(root), last);
+    await writeFile(path.join(root, 'entry'), 'after');
+    await assert.rejects(backup(root), /--compact/);
+    assert.equal(await readFile(path.join(last, 'project/entry'), 'utf8'), 'at limit');
+  } finally { await rm(root, { recursive: true, force: true }); }
+});

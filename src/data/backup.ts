@@ -1,3 +1,4 @@
+import { savedGradeSchema } from '../shared/aiGrading';
 import { compareSyncCounters, maxSyncCounter, syncCounterSchema } from '../shared/syncCounter';
 import { assistanceSchema, workspaceSchema, validateWorkspace } from '../shared/practiceWorkspace';
 import { readingAnnotationsSchema, validateReadingAnnotations } from '../shared/readingAnnotations';
@@ -9,15 +10,19 @@ import { unpackZip } from './zip';
 import { z } from 'zod';
 import { savedLessonSchema, ruleHashesSchema, questions, validateAnswer, selfAssessmentSchema, validateSelfAssessment } from '../shared/content';
 import { attempts, bootstrapSyncEvents, db, exposures, feedbackNotes, maxBookmarkIdLength, memories, profiles, sessions, settings, type Attempt, type FeedbackNote, type Memory, type Session } from './db';
-import { syncBatchSchema, syncReferenceLimit, syncEventSchema, validateSyncBatch, canonicalJson, hasExtendedSyncCounter, hasTreeLookup, assertSyncObservation } from '../shared/sync';
+import { syncBatchSchema, syncEventSchema, validateSyncBatch, canonicalJson, hasExtendedSyncCounter, hasTreeLookup, assertSyncObservation, legacyKeyEvent } from '../shared/sync';
 import { profileIdSchema } from '../shared/repository';
 import { syncAccountSchema } from '../shared/auth';
 import type { StoredEvent, StoredBatch, Clock } from './sync';
 import { gutenbergNotice, gutenbergTerms, isGutenbergSource } from '../shared/sourceLicence';
+import { writingDocumentLimit, writingVersionLimit, writingRevision, type WritingRevision } from '../shared/writing';
 
 const currentNames = ['manifest.json', 'sessions.json', 'attempts.json', 'exposures.json', 'memories.json', 'feedbackNotes.json', 'syncEvents.json', 'syncBatches.json', 'syncClocks.json', 'syncConflicts.json'] as const;
+// Version 11 added the writing workspace: documents and their saved versions travel with the profile.
+const writingNames = ['writingDocuments.json', 'writingVersions.json'] as const;
+const extendedNames = [...currentNames, ...writingNames] as const;
 const licenceName = 'gutenberg-license.txt';
-const optionalNames = [...currentNames, licenceName] as const;
+const optionalNames = [...extendedNames, licenceName] as const;
 const MAX_LICENCE = 64 * 1024;
 const MAX_ZIP = 32 * 1024 * 1024;
 const MAX_UNPACKED = 64 * 1024 * 1024;
@@ -26,11 +31,12 @@ const MAX_PROFILE_NAME = 80;
 const encoder = new TextEncoder();
 const decoder = new TextDecoder('utf-8', { fatal: true });
 const sessionSchema = z.object({ id: z.string().min(1).max(80), syncSessionId: z.string().min(1).max(80).optional(), profileId: z.string().min(1).max(80), lesson: savedLessonSchema, ruleHashes: ruleHashesSchema.optional(), itemHashes: z.record(z.string().min(1).max(80), z.string().regex(/^[a-f0-9]{64}$/)).optional(), contentHash: z.string().regex(/^[a-f0-9]{64}$/), recordsDeleted: z.literal(true).optional(), position: z.number().int().nonnegative(), status: z.enum(['active', 'completed', 'ended']), startedAt: z.iso.datetime(), checkDeviceId: z.uuid().optional(), checkGroupId: z.uuid().optional(), practiceGroupId: z.uuid().optional(), checkStartedAt: z.iso.datetime().optional(), checkEndedAt: z.iso.datetime().optional(), workspace: workspaceSchema.optional(), readingAnnotations: readingAnnotationsSchema.optional(), draft: z.union([z.number(), z.string().max(4000), z.array(z.string())]).optional(), draftSavedAt: z.iso.datetime().optional(), assistance: assistanceSchema, leaseUntil: z.number().nonnegative() }).strict();
-const attemptSchema = z.object({ id: z.string().min(1).max(160), syncRecordId: z.string().min(1).max(160).optional(), sessionId: z.string().min(1).max(80), profileId: z.string().min(1).max(80), questionId: z.string().min(1).max(80), rootId: z.string().min(1).max(160), answer: z.union([z.number(), z.string().max(4000), z.array(z.string())]), correct: z.boolean().nullable(), selfAssessment: selfAssessmentSchema.optional(), rule: z.string().min(1).max(120), scoringHash: ruleHashesSchema.shape.scoring.optional(), assistance: assistanceSchema, submittedAt: z.iso.datetime() }).strict();
+const attemptSchema = z.object({ id: z.string().min(1).max(160), syncRecordId: z.string().min(1).max(160).optional(), sessionId: z.string().min(1).max(80), profileId: z.string().min(1).max(80), questionId: z.string().min(1).max(80), rootId: z.string().min(1).max(160), answer: z.union([z.number(), z.string().max(4000), z.array(z.string())]), correct: z.boolean().nullable(), selfAssessment: selfAssessmentSchema.optional(), aiGrade: savedGradeSchema.optional(), rule: z.string().min(1).max(120), scoringHash: ruleHashesSchema.shape.scoring.optional(), assistance: assistanceSchema, submittedAt: z.iso.datetime() }).strict();
 const fileSchema = z.object({ bytes: z.number().int().nonnegative().max(MAX_UNPACKED), sha256: z.string().regex(/^[a-f0-9]{64}$/), count: z.number().int().nonnegative().max(MAX_ROWS) }).strict();
-const manifestSchema = z.object({ format: z.literal('lingfern-local-backup'), version: z.union([z.literal(6), z.literal(7), z.literal(8), z.literal(9), z.literal(10)]), createdAt: z.iso.datetime(), sourceProfileId: z.string().min(1).max(80), profileName: z.string().min(1).max(MAX_PROFILE_NAME).default('Local profile'), nameIsCustom: z.literal(true).optional(), preferences: preferencesSchema.optional(), files: z.record(z.string(), fileSchema) }).strict();
+const manifestSchema = z.object({ format: z.literal('lingfern-local-backup'), version: z.union([z.literal(6), z.literal(7), z.literal(8), z.literal(9), z.literal(10), z.literal(11)]), createdAt: z.iso.datetime(), sourceProfileId: z.string().min(1).max(80), profileName: z.string().min(1).max(MAX_PROFILE_NAME).default('Local profile'), nameIsCustom: z.literal(true).optional(), preferences: preferencesSchema.optional(), files: z.record(z.string(), fileSchema) }).strict();
 const memorySchema = z.object({ profileId: z.string().min(1).max(80), memoryId: z.string().min(1).max(maxBookmarkIdLength), term: z.string().min(1).max(80), definition: z.string().min(1).max(2000), savedAt: z.iso.datetime() }).strict();
 const feedbackNoteSchema = z.object({ id: z.uuid(), profileId: z.string().min(1).max(80), attemptId: z.string().min(1).max(160), kind: z.enum(['text', 'structured']), content: z.string().min(1).max(64 * 1024), unknownReferences: z.boolean(), createdAt: z.iso.datetime() }).strict();
+const writingRecordSchema = z.object({ profileId: z.string().min(1).max(80), ...writingRevision.shape }).strict();
 
 const syncEventRecordSchema = z.object({ profileId: profileIdSchema, batchId: z.string().regex(/^[a-zA-Z0-9_-]{1,64}$/).optional(), event: syncEventSchema }).strict().transform(({ profileId, batchId, event }) => ({ ...event, profileId, ...(batchId ? { batchId } : {}) }));
 const syncBatchRecordSchema = z.object({ profileId: profileIdSchema, deviceId: z.string().regex(/^[a-zA-Z0-9_-]{1,64}$/), batchId: z.string().regex(/^[a-zA-Z0-9_-]{1,64}$/), hash: z.string().regex(/^[a-f0-9]{64}$/), batch: syncBatchSchema, state: z.enum(['pending', 'confirmed', 'received', 'conflict']) }).strict();
@@ -55,20 +61,28 @@ export async function exportBackup(profileId: string, profileName?: string) {
   const selectedName = profileName === undefined ? undefined : manifestSchema.shape.profileName.parse(profileName);
   await bootstrapSyncEvents(profileId);
   await purgeDeletedRecords(profileId);
-  const { profile, ...snapshot } = await db.transaction('r', [profiles, sessions, attempts, exposures, memories, feedbackNotes, db.table('syncEvents'), db.table('syncBatches'), db.table('syncClocks'), db.table('syncConflicts')], async () => ({
+  const { profile, ...snapshot } = await db.transaction('r', [profiles, sessions, attempts, exposures, memories, feedbackNotes, db.table('syncEvents'), db.table('syncBatches'), db.table('syncClocks'), db.table('syncConflicts'), db.table('writingDocuments'), db.table('writingVersions')], async () => ({
       profile: await profiles.get(profileId),
       sessions: (await sessions.where('profileId').equals(profileId).toArray()).map(session => ({ ...session, owner: undefined, leaseUntil: 0, lockMode: undefined })),
       attempts: await attempts.where('profileId').equals(profileId).toArray(),
       exposures: await exposures.where('profileId').equals(profileId).toArray(),
       memories: (await memories.where('profileId').equals(profileId).toArray()).map(memory => ({ profileId: memory.profileId, memoryId: memory.memoryId, term: memory.term, definition: memory.definition, savedAt: memory.savedAt })),
       feedbackNotes: await feedbackNotes.where('profileId').equals(profileId).toArray(),
-      syncEvents: (await db.table('syncEvents').where('profileId').equals(profileId).toArray()).map(({ profileId, batchId, ...event }: StoredEvent) => ({ profileId, batchId, event })),
-      syncBatches: await db.table('syncBatches').where('profileId').equals(profileId).toArray(),
+      syncEvents: (await db.table('syncEvents').where('profileId').equals(profileId).filter(event => event.type !== 'writing_version').toArray()).map(({ profileId, batchId, ...event }: StoredEvent) => ({ profileId, batchId, event })),
+      syncBatches: await db.table('syncBatches').where('profileId').equals(profileId).filter(row => row.batch.formatVersion !== 4).toArray(),
       syncClocks: await db.table('syncClocks').where('profileId').equals(profileId).toArray(),
-      syncConflicts: await db.table('syncConflicts').where('profileId').equals(profileId).toArray(),
+      syncConflicts: await db.table('syncConflicts').where('profileId').equals(profileId).filter(row => row.batch.formatVersion !== 4).toArray(),
+      writingDocuments: await db.table('writingDocuments').where('profileId').equals(profileId).toArray(),
+      writingVersions: await db.table('writingVersions').where('profileId').equals(profileId).toArray(),
     }));
+  const legacyBatches = new Set(snapshot.syncBatches.filter(row => row.batch.events.some(legacyKeyEvent)).map(row => row.deviceId + '/' + row.batchId));
+  snapshot.syncBatches = snapshot.syncBatches.filter(row => !legacyBatches.has(row.deviceId + '/' + row.batchId));
+  snapshot.syncEvents = snapshot.syncEvents.filter(row => !legacyKeyEvent(row.event)).map(row =>
+    legacyBatches.has(row.event.deviceId + '/' + row.batchId) ? { ...row, batchId: undefined } : row);
+  snapshot.syncConflicts = snapshot.syncConflicts.filter(row => !row.batch.events.some(legacyKeyEvent));
   if (snapshot.syncClocks.some((clock: Clock) => clock.deleted)) throw new Error('PROFILE_DELETED');
-  if (Object.values(snapshot).some(rows => rows.length > MAX_ROWS)) throw new Error('BACKUP_SIZE');
+  if (Object.values(snapshot).some(rows => rows.length > MAX_ROWS)
+    || snapshot.writingDocuments.length > writingDocumentLimit || snapshot.writingVersions.length > writingVersionLimit) throw new Error('BACKUP_SIZE');
   if (snapshot.memories.some(memory => memory.memoryId.length > maxBookmarkIdLength)) throw new Error('BACKUP_SIZE');
   const payload: Record<string, Uint8Array> = {
     'sessions.json': encoder.encode(JSON.stringify(snapshot.sessions)),
@@ -80,14 +94,13 @@ export async function exportBackup(profileId: string, profileName?: string) {
     'syncBatches.json': encoder.encode(JSON.stringify(snapshot.syncBatches)),
     'syncClocks.json': encoder.encode(JSON.stringify(snapshot.syncClocks)),
     'syncConflicts.json': encoder.encode(JSON.stringify(snapshot.syncConflicts)),
+    'writingDocuments.json': encoder.encode(JSON.stringify(snapshot.writingDocuments)),
+    'writingVersions.json': encoder.encode(JSON.stringify(snapshot.writingVersions)),
   };
   if (snapshot.sessions.some(session => session.lesson.materials.some(material => isGutenbergSource(material.credit?.sourceUrl)))) payload[licenceName] = encoder.encode(gutenbergTerms);
   const fileEntries = await Promise.all(Object.entries(payload).map(async ([name, bytes]) => [name, { bytes: bytes.length, sha256: await sha256(bytes), count: name === licenceName ? 1 : snapshot[name.slice(0, -5) as keyof typeof snapshot].length }] as const));
-  const extended = snapshot.syncClocks.some((clock: Clock) => typeof clock.counter === 'string') || snapshot.syncEvents.some(({ event }) => hasExtendedSyncCounter(event)) || [snapshot.syncBatches, snapshot.syncConflicts].some(rows => rows.some((row: { batch: StoredBatch['batch'] }) => row.batch.formatVersion === 2));
-  const trees = snapshot.syncEvents.some(({ event }) => hasTreeLookup(event)) || [snapshot.syncBatches, snapshot.syncConflicts].some(rows => rows.some((row: { batch: StoredBatch['batch'] }) => row.batch.formatVersion === 3 || row.batch.events.some(hasTreeLookup)));
-  const extendedLocal = snapshot.sessions.some(session => session.draftSavedAt) || snapshot.memories.some(memory => memory.memoryId.length > syncReferenceLimit);
-  const version = extendedLocal ? 10 : snapshot.attempts.some(attempt => attempt.scoringHash) ? 9 : trees ? 8 : extended ? 7 : 6;
-  const manifest = { format: 'lingfern-local-backup', version, createdAt: new Date().toISOString(), sourceProfileId: profileId, profileName: selectedName ?? backupProfileName(profile?.name ?? 'Local profile'), nameIsCustom: (selectedName === undefined ? profile?.nameIsCustom : selectedName.includes('Local profile')) || undefined, preferences: profile?.preferences, files: Object.fromEntries(fileEntries) };
+  // Writing documents are always present, so every new backup uses the current manifest version.
+  const manifest = { format: 'lingfern-local-backup', version: 11, createdAt: new Date().toISOString(), sourceProfileId: profileId, profileName: selectedName ?? backupProfileName(profile?.name ?? 'Local profile'), nameIsCustom: (selectedName === undefined ? profile?.nameIsCustom : selectedName.includes('Local profile')) || undefined, preferences: profile?.preferences, files: Object.fromEntries(fileEntries) };
   const files = { 'manifest.json': encoder.encode(JSON.stringify(manifest)), ...payload };
   if (Object.values(files).reduce((total, bytes) => total + bytes.length, 0) > MAX_UNPACKED) throw new Error('BACKUP_SIZE');
   const zip = zipSync(files, { level: 6 });
@@ -96,8 +109,8 @@ export async function exportBackup(profileId: string, profileName?: string) {
 }
 
 export type BackupInspection = {
-  summary: { preferences?: Preferences; createdAt: string; profileName: string; nameIsCustom?: true; sourceProfileId: string; sessions: number; attempts: number; exposures: number; memories: number; feedbackNotes: number; bytes: number };
-  records: { sessions: Session[]; attempts: Attempt[]; exposures: Exposure[]; memories: Memory[]; feedbackNotes: FeedbackNote[]; syncEvents: StoredEvent[]; syncBatches: StoredBatch[]; syncClocks: Clock[]; syncConflicts: SyncConflict[] };
+  summary: { preferences?: Preferences; createdAt: string; profileName: string; nameIsCustom?: true; sourceProfileId: string; sessions: number; attempts: number; exposures: number; memories: number; feedbackNotes: number; documents: number; versions: number; bytes: number };
+  records: { sessions: Session[]; attempts: Attempt[]; exposures: Exposure[]; memories: Memory[]; feedbackNotes: FeedbackNote[]; syncEvents: StoredEvent[]; syncBatches: StoredBatch[]; syncClocks: Clock[]; syncConflicts: SyncConflict[]; writingDocuments: (WritingRevision & { profileId: string })[]; writingVersions: (WritingRevision & { profileId: string })[] };
 };
 
 function assertBackupObservations(records: Pick<BackupInspection['records'], 'syncEvents' | 'syncBatches' | 'syncConflicts'>) {
@@ -108,10 +121,14 @@ function assertBackupObservations(records: Pick<BackupInspection['records'], 'sy
 }
 
 export async function inspectBackup(bytes: Uint8Array): Promise<BackupInspection> {
-  const files = unpackZip(bytes, { maxCompressed: MAX_ZIP, maxExpanded: MAX_UNPACKED, maxFiles: optionalNames.length, validCounts: [currentNames.length, optionalNames.length], allowName: name => optionalNames.some(allowed => allowed === name), error: 'BACKUP' });
+  const files = unpackZip(bytes, { maxCompressed: MAX_ZIP, maxExpanded: MAX_UNPACKED, maxFiles: optionalNames.length, validCounts: [currentNames.length, extendedNames.length, currentNames.length + 1, extendedNames.length + 1], allowName: name => optionalNames.some(allowed => allowed === name), error: 'BACKUP' });
   const manifest = manifestSchema.parse(JSON.parse(decoder.decode(files['manifest.json'])));
   const hasLicence = Object.hasOwn(files, licenceName);
-  const expectedNames = hasLicence ? optionalNames : currentNames;
+  // Older backups predate the writing workspace, so their file list has no document entries.
+  const hasWriting = manifest.version >= 11;
+  const expectedNames = [...(hasWriting ? extendedNames : currentNames), ...(hasLicence ? [licenceName] : [])];
+  // A manifest that claims an older version cannot carry files that version never wrote.
+  if (Object.keys(files).some(name => name !== 'manifest.json' && !expectedNames.includes(name))) throw new Error('BACKUP_REFERENCE');
   if (Object.keys(files).length !== expectedNames.length || Object.keys(manifest.files).length !== expectedNames.length - 1 || expectedNames.some(name => !files[name]) || expectedNames.slice(1).some(name => !manifest.files[name])) throw new Error('BACKUP_ZIP');
   if (hasLicence) {
     const file = files[licenceName], expected = manifest.files[licenceName];
@@ -120,11 +137,11 @@ export async function inspectBackup(bytes: Uint8Array): Promise<BackupInspection
     // Treat terms as inert text; hashes prove integrity, not rights.
     if (!text.startsWith(gutenbergNotice + '\n\nSTART: FULL LICENSE\n') || !text.includes('\nTHE FULL PROJECT GUTENBERG LICENSE\n') || [1, 2, 3, 4, 5].some(section => !text.includes(`\nSection ${section}. `)) || /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/.test(text)) throw new Error('BACKUP_INTEGRITY');
   }
-  const read = async <T>(name: string, schema: z.ZodType<T>) => {
+  const read = async <T>(name: string, schema: z.ZodType<T>, limit = MAX_ROWS) => {
     const file = files[name];
     const expected = manifest.files[name];
     if (file.length !== expected.bytes || await sha256(file) !== expected.sha256) throw new Error('BACKUP_INTEGRITY');
-    const rows = z.array(schema).max(MAX_ROWS).parse(JSON.parse(decoder.decode(file)));
+    const rows = z.array(schema).max(limit).parse(JSON.parse(decoder.decode(file)));
     if (rows.length !== expected.count) throw new Error('BACKUP_INTEGRITY');
     return rows;
   };
@@ -138,6 +155,9 @@ export async function inspectBackup(bytes: Uint8Array): Promise<BackupInspection
   const [savedSyncEvents, savedSyncBatches, savedSyncClocks, savedSyncConflicts] = await Promise.all([
     read('syncEvents.json', syncEventRecordSchema), read('syncBatches.json', syncBatchRecordSchema), read('syncClocks.json', syncClockSchema), read('syncConflicts.json', syncConflictSchema),
   ]);
+  const [savedWritingDocuments, savedWritingVersions] = hasWriting
+    ? await Promise.all([read('writingDocuments.json', writingRecordSchema, writingDocumentLimit), read('writingVersions.json', writingRecordSchema, writingVersionLimit)])
+    : [[], []] as [BackupInspection['records']['writingDocuments'], BackupInspection['records']['writingVersions']];
   if (manifest.version === 6 && (savedSyncClocks.some(clock => typeof clock.counter === 'string') || savedSyncEvents.some(hasExtendedSyncCounter) || [...savedSyncBatches, ...savedSyncConflicts].some(row => row.batch.formatVersion === 2))) throw new Error('BACKUP_REFERENCE');
   if (manifest.version < 10 && savedSessions.some(session => session.draftSavedAt)) throw new Error('BACKUP_REFERENCE');
   if (manifest.version < 9 && savedAttempts.some(attempt => attempt.scoringHash)) throw new Error('BACKUP_REFERENCE');
@@ -203,7 +223,8 @@ export async function inspectBackup(bytes: Uint8Array): Promise<BackupInspection
     if ('criteria' in item.question) {
       if (attempt.correct !== null || attempt.rule !== 'open-response-unscored-v1') throw new Error('BACKUP_REFERENCE');
       if (attempt.selfAssessment !== undefined) validateSelfAssessment(item.question, attempt.selfAssessment);
-    } else if (attempt.correct === null || attempt.selfAssessment !== undefined) throw new Error('BACKUP_REFERENCE');
+      if (attempt.aiGrade && (session!.status !== 'completed' || session!.lesson.mode || attempt.aiGrade.criteria.length !== item.question.criteria.length)) throw new Error('BACKUP_REFERENCE');
+    } else if (attempt.correct === null || attempt.selfAssessment !== undefined || attempt.aiGrade !== undefined) throw new Error('BACKUP_REFERENCE');
   }
   for (const session of savedSessions) {
     if (session.status !== 'completed' || session.recordsDeleted) continue;
@@ -220,8 +241,13 @@ export async function inspectBackup(bytes: Uint8Array): Promise<BackupInspection
   const memoryIds = new Set(savedMemories.map(memory => memory.memoryId));
   if (memoryIds.size !== savedMemories.length) throw new Error('BACKUP_DUPLICATE');
   if (savedMemories.some(memory => memory.profileId !== manifest.sourceProfileId)) throw new Error('BACKUP_REFERENCE');
+  // Document identities stay unique, and saved versions must belong to a document in the same backup.
+  const writingIds = new Set(savedWritingDocuments.map(row => row.id));
+  if (writingIds.size !== savedWritingDocuments.length || new Set(savedWritingVersions.map(row => `${row.id}/${row.revision}`)).size !== savedWritingVersions.length) throw new Error('BACKUP_DUPLICATE');
+  if ([...savedWritingDocuments, ...savedWritingVersions].some(row => row.profileId !== manifest.sourceProfileId)) throw new Error('BACKUP_REFERENCE');
+  if (savedWritingVersions.some(row => !writingIds.has(row.id))) throw new Error('BACKUP_REFERENCE');
   assertBackupObservations({ syncEvents: savedSyncEvents, syncBatches: savedSyncBatches, syncConflicts: savedSyncConflicts });
-  return { summary: { preferences: manifest.preferences, createdAt: manifest.createdAt, profileName: manifest.profileName, ...(manifest.nameIsCustom ? { nameIsCustom: true } : {}), sourceProfileId: manifest.sourceProfileId, sessions: savedSessions.length, attempts: savedAttempts.length, exposures: savedExposures.length, memories: savedMemories.length, feedbackNotes: savedFeedback.length, bytes: bytes.length }, records: { sessions: savedSessions, attempts: savedAttempts, exposures: savedExposures, memories: savedMemories, feedbackNotes: savedFeedback, syncEvents: savedSyncEvents, syncBatches: savedSyncBatches, syncClocks: savedSyncClocks, syncConflicts: savedSyncConflicts } };
+  return { summary: { preferences: manifest.preferences, createdAt: manifest.createdAt, profileName: manifest.profileName, ...(manifest.nameIsCustom ? { nameIsCustom: true } : {}), sourceProfileId: manifest.sourceProfileId, sessions: savedSessions.length, attempts: savedAttempts.length, exposures: savedExposures.length, memories: savedMemories.length, feedbackNotes: savedFeedback.length, documents: savedWritingDocuments.length, versions: savedWritingVersions.length, bytes: bytes.length }, records: { sessions: savedSessions, attempts: savedAttempts, exposures: savedExposures, memories: savedMemories, feedbackNotes: savedFeedback, syncEvents: savedSyncEvents, syncBatches: savedSyncBatches, syncClocks: savedSyncClocks, syncConflicts: savedSyncConflicts, writingDocuments: savedWritingDocuments, writingVersions: savedWritingVersions } };
 }
 
 export async function importBackup(inspection: BackupInspection, accountId?: number, expectedActiveProfile?: string | null, signal?: AbortSignal) {
@@ -238,7 +264,7 @@ export async function importBackup(inspection: BackupInspection, accountId?: num
   const importedExposures = inspection.records.exposures.map(exposure => ({ ...exposure, profileId: id, ...(exposure.contacts ? { contacts: exposure.contacts.map(contact => ({ ...contact, sessionId: ids.get(contact.sessionId)! })) } : {}) }));
   const importedMemories = inspection.records.memories.map(memory => ({ ...memory, profileId: id }));
   const importedFeedback = inspection.records.feedbackNotes.map(note => ({ ...note, id: crypto.randomUUID(), profileId: id, attemptId: attemptIds.get(note.attemptId)! }));
-  await db.transaction('rw', [profiles, sessions, attempts, exposures, memories, feedbackNotes, settings, db.table('syncEvents'), db.table('syncBatches'), db.table('syncClocks'), db.table('syncConflicts')], async () => {
+  await db.transaction('rw', [profiles, sessions, attempts, exposures, memories, feedbackNotes, settings, db.table('syncEvents'), db.table('syncBatches'), db.table('syncClocks'), db.table('syncConflicts'), db.table('writingDocuments'), db.table('writingVersions')], async () => {
     signal?.throwIfAborted();
     if (expectedActiveProfile !== undefined && (((await settings.get('activeProfile'))?.value ?? null) !== expectedActiveProfile || expectedActiveProfile !== null && !await profiles.get(expectedActiveProfile))) throw new Error('SYNC_SCOPE_CHANGED');
     assertBackupObservations(inspection.records);
@@ -248,6 +274,9 @@ export async function importBackup(inspection: BackupInspection, accountId?: num
     await exposures.bulkAdd(importedExposures);
     await memories.bulkAdd(importedMemories);
     await feedbackNotes.bulkAdd(importedFeedback);
+    // Document ids stay as saved: the profile id is regenerated, so they cannot collide here.
+    await db.table('writingDocuments').bulkAdd(inspection.records.writingDocuments.map(row => ({ ...row, profileId: id })));
+    await db.table('writingVersions').bulkAdd(inspection.records.writingVersions.map(row => ({ ...row, profileId: id })));
     await db.table('syncEvents').bulkAdd(inspection.records.syncEvents.map(row => ({ ...row, profileId: id })));
     // Do not inherit another account's acknowledgement during explicit imports.
     await db.table('syncBatches').bulkAdd(inspection.records.syncBatches.map(row => ({ ...row, profileId: id, ...(association && row.state !== 'conflict' ? { state: 'pending' } : {}) })));

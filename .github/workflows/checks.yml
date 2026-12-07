@@ -41,7 +41,9 @@ jobs:
           CI_HEAD_REPOSITORY: ${{ github.event.pull_request.head.repo.full_name }}
       - name: Verify ${{ steps.scope.outputs.kind }} scope from ${{ steps.scope.outputs.base }}
         if: steps.verification.outputs.run_id == ''
-        run: node scripts/ci-scope.mjs --assert
+        run: |
+          node scripts/ci-scope.mjs --assert
+          node --test tests/repository.test.mjs
       - run: npm ci
         if: steps.verification.outputs.run_id == '' && steps.scope.outputs.kind != 'docs'
       - run: npm run lint
@@ -64,7 +66,7 @@ jobs:
           du -sh dist
       - run: npm run deploy:check
         if: steps.verification.outputs.run_id == '' && steps.scope.outputs.kind != 'docs'
-      - run: npx playwright install --with-deps chromium
+      - run: npx playwright install --with-deps chromium webkit
         if: steps.verification.outputs.run_id == '' && steps.scope.outputs.kind != 'docs'
       - name: Run scoped UI checks
         if: steps.verification.outputs.run_id == '' && steps.scope.outputs.kind == 'ui'

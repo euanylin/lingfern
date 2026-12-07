@@ -333,7 +333,7 @@ it('saves a tree in lookup history, syncs it apart from ordinary lookups, and re
   expect(shape((await findSavedTree('p', 'The cat'))!.diagram!)).toBe('(N kitten)');
   const files = unzipSync(await exportBackup('p'));
   const manifest = JSON.parse(new TextDecoder().decode(files['manifest.json']));
-  expect(manifest.version).toBe(8);
+  expect(manifest.version).toBe(11);
   const restored = await importBackup(await inspectBackup(zipSync(files)));
   expect(shape((await findSavedTree(restored, 'The cat'))!.diagram!)).toBe('(N kitten)');
   for (const version of [6, 7]) {

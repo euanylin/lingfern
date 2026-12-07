@@ -25,6 +25,13 @@ describe('independent language packages', () => {
     }
     expect(languageOptions.find(item => item.value === locale)?.label).toBe(languagePacks[locale].meta.nativeName);
   });
+  it('keeps sixty-four distinct empty writing-assistant poetic lines in every language', () => {
+    for (const locale of localeSchema.options) {
+      const lines = languagePacks[locale].writing.chatEmpty;
+      expect(lines, locale).toHaveLength(64);
+      expect(new Set(lines).size, locale).toBe(64);
+    }
+  });
   it('interpolates counts without treating parameters as executable replacements', () => {
     const value = messages('practiceCard', { p0: 2, p1: 7 });
     expect(value.en.progress).toBe('2/7 answered');

@@ -215,9 +215,17 @@ test('unbound repository setup keeps its divider and separate full-row session a
     expect(geometry.stepBorder).toBe('0px'); expect(geometry.configurationBorder).toBe('1px'); expect(geometry.footerBorder).toBe('1px');
     await page.emulateMedia({ colorScheme: 'dark' });
     await page.mouse.move(0, 0);
-    await expect(repository.locator('.repository-steps button')).toHaveCSS('background-color', 'rgb(48, 48, 46)');
-    await expect(repository.locator('.repository-steps button')).toHaveCSS('color', 'rgb(245, 244, 238)');
-    await page.locator('.github-identity').screenshot({ path: `output/playwright/github-setup-refined-${width}-dark.png` });
+    const [surface, ink] = await repository.evaluate(element => {
+      const probe = document.createElement('span');
+      probe.style.cssText = 'background:var(--button-surface);color:var(--secondary-ink)';
+      element.appendChild(probe);
+      const style = getComputedStyle(probe), colors = [style.backgroundColor, style.color];
+      probe.remove();
+      return colors;
+    });
+    await expect(repository.locator('.repository-steps button')).toHaveCSS('background-color', surface);
+    await expect(repository.locator('.repository-steps button')).toHaveCSS('color', ink);
+    await page.locator('.github-identity').screenshot({ path: test.info().outputPath(`github-setup-refined-${width}-dark.png`) });
   }
 });
 

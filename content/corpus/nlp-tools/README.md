@@ -1,6 +1,6 @@
 # Local corpus language annotation
 
-The [source-preparation workflow](../../../Product_Plan.md#218-spacy-editorial-stage-language-preprocessing-only) uses spaCy 3.8.16 and `en_core_web_sm` 3.8.0 in a private Python 3.12 environment. The annotation script disables NER. Editors check sentence boundaries, POS and dependency predictions. The website and its build do not load the model or infer comprehension scores from it.
+The [source-preparation workflow](../../../Product_Plan.md#editorial-annotation) uses spaCy 3.8.16 and `en_core_web_sm` 3.8.0 in a private Python 3.12 environment. The annotation script disables NER. Editors check sentence boundaries, POS and dependency predictions. The website and its build do not load the model or infer comprehension scores from it.
 
 The [model release](https://github.com/explosion/spacy-models/releases/tag/en_core_web_sm-3.8.0) declares `spacy>=3.8.0,<3.9.0` in its [compatibility metadata](https://raw.githubusercontent.com/explosion/spacy-models/master/meta/en_core_web_sm-3.8.0.json). Preserve the separate library, model and training-source notices alongside this file.
 

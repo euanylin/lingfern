@@ -1,0 +1,264 @@
+.writing-chat {
+  height: 100%; min-width: 0; min-height: 0; display: flex; flex-direction: column;
+  --assistant-inset: 12px; container-type: inline-size;
+}
+.writing-chat-header, .writing-chat-controls, .writing-chat-tools { flex: none; }
+.writing-chat-title, .writing-chat-controls { display: flex; align-items: center; min-width: 0; }
+.writing-chat-title h2 { overflow-wrap: anywhere; }
+.writing-chat-header:has(.writing-chat-title button) { padding-inline-start: 8px; }
+.writing-chat-title:dir(rtl) svg { transform: scaleX(-1); }
+.writing-chat-menu { flex: none; }
+.writing-chat-menu-list {
+  position: absolute; z-index: 4; inset-inline-end: var(--assistant-inset); inset-block-start: 100%;
+  display: grid; grid-template-columns: minmax(0, 1fr); inline-size: max-content; min-inline-size: min(190px, 100%); max-inline-size: calc(100% - 2 * var(--assistant-inset));
+  padding: 6px;
+  border-radius: var(--corner-radius);
+}
+.writing-chat-menu-list > button {
+  display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 6px 12px;
+  border-radius: var(--corner-radius);
+  background: transparent; color: var(--ink); font-size: .875rem; font-weight: 500; text-align: start;
+}
+.writing-chat-menu-list > button svg { flex: none; width: 16px; height: 16px; color: var(--muted); }
+.writing-chat-settings { flex: 1 1 auto; min-height: 0; padding: 0 var(--assistant-inset) var(--assistant-inset); overflow: auto; overscroll-behavior: contain; scrollbar-gutter: stable; }
+.writing-chat-thread { flex: 1 1 auto; min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 16px var(--assistant-inset); scrollbar-gutter: stable; }
+.writing-chat-thread[data-empty] { display: grid; grid-template-columns: minmax(0, 1fr); align-content: safe center; }
+.writing-chat-empty {
+  display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto;
+  justify-items: center; align-items: start; gap: 12px; margin: 0 auto; padding: 12px 8px;
+  width: min(100%, 36rem); max-width: 36rem; text-align: center; box-sizing: border-box;
+}
+.writing-chat-empty > svg { width: 56px; height: 56px; }
+/* EmptyQuote fits the text to two lines. */
+.writing-chat-empty-quote {
+  margin: 0; justify-self: stretch; width: 100%; max-width: 100%; font-size: 1.125rem; line-height: 1.55; color: var(--muted);
+  text-wrap: balance; overflow-wrap: normal; hyphens: none;
+}
+.writing-chat-empty-quote[data-resizing] { white-space: nowrap; }
+.writing-chat-message {
+  width: fit-content; max-width: min(92%, 68ch); margin-block: 0 14px; white-space: pre-wrap;
+  overflow-wrap: anywhere; font-size: .9375rem; line-height: 1.6;
+}
+.writing-chat-message[data-role=user] { margin-inline-start: auto; max-width: 86%; background: var(--raised); border-radius: var(--corner-radius); padding: 9px 12px; }
+.writing-chat-message[data-role=assistant] { max-width: 100%; padding: 2px 0; }
+.writing-chat-status { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: .88rem; }
+.writing-assistant-mark { flex: none; color: var(--accent); overflow: visible; }
+.writing-assistant-mark [data-part] { transform-box: view-box; transform-origin: var(--ox, 8.21px) var(--oy, 21.29px); }
+.writing-chat-status .writing-assistant-mark { width: 18px; height: 18px; }
+@keyframes writing-mark-grow { from { opacity: 0; transform: scale(.78); } to { opacity: 1; transform: none; } }
+/* Match the first sway frame to the end of the growth animation. */
+@keyframes writing-mark-sway {
+  0%, 100% { transform: rotate(0deg); }
+  25% { transform: rotate(1.3deg); }
+  75% { transform: rotate(-1.3deg); }
+}
+@keyframes writing-mark-wave { 0%, 100% { opacity: .4; transform: scale(.95); } 38% { opacity: 1; transform: none; } }
+.writing-assistant-mark[data-animated] { transform-origin: 50% 100%; animation: writing-mark-sway 7.5s ease-in-out 1.1s infinite; }
+.writing-assistant-mark[data-animated] [data-part] { animation: writing-mark-grow .72s cubic-bezier(.2, .7, .3, 1) both; animation-delay: calc(var(--part) * 90ms); }
+.writing-assistant-mark[data-thinking] [data-part] { animation: writing-mark-wave 1.5s ease-in-out infinite; animation-delay: calc(var(--part) * -220ms); }
+@media (prefers-reduced-motion: reduce) {
+  .writing-assistant-mark[data-animated], .writing-assistant-mark[data-animated] [data-part],
+  .writing-assistant-mark[data-thinking] [data-part] { animation: none; }
+  .writing-assistant-mark[data-thinking] [data-part] { opacity: 1; transform: none; }
+}
+.writing-proposal { border: 1px solid var(--line); padding: 10px; border-radius: var(--corner-radius); margin-block-end: 10px; }
+.writing-proposal h3 { margin: 0 0 6px; font: inherit; font-weight: 650; overflow-wrap: anywhere; }
+.writing-chat-replies { border-block-start: 1px solid var(--line); padding-block-start: 6px; }
+.writing-chat-replies .button { padding-inline: 10px; }
+.writing-chat-compose {
+  position: relative; display: flex; flex-direction: column; min-width: 0; flex: none; gap: 2px;
+  margin: 0 var(--assistant-inset) var(--assistant-inset); padding: 4px 6px 6px; border: 1px solid transparent;
+  border-radius: var(--corner-radius); background: var(--button-surface);
+}
+.writing-panel .writing-chat-compose > textarea:is(:focus,:focus-visible), .writing-panel .writing-chat-compose > textarea {
+  min-height: 42px; max-height: 32dvh; resize: none; padding: 7px 8px; border: 0;
+  outline: 0; box-shadow: none; background: transparent; overflow-y: auto; line-height: 1.6;
+}
+.writing-chat-skills.button { justify-content: flex-start; min-width: 0; min-height: 44px; gap: 6px; padding: 6px 10px; font-size: .875rem; }
+.writing-chat-skills > span { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.writing-chat-compose > textarea::placeholder { color: var(--muted); opacity: 1; }
+.writing-chat-compose:has(> textarea:focus) { border-color: var(--focus); }
+.writing-compose-actions, .writing-compose-options { display: flex; align-items: center; gap: 4px; min-width: 0; }
+.writing-compose-actions { justify-content: space-between; }
+.writing-chat-compose .writing-compose-actions > .primary.writing-icon-button:disabled { opacity: .5; }
+.writing-compose-options { flex: 1 1 auto; }
+.writing-compose-options .setting { flex: 1 1 auto; }
+.writing-compose-options .setting-trigger, .writing-compose-options .writing-add-model {
+  max-width: 100%; min-width: 0; min-height: 44px; justify-content: start; padding: 4px 6px; gap: 6px;
+  font-size: .875rem; font-weight: 600; white-space: normal; overflow-wrap: anywhere; text-align: start;
+}
+.writing-compose-options .writing-add-model { --button-rest: transparent; --button-rest-ink: var(--writing-accent); }
+.writing-chat .writing-icon-button.button, .writing-chat .writing-add-model {
+  --button-feedback: transparent; --button-feedback-ink: var(--writing-accent);
+  --button-hover-transform: none; --button-press-transform: none;
+}
+.writing-chat .writing-icon-button.button[aria-expanded=true] { --button-rest-ink: var(--writing-accent); }
+.writing-compose-options .setting-field-label { display: none; }
+.writing-compose-options .setting-trigger > span { min-width: 0; white-space: normal; overflow-wrap: anywhere; }
+
+.writing-chat-tools { margin-inline: var(--assistant-inset); }
+.writing-chat-context { position: relative; background: var(--button-surface); border-radius: var(--corner-radius); }
+.writing-chat-context > summary {
+  display: flex; align-items: center; gap: 8px; padding: 6px 12px; min-height: 44px;
+  border-radius: var(--corner-radius); color: var(--writing-muted); font-size: .875rem;
+  background: transparent; list-style: none; overflow-wrap: anywhere;
+}
+.writing-context-label { flex: none; max-width: 42%; margin-inline-end: auto; }
+.writing-context-scope { min-width: 0; max-height: 20dvh; overflow: auto; color: var(--ink); text-align: end; font-weight: 600; }
+.writing-chat-context[open] > summary .writing-context-scope { color: var(--writing-accent); }
+.writing-chat-context > summary::-webkit-details-marker { display: none; }
+.writing-chat-context > summary::after { content: none !important; }
+.writing-chat-context > summary > svg { flex: none; width: 15px; height: 15px; }
+.writing-context-caret, .writing-compose-options .setting-trigger::after {
+  content: ''; flex: none; width: 6px; height: 6px; margin-inline-start: 2px;
+  border-right: 1.4px solid currentColor; border-bottom: 1.4px solid currentColor;
+  transform: translateY(-1px) rotate(45deg); transition: transform 160ms ease;
+}
+.writing-chat-context[open] .writing-context-caret,
+.writing-compose-options .setting-trigger[aria-expanded=true]::after {
+  transform: translateY(1px) rotate(225deg);
+}
+@media (prefers-reduced-motion: reduce) {
+  .writing-context-caret, .writing-compose-options .setting-trigger::after { transition: none; }
+}
+/* Keep the native disclosure state in control. */
+.writing-context-menu {
+  display: none;
+  position: absolute; z-index: 3; inset-inline: 0; inset-block-start: calc(100% + 4px);
+  max-block-size: min(60dvh, 420px); overflow: auto; overscroll-behavior: contain;
+  padding: 6px;
+}
+.writing-chat-context[open] > .writing-context-menu { display: grid; gap: 10px; }
+.writing-context-menu fieldset { min-width: 0; display: grid; gap: 1px; margin: 0; padding: 0; border: 0; }
+.writing-context-option {
+  display: grid; grid-template-columns: 16px minmax(0, 1fr); align-items: center; gap: 2px 8px;
+  min-height: 44px; padding: 4px 6px; border-radius: var(--corner-radius);
+  font-size: .85rem; color: var(--ink); cursor: pointer;
+}
+.writing-context-option:not([data-disabled]):is(:hover, :focus-within) { background: var(--interactive-hover); }
+.writing-context-option:has(> input:checked) { background: var(--selection); }
+.writing-context-option[data-disabled] { color: var(--muted); cursor: default; }
+.writing-context-option > input { grid-row: span 2; flex: none; width: 16px; min-width: 16px; height: 16px; margin: 0; }
+.writing-context-option > span { min-width: 0; overflow-wrap: anywhere; font-weight: 600; }
+.writing-context-option[data-disabled] > span {
+  color: color-mix(in srgb, var(--muted) 75%, var(--bg)); font-weight: 400;
+}
+.writing-context-option > input:disabled { opacity: .55; }
+.writing-context-option > small { grid-column: 2; font-size: .72rem; color: var(--muted); }
+@media (forced-colors: active) {
+  .writing-context-option[data-disabled] > span { color: GrayText; }
+  .writing-context-option > input:disabled { opacity: 1; }
+}
+.writing-chat-tools .writing-context { overflow: auto; max-height: 20dvh; gap: 0; border-block-end: 1px solid var(--line); }
+.writing-chat-tools .writing-context label { padding-inline: 8px; flex-wrap: nowrap; font-size: .875rem; cursor: pointer; }
+.writing-context bdi { overflow-wrap: anywhere; }
+.writing-model-settings, .writing-extensions { display: grid; gap: 12px; align-content: start; min-width: 0; }
+.writing-model-settings > *, .writing-extensions > * { min-width: 0; }
+.writing-model-group { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+.writing-model-note { overflow-wrap: anywhere; margin: 0; color: var(--muted); font-size: .8125rem; line-height: 1.5; }
+.writing-saved-models, .writing-credentials, .writing-extensions .writing-list {
+  list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 3px;
+}
+.writing-saved-models > li, .writing-credential {
+  display: flex; align-items: center; min-width: 0; border-radius: var(--corner-radius);
+}
+.writing-saved-model.button, .writing-credential-open.button {
+  flex: 1; min-width: 0; display: grid; justify-items: start; gap: 2px; text-align: start;
+  min-height: 44px; padding: 6px 10px; overflow-wrap: anywhere;
+  font-size: .9375rem; font-weight: 500; line-height: 1.4;
+  --button-rest: transparent; --button-feedback: transparent; --button-rest-ink: var(--ink); --button-feedback-ink: var(--ink);
+  --button-hover-transform: none; --button-press-transform: none;
+}
+.writing-saved-models > li > svg { width: 16px; height: 16px; flex: none; }
+.writing-saved-model:disabled { color: var(--muted); }
+.writing-saved-model[aria-current], .writing-credential-open[aria-pressed=true] { font-weight: 650; }
+.writing-saved-model > small, .writing-credential-open > small { color: var(--muted); font-size: .75rem; font-weight: 400; }
+.writing-model-form, .writing-model-discover, .writing-model-sync, .writing-credential-rename,
+.writing-extension-import, .writing-extension-editor, .writing-extensions .writing-list > li {
+  display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; padding: 12px;
+  border: 1px solid var(--line); border-radius: var(--corner-radius); min-width: 0;
+  background: var(--card); overflow-wrap: anywhere;
+}
+.writing-credential-rename { flex: 1; gap: 8px; }
+.writing-model-manual, .writing-model-sync-body { display: grid; gap: 8px; }
+.writing-chat-settings label:not(.button, .writing-context-option) { font-size: .875rem; }
+.writing-chat-settings label:has(> :is(input:not([type=checkbox], [type=file], [type=radio]), textarea)) {
+  display: grid; gap: 4px; min-width: 0;
+}
+.writing-chat-settings .setting-field .setting-trigger {
+  display: grid; grid-template-columns: minmax(0, auto) minmax(0, 1fr) auto;
+  width: 100%; max-width: 100%; min-height: 44px; padding: 6px 10px; gap: 8px; font-size: .875rem;
+  white-space: normal; overflow-wrap: anywhere; text-align: start;
+}
+.writing-chat-settings .setting-trigger > span { min-width: 0; overflow: visible; }
+.writing-chat-settings .setting-trigger > span:nth-child(2) { text-align: end; }
+.writing-chat-settings :is(.button, .primary):not(.writing-icon-button, .writing-saved-model, .writing-credential-open) {
+  min-height: 44px; min-width: 44px; max-width: 100%; padding: 6px 10px;
+  font-size: .875rem; font-weight: 500; line-height: 1.4; white-space: normal; overflow-wrap: anywhere;
+  justify-self: start; --button-hover-transform: none; --button-press-transform: none;
+}
+.writing-chat-settings .writing-file input { min-height: 0; padding: 0; }
+.writing-chat-settings .writing-add-credential { display: inline-flex; align-items: center; gap: 6px; }
+.writing-add-credential > svg { width: 16px; height: 16px; flex: none; }
+.writing-model-picked { margin: 0; font-size: .8rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+.writing-model-catalog {
+  list-style: none; margin: 0; padding: 0; max-height: min(42vh, 320px); overflow: auto;
+  border: 1px solid var(--line); border-radius: var(--corner-radius);
+}
+.writing-model-catalog > li + li { border-block-start: 1px solid var(--line); }
+.writing-model-option { margin: 0; padding: 6px 10px; border-radius: 0; }
+.writing-model-endpoint { margin: 0; font-size: .75rem; color: var(--muted); overflow-wrap: anywhere; }
+.writing-model-status { margin: 0; font-size: .8rem; color: var(--muted); }
+:is(.writing-model-group, .writing-model-discover, .writing-model-sync, .writing-extension-import) > h3 {
+  margin: 0; color: var(--ink); font-size: .875rem; font-weight: 600;
+}
+.writing-model-group > h3 { margin-block-end: -6px; padding-inline: 4px; }
+.writing-chat-settings .writing-extension-editor details > summary {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  padding: 6px 0; background: transparent; color: var(--ink); font-size: .875rem; font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.writing-chat-settings .writing-extension-editor details > summary:is(:hover, :focus-visible) {
+  background: transparent; color: var(--accent);
+}
+.writing-chat-settings details:not(.installed-resources) > summary::after {
+  position: static; margin: 0; flex: none;
+}
+.writing-extension-editor textarea { min-height: 7rem; resize: vertical; }
+.writing-extension-auto { margin: 0 0 8px; padding-inline: 4px; color: var(--muted); font-size: .875rem; }
+:is(.writing-builtin-skills, .writing-research-skills) > summary { min-block-size: 44px; align-content: center; cursor: pointer; overflow-wrap: anywhere; }
+:is(.writing-builtin-skills, .writing-research-skills) > button, .writing-research-skills > ul { margin-block-start: 8px; }
+.writing-extensions .writing-list { gap: 12px; }
+.writing-extension-heading { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 8px; overflow-wrap: anywhere; }
+.writing-extension-heading > span { font-size: .75rem; color: var(--muted); }
+.writing-assistant pre { max-height: 19em; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; border-radius: var(--corner-radius); }
+.writing-chat-markdown { white-space: normal; }
+.writing-chat-markdown > :first-child { margin-block-start: 0; }
+.writing-chat-markdown > :last-child { margin-block-end: 0; }
+.writing-chat-markdown pre { padding: 10px; background: var(--raised); }
+.writing-chat-markdown :is(p, ul, ol, table, blockquote) { margin-block: 0 10px; }
+.writing-chat-markdown table { display: block; max-width: 100%; overflow: auto; border-collapse: collapse; }
+.writing-chat-markdown :is(th, td) { padding: 4px 6px; border: 1px solid var(--line); }
+.writing-chat-markdown img { display: none; }
+.writing-chat-settings input:not([type=checkbox], [type=radio], [type=file], [type=range]) { min-height: 44px; }
+.writing-page .writing-chat-settings :is(input:not([type=checkbox], [type=radio], [type=file], [type=range]), textarea, select) {
+  padding: 6px 10px; font-size: .875rem; border-radius: var(--corner-radius);
+  border-color: color-mix(in srgb, var(--line) 65%, var(--control));
+  background: var(--bg);
+}
+.writing-page .writing-chat-settings :is(input:not([type=checkbox], [type=radio], [type=file], [type=range]), textarea, select):focus-visible {
+  background: color-mix(in srgb, var(--bg) 90%, var(--writing-accent));
+}
+.writing-chat-settings .setting-field .setting-trigger::after {
+  content: ''; width: 6px; height: 6px; margin-inline-end: 2px;
+  border-right: 1.4px solid currentColor; border-bottom: 1.4px solid currentColor;
+  transform: translateY(-1px) rotate(45deg); transition: transform 160ms ease;
+}
+.writing-chat-settings .setting-field .setting-trigger[aria-expanded=true]::after { transform: translateY(1px) rotate(225deg); }
+@media (prefers-reduced-motion: reduce) {
+  .writing-chat-settings .setting-field .setting-trigger::after { transition: none; }
+}
+.writing-compose-options .setting.setting-field,
+.writing-compose-options .setting-field .setting-trigger {
+  background: transparent;
+}

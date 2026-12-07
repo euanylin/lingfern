@@ -45,7 +45,7 @@ for (const reduced of [false, true]) test(`navigation keeps selection, hover and
     const current = nav.locator('[aria-current]');
     const other = nav.locator('a[href="/library"]');
     await expect(current).toHaveAttribute('href', '/today');
-    await expect(nav.getByRole('link')).toHaveCount(3);
+    await expect(nav.getByRole('link')).toHaveCount(4);
     await page.mouse.move(0, 0);
     const idle = await other.evaluate(el => getComputedStyle(el).backgroundColor);
     await expect.poll(() => current.evaluate(el => getComputedStyle(el).backgroundColor)).not.toBe(idle);
@@ -84,7 +84,7 @@ test('introduction previews and real 404 navigation share the stroke-free links'
     const response = await page.goto('http://127.0.0.1:8787/missing-page');
     expect(response?.status()).toBe(404);
     const missing = page.locator(selector);
-    await expect(missing.getByRole('link')).toHaveCount(3);
+    await expect(missing.getByRole('link')).toHaveCount(4);
     await missing.locator('a[href="/library"]').hover();
     await expectNoNavStrokes(missing.getByRole('link'));
   }
@@ -122,7 +122,7 @@ test('desktop and mobile navigation display modes are independent and persist', 
   const mobile = page.locator('.mobile-nav');
   await expect(desktop).toHaveAttribute('data-display', 'text');
   await expect(mobile).toHaveAttribute('data-display', 'both');
-  for (const [mode, text, icons] of [['icon', 0, 3], ['both', 3, 3], ['text', 3, 0]] as const) {
+  for (const [mode, text, icons] of [['icon', 0, 4], ['both', 4, 4], ['text', 4, 0]] as const) {
     await selectPicker(page, '桌面端导航', mode);
     await expect(desktop).toHaveAttribute('data-display', mode);
     await expect(desktop.locator('.nav-label:visible')).toHaveCount(text);
@@ -148,7 +148,7 @@ test('desktop and mobile navigation display modes are independent and persist', 
   await expect.poll(() => firstVisibleMode('.desktop-nav')).toBe('both');
 
   await page.setViewportSize({ width: 320, height: 640 });
-  for (const [mode, text, icons] of [['text', 3, 0], ['icon', 0, 3], ['both', 3, 3]] as const) {
+  for (const [mode, text, icons] of [['text', 4, 0], ['icon', 0, 4], ['both', 4, 4]] as const) {
     await selectPicker(page, '移动端导航', mode);
     await expect(mobile).toHaveAttribute('data-display', mode);
     await expect(mobile).toHaveCSS('contain', 'paint');
@@ -163,7 +163,7 @@ test('desktop and mobile navigation display modes are independent and persist', 
   await expect(mobile).toHaveAttribute('data-display', 'icon');
   await expect.poll(() => firstVisibleMode('.mobile-nav')).toBe('icon');
   await expect(desktop).toHaveAttribute('data-display', 'both');
-  for (const label of ['今日', '资料库', '设置']) await expect(mobile.getByRole('link', { name: label })).toBeAttached();
+  for (const label of ['今日', '资料库', '写作', '设置']) await expect(mobile.getByRole('link', { name: label })).toBeAttached();
   await mobile.getByRole('link', { name: '今日' }).click();
   await expect(page.getByRole('heading', { name: '今日', exact: true })).toBeVisible();
   await page.goto('/settings');

@@ -6,7 +6,7 @@ import { seoCopy } from '../src/locales/seo';
 
 describe('page metadata', () => {
   it('keeps tab and share titles concise without a brand suffix', () => {
-    const titles = { '/introduction': 'Lingfern', '/library/dictionary': 'Dictionary', '/library/ipa': 'IPA chart', '/library/grammar': 'Usage', '/library/trees': 'Syntax tree', '/settings/about': 'About' };
+    const titles = { '/introduction': 'Lingfern', '/library/dictionary': 'Dictionary', '/library/ipa': 'IPA chart', '/library/grammar': 'Usage', '/library/trees': 'Syntax tree', '/writing': 'Writing', '/settings/about': 'About' };
     for (const locale of localeSchema.options) for (const [path, title] of Object.entries(titles)) {
       expect(pageSeo(path, '', locale).title).toBe(title);
       expect(seoHead(path, '', locale)).toContain(`property="og:title" content="${title}"`);
@@ -39,8 +39,9 @@ describe('page metadata', () => {
   it('indexes exactly the public sitemap entries with distinct titles and descriptions', () => {
     const sitemap = readFileSync('public/sitemap.xml', 'utf8');
     expect([...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map(match => match[1])).toEqual(Object.keys(publicPages).map(path => siteOrigin + path));
-    expect(new Set(Object.values(publicPages).map(page => page.title)).size).toBe(6);
-    expect(new Set(Object.keys(publicPages).map(path => pageSeo(path).description)).size).toBe(6);
+    const count = Object.keys(publicPages).length;
+    expect(new Set(Object.values(publicPages).map(page => page.title)).size).toBe(count);
+    for (const locale of localeSchema.options) expect(new Set(Object.keys(publicPages).map(path => pageSeo(path, '', locale).description)).size).toBe(count);
     for (const path of Object.keys(publicPages)) expect(pageSeo(path).robots).toBe('index, follow');
     expect(pageSeo('/').canonical).toBe(siteOrigin + '/introduction');
     for (const path of ['/', '/introduction', '/today']) expect(pageSeo(path).title).toBe('Lingfern');
@@ -56,6 +57,8 @@ describe('page metadata', () => {
     expect(head).not.toContain('synthetic-secret-query');
     expect(pageSeo('/library/dictionary', '?utm_source=example').robots).toBe('index, follow');
     expect(pageSeo('/library/dictionary', '?q=example').canonical).toBe(siteOrigin + '/library/dictionary');
+    expect(pageSeo('/writing', '?document=synthetic-private-id')).toMatchObject({ robots: 'noindex, follow', canonical: siteOrigin + '/writing' });
+    expect(seoHead('/writing', '?document=synthetic-private-id')).not.toContain('synthetic-private-id');
   });
 
   it('changes only one metadata block and rejects missing or duplicate templates', () => {

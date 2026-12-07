@@ -98,7 +98,8 @@ test('small screen, theme and all interface languages', async ({ page }) => {
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.setViewportSize({ width: 320, height: 640 });
   const mobileNav = page.getByRole('navigation', { name: '主导航' });
-  await expect(mobileNav.getByRole('link')).toHaveCount(3);
+  await expect(mobileNav.getByRole('link')).toHaveCount(4);
+  await expect(mobileNav.getByRole('link', { name: '写作', exact: true })).toHaveAttribute('href', '/writing');
   expect((await mobileNav.boundingBox())!.y).toBeGreaterThan(500);
   expect(await mobileNav.locator('a').evaluateAll(links => links.every(link => link.getBoundingClientRect().height >= 44 && !!link.querySelector('svg')))).toBe(true);
   await expect(page.locator('header select')).toHaveCount(0);

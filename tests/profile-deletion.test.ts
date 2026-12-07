@@ -15,7 +15,7 @@ beforeEach(async () => {
 it('atomically removes all owned stores and exact settings prefixes while preserving other profiles and device settings', async () => {
   for (const profileId of ['one', 'two']) {
     for (const table of db.tables.filter(table => !['profiles', 'settings'].includes(table.name))) {
-      await table.put({ id: profileId, profileId, rootId: 'root', memoryId: 'memory', hash: 'hash', deviceId: 'device', batchId: 'batch', accountId: 1, bindingVersion: 'binding', state: 'ready' });
+      await table.put({ id: profileId, profileId, revision: 'revision', rootId: 'root', memoryId: 'memory', hash: 'hash', deviceId: 'device', batchId: 'batch', accountId: 1, bindingVersion: 'binding', state: 'ready' });
     }
     await settings.put({ key: `profile:${profileId}:syncAccount`, value: 'synthetic' });
   }

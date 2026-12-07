@@ -10,17 +10,17 @@
     },
     {
       "id": "ipa",
-      "version": "e80442fbb47daa9c",
-      "path": "/packs/ipa-e80442fbb47daa9c.zip",
-      "bytes": 3596925,
-      "sha256": "226ecc3362cd799d4baf9d2f20774336c3b41cd374e0e7f0b8fad23acd3453bc"
+      "version": "9dcee44f0e5aeb60",
+      "path": "/packs/ipa-9dcee44f0e5aeb60.zip",
+      "bytes": 3596664,
+      "sha256": "bef2586350e6689d2c06e3b3539a77c2a56f7b3eb534eb0e900f31df4b987838"
     },
     {
       "id": "grammar",
-      "version": "5ecb8c7e2f612912",
-      "path": "/packs/grammar-5ecb8c7e2f612912.zip",
-      "bytes": 860148,
-      "sha256": "84859a9e5cee59cf95c97f48b6c62e48153d2a65289d24727195f5704863e7c5"
+      "version": "8374359e8f546e1c",
+      "path": "/packs/grammar-8374359e8f546e1c.zip",
+      "bytes": 859839,
+      "sha256": "dfd36a2fcda84a5c741881bb06eaaf9754ccb01fc7c8a8fbd4e7ae2853ae62d0"
     },
     {
       "id": "tree-parser",

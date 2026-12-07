@@ -1,5 +1,5 @@
 // Only immutable Vite chunks can outlive the document that installed them.
-export const isBuildAsset = (path: string) => /^\/assets\/[\w.~-]+-[\w-]{8}\.(?:js|css)$/.test(path);
+export const isBuildAsset = (path: string) => /^\/assets\/[\w.~-]+-[\w-]{8}\.(?:m?js|css)$/.test(path);
 
 type DocumentAssets = { clients: string[]; paths: string[] };
 export type AssetHistory = { current: string[]; documents: DocumentAssets[] };

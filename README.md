@@ -40,7 +40,7 @@ Lingfern combines English reading and listening practice with reference tools fo
 6. [Offline downloads and ZIP imports](#readme-offline)
 7. [Profiles and backups](#readme-backup)
 8. [GitHub automatic sync](#readme-sync)
-9. [AI handoff and MCP](#readme-ai)
+9. [Writing, AI and MCP](#readme-ai)
 10. [Language and appearance](#readme-preferences)
 11. [Data and privacy](#readme-privacy)
 12. [Run locally and contribute](#readme-development)
@@ -67,7 +67,7 @@ On Today, choose topics, materials and question types separately for Reading and
 | Practice | Teaching examples, three hints (goal, clue, language), dictionary support and self-assessment where available. |
 | Test | The same practice snapshot without assistance or AI; feedback after completion. Audio replay/seeking remain available. |
 
-Objective answers receive task-specific scores and explanations. Open responses stay unscored. **Skip question** keeps your draft. Use **Resume answering** to return to it before you submit.
+Objective answers receive task-specific scores and explanations. Open responses use built-in feedback or self-assessment. Practice also offers optional AI feedback after submission. **Skip question** keeps your draft. Use **Resume answering** to return to it before you submit.
 
 <a id="readme-workspace"></a>
 
@@ -135,7 +135,7 @@ Switch profiles in **Settings → Backup**. Export a ZIP using the suggested `li
 
 Preview the profile and record counts before importing into a separate profile, which becomes active. Delete a local profile only after confirmation; other profiles and remote repository copies are retained. Deleting the last profile creates a replacement local profile.
 
-Backups contain sessions, answers and answer drafts, bookmarks, query history, feedback and preferences. They are **unencrypted** and exclude installed resource packages/audio: keep them private and reinstall those resources separately.
+The profile ZIP is **unencrypted**. It contains sessions, answers and drafts, bookmarks, lookup history, feedback, preferences, and Writing documents including trash and saved versions. Keep it private. Reinstall resource packs and audio separately. API keys have their own encrypted export.
 
 <a id="readme-sync"></a>
 
@@ -143,7 +143,7 @@ Backups contain sessions, answers and answer drafts, bookmarks, query history, f
 
 1. Connect GitHub in Settings, then select an account profile or copy your local profile into it.
 2. Create a dedicated **private** data repository with a README, grant the GitHub App access, then select and verify the repository in setup.
-3. Automatic sync exchanges learning summaries, bookmarks, query history, preferences and supported deletions. Offline changes are retained for reconnection.
+3. Sync exchanges learning summaries, bookmarks, lookup history, preferences and supported deletions. When enabled, it also uploads [Writing revisions](docs/writing.md#github-sync) within the size limit, including embedded images and Word files. Offline changes wait for reconnection.
 
 The card shows syncing/synced/offline-pending/failure status and the last successful time; use **Sync now / Retry**, pause automatic sync, or disconnect the repository binding in setup. Conflicting data can be exported when the recovery control appears. Sync does not transfer full sessions, answers or installed audio: use a backup for full records.
 
@@ -151,7 +151,9 @@ The card shows syncing/synced/offline-pending/failure status and the last succes
 
 <a id="readme-ai"></a>
 
-## AI handoff and MCP
+## Writing, AI and MCP
+
+Use [Writing](https://lingfern.com/writing) to edit, save and export documents locally. Its optional Assistant offers English writing and research skills. Manage models in **Settings → API**, which also powers optional feedback on open Reading and Listening answers after practice. [Writing and API guide](docs/writing.md)
 
 - For eligible saved responses, select the goal, material/excerpt, task, answer and feedback to include. Preview, copy, export Markdown/JSON or use system sharing where supported. Paste/import returned feedback, review it and save it separately; original answers and scores do not change.
 - Connect a compatible **Streamable HTTP + OAuth** client at `https://lingfern.com/mcp`, then explicitly share a snapshot with that connection. Shares expire after **24 hours**, or earlier when the connection expires. Manage/revoke shares and clients in Settings. Authorised clients can search/read their shared snapshots and, with the separate permission, search public material summaries. See [client setup and tools (English)](docs/mcp-clients.md).
@@ -162,7 +164,7 @@ The card shows syncing/synced/offline-pending/failure status and the last succes
 
 Fourteen interface languages; light/dark/system themes; separate desktop/mobile text, icon or combined navigation; default online dictionary; adjustable starting points and interests; keyboard/touch access and reduced-motion support.
 
-Color themes are in **Settings** → **Color theme**. Choose from **33 palettes**: **Default** plus 32 alternatives including **Fern**, each with light and dark colors. System/Light/Dark is saved separately. Saved colors apply across the site, Introduction and installed offline use; the logo and Today fern retain their original brand colors.
+Color themes are in **Settings** → **Color theme**. Choose from **33 palettes**: **Default** plus 32 alternatives including **Fern**, each with light and dark colors. System/Light/Dark is saved separately. Saved colors apply across the site, Introduction and installed offline pages, including the logo and Today fern.
 
 English material stays English. A1–A2 reviewed guidance has translated support; B1–C2 guidance and About remain English.
 
@@ -174,7 +176,7 @@ English material stays English. A1–A2 reviewed guidance has translated support
 
 Records live in this browser's site storage. Export a backup before clearing site data or changing devices. GitHub sync is optional and is not a full backup.
 
-No advertising or default telemetry. AI access is limited to explicitly selected/shared context, not private history. Revocation cannot erase copies already received by another service. Results describe task performance, not a certified CEFR level or examination score.
+No advertising or default telemetry. When you use AI, the provider receives the context for your request. The Writing Assistant can include up to ten earlier messages from the same chat. Revocation cannot erase copies already received by another service. Results describe task performance, not a certified CEFR level or examination score.
 
 <a id="readme-development"></a>
 

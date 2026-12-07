@@ -1,0 +1,112 @@
+import { db, syncClocks } from './db';
+import { writingBackup, writingContent, type WritingContent, type WritingRevision, type WritingExtension } from '../shared/writing';
+import type { Table } from 'dexie';
+
+type Row = WritingRevision & { profileId: string };
+export type WritingRails = { documents: boolean; assistant: boolean; last?: 'documents' | 'assistant' };
+export type WritingView = { rails?: WritingRails; profileId: string; selected?: string; toolbarHidden?: boolean; left?: number; right?: number };
+
+export const writingPositionKey = (profileId: string) => 'lingfern-writing-position-v1:' + profileId;
+const documents = db.table('writingDocuments') as Table<Row, [string, string]>;
+const versions = db.table('writingVersions') as Table<Row, [string, string, string]>;
+const extensions = db.table('writingExtensions') as Table<WritingExtension & { profileId: string }, [string, string]>;
+const state = db.table('writingState') as Table<WritingView, string>;
+const publicRow = ({ profileId, ...value }: Row) => { void profileId; return value; };
+
+export const readWritingView = (profileId: string) => state.get(profileId);
+export async function readWritingDocuments(profileId: string) {
+  return (await documents.where('profileId').equals(profileId).toArray()).map(publicRow);
+}
+
+export async function readWriting(profileId: string) {
+  const [documents, view] = await Promise.all([readWritingDocuments(profileId), readWritingView(profileId)]);
+  return { documents, view };
+}
+
+export async function readWritingDocument(profileId: string, id: string) {
+  const row = await documents.get([profileId, id]);
+  return row && publicRow(row);
+}
+
+export async function writeView(profileId: string, patch: Partial<Omit<WritingView, 'profileId'>>) {
+  await db.transaction('rw', state, syncClocks, async () => {
+    if ((await syncClocks.get(profileId))?.deleted) throw new Error('PROFILE_DELETED');
+    await state.put({ ...await state.get(profileId), ...patch, profileId });
+  });
+}
+
+export async function saveWriting(profileId: string, id: string, expected: string | undefined, value: WritingContent, checkpoint = false) {
+  const content = writingContent.parse(value);
+  return db.transaction('rw', documents, versions, syncClocks, async () => {
+    if ((await syncClocks.get(profileId))?.deleted) throw new Error('PROFILE_DELETED');
+    const prior = await documents.get([profileId, id]);
+    if (prior?.revision !== expected) throw new Error('WRITING_CONFLICT');
+    if (prior && (checkpoint || prior.deleted !== content.deleted)) await versions.put(prior);
+    const row = { ...content, id, profileId, revision: crypto.randomUUID(), updatedAt: new Date().toISOString() };
+    await documents.put(row);
+    return publicRow(row);
+  });
+}
+
+export async function writingHistory(profileId: string, id: string) {
+  const rows = await versions.where('[profileId+id]').equals([profileId, id]).toArray();
+  return rows.map(publicRow).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+}
+
+export function deleteWritingVersion(profileId: string, id: string, revision: string) {
+  return versions.delete([profileId, id, revision]);
+}
+
+export async function exportWriting(profileId: string) {
+  return db.transaction('r', documents, versions, extensions, async () => writingBackup.parse({
+    product: 'Lingfern', kind: 'writing', version: 1,
+    documents: await readWritingDocuments(profileId),
+    versions: (await versions.where('profileId').equals(profileId).toArray()).map(publicRow),
+    extensions: (await extensions.where('profileId').equals(profileId).toArray()).map(({ profileId, ...item }) => { void profileId; return item; }),
+  }));
+}
+
+export async function restoreWriting(profileId: string, raw: unknown) {
+  const backup = writingBackup.parse(raw);
+  const ids = new Map(backup.documents.map(row => [row.id, crypto.randomUUID()]));
+  if (ids.size !== backup.documents.length || backup.versions.some(row => !ids.has(row.id))) throw new Error('WRITING_BACKUP');
+  const row = (value: WritingRevision) => ({ ...value, id: ids.get(value.id)!, profileId });
+  const restored = backup.documents.map(row);
+  await db.transaction('rw', documents, versions, syncClocks, extensions, async () => {
+    if ((await syncClocks.get(profileId))?.deleted) throw new Error('PROFILE_DELETED');
+    await documents.bulkAdd(restored);
+    await versions.bulkAdd(backup.versions.map(row));
+    if (backup.extensions?.length) {
+      if (await extensions.where('profileId').equals(profileId).count() + backup.extensions.length > 128) throw new Error('WRITING_EXTENSIONS');
+      await extensions.bulkAdd(backup.extensions.map(item => ({ ...item, id: crypto.randomUUID(), enabled: false, profileId })));
+    }
+  });
+  return restored.map(publicRow);
+}
+
+export async function saveWritingEdits(profileId: string, changes: { id: string; expected?: string; content: WritingContent }[]) {
+  return db.transaction('rw', documents, versions, syncClocks, async () => {
+    const saved: WritingRevision[] = [];
+    for (const change of changes) saved.push(await saveWriting(profileId, change.id, change.expected, change.content, true));
+    return saved;
+  });
+}
+
+// Purge only trashed rows and their local history.
+export async function purgeWriting(profileId: string, ids: string[]) {
+  const bases = db.table('writingSyncBase');
+  return db.transaction('rw', documents, versions, bases, syncClocks, async () => {
+    if ((await syncClocks.get(profileId))?.deleted) throw new Error('PROFILE_DELETED');
+    let removed = 0;
+    for (const id of new Set(ids)) {
+      const row = await documents.get([profileId, id]);
+      if (!row) continue;
+      if (!row.deleted) throw new Error('WRITING_NOT_TRASHED');
+      await documents.delete([profileId, id]);
+      await versions.where('[profileId+id]').equals([profileId, id]).delete();
+      await bases.delete([profileId, id]);
+      removed++;
+    }
+    return removed;
+  });
+}

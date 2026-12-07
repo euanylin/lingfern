@@ -1,7 +1,7 @@
 import Dexie from 'dexie';
 import { incrementSyncCounter, maxSyncCounter, type SyncCounter } from '../shared/syncCounter';
 import { db } from './db';
-import { assertSyncObservation, canonicalJson, hasExtendedSyncCounter, hasTreeLookup, syncAcknowledgementSchema, syncDownloadScopeSchema, syncKnownFilesSchema, syncChangesSchema, compareSyncEvents, mergeSyncEvents, syncEventSchema, validateSyncBatch, syncByteLimit, syncReferenceLimit, type SyncBatch, type SyncEvent, type SyncDownloadScope } from '../shared/sync';
+import { assertSyncObservation, canonicalJson, hasExtendedSyncCounter, hasTreeLookup, legacyKeyEvent, syncAcknowledgementSchema, syncDownloadScopeSchema, syncKnownFilesSchema, syncChangesSchema, compareSyncEvents, mergeSyncEvents, syncEventSchema, validateSyncBatch, syncByteLimit, syncReferenceLimit, type SyncBatch, type SyncEvent, type SyncDownloadScope } from '../shared/sync';
 import { profileIdSchema } from '../shared/repository';
 
 export type StoredEvent = SyncEvent & { profileId: string; batchId?: string };
@@ -26,6 +26,7 @@ export async function boundedReferences(value: NewEvent): Promise<NewEvent> {
 }
 
 export async function appendSyncEvent(profileId: string, value: NewEvent, database: Dexie = db, identity: { id?: string; occurredAt?: string } = {}) {
+  if (legacyKeyEvent(value)) throw new Error('API_KEYS_LOCAL');
   profileIdSchema.parse(profileId);
   return database.transaction('rw', database.table('syncEvents'), database.table('syncClocks'), async () => {
     const clock: Clock = await database.table('syncClocks').get(profileId) ?? { profileId, deviceId: crypto.randomUUID(), counter: 0, logicalProfileId: profileId };
@@ -46,14 +47,22 @@ function unstored({ profileId: _profile, batchId: _batch, ...event }: StoredEven
 
 export async function pendingSyncBatch(profileId: string, database: Dexie = db): Promise<StoredBatch | undefined> {
   profileIdSchema.parse(profileId);
-  const pending = await database.table('syncBatches').where('[profileId+state]').equals([profileId, 'pending']).first();
+  const eligiblePending = () => database.table('syncBatches').where('[profileId+state]').equals([profileId, 'pending'])
+    .filter((row: StoredBatch) => !row.batch.events.some(legacyKeyEvent)).first();
+  const pending = await eligiblePending();
   if (pending) return pending;
+  // Reseal ordinary events from historical mixed batches without changing the original batch or uploading its keys.
+  const mixed = new Set((await database.table('syncBatches').where('profileId').equals(profileId)
+    .filter((row: StoredBatch) => row.state !== 'conflict' && row.batch.events.some(legacyKeyEvent)).toArray())
+    .map(row => `${row.deviceId}/${row.batchId}`));
+  const queueable = (row: StoredEvent) => (!row.batchId || mixed.has(`${row.deviceId}/${row.batchId}`))
+    && row.type !== 'installation' && !legacyKeyEvent(row);
   // Hash outside IndexedDB; compare selected rows before sealing the transaction.
-  const selected: StoredEvent[] = await database.table('syncEvents').where('profileId').equals(profileId).filter(event => !event.batchId && event.type !== 'installation').toArray();
+  const selected: StoredEvent[] = await database.table('syncEvents').where('profileId').equals(profileId).filter(queueable).toArray();
   // shortcut: pending-queue scan; add a profile/counter index if large queues slow sealing.
   selected.sort(compareSyncEvents);
   // Recheck for batches sealed concurrently after the initial lookup.
-  if (!selected.length) return database.table('syncBatches').where('[profileId+state]').equals([profileId, 'pending']).first();
+  if (!selected.length) return eligiblePending();
   const clock: Clock | undefined = await database.table('syncClocks').get(profileId);
   if (!clock) throw new Error('SYNC_CLOCK_MISSING');
   const batch: SyncBatch = { product: 'Lingfern', formatVersion: 1, profileId: clock.logicalProfileId ?? profileId, deviceId: selected[0].deviceId, batchId: crypto.randomUUID(), events: [] };
@@ -68,33 +77,34 @@ export async function pendingSyncBatch(profileId: string, database: Dexie = db):
     queue.push(row);
     if (queue.length === 500) break;
   }
-  if (!queue.length) return database.table('syncBatches').where('[profileId+state]').equals([profileId, 'pending']).first();
+  if (!queue.length) return eligiblePending();
   batch.deviceId = queue[0].deviceId;
   // Count canonical events and separators without re-encoding the growing batch.
   let byteLength = encoder.encode(canonicalJson(batch)).byteLength;
-  let trees: boolean | undefined;
+  let family: 'writing' | 'tree' | 'common' | undefined;
   for (const row of queue) {
     if (row.deviceId !== batch.deviceId) continue;
     const event = unstored(row);
-    const tree = hasTreeLookup(event);
-    // Keep ordinary events readable by clients that lack tree support.
-    if (trees !== undefined && tree !== trees) break;
+    const nextFamily = event.type === 'writing_version' ? 'writing' : hasTreeLookup(event) ? 'tree' : 'common';
+    // Isolate newer records from compatible batches.
+    if (family !== undefined && nextFamily !== family) break;
     const addedBytes = encoder.encode(canonicalJson(event)).byteLength + (batch.events.length ? 1 : 0);
     if (byteLength + addedBytes > syncByteLimit) break;
-    trees = tree;
+    family = nextFamily;
     batch.events.push(event);
-    if (tree) batch.formatVersion = 3;
+    if (family === 'writing') batch.formatVersion = 4;
+    else if (family === 'tree') batch.formatVersion = 3;
     else if (hasExtendedSyncCounter(event)) batch.formatVersion = 2;
     byteLength += addedBytes;
   }
   if (!batch.events.length) throw new Error('SYNC_CAPACITY');
   const validated = await validateSyncBatch(batch);
   return database.transaction('rw', database.table('syncEvents'), database.table('syncBatches'), async () => {
-    const concurrent = await database.table('syncBatches').where('[profileId+state]').equals([profileId, 'pending']).first();
+    const concurrent = await eligiblePending();
     if (concurrent) return concurrent;
     for (const event of batch.events) {
       const current: StoredEvent | undefined = await database.table('syncEvents').get([profileId, event.id]);
-      if (!current || current.batchId || canonicalJson(unstored(current)) !== canonicalJson(event)) throw new Error('SYNC_LOCAL_CHANGED');
+      if (!current || !queueable(current) || canonicalJson(unstored(current)) !== canonicalJson(event)) throw new Error('SYNC_LOCAL_CHANGED');
     }
     const stored: StoredBatch = { profileId, deviceId: batch.deviceId, batchId: batch.batchId, batch, hash: validated.hash, state: 'pending' };
     await database.table('syncBatches').add(stored);
@@ -137,6 +147,7 @@ export async function nextSyncUpload(profileId: string, scope: SyncDownloadScope
     if (await database.table('syncConflicts').where('profileId').equals(profileId).count()) throw new Error('SYNC_BATCH_CONFLICT');
     // shortcut: profile batch scan; add a scoped queue index if large archives slow selection.
     for (const stored of await database.table('syncBatches').where('profileId').equals(profileId).toArray() as StoredBatch[]) {
+      if (stored.batch.events.some(legacyKeyEvent)) continue;
       if (stored.state === 'conflict') throw new Error('SYNC_BATCH_CONFLICT');
       const validated = await Dexie.waitFor(validateSyncBatch(stored.batch));
       if (validated.hash !== stored.hash || stored.batch.profileId !== scope.profileId || stored.deviceId !== stored.batch.deviceId || stored.batchId !== stored.batch.batchId) throw new Error('SYNC_INTEGRITY');

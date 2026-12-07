@@ -32,6 +32,8 @@
       "/start",
       "/today",
       "/progress",
+      "/writing",
+      "/writing/",
       "/library",
       "/library/*",
       "/settings",

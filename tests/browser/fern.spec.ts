@@ -2,6 +2,7 @@ import { seedLegacyAnswers } from './workspace';
 import { expect, test, type Page } from '@playwright/test';
 import { selectPicker } from './picker';
 import { fernGrowth } from '../../src/core/fern';
+import { paletteIds } from '../../src/shared/palettes';
 
 async function seedLookups(page: Page, count: number) {
   await page.evaluate(async count => {
@@ -20,6 +21,37 @@ async function corruptLookup(page: Page) {
     return id;
   });
 }
+
+test('the Today fern and both header logos follow every theme palette', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/today');
+  const fern = page.locator('.today-hero .fern');
+  await expect(fern.locator('.fern-stem')).toBeVisible();
+  const mismatches = await fern.evaluate((element, palettes) => {
+    const root = document.documentElement;
+    const logos = [...root.querySelectorAll('.home-mark .brand-symbol, .mobile-brand .brand-symbol')];
+    const stem = element.querySelector('.fern-stem')!;
+    const leaves = element.querySelector('g[fill="currentColor"]')!;
+    const sample = document.createElement('span');
+    sample.style.color = 'var(--accent)';
+    document.body.appendChild(sample);
+    const mismatches: string[] = [];
+    const { palette: savedPalette, theme: savedTheme } = root.dataset;
+    for (const palette of palettes) for (const theme of ['light', 'dark']) {
+      root.dataset.palette = palette;
+      root.dataset.theme = theme;
+      const expected = getComputedStyle(sample).color;
+      const logoColors = logos.map(logo => getComputedStyle(logo).backgroundColor);
+      if (logos.length !== 2 || [getComputedStyle(stem).stroke, getComputedStyle(leaves).fill, ...logoColors]
+        .some(color => color !== expected)) mismatches.push(palette + '/' + theme);
+    }
+    root.dataset.palette = savedPalette!;
+    root.dataset.theme = savedTheme!;
+    sample.remove();
+    return mismatches;
+  }, paletteIds);
+  expect(mismatches).toEqual([]);
+});
 
 test('saved practice and unique lookups grow the same SVG through intermediate shapes', async ({ page, context }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });

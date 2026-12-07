@@ -7,6 +7,11 @@ test('publication includes both HTML build entries', () => {
   assert.equal(allowed('404.html'), true);
 });
 
+test('published source retains the root instructions and excludes local skills and evaluation data', () => {
+  assert(allowed('AGENTS.md'));
+  for (const file of ['.agents/skills/example/SKILL.md', 'output/agent-audit/audit.json', 'AGENT_WORKFLOW.md']) assert(!allowed(file), file);
+});
+
 test('publication excludes local credential stores inside otherwise public directories', () => {
   for (const file of ['src/.npmrc', 'docs/.netrc', 'content/.ssh/identity', 'scripts/.aws/credentials']) {
     assert.equal(allowed(file), false, file);

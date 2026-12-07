@@ -35,9 +35,9 @@ async function backupUnlocked(root) {
   const backupRoot = path.join(root, 'backup');
   await mkdir(backupRoot, { recursive: true });
   const candidates = (await readdir(backupRoot, { withFileTypes: true })).filter(entry => entry.isDirectory() && /^\d{4}-/.test(entry.name)).map(entry => entry.name).sort().reverse();
-  let previous;
+  let previous, complete = 0;
   for (const name of candidates) {
-    try { await readFile(path.join(backupRoot, name, 'manifest.json')); previous = name; break; }
+    try { await readFile(path.join(backupRoot, name, 'manifest.json')); previous ??= name; complete++; }
     catch (error) { if (error.code !== 'ENOENT') throw error; }
   }
   if (candidates.length && !previous) throw new Error('No complete backup baseline');
@@ -58,6 +58,7 @@ async function backupUnlocked(root) {
   const files = [...current.values()].filter(file => prior.get(file.path)?.sha256 !== file.sha256);
   const deleted = [...prior.keys()].filter(name => !current.has(name));
   if (previous && !files.length && !deleted.length) return path.join(backupRoot, previous);
+  if (complete >= 30) throw new Error('Backup limit reached. Run node scripts/backup.mjs --compact before creating another snapshot.');
   const createdAt = new Date().toISOString();
   const destination = path.join(backupRoot, createdAt.replaceAll(':', '-'));
   await mkdir(destination);

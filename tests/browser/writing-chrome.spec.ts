@@ -1,0 +1,543 @@
+import { openWritingPanels } from './writing-workspace';
+import { expect, test } from '@playwright/test';
+import { languagePacks } from '../../src/locales';
+import { type Locale } from '../../src/shared/locale';
+import { paletteIds } from '../../src/shared/palettes';
+
+const origin = 'http://127.0.0.1:8787';
+
+// Creating a document is async, so wait for the row count to grow before acting on the new row.
+async function createDoc(rail: import('@playwright/test').Locator, title: string) {
+  const before = await rail.locator('.writing-documents-open').count();
+  await rail.getByRole('button', { name: '新建文档' }).click();
+  await expect(rail.locator('.writing-documents-open')).toHaveCount(before + 1);
+  await rail.locator('.writing-documents-more').first().click();
+  await rail.getByRole('menuitem', { name: '重命名' }).click();
+  await rail.getByRole('textbox', { name: '重命名' }).fill(title);
+  await rail.getByRole('textbox', { name: '重命名' }).press('Enter');
+  await expect(rail.locator('.writing-documents-title').first()).toHaveText(title);
+  await expect(rail.locator('.writing-documents-title')).toContainText([title]);
+}
+
+async function openModelSettings(page: import('@playwright/test').Page) {
+  await openWritingPanels(page, 'assistant');
+  const assistant = page.locator('#writing-assistant');
+  await assistant.getByRole('button', { name: '助手设置' }).click();
+  await assistant.getByRole('menuitem', { name: '模型设置' }).click();
+  await expect(assistant.getByRole('button', { name: '添加密钥', exact: true })).toBeVisible();
+}
+
+// Computed rectangles catch collisions that reading CSS alone misses.
+async function overlaps(page: import('@playwright/test').Page, scope: string) {
+  return page.evaluate(target => {
+    const root = document.querySelector(target);
+    if (!root) return [];
+    const nodes = [...root.querySelectorAll<HTMLElement>('button, input, select, summary, [role=menuitem], textarea')];
+    const boxes = nodes.map(element => ({ element, rect: element.getBoundingClientRect() }))
+      .filter(({ element, rect }) => rect.width > 0 && rect.height > 0 && !element.closest('[role=menu]')
+        && getComputedStyle(element).visibility !== 'hidden');
+    const found: string[] = [];
+    for (let i = 0; i < boxes.length; i++) {
+      for (let j = i + 1; j < boxes.length; j++) {
+        const a = boxes[i], b = boxes[j];
+        if (a.element.contains(b.element) || b.element.contains(a.element)) continue;
+        const width = Math.min(a.rect.right, b.rect.right) - Math.max(a.rect.left, b.rect.left);
+        const height = Math.min(a.rect.bottom, b.rect.bottom) - Math.max(a.rect.top, b.rect.top);
+        if (width > 1 && height > 1) found.push(`${name(a.element)} × ${name(b.element)} (${Math.round(width)}×${Math.round(height)}px)`);
+      }
+    }
+    return found;
+    function name(element: HTMLElement) {
+      return `${element.tagName.toLowerCase()}.${element.className.toString().split(' ').filter(Boolean).join('.')}[${(element.getAttribute('aria-label') || element.textContent || '').trim().slice(0, 18)}]`;
+    }
+  }, scope);
+}
+
+test('model settings, document rail and file menu keep every control clear of its neighbours', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 940 });
+  await page.goto(origin + '/writing');
+  await openWritingPanels(page, 'documents');
+  await page.locator('#writing-documents').getByRole('button', { name: '新建文档' }).click();
+  await page.locator('#writing-documents .writing-documents-more').first().click();
+  expect(await overlaps(page, '#writing-documents')).toEqual([]);
+  await page.keyboard.press('Escape');
+
+  await openModelSettings(page);
+  expect(await overlaps(page, '#writing-assistant')).toEqual([]);
+  await page.locator('.writing-chat-title button').click();
+
+  await page.locator('.writing-file-trigger').click();
+  expect(await overlaps(page, '.writing-file-menu')).toEqual([]);
+});
+
+test('multi-selection supports whole-row clicks, modifier keys and batch trash', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 940 });
+  await page.goto(origin + '/writing');
+  await openWritingPanels(page, 'documents');
+  const rail = page.locator('#writing-documents');
+  const rows = rail.locator('.writing-documents-open');
+  await createDoc(rail, '甲');
+  await createDoc(rail, '乙');
+  await createDoc(rail, '丙');
+  await expect(rows).toHaveCount(3);
+  const titles = () => rail.locator('.writing-documents-title').allTextContents();
+
+  // A regular click opens a document until selection is active.
+  await rows.nth(2).click();
+  await expect(rows.nth(2)).toHaveAttribute('aria-current', 'true');
+  const boxes = rail.locator('.writing-row-select');
+  const checks = rail.getByRole('checkbox');
+  await expect(checks).toHaveCount(3);
+  const titleStart = () => rows.first().locator('.writing-documents-title').evaluate(title =>
+    title.getBoundingClientRect().left - title.closest('.writing-documents-row')!.getBoundingClientRect().left);
+  const start = await titleStart();
+  await rows.first().hover();
+  expect(await titleStart()).toBe(start);
+  await checks.first().press('Space');
+  await expect(checks.first()).toBeChecked();
+  expect(await titleStart()).toBe(start);
+  expect(await boxes.evaluateAll(nodes => nodes.every(node => {
+    const row = node.parentElement!.getBoundingClientRect(), box = node.getBoundingClientRect();
+    return box.height >= 44 && Math.abs(box.top + box.bottom - row.top - row.bottom) < 2;
+  }))).toBe(true);
+  await rows.nth(1).click();
+  await expect(rows.nth(1)).toHaveAttribute('aria-pressed', 'true');
+  await expect(rows.nth(2)).toHaveAttribute('aria-current', 'true');
+  await rows.nth(1).press('Enter');
+  await expect(rows.nth(1)).toHaveAttribute('aria-pressed', 'false');
+  await rail.getByRole('button', { name: '取消选择' }).click();
+
+  // Cmd-click gathers rows without opening them.
+  await rows.nth(0).click({ modifiers: ['Meta'] });
+  await rows.nth(2).click({ modifiers: ['Meta'] });
+  await expect(rail.getByText('已选择 2 项')).toBeVisible();
+
+  // Shift-click extends from the anchor across every visible row in between.
+  await rail.getByRole('button', { name: '取消选择' }).click();
+  await rows.nth(0).click({ modifiers: ['Meta'] });
+  await checks.nth(2).click({ modifiers: ['Shift'] });
+  await expect(rail.getByText('已选择 3 项')).toBeVisible();
+
+  // Batch trash asks for confirmation and reports success honestly.
+  await rail.getByRole('button', { name: '移到回收站' }).last().click();
+  await expect(rail.getByText('把 3 项移到回收站？')).toBeVisible();
+  await rail.getByRole('button', { name: '确认', exact: true }).click();
+  await expect(rail.locator('.writing-documents-trash-link')).toHaveAttribute('aria-label', '回收站: 3');
+  expect(await titles()).not.toContain('甲');
+  await rail.locator('.writing-documents-trash-link').click();
+  const trashed = rail.locator('.writing-trash-row').first();
+  const title = trashed.locator('.writing-documents-title');
+  const checkbox = trashed.getByRole('checkbox');
+  await expect(checkbox).toBeVisible();
+  const trashTitle = (await title.boundingBox())!;
+  await title.click();
+  await expect(checkbox).toBeChecked();
+  expect((await title.boundingBox())!.x).toBe(trashTitle.x);
+  await checkbox.press('Space');
+  await expect(checkbox).not.toBeChecked();
+  await rail.getByRole('button', { name: '返回', exact: true }).click();
+
+  // Escape clears a selection instead of leaving it active.
+  await createDoc(rail, '丁');
+  await rows.first().click({ modifiers: ['Meta'] });
+  await expect(rail.getByText('已选择 1 项')).toBeVisible();
+  await rail.locator('.writing-documents-open').first().press('Escape');
+  await expect(rail.getByText(/已选择/)).toHaveCount(0);
+});
+
+test('select-all respects the active search and batch export ships only the selection', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 940 });
+  await page.goto(origin + '/writing');
+  await openWritingPanels(page, 'documents');
+  const rail = page.locator('#writing-documents');
+  await createDoc(rail, '报告一');
+  await createDoc(rail, '报告二');
+  await createDoc(rail, '笔记');
+
+  await rail.getByRole('searchbox', { name: '搜索文档' }).fill('报告');
+  await expect(rail.locator('.writing-documents-open')).toHaveCount(2);
+  await rail.getByRole('button', { name: '全选' }).click();
+  await expect(rail.getByText('已选择 2 项')).toBeVisible();
+
+  const download = page.waitForEvent('download');
+  await rail.getByRole('button', { name: '批量下载' }).click();
+  const file = await download;
+  expect(file.suggestedFilename()).toBe('lingfern-writing.zip');
+  const stream = await file.createReadStream();
+  const chunks: Buffer[] = [];
+  for await (const chunk of stream) chunks.push(Buffer.from(chunk));
+  // ZIP entry names are UTF-8, so decode the archive as UTF-8 rather than latin1.
+  const zip = Buffer.concat(chunks).toString('utf8');
+  expect(zip).toContain('报告一');
+  expect(zip).toContain('报告二');
+  expect(zip).not.toContain('笔记');
+
+  // A selection never survives a filter that hides the row.
+  await rail.getByRole('searchbox', { name: '搜索文档' }).fill('笔记');
+  await expect(rail.getByText(/已选择/)).toHaveCount(0);
+  await rail.getByRole('searchbox', { name: '搜索文档' }).clear();
+  await page.locator('.writing-file-trigger').click();
+  await page.locator('#writing-file-menu input[type=file]').setInputFiles({
+    name: file.suggestedFilename(), mimeType: 'application/zip', buffer: Buffer.concat(chunks),
+  });
+  await expect(page.locator('#writing-file-menu')).toBeHidden();
+  await expect(rail.locator('.writing-documents-title')).toHaveCount(5);
+  for (const title of ['报告一', '报告二']) await expect(rail.getByText(title, { exact: true })).toHaveCount(2);
+});
+
+test('collapsed folders stay out of selection and keyboard navigation', async ({ page }) => {
+  await page.goto(origin + '/writing');
+  await openWritingPanels(page, 'documents');
+  const rail = page.locator('#writing-documents');
+  await createDoc(rail, 'Hidden');
+  await rail.locator('.writing-documents-more').click();
+  await rail.getByRole('menuitem', { name: '移动到文件夹' }).click();
+  const folder = rail.getByRole('combobox', { name: '移动到文件夹' });
+  await folder.fill('Notes');
+  await folder.press('Enter');
+  await expect(rail.locator('.writing-documents-folder')).toBeVisible();
+  await createDoc(rail, 'Visible');
+  await rail.getByRole('button', { name: '全选' }).click();
+  await expect(rail.getByText('已选择 2 项')).toBeVisible();
+  await rail.locator('.writing-documents-folder').click();
+  await expect(rail.getByText('已选择 1 项')).toBeVisible();
+  await rail.getByRole('button', { name: '全选' }).click();
+  await expect(rail.getByText('已选择 1 项')).toBeVisible();
+  const row = rail.locator('.writing-documents-open');
+  await row.press('End');
+  await expect(row).toBeFocused();
+  await rail.locator('.writing-documents-folder').click();
+  await expect(rail.getByRole('checkbox', { name: /Hidden/ })).not.toBeChecked();
+});
+
+test('trash view restores a document into the folder it came from', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 940 });
+  await page.goto(origin + '/writing');
+  await openWritingPanels(page, 'documents');
+  const rail = page.locator('#writing-documents');
+  await rail.getByRole('button', { name: '新建文档' }).click();
+  await rail.locator('.writing-documents-more').first().click();
+  await rail.getByRole('menuitem', { name: '重命名' }).click();
+  await rail.getByRole('textbox', { name: '重命名' }).fill('文献笔记');
+  await rail.getByRole('textbox', { name: '重命名' }).press('Enter');
+  await expect(rail.locator('.writing-documents-title')).toHaveText(['文献笔记']);
+
+  await rail.locator('.writing-documents-more').first().click();
+  await rail.getByRole('menuitem', { name: '移动到文件夹' }).click();
+  await rail.getByRole('combobox', { name: '移动到文件夹' }).fill('研究/文献');
+  await rail.getByRole('combobox', { name: '移动到文件夹' }).press('Enter');
+  await expect(rail.locator('.writing-documents-folder')).toContainText('文献');
+
+  // Move to trash from the row menu, then enter the trash view from the footer.
+  await rail.locator('.writing-documents-more').first().click();
+  await rail.getByRole('menuitem', { name: '移到回收站' }).click();
+  const trashLink = rail.locator('.writing-documents-trash-link');
+  await expect(trashLink).toHaveAttribute('aria-label', '回收站: 1');
+  await trashLink.click();
+  await expect(rail.getByRole('heading', { name: '回收站' })).toBeVisible();
+  await expect(rail.locator('.writing-trash-row')).toHaveCount(1);
+  // The trashed row still shows the folder it will return to.
+  await expect(rail.locator('.writing-trash-row')).toContainText('研究/文献');
+
+  await rail.getByRole('button', { name: '恢复' }).click();
+  await expect(rail.locator('.writing-documents-empty')).toContainText('回收站是空的');
+  await expect(trashLink).toHaveCount(0);
+  await rail.getByRole('button', { name: '返回' }).click();
+  await expect(rail.locator('.writing-documents-folder')).toContainText('文献');
+  await expect(rail.locator('.writing-documents-title')).toHaveText(['文献笔记']);
+  await expect(rail.locator('.writing-documents-footer')).toContainText('1 个文档');
+});
+
+test('trash deletes a single document permanently and can be emptied, without touching live documents', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 940 });
+  await page.goto(origin + '/writing');
+  await openWritingPanels(page, 'documents');
+  const rail = page.locator('#writing-documents');
+  await createDoc(rail, '保留');
+  await createDoc(rail, '甲');
+  await createDoc(rail, '乙');
+
+  for (const [index, name] of ['甲', '乙'].entries()) {
+    await rail.locator('.writing-documents-row').filter({ hasText: name }).locator('.writing-documents-more').click();
+    await rail.getByRole('menuitem', { name: '移到回收站' }).click();
+    await expect(rail.locator('.writing-documents-trash-link')).toHaveAttribute('aria-label', `回收站: ${index + 1}`);
+  }
+
+  await rail.locator('.writing-documents-trash-link').click();
+  await expect(rail.locator('.writing-trash-row')).toHaveCount(2);
+
+  // A single permanent delete asks first and only removes that row.
+  await rail.locator('.writing-trash-row').first().getByRole('button', { name: '永久删除' }).click();
+  await expect(rail.locator('.writing-trash-row').first().locator('.writing-trash-confirm')).toContainText('此操作无法撤销');
+  await rail.locator('.writing-trash-row').first().locator('.writing-trash-confirm').getByRole('button', { name: '永久删除' }).click();
+  await expect(rail.locator('.writing-trash-row')).toHaveCount(1);
+
+  // Cancelling the bulk confirmation changes nothing.
+  await rail.getByRole('button', { name: '清空回收站' }).click();
+  await rail.locator('.writing-trash-confirm').first().getByRole('button', { name: '取消' }).click();
+  await expect(rail.locator('.writing-trash-row')).toHaveCount(1);
+
+  await rail.getByRole('button', { name: '清空回收站' }).click();
+  await rail.locator('.writing-trash-confirm').first().getByRole('button', { name: '永久删除' }).click();
+  await expect(rail.locator('.writing-trash-row')).toHaveCount(0);
+  await expect(rail.locator('.writing-documents-empty')).toContainText('回收站是空的');
+  await expect(rail.getByRole('button', { name: '清空回收站' })).toBeDisabled();
+
+  // The live document survived both purges.
+  await rail.getByRole('button', { name: '返回' }).click();
+  await expect(rail.locator('.writing-documents-title')).toHaveText(['保留']);
+  await expect(rail.locator('.writing-documents-footer')).toContainText('1 个文档');
+});
+
+test('writing rail labels meet AA contrast in every palette and both display modes', async ({ page }) => {
+  // 33 palettes × 2 modes, each waiting for its surface fade to settle, needs more than the default.
+  test.setTimeout(120_000);
+  await page.setViewportSize({ width: 1440, height: 940 });
+  await page.goto(origin + '/writing');
+  await openWritingPanels(page, 'documents');
+  await page.locator('#writing-documents').getByRole('button', { name: '新建文档' }).click();
+  await page.locator('#writing-documents .writing-documents-more').first().click();
+  await page.keyboard.press('Escape');
+
+  const failures: string[] = [];
+  // Park the pointer and focus away from the rail: a hovered or focused row paints a different
+  // surface, and this check is about the labels as a reader normally sees them.
+  await page.mouse.move(0, 0);
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+  for (const palette of paletteIds) {
+    for (const theme of ['light', 'dark'] as const) {
+      const ratios = await page.evaluate(async ({ palette, theme }) => {
+        const root = document.documentElement;
+        root.dataset.palette = palette;
+        root.dataset.theme = theme;
+        // Rows fade their background over 140ms, so wait past the transition before measuring.
+        await new Promise(resolve => setTimeout(resolve, 320));
+        const parse = (value: string) => {
+          const numbers = value.match(/[\d.]+/g)?.map(Number) ?? [];
+          // color-mix() serialises as color(srgb r g b / a) with 0–1 components, not 0–255 bytes.
+          const scale = /^color\(/i.test(value) ? 255 : 1;
+          return { r: (numbers[0] ?? 0) * scale, g: (numbers[1] ?? 0) * scale, b: (numbers[2] ?? 0) * scale, a: numbers[3] ?? 1 };
+        };
+        const luminance = ({ r, g, b }: { r: number; g: number; b: number }) => {
+          const channel = (value: number) => { const v = value / 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; };
+          return 0.2126 * channel(r) + 0.7152 * channel(g) + 0.0722 * channel(b);
+        };
+        const contrast = (foreground: string, background: string) => {
+          const a = luminance(parse(foreground)), b = luminance(parse(background));
+          return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+        };
+        const surface = (element: Element | null) => {
+          for (let node = element; node; node = node.parentElement) {
+            const value = parse(getComputedStyle(node).backgroundColor);
+            if (value.a > .95) return `${value.r}, ${value.g}, ${value.b}`;
+          }
+          return getComputedStyle(root).backgroundColor;
+        };
+        const meta = document.querySelector('.writing-documents-meta');
+        const folder = document.querySelector('.writing-documents-folder');
+        const total = document.querySelector('.writing-documents-total');
+        const search = document.querySelector('.writing-documents-search > input')!;
+        const measure = (element: Element | null) => element
+          ? Number(contrast(getComputedStyle(element).color, surface(element.parentElement)).toFixed(2)) : 0;
+        const placeholder = contrast(getComputedStyle(search, '::placeholder').color, surface(search.parentElement));
+        return { meta: measure(meta), folder: measure(folder), total: measure(total), placeholder };
+      }, { palette, theme });
+      for (const [label, ratio] of Object.entries(ratios)) if (ratio && ratio < 4.5) failures.push(`${palette}/${theme} ${label} ${ratio}:1`);
+    }
+  }
+  await page.evaluate(() => { delete document.documentElement.dataset.theme; document.documentElement.dataset.palette = 'basic'; });
+  expect(failures).toEqual([]);
+});
+
+test('batch trash reports a partial storage failure after the selection clears', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 940 });
+  await page.goto(origin + '/writing');
+  await openWritingPanels(page, 'documents');
+  const rail = page.locator('#writing-documents');
+  await createDoc(rail, '甲');
+  await createDoc(rail, '乙');
+  await expect(page.locator('.writing-footer [data-saved]')).toBeVisible();
+  await page.evaluate(() => {
+    const put = IDBObjectStore.prototype.put;
+    IDBObjectStore.prototype.put = function (...args) {
+      if (this.name === 'writingDocuments') {
+        IDBObjectStore.prototype.put = put;
+        throw new DOMException('Synthetic storage failure', 'QuotaExceededError');
+      }
+      return put.apply(this, args);
+    };
+  });
+  await rail.getByRole('button', { name: '全选' }).click();
+  await rail.getByRole('button', { name: '移到回收站' }).click();
+  await rail.getByRole('button', { name: '确认', exact: true }).click();
+  await expect(rail.getByText('完成 1 项，失败 1 项。')).toBeVisible();
+  await expect(rail.locator('.writing-documents-open')).toHaveCount(1);
+  await expect(rail.locator('.writing-documents-trash-link')).toHaveAttribute('aria-label', '回收站: 1');
+});
+
+async function controlsOutside(panel: import('@playwright/test').Locator, selector: string) {
+  return panel.evaluate((root, selector) => {
+    const bounds = root.getBoundingClientRect();
+    return [...root.querySelectorAll<HTMLElement>(selector)].flatMap(control => {
+      const box = control.getBoundingClientRect();
+      if (!box.width || !box.height) return [];
+      const outside = box.left < bounds.left - 1 || box.right > bounds.right + 1;
+      const textOverflows = control.matches('button, summary, h2, h3') && control.scrollWidth > control.clientWidth + 1;
+      return outside || textOverflows ? [{
+        control: control.getAttribute('aria-label') || control.textContent || control.className,
+        outside, textOverflows,
+      }] : [];
+    });
+  }, selector);
+}
+
+for (const locale of Object.keys(languagePacks) as Locale[]) {
+  test(`${locale} Writing controls fit at the minimum sidebar widths`, async ({ browser }) => {
+    const page = await browser.newPage({ locale, viewport: { width: 656, height: 760 } });
+    const t = languagePacks[locale].writing;
+    const controls = 'button, summary, h2, h3, input:not([type=file]), textarea, .writing-documents-search';
+    try {
+      await page.goto(origin + '/writing');
+      await expect(page.locator('html')).toHaveAttribute('lang', locale);
+      const file = page.locator('.writing-file-trigger');
+      await expect(file).toHaveAccessibleName(t.file);
+      await expect(file).toHaveText('');
+      const toggle = page.getByRole('button', { name: t.documents, exact: true });
+      await toggle.click();
+      const rail = page.locator('#writing-documents');
+      await rail.getByRole('button', { name: t.newDocument }).click();
+      const draft = page.locator('.writing-editor .tiptap');
+      await draft.fill('Test test testing');
+      await draft.press('ControlOrMeta+f');
+      const find = page.locator('.writing-find-bar');
+      await find.getByLabel(t.findText).fill('test');
+      await find.getByRole('button', { name: t.matchCase }).click();
+      await find.getByRole('button', { name: t.wholeWord }).click();
+      await expect(find.getByRole('status')).toHaveText('1/1');
+      expect.soft(await find.evaluate(node => node.scrollWidth <= node.clientWidth + 1), 'find bar fits').toBe(true);
+      await find.getByLabel(t.findText).press('Escape');
+      await expect(draft.locator('.writing-find-hit')).toHaveCount(0);
+      const left = page.locator('.writing-resizer[data-side=left]');
+      await left.press('Home');
+      await expect(left).toHaveAttribute('aria-valuenow', '180');
+      await expect(rail.locator('.writing-documents-trash-link')).toHaveAccessibleName(`${t.trash}: 0`);
+      expect((await rail.locator('.writing-documents-footer').boundingBox())!.height).toBeLessThanOrEqual(46);
+      expect.soft(await controlsOutside(rail, controls), 'document list').toEqual([]);
+      for (const button of [file, page.locator('.writing-history-trigger')]) {
+        await button.click();
+        const dropdown = page.locator('.writing-dropdown');
+        await expect(dropdown).toBeVisible();
+        if (button === file) {
+          const icons = await dropdown.locator('.writing-file-row > svg:first-child').evaluateAll(items =>
+            items.map(icon => icon.getBoundingClientRect().left));
+          expect(Math.max(...icons) - Math.min(...icons)).toBeLessThan(1);
+        }
+        expect.soft(await controlsOutside(page.locator('.writing-main'), '.writing-dropdown'), 'dropdown bounds').toEqual([]);
+        await page.keyboard.press('Escape');
+        await expect(dropdown).toBeHidden();
+        await expect(button).toBeFocused();
+      }
+      await rail.locator('.writing-documents-more').click();
+      expect.soft(await controlsOutside(rail, '[role=menu], [role=menuitem]'), 'document menu').toEqual([]);
+      await rail.getByRole('menuitem', { name: t.moveTo, exact: true }).click();
+      const rowMove = rail.locator('.writing-documents-move');
+      await expect(rowMove).toBeVisible();
+      expect.soft(await controlsOutside(rowMove, controls), 'document move form').toEqual([]);
+      await rowMove.locator('input').press('Escape');
+
+      const sorter = rail.locator('.writing-documents-toolrow .setting-trigger');
+      await sorter.click();
+      await rail.getByRole('option', { name: t.sortName, exact: true }).click();
+      await expect(sorter).toHaveAttribute('data-value', 'name');
+      await rail.getByRole('button', { name: t.selectAll, exact: true }).click();
+      const batch = rail.locator('.writing-batch');
+      await expect(batch).toBeVisible();
+      expect.soft(await controlsOutside(batch, controls), 'batch actions').toEqual([]);
+      await batch.getByRole('button', { name: t.batchMove, exact: true }).click();
+      const move = batch.locator('.writing-batch-move');
+      await expect(move).toBeVisible();
+      expect.soft(await controlsOutside(move, controls), 'batch move form').toEqual([]);
+      await move.locator('input').press('Escape');
+      await rail.locator('.writing-documents-trash-link').click();
+      await expect(rail.locator('.writing-documents-subhead')).toBeVisible();
+      expect.soft(await controlsOutside(rail, controls), 'trash view').toEqual([]);
+
+      await toggle.click();
+      await page.getByRole('button', { name: t.assistant, exact: true }).click();
+      const assistant = page.locator('#writing-assistant');
+      await expect(assistant.getByRole('button', { name: t.close, exact: true })).toBeFocused();
+      const right = page.locator('.writing-resizer[data-side=right]');
+      await right.press('Home');
+      await expect(right).toHaveAttribute('aria-valuenow', '240');
+      expect.soft(await controlsOutside(assistant, controls), 'assistant composer').toEqual([]);
+      await assistant.getByRole('button', { name: t.assistantMenu, exact: true }).click();
+      expect.soft(await controlsOutside(assistant, '[role=menu] button'), 'assistant menu').toEqual([]);
+      await assistant.getByRole('menuitem', { name: t.models, exact: true }).click();
+      const provider = assistant.locator('.writing-model-form .setting-trigger');
+      await expect(provider).toBeVisible();
+      expect(await provider.locator('.setting-field-label').evaluate(
+        node => node.scrollWidth <= node.clientWidth + 1,
+      )).toBe(true);
+      expect.soft(await controlsOutside(assistant, controls), 'model settings').toEqual([]);
+      await provider.click();
+      const menu = assistant.getByRole('listbox', { name: t.provider });
+      const scrollport = assistant.locator('.writing-chat-settings').filter({ has: page.getByRole('listbox', { name: t.provider }) });
+      await expect(menu).toBeVisible();
+      expect.soft(await controlsOutside(scrollport, '[role=listbox], [role=option]'), 'provider menu').toEqual([]);
+      const popup = (await menu.boundingBox())!;
+      const visible = (await scrollport.boundingBox())!;
+      expect(popup.y).toBeGreaterThanOrEqual(visible.y);
+      expect(popup.y + popup.height).toBeLessThanOrEqual(visible.y + visible.height);
+      await menu.getByRole('option').last().click();
+      await expect(provider).toHaveAttribute('data-value', 'custom');
+
+      await assistant.getByRole('button', { name: t.back, exact: true }).click();
+      await assistant.getByRole('button', { name: t.assistantMenu, exact: true }).click();
+      await assistant.getByRole('menuitem', { name: t.extensions, exact: true }).click();
+      const builtIn = assistant.locator('.writing-builtin-skills');
+      await builtIn.getByText(t.builtInSkills.title, { exact: true }).click();
+      await expect(builtIn.getByRole('checkbox')).toHaveCount(6);
+      expect.soft(await controlsOutside(assistant, controls), 'built-in skills').toEqual([]);
+      await builtIn.getByText(t.builtInSkills.title, { exact: true }).click();
+      await assistant.getByRole('button', { name: t.add, exact: true }).click();
+      const type = assistant.locator('.writing-extension-editor .setting-trigger');
+      await expect(type).toBeVisible();
+      expect.soft(await controlsOutside(assistant, controls), 'extension editor and import').toEqual([]);
+      await type.click();
+      const kinds = assistant.getByRole('listbox', { name: t.extensionType });
+      await expect(kinds).toBeVisible();
+      expect.soft(await controlsOutside(assistant, '[role=listbox], [role=option]'), 'extension types').toEqual([]);
+      await kinds.getByRole('option', { name: t.rule, exact: true }).click();
+      await expect(type).toHaveAttribute('data-value', 'rule');
+    } finally {
+      await page.close();
+    }
+  });
+}
+
+test('Writing pickers indicate keyboard focus without underlining text', async ({ page }) => {
+  await page.setViewportSize({ width: 656, height: 760 });
+  await page.goto(origin + '/writing');
+  await page.getByRole('button', { name: '文档', exact: true }).click();
+  const sort = page.locator('.writing-documents-toolrow .setting-trigger');
+  await expect(sort).toBeVisible();
+  await sort.press('Enter');
+  const choice = page.getByRole('option', { name: '最近修改', exact: true });
+  await expect(choice).toBeFocused();
+  await expect(choice).toHaveAttribute('aria-selected', 'true');
+  await expect(choice).toHaveCSS('box-shadow', 'none');
+  await expect(choice).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+  await expect(sort).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+  await expect(choice.locator('bdi')).toHaveCSS('text-decoration-line', 'none');
+  await expect(choice.locator('bdi')).toHaveCSS('font-weight', '400');
+  const otherChoice = page.getByRole('option').filter({ hasNotText: '最近修改' }).first();
+  await otherChoice.hover();
+  await expect(otherChoice).not.toBeFocused();
+  await expect(otherChoice.locator('bdi')).toHaveCSS('font-weight', '400');
+  await expect(otherChoice).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+  await page.emulateMedia({ forcedColors: 'active' });
+  await expect(choice).toHaveCSS('outline-style', 'solid');
+  await expect(choice).toHaveCSS('border-radius', '0px');
+  await page.keyboard.press('Escape');
+  await expect(sort).toBeFocused();
+});

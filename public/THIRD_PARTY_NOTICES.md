@@ -10,6 +10,69 @@ Source: https://github.com/cloudflare/workers-oauth-provider
 
 - [LICENSE.txt](licenses/@cloudflare__workers-oauth-provider@1.2.1/LICENSE.txt)
 
+## @docx-editor.dev/core 2.43.0
+
+Scope: runtime. License: Apache-2.0.
+
+Source: https://github.com/eigenpal/docx-editor.git
+
+- [LICENSE](licenses/@docx-editor.dev__core@2.43.0/LICENSE)
+- [THIRD_PARTY_NOTICES.md](licenses/@docx-editor.dev__core@2.43.0/THIRD_PARTY_NOTICES.md)
+- [licenses/ECMA-376.md](licenses/@docx-editor.dev__core@2.43.0/licenses/ECMA-376.md)
+- [licenses/HarfBuzz-COPYING.txt](licenses/@docx-editor.dev__core@2.43.0/licenses/HarfBuzz-COPYING.txt)
+- [licenses/MaterialSymbols-NOTICE.md](licenses/@docx-editor.dev__core@2.43.0/licenses/MaterialSymbols-NOTICE.md)
+
+## @docx-editor.dev/i18n 2.43.0
+
+Scope: runtime. License: Apache-2.0.
+
+Source: https://github.com/eigenpal/docx-editor.git
+
+- [LICENSE](licenses/@docx-editor.dev__i18n@2.43.0/LICENSE)
+
+## @docx-editor.dev/react 2.43.0
+
+Scope: runtime. License: Apache-2.0.
+
+Source: https://github.com/eigenpal/docx-editor.git
+
+- [LICENSE](licenses/@docx-editor.dev__react@2.43.0/LICENSE)
+- [THIRD_PARTY_NOTICES.md](licenses/@docx-editor.dev__react@2.43.0/THIRD_PARTY_NOTICES.md)
+- [licenses/MaterialSymbols-NOTICE.md](licenses/@docx-editor.dev__react@2.43.0/licenses/MaterialSymbols-NOTICE.md)
+- [licenses/shadcn-ui-MIT.md](licenses/@docx-editor.dev__react@2.43.0/licenses/shadcn-ui-MIT.md)
+
+## @floating-ui/core 1.8.0
+
+Scope: runtime. License: MIT.
+
+Source: https://github.com/floating-ui/floating-ui.git
+
+- [LICENSE](licenses/@floating-ui__core@1.8.0/LICENSE)
+
+## @floating-ui/dom 1.8.0
+
+Scope: runtime. License: MIT.
+
+Source: https://github.com/floating-ui/floating-ui.git
+
+- [LICENSE](licenses/@floating-ui__dom@1.8.0/LICENSE)
+
+## @floating-ui/react-dom 2.1.9
+
+Scope: runtime. License: MIT.
+
+Source: https://github.com/floating-ui/floating-ui.git
+
+- [LICENSE](licenses/@floating-ui__react-dom@2.1.9/LICENSE)
+
+## @floating-ui/utils 0.2.12
+
+Scope: runtime. License: MIT.
+
+Source: https://github.com/floating-ui/floating-ui.git
+
+- [LICENSE](licenses/@floating-ui__utils@0.2.12/LICENSE)
+
 ## @modelcontextprotocol/core 2.3.0
 
 Scope: runtime. License: Apache-2.0.
@@ -25,6 +88,22 @@ Scope: runtime. License: Apache-2.0.
 Source: git+https://github.com/modelcontextprotocol/typescript-sdk.git
 
 - [LICENSE](licenses/@modelcontextprotocol__server@2.3.0/LICENSE)
+
+## @napi-rs/canvas 1.2.1
+
+Scope: runtime. License: MIT.
+
+Source: git+https://github.com/Brooooooklyn/canvas.git
+
+- [LICENSE](licenses/@napi-rs__canvas@1.2.1/LICENSE)
+
+## @nodable/entities 3.1.0
+
+Scope: runtime. License: MIT.
+
+Source: https://github.com/nodable/val-parsers/tree/ac48e7ea591da372be023a481875c747535812b3
+
+- [LICENSE](licenses/@nodable__entities@3.1.0/LICENSE)
 
 ## @octokit/endpoint 11.0.5
 
@@ -66,6 +145,558 @@ Source: github:octokit/types.ts
 
 - [LICENSE](licenses/@octokit__types@18.0.0/LICENSE)
 
+## @radix-ui/env-check 0.0.2
+
+Scope: runtime. License: MIT.
+
+Source: git+https://github.com/radix-ui/primitives.git
+
+- [LICENSE](licenses/@radix-ui__env-check@0.0.2/LICENSE)
+
+## @radix-ui/number 1.1.4
+
+Scope: runtime. License: MIT.
+
+Source: git+https://github.com/radix-ui/primitives.git
+
+- [LICENSE](licenses/@radix-ui__number@1.1.4/LICENSE)
+
+## @radix-ui/primitive 1.2.1
+
+Scope: runtime. License: MIT.
+
+Source: git+https://github.com/radix-ui/primitives.git
+
+- [LICENSE](licenses/@radix-ui__primitive@1.2.1/LICENSE)
+
+## @radix-ui/react-arrow 1.1.18
+
+Scope: runtime. License: MIT.
+
+Source: git+https://github.com/radix-ui/primitives.git
+
+- [LICENSE](licenses/@radix-ui__react-arrow@1.1.18/LICENSE)
+
+## @radix-ui/react-collection 1.2.1
+
+Scope: runtime. License: MIT.
+
+Source: git+https://github.com/radix-ui/primitives.git
+
+- [LICENSE](licenses/@radix-ui__react-collection@1.2.1/LICENSE)
+
+## @radix-ui/react-compose-refs 1.1.6
+
+Scope: runtime. License: MIT.
+
+Source: git+https://github.com/radix-ui/primitives.git
+
+- [LICENSE](licenses/@radix-ui__react-compose-refs@1.1.6/LICENSE)
+
+## @radix-ui/react-context 1.3.1
+
+Scope: runtime. License: MIT.
+
+Source: git+https://github.com/radix-ui/primitives.git
+
+- [LICENSE](licenses/@radix-ui__react-context@1.3.1/LICENSE)
+
+## @radix-ui/react-direction 1.2.1
+
+Scope: runtime. License: MIT.
+
+Source: git+https://github.com/radix-ui/primitives.git
+
+- [LICENSE](licenses/@radix-ui__react-direction@1.2.1/LICENSE)
+
+## @radix-ui/react-dismissable-layer 1.2.2
+
+Scope: runtime. License: MIT.
+
+Source: git+https://github.com/radix-ui/primitives.git
+
+- [LICENSE](licenses/@radix-ui__react-dismissable-layer@1.2.2/LICENSE)
+
+## @radix-ui/react-focus-guards 1.2.1
+
+Scope: runtime. License: MIT.
+
+Source: git+https://github.com/radix-ui/primitives.git
+
+- [LICENSE](licenses/@radix-ui__react-focus-guards@1.2.1/LICENSE)
+
+## @radix-ui/react-focus-scope 1.3.2
+
+Scope: runtime. License: MIT.
+
+Source: git+https://github.com/radix-ui/primitives.git
+
+- [LICENSE](licenses/@radix-ui__react-focus-scope@1.3.2/LICENSE)
+
+## @radix-ui/react-id 1.1.5
+
+Scope: runtime. License: MIT.
+
+Source: git+https://github.com/radix-ui/primitives.git
+
+- [LICENSE](licenses/@radix-ui__react-id@1.1.5/LICENSE)
+
+## @radix-ui/react-popper 1.4.1
+
+Scope: runtime. License: MIT.
+
+Source: git+https://github.com/radix-ui/primitives.git
+
+- [LICENSE](licenses/@radix-ui__react-popper@1.4.1/LICENSE)
+
+## @radix-ui/react-portal 1.2.1
+
+Scope: runtime. License: MIT.
+
+Source: git+https://github.com/radix-ui/primitives.git
+
+- [LICENSE](licenses/@radix-ui__react-portal@1.2.1/LICENSE)
+
+## @radix-ui/react-presence 1.1.12
+
+Scope: runtime. License: MIT.
+
+Source: git+https://github.com/radix-ui/primitives.git
+
+- [LICENSE](licenses/@radix-ui__react-presence@1.1.12/LICENSE)
+
+## @radix-ui/react-primitive 2.2.1
+
+Scope: runtime. License: MIT.
+
+Source: git+https://github.com/radix-ui/primitives.git
+
+- [LICENSE](licenses/@radix-ui__react-primitive@2.2.1/LICENSE)
+
+## @radix-ui/react-select 2.4.2
+
+Scope: runtime. License: MIT.
+
+Source: git+https://github.com/radix-ui/primitives.git
+
+- [LICENSE](licenses/@radix-ui__react-select@2.4.2/LICENSE)
+
+## @radix-ui/react-slot 1.5.1
+
+Scope: runtime. License: MIT.
+
+Source: git+https://github.com/radix-ui/primitives.git
+
+- [LICENSE](licenses/@radix-ui__react-slot@1.5.1/LICENSE)
+
+## @radix-ui/react-use-callback-ref 1.1.6
+
+Scope: runtime. License: MIT.
+
+Source: git+https://github.com/radix-ui/primitives.git
+
+- [LICENSE](licenses/@radix-ui__react-use-callback-ref@1.1.6/LICENSE)
+
+## @radix-ui/react-use-controllable-state 1.3.1
+
+Scope: runtime. License: MIT.
+
+Source: git+https://github.com/radix-ui/primitives.git
+
+- [LICENSE](licenses/@radix-ui__react-use-controllable-state@1.3.1/LICENSE)
+
+## @radix-ui/react-use-effect-event 0.0.6
+
+Scope: runtime. License: MIT.
+
+Source: git+https://github.com/radix-ui/primitives.git
+
+- [LICENSE](licenses/@radix-ui__react-use-effect-event@0.0.6/LICENSE)
+
+## @radix-ui/react-use-layout-effect 1.1.5
+
+Scope: runtime. License: MIT.
+
+Source: git+https://github.com/radix-ui/primitives.git
+
+- [LICENSE](licenses/@radix-ui__react-use-layout-effect@1.1.5/LICENSE)
+
+## @radix-ui/react-use-rect 1.1.5
+
+Scope: runtime. License: MIT.
+
+Source: git+https://github.com/radix-ui/primitives.git
+
+- [LICENSE](licenses/@radix-ui__react-use-rect@1.1.5/LICENSE)
+
+## @radix-ui/react-use-size 1.1.6
+
+Scope: runtime. License: MIT.
+
+Source: git+https://github.com/radix-ui/primitives.git
+
+- [LICENSE](licenses/@radix-ui__react-use-size@1.1.6/LICENSE)
+
+## @radix-ui/react-visually-hidden 1.2.14
+
+Scope: runtime. License: MIT.
+
+Source: git+https://github.com/radix-ui/primitives.git
+
+- [LICENSE](licenses/@radix-ui__react-visually-hidden@1.2.14/LICENSE)
+
+## @radix-ui/rect 1.1.4
+
+Scope: runtime. License: MIT.
+
+Source: git+https://github.com/radix-ui/primitives.git
+
+- [LICENSE](licenses/@radix-ui__rect@1.1.4/LICENSE)
+
+## @tiptap/core 3.35.1
+
+Scope: runtime. License: MIT.
+
+Source: https://github.com/ueberdosis/tiptap
+
+- [LICENSE.md](licenses/@tiptap__core@3.35.1/LICENSE.md)
+
+## @tiptap/extension-blockquote 3.35.1
+
+Scope: runtime. License: MIT.
+
+Source: https://github.com/ueberdosis/tiptap
+
+- [LICENSE.md](licenses/@tiptap__extension-blockquote@3.35.1/LICENSE.md)
+
+## @tiptap/extension-bold 3.35.1
+
+Scope: runtime. License: MIT.
+
+Source: https://github.com/ueberdosis/tiptap
+
+- [LICENSE.md](licenses/@tiptap__extension-bold@3.35.1/LICENSE.md)
+
+## @tiptap/extension-bullet-list 3.35.1
+
+Scope: runtime. License: MIT.
+
+Source: https://github.com/ueberdosis/tiptap
+
+- [LICENSE.md](licenses/@tiptap__extension-bullet-list@3.35.1/LICENSE.md)
+
+## @tiptap/extension-code 3.35.1
+
+Scope: runtime. License: MIT.
+
+Source: https://github.com/ueberdosis/tiptap
+
+- [LICENSE.md](licenses/@tiptap__extension-code@3.35.1/LICENSE.md)
+
+## @tiptap/extension-code-block 3.35.1
+
+Scope: runtime. License: MIT.
+
+Source: https://github.com/ueberdosis/tiptap
+
+- [LICENSE.md](licenses/@tiptap__extension-code-block@3.35.1/LICENSE.md)
+
+## @tiptap/extension-document 3.35.1
+
+Scope: runtime. License: MIT.
+
+Source: https://github.com/ueberdosis/tiptap
+
+- [LICENSE.md](licenses/@tiptap__extension-document@3.35.1/LICENSE.md)
+
+## @tiptap/extension-dropcursor 3.35.1
+
+Scope: runtime. License: MIT.
+
+Source: https://github.com/ueberdosis/tiptap
+
+- [LICENSE.md](licenses/@tiptap__extension-dropcursor@3.35.1/LICENSE.md)
+
+## @tiptap/extension-file-handler 3.35.1
+
+Scope: runtime. License: MIT.
+
+Source: https://github.com/ueberdosis/tiptap
+
+- [LICENSE.md](licenses/@tiptap__extension-file-handler@3.35.1/LICENSE.md)
+
+## @tiptap/extension-gapcursor 3.35.1
+
+Scope: runtime. License: MIT.
+
+Source: https://github.com/ueberdosis/tiptap
+
+- [LICENSE.md](licenses/@tiptap__extension-gapcursor@3.35.1/LICENSE.md)
+
+## @tiptap/extension-hard-break 3.35.1
+
+Scope: runtime. License: MIT.
+
+Source: https://github.com/ueberdosis/tiptap
+
+- [LICENSE.md](licenses/@tiptap__extension-hard-break@3.35.1/LICENSE.md)
+
+## @tiptap/extension-heading 3.35.1
+
+Scope: runtime. License: MIT.
+
+Source: https://github.com/ueberdosis/tiptap
+
+- [LICENSE.md](licenses/@tiptap__extension-heading@3.35.1/LICENSE.md)
+
+## @tiptap/extension-horizontal-rule 3.35.1
+
+Scope: runtime. License: MIT.
+
+Source: https://github.com/ueberdosis/tiptap
+
+- [LICENSE.md](licenses/@tiptap__extension-horizontal-rule@3.35.1/LICENSE.md)
+
+## @tiptap/extension-image 3.35.1
+
+Scope: runtime. License: MIT.
+
+Source: https://github.com/ueberdosis/tiptap
+
+- [LICENSE.md](licenses/@tiptap__extension-image@3.35.1/LICENSE.md)
+
+## @tiptap/extension-italic 3.35.1
+
+Scope: runtime. License: MIT.
+
+Source: https://github.com/ueberdosis/tiptap
+
+- [LICENSE.md](licenses/@tiptap__extension-italic@3.35.1/LICENSE.md)
+
+## @tiptap/extension-link 3.35.1
+
+Scope: runtime. License: MIT.
+
+Source: https://github.com/ueberdosis/tiptap
+
+- [LICENSE.md](licenses/@tiptap__extension-link@3.35.1/LICENSE.md)
+
+## @tiptap/extension-list 3.35.1
+
+Scope: runtime. License: MIT.
+
+Source: https://github.com/ueberdosis/tiptap
+
+- [LICENSE.md](licenses/@tiptap__extension-list@3.35.1/LICENSE.md)
+
+## @tiptap/extension-list-item 3.35.1
+
+Scope: runtime. License: MIT.
+
+Source: https://github.com/ueberdosis/tiptap
+
+- [LICENSE.md](licenses/@tiptap__extension-list-item@3.35.1/LICENSE.md)
+
+## @tiptap/extension-list-keymap 3.35.1
+
+Scope: runtime. License: MIT.
+
+Source: https://github.com/ueberdosis/tiptap
+
+- [LICENSE.md](licenses/@tiptap__extension-list-keymap@3.35.1/LICENSE.md)
+
+## @tiptap/extension-mathematics 3.35.1
+
+Scope: runtime. License: MIT.
+
+Source: https://github.com/ueberdosis/tiptap
+
+- [LICENSE.md](licenses/@tiptap__extension-mathematics@3.35.1/LICENSE.md)
+
+## @tiptap/extension-ordered-list 3.35.1
+
+Scope: runtime. License: MIT.
+
+Source: https://github.com/ueberdosis/tiptap
+
+- [LICENSE.md](licenses/@tiptap__extension-ordered-list@3.35.1/LICENSE.md)
+
+## @tiptap/extension-paragraph 3.35.1
+
+Scope: runtime. License: MIT.
+
+Source: https://github.com/ueberdosis/tiptap
+
+- [LICENSE.md](licenses/@tiptap__extension-paragraph@3.35.1/LICENSE.md)
+
+## @tiptap/extension-strike 3.35.1
+
+Scope: runtime. License: MIT.
+
+Source: https://github.com/ueberdosis/tiptap
+
+- [LICENSE.md](licenses/@tiptap__extension-strike@3.35.1/LICENSE.md)
+
+## @tiptap/extension-table 3.35.1
+
+Scope: runtime. License: MIT.
+
+Source: https://github.com/ueberdosis/tiptap
+
+- [LICENSE.md](licenses/@tiptap__extension-table@3.35.1/LICENSE.md)
+
+## @tiptap/extension-text 3.35.1
+
+Scope: runtime. License: MIT.
+
+Source: https://github.com/ueberdosis/tiptap
+
+- [LICENSE.md](licenses/@tiptap__extension-text@3.35.1/LICENSE.md)
+
+## @tiptap/extension-text-style 3.35.1
+
+Scope: runtime. License: MIT.
+
+Source: https://github.com/ueberdosis/tiptap
+
+- [LICENSE.md](licenses/@tiptap__extension-text-style@3.35.1/LICENSE.md)
+
+## @tiptap/extension-underline 3.35.1
+
+Scope: runtime. License: MIT.
+
+Source: https://github.com/ueberdosis/tiptap
+
+- [LICENSE.md](licenses/@tiptap__extension-underline@3.35.1/LICENSE.md)
+
+## @tiptap/extensions 3.35.1
+
+Scope: runtime. License: MIT.
+
+Source: https://github.com/ueberdosis/tiptap
+
+- [LICENSE.md](licenses/@tiptap__extensions@3.35.1/LICENSE.md)
+
+## @tiptap/markdown 3.35.1
+
+Scope: runtime. License: MIT.
+
+Source: https://github.com/ueberdosis/tiptap
+
+- [LICENSE.md](licenses/@tiptap__markdown@3.35.1/LICENSE.md)
+
+## @tiptap/pm 3.35.1
+
+Scope: runtime. License: MIT.
+
+Source: https://github.com/ueberdosis/tiptap
+
+- [LICENSE](licenses/@tiptap__pm@3.35.1/LICENSE)
+
+## @tiptap/starter-kit 3.35.1
+
+Scope: runtime. License: MIT.
+
+Source: https://github.com/ueberdosis/tiptap
+
+- [LICENSE.md](licenses/@tiptap__starter-kit@3.35.1/LICENSE.md)
+
+## @types/react 19.3.0
+
+Scope: runtime. License: MIT.
+
+Source: https://github.com/DefinitelyTyped/DefinitelyTyped.git
+
+- [LICENSE](licenses/@types__react@19.3.0/LICENSE)
+
+## @types/react-dom 19.3.0
+
+Scope: runtime. License: MIT.
+
+Source: https://github.com/DefinitelyTyped/DefinitelyTyped.git
+
+- [LICENSE](licenses/@types__react-dom@19.3.0/LICENSE)
+
+## @types/trusted-types 2.0.7
+
+Scope: runtime. License: MIT.
+
+Source: https://github.com/DefinitelyTyped/DefinitelyTyped.git
+
+- [LICENSE](licenses/@types__trusted-types@2.0.7/LICENSE)
+
+## @xmldom/xmldom 0.8.15
+
+Scope: runtime. License: MIT.
+
+Source: git://github.com/xmldom/xmldom.git
+
+- [LICENSE](licenses/@xmldom__xmldom@0.8.15/LICENSE)
+
+## anynum 1.0.1
+
+Scope: runtime. License: MIT.
+
+Source: https://github.com/NaturalIntelligence/anynum
+
+- [LICENSE](licenses/anynum@1.0.1/LICENSE)
+
+## archive-codec 1.11.31
+
+Scope: runtime. License: MIT.
+
+Source: git+https://github.com/ExaDev/documents.js.git
+
+- [LICENSE](licenses/archive-codec@1.11.31/LICENSE)
+
+## argparse 1.0.10
+
+Scope: runtime. License: MIT.
+
+Source: nodeca/argparse
+
+- [LICENSE](licenses/argparse@1.0.10/LICENSE)
+
+## base64-js 1.5.1
+
+Scope: runtime. License: MIT.
+
+Source: git://github.com/beatgammit/base64-js.git
+
+- [LICENSE](licenses/base64-js@1.5.1/LICENSE)
+
+## bidi-js 1.1.0
+
+Scope: runtime. License: MIT.
+
+Source: https://github.com/lojjic/bidi-js.git
+
+- [LICENSE.txt](licenses/bidi-js@1.1.0/LICENSE.txt)
+
+## byte-codec 2.1.2
+
+Scope: runtime. License: MIT.
+
+Source: git+https://github.com/ExaDev/documents.js.git
+
+- [LICENSE](licenses/byte-codec@2.1.2/LICENSE)
+
+## class-variance-authority 0.7.1
+
+Scope: runtime. License: Apache-2.0.
+
+Source: https://github.com/joe-bell/cva.git
+
+- [LICENSE](licenses/class-variance-authority@0.7.1/LICENSE)
+
+## clsx 2.1.1
+
+Scope: runtime. License: MIT.
+
+Source: lukeed/clsx
+
+- [license](licenses/clsx@2.1.1/license)
+
 ## content-type 3.1.1
 
 Scope: runtime. License: MIT.
@@ -73,6 +704,30 @@ Scope: runtime. License: MIT.
 Source: jshttp/content-type
 
 - [LICENSE](licenses/content-type@3.1.1/LICENSE)
+
+## core-util-is 1.0.3
+
+Scope: runtime. License: MIT.
+
+Source: git://github.com/isaacs/core-util-is
+
+- [LICENSE](licenses/core-util-is@1.0.3/LICENSE)
+
+## csstype 3.2.3
+
+Scope: runtime. License: MIT.
+
+Source: https://github.com/frenic/csstype
+
+- [LICENSE](licenses/csstype@3.2.3/LICENSE)
+
+## detect-node-es 1.1.0
+
+Scope: runtime. License: MIT.
+
+Source: https://github.com/thekashey/detect-node
+
+- [LICENSE](licenses/detect-node-es@1.1.0/LICENSE)
 
 ## dexie 4.4.6
 
@@ -83,6 +738,111 @@ Source: https://github.com/dexie/Dexie.js.git
 - [LICENSE](licenses/dexie@4.4.6/LICENSE)
 - [NOTICE](licenses/dexie@4.4.6/NOTICE)
 
+## dingbat-to-unicode 1.0.2
+
+Scope: runtime. License: BSD-2-Clause.
+
+Source: git+https://github.com/mwilliamson/dingbat-to-unicode.git
+
+- [LICENSE](licenses/dingbat-to-unicode@1.0.2/LICENSE)
+
+## doc-codec 6.1.30
+
+Scope: runtime. License: MIT.
+
+Source: git+https://github.com/ExaDev/documents.js.git
+
+- [LICENSE](licenses/doc-codec@6.1.30/LICENSE)
+
+## document-schema.js 7.16.6
+
+Scope: runtime. License: MIT.
+
+Source: git+https://github.com/ExaDev/documents.js.git
+
+- [LICENSE](licenses/document-schema.js@7.16.6/LICENSE)
+
+## docx 9.16.2
+
+Scope: runtime. License: MIT.
+
+Source: git+https://github.com/dolanmiu/docx.git
+
+- [LICENSE](licenses/docx@9.16.2/LICENSE)
+
+## @types/node 26.6.11
+
+Scope: runtime. License: MIT.
+
+Source: https://github.com/DefinitelyTyped/DefinitelyTyped.git
+
+- [LICENSE](licenses/@types__node@26.6.11/LICENSE)
+
+## nanoid 6.0.2
+
+Scope: runtime. License: MIT.
+
+Source: ai/nanoid
+
+- [LICENSE](licenses/nanoid@6.0.2/LICENSE)
+
+## undici-types 8.9.0
+
+Scope: runtime. License: MIT.
+
+Source: git+https://github.com/nodejs/undici.git
+
+- [LICENSE](licenses/undici-types@8.9.0/LICENSE)
+
+## dompurify 3.5.1
+
+Scope: runtime. License: (MPL-2.0 OR Apache-2.0).
+
+Source: git://github.com/cure53/DOMPurify.git
+
+- [LICENSE](licenses/dompurify@3.5.1/LICENSE)
+- [LICENSE-MPL](licenses/dompurify@3.5.1/LICENSE-MPL)
+
+## duck 0.1.12
+
+Scope: runtime. License: BSD.
+
+Source: https://github.com/mwilliamson/duck.js.git
+
+- [LICENSE](licenses/duck@0.1.12/LICENSE)
+
+## emf-converter 5.0.4
+
+Scope: runtime. License: Apache-2.0.
+
+Source: https://github.com/ChristopherVR/emf-converter.git
+
+- [LICENSE](licenses/emf-converter@5.0.4/LICENSE)
+
+## excel-number-format 1.2.12
+
+Scope: runtime. License: MIT.
+
+Source: git+https://github.com/ExaDev/documents.js.git
+
+- [LICENSE](licenses/excel-number-format@1.2.12/LICENSE)
+
+## fast-xml-builder 1.3.2
+
+Scope: runtime. License: MIT.
+
+Source: git+https://github.com/NaturalIntelligence/fast-xml-builder.git
+
+- [LICENSE](licenses/fast-xml-builder@1.3.2/LICENSE)
+
+## fast-xml-parser 5.12.1
+
+Scope: runtime. License: MIT.
+
+Source: git+https://github.com/NaturalIntelligence/fast-xml-parser.git
+
+- [LICENSE](licenses/fast-xml-parser@5.12.1/LICENSE)
+
 ## fflate 0.8.3
 
 Scope: runtime. License: MIT.
@@ -91,6 +851,46 @@ Source: https://github.com/101arrowz/fflate
 
 - [LICENSE](licenses/fflate@0.8.3/LICENSE)
 
+## get-nonce 1.0.1
+
+Scope: runtime. License: MIT.
+
+Source: git@github.com:theKashey/get-nonce.git
+
+- [LICENSE](licenses/get-nonce@1.0.1/LICENSE)
+
+## harfbuzzjs 1.6.4
+
+Scope: runtime. License: MIT.
+
+Source: git+https://github.com/harfbuzz/harfbuzzjs.git
+
+- [LICENSE](licenses/harfbuzzjs@1.6.4/LICENSE)
+
+## immediate 3.0.6
+
+Scope: runtime. License: MIT.
+
+Source: git://github.com/calvinmetcalf/immediate.git
+
+- [LICENSE.txt](licenses/immediate@3.0.6/LICENSE.txt)
+
+## inherits 2.0.4
+
+Scope: runtime. License: ISC.
+
+Source: git://github.com/isaacs/inherits
+
+- [LICENSE](licenses/inherits@2.0.4/LICENSE)
+
+## is-unsafe 2.0.3
+
+Scope: runtime. License: MIT.
+
+Source: https://github.com/NaturalIntelligence/is-unsafe
+
+- [LICENSE](licenses/is-unsafe@2.0.3/LICENSE)
+
 ## json-with-bigint 3.5.12
 
 Scope: runtime. License: MIT.
@@ -98,6 +898,230 @@ Scope: runtime. License: MIT.
 Source: https://github.com/Ivan-Korolenko/json-with-bigint
 
 - [LICENSE](licenses/json-with-bigint@3.5.12/LICENSE)
+
+## jszip 3.10.2
+
+Scope: runtime. License: (MIT OR GPL-3.0-or-later).
+
+Source: https://github.com/Stuk/jszip.git
+
+- [LICENSE.markdown](licenses/jszip@3.10.2/LICENSE.markdown)
+
+## katex 0.18.10
+
+Scope: runtime. License: MIT.
+
+Source: https://github.com/KaTeX/KaTeX.git
+
+- [LICENSE](licenses/katex@0.18.10/LICENSE)
+
+## commander 15.1.0
+
+Scope: runtime. License: MIT.
+
+Source: git+https://github.com/tj/commander.js.git
+
+- [LICENSE](licenses/commander@15.1.0/LICENSE)
+
+## lie 3.3.0
+
+Scope: runtime. License: MIT.
+
+Source: https://github.com/calvinmetcalf/lie.git
+
+- [license.md](licenses/lie@3.3.0/license.md)
+
+## linkifyjs 4.4.0
+
+Scope: runtime. License: MIT.
+
+Source: git+https://github.com/nfrasser/linkifyjs.git
+
+- [LICENSE](licenses/linkifyjs@4.4.0/LICENSE)
+
+## lop 0.4.2
+
+Scope: runtime. License: BSD-2-Clause.
+
+Source: https://github.com/mwilliamson/lop.git
+
+- [LICENSE](licenses/lop@0.4.2/LICENSE)
+
+## mammoth 1.13.0
+
+Scope: runtime. License: BSD-2-Clause.
+
+Source: https://github.com/mwilliamson/mammoth.js.git
+
+- [LICENSE](licenses/mammoth@1.13.0/LICENSE)
+
+## marked 17.0.6
+
+Scope: runtime. License: MIT.
+
+Source: git://github.com/markedjs/marked.git
+
+- [LICENSE.md](licenses/marked@17.0.6/LICENSE.md)
+
+## ooxml.js 12.2.43
+
+Scope: runtime. License: MIT.
+
+Source: git+https://github.com/ExaDev/documents.js.git
+
+- [LICENSE](licenses/ooxml.js@12.2.43/LICENSE)
+
+## option 0.2.4
+
+Scope: runtime. License: BSD-2-Clause.
+
+Source: https://github.com/mwilliamson/node-options.git
+
+- [LICENSE](licenses/option@0.2.4/LICENSE)
+
+## orderedmap 2.1.1
+
+Scope: runtime. License: MIT.
+
+Source: git+https://github.com/marijnh/orderedmap.git
+
+- [LICENSE](licenses/orderedmap@2.1.1/LICENSE)
+
+## pako 1.0.11
+
+Scope: runtime. License: (MIT AND Zlib).
+
+Source: nodeca/pako
+
+- [LICENSE](licenses/pako@1.0.11/LICENSE)
+
+## path-expression-matcher 1.6.2
+
+Scope: runtime. License: MIT.
+
+Source: https://github.com/NaturalIntelligence/path-expression-matcher
+
+- [LICENSE](licenses/path-expression-matcher@1.6.2/LICENSE)
+
+## pdfjs-dist 6.5.438
+
+Scope: runtime. License: Apache-2.0.
+
+Source: git+https://github.com/mozilla/pdf.js.git
+
+- [LICENSE](licenses/pdfjs-dist@6.5.438/LICENSE)
+
+## process-nextick-args 2.0.1
+
+Scope: runtime. License: MIT.
+
+Source: https://github.com/calvinmetcalf/process-nextick-args.git
+
+- [license.md](licenses/process-nextick-args@2.0.1/license.md)
+
+## prosemirror-changeset 2.4.6
+
+Scope: runtime. License: MIT.
+
+Source: git+https://code.haverbeke.berlin/prosemirror/prosemirror-changeset.git
+
+- [LICENSE](licenses/prosemirror-changeset@2.4.6/LICENSE)
+
+## prosemirror-commands 1.7.2
+
+Scope: runtime. License: MIT.
+
+Source: git+https://code.haverbeke.berlin/prosemirror/prosemirror-commands.git
+
+- [LICENSE](licenses/prosemirror-commands@1.7.2/LICENSE)
+
+## prosemirror-dropcursor 1.8.4
+
+Scope: runtime. License: MIT.
+
+Source: git+https://code.haverbeke.berlin/prosemirror/prosemirror-dropcursor.git
+
+- [LICENSE](licenses/prosemirror-dropcursor@1.8.4/LICENSE)
+
+## prosemirror-gapcursor 1.4.1
+
+Scope: runtime. License: MIT.
+
+Source: git://github.com/prosemirror/prosemirror-gapcursor.git
+
+- [LICENSE](licenses/prosemirror-gapcursor@1.4.1/LICENSE)
+
+## prosemirror-history 1.5.3
+
+Scope: runtime. License: MIT.
+
+Source: git+https://code.haverbeke.berlin/prosemirror/prosemirror-history.git
+
+- [LICENSE](licenses/prosemirror-history@1.5.3/LICENSE)
+
+## prosemirror-inputrules 1.7.0
+
+Scope: runtime. License: MIT.
+
+Source: git+https://code.haverbeke.berlin/prosemirror/prosemirror-inputrules.git
+
+- [LICENSE](licenses/prosemirror-inputrules@1.7.0/LICENSE)
+
+## prosemirror-keymap 1.2.3
+
+Scope: runtime. License: MIT.
+
+Source: git://github.com/prosemirror/prosemirror-keymap.git
+
+- [LICENSE](licenses/prosemirror-keymap@1.2.3/LICENSE)
+
+## prosemirror-model 1.25.13
+
+Scope: runtime. License: MIT.
+
+Source: git+https://code.haverbeke.berlin/prosemirror/prosemirror-model.git
+
+- [LICENSE](licenses/prosemirror-model@1.25.13/LICENSE)
+
+## prosemirror-schema-list 1.6.1
+
+Scope: runtime. License: MIT.
+
+Source: git+https://code.haverbeke.berlin/prosemirror/prosemirror-schema-list.git
+
+- [LICENSE](licenses/prosemirror-schema-list@1.6.1/LICENSE)
+
+## prosemirror-state 1.4.4
+
+Scope: runtime. License: MIT.
+
+Source: git://github.com/prosemirror/prosemirror-state.git
+
+- [LICENSE](licenses/prosemirror-state@1.4.4/LICENSE)
+
+## prosemirror-tables 1.8.5
+
+Scope: runtime. License: MIT.
+
+Source: https://github.com/ProseMirror/prosemirror-tables.git
+
+- [LICENSE](licenses/prosemirror-tables@1.8.5/LICENSE)
+
+## prosemirror-transform 1.12.8
+
+Scope: runtime. License: MIT.
+
+Source: git+https://code.haverbeke.berlin/prosemirror/prosemirror-transform.git
+
+- [LICENSE](licenses/prosemirror-transform@1.12.8/LICENSE)
+
+## prosemirror-view 1.44.1
+
+Scope: runtime. License: MIT.
+
+Source: git+https://code.haverbeke.berlin/prosemirror/prosemirror-view.git
+
+- [LICENSE](licenses/prosemirror-view@1.44.1/LICENSE)
 
 ## react 19.3.0
 
@@ -115,6 +1139,71 @@ Source: https://github.com/react/react.git
 
 - [LICENSE](licenses/react-dom@19.3.0/LICENSE)
 
+## react-remove-scroll 2.7.2
+
+Scope: runtime. License: MIT.
+
+Source: https://github.com/theKashey/react-remove-scroll
+
+- [LICENSE](licenses/react-remove-scroll@2.7.2/LICENSE)
+
+## react-remove-scroll-bar 2.3.8
+
+Scope: runtime. License: MIT.
+
+Source: https://github.com/theKashey/react-remove-scroll-bar
+
+- [README.md](licenses/react-remove-scroll-bar@2.3.8/README.md)
+- [NOTICE](licenses/react-remove-scroll-bar@2.3.8/NOTICE)
+
+## react-style-singleton 2.2.3
+
+Scope: runtime. License: MIT.
+
+Source: https://github.com/theKashey/react-style-singleton
+
+- [LICENSE](licenses/react-style-singleton@2.2.3/LICENSE)
+
+## readable-stream 2.3.8
+
+Scope: runtime. License: MIT.
+
+Source: git://github.com/nodejs/readable-stream
+
+- [LICENSE](licenses/readable-stream@2.3.8/LICENSE)
+
+## isarray 1.0.0
+
+Scope: runtime. License: MIT.
+
+Source: git://github.com/juliangruber/isarray.git
+
+- [README.md](licenses/isarray@1.0.0/README.md)
+
+## require-from-string 2.0.2
+
+Scope: runtime. License: MIT.
+
+Source: floatdrop/require-from-string
+
+- [license](licenses/require-from-string@2.0.2/license)
+
+## rope-sequence 1.3.4
+
+Scope: runtime. License: MIT.
+
+Source: git+https://github.com/marijnh/rope-sequence.git
+
+- [LICENSE](licenses/rope-sequence@1.3.4/LICENSE)
+
+## safe-buffer 5.1.2
+
+Scope: runtime. License: MIT.
+
+Source: git://github.com/feross/safe-buffer.git
+
+- [LICENSE](licenses/safe-buffer@5.1.2/LICENSE)
+
 ## scheduler 0.28.0
 
 Scope: runtime. License: MIT.
@@ -123,6 +1212,54 @@ Source: https://github.com/react/react.git
 
 - [LICENSE](licenses/scheduler@0.28.0/LICENSE)
 
+## setimmediate 1.0.5
+
+Scope: runtime. License: MIT.
+
+Source: YuzuJS/setImmediate
+
+- [LICENSE.txt](licenses/setimmediate@1.0.5/LICENSE.txt)
+
+## sprintf-js 1.0.3
+
+Scope: runtime. License: BSD-3-Clause.
+
+Source: https://github.com/alexei/sprintf.js.git
+
+- [LICENSE](licenses/sprintf-js@1.0.3/LICENSE)
+
+## string_decoder 1.1.1
+
+Scope: runtime. License: MIT.
+
+Source: git://github.com/nodejs/string_decoder.git
+
+- [LICENSE](licenses/string_decoder@1.1.1/LICENSE)
+
+## strnum 2.5.1
+
+Scope: runtime. License: MIT.
+
+Source: https://github.com/NaturalIntelligence/strnum
+
+- [LICENSE](licenses/strnum@2.5.1/LICENSE)
+
+## tslib 2.9.1
+
+Scope: runtime. License: 0BSD.
+
+Source: https://github.com/Microsoft/tslib.git
+
+- [LICENSE.txt](licenses/tslib@2.9.1/LICENSE.txt)
+
+## underscore 1.13.8
+
+Scope: runtime. License: MIT.
+
+Source: git://github.com/jashkenas/underscore.git
+
+- [LICENSE](licenses/underscore@1.13.8/LICENSE)
+
 ## universal-user-agent 7.0.3
 
 Scope: runtime. License: ISC.
@@ -130,6 +1267,46 @@ Scope: runtime. License: ISC.
 Source: github:gr2m/universal-user-agent
 
 - [LICENSE.md](licenses/universal-user-agent@7.0.3/LICENSE.md)
+
+## use-callback-ref 1.3.3
+
+Scope: runtime. License: MIT.
+
+Source: https://github.com/theKashey/use-callback-ref/
+
+- [LICENSE](licenses/use-callback-ref@1.3.3/LICENSE)
+
+## use-sidecar 1.1.3
+
+Scope: runtime. License: MIT.
+
+Source: https://github.com/theKashey/use-sidecar
+
+- [LICENSE](licenses/use-sidecar@1.1.3/LICENSE)
+
+## utif2 4.1.0
+
+Scope: runtime. License: MIT.
+
+Source: github:photopea/UTIF.js
+
+- [LICENSE](licenses/utif2@4.1.0/LICENSE)
+
+## util-deprecate 1.0.2
+
+Scope: runtime. License: MIT.
+
+Source: git://github.com/TooTallNate/util-deprecate.git
+
+- [LICENSE](licenses/util-deprecate@1.0.2/LICENSE)
+
+## w3c-keyname 2.2.8
+
+Scope: runtime. License: MIT.
+
+Source: git+https://github.com/marijnh/w3c-keyname.git
+
+- [LICENSE](licenses/w3c-keyname@2.2.8/LICENSE)
 
 ## wheel-gestures 2.3.0
 
@@ -258,6 +1435,30 @@ Scope: installed Workbox component; selected modules are bundled in the browser.
 Source: git+https://github.com/googlechrome/workbox.git
 
 - [LICENSE](licenses/workbox-window@7.4.1/LICENSE)
+
+## xml-naming 0.3.1
+
+Scope: runtime. License: MIT.
+
+Source: https://github.com/NaturalIntelligence/xml-naming
+
+- [LICENSE](licenses/xml-naming@0.3.1/LICENSE)
+
+## xmlbuilder 10.1.1
+
+Scope: runtime. License: MIT.
+
+Source: git://github.com/oozcitak/xmlbuilder-js.git
+
+- [LICENSE](licenses/xmlbuilder@10.1.1/LICENSE)
+
+## yaml 2.9.1
+
+Scope: runtime. License: ISC.
+
+Source: github:eemeli/yaml
+
+- [LICENSE](licenses/yaml@2.9.1/LICENSE)
 
 ## zod 4.6.6
 

@@ -25,6 +25,9 @@ export function ProfileBackup({ locale, activeProfile, selectedProfile, onProfil
   const [feedback, setFeedback] = useState<BackupFeedback>();
   const message = feedback?.profileId === activeProfile ? feedback.key : undefined;
   const [confirming, setConfirming] = useState<Profile>();
+  const [confirmDocuments, setConfirmDocuments] = useState(0);
+  // A backup taken in this session is the escape hatch the deletion warning refers to.
+  const backedUp = useRef(false);
   const [deleteError, setDeleteError] = useState<'' | 'deleteBusy' | 'failed'>('');
   const [exporting, setExporting] = useState<string>();
   const [exportName, setExportName] = useState('');
@@ -41,6 +44,8 @@ export function ProfileBackup({ locale, activeProfile, selectedProfile, onProfil
     exportDialog.current?.close(); setExporting(undefined);
     setInspection(undefined); setFileName(''); setBusy(false);
     setFeedback(previous => previous?.profileId === activeProfile ? previous : undefined);
+    // A backup from another profile does not cover this one.
+    backedUp.current = false;
     return () => { observer.unsubscribe(); revision.current++; };
   }, [activeProfile]);
   useEffect(() => { if (confirming) { showModal(dialog.current); cancel.current?.focus(); } }, [confirming]);
@@ -58,6 +63,16 @@ export function ProfileBackup({ locale, activeProfile, selectedProfile, onProfil
     setExporting(timestamp); setExportName(''); setExportError(''); setFeedback(undefined);
   }
   function closeDelete() { if (busy) return; closeModal(dialog.current, () => { setConfirming(undefined); setDeleteError(''); removeButton.current?.focus(); }); }
+  // Count live documents first so the confirmation can state exactly what the deletion destroys.
+  async function askDelete() {
+    const target = items?.find(profile => profile.id === activeProfile);
+    if (!target) return;
+    setDeleteError(''); setConfirming(target); setConfirmDocuments(0);
+    try {
+      const rows = await db.table('writingDocuments').where('profileId').equals(target.id).toArray() as { deleted: boolean }[];
+      setConfirmDocuments(rows.filter(row => !row.deleted).length);
+    } catch { setConfirmDocuments(0); }
+  }
   async function remove() {
     if (!confirming || busy) return;
     const current = revision.current;
@@ -87,6 +102,7 @@ export function ProfileBackup({ locale, activeProfile, selectedProfile, onProfil
       const { exportBackup } = await import('../data/backup');
       const bytes = await exportBackup(activeProfile, filename);
       if (current !== revision.current) return;
+      backedUp.current = true;
       downloadBlob(`${filename}.zip`, new Blob([new Uint8Array(bytes)], { type: 'application/zip' }));
       closeModal(exportDialog.current, () => {
         setExporting(undefined);
@@ -145,11 +161,11 @@ export function ProfileBackup({ locale, activeProfile, selectedProfile, onProfil
     </div>
     <div className="backup-actions offline-actions"><button ref={downloadButton} className="primary backup-download" type="button" disabled={busy} onClick={startExport}>{wrapWords(busy ? t.busy : t.export)}</button>
     <label className="backup-file-label"><input ref={fileInput} className="sr-only" type="file" accept=".zip,application/zip" aria-label={t.choose} disabled={busy} onChange={event => { void choose(event.target.files?.[0]); event.target.value = ''; }}/><span className="button backup-file-button">{wrapWords(t.choose)}</span></label>
-    <button ref={removeButton} className="button offline-remove" type="button" disabled={busy || !items?.some(profile => profile.id === activeProfile)} onClick={() => { setDeleteError(''); setConfirming(items?.find(profile => profile.id === activeProfile)); }}>{wrapWords(t.delete)}</button></div>
+    <button ref={removeButton} className="button offline-remove" type="button" disabled={busy || !items?.some(profile => profile.id === activeProfile)} onClick={() => void askDelete()}>{wrapWords(t.delete)}</button></div>
     {fileName && <p className="backup-file-name"><bdi>{fileName}</bdi></p>}
     {exporting && createPortal(<dialog ref={exportDialog} className="offline-remove-dialog backup-export-dialog" aria-labelledby="backup-export-title" onCancel={event => { event.preventDefault(); closeExport(); }} onClick={event => { if (isBackdropClick(event)) closeExport(); }}><form autoComplete="off" onSubmit={event => { event.preventDefault(); void download(); }}><h2 id="backup-export-title">{t.exportTitle}</h2><label className="backup-export-label" htmlFor="backup-export-name">{t.fileName}</label><div className="backup-export-field"><SingleLineField ref={exportNameField} id="backup-export-name" dir="auto" maxLength={80} disabled={busy} value={exportName} placeholder={exporting} data-default={!exportName.trim()} aria-describedby={exportError === 'invalidName' ? 'backup-export-extension backup-export-error' : 'backup-export-extension'} aria-invalid={exportError === 'invalidName'} onChange={event => { setExportName(event.target.value); setExportError(''); }}/><span id="backup-export-extension" className="muted" dir="ltr">.zip</span></div>{exportError && <p id="backup-export-error" className="error" role="alert">{t[exportError]}</p>}<div className="offline-remove-dialog-actions"><button className="button" ref={exportCancel} type="button" disabled={busy} onClick={closeExport}>{t.cancel}</button><button className="primary" type="submit" disabled={busy}>{busy ? t.busy : t.save}</button></div></form></dialog>, document.body)}
-    {confirming && createPortal(<dialog role="alertdialog" ref={dialog} className="offline-remove-dialog profile-delete-dialog" aria-labelledby="profile-delete-title" aria-describedby="profile-delete-name profile-delete-detail" onCancel={event => { event.preventDefault(); closeDelete(); }} onClick={event => { if (isBackdropClick(event)) closeDelete(); }}><h2 id="profile-delete-title">{t.deleteTitle}</h2><p id="profile-delete-name" className="backup-file-name"><bdi>{name(confirming.name, confirming.nameIsCustom)}</bdi></p><p id="profile-delete-detail" className="muted">{t.deleteDetail}</p>{deleteError && <p className="error" role="alert">{t[deleteError]}</p>}<div className="offline-remove-dialog-actions"><button className="button" ref={cancel} type="button" disabled={busy} onClick={closeDelete}>{t.cancel}</button><button className="button offline-remove-confirm" type="button" disabled={busy} onClick={() => void remove()}>{wrapWords(t.delete)}</button></div></dialog>, document.body)}
-    {inspection && <div className="backup-preview"><strong>{t.preview}：<bdi>{name(inspection.summary.profileName, inspection.summary.nameIsCustom)}</bdi></strong><p>{t.sessions} {inspection.summary.sessions} · {t.attempts} {inspection.summary.attempts} · {t.exposures} {inspection.summary.exposures} · {t.memories} {inspection.summary.memories} · {t.feedback} {inspection.summary.feedbackNotes} · {t.size} {(inspection.summary.bytes / 1024).toFixed(1)} KB</p><p className="muted">{t.note}</p><div className="offline-actions"><button className="button" type="button" disabled={busy} onClick={cancelImport}>{t.cancel}</button><button className="primary" type="button" disabled={busy} onClick={() => void restore()}>{t.import}</button></div></div>}
+    {confirming && createPortal(<dialog role="alertdialog" ref={dialog} className="offline-remove-dialog profile-delete-dialog" aria-labelledby="profile-delete-title" aria-describedby="profile-delete-name profile-delete-detail profile-delete-documents" onCancel={event => { event.preventDefault(); closeDelete(); }} onClick={event => { if (isBackdropClick(event)) closeDelete(); }}><h2 id="profile-delete-title">{t.deleteTitle}</h2><p id="profile-delete-name" className="backup-file-name"><bdi>{name(confirming.name, confirming.nameIsCustom)}</bdi></p><p id="profile-delete-detail" className="muted">{t.deleteDetail}</p>{confirmDocuments > 0 && <p id="profile-delete-documents" className="error">{t.deleteDocuments.replace('{count}', String(confirmDocuments))}{backedUp.current ? '' : ' ' + t.deleteNoBackup}</p>}{deleteError && <p className="error" role="alert">{t[deleteError]}</p>}<div className="offline-remove-dialog-actions"><button className="button" ref={cancel} type="button" disabled={busy} onClick={closeDelete}>{t.cancel}</button><button className="button offline-remove-confirm" type="button" disabled={busy} onClick={() => void remove()}>{wrapWords(t.delete)}</button></div></dialog>, document.body)}
+    {inspection && <div className="backup-preview"><strong>{t.preview}：<bdi>{name(inspection.summary.profileName, inspection.summary.nameIsCustom)}</bdi></strong><p>{t.sessions} {inspection.summary.sessions} · {t.attempts} {inspection.summary.attempts} · {t.exposures} {inspection.summary.exposures} · {t.memories} {inspection.summary.memories} · {t.feedback} {inspection.summary.feedbackNotes} · {t.documents} {inspection.summary.documents} · {t.versions} {inspection.summary.versions} · {t.size} {(inspection.summary.bytes / 1024).toFixed(1)} KB</p><p className="muted">{t.note}</p><div className="offline-actions"><button className="button" type="button" disabled={busy} onClick={cancelImport}>{t.cancel}</button><button className="primary" type="button" disabled={busy} onClick={() => void restore()}>{t.import}</button></div></div>}
     {message && <p role="status" className={message === 'done' || message === 'deleted' ? 'muted' : 'error'}>{t[message]}</p>}
   </section>;
 }

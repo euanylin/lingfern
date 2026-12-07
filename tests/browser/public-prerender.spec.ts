@@ -361,6 +361,11 @@ for (const locale of ['en', 'zh-Hans'] as const) test(`canonical public document
       if (path === '/library/grammar') expect(await page.locator('.grammar-results>details').count()).toBe(JSON.parse(readFileSync('public/grammar/entries.json', 'utf8')).entries.length);
       if (path === '/library/ipa') expect(await page.locator('.ipa-entry').count()).toBeGreaterThan(30);
       if (path === '/settings/about') await expect(page.locator('.about-projects')).toContainText('React');
+      if (path === '/writing') {
+        await expect(page.locator('.writing-intro h1')).toHaveText(languagePacks[locale].writing.title);
+        await expect(page.locator('.writing-intro p')).toContainText('Markdown');
+        await expect(page.locator('.writing-page, [contenteditable]')).toHaveCount(0);
+      }
       if (path === '/introduction') await expect(page.locator('.welcome-caption')).toContainText(languagePacks[locale].app.today);
     }
     const internal = await context.request.get(origin + prerenderPath('/library/ipa'));
@@ -381,6 +386,24 @@ test('hydrated public views keep their existing appearance', async ({ browser })
         if (path === '/introduction') geometry.push(await page.locator('.welcome-stage,.welcome-caption').evaluateAll(elements => elements.map(element => element.getBoundingClientRect().toJSON())));
       }
       if (path === '/introduction') expect(geometry[0]).toEqual(geometry[1]);
+      else if (path === '/library/trees' && !samples[0].equals(samples[1])) {
+        // Chromium can round a single antialiased SVG pixel by one shade after hydration.
+        const difference = await page.evaluate(async images => {
+          const [a, b] = await Promise.all(images.map(async encoded => {
+            const image = await createImageBitmap(new Blob([Uint8Array.from(atob(encoded), c => c.charCodeAt(0))]));
+            const ctx = new OffscreenCanvas(image.width, image.height).getContext('2d')!;
+            ctx.drawImage(image, 0, 0);
+            return ctx.getImageData(0, 0, image.width, image.height);
+          }));
+          if (a.width !== b.width || a.height !== b.height) return Infinity;
+          let sum = 0;
+          for (let i = 0; i < a.data.length; i += 4) {
+            sum += Math.max(...[0, 1, 2, 3].map(c => Math.abs(a.data[i + c] - b.data[i + c])));
+          }
+          return sum;
+        }, samples.map(buffer => buffer.toString('base64')));
+        expect(difference).toBeLessThanOrEqual(1);
+      }
       else expect(samples[0].equals(samples[1]), path).toBe(true);
     } finally { await context.close(); }
   }
@@ -416,6 +439,21 @@ test('a saved profile and RTL preferences load before public actions write recor
         transaction.onerror = () => { db.close(); reject(transaction.error); };
       };
     }))).toEqual({ 'local-guest': 0, 'seo-synthetic': 1 });
+    await page.goto(origin + '/writing');
+    await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+    await page.locator('.writing-empty-create').click();
+    const editor = page.locator('.writing-editor .tiptap');
+    await editor.fill('Synthetic private body');
+    await page.locator('.writing-filename').fill('Synthetic private title');
+    await page.locator('.writing-filename').press('Enter');
+    await expect(page.locator('.writing-footer [data-saved]')).toBeVisible();
+    const response = await page.reload();
+    expect(await response!.text()).not.toContain('Synthetic private');
+    await expect(editor).toHaveText('Synthetic private body');
+    await expect(page.locator('.writing-filename')).toHaveValue('Synthetic private title');
+    expect(await page.locator('head').innerHTML()).not.toContain('Synthetic private');
+    await expect(page.locator('head link[rel=canonical]')).toHaveAttribute('href', 'https://lingfern.com/writing');
+    expect(await page.pageErrors()).toEqual([]);
   } finally { await context.close(); }
 });
 
@@ -453,6 +491,9 @@ for (const path of paths) test(`public markup hydrates without replacement or er
       await source.fill('the cat sat');
       await source.press('Enter');
       await expect(page.getByRole('treeitem', { name: 'NN', exact: true })).toHaveCount(1);
+    } else if (path === '/writing') {
+      await page.locator('.writing-empty-create').click();
+      await expect(page.locator('.writing-page[data-nosnippet] .tiptap')).toBeEditable();
     } else if (path === '/introduction') {
       await page.locator('.welcome-start').click();
       await expect(page).toHaveURL(/\/start$/);

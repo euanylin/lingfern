@@ -1,0 +1,114 @@
+import { zipSync } from 'fflate';
+import { writingDocxLimit } from '../../shared/writing';
+import { unpackZip } from '../../data/zip';
+
+const office = 'urn:oasis:names:tc:opendocument:xmlns:';
+const textNs = office + 'text:1.0';
+const drawNs = office + 'drawing:1.0';
+const tableNs = office + 'table:1.0';
+const xlink = 'http://www.w3.org/1999/xlink';
+const htmlText = (value: string) => value.replace(/[&<>"]/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[char]!);
+
+function picture(data: Uint8Array, type: string) {
+  if (data.length > 768_000) throw new Error('WRITING_IMAGE');
+  let binary = '';
+  for (let offset = 0; offset < data.length; offset += 8192) binary += String.fromCharCode(...data.subarray(offset, offset + 8192));
+  return 'data:' + type + ';base64,' + btoa(binary);
+}
+
+function odtHtml(files: Record<string, Uint8Array>) {
+  if (!files['content.xml']) throw new Error('WRITING_FORMAT');
+  const xml = new TextDecoder('utf-8', { fatal: true }).decode(files['content.xml']);
+  if (/<!DOCTYPE/i.test(xml)) throw new Error('WRITING_FORMAT');
+  const parsed = new DOMParser().parseFromString(xml, 'application/xml');
+  const body = parsed.getElementsByTagNameNS(office + 'office:1.0', 'text')[0];
+  if (!body) throw new Error('WRITING_FORMAT');
+  const styleNs = office + 'style:1.0';
+  const foNs = office + 'xsl-fo-compatible:1.0';
+  const styles = new Map([...parsed.getElementsByTagNameNS(styleNs, 'style')].map(style => [
+    style.getAttributeNS(styleNs, 'name'), style.getElementsByTagNameNS(styleNs, 'text-properties')[0],
+  ]));
+  const ordered = new Set([...parsed.getElementsByTagNameNS(textNs, 'list-style')].filter(style =>
+    style.getElementsByTagNameNS(textNs, 'list-level-style-number').length).map(style => style.getAttributeNS(styleNs, 'name')));
+
+  function convert(node: Node): string {
+    if (node.nodeType === Node.TEXT_NODE) return htmlText(node.textContent ?? '');
+    if (!(node instanceof Element)) return '';
+    const { namespaceURI, localName } = node;
+    if (namespaceURI === drawNs && localName === 'image') {
+      const href = node.getAttributeNS(xlink, 'href')?.replace(/^\.\//, '') ?? '';
+      const asset = files[href];
+      const extension = href.split('.').at(-1)?.toLowerCase();
+      const type = { png: 'image/png', gif: 'image/gif', webp: 'image/webp', jpg: 'image/jpeg', jpeg: 'image/jpeg' }[extension ?? ''];
+      if (!asset || !type) return '';
+      const alt = node.parentElement?.getElementsByTagNameNS(office + 'svg-compatible:1.0', 'desc')[0]?.textContent ?? '';
+      return '<img src="' + picture(asset, type) + '" alt="' + htmlText(alt) + '">';
+    }
+    const child = [...node.childNodes].map(convert).join('');
+    const wrap = (tag: string) => '<' + tag + '>' + child + '</' + tag + '>';
+    if (namespaceURI === textNs) {
+      if (localName === 'h') return wrap('h' + Math.min(6, Math.max(1, Number(node.getAttributeNS(textNs, 'outline-level')) || 1)));
+      if (localName === 'p') return wrap('p');
+      if (localName === 'list') return wrap(ordered.has(node.getAttributeNS(textNs, 'style-name')) ? 'ol' : 'ul');
+      if (localName === 'list-item') return wrap('li');
+      if (localName === 'line-break') return '<br>';
+      if (localName === 's') return ' '.repeat(Math.min(100, Math.max(1, Number(node.getAttributeNS(textNs, 'c')) || 1)));
+      if (localName === 'tab') return '  ';
+      if (localName === 'a') return '<a href="' + htmlText(node.getAttributeNS(xlink, 'href') ?? '') + '">' + child + '</a>';
+      if (localName === 'span') {
+        const style = styles.get(node.getAttributeNS(textNs, 'style-name'));
+        const bold = style?.getAttributeNS(foNs, 'font-weight') === 'bold';
+        const italic = style?.getAttributeNS(foNs, 'font-style') === 'italic';
+        const underline = style?.getAttributeNS(styleNs, 'text-underline-style');
+        const strike = style?.getAttributeNS(styleNs, 'text-line-through-style');
+        let text = child;
+        if (bold) text = '<strong>' + text + '</strong>';
+        if (italic) text = '<em>' + text + '</em>';
+        if (underline && underline !== 'none') text = '<u>' + text + '</u>';
+        if (strike && strike !== 'none') text = '<s>' + text + '</s>';
+        return text;
+      }
+    }
+    if (namespaceURI === tableNs) {
+      if (localName === 'table') return wrap('table');
+      if (localName === 'table-row') return wrap('tr');
+      if (localName === 'table-cell') return wrap(node.parentElement?.parentElement?.localName === 'table-header-rows' ? 'th' : 'td');
+    }
+    return child;
+  }
+  return convert(body);
+}
+
+export function officePackage(bytes: Uint8Array<ArrayBuffer>) {
+  return unpackZip(bytes, {
+    maxCompressed: writingDocxLimit, maxExpanded: 32_000_000, maxFiles: 350,
+    allowDirectories: true, officeNames: true, allowName: name => name.length <= 240, error: 'WRITING',
+  });
+}
+
+export function assertWordPackage(files: Record<string, Uint8Array>) {
+  if (!files['word/document.xml'] || !files['[Content_Types].xml'] || !files['_rels/.rels']) throw new Error('WRITING_FORMAT');
+}
+
+export async function importOffice(bytes: Uint8Array<ArrayBuffer>, kind: 'docx' | 'odt') {
+  const files = officePackage(bytes);
+  if (kind === 'odt') return odtHtml(files);
+  return wordHtml(files);
+}
+
+export async function wordHtml(files: Record<string, Uint8Array>, styleMap?: string[]) {
+  assertWordPackage(files);
+  const { convertToHtml, images } = await import('mammoth');
+  // Convert validated members without resolving external links.
+  const result = await convertToHtml({ arrayBuffer: new Uint8Array(zipSync(files, { level: 0 })).buffer }, {
+    externalFileAccess: false, styleMap,
+    convertImage: images.imgElement(async image => {
+      if (!/^image\/(png|jpeg|gif|webp)$/.test(image.contentType)) return { src: '' };
+      const base64 = await image.readAsBase64String();
+      if (base64.length > 1_024_000) throw new Error('WRITING_IMAGE');
+      return { src: 'data:' + image.contentType + ';base64,' + base64 };
+    }),
+  });
+  if (result.messages.some(message => message.type === 'error')) throw new Error('WRITING_FORMAT');
+  return result.value;
+}

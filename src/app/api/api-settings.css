@@ -1,0 +1,150 @@
+.api-settings {
+  inline-size: 100%;
+  overflow-wrap: anywhere;
+}
+.api-heading {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.api-heading h1 { margin: 0; }
+.api-settings .writing-model-settings { gap: 16px; }
+.api-settings .settings-card.api-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  min-inline-size: 0;
+  margin: 0;
+}
+.api-settings h2 {
+  margin: 0;
+  font: 600 20px/1.4 var(--font-heading);
+}
+.api-settings h3 {
+  margin: 0;
+  font-family: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+.api-defaults .settings-group-list { padding: 0; }
+.api-settings .api-saved-models { display: grid; }
+.api-settings :is(.api-saved-models, .writing-credential-rename, .writing-model-manual, .writing-model-sync-body) { gap: 12px; }
+.api-settings .setting {
+  min-height: 52px;
+  margin: 0;
+  padding: 4px 0;
+  border-radius: 0;
+  background: transparent;
+  font-size: 15px;
+  font-weight: 400;
+  flex-wrap: nowrap;
+}
+.api-settings .setting > span:first-child { flex: 1; min-inline-size: 0; }
+.api-settings .setting-trigger {
+  max-inline-size: 75%;
+  padding-inline: 8px;
+  text-align: end;
+}
+.api-settings .setting-trigger > span:first-child { min-inline-size: 0; }
+.api-settings .setting-chevron { flex: none; }
+
+.api-settings :is(.writing-model-form, .writing-credential-rename, .writing-model-discover) {
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+.api-settings :is(.api-saved-models, .writing-model-discover) {
+  padding-block-start: 12px;
+  border-block-start: 1px solid var(--line);
+  border-radius: 0;
+}
+.api-settings label:has(> input:is([type=password], [inputmode=url], :not([type]))) {
+  display: grid;
+  align-items: center;
+  gap: 8px 16px;
+  min-inline-size: 0;
+  font-size: 15px;
+}
+.api-settings input:is([type=password], [inputmode=url], :not([type])) {
+  min-inline-size: 0;
+  min-block-size: 48px;
+  inline-size: 100%;
+  background: var(--button-surface);
+  border-color: transparent;
+}
+.api-settings :is(.writing-saved-models, .writing-credentials) { gap: 0; }
+.api-settings :is(.writing-saved-models, .writing-credentials) > li + li { border-block-start: 1px solid var(--line); }
+.api-settings :is(.writing-saved-model, .writing-credential-open) {
+  min-height: 52px;
+  padding-inline: 4px;
+  --button-feedback: var(--interactive-hover);
+}
+.api-settings :is(.writing-saved-model, .writing-credential-open):is([aria-current], [aria-pressed=true]) { --button-rest-ink: var(--secondary-ink); }
+.api-settings .writing-credential-open.button {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+.api-settings .writing-credential-open > small { grid-column: 1; }
+.api-settings .writing-credential-open .api-disclosure-chevron {
+  grid-column: 2;
+  grid-row: 1 / 3;
+  align-self: center;
+  margin-inline: 8px;
+}
+.api-disclosure-chevron {
+  flex: none;
+  inline-size: 8px;
+  block-size: 8px;
+  border: solid var(--muted);
+  border-width: 0 1.5px 1.5px 0;
+  transform: translateY(-2px) rotate(45deg);
+}
+.writing-credential-open[aria-expanded=true] .api-disclosure-chevron {
+  transform: translateY(2px) rotate(225deg);
+}
+.api-settings .writing-icon-button.button {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  inline-size: 44px;
+  min-block-size: 44px;
+  padding: 0;
+  --button-rest: transparent;
+  --button-rest-ink: var(--muted);
+  --button-feedback-ink: var(--ink);
+  --button-hover-transform: none;
+  --button-press-transform: none;
+}
+.api-settings .writing-actions { gap: 8px; }
+.api-settings :is(.writing-actions > .button, .primary, .writing-add-credential) {
+  min-block-size: 48px;
+  padding: 8px 14px;
+  border-radius: var(--corner-radius);
+  font-size: 15px;
+  text-align: center;
+  white-space: normal;
+}
+.api-settings :is(.primary, .writing-add-credential) { justify-self: start; }
+.api-settings .writing-add-credential {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.api-settings .writing-model-discover { scroll-margin-block-start: var(--page-top-space); }
+.api-settings p.error { margin: 0; }
+.api-settings :is(.writing-model-discover .writing-actions > p, .writing-model-sync .error) { margin: 0; font-size: 13px; color: var(--muted); }
+.api-settings .writing-model-catalog { border: 0; border-radius: 0; }
+.api-settings .writing-model-option { min-block-size: 52px; padding-inline: 4px; }
+.api-settings .writing-model-option[data-disabled]:has(> input:checked) { background: transparent; }
+.api-settings .writing-model-sync .writing-actions {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 160px), 1fr));
+}
+.api-settings .writing-model-sync .writing-file { justify-content: center; }
+.api-settings .writing-file:has(input:disabled) { opacity: .65; cursor: default; }
+
+@media (min-width: 560px) {
+  .api-settings label:has(> input:is([type=password], [inputmode=url], :not([type]))) {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  }
+}

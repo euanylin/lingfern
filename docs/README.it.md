@@ -40,7 +40,7 @@ Lingfern unisce la pratica di lettura e ascolto in inglese a strumenti di consul
 6. [Download offline e importazione di ZIP](#readme-offline)
 7. [Profili e backup](#readme-backup)
 8. [Sincronizzazione GitHub automatica](#readme-sync)
-9. [Passaggio a un’IA e MCP](#readme-ai)
+9. [Scrittura, IA e MCP](#readme-ai)
 10. [Lingua e aspetto](#readme-preferences)
 11. [Dati e privacy](#readme-privacy)
 12. [Esecuzione locale e contributi](#readme-development)
@@ -135,7 +135,7 @@ Cambia profilo in **Impostazioni → Backup**. Esporta un ZIP con `lingfern-YYYY
 
 Controlla il nome e il numero di record prima dell’importazione. Alla conferma, il profilo importato diventa attivo e resta distinto dagli altri. La rimozione di un profilo locale richiede conferma. Gli altri profili e le copie nel repository remoto si conservano. Se elimini l’ultimo profilo, viene creato un nuovo profilo locale.
 
-I backup contengono sessioni, risposte, bozze delle risposte, preferiti, cronologia, feedback e preferenze. **Non sono cifrati** e non includono pacchetti/audio installati: conservali privatamente e reinstalla le risorse a parte.
+Il file ZIP del profilo **non è cifrato**. Include sessioni, risposte e bozze, preferiti, cronologia delle ricerche, feedback, preferenze e documenti di scrittura, compresi il cestino e le versioni salvate. Conservalo al sicuro. Reinstalla a parte i pacchetti e gli audio. Le chiavi API si esportano in un file cifrato separato.
 
 <a id="readme-sync"></a>
 
@@ -143,7 +143,7 @@ I backup contengono sessioni, risposte, bozze delle risposte, preferiti, cronolo
 
 1. Collega GitHub nelle Impostazioni e scegli un profilo dell’account o copiaci quello locale.
 2. Crea un repository dati dedicato **privato** con un file README. Concedi l’accesso alla GitHub App, quindi seleziona e verifica il repository durante la configurazione.
-3. La sincronizzazione bidirezionale scambia riepiloghi di apprendimento, preferiti, cronologia, preferenze ed eliminazioni supportate. Le modifiche offline attendono la riconnessione.
+3. La sincronizzazione trasferisce riepiloghi di apprendimento, preferiti, cronologia, preferenze ed eliminazioni supportate. Quando è attiva carica anche le [versioni dei documenti](writing.md#github-sync) entro il limite di dimensione, comprese immagini incorporate e file Word. Le modifiche offline vengono inviate alla riconnessione.
 
 La scheda mostra sincronizzazione in corso, completata, in attesa offline o errore e l’ultimo successo. Usa **Sincronizza ora / Riprova**, sospendi l’automatismo o scollega il repository nella configurazione. I dati in conflitto sono esportabili quando viene proposta la funzione di recupero. Sessioni complete, risposte e audio installato non vengono trasferiti: usa un backup per tutti i record.
 
@@ -151,7 +151,9 @@ La scheda mostra sincronizzazione in corso, completata, in attesa offline o erro
 
 <a id="readme-ai"></a>
 
-## Passaggio a un’IA e MCP
+## Scrittura, IA e MCP
+
+Modifica, salva ed esporta documenti in locale in [Scrittura](https://lingfern.com/writing). L’assistente facoltativo offre competenze di scrittura in inglese e ricerca. Configura i modelli in **Impostazioni → API** per richiedere anche un riscontro sulle risposte aperte dopo gli esercizi di lettura e ascolto. [Guida alla scrittura e alle API in inglese](writing.md)
 
 - Per risposte salvate compatibili, scegli obiettivo, materiale/estratto, domanda, risposta e feedback. Visualizza l’anteprima, copia, esporta Markdown/JSON o usa la condivisione di sistema disponibile. Incolla/importa il feedback ricevuto, rivedilo e salvalo separatamente; risposte e punteggi originali restano invariati.
 - Collega un client **Streamable HTTP + OAuth** a `https://lingfern.com/mcp`, poi condividi esplicitamente un’istantanea con quella connessione. Scade dopo **24 ore** o prima se scade la connessione. Gestisci/revoca condivisioni e client nelle Impostazioni. I client autorizzati cercano/leggono le proprie istantanee e, con un permesso distinto, cercano riepiloghi di materiali pubblici. [Configurazione e strumenti (inglese)](mcp-clients.md).
@@ -162,7 +164,7 @@ La scheda mostra sincronizzazione in corso, completata, in attesa offline o erro
 
 Quattordici lingue; tema chiaro/scuro/sistema; navigazione testo, icone o mista separata per desktop/mobile; dizionario online predefinito; livelli iniziali e interessi modificabili; tastiera, tocco e preferenza per movimento ridotto.
 
-Cambia i colori in **Impostazioni** → **Tema colori**. Sono disponibili **33 palette**: **Predefinito** e 32 alternative, tra cui **Felce**, tutte con colori chiari e scuri. La modalità sistema/chiara/scura si salva separatamente. La scelta vale per sito, introduzione e pagine installate offline; logo e felce di Oggi conservano i colori originali.
+Cambia i colori in **Impostazioni** → **Tema colori**. Sono disponibili **33 palette**: **Predefinito** e 32 alternative, tra cui **Felce**, tutte con colori chiari e scuri. La modalità sistema/chiara/scura si salva separatamente. La scelta vale per sito, introduzione e pagine installate offline, inclusi il logo e la felce di Oggi.
 
 I materiali inglesi restano in inglese. Le istruzioni A1–A2 revisionate hanno supporto tradotto; B1–C2 e About restano in inglese.
 
@@ -174,7 +176,7 @@ I materiali inglesi restano in inglese. Le istruzioni A1–A2 revisionate hanno 
 
 I dati rimangono nello spazio del sito di questo browser. Esporta un backup prima di cancellarli o cambiare dispositivo. La sincronizzazione GitHub è facoltativa e non sostituisce un backup completo.
 
-Niente pubblicità né telemetria attiva per impostazione predefinita. L’IA riceve solo contesto selezionato/condiviso, non la cronologia privata. La revoca non cancella copie già ricevute da altri servizi. I risultati descrivono la prestazione nei compiti, non un livello QCER certificato né un voto d’esame.
+Niente pubblicità né telemetria attiva per impostazione predefinita. Quando usi l’IA, il fornitore riceve il contesto della richiesta. L’assistente di scrittura può includere fino a dieci messaggi precedenti della stessa conversazione. La revoca non cancella copie già ricevute da altri servizi. I risultati descrivono la prestazione nei compiti, non un livello QCER certificato né un voto d’esame.
 
 <a id="readme-development"></a>
 

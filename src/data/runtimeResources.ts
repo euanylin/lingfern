@@ -42,10 +42,10 @@ export async function loadCachedRuntimeResources() {
     if (cached && !loaded) applyCatalogue(cached);
   }).finally(() => { cachedLoad = undefined; });
 }
-export async function loadRuntimeResources(refresh: boolean | 'await-refresh' = false): Promise<ResourceCatalogue> {
+export async function loadRuntimeResources(refresh: boolean | 'await-refresh' | 'verify' = false): Promise<ResourceCatalogue> {
   if (loaded && !refresh) return runtimeResources;
   if (refresh === 'await-refresh' && loaded && !inflight) return runtimeResources;
-  const request = inflight ??= (async () => {
+  const network = inflight ??= (async () => {
     const deadline = AbortSignal.timeout(10_000);
     try {
       const response = await fetch(cataloguePath, { cache: 'no-cache', credentials: 'omit', redirect: 'error', signal: deadline });
@@ -67,8 +67,6 @@ export async function loadRuntimeResources(refresh: boolean | 'await-refresh' = 
       if (changed) notifyResourceChange();
       return runtimeResources;
     } catch (error) {
-      await loadCachedRuntimeResources().catch(() => {});
-      if (loaded) return runtimeResources;
       // Installed-corpus readers treat fetch transport failures as recoverable.
       if (deadline.aborted && error instanceof DOMException && (error.name === 'TimeoutError' || error.name === 'AbortError')) {
         throw new TypeError('RESOURCE_CATALOGUE_TIMEOUT', { cause: error });
@@ -76,6 +74,15 @@ export async function loadRuntimeResources(refresh: boolean | 'await-refresh' = 
       throw error;
     }
   })().finally(() => { inflight = undefined; });
+  const request = network.catch(async error => {
+    // Resource actions need a validated catalogue on disk when online revalidation fails.
+    if (refresh === 'verify' && loaded && (typeof navigator === 'undefined' || navigator.onLine)) {
+      if (!await readCachedCatalogue().catch(() => undefined)) throw error;
+    }
+    await loadCachedRuntimeResources().catch(() => {});
+    if (loaded) return runtimeResources;
+    throw error;
+  });
   if (refresh) return request;
   // Ordinary readers can use the installed catalogue while the network updates it.
   return Promise.race([request, loadCachedRuntimeResources().then(() => loaded ? runtimeResources : request, () => request)]);

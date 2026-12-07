@@ -43,8 +43,12 @@ test('compiled automatic sync migrates history, preserves offline reloads, resto
   await page.evaluate(() => navigator.serviceWorker.ready); await page.reload();
   await expect.poll(() => page.evaluate(() => Boolean(navigator.serviceWorker.controller))).toBe(true);
   await context.setOffline(true);
-  await page.goto('/library/grammar?q=since%20%2F%20for'); await expect(page.locator('#grammar-since-for')).toHaveAttribute('open', '');
-  await page.goto('/library/history'); await expect(page.locator('.history')).toHaveCount(4); await page.reload(); await expect(page.locator('.history')).toHaveCount(4);
+  await page.goto('/library/grammar?q=since%20%2F%20for');
+  await expect(page.locator('.grammar-page textarea')).toBeEnabled();
+  await expect(page.locator('#grammar-since-for')).toHaveAttribute('open', '');
+  await page.locator('nav a[href="/library"]:visible').first().click();
+  await page.locator('.library-history-entry a').click();
+  await expect(page.locator('.history')).toHaveCount(4); await page.reload(); await expect(page.locator('.history')).toHaveCount(4);
   const before = server.uploads.length;
   await page.clock.fastForward(150000); expect(server.uploads).toHaveLength(before);
   await context.setOffline(false); await page.clock.fastForward(16000); await settled(page);

@@ -85,7 +85,7 @@ export function OfflineInstall({ locale, online, onReady, profileId, initialInst
   }, [actionsVisible]);
   useEffect(() => {
     let live = true;
-    void loadRuntimeResources(!preview).then(() => Promise.all([installedOfflineGroups(), installedSourcePacks(profileId)])).then(([publicGroups, sourceGroups]) => { const found = new Set([...publicGroups, ...sourceGroups]); if (live) { setInstalled(found); setCatalogueState('ready'); onReadyRef.current(publicGroups); } }).catch(() => {
+    void loadRuntimeResources(preview ? false : 'verify').then(() => Promise.all([installedOfflineGroups(), installedSourcePacks(profileId)])).then(([publicGroups, sourceGroups]) => { const found = new Set([...publicGroups, ...sourceGroups]); if (live) { setInstalled(found); setCatalogueState('ready'); onReadyRef.current(publicGroups); } }).catch(() => {
       if (!live) return;
       if (section.current?.contains(document.activeElement) || removalDialog.current?.contains(document.activeElement)) restoreCatalogueFocus.current = true;
       setConfirmingRemoval(false);

@@ -17,7 +17,7 @@ test('Chrome saves and reopens account-bound page progress without duplicating e
     await sync.receiveSyncPage('browser-sync', { ...incoming, cursor: 'second', nextCursor: undefined, batches: [] }, db, { ...scope, expectedCursor: progress.nextCursor });
     return { version: db.verno, uploadKey: db.table('syncUploads').schema.primKey.keyPath, known: known.length, events: (await sync.readSyncEvents('browser-sync', db)).length, progress: await sync.readSyncDownload('browser-sync', scope, db), otherAccount: await sync.readSyncDownload('browser-sync', { ...scope, accountId: 2 }, db) };
   });
-  expect(result.version).toBe(10);
+  expect(result.version).toBe(13);
   expect(result.uploadKey).toEqual(['profileId', 'accountId', 'bindingVersion', 'deviceId', 'batchId']);
   expect(result.known).toBe(1);
   expect(result.events).toBe(1);

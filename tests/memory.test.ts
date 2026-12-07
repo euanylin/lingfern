@@ -37,9 +37,11 @@ it('restores long local IDs and applies remote bookmark removals to their origin
   expect((await projectMemories('p')).problems).toEqual([]);
   const zip = await exportBackup('p'), files = unzipSync(zip);
   const manifest = JSON.parse(new TextDecoder().decode(files['manifest.json']));
-  expect(manifest.version).toBe(10);
+  expect(manifest.version).toBe(11);
   const restored = await importBackup(await inspectBackup(zip));
   expect((await projectMemories(restored)).items.map(item => item.memoryId)).toEqual([id]);
+  // A genuine legacy archive predates the writing files, so the downgrade drops them everywhere.
+  for (const name of ['writingDocuments.json', 'writingVersions.json']) { delete files[name]; delete manifest.files[name]; }
   files['manifest.json'] = new TextEncoder().encode(JSON.stringify({ ...manifest, version: 6 }));
   expect((await inspectBackup(zipSync(files))).records.memories[0].memoryId).toBe(id);
   const removal = savedEvent(false, 2, 'other');

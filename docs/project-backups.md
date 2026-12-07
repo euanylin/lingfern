@@ -1,39 +1,15 @@
-# Project backups
+# Source recovery
 
-Run `npm run backup` before changes and before delivery unless the maintainer explicitly excludes backups for the task. Use `node scripts/backup.mjs` when dependencies are unavailable. A verified full baseline starts the chain. Incremental snapshots contain changed and new files plus deletion records. With unchanged input, the command returns the existing point. Treat snapshots as immutable and count only directories with a complete manifest.
-
-After an explicitly authorized purge without replacement, leave the directory empty until the next authorized backup.
-
-The [backup script](../scripts/backup.mjs) excludes recognized secret filenames, credential directories, `private/`, Git history, dependencies, build and test output, Wrangler and browser-tool state, logs and nested backups. It includes original public assets and resource ZIPs required for restoration. Browser IndexedDB, production services and off-site disaster recovery require separate recovery plans.
+`npm run backup` reports a recovery point. An unchanged tree reuses the previous one. These snapshots exclude credentials, private evidence, [browser records](../README.md#readme-backup) and production state. Recovery depends on every parent manifest and its files.
 
 ## Restore
 
-Choose a snapshot from the complete manifests, then restore into a directory that does not yet exist:
+Run `node scripts/backup.mjs --restore <UTC-snapshot-name> <new-destination>`. After a change to backup, exclusions or retention, independently restore and compare hashes before retiring any source. Reinstall dependencies and configure credentials separately.
 
-```sh
-node scripts/backup.mjs --restore <UTC-snapshot-name> /tmp/lingfern-restored
-```
+## Consolidation
 
-Restoration materializes the selected snapshot, applying its deletion records and checking source and destination SHA-256. Use the restored copy to reinstall dependencies and run applicable checks. Configure credentials separately.
+At 30 completed snapshots, an unchanged tree can still reuse the latest snapshot. Creating another one requires consolidation. Obtain explicit approval before running `node scripts/backup.mjs --compact`. It copies and verifies the latest saved state as a full baseline, then removes earlier snapshot directories. Older recovery points are lost. A separate purge needs its own approval.
 
-## Verification scope
+Finish restores first because they do not hold the writer lock. Allow space for a full baseline, preserve the chain on failure and verify ownership before removing a stale lock. After consolidation, run `npm run backup` to capture any unsaved source changes.
 
-Built-in source and copy hash checks cover routine documentation, UI and focused code updates. Independently restore into a fresh destination and compare hashes when backup, restore, retention or protected-file exclusions change, when retiring old points, or when required by the affected release or data-recovery procedure. Remove the successful scratch restore after verification.
-
-## Retention limit
-
-Keep at most **30 complete recovery points**, including the full baseline. Before a changed backup would create point 31, consolidate the chain and then take the new incremental snapshot. Consolidation keeps one full baseline for the latest previous state.
-
-The maintainer authorizes this threshold-based maintenance as a standing rule. Never delete individual incremental links to meet the count. If consolidation fails or free space is insufficient, preserve the old chain and report the failed cleanup; safety takes precedence over the limit. Incomplete directories are not recovery points and may be removed only after a verified replacement exists and no backup is running.
-
-## Verified consolidation
-
-At the retention threshold, or at another explicit maintainer request, run:
-
-```sh
-node scripts/backup.mjs --compact
-```
-
-Consolidation resolves the latest complete snapshot and copies its files into a new full baseline. It checks each source and copy hash and the standalone manifest before removing captured older timestamp directories. Allow space for one extra full baseline. The ordinary backup command leaves retention to the operator.
-
-Backup and consolidation share an exclusive `backup/.lock`. Restore reads the chain without taking that lock, so complete the restore before starting consolidation. Verify that no backup or consolidation is running before removing a stale lock. Preserve every chain link referenced by a retained snapshot.
+[Implementation](../scripts/backup.mjs) · [Recovery and retention tests](../tests/backup.test.mjs)

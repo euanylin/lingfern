@@ -10,8 +10,8 @@ const run=promisify(execFile),hash=text=>createHash('sha256').update(text).diges
 const directory='content/corpus/additional';
 const families=[{family:'nasa',author:'NASA Glenn Research Center',index:'https://www1.grc.nasa.gov/beginners-guide-to-aeronautics/learn-about-aerodynamics/',policy:'https://www.nasa.gov/nasa-brand-center/images-and-media/',pattern:/^https:\/\/www1\.grc\.nasa\.gov\/beginners-guide-to-aeronautics\/[a-z0-9-]+\/$/,licence:'NASA factual/editorial reuse under official media guidelines; no endorsement; excluded third-party content',topic:'science'}, {family:'noaa',author:'NOAA National Ocean Service',index:'https://oceanservice.noaa.gov/facts/oceanfacts-basics.html',policy:'https://oceanservice.noaa.gov/about/faq.html',pattern:/^https:\/\/oceanservice\.noaa\.gov\/facts\/[a-z0-9_-]+\.html$/,licence:'NOAA public information; copying/distribution permitted unless otherwise noted; credit NOAA and no endorsement',topic:'nature'}];
 const allowed=url=>families.some(f=>f.pattern.test(url)||url===f.policy)||url==='https://oceanservice.noaa.gov/disclaimer.html';
-async function acquire(url,file){if(!allowed(url))throw Error('UNTRUSTED_ADDITIONAL_SOURCE');try{return await readFile(file,'utf8');}catch{}const {stdout}=await run('curl',['--fail','--silent','--show-error','--max-time','45','--max-filesize','3000000',url],{maxBuffer:3000000});await writeFile(file,stdout);return stdout;}
-export function continuousParagraphBlocks(paragraphs) {
+async function acquire(url,file){if(!allowed(url))throw Error('UNTRUSTED_ADDITIONAL_SOURCE');try{return await readFile(file,'utf8');}catch(error){if(error.code!=='ENOENT')throw error;}const {stdout}=await run('curl',['--fail','--silent','--show-error','--max-time','45','--max-filesize','3000000',url],{maxBuffer:3000000});await writeFile(file,stdout);return stdout;}
+function continuousParagraphBlocks(paragraphs) {
  const blocks=[];let pending=[];let start=0;
  const flush=()=>{if(pending.length)blocks.push({startParagraph:start,endParagraph:start+pending.length,text:pending.join('\n\n')});pending=[];};
  paragraphs.forEach((paragraph,index)=>{if(!paragraph.keep){flush();return;}if(!pending.length)start=index;pending.push(paragraph.text);});flush();return blocks;
@@ -36,20 +36,58 @@ export async function prepareUSGS(publish = true) {
   attribution:`${source.author}, Water cycle. ${source.source}. Plain-text excerpts; U.S. public domain; rights outside the U.S. unverified.`,sourceHash:source.captureSha256,reviewStatus:'draft',editorialReview:'pending',
   permissionReview:'Codex/AI inspected three exact agency-authored prose scopes and official copyright policy. NASA/Pixabay media and caption prose excluded; regional rights unverified. No whole-site/media permission or endorsement.',
   processing:'Exact frozen official web-tool text capture, not raw HTTP HTML (download returned403). Link wrappers/NBSP normalised only. Three separate scope hashes retain source words/paragraphs; no originalText joining across excluded media/captions. Source evidence and exclusions retained in content/corpus/usgs-water-cycle.json. No audio, authored tasks or CEFR calibration.',passages};
- if (!publish) return record;
- const corpus=JSON.parse(await readFile('content/corpus/additional.json','utf8')),topics=JSON.parse(await readFile('content/corpus/additional-topics.json','utf8'));
- corpus.records=[...corpus.records.filter(item=>item.rootId!==record.rootId),record];
- topics.records=[...topics.records.filter(item=>item.rootId!==record.rootId),{rootId:record.rootId,sourceHash:record.sourceHash,topic:'nature',provenance:{url:record.originalUrl,policyUrl:record.licenceUrl,method:'Exact Codex/AI source-scope review: water state/storage/movement and human/environment effects.'}}];
- await writeFile('content/corpus/additional.json',JSON.stringify(corpus,null,2)+'\n');
- await writeFile('content/corpus/additional-topics.json',JSON.stringify(topics,null,2)+'\n');
+ if (publish) await saveAdditional(record);
  return record;
 }
-function boundaryRegression(){const left='The first retained source paragraph describes a complete independent observation. '.repeat(14).trim(),right='The later retained source paragraph describes a different independent observation. '.repeat(14).trim();const blocks=continuousParagraphBlocks([{text:left,keep:true},{text:'Excluded external paragraph.',keep:false},{text:right,keep:true}]);assert.equal(blocks.length,2);const passages=blocks.flatMap(block=>processArticle(block.text,true));assert.equal(passages.length,2);assert(passages.every(p=>!p.text.includes('observation.\n\nThe later')));assert.equal(continuousParagraphBlocks([{text:left,keep:true},{text:right,keep:true}]).length,1);}
+
+function mergeRoots(existing, incoming) {
+ const byRoot=new Map(existing.map(row=>[row.rootId,row]));
+ assert.equal(byRoot.size,existing.length,'Duplicate source root in additional index');
+ for(const row of incoming) byRoot.set(row.rootId,row);
+ return [...byRoot.values()];
+}
+
+async function saveAdditional(usgs, articles=[], failures) {
+ const corpus=JSON.parse(await readFile('content/corpus/additional.json','utf8'));
+ const topics=JSON.parse(await readFile('content/corpus/additional-topics.json','utf8'));
+ if (failures) {
+  const refreshed=new Map(articles.map(row=>[row.rootId,row]));
+  for (const {rootId,sourceHash,acquiredAt} of corpus.records) {
+   if (!families.some(({family})=>rootId.startsWith(family+'-article-'))) continue;
+   const row=refreshed.get(rootId);
+   if (!row) throw Error('INCOMPLETE_AGENCY_REFRESH: '+rootId);
+   if (row.sourceHash===sourceHash) row.acquiredAt=acquiredAt;
+  }
+  corpus.failures=failures;
+ }
+ // These indexes also contain independently reviewed journal articles.
+ const incoming=[...articles,usgs];
+ corpus.records=mergeRoots(corpus.records,incoming);
+ topics.records=mergeRoots(topics.records,incoming.map(row=>({
+  rootId:row.rootId,sourceHash:row.sourceHash,
+  topic:row===usgs?'nature':families.find(({family})=>row.rootId.startsWith(family+'-article-')).topic,
+  provenance:{url:row.originalUrl,policyUrl:row.licenceUrl,method:row===usgs
+   ?'Exact Codex/AI source-scope review: water state/storage/movement and human/environment effects.'
+   :'Official agency educational science source identity; exact topic reviewed by Codex/AI.'},
+ })));
+ await writeFile('content/corpus/additional.json',JSON.stringify(corpus,null,2)+'\n');
+ await writeFile('content/corpus/additional-topics.json',JSON.stringify(topics,null,2)+'\n');
+}
+function boundaryRegression(){
+ const retained={rootId:'journal-article',sourceHash:'unchanged'},replacement={rootId:'nasa-article-1',sourceHash:'new'};
+ assert.deepEqual(mergeRoots([{rootId:replacement.rootId},retained],[replacement,{rootId:'usgs-article-1'}]),
+  [replacement,retained,{rootId:'usgs-article-1'}]);
+ const left='The first retained source paragraph describes a complete independent observation. '.repeat(14).trim(),right='The later retained source paragraph describes a different independent observation. '.repeat(14).trim();const blocks=continuousParagraphBlocks([{text:left,keep:true},{text:'Excluded external paragraph.',keep:false},{text:right,keep:true}]);assert.equal(blocks.length,2);const passages=blocks.flatMap(block=>processArticle(block.text,true));assert.equal(passages.length,2);assert(passages.every(p=>!p.text.includes('observation.\n\nThe later')));assert.equal(continuousParagraphBlocks([{text:left,keep:true},{text:right,keep:true}]).length,1);}
 async function main(){
-await prepareUSGS();
+const usgs=await prepareUSGS(false);
+const prior=JSON.parse(await readFile(`${directory}/provenance.json`,'utf8').catch(error=>{
+ if(error.code!=='ENOENT')throw error;
+ return '{"records":[]}';
+}));
+const captures=new Map(prior.records.map(item=>[item.rawSha256,item.sourceVersion.acquiredAt]));
 await mkdir(`${directory}/raw`,{recursive:true});await mkdir(`${directory}/policies`,{recursive:true});
 const browser=await chromium.launch({headless:true,channel:'chrome'}),context=await browser.newContext({javaScriptEnabled:false});await context.route('**/*',route=>route.abort());const page=await context.newPage();
-const records=[],failures=[],evidence=[],policies=[],topics={};
+const records=[],failures=[],evidence=[],policies=[];
 try{
  for(const family of families){
   const policyPath=`${directory}/policies/${family.family}.html`,policy=await acquire(family.policy,policyPath);policies.push({family:family.family,url:family.policy,path:policyPath,sha256:hash(policy)});
@@ -79,16 +117,17 @@ try{
    if(family.family==='noaa'&&!/Author:\s*NOAA/i.test(raw.replace(/<[^>]*>/g,'')))throw Error('NOAA_AUTHOR_NOT_VERIFIED');
    const passages=[...new Map(extracted.blocks.flatMap(block=>processArticle(block.text,true)).map(p=>[p.id,p])).values()];if(!passages.length)throw Error('NO_USABLE_COMPLETE_PARAGRAPHS');
    const textPath=`${directory}/raw/${family.family}-${id}.txt`;await writeFile(textPath,extracted.text+'\n');
-   records.push({id:`${family.family}-${id}`,rootId,title:extracted.title,authors:[family.author],originalUrl:url,downloadUrl:url,acquiredAt:new Date().toISOString(),language:'en',licence:family.licence,licenceUrl:family.policy,attribution:`${extracted.title} — ${family.author}. ${url}`,sourceHash:hash(raw),...(extracted.blocks.length===1?{originalText:extracted.text}:{}),reviewStatus:'draft',permissionReview:'Official agency policy archived; agency-authored plain-text paragraphs only. Images, captions, video, diagrams, quotations, navigation and third-party embedded content excluded. No new licence imposed on agency text; no endorsement. Retain hash-bound Codex text inspection separately before publication; teaching tasks are Lingfern rule-generated and are not official agency material.',editorialReview:'pending',processing:'DOM paragraph extraction and whitespace normalization only; complete raw HTML retained. NASA entire paragraphs dependent on missing diagrams, formulas or simulation controls excluded; excluded paragraphs form hard boundaries; each contiguous block generates passages separately. Fragmented sources omit originalText to prevent joined long windows. No factual rewriting; original URL determines stable numeric source/root. No audio collected.',passages});
-   topics[rootId]=family.family==='nasa'?'science':'nature';evidence.push({rootId,url,rawPath,rawSha256:hash(raw),textPath,textSha256:hash(extracted.text),title:extracted.title,paragraphs:extracted.paragraphs,continuousBlocks:extracted.blocks.map(block=>({...block,textSha256:hash(block.text)})),originalTextProvided:extracted.blocks.length===1,words:extracted.text.split(/\s+/).length,modifiedMetadata:extracted.updated,sourceVersion:{acquiredAt:new Date().toISOString(),pageUpdatedMarkers:[...raw.replace(/<[^>]+>/g,' ').replace(/\s+/g,' ').matchAll(/(?:Last updated|Page Last Updated):?\s*([A-Z][a-z]+ \d{1,2}, \d{4}|\d{2}\/\d{2}\/\d{2})/gi)].map(match=>match[1]),immutableArchive:'rawSha256; official current HTML copy at acquisition, not permanent publisher revision URL'},sourceAuthor:family.author,policyUrl:family.policy,policySha256:hash(policy),decision:'pending-exact-text-inspection',excludedMedia:true});accepted++;console.log(`Collected ${family.family} ${accepted}: ${extracted.title}`);
+   const sourceHash=hash(raw),acquiredAt=new Date().toISOString();
+   records.push({id:`${family.family}-${id}`,rootId,title:extracted.title,authors:[family.author],originalUrl:url,downloadUrl:url,acquiredAt,language:'en',licence:family.licence,licenceUrl:family.policy,attribution:`${extracted.title} — ${family.author}. ${url}`,sourceHash,...(extracted.blocks.length===1?{originalText:extracted.text}:{}),reviewStatus:'draft',permissionReview:'Official agency policy archived; agency-authored plain-text paragraphs only. Images, captions, video, diagrams, quotations, navigation and third-party embedded content excluded. No new licence imposed on agency text; no endorsement. Retain hash-bound Codex text inspection separately before publication; teaching tasks are Lingfern rule-generated and are not official agency material.',editorialReview:'pending',processing:'DOM paragraph extraction and whitespace normalization only; complete raw HTML retained. NASA entire paragraphs dependent on missing diagrams, formulas or simulation controls excluded; excluded paragraphs form hard boundaries; each contiguous block generates passages separately. Fragmented sources omit originalText to prevent joined long windows. No factual rewriting; original URL determines stable numeric source/root. No audio collected.',passages});
+   evidence.push({rootId,url,rawPath,rawSha256:sourceHash,textPath,textSha256:hash(extracted.text),title:extracted.title,paragraphs:extracted.paragraphs,continuousBlocks:extracted.blocks.map(block=>({...block,textSha256:hash(block.text)})),originalTextProvided:extracted.blocks.length===1,words:extracted.text.split(/\s+/).length,modifiedMetadata:extracted.updated,sourceVersion:{acquiredAt:captures.get(sourceHash)??acquiredAt,pageUpdatedMarkers:[...raw.replace(/<[^>]+>/g,' ').replace(/\s+/g,' ').matchAll(/(?:Last updated|Page Last Updated):?\s*([A-Z][a-z]+ \d{1,2}, \d{4}|\d{2}\/\d{2}\/\d{2})/gi)].map(match=>match[1]),immutableArchive:'rawSha256; official current HTML copy at acquisition, not permanent publisher revision URL'},sourceAuthor:family.author,policyUrl:family.policy,policySha256:hash(policy),decision:'pending-exact-text-inspection',excludedMedia:true});accepted++;console.log(`Collected ${family.family} ${accepted}: ${extracted.title}`);
    }catch(error){failures.push({id,error:String(error.message).slice(0,300)});console.log(`Skipped ${family.family}: ${url} ${error.message}`);}
   }
  }
  const extra=await acquire('https://oceanservice.noaa.gov/disclaimer.html',`${directory}/policies/noaa-disclaimer.html`);policies.push({family:'noaa',url:'https://oceanservice.noaa.gov/disclaimer.html',sha256:hash(extra)});
- await writeFile('content/corpus/additional.json',JSON.stringify({version:1,records,failures},null,2)+'\n');
- await writeFile(`${directory}/provenance.json`,JSON.stringify({version:1,acquiredAt:new Date().toISOString(),policies,records:evidence,uncollected:[{family:'usgs',url:'https://www.usgs.gov/water-science-school/science/evaporation-and-water-cycle',reason:'Actual official response403CloudFront; not collected or accepted'}],audioAcquired:0},null,2)+'\n');
- await writeFile('content/corpus/additional-topics.json',JSON.stringify({version:1,records:records.map(record=>({rootId:record.rootId,sourceHash:record.sourceHash,topic:topics[record.rootId],provenance:{url:record.originalUrl,policyUrl:record.licenceUrl,method:'Official agency educational science source identity; exact topic reviewed by Codex/AI.'}}))},null,2)+'\n');
- await prepareUSGS();
+ await saveAdditional(usgs,records,failures);
+ const acquiredAt=prior.acquiredAt && evidence.every(item=>captures.has(item.rawSha256)) && JSON.stringify(policies)===JSON.stringify(prior.policies)
+  ? prior.acquiredAt : new Date().toISOString();
+ await writeFile(`${directory}/provenance.json`,JSON.stringify({...prior,version:1,acquiredAt,policies,records:evidence,audioAcquired:0},null,2)+'\n');
  console.log(JSON.stringify({collectedNASA_NOAASources:records.length,collectedNASA_NOAAFamilies:Object.fromEntries(families.map(f=>[f.family,records.filter(r=>r.id.startsWith(f.family+'-')).length])),collectedNASA_NOAAPassages:records.reduce((s,r)=>s+r.passages.length,0),preparedUSGSSources:1,preparedUSGSScopes:3,failures:failures.length,audio:0}));
 }finally{await context.close();await browser.close();}
 

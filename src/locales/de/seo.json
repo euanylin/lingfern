@@ -4,5 +4,6 @@
   "ipa": "Entdecke das Internationale Phonetische Alphabet mit Vokal- und Konsonantentabellen, Artikulationshilfen und Aussprachebeispielen.",
   "grammar": "Erkunde den englischen Sprachgebrauch mit Erklärungen, Beispielen, häufigen Fehlern und verwandten Einträgen. Lade die Übersicht zur Offline-Nutzung herunter.",
   "trees": "Zeichnen Sie Syntaxbäume (Konstituenz, Dependenz, X-Bar, CCG und mehr) aus Klammern, Gliederungen oder Sätzen und exportieren Sie sie als SVG, PNG oder PDF.",
+  "writing": "Schreibe und bearbeite Markdown- und Word-Dokumente mit Lingfern, auch offline. Entwürfe werden lokal gespeichert und frühere Versionen lassen sich wiederherstellen.",
   "about": "Erfahre mehr über Lingfern, seine Open-Source-Software, Lernmaterialien, Lizenzen und Kontaktmöglichkeiten."
 }

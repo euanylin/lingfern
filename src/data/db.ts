@@ -12,6 +12,9 @@ import { teachingSupport, lessonSchema, savedLessonSchema, questions, score, val
 import type { SpokenCorpus } from '../core/spokenCorpus';
 import type { Corpus } from '../core/corpus';
 import type { CommunityDictionaryEntry, CommunitySource } from './communityPack';
+import { cleanApiSettings } from '../shared/apiSettings';
+import { writingModelList } from '../shared/writingAi';
+import { savedGradeSchema, type SavedGrade } from '../shared/aiGrading';
 
 type Assistance = { hintLevel: number; playbackRequests?: number; audioCompleted?: boolean; dictionaryUsed?: boolean; teachingProvided?: boolean };
 export type Session = {
@@ -28,6 +31,7 @@ export type Attempt = {
   id: string; syncRecordId?: string; sessionId: string; profileId: string; questionId: string; rootId: string;
   answer: Answer; correct: boolean | null; rule: string; scoringHash?: string; assistance: Assistance; submittedAt: string;
   selfAssessment?: SelfAssessment;
+  aiGrade?: SavedGrade;
 };
 export type Profile = { id: string; name: string; nameIsCustom?: true; createdAt: string; preferences?: Preferences };
 export const maxBookmarkIdLength = 4096;
@@ -44,6 +48,20 @@ db.version(9).stores({
   syncUploads: '[profileId+accountId+bindingVersion+deviceId+batchId], profileId',
 });
 db.version(10).stores({ syncEvents: '[profileId+id], profileId, [profileId+type]' });
+db.version(11).stores({ writingDocuments: '[profileId+id], profileId', writingVersions: '[profileId+id+revision], [profileId+id], profileId', writingState: 'profileId', writingExtensions: '[profileId+id], profileId', writingSyncBase: '[profileId+id], profileId' });
+// Provider keys stay sealed in their own tables; workspace backups never enumerate them.
+db.version(12).stores({ aiVaultRecords: '[profileId+id], profileId', aiVaultSecrets: '[profileId+id], profileId', aiVaultDevice: 'id' });
+db.version(13).stores({ apiSettings: 'profileId' }).upgrade(async tx => {
+  const writing = tx.table('writingState'), api = tx.table('apiSettings');
+  const rows = await writing.toArray();
+  for (const { profileId, models, activeModel, ...view } of rows) {
+    const parsed = writingModelList.safeParse(models);
+    if (parsed.success) await api.put(cleanApiSettings({
+      profileId, models: parsed.data, choices: {}, defaultModel: typeof activeModel === 'string' ? activeModel : undefined,
+    }));
+    await writing.put({ profileId, ...view });
+  }
+});
 export const syncEvents = db.table('syncEvents');
 export const syncClocks = db.table('syncClocks');
 export const sessions = db.table('sessions') as Table<Session, string>;
@@ -415,6 +433,30 @@ export async function saveSelfAssessment(id: string, owner: string, questionId: 
   });
 }
 
+export async function savePracticeGrades(id: string, owner: string, grades: { attemptId: string; expected?: string; grade: SavedGrade }[], signal?: AbortSignal) {
+  return db.transaction('rw', sessions, settings, attempts, async () => {
+    signal?.throwIfAborted();
+    const session = await owned(id, owner);
+    if (session.lesson.mode || session.status !== 'completed') throw new Error('CONFLICT');
+    const items = new Map(questions(session.lesson).map(item => [item.question.id, item.question]));
+    const updated: Attempt[] = [];
+    for (const { attemptId, expected, grade: value } of grades) {
+      const attempt = await attempts.get(attemptId);
+      const question = attempt && items.get(attempt.questionId);
+      const grade = savedGradeSchema.parse(value);
+      if (!attempt || attempt.profileId !== session.profileId || attempt.sessionId !== id || attempt.correct !== null
+        || !question || !('criteria' in question) || question.criteria.length !== grade.criteria.length
+        || attempt.aiGrade?.gradedAt !== expected) throw new Error('CONFLICT');
+      validateAnswer(question, attempt.answer);
+      signal?.throwIfAborted();
+      await attempts.update(attempt.id, { aiGrade: grade });
+      updated.push({ ...attempt, aiGrade: grade });
+    }
+    signal?.throwIfAborted();
+    return updated;
+  });
+}
+
 export async function savePreferences(profileId: string, value: unknown, locale: string) {
   const preferences = preferencesSchema.parse(value);
   const language = localeSchema.safeParse(locale);
@@ -528,7 +570,7 @@ export async function bootstrapSyncEvents(profileId: string) {
     for (const row of await settings.where('key').startsWith(prefix).toArray()) {
       const key = row.key.slice(prefix.length);
       const parsed = syncSettingSchema.safeParse({ key, value: row.value });
-      if (parsed.success && !merged.settings.has(key)) await queue({ type: 'setting', payload: parsed.data });
+      if (parsed.success && key !== 'aiKeys' && !merged.settings.has(key)) await queue({ type: 'setting', payload: parsed.data });
     }
     await settings.put({ key: marker, value: '1' });
   });

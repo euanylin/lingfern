@@ -31,6 +31,36 @@ test('taps inside the export dialog preserve its filename and tapping the backdr
   } finally { await context.close(); }
 });
 
+test('a backdrop click needs the same completed primary gesture, including after a quick reopen', async ({ page }) => {
+  await page.goto('/settings');
+  const accepted = await page.evaluate(async () => {
+    const { showModal, isBackdropClick } = await import('/src/app/modal.ts' as string);
+    const dialog = document.createElement('dialog');
+    document.body.appendChild(dialog);
+    const clicks: boolean[] = [];
+    dialog.onclick = nativeEvent => clicks.push(isBackdropClick({ currentTarget: dialog, target: dialog, nativeEvent }));
+    const send = (type: string, pointerId = 3, isPrimary = true) => dialog.dispatchEvent(new PointerEvent(type, {
+      bubbles: true, pointerId, isPrimary, clientX: -1, clientY: -1, detail: type === 'click' ? 1 : 0,
+    }));
+    showModal(dialog);
+    send('pointerdown', 3, false); send('pointerup', 3, false); send('click');
+    send('pointerdown'); send('pointercancel'); send('click');
+    send('pointerdown'); send('pointerup', 4); send('click');
+    send('pointerdown'); send('pointerup'); send('click', 4);
+    send('pointerdown'); send('pointerup'); send('click'); send('click');
+    const closed = new Promise(resolve => dialog.addEventListener('close', resolve, { once: true }));
+    dialog.close();
+    showModal(dialog);
+    send('pointerdown');
+    await closed;
+    send('pointerup'); send('click');
+    dialog.close();
+    dialog.remove();
+    return clicks;
+  });
+  expect(accepted).toEqual([false, false, false, false, true, false, true]);
+});
+
 test.describe('visible native scrollbar geometry', () => {
   for (const [width, locale] of [[1512, 'zh-Hans'], [375, 'ar']] as const) test(`repeated reading settings preserve background geometry at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 812 });

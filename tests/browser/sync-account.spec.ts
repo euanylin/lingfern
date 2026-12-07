@@ -76,6 +76,7 @@ test('a new account profile is immediately named and keyboard-selectable in the 
   await page.route('**/api/session', route => route.fulfill({ json: { account: { id: 1, login: 'learner' }, csrfToken: 'c'.repeat(43), syncAvailable: false, bindings: [] } }));
   await page.goto('/settings');
   await page.getByRole('button', { name: '切换到账号档案', exact: true }).click();
+  await expect(page.getByRole('button', { name: /^当前档案: learner/ })).toBeVisible();
   for (const [languageLabel, locale, profileLabel, localName] of [['语言', 'en', 'Current profile', 'Local profile'], ['Language', 'zh-Hant', '目前檔案', '本機檔案'], ['語言', 'zh-Hans', '当前档案', '本机档案']]) {
     await selectPicker(page, languageLabel, locale);
     for (const colorScheme of ['light', 'dark'] as const) {

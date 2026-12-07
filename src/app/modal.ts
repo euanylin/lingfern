@@ -1,5 +1,5 @@
 const closing = new WeakMap<HTMLDialogElement, () => void>();
-const backdropPresses = new WeakSet<HTMLDialogElement>();
+const backdropPresses = new WeakMap<HTMLDialogElement, { id: number; released: boolean } | null>();
 
 function outsideDialog(dialog: HTMLDialogElement, { clientX, clientY }: MouseEvent) {
   const { left, right, top, bottom } = dialog.getBoundingClientRect();
@@ -8,7 +8,12 @@ function outsideDialog(dialog: HTMLDialogElement, { clientX, clientY }: MouseEve
 
 export function isBackdropClick(event: React.MouseEvent<HTMLDialogElement>) {
   const dialog = event.currentTarget;
-  return backdropPresses.delete(dialog) && event.target === dialog && outsideDialog(dialog, event.nativeEvent);
+  const press = backdropPresses.get(dialog);
+  if (!press) return false;
+  backdropPresses.set(dialog, null);
+  if (!press.released) return false;
+  return event.target === dialog && outsideDialog(dialog, event.nativeEvent)
+    && (!('pointerId' in event.nativeEvent) || event.nativeEvent.pointerId === press.id);
 }
 
 export function cycleModalFocus(event: Pick<KeyboardEvent, 'key' | 'shiftKey' | 'defaultPrevented' | 'preventDefault'>, dialog: HTMLElement) {
@@ -31,22 +36,20 @@ export function showModal(dialog: HTMLDialogElement | null) {
     root.style.setProperty('--modal-left-gutter', `${root.clientLeft}px`);
     root.style.setProperty('--modal-right-gutter', `${gutter - root.clientLeft}px`);
   }
-  if (!dialog.open) {
-    // Keep boundary Tab presses inside the dialog.
-    const cycle = (event: KeyboardEvent) => cycleModalFocus(event, dialog);
-    // Selecting text can end outside the dialog and generate a click on its backdrop.
-    const pointerDown = (event: PointerEvent) => {
-      if (event.isPrimary && event.button === 0 && event.target === dialog && outsideDialog(dialog, event)) backdropPresses.add(dialog);
-      else backdropPresses.delete(dialog);
-    };
-    dialog.addEventListener('pointerdown', pointerDown, true);
-    dialog.addEventListener('keydown', cycle);
-    dialog.addEventListener('close', () => {
-      dialog.removeEventListener('pointerdown', pointerDown, true);
-      dialog.removeEventListener('keydown', cycle);
-      backdropPresses.delete(dialog);
-    }, { once: true });
+  // A queued close event may arrive after this element has reopened.
+  if (!dialog.open && !backdropPresses.has(dialog)) {
+    dialog.addEventListener('keydown', event => cycleModalFocus(event, dialog));
+    dialog.addEventListener('pointerdown', event => {
+      const outside = event.isPrimary && event.button === 0 && event.target === dialog && outsideDialog(dialog, event);
+      backdropPresses.set(dialog, outside ? { id: event.pointerId, released: false } : null);
+    }, true);
+    dialog.addEventListener('pointerup', event => {
+      const press = backdropPresses.get(dialog);
+      if (press?.id === event.pointerId) press.released = event.target === dialog && outsideDialog(dialog, event);
+    }, true);
+    dialog.addEventListener('pointercancel', () => backdropPresses.set(dialog, null), true);
   }
+  if (!dialog.open) backdropPresses.set(dialog, null);
   dialog.showModal();
 }
 

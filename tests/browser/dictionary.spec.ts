@@ -85,7 +85,7 @@ test('local suggestions rank exact entries first and support keyboard and touch-
   await expect(page.locator('footer .footer-wordmark')).toHaveCount(0);
 });
 
-test('refining a prefix keeps matching suggestions visible and preserves the selected word on refresh', async ({ page }) => {
+test('refining a prefix preserves the selected word and records a restorable lookup', async ({ page }) => {
   await page.goto('/library/dictionary');
   const input = page.locator('#dictionary-query');
   const list = page.getByRole('listbox');
@@ -102,6 +102,11 @@ test('refining a prefix keeps matching suggestions visible and preserves the sel
   await page.clock.runFor(200);
   await expect(list.locator('[aria-selected=true]')).toHaveText('apple');
   await input.press('Enter');
+  await page.clock.resume();
+  await expect(page.locator('.dictionary-results h3')).toHaveText('apple');
+  await page.goto('/library/history');
+  await page.locator('.lookup-history a[href="/library/dictionary?q=apple"]').click();
+  await page.reload();
   await expect(page.locator('.dictionary-results h3')).toHaveText('apple');
 });
 

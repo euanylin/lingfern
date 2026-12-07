@@ -1,69 +1,30 @@
-# Run and contribute to Lingfern
+# Local development
 
-[Website](https://lingfern.com) · [Overview and user guide](../README.md)
-
-Lingfern has one React and TypeScript frontend, with IndexedDB for learning data and a Service Worker for installed offline resources. A Cloudflare Worker serves the site and optional identity, sync and MCP endpoints.
+[User guide](../README.md) · [Product decisions](../Product_Plan.md) · [Interface rationale](../Interface_Design.md)
 
 ## Local preview
 
-Use the Node.js version in [`.nvmrc`](../.nvmrc) and npm. From the repository root:
+Use the Node version in [`.nvmrc`](../.nvmrc). Follow the [setup commands](../README.md#readme-development) for a fresh checkout. Open [Today](http://127.0.0.1:8787/today) to check the built site. `npm run preview` and `npm run worker:dev` start the same local Worker on 8787. Run only one.
 
-```sh
-npm ci
-npm run build
-npm run preview
-```
-
-Open [Today](http://127.0.0.1:8787/today). Local learning needs no GitHub or Cloudflare credentials. After rebuilding, check that the preview serves the new `dist/sw.js` and renders Today. Restart the local Worker if it still serves the previous build. Use the same address and browser profile to return to saved records.
-
-For frontend development, run `npm run dev`. If you also need the local API, run `npm run worker:dev` in another terminal. The Vite frontend uses port 5173 and the local Worker uses port 8787. Only one process can use each port. Real GitHub login, sync and remote MCP need separately configured services; a local preview does not enable them.
+Use `npm run dev` for live editing on 5173. API calls go to the Worker. The browser stores separate profiles for these two origins. Use synthetic data for tests.
 
 ## Checks
 
-Use the [command and precondition table](../AGENT_WORKFLOW.md#5-environment-preview-and-checks) to select checks for the change. `npm test` is the portable suite. `npm run test:source-evidence` requires retained originals and verification data outside the public repository. The [suite runner](../scripts/test-suite.mjs) lists the tests that require those inputs. New top-level Node and Vitest test files run in the portable suite by default.
+| Scope | How to check |
+| --- | --- |
+| Repository | `node --test tests/repository.test.mjs` works before installing dependencies. `npm run release:files -- --check` checks the source export. |
+| Code and data | Run `npm run lint` and `npm test`. The [test runner](../scripts/test-suite.mjs) separates `npm run test:source-evidence`, which needs retained originals outside the public checkout. |
+| Built site | `npm run build` checks types, content and packaged resources and regenerates platform-dependent notices. With the preview running, use `npm run test:worker` for routes and assets and `npm run test:first-screen` for initial downloads. `npm run deploy:check` performs a bundling dry run. |
+| Browser | After building, run `npm run test:e2e`. Leave 5173 free so Playwright can prepare fixtures and start Vite in `test-fixtures` mode. If reusing a server, it must serve the same fixtures. The suite also uses the built Worker on 8787. |
+| Offline and upgrades | `npm run test:offline` builds separate fixtures for 8788. `npm run test:update` rebuilds the site and exercises update recovery. To test a specific previous build against the current `dist`, run `node tests/sw-update.mjs --previous-dist=/path/to/previous/dist`. |
+| Optional services | `npm run test:mcp` and `npm run test:sync` start isolated local Workers on 8789 and 8791 respectively. These tests use simulated identities and services. |
 
-Local browser tests use installed Google Chrome. Install Playwright WebKit with `npx playwright install webkit` for the cases that use it. The local CI-mode browser configuration uses Playwright Chromium, available through `npx playwright install chromium`.
+Local browser tests use installed Google Chrome and Playwright WebKit (`npx playwright install webkit`). CI installs Chromium and WebKit. Keep source and `dist` stable while tests run. [CI selection](../scripts/ci-scope.mjs) maps shared controls to their callers’ browser tests.
 
-`npm run build` regenerates `Dependency_Notices.md` from the installed dependencies. Review platform-specific optional-package differences before including that file in a source change.
-
-## Source layout
-
-| Directory | Contents |
-|---|---|
-| `src/app/` | Pages and shared interface controls. |
-| `src/core/` | Practice generation and scoring. |
-| `src/data/` | Local records, resource installation, backups and sync. |
-| `src/shared/` | Shared types and validation. |
-| `worker/` | Server endpoints and identity migrations. |
-| `content/`, `public/` | Prepared source inputs, distributable resources and their notices. |
-| `tests/` | Isolated unit and browser fixtures. |
-| `scripts/` | Existing preparation, verification, backup and release tooling. |
-| `docs/` | User, development, release and source-evidence documentation. |
-
-Prepared source records are not all eligible learning materials. Preserve source-specific exclusions, rights restrictions and notices. The public repository does not contain private source evidence or personal learning data.
-
-## Tree and appearance maintenance
-
-Use the [implementation map](../AGENT_WORKFLOW.md#4-find-the-owning-implementation) for tree/editor code and checks. Keep device-local drafts and named snapshots separate. Verify attachment, token order and incomplete CCG derivations when changing a parser.
+## Maintenance
 
 `npm run tree:lexicon` regenerates `src/shared/tree-lexicon.ts` from installed WordNet data and `content/tree-clause-frames.json`; do not patch entries for individual sentences. `scripts/build-dictionary.py --clause-frames <source-zip> --check` checks the retained extraction when its input changes. Routine tree use/builds require neither Python nor the private source ZIP.
 
 Optional parser routing lives in [treeParser.ts](../src/data/treeParser.ts). See [browser model rebuilding](../scripts/tree-neural/README.md) for exporter inputs and [resource packages](../community-content.md#reference-resources) for installation formats.
 
-Palette IDs/order live in `src/shared/palettes.ts`; localized names remain indexed by stable IDs. Default keeps the saved ID `basic`. Keep the synchronous `public/appearance.js` catalogue, CSS and sync/backup validation aligned when changing choices. `SettingsPicker` is shared with tree types, language and practice settings: check the changed caller and one representative shared use. Preserve independent display mode, original brand colors and pre-paint/offline restoration.
-
-About reads `content/about-credits.json` and English copy from `src/app/aboutCopy.ts`. Add verified direct dependencies and vendored components there, retain original notices, and run `npm run notices`. [Licensing](../LICENSING.md) records source provenance.
-
-## Suggest a change
-
-For a bug, describe how to reproduce it and what you expected. For a contribution, explain the user-visible change and the checks you ran. Keep changes focused and use disposable profiles for testing. Do not include browser databases, credentials, private evidence or personal learning records in commits or issue attachments.
-
-Changes to saving, imports, offline resources or sync need checks that existing records survive failures and retries. Changes to text or audio need accurate source credits and the applicable redistribution permission. Do not remove existing rights restrictions to make a check pass.
-
-Follow the [release runbook](release-runbook.md) for authorized publication. The retained `npm run deploy` entry requires the protected manual Actions context. [Handoff](../DEVELOPMENT_HANDOFF.md) records the accepted production version and any unpublished work.
-
-See [identity setup](../worker/identity-setup.md) for optional API configuration, [project backups](project-backups.md) for source recovery and [profile backups](../README.md#readme-backup) for learner records.
-
-## Reuse
-
-See [LICENSING](../LICENSING.md) for code, documentation and third-party terms, and [BRAND](../BRAND.md) for the sole fern symbol and installation icons. Standard licence texts and original third-party notices remain authoritative.
+[Source recovery](project-backups.md) · [Profile backups](../README.md#readme-backup) · [Optional identity setup](../worker/identity-setup.md) · [Release and recovery](release-runbook.md) · [Application architecture](../DEVELOPMENT_HANDOFF.md) · [Operational limits](../Issues.md)
