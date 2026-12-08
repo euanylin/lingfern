@@ -21,6 +21,10 @@ export const writingRevision = writingContent.extend({
 export type WritingContent = z.infer<typeof writingContent>;
 export type WritingRevision = z.infer<typeof writingRevision>;
 
+export function writingFields({ title, folder, markdown, deleted, docx, originalDocx }: WritingContent): WritingContent {
+  return { title, folder, markdown, deleted, docx, originalDocx };
+}
+
 export const writingExtensionKinds = z.enum(['skill', 'rule', 'plugin', 'mcp']);
 export const portableMcpConfig = z.object({ url: z.url({ protocol: /^https$/ }).max(500).refine(value => {
   const url = new URL(value);
@@ -64,7 +68,7 @@ export const writingSyncVersion = writingRevision.extend({
 }).strict().refine(row => !row.parents.includes(row.revision) && new Set(row.parents).size === row.parents.length)
   .refine(row => writingSyncFits(row, row.parents), 'Writing version exceeds sync capacity')
   .transform(row => {
-    // IndexedDB can retain undefined package fields that canonical JSON cannot encode.
+    // Strip undefined IndexedDB fields before hashing.
     if (row.docx === undefined) delete row.docx;
     if (row.originalDocx === undefined) delete row.originalDocx;
     return row;

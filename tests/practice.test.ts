@@ -85,6 +85,13 @@ it('keeps reading and listening choices separate, preferring a saved task', () =
     .toMatchObject({ lesson: lessons[1], reason: 'retry' });
 });
 
+it('offers a resumable practice instead of a newer archived snapshot', () => {
+  const open = session(lessons[0], 'active', 'open');
+  const archived: Session = { ...session(lessons[0], 'active', 'archived', '2026-09-28T10:00:00Z'), recordsDeleted: true };
+  expect(selectPractice(lessons, [archived, open], [], 'reading')).toMatchObject({ session: open, reason: 'resume' });
+  expect(selectPractice(lessons, [archived], [], 'reading')).toEqual({ lesson: lessons[0], reason: 'first' });
+});
+
 it('revisits a due helped example before suggesting a fresh one', () => {
   const done = session();
   expect(selectPractice(lessons, [done], responses(done, 0, true, 1), 'reading', undefined, tomorrow))

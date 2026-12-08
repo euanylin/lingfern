@@ -60,6 +60,7 @@
   inset-inline-end: auto; width: min(288px, 100%); box-shadow: var(--picker-shadow);
 }
 .writing-word-pages .docx-nav .docx-nav__searchbox { border-radius: var(--corner-radius); gap: 8px; }
+.writing-word-pages .docx-nav .docx-nav__searchbox:focus-within { box-shadow: none; }
 .writing-word-pages .docx-nav .docx-nav__search-input { min-height: 26px; padding: 0; border: 0; background: transparent; }
 .writing-word-pages .docx-nav .docx-nav__search-input::placeholder { color: var(--writing-muted); opacity: 1; }
 .writing-word-pages .docx-nav .docx-nav__header { padding: 0 4px; justify-content: space-between; }

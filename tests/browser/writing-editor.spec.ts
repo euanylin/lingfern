@@ -676,7 +676,8 @@ test('dark Writing pickers match Language and dismiss on external scrolling', as
     await expect(page.locator('.writing-choices-' + kind)).toBeHidden();
     await field.focus();
     await expect(field).toBeFocused();
-    await expect(field).toHaveCSS('box-shadow', /inset/);
+    await expect(field).toHaveCSS('box-shadow', 'none');
+    await expect(field.locator('..')).toHaveCSS('outline-style', 'solid');
     await field.press('Escape');
   }
   await page.locator('.writing-history-trigger').click();

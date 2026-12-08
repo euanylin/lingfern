@@ -149,6 +149,19 @@ it('rejects malformed portable files and preserves valid drops without a partial
   await expect(importBatch(profile, Array(51).fill(valid), '', 'Draft')).rejects.toThrow('WRITING_SIZE');
 });
 
+it('keeps valid dropped files when another file fails document validation', async () => {
+  const profile = crypto.randomUUID();
+  const text = new File(['Keep this draft'], 'keep.md');
+  const bytes = zipSync({ 'inside.md': strToU8('Do not import half the archive'), 'Nested/rejected.md': strToU8('Too deep') });
+  const archive = new File([new Uint8Array(bytes)], 'notes.zip');
+  const folder = 'a'.repeat(198);
+  await expect(importBatch(profile, [text, archive], folder, 'Draft')).rejects.toThrow();
+  expect((await readWriting(profile)).documents).toEqual([]);
+  const result = await importBatch(profile, [text, archive], folder, 'Draft', true);
+  expect(result).toMatchObject({ failed: true, imported: [{ title: 'keep', markdown: 'Keep this draft' }] });
+  expect((await readWriting(profile)).documents).toHaveLength(1);
+});
+
 it('keeps Latin, East Asian and complex-script DOC typography across property pages', async () => {
   const { Document, Packer, Paragraph, TextRun } = await import('docx');
   const { legacyWord } = await import('../src/app/writing/legacyWord');

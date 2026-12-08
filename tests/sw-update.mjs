@@ -6,7 +6,7 @@ import { readFile, readdir } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { chromium, expect } from '@playwright/test';
 
-const root = resolve('dist');
+const root = resolve(process.env.LINGFERN_SW_TEST_DIST ?? 'dist');
 const previousBuild = process.argv.find(argument => argument.startsWith('--previous-dist='))?.slice('--previous-dist='.length);
 const previousRoot = previousBuild ? resolve(previousBuild) : root;
 const entry = await readFile(join(root, 'sw.js'), 'utf8');

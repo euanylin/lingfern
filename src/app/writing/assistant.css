@@ -165,7 +165,6 @@
 .writing-model-effort > button[aria-disabled=true] { opacity: .45; cursor: default; }
 .writing-effort-slider { grid-column: 1 / -1; position: relative; margin-block-start: -6px; }
 .writing-effort-slider > input { position: relative; display: block; inline-size: 100%; block-size: 44px; margin: 0; accent-color: var(--writing-accent); }
-.writing-effort-slider > input:focus-visible { outline: var(--focus-ring-width, 2px) solid var(--focus); outline-offset: -2px; border-radius: var(--corner-radius); }
 .writing-effort-track { display: none; }
 @media (forced-colors: none) {
   .writing-effort-slider { --effort-direction: to right; }
@@ -205,7 +204,7 @@
   min-height: 44px; margin: 0; padding: 6px 10px;
   font-size: .85rem; color: var(--ink); cursor: pointer;
 }
-.writing-model-option:not([data-disabled]):is(:hover:where(:root:not([data-touch-input]) *), :has(:focus-visible), [data-touch-active]) { background: var(--interactive-hover); }
+.writing-model-option:not([data-disabled]):is(:hover:where(:root:not([data-touch-input]) *), [data-touch-active]) { background: var(--interactive-hover); }
 .writing-model-option:has(> input:checked) { background: var(--selection); }
 .writing-model-option[data-disabled] { color: var(--muted); cursor: default; }
 .writing-model-option > input { grid-row: span 2; flex: none; width: 16px; min-width: 16px; height: 16px; margin: 0; }
@@ -372,7 +371,7 @@
   border-color: color-mix(in srgb, var(--line) 65%, var(--control));
   background: var(--bg);
 }
-.writing-page .writing-chat-settings :is(input:not([type=checkbox], [type=radio], [type=file], [type=range]), textarea, select):focus-visible {
+.writing-page .writing-chat-settings :is(input:not([type=checkbox], [type=radio], [type=file], [type=range]), textarea, select):focus-visible:where(:root:not([data-pointer-input]) *) {
   background: color-mix(in srgb, var(--bg) 90%, var(--writing-accent));
 }
 .writing-chat-settings .setting-field .setting-trigger::after {

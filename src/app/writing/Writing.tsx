@@ -4,7 +4,7 @@ import { dismissOnScroll } from '../SettingsPicker';
 import { lazy, Suspense, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type DragEvent, type ReactNode, type RefObject } from 'react';
 import { messages } from '../../locales';
 import { deleteWritingVersion, saveWriting, writeView, writingHistory, type WritingRails } from '../../data/writing';
-import type { WritingRevision } from '../../shared/writing';
+import { writingFields, type WritingRevision } from '../../shared/writing';
 import type { Locale } from '../../shared/locale';
 import { downloadTextFile } from '../downloadTextFile';
 import { copy } from '../i18n';
@@ -20,7 +20,7 @@ import { ZoomHost } from './PageZoom';
 import { WritingIcon } from './WritingIcon';
 import { WritingFiles } from './WritingFiles';
 import { WritingResizer } from './WritingResizer';
-import { contentOf, useWriting } from './useWriting';
+import { useWriting } from './useWriting';
 import './rich-editor.css';
 import './writing.css';
 
@@ -84,7 +84,7 @@ export function Writing({ locale, profileId, ready, profileError, onToday, confi
   const loading = rows === undefined && !data.loadError;
   const docs = useMemo(() => rows?.filter(row => !row.deleted) ?? [], [rows]);
   const preferred = selected ?? data.view?.selected;
-  // Keep the Word editor mounted for recovery when the source disappears.
+  // Keep Word recovery available if the source disappears.
   const saved = pageDraft ? docs.find(item => item.id === pageDraft.row.id) ?? pageDraft.row
     : docs.find(item => item.id === preferred) ?? docs[0];
   const id = saved?.id;
@@ -206,15 +206,15 @@ export function Writing({ locale, profileId, ready, profileError, onToday, confi
       } else if (innerHeight - visual.height >= 64 && (keyboard || textFocused)) {
         clearTimeout(keyboardReturn);
         keyboardReturn = undefined;
-        // Ignore oversized readings while the browser animates its keyboard inset.
+        // Ignore oversized keyboard insets during animation.
         if (visual.height < closedHeight) fittedHeight = visual.height;
         const height = fittedHeight ?? closedHeight;
         shell.dataset.writingKeyboard = height < 180 ? 'compact' : 'visible';
         shell.style.setProperty('--writing-viewport-height', Math.floor(height) + 'px');
-        // The browser can pan the visible viewport to the caret without resizing it.
+        // The browser can pan to the caret without resizing.
         shell.style.setProperty('--writing-viewport-top', Math.max(0, visual.offsetTop) + 'px');
       } else if (keyboard && (keyboardReturn === undefined || refocusing)) {
-        // Let the old keyboard finish closing or transfer to the newly focused field.
+        // Let the keyboard close or move to the next field.
         clearTimeout(keyboardReturn);
         keyboardReturn = window.setTimeout(() => {
           closedHeight = visual.height;
@@ -625,7 +625,10 @@ export function Writing({ locale, profileId, ready, profileError, onToday, confi
         items[(next + items.length) % items.length].focus();
       }
     };
-    const stop = !menuBusy && dismissOnScroll(dropdown, () => setMenu(undefined));
+    const stop = !menuBusy && dismissOnScroll(dropdown, () => {
+      if (dropdown.contains(document.activeElement)) trigger.focus({ preventScroll: true });
+      setMenu(undefined);
+    });
     document.addEventListener('pointerdown', outside);
     document.addEventListener('focusin', focusOutside);
     document.addEventListener('keydown', keys);
@@ -650,7 +653,7 @@ export function Writing({ locale, profileId, ready, profileError, onToday, confi
         historyTrigger.current?.focus({ preventScroll: true });
         return;
       }
-      if (!await data.commit(saved, { ...contentOf(version), deleted: false })) {
+      if (!await data.commit(saved, { ...writingFields(version), deleted: false })) {
         setHistoryError(true);
         return;
       }

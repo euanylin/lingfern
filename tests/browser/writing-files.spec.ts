@@ -43,7 +43,7 @@ test('dropping a document file on the rail imports it, and dropping an image ins
   await page.locator('#writing-documents').getByRole('button', { name: '新建文档' }).click();
   await page.waitForTimeout(600);
 
-  // The overlay only appears while a drag is in flight, so it cannot cover the toolbar afterwards.
+  // Drag feedback must clear on Escape.
   await page.evaluate(() => {
     const data = new DataTransfer();
     data.items.add(new File(['x'], 'hint.md', { type: 'text/markdown' }));
@@ -89,8 +89,6 @@ test('the composer attaches text and images, and the request carries them', asyn
   await assistant.getByRole('button', { name: '添加所选模型', exact: true }).click();
   await assistant.locator('.writing-saved-model').filter({ hasText: 'synthetic-model' }).click();
   await expect(composer).toHaveValue('Summarise the attachment');
-  // Ordinary prose replies stay in the chat; the model chooses ask vs edit without a UI toggle.
-
   const documentRows = page.locator('#writing-documents .writing-documents-open');
   await expect(documentRows).toHaveCount(1);
   await dropOn(page, '.writing-chat-compose', [{ name: 'notes.csv', type: 'text/csv', text: 'alpha,beta\n1,2' }]);

@@ -153,13 +153,19 @@ test('Word navigation keeps the page stable and header options scroll without mo
     await expect(filter).toHaveAttribute('autocomplete', 'off');
     expect((await filter.boundingBox())!.height).toBeLessThanOrEqual(32);
     expect((await pane.locator('.docx-nav__searchbox:visible').boundingBox())!.height).toBeLessThanOrEqual(36);
-    await filter.focus();
+    await filter.click();
     await expect(filter).toHaveCSS('box-shadow', 'none');
     await expect(filter).toHaveCSS('outline-style', 'none');
     await expect(filter).toHaveCSS('border-width', '0px');
     const searchBox = pane.locator('.docx-nav__searchbox:visible');
     await expect(searchBox).toHaveCSS('box-shadow', 'none');
     await expect(searchBox).toHaveCSS('border-width', '1px');
+    await expect(searchBox).toHaveCSS('outline-style', 'none');
+    await page.keyboard.press('Shift+Tab');
+    await page.keyboard.press('Tab');
+    await expect(filter).toBeFocused();
+    await expect(searchBox).toHaveCSS('outline-width', '2px');
+    await expect(searchBox).toHaveCSS('box-shadow', 'none');
     await pane.getByRole('tab', { name: '书签' }).click();
     await pane.getByRole('tab', { name: '标题' }).click();
     expect(await sheet.boundingBox()).toEqual(before);
@@ -453,7 +459,7 @@ test('toolbar focus stays inside the control and Word menu rows use the site rad
   await expect(home).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
   await page.keyboard.press('Tab');
   await home.focus();
-  await expect(home).toHaveCSS('outline-style', 'none');
+  await expect(home).toHaveCSS('outline-style', 'solid');
   await expect(home).toHaveCSS('text-decoration-line', 'none');
   const docs = page.locator('.writing-documents-trigger');
   // WebKit can skip buttons in the system Tab order.
@@ -475,6 +481,57 @@ test('toolbar focus stays inside the control and Word menu rows use the site rad
   }
   await menu.locator('button:disabled').hover();
   await expect(menu.locator('button:disabled')).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+});
+
+test('Word formatting uses one hover and keyboard focus surface per parameter', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' });
+  await page.setViewportSize({ width: 1512, height: 780 });
+  await page.goto(origin + '/writing');
+  await openFile(page, 'Formatting focus.docx', await Packer.toBuffer(new Document({ sections: [{ children: [new Paragraph('Formatting focus')] }] })));
+  const toolbar = page.locator('.writing-word-tools');
+  const accent = await toolbar.evaluate(node => {
+    node.style.color = 'var(--writing-accent)';
+    const color = getComputedStyle(node).color;
+    node.style.removeProperty('color');
+    return color;
+  });
+  for (const label of ['对齐', '行距规则', '纸张', '页边距']) {
+    const trigger = toolbar.getByRole('button', { name: new RegExp('^' + label + ':') });
+    const prefix = trigger.locator('.setting-field-label');
+    await prefix.hover();
+    await expect(prefix).toHaveCSS('color', accent);
+    await expect(trigger.locator('bdi')).toHaveCSS('color', accent);
+    await prefix.click();
+    await expect(toolbar.getByRole('listbox', { name: label, exact: true })).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(trigger).toBeFocused();
+    await expect(trigger).toHaveCSS('outline-style', 'solid');
+  }
+  const fields = toolbar.getByRole('combobox');
+  await expect(fields).toHaveCount(6);
+  for (const field of await fields.all()) {
+    const surface = field.locator('..');
+    const icon = surface.locator(':scope > svg');
+    const arrow = surface.getByRole('button');
+    await field.scrollIntoViewIfNeeded();
+    if (await icon.count()) {
+      const box = (await icon.boundingBox())!;
+      await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+      await expect(icon).toHaveCSS('color', accent);
+    } else await field.hover();
+    await expect(field).toHaveCSS('color', accent);
+    await expect(arrow).toHaveCSS('color', accent);
+    await arrow.hover();
+    await expect(field).toHaveCSS('color', accent);
+    await field.focus();
+    await expect(surface).toHaveCSS('outline-style', 'solid');
+    await expect(field).toHaveCSS('outline-style', 'none');
+    await expect(field).toHaveCSS('box-shadow', 'none');
+  }
+  await page.emulateMedia({ forcedColors: 'active' });
+  const focused = toolbar.locator('input:focus');
+  await expect(focused.locator('..')).toHaveCSS('outline-style', 'solid');
+  await expect(focused).toHaveCSS('outline-style', 'none');
 });
 
 test('the Word style trigger and anchored menu stay compact at desktop and phone widths', async ({ page }) => {
@@ -1082,13 +1139,20 @@ test('mobile typography browses without text focus and stays anchored when the k
           Math.round((zoom.left + zoom.right - bar.left - bar.right) / 2)];
       })).toEqual([12, 12, 0]);
     }
+    const touch = await page.context().newCDPSession(page);
     for (const [label, option] of [['字体', 'Arial'], ['字号（磅）', '五号 10.5 pt']]) {
       const button = word.getByRole('button', { name: label, exact: true });
       const field = word.getByRole('combobox', { name: label, exact: true });
       await expect(field).toBeEnabled({ timeout: 12_000 });
       await expect(field).toHaveCSS('font-size', '16px');
       const box = (await field.boundingBox())!;
-      await page.touchscreen.tap(box.x + 12, box.y + box.height / 2);
+      await touch.send('Input.dispatchTouchEvent', {
+        type: 'touchStart', touchPoints: [{ x: box.x + 12, y: box.y + box.height / 2 }],
+      });
+      await expect(button).toHaveAttribute('data-touch-active', '');
+      await expect.poll(() => button.evaluate(node => node.getAnimations().length)).toBe(0);
+      await expect(button).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+      await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
       const list = word.getByRole('listbox', { name: label, exact: true });
       await expect(list.getByRole('option', { name: option, exact: true })).toBeVisible();
       if (label === '字体') await expect(list.getByRole('option', { name: 'Document Font', exact: true })).toHaveCount(1);
@@ -1114,10 +1178,12 @@ test('mobile typography browses without text focus and stays anchored when the k
       await expect(editor).toBeFocused();
       await button.tap();
       await expect(button).toBeFocused();
+      await expect(button).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
       await expect(list).toBeVisible();
       await button.tap();
       await expect(list).toBeHidden();
     }
+    await touch.detach();
     const font = word.getByRole('combobox', { name: '字体', exact: true });
     const openFont = () => word.getByRole('button', { name: '字体', exact: true }).tap();
     const custom = word.getByRole('button', { name: '自定义…', exact: true });
@@ -1155,6 +1221,37 @@ test('mobile typography browses without text focus and stays anchored when the k
       const menuAllowed = field.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
       return { menuAllowed, collapsed: field.selectionStart === field.selectionEnd };
     })).toEqual({ menuAllowed: false, collapsed: true });
+  } finally { await page.close(); }
+});
+
+test('mobile paragraph and zoom controls stay transparent while pressed', async ({ browser }) => {
+  const page = await browser.newPage({ locale: 'zh-CN', isMobile: true, hasTouch: true, colorScheme: 'dark', viewport: { width: 390, height: 844 } });
+  try {
+    await page.goto(origin + '/writing');
+    await openFile(page, 'Paragraph controls.docx', await Packer.toBuffer(new Document({
+      sections: [{ children: [new Paragraph('Paragraph controls')] }],
+    })));
+    const touch = await page.context().newCDPSession(page);
+    const controls = page.locator('.writing-word-paragraph-fields .writing-combo-trigger, .writing-zoom > button');
+    await expect(controls).toHaveCount(6);
+    for (const button of await controls.all()) {
+      await button.scrollIntoViewIfNeeded();
+      const box = (await button.boundingBox())!;
+      await touch.send('Input.dispatchTouchEvent', {
+        type: 'touchStart', touchPoints: [{ x: box.x + box.width / 2, y: box.y + box.height / 2 }],
+      });
+      await expect(button).toHaveAttribute('data-touch-active', '');
+      await expect.poll(() => button.evaluate(node => node.getAnimations().length)).toBe(0);
+      await expect(button).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+      await touch.send('Input.dispatchTouchEvent', { type: 'touchCancel', touchPoints: [] });
+    }
+    const spacing = page.getByRole('button', { name: '行距（倍）', exact: true });
+    await spacing.tap();
+    const choices = page.getByRole('listbox', { name: '行距（倍）', exact: true });
+    await choices.getByRole('option', { name: '1.5', exact: true }).tap();
+    await expect(choices).toBeHidden();
+    await expect(page.getByRole('combobox', { name: '行距（倍）', exact: true })).toHaveValue('1.5');
+    await touch.detach();
   } finally { await page.close(); }
 });
 

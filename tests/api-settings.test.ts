@@ -66,3 +66,14 @@ it('migrates the Writing catalogue, preserves the key and view, and reseals non-
   expect(await readAiCredentials('p')).toEqual([]);
   expect((await readApiSettings('p'))?.models).toEqual([revised, { ...revised, model: 'secondary' }]);
 });
+
+it('rejects a Writing model removed after the picker opened', async () => {
+  const profile = crypto.randomUUID();
+  const first: WritingModel = { provider: 'openai', model: 'first' };
+  const stale: WritingModel = { provider: 'openai', model: 'stale' };
+  const active = writingModelIdentity(first);
+  const snapshot = await saveApiModels(profile, [], [first, stale], active);
+  await saveApiModels(profile, snapshot.models, [first], active);
+  await expect(chooseApiModel(profile, 'writing', writingModelIdentity(stale))).rejects.toThrow('API_CONFIG_CHANGED');
+  expect(effectiveApiModel(await readApiSettings(profile), 'writing')).toBe(active);
+});

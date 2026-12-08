@@ -7,7 +7,7 @@ import { catalogueCacheName, cataloguePath, previousOfflineCaches, publicResourc
 import { readResourceBytes } from './data/resourceBytes';
 import { pageSeo, renderPageHtml } from './shared/seo';
 import { requestLocale } from './shared/locale';
-import { isBuildAsset, nextAssetHistory, type AssetHistory } from './workerAssetHistory';
+import { assetHistorySchema, isBuildAsset, nextAssetHistory, type AssetHistory } from './workerAssetHistory';
 
 const sw = self as unknown as ServiceWorkerGlobalScope & { lingfernPrecache: PrecacheEntry[] };
 const precache = new PrecacheController();
@@ -38,9 +38,9 @@ async function verifiedResource(response: Response | undefined, file: { bytes: n
 registerRoute(({ request, url }) => request.method === 'GET' && url.origin === sw.location.origin && communityMedia.test(url.pathname) && !url.search && !request.headers.has('Authorization'), async ({ request, url }) => {
   const match = communityMedia.exec(url.pathname)!;
   const hash = match[1] ?? match[2];
-  const cache = await caches.open(`lingfern-community-${hash}`);
-  if (!await cache.match(`/audio/community-${hash}/ready`)) return new Response('Not found', { status: 404 });
-  const response = await cache.match(url.pathname);
+  const options = { cacheName: `lingfern-community-${hash}` };
+  if (!await caches.match(`/audio/community-${hash}/ready`, options)) return new Response('Not found', { status: 404 });
+  const response = await caches.match(url.pathname, options);
   return response ? serveCached(request, response) : new Response('Not found', { status: 404 });
 });
 
@@ -90,8 +90,8 @@ sw.addEventListener('install', event => {
 const historyCache = 'lingfern-build-asset-history-v1', historyKey = '/build-asset-history';
 let history: Promise<AssetHistory | undefined> | undefined;
 const loadHistory = () => history ??= (async () => {
-  const stored = await (await caches.open(historyCache)).match(historyKey);
-  return stored?.json() as Promise<AssetHistory> | undefined;
+  const stored = await caches.match(historyKey, { cacheName: historyCache });
+  if (stored) return assetHistorySchema.safeParse(await stored.json().catch(() => undefined)).data;
 })();
 
 sw.addEventListener('activate', event => {

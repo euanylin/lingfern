@@ -78,7 +78,7 @@ export function dismissOnScroll(popup: HTMLElement, close: () => void, { update,
 }
 
 type Option = { value: string; label: string; lang?: string; palette?: string; keepOpen?: boolean };
-type Props = { floating?: boolean; display?: string; displayDetail?: string; triggerRef?: RefObject<HTMLButtonElement | null>; label: string; options: Option[]; disabled?: boolean; pending?: boolean; variant?: 'setting' | 'field'; description?: string; footer?: ReactNode } & ({ multiple?: false; value: string; onChange: (value: string) => void } | { multiple: true; value: string[]; onChange: (value: string[]) => void });
+type Props = { floating?: boolean; display?: string; displayDetail?: string; triggerRef?: RefObject<HTMLButtonElement | null>; label: string; options: Option[]; disabled?: boolean; pending?: boolean; variant?: 'setting' | 'field'; fieldIcon?: ReactNode; description?: string; footer?: ReactNode } & ({ multiple?: false; value: string; onChange: (value: string) => void } | { multiple: true; value: string[]; onChange: (value: string[]) => void });
 
 export function SettingsPicker(props: Props) {
   const { label, value, options, disabled = false, pending, variant = 'setting', description, displayDetail, footer } = props;
@@ -230,7 +230,7 @@ export function SettingsPicker(props: Props) {
     <span className={variant !== 'setting' ? 'sr-only' : undefined}><span>{label}</span>{description && <small id={`${id}-description`} className="setting-description">{description}</small>}</span>
     {/* Focus before Safari dispatches blur and click. */}
     <button ref={trigger} className="setting-trigger" type="button" data-value={props.multiple ? props.value.join(',') : value} disabled={blocked} aria-disabled={pending || undefined} aria-label={`${label}: ${selectedText}`} aria-describedby={descriptions || undefined} aria-haspopup={hasFooter ? 'dialog' : 'listbox'} aria-expanded={open} aria-controls={`${id}-options`} onPointerDown={() => trigger.current?.focus({ preventScroll: true })} onMouseDown={event => event.preventDefault()} onClick={toggle} onKeyDown={event => move(event, selected)}>
-      {variant === 'field' && <span className="setting-field-label" aria-hidden="true">{label}</span>}
+      {variant === 'field' && <span className="setting-field-label" aria-hidden="true">{props.fieldIcon ?? label}</span>}
       <span><bdi lang={options[selected]?.lang}>{selectedText}</bdi>{showDetail && <small id={`${id}-detail`} className="setting-trigger-detail" dir="auto">{displayDetail}</small>}</span>
       {variant !== 'field' && <span className="setting-chevron" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" focusable="false"><path d="m6 9 6 6 6-6"/></svg></span>}
     </button>

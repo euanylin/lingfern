@@ -127,7 +127,7 @@ test.describe('installed Writing', () => {
     await expect(page.locator('.writing-editor h1')).toHaveText('Section');
     await expect(page.locator('.writing-editor strong')).toHaveText('bold');
     await expect(page.locator('.writing-editor li')).toHaveCount(2);
-    // There is one editing surface: the rendered editor writes Markdown, it does not need a source toggle.
+    // The rich editor is the only editing surface.
     await editor.click();
     await page.keyboard.press('ControlOrMeta+End');
     await page.keyboard.insertText(' added');
@@ -682,7 +682,7 @@ test('assistant presents a conversation above its composer and keeps provider co
   await expect(composer).toBeInViewport();
   await expect(assistant.locator('.writing-chat-empty')).toBeVisible();
   await expect(assistant.locator('.writing-chat-empty-quote')).not.toHaveText('');
-  // Prefer a single fitted line; when two lines are required they stay even and within two rows.
+  // Allow at most two balanced lines.
   const quoteMetrics = await assistant.locator('.writing-chat-empty-quote').evaluate(element => {
     const style = getComputedStyle(element);
     const lineHeight = parseFloat(style.lineHeight) || parseFloat(style.fontSize) * 1.55;
@@ -917,7 +917,7 @@ test('document manager renames, files, searches and restores documents', async (
   await field.press('Enter');
   await expect(panel.locator('.writing-documents-title')).toHaveText(['论文初稿']);
 
-  // File it into a folder: nested paths show the leaf name and keep the full path on the list.
+  // Show the folder leaf while retaining its full path.
   await panel.locator('.writing-documents-more').first().click();
   await panel.getByRole('menuitem', { name: '移动到文件夹' }).click();
   const destination = panel.getByRole('combobox', { name: '移动到文件夹' });
@@ -1598,7 +1598,11 @@ test('the narrow assistant keeps model settings and backup controls within its p
   const fieldSurface = await keyField.evaluate(input => getComputedStyle(input).backgroundColor);
   const cardSurface = await assistant.locator('.writing-model-form').evaluate(form => getComputedStyle(form).backgroundColor);
   expect(fieldSurface).not.toBe(cardSurface);
-  await keyField.focus();
+  await keyField.click();
+  await expect(keyField).toHaveCSS('background-color', fieldSurface);
+  await page.keyboard.press('Shift+Tab');
+  await page.keyboard.press('Tab');
+  await expect(keyField).toBeFocused();
   await expect(keyField).not.toHaveCSS('background-color', fieldSurface);
   const backup = assistant.locator('.writing-model-sync');
   await expect(backup.getByLabel('备份口令')).toBeVisible();
@@ -1665,6 +1669,12 @@ test('assistant previews selected extensions, sends only the intended content an
   await skill.getByRole('button', { name: '禁用' }).click();
   await skill.getByRole('button', { name: '启用' }).click();
   await expect(assistant.locator('.writing-selected-skills')).toHaveCount(0);
+  await assistant.getByRole('button', { name: '返回', exact: true }).click();
+  await assistant.getByRole('button', { name: '重新生成' }).click();
+  await expect.poll(() => requests[1]).toEqual(requests[0]);
+  await expect(composer).toHaveValue('Continue');
+  await assistant.getByRole('button', { name: '助手设置' }).click();
+  await assistant.getByRole('menuitem', { name: '扩展', exact: true }).click();
   await upload('plugin.json', JSON.stringify({ commands: [{ name: 'Append example', prompt: 'Add an example' }] }));
   const plugin = assistant.locator('.writing-extensions li').filter({ hasText: 'plugin.json' });
   await plugin.getByRole('button', { name: '启用' }).click();
@@ -1672,7 +1682,7 @@ test('assistant previews selected extensions, sends only the intended content an
   await expect(composer).toHaveValue('Continue\nAdd an example');
   await expect(preview).toHaveCount(0);
   await composer.press('Enter');
-  await expect.poll(() => requests[1]).toEqual([]);
+  await expect.poll(() => requests[2]).toEqual([]);
   await assistant.getByRole('button', { name: '助手设置' }).click();
   await assistant.getByRole('menuitem', { name: '扩展', exact: true }).click();
   await assistant.getByRole('button', { name: '按指令匹配技能' }).click();
@@ -2201,7 +2211,7 @@ test('editing a saved key can be cancelled, keeps focus, and names a blank label
   await form.getByRole('button', { name: '取消', exact: true }).click();
   await expect(form).toHaveCount(0);
 
-  // A blank label falls back to the key's last four characters in the list and in storage.
+  // Use the last four key characters when the label is blank.
   await assistant.getByRole('button', { name: /^编辑密钥:/ }).first().click();
   await form.getByLabel('密钥名称（可选）').fill('');
   await form.getByRole('button', { name: '保存', exact: true }).click();

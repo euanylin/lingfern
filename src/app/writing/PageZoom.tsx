@@ -190,7 +190,7 @@ export function PageZoom({ zoom, setZoom, auto, isFit, levels = presets }: {
       const x = (a.clientX + b.clientX) / 2, y = (a.clientY + b.clientY) / 2;
       if (!initial) { start = { ...startPinch(area, x, y), distance, ids: [a.identifier, b.identifier] }; return; }
       if (event.type !== 'touchmove' && !ending) return;
-      // Intermediate touch events can arrive before the editor has committed the last scale.
+      // Touch events can arrive before Word applies the last scale.
       latest = { scale: initial.zoom * distance / initial.distance, x, y, point: initial.point };
       if (!frame) frame = requestAnimationFrame(paint);
     };
@@ -207,7 +207,7 @@ export function PageZoom({ zoom, setZoom, auto, isFit, levels = presets }: {
       pinch(event);
       if (!start || tracking) return;
       tracking = new AbortController();
-      // Word replaces the touched page. Subsequent events still target the original nodes.
+      // Pinch events keep targeting the page Word replaced.
       for (const target of new Set([...event.touches].map(touch => touch.target))) {
         for (const type of ['touchmove', 'touchend', 'touchcancel'] as const) {
           target.addEventListener(type, pinch as EventListener, { passive: false, signal: tracking.signal });

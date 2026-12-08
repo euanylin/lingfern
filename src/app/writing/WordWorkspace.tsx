@@ -2,11 +2,10 @@ import type { FirstFormat } from './WordFormatting';
 import { useEffect, useRef, useState, type RefObject } from 'react';
 import { readWritingDocument, saveWriting } from '../../data/writing';
 import type { Locale } from '../../shared/locale';
-import type { WritingRevision } from '../../shared/writing';
+import { writingFields, type WritingRevision } from '../../shared/writing';
 import type { WritingCopy } from './copy';
 import { exportWord, projectWord, renderMarkdown } from './formats';
 import { wordLocale } from './wordLocale';
-import { contentOf } from './useWriting';
 import type { ReportSelection } from './offsets';
 import './word-workspace.css';
 
@@ -62,7 +61,7 @@ export default function WordWorkspace({ row, profileId, locale, t, settle, remem
     const now = Date.now();
     const checkpoint = now - lastCheckpoint.current >= 30_000;
     const saved = await saveWriting(profileId, current.id, current.revision, {
-      ...contentOf(current), markdown, docx: encodeWordSource(bytes), originalDocx: current.originalDocx ?? current.docx,
+      ...writingFields(current), markdown, docx: encodeWordSource(bytes), originalDocx: current.originalDocx ?? current.docx,
     }, checkpoint);
     if (checkpoint) lastCheckpoint.current = now;
     revision.current = saved;

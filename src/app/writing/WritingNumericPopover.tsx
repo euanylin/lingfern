@@ -20,7 +20,10 @@ export function WritingNumericPopover({ anchor, title, fields, confirm, cancel, 
     focus?.focus({ preventScroll: true });
     const observer = new ResizeObserver(position);
     observer.observe(panel);
-    const stop = dismissOnScroll(panel, () => panel.hidePopover(), { onViewportScroll: position });
+    const stop = dismissOnScroll(panel, () => {
+      if (panel.contains(document.activeElement)) anchor.focus({ preventScroll: true });
+      panel.hidePopover();
+    }, { onViewportScroll: position });
     window.addEventListener('resize', position);
     visual?.addEventListener('resize', position);
     return () => {

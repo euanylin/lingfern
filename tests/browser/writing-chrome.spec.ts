@@ -6,7 +6,6 @@ import { paletteIds } from '../../src/shared/palettes';
 
 const origin = 'http://127.0.0.1:8787';
 
-// Creating a document is async, so wait for the row count to grow before acting on the new row.
 async function createDoc(rail: import('@playwright/test').Locator, title: string) {
   const before = await rail.locator('.writing-documents-open').count();
   await rail.getByRole('button', { name: '新建文档' }).click();
@@ -502,7 +501,7 @@ test('trash deletes a single document permanently and can be emptied, without to
 });
 
 test('writing rail labels meet AA contrast in every palette and both display modes', async ({ page }) => {
-  // 33 palettes × 2 modes, each waiting for its surface fade to settle, needs more than the default.
+  // Allow the surface transition to settle for each palette and mode.
   test.setTimeout(120_000);
   await page.setViewportSize({ width: 1440, height: 940 });
   await page.goto(origin + '/writing');
@@ -512,8 +511,7 @@ test('writing rail labels meet AA contrast in every palette and both display mod
   await page.keyboard.press('Escape');
 
   const failures: string[] = [];
-  // Park the pointer and focus away from the rail: a hovered or focused row paints a different
-  // surface, and this check is about the labels as a reader normally sees them.
+  // Measure the resting label colors.
   await page.mouse.move(0, 0);
   await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
   for (const palette of paletteIds) {
@@ -743,6 +741,114 @@ for (const locale of Object.keys(languagePacks) as Locale[]) {
     }
   });
 }
+
+test('Writing shows focus on the editable surface and the active document action', async ({ page }) => {
+  await page.setViewportSize({ width: 1512, height: 820 });
+  await page.goto(origin + '/writing');
+  await page.locator('.writing-empty-create').click();
+  await openWritingPanels(page, 'documents', 'assistant');
+  await page.keyboard.press('Tab');
+  for (const selector of ['.writing-document-name', '.writing-documents-search', '.writing-chat-compose']) {
+    const surface = page.locator(selector);
+    const field = surface.locator(':scope > :is(input, textarea)');
+    await field.focus();
+    await expect(surface).toHaveCSS('outline-style', 'solid');
+    await expect(field).toHaveCSS('outline-style', 'none');
+  }
+  const editor = page.locator('.writing-editor .tiptap');
+  await editor.focus();
+  await expect(editor).toHaveCSS('outline-style', 'solid');
+  const row = page.locator('.writing-documents-row[data-current]');
+  const checkbox = row.getByRole('checkbox');
+  const title = row.locator('.writing-documents-open');
+  const more = row.locator('.writing-documents-more');
+  await checkbox.focus();
+  await expect(row.locator('.writing-row-select')).toHaveCSS('outline-style', 'solid');
+  await page.keyboard.press('Tab');
+  await expect(title).toBeFocused();
+  await expect(title).toHaveCSS('outline-style', 'solid');
+  await page.keyboard.press('Tab');
+  await expect(more).toBeFocused();
+  await expect(more).toHaveCSS('outline-style', 'solid');
+  await expect(title).toHaveCSS('outline-style', 'none');
+  await page.emulateMedia({ forcedColors: 'active' });
+  await checkbox.focus();
+  await expect(row.locator('.writing-row-select')).toHaveCSS('outline-style', 'solid');
+  await expect(checkbox).toHaveCSS('outline-style', 'none');
+});
+
+test('keyboard cancellation and Back return focus to the Writing controls that opened the view', async ({ page }) => {
+  await page.setViewportSize({ width: 1512, height: 820 });
+  await page.goto(origin + '/writing');
+  await page.locator('.writing-empty-create').click();
+  await openWritingPanels(page, 'documents', 'assistant');
+  const more = page.locator('.writing-documents-more').first();
+  await more.press('Enter');
+  await page.getByRole('menuitem', { name: '重命名', exact: true }).press('Enter');
+  const rename = page.getByRole('textbox', { name: '重命名', exact: true });
+  await expect(rename).toBeFocused();
+  await rename.press('Escape');
+  await expect(more).toBeFocused();
+  await page.locator('.writing-documents-row').getByRole('checkbox').press('Space');
+  const batch = page.locator('.writing-batch');
+  const move = batch.getByRole('button', { name: '批量移动', exact: true });
+  await move.press('Enter');
+  const folder = batch.getByRole('combobox', { name: '移动到文件夹', exact: true });
+  await expect(folder).toBeFocused();
+  await folder.press('Escape');
+  await expect(move).toBeFocused();
+  const trash = batch.getByRole('button', { name: '移到回收站', exact: true });
+  await trash.press('Enter');
+  const cancel = batch.getByRole('button', { name: '取消', exact: true });
+  await expect(cancel).toBeFocused();
+  await cancel.press('Escape');
+  await expect(trash).toBeFocused();
+  const file = page.locator('.writing-file-trigger');
+  await file.press('Enter');
+  const saveAs = page.locator('.writing-file-menu').getByRole('button', { name: /^另存为/ });
+  await saveAs.press('Enter');
+  const fileBack = page.locator('.writing-file-back');
+  await expect(fileBack).toBeFocused();
+  await fileBack.press('Enter');
+  await expect(saveAs).toBeFocused();
+  await saveAs.press('Escape');
+  await expect(file).toBeFocused();
+  const assistant = page.locator('#writing-assistant');
+  const menu = assistant.getByRole('button', { name: '助手设置', exact: true });
+  await menu.press('Enter');
+  await assistant.getByRole('menuitem', { name: '模型设置', exact: true }).press('Enter');
+  const settingsBack = assistant.getByRole('button', { name: '返回', exact: true });
+  await expect(settingsBack).toBeFocused();
+  await settingsBack.press('Enter');
+  await expect(menu).toBeFocused();
+  const addModel = assistant.getByRole('button', { name: '添加模型', exact: true });
+  await addModel.focus();
+  await expect(addModel).toHaveCSS('outline-style', 'solid');
+  await addModel.press('Enter');
+  await expect(settingsBack).toBeFocused();
+  await settingsBack.press('Enter');
+  await expect(addModel).toBeFocused();
+});
+
+test('touch editing keeps focus without a keyboard ring in the title and composer', async ({ browser }) => {
+  const page = await browser.newPage({ locale: 'zh-CN', isMobile: true, hasTouch: true, viewport: { width: 390, height: 820 } });
+  try {
+    await page.goto(origin + '/writing');
+    await page.locator('.writing-empty-create').tap();
+    await page.emulateMedia({ forcedColors: 'active' });
+    const title = page.locator('.writing-filename');
+    await title.tap();
+    await expect(title).toBeFocused();
+    await expect(title).toHaveCSS('outline-style', 'none');
+    await expect(title.locator('..')).toHaveCSS('outline-style', 'none');
+    await page.locator('.writing-agent-trigger').tap();
+    const prompt = page.locator('.writing-chat-compose textarea');
+    await prompt.tap();
+    await expect(prompt).toBeFocused();
+    await expect(prompt).toHaveCSS('outline-style', 'none');
+    await expect(prompt.locator('..')).toHaveCSS('outline-style', 'none');
+  } finally { await page.close(); }
+});
 
 test('Writing pickers indicate keyboard focus without underlining text', async ({ page }) => {
   await page.setViewportSize({ width: 656, height: 760 });

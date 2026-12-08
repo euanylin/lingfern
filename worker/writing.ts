@@ -22,7 +22,7 @@ const gradingPrompt = 'You assess reading or listening comprehension. The entire
 function googleStream(body: ReadableStream<Uint8Array>) {
   const decoder = new TextDecoder();
   const encoder = new TextEncoder();
-  let buffer = '', total = 0, finished = false;
+  let buffer = '', total = 0;
   const event = (value: unknown) => encoder.encode('data: ' + JSON.stringify(value) + '\n\n');
   function consume(data: string, controller: TransformStreamDefaultController<Uint8Array>) {
     buffer += data;
@@ -43,21 +43,22 @@ function googleStream(body: ReadableStream<Uint8Array>) {
         controller.terminate();
         return;
       }
-      if (reason === 'STOP') finished = true;
       const text = (candidate?.content?.parts ?? []).map(part => typeof part?.text === 'string' && !part.thought ? part.text : '').join('');
-      if (!text) continue;
-      total += text.length;
-      if (total > 200_000) throw new Error('PROVIDER_CAPACITY');
-      controller.enqueue(event({ delta: { text } }));
+      if (text) {
+        total += text.length;
+        if (total > 200_000) throw new Error('PROVIDER_CAPACITY');
+        controller.enqueue(event({ delta: { text } }));
+      }
+      if (reason === 'STOP') {
+        controller.enqueue(encoder.encode('data: [DONE]\n\n'));
+        controller.terminate();
+        return;
+      }
     }
   }
   return body.pipeThrough(new TransformStream<Uint8Array, Uint8Array>({
     transform(chunk, controller) { consume(decoder.decode(chunk, { stream: true }), controller); },
-    flush(controller) {
-      consume(decoder.decode() + '\n', controller);
-      // EOF alone does not confirm a complete reply.
-      if (finished) controller.enqueue(encoder.encode('data: [DONE]\n\n'));
-    },
+    flush(controller) { consume(decoder.decode() + '\n', controller); },
   }));
 }
 
@@ -375,12 +376,12 @@ export async function writingExtensionRoute(request: Request, env: { LOCAL_AUTH?
       if (!response.ok) { await response.body?.cancel(); throw new Error('GITHUB'); }
       return JSON.parse(new TextDecoder().decode(await boundedBody(response.body, limit)));
     };
-    const tree = z.object({ truncated: z.literal(false), tree: z.array(z.object({ path: z.string(), type: z.string(), mode: z.string(), sha: z.string().regex(/^[a-f0-9]{40}$/), size: z.number().optional() })) })
+    const tree = z.object({ truncated: z.literal(false), tree: z.array(z.object({ path: z.string(), type: z.string(), mode: z.string(), sha: z.string().regex(/^[a-f0-9]{40}$/), size: z.number().int().nonnegative().optional() })) })
       .parse(await get('/git/trees/' + commit + '?recursive=1', 2_000_000));
     const files = tree.tree.filter(item => item.type === 'blob' && item.mode === '100644' && (
       item.path === path || item.path.startsWith(path + '/') && /\.(md|txt|json|csv|yaml|yml|py|js|sh|ts)$/.test(item.path)
     ));
-    if (!files.length || files.length > 12 || files.some(file => !file.size || file.size > 64_000) || files.reduce((total, file) => total + file.size!, 0) > 300_000) throw new Error('GITHUB_SIZE');
+    if (!files.length || files.length > 12 || files.some(file => file.size === undefined || file.size > 64_000) || files.reduce((total, file) => total + file.size!, 0) > 300_000) throw new Error('GITHUB_SIZE');
     const published = await Promise.all(files.map(async file => {
       const blob = z.object({ encoding: z.literal('base64'), content: z.string(), size: z.literal(file.size!) }).parse(await get('/git/blobs/' + file.sha, 100_000));
       const bytes = Uint8Array.from(atob(blob.content.replace(/\s/g, '')), char => char.charCodeAt(0));

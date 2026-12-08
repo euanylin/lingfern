@@ -2,7 +2,7 @@ import { storedSyncConsent } from './syncClient';
 import { readSyncAccount } from './syncAccount';
 import { db, settings } from './db';
 import { appendSyncEvent, readSyncEvents, type Clock } from './sync';
-import { writingHeads, writingSyncVersion, type WritingRevision, type WritingSyncVersion } from '../shared/writing';
+import { writingFields, writingHeads, writingSyncVersion, type WritingRevision, type WritingSyncVersion } from '../shared/writing';
 import { saveWriting } from './writing';
 
 const bases = db.table('writingSyncBase');
@@ -12,16 +12,16 @@ const events = db.table('syncEvents');
 const clocks = db.table('syncClocks');
 
 export async function syncedWriting(profileId: string) {
-  const rows = (await readSyncEvents(profileId, db, ['writing_version'])).flatMap(event => event.type === 'writing_version' ? [event.payload] : []);
-  const grouped = new Map<string, WritingSyncVersion[]>();
-  for (const row of rows) {
-    const group = grouped.get(row.id) ?? [];
-    group.push(row);
+  const grouped = new Map<string, Map<string, WritingSyncVersion>>();
+  for (const event of await readSyncEvents(profileId, db, ['writing_version'])) {
+    if (event.type !== 'writing_version') continue;
+    const row = event.payload;
+    const group = grouped.get(row.id) ?? new Map<string, WritingSyncVersion>();
+    group.set(row.revision, row);
     grouped.set(row.id, group);
   }
   return [...grouped].flatMap(([id, entries]) => {
-    const unique = new Map(entries.map(row => [row.revision, row]));
-    const heads = writingHeads([...unique.values()]);
+    const heads = writingHeads([...entries.values()]);
     return heads.map(version => ({ id, version, conflict: heads.length > 1 }));
   });
 }
@@ -44,11 +44,11 @@ export async function queueWriting(profileId: string, document: WritingRevision)
 
 export async function adoptWriting(profileId: string, incoming: WritingSyncVersion, expected?: string, automatic = false) {
   await db.transaction('rw', docs, versions, bases, clocks, async () => {
-    const { id, revision, title, markdown, folder, deleted, docx, originalDocx } = incoming;
+    const { id, revision } = incoming;
     const prior = await bases.get([profileId, id]);
     // Never replay a synced head over an unqueued local edit.
     if (automatic && prior?.local !== expected) throw new Error('WRITING_CONFLICT');
-    const saved = await saveWriting(profileId, id, expected, { title, markdown, folder, deleted, docx, originalDocx }, true);
+    const saved = await saveWriting(profileId, id, expected, writingFields(incoming), true);
     const parents = automatic ? [revision] : [...new Set([...(prior?.parents ?? []), revision])];
     if (parents.length > 30) throw new Error('SYNC_CAPACITY');
     await bases.put({ profileId, id, local: parents.length === 1 ? saved.revision : undefined, parents });
@@ -57,7 +57,7 @@ export async function adoptWriting(profileId: string, incoming: WritingSyncVersi
 
 // Only a single agreed head can advance the local copy.
 export async function applyWritingSync(profileId: string) {
-  // Never compare stale heads against a newer local save and its newly queued base.
+  // Read remote heads and local bases in the same snapshot.
   const { byId, keys, rows, prior } = await db.transaction('r', events, docs, bases, async () => {
     const heads = await syncedWriting(profileId);
     const byId = new Map(heads.map(head => [head.id, head]));
@@ -72,7 +72,7 @@ export async function applyWritingSync(profileId: string) {
     // Do not recreate a locally purged tombstone.
     if (!current && version.deleted) continue;
     if (current && prior[index]?.local === current.revision && prior[index].parents[0] === version.revision) continue;
-    // A restored copy can match the remote head without having its sync base.
+    // Link matching restored documents without adding a checkpoint.
     if (current && current.title === version.title && current.folder === version.folder
       && current.markdown === version.markdown && current.deleted === version.deleted && current.docx === version.docx && current.originalDocx === version.originalDocx) {
       await db.transaction('rw', docs, bases, async () => {

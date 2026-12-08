@@ -101,7 +101,7 @@ function finishDoc(bytes: Uint8Array<ArrayBuffer>) {
         if (offset === undefined) throw new Error('WRITING_FORMAT');
         view(props).setUint32(2, offset, true);
       }
-      // doc-codec writes only the Latin font and size. Mirror them for East Asian and complex scripts.
+      // Copy Latin font and size into the other script slots.
       const formatted = [...props];
       for (const { sprm, operand } of readGrpprl(props)) {
         if (sprm.value === 0x4a4f) formatted.push(0x50, 0x4a, ...operand, 0x51, 0x4a, ...operand, 0x5e, 0x4a, ...operand);
@@ -121,7 +121,7 @@ function finishDoc(bytes: Uint8Array<ArrayBuffer>) {
   const replacements = new Map<string, Uint8Array<ArrayBuffer>>();
   if (pictures) replacements.set('Data', pictures);
   if (expanded) {
-    // Repack character properties without moving the text, paragraph pages or section records.
+    // Repack character properties without moving other records.
     const limit = pages.keyAt(pages.count);
     const rebuilt = buildChpxPages(runs, limit);
     const extra = Math.ceil(word.length / FKP_PAGE_SIZE);

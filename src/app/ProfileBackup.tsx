@@ -67,15 +67,18 @@ export function ProfileBackup({ locale, activeProfile, selectedProfile, onProfil
     setExporting(timestamp); setExportName(''); setExportError(''); setFeedback(undefined);
   }
   function closeDelete() { if (busy) return; closeModal(dialog.current, () => { setConfirming(undefined); setDeleteError(''); removeButton.current?.focus(); }); }
-  // Count live documents first so the confirmation can state exactly what the deletion destroys.
+  // Include trashed documents in the deletion warning.
   async function askDelete() {
     const target = items?.find(profile => profile.id === activeProfile);
-    if (!target) return;
-    setDeleteError(''); setConfirming(target); setConfirmDocuments(0);
+    if (!target || busy) return;
+    const current = revision.current;
+    setBusy(true); setFeedback(undefined);
     try {
-      const rows = await db.table('writingDocuments').where('profileId').equals(target.id).toArray() as { deleted: boolean }[];
-      setConfirmDocuments(rows.filter(row => !row.deleted).length);
-    } catch { setConfirmDocuments(0); }
+      const count = await db.table('writingDocuments').where('profileId').equals(target.id).count();
+      if (current !== revision.current) return;
+      setConfirmDocuments(count); setDeleteError(''); setConfirming(target);
+    } catch { if (current === revision.current) setFeedback({ profileId: target.id, key: 'failed' }); }
+    finally { if (current === revision.current) setBusy(false); }
   }
   async function remove() {
     if (!confirming || busy) return;

@@ -67,3 +67,18 @@ test('an active sync lock blocks deletion and leaves the confirmation retryable'
   await expect(dialog).toHaveCount(0);
   await expect(page.locator('.profile-backup .setting-trigger')).not.toHaveAttribute('data-value', 'local-guest');
 });
+
+test('the profile deletion warning includes documents in the trash', async ({ page }) => {
+  await page.goto('/settings');
+  await expect(page.locator('.profile-backup .setting-trigger')).toHaveAttribute('data-value', 'local-guest');
+  await page.evaluate(async () => {
+    const { saveWriting } = await import('/src/data/writing.ts' as string);
+    await saveWriting('local-guest', crypto.randomUUID(), undefined, { title: 'Trashed draft', folder: '', markdown: 'Recoverable before deletion', deleted: true });
+  });
+  await page.locator('.profile-backup').getByRole('button', { name: '删除档案', exact: true }).click();
+  const dialog = page.getByRole('alertdialog');
+  await expect(dialog).toHaveAccessibleDescription(/还将删除 1 篇写作文档/);
+  await expect(dialog.getByRole('button', { name: '取消', exact: true })).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
+});

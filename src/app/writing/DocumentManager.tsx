@@ -1,5 +1,5 @@
 import { writingShortcut } from './shortcuts';
-import { memo, useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent } from 'react';
 import type { Locale } from '../../shared/locale';
 import type { WritingRevision } from '../../shared/writing';
 import type { WritingCopy } from './copy';
@@ -45,6 +45,9 @@ function DocumentManagerView({ t, locale, documents, selected, drafts, onSelect,
   const rail = useRef<HTMLDivElement>(null);
   const back = useRef<HTMLButtonElement>(null);
   const trashLink = useRef<HTMLButtonElement>(null);
+  const focusRowMenu = useCallback((id: string) => {
+    rail.current?.querySelector<HTMLButtonElement>(`[data-row-menu="${CSS.escape(id)}"]`)?.focus({ preventScroll: true });
+  }, []);
 
   useEffect(() => {
     if (!menu) return;
@@ -56,16 +59,18 @@ function DocumentManagerView({ t, locale, documents, selected, drafts, onSelect,
     const escape = (event: KeyboardEvent) => {
       if (event.defaultPrevented || event.key !== 'Escape') return;
       event.preventDefault();
-      const trigger = rail.current?.querySelector<HTMLButtonElement>(`[data-row-menu="${menu}"]`);
       setMenu(undefined);
-      trigger?.focus();
+      focusRowMenu(menu);
     };
     const popup = rail.current?.querySelector<HTMLElement>('[role=menu]');
-    const stop = popup && dismissOnScroll(popup, () => setMenu(undefined));
+    const stop = popup && dismissOnScroll(popup, () => {
+      if (popup.contains(document.activeElement)) focusRowMenu(menu);
+      setMenu(undefined);
+    });
     globalThis.document.addEventListener('pointerdown', close);
     globalThis.document.addEventListener('keydown', escape);
     return () => { stop?.(); globalThis.document.removeEventListener('pointerdown', close); globalThis.document.removeEventListener('keydown', escape); };
-  }, [menu]);
+  }, [menu, focusRowMenu]);
 
   useEffect(() => { if (view === 'trash') back.current?.focus(); }, [view]);
 
@@ -138,6 +143,7 @@ function DocumentManagerView({ t, locale, documents, selected, drafts, onSelect,
 
   async function runBatch(action: BatchAction, folder?: string, rows = chosen) {
     if (!rows.length || busy) return;
+    const trigger = document.activeElement;
     setBusy(true); setStatus(''); setPurging(undefined);
     try {
       const { done, failed } = await onBatch(action, rows, folder);
@@ -145,7 +151,26 @@ function DocumentManagerView({ t, locale, documents, selected, drafts, onSelect,
         : action === 'export' ? t.batchExported : '');
       if (action !== 'export') setPicked([]);
     } catch { setStatus(t.batchFailed); }
-    finally { setBatch('idle'); setBusy(false); }
+    finally {
+      setBatch('idle'); setBusy(false);
+      requestAnimationFrame(() => {
+        if (document.activeElement !== document.body) return;
+        const target = trigger instanceof HTMLElement && trigger.isConnected && !trigger.matches(':disabled')
+          ? trigger : rail.current?.querySelector<HTMLButtonElement>('.writing-documents-selectall');
+        target?.focus({ preventScroll: true });
+      });
+    }
+  }
+
+  function cancelBatch() {
+    setBatch('idle');
+    requestAnimationFrame(() => rail.current?.querySelector<HTMLButtonElement>(`[data-batch-action="${batch}"]`)?.focus({ preventScroll: true }));
+  }
+
+  function cancelPurge() {
+    const id = purging;
+    setPurging(undefined);
+    if (id) requestAnimationFrame(() => rail.current?.querySelector<HTMLButtonElement>(`[data-purge-trigger="${CSS.escape(id)}"]`)?.focus({ preventScroll: true }));
   }
 
   const blockedRows = chosen.filter(row => drafts.includes(row.id));
@@ -163,7 +188,7 @@ function DocumentManagerView({ t, locale, documents, selected, drafts, onSelect,
           const value = String(new FormData(event.currentTarget).get('folder') ?? '');
           void runBatch('move', value);
         }}>
-          <FolderField folders={folders} label={t.moveTo} custom={t.wordCustom} cancel={() => setBatch('idle')}/>
+          <FolderField folders={folders} label={t.moveTo} custom={t.wordCustom} cancel={cancelBatch}/>
           <button type="submit" className="button primary" disabled={busy || blockedRows.length > 0}>{t.batchMove}</button>
         </form>
         : batch === 'confirm'
@@ -171,16 +196,16 @@ function DocumentManagerView({ t, locale, documents, selected, drafts, onSelect,
             <p role="alert">{perm ? t.confirmPurge.replace('{count}', String(chosen.length)) : t.confirmTrash.replace('{count}', String(chosen.length))}</p>
             <div className="writing-actions">
               <button type="button" className="button" disabled={busy} onClick={() => void runBatch(perm ? 'purge' : 'trash')}>{perm ? t.purge : t.confirm}</button>
-              <button type="button" className="button" onClick={() => setBatch('idle')}>{t.cancel}</button>
+              <button type="button" className="button" autoFocus onClick={cancelBatch}>{t.cancel}</button>
             </div>
           </div>
           : <>
             <div className="writing-actions">
-              {!perm && <button type="button" className="button writing-batch-action" disabled={busy || blockedRows.length > 0}
+              {!perm && <button type="button" className="button writing-batch-action" data-batch-action="move" disabled={busy || blockedRows.length > 0}
                 onClick={() => setBatch('move')}><WritingIcon name="folder"/>{t.batchMove}</button>}
               <button type="button" className="button writing-batch-action" disabled={busy}
                 onClick={() => void runBatch('export')}><WritingIcon name="download"/>{t.batchDownload}</button>
-              <button type="button" className="button writing-batch-action" disabled={busy || blockedRows.length > 0}
+              <button type="button" className="button writing-batch-action" data-batch-action="confirm" disabled={busy || blockedRows.length > 0}
                 onClick={() => setBatch('confirm')}><WritingIcon name="trash"/>{perm ? t.purge : t.batchTrash}</button>
               <button type="button" className="button" onClick={() => { setPicked([]); setBatch('idle'); setStatus(''); }}>{t.clearSelection}</button>
             </div>
@@ -230,10 +255,15 @@ function DocumentManagerView({ t, locale, documents, selected, drafts, onSelect,
             const value = new FormData(event.currentTarget).get('title');
             setRenaming(undefined);
             onRename(row, String(value ?? ''));
+            requestAnimationFrame(() => focusRowMenu(row.id));
           }}>
             <input autoComplete="off" name="title" aria-label={t.rename} dir="auto" defaultValue={row.title} maxLength={160} autoFocus
               onBlur={event => { setRenaming(undefined); onRename(row, event.currentTarget.value); }}
-              onKeyDown={event => { if (event.key === 'Escape') { event.preventDefault(); setRenaming(undefined); } }}/>
+              onKeyDown={event => {
+                if (event.key !== 'Escape') return;
+                event.preventDefault(); setRenaming(undefined);
+                requestAnimationFrame(() => focusRowMenu(row.id));
+              }}/>
           </form>
           : <button type="button" className="button writing-documents-open" aria-current={selected === row.id || undefined}
             aria-pressed={picked.length ? active : undefined}
@@ -255,8 +285,12 @@ function DocumentManagerView({ t, locale, documents, selected, drafts, onSelect,
         const value = String(new FormData(event.currentTarget).get('folder') ?? '');
         setMoving(undefined);
         onMove(row, value);
+        requestAnimationFrame(() => focusRowMenu(row.id));
       }}>
-        <FolderField folders={folders} label={t.moveTo} custom={t.wordCustom} initial={row.folder} cancel={() => setMoving(undefined)}/>
+        <FolderField folders={folders} label={t.moveTo} custom={t.wordCustom} initial={row.folder} cancel={() => {
+          setMoving(undefined);
+          requestAnimationFrame(() => focusRowMenu(row.id));
+        }}/>
         <button type="submit" className="button primary">{t.save}</button>
       </form>}
     </li>;
@@ -270,6 +304,12 @@ function DocumentManagerView({ t, locale, documents, selected, drafts, onSelect,
 
   return <div className="writing-documents-manager" ref={rail} data-view={view}
     onKeyDown={event => {
+      if (event.key === 'Escape' && !menu && !event.defaultPrevented && (purging || batch !== 'idle')) {
+        event.preventDefault();
+        if (purging) cancelPurge();
+        else cancelBatch();
+        return;
+      }
       if (event.key === 'Escape' && picked.length && !menu && !event.defaultPrevented) { event.preventDefault(); setPicked([]); setBatch('idle'); setStatus(''); return; }
       if (writingShortcut(event.nativeEvent, 'a')) {
         const target = event.target as HTMLElement;
@@ -323,14 +363,14 @@ function DocumentManagerView({ t, locale, documents, selected, drafts, onSelect,
           onClick={() => { setView('documents'); setPicked([]); setBatch('idle'); setStatus(''); setPurging(undefined); requestAnimationFrame(() => trashLink.current?.focus()); }}><WritingIcon name="back"/></button>
         <h3>{t.trash}</h3>
         <button type="button" className="button writing-documents-selectall" onClick={selectAll}>{t.selectAll}</button>
-        <button type="button" className="button writing-documents-empty-trash" disabled={!trashed.length || busy}
+        <button type="button" className="button writing-documents-empty-trash" data-purge-trigger="all" disabled={!trashed.length || busy}
           onClick={() => { setPicked([]); setBatch('idle'); setPurging('all'); }}>{t.emptyTrash}</button>
       </div>
       {purging === 'all' && <div className="writing-trash-confirm" role="alert">
         <p>{t.confirmPurge.replace('{count}', String(trashed.length))}</p>
         <div className="writing-actions">
           <button type="button" className="button writing-trash-danger" disabled={busy} onClick={() => void runBatch('purge', undefined, trashed)}>{t.purge}</button>
-          <button type="button" className="button" onClick={() => setPurging(undefined)}>{t.cancel}</button>
+          <button type="button" className="button" autoFocus onClick={cancelPurge}>{t.cancel}</button>
         </div>
       </div>}
       {batchBar()}
@@ -350,7 +390,7 @@ function DocumentManagerView({ t, locale, documents, selected, drafts, onSelect,
                   <p>{t.confirmPurge.replace('{count}', '1')}</p>
                   <div className="writing-actions">
                     <button type="button" className="button writing-trash-danger" disabled={busy} onClick={() => void runBatch('purge', undefined, [row])}>{t.purge}</button>
-                    <button type="button" className="button" onClick={() => setPurging(undefined)}>{t.cancel}</button>
+                    <button type="button" className="button" autoFocus onClick={cancelPurge}>{t.cancel}</button>
                   </div>
                 </div>
                 : <div className="writing-trash-actions">
@@ -360,7 +400,7 @@ function DocumentManagerView({ t, locale, documents, selected, drafts, onSelect,
                   <button type="button" className="button writing-trash-action" onClick={() => onDownload(row)}>
                     <WritingIcon name="download"/>{t.export}
                   </button>
-                  <button type="button" className="button writing-trash-action" disabled={busy || drafts.includes(row.id)}
+                  <button type="button" className="button writing-trash-action" data-purge-trigger={row.id} disabled={busy || drafts.includes(row.id)}
                     onClick={() => { setPicked([]); setPurging(row.id); }}>
                     <WritingIcon name="trash"/>{t.purge}
                   </button>

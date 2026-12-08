@@ -38,10 +38,16 @@ export function selectPractice(
   const candidates = lessons.filter(lesson => lesson.skill === skill && available(lesson));
   if (!candidates.length) return;
   if (preferences) candidates.sort((a, b) => Math.abs(levels.indexOf(a.targetLevel) - levels.indexOf(target)) - Math.abs(levels.indexOf(b.targetLevel) - levels.indexOf(target)) || Number(b.themes?.some(theme => preferred.has(theme)) ?? false) - Number(a.themes?.some(theme => preferred.has(theme)) ?? false));
-  const latest = (lesson: Lesson, status: Session['status']) => history
-    .filter(session => session.lesson.id === lesson.id && session.status === status)
-    .sort((a, b) => b.startedAt.localeCompare(a.startedAt))[0];
-  const active = candidates.map(lesson => ({ lesson, session: latest(lesson, 'active') }))
+  const activeByLesson = new Map<string, Session>();
+  const completedIds = new Set<string>();
+  for (const session of history) {
+    const id = session.lesson.id;
+    if (session.status === 'completed') completedIds.add(id);
+    if (session.status !== 'active' || session.recordsDeleted) continue;
+    const prior = activeByLesson.get(id);
+    if (!prior || session.startedAt.localeCompare(prior.startedAt) > 0) activeByLesson.set(id, session);
+  }
+  const active = candidates.map(lesson => ({ lesson, session: activeByLesson.get(lesson.id) }))
     .filter((item): item is { lesson: Lesson; session: Session } => !!item.session)
     .sort((a, b) => b.session.startedAt.localeCompare(a.session.startedAt))[0];
   if (active) return { ...active, reason: 'resume' };
@@ -53,8 +59,10 @@ export function selectPractice(
     group.answered.add(JSON.stringify([event.payload.rootId, event.payload.questionId]));
     summaryGroups.set(key, group);
   }
-  const completedIds = new Set([...summaryGroups.values()].filter(group => questions(group.lesson).every(item => group.answered.has(JSON.stringify([item.material.rootId, item.question.id])))).map(group => group.lesson.id));
-  const completed = (lesson: Lesson) => !!latest(lesson, 'completed') || completedIds.has(lesson.id);
+  for (const { lesson, answered } of summaryGroups.values()) {
+    if (questions(lesson).every(item => answered.has(JSON.stringify([item.material.rootId, item.question.id])))) completedIds.add(lesson.id);
+  }
+  const completed = (lesson: Lesson) => completedIds.has(lesson.id);
   const reviews = goalReviews(candidates, history, attempts, now, summaries);
   const reteach = candidates.find(lesson => {
     const recent = reviews.get(`${lesson.skill}:${lesson.targetLevel}:${lesson.goalId}`)?.recent ?? [];

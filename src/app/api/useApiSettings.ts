@@ -47,9 +47,12 @@ export function useApiSettings(profileId: string, feature?: ApiFeature, enabled 
 }
 
 export function chooseApiModel(profileId: string, feature: ApiFeature | undefined, id: string | undefined) {
-  return writeApiSettings(profileId, prior => feature
-    ? { ...prior, choices: { ...prior.choices, [feature]: id } }
-    : { ...prior, defaultModel: id });
+  return writeApiSettings(profileId, prior => {
+    if (id !== undefined && !prior.models.some(item => writingModelIdentity(item) === id)) throw new Error('API_CONFIG_CHANGED');
+    return feature
+      ? { ...prior, choices: { ...prior.choices, [feature]: id } }
+      : { ...prior, defaultModel: id };
+  });
 }
 
 export function saveApiModels(profileId: string, expected: WritingModel[], models: WritingModel[], id: string | undefined, feature?: ApiFeature) {

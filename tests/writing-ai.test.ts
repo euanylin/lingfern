@@ -2,7 +2,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { customEndpoint, normalizeBaseUrl, writingAiRequest, writingAnswerProposals, writingModel, writingModelListRequest, writingProviderOptions, writingModelIdentity } from '../src/shared/writingAi';
 import { streamWriting } from '../src/app/api/provider';
 import { credentialFor } from '../src/app/api/useApiSettings';
-import { writingRoute } from '../worker/writing';
+import { writingExtensionRoute, writingRoute } from '../worker/writing';
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -65,8 +65,6 @@ it('maps each provider catalogue to sorted model IDs', async () => {
   expect(upstream).toHaveBeenCalledWith('https://api.deepseek.com/models', expect.objectContaining({ redirect: 'manual' }));
 });
 
-// workerd rejects `redirect: 'error'` before the request leaves the Worker, so every provider call
-// would fail as PROVIDER_UNAVAILABLE. The edge path must use `manual` and refuse a redirect itself.
 it('discovers provider-defined effort levels without inferring them from model names', async () => {
   const upstream = vi.fn(async () => Response.json({ data: [
     { id: 'deepseek-flash', effort: { supported_levels: ['light', 'deep', 'deep', 'bad value', null], default_level: 'deep' } },
@@ -145,6 +143,51 @@ it('streams Google candidates as deltas and keeps the base URL off other provide
   expect(JSON.parse(String(init.body))).toMatchObject({ contents: [{ role: 'user', parts: [{ text: 'Hi' }] }, { role: 'model', parts: [{ text: 'Hey' }] }] });
 });
 
+it('finishes a Google reply even when the provider leaves its stream open', async () => {
+  const cancel = vi.fn();
+  const body = new ReadableStream({
+    start(controller) {
+      controller.enqueue(new TextEncoder().encode('data: {"candidates":[{"content":{"parts":[{"text":"Finished"}]},"finishReason":"STOP"}]}\n\n'));
+    },
+    cancel,
+  });
+  vi.stubGlobal('fetch', async () => new Response(body, { headers: { 'Content-Type': 'text/event-stream' } }));
+  const response = await writingRoute(request('generate', {
+    provider: 'google', model: 'test', key: 'synthetic', messages: [{ role: 'user', content: 'Hi' }],
+  }), {});
+  const reader = response!.body!.pipeThrough(new TextDecoderStream()).getReader();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    expect(await reader.read()).toMatchObject({ value: 'data: {"delta":{"text":"Finished"}}\n\n' });
+    const timeout = new Promise<never>((_, reject) => { timer = setTimeout(() => reject(new Error('Stream stayed open')), 500); });
+    expect(await Promise.race([reader.read(), timeout])).toMatchObject({ value: 'data: [DONE]\n\n' });
+    expect(await reader.read()).toMatchObject({ done: true });
+    expect(cancel).toHaveBeenCalledOnce();
+  } finally {
+    clearTimeout(timer);
+    await reader.cancel();
+  }
+});
+
+it('imports GitHub skill packs with empty reference files', async () => {
+  const skill = '---\nname: draft\ndescription: Draft text\n---\nReview';
+  const root = 'draft/SKILL.md';
+  const empty = 'draft/notes.md';
+  const sha = 'a'.repeat(40);
+  const emptySha = 'b'.repeat(40);
+  vi.stubGlobal('fetch', async (url: string) => url.includes('/git/trees/')
+    ? Response.json({ truncated: false, tree: [
+      { path: root, mode: '100644', sha, type: 'blob', size: skill.length },
+      { path: empty, mode: '100644', sha: emptySha, type: 'blob', size: 0 },
+    ] })
+    : Response.json(url.endsWith(sha)
+      ? { size: skill.length, content: btoa(skill), encoding: 'base64' }
+      : { size: 0, content: '', encoding: 'base64' }));
+  const response = await writingExtensionRoute(request('extension', { repository: 'example/skills', commit: sha, path: 'draft' }), {});
+  expect(response?.status).toBe(200);
+  expect(await response?.json()).toEqual([{ path: root, text: skill }, { path: empty, text: '' }]);
+});
+
 it.each([undefined, 'SAFETY', 'MAX_TOKENS', 'terminator only'])('rejects an incomplete Google reply (%s)', async reason => {
   const finishReason = reason === 'terminator only' ? undefined : reason;
   const suffix = reason === 'terminator only' ? 'data: [DONE]\n\n' : '';
@@ -186,7 +229,6 @@ it('refuses attachment sets outside the schema limits before any provider reques
 });
 
 it('sends attachments in each provider body shape and rejects an oversized set without calling upstream', async () => {
-  // Each provider receives a different body shape, so this test double stays deliberately untyped.
   // eslint-disable-next-line @typescript-eslint/no-explicit-any -- provider payloads differ per provider
   const seen: { url: string; body: any }[] = [];
   vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {

@@ -141,10 +141,17 @@ test('migrates an old default to Basic, preserves explicit choice and follows sy
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
   await expect(page.locator('html')).toHaveAttribute('data-palette', 'basic');
   await page.goto('/settings');
+  await page.addStyleTag({ content: '.settings-appearance .setting-menu[data-open=false] { transition-duration: 3s }' });
   await page.getByRole('button', { name: /^主题配色:/u }).click();
   await page.locator('[role=option][data-value=original]').click();
   await page.getByRole('button', { name: '外观: 深色', exact: true }).click();
-  await page.locator('[role=option][data-value=system]').click();
+  const system = page.getByRole('option', { name: '跟随系统', exact: true });
+  await expect(page.locator('.settings-appearance .setting-menu[data-open=false]')).toHaveCount(1);
+  expect(await system.evaluate(option => {
+    const { x, y, width, height } = option.getBoundingClientRect();
+    return option.contains(document.elementFromPoint(x + width / 2, y + height / 2));
+  })).toBe(true);
+  await system.click();
   await page.emulateMedia({ colorScheme: 'dark' });
   await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(31, 30, 29)');
   await page.emulateMedia({ colorScheme: 'light' });

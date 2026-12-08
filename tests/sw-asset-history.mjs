@@ -54,15 +54,27 @@ try {
   const first = await tab();
   await first.evaluate(() => navigator.serviceWorker.register('/sw.js').then(() => navigator.serviceWorker.ready));
   await first.waitForFunction(() => !!navigator.serviceWorker.controller);
-  // Older releases used precisely this Workbox cache and did not write a document registry.
-  await first.evaluate(() => caches.delete('lingfern-build-asset-history-v1'));
+  const missingMedia = await first.evaluate(async () => {
+    const hash = 'f'.repeat(64);
+    const response = await fetch(`/audio/community-${hash}/missing.mp3`);
+    return { status: response.status, cached: await caches.has(`lingfern-community-${hash}`) };
+  });
+  assert.deepEqual(missingMedia, { status: 404, cached: false });
+  // Keep installed chunks while replacing an unreadable document registry.
+  await first.evaluate(async () => {
+    const cache = await caches.open('lingfern-build-asset-history-v1');
+    await cache.put('/build-asset-history', new Response('{"current":null,"documents":[{}]}'));
+  });
   const upgrade = async page => {
     version++;
     await page.evaluate(async () => { await (await navigator.serviceWorker.getRegistration('/')).update(); });
     await expect.poll(() => page.evaluate(async () => (await navigator.serviceWorker.getRegistration('/')).waiting?.state)).toBe('installed');
     await page.evaluate(async () => {
       const reg = await navigator.serviceWorker.getRegistration('/');
-      const changed = new Promise(resolve => navigator.serviceWorker.addEventListener('controllerchange', resolve, { once: true }));
+      const changed = new Promise((resolve, reject) => {
+        const timer = setTimeout(() => reject(new Error('Worker did not activate')), 10_000);
+        navigator.serviceWorker.addEventListener('controllerchange', event => { clearTimeout(timer); resolve(event); }, { once: true });
+      });
       reg.waiting.postMessage({ type: 'SKIP_WAITING' });
       await changed;
     });

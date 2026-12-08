@@ -7,7 +7,7 @@
   display: flex; flex: 1; flex-direction: column; min-width: 0; min-height: 0;
 }
 
-/* Keep page selection out of the toolbars without disabling editing or copying replies. */
+/* Keep toolbar text out of editor selections. */
 .writing-page :is(input, textarea):not(:focus),
 .writing-documents-total, .writing-footer, .writing-chat-empty-quote { -webkit-user-select: none; user-select: none; }
 .writing-page :is(
@@ -45,7 +45,7 @@
   content: ''; position: absolute; inset-block: 0; inset-inline: 6px; border-radius: 2px;
   background: transparent; transition: background-color 140ms ease;
 }
-.writing-resizer:is(:focus-visible, :hover:where(:root:not([data-touch-input]) *), [data-dragging])::after { background: color-mix(in srgb, var(--ink) 22%, transparent); }
+.writing-resizer:is(:focus-visible:where(:root:not([data-pointer-input]) *), :hover:where(:root:not([data-touch-input]) *), [data-dragging])::after { background: color-mix(in srgb, var(--ink) 22%, transparent); }
 .writing-layout:has(.writing-resizer:is(:hover, [data-dragging])) { cursor: col-resize; }
 .writing-layout > .writing-panel { transition: opacity 140ms ease; }
 .writing-layout:has(.writing-resizer[data-side=left][data-closing]) > .writing-documents,
@@ -86,7 +86,7 @@ body:has(> #writing-refresh-chrome) #root .writing-main :is(.writing-editor-tool
 }
 .writing-page .writing-icon-button.button { --button-rest: transparent; --button-rest-ink: var(--muted); --button-feedback-ink: var(--ink); }
 .writing-page .writing-attach { position: relative; overflow: clip; color: var(--muted); }
-.writing-page .writing-attach:is([data-touch-active], :has(input:focus-visible), :hover:where(:root:not([data-touch-input]) *)) > svg { color: var(--writing-accent); }
+.writing-page .writing-attach:is([data-touch-active], :has(input:focus-visible):where(:root:not([data-pointer-input]) *), :hover:where(:root:not([data-touch-input]) *)) > svg { color: var(--writing-accent); }
 .writing-page .writing-icon-button.writing-attach > input {
   position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; padding: 0;
   opacity: 0; cursor: pointer;
@@ -108,14 +108,16 @@ body:has(> #writing-refresh-chrome) #root .writing-main :is(.writing-editor-tool
 .writing-panel .setting-field { min-width: 0; min-height: 0; gap: 0; margin: 0; padding: 0; background: none; }
 .writing-file { position: relative; display: inline-flex; align-items: center; cursor: pointer; }
 .writing-file input { position: absolute; opacity: 0; inset: 0; width: 100%; height: 100%; cursor: inherit; }
-.writing-file:focus-within { outline: var(--focus-ring-width, 2px) solid var(--focus); outline-offset: -2px; }
+.writing-file:has(> input:focus-visible):where(:root:not([data-pointer-input]) *) { outline: 2px solid var(--focus); outline-offset: -2px; }
 /* Document list */
 .writing-documents-manager { display: flex; flex-direction: column; flex: 1; min-height: 0; }
 .writing-documents-tools { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; padding: 0 12px 4px; flex: none; }
 .writing-documents-toolrow { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .writing-documents-toolrow > .setting { flex: 1 1 auto; max-width: 100%; }
-.writing-documents-toolrow .setting-trigger { max-width: 100%; text-align: start; white-space: normal; overflow-wrap: anywhere; }
-.writing-documents-toolrow .setting-trigger { gap: 6px; font-size: .85rem; padding-inline: 4px; color: var(--muted); }
+.writing-documents-toolrow .setting-trigger {
+  max-width: 100%; text-align: start; white-space: normal; overflow-wrap: anywhere;
+  gap: 6px; font-size: .85rem; padding-inline: 4px; color: var(--muted); --button-feedback: transparent;
+}
 .writing-documents-toolrow .setting-trigger bdi { font-weight: 650; }
 .writing-documents-toolrow .setting-field-label { display: none; }
 .writing-documents-selectall {
@@ -167,16 +169,16 @@ body:has(> #writing-refresh-chrome) #root .writing-main :is(.writing-editor-tool
 .writing-documents-folder[aria-expanded=true] > svg:first-child { transform: rotate(90deg); }
 .writing-documents-folder > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .writing-documents-folder > small { flex: none; font-size: .74rem; font-variant-numeric: tabular-nums; color: var(--muted); }
-.writing-documents-folder:is(:hover:where(:root:not([data-touch-input]) *), :focus-visible, [data-touch-active]) { background: var(--interactive-hover); color: var(--ink); }
+.writing-documents-folder:is(:hover:where(:root:not([data-touch-input]) *), :focus-visible:where(:root:not([data-pointer-input]) *), [data-touch-active]) { background: var(--interactive-hover); color: var(--ink); }
 .writing-documents-list { list-style: none; margin: 2px 0 0; padding: 0; display: grid; gap: 3px; }
 .writing-documents-list[hidden] { display: none; }
 .writing-documents-row {
   position: relative; display: flex; align-items: stretch; gap: 0; min-height: 44px;
   border-radius: var(--corner-radius); transition: background-color 140ms ease;
 }
-.writing-documents-row:is(:hover:where(:root:not([data-touch-input]) *), :has(:focus-visible, [data-touch-active])),
-.writing-saved-models > li:is(:hover:where(:root:not([data-touch-input]) *), :has(:focus-visible, [data-touch-active])),
-.writing-credential:not(:has(form)):is(:hover:where(:root:not([data-touch-input]) *), :has(:focus-visible, [data-touch-active])) { background: var(--interactive-hover); }
+.writing-documents-row:is(:hover:where(:root:not([data-touch-input]) *), :has([data-touch-active])),
+.writing-saved-models > li:is(:hover:where(:root:not([data-touch-input]) *), :has([data-touch-active])),
+.writing-credential:not(:has(form)):is(:hover:where(:root:not([data-touch-input]) *), :has([data-touch-active])) { background: var(--interactive-hover); }
 .writing-documents-manager:not(:has(.writing-batch)) .writing-documents-row[data-current],
 .writing-saved-models > li:has([aria-current]), .writing-credential[data-current]:not(:has(form)) { background: var(--selection); }
 .writing-documents-row :is(.writing-documents-open, .writing-documents-more).button {
@@ -199,7 +201,7 @@ body:has(> #writing-refresh-chrome) #root .writing-main :is(.writing-editor-tool
   flex: none; display: grid; place-items: center; align-self: stretch; width: 44px; min-height: 44px; padding: 0;
   color: var(--muted);
 }
-.writing-documents-row:is(:hover:where(:root:not([data-touch-input]) *), :has(:focus-visible, [data-touch-active])) .writing-documents-more,
+.writing-documents-row:is(:hover:where(:root:not([data-touch-input]) *), :has([data-touch-active])) .writing-documents-more,
 .writing-documents-row[data-menu] .writing-documents-more { color: var(--ink); }
 .writing-documents-more[aria-expanded=true] {
   background: color-mix(in srgb, var(--ink) 8%, transparent) !important; color: var(--ink);
@@ -259,7 +261,7 @@ body:has(> #writing-refresh-chrome) #root .writing-main :is(.writing-editor-tool
   display: grid; gap: 6px; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--corner-radius);
   background: var(--raised); transition: background-color 140ms ease;
 }
-.writing-trash-row:has(.writing-trash-head:is(:hover:where(:root:not([data-touch-input]) *), :focus-visible, [data-touch-active])) { background: var(--interactive-hover); }
+.writing-trash-row:has(.writing-trash-head:is(:hover:where(:root:not([data-touch-input]) *), [data-touch-active])) { background: var(--interactive-hover); }
 :is(.writing-documents-row, .writing-trash-row):has(.writing-row-select input:checked) { background: var(--selection); }
 .writing-trash-head { display: flex; align-items: center; gap: 4px; min-width: 0; cursor: pointer; }
 @media (prefers-reduced-motion: reduce) { :is(.writing-documents-row, .writing-trash-row) { transition: none; } }
@@ -322,11 +324,10 @@ body:has(> #writing-refresh-chrome) #root .writing-main :is(.writing-editor-tool
   min-inline-size: 0; font-family: inherit; font-weight: 600; font-size: .94rem; text-align: center; text-overflow: ellipsis;
 }
 .writing-document-name:hover:where(:root:not([data-touch-input]) *) { border-color: var(--control); }
-.writing-document-name:focus-within { border-color: var(--focus); }
 .writing-page :is(.writing-new, .writing-empty-create) {
   display: inline-flex; align-items: center; justify-content: center; gap: 6px;
 }
-.writing-documents-header .writing-actions { gap: 0; }
+.writing-documents-header .writing-actions { gap: 0; max-width: 100%; justify-content: flex-end; }
 .writing-documents-header .writing-icon-button svg, .writing-chat-header .writing-icon-button svg { width: 19px; height: 19px; }
 .writing-documents-header .writing-new.button { --button-rest-ink: var(--accent); }
 .writing-documents-header .writing-new svg { width: 22px; height: 22px; }
@@ -336,7 +337,6 @@ body:has(> #writing-refresh-chrome) #root .writing-main :is(.writing-editor-tool
 @container (width < 228px) {
   .writing-documents-header .writing-icon-button { width: 36px; min-width: 36px; }
 }
-.writing-documents-header .writing-actions { max-width: 100%; justify-content: flex-end; }
 @container (width < 200px) {
   .writing-documents-header, .writing-documents-tools { padding-inline: 8px; }
   .writing-documents-search { gap: 6px; padding-inline: 8px; }
@@ -426,9 +426,6 @@ body:has(> #writing-refresh-chrome) #root .writing-main :is(.writing-editor-tool
 .writing-word-strip > *, .writing-word-paragraph-fields > * { flex: none; }
 .writing-word-paragraph-fields { border-inline: 1px solid var(--line); padding-inline: 8px; gap: 8px; }
 .writing-word-paragraph-fields .writing-tool-divider { margin-inline: 0; }
-.writing-word-paragraph-fields .writing-word-setting { gap: 0; }
-.writing-word-strip > .writing-word-setting:has(> span) { gap: 0; padding-inline-start: 4px; }
-.writing-word-setting { color: var(--ink); }
 .writing-page .writing-word-tools .button {
   background: transparent; color: var(--ink); border-radius: var(--corner-radius); padding: 4px;
   min-inline-size: 44px; min-block-size: 44px; font-size: inherit;
@@ -441,9 +438,6 @@ body:has(> #writing-refresh-chrome) #root .writing-main :is(.writing-editor-tool
 .writing-page .writing-word-setting input.writing-word-font { width: clamp(7em, 20cqi, 12em); }
 .writing-page .writing-word-setting input[data-kind=size] { width: 6.7em; }
 .writing-tool-divider { align-self: stretch; inline-size: 1px; margin: 4px; background: var(--line); }
-.writing-word-setting > svg { flex: none; width: 18px; height: 18px; color: inherit; }
-.writing-word-setting:is(:hover:where(:root:not([data-touch-input]) *), :focus-within, :has([data-touch-active])) > :is(svg, span) { color: var(--writing-accent); }
-.writing-word-setting:dir(rtl):has(input) > svg { transform: scaleX(-1); }
 .writing-word-surface { position: relative; min-inline-size: 0; flex: 1; min-block-size: 0; overflow: auto; direction: ltr; }
 .writing-dropdown {
   position: absolute; inset-block-start: calc(100% + 4px); z-index: 3; inline-size: min(264px, 100% - 12px);
@@ -463,7 +457,7 @@ body:has(> #writing-refresh-chrome) #root .writing-main :is(.writing-editor-tool
   border-radius: var(--corner-radius); padding: 5px 9px; color: var(--ink); background: transparent;
   font-size: inherit; font-weight: 500; line-height: 1.35; text-align: start; text-decoration: none; overflow-wrap: anywhere;
 }
-.writing-dropdown .writing-file-row:not(:disabled):is(:hover:where(:root:not([data-touch-input]) *), [data-touch-active], :focus-visible), .writing-file-row.writing-file:has(input:focus-visible) { background: var(--interactive-hover); transform: none; }
+.writing-dropdown .writing-file-row:not(:disabled):is(:hover:where(:root:not([data-touch-input]) *), [data-touch-active], :focus-visible:where(:root:not([data-pointer-input]) *)) { background: var(--interactive-hover); transform: none; }
 .writing-dropdown svg { flex: none; width: 17px; height: 17px; }
 .writing-dropdown .writing-file-row > svg:not(:first-child):last-child { margin-inline-start: auto; color: var(--writing-muted); width: 14px; }
 .writing-dropdown .writing-file-row > span { min-width: 0; }
@@ -476,8 +470,8 @@ body:has(> #writing-refresh-chrome) #root .writing-main :is(.writing-editor-tool
 .writing-history-list { list-style: none; margin: 0; padding: 0; }
 .writing-history-list > li { display: flex; align-items: center; }
 .writing-page .writing-history-list .writing-file-row { min-inline-size: 0; padding-inline-end: 2px; }
-.writing-page .writing-history-delete { background: transparent; color: var(--writing-muted); }
-.writing-page .writing-history-delete:enabled:is(:hover:where(:root:not([data-touch-input]) *), [data-touch-active], :focus-visible) { color: var(--error); background: transparent; }
+.writing-page .writing-history-delete { --button-feedback: transparent; background: transparent; color: var(--writing-muted); }
+.writing-page .writing-history-delete:enabled:is(:hover:where(:root:not([data-touch-input]) *), [data-touch-active], :focus-visible:where(:root:not([data-pointer-input]) *)) { color: var(--error); background: transparent; }
 .writing-dropdown:dir(rtl) :is(.writing-file-back > svg, svg:not(:first-child):last-child) { transform: scaleX(-1); }
 .writing-history-list time { font-variant-numeric: tabular-nums; }
 .writing-save-heading {
@@ -511,11 +505,11 @@ body:has(> #writing-refresh-chrome) #root .writing-main :is(.writing-editor-tool
 .writing-page :is(button, .button, summary):focus-visible {
   text-decoration: none;
 }
-.writing-page .writing-chat-menu-list > button:enabled:is(:focus-visible, :hover:where(:root:not([data-touch-input]) *), [data-touch-active]) { background: var(--interactive-hover); }
-.writing-page .setting-trigger:not(:disabled):is(:focus-visible, :hover:where(:root:not([data-touch-input]) *), [data-touch-active]) bdi {
+.writing-page .writing-chat-menu-list > button:enabled:is(:focus-visible:where(:root:not([data-pointer-input]) *), :hover:where(:root:not([data-touch-input]) *), [data-touch-active]) { background: var(--interactive-hover); }
+.writing-page .setting-trigger:not(:disabled):is(:focus-visible:where(:root:not([data-pointer-input]) *), :hover:where(:root:not([data-touch-input]) *), [data-touch-active]) bdi {
   color: var(--writing-accent);
 }
-.writing-page :is(input:not([type=checkbox], [type=range], [type=file]), textarea):focus-visible:not(:where(.writing-combo > input:is([data-kind=font], [data-kind=size]), :root[data-touch-input] .writing-word-setting .writing-combo input)) {
+.writing-page :is(input:not([type=checkbox], [type=range], [type=file]), textarea):focus-visible:where(:root:not([data-pointer-input]) *):not(:where(.writing-word-setting .writing-combo input)) {
   border-color: var(--line);
   background: transparent;
 }
@@ -527,7 +521,7 @@ body:has(> #writing-refresh-chrome) #root .writing-main :is(.writing-editor-tool
     outline: 2px solid CanvasText;
     outline-offset: -2px;
   }
-  .writing-page .writing-attach:has(input:focus-visible) { outline: 2px solid Highlight; outline-offset: -2px; }
+  .writing-page .writing-attach:has(input:focus-visible):where(:root:not([data-pointer-input]) *) { outline: 2px solid Highlight; outline-offset: -2px; }
   /* Retain focus outlines in forced colours. */
   .writing-page :is(
     input:not([type=checkbox], [type=range], [type=file]), textarea, .writing-chat-settings select, .writing-chat-compose, [role=separator]
@@ -582,10 +576,14 @@ body:has(> #writing-refresh-chrome) #root .writing-main :is(.writing-editor-tool
   .writing-word-tools :is(input, select), .writing-word-menu > button { font-size: .84rem; }
 }
 .writing-paged .writing-word-editor { min-block-size: 345px; }
-.writing-combo { position: relative; display: flex; align-items: center; }
+.writing-combo { position: relative; display: flex; align-items: center; border-radius: var(--corner-radius); }
+.writing-combo > svg { position: absolute; inset-inline-start: 3px; width: 18px; height: 18px; color: var(--ink); pointer-events: none; }
+.writing-combo:dir(rtl) > svg { transform: scaleX(-1); }
 .writing-combo > input:is([data-kind=font], [data-kind=size]) { -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
 .writing-page .writing-word-setting .writing-combo input { padding-inline: 10px 26px; text-overflow: ellipsis; }
 .writing-page .writing-combo > button {
+  /* On touch screens the trigger covers the field value. */
+  --button-feedback: transparent;
   position: absolute; inset-inline-end: 4px; inset-block: 1px; display: grid; place-items: center;
   width: 22px; min-width: 0; min-height: 0; padding: 0; background: transparent; color: var(--writing-muted); border-radius: var(--corner-radius);
   -webkit-tap-highlight-color: transparent;
@@ -613,7 +611,7 @@ body:has(> #writing-refresh-chrome) #root .writing-main :is(.writing-editor-tool
     min-block-size: 44px; border-radius: var(--corner-radius); text-align: start; overflow-wrap: anywhere;
     background: color-mix(in srgb, var(--ink) 6%, transparent); color: var(--writing-accent); font-size: .9375rem; font-weight: 500;
   }
-  .writing-page .writing-choices-custom:is([data-touch-active], :focus-visible) { background: var(--interactive-hover); }
+  .writing-page .writing-choices-custom:is([data-touch-active], :focus-visible:where(:root:not([data-pointer-input]) *)) { background: var(--interactive-hover); }
   .writing-choices-custom svg { flex: none; width: 16px; height: 16px; }
 }
 .writing-choices [role=option] > bdi { flex: 1; min-width: 0; }
@@ -665,7 +663,7 @@ body:has(> #writing-refresh-chrome) #root .writing-main :is(.writing-editor-tool
 .writing-page .setting-menu [role=option] bdi { overflow-wrap: anywhere; white-space: normal; }
 .writing-page .setting-menu [role=option][aria-selected=true] .setting-check { color: var(--writing-accent); }
 .writing-page .setting-menu [role=option][data-active] { background: color-mix(in srgb, var(--ink) 6%, transparent); }
-.writing-page :is(.writing-word-setting, .writing-file-format, .writing-zoom) .setting-field-label { display: none; }
+.writing-page :is(.writing-file-format, .writing-zoom) .setting-field-label { display: none; }
 .writing-page :is(.writing-word-setting, .writing-file-format, .writing-zoom) .setting-trigger {
   max-width: 100%; width: 100%; gap: 8px; justify-content: space-between; padding: 0 10px;
   background: var(--button-surface); border-radius: var(--corner-radius); color: var(--ink); font-weight: 500;
@@ -684,12 +682,13 @@ body:has(> #writing-refresh-chrome) #root .writing-main :is(.writing-editor-tool
   font-size: inherit; font-weight: 400; background: transparent; border: 1px solid transparent;
 }
 .writing-page .writing-word-paragraph-fields .writing-combo input {
-  padding-inline: 7px 24px; width: 5.45em; background: transparent; border-color: transparent;
+  padding-inline: 25px 24px; width: calc(5.45em + 18px); background: transparent; border-color: transparent;
   font-variant-numeric: tabular-nums; text-align: center;
 }
 .writing-page .writing-word-paragraph-fields .writing-combo > button { inset-inline-end: 1px; }
-.writing-page .writing-word-setting .setting-trigger::after { width: 5px; height: 5px; margin-inline: 4px; }
-.writing-page .writing-word-setting > span { font-size: .81rem; }
+.writing-page .writing-word-setting .setting-trigger::after { width: 5px; height: 5px; margin-inline: 4px; color: inherit; }
+.writing-word-setting .setting-field-label { display: inline-flex; align-items: center; flex: none; font-size: .81rem; }
+.writing-word-setting .setting-field-label > svg { width: 18px; height: 18px; }
 .writing-page .writing-word-setting .setting-trigger bdi { display: block; overflow: hidden; text-overflow: ellipsis; }
 .writing-page .writing-word-setting .setting-trigger span { min-width: 0; }
 .writing-page :is(.writing-word-setting, .writing-zoom, .writing-file-format, .writing-format-bar) :is(input, button, select),
@@ -705,7 +704,7 @@ body:has(> #writing-refresh-chrome) #root .writing-main :is(.writing-editor-tool
 .writing-page .docx-toolbar__mode-text { gap: 2px; line-height: 1.4; }
 .writing-page .docx-toolbar__mode-hint { color: var(--writing-muted); }
 .writing-page .docx-toolbar__mode-check { color: var(--writing-accent); }
-.writing-page .writing-main :is(.writing-editor-controls > button, .writing-word-menu > button,
+.writing-page .writing-main :is(.writing-editor-controls > button, .writing-home, .writing-word-menu > button,
   .writing-word-tools .writing-icon-button, .writing-format, .writing-agent-trigger, .docx-menubar__trigger,
   .docx-toolbar__button, .docx-toolbar__picker, .docx-toolbar__style-trigger, .docx-toolbar__colorsplit-caret) {
   --button-rest: transparent; --button-rest-ink: var(--ink);
@@ -723,41 +722,50 @@ body:has(> #writing-refresh-chrome) #root .writing-main :is(.writing-editor-tool
   --button-rest: linear-gradient(currentColor, currentColor) center bottom 2px / 14px 2px no-repeat;
   --button-feedback: var(--button-rest); background: var(--button-rest);
 }
-.writing-page .writing-main :is(.docx-toolbar__mode-item, .docx-menubar__item, .docx-toolbar__menu-item):enabled:is(:hover:where(:root:not([data-touch-input]) *), [data-touch-active], :focus-visible) {
+.writing-page .writing-main :is(.docx-toolbar__mode-item, .docx-menubar__item, .docx-toolbar__menu-item):enabled:is(:hover:where(:root:not([data-touch-input]) *), [data-touch-active], :focus-visible:where(:root:not([data-pointer-input]) *)) {
   background: var(--interactive-hover); text-decoration: none;
 }
 .writing-page .writing-main .setting-trigger:focus-visible > span:first-child { text-decoration: none; }
-.writing-page .writing-main :is(.writing-word-setting, .writing-format-bar, .writing-zoom) .setting-trigger:is([aria-expanded=true], :hover:where(:root:not([data-touch-input]) *), [data-touch-active], :focus-visible) {
+.writing-page .writing-main :is(.writing-word-setting, .writing-format-bar, .writing-zoom) .setting-trigger:is([aria-expanded=true], :hover:where(:root:not([data-touch-input]) *), [data-touch-active], :focus-visible:where(:root:not([data-pointer-input]) *)) {
   color: var(--writing-accent); background: transparent; box-shadow: none; outline: none; border-color: transparent;
 }
-:root:not([data-pointer-input]) .writing-page .writing-main .setting-trigger:focus-visible:not([aria-expanded=true]) > span:first-child {
+:root:not([data-pointer-input]) .writing-page .writing-main .setting-trigger:focus-visible:not([aria-expanded=true], :where(.writing-word-setting *)) > span:first-child {
   text-decoration: underline; text-underline-offset: 3px;
 }
-/* Draw one focus border per search field. */
-.writing-page :is(.writing-documents-search, .docx-nav .docx-nav__searchbox):focus-within,
-.writing-page .writing-find-row > input:focus,
-.writing-page .writing-word-editor :is(input, select):not(.docx-nav__search-input, .writing-combo input, [type=checkbox], [type=radio], [type=range], [data-docx-form-dropdown]):focus-visible {
-  outline: none; border-color: var(--focus); box-shadow: none;
+/* Draw keyboard focus on the whole control. */
+.writing-page :is(.writing-document-name, .writing-documents-search, .docx-nav__searchbox, .writing-chat-compose,
+  .writing-row-select, .writing-model-option, .writing-combo):has(> :is(input, textarea):focus-visible):where(:root:not([data-pointer-input]) *) {
+  outline: 2px solid var(--focus); outline-offset: -2px;
 }
-.writing-page .writing-combo input:not([data-kind=font], [data-kind=size]):focus:where(:root:not([data-touch-input]) *),
-.writing-page .writing-combo input:is([data-kind=font], [data-kind=size]):focus-visible:where(:root:not([data-pointer-input]) *),
-.writing-page .writing-word-paragraph-fields .writing-combo input:focus:where(:root:not([data-touch-input]) *) {
-  border-color: transparent; box-shadow: inset 0 0 0 1px var(--focus);
+.writing-page :is(.writing-documents-open, .writing-documents-more, .writing-saved-model, .writing-credential-open, .writing-add-model,
+  .writing-effort-slider > input, .writing-zoom > button, .writing-editor .tiptap):focus-visible:where(:root:not([data-pointer-input]) *) {
+  outline: 2px solid var(--focus) !important; outline-offset: -2px;
 }
-:root[data-touch-input] .writing-page .writing-combo input:focus { outline: none; }
-.writing-page .writing-word-setting .writing-combo input[aria-invalid=true] { border-color: var(--error); box-shadow: inset 0 0 0 1px var(--error); }
+.writing-page :is(.writing-find-row > input, .writing-documents-rename input, .writing-numeric-fields input,
+  .writing-word-editor :is(input, select):not(.docx-nav__search-input, .writing-combo input, [type=checkbox], [type=radio], [type=range], [data-docx-form-dropdown])):focus-visible:where(:root:not([data-pointer-input]) *) {
+  outline: 2px solid var(--focus); outline-offset: -2px;
+}
+.writing-page .writing-word-setting .writing-combo:has(> input:enabled):is(:hover:where(:root:not([data-touch-input]) *), :has(> input:focus-visible):where(:root:not([data-pointer-input]) *)) > :is(input, svg, button) {
+  color: var(--writing-accent);
+}
+.writing-page .writing-main .writing-word-setting .setting-trigger:focus-visible:where(:root:not([data-pointer-input]) *) {
+  outline: 2px solid var(--focus); outline-offset: -2px;
+}
 @media (forced-colors: active) {
-  .writing-page .writing-word-setting :is(input, button):focus-visible { outline: 2px solid Highlight; outline-offset: -2px; }
+  .writing-page :is(.writing-document-name, .writing-documents-search, .docx-nav__searchbox, .writing-chat-compose,
+    .writing-row-select, .writing-model-option, .writing-combo) > :is(input, textarea):focus-visible { outline: none !important; }
+  :root[data-touch-input] .writing-page :focus-visible { outline: none !important; }
 }
+.writing-page .writing-word-setting .writing-combo input[aria-invalid=true] { border-color: var(--error); box-shadow: inset 0 0 0 1px var(--error); }
 .writing-zoom-host:empty { display: none; }
 .writing-zoom { display: flex; align-items: center; font-variant-numeric: tabular-nums; }
 .writing-zoom > button, .writing-page .writing-zoom .setting-trigger {
   display: grid; place-items: center; min-width: 26px; min-height: 24px; padding: 0 4px; background: transparent;
   color: var(--writing-muted); font-size: inherit; border-radius: var(--corner-radius);
 }
-.writing-zoom > button { font-size: 1rem; line-height: 1; }
+.writing-zoom > button { --button-feedback: transparent; font-size: 1rem; line-height: 1; }
 .writing-zoom .setting-trigger bdi { min-inline-size: 4ch; }
-.writing-zoom > button:enabled:is(:hover:where(:root:not([data-touch-input]) *), [data-touch-active], :focus-visible) { background: transparent; color: var(--writing-accent); }
+.writing-zoom > button:enabled:is(:hover:where(:root:not([data-touch-input]) *), [data-touch-active], :focus-visible:where(:root:not([data-pointer-input]) *)) { background: transparent; color: var(--writing-accent); }
 .writing-page-scroll, .writing-word-surface { touch-action: pan-x pan-y; overflow-anchor: none; }
 .writing-page-scroll .tableWrapper { touch-action: pan-x pan-y; }
 @media (pointer: fine) and (min-width: 768px) {
@@ -787,7 +795,6 @@ body:has(> #writing-refresh-chrome) #root .writing-main :is(.writing-editor-tool
   inline-size: 100%; min-inline-size: 0; min-block-size: 44px; padding: 4px 8px; text-align: end;
   border: 1px solid var(--line); border-radius: var(--corner-radius); background: transparent; color: var(--ink);
 }
-.writing-page .writing-numeric-fields input:focus-visible { border-color: var(--focus); box-shadow: inset 0 0 0 1px var(--focus); }
 .writing-numeric-popover :is(.error, .writing-actions) { margin: 0; }
 .writing-numeric-popover .writing-actions { justify-content: flex-end; flex-wrap: wrap; }
 .writing-numeric-popover .writing-actions > button {

@@ -69,6 +69,18 @@ it('rejects changed sources, future/invalid times, profile switches and atomic f
   expect(await readSyncEvents('local-guest')).toEqual(before);
 });
 
+it('flags a future completion correction received from another device', async () => {
+  const [source] = await seed();
+  if (source.type !== 'completion') throw new Error('Missing fixture completion');
+  await appendSyncEvent('local-guest', { type: 'completion_timing', payload: {
+    sourceId: source.id, sourceHash: await eventHash(source), time: '2098-01-01T00:00:00.000Z',
+  } });
+  const result = await completionTiming(await readSyncEvents('local-guest'), Date.parse('2026-09-30T12:00:00.000Z'));
+  expect(result.invalidRecords.has(source.payload.recordId)).toBe(true);
+  expect(result.times.has(source.id)).toBe(false);
+  expect(result.rows.find(row => row.id === source.id)).toMatchObject({ invalid: true, time: source.occurredAt });
+});
+
 it('excludes invalid confirmations, permits explicit repair and never resurrects deleted records', async () => {
   const [source] = await seed();
   await appendSyncEvent('local-guest', { type: 'completion_timing', payload: { sourceId: source.id, sourceHash: 'a'.repeat(64), time: '2026-09-27T10:00:00.000Z' } });

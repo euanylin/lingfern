@@ -103,6 +103,8 @@ html{scroll-padding-top:calc(var(--site-header-height,72px) + 16px)}
 main:has(> .library-page > .dictionary){min-height:0}@media(max-width:374px){.dictionary-heading{margin-bottom:8px}.dictionary h2{margin:8px 0}.dictionary .online-lookup{margin:8px 0 16px}}
 .online-lookup{margin:16px 0 24px}.online-lookup-links{display:flex;flex-wrap:wrap;gap:4px 8px}.online-lookup-links a,.online-lookup-disabled{display:inline-flex;align-items:center;min-height:44px;max-width:100%;padding:7px 9px;border-radius:var(--corner-radius);font-size:.875rem;overflow-wrap:anywhere}.online-lookup-links a{transition:background-color 160ms ease,transform 160ms ease}.online-lookup-links a:is([data-touch-active],:hover:where(:root:not([data-touch-input]) *)){background:var(--interactive-hover);transform:scale(1.025)}.online-lookup-links a:active:where(:root:not([data-touch-input]) *){transform:scale(.98)}.online-lookup-disabled{color:var(--muted);opacity:.6}.online-lookup .muted{margin:4px 9px 0}@media(prefers-reduced-motion:reduce){.online-lookup-links a{transition:none}.online-lookup-links a:is(:hover,:active,[data-touch-active]){transform:none}}
 .setting{position:relative;display:flex;justify-content:space-between;align-items:center;min-height:68px;margin:0 0 8px;padding:10px 12px 10px 18px;gap:12px;border:0;border-radius:var(--corner-radius);background:var(--raised);font-weight:600;white-space:nowrap;transition:background-color 160ms ease}.setting:has(.setting-menu){z-index:20}
+/* Open menus sit above fading siblings. */
+.setting:has(>.setting-menu[data-open=true]){z-index:21}
 .setting-trigger,.setting-trigger:hover,.setting-trigger:active{display:flex;align-items:center;justify-content:flex-end;gap:12px;min-width:44px;max-width:65%;min-height:44px;padding:0;border:0;background:transparent;color:var(--ink);font-weight:500;text-align:end;transform:none}.setting-trigger>span:first-child{overflow:hidden;text-overflow:ellipsis}.setting-trigger:focus-visible{outline:var(--focus-ring-width,2px) solid var(--focus);outline-offset:2px}.setting-chevron{display:grid;place-content:center;flex:none;width:36px;height:36px;border-radius:50%;background:color-mix(in srgb,var(--ink) 8%,transparent);color:var(--muted);font-size:14px;line-height:7px;text-align:center}
 .setting-trigger:not(:disabled):is(:hover,:active){transform:none}
 :root{--menu-glass:rgb(248 248 248 / .32);--menu-filter:blur(20px) saturate(135%) brightness(1.08);--menu-rim:rgb(255 255 255 / .65);--menu-highlight:rgb(255 255 255 / .6)}
@@ -577,7 +579,7 @@ details[open]:not(.installed-resources)>summary::after{transform:rotateX(180deg)
 
 /* Follow touch contact even when a mouse is also available. */
 :root{--focus-ring-width:0px}
-:is(button,a.button)[data-touch-active]:not(:disabled):not(.primary){background:var(--button-hover)}
+:is(button,a.button)[data-touch-active]:not(:disabled):not(.primary){background:var(--button-feedback,var(--button-hover))}
 .primary[data-touch-active]:not(:disabled){background:var(--primary-hover)}
 :where(a[href]:not(.button),summary,label.option,label.package-row)[data-touch-active],.offline-install :is(.package-row,.offline-group-check)[data-touch-active]:not(:has(input:disabled)),.learning-grid .question-panel .option[data-touch-active]:not([data-result]):not(:has(input:checked,input:disabled)){background:var(--interactive-hover)}
 .daily-quote :is(a,.update-action)[data-touch-active]:not(:disabled){background:transparent}

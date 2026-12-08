@@ -2,11 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { liveQuery } from 'dexie';
 import { readWritingDocuments, readWritingView, readWritingDocument, purgeWriting, saveWriting, type WritingView } from '../../data/writing';
 import { queueWriting } from '../../data/writingSync';
-import type { WritingContent, WritingRevision } from '../../shared/writing';
-
-export function contentOf({ title, folder, markdown, deleted, docx, originalDocx }: WritingContent) {
-  return { title, folder, markdown, deleted, docx, originalDocx };
-}
+import { writingFields, type WritingContent, type WritingRevision } from '../../shared/writing';
 
 type Draft = { base: WritingRevision; content: WritingContent; expected: string; status: 'saving' | 'error' | 'conflict'; checkpoint?: boolean };
 
@@ -64,7 +60,6 @@ export function useWriting(profileId: string, ready: boolean) {
         try {
           const saved = await saveWriting(profileId, id, draft.expected, draft.content, version);
           committed.current.set(id, saved);
-          // Offline saves succeed independently of sync.
           void queueWriting(profileId, saved).catch(() => {});
           if (version) lastVersion.current.set(id, now);
           const next = pending.current.get(id);
@@ -100,7 +95,7 @@ export function useWriting(profileId: string, ready: boolean) {
     const base = committed.current.get(row.id) ?? row;
     const draft = {
       base: prior?.base ?? base,
-      content: { ...contentOf(prior?.content ?? base), ...patch },
+      content: { ...writingFields(prior?.content ?? base), ...patch },
       expected: prior?.expected ?? base.revision,
       status: checkpoint && prior?.status === 'error' ? 'saving' : prior?.status ?? 'saving',
       checkpoint: checkpoint || prior?.checkpoint,
@@ -177,7 +172,7 @@ export function useWriting(profileId: string, ready: boolean) {
     return purgeWriting(profileId, ids);
   }
 
-  // Keep an unsaved draft reachable when another tab trashes or purges its row.
+  // Keep drafts recoverable after deletion in another tab.
   const visible = useMemo(() => {
     if (!documents) return;
     let rows = documents;

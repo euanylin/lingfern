@@ -81,8 +81,7 @@ function WordFormatSelect<Value extends string>({ label, value, options, disable
   apply: (value: Value) => void;
 }) {
   return <div className="writing-word-setting" title={label}>
-    <WritingIcon name={icon}/>
-    <SettingsPicker variant="field" floating label={label} disabled={disabled} value={value}
+    <SettingsPicker variant="field" floating label={label} fieldIcon={<WritingIcon name={icon}/>} disabled={disabled} value={value}
       options={options.map(([value, label]) => ({ value, label }))}
       onChange={next => {
         const option = options.find(([value]) => value === next);
@@ -230,7 +229,6 @@ export function WordFormatting({ editor = null, ready, t, apply, fontTools }: {
     {control({ type: 'setPageSetup', orientation: 'landscape', scope: 'section' }, t.wordLandscape, 'landscape', page?.orientation === 'landscape')}
     <span className="writing-tool-divider" aria-hidden="true"/>
     <div className="writing-word-setting">
-      <span>{t.wordPaper}</span>
       <SettingsPicker variant="field" floating triggerRef={paperTrigger} label={t.wordPaper} disabled={!ready} value={pageSize} onChange={value => value === 'custom' ? setCustomLayout('paper') : paper(value)}
         options={[
           ...page && !paperSizes.has(pageSize) ? [{ value: pageSize, label: cm(page.pageWidthTwips, true) + ' × ' + cm(page.pageHeightTwips, true) }] : [],
@@ -238,7 +236,6 @@ export function WordFormatting({ editor = null, ready, t, apply, fontTools }: {
         ]}/>
     </div>
     <div className="writing-word-setting">
-      <span>{t.wordMargins}</span>
       <SettingsPicker variant="field" floating triggerRef={marginsTrigger} label={t.wordMargins} disabled={!ready} value={marginSize}
         display={page && !marginSize ? t.wordCustom : undefined}
         options={[...[...new Set([...margins, ...marginSize ? [Number(marginSize)] : []])].map(n => ({ value: String(n), label: cm(n) })),

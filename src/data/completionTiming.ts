@@ -3,6 +3,8 @@ import { db, settings, syncEvents, syncClocks } from './db';
 import { appendSyncEvent, readSyncEvents } from './sync';
 
 export type CompletionTime = { id: string; recordId: string; deviceId: string; originalTime: string; time: string; hash: string; invalid: boolean };
+const clockTolerance = 5 * 60_000;
+const validTime = (time: number, now: number) => time >= 0 && time <= now + clockTolerance;
 
 export async function completionTiming(events: SyncEvent[], now = Date.now()) {
   const sources = projectSyncEvents(events).completions;
@@ -11,12 +13,12 @@ export async function completionTiming(events: SyncEvent[], now = Date.now()) {
   const times = new Map<string, string>(), invalidRecords = new Set<string>(), rows: CompletionTime[] = [];
   for (const source of sources) {
     const confirmation = latest.get(source.id);
-    if (!confirmation && Date.parse(source.occurredAt) <= now + 5 * 60_000) continue;
+    if (!confirmation && Date.parse(source.occurredAt) <= now + clockTolerance) continue;
     const hash = await eventHash(source);
-    const invalid = !!confirmation && (confirmation.payload.sourceHash !== hash || Date.parse(confirmation.payload.time) < 0);
+    const invalid = !!confirmation && (confirmation.payload.sourceHash !== hash || !validTime(Date.parse(confirmation.payload.time), now));
     if (invalid) invalidRecords.add(source.payload.recordId);
     else if (confirmation) times.set(source.id, confirmation.payload.time);
-    if (confirmation || Date.parse(source.occurredAt) > now + 5 * 60_000) rows.push({ id: source.id, recordId: source.payload.recordId, deviceId: source.deviceId, originalTime: source.occurredAt, time: times.get(source.id) ?? source.occurredAt, hash, invalid });
+    rows.push({ id: source.id, recordId: source.payload.recordId, deviceId: source.deviceId, originalTime: source.occurredAt, time: times.get(source.id) ?? source.occurredAt, hash, invalid });
   }
   const recordTimes = new Map<string, string>();
   for (const source of sources) {
@@ -31,7 +33,8 @@ export async function completionTiming(events: SyncEvent[], now = Date.now()) {
 }
 
 export async function confirmCompletionTime(profileId: string, sourceId: string, sourceHash: string, time: string) {
-  if (!Number.isFinite(Date.parse(time)) || new Date(time).toISOString() !== time || Date.parse(time) < 0 || Date.parse(time) > Date.now() + 5 * 60_000) throw new Error('COMPLETION_CLOCK');
+  const timestamp = Date.parse(time);
+  if (!validTime(timestamp, Date.now()) || new Date(timestamp).toISOString() !== time) throw new Error('COMPLETION_CLOCK');
   const events = await readSyncEvents(profileId), source = events.find(event => event.id === sourceId);
   if (!source || source.type !== 'completion' || await eventHash(source) !== sourceHash || projectSyncEvents(events).deletedRecords.has(source.payload.recordId)) throw new Error('COMPLETION_INVALID');
   await db.transaction('rw', settings, syncEvents, syncClocks, async () => {

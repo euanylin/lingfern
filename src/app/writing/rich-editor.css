@@ -9,13 +9,16 @@
   padding-block: 4px; overflow-x: auto; overscroll-behavior-x: contain;
   scrollbar-width: none;
 }
-.writing-format-bar .setting { margin: 0; padding: 0; background: none; min-height: 0; min-width: 0; flex: none; align-self: center; }
+.writing-format-bar .setting {
+  margin: 0; padding: 0; background: none; min-height: 0; min-width: 0;
+  flex: none; align-self: center; max-inline-size: min(32cqi, 11rem);
+}
 .writing-format-bar .setting-field-label { display: none; }
 .writing-format-bar .setting-trigger {
   width: max-content; max-width: 100%; min-width: 44px; min-height: 44px; padding: 6px 10px; gap: 6px;
-  border: 1px solid transparent; border-radius: var(--corner-radius);
+  border: 1px solid transparent; border-radius: var(--corner-radius); overflow: hidden; white-space: nowrap;
 }
-.writing-format-bar .setting-trigger:is(:hover:where(:root:not([data-touch-input]) *), [data-touch-active], :focus-visible, [aria-expanded=true]) { border-color: var(--line); background: var(--interactive-hover); }
+.writing-format-bar .setting-trigger:is(:hover:where(:root:not([data-touch-input]) *), [data-touch-active], :focus-visible:where(:root:not([data-pointer-input]) *), [aria-expanded=true]) { border-color: var(--line); background: var(--interactive-hover); }
 .writing-format-bar .setting-trigger::after {
   content: ''; flex: none; width: 6px; height: 6px; margin-inline-start: 2px;
   border-inline-end: 1.5px solid var(--muted); border-block-end: 1.5px solid var(--muted);
@@ -33,7 +36,7 @@
   display: grid; place-items: center; width: 18px; height: 18px;
   font-size: .8125rem; font-weight: 650; line-height: 1;
 }
-.writing-format:is(:hover:where(:root:not([data-touch-input]) *), [data-touch-active], :focus-visible) { background: var(--interactive-hover); color: var(--ink); }
+.writing-format:is(:hover:where(:root:not([data-touch-input]) *), [data-touch-active], :focus-visible:where(:root:not([data-pointer-input]) *)) { background: var(--interactive-hover); color: var(--ink); }
 .writing-format-bar .writing-format[aria-pressed=true] { --button-rest: var(--selection); background: var(--selection); color: var(--ink); }
 .writing-format:disabled { opacity: .45; cursor: default; background: transparent; }
 .writing-format.is-italic > span { font-style: italic; }
@@ -42,15 +45,13 @@
 .writing-format.is-strike > span { text-decoration: line-through; }
 .writing-format.is-code > span { width: auto; font: .75rem/1 ui-monospace, monospace; }
 
-.writing-format-bar .setting { max-inline-size: min(32cqi, 11rem); }
-.writing-format-bar .setting-trigger { overflow: hidden; white-space: nowrap; }
 .writing-format-bar .setting-trigger > span { overflow: hidden; text-overflow: ellipsis; }
 .writing-format-bar .writing-format[aria-expanded=true], .writing-find-row .button[aria-pressed=true] {
   --button-rest: var(--selection); --button-rest-ink: var(--ink); background: var(--selection); color: var(--ink);
 }
 .writing-page .writing-draft-tools { width: min(18rem, 100vw - 16px); }
 .writing-draft-tools .writing-file-row { white-space: normal; }
-.writing-draft-tools .writing-file-row:is(:hover:where(:root:not([data-touch-input]) *), [data-touch-active], :focus-visible) { background: var(--interactive-hover); }
+.writing-draft-tools .writing-file-row:is(:hover:where(:root:not([data-touch-input]) *), [data-touch-active], :focus-visible:where(:root:not([data-pointer-input]) *)) { background: var(--interactive-hover); }
 .writing-draft-tools form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; padding: 10px; border-top: 1px solid var(--line); }
 .writing-draft-tools label { display: grid; gap: 4px; color: var(--muted); font-size: .82rem; overflow-wrap: anywhere; }
 .writing-draft-tools input { width: 100%; min-width: 0; min-height: 36px; padding: 4px 8px; }

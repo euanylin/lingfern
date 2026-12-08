@@ -7,7 +7,7 @@ import { WritingIcon } from './WritingIcon';
 type Choice = { value: string; label: string; detail?: string; aliases?: string[] };
 type LocalFace = { family: string; fullName: string; postscriptName: string };
 
-// Mobile browsers can render these families even when they cannot enumerate installed fonts.
+// Keep common fonts available without font enumeration.
 const commonFamilies = [
   'Arial', 'Calibri', 'Cambria', 'Courier New', 'Georgia', 'Helvetica', 'Helvetica Neue', 'Times New Roman', 'Verdana',
   'Roboto', 'Roboto Mono', 'Google Sans', 'Noto Sans', 'Noto Serif', 'Noto Sans CJK SC', 'Noto Serif CJK SC',
@@ -169,7 +169,7 @@ export function WritingCombo({ editor = null, label, value, options = [], apply,
   function commit(next: string) {
     const typing = document.activeElement === input.current;
     const keepToolbarFocus = editor && document.documentElement.hasAttribute('data-touch-input');
-    // An unfocused Word surface can claim DOM focus when it repaints the selection.
+    // Word can steal focus while repainting the selection.
     if (keepToolbarFocus && !typing) trigger.current?.focus({ preventScroll: true });
     if (!apply(next)) { setInvalid(true); return; }
     setDraft(undefined);
@@ -181,13 +181,13 @@ export function WritingCombo({ editor = null, label, value, options = [], apply,
   }
 
   return <div className={folder ? 'writing-folder-field' : 'writing-word-setting'} title={icon ? label : undefined}>
-    {icon && <WritingIcon name={icon}/>}
     <div className="writing-combo">
+      {icon && <WritingIcon name={icon}/>}
       <input ref={input} autoComplete="off" autoCorrect="off"
         autoCapitalize="none" spellCheck={false} role="combobox" aria-label={label}
         aria-controls={id} aria-expanded={visible} aria-autocomplete="list"
         aria-activedescendant={open && items[active] ? id + '-' + active : undefined}
-        name={folder ? 'folder' : undefined} autoFocus={folder && !matchMedia('(pointer: coarse)').matches}
+        name={folder ? 'folder' : undefined} autoFocus={folder && !document.documentElement.hasAttribute('data-touch-input')}
         dir={folder ? 'auto' : undefined} maxLength={folder ? 200 : undefined}
         className={folder ? undefined : kind === 'font' ? 'writing-word-font' : 'writing-word-number'} data-kind={kind}
         value={draft ?? (kind === 'size' ? current?.label : undefined) ?? value}
@@ -230,6 +230,7 @@ export function WritingCombo({ editor = null, label, value, options = [], apply,
           event.stopPropagation();
           if (key === 'Escape') {
             if (typography && matchMedia('(pointer: coarse)').matches) trigger.current?.focus({ preventScroll: true });
+            else if (open) { setOpen(false); setDraft(undefined); setActive(-1); setInvalid(false); }
             else { event.currentTarget.blur(); editor?.focus(); }
             return;
           }

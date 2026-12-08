@@ -17,6 +17,8 @@ export function WritingFiles({ archive, close, busy, setBusy, profileId, t, fold
 }) {
   const root = useRef<HTMLElement>(null);
   const back = useRef<HTMLButtonElement>(null);
+  const saveAs = useRef<HTMLButtonElement>(null);
+  const returning = useRef(false);
   const [view, setView] = useState<'file' | 'save'>('file');
   const [format, setFormat] = useState<Format | 'pdf' | 'doc'>('md');
   const formatOptions: { value: Format | 'pdf' | 'doc'; label: string }[] = [
@@ -29,11 +31,13 @@ export function WritingFiles({ archive, close, busy, setBusy, profileId, t, fold
   const [done, setDone] = useState('');
 
   useEffect(() => {
-    if (view === 'file') {
-      if (window.document.activeElement?.matches(':focus-visible')) root.current?.querySelector<HTMLElement>('button:enabled, input:enabled')?.focus();
-      return;
+    if (view === 'save') back.current?.focus({ preventScroll: true });
+    else if (returning.current) {
+      returning.current = false;
+      saveAs.current?.focus({ preventScroll: true });
+    } else if (!window.document.documentElement.hasAttribute('data-pointer-input')) {
+      root.current?.querySelector<HTMLElement>('button:enabled, input:enabled')?.focus({ preventScroll: true });
     }
-    back.current?.focus();
   }, [view]);
 
   const switchView = (next: typeof view) => { setError(''); setDone(''); setView(next); };
@@ -52,7 +56,7 @@ export function WritingFiles({ archive, close, busy, setBusy, profileId, t, fold
     className={archive ? 'writing-dropdown writing-archive-menu' : 'writing-dropdown writing-file-menu'} aria-label={title} aria-busy={busy}>
     {view === 'save' && <div className="writing-save-heading">
       <button type="button" ref={back} className="button writing-icon-button writing-file-back" aria-label={t.back}
-        disabled={busy} onClick={() => switchView('file')}><WritingIcon name="back"/></button>
+        disabled={busy} onClick={() => { returning.current = true; switchView('file'); }}><WritingIcon name="back"/></button>
       <div>{title}{name && <small dir="ltr" title={name + suffix}><bdi>{name}</bdi>{suffix}</small>}</div>
     </div>}
     <div className={'writing-file-body' + (view === 'save' ? ' writing-file-format' : '')}>
@@ -67,7 +71,7 @@ export function WritingFiles({ archive, close, busy, setBusy, profileId, t, fold
             await onChoose(imported.at(-1)!.id);
           }, true);
         }}/></label>
-        <button className="writing-file-row" type="button" disabled={!document || busy} onClick={() => { setFormat(document?.docx ? 'docx' : 'md'); switchView('save'); }}><WritingIcon name="download"/><span>{t.fileSaveAs}{document && <small aria-hidden="true" dir="auto">{document.title}</small>}</span><WritingIcon name="chevron"/></button>
+        <button ref={saveAs} className="writing-file-row" type="button" disabled={!document || busy} onClick={() => { setFormat(document?.docx ? 'docx' : 'md'); switchView('save'); }}><WritingIcon name="download"/><span>{t.fileSaveAs}{document && <small aria-hidden="true" dir="auto">{document.title}</small>}</span><WritingIcon name="chevron"/></button>
       </>}
       {view === 'save' && document && <>
         <SettingsPicker variant="field" floating label={t.fileSaveAs} value={format} options={formatOptions}
