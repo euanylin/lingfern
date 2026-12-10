@@ -57,6 +57,7 @@ export function GrammarLookup({ locale, online, profileId, initialQuery = '', in
   const [translation, setTranslation] = useState<{ locale: Locale; overlay: Overlay | null }>();
   const translated = initialOverlay !== undefined ? { locale, overlay: initialOverlay } : translation?.locale === locale ? translation : undefined;
   const overlay = translated?.overlay ?? null;
+  const hasOverlay = overlay !== null;
   const visibleEntries = bundled(locale) || translated ? entries : undefined;
   const restoringEntries = useBriefReferenceWait((initialData !== undefined || !!initialQuery) && !visibleEntries && !reference.failed);
   const [query, setQuery] = useState(() => initialQuery.slice(0, 80).replace(/\p{Cs}$/u, ''));
@@ -73,11 +74,18 @@ export function GrammarLookup({ locale, online, profileId, initialQuery = '', in
     setDestination({ headword: entry.headword, focus: true });
   }, []);
   useEffect(() => {
-    if (bundled(locale) || initialTranslation !== undefined) return;
-    let live = true;
-    void fetch(`/grammar/i18n/${locale}.json`).then(async response => { if (!response.ok) throw new Error('GRAMMAR_LOCALE_UNAVAILABLE'); return overlaySchema.parse(await response.json()); }).catch(() => null).then(overlay => { if (live) setTranslation({ locale, overlay }); });
-    return () => { live = false; };
-  }, [locale, initialTranslation]);
+    if (bundled(locale) || initialTranslation !== undefined || hasOverlay) return;
+    // Keep the fallback visible and retry on connectivity changes until this locale is available.
+    // Still try while offline: the service worker may already have the translation.
+    const controller = new AbortController();
+    void fetch(`/grammar/i18n/${locale}.json`, { signal: controller.signal }).then(async response => {
+      if (!response.ok) throw new Error('GRAMMAR_LOCALE_UNAVAILABLE');
+      return overlaySchema.parse(await response.json());
+    }).catch(() => null).then(overlay => {
+      if (!controller.signal.aborted) setTranslation({ locale, overlay });
+    });
+    return () => controller.abort();
+  }, [locale, initialTranslation, online, hasOverlay]);
   useEffect(() => {
     if (disabled || !destination || !visibleEntries) return;
     const entry = visibleEntries.find(item => item.headword === destination.headword);
