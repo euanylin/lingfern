@@ -772,6 +772,8 @@
     "removeAction": "제거",
     "actions": "선택 콘텐츠 작업",
     "removeTitle": "다운로드한 콘텐츠를 제거할까요?",
+    "retained": "이전 버전이 저장됨",
+    "removeRetainedDetail": "이전 버전을 포함하여 이 기기에 다운로드한 패키지 {count}개를 삭제합니다. 다시 다운로드할 수 있습니다.",
     "removeDetail": "이 기기에서 설치된 패키지 {count}개({size})를 제거합니다. 다시 다운로드할 수 있습니다.",
     "general": "공통 자료"
   },

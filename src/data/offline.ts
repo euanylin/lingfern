@@ -58,6 +58,20 @@ export async function installedOfflineGroups() {
   return new Set(states.filter(([, ready]) => ready).map(([id]) => id));
 }
 
+// A completed previous version can occupy storage and supply unchanged files even
+// when the current catalogue marks the package as not installed.
+export async function retainedOfflineGroups() {
+  await loadRuntimeResources();
+  const found = new Set<string>();
+  if (!('caches' in window)) return found;
+  const names = await caches.keys();
+  await Promise.all(offlineGroups.map(async item => {
+    const previous = await previousOfflineCaches(item, names).next();
+    if (!previous.done) found.add(item.id);
+  }));
+  return found;
+}
+
 export async function removeOfflineResources(ids: string | string[]) {
   await loadRuntimeResources('await-refresh');
   const selected = [...new Set(typeof ids === 'string' ? [ids] : ids)].map(id => {

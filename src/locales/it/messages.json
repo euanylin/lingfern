@@ -772,6 +772,8 @@
     "removeAction": "Rimuovi",
     "actions": "Azioni sui contenuti selezionati",
     "removeTitle": "Rimuovere i contenuti scaricati?",
+    "retained": "Versione precedente salvata",
+    "removeRetainedDetail": "Rimuovi {count} pacchetti scaricati da questo dispositivo, comprese le versioni precedenti. Puoi scaricarli di nuovo.",
     "removeDetail": "Rimuovi {count} pacchetti installati ({size}) dal dispositivo. Potrai riscaricarli.",
     "general": "Materiali generali"
   },

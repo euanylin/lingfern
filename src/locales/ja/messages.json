@@ -772,6 +772,8 @@
     "removeAction": "削除",
     "actions": "選択教材の操作",
     "removeTitle": "ダウンロード済み教材を削除しますか？",
+    "retained": "旧バージョンを保存済み",
+    "removeRetainedDetail": "旧バージョンを含むダウンロード済みの {count} 個のパッケージをこの端末から削除します。再ダウンロードできます。",
     "removeDetail": "この端末からインストール済みの{count}パッケージ（{size}）を削除します。再ダウンロードできます。",
     "general": "共通教材"
   },

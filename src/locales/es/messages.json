@@ -772,6 +772,8 @@
     "removeAction": "Eliminar",
     "actions": "Acciones del contenido seleccionado",
     "removeTitle": "¿Eliminar el contenido descargado?",
+    "retained": "Versión anterior guardada",
+    "removeRetainedDetail": "Elimina {count} paquetes descargados de este dispositivo, incluidas las versiones anteriores. Puedes volver a descargarlos.",
     "removeDetail": "Se eliminarán los paquetes instalados seleccionados de este dispositivo ({count}; {size}). Puedes volver a descargarlos.",
     "general": "Materiales generales"
   },

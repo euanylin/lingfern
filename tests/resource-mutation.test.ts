@@ -3,7 +3,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { communityPacks, db } from '../src/data/db';
 import { mutateResourceCache } from '../src/data/resourceMutation';
 import { communityDictionary, communityDictionaryTerms } from '../src/data/communityInstall';
-import { offlineCacheName, offlineGroups, removeOfflineResources } from '../src/data/offline';
+import { offlineCacheName, offlineGroups, removeOfflineResources, retainedOfflineGroups } from '../src/data/offline';
 
 afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
@@ -42,7 +42,9 @@ it('removes reusable older versions before the current one and preserves another
   vi.stubGlobal('caches', cache);
   vi.stubGlobal('window', { caches: cache, dispatchEvent: vi.fn() });
   vi.stubGlobal('navigator', { locks: { request: (_name: string, _options: LockOptions, work: () => Promise<void>) => work() } });
+  expect(await retainedOfflineGroups()).toEqual(new Set([item.id, 'corpus-open-reading']));
   await removeOfflineResources(item.id);
+  expect(await retainedOfflineGroups()).toEqual(new Set(['corpus-open-reading']));
   expect(removed).toEqual([older, current]);
   expect([...names]).toEqual([other, current + '-staged-123']);
 });

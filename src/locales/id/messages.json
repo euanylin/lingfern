@@ -772,6 +772,8 @@
     "removeAction": "Hapus",
     "actions": "Tindakan konten terpilih",
     "removeTitle": "Hapus konten unduhan?",
+    "retained": "Versi sebelumnya tersimpan",
+    "removeRetainedDetail": "Hapus {count} paket unduhan dari perangkat ini, termasuk versi sebelumnya. Anda dapat mengunduhnya lagi.",
     "removeDetail": "Hapus {count} paket terpasang ({size}) dari perangkat ini. Dapat diunduh lagi.",
     "general": "Materi umum"
   },

@@ -772,6 +772,8 @@
     "removeAction": "Retirer",
     "actions": "Actions sur la sélection",
     "removeTitle": "Retirer le contenu téléchargé ?",
+    "retained": "Version précédente conservée",
+    "removeRetainedDetail": "Supprimer {count} paquets téléchargés de cet appareil, y compris les versions précédentes. Vous pourrez les télécharger à nouveau.",
     "removeDetail": "Retirer les paquets installés sélectionnés de cet appareil ({count} ; {size}). Vous pourrez les télécharger à nouveau.",
     "general": "Documents généraux"
   },

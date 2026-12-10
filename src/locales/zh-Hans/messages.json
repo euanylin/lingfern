@@ -772,6 +772,8 @@
     "removeAction": "删除",
     "actions": "已选内容操作",
     "removeTitle": "删除已下载的内容？",
+    "retained": "保留了旧版",
+    "removeRetainedDetail": "从此设备删除 {count} 个已下载的资源包（包括保留的旧版）。你可以重新下载。",
     "removeDetail": "将从本机删除 {count} 项已安装内容（{size}），之后可以重新下载。",
     "general": "通用材料"
   },

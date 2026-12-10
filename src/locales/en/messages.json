@@ -772,6 +772,8 @@
     "removeAction": "Remove",
     "actions": "Selected content actions",
     "removeTitle": "Remove downloaded content?",
+    "retained": "Previous version stored",
+    "removeRetainedDetail": "Remove {count} downloaded packages from this device, including any previous versions. You can download them again.",
     "removeDetail": "Remove {count} installed packages ({size}) from this device. You can download them again.",
     "general": "General materials"
   },
