@@ -1,4 +1,5 @@
 import { writingShortcut } from './shortcuts';
+import { WritingSyncConflicts } from './WritingSyncConflicts';
 import { keyboardClick, textEntry } from '../cardInteraction';
 import { dismissOnScroll } from '../SettingsPicker';
 import { lazy, Suspense, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type DragEvent, type ReactNode, type RefObject } from 'react';
@@ -775,6 +776,9 @@ export function Writing({ locale, profileId, ready, profileError, onToday, confi
           </div>
         </div>
         {profileError}
+        {ready && <WritingSyncConflicts key={profileId} profileId={profileId} locale={locale}
+          onPrepare={async () => { if (!await flushPages()) return false; await data.settleForBackup(); return true; }}
+          onSaved={version => data.remember([version])}/>}
         {error && <p className="error" role="alert">{error}</p>}
         <h1 className="sr-only">{t.title}</h1>
         {loading ? <div className="writing-paged writing-paper-loading" aria-busy="true" aria-label={t.document}/>

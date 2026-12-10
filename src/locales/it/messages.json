@@ -613,6 +613,7 @@
     "moveLeft": "Sposta a sinistra",
     "moveRight": "Sposta a destra",
     "autoSaveFailed": "Salvataggio automatico non riuscito. Controlla lo spazio disponibile e salva manualmente.",
+    "unsavedLeave": "La bozza di questo albero sintattico non è ancora stata salvata. Vuoi uscire comunque?",
     "move": "Movimento",
     "chooseTrace": "Seleziona la traccia nella posizione a cui vuoi tornare, poi annulla il movimento.",
     "formRegenerated": "L’albero è stato rigenerato dal testo di partenza. Usa Annulla per ripristinare le modifiche.",

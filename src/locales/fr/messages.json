@@ -613,6 +613,7 @@
     "moveLeft": "Déplacer à gauche",
     "moveRight": "Déplacer à droite",
     "autoSaveFailed": "Échec de l’enregistrement automatique. Vérifiez l’espace disponible et enregistrez manuellement.",
+    "unsavedLeave": "Le brouillon de cet arbre syntaxique n’a pas été enregistré. Quitter quand même ?",
     "move": "Déplacement",
     "chooseTrace": "Sélectionnez la trace correspondant à la position de retour, puis annulez le déplacement.",
     "formRegenerated": "L’arbre a été régénéré à partir du texte source. Utilisez Annuler pour retrouver vos modifications.",

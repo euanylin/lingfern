@@ -7,7 +7,7 @@ import { findKey, findPlugin } from './find';
 import { DraftTools } from './DraftTools';
 import { SettingsPicker } from '../SettingsPicker';
 import type { WritingCopy } from './copy';
-import { blockOffsets, selectedRange, tolerantRange, uniqueRange, type Range, type ReportSelection } from './offsets';
+import { structuralSelectionRange, type ReportSelection } from './offsets';
 import { localImage, writingEditor } from './editor';
 import { WordFormatting, type FirstFormat } from './WordFormatting';
 import { FindBar } from './FindBar';
@@ -102,30 +102,15 @@ export default forwardRef<EditorHandle, {
 
   const pending = useRef<TiptapEditor | undefined>(undefined);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
-  const cache = useRef<{ doc: TiptapEditor['state']['doc']; full: string; spans?: Range[] }>(undefined);
   const emit = useCallback(() => {
     clearTimeout(timer.current);
     const target = pending.current;
     pending.current = undefined;
     if (!target || target.isDestroyed || !report.current) return;
-    const { doc, selection } = target.state;
-    if (selection.empty) { report.current(); return; }
+    if (target.state.selection.empty) { report.current(); return; }
     const full = emitted.current;
-    // Selection changes reuse the immutable document's Markdown offsets.
-    if (cache.current?.doc !== doc || cache.current.full !== full) {
-      const blocks: string[] = [];
-      doc.forEach(node => blocks.push(target.markdown!.serialize(node.toJSON())));
-      cache.current = { doc, full, spans: blocks.join('\n\n') === full ? blockOffsets(blocks) : undefined };
-    }
-    const index = Math.min(doc.childCount - 1, selection.$from.index(0));
-    const block = doc.child(index);
-    const blockText = block.textBetween(0, block.content.size, ' ');
-    const span = cache.current.spans?.[index];
-    const paragraph = span ? tolerantRange(full, blockText, span.start, span.end) ?? span : uniqueRange(full, blockText);
-    const text = doc.textBetween(selection.from, selection.to, ' ');
-    const prefix = selection.$from.depth ? doc.textBetween(selection.$from.start(1), selection.from, ' ') : '';
-    const withinBlock = selection.$to.index(0) === index;
-    const picked = selectedRange(full, text, prefix, withinBlock ? paragraph : undefined);
+    const picked = target.markdown && structuralSelectionRange(full, target.state,
+      doc => target.markdown!.serialize(doc.toJSON()));
     report.current(picked ? { ...picked, source: full } : null);
   }, []);
   const scheduleReport = useCallback((target: TiptapEditor, settle = true) => {

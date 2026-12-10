@@ -169,6 +169,7 @@ export function App({ initialPage, initialInterface }: { initialPage?: PublicPag
   const currentPath = useRef(path); currentPath.current = path;
   const learning = useRef<LearningHandle>(null), leaving = useRef(false);
   const confirmWritingLeave = useRef<() => boolean>(null);
+  const confirmTreeLeave = useRef<() => boolean>(null);
   const [todayDate, setTodayDate] = useState(() => initialPage?.day ?? localDay(new Date()));
   const todayQuote = useRef<DailyQuoteSelection>(undefined);
   const [unsavedDemo, setUnsavedDemo] = useState(false);
@@ -214,6 +215,7 @@ export function App({ initialPage, initialInterface }: { initialPage?: PublicPag
   const [combinedTopicsChanged, setCombinedTopicsChanged] = useState(false);
   const [history, setHistory] = useState<Session[]>([]);
   const [pageSearch, setPageSearch] = useState(initialPage ? '' : location.search);
+  const currentPageSearch = useRef(pageSearch); currentPageSearch.current = pageSearch;
   const writingReady = useRef<(() => void) | undefined>(undefined);
   const markWritingReady = useCallback(() => writingReady.current?.(), []);
   useEffect(scrollbarVisibility, [path, pageSearch]);
@@ -317,6 +319,7 @@ export function App({ initialPage, initialInterface }: { initialPage?: PublicPag
       if (current !== loadRevision.current || (firstPath === '/introduction' && location.pathname !== firstPath)) return;
       // Prefer local saves over older snapshots.
       if (preferencesAtStart !== localPreferenceRevision.current) return load(rejectFailure);
+      if (currentProfile.current !== profileId && confirmTreeLeave.current?.() === false) return;
       setCommunityLessons(importedLessons);
       setLocalCorpus(available.some(pack => !!pack.corpus?.records.length));
       setLocalSpoken(available.some(pack => !!pack.spoken?.records.length));
@@ -342,7 +345,7 @@ export function App({ initialPage, initialInterface }: { initialPage?: PublicPag
       if (current === loadRevision.current) {
         setError('read');
         // Preserve the editor on same-profile refresh failures.
-        if (!learning.current || loadingProfile && loadingProfile !== currentProfile.current) setReady(false);
+        if (!confirmTreeLeave.current && (!learning.current || loadingProfile && loadingProfile !== currentProfile.current)) setReady(false);
       }
       if (rejectFailure) throw new Error('SYNC_APPLY_FAILED');
     }
@@ -356,9 +359,9 @@ export function App({ initialPage, initialInterface }: { initialPage?: PublicPag
     initializePageHistory();
     let writingEntry: ViewTransition | undefined;
     let navigation = 0;
-    const canLeave = () => (learning.current?.confirmLeave() ?? true) && (confirmWritingLeave.current?.() ?? true);
+    const canLeave = () => (learning.current?.confirmLeave() ?? true) && (confirmWritingLeave.current?.() ?? true) && (confirmTreeLeave.current?.() ?? true);
     const navigate = (event?: PopStateEvent) => {
-      if (event && !acceptPageHistory(() => route() === currentPath.current || canLeave())) return;
+      if (event && !acceptPageHistory(() => (route() === currentPath.current && location.search === currentPageSearch.current) || canLeave())) return;
       practiceRequest.current++;
       const next = route();
       const revision = ++navigation;
@@ -749,7 +752,7 @@ export function App({ initialPage, initialInterface }: { initialPage?: PublicPag
       : path === '/library/saved' ? <div className="library-page"><SavedWords key={activeProfile} onEntryRead={onEntryRead} entryPending={entryPending} locale={locale} profileId={activeProfile} online={online} defaultId={onlineDictionary}/></div>
       : path === '/library/ipa' ? <IpaChart disabled={!ready} key={`${activeProfile}:${pageSearch}`} locale={locale} profileId={activeProfile} initialQuery={lookupQuery} initialEntries={initialPage?.ipa} initialSounds={initialPage?.sounds}/>
       : path === '/library/grammar' ? <GrammarLookup disabled={!ready} key={`${activeProfile}:${pageSearch}`} locale={locale} online={online} profileId={activeProfile} initialQuery={lookupQuery} initialData={initialPage?.grammar} initialTranslation={initialPage?.locale === locale ? initialPage.grammarTranslation : undefined}/>
-      : path === '/library/trees' ? <TreeDiagram disabled={!ready} key={`${activeProfile}:${pageSearch}`} locale={locale} profileId={activeProfile} initialQuery={lookupQuery}/>
+      : path === '/library/trees' ? <TreeDiagram disabled={!ready} key={`${activeProfile}:${pageSearch}`} locale={locale} profileId={activeProfile} initialQuery={lookupQuery} confirmLeave={confirmTreeLeave}/>
       : writingPage ? <Writing key={writingProfileId} profileId={writingProfileId} ready={ready} locale={locale} onToday={goToToday} confirmLeave={confirmWritingLeave}
         profileError={pageError} onEntryReady={markWritingReady}/>
       : path === '/settings/about' ? <About locale={locale}/>

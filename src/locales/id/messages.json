@@ -613,6 +613,7 @@
     "moveLeft": "Geser ke kiri",
     "moveRight": "Geser ke kanan",
     "autoSaveFailed": "Gagal menyimpan otomatis. Periksa ruang penyimpanan dan simpan secara manual.",
+    "unsavedLeave": "Draf pohon sintaksis ini belum disimpan. Tetap keluar?",
     "move": "Pemindahan",
     "chooseTrace": "Pilih jejak di posisi tujuan kembali, lalu batalkan pemindahan.",
     "formRegenerated": "Pohon dibuat ulang dari teks sumber. Gunakan Urungkan untuk memulihkan perubahan Anda.",

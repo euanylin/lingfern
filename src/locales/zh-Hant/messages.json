@@ -613,6 +613,7 @@
     "moveLeft": "左移",
     "moveRight": "右移",
     "autoSaveFailed": "自動儲存失敗，請檢查可用儲存空間並手動儲存。",
+    "unsavedLeave": "句法樹草稿尚未儲存。仍要離開嗎？",
     "move": "移位",
     "chooseTrace": "這條鏈有多個語跡。請選取要返回的語跡，再按「取消移位」。",
     "formRegenerated": "已從原文重新產生句法樹。復原可取回你的編輯。",

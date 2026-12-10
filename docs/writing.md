@@ -54,7 +54,11 @@ For command-line conversion or browser DOC export through LibreOffice, use the [
 
 In [Settings](https://lingfern.com/settings), bind the current profile to its dedicated private repository and enable sync. Eligible saves, imports and Writing JSON restores then queue for upload, including changes to the title, folder, Markdown, embedded images, available Word packages and trash status. Enabling sync does not upload the entire existing workspace or its local version history.
 
-Each serialized revision, including parent IDs and any encoded Word package, must fit in 220,000 UTF-8 bytes. Larger revisions stay local. Use a document export or a backup to transfer them. A successful local save does not confirm an upload. A conflicting remote revision leaves an unsynced draft intact. Moving a document to trash does not erase previous versions from Git history.
+Each serialized revision, including parent IDs and any encoded Word package, must fit in 220,000 UTF-8 bytes. Larger bodies stay local; use a document export or backup to transfer them. Moving an oversized document to trash can sync its deletion without uploading the body. Moving to trash or purging does not erase previous versions from Git history.
+
+Local autosave is independent of upload. Automatic sync batches rapid edits into checkpoints; a manual sync can send a pending revision sooner. Writing leaves room in the shared repository for other sync records; if Writing reaches that reserve, pending documents stay on this device while other records can still sync if space remains. Back up your data before changing repositories. The app does not rewrite or prune published Git history.
+
+Under **Document sync conflicts**, preview either copy, save a separate document, or choose which version to keep. Other versions remain in the document's local history. Writing JSON and full profile backups include distinct unresolved bodies as separate recovery documents without restoring account access or sync bindings.
 
 ## AI and extensions
 

@@ -613,6 +613,7 @@
     "moveLeft": "Move left",
     "moveRight": "Move right",
     "autoSaveFailed": "Auto-save failed. Check available storage and save manually.",
+    "unsavedLeave": "This tree draft has not been saved. Leave anyway?",
     "move": "Move",
     "chooseTrace": "Select the trace to return to, then choose Unlink move.",
     "formRegenerated": "The tree was regenerated from the source. Undo to restore your edits.",
