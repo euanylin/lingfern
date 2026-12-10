@@ -20,6 +20,8 @@ type Prose = { title: string; question: string; summary: string; usage: string; 
 const labels = messages('grammarLookup');
 const initial = (headword: string) => headword.match(/[a-z]/i)?.[0].toUpperCase() ?? '#';
 const bundled = (locale: Locale): locale is 'zh-Hans' | 'zh-Hant' | 'en' => locale === 'zh-Hans' || locale === 'zh-Hant' || locale === 'en';
+// Match query and catalogue with the same compatibility and apostrophe rules.
+const searchKey = (value: string, locale: Locale) => value.normalize('NFKC').replace(/[‘’]/g, "'").trim().toLocaleLowerCase(locale);
 const labelText = (locale: Locale, label: string) => `${label}${locale === 'zh-Hans' || locale === 'zh-Hant' || locale === 'ja' ? '：' : ': '}`;
 
 /** Choose equal columns that fit, keeping each row's button count as close as the width allows. */
@@ -97,12 +99,12 @@ export function GrammarLookup({ locale, online, profileId, initialQuery = '', in
     }
     setDestination(null);
   }, [visibleEntries, destination, disabled, remember]);
-  const term = query.normalize('NFKC').trim().toLocaleLowerCase(locale);
+  const term = searchKey(query, locale);
   const indexed = useMemo(() => visibleEntries?.map(entry => {
     const { prose } = proseFor(entry, locale, overlay);
     const extra = overlay?.[entry.id];
-    return { entry, initial: initial(entry.headword), headword: entry.headword.toLocaleLowerCase(locale),
-      terms: [entry.id, entry.headword, ...Object.values(entry.title), ...Object.values(entry.question), ...Object.values(entry.summary), ...Object.values(entry.usage), ...Object.values(entry.pitfall), ...entry.keywords, prose.title, prose.question, prose.summary, prose.usage, prose.pitfall, ...(extra?.keywords ?? []), entry.pattern, entry.example, ...entry.examples, entry.contrast].map(value => value.toLocaleLowerCase(locale)) };
+    return { entry, initial: initial(entry.headword), headword: searchKey(entry.headword, locale),
+      terms: [entry.id, entry.headword, ...Object.values(entry.title), ...Object.values(entry.question), ...Object.values(entry.summary), ...Object.values(entry.usage), ...Object.values(entry.pitfall), ...entry.keywords, prose.title, prose.question, prose.summary, prose.usage, prose.pitfall, ...(extra?.keywords ?? []), entry.pattern, entry.example, ...entry.examples, entry.contrast].map(value => searchKey(value, locale)) };
   }) ?? [], [visibleEntries, locale, overlay]);
   const matches = indexed.filter(item => term ? item.terms.some(value => value.includes(term)) : !letter || item.initial === letter)
     .sort((a, b) => term ? Number(b.headword === term) - Number(a.headword === term) || Number(b.headword.startsWith(term)) - Number(a.headword.startsWith(term)) : 0).map(item => item.entry);
