@@ -4,7 +4,7 @@ import { writingContent, writingDocxLimit, writingDocumentLimit, writingLimit, t
 import { unpackZip } from '../../data/zip';
 import { downloadBlob, downloadTextFile } from '../downloadTextFile';
 import { decodeWritingText, readWritingText, fileStem } from './files';
-import { cleanWritingHtml, writingEditor } from './editor';
+import { cleanWritingHtml, escapeParagraphIndent, writingEditor } from './editor';
 
 export type Format = 'md' | 'txt' | 'html' | 'json' | 'rtf' | 'docx' | 'odt';
 
@@ -126,7 +126,7 @@ const normalizeEndings = (text: string) => text.replace(/\r\n?/g, '\n');
 
 function markdownFromText(text: string, ext: string) {
   if (ext === 'md' || ext === 'markdown') return normalizeEndings(text);
-  if (ext === 'txt' || ext === 'text') return escapeMarkdown(normalizeEndings(text));
+  if (ext === 'txt' || ext === 'text') return escapeParagraphIndent(escapeMarkdown(normalizeEndings(text).replaceAll('&', '&amp;')));
   if (ext === 'html' || ext === 'htm') {
     const editor = writingEditor(text, null, undefined, 'html');
     try { return editor.getMarkdown(); } finally { editor.destroy(); }
