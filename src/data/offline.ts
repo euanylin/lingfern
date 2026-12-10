@@ -2,7 +2,7 @@ import { readResourceBytes } from './resourceBytes';
 import { loadRuntimeResources, runtimeResources } from './runtimeResources';
 import { notifyResourceChange, removeResources } from './resourceChanges';
 import { mutateResourceCache } from './resourceMutation';
-import { previousOfflineCaches } from '../shared/resourceCatalogue';
+import { completedOfflineMarker, previousOfflineCaches } from '../shared/resourceCatalogue';
 
 export const offlineGroups = runtimeResources.offline.groups;
 type OfflineGroup = (typeof offlineGroups)[number];
@@ -41,7 +41,8 @@ export async function offlineGroupReady(id: string | OfflineGroup) {
   const name = offlineCacheName(item);
   if (!await caches.has(name)) return false;
   const cache = await caches.open(name);
-  const ready = await cachedFilesPresent(cache, [offlineMarker(item), ...item.files.map(file => file.path)]);
+  if (!await completedOfflineMarker(await cache.match(offlineMarker(item)), item.version)) return false;
+  const ready = await cachedFilesPresent(cache, item.files.map(file => file.path));
   return ready && group(item.id)?.version === item.version;
 }
 
