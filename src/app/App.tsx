@@ -42,7 +42,8 @@ import { defaultOnlineDictionary, onlineDictionaries, type OnlineDictionaryId } 
 import { PracticeCard, practiceCardProgress } from './PracticeCard';
 import { PracticeOptions } from './PracticeOptions';
 import { scrollbarVisibility } from './scrollbarVisibility';
-import { activateWaitingUpdate, type UpdateCandidate } from './serviceWorkerUpdate';
+import { activateUpdateWithSaveBarrier } from './activateUpdateWithSaveBarrier';
+import type { UpdateCandidate } from './serviceWorkerUpdate';
 import { useAppUpdate } from './useAppUpdate';
 import { PreferencePicker } from './SettingsPicker';
 import { TaskCatalogue } from './TaskCatalogue';
@@ -256,9 +257,10 @@ export function App({ initialPage, initialInterface }: { initialPage?: PublicPag
   const { candidate: update, checkState: updateCheck, check: checkForUpdates } = useAppUpdate();
   const [dismissedUpdate, setDismissedUpdate] = useState<ServiceWorker | null>(null);
   const [confirmUpdate, setConfirmUpdate] = useState<UpdateCandidate | null>(null);
-  const [applyError, setApplyError] = useState<'blocked' | 'failed' | null>(null);
+  const [applyError, setApplyError] = useState<'blocked' | 'failed' | 'writing' | null>(null);
   const [applyingUpdate, setApplyingUpdate] = useState(false);
   const activation = useRef<AbortController | null>(null);
+  const prepareWritingUpdate = useRef<(signal: AbortSignal) => Promise<boolean>>(null);
   const updateDialog = useRef<HTMLDialogElement>(null), updateCancel = useRef<HTMLButtonElement>(null), updateTrigger = useRef<HTMLButtonElement | null>(null);
   const updateBusy = updateCheck === 'checking' || updateCheck === 'preparing';
   const t = copy[locale];
@@ -542,10 +544,10 @@ export function App({ initialPage, initialInterface }: { initialPage?: PublicPag
     } catch { if (request === practiceRequest.current && activeProfile === currentProfile.current) setError('save'); } finally { setStarting(false); }
   }
   useEffect(() => { if (confirmUpdate) { showModal(updateDialog.current); updateCancel.current?.focus(); } }, [confirmUpdate]);
-  useEffect(() => {
+  useLayoutEffect(() => {
     setConfirmUpdate(null); setApplyingUpdate(false); setApplyError(null);
     return () => { activation.current?.abort(); activation.current = null; };
-  }, [path]);
+  }, [path, writingProfileId]);
   function requestUpdate(trigger: HTMLButtonElement) {
     if (!update) return;
     updateTrigger.current = trigger; setApplyError(null); setConfirmUpdate(update);
@@ -559,17 +561,18 @@ export function App({ initialPage, initialInterface }: { initialPage?: PublicPag
     const operation = new AbortController();
     activation.current = operation;
     setApplyError(null); setApplyingUpdate(true);
+    const address = window.location.href;
+    const isCurrent = () => activation.current === operation && !operation.signal.aborted
+      && window.location.href === address && currentPath.current === path;
     try {
-      const activated = await activateWaitingUpdate(navigator.serviceWorker, confirmUpdate, operation.signal,
-        activate => whenLearningIdle(() => {
-          if (currentPath.current.startsWith('/learn/')) return false;
-          activate(); return true;
-        }));
-      if (operation.signal.aborted) return;
-      if (!activated || currentPath.current.startsWith('/learn/')) setApplyError('blocked');
-      else window.location.reload();
+      const prepare = writingPage ? async () => await prepareWritingUpdate.current?.(operation.signal) ?? false : undefined;
+      const result = await activateUpdateWithSaveBarrier(navigator.serviceWorker, confirmUpdate, operation.signal,
+        { prepare, isCurrent, whenIdle: activate => whenLearningIdle(() => !currentPath.current.startsWith('/learn/') && activate()) });
+      if (!isCurrent() || result === 'stale') return;
+      if (result === 'activated') window.location.reload();
+      else setApplyError(result);
     } catch {
-      if (!operation.signal.aborted) setApplyError('failed');
+      if (isCurrent()) setApplyError('failed');
     } finally {
       if (activation.current === operation) { activation.current = null; setApplyingUpdate(false); }
     }
@@ -751,7 +754,7 @@ export function App({ initialPage, initialInterface }: { initialPage?: PublicPag
       : path === '/library/grammar' ? <GrammarLookup disabled={!ready} key={`${activeProfile}:${pageSearch}`} locale={locale} online={online} profileId={activeProfile} initialQuery={lookupQuery} initialData={initialPage?.grammar} initialTranslation={initialPage?.locale === locale ? initialPage.grammarTranslation : undefined}/>
       : path === '/library/trees' ? <TreeDiagram disabled={!ready} key={`${activeProfile}:${pageSearch}`} locale={locale} profileId={activeProfile} initialQuery={lookupQuery}/>
       : writingPage ? <Writing key={writingProfileId} profileId={writingProfileId} ready={ready} locale={locale} onToday={goToToday} confirmLeave={confirmWritingLeave}
-        profileError={pageError} onEntryReady={markWritingReady}/>
+        profileError={pageError} onEntryReady={markWritingReady} prepareUpdate={prepareWritingUpdate}/>
       : path === '/settings/about' ? <About locale={locale}/>
       : path === '/settings/api' ? <ApiSettings key={activeProfile} profileId={activeProfile} locale={locale}/>
       : path === '/settings' ? settingsPage : <NotFound locale={locale}/>}
@@ -761,6 +764,7 @@ export function App({ initialPage, initialInterface }: { initialPage?: PublicPag
       <h2 id="update-confirm-title">{t.updateConfirm}</h2><p id="update-confirm-description">{t.updateConfirmDetail}</p>
       {applyError === 'failed' && <p role="alert">{t.updateApplyFailed}</p>}
       {applyError === 'blocked' && <p className="error" role="alert">{t.updateBlocked}</p>}
+      {applyError === 'writing' && <p className="error" role="alert">{messages('writing')[locale].saveError}</p>}
       <div className="update-confirm-actions"><button className="button" ref={updateCancel} type="button" disabled={applyingUpdate} onClick={closeUpdate}>{t.updateCancel}</button><button className="primary" type="button" disabled={applyingUpdate} aria-busy={applyingUpdate} onClick={() => void applyUpdate()}>{t.updateNow}</button></div>
     </dialog>, document.body)}
     {showMobileNav && <nav className="mobile-nav" dir="ltr" data-display={mobileNavDisplay ?? 'both'} data-pending={!mobileNavDisplay && error !== 'read' ? '' : undefined} aria-label={t.navigation}>{nav.map(n => <a key={n} aria-label={navLabels[n]} aria-current={activeNav === n ? 'page' : undefined} href={`/${n}`}><NavIcon name={n}/><span className="nav-label" dir="auto">{navLabels[n]}</span></a>)}</nav>}

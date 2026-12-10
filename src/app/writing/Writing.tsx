@@ -35,9 +35,10 @@ const railLimits = { left: { min: 180, max: 380, fallback: 240 }, right: { min: 
 const clampWidth = (value: number, { min, max }: { min: number; max: number }) => Math.min(max, Math.max(min, Math.round(value)));
 const sameSelection = (a?: DocumentSelection | null, b?: DocumentSelection | null) => a === b || Boolean(a && b && a.start === b.start && a.end === b.end && a.source === b.source);
 
-export function Writing({ locale, profileId, ready, profileError, onToday, confirmLeave, onEntryReady }: {
+export function Writing({ locale, profileId, ready, profileError, onToday, confirmLeave, onEntryReady, prepareUpdate }: {
   locale: Locale; profileId: string; ready: boolean; profileError: ReactNode;
   onToday: (keyboard: boolean) => void; confirmLeave: RefObject<(() => boolean) | null>; onEntryReady: () => void;
+  prepareUpdate?: RefObject<((signal: AbortSignal) => Promise<boolean>) | null>;
 }) {
   const t = messages('writing')[locale];
   const data = useWriting(profileId, ready);
@@ -376,6 +377,16 @@ export function Writing({ locale, profileId, ready, profileError, onToday, confi
     if (pages.current) return pages.current.flush();
     return !firstFormat || firstFormat.id !== id || !!row?.docx;
   }
+  async function saveBeforeReload(signal: AbortSignal) {
+    const section = workspace.current;
+    const selectedId = activeId.current;
+    const isCurrent = () => !signal.aborted && !!section?.isConnected && workspace.current === section
+      && activeId.current === selectedId;
+    if (!ready || !isCurrent() || (pageDirty && !pages.current) || !await flushPages() || !isCurrent()) return false;
+    await data.settleForBackup();
+    return isCurrent();
+  }
+  useImperativeHandle(prepareUpdate, () => saveBeforeReload);
   function format(request: FirstFormat) {
     void run(async () => {
       await data.settleForBackup();
