@@ -86,3 +86,88 @@ test('mobile Reading Test saves and restores answers without enabling Practice a
   await page.reload();
   await expect(page.locator('.workspace-review')).toHaveCount(lesson.materials.flatMap(material => material.questions).length);
 });
+
+test('Listening Practice retries failed media, preserves completed tracks on advance, and resumes', async ({ page }) => {
+  test.setTimeout(60_000);
+  await holdNextExposure(page);
+  const fixture = JSON.parse(readFileSync(new URL('../fixtures/content/a1-listening.json', import.meta.url), 'utf8')) as Lesson;
+  const firstSource = fixture.materials[0].audio!.src;
+  const firstPath = new URL(firstSource, 'http://localhost').pathname;
+  const recording = (url: URL) => url.pathname === firstPath;
+  await page.route(recording, route => route.fulfill({ status: 503, body: 'Audio unavailable' }));
+  const { id, lesson } = await openSnapshot(page, 'a1-listening', true);
+  const audio = page.locator('audio'), playback = page.locator('.audio-play');
+  const retry = page.locator('.workspace-player [role=alert]').getByRole('button').first();
+  await expect(retry).toBeVisible();
+  await page.unroute(recording);
+  await audio.evaluate((element: HTMLAudioElement) => { element.muted = true; });
+  await retry.click();
+  await expect.poll(() => page.evaluate(() => typeof (window as Window & { releasePlaybackExposure?: () => void }).releasePlaybackExposure)).toBe('function');
+  await expect.poll(() => audio.evaluate((element: HTMLAudioElement) => element.ended)).toBe(true);
+  await fillQuestion(await focusQuestion(page, lesson, 0), lesson.materials[0].questions[0]);
+  await expect(page.locator('.workspace-save-status')).toHaveText('已保存在本设备');
+
+  // Ask for the next track before the first track's exposure caller resumes.
+  const nextSource = lesson.materials[1].audio!.src;
+  await page.locator('.workspace-card').getByRole('button', { name: /^2\./ }).click();
+  // Before the fix, navigation commits immediately and invalidates the pending completion.
+  await audio.and(page.locator(`audio[src="${nextSource}"]`)).waitFor({ state: 'attached', timeout: 1000 }).catch(() => {});
+  await page.evaluate(() => (window as Window & { releasePlaybackExposure?: () => void }).releasePlaybackExposure!());
+
+  await expect(audio).toHaveAttribute('src', nextSource);
+  await expect.poll(() => page.evaluate(async ({ id, firstId }) => {
+    const session = await (await import('/src/data/db.ts' as string)).sessions.get(id);
+    return session.workspace?.assistance[firstId]?.audioCompleted;
+  }, { id, firstId: lesson.materials[0].id })).toBe(true);
+  await page.getByRole('link', { name: '离开任务' }).click();
+  await expect(page).toHaveURL(/\/today$/);
+  await page.goto(`/learn/${id}`);
+  await expect(audio).toHaveAttribute('src', nextSource);
+  await page.evaluate(() => { (window as Window & { holdPlaybackExposure?: boolean }).holdPlaybackExposure = false; });
+
+  for (const [index, material] of lesson.materials.entries()) {
+    if (!index) continue;
+    await fillQuestion(await focusQuestion(page, lesson, index), material.questions[0]);
+    await playMaterial(page);
+    await expect(playback).toHaveAccessibleName('播放 / 重听');
+  }
+  await submitWorkspace(page);
+  const result = await verifyWorkspace(page, lesson);
+  expect(result.attempts.every((attempt: { assistance: { audioCompleted?: boolean } }) => attempt.assistance.audioCompleted)).toBe(true);
+});
+
+test('Listening Practice distinguishes pause from completion and waits to submit a just-finished clip', async ({ page }) => {
+  test.setTimeout(45_000);
+  await holdNextExposure(page);
+  const lesson = JSON.parse(readFileSync(new URL('../fixtures/content/a1-listening.json', import.meta.url), 'utf8')) as Lesson;
+  lesson.materials = lesson.materials.slice(0, 2).map(material => ({ ...material, questions: [material.questions[0]] }));
+  await page.goto('/today');
+  const id = await page.evaluate(async fixture => (await (await import('/src/data/db.ts' as string)).createSession(fixture)).id, lesson);
+  await page.goto(`/learn/${id}`);
+  await fillQuestion(await focusQuestion(page, lesson, 0), lesson.materials[0].questions[0]);
+  const audio = page.locator('audio'), playback = page.locator('.audio-play'), submit = page.locator('button[type=submit]');
+  await page.evaluate(() => { (window as Window & { holdPlaybackExposure?: boolean }).holdPlaybackExposure = false; });
+  await playMaterial(page);
+  await fillQuestion(await focusQuestion(page, lesson, 1), lesson.materials[1].questions[0]);
+  await audio.evaluate((element: HTMLAudioElement) => { element.muted = true; element.playbackRate = 0.125; });
+  await playback.click();
+  await expect(playback).toHaveAccessibleName('暂停');
+  await playback.click();
+  await expect.poll(() => audio.evaluate((element: HTMLAudioElement) => element.paused && !element.ended)).toBe(true);
+  await submit.click();
+  await expect(page.locator('.workspace-questions [role=alert]')).toBeVisible();
+  await expect(page.locator('#workspace-result')).toHaveCount(0);
+
+  await page.evaluate(() => { (window as Window & { holdPlaybackExposure?: boolean }).holdPlaybackExposure = true; });
+  await audio.evaluate((element: HTMLAudioElement) => { element.playbackRate = 1; });
+  await playback.click();
+  await expect.poll(() => page.evaluate(() => typeof (window as Window & { releasePlaybackExposure?: () => void }).releasePlaybackExposure)).toBe('function');
+  await expect.poll(() => audio.evaluate((element: HTMLAudioElement) => element.ended)).toBe(true);
+  await submit.click();
+  await expect(submit).toBeDisabled();
+  await page.locator('.workspace-questions [role=alert]').waitFor({ state: 'visible', timeout: 1000 }).catch(() => {});
+  await page.evaluate(() => (window as Window & { releasePlaybackExposure?: () => void }).releasePlaybackExposure!());
+
+  const result = await verifyWorkspace(page, lesson);
+  expect(result.attempts.find((attempt: { questionId: string }) => attempt.questionId === lesson.materials[1].questions[0].id).assistance).toMatchObject({ playbackRequests: 2, audioCompleted: true });
+});

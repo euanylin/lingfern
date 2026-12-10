@@ -52,6 +52,7 @@ export default function MaterialWorkspace({ session, initialAttempts, owner, loc
   const pendingVersions = useRef(new Map<string, number>());
   const unsaved = useRef(new Map<string, { questionId: string; answer?: Answer; skipped?: boolean }>()), version = useRef(0), annotationDirty = useRef(false);
   const audio = useRef<HTMLAudioElement>(null), playback = useRef<Promise<void>>(Promise.resolve()), audioStart = useRef<AbortController | undefined>(undefined), live = useRef(session);
+  const audioCompletion = useRef<Promise<void>>(Promise.resolve());
   const audioPlayButton = useRef<HTMLButtonElement>(null);
   live.current = session;
   const [audioStarting, setAudioStarting] = useState(false), [playing, setPlaying] = useState(false), [elapsed, setElapsed] = useState(0), [duration, setDuration] = useState(0), [audioError, setAudioError] = useState<'failed' | 'timeout'>();
@@ -226,6 +227,7 @@ export default function MaterialWorkspace({ session, initialAttempts, owner, loc
     setVisibleNumber(undefined); setSelected(questionId); setSelectedSlot(slot); setPane('question');
     try {
       await pending.current;
+      if (listening) await audioCompletion.current;
       if (revision !== selection.current.version) return;
       const updated = await selectWorkspaceQuestion(session.id, owner, questionId);
       if (revision !== selection.current.version) return;
@@ -278,19 +280,21 @@ export default function MaterialWorkspace({ session, initialAttempts, owner, loc
     }
     finally { if (audioStart.current === start) { audioStart.current = undefined; setAudioStarting(false); } }
   }
-  async function ended() {
+  function ended() {
     const player = audio.current;
     setPlaying(false);
     if (!player || !Number.isFinite(player.duration) || player.duration <= 0) return;
     const tolerance = Math.min(.15, player.duration * .01); let covered = 0;
     for (let index = 0; index < player.played.length; index++) { if (player.played.start(index) > covered + tolerance) return; covered = player.played.end(index); }
     if (covered < player.duration - tolerance) return;
-    try {
-      await playback.current;
-      const current = questions(live.current.lesson)[live.current.position];
-      if (audio.current !== player || !sameAudio(current.material, material)) return;
-      await recordPlayback(session.id, owner, current.question.id, true); await refresh();
-    } catch { if (audio.current === player) setError(saveErrorMessage); }
+    const current = questions(live.current.lesson)[live.current.position];
+    if (!sameAudio(current.material, material)) return;
+    // Advancing/submitting must not outrun the native end event and save an incomplete recording.
+    audioCompletion.current = playback.current.then(async () => {
+      if (audio.current !== player) return;
+      await recordPlayback(session.id, owner, current.question.id, true);
+      await refresh();
+    }).catch(() => { if (audio.current === player) setError(saveErrorMessage); });
   }
   function retryDrafts() {
     for (const change of unsaved.current.values()) persist(change);
@@ -308,6 +312,7 @@ export default function MaterialWorkspace({ session, initialAttempts, owner, loc
     pending.current = pending.current.then(async () => {
       try {
         if (unsaved.current.size) throw new Error('SAVE');
+        if (listening) await audioCompletion.current;
         const result = await submitWorkspace(session.id, owner);
         setSaved(result.attempts); setPane('question'); publishSession(result.session);
       } catch (cause) {
