@@ -16,7 +16,8 @@ export function ProgressRecords({ summaries, unavailable, conflicts, ...props }:
   if (!rows.length && !conflicts) return null;
   return <section className="synced-summary-list" aria-label={summaryCopy[props.locale].summaries}>
     {conflicts > 0 && <p role="status">{summaryCopy[props.locale].conflict} ({conflicts})</p>}
-    <div className="history-grid">{rows.map(row => <SummaryEntry key={row.event.payload.recordId} {...row} {...props}/>)}</div>
+    {/* A restored profile can reuse record IDs. Do not carry open confirmations across profiles. */}
+    <div className="history-grid">{rows.map(row => <SummaryEntry key={JSON.stringify([props.profileId, row.event.payload.recordId])} {...row} {...props}/>)}</div>
   </section>;
 }
 
