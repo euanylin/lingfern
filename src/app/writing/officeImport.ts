@@ -3,7 +3,10 @@ import { writingDocxLimit } from '../../shared/writing';
 import { unpackZip } from '../../data/zip';
 
 const office = 'urn:oasis:names:tc:opendocument:xmlns:';
+const officeNs = office + 'office:1.0';
 const textNs = office + 'text:1.0';
+const styleNs = office + 'style:1.0';
+const foNs = office + 'xsl-fo-compatible:1.0';
 const drawNs = office + 'drawing:1.0';
 const tableNs = office + 'table:1.0';
 const xlink = 'http://www.w3.org/1999/xlink';
@@ -16,18 +19,60 @@ function picture(data: Uint8Array, type: string) {
   return 'data:' + type + ';base64,' + btoa(binary);
 }
 
-function odtHtml(files: Record<string, Uint8Array>) {
-  if (!files['content.xml']) throw new Error('WRITING_FORMAT');
-  const xml = new TextDecoder('utf-8', { fatal: true }).decode(files['content.xml']);
+function odtXml(bytes: Uint8Array) {
+  const xml = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
   if (/<!DOCTYPE/i.test(xml)) throw new Error('WRITING_FORMAT');
   const parsed = new DOMParser().parseFromString(xml, 'application/xml');
-  const body = parsed.getElementsByTagNameNS(office + 'office:1.0', 'text')[0];
+  if (parsed.getElementsByTagNameNS('*', 'parsererror').length) throw new Error('WRITING_FORMAT');
+  return parsed;
+}
+
+function odtCharacterStyles(content: XMLDocument, named?: XMLDocument) {
+  function styles(doc: XMLDocument | undefined, section: 'styles' | 'automatic-styles') {
+    const root = doc?.getElementsByTagNameNS(officeNs, section)[0];
+    const result = new Map<string, Element>();
+    for (const style of root?.children ?? []) {
+      const name = style.getAttributeNS(styleNs, 'name');
+      if (style.namespaceURI === styleNs && style.localName === 'style' && name && style.getAttributeNS(styleNs, 'family') === 'text') result.set(name, style);
+    }
+    return result;
+  }
+  const common = styles(named, 'styles');
+  const automatic = styles(content, 'automatic-styles');
+  const tags = new Map<string, string[]>();
+  return (name: string | null) => {
+    if (!name) return [];
+    const cached = tags.get(name);
+    if (cached) return cached;
+    let style = automatic.get(name) ?? common.get(name);
+    let weight: string | null | undefined, slant: typeof weight, underline: typeof weight, strike: typeof weight;
+    const visited = new Set<Element>();
+    while (style && !visited.has(style)) {
+      visited.add(style);
+      const props = [...style.children].find(child => child.namespaceURI === styleNs && child.localName === 'text-properties');
+      weight ??= props?.getAttributeNS(foNs, 'font-weight');
+      slant ??= props?.getAttributeNS(foNs, 'font-style');
+      underline ??= props?.getAttributeNS(styleNs, 'text-underline-style');
+      strike ??= props?.getAttributeNS(styleNs, 'text-line-through-style');
+      const parent = style.getAttributeNS(styleNs, 'parent-style-name');
+      style = parent ? common.get(parent) ?? automatic.get(parent) : undefined;
+    }
+    const found: string[] = [];
+    if (weight === 'bold') found.push('strong');
+    if (slant === 'italic') found.push('em');
+    if (underline && underline !== 'none') found.push('u');
+    if (strike && strike !== 'none') found.push('s');
+    tags.set(name, found);
+    return found;
+  };
+}
+
+function odtHtml(files: Record<string, Uint8Array>) {
+  if (!files['content.xml']) throw new Error('WRITING_FORMAT');
+  const parsed = odtXml(files['content.xml']);
+  const body = parsed.getElementsByTagNameNS(officeNs, 'text')[0];
   if (!body) throw new Error('WRITING_FORMAT');
-  const styleNs = office + 'style:1.0';
-  const foNs = office + 'xsl-fo-compatible:1.0';
-  const styles = new Map([...parsed.getElementsByTagNameNS(styleNs, 'style')].map(style => [
-    style.getAttributeNS(styleNs, 'name'), style.getElementsByTagNameNS(styleNs, 'text-properties')[0],
-  ]));
+  const characterTags = odtCharacterStyles(parsed, files['styles.xml'] ? odtXml(files['styles.xml']) : undefined);
   const ordered = new Set([...parsed.getElementsByTagNameNS(textNs, 'list-style')].filter(style =>
     style.getElementsByTagNameNS(textNs, 'list-level-style-number').length).map(style => style.getAttributeNS(styleNs, 'name')));
 
@@ -55,19 +100,8 @@ function odtHtml(files: Record<string, Uint8Array>) {
       if (localName === 's') return ' '.repeat(Math.min(100, Math.max(1, Number(node.getAttributeNS(textNs, 'c')) || 1)));
       if (localName === 'tab') return '  ';
       if (localName === 'a') return '<a href="' + htmlText(node.getAttributeNS(xlink, 'href') ?? '') + '">' + child + '</a>';
-      if (localName === 'span') {
-        const style = styles.get(node.getAttributeNS(textNs, 'style-name'));
-        const bold = style?.getAttributeNS(foNs, 'font-weight') === 'bold';
-        const italic = style?.getAttributeNS(foNs, 'font-style') === 'italic';
-        const underline = style?.getAttributeNS(styleNs, 'text-underline-style');
-        const strike = style?.getAttributeNS(styleNs, 'text-line-through-style');
-        let text = child;
-        if (bold) text = '<strong>' + text + '</strong>';
-        if (italic) text = '<em>' + text + '</em>';
-        if (underline && underline !== 'none') text = '<u>' + text + '</u>';
-        if (strike && strike !== 'none') text = '<s>' + text + '</s>';
-        return text;
-      }
+      if (localName === 'span') return characterTags(node.getAttributeNS(textNs, 'style-name'))
+        .reduce((text, tag) => '<' + tag + '>' + text + '</' + tag + '>', child);
     }
     if (namespaceURI === tableNs) {
       if (localName === 'table') return wrap('table');
