@@ -270,7 +270,8 @@ export default function MaterialWorkspace({ session, initialAttempts, owner, loc
       if (start.signal.aborted || audio.current !== player) { player.pause(); return; }
       const exposure = markExposure(live.current); playback.current = exposure; await exposure;
       if (start.signal.aborted || audio.current !== player) { player.pause(); return; }
-      setPlaying(true); await refresh();
+      // Native media events own the play state: a short recording may already have ended during the save.
+      await refresh();
     } catch (error) {
       player.pause();
       if (!start.signal.aborted) setAudioError(error instanceof AudioStartupTimeout ? 'timeout' : 'failed');
