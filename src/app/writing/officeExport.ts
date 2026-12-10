@@ -169,7 +169,10 @@ function odtContent(root: HTMLElement, images: Map<Element, Raster>) {
       const items = [...node.childNodes];
       const lists = items.filter(child => child instanceof HTMLElement && hasTag(child.tagName, 'UL', 'OL'));
       const main = items.filter(child => !lists.includes(child)).map(transform).join('');
-      return '<text:list-item>' + (node.querySelector(':scope > p') ? main : '<text:p>' + main + '</text:p>') + lists.map(transform).join('') + '</text:list-item>';
+      const list = node.parentElement;
+      const start = list?.tagName === 'OL' && list.firstElementChild === node ? (list as HTMLOListElement).start : 1;
+      const restart = Number.isSafeInteger(start) && start >= 0 && start !== 1 ? ' text:start-value="' + start + '"' : '';
+      return '<text:list-item' + restart + '>' + (node.querySelector(':scope > p') ? main : '<text:p>' + main + '</text:p>') + lists.map(transform).join('') + '</text:list-item>';
     }
     if (node instanceof HTMLTableElement) {
       const columns = node.rows[0]?.cells.length || 1;

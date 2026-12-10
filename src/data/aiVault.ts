@@ -1,3 +1,4 @@
+import Dexie from 'dexie';
 import { db, syncClocks } from './db';
 import { aiVaultBlob, aiVaultPayload, aiVaultRecord, type AiVaultBlob, type AiVaultPayload, type AiVaultRecord } from '../shared/aiVault';
 import { cleanApiSettings, type ApiSettings } from '../shared/apiSettings';
@@ -103,6 +104,22 @@ export async function readAiCredentials(profileId: string) {
     ...row, key: await openValue(sealed[index], key),
   })));
   return decoded.flatMap(result => result.status === 'fulfilled' ? [result.value] : []);
+}
+
+export async function renameAiKey(profileId: string, id: string, label: string) {
+  return db.transaction('rw', records, secrets, device, syncClocks, async () => {
+    if ((await syncClocks.get(profileId))?.deleted) throw new Error('PROFILE_DELETED');
+    const current = await records.get([profileId, id]);
+    if (!current) throw new Error('AI_KEY_MISSING');
+    // Reset to the current key's suffix, not a stale form value.
+    let name = label.trim();
+    if (!name) {
+      const sealed = await secrets.get([profileId, id]);
+      const key = (await device.get('device'))?.key as CryptoKey | undefined;
+      name = (await Dexie.waitFor(openValue(sealed, key))).slice(-4);
+    }
+    await records.update([profileId, id], { label: aiVaultRecord.shape.label.parse(name), updatedAt: new Date().toISOString() });
+  });
 }
 
 export async function removeAiKey(profileId: string, id: string) {

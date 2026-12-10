@@ -49,7 +49,14 @@ function odtHtml(files: Record<string, Uint8Array>) {
     if (namespaceURI === textNs) {
       if (localName === 'h') return wrap('h' + Math.min(6, Math.max(1, Number(node.getAttributeNS(textNs, 'outline-level')) || 1)));
       if (localName === 'p') return wrap('p');
-      if (localName === 'list') return wrap(ordered.has(node.getAttributeNS(textNs, 'style-name')) ? 'ol' : 'ul');
+      if (localName === 'list') {
+        if (!ordered.has(node.getAttributeNS(textNs, 'style-name'))) return wrap('ul');
+        const first = [...node.children].find(item => item.namespaceURI === textNs && item.localName === 'list-item');
+        const start = first?.getAttributeNS(textNs, 'start-value')?.trim() ?? '';
+        const number = Number(start);
+        return /^\d+$/.test(start) && Number.isSafeInteger(number) && number !== 1
+          ? '<ol start="' + number + '">' + child + '</ol>' : wrap('ol');
+      }
       if (localName === 'list-item') return wrap('li');
       if (localName === 'line-break') return '<br>';
       if (localName === 's') return ' '.repeat(Math.min(100, Math.max(1, Number(node.getAttributeNS(textNs, 'c')) || 1)));
