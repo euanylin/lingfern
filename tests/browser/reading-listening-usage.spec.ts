@@ -36,7 +36,11 @@ test('a short recording that ends during a save is ready to replay, then scores 
   await playback.click();
   await expect.poll(() => page.evaluate(() => typeof (window as Window & { releasePlaybackExposure?: () => void }).releasePlaybackExposure)).toBe('function');
   await expect.poll(() => audio.evaluate((element: HTMLAudioElement) => element.ended && element.duration > 0)).toBe(true);
-  await page.evaluate(() => (window as Window & { releasePlaybackExposure: () => void }).releasePlaybackExposure());
+  await page.evaluate(() => {
+    const release = (window as Window & { releasePlaybackExposure?: () => void }).releasePlaybackExposure;
+    if (!release) throw new Error('Playback save was not held');
+    release();
+  });
   await expect.poll(() => page.evaluate(async id => (await (await import('/src/data/db.ts' as string)).sessions.get(id)).assistance.audioCompleted, id)).toBe(true);
   await expect(playback).toHaveAccessibleName('播放 / 重听');
   await playMaterial(page);
