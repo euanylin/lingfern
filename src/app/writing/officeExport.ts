@@ -68,7 +68,7 @@ function wordContent(root: HTMLElement, images: Map<Element, Raster>) {
     const reference = 'WritingList' + numbering.length;
     const ordered = element.tagName === 'OL';
     const first = Number(element.getAttribute('start') ?? 1);
-    if (ordered && (!Number.isSafeInteger(first) || first < 1)) throw new Error('WRITING_FORMAT');
+    if (ordered && !Number.isSafeInteger(first)) throw new Error('WRITING_FORMAT');
     numbering.push({
       reference,
       levels: [{
