@@ -38,5 +38,7 @@ it('matches pressable controls by element and contained input, including the tex
   const touch = readFileSync('src/app/touchFeedback.ts', 'utf8');
   expect(touch).toContain('closest<HTMLElement>(pressableControlSelector)');
   expect(touch).not.toMatch(/closest<HTMLElement>\('/);
-  expect(readFileSync('src/app/style.css', 'utf8')).toContain(pressableLabelSelector);
+  const styles = readFileSync('src/app/style.css', 'utf8');
+  expect(styles).toContain(pressableLabelSelector);
+  expect(styles).toContain(`${pressableLabelSelector}:not(:has(> input:disabled)))[data-touch-active]`);
 });
