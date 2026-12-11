@@ -41,5 +41,7 @@ it('matches pressable controls by element and contained input, including the tex
   expect(touch).not.toMatch(/closest<HTMLElement>\('/);
   const styles = readFileSync('src/app/style.css', 'utf8');
   expect(styles).toContain(pressableLabelSelector);
-  expect(styles).toContain(`${pressableLabelSelector}:not(:has(> input:disabled)))[data-touch-active]`);
+  // These two wrappers paint their own control surface instead of the entire label.
+  expect(styles).toContain(`${pressableLabelSelector}:not(:has(> input:disabled),.backup-file-label,.writing-attach))[data-touch-active]`);
+  expect(styles).toContain('.backup-file-label[data-touch-active]:not(:has(input:disabled)) .backup-file-button{background:');
 });

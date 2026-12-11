@@ -161,6 +161,7 @@ for (const engine of ['chromium', 'webkit'] as const) test(`foldout feedback sta
   const page = await context.newPage(), server = autoSyncFixture();
   try {
     await server.attach(context); await connectSync(page); await page.goto('/settings');
+    await expect(page.locator('.api-settings-summary')).toBeVisible();
     for (const width of [1440, 375]) {
       await page.setViewportSize({ width, height: 900 });
       for (const selector of ['.repository-reset', '.sharing-management']) {

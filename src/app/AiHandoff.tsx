@@ -2,7 +2,7 @@ import { AnimatedDetails } from './AnimatedDetails';
 import { translateInstruction, contentText, messages } from '../locales';
 import { GutenbergLicence } from './GutenbergLicence';
 import { gutenbergTerms, isGutenbergSource } from '../shared/sourceLicence';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { feedbackNotes, saveFeedbackNote, type Attempt, type FeedbackNote } from '../data/db';
 import { prepareFeedback } from '../shared/ai-feedback';
 import { practiceLocale, answerText, correctAnswerText, explanationText, type Lesson, type Locale, type Question } from '../shared/content';
@@ -22,11 +22,20 @@ export function AiHandoff({ locale, lesson, material, question, attempt }: { loc
   const [message, setMessage] = useState('');
   const [pasted, setPasted] = useState('');
   const feedbackInput = useRef<HTMLTextAreaElement>(null);
+  const focusAfterSave = useRef<'input' | HTMLButtonElement | undefined>(undefined);
   const [pending, setPending] = useState<{ kind: FeedbackNote['kind']; content: string; unknownReferences: boolean }>();
   const processing = useRef(false);
   const [busy, setBusy] = useState(false);
   const [notes, setNotes] = useState<FeedbackNote[]>([]);
   useEffect(() => { void feedbackNotes.where('attemptId').equals(attempt.id).toArray().then(rows => setNotes(rows.filter(row => row.profileId === attempt.profileId))).catch(() => setMessage(t.invalid)); }, [attempt.id, attempt.profileId, t.invalid]);
+  useLayoutEffect(() => {
+    // The saved preview can unmount, and the controls cannot receive focus until the busy state commits.
+    if (busy) return;
+    const target = focusAfterSave.current;
+    focusAfterSave.current = undefined;
+    if (!target || document.activeElement !== document.body) return;
+    (target === 'input' ? feedbackInput.current : target)?.focus();
+  }, [busy, pending]);
   function previewPlainText() {
     if (processing.current) return;
     const content = pasted.trim();
@@ -51,14 +60,10 @@ export function AiHandoff({ locale, lesson, material, question, attempt }: { loc
       await saveFeedbackNote(note);
       setNotes(previous => [...previous, note]); setPending(undefined); setMessage(t.saved);
       if (note.kind === 'text') setPasted('');
-      if (restoreFocus) requestAnimationFrame(() => {
-        if (document.activeElement === document.body) feedbackInput.current?.focus();
-      });
+      if (restoreFocus) focusAfterSave.current = 'input';
     } catch {
       setMessage(messages('readingMaterial_readingAnnotationCopy')[locale].error);
-      if (restoreFocus) requestAnimationFrame(() => {
-        if (document.activeElement === document.body) button.focus();
-      });
+      if (restoreFocus) focusAfterSave.current = button;
     }
     finally { processing.current = false; setBusy(false); }
   }

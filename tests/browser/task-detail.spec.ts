@@ -83,6 +83,9 @@ test('task details confirm metadata without starting, exposing passages or playi
     await page.screenshot({ path: `output/playwright/task-detail-${width}-light-zh-Hans.png` });
   }
   await dialog.getByRole('button', { name: '关闭' }).click();
+  // The closing modal retains the native focus trap and backdrop while fading.
+  await expect(dialog).toHaveCount(0);
+  await expect(trigger).toBeFocused();
   await trigger.click();
   await confirmTask(page);
   await expect(page).toHaveURL(/\/learn\//);

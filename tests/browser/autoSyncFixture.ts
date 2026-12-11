@@ -18,7 +18,8 @@ export function autoSyncFixture() {
     if (!prior) records.set(key, { ...value, blobSha: (++serial).toString(16).padStart(40, '0') });
   }
   async function attach(context: BrowserContext) {
-    await context.route('**/api/**', async route => {
+    // Match the API prefix, not source modules such as /src/app/api/ApiSettingsSummary.tsx.
+    await context.route(url => url.pathname.startsWith('/api/'), async route => {
       const request = route.request(), url = new URL(request.url());
       calls.push(url.pathname);
       if (url.pathname === '/api/session') return route.fulfill({ json: summary });

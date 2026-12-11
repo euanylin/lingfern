@@ -308,7 +308,21 @@ export async function recordPlayback(id: string, owner: string, questionId: stri
     const session = await owned(id, owner);
     if (session.status === 'ended' || (session.lesson.mode === 'check' && !session.checkStartedAt)) throw new Error('CHECK_RESTRICTED');
     const all = questions(session.lesson), played = all.find(item => item.question.id === questionId);
-    if (session.lesson.skill !== 'listening' || !played || !sameAudio(played.material, all[session.position].material)) throw new Error('CONFLICT');
+    if (session.lesson.skill !== 'listening' || !played) throw new Error('CONFLICT');
+    const current = all[session.position].material;
+    if (completed && !sameAudio(played.material, current) && session.workspace) {
+      // Navigation archived the previous material's support. Update only
+      // the recording that actually ended, never the newly selected one.
+      const workspace = session.workspace;
+      const previous = workspaceAssistance(session.lesson, workspace, played.material);
+      if (session.status !== 'active' || !previous.playbackRequests || previous.audioCompleted) throw new Error('CONFLICT');
+      const assistance = { ...previous, audioCompleted: true };
+      await sessions.update(id, { workspace: { ...workspace,
+        assistance: { ...workspace.assistance, [played.material.id]: assistance },
+      } });
+      return assistance;
+    }
+    if (!sameAudio(played.material, current)) throw new Error('CONFLICT');
     if (session.status === 'completed') return session.assistance;
     if (completed && !session.assistance.playbackRequests) throw new Error('NO_AUDIO');
     const assistance = { ...session.assistance,

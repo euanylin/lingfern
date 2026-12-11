@@ -45,6 +45,14 @@ export function dismissOnScroll(popup: HTMLElement, close: () => void, { update,
     const initial = event.target && openingScroll.get(event.target);
     if (!initial && event.target instanceof Element) return;
     if (initial && initial.owner.scrollLeft === initial.left && initial.owner.scrollTop === initial.top) return;
+    // A narrow RTL settings panel can shift inline by a couple of pixels while
+    // opening the menu. Keep its keyboard focus through that layout correction.
+    // Gesture-driven scroll still dismisses via wheel/touch handlers below.
+    if (initial?.owner.matches('.writing-chat-settings') && initial.owner.scrollTop === initial.top
+        && Math.abs(initial.owner.scrollLeft - initial.left) <= 2) {
+      update?.();
+      return;
+    }
     if (event.target === document && onViewportScroll && getComputedStyle(document.documentElement).overflowY === 'hidden') {
       // iOS pans even a locked document as its keyboard changes the visual viewport.
       onViewportScroll();

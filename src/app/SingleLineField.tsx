@@ -1,14 +1,13 @@
 import type { ComponentPropsWithRef } from 'react';
 
-type Props = ComponentPropsWithRef<'textarea'> & { submitOnEnter?: boolean };
+type Props = ComponentPropsWithRef<'textarea'> & { submitOnEnter?: boolean; pastedLineBreak?: ' ' | '' };
 
 export function isImeKey(event: KeyboardEvent) {
   return event.isComposing || event.keyCode === 229;
 }
 
-const flattenLineBreaks = (value: string) => value.replace(/[\r\n]+/g, ' ');
-
-export function SingleLineField({ onChange, onKeyDown, submitOnEnter, ...props }: Props) {
+export function SingleLineField({ onChange, onKeyDown, submitOnEnter, pastedLineBreak = '', ...props }: Props) {
+  const flattenLineBreaks = (value: string) => value.replace(/[\r\n]+/g, pastedLineBreak);
   // Avoid Android Chrome autofill on text inputs.
   return <textarea {...props} rows={1} wrap="off" aria-multiline={false} data-single-line="" autoComplete="off"
     onChange={event => {
