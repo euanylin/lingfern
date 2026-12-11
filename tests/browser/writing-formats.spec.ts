@@ -2104,3 +2104,18 @@ test('Word chart handles, data, undo and embedded workbook survive save and reop
   await openFile(page, 'Reopened chart.docx', bytes);
   await expect(chart.locator('circle')).toHaveCount(12);
 });
+
+test('exports a Word list starting at zero or a negative number', async ({ page }) => {
+  await page.goto(origin + '/writing');
+  for (const start of [0, -2]) {
+    const bytes = await page.evaluate(async start => {
+      const { exportOffice } = await import('/src/app/writing/officeExport.ts' as string);
+      const article = document.createElement('article');
+      article.innerHTML = `<ol start="${start}"><li><p>First</p></li><li><p>Second</p></li></ol>`;
+      return Array.from(new Uint8Array(await (await exportOffice(article, 'docx', 'Numbered')).arrayBuffer()));
+    }, start);
+    const word = unzipSync(Uint8Array.from(bytes));
+    expect(strFromU8(word['word/numbering.xml'])).toContain(`<w:start w:val="${start}"/>`);
+    expect(strFromU8(word['word/document.xml'])).toContain('<w:numPr>');
+  }
+});
