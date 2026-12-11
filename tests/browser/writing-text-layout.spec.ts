@@ -3,8 +3,8 @@ import { readFile } from 'node:fs/promises';
 
 test.use({ serviceWorkers: 'block' });
 
-test('ordinary edits preserve literal plain-text headings, lists, and indentation after reload', async ({ page }, info) => {
-  const source = '# Notes\nFirst item\n\n- Literal list marker\n\n1. Literal number\n\n    Indented note';
+test('ordinary edits preserve literal plain-text headings, lists, table-like lines, and indentation after reload', async ({ page }, info) => {
+  const source = '# Notes\nFirst item\n\n- Literal list marker\n\n1. Literal number\n\nCol A|Col B\n---|---\nAlpha|Beta\n\n    Indented note';
   const edited = source + ' updated';
   await page.goto('/writing');
   await page.locator('#root .writing-file-trigger').click();
@@ -20,7 +20,7 @@ test('ordinary edits preserve literal plain-text headings, lists, and indentatio
   await expect(page.locator('.writing-footer [data-saved]')).toBeVisible();
   await page.reload();
   await expect(editor).toContainText('Indented note updated');
-  await expect(editor.locator('h1, ul, ol, pre')).toHaveCount(0);
+  await expect(editor.locator('h1, ul, ol, pre, table')).toHaveCount(0);
 
   await page.locator('#root .writing-file-trigger').click();
   await page.getByRole('button', { name: '另存为', exact: true }).click();
