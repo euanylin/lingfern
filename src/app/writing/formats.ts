@@ -296,32 +296,64 @@ export async function exportDocument(row: WritingRevision, format: Format) {
   downloadTextFile(name, payload, mime[format]);
 }
 
+// ZIP paths need to work on normalization-insensitive filesystems and those
+// that limit each name to 255 UTF-8 bytes.
+const zipPathKey = (path: string) => path.normalize('NFC').toLowerCase();
+function zipName(stem: string, suffix = '') {
+  let bytes = suffix.length; // Suffixes are ASCII.
+  let end = 0;
+  for (const character of stem) {
+    const point = character.codePointAt(0)!;
+    const length = point < 0x80 ? 1 : point < 0x800 ? 2 : point < 0x10000 ? 3 : 4;
+    if (bytes + length > 255) break;
+    bytes += length;
+    end += character.length;
+  }
+  return stem.slice(0, end) + suffix;
+}
+
+// fileStem's length cap can fall between the two halves of a surrogate pair.
+const zipStem = (value: string) => fileStem(value).replace(/[\uD800-\uDFFF]/gu, '') || 'document';
+
 export function exportDocuments(documents: WritingRevision[]) {
   const entries: Record<string, Uint8Array> = Object.create(null);
   let total = 0;
   const names = new Set<string>();
   const suffixes = new Map<string, number>();
   const directories = new Set<string>();
+  const directoryNames = new Map<string, string>();
   const paths = documents.map(document => {
-    const segments = document.folder.split('/').filter(Boolean).map(fileStem);
+    let source = '';
     let directory = '';
-    for (const segment of segments) {
-      directory += (directory ? '/' : '') + segment;
-      directories.add(directory.toLowerCase());
+    for (const segment of document.folder.split('/').filter(Boolean)) {
+      source += segment + '/';
+      const known = directoryNames.get(source);
+      if (known) { directory = known; continue; }
+      const stem = zipStem(segment);
+      let candidate = directory + zipName(stem) + '/';
+      let suffix = 2;
+      while (directories.has(zipPathKey(candidate))) {
+        candidate = directory + zipName(stem, '-' + suffix++) + '/';
+      }
+      directories.add(zipPathKey(candidate));
+      directoryNames.set(source, candidate);
+      directory = candidate;
     }
-    return { document, stem: [...segments, fileStem(document.title)].join('/') };
+    return { document, directory, stem: zipStem(document.title) };
   });
-  for (const { document, stem } of paths) {
+  for (const { document, directory, stem } of paths) {
     const data = strToU8(document.markdown);
     total += data.length;
     if (total > zipImportLimit.maxExpanded || names.size >= zipImportLimit.maxFiles) throw new Error('WRITING_SIZE');
-    const key = stem.toLowerCase();
-    let path = stem + '.md';
+    let path = directory + zipName(stem, '.md');
+    const key = zipPathKey(path);
     let suffix = suffixes.get(key) ?? 2;
     // A file and a directory cannot have the same name on extraction.
-    while (names.has(path.toLowerCase()) || directories.has(path.toLowerCase())) path = stem + '-' + suffix++ + '.md';
+    while (names.has(zipPathKey(path)) || directories.has(zipPathKey(path + '/'))) {
+      path = directory + zipName(stem, '-' + suffix++ + '.md');
+    }
     suffixes.set(key, suffix);
-    names.add(path.toLowerCase());
+    names.add(zipPathKey(path));
     entries[path] = data;
   }
   const zip = zipSync(entries);
