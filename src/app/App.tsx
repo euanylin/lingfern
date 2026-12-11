@@ -265,6 +265,9 @@ export function App({ initialPage, initialInterface }: { initialPage?: PublicPag
   const updateBusy = updateCheck === 'checking' || updateCheck === 'preparing';
   const t = copy[locale];
   const sessionId = path.startsWith('/learn/') ? path.slice(7) : undefined;
+  const [archivedLearning, setArchivedLearning] = useState<string>();
+  const learningKey = sessionId ? `${activeProfile}:${sessionId}` : undefined;
+  const blocksUpdateHere = !!learningKey && archivedLearning !== learningKey;
   const loadRevision = useRef(0), localPreferenceRevision = useRef(0);
   async function load(rejectFailure = false): Promise<void> {
     const current = ++loadRevision.current, preferencesAtStart = localPreferenceRevision.current;
@@ -563,11 +566,11 @@ export function App({ initialPage, initialInterface }: { initialPage?: PublicPag
     setApplyError(null); setApplyingUpdate(true);
     const address = window.location.href;
     const isCurrent = () => activation.current === operation && !operation.signal.aborted
-      && window.location.href === address && currentPath.current === path;
+      && window.location.href === address && currentPath.current === path && currentProfile.current === activeProfile;
     try {
       const prepare = writingPage ? async () => await prepareWritingUpdate.current?.(operation.signal) ?? false : undefined;
       const result = await activateUpdateWithSaveBarrier(navigator.serviceWorker, confirmUpdate, operation.signal,
-        { prepare, isCurrent, whenIdle: activate => whenLearningIdle(() => !currentPath.current.startsWith('/learn/') && activate()) });
+        { prepare, isCurrent, whenIdle: activate => whenLearningIdle(() => isCurrent() && !blocksUpdateHere && activate()) });
       if (!isCurrent() || result === 'stale') return;
       if (result === 'activated') window.location.reload();
       else setApplyError(result);
@@ -709,10 +712,10 @@ export function App({ initialPage, initialInterface }: { initialPage?: PublicPag
       </>}
     </header>}
     <main id="main" tabIndex={-1} data-quote-pending={quoteAtEntry && ready && entryPending ? '' : undefined} className={missing ? 'not-found-main' : introducing ? 'welcome-main' : writingPage ? 'writing-workspace' : undefined}>
-      {update && dismissedUpdate !== update.worker && path !== '/settings' && <div className="notice update-notice"><span className="update-message" role="status">{sessionId ? t.updateAfterTask : t.updateReady}</span><div className="update-notice-actions"><button className="update-later" type="button" onClick={() => setDismissedUpdate(update.worker)}>{t.updateLater}</button>{!sessionId && <button className="primary update-action" type="button" onClick={event => requestUpdate(event.currentTarget)}>{t.updateNow}</button>}</div></div>}
+      {update && dismissedUpdate !== update.worker && path !== '/settings' && <div className="notice update-notice"><span className="update-message" role="status">{blocksUpdateHere ? t.updateAfterTask : t.updateReady}</span><div className="update-notice-actions"><button className="update-later" type="button" onClick={() => setDismissedUpdate(update.worker)}>{t.updateLater}</button>{!blocksUpdateHere && <button className="primary update-action" type="button" onClick={event => requestUpdate(event.currentTarget)}>{t.updateNow}</button>}</div></div>}
       {(!writingPage || unsavedDemo) && pageError}
       <Suspense fallback={<p className="sr-only" role="status">{t.loadingPage}</p>}><PageBoundary key={path} locale={locale}>
-      {missing ? <NotFound locale={locale}/> : unsavedDemo && lesson ? <UnsavedDemo lesson={lesson} locale={locale} onClose={() => setUnsavedDemo(false)}/> : !pageReady && !writingPage ? (!error && <p className="sr-only" role="status">{t.loading}</p>) : sessionId ? <Learning ref={learning} onEntryRead={onEntryRead} owner={owner} key={`${activeProfile}:${sessionId}`} id={sessionId} profileId={activeProfile} locale={locale} online={online} onlineDictionary={onlineDictionary} combinedSessions={history.filter(item => item.checkGroupId || item.practiceGroupId)}/> : introducing ? <Welcome locale={locale} profileId={activeProfile} online={online} date={todayDate} dateLabel={prerenderedDayLabel} onDayChange={setTodayDate} onContinue={beginFirstRun} settings={settingsPage}/> : path === '/start' ? <FirstRun key={activeProfile} onComplete={goToToday} profileId={activeProfile} initial={preferences} locale={locale} onLocale={previewFirstRunLocale} onSaved={value => { localPreferenceRevision.current++; setPreferences(value); }}/> : path === '/today' ? <>
+      {missing ? <NotFound locale={locale}/> : unsavedDemo && lesson ? <UnsavedDemo lesson={lesson} locale={locale} onClose={() => setUnsavedDemo(false)}/> : !pageReady && !writingPage ? (!error && <p className="sr-only" role="status">{t.loading}</p>) : sessionId ? <Learning ref={learning} onEntryRead={onEntryRead} onArchive={() => setArchivedLearning(learningKey)} owner={owner} key={learningKey} id={sessionId} profileId={activeProfile} locale={locale} online={online} onlineDictionary={onlineDictionary} combinedSessions={history.filter(item => item.checkGroupId || item.practiceGroupId)}/> : introducing ? <Welcome locale={locale} profileId={activeProfile} online={online} date={todayDate} dateLabel={prerenderedDayLabel} onDayChange={setTodayDate} onContinue={beginFirstRun} settings={settingsPage}/> : path === '/start' ? <FirstRun key={activeProfile} onComplete={goToToday} profileId={activeProfile} initial={preferences} locale={locale} onLocale={previewFirstRunLocale} onSaved={value => { localPreferenceRevision.current++; setPreferences(value); }}/> : path === '/today' ? <>
         <div className="today-home"><div className="today-layout"><section className="hero today-hero"><p className="eyebrow"><time dateTime={todayDate}>{formatCalendarDay(todayDate, locale)}</time></p><Fern key={activeProfile} profileId={activeProfile} entries={todayEntries} locale={locale}/><h1>{t.today}</h1></section>
         <section className="practice-section" aria-labelledby="practice-section-title"><header className="practice-section-heading"><h2 id="practice-section-title">{messages('app_practice')[locale]}</h2><a className="button records-link" href="/progress">{messages('app_history')[locale]}</a></header>
         <div className="task-grid today-grid">{(['reading', 'listening'] as const).map(skill => {
