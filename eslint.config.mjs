@@ -9,7 +9,7 @@ export default tseslint.config(
     ignores: ['src/app/modal.ts'],
     rules: {
       'no-restricted-syntax': ['error', {
-        selector: 'CallExpression[callee.property.name="showModal"]',
+        selector: ':matches(CallExpression[callee.computed=false][callee.property.name="showModal"], CallExpression[callee.computed=true][callee.property.value="showModal"])',
         message: 'Open dialogs with showModal() from src/app/modal.ts. HTMLDialogElement.showModal() skips the shared focus trap, scrollbar gutter and backdrop press.',
       }],
     },
