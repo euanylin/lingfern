@@ -49,7 +49,12 @@ if (args[0] === '--record') {
     [], // default also imports sw-asset-history.mjs
     ['--settings-only'],
     ['--writing-recovery'],
+    ['--native-writing-recovery'],
+    ['--writing-revision-conflict'],
+    ['--schema-connections'],
     ['--archived-active'],
+    ['--previous-dist=' + previous, '--learning-recovery=listening'],
+    ['--previous-dist=' + previous, '--learning-recovery=combined'],
     ['--previous-dist=' + previous],
     ['--previous-dist=' + previous, '--install-offline'],
     ['--previous-dist=' + retained, '--retained-tab'],
