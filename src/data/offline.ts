@@ -58,18 +58,25 @@ export async function installedOfflineGroups() {
   return new Set(states.filter(([, ready]) => ready).map(([id]) => id));
 }
 
-// A completed previous version can occupy storage and supply unchanged files even
-// when the current catalogue marks the package as not installed.
-export async function retainedOfflineGroups() {
+// Report reclaimable storage separately from install/availability state.
+export async function storedOfflineGroups() {
   await loadRuntimeResources();
-  const found = new Set<string>();
-  if (!('caches' in window)) return found;
-  const names = await caches.keys();
+  const stored = new Set<string>(), retained = new Set<string>();
+  if (!('caches' in window)) return { stored, retained };
+  const names = await caches.keys(), existing = new Set(names);
   await Promise.all(offlineGroups.map(async item => {
+    const cacheName = offlineCacheName(item);
+    // A corrupt marker is not proof of readiness, but the exact key plus a
+    // manifest-owned file identify a current package that can still be freed.
+    if (existing.has(cacheName) && await caches.match(offlineMarker(item), { cacheName })) {
+      const cache = await caches.open(cacheName);
+      const urls = new Set((await cache.keys()).map(request => request.url));
+      if (item.files.some(file => urls.has(new URL(file.path, location.origin).href))) stored.add(item.id);
+    }
     const previous = await previousOfflineCaches(item, names).next();
-    if (!previous.done) found.add(item.id);
+    if (!previous.done) { retained.add(item.id); stored.add(item.id); }
   }));
-  return found;
+  return { stored, retained };
 }
 
 export async function removeOfflineResources(ids: string | string[]) {
