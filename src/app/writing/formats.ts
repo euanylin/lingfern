@@ -33,13 +33,15 @@ export function rtfToMarkdown(rtf: string) {
     const [raw, picture, hidden, hex, word, arg, symbol] = token;
     const group = groups[depth - 1];
     if (raw === '{') {
+      remaining = 0;
       if (depth >= 256) throw new Error('WRITING_FORMAT');
       groups[depth++] = { ...group, skip: group.skip || Boolean(hidden) };
       continue;
     }
-    if (raw === '}') { depth = Math.max(1, depth - 1); continue; }
+    if (raw === '}') { remaining = 0; depth = Math.max(1, depth - 1); continue; }
     if (group.skip) continue;
     if (picture !== undefined) {
+      remaining = 0; // The token includes the picture group's braces.
       const type = /\\pngblip\b/.test(picture) ? 'png' : /\\jpegblip\b/.test(picture) ? 'jpeg' : '';
       const data = picture.replace(/\\[a-z]+-?\d* ?|\s+/gi, '');
       if (!type || !/^(?:[0-9a-f]{2})+$/i.test(data)) continue;
@@ -60,6 +62,7 @@ export function rtfToMarkdown(rtf: string) {
       }
       parts.push(escapeMarkdown(ansi.decode(bytes)));
     } else if (word) {
+      if (remaining) { remaining--; continue; }
       if (word === 'ansicpg' && arg !== undefined) {
         const page = Number(arg);
         const encoding = page >= 1250 && page <= 1258 ? 'windows-' + page : rtfCodePages.get(page);
@@ -298,15 +301,25 @@ export function exportDocuments(documents: WritingRevision[]) {
   let total = 0;
   const names = new Set<string>();
   const suffixes = new Map<string, number>();
-  for (const document of documents) {
+  const directories = new Set<string>();
+  const paths = documents.map(document => {
+    const segments = document.folder.split('/').filter(Boolean).map(fileStem);
+    let directory = '';
+    for (const segment of segments) {
+      directory += (directory ? '/' : '') + segment;
+      directories.add(directory.toLowerCase());
+    }
+    return { document, stem: [...segments, fileStem(document.title)].join('/') };
+  });
+  for (const { document, stem } of paths) {
     const data = strToU8(document.markdown);
     total += data.length;
     if (total > zipImportLimit.maxExpanded || names.size >= zipImportLimit.maxFiles) throw new Error('WRITING_SIZE');
-    const stem = [...document.folder.split('/').filter(Boolean), document.title].map(fileStem).join('/');
     const key = stem.toLowerCase();
     let path = stem + '.md';
     let suffix = suffixes.get(key) ?? 2;
-    while (names.has(path.toLowerCase())) path = stem + '-' + suffix++ + '.md';
+    // A file and a directory cannot have the same name on extraction.
+    while (names.has(path.toLowerCase()) || directories.has(path.toLowerCase())) path = stem + '-' + suffix++ + '.md';
     suffixes.set(key, suffix);
     names.add(path.toLowerCase());
     entries[path] = data;
