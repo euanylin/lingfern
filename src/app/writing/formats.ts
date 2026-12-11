@@ -1,6 +1,6 @@
 import { renderToString } from 'katex';
 import { strToU8, zipSync } from 'fflate';
-import { writingContent, writingDocxLimit, writingDocumentLimit, writingLimit, type WritingRevision } from '../../shared/writing';
+import { writingContent, writingDocxLimit, writingDocumentLimit, writingFolderLimit, writingLimit, type WritingRevision } from '../../shared/writing';
 import { unpackZip } from '../../data/zip';
 import { downloadBlob, downloadTextFile } from '../downloadTextFile';
 import { decodeWritingText, readWritingText, fileStem } from './files';
@@ -299,13 +299,13 @@ export async function exportDocument(row: WritingRevision, format: Format) {
 // ZIP paths need to work on normalization-insensitive filesystems and those
 // that limit each name to 255 UTF-8 bytes.
 const zipPathKey = (path: string) => path.normalize('NFC').toLowerCase();
-function zipName(stem: string, suffix = '') {
+function zipName(stem: string, suffix = '', maxUnits = Infinity) {
   let bytes = suffix.length; // Suffixes are ASCII.
   let end = 0;
   for (const character of stem) {
     const point = character.codePointAt(0)!;
     const length = point < 0x80 ? 1 : point < 0x800 ? 2 : point < 0x10000 ? 3 : 4;
-    if (bytes + length > 255) break;
+    if (bytes + length > 255 || end + character.length + suffix.length > maxUnits) break;
     bytes += length;
     end += character.length;
   }
@@ -316,24 +316,42 @@ function zipName(stem: string, suffix = '') {
 const zipStem = (value: string) => fileStem(value).replace(/[\uD800-\uDFFF]/gu, '') || 'document';
 
 export function exportDocuments(documents: WritingRevision[]) {
+  if (documents.length > zipImportLimit.maxFiles) throw new Error('WRITING_SIZE');
   const entries: Record<string, Uint8Array> = Object.create(null);
   let total = 0;
   const names = new Set<string>();
   const suffixes = new Map<string, number>();
   const directories = new Set<string>();
   const directoryNames = new Map<string, string>();
-  const paths = documents.map(document => {
+  const folders = documents.map(document => ({ document, segments: document.folder.split('/').filter(Boolean) }));
+  const descendantDepth = new Map<string, number>();
+  for (const { segments } of folders) {
+    let prefix = '';
+    for (const [index, segment] of segments.entries()) {
+      prefix += segment + '/';
+      descendantDepth.set(prefix, Math.max(descendantDepth.get(prefix) ?? 0, segments.length - index - 1));
+    }
+  }
+  const paths = folders.map(({ document, segments }) => {
     let source = '';
     let directory = '';
-    for (const segment of document.folder.split('/').filter(Boolean)) {
+    for (const segment of segments) {
       source += segment + '/';
       const known = directoryNames.get(source);
       if (known) { directory = known; continue; }
       const stem = zipStem(segment);
-      let candidate = directory + zipName(stem) + '/';
+      // Reserve a segment and delimiter for every descendant to keep the
+      // exported folder editable and importable even after collisions.
+      const limit = writingFolderLimit - directory.length - 2 * (descendantDepth.get(source) ?? 0);
+      let candidate = directory + (zipName(stem, '', limit) || '_') + '/';
       let suffix = 2;
       while (directories.has(zipPathKey(candidate))) {
-        candidate = directory + zipName(stem, '-' + suffix++) + '/';
+        const ending = '-' + suffix;
+        const compact = suffix.toString(36);
+        const name = ending.length <= limit ? zipName(stem, ending, limit)
+          : compact.length <= limit ? compact : String.fromCharCode(0x4e00 + suffix);
+        candidate = directory + name + '/';
+        suffix++;
       }
       directories.add(zipPathKey(candidate));
       directoryNames.set(source, candidate);
