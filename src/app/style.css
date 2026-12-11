@@ -581,7 +581,7 @@ details[open]:not(.installed-resources)>summary::after{transform:rotateX(180deg)
 :root{--focus-ring-width:0px}
 :is(button,a.button)[data-touch-active]:not(:disabled):not(.primary){background:var(--button-feedback,var(--button-hover))}
 .primary[data-touch-active]:not(:disabled){background:var(--primary-hover)}
-:where(a[href]:not(.button),summary,label:has(> :is(input[type=radio],input[type=checkbox],input[type=file])):not(:has(> input:disabled)))[data-touch-active],.offline-install :is(.package-row,.offline-group-check)[data-touch-active]:not(:has(input:disabled)),.learning-grid .question-panel .option[data-touch-active]:not([data-result]):not(:has(input:checked,input:disabled)){background:var(--interactive-hover)}
+:where(a[href]:not(.button),summary,label:has(> :is(input[type=radio],input[type=checkbox],input[type=file])):not(:has(> input:disabled),.backup-file-label,.writing-attach))[data-touch-active],.offline-install :is(.package-row,.offline-group-check)[data-touch-active]:not(:has(input:disabled)),.learning-grid .question-panel .option[data-touch-active]:not([data-result]):not(:has(input:checked,input:disabled)){background:var(--interactive-hover)}
 .daily-quote :is(a,.update-action)[data-touch-active]:not(:disabled){background:transparent}
 :root[data-touch-input] header>a:is(.home-mark,.mobile-brand){background:transparent;transform:none}
 .library-reference-tile[data-touch-active]::before,.library-reference-tile[data-touch-active]+.library-reference-tile::before{opacity:0}
