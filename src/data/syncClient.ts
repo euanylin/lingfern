@@ -4,7 +4,7 @@ import { sessionSummarySchema, type SessionSummary } from '../shared/auth';
 import { readSyncAccount } from './syncAccount';
 import { canonicalJson, syncChangesSchema, syncMetadataSchema, syncDownloadScopeSchema, type SyncDownloadScope } from '../shared/sync';
 import { profileIdSchema } from '../shared/repository';
-import { confirmSyncUpload, nextSyncUpload, knownSyncFiles, readSyncDownload, receiveSyncPage } from './sync';
+import { confirmSyncUpload, nextSyncUpload, nextWritingCheckpoint, writingCheckpointInterval, knownSyncFiles, readSyncDownload, receiveSyncPage, type StoredBatch } from './sync';
 
 const consentSchema = z.object({ scope: syncDownloadScopeSchema, id: z.string().uuid() }).strict();
 type Consent = z.infer<typeof consentSchema>;
@@ -174,12 +174,12 @@ export async function jsonRequest(path: string, signal: AbortSignal, init: Reque
 }
 
 // Send one bounded batch; retry its immutable ID after lost acknowledgements.
-async function uploadBatch(profileId: string, rawConsent: unknown, signal?: AbortSignal, verifiedSession?: SessionSummary): Promise<'idle' | 'uploaded'> {
+async function uploadBatch(profileId: string, rawConsent: unknown, signal?: AbortSignal, verifiedSession?: SessionSummary, selected?: StoredBatch): Promise<'idle' | 'uploaded'> {
   profileIdSchema.parse(profileId);
   const consent = consentSchema.parse(rawConsent);
   const abort = signal ? AbortSignal.any([signal, AbortSignal.timeout(30_000)]) : AbortSignal.timeout(30_000);
   await requireConsent(profileId, consent);
-  const stored = await nextSyncUpload(profileId, consent.scope);
+  const stored = selected ?? await nextSyncUpload(profileId, consent.scope);
   if (!stored) return 'idle';
   const summary = sessionScope(verifiedSession ?? await jsonRequest('/api/session', abort), consent.scope);
   await requireConsent(profileId, consent);
@@ -299,7 +299,9 @@ export async function synchronize(profileId: string, consent: Consent, onMerge: 
     const revision = (await syncClocks.get(profileId))?.localRevision ?? 0;
     const now = Date.now();
     const drained = !requested && !wake && state.phase === 'synced' && revision === state.localRevision;
-    if (!requested && !wake && state.phase === 'error' && (!transientCodes.has(state.error ?? '') || (state.retryAt ?? Infinity) > now)) return;
+    const writingWasBlocked = state.error === 'WRITING_REPOSITORY_CAPACITY';
+    const capacityChanged = writingWasBlocked && revision !== state.localRevision;
+    if (!requested && !wake && !capacityChanged && state.phase === 'error' && (!transientCodes.has(state.error ?? '') || (state.retryAt ?? Infinity) > now)) return;
     if (!requested && now < (state.retryAt ?? 0)) return;
     const continuing = state.phase === 'pending' && state.nextCheckAt !== undefined;
     if (!requested && continuing && now < state.nextCheckAt!) return { wakeAt: state.nextCheckAt! };
@@ -332,7 +334,7 @@ export async function synchronize(profileId: string, consent: Consent, onMerge: 
       const summary = sessionScope(await jsonRequest('/api/session', abort), consent.scope);
       await apply();
       const deadline = Date.now() + 20000;
-      let steps = 0, resetCursor = false;
+      let steps = 0, resetCursor = false, writingCapacity = writingWasBlocked && !requested && !wake;
       while (true) {
         while (true) {
           if (steps >= 6 || Date.now() >= deadline) return await partial();
@@ -356,17 +358,33 @@ export async function synchronize(profileId: string, consent: Consent, onMerge: 
         while (true) {
           await requireConsent(profileId, consent); abort.throwIfAborted();
           const completedRevision = (await syncClocks.get(profileId))?.localRevision ?? 0;
-          const pending = drained && completedRevision === state.localRevision ? undefined : await nextSyncUpload(profileId, consent.scope);
+          const pending = drained && completedRevision === state.localRevision ? undefined : await nextSyncUpload(profileId, consent.scope, db, {
+            skipWriting: writingCapacity, writingBefore: requested ? Infinity : Date.now() - writingCheckpointInterval,
+          });
           if (!pending) {
             if (uploaded) break;
+            const writingDue = writingCapacity ? Infinity : await nextWritingCheckpoint(profileId);
+            let wakeAt: number | undefined;
             await db.transaction('rw', settings, syncClocks, async () => {
-              if (((await syncClocks.get(profileId))?.localRevision ?? 0) !== completedRevision) await save({ phase: 'pending', nextCheckAt: Date.now(), attempts: 0 });
-              else await save({ phase: 'synced', localRevision: completedRevision, lastSuccessAt: new Date().toISOString(), nextCheckAt: Date.now() + syncPollInterval, attempts: 0 });
+              const changed = ((await syncClocks.get(profileId))?.localRevision ?? 0) !== completedRevision;
+              if (changed || Number.isFinite(writingDue)) {
+                wakeAt = changed ? Date.now() : Math.max(Date.now() + 500, writingDue);
+                await save({ phase: 'pending', nextCheckAt: wakeAt, attempts: 0 });
+              } else if (writingCapacity) {
+                await save({ phase: 'error', error: 'WRITING_REPOSITORY_CAPACITY', localRevision: completedRevision, nextCheckAt: undefined, attempts: 0 });
+              } else await save({ phase: 'synced', localRevision: completedRevision, lastSuccessAt: new Date().toISOString(), nextCheckAt: Date.now() + syncPollInterval, attempts: 0 });
             });
-            return;
+            return wakeAt === undefined ? undefined : { wakeAt };
           }
           if (steps >= 6 || Date.now() >= deadline) return await partial();
-          await uploadBatch(profileId, consent, abort, summary); steps++; uploaded = true;
+          try { await uploadBatch(profileId, consent, abort, summary, pending); }
+          catch (error) {
+            if (pending.batch.formatVersion !== 4 || !(error instanceof Error)
+              || !['REPOSITORY_CAPACITY', 'WRITING_REPOSITORY_CAPACITY'].includes(error.message)) throw error;
+            // Leave the rejected immutable Writing batch intact, but continue with learning records.
+            writingCapacity = true; steps++; continue;
+          }
+          steps++; uploaded = true;
         }
       }
     } catch (error) {

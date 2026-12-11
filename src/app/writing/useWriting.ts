@@ -143,8 +143,10 @@ export function useWriting(profileId: string, ready: boolean) {
   }
 
   async function settleForBackup() {
-    await flushAll();
-    if (pending.current.size) throw new Error('WRITING_SAVE');
+    while (pending.current.size) {
+      await flushAll();
+      if ([...pending.current.values()].some(draft => draft.status !== 'saving')) throw new Error('WRITING_SAVE');
+    }
   }
 
   async function recover(row: WritingRevision) {

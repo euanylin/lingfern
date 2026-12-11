@@ -62,7 +62,8 @@ export function successfulMain(run, repository) {
 }
 
 export function verifiedBaseline(runs, repository, base) {
-  const matching = runs.filter(run => run.head_sha === base && run.head_branch === 'main');
+  const matching = runs.filter(run => run.head_sha === base && run.head_branch === 'main'
+    && run.path?.split('@')[0] === '.github/workflows/checks.yml');
   if (!matching.length || matching.some(run => run.status !== 'completed')) return false;
   for (const run of matching) assert(Number.isFinite(Date.parse(run.updated_at)), 'Missing baseline timestamp');
   matching.sort((a, b) => Date.parse(b.updated_at) - Date.parse(a.updated_at));

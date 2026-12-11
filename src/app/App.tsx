@@ -42,7 +42,8 @@ import { defaultOnlineDictionary, onlineDictionaries, type OnlineDictionaryId } 
 import { PracticeCard, practiceCardProgress } from './PracticeCard';
 import { PracticeOptions } from './PracticeOptions';
 import { scrollbarVisibility } from './scrollbarVisibility';
-import { activateWaitingUpdate, type UpdateCandidate } from './serviceWorkerUpdate';
+import { activateUpdateWithSaveBarrier } from './activateUpdateWithSaveBarrier';
+import type { UpdateCandidate } from './serviceWorkerUpdate';
 import { useAppUpdate } from './useAppUpdate';
 import { PreferencePicker } from './SettingsPicker';
 import { TaskCatalogue } from './TaskCatalogue';
@@ -169,6 +170,7 @@ export function App({ initialPage, initialInterface }: { initialPage?: PublicPag
   const currentPath = useRef(path); currentPath.current = path;
   const learning = useRef<LearningHandle>(null), leaving = useRef(false);
   const confirmWritingLeave = useRef<() => boolean>(null);
+  const confirmTreeLeave = useRef<() => boolean>(null);
   const [todayDate, setTodayDate] = useState(() => initialPage?.day ?? localDay(new Date()));
   const todayQuote = useRef<DailyQuoteSelection>(undefined);
   const [unsavedDemo, setUnsavedDemo] = useState(false);
@@ -214,6 +216,7 @@ export function App({ initialPage, initialInterface }: { initialPage?: PublicPag
   const [combinedTopicsChanged, setCombinedTopicsChanged] = useState(false);
   const [history, setHistory] = useState<Session[]>([]);
   const [pageSearch, setPageSearch] = useState(initialPage ? '' : location.search);
+  const currentPageSearch = useRef(pageSearch); currentPageSearch.current = pageSearch;
   const writingReady = useRef<(() => void) | undefined>(undefined);
   const markWritingReady = useCallback(() => writingReady.current?.(), []);
   useEffect(scrollbarVisibility, [path, pageSearch]);
@@ -256,13 +259,17 @@ export function App({ initialPage, initialInterface }: { initialPage?: PublicPag
   const { candidate: update, checkState: updateCheck, check: checkForUpdates } = useAppUpdate();
   const [dismissedUpdate, setDismissedUpdate] = useState<ServiceWorker | null>(null);
   const [confirmUpdate, setConfirmUpdate] = useState<UpdateCandidate | null>(null);
-  const [applyError, setApplyError] = useState<'blocked' | 'failed' | null>(null);
+  const [applyError, setApplyError] = useState<'blocked' | 'failed' | 'writing' | null>(null);
   const [applyingUpdate, setApplyingUpdate] = useState(false);
   const activation = useRef<AbortController | null>(null);
+  const prepareWritingUpdate = useRef<(signal: AbortSignal) => Promise<boolean>>(null);
   const updateDialog = useRef<HTMLDialogElement>(null), updateCancel = useRef<HTMLButtonElement>(null), updateTrigger = useRef<HTMLButtonElement | null>(null);
   const updateBusy = updateCheck === 'checking' || updateCheck === 'preparing';
   const t = copy[locale];
   const sessionId = path.startsWith('/learn/') ? path.slice(7) : undefined;
+  const [archivedLearning, setArchivedLearning] = useState<string>();
+  const learningKey = sessionId ? `${activeProfile}:${sessionId}` : undefined;
+  const blocksUpdateHere = !!learningKey && archivedLearning !== learningKey;
   const loadRevision = useRef(0), localPreferenceRevision = useRef(0);
   async function load(rejectFailure = false): Promise<void> {
     const current = ++loadRevision.current, preferencesAtStart = localPreferenceRevision.current;
@@ -317,6 +324,7 @@ export function App({ initialPage, initialInterface }: { initialPage?: PublicPag
       if (current !== loadRevision.current || (firstPath === '/introduction' && location.pathname !== firstPath)) return;
       // Prefer local saves over older snapshots.
       if (preferencesAtStart !== localPreferenceRevision.current) return load(rejectFailure);
+      if (currentProfile.current !== profileId && confirmTreeLeave.current?.() === false) return;
       setCommunityLessons(importedLessons);
       setLocalCorpus(available.some(pack => !!pack.corpus?.records.length));
       setLocalSpoken(available.some(pack => !!pack.spoken?.records.length));
@@ -342,7 +350,7 @@ export function App({ initialPage, initialInterface }: { initialPage?: PublicPag
       if (current === loadRevision.current) {
         setError('read');
         // Preserve the editor on same-profile refresh failures.
-        if (!learning.current || loadingProfile && loadingProfile !== currentProfile.current) setReady(false);
+        if (!confirmTreeLeave.current && (!learning.current || loadingProfile && loadingProfile !== currentProfile.current)) setReady(false);
       }
       if (rejectFailure) throw new Error('SYNC_APPLY_FAILED');
     }
@@ -356,9 +364,9 @@ export function App({ initialPage, initialInterface }: { initialPage?: PublicPag
     initializePageHistory();
     let writingEntry: ViewTransition | undefined;
     let navigation = 0;
-    const canLeave = () => (learning.current?.confirmLeave() ?? true) && (confirmWritingLeave.current?.() ?? true);
+    const canLeave = () => (learning.current?.confirmLeave() ?? true) && (confirmWritingLeave.current?.() ?? true) && (confirmTreeLeave.current?.() ?? true);
     const navigate = (event?: PopStateEvent) => {
-      if (event && !acceptPageHistory(() => route() === currentPath.current || canLeave())) return;
+      if (event && !acceptPageHistory(() => (route() === currentPath.current && location.search === currentPageSearch.current) || canLeave())) return;
       practiceRequest.current++;
       const next = route();
       const revision = ++navigation;
@@ -542,10 +550,10 @@ export function App({ initialPage, initialInterface }: { initialPage?: PublicPag
     } catch { if (request === practiceRequest.current && activeProfile === currentProfile.current) setError('save'); } finally { setStarting(false); }
   }
   useEffect(() => { if (confirmUpdate) { showModal(updateDialog.current); updateCancel.current?.focus(); } }, [confirmUpdate]);
-  useEffect(() => {
+  useLayoutEffect(() => {
     setConfirmUpdate(null); setApplyingUpdate(false); setApplyError(null);
     return () => { activation.current?.abort(); activation.current = null; };
-  }, [path]);
+  }, [path, writingProfileId]);
   function requestUpdate(trigger: HTMLButtonElement) {
     if (!update) return;
     updateTrigger.current = trigger; setApplyError(null); setConfirmUpdate(update);
@@ -559,17 +567,18 @@ export function App({ initialPage, initialInterface }: { initialPage?: PublicPag
     const operation = new AbortController();
     activation.current = operation;
     setApplyError(null); setApplyingUpdate(true);
+    const address = window.location.href;
+    const isCurrent = () => activation.current === operation && !operation.signal.aborted
+      && window.location.href === address && currentPath.current === path && currentProfile.current === activeProfile;
     try {
-      const activated = await activateWaitingUpdate(navigator.serviceWorker, confirmUpdate, operation.signal,
-        activate => whenLearningIdle(() => {
-          if (currentPath.current.startsWith('/learn/')) return false;
-          activate(); return true;
-        }));
-      if (operation.signal.aborted) return;
-      if (!activated || currentPath.current.startsWith('/learn/')) setApplyError('blocked');
-      else window.location.reload();
+      const prepare = writingPage ? async () => await prepareWritingUpdate.current?.(operation.signal) ?? false : undefined;
+      const result = await activateUpdateWithSaveBarrier(navigator.serviceWorker, confirmUpdate, operation.signal,
+        { prepare, isCurrent, whenIdle: activate => whenLearningIdle(() => isCurrent() && !blocksUpdateHere && activate()) });
+      if (!isCurrent() || result === 'stale') return;
+      if (result === 'activated') window.location.reload();
+      else setApplyError(result);
     } catch {
-      if (!operation.signal.aborted) setApplyError('failed');
+      if (isCurrent()) setApplyError('failed');
     } finally {
       if (activation.current === operation) { activation.current = null; setApplyingUpdate(false); }
     }
@@ -706,10 +715,10 @@ export function App({ initialPage, initialInterface }: { initialPage?: PublicPag
       </>}
     </header>}
     <main id="main" tabIndex={-1} data-quote-pending={quoteAtEntry && ready && entryPending ? '' : undefined} className={missing ? 'not-found-main' : introducing ? 'welcome-main' : writingPage ? 'writing-workspace' : undefined}>
-      {update && dismissedUpdate !== update.worker && path !== '/settings' && <div className="notice update-notice"><span className="update-message" role="status">{sessionId ? t.updateAfterTask : t.updateReady}</span><div className="update-notice-actions"><button className="update-later" type="button" onClick={() => setDismissedUpdate(update.worker)}>{t.updateLater}</button>{!sessionId && <button className="primary update-action" type="button" onClick={event => requestUpdate(event.currentTarget)}>{t.updateNow}</button>}</div></div>}
+      {update && dismissedUpdate !== update.worker && path !== '/settings' && <div className="notice update-notice"><span className="update-message" role="status">{blocksUpdateHere ? t.updateAfterTask : t.updateReady}</span><div className="update-notice-actions"><button className="update-later" type="button" onClick={() => setDismissedUpdate(update.worker)}>{t.updateLater}</button>{!blocksUpdateHere && <button className="primary update-action" type="button" onClick={event => requestUpdate(event.currentTarget)}>{t.updateNow}</button>}</div></div>}
       {(!writingPage || unsavedDemo) && pageError}
       <Suspense fallback={<p className="sr-only" role="status">{t.loadingPage}</p>}><PageBoundary key={path} locale={locale}>
-      {missing ? <NotFound locale={locale}/> : unsavedDemo && lesson ? <UnsavedDemo lesson={lesson} locale={locale} onClose={() => setUnsavedDemo(false)}/> : !pageReady && !writingPage ? (!error && <p className="sr-only" role="status">{t.loading}</p>) : sessionId ? <Learning ref={learning} onEntryRead={onEntryRead} owner={owner} key={`${activeProfile}:${sessionId}`} id={sessionId} profileId={activeProfile} locale={locale} online={online} onlineDictionary={onlineDictionary} combinedSessions={history.filter(item => item.checkGroupId || item.practiceGroupId)}/> : introducing ? <Welcome locale={locale} profileId={activeProfile} online={online} date={todayDate} dateLabel={prerenderedDayLabel} onDayChange={setTodayDate} onContinue={beginFirstRun} settings={settingsPage}/> : path === '/start' ? <FirstRun key={activeProfile} onComplete={goToToday} profileId={activeProfile} initial={preferences} locale={locale} onLocale={previewFirstRunLocale} onSaved={value => { localPreferenceRevision.current++; setPreferences(value); }}/> : path === '/today' ? <>
+      {missing ? <NotFound locale={locale}/> : unsavedDemo && lesson ? <UnsavedDemo lesson={lesson} locale={locale} onClose={() => setUnsavedDemo(false)}/> : !pageReady && !writingPage ? (!error && <p className="sr-only" role="status">{t.loading}</p>) : sessionId ? <Learning ref={learning} onEntryRead={onEntryRead} onArchive={() => setArchivedLearning(learningKey)} owner={owner} key={learningKey} id={sessionId} profileId={activeProfile} locale={locale} online={online} onlineDictionary={onlineDictionary} combinedSessions={history.filter(item => item.checkGroupId || item.practiceGroupId)}/> : introducing ? <Welcome locale={locale} profileId={activeProfile} online={online} date={todayDate} dateLabel={prerenderedDayLabel} onDayChange={setTodayDate} onContinue={beginFirstRun} settings={settingsPage}/> : path === '/start' ? <FirstRun key={activeProfile} onComplete={goToToday} profileId={activeProfile} initial={preferences} locale={locale} onLocale={previewFirstRunLocale} onSaved={value => { localPreferenceRevision.current++; setPreferences(value); }}/> : path === '/today' ? <>
         <div className="today-home"><div className="today-layout"><section className="hero today-hero"><p className="eyebrow"><time dateTime={todayDate}>{formatCalendarDay(todayDate, locale)}</time></p><Fern key={activeProfile} profileId={activeProfile} entries={todayEntries} locale={locale}/><h1>{t.today}</h1></section>
         <section className="practice-section" aria-labelledby="practice-section-title"><header className="practice-section-heading"><h2 id="practice-section-title">{messages('app_practice')[locale]}</h2><a className="button records-link" href="/progress">{messages('app_history')[locale]}</a></header>
         <div className="task-grid today-grid">{(['reading', 'listening'] as const).map(skill => {
@@ -749,9 +758,9 @@ export function App({ initialPage, initialInterface }: { initialPage?: PublicPag
       : path === '/library/saved' ? <div className="library-page"><SavedWords key={activeProfile} onEntryRead={onEntryRead} entryPending={entryPending} locale={locale} profileId={activeProfile} online={online} defaultId={onlineDictionary}/></div>
       : path === '/library/ipa' ? <IpaChart disabled={!ready} key={`${activeProfile}:${pageSearch}`} locale={locale} profileId={activeProfile} initialQuery={lookupQuery} initialEntries={initialPage?.ipa} initialSounds={initialPage?.sounds}/>
       : path === '/library/grammar' ? <GrammarLookup disabled={!ready} key={`${activeProfile}:${pageSearch}`} locale={locale} online={online} profileId={activeProfile} initialQuery={lookupQuery} initialData={initialPage?.grammar} initialTranslation={initialPage?.locale === locale ? initialPage.grammarTranslation : undefined}/>
-      : path === '/library/trees' ? <TreeDiagram disabled={!ready} key={`${activeProfile}:${pageSearch}`} locale={locale} profileId={activeProfile} initialQuery={lookupQuery}/>
+      : path === '/library/trees' ? <TreeDiagram disabled={!ready} key={`${activeProfile}:${pageSearch}`} locale={locale} profileId={activeProfile} initialQuery={lookupQuery} confirmLeave={confirmTreeLeave}/>
       : writingPage ? <Writing key={writingProfileId} profileId={writingProfileId} ready={ready} locale={locale} onToday={goToToday} confirmLeave={confirmWritingLeave}
-        profileError={pageError} onEntryReady={markWritingReady}/>
+        profileError={pageError} onEntryReady={markWritingReady} prepareUpdate={prepareWritingUpdate}/>
       : path === '/settings/about' ? <About locale={locale}/>
       : path === '/settings/api' ? <ApiSettings key={activeProfile} profileId={activeProfile} locale={locale}/>
       : path === '/settings' ? settingsPage : <NotFound locale={locale}/>}
@@ -761,6 +770,7 @@ export function App({ initialPage, initialInterface }: { initialPage?: PublicPag
       <h2 id="update-confirm-title">{t.updateConfirm}</h2><p id="update-confirm-description">{t.updateConfirmDetail}</p>
       {applyError === 'failed' && <p role="alert">{t.updateApplyFailed}</p>}
       {applyError === 'blocked' && <p className="error" role="alert">{t.updateBlocked}</p>}
+      {applyError === 'writing' && <p className="error" role="alert">{messages('writing')[locale].saveError}</p>}
       <div className="update-confirm-actions"><button className="button" ref={updateCancel} type="button" disabled={applyingUpdate} onClick={closeUpdate}>{t.updateCancel}</button><button className="primary" type="button" disabled={applyingUpdate} aria-busy={applyingUpdate} onClick={() => void applyUpdate()}>{t.updateNow}</button></div>
     </dialog>, document.body)}
     {showMobileNav && <nav className="mobile-nav" dir="ltr" data-display={mobileNavDisplay ?? 'both'} data-pending={!mobileNavDisplay && error !== 'read' ? '' : undefined} aria-label={t.navigation}>{nav.map(n => <a key={n} aria-label={navLabels[n]} aria-current={activeNav === n ? 'page' : undefined} href={`/${n}`}><NavIcon name={n}/><span className="nav-label" dir="auto">{navLabels[n]}</span></a>)}</nav>}

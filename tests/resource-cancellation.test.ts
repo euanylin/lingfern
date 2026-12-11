@@ -82,6 +82,7 @@ it.each(['before commit', 'after commit', 'repair', 'before installation'])('cou
       entries.add(path);
       if (path === (phase === 'after commit' ? marker : last)) controller.abort();
     },
+    match: async (path: string) => path === marker && entries.has(path) ? new Response(group.version) : undefined,
     keys: async () => [...entries].map(path => new Request(new URL(path, 'https://lingfern.test'))),
   };
   const storage = { has: vi.fn(async (key: string) => key === name), open: async () => cache };

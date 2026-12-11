@@ -1,4 +1,5 @@
 import { writingShortcut } from './shortcuts';
+import { WritingSyncConflicts } from './WritingSyncConflicts';
 import { keyboardClick, textEntry } from '../cardInteraction';
 import { dismissOnScroll } from '../SettingsPicker';
 import { lazy, Suspense, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type DragEvent, type ReactNode, type RefObject } from 'react';
@@ -35,9 +36,10 @@ const railLimits = { left: { min: 180, max: 380, fallback: 240 }, right: { min: 
 const clampWidth = (value: number, { min, max }: { min: number; max: number }) => Math.min(max, Math.max(min, Math.round(value)));
 const sameSelection = (a?: DocumentSelection | null, b?: DocumentSelection | null) => a === b || Boolean(a && b && a.start === b.start && a.end === b.end && a.source === b.source);
 
-export function Writing({ locale, profileId, ready, profileError, onToday, confirmLeave, onEntryReady }: {
+export function Writing({ locale, profileId, ready, profileError, onToday, confirmLeave, onEntryReady, prepareUpdate }: {
   locale: Locale; profileId: string; ready: boolean; profileError: ReactNode;
   onToday: (keyboard: boolean) => void; confirmLeave: RefObject<(() => boolean) | null>; onEntryReady: () => void;
+  prepareUpdate?: RefObject<((signal: AbortSignal) => Promise<boolean>) | null>;
 }) {
   const t = messages('writing')[locale];
   const data = useWriting(profileId, ready);
@@ -376,6 +378,16 @@ export function Writing({ locale, profileId, ready, profileError, onToday, confi
     if (pages.current) return pages.current.flush();
     return !firstFormat || firstFormat.id !== id || !!row?.docx;
   }
+  async function saveBeforeReload(signal: AbortSignal) {
+    const section = workspace.current;
+    const selectedId = activeId.current;
+    const isCurrent = () => !signal.aborted && !!section?.isConnected && workspace.current === section
+      && activeId.current === selectedId;
+    if (!ready || !isCurrent() || (pageDirty && !pages.current) || !await flushPages() || !isCurrent()) return false;
+    await data.settleForBackup();
+    return isCurrent();
+  }
+  useImperativeHandle(prepareUpdate, () => saveBeforeReload);
   function format(request: FirstFormat) {
     void run(async () => {
       await data.settleForBackup();
@@ -775,6 +787,9 @@ export function Writing({ locale, profileId, ready, profileError, onToday, confi
           </div>
         </div>
         {profileError}
+        {ready && <WritingSyncConflicts key={profileId} profileId={profileId} locale={locale}
+          onPrepare={async () => { if (!await flushPages()) return false; await data.settleForBackup(); return true; }}
+          onSaved={version => data.remember([version])}/>}
         {error && <p className="error" role="alert">{error}</p>}
         <h1 className="sr-only">{t.title}</h1>
         {loading ? <div className="writing-paged writing-paper-loading" aria-busy="true" aria-label={t.document}/>

@@ -1965,10 +1965,19 @@ test('a pending Word edit stays downloadable when another tab trashes its docume
   const rail = other.locator('#writing-documents');
   await rail.locator('.writing-documents-more').click();
   const word = page.locator('.writing-paged');
+  // Keep the local edit genuinely unsaved regardless of how quickly either tab runs.
+  // The other tab still uses its real, unmodified IndexedDB connection.
+  await page.evaluate(() => {
+    const put = IDBObjectStore.prototype.put;
+    IDBObjectStore.prototype.put = function (value, ...args) {
+      if (this.name === 'writingDocuments') throw new DOMException('Synthetic Word autosave failure', 'QuotaExceededError');
+      return put.call(this, value, ...args);
+    };
+  });
   await word.locator('.docx-page').getByText('Original', { exact: true }).click();
   await page.keyboard.press('End');
   await page.keyboard.insertText(' pending');
-  await expect(page.locator('.writing-footer [data-saved]')).toHaveCount(0);
+  await expect(word.getByRole('alert')).toBeVisible();
   await rail.getByRole('menuitem', { name: '移到回收站' }).click();
   await expect(rail.locator('.writing-documents-trash-link')).toHaveAttribute('aria-label', '回收站: 1');
   await expect(word.getByRole('alert')).toBeVisible();
@@ -2103,4 +2112,20 @@ test('Word chart handles, data, undo and embedded workbook survive save and reop
   expect(strFromU8(workbook['xl/worksheets/sheet1.xml'])).toContain('<v>93.5</v>');
   await openFile(page, 'Reopened chart.docx', bytes);
   await expect(chart.locator('circle')).toHaveCount(12);
+});
+
+test('exports a Word list starting at zero or a negative number', async ({ page }) => {
+  // This regression invokes the source exporter in Chromium, so use the Vite fixture server.
+  await page.goto('/writing');
+  for (const start of [0, -2]) {
+    const bytes = await page.evaluate(async start => {
+      const { exportOffice } = await import('/src/app/writing/officeExport.ts' as string);
+      const article = document.createElement('article');
+      article.innerHTML = `<ol start="${start}"><li><p>First</p></li><li><p>Second</p></li></ol>`;
+      return Array.from(new Uint8Array(await (await exportOffice(article, 'docx', 'Numbered')).arrayBuffer()));
+    }, start);
+    const word = unzipSync(Uint8Array.from(bytes));
+    expect(strFromU8(word['word/numbering.xml'])).toContain(`<w:start w:val="${start}"/>`);
+    expect(strFromU8(word['word/document.xml'])).toContain('<w:numPr>');
+  }
 });

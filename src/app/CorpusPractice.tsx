@@ -20,7 +20,6 @@ export function CorpusPractice({ locale, profileId, preferences, selection, onSe
   const t = skill === 'listening' ? { ...labels[locale], ...listenLabels[locale] } : labels[locale];
   const [loading, setLoading] = useState(false), [error, setError] = useState('');
   const [detail, setDetail] = useState<Lesson>();
-  const [topicChanged, setTopicChanged] = useState(false);
   const invoker = useRef<HTMLElement | null>(null);
   const preview = useRef<string[]>([]);
   const previewRoots = useRef(new Set<string>());
@@ -35,13 +34,13 @@ export function CorpusPractice({ locale, profileId, preferences, selection, onSe
   useLayoutEffect(() => {
     if (previousSelection.current !== selectionKey) {
       previousSelection.current = selectionKey;
-      setTopicChanged(true); setLoading(false); resetPreview();
+      setLoading(false); resetPreview();
     }
     return () => { preparation.current++; };
   }, [selectionKey]);
-  const previous = activeCorpusPractice(history, profileId, skill);
+  const previous = activeCorpusPractice(history, profileId, skill, lesson => practiceSelectionMatches(lesson, selection));
   const configured = !!(selection.topics.length || selection.kinds.length || selection.materials.length);
-  const active = previous && practiceSelectionMatches(previous.lesson, selection) ? previous : !configured ? fallback?.session : undefined;
+  const active = previous ?? (!configured ? fallback?.session : undefined);
   async function choose() {
     const request = ++preparation.current;
     setLoading(true); setError('');
@@ -63,12 +62,12 @@ export function CorpusPractice({ locale, profileId, preferences, selection, onSe
     finally { if (request === preparation.current) setLoading(false); }
   }
   return <>
-    <PracticeCard title={t.title} locale={locale} dataSkill={skill} sessions={active && !topicChanged ? [active] : []} records={records} recommended={recommended} busy={busy || loading} onStart={() => {
+    <PracticeCard title={t.title} locale={locale} dataSkill={skill} sessions={active ? [active] : []} records={records} recommended={recommended} busy={busy || loading} onStart={() => {
       invoker.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-      if (!active || topicChanged) { void choose(); return; }
+      if (!active) { void choose(); return; }
       if (onCheck && active.lesson.mode !== 'test') { setDetailReason(undefined); setDetail(active.lesson); }
       else void onStart(active.lesson);
-    }} onRestart={active && !topicChanged && onRestart ? async () => {
+    }} onRestart={active && onRestart ? async () => {
       await onRestart(active);
       resetPreview();
     } : undefined}>

@@ -1,3 +1,6 @@
+import type { EditorState } from '@tiptap/pm/state';
+import type { Node as ProseMirrorNode, Mark } from '@tiptap/pm/model';
+
 const syntax = new Set(['*', '_', '~', '`', '>', '#', '|']);
 const space = (character: string) => /\s/.test(character);
 
@@ -39,25 +42,34 @@ export function uniqueRange(markdown: string, text: string, start = 0, end = mar
   return hit && !tolerantRange(markdown, text, hit.start + 1, end) ? hit : undefined;
 }
 
-// Anchor repeated text after the rendered prefix of the selected block.
-export function selectedRange(markdown: string, text: string, prefix: string, span?: Range) {
-  if (!span) return uniqueRange(markdown, text);
-  if (!normalize(prefix)) return tolerantRange(markdown, text, span.start, span.end);
-  const before = tolerantRange(markdown, prefix, span.start, span.end);
-  if (before) {
-    const hit = tolerantRange(markdown, text, before.end, span.end);
-    if (hit && !normalize(markdown.slice(before.end, hit.start))) return hit;
-  }
-  return uniqueRange(markdown, text, span.start, span.end);
-}
-
-export function blockOffsets(blocks: string[]): Range[] {
-  const ranges: Range[] = [];
-  let offset = 0;
-  for (const [index, block] of blocks.entries()) {
-    if (index) offset += 2;
-    ranges.push({ start: offset, end: offset + block.length });
-    offset += block.length;
-  }
-  return ranges;
+// Map an editor selection by replacing it with a marker in an undispatched
+// transaction. Only allow string replacement when the same serialization can
+// be produced by changing one exact, contiguous slice of the saved Markdown.
+export function structuralSelectionRange(source: string, state: EditorState, serialize: (doc: ProseMirrorNode) => string): Range | undefined {
+  const { doc, selection, schema } = state;
+  const { from, to, $from, $to } = selection;
+  if (selection.empty || !doc.textBetween(from, to, ' ').trim()) return;
+  // Do not let the replacement fitter change list/table structure.
+  if (!$from.sameParent($to) && ($from.depth !== 1 || $to.depth !== 1)) return;
+  let counter = 0;
+  let marker: string;
+  do marker = 'LingfernSelection' + counter++ + 'Marker'; while (source.includes(marker));
+  let common: readonly Mark[] | undefined;
+  let unsupported = false;
+  doc.nodesBetween(from, to, node => {
+    if (node.isText) common = common ? common.filter(mark => mark.isInSet(node.marks)) : node.marks;
+    else if (node.isInline && !node.isText && node.type.name !== 'hardBreak') unsupported = true;
+  });
+  if (unsupported || !common) return;
+  try {
+    const transformed = serialize(state.tr.replaceWith(from, to, schema.text(marker, common)).doc);
+    const at = transformed.indexOf(marker);
+    if (at < 0 || transformed.indexOf(marker, at + marker.length) >= 0) return;
+    const before = transformed.slice(0, at);
+    // Markdown serializers may drop an imported file's final blank lines.
+    const after = transformed.slice(at + marker.length).replace(/\n+$/, '');
+    const body = source.replace(/\n+$/, '');
+    const end = body.length - after.length;
+    if (at < end && body.startsWith(before) && body.endsWith(after)) return { start: at, end };
+  } catch { /* An unsupported selection must not become a whole-document edit. */ }
 }

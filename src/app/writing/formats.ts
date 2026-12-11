@@ -1,10 +1,10 @@
 import { renderToString } from 'katex';
 import { strToU8, zipSync } from 'fflate';
-import { writingContent, writingDocxLimit, writingDocumentLimit, writingLimit, type WritingRevision } from '../../shared/writing';
+import { writingContent, writingDocxLimit, writingDocumentLimit, writingFolderLimit, writingLimit, type WritingRevision } from '../../shared/writing';
 import { unpackZip } from '../../data/zip';
 import { downloadBlob, downloadTextFile } from '../downloadTextFile';
 import { decodeWritingText, readWritingText, fileStem } from './files';
-import { cleanWritingHtml, writingEditor } from './editor';
+import { cleanWritingHtml, escapeParagraphIndent, writingEditor } from './editor';
 
 export type Format = 'md' | 'txt' | 'html' | 'json' | 'rtf' | 'docx' | 'odt';
 
@@ -33,13 +33,15 @@ export function rtfToMarkdown(rtf: string) {
     const [raw, picture, hidden, hex, word, arg, symbol] = token;
     const group = groups[depth - 1];
     if (raw === '{') {
+      remaining = 0;
       if (depth >= 256) throw new Error('WRITING_FORMAT');
       groups[depth++] = { ...group, skip: group.skip || Boolean(hidden) };
       continue;
     }
-    if (raw === '}') { depth = Math.max(1, depth - 1); continue; }
+    if (raw === '}') { remaining = 0; depth = Math.max(1, depth - 1); continue; }
     if (group.skip) continue;
     if (picture !== undefined) {
+      remaining = 0; // The token includes the picture group's braces.
       const type = /\\pngblip\b/.test(picture) ? 'png' : /\\jpegblip\b/.test(picture) ? 'jpeg' : '';
       const data = picture.replace(/\\[a-z]+-?\d* ?|\s+/gi, '');
       if (!type || !/^(?:[0-9a-f]{2})+$/i.test(data)) continue;
@@ -60,6 +62,7 @@ export function rtfToMarkdown(rtf: string) {
       }
       parts.push(escapeMarkdown(ansi.decode(bytes)));
     } else if (word) {
+      if (remaining) { remaining--; continue; }
       if (word === 'ansicpg' && arg !== undefined) {
         const page = Number(arg);
         const encoding = page >= 1250 && page <= 1258 ? 'windows-' + page : rtfCodePages.get(page);
@@ -126,7 +129,7 @@ const normalizeEndings = (text: string) => text.replace(/\r\n?/g, '\n');
 
 function markdownFromText(text: string, ext: string) {
   if (ext === 'md' || ext === 'markdown') return normalizeEndings(text);
-  if (ext === 'txt' || ext === 'text') return escapeMarkdown(normalizeEndings(text));
+  if (ext === 'txt' || ext === 'text') return escapeParagraphIndent(escapeMarkdown(normalizeEndings(text).replaceAll('&', '&amp;')));
   if (ext === 'html' || ext === 'htm') {
     const editor = writingEditor(text, null, undefined, 'html');
     try { return editor.getMarkdown(); } finally { editor.destroy(); }
@@ -293,22 +296,82 @@ export async function exportDocument(row: WritingRevision, format: Format) {
   downloadTextFile(name, payload, mime[format]);
 }
 
+// ZIP paths need to work on normalization-insensitive filesystems and those
+// that limit each name to 255 UTF-8 bytes.
+const zipPathKey = (path: string) => path.normalize('NFC').toLowerCase();
+function zipName(stem: string, suffix = '', maxUnits = Infinity) {
+  let bytes = suffix.length; // Suffixes are ASCII.
+  let end = 0;
+  for (const character of stem) {
+    const point = character.codePointAt(0)!;
+    const length = point < 0x80 ? 1 : point < 0x800 ? 2 : point < 0x10000 ? 3 : 4;
+    if (bytes + length > 255 || end + character.length + suffix.length > maxUnits) break;
+    bytes += length;
+    end += character.length;
+  }
+  return stem.slice(0, end) + suffix;
+}
+
+// fileStem's length cap can fall between the two halves of a surrogate pair.
+const zipStem = (value: string) => fileStem(value).replace(/[\uD800-\uDFFF]/gu, '') || 'document';
+
 export function exportDocuments(documents: WritingRevision[]) {
+  if (documents.length > zipImportLimit.maxFiles) throw new Error('WRITING_SIZE');
   const entries: Record<string, Uint8Array> = Object.create(null);
   let total = 0;
   const names = new Set<string>();
   const suffixes = new Map<string, number>();
-  for (const document of documents) {
+  const directories = new Set<string>();
+  const directoryNames = new Map<string, string>();
+  const folders = documents.map(document => ({ document, segments: document.folder.split('/').filter(Boolean) }));
+  const descendantDepth = new Map<string, number>();
+  for (const { segments } of folders) {
+    let prefix = '';
+    for (const [index, segment] of segments.entries()) {
+      prefix += segment + '/';
+      descendantDepth.set(prefix, Math.max(descendantDepth.get(prefix) ?? 0, segments.length - index - 1));
+    }
+  }
+  const paths = folders.map(({ document, segments }) => {
+    let source = '';
+    let directory = '';
+    for (const segment of segments) {
+      source += segment + '/';
+      const known = directoryNames.get(source);
+      if (known) { directory = known; continue; }
+      const stem = zipStem(segment);
+      // Reserve a segment and delimiter for every descendant to keep the
+      // exported folder editable and importable even after collisions.
+      const limit = writingFolderLimit - directory.length - 2 * (descendantDepth.get(source) ?? 0);
+      let candidate = directory + (zipName(stem, '', limit) || '_') + '/';
+      let suffix = 2;
+      while (directories.has(zipPathKey(candidate))) {
+        const ending = '-' + suffix;
+        const compact = suffix.toString(36);
+        const name = ending.length <= limit ? zipName(stem, ending, limit)
+          : compact.length <= limit ? compact : String.fromCharCode(0x4e00 + suffix);
+        candidate = directory + name + '/';
+        suffix++;
+      }
+      directories.add(zipPathKey(candidate));
+      directoryNames.set(source, candidate);
+      directory = candidate;
+    }
+    return { document, directory, stem: zipStem(document.title) };
+  });
+  for (const { document, directory, stem } of paths) {
     const data = strToU8(document.markdown);
     total += data.length;
     if (total > zipImportLimit.maxExpanded || names.size >= zipImportLimit.maxFiles) throw new Error('WRITING_SIZE');
-    const stem = [...document.folder.split('/').filter(Boolean), document.title].map(fileStem).join('/');
-    const key = stem.toLowerCase();
-    let path = stem + '.md';
+    let path = directory + zipName(stem, '.md');
+    const key = zipPathKey(path);
     let suffix = suffixes.get(key) ?? 2;
-    while (names.has(path.toLowerCase())) path = stem + '-' + suffix++ + '.md';
+    // A file and a directory cannot have the same name on extraction.
+    while (names.has(zipPathKey(path)) || directories.has(zipPathKey(path + '/'))) {
+      path = directory + zipName(stem, '-' + suffix++ + '.md');
+    }
     suffixes.set(key, suffix);
-    names.add(path.toLowerCase());
+    names.add(zipPathKey(path));
     entries[path] = data;
   }
   const zip = zipSync(entries);

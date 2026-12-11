@@ -539,8 +539,8 @@ function Assistant({ profileId, removedSkills, locale, document, selection, bloc
                   onMouseDown={event => event.preventDefault()} onClick={() => changeEffort('')}><WritingIcon name="restore"/></button>
               </div> : null) : undefined}
               onChange={chooseModel}/>}
-        submitButton={running ? <button type="button" className="primary writing-icon-button" aria-label={t.stop} title={t.stop} onClick={() => controller.current?.abort()}><WritingIcon name="stop"/></button>
-          : <button className="primary writing-icon-button" aria-label={t.send} title={t.send} disabled={sendDisabled}><WritingIcon name="send"/></button>}/>
+        submitButton={running ? <button key="stop" type="button" className="primary writing-icon-button" aria-label={t.stop} title={t.stop} onClick={event => { event.preventDefault(); controller.current?.abort(); }}><WritingIcon name="stop"/></button>
+          : <button key="send" type="submit" className="primary writing-icon-button" aria-label={t.send} title={t.send} disabled={sendDisabled}><WritingIcon name="send"/></button>}/>
     </form>
   </div>;
 }

@@ -1,7 +1,7 @@
 import { keyboardClick } from './cardInteraction';
 import { isImeKey, SingleLineField } from './SingleLineField';
 import { messages } from '../locales';
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type DragEvent, type KeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type DragEvent, type KeyboardEvent, type PointerEvent as ReactPointerEvent, type RefObject } from 'react';
 import { createPortal, flushSync } from 'react-dom';
 import type { Locale } from '../shared/content';
 import { findSavedTree, recordTree } from '../data/lookupHistory';
@@ -154,7 +154,7 @@ function NodeMenu({ menu, label, items, onAction, onClose }: { menu: NodeMenuSta
   </div>;
 }
 
-export function TreeDiagram({ locale, profileId, initialQuery = '', disabled = false }: { locale: Locale; profileId: string; initialQuery?: string; disabled?: boolean }) {
+export function TreeDiagram({ locale, profileId, initialQuery = '', disabled = false, confirmLeave }: { locale: Locale; profileId: string; initialQuery?: string; disabled?: boolean; confirmLeave?: RefObject<(() => boolean) | null> }) {
   const t = labels[locale];
   const localeRef = useRef(locale);
   localeRef.current = locale;
@@ -213,6 +213,7 @@ export function TreeDiagram({ locale, profileId, initialQuery = '', disabled = f
   const [problem, setProblem] = useState('');
   const [draftReady, setDraftReady] = useState(false);
   const [autoSaveFailed, setAutoSaveFailed] = useState(false);
+  const [saveRetry, setSaveRetry] = useState(0);
   const [generated, setGenerated] = useState(true);
   const diagramRef = useRef(diagram);
   const labelRef = useRef<HTMLTextAreaElement>(null);
@@ -546,16 +547,21 @@ export function TreeDiagram({ locale, profileId, initialQuery = '', disabled = f
   useLayoutEffect(() => {
     if (disabled || !editRevision.current) return;
     const warn = (event: BeforeUnloadEvent) => { event.preventDefault(); event.returnValue = ''; };
+    const canLeave = () => window.confirm(labels[localeRef.current].unsavedLeave);
+    if (confirmLeave) confirmLeave.current = canLeave;
     window.addEventListener('beforeunload', warn);
+    const clearGuard = () => {
+      window.removeEventListener('beforeunload', warn);
+      if (confirmLeave?.current === canLeave) confirmLeave.current = null;
+    };
     let live = true;
     if (draftReady) {
       void saveTreeDraft(profileId, { diagram, source, sourceState, form, generated }).then(() => {
-        window.removeEventListener('beforeunload', warn);
-        if (live) setAutoSaveFailed(false);
+        if (live) { clearGuard(); setAutoSaveFailed(false); }
       }, () => { if (live) setAutoSaveFailed(true); });
     }
-    return () => { live = false; window.removeEventListener('beforeunload', warn); };
-  }, [profileId, diagram, source, sourceState, form, generated, draftReady, disabled]);
+    return () => { live = false; clearGuard(); };
+  }, [profileId, diagram, source, sourceState, form, generated, draftReady, disabled, confirmLeave, saveRetry]);
 
   const closeNodeMenu = useCallback(() => setNodeMenu(undefined), []);
   const openNodeMenu = (id: string, element: HTMLElement) => {
@@ -1099,7 +1105,8 @@ export function TreeDiagram({ locale, profileId, initialQuery = '', disabled = f
   };
   const feedback = <>
     {problem && <p className="error" role="alert">{problem}</p>}
-    {autoSaveFailed && <p className="error" role="alert">{t.autoSaveFailed}</p>}
+    {autoSaveFailed && <p className="error" role="alert">{t.autoSaveFailed}{' '}<button className="button" type="button"
+      onClick={() => setSaveRetry(value => value + 1)}>{messages('app')[locale].retry}</button></p>}
     {notice && <p role="status">{notice}</p>}
   </>;
   return <section className="reference-page tree-page" onKeyDown={onEditorKeyDown} onKeyUp={onEditorKeyUp}><h1>{t.title}</h1>

@@ -613,6 +613,7 @@
     "moveLeft": "Mover a la izquierda",
     "moveRight": "Mover a la derecha",
     "autoSaveFailed": "Error al guardar automáticamente. Comprueba el espacio disponible y guarda manualmente.",
+    "unsavedLeave": "El borrador del árbol sintáctico no se ha guardado. ¿Salir de todos modos?",
     "move": "Movimiento",
     "chooseTrace": "Selecciona la huella a la que quieres volver y cancela el movimiento.",
     "formRegenerated": "El árbol se regeneró a partir del texto original. Usa Deshacer para recuperar tus cambios.",
@@ -772,6 +773,8 @@
     "removeAction": "Eliminar",
     "actions": "Acciones del contenido seleccionado",
     "removeTitle": "¿Eliminar el contenido descargado?",
+    "retained": "Versión anterior guardada",
+    "removeRetainedDetail": "Elimina {count} paquetes descargados de este dispositivo, incluidas las versiones anteriores. Puedes volver a descargarlos.",
     "removeDetail": "Se eliminarán los paquetes instalados seleccionados de este dispositivo ({count}; {size}). Puedes volver a descargarlos.",
     "general": "Materiales generales"
   },

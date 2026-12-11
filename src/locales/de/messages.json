@@ -613,6 +613,7 @@
     "moveLeft": "Nach links",
     "moveRight": "Nach rechts",
     "autoSaveFailed": "Automatisches Speichern fehlgeschlagen. Prüfe den freien Speicher und speichere manuell.",
+    "unsavedLeave": "Der Entwurf dieses Syntaxbaums wurde noch nicht gespeichert. Trotzdem verlassen?",
     "move": "Bewegung",
     "chooseTrace": "Wähle die Spur an der gewünschten Rückkehrposition und hebe dann die Bewegung auf.",
     "formRegenerated": "Der Baum wurde aus dem Ausgangstext neu erstellt. Mit Rückgängig stellst du deine Änderungen wieder her.",
@@ -772,6 +773,8 @@
     "removeAction": "Entfernen",
     "actions": "Aktionen für gewählte Inhalte",
     "removeTitle": "Heruntergeladene Inhalte entfernen?",
+    "retained": "Vorherige Version gespeichert",
+    "removeRetainedDetail": "{count} heruntergeladene Pakete einschließlich vorheriger Versionen von diesem Gerät entfernen. Du kannst sie erneut herunterladen.",
     "removeDetail": "{count} installierte Pakete ({size}) von diesem Gerät entfernen. Erneuter Download ist möglich.",
     "general": "Allgemeine Materialien"
   },

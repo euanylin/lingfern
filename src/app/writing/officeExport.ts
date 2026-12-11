@@ -1,5 +1,5 @@
 import { strToU8, zipSync } from 'fflate';
-import { Document, ExternalHyperlink, HeadingLevel, ImageRun, Packer, Paragraph, Table, TableCell, TableRow, TextRun, WidthType, type ParagraphChild } from 'docx';
+import { AlignmentType, Document, ExternalHyperlink, HeadingLevel, ImageRun, LevelFormat, Packer, Paragraph, Table, TableCell, TableRow, TextRun, WidthType, type INumberingOptions, type ParagraphChild } from 'docx';
 import { defaultPageHeight, defaultPageMargin, defaultPageWidth } from './pageLayout';
 
 const headings = [HeadingLevel.HEADING_1, HeadingLevel.HEADING_2, HeadingLevel.HEADING_3, HeadingLevel.HEADING_4, HeadingLevel.HEADING_5, HeadingLevel.HEADING_6];
@@ -37,6 +37,7 @@ async function rasterize(img: HTMLImageElement): Promise<Raster> {
 type Marks = { bold?: boolean; italics?: boolean; strike?: boolean; underline?: Record<string, never>; style?: string };
 
 function wordContent(root: HTMLElement, images: Map<Element, Raster>) {
+  const numbering: INumberingOptions['config'][number][] = [];
   function inline(node: Node, marks: Marks = {}): ParagraphChild[] {
     if (node.nodeType === Node.TEXT_NODE) return node.textContent ? [new TextRun({ ...marks, text: node.textContent })] : [];
     if (!(node instanceof HTMLElement)) return [];
@@ -48,7 +49,7 @@ function wordContent(root: HTMLElement, images: Map<Element, Raster>) {
     if (node.tagName === 'BR') return [new TextRun({ break: 1 })];
     if (node.dataset.latex !== undefined) return [new TextRun({ ...marks, text: node.dataset.latex })];
     const next = { ...marks };
-    if (hasTag(node.tagName, 'B', 'STRONG', 'TH')) next.bold = true;
+    if (hasTag(node.tagName, 'B', 'STRONG')) next.bold = true;
     if (hasTag(node.tagName, 'I', 'EM')) next.italics = true;
     if (hasTag(node.tagName, 'S', 'DEL')) next.strike = true;
     if (node.tagName === 'U') next.underline = {};
@@ -60,28 +61,45 @@ function wordContent(root: HTMLElement, images: Map<Element, Raster>) {
       ? [new ExternalHyperlink({ link: href, children })] : children;
   }
 
+  function list(element: Element, depth: number): Paragraph[] {
+    // A fresh numbering definition per HTML list preserves restarts. Both
+    // decimal and bullet entries use their actual nesting level in Word.
+    if (depth > 8) throw new Error('WRITING_FORMAT');
+    const reference = 'WritingList' + numbering.length;
+    const ordered = element.tagName === 'OL';
+    const first = Number(element.getAttribute('start') ?? 1);
+    if (ordered && !Number.isSafeInteger(first)) throw new Error('WRITING_FORMAT');
+    numbering.push({
+      reference,
+      levels: [{
+        level: depth, start: ordered ? first : 1,
+        format: ordered ? LevelFormat.DECIMAL : LevelFormat.BULLET,
+        text: ordered ? '%' + (depth + 1) + '.' : '•', alignment: AlignmentType.LEFT,
+        style: { paragraph: { indent: { left: (depth + 1) * 720, hanging: 360 } } },
+      }],
+    });
+    return [...element.children].flatMap(item => {
+      const nested = [...item.children].filter(child => hasTag(child.tagName, 'OL', 'UL'));
+      const runs = [...item.childNodes].filter(child => !nested.includes(child as Element)).flatMap(child => inline(child));
+      return [new Paragraph({ numbering: { reference, level: depth }, children: runs }), ...nested.flatMap(child => list(child, depth + 1))];
+    });
+  }
+
   function blocks(element: Element): (Paragraph | Table)[] {
     const { tagName } = element;
     if (hasTag(tagName, 'ARTICLE', 'DIV', 'BLOCKQUOTE') && element.childElementCount && !(element as HTMLElement).dataset.latex) return [...element.children].flatMap(blocks);
     if (tagName === 'TABLE') {
       const rows = [...(element as HTMLTableElement).rows].filter(row => row.cells.length).map(row => new TableRow({
-        tableHeader: [...row.cells].every(cell => cell.tagName === 'TH'),
+        tableHeader: [...row.cells].every(cell => cell.tagName === 'TH') || undefined,
         children: [...row.cells].map(cell => new TableCell({ children: [new Paragraph({ children: inline(cell) })], columnSpan: cell.colSpan })),
       }));
       return rows.length ? [new Table({ width: { size: 100, type: WidthType.PERCENTAGE }, rows })] : [];
     }
-    if (tagName === 'UL' || tagName === 'OL') {
-      const start = Number(element.getAttribute('start') ?? 1);
-      return [...element.children].flatMap((item, i) => {
-        const nested = [...item.children].filter(child => hasTag(child.tagName, 'OL', 'UL'));
-        const text = [...item.childNodes].filter(child => !nested.includes(child as Element)).flatMap(child => inline(child));
-        return [new Paragraph(tagName === 'UL' ? { bullet: { level: 0 }, children: text } : { children: [new TextRun((start + i) + '. '), ...text] }), ...nested.flatMap(blocks)];
-      });
-    }
+    if (tagName === 'UL' || tagName === 'OL') return list(element, 0);
     const heading = /^H[1-6]$/.test(tagName) ? headings[Number(tagName[1]) - 1] : undefined;
     return [new Paragraph({ ...(heading ? { heading } : {}), children: inline(element) })];
   }
-  return [...root.children].flatMap(blocks);
+  return { children: [...root.children].flatMap(blocks), numbering: { config: numbering } };
 }
 
 function rtfText(text: string) {
@@ -169,7 +187,10 @@ function odtContent(root: HTMLElement, images: Map<Element, Raster>) {
       const items = [...node.childNodes];
       const lists = items.filter(child => child instanceof HTMLElement && hasTag(child.tagName, 'UL', 'OL'));
       const main = items.filter(child => !lists.includes(child)).map(transform).join('');
-      return '<text:list-item>' + (node.querySelector(':scope > p') ? main : '<text:p>' + main + '</text:p>') + lists.map(transform).join('') + '</text:list-item>';
+      const list = node.parentElement;
+      const start = list?.tagName === 'OL' && list.firstElementChild === node ? (list as HTMLOListElement).start : 1;
+      const restart = Number.isSafeInteger(start) && start >= 0 && start !== 1 ? ' text:start-value="' + start + '"' : '';
+      return '<text:list-item' + restart + '>' + (node.querySelector(':scope > p') ? main : '<text:p>' + main + '</text:p>') + lists.map(transform).join('') + '</text:list-item>';
     }
     if (node instanceof HTMLTableElement) {
       const columns = node.rows[0]?.cells.length || 1;
@@ -204,15 +225,18 @@ export async function exportOffice(root: HTMLElement, format: 'docx' | 'odt' | '
   for (const image of root.querySelectorAll<HTMLImageElement>('img[src]')) {
     images.set(image, await rasterize(image));
   }
-  if (format === 'docx') return Packer.toBlob(new Document({ title,
-    styles: { characterStyles: [{ id: 'HTMLCode', name: 'HTML Code', basedOn: 'DefaultParagraphFont' }] },
-    sections: [{
-      properties: { page: {
-        size: { width: defaultPageWidth, height: defaultPageHeight },
-        margin: { top: defaultPageMargin, right: defaultPageMargin, bottom: defaultPageMargin, left: defaultPageMargin },
-      } },
-      children: wordContent(root, images),
-    }] }));
+  if (format === 'docx') {
+    const { children, numbering } = wordContent(root, images);
+    return Packer.toBlob(new Document({ title, numbering,
+      styles: { characterStyles: [{ id: 'HTMLCode', name: 'HTML Code', basedOn: 'DefaultParagraphFont' }] },
+      sections: [{
+        properties: { page: {
+          size: { width: defaultPageWidth, height: defaultPageHeight },
+          margin: { top: defaultPageMargin, right: defaultPageMargin, bottom: defaultPageMargin, left: defaultPageMargin },
+        } },
+        children,
+      }] }));
+  }
   if (format === 'odt') return new Blob([odtContent(root, images)], { type: odtMime });
   const fonts = new Map<string, number>();
   const body = rtfContent(root, images, fonts);

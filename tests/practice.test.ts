@@ -4,8 +4,9 @@ import * as reviewModule from '../src/data/goalReview';
 import a1Reading from './fixtures/content/a1-reading.json';
 import a2Reading from './fixtures/content/a2-reading.json';
 import a1Listening from './fixtures/content/a1-listening.json';
+import { practiceSelectionMatches } from '../src/shared/practiceSelection';
 import { lessonSchema } from '../src/shared/content';
-import { activeCombinedPractice, selectPractice } from '../src/data/practice';
+import { activeCombinedPractice, activeCorpusPractice, selectPractice } from '../src/data/practice';
 import { goalReviews } from '../src/data/goalReview';
 import type { Attempt, Session } from '../src/data/db';
 
@@ -20,6 +21,16 @@ const responses = (source: Session, material = 0, correct = true, hintLevel = 0)
   answer: 0, correct, rule: 'exact-option-v1', assistance: { hintLevel }, submittedAt: new Date(Date.parse(source.startedAt) + (index + 1) * 60_000).toISOString(),
 }));
 const tomorrow = new Date('2026-09-28T12:00:00Z');
+
+it('finds an older active standalone draft when the newest does not match the selection', () => {
+  const generated = { ...lessons[0], generation: { generator: 'corpus-v1' as const, seed: 0 } };
+  const latest = session({ ...generated, themes: ['science'] }, 'active', 'science');
+  const match = session({ ...generated, themes: ['travel'] }, 'active', 'travel');
+  const history = [latest, { ...match, recordsDeleted: true as const }, { ...match, practiceGroupId: 'pair' }, match];
+  const matches = (lesson: ReturnType<typeof lessonSchema.parse>) => practiceSelectionMatches(lesson, { topics: ['travel'], materials: [], kinds: [] });
+  expect(activeCorpusPractice(history, latest.profileId, 'reading')).toBe(latest);
+  expect(activeCorpusPractice(history, latest.profileId, 'reading', matches)).toBe(match);
+});
 
 it('resumes the first eligible combined skill without changing its saved pair order', () => {
   const reading = { ...session(lessons[0], 'active', 'reading'), practiceGroupId: 'pair' };

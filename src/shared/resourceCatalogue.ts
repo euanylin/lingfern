@@ -44,6 +44,11 @@ export const resourceCatalogueSchema = z.object({
 });
 export type ResourceCatalogue = z.infer<typeof resourceCatalogueSchema>;
 
+// The window and service worker must agree about whether a publish completed.
+export async function completedOfflineMarker(marker: Response | undefined, version: string): Promise<boolean> {
+  return marker?.ok === true && await marker.text().catch(() => undefined) === version;
+}
+
 export async function* previousOfflineCaches(group: { id: string; version: string }, names: string[]) {
   const prefix = `lingfern-public-${group.id}-`;
   for (const name of names) {
@@ -52,6 +57,6 @@ export async function* previousOfflineCaches(group: { id: string; version: strin
     if (previous === group.version || !version.safeParse(previous).success) continue;
     // Group IDs and versions may both contain dashes. The marker body identifies the owner.
     const marker = await caches.match(`/offline-complete-${group.id}-${previous}`, { cacheName: name });
-    if (marker?.ok && await marker.text().catch(() => undefined) === previous) yield name;
+    if (await completedOfflineMarker(marker, previous)) yield name;
   }
 }

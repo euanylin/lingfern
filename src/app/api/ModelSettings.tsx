@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { modelCap, legacyDeepSeekBaseUrl, normalizeBaseUrl, writingModel, writingModelList, writingModelIdentity, writingProvider, writingProviderLabel, writingProviderOptions, type WritingModel, type WritingProvider } from '../../shared/writingAi';
-import { mergeAiKeys, openAiKeys, sealAiKeys, removeAiKey, saveAiKey, savedAiKeysBlob } from '../../data/aiVault';
+import { mergeAiKeys, openAiKeys, sealAiKeys, removeAiKey, renameAiKey, saveAiKey, savedAiKeysBlob } from '../../data/aiVault';
 import { writeApiSettings } from '../../data/apiSettings';
 import { listModels, providerFailureText } from './provider';
 import { SettingsPicker } from '../SettingsPicker';
@@ -304,19 +304,22 @@ export function ModelSettings({ visible, profileId, t, api, credentials, models,
                   if (savingKey) return;
                   const form = new FormData(event.currentTarget);
                   const typed = String(form.get('label') ?? '').trim().slice(0, 60);
-                  const nextKey = String(form.get('key') ?? '').trim() || item.key;
+                  const typedKey = String(form.get('key') ?? '').trim();
                   // Keep bound models on the updated endpoint.
                   const editableEndpoint = item.provider === 'custom' || item.provider === 'deepseek';
-                  let updated: Credential = { ...item, label: typed || nextKey.slice(-4), key: nextKey };
+                  let endpointChanged = false;
+                  let updated: Credential = { ...item, label: typed, key: typedKey || item.key };
                   if (editableEndpoint) {
                     const typedUrl = String(form.get('baseUrl') ?? '').trim();
                     const fallback = item.baseUrl || (item.provider === 'deepseek' ? legacyDeepSeekBaseUrl : '');
                     const normalized = normalizeBaseUrl(typedUrl || fallback);
                     if (!normalized) { setFailure(t.baseUrlInvalid); return; }
+                    endpointChanged = normalized !== normalizeBaseUrl(fallback);
                     updated = { ...updated, provider: 'custom', baseUrl: normalized };
                   }
                   setSavingKey(true);
-                  void persist(updated).then(() => {
+                  const save = typedKey || endpointChanged ? persist(updated) : renameAiKey(profileId, item.id, typed);
+                  void save.then(() => {
                     setFailure('');
                     closeRename(item.id);
                   }).catch(() => setFailure(t.error)).finally(() => setSavingKey(false));

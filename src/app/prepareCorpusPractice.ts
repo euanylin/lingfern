@@ -131,7 +131,8 @@ export async function prepareCorpusPractice({ profileId, preferences, history, r
 }): Promise<{ lesson?: Lesson; reason?: PracticeReason; downloadFailed: boolean }> {
   if (selection) selection = practiceSelectionSchema.parse(selection);
   const topics = topic !== undefined ? [topicSchema.parse(topic)] : selection?.topics ?? [];
-  if (topics.length && skill === 'listening' && preferences?.listening === 'A1' && !topics.includes('daily-life')) return { downloadFailed: false };
+  if (topics.length && skill === 'listening' && preferences?.listening === 'A1' && !topics.includes('daily-life')
+    && !selection?.materials.some(root => root.startsWith('community:'))) return { downloadFailed: false };
   // shortcut: keyword-based topics; replace with reviewed excerpt labels when available.
   const interests = topics.length ? topics : preferences?.interests;
   const ownHistory = history.filter(session => session.profileId === profileId);

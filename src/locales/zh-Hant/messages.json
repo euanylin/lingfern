@@ -613,6 +613,7 @@
     "moveLeft": "左移",
     "moveRight": "右移",
     "autoSaveFailed": "自動儲存失敗，請檢查可用儲存空間並手動儲存。",
+    "unsavedLeave": "句法樹草稿尚未儲存。仍要離開嗎？",
     "move": "移位",
     "chooseTrace": "這條鏈有多個語跡。請選取要返回的語跡，再按「取消移位」。",
     "formRegenerated": "已從原文重新產生句法樹。復原可取回你的編輯。",
@@ -772,6 +773,8 @@
     "removeAction": "刪除",
     "actions": "已選內容操作",
     "removeTitle": "刪除已下載的內容？",
+    "retained": "保留了舊版",
+    "removeRetainedDetail": "從此裝置刪除 {count} 個已下載的資源包（包括保留的舊版）。你可以重新下載。",
     "removeDetail": "將從本機刪除 {count} 項已安裝內容（{size}），之後可以重新下載。",
     "general": "通用材料"
   },
