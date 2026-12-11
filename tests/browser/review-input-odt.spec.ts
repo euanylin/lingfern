@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
-import { strFromU8, unzipSync } from 'fflate';
+import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
 
 test('a wrapped phrase in Dictionary keeps its word boundaries and insertion point', async ({ page }) => {
   await page.goto('/library/dictionary');
@@ -40,4 +40,28 @@ test('ODT export and reopen preserve an ordered list starting at four', async ({
   await expect(draft.locator('ol')).toHaveAttribute('start', '4');
   await expect(draft.locator('ol > li')).toHaveText(['Fourth', 'Fifth']);
   await expect(draft.locator(':scope > p')).toHaveText('End.');
+});
+
+test('ODT honors style-level numbering, inheritance, and bullets', async ({ page }) => {
+  const ns = 'urn:oasis:names:tc:opendocument:xmlns:';
+  const xml = `<office:document-content xmlns:office="${ns}office:1.0" xmlns:text="${ns}text:1.0" xmlns:style="${ns}style:1.0" office:version="1.3">
+    <office:automatic-styles><text:list-style style:name="L">
+      <text:list-level-style-number text:level="1" text:start-value="4" style:num-format="1"/>
+      <text:list-level-style-number text:level="2" text:start-value="8" style:num-format="1"/>
+      <text:list-level-style-bullet text:level="3" text:bullet-char="•"/>
+    </text:list-style></office:automatic-styles>
+    <office:body><office:text>
+      <text:list text:style-name="L"><text:list-item><text:p>Fourth</text:p>
+        <text:list><text:list-item><text:p>Eighth</text:p>
+          <text:list><text:list-item><text:p>Bullet</text:p></text:list-item></text:list>
+        </text:list-item></text:list>
+      </text:list-item></text:list>
+      <text:p>Separator</text:p>
+      <text:list text:style-name="L"><text:list-item text:start-value="12"><text:p>Explicit restart</text:p></text:list-item></text:list>
+    </office:text></office:body></office:document-content>`;
+  await page.goto('http://127.0.0.1:8787/writing');
+  await openFile(page, 'Styled.odt', Buffer.from(zipSync({ 'content.xml': strToU8(xml) })));
+  const draft = page.locator('.writing-editor .tiptap');
+  await expect(draft.locator('ol[start="4"] > li > ol[start="8"] > li > ul > li')).toHaveText('Bullet');
+  await expect(draft.locator('ol[start="12"] > li')).toHaveText('Explicit restart');
 });
