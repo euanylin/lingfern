@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { downloadBlob } from '../src/app/downloadTextFile';
 import { exportDocuments, importDocument, importZip } from '../src/app/writing/formats';
-import type { WritingRevision } from '../src/shared/writing';
+import { writingContent, type WritingRevision } from '../src/shared/writing';
 
 vi.mock('../src/app/downloadTextFile', () => ({ downloadBlob: vi.fn(), downloadTextFile: vi.fn() }));
 afterEach(() => { vi.clearAllMocks(); });
@@ -83,4 +83,19 @@ describe('Writing document files', () => {
       }
     }
   });
+});
+
+it.each([false, true])('keeps full-length colliding directory paths reimportable (reversed: %s)', async reversed => {
+  const parent = 'a'.repeat(100);
+  const folders = [parent + '/' + 'b'.repeat(99), parent + '/' + 'B'.repeat(99)];
+  const rows = folders.map((folder, index): WritingRevision => ({
+    title: 'Document ' + index, folder, markdown: 'Text ' + index, deleted: false,
+    id: crypto.randomUUID(), revision: crypto.randomUUID(), updatedAt: '2026-12-11T00:00:00.000Z',
+  }));
+  exportDocuments(reversed ? rows.reverse() : rows);
+  const [filename, blob] = vi.mocked(downloadBlob).mock.calls[0];
+  const restored = (await importZip(new File([blob], filename), '')).map(row => writingContent.parse({ ...row, deleted: false }));
+  expect(restored.map(row => row.folder.length)).toEqual([200, 200]);
+  expect(new Set(restored.map(row => row.folder.toLowerCase())).size).toBe(2);
+  expect(restored.map(row => row.markdown).sort()).toEqual(['Text 0', 'Text 1']);
 });
