@@ -10,7 +10,7 @@ import { createPortal } from 'react-dom';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { topicSchema, type Locale } from '../shared/content';
 import { firstRunCopy } from './FirstRun';
-import { installOfflineResources, installedOfflineGroups, offlineGroups, removeOfflineResources, retainedOfflineGroups } from '../data/offline';
+import { installOfflineResources, installedOfflineGroups, offlineGroups, removeOfflineResources, storedOfflineGroups } from '../data/offline';
 
 const labels = messages('offlineInstall');
 
@@ -49,7 +49,7 @@ export function OfflineInstall({ locale, online, onReady, profileId, initialInst
   const catalogueReady = catalogueState === 'ready';
   const checking = catalogueState === 'loading';
   const [installed, setInstalled] = useState<Set<string>>(() => initialInstalled ?? new Set());
-  const [retained, setRetained] = useState<Set<string>>(() => new Set());
+  const [{ stored, retained }, setStorage] = useState(() => ({ stored: new Set<string>(), retained: new Set<string>() }));
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [query, setQuery] = useState('');
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
@@ -86,7 +86,7 @@ export function OfflineInstall({ locale, online, onReady, profileId, initialInst
   }, [actionsVisible]);
   useEffect(() => {
     let live = true;
-    void loadRuntimeResources(preview ? false : 'verify').then(() => Promise.all([installedOfflineGroups(), installedSourcePacks(profileId), retainedOfflineGroups()])).then(([publicGroups, sourceGroups, storedGroups]) => { const found = new Set([...publicGroups, ...sourceGroups]); if (live) { setInstalled(found); setRetained(storedGroups); setCatalogueState('ready'); onReadyRef.current(publicGroups); } }).catch(() => {
+    void loadRuntimeResources(preview ? false : 'verify').then(() => Promise.all([installedOfflineGroups(), installedSourcePacks(profileId), storedOfflineGroups()])).then(([publicGroups, sourceGroups, storedGroups]) => { const found = new Set([...publicGroups, ...sourceGroups]); if (live) { setInstalled(found); setStorage(storedGroups); setCatalogueState('ready'); onReadyRef.current(publicGroups); } }).catch(() => {
       if (!live) return;
       if (section.current?.contains(document.activeElement) || removalDialog.current?.contains(document.activeElement)) restoreCatalogueFocus.current = true;
       setConfirmingRemoval(false);
@@ -100,8 +100,8 @@ export function OfflineInstall({ locale, online, onReady, profileId, initialInst
     restoreCatalogueFocus.current = false;
   }, [catalogueState, catalogueReady]);
   const chosen = downloadableGroups.filter(group => selected.has(group.id) && !installed.has(group.id));
-  const removable = downloadableGroups.filter(group => selected.has(group.id) && (installed.has(group.id) || retained.has(group.id)));
-  const removalDetail = removable.some(group => retained.has(group.id)) ? ui.removeRetainedDetail
+  const removable = downloadableGroups.filter(group => selected.has(group.id) && (installed.has(group.id) || stored.has(group.id)));
+  const removalDetail = removable.some(group => !installed.has(group.id) || retained.has(group.id)) ? ui.removeRetainedDetail
     : ui.removeDetail.replace('{size}', size(removable.reduce((sum, group) => sum + group.bytes, 0)));
   const zipLinks = downloadableGroups.flatMap(group => {
     if (!selected.has(group.id)) return [];
@@ -229,10 +229,10 @@ export function OfflineInstall({ locale, online, onReady, profileId, initialInst
   }
   async function refresh() {
     try {
-      const [publicGroups, sourceGroups, storedGroups] = await Promise.all([installedOfflineGroups(), installedSourcePacks(profileId), retainedOfflineGroups()]);
+      const [publicGroups, sourceGroups, storedGroups] = await Promise.all([installedOfflineGroups(), installedSourcePacks(profileId), storedOfflineGroups()]);
       const found = new Set([...publicGroups, ...sourceGroups]);
-      setInstalled(found); setRetained(storedGroups); onReadyRef.current(publicGroups);
-      return { installed: found, removable: new Set([...found, ...storedGroups]) };
+      setInstalled(found); setStorage(storedGroups); onReadyRef.current(publicGroups);
+      return { installed: found, removable: new Set([...found, ...storedGroups.stored]) };
     } catch { setError(t.failed); }
   }
   useEffect(() => {
