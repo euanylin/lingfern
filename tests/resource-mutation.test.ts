@@ -3,7 +3,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { communityPacks, db } from '../src/data/db';
 import { mutateResourceCache } from '../src/data/resourceMutation';
 import { communityDictionary, communityDictionaryTerms } from '../src/data/communityInstall';
-import { offlineCacheName, offlineGroups, removeOfflineResources, retainedOfflineGroups } from '../src/data/offline';
+import { offlineCacheName, offlineGroups, offlineGroupReady, offlineMarker, removeOfflineResources, storedOfflineGroups } from '../src/data/offline';
 
 afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
@@ -42,9 +42,9 @@ it('removes reusable older versions before the current one and preserves another
   vi.stubGlobal('caches', cache);
   vi.stubGlobal('window', { caches: cache, dispatchEvent: vi.fn() });
   vi.stubGlobal('navigator', { locks: { request: (_name: string, _options: LockOptions, work: () => Promise<void>) => work() } });
-  expect(await retainedOfflineGroups()).toEqual(new Set([item.id, 'corpus-open-reading']));
+  expect((await storedOfflineGroups()).retained).toEqual(new Set([item.id, 'corpus-open-reading']));
   await removeOfflineResources(item.id);
-  expect(await retainedOfflineGroups()).toEqual(new Set(['corpus-open-reading']));
+  expect((await storedOfflineGroups()).retained).toEqual(new Set(['corpus-open-reading']));
   expect(removed).toEqual([older, current]);
   expect([...names]).toEqual([other, current + '-staged-123']);
 });
@@ -134,3 +134,29 @@ it('keeps dictionary output while excluding empty, staged and other-profile pack
   } finally { await communityPacks.where('profileId').anyOf([profileId, 'other-dictionary-profile']).delete(); }
 });
 
+
+it('allows freeing a current package with a damaged marker without marking it ready', async () => {
+  const item = offlineGroups.find(group => group.id === 'corpus')!;
+  const name = offlineCacheName(item), marker = offlineMarker(item), origin = 'https://lingfern.test';
+  const names = new Set([name, name + '-staged-123']);
+  const cache = {
+    keys: async () => [...names],
+    match: async (path: string, options?: MultiCacheQueryOptions) =>
+      path === marker && options?.cacheName === name && names.has(name) ? new Response('damaged') : undefined,
+    open: async () => ({
+      match: (path: string) => cache.match(path, { cacheName: name }),
+      keys: async () => [new Request(new URL(item.files[0].path, origin))],
+    }),
+    has: async (value: string) => names.has(value),
+    delete: async (value: string) => names.delete(value),
+  };
+  vi.stubGlobal('location', { origin });
+  vi.stubGlobal('caches', cache);
+  vi.stubGlobal('window', { caches: cache, dispatchEvent: vi.fn() });
+  vi.stubGlobal('navigator', { serviceWorker: { getRegistration: async () => ({ active: {} }) }, locks: { request: (_name: string, _options: LockOptions, work: () => Promise<void>) => work() } });
+  expect(await offlineGroupReady(item)).toBe(false);
+  expect(await storedOfflineGroups()).toEqual({ stored: new Set([item.id]), retained: new Set() });
+  await removeOfflineResources(item.id);
+  expect(await storedOfflineGroups()).toEqual({ stored: new Set(), retained: new Set() });
+  expect([...names]).toEqual([name + '-staged-123']);
+});
