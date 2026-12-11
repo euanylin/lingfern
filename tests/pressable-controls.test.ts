@@ -35,6 +35,7 @@ it('rejects the class lists patched in 62f0100 and c6b9e99', () => {
 
 it('matches pressable controls by element and contained input, including the text-selection rule', () => {
   expect(pressableSelectorViolation(pressableControlSelector)).toBeUndefined();
+  expect(pressableSelectorViolation(pressableControlSelector.replace("button", "button.primary"))).toMatch(/Match pressable labels/);
   const touch = readFileSync('src/app/touchFeedback.ts', 'utf8');
   expect(touch).toContain('closest<HTMLElement>(pressableControlSelector)');
   expect(touch).not.toMatch(/closest<HTMLElement>\('/);
