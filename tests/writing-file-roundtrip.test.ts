@@ -14,7 +14,7 @@ describe('Writing document files', () => {
     [String.raw`{\rtf1\uc1 \u8212\unknown after}`, '—after'],
     [String.raw`{\rtf1\uc1 caf\u233?}`, 'café'],
     [String.raw`{\rtf1\ansi\uc1 caf\u233\'e9}`, 'café'],
-    [String.raw`{\rtf1\uc1 \u160\~word}`, '\u00a0word'.trim()],
+    [String.raw`{\rtf1\uc1 A\u160\~B}`, 'A\u00a0B'],
   ])('imports Unicode RTF fallback without consuming following text (%s)', async (rtf, text) => {
     await expect(importDocument(new File([rtf], 'example.rtf'))).resolves.toBe(text);
   });
@@ -42,5 +42,45 @@ describe('Writing document files', () => {
     expect(restored.filter(row => !row.folder).map(row => row.title.toLowerCase()).sort())
       .toEqual(['notes-3', 'notes-4']);
     expect(restored.filter(row => !row.folder).map(row => row.markdown).sort()).toEqual(['Root notes', 'Second root notes']);
+  });
+
+  it('avoids Unicode-equivalent file and directory names without renaming the folder', async () => {
+    const folder = 'Cafe\u0301.md';
+    const rows = [
+      ['Café', '', 'Root'],
+      ['Child', folder, 'Nested'],
+    ].map(([title, folder, markdown]) => ({ id: crypto.randomUUID(), revision: crypto.randomUUID(), updatedAt: new Date().toISOString(), title, folder, markdown, deleted: false }));
+    exportDocuments(rows);
+    const [filename, blob] = vi.mocked(downloadBlob).mock.calls[0];
+    const restored = await importZip(new File([blob], filename), '');
+    expect(restored).toEqual(expect.arrayContaining([
+      { title: 'Café-2', folder: '', markdown: 'Root' },
+      { title: 'Child', folder, markdown: 'Nested' },
+    ]));
+  });
+
+  it('keeps multibyte paths under 255 bytes including collision suffixes', async () => {
+    const longFolder = '文'.repeat(85);
+    const longTitle = '文'.repeat(83) + '😀 end';
+    const rows = [
+      [longTitle, longFolder + 'A', 'First'],
+      [longTitle, longFolder + 'B', 'Second'],
+      [longTitle, longFolder + 'A', 'Third'],
+      ['x'.repeat(119) + '😀', '', 'Cut pair'],
+    ].map(([title, folder, markdown]) => ({ id: crypto.randomUUID(), revision: crypto.randomUUID(), updatedAt: new Date().toISOString(), title, folder, markdown, deleted: false }));
+    exportDocuments(rows);
+    const [filename, blob] = vi.mocked(downloadBlob).mock.calls[0];
+    const restored = await importZip(new File([blob], filename), '');
+    expect(Object.fromEntries(restored.map(row => [row.markdown, [row.folder, row.title]]))).toEqual({
+      First: [longFolder, '文'.repeat(83)],
+      Second: ['文'.repeat(84) + '-2', '文'.repeat(83)],
+      Third: [longFolder, '文'.repeat(83) + '-2'],
+      'Cut pair': ['', 'x'.repeat(119)],
+    });
+    for (const { title, folder } of restored) {
+      for (const component of [...folder.split('/'), title + '.md']) {
+        expect(new TextEncoder().encode(component).length).toBeLessThanOrEqual(255);
+      }
+    }
   });
 });
