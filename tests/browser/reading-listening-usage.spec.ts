@@ -171,3 +171,19 @@ test('Listening Practice distinguishes pause from completion and waits to submit
   const result = await verifyWorkspace(page, lesson);
   expect(result.attempts.find((attempt: { questionId: string }) => attempt.questionId === lesson.materials[1].questions[0].id).assistance).toMatchObject({ playbackRequests: 2, audioCompleted: true });
 });
+
+test('leaving after a full clip drains playback evidence before releasing the session', async ({ page }) => {
+  await holdNextExposure(page);
+  const { id } = await openSnapshot(page, 'a1-listening', true);
+  const audio = page.locator('audio');
+  await audio.evaluate((element: HTMLAudioElement) => { element.muted = true; });
+  await page.locator('.audio-play').click();
+  await expect.poll(() => page.evaluate(() => typeof (window as Window & { releasePlaybackExposure?: () => void }).releasePlaybackExposure)).toBe('function');
+  await expect.poll(() => audio.evaluate((element: HTMLAudioElement) => element.ended && element.duration > 0)).toBe(true);
+  await page.getByRole('link', { name: '离开任务' }).click();
+  await expect(audio).toHaveCount(0);
+  await page.evaluate(() => (window as Window & { releasePlaybackExposure?: () => void }).releasePlaybackExposure!());
+  await expect(page).toHaveURL(/\/today$/);
+  await page.goto(`/learn/${id}`);
+  await expect.poll(() => page.evaluate(async id => (await (await import('/src/data/db.ts' as string)).sessions.get(id)).assistance.audioCompleted, id)).toBe(true);
+});
