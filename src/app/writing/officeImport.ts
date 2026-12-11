@@ -84,7 +84,15 @@ function odtHtml(files: Record<string, Uint8Array>) {
     }
     return child;
   }
-  const listStyles = new Map([...parsed.getElementsByTagNameNS(textNs, 'list-style')].map(style =>
+  let namedListStyles: Element[] = [];
+  if (files['styles.xml']) {
+    const stylesXml = new TextDecoder('utf-8', { fatal: true }).decode(files['styles.xml']);
+    if (/<!DOCTYPE/i.test(stylesXml)) throw new Error('WRITING_FORMAT');
+    const styleDocument = new DOMParser().parseFromString(stylesXml, 'application/xml');
+    if (styleDocument.getElementsByTagNameNS('*', 'parsererror').length) throw new Error('WRITING_FORMAT');
+    namedListStyles = [...styleDocument.getElementsByTagNameNS(textNs, 'list-style')];
+  }
+  const listStyles = new Map([...namedListStyles, ...parsed.getElementsByTagNameNS(textNs, 'list-style')].map(style =>
     [style.getAttributeNS(styleNs, 'name'), [...style.children].filter(rule => rule.namespaceURI === textNs && rule.localName.startsWith('list-level-style-'))] as const));
 
   function listRule(list: Element) {
