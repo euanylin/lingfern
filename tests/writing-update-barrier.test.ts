@@ -109,3 +109,22 @@ it('preserves the learning idle guard and permits this tab to accept a worker th
   await expect(activateUpdateWithSaveBarrier(f.container, f.candidate, f.cancel.signal, { ...options, whenIdle: idle })).resolves.toBe('activated');
   expect(f.sent).toEqual([]);
 });
+
+it('does not reload into a different worker activated during the second save', async () => {
+  const f = fixture(), second = gate(), preparingAgain = gate();
+  let calls = 0;
+  const operation = activateUpdateWithSaveBarrier(f.container, f.candidate, f.cancel.signal, {
+    isCurrent: () => true, whenIdle: idle,
+    prepare: async () => {
+      if (++calls === 2) { preparingAgain.release(); await second.wait; }
+      return true;
+    },
+  });
+  await f.sentGate.wait;
+  f.controlChanged();
+  await preparingAgain.wait;
+  Object.assign(f.worker, { state: 'redundant' });
+  Object.assign(f.container, { controller: new EventTarget() });
+  second.release();
+  await expect(operation).rejects.toThrow('UPDATE_REPLACED');
+});
