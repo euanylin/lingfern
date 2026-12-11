@@ -23,6 +23,7 @@ function namedStyleFixture() {
     </office:automatic-styles>
     <office:body><office:text>
       <text:p>正文 <text:span text:style-name="T1">有重点</text:span> et <text:span text:style-name="Emphasis">Résumé</text:span> / <text:span text:style-name="T2">обычный текст</text:span>.</text:p>
+      <text:p><text:span text:style-name="T1">Bold edges <text:span text:style-name="T2">inner reset</text:span> bold again</text:span></text:p>
       <text:p>补充资料</text:p>
     </office:text></office:body>
   </office:document-content>`;
@@ -50,6 +51,11 @@ async function expectCharacterStyles(page: Page) {
   await expect(editor.locator('em').filter({ hasText: '有重点' })).toHaveCount(1);
   await expect(editor.locator('em').filter({ hasText: 'Résumé' })).toHaveCount(1);
   await expect(editor.locator('strong').filter({ hasText: 'обычный текст' })).toHaveCount(0);
+  await expect(editor.locator('strong').filter({ hasText: 'inner reset' })).toHaveCount(0);
+  await expect(editor.locator('em').filter({ hasText: 'inner reset' })).toHaveCount(1);
+  for (const text of ['Bold edges', 'bold again']) {
+    await expect(editor.locator('strong').filter({ hasText: text })).toHaveCount(1);
+  }
 }
 
 test('keeps named and inherited ODT character styles when editing and reopening', async ({ page }, info) => {
