@@ -226,7 +226,6 @@ export default function MaterialWorkspace({ session, initialAttempts, owner, loc
     setVisibleNumber(undefined); setSelected(questionId); setSelectedSlot(slot); setPane('question');
     try {
       await pending.current;
-      if (listening) await audioCompletion.current;
       if (revision !== selection.current.version) return;
       const updated = await selectWorkspaceQuestion(session.id, owner, questionId);
       if (revision !== selection.current.version) return;
@@ -288,7 +287,7 @@ export default function MaterialWorkspace({ session, initialAttempts, owner, loc
     if (covered < player.duration - tolerance) return;
     const current = questions(live.current.lesson)[live.current.position];
     if (!sameAudio(current.material, material)) return;
-    // Advancing/submitting must not outrun the native end event and save an incomplete recording.
+    // Submission and lease release wait for this recording-specific completion.
     const completion = playback.current.then(async () => {
       // Coverage belongs to the completed recording even if the player unmounts.
       await recordPlayback(session.id, owner, current.question.id, true);

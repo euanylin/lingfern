@@ -79,6 +79,12 @@ for (const mobile of [false, true]) test.describe(`practice races mobile=${mobil
       return db.transaction('rw', sessions, () => sessions.get(id));
     }, id);
     expect(current.assistance.audioCompleted ?? false).toBe(false);
+    await expect.poll(() => page.evaluate(async ({ id, previous }) => {
+      const { sessions } = await import('/src/data/db.ts' as string);
+      const session = await sessions.get(id);
+      return { previous: !!session?.workspace?.assistance[previous]?.audioCompleted,
+        current: !!session?.assistance.audioCompleted };
+    }, { id, previous: lesson.materials[0].id })).toEqual({ previous: true, current: false });
     expect(await page.locator('audio').evaluate((audio: HTMLAudioElement) => !audio.paused && !audio.ended)).toBe(true);
     await expect(page.locator('.material-workspace [role=alert]')).toHaveCount(0);
   });
