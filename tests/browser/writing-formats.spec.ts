@@ -2106,7 +2106,8 @@ test('Word chart handles, data, undo and embedded workbook survive save and reop
 });
 
 test('exports a Word list starting at zero or a negative number', async ({ page }) => {
-  await page.goto(origin + '/writing');
+  // This regression invokes the source exporter in Chromium, so use the Vite fixture server.
+  await page.goto('/writing');
   for (const start of [0, -2]) {
     const bytes = await page.evaluate(async start => {
       const { exportOffice } = await import('/src/app/writing/officeExport.ts' as string);
