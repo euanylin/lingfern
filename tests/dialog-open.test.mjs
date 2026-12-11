@@ -35,6 +35,12 @@ test('raw dialog.showModal from e4d0c12 is rejected and the shared opener is not
       assert.ok(restricted(historical).includes(message), path);
     }
   }
+  const [computed] = await eslint.lintText(`export function open(dialog: HTMLDialogElement) { dialog['showModal'](); }
+`, { filePath: 'src/app/App.tsx' });
+  assert.deepEqual(restricted(computed), [message]);
+  const [other] = await eslint.lintText(`export function run(receiver: { show: () => void }) { const showModal = 'show'; receiver[showModal](); }
+`, { filePath: 'src/app/App.tsx' });
+  assert.deepEqual(restricted(other), []);
   const current = await eslint.lintFiles(['src/app/modal.ts', 'src/app/useTaskDialog.ts', 'src/app/App.tsx', 'src/app/MaterialWorkspace.tsx']);
   for (const result of current) assert.deepEqual(restricted(result), [], result.filePath);
 });
