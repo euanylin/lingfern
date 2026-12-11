@@ -251,13 +251,30 @@ test.describe('touch feedback', () => {
     await expect(chips).toHaveCount(5);
     for (const chip of await chips.all()) {
       await readyForTouch(chip);
-      const idle = await chip.evaluate(el => getComputedStyle(el).backgroundColor), box = (await chip.boundingBox())!;
+      // Trial clicks can leave a mouse hover in a touch-enabled context.
+      await page.mouse.move(0, 0);
+      const [idle, feedback] = await chip.evaluate(el => {
+        const css = getComputedStyle(el), sample = document.createElement('span');
+        sample.style.cssText = 'position: absolute; visibility: hidden';
+        document.body.appendChild(sample);
+        try {
+          return ['--button-surface', '--button-hover'].map(token => {
+            sample.style.backgroundColor = css.getPropertyValue(token);
+            return getComputedStyle(sample).backgroundColor;
+          });
+        } finally {
+          sample.remove();
+        }
+      });
+      expect(idle).not.toBe(feedback);
+      await expect(chip).toHaveCSS('background-color', idle);
+      const box = (await chip.boundingBox())!;
       await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: box.x + box.width / 2, y: box.y + box.height / 2 }] });
       await expect(chip).toHaveAttribute('data-touch-active', '');
-      await expect.poll(() => chip.evaluate(el => getComputedStyle(el).backgroundColor)).not.toBe(idle);
+      await expect(chip).toHaveCSS('background-color', feedback);
       await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
       await expect(chip).toHaveAttribute('aria-expanded', 'true'); await expect(chip).not.toHaveAttribute('data-touch-active');
-      await expect.poll(() => chip.evaluate(el => getComputedStyle(el).backgroundColor)).not.toBe(idle);
+      await expect(chip).toHaveCSS('background-color', feedback);
       await expect(chip).toHaveCSS('outline-style', 'none');
       await expect.poll(() => chip.locator('.setting-chevron').evaluate(el => getComputedStyle(el).translate)).toBe(locale === 'ar' ? '-2px' : '2px');
       const settings = page.locator('.practice-options-dialog'); await expect(settings).toBeVisible();
