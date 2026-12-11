@@ -110,7 +110,8 @@ test('a cached resource selection is suspended when catalogue revalidation fails
     const { offlineGroups, offlineCacheName, offlineMarker } = await import('/src/data/offline.ts' as string) as typeof import('../../src/data/offline');
     const group = offlineGroups.find(item => item.id === 'tree-parser')!;
     const cache = await caches.open(offlineCacheName(group));
-    for (const path of [offlineMarker(group), ...group.files.map(file => file.path)]) await cache.put(path, new Response('installation fixture'));
+    await cache.put(offlineMarker(group), new Response(group.version));
+    for (const file of group.files) await cache.put(file.path, new Response('installation fixture'));
     navigator.serviceWorker.getRegistration = async () => ({ active: {} }) as ServiceWorkerRegistration;
     window.dispatchEvent(new Event('lingfern-resources-installed'));
   });
@@ -184,7 +185,8 @@ test('long syntax-tree resource titles stay fully visible beside installation st
     for (const id of ['tree-parser', 'tree-stanza']) {
       const group = offlineGroups.find(item => item.id === id)!;
       const cache = await caches.open(offlineCacheName(group));
-      for (const path of [offlineMarker(group), ...group.files.map(file => file.path)]) await cache.put(path, new Response('layout fixture'));
+      await cache.put(offlineMarker(group), new Response(group.version));
+      for (const file of group.files) await cache.put(file.path, new Response('layout fixture'));
     }
     navigator.serviceWorker.getRegistration = async () => ({ active: {} }) as ServiceWorkerRegistration;
     window.dispatchEvent(new Event('lingfern-resources-installed'));
