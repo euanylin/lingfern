@@ -51,9 +51,8 @@ export async function captureUpdateWritingFixture(context, origin) {
 async function observeWrites(page) {
   await page.evaluate(() => {
     const originalPut = IDBObjectStore.prototype.put;
-    const originalTxn = IDBDatabase.prototype.transaction;
     const originalPost = ServiceWorker.prototype.postMessage;
-    const observed = { quota: false, attempts: 0, writesStarted: 0, post: 0 };
+    const observed = { quota: false, attempts: 0, post: 0 };
     window.recoveryObservation = observed;
     IDBObjectStore.prototype.put = function (...args) {
       if (this.name === 'writingDocuments' && observed.quota) {
@@ -61,10 +60,6 @@ async function observeWrites(page) {
         throw new DOMException('Synthetic storage quota', 'QuotaExceededError');
       }
       return originalPut.apply(this, args);
-    };
-    IDBDatabase.prototype.transaction = function (...args) {
-      if (args[1] === 'readwrite' && (Array.isArray(args[0]) ? args[0] : [args[0]]).includes('writingDocuments')) observed.writesStarted++;
-      return originalTxn.apply(this, args);
     };
     ServiceWorker.prototype.postMessage = function (...args) {
       if (args[0]?.type === 'SKIP_WAITING') observed.post++;
@@ -130,11 +125,12 @@ export async function writingRecovery({ page, context, origin, startUpdate }) {
 
     await confirm(page).locator('button.button').click();
     await expect(confirm(page)).toHaveCount(0);
-    await page.evaluate(() => { window.recoveryObservation.quota = false; window.recoveryObservation.writesStarted = 0; });
+    await page.evaluate(() => { window.recoveryObservation.quota = false; });
     await holdWritingTransaction(retained);
     try {
       await writingError(page).getByRole('button', { name: '重试' }).click();
-      await page.waitForFunction(() => window.recoveryObservation.writesStarted > 0);
+      // The retry may wait in an IndexedDB read before its read-write transaction starts.
+      await expect(page.locator('.writing-footer [role=status]')).toHaveText('正在保存…');
       await draftEditor(page).fill(trailing);
       await page.locator('.update-action').click();
       await updateNow(page).click();
