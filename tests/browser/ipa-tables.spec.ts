@@ -273,6 +273,19 @@ for (const locale of ['zh-Hans', 'zh-Hant', 'en', 'ar'] as const) for (const the
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.evaluate(() => document.documentElement.style.fontSize = '200%');
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  // A wider fallback font must not push the descriptions outside their grid cells.
+  const widths = await page.locator('.ipa-full-chart').evaluate(async (chart: HTMLElement) => {
+    chart.style.fontFamily = 'monospace';
+    try {
+      await document.fonts.ready;
+      return [...chart.querySelectorAll<HTMLElement>('.ipa-symbol-item > span:last-child')]
+        .filter(label => label.scrollWidth > label.clientWidth + 1)
+        .map(label => label.textContent);
+    } finally {
+      chart.style.removeProperty('font-family');
+    }
+  });
+  expect(widths).toEqual([]);
   await page.locator('.ipa-table-consonants').locator('..').focus();
   await expect(page.locator('.ipa-table-consonants').locator('..')).toBeFocused();
   // Observe pressed state during short clips, then verify native completion.
