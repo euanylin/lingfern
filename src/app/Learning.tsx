@@ -25,13 +25,13 @@ export type LearningHandle = { release: () => Promise<void>; confirmLeave: () =>
 export default function Learning({ ref, onEntryRead, owner, id, profileId, locale, online, onlineDictionary, combinedSessions }: { ref?: Ref<LearningHandle>; onEntryRead?: () => void; owner: string; id: string; profileId: string; locale: Locale; online: boolean; onlineDictionary: OnlineDictionaryId; combinedSessions: Session[] }) {
   const t = copy[locale], [session, setSession] = useState<Session>(), [error, setError] = useState(''), [busy, setBusy] = useState(false);
   const mounted = useRef(true), loading = useRef(false), lockRelease = useRef<(() => void) | undefined>(undefined), claimPending = useRef<Promise<Session> | undefined>(undefined);
-  const pending = useRef(Promise.resolve()), confirmLeave = useRef(() => true);
+  const pending = useRef(Promise.resolve()), audioCompletion = useRef(Promise.resolve()), confirmLeave = useRef(() => true);
   const releasing = useRef<Promise<void> | undefined>(undefined);
   const initialAttempts = useRef<Attempt[] | undefined>(undefined);
   function release() {
     mounted.current = false;
     // Drain writes and claims before releasing the lease once.
-    return releasing.current ??= Promise.allSettled([claimPending.current, pending.current]).then(async () => {
+    return releasing.current ??= Promise.allSettled([claimPending.current, pending.current, audioCompletion.current]).then(async () => {
       try { await releaseSession(id, owner); }
       catch { /* The lease expires if storage is unavailable. */ }
       finally { lockRelease.current?.(); lockRelease.current = undefined; }
@@ -110,5 +110,5 @@ export default function Learning({ ref, onEntryRead, owner, id, profileId, local
     <button className="primary" disabled={busy} onClick={async () => { setBusy(true); try { setSession(await beginCheck(id, owner)); } catch (cause) { setError(cause instanceof Error ? cause.message : 'READ'); } finally { setBusy(false); } }}>{t.checkBegin}</button>
   </section>;
   // Preserve unsaved input after transient storage failures.
-  return <>{error === 'BUSY' ? retryAndLeave : error && <div className="error" role="alert">{message} <button className="button" onClick={() => void load()}>{t.retry}</button></div>}<MaterialWorkspace session={session} initialAttempts={initialAttempts.current} owner={owner} locale={locale} profileId={profileId} online={online} onlineDictionary={onlineDictionary} onSession={setSession} combinedSessions={combinedSessions} pending={pending} confirmLeave={confirmLeave}/></>;
+  return <>{error === 'BUSY' ? retryAndLeave : error && <div className="error" role="alert">{message} <button className="button" onClick={() => void load()}>{t.retry}</button></div>}<MaterialWorkspace session={session} initialAttempts={initialAttempts.current} owner={owner} locale={locale} profileId={profileId} online={online} onlineDictionary={onlineDictionary} onSession={setSession} combinedSessions={combinedSessions} pending={pending} audioCompletion={audioCompletion} confirmLeave={confirmLeave}/></>;
 }
