@@ -3,24 +3,34 @@ import { readFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
 import { pressableControlSelector, pressableLabelSelector, pressableSelectorViolation } from '../src/app/pressableControl';
 
-function historicalSelector(rev: string) {
-  const source = execFileSync('git', ['show', `${rev}:src/app/touchFeedback.ts`], { encoding: 'utf8' });
-  const selector = source.match(/closest<HTMLElement>\('([^']+)'\)/)?.[1];
-  expect(selector, rev).toBeTruthy();
-  return selector!;
+const historicalSelectors = {
+  '62f0100': 'button,a[href],summary,select,[role=option],label.option,label.package-row,label.offline-group-check,label.backup-file-label,label.writing-attach,label.writing-file,label.writing-context-option,input[type=range]',
+  c6b9e99: 'button,a[href],summary,select,[role=option],label.option,label.package-row,label.offline-group-check,label.backup-file-label,label.writing-attach,label.writing-file,label.writing-model-option,input[type=range]',
+};
+
+function committedSelector(rev: string) {
+  try {
+    return execFileSync('git', ['show', `${rev}:src/app/touchFeedback.ts`], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] })
+      .match(/closest<HTMLElement>\('([^']+)'\)/)?.[1];
+  } catch (error) {
+    const missing = typeof error === 'object' && error !== null && 'status' in error && error.status === 128;
+    if (missing) return undefined;
+    throw error;
+  }
 }
 
 it('rejects the class lists patched in 62f0100 and c6b9e99', () => {
-  for (const rev of ['62f0100', 'c6b9e99']) {
-    const selector = historicalSelector(rev);
+  for (const [rev, selector] of Object.entries(historicalSelectors)) {
     expect(selector).toContain('label.');
     expect(pressableSelectorViolation(selector)).toBe(
       `Match pressable labels with ${pressableLabelSelector}. A class list misses the next label and breaks when that class is renamed.`,
     );
+    const committed = committedSelector(rev);
+    if (committed !== undefined) expect(committed).toBe(selector);
   }
-  expect(historicalSelector('62f0100')).not.toContain('label.writing-model-option');
-  expect(historicalSelector('c6b9e99')).toContain('label.writing-model-option');
-  expect(historicalSelector('c6b9e99')).not.toContain('label.writing-context-option');
+  expect(historicalSelectors['62f0100']).not.toContain('label.writing-model-option');
+  expect(historicalSelectors.c6b9e99).toContain('label.writing-model-option');
+  expect(historicalSelectors.c6b9e99).not.toContain('label.writing-context-option');
 });
 
 it('matches pressable controls by element and contained input, including the text-selection rule', () => {
