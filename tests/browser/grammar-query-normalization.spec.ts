@@ -14,6 +14,9 @@ test('finds the same grammar entry with straight and typographic apostrophes', a
   await expect(article).toBeVisible();
   await expect(query).toBeFocused();
   await expect(query).toHaveValue("d'un nom dénombrable");
+  await query.fill("d'un nom\ndénombrable");
+  await expect(query).toHaveValue("d'un nom dénombrable");
+  await expect(article).toBeVisible();
   await query.press('Tab');
   await expect(page.locator('.online-lookup-links a')).toBeFocused();
 });
