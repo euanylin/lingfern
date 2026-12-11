@@ -28,8 +28,30 @@ function odtHtml(files: Record<string, Uint8Array>) {
   const styles = new Map([...parsed.getElementsByTagNameNS(styleNs, 'style')].map(style => [
     style.getAttributeNS(styleNs, 'name'), style.getElementsByTagNameNS(styleNs, 'text-properties')[0],
   ]));
-  const ordered = new Set([...parsed.getElementsByTagNameNS(textNs, 'list-style')].filter(style =>
-    style.getElementsByTagNameNS(textNs, 'list-level-style-number').length).map(style => style.getAttributeNS(styleNs, 'name')));
+  const listStyles = new Map([...parsed.getElementsByTagNameNS(textNs, 'list-style')].map(style =>
+    [style.getAttributeNS(styleNs, 'name'), [...style.children].filter(rule => rule.namespaceURI === textNs)]));
+
+  function listRule(list: Element) {
+    const names: string[] = [];
+    let depth = 0;
+    for (let node: Element | null = list; node; node = node.parentElement) {
+      if (node.namespaceURI === textNs && node.localName === 'list') {
+        depth++;
+        const name = node.getAttributeNS(textNs, 'style-name');
+        if (name && !names.includes(name)) names.push(name);
+      }
+      if (node.namespaceURI === tableNs && ['table-cell', 'covered-table-cell'].includes(node.localName)
+        || node.namespaceURI === drawNs && node.localName === 'text-box') break;
+    }
+    const level = (rule: Element) => Number(rule.getAttributeNS(textNs, 'level'));
+    for (const name of names) {
+      const exact = listStyles.get(name)?.find(rule => level(rule) === depth);
+      if (exact) return exact;
+    }
+    // Lingfern's own exports use a single named rule at every nesting level.
+    return listStyles.get(names[0])?.filter(rule => level(rule) > 0 && level(rule) < depth)
+      .sort((a, b) => level(b) - level(a))[0];
+  }
 
   function convert(node: Node): string {
     if (node.nodeType === Node.TEXT_NODE) return htmlText(node.textContent ?? '');
@@ -50,9 +72,10 @@ function odtHtml(files: Record<string, Uint8Array>) {
       if (localName === 'h') return wrap('h' + Math.min(6, Math.max(1, Number(node.getAttributeNS(textNs, 'outline-level')) || 1)));
       if (localName === 'p') return wrap('p');
       if (localName === 'list') {
-        if (!ordered.has(node.getAttributeNS(textNs, 'style-name'))) return wrap('ul');
+        const rule = listRule(node);
+        if (rule?.localName !== 'list-level-style-number') return wrap('ul');
         const first = [...node.children].find(item => item.namespaceURI === textNs && item.localName === 'list-item');
-        const start = first?.getAttributeNS(textNs, 'start-value')?.trim() ?? '';
+        const start = (first?.getAttributeNS(textNs, 'start-value') ?? rule.getAttributeNS(textNs, 'start-value') ?? '').trim();
         const number = Number(start);
         return /^\d+$/.test(start) && Number.isSafeInteger(number) && number !== 1
           ? '<ol start="' + number + '">' + child + '</ol>' : wrap('ol');
