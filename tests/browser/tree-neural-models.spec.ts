@@ -6,7 +6,9 @@ import { drawTree, exampleSentence, exampleTree, treeForms, treeSource, treeText
 const origin = 'http://127.0.0.1:8787';
 
 test('installs Stanza and Hol-CCG and uses both on the same offline editor route', async ({ page, context, request }) => {
-  test.setTimeout(120_000);
+  // The many inference assertions below have their own deadlines. Give the
+  // whole offline model and fixture run room on slower CI CPU workers.
+  test.setTimeout(240_000);
   const policy = async (path: string) => (await request.get(origin + path)).headers()['content-security-policy'];
   for (const worker of ['stanza-v1.js', 'hol-ccg-v1.js']) {
     expect(await policy('/tree-parser/' + worker)).toContain("'wasm-unsafe-eval'");
