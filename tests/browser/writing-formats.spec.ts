@@ -1965,10 +1965,19 @@ test('a pending Word edit stays downloadable when another tab trashes its docume
   const rail = other.locator('#writing-documents');
   await rail.locator('.writing-documents-more').click();
   const word = page.locator('.writing-paged');
+  // Keep the local edit genuinely unsaved regardless of how quickly either tab runs.
+  // The other tab still uses its real, unmodified IndexedDB connection.
+  await page.evaluate(() => {
+    const put = IDBObjectStore.prototype.put;
+    IDBObjectStore.prototype.put = function (value, ...args) {
+      if (this.name === 'writingDocuments') throw new DOMException('Synthetic Word autosave failure', 'QuotaExceededError');
+      return put.call(this, value, ...args);
+    };
+  });
   await word.locator('.docx-page').getByText('Original', { exact: true }).click();
   await page.keyboard.press('End');
   await page.keyboard.insertText(' pending');
-  await expect(page.locator('.writing-footer [data-saved]')).toHaveCount(0);
+  await expect(word.getByRole('alert')).toBeVisible();
   await rail.getByRole('menuitem', { name: '移到回收站' }).click();
   await expect(rail.locator('.writing-documents-trash-link')).toHaveAttribute('aria-label', '回收站: 1');
   await expect(word.getByRole('alert')).toBeVisible();
