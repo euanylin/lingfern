@@ -196,7 +196,11 @@ export async function archivedActiveRecovery({ page, context, origin, startUpdat
     await loaded;
     await expect(page.getByRole('heading', { name: '设置', exact: true })).toBeVisible();
     assert.equal(await archive.evaluate(() => performance.timeOrigin), archivedDoc);
-    await archive.reload();
+    // The archived page has no active task, but it must still opt in to reload.
+    await archive.locator('.update-notice .update-action').click();
+    const archiveLoaded = archive.waitForEvent('load');
+    await updateNow(archive).click();
+    await archiveLoaded;
     await expect(archive.getByText(archiveText, { exact: true })).toBeVisible();
     await expect(archive.locator('.material-workspace')).toHaveCount(0);
     assert.deepEqual(await readRows(page, ['sessions', 'attempts', 'exposures']), before);
