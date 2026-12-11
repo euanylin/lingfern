@@ -5,14 +5,19 @@ import { createServer } from 'node:http';
 import { readFile, readdir } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { chromium, expect } from '@playwright/test';
-import { archivedActiveRecovery, captureUpdateWritingFixture, writingRecovery } from './sw-update-recovery.mjs';
+import { archivedActiveRecovery, captureUpdateWritingFixture, nativeWritingRecovery, writingRevisionRecovery, learningUpgradeRecovery, schemaConnectionRecovery, writingRecovery } from './sw-update-recovery.mjs';
 
 const root = resolve(process.env.LINGFERN_SW_TEST_DIST ?? 'dist');
 const previousBuild = process.argv.find(argument => argument.startsWith('--previous-dist='))?.slice('--previous-dist='.length);
 const previousRoot = previousBuild ? resolve(previousBuild) : root;
 const writingMode = process.argv.includes('--writing-recovery');
+const nativeMode = process.argv.includes('--native-writing-recovery');
+const schemaMode = process.argv.includes('--schema-connections');
+const conflictMode = process.argv.includes('--writing-revision-conflict');
+const learningMode = process.argv.find(argument => argument.startsWith('--learning-recovery='))?.split('=')[1];
+if (learningMode) assert(previousBuild && ['listening', 'combined'].includes(learningMode), 'Learning upgrade requires a distinct preceding build');
 const archivedMode = process.argv.includes('--archived-active');
-assert(!(writingMode && archivedMode), 'Choose one update-recovery scenario');
+assert([writingMode, archivedMode, nativeMode, conflictMode, !!learningMode, schemaMode].filter(Boolean).length <= 1, 'Choose one update-recovery scenario');
 if (writingMode || archivedMode) assert(!previousBuild, 'Exercise the candidate client using two real workers from the same application build');
 const entry = await readFile(join(root, 'sw.js'), 'utf8');
 const imports = [...entry.matchAll(/["'](\/assets\/sw-(?:precache|runtime)-[0-9a-f]{64}\.js)["']/g)].map(match => match[1]);
@@ -43,7 +48,7 @@ let checkDelay = 0;
 let installFence;
 const installOffline = process.argv.includes('--install-offline');
 if (installOffline) assert(previousBuild, 'Install interruption requires an independently built predecessor');
-const mime = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.webmanifest': 'application/manifest+json', '.json': 'application/json' };
+const mime = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.webmanifest': 'application/manifest+json', '.json': 'application/json', '.mp3': 'audio/mpeg', '.wav': 'audio/wav', '.ogg': 'audio/ogg' };
 const server = createServer(async (request, response) => {
   const pathname = new URL(request.url ?? '/', 'http://localhost').pathname;
   requests.push(pathname);
@@ -89,7 +94,7 @@ if (!address || typeof address === 'string') throw new Error('No local server');
 const origin = `http://127.0.0.1:${address.port}`;
 const browser = await chromium.launch({ channel: 'chrome', headless: true });
 try {
-  if (!previousBuild && !writingMode && !archivedMode) {
+  if (!previousBuild && !writingMode && !archivedMode && !nativeMode && !conflictMode && !learningMode && !schemaMode) {
     const fresh = await browser.newContext({ locale: 'zh-CN', viewport: { width: 393, height: 851 }, isMobile: true, hasTouch: true });
     try {
       invalidUpdate = 'unavailable';
@@ -169,7 +174,15 @@ try {
     await page.evaluate(async () => { await (await navigator.serviceWorker.getRegistration('/')).update(); });
   }
 
-  if (writingMode) {
+  if (schemaMode) {
+    await schemaConnectionRecovery({ page, browser, origin });
+  } else if (learningMode) {
+    await learningUpgradeRecovery({ page, context, origin, startUpdate, clearHttpAndStopWorkers, currentScripts, previousScripts, learningMode });
+  } else if (nativeMode) {
+    await nativeWritingRecovery({ page, context, origin, startUpdate });
+  } else if (conflictMode) {
+    await writingRevisionRecovery({ page, context, origin, startUpdate });
+  } else if (writingMode) {
     await writingRecovery({ page, context, origin, startUpdate });
   } else if (archivedMode) {
     await archivedActiveRecovery({ page, context, origin, startUpdate });

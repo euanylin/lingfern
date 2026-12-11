@@ -1,5 +1,8 @@
 import assert from 'node:assert/strict';
 import { expect } from '@playwright/test';
+import { readFile } from 'node:fs/promises';
+import { Document, Packer, Paragraph } from 'docx';
+import { strFromU8, unzipSync } from 'fflate';
 
 const draftEditor = page => page.locator('.writing-editor .tiptap');
 const confirm = page => page.locator('.update-confirm-dialog');
@@ -202,4 +205,284 @@ export async function archivedActiveRecovery({ page, context, origin, startUpdat
     assert.deepEqual(await readRows(page, ['sessions', 'attempts', 'exposures']), before);
   } finally { await archive.close(); }
   console.log('PASS: a readonly archived-active link neither writes nor blocks actual update activation.');
+}
+
+const wordFixture = async text => Packer.toBuffer(new Document({ sections: [{ children: [new Paragraph(text)] }] }));
+const wordText = bytes => [...strFromU8(unzipSync(bytes)['word/document.xml']).matchAll(/<w:t(?:\s[^>]*)?>([^<]*)<\/w:t>/g)].map(match => match[1]).join('');
+const wordEditor = page => page.locator('.docx-pages');
+
+async function openNativeWord(page, origin, title, text) {
+  await page.goto(origin + '/writing');
+  await page.locator('#root .writing-file-trigger').click();
+  await page.getByRole('region', { name: '文件', exact: true }).getByLabel('打开', { exact: true })
+    .setInputFiles({ name: title + '.docx', mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', buffer: await wordFixture(text) });
+  await expect(wordEditor(page)).toContainText(text, { timeout: 20000 });
+  return (await readRows(page, ['writingDocuments'])).writingDocuments.find(row => row.title === title);
+}
+
+async function appendWord(page, original, text) {
+  await page.locator('.docx-page').getByText(original, { exact: true }).click();
+  await page.keyboard.press('End');
+  await page.keyboard.insertText(text);
+  await expect(wordEditor(page)).toContainText(text);
+}
+
+export async function nativeWritingRecovery({ page, context, origin, startUpdate }) {
+  const prefix = 'Word update source.';
+  const suffix = ' Native edit before activation.';
+  const original = await openNativeWord(page, origin, 'Native update', prefix);
+  assert(original?.docx, 'the imported DOCX was stored in its native format');
+  await observeWrites(page);
+  const lock = await context.newPage();
+  try {
+    await lock.goto(origin + '/settings');
+    await startUpdate();
+    await expect(page.locator('.update-action')).toBeVisible();
+    await holdWritingTransaction(lock);
+    try {
+      await appendWord(page, prefix, suffix);
+      await page.locator('.update-action').click();
+      await updateNow(page).click();
+      await expect(updateNow(page)).toHaveAttribute('aria-busy', 'true');
+      assert.deepEqual(await page.evaluate(async () => ({ posts: window.recoveryObservation.post, waiting: (await navigator.serviceWorker.getRegistration('/'))?.waiting?.state })), { posts: 0, waiting: 'installed' });
+      const reloaded = page.waitForEvent('load');
+      await lock.evaluate(() => window.releaseRecoveryWrite());
+      await reloaded;
+      await expect(wordEditor(page)).toContainText(prefix + suffix, { timeout: 20000 });
+      const row = (await readRows(page, ['writingDocuments'])).writingDocuments.find(row => row.id === original.id);
+      assert.notEqual(row.revision, original.revision);
+      assert(wordText(Buffer.from(row.docx, 'base64')).includes(prefix + suffix), 'latest edit exists in the real DOCX bytes');
+      assert.equal((await page.evaluate(async () => (await navigator.serviceWorker.getRegistration('/'))?.waiting)) ?? null, null);
+    } finally { if (!lock.isClosed()) await lock.evaluate(() => window.releaseRecoveryWrite?.()); }
+  } finally { await lock.close(); }
+  console.log('PASS: the native editor retained its real DOCX while the update waited for the local write.');
+}
+
+export async function writingRevisionRecovery({ page, context, origin, startUpdate }) {
+  const before = 'Native version before conflict.';
+  const concurrent = 'A newer saved revision.';
+  const draft = ' Unsaved native conflict edit.';
+  const original = await openNativeWord(page, origin, 'Native conflict', before);
+  assert(original?.docx);
+  await observeWrites(page);
+  const other = await context.newPage();
+  try {
+    await other.goto(origin + '/settings');
+    await startUpdate();
+    await expect(page.locator('.update-action')).toBeVisible();
+    const replacement = { ...original, revision: crypto.randomUUID(), markdown: concurrent, docx: (await wordFixture(concurrent)).toString('base64') };
+    await other.evaluate(row => new Promise((resolve, reject) => {
+      const open = indexedDB.open('lingfern');
+      open.onerror = () => reject(open.error);
+      open.onsuccess = () => {
+        const db = open.result, tx = db.transaction('writingDocuments', 'readwrite');
+        tx.objectStore('writingDocuments').put(row);
+        tx.oncomplete = () => { db.close(); resolve(); };
+        tx.onabort = () => { db.close(); reject(tx.error); };
+      };
+    }), replacement);
+    await appendWord(page, before, draft);
+    const documentId = await page.evaluate(() => performance.timeOrigin);
+    await page.locator('.update-action').click();
+    await updateNow(page).click();
+    await expect(confirm(page).getByRole('alert')).toBeVisible();
+    assert.deepEqual(await page.evaluate(async () => ({ id: performance.timeOrigin, posts: window.recoveryObservation.post, waiting: (await navigator.serviceWorker.getRegistration('/'))?.waiting?.state })), { id: documentId, posts: 0, waiting: 'installed' });
+    await expect(wordEditor(page)).toContainText(before + draft);
+    assert.deepEqual((await readRows(other, ['writingDocuments'])).writingDocuments.find(row => row.id === original.id), replacement);
+    await confirm(page).locator('button.button').click();
+    await expect(confirm(page)).toHaveCount(0);
+    const recover = page.getByRole('button', { name: '另存为', exact: true });
+    await expect(recover).toBeVisible();
+    const downloaded = page.waitForEvent('download');
+    await recover.click();
+    const file = await downloaded;
+    assert(file.suggestedFilename().endsWith('.docx'));
+    assert(wordText(await readFile(await file.path())).includes(before + draft), 'the unsaved edit survives in the recovery download');
+    assert.deepEqual((await readRows(other, ['writingDocuments'])).writingDocuments.find(row => row.id === original.id), replacement);
+  } finally { await other.close(); }
+  console.log('PASS: a native DOCX revision conflict blocked activation and preserved both the newer disk revision and the downloadable local draft.');
+}
+
+async function answerItem(page, question, slot) {
+  const button = page.locator('.workspace-card button').nth(slot);
+  await button.click();
+  const selected = page.locator('.workspace-question[data-selected=true]');
+  let answer;
+  if ('criteria' in question) {
+    await selected.getByRole('button', { name: '跳过此题', exact: true }).click();
+    await expect(button).toHaveAttribute('data-skipped', 'true');
+    return;
+  }
+  if ('options' in question || 'spans' in question) {
+    answer = 'options' in question ? question.answer : question.accepted[0];
+    await selected.getByRole('radio').nth(answer).check();
+  } else if ('gaps' in question || 'rows' in question) {
+    answer = (question.gaps ?? question.rows).map(item => item.answer);
+    const cells = selected.locator('gaps' in question ? '.inline-gap textarea' : '.answer-table textarea');
+    for (const [index, value] of answer.entries()) await cells.nth(index).fill(value);
+  } else if ('pairs' in question) {
+    answer = question.pairs.map(pair => pair.answer);
+    for (const [index, pair] of question.pairs.entries()) {
+      const name = (slot + index + 1) + '. ' + pair.label;
+      await selected.locator('.matching-answers .setting-trigger').nth(index).click();
+      await selected.getByRole('listbox', { name, exact: true }).getByRole('option', { name: pair.answer, exact: true }).click();
+    }
+  } else if ('steps' in question) {
+    answer = question.acceptedOrders[0];
+    const chosen = selected.locator('.sequence-order li');
+    while (await chosen.count()) await chosen.first().getByRole('button', { name: /移除/ }).click();
+    for (const step of answer) await selected.getByRole('button', { name: step + ' ＋', exact: true }).click();
+  } else {
+    assert.equal(question.kind, 'completion');
+    answer = question.answer;
+    await selected.locator('.completion-answer textarea').fill(answer);
+  }
+  await expect(button).toHaveAttribute('data-answered', 'true');
+  return answer;
+}
+const sessionData = async (page, id) => (await readRows(page, ['sessions'])).sessions.find(row => row.id === id);
+
+export async function learningUpgradeRecovery({ page, context, origin, startUpdate, clearHttpAndStopWorkers, currentScripts, previousScripts, learningMode }) {
+  await page.goto(origin + '/today');
+  const combined = learningMode === 'combined';
+  const selector = combined ? '.combined-training .practice-card-action' : '.corpus-practice[data-skill=listening] .practice-card-action';
+  await page.locator(selector).first().click();
+  await page.getByRole('dialog').locator('button[data-mode=practice]').click();
+  await expect(page.locator('.material-workspace')).toBeVisible();
+  assert.deepEqual(await page.locator('script[type=module]').evaluateAll(scripts => scripts.map(script => script.getAttribute('src'))), previousScripts);
+  const url = new URL(page.url());
+  const id = url.pathname.split('/').at(-1);
+  const before = await sessionData(page, id);
+  assert.equal(before.lesson.skill, combined ? 'reading' : 'listening');
+  const firstMaterial = before.lesson.materials[0];
+  const first = firstMaterial.questions[0];
+  if (!combined) {
+    await page.locator('.workspace-player-bar .audio-play').click();
+    await page.waitForFunction(() => {
+      const player = document.querySelector('.material-workspace audio');
+      if (!player || player.paused) return false;
+      player.playbackRate = 8;
+      return true;
+    });
+    await expect.poll(async () => (await sessionData(page, id)).assistance.audioCompleted, { timeout: 50000 }).toBe(true);
+  }
+  const expected = await answerItem(page, first, 0);
+  assert.notEqual(expected, undefined, 'the first predecessor question must have a recorded answer');
+  await expect.poll(async () => (await sessionData(page, id)).workspace?.drafts[first.id]).toEqual(expected);
+  const peer = combined ? (await readRows(page, ['sessions'])).sessions.find(row => row.practiceGroupId === before.practiceGroupId && row.id !== id) : null;
+  if (combined) { assert(before.practiceGroupId); assert.equal(peer?.lesson.skill, 'listening'); }
+  const keep = await sessionData(page, id);
+  await startUpdate();
+  await expect.poll(() => page.evaluate(async () => (await navigator.serviceWorker.getRegistration('/'))?.waiting?.state), { timeout: 30000 }).toBe('installed');
+  assert.equal(await page.getByRole('button', { name: '立即更新', exact: true }).count(), 0);
+  await page.getByRole('link', { name: '离开任务' }).click();
+  await page.waitForURL(/\/today$/);
+  await expect(page.locator('.update-action')).toBeVisible();
+  await page.locator('.update-action').click();
+  const loaded = page.waitForEvent('load');
+  await updateNow(page).click();
+  await loaded;
+  await expect(page.getByRole('heading', { name: '今日' })).toBeVisible();
+  assert.deepEqual(await page.locator('script[type=module]').evaluateAll(scripts => scripts.map(script => script.getAttribute('src'))), currentScripts);
+  await context.setOffline(true);
+  await clearHttpAndStopWorkers(page);
+  await page.goto(url.href);
+  await expect(page.locator('.material-workspace')).toBeVisible();
+  await expect(page.locator('.workspace-card button').first()).toHaveAttribute('data-answered', 'true');
+  const resumed = await sessionData(page, id);
+  assert.equal(resumed.contentHash, keep.contentHash);
+  assert.deepEqual(resumed.lesson, keep.lesson);
+  assert.deepEqual(resumed.workspace.drafts[first.id], expected);
+  if (combined) {
+    assert.equal(resumed.practiceGroupId, before.practiceGroupId);
+    assert.deepEqual((await sessionData(page, peer.id)).lesson, peer.lesson);
+    let slot = 0;
+    for (const material of before.lesson.materials) for (const question of material.questions) {
+      if (slot > 0) await answerItem(page, question, slot);
+      slot += question.gaps?.length ?? question.rows?.length ?? question.pairs?.length ?? question.parts?.length ?? 1;
+    }
+    await page.getByRole('button', { name: '提交练习', exact: true }).click();
+    await expect(page.locator('#workspace-result')).toBeVisible();
+    await page.locator(`.feedback a[href="/learn/${peer.id}"]`).click();
+    await expect(page.locator('.material-workspace[data-listening=true]')).toBeVisible();
+    assert.equal((await sessionData(page, peer.id)).practiceGroupId, before.practiceGroupId);
+  } else {
+    await expect(page.locator('.workspace-player-bar')).toBeVisible();
+    assert.deepEqual(resumed.assistance, keep.assistance);
+    assert.equal(resumed.assistance.audioCompleted, true);
+  }
+  await context.setOffline(false);
+  console.log('PASS: the predecessor ' + learningMode + ' draft resumed offline after real activation' + (combined ? ', submitted, and opened its original listening peer.' : ' with its audio player, playback evidence, and original question snapshot.'));
+}
+
+export async function schemaConnectionRecovery({ page, browser, origin }) {
+  const schema = await page.evaluate(() => new Promise((resolve, reject) => {
+    const open = indexedDB.open('lingfern');
+    open.onerror = () => reject(open.error);
+    open.onsuccess = () => {
+      const db = open.result, stores = Array.from(db.objectStoreNames).filter(name => name !== 'apiSettings');
+      const tx = db.transaction(stores);
+      const index = item => ({ name: item.name, keyPath: item.keyPath, unique: item.unique, multiEntry: item.multiEntry });
+      const definitions = stores.map(name => {
+        const store = tx.objectStore(name);
+        return { name, keyPath: store.keyPath, autoIncrement: store.autoIncrement,
+          indexes: Array.from(store.indexNames, name => index(store.index(name))) };
+      });
+      tx.oncomplete = () => { db.close(); resolve(definitions); };
+      tx.onabort = () => { db.close(); reject(tx.error); };
+    };
+  }));
+  const upgraded = await browser.newContext({ locale: 'zh-CN' });
+  try {
+    const old = await upgraded.newPage();
+    await old.goto(origin + '/qa-synthetic-idb-v12');
+    const doc = { id: crypto.randomUUID(), revision: crypto.randomUUID(), profileId: 'local-guest', title: 'Retained revision', folder: '', markdown: 'Before migration.', updatedAt: new Date().toISOString(), deleted: false };
+    const model = { provider: 'openai', model: 'synthetic-migration-model' };
+    await old.evaluate(({ schema, doc, model }) => new Promise((resolve, reject) => {
+      const opening = indexedDB.open('lingfern', 120);
+      opening.onupgradeneeded = () => {
+        for (const { name, keyPath, autoIncrement, indexes } of schema) {
+          const store = opening.result.createObjectStore(name, { keyPath, autoIncrement });
+          for (const { name, keyPath, unique, multiEntry } of indexes) store.createIndex(name, keyPath, { unique, multiEntry });
+        }
+      };
+      opening.onerror = () => reject(opening.error);
+      opening.onsuccess = () => {
+        const old = opening.result, tx = old.transaction(['writingDocuments', 'writingState'], 'readwrite');
+        const docs = tx.objectStore('writingDocuments'), views = tx.objectStore('writingState');
+        docs.put(doc);
+        views.put({ profileId: doc.profileId, selected: doc.id, models: [model] });
+        window.migrationEvidence = { changed: null, release: false, committed: false };
+        const evidence = window.migrationEvidence;
+        old.onversionchange = event => { evidence.changed = [event.oldVersion, event.newVersion]; old.close(); };
+        tx.oncomplete = () => { evidence.committed = true; old.close(); };
+        tx.onabort = () => { old.close(); reject(tx.error); };
+        function keep() {
+          docs.get([doc.profileId, doc.id]).onsuccess = () => {
+            if (evidence.release) docs.put({ ...doc, markdown: 'Final write from version 12.' });
+            else keep();
+            resolve();
+          };
+        }
+        keep();
+      };
+    }), { schema, doc, model });
+    const current = await upgraded.newPage();
+    await current.goto(origin + '/writing', { waitUntil: 'domcontentloaded' });
+    await old.waitForFunction(() => window.migrationEvidence.changed !== null);
+    assert.deepEqual(await old.evaluate(() => window.migrationEvidence.changed), [120, 130]);
+    assert.equal(await old.evaluate(() => window.migrationEvidence.committed), false);
+    const editor = draftEditor(current);
+    await expect(editor).toHaveCount(0);
+    await old.evaluate(() => { window.migrationEvidence.release = true; });
+    await old.waitForFunction(() => window.migrationEvidence.committed);
+    await expect(editor).toHaveText('Final write from version 12.');
+    const data = await readRows(current, ['writingDocuments', 'writingState', 'apiSettings']);
+    assert.equal(data.writingDocuments.find(row => row.id === doc.id).revision, doc.revision);
+    assert.equal(data.writingState.find(row => row.profileId === doc.profileId).models, undefined);
+    assert.deepEqual(data.apiSettings.find(row => row.profileId === doc.profileId).models, [model]);
+    await editor.fill('Later edit after migration.');
+    await expect.poll(async () => (await readRows(current, ['writingDocuments'])).writingDocuments.find(row => row.id === doc.id).markdown.trim()).toEqual('Later edit after migration.');
+  } finally { await upgraded.close(); }
+  console.log('PASS: Chromium IndexedDB delayed v12→v13 until the old write committed, migrated the model, and accepted a subsequent Writing edit.');
 }
