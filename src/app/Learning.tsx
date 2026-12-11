@@ -1,6 +1,6 @@
 import { useEffect, useImperativeHandle, useRef, useState, type Ref } from 'react';
 import { liveQuery } from 'dexie';
-import { attempts, beginCheck, claimSession, markExposure, releaseSession, sessionLockName, sessions, type Attempt, type Session } from '../data/db';
+import { attempts, beginCheck, claimSession, markExposure, releaseSession as releaseOwnedSession, sessionLockName, sessions, type Attempt, type Session } from '../data/db';
 import { contentLanguage, contentText } from '../locales';
 import { practiceLocale, type Locale } from '../shared/content';
 import { deletionCopy } from './DeleteRecord';
@@ -23,8 +23,8 @@ function acquireSessionLock(id: string): Promise<(() => void) | undefined> {
 
 export type LearningHandle = { release: () => Promise<void>; confirmLeave: () => boolean };
 
-export default function Learning({ ref, onEntryRead, owner, id, profileId, locale, online, onlineDictionary, combinedSessions }: { ref?: Ref<LearningHandle>; onEntryRead?: () => void; owner: string; id: string; profileId: string; locale: Locale; online: boolean; onlineDictionary: OnlineDictionaryId; combinedSessions: Session[] }) {
-  const t = copy[locale], [session, setSession] = useState<Session>(), [error, setError] = useState(''), [busy, setBusy] = useState(false);
+export default function Learning({ ref, onEntryRead, onArchive, owner, id, profileId, locale, online, onlineDictionary, combinedSessions }: { ref?: Ref<LearningHandle>; onEntryRead?: () => void; onArchive?: () => void; owner: string; id: string; profileId: string; locale: Locale; online: boolean; onlineDictionary: OnlineDictionaryId; combinedSessions: Session[] }) {
+  const t = copy[locale], [session, storeSession] = useState<Session>(), [error, setError] = useState(''), [busy, setBusy] = useState(false);
   const mounted = useRef(true), loading = useRef(false), lockRelease = useRef<(() => void) | undefined>(undefined), claimPending = useRef<Promise<Session> | undefined>(undefined);
   const pending = useRef(Promise.resolve()), confirmLeave = useRef(() => true);
   const releasing = useRef<Promise<void> | undefined>(undefined);
@@ -38,19 +38,23 @@ export default function Learning({ ref, onEntryRead, owner, id, profileId, local
     archived.current = true;
     unlock();
     confirmLeave.current = () => true;
-    setSession(current);
+    storeSession(current);
+    onArchive?.();
     onEntryRead?.();
   }
-  function showLive(current: Session) {
+  function setSession(current: Session) {
     if (!mounted.current) return;
     if (current.recordsDeleted) showArchive(current);
-    else if (!archived.current) setSession(current);
+    else if (!archived.current) storeSession(current);
+  }
+  async function releaseSession(sessionId: string, leaseOwner: string) {
+    if (!archived.current) await releaseOwnedSession(sessionId, leaseOwner);
   }
   function release() {
     mounted.current = false;
     // Drain writes and claims before releasing the lease once.
     return releasing.current ??= Promise.allSettled([claimPending.current, pending.current]).then(async () => {
-      try { if (!archived.current) await releaseSession(id, owner); }
+      try { await releaseSession(id, owner); }
       catch { /* The lease expires if storage is unavailable. */ }
       finally { unlock(); }
     });
@@ -77,7 +81,7 @@ export default function Learning({ ref, onEntryRead, owner, id, profileId, local
       if (current.recordsDeleted) { showArchive(current); return; }
       if (!initialAttempts.current) {
         const records = await attempts.where('sessionId').equals(id).toArray().catch(async () => {
-          await releaseSession(id, owner).catch(() => {});
+          await releaseOwnedSession(id, owner).catch(() => {});
           throw new Error('READ');
         });
         if (!mounted.current || archived.current) return;
@@ -91,7 +95,7 @@ export default function Learning({ ref, onEntryRead, owner, id, profileId, local
       if (!initialAttempts.current || blockingErrors.includes(reason)) unlock();
       if (reason === 'CHECK_DEVICE') {
         const saved = await sessions.get(id).catch(() => undefined);
-        if (saved?.profileId === profileId && saved.lesson.mode === 'check') showLive(saved);
+        if (saved?.profileId === profileId && saved.lesson.mode === 'check') setSession(saved);
       }
       if (mounted.current) { setError(reason); onEntryRead?.(); }
     } finally { loading.current = false; }
@@ -112,7 +116,7 @@ export default function Learning({ ref, onEntryRead, owner, id, profileId, local
         if (current.recordsDeleted) { showArchive(current); return; }
         if (current.status === 'active') return;
         // Recheck progress after tab suspension.
-        setSession(previous => previous?.status === current.status && previous.recordsDeleted === current.recordsDeleted ? previous : current);
+        storeSession(previous => previous?.status === current.status && previous.recordsDeleted === current.recordsDeleted ? previous : current);
         setError(previous => previous === 'BUSY' ? '' : previous);
       }).catch(cause => {
         if (!mounted.current || archived.current) return;
@@ -135,8 +139,8 @@ export default function Learning({ ref, onEntryRead, owner, id, profileId, local
   if (checkIntro) return <section className="narrow check-intro">
     {title}<p lang={contentLanguage(session.lesson.goal, instructionLocale)}>{contentText(session.lesson.goal, instructionLocale)}</p><p>{t.checkUnseen}</p>
     <dl><div><dt>{t.checkExpectedDuration}</dt><dd>{session.lesson.expectedMinutes} {t.checkMinutes}</dd></div><div><dt>{t.dictionary}</dt><dd>{t.checkDictionaryRule}</dd></div><div><dt>{t.checkAudioLabel}</dt><dd>{session.lesson.skill === 'listening' ? t.checkAudioRule : t.checkNoAudio}</dd></div></dl>
-    <button className="primary" disabled={busy} onClick={async () => { setBusy(true); try { showLive(await beginCheck(id, owner)); } catch (cause) { setError(cause instanceof Error ? cause.message : 'READ'); } finally { setBusy(false); } }}>{t.checkBegin}</button>
+    <button className="primary" disabled={busy} onClick={async () => { setBusy(true); try { setSession(await beginCheck(id, owner)); } catch (cause) { setError(cause instanceof Error ? cause.message : 'READ'); } finally { setBusy(false); } }}>{t.checkBegin}</button>
   </section>;
   // Preserve unsaved input after transient storage failures.
-  return <>{error === 'BUSY' ? retryAndLeave : error && <div className="error" role="alert">{message} <button className="button" onClick={() => void load()}>{t.retry}</button></div>}<MaterialWorkspace session={session} initialAttempts={initialAttempts.current} owner={owner} locale={locale} profileId={profileId} online={online} onlineDictionary={onlineDictionary} onSession={showLive} combinedSessions={combinedSessions} pending={pending} confirmLeave={confirmLeave}/></>;
+  return <>{error === 'BUSY' ? retryAndLeave : error && <div className="error" role="alert">{message} <button className="button" onClick={() => void load()}>{t.retry}</button></div>}<MaterialWorkspace session={session} initialAttempts={initialAttempts.current} owner={owner} locale={locale} profileId={profileId} online={online} onlineDictionary={onlineDictionary} onSession={setSession} combinedSessions={combinedSessions} pending={pending} confirmLeave={confirmLeave}/></>;
 }
