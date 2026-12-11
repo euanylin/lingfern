@@ -25,7 +25,8 @@ export function escapeParagraphIndent(value: string) {
 function protectParagraphMarkdown(value: string) {
   // Tiptap's text serialization escapes inline markers, but not headings,
   // ordered lists, bullet lists or setext/thematic lines in a paragraph.
-  return escapeParagraphIndent(value).replace(/^(#{1,6}(?=[ \t\n]|$)|[-+](?=[ \t\n]|$)|(?=[-=]+[ \t]*$)[-=]|\d{1,9}[.)](?=[ \t\n]|$))/gm,
+  const literalTables = value.replace(/^[ \t|:-]+$/gm, line => line.includes('-') ? line.replaceAll('|', '\\|') : line);
+  return escapeParagraphIndent(literalTables).replace(/^(#{1,6}(?=[ \t\n]|$)|[-+](?=[ \t\n]|$)|(?=[-=]+[ \t]*$)[-=]|\d{1,9}[.)](?=[ \t\n]|$))/gm,
     marker => marker.slice(0, -1) + '\\' + marker.at(-1));
 }
 
