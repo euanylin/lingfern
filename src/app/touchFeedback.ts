@@ -1,4 +1,5 @@
 import { cardActivity, textEntry } from './cardInteraction';
+import { pressableControlSelector } from './pressableControl';
 
 export function touchFeedback() {
   let target: HTMLElement | undefined, pointer: { id: number; x: number; y: number } | undefined;
@@ -10,7 +11,6 @@ export function touchFeedback() {
   const visibility = () => { if (document.hidden) cancel(); };
   const keyboard = (event: KeyboardEvent) => {
     if (event.isComposing || ['Shift', 'Control', 'Alt', 'Meta'].includes(event.key)) return;
-    // Keep touch mode while typing.
     if (textEntry(event.target) && !['Tab', 'Escape'].includes(event.key)) return;
     cancel();
     document.documentElement.dataset.keyboardInput = '';
@@ -26,7 +26,7 @@ export function touchFeedback() {
       else delete document.documentElement.dataset.touchInput;
     }
     if (!event.isPrimary || !['touch', 'pen'].includes(event.pointerType) || !(event.target instanceof Element)) return;
-    const control = event.target.closest<HTMLElement>('button,a[href],summary,select,[role=option],label.option,label.package-row,label.offline-group-check,label.backup-file-label,label.writing-attach,label.writing-file,label.writing-model-option,input[type=range]');
+    const control = event.target.closest<HTMLElement>(pressableControlSelector);
     if (!control || control.matches(':disabled,[aria-disabled=true],.question-sheet-scrim') || control.closest('[inert],[aria-disabled=true]') || control.querySelector('input:disabled')) return;
     target = control; pointer = { id: event.pointerId, x: event.clientX, y: event.clientY }; state.start();
   };
@@ -39,7 +39,6 @@ export function touchFeedback() {
     if (pointer?.id === event.pointerId && !target?.matches('input[type=range]') && Math.hypot(event.clientX - pointer.x, event.clientY - pointer.y) > 10) cancel();
   };
   const end = (event: PointerEvent) => { if (pointer?.id === event.pointerId) { pointer = undefined; state.end(); } };
-  // Observe input without blocking native gestures.
   document.addEventListener('pointerdown', start, { passive: true, capture: true });
   document.addEventListener('keydown', keyboard, true);
   document.addEventListener('pointermove', move, { passive: true });

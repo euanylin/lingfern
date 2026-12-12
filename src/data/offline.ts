@@ -2,7 +2,7 @@ import { readResourceBytes } from './resourceBytes';
 import { loadRuntimeResources, runtimeResources } from './runtimeResources';
 import { notifyResourceChange, removeResources } from './resourceChanges';
 import { mutateResourceCache } from './resourceMutation';
-import { previousOfflineCaches } from '../shared/resourceCatalogue';
+import { completedOfflineMarker, previousOfflineCaches } from '../shared/resourceCatalogue';
 
 export const offlineGroups = runtimeResources.offline.groups;
 type OfflineGroup = (typeof offlineGroups)[number];
@@ -41,7 +41,8 @@ export async function offlineGroupReady(id: string | OfflineGroup) {
   const name = offlineCacheName(item);
   if (!await caches.has(name)) return false;
   const cache = await caches.open(name);
-  const ready = await cachedFilesPresent(cache, [offlineMarker(item), ...item.files.map(file => file.path)]);
+  if (!await completedOfflineMarker(await cache.match(offlineMarker(item)), item.version)) return false;
+  const ready = await cachedFilesPresent(cache, item.files.map(file => file.path));
   return ready && group(item.id)?.version === item.version;
 }
 
@@ -55,6 +56,27 @@ export async function installedOfflineGroups() {
   await loadRuntimeResources();
   const states = await Promise.all(offlineGroups.map(async item => [item.id, await offlineGroupReady(item.id)] as const));
   return new Set(states.filter(([, ready]) => ready).map(([id]) => id));
+}
+
+// Report reclaimable storage separately from install/availability state.
+export async function storedOfflineGroups() {
+  await loadRuntimeResources();
+  const stored = new Set<string>(), retained = new Set<string>();
+  if (!('caches' in window)) return { stored, retained };
+  const names = await caches.keys(), existing = new Set(names);
+  await Promise.all(offlineGroups.map(async item => {
+    const cacheName = offlineCacheName(item);
+    // A corrupt marker is not proof of readiness, but the exact key plus a
+    // manifest-owned file identify a current package that can still be freed.
+    if (existing.has(cacheName) && await caches.match(offlineMarker(item), { cacheName })) {
+      const cache = await caches.open(cacheName);
+      const urls = new Set((await cache.keys()).map(request => request.url));
+      if (item.files.some(file => urls.has(new URL(file.path, location.origin).href))) stored.add(item.id);
+    }
+    const previous = await previousOfflineCaches(item, names).next();
+    if (!previous.done) { retained.add(item.id); stored.add(item.id); }
+  }));
+  return { stored, retained };
 }
 
 export async function removeOfflineResources(ids: string | string[]) {

@@ -1,7 +1,7 @@
 import Dexie from 'dexie';
 import { expect, it } from 'vitest';
 import { chooseApiModel, credentialFor, saveApiModels } from '../src/app/api/useApiSettings';
-import { readAiCredentials, removeAiKey, saveAiKey, sealAiKeys } from '../src/data/aiVault';
+import { readAiCredentials, removeAiKey, renameAiKey, saveAiKey, sealAiKeys } from '../src/data/aiVault';
 import { readApiSettings } from '../src/data/apiSettings';
 import { exportBackup, inspectBackup } from '../src/data/backup';
 import { db } from '../src/data/db';
@@ -76,4 +76,25 @@ it('rejects a Writing model removed after the picker opened', async () => {
   await saveApiModels(profile, snapshot.models, [first], active);
   await expect(chooseApiModel(profile, 'writing', writingModelIdentity(stale))).rejects.toThrow('API_CONFIG_CHANGED');
   expect(effectiveApiModel(await readApiSettings(profile), 'writing')).toBe(active);
+});
+
+it('renames or clears a credential label without losing model choices or reasoning effort', async () => {
+  const profileId = crypto.randomUUID(), credentialId = crypto.randomUUID();
+  const input = { id: credentialId, provider: 'openai' as const, label: 'Original label', key: 'synthetic-key-1234' };
+  await saveAiKey(profileId, input);
+  const choice: WritingModel = { model: 'synthetic-model', provider: 'openai', credentialId, effort: { levels: ['low', 'high'], defaultLevel: 'low' } };
+  const modelId = writingModelIdentity(choice);
+  const config = { profileId, models: [choice], choices: { reading: modelId, listening: modelId }, defaultModel: modelId, writingEffort: { modelId, level: 'high' } };
+  await db.table('apiSettings').put(config);
+  const secret = await db.table('aiVaultSecrets').get([profileId, credentialId]);
+  await renameAiKey(profileId, credentialId, 'Renamed');
+  expect((await readAiCredentials(profileId))[0]?.label).toBe('Renamed');
+  await renameAiKey(profileId, credentialId, '');
+  expect((await readAiCredentials(profileId))[0]?.label).toBe('1234');
+  expect(await readApiSettings(profileId)).toEqual(config);
+  expect(await db.table('aiVaultSecrets').get([profileId, credentialId])).toEqual(secret);
+  await saveAiKey(profileId, { ...input, key: 'rotated-key-4567' });
+  expect((await readApiSettings(profileId))?.writingEffort).toBeUndefined();
+  await removeAiKey(profileId, credentialId);
+  await expect(renameAiKey(profileId, credentialId, 'Stale label')).rejects.toThrow('AI_KEY_MISSING');
 });

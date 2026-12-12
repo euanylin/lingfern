@@ -20,6 +20,17 @@ Use `npm run dev` for live editing on 5173. API calls go to the Worker. The brow
 | Offline and upgrades | `npm run test:offline` builds separate fixtures for 8788. `npm run test:update` rebuilds the site and exercises update recovery. To test a specific previous build against the current `dist`, run `node tests/sw-update.mjs --previous-dist=/path/to/previous/dist`. |
 | Optional services | `npm run test:mcp` and `npm run test:sync` start isolated local Workers on 8789 and 8791 respectively. These tests use simulated identities and services. |
 
+### Repeatable update matrix
+
+Build the previous and candidate commits from separate checkouts using their own lockfiles, and keep each production `dist` directory. From each checkout, record the actual source and build inputs before testing (run the following from the candidate checkout if an older revision does not have the matrix script):
+
+```bash
+node tests/sw-update-matrix.mjs --record /absolute/dist COMMIT_SHA NODE_VERSION LOCKFILE_SHA256 'npm run build'
+LINGFERN_SW_TEST_DIST=/absolute/candidate/dist node tests/sw-update-matrix.mjs /absolute/previous/dist /absolute/previous-retained/dist
+```
+
+Supply a separate retained-tab predecessor only if a different predecessor is needed for retained-tab testing: at least one of Dictionary, TreeDiagram, IpaChart or GrammarLookup must have a different lazy chunk from the candidate. The runner verifies the recorded entry fingerprints and stops reporting success if any scenario fails. It runs the default asset-history suite once, checks Writing and archived active sessions against real waiting workers made from the same application build, and uses distinct builds for offline resume, interrupted installation/retry, and retained-tab activation. Same-application worker tests alone are not proof of cross-version compatibility. The tests run locally and do not trigger GitHub Actions or deploy.
+
 The full browser suite targets Chromium. Local runs use installed Google Chrome. Install Playwright WebKit with `npx playwright install webkit` for the scoped compatibility checks. Keep source and `dist` stable while browser tests run. [Browser configuration](../playwright.config.ts) · [CI selection](../scripts/ci-scope.mjs)
 
 ## Local Word conversion

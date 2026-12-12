@@ -184,6 +184,28 @@ test('scoped proof reclassifies all changes against an independently successful 
   await assert.rejects(scopedChecksJob(scoped('docs'), run, get, repository), /verified main baseline/);
 });
 
+test('scoped proof ignores unrelated workflows at its baseline commit', async () => {
+  const base = 'b'.repeat(40);
+  const baseline = { ...run, id: 10, head_branch: 'main', head_sha: base };
+  const deploy = { ...baseline, id: 11, path: '.github/workflows/deploy.yml', name: 'Deploy', updated_at: '2026-10-24T00:00:02Z' };
+  const scoped = { ...job, steps: ['Select verification scope', `Verify docs scope from ${base}`].map(name => ({ name, status: 'completed', conclusion: 'success' })) };
+  let runs = [deploy, baseline];
+  const get = async path => path.includes('compare/')
+    ? { status: 'ahead', merge_base_commit: { sha: base }, files: [{ filename: 'README.md', status: 'modified' }] }
+    : { workflow_runs: runs };
+
+  assert.equal(await scopedChecksJob(scoped, run, get, repository), 'docs');
+  runs[0] = { ...deploy, status: 'in_progress', conclusion: null };
+  assert.equal(await scopedChecksJob(scoped, run, get, repository), 'docs');
+  runs = [deploy];
+  await assert.rejects(scopedChecksJob(scoped, run, get, repository), /verified main baseline/);
+  const newerCheck = { ...baseline, id: 12, updated_at: deploy.updated_at };
+  for (const result of [{ status: 'in_progress', conclusion: null }, { status: 'completed', conclusion: 'failure' }]) {
+    runs = [{ ...newerCheck, ...result }, baseline];
+    await assert.rejects(scopedChecksJob(scoped, run, get, repository), /verified main baseline/);
+  }
+});
+
 test('missing, skipped or failed required scoped stages cannot become verified proof', async () => {
   const fullJob = { ...job, steps: ['Select verification scope', `Verify full scope from ${'0'.repeat(40)}`, ...fullSteps].map(name => ({ name, status: 'completed', conclusion: 'success' })) };
   assert.equal(await scopedChecksJob(fullJob, run), 'full');

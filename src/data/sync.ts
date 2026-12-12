@@ -45,10 +45,20 @@ function unstored({ profileId: _profile, batchId: _batch, ...event }: StoredEven
   return syncEventSchema.parse(event);
 }
 
-export async function pendingSyncBatch(profileId: string, database: Dexie = db): Promise<StoredBatch | undefined> {
+export const writingCheckpointInterval = 30_000;
+type UploadOptions = { skipWriting?: boolean; writingBefore?: number };
+
+export async function nextWritingCheckpoint(profileId: string, database: Dexie = db) {
+  const rows = await database.table('syncEvents').where('[profileId+type]').equals([profileId, 'writing_version'])
+    .filter((row: StoredEvent) => !row.batchId).toArray() as StoredEvent[];
+  return rows.reduce((earliest, row) => Math.min(earliest, Date.parse(row.occurredAt) + writingCheckpointInterval), Infinity);
+}
+
+export async function pendingSyncBatch(profileId: string, database: Dexie = db, options: UploadOptions = {}): Promise<StoredBatch | undefined> {
   profileIdSchema.parse(profileId);
   const eligiblePending = () => database.table('syncBatches').where('[profileId+state]').equals([profileId, 'pending'])
-    .filter((row: StoredBatch) => !row.batch.events.some(legacyKeyEvent)).first();
+    .filter((row: StoredBatch) => (!options.skipWriting || row.batch.formatVersion !== 4)
+      && !row.batch.events.some(legacyKeyEvent)).first();
   const pending = await eligiblePending();
   if (pending) return pending;
   // Reseal ordinary events from historical mixed batches without changing the original batch or uploading its keys.
@@ -56,7 +66,8 @@ export async function pendingSyncBatch(profileId: string, database: Dexie = db):
     .filter((row: StoredBatch) => row.state !== 'conflict' && row.batch.events.some(legacyKeyEvent)).toArray())
     .map(row => `${row.deviceId}/${row.batchId}`));
   const queueable = (row: StoredEvent) => (!row.batchId || mixed.has(`${row.deviceId}/${row.batchId}`))
-    && row.type !== 'installation' && !legacyKeyEvent(row);
+    && row.type !== 'installation' && !legacyKeyEvent(row)
+    && (row.type !== 'writing_version' || (!options.skipWriting && Date.parse(row.occurredAt) <= (options.writingBefore ?? Infinity)));
   // Hash outside IndexedDB; compare selected rows before sealing the transaction.
   const selected: StoredEvent[] = await database.table('syncEvents').where('profileId').equals(profileId).filter(queueable).toArray();
   // shortcut: pending-queue scan; add a profile/counter index if large queues slow sealing.
@@ -139,7 +150,7 @@ export async function confirmSyncUpload(profileId: string, expected: { scope: Sy
   });
 }
 
-export async function nextSyncUpload(profileId: string, scope: SyncDownloadScope, database: Dexie = db): Promise<StoredBatch | undefined> {
+export async function nextSyncUpload(profileId: string, scope: SyncDownloadScope, database: Dexie = db, options: UploadOptions = {}): Promise<StoredBatch | undefined> {
   profileIdSchema.parse(profileId); scope = syncDownloadScopeSchema.parse(scope);
   const outstanding = await database.transaction('r', database.table('syncBatches'), database.table('syncUploads'), database.table('syncReceipts'), database.table('syncClocks'), database.table('syncConflicts'), async () => {
     const clock: Clock | undefined = await database.table('syncClocks').get(profileId);
@@ -149,6 +160,7 @@ export async function nextSyncUpload(profileId: string, scope: SyncDownloadScope
     for (const stored of await database.table('syncBatches').where('profileId').equals(profileId).toArray() as StoredBatch[]) {
       if (stored.batch.events.some(legacyKeyEvent)) continue;
       if (stored.state === 'conflict') throw new Error('SYNC_BATCH_CONFLICT');
+      if (options.skipWriting && stored.batch.formatVersion === 4) continue;
       const validated = await Dexie.waitFor(validateSyncBatch(stored.batch));
       if (validated.hash !== stored.hash || stored.batch.profileId !== scope.profileId || stored.deviceId !== stored.batch.deviceId || stored.batchId !== stored.batch.batchId) throw new Error('SYNC_INTEGRITY');
       const received = await database.table('syncReceipts').get([profileId, scope.accountId, scope.bindingVersion, stored.deviceId, stored.batchId]);
@@ -157,7 +169,7 @@ export async function nextSyncUpload(profileId: string, scope: SyncDownloadScope
       if (!receipt || receipt.hash !== stored.hash) return stored;
     }
   });
-  const next = outstanding ?? await pendingSyncBatch(profileId, database);
+  const next = outstanding ?? await pendingSyncBatch(profileId, database, options);
   if (next && next.batch.profileId !== scope.profileId) throw new Error('SYNC_SCOPE_CHANGED');
   return next;
 }

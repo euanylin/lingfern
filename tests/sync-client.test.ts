@@ -68,6 +68,67 @@ it('reads and applies remote events before uploading, drains both directions and
   expect(scan).not.toHaveBeenCalled(); clock.mockRestore();
 });
 
+it('uploads learning records before a fresh automatic Writing checkpoint', async () => {
+  const time = Date.now();
+  const now = vi.spyOn(Date, 'now').mockReturnValue(time);
+  const updatedAt = new Date(time).toISOString();
+  await appendSyncEvent('p', { type: 'writing_version', payload: { id: crypto.randomUUID(), revision: crypto.randomUUID(),
+    title: 'Synthetic draft', folder: '', markdown: 'Fresh draft', deleted: false, parents: [], updatedAt } }, db, { occurredAt: updatedAt });
+  const kinds: string[] = [];
+  vi.stubGlobal('fetch', vi.fn(async (path: string, init: RequestInit) => {
+    if (path === '/api/session') return Response.json(summary);
+    if (path.startsWith('/api/sync/changes?')) {
+      const params = new URL(path, 'https://local.test').searchParams;
+      return Response.json(params.has('sinceCommit') ? { scope, commit: 'c'.repeat(40), unchanged: true }
+        : { scope, commit: 'c'.repeat(40), cursor: 'full', total: 0, files: [], batches: [] });
+    }
+    const { batch, hash } = JSON.parse(init.body as string);
+    kinds.push(batch.events[0].type);
+    return Response.json({ scope, batchId: batch.batchId, hash, previouslyWritten: false });
+  }));
+  const consent = (await prepareAutoSync('p', summary))!;
+  const run = (wake = false) => synchronize('p', consent, async () => {}, new AbortController().signal, wake);
+  const deferred = await run();
+  expect(kinds).toEqual(['saved_item']);
+  expect(deferred).toEqual({ wakeAt: time + 30_000 });
+  expect(await readSyncState('p', scope)).toMatchObject({ phase: 'pending', nextCheckAt: time + 30_000 });
+  now.mockReturnValue(time + 31_000);
+  await run(true);
+  expect(kinds).toEqual(['saved_item', 'writing_version']);
+  expect(await readSyncState('p', scope)).toMatchObject({ phase: 'synced' });
+});
+
+it('continues syncing new learning records while an immutable Writing batch is blocked by capacity', async () => {
+  await db.table('syncEvents').clear();
+  const version = { id: crypto.randomUUID(), revision: crypto.randomUUID(), title: 'Synthetic draft', folder: '', markdown: 'Body',
+    deleted: false, parents: [], updatedAt: '2026-04-01T00:00:00.000Z' };
+  await appendSyncEvent('p', { type: 'writing_version', payload: version }, db, { occurredAt: version.updatedAt });
+  await appendSyncEvent('p', { type: 'saved_item', payload: { memoryId: 'sense', saved: true } });
+  const sent: { type: string; batchId: string }[] = [];
+  vi.stubGlobal('fetch', vi.fn(async (path: string, init: RequestInit) => {
+    if (path === '/api/session') return Response.json(summary);
+    if (path.startsWith('/api/sync/changes?')) {
+      const params = new URL(path, 'https://local.test').searchParams;
+      return Response.json(params.has('sinceCommit') ? { scope, commit: 'c'.repeat(40), unchanged: true }
+        : { scope, commit: 'c'.repeat(40), cursor: 'full', total: 0, files: [], batches: [] });
+    }
+    const { batch, hash } = JSON.parse(init.body as string);
+    sent.push({ type: batch.events[0].type, batchId: batch.batchId });
+    if (batch.formatVersion === 4) return Response.json({ error: 'WRITING_REPOSITORY_CAPACITY' }, { status: 413 });
+    return Response.json({ scope, batchId: batch.batchId, hash, previouslyWritten: false });
+  }));
+  const consent = (await prepareAutoSync('p', summary))!;
+  await synchronize('p', consent, async () => {}, new AbortController().signal);
+  expect(sent.map(row => row.type)).toEqual(['writing_version', 'saved_item']);
+  expect((await nextSyncUpload('p', scope))?.batchId).toBe(sent[0].batchId);
+  expect(await readSyncState('p', scope)).toMatchObject({ phase: 'error', error: 'WRITING_REPOSITORY_CAPACITY' });
+  await appendSyncEvent('p', { type: 'saved_item', payload: { memoryId: 'second', saved: true } });
+  vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 20_000);
+  await synchronize('p', consent, async () => {}, new AbortController().signal);
+  expect(sent.map(row => row.type)).toEqual(['writing_version', 'saved_item', 'saved_item']);
+  expect((await nextSyncUpload('p', scope))?.batchId).toBe(sent[0].batchId);
+});
+
 it('retains the outbox and never reports success when the initial remote read fails', async () => {
   vi.stubGlobal('fetch', vi.fn(async (path: string) => path === '/api/session' ? Response.json(summary) : Response.json({ error: 'REPOSITORY_FAILED' }, { status: 503 })));
   const consent = (await prepareAutoSync('p', summary))!;

@@ -3,7 +3,10 @@ import { writingDocxLimit } from '../../shared/writing';
 import { unpackZip } from '../../data/zip';
 
 const office = 'urn:oasis:names:tc:opendocument:xmlns:';
+const officeNs = office + 'office:1.0';
 const textNs = office + 'text:1.0';
+const styleNs = office + 'style:1.0';
+const foNs = office + 'xsl-fo-compatible:1.0';
 const drawNs = office + 'drawing:1.0';
 const tableNs = office + 'table:1.0';
 const xlink = 'http://www.w3.org/1999/xlink';
@@ -16,25 +19,79 @@ function picture(data: Uint8Array, type: string) {
   return 'data:' + type + ';base64,' + btoa(binary);
 }
 
-function odtHtml(files: Record<string, Uint8Array>) {
-  if (!files['content.xml']) throw new Error('WRITING_FORMAT');
-  const xml = new TextDecoder('utf-8', { fatal: true }).decode(files['content.xml']);
+function odtXml(bytes: Uint8Array) {
+  const xml = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
   if (/<!DOCTYPE/i.test(xml)) throw new Error('WRITING_FORMAT');
   const parsed = new DOMParser().parseFromString(xml, 'application/xml');
-  const body = parsed.getElementsByTagNameNS(office + 'office:1.0', 'text')[0];
+  if (parsed.getElementsByTagNameNS('*', 'parsererror').length) throw new Error('WRITING_FORMAT');
+  return parsed;
+}
+
+type CharacterStyle = Partial<Record<'weight' | 'slant' | 'underline' | 'strike', string>>;
+
+function odtCharacterStyles(content: XMLDocument, named?: XMLDocument) {
+  function styles(doc: XMLDocument | undefined, section: 'styles' | 'automatic-styles') {
+    const root = doc?.getElementsByTagNameNS(officeNs, section)[0];
+    const result = new Map<string, Element>();
+    for (const style of root?.children ?? []) {
+      const name = style.getAttributeNS(styleNs, 'name');
+      if (style.namespaceURI === styleNs && style.localName === 'style' && name && style.getAttributeNS(styleNs, 'family') === 'text') result.set(name, style);
+    }
+    return result;
+  }
+  const common = styles(named, 'styles');
+  const automatic = styles(content, 'automatic-styles');
+  const resolved = new Map<string, CharacterStyle>();
+  return (name: string | null): CharacterStyle => {
+    if (!name) return {};
+    const cached = resolved.get(name);
+    if (cached) return cached;
+    let style = automatic.get(name) ?? common.get(name);
+    let weight: string | null | undefined, slant: typeof weight, underline: typeof weight, strike: typeof weight;
+    const visited = new Set<Element>();
+    while (style && !visited.has(style)) {
+      visited.add(style);
+      const props = [...style.children].find(child => child.namespaceURI === styleNs && child.localName === 'text-properties');
+      weight ??= props?.getAttributeNS(foNs, 'font-weight');
+      slant ??= props?.getAttributeNS(foNs, 'font-style');
+      underline ??= props?.getAttributeNS(styleNs, 'text-underline-style');
+      strike ??= props?.getAttributeNS(styleNs, 'text-line-through-style');
+      const parent = style.getAttributeNS(styleNs, 'parent-style-name');
+      style = parent ? common.get(parent) ?? automatic.get(parent) : undefined;
+    }
+    const found: CharacterStyle = {};
+    if (weight != null) found.weight = weight;
+    if (slant != null) found.slant = slant;
+    if (underline != null) found.underline = underline;
+    if (strike != null) found.strike = strike;
+    resolved.set(name, found);
+    return found;
+  };
+}
+
+function odtHtml(files: Record<string, Uint8Array>) {
+  if (!files['content.xml']) throw new Error('WRITING_FORMAT');
+  const parsed = odtXml(files['content.xml']);
+  const body = parsed.getElementsByTagNameNS(officeNs, 'text')[0];
   if (!body) throw new Error('WRITING_FORMAT');
-  const styleNs = office + 'style:1.0';
-  const foNs = office + 'xsl-fo-compatible:1.0';
-  const styles = new Map([...parsed.getElementsByTagNameNS(styleNs, 'style')].map(style => [
-    style.getAttributeNS(styleNs, 'name'), style.getElementsByTagNameNS(styleNs, 'text-properties')[0],
-  ]));
+  const characterStyle = odtCharacterStyles(parsed, files['styles.xml'] ? odtXml(files['styles.xml']) : undefined);
   const ordered = new Set([...parsed.getElementsByTagNameNS(textNs, 'list-style')].filter(style =>
     style.getElementsByTagNameNS(textNs, 'list-level-style-number').length).map(style => style.getAttributeNS(styleNs, 'name')));
 
-  function convert(node: Node): string {
-    if (node.nodeType === Node.TEXT_NODE) return htmlText(node.textContent ?? '');
+  function styled(text: string, { weight, slant, underline, strike }: CharacterStyle) {
+    if (weight === 'bold') text = '<strong>' + text + '</strong>';
+    if (slant === 'italic') text = '<em>' + text + '</em>';
+    if (underline && underline !== 'none') text = '<u>' + text + '</u>';
+    if (strike && strike !== 'none') text = '<s>' + text + '</s>';
+    return text;
+  }
+
+  function convert(node: Node, inherited: CharacterStyle = {}): string {
+    if (node.nodeType === Node.TEXT_NODE) return styled(htmlText(node.textContent ?? ''), inherited);
     if (!(node instanceof Element)) return '';
     const { namespaceURI, localName } = node;
+    const effective = namespaceURI === textNs && localName === 'span'
+      ? { ...inherited, ...characterStyle(node.getAttributeNS(textNs, 'style-name')) } : inherited;
     if (namespaceURI === drawNs && localName === 'image') {
       const href = node.getAttributeNS(xlink, 'href')?.replace(/^\.\//, '') ?? '';
       const asset = files[href];
@@ -44,30 +101,25 @@ function odtHtml(files: Record<string, Uint8Array>) {
       const alt = node.parentElement?.getElementsByTagNameNS(office + 'svg-compatible:1.0', 'desc')[0]?.textContent ?? '';
       return '<img src="' + picture(asset, type) + '" alt="' + htmlText(alt) + '">';
     }
-    const child = [...node.childNodes].map(convert).join('');
+    const child = [...node.childNodes].map(child => convert(child, effective)).join('');
     const wrap = (tag: string) => '<' + tag + '>' + child + '</' + tag + '>';
     if (namespaceURI === textNs) {
       if (localName === 'h') return wrap('h' + Math.min(6, Math.max(1, Number(node.getAttributeNS(textNs, 'outline-level')) || 1)));
       if (localName === 'p') return wrap('p');
-      if (localName === 'list') return wrap(ordered.has(node.getAttributeNS(textNs, 'style-name')) ? 'ol' : 'ul');
+      if (localName === 'list') {
+        const rule = listRule(node);
+        if (rule ? rule.localName !== 'list-level-style-number' : !ordered.has(node.getAttributeNS(textNs, 'style-name'))) return wrap('ul');
+        const first = [...node.children].find(item => item.namespaceURI === textNs && item.localName === 'list-item');
+        const start = (first?.getAttributeNS(textNs, 'start-value') ?? rule?.getAttributeNS(textNs, 'start-value') ?? '').trim();
+        const number = Number(start);
+        return /^\d+$/.test(start) && Number.isSafeInteger(number) && number !== 1
+          ? '<ol start="' + number + '">' + child + '</ol>' : wrap('ol');
+      }
       if (localName === 'list-item') return wrap('li');
       if (localName === 'line-break') return '<br>';
-      if (localName === 's') return ' '.repeat(Math.min(100, Math.max(1, Number(node.getAttributeNS(textNs, 'c')) || 1)));
-      if (localName === 'tab') return '  ';
+      if (localName === 's') return styled(' '.repeat(Math.min(100, Math.max(1, Number(node.getAttributeNS(textNs, 'c')) || 1))), effective);
+      if (localName === 'tab') return styled('  ', effective);
       if (localName === 'a') return '<a href="' + htmlText(node.getAttributeNS(xlink, 'href') ?? '') + '">' + child + '</a>';
-      if (localName === 'span') {
-        const style = styles.get(node.getAttributeNS(textNs, 'style-name'));
-        const bold = style?.getAttributeNS(foNs, 'font-weight') === 'bold';
-        const italic = style?.getAttributeNS(foNs, 'font-style') === 'italic';
-        const underline = style?.getAttributeNS(styleNs, 'text-underline-style');
-        const strike = style?.getAttributeNS(styleNs, 'text-line-through-style');
-        let text = child;
-        if (bold) text = '<strong>' + text + '</strong>';
-        if (italic) text = '<em>' + text + '</em>';
-        if (underline && underline !== 'none') text = '<u>' + text + '</u>';
-        if (strike && strike !== 'none') text = '<s>' + text + '</s>';
-        return text;
-      }
     }
     if (namespaceURI === tableNs) {
       if (localName === 'table') return wrap('table');
@@ -75,6 +127,38 @@ function odtHtml(files: Record<string, Uint8Array>) {
       if (localName === 'table-cell') return wrap(node.parentElement?.parentElement?.localName === 'table-header-rows' ? 'th' : 'td');
     }
     return child;
+  }
+  let namedListStyles: Element[] = [];
+  if (files['styles.xml']) {
+    const stylesXml = new TextDecoder('utf-8', { fatal: true }).decode(files['styles.xml']);
+    if (/<!DOCTYPE/i.test(stylesXml)) throw new Error('WRITING_FORMAT');
+    const styleDocument = new DOMParser().parseFromString(stylesXml, 'application/xml');
+    if (styleDocument.getElementsByTagNameNS('*', 'parsererror').length) throw new Error('WRITING_FORMAT');
+    namedListStyles = [...styleDocument.getElementsByTagNameNS(textNs, 'list-style')];
+  }
+  const listStyles = new Map([...namedListStyles, ...parsed.getElementsByTagNameNS(textNs, 'list-style')].map(style =>
+    [style.getAttributeNS(styleNs, 'name'), [...style.children].filter(rule => rule.namespaceURI === textNs && rule.localName.startsWith('list-level-style-'))] as const));
+
+  function listRule(list: Element) {
+    const names: string[] = [];
+    let depth = 0;
+    for (let node: Element | null = list; node; node = node.parentElement) {
+      if (node.namespaceURI === textNs && node.localName === 'list') {
+        depth++;
+        const name = node.getAttributeNS(textNs, 'style-name');
+        if (name && !names.includes(name)) names.push(name);
+      }
+      if (node.namespaceURI === tableNs && ['table-cell', 'covered-table-cell'].includes(node.localName)
+        || node.namespaceURI === drawNs && node.localName === 'text-box') break;
+    }
+    const level = (rule: Element) => Number(rule.getAttributeNS(textNs, 'level'));
+    for (const name of names) {
+      const exact = listStyles.get(name)?.find(rule => level(rule) === depth);
+      if (exact) return exact;
+    }
+    // Lingfern's own exports use a single named rule at every nesting level.
+    return listStyles.get(names[0])?.filter(rule => level(rule) > 0 && level(rule) < depth)
+      .sort((a, b) => level(b) - level(a))[0];
   }
   return convert(body);
 }

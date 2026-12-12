@@ -208,7 +208,11 @@ export async function repositoryRoute(request: Request, env: AuthEnv): Promise<R
           await allowed();
           return privateJson({ scope: value.scope, batchId: payload.batch.batchId, hash: payload.hash, previouslyWritten: true });
         }
-        if (checked.tree.filter(entry => /^records\/[^/]+\/[^/]+\.json$/.test(entry.path)).length >= 5000 || checked.tree.reduce((size, entry) => size + (entry.size ?? 0), 0) + payload.bytes.byteLength > 20 * 1024 * 1024) throw new ApiError('REPOSITORY_CAPACITY', 413);
+        const fileCount = checked.tree.filter(entry => /^records\/[^/]+\/[^/]+\.json$/.test(entry.path)).length;
+        const bytesAfterUpload = checked.tree.reduce((size, entry) => size + (entry.size ?? 0), 0) + payload.bytes.byteLength;
+        if (fileCount >= 5000 || bytesAfterUpload > 20 * 1024 * 1024) throw new ApiError('REPOSITORY_CAPACITY', 413);
+        // Keep space for learning records instead of letting full-text documents exhaust the shared repository.
+        if (payload.batch.formatVersion === 4 && (fileCount >= 4000 || bytesAfterUpload > 16 * 1024 * 1024)) throw new ApiError('WRITING_REPOSITORY_CAPACITY', 413);
         await allowed();
         try {
           const written = await api('PUT /repos/{owner}/{repo}/contents/{path}', { owner: checked.repository.owner.login, repo: checked.repository.name, path: file, branch: checked.repository.default_branch, message: 'Save Lingfern structured batch', content: btoa(Array.from(payload.bytes, byte => String.fromCharCode(byte)).join('')) });

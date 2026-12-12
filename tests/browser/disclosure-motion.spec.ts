@@ -129,10 +129,28 @@ for (const engine of ['chromium', 'webkit'] as const) test(`shared disclosures a
     await page.goto('http://127.0.0.1:5173/library');
     const group = page.locator('.offline-source-group').filter({ has: page.locator('.offline-source-group-toggle:not([aria-controls$=":general"])') }).first();
     const panel = group.locator('.disclosure-panel');
-    await group.locator('.offline-source-group-toggle').click();
-    const expanding = await heights(panel), expanded = (await panel.boundingBox())!.height;
-    expect(expanding.some(height => height > 1 && height < expanded - 1)).toBe(true);
-    await group.locator('.offline-source-group-toggle').click();
+    const toggle = group.locator('.offline-source-group-toggle');
+    const expansion = await toggle.evaluate(async (button: HTMLButtonElement) => {
+      const panel = document.getElementById(button.getAttribute('aria-controls')!)!;
+      const height = () => panel.getBoundingClientRect().height;
+      const start = height();
+      // Sample the actual transition in the same browser task as activation, not
+      // after a round-trip to the test runner that can outlast a short animation.
+      button.click();
+      await Promise.resolve();
+      const transition = panel.getAnimations().find(animation =>
+        animation instanceof CSSTransition && animation.transitionProperty === 'grid-template-rows');
+      if (!transition) throw new Error('Library disclosure did not animate its rows');
+      transition.pause();
+      transition.currentTime = Number(transition.effect!.getComputedTiming().duration) * .5;
+      const middle = height();
+      transition.finish();
+      return { start, middle, end: height() };
+    });
+    expect(expansion.middle).toBeGreaterThan(expansion.start + 1);
+    expect(expansion.middle).toBeLessThan(expansion.end - 1);
+    await expect(panel).toHaveAttribute('data-open', 'true');
+    await toggle.click();
     await expect(group.locator('.package-row')).toHaveCount(0);
     await page.evaluate(async () => {
       const { communityPacks } = await import('/src/data/db.ts' as string);
@@ -161,6 +179,7 @@ for (const engine of ['chromium', 'webkit'] as const) test(`foldout feedback sta
   const page = await context.newPage(), server = autoSyncFixture();
   try {
     await server.attach(context); await connectSync(page); await page.goto('/settings');
+    await expect(page.locator('.api-settings-summary')).toBeVisible();
     for (const width of [1440, 375]) {
       await page.setViewportSize({ width, height: 900 });
       for (const selector of ['.repository-reset', '.sharing-management']) {

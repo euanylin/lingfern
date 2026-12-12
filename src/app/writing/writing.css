@@ -56,6 +56,16 @@
 .writing-panel[hidden], .writing-chat > [hidden] { display: none !important; }
 .writing-documents { grid-column: 1; container-type: inline-size; }
 .writing-main { grid-column: 2; display: flex; flex-direction: column; background: var(--bg); container-type: inline-size; }
+
+.writing-sync-conflicts {
+  flex: none; max-block-size: min(45dvh, 25rem); overflow: auto; overflow-wrap: anywhere;
+  padding: 6px 12px; border-block-end: 1px solid var(--line); font-size: .86rem;
+}
+.writing-sync-conflicts summary { cursor: pointer; padding-block: 4px; }
+.writing-sync-conflicts h3 { margin: 8px 0 4px; font-size: 1em; }
+.writing-sync-conflicts p { margin: 0; }
+.writing-sync-conflicts pre { margin: 4px 0; max-block-size: 9rem; overflow: auto; white-space: pre-wrap; }
+.writing-sync-conflicts button { margin-inline-end: 6px; margin-block-end: 4px; }
 #writing-refresh-chrome { position: fixed; z-index: 20; pointer-events: none; }
 #writing-refresh-chrome *, #writing-refresh-chrome *::after, #writing-refresh-chrome *::before { animation: none !important; transition: none !important; }
 #writing-refresh-chrome .writing-documents-scroll { position: relative; overflow: clip; }

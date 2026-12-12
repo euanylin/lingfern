@@ -415,8 +415,24 @@ test('an accepted edit and its undo enter the bound profile sync queue', async (
   await assistant.getByRole('button', { name: '发送给服务商' }).click();
   await assistant.getByRole('button', { name: '接受', exact: true }).click();
   await expect.poll(queued).toEqual([{ conflict: false, markdown: 'Polished draft' }]);
+  // Seal exactly what a manual upload would send before undo, without contacting GitHub.
+  const accepted = await page.evaluate(async () => {
+    const { pendingSyncBatch, confirmSyncBatch } = await import('/src/data/sync.ts' as string) as typeof import('../../src/data/sync');
+    const batch = await pendingSyncBatch('local-guest');
+    if (!batch) throw new Error('No Writing batch');
+    const event = batch.batch.events[0];
+    if (event.type !== 'writing_version') throw new Error('Not a Writing event');
+    await confirmSyncBatch('local-guest', batch.deviceId, batch.batchId, batch.hash);
+    return { markdown: event.payload.markdown.trim(), revision: event.payload.revision };
+  });
+  expect(accepted.markdown).toBe('Polished draft');
   await assistant.getByRole('button', { name: '撤销', exact: true }).click();
   await expect.poll(queued).toEqual([{ conflict: false, markdown: 'Original draft' }]);
+  const undone = await page.evaluate(async () => {
+    const { pendingSyncBatch } = await import('/src/data/sync.ts' as string) as typeof import('../../src/data/sync');
+    return (await pendingSyncBatch('local-guest'))?.batch.events[0];
+  });
+  expect(undone).toMatchObject({ type: 'writing_version', payload: { parents: [accepted.revision] } });
 });
 
 test('built-in skills route by intent and keep feedback and selected edits within their scope', async ({ page }) => {
@@ -526,20 +542,22 @@ test('AI uses Markdown source offsets for imported CRLF files', async ({ page })
   // The rendered editor must report the selected word as a Markdown range.
   const source = page.getByRole('textbox', { name: '文档正文' });
   await expect(source).toContainText('Selected tail');
-  // Selecting the last block from the keyboard proves the rendered text maps back to Markdown.
+  // Whole-editor selection and a word in the second block must both map back to Markdown.
   await source.click();
   await page.keyboard.press('ControlOrMeta+a');
   const selection = page.locator('#writing-assistant .writing-chat-compose .writing-selection');
   await expect(selection).toHaveText('已选择 3 行');
-  await page.keyboard.press('ArrowRight');
-  await page.keyboard.press('ControlOrMeta+Shift+ArrowLeft');
+  await source.locator('p').last().evaluate(node => {
+    const text = node.firstChild!;
+    getSelection()!.setBaseAndExtent(text, 'Selected '.length, text, text.textContent!.length);
+  });
   // Selecting text scopes the assistant to that range on its own.
   await expect(selection).toHaveText('已选择 1 行');
   await page.route('**/api/writing/generate', async route => {
     const request = route.request().postDataJSON();
     const context = JSON.parse(request.messages.at(-1).content);
-    expect(context.documents[0].markdown).toBe('Selected tail');
-    const proposal = JSON.stringify([{ id: context.documents[0].id, replacement: 'Selected end' }]);
+    expect(context.documents[0].markdown).toBe('tail');
+    const proposal = JSON.stringify([{ id: context.documents[0].id, replacement: 'end' }]);
     await route.fulfill({ headers: { 'Content-Type': 'text/event-stream' }, body: 'data: ' + JSON.stringify({ choices: [{ delta: { content: proposal } }] }) + '\n\ndata: [DONE]\n\n' });
   });
   const assistant = page.locator('#writing-assistant');

@@ -1,22 +1,24 @@
 import type { ComponentPropsWithRef } from 'react';
 
-type Props = ComponentPropsWithRef<'textarea'> & { submitOnEnter?: boolean };
+type Props = ComponentPropsWithRef<'textarea'> & { submitOnEnter?: boolean; pastedLineBreak?: ' ' | '' };
 
 export function isImeKey(event: KeyboardEvent) {
   return event.isComposing || event.keyCode === 229;
 }
 
-export function SingleLineField({ onChange, onKeyDown, submitOnEnter, ...props }: Props) {
+export function SingleLineField({ onChange, onKeyDown, submitOnEnter, pastedLineBreak = '', ...props }: Props) {
+  const flattenLineBreaks = (value: string) => value.replace(/[\r\n]+/g, pastedLineBreak);
   // Avoid Android Chrome autofill on text inputs.
   return <textarea {...props} rows={1} wrap="off" aria-multiline={false} data-single-line="" autoComplete="off"
     onChange={event => {
       const field = event.currentTarget;
-      const value = field.value.replace(/[\r\n]/g, '');
+      const value = flattenLineBreaks(field.value);
       if (value !== field.value) {
-        const start = field.value.slice(0, field.selectionStart).replace(/[\r\n]/g, '').length;
-        const end = field.value.slice(0, field.selectionEnd).replace(/[\r\n]/g, '').length;
+        const start = flattenLineBreaks(field.value.slice(0, field.selectionStart)).length;
+        const end = flattenLineBreaks(field.value.slice(0, field.selectionEnd)).length;
+        const direction = field.selectionDirection;
         field.value = value;
-        field.setSelectionRange(start, end);
+        field.setSelectionRange(start, end, direction);
       }
       onChange?.(event);
     }}

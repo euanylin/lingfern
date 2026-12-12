@@ -2,12 +2,13 @@ import { z } from 'zod';
 
 export const writingLimit = 2_000_000;
 export const writingDocxLimit = 24_000_000;
+export const writingFolderLimit = 200;
 const writingId = z.uuid();
 const wordPackage = z.string().min(4).max(writingDocxLimit * 4 / 3)
   .refine(value => value.length % 4 === 0 && !/[^A-Za-z0-9+/]/.test(value.replace(/={1,2}$/, '')), 'Invalid DOCX encoding');
 export const writingContent = z.object({
   title: z.string().trim().min(1).max(160),
-  folder: z.string().trim().max(200),
+  folder: z.string().trim().max(writingFolderLimit),
   markdown: z.string().max(writingLimit),
   deleted: z.boolean(),
   docx: wordPackage.optional(),

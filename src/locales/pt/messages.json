@@ -613,6 +613,7 @@
     "moveLeft": "Mover para a esquerda",
     "moveRight": "Mover para a direita",
     "autoSaveFailed": "Falha ao guardar automaticamente. Verifique o espaço disponível e guarde manualmente.",
+    "unsavedLeave": "O rascunho desta árvore sintática ainda não foi guardado. Sair mesmo assim?",
     "move": "Movimento",
     "chooseTrace": "Selecione o vestígio na posição de regresso e cancele o movimento.",
     "formRegenerated": "A árvore foi gerada novamente a partir do texto original. Use Desfazer para recuperar as alterações.",
@@ -772,6 +773,8 @@
     "removeAction": "Remover",
     "actions": "Ações para seleção",
     "removeTitle": "Remover conteúdo baixado?",
+    "retained": "Versão anterior guardada",
+    "removeRetainedDetail": "Remova {count} pacotes transferidos deste dispositivo, incluindo as versões anteriores. Pode voltar a transferi-los.",
     "removeDetail": "Remover {count} pacotes instalados ({size}) deste dispositivo. Você pode baixá-los novamente.",
     "general": "Materiais gerais"
   },

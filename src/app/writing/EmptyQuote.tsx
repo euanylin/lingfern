@@ -33,7 +33,16 @@ export function EmptyQuote({ text, resizing }: { text: string; resizing: boolean
       previousWidth = width;
       // Freeze line breaks while dragging.
       if (frozen && longest > 0) {
-        setFontSizeRem(frozen.fontSizeRem * Math.min(1, width / longest));
+        const available = Math.max(1, width - 1);
+        let size = frozen.fontSizeRem * Math.min(1, available / longest);
+        // Fallback glyphs can snap to whole-pixel advances, so scaling the
+        // original measured width isn't sufficient at a fractional font size.
+        for (let pass = 0; pass < 4; pass++) {
+          const measured = Math.max(...frozen.lines.map(line => measure(line, size * rootPx)));
+          if (measured <= available) break;
+          size = Math.max(.01, Math.min(size - .25 / rootPx, size * available / measured));
+        }
+        setFontSizeRem(size);
         return;
       }
       const next = fitEmptyQuote(text, width, measure, rootPx);

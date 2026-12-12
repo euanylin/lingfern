@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import raw from './fixtures/content/a1-reading.json';
-import { advance, attempts, claimSession, createSession, db, recordDictionaryUse, releaseSession, revealHint, saveDraft, sessionLockName, sessions, submit, whenLearningIdle } from '../src/data/db';
+import { advance, attempts, claimSession, createSession, db, exposures, markExposure, recordDictionaryUse, releaseSession, revealHint, saveDraft, sessionLockName, sessions, submit, whenLearningIdle } from '../src/data/db';
 
 beforeEach(async () => { await Promise.all(db.tables.map(table => table.clear())); });
 describe('local answer transactions', () => {
@@ -78,6 +78,28 @@ describe('local answer transactions', () => {
       await expect(whenLearningIdle(activate)).resolves.toBe(true);
     } finally { vi.unstubAllGlobals(); }
   });
+  it('does not claim or expose an archived active session even with a stale lease or held lock', async () => {
+    const original = await createSession(raw);
+    await claimSession(original.id, 'previous-owner', Date.now(), original.profileId, true);
+    await sessions.update(original.id, { recordsDeleted: true });
+    const archived = (await sessions.get(original.id))!;
+    const activate = vi.fn(() => true);
+    vi.stubGlobal('navigator', {});
+    try {
+      await expect(claimSession(original.id, 'reader', Date.now(), original.profileId)).resolves.toEqual(archived);
+      await expect(whenLearningIdle(activate)).resolves.toBe(true);
+      await sessions.update(original.id, { leaseUntil: 0 });
+      vi.stubGlobal('navigator', { locks: { query: async () => ({ held: [{ name: sessionLockName(original.id) }] }) } });
+      await expect(whenLearningIdle(activate)).resolves.toBe(true);
+      await expect(markExposure(original)).resolves.toBeUndefined();
+      await expect(submit(original.id, 'previous-owner', 1)).rejects.toThrow('RECORD_DELETED');
+      expect(await exposures.count()).toBe(0);
+      expect(await attempts.count()).toBe(0);
+      expect(await sessions.get(original.id)).toEqual({ ...archived, leaseUntil: 0 });
+      expect(activate).toHaveBeenCalledTimes(2);
+    } finally { vi.unstubAllGlobals(); }
+  });
+
   it('rolls back the answer when session writing fails, including completion', async () => {
     const s = await createSession(raw); await claimSession(s.id, 'tab-a');
     for (const answer of [1, 2, 1]) { await submit(s.id, 'tab-a', answer); await advance(s.id, 'tab-a'); }

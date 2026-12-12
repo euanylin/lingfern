@@ -17,6 +17,8 @@ import type { StoredEvent, StoredBatch, Clock } from './sync';
 import { gutenbergNotice, gutenbergTerms, isGutenbergSource } from '../shared/sourceLicence';
 import { writingDocumentLimit, writingVersionLimit, writingRevision, type WritingRevision } from '../shared/writing';
 
+import { recoverableWritingBranches } from './writingBranches';
+
 const currentNames = ['manifest.json', 'sessions.json', 'attempts.json', 'exposures.json', 'memories.json', 'feedbackNotes.json', 'syncEvents.json', 'syncBatches.json', 'syncClocks.json', 'syncConflicts.json'] as const;
 // Version 11 added the writing workspace: documents and their saved versions travel with the profile.
 const writingNames = ['writingDocuments.json', 'writingVersions.json'] as const;
@@ -61,7 +63,7 @@ export async function exportBackup(profileId: string, profileName?: string) {
   const selectedName = profileName === undefined ? undefined : manifestSchema.shape.profileName.parse(profileName);
   await bootstrapSyncEvents(profileId);
   await purgeDeletedRecords(profileId);
-  const { profile, ...snapshot } = await db.transaction('r', [profiles, sessions, attempts, exposures, memories, feedbackNotes, db.table('syncEvents'), db.table('syncBatches'), db.table('syncClocks'), db.table('syncConflicts'), db.table('writingDocuments'), db.table('writingVersions')], async () => ({
+  const { profile, ...snapshot } = await db.transaction('r', [profiles, sessions, attempts, exposures, memories, feedbackNotes, db.table('syncEvents'), db.table('syncBatches'), db.table('syncClocks'), db.table('syncConflicts'), db.table('writingDocuments'), db.table('writingVersions'), db.table('writingSyncBase')], async () => ({
       profile: await profiles.get(profileId),
       sessions: (await sessions.where('profileId').equals(profileId).toArray()).map(session => ({ ...session, owner: undefined, leaseUntil: 0, lockMode: undefined })),
       attempts: await attempts.where('profileId').equals(profileId).toArray(),
@@ -72,7 +74,7 @@ export async function exportBackup(profileId: string, profileName?: string) {
       syncBatches: await db.table('syncBatches').where('profileId').equals(profileId).filter(row => row.batch.formatVersion !== 4).toArray(),
       syncClocks: await db.table('syncClocks').where('profileId').equals(profileId).toArray(),
       syncConflicts: await db.table('syncConflicts').where('profileId').equals(profileId).filter(row => row.batch.formatVersion !== 4).toArray(),
-      writingDocuments: await db.table('writingDocuments').where('profileId').equals(profileId).toArray(),
+      writingDocuments: [...await db.table('writingDocuments').where('profileId').equals(profileId).toArray(), ...await recoverableWritingBranches(profileId)],
       writingVersions: await db.table('writingVersions').where('profileId').equals(profileId).toArray(),
     }));
   const legacyBatches = new Set(snapshot.syncBatches.filter(row => row.batch.events.some(legacyKeyEvent)).map(row => row.deviceId + '/' + row.batchId));

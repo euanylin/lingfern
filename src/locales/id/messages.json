@@ -613,6 +613,7 @@
     "moveLeft": "Geser ke kiri",
     "moveRight": "Geser ke kanan",
     "autoSaveFailed": "Gagal menyimpan otomatis. Periksa ruang penyimpanan dan simpan secara manual.",
+    "unsavedLeave": "Draf pohon sintaksis ini belum disimpan. Tetap keluar?",
     "move": "Pemindahan",
     "chooseTrace": "Pilih jejak di posisi tujuan kembali, lalu batalkan pemindahan.",
     "formRegenerated": "Pohon dibuat ulang dari teks sumber. Gunakan Urungkan untuk memulihkan perubahan Anda.",
@@ -772,6 +773,8 @@
     "removeAction": "Hapus",
     "actions": "Tindakan konten terpilih",
     "removeTitle": "Hapus konten unduhan?",
+    "retained": "Versi sebelumnya tersimpan",
+    "removeRetainedDetail": "Hapus {count} paket unduhan dari perangkat ini, termasuk versi sebelumnya. Anda dapat mengunduhnya lagi.",
     "removeDetail": "Hapus {count} paket terpasang ({size}) dari perangkat ini. Dapat diunduh lagi.",
     "general": "Materi umum"
   },

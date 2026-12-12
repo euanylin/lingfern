@@ -176,12 +176,19 @@ test('the assistant picker reads documents, worksheets, slides and source files 
   await expect(input).toBeEnabled();
   expect(await input.getAttribute('accept')).toBeNull();
   const packageFile = (path: string, xml: string) => Buffer.from(zipSync({ [path]: strToU8(xml) }));
+  const p = 'http://schemas.openxmlformats.org/presentationml/2006/main';
+  const r = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+  const slides = Buffer.from(zipSync({
+    'ppt/presentation.xml': strToU8(`<p:presentation xmlns:p="${p}" xmlns:r="${r}"><p:sldIdLst><p:sldId id="256" r:id="rId1"/></p:sldIdLst></p:presentation>`),
+    'ppt/_rels/presentation.xml.rels': strToU8(`<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${r}/slide" Target="slides/slide1.xml"/></Relationships>`),
+    'ppt/slides/slide1.xml': strToU8(`<p:sld xmlns:p="${p}" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><p:cSld><p:spTree><p:sp><p:txBody><a:p><a:r><a:t>Slide attachment text</a:t></a:r></a:p></p:txBody></p:sp></p:spTree></p:cSld></p:sld>`),
+  }));
   await input.setInputFiles([
     { name: 'notes.ts', mimeType: '', buffer: Buffer.from('const sample = "Source attachment";') },
     { name: 'reading.pdf', mimeType: 'application/pdf', buffer: pdf },
     { name: 'draft.docx', mimeType: '', buffer: await Packer.toBuffer(new Document({ sections: [{ children: [new Paragraph('Word attachment text')] }] })) },
     { name: 'rows.xlsx', mimeType: '', buffer: packageFile('xl/worksheets/sheet1.xml', '<worksheet><row><c r="A1" t="inlineStr"><is><t>Sheet attachment text</t></is></c></row></worksheet>') },
-    { name: 'slides.pptx', mimeType: '', buffer: packageFile('ppt/slides/slide1.xml', '<slide><p><r><t>Slide attachment text</t></r></p></slide>') },
+    { name: 'slides.pptx', mimeType: '', buffer: slides },
   ]);
   await expect(page.locator('.writing-attachment-chip')).toHaveCount(5);
   await page.getByRole('button', { name: '移除: notes.ts', exact: true }).click();

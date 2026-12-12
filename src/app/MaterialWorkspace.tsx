@@ -23,7 +23,7 @@ import { installSourcePack, listeningSourcePack } from '../data/sourcePacks';
 import type { OnlineDictionaryId } from './onlineDictionaries';
 import { downloadTextFile } from './downloadTextFile';
 
-export default function MaterialWorkspace({ session, initialAttempts, owner, locale, profileId, online, onlineDictionary, onSession, combinedSessions, pending, confirmLeave }: { session: Session; initialAttempts?: Attempt[]; owner: string; locale: Locale; profileId: string; online: boolean; onlineDictionary: OnlineDictionaryId; onSession: (session: Session) => void; combinedSessions: Session[]; pending: RefObject<Promise<void>>; confirmLeave: RefObject<() => boolean> }) {
+export default function MaterialWorkspace({ session, initialAttempts, owner, locale, profileId, online, onlineDictionary, onSession, combinedSessions, pending, audioCompletion, confirmLeave }: { session: Session; initialAttempts?: Attempt[]; owner: string; locale: Locale; profileId: string; online: boolean; onlineDictionary: OnlineDictionaryId; onSession: (session: Session) => void; combinedSessions: Session[]; pending: RefObject<Promise<void>>; audioCompletion: RefObject<Promise<void>>; confirmLeave: RefObject<() => boolean> }) {
   const t = copy[locale], w = messages('workspace')[locale], lesson = session.lesson, all = questions(lesson), instructionLocale = practiceLocale(lesson, locale);
   const material = all[session.position].material, listening = lesson.skill === 'listening', finished = session.status !== 'active';
   const restoredResult = useRef(finished && !!initialAttempts).current;
@@ -270,26 +270,31 @@ export default function MaterialWorkspace({ session, initialAttempts, owner, loc
       if (start.signal.aborted || audio.current !== player) { player.pause(); return; }
       const exposure = markExposure(live.current); playback.current = exposure; await exposure;
       if (start.signal.aborted || audio.current !== player) { player.pause(); return; }
-      setPlaying(true); await refresh();
+      // Native media events own the play state: a short recording may already have ended during the save.
+      await refresh();
     } catch (error) {
       player.pause();
       if (!start.signal.aborted) setAudioError(error instanceof AudioStartupTimeout ? 'timeout' : 'failed');
     }
     finally { if (audioStart.current === start) { audioStart.current = undefined; setAudioStarting(false); } }
   }
-  async function ended() {
+  function ended() {
     const player = audio.current;
     setPlaying(false);
     if (!player || !Number.isFinite(player.duration) || player.duration <= 0) return;
     const tolerance = Math.min(.15, player.duration * .01); let covered = 0;
     for (let index = 0; index < player.played.length; index++) { if (player.played.start(index) > covered + tolerance) return; covered = player.played.end(index); }
     if (covered < player.duration - tolerance) return;
-    try {
-      await playback.current;
-      const current = questions(live.current.lesson)[live.current.position];
-      if (audio.current !== player || !sameAudio(current.material, material)) return;
-      await recordPlayback(session.id, owner, current.question.id, true); await refresh();
-    } catch { if (audio.current === player) setError(saveErrorMessage); }
+    const current = questions(live.current.lesson)[live.current.position];
+    if (!sameAudio(current.material, material)) return;
+    // Submission and lease release wait for this recording-specific completion.
+    const completion = playback.current.then(async () => {
+      // Coverage belongs to the completed recording even if the player unmounts.
+      await recordPlayback(session.id, owner, current.question.id, true);
+      if (audio.current === player) await refresh();
+    }).catch(() => { if (audio.current === player) setError(saveErrorMessage); });
+    // Track lease-bound playback separately so an exposure delay cannot block draft edits.
+    audioCompletion.current = Promise.all([audioCompletion.current, completion]).then(() => {});
   }
   function retryDrafts() {
     for (const change of unsaved.current.values()) persist(change);
@@ -307,6 +312,7 @@ export default function MaterialWorkspace({ session, initialAttempts, owner, loc
     pending.current = pending.current.then(async () => {
       try {
         if (unsaved.current.size) throw new Error('SAVE');
+        if (listening) await audioCompletion.current;
         const result = await submitWorkspace(session.id, owner);
         setSaved(result.attempts); setPane('question'); publishSession(result.session);
       } catch (cause) {
@@ -387,7 +393,7 @@ export default function MaterialWorkspace({ session, initialAttempts, owner, loc
           </section>; })}
           {!finished && (nextMaterial ? <button className="button" type="button" onClick={() => void navigate(nextMaterial.questions[0].id)} disabled={busy || saving}>{t.next}</button> : <button className="primary" disabled={busy || saving} type="submit">{busy ? t.saving : w.submitAll}</button>)}
         </form>
-        {lesson.mode === 'check' && !finished && <button className="button" type="button" disabled={busy || saving} onClick={async () => { setBusy(true); try { await pending.current; if (unsaved.current.size) throw new Error('SAVE'); publishSession(await endCheck(session.id, owner)); } catch { setError(saveErrorMessage); } finally { setBusy(false); } }}>{t.endCheck}</button>}
+        {lesson.mode === 'check' && !finished && <button className="button" type="button" disabled={busy || saving} onClick={async () => { setBusy(true); try { await pending.current; await audioCompletion.current; if (unsaved.current.size) throw new Error('SAVE'); publishSession(await endCheck(session.id, owner)); } catch { setError(saveErrorMessage); } finally { setBusy(false); } }}>{t.endCheck}</button>}
         {finished && <section className="feedback" data-restored={restoredResult || undefined}><h2 id="workspace-result" tabIndex={-1}>{session.status === 'ended' ? t.checkEnded : t.completed}</h2><p className="muted">{w.groups}: {all.length} · {w.blank}: {all.reduce((sum, item) => sum + ('gaps' in item.question ? item.question.gaps.length : 'rows' in item.question ? item.question.rows.length : 'kind' in item.question && item.question.kind === 'completion' ? 1 : 0), 0)} · {w.slots}: {number - 1}</p>{session.status === 'completed' && points.length > 0 && <p>{scoredPoints.length > 0 && <>{w.score}: {scoredPoints.filter(point => point.correct).length}/{scoredPoints.length} · </>}{points.length - scoredPoints.length} {t.unscored}</p>}{grading.controls}{numbered.map(item => {
           const record = saved.find(record => record.questionId === item.question.id);
           if (!record && session.workspace?.skipped?.includes(item.question.id)) return <article className="workspace-review" key={item.question.id}><h3 lang="en">{item.start}. {item.question.prompt}</h3><p>{w.skipped}</p></article>;

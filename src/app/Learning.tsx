@@ -1,5 +1,6 @@
 import { useEffect, useImperativeHandle, useRef, useState, type Ref } from 'react';
-import { attempts, beginCheck, claimSession, markExposure, releaseSession, sessionLockName, sessions, type Attempt, type Session } from '../data/db';
+import { liveQuery } from 'dexie';
+import { attempts, beginCheck, claimSession, markExposure, releaseSession as releaseOwnedSession, sessionLockName, sessions, type Attempt, type Session } from '../data/db';
 import { contentLanguage, contentText } from '../locales';
 import { practiceLocale, type Locale } from '../shared/content';
 import { deletionCopy } from './DeleteRecord';
@@ -22,78 +23,109 @@ function acquireSessionLock(id: string): Promise<(() => void) | undefined> {
 
 export type LearningHandle = { release: () => Promise<void>; confirmLeave: () => boolean };
 
-export default function Learning({ ref, onEntryRead, owner, id, profileId, locale, online, onlineDictionary, combinedSessions }: { ref?: Ref<LearningHandle>; onEntryRead?: () => void; owner: string; id: string; profileId: string; locale: Locale; online: boolean; onlineDictionary: OnlineDictionaryId; combinedSessions: Session[] }) {
-  const t = copy[locale], [session, setSession] = useState<Session>(), [error, setError] = useState(''), [busy, setBusy] = useState(false);
+export default function Learning({ ref, onEntryRead, onArchive, owner, id, profileId, locale, online, onlineDictionary, combinedSessions }: { ref?: Ref<LearningHandle>; onEntryRead?: () => void; onArchive?: () => void; owner: string; id: string; profileId: string; locale: Locale; online: boolean; onlineDictionary: OnlineDictionaryId; combinedSessions: Session[] }) {
+  const t = copy[locale], [session, storeSession] = useState<Session>(), [error, setError] = useState(''), [busy, setBusy] = useState(false);
   const mounted = useRef(true), loading = useRef(false), lockRelease = useRef<(() => void) | undefined>(undefined), claimPending = useRef<Promise<Session> | undefined>(undefined);
-  const pending = useRef(Promise.resolve()), confirmLeave = useRef(() => true);
+  const pending = useRef(Promise.resolve()), audioCompletion = useRef(Promise.resolve()), confirmLeave = useRef(() => true);
   const releasing = useRef<Promise<void> | undefined>(undefined);
   const initialAttempts = useRef<Attempt[] | undefined>(undefined);
+  const archived = useRef(false);
+  function unlock() {
+    lockRelease.current?.(); lockRelease.current = undefined;
+  }
+  function showArchive(current: Session) {
+    if (!mounted.current || archived.current) return;
+    archived.current = true;
+    unlock();
+    confirmLeave.current = () => true;
+    storeSession(current);
+    onArchive?.();
+    onEntryRead?.();
+  }
+  function setSession(current: Session) {
+    if (!mounted.current) return;
+    if (current.recordsDeleted) showArchive(current);
+    else if (!archived.current) storeSession(current);
+  }
+  async function releaseSession(sessionId: string, leaseOwner: string) {
+    if (!archived.current) await releaseOwnedSession(sessionId, leaseOwner);
+  }
   function release() {
     mounted.current = false;
     // Drain writes and claims before releasing the lease once.
-    return releasing.current ??= Promise.allSettled([claimPending.current, pending.current]).then(async () => {
+    return releasing.current ??= Promise.allSettled([claimPending.current, pending.current, audioCompletion.current]).then(async () => {
       try { await releaseSession(id, owner); }
       catch { /* The lease expires if storage is unavailable. */ }
-      finally { lockRelease.current?.(); lockRelease.current = undefined; }
+      finally { unlock(); }
     });
   }
   useImperativeHandle(ref, () => ({ release, confirmLeave: () => confirmLeave.current() }));
   async function load() {
-    if (loading.current) return;
+    if (loading.current || archived.current) return;
     loading.current = true;
     setError('');
     try {
       const saved = await sessions.get(id);
       if (!saved || saved.profileId !== profileId) throw new Error('NOT_FOUND');
-      if (!mounted.current) return;
+      if (!mounted.current || archived.current) return;
+      if (saved.recordsDeleted) { showArchive(saved); return; }
       if (navigator.locks && !lockRelease.current) {
         const release = await acquireSessionLock(id);
-        if (!mounted.current) { release?.(); return; }
+        if (!mounted.current || archived.current) { release?.(); return; }
         lockRelease.current = release;
       }
       const claim = claimSession(id, owner, Date.now(), profileId, !!lockRelease.current);
       claimPending.current = claim;
       const current = await claim.finally(() => { if (claimPending.current === claim) claimPending.current = undefined; });
-      if (!mounted.current) return;
-      if (!initialAttempts.current && !current.recordsDeleted) {
+      if (!mounted.current || archived.current) return;
+      if (current.recordsDeleted) { showArchive(current); return; }
+      if (!initialAttempts.current) {
         const records = await attempts.where('sessionId').equals(id).toArray().catch(async () => {
-          await releaseSession(id, owner).catch(() => {});
+          await releaseOwnedSession(id, owner).catch(() => {});
           throw new Error('READ');
         });
-        if (!mounted.current) return;
+        if (!mounted.current || archived.current) return;
         initialAttempts.current = records;
       }
       if ((current.lesson.skill === 'reading' || current.assistance.audioCompleted) && (current.lesson.mode !== 'check' || current.checkStartedAt) && current.status === 'active') await markExposure(current);
-      if (mounted.current) { setSession(current); onEntryRead?.(); }
+      if (mounted.current && !archived.current) { setSession(current); onEntryRead?.(); }
     } catch (cause) {
+      if (archived.current) return;
       const reason = cause instanceof Error ? cause.message : 'READ';
-      if (!initialAttempts.current || blockingErrors.includes(reason)) { lockRelease.current?.(); lockRelease.current = undefined; }
+      if (!initialAttempts.current || blockingErrors.includes(reason)) unlock();
       if (reason === 'CHECK_DEVICE') {
         const saved = await sessions.get(id).catch(() => undefined);
-        if (mounted.current && saved?.profileId === profileId && saved.lesson.mode === 'check') setSession(saved);
+        if (saved?.profileId === profileId && saved.lesson.mode === 'check') setSession(saved);
       }
       if (mounted.current) { setError(reason); onEntryRead?.(); }
     } finally { loading.current = false; }
   }
   useEffect(() => {
     mounted.current = true; releasing.current = undefined; void load();
+    // A sync deletion can archive this lesson while the route remains open.
+    const observer = liveQuery(() => sessions.get(id)).subscribe({
+      next: current => { if (current?.profileId === profileId && current.recordsDeleted) showArchive(current); },
+      error: () => { /* The heartbeat rechecks storage when the observer cannot. */ },
+    });
     const heartbeat = setInterval(() => {
-      if (!mounted.current || !initialAttempts.current || loading.current || claimPending.current || navigator.locks && !lockRelease.current) return;
+      if (!mounted.current || archived.current || !initialAttempts.current || loading.current || claimPending.current || navigator.locks && !lockRelease.current) return;
       const claim = claimSession(id, owner, Date.now(), profileId);
       claimPending.current = claim;
       void claim.then(current => {
-        if (!mounted.current || current.status === 'active' && !current.recordsDeleted) return;
+        if (!mounted.current || archived.current) return;
+        if (current.recordsDeleted) { showArchive(current); return; }
+        if (current.status === 'active') return;
         // Recheck progress after tab suspension.
-        setSession(previous => previous?.status === current.status && previous.recordsDeleted === current.recordsDeleted ? previous : current);
+        storeSession(previous => previous?.status === current.status && previous.recordsDeleted === current.recordsDeleted ? previous : current);
         setError(previous => previous === 'BUSY' ? '' : previous);
       }).catch(cause => {
-        if (!mounted.current) return;
+        if (!mounted.current || archived.current) return;
         if (cause instanceof Error && cause.message === 'CHECK_DEVICE') void load();
         else setError(cause instanceof Error && ['BUSY', 'NOT_FOUND'].includes(cause.message) ? cause.message : 'READ');
       }).finally(() => { if (claimPending.current === claim) claimPending.current = undefined; });
     }, 5000);
     return () => {
-      mounted.current = false; clearInterval(heartbeat);
+      mounted.current = false; clearInterval(heartbeat); observer.unsubscribe();
       void release().catch(() => {});
     };
   }, [id]);
@@ -110,5 +142,5 @@ export default function Learning({ ref, onEntryRead, owner, id, profileId, local
     <button className="primary" disabled={busy} onClick={async () => { setBusy(true); try { setSession(await beginCheck(id, owner)); } catch (cause) { setError(cause instanceof Error ? cause.message : 'READ'); } finally { setBusy(false); } }}>{t.checkBegin}</button>
   </section>;
   // Preserve unsaved input after transient storage failures.
-  return <>{error === 'BUSY' ? retryAndLeave : error && <div className="error" role="alert">{message} <button className="button" onClick={() => void load()}>{t.retry}</button></div>}<MaterialWorkspace session={session} initialAttempts={initialAttempts.current} owner={owner} locale={locale} profileId={profileId} online={online} onlineDictionary={onlineDictionary} onSession={setSession} combinedSessions={combinedSessions} pending={pending} confirmLeave={confirmLeave}/></>;
+  return <>{error === 'BUSY' ? retryAndLeave : error && <div className="error" role="alert">{message} <button className="button" onClick={() => void load()}>{t.retry}</button></div>}<MaterialWorkspace session={session} initialAttempts={initialAttempts.current} owner={owner} locale={locale} profileId={profileId} online={online} onlineDictionary={onlineDictionary} onSession={setSession} combinedSessions={combinedSessions} pending={pending} audioCompletion={audioCompletion} confirmLeave={confirmLeave}/></>;
 }

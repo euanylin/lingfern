@@ -138,6 +138,8 @@ it('keeps the local sync parent when a matching download overlaps an upload queu
     });
   });
   try { await applyWritingSync(profile); } finally { intercept.mockRestore(); }
+  // Once sealed, this parent must survive subsequent queue coalescing.
+  await pendingSyncBatch(profile);
   const next = await saveWriting(profile, local.id, local.revision, { ...content, markdown: 'Next draft' });
   await queueWriting(profile, next);
   const events = await readSyncEvents(profile, db, ['writing_version']);

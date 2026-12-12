@@ -30,6 +30,8 @@ test('saved feedback can be selectively exported without contacting an AI site',
   const markdown = Buffer.concat(markdownChunks).toString('utf8');
   expect(markdown).toContain('## 请求\n再举一个例子');
   expect(markdown).not.toContain('Meet at the library at ten.');
+  // Exercise the real, origin-scoped clipboard instead of the runner defaults.
+  await page.context().grantPermissions(['clipboard-read', 'clipboard-write'], { origin: new URL(page.url()).origin });
   await page.getByRole('button', { name: '复制 Markdown' }).click();
   await expect(page.getByRole('status').filter({ hasText: '已复制。' })).toBeVisible();
   await page.evaluate(() => {
@@ -126,15 +128,18 @@ test('pending feedback saves reject duplicate clicks and preserve the approved d
     feedbackNotes.add = async (note: unknown) => { await db.constructor.waitFor(pending); return add(note); };
   });
   const save = handoff.getByRole('button', { name: '保存为笔记', exact: true });
-  await save.evaluate(button => { (button as HTMLButtonElement).click(); (button as HTMLButtonElement).click(); });
+  const summary = handoff.locator(':scope > summary');
+  await save.evaluate(button => { (button as HTMLButtonElement).focus(); (button as HTMLButtonElement).click(); (button as HTMLButtonElement).click(); });
   try {
     await expect(save).toBeDisabled();
     await expect(pasted).toBeDisabled();
     await expect(handoff.getByRole('button', { name: '检查反馈', exact: true })).toBeDisabled();
     await expect(handoff.getByLabel('选择 JSON 反馈')).toBeDisabled();
+    await summary.focus();
   } finally { await page.evaluate(() => window.dispatchEvent(new Event('release-feedback-save'))); }
   await expect(handoff.getByRole('status').filter({ hasText: '反馈已保存为笔记。' })).toBeVisible();
   await expect(pasted).toBeEnabled();
+  await expect(summary).toBeFocused();
   expect(await page.evaluate(async () => (await (await import('/src/data/db.ts' as string)).feedbackNotes.toArray()).map((note: { content: string }) => note.content))).toEqual(['One approved synthetic feedback note.']);
   await page.reload();
   await page.locator('.ai-handoff').first().locator(':scope > summary').click();

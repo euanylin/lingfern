@@ -261,3 +261,25 @@ it('retains the last changed draft across navigation, retries and profile restor
   files['manifest.json'] = new TextEncoder().encode(JSON.stringify({ ...manifest, version: 9 }));
   await expect(inspectBackup(zipSync(files))).rejects.toThrow('BACKUP_REFERENCE');
 });
+
+it('records a delayed finished clip on its previous recording without completing the current one', async () => {
+  const { groupedListening } = await import('./fixtures/workspace-lessons');
+  const { recordPlayback } = await import('../src/data/db');
+  const lesson = lessonSchema.parse(groupedListening()), [first, same, other] = lesson.materials;
+  for (const playingGroup of [first, same]) {
+    const run = await createSession(lesson, 'p');
+    await claimSession(run.id, 'owner');
+    await selectWorkspaceQuestion(run.id, 'owner', playingGroup.questions[0].id);
+    await recordPlayback(run.id, 'owner', playingGroup.questions[0].id, false);
+    await selectWorkspaceQuestion(run.id, 'owner', other.questions[0].id);
+    await expect(recordPlayback(run.id, 'wrong-owner', first.questions[0].id, true)).rejects.toThrow('BUSY');
+    await expect(recordPlayback(run.id, 'owner', first.questions[0].id, false)).rejects.toThrow('CONFLICT');
+    await expect(recordPlayback(run.id, 'owner', first.questions[0].id, true)).resolves.toMatchObject({ playbackRequests: 1, audioCompleted: true });
+    await expect(recordPlayback(run.id, 'owner', same.questions[0].id, true)).rejects.toThrow('CONFLICT');
+    const current = await sessions.get(run.id);
+    expect(current?.assistance.audioCompleted).toBe(false);
+    expect(current?.workspace?.assistance[first.id]).toMatchObject({ playbackRequests: 1, audioCompleted: true });
+    const previous = await selectWorkspaceQuestion(run.id, 'owner', first.questions[0].id);
+    expect(previous.assistance).toMatchObject({ playbackRequests: 1, audioCompleted: true });
+  }
+});

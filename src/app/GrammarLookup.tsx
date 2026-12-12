@@ -20,6 +20,8 @@ type Prose = { title: string; question: string; summary: string; usage: string; 
 const labels = messages('grammarLookup');
 const initial = (headword: string) => headword.match(/[a-z]/i)?.[0].toUpperCase() ?? '#';
 const bundled = (locale: Locale): locale is 'zh-Hans' | 'zh-Hant' | 'en' => locale === 'zh-Hans' || locale === 'zh-Hant' || locale === 'en';
+// Match query and catalogue with the same compatibility and apostrophe rules.
+const searchKey = (value: string, locale: Locale) => value.normalize('NFKC').replace(/[‘’]/g, "'").trim().toLocaleLowerCase(locale);
 const labelText = (locale: Locale, label: string) => `${label}${locale === 'zh-Hans' || locale === 'zh-Hant' || locale === 'ja' ? '：' : ': '}`;
 
 /** Choose equal columns that fit, keeping each row's button count as close as the width allows. */
@@ -57,6 +59,7 @@ export function GrammarLookup({ locale, online, profileId, initialQuery = '', in
   const [translation, setTranslation] = useState<{ locale: Locale; overlay: Overlay | null }>();
   const translated = initialOverlay !== undefined ? { locale, overlay: initialOverlay } : translation?.locale === locale ? translation : undefined;
   const overlay = translated?.overlay ?? null;
+  const hasOverlay = overlay !== null;
   const visibleEntries = bundled(locale) || translated ? entries : undefined;
   const restoringEntries = useBriefReferenceWait((initialData !== undefined || !!initialQuery) && !visibleEntries && !reference.failed);
   const [query, setQuery] = useState(() => initialQuery.slice(0, 80).replace(/\p{Cs}$/u, ''));
@@ -73,11 +76,18 @@ export function GrammarLookup({ locale, online, profileId, initialQuery = '', in
     setDestination({ headword: entry.headword, focus: true });
   }, []);
   useEffect(() => {
-    if (bundled(locale) || initialTranslation !== undefined) return;
-    let live = true;
-    void fetch(`/grammar/i18n/${locale}.json`).then(async response => { if (!response.ok) throw new Error('GRAMMAR_LOCALE_UNAVAILABLE'); return overlaySchema.parse(await response.json()); }).catch(() => null).then(overlay => { if (live) setTranslation({ locale, overlay }); });
-    return () => { live = false; };
-  }, [locale, initialTranslation]);
+    if (bundled(locale) || initialTranslation !== undefined || hasOverlay) return;
+    // Keep the fallback visible and retry on connectivity changes until this locale is available.
+    // Still try while offline: the service worker may already have the translation.
+    const controller = new AbortController();
+    void fetch(`/grammar/i18n/${locale}.json`, { signal: controller.signal }).then(async response => {
+      if (!response.ok) throw new Error('GRAMMAR_LOCALE_UNAVAILABLE');
+      return overlaySchema.parse(await response.json());
+    }).catch(() => null).then(overlay => {
+      if (!controller.signal.aborted) setTranslation({ locale, overlay });
+    });
+    return () => controller.abort();
+  }, [locale, initialTranslation, online, hasOverlay]);
   useEffect(() => {
     if (disabled || !destination || !visibleEntries) return;
     const entry = visibleEntries.find(item => item.headword === destination.headword);
@@ -89,12 +99,12 @@ export function GrammarLookup({ locale, online, profileId, initialQuery = '', in
     }
     setDestination(null);
   }, [visibleEntries, destination, disabled, remember]);
-  const term = query.normalize('NFKC').trim().toLocaleLowerCase(locale);
+  const term = searchKey(query, locale);
   const indexed = useMemo(() => visibleEntries?.map(entry => {
     const { prose } = proseFor(entry, locale, overlay);
     const extra = overlay?.[entry.id];
-    return { entry, initial: initial(entry.headword), headword: entry.headword.toLocaleLowerCase(locale),
-      terms: [entry.id, entry.headword, ...Object.values(entry.title), ...Object.values(entry.question), ...Object.values(entry.summary), ...Object.values(entry.usage), ...Object.values(entry.pitfall), ...entry.keywords, prose.title, prose.question, prose.summary, prose.usage, prose.pitfall, ...(extra?.keywords ?? []), entry.pattern, entry.example, ...entry.examples, entry.contrast].map(value => value.toLocaleLowerCase(locale)) };
+    return { entry, initial: initial(entry.headword), headword: searchKey(entry.headword, locale),
+      terms: [entry.id, entry.headword, ...Object.values(entry.title), ...Object.values(entry.question), ...Object.values(entry.summary), ...Object.values(entry.usage), ...Object.values(entry.pitfall), ...entry.keywords, prose.title, prose.question, prose.summary, prose.usage, prose.pitfall, ...(extra?.keywords ?? []), entry.pattern, entry.example, ...entry.examples, entry.contrast].map(value => searchKey(value, locale)) };
   }) ?? [], [visibleEntries, locale, overlay]);
   const matches = indexed.filter(item => term ? item.terms.some(value => value.includes(term)) : !letter || item.initial === letter)
     .sort((a, b) => term ? Number(b.headword === term) - Number(a.headword === term) || Number(b.headword.startsWith(term)) - Number(a.headword.startsWith(term)) : 0).map(item => item.entry);
@@ -122,7 +132,7 @@ export function GrammarLookup({ locale, online, profileId, initialQuery = '', in
     return () => observer.disconnect();
   }, [letters.join(''), t.all]);
   return <section className="reference-page grammar-page" hidden={restoringEntries}><h1>{t.title}</h1>
-    <label className="reference-search">{t.search}<SingleLineField ref={searchInput} disabled={disabled} enterKeyHint="search" value={query} onChange={event => { setQuery(event.target.value); setLetter(''); }} onBlur={() => void remember(query)} onKeyDown={event => { if (event.key === 'Enter') void remember(query); }} maxLength={80}/></label>
+    <label className="reference-search">{t.search}<SingleLineField pastedLineBreak=" " ref={searchInput} disabled={disabled} enterKeyHint="search" value={query} onChange={event => { setQuery(event.target.value); setLetter(''); }} onBlur={() => void remember(query)} onKeyDown={event => { if (event.key === 'Enter') void remember(query); }} maxLength={80}/></label>
     <section className="online-lookup" aria-label={t.online}>
       <div className="online-lookup-links">{online ? <a href={cambridgeGrammarUrl(query)} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer" onClick={() => void remember(query)}>{t.online} <span aria-hidden="true">↗</span></a> : <span className="online-lookup-disabled" aria-disabled="true">{t.online} ↗</span>}</div>
       <p className="muted">{online ? t.privacy : t.offline}</p>

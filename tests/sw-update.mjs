@@ -5,10 +5,20 @@ import { createServer } from 'node:http';
 import { readFile, readdir } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { chromium, expect } from '@playwright/test';
+import { archivedActiveRecovery, captureUpdateWritingFixture, nativeWritingRecovery, writingRevisionRecovery, learningUpgradeRecovery, schemaConnectionRecovery, writingRecovery } from './sw-update-recovery.mjs';
 
 const root = resolve(process.env.LINGFERN_SW_TEST_DIST ?? 'dist');
 const previousBuild = process.argv.find(argument => argument.startsWith('--previous-dist='))?.slice('--previous-dist='.length);
 const previousRoot = previousBuild ? resolve(previousBuild) : root;
+const writingMode = process.argv.includes('--writing-recovery');
+const nativeMode = process.argv.includes('--native-writing-recovery');
+const schemaMode = process.argv.includes('--schema-connections');
+const conflictMode = process.argv.includes('--writing-revision-conflict');
+const learningMode = process.argv.find(argument => argument.startsWith('--learning-recovery='))?.split('=')[1];
+if (learningMode) assert(previousBuild && ['listening', 'combined'].includes(learningMode), 'Learning upgrade requires a distinct preceding build');
+const archivedMode = process.argv.includes('--archived-active');
+assert([writingMode, archivedMode, nativeMode, conflictMode, !!learningMode, schemaMode].filter(Boolean).length <= 1, 'Choose one update-recovery scenario');
+if (writingMode || archivedMode) assert(!previousBuild, 'Exercise the candidate client using two real workers from the same application build');
 const entry = await readFile(join(root, 'sw.js'), 'utf8');
 const imports = [...entry.matchAll(/["'](\/assets\/sw-(?:precache|runtime)-[0-9a-f]{64}\.js)["']/g)].map(match => match[1]);
 const manifestPath = imports.find(path => path.startsWith('/assets/sw-precache-'));
@@ -35,10 +45,18 @@ let invalidUpdate = false;
 let rejectedScripts = 0, rejectedAssets = 0;
 let installDelay = 0;
 let checkDelay = 0;
-const mime = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.webmanifest': 'application/manifest+json', '.json': 'application/json' };
+let installFence;
+const installOffline = process.argv.includes('--install-offline');
+if (installOffline) assert(previousBuild, 'Install interruption requires an independently built predecessor');
+const mime = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.webmanifest': 'application/manifest+json', '.json': 'application/json', '.mp3': 'audio/mpeg', '.wav': 'audio/wav', '.ogg': 'audio/ogg' };
 const server = createServer(async (request, response) => {
   const pathname = new URL(request.url ?? '/', 'http://localhost').pathname;
   requests.push(pathname);
+  if (installFence?.pathname === pathname) {
+    // Keep the required response open until another revision has reached CacheStorage.
+    installFence.response = response;
+    return;
+  }
   if ((pathname === '/sw.js' && invalidUpdate === 'unavailable') || pathname === '/assets/missing-worker-runtime.js') {
     rejectedScripts++;
     response.writeHead(503).end();
@@ -76,7 +94,7 @@ if (!address || typeof address === 'string') throw new Error('No local server');
 const origin = `http://127.0.0.1:${address.port}`;
 const browser = await chromium.launch({ channel: 'chrome', headless: true });
 try {
-  if (!previousBuild) {
+  if (!previousBuild && !writingMode && !archivedMode && !nativeMode && !conflictMode && !learningMode && !schemaMode) {
     const fresh = await browser.newContext({ locale: 'zh-CN', viewport: { width: 393, height: 851 }, isMobile: true, hasTouch: true });
     try {
       invalidUpdate = 'unavailable';
@@ -132,7 +150,43 @@ try {
   await page.getByText('检查更新需要联网。').waitFor();
   await context.setOffline(false);
   console.log('Update check: current and offline checks passed.');
-  if (process.argv.includes('--retained-tab')) {
+  async function clearHttpAndStopWorkers(target) {
+    const cdp = await context.newCDPSession(target);
+    try {
+      await cdp.send('Network.clearBrowserCache');
+      await cdp.send('ServiceWorker.enable');
+      await cdp.send('ServiceWorker.stopAllWorkers');
+    } finally { await cdp.detach(); }
+  }
+  const missingPrecache = target => target.evaluate(async entries => {
+    const name = (await caches.keys()).find(name => name.startsWith('workbox-precache-'));
+    if (!name) throw new Error('Expected the active precache');
+    const cached = new Set((await (await caches.open(name)).keys()).map(request => request.url));
+    return entries.filter(({ url, revision }) => {
+      const key = new URL(url, location.origin);
+      if (revision) key.searchParams.set('__WB_REVISION__', revision);
+      return !cached.has(key.href);
+    }).map(item => new URL(item.url, location.origin).pathname);
+  }, entries);
+
+  async function startUpdate() {
+    updated = true;
+    await page.evaluate(async () => { await (await navigator.serviceWorker.getRegistration('/')).update(); });
+  }
+
+  if (schemaMode) {
+    await schemaConnectionRecovery({ page, browser, origin });
+  } else if (learningMode) {
+    await learningUpgradeRecovery({ page, context, origin, startUpdate, clearHttpAndStopWorkers, currentScripts, previousScripts, learningMode });
+  } else if (nativeMode) {
+    await nativeWritingRecovery({ page, context, origin, startUpdate });
+  } else if (conflictMode) {
+    await writingRevisionRecovery({ page, context, origin, startUpdate });
+  } else if (writingMode) {
+    await writingRecovery({ page, context, origin, startUpdate });
+  } else if (archivedMode) {
+    await archivedActiveRecovery({ page, context, origin, startUpdate });
+  } else if (process.argv.includes('--retained-tab')) {
     assert(previousBuild, 'Provide an archived application with a different lazy module and independent tab confirmation');
     const [oldFiles, newFiles] = await Promise.all([previousRoot, root].map(dir => readdir(join(dir, 'assets'))));
     const references = [
@@ -151,6 +205,19 @@ try {
     updated = true;
     await page.evaluate(async () => { await (await navigator.serviceWorker.getRegistration('/')).update(); });
     await library.locator('.update-later').click();
+    await page.locator('.settings-update-row[data-update-ready=true]').waitFor();
+    assert.deepEqual(await page.evaluate(async () => {
+      const reg = await navigator.serviceWorker.getRegistration('/');
+      return { waiting: reg?.waiting?.state, oldControls: reg?.active === navigator.serviceWorker.controller };
+    }), { waiting: 'installed', oldControls: true });
+    await page.evaluate(() => {
+      sessionStorage.removeItem('matrix:controllerchange');
+      navigator.serviceWorker.addEventListener('controllerchange', () => {
+        sessionStorage.setItem('matrix:controllerchange', 'observed');
+      }, { once: true });
+    });
+    await context.setOffline(true);
+    await clearHttpAndStopWorkers(page);
     await page.locator('.settings-update-row[data-update-ready=true]').click();
     const refreshed = page.waitForEvent('load');
     await page.getByRole('dialog').getByRole('button', { name: '立即更新', exact: true }).click();
@@ -159,11 +226,10 @@ try {
     await expect(library.locator('.offline-search textarea')).toHaveValue('retained tab');
     assert.equal(await library.evaluate(() => performance.timeOrigin), document);
     assert.equal(await library.evaluate(path => performance.getEntriesByName(location.origin + path).length, chunk), 0);
-    const cdp = await context.newCDPSession(library);
-    await context.setOffline(true);
-    await cdp.send('Network.clearBrowserCache');
-    await cdp.send('ServiceWorker.enable');
-    await cdp.send('ServiceWorker.stopAllWorkers');
+    assert.equal(await page.evaluate(() => sessionStorage.getItem('matrix:controllerchange')), 'observed');
+    assert.deepEqual(await page.locator('script[type=module]').evaluateAll(scripts => scripts.map(script => script.getAttribute('src'))), currentScripts);
+    assert.equal(await page.locator('link[rel=stylesheet]').getAttribute('href'), currentStyle);
+    await clearHttpAndStopWorkers(library);
     await library.locator(`a[href="${reference.route}"]`).first().click();
     await expect(library.locator(reference.heading)).toBeVisible();
     assert.equal(await library.evaluate(() => performance.timeOrigin), document);
@@ -363,6 +429,7 @@ try {
     }
     console.log('PASS: preparation is distinct from checking; the real waiting worker activates after confirmation; failed next update preserves the active offline application; six widths/themes and200% text pass.');
   } else {
+  const savedWriting = installOffline ? await captureUpdateWritingFixture(context, origin) : undefined;
   await page.goto(`${origin}/today`);
   if (previousBuild) await page.evaluate(() => new Promise((resolve, reject) => {
     const open = indexedDB.open('lingfern'); open.onerror = () => reject(open.error);
@@ -440,12 +507,58 @@ try {
   await answerVisible(page); assert.deepEqual(await savedState(page), saved);
   await context.setOffline(false);
   invalidUpdate = false;
+  if (installOffline) {
+    const installation = await context.newPage();
+    await installation.goto(`${origin}/settings`);
+    const check = installation.getByRole('button', { name: '检查更新' });
+    await check.waitFor();
+    const missing = await missingPrecache(installation);
+    const completedPath = missing[0], heldPath = missing.find(path => path !== completedPath);
+    assert(completedPath && heldPath, 'A real update needs two distinct missing revision paths for the interruption');
+    const fence = { pathname: heldPath, response: undefined };
+    installFence = fence;
+    try {
+      updated = true;
+      await check.click();
+      await expect.poll(() => !!fence.response, { timeout: 30_000 }).toBe(true);
+      assert.equal(await installation.evaluate(async () => {
+        const reg = await navigator.serviceWorker.getRegistration('/');
+        window.matrixInstalling = reg?.installing;
+        return window.matrixInstalling?.state;
+      }), 'installing');
+      await expect.poll(async () => (await missingPrecache(installation)).includes(completedPath), { timeout: 30_000 }).toBe(false);
+      assert.equal(fence.response.writableEnded, false);
+      await context.setOffline(true);
+      fence.response.destroy();
+      await installation.waitForFunction(() => window.matrixInstalling?.state === 'redundant');
+      assert.deepEqual(await installation.evaluate(async () => {
+        const reg = await navigator.serviceWorker.getRegistration('/');
+        return { oldControls: !!reg?.active && reg.active === navigator.serviceWorker.controller, waiting: !!reg?.waiting };
+      }), { oldControls: true, waiting: false });
+      await clearHttpAndStopWorkers(page);
+      await page.reload();
+      await answerVisible(page);
+      assert.deepEqual(await savedState(page), saved);
+      await savedWriting?.assertUnchanged(page);
+      assert.deepEqual(await page.locator('script[type=module]').evaluateAll(scripts => scripts.map(script => script.getAttribute('src'))), previousScripts);
+    } finally {
+      installFence = undefined;
+      fence.response?.destroy();
+      await installation.close();
+      await context.setOffline(false);
+    }
+    console.log('PASS: an interrupted install kept the previous application runnable offline with its original saved practice.');
+  }
   updated = true;
   const checker = await context.newPage();
   await checker.goto(`${origin}/settings`);
   // Automatic discovery may replace the check button before this tab settles.
   await checker.evaluate(async () => (await navigator.serviceWorker.ready).update());
   await checker.getByText('立即更新', { exact: true }).waitFor();
+  if (installOffline) {
+    assert.deepEqual(await missingPrecache(checker), []);
+    console.log('PASS: retry installed the same candidate with its full precache.');
+  }
   await checker.close();
   console.log('Update check: valid update waiting.');
   await page.waitForFunction(async () => !!(await navigator.serviceWorker.getRegistration())?.waiting, { timeout: 15000 });
@@ -493,6 +606,79 @@ try {
   assert.deepEqual(await page.locator('script[type=module]').evaluateAll(scripts => scripts.map(script => script.getAttribute('src'))), currentScripts);
   assert.deepEqual(await savedState(page), saved);
   if (previousBuild) {
+    // Reopen the actual predecessor session under the updated worker, not a seeded current session.
+    await context.setOffline(true);
+    await clearHttpAndStopWorkers(page);
+    await page.goto(origin + sessionPath);
+    await expect(page.locator('.material-workspace')).toBeVisible();
+    assert.deepEqual(await savedState(page), saved);
+    const lesson = saved.sessions[0].lesson;
+    const questions = lesson.materials.flatMap(material => material.questions);
+    const slots = question => question.gaps?.length ?? question.rows?.length ?? question.pairs?.length ?? question.parts?.length ?? 1;
+    const retained = new Map(saved.attempts.map(attempt => [attempt.questionId, attempt]));
+    const answers = new Map([[firstQuestion.id, expectedAnswer], ...saved.attempts.map(attempt => [attempt.questionId, attempt.answer])]);
+    const card = page.locator('.workspace-card button');
+    await expect(card.first()).toHaveAttribute('data-answered', 'true');
+    let slot = 0;
+    for (const question of questions) {
+      await card.nth(slot).click();
+      if (!answers.has(question.id)) {
+        const selected = page.locator('.workspace-question[data-selected=true]');
+        if ('criteria' in question) {
+          if (await card.nth(slot).getAttribute('data-skipped') !== 'true') {
+            await selected.getByRole('button', { name: '跳过此题', exact: true }).click();
+          }
+        } else {
+          let answer;
+          if ('options' in question || 'spans' in question) {
+            answer = 'options' in question ? question.answer : question.accepted[0];
+            await selected.getByRole('radio').nth(answer).check();
+          } else if ('gaps' in question || 'rows' in question) {
+            answer = (question.gaps ?? question.rows).map(item => item.answer);
+            const cells = selected.locator('gaps' in question ? '.inline-gap textarea' : '.answer-table textarea');
+            for (const [index, value] of answer.entries()) await cells.nth(index).fill(value);
+          } else if ('pairs' in question) {
+            answer = question.pairs.map(pair => pair.answer);
+            for (const [index, pair] of question.pairs.entries()) {
+              const label = (slot + index + 1) + '. ' + pair.label;
+              await selected.locator('.matching-answers .setting-trigger').nth(index).click();
+              await selected.getByRole('listbox', { name: label, exact: true }).getByRole('option', { name: pair.answer, exact: true }).click();
+            }
+          } else if ('steps' in question) {
+            answer = question.acceptedOrders[0];
+            const chosen = selected.locator('.sequence-order li');
+            while (await chosen.count()) await chosen.first().getByRole('button', { name: /移除/ }).click();
+            for (const step of answer) await selected.getByRole('button', { name: step + ' ＋', exact: true }).click();
+          } else {
+            assert.equal(question.kind, 'completion');
+            answer = question.answer;
+            await selected.locator('.completion-answer textarea').fill(answer);
+          }
+          answers.set(question.id, answer);
+        }
+      }
+      slot += slots(question);
+    }
+    await expect(page.getByRole('button', { name: '提交练习', exact: true })).toBeEnabled();
+    await page.getByRole('button', { name: '提交练习', exact: true }).click();
+    await expect(page.locator('#workspace-result')).toBeVisible();
+    const completed = await savedState(page);
+    assert.deepEqual(completed.sessions.map(session => [session.id, session.contentHash, session.lesson]),
+      saved.sessions.map(session => [session.id, session.contentHash, session.lesson]));
+    assert.equal(completed.attempts.length, answers.size);
+    for (const attempt of completed.attempts) {
+      assert(answers.has(attempt.questionId));
+      assert.deepEqual(attempt.answer, answers.get(attempt.questionId));
+      if (retained.has(attempt.questionId)) assert.deepEqual(attempt, retained.get(attempt.questionId));
+      answers.delete(attempt.questionId);
+    }
+    assert.equal(answers.size, 0);
+    await page.reload();
+    await expect(page.locator('#workspace-result')).toBeVisible();
+    await expect(page.getByRole('button', { name: '提交练习', exact: true })).toHaveCount(0);
+    assert.deepEqual(await savedState(page), completed);
+    await context.setOffline(false);
+    console.log('PASS: the predecessor reading session resumed and submitted under the updated worker while offline, without duplicating attempts.');
     await page.goto(`${origin}/library/history`);
     await expect(page.locator('.history')).toContainText(['each / every']);
     const migrated = await page.evaluate(() => new Promise((resolve, reject) => { const open = indexedDB.open('lingfern'); open.onerror = () => reject(open.error); open.onsuccess = () => { const db = open.result, read = db.transaction('syncEvents').objectStore('syncEvents').getAll(); read.onsuccess = () => { db.close(); resolve(read.result.filter(event => event.type === 'lookup').map(event => event.payload)); }; read.onerror = () => reject(read.error); }; }));

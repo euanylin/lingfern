@@ -1,6 +1,7 @@
 import { db, syncClocks } from './db';
 import { writingBackup, writingContent, type WritingContent, type WritingRevision, type WritingExtension } from '../shared/writing';
 import type { Table } from 'dexie';
+import { recoverableWritingBranches, writingBranchTables } from './writingBranches';
 
 type Row = WritingRevision & { profileId: string };
 export type WritingRails = { documents: boolean; assistant: boolean; last?: 'documents' | 'assistant' };
@@ -60,9 +61,9 @@ export function deleteWritingVersion(profileId: string, id: string, revision: st
 }
 
 export async function exportWriting(profileId: string) {
-  return db.transaction('r', documents, versions, extensions, async () => writingBackup.parse({
+  return db.transaction('r', [versions, extensions, ...writingBranchTables()], async () => writingBackup.parse({
     product: 'Lingfern', kind: 'writing', version: 1,
-    documents: await readWritingDocuments(profileId),
+    documents: [...await readWritingDocuments(profileId), ...(await recoverableWritingBranches(profileId)).map(publicRow)],
     versions: (await versions.where('profileId').equals(profileId).toArray()).map(publicRow),
     extensions: (await extensions.where('profileId').equals(profileId).toArray()).map(({ profileId, ...item }) => { void profileId; return item; }),
   }));
@@ -111,7 +112,8 @@ export async function purgeWriting(profileId: string, ids: string[]) {
       if (!row.deleted) throw new Error('WRITING_NOT_TRASHED');
       await documents.delete([profileId, id]);
       await versions.where('[profileId+id]').equals([profileId, id]).delete();
-      await bases.delete([profileId, id]);
+      const prior = await bases.get([profileId, id]);
+      await bases.put({ profileId, id, local: row.revision, parents: prior?.parents ?? [], purged: true });
       removed++;
     }
     return removed;

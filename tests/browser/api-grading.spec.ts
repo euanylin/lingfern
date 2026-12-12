@@ -277,15 +277,27 @@ test('shared API settings stay usable in all palettes at mobile and desktop widt
     await page.setViewportSize({ width, height: 820 });
     await expect(passphrase.locator('..')).toHaveCSS('display', 'grid');
     await expect(passphrase).toHaveCSS('border-top-color', 'rgba(0, 0, 0, 0)');
-    const actions = (await backup.locator('.writing-actions').boundingBox())!;
-    const restore = (await backup.getByRole('button', { name: '恢复旧版备份' }).boundingBox())!;
+    // Sample the layout together: scroll anchoring after a resize can move the
+    // whole card between separate browser-driver calls without changing alignment.
+    const { actions, field, restore, exportButton } = await backup.evaluate(region => {
+      const row = region.querySelector('.writing-actions')!;
+      const [exportControl, restoreControl] = row.querySelectorAll('button');
+      const measure = (element: Element) => {
+        const { x, y, width } = element.getBoundingClientRect();
+        return { x, y, width };
+      };
+      return {
+        actions: measure(row),
+        field: measure(region.querySelector('.writing-secret')!),
+        restore: measure(restoreControl),
+        exportButton: measure(exportControl),
+      };
+    });
     if (width < 560) {
-      const field = (await passphrase.boundingBox())!;
       expect(field.x).toBeCloseTo(actions.x, 0);
       expect(field.width).toBeCloseTo(actions.width, 0);
       expect(restore.width).toBeCloseTo(actions.width, 0);
     } else {
-      const exportButton = (await backup.getByRole('button', { name: '导出加密密钥' }).boundingBox())!;
       expect(restore.y).toBeCloseTo(exportButton.y, 0);
       expect(restore.width).toBeCloseTo(exportButton.width, 0);
     }

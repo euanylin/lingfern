@@ -3,7 +3,7 @@ import { canonicalPagePath, pageRoute } from './shared/pageRoutes';
 import { PrecacheController, PrecacheRoute, type PrecacheEntry } from 'workbox-precaching';
 import { registerRoute } from 'workbox-routing';
 import { createPartialResponse } from 'workbox-range-requests';
-import { catalogueCacheName, cataloguePath, previousOfflineCaches, publicResourcePathSchema, resourceCatalogueSchema } from './shared/resourceCatalogue';
+import { catalogueCacheName, cataloguePath, completedOfflineMarker, previousOfflineCaches, publicResourcePathSchema, resourceCatalogueSchema } from './shared/resourceCatalogue';
 import { readResourceBytes } from './data/resourceBytes';
 import { pageSeo, renderPageHtml } from './shared/seo';
 import { requestLocale } from './shared/locale';
@@ -49,7 +49,7 @@ registerRoute(({ request, url }) => request.method === 'GET' && url.origin === s
   if (group) {
     const current = { cacheName: `lingfern-public-${group.id}-${group.version}` };
     const marker = await caches.match(`/offline-complete-${group.id}-${group.version}`, current);
-    if (marker?.ok && await marker.text().catch(() => undefined) === group.version) {
+    if (await completedOfflineMarker(marker, group.version)) {
       const response = await caches.match(url.pathname, current);
       if (response) return serveCached(request, response);
     }
