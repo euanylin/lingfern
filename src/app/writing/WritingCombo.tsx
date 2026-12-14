@@ -1,33 +1,12 @@
-import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import type { Editor } from '@docx-editor.dev/core';
 import { dismissOnScroll, fitPickerPopover } from '../SettingsPicker';
 import { textEntry } from '../cardInteraction';
 import { WritingIcon } from './WritingIcon';
+import { detectCommonFonts } from './commonFonts';
 
 type Choice = { value: string; label: string; detail?: string; aliases?: string[] };
 type LocalFace = { family: string; fullName: string; postscriptName: string };
-
-// Keep common fonts available without font enumeration.
-const commonFamilies = [
-  'Arial', 'Calibri', 'Cambria', 'Courier New', 'Georgia', 'Helvetica', 'Helvetica Neue', 'Times New Roman', 'Verdana',
-  'Roboto', 'Roboto Mono', 'Google Sans', 'Noto Sans', 'Noto Serif', 'Noto Sans CJK SC', 'Noto Serif CJK SC',
-  'PingFang SC', 'PingFang TC', 'Songti SC', 'Hiragino Sans', 'Apple SD Gothic Neo', 'Droid Sans', 'Droid Sans Mono',
-  'Microsoft YaHei', 'SimSun', 'SimHei', 'KaiTi', 'FangSong',
-];
-
-function availableCommonFonts() {
-  const canvas = document.createElement('canvas').getContext('2d');
-  if (!canvas) return [];
-  const sample = 'MWmwil10@& 汉字한글日本語العربية';
-  const fallbacks = ['monospace', 'serif'].map(family => {
-    canvas.font = '32px ' + family;
-    return { family, width: canvas.measureText(sample).width };
-  });
-  return commonFamilies.filter(family => fallbacks.every(fallback => {
-    canvas.font = '32px ' + JSON.stringify(family) + ', ' + fallback.family;
-    return Math.abs(canvas.measureText(sample).width - fallback.width) > .01;
-  }));
-}
 
 async function localFonts(): Promise<Choice[]> {
   const host = window as Window & { queryLocalFonts?: () => Promise<LocalFace[]> };
@@ -79,7 +58,16 @@ export function WritingCombo({ editor = null, label, value, options = [], apply,
   const [active, setActive] = useState(-1);
   const [invalid, setInvalid] = useState(false);
   const [fonts, setFonts] = useState<Choice[]>();
-  const detected = useMemo(() => fonts?.length === 0 ? availableCommonFonts() : [], [fonts]);
+  const fontLanguage = fonts?.length === 0 ? document.documentElement.lang : undefined;
+  const [suggestions, setSuggestions] = useState<Choice[]>();
+  useEffect(() => {
+    if (fontLanguage === undefined) return;
+    const controller = new AbortController();
+    void detectCommonFonts(fontLanguage, controller.signal).then(found => {
+      if (!controller.signal.aborted) setSuggestions(found);
+    });
+    return () => controller.abort();
+  }, [fontLanguage]);
   const pending = useRef(false);
   function show() {
     setOpen(hasChoices);
@@ -89,11 +77,21 @@ export function WritingCombo({ editor = null, label, value, options = [], apply,
     void localFonts().then(setFonts, () => setFonts([])).finally(() => { pending.current = false; });
   }
   const fallback = kind === 'font' && open && !fonts?.length;
-  const documentFonts = kind === 'font' && open
-    ? [...editor?.getDocumentFonts() ?? [], value, ...detected] : [];
-  const families = new Map((fonts ?? []).map(font => [font.value.toLowerCase(), font]));
-  for (const family of documentFonts) if (family && !families.has(family.toLowerCase())) {
-    families.set(family.toLowerCase(), { label: family, value: family });
+  const detecting = fallback && !suggestions;
+  const families = new Map((fonts ?? []).map(font => [normalize(font.value), font]));
+  if (kind === 'font' && open) {
+    for (const family of [...editor?.getDocumentFonts() ?? [], value]) {
+      if (family && !families.has(normalize(family))) families.set(normalize(family), { label: family, value: family });
+    }
+    for (const font of fallback ? suggestions ?? [] : []) {
+      // Keep the document's spelling when it uses a localized family name.
+      const names = [font.value, ...font.aliases ?? []];
+      const existing = names.map(name => families.get(normalize(name))).find(Boolean);
+      if (existing) {
+        existing.aliases = names;
+        if (font.detail) existing.detail = existing.value === font.detail ? font.value : font.detail;
+      } else families.set(normalize(font.value), font);
+    }
   }
   const all = kind === 'size' ? sizeChoices() : kind === 'font' ? [...families.values()]
     : options.map<Choice>(n => ({ label: n, value: n }));
@@ -103,8 +101,9 @@ export function WritingCombo({ editor = null, label, value, options = [], apply,
   const items = query ? all.filter(item => [item.label, item.detail, item.value, ...item.aliases ?? []].some(
     text => text && normalize(text).includes(query))) : all;
   const typed = raw && (kind === 'font' ? !fonts?.length : /^-?\d+(?:[.,]\d+)?$/.test(raw));
-  if (raw && typed && !items.length) items.push({ label: raw, value: raw });
-  const exact = items.find(item => normalize(item.value) === query || normalize(item.label) === query);
+  if (kind !== 'font' && raw && typed && !items.length) items.push({ label: raw, value: raw });
+  const exact = items.find(item => normalize(item.value) === query || normalize(item.label) === query)
+    ?? (fallback && query ? items.find(item => item.aliases?.some(alias => normalize(alias) === query)) : undefined);
 
   const visible = open && (!folder || items.length > 0);
   useEffect(() => () => {
@@ -261,9 +260,8 @@ export function WritingCombo({ editor = null, label, value, options = [], apply,
         onMouseDown={event => event.preventDefault()}>
         {custom && <button type="button" className="writing-choices-custom"
           onClick={() => input.current?.focus({ preventScroll: true })}><WritingIcon name="rename"/><bdi>{custom}</bdi></button>}
-        <div className="setting-menu-scroll" id={id} role="listbox" aria-label={label} aria-busy={fallback && !fonts || undefined}>
-        {fallback && !fonts && <div className="writing-font-notice" role="status">…</div>}
-        {fallback && fonts && <div className="writing-font-notice" role="status">{unavailable}</div>}
+        <div className="setting-menu-scroll" id={id} role="listbox" aria-label={label} aria-busy={detecting || undefined}>
+        {fallback && <div className="writing-font-notice" role="status">{detecting ? '…' : unavailable}</div>}
         {kind === 'size' && invalid && <div className="writing-font-notice" role="alert">1–1638 pt · 0.5 pt</div>}
         {!items.length && !fallback && !invalid && <div role="option" aria-disabled="true">{kind === 'size' ? '1–1638 pt · 0.5 pt' : '—'}</div>}
         {items.map((item, index) => <div key={index} data-index={index} id={id + '-' + index} role="option"

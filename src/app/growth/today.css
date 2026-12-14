@@ -1,0 +1,20 @@
+/* Keep the illustration anchored when
+   mobile Today changes the surrounding section to display:contents. */
+.today-growth{width:100%;min-width:0;display:grid;justify-items:center;align-items:center;gap:5px}
+.growth-art{color:var(--brand-accent);display:block;max-width:100%;aspect-ratio:4/3;overflow:hidden;isolation:isolate}
+.today-hero .today-growth>.growth-art,.today-hero .today-growth>.growth-touch>.growth-art{width:min(100%,285px);height:206px;margin:0 auto}
+.growth-touch{display:block;max-width:100%;width:100%;min-height:0;padding:0;border:0;background:transparent;border-radius:var(--corner-radius);touch-action:manipulation;transition:background-color .18s ease-out;cursor:pointer}
+.today-growth>.growth-touch{width:min(100%,285px)}
+.today-hero .growth-touch:is(:hover,:active):not(:disabled){background:transparent;transform:none}
+.growth-touch:focus-visible{outline-offset:0}
+.today-layout:has(.today-growth) .today-hero{padding-block-start:30px;gap:14px}
+.today-hero:has(.today-growth) .daily-quote{margin-block-start:12px}
+:root[data-theme=dark] .growth-art{filter:drop-shadow(0 0 .85px rgb(235 248 255/.56))}
+:root:not([data-theme=dark]) .growth-art{filter:drop-shadow(0 .6px .6px rgb(24 43 39/.24))}
+@media (prefers-color-scheme:dark){:root[data-theme=system] .growth-art{filter:drop-shadow(0 0 .85px rgb(235 248 255/.56))}}
+@media(max-width:767px){
+  .today-growth{margin-bottom:14px;gap:4px}
+  .today-hero .today-growth>.growth-art,.today-hero .today-growth>.growth-touch>.growth-art{width:min(100%,211px);height:clamp(120px,38vw,152px)}
+  .today-growth>.growth-touch{width:min(100%,211px)}
+}
+@media(prefers-reduced-motion:reduce){.growth-touch{transition:none}}

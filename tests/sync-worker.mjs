@@ -206,6 +206,26 @@ try {
   assert.deepEqual(writingVersions.drafts, []);
   evidence.operations.push('Writing format4 travels through the browser, Worker and synthetic GitHub repository; download leaves the local draft untouched until adopted');
   sql('DELETE FROM auth_limits');
+  await page.evaluate(async () => {
+    const { commitGarden, readGarden } = await import('/src/data/garden.ts');
+    const { importWork } = await import('/src/growth/exchange.ts');
+    const { db } = globalThis.integration;
+    await db.table('settings').put({ key: 'activeProfile', value: 'local-a' });
+    const { work } = await importWork('<svg viewBox="0 0 120 100" xmlns="http://www.w3.org/2000/svg"><path d="M10 80Q20 0 100 10Q80 91 10 80Z" fill="#427455"/></svg>', 'plant', 'Synthetic shoot');
+    work.id = 'synthetic-shoot';
+    await commitGarden('local-a', (await readGarden('local-a')).stamp, { id: work.id, work, apply: true, look: { base: 'pot', idle: false } });
+  });
+  await drain('local-a');
+  assert.ok((await client('download', 'local-b')).value);
+  const garden = await page.evaluate(async () => {
+    const { readGarden } = await import('/src/data/garden.ts');
+    const target = await readGarden('local-b');
+    const item = target.works.get(target.selected);
+    return { id: target.selected, look: target.looks.get(target.selected), path: item?.resources.image.vector?.children[0]?.attrs.d, damaged: target.damaged };
+  });
+  assert.deepEqual(garden, { id: 'synthetic-shoot', look: { base: 'pot', idle: false }, path: 'M10 80Q20 0 100 10Q80 91 10 80Z', damaged: false });
+  evidence.operations.push('Growth format 5 rebuilds a checked SVG, selection and per-work appearance on the receiving profile');
+  sql('DELETE FROM auth_limits');
   await control('conflict'); assert.ok((await client('download')).value);
   const conflicts = await page.evaluate(() => globalThis.integration.db.table('syncConflicts').where('profileId').equals('local-a').count()); assert.equal(conflicts, 1); evidence.operations.push('Changed same-path remote batch with new blob SHA is quarantined; no incoming conflicting completion projected');
   const after = await page.evaluate(async () => { const { readSyncEvents } = await import('/src/data/sync.ts'); const { projectSyncEvents } = await import('/src/shared/sync.ts'); const events = await readSyncEvents('local-a'); return { completions: projectSyncEvents(events).completions.length, originalCorrect: events.find(event => event.type === 'completion').payload.correct }; }); assert.deepEqual(after, { completions: 0, originalCorrect: true });

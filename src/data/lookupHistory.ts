@@ -37,7 +37,9 @@ export async function readLookupHistory(profileId: string, database: Dexie = db)
 }
 
 export async function recordLookup(profileId: string, kind: Exclude<Lookup['kind'], 'tree'>, term: string, database: Dexie = db) {
-  const record = lookupRecordSchema.parse({ kind, term: term.normalize('NFKC').trim().replace(/\s+/g, ' '), lookedUpAt: new Date().toISOString() });
+  // Compatibility folding turns pʰ into ph and tʲ into tj, breaking the chart link.
+  const value = kind === 'ipa' ? term : term.normalize('NFKC');
+  const record = lookupRecordSchema.parse({ kind, term: value.trim().replace(/\s+/g, ' '), lookedUpAt: new Date().toISOString() });
   await migrateLookupHistory(profileId, database);
   await appendSyncEvent(profileId, { type: 'lookup', payload: record }, database);
 }

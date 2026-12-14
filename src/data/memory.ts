@@ -84,7 +84,7 @@ export async function projectMemories(profileId: string) {
   await db.transaction('rw', memories, syncEvents, syncClocks, async () => {
     if ((await syncClocks.get(profileId))?.deleted) throw new Error('PROFILE_DELETED');
     const current = { items: await memories.where('profileId').equals(profileId).toArray(), events: await readSyncEvents(profileId, db, ['saved_item']) };
-    // shortcut: compare profile snapshots; use revision tokens if large queues slow projection.
+    // A concurrent projection is safe only if it produced the same items.
     const alreadyProjected = current.items.length === items.size && current.items.every(item => JSON.stringify(item) === JSON.stringify(items.get(item.memoryId)));
     if (JSON.stringify(current.events) !== JSON.stringify(snapshot.events) || JSON.stringify(current.items) !== JSON.stringify(snapshot.items) && !alreadyProjected) throw new Error('SYNC_LOCAL_CHANGED');
     const currentItems = new Map(current.items.map(item => [item.memoryId, item]));

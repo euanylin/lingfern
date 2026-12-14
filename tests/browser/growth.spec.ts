@@ -1,0 +1,551 @@
+import { expect, test, type Page, type Route } from '@playwright/test';
+import { readFile } from 'node:fs/promises';
+import { zipSync, strToU8 } from 'fflate';
+import { template } from '../../src/growth/instructions';
+import { builtins } from '../../src/growth/catalogue';
+import { seedLegacyAnswers } from './workspace';
+
+const art=(page:Page)=>page.locator('.today-growth .fern');
+const studio=(page:Page)=>page.locator('.growth-studio');
+const button=(page:Page,name:string)=>studio(page).getByRole('button',{name,exact:true});
+const tab=(page:Page,name:string)=>studio(page).locator('[data-tab="'+name+'"]').click();
+const choose=async(page:Page,id:string)=>{
+  await studio(page).locator('[data-work="'+id+'"]').click();
+  await expect(studio(page).locator('.growth-preview .growth-art').first()).toHaveAttribute('data-art',id);
+};
+async function saved(page:Page) {
+  return page.evaluate(async()=>{
+    const {activeGarden}=await import('/src/data/garden.ts' as string);
+    const {settings}=await import('/src/data/db.ts' as string);
+    return (await activeGarden((await settings.get('activeProfile'))?.value ?? 'local-guest')).selected;
+  });
+}
+async function open(page:Page) {
+  await page.goto('/settings');
+  await page.locator('.growth-custom').click();
+  await expect(studio(page).locator('.growth-grid')).toBeVisible();
+}
+async function apply(page:Page) {
+  await studio(page).locator('.growth-bottom .primary').click();
+  await expect(studio(page)).toHaveCount(0);
+  await page.goto('/today');
+}
+const base='local-guest';
+const svg='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><defs><linearGradient id="color"><stop stop-color="#64918a"/><stop offset="1" stop-color="#f4bc5e"/></linearGradient><clipPath id="edge"><circle cx="50" cy="50" r="49"/></clipPath><mask id="light"><rect width="100" height="100" fill="white"/></mask></defs><path mask="url(#light)" clip-path="url(#edge)" fill="url(#color)" d="M4 81Q30 14 79 21Q70 97 4 81Z"/></svg>';
+
+test('all choices have static tiles, editable isolated looks and non-scoring reactions',async({page})=>{
+  await page.goto('/today');
+  await expect(art(page)).toHaveAttribute('data-action','idle');
+  await expect(page.locator('.today-growth')).toHaveText('');
+  await expect(page.locator('.growth-custom,.growth-info')).toHaveCount(0);
+  await page.locator('.today-growth>.growth-touch').click();
+  await expect(art(page)).toHaveAttribute('data-action','tap');
+  await expect(art(page)).toHaveAttribute('data-action','idle');
+  await expect(art(page)).toHaveAttribute('data-growth','0');
+  await open(page);
+  await expect(studio(page).getByRole('heading',{name:'今日伙伴'})).toBeVisible();
+  await expect(studio(page).locator('.growth-tile')).toHaveCount(40);
+  await expect(studio(page).locator('.growth-thumb [data-motion=active]')).toHaveCount(0);
+  await button(page,'动物').click();await expect(studio(page).locator('.growth-tile')).toHaveCount(22);
+  await button(page,'植物').click();await expect(studio(page).locator('.growth-tile')).toHaveCount(18);
+  await button(page,'全部').click();
+  await studio(page).getByRole('searchbox').fill('wyvern');
+  await expect(studio(page).locator('.growth-tile')).toHaveCount(1);
+  await choose(page,'wyvern');
+  await expect(studio(page).locator('.growth-preview')).not.toContainText(/下一阶段|%/);
+  await studio(page).locator('.growth-preview .setting-trigger').click();
+  await studio(page).getByRole('option',{name:'冬晴'}).click();
+  expect(await saved(page)).toBe('boston-fern');
+  await tab(page,'appearance');
+  const color=studio(page).getByLabel('鳞片 HEX');
+  await color.fill('#126837');
+  await expect(studio(page).locator('path[fill="#126837"]').first()).toBeAttached();
+  await button(page,'恢复默认外观').click();
+  await expect(color).not.toHaveValue('#126837');
+  await button(page,'撤销').click();
+  await expect(color).toHaveValue('#126837');
+  await expect(studio(page).locator('[data-piece="glints"]')).toHaveCount(1);
+  await studio(page).getByRole('slider',{name:/光效/}).press('Home');
+  await expect(studio(page).locator('[data-piece="glints"]')).toHaveCount(0);
+  await studio(page).getByRole('checkbox',{name:'待机动态'}).uncheck();
+  await studio(page).getByRole('link',{name:'取消'}).click();
+  await expect(studio(page)).toHaveCount(0);
+  expect(await saved(page)).toBe('boston-fern');
+  await open(page);await choose(page,'wyvern');await tab(page,'appearance');
+  await expect(color).not.toHaveValue('#126837');
+  await color.fill('#126837');await apply(page);
+  await expect(art(page)).toHaveAttribute('data-art','wyvern');
+  await open(page);await choose(page,'cat');await apply(page);
+  await page.reload();await expect(art(page)).toHaveAttribute('data-art','cat');
+  await open(page);await choose(page,'wyvern');await tab(page,'appearance');await expect(color).toHaveValue('#126837');
+  await apply(page);await expect(art(page)).toHaveAttribute('data-growth','0');
+  expect(await page.evaluate(async()=>{
+    const {db}=await import('/src/data/db.ts' as string);
+    return Promise.all([db.table('sessions').count(),db.table('attempts').count()]);
+  })).toEqual([0,0]);
+});
+
+test('the full collection stays inside the stage, isolated from static thumbnails',async({page})=>{
+  test.setTimeout(90000);
+  await page.emulateMedia({reducedMotion:'reduce',colorScheme:'dark'});
+  await page.setViewportSize({width:390,height:844});await page.goto('/today');await open(page);
+  const display=studio(page).locator('.growth-preview .growth-art').first();
+  for(const key of builtins){
+    await choose(page,key);
+    await expect(display).toHaveAttribute('data-motion','reduced');
+    const slider=studio(page).getByLabel('成长预览',{exact:true}).locator('input[type=range]');
+    const drawings=[];
+    for(const value of [0,.5,1,1.8]){
+      await slider.fill(String(value));
+      await page.evaluate(()=>new Promise(requestAnimationFrame));
+      const shot=await display.evaluate((node:SVGSVGElement)=>{
+        const {x,y,width,height}=node.getBBox();
+        return {bounds:[x,y,240-x-width,180-y-height],geometry:[...node.querySelectorAll('[data-piece]')].map(p=>p.getAttribute('transform')).join(' ')};
+      });
+      expect(Math.min(...shot.bounds),key+' '+value).toBeGreaterThanOrEqual(0);
+      drawings.push(shot.geometry);
+    }
+    expect(new Set(drawings).size,key).toBe(4);
+    expect(await studio(page).evaluate(el=>el.scrollWidth<=el.clientWidth)).toBe(true);
+  }
+});
+
+test('both wing roots sit inside the torso from hatching through winter',async({page})=>{
+  await page.emulateMedia({reducedMotion:'reduce'});
+  await page.goto('/settings/growth');
+  const preview=studio(page).locator('.growth-preview');
+  for(const id of ['dragon','wyvern','pegasus','griffin']){
+    await choose(page,id);
+    for(const value of [0,.4,.8,1,1.2,1.4,1.6,1.8]){
+      await preview.locator('input[type=range]').fill(String(value));
+      const attached=await preview.locator('svg[data-art]').evaluate((svg:SVGSVGElement)=>{
+        const piece=(id:string)=>svg.querySelector<SVGGElement>('[data-piece="'+id+'"]')!;
+        const torso=piece('trunk')??piece('barrel');
+        const shape=torso.querySelector('path')!;
+        const far=piece('wing-0')??piece('far'),near=piece('wing-1')??piece('near');
+        // Map each rotating shoulder into the actual painted torso, independent
+        // of the outer framing and growth transforms.
+        const joined=(wing:SVGGElement)=>{
+          const root=new DOMPoint(0,0).matrixTransform(wing.getCTM()!).matrixTransform(shape.getCTM()!.inverse());
+          return shape.isPointInFill(root);
+        };
+        const before=(a:Element,b:Element)=>!!(a.compareDocumentPosition(b)&Node.DOCUMENT_POSITION_FOLLOWING);
+        return joined(far)&&joined(near)&&before(far,torso)&&before(torso,near);
+      });
+      expect(attached,id+' '+value).toBe(true);
+    }
+  }
+});
+
+test('SVG, ZIP, JSON and static raster roundtrips, real asset integrity, isolation, update, clone and delete',async({page})=>{
+  await page.goto('/today');await open(page);await tab(page,'importTab');
+  await expect(studio(page).locator('.growth-exchange summary')).toHaveCount(0);
+  await expect(button(page,'导出 JSON')).toBeVisible();
+  const input=studio(page).getByLabel('粘贴 JSON 或 SVG');
+  const load=studio(page).locator('input[type=file]').first();
+  await input.fill(svg);await button(page,'校验并预览').click();
+  await expect(studio(page).locator('.growth-preview linearGradient')).toHaveCount(1);
+  await expect(studio(page).locator('.growth-preview input[type=range]')).toHaveCount(0);
+  const name=studio(page).getByLabel('重命名');
+  await name.fill('Green leaf');
+  const [zip]=await Promise.all([page.waitForEvent('download'),button(page,'导出 ZIP').click()]);
+  await apply(page);
+  await expect(art(page).locator('linearGradient')).toHaveCount(1);
+  const id=await art(page).getAttribute('data-art');
+  await open(page);
+  await studio(page).locator('.growth-filters .setting-trigger').click();
+  await studio(page).getByRole('option',{name:'我的作品'}).click();
+  await expect(studio(page).locator('.growth-tile')).toHaveCount(1);
+  await expect(page.locator('.growth-art linearGradient')).toHaveCount(2);
+  expect(await page.locator('.growth-art').evaluateAll(nodes=>{
+    const ids=nodes.flatMap(node=>[...node.querySelectorAll('[id]')].map(e=>e.id));
+    return ids.length===new Set(ids).size && nodes.every(node=>[...node.querySelectorAll('path')].every(p=>
+      ['fill','clip-path','mask'].every(attr=>{const ref=p.getAttribute(attr)?.match(/^url\(#(.+)\)$/);return !ref || !!node.querySelector('#'+CSS.escape(ref[1]));})));
+  })).toBe(true);
+  await tab(page,'importTab');await load.setInputFiles({name:zip.suggestedFilename(),mimeType:'application/zip',buffer:await readFile(await zip.path())});
+  await expect(studio(page).locator('.growth-bottom .primary')).toContainText('更新作品');
+  await name.fill('Revised leaf');await apply(page);
+  await expect(art(page)).toHaveAttribute('data-art',id!);
+  const backup=await page.evaluate(async id=>{
+    const {exportBackup,inspectBackup,importBackup}=await import('/src/data/backup.ts' as string);
+    const {readGarden}=await import('/src/data/garden.ts' as string);
+    const {work}= (await readGarden('local-guest')).works.get(id);
+    const fresh=await importBackup(await inspectBackup(await exportBackup('local-guest')));
+    const next=await readGarden(fresh);
+    return {same:work.assets.image===next.works.get(id).work.assets.image,active:next.selected};
+  },id);
+  expect(backup).toEqual({same:true,active:id});
+  await page.reload();await expect(art(page)).toHaveAttribute('aria-label',/Revised leaf/);
+  await open(page);await button(page,'复制').click();await name.fill('New leaf');await apply(page);
+  await expect(art(page)).not.toHaveAttribute('data-art',id!);
+  await open(page);await button(page,'删除').click();
+  const cancel=studio(page).locator('.growth-bottom button').first();
+  await expect(cancel).toBeFocused();
+  await cancel.press('Escape');
+  await expect(button(page,'删除')).toBeFocused();
+  await button(page,'删除').click();await studio(page).locator('.growth-bottom .growth-danger').click();
+  await expect(studio(page).locator('.growth-preview [data-art=boston-fern]')).toHaveCount(1);
+  expect(await saved(page)).toBe('boston-fern');
+  await page.goto('/today');
+  await expect(art(page)).toHaveAttribute('data-art','boston-fern');
+  await open(page);await tab(page,'importTab');
+  for(const type of ['png','webp','jpeg']){
+    const data=await page.evaluate(type=>{
+      const canvas=document.createElement('canvas');canvas.width=40;canvas.height=40;
+      const context=canvas.getContext('2d')!;context.fillStyle='green';context.fillRect(5,5,30,25);
+      return canvas.toDataURL('image/'+type).split(',')[1];
+    },type);
+    await load.setInputFiles({name:'plant.'+type,mimeType:'image/'+type,buffer:Buffer.from(data,'base64')});
+    await expect(studio(page).locator('.growth-preview image')).toHaveAttribute('href',new RegExp('^data:image/'+type));
+    await expect(studio(page).locator('.growth-preview input[type=range]')).toHaveCount(0);
+  }
+  await studio(page).locator('input[type=file]').last().setInputFiles({name:'leaf.svg',mimeType:'image/svg+xml',buffer:Buffer.from(svg)});
+  await expect(studio(page).locator('.growth-preview input[type=range]')).toBeVisible();
+  const another='<svg width="120px" height="80px"><title>Plant</title><ellipse cx="50" cy="50" rx="25" ry="10"/></svg>';
+  await studio(page).locator('input[type=file]').last().setInputFiles({name:'three.svg',mimeType:'image/svg+xml',buffer:Buffer.from(another)});
+  const layers=studio(page).locator('.growth-preview [data-piece]');
+  await expect(layers).toHaveCount(3);
+  await studio(page).locator('.growth-slider input').fill('1');
+  await expect(layers.last()).toHaveAttribute('opacity','1');
+  await expect(layers.last().locator('ellipse')).toHaveCount(1);
+  await expect(studio(page).locator('.growth-exchange [role=status],.growth-export h3')).toHaveCount(0);
+  await apply(page);
+  await page.reload();await expect(art(page).locator('image')).toHaveAttribute('href',/^data:image\/jpeg/);
+});
+
+test('bad packages or markup cannot replace active data',async({page})=>{
+  await page.goto('/today');await open(page);await tab(page,'importTab');
+  const error=studio(page).getByRole('alert'),input=studio(page).getByLabel('粘贴 JSON 或 SVG');
+  const unsafe=['<script>1</script>','<path onclick="bad()"/>','<image href="https://invalid.example"/>','<style>rect{fill:red}</style>','<path fill="url(#missing)" d="M1 2L0 1"/>'];
+  for(const text of [...unsafe.map(v=>svg.replace('</svg>',v+'</svg>')),JSON.stringify({...template,version:200}),'{o}',JSON.stringify({...template,assets:{missing:'https://invalid.example'}})]) {
+    await input.fill(text);await button(page,'校验并预览').click();await expect(error).toBeVisible();
+    expect(await saved(page)).toBe('boston-fern');
+  }
+  const load=studio(page).locator('input[type=file]').first();
+  await load.setInputFiles({name:'false.png',mimeType:'image/png',buffer:Buffer.from(svg)});await expect(error).toContainText('false.png');
+  await load.setInputFiles({name:'bad.zip',mimeType:'application/zip',buffer:Buffer.from(zipSync({'../x':strToU8('no file')}))});
+  await expect(error).toContainText('ZIP');
+  await studio(page).getByRole('link',{name:'取消'}).click();await page.goto('/today');await expect(art(page)).toHaveAttribute('data-art','boston-fern');
+});
+
+test('another tab updates real progress, and stale appearance saves fail without rolling back the first tab',async({page,context})=>{
+  await page.goto('/today');await open(page);
+  const peer=await context.newPage();await peer.goto('/today');
+  await open(peer);await choose(peer,'rabbit');await apply(peer);
+  expect(await saved(page)).toBe('rabbit');
+  await choose(page,'fox');await studio(page).locator('.growth-bottom .primary').click();
+  await expect(studio(page).getByRole('alert')).toContainText('其他窗口');
+  await tab(page,'appearance');
+  await expect(studio(page).getByRole('alert')).toContainText('其他窗口');
+  await expect(button(page,'保存并应用')).toBeDisabled();
+  await button(page,'另存为新作品').click();
+  await expect(studio(page).locator('.growth-tile[data-user][aria-pressed=true]')).toContainText('狐狸');
+  expect(await saved(page)).toBe('rabbit');
+  await studio(page).locator('.back-button').click();await expect(studio(page)).toHaveCount(0);
+  await page.goto('/today');await expect(art(page)).toHaveAttribute('data-art','rabbit');
+  await peer.bringToFront();await seedLegacyAnswers(peer,2);
+  await expect(art(page)).toHaveAttribute('aria-label',/阅读 1 次/);
+  await expect(art(page)).toHaveAttribute('data-growth',String(.5/24.5));
+  await page.reload();await expect(art(page)).toHaveAttribute('data-art','rabbit');
+  await expect(art(page)).toHaveAttribute('data-action','idle');
+  await expect(art(page)).toHaveAttribute('data-growth',String(.5/24.5));
+});
+
+test('external prompt and the embedded example work without a provider or network call',async({page})=>{
+  // Isolate the genuine application copy command from the system clipboard.
+  await page.addInitScript(()=>{
+    let clipboard='';
+    Object.defineProperty(navigator,'clipboard',{value:{writeText:async (s:string)=>{clipboard=s;},readText:async()=>clipboard}});
+  });
+  await page.goto('/today');await open(page);await tab(page,'create');
+  const desc=studio(page).getByLabel('描述想制作的形象或修改要求');
+  await desc.fill('一株青绿的小苗');
+  await expect(button(page,'发送给服务商')).toBeDisabled();
+  await button(page,'复制制作提示词').click();
+  await expect(studio(page).getByText('已复制制作提示词')).toBeVisible();
+  const prompt=await page.evaluate(()=>navigator.clipboard.readText());
+  expect(prompt).toContain('一株青绿的小苗');expect(prompt).toContain('JSON Schema');
+  expect(prompt).not.toMatch(/synthetic-key|local-guest|127\.0\.0\.1/);
+  const example=JSON.parse(prompt.split('Valid compact example\n\n')[1].split('\n\n')[0]);
+  const candidate={...example,id:'my-teal-shoot',name:'青绿小苗',colors:{...example.colors,leaf:'#279581'}};
+  await tab(page,'importTab');await studio(page).getByLabel('粘贴 JSON 或 SVG').fill(JSON.stringify(candidate));
+  await button(page,'校验并预览').click();await expect(studio(page).locator('.growth-preview')).toContainText('青绿小苗');
+  await apply(page);await expect(art(page)).toHaveAttribute('data-art','my-teal-shoot');
+  await expect(art(page).locator('[fill="#279581"]').first()).toBeAttached();
+});
+
+const send=(route:Route,value:unknown)=>route.fulfill({contentType:'text/event-stream',
+  body:'data: '+JSON.stringify({choices:[{delta:{content:JSON.stringify(value)}}]})+'\n\ndata: [DONE]\n\n'});
+async function syntheticModel(page:Page) {
+  await page.evaluate(async profile=>{
+    const {saveAiKey}=await import('/src/data/aiVault.ts' as string);
+    const {writeApiSettings}=await import('/src/data/apiSettings.ts' as string);
+    const id=crypto.randomUUID();
+    await saveAiKey(profile,{provider:'openai',label:'Synthetic',id,key:'synthetic-key-only-for-tests'});
+    const model={provider:'openai',model:'illustrator',credentialId:id};
+    await writeApiSettings(profile,()=>({profileId:profile,models:[model],choices:{writing:'openai/illustrator#'+id}}));
+  },base);
+}
+
+test('existing provider and revision-scoped repair, local edits, undo, cancellation and navigation',async({page})=>{
+  const requests:{messages:{content:string}[];key:string;model:string}[]=[];
+  const pending:Route[]=[];
+  await page.route('**/api/ai/growth',async route=>{
+    requests.push(route.request().postDataJSON());
+    switch(requests.length){
+      case 1:return send(route,{...template,parts:[{id:'leaf',asset:'absent'}]});
+      case 2:return send(route,{...template,name:'Sprig'});
+      case 3:return send(route,{edits:[{path:['colors','leaf'],value:'#719c46'}]});
+      default:pending.push(route);
+    }
+  });
+  await page.goto('/today');await expect(art(page)).toBeVisible();
+  await syntheticModel(page);
+  await open(page);await tab(page,'create');
+  const input=studio(page).getByLabel('描述想制作的形象或修改要求');
+  await input.fill('Draw a sprig');await button(page,'发送给服务商').click();
+  await expect(studio(page).getByRole('alert')).toContainText('assets.absent');
+  expect(await saved(page)).toBe('boston-fern');
+  await button(page,'发送校验错误并修复').click();
+  await expect(studio(page).locator('.growth-preview')).toContainText('Sprig');
+  expect(requests[0]).toMatchObject({key:'synthetic-key-only-for-tests',model:'illustrator'});
+  expect(requests[1].messages.at(-1)?.content).toContain('assets.absent');
+  await tab(page,'appearance');await tab(page,'create');
+  await expect(studio(page).getByRole('log')).toContainText('Draw a sprig');
+  await input.fill('Green leaves');await button(page,'发送给服务商').click();
+  const changed=studio(page).locator('.growth-preview [fill="#719c46"]');
+  await expect(changed.first()).toBeAttached();
+  expect(requests[2].messages.length).toBeGreaterThan(2);
+  expect(JSON.stringify(requests[2].messages)).not.toContain('synthetic-key-only-for-tests');
+  await button(page,'撤销').click();await expect(changed).toHaveCount(0);
+  await input.fill('Do not keep this');await button(page,'发送给服务商').click();
+  await expect.poll(()=>pending.length).toBe(1);
+  await button(page,'停止').click();await send(pending[0],{...template,name:'Stale'}).catch(()=>{});
+  await expect(studio(page).locator('.growth-preview')).toContainText('Sprig');
+  await button(page,'重新生成').click();await expect.poll(()=>pending.length).toBe(2);
+  await tab(page,'gallery');await choose(page,'cat');
+  await send(pending[1],{...template,name:'Stale'}).catch(()=>{});
+  await expect(studio(page).locator('.growth-preview .growth-art')).toHaveAttribute('data-art','cat');
+  await tab(page,'create');await button(page,'基于当前作品').click();
+  await input.fill('Change the eyes');await button(page,'发送给服务商').click();await expect.poll(()=>pending.length).toBe(3);
+  await send(pending[2],{edits:[{path:['colors','eye'],value:'#1199cc'}]});
+  await expect(studio(page).locator('.growth-preview [fill="#1199cc"]').first()).toBeAttached();
+  await apply(page);await expect(art(page)).toHaveAttribute('data-art',/^work-/);
+  await expect(art(page)).toHaveAttribute('data-growth','0');
+  await page.reload();await expect(art(page).locator('[fill="#1199cc"]').first()).toBeAttached();
+});
+
+
+test('clarifications accept a reply or delegation and leave the draft untouched until generation',async({page})=>{
+  const requests:string[]=[];
+  await page.route('**/api/ai/growth',async route=>{
+    requests.push(JSON.stringify(route.request().postDataJSON().messages));
+    if(requests.length===1)return send(route,{question:'想让什么生长？'});
+    if(requests.length===2)return send(route,{...template,name:'芽'});
+    if(requests.length===3)return send(route,{question:'叶片想用什么颜色？'});
+    return send(route,{scope:'$colors',edits:[{path:['colors','leaf'],value:'#5a718f'}]});
+  });
+  await page.goto('/today');await expect(art(page)).toBeVisible();await syntheticModel(page);
+  await open(page);await tab(page,'create');
+  const compose=studio(page).locator('.writing-chat-compose textarea');
+  const log=studio(page).getByRole('log');
+  await compose.fill('做一个吧');await compose.press('Enter');
+  await expect(log).toContainText('想让什么生长？');
+  await expect(button(page,'撤销')).toBeDisabled();
+  await expect(studio(page).locator('.growth-preview [data-art=boston-fern]')).toBeVisible();
+  await tab(page,'appearance');await tab(page,'create');
+  await expect(log).toContainText('做一个吧');
+  await button(page,'你看着办').click();
+  await expect(studio(page).locator('.growth-title')).toHaveText('芽');
+  expect(requests[1]).toContain('做一个吧');expect(requests[1]).toContain('你看着办');
+  expect(requests[1]).toContain('Do not ask further questions');
+  await expect(button(page,'你看着办')).toHaveCount(0);
+  await compose.fill('只改叶子的颜色');await compose.press('Enter');
+  await expect(log).toContainText('叶片想用什么颜色？');
+  await compose.fill('雾蓝');await expect(button(page,'你看着办')).toHaveCount(0);
+  await compose.press('Enter');
+  await expect(studio(page).locator('.growth-preview [fill="#5a718f"]').first()).toBeAttached();
+  expect(requests[3]).toContain('只改叶子的颜色');expect(requests[3]).toContain('雾蓝');
+  await button(page,'撤销').click();
+  await expect(log).not.toContainText('雾蓝');await expect(log).toContainText('你看着办');
+  expect(await saved(page)).toBe('boston-fern');
+});
+
+test('post-maturity playback keeps the same fronds and never snaps them back at a season boundary',async({page})=>{
+  await page.setViewportSize({width:670,height:822});
+  await page.goto('/settings/growth');
+  const range=page.locator('.growth-slider input');
+  await range.fill('0.8');
+  const control=page.locator('.growth-slider button').first();
+  await control.click();
+  await expect.poll(async()=>Number(await range.inputValue())).toBeGreaterThan(.82);
+  await control.click();
+  const stopped=await range.inputValue();
+  await page.evaluate(()=>new Promise<void>(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve()))));
+  await expect(range).toHaveValue(stopped);
+  const frames=await page.locator('.growth-preview').evaluate(root=>new Promise<{name:string;point:number;delta:number}[]>(resolve=>{
+    const stage=root.querySelector('.growth-stage bdi')!,slider=root.querySelector('input')!;
+    const frond=root.querySelector<SVGGElement>('[data-piece=left]')!;
+    const button=root.querySelector('button.growth-icon') as HTMLButtonElement;
+    const tip=()=>new DOMPoint(27,100).matrixTransform(frond.getScreenCTM()!);
+    const observed:{name:string;point:number;delta:number}[]=[];
+    let p=tip(),label=stage.textContent;
+    function sample(){
+      const q=tip();
+      if(stage.textContent!==label){
+        label=stage.textContent;
+        observed.push({name:label,point:slider.valueAsNumber,delta:Math.hypot(p.x-q.x,p.y-q.y)});
+      }
+      p=q;
+      if(slider.value===slider.max && button.getAttribute('aria-label')==='播放')resolve(observed);
+      else requestAnimationFrame(sample);
+    }
+    button.click();requestAnimationFrame(sample);
+  }));
+  expect(frames.map(f=>f.name)).toEqual(['葳蕤','春晓','夏荫','秋露','冬晴']);
+  for(const [i,sample] of frames.entries()){
+    expect(Math.abs(sample.point-(1+i*.2))).toBeLessThan(.01);
+    expect(sample.delta,sample.name).toBeLessThan(3);
+  }
+  await expect(control).toHaveAttribute('aria-label','播放');
+  const plant=page.locator('.growth-preview svg[data-art]');
+  await expect(plant).toHaveAttribute('data-action','grow');
+  await expect(plant).toHaveAttribute('data-action','idle');
+  await page.locator('.growth-slider button').last().click();
+  await expect(range).toHaveValue('0');
+  expect(await saved(page)).toBe('boston-fern');
+});
+
+test('a rejected local file is sent for repair only on request, with its own validation error',async({page})=>{
+  let requests=0;
+  const payloads:string[]=[];
+  await page.route('**/api/ai/growth',async route=>{
+    requests++;payloads.push(JSON.stringify(route.request().postDataJSON().messages));
+    await send(route,{...template,name:'Repaired Sprig'});
+  });
+  await page.goto('/today');await expect(art(page)).toBeVisible();
+  await syntheticModel(page);
+  await open(page);await choose(page,'wyvern');await tab(page,'importTab');
+  await studio(page).locator('.growth-exchange input[type=file]').first().setInputFiles({
+    name:'broken-work.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify({
+      ...template,name:'Broken Sprig',parts:[{id:'sprig',asset:'lost-leaf'}],
+    })),
+  });
+  await expect(studio(page).getByRole('alert')).toContainText('assets.lost-leaf');
+  expect(requests).toBe(0);
+  await button(page,'AI 制作 · 修复').click();
+  const fix=button(page,'发送校验错误并修复');
+  await expect(fix).toBeEnabled();expect(requests).toBe(0);
+  await fix.click();
+  await expect(studio(page).locator('.growth-preview')).toContainText('Repaired Sprig');
+  expect(requests).toBe(1);expect(payloads[0]).toContain('Broken Sprig');
+  expect(payloads[0]).toContain('assets.lost-leaf');
+  expect(payloads[0]).not.toContain('wing-fin-0');
+  expect(await saved(page)).toBe('boston-fern');
+});
+
+test('raw edits stay gated across tabs, and an edited colour overrides the saved look',async({page})=>{
+  await open(page);await tab(page,'importTab');
+  const input=page.getByLabel('粘贴 JSON 或 SVG');
+  await input.fill('{\n "x": ,\n "y":true\n}');
+  await button(page,'校验并预览').click();
+  await expect(studio(page).getByRole('alert')).toContainText('第 2 行，第 7 列');
+  await tab(page,'gallery');
+  await expect(button(page,'保存并应用')).toBeDisabled();
+  await button(page,'返回校验').click();
+  await expect(input).toHaveValue(/"y":true/);
+  await input.fill(JSON.stringify(template));await button(page,'校验并预览').click();
+  await expect(page.locator('.growth-section .setting-trigger')).toHaveCount(1);
+  await expect(button(page,'另存为新作品')).toHaveCount(0);
+  await tab(page,'appearance');await page.getByLabel('叶片 HEX').fill('#1a2b3c');
+  await button(page,'保存到我的作品').click();
+  await expect(page.locator('[data-work=tiny-shoot]')).toHaveAttribute('aria-pressed','true');
+  await tab(page,'importTab');await button(page,'编辑 JSON').click();
+  await expect(input).toBeFocused();
+  const data=JSON.parse(await input.inputValue());
+  expect(data.colors.leaf).toBe('#1a2b3c');
+  data.colors.leaf='#0989ff';
+  await input.fill(JSON.stringify(data));
+  await button(page,'校验并预览').click();
+  await expect(page.locator('.growth-preview [fill="#0989ff"]').first()).toBeAttached();
+  await expect(button(page,'保存')).toBeEnabled();
+  await apply(page);await page.reload();
+  await expect(art(page).locator('[fill="#0989ff"]').first()).toBeAttached();
+});
+
+test('creator preserves the unsent brief and retries the same base without growing the page',async({page})=>{
+  const calls:string[]=[];
+  await page.route('**/api/ai/growth',async route=>{
+    calls.push(JSON.stringify(route.request().postDataJSON().messages));
+    if(calls.length===1)return route.fulfill({status:429,json:{error:'RATE_LIMITED'}});
+    await send(route,{edits:[{path:['colors','stem'],value:calls.length===2?'#fef101':'#ba7421'}]});
+  });
+  await page.setViewportSize({width:390,height:844});
+  await page.goto('/today');await expect(art(page)).toBeVisible();await syntheticModel(page);
+  await open(page);await tab(page,'create');
+  const description=page.getByLabel('描述想制作的形象或修改要求');
+  await button(page,'基于当前作品').click();
+  const text='Long description '.repeat(150);
+  await description.fill(text);await tab(page,'appearance');await tab(page,'create');
+  await expect(description).toHaveValue(text);
+  await expect(button(page,'基于当前作品')).toHaveAttribute('aria-pressed','true');
+  // Reopening the assistant reloads the encrypted model binding. Enter
+  // inserts a line break until there is an active model to send to.
+  await expect(studio(page).locator('.growth-agent-bar .setting-trigger')).toHaveText(/illustrator/);
+  await expect(button(page,'发送给服务商')).toBeEnabled();
+  await description.press('Shift+Enter');expect(calls).toHaveLength(0);
+  await description.press('Enter');await expect(button(page,'重试')).toBeInViewport();
+  await button(page,'重试').click();
+  await expect(page.locator('.growth-preview [stroke="#fef101"]').first()).toBeAttached();
+  await button(page,'重新生成').click();
+  await expect(page.locator('.growth-preview [stroke="#ba7421"]').first()).toBeAttached();
+  expect(calls).toHaveLength(3);expect(new Set(calls).size).toBe(1);
+  const log=studio(page).getByRole('log');
+  await expect(log.locator('p')).toHaveCount(2);
+  expect(await log.evaluate(node=>node.clientHeight<=260 && node.scrollHeight>node.clientHeight
+    && node.scrollHeight-node.clientHeight-node.scrollTop<2)).toBe(true);
+  expect(await saved(page)).toBe('boston-fern');
+});
+
+test('image attachments require an explicit choice for the current draft',async({page})=>{
+  const sent:{messages:{content:string}[];attachments?:{mime:string;data:string}[]}[]=[];
+  await page.route('**/api/ai/growth',async route=>{
+    sent.push(route.request().postDataJSON());
+    await send(route,{edits:[{path:['name'],value:'Image '+sent.length}]});
+  });
+  await page.goto('/today');await expect(art(page)).toBeVisible();await syntheticModel(page);
+  await open(page);await tab(page,'importTab');
+  const data=await page.evaluate(()=>{
+    const canvas=document.createElement('canvas');canvas.width=40;canvas.height=40;
+    canvas.getContext('2d')!.fillRect(6,8,28,19);
+    return canvas.toDataURL().split(',')[1];
+  });
+  await studio(page).locator('input[type=file]').first().setInputFiles({
+    name:'sprig.png',mimeType:'image/png',buffer:Buffer.from(data,'base64'),
+  });
+  await expect(studio(page).locator('.growth-preview image')).toBeAttached();
+  await tab(page,'create');
+  const attach=studio(page).getByRole('checkbox');
+  await expect(attach).not.toBeChecked();
+  await attach.check();
+  await button(page,'从零制作').click();await expect(attach).toHaveCount(0);
+  await button(page,'基于当前作品').click();await expect(attach).not.toBeChecked();
+  const describe=studio(page).locator('.growth-create textarea');
+  for(const n of [1,2]){
+    if(n===2)await attach.check();
+    await describe.fill('Name change '+n);
+    await describe.press('Enter');
+    await expect(studio(page).locator('.growth-title')).toHaveText('Image '+n);
+    await expect(attach).not.toBeChecked();
+  }
+  expect(sent).toHaveLength(2);
+  expect(sent[0].attachments??[]).toHaveLength(0);
+  expect(sent[1].attachments).toMatchObject([{mime:'image/png',data}]);
+  for(const {messages} of sent){
+    const text=messages.map(m=>m.content).join('');
+    expect(text).toContain('@keep:image');expect(text).not.toContain(data);
+  }
+  await attach.check();await button(page,'撤销').click();
+  await expect(studio(page).locator('.growth-title')).toHaveText('Image 1');
+  await expect(attach).not.toBeChecked();
+});

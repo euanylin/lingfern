@@ -1,6 +1,3 @@
-import type { EditorState } from '@tiptap/pm/state';
-import type { Node as ProseMirrorNode, Mark } from '@tiptap/pm/model';
-
 const syntax = new Set(['*', '_', '~', '`', '>', '#', '|']);
 const space = (character: string) => /\s/.test(character);
 
@@ -42,34 +39,21 @@ export function uniqueRange(markdown: string, text: string, start = 0, end = mar
   return hit && !tolerantRange(markdown, text, hit.start + 1, end) ? hit : undefined;
 }
 
-// Map an editor selection by replacing it with a marker in an undispatched
-// transaction. Only allow string replacement when the same serialization can
-// be produced by changing one exact, contiguous slice of the saved Markdown.
-export function structuralSelectionRange(source: string, state: EditorState, serialize: (doc: ProseMirrorNode) => string): Range | undefined {
-  const { doc, selection, schema } = state;
-  const { from, to, $from, $to } = selection;
-  if (selection.empty || !doc.textBetween(from, to, ' ').trim()) return;
-  // Do not let the replacement fitter change list/table structure.
-  if (!$from.sameParent($to) && ($from.depth !== 1 || $to.depth !== 1)) return;
-  let counter = 0;
-  let marker: string;
-  do marker = 'LingfernSelection' + counter++ + 'Marker'; while (source.includes(marker));
-  let common: readonly Mark[] | undefined;
-  let unsupported = false;
-  doc.nodesBetween(from, to, node => {
-    if (node.isText) common = common ? common.filter(mark => mark.isInSet(node.marks)) : node.marks;
-    else if (node.isInline && !node.isText && node.type.name !== 'hardBreak') unsupported = true;
-  });
-  if (unsupported || !common) return;
-  try {
-    const transformed = serialize(state.tr.replaceWith(from, to, schema.text(marker, common)).doc);
-    const at = transformed.indexOf(marker);
-    if (at < 0 || transformed.indexOf(marker, at + marker.length) >= 0) return;
-    const before = transformed.slice(0, at);
-    // Markdown serializers may drop an imported file's final blank lines.
-    const after = transformed.slice(at + marker.length).replace(/\n+$/, '');
-    const body = source.replace(/\n+$/, '');
-    const end = body.length - after.length;
-    if (at < end && body.startsWith(before) && body.endsWith(after)) return { start: at, end };
-  } catch { /* An unsupported selection must not become a whole-document edit. */ }
+// Use Word's offset only when the entire paragraph matches the stored text verbatim.
+export function passageRange(markdown: string, paragraph: string, text: string, offset: number) {
+  if (!text.trim()) return;
+  const block = uniqueRange(markdown, paragraph);
+  if (!block) return uniqueRange(markdown, text);
+  const start = block.start + offset;
+  if (markdown.slice(block.start, block.end) === paragraph && paragraph.slice(offset, offset + text.length) === text) {
+    return { start, end: start + text.length };
+  }
+  const hit = uniqueRange(markdown, text, block.start, block.end);
+  if (!hit || text !== paragraph) return hit;
+  // Include paired emphasis at the boundary when replacing a whole formatted paragraph.
+  const left = markdown.lastIndexOf('\n', hit.start - 1) + 1;
+  const right = markdown.indexOf('\n', hit.end);
+  const line = markdown.slice(left, right < 0 ? undefined : right);
+  return !/^[#>|*+\d-]/.test(line) && normalize(line) === normalize(text)
+    ? { start: left, end: left + line.length } : hit;
 }

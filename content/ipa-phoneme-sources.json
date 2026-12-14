@@ -11,9 +11,9 @@
     "license": "CC BY-SA 3.0",
     "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/",
     "path": "/ipa/phonemes/sound-01.mp3",
-    "sha256": "0ace2c76bc43aa8038f9ee78513deff3b61b9ee8d952f317908b105ed3cce46e",
-    "duration": 0.889,
-    "changes": "Locally transcoded original recording to MP3 with FFmpeg qscale 4; no trimming or pitch changes. Prepended a short silent lead-in (287 ms decoded) with lossless MP3 frame concatenation; all original speech frames are retained without re-encoding.",
+    "sha256": "2e3bb08009040af4abe8d8e003077f58ef08b958615a838e79eaefc4ed7696cd",
+    "duration": 0.933,
+    "changes": "58 Hz high-pass filter and adaptive noise reduction. 5/18 ms fades, +1.54 dB, 245/87 ms pre/post-roll. FFmpeg mono MP3 q2 at 44.1 kHz.",
     "reviewStatus": "source and licence checked; independent listening review pending"
   },
   {
@@ -28,9 +28,9 @@
     "license": "CC BY-SA 3.0",
     "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/",
     "path": "/ipa/phonemes/sound-02.mp3",
-    "sha256": "06f98e6c697f9cf4253aafb77c0dc924304e019d446b8385354b358b9bf4d823",
-    "duration": 0.86,
-    "changes": "Locally transcoded original recording to MP3 with FFmpeg qscale 4; no trimming or pitch changes. Prepended a short silent lead-in (287 ms decoded) with lossless MP3 frame concatenation; all original speech frames are retained without re-encoding.",
+    "sha256": "04652faea10518d399c2ae4a3dfe59b7032182a007e5f134e756cffcc9551bd1",
+    "duration": 0.904,
+    "changes": "58 Hz high-pass filter and adaptive noise reduction. 5/18 ms fades, +0.62 dB, 245/87 ms pre/post-roll. FFmpeg mono MP3 q2 at 44.1 kHz.",
     "reviewStatus": "source and licence checked; independent listening review pending"
   },
   {
@@ -45,9 +45,9 @@
     "license": "CC BY-SA 4.0",
     "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
     "path": "/ipa/phonemes/sound-03.mp3",
-    "sha256": "850668a170f5c8248fa699ed727d5d73ec7622ece08541a0dd62a4703a26cffc",
-    "duration": 0.72,
-    "changes": "Locally transcoded original recording to MP3 with FFmpeg qscale 4; no trimming or pitch changes.",
+    "sha256": "747b5371967f96a32f6c41b9465ae7c7e90ff4af6cd8b9673e7b2a75832c89c4",
+    "duration": 1.1891,
+    "changes": "62 Hz high-pass filter and adaptive noise reduction. Praat overlap-add for slower demonstration, peak duration factor 1.32× with unchanged pitch targets. 10/32 ms fades, +0.01 dB, 190/105 ms pre/post-roll. FFmpeg mono MP3 q2 at 44.1 kHz.",
     "reviewStatus": "source and licence checked; independent listening review pending"
   },
   {
@@ -62,9 +62,9 @@
     "license": "CC BY-SA 3.0",
     "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/",
     "path": "/ipa/phonemes/sound-04.mp3",
-    "sha256": "d7f11605cc20ce2f96f8c9bd6389026648073e50ee1aff947e33417b802e89c5",
-    "duration": 0.994,
-    "changes": "Locally transcoded original recording to MP3 with FFmpeg qscale 4; no trimming or pitch changes. Prepended a short silent lead-in (287 ms decoded) with lossless MP3 frame concatenation; all original speech frames are retained without re-encoding.",
+    "sha256": "187ddbdb4295f25b5a57211cb94ff913b36509133aad14885fa15c1c1f15c559",
+    "duration": 1.038,
+    "changes": "58 Hz high-pass filter and adaptive noise reduction. 5/18 ms fades, +2.73 dB, 245/87 ms pre/post-roll. FFmpeg mono MP3 q2 at 44.1 kHz.",
     "reviewStatus": "source and licence checked; independent listening review pending"
   },
   {
@@ -79,9 +79,9 @@
     "license": "CC BY-SA 3.0",
     "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/",
     "path": "/ipa/phonemes/sound-05.mp3",
-    "sha256": "9447fd41370f65f9fe548a906e55736d13997fbe12d54845aa2faa7b4fa00034",
-    "duration": 0.874,
-    "changes": "Locally transcoded original recording to MP3 with FFmpeg qscale 4; no trimming or pitch changes. Prepended a short silent lead-in (287 ms decoded) with lossless MP3 frame concatenation; all original speech frames are retained without re-encoding.",
+    "sha256": "86b523e5112f0e9b86fd8e8aa227c98a2b535c5556511c089b43df6425da74c7",
+    "duration": 0.9185,
+    "changes": "58 Hz high-pass filter and adaptive noise reduction. 5/18 ms fades, +1.22 dB, 245/87 ms pre/post-roll. FFmpeg mono MP3 q2 at 44.1 kHz.",
     "reviewStatus": "source and licence checked; independent listening review pending"
   },
   {
@@ -98,9 +98,9 @@
     "license": "CC BY-SA 3.0",
     "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/",
     "path": "/ipa/phonemes/sound-06.mp3",
-    "sha256": "1f0365641f4f49e3a2d90993fabbe3166195ced157c33a22414c828e851f4725",
-    "duration": 0.858,
-    "changes": "Full original recording transcoded to MP3 with FFmpeg qscale 4; metadata removed. No trimming, pitch, speed or gain changes. Prepended a short silent lead-in (287 ms decoded) with lossless MP3 frame concatenation; all original speech frames are retained without re-encoding.",
+    "sha256": "cd2ccf468ad6a6260ad82d0b338012ec0c8e936de6aa09159db4f40770729857",
+    "duration": 0.903,
+    "changes": "58 Hz high-pass filter and adaptive noise reduction. 5/18 ms fades, -2.71 dB, 245/87 ms pre/post-roll. FFmpeg mono MP3 q2 at 44.1 kHz.",
     "reviewStatus": "Codex/AI exact source revision, attributed recorder, phoneme label, licence, original SHA1 and full decoding checked; not human audition or physical-device acceptance.",
     "technical": {
       "bytes": 7480,
@@ -123,9 +123,9 @@
     "license": "CC BY-SA 3.0",
     "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/",
     "path": "/ipa/phonemes/sound-07.mp3",
-    "sha256": "de6225eeb896aad7475e69df5dac3b123ed5ef08b6b48806222aa6a358be8c80",
-    "duration": 0.894,
-    "changes": "Locally transcoded original recording to MP3 with FFmpeg qscale 4; no trimming or pitch changes. Prepended a short silent lead-in (287 ms decoded) with lossless MP3 frame concatenation; all original speech frames are retained without re-encoding.",
+    "sha256": "c79f7507d5bda6571e276ebed2f6d22f0dbf849a8951d4e5e93fec8c3f969574",
+    "duration": 0.9389,
+    "changes": "58 Hz high-pass filter and adaptive noise reduction. 5/18 ms fades, +0.93 dB, 245/87 ms pre/post-roll. FFmpeg mono MP3 q2 at 44.1 kHz.",
     "reviewStatus": "source and licence checked; independent listening review pending"
   },
   {
@@ -140,9 +140,9 @@
     "license": "CC BY-SA 3.0",
     "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/",
     "path": "/ipa/phonemes/sound-08.mp3",
-    "sha256": "7b2ccf782936200f049d7c5c8890116f064f8872a425a93035440d97bf47294d",
-    "duration": 0.957,
-    "changes": "Locally transcoded original recording to MP3 with FFmpeg qscale 4; no trimming or pitch changes. Prepended a short silent lead-in (287 ms decoded) with lossless MP3 frame concatenation; all original speech frames are retained without re-encoding.",
+    "sha256": "3046019f8a038bdaa70e97c103d496cb8326c2a915c15f4fb000501163dad2e0",
+    "duration": 1.002,
+    "changes": "58 Hz high-pass filter and adaptive noise reduction. 5/18 ms fades, -0.92 dB, 245/87 ms pre/post-roll. FFmpeg mono MP3 q2 at 44.1 kHz.",
     "reviewStatus": "source and licence checked; independent listening review pending"
   },
   {
@@ -159,9 +159,9 @@
     "license": "CC BY-SA 3.0",
     "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/",
     "path": "/ipa/phonemes/sound-09.mp3",
-    "sha256": "f523d95f0fb158362ed1cb483c88f33c1d85361373f27febe6a64ca01f051e9a",
-    "duration": 0.923,
-    "changes": "Full original recording transcoded to MP3 with FFmpeg qscale 4; metadata removed. No trimming, pitch, speed or gain changes. Prepended a short silent lead-in (287 ms decoded) with lossless MP3 frame concatenation; all original speech frames are retained without re-encoding.",
+    "sha256": "0819ba06b5e57910d5b9e6c335e6e83dabb5b696e3d1bc8b0701d7636fe99255",
+    "duration": 0.9676,
+    "changes": "58 Hz high-pass filter and adaptive noise reduction. 5/18 ms fades, +2.54 dB, 245/87 ms pre/post-roll. FFmpeg mono MP3 q2 at 44.1 kHz.",
     "reviewStatus": "Codex/AI exact source revision, attributed recorder, phoneme label, licence, original SHA1 and full decoding checked; not human audition or physical-device acceptance.",
     "technical": {
       "bytes": 9462,
@@ -184,9 +184,9 @@
     "license": "CC BY-SA 3.0",
     "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/",
     "path": "/ipa/phonemes/sound-10.mp3",
-    "sha256": "2456ce1ef856b9a4c29c21b41709905f9d7ffc14ccb1ccfc8881282abcabed54",
-    "duration": 0.888,
-    "changes": "Locally transcoded original recording to MP3 with FFmpeg qscale 4; no trimming or pitch changes. Prepended a short silent lead-in (287 ms decoded) with lossless MP3 frame concatenation; all original speech frames are retained without re-encoding.",
+    "sha256": "ea1c68fa69a5e8132095195e31fa5f9d05a560621a581a5c7e83ae8c8f6e0bd1",
+    "duration": 0.9327,
+    "changes": "58 Hz high-pass filter and adaptive noise reduction. 5/18 ms fades, +0.01 dB, 245/87 ms pre/post-roll. FFmpeg mono MP3 q2 at 44.1 kHz.",
     "reviewStatus": "source and licence checked; independent listening review pending"
   },
   {
@@ -202,9 +202,9 @@
     "license": "CC BY-SA 3.0",
     "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/",
     "path": "/ipa/phonemes/sound-11.mp3",
-    "sha256": "90b113b5ebae5d4baf0e9d3abcdc7f5c3de4ab4c642cdb811716ab148c4bbcd1",
-    "duration": 0.856,
-    "changes": "Locally transcoded original recording to MP3 with FFmpeg qscale 4; no trimming or pitch changes. Prepended a short silent lead-in (287 ms decoded) with lossless MP3 frame concatenation; all original speech frames are retained without re-encoding.",
+    "sha256": "bbaf4e7a9114f7c001d77d484f85095e2940a40e935586ab6ff7bfb63b34ab04",
+    "duration": 1.0348,
+    "changes": "62 Hz high-pass filter and adaptive noise reduction. Praat overlap-add for slower demonstration, peak duration factor 1.38× with unchanged pitch targets. 10/27 ms fades, +3.06 dB, 231/105 ms pre/post-roll. FFmpeg mono MP3 q2 at 44.1 kHz.",
     "reviewStatus": "source and licence checked; independent listening review pending"
   },
   {
@@ -214,14 +214,14 @@
     "source": "https://commons.wikimedia.org/wiki/File:En-us-A.ogg",
     "originalUrl": "https://upload.wikimedia.org/wikipedia/commons/4/42/En-us-A.ogg",
     "originalSha1": "313de458b379ebc820d35f611e544e3ab8faf19c",
-    "mp3Source": "https://upload.wikimedia.org/wikipedia/commons/transcoded/4/42/En-us-A.ogg/En-us-A.ogg.mp3",
+    "mp3Source": null,
     "author": "Muke Tever",
     "license": "Public domain",
     "licenseUrl": "https://creativecommons.org/publicdomain/mark/1.0/",
     "path": "/ipa/phonemes/sound-12.mp3",
-    "sha256": "583e92cb8539336f90c9baf2630b9b421a7ebe31c93bd7b8c1f28b7f69419047",
-    "duration": 1.464,
-    "changes": "Wikimedia Commons MP3 transcode; no local trimming or pitch changes. Prepended a short silent lead-in (287 ms decoded) with lossless MP3 frame concatenation; all original speech frames are retained without re-encoding.",
+    "sha256": "7eb412d3872a9216aec4b9172336af3f9212a1a5a9db2d1bb21867540159c57b",
+    "duration": 0.9963,
+    "changes": "Excerpt 0.116 to 0.740 s. 85 Hz high-pass filter and adaptive noise reduction. Praat overlap-add for slower demonstration, peak duration factor 1.19× with unchanged pitch targets. 66 Hz high-pass and 5950 Hz low-pass filters after lengthening. 10/65 ms fades, -6.41 dB, 190/105 ms pre/post-roll. FFmpeg mono MP3 q2 at 44.1 kHz.",
     "reviewStatus": "source and licence checked; independent listening review pending"
   },
   {
@@ -236,9 +236,9 @@
     "license": "Public domain",
     "licenseUrl": "https://creativecommons.org/publicdomain/mark/1.0/",
     "path": "/ipa/phonemes/sound-13.mp3",
-    "sha256": "da680b67bd5c9fe8001c695cf9c1a62346cbb21da2475a88e4f7e6b53eb4738e",
-    "duration": 0.775,
-    "changes": "Locally transcoded original recording to MP3 with FFmpeg qscale 4; no trimming or pitch changes. Prepended a short silent lead-in (287 ms decoded) with lossless MP3 frame concatenation; all original speech frames are retained without re-encoding.",
+    "sha256": "3619b52ba0d76097caabab0f9ecd854aec6fd44666d5baf71cd5548ccd99bf1c",
+    "duration": 1.0222,
+    "changes": "62 Hz high-pass filter and adaptive noise reduction. Pitch-synchronous interpolation between adjacent cycles for slower demonstration, peak duration factor 1.53601× with unchanged pitch targets. 65 Hz high-pass filter after lengthening. 10/27 ms fades, +1.80 dB, 254/105 ms pre/post-roll. FFmpeg mono MP3 q2 at 44.1 kHz.",
     "reviewStatus": "source and licence checked; independent listening review pending"
   },
   {
@@ -253,9 +253,9 @@
     "license": "CC0",
     "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
     "path": "/ipa/phonemes/sound-14.mp3",
-    "sha256": "9a646301bc9edd813fdf0946f559bb7f8c891ae0e9b19777792b013de3e8221b",
-    "duration": 0.85,
-    "changes": "Locally transcoded original recording to MP3 with FFmpeg qscale 4; no trimming or pitch changes.",
+    "sha256": "1435eebbb7f52fd72198a96cf91421da6720cd90cc9e5cc053a8c291eda83eda",
+    "duration": 0.898,
+    "changes": "Excerpt 0.232 to 0.558 s. 62 Hz high-pass filter and adaptive noise reduction. Praat overlap-add for slower demonstration, peak duration factor 2.45× with unchanged pitch targets. 60 Hz high-pass filter after lengthening. 10/43 ms fades, +6.07 dB, 190/105 ms pre/post-roll. FFmpeg mono MP3 q2 at 44.1 kHz.",
     "reviewStatus": "source and licence checked; independent listening review pending"
   },
   {
@@ -270,9 +270,9 @@
     "license": "CC0",
     "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
     "path": "/ipa/phonemes/sound-15.mp3",
-    "sha256": "344b47cab88f41a6b9da529da87a9a1250e5671ffd0be824a59bc2179b6d84ce",
-    "duration": 0.899,
-    "changes": "Locally transcoded original recording to MP3 with FFmpeg qscale 4; no trimming or pitch changes.",
+    "sha256": "6e8e46876824d1311dbc09e178243318633f60961d9dabc5c40e47a1a9d69b04",
+    "duration": 1.0261,
+    "changes": "Excerpt 0.132 to 0.788 s. 62 Hz high-pass filter and adaptive noise reduction. Praat overlap-add for slower demonstration, peak duration factor 1.18× with unchanged pitch targets. 10/27 ms fades, -1.85 dB, 190/105 ms pre/post-roll. FFmpeg mono MP3 q2 at 44.1 kHz.",
     "reviewStatus": "source and licence checked; independent listening review pending"
   },
   {
@@ -287,9 +287,9 @@
     "license": "Public domain",
     "licenseUrl": "https://creativecommons.org/publicdomain/mark/1.0/",
     "path": "/ipa/phonemes/sound-16.mp3",
-    "sha256": "80ca1ba7259ef8b26eb4fdb068e665f425cf255cc713f9a2547d658c346ebc9d",
-    "duration": 0.627,
-    "changes": "Locally transcoded original recording to MP3 with FFmpeg qscale 4; no trimming or pitch changes.",
+    "sha256": "17584b954383812571379930bd3e8125174adc72adf2ed4f15c7a24f12b6e5d9",
+    "duration": 0.9644,
+    "changes": "Excerpt 0.033 to 0.505 s. 62 Hz high-pass filter and adaptive noise reduction. Pitch-synchronous interpolation between adjacent cycles for slower demonstration, peak duration factor 1.72042× with unchanged pitch targets. 57 Hz high-pass filter after lengthening. 11/40 ms fades, -3.38 dB, 190/105 ms pre/post-roll. FFmpeg mono MP3 q2 at 44.1 kHz.",
     "reviewStatus": "source and licence checked; independent listening review pending"
   },
   {
@@ -304,9 +304,9 @@
     "license": "CC BY-SA 3.0",
     "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/",
     "path": "/ipa/phonemes/sound-17.mp3",
-    "sha256": "5f5fe186a88373c2353bf59385ca558260c2b81b1d470eb6a63ec4f3fec2ffc9",
-    "duration": 1.807,
-    "changes": "Locally transcoded original recording to MP3 with FFmpeg qscale 4; no trimming or pitch changes. Prepended a short silent lead-in (287 ms decoded) with lossless MP3 frame concatenation; all original speech frames are retained without re-encoding.",
+    "sha256": "db2f625be2cebdc95ecd28a0567f2b1b5fade9e27caff1923fcf8a11a8a25252",
+    "duration": 1.893,
+    "changes": "58 Hz high-pass filter and adaptive noise reduction. 5/18 ms fades, +6.35 dB, 286/87 ms pre/post-roll. FFmpeg mono MP3 q2 at 44.1 kHz.",
     "reviewStatus": "source and licence checked; independent listening review pending"
   },
   {
@@ -321,9 +321,9 @@
     "license": "CC BY-SA 3.0",
     "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/",
     "path": "/ipa/phonemes/sound-18.mp3",
-    "sha256": "fecf2a269a7275d16b3f78e994f5dae48e6f00e9f2adc39807043aec0875a950",
-    "duration": 2.061,
-    "changes": "Locally transcoded original recording to MP3 with FFmpeg qscale 4; no trimming or pitch changes.",
+    "sha256": "4702f69628a4849193e6d25a5f86bd7003d85b1000d8ce34cd9ed8fcd10ef3b7",
+    "duration": 2.393,
+    "changes": "58 Hz high-pass filter and adaptive noise reduction. 5/18 ms fades, +3.75 dB, 245/87 ms pre/post-roll. FFmpeg mono MP3 q2 at 44.1 kHz.",
     "reviewStatus": "source and licence checked; independent listening review pending"
   },
   {
@@ -338,9 +338,9 @@
     "license": "CC BY-SA 3.0",
     "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/",
     "path": "/ipa/phonemes/sound-19.mp3",
-    "sha256": "e0aa4f2c7eaa6c960068d6c7d5b7ec3444e16a177c17307ba3f43c7a14b974c0",
-    "duration": 1.933,
-    "changes": "Locally transcoded original recording to MP3 with FFmpeg qscale 4; no trimming or pitch changes.",
+    "sha256": "3684606642113e2e037765aa331c4e418508eb8db9c70eec5670da3c80b81f3f",
+    "duration": 2.265,
+    "changes": "58 Hz high-pass filter and adaptive noise reduction. 5/18 ms fades, +5.02 dB, 245/87 ms pre/post-roll. FFmpeg mono MP3 q2 at 44.1 kHz.",
     "reviewStatus": "source and licence checked; independent listening review pending"
   },
   {
@@ -355,9 +355,9 @@
     "license": "CC BY-SA 3.0",
     "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/",
     "path": "/ipa/phonemes/sound-20.mp3",
-    "sha256": "16a97c9814bcf37a3d1730859d8bcb64f7c71478fe35b5fcf83e1ace94361e68",
-    "duration": 1.931,
-    "changes": "Locally transcoded original recording to MP3 with FFmpeg qscale 4; no trimming or pitch changes.",
+    "sha256": "6a0cc79139fcef6a96d28a6341dac83d106fc03e48b0f5116720f230e5f22260",
+    "duration": 2.263,
+    "changes": "58 Hz high-pass filter and adaptive noise reduction. 5/18 ms fades, +4.14 dB, 245/87 ms pre/post-roll. FFmpeg mono MP3 q2 at 44.1 kHz.",
     "reviewStatus": "source and licence checked; independent listening review pending"
   },
   {
@@ -372,9 +372,9 @@
     "license": "CC BY-SA 3.0",
     "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/",
     "path": "/ipa/phonemes/sound-21.mp3",
-    "sha256": "3b44db402ecc9bb8ce4e7b211e23d7607c21673f84e395ad1fe6ed48b3c719dc",
-    "duration": 1.984,
-    "changes": "Locally transcoded original recording to MP3 with FFmpeg qscale 4; no trimming or pitch changes.",
+    "sha256": "917a3b7d50066d5bdcf1874c270b3faf513daf9fdf9c9b658afd721bf935bb5b",
+    "duration": 2.316,
+    "changes": "58 Hz high-pass filter and adaptive noise reduction. 5/18 ms fades, +2.12 dB, 245/87 ms pre/post-roll. FFmpeg mono MP3 q2 at 44.1 kHz.",
     "reviewStatus": "source and licence checked; independent listening review pending"
   },
   {
@@ -389,9 +389,9 @@
     "license": "CC BY-SA 3.0",
     "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/",
     "path": "/ipa/phonemes/sound-22.mp3",
-    "sha256": "71831e30b2d6dd0e64e7a90d8a1b53b0a2e286ff5eb5dc70ac65fc478a69c3d4",
-    "duration": 1.893,
-    "changes": "Locally transcoded original recording to MP3 with FFmpeg qscale 4; no trimming or pitch changes.",
+    "sha256": "16ca59b7d37550f35a6cd972340eb34c4fef3900a156b2df116e0eeb2b5255d4",
+    "duration": 2.225,
+    "changes": "58 Hz high-pass filter and adaptive noise reduction. 5/18 ms fades, +4.82 dB, 245/87 ms pre/post-roll. FFmpeg mono MP3 q2 at 44.1 kHz.",
     "reviewStatus": "source and licence checked; independent listening review pending"
   },
   {
@@ -408,9 +408,9 @@
     "license": "CC BY-SA 3.0",
     "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/",
     "path": "/ipa/phonemes/sound-23.mp3",
-    "sha256": "184c5ff9d81f0c4320f28783f3401442fedb7f43de4535c65c4318e495d6c90a",
-    "duration": 1.003,
-    "changes": "Full original recording transcoded to MP3 with FFmpeg qscale 4; metadata removed. No trimming, pitch, speed or gain changes. Prepended a short silent lead-in (287 ms decoded) with lossless MP3 frame concatenation; all original speech frames are retained without re-encoding.",
+    "sha256": "ddd5e27718f6d78bf940ae51c23cbabfb8a7a7070e86b25cd5d297beea2c7e17",
+    "duration": 1.047,
+    "changes": "58 Hz high-pass filter and adaptive noise reduction. 5/18 ms fades, +10.03 dB, 245/87 ms pre/post-roll. FFmpeg mono MP3 q2 at 44.1 kHz.",
     "reviewStatus": "Codex/AI exact source revision, attributed recorder, phoneme label, licence, original SHA1 and full decoding checked; not human audition or physical-device acceptance.",
     "technical": {
       "bytes": 8363,
@@ -435,9 +435,9 @@
     "license": "CC BY-SA 3.0",
     "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/",
     "path": "/ipa/phonemes/sound-24.mp3",
-    "sha256": "7f39057483166f53c81ebbbffe12204ed2af5e7a0885138d26747c0589f4662b",
-    "duration": 0.984,
-    "changes": "Full original recording transcoded to MP3 with FFmpeg qscale 4; metadata removed. No trimming, pitch, speed or gain changes. Prepended a short silent lead-in (287 ms decoded) with lossless MP3 frame concatenation; all original speech frames are retained without re-encoding.",
+    "sha256": "b051b56cb0e23f28994f9bfd99634d9bcf87f40fdc2377195c928e67dac72412",
+    "duration": 1.0286,
+    "changes": "58 Hz high-pass filter and adaptive noise reduction. 5/18 ms fades, +3.90 dB, 245/87 ms pre/post-roll. FFmpeg mono MP3 q2 at 44.1 kHz.",
     "reviewStatus": "Codex/AI exact source revision, attributed recorder, phoneme label, licence, original SHA1 and full decoding checked; not human audition or physical-device acceptance.",
     "technical": {
       "bytes": 9146,
@@ -455,14 +455,14 @@
     "source": "https://commons.wikimedia.org/wiki/File:Voiceless_dental_fricative.ogg",
     "originalUrl": "https://upload.wikimedia.org/wikipedia/commons/8/80/Voiceless_dental_fricative.ogg",
     "originalSha1": "e051a6c6a050e6a1b9741f1e53ea92a421d0374a",
-    "mp3Source": "https://upload.wikimedia.org/wikipedia/commons/transcoded/8/80/Voiceless_dental_fricative.ogg/Voiceless_dental_fricative.ogg.mp3",
+    "mp3Source": null,
     "author": "Peter Isotalo (recording credited on source page)",
     "license": "CC BY-SA 3.0",
     "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/",
     "path": "/ipa/phonemes/sound-25.mp3",
-    "sha256": "a3afc7a7cabc097845dd10d3d6d14b7cc35eb3efd47ece6ea737d5dbd41594a4",
-    "duration": 2.564,
-    "changes": "Wikimedia Commons MP3 transcode; no local trimming or pitch changes. Prepended a short silent lead-in (287 ms decoded) with lossless MP3 frame concatenation; all original speech frames are retained without re-encoding.",
+    "sha256": "a8d168dbee9c8963243984eddf5cb04d5a1a5b3d632a3e1e0fb003d902460a2a",
+    "duration": 2.6076,
+    "changes": "58 Hz high-pass filter and adaptive noise reduction. 5/18 ms fades, +6.33 dB, 245/87 ms pre/post-roll. FFmpeg mono MP3 q2 at 44.1 kHz.",
     "reviewStatus": "source and licence checked; independent listening review pending"
   },
   {
@@ -489,14 +489,14 @@
     "source": "https://commons.wikimedia.org/wiki/File:Voiceless_alveolar_sibilant.ogg",
     "originalUrl": "https://upload.wikimedia.org/wikipedia/commons/a/ac/Voiceless_alveolar_sibilant.ogg",
     "originalSha1": "92d215b4003a0184eded8b5ce8b96083a546386d",
-    "mp3Source": "https://upload.wikimedia.org/wikipedia/commons/transcoded/a/ac/Voiceless_alveolar_sibilant.ogg/Voiceless_alveolar_sibilant.ogg.mp3",
+    "mp3Source": null,
     "author": "Peter Isotalo",
     "license": "CC BY-SA 3.0",
     "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/",
     "path": "/ipa/phonemes/sound-27.mp3",
-    "sha256": "dd0cdaedc8f1f091c397ca7efdd5170a800ed9a496796fdb7f2e2f3fbdd30016",
-    "duration": 2.608,
-    "changes": "Wikimedia Commons MP3 transcode; no local trimming or pitch changes.",
+    "sha256": "ca27103aa9d6e28804775469ef2e8bea71e8c48d1605e96ee771f0ba2c95ae5f",
+    "duration": 2.921,
+    "changes": "58 Hz high-pass filter and adaptive noise reduction. 5/18 ms fades, -2.95 dB, 245/87 ms pre/post-roll. FFmpeg mono MP3 q2 at 44.1 kHz.",
     "reviewStatus": "source and licence checked; independent listening review pending"
   },
   {
@@ -506,14 +506,14 @@
     "source": "https://commons.wikimedia.org/wiki/File:Voiced_alveolar_sibilant.ogg",
     "originalUrl": "https://upload.wikimedia.org/wikipedia/commons/c/c0/Voiced_alveolar_sibilant.ogg",
     "originalSha1": "aa501c317e153a943b6bba1c41e3e7fd92edc956",
-    "mp3Source": "https://upload.wikimedia.org/wikipedia/commons/transcoded/c/c0/Voiced_alveolar_sibilant.ogg/Voiced_alveolar_sibilant.ogg.mp3",
+    "mp3Source": null,
     "author": "Peter Isotalo (recording credited on source page)",
     "license": "CC BY-SA 3.0",
     "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/",
     "path": "/ipa/phonemes/sound-28.mp3",
-    "sha256": "ee96171516ef9b132a843901fae46d29eca36919dddfd7e2c19c626dfe2db32f",
-    "duration": 2.184,
-    "changes": "Wikimedia Commons MP3 transcode; no local trimming or pitch changes.",
+    "sha256": "3785548a4ae2a44ec048d1c478a69674448b524448eb700b28a35e6bc68a56cc",
+    "duration": 2.5,
+    "changes": "58 Hz high-pass filter and adaptive noise reduction. 5/18 ms fades, +7.50 dB, 245/87 ms pre/post-roll. FFmpeg mono MP3 q2 at 44.1 kHz.",
     "reviewStatus": "source and licence checked; independent listening review pending"
   },
   {
@@ -540,14 +540,14 @@
     "source": "https://commons.wikimedia.org/wiki/File:Voiced_palato-alveolar_sibilant.ogg",
     "originalUrl": "https://upload.wikimedia.org/wikipedia/commons/3/30/Voiced_palato-alveolar_sibilant.ogg",
     "originalSha1": "090fe11e36c6d1380d8a7fb5d88c2df4c4af708c",
-    "mp3Source": "https://upload.wikimedia.org/wikipedia/commons/transcoded/3/30/Voiced_palato-alveolar_sibilant.ogg/Voiced_palato-alveolar_sibilant.ogg.mp3",
+    "mp3Source": null,
     "author": "Peter Isotalo",
     "license": "CC BY-SA 3.0",
     "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/",
     "path": "/ipa/phonemes/sound-30.mp3",
-    "sha256": "744b75cdeeec396f977fb84991442a1c2e7698ec2bf4acb2b7d694c9410e4d86",
-    "duration": 2.585,
-    "changes": "Wikimedia Commons MP3 transcode; no local trimming or pitch changes.",
+    "sha256": "fb0ca8e73610e98902c4c84498af3ec15d81bdef3180f95089011cc9b693996a",
+    "duration": 2.8978,
+    "changes": "58 Hz high-pass filter and adaptive noise reduction. 5/18 ms fades, -4.12 dB, 245/87 ms pre/post-roll. FFmpeg mono MP3 q2 at 44.1 kHz.",
     "reviewStatus": "source and licence checked; independent listening review pending"
   },
   {
@@ -557,14 +557,14 @@
     "source": "https://commons.wikimedia.org/wiki/File:Voiceless_glottal_fricative.ogg",
     "originalUrl": "https://upload.wikimedia.org/wikipedia/commons/d/da/Voiceless_glottal_fricative.ogg",
     "originalSha1": "82a56b02f8411629dcee4a61b5b2fb88cf41dc75",
-    "mp3Source": "https://upload.wikimedia.org/wikipedia/commons/transcoded/d/da/Voiceless_glottal_fricative.ogg/Voiceless_glottal_fricative.ogg.mp3",
+    "mp3Source": null,
     "author": "Peter Isotalo (recording credited on source page)",
     "license": "CC BY-SA 3.0",
     "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/",
     "path": "/ipa/phonemes/sound-31.mp3",
-    "sha256": "5bac241058d03115535afae411d34d8d895599975fab6e90922333fc383ae3ed",
-    "duration": 2.199,
-    "changes": "Wikimedia Commons MP3 transcode; no local trimming or pitch changes.",
+    "sha256": "ca89cb8e06bccf7e6481659a98d42cd130a133e707585cdd30d8f538b5e59a51",
+    "duration": 2.513,
+    "changes": "58 Hz high-pass filter and adaptive noise reduction. 5/18 ms fades, +3.18 dB, 245/87 ms pre/post-roll. FFmpeg mono MP3 q2 at 44.1 kHz.",
     "reviewStatus": "source and licence checked; independent listening review pending"
   },
   {
@@ -591,14 +591,14 @@
     "source": "https://commons.wikimedia.org/wiki/File:Voiced_palato-alveolar_affricate.ogg",
     "originalUrl": "https://upload.wikimedia.org/wikipedia/commons/e/e6/Voiced_palato-alveolar_affricate.ogg",
     "originalSha1": "d2e571840ad18da9f297915a2de9dc26c4d4da56",
-    "mp3Source": "https://upload.wikimedia.org/wikipedia/commons/transcoded/e/e6/Voiced_palato-alveolar_affricate.ogg/Voiced_palato-alveolar_affricate.ogg.mp3",
+    "mp3Source": null,
     "author": "The original uploader was Octane at English Wikipedia.",
     "license": "Public domain",
     "licenseUrl": "https://creativecommons.org/publicdomain/mark/1.0/",
     "path": "/ipa/phonemes/sound-33.mp3",
-    "sha256": "4d2c61a3cfd972f4caaeb505d52be27480753be2060faa8dc21806c07ca9141b",
-    "duration": 1.627,
-    "changes": "Wikimedia Commons MP3 transcode; no local trimming or pitch changes. Prepended a short silent lead-in (287 ms decoded) with lossless MP3 frame concatenation; all original speech frames are retained without re-encoding.",
+    "sha256": "40a43755d158ec4e8da91593c6abd24cfcde6fa5b383e7ed6fee2112d085c5bd",
+    "duration": 1.6555,
+    "changes": "58 Hz high-pass filter and adaptive noise reduction. 5/18 ms fades, +5.31 dB, 245/87 ms pre/post-roll. FFmpeg mono MP3 q2 at 44.1 kHz.",
     "reviewStatus": "source and licence checked; independent listening review pending"
   },
   {
@@ -608,14 +608,14 @@
     "source": "https://commons.wikimedia.org/wiki/File:Bilabial_nasal.ogg",
     "originalUrl": "https://upload.wikimedia.org/wikipedia/commons/a/a9/Bilabial_nasal.ogg",
     "originalSha1": "9aa284e454f590dd1cce25dbd4da61faef2f1af7",
-    "mp3Source": "https://upload.wikimedia.org/wikipedia/commons/transcoded/a/a9/Bilabial_nasal.ogg/Bilabial_nasal.ogg.mp3",
+    "mp3Source": null,
     "author": "Peter Isotalo (recording credited on source page)",
     "license": "CC BY-SA 3.0",
     "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/",
     "path": "/ipa/phonemes/sound-34.mp3",
-    "sha256": "244c1440b9a5efa534754dc8c8464bf20ea8b83bc6eebb8db87b83a88049a660",
-    "duration": 2.03,
-    "changes": "Wikimedia Commons MP3 transcode; no local trimming or pitch changes.",
+    "sha256": "7502699da939a2cac165454b587d6785d87b79f7869f63b72f1e668c7cf33144",
+    "duration": 2.3448,
+    "changes": "58 Hz high-pass filter and adaptive noise reduction. 5/18 ms fades, +7.43 dB, 245/87 ms pre/post-roll. FFmpeg mono MP3 q2 at 44.1 kHz.",
     "reviewStatus": "source and licence checked; independent listening review pending"
   },
   {
@@ -625,14 +625,14 @@
     "source": "https://commons.wikimedia.org/wiki/File:Alveolar_nasal.ogg",
     "originalUrl": "https://upload.wikimedia.org/wikipedia/commons/2/29/Alveolar_nasal.ogg",
     "originalSha1": "086d166308ec025f1c92de3021f54bc2d80562fc",
-    "mp3Source": "https://upload.wikimedia.org/wikipedia/commons/transcoded/2/29/Alveolar_nasal.ogg/Alveolar_nasal.ogg.mp3",
+    "mp3Source": null,
     "author": "Peter Isotalo (recording credited on source page)",
     "license": "CC BY-SA 3.0",
     "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/",
     "path": "/ipa/phonemes/sound-35.mp3",
-    "sha256": "432cee078afe5141f9dec78517d60efa322fd17aa63bc69f3ecffe63058f0c81",
-    "duration": 2.312,
-    "changes": "Wikimedia Commons MP3 transcode; no local trimming or pitch changes.",
+    "sha256": "5892e97dfe4c718746aaa385608f09490a7bd187cf818b1e9eb45b799c28ef49",
+    "duration": 2.62,
+    "changes": "58 Hz high-pass filter and adaptive noise reduction. 5/18 ms fades, +7.88 dB, 245/87 ms pre/post-roll. FFmpeg mono MP3 q2 at 44.1 kHz.",
     "reviewStatus": "source and licence checked; independent listening review pending"
   },
   {
@@ -642,14 +642,14 @@
     "source": "https://commons.wikimedia.org/wiki/File:Velar_nasal.ogg",
     "originalUrl": "https://upload.wikimedia.org/wikipedia/commons/3/39/Velar_nasal.ogg",
     "originalSha1": "2a61afbbfddff3ee4c9caf9827bd0829dd7b44de",
-    "mp3Source": "https://upload.wikimedia.org/wikipedia/commons/transcoded/3/39/Velar_nasal.ogg/Velar_nasal.ogg.mp3",
+    "mp3Source": null,
     "author": "Peter Isotalo (recording credited on source page)",
     "license": "CC BY-SA 3.0",
     "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/",
     "path": "/ipa/phonemes/sound-36.mp3",
-    "sha256": "e925f2127bb699bb411031c58464eecbe1939c77f6fa49f39fb7d6e184a039a1",
-    "duration": 1.926,
-    "changes": "Wikimedia Commons MP3 transcode; no local trimming or pitch changes.",
+    "sha256": "d2cdafea8ad3e86550b7101145649d126c594bec2a5b5c991a40109cfa769cdf",
+    "duration": 2.257,
+    "changes": "58 Hz high-pass filter and adaptive noise reduction. 5/18 ms fades, +9.38 dB, 245/87 ms pre/post-roll. FFmpeg mono MP3 q2 at 44.1 kHz.",
     "reviewStatus": "source and licence checked; independent listening review pending"
   },
   {
@@ -659,14 +659,14 @@
     "source": "https://commons.wikimedia.org/wiki/File:Alveolar_lateral_approximant.ogg",
     "originalUrl": "https://upload.wikimedia.org/wikipedia/commons/b/bc/Alveolar_lateral_approximant.ogg",
     "originalSha1": "c72c45678fbca0aca52b98fed9b1977b648de3b9",
-    "mp3Source": "https://upload.wikimedia.org/wikipedia/commons/transcoded/b/bc/Alveolar_lateral_approximant.ogg/Alveolar_lateral_approximant.ogg.mp3",
+    "mp3Source": null,
     "author": "Peter Isotalo (recording credited on source page)",
     "license": "CC BY-SA 3.0",
     "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/",
     "path": "/ipa/phonemes/sound-37.mp3",
-    "sha256": "25e6116dcc4b0a40c0a2ca48b138b45c4eb78cf3e90f58e391e04ae42d986e60",
-    "duration": 2.207,
-    "changes": "Wikimedia Commons MP3 transcode; no local trimming or pitch changes.",
+    "sha256": "33c51284c19031d306a2d2d2c099929591180b3c95f5c227b0b74af09ab681cf",
+    "duration": 2.4869,
+    "changes": "58 Hz high-pass filter and adaptive noise reduction. 5/18 ms fades, +7.93 dB, 245/87 ms pre/post-roll. FFmpeg mono MP3 q2 at 44.1 kHz.",
     "reviewStatus": "source and licence checked; independent listening review pending"
   },
   {
@@ -676,14 +676,14 @@
     "source": "https://commons.wikimedia.org/wiki/File:Alveolar_approximant.ogg",
     "originalUrl": "https://upload.wikimedia.org/wikipedia/commons/1/1f/Alveolar_approximant.ogg",
     "originalSha1": "32a0dff953ab25959354dc97a853b4fe359fb905",
-    "mp3Source": "https://upload.wikimedia.org/wikipedia/commons/transcoded/1/1f/Alveolar_approximant.ogg/Alveolar_approximant.ogg.mp3",
+    "mp3Source": null,
     "author": "Erutuon",
     "license": "CC BY-SA 3.0",
     "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/",
     "path": "/ipa/phonemes/sound-38.mp3",
-    "sha256": "bb247f97ea0020c7d99475fc58adb24e26afefdcfdadb60b355b1f334c475c6c",
-    "duration": 2.248,
-    "changes": "Wikimedia Commons MP3 transcode; no local trimming or pitch changes. Prepended a short silent lead-in (287 ms decoded) with lossless MP3 frame concatenation; all original speech frames are retained without re-encoding.",
+    "sha256": "770b5b422bba5339951ce87d3cab1c63970424bb47db13c0abefe8e7e5b14cad",
+    "duration": 2.282,
+    "changes": "58 Hz high-pass filter and adaptive noise reduction. 5/18 ms fades, +7.96 dB, 245/87 ms pre/post-roll. FFmpeg mono MP3 q2 at 44.1 kHz.",
     "reviewStatus": "source and licence checked; independent listening review pending"
   },
   {
@@ -693,14 +693,14 @@
     "source": "https://commons.wikimedia.org/wiki/File:Palatal_approximant.ogg",
     "originalUrl": "https://upload.wikimedia.org/wikipedia/commons/e/e8/Palatal_approximant.ogg",
     "originalSha1": "f9a1154118babeb39f1bd63785b5259a11431b0b",
-    "mp3Source": "https://upload.wikimedia.org/wikipedia/commons/transcoded/e/e8/Palatal_approximant.ogg/Palatal_approximant.ogg.mp3",
+    "mp3Source": null,
     "author": "Peter Isotalo (recording credited on source page)",
     "license": "CC BY-SA 3.0",
     "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/",
     "path": "/ipa/phonemes/sound-39.mp3",
-    "sha256": "6a894fc9ebbbb4cecadf7615ac50ad3674299ec9042b65a29f1fa305890fce7f",
-    "duration": 2.103,
-    "changes": "Wikimedia Commons MP3 transcode; no local trimming or pitch changes.",
+    "sha256": "960c369234bb294ae36caf4fe74c49a618f314e4a950190217d4eaf753989781",
+    "duration": 2.4266,
+    "changes": "58 Hz high-pass filter and adaptive noise reduction. 5/18 ms fades, +7.78 dB, 245/87 ms pre/post-roll. FFmpeg mono MP3 q2 at 44.1 kHz.",
     "reviewStatus": "source and licence checked; independent listening review pending"
   },
   {
@@ -710,14 +710,14 @@
     "source": "https://commons.wikimedia.org/wiki/File:Voiced_labio-velar_approximant.ogg",
     "originalUrl": "https://upload.wikimedia.org/wikipedia/commons/f/f2/Voiced_labio-velar_approximant.ogg",
     "originalSha1": "fc084012c3a164140f17149502fde6badc2a026c",
-    "mp3Source": "https://upload.wikimedia.org/wikipedia/commons/transcoded/f/f2/Voiced_labio-velar_approximant.ogg/Voiced_labio-velar_approximant.ogg.mp3",
+    "mp3Source": null,
     "author": "Peter Isotalo (recording credited on source page)",
     "license": "CC BY-SA 3.0",
     "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/",
     "path": "/ipa/phonemes/sound-40.mp3",
-    "sha256": "db7b3942489882dc6f46cfd91aac38405e6b87241214c13e589ce7a5c1020a91",
-    "duration": 2.091,
-    "changes": "Wikimedia Commons MP3 transcode; no local trimming or pitch changes. Prepended a short silent lead-in (287 ms decoded) with lossless MP3 frame concatenation; all original speech frames are retained without re-encoding.",
+    "sha256": "03dba27785aa632fbf38e125e4e004f913c8ed8b3ffcf223625ae09426310995",
+    "duration": 2.1315,
+    "changes": "58 Hz high-pass filter and adaptive noise reduction. 5/18 ms fades, +2.11 dB, 245/87 ms pre/post-roll. FFmpeg mono MP3 q2 at 44.1 kHz.",
     "reviewStatus": "source and licence checked; independent listening review pending"
   },
   {
@@ -734,9 +734,9 @@
     "license": "CC BY-SA 3.0",
     "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/",
     "path": "/ipa/phonemes/sound-41.mp3",
-    "sha256": "add7f569a8420879a07a4ccdaaab418f73491a23bc7874c748e59c7b91fe5c9a",
-    "duration": 0.941,
-    "changes": "Full original recording transcoded locally to MP3 with FFmpeg qscale4; metadata removed. No trimming, pitch, speed or channel changes. Prepended a short silent lead-in (287 ms decoded) with lossless MP3 frame concatenation; all original speech frames are retained without re-encoding.",
+    "sha256": "a4fb64dabdf4382bddcb8a61e44427b0e937276e0976e53920468b09c142f134",
+    "duration": 0.9857,
+    "changes": "58 Hz high-pass filter and adaptive noise reduction. 5/18 ms fades, +0.20 dB, 245/87 ms pre/post-roll. FFmpeg mono MP3 q2 at 44.1 kHz.",
     "reviewStatus": "Codex/AI source, exact IPA mapping, licence and full decoding checked; not a human auditory or physical-device review."
   },
   {
@@ -753,9 +753,9 @@
     "license": "CC BY-SA 3.0",
     "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/",
     "path": "/ipa/phonemes/sound-42.mp3",
-    "sha256": "188d7801a19c70d9d7d5fe82bac3a9b1545a60e6fded60e2d02613183bc7b211",
-    "duration": 0.834,
-    "changes": "Full original recording transcoded locally to MP3 with FFmpeg qscale4; metadata removed. No trimming, pitch, speed or channel changes. Prepended a short silent lead-in (287 ms decoded) with lossless MP3 frame concatenation; all original speech frames are retained without re-encoding.",
+    "sha256": "30c0369e6776288106a69e9ec13dfa197da22ea210604112ea2ba30f88746c79",
+    "duration": 0.8788,
+    "changes": "58 Hz high-pass filter and adaptive noise reduction. 5/18 ms fades, -0.53 dB, 245/87 ms pre/post-roll. FFmpeg mono MP3 q2 at 44.1 kHz.",
     "reviewStatus": "Codex/AI source, exact IPA mapping, licence and full decoding checked; not a human auditory or physical-device review."
   },
   {
@@ -772,9 +772,9 @@
     "license": "CC BY-SA 3.0",
     "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/",
     "path": "/ipa/phonemes/sound-43.mp3",
-    "sha256": "ca719b1ccc09e286f4e44682991c0d3c481a00181fd4cad732a771ed00f4c246",
-    "duration": 1.076,
-    "changes": "Full original recording transcoded locally to MP3 with FFmpeg qscale4; metadata removed. No trimming, pitch, speed or channel changes. Prepended a short silent lead-in (287 ms decoded) with lossless MP3 frame concatenation; all original speech frames are retained without re-encoding.",
+    "sha256": "ec42307afb11e942b2d36a7878b2b7c842995d336135d6cf047696fcfba51a45",
+    "duration": 1.12,
+    "changes": "58 Hz high-pass filter and adaptive noise reduction. 5/18 ms fades, -2.32 dB, 245/87 ms pre/post-roll. FFmpeg mono MP3 q2 at 44.1 kHz.",
     "reviewStatus": "Codex/AI source, exact IPA mapping, licence and full decoding checked; not a human auditory or physical-device review."
   },
   {
@@ -791,9 +791,9 @@
     "license": "CC BY-SA 3.0",
     "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/",
     "path": "/ipa/phonemes/sound-44.mp3",
-    "sha256": "0725d0003a1187cb8b7cbd22e99d5701b6bc7ac487f8ddd6c2955ce7c953579a",
-    "duration": 0.849,
-    "changes": "Full original recording transcoded locally to MP3 with FFmpeg qscale4; metadata removed. No trimming, pitch, speed or channel changes. Prepended a short silent lead-in (287 ms decoded) with lossless MP3 frame concatenation; all original speech frames are retained without re-encoding.",
+    "sha256": "9e710d0bf0a47e926804755a0fb5f24a29370cda39c11e2695d9acf24234f249",
+    "duration": 0.894,
+    "changes": "58 Hz high-pass filter and adaptive noise reduction. 5/18 ms fades, -1.00 dB, 245/87 ms pre/post-roll. FFmpeg mono MP3 q2 at 44.1 kHz.",
     "reviewStatus": "Codex/AI source, exact IPA mapping, licence and full decoding checked; not a human auditory or physical-device review."
   },
   {
@@ -810,9 +810,9 @@
     "license": "CC BY-SA 3.0",
     "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/",
     "path": "/ipa/phonemes/sound-45.mp3",
-    "sha256": "be883761d590a6a63f8b80d6d2717c936e2798703fc3f7f50a5b192323147972",
-    "duration": 0.906,
-    "changes": "Full original recording transcoded locally to MP3 with FFmpeg qscale4; metadata removed. No trimming, pitch, speed or channel changes. Prepended a short silent lead-in (287 ms decoded) with lossless MP3 frame concatenation; all original speech frames are retained without re-encoding.",
+    "sha256": "208018eb5fd5d5f8445f545d4416e408220cf56876866ae4619d475d46088b87",
+    "duration": 0.95,
+    "changes": "58 Hz high-pass filter and adaptive noise reduction. 5/18 ms fades, +0.87 dB, 245/87 ms pre/post-roll. FFmpeg mono MP3 q2 at 44.1 kHz.",
     "reviewStatus": "Codex/AI source, exact IPA mapping, licence and full decoding checked; not a human auditory or physical-device review."
   },
   {
@@ -829,9 +829,9 @@
     "license": "CC BY-SA 3.0",
     "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/",
     "path": "/ipa/phonemes/sound-46.mp3",
-    "sha256": "1ae62b1ce6971cd15ec92036824bdf18a39b93e848bd428610501e1be2f20ce9",
-    "duration": 1.004,
-    "changes": "Full original recording transcoded locally to MP3 with FFmpeg qscale4; metadata removed. No trimming, pitch, speed or channel changes. Prepended a short silent lead-in (287 ms decoded) with lossless MP3 frame concatenation; all original speech frames are retained without re-encoding.",
+    "sha256": "ad48ef5eae2132493a572bf6ec7fe878e9a7b4bf7e7f5801c7be92e8f095b908",
+    "duration": 1.0489,
+    "changes": "58 Hz high-pass filter and adaptive noise reduction. 5/18 ms fades, +0.92 dB, 245/87 ms pre/post-roll. FFmpeg mono MP3 q2 at 44.1 kHz.",
     "reviewStatus": "Codex/AI source, exact IPA mapping, licence and full decoding checked; not a human auditory or physical-device review."
   },
   {
@@ -848,9 +848,9 @@
     "license": "CC BY-SA 3.0",
     "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/",
     "path": "/ipa/phonemes/sound-47.mp3",
-    "sha256": "9c69a5493fe17d576d7fc627ea73dff0192824ddbbc3c24de03b20539d437d7c",
-    "duration": 0.95,
-    "changes": "Full original recording transcoded locally to MP3 with FFmpeg qscale4; metadata removed. No trimming, pitch, speed or channel changes. Prepended a short silent lead-in (287 ms decoded) with lossless MP3 frame concatenation; all original speech frames are retained without re-encoding.",
+    "sha256": "b5f618c15769e04a81f0e929e89ac1596c5e50feb86c5a15ee6001f69841958b",
+    "duration": 0.9947,
+    "changes": "58 Hz high-pass filter and adaptive noise reduction. 5/18 ms fades, -0.32 dB, 245/87 ms pre/post-roll. FFmpeg mono MP3 q2 at 44.1 kHz.",
     "reviewStatus": "Codex/AI source, exact IPA mapping, licence and full decoding checked; not a human auditory or physical-device review."
   },
   {
@@ -867,9 +867,9 @@
     "license": "CC BY-SA 3.0",
     "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/",
     "path": "/ipa/phonemes/sound-48.mp3",
-    "sha256": "e48c5156b62f3987f9d3eb3ce4b9c8b3f843632e52dad5a2c1da2e681007f5ef",
-    "duration": 0.878,
-    "changes": "Full original recording transcoded locally to MP3 with FFmpeg qscale4; metadata removed. No trimming, pitch, speed or channel changes. Prepended a short silent lead-in (287 ms decoded) with lossless MP3 frame concatenation; all original speech frames are retained without re-encoding.",
+    "sha256": "0c531c2503c99337fe72d5265ef5234527924ccdaaef65035e4da71ee7148ba0",
+    "duration": 0.9227,
+    "changes": "58 Hz high-pass filter and adaptive noise reduction. 5/18 ms fades, -0.91 dB, 245/87 ms pre/post-roll. FFmpeg mono MP3 q2 at 44.1 kHz.",
     "reviewStatus": "Codex/AI source, exact IPA mapping, licence and full decoding checked; not a human auditory or physical-device review."
   },
   {
@@ -886,9 +886,9 @@
     "license": "CC BY-SA 3.0",
     "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/",
     "path": "/ipa/phonemes/sound-49.mp3",
-    "sha256": "8a270ad1d476baced7e92665b8e881773688200e5c42519dba8d6ea5280d2b53",
-    "duration": 0.882,
-    "changes": "Full original recording transcoded locally to MP3 with FFmpeg qscale4; metadata removed. No trimming, pitch, speed or channel changes. Prepended a short silent lead-in (287 ms decoded) with lossless MP3 frame concatenation; all original speech frames are retained without re-encoding.",
+    "sha256": "dd43dfb47203120c2bc5ccd9d9493105d8d5d36acca1106e48de06e4ae5995fe",
+    "duration": 0.9267,
+    "changes": "58 Hz high-pass filter and adaptive noise reduction. 5/18 ms fades, -0.38 dB, 245/87 ms pre/post-roll. FFmpeg mono MP3 q2 at 44.1 kHz.",
     "reviewStatus": "Codex/AI source, exact IPA mapping, licence and full decoding checked; not a human auditory or physical-device review."
   },
   {
@@ -905,9 +905,9 @@
     "license": "CC BY-SA 3.0",
     "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/",
     "path": "/ipa/phonemes/sound-50.mp3",
-    "sha256": "d6897b5e378636b2d41121aa5714677be10fa128ca4d3c601df16bab65e5e027",
-    "duration": 1.07,
-    "changes": "Full original recording transcoded locally to MP3 with FFmpeg qscale4; metadata removed. No trimming, pitch, speed or channel changes. Prepended a short silent lead-in (287 ms decoded) with lossless MP3 frame concatenation; all original speech frames are retained without re-encoding.",
+    "sha256": "558c72f2aa8b57621cbfb35964dd502f29c88258287f1f982777bdcd14c154d4",
+    "duration": 1.114,
+    "changes": "58 Hz high-pass filter and adaptive noise reduction. 5/18 ms fades, +0.34 dB, 245/87 ms pre/post-roll. FFmpeg mono MP3 q2 at 44.1 kHz.",
     "reviewStatus": "Codex/AI source, exact IPA mapping, licence and full decoding checked; not a human auditory or physical-device review."
   },
   {
@@ -924,9 +924,9 @@
     "license": "CC BY-SA 3.0",
     "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/",
     "path": "/ipa/phonemes/sound-51.mp3",
-    "sha256": "c0297dd17d72ace87f450ca57d07cc63119b40d035cd2b736a23cca876cdba5c",
-    "duration": 0.872,
-    "changes": "Full original recording transcoded locally to MP3 with FFmpeg qscale4; metadata removed. No trimming, pitch, speed or channel changes. Prepended a short silent lead-in (287 ms decoded) with lossless MP3 frame concatenation; all original speech frames are retained without re-encoding.",
+    "sha256": "93fcb98835437f80718d2fc183157b841f5dc6500949e5f627203fe36d49d1eb",
+    "duration": 0.916,
+    "changes": "58 Hz high-pass filter and adaptive noise reduction. 5/18 ms fades, -1.10 dB, 245/87 ms pre/post-roll. FFmpeg mono MP3 q2 at 44.1 kHz.",
     "reviewStatus": "Codex/AI source, exact IPA mapping, licence and full decoding checked; not a human auditory or physical-device review."
   },
   {
@@ -943,9 +943,9 @@
     "license": "CC BY-SA 3.0",
     "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/",
     "path": "/ipa/phonemes/sound-52.mp3",
-    "sha256": "febfaccca7850d1aa6f486ffdec332f01eca4ec9f5c8b99c5e9310224c6f5ede",
-    "duration": 1.006,
-    "changes": "Full original recording transcoded to MP3 with FFmpeg qscale 4; metadata removed. No trimming, pitch, speed or gain changes. Prepended a short silent lead-in (287 ms decoded) with lossless MP3 frame concatenation; all original speech frames are retained without re-encoding.",
+    "sha256": "313139e3ebdcb2af666576ebc8db3a86fcdbf46d5caff6d49a4126bcbf4e3f74",
+    "duration": 1.0507,
+    "changes": "58 Hz high-pass filter and adaptive noise reduction. 5/18 ms fades, -1.34 dB, 245/87 ms pre/post-roll. FFmpeg mono MP3 q2 at 44.1 kHz.",
     "reviewStatus": "Codex/AI exact source revision, attributed recorder, phoneme label, licence, original SHA1 and full decoding checked; not human audition or physical-device acceptance.",
     "technical": {
       "bytes": 12150,
@@ -970,9 +970,9 @@
     "license": "CC BY-SA 3.0",
     "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/",
     "path": "/ipa/phonemes/sound-53.mp3",
-    "sha256": "827dcafce16d6466d4b8adba7af292d521396f44575333e52758a5a190c61f6c",
-    "duration": 0.856,
-    "changes": "Full original recording transcoded locally to MP3 with FFmpeg qscale4; metadata removed. No trimming, pitch, speed or channel changes. Prepended a short silent lead-in (287 ms decoded) with lossless MP3 frame concatenation; all original speech frames are retained without re-encoding.",
+    "sha256": "5162fa56b6dfb012ddb1513059aa3bd192b3d0845c17f57d7d757cb2c35ef574",
+    "duration": 0.9007,
+    "changes": "58 Hz high-pass filter and adaptive noise reduction. 5/18 ms fades, +0.78 dB, 245/87 ms pre/post-roll. FFmpeg mono MP3 q2 at 44.1 kHz.",
     "reviewStatus": "Codex/AI source, exact IPA mapping, licence and full decoding checked; not a human auditory or physical-device review."
   },
   {
@@ -989,9 +989,9 @@
     "license": "CC BY-SA 3.0",
     "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/",
     "path": "/ipa/phonemes/sound-54.mp3",
-    "sha256": "aa067cf6ec8e24f3d3929c6fe7b841ed4acbde6957fc88b05e91d5809f5e498c",
-    "duration": 1.208875,
-    "changes": "Full original recording transcoded locally to MP3 with FFmpeg qscale4; metadata removed. No trimming, pitch, speed or channel changes.",
+    "sha256": "4491cf9d2ffc8ae131d142592556e3556172e2b7027ecf05d2516df0af2b4295",
+    "duration": 0.9768,
+    "changes": "Excerpt 0.395 to 0.928 s. 62 Hz high-pass filter and adaptive noise reduction. Pitch-synchronous interpolation between adjacent cycles for slower demonstration, peak duration factor 1.47215× with unchanged pitch targets. 61 Hz high-pass and 6000 Hz low-pass filters after lengthening. 10/27 ms fades, +3.76 dB, 201/105 ms pre/post-roll. FFmpeg mono MP3 q2 at 44.1 kHz.",
     "reviewStatus": "Codex/AI source, exact IPA mapping, licence and full decoding checked; not a human auditory or physical-device review."
   },
   {
@@ -1008,9 +1008,9 @@
     "license": "CC BY-SA 3.0",
     "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/",
     "path": "/ipa/phonemes/sound-55.mp3",
-    "sha256": "7c8fafc638d85edeaf84e796b78404a32f96251c1592cf4456ace3a0ffeec147",
-    "duration": 0.824,
-    "changes": "Full original recording transcoded to MP3 with FFmpeg qscale 4; metadata removed. No trimming, pitch, speed or gain changes. Prepended a short silent lead-in (287 ms decoded) with lossless MP3 frame concatenation; all original speech frames are retained without re-encoding.",
+    "sha256": "98d380727bd844c93cd031b469f612946aae2d522d22130b619162c920331ff1",
+    "duration": 0.8688,
+    "changes": "58 Hz high-pass filter and adaptive noise reduction. 5/18 ms fades, +0.80 dB, 245/87 ms pre/post-roll. FFmpeg mono MP3 q2 at 44.1 kHz.",
     "reviewStatus": "Codex/AI exact source revision, attributed recorder, phoneme label, licence, original SHA1 and full decoding checked; not human audition or physical-device acceptance.",
     "technical": {
       "bytes": 7555,
@@ -1035,9 +1035,9 @@
     "license": "CC BY-SA 3.0",
     "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/",
     "path": "/ipa/phonemes/sound-56.mp3",
-    "sha256": "f8e672de3f9eac3398e038f29a1d0c92dcea3eaa63dc1ccc02fa11c5b45b7d43",
-    "duration": 0.871,
-    "changes": "Full original recording transcoded to MP3 with FFmpeg qscale 4; metadata removed. No trimming, pitch, speed or gain changes. Prepended a short silent lead-in (287 ms decoded) with lossless MP3 frame concatenation; all original speech frames are retained without re-encoding.",
+    "sha256": "1971893496f8bcff2bd1ccc4660ff883c134ec2f54bfb169666f6d3f0af66973",
+    "duration": 0.9157,
+    "changes": "58 Hz high-pass filter and adaptive noise reduction. 5/18 ms fades, +0.99 dB, 245/87 ms pre/post-roll. FFmpeg mono MP3 q2 at 44.1 kHz.",
     "reviewStatus": "Codex/AI exact source revision, attributed recorder, phoneme label, licence, original SHA1 and full decoding checked; not human audition or physical-device acceptance.",
     "technical": {
       "bytes": 8728,
@@ -1062,9 +1062,9 @@
     "license": "CC BY-SA 3.0",
     "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/",
     "path": "/ipa/phonemes/sound-57.mp3",
-    "sha256": "8228c5ceff7d81b600bf3878249ca789395f02874a9eb30cf86c4362cf7f8526",
-    "duration": 0.889,
-    "changes": "Full original recording transcoded locally to MP3 with FFmpeg qscale4; metadata removed. No trimming, pitch, speed or channel changes. Prepended a short silent lead-in (287 ms decoded) with lossless MP3 frame concatenation; all original speech frames are retained without re-encoding.",
+    "sha256": "319316a0ef0614cb0da9400e5c4634147f82ec2e07a4fec20ad65e49271b4614",
+    "duration": 0.934,
+    "changes": "58 Hz high-pass filter and adaptive noise reduction. 5/18 ms fades, -0.61 dB, 245/87 ms pre/post-roll. FFmpeg mono MP3 q2 at 44.1 kHz.",
     "reviewStatus": "Codex/AI source, exact IPA mapping, licence and full decoding checked; not a human auditory or physical-device review."
   },
   {
@@ -1081,9 +1081,9 @@
     "license": "CC BY-SA 3.0",
     "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/",
     "path": "/ipa/phonemes/sound-58.mp3",
-    "sha256": "cbd81d3d2a9e113f81747aee83c85250eae44e357200247beae69115293391db",
-    "duration": 0.971,
-    "changes": "Full original recording transcoded to MP3 with FFmpeg qscale 4; metadata removed. No trimming, pitch, speed or gain changes. Prepended a short silent lead-in (287 ms decoded) with lossless MP3 frame concatenation; all original speech frames are retained without re-encoding.",
+    "sha256": "277d94164fdadd2c59411312eb545006e045201f71cda098b7fd70e7903fd968",
+    "duration": 1.067,
+    "changes": "62 Hz high-pass filter and adaptive noise reduction. 10/27 ms fades, -1.13 dB, 279/105 ms pre/post-roll. FFmpeg mono MP3 q2 at 44.1 kHz.",
     "reviewStatus": "Codex/AI exact source revision, attributed recorder, phoneme label, licence, original SHA1 and full decoding checked; not human audition or physical-device acceptance.",
     "technical": {
       "bytes": 8940,
@@ -1108,9 +1108,9 @@
     "license": "CC BY-SA 3.0",
     "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/",
     "path": "/ipa/phonemes/sound-59.mp3",
-    "sha256": "79f1ffa0dbf0a586822cfd3adf6e86a3984a8696a3b55373f947d3d8fc9375a2",
-    "duration": 2.028,
-    "changes": "Full original recording transcoded locally to MP3 with FFmpeg qscale4; metadata removed. No trimming, pitch, speed or channel changes. Prepended a short silent lead-in (287 ms decoded) with lossless MP3 frame concatenation; all original speech frames are retained without re-encoding.",
+    "sha256": "0c759f5d9d24b7096b0a0a340a4e5a28d4a2ef02e525b70c36cbfd43fea11051",
+    "duration": 2.113,
+    "changes": "58 Hz high-pass filter and adaptive noise reduction. 5/18 ms fades, +3.38 dB, 286/87 ms pre/post-roll. FFmpeg mono MP3 q2 at 44.1 kHz.",
     "reviewStatus": "Codex/AI source, exact IPA mapping, licence and full decoding checked; not a human auditory or physical-device review."
   },
   {
@@ -1127,9 +1127,9 @@
     "license": "CC BY-SA 3.0",
     "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/",
     "path": "/ipa/phonemes/sound-60.mp3",
-    "sha256": "5a27adc4e37b4c732d413f89e9d76f8078247e461f260328907919693b103179",
-    "duration": 1.95725,
-    "changes": "Full original recording transcoded locally to MP3 with FFmpeg qscale4; metadata removed. No trimming, pitch, speed or channel changes.",
+    "sha256": "c293e7261606a390f9dd62d82595a4e86d24f0d63b072a00aacd91e83bbc50c0",
+    "duration": 2.289,
+    "changes": "58 Hz high-pass filter and adaptive noise reduction. 5/18 ms fades, +3.24 dB, 245/87 ms pre/post-roll. FFmpeg mono MP3 q2 at 44.1 kHz.",
     "reviewStatus": "Codex/AI source, exact IPA mapping, licence and full decoding checked; not a human auditory or physical-device review."
   },
   {
@@ -1146,9 +1146,9 @@
     "license": "CC BY-SA 3.0",
     "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/",
     "path": "/ipa/phonemes/sound-61.mp3",
-    "sha256": "ac9f0842761e94c9aeb9750d3ef7b29d15b5bc9b8ec837ff0668b84addca3091",
-    "duration": 1.8011875,
-    "changes": "Full original recording transcoded locally to MP3 with FFmpeg qscale4; metadata removed. No trimming, pitch, speed or channel changes.",
+    "sha256": "203617c96d7fd695add748adddf1004f2ada5e2dea9c5227272e71d65cd9a06f",
+    "duration": 2.133,
+    "changes": "58 Hz high-pass filter and adaptive noise reduction. 5/18 ms fades, +1.74 dB, 245/87 ms pre/post-roll. FFmpeg mono MP3 q2 at 44.1 kHz.",
     "reviewStatus": "Codex/AI source, exact IPA mapping, licence and full decoding checked; not a human auditory or physical-device review."
   },
   {
@@ -1165,9 +1165,9 @@
     "license": "CC BY-SA 3.0",
     "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/",
     "path": "/ipa/phonemes/sound-62.mp3",
-    "sha256": "29cd5efe17716876638b8bb3bb2c42f1e95e3c8e2882795fa45e2f95a03ce7f0",
-    "duration": 1.962125,
-    "changes": "Full original recording transcoded locally to MP3 with FFmpeg qscale4; metadata removed. No trimming, pitch, speed or channel changes.",
+    "sha256": "85a3b2da65baea8d285213b2c1080183e668442bcdca3c140d9ce7161e85ec84",
+    "duration": 2.294,
+    "changes": "58 Hz high-pass filter and adaptive noise reduction. 5/18 ms fades, +3.32 dB, 245/87 ms pre/post-roll. FFmpeg mono MP3 q2 at 44.1 kHz.",
     "reviewStatus": "Codex/AI source, exact IPA mapping, licence and full decoding checked; not a human auditory or physical-device review."
   },
   {
@@ -1184,9 +1184,9 @@
     "license": "CC BY-SA 3.0",
     "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/",
     "path": "/ipa/phonemes/sound-63.mp3",
-    "sha256": "f9898f083e5e564e5079aa1b92e54c42e7667aeada0d1a0e32d6a9d31dcaaa7f",
-    "duration": 1.8831875,
-    "changes": "Full original recording transcoded locally to MP3 with FFmpeg qscale4; metadata removed. No trimming, pitch, speed or channel changes.",
+    "sha256": "d0efa08361b8408f6d84b4c8d9a53759d298fb298f9d3812cf2c52cbdc418ee2",
+    "duration": 2.215,
+    "changes": "58 Hz high-pass filter and adaptive noise reduction. 5/18 ms fades, +4.01 dB, 245/87 ms pre/post-roll. FFmpeg mono MP3 q2 at 44.1 kHz.",
     "reviewStatus": "Codex/AI source, exact IPA mapping, licence and full decoding checked; not a human auditory or physical-device review."
   },
   {
@@ -1203,9 +1203,9 @@
     "license": "CC BY-SA 3.0",
     "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/",
     "path": "/ipa/phonemes/sound-64.mp3",
-    "sha256": "2841f196850de0a26d66e60fe3f1ee431f3971c7ead60dd6f530b553c6bcb9a0",
-    "duration": 1.81925,
-    "changes": "Full original recording transcoded locally to MP3 with FFmpeg qscale4; metadata removed. No trimming, pitch, speed or channel changes.",
+    "sha256": "9119b9ecea68a10d60faaa8385245c06d1cd5873ccf04c00200b6e0db0cfaabd",
+    "duration": 2.151,
+    "changes": "58 Hz high-pass filter and adaptive noise reduction. 5/18 ms fades, +2.48 dB, 245/87 ms pre/post-roll. FFmpeg mono MP3 q2 at 44.1 kHz.",
     "reviewStatus": "Codex/AI source, exact IPA mapping, licence and full decoding checked; not a human auditory or physical-device review."
   },
   {
@@ -1222,9 +1222,9 @@
     "license": "CC BY-SA 3.0",
     "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/",
     "path": "/ipa/phonemes/sound-65.mp3",
-    "sha256": "4f812a9cc6834675669f29e036e41e01c30a8792efa0537fdf53fca358ab949e",
-    "duration": 1.9894375,
-    "changes": "Full original recording transcoded locally to MP3 with FFmpeg qscale4; metadata removed. No trimming, pitch, speed or channel changes.",
+    "sha256": "4be38609f36d8070fdf02d4d48dc51008589b1123038bb93e40887c9a47c6985",
+    "duration": 2.321,
+    "changes": "58 Hz high-pass filter and adaptive noise reduction. 5/18 ms fades, +6.59 dB, 245/87 ms pre/post-roll. FFmpeg mono MP3 q2 at 44.1 kHz.",
     "reviewStatus": "Codex/AI source, exact IPA mapping, licence and full decoding checked; not a human auditory or physical-device review."
   },
   {
@@ -1241,9 +1241,9 @@
     "license": "CC BY-SA 3.0",
     "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/",
     "path": "/ipa/phonemes/sound-66.mp3",
-    "sha256": "8d93e4ed118c96171e63f4d1aa4b65915d15eb0fecf1f2bd964ccc374904e1f5",
-    "duration": 2.15325,
-    "changes": "Full original recording transcoded locally to MP3 with FFmpeg qscale4; metadata removed. No trimming, pitch, speed or channel changes.",
+    "sha256": "85c4390fe7fbec340b85053b7fbe43eb071eb7429f1309d3558c8ee3c8472613",
+    "duration": 2.485,
+    "changes": "58 Hz high-pass filter and adaptive noise reduction. 5/18 ms fades, +7.11 dB, 245/87 ms pre/post-roll. FFmpeg mono MP3 q2 at 44.1 kHz.",
     "reviewStatus": "Codex/AI source, exact IPA mapping, licence and full decoding checked; not a human auditory or physical-device review."
   },
   {
@@ -1260,9 +1260,9 @@
     "license": "CC BY-SA 3.0",
     "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/",
     "path": "/ipa/phonemes/sound-67.mp3",
-    "sha256": "ee0c4f4d2bd6cfd81ca6a95893068f1689abd8de94be5aca6487aef205063c64",
-    "duration": 2.17975,
-    "changes": "Full original recording transcoded locally to MP3 with FFmpeg qscale4; metadata removed. No trimming, pitch, speed or channel changes.",
+    "sha256": "7eaca86f8522e4cf03f72717da1bab8dcb76c285f5194dbf99115f5b5acb1eb1",
+    "duration": 2.5117,
+    "changes": "58 Hz high-pass filter and adaptive noise reduction. 5/18 ms fades, +5.50 dB, 245/87 ms pre/post-roll. FFmpeg mono MP3 q2 at 44.1 kHz.",
     "reviewStatus": "Codex/AI source, exact IPA mapping, licence and full decoding checked; not a human auditory or physical-device review."
   },
   {
@@ -1279,9 +1279,9 @@
     "license": "CC BY-SA 3.0",
     "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/",
     "path": "/ipa/phonemes/sound-68.mp3",
-    "sha256": "2c779e03ca2e55b4056f3ce17065069bebab820d4b9c71f96c074357fd5eeef7",
-    "duration": 2.067875,
-    "changes": "Full original recording transcoded locally to MP3 with FFmpeg qscale4; metadata removed. No trimming, pitch, speed or channel changes.",
+    "sha256": "0be36411291143843a9b699cc20195cb4505557ac57fc9a7f53a9bf05973e749",
+    "duration": 2.3998,
+    "changes": "58 Hz high-pass filter and adaptive noise reduction. 5/18 ms fades, +7.13 dB, 245/87 ms pre/post-roll. FFmpeg mono MP3 q2 at 44.1 kHz.",
     "reviewStatus": "Codex/AI source, exact IPA mapping, licence and full decoding checked; not a human auditory or physical-device review."
   },
   {
@@ -1298,9 +1298,9 @@
     "license": "CC BY-SA 3.0",
     "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/",
     "path": "/ipa/phonemes/sound-69.mp3",
-    "sha256": "0ff3ad0bf5dd7f16061e4378182e3d0033523d6ef6ad7658ce555eaac10be3c2",
-    "duration": 2.0175625,
-    "changes": "Full original recording transcoded locally to MP3 with FFmpeg qscale4; metadata removed. No trimming, pitch, speed or channel changes.",
+    "sha256": "1457f1d615a5df6338a5248b6523202b99e61a1c1b9b74a431b04cbd0f27df75",
+    "duration": 2.3495,
+    "changes": "58 Hz high-pass filter and adaptive noise reduction. 5/18 ms fades, +6.42 dB, 245/87 ms pre/post-roll. FFmpeg mono MP3 q2 at 44.1 kHz.",
     "reviewStatus": "Codex/AI source, exact IPA mapping, licence and full decoding checked; not a human auditory or physical-device review."
   },
   {
@@ -1317,9 +1317,9 @@
     "license": "CC BY-SA 3.0",
     "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/",
     "path": "/ipa/phonemes/sound-70.mp3",
-    "sha256": "749cda1ad02b8ff081e0f5eccf6f0c8b865d98310da22b9a826d15d7b77f9786",
-    "duration": 1.86675,
-    "changes": "Full original recording transcoded locally to MP3 with FFmpeg qscale4; metadata removed. No trimming, pitch, speed or channel changes.",
+    "sha256": "0d3590d12d71778bb4ec662b7a7d3201eeeb69eba5f7de617aa0393095f6e62b",
+    "duration": 2.1987,
+    "changes": "58 Hz high-pass filter and adaptive noise reduction. 5/18 ms fades, +8.00 dB, 245/87 ms pre/post-roll. FFmpeg mono MP3 q2 at 44.1 kHz.",
     "reviewStatus": "Codex/AI source, exact IPA mapping, licence and full decoding checked; not a human auditory or physical-device review."
   },
   {
@@ -1336,9 +1336,9 @@
     "license": "CC BY-SA 3.0",
     "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/",
     "path": "/ipa/phonemes/sound-71.mp3",
-    "sha256": "e63000dc60c8821096775ec2202f8f97a1c05a76ec2ebe42d283c45a96ac0769",
-    "duration": 1.9284375,
-    "changes": "Full original recording transcoded locally to MP3 with FFmpeg qscale4; metadata removed. No trimming, pitch, speed or channel changes.",
+    "sha256": "e1b2f3c773fdbb4c2c6f79dcd22864fa51b31f1552f4b3d1493b7a72e6100d88",
+    "duration": 2.26,
+    "changes": "58 Hz high-pass filter and adaptive noise reduction. 5/18 ms fades, +6.70 dB, 245/87 ms pre/post-roll. FFmpeg mono MP3 q2 at 44.1 kHz.",
     "reviewStatus": "Codex/AI source, exact IPA mapping, licence and full decoding checked; not a human auditory or physical-device review."
   },
   {
@@ -1355,9 +1355,9 @@
     "license": "CC BY-SA 3.0",
     "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/",
     "path": "/ipa/phonemes/sound-72.mp3",
-    "sha256": "9ad6e55d3140981711f2710b6fffbee1ff12adf701a9e933339db4681f9a63f8",
-    "duration": 2.621,
-    "changes": "Full original recording transcoded locally to MP3 with FFmpeg qscale4; metadata removed. No trimming, pitch, speed or channel changes. Prepended a short silent lead-in (287 ms decoded) with lossless MP3 frame concatenation; all original speech frames are retained without re-encoding.",
+    "sha256": "3c02007a413ca75dbdb640a8e9bac07b39927ec9aa3a3ed90f6b924f753eaf81",
+    "duration": 2.5872,
+    "changes": "Excerpt 0.033 to 2.309 s. 82 Hz high-pass filter and adaptive noise reduction. 10/27 ms fades, +2.51 dB, 206/105 ms pre/post-roll. FFmpeg mono MP3 q2 at 44.1 kHz.",
     "reviewStatus": "Codex/AI source, exact IPA mapping, licence and full decoding checked; not a human auditory or physical-device review."
   },
   {
@@ -1374,9 +1374,9 @@
     "license": "CC BY-SA 3.0",
     "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/",
     "path": "/ipa/phonemes/sound-73.mp3",
-    "sha256": "3ac462dba13bc80d9d4e1d5a19b98945d7b00ff0e8d9841e3ffca4386845073d",
-    "duration": 1.936,
-    "changes": "Full original recording transcoded locally to MP3 with FFmpeg qscale4; metadata removed. No trimming, pitch, speed or channel changes. Prepended a short silent lead-in (287 ms decoded) with lossless MP3 frame concatenation; all original speech frames are retained without re-encoding.",
+    "sha256": "49a04069b8358e18ee72e8c4a564f7cbc92cbd1ef1cc58608a5c0e64b6ada3b1",
+    "duration": 1.9806,
+    "changes": "58 Hz high-pass filter and adaptive noise reduction. 5/18 ms fades, +8.53 dB, 245/87 ms pre/post-roll. FFmpeg mono MP3 q2 at 44.1 kHz.",
     "reviewStatus": "Codex/AI source, exact IPA mapping, licence and full decoding checked; not a human auditory or physical-device review."
   },
   {
@@ -1393,9 +1393,9 @@
     "license": "CC BY-SA 3.0",
     "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/",
     "path": "/ipa/phonemes/sound-74.mp3",
-    "sha256": "5f772d82dc74532d69cd86fee29ca11c45578a87e0923d898855892584b87d68",
-    "duration": 2.0709375,
-    "changes": "Full original recording transcoded locally to MP3 with FFmpeg qscale4; metadata removed. No trimming, pitch, speed or channel changes.",
+    "sha256": "1a82235fbb485cd665081f690b60c48938473e615da80e1132e79f795742911f",
+    "duration": 2.4029,
+    "changes": "58 Hz high-pass filter and adaptive noise reduction. 5/18 ms fades, +7.35 dB, 245/87 ms pre/post-roll. FFmpeg mono MP3 q2 at 44.1 kHz.",
     "reviewStatus": "Codex/AI source, exact IPA mapping, licence and full decoding checked; not a human auditory or physical-device review."
   },
   {
@@ -1412,9 +1412,9 @@
     "license": "CC BY-SA 3.0",
     "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/",
     "path": "/ipa/phonemes/sound-75.mp3",
-    "sha256": "7d8294de5b85b92dc379341250896151c79c057938468846cfceda8772b43e1b",
-    "duration": 1.787375,
-    "changes": "Full original recording transcoded locally to MP3 with FFmpeg qscale4; metadata removed. No trimming, pitch, speed or channel changes.",
+    "sha256": "18531d5b7abc47dfe41b3c8b9cdbbd49e0f705d49f09fafd7c103e7e235db627",
+    "duration": 2.119,
+    "changes": "58 Hz high-pass filter and adaptive noise reduction. 5/18 ms fades, +5.49 dB, 245/87 ms pre/post-roll. FFmpeg mono MP3 q2 at 44.1 kHz.",
     "reviewStatus": "Codex/AI source, exact IPA mapping, licence and full decoding checked; not a human auditory or physical-device review."
   },
   {
@@ -1431,9 +1431,9 @@
     "license": "CC BY-SA 3.0",
     "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/",
     "path": "/ipa/phonemes/sound-76.mp3",
-    "sha256": "f6518e8a5b4990ff2deba0fdb11784db7ade65f4c286cecd70f5b24ad966c404",
-    "duration": 2.575,
-    "changes": "Full original recording transcoded locally to MP3 with FFmpeg qscale4; metadata removed. No trimming, pitch, speed or channel changes. Prepended a short silent lead-in (287 ms decoded) with lossless MP3 frame concatenation; all original speech frames are retained without re-encoding.",
+    "sha256": "50c06a00d4becd7342683bcb35d91dc4f4834e8a4de78ffb4d0069595bd4bf63",
+    "duration": 2.619,
+    "changes": "58 Hz high-pass filter and adaptive noise reduction. 5/18 ms fades, +8.79 dB, 245/87 ms pre/post-roll. FFmpeg mono MP3 q2 at 44.1 kHz.",
     "reviewStatus": "Codex/AI source, exact IPA mapping, licence and full decoding checked; not a human auditory or physical-device review."
   },
   {
@@ -1450,9 +1450,9 @@
     "license": "CC BY-SA 3.0",
     "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/",
     "path": "/ipa/phonemes/sound-77.mp3",
-    "sha256": "a77881c0ba53ef429b895a99d73ce06fa62e1d7f29d8ee5ad352b6eb57549c67",
-    "duration": 2.505,
-    "changes": "Full original recording transcoded locally to MP3 with FFmpeg qscale4; metadata removed. No trimming, pitch, speed or channel changes. Prepended a short silent lead-in (287 ms decoded) with lossless MP3 frame concatenation; all original speech frames are retained without re-encoding.",
+    "sha256": "4832fd293dafaa760ef3b4c21f1f0a1999c8f8a7ffe7d3388d9d3a990d6781d2",
+    "duration": 2.5495,
+    "changes": "58 Hz high-pass filter and adaptive noise reduction. 5/18 ms fades, +5.65 dB, 245/87 ms pre/post-roll. FFmpeg mono MP3 q2 at 44.1 kHz.",
     "reviewStatus": "Codex/AI source, exact IPA mapping, licence and full decoding checked; not a human auditory or physical-device review."
   },
   {
@@ -1469,9 +1469,9 @@
     "license": "CC BY-SA 3.0",
     "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/",
     "path": "/ipa/phonemes/sound-78.mp3",
-    "sha256": "c5593e10217956e6f494e906ca1048b0e4fcbdf45f9c3aafa1cf72e21dbdf60b",
-    "duration": 2.34525,
-    "changes": "Full original recording transcoded locally to MP3 with FFmpeg qscale4; metadata removed. No trimming, pitch, speed or channel changes.",
+    "sha256": "8c8fababbe93d948fe9ba552a1836b8bbfb16f57e05eeea7bc3ce310fa12e4ac",
+    "duration": 2.677,
+    "changes": "58 Hz high-pass filter and adaptive noise reduction. 5/18 ms fades, -2.01 dB, 245/87 ms pre/post-roll. FFmpeg mono MP3 q2 at 44.1 kHz.",
     "reviewStatus": "Codex/AI source, exact IPA mapping, licence and full decoding checked; not a human auditory or physical-device review."
   },
   {
@@ -1507,9 +1507,9 @@
     "license": "CC BY-SA 3.0",
     "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/",
     "path": "/ipa/phonemes/sound-80.mp3",
-    "sha256": "dfe11ad8c31c2303a1c197b75acb7e6aa62a2a7daa5e6587f269ae9224580910",
-    "duration": 2.6935,
-    "changes": "Full original recording transcoded locally to MP3 with FFmpeg qscale4; metadata removed. Gain reduced by3dB to keep decoded peaks below full scale. No trimming, pitch, speed or channel changes.",
+    "sha256": "c9c42c27cefd6311994f27868dd0f194f4dac18296a8f7db9c61ad0769033720",
+    "duration": 3.0255,
+    "changes": "58 Hz high-pass filter and adaptive noise reduction. 5/18 ms fades, -2.14 dB, 245/87 ms pre/post-roll. FFmpeg mono MP3 q2 at 44.1 kHz.",
     "reviewStatus": "Codex/AI source, exact IPA mapping, licence and full decoding checked; not a human auditory or physical-device review."
   },
   {
@@ -1526,9 +1526,9 @@
     "license": "CC BY-SA 3.0",
     "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/",
     "path": "/ipa/phonemes/sound-81.mp3",
-    "sha256": "6fe29a020f2698e85fa8bdecceb78edcb0457603ee91bf3561470f8473b3d7b6",
-    "duration": 2.1996875,
-    "changes": "Full original recording transcoded locally to MP3 with FFmpeg qscale4; metadata removed. No trimming, pitch, speed or channel changes.",
+    "sha256": "9d46cdcee34d5310532e904cb5d51fc8f6d170c5eac75d974314d49d547121f0",
+    "duration": 2.5317,
+    "changes": "58 Hz high-pass filter and adaptive noise reduction. 5/18 ms fades, +4.42 dB, 245/87 ms pre/post-roll. FFmpeg mono MP3 q2 at 44.1 kHz.",
     "reviewStatus": "Codex/AI source, exact IPA mapping, licence and full decoding checked; not a human auditory or physical-device review."
   },
   {
@@ -1545,9 +1545,9 @@
     "license": "CC BY-SA 3.0",
     "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/",
     "path": "/ipa/phonemes/sound-82.mp3",
-    "sha256": "405a0c6539d57770fb42636eaa959c073ed4c4b4f50d7344b9c551c238bea697",
-    "duration": 2.389,
-    "changes": "Full original recording transcoded locally to MP3 with FFmpeg qscale4; metadata removed. No trimming, pitch, speed or channel changes. Prepended a short silent lead-in (287 ms decoded) with lossless MP3 frame concatenation; all original speech frames are retained without re-encoding.",
+    "sha256": "e5d3231bc811ecce1bf2949b9c224f380a0283dd53682dbf3ffb7a51d566f508",
+    "duration": 2.433,
+    "changes": "58 Hz high-pass filter and adaptive noise reduction. 5/18 ms fades, +8.44 dB, 245/87 ms pre/post-roll. FFmpeg mono MP3 q2 at 44.1 kHz.",
     "reviewStatus": "Codex/AI source, exact IPA mapping, licence and full decoding checked; not a human auditory or physical-device review."
   },
   {
@@ -1564,9 +1564,9 @@
     "license": "CC BY-SA 3.0",
     "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/",
     "path": "/ipa/phonemes/sound-83.mp3",
-    "sha256": "23304a3f9ac49d9734a6dde476e68df056903a9e6fed8cc581f62b31e5247f6c",
-    "duration": 2.1059375,
-    "changes": "Full original recording transcoded locally to MP3 with FFmpeg qscale4; metadata removed. No trimming, pitch, speed or channel changes.",
+    "sha256": "426513abc4d01ef90b34dc23f5e2a4a6878692bb7f17225f1c7331bb482f1f97",
+    "duration": 2.4379,
+    "changes": "58 Hz high-pass filter and adaptive noise reduction. 5/18 ms fades, +6.95 dB, 245/87 ms pre/post-roll. FFmpeg mono MP3 q2 at 44.1 kHz.",
     "reviewStatus": "Codex/AI source, exact IPA mapping, licence and full decoding checked; not a human auditory or physical-device review."
   },
   {
@@ -1583,9 +1583,9 @@
     "license": "CC BY-SA 3.0",
     "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/",
     "path": "/ipa/phonemes/sound-84.mp3",
-    "sha256": "55af2f515268a2dd4638435154ac9b8cba5aad8782bbb3dcfe45a85e9ae4ef8a",
-    "duration": 2.377,
-    "changes": "Full original recording transcoded locally to MP3 with FFmpeg qscale4; metadata removed. No trimming, pitch, speed or channel changes. Prepended a short silent lead-in (287 ms decoded) with lossless MP3 frame concatenation; all original speech frames are retained without re-encoding.",
+    "sha256": "c666b446e51fd1726b86eb362114355f6f6c8b878e1b6f3e039ede478ba0d1ed",
+    "duration": 2.4218,
+    "changes": "58 Hz high-pass filter and adaptive noise reduction. 5/18 ms fades, +5.54 dB, 245/87 ms pre/post-roll. FFmpeg mono MP3 q2 at 44.1 kHz.",
     "reviewStatus": "Codex/AI source, exact IPA mapping, licence and full decoding checked; not a human auditory or physical-device review."
   },
   {
@@ -1602,9 +1602,9 @@
     "license": "CC BY-SA 3.0",
     "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/",
     "path": "/ipa/phonemes/sound-85.mp3",
-    "sha256": "8afb696570d7f80cadb989f2d3d5ac3e05c1f11ab2f8b5c91475cd0fbe3ecd11",
-    "duration": 2.1410625,
-    "changes": "Full original recording transcoded locally to MP3 with FFmpeg qscale4; metadata removed. No trimming, pitch, speed or channel changes.",
+    "sha256": "e3775e1ae57330fe63fcedbbeddd01c49cf9223150d15c97d3f99100bc754d81",
+    "duration": 2.473,
+    "changes": "58 Hz high-pass filter and adaptive noise reduction. 5/18 ms fades, +7.43 dB, 245/87 ms pre/post-roll. FFmpeg mono MP3 q2 at 44.1 kHz.",
     "reviewStatus": "Codex/AI source, exact IPA mapping, licence and full decoding checked; not a human auditory or physical-device review."
   },
   {
@@ -1659,9 +1659,9 @@
     "license": "CC BY-SA 3.0",
     "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/",
     "path": "/ipa/phonemes/sound-88.mp3",
-    "sha256": "126833a81282b450632b7e103cf8d9f27e8c3faf86b90b291ce8a8d75dd7e084",
-    "duration": 2.3216875,
-    "changes": "Full original recording transcoded locally to MP3 with FFmpeg qscale4; metadata removed. No trimming, pitch, speed or channel changes.",
+    "sha256": "a0eb093700740d18e62178e4bf2360a0f6aa89a9006ad96522ee081e704f11e6",
+    "duration": 2.6537,
+    "changes": "58 Hz high-pass filter and adaptive noise reduction. 5/18 ms fades, +7.63 dB, 245/87 ms pre/post-roll. FFmpeg mono MP3 q2 at 44.1 kHz.",
     "reviewStatus": "Codex/AI source, exact IPA mapping, licence and full decoding checked; not a human auditory or physical-device review."
   },
   {
@@ -1678,9 +1678,9 @@
     "license": "CC BY-SA 3.0",
     "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/",
     "path": "/ipa/phonemes/sound-89.mp3",
-    "sha256": "bcb3779365c093cbefd19bb2d2ae5527eb8ad5966c8cc7402fad87d47777e33b",
-    "duration": 2.1465625,
-    "changes": "Full original recording transcoded locally to MP3 with FFmpeg qscale4; metadata removed. No trimming, pitch, speed or channel changes.",
+    "sha256": "e92bfcf24307f7b79b8291b49dc0d79c095c068c3ac9599e9fca495c543a9f9f",
+    "duration": 2.4786,
+    "changes": "58 Hz high-pass filter and adaptive noise reduction. 5/18 ms fades, +3.33 dB, 245/87 ms pre/post-roll. FFmpeg mono MP3 q2 at 44.1 kHz.",
     "reviewStatus": "Codex/AI source, exact IPA mapping, licence and full decoding checked; not a human auditory or physical-device review."
   },
   {
@@ -1697,9 +1697,9 @@
     "license": "CC BY-SA 3.0",
     "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/",
     "path": "/ipa/phonemes/sound-90.mp3",
-    "sha256": "b99631fc73d8c68fe94b6acb7e4fd4102814dbecc320498a30ab185130c63222",
-    "duration": 2.0916875,
-    "changes": "Full original recording transcoded to MP3 with FFmpeg qscale 4; metadata removed. No trimming, pitch, speed or gain changes.",
+    "sha256": "a8831aaa4374f238dbcd87474bf9bea328d9f491ed797baefedcb0ebe579ecad",
+    "duration": 2.4237,
+    "changes": "58 Hz high-pass filter and adaptive noise reduction. 5/18 ms fades, +5.18 dB, 245/87 ms pre/post-roll. FFmpeg mono MP3 q2 at 44.1 kHz.",
     "reviewStatus": "Codex/AI exact source revision, attributed recorder, phoneme label, licence, original SHA1 and full decoding checked; not human audition or physical-device acceptance.",
     "technical": {
       "bytes": 25625,
@@ -1724,9 +1724,9 @@
     "license": "CC BY-SA 3.0",
     "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/",
     "path": "/ipa/phonemes/sound-91.mp3",
-    "sha256": "ffce6e5a4c65d6a739cfabc334fcf9dcd95fdd9e01d1639eb3b1522bb379d953",
-    "duration": 2.23475,
-    "changes": "Full original recording transcoded locally to MP3 with FFmpeg qscale4; metadata removed. No trimming, pitch, speed or channel changes.",
+    "sha256": "1e48b876416c765ecb43850d0e0a3dafe83a7194be2b3a768499486aedad649e",
+    "duration": 2.5667,
+    "changes": "58 Hz high-pass filter and adaptive noise reduction. 5/18 ms fades, +5.18 dB, 245/87 ms pre/post-roll. FFmpeg mono MP3 q2 at 44.1 kHz.",
     "reviewStatus": "Codex/AI source, exact IPA mapping, licence and full decoding checked; not a human auditory or physical-device review."
   },
   {
@@ -1743,9 +1743,9 @@
     "license": "CC BY-SA 3.0",
     "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/",
     "path": "/ipa/phonemes/sound-92.mp3",
-    "sha256": "656b9dd1d58b70e8ceb9b787b362fddb256602041b9d03a18e0cfe1d046f349e",
-    "duration": 2.117875,
-    "changes": "Full original recording transcoded locally to MP3 with FFmpeg qscale4; metadata removed. No trimming, pitch, speed or channel changes.",
+    "sha256": "f59c06fe708f757b816809ef4a6ef8d5a4453daa7a6060867e3a68756b94b380",
+    "duration": 2.4498,
+    "changes": "58 Hz high-pass filter and adaptive noise reduction. 5/18 ms fades, +5.11 dB, 245/87 ms pre/post-roll. FFmpeg mono MP3 q2 at 44.1 kHz.",
     "reviewStatus": "Codex/AI source, exact IPA mapping, licence and full decoding checked; not a human auditory or physical-device review."
   },
   {
@@ -1762,9 +1762,9 @@
     "license": "CC BY-SA 3.0",
     "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/",
     "path": "/ipa/phonemes/sound-93.mp3",
-    "sha256": "758874d4758ffa0841d23f2da2a208f01e4a652737bfa989e188780401f59a2e",
-    "duration": 2.303,
-    "changes": "Full original recording transcoded locally to MP3 with FFmpeg qscale4; metadata removed. No trimming, pitch, speed or channel changes. Prepended a short silent lead-in (287 ms decoded) with lossless MP3 frame concatenation; all original speech frames are retained without re-encoding.",
+    "sha256": "1675b03fa9bc92c30615ba631bc9e9de20629d6f998db71d972d75b514100b7d",
+    "duration": 2.348,
+    "changes": "58 Hz high-pass filter and adaptive noise reduction. 5/18 ms fades, +6.88 dB, 245/87 ms pre/post-roll. FFmpeg mono MP3 q2 at 44.1 kHz.",
     "reviewStatus": "Codex/AI source, exact IPA mapping, licence and full decoding checked; not a human auditory or physical-device review."
   },
   {
@@ -1781,9 +1781,9 @@
     "license": "CC BY-SA 3.0",
     "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/",
     "path": "/ipa/phonemes/sound-94.mp3",
-    "sha256": "36b8b1e254badb1d30a785464071cfb4fffc82dcba96d385fda21225d81827ea",
-    "duration": 2.1985,
-    "changes": "Full original recording transcoded locally to MP3 with FFmpeg qscale4; metadata removed. No trimming, pitch, speed or channel changes.",
+    "sha256": "c808ed64b57c5dd774e7e7bfe36ac1071895d14b5613b18b395c423959d046b5",
+    "duration": 2.53,
+    "changes": "58 Hz high-pass filter and adaptive noise reduction. 5/18 ms fades, +5.64 dB, 245/87 ms pre/post-roll. FFmpeg mono MP3 q2 at 44.1 kHz.",
     "reviewStatus": "Codex/AI source, exact IPA mapping, licence and full decoding checked; not a human auditory or physical-device review."
   },
   {
@@ -1819,9 +1819,9 @@
     "license": "CC BY-SA 3.0",
     "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/",
     "path": "/ipa/phonemes/sound-96.mp3",
-    "sha256": "970f10339450a71b487f2cedb01a2bd49ee715b8dde9ebce788b2034d3b881b0",
-    "duration": 2.2215625,
-    "changes": "Full original recording transcoded locally to MP3 with FFmpeg qscale4; metadata removed. No trimming, pitch, speed or channel changes.",
+    "sha256": "73963c8bf27cc384ac54fcb5b48a64cca48d5f37ae5e756ac6bbe0c6d300c25d",
+    "duration": 2.5536,
+    "changes": "58 Hz high-pass filter and adaptive noise reduction. 5/18 ms fades, +4.83 dB, 245/87 ms pre/post-roll. FFmpeg mono MP3 q2 at 44.1 kHz.",
     "reviewStatus": "Codex/AI source, exact IPA mapping, licence and full decoding checked; not a human auditory or physical-device review."
   },
   {
@@ -1876,9 +1876,9 @@
     "license": "CC BY-SA 3.0",
     "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/",
     "path": "/ipa/phonemes/sound-99.mp3",
-    "sha256": "0be50e23e3345ef5c771dea6e24cbdc2b1a3b2f26fbb92b6c697268b60577697",
-    "duration": 1.9605625,
-    "changes": "Full original recording transcoded locally to MP3 with FFmpeg qscale4; metadata removed. No trimming, pitch, speed or channel changes.",
+    "sha256": "91d35fd8d6024f7b09f023c45510f6e0a69f6a1459f4d4fb997ebb0ab034abaf",
+    "duration": 2.2925,
+    "changes": "58 Hz high-pass filter and adaptive noise reduction. 5/18 ms fades, +0.88 dB, 245/87 ms pre/post-roll. FFmpeg mono MP3 q2 at 44.1 kHz.",
     "reviewStatus": "Codex/AI source, exact IPA mapping, licence and full decoding checked; not a human auditory or physical-device review."
   },
   {
@@ -1952,9 +1952,9 @@
     "license": "CC BY-SA 3.0",
     "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/",
     "path": "/ipa/phonemes/sound-103.mp3",
-    "sha256": "b95926b6c073ce4d97c96e799c7421e8a626b01451791988b8c238583eff4a55",
-    "duration": 2.075,
-    "changes": "Full original recording transcoded locally to MP3 with FFmpeg qscale4; metadata removed. No trimming, pitch, speed or channel changes. Prepended a short silent lead-in (287 ms decoded) with lossless MP3 frame concatenation; all original speech frames are retained without re-encoding.",
+    "sha256": "385ce8e4d2d1a43969dcb0b5e354b2e1a587d9ea324f066b1e0f05255cc8ac63",
+    "duration": 2.161,
+    "changes": "58 Hz high-pass filter and adaptive noise reduction. 5/18 ms fades, +5.20 dB, 286/87 ms pre/post-roll. FFmpeg mono MP3 q2 at 44.1 kHz.",
     "reviewStatus": "Codex/AI source, exact IPA mapping, licence and full decoding checked; not a human auditory or physical-device review."
   },
   {
@@ -1971,9 +1971,9 @@
     "license": "CC BY-SA 3.0",
     "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/",
     "path": "/ipa/phonemes/sound-104.mp3",
-    "sha256": "6e296a7fa8a5e4d82758e91be9428ea4d68155f1f13170e92b352d5da4f40c87",
-    "duration": 2.048,
-    "changes": "Full original recording transcoded locally to MP3 with FFmpeg qscale4; metadata removed. No trimming, pitch, speed or channel changes. Prepended a short silent lead-in (287 ms decoded) with lossless MP3 frame concatenation; all original speech frames are retained without re-encoding.",
+    "sha256": "ea57a7ba75a8c26142fcb4bc95855113dead0fa1683fa0264c472c0c0c1a470d",
+    "duration": 2.134,
+    "changes": "58 Hz high-pass filter and adaptive noise reduction. 5/18 ms fades, +7.58 dB, 286/87 ms pre/post-roll. FFmpeg mono MP3 q2 at 44.1 kHz.",
     "reviewStatus": "Codex/AI source, exact IPA mapping, licence and full decoding checked; not a human auditory or physical-device review."
   },
   {
@@ -2085,9 +2085,9 @@
     "license": "CC BY-SA 3.0",
     "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/",
     "path": "/ipa/phonemes/sound-110.mp3",
-    "sha256": "de09f3ba777125d8eae9cf4da03cdf0f788db937a5a2463ea9e6a712dafa38cf",
-    "duration": 2.177,
-    "changes": "Full original recording transcoded locally to MP3 with FFmpeg qscale4; metadata removed. No trimming, pitch, speed or channel changes. Prepended a short silent lead-in (287 ms decoded) with lossless MP3 frame concatenation; all original speech frames are retained without re-encoding.",
+    "sha256": "b87020c43f4251a07ba09779546e7d27369da0cb5162be7c370ef49970b384ec",
+    "duration": 2.2218,
+    "changes": "58 Hz high-pass filter and adaptive noise reduction. 5/18 ms fades, +12.01 dB, 245/87 ms pre/post-roll. FFmpeg mono MP3 q2 at 44.1 kHz.",
     "reviewStatus": "Codex/AI source, exact IPA mapping, licence and full decoding checked; not a human auditory or physical-device review."
   },
   {
@@ -2104,9 +2104,9 @@
     "license": "CC BY-SA 3.0",
     "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/",
     "path": "/ipa/phonemes/sound-111.mp3",
-    "sha256": "f1dd833afebf96e1ba56860f9753380b717c8b22194b9f6fb08283557f364edf",
-    "duration": 2.0630625,
-    "changes": "Full original recording transcoded locally to MP3 with FFmpeg qscale4; metadata removed. No trimming, pitch, speed or channel changes.",
+    "sha256": "45f2d55f28941dc2f8c9ab8cec6a3b1465bf52a5bb1be36fb599428525ba801f",
+    "duration": 2.395,
+    "changes": "58 Hz high-pass filter and adaptive noise reduction. 5/18 ms fades, +6.82 dB, 245/87 ms pre/post-roll. FFmpeg mono MP3 q2 at 44.1 kHz.",
     "reviewStatus": "Codex/AI source, exact IPA mapping, licence and full decoding checked; not a human auditory or physical-device review."
   },
   {
@@ -2142,9 +2142,9 @@
     "license": "CC BY-SA 4.0",
     "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
     "path": "/ipa/phonemes/sound-113.mp3",
-    "sha256": "e3d2efa573abb024cdc78ea22094810253da5ff46bc056ca9875c595e5a5075e",
-    "duration": 3.672,
-    "changes": "Full original recording transcoded locally to MP3 with FFmpeg qscale4; metadata removed. Gain reduced by3dB to keep decoded peaks below full scale. No trimming, pitch, speed or channel changes. Prepended a short silent lead-in (287 ms decoded) with lossless MP3 frame concatenation; all original speech frames are retained without re-encoding.",
+    "sha256": "4e2f2088b335ddcee54b5a1f0588c9b4802789cf54f70dd082a6bb71d8e81aed",
+    "duration": 2.667,
+    "changes": "Excerpt 0.348 to 2.810 s. 79 Hz high-pass filter and adaptive noise reduction. 10/27 ms fades, -2.94 dB, 100/105 ms pre/post-roll. FFmpeg mono MP3 q2 at 44.1 kHz.",
     "reviewStatus": "Codex/AI source, exact IPA mapping, licence and full decoding checked; not a human auditory or physical-device review."
   },
   {
@@ -2161,9 +2161,9 @@
     "license": "CC BY-SA 4.0",
     "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
     "path": "/ipa/phonemes/sound-114.mp3",
-    "sha256": "1170925836f4394d990c81af3d7c630e021a56eed5a86f39485b529d38bae618",
-    "duration": 2.835,
-    "changes": "Full original recording transcoded locally to MP3 with FFmpeg qscale4; metadata removed. No trimming, pitch, speed or channel changes. Prepended a short silent lead-in (287 ms decoded) with lossless MP3 frame concatenation; all original speech frames are retained without re-encoding.",
+    "sha256": "8c3d21772a09bcd13b7ca169dc9502709a02a6239c6b1281e575f68f405937c0",
+    "duration": 2.491,
+    "changes": "Excerpt 0.174 to 2.460 s. 76 Hz high-pass filter and adaptive noise reduction. 10/27 ms fades, +4.77 dB, 100/105 ms pre/post-roll. FFmpeg mono MP3 q2 at 44.1 kHz.",
     "reviewStatus": "Codex/AI source, exact IPA mapping, licence and full decoding checked; not a human auditory or physical-device review."
   },
   {
@@ -2180,9 +2180,9 @@
     "license": "CC BY-SA 3.0",
     "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
     "path": "/ipa/phonemes/sound-115.mp3",
-    "sha256": "7e2c3ced3223a6bedfba1ce36d661dbeb53fb8acb7255413554e0433132c86e0",
-    "duration": 2.821,
-    "changes": "Full original recording transcoded locally to MP3 with FFmpeg qscale4; metadata removed. No trimming, pitch, speed or channel changes. Prepended a short silent lead-in (287 ms decoded) with lossless MP3 frame concatenation; all original speech frames are retained without re-encoding.",
+    "sha256": "8f4501213fc42258dde380bc6e731f199a59a2701693dda32c102bd0ab6788b0",
+    "duration": 2.736,
+    "changes": "Excerpt 0.021 to 2.440 s. 76 Hz high-pass filter and adaptive noise reduction. 10/27 ms fades, -0.00 dB, 212/105 ms pre/post-roll. FFmpeg mono MP3 q2 at 44.1 kHz.",
     "reviewStatus": "Codex/AI source, exact IPA mapping, licence and full decoding checked; not a human auditory or physical-device review."
   },
   {
@@ -2199,9 +2199,9 @@
     "license": "CC BY-SA 3.0",
     "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/",
     "path": "/ipa/phonemes/sound-116.mp3",
-    "sha256": "e7e83ac0aeb32e560f3b8a987e851a0c120c20d3dd19b2b3fdacb0d4af3793ec",
-    "duration": 2.54,
-    "changes": "Full original recording transcoded locally to MP3 with FFmpeg qscale4; metadata removed. No trimming, pitch, speed or channel changes. Prepended a short silent lead-in (287 ms decoded) with lossless MP3 frame concatenation; all original speech frames are retained without re-encoding.",
+    "sha256": "bb23639ee0677721b082d3189feff599ef5bd86cdbca68ba5375fe50bd04539a",
+    "duration": 2.584,
+    "changes": "58 Hz high-pass filter and adaptive noise reduction. 5/18 ms fades, +4.47 dB, 245/87 ms pre/post-roll. FFmpeg mono MP3 q2 at 44.1 kHz.",
     "reviewStatus": "Codex/AI source, exact IPA mapping, licence and full decoding checked; not a human auditory or physical-device review."
   },
   {
@@ -2218,9 +2218,9 @@
     "license": "CC BY-SA 3.0",
     "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/",
     "path": "/ipa/phonemes/sound-117.mp3",
-    "sha256": "43d630cfa9c948ffa11ba3cb7946a01b73df0934aca7eff9da876d3054b52ec6",
-    "duration": 2.2916875,
-    "changes": "Full original recording transcoded locally to MP3 with FFmpeg qscale4; metadata removed. No trimming, pitch, speed or channel changes.",
+    "sha256": "658af60ad63460fb76479c5e844ae957f0f0c6f1e3519108c302218f7a86a1c8",
+    "duration": 2.6237,
+    "changes": "58 Hz high-pass filter and adaptive noise reduction. 5/18 ms fades, +5.72 dB, 245/87 ms pre/post-roll. FFmpeg mono MP3 q2 at 44.1 kHz.",
     "reviewStatus": "Codex/AI source, exact IPA mapping, licence and full decoding checked; not a human auditory or physical-device review."
   },
   {
@@ -2237,9 +2237,9 @@
     "license": "CC0",
     "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/deed.en",
     "path": "/ipa/phonemes/sound-118.mp3",
-    "sha256": "4ac62a119b58c9333c962b0089f7b9afd6f1f58e986530eafe404d2179f904d7",
-    "duration": 1.56,
-    "changes": "Full original recording transcoded locally to MP3 with FFmpeg qscale4; metadata removed. No trimming, pitch, speed or channel changes.",
+    "sha256": "d2d1dc6170c7d378c51bd535646b334f907c81ab75a6e4684b58ea16f784073f",
+    "duration": 1.267,
+    "changes": "Excerpt 0.356 to 1.418 s. 75 Hz high-pass filter and adaptive noise reduction. 10/27 ms fades, +5.99 dB, 100/105 ms pre/post-roll. FFmpeg mono MP3 q2 at 44.1 kHz.",
     "reviewStatus": "Codex/AI source, exact IPA mapping, licence and full decoding checked; not a human auditory or physical-device review."
   },
   {
@@ -2275,9 +2275,9 @@
     "license": "CC BY-SA 3.0",
     "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/",
     "path": "/ipa/phonemes/sound-120.mp3",
-    "sha256": "00be8594bfd7c8f599a0d23039324b685cc46a812500a98fb1748f2708f2768a",
-    "duration": 0.952,
-    "changes": "Full original recording transcoded locally to MP3 with FFmpeg qscale4; metadata removed. No trimming, pitch, speed or channel changes. Prepended a short silent lead-in (287 ms decoded) with lossless MP3 frame concatenation; all original speech frames are retained without re-encoding.",
+    "sha256": "6c3d9203850e49cea2049e014f7097d2638fe7a08ee1ed8f510eb345379c0eb4",
+    "duration": 1.0377,
+    "changes": "58 Hz high-pass filter and adaptive noise reduction. 5/18 ms fades, +9.56 dB, 286/87 ms pre/post-roll. FFmpeg mono MP3 q2 at 44.1 kHz.",
     "reviewStatus": "Codex/AI source, exact IPA mapping, licence and full decoding checked; not a human auditory or physical-device review."
   },
   {
@@ -2294,9 +2294,9 @@
     "license": "CC BY-SA 3.0",
     "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/",
     "path": "/ipa/phonemes/sound-121.mp3",
-    "sha256": "2af3b6e6ef32cc0cb69a96e17f8fd5ed7dc116340f2c4a5b57e0a6d88f8c08bf",
-    "duration": 1.727,
-    "changes": "Full original recording transcoded locally to MP3 with FFmpeg qscale4; metadata removed. Gain reduced by3dB to keep decoded peaks below full scale. No trimming, pitch, speed or channel changes. Prepended a short silent lead-in (287 ms decoded) with lossless MP3 frame concatenation; all original speech frames are retained without re-encoding.",
+    "sha256": "cfb4ec4d15c5a5fd79c3c7c9fcc80c49b36f06ebef509c4347cf6406d9958669",
+    "duration": 1.7716,
+    "changes": "58 Hz high-pass filter and adaptive noise reduction. 5/18 ms fades, -4.65 dB, 245/87 ms pre/post-roll. FFmpeg mono MP3 q2 at 44.1 kHz.",
     "reviewStatus": "Codex/AI source, exact IPA mapping, licence and full decoding checked; not a human auditory or physical-device review."
   },
   {
@@ -2313,9 +2313,9 @@
     "license": "CC BY-SA 3.0",
     "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/",
     "path": "/ipa/phonemes/sound-122.mp3",
-    "sha256": "693dc9439023e2ebe4276704cd9cef697e91629d368f735b08d14cf73693d147",
-    "duration": 1.739,
-    "changes": "Full original recording transcoded locally to MP3 with FFmpeg qscale4; metadata removed. Gain reduced by3dB to keep decoded peaks below full scale. No trimming, pitch, speed or channel changes. Prepended a short silent lead-in (287 ms decoded) with lossless MP3 frame concatenation; all original speech frames are retained without re-encoding.",
+    "sha256": "cc73bf8c49228d17f083a46f1e858cb468a6301461254fa0425529e7a0d49f31",
+    "duration": 1.783,
+    "changes": "58 Hz high-pass filter and adaptive noise reduction. 5/18 ms fades, -4.40 dB, 245/87 ms pre/post-roll. FFmpeg mono MP3 q2 at 44.1 kHz.",
     "reviewStatus": "Codex/AI source, exact IPA mapping, licence and full decoding checked; not a human auditory or physical-device review."
   },
   {
@@ -2332,9 +2332,9 @@
     "license": "CC BY-SA 3.0",
     "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/",
     "path": "/ipa/phonemes/sound-123.mp3",
-    "sha256": "bd6517b761632d88707c30a467f8764003b020a5b7d72a3047138e7c8a739003",
-    "duration": 2.286375,
-    "changes": "Full original recording transcoded locally to MP3 with FFmpeg qscale4; metadata removed. No trimming, pitch, speed or channel changes.",
+    "sha256": "68464fa81a187b22fe9b1dec512b675e8ecf9e8e75e38a0dc5ce549cc7409253",
+    "duration": 2.618,
+    "changes": "58 Hz high-pass filter and adaptive noise reduction. 5/18 ms fades, +7.66 dB, 245/87 ms pre/post-roll. FFmpeg mono MP3 q2 at 44.1 kHz.",
     "reviewStatus": "Codex/AI source, exact IPA mapping, licence and full decoding checked; not a human auditory or physical-device review."
   },
   {
@@ -2351,9 +2351,9 @@
     "license": "CC BY-SA 3.0",
     "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/",
     "path": "/ipa/phonemes/sound-124.mp3",
-    "sha256": "b9f58fc062c24a58bd4c0131c6ccf67f78b6f08a017c69fc80bf935de73e9730",
-    "duration": 1.878,
-    "changes": "Full original recording transcoded locally to MP3 with FFmpeg qscale4; metadata removed. No trimming, pitch, speed or channel changes. Prepended a short silent lead-in (287 ms decoded) with lossless MP3 frame concatenation; all original speech frames are retained without re-encoding.",
+    "sha256": "d2b4b164bc558479d6c1074777333db88a06c76a003f35701881e9d8d4187775",
+    "duration": 1.9226,
+    "changes": "58 Hz high-pass filter and adaptive noise reduction. 5/18 ms fades, +3.38 dB, 245/87 ms pre/post-roll. FFmpeg mono MP3 q2 at 44.1 kHz.",
     "reviewStatus": "Codex/AI source, exact IPA mapping, licence and full decoding checked; not a human auditory or physical-device review."
   },
   {

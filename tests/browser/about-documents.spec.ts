@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { aboutCopy } from '../../src/app/aboutCopy';
 import credits from '../../content/about-credits.json' with { type: 'json' };
 
@@ -11,9 +11,21 @@ test('About licence links display their original text without downloading', asyn
   page.on('download', download => downloads.push(download.suggestedFilename()));
   await page.goto('/settings/about');
   await expect(page.getByRole('heading', { name: 'About', exact: true })).toBeVisible();
-  await page.locator('summary').filter({ hasText: aboutCopy.quotes }).click();
+  async function revealSources() {
+    for (const label of [aboutCopy.corpora, aboutCopy.quotes]) {
+      const summary = page.locator('summary').filter({ hasText: label });
+      if (await summary.locator('..').getAttribute('open') === null) await summary.click();
+    }
+  }
+  await revealSources();
   const paths = await page.locator('.about-credits a[href^="/"]:visible').evaluateAll(links => links.map(link => link.getAttribute('href')!));
-  expect(paths).toHaveLength(10);
+  expect(paths).toEqual([
+    '/licenses/lingfern/LICENSE', '/licenses/lingfern/CC-BY-4.0.txt', '/licenses/lingfern/NOTICE', '/licenses/lingfern/BRAND.md',
+    '/licenses/octicons/LICENSE', '/THIRD_PARTY_NOTICES.md', '/dictionary/oewn-2025/README.md', '/dictionary/oewn-2025/LICENSE.md',
+    '/dictionary/oewn-2025/WNDB_License.txt', '/grammar/README.md', '/ipa/README.md',
+    '/licenses/applied-linguistics-research-skill-pack/README.md', '/corpus/open-reading-NOTICE.md',
+    '/corpus/reading-expansion-NOTICE.md', '/corpus/librispeech-NOTICE.md', '/daily-quotes/README.md',
+  ]);
   for (const pathname of paths) {
     const original = readFileSync(`public${pathname}`, 'utf8');
     const response = await page.request.get(pathname);
@@ -29,9 +41,7 @@ test('About licence links display their original text without downloading', asyn
     await expect(page.locator('body')).toContainText(original.split('\n').find(line => line.trim())!);
     await page.goBack();
     await expect(page.getByRole('heading', { name: 'About', exact: true })).toBeVisible();
-    if (pathname === '/daily-quotes/README.md') continue;
-    const quotes = page.locator('summary').filter({ hasText: aboutCopy.quotes });
-    if (await quotes.locator('..').getAttribute('open') === null) await quotes.click();
+    if (pathname !== paths.at(-1)) await revealSources();
   }
   expect(downloads).toEqual([]);
   const dictionary = await page.request.head('/dictionary/oewn-2025/b.json');
@@ -51,10 +61,29 @@ test('About exposes the optional syntax projects and their exact local provenanc
     await expect(row).toContainText(project.license);
     await expect(row).toContainText(project.role);
     await expect(row.getByRole('link', { name: `${project.name} ↗`, exact: true })).toHaveAttribute('href', project.url);
-    await expect(row.getByRole('link', { name: `${project.name}: ${aboutCopy.sourceNotice}` })).toHaveAttribute('href', project.notice);
-    const document = await page.request.get(project.notice);
+    const href = await row.getByRole('link', { name: `${project.name}: ${aboutCopy.sourceNotice}` }).getAttribute('href');
+    expect(decodeURIComponent(href!)).toBe(project.notice);
+    const document = await page.request.get(href!, { maxRedirects: 0 });
     expect(document.status(), project.name).toBe(200);
+    expect(document.headers()['content-type'], project.name).toMatch(/^text\/plain/);
     expect(await document.text(), project.name).toBe(readFileSync(`public${project.notice}`, 'utf8'));
+  }
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+});
+
+test('audio credits link to the complete lesson and IPA manifests', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 780 });
+  await page.goto('/settings/about');
+  for (const label of [aboutCopy.originalRecordings, aboutCopy.ipaSounds, aboutCopy.englishExamples, aboutCopy.ipaLanguageRecordings]) {
+    await page.locator('summary').filter({ hasText: label }).click();
+  }
+  const paths = await page.locator('.about-credits a[href$=".json"]:visible').evaluateAll(links => links.map(link => link.getAttribute('href')!));
+  const lessons = readdirSync('public/audio', { recursive: true, encoding: 'utf8' }).filter(file => file.endsWith('.json'));
+  expect(paths.sort()).toEqual([...lessons.map(file => '/audio/' + file), '/ipa/SOURCES.json', '/ipa/PHONEME_SOURCES.json', '/ipa/LANGUAGE_SOURCES.json'].sort());
+  for (const path of paths) {
+    const response = await page.request.get(path);
+    expect(response.headers()['content-type'], path).toContain('application/json');
+    expect(await response.text(), path).toBe(readFileSync('public' + path, 'utf8'));
   }
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
 });

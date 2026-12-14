@@ -20,7 +20,7 @@ Contributors: **Lingfern contributors**
 Project link: **https://lingfern.com**  
 Source repository: **https://github.com/euanylin/lingfern**
 
-Use the project link in attribution. See the [application architecture](DEVELOPMENT_HANDOFF.md) for service boundaries.
+Use the project link in attribution. See the [data and privacy guide](README.md#readme-privacy) for service boundaries.
 
 For Apache-licensed software, preserve the notices required by the licence and the supplied [NOTICE](NOTICE). NOTICE includes the Lingfern name and project link as informational attribution. It does not require a badge, advertising or prior approval, and it adds no commercial-use restriction or other licence condition.
 

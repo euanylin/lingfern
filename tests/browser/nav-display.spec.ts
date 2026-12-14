@@ -39,6 +39,18 @@ for (const reduced of [false, true]) test(`navigation keeps selection, hover and
     { name: 'prefers-reduced-motion', value: 'reduce' },
   ] });
   await page.goto('/progress');
+  const expectHighlight = async (link: Locator) => {
+    const alpha = await link.evaluate(async el => {
+      await Promise.allSettled(el.getAnimations().map(animation => animation.finished));
+      const ctx = document.createElement('canvas').getContext('2d')!;
+      ctx.fillStyle = getComputedStyle(el).backgroundColor;
+      ctx.fillRect(0, 0, 1, 1);
+      return ctx.getImageData(0, 0, 1, 1).data[3];
+    });
+    expect(alpha).toBeGreaterThan(0);
+    if (reduced) expect(alpha).toBe(255);
+    else expect(alpha).toBeLessThan(255);
+  };
   for (const width of [1280, 390]) {
     await page.setViewportSize({ width, height: 800 });
     const nav = page.locator(width < 768 ? '#root>.mobile-nav' : '#root .desktop-nav');
@@ -49,17 +61,20 @@ for (const reduced of [false, true]) test(`navigation keeps selection, hover and
     await page.mouse.move(0, 0);
     const idle = await other.evaluate(el => getComputedStyle(el).backgroundColor);
     await expect.poll(() => current.evaluate(el => getComputedStyle(el).backgroundColor)).not.toBe(idle);
+    await expectHighlight(current);
     await expectNoNavStrokes(nav.getByRole('link'));
     await current.hover();
     await expectNoNavStrokes(current);
     await other.hover();
     await expect.poll(() => other.evaluate(el => getComputedStyle(el).backgroundColor)).not.toBe(idle);
+    await expectHighlight(other);
     await expectNoNavStrokes(other);
     await page.mouse.move(0, 0);
     await current.focus();
     await page.keyboard.press('Tab');
     await expect(other).toBeFocused();
     await expect(other).toHaveCSS('outline-style', 'solid');
+    await expectHighlight(other);
     await expect(other).toHaveCSS('text-decoration-line', 'none');
     expect(await other.evaluate(el => parseFloat(getComputedStyle(el).outlineWidth))).toBeGreaterThan(0);
     await expectNoNavStrokes(other);
@@ -69,6 +84,67 @@ for (const reduced of [false, true]) test(`navigation keeps selection, hover and
     }
   }
   await cdp.detach();
+});
+
+for (const width of [1280, 390]) test(`navigation retargets the highlight without moving hit areas at ${width}px`, async ({ page }) => {
+  await page.setViewportSize({ width, height: 812 });
+  await page.goto('/settings');
+  const nav = page.locator(width < 768 ? '#root>.mobile-nav' : '#root .desktop-nav');
+  const library = nav.locator('[href="/library"]'), today = nav.locator('[href="/today"]');
+  const label = library.locator('.nav-label');
+  const area = await library.boundingBox();
+  await library.hover();
+  await expect(label).toHaveCSS('scale', '1.04');
+  await page.mouse.down();
+  await expect(label).toHaveCSS('scale', '0.96');
+  expect(await library.boundingBox()).toEqual(area);
+
+  // Freeze each slide in flight so a slow test runner can still interrupt it.
+  const layer = nav.locator('.nav-highlight');
+  const probe = await layer.evaluateHandle(el => {
+    const observer = new MutationObserver(() => {
+      const [slide] = el.getAnimations();
+      if (!slide) return;
+      slide.pause();
+      slide.currentTime = 50;
+    });
+    observer.observe(el.parentElement!, { attributes: true, attributeFilter: ['data-sliding'] });
+    return observer;
+  });
+  await page.mouse.up();
+  await expect(library).toHaveAttribute('aria-current', 'page');
+  const midway = await layer.evaluate(el => getComputedStyle(el).clipPath);
+  expect(midway).toContain('inset(');
+  await today.click();
+  await expect(today).toHaveAttribute('aria-current', 'page');
+  const [start, end] = await layer.evaluate(el => {
+    const [slide] = el.getAnimations();
+    const frames = (slide.effect as KeyframeEffect).getKeyframes();
+    slide.play();
+    return frames.map(frame => frame.clipPath);
+  });
+  expect(start).toBe(midway);
+  expect(end).not.toBe(start);
+  await expect(nav).not.toHaveAttribute('data-sliding');
+  await expect(today).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+
+  const selectedColor = await today.evaluate(el => getComputedStyle(el).color);
+  const writing = nav.locator('[href="/writing"]');
+  await writing.click();
+  await expect(nav).toHaveAttribute('data-sliding', '/writing');
+  await expect(writing).toHaveCSS('color', selectedColor);
+  await expect(today).toHaveAttribute('aria-current', 'page');
+  await today.click();
+  await expect(nav).not.toHaveAttribute('data-sliding');
+  await expect(page).toHaveURL(/\/today$/);
+  await probe.evaluate(observer => observer.disconnect());
+
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await library.hover();
+  await expect(label).toHaveCSS('scale', 'none');
+  await library.click();
+  await expect(library).toHaveAttribute('aria-current', 'page');
+  await expect(nav).not.toHaveAttribute('data-sliding');
 });
 
 test('introduction previews and real 404 navigation share the stroke-free links', async ({ page }) => {
@@ -95,6 +171,8 @@ for (const [locale, theme, width] of [['zh-Hans', 'dark', 375], ['en', 'light', 
   await selectPicker(page, (await page.locator('.settings-language .setting-trigger').getAttribute('aria-label'))!, locale);
   await selectPicker(page, (await page.locator('.settings-appearance .setting-trigger').first().getAttribute('aria-label'))!, theme);
   const logo = page.locator(`#root>header>.${width < 768 ? 'mobile-brand' : 'home-mark'}`);
+  await expect(logo).toHaveAccessibleName('Lingfern');
+  await expect(logo.locator('.brand-symbol')).toHaveAttribute('aria-hidden', 'true');
   const idle = await logo.evaluate(el => getComputedStyle(el).backgroundColor), box = (await logo.boundingBox())!;
   expect(box.width).toBeGreaterThanOrEqual(44); expect(box.height).toBeGreaterThanOrEqual(44);
   const cdp = await context.newCDPSession(page);

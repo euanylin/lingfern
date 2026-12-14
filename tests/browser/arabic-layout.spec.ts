@@ -51,8 +51,9 @@ for (const width of [1440, 390]) test(`Arabic copy keeps its direction inside fi
   await expect(page.locator('.tree-page h1')).toHaveCSS('direction', 'rtl');
   await expect(page.locator('#tree-source')).toHaveCSS('direction', 'ltr');
   await expect(page.locator('.tree-scroll')).toHaveCSS('direction', 'ltr');
-  const zoom = page.locator('.tree-zoom button');
+  const zoom = page.locator('.tree-zoom-actions button');
   await leftOf(zoom.first(), zoom.last());
+  await leftOf(page.locator('.tree-zoom .writing-agent-trigger'), zoom.first());
   await page.screenshot({ path: info.outputPath('syntax-tree.png') });
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
 });

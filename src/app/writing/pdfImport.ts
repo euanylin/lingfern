@@ -1,5 +1,5 @@
 import { getDocument, GlobalWorkerOptions } from 'pdfjs-dist';
-import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
+import workerUrl from 'pdfjs-dist/build/pdf.worker.mjs?worker&url';
 import { writingLimit } from '../../shared/writing';
 
 export async function pdfText(bytes: Uint8Array<ArrayBuffer>) {

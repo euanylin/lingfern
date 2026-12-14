@@ -199,7 +199,6 @@ export async function loadCorpus(source: 'gutenberg' | 'voa' | 'wikipedia' | 'ad
     const banks = await communityPacks.where('profileId').equals(profileId).filter(pack => pack.state === 'ready' && !!pack.corpus).toArray();
     const records = await reviewedReading(banks.flatMap(pack => corpusSchema.parse(pack.corpus).records).filter(record => record.id.startsWith('wikipedia-')));
     if (!records.length || records.length > 3000) throw new Error('MISSING_CORPUS');
-    // shortcut: bounded bank scan; index if measured mobile loading warrants it.
     return { version: 1 as const, records: mergeReadingRecords(records), failures: [] };
   }
   await loadRuntimeResources();

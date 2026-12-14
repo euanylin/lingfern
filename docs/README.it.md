@@ -6,7 +6,7 @@
 
 <img src="../public/icon.svg" width="96" alt="Lingfern">
 
-Lingfern unisce la pratica di lettura e ascolto in inglese a strumenti di consultazione su lessico, uso, pronuncia e sintassi. Gli esercizi vengono generati sul tuo dispositivo da testi e registrazioni e si rivolgono a chi ha almeno 16 anni e obiettivi da A1 a C2. Una volta installate le risorse necessarie, puoi studiare offline senza un account.
+Lingfern unisce la pratica di lettura e ascolto in inglese a strumenti di consultazione su lessico, uso, pronuncia, sintassi e morfologia. Gli esercizi vengono generati sul tuo dispositivo da testi e registrazioni e si rivolgono a chi ha almeno 16 anni e obiettivi da A1 a C2. Una volta installate le risorse necessarie, puoi studiare offline senza un account.
 
 Lo spazio di scrittura consente di salvare bozze in locale, modificare documenti Word in modalità pagina e usare un assistente IA facoltativo per ricevere riscontri e proposte di modifica.
 
@@ -69,7 +69,7 @@ In Oggi, scegli separatamente argomenti, materiali e tipi di domanda per lettura
 | Pratica | Esempi, tre suggerimenti (obiettivo, indizio, lingua), dizionario e autovalutazione quando disponibili. |
 | Test | Lo stesso esercizio senza aiuti né IA; feedback dopo il completamento. Restano ripetizione e navigazione nell’audio. |
 
-Le domande oggettive ricevono valutazioni e spiegazioni. Le risposte aperte non sono valutate automaticamente; **Salta domanda / Riprendi la risposta** conserva la bozza senza considerare corretta la domanda saltata.
+Le domande oggettive ricevono un punteggio e una spiegazione. Per le risposte aperte puoi consultare i commenti integrati o fare un’autovalutazione. Dopo aver inviato l’esercizio, puoi anche richiedere la **Correzione con IA** online. **Salta domanda / Riprendi la risposta** conserva la bozza senza considerare corretta la domanda saltata.
 
 <a id="readme-workspace"></a>
 
@@ -86,7 +86,9 @@ Le domande oggettive ricevono valutazioni e spiegazioni. Le risposte aperte non 
 
 Da Oggi apri [Cronologia](https://lingfern.com/progress) per rivedere sessioni e risposte o riprendere un’attività. Dopo aver confermato, puoi eliminare una sessione o un risultato sincronizzato autonomo. L’eliminazione di una sessione combinata include entrambe le parti collegate. Conferma l’ora di completamento se compare la correzione dell’orario.
 
-La felce rappresenta attività salvate, non competenza certificata. Le citazioni quotidiane includono fonte, espansione dei testi lunghi e scelta di un’altra citazione.
+In **Impostazioni → [Compagno del giorno](https://lingfern.com/settings/growth)** puoi personalizzare uno dei 40 modelli o importare una tua creazione. La crescita segue gli esercizi e le ricerche salvati. I backup del profilo e la sincronizzazione con GitHub, se attiva, includono le creazioni e le immagini. [Guida ed esempi in cinese](growth.md)
+
+Ogni citazione del giorno rimanda alla fonte. Puoi espandere i testi lunghi e ricaricare la pagina per leggere un’altra citazione.
 
 <a id="readme-library"></a>
 
@@ -98,24 +100,26 @@ Nella [Biblioteca](https://lingfern.com/library), apri **Riferimento** per acced
 |---|---|
 | [Dizionario](https://lingfern.com/library/dictionary) | Consultazione di parole con definizioni inglesi, anche dal testo selezionato. |
 | [Dizionario d’uso inglese](https://lingfern.com/library/grammar) | Ricerca per parola chiave, consultazione alfabetica e spiegazioni espandibili. |
-| [Tabella dei suoni IPA](https://lingfern.com/library/ipa) | Ascolta i suoni in entrambe le viste. La vista semplice include esempi di parole inglesi e quella dettagliata mostra la tabella IPA completa. |
-| [Albero sintattico](https://lingfern.com/library/trees) | Genera e modifica nove rappresentazioni, salva istantanee con nome ed esporta SVG, PNG, WebP, JPEG o PDF. |
+| [Tabella dei suoni IPA](https://lingfern.com/library/ipa) | Scegli una delle 13 lingue nella vista semplice. Nella vista dettagliata puoi evidenziare i suoni di una lingua o confrontarne due. Deseleziona tutto per ascoltare i suoni sulla tabella IPA senza aprire il pannello dei dettagli. |
+| [Albero strutturale](https://lingfern.com/library/trees) | Analizza frasi e sintagmi inglesi in nove formati sintattici o studia la formazione delle parole. |
 
 Il dizionario d’uso mostra le spiegazioni nella lingua dell’interfaccia e usa l’inglese quando manca una traduzione. Esempi, schemi e confronti sono in inglese.
 
 Scegli Cambridge, Oxford Learner’s Dictionaries, Wiktionary o Merriam-Webster per ricerche esterne. I link aprono il sito del fornitore; quelli sull’uso rimandano a Cambridge Grammar.
 
-Apri i [Preferiti](https://lingfern.com/library/saved) dal dizionario. Usa ★/☆ accanto a una definizione per salvarla o rimuoverla. Usa la [Cronologia](https://lingfern.com/library/history) in cima alla biblioteca per riaprire le consultazioni del dizionario, dell’uso e dell’IPA e gli alberi sintattici salvati con un nome.
+Apri i [Preferiti](https://lingfern.com/library/saved) dal dizionario. Usa ★/☆ accanto a una definizione per salvarla o rimuoverla. Usa la [Cronologia](https://lingfern.com/library/history) in cima alla biblioteca per riaprire le consultazioni del dizionario, dell’uso e dell’IPA e gli alberi strutturali salvati con un nome.
 
 <a id="readme-syntax-tree"></a>
 
-### Albero sintattico
+### Albero strutturale
 
-Inserisci una frase, un albero tra parentesi, una struttura indentata o una notazione di dipendenza. Premi **Invio** per disegnare o **Maiusc+Invio** per andare a capo. Puoi incollare una derivazione CCGbank AUTO per conservarne categorie e rami.
+**Albero sintattico** · Inserisci una frase, un albero tra parentesi, una struttura indentata o una notazione di dipendenza. Premi **Invio** per disegnare o **Maiusc+Invio** per andare a capo. Puoi incollare una derivazione CCGbank AUTO per conservarne categorie e rami.
 
 Attiva **Movimento** e trascina il costituente sul nuovo nodo padre. Ogni passaggio lascia una traccia con lo stesso indice. In un albero delle dipendenze cambia la testa e si conserva l’ordine delle parole. Premi Escape per uscire. Un clic destro o una pressione prolungata apre il menu del nodo.
 
-Una bozza locale per profilo viene salvata e ripristinata automaticamente; queste bozze non rientrano in backup o sincronizzazione. **Salva** crea un’istantanea con nome separata nella cronologia.
+**Albero morfologico** · Inserisci una parola inglese come `unlockable`, una segmentazione o passaggi come `happy → happiness`. Premi **Invio**, scegli una lettura e modifica l’etichetta del nodo. Il fumetto apre l’assistente con competenze specifiche per ogni modalità. L’analisi locale funziona senza API.
+
+Bozze e chat restano sul dispositivo, escluse da backup e sincronizzazione. **Salva** aggiunge una versione con nome alla cronologia. Esporta in JSON per continuare a modificare o in SVG, PNG, WebP, JPEG o PDF per la presentazione.
 
 <a id="readme-offline"></a>
 
@@ -139,6 +143,8 @@ Controlla il nome e il numero di record prima dell’importazione. Alla conferma
 
 Il file ZIP del profilo **non è cifrato**. Include sessioni, risposte e bozze, preferiti, cronologia delle ricerche, feedback, preferenze e documenti di scrittura, compresi il cestino e le versioni salvate. Conservalo al sicuro. Reinstalla a parte i pacchetti e gli audio. Le chiavi API si esportano in un file cifrato separato.
 
+Il backup JSON dello spazio di scrittura ripristina copie dei documenti e delle estensioni trasferibili. Le chat e le bozze di alberi senza nome restano sul dispositivo. Conserva la passphrase separatamente dal file di chiavi cifrato.
+
 <a id="readme-sync"></a>
 
 ## Sincronizzazione GitHub automatica
@@ -146,6 +152,8 @@ Il file ZIP del profilo **non è cifrato**. Include sessioni, risposte e bozze, 
 1. Collega GitHub nelle Impostazioni e scegli un profilo dell’account o copiaci quello locale.
 2. Crea un repository dati dedicato **privato** con un file README. Concedi l’accesso alla GitHub App, quindi seleziona e verifica il repository durante la configurazione.
 3. La sincronizzazione trasferisce riepiloghi di apprendimento, preferiti, cronologia, preferenze ed eliminazioni supportate. Quando è attiva carica anche le [versioni dei documenti](writing.md#github-sync) entro il limite di dimensione, comprese immagini incorporate e file Word. Le modifiche offline vengono inviate alla riconnessione.
+
+Se una revisione supera 220.000 byte in UTF-8, il testo rimane sul dispositivo. Esporta separatamente i documenti grandi. Se una modifica salvata non entra nella coda di sincronizzazione, riprova da Scrittura.
 
 La scheda mostra sincronizzazione in corso, completata, in attesa offline o errore e l’ultimo successo. Usa **Sincronizza ora / Riprova**, sospendi l’automatismo o scollega il repository nella configurazione. I dati in conflitto sono esportabili quando viene proposta la funzione di recupero. Sessioni complete, risposte e audio installato non vengono trasferiti: usa un backup per tutti i record.
 
@@ -155,7 +163,9 @@ La scheda mostra sincronizzazione in corso, completata, in attesa offline o erro
 
 ## Scrittura, IA e MCP
 
-Modifica, salva ed esporta documenti in locale in [Scrittura](https://lingfern.com/writing). L’assistente facoltativo offre competenze di scrittura in inglese e ricerca. Configura i modelli in **Impostazioni → API** per richiedere anche un riscontro sulle risposte aperte dopo gli esercizi di lettura e ascolto. [Guida alla scrittura e alle API in inglese](writing.md) · `+` · `/` abilità · `@` pacchetto
+In [Scrittura](https://lingfern.com/writing) puoi modificare ed esportare i documenti locali. Nell’assistente usa `+` per sfogliare le opzioni, `/` per scegliere una competenza e `@` per un pacchetto.
+
+In **[Impostazioni → API](https://lingfern.com/settings/api)** aggiungi una chiave e scegli un modello. Gli assistenti dell’albero e del compagno del giorno usano il modello di scrittura. Per lettura e ascolto puoi scegliere modelli diversi. [Guida alla scrittura e alle API in inglese](writing.md)
 
 Controlla le modifiche prima di accettarle e conserva il file originale per le [impaginazioni complesse di Word](writing-docx.md).
 
@@ -168,7 +178,7 @@ Controlla le modifiche prima di accettarle e conserva il file originale per le [
 
 Quattordici lingue; tema chiaro/scuro/sistema; navigazione testo, icone o mista separata per desktop/mobile; dizionario online predefinito; livelli iniziali e interessi modificabili; tastiera, tocco e preferenza per movimento ridotto.
 
-Cambia i colori in **Impostazioni** → **Tema colori**. Sono disponibili **33 palette**: **Predefinito** e 32 alternative, tra cui **Felce**, tutte con colori chiari e scuri. La modalità sistema/chiara/scura si salva separatamente. La scelta vale per sito, introduzione e pagine installate offline, inclusi il logo e la felce di Oggi.
+Cambia i colori in **Impostazioni** → **Tema colori**. Sono disponibili **33 palette**: **Predefinito** e 32 alternative, tra cui **Felce**, tutte con colori chiari e scuri. La modalità sistema/chiara/scura si salva separatamente. La scelta vale per sito, introduzione e pagine installate offline, inclusi il logo e la felce di Boston predefinita di Oggi.
 
 I materiali inglesi restano in inglese. Le istruzioni A1–A2 revisionate hanno supporto tradotto; B1–C2 e About restano in inglese.
 

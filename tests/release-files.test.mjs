@@ -1,6 +1,20 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { allowed } from '../scripts/release-files.mjs';
+import { allowed, hasCredentialSignature } from '../scripts/release-files.mjs';
+
+test('export scans ASCII signatures in text and binary without decoding whole packs as UTF-8', () => {
+  const surround = value => Buffer.concat([Buffer.from([0xff, 0, 0xe2]), Buffer.from(value), Buffer.from([0x80, 0xff])]);
+  const signatures = [
+    ...[...'pousr'].map(type => 'gh' + type + '_' + 'Z'.repeat(30)),
+    'github_pat_' + '_'.repeat(60), 'sk-proj-' + '-'.repeat(30),
+    ...['', 'RSA ', 'EC ', 'OPENSSH '].map(type => '-----BEGIN ' + type + 'PRIVATE KEY-----'),
+  ];
+  for (const signature of signatures) {
+    assert(hasCredentialSignature(surround(signature)));
+    assert(hasCredentialSignature(Buffer.from('中文 ' + signature + ' العربية')));
+    assert(!hasCredentialSignature(surround(signature.slice(0, -1))));
+  }
+});
 
 test('publication includes both HTML build entries', () => {
   assert.equal(allowed('index.html'), true);

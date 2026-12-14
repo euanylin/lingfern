@@ -25,7 +25,6 @@ test('long sentence renders inside its card', async ({ page }, testInfo) => {
       pageOverflow: document.documentElement.scrollWidth <= innerWidth + 1,
     };
   });
-  console.log(JSON.stringify(info));
   expect(info.alert).toBe('');
   expect(info.nodes).toBeGreaterThan(40);
   // The board is scaled to fit the card instead of overflowing into an inner scroller.

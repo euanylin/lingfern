@@ -43,21 +43,22 @@ test('quote overflow ignores viewport-only events but responds to actual width a
   await page.evaluate(() => { (window as unknown as { quoteLayoutReads: { reads: number } }).quoteLayoutReads.reads = 0; });
   await page.setViewportSize({ width: 390, height: 780 });
   await expect.poll(() => page.evaluate(() => (window as unknown as { quoteLayoutReads: { reads: number } }).quoteLayoutReads.reads)).toBeGreaterThan(0);
-  const overflowing = await quote.evaluate(element => element.scrollHeight > parseFloat(getComputedStyle(element).lineHeight) * 4 + 1);
+  const overflowing = await quote.evaluate(element => element.scrollHeight > parseFloat(getComputedStyle(element).lineHeight) * 5 + 1);
   await expect(page.locator('.daily-quote .update-action')).toHaveCount(overflowing ? 1 : 0);
 });
 
-test('the initial quote paints at full opacity and only a requested replacement fades', async ({ page }) => {
+test('the quotation paints at full opacity and changes on reload without a manual switch', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await page.goto('/today');
   const quote = page.locator('#daily-quote-text');
   await expect(quote).toHaveCSS('animation-name', 'none');
   await expect(quote).toHaveCSS('opacity', '1');
   const first = await quote.textContent();
-  await page.locator('.daily-quote-next').press('Enter');
+  await expect(page.locator('.daily-quote button:not([aria-expanded])')).toHaveCount(0);
+  await page.reload();
+  await expect(quote).toBeVisible();
   await expect(quote).not.toHaveText(first!);
-  await expect(quote).toHaveCSS('animation-name', 'quote-appear');
-  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await expect(quote).toHaveCSS('opacity', '1');
   await expect(quote).toHaveCSS('animation-name', 'none');
 });
 

@@ -552,7 +552,7 @@ export async function bootstrapSyncEvents(profileId: string) {
       }
       await appendSyncEvent(profileId, event, db, { id, occurredAt });
     }
-    // shortcut: one profile transaction; paginate capture if large archives become slow.
+    // Capture sessions and their answers in one consistent profile snapshot.
     const localSessions = await sessions.where('profileId').equals(profileId).toArray();
     const sessionById = new Map(localSessions.map(session => [session.id, session]));
     const answers = new Map((await attempts.where('profileId').equals(profileId).toArray()).map(attempt => [attempt.id, attempt]));

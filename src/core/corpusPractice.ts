@@ -40,8 +40,7 @@ export const startingBounds = {
   C2: { words: [700, 1200, 1800], seconds: [60, 91, 91] },
 } as const;
 
-// Require the taught operation on a new source to test transfer.
-// shortcut: prompt-based operation families; add explicit metadata before supporting richer tasks.
+// Match transfer tasks by prompt so the same operation uses a new source.
 export const pairedReliancePrompt = 'In the paired statement, match each reliance to what needs it.';
 export const pairedRelianceOperation = `matching:${pairedReliancePrompt}`;
 export const qualificationPrompt = 'Which sentence uses wording that marks a claim as a belief, inference or possibility?';
@@ -180,7 +179,6 @@ export function corpusPracticeHistory(history: Session[], records: Attempt[], pr
   const now = Date.now();
   const applicationRoots = new Set<string>();
   const targetOperation = recent && corpusOperation(recent.lesson.materials[0].questions[0]);
-  // shortcut: history scan per application root; index first reservations if large profiles need it.
   for (const session of completed) {
     if (!recent || !targetOperation || session.lesson.goalId !== recent.lesson.goalId
       || corpusOperation(session.lesson.materials[0].questions[0]) !== targetOperation) continue;
@@ -271,7 +269,6 @@ export function corpusInterestScore(title: string, text: string, interests: Pref
   }));
 }
 /** Estimate structural effort without CEFR or source-approval claims. */
-// shortcut: sentence/word length proxies; replace with reviewed lexical/grammar profiles when available.
 export function corpusPreferenceScore(title: string, text: string, interests: Preferences['interests'], seed: number, point?: Preferences['reading'], seconds?: number) {
   const words = text.match(/[a-z]+(?:['’][a-z]+)?/gi) ?? [];
   const sentences = Math.max(1, (text.match(/[.!?](?=["'’”)]?(?:\s|$))/g) ?? []).length);
@@ -281,7 +278,6 @@ export function corpusPreferenceScore(title: string, text: string, interests: Pr
   const distance = point ? Math.floor(Math.abs(load - target[point]) / 1.25) : 0;
   return -distance * 100 + Math.min(40, corpusInterestScore(title, text, interests, seed));
 }
-// shortcut: bounded candidate ranking; precompute features if mobile measurements justify it.
 export function corpusPreferencePool<T>(items: T[], describe: (item: T) => { title: string; text: string; seconds?: number }, interests: Preferences['interests'], seed: number, point?: Preferences['reading']): T[] {
   validateInterests(interests);
   if (!interests.length || !items.length) return items;

@@ -33,7 +33,9 @@ export function usePracticeGrading({ session, owner, locale, online, attempts, o
     current.current = null;
     running?.abort();
   }, [session.id]);
-  useEffect(() => { if (!online) current.current?.abort(); }, [online]);
+  useEffect(() => {
+    if (!online || !enabled || !api.active) current.current?.abort();
+  }, [online, enabled, api.active]);
   const eligible = attempts.filter(attempt => attempt.correct === null && (typeof attempt.answer === 'string'
     ? !!attempt.answer.trim() : Array.isArray(attempt.answer) && attempt.answer.length > 0 && attempt.answer.every(item => !!item.trim())));
   const ungraded = eligible.filter(attempt => !attempt.aiGrade);
@@ -63,12 +65,12 @@ export function usePracticeGrading({ session, owner, locale, online, attempts, o
     }
   }
 
-  const controls = enabled && (eligible.length > 0 || scores.length > 0) && <section className="api-grade-controls" aria-label={t.grade} aria-busy={busy}>
+  const controls = enabled && eligible.length > 0 && <section className="api-grade-controls" aria-label={t.grade} aria-busy={busy || (online && !api.ready)}>
     <h3>{t.grade}</h3>
     {scores.length > 0 && <p>{t.gradeScore} {scores.reduce((sum, score) => sum + score.points, 0)}/{scores.reduce((sum, score) => sum + score.total, 0)} · {scores.length}/{eligible.length} {t.graded}</p>}
-    {!online ? <p>{t.offline}</p> : api.active ? <>
+    {!online ? <p>{t.offline}</p> : !api.ready ? <p role="status">{copy[locale].loading}</p> : api.active ? <>
       <p>{t.sendsPractice}</p>
-      <SettingsPicker variant="field" label={w.chooseModel} value={api.active.id}
+      <SettingsPicker variant="field" label={w.chooseModel} menuTitle={w.chooseModel} value={api.active.id}
         disabled={busy || selecting} options={api.available.map(({ id, item, credential }) => ({ value: id, label: item.model + ' · ' + credentialName(credential) }))}
         onChange={id => {
           setSelecting(true); setError('');
@@ -76,7 +78,7 @@ export function usePracticeGrading({ session, owner, locale, online, attempts, o
         }}/>
       {busy ? <button type="button" className="button" onClick={() => current.current?.abort()}>{w.cancel}</button>
         : <button type="button" className="button" disabled={!ungraded.length || selecting} onClick={() => void run(ungraded)}>{t.gradeAll}</button>}
-    </> : <p>{t.noModel} <a href="/settings/api">API</a></p>}
+    </> : <p>{api.error ? w.error : api.unavailable ? t.unavailableKeys : t.noModel} <a href="/settings/api">API</a></p>}
     {busy && <p role="status">{w.fetching}</p>}
     {error && <p role="alert" className="error">{error}</p>}
     {message && <p role="status">{message}</p>}

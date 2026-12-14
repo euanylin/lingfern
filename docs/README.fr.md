@@ -6,7 +6,7 @@
 
 <img src="../public/icon.svg" width="96" alt="Lingfern">
 
-Lingfern associe des exercices de lecture et de compréhension orale en anglais à des outils de référence sur le vocabulaire, l’usage, la prononciation et la syntaxe. Les exercices sont générés sur votre appareil à partir de textes et d’enregistrements, pour les personnes de 16 ans et plus qui visent des objectifs de A1 à C2. Une fois les ressources nécessaires installées, vous pouvez étudier hors ligne sans compte.
+Lingfern associe des exercices de lecture et de compréhension orale en anglais à des outils de référence sur le vocabulaire, l’usage, la prononciation, la syntaxe et la morphologie. Les exercices sont générés sur votre appareil à partir de textes et d’enregistrements, pour les personnes de 16 ans et plus qui visent des objectifs de A1 à C2. Une fois les ressources nécessaires installées, vous pouvez étudier hors ligne sans compte.
 
 L’espace de rédaction permet d’enregistrer des brouillons localement, de modifier les documents Word en mode page et de demander des commentaires ou des suggestions à un assistant IA facultatif.
 
@@ -42,7 +42,7 @@ L’espace de rédaction permet d’enregistrer des brouillons localement, de mo
 6. [Téléchargements hors ligne et import de ZIP](#readme-offline)
 7. [Profils et sauvegardes](#readme-backup)
 8. [Synchronisation GitHub automatique](#readme-sync)
-9. [Écriture, IA et MCP](#readme-ai)
+9. [Rédaction, IA et MCP](#readme-ai)
 10. [Langue et apparence](#readme-preferences)
 11. [Données et confidentialité](#readme-privacy)
 12. [Exécution locale et contributions](#readme-development)
@@ -69,7 +69,7 @@ Dans Aujourd’hui, choisissez séparément les sujets, les supports et les type
 | Entraînement | Exemples, trois indices (objectif, piste, langue), dictionnaire et autoévaluation lorsqu’ils sont disponibles. |
 | Test | Le même exercice, sans assistance ni IA ; retour après la fin. Réécoute et déplacement dans l’audio restent possibles. |
 
-Les questions objectives reçoivent une correction et une explication. Les réponses ouvertes ne sont pas notées automatiquement ; **Passer cette question / Reprendre la réponse** conserve le brouillon sans attribuer de réussite.
+Les questions objectives donnent lieu à une note et à une explication. Pour les réponses libres, consultez les commentaires intégrés ou évaluez votre travail. Après avoir envoyé un exercice, vous pouvez aussi demander une **Correction par IA** en ligne. **Passer cette question / Reprendre la réponse** conserve le brouillon sans attribuer de réussite.
 
 <a id="readme-workspace"></a>
 
@@ -86,7 +86,9 @@ Les questions objectives reçoivent une correction et une explication. Les répo
 
 Dans Aujourd’hui, ouvrez l’[Historique](https://lingfern.com/progress) pour revoir les séances et réponses ou reprendre une séance. Vous pouvez supprimer une séance ou un résultat synchronisé autonome après confirmation. Supprimer une séance combinée efface ses deux parties liées. Confirmez l’heure de fin si l’option de correction apparaît.
 
-La fougère représente l’activité sauvegardée, pas un niveau certifié. Les citations quotidiennes indiquent leur source ; un texte long peut être déplié et une autre citation choisie.
+Dans **Paramètres → [Compagnon du jour](https://lingfern.com/settings/growth)**, personnalisez l’un des 40 modèles ou importez votre création. La croissance suit les exercices et les recherches enregistrés. Les sauvegardes du profil et la synchronisation GitHub, si elle est activée, incluent les créations et leurs images. [Guide et exemples en chinois](growth.md)
+
+Chaque citation du jour renvoie à sa source. Vous pouvez déplier les textes longs et actualiser la page pour afficher une autre citation.
 
 <a id="readme-library"></a>
 
@@ -98,24 +100,26 @@ Dans la [Bibliothèque](https://lingfern.com/library), la section **Référence*
 |---|---|
 | [Dictionnaire](https://lingfern.com/library/dictionary) | Recherche de mots avec définitions en anglais, y compris depuis un texte sélectionné. |
 | [Dictionnaire d’usage anglais](https://lingfern.com/library/grammar) | Recherche par mot-clé, parcours alphabétique et explications dépliables. |
-| [Tableau phonétique IPA](https://lingfern.com/library/ipa) | Écoutez les sons dans les deux vues. La vue simple contient des exemples de mots anglais. La vue détaillée affiche le tableau complet de l’API. |
-| [Arbre syntaxique](https://lingfern.com/library/trees) | Générer et modifier neuf représentations, enregistrer des instantanés nommés et exporter en SVG, PNG, WebP, JPEG ou PDF. |
+| [Tableau phonétique IPA](https://lingfern.com/library/ipa) | Choisissez une des 13 langues en vue simple. En vue détaillée, repérez les sons d’une langue ou comparez deux langues. Décochez tout pour écouter les sons sur le tableau de référence sans ouvrir le panneau des détails. |
+| [Arbre de structure](https://lingfern.com/library/trees) | Analysez des phrases et des groupes de mots anglais dans neuf formats syntaxiques ou étudiez la formation des mots. |
 
 Le dictionnaire d’usage affiche les explications dans la langue de l’interface ou en anglais si nécessaire. Les exemples, les constructions et les contrastes sont en anglais.
 
 Choisissez Cambridge, Oxford Learner’s Dictionaries, Wiktionary ou Merriam-Webster pour les recherches externes. Les liens ouvrent le site du fournisseur ; les liens d’usage utilisent Cambridge Grammar.
 
-Ouvrez les [Favoris](https://lingfern.com/library/saved) depuis le dictionnaire. Utilisez ★/☆ à côté d’une définition pour l’ajouter ou la retirer. En haut de la bibliothèque, l’[Historique](https://lingfern.com/library/history) permet de rouvrir les recherches de dictionnaire, d’usage et d’IPA ainsi que les arbres syntaxiques enregistrés par nom.
+Ouvrez les [Favoris](https://lingfern.com/library/saved) depuis le dictionnaire. Utilisez ★/☆ à côté d’une définition pour l’ajouter ou la retirer. En haut de la bibliothèque, l’[Historique](https://lingfern.com/library/history) permet de rouvrir les recherches de dictionnaire, d’usage et d’IPA ainsi que les arbres de structure enregistrés par nom.
 
 <a id="readme-syntax-tree"></a>
 
-### Arbre syntaxique
+### Arbre de structure
 
-Saisissez une phrase, un arbre entre parenthèses, un plan indenté ou une notation de dépendances. Appuyez sur **Entrée** pour dessiner ou sur **Maj+Entrée** pour insérer une ligne. Vous pouvez aussi coller une dérivation CCGbank AUTO pour en conserver les catégories et les branches.
+**Arbre syntaxique** · Saisissez une phrase, un arbre entre parenthèses, un plan indenté ou une notation de dépendances. Appuyez sur **Entrée** pour dessiner ou sur **Maj+Entrée** pour insérer une ligne. Vous pouvez aussi coller une dérivation CCGbank AUTO pour en conserver les catégories et les branches.
 
 Activez **Déplacement** et faites glisser le constituant sur son nouveau nœud parent. Chaque étape laisse une trace portant le même indice. Dans un arbre de dépendances, la tête change et les mots gardent leur ordre. Échap quitte ce mode. Un clic droit ou un appui long ouvre le menu du nœud.
 
-Un brouillon local par profil est automatiquement enregistré et restauré, mais exclu des sauvegardes et de la synchronisation. **Enregistrer** crée un instantané nommé distinct dans l’historique.
+**Arbre morphologique** · Saisissez un mot anglais comme `unlockable`, une segmentation ou des étapes comme `happy → happiness`. Appuyez sur **Entrée**, choisissez une interprétation et modifiez le libellé du nœud. La bulle de dialogue ouvre l’assistant avec les compétences du mode actif. L’analyse locale fonctionne sans API.
+
+Les brouillons et discussions restent sur l’appareil, hors sauvegarde et synchronisation. **Enregistrer** ajoute une version nommée à l’historique. Exportez en JSON pour poursuivre les modifications, ou en SVG, PNG, WebP, JPEG ou PDF pour la présentation.
 
 <a id="readme-offline"></a>
 
@@ -139,6 +143,8 @@ Vérifiez le nom et le nombre d’enregistrements avant l’import. Une fois l�
 
 Le ZIP du profil est **non chiffré**. Il contient les sessions, réponses et brouillons, favoris, recherches, retours, préférences et documents de rédaction, y compris la corbeille et les versions enregistrées. Gardez-le en lieu sûr. Réinstallez les ressources et les fichiers audio séparément. Les clés API disposent de leur propre export chiffré.
 
+La sauvegarde JSON de rédaction restaure des copies des documents et des extensions transférables. Les conversations et les brouillons d’arbres sans nom restent sur cet appareil. Conservez la phrase secrète à part du fichier de clés chiffré.
+
 <a id="readme-sync"></a>
 
 ## Synchronisation GitHub automatique
@@ -147,15 +153,19 @@ Le ZIP du profil est **non chiffré**. Il contient les sessions, réponses et br
 2. Créez un dépôt de données dédié **privé** avec un fichier README. Donnez accès à la GitHub App, puis sélectionnez et vérifiez le dépôt pendant la configuration.
 3. La synchronisation transfère les résumés d’apprentissage, favoris, recherches, préférences et suppressions prises en charge. Une fois activée, elle envoie aussi les [versions des documents](writing.md#github-sync) respectant la limite de taille, images intégrées et fichiers Word compris. Les modifications hors ligne sont envoyées à la reconnexion.
 
+Au-delà de 220 000 octets en UTF-8 par révision, le texte reste sur cet appareil. Exportez les documents volumineux séparément. Si une modification enregistrée ne rejoint pas la file de synchronisation, choisissez **Réessayer** dans Rédaction.
+
 La carte indique synchronisation en cours, terminée, en attente hors ligne ou échec, ainsi que la dernière réussite. Utilisez **Synchroniser / Réessayer**, suspendez l’automatisme ou détachez le dépôt dans la configuration. Les données conflictuelles sont exportables lorsque cette récupération est proposée. Sessions complètes, réponses et audio ne sont pas transférés : utilisez une sauvegarde pour tous les enregistrements.
 
 **Déconnecter l’identité GitHub** ferme les sessions sur tous les appareils, désactive les liaisons de synchronisation, supprime les partages actifs et révoque les connexions MCP. Données locales et fichiers du dépôt restent. Suivez les instructions si la révocation côté GitHub n’est pas confirmée. Vous pouvez aussi révoquer un partage ou une connexion MCP sans déconnecter l’identité.
 
 <a id="readme-ai"></a>
 
-## Écriture, IA et MCP
+## Rédaction, IA et MCP
 
-Modifiez, enregistrez et exportez vos documents localement dans [Écriture](https://lingfern.com/writing). L’assistant facultatif propose des compétences en rédaction anglaise et en recherche. Configurez les modèles dans **Paramètres → API** pour demander aussi un retour sur les réponses libres après les exercices de lecture et d’écoute. [Guide de l’écriture et de l’API en anglais](writing.md) · `+` · `/` compétence · `@` pack
+Dans [Rédaction](https://lingfern.com/writing), modifiez et exportez vos documents locaux. Dans l’assistant, `+` ouvre le catalogue, `/` sélectionne une compétence et `@` un pack.
+
+Dans **[Paramètres → API](https://lingfern.com/settings/api)**, ajoutez une clé et choisissez un modèle. Les assistants de l’arbre et du compagnon du jour utilisent le modèle de rédaction. Vous pouvez choisir des modèles distincts pour la lecture et l’écoute. [Guide de l’écriture et de l’API en anglais](writing.md)
 
 Vérifiez les modifications avant de les accepter et conservez le fichier original pour les [mises en page Word complexes](writing-docx.md).
 
@@ -168,7 +178,7 @@ Vérifiez les modifications avant de les accepter et conservez le fichier origin
 
 Quatorze langues d’interface ; thème clair/sombre/système ; navigation texte, icônes ou mixte distincte sur ordinateur et mobile ; dictionnaire externe par défaut ; points de départ et intérêts modifiables ; clavier, tactile et préférence de réduction des animations.
 
-Changez de couleurs dans **Paramètres** → **Palette**. **33 palettes** sont proposées : **Par défaut** et 32 alternatives, dont **Fougère**, toutes en clair et sombre. Le mode système/clair/sombre est enregistré séparément. Les couleurs suivent vos préférences sur le site, l’introduction et les pages installées hors ligne, y compris le logo et la fougère d’Aujourd’hui.
+Changez de couleurs dans **Paramètres** → **Palette**. **33 palettes** sont proposées : **Par défaut** et 32 alternatives, dont **Fougère**, toutes en clair et sombre. Le mode système/clair/sombre est enregistré séparément. Les couleurs suivent vos préférences sur le site, l’introduction et les pages installées hors ligne, y compris le logo et la fougère de Boston proposée par défaut dans Aujourd’hui.
 
 Les supports anglais restent en anglais. Les consignes A1–A2 révisées ont une aide traduite ; les consignes B1–C2 et About restent en anglais.
 

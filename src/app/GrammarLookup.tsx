@@ -2,7 +2,7 @@ import { keyboardClick } from './cardInteraction';
 import { SingleLineField } from './SingleLineField';
 import { useBriefReferenceWait, useReferenceData } from './useReferenceData';
 import { AnimatedDetails } from './AnimatedDetails';
-import { messages } from '../locales';
+import { labelText, messages } from '../locales';
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { z } from 'zod';
 import { cambridgeGrammarUrl } from './onlineDictionaries';
@@ -22,7 +22,6 @@ const initial = (headword: string) => headword.match(/[a-z]/i)?.[0].toUpperCase(
 const bundled = (locale: Locale): locale is 'zh-Hans' | 'zh-Hant' | 'en' => locale === 'zh-Hans' || locale === 'zh-Hant' || locale === 'en';
 // Match query and catalogue with the same compatibility and apostrophe rules.
 const searchKey = (value: string, locale: Locale) => value.normalize('NFKC').replace(/[‘’]/g, "'").trim().toLocaleLowerCase(locale);
-const labelText = (locale: Locale, label: string) => `${label}${locale === 'zh-Hans' || locale === 'zh-Hant' || locale === 'ja' ? '：' : ': '}`;
 
 /** Choose equal columns that fit, keeping each row's button count as close as the width allows. */
 function grammarIndexColumns(count: number, width: number, minItem = 44, gap = 6) {

@@ -10,9 +10,6 @@ import { fallbackPos, fallbackVerbReadings } from './tree-lexicon';
 export { blankTree, isClearedTree, orderedDependencyNodes, treeDiagramSchema, treeFormRoot, treeForms, type TreeDiagram, type TreeForm } from './tree-diagram';
 export { estimateLabelWidth, labelLines, layoutTree, treeArrowPath, treeArrowPoints, treeEdgeLabelPoint, treePdf, treeSvg, type TreeLayout, type TreePdfLabel } from './tree-render';
 
-function carry(diagram: Pick<TreeDiagram, 'kind' | 'form'>) {
-  return { ...(diagram.kind ? { kind: diagram.kind } : {}), ...(diagram.form ? { form: diagram.form } : {}) };
-}
 type Raw = { label: string; children: Raw[]; writtenRole?: string };
 // The built-in example must render identically before and after hydration.
 export const exampleSentence = 'The man who caught the ball is my uncle';
@@ -22,20 +19,10 @@ export function exampleTree(form: TreeForm = 'constituency'): TreeDiagram {
 }
 
 function clone(diagram: TreeDiagram): TreeDiagram {
-  return {
-    root: diagram.root,
-    ...carry(diagram),
-    nodes: diagram.nodes.map(node => ({
-      id: node.id,
-      label: node.label,
-      children: [...node.children],
-      ...(node.role ? { role: node.role } : {}),
-      ...(node.order !== undefined ? { order: node.order } : {}),
-    })),
-  };
+  return { ...diagram, nodes: diagram.nodes.map(node => ({ ...node, children: [...node.children] })) };
 }
 
-function freshId(nodes: { id: string }[]) {
+export function freshId(nodes: { id: string }[]) {
   const used = new Set(nodes.map(node => node.id));
   for (let index = 1; index <= maxNodes; index++) if (!used.has(`n${index}`)) return `n${index}`;
   throw new Error('TREE_TOO_BIG');
@@ -181,9 +168,9 @@ export function cancelMovement(diagram: TreeDiagram, id: string) {
 }
 
 export function renameNode(diagram: TreeDiagram, id: string, label: string) {
-  const next = normalizeMovementLabel(label);
+  const next = diagram.analysis?.mode === 'morphology' ? label.trim() : normalizeMovementLabel(label);
   if (diagram.nodes.find(node => node.id === id)?.label === next) return diagram;
-  return treeDiagramSchema.parse({ ...carry(diagram), root: diagram.root, nodes: diagram.nodes.map(node => node.id === id ? { ...node, label: next } : node) });
+  return treeDiagramSchema.parse({ ...diagram, root: diagram.root, nodes: diagram.nodes.map(node => node.id === id ? { ...node, label: next } : node) });
 }
 
 export function addChild(diagram: TreeDiagram, parentId: string, label = 'X') {
@@ -216,15 +203,27 @@ export function addSibling(diagram: TreeDiagram, id: string, label = 'X') {
 }
 
 export function removeNode(diagram: TreeDiagram, id: string) {
-  if (id === diagram.root) return diagram;
+  if (id === diagram.root || !diagram.nodes.some(node => node.id === id)) return diagram;
+  return removeSubtrees(diagram, [id]);
+}
+
+export function removeSubtrees(diagram: TreeDiagram, ids: string[]) {
   const byId = new Map(diagram.nodes.map(node => [node.id, node]));
   const drop = new Set<string>();
-  const walk = (current: string) => { drop.add(current); for (const child of byId.get(current)?.children ?? []) walk(child); };
-  walk(id);
+  const queue = [...ids];
+  while (queue.length) {
+    const current = queue.pop()!;
+    if (current === diagram.root || drop.has(current) || !byId.has(current)) throw Error('TREE_REFERENCE');
+    drop.add(current);
+    queue.push(...byId.get(current)!.children);
+  }
   return treeDiagramSchema.parse({
-    ...carry(diagram),
+    ...diagram,
     root: diagram.root,
-    nodes: diagram.nodes.filter(node => !drop.has(node.id)).map(node => ({ ...node, children: node.children.filter(child => !drop.has(child)) })),
+    nodes: diagram.nodes.filter(node => !drop.has(node.id)).map(node => ({
+      ...node, children: node.children.filter(child => !drop.has(child)),
+      ...(node.morph?.links && { morph: { ...node.morph, links: node.morph.links.filter(link => !drop.has(link.target)) } }),
+    })),
   });
 }
 
@@ -320,12 +319,22 @@ export function treeText(diagram: TreeDiagram) {
   const byId = new Map(diagram.nodes.map(node => [node.id, node]));
   const write = (id: string): string => {
     const node = byId.get(id)!;
+    const morph = node.morph;
+    if (node.children.length) {
+      // Generated constituents are labelled by category. Keep user labels
+      // and show the surface form on unary changes such as go → went.
+      const category = morph?.pos && node.label === morph.form ? morph.pos : undefined;
+      const label = category && node.children.length === 1 && byId.get(node.children[0])?.label !== node.label
+        ? category + '|' + node.label : category ?? node.label;
+      return `[${writeLabel(label, node.role)} ${node.children.map(write).join(' ')}]`;
+    }
     const label = writeLabel(node.label, node.role);
-    return node.children.length ? `[${label} ${node.children.map(write).join(' ')}]` : label;
+    const role = morph?.roles?.split(',')[0].trim();
+    const tag = morph?.pos || (role && role[0].toUpperCase() + role.slice(1));
+    if (tag) return `[${writeLabel(tag)} ${label}]`;
+    return id === diagram.root ? `[${label}]` : label;
   };
-  const text = write(diagram.root);
-  const root = byId.get(diagram.root)!;
-  return root.children.length ? text : `[${text}]`;
+  return write(diagram.root);
 }
 
 export function treeSource(diagram: TreeDiagram) {
@@ -507,6 +516,14 @@ function parseBrackets(input: string) {
   const parsed = readNode(tokens, 0);
   if (parsed.next !== tokens.length) throw new Error('TREE_PARSE');
   return parsed.node;
+}
+
+// Morphological labels may contain literal movement indices, @ and IPA
+// modifier letters. Only the bracket grammar is shared with syntax.
+export function readMorphologyBrackets(text: string) {
+  if (text.length > maxTreeSourceLength || !/^[[(]/.test(text)) throw new Error('TREE_PARSE');
+  const { nodes, root } = assign(parseBrackets(text), 'constituency', false);
+  return { nodes, root };
 }
 
 const pennTokens = new Map([['-LRB-', '('], ['-RRB-', ')'], ['-LSB-', '['], ['-RSB-', ']'], ['-LCB-', '{'], ['-RCB-', '}'], ['``', '"'], ["''", '"']]);
@@ -1023,8 +1040,7 @@ export function hasFixedTreeForm(input: string) {
 
 function writtenInputHint(text: string) {
   if (fixedTreeNotation(text)) return true;
-  // Closed-class subjects and sentence punctuation distinguish prose from category-labelled trees.
-  // shortcut: ambiguous bare labels retain bracket syntax; add explicit input modes if prose must override them.
+  // Prefer bracket notation unless the subject or punctuation indicates prose.
   const subject = /^\(\s*(?:i|you|he|she|it|we|they|the|a|an|this|that|these|those|my|your|his|her|our|their)\b/iu.test(text);
   const framedText = text.replace(/(?<=\))[”"]$/u, '');
   const leadingAside = /^\(\s*\p{L}+\s*\)\s+\p{L}/u.test(text)

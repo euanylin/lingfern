@@ -49,6 +49,50 @@ async function setupProvider(page: Page, primaryModel = model) {
   return requests;
 }
 
+test('changing a restored key’s provider discards the previous catalog and selection', async ({ page }) => {
+  const requests: string[] = [];
+  await page.route('**/api/writing/models', route => {
+    const { provider } = route.request().postDataJSON();
+    requests.push(provider);
+    return route.fulfill({ json: { models: [{ id: 'shared' }, { id: provider + '-only' }] } });
+  });
+  await page.goto('/settings/api');
+  await expect(page.locator('.api-defaults')).toBeVisible();
+  const store = (provider: string) => page.evaluate(async provider => {
+    const { db } = await import('/src/data/db.ts' as string);
+    const { saveAiKey } = await import('/src/data/aiVault.ts' as string);
+    const profileId = (await db.table('settings').get('activeProfile')).value;
+    await saveAiKey(profileId, { id: 'restored', provider, label: 'Restored', key: 'synthetic' });
+  }, provider);
+  await store('openai');
+  await page.locator('.writing-credential-open').click();
+  const shared = page.getByRole('checkbox', { name: /^shared/ });
+  await shared.check();
+  await store('google');
+  await expect(page.getByRole('checkbox', { name: /^google-only/ })).toBeVisible();
+  await expect(page.getByRole('checkbox', { name: /^openai-only/ })).toHaveCount(0);
+  await expect(shared).not.toBeChecked();
+  expect(requests).toEqual(['openai', 'google']);
+});
+
+test('API settings distinguish inaccessible keys and let users clear an unavailable assignment', async ({ page }) => {
+  await setupProvider(page);
+  await pick(page, '阅读', new RegExp(alternate));
+  await page.evaluate(async () => {
+    const { db } = await import('/src/data/db.ts' as string);
+    await db.table('aiVaultSecrets').clear();
+  });
+  const reading = page.getByRole('button', { name: /^阅读:/ });
+  await expect(reading).toContainText('缺少密钥');
+  await expect(reading).toContainText(alternate);
+  await expect(page.locator('.api-settings [role=alert]')).toContainText('密钥');
+  await pick(page, '阅读', '使用全局默认模型');
+  await expect(reading).toContainText('使用全局默认模型');
+  await page.goto('/settings');
+  await expect(page.locator('.api-settings-summary')).toContainText('密钥');
+  await expect(page.locator('.api-settings-summary')).not.toContainText('尚未配置');
+});
+
 function sse(route: Route, text: string) {
   return route.fulfill({ contentType: 'text/event-stream', body: 'data: ' + JSON.stringify({ delta: { text } }) + '\n\ndata: [DONE]\n\n' });
 }
@@ -228,6 +272,40 @@ test('listening keeps its original feedback without API and grades a transcript 
   await page.screenshot({ path: info.outputPath('listening-grade-mobile-dark.png'), animations: 'disabled', fullPage: true });
 });
 
+test('API model discovery stays with the expanded key and highlights its whole filter', async ({ page }) => {
+  await page.route('**/api/writing/models', route => route.fulfill({
+    json: { models: Array.from({ length: 8 }, (_, n) => ({ id: 'sample-' + n })) },
+  }));
+  await page.goto('/settings/api');
+  const form = page.locator('.writing-model-form');
+  for (const name of ['First', 'Second']) {
+    await page.locator('.api-key-heading .writing-add-credential').click();
+    await form.getByLabel('密钥名称（可选）').fill(name);
+    await form.getByLabel('API 密钥').fill('synthetic-' + name);
+    await form.getByRole('button', { name: '添加密钥' }).click();
+    await expect(page.locator('.writing-model-discover')).toContainText(name);
+  }
+  await page.setViewportSize({ width: 320, height: 760 });
+  for (const name of ['First', 'Second']) {
+    const key = page.locator('.writing-credentials > li').filter({ hasText: name });
+    const trigger = key.locator('.writing-credential-open');
+    await trigger.click();
+    await expect(trigger).toHaveAttribute('aria-expanded', 'true');
+    await expect(page.locator('.writing-model-discover')).toHaveCount(1);
+    await expect(key.locator('.writing-model-option')).toHaveCount(8);
+    const filter = key.locator('.writing-model-filter');
+    const rest = await filter.evaluate(el => getComputedStyle(el).backgroundColor);
+    await expect(page.locator('.writing-model-sync .writing-secret')).toHaveCSS('background-color', rest);
+    expect(rest).not.toBe(await page.locator('body').evaluate(body => getComputedStyle(body).backgroundColor));
+    await filter.locator('input').click();
+    await expect(filter).not.toHaveCSS('background-color', rest);
+    await expect(filter.locator('input')).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+    await filter.locator('input').fill('sample-5');
+    await expect(key.locator('.writing-model-option')).toHaveText(['sample-5']);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  }
+});
+
 test('shared API settings stay usable in all palettes at mobile and desktop widths', async ({ page }) => {
   await page.goto('/settings');
   const entry = page.getByRole('link', { name: 'API', exact: true });
@@ -315,6 +393,9 @@ test('shared API settings stay usable in all palettes at mobile and desktop widt
   const file = await download;
   expect(file.suggestedFilename()).toBe('lingfern-api-keys.json');
   expect(readFileSync(await file.path(), 'utf8')).not.toContain(key);
+  await expect(backup.getByRole('status')).toContainText('下载');
+  await passphrase.fill('different-passphrase');
+  await expect(backup.getByRole('status')).toHaveCount(0);
   const overview = await page.context().newPage();
   try {
     await overview.goto('/settings');

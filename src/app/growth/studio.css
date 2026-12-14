@@ -1,0 +1,566 @@
+/* Share the API page shell. The preview and tools split when both fit. */
+.growth-studio{
+  --writing-accent:var(--accent);
+  --press-fill:color-mix(in srgb,var(--accent) 12%,var(--button-hover));
+  --button-rest-transform:none;
+  --button-hover-transform:none;
+  --button-press-transform:none;
+  --writing-muted:var(--muted);
+  --preview-height:216px;
+  --nav-clearance:0px;
+  inline-size:100%;font-size:.9375rem;line-height:1.5;
+  overflow-wrap:anywhere
+}
+.growth-studio[inert]{visibility:hidden}
+/* Keep artwork pickers opaque over the illustration. Model menus use the
+   same surface, blur and shadow as Writing. */
+.growth-studio :where(.setting-menu:not([data-titled])){
+  --picker-surface:var(--raised);--picker-blur:none
+}
+:where(.growth-preview,.growth-plane,.growth-options>fieldset>.muted,.growth-review,.growth-confirm){
+  -webkit-touch-callout:none;-webkit-user-select:none;user-select:none
+}
+.growth-studio .settings-subheading{font-size:1rem}
+.growth-bottom,.growth-actions,.growth-manage,.growth-agent-bar{
+  display:flex;min-width:0;align-items:center;gap:8px;flex-wrap:wrap
+}
+.growth-studio :where(input,button,textarea){min-width:0;max-width:100%;overflow-wrap:anywhere}
+.growth-studio .primary{margin:0}
+.growth-studio button.growth-icon{
+  display:inline-grid;place-items:center;flex:none;
+  width:44px;height:44px;padding:0;background:transparent;color:var(--muted)
+}
+.growth-studio .growth-text{background:none;color:var(--accent);font-weight:500;padding-inline:10px}
+.growth-studio .growth-danger,.growth-alert{color:var(--error)}
+
+.growth-bottom{
+  margin-top:16px;background:var(--bg);padding:10px 0;justify-content:flex-end
+}
+.growth-studio[data-sticky-footer] .growth-bottom{position:sticky;bottom:var(--nav-clearance);z-index:4}
+/* Keep persistent update actions in document flow in the editor. */
+main:has(>.growth-studio)>.update-notice{position:static;transform:none;margin:0 auto 16px}
+/* Applying returns to Settings while a network announcement may still be visible. */
+:where(#root:has(>.network-status[data-state])) main>.settings-page>.service-toast{translate:0 -64px}
+.growth-commands{display:flex;align-items:stretch;min-width:0;gap:8px;max-width:100%}
+.growth-bottom [role=status]{margin-inline-end:auto}
+.growth-bottom :is(button,a.button){
+  display:inline-flex;align-items:center;justify-content:center;text-align:center;text-decoration:none;
+  padding:10px 20px;min-height:48px;font-size:.9375rem;line-height:1.4;hyphens:auto
+}
+.growth-alert,.growth-confirm{min-width:0;font-size:.9rem}
+.growth-bottom :is(.growth-alert,.growth-confirm){flex:1 1 224px}
+.growth-review{display:flex;align-items:center;flex-wrap:wrap;margin-inline-end:auto;color:var(--muted);font-size:.875rem}
+.growth-workspace{display:flex;flex-direction:column;gap:16px;min-width:0}
+.growth-preview{
+  background:var(--card);border-radius:var(--corner-radius);margin:0;
+  min-height:var(--preview-height);container:growth-preview / inline-size;
+  display:grid;grid-template-columns:minmax(0,44fr) minmax(0,56fr);
+  align-items:center;gap:20px;min-width:0;padding:16px 30px
+}
+.growth-preview-picture{display:grid;place-items:center;width:100%;min-width:0}
+.growth-preview-picture .growth-art{width:100%;height:calc(var(--preview-height) - 32px)}
+.growth-preview-picture .growth-touch:is(:hover,:active):not(:disabled){background:transparent;transform:none}
+.growth-preview-body{display:grid;align-content:center;grid-template-columns:minmax(0,1fr);min-width:0;width:100%;max-width:330px;justify-self:center;text-align:center}
+.growth-title{font:600 1.25rem/1.4 var(--font-heading);color:var(--ink);margin:0}
+.growth-title bdi{display:-webkit-box;hyphens:auto;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+.growth-studio .muted{font-size:.84375rem;line-height:1.55;margin:0}
+.growth-stage,.growth-slider{display:flex;align-items:center;justify-content:center;gap:6px}
+.growth-stage{min-width:0;color:var(--muted)}
+.growth-stage .setting-trigger bdi{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+.growth-stage .setting{max-width:100%}
+.growth-slider{margin-top:6px}
+.growth-slider input[type=range]{width:100%;min-width:36px}
+.growth-slider button.growth-icon{color:var(--accent)}
+.growth-studio[aria-busy=true] .growth-preview{cursor:progress}
+.growth-studio .growth-thumb[aria-busy=true]{background:var(--card);border-radius:var(--corner-radius)}
+.growth-studio button:disabled{opacity:.72}
+.growth-slider button:disabled{color:var(--muted)}
+.growth-studio .setting:not(.setting-field){
+  min-height:44px;min-width:0;background:none;border:0;border-radius:0;gap:6px 12px;
+  margin:0;padding:0;font-weight:400;white-space:normal;flex-wrap:wrap
+}
+.growth-studio .setting:not(.setting-field) .setting-trigger{
+  color:var(--muted);font-weight:400;font-size:.9375rem;padding:4px 8px;
+  margin-inline-end:0;text-align:start;width:max-content;max-width:100%;gap:6px
+}
+.growth-studio .setting:not(.setting-field) .setting-trigger>span:first-child{overflow:visible;white-space:normal;min-width:0}
+.growth-studio :is(.growth-stage,.growth-manage,.growth-file,.growth-filters) .setting>span:first-child{display:none}
+.growth-studio :is(.growth-filters,.growth-manage,.growth-file) .setting{width:max-content;max-width:100%}
+.growth-studio :is(.growth-filters,.growth-stage,.growth-file,.growth-manage) .setting .setting-trigger{margin-inline:0}
+.growth-options .setting .setting-trigger{margin-inline-end:-8px}
+.growth-studio .setting-chevron{height:16px;width:16px;background:none}
+.growth-studio .growth-range {
+  display:block;block-size:44px;margin:0;padding:0;border:0;accent-color:var(--accent);
+  cursor:pointer;touch-action:pan-y;outline-offset:0
+}
+.growth-range:disabled{cursor:default;opacity:.55}
+@media(forced-colors:none){
+  .growth-range{
+    --direction:to right;
+    --position:calc(7px + (100% - 14px)*var(--growth-fraction));
+    --rail:color-mix(in srgb,var(--ink) 17%,transparent);
+    --timeline:linear-gradient(var(--direction),var(--accent) var(--position),var(--rail) var(--position));
+    --grip-shadow:0 1px 3px #0003,0 0 0 var(--halo,0px) color-mix(in srgb,var(--accent) 16%,transparent);
+    appearance:none;background:transparent;border-radius:var(--corner-radius)
+  }
+  .growth-range:dir(rtl){--direction:to left}
+  .growth-range::-webkit-slider-runnable-track{block-size:4px;background:var(--timeline);border:0;border-radius:8px}
+  .growth-range::-moz-range-track{block-size:4px;background:var(--timeline);border:0;border-radius:8px}
+  .growth-range::-moz-range-progress{background:transparent}
+  .growth-range::-webkit-slider-thumb{
+    appearance:none;width:14px;height:14px;margin-block-start:-5px;box-sizing:border-box;box-shadow:var(--grip-shadow);
+    border:1.5px solid var(--bg);border-radius:50%;background:var(--accent)
+  }
+  .growth-range::-moz-range-thumb{
+    width:14px;height:14px;box-sizing:border-box;box-shadow:var(--grip-shadow);
+    border:1.5px solid var(--bg);border-radius:50%;background:var(--accent)
+  }
+  @media(hover:hover) and (pointer:fine){.growth-range:enabled:hover{--halo:4px}}
+  .growth-range:enabled:is(:active,:focus-visible,[data-touch-active]){--halo:6px}
+  @media(prefers-reduced-motion:no-preference) {
+    .growth-range::-webkit-slider-thumb{transition:box-shadow 140ms ease-out}
+    .growth-range::-moz-range-thumb{transition:box-shadow 140ms ease-out}
+  }
+}
+
+
+.growth-tools{container:growth-tools / inline-size;min-width:0;display:flex;flex-direction:column}
+.growth-studio:has(textarea:focus,input:focus:not([type=range],[type=checkbox])){padding-block-end:var(--keyboard-inset)}
+.growth-tabs{
+  display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;align-items:stretch
+}
+.growth-tabs button{
+  display:grid;place-items:center;background:none;min-height:44px;
+  padding:6px 10px;font-size:1rem;font-weight:600;line-height:1.35;color:var(--muted);hyphens:auto
+}
+.growth-tabs button span{min-width:0;hyphens:auto;text-wrap:balance}
+.growth-tabs button[aria-pressed=true]{background:var(--button-surface);color:var(--ink)}
+
+.growth-section{min-width:0;padding-top:16px}
+.growth-studio :where(.growth-section input:is([type=search],[type=text],:not([type])),.growth-section textarea){
+  min-height:44px;color:var(--ink);background:var(--card);border:0;
+  border-radius:var(--corner-radius);padding:10px 14px;font:inherit
+}
+.growth-studio :where(.growth-section input:is([type=search],[type=text],:not([type])),.growth-section textarea):focus-visible{
+  outline:none;box-shadow:inset 0 0 0 2px var(--focus)
+}
+.growth-studio textarea{display:block;min-height:100px;max-height:280px;resize:none;width:100%;field-sizing:content}
+.growth-filters{display:flex;align-items:center;flex-wrap:wrap;gap:8px 14px;margin-block-end:12px}
+.growth-search{position:relative;display:block;min-width:0;flex:1 1 max(220px,12rem)}
+.growth-search>svg{position:absolute;inset-inline-start:14px;top:50%;translate:0 -50%;pointer-events:none;color:var(--muted)}
+.growth-search input[type=search]{width:100%;padding-inline-start:44px}
+.growth-search input:placeholder-shown::-webkit-search-cancel-button{display:none}
+.growth-segment{display:flex;align-items:center;gap:3px;flex-wrap:wrap}
+.growth-segment button{min-width:44px;padding-inline:14px;color:var(--muted);font-weight:500;background:none;font-size:.9375rem}
+.growth-segment button[aria-pressed=true]{background:var(--button-surface);color:var(--secondary-ink)}
+.growth-filters .growth-segment{order:-1;margin-inline-end:auto}
+.growth-grid{display:grid;grid-auto-rows:1fr;grid-template-columns:repeat(auto-fill,minmax(min(100%,max(130px,7.25rem)),1fr));gap:10px 8px}
+.growth-grid .growth-tile{
+  width:100%;min-width:0;position:relative;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;
+  padding:12px 6px;gap:8px;text-align:center;font-size:.9375rem;line-height:1.4;
+  color:var(--ink);font-weight:400;background:none
+}
+.growth-grid .growth-tile[aria-pressed=true]{background:var(--card);color:var(--accent)}
+.growth-check{
+  position:absolute;inset-block-start:7px;inset-inline-end:7px;display:grid;place-items:center;
+  background:var(--accent);color:var(--on-accent);border-radius:50%;width:19px;height:19px
+}
+.growth-check svg{width:15px;height:15px;stroke-width:2.5}
+.growth-thumb{width:100%;max-width:130px;aspect-ratio:4/3;display:grid;align-items:center;pointer-events:none}
+.growth-thumb .growth-art{width:100%;height:auto;filter:none}
+.growth-tile bdi{max-width:100%;overflow-wrap:anywhere;hyphens:auto}
+.growth-tile[data-user] bdi{
+  display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden
+}
+.growth-studio .growth-empty{padding:24px 12px;text-align:center}
+
+
+/* Match Settings' grouped rows, with one colour field per editable part. */
+.growth-options fieldset{min-width:0;margin:0 0 20px;padding:0;border:0}
+.growth-options legend:not(.sr-only){font:600 1.125rem/1.4 var(--font-heading);color:var(--ink);padding:0;margin-bottom:10px}
+.growth-presets{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:0 0 12px}
+.growth-presets button{display:flex;align-items:center;direction:ltr;padding:8px 10px;background:var(--card)}
+.growth-presets button[aria-pressed=true]{box-shadow:inset 0 0 0 2px var(--accent)}
+@media(hover:hover) and (pointer:fine){
+  :root:not([data-touch-input]) .growth-presets button:hover{background:var(--button-hover)}
+}
+.growth-presets span{flex:1;height:22px}
+.growth-presets span:first-child{border-radius:5px 0 0 5px}
+.growth-presets span:last-child{border-radius:0 5px 5px 0}
+.growth-presets span:only-child{border-radius:5px}
+.growth-colors{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(15rem,100%),1fr));gap:8px 12px}
+.growth-color{
+  display:grid;grid-template-columns:minmax(0,1fr) 5.6rem;align-items:stretch;
+  border-radius:var(--corner-radius);background:var(--card)
+}
+.growth-color .growth-swatch{
+  display:flex;gap:6px;align-items:center;justify-content:space-between;padding:7px 8px;
+  padding-inline-start:12px;color:var(--ink);font-weight:400;text-align:start
+}
+.growth-swatch bdi{min-width:0}
+.growth-paint{display:block;flex:none;width:34px;height:22px;border-radius:6px;border:1px solid color-mix(in srgb,var(--ink) 12%,transparent)}
+.growth-color>input[type=text]{font:.875rem ui-monospace,monospace;padding-inline:4px 9px;color:var(--muted)}
+/* The name, colour and HEX editor share a surface. Keep the two keyboard
+   stops distinct with the text caret and a single focus ring on the row. */
+.growth-studio .growth-color>:is(button.growth-swatch,input[type=text]):not(:disabled){
+  background:transparent;outline:none;box-shadow:none;transform:none;text-decoration:none
+}
+.growth-color:has(>.growth-swatch[aria-expanded=true],>input:focus){
+  background:var(--button-hover)
+}
+@media(hover:hover) and (pointer:fine){
+  :where(:root:not([data-touch-input])) .growth-color:hover{background:var(--button-hover)}
+}
+@media(prefers-reduced-motion:no-preference){
+  .growth-color{transition:background-color 160ms ease}
+}
+.growth-color:has(>.growth-swatch:is([data-touch-active],:active)){background:var(--press-fill)}
+:root:not([data-pointer-input]) .growth-color:has(>:is(.growth-swatch,input):focus-visible){
+  background:var(--button-hover);box-shadow:inset 0 0 0 var(--focus-ring-width,2px) var(--focus)
+}
+.growth-color>input[type=text]:focus{color:var(--ink)}
+.growth-color:has(>input[aria-invalid=true]){--focus:var(--error);box-shadow:inset 0 0 0 2px var(--error)}
+.growth-color>input[type=text][aria-invalid=true]{color:var(--error)}
+.growth-color .setting-menu.growth-picker{
+  width:clamp(296px,18.5rem,360px);min-width:0;color:var(--ink);padding:14px 14px 6px;
+  overflow:auto;overscroll-behavior:contain;scrollbar-width:thin
+}
+.growth-picker>*{flex:none}
+.growth-color .growth-picker[data-compact]{
+  display:grid;width:540px;grid-template-columns:minmax(0,1fr) minmax(0,1.14fr);
+  grid-template-rows:repeat(3,44px);gap:4px 12px;padding:12px
+}
+.growth-picker[data-compact] .growth-plane{grid-row:1/-1;height:auto}
+.growth-picker[data-compact] .growth-pick-actions{margin:0}
+.growth-plane{
+  height:clamp(88px,17dvh,150px);min-height:44px;flex-shrink:1;position:relative;cursor:crosshair;touch-action:none;
+  margin:2px;border-radius:calc(var(--corner-radius) * .65);
+  background-image:linear-gradient(transparent,#000),linear-gradient(90deg,#fff,transparent);
+  box-shadow:inset 0 0 0 1px rgb(0 0 0/.06)
+}
+.growth-plane>span{
+  position:absolute;translate:-50% -50%;width:18px;height:18px;border:3px solid white;
+  border-radius:50%;box-shadow:0 1px 4px #0006,inset 0 0 0 1px #0002;pointer-events:none
+}
+:root:not([data-pointer-input]) .growth-plane:has(:focus-visible){outline:2px solid var(--focus);outline-offset:4px}
+.growth-hue .growth-range{
+  width:100%;--timeline:linear-gradient(90deg,#f00,#ff0,#0f0,#0ff,#00f,#f0f,#f00);
+  --grip-shadow:0 0 0 1px #0002,0 1px 4px #0004
+}
+@media(forced-colors:none){
+  .growth-hue .growth-range::-webkit-slider-runnable-track{height:10px}
+  .growth-hue .growth-range::-moz-range-track{height:10px}
+  .growth-hue .growth-range::-webkit-slider-thumb{height:18px;width:18px;margin-top:-4px;background:white;border:none}
+  .growth-hue .growth-range::-moz-range-thumb{height:18px;width:18px;background:white;border:none}
+}
+.growth-rgb{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.growth-rgb label{
+  display:flex;align-items:center;gap:2px;padding-inline:11px 4px;
+  color:var(--muted);background:var(--button-surface);border-radius:calc(var(--corner-radius) * .75);
+  font-size:.8125rem;cursor:text
+}
+.growth-rgb label:focus-within{box-shadow:inset 0 0 0 2px var(--focus)}
+@media (max-width:360px){
+  .growth-rgb label{padding-inline:6px 2px}
+}
+.growth-rgb input[type=number]{
+  width:100%;padding:0 3px;font-size:1rem;font-variant-numeric:tabular-nums;
+  appearance:textfield;border:none;background:transparent;outline:none;text-align:center;box-shadow:none
+}
+.growth-rgb input::-webkit-inner-spin-button,.growth-rgb input::-webkit-outer-spin-button{appearance:none;margin:0}
+.growth-pick-actions{display:flex;align-items:center;gap:6px;margin:6px -4px 0 2px}
+.growth-pick-actions input{
+  width:6rem;flex:1;min-width:0;padding-inline:8px;background:var(--button-surface);
+  font:.9375rem ui-monospace,monospace;text-align:center
+}
+.growth-pick-actions input[aria-invalid=true]{color:var(--error);--focus:var(--error)}
+.growth-pick-actions .growth-icon:last-child{color:var(--accent)}
+.growth-pick-actions button:last-child svg{width:22px;height:22px;stroke-width:2.2}
+.growth-options .setting:not(.setting-field),.growth-toggle{
+  min-height:52px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px 12px
+}
+.growth-options :is(.growth-choices,.growth-motion){padding:0 16px;background:var(--card);border-radius:var(--corner-radius)}
+.growth-options fieldset>.setting+.setting,.growth-motion label+label{border-top:1px solid var(--line)}
+.growth-motion{container-type:inline-size}
+.growth-motion .growth-toggle{padding-inline:8px;margin-inline:-8px}
+.growth-motion+.muted{display:block;margin-top:6px}
+.growth-toggle{cursor:pointer;border-radius:var(--corner-radius)}
+@media(hover:hover) and (pointer:fine){
+  :where(:root:not([data-touch-input])) .growth-toggle:has(input:enabled):hover{background:var(--interactive-hover)}
+}
+.growth-toggle:has(input:enabled):is(:active,[data-touch-active]){background:var(--press-fill)}
+.growth-toggle:has(:disabled){cursor:default;color:var(--muted)}
+.growth-toggle span{min-width:0;flex:1}
+.growth-field{
+  display:grid;grid-template-columns:minmax(0,1fr) 44% 5ch;align-items:center;
+  gap:0 12px;min-height:52px;hyphens:auto
+}
+.growth-field input[type=range]{width:100%}
+.growth-field span[dir=ltr]{white-space:nowrap;text-align:end;color:var(--muted);font-size:.875rem;font-variant-numeric:tabular-nums}
+@container (width < 20rem){
+  .growth-field{grid-template-columns:minmax(0,1fr) auto;padding-top:10px}
+  .growth-field input[type=range]{grid-column:1/-1;grid-row:2}
+}
+.growth-options>.growth-text{margin-inline-start:-10px}
+.growth-manage{margin-bottom:16px;padding-bottom:16px;border-bottom:1px solid var(--line)}
+.growth-manage input{flex:1 1 150px}
+.growth-manage input[aria-invalid=true],.growth-paste textarea[aria-invalid=true]{--focus:var(--error);box-shadow:inset 0 0 0 2px var(--error)}
+.growth-manage>.setting,.growth-file>.setting{margin-inline-end:8px}
+.growth-exchange,.growth-create{display:flex;flex-direction:column;gap:16px}
+.growth-studio .growth-actions button,.growth-studio .growth-manage button{
+  display:inline-flex;gap:8px;align-items:center;justify-content:center;padding-inline:14px;min-height:44px
+}
+.growth-file svg{flex:none}
+.growth-paste{
+  display:grid;grid-template-columns:minmax(0,1fr);gap:8px;padding:8px;background:var(--card);border-radius:var(--corner-radius)
+}
+.growth-studio .growth-paste textarea{
+  background:none;padding:10px;font:.875rem/1.55 ui-monospace,monospace;min-height:138px;max-height:clamp(172px,35dvh,320px);
+  overflow:auto;overflow-wrap:anywhere;white-space:pre-wrap;scrollbar-width:thin
+}
+.growth-paste textarea:placeholder-shown{direction:inherit}
+.growth-paste .growth-actions{justify-content:space-between}
+.growth-paste .growth-text{margin-inline-end:auto}
+.growth-exchange .growth-alert{font-size:.9375rem;unicode-bidi:plaintext}
+.growth-studio .growth-actions .growth-text{padding-inline:10px}
+.growth-create{gap:12px}
+.growth-create .growth-delegate{align-self:flex-start;max-width:100%;padding:6px 12px;min-height:44px}
+.growth-studio:has(.growth-models) .growth-bottom{display:none}
+.growth-create>.view-switch{align-self:flex-start}
+@media(max-width:560px){.growth-create>.view-switch{align-self:stretch}}
+.growth-create .writing-chat-compose{
+  --compose-gap:4px;margin:0;min-width:0;background:var(--card);padding:6px 8px;
+  scroll-margin-block:var(--tool-inset) var(--action-inset)
+}
+.growth-create .writing-chat-compose>textarea{field-sizing:fixed;overflow-wrap:anywhere}
+.growth-create .writing-compose-actions{align-items:flex-end}
+.growth-create .writing-add-model{display:flex;align-items:center;gap:6px}
+.growth-create .writing-add-model svg{flex:none}
+.growth-create .growth-agent-bar{flex-wrap:nowrap;align-items:flex-end}
+.growth-agent-bar .setting-field{flex:1;min-width:0}
+.growth-agent-bar .setting-trigger{margin:0}
+.growth-studio .growth-stage .setting-menu [role=option]{padding-block:8px;line-height:1.4}
+.growth-create .writing-icon-button{display:grid;place-items:center;flex:none;width:44px;min-height:44px;height:44px;padding:0}
+.growth-create .writing-icon-button svg{width:18px;height:18px}
+.growth-response,.growth-alert{scroll-margin-block:var(--tool-inset) var(--action-inset)}
+.growth-response .muted{margin-inline-end:auto}
+.growth-response .growth-alert{flex:1 1 200px}
+.growth-create .growth-models {height:auto;gap:8px}
+.growth-models>.growth-text {align-self:flex-start;display:flex;align-items:center;gap:6px}
+.growth-models:dir(rtl)>.growth-text svg{transform:scaleX(-1)}
+.growth-models .writing-chat-settings {padding:0;overflow:visible;scrollbar-gutter:auto}
+.growth-models :is(.writing-model-settings,.writing-model-manual,.writing-model-sync-body,label:not(.writing-model-option)){min-width:0;grid-template-columns:minmax(0,1fr)}
+.growth-models .writing-model-settings :is(h2,h3){font-size:.98rem;font-weight:600;margin:0}
+.growth-chat:empty{display:none}
+.growth-chat{
+  max-height:clamp(132px,27dvh,260px);overflow-y:auto;scrollbar-width:thin;
+  padding-inline-end:4px;scroll-margin-block:var(--tool-inset) var(--action-inset)
+}
+.growth-chat .writing-chat-message{margin-bottom:8px}
+.growth-chat .writing-chat-message:last-child{margin:0}
+/* Preserve the selected fill while hovering, and distinguish key focus from contact. */
+.growth-studio :is(.growth-icon,.growth-text,.growth-tabs button,.growth-segment button,.growth-tile,.growth-presets button){
+  transform:none;text-decoration:none;
+  --button-feedback:var(--button-hover)
+}
+.growth-studio .setting-trigger:focus-visible>span:first-child{text-decoration:none}
+.growth-studio :is(.button,.primary):is([data-touch-active],:active){
+  --button-feedback:var(--press-fill)
+}
+.growth-studio .primary:is([data-touch-active],:active){
+  --button-feedback:color-mix(in srgb,var(--primary-hover) 90%,var(--on-accent))
+}
+:root:not([data-pointer-input]) .growth-studio :is(.growth-icon,.growth-text,.growth-tabs button,.growth-segment button,.growth-tile,.growth-presets button,.setting-trigger,[role=option],.view-switch button):focus-visible{
+  outline:2px solid var(--focus);outline-offset:-2px;text-decoration:none
+}
+@media(hover:hover) and (pointer:fine){
+  :where(:root:not([data-touch-input])) .growth-studio :is(.growth-icon,.growth-text,.growth-tabs button,.growth-segment button,.growth-tile):where(:hover:not(:disabled,[aria-pressed=true])){
+    background:var(--hover-fill,var(--interactive-hover));color:var(--ink);transform:none
+  }
+  :where(:root:not([data-touch-input])) .growth-studio :is(.growth-tabs button,.growth-segment button,.growth-tile,.growth-presets button):where(:hover)[aria-pressed=true]{
+    background:var(--button-hover);color:var(--accent)
+  }
+}
+.growth-studio :is(.growth-icon,.growth-text,.growth-tabs button,.growth-segment button,.growth-tile,.growth-presets button):is([data-touch-active],:active):not(:disabled){
+  background:var(--press-fill);color:var(--accent);transform:none
+}
+
+/* These two selectors switch in place, with no sliding or fading state. */
+:is(.growth-tabs,.growth-segment)>button{
+  transition:none;
+  --hover-fill:color-mix(in srgb,var(--interactive-hover) 54%,transparent);
+  --press-fill:color-mix(in srgb,var(--accent) 6%,var(--button-surface))
+}
+@media(prefers-reduced-motion:no-preference){
+  .growth-chat .writing-chat-message,.growth-slider .playback-icon path{
+    transition:opacity 160ms ease-out
+  }
+  .growth-preview-picture .growth-art{
+    transform-origin:50% 85%;transition:scale 200ms cubic-bezier(.23,1,.32,1)
+  }
+  .growth-check{transition:scale 160ms cubic-bezier(.23,1,.32,1),opacity 140ms ease-out}
+  @starting-style{
+    :root[data-pointer-input] .growth-studio:not([inert]){
+      & .growth-preview-picture .growth-art{scale:.96}
+      & .growth-tile:is(:focus,[data-touch-active]) .growth-check{scale:.75;opacity:.45}
+      & .growth-slider .playback-icon path{opacity:.25}
+    }
+    .growth-chat .writing-chat-message{opacity:.5}
+  }
+}
+
+/* Insets match the actual sticky elements, including translated, wrapped text. */
+.growth-studio[data-sticky-preview] .growth-preview,
+.growth-studio[data-sticky-tabs] .growth-tabs{
+  position:sticky;top:calc(var(--site-header-height,72px) + 8px);z-index:3;
+  box-shadow:0 0 0 8px var(--bg)
+}
+.growth-studio[data-sticky-tabs] .growth-tabs{background:var(--bg);z-index:2}
+.growth-tools :is(input,textarea,button,a){scroll-margin-block:var(--tool-inset,8px) var(--action-inset,8px)}
+.growth-studio .setting-menu :is(button,input){scroll-margin:0}
+@media(min-width:928px){
+  .settings-page.growth-studio{
+    max-width:1120px;
+    --studio-gap:clamp(24px,3vw,40px);
+    --picture-height:clamp(170px,min(23vw,100dvh - 394px),264px)
+  }
+  .growth-workspace{
+    display:grid;grid-template-columns:minmax(0,34fr) minmax(0,66fr);
+    gap:var(--studio-gap);align-items:start
+  }
+  .growth-preview{grid-template-columns:minmax(0,1fr);gap:16px;padding:20px}
+  .growth-tools{align-self:stretch}
+  .growth-section{flex:1}
+  .growth-preview-picture .growth-art{height:var(--picture-height)}
+}
+@media(max-width:767px){
+  .growth-studio{
+    --nav-clearance:var(--mobile-nav-height,64px);
+    --preview-height:clamp(146px,38vw,185px)
+  }
+  /* Continue the opaque action bar under the navigation on narrow screens. */
+  :where(#root:has(.growth-studio))>.mobile-nav{background:var(--bg)}
+  .growth-bottom{padding:8px 0}
+  .growth-commands{width:100%;display:grid;grid-template-columns:fit-content(38%) minmax(0,1fr)}
+  .growth-commands:has(>:nth-child(3)){grid-template-columns:fit-content(26%) minmax(0,1fr) minmax(0,1.15fr)}
+  .growth-bottom :is(button,a.button){min-height:44px;min-width:0;padding:8px 10px}
+  .growth-bottom :is(.growth-alert,.growth-confirm){flex-basis:100%}
+  .growth-workspace{gap:8px}
+  .growth-preview{grid-template-columns:minmax(0,42fr) minmax(0,58fr);gap:8px;padding:10px 12px}
+  .growth-preview-picture .growth-art{height:calc(var(--preview-height) - 20px)}
+  .growth-title{font-size:1.125rem}
+  .growth-stage{min-height:max(44px,2.1875rem)}
+  .growth-studio .growth-preview .setting .setting-trigger{font-size:.875rem;line-height:1.25;gap:4px;padding:0 2px;text-align:center}
+  .growth-slider{margin:0;gap:2px}
+  .growth-tabs{gap:2px}
+  .growth-tabs button{padding-inline:4px;hyphens:auto;font-size:.9375rem}
+  .growth-section{padding-top:14px}
+  .growth-studio input:not([type=range],[type=checkbox]),.growth-studio textarea,.growth-studio .growth-paste textarea{font-size:1rem}
+  /* Leave room for the export row while empty. Pasted JSON still grows
+     to the same editing height before scrolling inside the field. */
+  .growth-exchange{gap:12px}
+  .growth-studio .growth-paste textarea{min-height:calc(2lh + 16px);padding-block:8px}
+  .growth-filters{gap:6px 10px;margin-bottom:6px}
+  .growth-segment button{font-size:.875rem;padding-inline:12px}
+  .growth-grid{grid-template-columns:repeat(auto-fill,minmax(min(100%,5.65rem),1fr));gap:6px}
+  .growth-grid .growth-tile{gap:5px;padding:8px 4px 10px;font-size:.875rem}
+  .growth-check{width:17px;height:17px;inset-block-start:5px;inset-inline-end:5px}
+  .growth-options legend:not(.sr-only){font-size:1.0625rem}
+  .growth-choices .setting-trigger{hyphens:auto}
+  .growth-color{grid-template-columns:minmax(0,1fr) 6rem}
+  .growth-presets{gap:6px}
+  .growth-presets button{padding-inline:6px}
+  .growth-studio :is(.growth-actions,.growth-manage) button{font-size:.875rem;padding-inline:12px}
+  .growth-export{align-items:stretch}
+  .growth-studio .growth-export button{
+    flex:1 1 min-content;padding-inline:8px;overflow-wrap:break-word;word-break:keep-all;text-wrap:balance
+  }
+  .growth-studio .growth-models .writing-chat-settings input:not([type=file],[type=checkbox]){font-size:1rem}
+}
+@media(max-width:560px){
+  .growth-tabs button{font-size:.875rem}
+  .growth-commands:has(>:nth-child(3)):not(:lang(zh),:lang(ja),:lang(ko)){grid-template-columns:fit-content(40%) minmax(0,1fr)}
+  .growth-commands:has(>:nth-child(3)):not(:lang(zh),:lang(ja),:lang(ko)) .primary{grid-column:1/-1}
+}
+/* Give the timeline the full card width. Reserve two lines for long
+   names so the thumb stays under the finger as translated labels wrap. */
+@media(max-width:480px){
+  .growth-preview:has(.growth-stage){gap:0 8px;padding-block:8px 4px}
+  .growth-preview-body:has(.growth-stage){display:contents}
+  .growth-preview:has(.growth-stage) .growth-art{height:clamp(84px,24vw,112px)}
+  .growth-preview:has(.growth-stage) .growth-title{
+    display:grid;min-height:2lh;align-content:center;
+    font-size:1.0625rem;line-height:1.25;text-align:center
+  }
+  .growth-stage,.growth-slider{grid-column:1/-1}
+  .growth-slider{gap:6px}
+}
+/* The card can have less than 14rem even on desktop with large text. */
+@container growth-preview (width < 14rem){
+  .growth-stage{min-height:max(44px,2.375rem)}
+  .growth-studio .growth-stage .setting .setting-trigger{padding-block:0;line-height:1.25;text-align:center}
+  @media(max-width:480px){
+    .growth-preview:has(.growth-stage) .growth-title{
+      min-height:3lh;font-size:1rem;line-height:1.2
+    }
+    .growth-title bdi{-webkit-line-clamp:3}
+  }
+  @media(min-width:928px){
+    .growth-title{display:grid;align-content:center;min-height:2lh;line-height:1.25}
+  }
+}
+@media(max-width:450px){
+  .growth-studio .settings-subheading h1:not(:lang(zh)){font-size:1.375rem}
+}
+@container growth-tools (width < 28rem){
+  .growth-filters .growth-segment{order:0}
+  .growth-search{flex-basis:100%}
+}
+@container growth-tools (width < 26rem){
+  .growth-tabs:not(:lang(zh),:lang(ja),:lang(ko)){
+    grid-template-columns:repeat(2,minmax(0,1fr));gap:4px
+  }
+}
+@container growth-tools (width <= 18rem){
+  /* Keep ZIP and JSON together when a copy action also needs space. */
+  .growth-export>button:first-child:nth-last-child(3){flex-basis:100%}
+}
+@media(max-width:360px){
+  .growth-tabs:lang(zh){grid-template-columns:1fr 1fr 1.25fr 1fr}
+  .growth-segment button{padding-inline:9px}
+  .growth-grid:not(:lang(zh),:lang(ja),:lang(ko)){grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-height:599px) and (max-width:927px){
+  .growth-studio{--preview-height:150px}
+  .growth-preview{padding-block:8px}
+}
+@media(forced-colors:active){
+  .growth-studio button[aria-pressed=true]{outline:2px solid Highlight;outline-offset:-2px}
+}
+
+
+/* Keep the existing Settings menu placement and selection behaviour. */
+.growth-choices .setting-menu[data-visual]{
+  width:456px;--sample-columns:3;padding:8px
+}
+.growth-choices .setting-menu[data-visual] .setting-menu-scroll{
+  display:grid;grid-template-columns:repeat(var(--sample-columns),minmax(0,1fr));
+  grid-auto-rows:max-content;align-content:start;
+  gap:4px;overscroll-behavior:contain;scrollbar-width:thin
+}
+.growth-choices .setting-menu[data-visual] [role=option]{
+  display:flex;position:relative;align-items:center;flex-direction:column;justify-content:center;
+  padding:8px 6px 10px;min-width:0;min-height:max-content;gap:4px;text-align:center;line-height:1.35;font-size:.875rem
+}
+.growth-choices .setting-menu[data-visual] [role=option] bdi{max-width:100%;overflow-wrap:anywhere;hyphens:auto}
+.growth-sample{display:grid;place-items:center;width:100%;height:52px;pointer-events:none}
+.growth-sample svg{width:100%;max-width:112px;height:52px}
+.growth-sample .growth-art{height:78px;width:104px;max-width:100%}
+.growth-sample:has(.growth-art){height:78px}
+.growth-choices [role=option][aria-selected=true]{background:var(--selection)}
+.growth-studio :is(.setting-trigger,[role=option],.view-switch button):enabled:is(:active,[data-touch-active]){color:var(--accent);background:var(--press-fill)}
+.growth-choices .setting-menu[data-visual] .setting-check{position:absolute;inset-block-start:6px;inset-inline-end:6px;color:var(--accent)}
+@media(max-width:440px){
+  .growth-choices .setting-menu[data-visual]{--sample-columns:2}
+  .growth-sample,.growth-sample svg{height:48px}
+}

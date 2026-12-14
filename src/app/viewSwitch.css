@@ -1,0 +1,25 @@
+/* Two exclusive views. The indicator follows the selected button, including
+   when the label wraps or the page direction changes. */
+.view-switch{
+  display:inline-grid;grid-template-columns:repeat(2,minmax(44px,1fr));
+  max-width:100%;padding:4px;border-radius:var(--corner-radius);background:var(--raised)
+}
+.view-switch::before{
+  content:"";grid-area:1/1;pointer-events:none;border-radius:inherit;
+  background:var(--button-surface);box-shadow:0 1px 3px #0002
+}
+.view-switch:has(>button:last-child[aria-pressed=true])::before{translate:100%}
+.view-switch:dir(rtl):has(>button:last-child[aria-pressed=true])::before{translate:-100%}
+.view-switch>button{
+  grid-area:1/1;position:relative;min-width:44px;min-height:44px;
+  padding:8px clamp(8px,3vw,24px);overflow-wrap:anywhere;
+  background:transparent;color:var(--muted);font-weight:500;transform:none
+}
+.view-switch>button:last-child{grid-column:2}
+.view-switch>button:enabled:is(:hover,:active,[data-touch-active],[aria-pressed=true]){
+  transform:none;background:transparent;color:var(--ink)
+}
+@media(prefers-reduced-motion:no-preference){
+  :root[data-pointer-input] .view-switch::before{transition:translate 200ms cubic-bezier(.23,1,.32,1)}
+}
+@media(forced-colors:active){.view-switch>button[aria-pressed=true]{outline:2px solid Highlight;outline-offset:-3px}}

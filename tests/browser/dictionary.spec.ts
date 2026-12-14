@@ -244,7 +244,7 @@ test('focusing dictionary search keeps the mobile navigation fixed and compact',
 test('empty progress page does not scroll at a regular mobile viewport', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 812 });
   await page.goto('/progress');
-  await expect(page.getByRole('heading', { name: '记录' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: '历史记录', exact: true })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBeLessThanOrEqual(812);
 });
 

@@ -14,12 +14,6 @@ Read the input manifests and source holds. Reuse acquisitions that match the req
 | LibriSpeech train-clean-360 | `listening-diverse-scope.json` → `listening-diverse-colab.py --stage self-test` → `--stage run`. Use `--partition train-clean-360` for applicable scale stages |
 | LibriSpeech train-clean-100 | `listening-scale-colab.py --stage acquire` → `--stage text` → `--stage asr` → `listening-scale-candidates-colab.py` → `listening-scale-export.py --stage export --source-parts` |
 
-| LibriSpeech partition | Official archive MD5 | Scale acquisition limits |
-|---|---|---|
-| test-clean | `32fa31d27d2e1cad72775fee3f4849a9` | Dedicated test-clean pipeline |
-| train-clean-100 | `2a93770f6d5c6c964bc36631d331a522` | 10 GB, 40,000 members |
-| train-clean-360 | `c0e676e450a7ff2f54aeade5171606fa` | 60 GB, 150,000 members |
-
 Retain complete original FLAC, transcript, metadata, edition and rights evidence. Fully decode originals and keep the scripts' fixed official-host, extraction, identity and source-prerequisite guards.
 
 Independent ASR is diagnostic. Record the model revision and file hashes, dependencies, settings and device. Preserve `word_timestamps=True`, disabled VAD and beam size 1 in the existing scale model unless a reviewed change has new comparison evidence. Reuse cached diagnostics only when model, options and source hashes match. Choose hardware using measured throughput.
@@ -32,15 +26,7 @@ Check eligible teaching and scoring, distinct original roots for the same operat
 
 ## FLEURS English public-input scope
 
-The [allowlist](fleurs-listening-allowlist.json) pins the `google/fleurs` English configuration, six download URLs at revision `d7c758a6dceecd54a98cac43404d3d576e721f07`, byte sizes and SHA-256 hashes. Verify each file before processing. The dataset carries CC BY 4.0, and each underlying article requires separate rights evidence. [Pinned source card](https://huggingface.co/datasets/google/fleurs/blob/d7c758a6dceecd54a98cac43404d3d576e721f07/README.md)
-
-| Split | Audio path | Metadata path | Metadata candidate rows |
-|---|---|---|---:|
-| train | `data/en_us/audio/train.tar.gz` | `data/en_us/train.tsv` | 2,602 |
-| dev | `data/en_us/audio/dev.tar.gz` | `data/en_us/dev.tsv` | 394 |
-| test | `data/en_us/audio/test.tar.gz` | `data/en_us/test.tsv` | 647 |
-
-The acquisition yields 3,643 candidate rows across the three partitions. Each row retains `rootId=null`, `originalArticleUrl=null`, `status=held` and its hold reason until source-bound admission. Count distinct underlying works only after identifying their roots.
+The [public allowlist](fleurs-listening-allowlist.json) governs acquisition. Each underlying article needs independent rights and source evidence. Count distinct works only after identifying their roots. Keep all pending rows on hold. [Source card](https://huggingface.co/datasets/google/fleurs/blob/d7c758a6dceecd54a98cac43404d3d576e721f07/README.md)
 
 Upload only the fixed public allowlist and processing scripts to the task-owned runtime; execute through the configured Colab CLI, without Drive or private learner inputs:
 
@@ -49,7 +35,7 @@ python3 listening-fleurs-colab.py --stage self-test
 python3 listening-fleurs-colab.py --stage acquire --workers 4
 ```
 
-The driver writes a `fleurs-en-us` directory under the configured run location. Require all three partitions and exact byte and hash conservation. Preserve source archives, metadata, full-decode results, file and record hashes, exclusions, code hashes and job logs. The separately authorized `listening-fleurs-asr-colab.py --stage run --workers 4` uses fixed-revision diagnostics after verifying the original files and metadata. Its `--stage self-test` checks local boundaries. Keep model, options, dependencies, source bindings, warmed CPU/GPU samples, failures and timings with the execution record.
+Require all three partitions and exact byte and hash conservation. Preserve source archives, metadata, full-decode results, file and record hashes, exclusions, code hashes and job logs. The separately authorized `listening-fleurs-asr-colab.py --stage run --workers 4` uses fixed-revision diagnostics after verifying the original files and metadata. Its `--stage self-test` checks local boundaries. Keep model, options, dependencies, source bindings, warmed CPU/GPU samples, failures and timings with the execution record.
 
 For GPU diagnostics, verify the CUDA and cuDNN libraries visible to the runtime and record a warm-up using the exact model. [Published GPU requirements](https://github.com/SYSTRAN/faster-whisper#gpu)
 
@@ -87,22 +73,16 @@ python3 scripts/listening-scale-export.py --stage self-test
 python3 scripts/listening-scale-export.py --stage check --parts <downloaded-directory> --destination <new-private-directory> --original-archive <complete-original-tar> --manifest-sha256 <independently-recorded-cloud-manifest-sha>
 ```
 
-For train-clean-360, pass `--partition train-clean-360` to candidates, export and local check. The 60 GB bound applies to the original tar. Data ZIP and member limits stay in effect. Freeze the actual acquisition, text, ASR and candidate code plus every helper before export, including any resumed phase. Use a new destination and verify each part, the reconstructed ZIP, every member and the official original digest. A byte-identical official archive retrieved locally supplies original-source evidence. Record the outcome of every original and keep held clips out of final preparation and topic groups.
+For train-clean-360, pass `--partition train-clean-360` to candidates, export and local check. Freeze the actual acquisition, text, ASR and candidate code plus every helper before export, including any resumed phase. Use a new destination and verify each part, the reconstructed ZIP, every member and the official original digest. A byte-identical official archive retrieved locally supplies original-source evidence. Record the outcome of every original and keep held clips out of final preparation and topic groups.
 
 After retrieving and verifying the required outputs, release only the task-owned idle runtime. Record the actual job and release state. Publish admitted sources only through the approved packaging and release procedure.
 
 ## Download recovery and FLORES provenance continuation
 
-FLEURS fetch verifies a complete `.partial` before issuing HTTP, then renames verified bytes atomically. Preserve wrong-hash partials and existing originals. Verify the driver and decoder hashes against their run manifest.
+Preserve wrong-hash partials and existing originals. Verify the driver and decoder hashes against their run manifest.
 
 `listening-fleurs-provenance-colab.py --stage inspect` retrieves the official FLORES original archive and fixed-commit rights documentation, checks all tar members and preserves the archive. Inspect the metadata header before `--stage map`, which joins literal `rawTranscription` and retains unmatched and ambiguous rows.
 
-## Original-book integrity
+## Original-book and transfer checks
 
-`python3 scripts/listening-original-text-colab.py --self-test` checks book START/END markers, UTF-8, the 6 MB limit, the declared length when supplied, and retention of failed raw inputs. Reports validate exact inputs, ledgers, matches, helpers, source hashes and counts before commit. Resume verifies those bindings. A report lacking those bindings fails before fetch. Failed sources stay pending.
-
-## Exact original archive transfer
-
-Scale acquisition passes the fixed official MD5 to the fetch helper. Declared body, range and EOF must agree before rename. Incomplete transfers stay partial, ignored Range cannot truncate them, and symlinks are rejected. Complete partial recovery requires a trusted checksum. The metadata fetch leaves a 200 response with unknown Content-Length explicitly unverified.
-
-Local scale checks require the independently observed manifest SHA before metadata read or extraction. They verify candidate, exclusion, topic and report conservation, ASR identity and used FLAC/transcript members in the exact original tar. `--data-only` leaves original-member verification pending.
+Run `python3 scripts/listening-original-text-colab.py --self-test` before resuming interrupted book preparation. Keep failed sources pending. Supply a verified checksum for partial recovery and an independently recorded manifest SHA for local scale checks. `--data-only` leaves original-member verification pending.

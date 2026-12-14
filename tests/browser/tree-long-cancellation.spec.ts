@@ -66,7 +66,8 @@ for (const installed of [false, true]) test(`long chart work can be edited, canc
   await page.goto(origin + '/library/trees');
   const field = page.locator('#tree-source');
   const board = page.getByRole('tree');
-  const cancel = page.getByRole('button', { name: '取消', exact: true });
+  const editorPositions = () => page.evaluate(() =>
+    ['#tree-source', '#tree-label', '.tree-save-actions'].map(selector => document.querySelector(selector)!.getBoundingClientRect().top));
   const jobs = () => page.evaluate(() => Reflect.get(window, 'treeWork') as Work[]);
   const start = async (source: string) => {
     const index = (await jobs()).length;
@@ -93,18 +94,17 @@ for (const installed of [false, true]) test(`long chart work can be edited, canc
   await stopped(edit);
   await expect(board.getByRole('treeitem', { name: 'ManualRoot', exact: true })).toBeVisible();
 
+  await field.focus();
+  const before = await editorPositions();
   const escape = await start(coordination);
+  await expect(page.getByRole('button', { name: '取消', exact: true })).toHaveCount(0);
+  expect(await editorPositions()).toEqual(before);
   await field.press('Escape');
   await stopped(escape);
+  expect(await editorPositions()).toEqual(before);
+  await expect(field).toBeFocused();
   await expect(field).toHaveValue(coordination);
   await expect(board.getByRole('treeitem', { name: 'ManualRoot', exact: true })).toBeVisible();
-
-  const button = await start(coordination);
-  await expect(cancel).toBeVisible();
-  expect((await cancel.boundingBox())?.height).toBeGreaterThanOrEqual(44);
-  await cancel.click();
-  await stopped(button);
-  await expect(field).toBeFocused();
 
   const stale = await start(coordination);
   await field.fill(replacement);

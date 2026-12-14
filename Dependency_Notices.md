@@ -1,6 +1,6 @@
 # Development dependency notices
 
-Build/test tools are not shipped in the frontend except selected Workbox components, which also appear in the runtime notices. Entries without bundled license text are explicitly marked for upstream review before redistribution of those tools. See Issues.md.
+Build/test tools are not shipped in the frontend except selected Workbox components, which also appear in the runtime notices. Entries without bundled license text are explicitly marked for upstream review before redistribution of those tools.
 
 ## @babel/code-frame 7.29.7
 

@@ -36,7 +36,6 @@ test('fullscreen expands the board and Escape restores it', async ({ page }) => 
   await expect(page.locator('.tree-scroll')).toHaveJSProperty('clientHeight', normal.viewport[1]);
   await expect.poll(async () => (await read()).canvasWidth).toBeGreaterThan(normal.canvasWidth);
   const full = await read();
-  console.log('normal', JSON.stringify(normal), 'full', JSON.stringify(full));
   expect(full.rect[0]).toBe(0);
   expect(full.rect[1]).toBe(0);
   expect(full.rect[2]).toBe(full.viewport[0]);
@@ -86,7 +85,6 @@ test('fullscreen works on a phone with a localised label', async ({ browser }, t
         overflow: document.documentElement.scrollWidth <= innerWidth + 1,
       };
     });
-    console.log('mobile full', JSON.stringify(info));
     expect(info.edges).toEqual(info.viewport);
     expect(info.overflow).toBe(true);
     await page.screenshot({ path: testInfo.outputPath('fullscreen-mobile.png') });

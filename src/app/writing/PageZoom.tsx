@@ -11,8 +11,8 @@ export const ZoomHost = createContext<{
   host: HTMLElement | null; labels: ZoomLabels; profileId: string; documentId: string;
 } | null>(null);
 const presets = [.25, .5, .75, 1, 1.25, 1.5, 2];
-const sheet = '.writing-page-sheet, .docx-page';
-const surfaceSelector = '.writing-page-scroll, .writing-word-surface';
+const sheet = '.docx-page';
+const surfaceSelector = '.writing-word-surface';
 type Position = { id: string; word: boolean; left: number; top: number; scale: number; fit: boolean };
 type Anchor = { index: number; x: number; y: number; dx: number; dy: number };
 
@@ -33,10 +33,10 @@ function alignPage(area: HTMLElement, point: Anchor, zoom: number) {
   if (rect) area.scrollBy({ left: rect.left + point.dx * zoom - point.x, top: rect.top + point.dy * zoom - point.y, behavior: 'instant' });
 }
 
-function readPosition(key: string, id: string, word: boolean): Position | undefined {
+function readPosition(key: string, id: string): Position | undefined {
   try {
     const saved = JSON.parse(localStorage.getItem(key) ?? 'null') as Position | null;
-    if (saved?.id === id && saved.word === word && typeof saved.fit === 'boolean'
+    if (saved?.id === id && saved.word === true && typeof saved.fit === 'boolean'
       && saved.scale > 0 && [saved.top, saved.left, saved.scale].every(Number.isFinite)) return saved;
   } catch { /* A missing or unavailable position starts at the top. */ }
 }
@@ -85,8 +85,7 @@ export function PageZoom({ zoom, setZoom, auto, isFit, levels = presets }: {
     const area = host?.closest('.writing-main')?.querySelector<HTMLElement>(surfaceSelector);
     if (!area || !profileId || !documentId) return;
     const key = writingPositionKey(profileId);
-    const word = area.classList.contains('writing-word-surface');
-    const saved = readPosition(key, documentId, word);
+    const saved = readPosition(key, documentId);
     let restoring = Boolean(saved);
     let restoreFrame = 0;
     if (saved) {
@@ -105,7 +104,7 @@ export function PageZoom({ zoom, setZoom, auto, isFit, levels = presets }: {
 
     const capture = (): Position => {
       const { zoom, isFit } = view();
-      return { id: documentId, word, top: area.scrollTop, left: area.scrollLeft, scale: zoom, fit: isFit };
+      return { id: documentId, word: true, top: area.scrollTop, left: area.scrollLeft, scale: zoom, fit: isFit };
     };
     const persist = (position: Position) => {
       try { localStorage.setItem(key, JSON.stringify(position)); } catch { /* Viewing still works without storage. */ }

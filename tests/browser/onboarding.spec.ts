@@ -206,13 +206,14 @@ test('mobile browser-bar resizing stays in CSS while desktop height and orientat
   await expect(page.locator('.welcome-start')).toBeInViewport({ ratio: 1 });
 });
 
-for (const locale of ['zh-Hans', 'en', 'ar'] as const) test(`desktop Today heading fits fully in the introduction at ${locale}`, async ({ browser }) => {
+for (const locale of ['zh-Hans', 'en', 'ar'] as const) test(`desktop introduction places the quote below the fern without a visible Today title at ${locale}`, async ({ browser }) => {
   const context = await browser.newContext({ baseURL: test.info().project.use.baseURL, locale, reducedMotion: 'reduce', colorScheme: 'dark' });
   const page = await context.newPage();
   for (const [width, height] of [[1280, 720], [1440, 740], [1440, 900], [1920, 1080]]) {
     await page.setViewportSize({ width, height }); await page.goto('/introduction');
     await expect(page.locator('.welcome-card[data-current=true] .today-hero h1')).toHaveText(languagePacks[locale].app.today);
-    expect(await page.locator('.today-hero h1').evaluate(el => { const box = el.getBoundingClientRect(), frame = el.closest('.welcome-content')!.getBoundingClientRect(); return box.top >= frame.top && box.bottom <= frame.bottom; })).toBe(true);
+    await expect(page.locator('.today-hero h1')).toHaveCSS('clip', 'rect(0px, 0px, 0px, 0px)');
+    await expect(page.locator('.today-hero blockquote')).toBeVisible();
     await expect(page.locator('.welcome-start')).toBeInViewport({ ratio: 1 });
     if (width === 1280) await page.screenshot({ path: test.info().outputPath(`desktop-heading-${locale}.png`) });
   }
@@ -995,6 +996,51 @@ test('narrow-view trackpad gestures belong to the cards while normal browser Bac
   await page.goBack(); await expect(page).toHaveURL(/\/today$/); await expect(page.getByRole('heading',{name:'今日',exact:true})).toBeVisible();
 });
 
+test('the introduction fern matches the default Today bud with reduced motion', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  const bud = async (selector: string) => {
+    const fern = page.locator(selector);
+    await expect(fern).toHaveAttribute('data-motion', 'reduced');
+    await expect(fern).toHaveAttribute('data-growth', '0');
+    await expect(fern.locator('[data-piece="crozier"]')).toHaveAttribute('opacity', '1');
+    return fern.evaluate(el => ({
+      work: el.getAttribute('data-art'),
+      parts: Array.from(el.querySelectorAll('[data-piece]'), group => [
+        group.getAttribute('data-piece'), group.getAttribute('transform'), group.getAttribute('opacity'),
+      ]),
+      paths: Array.from(el.querySelectorAll('path'), path => [
+        path.getAttribute('d'), getComputedStyle(path).fill, getComputedStyle(path).stroke,
+      ]),
+    }));
+  };
+  await page.goto('/today');
+  const today = await bud('.today-growth .fern');
+  await page.goto('/introduction');
+  expect(await bud('.welcome .fern')).toEqual(today);
+  await expect(page.locator('.welcome .growth-touch')).toHaveCount(0);
+});
+
+test('the introduction fern reacts to clicks and keyboard activation without changing cards or growth', async ({ page }) => {
+  await page.goto('/introduction');
+  const button = page.getByRole('button', { name: languagePacks['zh-Hans'].growth.names['boston-fern'] });
+  const fern = button.locator('.fern');
+  await expect(fern).toHaveAttribute('data-motion', 'active');
+  await button.hover();
+  await expect(button).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+  await expect(button).toHaveCSS('transform', 'none');
+  await button.click();
+  await expect(fern).toHaveAttribute('data-action', 'tap');
+  await expect(fern).toHaveAttribute('data-action', 'idle');
+  await expect(fern).toHaveAttribute('data-growth', '0.4');
+  for (const key of ['Enter', 'Space']) {
+    await button.press(key);
+    await expect(fern).toHaveAttribute('data-action', 'tap');
+    await expect(fern).toHaveAttribute('data-action', 'idle');
+    await expect(fern).toHaveAttribute('data-growth', '0.4');
+  }
+  await expect(page.locator('.welcome-dots button').first()).toHaveAttribute('aria-current', 'true');
+});
+
 test('mobile introduction waits for its first visible observation before growing the fern', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.addInitScript(() => {
@@ -1016,6 +1062,7 @@ test('mobile introduction waits for its first visible observation before growing
   await page.waitForTimeout(1800);
   await expect(fern).toHaveAttribute('data-growth', '0');
   await expect(fern).toHaveAttribute('data-motion', 'paused');
+  await expect(fern.locator('[data-piece="crozier"]')).toHaveAttribute('opacity', '1');
   await page.evaluate(() => (window as unknown as { revealIntroFern: () => void }).revealIntroFern());
   const values = await fern.evaluate(el => new Promise<number[]>(resolve => {
     const values: number[] = [], start = performance.now();
@@ -1024,6 +1071,7 @@ test('mobile introduction waits for its first visible observation before growing
   expect(values[0]).toBeLessThan(.01);
   expect(new Set(values).size).toBeGreaterThan(30);
   expect(values.at(-1)).toBeGreaterThan(.3);
+  await expect(fern.locator('[data-piece="crozier"]')).toHaveAttribute('opacity', '0');
 });
 
 for (const width of [1440, 390]) test(`the same fern reverses its growth when Today leaves and resumes on return: ${width}`, async ({ page }) => {
@@ -1050,6 +1098,24 @@ for (const width of [1440, 390]) test(`the same fern reverses its growth when To
 
 test.describe('native touch carousel', () => {
   test.use({ hasTouch: true });
+  test('tapping the fern plays its reaction while swiping from it moves the carousel', async ({ page, context }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/introduction');
+    const fern = page.locator('.welcome .growth-touch .fern');
+    await expect(fern).toHaveAttribute('data-motion', 'active');
+    await fern.tap();
+    await expect(fern).toHaveAttribute('data-action', 'tap');
+    await expect(fern).toHaveAttribute('data-action', 'idle');
+    await expect(page.locator('.welcome-dots button').first()).toHaveAttribute('aria-current', 'true');
+    const box = (await fern.boundingBox())!, x = box.x + box.width / 2, y = box.y + box.height / 2;
+    const cdp = await context.newCDPSession(page);
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
+    for (const dx of [20, 60, 100, 140]) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: x - dx, y }] });
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await cdp.detach();
+    await expect(page.locator('.welcome-dots button').nth(1)).toHaveAttribute('aria-current', 'true');
+    await expect(fern).toHaveAttribute('data-action', 'idle');
+  });
   test('backgrounding held contact releases capture and restores native scrolling', async ({ page, context, browserName }) => {
     test.skip(browserName !== 'chromium', 'Native touch injection uses CDP.');
     await page.setViewportSize({ width: 390, height: 844 }); await page.goto('/introduction');
@@ -1232,11 +1298,31 @@ test('Arabic keeps the carousel keyboard direction and preview-only controls can
 test('all fourteen language packages render the introduction without horizontal overflow', async ({ browser }) => {
   test.setTimeout(90000);
   for (const locale of Object.keys(languagePacks) as (keyof typeof languagePacks)[]) {
+    const intro = languagePacks[locale].onboarding;
+    const captions = [intro.subToday, intro.subLibrary, intro.subWriting, intro.subSettings];
     const context = await browser.newContext({ baseURL: test.info().project.use.baseURL, locale, reducedMotion: 'reduce', viewport: { width: 375, height: 812 } });
     const page = await context.newPage(); await page.goto('/'); await expect(page.locator('.welcome')).toBeVisible();
     for (let index = 0; index < 4; index++) {
       await page.locator('.welcome-dots button').nth(index).click();
-      await expect(page.locator('.welcome-card[data-current=true]')).toHaveAttribute('aria-label', languagePacks[locale].onboarding.slideN.replace('{n}', String(index + 1)));
+      await expect(page.locator('.welcome-card[data-current=true]')).toHaveAttribute('aria-label', intro.slideN.replace('{n}', String(index + 1)));
+      await expect(page.locator('.welcome-caption-slide[aria-hidden=false] p')).toHaveText(captions[index]);
+      if (index === 0) {
+        const fern = page.locator('.welcome .fern');
+        await expect(fern).toHaveAccessibleName(languagePacks[locale].growth.names['boston-fern']);
+        await page.setViewportSize({ width: 320, height: 568 });
+        await expect(fern).toBeInViewport({ ratio: 1 });
+        await page.setViewportSize({ width: 375, height: 812 });
+      }
+      if (index === 2) {
+        await expect(page.locator('.welcome-writing-empty p')).toHaveText(intro.writingPrompt);
+        const writing = page.getByRole('link', { name: intro.openWriting, exact: true });
+        await expect(writing).toHaveAttribute('href', '/writing');
+        for (const [width, height] of [[320, 568], [568, 300], [375, 812]]) {
+          await page.setViewportSize({ width, height });
+          await expect(writing).toBeInViewport({ ratio: 1 });
+          await expect(page.locator('.welcome-start')).toBeInViewport({ ratio: 1 });
+        }
+      }
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(376);
       expect(await page.locator('.welcome-card[data-current=true] .welcome-mobile-nav a').evaluateAll(links => links.every(link => { const label = link.querySelector('.nav-label')!.getBoundingClientRect(), box = link.getBoundingClientRect(); return label.left >= box.left && label.right <= box.right && box.height >= 44; }))).toBe(true);
       await expect(page.locator('.welcome-start')).toHaveText(languagePacks[locale].corpusPractice.start);
@@ -1310,9 +1396,9 @@ test('both neighbouring cards stay visible while only quote and navigation contr
     await expect(current.locator('.settings-page .settings-language')).toHaveCount(1);
     expect(await current.locator('.settings-page').evaluate(el => !!el.closest('[inert]'))).toBe(true);
     await page.locator('.welcome-dots button').first().click();
-    const before = await page.locator('.welcome .daily-quote').getAttribute('data-quote-id');
-    const nextQuote = current.locator('.daily-quote-next'); await nextQuote.scrollIntoViewIfNeeded(); await nextQuote.click();
-    await expect(current.locator('.daily-quote')).not.toHaveAttribute('data-quote-id', before!);
+    const quote = current.locator('.daily-quote[data-quote-id]');
+    await expect(quote.locator('.daily-quote-attribution a')).toBeVisible();
+    await expect(quote.locator('button:not([aria-expanded])')).toHaveCount(0);
     expect(await current.locator('.practice-card-action').first().evaluate(el => !!el.closest('[inert]'))).toBe(true);
     await page.locator('.welcome-start').click(); await expect(page).toHaveURL(/\/start$/); await expect(page.locator('.first-run')).toBeVisible();
     await page.evaluate(() => localStorage.removeItem('lingfern.onboarding.seen'));

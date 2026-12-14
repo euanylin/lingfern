@@ -42,7 +42,6 @@ test('board fits, zooms, and only scrolls inside the card once zoomed', async ({
   });
 
   const fitted = await read();
-  console.log('fit', JSON.stringify(fitted));
   // A fitted board is scaled down and adds no scrollbar, so the page keeps the wheel.
   expect(fitted.overflow).toBe('auto');
   expect(fitted.insideScrolls).toBe(false);
@@ -65,7 +64,6 @@ test('board fits, zooms, and only scrolls inside the card once zoomed', async ({
   await page.getByRole('button', { name: /适应宽度/ }).click();
   await page.getByRole('button', { name: '放大' }).click();
   const zoomedIn = await read();
-  console.log('zoom in', JSON.stringify(zoomedIn));
   expect(Number.parseInt(zoomedIn.level!, 10)).toBeGreaterThan(Number.parseInt(fitted.level!, 10));
   // Past the card's height the board becomes natively scrollable inside it.
   for (let step = 0; step < 12 && !(await read()).insideScrolls; step++) await page.getByRole('button', { name: '放大' }).click();

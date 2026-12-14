@@ -9,7 +9,7 @@ const chart = JSON.parse(readFileSync('public/ipa/entries.json', 'utf8'));
 const fullSounds = JSON.parse(readFileSync('public/ipa/full-sounds.json', 'utf8'));
 test('IPA playback ignores superseded requests and the active button stops playback', async ({ page }) => {
   await page.goto('/library/ipa');
-  await expect(page.locator('.ipa-entry')).toHaveCount(41);
+  await expect(page.locator('.ipa-entry')).toHaveCount(43);
   await page.evaluate(() => {
     const audio = document.querySelector('audio')!;
     let rejectPrevious: ((reason: Error) => void) | undefined;
@@ -44,7 +44,7 @@ test('switching IPA charts stops hidden audio and keeps a shared sound controlla
   await expect(page.locator('.ipa-entry')).toHaveCount(0);
   await expect.poll(playing).toBe(false);
   catalogue.resolve();
-  const detailedSymbol = page.getByRole('button', { name: 'Play sound /i/', exact: true });
+  const detailedSymbol = page.getByRole('button', { name: '听音标 [i]', exact: true });
   await expect(detailedSymbol).toBeVisible();
   await simple.click();
   await page.locator('.ipa-grid .ipa-word').first().click();
@@ -75,7 +75,7 @@ test('IPA playback clears an external pause and restarts with one click', async 
 
 test('now retains audible onset headroom and plays from the beginning through native completion', async ({ page }) => {
   await page.goto('/library/ipa');
-  await expect(page.locator('.ipa-entry')).toHaveCount(41);
+  await expect(page.locator('.ipa-entry')).toHaveCount(43);
   const timing = await page.evaluate(async () => {
     const context = new AudioContext();
     try {
@@ -101,7 +101,7 @@ test('compound tone accents remain legible without platform font support', async
   const section = page.locator('.ipa-group').filter({ has: page.getByRole('heading', { name: 'Tones and word accents', exact: true }) });
   for (const [symbol, description] of [['e᷄ ˧˥', 'High rising'], ['e᷅ ˩˧', 'Low rising'], ['e᷈ ˦˥˦', 'Rising–falling']]) {
     const row = section.locator('.ipa-symbol-item').filter({ has: page.getByText(description, { exact: true }) });
-    await expect(row.locator('.sr-only')).toHaveText(symbol);
+    await expect(row.locator('.ipa-tone-text')).toHaveText(symbol);
     await expect(row.locator('.ipa-compound-tone')).toHaveText('e');
     await expect(row.locator('.ipa-compound-tone svg path')).toHaveCount(1);
     await expect(row.locator('[aria-hidden=true]')).toHaveText('e');
@@ -127,9 +127,9 @@ for (const [width, theme] of [[1440, 'dark'], [375, 'light']] as const) test(`vo
   await page.getByRole('button', { name: '详细版', exact: true }).click();
   const chart = page.locator('.ipa-vowel-scroll');
   await expect(chart).toBeVisible();
-  for (const symbol of ['i', 'ɪ', 'ɛ', 'æ', 'ɑ', 'ɔ', 'ʊ', 'u', 'ʌ', 'ə']) await expect(chart.locator(`[data-ipa="${symbol}"] .ipa-english-circle`)).toHaveCount(1);
-  for (const symbol of ['ɒ', 'ɜ']) await expect(chart.locator(`[data-ipa="${symbol}"] .ipa-english-variant`)).toHaveCount(1);
-  await expect(chart.locator('[data-ipa="y"] .ipa-english-circle, [data-ipa="y"] .ipa-english-variant')).toHaveCount(0);
+  for (const symbol of ['i', 'ɪ', 'ɛ', 'æ', 'ɑ', 'ɔ', 'ʊ', 'u', 'ʌ', 'ə']) await expect(chart.locator(`[data-ipa="${symbol}"] .ipa-primary`)).toHaveCount(1);
+  for (const symbol of ['ɒ', 'ɜ']) await expect(chart.locator(`[data-ipa="${symbol}"] .ipa-primary`)).toHaveCount(0);
+  await expect(chart.locator('[data-ipa="y"] .ipa-primary, [data-ipa="y"] .ipa-comparison')).toHaveCount(0);
   await chart.evaluate(element => Promise.allSettled(element.getAnimations({ subtree: true }).filter(animation => animation.effect?.getTiming().iterations !== Infinity).map(animation => animation.finished)));
   for (const fontSize of ['100%', '200%']) {
     await page.evaluate(value => document.documentElement.style.fontSize = value, fontSize);
@@ -186,7 +186,7 @@ for (const [width, theme] of [[1440, 'dark'], [375, 'light']] as const) test(`vo
     }, symbol);
     expect.soft(line).toEqual(symbol === 'ɪ' ? [true, true, true] : [true, true]);
   }
-  const word = chart.getByRole('button', { name: 'Play sound /ɪ/', exact: true });
+  const word = chart.getByRole('button', { name: '听音标 [ɪ]', exact: true });
   await word.scrollIntoViewIfNeeded();
   expect.soft(await word.evaluate(button => {
     const box = button.getBoundingClientRect();
@@ -213,15 +213,16 @@ for (const locale of ['zh-Hans', 'zh-Hant', 'en', 'ar'] as const) for (const the
   await page.goto('/library/ipa');
   await expect(page.getByRole('button', { name: languagePacks[locale].ipaChart.simple, exact: true })).toHaveAttribute('aria-pressed', 'true');
   await page.getByRole('button', { name: languagePacks[locale].ipaChart.detailed, exact: true }).click();
-  const t = languagePacks.en.ipaChart;
-  await expect(page.locator('.ipa-scope')).toContainText('Full IPA chart.');
-  await expect(page.locator('.ipa-table')).toHaveCount(3);
+  const t = languagePacks[locale].ipaChart;
+  await expect(page.locator('.ipa-scope')).toContainText(t.fullScope);
+  await expect(page.locator('.ipa-table')).toHaveCount(1);
   await expect(page.locator('.ipa-group > h2')).toHaveText(['Vowels', 'Consonants (pulmonic)', 'Consonants (non-pulmonic)', 'Other symbols', 'Affricates (examples)', 'Diacritics', 'Suprasegmentals', 'Tones and word accents']);
   await expect(page.locator('#ipa-pulmonic')).toHaveText('Consonants (pulmonic)');
   await expect(page.locator('.ipa-table-consonants').locator('..')).toHaveAttribute('aria-labelledby', 'ipa-pulmonic');
   expect(await page.locator('.ipa-group').evaluateAll(groups => groups.every(group => group.getAttribute('lang') === 'en' && group.getAttribute('dir') === 'ltr'))).toBe(true);
   expect(await page.locator('.ipa-table-consonants thead th').evaluateAll(nodes => nodes.map(node => (node.textContent ?? '').replaceAll('-', '')))).toEqual(['', ...fullPlaces]);
-  for (const table of ['.ipa-table-rhotic', '.ipa-table-diphthongs']) expect(await page.locator(`${table} thead th`).first().textContent()).toBe('');
+  await expect(page.locator('[data-category=rhotic-vowel] .ipa-entry')).toHaveCount(2);
+  await expect(page.locator('[data-category=diphthong] .ipa-entry')).toHaveCount(5);
   expect(await page.locator('.ipa-entry').evaluateAll(entries => entries.map(entry => entry.getAttribute('data-ipa')).sort())).toEqual(fullSounds.entries.map((entry: { ipa: string }) => entry.ipa).sort());
   await expect(page.locator('.ipa-table-consonants tr[data-row=lateral-approximant] [data-column=alveolar] .ipa-entry')).toHaveAttribute('data-ipa', 'l');
   const rowLines = async (selector: string) => (await page.locator(selector).innerText()).split('\n').map(line => line.trim()).filter(Boolean);
@@ -234,16 +235,16 @@ for (const locale of ['zh-Hans', 'zh-Hant', 'en', 'ar'] as const) for (const the
   ]);
   await expect(page.locator('.ipa-symbol-item .ipa-entry[data-ipa=w]')).toHaveCount(1);
   expect(await page.locator('.ipa-vowel-row').nth(4).locator('.ipa-vowel-pair').last().locator('.ipa-entry').evaluateAll(entries => entries.map(entry => entry.getAttribute('data-ipa')))).toEqual(['ʌ', 'ɔ']);
-  await expect(page.locator('.ipa-english-circle')).toHaveCount(41);
-  await expect(page.locator('.ipa-english-variant')).toHaveCount(5);
+  await expect(page.locator('.ipa-entry .ipa-primary')).toHaveCount(43);
+  await expect(page.locator('.ipa-entry:is([data-ipa="ɾ"],[data-ipa="ʔ"]) .ipa-primary')).toHaveCount(2);
   await expect(page.locator('.ipa-reference-entry[data-ipa=ɬ] button')).toHaveCount(1);
   // Measure 44px targets after finite entrance translations have settled.
   await page.locator('.ipa-page').evaluate(element => Promise.allSettled(element.getAnimations({ subtree: true }).filter(animation => animation instanceof CSSAnimation && animation.animationName === 'content-in' && animation.effect?.getTiming().iterations !== Infinity).map(animation => animation.finished)));
   for (const width of [1440, 375, 320]) {
     await page.setViewportSize({ width, height: 812 });
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-    const marks = page.getByRole('button', { name: languagePacks[locale].ipaChart.englishMarks, exact: true });
-    await expect(marks).toHaveAttribute('aria-pressed', 'true');
+    const marks = page.getByRole('button', { name: t.marking.label + ': ' + t.marking.all, exact: true });
+    await expect(marks).toHaveAttribute('data-value', 'all');
     expect(await marks.evaluate(button => { const box = button.getBoundingClientRect(); return box.width >= 44 && box.height >= 44 && getComputedStyle(button).transform === 'none'; })).toBe(true);
     await expect.poll(() => page.locator('.ipa-vowel-scroll').evaluate(el => {
       const bounds = el.getBoundingClientRect();
@@ -264,7 +265,7 @@ for (const locale of ['zh-Hans', 'zh-Hant', 'en', 'ar'] as const) for (const the
     for (const heading of headings) expect(heading.lines).toEqual(breaks[heading.plain] ?? [heading.plain]);
     expect(headings.find(heading => heading.plain === 'Bilabial')?.lines).toEqual(['Bilabial']);
     expect(headings.find(heading => heading.plain === 'Alveolar')?.lines).toEqual(['Alveolar']);
-    expect(await page.locator('.ipa-table-consonants .ipa-english-circle, .ipa-table-consonants .ipa-english-variant').evaluateAll(circles => circles.filter(circle => {
+    expect(await page.locator('.ipa-table-consonants .ipa-primary, .ipa-table-consonants .ipa-comparison').evaluateAll(circles => circles.filter(circle => {
       const cell = circle.closest('td')!.getBoundingClientRect(), box = circle.getBoundingClientRect();
       return box.left < cell.left - 1 || box.right > cell.right + 1 || box.top < cell.top - 1 || box.bottom > cell.bottom + 1;
     }).map(circle => circle.textContent))).toEqual([]);
@@ -290,10 +291,10 @@ for (const locale of ['zh-Hans', 'zh-Hant', 'en', 'ar'] as const) for (const the
   await expect(page.locator('.ipa-table-consonants').locator('..')).toBeFocused();
   // Observe pressed state during short clips, then verify native completion.
   await page.locator('audio').evaluate((audio: HTMLAudioElement) => { audio.muted = true; audio.loop = true; });
-  await page.getByRole('button', { name: `${t.sound} /w/`, exact: true }).click();
+  await page.getByRole('button', { name: `${t.sound} [w]`, exact: true }).click();
   await expect.poll(() => page.locator('audio').getAttribute('src')).toBe(chart.entries.find((entry: { ipa: string }) => entry.ipa === 'w').soundAudio);
   await expect.poll(() => page.locator('audio').evaluate((audio: HTMLAudioElement) => audio.played.length > 0 && !audio.paused)).toBe(true);
-  await page.getByRole('button', { name: `${t.sound} /w/`, exact: true }).click();
+  await page.getByRole('button', { name: `${t.sound} [w]`, exact: true }).click();
   await expect(page.locator('.ipa-entry[data-ipa=w] .ipa-symbol')).toHaveAttribute('aria-pressed', 'false');
   expect(await page.locator('audio').evaluate((audio: HTMLAudioElement) => audio.paused)).toBe(true);
 });
@@ -329,7 +330,7 @@ test('every independent IPA sound plays from its symbol, records history and has
   const audio = page.locator('audio');
   await audio.evaluate((element: HTMLAudioElement) => { element.muted = true; });
   for (const entry of fullSounds.entries as { ipa: string; soundAudio: string }[]) {
-    await page.getByRole('button', { name: `Play sound /${entry.ipa}/`, exact: true }).click();
+    await page.getByRole('button', { name: `听音标 [${entry.ipa}]`, exact: true }).click();
     await expect(audio).toHaveAttribute('src', entry.soundAudio);
     await expect.poll(() => audio.evaluate((element: HTMLAudioElement) => element.currentTime > 0 && element.duration > 0 && !element.error), { message: `Native playback /${entry.ipa}/ (${entry.soundAudio})` }).toBe(true);
     await audio.evaluate((element: HTMLAudioElement) => element.pause());
@@ -342,22 +343,22 @@ test('every independent IPA sound plays from its symbol, records history and has
   await page.goto('/library/ipa?q=%C9%AC');
   await expect(page.getByRole('button', { name: '详细版', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await expect(page.locator('.ipa-entry[data-ipa=ɬ]')).toBeFocused();
-  await page.getByRole('button', { name: 'Play sound /ɬ/', exact: true }).press('Enter');
+  await page.getByRole('button', { name: '听音标 [ɬ]', exact: true }).press('Enter');
   await expect.poll(() => audio.evaluate((element: HTMLAudioElement) => element.currentTime > 0)).toBe(true);
   expect(external).toEqual([]);
 });
 
-test('detailed English circle switch hides and restores marks without moving symbols', async ({ page }) => {
+test('detailed English marking picker hides and restores marks without moving symbols', async ({ page }) => {
   await page.goto('/library/ipa');
-  await expect(page.getByRole('button', { name: '英语', exact: true })).toHaveCount(0);
+  await expect(page.locator('.ipa-mark-controls .setting-trigger')).toHaveCount(0);
   await page.getByRole('button', { name: '详细版', exact: true }).click();
-  const toggle = page.getByRole('button', { name: '英语', exact: true });
-  await expect(toggle).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.locator('.ipa-scope')).toContainText('Solid circles mark General American sounds');
-  await expect(page.locator('.ipa-english-circle')).toHaveCount(41);
-  await expect(page.locator('.ipa-english-variant')).toHaveCount(5);
-  const variant = page.locator('.ipa-vowel-pair [data-ipa="ɒ"] button');
-  await expect(variant).toHaveAccessibleDescription('English accent variant or allophone');
+  const marking = page.locator('.ipa-mark-controls .setting-trigger');
+  await expect(marking).toHaveAttribute('data-value', 'all');
+  await expect(page.locator('.ipa-legend')).toHaveCount(0);
+  await expect(page.locator('.ipa-entry .ipa-primary')).toHaveCount(43);
+  await expect(page.locator('.ipa-entry:is([data-ipa="ɾ"],[data-ipa="ʔ"]) .ipa-primary')).toHaveCount(2);
+  const variant = page.locator('.ipa-table [data-ipa="ɾ"] button');
+  await expect(variant).toHaveAccessibleDescription(/音位变体.*\/t\/ → \[ɾ\]/);
   await expect(variant.locator('[title]')).toHaveCount(0);
   const vowel = page.locator('.ipa-vowel-pair [data-ipa="i"] button');
   const place = () => vowel.evaluate(button => {
@@ -365,20 +366,20 @@ test('detailed English circle switch hides and restores marks without moving sym
     return { x: Math.round(box.x - chart.x), y: Math.round(box.y - chart.y), width: Math.round(box.width), height: Math.round(box.height) };
   });
   const before = await place();
-  await toggle.click();
-  await expect(toggle).toHaveAttribute('aria-pressed', 'false');
-  await expect(page.locator('.ipa-english-circle, .ipa-english-variant')).toHaveCount(0);
-  await expect(variant).toHaveAccessibleDescription('');
-  await expect(page.locator('.ipa-scope')).not.toContainText('Solid circles');
+  await selectPicker(page, '圈选范围', 'none');
+  await expect(marking).toHaveAttribute('data-value', 'none');
+  await expect(page.locator('.ipa-primary, .ipa-comparison')).toHaveCount(0);
+  await expect(variant).toHaveAccessibleDescription(/音位变体/);
+  await expect(page.locator('.ipa-legend')).toHaveCount(0);
   expect(await place()).toEqual(before);
   await page.getByRole('button', { name: '简易版', exact: true }).click();
-  await expect(page.getByRole('button', { name: '英语', exact: true })).toHaveCount(0);
+  await expect(page.locator('.ipa-mark-controls .setting-trigger')).toHaveCount(0);
   await page.getByRole('button', { name: '详细版', exact: true }).click();
-  await expect(toggle).toHaveAttribute('aria-pressed', 'false');
-  await expect(page.locator('.ipa-english-circle, .ipa-english-variant')).toHaveCount(0);
-  await toggle.click();
-  await expect(page.locator('.ipa-english-circle')).toHaveCount(41);
-  await expect(page.locator('.ipa-english-variant')).toHaveCount(5);
+  await expect(marking).toHaveAttribute('data-value', 'none');
+  await expect(page.locator('.ipa-primary, .ipa-comparison')).toHaveCount(0);
+  await selectPicker(page, '圈选范围', 'all');
+  await expect(page.locator('.ipa-entry .ipa-primary')).toHaveCount(43);
+  await expect(page.locator('.ipa-entry:is([data-ipa="ɾ"],[data-ipa="ʔ"]) .ipa-primary')).toHaveCount(2);
 });
 
 test('an unsafe full-chart catalogue fails visibly instead of showing a partially playable chart', async ({ page }) => {
@@ -404,17 +405,19 @@ test('an old installed English package remains usable when the new detailed cata
   await page.getByRole('button', { name: '简易版', exact: true }).click();
   await expect(page.getByRole('status')).toBeVisible();
   englishReady.resolve();
-  await expect(page.locator('.ipa-entry')).toHaveCount(41);
+  await expect(page.locator('.ipa-entry')).toHaveCount(43);
+  await expect(page.locator('.ipa-entry .ipa-symbol[aria-pressed]')).toHaveCount(41);
+  await expect(page.locator('[data-ipa="ɾ"] .ipa-symbol')).toHaveAccessibleName('发音详情 [ɾ]');
   await expect(page.getByRole('alert')).toHaveCount(0);
   await page.locator('audio').evaluate((audio: HTMLAudioElement) => { audio.muted = true; });
   await page.getByRole('button', { name: '听音标 /i/', exact: true }).click();
   await expect.poll(() => page.locator('audio').evaluate((audio: HTMLAudioElement) => audio.currentTime > 0 && !audio.error)).toBe(true);
 });
 
-test('pressed feedback fills every detailed symbol and follows each example word', async ({ page }) => {
+test('pressed feedback fills every detailed symbol and follows each example', async ({ page }) => {
   await page.goto('/library/ipa');
   await page.locator('audio').evaluate((audio: HTMLAudioElement) => { audio.muted = true; audio.loop = true; });
-  const word = page.getByRole('button', { name: '听单词 cup', exact: true });
+  const word = page.getByRole('button', { name: '听示例 cup', exact: true });
   await word.click();
   expect(await word.evaluate(button => {
     const span = button.querySelector('span')!;
@@ -431,7 +434,7 @@ test('pressed feedback fills every detailed symbol and follows each example word
       const mark = span.getBoundingClientRect();
       const radius = getComputedStyle(span).borderTopLeftRadius;
       const vowel = !!element.closest('.ipa-vowel-pair');
-      const reference = document.querySelector(vowel ? '.ipa-vowel-pair [data-ipa="i"] .ipa-english-circle' : '.ipa-table-consonants [data-ipa="p"] .ipa-english-circle')!.getBoundingClientRect();
+      const reference = document.querySelector(vowel ? '.ipa-vowel-pair [data-ipa="i"] .ipa-primary' : '.ipa-table-consonants [data-ipa="p"] .ipa-primary')!.getBoundingClientRect();
       return getComputedStyle(element).backgroundColor === 'rgba(0, 0, 0, 0)'
         && getComputedStyle(span).backgroundColor !== 'rgba(0, 0, 0, 0)'
         && Math.abs(mark.width - mark.height) <= 1
@@ -471,7 +474,7 @@ test('pressed feedback fills every detailed symbol and follows each example word
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
 
-test('touch feedback matches the playback mark and the English circle control', async ({ page }) => {
+test('touch feedback matches the playback mark in both views', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/library/ipa');
   const paint = (selector: string) => page.locator(selector).evaluate(button => {
@@ -490,7 +493,7 @@ test('touch feedback matches the playback mark and the English circle control', 
       radius,
     };
   });
-  const word = page.getByRole('button', { name: '听单词 see', exact: true });
+  const word = page.getByRole('button', { name: '听示例 see', exact: true });
   await word.click();
   const playedWord = await paint('.ipa-entry[data-ipa="i"] .ipa-word');
   await word.click();
@@ -510,31 +513,13 @@ test('touch feedback matches the playback mark and the English circle control', 
   const touchedSymbol = await paint('.ipa-entry[data-ipa="ɪ"] .ipa-symbol');
   expect(touchedSymbol).toEqual(playedSymbol);
   await page.getByRole('button', { name: '详细版', exact: true }).click();
-  const toggle = page.getByRole('button', { name: '英语', exact: true });
-  await toggle.click();
-  await expect(toggle).toHaveAttribute('aria-pressed', 'false');
-  const off = await paint('button.ipa-english-marks');
-  await toggle.evaluate(button => button.setAttribute('data-touch-active', ''));
-  const touchedToggle = await paint('button.ipa-english-marks');
-  await toggle.evaluate(button => button.removeAttribute('data-touch-active'));
-  await toggle.click();
-  const on = await paint('button.ipa-english-marks');
-  expect(off.markBackground).toBe('rgba(0, 0, 0, 0)');
-  expect(touchedToggle.buttonBackground).toBe('rgba(0, 0, 0, 0)');
-  expect(touchedToggle.buttonColor).toBe(on.buttonColor);
-  expect(touchedToggle.markBackground).toBe(touchedToggle.buttonColor);
-  expect(on.markBackground).toBe(on.buttonColor);
-  expect(touchedToggle.markWidth).toBe(on.markWidth);
-  expect(touchedToggle.markHeight).toBe(on.markHeight);
-  expect(touchedToggle.radius).toBe('50%');
-  expect(touchedToggle.markWidth).toBeLessThan(touchedToggle.controlWidth);
   const consonant = page.locator('.ipa-table-consonants [data-ipa="p"] button');
   await consonant.click();
   const playedConsonant = await paint('.ipa-table-consonants [data-ipa="p"] button');
   await consonant.click();
   await consonant.evaluate(button => button.setAttribute('data-touch-active', ''));
   const touchedConsonant = await paint('.ipa-table-consonants [data-ipa="p"] button');
-  const englishCircle = await page.locator('.ipa-table-consonants [data-ipa="p"] .ipa-english-circle').evaluate(mark => {
+  const englishCircle = await page.locator('.ipa-table-consonants [data-ipa="p"] .ipa-primary').evaluate(mark => {
     const box = mark.getBoundingClientRect();
     return { width: Math.round(box.width), height: Math.round(box.height), radius: getComputedStyle(mark).borderTopLeftRadius };
   });

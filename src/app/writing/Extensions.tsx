@@ -1,6 +1,6 @@
 import { writeView } from '../../data/writing';
 import { WritingIcon } from './WritingIcon';
-import type { skillPacks } from './SkillInput';
+import type { skillPacks } from './skillPacks';
 import { SettingsPicker } from '../SettingsPicker';
 import { McpControls } from './McpControls';
 import { useLayoutEffect, useRef, useState } from 'react';
@@ -136,7 +136,9 @@ export function Extensions({ profileId, packs, items, t, onDisable, onContext, o
       <details className="writing-extension-help">
         <summary>{t.extensionHelp}</summary>
         <p className="writing-model-note">{t.extensionGuide}</p>
-        <p className="writing-model-note"><bdi>SKILL.md · ZIP · MD · MDC · JSON · .cursorrules</bdi><br/>{t.extensionLimit}</p>
+        <p className="writing-model-note">{t.extensionPrivacy}</p>
+        <p className="writing-model-note">{t.extensionFormats}</p>
+        <p className="writing-model-note">{t.extensionLimit}</p>
       </details>
     </>}
     {github && <section className="writing-extension-import" aria-labelledby="writing-extension-import-heading">

@@ -17,13 +17,10 @@ test('AI replacing text through a bold boundary preserves unselected paragraphs 
   await page.goto('/writing');
   await openMarkdown(page, 'Before.\n\nSelected **tail**\n\nAfter.');
   await openWritingPanels(page, 'assistant');
-  const editor = page.getByRole('textbox', { name: '文档正文' });
-  const middle = editor.locator('p').nth(1);
-  await middle.click();
-  await middle.evaluate(node => {
-    const tail = node.querySelector('strong')!.firstChild!;
-    getSelection()!.setBaseAndExtent(node.firstChild!, 0, tail, tail.textContent!.length);
-  });
+  const editor = page.locator('#root .docx-pages');
+  await editor.getByText('tail', { exact: true }).click();
+  await page.keyboard.press('End');
+  await page.keyboard.press('Shift+Home');
   const assistant = page.locator('#writing-assistant');
   await expect(assistant.locator('.writing-chat-compose .writing-selection')).toHaveText('已选择 1 行');
   await page.route('**/api/writing/models', route => route.fulfill({ json: { models: [{ id: 'synthetic-model' }] } }));
@@ -43,9 +40,9 @@ test('AI replacing text through a bold boundary preserves unselected paragraphs 
   await assistant.getByRole('textbox', { name: '你想如何处理？' }).fill('Rewrite this selection');
   await assistant.getByRole('button', { name: '发送给服务商' }).click();
   await assistant.getByRole('button', { name: '接受', exact: true }).click();
-  await expect(editor.locator('p')).toHaveText(['Before.', 'Revised sentence', 'After.']);
+  await expect(editor.locator('.docx-paragraph-fragment')).toHaveText(['Before.', 'Revised sentence', 'After.']);
   await page.reload();
-  await expect(editor.locator('p')).toHaveText(['Before.', 'Revised sentence', 'After.']);
+  await expect(editor.locator('.docx-paragraph-fragment')).toHaveText(['Before.', 'Revised sentence', 'After.']);
 });
 
 for (const fixture of [
@@ -55,7 +52,7 @@ for (const fixture of [
   test('first Word font change preserves a Markdown ' + fixture.name, async ({ page }, info) => {
     await page.goto('/writing');
     await openMarkdown(page, fixture.markdown);
-    await page.getByRole('textbox', { name: '文档正文' }).press('ControlOrMeta+a');
+    await page.locator('#root .docx-pages').press('ControlOrMeta+a');
     const font = page.getByRole('combobox', { name: '字体', exact: true });
     await font.fill('Arial');
     await font.press('Enter');

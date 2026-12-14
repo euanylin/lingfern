@@ -5,8 +5,13 @@ import assert from 'node:assert/strict';
 
 // Allowlist source and build inputs for release export.
 const roots = ['src', 'worker', 'scripts', 'tests', 'public', 'content', 'docs', '.github'];
-const files = ['LICENSE', 'NOTICE', 'LICENSING.md', 'BRAND.md', 'LICENSES/CC-BY-4.0.txt', '.gitignore', '.nvmrc', 'AGENTS.md', 'DEVELOPMENT_HANDOFF.md', 'Issues.md', 'Product_Plan.md', 'Interface_Design.md', 'README.md', 'Dependency_Notices.md', 'community-content.md', 'package.json', 'package-lock.json', 'tsconfig.json', 'eslint.config.mjs', 'index.html', '404.html', 'vite.config.ts', 'playwright.config.ts', 'playwright.offline.config.ts', 'worker-configuration.d.ts', 'wrangler.jsonc'];
+const files = ['LICENSE', 'NOTICE', 'LICENSING.md', 'BRAND.md', 'LICENSES/CC-BY-4.0.txt', '.gitignore', '.nvmrc', 'AGENTS.md', 'README.md', 'Dependency_Notices.md', 'community-content.md', 'package.json', 'package-lock.json', 'tsconfig.json', 'eslint.config.mjs', 'index.html', '404.html', 'vite.config.ts', 'playwright.config.ts', 'playwright.offline.config.ts', 'worker-configuration.d.ts', 'wrangler.jsonc'];
 const excludedParts = new Set(['.', '..', 'Signature', 'raw', 'private', 'backup', 'backups', 'node_modules', 'dist', 'output', 'test-results', 'playwright-report', '.git', '.wrangler', '__pycache__', '.DS_Store', '.npmrc', '.netrc', '.ssh', '.aws']);
+
+// Every signature is ASCII. A one-byte view preserves matches even inside binary packs.
+export function hasCredentialSignature(bytes) {
+  return /(?:gh[pousr]_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{60,}|-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----|sk-proj-[A-Za-z0-9_-]{30,})/.test(bytes.toString('latin1'));
+}
 export function allowed(name) {
   if (name === 'docs/history/README.md') return true;
   if ((name === 'logo' || name.startsWith('logo/')) || name === 'public/logo' || name.startsWith('public/logo/')) return false;
@@ -24,7 +29,7 @@ export async function inventory(base) {
       assert(info.isFile(), `Refusing nonfile: ${name}`);
       const bytes = await readFile(path.join(base, name));
       // Report the path without exposing the matched credential.
-      assert(!/(?:gh[pousr]_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{60,}|-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----|sk-proj-[A-Za-z0-9_-]{30,})/.test(bytes.toString('utf8')), `Credential signature: ${name}`);
+      assert(!hasCredentialSignature(bytes), `Credential signature: ${name}`);
       entries.push({ path: name, bytes: bytes.length, sha256: createHash('sha256').update(bytes).digest('hex') });
     }
   }

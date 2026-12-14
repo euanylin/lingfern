@@ -1,3 +1,4 @@
+import { replaceWritingText } from './writing-workspace';
 import { expect, test, type Locator } from '@playwright/test';
 import { Document, Packer, Paragraph } from 'docx';
 import { readFileSync } from 'node:fs';
@@ -19,6 +20,7 @@ for (const width of [390, 1440]) test(`Writing keeps the empty workspace stable 
     await expect(workspace).toHaveCSS('display', 'flex');
     const loading = await workspace.locator(':scope > [aria-busy=true]').boundingBox();
     expect(loading?.height).toBeGreaterThan(600);
+    expect(await workspace.locator('.writing-paper-loading').evaluate(node => getComputedStyle(node, '::before').content)).toBe('none');
 
     releaseApp();
     await expect(workspace.locator('.writing-empty-create')).toBeEnabled();
@@ -36,7 +38,7 @@ for (const width of [390, 740, 1440]) test(`Writing keeps its controls visible w
   });
   const page = await context.newPage();
   const workspace = page.locator('#root .writing-main'), preview = page.locator('#writing-refresh-chrome');
-  const toolbarSelector = '.writing-editor-toolbar, .writing-word-menu, .writing-word-tools, .writing-word-command-row, .writing-format-bar, .writing-footer';
+  const toolbarSelector = '.writing-editor-toolbar, .writing-word-menu, .writing-word-tools, .writing-word-command-row, .writing-footer';
   const bars = workspace.locator(toolbarSelector);
   const toggle = workspace.locator('.writing-toolbar-toggle');
   const chevron = (area: Locator) => area.locator('.writing-toolbar-toggle svg').evaluate(icon => getComputedStyle(icon).transform);
@@ -44,16 +46,21 @@ for (const width of [390, 740, 1440]) test(`Writing keeps its controls visible w
     const { x, y, width, height } = element.getBoundingClientRect();
     return width && height ? [[x, y, width, height].map(Math.round)] : [];
   }));
-  let releaseApp!: () => void, releaseEditor!: () => void;
+  let releaseApp!: () => void, releaseEditor!: () => void, releaseStyles!: () => void;
   let navigation = 0, editorPending = false;
   const app = new Promise<void>(resolve => { releaseApp = resolve; });
   const editorChunk = new Promise<void>(resolve => { releaseEditor = resolve; });
+  const editorStyles = new Promise<void>(resolve => { releaseStyles = resolve; });
   try {
+    await page.route('**/assets/NativeWord-*.css', async route => {
+      if (navigation) await editorStyles;
+      await route.continue();
+    });
     await page.route('**/assets/*.js', async route => {
       const generation = navigation;
       if (generation) {
         await app;
-        if (generation === navigation && /\/(?:RichEditor|WordWorkspace|NativeWord)-[^/]+\.js$/.test(new URL(route.request().url()).pathname)) {
+        if (generation === navigation && /\/(?:WordWorkspace|NativeWord)-[^/]+\.js$/.test(new URL(route.request().url()).pathname)) {
           editorPending = true;
           await editorChunk;
         }
@@ -62,7 +69,7 @@ for (const width of [390, 740, 1440]) test(`Writing keeps its controls visible w
       else await route.abort().catch(() => {});
     });
     await page.goto(origin + '/writing');
-    const editor = workspace.locator(word ? '.docx-page' : '.writing-editor .tiptap').first();
+    const editor = workspace.locator('.docx-page').first();
     if (word) {
       await page.locator('.writing-file-trigger').click();
       const buffer = await Packer.toBuffer(new Document({ sections: [{ children: [new Paragraph('Synthetic reload draft')] }] }));
@@ -70,9 +77,15 @@ for (const width of [390, 740, 1440]) test(`Writing keeps its controls visible w
         .setInputFiles({ name: 'Synthetic.docx', mimeType: 'application/octet-stream', buffer });
       await expect(editor).toContainText('Synthetic reload draft');
       await expect(workspace.locator('.writing-word-font')).toBeEnabled();
+      await workspace.locator('.writing-zoom .setting-trigger').click();
+      await workspace.getByRole('option', { name: '自定义…', exact: true }).click();
+      const dialog = page.getByRole('dialog', { name: /^缩放/ });
+      await dialog.getByRole('textbox').fill('36%');
+      await dialog.getByRole('button', { name: '确认', exact: true }).click();
+      await expect(workspace.locator('.writing-zoom .setting-trigger')).toHaveText('36%', { useInnerText: true });
     } else {
       await page.locator('.writing-empty-create').click();
-      await editor.fill('Synthetic reload draft');
+      await replaceWritingText(page, 'Synthetic reload draft');
     }
     await expect(page.locator('.writing-footer [data-saved]')).toBeVisible();
     if (width >= 768) {
@@ -96,6 +109,13 @@ for (const width of [390, 740, 1440]) test(`Writing keeps its controls visible w
     }
     const rails = await railGeometry(page.locator('#root'));
     const before = await geometry(workspace);
+    const paper = (sheet: Locator) => sheet.evaluate(node => {
+      const { x, y, width, height } = node.getBoundingClientRect();
+      return { rect: [x, y, width, height].map(Math.round), color: getComputedStyle(node).backgroundColor };
+    });
+    const originalPaper = await paper(editor);
+    // Compare the saved toolbar state, not an intermediate angle during the toggle.
+    await toggle.locator('svg').evaluate(icon => Promise.all(icon.getAnimations().map(animation => animation.finished)));
     const direction = await chevron(workspace);
     const footer = before.at(-1)!;
     expect(before.length).toBeGreaterThanOrEqual(word ? 5 : 2);
@@ -113,7 +133,12 @@ for (const width of [390, 740, 1440]) test(`Writing keeps its controls visible w
       expect(html).not.toContain('writing-intro');
       await expect(preview).toBeVisible();
       await expect(preview).not.toContainText('Synthetic reload draft');
-      expect(await page.evaluate(() => sessionStorage.getItem('lingfern-writing-refresh-v1'))).not.toContain('Synthetic private');
+      const sheet = preview.locator('.writing-refresh-sheet').first();
+      await expect(sheet).toBeVisible();
+      await expect(sheet).toBeEmpty();
+      await expect.poll(() => paper(sheet)).toEqual(originalPaper);
+      releaseStyles();
+      expect(await page.evaluate(() => sessionStorage.getItem('lingfern-writing-refresh-v2'))).not.toContain('Synthetic private');
       if (width >= 768) {
         await expect(preview.locator('.writing-documents-title')).toHaveText('未命名');
         await expect(preview.locator('.writing-refresh-filename')).toHaveText('未命名');
@@ -149,6 +174,7 @@ for (const width of [390, 740, 1440]) test(`Writing keeps its controls visible w
     releaseEditor();
     await expect(editor).toContainText('Synthetic reload draft');
     await expect(preview).toHaveCount(0);
+    await expect.poll(() => paper(editor)).toEqual(originalPaper);
     expect(await geometry(workspace)).toEqual(before);
     expect(await chevron(workspace)).toBe(direction);
     expect(await bars.evaluateAll(elements => {
@@ -170,7 +196,7 @@ for (const width of [390, 740, 1440]) test(`Writing keeps its controls visible w
       await expect(mark).toHaveCSS('animation-name', 'none');
     }
   } finally {
-    releaseApp(); releaseEditor();
+    releaseApp(); releaseEditor(); releaseStyles();
     await page.unrouteAll({ behavior: 'wait' });
     await context.close();
   }
@@ -496,6 +522,7 @@ test('narrow Today keeps practice and navigation usable when its first quotation
     await page.route(/\/assets\/\d{3}-[^/]+\.js$/, async route => { await pending; await route.continue(); });
     await page.goto(origin + '/today', { waitUntil: 'domcontentloaded' });
     await expect(page.locator('.daily-quote[data-pending]')).toBeVisible();
+    await expect(page.locator('.daily-quote [role=status]')).toHaveClass('sr-only');
     await expect(page.locator('.mobile-nav a[aria-current=page]')).toHaveAttribute('href', '/today');
     const history = page.locator('.practice-section-heading a');
     await expect(history).toBeVisible();
@@ -527,6 +554,12 @@ for (const locale of ['en', 'zh-Hans'] as const) test(`canonical public document
       expect(response?.status()).toBe(200);
       await expect(page.locator('#root h1').first()).toBeVisible();
       await expect(page.locator('#root')).toHaveAttribute('data-public-page', /"path"/);
+      if (path === '/library') {
+        await expect(page.locator('.library-page-heading h1')).toHaveText(languagePacks[locale].app.library);
+        const links = await page.locator('.library-references a').evaluateAll(items => items.map(item => item.getAttribute('href')));
+        expect(links).toEqual(['/library/dictionary', '/library/grammar', '/library/ipa', '/library/trees']);
+        await expect(page.locator('.offline-install, .community-import, .installed-resources')).toHaveCount(0);
+      }
       if (path === '/library/grammar') expect(await page.locator('.grammar-results>details').count()).toBe(JSON.parse(readFileSync('public/grammar/entries.json', 'utf8')).entries.length);
       if (path === '/library/ipa') expect(await page.locator('.ipa-entry').count()).toBeGreaterThan(30);
       if (path === '/settings/about') await expect(page.locator('.about-projects')).toContainText('React');
@@ -544,13 +577,16 @@ for (const locale of ['en', 'zh-Hans'] as const) test(`canonical public document
   } finally { await context.close(); }
 });
 
-test('hydrated public views keep their existing appearance', async ({ browser }) => {
+test('hydrated public views match navigation from the cached shell', async ({ browser }) => {
   for (const path of paths) {
-    const context = await browser.newContext({ locale: 'en-US', reducedMotion: 'reduce', serviceWorkers: 'block', viewport: { width: path === '/introduction' ? 390 : 1440, height: 844 } });
+    const context = await browser.newContext({ locale: 'en-US', reducedMotion: 'reduce', viewport: { width: path === '/introduction' ? 390 : 1440, height: 844 } });
     const page = await context.newPage(), samples: Buffer[] = [], geometry: unknown[] = [];
     try {
-      for (const [index, query] of ['', '?visual-check=1'].entries()) {
-        await page.goto(origin + path + query);
+      for (const index of [0, 1]) {
+        if (index) await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller), { timeout: 15000 }).toBe(true);
+        const response = (await page.goto(origin + path))!;
+        expect(response.fromServiceWorker()).toBe(index === 1);
+        expect((await response.text()).includes('data-public-page=')).toBe(index === 0);
         await page.waitForLoadState('networkidle'); await page.evaluate(() => document.fonts.ready);
         const suffix = path.replaceAll('/', '-');
         samples.push(await page.screenshot({ path: `output/playwright/prerender${suffix}-${index}.png`, animations: 'disabled' }));
@@ -590,12 +626,19 @@ test('a saved profile and RTL preferences load before public actions write recor
       const request = indexedDB.open('lingfern');
       request.onerror = () => reject(request.error);
       request.onsuccess = () => {
-        const db = request.result, transaction = db.transaction(['profiles', 'settings'], 'readwrite');
+        const db = request.result, transaction = db.transaction(['profiles', 'settings', 'communityPacks'], 'readwrite');
         transaction.objectStore('profiles').put({ id: 'seo-synthetic', name: 'Synthetic public test', createdAt: new Date().toISOString() });
+        for (const [profileId, char] of [['local-guest', 'a'], ['seo-synthetic', 'b']]) {
+          transaction.objectStore('communityPacks').put({ profileId, id: 'private-pack-' + profileId, hash: char.repeat(64), lessons: [], sources: [], state: 'ready', installedAt: new Date().toISOString() });
+        }
         for (const [key, value] of [['activeProfile', 'seo-synthetic'], ['profile:seo-synthetic:locale', 'ar'], ['profile:seo-synthetic:theme', 'dark']]) transaction.objectStore('settings').put({ key, value });
         transaction.oncomplete = () => { db.close(); resolve(); }; transaction.onerror = () => { db.close(); reject(transaction.error); };
       };
     }));
+    const library = await page.goto(origin + '/library');
+    expect(await library!.text()).not.toContain('private-pack-');
+    await expect(page.locator('.installed-resources [data-nosnippet] .installed-resource-title')).toHaveText('private-pack-seo-synthetic');
+    expect(await page.locator('head').innerHTML()).not.toContain('private-pack-');
     await page.goto(origin + '/library/dictionary');
     await expect(page.locator('html')).toHaveAttribute('lang', 'ar');
     await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
@@ -613,14 +656,14 @@ test('a saved profile and RTL preferences load before public actions write recor
     await page.goto(origin + '/writing');
     await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
     await page.locator('.writing-empty-create').click();
-    const editor = page.locator('.writing-editor .tiptap');
-    await editor.fill('Synthetic private body');
+    const editor = page.locator('#root .docx-pages');
+    await replaceWritingText(page, 'Synthetic private body');
     await page.locator('.writing-filename').fill('Synthetic private title');
     await page.locator('.writing-filename').press('Enter');
     await expect(page.locator('.writing-footer [data-saved]')).toBeVisible();
     const response = await page.reload();
     expect(await response!.text()).not.toContain('Synthetic private');
-    expect(await page.evaluate(() => sessionStorage.getItem('lingfern-writing-refresh-v1'))).not.toContain('Synthetic private');
+    expect(await page.evaluate(() => sessionStorage.getItem('lingfern-writing-refresh-v2'))).not.toContain('Synthetic private');
     await expect(editor).toHaveText('Synthetic private body');
     await expect(page.locator('.writing-filename')).toHaveValue('Synthetic private title');
     expect(await page.locator('head').innerHTML()).not.toContain('Synthetic private');
@@ -727,7 +770,13 @@ for (const path of paths) test(`public markup hydrates without replacement or er
     await expect(page.locator('#root')).not.toHaveAttribute('data-public-page');
     expect(errors).toEqual([]);
     expect(await page.evaluate(() => (window as unknown as { originalHeading: Element | null }).originalHeading === document.querySelector('#root h1'))).toBe(true);
-    if (path === '/library/dictionary') {
+    if (path === '/library') {
+      await expect(page.locator('.offline-install[data-nosnippet] .offline-search textarea')).toBeEnabled();
+      await expect(page.locator('.community-import[data-nosnippet] input[type=file]')).toBeEnabled();
+      await page.locator('.library-history-entry a').click();
+      await expect(page.locator('meta[name=robots]')).toHaveAttribute('content', 'noindex, follow');
+      await expect(page.locator('link[rel=canonical]')).toHaveCount(0);
+    } else if (path === '/library/dictionary') {
       await page.getByRole('textbox').fill('apple'); await page.getByRole('textbox').press('Enter');
       await expect(page.locator('.dictionary-results h3')).toHaveText('apple');
     } else if (path === '/library/grammar') {
@@ -745,7 +794,7 @@ for (const path of paths) test(`public markup hydrates without replacement or er
       await expect(page.getByRole('treeitem', { name: 'NN', exact: true })).toHaveCount(1);
     } else if (path === '/writing') {
       await page.locator('.writing-empty-create').click();
-      await expect(page.locator('.writing-page[data-nosnippet] .tiptap')).toBeEditable();
+      await expect(page.locator('.writing-page[data-nosnippet] .docx-pages')).toBeEditable();
     } else if (path === '/introduction') {
       await page.locator('.welcome-start').click();
       await expect(page).toHaveURL(/\/start$/);
@@ -786,11 +835,11 @@ for (const [part, asset] of [
     await quote.getByRole('button', { name: '重试', exact: true }).click();
     await expect(quote).toHaveAttribute('data-quote-id', /^wikiquote-[a-f0-9]{64}$/);
     expect(recoveredRequests).toBeGreaterThan(0);
-    const catalogue = JSON.parse(readFileSync('content/daily-quotes-runtime.json', 'utf8')) as { quotes: { id: string; text: string; pageTitle: string; locator?: string }[] };
+    const catalogue = JSON.parse(readFileSync('content/daily-quotes-runtime.json', 'utf8')) as { quotes: { id: string; text: string; credit: string }[] };
     const id = await quote.getAttribute('data-quote-id'), displayed = catalogue.quotes.find(entry => entry.id === id);
     expect(displayed).toBeDefined();
     expect(await quote.locator('blockquote').textContent()).toBe(displayed!.text);
-    await expect(quote.locator('.daily-quote-attribution a')).toHaveText(displayed!.pageTitle + (displayed!.locator ? ` · ${displayed!.locator}` : ''));
+    await expect(quote.locator('.daily-quote-attribution a')).toHaveText(displayed!.credit);
     await expect(quote.getByRole('status')).toHaveCount(0);
     await page.locator('.welcome-start').click();
     await expect(page).toHaveURL(/\/start$/);
@@ -801,7 +850,7 @@ for (const [part, asset] of [
 for (const [entry, gate] of [['/introduction', 'messages-zh-Hans'], ['/introduction', 'Welcome'], ['/', 'Welcome']]) test(`${entry === '/' ? 'First-visit root' : 'Introduction'} prepares its complete quotation while ${gate} is pending without delaying controls`, async ({ browser }) => {
   const context = await browser.newContext({ locale: 'zh-CN', reducedMotion: 'reduce', serviceWorkers: 'block', viewport: { width: 390, height: 844 } });
   const page = await context.newPage(), requested = new Set<string>(), errors: string[] = [];
-  const catalogue = JSON.parse(readFileSync('content/daily-quotes-runtime.json', 'utf8')) as { quotes: { id: string; text: string; pageTitle: string; locator?: string }[] };
+  const catalogue = JSON.parse(readFileSync('content/daily-quotes-runtime.json', 'utf8')) as { quotes: { id: string; text: string; credit: string }[] };
   const previous = catalogue.quotes[0];
   const index = JSON.parse(readFileSync('content/daily-quote-index.json', 'utf8')) as { id: string; pageTitle: string; eligible: boolean }[];
   const calendar = JSON.parse(readFileSync('content/quote-calendar.json', 'utf8')) as { date: string; pages: string[] }[];
@@ -861,7 +910,7 @@ for (const [entry, gate] of [['/introduction', 'messages-zh-Hans'], ['/introduct
     expect(displayed).toBeDefined(); expect(id).not.toBe(previous.id);
     expect(await quote.locator('blockquote').textContent()).toBe(displayed!.text);
     expect(displayed!.text).not.toBe(previous.text);
-    await expect(quote.locator('.daily-quote-attribution a')).toHaveText(displayed!.pageTitle + (displayed!.locator ? ` · ${displayed!.locator}` : ''));
+    await expect(quote.locator('.daily-quote-attribution a')).toHaveText(displayed!.credit);
     await expect.poll(() => page.evaluate(() => localStorage.getItem('lingfern:last-daily-quote'))).toBe(id);
     expect(await page.evaluate(() => (window as unknown as { quoteDrawCount: () => number }).quoteDrawCount())).toBe(expectedDraws);
     expect(await page.evaluate(() => localStorage.getItem('lingfern.onboarding.seen'))).toBeNull();

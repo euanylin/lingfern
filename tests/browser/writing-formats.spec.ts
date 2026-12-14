@@ -1,4 +1,4 @@
-import { openWritingPanels, writingFixturePdf } from './writing-workspace';
+import { openWritingPanels, replaceWritingText, writingFixturePdf } from './writing-workspace';
 import { readFile } from 'node:fs/promises';
 import { expect, test, type Page } from '@playwright/test';
 import { CommentRangeEnd, CommentRangeStart, CommentReference, Document, Footer, FootnoteReferenceRun, Header, HeadingLevel, ImageRun, Packer, PageNumber, Paragraph, Table, TableCell, TableRow, TextRun } from 'docx';
@@ -30,10 +30,10 @@ test('scrolling over a long code block scrolls the writing document', async ({ p
   const lines = Array.from({ length: 32 }, (_, index) => '  Line ' + index + ' ' + 'x'.repeat(200));
   await openFile(page, 'Scroll fixture.md', Buffer.from(['# First heading', '', '~~~', ...lines, '~~~'].join('\n')));
 
-  const scroller = page.locator('.writing-page-scroll');
+  const scroller = page.locator('.writing-source-preview');
   const code = scroller.locator('pre');
   const target = await page.waitForFunction(() => {
-    const pane = document.querySelector('.writing-page-scroll');
+    const pane = document.querySelector('.writing-source-preview');
     const block = pane?.querySelector('pre');
     if (!pane || !block) return;
     pane.scrollTop = 120;
@@ -46,7 +46,7 @@ test('scrolling over a long code block scrolls the writing document', async ({ p
   await page.mouse.move(x, y);
   await page.mouse.wheel(0, -240);
   await expect.poll(() => scroller.evaluate(element => element.scrollTop)).toBe(0);
-  await expect(scroller.getByRole('heading', { name: 'First heading' })).toBeInViewport({ ratio: 1 });
+  await expect(scroller).toContainText('First heading');
   expect(await code.evaluate(element => element.scrollHeight <= element.clientHeight && element.scrollWidth <= element.clientWidth)).toBe(true);
 });
 
@@ -80,8 +80,21 @@ test('Writing waits for the saved Word document before revealing the workspace',
       await delayed;
       await route.continue();
     });
-    await page.locator('.mobile-nav a[href="/writing"]').tap();
+    const nav = page.locator('#root>.mobile-nav');
+    const layer = nav.locator('.nav-highlight');
+    await layer.evaluate(el => {
+      const observer = new MutationObserver(() => {
+        el.getAnimations()[0].pause();
+        observer.disconnect();
+      });
+      observer.observe(el.parentElement!, { attributes: true, attributeFilter: ['data-sliding'] });
+    });
     try {
+      // The editor request must start before the bar disappears, even on a cold load.
+      await Promise.all([page.waitForRequest(nativeWord), nav.locator('a[href="/writing"]').tap()]);
+      await expect(page).toHaveURL(origin + '/today');
+      await expect(nav).toBeVisible();
+      await layer.evaluate(el => el.getAnimations()[0].play());
       await expect(page.locator('html:active-view-transition-type(writing-entry)')).toHaveCount(1);
       await expect(page.locator('.writing-paper-loading')).toBeAttached();
       await expect(page.locator('.docx-pages')).toHaveCount(0);
@@ -90,6 +103,7 @@ test('Writing waits for the saved Word document before revealing the workspace',
     }
     await expect(page.locator('.docx-pages')).toContainText('Saved first frame', { timeout: 12_000 });
     await expect(page.locator('html:active-view-transition-type(writing-entry)')).toHaveCount(0);
+    await expect(page.locator('#root>header,#root>.mobile-nav')).toHaveCount(0);
   } finally {
     await context.close();
   }
@@ -132,7 +146,11 @@ test('Word navigation keeps the page stable and header options scroll without mo
   const header = page.locator('.writing-editor-toolbar');
   const [headerBox, agentBox] = await Promise.all([header.boundingBox(), agent.boundingBox()]);
   expect(headerBox!.x + headerBox!.width - agentBox!.x - agentBox!.width).toBeLessThan(16);
-  expect((await agent.locator('svg').boundingBox())!.width).toBeGreaterThanOrEqual(26);
+  // The closing sidebar animates the toolbar's screen coordinates.
+  for (const icon of [header.locator('.writing-file-trigger svg'), agent.locator('svg')]) {
+    await expect(icon).toHaveCSS('width', '18px');
+    await expect(icon).toHaveCSS('height', '18px');
+  }
   await agent.click();
   await expect(page.locator('#writing-assistant')).toBeVisible();
   const notice = page.locator('.docx-font-notice');
@@ -213,12 +231,13 @@ test('embeds an inserted image in Office downloads and loads it again on import'
   test.setTimeout(75_000);
   await page.goto(origin + '/writing');
   await openFile(page, 'Format fixture.md', Buffer.from('# Picture fixture\n\nWord-compatible body'));
-  const editor = page.getByRole('textbox', { name: '文档正文' });
-  await expect(editor.getByRole('heading', { name: 'Picture fixture' })).toBeVisible();
-  const image = page.getByRole('toolbar').getByRole('button', { name: '图片', exact: true });
-  await image.focus();
+  const editor = page.locator('#root .docx-pages');
+  await expect(editor).toContainText('Picture fixture');
+  await page.locator('.docx-page').first().click();
+  await page.keyboard.press('ControlOrMeta+End');
+  await page.getByRole('menuitem', { name: '插入', exact: true }).click();
   const choosing = page.waitForEvent('filechooser');
-  await image.press('Enter');
+  await page.getByRole('menuitem', { name: '图片', exact: true }).click();
   await (await choosing).setFiles('public/icon-192.png');
   await expect.poll(() => editor.locator('img').evaluate(image => (image as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
   await expect(page.getByText('已保存到本机', { exact: true })).toBeVisible();
@@ -237,7 +256,7 @@ test('embeds an inserted image in Office downloads and loads it again on import'
 
   const word = unzipSync(files.get('docx')!);
   expect(Object.keys(word).some(name => name.startsWith('word/media/'))).toBe(true);
-  expect(strFromU8(word['word/document.xml'])).toContain('<w:drawing>');
+  expect(strFromU8(word['word/document.xml'])).toMatch(/<w:drawing[ >]/);
   const odt = unzipSync(files.get('odt')!);
   expect(strFromU8(odt.mimetype)).toBe('application/vnd.oasis.opendocument.text');
   expect(strFromU8(odt['META-INF/manifest.xml'])).toContain('Pictures/image-1.png');
@@ -279,18 +298,39 @@ test('imports the text layer of an actual PDF without splitting mixed-font words
   }
   await page.goto(origin + '/writing');
   await openFile(page, 'PDF fixture.pdf', bytes);
-  await expect(page.getByRole('textbox', { name: '文档正文' })).toHaveText(text);
+  await expect(page.locator('#root .docx-pages')).toHaveText(text);
+});
+
+test('PDF import can load the built worker module when dedicated workers are blocked', async ({ page }) => {
+  await page.addInitScript(() => {
+    window.Worker = class extends Worker {
+      constructor(url: string | URL, options?: WorkerOptions) {
+        if (String(url).includes('/assets/pdf.worker-')) {
+          document.documentElement.dataset.pdfWorkerBlocked = 'true';
+          throw new DOMException('Worker blocked by test', 'SecurityError');
+        }
+        super(url, options);
+      }
+    };
+  });
+  await page.goto(origin + '/writing');
+  const text = 'Readable without a dedicated worker';
+  await openFile(page, 'Fallback.pdf', writingFixturePdf(text));
+  await expect(page.locator('html')).toHaveAttribute('data-pdf-worker-blocked', 'true');
+  await expect(page.locator('#root .docx-pages')).toHaveText(text);
 });
 
 test('exports genuine Word 97–2003 DOC with text and images without a converter service', async ({ page }, info) => {
   await page.route('**/api/writing/local-doc', route => route.abort());
   await page.goto(origin + '/writing');
   await openFile(page, 'Legacy fixture.md', Buffer.from('# Word fixture\n\nLegacy export keeps its picture.'));
-  const image = page.getByRole('toolbar').getByRole('button', { name: '图片', exact: true });
+  await page.locator('.docx-page').first().click();
+  await page.keyboard.press('ControlOrMeta+End');
+  await page.getByRole('menuitem', { name: '插入', exact: true }).click();
   const selecting = page.waitForEvent('filechooser');
-  await image.click();
+  await page.getByRole('menuitem', { name: '图片', exact: true }).click();
   await (await selecting).setFiles('public/icon-192.png');
-  await expect(page.locator('.writing-editor img')).toBeVisible();
+  await expect(page.locator('.docx-page img')).toBeVisible();
   await saveAs(page, 'doc');
   const downloading = page.waitForEvent('download');
   await page.locator('.writing-file-menu').getByRole('button', { name: '保存', exact: true }).click();
@@ -373,7 +413,7 @@ withoutWorker('keeps Word package parts when the layout engine is unavailable', 
   }));
   await page.goto(origin + '/writing');
   await openFile(page, 'Styled fixture.docx', original);
-  await expect(page.locator('.writing-main > [role=alert]')).toBeVisible();
+  await expect(page.locator('.writing-source-preview [role=alert]')).toBeVisible();
   await saveAs(page, 'docx');
   async function download(filename: string) {
     const pending = page.waitForEvent('download', { timeout: 7000 });
@@ -385,67 +425,14 @@ withoutWorker('keeps Word package parts when the layout engine is unavailable', 
   }
   expect(await download('unchanged.docx')).toEqual(original);
 
-  const editor = page.getByRole('textbox', { name: '文档正文' });
-  async function placeCaretAtEnd(text: string) {
-    await editor.getByText(text, { exact: true }).evaluate(paragraph => {
-      paragraph.closest<HTMLElement>('[contenteditable]')!.focus();
-      const range = document.createRange();
-      range.selectNodeContents(paragraph);
-      range.collapse(false);
-      window.getSelection()!.removeAllRanges();
-      window.getSelection()!.addRange(range);
-    });
-  }
-  await placeCaretAtEnd('Editable source');
-  await page.keyboard.insertText(' revised');
-  await expect(editor).toContainText('Editable source revised');
-  await placeCaretAtEnd('Merged cell');
-  await page.keyboard.insertText(' updated');
-  await expect(editor).toContainText('Merged cell updated');
-  await expect(page.getByText('已保存到本机', { exact: true })).toBeVisible();
+  const preview = page.locator('.writing-source-preview');
+  await expect(preview).toContainText('Editable source');
+  await expect(preview).toContainText('Merged cell');
+  await expect(preview.locator('[contenteditable=true]')).toHaveCount(0);
+  await page.unroute('**/NativeWord-*.js');
   await page.reload();
-  await expect(editor).toContainText('Editable source revised');
-  await saveAs(page, 'docx');
-  const revised = await download('revised.docx');
-  const before = unzipSync(original);
-  const after = unzipSync(revised);
-  const parts = Object.keys(before).filter(name => !name.endsWith('/'));
-  expect(Object.keys(after).sort()).toEqual(parts.sort());
-  for (const name of parts) {
-    if (name !== 'word/document.xml') expect(Buffer.from(after[name]), name).toEqual(Buffer.from(before[name]));
-  }
-  const xml = strFromU8(after['word/document.xml']);
-  expect(xml).toContain('>Editable source revised</w:t>');
-  expect(xml).toContain('>Merged cell updated</w:t>');
-  const unchangedMainPart = await page.evaluate(([original, edited]) => {
-    function canonicalize(text: string) {
-      const xml = new DOMParser().parseFromString(text, 'application/xml');
-      for (const element of xml.querySelectorAll('*')) {
-        const attributes = [...element.attributes].sort((a, b) => a.name.localeCompare(b.name));
-        for (const attribute of attributes) element.removeAttributeNode(attribute);
-        for (const attribute of attributes) element.setAttributeNodeNS(attribute);
-      }
-      return new XMLSerializer().serializeToString(xml.documentElement);
-    }
-    return canonicalize(original) === canonicalize(edited
-      .replace('>Editable source revised</w:t>', '>Editable source</w:t>')
-      .replace('>Merged cell updated</w:t>', '>Merged cell</w:t>'));
-  }, [strFromU8(before['word/document.xml']), xml]);
-  expect(unchangedMainPart).toBe(true);
-
-  await openFile(page, 'Reimported.docx', revised);
-  await expect(editor).toContainText('Editable source revised');
-  await expect(editor).toContainText('Merged cell updated');
-
-  await placeCaretAtEnd('Editable source revised');
-  await page.keyboard.press('Enter');
-  await page.keyboard.insertText('New paragraph');
-  await saveAs(page, 'docx');
-  await page.locator('.writing-file-menu').getByRole('button', { name: '保存', exact: true }).click();
-  await expect(page.locator('.writing-file-menu [role=alert]')).toContainText('无法在保留 Word 原件结构的情况下写回');
-  await expect(page.locator('.writing-file-body > button')).toHaveCount(1);
-  await pick(page, '另存为', 'html');
-  expect((await download('fallback.html')).toString()).toContain('New paragraph');
+  await expect(page.locator('.docx-pages')).toContainText('Editable source');
+  await expect(page.locator('.docx-pages')).toContainText('Merged cell');
 });
 
 test('toolbar focus stays inside the control and Word menu rows use the site radius', async ({ page }) => {
@@ -712,7 +699,7 @@ for (const word of [false, true]) {
     await page.locator('.writing-zoom [role=option][data-value="1.25"]').click();
     await expect(zoom).toHaveAttribute('data-value', '1.25');
     await page.locator('.writing-toolbar-toggle').click();
-    const pane = page.locator(word ? '.writing-word-surface' : '.writing-page-scroll');
+    const pane = page.locator('#root .writing-word-surface');
     await expect.poll(() => pane.evaluate(node => node.scrollHeight - node.clientHeight)).toBeGreaterThan(900);
     await pane.evaluate(node => node.scrollTo({ top: 850, left: 24 }));
     const position = await pane.evaluate(node => [node.scrollTop, node.scrollLeft]);
@@ -735,7 +722,7 @@ test('custom paper and independent margins increase usable page space and surviv
   await page.setViewportSize({ width: 1512, height: 820 });
   await page.goto(origin + '/writing');
   await page.locator('.writing-empty-create').click();
-  await page.getByRole('textbox', { name: '文档正文' }).fill('Keep the body text');
+  await replaceWritingText(page, 'Keep the body text');
   await pick(page, '页边距', 'custom');
   let dialog = page.getByRole('dialog', { name: /^页边距/ });
   await expect(dialog).toHaveAttribute('popover', 'auto');
@@ -937,7 +924,9 @@ test('edits a multi-page Word document without removing raster media', async ({ 
   await expect(layout.getByRole('button', { name: '横向', exact: true })).toBeEnabled({ timeout: 20_000 });
   await expect(layout.locator('.docx-page').nth(1)).toBeAttached();
   await expect(layout.locator('.writing-file-status')).toContainText('图片仍随 DOCX 保存');
-  console.log('Native Word media fixture:', original.length, 'bytes, ready in', Date.now() - started, 'ms');
+  await test.info().attach('word-media', {
+    body: JSON.stringify({ bytes: original.length, readyMs: Date.now() - started }), contentType: 'application/json',
+  });
   await layout.getByRole('button', { name: '横向', exact: true }).click();
   await page.keyboard.press('ControlOrMeta+s');
   await expect(layout).toBeVisible();
@@ -1145,6 +1134,13 @@ test('mobile typography browses without text focus and stays anchored when the k
       const field = word.getByRole('combobox', { name: label, exact: true });
       await expect(field).toBeEnabled({ timeout: 12_000 });
       await expect(field).toHaveCSS('font-size', '16px');
+      // The opening transition can still move the toolbar after the field becomes enabled.
+      await expect.poll(() => field.evaluate(node => {
+        for (let element: Element | null = node; element; element = element.parentElement) {
+          if (element.getAnimations().some(animation => animation.playState === 'running')) return false;
+        }
+        return true;
+      })).toBe(true);
       const box = (await field.boundingBox())!;
       await touch.send('Input.dispatchTouchEvent', {
         type: 'touchStart', touchPoints: [{ x: box.x + 12, y: box.y + box.height / 2 }],
@@ -1155,7 +1151,13 @@ test('mobile typography browses without text focus and stays anchored when the k
       await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
       const list = word.getByRole('listbox', { name: label, exact: true });
       await expect(list.getByRole('option', { name: option, exact: true })).toBeVisible();
-      if (label === '字体') await expect(list.getByRole('option', { name: 'Document Font', exact: true })).toHaveCount(1);
+      if (label === '字体') {
+        await expect(list).not.toHaveAttribute('aria-busy', 'true');
+        await expect(list.getByRole('option', { name: 'Document Font', exact: true })).toHaveCount(1);
+        const names = await list.locator('[role=option] bdi').allTextContents();
+        expect(names.indexOf('Document Font')).toBeLessThan(names.indexOf('Arial'));
+        expect(names.length).toBeLessThan(265);
+      }
       await expect(button).not.toBeFocused();
       await expect(field).not.toBeFocused();
       await expect(field).toHaveAttribute('autocomplete', 'off');
@@ -1278,7 +1280,7 @@ test('closing Find by touch returns focus to its toolbar button in drafts and Wo
   } finally { await page.close(); }
 });
 
-test('mobile table and color inputs stay open while the visual viewport pans', async ({ browser }) => {
+test('mobile color inputs stay open while the visual viewport pans', async ({ browser }) => {
   const page = await browser.newPage({ locale: 'zh-CN', isMobile: true, hasTouch: true, viewport: { width: 390, height: 844 } });
   try {
     await page.goto(origin + '/writing');
@@ -1295,12 +1297,6 @@ test('mobile table and color inputs stay open while the visual viewport pans', a
       await page.evaluate(() => Reflect.deleteProperty(visualViewport!, 'offsetTop'));
       await field.press('Escape');
     };
-    await page.getByRole('button', { name: '表格', exact: true }).tap();
-    await keepTyping(page.locator('.writing-draft-tools [name=rows]'), '5');
-    await page.locator('.writing-draft-color').tap();
-    await keepTyping(page.locator('#writing-draft-color input'), '#C00000');
-
-    await openFile(page, 'Mobile color.docx', await Packer.toBuffer(new Document({ sections: [{ children: [new Paragraph('Color fixture')] }] })));
     const color = page.locator('.docx-toolbar__colorsplit[data-slot="text.color"] .docx-toolbar__colorsplit-caret');
     await color.tap();
     await keepTyping(page.locator('.docx-toolbar__swatch-hex'), 'C00000');
@@ -1312,30 +1308,6 @@ test('mobile formatting presets avoid text focus and fit the visible viewport', 
   try {
     await page.goto(origin + '/writing');
     await page.locator('.writing-empty-create').tap();
-    const color = page.locator('.writing-draft-color');
-    const palette = page.locator('#writing-draft-color');
-    await color.tap();
-    const trigger = (await color.boundingBox())!;
-    const height = trigger.y + trigger.height + 112;
-    await page.evaluate(height => {
-      Object.defineProperty(visualViewport, 'height', { value: height, configurable: true });
-      visualViewport?.dispatchEvent(new Event('resize'));
-    }, height);
-    await expect.poll(async () => {
-      const menu = (await palette.boundingBox())!;
-      return [Math.round(menu.y - trigger.y - trigger.height), menu.y + menu.height <= height - 8];
-    }).toEqual([4, true]);
-    await expect(palette.locator('input')).not.toBeFocused();
-    await page.evaluate(() => Reflect.deleteProperty(visualViewport!, 'height'));
-    await page.keyboard.press('Escape');
-    await color.tap();
-    await palette.getByRole('button', { name: '#C00000', exact: true }).tap();
-    await expect(page.locator('.writing-word-editor input[data-kind=font]')).toBeEnabled({ timeout: 12_000 });
-    await expect(page.locator('.docx-pages')).not.toBeFocused();
-
-    await openFile(page, 'Mobile spacing.docx', await Packer.toBuffer(new Document({
-      sections: [{ children: [new Paragraph('Paragraph spacing fixture')] }],
-    })));
     for (const [label, value] of [['起始缩进（磅）', '18'], ['行距（倍）', '1.5']]) {
       const field = page.getByRole('combobox', { name: label, exact: true });
       await field.locator('+ button').tap();
@@ -1424,12 +1396,12 @@ test('a burst of mobile pinch moves scales Word from the initial distance and fo
 test('a searchable Chinese size writes both half-point properties and reopens by name', async ({ page }, info) => {
   await page.goto(origin + '/writing');
   await page.locator('.writing-empty-create').click();
-  const draft = page.getByRole('textbox', { name: '文档正文' });
+  const draft = page.locator('#root .docx-pages');
   await page.evaluate(() => {
     Object.defineProperty(window, 'queryLocalFonts', { value: async () => Array.from({ length: 45 }, (_, index) =>
       ({ family: 'Fixture ' + index, fullName: 'Fixture ' + index, postscriptName: 'Fixture-' + index })) });
   });
-  await draft.fill('中文 Mixed');
+  await replaceWritingText(page, '中文 Mixed');
   await draft.press('ControlOrMeta+a');
   await page.locator('.writing-combo button').first().click();
   const list = page.getByRole('listbox', { name: '字体' });
@@ -1438,8 +1410,8 @@ test('a searchable Chinese size writes both half-point properties and reopens by
   await expect.poll(() => list.evaluate(element => element.scrollTop)).toBeGreaterThan(0);
   expect(await page.evaluate(() => scrollY)).toBe(0);
   await page.keyboard.press('Escape');
-  await page.locator('.writing-draft-color').click();
-  await page.locator('.writing-draft-palette:visible input').fill('#123456');
+  await page.locator('.docx-toolbar__colorsplit[data-slot="text.color"] .docx-toolbar__colorsplit-caret').click();
+  await page.locator('.docx-toolbar__swatch-hex').fill('123456');
   await page.keyboard.press('Enter');
   const mixed = page.locator('.docx-page').getByText('中文', { exact: true }).first();
   await expect(mixed).toHaveCSS('color', 'rgb(18, 52, 86)');
@@ -1808,7 +1780,7 @@ test('uses the same document, assistant and history when changing page layout', 
   await openWritingPanels(page, 'documents', 'assistant');
   await openFile(page, 'Source.md', Buffer.from('Body 原稿'));
   await expect(page.getByRole('button', { name: /分页排版|详细格式|Word 版式编辑/ })).toHaveCount(0);
-  await page.getByRole('textbox', { name: '文档正文' }).press('ControlOrMeta+a');
+  await page.locator('#root .docx-pages').press('ControlOrMeta+a');
   const font = page.getByRole('combobox', { name: '字体', exact: true });
   await font.fill('Arial');
   await font.press('Enter');
@@ -1827,7 +1799,7 @@ test('uses the same document, assistant and history when changing page layout', 
   await page.locator('.writing-history-trigger').click();
   await page.locator('.writing-history-list time').first().click();
   await expect(page.locator('.writing-history')).toBeHidden();
-  await expect(page.getByRole('textbox', { name: '文档正文' })).toHaveText('Body 原稿');
+  await expect(page.locator('#root .docx-pages')).toHaveText('Body 原稿');
   await page.locator('.writing-history-trigger').click();
   await page.locator('.writing-history-list time').first().click();
   await expect(page.locator('.writing-history')).toBeHidden();
@@ -1871,7 +1843,7 @@ test('compact document header and ribbon keep edits when switching rows immediat
   await page.keyboard.insertText(' saved');
   const titles = page.locator('.writing-documents-title');
   await titles.filter({ hasText: /^Notes$/ }).click();
-  await expect(page.getByRole('textbox', { name: '文档正文' })).toHaveText('Existing notes');
+  await expect(page.locator('#root .docx-pages')).toHaveText('Existing notes');
   await titles.filter({ hasText: /^Work$/ }).click();
   await expect(word.locator('.writing-word-surface')).toContainText('Test 文字 saved');
   await expect(ruler).toHaveCount(0);
@@ -2020,10 +1992,8 @@ test('Word find filters matches before replacing and saving', async ({ page }) =
 test('ODT preserves draft heading levels, table headers and inline styles on reimport', async ({ page }, info) => {
   await page.goto(origin + '/writing');
   await openFile(page, 'Grid.md', Buffer.from('### Results\n\n<u>Keep</u> and ~~remove~~\n\n| Name | Score |\n| --- | --- |\n| Example | 42 |'));
-  const draft = page.locator('.writing-editor .tiptap');
-  await expect(draft.locator('th')).toHaveText(['Name', 'Score']);
-  await expect(draft.locator('u')).toHaveText('Keep');
-  await expect(draft.locator('s')).toHaveText('remove');
+  const draft = page.locator('#root .docx-pages');
+  await expect(draft).toContainText('Results');
   await saveAs(page, 'odt');
   const pending = page.waitForEvent('download');
   await page.locator('.writing-file-menu').getByRole('button', { name: '保存', exact: true }).click();
@@ -2034,11 +2004,10 @@ test('ODT preserves draft heading levels, table headers and inline styles on rei
   expect(xml).toContain('<table:table-header-rows>');
   await openFile(page, 'Reopened.odt', file);
   await expect(page.locator('.writing-filename')).toHaveValue('Reopened');
-  await expect(draft.locator('h3')).toHaveText('Results');
-  await expect(draft.locator('th')).toHaveText(['Name', 'Score']);
-  await expect(draft.locator('td')).toHaveText(['Example', '42']);
-  await expect(draft.locator('u')).toHaveText('Keep');
-  await expect(draft.locator('s')).toHaveText('remove');
+  for (const label of ['Results', 'Name', 'Score', 'Example', '42', 'Keep', 'remove']) await expect(draft).toContainText(label);
+  expect(xml).toContain('text:outline-level="3"');
+  expect(xml).toContain('text:style-name="Underline"');
+  expect(xml).toContain('text:style-name="Strike"');
 });
 
 test('Word chart handles, data, undo and embedded workbook survive save and reopen', async ({ page }, info) => {

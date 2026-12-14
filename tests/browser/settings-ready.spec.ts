@@ -156,9 +156,8 @@ test('Today retains its chosen quotation across navigation while refresh and day
     await page.locator('nav a[href="/today"]:visible').first().click();
     await expect(quote).toHaveAttribute('data-quote-id', id);
   }
-  await page.locator('.daily-quote-next').focus();
-  await page.keyboard.press('Enter');
-  await expect(page.locator('.daily-quote-next')).toBeFocused();
+  await page.reload();
+  await expect(quote.locator('blockquote')).toBeVisible();
   await expect(quote).not.toHaveAttribute('data-quote-id', id);
   id = (await quote.getAttribute('data-quote-id'))!;
   await page.locator('nav a[href="/settings"]:visible').first().click();

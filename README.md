@@ -6,7 +6,7 @@
 
 <img src="public/icon.svg" width="96" alt="Lingfern">
 
-Lingfern combines English reading and listening practice with reference tools for vocabulary, usage, pronunciation and syntax. For learners aged 16 and up with A1–C2 goals, practice is generated on the device from texts and recordings. Install the resources you need to study offline without an account.
+Lingfern combines English reading and listening practice with reference tools for vocabulary, usage, pronunciation, syntax and morphology. For learners aged 16 and up with A1–C2 goals, practice is generated on the device from texts and recordings. Install the resources you need to study offline without an account.
 
 Writing offers local drafts, paginated Word editing and an optional AI assistant for feedback and suggested edits.
 
@@ -69,7 +69,7 @@ On Today, choose topics, materials and question types separately for Reading and
 | Practice | Teaching examples, three hints (goal, clue, language), dictionary support and self-assessment where available. |
 | Test | The same practice snapshot without assistance or AI; feedback after completion. Audio replay/seeking remain available. |
 
-Objective answers receive task-specific scores and explanations. Open responses use built-in feedback or self-assessment. Practice also offers optional AI feedback after submission. **Skip question** keeps your draft. Use **Resume answering** to return to it before you submit.
+Objective questions have task-specific scores and explanations. Use built-in feedback or self-assessment for open answers. After submitting a practice session, you can also request **AI grading** online. **Skip question** keeps your draft. Use **Resume answering** to return to it before you submit.
 
 <a id="readme-workspace"></a>
 
@@ -86,7 +86,9 @@ Objective answers receive task-specific scores and explanations. Open responses 
 
 Open [History](https://lingfern.com/progress) from Today to reopen sessions, review answers or resume work. You can delete a session or a standalone synced record after confirmation. Deleting a Combined session removes both linked parts. Confirm completion times if clock-correction controls appear.
 
-The activity fern reflects saved work, not certified proficiency. Daily quotations include their source, expansion for long text and a control to choose another quote.
+In **Settings → [Today’s companion](https://lingfern.com/settings/growth)**, choose from 40 designs, customise one or import your own. Saved practice and lookups drive growth. [Work format and examples in Chinese](docs/growth.md)
+
+Daily quotations link to their sources. Expand long passages or refresh the page for a different quotation.
 
 <a id="readme-library"></a>
 
@@ -98,24 +100,26 @@ In [Library](https://lingfern.com/library), open **Reference** for these tools.
 |---|---|
 | [Dictionary](https://lingfern.com/library/dictionary) | Look up words and their English definitions, including from selected reading text. |
 | [English usage dictionary](https://lingfern.com/library/grammar) | Keyword search, alphabetical browsing and expandable explanations. |
-| [IPA sound chart](https://lingfern.com/library/ipa) | Play sounds in either view. Simple includes English example words. Detailed shows the full IPA chart. |
-| [Syntax tree](https://lingfern.com/library/trees) | Generate and edit nine tree presentations, save named snapshots, and export SVG, PNG, WebP, JPEG or PDF. |
+| [IPA sound chart](https://lingfern.com/library/ipa) | Choose one of 13 languages in Simple. Detailed can highlight one language or compare two. Clear all selections to hear sounds on the IPA reference chart without opening the details panel. |
+| [Structure tree](https://lingfern.com/library/trees) | Analyze English sentences and phrases in nine syntax formats, or explore word formation with a morphology tree. |
 
 The usage dictionary shows explanations in the interface language, with English as a fallback. Examples, patterns and contrasts are in English.
 
 Choose Cambridge, Oxford Learner’s Dictionaries, Wiktionary or Merriam-Webster for external lookup. Links open the provider's website; usage links use Cambridge Grammar.
 
-Open [Bookmarks](https://lingfern.com/library/saved) from the dictionary. Use ★/☆ beside a definition to save or remove it. Use [History](https://lingfern.com/library/history) at the top of the Library to reopen dictionary, usage or IPA lookups and named syntax-tree saves.
+Open [Bookmarks](https://lingfern.com/library/saved) from the dictionary. Use ★/☆ beside a definition to save or remove it. Use [History](https://lingfern.com/library/history) at the top of the Library to reopen dictionary, usage or IPA lookups and named structure trees.
 
 <a id="readme-syntax-tree"></a>
 
-### Syntax tree
+### Structure tree
 
-Enter a sentence, bracketed tree, outline or dependency notation. Press **Enter** to draw or **Shift+Enter** to add a line. The editor also accepts one CCGbank AUTO derivation and keeps its categories and branches.
+**Syntax tree** · Enter a sentence, bracketed tree, outline or dependency notation. Press **Enter** to draw or **Shift+Enter** to add a line. The editor also accepts one CCGbank AUTO derivation and keeps its categories and branches.
 
 With **Move** on, drag a constituent onto its new parent. Each move of the same constituent leaves another trace with the same index. In a dependency tree this changes the head and preserves word order. Press Escape to exit. Right-click or long-press a node for its menu.
 
-Edits automatically restore from one device-local draft per profile; these tree drafts are excluded from backup and sync. Use **Save** for a separate named history snapshot.
+**Morphology tree** · Enter an English word such as `unlockable`, a segmentation or a sequence such as `happy → happiness`. Press **Enter**, select a reading and edit the node label. The speech bubble opens the assistant. Each mode has its own built-in skills. Local analysis works without an API key.
+
+Drafts and conversations stay on this device, separate from sync and backups. **Save** adds a named snapshot to History. Export JSON to keep the tree editable, or choose SVG, PNG, WebP, JPEG or PDF for presentation. See the [structure tree guide in Chinese](docs/structure-tree.md) for coverage and analysis conventions.
 
 <a id="readme-offline"></a>
 
@@ -137,7 +141,9 @@ Switch profiles in **Settings → Backup**. Export a ZIP using the suggested `li
 
 Preview the profile and record counts before importing into a separate profile, which becomes active. Delete a local profile only after confirmation; other profiles and remote repository copies are retained. Deleting the last profile creates a replacement local profile.
 
-The profile ZIP is **unencrypted**. It contains sessions, answers and drafts, bookmarks, lookup history, feedback, preferences, and Writing documents including trash and saved versions. Keep it private. Reinstall resource packs and audio separately. API keys have their own encrypted export.
+The profile ZIP is **unencrypted**. It contains sessions, answers and drafts, bookmarks, lookup history, feedback, preferences, Today’s companion designs and images, and Writing documents including trash and saved versions. Keep it private. Reinstall resource packs and audio separately. API keys have their own encrypted export.
+
+Writing JSON restores documents and portable extensions as copies. Chats and unnamed tree drafts stay on this device. Store the encrypted key file and its passphrase separately.
 
 <a id="readme-sync"></a>
 
@@ -145,7 +151,9 @@ The profile ZIP is **unencrypted**. It contains sessions, answers and drafts, bo
 
 1. Connect GitHub in Settings, then select an account profile or copy your local profile into it.
 2. Create a dedicated **private** data repository with a README, grant the GitHub App access, then select and verify the repository in setup.
-3. Sync exchanges learning summaries, bookmarks, lookup history, preferences and supported deletions. When enabled, it also uploads [Writing revisions](docs/writing.md#github-sync) within the size limit, including embedded images and Word files. Offline changes wait for reconnection.
+3. Sync exchanges learning summaries, bookmarks, lookup history, preferences, Today’s companion designs and images, and supported deletions. When enabled, it also uploads [Writing revisions](docs/writing.md#github-sync) within the size limit, including embedded images and Word files. Offline changes wait for reconnection.
+
+A Writing revision over 220,000 UTF-8 bytes stays local. Export large documents separately. If a saved edit fails to enter the sync queue, use **Retry** in Writing.
 
 The card shows syncing/synced/offline-pending/failure status and the last successful time; use **Sync now / Retry**, pause automatic sync, or disconnect the repository binding in setup. Conflicting data can be exported when the recovery control appears. Sync does not transfer full sessions, answers or installed audio: use a backup for full records.
 
@@ -155,7 +163,9 @@ The card shows syncing/synced/offline-pending/failure status and the last succes
 
 ## Writing, AI and MCP
 
-Use [Writing](https://lingfern.com/writing) to edit, save and export documents locally. Its optional Assistant offers English writing and research skills. Manage models in **Settings → API**, which also powers optional feedback on open Reading and Listening answers after practice. [Writing and API guide](docs/writing.md) · `+` · `/` skill · `@` pack
+Edit and export local documents in [Writing](https://lingfern.com/writing). In the assistant, use `+` to browse skills, `/` to pick a skill and `@` to select a pack.
+
+In **[Settings → API](https://lingfern.com/settings/api)**, add a key and select a model. The tree and companion assistants use the Writing model. Reading and Listening can each use a different model. [Writing and API guide](docs/writing.md)
 
 Review changes before accepting them and keep the original file for [complex Word layouts](docs/writing-docx.md).
 
@@ -168,7 +178,7 @@ Review changes before accepting them and keep the original file for [complex Wor
 
 Fourteen interface languages; light/dark/system themes; separate desktop/mobile text, icon or combined navigation; default online dictionary; adjustable starting points and interests; keyboard/touch access and reduced-motion support.
 
-Color themes are in **Settings** → **Color theme**. Choose from **33 palettes**: **Default** plus 32 alternatives including **Fern**, each with light and dark colors. System/Light/Dark is saved separately. Saved colors apply across the site, Introduction and installed offline pages, including the logo and Today fern.
+Color themes are in **Settings** → **Color theme**. Choose from **33 palettes**: **Default** plus 32 alternatives including **Fern**, each with light and dark colors. System/Light/Dark is saved separately. Saved colors apply across the site, Introduction and installed offline pages, including the logo and default Boston fern on Today.
 
 English material stays English. A1–A2 reviewed guidance has translated support; B1–C2 guidance and About remain English.
 

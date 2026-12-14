@@ -6,7 +6,7 @@
 
 <img src="../public/icon.svg" width="96" alt="Lingfern">
 
-Lingfern verbindet englisches Lese- und Hörtraining mit Nachschlagewerkzeugen für Wortschatz, Sprachgebrauch, Aussprache und Satzbau. Die Übungen entstehen auf deinem Gerät aus Texten und Aufnahmen und richten sich an Lernende ab 16 Jahren mit Zielen von A1 bis C2. Nach der Installation der benötigten Materialien kannst du offline und ohne Konto lernen.
+Lingfern verbindet englisches Lese- und Hörtraining mit Nachschlagewerkzeugen für Wortschatz, Sprachgebrauch, Aussprache, Satzbau und Wortbildung. Die Übungen entstehen auf deinem Gerät aus Texten und Aufnahmen und richten sich an Lernende ab 16 Jahren mit Zielen von A1 bis C2. Nach der Installation der benötigten Materialien kannst du offline und ohne Konto lernen.
 
 Im Schreibbereich kannst du lokale Entwürfe und Word-Dokumente in der Seitenansicht bearbeiten und optional einen KI-Assistenten um Feedback oder Änderungsvorschläge bitten.
 
@@ -69,7 +69,7 @@ Wähle auf Heute Themen, Materialien und Fragetypen für Lesen und Hören getren
 | Übung | Verfügbare Beispiele, drei Hinweise (Ziel, Anhaltspunkt, Sprache), Wörterbuch und Selbsteinschätzung. |
 | Test | Dieselbe Übung ohne Hilfen oder KI; Rückmeldung nach Abschluss. Wiederholen und Springen im Audio bleiben möglich. |
 
-Objektive Fragen werden mit passenden Erklärungen bewertet. Offene Antworten erhalten keine automatische Bewertung. **Frage überspringen / Antwort fortsetzen** bewahrt Entwürfe und zählt Überspringen nicht als richtig.
+Für objektive Fragen erhältst du Punkte und Erklärungen. Nutze bei offenen Antworten die integrierten Rückmeldungen oder die Selbsteinschätzung. Nach der Abgabe einer Übung kannst du online eine **KI-Bewertung** anfordern. **Frage überspringen / Antwort fortsetzen** bewahrt Entwürfe und zählt Überspringen nicht als richtig.
 
 <a id="readme-workspace"></a>
 
@@ -86,7 +86,9 @@ Objektive Fragen werden mit passenden Erklärungen bewertet. Offene Antworten er
 
 Öffne auf Heute den [Verlauf](https://lingfern.com/progress), um Übungen und Antworten anzusehen oder eine Übung fortzusetzen. Nach Bestätigung lassen sich eine Übung oder ein eigenständiger synchronisierter Eintrag löschen. Das Löschen einer kombinierten Übung entfernt beide verbundenen Teile. Wenn die Zeitkorrektur angeboten wird, kannst du den Abschlusszeitpunkt bestätigen.
 
-Der Farn zeigt gespeicherte Aktivität, keine zertifizierte Fähigkeit. Tageszitate haben Quellenangaben, eine Aufklappfunktion für lange Texte und einen Wechsel zum nächsten Zitat.
+Unter **Einstellungen → [Begleiter des Tages](https://lingfern.com/settings/growth)** kannst du aus 40 Motiven wählen, sie anpassen oder eigene Werke importieren. Gespeicherte Übungen und Suchanfragen bestimmen das Wachstum. Profilsicherungen und die aktivierte GitHub-Synchronisierung enthalten Werke und Bilder. [Anleitung und Beispiele auf Chinesisch](growth.md)
+
+Jedes Tageszitat verlinkt auf die Quelle. Lange Texte lassen sich aufklappen. Beim Neuladen der Seite erscheint ein anderes Zitat.
 
 <a id="readme-library"></a>
 
@@ -98,24 +100,26 @@ In der [Bibliothek](https://lingfern.com/library) findest du diese Werkzeuge unt
 |---|---|
 | [Wörterbuch](https://lingfern.com/library/dictionary) | Wörter mit englischen Definitionen nachschlagen, auch aus ausgewähltem Lesetext. |
 | [Wörterbuch zum englischen Sprachgebrauch](https://lingfern.com/library/grammar) | Stichwortsuche, alphabetisches Blättern und aufklappbare Erläuterungen. |
-| [IPA-Lauttabelle](https://lingfern.com/library/ipa) | Beide Ansichten spielen Laute ab. Die einfache Ansicht enthält englische Beispielwörter, die detaillierte zeigt die vollständige IPA-Tabelle. |
-| [Syntaxbaum](https://lingfern.com/library/trees) | Neun Darstellungen erzeugen und bearbeiten, benannte Momentaufnahmen speichern sowie SVG, PNG, WebP, JPEG oder PDF exportieren. |
+| [IPA-Lauttabelle](https://lingfern.com/library/ipa) | Wähle in der einfachen Ansicht eine von 13 Sprachen. In der Detailansicht kannst du eine Sprache markieren oder zwei vergleichen. Ohne Auswahl spielt die IPA-Referenztabelle die Laute beim Anklicken direkt ab. |
+| [Strukturbaum](https://lingfern.com/library/trees) | Englische Sätze und Phrasen in neun Syntaxdarstellungen oder den Aufbau englischer Wörter analysieren. |
 
 Das Gebrauchswörterbuch zeigt Erklärungen in der Sprache der Benutzeroberfläche und greift bei fehlender Übersetzung auf Englisch zurück. Beispiele, Muster und Gegenüberstellungen sind auf Englisch.
 
 Wähle Cambridge, Oxford Learner’s Dictionaries, Wiktionary oder Merriam-Webster für externe Suchen. Links öffnen die Website des Anbieters; Verweise zum Sprachgebrauch verwenden Cambridge Grammar.
 
-Die [Lesezeichen](https://lingfern.com/library/saved) öffnest du im Wörterbuch. Mit ★/☆ neben einer Definition speicherst oder entfernst du sie. Über den [Verlauf](https://lingfern.com/library/history) oben in der Bibliothek kannst du Wörterbuch-, Gebrauchs- und IPA-Abfragen sowie benannt gespeicherte Syntaxbäume erneut öffnen.
+Die [Lesezeichen](https://lingfern.com/library/saved) öffnest du im Wörterbuch. Mit ★/☆ neben einer Definition speicherst oder entfernst du sie. Über den [Verlauf](https://lingfern.com/library/history) oben in der Bibliothek kannst du Wörterbuch-, Gebrauchs- und IPA-Abfragen sowie benannt gespeicherte Strukturbäume erneut öffnen.
 
 <a id="readme-syntax-tree"></a>
 
-### Syntaxbaum
+### Strukturbaum
 
-Gib einen Satz, einen Klammerbaum, eine eingerückte Gliederung oder eine Dependenznotation ein. **Enter** zeichnet den Baum, **Umschalt+Enter** fügt einen Zeilenumbruch ein. Eine eingefügte CCGbank-AUTO-Ableitung behält ihre Kategorien und Verzweigungen.
+**Syntaxbaum** · Gib einen Satz, einen Klammerbaum, eine eingerückte Gliederung oder eine Dependenznotation ein. **Enter** zeichnet den Baum, **Umschalt+Enter** fügt einen Zeilenumbruch ein. Eine eingefügte CCGbank-AUTO-Ableitung behält ihre Kategorien und Verzweigungen.
 
 Aktiviere **Bewegung** und ziehe die Konstituente auf ihren neuen Elternknoten. Jeder weitere Schritt hinterlässt eine Spur mit demselben Index. Im Dependenzbaum ändert sich der Kopf bei gleicher Wortfolge. Escape beendet den Modus. Rechtsklick oder langes Drücken öffnet das Knotenmenü.
 
-Pro Profil wird ein lokaler Entwurf automatisch gespeichert und wiederhergestellt; diese Baumentwürfe sind von Sicherung und Synchronisierung ausgeschlossen. **Speichern** erstellt eine getrennte benannte Momentaufnahme im Verlauf.
+**Morphologiebaum** · Gib ein englisches Wort wie `unlockable`, eine Zerlegung oder Schritte wie `happy → happiness` ein. Drücke **Enter**, wähle eine Lesart und bearbeite die Knotenbeschriftung. Die Sprechblase öffnet den Assistenten mit eigenen Fähigkeiten je Modus. Die lokale Analyse funktioniert ohne API.
+
+Entwürfe und Chats bleiben auf dem Gerät und sind von Sicherung und Synchronisierung ausgenommen. **Speichern** legt einen benannten Stand im Verlauf ab. JSON erhält die Bearbeitbarkeit. Für die Darstellung stehen SVG, PNG, WebP, JPEG und PDF bereit.
 
 <a id="readme-offline"></a>
 
@@ -139,6 +143,8 @@ Prüfe vor dem Import Namen und Anzahl der Einträge. Nach der Bestätigung wird
 
 Die ZIP-Datei des Profils ist **unverschlüsselt**. Sie enthält Sitzungen, Antworten und Entwürfe, Lesezeichen, Suchverlauf, Rückmeldungen, Einstellungen und Schreibdokumente samt Papierkorb und gespeicherten Versionen. Bewahre sie sicher auf. Installiere Ressourcen und Audios separat und exportiere API-Schlüssel über die verschlüsselte Schlüsselsicherung.
 
+Die JSON-Sicherung des Schreibbereichs stellt Dokumente und übertragbare Erweiterungen als Kopien wieder her. Chats und unbenannte Baumentwürfe bleiben auf dem Gerät. Bewahre die Passphrase getrennt von der verschlüsselten Schlüsseldatei auf.
+
 <a id="readme-sync"></a>
 
 ## Automatische GitHub-Synchronisierung
@@ -146,6 +152,8 @@ Die ZIP-Datei des Profils ist **unverschlüsselt**. Sie enthält Sitzungen, Antw
 1. Verbinde GitHub in den Einstellungen und wähle ein Kontoprofil oder kopiere das lokale Profil dorthin.
 2. Erstelle ein eigenes **privates** Daten-Repository mit einer README-Datei. Gewähre der GitHub App Zugriff und wähle und prüfe das Repository bei der Einrichtung.
 3. Die Synchronisierung überträgt Lernzusammenfassungen, Lesezeichen, Suchverlauf, Einstellungen und unterstützte Löschungen. Ist sie aktiv, lädt sie auch [Dokumentversionen](writing.md#github-sync) innerhalb der Größengrenze samt eingebetteten Bildern und Word-Dateien hoch. Offline-Änderungen werden nach Wiederherstellung der Verbindung übertragen.
+
+Ab einer Größe von mehr als 220.000 UTF-8-Bytes pro Fassung bleibt der Text lokal. Exportiere große Dokumente separat. Wenn eine gespeicherte Änderung nicht in die Warteschlange gelangt, starte den Versuch im Schreibbereich erneut.
 
 Die Karte zeigt laufende/abgeschlossene Synchronisierung, Offline-Wartestatus oder Fehler sowie den letzten Erfolg. Nutze **Jetzt synchronisieren / Erneut versuchen**, pausiere die Automatik oder löse die Repository-Bindung in der Einrichtung. Konfliktdaten lassen sich beim entsprechenden Wiederherstellungsangebot exportieren. Vollständige Sitzungen, Antworten und installierte Audios werden nicht übertragen; dafür dient die Sicherung.
 
@@ -155,7 +163,9 @@ Die Karte zeigt laufende/abgeschlossene Synchronisierung, Offline-Wartestatus od
 
 ## Schreiben, KI und MCP
 
-Bearbeite, speichere und exportiere Dokumente lokal unter [Schreiben](https://lingfern.com/writing). Der optionale Assistent bietet Hilfen für englisches Schreiben und Forschung. Konfiguriere die Modelle unter **Einstellungen → API**. Sie können nach einer Übung auch Feedback zu offenen Lese- und Höraufgaben geben. [Schreib- und API-Anleitung auf Englisch](writing.md) · `+` · `/` Skill · `@` Paket
+In [Schreiben](https://lingfern.com/writing) kannst du lokale Dokumente bearbeiten und exportieren. Im Assistenten öffnest du mit `+` die Übersicht, mit `/` wählst du einen Skill und mit `@` ein Paket.
+
+Füge unter **[Einstellungen → API](https://lingfern.com/settings/api)** einen Schlüssel hinzu und wähle ein Modell. Die Assistenten für Strukturbäume und den Begleiter des Tages nutzen das Schreibmodell. Für Lesen und Hören kannst du jeweils ein eigenes Modell festlegen. [Schreib- und API-Anleitung auf Englisch](writing.md)
 
 Prüfe die Änderungen vor dem Übernehmen und bewahre bei [komplexen Word-Layouts](writing-docx.md) das Original auf.
 
@@ -168,7 +178,7 @@ Prüfe die Änderungen vor dem Übernehmen und bewahre bei [komplexen Word-Layou
 
 Vierzehn Oberflächensprachen; helles/dunkles/Systemdesign; getrennte Text-, Symbol- oder gemischte Navigation für Desktop/Mobilgerät; Standard-Onlinewörterbuch; anpassbare Ausgangsniveaus und Interessen; Tastatur, Touch und reduzierte Bewegung.
 
-Die Palette lässt sich unter **Einstellungen** → **Farbthema** ändern. Es gibt **33 Paletten**: **Standard** und 32 Alternativen einschließlich **Farn**, jeweils mit hellen und dunklen Farben. System/Hell/Dunkel wird separat gespeichert. Die Auswahl gilt für die gesamte Website, Einführung und installierte Offline-Seiten einschließlich Logo und Farn auf Heute.
+Die Palette lässt sich unter **Einstellungen** → **Farbthema** ändern. Es gibt **33 Paletten**: **Standard** und 32 Alternativen einschließlich **Farn**, jeweils mit hellen und dunklen Farben. System/Hell/Dunkel wird separat gespeichert. Die Auswahl gilt für die gesamte Website, Einführung und installierte Offline-Seiten einschließlich Logo und voreingestelltem Bostonfarn auf Heute.
 
 Englische Materialien bleiben Englisch. Geprüfte A1–A2-Anleitungen haben Übersetzungshilfen; B1–C2 und About bleiben Englisch.
 

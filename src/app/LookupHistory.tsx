@@ -26,7 +26,8 @@ export function LookupHistory({ locale, profileId, entryPending, onEntryRead }: 
     {error ? <p className="error" role="alert">{t.failed} <button className="button" type="button" onClick={() => { heading.current?.focus(); setError(false); setRows(undefined); setAttempt(previous => previous + 1); }}>{copy[locale].retry}</button></p> : !rows ? <p className="sr-only" role="status">{copy[locale].loading}</p> : !rows.length ? <p>{t.empty}</p> : <ul className="lookup-history-list">{rows.map(row => {
       const date = new Date(row.lookedUpAt);
       return <li className="history" key={row.id}><a href={lookupHistoryUrl(row)}>
-        <strong lang={row.kind === 'tree' ? undefined : 'en'} dir="ltr">{row.kind === 'ipa' ? `/${row.term}/` : row.term}</strong>
+        {/* IPA history stores a symbol without a language or phonological analysis. */}
+        <strong lang={row.kind === 'tree' ? undefined : row.kind === 'ipa' ? 'und-fonipa' : 'en'} dir="ltr">{row.term}</strong>
         <time dateTime={row.lookedUpAt}>{date.toDateString() === today ? `${messages('practiceCard_today')[locale]} ${timeFormat.format(date)}` : dateFormat.format(date)}</time>
       </a><DeleteHistory locale={locale} title={row.term} onDelete={() => removeLookup(profileId, row.id)}/><span className="lookup-history-kind">{copy[locale][row.kind === 'dictionary' ? 'dictionaryEntry' : row.kind === 'tree' ? 'trees' : row.kind]}</span></li>;
     })}</ul>}

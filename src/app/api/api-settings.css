@@ -2,12 +2,6 @@
   inline-size: 100%;
   overflow-wrap: anywhere;
 }
-.api-heading {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-.api-heading h1 { margin: 0; }
 .api-settings .writing-model-settings { gap: 16px; }
 .api-settings .settings-card.api-card {
   display: grid;
@@ -27,9 +21,16 @@
   font-weight: 600;
   line-height: 1.4;
 }
-.api-defaults .settings-group-list { padding: 0; }
-.api-settings .api-saved-models { display: grid; }
-.api-settings :is(.api-saved-models, .writing-credential-rename, .writing-model-manual, .writing-model-sync-body) { gap: 12px; }
+.api-key-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin-block: -8px;
+}
+.api-settings .api-saved-models { display: grid; gap: 8px; margin-block-start: 4px; }
+.api-settings :is(.writing-credential-rename, .writing-model-manual, .writing-model-sync-body) { gap: 12px; }
 .api-settings .setting {
   min-height: 52px;
   margin: 0;
@@ -41,28 +42,31 @@
   flex-wrap: nowrap;
 }
 .api-settings .setting > span:first-child { flex: 1; min-inline-size: 0; }
-.api-settings .setting-trigger {
-  max-inline-size: 75%;
+.api-settings .setting .setting-trigger {
+  max-inline-size: 68%;
   padding-inline: 8px;
   text-align: end;
 }
 .api-settings .setting-trigger > span:first-child { min-inline-size: 0; }
+.api-settings .setting-trigger-detail {
+  display: block;
+  color: var(--muted);
+  font-size: .8125rem;
+  line-height: 1.4;
+}
 .api-settings .setting-chevron { flex: none; }
 
 .api-settings :is(.writing-model-form, .writing-credential-rename, .writing-model-discover) {
   padding: 0;
-  border: 0;
   background: transparent;
 }
-.api-settings :is(.api-saved-models, .writing-model-discover) {
-  padding-block-start: 12px;
-  border-block-start: 1px solid var(--line);
-  border-radius: 0;
-}
-.api-settings label:has(> input:is(.writing-secret, [inputmode=url], :not([type]))) {
+.api-settings .writing-credential-rename { padding-block: 4px; }
+.api-settings .writing-model-discover { margin-block: 16px; scroll-margin-block-start: calc(var(--site-header-height, 64px) + 84px); }
+.api-settings .writing-credentials > li:last-child .writing-model-discover { margin-block-end: 0; }
+.api-settings label:not(.writing-model-filter):has(> input:is(.writing-secret, [inputmode=url], :not([type]))) {
   display: grid;
   align-items: center;
-  gap: 8px 16px;
+  gap: 6px;
   min-inline-size: 0;
   font-size: 15px;
 }
@@ -73,21 +77,37 @@
   background: var(--button-surface);
   border-color: transparent;
 }
-.api-settings input:is(.writing-secret, [inputmode=url], :not([type])):focus-visible {
+.api-settings input:is(.writing-secret, [inputmode=url], :not([type])):focus {
   background: var(--button-hover);
   border-color: transparent;
 }
 @media (pointer: coarse) {
   .api-settings input:is(.writing-secret, [inputmode=url], :not([type])) { font-size: max(16px, 1rem); }
 }
-.api-settings :is(.writing-saved-models, .writing-credentials) { gap: 0; }
-.api-settings :is(.writing-saved-models, .writing-credentials) > li + li { border-block-start: 1px solid var(--line); }
+.api-settings .writing-credentials { gap: 8px; }
+.api-settings .writing-credential:not(:has(form)), .api-settings .writing-saved-models {
+  background: var(--button-surface);
+  border-radius: var(--corner-radius);
+}
+.api-settings .writing-saved-models { gap: 0; overflow: hidden; }
+.api-settings .writing-saved-models > li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 20px 44px;
+  border-radius: 0;
+}
+.api-settings .writing-saved-models > li > button:last-child { grid-column: 3; }
+.api-settings .writing-saved-models > li > svg { color: var(--accent); }
+.api-settings .writing-credential[data-current]:not(:has(form)),
+.api-settings .writing-saved-models > li:has([aria-current]) { background: var(--selection); }
 .api-settings :is(.writing-saved-model, .writing-credential-open) {
-  min-height: 52px;
+  min-block-size: 56px;
   padding-inline: 12px;
   --button-feedback: var(--interactive-hover);
 }
-.api-settings :is(.writing-saved-model, .writing-credential-open):is([aria-current], [aria-pressed=true]) { --button-rest-ink: var(--secondary-ink); }
+.api-settings :is(.writing-saved-model[aria-current], .writing-credential-open[aria-expanded=true]) {
+  --button-rest-ink: var(--secondary-ink);
+  font-weight: 650;
+}
 .api-settings .writing-credential-open.button {
   grid-template-columns: minmax(0, 1fr) auto;
 }
@@ -135,12 +155,49 @@
 .api-settings .writing-add-credential {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
+  margin-inline-start: auto;
+  padding-inline: 8px;
+  max-inline-size: 100%;
+  --button-rest: transparent;
+  --button-rest-ink: var(--accent);
+  --button-hover-transform: none;
+  --button-press-transform: none;
 }
-.api-settings .writing-model-discover { scroll-margin-block-start: var(--page-top-space); }
+.api-settings .writing-model-selection { gap: 0; }
+.api-settings .writing-model-selection .button {
+  padding-inline: 8px;
+  font-size: .875rem;
+  font-weight: 500;
+  --button-hover-transform: none;
+  --button-press-transform: none;
+}
+.api-settings .writing-model-selection .writing-model-picked { margin-inline-start: auto; padding-inline-start: 8px; }
+.api-settings .writing-model-filter {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-inline: 12px;
+  background: var(--button-surface);
+  border-radius: var(--corner-radius);
+  color: var(--muted);
+}
+.api-settings .writing-model-filter:focus-within { background: var(--button-hover); }
+.api-settings .writing-model-filter > input, .api-settings .writing-model-filter > input:focus {
+  color: var(--ink);
+  padding-inline: 0;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+}
+.api-settings .writing-model-filter svg, .api-settings .writing-model-sync svg { width: 16px; height: 16px; flex: none; }
+.api-settings :is(.writing-model-filter:focus-within, .writing-credential-open:focus-visible, .writing-saved-model:focus-visible):where(:root:not([data-pointer-input]) *) {
+  outline: 2px solid var(--focus) !important;
+  outline-offset: -2px;
+}
 .api-settings p.error { margin: 0; }
-.api-settings :is(.writing-model-discover .writing-actions > p, .writing-model-sync .error) { margin: 0; font-size: 13px; color: var(--muted); }
-.api-settings .writing-model-catalog { border: 0; background: var(--button-surface); }
+
+.api-settings .writing-model-catalog { background: var(--bg); }
 .api-settings .writing-model-option { min-block-size: 52px; align-content: center; padding: 8px 12px; }
 .api-settings .writing-model-option:not(:has(> small)) > input { grid-row: auto; }
 .api-settings .writing-model-option:not([data-disabled]):has(> input:checked) { background: var(--selection); }
@@ -149,7 +206,13 @@
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 .api-settings .writing-model-sync .writing-actions > :last-child { grid-column: 1 / -1; }
-.api-settings .writing-model-sync .writing-file { justify-content: center; }
+.api-settings .writing-model-sync .writing-actions > .button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-weight: 500;
+}
 .api-settings .writing-file:has(input:disabled) { opacity: .65; cursor: default; }
 .api-settings .writing-file:has(> input:focus-visible) {
   outline: 2px solid var(--focus);
@@ -157,9 +220,6 @@
 }
 
 @media (min-width: 560px) {
-  .api-settings label:has(> input:is(.writing-secret, [inputmode=url], :not([type]))) {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
-  }
   .api-settings .writing-model-sync .writing-actions { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .api-settings .writing-model-sync .writing-actions > :last-child { grid-column: auto; }
 }

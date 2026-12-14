@@ -7,3 +7,9 @@ Record `registered-report` in `study_tags` when the manuscript or supplied publi
 **Stage 2.** Use the supplied Stage 1 plan and identifiable amendments as read-only evidence. For each material claim, locate the relevant plan passage and the observed procedure or result. Distinguish analyses carried out as planned, departures (including timing, reason and any documented approval), and additional exploratory analyses. Retain legitimate deviations and exploratory results with their provenance. A manuscript author's explanation does not establish editorial approval. If the accepted plan, amendment or result is missing, specify which comparison remains unresolved while completing the visible checks.
 
 The review addresses the evidence in the manuscript. Obtain a journal's applicable instructions separately for submission compliance. Keep stages distinct in corpus selection. [Center for Open Science, Registered Reports](https://www.cos.io/initiatives/registered-reports)
+
+## Evidence to compare
+
+- registered-report — registered scope, stage, deviations
+- stage-1 — hypothesis, planned sample, decision rule, planned analysis
+- stage-2 — accepted plan, deviations, confirmatory results, exploratory results

@@ -8,7 +8,7 @@ import { messages } from '../locales';
 import { formatCalendarDay } from '../core/dailyQuoteFormat';
 import { type Locale } from '../shared/content';
 import { DailyQuote } from './DailyQuote';
-import { Fern } from './Fern';
+import { IntroFern } from './growth/IntroFern';
 import { firstRunCopy } from './FirstRun';
 import { PracticeCard } from './PracticeCard';
 import { PracticeOptions } from './PracticeOptions';
@@ -28,12 +28,14 @@ type TodayPreviewProps = Pick<WelcomeProps, 'locale' | 'profileId' | 'date' | 'd
 const TodayPreview = memo(function TodayPreview({ locale, profileId, date, dateLabel, onDayChange, onContinue, active }: TodayPreviewProps) {
   const app = messages('app')[locale], first = firstRunCopy[locale], training = messages('app_training')[locale];
   return <div className="today-home">
-    <div className="today-layout"><section className="hero today-hero"><p className="eyebrow"><time dateTime={date}>{dateLabel ?? formatCalendarDay(date, locale)}</time></p><Fern profileId={profileId} entries={[]} locale={locale} illustrationActive={active}/><h1 aria-hidden="true">{app.today}</h1></section>
-      <section className="practice-section" aria-labelledby="welcome-practice-title" inert aria-hidden="true"><header className="practice-section-heading"><h2 id="welcome-practice-title">{messages('app_practice')[locale]}</h2><a className="button records-link" href="/progress">{messages('app_history')[locale]}</a></header><div className="task-grid today-grid">
+    <div className="today-layout"><section className="hero today-hero"><p className="eyebrow"><time dateTime={date}>{dateLabel ?? formatCalendarDay(date, locale)}</time></p><IntroFern locale={locale} active={active}/><h1 className="sr-only" aria-hidden="true">{app.today}</h1>
+      <DailyQuote locale={locale} onDayChange={onDayChange}/>
+    </section>
+      <section className="practice-section" aria-labelledby="welcome-practice-title" inert aria-hidden="true"><header className="practice-section-heading"><h2 id="welcome-practice-title">{messages('app_practice')[locale]}</h2><a className="button records-link" href="/progress">{app.progress}</a></header><div className="task-grid today-grid">
         {(['reading', 'listening'] as const).map(skill => <div className={`primary-task${skill === 'reading' ? ' reading-task' : ''}`} key={skill}><PracticeCard title={first[skill]} locale={locale} records={[]} dataSkill={skill} onStart={onContinue}><PracticeOptions locale={locale} profileId={profileId} skill={skill} value={automaticPractice} history={[]} records={[]} disabled={false} onChange={async () => {}}/></PracticeCard></div>)}
         <div className="primary-task combined-training"><PracticeCard title={training.title} locale={locale} records={[]} dataSkill="combined" onStart={onContinue}>{(['reading','listening'] as const).map(skill => <PracticeOptions key={skill} locale={locale} profileId={profileId} skill={skill} value={automaticPractice} history={[]} records={[]} disabled={false} onChange={async () => {}}/>)}</PracticeCard></div>
       </div></section>
-    </div><DailyQuote locale={locale} onDayChange={onDayChange}/>
+    </div>
   </div>;
 });
 
@@ -48,8 +50,8 @@ const LibraryPreview = memo(function LibraryPreview({ locale, profileId, online 
   </div>;
 });
 
-function WritingPreview({ locale, openWriting }: { locale: Locale; openWriting: string }) {
-  const t = messages('writing')[locale];
+function WritingPreview({ locale }: { locale: Locale }) {
+  const t = messages('writing')[locale], intro = messages('onboarding')[locale];
   return <div className="welcome-writing-preview">
     <div className="welcome-writing-toolbar" aria-hidden="true">
       <span><WritingIcon name="folder"/>{t.documents}</span>
@@ -57,8 +59,8 @@ function WritingPreview({ locale, openWriting }: { locale: Locale; openWriting: 
     </div>
     <div className="welcome-writing-empty">
       <WritingIcon name="document"/>
-      <p>{t.empty}</p>
-      <a className="button primary" href="/writing">{openWriting}</a>
+      <p>{intro.writingPrompt}</p>
+      <a className="button primary" href="/writing">{intro.openWriting}</a>
     </div>
   </div>;
 }
@@ -66,7 +68,7 @@ function WritingPreview({ locale, openWriting }: { locale: Locale; openWriting: 
 export function Welcome({ locale, profileId, online, date, dateLabel, onDayChange, onContinue, settings }: WelcomeProps) {
   const t = messages('onboarding')[locale], app = messages('app')[locale];
   const titles = { ...app, writing: messages('writing')[locale].title };
-  const subtitles = { today: t.subToday, library: t.subLibrary, writing: t.subWriting, settings: `${app.preferences} · ${t.subSync}` };
+  const subtitles = { today: t.subToday, library: t.subLibrary, writing: t.subWriting, settings: t.subSettings };
   const [active, setActive] = useState(0), [fernActive, setFernActive] = useState(true);
   const [width, setWidth] = useState(0), [reduced, setReduced] = useState(false);
   const [viewport, setViewport] = useState({ width: 0, height: 1 });
@@ -403,7 +405,7 @@ export function Welcome({ locale, profileId, online, date, dateLabel, onDayChang
     if (event.target.matches(':focus-visible') && !document.documentElement.hasAttribute('data-pointer-input')) keyboard.current = true;
     idleUntil.current = performance.now() + 6000;
   }} onKeyDownCapture={() => { keyboard.current = true; idleUntil.current = performance.now() + 6000; }} onKeyDown={event => { if (!['ArrowLeft', 'ArrowRight'].includes(event.key) || (event.target instanceof Element && event.target.closest('input,textarea,select,[role=listbox]'))) return; event.preventDefault(); cancelWheel.current(); go(Math.round(current.current) + (event.key === 'ArrowRight' ? 1 : -1)); }}>
-    <div className="welcome-stage" ref={stage} role="region" aria-roledescription={t.carousel} aria-label={t.carousel}
+    <div className="welcome-stage" data-nosnippet="" ref={stage} role="region" aria-roledescription={t.carousel} aria-label={t.carousel}
       onPointerDown={event => {
         keyboard.current = false; idleUntil.current = performance.now() + 6000; suppressClick.current = false;
         if (!event.isPrimary || event.button !== 0) return;
@@ -439,7 +441,7 @@ export function Welcome({ locale, profileId, online, date, dateLabel, onDayChang
             <div className="welcome-content">
               {name === 'today' && <TodayPreview locale={locale} profileId={profileId} date={date} dateLabel={dateLabel} onDayChange={onDayChange} onContinue={onContinue} active={fernActive}/>}
               {name === 'library' && <div inert aria-hidden="true"><LibraryPreview key={profileId} locale={locale} profileId={profileId} online={online}/></div>}
-              {name === 'writing' && <WritingPreview locale={locale} openWriting={t.openWriting}/>}
+              {name === 'writing' && <WritingPreview locale={locale}/>}
               {name === 'settings' && <div inert aria-hidden="true">{settings}</div>}
             </div>
             {previewNav(index, true)}

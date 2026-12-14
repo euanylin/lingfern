@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { aboutCopy } from '../src/app/aboutCopy';
-import { languagePacks, languageOptions, messages, contentText, contentLanguage } from '../src/locales';
+import { languagePacks, languageOptions, messages, labelText, contentText, contentLanguage } from '../src/locales';
 import { browserLocale, localeSchema, localeDirection } from '../src/shared/locale';
 import { practiceLocale } from '../src/shared/content';
 import { syncSettingSchema } from '../src/shared/sync';
@@ -30,6 +30,26 @@ describe('independent language packages', () => {
       const lines = languagePacks[locale].writing.chatEmpty;
       expect(lines, locale).toHaveLength(64);
       expect(new Set(lines).size, locale).toBe(64);
+    }
+  });
+  it('distinguishes node removal, clearing the tree, moving and unlinking in each language', () => {
+    for (const locale of localeSchema.options) {
+      const { remove, clear, move, moveClear } = languagePacks[locale].treeDiagram;
+      const labels = [remove, clear, move, moveClear].map(text => text.normalize('NFKC').trim().toLowerCase());
+      expect(new Set(labels).size, locale).toBe(labels.length);
+    }
+  });
+  it('names phonemes and phones explicitly in the IPA key in every interface language', () => {
+    const terms = {
+      'zh-Hans': ['音位', '音素'], 'zh-Hant': ['音位', '音素'], en: ['Phoneme', 'Phone'],
+      ja: ['音素', '単音'], ko: ['음소', '단음'], de: ['Phonem', 'Phon'], fr: ['Phonème', 'Phone'],
+      es: ['Fonema', 'Fono'], it: ['Fonema', 'Fono'], pt: ['Fonema', 'Fone'], ru: ['Фонема', 'Фон'],
+      ar: ['فونيم', 'فون'], hi: ['स्वनिम', 'स्वन'], id: ['Fonem', 'Fon'],
+    };
+    for (const locale of localeSchema.options) {
+      const { kinds, groups } = languagePacks[locale].ipaChart;
+      expect([kinds.phoneme, kinds.phone], locale).toEqual(terms[locale]);
+      expect(groups.phone, locale).not.toBe(kinds.allophone);
     }
   });
   it('interpolates counts without treating parameters as executable replacements', () => {
@@ -92,11 +112,19 @@ describe('beginner instruction display', () => {
   });
 });
 
+it('formats labels before isolated values in each display language', () => {
+  for (const locale of localeSchema.options) {
+    const label = languagePacks[locale].profileBackup.preview;
+    const suffix = ['zh-Hans', 'zh-Hant', 'ja'].includes(locale) ? '：' : locale === 'fr' ? '\u00a0: ' : ': ';
+    expect(labelText(locale, label)).toBe(label + suffix);
+  }
+});
+
 it('translates the History subject in context without forcing different words where the language shares them', () => {
   for (const [locale, subject] of [['ja', '歴史'], ['ko', '역사'], ['fr', 'Histoire'], ['es', 'Historia'], ['de', 'Geschichte'], ['pt', 'História'], ['it', 'Storia'], ['ru', 'История'], ['ar', 'التاريخ'], ['hi', 'इतिहास'], ['id', 'Sejarah']] as const) {
     expect(languagePacks[locale].firstRun_firstRunCopy.themes[8]).toBe(subject);
-    if (locale === 'hi') expect(languagePacks[locale].app_history).toBe(subject);
-    else expect(languagePacks[locale].app_history).not.toBe(subject);
+    if (locale === 'hi') expect(languagePacks[locale].app.progress).toBe(subject);
+    else expect(languagePacks[locale].app.progress).not.toBe(subject);
   }
 });
 

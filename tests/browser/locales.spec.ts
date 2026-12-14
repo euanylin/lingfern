@@ -60,6 +60,7 @@ for (const locale of localeSchema.options) {
       await page.keyboard.press('Escape');
       for (const [path, heading] of [['/today', t.today], ['/library', t.library], ['/progress', t.progress], ['/settings', t.settings]] as const) {
         await page.goto(path);
+        if (path === '/today') await expect(page.locator('a.records-link[href="/progress"]')).toHaveAccessibleName(t.progress);
         await expect(page.getByRole('heading', { name: heading, exact: true }).first()).toBeVisible();
         await expect(page.locator('html')).toHaveAttribute('lang', locale);
     await expect(page.locator('html')).toHaveAttribute('dir', locale === 'ar' ? 'rtl' : 'ltr');

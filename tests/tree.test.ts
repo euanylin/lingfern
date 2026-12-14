@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import { inflateSync } from 'node:zlib';
 import { resolvePos, type WordNetPos } from '../src/shared/wordnet-pos';
 
 // The installed Open English WordNet buckets, read the way the page reads them. The grammar and
@@ -240,6 +241,12 @@ it('draws tree branches as vectors and keeps non-Latin labels as text', () => {
   const chinese = layoutTree(drawTree('(中 文)'));
   const bitmap = { width: 1, height: 1, cssWidth: 8, cssHeight: 8, rgb: new Uint8Array([0, 0, 0]) };
   const painted = treePdf(chinese, chinese.nodes.map(() => bitmap));
+  const images = [...Buffer.from(painted).toString('latin1').matchAll(/\/Filter \/FlateDecode \/Length (\d+) >>\nstream\n/g)];
+  expect(images).toHaveLength(chinese.nodes.length);
+  for (const entry of images) {
+    const start = entry.index + entry[0].length;
+    expect(new Uint8Array(inflateSync(painted.subarray(start,start+Number(entry[1]))))).toEqual(bitmap.rgb);
+  }
   const paintedText = new TextDecoder().decode(painted).toLowerCase();
   expect(paintedText).toContain('/flatedecode');
   expect(paintedText).toContain('feff4e2d');

@@ -1,9 +1,19 @@
 {
-  "description": "Übe mit Lingfern englisches Lesen und Hörverstehen in deinem Tempo. Lerne offline, speichere deinen Fortschritt und synchronisiere ihn auf Wunsch über GitHub.",
-  "dictionary": "Schlage englische Wörter in Open English WordNet nach, lies Definitionen und speichere Bedeutungen. Lade das Wörterbuch für die Offline-Nutzung herunter.",
-  "ipa": "Entdecke das Internationale Phonetische Alphabet mit Vokal- und Konsonantentabellen, Artikulationshilfen und Aussprachebeispielen.",
-  "grammar": "Erkunde den englischen Sprachgebrauch mit Erklärungen, Beispielen, häufigen Fehlern und verwandten Einträgen. Lade die Übersicht zur Offline-Nutzung herunter.",
-  "trees": "Zeichnen Sie Syntaxbäume (Konstituenz, Dependenz, X-Bar, CCG und mehr) aus Klammern, Gliederungen oder Sätzen und exportieren Sie sie als SVG, PNG oder PDF.",
-  "writing": "Schreibe und bearbeite Markdown- und Word-Dokumente mit Lingfern, auch offline. Entwürfe werden lokal gespeichert und frühere Versionen lassen sich wiederherstellen.",
-  "about": "Erfahre mehr über Lingfern, seine Open-Source-Software, Lernmaterialien, Lizenzen und Kontaktmöglichkeiten."
+  "description": "Übe mit Lingfern englisches Lese- und Hörverstehen, nach dem Download auch offline. Schlage Wörter nach, vergleiche Laute, zeichne Syntaxbäume und bearbeite Word-Dateien.",
+  "dictionary": "Schlage englische Wörter und Wendungen nach, lies Beispiele und speichere einzelne Bedeutungen. Lade Open English WordNet für die Offline-Nutzung herunter.",
+  "ipa": "Erkunde die IPA-Lauttabelle für 13 Sprachen. Höre dir Laute und Beispielwörter an und vergleiche in der Detailansicht zwei Sprachen miteinander.",
+  "grammar": "Durchsuche das Wörterbuch zum englischen Sprachgebrauch nach Stichworten oder Anfangsbuchstaben. Vergleiche Satzmuster, Beispiele und typische Fehler.",
+  "trees": "Erstelle Syntaxbäume für englische Sätze und Phrasen oder Morphologiebäume für englische Wörter. Bearbeite und exportiere sie oder lass sie von der KI prüfen.",
+  "writing": "Bearbeite Word-Dateien (DOCX) und Markdown-Entwürfe in der Seitenansicht. Stelle lokal gespeicherte Versionen wieder her oder bitte die KI um Feedback.",
+  "about": "Auf Englisch findest du hier die Open-Source-Komponenten von Lingfern, Quellen und Lizenzen der Lernmaterialien und Aufnahmen sowie Kontaktmöglichkeiten.",
+  "today": "Lies das Tageszitat und wähle Themen, Materialien und Aufgabentypen für Leseübungen, Hörübungen oder beides.",
+  "start": "Wähle Sprache, Lernziele und Interessen und lege die Ausgangsniveaus für Lesen und Hören getrennt fest.",
+  "progress": "Sieh dir Antworten und Rückmeldungen zu früheren Lese- und Hörübungen an oder setze eine angefangene Übung fort.",
+  "learn": "Lies den Text oder hör dir die Aufnahme an. Beantworte die Fragen und gib deine Antworten ab, um Rückmeldung zu erhalten.",
+  "library": "Öffne Wörterbücher, IPA-Lauttabelle und Baumeditor. Lade Material für die Offline-Nutzung herunter oder importiere passende ZIP-Dateien.",
+  "saved": "Wiederhole englische Wörter und einzelne Bedeutungen aus deinen Lesezeichen und verwalte deine Auswahl.",
+  "history": "Rufe frühere Wörterbuch- und IPA-Abfragen auf und öffne die Strukturbäume, die du unter einem Namen gespeichert hast.",
+  "settings": "Passe Sprache, Darstellung und Lernoptionen an. Verwalte Profile, Sicherungskopien und die optionale Synchronisierung mit GitHub.",
+  "api": "Verwalte API-Schlüssel und wähle Modelle für die Schreibhilfe und die Auswertung von Lese- und Höraufgaben.",
+  "growth": "Wähle deinen Begleiter des Tages, passe ihn an oder importiere ein eigenes Bild und sieh dir die Wachstumsphasen an."
 }

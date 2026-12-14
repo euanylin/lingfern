@@ -1,6 +1,6 @@
 import { WritingNumericPopover } from './WritingNumericPopover';
 import { centimetersToTwips, defaultPageHeight, defaultPageMargin, defaultPageWidth, maxPageLength, twipsToCentimeters } from './pageLayout';
-import { dismissOnScroll, fitPickerPopover, SettingsPicker } from '../SettingsPicker';
+import { SettingsPicker } from '../SettingsPicker';
 import { useEffect, useRef, useState, type ComponentProps, type ReactNode } from 'react';
 import type { Editor, EditorCommand, RunFormatting } from '@docx-editor.dev/core';
 import { WritingCombo } from './WritingCombo';
@@ -8,73 +8,10 @@ import { WritingIcon } from './WritingIcon';
 import type { WritingCopy } from './copy';
 
 export type FormatAction = EditorCommand | { type: 'script'; slot: 'script.super' | 'script.sub' } | {
-  type: 'wordField'; slot: 'font.family' | 'font.size' | 'text.color' | 'text.highlight'; value: string;
+  type: 'wordField'; slot: 'font.family' | 'font.size'; value: string;
 };
-type Position = { index: number; offset: number };
-export type FirstFormat = { action: FormatAction; paragraphs: string[]; start: Position; end: Position; focusEditor: boolean };
 type Apply = (action: FormatAction) => boolean;
 type ToolIcon = ComponentProps<typeof WritingIcon>['name'];
-
-// The first Word command converts the draft.
-function DraftColor({ t, ready, apply, highlight = false }: { t: WritingCopy; ready: boolean; apply: Apply; highlight?: boolean }) {
-  const [hex, setHex] = useState('');
-  const menu = useRef<HTMLDivElement>(null);
-  const trigger = useRef<HTMLButtonElement>(null);
-  useEffect(() => {
-    const popup = menu.current;
-    if (!popup) return;
-    let stop: (() => void) | undefined;
-    const toggle = () => {
-      stop?.();
-      if (!popup.matches(':popover-open') || !trigger.current) return;
-      const anchor = trigger.current, visual = window.visualViewport;
-      const position = () => fitPickerPopover(popup, anchor, 320, true);
-      position();
-      const dismiss = dismissOnScroll(popup, () => popup.hidePopover(), { onViewportScroll: position });
-      window.addEventListener('resize', position);
-      visual?.addEventListener('resize', position);
-      stop = () => {
-        dismiss();
-        window.removeEventListener('resize', position);
-        visual?.removeEventListener('resize', position);
-      };
-    };
-    popup.addEventListener('toggle', toggle);
-    return () => { stop?.(); popup.removeEventListener('toggle', toggle); };
-  }, []);
-  const id = highlight ? 'writing-draft-highlight' : 'writing-draft-color';
-  const label = highlight ? t.wordHighlight : t.wordTextColor;
-  function pick(value: string) {
-    if (apply({ type: 'wordField', slot: highlight ? 'text.highlight' : 'text.color', value })) menu.current?.hidePopover();
-  }
-  const colors = highlight ? [['yellow', t.wordYellow], ['green', t.wordGreen], ['cyan', t.wordCyan],
-    ['magenta', t.wordMagenta], ['red', t.wordRed], ['blue', t.wordBlue], ['lightGray', t.wordLightGray]]
-    : ['000000', 'C00000', 'FF0000', 'FFC000', '008000', '00B050', '0070C0', '002060', '7030A0', 'FFFFFF'].map(color => [color, '#' + color]);
-  return <>
-    <button ref={trigger} type="button" className={'button ' + id} disabled={!ready} aria-label={label}
-      title={label} popoverTarget={id} onClick={event => {
-        const popup = menu.current;
-        if (!popup || popup.matches(':popover-open')) return;
-        event.preventDefault();
-        popup.showPopover({ source: event.currentTarget });
-        fitPickerPopover(popup, event.currentTarget, 320, true);
-      }}><WritingIcon name={highlight ? 'highlight' : 'textColor'}/></button>
-    <div popover="auto" ref={menu} className="writing-choices writing-draft-palette" id={id}
-      onBeforeToggle={event => { if (event.newState === 'open') setHex(''); }}>
-      <button type="button" className="button" onClick={() => pick(highlight ? 'none' : 'auto')}>
-        {highlight ? t.wordNoHighlight : t.wordAutomaticColor}
-      </button>
-      <div>{colors.map(([color, name]) =>
-        <button type="button" key={color} aria-label={name} title={name}
-          style={{ background: highlight ? color === 'green' ? '#00ff00' : color : '#' + color }} onClick={() => pick(color)}/>)}</div>
-      {!highlight && <form autoComplete="off" onSubmit={event => { event.preventDefault(); pick(hex.replace('#', '').toUpperCase()); }}>
-        <input autoComplete="off" aria-label={label} placeholder="#RRGGBB" required pattern="#?[0-9a-fA-F]{6}"
-          value={hex} onChange={event => setHex(event.target.value)}/>
-        <button type="submit" className="button">{t.confirm}</button>
-      </form>}
-    </div>
-  </>;
-}
 
 function WordFormatSelect<Value extends string>({ label, value, options, disabled, apply, icon }: {
   icon: ToolIcon; label: string; value: string; options: readonly (readonly [Value, string])[]; disabled: boolean;
@@ -149,9 +86,9 @@ export function WordToolbarScroll({ children, className, label, stripClassName =
   </div>;
 }
 
-export function WordFormatting({ editor = null, ready, t, apply, fontTools }: {
+export function WordFormatting({ editor, ready, t, apply, fontTools }: {
   fontTools?: ReactNode;
-  editor?: Editor | null; ready: boolean; t: WritingCopy; apply: Apply;
+  editor: Editor | null; ready: boolean; t: WritingCopy; apply: Apply;
 }) {
   const [, refresh] = useState(0);
   useEffect(() => {
@@ -220,10 +157,6 @@ export function WordFormatting({ editor = null, ready, t, apply, fontTools }: {
     </>}
     {control({ type: 'script', slot: 'script.sub' }, t.wordSubscript, 'subscript', format?.subscript)}
     {control({ type: 'script', slot: 'script.super' }, t.wordSuperscript, 'superscript', format?.superscript)}
-    {!editor && <>
-      <DraftColor t={t} ready={ready} apply={apply}/>
-      <DraftColor t={t} ready={ready} apply={apply} highlight/>
-    </>}
     <WordParagraphTools editor={editor} format={format} t={t} saving={!ready} apply={apply}/>
     {control({ type: 'setPageSetup', orientation: 'portrait', scope: 'section' }, t.wordPortrait, 'portrait', page?.orientation === 'portrait')}
     {control({ type: 'setPageSetup', orientation: 'landscape', scope: 'section' }, t.wordLandscape, 'landscape', page?.orientation === 'landscape')}

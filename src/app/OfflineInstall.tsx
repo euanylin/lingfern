@@ -15,15 +15,21 @@ import { installOfflineResources, installedOfflineGroups, offlineGroups, removeO
 const labels = messages('offlineInstall');
 
 const libraryLabels = messages('offlineInstall_libraryLabels');
-const treeLabels = messages('treeDiagram');
+const treeLabels = messages('structure');
 const isTreePack = (id: string) => id.startsWith('tree-');
 
 const size = (bytes: number) => bytes < 1_048_576 ? `${Math.ceil(bytes / 1024)} KiB` : `${(bytes / 1_048_576).toFixed(1)} MiB`;
 
 export function OfflineInstall({ locale, online, onReady, profileId, initialInstalled, preview = false }: { preview?: boolean; initialInstalled?: Set<string>; profileId: string; locale: Locale; online: boolean; onReady: (publicGroups: Set<string>) => void }) {
-  const t = labels[locale], ui = libraryLabels[locale], treeTitle = treeLabels[locale].title;
+  const t = labels[locale], ui = libraryLabels[locale], treeTitle = treeLabels[locale].syntax;
   const sourceById = new Map(sourcePacks.map(pack => [pack.id, pack]));
+  const downloads = new Map(runtimeResources.downloads.packs.map(pack => [pack.id, pack]));
   const downloadableGroups = [...offlineGroups, ...sourcePacks];
+  const zipPath = (group: typeof downloadableGroups[number]) => {
+    if ('path' in group) return group.path;
+    const zip = downloads.get(group.id);
+    return zip?.version === group.version ? zip.path : undefined;
+  };
   const details = (id: string) => {
     const pack = sourceById.get(id);
     if (!pack) return '';
@@ -34,7 +40,13 @@ export function OfflineInstall({ locale, online, onReady, profileId, initialInst
     const pack = sourceById.get(id), topic = topicSchema.safeParse(pack?.topic);
     return topic.success ? firstRunCopy[locale].themes[topicSchema.options.indexOf(topic.data)] : pack?.topic ?? ui.other;
   };
-  const name = (id: string) => t.names[id as keyof typeof t.names] ?? sourceById.get(id)?.title[contentLocale(locale)] ?? id;
+  const name = (id: string) => {
+    const pack = sourceById.get(id);
+    if (!pack) return t.names[id as keyof typeof t.names] ?? id;
+    const title = pack.title[contentLocale(locale)];
+    const preview = title.split(' · ').slice(2).join(' · ');
+    return preview ? `${t.categories[pack.skill]} · ${topicName(id)} · ${preview}` : title;
+  };
   const categories = [
     { id: 'reading' as const, groups: downloadableGroups.filter(group => (group.id === 'corpus' || group.id === 'corpus-open-reading') || sourceById.get(group.id)?.skill === 'reading') },
     { id: 'listening' as const, groups: downloadableGroups.filter(group => group.id.startsWith('audio-') || sourceById.get(group.id)?.skill === 'listening') },
@@ -101,21 +113,29 @@ export function OfflineInstall({ locale, online, onReady, profileId, initialInst
   }, [catalogueState, catalogueReady]);
   const chosen = downloadableGroups.filter(group => selected.has(group.id) && !installed.has(group.id));
   const removable = downloadableGroups.filter(group => selected.has(group.id) && (installed.has(group.id) || stored.has(group.id)));
-  const removalDetail = removable.some(group => !installed.has(group.id) || retained.has(group.id)) ? ui.removeRetainedDetail
-    : ui.removeDetail.replace('{size}', size(removable.reduce((sum, group) => sum + group.bytes, 0)));
+  const removableSources = removable.filter(group => sourceById.has(group.id));
+  const removablePublic = removable.filter(group => !sourceById.has(group.id));
+  const publicSize = size(removablePublic.reduce((sum, group) => sum + group.bytes, 0));
+  const publicDetail = removablePublic.some(group => !installed.has(group.id) || retained.has(group.id)) ? ui.removeRetainedDetail
+    : ui.removeDetail.replace('{size}', locale === 'ar' ? `\u2066${publicSize}\u2069` : publicSize);
+  const removalDetail = [
+    removableSources.length && ui.removeSources.replace('{count}', String(removableSources.length)),
+    removablePublic.length && publicDetail.replace('{count}', String(removablePublic.length)),
+  ].filter(Boolean).join(' ');
   const zipLinks = downloadableGroups.flatMap(group => {
     if (!selected.has(group.id)) return [];
-    const path = 'path' in group ? group.path
-      : runtimeResources.downloads.packs.find(pack => pack.id === group.id && pack.version === group.version)?.path;
+    const path = zipPath(group);
     return path ? [{ id: group.id, path }] : [];
   });
   const chosenBytes = chosen.reduce((sum, group) => sum + group.bytes, 0);
   const search = query.trim().toLocaleLowerCase();
-  const visible = search ? downloadableGroups.filter(({ id }) => {
+  const visible = search ? categories.flatMap(category => category.groups.filter(({ id }) => {
     const pack = sourceById.get(id);
-    const group = pack ? topicName(id) + ' ' + pack.title.en : isTreePack(id) ? treeTitle : '';
-    return `${name(id)} ${group}`.toLocaleLowerCase().includes(search);
-  }) : downloadableGroups;
+    const group = pack ? [topicName(id), pack.title[contentLocale(locale)], pack.title.en]
+      : isTreePack(id) ? [treeTitle, messages('app')[locale].trees]
+      : category.id !== 'reference' ? [ui.general] : id === 'dictionary' ? ['Open English WordNet 2025'] : [];
+    return [name(id), t.categories[category.id], ...group].some(label => label.toLocaleLowerCase().includes(search));
+  })) : downloadableGroups;
   const visibleIds = new Set(visible.map(group => group.id));
   const allVisibleSelected = visible.length > 0 && visible.every(group => selected.has(group.id));
   function changeSearch(value: string) {
@@ -143,8 +163,11 @@ export function OfflineInstall({ locale, online, onReady, profileId, initialInst
     const pack = sourceById.get(group.id);
     const fullTitle = name(group.id), parts = fullTitle.split(' · '), title = pack && parts.length > 2 ? parts.slice(2).join(' · ') : fullTitle;
     return <label className="package-row" key={group.id}>
-      <input type="checkbox" checked={selected.has(group.id)} aria-label={fullTitle} onChange={() => selectGroups([group.id])}/>
-      <span className="package-copy"><span className="package-title" lang={pack && title === pack.title.en.split(' · ').slice(2).join(' · ') ? 'en' : undefined}>{title}</span><small>{size(group.bytes)}{details(group.id)}</small></span>
+      <input type="checkbox" checked={selected.has(group.id)} aria-label={fullTitle} aria-describedby={`package-info-${group.id}`} onChange={() => selectGroups([group.id])}/>
+      <span className="package-copy">
+        <span className="package-title" dir="auto" lang={pack && title === pack.title.en.split(' · ').slice(2).join(' · ') ? 'en' : undefined}>{title}</span>
+        <small id={`package-info-${group.id}`}><bdi dir="ltr">{size(group.bytes)}</bdi>{details(group.id)}{!zipPath(group) && ` · ${ui.noZip}`}</small>
+      </span>
       {installed.has(group.id) ? <span className="package-status">{t.ready}</span> : retained.has(group.id) && <span className="package-status">{ui.retained}</span>}
     </label>;
   }
@@ -215,10 +238,8 @@ export function OfflineInstall({ locale, online, onReady, profileId, initialInst
     if (!catalogueReady || busy.current || !removable.length) return;
     busy.current = true; setDeleting(true); setError('');
     try {
-      const sources = removable.filter(group => sourcePacks.some(pack => pack.id === group.id)).map(group => group.id);
-      const publicGroups = removable.filter(group => !sources.includes(group.id)).map(group => group.id);
-      if (sources.length) await removeSourcePack(sources, profileId);
-      if (publicGroups.length) await removeOfflineResources(publicGroups);
+      if (removableSources.length) await removeSourcePack(removableSources.map(group => group.id), profileId);
+      if (removablePublic.length) await removeOfflineResources(removablePublic.map(group => group.id));
     } catch { setError(t.removeFailed); }
     finally {
       busy.current = false;
@@ -240,7 +261,7 @@ export function OfflineInstall({ locale, online, onReady, profileId, initialInst
     window.addEventListener('lingfern-resources-installed', changed);
     return () => window.removeEventListener('lingfern-resources-installed', changed);
   }, [profileId, t.failed]);
-  return <section ref={section} className="offline-install" aria-label={t.title} aria-busy={checking}>
+  return <section ref={section} className="offline-install" data-nosnippet="" aria-label={t.title} aria-busy={checking}>
     <h2>{t.title}</h2>
     {checking && <p role="status" className={downloadableGroups.length ? 'sr-only' : 'muted'}>{t.checking}</p>}
     {catalogueState === 'failed' && <p role="alert" className="error">{t.catalogueFailed} <button ref={retryButton} className="button" type="button" onClick={() => { restoreCatalogueFocus.current = true; setCatalogueState('loading'); setCatalogueAttempt(previous => previous + 1); }}>{messages('app')[locale].retry}</button></p>}
@@ -254,10 +275,10 @@ export function OfflineInstall({ locale, online, onReady, profileId, initialInst
         </>}
       </fieldset>
     </div>
-      {actionsVisible && <div ref={actions} className="offline-selection-actions" role="region" aria-label={ui.actions}><p className="muted" aria-live="polite">{t.selectedCount.replace('{count}', String(selected.size))} · {ui.downloadAction} {size(chosenBytes)}</p>
+      {actionsVisible && <div ref={actions} className="offline-selection-actions" role="region" aria-label={ui.actions}><p className="muted" aria-live="polite">{t.selectedCount.replace('{count}', String(selected.size))}{chosen.length > 0 && <> · {ui.downloadAction} <bdi dir="ltr">{size(chosenBytes)}</bdi></>}</p>
       {installing ? <div className="offline-download-progress"><p role="status"><span>{t.installing} {name(active)}</span><span dir="ltr">{size(progress)} / {size(total)}</span></p><progress max={total} value={progress} aria-label={t.installing}/><button className="button" type="button" onClick={() => controller.current?.abort()}>{t.cancel}</button></div> : <div className="offline-actions">{removable.length > 0 && <button className="button offline-remove" aria-label={t.remove} ref={removalTrigger} type="button" disabled={deleting || removable.length === 0} onClick={() => setConfirmingRemoval(true)}>{deleting ? t.removing : ui.removeAction}</button>}{chosen.length > 0 && <button aria-label={t.start} className="primary" type="button" disabled={deleting || !online || chosen.length === 0} onClick={() => void install()}>{ui.downloadAction}</button>}</div>}</div>}
       {catalogueReady && zipLinks.length > 0 && <AnimatedDetails className="resource-pack-tools"><summary>{t.zip}</summary><div className="resource-pack-links">{zipLinks.map(({ id, path }) => <a key={id} href={path} download>{name(id)} · {t.zipDownload}</a>)}</div></AnimatedDetails>}
-      {confirmingRemoval && createPortal(<dialog role="alertdialog" ref={removalDialog} className="offline-remove-dialog" aria-labelledby="offline-remove-title" onCancel={event => { event.preventDefault(); closeRemoval(); }} onClick={event => { if (isBackdropClick(event)) closeRemoval(); }}><h2 id="offline-remove-title">{ui.removeTitle}</h2><p>{removalDetail.replace('{count}', String(removable.length))}</p><div className="offline-remove-dialog-actions"><button className="button" ref={removalCancel} type="button" disabled={deleting} onClick={closeRemoval}>{t.cancel}</button><button className="button offline-remove-confirm" type="button" disabled={deleting} onClick={() => { closeModal(removalDialog.current, () => { setConfirmingRemoval(false); }); void removeSelected(); }}>{t.remove}</button></div></dialog>, document.body)}
+      {confirmingRemoval && createPortal(<dialog role="alertdialog" ref={removalDialog} className="offline-remove-dialog" aria-labelledby="offline-remove-title" onCancel={event => { event.preventDefault(); closeRemoval(); }} onClick={event => { if (isBackdropClick(event)) closeRemoval(); }}><h2 id="offline-remove-title">{ui.removeTitle}</h2><p>{removalDetail}</p><div className="offline-remove-dialog-actions"><button className="button" ref={removalCancel} type="button" disabled={deleting} onClick={closeRemoval}>{t.cancel}</button><button className="button offline-remove-confirm" type="button" disabled={deleting} onClick={() => { closeModal(removalDialog.current, () => { setConfirmingRemoval(false); }); void removeSelected(); }}>{t.remove}</button></div></dialog>, document.body)}
       {catalogueReady && !online && chosen.length > 0 && <p className="muted">{t.online}</p>}{error && <p role="alert" className="error">{error}</p>}
   </section>;
 }

@@ -17,25 +17,46 @@ export function successfulChecks(run, repository, sha) {
   return checksSource(run, repository, sha) && run.status === 'completed' && run.conclusion === 'success';
 }
 
-function completedJob(job, run, allowSkipped = false) {
-  return job?.name === 'checks' && job.run_id === run.id && job.head_sha === run.head_sha && job.run_attempt === run.run_attempt && job.status === 'completed' && job.conclusion === 'success' && Array.isArray(job.steps) && job.steps.every(step => step.status === 'completed' && (step.conclusion === 'success' || allowSkipped && step.conclusion === 'skipped'));
+const selectStep = 'Select verification scope';
+const reuseStep = 'Reuse verification for the identical source';
+
+function completedJob(job, run) {
+  return job?.name === 'checks' && job.run_id === run.id && job.head_sha === run.head_sha
+    && Number.isSafeInteger(run.run_attempt) && run.run_attempt > 0 && job.run_attempt === run.run_attempt
+    && job.status === 'completed' && job.conclusion === 'success' && Array.isArray(job.steps)
+    && job.steps.every(step => step.status === 'completed' && ['success', 'skipped'].includes(step.conclusion));
 }
 
-// A full run skips stages selected for another scope. Required stages still have to succeed.
+function hasResult(job, name, conclusion = 'success') {
+  const matches = job.steps.filter(step => step.name === name);
+  return matches.length === 1 && matches[0].conclusion === conclusion;
+}
+
+function checkedScope(job, run) {
+  if (!completedJob(job, run) || !hasResult(job, selectStep)) return;
+  const markers = job.steps.map(step => /^Verify (docs|ui|full) scope from ([a-f0-9]{40})$/.exec(step.name)).filter(Boolean);
+  if (markers.length !== 1 || !hasResult(job, markers[0][0])) return;
+  const [, scope, base] = markers[0];
+  const required = scope === 'full' ? fullSteps : scope === 'ui' ? uiSteps : [];
+  if (required.every(name => hasResult(job, name))) return { scope, base };
+}
+
 export function fullChecksJob(job, run) {
-  return completedJob(job, run, true) && fullSteps.every(name => job.steps.some(step => step.name === name && step.conclusion === 'success'));
+  return checkedScope(job, run)?.scope === 'full';
+}
+
+async function sourceRuns(get, repository, sha) {
+  const { workflow_runs: runs, total_count: count } = await get(`/repos/${repository}/actions/runs?head_sha=${sha}&per_page=100`);
+  assert(Array.isArray(runs) && count === runs.length, 'Incomplete source run history');
+  return runs;
 }
 
 export async function scopedChecksJob(job, run, get, repository) {
-  if (!completedJob(job, run, true)) return;
-  const markers = job.steps.map(step => /^Verify (docs|ui|full) scope from ([a-f0-9]{40})$/.exec(step.name)).filter(Boolean);
-  if (markers.length !== 1) return;
-  const [, scope, base] = markers[0];
-  const required = ['Select verification scope', markers[0][0], ...(scope === 'full' ? fullSteps : scope === 'ui' ? uiSteps : [])];
-  if (!required.every(name => job.steps.some(step => step.name === name && step.conclusion === 'success'))) return;
+  const proof = checkedScope(job, run);
+  if (!proof) return;
+  const { scope, base } = proof;
   if (scope !== 'full') {
-    const { workflow_runs: runs } = await get(`/repos/${repository}/actions/runs?head_sha=${base}&per_page=100`);
-    assert(Array.isArray(runs) && verifiedBaseline(runs, repository, base), 'Scoped checks need a verified main baseline');
+    assert(base !== run.head_sha && verifiedBaseline(await sourceRuns(get, repository, base), repository, base), 'Scoped checks need a verified main baseline');
     const expected = await compareScope(get, repository, base, run.head_sha);
     assert.equal(expected.kind, scope, 'Scope does not cover the complete source change');
   }
@@ -43,31 +64,31 @@ export async function scopedChecksJob(job, run, get, repository) {
 }
 
 export async function findVerification(get, repository, sha, currentRun) {
-  const result = await get(`/repos/${repository}/actions/runs?head_sha=${sha}&per_page=100`);
-  assert(Array.isArray(result.workflow_runs));
-  const matching = result.workflow_runs.filter(run => run.id !== currentRun && checksSource(run, repository, sha));
+  const history = await sourceRuns(get, repository, sha);
+  const matching = history.filter(run => run.id !== currentRun && checksSource(run, repository, sha));
   if (matching.some(run => run.status !== 'completed')) return {};
   const updated = run => { const time = Date.parse(run.updated_at); assert(Number.isFinite(time), 'Verification timestamp missing'); return time; };
   // A cached success must not hide later unsuccessful verification.
   const failedAt = Math.max(0, ...matching.filter(run => run.conclusion !== 'success').map(updated));
-  const runs = matching.filter(run => successfulChecks(run, repository, sha) && updated(run) > failedAt);
+  const runs = matching.filter(run => successfulChecks(run, repository, sha) && updated(run) > failedAt)
+    .sort((a, b) => Number(b.head_branch === 'main') - Number(a.head_branch === 'main') || updated(b) - updated(a));
+  // Prefer direct main evidence. Read each candidate job only once per invocation.
   const main = runs.find(run => run.head_branch === 'main');
-  let checkedMain, mainResult;
-  if (main) {
-    mainResult = await get(`/repos/${repository}/actions/runs/${main.id}/jobs?per_page=100`);
-    const { jobs, total_count: count } = mainResult;
-    assert(Array.isArray(jobs) && count === jobs.length);
-    const job = jobs[0];
-    if (jobs.length === 1 && (fullChecksJob(job, main) || completedJob(job, main, true) && job.steps.some(step => step.name === 'Reuse verification for the identical source' && step.conclusion === 'success'))) checkedMain = main.id;
-  }
+  let checkedMain;
   for (const run of runs) {
-    const { jobs, total_count: count } = run === main ? mainResult : await get(`/repos/${repository}/actions/runs/${run.id}/jobs?per_page=100`);
+    const { jobs, total_count: count } = await get(`/repos/${repository}/actions/runs/${run.id}/jobs?per_page=100`);
     assert(Array.isArray(jobs) && count === jobs.length);
-    // Reused or wholly skipped stages are never independent verification.
-    if (jobs.length === 1) {
-      const scope = fullChecksJob(jobs[0], run) ? 'full' : await scopedChecksJob(jobs[0], run, get, repository);
-      if (scope) return { verified: run.id, scope, main: checkedMain };
-    }
+    if (jobs.length !== 1) continue;
+    const job = jobs[0];
+    const scope = await scopedChecksJob(job, run, get, repository);
+    if (scope) return { verified: run.id, scope, main: run === main ? main.id : checkedMain };
+    // The reuse lookup also runs on fresh checks. Only an explicitly skipped
+    // selector can attest reuse, and a separate run must still prove the SHA.
+    if (run !== main || run.event !== 'push' || run.run_attempt !== 1 || !completedJob(job, run)) continue;
+    if (!hasResult(job, reuseStep) || !hasResult(job, selectStep, 'skipped')) continue;
+    const ranChecks = job.steps.some(step => step.conclusion === 'success'
+      && (step.name.startsWith('Verify ') || fullSteps.includes(step.name) || uiSteps.includes(step.name)));
+    if (!ranChecks) checkedMain = run.id;
   }
   return {};
 }

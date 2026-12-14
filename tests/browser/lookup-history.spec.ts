@@ -81,13 +81,15 @@ test('reference history persists per profile and reopens dictionary, usage and I
   await expect(page.getByRole('textbox')).toHaveValue('since / for');
   await expect(page.locator('.grammar-results details')).toHaveAttribute('open', '');
   await page.goBack();
-  await page.locator('.history a').filter({ hasText: '/i/' }).click();
+  const ipa = page.locator('.history a[href="/library/ipa?q=i"]');
+  await expect(ipa.locator('strong')).toHaveText('i');
+  await ipa.click();
   await expect(page.locator('.ipa-entry[tabindex]')).toBeFocused();
   const simple = page.getByRole('button', { name: '简易版', exact: true });
   await simple.focus(); await simple.press('Enter');
   await expect(simple).toBeFocused();
   await expect(page.locator('.ipa-grid .ipa-entry[tabindex]')).toHaveAttribute('data-ipa', 'i');
-  await expect(page.locator('.ipa-grid .ipa-entry')).toHaveCount(41);
+  await expect(page.locator('.ipa-grid .ipa-entry')).toHaveCount(43);
   expect(await page.locator('audio').evaluate((audio: HTMLAudioElement) => audio.paused)).toBe(true);
   await page.goBack(); await expect(page.locator('.history')).toHaveCount(3);
   await page.evaluate(async () => {

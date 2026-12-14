@@ -1,5 +1,4 @@
 import { strToU8 } from 'fflate';
-import { cleanWritingHtml } from './editor';
 import { assertWordPackage, officePackage, wordHtml } from './officeImport';
 
 export const wordMime = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
@@ -40,6 +39,7 @@ export function openWordSource(source: string) {
 
 // Give Mammoth temporary run styles on a copy. Only the generated IDs enter its style map.
 export async function formattedWordBody(files: Record<string, Uint8Array>) {
+  const { cleanWritingHtml } = await import('./markdown');
   const xml = parseXml(files[main]);
   const styles = new Map<string, { family: string; size: number; id: string }>();
   const child = (element: Element, name: string) => [...element.children].find(node => node.namespaceURI === word && node.localName === name);

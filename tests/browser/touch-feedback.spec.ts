@@ -98,17 +98,6 @@ test('reference links, bookmark stars and back arrows match mouse feedback on to
   }
 });
 
-test('daily quote refresh retains mouse hover feedback', async ({ page }) => {
-  await page.goto('/today');
-  const button = page.locator('.daily-quote-next');
-  await expect(button).toBeVisible();
-  const idle = await button.evaluate(el => getComputedStyle(el).backgroundColor);
-  await button.hover();
-  await expect.poll(() => button.evaluate(el => getComputedStyle(el).backgroundColor)).not.toBe(idle);
-  await page.mouse.move(0, 0);
-  await expect(button).toHaveCSS('background-color', idle);
-});
-
 test('daily quote credits retain desktop text feedback without a background', async ({ page }) => {
   await page.goto('/today');
   const link = page.locator('.daily-quote-credit a').first();
@@ -164,27 +153,6 @@ for (const [locale, theme] of [['zh-Hans', 'light'], ['en', 'dark'], ['ar', 'dar
 
 test.describe('touch feedback', () => {
   test.use({ hasTouch: true });
-  test('daily quote refresh clears touch highlight and retains keyboard feedback', async ({ page }) => {
-    await page.setViewportSize({ width: 390, height: 844 });
-    await page.emulateMedia({ colorScheme: 'dark' });
-    await page.goto('/today');
-    const quote = page.locator('.daily-quote[data-quote-id]'), button = quote.locator('.daily-quote-next');
-    await expect(button).toBeVisible();
-    const idle = await button.evaluate(el => getComputedStyle(el).backgroundColor);
-    const previous = await quote.getAttribute('data-quote-id');
-    await button.tap();
-    await expect(quote).not.toHaveAttribute('data-quote-id', previous!);
-    await expect(button).toHaveAttribute('aria-busy', 'false');
-    await expect(button).not.toHaveAttribute('data-touch-active');
-    await expect(button).toHaveCSS('background-color', idle);
-    await button.press('Tab'); await page.keyboard.press('Shift+Tab');
-    await expect(button).toBeFocused();
-    await expect(button).toHaveCSS('text-decoration-line', 'underline');
-    const next = await quote.getAttribute('data-quote-id');
-    await page.keyboard.press('Enter');
-    await expect(quote).not.toHaveAttribute('data-quote-id', next!);
-    await expect(button).toBeFocused();
-  });
   test('daily quote text feedback clears on release, cancellation and scrolling without a background', async ({ page, context }, info) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.emulateMedia({ colorScheme: 'dark' });
@@ -391,6 +359,41 @@ test.describe('touch feedback', () => {
     await expect(query).toHaveCSS('outline-style', 'none');
     await expect(query).toHaveCSS('box-shadow', 'none');
     await page.keyboard.press('Tab'); await expect(page.locator('html')).not.toHaveAttribute('data-touch-input');
+  });
+
+  test('touch feedback follows the contained control even when a label is renamed or reused', async ({ page }) => {
+    await page.goto('/today');
+    await expect(page.locator('.today-hero .fern')).toBeVisible();
+    const errors = await page.evaluate(() => {
+      const failed: string[] = [];
+      for (const name of ['', 'writing-model-option', 'writing-context-option', 'option', 'future-upload']) {
+        for (const type of ['radio', 'checkbox', 'file', 'text', 'number', 'range']) {
+          const label = document.createElement('label'), input = document.createElement('input'), caption = document.createElement('span');
+          label.className = name;
+          input.type = type;
+          label.appendChild(input);
+          label.appendChild(caption);
+          document.body.appendChild(label);
+          const press = () => {
+            caption.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, isPrimary: true, pointerType: 'touch' }));
+            const active = label.hasAttribute('data-touch-active');
+            caption.dispatchEvent(new PointerEvent('pointercancel', { bubbles: true }));
+            return active;
+          };
+          if (press() !== ['radio', 'checkbox', 'file'].includes(type)) failed.push(name + '/' + type);
+          input.disabled = true;
+          if (press()) failed.push(name + '/disabled ' + type);
+          input.disabled = false;
+          caption.appendChild(input);
+          if (press()) failed.push(name + '/nested ' + type);
+          input.remove();
+          if (press()) failed.push(name + '/no input');
+          label.remove();
+        }
+      }
+      return failed;
+    });
+    expect(errors).toEqual([]);
   });
 
   test('touching resource labels keeps native selection and ignores disabled actions', async ({ page, context }) => {

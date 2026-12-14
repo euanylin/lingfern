@@ -1,5 +1,5 @@
 import { commandForSlot, commandForSlotValue, type DocxEditorInstance } from '@docx-editor.dev/core';
-import type { FirstFormat, FormatAction } from './WordFormatting';
+import type { FormatAction } from './WordFormatting';
 
 export function applyFormat(editor: DocxEditorInstance, action: FormatAction) {
   if (action.type === 'script') {
@@ -14,19 +14,6 @@ export function applyFormat(editor: DocxEditorInstance, action: FormatAction) {
     // Set all script-specific font slots.
     return !!editor.surface && editor.surface.setRunProperty('rFonts', { ascii: value, hAnsi: value, eastAsia: value, cs: value }) === null;
   }
-  if (slot === 'font.size') {
-    const attributes = { val: String(Number(value.replace(',', '.')) * 2) };
-    return !!editor.surface && editor.surface.setRunProperties([{ localName: 'sz', attributes }, { localName: 'szCs', attributes }]) === null;
-  }
-  return editor.exec(command).ok;
-}
-
-// Reject ambiguous selections during conversion.
-export function applyFirstFormat(editor: DocxEditorInstance, request: FirstFormat) {
-  const body = editor.getParagraphs();
-  const { paragraphs, start, end, action } = request;
-  if (body.length !== paragraphs.length || body.some((block, i) => block.text !== paragraphs[i])) return false;
-  const anchor = { blockId: body[start.index].blockId, offset: start.offset };
-  const head = { blockId: body[end.index].blockId, offset: end.offset };
-  return editor.exec({ type: 'setSelection', range: { anchor, head } }).ok && applyFormat(editor, action);
+  const attributes = { val: String(Number(value.replace(',', '.')) * 2) };
+  return !!editor.surface && editor.surface.setRunProperties([{ localName: 'sz', attributes }, { localName: 'szCs', attributes }]) === null;
 }

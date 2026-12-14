@@ -4,7 +4,6 @@ const local=(en:string,hans:string,hant:string)=>({en,'zh-Hans':hans,'zh-Hant':h
 /** Distinguish future undertakings/suggestions from completion, rejection, or agent changes. */
 export function heardSpecificIntention(text:string,seed:number){
  if(!Number.isSafeInteger(seed)||seed<0||seed>0xffffffff||text.length>12000)throw new Error('INVALID_HEARD_SPECIFIC_INTENTION');
- // shortcut: two whole utterances; review other speech acts and continuations before extending.
  if(!sources.some(s=>s.text===text))return;
  const forest=text.startsWith('You are here highly spoken of');
  const action=forest?text.match(/We will (retain you), for your services will be wanted (by-and-by)\./):text.match(/You might (buy the old mill and turn it into a newspaper office)\./);

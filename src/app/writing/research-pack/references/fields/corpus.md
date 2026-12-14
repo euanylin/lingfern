@@ -7,4 +7,8 @@
 | Interpreting collocations | Match the association measure, window, frequency thresholds, and comparison to the claim. | Association strength, raw frequency, and significance are different quantities; no single measure is mandatory for every question. |
 | Generalizing distributions | Check document/speaker dispersion or clustering where the inference requires it. | Do not require the same dispersion statistic for every corpus study. One prolific source must not silently stand for a whole population. |
 
-For journal style corpora, read the [BUILD procedure](https://github.com/euanylin/applied-linguistics-research-skill-pack/blob/578c2c74ece463a99575aa89ad6c3d2e68d8845c/references/journal-build.md). Corpus-linguistics research and a journal's style reference pool are separate uses of corpus data.
+Corpus-linguistics research and a journal's style reference pool are separate uses of corpus data.
+
+## Evidence to compare
+
+- corpus — sampling frame, text, tokens, normalization base, dispersion

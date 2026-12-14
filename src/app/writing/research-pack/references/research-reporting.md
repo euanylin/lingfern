@@ -17,3 +17,23 @@ For quantitative and qualitative details see the [method rules](methods/quantita
 For a disputed conclusion, identify the exact outcome, comparison, unit and measurement occasion in Results. State the conclusion those observations support, then identify the missing link to the author's stronger inference. If the paper reports missing information itself, distinguish that known limitation from a discrepancy between Methods and Results. One observation can inform several judgments without making every judgment equally certain.
 
 For systematic reviews, meta-analyses, theoretical work and the structure of non-empirical articles, apply the [genre and design checks](genre-design.md).
+
+## Comparisons to consider when supported by the passage
+
+- change-contrast — separate tests, direct difference in change, uncertainty
+- null-result — observed difference, uncertainty, equivalence margin
+- allocation — choice of condition, teacher and class effects, identifiable association
+- mediation — raw output retained?, teacher transformations, learner exposure
+- generalization — same-task revision, new task, delay, scope of ability claim
+- decision-use — score association, cut disagreement, direction and subgroup consequences
+- analysis-set — recruited, excluded or missing, analysed denominator
+- measurement-unit — people, texts or turns, events per person, denominator
+- accounts — participant report, observed behaviour, measured performance
+- shared-sample — study ID, cohort ID, time point, independent evidence
+- qualifier — negation scope, speaker, degree of certainty
+- agency — actor, ambiguous referent, attributed quotation
+- framing — metadiscourse, observable claim, actor or quantity as subject
+- counterexample — rival predictions, diagnostic example, uncollected judgments
+- interaction — prior turn, verbatim extract, next turn, local interpretation
+- commitment — observed relation, design warrant, scope of causal wording
+- source-depth — metadata, read excerpt, claim supported by the excerpt

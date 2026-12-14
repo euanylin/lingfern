@@ -31,7 +31,6 @@ test('the card scrolls natively like a text area, then hands over to the page', 
   await expect(toolbar).toHaveCSS('overscroll-behavior-x', 'contain');
 
   const fitted = await read(page);
-  console.log('fit', JSON.stringify(fitted));
   expect(fitted.overflowY).toBe('auto');
   expect(fitted.scrollHeight).toBeLessThanOrEqual(fitted.cardHeight + 1);
 
@@ -47,7 +46,6 @@ test('the card scrolls natively like a text area, then hands over to the page', 
   await page.mouse.wheel(0, 60);
   await page.waitForTimeout(250);
   const inner = await read(page);
-  console.log('start', JSON.stringify(start), 'inner', JSON.stringify(inner));
   expect(inner.cardTop).toBeGreaterThan(start.cardTop);
   expect(inner.pageY).toBe(start.pageY);
 
@@ -60,7 +58,6 @@ test('the card scrolls natively like a text area, then hands over to the page', 
   await page.mouse.wheel(0, 300);
   await page.waitForTimeout(300);
   const afterwards = await read(page);
-  console.log('bottom', JSON.stringify(bottom), 'after', JSON.stringify(afterwards));
   expect(afterwards.pageY).toBeGreaterThanOrEqual(bottom.pageY);
   expect(afterwards.cardTop).toBe(bottom.cardTop);
 

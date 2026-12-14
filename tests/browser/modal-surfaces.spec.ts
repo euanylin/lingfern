@@ -236,11 +236,14 @@ for (const locale of ['en', 'ar'] as const) test(`a reserved scrollbar does not 
   await page.goto('/today');
   const trigger = page.locator('[data-practice-skill=reading]').first();
   await expect(trigger).toBeVisible();
-  // Keep a real classic gutter on macOS as well as Linux while testing the drawer frame.
-  if (browserName === 'chromium') await page.addStyleTag({ content: 'html::-webkit-scrollbar{width:15px}html{overflow-y:scroll!important;scrollbar-gutter:stable!important}' });
-  await page.evaluate(() => { document.documentElement.style.scrollbarGutter = 'stable'; });
+  if (browserName === 'chromium') {
+    await page.addStyleTag({ content: 'html::-webkit-scrollbar{width:15px}html{overflow-y:scroll!important;scrollbar-gutter:stable!important;scrollbar-width:auto!important;scrollbar-color:auto!important}' });
+    // Chromium may apply the classic gutter one frame after the style change.
+    await expect.poll(() => page.evaluate(() => innerWidth - document.documentElement.clientWidth)).toBe(15);
+  } else await page.evaluate(() => { document.documentElement.style.scrollbarGutter = 'stable'; });
   const before = await page.evaluate(() => ({ gutter: innerWidth - document.documentElement.clientWidth, left: document.querySelector('main')!.getBoundingClientRect().left }));
-  test.skip(!before.gutter, 'This engine provides overlay scrollbars without a reserved gutter.');
+  test.skip(browserName !== 'chromium' && !before.gutter, 'This engine provides overlay scrollbars without a reserved gutter.');
+  expect(before.gutter).toBeGreaterThan(0);
   await trigger.click();
   const dialog = page.locator('.practice-options-dialog');
   await expect(dialog).toHaveCSS('opacity', '1');

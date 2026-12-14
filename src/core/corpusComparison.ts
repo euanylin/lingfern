@@ -6,7 +6,6 @@ export const comparisonOperation='choice:context-comparison';
 /** Compare both cases' content rather than substitute a connecting word. */
 export function corpusComparison(text:string,seed:number){
  if(!Number.isSafeInteger(seed)||seed<0||seed>0xffffffff||text.length>12000)throw new Error('INVALID_CONTEXT_COMPARISON');
- // shortcut: four complete contexts; review roles, alternatives, and scope before extending.
  if(![...scopes.reading,...scopes.listening].some(s=>s.text===text))return;
  let evidence:RegExpMatchArray|null,others:(RegExpMatchArray|null)[],options:string[],explanations:ReturnType<typeof local>[];
  if(text.startsWith('Previous studies suggest')){

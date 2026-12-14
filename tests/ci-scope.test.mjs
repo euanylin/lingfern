@@ -4,7 +4,7 @@ import { access, mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { classifyChanges, uiTargets, selectScope, compareScope, canScope } from '../scripts/ci-scope.mjs';
+import { assertPlan, classifyChanges, uiTargets, selectScope, compareScope, canScope, verifiedBaseline } from '../scripts/ci-scope.mjs';
 
 const changed = (...names) => names.map(filename => ({ filename, status: 'modified' }));
 const base = 'a'.repeat(40), head = 'b'.repeat(40), repository = 'euanylin/lingfern';
@@ -24,14 +24,42 @@ test('documents need no application checks; UI selects real callers and regressi
   for (const name of [...plan.browser, ...plan.units, ...Object.values(uiTargets).flat()]) await access(name);
   const picker = await classifyChanges(changed('src/app/SettingsPicker.tsx'));
   assert(picker.browser.includes('tests/browser/theme-palettes.spec.ts') && picker.units.includes('tests/palettes.test.ts'));
+  assert(picker.browser.includes('tests/browser/writing-picker-scroll.spec.ts'));
   const shared = await classifyChanges(changed('public/ui-tokens.css'));
   assert(shared.browser.includes('tests/browser/button-feedback.spec.ts') && shared.browser.includes('tests/browser/arabic-layout.spec.ts'));
+  assert(shared.browser.includes('tests/browser/control-stability.spec.ts') && shared.units.includes('tests/pressable-controls.test.ts'));
   const translated = await classifyChanges(changed('src/locales/ar/messages.json', 'tests/locales.test.ts'));
   assert.equal(translated.kind, 'ui'); assert(translated.browser.includes('tests/browser/locales.spec.ts'));
 });
 
+test('incomplete comparisons, ambiguous baseline outcomes and invalid metadata never narrow checks', async () => {
+  for (const files of [[], changed('docs/../BRAND.md'), changed('Dependency_Notices.md'), changed('constructor'),
+    [{ status: 'renamed', filename: 'README.md' }], [{ status: 'modified', previous_filename: 'src/sw.ts', filename: 'README.md' }]]) {
+    assert.equal((await classifyChanges(files)).kind, 'full');
+  }
+  const sameTime = { ...baseline, id: 11, conclusion: 'failure' };
+  assert(!verifiedBaseline([baseline, sameTime], repository, base));
+  assert(!verifiedBaseline([sameTime, baseline], repository, base));
+  const compare = status => async path => path.includes('/compare/')
+    ? { status, merge_base_commit: { sha: base }, files: changed('package.json') }
+    : { encoding: 'base64', size: 30, content: Buffer.from('{}').toString('base64') };
+  await assert.rejects(compareScope(compare('ahead'), repository, base, head), /Incomplete package/);
+  assert.equal((await compareScope(compare('identical'), repository, base, head)).kind, 'full');
+});
+
+test('a stored scope has the expected head, baseline and known regression targets', async () => {
+  const plan = { ...await classifyChanges(changed('src/app/SettingsPicker.tsx')), base, head };
+  assertPlan(plan, head);
+  for (const change of [{ head: base }, { base: head }, { base: '0'.repeat(40) }, { kind: 'docs' },
+    { units: plan.units.slice(1) }, { browser: [] }, { browser: [...plan.browser, 'tests/../private/other.spec.ts'] }]) {
+    assert.throws(() => assertPlan({ ...plan, ...change }, head));
+  }
+  assertPlan({ ...await classifyChanges(changed('docs/development.md')), base, head }, head);
+  assertPlan({ ...await classifyChanges(changed('worker/index.ts')), base: '0'.repeat(40), head }, head);
+});
+
 test('safety, storage, shared contracts, resources, build and unknown paths retain full checks', async () => {
-  for (const name of ['src/data/db.ts', 'src/data/sync.ts', 'src/shared/contracts.ts', 'src/sw.ts', 'worker/auth.ts', 'worker/migrations/new.sql', '.github/workflows/checks.yml', 'scripts/ci-scope.mjs', 'src/app/App.tsx', 'src/app/ProfileBackup.tsx', 'src/app/MaterialWorkspace.tsx', 'src/app/GithubIdentity.tsx', 'src/locales/index.ts', 'src/locales/ar/consent.json', 'src/locales/en/seo.json', 'public/source-packs/a.zip', 'content/corpus/a.json', 'vite.config.ts', 'playwright.config.ts', 'wrangler.jsonc', '.nvmrc', 'new-feature.ts']) {
+  for (const name of ['src/data/db.ts', 'src/data/sync.ts', 'src/shared/contracts.ts', 'src/sw.ts', 'worker/auth.ts', 'worker/migrations/new.sql', '.github/workflows/checks.yml', 'scripts/ci-scope.mjs', 'src/app/App.tsx', 'src/app/ProfileBackup.tsx', 'src/app/MaterialWorkspace.tsx', 'src/app/GithubIdentity.tsx', 'src/locales/index.ts', 'src/locales/ar/consent.json', 'src/locales/en/seo.json', 'public/source-packs/a.zip', 'src/app/writing/skills/revision/SKILL.md', 'src/app/writing/research-pack/references/protocol.md', 'content/corpus/a.json', 'vite.config.ts', 'playwright.config.ts', 'wrangler.jsonc', '.nvmrc', 'new-feature.ts']) {
     assert.equal((await classifyChanges(changed('src/app/modal.ts', name))).kind, 'full', name);
   }
   assert.equal((await classifyChanges(Array.from({ length: 300 }, () => changed('README.md')[0]))).kind, 'full');

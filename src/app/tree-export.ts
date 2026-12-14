@@ -1,9 +1,9 @@
 import { labelLines, treeArrowPoints, treeEdgeLabelPoint, treePdf, treeSvg, type TreeLayout, type TreePdfLabel } from '../shared/tree-render';
 import { downloadBlob } from './downloadTextFile';
 
-export const exportFormats = [['svg', 'SVG'], ['png', 'PNG'], ['webp', 'WebP'], ['jpeg', 'JPEG'], ['pdf', 'PDF']] as const;
+export const exportFormats = [['svg', 'SVG'], ['png', 'PNG'], ['webp', 'WebP'], ['jpeg', 'JPEG'], ['json', 'JSON'], ['pdf', 'PDF']] as const;
 export type ExportFormat = typeof exportFormats[number][0];
-export const exportExtension: Record<ExportFormat, string> = { svg: 'svg', png: 'png', webp: 'webp', jpeg: 'jpg', pdf: 'pdf' };
+export const exportExtension: Record<ExportFormat, string> = { svg: 'svg', png: 'png', webp: 'webp', jpeg: 'jpg', pdf: 'pdf', json: 'json' };
 
 function safeColor(value: string, fallback: string) {
   return /^(?:rgb\(\d{1,3}, \d{1,3}, \d{1,3}\)|rgba\(\d{1,3}, \d{1,3}, \d{1,3}, (?:0|1|0?\.\d+)\)|#[0-9a-f]{6})$/i.test(value) ? value : fallback;
@@ -18,8 +18,10 @@ function labelBitmap(label: string): TreePdfLabel {
   const probe = canvas.getContext('2d');
   if (!probe) throw new Error('TREE_EXPORT');
   probe.font = font;
-  const cssWidth = Math.max(1, ...rows.map(line => Math.ceil(probe.measureText(line).width)));
-  const cssHeight = rows.length === 1 ? 20 : rows.length * 18;
+  // Include overhangs and combining marks around the measured text advance.
+  const padding = 4;
+  const cssWidth = Math.max(1, ...rows.map(line => Math.ceil(probe.measureText(line).width))) + 2 * padding;
+  const cssHeight = rows.length * 18 + 2 * padding;
   canvas.width = cssWidth * scale;
   canvas.height = cssHeight * scale;
   const context = canvas.getContext('2d');
@@ -31,7 +33,7 @@ function labelBitmap(label: string): TreePdfLabel {
   context.font = font;
   context.textAlign = 'center';
   context.textBaseline = 'middle';
-  rows.forEach((line, index) => context.fillText(line, cssWidth / 2, rows.length === 1 ? cssHeight / 2 : index * 18 + 9));
+  rows.forEach((line, index) => context.fillText(line, cssWidth / 2, padding + index * 18 + 9));
   const pixels = context.getImageData(0, 0, canvas.width, canvas.height).data;
   const rgb = new Uint8Array(canvas.width * canvas.height * 3);
   for (let index = 0, target = 0; index < pixels.length; index += 4, target += 3) { rgb[target] = pixels[index]; rgb[target + 1] = pixels[index + 1]; rgb[target + 2] = pixels[index + 2]; }
@@ -96,7 +98,7 @@ const rasterBlob = (layout: TreeLayout, background?: string, type = 'image/png',
   canvas.toBlob(resolve, type, quality);
 });
 
-export async function saveTreeExport(layout: TreeLayout, filename: string, selectedFormat: ExportFormat, stillOpen: () => boolean) {
+export async function saveTreeExport(layout: TreeLayout, filename: string, selectedFormat: Exclude<ExportFormat, 'json'>, stillOpen: () => boolean) {
   const name = `${filename}.${exportExtension[selectedFormat]}`;
   if (selectedFormat === 'svg') { downloadBlob(name, new Blob([treeSvg(layout, themeColors())], { type: 'image/svg+xml' })); return; }
   if (selectedFormat === 'pdf') {

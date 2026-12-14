@@ -17,7 +17,7 @@ test('refreshing History keeps its back link usable while saved sessions load', 
   try {
     await Promise.all([page.waitForRequest(chunk), page.reload({ waitUntil: 'commit' })]);
     const back = page.locator('#today-records .records-back');
-    await expect(page.getByRole('heading', { name: '记录', exact: true })).toBeVisible();
+    await expect(page.getByRole('heading', { name: '历史记录', exact: true })).toBeVisible();
     await expect(page.locator('.progress-empty')).toHaveCount(0);
     await back.focus();
     release();

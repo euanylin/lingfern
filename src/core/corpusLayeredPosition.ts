@@ -2,7 +2,6 @@ import scopes from '../../content/corpus/c2-layered-position-scopes.json';
 import { english, pairedInterpretation } from './pairedInterpretation';
 export const layeredPositionOperation = 'choice:layered-position';
 export const layeredPositionPrompt = 'Which account is supported for both A and B? Keep each quoted claim, its reporting voice and its degree of commitment in their proper relationship.';
-// shortcut: inspected stance layers; review competing interpretations before extending.
 const relations = [
   {
     "focus": "but I believed none of it.",

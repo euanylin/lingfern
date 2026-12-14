@@ -40,3 +40,16 @@ it('saves qualified concession answers and exact exposure IDs through four real 
  const session=await createSession(lesson,profileId);let current:import('../src/data/db').Session=await claimSession(session.id,'cmp-owner');for(const m of lesson.materials){const q=m.questions[0];if('kind'in q)throw Error('Expected choice');await markExposure(current);if(lesson.skill==='listening'){await expect(submit(session.id,'cmp-owner',q.answer)).rejects.toThrow('NO_AUDIO');await recordPlayback(session.id,'cmp-owner',q.id,false);await recordPlayback(session.id,'cmp-owner',q.id,true);}const saved=await submit(session.id,'cmp-owner',q.answer);expect(saved.correct).toBe(true);expect((await attempts.get(saved.id))!.answer).toBe(q.answer);current=await advance(session.id,'cmp-owner');}expect((await sessions.get(session.id))!.status).toBe('completed');const checked=await inspectBackup(await exportBackup(profileId));expect(checked.records.sessions[0].lesson).toEqual(lesson);expect(checked.records.attempts).toHaveLength(2);const restored=await importBackup(checked);expect((await sessions.where('profileId').equals(restored).toArray())[0].lesson).toEqual(lesson);expect((await attempts.where('profileId').equals(restored).toArray()).map(a=>a.answer)).toEqual(checked.records.attempts.map(a=>a.answer));}
  }finally{vi.unstubAllGlobals();await Promise.all(db.tables.map(t=>t.clear()));}
 });
+
+it('keeps existing listening phases when a partner enables a qualified concession', async () => {
+  const [primary, partner] = (await packs()).map(pack => pack.spoken!);
+  const generate = (seed: number, installed: boolean) => spokenCorpusLesson(primary, new Set(), seed, 60, 'B2', [], undefined, undefined, installed ? [partner] : []);
+  const old = generate(2027808452, false)!;
+  expect(corpusOperation(old.materials[0].questions[0])).toBe('sequence');
+  const current = generate(2027808452, true)!;
+  expect(current.materials[0]).toEqual(old.materials[0]);
+  expect(corpusOperation(current.materials[1].questions[0])).toBe('sequence');
+  const enabled = generate(1013904226, true)!;
+  expect(enabled.materials.map(material => corpusOperation(material.questions[0]))).toEqual([qualifiedConcessionOperation, qualifiedConcessionOperation]);
+  expect(enabled.materials[1].communityPackageId).toBe(partner.communityPackageId);
+});

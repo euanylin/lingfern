@@ -1,9 +1,19 @@
 {
-  "description": "Avec Lingfern, pratiquez la lecture et l’écoute de l’anglais à votre rythme. Apprenez hors ligne, sauvegardez vos progrès et synchronisez-les via GitHub si vous le souhaitez.",
-  "dictionary": "Consultez les définitions anglaises d’Open English WordNet et ajoutez des sens aux favoris. Téléchargez le dictionnaire pour l’utiliser hors ligne.",
-  "ipa": "Découvrez l’alphabet phonétique international avec des tableaux de voyelles et de consonnes, des guides d’articulation et des exemples de prononciation.",
-  "grammar": "Explorez l’usage de l’anglais : explications, exemples, erreurs fréquentes et entrées associées. Téléchargez le guide pour le consulter hors ligne.",
-  "trees": "Dessinez des arbres syntaxiques (constituants, dépendances, X-barre, CCG…) à partir de crochets, de plans ou de phrases, puis exportez-les en SVG, PNG ou PDF.",
-  "writing": "Rédigez et modifiez des documents Markdown et Word dans Lingfern, même hors connexion. Vos brouillons sont enregistrés sur cet appareil et vous pouvez restaurer des versions antérieures.",
-  "about": "Découvrez Lingfern, ses logiciels libres, ses ressources pédagogiques, ses licences et ses coordonnées."
+  "description": "Travaillez la compréhension écrite et orale en anglais avec Lingfern. Téléchargez des supports, consultez les dictionnaires, comparez les sons et éditez vos fichiers Word.",
+  "dictionary": "Recherchez des mots et expressions en anglais, lisez les exemples et ajoutez un sens aux favoris. Téléchargez Open English WordNet pour un accès hors ligne.",
+  "ipa": "Explorez les sons de 13 langues dans le tableau phonétique IPA. Écoutez les sons et les mots enregistrés, puis comparez deux langues en vue détaillée.",
+  "grammar": "Recherchez un mot dans le dictionnaire d’usage anglais ou parcourez l’index. Comparez des expressions proches à l’aide de structures, d’exemples et de pièges à éviter.",
+  "trees": "Analysez la syntaxe des phrases et la formation des mots en anglais. Modifiez et exportez vos arbres ou demandez à l’IA de les vérifier.",
+  "writing": "Modifiez des fichiers Word (DOCX) et des brouillons Markdown en mode page. Retrouvez les versions enregistrées sur cet appareil ou demandez conseil à l’IA.",
+  "about": "Découvrez en anglais Lingfern, ses composants libres, les sources et licences des ressources et des enregistrements, ainsi que les coordonnées du projet.",
+  "today": "Lisez la citation du jour et choisissez les thèmes, les supports et les questions pour travailler la compréhension écrite, orale ou les deux.",
+  "start": "Choisissez la langue de l’interface, vos objectifs et vos centres d’intérêt. Réglez séparément les niveaux de départ à l’écrit et à l’oral.",
+  "progress": "Consultez vos réponses et les commentaires des séances de lecture et d’écoute ou reprenez un exercice en cours.",
+  "learn": "Lisez un texte ou écoutez un enregistrement, répondez aux questions et envoyez vos réponses pour obtenir un retour.",
+  "library": "Ouvrez les dictionnaires, le tableau phonétique et l’éditeur d’arbres. Téléchargez des ressources hors ligne ou importez une archive ZIP compatible.",
+  "saved": "Retrouvez les mots anglais et les définitions que vous avez enregistrés, et gérez vos favoris sens par sens.",
+  "history": "Retrouvez vos recherches dans les dictionnaires et le tableau phonétique et rouvrez vos arbres enregistrés sous un nom.",
+  "settings": "Réglez la langue, l’apparence et les préférences d’étude. Gérez les profils, les sauvegardes et la synchronisation facultative avec GitHub.",
+  "api": "Gérez les clés API et choisissez les modèles pour l’aide à la rédaction et la correction des réponses en lecture et en écoute.",
+  "growth": "Choisissez votre compagnon du jour, personnalisez son apparence ou importez votre propre dessin et prévisualisez sa croissance."
 }

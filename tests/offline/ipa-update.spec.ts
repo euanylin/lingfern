@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { selectPicker } from '../browser/picker';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 
@@ -35,4 +36,22 @@ for (const damaged of [false, true]) test(`an updated IPA catalogue ${damaged ? 
     expect(partial.status).toBe(206);
     expect(partial.bytes).toEqual([...original.subarray(0, 16)]);
   }
+});
+
+test('the IPA chart opens offline before the optional recordings have been installed', async ({ page, context }) => {
+  await page.goto('/today');
+  await page.evaluate(() => navigator.serviceWorker.ready);
+  await page.reload();
+  await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true);
+  expect(await page.evaluate(async () => (await caches.keys()).some(key => key.startsWith('lingfern-public-ipa-')))).toBe(false);
+  await context.setOffline(true);
+  await page.goto('/library/ipa');
+  await expect(page.locator('.ipa-grid .ipa-entry')).toHaveCount(43);
+  await expect(page.locator('[data-section=phone] [data-category=allophone] .ipa-symbol')).toHaveText(['[ɾ]', '[ʔ]']);
+  await page.locator('.ipa-view-switch button').last().click();
+  await expect(page.locator('.ipa-full-chart .ipa-entry')).toHaveCount(126);
+  await selectPicker(page, '圈选范围', 'phonemes');
+  await expect(page.locator('[data-ipa="ɾ"] .ipa-primary')).toHaveCount(0);
+  await expect(page.locator('[data-ipa="t"] .ipa-primary')).toHaveCount(1);
+  await expect(page.locator('.ipa-page [role=alert]')).toHaveCount(0);
 });

@@ -89,7 +89,6 @@ export function sentenceListeningLesson(input: unknown, seen: ReadonlySet<string
 /** Contrast an explicit description with a mentioned alternative. */
 export function sentenceDescriptionLesson(input: unknown, seen: ReadonlySet<string>, seed: number) {
   const candidates = parseSentenceSources(input, seed).filter(source => !seen.has(source.audio.sha256)).flatMap(source => {
-    // shortcut: two inspected complete forms; review arbitrary introductions and references before adding them.
     const origin = /^She is [A-Z][a-z]+\. She is new to ([A-Z][A-Za-z. ]+)\. Where are you from\? I am from (a [a-z]+ town)\.$/.exec(source.text);
     const object = /^It is not (a [a-z]+)\. It is (a [a-z]+)\. It is a big ([a-z]+)\.$/.exec(source.text);
     if (!origin && (!object || object[1] === object[2] || object[2] !== `a ${object[3]}`)) return [];
@@ -283,7 +282,7 @@ export function sentencePolarityLesson(input: unknown, seen: ReadonlySet<string>
       if (!segment) return [];
       return [{ source, statement: statement.segment.trim(), prefix: match[1], predicate: match[3], negative: !!match[2], segment }];
     });
-    // shortcut: inspected atomic present-be polarity; review other forms and scopes before extending.
+    // Compare polarity only within the same subject and present-tense predicate.
     const key = (candidate: typeof statements[number]) => `${candidate.prefix.replace(/^I['’]m$/, 'I am')} ${candidate.predicate}`.toLowerCase();
     return statements.filter(candidate => !statements.some(other => key(other) === key(candidate) && other.negative !== candidate.negative));
   });

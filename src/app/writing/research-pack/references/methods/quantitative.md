@@ -13,3 +13,7 @@ Establish the design from the author's account and Methods. Report conflicting l
 - Statistical significance does not directly establish practical importance. Interpret effects with reference to the design, scale, and context rather than universal thresholds.
 
 Identify the source of any applicable, verified, more specific journal reporting requirement. Use needs_information for missing materials. These rules do not provide statistical reanalysis.
+
+## Evidence to compare
+
+- quantitative — estimand, estimate, uncertainty, dependence

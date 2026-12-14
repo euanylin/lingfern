@@ -13,7 +13,7 @@ python3 scripts/wikiquote-colab-bundle.py
 python3 scripts/wikiquote-colab-run.py --self-test
 ```
 
-Compare the produced bundle and manifest hashes with the driver's pins. A changed bundle fails verification until the reviewed scope and code are intentionally repinned. Keep the local self-check separate from cloud execution evidence.
+Compare the produced bundle and manifest hashes with the driver's pins. Keep the local self-check separate from cloud execution evidence.
 
 ## Execute on a task-owned runtime
 
@@ -32,7 +32,7 @@ For a transfer failure, retain verified parts and the failed-attempt receipt. Us
 
 Retrieve the archive, per-file manifest, code hashes, exclusion and provenance logs, and execution, device and timing evidence via CLI. Verify each part, the reconstructed archive, every member and any official input checksum. Confirm input/output conservation and retain failed and held originals.
 
-Use inspected, rights-supported outputs in the existing topic and resource pipeline. [`wikiquote-inputs.mjs`](wikiquote-inputs.mjs) checks the frozen inputs for the daily-quote publisher. Verify cloud execution, then run applicable source, package, generator, scoring, installed/offline and recovery checks. Preserve the session-level Wikiquote cap in ordinary generation.
+Use inspected, rights-supported outputs in the existing topic and resource pipeline. Verify cloud execution, then run applicable source, package, generator, scoring, installed/offline and recovery checks. Preserve the session-level Wikiquote cap in ordinary generation.
 
 After required outputs are safely retrieved/verified and the owned runtime is idle, release that runtime only:
 

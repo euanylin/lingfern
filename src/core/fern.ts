@@ -2,23 +2,32 @@ export type FernGrowth = { stem: number; left: number; right: number };
 
 const smooth = (value: number) => { const t = Math.max(0, Math.min(1, value)); return t*t*t*(t*(t*6-15)+10); };
 
+export function growthSpring(value: number, speed: number, goal: number, seconds: number) {
+  const damping = 5.6, decay = Math.exp(-damping * seconds);
+  const offset = value - goal, momentum = speed + damping * offset;
+  return { value: goal + (offset + momentum * seconds) * decay, speed: (speed - damping * momentum * seconds) * decay };
+}
+
 export function advanceFern(growth: FernGrowth, velocity: FernGrowth, target: FernGrowth, seconds: number) {
   const next = { ...growth }, speed = { ...velocity };
-  const damping = 5.6, decay = Math.exp(-damping * seconds);
   for (const key of ['stem', 'left', 'right'] as const) {
-    const offset = growth[key] - target[key], momentum = velocity[key] + damping * offset;
-    next[key] = Math.max(0, Math.min(1, target[key] + (offset + momentum * seconds) * decay));
-    speed[key] = (velocity[key] - damping * momentum * seconds) * decay;
+    const step = growthSpring(growth[key], velocity[key], target[key], seconds);
+    next[key] = Math.max(0, Math.min(1, step.value));
+    speed[key] = step.speed;
   }
   return { growth: next, velocity: speed };
 }
 
-export function fernGrowth(reading: number, listening: number, lookups: number): FernGrowth {
+export function activityUnits(reading: number, listening: number, lookups: number) {
   const count = (value: number) => Number.isFinite(value) ? Math.max(0, value) : 0;
   // Reference activity may grow a small bud, but cannot alone produce a mature fern.
   const reference = Math.min(1, count(lookups) * .02);
-  const unfold = (activity: number) => activity / (activity + 24);
-  return { stem: unfold(count(reading) + count(listening) + reference), left: unfold(count(reading) + reference / 2), right: unfold(count(listening) + reference / 2) };
+  return { total: count(reading) + count(listening) + reference, left: count(reading) + reference / 2, right: count(listening) + reference / 2 };
+}
+export const unfold = (units: number) => units / (units + 24);
+export function fernGrowth(reading: number, listening: number, lookups: number): FernGrowth {
+  const { total, left, right } = activityUnits(reading, listening, lookups);
+  return { stem: unfold(total), left: unfold(left), right: unfold(right) };
 }
 
 const bud = [120,171, 111,134,105,101,116,70, 128,31,168,45,162,76, 157,101,127,94,132,74, 136,63,149,67,147,76];

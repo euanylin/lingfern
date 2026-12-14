@@ -6,7 +6,7 @@
 
 <img src="../public/icon.svg" width="96" alt="Lingfern">
 
-Lingfern menggabungkan latihan membaca dan menyimak bahasa Inggris dengan alat rujukan untuk kosakata, penggunaan bahasa, pelafalan, dan sintaksis. Latihan dibuat di perangkat dari teks dan rekaman bagi pelajar berusia 16 tahun ke atas dengan sasaran A1–C2. Setelah memasang sumber yang diperlukan, Anda dapat belajar secara luring tanpa akun.
+Lingfern menggabungkan latihan membaca dan menyimak bahasa Inggris dengan alat rujukan untuk kosakata, penggunaan bahasa, pelafalan, sintaksis, dan morfologi. Latihan dibuat di perangkat dari teks dan rekaman bagi pelajar berusia 16 tahun ke atas dengan sasaran A1–C2. Setelah memasang sumber yang diperlukan, Anda dapat belajar secara luring tanpa akun.
 
 Ruang menulis menyediakan draf lokal, penyuntingan dokumen Word dalam tampilan halaman, dan asisten AI opsional untuk umpan balik serta saran perubahan.
 
@@ -69,7 +69,7 @@ Di Hari Ini, pilih topik, bahan, dan jenis soal secara terpisah untuk membaca da
 | Latihan | Contoh, tiga petunjuk (tujuan, petunjuk sumber, bahasa), kamus, dan penilaian mandiri bila tersedia. |
 | Tes | Latihan yang sama tanpa bantuan atau AI; umpan balik setelah selesai. Pemutaran ulang dan pencarian posisi audio tetap tersedia. |
 
-Soal objektif mendapat penilaian dan penjelasan sesuai jenisnya. Jawaban terbuka tidak dinilai otomatis; **Lewati soal / Lanjutkan menjawab** mempertahankan draf tanpa menghitung soal yang dilewati sebagai benar.
+Soal objektif disertai nilai dan penjelasan. Untuk jawaban terbuka, lihat umpan balik bawaan atau lakukan penilaian mandiri. Setelah mengirim latihan, Anda juga bisa meminta **Penilaian AI** secara daring. **Lewati soal / Lanjutkan menjawab** mempertahankan draf tanpa menghitung soal yang dilewati sebagai benar.
 
 <a id="readme-workspace"></a>
 
@@ -86,7 +86,9 @@ Soal objektif mendapat penilaian dan penjelasan sesuai jenisnya. Jawaban terbuka
 
 Buka [Riwayat](https://lingfern.com/progress) dari Hari Ini untuk meninjau sesi dan jawaban atau melanjutkan sesi. Setelah konfirmasi, sesi atau catatan sinkron mandiri dapat dihapus. Menghapus sesi gabungan juga menghapus kedua bagian terkait. Konfirmasikan waktu selesai jika opsi koreksi waktu muncul.
 
-Pakis mencerminkan aktivitas tersimpan, bukan tingkat kemahiran bersertifikat. Kutipan harian menyertakan sumber, pembukaan teks panjang, dan pilihan kutipan lain.
+Di **Pengaturan → [Teman hari ini](https://lingfern.com/settings/growth)**, pilih dan sesuaikan salah satu dari 40 desain atau impor karya sendiri. Pertumbuhan mengikuti latihan dan pencarian yang tersimpan. Cadangan profil dan sinkronisasi GitHub yang diaktifkan menyertakan karya beserta gambarnya. [Panduan dan contoh dalam bahasa Mandarin](growth.md)
+
+Kutipan harian menyertakan tautan ke sumbernya. Buka teks panjang untuk membaca selengkapnya atau muat ulang halaman untuk melihat kutipan lain.
 
 <a id="readme-library"></a>
 
@@ -98,24 +100,26 @@ Di [Pustaka](https://lingfern.com/library), buka **Referensi** untuk mengakses a
 |---|---|
 | [Kamus](https://lingfern.com/library/dictionary) | Cari kata dengan definisi bahasa Inggris, termasuk dari teks bacaan yang dipilih. |
 | [Kamus penggunaan bahasa Inggris](https://lingfern.com/library/grammar) | Pencarian kata kunci, penelusuran alfabet, dan penjelasan yang dapat dibuka. |
-| [Bagan bunyi IPA](https://lingfern.com/library/ipa) | Putar bunyi di kedua tampilan. Tampilan sederhana memuat contoh kata bahasa Inggris. Tampilan terperinci memuat bagan IPA lengkap. |
-| [Pohon sintaksis](https://lingfern.com/library/trees) | Buat dan edit sembilan tampilan, simpan cuplikan bernama, dan ekspor SVG, PNG, WebP, JPEG, atau PDF. |
+| [Bagan bunyi IPA](https://lingfern.com/library/ipa) | Pilih satu dari 13 bahasa dalam tampilan sederhana. Pada tampilan terperinci, tandai bunyi satu bahasa atau bandingkan dua bahasa. Kosongkan pilihan untuk mendengarkan bunyi pada bagan acuan IPA tanpa membuka panel detail. |
+| [Pohon struktur](https://lingfern.com/library/trees) | Analisis kalimat dan frasa bahasa Inggris dalam sembilan format sintaksis atau pelajari pembentukan kata. |
 
 Kamus penggunaan menampilkan penjelasan dalam bahasa antarmuka atau dalam bahasa Inggris jika terjemahan belum tersedia. Contoh, pola, dan perbandingan ditulis dalam bahasa Inggris.
 
 Pilih Cambridge, Oxford Learner’s Dictionaries, Wiktionary, atau Merriam-Webster untuk pencarian eksternal. Tautan membuka situs penyedia; tautan penggunaan memakai Cambridge Grammar.
 
-Buka [Markah](https://lingfern.com/library/saved) dari kamus. Gunakan ★/☆ di samping definisi untuk menyimpan atau menghapusnya. Gunakan [Riwayat](https://lingfern.com/library/history) di bagian atas pustaka untuk membuka kembali pencarian kamus, penggunaan, dan IPA, serta pohon sintaksis yang disimpan dengan nama.
+Buka [Markah](https://lingfern.com/library/saved) dari kamus. Gunakan ★/☆ di samping definisi untuk menyimpan atau menghapusnya. Gunakan [Riwayat](https://lingfern.com/library/history) di bagian atas pustaka untuk membuka kembali pencarian kamus, penggunaan, dan IPA, serta pohon struktur yang disimpan dengan nama.
 
 <a id="readme-syntax-tree"></a>
 
-### Pohon sintaksis
+### Pohon struktur
 
-Masukkan kalimat, pohon berkurung, kerangka berindentasi, atau notasi dependensi. Tekan **Enter** untuk menggambar atau **Shift+Enter** untuk baris baru. Anda juga dapat menempel satu derivasi CCGbank AUTO dan mempertahankan kategori serta cabang aslinya.
+**Pohon sintaksis** · Masukkan kalimat, pohon berkurung, kerangka berindentasi, atau notasi dependensi. Tekan **Enter** untuk menggambar atau **Shift+Enter** untuk baris baru. Anda juga dapat menempel satu derivasi CCGbank AUTO dan mempertahankan kategori serta cabang aslinya.
 
 Aktifkan **Pemindahan** dan seret konstituen ke simpul induk baru. Setiap langkah meninggalkan jejak dengan indeks yang sama. Pada pohon dependensi, induk berubah dan urutan kata tetap. Tekan Escape untuk keluar. Klik kanan atau tekan lama untuk membuka menu simpul.
 
-Satu draf lokal per profil disimpan dan dipulihkan otomatis; draf pohon ini tidak disertakan dalam cadangan atau sinkronisasi. **Simpan** membuat cuplikan bernama terpisah di riwayat.
+**Pohon morfologi** · Masukkan kata bahasa Inggris seperti `unlockable`, pemenggalan morfem, atau tahapan seperti `happy → happiness`. Tekan **Enter**, pilih tafsiran dan edit label simpul. Ikon gelembung percakapan membuka asisten dengan keterampilan khusus tiap mode. Analisis lokal tidak memerlukan API.
+
+Draf dan percakapan disimpan di perangkat dan tidak disertakan dalam pencadangan atau sinkronisasi. **Simpan** menambahkan salinan bernama ke riwayat. Ekspor JSON untuk pengeditan lanjutan atau SVG, PNG, WebP, JPEG atau PDF untuk presentasi.
 
 <a id="readme-offline"></a>
 
@@ -139,6 +143,8 @@ Periksa nama dan jumlah catatan sebelum mengimpor. Setelah dikonfirmasi, profil 
 
 ZIP profil **tidak dienkripsi**. Isinya mencakup sesi, jawaban dan draf, markah, riwayat pencarian, umpan balik, preferensi, serta dokumen tulisan, termasuk isi tempat sampah dan versi tersimpan. Simpan dengan aman. Pasang ulang paket dan audio secara terpisah. Kunci API memiliki ekspor terenkripsi tersendiri.
 
+Cadangan JSON ruang kerja Menulis memulihkan salinan dokumen dan ekstensi yang dapat dipindahkan. Percakapan dan draf pohon tanpa nama tetap di perangkat ini. Simpan frasa sandi terpisah dari file kunci terenkripsi.
+
 <a id="readme-sync"></a>
 
 ## Sinkronisasi GitHub otomatis
@@ -146,6 +152,8 @@ ZIP profil **tidak dienkripsi**. Isinya mencakup sesi, jawaban dan draf, markah,
 1. Hubungkan GitHub di Pengaturan, lalu pilih profil akun atau salin profil lokal ke akun tersebut.
 2. Buat repositori data khusus yang **privat** dengan berkas README. Beri GitHub App akses ke repositori itu, lalu pilih dan verifikasi saat penyiapan.
 3. Sinkronisasi mencakup ringkasan belajar, markah, riwayat pencarian, preferensi, dan penghapusan yang didukung. Jika diaktifkan, [versi dokumen](writing.md#github-sync) yang memenuhi batas ukuran juga diunggah beserta gambar tersemat dan berkas Word. Perubahan luring dikirim saat tersambung kembali.
+
+Jika satu revisi melebihi 220.000 byte dalam UTF-8, teksnya hanya tersimpan di perangkat ini. Ekspor dokumen besar secara terpisah. Jika perubahan yang sudah tersimpan gagal masuk ke antrean sinkronisasi, coba lagi di Menulis.
 
 Kartu menampilkan sedang sinkron, sudah sinkron, menunggu offline, atau gagal serta waktu keberhasilan terakhir. Gunakan **Sinkronkan sekarang / Coba lagi**, jeda sinkronisasi otomatis, atau putuskan ikatan repositori saat pengaturan. Data konflik dapat diekspor saat pemulihan ditawarkan. Sesi lengkap, jawaban, dan audio terpasang tidak ditransfer; gunakan cadangan untuk catatan lengkap.
 
@@ -155,7 +163,9 @@ Kartu menampilkan sedang sinkron, sudah sinkron, menunggu offline, atau gagal se
 
 ## Menulis, AI, dan MCP
 
-Sunting, simpan, dan ekspor dokumen secara lokal di [Menulis](https://lingfern.com/writing). Asisten opsional menyediakan keterampilan menulis bahasa Inggris dan riset. Atur model melalui **Pengaturan → API**. Model ini juga dapat memberi umpan balik opsional atas jawaban terbuka setelah latihan membaca dan menyimak. [Panduan menulis dan API dalam bahasa Inggris](writing.md) · `+` · `/` keterampilan · `@` paket
+Edit dan ekspor dokumen lokal di [Menulis](https://lingfern.com/writing). Di asisten, gunakan `+` untuk melihat daftar, `/` untuk memilih keterampilan, dan `@` untuk memilih paket.
+
+Tambahkan kunci dan pilih model di **[Pengaturan → API](https://lingfern.com/settings/api)**. Asisten pohon struktur dan Teman hari ini menggunakan model Menulis. Anda dapat memilih model tersendiri untuk membaca dan menyimak. [Panduan menulis dan API dalam bahasa Inggris](writing.md)
 
 Tinjau perubahan sebelum menerimanya dan simpan berkas asli untuk [tata letak Word yang rumit](writing-docx.md).
 
@@ -168,7 +178,7 @@ Tinjau perubahan sebelum menerimanya dan simpan berkas asli untuk [tata letak Wo
 
 Empat belas bahasa antarmuka; tema terang/gelap/sistem; navigasi teks, ikon, atau gabungan yang terpisah untuk desktop/ponsel; kamus online bawaan; tingkat awal dan minat yang dapat diubah; dukungan papan ketik, sentuh, dan pengurangan gerakan.
 
-Ubah warna di **Pengaturan** → **Tema warna**. Tersedia **33 palet**: **Default** dan 32 alternatif termasuk **Pakis**, masing-masing mendukung warna terang dan gelap. Mode sistem/terang/gelap disimpan terpisah. Preferensi berlaku di seluruh situs, pengantar, dan halaman terpasang saat luring, termasuk logo dan pakis Hari Ini.
+Ubah warna di **Pengaturan** → **Tema warna**. Tersedia **33 palet**: **Default** dan 32 alternatif termasuk **Pakis**, masing-masing mendukung warna terang dan gelap. Mode sistem/terang/gelap disimpan terpisah. Preferensi berlaku di seluruh situs, pengantar, dan halaman terpasang saat luring, termasuk logo dan pakis Boston bawaan di Hari Ini.
 
 Bahan bahasa Inggris tetap dalam bahasa Inggris. Panduan A1–A2 yang ditinjau memiliki bantuan terjemahan; B1–C2 dan About tetap dalam bahasa Inggris.
 

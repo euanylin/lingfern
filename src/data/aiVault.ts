@@ -97,13 +97,18 @@ function credentialSnapshot(profileId: string) {
   });
 }
 
-export async function readAiCredentials(profileId: string) {
+export async function readAiCredentialState(profileId: string) {
   const { rows, sealed, key } = await credentialSnapshot(profileId);
-  if (!key) return [];
+  if (!key) return { credentials: [], unavailable: rows.length > 0 };
   const decoded = await Promise.allSettled(rows.map(async (row, index) => ({
     ...row, key: await openValue(sealed[index], key),
   })));
-  return decoded.flatMap(result => result.status === 'fulfilled' ? [result.value] : []);
+  const credentials = decoded.flatMap(result => result.status === 'fulfilled' ? [result.value] : []);
+  return { credentials, unavailable: credentials.length !== rows.length };
+}
+
+export async function readAiCredentials(profileId: string) {
+  return (await readAiCredentialState(profileId)).credentials;
 }
 
 export async function renameAiKey(profileId: string, id: string, label: string) {

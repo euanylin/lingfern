@@ -63,7 +63,6 @@ function functionOf(part: string, index: number, whole: string): Role | undefine
 }
 export function corpusDiscourseOrganization(text: string, seed: number) {
   if (!Number.isSafeInteger(seed) || seed < 0 || seed > 0xffffffff || text.length > 12000) throw new Error('INVALID_DISCOURSE_ORGANIZATION');
-  // shortcut: complete inspected partitions; review competing whole-text functions before extending.
   const scope = [...scopes.reading, ...scopes.listening].find(scope => scope.text === text);
   if (!scope || scope.parts.length < 2 || scope.parts.length > 3) return;
   const parts = scope.parts.map((part, index) => ({ ...part, role: functionOf(text.slice(part.start, part.end), index, text) }));

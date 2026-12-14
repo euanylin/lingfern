@@ -1,6 +1,7 @@
 import { keyboardClick } from './cardInteraction';
 import { appearanceMode, applyAppearance, paletteId, paletteIds, paletteOrder } from '../shared/palettes';
 import { pageRoute } from '../shared/pageRoutes';
+import { publicPages } from '../shared/seo';
 import { acceptPageHistory, initializePageHistory, pushPageHistory, replacePageHistory, restoreReloadScroll } from './pageHistory';
 import { closeModal, isBackdropClick, showModal } from './modal';
 import { Component, lazy, Suspense, use, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useTransition, type ReactNode, type ComponentType, type ComponentProps } from 'react';
@@ -22,6 +23,7 @@ import { readSyncEvents } from '../data/sync';
 import { startSyncSchedule } from '../data/syncSchedule';
 import { readSyncAccount } from '../data/syncAccount';
 import { applyWritingSync } from '../data/writingSync';
+import { hasWritingDocument } from '../data/writing';
 import { languageOptions, loadUiLocale, messages } from '../locales';
 import { loadInstructionLocale } from '../locales/teaching';
 import { asTestLesson, type Lesson, type Locale } from '../shared/content';
@@ -31,9 +33,10 @@ import { preferencesSchema, type Preferences } from '../shared/preferences';
 import { CorpusPractice, prepareCorpusPractice } from './CorpusPractice';
 import { DailyQuote, prepareDailyQuote, type DailyQuoteSelection } from './DailyQuote';
 import { Fern, preloadLookupCount } from './Fern';
+import { SettingsEntry } from './SettingsNavigation';
 import { FirstRun, firstRunCopy } from './FirstRun';
 import { copy, initialLocale } from './i18n';
-import { NavIcon } from './NavIcon';
+import { AppNav, slideToWriting } from './AppNav';
 import { NotFound } from './NotFound';
 import { applyInterfaceDisplay, navDisplay, type InitialInterface, type NavDisplay } from './initialInterface';
 import { updatePageMetadata } from './pageMetadata';
@@ -101,6 +104,13 @@ const UnsavedDemo: ComponentType<{ lesson: Lesson; locale: Locale; onClose: () =
   ? lazy(() => import('./UnsavedDemo').then(module => ({ default: module.UnsavedDemo })))
   : () => null;
 const { View: Writing, preload: loadWriting } = entrySection(async () => (await import('./writing/Writing')).Writing);
+async function preloadWritingEditor(profileId: string) {
+  // Keep empty workspaces light. The editor still reads the live revision on mount.
+  if (await hasWritingDocument(profileId)) {
+    await Promise.all([import('./writing/NativeWord'), import('./writing/formats'), import('./writing/officeImport')]);
+  }
+}
+const { View: GrowthSettings, preload: loadGrowthSettings } = entrySection(async () => (await import('./growth/GrowthSettings')).GrowthSettings);
 const { View: ApiSettings, preload: loadApiSettings } = entrySection(async () => (await import('./api/ApiSettings')).ApiSettings);
 const { View: ApiSettingsSummary, preload: loadApiSettingsSummary } = entrySection(async () => (await import('./api/ApiSettingsSummary')).ApiSettingsSummary);
 const prepareHistorySections = () => Promise.all([loadSessionHistory(), loadProgressRecords(), loadCompletionTiming()]);
@@ -109,15 +119,14 @@ const prepareSettingsSections = () => Promise.all([loadApiSettingsSummary(), loa
 const entryPreloads: Record<string, () => Promise<unknown>> = {
   '/settings': prepareSettingsSections,
   '/settings/api': loadApiSettings,
-  '/library': prepareLibrarySections,
+  '/settings/growth': loadGrowthSettings,
   '/progress': prepareHistorySections,
-  '/writing': loadWriting,
   '/library/saved': loadSavedWords,
   '/library/history': loadLookupHistory,
 };
 export function prepareEntrySections(path: string) {
   const preload = path.startsWith('/learn/') && pageRoute(path) ? loadLearning : entryPreloads[path];
-  const pending = Object.hasOwn(publicViews, path) ? preloadPublicPage(path) : preload?.();
+  const pending = Object.hasOwn(publicPages, path) ? preloadPublicPage(path) : preload?.();
   // Rendering reports each failed import through its existing boundary and retry.
   void pending?.catch(() => {});
   return pending;
@@ -125,6 +134,10 @@ export function prepareEntrySections(path: string) {
 export async function preloadPublicPage(path: string) {
   switch (path) {
     case '/writing': await loadWriting(); break;
+    case '/library':
+      // The directory is in the shell. Its profile tools load independently after hydration.
+      if (!import.meta.env.SSR) void prepareLibrarySections().catch(() => {});
+      break;
     case '/introduction': {
       const settingsPreview = prepareSettingsSections();
       if (import.meta.env.SSR) await settingsPreview;
@@ -215,16 +228,25 @@ export function App({ initialPage, initialInterface }: { initialPage?: PublicPag
   const [practiceSelections, setPracticeSelections] = useState<Record<'reading' | 'listening', PracticeSelection>>({ reading: automaticPractice, listening: automaticPractice });
   const [combinedTopicsChanged, setCombinedTopicsChanged] = useState(false);
   const [history, setHistory] = useState<Session[]>([]);
-  const [pageSearch, setPageSearch] = useState(initialPage ? '' : location.search);
+  const [pageSearch, setPageSearch] = useState(() => typeof location === 'undefined' ? '' : location.search);
   const currentPageSearch = useRef(pageSearch); currentPageSearch.current = pageSearch;
   const writingReady = useRef<(() => void) | undefined>(undefined);
   const markWritingReady = useCallback(() => writingReady.current?.(), []);
   useEffect(scrollbarVisibility, [path, pageSearch]);
   const missing = !pageRoute(path);
+  // Today is only a placeholder until the root entry has resolved local preferences.
+  const metadataPath = firstEntry && path === '/today' ? '/' : path;
   useLayoutEffect(() => {
-    updatePageMetadata(path, pageSearch, locale);
+    updatePageMetadata(metadataPath, pageSearch, locale);
     document.body.classList.toggle('not-found', missing);
-  }, [path, pageSearch, locale, missing]);
+  }, [metadataPath, pageSearch, locale, missing]);
+  const [growthSaved,setGrowthSaved] = useState(false);
+  useEffect(() => {
+    if (!growthSaved) return;
+    if (path !== '/settings') { setGrowthSaved(false); return; }
+    const timer = window.setTimeout(() => setGrowthSaved(false), 2000);
+    return () => window.clearTimeout(timer);
+  }, [growthSaved,path]);
   const linkNavigation = useRef<'keyboard' | 'pointer' | undefined>(undefined);
   useLayoutEffect(() => {
     if (entryPath.current !== path) entryPath.current = undefined;
@@ -271,9 +293,14 @@ export function App({ initialPage, initialInterface }: { initialPage?: PublicPag
   const learningKey = sessionId ? `${activeProfile}:${sessionId}` : undefined;
   const blocksUpdateHere = !!learningKey && archivedLearning !== learningKey;
   const loadRevision = useRef(0), localPreferenceRevision = useRef(0);
+  const canLeave = (reason?: 'profile') => (learning.current?.confirmLeave(reason) ?? true)
+    && (confirmWritingLeave.current?.() ?? true) && (confirmTreeLeave.current?.() ?? true);
   async function load(rejectFailure = false): Promise<void> {
     const current = ++loadRevision.current, preferencesAtStart = localPreferenceRevision.current;
-    let loadingProfile: string | undefined;
+    const projectionFailed = (cause: unknown) => {
+      if (current === loadRevision.current) setError('merge');
+      if (rejectFailure) throw new Error('SYNC_APPLY_FAILED', { cause });
+    };
     setError('');
     try {
       // Reopen IndexedDB after a transient failure.
@@ -290,8 +317,7 @@ export function App({ initialPage, initialInterface }: { initialPage?: PublicPag
         return profile;
       });
       const profileId = profile.id;
-      loadingProfile = profileId;
-      await bootstrapSyncEvents(profileId).catch(() => { if (current === loadRevision.current) setError('save'); });
+      await bootstrapSyncEvents(profileId).catch(projectionFailed);
       await purgeDeletedRecords(profileId);
       // Keep the fern in the same frame as Today. A failed count still opens the page.
       const todayLookups = currentPath.current === '/today' ? preloadLookupCount(profileId).catch(() => undefined) : undefined;
@@ -300,7 +326,7 @@ export function App({ initialPage, initialInterface }: { initialPage?: PublicPag
         communityPacks.where('profileId').equals(profileId).filter(pack => pack.state === 'ready').toArray(),
         projectPreferences(profileId).then(async snapshot => {
           // Remote writing heads land with the same merge that projects preferences.
-          await applyWritingSync(profileId).catch(() => {});
+          await applyWritingSync(profileId).catch(projectionFailed);
           const language = localeSchema.safeParse(snapshot.values.get('locale'));
           const nextLocale = language.success ? language.data : initialLocale();
           await Promise.all([loadUiLocale(nextLocale), loadInstructionLocale(nextLocale)]);
@@ -324,7 +350,8 @@ export function App({ initialPage, initialInterface }: { initialPage?: PublicPag
       if (current !== loadRevision.current || (firstPath === '/introduction' && location.pathname !== firstPath)) return;
       // Prefer local saves over older snapshots.
       if (preferencesAtStart !== localPreferenceRevision.current) return load(rejectFailure);
-      if (currentProfile.current !== profileId && confirmTreeLeave.current?.() === false) return;
+      // Other tabs can change profiles without going through the navigation handler.
+      if (currentProfile.current !== profileId && !canLeave('profile')) return;
       setCommunityLessons(importedLessons);
       setLocalCorpus(available.some(pack => !!pack.corpus?.records.length));
       setLocalSpoken(available.some(pack => !!pack.spoken?.records.length));
@@ -346,13 +373,14 @@ export function App({ initialPage, initialInterface }: { initialPage?: PublicPag
       setOnlineDictionary(defaultOnlineDictionary(savedValues.get('onlineDictionary')));
       setPracticeSelections({ reading: readPracticeSelection(savedValues.get('readingPractice')), listening: readPracticeSelection(savedValues.get('listeningPractice')) });
       setHistory(all.sort((a,b) => b.startedAt.localeCompare(a.startedAt))); setRecords(effective.records); setReady(true);
-    } catch {
+    } catch (cause) {
+      if (rejectFailure && cause instanceof Error && cause.message === 'SYNC_APPLY_FAILED') throw cause;
       if (current === loadRevision.current) {
         setError('read');
-        // Preserve the editor on same-profile refresh failures.
-        if (!confirmTreeLeave.current && (!learning.current || loadingProfile && loadingProfile !== currentProfile.current)) setReady(false);
+        // Do not unmount an editor while it may still hold the only copy of a draft.
+        if (!confirmTreeLeave.current && !confirmWritingLeave.current && !learning.current) setReady(false);
       }
-      if (rejectFailure) throw new Error('SYNC_APPLY_FAILED');
+      if (rejectFailure) throw cause;
     }
   }
   const syncLoad = useRef(load); syncLoad.current = load;
@@ -363,9 +391,14 @@ export function App({ initialPage, initialInterface }: { initialPage?: PublicPag
   useEffect(() => {
     initializePageHistory();
     let writingEntry: ViewTransition | undefined;
+    let writingSlide: ReturnType<typeof slideToWriting>;
+    const cancelSlide = () => {
+      writingSlide?.clear();
+      writingSlide = undefined;
+    };
     let navigation = 0;
-    const canLeave = () => (learning.current?.confirmLeave() ?? true) && (confirmWritingLeave.current?.() ?? true) && (confirmTreeLeave.current?.() ?? true);
     const navigate = (event?: PopStateEvent) => {
+      if (event) cancelSlide();
       if (event && !acceptPageHistory(() => (route() === currentPath.current && location.search === currentPageSearch.current) || canLeave())) return;
       practiceRequest.current++;
       const next = route();
@@ -395,16 +428,35 @@ export function App({ initialPage, initialInterface }: { initialPage?: PublicPag
       }) });
       void writingEntry.finished.catch(() => {});
     };
-    const click = (event: MouseEvent) => {
+    const click = async (event: MouseEvent) => {
       if (event.defaultPrevented || event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || !(event.target instanceof Element)) return;
       const anchor = event.target.closest<HTMLAnchorElement>('a[href^="/"]');
       if (!anchor || anchor.target || anchor.hasAttribute('download')) return;
       const url = new URL(anchor.href);
       if (url.origin !== location.origin || !pageRoute(url.pathname) || url.hash) return;
       event.preventDefault();
+      const keyboard = keyboardClick(event);
+      if (writingSlide && !keyboard && url.pathname === '/writing') return;
+      cancelSlide();
       if (url.pathname === location.pathname && url.search === location.search) return;
-      if (!canLeave()) return;
-      linkNavigation.current = keyboardClick(event) ? 'keyboard' : 'pointer';
+      if (!keyboard && url.pathname === '/writing') {
+        const slide = slideToWriting(anchor);
+        if (slide) {
+          const address = location.href;
+          writingSlide = slide;
+          void loadWriting().catch(() => {});
+          void preloadWritingEditor(currentProfile.current).catch(() => {});
+          try { await slide.motion.finished; } catch {
+            if (writingSlide === slide) writingSlide = undefined;
+            return;
+          }
+          if (writingSlide !== slide) return;
+          if (!anchor.isConnected || location.href !== address) { cancelSlide(); return; }
+        }
+      }
+      if (!canLeave()) { cancelSlide(); return; }
+      writingSlide = undefined;
+      linkNavigation.current = keyboard ? 'keyboard' : 'pointer';
       pushPageHistory(null, url.pathname + url.search);
       navigate();
     };
@@ -413,12 +465,30 @@ export function App({ initialPage, initialInterface }: { initialPage?: PublicPag
     document.addEventListener('click', click); addEventListener('popstate', navigate); addEventListener('online', network); addEventListener('offline', network);
     return () => {
       navigation++;
+      cancelSlide();
       writingEntry?.skipTransition();
       writingReady.current?.();
       document.removeEventListener('click', click); removeEventListener('popstate', navigate); removeEventListener('online', network); removeEventListener('offline', network);
     };
   }, []);
   useEffect(() => { void load(); }, [path]);
+  // An answer or deletion in another tab must reach Today even if the active
+  // profile never changes. Watch learning keys only, not gallery or chat edits.
+  useEffect(() => {
+    if (!ready || !['/today','/settings/growth'].includes(path)) return;
+    let last: string | undefined;
+    const observer = liveQuery(async () => {
+      const ids = await Promise.all([
+        attempts.where('profileId').equals(activeProfile).primaryKeys(),
+        db.table('syncEvents').where('[profileId+type]').anyOf(['completion', 'deletion'].map(type => [activeProfile,type])).primaryKeys(),
+      ]);
+      return JSON.stringify(ids);
+    }).subscribe({ next(value) {
+      if (last !== undefined && value !== last) void syncLoad.current();
+      last = value;
+    }, error() { setError('read'); } });
+    return () => observer.unsubscribe();
+  }, [activeProfile, path, ready]);
   useEffect(() => {
     if (!ready) return;
     const observer = liveQuery(async () => ({
@@ -604,9 +674,9 @@ export function App({ initialPage, initialInterface }: { initialPage?: PublicPag
     setCombinedDetail(undefined); setCombinedError('');
     await load();
   }
-  const nav = ['today','library','writing','settings'] as const;
   const navLabels = { ...t, writing: messages('writing')[locale].title };
-  const todayEntries = useMemo(() => path === '/today' ? progressRecords([], history, records, summaries).valid : [], [path, history, records, summaries]);
+  const growthEntries = useCallback(() => progressRecords([], history, records, summaries).valid, [history, records, summaries]);
+  const todayEntries = useMemo(() => path === '/today' ? growthEntries() : [], [path, growthEntries]);
   const activeNav = path === '/progress' ? 'today' : path.startsWith('/library/') ? 'library' : path.startsWith('/settings/') ? 'settings' : path.slice(1);
   const introducing = path === '/introduction';
   const [entryDataReady, setEntryDataReady] = useState(false);
@@ -654,6 +724,7 @@ export function App({ initialPage, initialInterface }: { initialPage?: PublicPag
   const preferenceFeedback = { saveError: firstRunCopy[locale].error, retry: t.retry };
   const settingsPage = <section className="settings-page">
         <h1>{t.settings}</h1>
+        {growthSaved && <div className="service-toast" role="status">{messages('writing')[locale].saved}</div>}
         <section key={activeProfile} className="settings-preferences settings-group" aria-labelledby="settings-preferences-title">
           <h2 id="settings-preferences-title">{t.preferences}</h2>
           <div className="settings-group-list">
@@ -667,7 +738,8 @@ export function App({ initialPage, initialInterface }: { initialPage?: PublicPag
             <div className="settings-dictionary-row settings-card">
               <PreferencePicker {...preferenceFeedback} label={t.defaultOnlineDictionary} description={t.onlineLookupPrivacy} value={onlineDictionary} options={onlineDictionaries.map(dictionary => ({ value: dictionary.id, label: dictionary.shortName }))} onSave={value => setting('onlineDictionary', value)}/>
             </div>
-            <a className="setting settings-start-link settings-card" href="/start"><span>{firstRunCopy[locale].edit}</span><span dir="ltr" aria-hidden="true">→</span></a>
+            <SettingsEntry id="growth" className="growth-custom" href="/settings/growth" title={messages('growth')[locale].setting}/>
+            <SettingsEntry className="settings-start-link" href="/start" title={firstRunCopy[locale].edit}/>
           </div>
         </section>
         <div className="settings-data settings-service-groups">
@@ -698,20 +770,21 @@ export function App({ initialPage, initialInterface }: { initialPage?: PublicPag
     } catch { setError('save'); }
     finally { leaving.current = false; }
   }
-  function goToToday(keyboard: boolean) {
+  function goToPage(target: '/today' | '/settings', keyboard: boolean) {
     linkNavigation.current = keyboard ? 'keyboard' : 'pointer';
-    pushPageHistory(null, '/today');
-    setPath('/today'); setPageSearch('');
+    pushPageHistory(null, target);
+    setPath(target); setPageSearch('');
   }
+  function goToToday(keyboard: boolean) { goToPage('/today', keyboard); }
   function beginFirstRun() { try { localStorage.setItem('lingfern.onboarding.seen', '1'); } catch { /* Continue when persistent storage is unavailable. */ } pushPageHistory(null, '/start'); setPath('/start'); scrollTo(0, 0); }
-  const pageError = error && <div className="error" role="alert">{error === 'read' ? t.readError : t.saveError} <button className="button" onClick={() => void load()}>{t.retry}</button> {lesson && <button className="button" onClick={() => setUnsavedDemo(true)}>{unsavedCopy[locale].open}</button>}</div>;
+  const pageError = error && <div className="error" role="alert">{error === 'read' ? t.readError : error === 'merge' ? t.mergeFailed : t.saveError} <button className="button" onClick={() => void load()}>{t.retry}</button> {lesson && <button className="button" onClick={() => setUnsavedDemo(true)}>{unsavedCopy[locale].open}</button>}</div>;
   return <>
     <a className="skip" href="#main" onClick={e => { e.preventDefault(); document.getElementById('main')?.focus(); }}>{t.skip}</a>
     {!hideShell && <header dir="ltr" className={sessionId ? 'session-header' : undefined}>
       {sessionId ? <><a className="back-button" dir={localeDirection(locale)} href="/today" aria-label={t.leave} onClick={e => { e.preventDefault(); void leaveTask(); }}><span dir="ltr" aria-hidden="true">←</span></a><span className="brand-symbol symbol" role="img" aria-label="Lingfern"/>{history.find(session => session.id === sessionId)?.lesson.mode === 'check' ? <span dir="auto">{t.independentCheck}</span> : history.find(session => session.id === sessionId)?.lesson.mode === 'test' ? <span dir="auto">{(messages('app_test')[locale])}</span> : null}</> : <>
         <a className="home-mark" href="/today" aria-label="Lingfern"><span className="brand-symbol" aria-hidden="true"/></a>
         <a className="mobile-brand" href="/today" aria-label="Lingfern"><span className="brand-symbol" aria-hidden="true"/></a>
-        <nav className="desktop-nav" data-display={desktopNavDisplay ?? 'text'} data-pending={!desktopNavDisplay && error !== 'read' ? '' : undefined} aria-label={t.navigation}>{nav.map(n => <a key={n} aria-label={navLabels[n]} aria-current={activeNav === n ? 'page' : undefined} href={`/${n}`}><NavIcon name={n}/><span className="nav-label" dir="auto">{navLabels[n]}</span></a>)}</nav>
+        <AppNav active={activeNav} labels={navLabels} display={desktopNavDisplay} pending={!desktopNavDisplay && error !== 'read'}/>
       </>}
     </header>}
     <main id="main" tabIndex={-1} data-quote-pending={quoteAtEntry && ready && entryPending ? '' : undefined} className={missing ? 'not-found-main' : introducing ? 'welcome-main' : writingPage ? 'writing-workspace' : undefined}>
@@ -719,8 +792,10 @@ export function App({ initialPage, initialInterface }: { initialPage?: PublicPag
       {(!writingPage || unsavedDemo) && pageError}
       <Suspense fallback={<p className="sr-only" role="status">{t.loadingPage}</p>}><PageBoundary key={path} locale={locale}>
       {missing ? <NotFound locale={locale}/> : unsavedDemo && lesson ? <UnsavedDemo lesson={lesson} locale={locale} onClose={() => setUnsavedDemo(false)}/> : !pageReady && !writingPage ? (!error && <p className="sr-only" role="status">{t.loading}</p>) : sessionId ? <Learning ref={learning} onEntryRead={onEntryRead} onArchive={() => setArchivedLearning(learningKey)} owner={owner} key={learningKey} id={sessionId} profileId={activeProfile} locale={locale} online={online} onlineDictionary={onlineDictionary} combinedSessions={history.filter(item => item.checkGroupId || item.practiceGroupId)}/> : introducing ? <Welcome locale={locale} profileId={activeProfile} online={online} date={todayDate} dateLabel={prerenderedDayLabel} onDayChange={setTodayDate} onContinue={beginFirstRun} settings={settingsPage}/> : path === '/start' ? <FirstRun key={activeProfile} onComplete={goToToday} profileId={activeProfile} initial={preferences} locale={locale} onLocale={previewFirstRunLocale} onSaved={value => { localPreferenceRevision.current++; setPreferences(value); }}/> : path === '/today' ? <>
-        <div className="today-home"><div className="today-layout"><section className="hero today-hero"><p className="eyebrow"><time dateTime={todayDate}>{formatCalendarDay(todayDate, locale)}</time></p><Fern key={activeProfile} profileId={activeProfile} entries={todayEntries} locale={locale}/><h1>{t.today}</h1></section>
-        <section className="practice-section" aria-labelledby="practice-section-title"><header className="practice-section-heading"><h2 id="practice-section-title">{messages('app_practice')[locale]}</h2><a className="button records-link" href="/progress">{messages('app_history')[locale]}</a></header>
+        <div className="today-home"><div className="today-layout"><section className="hero today-hero"><p className="eyebrow"><time dateTime={todayDate}>{formatCalendarDay(todayDate, locale)}</time></p><Fern key={activeProfile} profileId={activeProfile} entries={todayEntries} locale={locale}/><h1 className="sr-only">{t.today}</h1>
+          <DailyQuote locale={locale} onDayChange={setTodayDate} initialSelection={todayQuote.current} onSelection={selection => { todayQuote.current = selection; }} onEntryRead={onEntryRead}/>
+        </section>
+        <section className="practice-section" aria-labelledby="practice-section-title"><header className="practice-section-heading"><h2 id="practice-section-title">{messages('app_practice')[locale]}</h2><a className="button records-link" href="/progress">{t.progress}</a></header>
         <div className="task-grid today-grid">{(['reading', 'listening'] as const).map(skill => {
           const choice = skill === 'reading' ? todayReading : todayListening;
           return <div className={`primary-task${skill === 'reading' ? ' reading-task' : ''}`} key={skill}>
@@ -729,7 +804,7 @@ export function App({ initialPage, initialInterface }: { initialPage?: PublicPag
         })}<div className="primary-task combined-training"><PracticeCard title={training.title} locale={locale} records={records} sessions={combinedTopicsChanged ? [] : combinedPeers} recommended={recommendation === 'combined'} busy={starting || combinedPreparing} dataSkill="combined" onStart={() => void openCombined()} onRestart={combinedPracticeSession && !combinedTopicsChanged ? () => restartSelected(combinedPracticeSession) : undefined}>
           {(['reading', 'listening'] as const).map(skill => <PracticeOptions history={history} records={records} key={`${activeProfile}:${skill}`} locale={locale} profileId={activeProfile} skill={skill} preferences={preferences} value={practiceSelections[skill]} disabled={starting || combinedPreparing} onChange={value => savePracticeSelection(skill, value)}/>) }
         </PracticeCard>{combinedError && <p className="practice-status" role="status">{combinedError} <a href="/library">{t.library}</a></p>}</div></div></section></div>
-        <DailyQuote locale={locale} onDayChange={setTodayDate} initialSelection={todayQuote.current} onSelection={selection => { todayQuote.current = selection; }} onEntryRead={onEntryRead}/></div>
+        </div>
         
         {(communityLessons.length > 0 || catalogue.length > 0) && <TaskCatalogue selections={practiceSelections} onSelection={savePracticeSelection} preferences={preferences} key={activeProfile} startError={error === 'save' ? t.saveError : ''} profileId={activeProfile} locale={locale} lessons={[...catalogue, ...communityLessons]} history={history} records={records} online={online} installedGroups={installedGroups} localCorpus={localCorpus} localSpoken={localSpoken} busy={starting} onStart={start}/>}
         {combinedDetail && <TaskDetail key={combinedDetail[0].id + combinedDetail[1].id} lesson={combinedDetail[0]} additionalLesson={combinedDetail[1]} heading={training.title} locale={locale} profileId={activeProfile} action={training.start} busy={starting} onStart={() => startCombinedPractice()} onCheck={() => startCombinedPractice(true)} onClose={() => { setCombinedDetail(undefined); requestAnimationFrame(() => { if (combinedInvoker.current?.isConnected && !combinedInvoker.current.matches(':disabled')) combinedInvoker.current.focus({ preventScroll: true }); }); }} startError={error === 'save' ? t.saveError : ''} available={true}/>}
@@ -746,13 +821,15 @@ export function App({ initialPage, initialInterface }: { initialPage?: PublicPag
           { path: 'ipa', title: t.ipa },
           { path: 'trees', title: t.trees },
         ].map(reference => <a className="library-reference-tile" key={reference.path} href={`/library/${reference.path}`}>{reference.title}</a>)}</section>
-        <PageSection locale={locale} directEntry={directEntry}>
-          <OfflineInstall initialInstalled={offlineSnapshot?.profileId === activeProfile ? offlineSnapshot.groups : undefined} key={activeProfile} profileId={activeProfile} locale={locale} online={online} onReady={setInstalledGroups}/>
-        </PageSection>
-        <PageSection locale={locale} directEntry={directEntry}>
-          <InstalledResources key={`installed:${activeProfile}`} locale={locale} profileId={activeProfile}/>
-          <CommunityImport locale={locale} profileId={activeProfile} onInstalled={() => void load()}/>
-        </PageSection></div>
+        {ready && <>
+          <PageSection locale={locale} directEntry={directEntry}>
+            <OfflineInstall initialInstalled={offlineSnapshot?.profileId === activeProfile ? offlineSnapshot.groups : undefined} key={activeProfile} profileId={activeProfile} locale={locale} online={online} onReady={setInstalledGroups}/>
+          </PageSection>
+          <PageSection locale={locale} directEntry={directEntry}>
+            <InstalledResources key={`installed:${activeProfile}`} locale={locale} profileId={activeProfile}/>
+            <CommunityImport locale={locale} profileId={activeProfile} onInstalled={() => void load()}/>
+          </PageSection>
+        </>}</div>
       : path === '/library/history' ? <LookupHistory key={activeProfile} onEntryRead={onEntryRead} entryPending={entryPending} locale={locale} profileId={activeProfile}/>
       : path === '/library/dictionary' ? <div className="library-page"><Dictionary disabled={!ready} key={`${activeProfile}:${pageSearch}`} locale={locale} online={online} profileId={activeProfile} initialQuery={lookupQuery}/></div>
       : path === '/library/saved' ? <div className="library-page"><SavedWords key={activeProfile} onEntryRead={onEntryRead} entryPending={entryPending} locale={locale} profileId={activeProfile} online={online} defaultId={onlineDictionary}/></div>
@@ -762,6 +839,7 @@ export function App({ initialPage, initialInterface }: { initialPage?: PublicPag
       : writingPage ? <Writing key={writingProfileId} profileId={writingProfileId} ready={ready} locale={locale} onToday={goToToday} confirmLeave={confirmWritingLeave}
         profileError={pageError} onEntryReady={markWritingReady} prepareUpdate={prepareWritingUpdate}/>
       : path === '/settings/about' ? <About locale={locale}/>
+      : path === '/settings/growth' ? <GrowthSettings key={activeProfile} profileId={activeProfile} locale={locale} entries={growthEntries} onApply={keyboard => { goToPage('/settings', keyboard); setGrowthSaved(true); }}/>
       : path === '/settings/api' ? <ApiSettings key={activeProfile} profileId={activeProfile} locale={locale}/>
       : path === '/settings' ? settingsPage : <NotFound locale={locale}/>}
       </PageBoundary></Suspense>
@@ -773,7 +851,7 @@ export function App({ initialPage, initialInterface }: { initialPage?: PublicPag
       {applyError === 'writing' && <p className="error" role="alert">{messages('writing')[locale].saveError}</p>}
       <div className="update-confirm-actions"><button className="button" ref={updateCancel} type="button" disabled={applyingUpdate} onClick={closeUpdate}>{t.updateCancel}</button><button className="primary" type="button" disabled={applyingUpdate} aria-busy={applyingUpdate} onClick={() => void applyUpdate()}>{t.updateNow}</button></div>
     </dialog>, document.body)}
-    {showMobileNav && <nav className="mobile-nav" dir="ltr" data-display={mobileNavDisplay ?? 'both'} data-pending={!mobileNavDisplay && error !== 'read' ? '' : undefined} aria-label={t.navigation}>{nav.map(n => <a key={n} aria-label={navLabels[n]} aria-current={activeNav === n ? 'page' : undefined} href={`/${n}`}><NavIcon name={n}/><span className="nav-label" dir="auto">{navLabels[n]}</span></a>)}</nav>}
+    {showMobileNav && <AppNav mobile active={activeNav} labels={navLabels} display={mobileNavDisplay} pending={!mobileNavDisplay && error !== 'read'}/>}
     <PageStatus online={online} locale={locale} navigating={navigating}/>
   </>;
 }

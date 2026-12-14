@@ -11,7 +11,7 @@ import { prerenderPath, publicPages, renderPageHtml } from '../src/shared/seo.ts
 const origin = 'https://lingfern.com';
 const uuid = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/;
 const digest = bytes => createHash('sha256').update(bytes).digest('hex');
-const pages = ['today', 'introduction', 'start', 'progress', 'library', 'library/dictionary', 'library/saved', 'library/ipa', 'library/grammar', 'library/history', 'library/trees', 'settings', 'settings/about', 'learn/release-probe'];
+const pages = ['/today', '/start', '/progress', '/library/saved', '/library/history', '/settings', '/learn/release-probe', ...Object.keys(publicPages)];
 const propagationWindowMs = 120_000;
 const propagationPollMs = 5000;
 
@@ -126,7 +126,7 @@ export async function verifyPublicBuild(files, { version, htmlTemplate, pageTemp
     }
   }
   // Check the actual Worker even when the candidate's HTML is unchanged.
-  for (const page of pages) await get('/' + page, { expected: pageFile('/' + page), html: true });
+  for (const page of pages) await get(page, { expected: pageFile(page), html: true });
   for (const pathname of ['/api/unknown', '/assets/release-missing.js', '/resources/release-missing.zip', '/_headers', '/sitemap']) await get(pathname, { status: 404 });
   let cursor = 0;
   async function worker() {

@@ -19,7 +19,7 @@ test('narrow vowel chart keeps the full trapezoid visible and playable', async (
       const chart = label.closest('.ipa-vowel-scroll')!.getBoundingClientRect(), box = label.getBoundingClientRect();
       return box.left >= chart.left - 1 && box.right <= chart.right + 1;
     }))).toEqual([true, true, true]);
-    for (const name of ['Play sound /i/', 'Play sound /u/'] as const) {
+    for (const name of ['听音标 [i]', '听音标 [u]'] as const) {
       const word = chart.getByRole('button', { name, exact: true });
       await word.evaluate(element => element.scrollIntoView({ block: 'center' }));
       expect(await word.evaluate(button => {
@@ -51,7 +51,7 @@ for (const [table, leftSound, rightSound] of [['consonants', 'p', 'ʔ']] as cons
   for (const width of [390, 320]) {
     await page.setViewportSize({ width, height: 812 });
     for (const edge of ['left', 'right'] as const) {
-      const button = chart.getByRole('button', { name: `Play sound /${edge === 'left' ? leftSound : rightSound}/`, exact: true });
+      const button = chart.getByRole('button', { name: `听音标 [${edge === 'left' ? leftSound : rightSound}]`, exact: true });
       await button.evaluate(element => element.scrollIntoView({ block: 'center', inline: 'center' }));
       const point = await button.evaluate((button, edge) => {
         const chart = button.closest('.ipa-table-scroll')!, bounds = chart.getBoundingClientRect(), box = button.getBoundingClientRect();
@@ -92,7 +92,7 @@ test('keyboard playback still works after dragging away from an IPA word', async
   await audio.evaluate(element => { (element as HTMLAudioElement).muted = true; });
   await expect(audio).not.toHaveAttribute('src');
   await word.press('Enter');
-  await expect(audio).toHaveAttribute('src', '/ipa/audio/see.mp3');
+  await expect(audio).toHaveAttribute('src', '/ipa/audio/v2/see.mp3');
 });
 
 test('IPA times out stalled playback without interrupting a newer selection', async ({ page }) => {
@@ -141,7 +141,7 @@ test.describe('320px IPA chart', () => {
     await page.goto('/library/ipa');
     await page.getByRole('button', { name: '详细版', exact: true }).click();
     const chart = page.locator('.ipa-table-consonants').locator('..');
-    const button = chart.getByRole('button', { name: 'Play sound /p/', exact: true });
+    const button = chart.getByRole('button', { name: '听音标 [p]', exact: true });
     // WebKit's default macOS tab mode needs Option-Tab to include buttons.
     const nextControl = browserName === 'webkit' ? 'Alt+Tab' : 'Tab';
     await page.keyboard.press(nextControl);

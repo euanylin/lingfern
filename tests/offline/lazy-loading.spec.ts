@@ -2,6 +2,18 @@ import { expect, test } from '@playwright/test';
 import { languagePacks } from '../../src/locales';
 import { selectPicker } from '../browser/picker';
 
+test('offline navigation keeps the favicon but preloads only the external header mask', async ({ page, context }) => {
+  await page.goto('/today');
+  await page.waitForFunction(() => !!navigator.serviceWorker.controller);
+  await context.setOffline(true);
+  for (const path of ['/introduction', '/writing?document=local-test', '/today']) {
+    const response = await page.goto(path);
+    expect(response?.fromServiceWorker()).toBe(true);
+    await expect(page.locator('link[rel="icon"][href="/icon.svg"]')).toHaveCount(1);
+    await expect(page.locator('link[rel="preload"][as="image"][href="/icon.svg"][crossorigin="anonymous"]')).toHaveCount(path === '/today' ? 1 : 0);
+  }
+});
+
 test('previously unvisited quote chunks, teaching locales and generation work after shell installation offline', async ({ page, context }) => {
   await page.goto('/today');
   await expect(page.locator('.daily-quote[data-quote-id] blockquote')).toBeVisible();
@@ -11,7 +23,8 @@ test('previously unvisited quote chunks, teaching locales and generation work af
   await context.setOffline(true);
   for (let i = 0; i < 6; i++) {
     const previous = await page.locator('.daily-quote').getAttribute('data-quote-id');
-    await page.locator('.daily-quote-next').click();
+    await page.reload();
+    await expect(page.locator('.daily-quote[data-quote-id] blockquote')).toBeVisible();
     await expect(page.locator('.daily-quote')).not.toHaveAttribute('data-quote-id', previous!);
   }
   for (const locale of ['ar', 'ja', 'fr', 'zh-Hant', 'en'] as const) {

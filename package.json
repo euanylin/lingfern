@@ -1,6 +1,6 @@
 {
   "name": "lingfern",
-  "version": "0.3.0",
+  "version": "1.0.0",
   "private": true,
   "type": "module",
   "engines": {
@@ -8,6 +8,10 @@
   },
   "scripts": {
     "dev": "vite --host 127.0.0.1",
+    "check": "node scripts/local-check.mjs",
+    "check:repo": "node --test tests/repository.test.mjs",
+    "check:workflow": "node --test tests/repository.test.mjs tests/backup.test.mjs tests/local-check.test.mjs tests/ci-scope.test.mjs tests/ci-verification.test.mjs tests/deployment.test.mjs tests/release-files.test.mjs",
+    "check:dist": "node scripts/check-dist.mjs",
     "typecheck": "tsc --noEmit",
     "test": "node scripts/test-suite.mjs portable",
     "test:source-evidence": "node scripts/test-suite.mjs source-evidence",
@@ -15,7 +19,7 @@
     "test:offline": "npm run build:fixtures && playwright test -c playwright.offline.config.ts",
     "test:update": "npm run build && node tests/sw-update.mjs",
     "content:check": "vitest run tests/content.test.ts",
-    "build": "npm run quotes:check && npm run typecheck && npm run content:check && npm run dictionary:check && npm run offline:check && npm run packs:check && npm run notices && npm run resources:check && vite build",
+    "build": "npm run check:repo && npm run quotes:check && npm run typecheck && npm run content:check && npm run dictionary:check && npm run offline:check && npm run packs:check && npm run notices && npm run resources:check && vite build",
     "dictionary:index": "node scripts/dictionary-headwords.mjs",
     "dictionary:check": "node scripts/dictionary-headwords.mjs --check",
     "offline:manifest": "node scripts/offline-resources.mjs",
@@ -35,6 +39,7 @@
     "notices": "node scripts/notices.mjs",
     "corpus:source-packs": "node scripts/source-packs.mjs",
     "corpus:source-check": "node scripts/source-packs.mjs --check",
+    "corpus:rebuild-packs": "npm run corpus:source-packs && npm run offline:manifest && npm run packs:build && npm run resources:catalogue && npm run corpus:source-check && npm run resources:check",
     "corpus:collect": "node --use-system-ca scripts/corpus.mjs",
     "corpus:spoken": "node --use-system-ca scripts/spoken-corpus.mjs --target=1000",
     "corpus:spoken-process": "node scripts/spoken-process.mjs",
@@ -87,6 +92,7 @@
     "@types/react": "19.3.0",
     "@types/react-dom": "19.3.0",
     "eslint": "10.15.0",
+    "eslint-scope": "9.1.2",
     "fake-indexeddb": "6.2.5",
     "fast-check": "4.10.2",
     "typescript": "6.0.3",

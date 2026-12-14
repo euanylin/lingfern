@@ -59,8 +59,17 @@ test('search-engine sitemap returns XML without a user-facing page', async ({ pa
     };
   }, xml);
   expect(parsed).toEqual({ errors: 0, root: 'urlset', namespace: 'http://www.sitemaps.org/schemas/sitemap/0.9', urls: [
-    'https://lingfern.com/introduction', 'https://lingfern.com/library/dictionary', 'https://lingfern.com/library/ipa', 'https://lingfern.com/library/grammar', 'https://lingfern.com/library/trees', 'https://lingfern.com/writing', 'https://lingfern.com/settings/about',
+    'https://lingfern.com/introduction', 'https://lingfern.com/library', 'https://lingfern.com/library/dictionary', 'https://lingfern.com/library/ipa', 'https://lingfern.com/library/grammar', 'https://lingfern.com/library/trees', 'https://lingfern.com/writing', 'https://lingfern.com/settings/about',
   ] });
+  for (const url of parsed.urls) {
+    const path = new URL(url).pathname;
+    const response = await context.request.get(origin + path, { maxRedirects: 0 });
+    expect(response.status(), path).toBe(200);
+    expect(response.headers()['x-robots-tag'], path).toBe('index, follow');
+    const source = await response.text();
+    expect(source).toContain(`rel="canonical" href="${url}"`);
+    expect(source).toContain('name="robots" content="index, follow"');
+  }
   const robots = await context.request.get(origin + '/robots.txt');
   expect(robots.status()).toBe(200);
   expect(robots.headers()['content-type']).toMatch(/^text\/plain/);

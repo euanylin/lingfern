@@ -22,6 +22,63 @@ async function dragText(text: Locator, releaseOnText = true) {
 
 test.use({ reducedMotion: 'reduce', viewport: { width: 1440, height: 900 } });
 
+test('settings navigation, progress and field labels stay out of text selections', async ({ page }) => {
+  await page.goto('/settings');
+  for (const entry of ['.growth-custom', '.settings-start-link', '.settings-api-link']) {
+    expect(await dragText(page.locator(entry + ' > span').first(), false)).toBe('');
+  }
+  await page.locator('.growth-custom').click();
+  await expect(page.locator('.growth-grid')).toBeVisible();
+  expect(await dragText(page.locator('.growth-stage .setting-trigger bdi'), false)).toBe('');
+  await page.locator('[data-tab=appearance]').click();
+  expect(await dragText(page.locator('.growth-field span').first(), false)).toBe('');
+  const color = page.locator('.growth-color > input').first();
+  await color.click();
+  await color.press('ControlOrMeta+a');
+  expect(await color.evaluate((field: HTMLInputElement) => field.value.slice(field.selectionStart!, field.selectionEnd!))).toMatch(/^#[a-f0-9]{6}$/i);
+  await page.locator('[data-tab=importTab]').click();
+  const json = page.locator('.growth-paste textarea');
+  await json.fill('{invalid}');
+  await json.press('ControlOrMeta+a');
+  expect(await json.evaluate((field: HTMLTextAreaElement) => field.selectionEnd! - field.selectionStart!)).toBe(9);
+  await page.locator('.growth-paste .button').click();
+  expect(await dragText(page.locator('.growth-exchange .growth-alert'))).toBeTruthy();
+});
+
+test('catalogue counts and empty states are UI, quotations and lesson text can still be copied', async ({ page }) => {
+  await page.goto('/today');
+  expect(await dragText(page.locator('.daily-quote blockquote > span').first())).toBeTruthy();
+  await page.evaluate(() => getSelection()?.removeAllRanges());
+  expect(await dragText(page.locator('.task-catalogue-list > [role=status]'))).toBe('');
+  expect(await dragText(page.locator('.task-row > p[lang]').first())).toBeTruthy();
+  await page.goto('/library/history');
+  expect(await dragText(page.locator('.lookup-history > p:visible'))).toBe('');
+  await page.goto('/settings/api');
+  expect(await dragText(page.locator('.writing-model-note:visible').first())).toBe('');
+});
+
+test('IPA selection preserves symbols and tone letters without activating playback', async ({ page }) => {
+  await page.goto('/library/ipa');
+  const sound = page.locator('[data-ipa="i"] .ipa-symbol');
+  const audio = page.locator('.ipa-page audio');
+  await audio.evaluate((el: HTMLAudioElement) => { el.muted = true; });
+  await expect(sound).toBeEnabled();
+  expect(await dragText(sound.locator(':scope > span'))).toBe('/i/');
+  await expect(audio).not.toHaveAttribute('src');
+  await expect(page.locator('.ipa-detail')).toHaveCount(0);
+  await page.locator('.ipa-view-switch button').last().click();
+  await expect(page.locator('.ipa-full-chart')).toBeVisible();
+  for (const symbol of ['i', 'tʃ']) {
+    expect(await dragText(page.locator(`[data-ipa="${symbol}"] .ipa-symbol > span`))).toBe(symbol);
+  }
+  expect(await dragText(page.locator('[data-symbol="e᷄ ˧˥"] .ipa-tone-text'))).toBe('e᷄ ˧˥');
+  await expect(audio).not.toHaveAttribute('src');
+  await expect(page.locator('.ipa-detail')).toHaveCount(0);
+  await sound.click();
+  await expect(page.locator('.ipa-detail')).toBeVisible();
+  await expect(audio).toHaveAttribute('src', /sound-01\.mp3$/);
+});
+
 test('dragging usage text leaves its disclosure unchanged', async ({ page }) => {
   await page.goto('/library/grammar');
   const entry = page.locator('.grammar-results > details').first();

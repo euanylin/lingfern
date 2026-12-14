@@ -8,8 +8,9 @@ import { fileURLToPath } from 'node:url';
 import { successfulChecks, fullChecksJob, findVerification, verificationSteps, fullSteps, uiSteps, scopedChecksJob } from '../scripts/ci-verification.mjs';
 
 const repository = 'euanylin/lingfern', sha = 'a'.repeat(40);
+const history = (...runs) => ({ total_count: runs.length, workflow_runs: runs });
 const run = { id: 1, repository: { full_name: repository }, head_sha: sha, head_branch: 'codex/repair', path: '.github/workflows/checks.yml', name: 'Checks', event: 'push', status: 'completed', conclusion: 'success', run_attempt: 1, updated_at: '2026-10-24T00:00:01Z' };
-const job = { name: 'checks', run_id: 1, head_sha: sha, run_attempt: 1, status: 'completed', conclusion: 'success', steps: verificationSteps.map(name => ({ name, status: 'completed', conclusion: 'success' })) };
+const job = { name: 'checks', run_id: 1, head_sha: sha, run_attempt: 1, status: 'completed', conclusion: 'success', steps: ['Select verification scope', `Verify full scope from ${'0'.repeat(40)}`, ...verificationSteps].map(name => ({ name, status: 'completed', conclusion: 'success' })) };
 
 test('verification accepts only the exact repository, commit and successful push/manual workflow', () => {
   assert(successfulChecks(run, repository, sha));
@@ -20,7 +21,7 @@ test('verification accepts only the exact repository, commit and successful push
 test('later unsuccessful checks invalidate old success until fresh full checks pass', async () => {
   const failed = { ...run, id: 3, conclusion: 'failure', updated_at: '2026-10-24T00:00:02Z' };
   let refresh = false;
-  const get = async path => path.includes('?head_sha=') ? { workflow_runs: [failed, refresh ? { ...run, updated_at: '2026-10-24T00:00:03Z' } : run] } : { total_count: 1, jobs: [job] };
+  const get = async path => path.includes('?head_sha=') ? history(failed, refresh ? { ...run, updated_at: '2026-10-24T00:00:03Z' } : run) : { total_count: 1, jobs: [job] };
   assert.deepEqual(await findVerification(get, repository, sha, 99), {});
   refresh = true;
   assert.deepEqual(await findVerification(get, repository, sha, 99), { verified: 1, scope: 'full', main: undefined });
@@ -32,7 +33,7 @@ test('later unsuccessful checks invalidate old success until fresh full checks p
 
 test('another unfinished verification blocks reuse and manual full verification remains valid', async () => {
   const pending = { ...run, id: 2, status: 'in_progress', conclusion: null };
-  const get = async path => path.includes('?head_sha=') ? { workflow_runs: [pending, { ...run, event: 'workflow_dispatch', head_branch: 'main' }] } : { total_count: 1, jobs: [job] };
+  const get = async path => path.includes('?head_sha=') ? history(pending, { ...run, event: 'workflow_dispatch', head_branch: 'main' }) : { total_count: 1, jobs: [job] };
   assert.deepEqual(await findVerification(get, repository, sha, 99), {});
   assert.deepEqual(await findVerification(get, repository, sha, 2), { verified: 1, scope: 'full', main: 1 });
 });
@@ -42,7 +43,7 @@ test('main job evidence is read once per verification and refreshed by the next 
   let failed = false;
   const get = async path => {
     requests.push(path);
-    if (path.includes('?head_sha=')) return { workflow_runs: [main] };
+    if (path.includes('?head_sha=')) return history(main);
     assert.equal(path, `/repos/${repository}/actions/runs/${main.id}/jobs?per_page=100`);
     return { total_count: 1, jobs: [failed ? { ...job, conclusion: 'failure' } : job] };
   };
@@ -69,7 +70,7 @@ test('a full Checks job may skip unselected UI stages without reusing incomplete
   });
   const withSteps = steps => ({ ...job, steps });
   const fullJob = withSteps(stages('full'));
-  const evidence = current => async path => path.includes('?head_sha=') ? { workflow_runs: [run] } : { total_count: 1, jobs: [current] };
+  const evidence = current => async path => path.includes('?head_sha=') ? history(run) : { total_count: 1, jobs: [current] };
   assert.deepEqual(fullJob.steps.filter(step => step.conclusion === 'skipped').map(step => step.name), ['Run safety guards', 'Run scoped UI checks']);
   assert(fullChecksJob(fullJob, run));
   assert.deepEqual(await findVerification(evidence(fullJob), repository, sha, 99), { verified: 1, scope: 'full', main: undefined });
@@ -96,8 +97,8 @@ test('a full Checks job may skip unselected UI stages without reusing incomplete
   const baseline = { ...run, id: 10, head_branch: 'main', head_sha: base };
   const uiGet = async path => {
     if (path.includes('/compare/')) return { status: 'ahead', merge_base_commit: { sha: base }, files: [{ filename: 'src/app/modal.ts', status: 'modified' }] };
-    if (path.includes('head_sha=' + base)) return { workflow_runs: [baseline] };
-    if (path.includes('?head_sha=')) return { workflow_runs: [run] };
+    if (path.includes('head_sha=' + base)) return history(baseline);
+    if (path.includes('?head_sha=')) return history(run);
     return { total_count: 1, jobs: [uiJob] };
   };
   assert.equal(await scopedChecksJob(uiJob, run, uiGet, repository), 'ui');
@@ -106,13 +107,13 @@ test('a full Checks job may skip unselected UI stages without reusing incomplete
 
 test('reused main success needs an independent full run for the identical source', async () => {
   const main = { ...run, id: 2, head_branch: 'main' }, reused = { ...job, run_id: 2, steps: [{ name: 'Reuse verification for the identical source', status: 'completed', conclusion: 'success' }, ...job.steps.map(step => ({ ...step, conclusion: 'skipped' }))] };
-  const get = async path => path.includes('?head_sha=') ? { workflow_runs: [main, run] } : { total_count: 1, jobs: [path.includes('/runs/2/') ? reused : job] };
+  const get = async path => path.includes('?head_sha=') ? history(main, run) : { total_count: 1, jobs: [path.includes('/runs/2/') ? reused : job] };
   assert.deepEqual(await findVerification(get, repository, sha, 99), { verified: 1, scope: 'full', main: 2 });
   reused.steps[0].conclusion = 'skipped';
   assert.deepEqual(await findVerification(get, repository, sha, 99), { verified: 1, scope: 'full', main: undefined });
   reused.steps[0].conclusion = 'success';
   assert.deepEqual(await findVerification(get, repository, sha, 1), {});
-  assert.deepEqual(await findVerification(async () => ({ workflow_runs: [{ ...run, head_sha: 'b'.repeat(40) }] }), repository, sha, 99), {});
+  assert.deepEqual(await findVerification(async () => (history({ ...run, head_sha: 'b'.repeat(40) })), repository, sha, 99), {});
   await assert.rejects(findVerification(async () => { throw Error('API unavailable'); }, repository, sha, 99));
 });
 
@@ -172,7 +173,7 @@ test('scoped proof reclassifies all changes against an independently successful 
   const base = 'b'.repeat(40), baseline = { ...run, id: 10, head_branch: 'main', head_sha: base };
   const scoped = kind => ({ ...job, steps: ['Select verification scope', `Verify ${kind} scope from ${base}`, ...(kind === 'ui' ? uiSteps : kind === 'full' ? fullSteps : [])].map(name => ({ name, status: 'completed', conclusion: 'success' })) });
   let files = [{ filename: 'README.md', status: 'modified' }], main = baseline;
-  const get = async path => path.includes('compare/') ? { status: 'ahead', merge_base_commit: { sha: base }, files } : { workflow_runs: [main] };
+  const get = async path => path.includes('compare/') ? { status: 'ahead', merge_base_commit: { sha: base }, files } : history(main);
   assert.equal(await scopedChecksJob(scoped('docs'), run, get, repository), 'docs');
   files = [{ filename: 'src/app/modal.ts', status: 'modified' }];
   assert.equal(await scopedChecksJob(scoped('ui'), run, get, repository), 'ui');
@@ -192,7 +193,7 @@ test('scoped proof ignores unrelated workflows at its baseline commit', async ()
   let runs = [deploy, baseline];
   const get = async path => path.includes('compare/')
     ? { status: 'ahead', merge_base_commit: { sha: base }, files: [{ filename: 'README.md', status: 'modified' }] }
-    : { workflow_runs: runs };
+    : history(...runs);
 
   assert.equal(await scopedChecksJob(scoped, run, get, repository), 'docs');
   runs[0] = { ...deploy, status: 'in_progress', conclusion: null };
@@ -223,14 +224,54 @@ test('a real scoped branch proof and exact-source main reuse satisfy the deploym
   const base = 'b'.repeat(40), baseline = { ...run, id: 10, head_sha: base, head_branch: 'main' };
   const main = { ...run, id: 2, head_branch: 'main' };
   const scoped = { ...job, steps: ['Select verification scope', `Verify ui scope from ${base}`, ...uiSteps].map(name => ({ name, status: 'completed', conclusion: 'success' })) };
-  const reused = { ...job, run_id: main.id, steps: [{ name: 'Reuse verification for the identical source', status: 'completed', conclusion: 'success' }] };
+  const reused = { ...job, run_id: main.id, steps: [{ name: 'Reuse verification for the identical source', status: 'completed', conclusion: 'success' }, { name: 'Select verification scope', status: 'completed', conclusion: 'skipped' }] };
   const get = async path => {
     if (path.includes('/compare/')) return { status: 'ahead', merge_base_commit: { sha: base }, files: [{ filename: 'src/app/modal.ts', status: 'modified' }] };
-    if (path.includes('head_sha=' + base)) return { workflow_runs: [baseline] };
-    if (path.includes('?head_sha=')) return { workflow_runs: [main, run] };
+    if (path.includes('head_sha=' + base)) return history(baseline);
+    if (path.includes('?head_sha=')) return history(main, run);
     return { total_count: 1, jobs: [path.includes('/runs/2/') ? reused : scoped] };
   };
   assert.deepEqual(await findVerification(get, repository, sha, 99), { verified: 1, scope: 'ui', main: 2 });
   scoped.steps.find(step => step.name === 'Run safety guards').conclusion = 'skipped';
   assert.deepEqual(await findVerification(get, repository, sha, 99), {});
+});
+
+test('the same local asset and isolated Worker gates run on both workflow paths', async () => {
+  for (const name of ['checks', 'deploy']) {
+    const source = await readFile(new URL(`../.github/workflows/${name}.yml`, import.meta.url), 'utf8');
+    const blocks = source.split(/\n      - /).slice(1);
+    const condition = name === 'checks' ? "steps.verification.outputs.run_id == '' && steps.scope.outputs.kind != 'docs'" : "steps.verification.outputs.scope != 'docs'";
+    for (const [step, command] of [['Inspect public build', 'npm run check:dist'], ['Check local Worker routes and assets', 'npm run test:worker -- --isolated']]) {
+      const matches = blocks.filter(block => block.startsWith('name: ' + step + '\n'));
+      assert.equal(matches.length, 1);
+      assert.equal(matches[0].trimEnd(), `name: ${step}\n        if: ${condition}\n        run: ${command}`);
+    }
+    assert(!source.includes('lingfern-preview.log'));
+  }
+});
+
+test('a partial run history or incomplete fresh main job cannot prove reuse', async () => {
+  const main = { ...run, id: 2, head_branch: 'main' };
+  const lookup = { name: 'Reuse verification for the identical source', status: 'completed', conclusion: 'success' };
+  const fresh = { ...job, run_id: 2, steps: [lookup, ...job.steps.slice(0, -1)] };
+  const get = async path => path.includes('?head_sha=') ? { total_count: 2, workflow_runs: [run, main] }
+    : { total_count: 1, jobs: [path.includes('/runs/2/') ? fresh : job] };
+  assert.deepEqual(await findVerification(get, repository, sha, 99), { verified: 1, scope: 'full', main: undefined });
+  for (const total_count of [undefined, 101]) {
+    await assert.rejects(findVerification(async () => ({ total_count, workflow_runs: [main] }), repository, sha, 99), /Incomplete source run history/);
+  }
+  for (const steps of [job.steps.slice(1), job.steps.slice(2), [...job.steps, job.steps.at(-1)]]) {
+    assert(!fullChecksJob({ ...job, steps }, run));
+    assert.equal(await scopedChecksJob({ ...job, steps }, run), undefined);
+  }
+});
+
+test('a direct verified main job takes priority over earlier branch results', async () => {
+  const main = { ...run, id: 7, head_branch: 'main' };
+  const get = async path => {
+    if (path.includes('?head_sha=')) return { total_count: 2, workflow_runs: [run, main] };
+    assert(path.includes('/runs/7/'), 'redundant branch job lookup');
+    return { total_count: 1, jobs: [{ ...job, run_id: 7 }] };
+  };
+  assert.deepEqual(await findVerification(get, repository, sha, 99), { verified: 7, scope: 'full', main: 7 });
 });

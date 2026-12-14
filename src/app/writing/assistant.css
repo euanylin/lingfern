@@ -7,6 +7,24 @@
 .writing-chat-title h2 { overflow-wrap: anywhere; }
 .writing-chat-header:has(.writing-chat-title button) { padding-inline-start: 8px; }
 .writing-chat-title:dir(rtl) svg { transform: scaleX(-1); }
+@container (width < 304px) {
+  .writing-chat-header:has(.writing-chat-menu) .writing-chat-title { position: absolute; inset-inline: 8px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .writing-chat-header:has(.writing-chat-menu) .writing-chat-controls { width: 100%; }
+  .writing-chat-controls .writing-chat-menu { margin-inline-start: auto; }
+}
+.writing-conversations .writing-conversation.button {
+  display: grid; width: 100%; grid-template-columns: minmax(0, 1fr) auto; align-items: center;
+  gap: 3px 10px; padding: 10px 12px; text-align: start; margin-block-end: 4px;
+  --button-rest: transparent; --button-rest-ink: var(--ink);
+}
+.writing-conversations .writing-conversation[aria-current] { --button-rest: var(--raised); }
+.writing-conversation :is(span, small) { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; text-align: start; }
+.writing-conversation > * { justify-self: stretch; }
+.writing-conversation span { font-size: .9375rem; font-weight: 600; }
+.writing-conversation small, .writing-conversation time { font-size: .8125rem; font-weight: 400; color: var(--muted); }
+.writing-conversation small { grid-column: 1 / -1; }
+.writing-conversation time { grid-column: 1; }
+.writing-conversation svg { grid-column: 2; grid-row: 1; width: 16px; height: 16px; color: var(--accent); }
 .writing-chat-menu { flex: none; }
 .writing-chat-menu-list {
   position: absolute; z-index: 4; inset-inline-end: var(--assistant-inset); inset-block-start: 100%;
@@ -61,18 +79,24 @@
   .writing-assistant-mark[data-thinking] [data-part] { animation: none; }
   .writing-assistant-mark[data-thinking] [data-part] { opacity: 1; transform: none; }
 }
-.writing-proposal { border: 1px solid var(--line); padding: 10px; border-radius: var(--corner-radius); margin-block-end: 10px; }
+.writing-proposal { background: var(--raised); padding: 12px; border-radius: var(--corner-radius); margin-block-end: 10px; }
 .writing-proposal h3 { margin: 0 0 6px; font: inherit; font-weight: 650; overflow-wrap: anywhere; }
-.writing-chat-replies { border-block-start: 1px solid var(--line); padding-block-start: 6px; }
+.writing-chat-replies { padding-block-start: 6px; }
 .writing-chat-replies .button { padding-inline: 10px; }
 .writing-chat-compose {
+  /* Grow the gutters gradually so widening the rail never narrows the model label. */
+  --compose-gap: clamp(0px, 5cqi - 14px, 4px);
   position: relative; display: flex; flex-direction: column; min-width: 0; flex: none; gap: 2px;
-  margin: 0 var(--assistant-inset) var(--assistant-inset); padding: 4px 6px 6px; border: 1px solid transparent;
+  margin: 0 calc(6px + 1.5 * var(--compose-gap)) var(--assistant-inset);
+  padding: 4px calc(3px + .75 * var(--compose-gap)) 6px; border: 1px solid transparent;
   border-radius: var(--corner-radius); background: var(--button-surface);
+}
+:root:not([data-pointer-input]) .writing-page .writing-chat-compose:has(> textarea:focus-visible) {
+  outline: 2px solid var(--focus); outline-offset: -2px;
 }
 .writing-selection {
   display: flex; align-items: center; align-self: flex-start; gap: 6px; max-inline-size: 100%; min-inline-size: 0;
-  padding: 4px 8px; border: 1px solid var(--line); border-radius: var(--corner-radius);
+  padding: 4px 8px; background: var(--bg); border-radius: var(--corner-radius);
   color: var(--muted); font-size: .8125rem; overflow-wrap: anywhere;
 }
 .writing-selection > svg { flex: none; width: 14px; height: 14px; }
@@ -101,8 +125,7 @@
 .writing-chat-compose .writing-matched { min-block-size: 30px; font-size: .8125rem; }
 .writing-skill-menu {
   position: absolute; inset: auto 0 calc(100% + 6px); z-index: 5; max-block-size: min(36dvh, 288px);
-  padding: 4px; overflow: auto; overscroll-behavior: contain; border: 1px solid var(--line);
-  border-radius: var(--corner-radius); background: var(--bg); box-shadow: 0 6px 22px #0002;
+  padding: 6px; overflow: auto; overscroll-behavior: contain;
 }
 .writing-skill-menu > button {
   display: flex; color: var(--ink); width: 100%; align-items: center; gap: 10px; padding: 6px 10px; text-align: start;
@@ -115,89 +138,136 @@
   max-inline-size: 47%; overflow-wrap: anywhere; text-align: end;
 }
 .writing-chat-compose > textarea::placeholder { color: var(--muted); opacity: 1; }
-.writing-compose-actions, .writing-compose-options { display: flex; align-items: center; gap: 4px; min-width: 0; }
+.writing-compose-actions, .writing-compose-options { display: flex; align-items: center; gap: var(--compose-gap); min-width: 0; }
 .writing-compose-actions { justify-content: space-between; }
 .writing-chat-compose .writing-compose-actions > .primary.writing-icon-button:disabled { opacity: .5; }
 .writing-compose-options { flex: 1 1 auto; }
 .writing-compose-options .setting { flex: 1 1 auto; }
-.writing-compose-options .setting-trigger, .writing-compose-options .writing-add-model {
-  max-width: 100%; min-width: 0; min-height: 44px; justify-content: start; padding: 4px 6px; gap: 6px;
-  font-size: .875rem; font-weight: 600; white-space: normal; overflow-wrap: anywhere; text-align: start;
+.writing-chat-compose .setting-field .setting-trigger, .writing-compose-options .writing-add-model {
+  max-width: 100%; min-width: 0; min-height: 44px; justify-content: start;
+  padding: 4px calc(2px + var(--compose-gap)); gap: calc(2px + var(--compose-gap));
+  font-size: clamp(.8125rem, 5cqi, .875rem); line-height: 1.35;
+  white-space: normal; overflow-wrap: anywhere; text-align: start;
 }
 .writing-compose-options .writing-add-model { --button-rest: transparent; --button-rest-ink: var(--writing-accent); }
 .writing-chat .writing-icon-button.button, .writing-chat .writing-add-model {
   --button-feedback: transparent; --button-feedback-ink: var(--writing-accent);
 }
 .writing-chat .writing-icon-button.button[aria-expanded=true] { --button-rest-ink: var(--writing-accent); }
-.writing-compose-options .setting-field-label { display: none; }
+.writing-chat-compose .setting-field-label { display: none; }
 .writing-compose-options .writing-add-model > svg { display: none; width: 19px; height: 19px; }
 @container (width < 310px) {
   .writing-compose-options .writing-add-model { display: grid; min-width: 44px; place-content: center; }
   .writing-compose-options .writing-add-model > span { display: none; }
   .writing-compose-options .writing-add-model > svg { display: block; }
 }
-.writing-compose-options .setting-trigger > span:not(.setting-field-label),
-.writing-compose-options .setting-menu [role=option] > bdi {
+.writing-chat-compose .setting-trigger > span:not(.setting-field-label),
+.writing-chat-compose .setting-menu [role=option] > bdi {
   min-inline-size: 0; white-space: normal; overflow-wrap: anywhere;
 }
-.writing-compose-options .setting-trigger-detail {
-  display: block; contain: inline-size; color: var(--muted);
-  font-size: .75rem; font-weight: 500; line-height: 1.35;
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+/* A saved level may share the model line, never take a line of its own. */
+.writing-compose-options .setting-trigger > span:not(.setting-field-label) {
+  display: flex; align-items: baseline; overflow: clip;
 }
-.writing-compose-options .setting-trigger-detail:empty { block-size: 1lh; }
-@container (width < 310px) {
-  .writing-compose-options .setting-trigger { padding-inline: 2px; gap: 2px; font-size: .8125rem; }
+.writing-compose-options .setting-trigger bdi { flex: none; max-inline-size: 100%; }
+.writing-compose-options .setting-trigger-detail {
+  flex: none; inline-size: max-content; padding-inline-start: 6px;
+  color: var(--muted); font-size: .8125rem; font-weight: 500; white-space: nowrap;
+}
+.writing-compose-options .setting-trigger-detail[data-omitted] {
+  position: absolute; inset-inline-start: 0; visibility: hidden; max-inline-size: 100%; overflow: clip;
 }
 
-.writing-compose-options .setting-menu[role=dialog] { inline-size: 280px; overflow-y: auto; }
-.writing-compose-options .setting-menu:has(.writing-model-effort) .setting-menu-scroll { min-height: 44px; }
 .writing-model-effort {
+  --effort-ink: var(--writing-accent, var(--accent));
   display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px; align-items: center;
-  flex: none; border-block-start: 1px solid var(--line); padding-inline: 8px;
-  color: var(--writing-muted); font-size: .8125rem; white-space: normal; overflow-wrap: anywhere;
+  color: var(--muted); font-size: .875rem; white-space: normal; overflow-wrap: anywhere;
+  padding-block-start: 2px; line-height: 1.3;
 }
-.writing-effort-heading { grid-column: 2; grid-row: 1; display: flex; justify-content: center; gap: 8px; }
-.writing-effort-heading > * { min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.writing-effort-heading > bdi { color: var(--ink); font-weight: 600; }
-.writing-model-effort > button { grid-row: 1; grid-column: 3; }
-.writing-model-effort > button > svg { width: 16px; height: 16px; }
-.writing-model-effort > button[aria-disabled=true] { opacity: .45; cursor: default; }
-.writing-effort-slider { grid-column: 1 / -1; position: relative; margin-block-start: -6px; }
-.writing-effort-slider > input { position: relative; display: block; inline-size: 100%; block-size: 44px; margin: 0; accent-color: var(--writing-accent); }
+.writing-model-effort > button {
+  display: grid; place-items: center; align-content: center; min-width: 0; min-height: 44px; padding: 2px;
+  border: 0; color: inherit; font-size: inherit; line-height: inherit; font-weight: 500; background: transparent;
+  border-radius: calc(var(--corner-radius) * .75);
+}
+.writing-model-effort > button > svg { width: 17px; height: 17px; }
+.writing-model-effort > button:is([aria-disabled=true],:disabled) { opacity: .55; cursor: default; pointer-events: none; }
+.writing-effort-heading { grid-column: 2; grid-template-columns: minmax(0, 1fr); gap: 2px; }
+.writing-effort-heading > bdi { font-weight: 650; color: var(--effort-ink); }
+.writing-effort-heading > span {
+  display: flex; justify-content: center; align-items: center; gap: 2px; min-width: 0; max-width: 100%;
+  font-size: .8125rem; font-weight: 400; line-height: 1.3; text-align: center;
+}
+.writing-effort-heading > span bdi { min-width: 0; overflow-wrap: anywhere; }
+.writing-effort-heading span svg { flex: none; width: 13px; height: 13px; }
+.writing-effort-heading:dir(rtl) span svg { transform: scaleX(-1); }
+.writing-effort-reset { grid-column: 3; grid-row: 1; }
+.writing-effort-slider { grid-column: 1 / -1; grid-row: 2; position: relative; margin: 0 6px; }
+.writing-effort-slider > input {
+  position: relative; display: block; inline-size: 100%; block-size: 44px;
+  min-inline-size: 0; margin: 0; padding: 0; border: 0; accent-color: var(--effort-ink);
+}
 .writing-effort-track { display: none; }
 @media (forced-colors: none) {
-  .writing-effort-slider { --effort-direction: to right; }
+  .writing-effort-slider {
+    --thumb: 32px; --effort-direction: to right;
+    --track-fill: color-mix(in srgb, var(--effort-ink) 66%, var(--muted));
+  }
   .writing-effort-slider:dir(rtl) { --effort-direction: to left; }
   .writing-effort-track {
-    display: flex; justify-content: space-between; align-items: center; pointer-events: none;
-    position: absolute; inset: 50% 0 auto; block-size: 18px; transform: translateY(-50%); border-radius: 9px;
-    padding-inline: 8.5px;
-    background: linear-gradient(var(--effort-direction), var(--writing-accent) var(--effort-progress), var(--button-hover) var(--effort-progress));
+    display: block; pointer-events: none; position: absolute;
+    inset: 50% 0 auto; transform: translateY(-50%); height: 24px;
   }
-  .writing-effort-track > span { background: var(--ink); opacity: .45; border-radius: 50%; inline-size: 3px; block-size: 3px; }
-  .writing-effort-slider > input { appearance: none; background: transparent; cursor: pointer; }
-  .writing-effort-slider > input::-webkit-slider-runnable-track { block-size: 18px; }
-  .writing-effort-slider > input::-moz-range-track { block-size: 18px; background: transparent; }
-  .writing-effort-slider > input::-webkit-slider-thumb {
-    appearance: none; inline-size: 20px; block-size: 20px; margin-block-start: -1px;
-    border: 0; border-radius: 50%; background: #fafafa; box-shadow: 0 1px 3px #0005;
+  .writing-effort-track::before, .writing-effort-track::after {
+    content: ''; position: absolute; inset-block: 0; border-radius: 12px;
+    inset-inline: 2px;
+    background: var(--button-hover);
   }
-  .writing-effort-slider > input::-moz-range-thumb {
-    inline-size: 20px; block-size: 20px;
-    border: 0; border-radius: 50%; background: #fafafa; box-shadow: 0 1px 3px #0005;
+  .writing-effort-track::after {
+    inset-inline-end: calc(2px + (1 - var(--effort-progress)) * (100% - var(--thumb)));
+    background: linear-gradient(var(--effort-direction), var(--track-fill), var(--effort-ink));
+  }
+  .writing-effort-stops {
+    display: flex; justify-content: space-between; align-items: center; position: absolute; inset: 0; z-index: 1;
+    margin-inline: calc(var(--thumb) / 2 - 2px);
+  }
+  .writing-effort-stops span {
+    border-radius: 50%; width: 4px; height: 4px; background: var(--bg); opacity: .8;
+    box-shadow: 0 0 0 1px color-mix(in srgb, var(--ink) 15%, transparent);
+  }
+  .writing-effort-thumb {
+    position: absolute; z-index: 1;
+    inset-inline-start: calc((100% - var(--thumb)) * var(--effort-progress));
+    top: calc(50% - var(--thumb) / 2); width: var(--thumb); height: var(--thumb);
+    border-radius: 50%; background: #fff; scale: .875; box-shadow: 0 1px 4px #0003;
+  }
+  .writing-effort-slider > input { appearance: none; background: transparent; cursor: pointer; touch-action: pan-y; }
+  .writing-effort-slider > input:disabled { cursor: default; }
+  .writing-effort-slider:has(input:disabled) { opacity: .65; }
+  .writing-effort-slider > input::-webkit-slider-thumb { appearance: none; width: var(--thumb); height: var(--thumb); opacity: 0; }
+  .writing-effort-slider > input::-moz-range-thumb { width: var(--thumb); height: var(--thumb); border: 0; opacity: 0; }
+  .writing-effort-slider > input::-moz-range-track { background: transparent; }
+  .writing-effort-slider > input:focus { outline: none; box-shadow: none; }
+  .writing-effort-slider:has(input:enabled:is(:focus,:active,[data-touch-active])) .writing-effort-thumb { scale: 1; }
+  @media (hover: hover) and (pointer: fine) {
+    :where(:root:not([data-touch-input])) .writing-effort-slider:has(input:enabled:hover) .writing-effort-thumb { scale: 1; }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .writing-effort-slider { --settle: 165ms cubic-bezier(.2,.82,.3,1); }
+    .writing-effort-slider[data-dragging] { --settle: 0s; }
+    .writing-effort-thumb { transition: scale 140ms ease, inset-inline-start var(--settle); }
+    .writing-effort-track::after { transition: inset-inline-end var(--settle); }
   }
 }
-.writing-compose-options .setting-trigger::after {
-  content: ''; flex: none; width: 6px; height: 6px; margin-inline-start: 2px;
+.writing-chat-compose .setting-trigger::after {
+  content: ''; flex: none; width: 6px; height: 6px;
   border-right: 1.4px solid currentColor; border-bottom: 1.4px solid currentColor;
   transform: translateY(-1px) rotate(45deg); transition: transform 160ms ease;
 }
-.writing-compose-options .setting-trigger[aria-expanded=true]::after {
+.writing-chat-compose .setting-trigger[aria-expanded=true]::after {
   transform: translateY(1px) rotate(225deg);
 }
 @media (prefers-reduced-motion: reduce) {
-  .writing-compose-options .setting-trigger::after { transition: none; }
+  .writing-chat-compose .setting-trigger::after { transition: none; }
 }
 .writing-model-option {
   display: grid; grid-template-columns: 16px minmax(0, 1fr); align-items: center; gap: 2px 8px;
@@ -242,7 +312,6 @@
 .writing-chat-settings :is(.writing-saved-models, .writing-credentials) {
   gap: 0; overflow: hidden; border-radius: var(--corner-radius); background: var(--button-surface);
 }
-.writing-chat-settings :is(.writing-saved-models, .writing-credentials) > li + li { border-block-start: 1px solid var(--line); }
 .writing-chat-settings :is(.writing-saved-models > li, .writing-credential) { border-radius: 0; }
 .writing-chat-settings .writing-saved-models > li { display: grid; grid-template-columns: minmax(0, 1fr) 16px 44px; }
 .writing-chat-settings .writing-saved-models > li > .writing-icon-button { grid-column: 3; }
@@ -254,7 +323,7 @@
 .writing-model-form, .writing-model-discover, .writing-model-sync, .writing-credential-rename,
 .writing-extension-import, .writing-extension-editor, .writing-extensions > .writing-list > li {
   display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; padding: 12px;
-  border: 1px solid var(--line); border-radius: var(--corner-radius); min-width: 0;
+  border-radius: var(--corner-radius); min-width: 0;
   background: var(--card); overflow-wrap: anywhere;
 }
 .writing-credential-rename { flex: 1; gap: 8px; }
@@ -290,9 +359,8 @@
 .writing-model-picked { margin: 0; margin-inline-start: auto; font-size: .8rem; color: var(--muted); font-variant-numeric: tabular-nums; }
 .writing-model-catalog {
   list-style: none; margin: 0; padding: 0; max-height: min(42vh, 320px); overflow: auto;
-  border: 1px solid var(--line); border-radius: var(--corner-radius);
+  background: var(--button-surface); border-radius: var(--corner-radius);
 }
-.writing-model-catalog > li + li { border-block-start: 1px solid var(--line); }
 .writing-model-catalog .writing-model-option[data-disabled] { background: transparent; }
 .writing-model-catalog .writing-model-option[data-disabled] > span { color: var(--muted); }
 @container (width >= 330px) {
@@ -334,8 +402,6 @@
 .writing-extension-actions svg, .writing-pack-row svg { flex: none; width: 16px; height: 16px; }
 @container (width < 310px) {
   .writing-extension-actions > .button > svg { display: none; }
-  .writing-compose-options, .writing-compose-actions { gap: 0; }
-  .writing-chat-compose { padding-inline: 3px; margin-inline: 6px; }
 }
 .writing-packs { display: grid; gap: 4px; grid-template-columns: minmax(0, 1fr); }
 .writing-pack-row { display: flex; align-items: center; gap: 4px; overflow-wrap: anywhere; }
@@ -366,13 +432,11 @@
 .writing-chat-markdown :is(th, td) { padding: 4px 6px; border: 1px solid var(--line); }
 .writing-chat-markdown img { display: none; }
 .writing-chat-settings input:not([type=checkbox], [type=radio], [type=file], [type=range]) { min-height: 44px; }
-.writing-page .writing-chat-settings :is(input:not([type=checkbox], [type=radio], [type=file], [type=range]), textarea, select) {
+.writing-chat .writing-chat-settings :is(input:not([type=checkbox], [type=radio], [type=file], [type=range]), textarea, select) {
   padding: 6px 10px; font-size: .875rem; border-radius: var(--corner-radius);
-  border-color: color-mix(in srgb, var(--line) 65%, var(--control));
-  background: var(--bg);
-}
-.writing-page .writing-chat-settings :is(input:not([type=checkbox], [type=radio], [type=file], [type=range]), textarea, select):focus-visible:where(:root:not([data-pointer-input]) *) {
-  background: color-mix(in srgb, var(--bg) 90%, var(--writing-accent));
+  border: 0;
+  background: var(--button-surface);
+  &:focus { background: var(--button-hover); }
 }
 .writing-chat-settings .setting-field .setting-trigger::after {
   content: ''; width: 6px; height: 6px; margin-inline-end: 2px;
@@ -383,8 +447,8 @@
 @media (prefers-reduced-motion: reduce) {
   .writing-chat-settings .setting-field .setting-trigger::after { transition: none; }
 }
-.writing-compose-options .setting.setting-field,
-.writing-compose-options .setting-field .setting-trigger {
+.writing-chat-compose .setting.setting-field,
+.writing-chat-compose .setting-field .setting-trigger {
   background: transparent;
 }
 .writing-secret { -webkit-text-security: disc; }

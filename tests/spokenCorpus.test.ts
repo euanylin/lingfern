@@ -409,6 +409,16 @@ it('falls back to a complete same-operation pair only for an automatic listening
   const corpus = bank();
   const texts = ['The visitors entered the museum through the main entrance during the morning.', 'The museum opened its doors in June. Visitors entered through the main gate. The guide described the collection inside.'];
   corpus.records.forEach((record, index) => { const clip = record.clips[0]; clip.text = texts[index]; clip.wordCount = clip.text.split(/\s+/).length; clip.segments = [{ ...clip.segments[0], text: clip.text, start: 0, end: clip.text.length }]; });
+  const partner = structuredClone(corpus);
+  partner.communityPackageId = 'c'.repeat(64);
+  const record = partner.records[1], clip = record.clips[0];
+  record.rootId = 'voa-article-99887766';
+  clip.id = 'd'.repeat(64);
+  clip.audio.src = `/audio/community-${partner.communityPackageId}/second.mp3`;
+  clip.text = 'The students arrived early for the exhibition. They viewed the new paintings together. Their teacher collected the tickets afterwards.';
+  clip.wordCount = clip.text.split(/\s+/).length;
+  clip.segments = [{ ...clip.segments[0], text: clip.text, end: clip.text.length }];
+  partner.records = [record];
   for (const point of ['A2', 'B1', 'C2'] as const) {
     const lesson = spokenCorpusLesson(corpus, new Set(), 0, 20, point)!;
     expect(lesson.materials.map(material => corpusOperation(material.questions[0]))).toEqual(['completion', 'completion']);
@@ -418,6 +428,13 @@ it('falls back to a complete same-operation pair only for an automatic listening
     expect(lesson.communityPackageId).toBe(corpus.communityPackageId);
     const explicit = spokenCorpusLesson(corpus, new Set(), 2, 20, point, [], 'completion')!;
     expect(explicit.materials.every(material => corpusOperation(material.questions[0]) === 'completion')).toBe(true);
+    const restored = spokenCorpusLesson(corpus, new Set(), 0, 20, point, [], undefined, undefined, [partner])!;
+    expect(restored.materials.map(material => corpusOperation(material.questions[0]))).toEqual(['sequence', 'sequence']);
+    expect(restored.materials.map(material => material.rootId)).toEqual([corpus.records[1].rootId, record.rootId]);
+    expect(restored.materials).toEqual(spokenCorpusLesson(corpus, new Set(), 0, 20, point, [], 'sequence', undefined, [partner])?.materials);
+    expect(restored.materials[1].communityPackageId).toBe(partner.communityPackageId);
+    const unavailable = spokenCorpusLesson(corpus, new Set([clip.id]), 0, 20, point, [], undefined, undefined, [partner]);
+    expect(unavailable).toEqual(lesson);
   }
   const held = structuredClone(corpus); held.records[1].clips[0].qualityFlags = ['test-hold'];
   expect(spokenCorpusLesson(held, new Set(), 2, 20, 'B1')).toBeUndefined();

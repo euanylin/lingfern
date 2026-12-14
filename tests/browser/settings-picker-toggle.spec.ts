@@ -34,9 +34,13 @@ for (const engine of ['chromium', 'webkit'] as const) for (const touch of [false
     await page.goto('http://127.0.0.1:5173/today');
     await page.locator('.reading-task [data-practice-skill=reading]').first().click();
     const dialog = page.locator('.practice-options-dialog[open]'), field = dialog.locator('.setting-trigger').first();
+    // A locator retry during the slide-in can scroll the field to the top,
+    // dismissing the menu before the second tap reaches the trigger.
+    await expect(dialog).toHaveCSS('transform', 'none');
     await activate(field); await expect(field).toHaveAttribute('aria-expanded', 'true');
     await activate(field); await expect(field).toHaveAttribute('aria-expanded', 'false');
     await expect(dialog.locator('.setting-menu')).toHaveCount(0); await expect(field).toBeFocused();
+    await expect(dialog.locator('.task-detail-body')).toHaveJSProperty('scrollTop', 0);
     await page.keyboard.press('Escape'); await expect(dialog).toHaveCount(0);
   } finally { await context.close(); await alternate?.close(); }
 });

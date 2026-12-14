@@ -28,7 +28,7 @@ const draw = (sentence: string) => shape(drawTree(sentence, 'constituency', look
 
 // The checklist names far more structures than one corpus can hold. This table covers every
 // family in it: each sentence must draw in all nine presentations, and the fragments below pin the
-// analyses that were reviewed as correct. Structures still analysed wrongly are listed in Issues.md.
+// analyses that were reviewed as correct.
 it('draws one representative sentence for every structure family in the checklist', () => {
   const failures: string[] = [];
   for (const { id, sentence } of grammarCases) {
@@ -198,7 +198,6 @@ it('keeps the reviewed clause, phrase and morphology frames', () => {
     ['it was John who broke the window', '(NP (NNP John))'],
     ['as for me, I disagree', '(IN as for)'],
     ['regarding the plan, I agree', '(PP (VBG regarding) (NP (DT the) (NN plan)))'],
-    // Defects previously recorded in Issues.md, each with its corrected analysis.
     ['how many students came', '(S (SBARQ (WHNP (WRB how₁) (NOM (JJ many) (NNS students))) (S t₁ (VP (VBD came)))))'],
     ['not until midnight did she leave', '(S (PP (RB not) (PP (IN until) (NP (NN midnight)))) (SQ (VBD did) (NP (PRP she)) (VP (VB leave))))'],
     ['she had better go', '(S (NP (PRP she)) (VP (MD had better) (VP (VB go))))'],
@@ -213,7 +212,6 @@ it('keeps the reviewed clause, phrase and morphology frames', () => {
     ['she has more books than I need', '(NP (QP (JJR more)) (NNS books)) (SBAR (IN than) (S (NP (PRP I)) (VP (VBP need))))'],
     ['the more you read, the more you learn', '(S (S (CMP (DT the) (QP (JJ more))) (S (NP (PRP you)) (VP (VBD read)) (, ,))) (S (CMP (DT the) (QP (JJ more))) (S (NP (PRP you)) (VP (VBP learn))))'],
     ['the weather is getting better and better', '(JJR better)'],
-    // The five parse defects recorded in Issues.md, each now drawn from general rules.
     ['try as she might she failed', '(S (SBAR (VP (VB try)) (SBAR (IN as) (S (NP (PRP she)) (VP (MD might))))) (S (NP (PRP she)) (VP (VBD failed))))'],
     ['much as she tried she failed', '(S (SBAR (ADVP (RB much)) (SBAR (IN as) (S (NP (PRP she)) (VP (VBD tried))))) (S (NP (PRP she)) (VP (VBD failed))))'],
     ['such a lovely day', '(S (NP (DT such) (DT a) (JJ lovely) (NN day)))'],

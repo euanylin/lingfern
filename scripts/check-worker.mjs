@@ -1,25 +1,58 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
-import { pageSeo, prerenderPath, renderPageHtml } from '../src/shared/seo.ts';
+import { pageSeo, prerenderPath, publicPages, renderPageHtml, siteOrigin } from '../src/shared/seo.ts';
 
 const origin = 'http://127.0.0.1:8787';
+
+async function isolatedWorker() {
+  if (process.argv.length === 2) return null;
+  assert(process.argv.length === 3 && process.argv[2] === '--isolated', 'Usage: check-worker.mjs [--isolated]');
+  const { createTestHarness } = await import('wrangler');
+  const server = createTestHarness({ workers: [{ configPath: 'wrangler.jsonc', env: 'local' }] });
+  return {
+    listen: () => server.listen(),
+    fetch: (url, init) => server.fetch(url, init),
+    [Symbol.asyncDispose]: () => server.close(),
+  };
+}
+
+// Both paths exercise the same absolute URLs. The isolated runtime never borrows port 8787.
+await using worker = await isolatedWorker();
+await worker?.listen();
+const fetch = worker?.fetch ?? globalThis.fetch;
 const home = await fetch(origin);
 assert.equal(home.status, 200);
 assert.match(home.headers.get('content-type'), /text\/html/);
 assert.match(home.headers.get('content-security-policy'), /frame-ancestors 'none'/);
 const html = await home.text();
-for (const pathname of ['/introduction', '/start', '/today', '/progress', '/writing', '/library', '/library/dictionary', '/library/saved', '/library/ipa', '/library/grammar', '/library/history', '/library/trees', '/settings', '/settings/about', '/settings/api', '/learn/test-id']) {
+assert.equal(html, await readFile('dist/index.html', 'utf8'));
+assert.match(html, /<main data-site-entry>/);
+assert.equal(home.headers.get('x-robots-tag'), 'index, follow');
+for (const pathname of [...Object.keys(publicPages), '/start', '/today', '/progress', '/library/saved', '/library/history', '/settings', '/settings/api', '/settings/growth', '/learn/test-id']) {
   const response = await fetch(origin + pathname, { headers: { Accept: 'text/html' } });
   assert.equal(response.status, 200, pathname);
   assert.match(response.headers.get('content-type'), /text\/html/);
   assert.match(response.headers.get('x-lingfern-version'), /^[a-f0-9-]{36}$/);
   const file = prerenderPath(pathname);
   const template = file ? await readFile('dist' + file, 'utf8') : html;
-  assert.equal(await response.text(), renderPageHtml(template, pathname));
+  const body = await response.text();
+  assert.equal(body, renderPageHtml(template, pathname));
+  assert(!body.includes('data-site-entry'), pathname);
   assert.equal(response.headers.get('x-robots-tag'), pageSeo(pathname).robots);
+  if (file) {
+    assert.equal(response.headers.get('x-robots-tag'), 'index, follow', pathname);
+    assert(body.includes('name="robots" content="index, follow"'), pathname);
+    assert(body.includes(`rel="canonical" href="${siteOrigin}${pathname}"`), pathname);
+    assert(body.includes('data-public-page=') && body.includes('<h1'), pathname);
+    const tracked = await fetch(origin + pathname + '?utm_source=synthetic');
+    const privateQuery = pathname === '/writing';
+    assert.equal(tracked.status, 200);
+    assert.equal(tracked.headers.get('x-robots-tag'), privateQuery ? 'noindex, follow' : 'index, follow');
+    assert.equal(await tracked.text(), privateQuery ? renderPageHtml(html, pathname, '?utm_source=synthetic') : body);
+  }
 }
-for (const path of ['/introduction', '/today', '/library', '/settings', '/settings/about', '/settings/api', '/learn/test-id']) {
+for (const path of ['/introduction', '/today', '/library', '/settings', '/settings/about', '/settings/api', '/settings/growth', '/learn/test-id']) {
   const response = await fetch(origin + path + '/?q=one%20two&x=1', { redirect: 'manual' });
   assert.equal(response.status, 301, path);
   assert.equal(response.headers.get('Location'), origin + path + '?q=one%20two&x=1');
@@ -27,13 +60,15 @@ for (const path of ['/introduction', '/today', '/library', '/settings', '/settin
 const missingPage = await fetch(origin + '/unknown-page', { headers: { Accept: 'text/html' } });
 assert.equal(missingPage.status, 404);
 assert.match(await missingPage.text(), /Back to Today/);
-const serviceWorker = await fetch(origin + '/sw.js');
+const appearance = await fetch(origin + '/appearance.js');
+assert.equal(appearance.status, 200);
+assert.deepEqual(Buffer.from(await appearance.arrayBuffer()), await readFile('dist/appearance.js'), 'Preview is serving a different appearance script');
 const sitemapXml = await readFile('public/sitemap.xml', 'utf8');
 const sitemap = await fetch(origin + '/sitemap.xml', { headers: { Accept: 'text/html' } });
 assert.equal(sitemap.status, 200);
 assert.match(sitemap.headers.get('content-type'), /^application\/xml/);
 assert.equal(await sitemap.text(), sitemapXml);
-assert.ok(!sitemapXml.includes('/settings/api'));
+assert.deepEqual([...sitemapXml.matchAll(/<loc>([^<]+)<\/loc>/g)].map(match => match[1]), Object.keys(publicPages).map(path => siteOrigin + path));
 for (const [requestOrigin, code] of [[origin, 400], ['https://untrusted.example', 403]]) {
   const response = await fetch(origin + '/api/ai/grade', { method: 'POST', headers: { Origin: requestOrigin, 'Content-Type': 'application/json' }, body: '{}' });
   assert.equal(response.status, code);
@@ -44,19 +79,21 @@ const robots = await fetch(origin + '/robots.txt');
 assert.equal(robots.status, 200);
 assert.match(robots.headers.get('content-type'), /^text\/plain/);
 assert.equal(await robots.text(), await readFile('public/robots.txt', 'utf8'));
+const serviceWorker = await fetch(origin + '/sw.js');
 assert.equal(serviceWorker.status, 200);
 assert.deepEqual(Buffer.from(await serviceWorker.arrayBuffer()), await readFile('dist/sw.js'), 'Preview is serving a different Service Worker build');
 assert.match(serviceWorker.headers.get('content-type'), /javascript/);
 assert.match(serviceWorker.headers.get('cache-control'), /no-store/);
-const manifest = await fetch(origin + '/manifest.webmanifest');
-assert.equal(manifest.status, 200);
 for (const pack of [...JSON.parse(await readFile('content/resource-packs.json', 'utf8')).packs, ...JSON.parse(await readFile('content/retained-resource-packs.json', 'utf8')).packs]) {
   const response = await fetch(origin + pack.path);
   assert.equal(response.status, 200, pack.path);
   assert.equal(createHash('sha256').update(Buffer.from(await response.arrayBuffer())).digest('hex'), pack.sha256);
 }
+const manifest = await fetch(origin + '/manifest.webmanifest');
+assert.equal(manifest.status, 200);
 const appManifest = await manifest.json();
 assert.equal(appManifest.start_url, '/');
+assert.equal(appManifest.description, pageSeo('/').description);
 assert.deepEqual(appManifest.icons.filter(icon => icon.type === 'image/png').map(icon => icon.sizes), ['192x192', '512x512']);
 for (const icon of appManifest.icons) {
   const response = await fetch(origin + icon.src);
@@ -140,7 +177,11 @@ assert.match(isolated.headers.get('content-type'), /audio\/mpeg/);
 const fullIpa = await fetch(origin + '/ipa/full-sounds.json');
 assert.equal(fullIpa.status, 200);
 assert.deepEqual(await fullIpa.json(), JSON.parse(await readFile('public/ipa/full-sounds.json', 'utf8')));
-for (const sound of JSON.parse(await readFile('content/ipa-phoneme-sources.json', 'utf8'))) {
+const languageRecordings = await fetch(origin + '/ipa/LANGUAGE_SOURCES.json');
+assert.equal(languageRecordings.status, 200);
+const extraRecordings = JSON.parse(await readFile('public/ipa/LANGUAGE_SOURCES.json', 'utf8'));
+assert.deepEqual(await languageRecordings.json(), extraRecordings);
+for (const sound of [...JSON.parse(await readFile('content/ipa-phoneme-sources.json', 'utf8')), ...extraRecordings]) {
   const response = await fetch(origin + sound.path);
   assert.equal(response.status, 200, sound.path);
   assert.match(response.headers.get('content-type'), /audio\/mpeg/);
@@ -149,6 +190,7 @@ for (const sound of JSON.parse(await readFile('content/ipa-phoneme-sources.json'
 const grammar = await fetch(origin + '/grammar/entries.json');
 assert.equal(grammar.status, 200);
 assert.deepEqual(await grammar.json(), JSON.parse(await readFile('public/grammar/entries.json', 'utf8')));
+let fullResponses = 0;
 for (const audio of JSON.parse(await readFile('content/audio-sources.json', 'utf8'))) {
   const response = await fetch(origin + audio.path);
   assert.equal(response.status, 200);
@@ -163,9 +205,10 @@ for (const audio of JSON.parse(await readFile('content/audio-sources.json', 'utf
     // RFC 9110 §14.2 allows full responses; they do not prove range support (I-010).
     assert.equal(partial.status, 200);
     assert.equal(createHash('sha256').update(bytes).digest('hex'), audio.sha256);
-    console.log(`RANGE NOT SUPPORTED LOCALLY: ${audio.path}; verified complete 200 response.`);
+    fullResponses++;
   }
 }
+if (fullResponses) console.log(`Verified ${fullResponses} complete audio responses (200). These do not establish Range support.`);
 for (const fixture of JSON.parse(await readFile('tests/fixtures/audio-sources.json', 'utf8'))) {
   const response = await fetch(origin + fixture.path);
   assert.equal(response.status, 404, `Fictional fixture must not be published: ${fixture.path}`);

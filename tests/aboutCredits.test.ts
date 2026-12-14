@@ -1,16 +1,25 @@
 import { expect, it } from 'vitest';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import credits from '../content/about-credits.json';
 import pkg from '../package.json';
 import packs from '../content/source-packs.json';
 import teaching from '../content/corpus/teaching-source-packs.json';
 import audio from '../content/audio-sources.json';
-import wordSources from '../public/ipa/SOURCES.json';
+import { lessonCatalogues, lessonFiles } from '../scripts/lesson-credits';
 
 it('preserves the project licences, attribution and separate artwork terms verbatim', () => {
   for (const [source, published] of [['LICENSE', 'LICENSE'], ['NOTICE', 'NOTICE'], ['BRAND.md', 'BRAND.md'], ['LICENSES/CC-BY-4.0.txt', 'CC-BY-4.0.txt']]) {
     expect(readFileSync(`public/licenses/lingfern/${published}`, 'utf8')).toBe(readFileSync(source, 'utf8'));
   }
+});
+
+it('keeps the usage guide, pronunciation guide and adapted Writing pack in the notices', () => {
+  const notices = readFileSync('public/THIRD_PARTY_NOTICES.md', 'utf8');
+  const research = 'licenses/applied-linguistics-research-skill-pack/README.md';
+  expect(readFileSync('public/' + research, 'utf8')).toBe(readFileSync('src/app/writing/research-pack/README.md', 'utf8'));
+  for (const path of ['grammar/README.md', 'ipa/README.md', research]) expect(notices).toContain(`](${path})`);
+  const { entries } = JSON.parse(readFileSync('public/grammar/entries.json', 'utf8'));
+  expect(readFileSync('public/grammar/README.md', 'utf8')).toContain(`${entries.length} 条原创词条`);
 });
 
 it('credits every direct installed package with its actual declared licence', () => {
@@ -47,15 +56,20 @@ it('credits every distributed corpus family without conflating recording and tex
   expect(new Set(credits.corpora.flatMap(source => source.families))).toEqual(distributed);
   const notices = readFileSync('public/THIRD_PARTY_NOTICES.md', 'utf8');
   for (const source of credits.corpora) expect(notices).toContain(`[${source.name}](${source.url})`);
-  const wordPages = new Set(wordSources.map(source => source.source));
   for (const source of audio) {
     expect(source.license).toBeTruthy(); expect(source.licenseUrl).toBeTruthy(); expect(source.changes).toBeTruthy();
     expect(notices).toContain(source.author);
-    if (!wordPages.has(source.source)) expect(notices).toContain(source.source);
+    expect(notices).toContain(source.source);
   }
   expect(notices).toContain('ipa/SOURCES.json');
-  expect(notices).toContain('A1 word listening and IPA chart example words use');
+  for (const item of lessonCatalogues) expect(notices).toContain(item.path.slice(1));
+  expect(notices).toContain('ipa/LANGUAGE_SOURCES.json');
   expect(credits.corpora.find(source => source.name.startsWith('FLEURS'))!.terms).toContain('transcripts: CC BY-SA 4.0');
   expect(credits.corpora.find(source => source.name.startsWith('LibriSpeech'))!.terms).toContain('separate text rights');
   for (const link of notices.matchAll(/\]\(([^)]+)\)/g)) if (!/^https?:/.test(link[1])) expect(existsSync(`public/${link[1]}`), link[1]).toBe(true);
+});
+
+it('counts each lesson file once even when it shares an IPA source', () => {
+  const files = readdirSync('public/audio', { recursive: true, encoding: 'utf8' }).filter(file => file.endsWith('.mp3'));
+  expect([...lessonFiles].sort()).toEqual(files.map(file => '/audio/' + file).sort());
 });

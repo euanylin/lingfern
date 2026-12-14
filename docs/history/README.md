@@ -1,6 +1,6 @@
 # Evidence archive
 
-The local archive contains source provenance, teaching reviews and verification receipts. Use the [application architecture](../../DEVELOPMENT_HANDOFF.md) for implementation, the [operational limits](../../Issues.md) for interpretation and the [release procedure](../release-runbook.md) for deployment.
+The local archive contains source provenance, teaching reviews and verification receipts.
 
 ## Corpus and teaching
 

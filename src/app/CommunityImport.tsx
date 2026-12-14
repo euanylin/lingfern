@@ -78,7 +78,7 @@ export function CommunityImport({ locale, profileId, onInstalled }: { locale: Lo
   const feedback = result?.status === 'cancelled' ? messages('offlineInstall')[locale].cancelled : result && t[result.status];
   const batchCount = result && result.total > 1
     ? messages('offlineInstall_libraryLabels', { count: `${result.installed}/${result.total}` })[locale].installed : '';
-  return <section className="community-import"><header className="community-import-header"><h2>{t.title}</h2>
+  return <section className="community-import" data-nosnippet=""><header className="community-import-header"><h2>{t.title}</h2>
     <label className="backup-file-label"><input className="sr-only" type="file" multiple accept=".zip,application/zip" aria-label={t.choose} disabled={busy} onChange={event => { void importFiles(event.target.files ?? undefined); event.target.value = ''; }}/><span className="button backup-file-button">{busy ? t.busy : t.choose}</span></label></header>
     {busy && <><span role="status">{t.busy} {progress}</span><button className="button" type="button" onClick={() => controller.current?.abort()}>{t.cancel}</button></>}
     {result && <p role="status">{result.status === 'done' && batchCount ? batchCount : <>{feedback}{result.filename && <> <bdi className="backup-file-name">{result.filename}</bdi></>}{batchCount && <> · {batchCount}</>}</>}</p>}
@@ -99,11 +99,11 @@ export function InstalledResources({ locale, profileId }: { locale: Locale; prof
   }, [profileId]);
   if (error) return <p className="error" role="alert">{t.failed}</p>;
   if (!packages.length) return null;
-  return <AnimatedDetails className="installed-resources"><summary>{t.installed} <span className="muted">{packages.length}</span><span className="installed-resources-chevron" aria-hidden="true">⌄</span></summary>
-    <ul className="installed-resource-list">{packages.map(({ pack, ready }) => <li className="installed-resource-row" key={pack.hash}>
+  return <AnimatedDetails className="installed-resources"><summary>{t.installed} <span className="muted" data-nosnippet="">{packages.length}</span><span className="installed-resources-chevron" aria-hidden="true">⌄</span></summary>
+    <ul className="installed-resource-list">{packages.map(({ pack, ready }) => <li className="installed-resource-row" key={pack.hash}><div data-nosnippet="">
       <div className="installed-resource-heading"><span className="installed-resource-title">{pack.id}</span><span className="installed-resource-status">{ready ? pack.spoken || pack.lessons.some(lesson => lesson.skill === 'listening') ? t.offline : t.installed : t.repair}</span></div>
       <p className="installed-resource-meta">{pack.spoken ? `${pack.spoken.records.length} ${messages('additional')[locale].recordingSources}` : pack.corpus ? `${pack.corpus.records.length} ${messages('additional')[locale].articles}` : `${pack.lessons.length} ${t.lessons}`}{pack.dictionary?.length ? ` · ${pack.dictionary.length} ${t.meanings}` : ''}</p>
       <AnimatedDetails className="installed-resource-sources"><summary>{t.sources}</summary><ul>{pack.sources.map(source => <li key={source.id}>{source.title} · {source.attribution} · {source.license}</li>)}</ul></AnimatedDetails>
-    </li>)}</ul>
+    </div></li>)}</ul>
   </AnimatedDetails>;
 }

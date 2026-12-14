@@ -1,0 +1,176 @@
+{
+  "format": "lingfern.growth",
+  "version": 1,
+  "id": "tiny-shoot",
+  "revision": 1,
+  "name": "First leaves",
+  "category": "plant",
+  "viewBox": [
+    0,
+    0,
+    240,
+    180
+  ],
+  "stages": [
+    {
+      "at": 0,
+      "name": "Bud"
+    },
+    {
+      "at": 0.5,
+      "name": "First leaf"
+    },
+    {
+      "at": 1,
+      "name": "Pair"
+    }
+  ],
+  "thumbnail": 1,
+  "colors": {
+    "stem": "#346647",
+    "leaf": "#70aa62",
+    "tip": "#d99942"
+  },
+  "parts": [
+    {
+      "id": "stem",
+      "pivot": [
+        120,
+        165
+      ],
+      "paths": [
+        {
+          "d": "M120 165Q101 99 124 44",
+          "fill": "none",
+          "stroke": "$stem",
+          "width": 5
+        },
+        {
+          "d": "M124 44Q92 29 121 12Q143 33 124 44Z",
+          "fill": "$tip"
+        }
+      ],
+      "frames": [
+        {
+          "at": 0,
+          "sx": 0.7,
+          "sy": 0.36
+        },
+        {
+          "at": 1
+        },
+        {
+          "at": 2,
+          "angle": 6
+        }
+      ],
+      "motion": [
+        {
+          "trigger": "idle",
+          "ms": 5200,
+          "angle": 3
+        },
+        {
+          "trigger": "tap",
+          "ms": 760,
+          "angle": -9
+        },
+        {
+          "trigger": "grow",
+          "ms": 1250,
+          "sy": 0.08
+        }
+      ]
+    },
+    {
+      "id": "left",
+      "parent": "stem",
+      "pivot": [
+        114,
+        111
+      ],
+      "paths": [
+        {
+          "d": "M114 111Q62 117 56 58Q105 61 114 111Z",
+          "fill": "$leaf"
+        },
+        {
+          "d": "M114 111L63 65",
+          "fill": "none",
+          "stroke": "$stem",
+          "width": 2
+        }
+      ],
+      "frames": [
+        {
+          "at": 0,
+          "sx": 0.08,
+          "sy": 0.06
+        },
+        {
+          "at": 0.55
+        },
+        {
+          "at": 1.6,
+          "angle": 12
+        }
+      ],
+      "motion": [
+        {
+          "trigger": "idle",
+          "ms": 3200,
+          "delay": 700,
+          "angle": -5
+        },
+        {
+          "trigger": "tap",
+          "ms": 800,
+          "angle": 13,
+          "y": -3
+        }
+      ]
+    },
+    {
+      "id": "right",
+      "parent": "stem",
+      "pivot": [
+        117,
+        89
+      ],
+      "paths": [
+        {
+          "d": "M117 89Q176 85 187 50Q138 31 117 89Z",
+          "fill": "$leaf"
+        }
+      ],
+      "frames": [
+        {
+          "at": 0.36,
+          "sx": 0.08,
+          "sy": 0.06,
+          "opacity": 0
+        },
+        {
+          "at": 1
+        },
+        {
+          "at": 1.8,
+          "sx": 1.17
+        }
+      ],
+      "motion": [
+        {
+          "trigger": "idle",
+          "ms": 3800,
+          "delay": 1400,
+          "angle": 4
+        },
+        {
+          "trigger": "grow",
+          "ms": 900,
+          "angle": -8
+        }
+      ]
+    }
+  ]
+}

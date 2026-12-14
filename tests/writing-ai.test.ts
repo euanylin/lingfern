@@ -129,9 +129,52 @@ it('refuses cross-origin model discovery and passes provider rejections through'
   expect((await writingRoute(request('models', { provider: 'openai', key: 'synthetic' }), {}))?.status).toBe(401);
 });
 
-it('streams Google candidates as deltas and keeps the base URL off other providers', async () => {
+it('stops before rendering later deltas from the same chunk after cancellation', async () => {
+  const controller = new AbortController();
+  const render = vi.fn(() => controller.abort());
+  vi.stubGlobal('fetch', async () => new Response('data: {"delta":{"text":"first"}}\n\ndata: {"delta":{"text":"second"}}\n\ndata: [DONE]\n\n'));
+  const input = { provider: 'openai' as const, model: 'test', key: 'synthetic', messages: [{ role: 'user' as const, content: 'Hi' }] };
+  await expect(streamWriting(input, controller.signal, render)).rejects.toMatchObject({ name: 'AbortError' });
+  expect(render).toHaveBeenCalledExactlyOnceWith('first');
+});
+
+it('handles CR events, split CRLF and split multibyte deltas', async () => {
+  const body = new TextEncoder().encode('data: {"delta":{"text":"早"}}\r\rdata: {"delta":{"text":"上"}}\r\n\r\ndata: [DONE]\r\r');
+  vi.stubGlobal('fetch', async () => new Response(new ReadableStream({
+    start(controller) {
+      for (const byte of body) controller.enqueue(Uint8Array.of(byte));
+      controller.close();
+    },
+  })));
+  const input = { provider: 'anthropic' as const, model: 'test', key: 'synthetic', messages: [{ role: 'user' as const, content: 'Hi' }] };
+  await expect(streamWriting(input, new AbortController().signal, vi.fn())).resolves.toBe('早上');
+});
+
+it('joins multi-line JSON events and preserves compact provider streams', async () => {
+  const input = { provider: 'openai' as const, model: 'test', key: 'synthetic', messages: [{ role: 'user' as const, content: 'Hi' }] };
+  const text = 'data: {"delta":\r\n: ping\r\ndata: {"text":"one"}}\r\n\r\ndata: {"delta":{"text":" two"}}\ndata: [DONE]';
+  vi.stubGlobal('fetch', async () => new Response(text));
+  await expect(streamWriting(input, new AbortController().signal, vi.fn())).resolves.toBe('one two');
+  for (const invalid of ['data: {"delta":\n\ndata: [DONE]\n\n', 'data: {"delta":{"text":"partial"}}\n\ndata: "[DONE]"\n\n']) {
+    vi.stubGlobal('fetch', async () => new Response(invalid));
+    await expect(streamWriting(input, new AbortController().signal, vi.fn())).rejects.toThrow('PROVIDER_INVALID');
+  }
+});
+
+it('limits partial events independently of transport chunk size', async () => {
+  const input = { provider: 'openai' as const, model: 'test', key: 'synthetic', messages: [{ role: 'user' as const, content: 'Hi' }] };
+  const padding = 'x'.repeat(260_000);
+  vi.stubGlobal('fetch', async () => new Response(`data: {"meta":"${padding}"}\n\ndata: {"meta":"${padding}","delta":{"text":"ok"}}\n\ndata: [DONE]\n\n`));
+  await expect(streamWriting(input, new AbortController().signal, vi.fn())).resolves.toBe('ok');
+  for (const separator of ['', '\ndata: ']) {
+    vi.stubGlobal('fetch', async () => new Response(`data: {"a":"${padding}",${separator}"b":"${padding}"}\n\ndata: [DONE]\n\n`));
+    await expect(streamWriting(input, new AbortController().signal, vi.fn())).rejects.toThrow('PROVIDER_CAPACITY');
+  }
+});
+
+it.each(['\n', '\r', '\r\n'])('streams Google candidates as deltas and keeps the base URL off other providers (%j)', async newline => {
   const upstream = vi.fn(async () => new Response(
-    'data: {"candidates":[{"content":{"parts":[{"thought":true,"text":"private"},{"text":"Hello "}]}}]}\n\ndata: {"candidates":[{"content":{"parts":[{"text":"world"}]},"finishReason":"STOP"}]}',
+    'data: {"candidates":[{"content":{"parts":[{"thought":true,"text":"private"},{"text":"Hello "}]}}]}\n\ndata: {"candidates":[\ndata: {"content":{"parts":[{"text":"world"}]},"finishReason":"STOP"}]}'.replaceAll('\n', newline),
     { headers: { 'Content-Type': 'text/event-stream' } }));
   vi.stubGlobal('fetch', upstream);
   const body = { provider: 'google', model: 'gemini-3-pro', key: 'synthetic', intent: 'ask', messages: [{ role: 'user', content: 'Hi' }, { role: 'assistant', content: 'Hey' }] };

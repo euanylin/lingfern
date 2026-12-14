@@ -34,6 +34,8 @@ export const otherSymbolRows = [
   [['ɕ', 'ʑ'], 'Alveolo-palatal fricatives'], [['ɺ'], 'Voiced alveolar lateral flap'], [['ɧ'], 'Simultaneous ʃ and x'],
 ] as const;
 export const otherSymbols = otherSymbolRows.flatMap(([symbols, label]) => symbols.map(symbol => [symbol, label] as const));
+// The chart's two tie-bar examples, distinct from the language comparison exercises.
+export const tieBarExamples = [['t͡s', 'Voiceless alveolar affricate'], ['k͡p', 'Voiceless labial-velar plosive']] as const;
 export const affricates = [['t͡s','Voiceless alveolar'],['tʃ','Voiceless postalveolar'],['t͡ɕ','Voiceless alveolo-palatal'],['ʈ͡ʂ','Voiceless retroflex'],['d͡z','Voiced alveolar'],['dʒ','Voiced postalveolar'],['d͡ʑ','Voiced alveolo-palatal'],['ɖ͡ʐ','Voiced retroflex']] as const;
 // Three official lists. A row is not one shared place: ǀ is dental, ǃ is (post)alveolar.
 export const nonPulmonic = [
@@ -50,5 +52,3 @@ export const toneGroups = [
   ['Contour', [['ě ˩˥','Rising'],['ê ˥˩','Falling'],['e᷄ ˧˥','High rising'],['e᷅ ˩˧','Low rising'],['e᷈ ˦˥˦','Rising–falling'],['↗','Global rise'],['↘','Global fall']]],
 ] as const;
 export const tones = [...toneGroups[0][1], ...toneGroups[1][1]];
-// Include British vowels and English allophones absent from the American inventory.
-export const englishVariants: readonly string[] = ['ɒ', 'ɜ', 'ɾ', 'ʔ', 'ʍ'];

@@ -20,7 +20,7 @@ export function useReferenceData<T>(url: string, schema: { parse: (input: unknow
     const controller = new AbortController();
     async function load() {
       try {
-        const response = await fetch(url, { signal: controller.signal });
+        const response = await fetch(url, { signal: controller.signal, cache: attempt ? 'reload' : 'default' });
         if (!response.ok) throw new Error('REFERENCE_UNAVAILABLE');
         const result = schema.parse(await response.json());
         if (!controller.signal.aborted) setData(result);
@@ -35,5 +35,10 @@ export function useReferenceData<T>(url: string, schema: { parse: (input: unknow
     setFailed(false);
     setAttempt(previous => previous + 1);
   }
+  useEffect(() => {
+    if (!failed) return;
+    window.addEventListener('online', retry, { once: true });
+    return () => window.removeEventListener('online', retry);
+  }, [failed]);
   return { data, failed, retry };
 }

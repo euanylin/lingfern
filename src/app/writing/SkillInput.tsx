@@ -1,26 +1,32 @@
 import { useId, useLayoutEffect, useRef, useState, type FocusEvent, type KeyboardEvent, type ReactNode, type RefObject } from 'react';
-import type { Locale } from '../../shared/locale';
 import type { WritingCopy } from './copy';
 import type { WritingExtension } from './extensionStore';
-import { builtInSkills } from './builtInSkills';
-import { researchSkills, researchTitle } from './researchSkills';
 import { WritingIcon } from './WritingIcon';
 
+type SkillGroup = { label: string; name: string; skills: { id: string; name: string; label: string; installed: boolean }[] };
 type Choice = { label: string; name: string; ids: string[]; pack?: boolean; source?: string };
 
-export function skillPacks(t: WritingCopy, locale: Locale, removed?: string[]) {
-  const skill = ({ id, name }: { id: string; name: string }, label: string) => ({ id, name, label, installed: !removed?.includes(id) });
-  return [
-    { name: 'writing', label: t.builtInSkills.title, skills: builtInSkills.map(item => skill(item, t.builtInSkills[item.purpose])) },
-    { name: 'apling', label: t.researchSkills, skills: researchSkills.map(item => skill(item, researchTitle(item, locale))) },
-  ];
+export function useComposerHeight(input: RefObject<HTMLTextAreaElement | null>, prompt: string, visible: boolean) {
+  useLayoutEffect(() => {
+    const box = input.current;
+    const panel = box?.closest('.writing-chat');
+    if (!box || !panel || !visible) return;
+    const fit = () => {
+      box.style.height = 'auto';
+      box.style.height = Math.min(box.scrollHeight, Math.max(42, Math.min(panel.clientHeight * .32, 240))) + 'px';
+    };
+    fit();
+    const observer = new ResizeObserver(fit);
+    observer.observe(panel);
+    return () => observer.disconnect();
+  }, [input, prompt, visible]);
 }
 
-export function SkillInput({ t, groups, input, prompt, setPrompt, items, active, setActive, preview, running, send, addFiles, readingFiles, modelPicker, submitButton }: {
-  t: WritingCopy; groups: ReturnType<typeof skillPacks>; input: RefObject<HTMLTextAreaElement | null>; prompt: string; setPrompt: (value: string) => void;
+export function SkillInput({ t, placeholder = t.message, groups, input, prompt, setPrompt, items, active, setActive, preview, running, send, addFiles, readingFiles, allowEmpty = false, modelPicker, submitButton }: {
+  t: WritingCopy; placeholder?: string; groups: SkillGroup[]; input: RefObject<HTMLTextAreaElement | null>; prompt: string; setPrompt: (value: string) => void;
   items: WritingExtension[]; active: string[]; setActive: (ids: string[]) => void; preview: string[];
-  readingFiles: boolean; modelPicker: ReactNode; submitButton: ReactNode;
-  running: boolean; send: () => void; addFiles: (files: File[]) => void;
+  readingFiles?: boolean; allowEmpty?: boolean; modelPicker: ReactNode; submitButton: ReactNode;
+  running: boolean; send: () => void; addFiles?: (files: File[]) => void;
 }) {
   const id = useId();
   const [picking, setPicking] = useState(false);
@@ -126,7 +132,7 @@ export function SkillInput({ t, groups, input, prompt, setPrompt, items, active,
         {option.pack ? <small>{option.ids.length}</small> : option.source && <small dir="auto" title={option.source}>{option.source}</small>}
       </button>)}
     </div>}
-    <textarea autoComplete="off" ref={input} rows={1} aria-label={t.instruction} placeholder={t.message} required maxLength={8000}
+    <textarea autoComplete="off" ref={input} rows={1} aria-label={t.instruction} placeholder={placeholder} required={!allowEmpty} maxLength={8000}
       aria-autocomplete="list" aria-controls={show ? id : undefined} aria-activedescendant={show ? id + '-' + current : undefined}
       value={prompt} onChange={event => { setPrompt(event.target.value); update(event.target); }}
       onSelect={event => {
@@ -136,21 +142,21 @@ export function SkillInput({ t, groups, input, prompt, setPrompt, items, active,
       onCompositionStart={() => setComposing(true)} onCompositionEnd={event => { setComposing(false); update(event.currentTarget); }}
       onPaste={event => {
         const files = [...(event.clipboardData?.files ?? [])];
-        if (files.length) { event.preventDefault(); addFiles(files); }
+        if (files.length && addFiles) { event.preventDefault(); addFiles(files); }
       }}
       onKeyDown={event => {
         if (event.nativeEvent.isComposing || composing || event.keyCode === 229) return;
         if (navigate(event)) return;
-        if (event.key !== 'Enter' || event.shiftKey || !prompt.trim() || running) return;
+        if (event.key !== 'Enter' || event.shiftKey || (!allowEmpty && !prompt.trim()) || running) return;
         event.preventDefault(); send();
       }}/>
     <div className="writing-compose-actions">
       <div className="writing-compose-options">
-        <label className="writing-icon-button writing-attach" title={t.attach} aria-label={t.attach}>
+        {addFiles && <label className="writing-icon-button writing-attach" title={t.attach} aria-label={t.attach}>
           <WritingIcon name="attach"/>
           <input type="file" multiple aria-label={t.attach} aria-busy={readingFiles} disabled={running || readingFiles}
             onChange={event => { const files = [...(event.currentTarget.files ?? [])]; event.currentTarget.value = ''; addFiles(files); }}/>
-        </label>
+        </label>}
         <button type="button" className="button writing-icon-button writing-skill-picker" aria-label={t.chooseSkills} title={t.chooseSkills}
           aria-haspopup="listbox" aria-expanded={picking} aria-controls={picking ? id : undefined} disabled={!available.length}
           onMouseDown={event => event.preventDefault()} onClick={event => {

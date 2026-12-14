@@ -8,7 +8,7 @@ export function spokenCondition(text: string, seed: number) {
   const candidates = [...new Intl.Segmenter('en', { granularity: 'sentence' }).segment(text)]
     .map(part => part.segment.trim()).filter(sentence => sentence.length <= 240
       && (/^(?:If|Unless)\b.{10,}, .{10,}[.!]$/.test(sentence)
-        // shortcut: comma-delimited conditions; review broader syntax before extending.
+        // The comma separates the result from a following condition.
         || /^.{10,}, (?:if|unless) .{10,}[.!]$/.test(sentence)
           && !/["“”\[\]]|\b(?:even if|as if|what if|asks?|asked|wonders?|wondered|checks?|checked|see|know|determine)\b/i.test(sentence)
           && (sentence.match(/\b(?:if|unless)\b/gi)?.length ?? 0) === 1)

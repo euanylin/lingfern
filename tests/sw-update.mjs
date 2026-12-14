@@ -52,6 +52,11 @@ const mime = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css
 const server = createServer(async (request, response) => {
   const pathname = new URL(request.url ?? '/', 'http://localhost').pathname;
   requests.push(pathname);
+  // The old connection needs the same origin without booting the current database schema.
+  if (schemaMode && pathname === '/qa-synthetic-idb-v12') {
+    response.writeHead(200, { 'Content-Type': 'text/html', 'Cache-Control': 'no-store' }).end('<!doctype html><title>IndexedDB fixture</title>');
+    return;
+  }
   if (installFence?.pathname === pathname) {
     // Keep the required response open until another revision has reached CacheStorage.
     installFence.response = response;

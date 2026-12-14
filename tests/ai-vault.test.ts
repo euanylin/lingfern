@@ -1,6 +1,6 @@
 import { beforeEach, expect, it } from 'vitest';
 import { db, saveSetting } from '../src/data/db';
-import { listAiKeys, mergeAiKeys, openAiKeys, readAiCredentials, removeAiKey, saveAiKey, sealAiKeys } from '../src/data/aiVault';
+import { listAiKeys, mergeAiKeys, openAiKeys, readAiCredentials, readAiCredentialState, removeAiKey, saveAiKey, sealAiKeys } from '../src/data/aiVault';
 import { aiVaultRecord } from '../src/shared/aiVault';
 import { syncSettingSchema, syncBatchSchema } from '../src/shared/sync';
 
@@ -15,6 +15,16 @@ it('stores provider keys encrypted and reads them back only through the device k
   expect(JSON.stringify(sealed)).not.toContain('sk-test-1234');
   await db.table('aiVaultDevice').clear();
   expect(await readAiCredentials('p')).toEqual([]);
+  expect(await readAiCredentialState('p')).toEqual({ credentials: [], unavailable: true });
+  expect(await readAiCredentialState('other')).toEqual({ credentials: [], unavailable: false });
+  await expect(sealAiKeys('p', 'test passphrase')).rejects.toThrow('AI_KEY_MISSING');
+});
+
+it('reports an unreadable record without discarding unrelated credentials', async () => {
+  const record = await saveAiKey('p', { id: 'first', provider: 'openai', label: 'First', key: 'test-ok' });
+  await saveAiKey('p', { id: 'second', provider: 'google', label: 'Second', key: 'test-missing' });
+  await db.table('aiVaultSecrets').delete(['p', 'second']);
+  expect(await readAiCredentialState('p')).toEqual({ credentials: [{ ...record, key: 'test-ok' }], unavailable: true });
   await expect(sealAiKeys('p', 'test passphrase')).rejects.toThrow('AI_KEY_MISSING');
 });
 

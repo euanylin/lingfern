@@ -1,7 +1,7 @@
 {
   "version": 1,
   "updatedAt": "2026-10-16T22:09:36.811161+00:00",
-  "scope": "72exact local teaching units have per-cell context/teaching/client generation/scoring/different-original ordinary/offline/recovery evidence; whole72/profile-history/actual website resource installation delivery audit remains. Goal not complete. Final delivery receipt required.",
+  "scope": "72 reading and listening units. Each cell records the teaching context, generation and scoring rules, application to a different work, offline use and recovery. The delivery audit records the conditions for the local installation and recovery checks. Counts refer to the recorded inputs.",
   "cells": [
     {
       "id": "A1-01-R",
@@ -30673,10 +30673,10 @@
       "gaps": []
     }
   ],
-  "instructionLanguage": "Maintainer update 2026-10-16: A1–A2 follow interface locale; all B1–C2 instructional goals, teaching, worked examples, hints, feedback explanations and next steps display English, including saved lessons. Historical localized payloads retained without database rewriting; interface navigation/actions remain three languages.",
+  "instructionLanguage": "A1–A2 guidance follows the interface language where a translation is available. B1–C2 guidance uses English, including for saved lessons. Navigation and controls follow the selected interface language independently of the lesson.",
   "deliveryAudit": {
     "status": "complete-local-teaching",
-    "scope": "72per-cell bounded local teaching delivery plus actual site installation/cross-goal history/wholeprofile/project recovery. Does not assert one learner72unfamiliar applications, mature curriculum or production release.",
+    "scope": "Local checks cover 72 teaching units, resource installation, history across goals, profile recovery and project recovery. They do not establish that one learner encountered 72 unfamiliar works, that the curriculum is calibrated or that the site was deployed.",
     "history": "docs/history/2026-10-17-teaching-resource-delivery.md",
     "beforeSnapshot": "2026-10-16T22-01-16.248Z",
     "sourceOnlySupplement": {

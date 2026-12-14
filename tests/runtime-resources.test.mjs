@@ -6,6 +6,20 @@ import { join } from 'node:path';
 import { runtimeResources } from '../scripts/runtime-resources.mjs';
 import { sha } from '../scripts/topic-packs.mjs';
 
+test('the published catalogue distinguishes every topic package while preserving installation metadata', async () => {
+ const [source, published] = await Promise.all(['content/source-packs.json', 'public/resources/catalogue.json'].map(async file => JSON.parse(await readFile(file, 'utf8'))));
+ const packs = published.sources.packs;
+ assert.deepEqual(packs.map((pack, index) => ({ ...pack, title: source.packs[index].title })), source.packs);
+ for (const locale of ['en', 'zh-Hans', 'zh-Hant']) {
+  const labels = packs.map(pack => pack.title[locale]);
+  assert.equal(new Set(labels).size, packs.length);
+  for (const label of labels) {
+   const preview = label.split(' · ').slice(2).join(' · ');
+   assert(preview.trim() && preview === preview.trim() && !preview.endsWith('/'), label);
+  }
+ }
+});
+
 test('runtime catalogue preserves complete inputs and rejects stale or changed assets without writes', async () => {
  const root = await mkdtemp(join(tmpdir(), 'lingfern-resources-'));
  const publicRoot = join(root, 'public'), catalogueRoot = join(root, 'content');

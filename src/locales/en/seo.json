@@ -1,9 +1,19 @@
 {
-  "description": "Read and listen to English at your own pace with Lingfern. Practice offline, save your progress, and optionally sync through GitHub.",
-  "dictionary": "Look up English words with Open English WordNet, explore definitions and save bookmarks. Download the dictionary for offline use.",
-  "ipa": "Explore the International Phonetic Alphabet with vowel and consonant charts, articulation guides and pronunciation examples.",
-  "grammar": "Explore English usage with explanations, examples, common pitfalls and related entries. Download the reference for offline use.",
-  "trees": "Draw syntax trees from brackets, outlines or sentences — constituency, dependency, X-bar, CCG and more — and export them as SVG, PNG or PDF.",
-  "writing": "Write and edit Markdown and Word documents in Lingfern. Work offline, save drafts on this device and restore earlier versions.",
-  "about": "Learn about Lingfern, its open-source software, learning resources, licensing and contact information."
+  "description": "Practise English reading and listening with Lingfern. Download lessons for offline use, look up words, compare IPA sounds, draw syntax trees and edit Word files.",
+  "dictionary": "Look up English words and phrases, check definitions and examples, and bookmark individual meanings. Download Open English WordNet for offline use.",
+  "ipa": "Explore the IPA chart for 13 languages. Listen to sounds and example words, then compare two languages side by side in the detailed view.",
+  "grammar": "Search the English usage dictionary by keyword or browse A–Z. Compare similar expressions with sentence patterns, examples and notes on common mistakes.",
+  "trees": "Generate syntax trees for English sentences and phrases or morphology trees for English words. Edit and export your trees, or ask AI to review them.",
+  "writing": "Edit Word (DOCX) files and Markdown drafts in a paginated editor. Drafts autosave locally. Restore earlier versions or ask the AI assistant for feedback.",
+  "about": "Explore Lingfern’s open-source components, find sources and licences for learning materials and recordings, and get in touch with the project.",
+  "today": "Read the daily quote and choose topics, materials and question types for English reading, listening or combined practice.",
+  "start": "Choose a language, goals and interests, then set separate starting levels for English reading and listening.",
+  "progress": "Review past reading and listening sessions, check answers and feedback, or resume unfinished practice.",
+  "learn": "Read a passage or listen to a recording, answer the questions and submit your work for feedback.",
+  "library": "Open the dictionaries, IPA chart and structure tree editor. Download offline materials or import compatible ZIP packages.",
+  "saved": "Review bookmarked English words and definitions. Keep or remove each meaning separately.",
+  "history": "Revisit dictionary entries, usage notes and IPA symbols, or reopen a saved structure tree.",
+  "settings": "Adjust language, appearance and study preferences. Manage profiles, backups and optional GitHub sync.",
+  "api": "Manage API keys and choose models for writing assistance and feedback on reading and listening answers.",
+  "growth": "Choose a companion for Today, customise its appearance or import your own artwork and preview its growth."
 }

@@ -20,10 +20,24 @@ async function openFile(page: Page, name: string, buffer: Buffer) {
   await expect(menu).toBeHidden();
 }
 
+// Verify the exported structure independently of the editor's paginated DOM.
+async function exportedHtml(page: Page) {
+  await page.locator('#root .writing-file-trigger').click();
+  await page.getByRole('button', { name: '另存为', exact: true }).click();
+  await page.getByRole('button', { name: /^另存为:/ }).click();
+  await page.locator('[role=option][data-value="html"]').click();
+  const pending = page.waitForEvent('download');
+  await page.locator('.writing-file-menu').getByRole('button', { name: '保存', exact: true }).click();
+  const html = await readFile(await (await pending).path(), 'utf8');
+  const preview = await page.context().newPage();
+  await preview.setContent(html);
+  return preview.locator('article');
+}
+
 test('ODT export and reopen preserve an ordered list starting at four', async ({ page }, info) => {
   await page.goto('http://127.0.0.1:8787/writing');
   await openFile(page, 'Numbering.md', Buffer.from('4. Fourth\n5. Fifth\n\nEnd.'));
-  const draft = page.locator('.writing-editor .tiptap');
+  const draft = await exportedHtml(page);
   await expect(draft.locator('ol')).toHaveAttribute('start', '4');
   await page.locator('#root .writing-file-trigger').click();
   await page.getByRole('button', { name: '另存为', exact: true }).click();
@@ -37,9 +51,10 @@ test('ODT export and reopen preserve an ordered list starting at four', async ({
   expect(strFromU8(unzipSync(file)['content.xml'])).toContain('<text:list-item text:start-value="4">');
   await openFile(page, 'Reopened.odt', file);
   await expect(page.locator('.writing-filename')).toHaveValue('Reopened');
-  await expect(draft.locator('ol')).toHaveAttribute('start', '4');
-  await expect(draft.locator('ol > li')).toHaveText(['Fourth', 'Fifth']);
-  await expect(draft.locator(':scope > p')).toHaveText('End.');
+  const reopened = await exportedHtml(page);
+  await expect(reopened.locator('ol')).toHaveAttribute('start', '4');
+  await expect(reopened.locator('ol > li')).toHaveText(['Fourth', 'Fifth']);
+  await expect(reopened.locator(':scope > p')).toHaveText('End.');
 });
 
 test('ODT honors style-level numbering, inheritance, and bullets', async ({ page }) => {
@@ -61,7 +76,7 @@ test('ODT honors style-level numbering, inheritance, and bullets', async ({ page
     </office:text></office:body></office:document-content>`;
   await page.goto('http://127.0.0.1:8787/writing');
   await openFile(page, 'Styled.odt', Buffer.from(zipSync({ 'content.xml': strToU8(xml) })));
-  const draft = page.locator('.writing-editor .tiptap');
+  const draft = await exportedHtml(page);
   await expect(draft.locator('ol[start="4"] > li > ol[start="8"] > li > ul > li')).toHaveText('Bullet');
   await expect(draft.locator('ol[start="12"] > li')).toHaveText('Explicit restart');
 });
@@ -78,7 +93,7 @@ test('ODT imports named lists from styles.xml and prioritizes automatic styles',
   </office:text></office:body></office:document-content>`;
   await page.goto('http://127.0.0.1:8787/writing');
   await openFile(page, 'Named numbering.odt', Buffer.from(zipSync({ 'content.xml': strToU8(content), 'styles.xml': strToU8(named) })));
-  const draft = page.locator('.writing-editor .tiptap');
+  const draft = await exportedHtml(page);
   await expect(draft.locator('ol[start="4"] > li')).toHaveText('Fourth');
   await expect(draft.locator('ol[start="9"] > li')).toHaveText('Ninth');
 });

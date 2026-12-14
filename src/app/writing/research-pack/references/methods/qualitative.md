@@ -8,3 +8,7 @@
 - Explain how missing participant details affect judgment. Do not remove anonymity, invent personal information, or conclude ethical noncompliance without grounds.
 
 Use design labels only where actually applicable. For corpus-based research also load [corpus-based design](corpus-based.md). When qualitative findings contribute to a combined inference, review [mixed-methods integration](mixed-methods.md).
+
+## Evidence to compare
+
+- qualitative — case selection, excerpt, interpretation, contrary case, reflexivity

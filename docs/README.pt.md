@@ -6,7 +6,7 @@
 
 <img src="../public/icon.svg" width="96" alt="Lingfern">
 
-O Lingfern combina a prática de leitura e compreensão oral em inglês com ferramentas de consulta sobre vocabulário, uso, pronúncia e sintaxe. Os exercícios são gerados no seu dispositivo a partir de textos e gravações, para pessoas a partir dos 16 anos com objetivos de A1 a C2. Depois de instalar os recursos necessários, pode estudar offline sem conta.
+O Lingfern combina a prática de leitura e compreensão oral em inglês com ferramentas de consulta sobre vocabulário, uso, pronúncia, sintaxe e morfologia. Os exercícios são gerados no seu dispositivo a partir de textos e gravações, para pessoas a partir dos 16 anos com objetivos de A1 a C2. Depois de instalar os recursos necessários, pode estudar offline sem conta.
 
 O espaço de escrita permite guardar rascunhos localmente, editar documentos Word em vista de página e pedir comentários ou propostas de alterações a um assistente de IA opcional.
 
@@ -69,7 +69,7 @@ Em Hoje, escolha separadamente os temas, os materiais e os tipos de pergunta par
 | Prática | Exemplos, três pistas (objetivo, indício, língua), dicionário e autoavaliação quando disponíveis. |
 | Teste | O mesmo exercício sem ajuda nem IA; feedback após concluir. Permite repetir e avançar/recuar no áudio. |
 
-As perguntas objetivas recebem correção e explicações. As respostas abertas não têm avaliação automática; **Pular questão / Continuar respondendo** mantém o rascunho sem contar a omissão como acerto.
+As questões objetivas recebem uma pontuação e uma explicação. Nas respostas abertas, consulte os comentários disponíveis ou faça uma autoavaliação. Depois de entregar a prática, você também pode solicitar a **Correção por IA** online. **Pular questão / Continuar respondendo** mantém o rascunho sem contar a omissão como acerto.
 
 <a id="readme-workspace"></a>
 
@@ -86,7 +86,9 @@ As perguntas objetivas recebem correção e explicações. As respostas abertas 
 
 Abra o [Histórico](https://lingfern.com/progress) em Hoje para rever sessões e respostas ou retomar uma sessão. Após confirmar, pode apagar uma sessão ou um registro sincronizado independente. Ao apagar uma sessão combinada, as duas partes vinculadas são removidas. Confirme a hora de conclusão se houver uma opção de correção.
 
-O feto representa atividade guardada, não proficiência certificada. As citações diárias incluem fonte, expansão de texto longo e escolha de outra citação.
+Em **Configurações → [Companheiro do dia](https://lingfern.com/settings/growth)**, personalize um dos 40 modelos ou importe a sua criação. O crescimento acompanha os exercícios e as pesquisas guardados. As cópias de segurança do perfil e a sincronização com o GitHub, se estiver ativa, incluem as criações e as imagens. [Guia e exemplos em chinês](growth.md)
+
+Cada citação diária tem uma ligação para a fonte. Pode expandir os textos longos e atualizar a página para ver outra citação.
 
 <a id="readme-library"></a>
 
@@ -98,24 +100,26 @@ Na [Biblioteca](https://lingfern.com/library), a secção **Referência** dá ac
 |---|---|
 | [Dicionário](https://lingfern.com/library/dictionary) | Consultar palavras e definições em inglês, também a partir de texto selecionado. |
 | [Dicionário de uso do inglês](https://lingfern.com/library/grammar) | Pesquisa por palavra-chave, navegação alfabética e explicações expansíveis. |
-| [Tabela de sons IPA](https://lingfern.com/library/ipa) | Ouça os sons em ambas as vistas. A vista simples inclui exemplos de palavras em inglês e a detalhada mostra a tabela completa do AFI. |
-| [Árvore sintática](https://lingfern.com/library/trees) | Gere e edite nove representações, guarde instantâneos com nome e exporte SVG, PNG, WebP, JPEG ou PDF. |
+| [Tabela de sons IPA](https://lingfern.com/library/ipa) | Escolha um dos 13 idiomas na vista simples. Na vista detalhada pode destacar os sons de um idioma ou comparar dois. Desmarque todos para ouvir os sons na tabela de referência sem abrir o painel de detalhes. |
+| [Árvore de estrutura](https://lingfern.com/library/trees) | Analise frases e sintagmas em inglês em nove formatos sintáticos ou estude a formação das palavras. |
 
 O dicionário de uso apresenta explicações no idioma da interface e recorre ao inglês quando falta uma tradução. Os exemplos, padrões e contrastes estão em inglês.
 
 Escolha Cambridge, Oxford Learner’s Dictionaries, Wiktionary ou Merriam-Webster para consultas externas. As ligações abrem o site do fornecedor; as de uso recorrem a Cambridge Grammar.
 
-Abra os [Favoritos](https://lingfern.com/library/saved) a partir do dicionário. Use ★/☆ junto a uma definição para a guardar ou remover. Use o [Histórico](https://lingfern.com/library/history) no topo da biblioteca para reabrir consultas do dicionário, do dicionário de uso e do AFI, bem como árvores sintáticas guardadas com nome.
+Abra os [Favoritos](https://lingfern.com/library/saved) a partir do dicionário. Use ★/☆ junto a uma definição para a guardar ou remover. Use o [Histórico](https://lingfern.com/library/history) no topo da biblioteca para reabrir consultas do dicionário, do dicionário de uso e do AFI, bem como árvores de estrutura guardadas com nome.
 
 <a id="readme-syntax-tree"></a>
 
-### Árvore sintática
+### Árvore de estrutura
 
-Introduza uma frase, árvore entre parênteses, estrutura indentada ou notação de dependências. Pressione **Enter** para desenhar ou **Shift+Enter** para inserir uma linha. Também pode colar uma derivação CCGbank AUTO para manter as categorias e os ramos originais.
+**Árvore sintática** · Introduza uma frase, árvore entre parênteses, estrutura indentada ou notação de dependências. Pressione **Enter** para desenhar ou **Shift+Enter** para inserir uma linha. Também pode colar uma derivação CCGbank AUTO para manter as categorias e os ramos originais.
 
 Ative **Movimento** e arraste o constituinte para o novo nó pai. Cada passo deixa um vestígio com o mesmo índice. Numa árvore de dependências, muda o núcleo e mantém-se a ordem das palavras. Prima Escape para sair. Um clique com o botão direito ou um toque prolongado abre o menu do nó.
 
-Um rascunho local por perfil é guardado e restaurado automaticamente; estes rascunhos de árvores não entram nas cópias de segurança nem na sincronização. **Guardar** cria um instantâneo com nome separado no histórico.
+**Árvore morfológica** · Introduza uma palavra inglesa como `unlockable`, uma segmentação ou etapas como `happy → happiness`. Prima **Enter**, escolha uma leitura e edite o rótulo do nó. O balão de conversa abre o assistente com competências específicas de cada modo. A análise local funciona sem API.
+
+Rascunhos e conversas ficam no dispositivo, fora das cópias de segurança e da sincronização. **Guardar** adiciona uma versão com nome ao histórico. Exporte em JSON para continuar a editar ou em SVG, PNG, WebP, JPEG ou PDF para apresentar.
 
 <a id="readme-offline"></a>
 
@@ -139,6 +143,8 @@ Confira o nome e o número de registos antes de importar. Após a confirmação,
 
 O ZIP do perfil **não é encriptado**. Inclui sessões, respostas e rascunhos, favoritos, histórico de consultas, feedback, preferências e documentos de escrita, incluindo a reciclagem e as versões guardadas. Guarde-o em segurança. Reinstale os pacotes e o áudio em separado. As chaves de API têm uma exportação encriptada própria.
 
+O backup JSON da área de escrita restaura cópias de documentos e extensões transferíveis. As conversas e os rascunhos de árvores sem nome ficam no dispositivo. Guarde a senha separadamente do arquivo de chaves criptografado.
+
 <a id="readme-sync"></a>
 
 ## Sincronização automática com GitHub
@@ -146,6 +152,8 @@ O ZIP do perfil **não é encriptado**. Inclui sessões, respostas e rascunhos, 
 1. Ligue o GitHub nas Configurações e escolha um perfil da conta ou copie o perfil local para ela.
 2. Crie um repositório de dados dedicado **privado** com um ficheiro README. Conceda acesso à GitHub App e selecione e verifique o repositório na configuração.
 3. A sincronização transfere resumos de aprendizagem, favoritos, histórico, preferências e eliminações suportadas. Quando está ativa, também envia as [versões dos documentos](writing.md#github-sync) que respeitam o limite de tamanho, incluindo imagens incorporadas e ficheiros Word. As alterações offline são enviadas quando a ligação é restabelecida.
+
+Se uma revisão ultrapassar 220.000 bytes em UTF-8, o texto ficará no dispositivo. Exporte documentos grandes separadamente. Se uma alteração salva não entrar na fila de sincronização, tente novamente em Escrita.
 
 O cartão mostra a sincronização em curso, concluída, pendente offline ou falhada e a última operação bem-sucedida. Use **Sincronizar agora / Tentar novamente**, pause o modo automático ou desligue o repositório na configuração. Os dados em conflito podem ser exportados quando a recuperação for oferecida. Sessões completas, respostas e áudio instalado não são transferidos: use uma cópia de segurança para os registos completos.
 
@@ -155,7 +163,9 @@ O cartão mostra a sincronização em curso, concluída, pendente offline ou fal
 
 ## Escrita, IA e MCP
 
-Edite, guarde e exporte documentos localmente em [Escrita](https://lingfern.com/writing). O assistente opcional oferece competências de escrita em inglês e investigação. Configure os modelos em **Configurações → API** para também pedir comentários sobre respostas abertas depois dos exercícios de leitura e escuta. [Guia de escrita e API em inglês](writing.md) · `+` · `/` habilidade · `@` pacote
+Edite e exporte documentos locais em [Escrita](https://lingfern.com/writing). No assistente, use `+` para explorar as opções, `/` para escolher uma habilidade e `@` para selecionar um pacote.
+
+Em **[Configurações → API](https://lingfern.com/settings/api)**, adicione uma chave e escolha um modelo. Os assistentes da árvore e do companheiro do dia usam o modelo de escrita. Leitura e escuta podem usar modelos diferentes. [Guia de escrita e API em inglês](writing.md)
 
 Revise as alterações antes de aceitá-las e guarde o arquivo original para [layouts complexos do Word](writing-docx.md).
 
@@ -168,7 +178,7 @@ Revise as alterações antes de aceitá-las e guarde o arquivo original para [la
 
 Catorze idiomas; tema claro/escuro/sistema; navegação de texto, ícones ou mista separada para computador/telemóvel; dicionário externo predefinido; pontos de partida e interesses ajustáveis; teclado, toque e preferência por movimento reduzido.
 
-Mude as cores em **Configurações** → **Paleta**. Existem **33 paletas**: **Padrão** e 32 alternativas, incluindo **Samambaia**, todas com cores claras e escuras. O modo sistema/claro/escuro é guardado separadamente. A seleção aplica-se ao site, à introdução e às páginas instaladas sem ligação, incluindo o logótipo e a samambaia de Hoje.
+Mude as cores em **Configurações** → **Paleta**. Existem **33 paletas**: **Padrão** e 32 alternativas, incluindo **Samambaia**, todas com cores claras e escuras. O modo sistema/claro/escuro é guardado separadamente. A seleção aplica-se ao site, à introdução e às páginas instaladas sem ligação, incluindo o logótipo e a samambaia de Boston predefinida em Hoje.
 
 Os materiais ingleses mantêm-se em inglês. As instruções A1–A2 revistas têm apoio traduzido; B1–C2 e About mantêm-se em inglês.
 

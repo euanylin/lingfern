@@ -5,6 +5,7 @@ import { queueWriting } from '../../data/writingSync';
 import { writingFields, type WritingContent, type WritingRevision } from '../../shared/writing';
 
 type Draft = { base: WritingRevision; content: WritingContent; expected: string; status: 'saving' | 'error' | 'conflict'; checkpoint?: boolean };
+type QueueIssue = { revision: string; reason: 'tooLarge' | 'queueFailed' };
 
 export function useWriting(profileId: string, ready: boolean) {
   const [documents, setDocuments] = useState<WritingRevision[]>();
@@ -12,6 +13,8 @@ export function useWriting(profileId: string, ready: boolean) {
   const [loadError, setLoadError] = useState(false);
   const [reload, setReload] = useState(0);
   const [edits, setEdits] = useState<Record<string, Draft>>({});
+  const [queueIssues, setQueueIssues] = useState<Record<string, QueueIssue>>({});
+  const queuing = useRef(new Map<string, string>());
   const pending = useRef(new Map<string, Draft>());
   const running = useRef(new Map<string, Promise<void>>());
   const lastVersion = useRef(new Map<string, number>());
@@ -47,6 +50,29 @@ export function useWriting(profileId: string, ready: boolean) {
     return () => { window.removeEventListener('beforeunload', prevent); document.removeEventListener('visibilitychange', leaving); };
   }, []);
 
+  async function queue(row: WritingRevision) {
+    // Sync failures stay separate from edits that have already committed locally.
+    if (queuing.current.get(row.id) === row.revision) return;
+    queuing.current.set(row.id, row.revision);
+    let issue: QueueIssue | undefined;
+    try { await queueWriting(profileId, row); }
+    catch (error) {
+      const code = error instanceof Error ? error.message : '';
+      if (code !== 'SYNC_NOT_BOUND' && code !== 'WRITING_CONFLICT') {
+        issue = { revision: row.revision, reason: code === 'WRITING_SYNC_SIZE' ? 'tooLarge' : 'queueFailed' };
+      }
+    }
+    if (queuing.current.get(row.id) !== row.revision) return;
+    queuing.current.delete(row.id);
+    setQueueIssues(prior => {
+      if (issue) return { ...prior, [row.id]: issue };
+      if (!prior[row.id]) return prior;
+      const next = { ...prior };
+      delete next[row.id];
+      return next;
+    });
+  }
+
   function flush(id: string) {
     clearTimeout(timers.current.get(id));
     timers.current.delete(id);
@@ -60,7 +86,7 @@ export function useWriting(profileId: string, ready: boolean) {
         try {
           const saved = await saveWriting(profileId, id, draft.expected, draft.content, version);
           committed.current.set(id, saved);
-          void queueWriting(profileId, saved).catch(() => {});
+          void queue(saved);
           if (version) lastVersion.current.set(id, now);
           const next = pending.current.get(id);
           if (next && next !== draft) {
@@ -117,7 +143,7 @@ export function useWriting(profileId: string, ready: boolean) {
     const ids = new Set(rows.map(row => row.id));
     for (const row of rows) {
       committed.current.set(row.id, row);
-      void queueWriting(profileId, row).catch(() => {});
+      void queue(row);
     }
     setDocuments(prior => prior && [...prior.filter(row => !ids.has(row.id)), ...rows]);
   }
@@ -186,5 +212,11 @@ export function useWriting(profileId: string, ready: boolean) {
     return rows;
   }, [documents, edits]);
 
-  return { documents: visible, view, loadError, retryLoad: () => { setLoadError(false); setReload(value => value + 1); }, edits, change, commit, remember, currentContent, latest, retry, recover, purge, flushDraft, flushAll, settleForBackup, hasPending: (id: string) => pending.current.has(id) };
+  return {
+    documents: visible, view, loadError, retryLoad: () => { setLoadError(false); setReload(value => value + 1); },
+    edits, change, commit, remember, currentContent, latest, retry, recover, purge, flushDraft, flushAll, settleForBackup,
+    hasPending: (id: string) => pending.current.has(id),
+    queueIssue: (row: WritingRevision) => queueIssues[row.id]?.revision === row.revision ? queueIssues[row.id].reason : undefined,
+    retryQueue: queue,
+  };
 }

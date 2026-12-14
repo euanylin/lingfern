@@ -25,3 +25,44 @@ Distinguish observations, interpretations, limitations, and practical implicatio
 ## Results and Discussion
 
 Respect combined sections, distinguishing results and interpretation locally instead of splitting sections to fit a template. After moving paragraphs, check figure/table numbering, pronouns, and cross-references.
+
+## Passage checks
+
+### Abstract
+
+- Check whether the abstract gives the main finding that answers the question.
+- Identify the material or task behind the main finding.
+
+### Introduction
+
+- Tie the gap to a specific population, task or measure in the cited work.
+- Identify what earlier evidence leaves unresolved and connect it to the study question.
+
+### Methods
+
+- Identify what counted as one observation and distinguish participants from repeated events.
+- Check the retained sample and denominator after exclusions.
+
+### Results
+
+- Name the comparator and direction. Distinguish within-group change from a group difference.
+
+### Discussion
+
+- Link the interpretation to an observed finding and keep plausible alternatives open.
+- Specify the outcome that agrees or differs and check the tasks, samples and timing across studies.
+- Limit the implication to the populations, tasks and conditions covered by the evidence.
+
+### Conclusion
+
+- Name the finding behind the contribution and show how it answers the original question.
+- Limit the implication to the populations, tasks and conditions covered by the evidence.
+
+### Premise
+
+- Compare the predictions of the competing accounts under the same conditions.
+
+### Argument
+
+- Compare the predictions of the competing accounts under the same conditions.
+- Test the predictions against a discriminating case. Mark judgments that have yet to be collected.

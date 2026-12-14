@@ -15,7 +15,7 @@ async function clickNode(page: Page, name: string) {
 test('draws, edits, saves and exports a syntax tree from Reference', async ({ page }) => {
   await page.setViewportSize({ width: 1120, height: 900 });
   await page.goto('/library');
-  await page.getByRole('link', { name: '句法树', exact: true }).click();
+  await page.getByRole('link', { name: '结构树', exact: true }).click();
   await expect(page.getByRole('heading', { name: '句法树', exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: '撤销' })).toBeDisabled();
   // The worked example has two S nodes.
@@ -86,7 +86,7 @@ test('draws, edits, saves and exports a syntax tree from Reference', async ({ pa
   await page.getByRole('button', { name: '反斜线' }).click();
   await expect(source).toHaveValue('′\\');
   // Leaving the field keeps the row in place, and the caret is remembered.
-  await page.getByRole('heading', { name: '句法树' }).click();
+  await source.blur();
   await expect(page.getByRole('button', { name: '阶标' })).toBeVisible();
   await page.getByRole('button', { name: '斜线', exact: true }).click();
   await expect(source).toHaveValue('′\\/');
@@ -126,8 +126,8 @@ test('draws, edits, saves and exports a syntax tree from Reference', async ({ pa
   await expect(kitten).not.toHaveCSS('color', 'rgb(0, 0, 0)');
   await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
   await page.getByRole('button', { name: '复制文本' }).click();
-  await expect(page.getByText('已复制。')).toBeVisible();
-  expect(await page.evaluate(() => navigator.clipboard.readText())).toContain('[NN kitten]');
+  await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toContain('[NN kitten]');
+  await expect(page.getByText('已复制。')).toHaveCount(0);
   await page.getByRole('button', { name: '保存', exact: true }).click();
   const dialog = page.getByRole('dialog');
   // The default name follows the drawing: its sentence words joined by hyphens, after the edits above.

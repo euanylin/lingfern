@@ -1,5 +1,33 @@
 import { expect, test } from '@playwright/test';
 
+test('the docked AI controls stay in view beside the full-width symbol and source rows', async ({ page }) => {
+  await page.setViewportSize({ width: 1512, height: 748 });
+  await page.goto('/library/trees');
+  await expect(page.locator('#tree-source')).toBeEnabled();
+  await page.locator('.writing-agent-trigger').click();
+  const divider = page.locator('.structure-workspace .writing-resizer');
+  const agent = page.locator('.structure-agent');
+  await expect(agent.locator('.writing-compose-actions .writing-add-model')).toBeVisible();
+  const controls = () => Promise.all(['.writing-dismiss', '.writing-chat-compose'].map(selector => agent.locator(selector).boundingBox()));
+  const original = await controls();
+  await page.evaluate(() => scrollTo(0,document.documentElement.scrollHeight));
+  await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(0);
+  expect(await controls()).toEqual(original);
+  await divider.hover();
+  for (const key of ['Enter', 'Home', 'End']) {
+    await divider.press(key);
+    const [handle, panel, symbols, source] = await Promise.all([divider, agent,
+      page.locator('.tree-symbols'), page.locator('#tree-source')].map(item => item.boundingBox()));
+    expect(panel!.x + panel!.width).toBe(await page.evaluate(() => document.documentElement.clientWidth));
+    expect(panel).toMatchObject({ y:0, height:748 });
+    expect(handle).toMatchObject({ y:panel!.y, height:panel!.height });
+    expect(handle!.x + handle!.width / 2).toBe(panel!.x);
+    expect(symbols!.x + symbols!.width).toBeLessThanOrEqual(handle!.x);
+    expect(source!.x).toBe(symbols!.x);
+    expect(source!.width).toBe(symbols!.width);
+  }
+});
+
 // Long interface labels must not turn the wrapped action row back into a long row plus one stray button.
 for (const [locale, width, rows] of [['de-DE', 390, 2], ['ru-RU', 390, 2], ['de-DE', 1120, 1]] as const) test(`${locale} keeps ${rows} balanced action row(s) at ${width}px`, async ({ browser }) => {
   const context = await browser.newContext({ locale, viewport: { width, height: 900 } });

@@ -1,10 +1,10 @@
 import { storedSyncConsent } from './syncClient';
 import { readSyncAccount } from './syncAccount';
 import { db, settings } from './db';
-import { appendSyncEvent, readSyncEvents, type Clock, type StoredEvent } from './sync';
-import { writingFields, writingHeads, writingSyncFits, writingSyncVersion, type WritingRevision, type WritingSyncVersion } from '../shared/writing';
+import { appendSyncEvent, type Clock, type StoredEvent } from './sync';
+import { writingFields, writingSyncFits, writingSyncVersion, type WritingRevision, type WritingSyncVersion } from '../shared/writing';
 import { saveWriting } from './writing';
-import { matchingWriting, writingBranches, writingBranchCopy, type WritingSyncBase } from './writingBranches';
+import { matchingWriting, writingBranches, writingBranchCopy, writingHeadsByDocument, type WritingSyncBase } from './writingBranches';
 
 const bases = db.table('writingSyncBase');
 const docs = db.table('writingDocuments');
@@ -12,40 +12,48 @@ const versions = db.table('writingVersions');
 const events = db.table('syncEvents');
 const clocks = db.table('syncClocks');
 type WritingEvent = Extract<StoredEvent, { type: 'writing_version' }>;
-const syncContent = (row: WritingRevision, parents: string[]) => row.deleted && !writingSyncFits(row, parents)
-  ? { ...row, markdown: '', docx: undefined, originalDocx: undefined } : row;
+
+function syncPayload(row: WritingRevision, parents: string[]) {
+  const parsed = writingSyncVersion.safeParse({ ...row, parents });
+  if (parsed.success) return parsed.data;
+  if (writingSyncFits(row, parents)) throw parsed.error;
+  if (!row.deleted) throw new Error('WRITING_SYNC_SIZE');
+  // A deletion can travel without uploading an oversized body.
+  return writingSyncVersion.parse({ ...row, parents, markdown: '', docx: undefined, originalDocx: undefined });
+}
 
 async function writingEvents(profileId: string) {
   return events.where('[profileId+type]').equals([profileId, 'writing_version']).toArray() as Promise<WritingEvent[]>;
 }
 
 export async function syncedWriting(profileId: string) {
-  const grouped = new Map<string, Map<string, WritingSyncVersion>>();
-  for (const event of await readSyncEvents(profileId, db, ['writing_version'])) {
-    if (event.type !== 'writing_version') continue;
-    const row = event.payload;
-    const group = grouped.get(row.id) ?? new Map<string, WritingSyncVersion>();
-    group.set(row.revision, row);
-    grouped.set(row.id, group);
+  const grouped = await writingHeadsByDocument(profileId);
+  return [...grouped].flatMap(([id, heads]) => heads.map(version => ({ id, version, conflict: heads.length > 1 })));
+}
+
+async function boundClock(profileId: string) {
+  const [clock, row, association] = await Promise.all([
+    clocks.get(profileId) as Promise<Clock | undefined>,
+    settings.get(`profile:${profileId}:syncConsent`),
+    readSyncAccount(profileId),
+  ]);
+  const consent = storedSyncConsent(row?.value);
+  if (!clock || !consent || consent.scope.profileId !== clock.logicalProfileId ||
+    consent.scope.accountId !== association?.accountId || consent.scope.profileId !== association.profileId) {
+    throw new Error('SYNC_NOT_BOUND');
   }
-  return [...grouped].flatMap(([id, entries]) => {
-    const heads = writingHeads([...entries.values()]);
-    return heads.map(version => ({ id, version, conflict: heads.length > 1 }));
-  });
+  return clock;
 }
 
 export async function queueWriting(profileId: string, document: WritingRevision) {
   await db.transaction('rw', docs, events, clocks, bases, settings, async () => {
-    const clock: Clock | undefined = await clocks.get(profileId);
-    const consent = storedSyncConsent((await settings.get(`profile:${profileId}:syncConsent`))?.value);
-    const association = await readSyncAccount(profileId);
-    if (!consent || consent.scope.profileId !== clock?.logicalProfileId || consent.scope.accountId !== association?.accountId || consent.scope.profileId !== association.profileId) throw new Error('SYNC_NOT_BOUND');
+    const clock = await boundClock(profileId);
     const saved = await docs.get([profileId, document.id]);
     if (saved?.revision !== document.revision) throw new Error('WRITING_CONFLICT');
     const base: WritingSyncBase | undefined = await bases.get([profileId, document.id]);
     if (base?.local === document.revision) return;
     const canReplace = (row: WritingEvent | undefined): row is WritingEvent => row?.type === 'writing_version'
-      && row.deviceId === clock?.deviceId && !row.batchId && row.payload.id === document.id
+      && row.deviceId === clock.deviceId && !row.batchId && row.payload.id === document.id
       && row.payload.revision === base?.parents[0] && !row.payload.deleted;
     let replace: WritingEvent | undefined;
     if (base?.parents.length === 1 && base.eventId) {
@@ -60,7 +68,7 @@ export async function queueWriting(profileId: string, document: WritingRevision)
         && !rows.some(other => other.payload.parents.includes(row.payload.revision)));
     }
     const parents = replace?.payload.parents ?? base?.parents ?? [];
-    const payload = writingSyncVersion.parse({ ...syncContent(document, parents), parents });
+    const payload = syncPayload(document, parents);
     const event = await appendSyncEvent(profileId, { type: 'writing_version', payload }, db, { occurredAt: replace?.occurredAt });
     if (replace) await events.delete([profileId, replace.id]);
     await bases.put({ profileId, id: document.id, local: document.revision, eventId: event.id, parents: [document.revision] });
@@ -102,11 +110,8 @@ export async function resolveWritingBranches(profileId: string, id: string, expe
     await versions.bulkPut(conflict.heads.filter(head => head.revision !== chosen.revision).map(head => ({
       ...writingFields(head), id, revision: head.revision, updatedAt: head.updatedAt, profileId,
     })));
-    const payload = writingSyncVersion.parse({ ...syncContent(merged, parents), parents });
-    const clock: Clock | undefined = await clocks.get(profileId);
-    const consent = storedSyncConsent((await settings.get(`profile:${profileId}:syncConsent`))?.value);
-    const association = await readSyncAccount(profileId);
-    if (!consent || consent.scope.profileId !== clock?.logicalProfileId || consent.scope.accountId !== association?.accountId || consent.scope.profileId !== association.profileId) throw new Error('SYNC_NOT_BOUND');
+    const payload = syncPayload(merged, parents);
+    await boundClock(profileId);
     const event = await appendSyncEvent(profileId, { type: 'writing_version', payload });
     await bases.put({ profileId, id, local: merged.revision, eventId: event.id, parents: [merged.revision] });
     return merged;

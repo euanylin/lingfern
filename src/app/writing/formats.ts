@@ -4,7 +4,7 @@ import { writingContent, writingDocxLimit, writingDocumentLimit, writingFolderLi
 import { unpackZip } from '../../data/zip';
 import { downloadBlob, downloadTextFile } from '../downloadTextFile';
 import { decodeWritingText, readWritingText, fileStem } from './files';
-import { cleanWritingHtml, escapeParagraphIndent, writingEditor } from './editor';
+import { cleanWritingHtml, escapeParagraphIndent, htmlToMarkdown, markdownToHtml, plainText } from './markdown';
 
 export type Format = 'md' | 'txt' | 'html' | 'json' | 'rtf' | 'docx' | 'odt';
 
@@ -130,10 +130,7 @@ const normalizeEndings = (text: string) => text.replace(/\r\n?/g, '\n');
 function markdownFromText(text: string, ext: string) {
   if (ext === 'md' || ext === 'markdown') return normalizeEndings(text);
   if (ext === 'txt' || ext === 'text') return escapeParagraphIndent(escapeMarkdown(normalizeEndings(text).replaceAll('&', '&amp;')));
-  if (ext === 'html' || ext === 'htm') {
-    const editor = writingEditor(text, null, undefined, 'html');
-    try { return editor.getMarkdown(); } finally { editor.destroy(); }
-  }
+  if (ext === 'html' || ext === 'htm') return htmlToMarkdown(text);
   throw new Error('WRITING_FORMAT');
 }
 
@@ -198,13 +195,7 @@ function formattedHtml(html: string) {
 }
 
 export function renderMarkdown(markdown: string) {
-  const editor = writingEditor(markdown, null);
-  try { return formattedHtml(editor.getHTML()); } finally { editor.destroy(); }
-}
-
-function plainText(markdown: string) {
-  const editor = writingEditor(markdown, null);
-  try { return editor.getText({ blockSeparator: '\n\n' }); } finally { editor.destroy(); }
+  return formattedHtml(markdownToHtml(markdown));
 }
 
 const mime: Record<Format, string> = {
@@ -212,12 +203,18 @@ const mime: Record<Format, string> = {
   json: 'application/json;charset=utf-8', rtf: 'application/rtf;charset=utf-8', docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', odt: 'application/vnd.oasis.opendocument.text',
 };
 
-async function currentWord(source: string, markdown: string) {
+export async function wordMarkdown(files: Record<string, Uint8Array>) {
+  const { wordHtml } = await import('./officeImport');
+  return htmlToMarkdown(await wordHtml(files, ['u => u']), true);
+}
+
+export async function currentWord(source: string, markdown: string) {
   const { openWordSource, writeWordChanges, WordEditUnsupported, wordProjectionHtml } = await import('./wordRoundTrip');
   const { bytes, files } = openWordSource(source);
   const { wordHtml } = await import('./officeImport');
-  const baseline = markdownFromText(await wordHtml(files), 'html');
-  if (markdown === baseline) return { bytes, files };
+  const baseline = await wordMarkdown(files);
+  // Previously stored projections omitted underlines and collapsed whitespace.
+  if (markdown === baseline || markdown === htmlToMarkdown(await wordHtml(files))) return { bytes, files };
   const sourceHtml = wordProjectionHtml(renderMarkdown(baseline));
   const editedHtml = wordProjectionHtml(renderMarkdown(markdown));
   const expected = editedHtml.innerHTML;
@@ -225,7 +222,7 @@ async function currentWord(source: string, markdown: string) {
   const updated = writeWordChanges(files, sourceHtml, editedHtml);
   if (!updated) throw new WordEditUnsupported();
   // Verify the projection after reimport.
-  if (wordProjectionHtml(renderMarkdown(markdownFromText(await wordHtml(updated), 'html'))).innerHTML !== expected) throw new WordEditUnsupported('reimport differs');
+  if (wordProjectionHtml(renderMarkdown(await wordMarkdown(updated))).innerHTML !== expected) throw new WordEditUnsupported('reimport differs');
   const packed = new Uint8Array(zipSync(updated));
   if (packed.length > writingDocxLimit) throw new WordEditUnsupported();
   return { bytes: packed, files: updated };
@@ -238,7 +235,7 @@ async function exportBody(row: WritingRevision) {
       const { files } = await currentWord(row.docx, row.markdown);
       return await formattedWordBody(files);
     } catch (error) {
-      // A structural edit in the fallback editor exists only in the current draft.
+      // Older saved revisions can contain changes that exist only in Markdown.
       if (!(error instanceof WordEditUnsupported)) throw error;
     }
   }
@@ -257,8 +254,8 @@ export async function exportWord(row: WritingRevision) {
 }
 
 export async function projectWord(bytes: Uint8Array<ArrayBuffer>) {
-  const { officePackage, wordHtml } = await import('./officeImport');
-  return markdownFromText(await wordHtml(officePackage(bytes)), 'html');
+  const { officePackage } = await import('./officeImport');
+  return wordMarkdown(officePackage(bytes));
 }
 
 export async function exportLegacyWord(row: WritingRevision) {

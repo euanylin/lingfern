@@ -42,6 +42,7 @@ test('detailed IPA can reload just the failed chart while keeping the selected v
 
 test('enlarged IPA chart controls remain readable and operable across all interface languages', async ({ browser, baseURL }) => {
   test.setTimeout(90_000);
+  const order = ['ar', 'zh', 'en', 'fr', 'de', 'hi', 'id', 'it', 'ja', 'ko', 'pt', 'ru', 'es'];
   for (const { value: locale } of languageOptions) await test.step(locale, async () => {
     const context = await browser.newContext({ baseURL, locale, viewport: { width: 320, height: 568 }, reducedMotion: 'reduce' });
     try {
@@ -49,14 +50,56 @@ test('enlarged IPA chart controls remain readable and operable across all interf
       await page.goto('/library/ipa');
       await expect(page.locator('html')).toHaveAttribute('lang', locale);
       await page.evaluate(() => { document.documentElement.style.fontSize = '200%'; });
+      const terms = languagePacks[locale].ipaChart;
+      const key = page.locator('.ipa-notation > span');
+      await expect(key).toHaveText([terms.kinds.phoneme + ' / /', terms.kinds.phone + ' [ ]']);
+      await expect(page.locator('[data-section=phone] > h2')).toHaveText(terms.groups.phone);
       const modes = page.locator('.ipa-view-switch button');
+      const chart = page.locator('.ipa-chart-controls');
+      const trigger = chart.locator(':scope > .setting .setting-trigger');
+      const menuOrder = () => chart.getByRole('option').evaluateAll(items => items.map(item => item.getAttribute('data-value')));
+      await expect(trigger).toBeEnabled();
+      await trigger.press('Enter');
+      await expect(chart.getByRole('listbox')).toBeVisible();
+      expect(await menuOrder()).toEqual(order);
+      await page.keyboard.press('Escape');
       await modes.last().press('Enter');
       await expect(modes.last()).toHaveAttribute('aria-pressed', 'true');
+      await expect(key).toHaveText([terms.kinds.phoneme + ' / /', terms.kinds.phone + ' [ ]']);
+      const english = languagePacks.en.ipaChart;
+      const chartBody = page.locator('.ipa-full-chart');
+      await expect(chartBody.locator('.ipa-group > h2 + p').nth(0)).toHaveText(english.vowelGuide);
+      await expect(chartBody.locator('#ipa-pulmonic + p')).toHaveText(english.consonantGuide);
+      await expect(chartBody.locator('.ipa-classified h3')).toHaveText([english.categories['rhotic-vowel'], english.categories.diphthong]);
+      await expect(chartBody.locator('p:not(:lang(en)), h3:not(:lang(en))')).toHaveCount(0);
+      expect(await key.evaluateAll(nodes => nodes.every(node => node.getBoundingClientRect().left >= 0 && node.getBoundingClientRect().right <= innerWidth + 1))).toBe(true);
+      await expect(trigger).toBeEnabled();
+      await trigger.press('Enter');
+      await expect(chart.getByRole('listbox')).toHaveAttribute('aria-multiselectable', 'true');
+      expect(await menuOrder()).toEqual(order);
+      await page.keyboard.press('End');
+      await expect(chart.locator('[role=option][data-value=es]')).toBeFocused();
+      await page.keyboard.press('Home');
+      await expect(chart.locator('[role=option][data-value=ar]')).toBeFocused();
+      await page.keyboard.press('Space');
+      expect(await menuOrder()).toEqual(order);
+      await page.keyboard.press('Escape');
+      await expect(trigger).toHaveAttribute('data-value', 'en,ar');
+      await expect(page.locator('.ipa-legend')).toContainText(languagePacks[locale].ipaChart.shared);
+      await expect(chart.locator('.setting-menu')).toHaveCount(0);
+      const marking = chart.locator('.ipa-mark-controls .setting-trigger');
+      await expect(marking).toHaveAccessibleName(terms.marking.label + ': ' + terms.marking.all);
+      await marking.press('Enter');
+      await expect(chart.getByRole('option')).toHaveText([terms.marking.all, terms.marking.phonemes, terms.marking.none]);
+      await expect(chart.getByRole('option', { selected: true })).toHaveCount(1);
+      await page.keyboard.press('Escape');
+      await expect(chart.locator('.setting-menu')).toHaveCount(0);
       const controls = page.locator('.ipa-chart-controls button');
-      expect(await controls.evaluateAll(buttons => buttons.every(button => {
+      expect(await controls.evaluateAll(buttons => buttons.flatMap(button => {
         const box = button.getBoundingClientRect();
-        return box.left >= 0 && box.right <= innerWidth + 1 && box.width >= 44 && box.height >= 44 && button.scrollWidth <= button.clientWidth + 1;
-      }))).toBe(true);
+        return box.left >= 0 && box.right <= innerWidth + 1 && box.width >= 44 && box.height >= 44 && button.scrollWidth <= button.clientWidth + 1
+          ? [] : [{ control: button.textContent, box: box.toJSON(), scroll: button.scrollWidth, width: button.clientWidth }];
+      }))).toEqual([]);
       await modes.first().click();
       await expect(modes.first()).toHaveAttribute('aria-pressed', 'true');
     } finally { await context.close(); }
@@ -74,25 +117,25 @@ for (const locale of ['zh-Hans', 'zh-Hant', 'en', 'ar'] as const) for (const the
   await expect(simple).toHaveAttribute('aria-pressed', 'true');
   await detailed.focus(); await detailed.press('Enter');
   await expect(detailed).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.locator('.ipa-table')).toHaveCount(3);
+  await expect(page.locator('.ipa-table')).toHaveCount(1);
   await simple.focus(); await simple.press('Enter');
   await expect(simple).toBeFocused(); await expect(simple).toHaveAttribute('aria-pressed', 'true');
   await expect(detailed).toHaveAttribute('aria-pressed', 'false');
   await expect(page.locator('.ipa-table')).toHaveCount(0);
-  await expect(page.locator('.ipa-scope')).toHaveText(t.scope);
+  await expect(page.locator('.ipa-scope')).toContainText(t.scope);
   await expect(page.getByRole('link', { name: t.officialChart })).toBeVisible();
-  await expect(page.locator('.ipa-grid')).toHaveCount(8);
+  await expect(page.locator('.ipa-grid')).toHaveCount(10);
   await expect(page.locator('.ipa-pair')).toHaveCount(8);
-  for (const group of ['vowel', 'consonant'] as const) {
-    const categories = ['simple-vowel', 'rhotic-vowel', 'diphthong', 'stop', 'fricative', 'affricate', 'nasal', 'approximant'] as const;
-    await expect(page.locator('.ipa-group').nth(group === 'vowel' ? 0 : 1).locator('h3')).toHaveText([
-      ...(group === 'consonant' ? [t.contrast] : []),
-      ...categories.filter(category => chart.entries.some((entry: { group: string; category: string }) => entry.group === group && entry.category === category)).map(category => t.categories[category]),
-    ]);
-  }
-  expect(await page.locator('.ipa-entry').evaluateAll(entries => entries.map(entry => entry.getAttribute('data-ipa')))).toEqual(chart.entries.map((entry: { ipa: string }) => entry.ipa));
+  await expect(page.locator('.ipa-group > h2')).toHaveText([t.groups.vowel, t.groups.consonant, t.groups.phone]);
+  await expect(page.locator('[data-section=vowel] h3')).toHaveText([t.categories['simple-vowel'], t.categories.diphthong]);
+  await expect(page.locator('[data-section=consonant] h3')).toHaveText([t.contrast, t.categories.stop, t.categories.fricative, t.categories.affricate, t.categories.nasal, t.categories.lateral, t.categories.approximant]);
+  await expect(page.locator('[data-section=phone] [data-category=allophone] .ipa-source')).toHaveText(['/t/ →', '/t/ →']);
+  await expect(page.locator('[data-section=phone] [data-category=allophone] .ipa-symbol')).toHaveText(['[ɾ]', '[ʔ]']);
+  await expect(page.locator('[data-section=phone] h3')).toHaveText([t.categories['rhotic-vowel'], t.categories.allophone]);
+  await expect(page.locator('[data-section=phone] [data-category=rhotic-vowel] .ipa-symbol')).toHaveText(['[ɝ]', '[ɚ]']);
+  expect(await page.locator('.ipa-entry').evaluateAll(entries => entries.map(entry => entry.getAttribute('data-ipa')).sort())).toEqual([...chart.entries.map((entry: { ipa: string }) => entry.ipa), 'ɾ', 'ʔ'].sort());
   expect(await page.locator('.ipa-entry').first().evaluate(entry => [...entry.children].map(child => child.tagName))).toEqual(['BUTTON', 'BUTTON']);
-  const word = page.getByRole('button', { name: `${t.word} see`, exact: true });
+  const word = page.getByRole('button', { name: `${t.playExample} see`, exact: true });
   const wordAudio = page.locator('audio');
   await wordAudio.evaluate((element: HTMLAudioElement) => { element.muted = true; });
   await word.click();
@@ -126,14 +169,16 @@ for (const locale of ['zh-Hans', 'zh-Hant', 'en', 'ar'] as const) for (const the
     expect(header.background).toBe('rgba(0, 0, 0, 0)');
     expect(header.decorated).toBe('none');
     expect(Math.abs(header.link.top - header.title.top)).toBeLessThanOrEqual(1);
-    const segments = await page.locator('.ipa-view-switch button').evaluateAll(buttons => buttons.map(button => ({ box: button.getBoundingClientRect().toJSON(), background: getComputedStyle(button).backgroundColor, transform: getComputedStyle(button).transform })));
+    const segments = await page.locator('.ipa-view-switch button').evaluateAll(buttons => buttons.map(button => ({ box: button.getBoundingClientRect().toJSON(), color: getComputedStyle(button).color, transform: getComputedStyle(button).transform })));
     expect(segments).toHaveLength(2);
     expect(Math.abs(segments[0].box.right - segments[1].box.left) < 1 || Math.abs(segments[1].box.right - segments[0].box.left) < 1).toBe(true);
-    expect(segments[0].background).not.toBe(segments[1].background);
+    expect(segments[0].color).not.toBe(segments[1].color);
+    expect(Math.abs(segments[0].box.width - segments[1].box.width)).toBeLessThan(1);
+    expect(await page.locator('.ipa-view-switch').evaluate(element => getComputedStyle(element, '::before').backgroundColor)).not.toBe('rgba(0, 0, 0, 0)');
     expect(segments.every(segment => segment.transform === 'none')).toBe(true);
     const columns = await page.locator('.ipa-grid').first().evaluate(el => getComputedStyle(el).gridTemplateColumns.split(' ').length);
     expect(columns).toBe(width === 1440 ? 3 : width === 640 ? 2 : 1);
-    expect(await page.locator('.ipa-entry button, .progress-skill-tabs button').evaluateAll(buttons => buttons.length === 84 && buttons.every(button => { const box = button.getBoundingClientRect(); return box.width >= 44 && box.height >= 44; }))).toBe(true);
+    expect(await page.locator('.ipa-entry button, .ipa-view-switch button').evaluateAll(buttons => buttons.length === 88 && buttons.every(button => { const box = button.getBoundingClientRect(); return box.width >= 44 && box.height >= 44; }))).toBe(true);
     if (width === 1440 || width === 375) await page.screenshot({ path: testInfo.outputPath(`simple-${width}.png`), fullPage: true });
   }
   await page.emulateMedia({ reducedMotion: 'reduce' });
@@ -145,8 +190,8 @@ for (const locale of ['zh-Hans', 'zh-Hant', 'en', 'ar'] as const) for (const the
   await expect.poll(() => audio.evaluate((audio: HTMLAudioElement) => audio.played.length > 0 && !audio.paused)).toBe(true);
   expect(await audio.getAttribute('src')).toBe(chart.entries.find((entry: { ipa: string }) => entry.ipa === 'w').soundAudio);
   await detailed.focus(); await detailed.press('Space');
-  await expect(detailed).toBeFocused(); await expect(page.locator('.ipa-table')).toHaveCount(3);
-  await expect(page.getByRole('button', { name: `${languagePacks.en.ipaChart.sound} /w/`, exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await expect(detailed).toBeFocused(); await expect(page.locator('.ipa-table')).toHaveCount(1);
+  await expect(page.getByRole('button', { name: `${t.sound} [w]`, exact: true })).toHaveAttribute('aria-pressed', 'true');
   expect(await audio.evaluate((audio: HTMLAudioElement) => !audio.paused)).toBe(true);
   await simple.click();
   const symbol = page.getByRole('button', { name: `${t.sound} /w/`, exact: true });
@@ -155,7 +200,7 @@ for (const locale of ['zh-Hans', 'zh-Hant', 'en', 'ar'] as const) for (const the
   await symbol.click();
   await expect(symbol).toHaveAttribute('aria-pressed', 'false');
   expect(await audio.evaluate((audio: HTMLAudioElement) => audio.paused)).toBe(true);
-  expect(await page.locator('.ipa-entry').count()).toBe(41);
+  expect(await page.locator('.ipa-entry').count()).toBe(43);
 });
 
 test('IPA opens simple on every screen without overriding a manual choice on resize', async ({ page }) => {
@@ -165,7 +210,7 @@ test('IPA opens simple on every screen without overriding a manual choice on res
     const automatic = '简易版';
     const manual = '详细版';
     await expect(page.getByRole('button', { name: automatic, exact: true })).toHaveAttribute('aria-pressed', 'true');
-    await expect(page.locator('.ipa-entry')).toHaveCount(41);
+    await expect(page.locator('.ipa-entry')).toHaveCount(43);
     await page.getByRole('button', { name: manual, exact: true }).click();
     await page.setViewportSize({ width: width <= 767 ? 1440 : 375, height: 900 });
     await expect(page.getByRole('button', { name: manual, exact: true })).toHaveAttribute('aria-pressed', 'true');
@@ -173,7 +218,7 @@ test('IPA opens simple on every screen without overriding a manual choice on res
     await expect(page.getByRole('button', { name: manual, exact: true })).toHaveAttribute('aria-pressed', 'true');
     await page.reload();
     await expect(page.getByRole('button', { name: automatic, exact: true })).toHaveAttribute('aria-pressed', 'true');
-    await expect(page.locator('.ipa-entry')).toHaveCount(41);
+    await expect(page.locator('.ipa-entry')).toHaveCount(43);
   }
 });
 
@@ -188,7 +233,7 @@ for (const theme of ['light', 'dark'] as const) test(`detailed IPA keeps complet
     for (const [width, height] of [[320, 480], [375, 812], [667, 375], [767, 1024], [768, 375], [1024, 600], [1440, 420], [1440, 900]]) {
       await page.setViewportSize({ width, height });
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-      for (const name of ['rhotic', 'diphthongs']) expect(await page.locator(`.ipa-table-${name}`).locator('..').evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+      expect(await page.locator('.ipa-classified').evaluateAll(rows => rows.length === 2 && rows.every(el => el.scrollWidth <= el.clientWidth + 1))).toBe(true);
       const scroll = page.locator('.ipa-table-consonants').locator('..');
       await scroll.scrollIntoViewIfNeeded();
       await scroll.evaluate(el => { el.scrollLeft = 0; el.scrollTop = 0; });

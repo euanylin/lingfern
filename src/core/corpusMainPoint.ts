@@ -7,7 +7,6 @@ const inspected = [...readingScopes.records,...listeningSources];
 /** Extract general claims and concrete support from inspected argument structures. */
 export function corpusMainPoint(text: string, seed: number) {
   if (!Number.isSafeInteger(seed) || seed < 0 || text.length > 12000) throw new Error('INVALID_MAIN_POINT');
-  // shortcut: four complete arguments; review new rhetorical structures before extending.
   if (!inspected.some(source=>source.text===text)) return;
   const goals = /The great thing about goals is that they (can include and influence a number of other things that all work toward a much bigger picture)\./.exec(text);
   const audiences = /The originator may have a real audience or an anticipated audience\./.exec(text);

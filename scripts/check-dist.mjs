@@ -1,0 +1,42 @@
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { buildManifest } from './deploy-verified.mjs';
+
+export async function checkDist(directory = 'dist', source = 'public') {
+  const files = await buildManifest(directory);
+  const scripts = files.filter(file => /^assets\/.*\.m?js$/.test(file.path));
+  for (const { path, bytes } of scripts) {
+    assert(bytes <= 500_000, 'Oversized JavaScript asset: ' + path + ' (' + bytes + ' bytes)');
+  }
+  const byPath = new Map(files.map(file => [file.path, file]));
+  for (const name of ['index.html', '404.html', 'sw.js', 'manifest.webmanifest', 'appearance.js']) {
+    assert(byPath.get(name)?.bytes > 0, 'Missing or empty build entry: ' + name);
+  }
+  // _headers is a control file and is intentionally outside the public manifest.
+  for (const name of ['_headers', 'appearance.js']) {
+    const bytes = await readFile(join(directory, name));
+    assert(bytes.length && bytes.length <= 20 * 1024 * 1024 && bytes.equals(await readFile(join(source, name))), 'Stale or invalid build copy: ' + name);
+  }
+  const entry = await readFile(join(directory, 'sw.js'), 'utf8');
+  const imports = entry.trim().match(/^importScripts\("(\/assets\/sw-precache-[a-f0-9]{64}\.js)","(\/assets\/sw-runtime-[a-f0-9]{64}\.js)"\);$/);
+  assert(imports, 'Missing versioned Service Worker imports');
+  for (const path of imports.slice(1)) {
+    const file = byPath.get(path.slice(1));
+    assert(file?.bytes && path.endsWith(file.sha256 + '.js'), 'Missing or mismatched Service Worker file: ' + path);
+  }
+  const manifest = await readFile(join(directory, imports[1].slice(1)), 'utf8');
+  const assignment = manifest.trim().match(/^self\.lingfernPrecache=(\[.*\]);$/s);
+  assert(assignment, 'Missing Service Worker precache manifest');
+  const cached = new Set(JSON.parse(assignment[1]).map(item => item.url));
+  // The two importScripts entries are installed with the worker itself.
+  for (const { path } of scripts) {
+    if (!imports.slice(1).includes('/' + path)) assert(cached.has(path), 'Uncached JavaScript asset: ' + path);
+  }
+  return { files: files.length, bytes: files.reduce((sum, file) => sum + file.bytes, 0) };
+}
+
+if (import.meta.main) {
+  const { files, bytes } = await checkDist();
+  console.log(`Verified ${files} public assets (${bytes} bytes), build entries and Service Worker imports.`);
+}

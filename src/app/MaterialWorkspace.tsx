@@ -23,7 +23,7 @@ import { installSourcePack, listeningSourcePack } from '../data/sourcePacks';
 import type { OnlineDictionaryId } from './onlineDictionaries';
 import { downloadTextFile } from './downloadTextFile';
 
-export default function MaterialWorkspace({ session, initialAttempts, owner, locale, profileId, online, onlineDictionary, onSession, combinedSessions, pending, audioCompletion, confirmLeave }: { session: Session; initialAttempts?: Attempt[]; owner: string; locale: Locale; profileId: string; online: boolean; onlineDictionary: OnlineDictionaryId; onSession: (session: Session) => void; combinedSessions: Session[]; pending: RefObject<Promise<void>>; audioCompletion: RefObject<Promise<void>>; confirmLeave: RefObject<() => boolean> }) {
+export default function MaterialWorkspace({ session, initialAttempts, owner, locale, profileId, online, onlineDictionary, onSession, combinedSessions, pending, audioCompletion, confirmLeave }: { session: Session; initialAttempts?: Attempt[]; owner: string; locale: Locale; profileId: string; online: boolean; onlineDictionary: OnlineDictionaryId; onSession: (session: Session) => void; combinedSessions: Session[]; pending: RefObject<Promise<void>>; audioCompletion: RefObject<Promise<void>>; confirmLeave: RefObject<(reason?: 'profile') => boolean> }) {
   const t = copy[locale], w = messages('workspace')[locale], lesson = session.lesson, all = questions(lesson), instructionLocale = practiceLocale(lesson, locale);
   const material = all[session.position].material, listening = lesson.skill === 'listening', finished = session.status !== 'active';
   const restoredResult = useRef(finished && !!initialAttempts).current;
@@ -132,7 +132,11 @@ export default function MaterialWorkspace({ session, initialAttempts, owner, loc
     }).catch(() => { if (current) setError(t.readError); });
     return () => { current = false; };
   }, [finished, initialAttempts, restoredResult, session.id, t.readError]);
-  confirmLeave.current = () => !(unsaved.current.size || annotationDirty.current) || confirm(unsaved.current.size ? saveErrorMessage : readingAnnotationCopy[locale].leave);
+  confirmLeave.current = reason => {
+    // Profile changes drain queued answers under their original lease.
+    const atRisk = unsaved.current.size > 0 && !(reason === 'profile' && saving && !error);
+    return !(atRisk || annotationDirty.current) || confirm(atRisk ? saveErrorMessage : readingAnnotationCopy[locale].leave);
+  };
   useEffect(() => {
     const warn = (event: BeforeUnloadEvent) => { if (unsaved.current.size || annotationDirty.current) { event.preventDefault(); event.returnValue = ''; } };
     addEventListener('beforeunload', warn);

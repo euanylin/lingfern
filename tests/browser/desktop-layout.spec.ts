@@ -220,7 +220,7 @@ test('desktop navigation and reference pages use the main content width without 
   await expect(page.locator('.ipa-entry').first()).toBeVisible();
   await expect(page.getByRole('button', { name: '简易版', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await page.getByRole('button', { name: '详细版', exact: true }).click();
-  await expect(page.locator('.ipa-table')).toHaveCount(3);
+  await expect(page.locator('.ipa-table-consonants')).toHaveCount(1);
   await page.getByRole('button', { name: '简易版', exact: true }).click();
   const ipa = await page.locator('.ipa-grid').first().locator('.ipa-entry').evaluateAll(rows => rows.slice(0, 4).map(row => row.getBoundingClientRect()));
   expect(ipa[0].top).toBeCloseTo(ipa[2].top, 0);
@@ -268,7 +268,7 @@ test('desktop settings and progress balance columns; narrow layouts stay stacked
     await data.markExposure(session); await data.submit(session.id, 'layout', 1); await data.releaseSession(session.id, 'layout');
   });
   await page.goto('/progress');
-  await expect(page.getByRole('heading', { name: '记录' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: '历史记录', exact: true })).toBeVisible();
   await expect(page.locator('.progress-fern')).toHaveCount(0);
   await expect(page.locator('.history-overview,.totals,.progress-skill-summary')).toHaveCount(0);
   const list = await page.locator('#today-records>.history-grid').boundingBox();

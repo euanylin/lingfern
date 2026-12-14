@@ -21,12 +21,12 @@ function acquireSessionLock(id: string): Promise<(() => void) | undefined> {
   });
 }
 
-export type LearningHandle = { release: () => Promise<void>; confirmLeave: () => boolean };
+export type LearningHandle = { release: () => Promise<void>; confirmLeave: (reason?: 'profile') => boolean };
 
 export default function Learning({ ref, onEntryRead, onArchive, owner, id, profileId, locale, online, onlineDictionary, combinedSessions }: { ref?: Ref<LearningHandle>; onEntryRead?: () => void; onArchive?: () => void; owner: string; id: string; profileId: string; locale: Locale; online: boolean; onlineDictionary: OnlineDictionaryId; combinedSessions: Session[] }) {
   const t = copy[locale], [session, storeSession] = useState<Session>(), [error, setError] = useState(''), [busy, setBusy] = useState(false);
   const mounted = useRef(true), loading = useRef(false), lockRelease = useRef<(() => void) | undefined>(undefined), claimPending = useRef<Promise<Session> | undefined>(undefined);
-  const pending = useRef(Promise.resolve()), audioCompletion = useRef(Promise.resolve()), confirmLeave = useRef(() => true);
+  const pending = useRef(Promise.resolve()), audioCompletion = useRef(Promise.resolve()), confirmLeave = useRef<LearningHandle['confirmLeave']>(() => true);
   const releasing = useRef<Promise<void> | undefined>(undefined);
   const initialAttempts = useRef<Attempt[] | undefined>(undefined);
   const archived = useRef(false);
@@ -59,7 +59,7 @@ export default function Learning({ ref, onEntryRead, onArchive, owner, id, profi
       finally { unlock(); }
     });
   }
-  useImperativeHandle(ref, () => ({ release, confirmLeave: () => confirmLeave.current() }));
+  useImperativeHandle(ref, () => ({ release, confirmLeave: reason => confirmLeave.current(reason) }));
   async function load() {
     if (loading.current || archived.current) return;
     loading.current = true;

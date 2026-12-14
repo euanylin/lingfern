@@ -1,6 +1,5 @@
 import { messages } from '../locales';
 import type { Locale } from '../shared/locale';
-import '../../public/404.css';
 
 export function NotFound({ locale }: { locale: Locale }) {
   const copy = messages('notFound')[locale];

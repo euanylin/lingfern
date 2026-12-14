@@ -2,8 +2,8 @@ import { catalogueCacheName, catalogueMaxBytes, cataloguePath, resourceCatalogue
 import { notifyResourceChange } from './resourceChanges';
 
 export const runtimeResources: ResourceCatalogue = { version: 1, offline: { version: '', groups: [] }, sources: { version: 1, packs: [] }, downloads: { version: 1, packs: [] } };
-let loaded = false;
-let inflight: Promise<ResourceCatalogue> | undefined;
+let loaded: 'cache' | 'current' | undefined;
+let inflight: { request: Promise<ResourceCatalogue>; forceWrite: boolean } | undefined;
 let cachedLoad: Promise<void> | undefined;
 async function readCatalogue(response: Response) {
   const length = response.headers.get('content-length');
@@ -21,12 +21,12 @@ async function readCatalogue(response: Response) {
   for (const chunk of chunks) { body.set(chunk, offset); offset += chunk.length; }
   return resourceCatalogueSchema.parse(JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(body)));
 }
-function applyCatalogue(value: ResourceCatalogue) {
+function applyCatalogue(value: ResourceCatalogue, source: 'cache' | 'current' = 'current') {
   runtimeResources.offline.version = value.offline.version;
   runtimeResources.offline.groups.splice(0, runtimeResources.offline.groups.length, ...value.offline.groups);
   runtimeResources.sources.packs.splice(0, runtimeResources.sources.packs.length, ...value.sources.packs);
   runtimeResources.downloads.packs.splice(0, runtimeResources.downloads.packs.length, ...value.downloads.packs);
-  loaded = true; return runtimeResources;
+  loaded = source; return runtimeResources;
 }
 export function applyRuntimeCatalogue(input: unknown) {
   return applyCatalogue(resourceCatalogueSchema.parse(input));
@@ -39,42 +39,49 @@ async function readCachedCatalogue() {
 export async function loadCachedRuntimeResources() {
   if (loaded) return;
   return cachedLoad ??= readCachedCatalogue().then(cached => {
-    if (cached && !loaded) applyCatalogue(cached);
+    if (cached && !loaded) applyCatalogue(cached, 'cache');
   }).finally(() => { cachedLoad = undefined; });
+}
+async function fetchCatalogue() {
+  const deadline = AbortSignal.timeout(10_000);
+  try {
+    const response = await fetch(cataloguePath, { cache: 'no-cache', credentials: 'omit', redirect: 'error', signal: deadline });
+    if (response.url && typeof location !== 'undefined' && new URL(response.url).origin !== location.origin) {
+      await response.body?.cancel().catch(() => {});
+      throw new Error('RESOURCE_CATALOGUE_ORIGIN');
+    }
+    const value = await readCatalogue(response);
+    const serialized = JSON.stringify(value);
+    // A matching startup read saves a write unless a refresh joins to repair storage.
+    const reuse = loaded === 'cache' && !inflight?.forceWrite && serialized === JSON.stringify(runtimeResources);
+    if (typeof caches !== 'undefined') {
+      try {
+        if (!reuse) {
+          const cache = await caches.open(catalogueCacheName);
+          await cache.put(cataloguePath, new Response(serialized, { headers: { 'Content-Type': 'application/json' } }));
+        }
+        if (typeof navigator !== 'undefined') navigator.serviceWorker?.controller?.postMessage({ type: 'RESOURCES_CATALOGUE_UPDATED' });
+      } catch { /* A cache failure must not discard the validated online catalogue. */ }
+    }
+    if (reuse) return runtimeResources;
+    const changed = loaded && serialized !== JSON.stringify(runtimeResources);
+    applyCatalogue(value);
+    if (changed) notifyResourceChange();
+    return runtimeResources;
+  } catch (error) {
+    // Installed-corpus readers treat fetch transport failures as recoverable.
+    if (deadline.aborted && error instanceof DOMException && (error.name === 'TimeoutError' || error.name === 'AbortError')) {
+      throw new TypeError('RESOURCE_CATALOGUE_TIMEOUT', { cause: error });
+    }
+    throw error;
+  }
 }
 export async function loadRuntimeResources(refresh: boolean | 'await-refresh' | 'verify' = false): Promise<ResourceCatalogue> {
   if (loaded && !refresh) return runtimeResources;
   if (refresh === 'await-refresh' && loaded && !inflight) return runtimeResources;
-  const network = inflight ??= (async () => {
-    const deadline = AbortSignal.timeout(10_000);
-    try {
-      const response = await fetch(cataloguePath, { cache: 'no-cache', credentials: 'omit', redirect: 'error', signal: deadline });
-      if (response.url && typeof location !== 'undefined' && new URL(response.url).origin !== location.origin) {
-        await response.body?.cancel().catch(() => {});
-        throw new Error('RESOURCE_CATALOGUE_ORIGIN');
-      }
-      const value = await readCatalogue(response);
-      const serialized = JSON.stringify(value);
-      if (typeof caches !== 'undefined') {
-        try {
-          const cache = await caches.open(catalogueCacheName);
-          await cache.put(cataloguePath, new Response(serialized, { headers: { 'Content-Type': 'application/json' } }));
-          if (typeof navigator !== 'undefined') navigator.serviceWorker?.controller?.postMessage({ type: 'RESOURCES_CATALOGUE_UPDATED' });
-        } catch { /* A cache failure must not discard the validated online catalogue. */ }
-      }
-      const changed = loaded && serialized !== JSON.stringify(runtimeResources);
-      applyCatalogue(value);
-      if (changed) notifyResourceChange();
-      return runtimeResources;
-    } catch (error) {
-      // Installed-corpus readers treat fetch transport failures as recoverable.
-      if (deadline.aborted && error instanceof DOMException && (error.name === 'TimeoutError' || error.name === 'AbortError')) {
-        throw new TypeError('RESOURCE_CATALOGUE_TIMEOUT', { cause: error });
-      }
-      throw error;
-    }
-  })().finally(() => { inflight = undefined; });
-  const request = network.catch(async error => {
+  const update = inflight ??= { request: fetchCatalogue().finally(() => { inflight = undefined; }), forceWrite: false };
+  if (refresh === true || refresh === 'verify') update.forceWrite = true;
+  const request = update.request.catch(async error => {
     // Resource actions need a validated catalogue on disk when online revalidation fails.
     if (refresh === 'verify' && loaded && (typeof navigator === 'undefined' || navigator.onLine)) {
       if (!await readCachedCatalogue().catch(() => undefined)) throw error;

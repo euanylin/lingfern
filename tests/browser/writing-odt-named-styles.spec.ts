@@ -46,15 +46,17 @@ async function openOdt(page: Page, name: string, buffer: Buffer) {
 }
 
 async function expectCharacterStyles(page: Page) {
-  const editor = page.getByRole('textbox', { name: '文档正文' });
-  await expect(editor.locator('strong').filter({ hasText: '有重点' })).toHaveCount(1);
-  await expect(editor.locator('em').filter({ hasText: '有重点' })).toHaveCount(1);
-  await expect(editor.locator('em').filter({ hasText: 'Résumé' })).toHaveCount(1);
-  await expect(editor.locator('strong').filter({ hasText: 'обычный текст' })).toHaveCount(0);
-  await expect(editor.locator('strong').filter({ hasText: 'inner reset' })).toHaveCount(0);
-  await expect(editor.locator('em').filter({ hasText: 'inner reset' })).toHaveCount(1);
-  for (const text of ['Bold edges', 'bold again']) {
-    await expect(editor.locator('strong').filter({ hasText: text })).toHaveCount(1);
+  const editor = page.locator('#root .docx-pages');
+  for (const [text, bold, italic] of [
+    ['有重点', true, true], ['Résumé', false, true], ['обычный текст', false, false],
+    ['inner reset', false, true], ['Bold edges', true, true], ['bold again', true, true],
+  ] as const) {
+    await expect(editor).toContainText(text);
+    for (const word of text.split(' ')) {
+      const run = editor.locator('.layout-run-text').filter({ hasText: new RegExp('^' + word) }).first();
+      await expect(run).toHaveCSS('font-weight', bold ? '700' : '400');
+      await expect(run).toHaveCSS('font-style', italic ? 'italic' : 'normal');
+    }
   }
 }
 
@@ -63,8 +65,8 @@ test('keeps named and inherited ODT character styles when editing and reopening'
   await openOdt(page, 'Named styles.odt', namedStyleFixture());
   await expectCharacterStyles(page);
 
-  const editor = page.getByRole('textbox', { name: '文档正文' });
-  await editor.locator('p').last().click();
+  const editor = page.locator('#root .docx-pages');
+  await editor.locator('.docx-paragraph-fragment').last().click();
   await editor.press('End');
   await page.keyboard.insertText(' 日本語と English');
   await editor.press('ControlOrMeta+s');
@@ -80,5 +82,5 @@ test('keeps named and inherited ODT character styles when editing and reopening'
   await (await download).saveAs(path);
   await openOdt(page, 'Reopened.odt', await readFile(path));
   await expectCharacterStyles(page);
-  await expect(editor.locator('p').last()).toHaveText('补充资料 日本語と English');
+  await expect(editor.locator('.docx-paragraph-fragment').last()).toHaveText('补充资料 日本語と English');
 });

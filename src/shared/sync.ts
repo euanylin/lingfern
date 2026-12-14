@@ -1,3 +1,5 @@
+import { appearanceSchema, identifier } from '../growth/appearance';
+import { isBuiltin, restoredId } from '../growth/catalogue';
 import { writingSyncVersion } from './writing';
 import { paletteIds } from './palettes';
 import { z } from 'zod';
@@ -30,7 +32,17 @@ const settingPayload = z.discriminatedUnion('key', [
 export { settingPayload as syncSettingSchema };
 const base = z.object({ id, deviceId: id, counter: syncEventCounterSchema, occurredAt: z.iso.datetime() });
 const lookupContext = z.record(id, syncEventCounterSchema).refine(value => Object.keys(value).length <= 256);
-// Sync summaries, preferences and lookups; exclude private answers, notes and materials.
+// Small immutable chunks can arrive before or after the manifest. Check the
+// digest and decode all referenced art before projecting any visible change.
+const chunks = z.array(hash).min(1).max(20);
+const artwork = z.strictObject({ revision:z.number().int().min(1).max(1_000_000).optional(), body: chunks, assets: z.record(identifier, chunks) })
+  .refine(v => Object.keys(v.assets).length<=12 && v.body.length+Object.values(v.assets).flat().length<=32);
+const growthChange = z.union([
+  z.strictObject({ id:identifier, remove:z.literal(true), fallback:z.literal(true).optional() }).refine(v => !isBuiltin(restoredId(v.id))),
+  z.strictObject({ id:identifier, look:appearanceSchema, apply:z.boolean(), art:artwork.optional() })
+    .refine(v => isBuiltin(restoredId(v.id))===!v.art),
+]);
+// Growth art is opt-in through a saved choice. Keep private answers, notes and lesson materials out of sync.
 export const syncEventSchema = z.discriminatedUnion('type', [
   base.extend({ type: z.literal('completion'), payload: z.object({ recordId: reference, sessionId: reference, questionId: reference, rootId: reference, goalId: reference, skill: z.enum(['reading', 'listening']), level: levelSchema, mode: z.enum(['practice', 'check']), contentHash: hash, scoringHash: hash.optional(), correct: z.boolean().nullable(), assistance }).strict() }).strict(),
   base.extend({ type: z.literal('exposure'), payload: z.object({ sessionId: reference, rootId: reference, materialId: reference, questionId: reference, variantGroup: reference }).strict() }).strict(),
@@ -46,6 +58,8 @@ export const syncEventSchema = z.discriminatedUnion('type', [
   base.extend({ type: z.literal('memory_review'), payload: z.object({ memoryId: reference, rating: z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4)]), configId: reference, assistance: z.object({ answerRevealed: z.boolean(), hintUsed: z.boolean() }).strict() }).strict() }).strict(),
   base.extend({ type: z.literal('lookup'), payload: lookupRecordSchema }).strict(),
   base.extend({ type: z.literal('lookup_remove'), payload: lookupBaseSchema.pick({ kind: true, term: true }).extend({ seen: lookupContext }).strict() }).strict(),
+  base.extend({ type: z.literal('growth_change'), payload: growthChange }).strict(),
+  base.extend({ type: z.literal('growth_piece'), payload: z.strictObject({ hash, data:z.string().min(4).max(168000).regex(/^[A-Za-z0-9+/]+={0,2}$/) }) }).strict(),
   base.extend({ type: z.literal('writing_version'), payload: writingSyncVersion }).strict(),
   base.extend({ type: z.literal('lookup_clear'), payload: z.object({ seen: lookupContext }).strict() }).strict(),
 ]);
@@ -62,7 +76,9 @@ export function hasTreeLookup(event: SyncEvent) {
 export function assertSyncObservation(event: SyncEvent) {
   if ((event.type === 'lookup_remove' || event.type === 'lookup_clear') && Object.values(event.payload.seen).some(counter => compareSyncCounters(counter, event.counter) >= 0)) throw new Error('SYNC_CLOCK_INVALID');
 }
-export const syncBatchSchema = z.object({ product: z.literal('Lingfern'), formatVersion: z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4)]), profileId: profileIdSchema, deviceId: id, batchId: id, events: z.array(syncEventSchema).min(1).max(500) }).strict().superRefine((batch, ctx) => {
+export const isGrowthEvent = (e: {type:string}) => e.type==='growth_change' || e.type==='growth_piece';
+export const syncBatchSchema = z.object({ product: z.literal('Lingfern'), formatVersion: z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4), z.literal(5)]), profileId: profileIdSchema, deviceId: id, batchId: id, events: z.array(syncEventSchema).min(1).max(500) }).strict().superRefine((batch, ctx) => {
+  if (batch.events.some(event => isGrowthEvent(event)!==(batch.formatVersion===5))) ctx.addIssue({ code:'custom',message:'Growth requires isolated format 5 batches' });
   if (batch.events.some(event => (event.type === 'writing_version') !== (batch.formatVersion === 4))) ctx.addIssue({ code: 'custom', message: 'Writing requires isolated format 4 batches' });
   if (batch.formatVersion < 3 && batch.events.some(hasTreeLookup)) ctx.addIssue({ code: 'custom', message: 'Tree lookups require batch format 3' });
   if (batch.formatVersion === 1 && batch.events.some(hasExtendedSyncCounter)) ctx.addIssue({ code: 'custom', message: 'Extended counters require batch format 2' });

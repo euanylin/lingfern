@@ -2,7 +2,9 @@ import { useState } from 'react';
 import { messages } from '../../locales';
 import type { Locale } from '../../shared/locale';
 import { apiFeatures, type ApiFeature } from '../../shared/apiSettings';
+import { writingModelIdentity } from '../../shared/writingAi';
 import { SettingsPicker } from '../SettingsPicker';
+import { SettingsHeading } from '../SettingsNavigation';
 import { copy } from '../i18n';
 import { ModelSettings } from './ModelSettings';
 import { chooseApiModel, credentialName, saveApiModels, useApiSettings } from './useApiSettings';
@@ -25,25 +27,29 @@ export function ApiSettings({ profileId, locale }: { profileId: string; locale: 
     void chooseApiModel(profileId, feature, value === useDefault ? undefined : value).catch(() => setError(true)).finally(() => setSaving(false));
   }
 
-  const assignments = <div className="api-defaults">
-    <div className="settings-group-list">
-      <SettingsPicker label={labels.defaultModel} value={api.modelId ?? useDefault}
-        disabled={saving || !options.length} options={[{ value: useDefault, label: t.chooseModel }, ...options]} onChange={value => choose(undefined, value)}/>
-      {apiFeatures.map(feature => <SettingsPicker key={feature} label={names[feature]}
-        value={api.value?.choices[feature] ?? useDefault} disabled={saving || !options.length}
-        options={[{ value: useDefault, label: labels.useDefault }, ...options]} onChange={value => choose(feature, value)}/>)}
-    </div>
+  function assignment(feature?: ApiFeature) {
+    const id = feature ? api.value?.choices[feature] : api.modelId;
+    const selected = api.available.find(model => model.id === id);
+    const missing = id && !selected ? api.models.find(model => writingModelIdentity(model) === id) : undefined;
+    return <SettingsPicker menuTitle={t.chooseModel} key={feature ?? useDefault} label={feature ? names[feature] : labels.defaultModel}
+      value={id ?? useDefault} disabled={saving || (!options.length && !missing)}
+      display={selected?.item.model ?? missing?.model} displayDetail={selected ? credentialName(selected.credential) : missing && t.missingKey}
+      options={[{ value: useDefault, label: feature ? labels.useDefault : t.chooseModel }, ...options]}
+      onChange={value => choose(feature, value)}/>;
+  }
+
+  const assignments = <div className="api-defaults settings-group-list">
+    {assignment()}
+    {apiFeatures.map(assignment)}
   </div>;
 
   return <section className="settings-page api-settings">
-    <div className="api-heading">
-      <a className="about-back back-button" href="/settings" aria-label={app.settings}><span dir="ltr" aria-hidden="true">←</span></a>
-      <h1 dir="ltr">API</h1>
-    </div>
-    {(error || api.error) && <p role="alert" className="error">{app.saveError}</p>}
-    <ModelSettings visible profileId={profileId} t={t} api={labels} credentials={api.credentials} models={api.models} activeModel={api.modelId}
+    <SettingsHeading locale={locale} title="API" api/>
+    {(error || api.error) && <p role="alert" className="error">{t.error}</p>}
+    {api.unavailable && <p role="alert" className="error">{labels.unavailableKeys}</p>}
+    {!api.ready ? <p role="status">{app.loading}</p> : !api.error && <ModelSettings visible profileId={profileId} t={t} api={labels} credentials={api.credentials} models={api.models} activeModel={api.modelId}
       assignments={assignments}
       onSave={async (next, id) => { await saveApiModels(profileId, api.models, next, id); setError(false); }}
-      onError={() => setError(true)}/>
+      onError={() => setError(true)}/>}
   </section>;
 }

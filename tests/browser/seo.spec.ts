@@ -6,6 +6,66 @@ import { selectPicker } from './picker';
 
 const origin = 'http://127.0.0.1:8787';
 
+test('the root has a readable overview and direct public links without JavaScript', async ({ browser }) => {
+  const context = await browser.newContext({ javaScriptEnabled: false, locale: 'ar', viewport: { width: 360, height: 800 } });
+  const page = await context.newPage();
+  try {
+    await page.goto(origin + '/?utm_source=synthetic');
+    await expect(page.locator('main h1')).toHaveText('Lingfern');
+    await expect(page.locator('main p')).toHaveText(pageSeo('/', '', 'ar').description);
+    for (const path of Object.keys(publicPages)) await expect(page.locator(`main a[href="${path}"]`)).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    await page.locator('a[href="/library/ipa"]').click();
+    await expect(page.locator('.ipa-page h1')).toBeVisible();
+  } finally { await context.close(); }
+});
+
+test('the root never adopts private metadata while choosing the first visit destination', async ({ page }) => {
+  await page.addInitScript(() => {
+    const directives: string[] = [];
+    Reflect.set(window, 'rootDirectives', directives);
+    new MutationObserver(records => {
+      for (const record of records) for (const node of record.addedNodes) {
+        if (node instanceof HTMLMetaElement && node.name === 'robots') directives.push(node.content);
+      }
+    }).observe(document, { childList: true, subtree: true });
+  });
+  await page.goto(origin + '/');
+  await expect(page).toHaveURL(origin + '/introduction');
+  await expect(page.locator('.welcome-start')).toBeVisible();
+  expect(await page.evaluate(() => [...new Set(Reflect.get(window, 'rootDirectives'))])).toEqual(['index, follow']);
+  await page.locator('.welcome-start').click();
+  await expect(page.locator('head meta[name=robots]')).toHaveAttribute('content', 'noindex, follow');
+  await expect(page.locator('head link[rel=canonical]')).toHaveCount(0);
+  for (let step = 0; step < 4; step++) await page.locator('.first-run > .primary').click();
+  await expect(page).toHaveURL(origin + '/today');
+  await page.goto(origin + '/');
+  await expect(page).toHaveURL(origin + '/today');
+  await expect(page.locator('head meta[name=robots]')).toHaveAttribute('content', 'noindex, follow');
+  await expect(page.locator('head link[rel=canonical], main[data-site-entry]')).toHaveCount(0);
+});
+
+test('tracking parameters keep the public body and hydrate in place', async ({ browser }) => {
+  const context = await browser.newContext({ locale: 'fr', serviceWorkers: 'block' });
+  const page = await context.newPage();
+  const url = origin + '/library/dictionary?utm_source=synthetic#preserved';
+  let release!: () => void;
+  const pending = new Promise<void>(resolve => { release = resolve; });
+  try {
+    await page.route('**/assets/*.js', async route => { await pending; await route.continue(); });
+    await page.goto(url, { waitUntil: 'commit' });
+    const heading = page.locator('.dictionary h1');
+    await expect(heading).toHaveText(languagePacks.fr.dictionary.title);
+    const original = await heading.elementHandle();
+    release();
+    await expect(page.locator('#root')).not.toHaveAttribute('data-public-page');
+    expect(await original!.evaluate(node => node === document.querySelector('.dictionary h1'))).toBe(true);
+    await expect(page).toHaveURL(url);
+    await expect(page.locator('link[rel=canonical]')).toHaveAttribute('href', siteOrigin + '/library/dictionary');
+    expect(await page.pageErrors()).toEqual([]);
+  } finally { release(); await page.unrouteAll({ behavior: 'wait' }); await context.close(); }
+});
+
 test('one public URL serves all fourteen descriptions with correctly varied HTML', async ({ page, context }) => {
   for (const locale of localeSchema.options) for (const path of ['/', ...Object.keys(publicPages)]) {
     const response = await context.request.get(origin + path, { headers: { Accept: 'text/html', 'Accept-Language': locale } });
@@ -16,10 +76,11 @@ test('one public URL serves all fourteen descriptions with correctly varied HTML
     const document = await page.evaluate(source => {
       const doc = new DOMParser().parseFromString(source, 'text/html');
       const state = doc.querySelector('#root')?.getAttribute('data-public-page');
-      return { lang: doc.documentElement.lang, dir: doc.documentElement.dir, description: doc.querySelector('meta[name=description]')?.getAttribute('content'), canonical: doc.querySelector('link[rel=canonical]')?.getAttribute('href'), alternate: doc.querySelectorAll('link[hreflang]').length, locale: state ? JSON.parse(state).locale : undefined, dictionary: doc.querySelector('.dictionary h1')?.textContent, about: doc.querySelector('.about-page')?.getAttribute('lang') };
+      const descriptions = [...doc.querySelectorAll('meta[name=description],meta[property="og:description"],meta[name="twitter:description"]')].map(meta => meta.getAttribute('content'));
+      return { lang: doc.documentElement.lang, dir: doc.documentElement.dir, descriptions, canonical: doc.querySelector('link[rel=canonical]')?.getAttribute('href'), alternate: doc.querySelectorAll('link[hreflang]').length, locale: state ? JSON.parse(state).locale : undefined, dictionary: doc.querySelector('.dictionary h1')?.textContent, about: doc.querySelector('.about-page')?.getAttribute('lang') };
     }, source);
     const seo = pageSeo(path, '', locale);
-    expect(document).toMatchObject({ lang: locale, dir: localeDirection(locale), description: seo.description, canonical: seo.canonical, alternate: 0 });
+    expect(document).toMatchObject({ lang: locale, dir: localeDirection(locale), descriptions: Array(3).fill(seo.description), canonical: seo.canonical, alternate: 0 });
     if (path !== '/') expect(document.locale).toBe(locale);
     if (path === '/library/dictionary') expect(document.dictionary).toBe(languagePacks[locale].dictionary.title);
     if (path === '/settings/about') expect(document.about).toBe('en');
@@ -45,7 +106,7 @@ test('metadata follows saved language changes without changing page addresses', 
 });
 
 test('raw HTML exposes accurate public metadata and keeps personal routes unindexed', async ({ page, context }) => {
-  const paths = ['/', ...Object.keys(publicPages), '/today', '/settings', '/progress', '/start', '/library', '/library/saved', '/library/history', '/learn/synthetic-private-id', '/library/dictionary?q=synthetic-secret-query', '/writing?document=synthetic-private-id'];
+  const paths = ['/', ...Object.keys(publicPages), '/today', '/settings', '/progress', '/start', '/library?q=synthetic-secret-query', '/library/saved', '/library/history', '/learn/synthetic-private-id', '/library/dictionary?q=synthetic-secret-query', '/writing?document=synthetic-private-id'];
   for (const path of paths) {
     const response = await context.request.get(origin + path, { headers: { Accept: 'text/html', ...(path === '/' ? {} : { 'If-None-Match': '*', Range: 'bytes=0-4' }) } });
     expect(response.status()).toBe(200);
@@ -55,9 +116,13 @@ test('raw HTML exposes accurate public metadata and keeps personal routes uninde
       return { title: document.title, description: document.querySelector('meta[name=description]')?.getAttribute('content'), robots: document.querySelector('meta[name=robots]')?.getAttribute('content'), canonical: document.querySelector('link[rel=canonical]')?.getAttribute('href') ?? null, image: document.querySelector('meta[property="og:image"]')?.getAttribute('content'), url: document.querySelector('meta[property="og:url"]')?.getAttribute('content') ?? null };
     }, html);
     expect(metadata).toEqual({ title: seo.title, description: seo.description, robots: seo.robots, canonical: seo.canonical ?? null, image: `${siteOrigin}/icon-512.png`, url: seo.canonical ?? null });
+    const masks = html.match(/<link rel="preload" href="\/icon\.svg" as="image"[^>]*crossorigin="anonymous"/g) ?? [];
+    expect(masks, path).toHaveLength(['/', '/introduction', '/writing'].includes(url.pathname) ? 0 : 1);
+    expect(html).toContain('<link rel="icon" href="/icon.svg"');
     expect(html).not.toMatch(/synthetic-private-id|synthetic-secret-query/);
     if (seo.robots.startsWith('noindex')) expect(html).not.toContain('data-public-page=');
-    if (path !== '/') expect(response.headers()['x-robots-tag']).toBe(seo.robots);
+    expect(response.headers()['x-robots-tag']).toBe(seo.robots);
+    if (path === '/introduction') expect(html).toContain('class="welcome-stage" data-nosnippet=');
     if (seo.robots.startsWith('noindex')) expect(response.headers()['cache-control']).toContain('no-store');
   }
   const head = await context.request.head(origin + '/library/ipa', { headers: { Accept: 'text/html' } });
@@ -100,9 +165,9 @@ test('metadata route loops keep head text bounded while preserving public and pr
   await expect(page.locator('.library-page-heading')).toBeVisible();
   const textNodes = () => page.evaluate(() => [...document.head.childNodes].filter(node => node.nodeType === Node.TEXT_NODE).length);
   const before = await textNodes();
-  for (let round = 0; round < 6; round++) for (const path of ['/library/dictionary', '/library']) {
+  for (let round = 0; round < 6; round++) for (const path of ['/library/dictionary', '/library/history', '/library']) {
     await page.evaluate(path => { history.pushState(null, '', path); dispatchEvent(new PopStateEvent('popstate')); }, path);
-    await expect(page.locator(path === '/library' ? '.library-page-heading' : '.dictionary-heading')).toBeVisible();
+    await expect(page.locator(path === '/library' ? '.library-page-heading' : path === '/library/history' ? '.lookup-history' : '.dictionary-heading')).toBeVisible();
     const seo = pageSeo(path);
     await expect(page).toHaveTitle(seo.title);
     await expect(page.locator('head title')).toHaveCount(1);
@@ -124,6 +189,7 @@ test('cached shell restores correct public and private metadata while offline', 
   await expect(page.locator('head meta[name=robots]')).toHaveAttribute('content', 'index, follow');
   await page.goto(origin + '/progress');
   await expect(page.locator('head meta[name=robots]')).toHaveAttribute('content', 'noindex, follow');
+  await expect(page.locator('head meta[name=description]')).toHaveAttribute('content', pageSeo('/progress', '', 'zh-Hans').description);
   await expect(page.locator('head link[rel=canonical]')).toHaveCount(0);
 });
 
@@ -133,7 +199,7 @@ test('cached navigation has destination metadata before client scripts can chang
   await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true);
   for (const offline of [false, true]) {
     await context.setOffline(offline);
-    for (const path of ['/today', '/settings', '/progress', '/settings/about', '/library/dictionary?q=synthetic-secret-query', '/writing', '/writing?document=synthetic-private-id', '/introduction']) {
+    for (const path of ['/today', '/settings', '/progress', '/settings/about', '/library', '/library/history', '/library/dictionary?q=synthetic-secret-query', '/writing', '/writing?document=synthetic-private-id', '/introduction']) {
       const response = (await page.goto(origin + path))!;
       expect(response.fromServiceWorker()).toBe(true);
       const source = await response.text(), url = new URL(path, origin), seo = pageSeo(url.pathname, url.search);
@@ -145,6 +211,7 @@ test('cached navigation has destination metadata before client scripts can chang
       expect(response.headers()['x-robots-tag']).toBe(seo.robots);
       expect(response.headers()['cache-control']).toBe(seo.robots.startsWith('noindex') ? 'private, no-store' : 'no-cache');
       expect(source).not.toContain('synthetic-secret-query');
+      expect(source).not.toContain('data-site-entry');
       await expect(page).toHaveTitle(seo.title);
     }
   }

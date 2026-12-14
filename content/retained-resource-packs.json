@@ -103,6 +103,21 @@
       "bytes": 1274006,
       "sha256": "fd29bbcfe8fbb4670b9605b44fd4202bc08d896c687ad67d4c7051e296c4840a",
       "sourceCommit": "fe85e5eaba7e1c1d92265e0d78f612f938085d88"
+    },
+    {
+      "id": "ipa",
+      "version": "9dcee44f0e5aeb60",
+      "path": "/packs/ipa-9dcee44f0e5aeb60.zip",
+      "bytes": 3596664,
+      "sha256": "bef2586350e6689d2c06e3b3539a77c2a56f7b3eb534eb0e900f31df4b987838",
+      "sourceCommit": "fe85e5eaba7e1c1d92265e0d78f612f938085d88"
+    },
+    {
+      "id": "ipa",
+      "version": "6c90165a5020841a",
+      "path": "/packs/ipa-6c90165a5020841a.zip",
+      "bytes": 9693452,
+      "sha256": "d2839468d8bd2a448ebe0877f2bf084fada44b3951afe406a52ea7c80381d524"
     }
   ]
 }

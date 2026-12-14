@@ -48,8 +48,8 @@
 // Leave an inert copy of the Writing controls in place until the editor restores them.
 (() => {
   if (typeof location === 'undefined') return;
-  const key = 'lingfern-writing-refresh-v1';
-  const bars = '.writing-editor-toolbar,.writing-word-menu,.writing-word-tools,.writing-word-command-row,.writing-format-bar,.docx-ruler-frame,.writing-footer';
+  const key = 'lingfern-writing-refresh-v2';
+  const bars = '.writing-editor-toolbar,.writing-word-menu,.writing-word-tools,.writing-word-command-row,.docx-ruler-frame,.writing-footer';
   const panels = '.writing-documents-header,.writing-documents-tools,.writing-documents-scroll,.writing-documents-footer,.writing-chat-header,.writing-chat-empty,.writing-compose-options,.writing-compose-actions > button';
   const tags = new Set('section div ul li h2 p br details summary form span a button label input select option fieldset bdi strong small b i u s svg g path rect circle line polygon polyline ellipse text'.split(' '));
   const attributes = /^(?:class|dir|lang|role|type|value|disabled|selected|checked|hidden|placeholder|aria-(?:hidden|pressed|expanded|selected)|data-[\w-]+|viewBox|width|height|x|y|x[12]|y[12]|cx|cy|r|rx|ry|d|points|transform|fill|fill-rule|stroke|stroke-width|stroke-linecap|stroke-linejoin|stroke-dasharray)$/;
@@ -71,6 +71,25 @@
       return ['span', { class: 'writing-compose-hint' }, [node.placeholder], 0, {}];
     }
     if (node.nodeType !== 1 || !tags.has(node.localName) || node.matches('.setting-menu,.writing-dropdown,[popover],input[type=file],[role=menu]')) return null;
+    // Preserve the visible paper at its current zoom without copying any document content.
+    if (node.matches('.writing-word-pages')) {
+      const area = node.getBoundingClientRect();
+      const sheets = [];
+      for (const page of node.querySelectorAll('.writing-word-surface .docx-page')) {
+        const box = page.getBoundingClientRect();
+        if (box.top >= area.bottom) break;
+        if (box.bottom <= area.top || !box.width || !box.height) continue;
+        sheets.push(['div', { class: 'writing-refresh-sheet' }, [], 0, {
+          '--sheet-x': (box.left - area.left) + 'px', '--sheet-y': (box.top - area.top) + 'px',
+          '--sheet-width': box.width + 'px', '--sheet-height': box.height + 'px',
+        }]);
+      }
+      return ['div', { class: 'writing-refresh-pages' }, sheets, 0, {
+        '--pages-x': area.x + 'px', '--pages-y': area.y + 'px',
+        '--pages-width': area.width + 'px', '--pages-height': area.height + 'px',
+        '--doc-page-bg-rendered': getComputedStyle(node).getPropertyValue('--doc-page-bg-rendered'),
+      }];
+    }
     const controls = rail ? panels : bars;
     const copy = included || node.matches(controls);
     if (!copy && !node.querySelector(controls)) return null;
@@ -108,11 +127,14 @@
   window.addEventListener('pagehide', () => {
     if (location.pathname !== '/writing' || document.getElementById('writing-refresh-chrome')) return;
     const main = document.querySelector('#root .writing-main');
-    if (!main || !main.querySelector('.writing-zoom, .writing-empty-create')) return;
     try {
+      if (!main || !main.querySelector('.writing-zoom, .writing-empty-create')) {
+        sessionStorage.removeItem(key);
+        return;
+      }
       const { x, y, width, height } = main.getBoundingClientRect();
       const rails = [];
-      for (const panel of main.parentElement.querySelectorAll('dialog.writing-panel[open]')) {
+      for (const panel of main.parentElement.querySelectorAll('dialog.writing-panel[open]:not([hidden])')) {
         const { x, y, width } = panel.getBoundingClientRect();
         if (!width || width > innerWidth) continue;
         const children = [...panel.children].map(node => capture(node, false, true)).filter(Boolean);
@@ -139,8 +161,7 @@
       sessionStorage.removeItem(key);
       return;
     }
-    if (saved.viewport?.[0] !== innerWidth || saved.viewport?.[1] !== innerHeight ||
-      saved.box?.length !== 4 || !saved.box.every(Number.isFinite) || !Array.isArray(saved.css)) return;
+    if (saved.box?.length !== 4 || !saved.box.every(Number.isFinite) || !Array.isArray(saved.css)) return;
   } catch { return; }
 
   function render(tree, svg = false) {
@@ -192,6 +213,8 @@
     if (!document.body || !document.getElementById('root')) return;
     observer.disconnect();
     try {
+      // The mobile viewport meta tag follows this script.
+      if (saved.viewport?.[0] !== innerWidth || saved.viewport?.[1] !== innerHeight) return;
       const css = styleSheets();
       if (!css.length || !css.every(asset => saved.css.includes(asset))) return;
       const chrome = document.createElement('div');
@@ -216,9 +239,15 @@
       for (const asset of new Set(saved.css)) {
         if (!cssAsset.test(asset) || css.includes(asset)) continue;
         const link = document.createElement('link');
-        link.rel = 'stylesheet';
+        // A pending stylesheet would make the module loader skip its own CSS readiness check.
+        link.rel = 'preload';
+        link.as = 'style';
+        link.crossOrigin = '';
         link.href = asset;
-        link.setAttribute('blocking', 'render');
+        link.addEventListener('load', () => {
+          if (styleSheets().includes(asset)) link.remove();
+          else link.rel = 'stylesheet';
+        }, { once: true });
         document.head.append(link);
       }
       document.body.append(chrome);

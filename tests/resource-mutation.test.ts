@@ -33,12 +33,17 @@ it('removes reusable older versions before the current one and preserves another
   const removed: string[] = [];
   const cache = {
     keys: async () => [...names],
+    open: async (name: string) => {
+      expect(name).toBe(current);
+      return { keys: async () => [new Request('https://lingfern.test/unrelated.txt')] };
+    },
     match: async (path: string, { cacheName }: MultiCacheQueryOptions) =>
       (cacheName === older && path === '/offline-complete-corpus-v1' || cacheName === other && path === '/offline-complete-corpus-open-reading-v1')
         ? new Response('v1') : undefined,
     delete: async (name: string) => { removed.push(name); return names.delete(name); },
     has: async (name: string) => names.has(name),
   };
+  vi.stubGlobal('location', { origin: 'https://lingfern.test' });
   vi.stubGlobal('caches', cache);
   vi.stubGlobal('window', { caches: cache, dispatchEvent: vi.fn() });
   vi.stubGlobal('navigator', { locks: { request: (_name: string, _options: LockOptions, work: () => Promise<void>) => work() } });
@@ -135,14 +140,14 @@ it('keeps dictionary output while excluding empty, staged and other-profile pack
 });
 
 
-it('allows freeing a current package with a damaged marker without marking it ready', async () => {
+it.each(['damaged', 'missing'])('allows freeing a current package with a %s marker without marking it ready', async state => {
   const item = offlineGroups.find(group => group.id === 'corpus')!;
   const name = offlineCacheName(item), marker = offlineMarker(item), origin = 'https://lingfern.test';
   const names = new Set([name, name + '-staged-123']);
   const cache = {
     keys: async () => [...names],
     match: async (path: string, options?: MultiCacheQueryOptions) =>
-      path === marker && options?.cacheName === name && names.has(name) ? new Response('damaged') : undefined,
+      state === 'damaged' && path === marker && options?.cacheName === name && names.has(name) ? new Response('damaged') : undefined,
     open: async () => ({
       match: (path: string) => cache.match(path, { cacheName: name }),
       keys: async () => [new Request(new URL(item.files[0].path, origin))],

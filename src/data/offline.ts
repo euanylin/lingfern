@@ -66,9 +66,9 @@ export async function storedOfflineGroups() {
   const names = await caches.keys(), existing = new Set(names);
   await Promise.all(offlineGroups.map(async item => {
     const cacheName = offlineCacheName(item);
-    // A corrupt marker is not proof of readiness, but the exact key plus a
-    // manifest-owned file identify a current package that can still be freed.
-    if (existing.has(cacheName) && await caches.match(offlineMarker(item), { cacheName })) {
+    // Interrupted installs can leave files before the final marker. Only count
+    // manifest paths in this exact cache. Readiness still requires the marker.
+    if (existing.has(cacheName)) {
       const cache = await caches.open(cacheName);
       const urls = new Set((await cache.keys()).map(request => request.url));
       if (item.files.some(file => urls.has(new URL(file.path, location.origin).href))) stored.add(item.id);
@@ -114,7 +114,7 @@ export async function installOfflineResources(id: string, onProgress: (bytes: nu
   let completed = 0;
   try {
     for (const file of item.files) {
-      if (signal.aborted) throw new DOMException('Cancelled', 'AbortError');
+      signal.throwIfAborted();
       const response = await fetch(`${file.path}?offline-install=${item.version}`, { cache: 'no-store', credentials: 'omit', redirect: 'error', signal });
       const type = response.headers.get('content-type') ?? '';
       if (response.status !== 200 || response.type !== 'basic' || response.url && new URL(response.url).origin !== location.origin || /text\/html/i.test(type) || (file.path.endsWith('.json') && !/json/i.test(type)) || (file.path.endsWith('.mp3') && !/audio\//i.test(type))) {
@@ -128,7 +128,7 @@ export async function installOfflineResources(id: string, onProgress: (bytes: nu
       await cache.put(file.path, new Response(body.buffer, { headers: { 'Content-Type': type, 'Content-Length': String(body.byteLength) } }));
       completed += body.byteLength; onProgress(completed);
     }
-    if (signal.aborted) throw new DOMException('Cancelled', 'AbortError');
+    signal.throwIfAborted();
     const complete = await mutateResourceCache(name, async assertActive => {
       const ready = await offlineGroupReady(item);
       signal.throwIfAborted(); assertActive();
@@ -147,10 +147,9 @@ export async function installOfflineResources(id: string, onProgress: (bytes: nu
       signal.throwIfAborted(); assertActive();
       return complete;
     }, signal);
-    notifyResourceChange();
     return complete;
-  } catch (error) {
-    notifyResourceChange();
-    throw error;
-  } finally { await caches.delete(stagedName); }
+  } finally {
+    try { await caches.delete(stagedName); }
+    finally { notifyResourceChange(); }
+  }
 }

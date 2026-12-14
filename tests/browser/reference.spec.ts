@@ -8,10 +8,10 @@ test('IPA tables keep their axes while narrow screens scroll inside the table', 
   await page.goto('/library/ipa');
   await expect(page.getByRole('button', { name: '简易版', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await page.getByRole('button', { name: '详细版', exact: true }).click();
-  await expect(page.locator('.ipa-table')).toHaveCount(3);
+  await expect(page.locator('.ipa-table')).toHaveCount(1);
   await expect(page.locator('.ipa-entry')).toHaveCount(126);
-  await expect(page.locator('.ipa-reference-entry')).toHaveCount(85);
-  await expect(page.locator('.ipa-entry:not(.ipa-reference-entry)')).toHaveCount(41);
+  await expect(page.locator('.ipa-reference-entry')).toHaveCount(83);
+  await expect(page.locator('.ipa-entry:not(.ipa-reference-entry)')).toHaveCount(43);
   for (const width of [320, 375, 640, 700, 1440]) {
     await page.setViewportSize({ width, height: 900 });
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
@@ -34,18 +34,18 @@ test('Library exposes classified IPA with sound/word controls and a searchable u
   await expect(page.getByRole('button', { name: '简易版', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await page.getByRole('button', { name: '详细版', exact: true }).click();
   await expect(page.locator('.ipa-group > h2')).toHaveText(['Vowels', 'Consonants (pulmonic)', 'Consonants (non-pulmonic)', 'Other symbols', 'Affricates (examples)', 'Diacritics', 'Suprasegmentals', 'Tones and word accents']);
-  await expect(page.locator('.ipa-group').first().locator(':scope > .ipa-category > h3')).toHaveText(['English rhotic vowels', 'English diphthongs']);
+  await expect(page.locator('.ipa-vowel-extras > .ipa-category > h3')).toHaveText(['R-colored vowels', 'Diphthongs']);
   await expect(page.locator('.ipa-table-consonants tbody th')).toHaveText(['Plosive', 'Nasal', 'Trill', 'Tap or Flap', 'Fricative', 'Lateral fricative', 'Approximant', 'Lateral approximant']);
   await expect(page.locator('.ipa-entry')).toHaveCount(126);
-  await expect(page.locator('.ipa-reference-entry')).toHaveCount(85);
-  await expect(page.locator('.ipa-entry:not(.ipa-reference-entry)')).toHaveCount(41);
+  await expect(page.locator('.ipa-reference-entry')).toHaveCount(83);
+  await expect(page.locator('.ipa-entry:not(.ipa-reference-entry)')).toHaveCount(43);
   expect(await page.locator('.ipa-entry:not(.ipa-reference-entry)').first().evaluate(row => [...row.children].map(child => child.tagName))).toEqual(['BUTTON']);
   await expect(page.locator('.ipa-entry .playback-icon')).toHaveCount(0);
   await expect(page.locator('.ipa-entry:not(.ipa-reference-entry)').first().locator('button')).toHaveText('i');
-  await expect(page.getByRole('heading', { name: 'English diphthongs' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Diphthongs' })).toBeVisible();
   expect(await page.locator('.ipa-table-consonants .ipa-cell-pair').evaluateAll(cells => cells.filter(cell => cell.querySelectorAll('.ipa-entry:not(.ipa-reference-entry)').length === 2).length)).toBe(7);
-  await expect(page.getByRole('button', { name: 'Play sound /i/' })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Play word see' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: '听音标 [i]' })).toBeVisible();
+  await expect(page.getByRole('button', { name: '听示例 see' })).toHaveCount(0);
   await page.getByRole('link', { name: '资料库', exact: true }).click();
   await page.getByRole('link', { name: '英语用法词典' }).click();
   await page.getByRole('textbox', { name: '搜索单词、搭配或用法疑问' }).fill('被动');

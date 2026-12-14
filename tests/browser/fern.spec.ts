@@ -2,6 +2,7 @@ import { seedLegacyAnswers } from './workspace';
 import { expect, test, type Page } from '@playwright/test';
 import { selectPicker } from './picker';
 import { fernGrowth } from '../../src/core/fern';
+import { localeSchema } from '../../src/shared/locale';
 import { paletteIds } from '../../src/shared/palettes';
 
 async function seedLookups(page: Page, count: number) {
@@ -98,25 +99,29 @@ test('saved practice and unique lookups grow the same SVG through intermediate s
   await other.close();
 });
 
-test('grown foliage fits the existing Today layout in all locales, themes and screen sizes', async ({ page }) => {
+for (const locale of localeSchema.options) test(`grown foliage fits Today across themes and screen sizes: ${locale}`, async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' }); await page.goto('/today');
   await page.evaluate(async () => {
-    const { sessions, attempts, settings } = await import('/src/data/db.ts' as string);
+    const { db, sessions, attempts, settings } = await import('/src/data/db.ts' as string);
     const { catalogue } = await import('/tests/fixtures/catalogue.ts' as string);
     const { questions } = await import('/src/shared/content.ts' as string);
-    for (let index = 0; index < 160; index++) {
-      const lesson = catalogue.find((item: { skill: string; targetLevel: string }) => item.skill === (index % 2 ? 'listening' : 'reading') && item.targetLevel === 'A1');
-      const id = `synthetic-${index}`;
-      await sessions.put({ id, profileId: 'local-guest', lesson, contentHash: 'synthetic', position: 1, status: 'completed', startedAt: new Date().toISOString(), assistance: { hintLevel: 0 }, leaseUntil: 0 });
-      for (const [questionIndex, item] of questions(lesson).entries()) await attempts.put({ id: `${id}-${questionIndex}`, sessionId: id, profileId: 'local-guest', questionId: item.question.id, rootId: item.material.rootId, answer: 0, correct: false, rule: 'synthetic', assistance: { hintLevel: 0 }, submittedAt: new Date().toISOString() });
-    }
-    await settings.put({ key: 'profile:local-guest:lookupHistory', value: JSON.stringify(Array.from({ length: 100 }, (_, index) => ({ kind: 'dictionary', term: `synthetic ${index}`, lookedUpAt: new Date().toISOString() }))) });
+    await db.transaction('rw', sessions, attempts, settings, async () => {
+      for (let index = 0; index < 160; index++) {
+        const lesson = catalogue.find((item: { skill: string; targetLevel: string }) => item.skill === (index % 2 ? 'listening' : 'reading') && item.targetLevel === 'A1');
+        const id = `synthetic-${index}`;
+        await sessions.put({ id, profileId: 'local-guest', lesson, contentHash: 'synthetic', position: 1, status: 'completed', startedAt: new Date().toISOString(), assistance: { hintLevel: 0 }, leaseUntil: 0 });
+        for (const [questionIndex, item] of questions(lesson).entries()) await attempts.put({ id: `${id}-${questionIndex}`, sessionId: id, profileId: 'local-guest', questionId: item.question.id, rootId: item.material.rootId, answer: 0, correct: false, rule: 'synthetic', assistance: { hintLevel: 0 }, submittedAt: new Date().toISOString() });
+      }
+      await settings.put({ key: 'profile:local-guest:lookupHistory', value: JSON.stringify(Array.from({ length: 100 }, (_, index) => ({ kind: 'dictionary', term: `synthetic ${index}`, lookedUpAt: new Date().toISOString() }))) });
+    });
   });
-  for (const locale of ['zh-Hans', 'zh-Hant', 'en']) for (const theme of ['light', 'dark']) {
+  for (const theme of ['light', 'dark']) {
     await page.goto('/settings'); await selectPicker(page, (await page.locator('.setting-trigger').first().getAttribute('aria-label'))!, locale);
     await selectPicker(page, (await page.locator('.setting-trigger').nth(1).getAttribute('aria-label'))!, theme);
     for (const width of [1440, 375, 320]) {
       await page.setViewportSize({ width, height: 812 }); await page.goto('/today');
+      await expect(page.locator('html')).toHaveAttribute('lang', locale);
+      await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
       const fern = page.locator('.fern'); await expect(fern).toHaveAttribute('aria-label', /80/);
       await expect(fern).toHaveAttribute('data-growth', String(fernGrowth(80, 80, 100).stem));
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
@@ -166,7 +171,11 @@ test('idle foliage moves gently around a fixed root and pauses on visibility eve
   expect(samples.leaves).toBeGreaterThan(80);
   expect(await fern.boundingBox()).toEqual(geometry);
   await expect(fern).toHaveAttribute('data-growth', String(fernGrowth(0, 0, 100).stem));
+  // On a short quotation the desktop page fits without scrolling. Exercise
+  // the off-screen condition in a narrow practice layout with real overflow.
+  await page.setViewportSize({width:390,height:520});
   await page.evaluate(() => scrollTo(0,document.body.scrollHeight));
+  await expect(fern).not.toBeInViewport();
   await expect(fern).toHaveAttribute('data-motion', 'paused');
   const paused = await stem.getAttribute('d'); await page.waitForTimeout(150);
   expect(await stem.getAttribute('d')).toBe(paused);

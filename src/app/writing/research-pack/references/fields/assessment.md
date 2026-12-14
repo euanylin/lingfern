@@ -12,3 +12,7 @@ For computer-assisted assessment, also read [CALL](call.md). Separate evidence a
 An immediate score increase can support a change in immediate test performance. Check inferences about lasting ability, causal attribution, and actual uses separately.
 
 For replacement or placement decisions, distinguish ordering learners, agreeing on scale categories, and assigning the same learners across a decision threshold. Check which outcome the reported statistic measures. A pooled weighted kappa can describe category agreement for the tested sample; an interchangeability or subgroup claim needs evidence about the decisions or groups named in that claim.
+
+## Evidence to compare
+
+- assessment — construct, score, cut decision, consequences

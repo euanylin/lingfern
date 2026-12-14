@@ -17,6 +17,13 @@ it('keeps recent unique lookups per profile and preserves concurrent additions',
   expect(await readLookupHistory('empty')).toEqual([]);
 });
 
+it('preserves IPA modifiers and whole sequences in history and deep links', async () => {
+  for (const term of ['ph', 'pʰ', 'tʲ', 'ʈ͡ʂʰ', 'ẽ']) await recordLookup('p', 'ipa', term);
+  const rows = await readLookupHistory('p');
+  expect(new Set(rows.map(row => row.term))).toEqual(new Set(['ph', 'pʰ', 'tʲ', 'ʈ͡ʂʰ', 'ẽ']));
+  for (const row of rows) expect(decodeURIComponent(lookupHistoryUrl(row))).toBe('/library/ipa?q=' + row.term);
+});
+
 it('bounds history, validates terms and encodes internal destinations', async () => {
   for (let i = 0; i < 105; i++) await recordLookup('p', 'dictionary', `word ${i}`);
   const rows = await readLookupHistory('p');

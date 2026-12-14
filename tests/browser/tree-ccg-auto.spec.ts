@@ -28,7 +28,8 @@ test('copies and redraws a single lexical CCG node containing an email address',
   const word = page.getByRole('treeitem', { name: 'alice@example.org NP', exact: true });
   await expect(word).toBeVisible();
   await page.getByRole('button', { name: '复制文本' }).click();
-  await expect(page.getByText('已复制。')).toBeVisible();
+  await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toContain('alice@example.org');
+  await expect(page.getByText('已复制。')).toHaveCount(0);
   await source.fill(await page.evaluate(() => navigator.clipboard.readText()));
   await source.press('Enter');
   await expect(word).toBeVisible();

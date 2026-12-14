@@ -39,7 +39,10 @@ type Marks = { bold?: boolean; italics?: boolean; strike?: boolean; underline?: 
 function wordContent(root: HTMLElement, images: Map<Element, Raster>) {
   const numbering: INumberingOptions['config'][number][] = [];
   function inline(node: Node, marks: Marks = {}): ParagraphChild[] {
-    if (node.nodeType === Node.TEXT_NODE) return node.textContent ? [new TextRun({ ...marks, text: node.textContent })] : [];
+    if (node.nodeType === Node.TEXT_NODE) {
+      // A literal LF inside w:t is not an editable Word line break.
+      return (node.textContent ?? '').split('\n').map((text, i) => new TextRun({ ...marks, text, break: i ? 1 : undefined }));
+    }
     if (!(node instanceof HTMLElement)) return [];
     const image = images.get(node);
     if (image) return [new ImageRun({

@@ -2,9 +2,31 @@ import { createHash } from 'node:crypto';
 import { mkdir, readFile, readdir, stat, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { unzipSync } from 'fflate';
 import { resourceCatalogueSchema, catalogueMaxBytes, cataloguePath, resourceMaxBytes } from '../src/shared/resourceCatalogue.ts';
 
 const sha = bytes => createHash('sha256').update(bytes).digest('hex');
+
+// Topic batches are prepared independently. Their labels can be identical or
+// end mid-word. Derive the public preview from the verified ZIP, never its ID.
+function labelSourcePack(pack, bytes) {
+ const name = pack.skill === 'reading' ? 'corpus.json' : 'spoken.json';
+ const files = unzipSync(bytes, { filter: file => file.name === name && file.originalSize <= pack.metadataBytes });
+ if (!files[name]) throw Error('SOURCE_METADATA: ' + pack.id);
+ const { records } = JSON.parse(new TextDecoder().decode(files[name]));
+ const count = records.reduce((sum, record) => sum + (pack.skill === 'reading' ? record.passages : record.clips).length, 0);
+ if (records.length !== pack.roots || count !== (pack.passages ?? pack.clips)) throw Error('SOURCE_COUNTS: ' + pack.id);
+ const titles = [...new Set(records.map(record => record.title.trim()
+  .replace(/(?: - Wikibooks, open books for an open world| - Wikinews, the free news source| – Travel guide at Wikivoyage)$/u, '')))];
+ const preview = titles.slice(0, 2).join(' / ') + (titles.length > 2 ? ' / …' : '');
+ for (const [locale, label] of Object.entries(pack.title)) {
+  const prefix = label.split(' · ', 2).join(' · ') + ' · ';
+  const limit = 200 - prefix.length;
+  pack.title[locale] = prefix + (preview.length > limit
+   ? preview.slice(0, limit - 1).replace(/\s+\S*$/u, '') + '…'
+   : preview);
+ }
+}
 export async function runtimeResources({ publicRoot = 'public', catalogueRoot = 'content', check = false } = {}) {
  const load = async name => JSON.parse(await readFile(join(catalogueRoot, name), 'utf8'));
  const catalogue = { version: 1, offline: await load('offline-resources.json'), sources: await load('source-packs.json'), downloads: await load('resource-packs.json') };
@@ -13,7 +35,9 @@ export async function runtimeResources({ publicRoot = 'public', catalogueRoot = 
  for (const file of files) {
   const bytes = await readFile(join(publicRoot, file.path.slice(1)));
   if (bytes.length !== file.bytes || sha(bytes) !== file.sha256) throw Error('RESOURCE_ASSET_CHANGED: ' + file.path);
+  if ('skill' in file) labelSourcePack(file, bytes);
  }
+ resourceCatalogueSchema.parse(catalogue);
  const text = JSON.stringify(catalogue, null, 2) + '\n';
  if (Buffer.byteLength(text) > catalogueMaxBytes) throw Error('RESOURCE_CATALOGUE_LIMIT');
  let count = 0;

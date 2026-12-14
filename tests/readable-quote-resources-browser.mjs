@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import {readFile,readdir} from 'node:fs/promises';
 import {chromium,expect} from '@playwright/test';
 const admitted=JSON.parse(await readFile('private/wikiquote/modern-20261012/admission/prepared-quotes.json','utf8')).quotes;
+assert(admitted.length>0);
+assert.equal(new Set(admitted.map(row=>row.text)).size,admitted.length);
 const exclusions=JSON.parse(await readFile('content/daily-quote-exclusions.json','utf8'));
 const expected=(await Promise.all((await readdir('public/corpus')).filter(name=>/^wikiquote(?:-\d+)?\.json$/.test(name)).map(async name=>JSON.parse(await readFile('public/corpus/'+name,'utf8')).records))).flat().flatMap(record=>record.passages);
 assert(expected.length>=3000);
@@ -30,5 +32,5 @@ try{
  assert(!installed.some(row=>/\b(?:thou|thee|thy|thine|hath|doth|dost|shalt|whilom|yclept)\b/i.test(row.text)));
  await context.setOffline(true);await page.reload();await page.locator('.offline-search textarea').fill('阅读语料');await expect(pack).toContainText('已安装');
  assert.equal((await page.request.get(origin+'/sw.js')).status(),200);assert.deepEqual(errors,[]);
- console.log(`PASS: real reading resource download/install, ${installed.length} exact source excerpts including the retained 19 modern quotes, language/religion holds, installed offline reload; isolated profile only.`);
+ console.log(`PASS: real reading resource download/install, ${installed.length} exact source excerpts including ${admitted.length} retained modern quotes, language/religion holds, installed offline reload; isolated profile only.`);
 }finally{await context.close();await browser.close();}

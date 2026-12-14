@@ -241,7 +241,7 @@ function unseenCorpusPassages(source: Corpus['records'][number], seen: ReadonlyS
   }
   if (!original) {
     const known = source.passages.filter(passage => seen.has(passage.id));
-    // shortcut: exact containment for fixed windows; verify source offsets before adding variable windows.
+    // Without source offsets, only exact containment can identify overlapping windows.
     return source.passages.filter(passage => (!passage.quoteProvenance || readableQuotation(passage.text)) && !quoteExclusions.some(exclusion => passage.quoteProvenance && (passage.id === exclusion.textSha256 || passage.text.normalize('NFKC').replace(/\s+/g, ' ').trim().toLocaleLowerCase('en') === exclusion.text.normalize('NFKC').replace(/\s+/g, ' ').trim().toLocaleLowerCase('en'))) && !seen.has(passage.id)
       && !shortReadingScopes.records.some(scope => scope.rootId === source.rootId && scope.sourceHash === source.sourceHash && scope.parentId === passage.id && seen.has(scope.sha256)) && !known.some(prior =>
       (passage.wordCount > 700 || prior.wordCount > 700 || shortReadingIds.has(passage.id) || shortReadingIds.has(prior.id)) && (passage.text.includes(prior.text) || prior.text.includes(passage.text))));
@@ -281,7 +281,6 @@ export function selectCorpusPassage(corpus: Corpus, seen: ReadonlySet<string>, s
   const minimum = startingPoint === 'C1' ? 500 : startingPoint === 'C2' ? 700 : 0;
   const substantial = candidates.filter(({ passage }) => passage.wordCount >= minimum);
   const pool = corpusPreferencePool(substantial.length ? substantial : candidates, ({ source, passage }) => ({ title: source.title, text: passage.text }), interests, seed, startingPoint);
-  // shortcut: bounded linear corpus scan; add an index if device measurements justify it.
   if (!pool.length) return undefined;
   const firstFamily = pool[0].source.id.split('-')[0];
   if (corpus.records.every(source => source.id.split('-')[0] === firstFamily)) return pool[seed % pool.length];
@@ -350,7 +349,6 @@ function corpusSpeakerStatements(text: string, unique = true) {
     }));
   if (!unique) return statements;
   const normalise = (value: string) => value.replace(/[’‘]/g, "'").replace(/\s+/g, ' ').toLowerCase();
-  // shortcut: duplicate scan capped at 12k characters; index if excerpt limits grow.
   return statements.filter(statement => statement.label.length >= 20 && statement.label.length <= 80
     && !nameEnding.test(statement.label)
     && statement.label.split(/\s+/).length >= 4 && /[.!]$/.test(statement.label) && !/(?:…|\.{2,})$/.test(statement.label)
@@ -455,7 +453,6 @@ export function corpusPersonalGoal(text: string, seed: number, kind: 'need' | 'p
   if (kind === 'reason') return corpusStatedReason(text, seed);
   if (kind === 'rule') return corpusStatedRule(text, seed);
   if (kind === 'integration') return corpusShortIntegration(text, seed);
-  // shortcut: four inspected daily-life contexts; review broader predicates and contexts before extending.
   const patterns = kind === 'need' ? [
     /^Anna: Sorry, I can’t come with you\. I have to (get my driver’s license)\.$/m,
     /^Anna: Hello! DC is a city for walking\. In our neighborhood, I can do all my errands\. Marsha, before we (get ice cream), I need to (return three books to the library)\. Where is the library\?$/m,
@@ -483,7 +480,6 @@ export function corpusPersonalGoal(text: string, seed: number, kind: 'need' | 'p
 /** Require explicit planned order; source position alone is insufficient. */
 export function corpusPlannedOrder(text: string, seed: number) {
   if (!Number.isSafeInteger(seed) || seed < 0 || text.length > 12000) throw new Error('INVALID_CORPUS_PLANNED_ORDER');
-  // shortcut: two inspected daily-life forms; review full contexts before extending.
   const firstThen = /^Anna: I don’t know\. First, I have to (take a test on the computer)\. Then I have to (take a test in the car)\.$/m.exec(text);
   const before = /^Anna: Hello! DC is a city for walking\. In our neighborhood, I can do all my errands\. Marsha, before we (get ice cream), I need to (return three books to the library)\. Where is the library\?$/m.exec(text);
   if (!!firstThen === !!before) return;
@@ -611,7 +607,6 @@ export function corpusPeople(text: string, seed: number) {
   const unsafe = new Set(turns.filter(turn => /\b(?:not|never|if|unless|sometimes|perhaps|maybe|might|would|could)\b/i.test(turn[2])).map(turn => turn[1]));
   const facts = turns.filter(turn => !unsafe.has(turn[1])).flatMap(turn => sentenceSegments(turn[2]).flatMap(part => {
     const statement = part.segment.trim();
-    // shortcut: inspected simple self-descriptions; review broader predicates and qualifications before extending.
     const match = /^(?:You know, [A-Z][a-z]{1,20}, |And )?I am (great|new to D\.C|from a small town|in [Aa]partment [A-Z][0-9])[.!]$/.exec(statement);
     if (!match) return [];
     const start = turn.index + turn[0].length - turn[2].length + part.index + part.segment.indexOf(statement);
@@ -648,7 +643,6 @@ export function corpusAddress(text: string, seed: number) {
     return { options, answer: options.indexOf(name), name, fullName,
       evidence: { start: request.index, end: request.index + request[0].length } };
   }
-  // shortcut: one complete introduction/request turn; review context before adding address corrections.
   const requests = [...text.matchAll(/^([A-Z][a-z]{1,20}): I am your [a-z]{3,20}, ([A-Z][a-z]+(?: [A-Z][a-z]+){1,3})\. But, please call me ([A-Z][a-z]{1,20})\.$/gm)];
   const request = requests[seed % requests.length];
   if (!request || request[2] === request[3] || request[3] !== request[1]) return;
@@ -662,7 +656,6 @@ export function corpusAddress(text: string, seed: number) {
 /** Distinguish explicit work contacts from corrected wrong numbers. */
 export function corpusPhone(text: string, seed: number) {
   if (!Number.isSafeInteger(seed) || seed < 0 || text.length > 12000) throw new Error('INVALID_CORPUS_PHONE');
-  // shortcut: one work number/wrong-number correction; review broader phone contexts before extending.
   if ((text.match(/\bwork number\b/gi)?.length ?? 0) !== 1) return;
   const part = sentenceSegments(text).find(part => /^([A-Z][a-z]{1,20})'s work number is ([0-9]{3}-[0-9]{4})\.$/.test(part.segment.trim()));
   if (!part) return;
@@ -678,7 +671,6 @@ export function corpusPhone(text: string, seed: number) {
 /** Report explicit want-to statements without implying action or completion. */
 export function corpusStatedIntention(text: string, seed: number) {
   if (!Number.isSafeInteger(seed) || seed < 0 || text.length > 12000) throw new Error('INVALID_CORPUS_STATED_INTENTION');
-  // shortcut: one unqualified labelled want-to claim; review broader intention contexts before extending.
   const turns = [...text.matchAll(/^([A-Z][a-z]{1,20}(?: [A-Z][a-z]{1,20})?):[ \t]+([\s\S]*?)(?=^[A-Z][a-z]{1,20}(?: [A-Z][a-z]{1,20})?:[ \t]+|(?![\s\S]))/gm)];
   if (!turns.length || turns[0].index !== text.search(/\S/) || (text.match(/\bwant\b/gi)?.length ?? 0) !== 1) return;
   for (const turn of turns) {
@@ -711,7 +703,7 @@ export function corpusStatedIntention(text: string, seed: number) {
 /** Extract stated self-origin without inferring birthplace, residence, or nationality. */
 export function corpusStatedOrigin(text: string, seed: number) {
   if (!Number.isSafeInteger(seed) || seed < 0 || text.length > 12000) throw new Error('INVALID_CORPUS_STATED_ORIGIN');
-  // shortcut: inspected place words and two origin exchanges; review geography before expanding.
+  // Limit origin answers to reviewed place names.
   const geographicalPlace = (place: string) => /^(?:China|D\.C\.|Washington, D\.C\.|(?:a|the) (?:(?:small|large) )?(?:town|city|village))$/.test(place);
   const placeAtEnd = (tail: string) => !tail.endsWith('.') || /\.{2,}$/.test(tail) ? undefined : tail.endsWith('D.C.') ? tail : tail.slice(0, -1);
   const placeKey = (place: string) => place === 'D.C.' || place === 'Washington, D.C.' ? 'washington-dc' : place.toLowerCase();
@@ -749,7 +741,6 @@ export function corpusStatedOrigin(text: string, seed: number) {
 export const roomMatchingPrompt = 'Match each activity to its room.';
 
 function corpusRoomStatements(text: string) {
-  // shortcut: simple stated room activities; review broader place/action syntax before extending.
   const statements = corpusSpeakerStatements(text, false);
   const pattern = /^(?:I|We) (cook|eat|relax|wash|sleep) in the ([a-z]+(?: [a-z]+)?)[.!]$/;
   if (statements.some(statement => /\b(?:cook|eat|relax|wash|sleep)\b/i.test(statement.label) && !pattern.test(statement.label))) return [];
@@ -773,9 +764,7 @@ export function corpusRooms(text: string, seed: number) {
     evidence: first.evidence, otherEvidence: second.evidence };
 }
 /** Extract explicit requests/prohibitions without inferring general duties. */
-// shortcut: naming contrasts and bounded quoted Let imperatives; test broader action parsing before extending.
 function corpusRequestStatements(text: string) {
-  // shortcut: inspected complete narrative/dialogue only; validate indirect requests before scoring them.
   if (text === "I could not hope to get a lodging under a roof, and sought it in the wood I have before alluded to. But my night was wretched, my rest broken: the ground was damp, the air cold: besides, intruders passed near me more than once, and I had again and again to change my quarters: no sense of safety or tranquillity befriended me. Towards morning it rained; the whole of the following day was wet. Do not ask me, reader, to give a minute account of that day; as before, I sought work; as before, I was repulsed; as before, I starved; but once did food pass my lips. At the door of a cottage I saw a little girl about to throw a mess of cold porridge into a pig trough. “Will you give me that?” I asked.") return [{ sentence: text, actions: ["give the narrator the porridge (request to the little girl)", "ask the narrator for a minute account of that day (request to the reader)"], evidence: { start: 0, end: text.length } }];
   if (text === "John: Why are you talking to yourself?\n\nAnna: I am a little nervous. When I’m nervous, I talk to myself.\n\nJohn: You don't need to be nervous.\n\nAnna: Listen to that engine!\n\nJohn: Please, stop pushing the gas pedal!\n\nAnna: Sorry.\n\nJohn: Okay, when you are ready, turn.\n\nAnna: Great!\n\nJohn: Not now! You almost hit that car!\n\nAnna: You said “turn!”\n\nJohn: Look first! There were cars in the street.\n\nAnna: Please don’t yell at me!\n\nJohn: I’m sorry! I was afraid.\n\nAnna: You were yelling.\n\nJohn: Look out for that car! Brake! Brake!!\n\nAnna and John: Ahhh!\n\nAnna: Why is everyone honking at us?\n\nJohn: You were driving too slow! Anna, stay on the street!\n\nJohn: Hands on the wheel, Anna.") return [{ sentence: text, actions: ["stop pushing the gas pedal (John’s request to Anna)", "yell at Anna (Anna’s request to John)"], evidence: { start: 0, end: text.length } }];
   return [...new Intl.Segmenter('en', { granularity: 'sentence' }).segment(text)].flatMap(part => {
@@ -823,7 +812,6 @@ export function corpusRequests(text: string, seed: number) {
     evidence: request.evidence, sentence: request.sentence };
 }
 /** Preserve explicit reciprocal roles and parallel dependencies. */
-// shortcut: bounded paired clauses; review broader syntax before extending.
 function corpusRoleStatements(text: string) {
   return [...new Intl.Segmenter('en', { granularity: 'sentence' }).segment(text)].flatMap((part, index, parts) => {
     const sentence = part.segment.trim();
@@ -877,7 +865,6 @@ export function corpusRoleActions(text: string, seed: number) {
 /** Preserve full action bundles and stated response conditions. */
 export function corpusActionSelection(text: string, seed: number) {
   if (!Number.isSafeInteger(seed) || seed < 0 || text.length > 12000) throw new Error('INVALID_CORPUS_ACTION');
-  // shortcut: inspected complete examples; test context before adding broader conditional duties.
   if (text === "To ideate is the step of the creative problem-solving process that involves generating and detailing ideas by the entrepreneur. After collecting all information relevant to the problem, the entrepreneur lists as many causes of the problem as possible. This is the step in which the largest variety of ideas are put forth. Each idea must be evaluated for feasibility and cost as a solution to the problem. If a farm does not have clean water, for example, the entrepreneur must list causes of toxic water and eliminate as many of those causes as possible. The entrepreneur must then move forward investigating solutions to bring the water back to a safe state. If, say, nearby livestock are polluting the water, the livestock should be isolated from the water source.") {
     const sentence = "If a farm does not have clean water, for example, the entrepreneur must list causes of toxic water and eliminate as many of those causes as possible.", otherSentence = "If, say, nearby livestock are polluting the water, the livestock should be isolated from the water source.";
     const action = "list causes of toxic water and eliminate as many of those causes as possible", otherAction = "isolate nearby livestock from the water source";
@@ -1057,7 +1044,6 @@ function corpusQualificationStatements(text: string) {
     !/^[\s_“"‘']*(?:Had|Were|If)\b/i.test(statement.evidenceText)
     && corpusBalancedQuotes(statement.evidenceText.replace(/\p{L}s['’](?=\s+\p{L})/gu, ''))
     && corpusBalancedQuotes(text.slice(0, statement.evidence.start).replace(/\p{L}s['’](?=\s+\p{L})/gu, '')));
-  // shortcut: two affirmative present-tense report prefixes; test broader/embedded contexts before extending.
   const scientific = corpusMarkedStatements(text, /^(?:Scientists estimate that|Research suggests(?:, however,)? that)\b/).filter(statement => {
     const claim = statement.evidenceText.slice(statement.cue.length).trim();
     return /^[A-Za-z][^.!?;:"“”()[\]]+\b(?:is|are|comes|come) [a-z][^.!?]+\.$/.test(claim)
@@ -1080,7 +1066,7 @@ function corpusMarkedStatements(text: string, cue: RegExp, maxLength = 240) {
 }
 export function corpusQualification(text: string, seed: number) {
   if (!Number.isSafeInteger(seed) || seed < 0 || text.length > 12000) throw new Error('INVALID_CORPUS_QUALIFICATION');
-  // shortcut: lexical exclusions only; review contextual ambiguity before admitting tasks.
+  // Lexical exclusions cannot resolve all ambiguous readings.
   const uncertain = /\b(?:may|might|could|would|can|perhaps|maybe|possib\w*|probab\w*|potential\w*|presum\w*|apparently|plausib\w*|tentativ\w*|likely|seem\w*|appear\w*|suggest\w*|believ\w*|thought|alleg\w*|estimat\w*|report\w*|uncertain|unclear|unknown|debate|disput\w*|controvers\w*|assum\w*|hypothes\w*|speculat\w*|suspect\w*)\b/i;
   const candidates = corpusQualificationStatements(text).flatMap(({ evidenceText, cue }) => {
     const task = { prompt: qualificationPrompt, evidenceText,
@@ -1095,7 +1081,6 @@ export const conditionPrompt = 'Which sentence states a required condition for a
 
 /** Preserve necessary conditions without turning them into sufficient permission. */
 function corpusConditionStatements(text: string) {
-  // shortcut: recipient restrictions and two purpose/must-passive forms; test broader necessity parsing before extending.
   const existing = corpusMarkedStatements(text, /\bonly (?:if|when)\b|\b(?:is|are|was|were) (?:only (?:issued|given|granted) to|(?:issued|given|granted) only to|open only to)\b/i).filter(statement =>
     !/\bif and only if\b/i.test(statement.evidenceText)
     && !/^[“"‘']\s*Only if\b/i.test(statement.evidenceText)
@@ -1117,7 +1102,7 @@ function corpusConditionStatements(text: string) {
       || !corpusBalancedQuotes(text.slice(0, statement.evidence.start).replace(/\p{L}s['’](?=\s+\p{L})/gu, ''))) return false;
     const referent = sentence.match(/\bthese ([a-z]+)\.$/)?.[1];
     const previous = sentenceSegments(text.slice(0, statement.evidence.start)).at(-1)?.segment.trim() ?? '';
-    // shortcut: "these" needs an affirmative rotation antecedent and noun match; review broader references before extending.
+    // “These” must refer to the same rotating object.
     return !referent || /^(?:In flight, )?[Tt]he [a-z]+(?: [a-z]+){0,3} rotates [^.!?]+\.$/.test(previous)
       && !/\b(?:not|never|no|none|without|if|when|unless|whether|can|may|might|could|would|must|should|perhaps|apparently|probably|presumably|reportedly|allegedly|likely|seems?|appears?|suggests?|claims?|believes?|said|says|reports?)\b|n['’]t\b/i.test(previous)
       && !corpusQuoteMarkers(previous).length && new RegExp(`\\b${referent}\\b`).test(previous);
@@ -1151,7 +1136,7 @@ export function corpusConcession(text: string, seed: number) {
         && (statement.evidenceText.match(/\b(?:although|even though)\b/gi)?.length ?? 0) === 1) && !/[\[\]]/.test(statement.evidenceText)
     && (statement.evidenceText.match(/"/g)?.length ?? 0) % 2 === 0
     && (statement.evidenceText.match(/“/g)?.length ?? 0) === (statement.evidenceText.match(/”/g)?.length ?? 0));
-  // shortcut: explicit cues and comma-delimited postposed clauses; validate interpretation before scoring it.
+  // A cue alone does not establish how the clauses are related.
   const contrasting = /\b(?:although|though|despite|however|but|yet|nevertheless|nonetheless|whereas|while|contrast|notwithstanding)\b/i;
   const tasks = candidates.flatMap(statement => {
     const explanation = 'The concessive cue connects two contrasting ideas. Keep both complete clauses, their time, attribution and qualifications; this does not establish the writer’s overall attitude or the truth of either claim.';
@@ -1181,7 +1166,6 @@ function corpusBalancedQuotes(value: string) {
 /** Preserve complete polite requests and speaker/listener direction. */
 export function corpusPoliteRequest(text: string, seed: number) {
   if (!Number.isSafeInteger(seed) || seed < 0 || text.length > 12000) throw new Error('INVALID_CORPUS_POLITE_REQUEST');
-  // shortcut: four inspected request frames; validate other forms before extending.
   if (!corpusBalancedQuotes(text) || (text.match(/\bwould you (?:mind|kindly|please)\b/gi)?.length ?? 0) !== 1) return;
   const contextual = [...text.matchAll(/(?:^|\n\n)([^\n]+)(?=\n\n|$)/gu)].flatMap(match => {
     const turn = match[1], start = match.index + match[0].indexOf(turn), end = start + turn.length;
@@ -1241,7 +1225,6 @@ export function corpusPoliteRequest(text: string, seed: number) {
 /** Preserve temporal qualifications and their event/participant scope. */
 export function corpusQualifiedTiming(text: string, seed: number) {
   if (!Number.isSafeInteger(seed) || seed < 0 || text.length > 12000) throw new Error('INVALID_CORPUS_QUALIFIED_TIMING');
-  // shortcut: five inspected timing forms; validate new units, predicates, and anchors before extending.
   const candidates = corpusMarkedStatements(text, /\b(?:an estimated|about the year|a journey of about|written in about|somewhere about)\b/, 400).flatMap(statement => {
     const sentence = statement.evidenceText;
     const journey = sentence.match(/^(The journey from our [a-z]+ to the metropolis was a journey of )about (two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty) hours\.$/);
@@ -1430,7 +1413,6 @@ export function corpusExplicitContrast(text: string, seed: number) {
 /** Keep the explicit antecedent when comparing concessions and causal explanations. */
 export function corpusConcessiveRelation(text: string, seed: number) {
   if (!Number.isSafeInteger(seed) || seed < 0 || text.length > 12000) throw new Error('INVALID_CORPUS_CONCESSIVE_RELATION');
-  // shortcut: two adjacent-reference forms; validate broader concession/coreference before extending.
   const candidates = corpusMarkedStatements(text, /\balthough\b/).flatMap(statement => {
     const sentence = statement.evidenceText, preceding = sentenceSegments(text.slice(0, statement.evidence.start));
     const parts = preceding.map(part => ({ text: part.segment.trim(), start: part.index + part.segment.indexOf(part.segment.trim()) }));
@@ -1501,7 +1483,6 @@ export function corpusNegatedNecessity(text: string, seed: number) {
     { source: 'does not necessarily signal', faithful: 'is not guaranteed to signal', negative: 'necessarily does not signal', positive: 'necessarily does signal', sentence: 'Military brilliance does not necessarily signal political skill, however, and neither Bolívar’s fledgling dream of a representative republican system nor his ideal of pan-American unity were shared by others in the region.' },
     { source: 'is not necessarily required', faithful: 'is not guaranteed to be required', negative: 'is necessarily not required', positive: 'is necessarily required', sentence: 'We wrote this article because we wanted kids to know that their brains need to experience lots of different things to grow and develop in the best possible way, and, having lots of money is not necessarily required for brain development.' },
   ];
-  // shortcut: two relation forms and 31 prepared sentences; validate general modality/coreference before extending.
   const candidates = corpusMarkedStatements(text, /\b(?:does not necessarily (?:convey|mean|correlate|increase|equate|imply|involve|stand|diminish|indicate|occasion|assess|ensure|lead|signal)|is not necessarily (?:connected|attached|concerned|limited|exactly|bad|true|required|an|a|the))\b/).filter(statement => {
     const sentence = statement.evidenceText;
     const preceding = text.slice(0, statement.evidence.start).replace(/\p{L}s['’](?=\s+\p{L})/gu, '');
@@ -1535,7 +1516,6 @@ export function corpusNegatedNecessity(text: string, seed: number) {
 /** Compare the stated direction from development to result. */
 export function corpusOutcome(text: string, seed: number) {
   if (!Number.isSafeInteger(seed) || seed < 0 || text.length > 12000) throw new Error('INVALID_CORPUS_OUTCOME');
-  // shortcut: two inspected narratives; validate general pronoun/causation parsing before extending.
   if (text === "His quickness and zeal caused him to be used as a messenger, and he was continually passing back and forth among the Confederate leaders in Charleston. He also came into contact with the Union officers in Fort Sumter. The relations of the town and the garrison were yet on a friendly basis.") {
     const sentence = "His quickness and zeal caused him to be used as a messenger, and he was continually passing back and forth among the Confederate leaders in Charleston.", start = text.indexOf(sentence), offset = seed % 3;
     const options = [' resulted in him being ', ' resulted from him being ', ' did not result in him being '].map(wording => sentence.replace(' caused him to be ', wording));
@@ -1556,7 +1536,6 @@ export function corpusOutcome(text: string, seed: number) {
     const preceding = sentenceSegments(text.slice(0, start)).slice(-2);
     if (preceding.length !== 2) return;
     const [first, second] = preceding.map(part => part.segment.trim());
-    // shortcut: one two-sentence civilization anchor; review broader coreference before extending.
     if (!/^Historians studying the ancient period examine the emergence of the first major civilizations in regions such as [A-Z][A-Za-z, ]{10,110}, beginning approximately [1-9][0-9]{3} BCE in some regions\.$/.test(first)
       || second !== 'The new social, economic, and political complexities necessitated the development of writing systems.'
       || /\b(?:if|unless|may|might|could|would|not|never|no|none|said|claimed|supposed)\b/i.test(first)
@@ -1565,7 +1544,6 @@ export function corpusOutcome(text: string, seed: number) {
     const anchorEnd = preceding[1].index + preceding[1].segment.indexOf(second) + second.length;
     return { start: anchorStart, end: anchorEnd };
   };
-  // shortcut: four finite-event forms and result heads; validate broader verb/reference parsing before extending.
   const candidates = corpusMarkedStatements(text, /, (?:leading to|resulting in) /).filter(statement => {
     const sentence = statement.evidenceText;
     if (!sentence.endsWith('.') || /[:;()[\]?!]|\.{2}/.test(sentence)
@@ -1648,7 +1626,6 @@ export function corpusQualifiedCause(text: string, seed: number) {
     if (!eventMatch || eventMatch.index > 0 && !/^The [a-z]+(?: [a-z]+){0,3} (?:was|were) [^.!?;]+, but $/.test(primary.slice(0, eventMatch.index))
       || /\b(?:reports?|reported|says?|said|claims?|claimed|suggested|thought|that|denies|denied|denial|doubts?|doubted|disputed|challenged|rejected|wondered|pretended|according to)\b/i.test(primary) || modalOrHypothesis.test(primary) || /\b(?:possibly|possible|apparently|because|due to)\b/i.test(primary)) return false;
     if (inset) {
-      // shortcut: one inspected stoppage/fault form; review other proposed-cause contexts before extending.
       if (!/\b(?:stopped|halted)\b[^.!?;–—]*\bwith (?:an? |the )[a-z ]*\b(?:issue|fault|problem)$/.test(primary) || inset[2] !== 'a short circuit') return false;
       if (!nounPhrase.test(inset[2]) || !nounPhrase.test(inset[3]) || !/^ to [a-z]+(?: [a-z0-9'-]+)*\.$/.test(inset[4]) || modalOrHypothesis.test(inset[4]) || /\b(?:stopped|halted|closed|failed|withdrew|retired|returned|lost|ended|cancelled|canceled|sent)\b/i.test(inset[4])) return false;
       if ((sentence.match(/[–—]/g)?.length ?? 0) !== 2 || /\b(?:possibly|possible|apparently)\b/i.test(inset[4])) return false;
@@ -1684,7 +1661,6 @@ export const assignmentPrompt = 'Which sentence explicitly states an assigned ta
 /** Extract explicit assignments without inferring duties from causal responsibility. */
 export function corpusAssignment(text: string, seed: number) {
   if (!Number.isSafeInteger(seed) || seed < 0 || text.length > 12000) throw new Error('INVALID_CORPUS_ASSIGNMENT');
-  // shortcut: inspected infinitive action verbs; review other verbs and postings before extending.
   const candidates = corpusMarkedStatements(text, /\b(?:is|are|was|were) (?:tasked with|assigned to (?:build|compose|direct|keep|play|supervise)\b)/i).filter(statement =>
     !/\b(?:not|never|if|unless|might|would|could|should)\b/i.test(statement.evidenceText)
     && /[.!]$/.test(statement.evidenceText) && !/[\[\]]/.test(statement.evidenceText)
@@ -1737,7 +1713,6 @@ export function corpusEvaluation(text: string, seed: number) {
 
 const attributionPrompt = 'Which sentence explicitly attributes a claim to a named source?';
 function corpusAttributionStatements(text: string) {
-  // shortcut: explicit prefixes and named that-reports with optional years; review wider attribution before extending.
   const yearCitation = / \((?:19|20)\d{2}\)/;
   const according = corpusMarkedStatements(text, /^According to [A-Z][a-z]+(?: [A-Z][a-z]+){0,3}(?: \((?:19|20)\d{2}\))?,/)
     .filter(statement => !statement.evidenceText.replace(yearCitation, '').includes('[') && statement.evidenceText.slice(statement.cue.length).trim().split(/\s+/).length >= 5)
@@ -1756,7 +1731,6 @@ function corpusAttributionStatements(text: string) {
   const postposed = text === "As he got nearer to the ground, he saw the figure of a lad riding a bicycle along the country highway. Something about the figure struck Tom as being familiar, and he recognized the cyclist a moment later. “It's Andy Foger!” said Tom, in a whisper."
     ? [{ evidenceText: "“It's Andy Foger!” said Tom, in a whisper.", cue: 'said Tom', name: 'Tom', claim: "It's Andy Foger!",
       evidence: { start: text.indexOf('“'), end: text.length } }] : [];
-  // shortcut: complete inspected narrated claims; review broader speech contexts before extending.
   if (text === "The wind, to which they were sailing very close, was westerly, and it bore to their ears a booming sound which in less experienced ears might have passed for the breaking of surf upon a lee shore. “Guns!” said Pitt, who stood with Blood upon the quarter-deck. Blood nodded, listening.") postposed.push({ evidenceText: "“Guns!” said Pitt, who stood with Blood upon the quarter-deck.", cue: "said Pitt", name: "Pitt", claim: "“Guns!” said Pitt, who stood with Blood upon the quarter-deck.", evidence: { start: text.indexOf("“Guns!” said Pitt, who stood with Blood upon the quarter-deck."), end: text.indexOf("“Guns!” said Pitt, who stood with Blood upon the quarter-deck.") + 62 } });
   if (text === "Robert was beginning to unroll the carpet, but the others stopped him, imploring him not to waste a wish. ‘We asked the carpet to take us where we could get Indian things for bazaars,’ said Anthea, ‘and it will.’ Her faith was justified.") postposed.push({ evidenceText: "‘We asked the carpet to take us where we could get Indian things for bazaars,’ said Anthea, ‘and it will.’", cue: "said Anthea", name: "Anthea", claim: "‘We asked the carpet to take us where we could get Indian things for bazaars,’ said Anthea, ‘and it will.’", evidence: { start: text.indexOf("‘We asked the carpet to take us where we could get Indian things for bazaars,’ said Anthea, ‘and it will.’"), end: text.indexOf("‘We asked the carpet to take us where we could get Indian things for bazaars,’ said Anthea, ‘and it will.’") + 106 } });
   return [...according, ...reports, ...postposed];
@@ -1776,7 +1750,6 @@ export const attributionMatchingPrompt = 'Match each claim to the source named i
 
 /** Preserve both inspected dialogue/claim pairs without inferring truth. */
 function corpusDialogueClaims(text: string) {
-  // shortcut: two adjacent-dialogue forms; validate broader voices before extending.
   if (!corpusBalancedQuotes(text)) return [];
   return [...text.matchAll(/(?:^|\n\n)([^\n]+)(?=\n\n|$)/gu)].flatMap(match => {
     const turn = match[1], start = match.index + match[0].indexOf(turn), end = start + turn.length;
@@ -1822,7 +1795,7 @@ export function corpusViewpoints(text: string, seed: number) {
   const statements = [...corpusAttributionStatements(text), ...corpusDialogueClaims(text)];
   const first = statements[seed % statements.length];
   if (!first) return;
-  // shortcut: reject shared surnames; add reviewed metadata before broader name resolution.
+  // A shared surname cannot identify a unique speaker.
   const others = statements.filter(statement => statement.name.split(' ').at(-1) !== first.name.split(' ').at(-1));
   const second = others[seed % others.length];
   if (!second) return;

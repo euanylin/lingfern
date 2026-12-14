@@ -1,6 +1,6 @@
 import { beforeEach, expect, it, vi } from 'vitest';
 import { db, profiles, settings } from '../src/data/db';
-import { readTreeDraft, saveTreeDraft } from '../src/data/treeDraft';
+import { readTreeDraft, readTreeWorks, saveTreeDraft, type DraftRecovery } from '../src/data/treeDraft';
 import { blankTree, drawTree, treeForms } from '../src/shared/tree';
 
 const draft = { diagram: drawTree('(Root (A) (B))'), source: '(Root (A) (B))', form: 'constituency' as const, generated: false };
@@ -43,6 +43,50 @@ it('rejects late writes after profile switching or deletion', async () => {
   expect(await readTreeDraft('other')).toBeUndefined();
 });
 
+it('keeps valid checkpoints in order and distinguishes invalid rows from a storage failure', async () => {
+  const prefix = 'profile:p:treeDraft:work:';
+  const a = { ...draft, workId: crypto.randomUUID(), updated: 1 };
+  const b = { ...draft, workId: crypto.randomUUID(), updated: 2 };
+  await saveTreeDraft('p', draft, [a, b]);
+  const bad = ['{broken', JSON.stringify(a), JSON.stringify({ ...a, diagram: {} }), 'x'.repeat(4_000_001)]
+    .map(value => ({ key: prefix + crypto.randomUUID(), value }));
+  await settings.bulkPut(bad);
+  expect(await readTreeWorks('p')).toEqual([b, a]);
+  expect(await settings.bulkGet(bad.map(row => row.key))).toEqual(bad);
+  vi.spyOn(settings, 'where').mockImplementationOnce(() => { throw new Error('READ_FAILED'); });
+  await expect(readTreeWorks('p')).rejects.toThrow('READ_FAILED');
+});
+
+it('recovers a validated board and chat from a broken undo cache and saves the original atomically', async () => {
+  const key = 'profile:p:treeDraft';
+  const chat = [{ role: 'user', content: 'My question' }];
+  const value = JSON.stringify({ ...draft, chat, past: [{ diagram: {} }] });
+  await settings.put({ key, value });
+  let original: DraftRecovery | undefined;
+  expect(await readTreeDraft('p', row => { original = row; })).toEqual({ ...draft, chat });
+  expect(original?.value).toBe(value);
+  expect((await settings.get(key))?.value).toBe(value);
+  const archived = key + ':recovery:' + original?.id;
+  vi.spyOn(settings, 'put').mockRejectedValueOnce(new Error('QUOTA'));
+  await expect(saveTreeDraft('p', draft, [], original)).rejects.toThrow('QUOTA');
+  expect(await settings.get(archived)).toBeUndefined();
+  expect((await settings.get(key))?.value).toBe(value);
+  await saveTreeDraft('p', draft, [], original);
+  await saveTreeDraft('p', { ...draft, source: 'edit' }, [], original);
+  expect((await settings.get(archived))?.value).toBe(value);
+  expect((await readTreeDraft('p'))?.source).toBe('edit');
+  expect(await readTreeWorks('p')).toEqual([]);
+});
+
+it('never restores a broken graph or replaces a newer draft during recovery', async () => {
+  const key = 'profile:p:treeDraft';
+  await settings.put({ key, value: JSON.stringify({ ...draft, diagram: { ...draft.diagram, root: 'missing' } }) });
+  let original: DraftRecovery | undefined;
+  expect(await readTreeDraft('p', row => { original = row; })).toBeUndefined();
+  await saveTreeDraft('p', draft);
+  await expect(saveTreeDraft('p', { ...draft, source: 'late' }, [], original)).rejects.toThrow('TREE_DRAFT_CHANGED');
+  expect(await readTreeDraft('p')).toEqual(draft);
+});
 
 it('ignores cleared drafts in every form but retains unfinished text and a manually edited root', async () => {
   for (const form of treeForms) {

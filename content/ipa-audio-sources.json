@@ -12,7 +12,13 @@
     "sha256": "fa38e3605874338aae703149d5354fe8377a16fc93766c690bc241ef83cf9449",
     "duration": 0.836,
     "changes": "Transcoded Ogg Vorbis to MP3 using FFmpeg qscale 4; no trimming or pitch changes.",
-    "reviewStatus": "source word checked; phoneme mapping awaits independent listening review"
+    "reviewStatus": "source word checked; phoneme mapping awaits independent listening review",
+    "playback": {
+      "path": "/ipa/audio/v2/see.mp3",
+      "sha256": "bf62263262df994608d21b51857bbb55eb2239be71014df77deb0f8c3305e31a",
+      "duration": 1.1939,
+      "changes": "65 Hz high-pass filter and adaptive noise reduction. 5/16 ms fades, +10.09 dB, 266/92 ms pre/post-roll. FFmpeg mono MP3 q2 at 44.1 kHz."
+    }
   },
   {
     "word": "sit",
@@ -30,9 +36,9 @@
     "reviewStatus": "source word checked; phoneme mapping awaits independent listening review",
     "playback": {
       "path": "/ipa/audio/v2/sit.mp3",
-      "sha256": "019e582475e1b064334eb5336b03d3e3c1f19c64d7c4467331380fb8902b1360",
-      "duration": 0.926,
-      "changes": "Short silent lead-in (287 ms decoded); all original encoded speech frames retained without re-encoding."
+      "sha256": "ee2d4044b0e1c9ca98eda4914487ee56d061852f0e8af8b509ecf7a95674a28e",
+      "duration": 0.9966,
+      "changes": "65 Hz high-pass filter and adaptive noise reduction. 5/16 ms fades, +7.25 dB, 266/92 ms pre/post-roll. FFmpeg mono MP3 q2 at 44.1 kHz."
     }
   },
   {
@@ -51,9 +57,9 @@
     "reviewStatus": "source word checked; phoneme mapping awaits independent listening review",
     "playback": {
       "path": "/ipa/audio/v2/bed.mp3",
-      "sha256": "5bf5849f5879d1d119bb4a1243fa4c88237ca32c3bbc87d6fe8a0a421b8d3c0d",
-      "duration": 0.949,
-      "changes": "Short silent lead-in (287 ms decoded); all original encoded speech frames retained without re-encoding."
+      "sha256": "0db77ff36ba8a5bffd7a15f761b7bb5ad5c79bf665766ab73436aa80db677f23",
+      "duration": 1.0198,
+      "changes": "65 Hz high-pass filter and adaptive noise reduction. 5/16 ms fades, -3.32 dB, 266/92 ms pre/post-roll. FFmpeg mono MP3 q2 at 44.1 kHz."
     }
   },
   {
@@ -72,9 +78,9 @@
     "reviewStatus": "source word checked; phoneme mapping awaits independent listening review",
     "playback": {
       "path": "/ipa/audio/v2/cat.mp3",
-      "sha256": "214e05fa3fcdf0a56df1554e8e345ad21f9854849c604ed493e9916e9e55b079",
-      "duration": 0.81,
-      "changes": "Short silent lead-in (287 ms decoded); all original encoded speech frames retained without re-encoding."
+      "sha256": "b7634e1a2a20b5eeda2889010c98bfe732c8444fcb9e083821234ca32eed9d17",
+      "duration": 0.88,
+      "changes": "65 Hz high-pass filter and adaptive noise reduction. 5/16 ms fades, +5.06 dB, 266/92 ms pre/post-roll. FFmpeg mono MP3 q2 at 44.1 kHz."
     }
   },
   {
@@ -93,9 +99,9 @@
     "reviewStatus": "source word checked; phoneme mapping awaits independent listening review",
     "playback": {
       "path": "/ipa/audio/v2/father.mp3",
-      "sha256": "58c4ceebd3ea7d9082a7b9bd58855df16f4674e3449e9a6ca2f3db2a4baedbd5",
-      "duration": 0.972,
-      "changes": "Short silent lead-in (287 ms decoded); all original encoded speech frames retained without re-encoding."
+      "sha256": "b854b5e0010cf56dbb3c201621f1bf865cdf5228b8381cfc0f444655f560c94c",
+      "duration": 1.043,
+      "changes": "65 Hz high-pass filter and adaptive noise reduction. 5/16 ms fades, -0.69 dB, 266/92 ms pre/post-roll. FFmpeg mono MP3 q2 at 44.1 kHz."
     }
   },
   {
@@ -114,9 +120,9 @@
     "reviewStatus": "source word checked; phoneme mapping awaits independent listening review",
     "playback": {
       "path": "/ipa/audio/v2/law.mp3",
-      "sha256": "270b672af62f4b71ef1c61f64bff28311071fd00129f80232a31849f13aa6909",
-      "duration": 0.949,
-      "changes": "Short silent lead-in (287 ms decoded); all original encoded speech frames retained without re-encoding."
+      "sha256": "4622d7cfce2d66baa4c05de8b9a2096682413ca87b08a82eca98b8ff3b2c69a8",
+      "duration": 1.0198,
+      "changes": "65 Hz high-pass filter and adaptive noise reduction. 5/16 ms fades, +1.90 dB, 266/92 ms pre/post-roll. FFmpeg mono MP3 q2 at 44.1 kHz."
     }
   },
   {
@@ -135,9 +141,9 @@
     "reviewStatus": "source word checked; phoneme mapping awaits independent listening review",
     "playback": {
       "path": "/ipa/audio/v2/book.mp3",
-      "sha256": "b514f6147d7cf14682b6ba839da56d6fad3be10df7733ce32da758b42b122d4e",
-      "duration": 0.879,
-      "changes": "Short silent lead-in (287 ms decoded); all original encoded speech frames retained without re-encoding."
+      "sha256": "e7713c9cf2f7e444a44ffda79b38985f564d707c593eb0262788377ee73b34f9",
+      "duration": 0.95,
+      "changes": "65 Hz high-pass filter and adaptive noise reduction. 5/16 ms fades, -0.19 dB, 266/92 ms pre/post-roll. FFmpeg mono MP3 q2 at 44.1 kHz."
     }
   },
   {
@@ -156,9 +162,9 @@
     "reviewStatus": "source word checked; phoneme mapping awaits independent listening review",
     "playback": {
       "path": "/ipa/audio/v2/blue.mp3",
-      "sha256": "6c5da00f44b1b8b11168e6bbeba59dd2e7ddad4421dd6512b8533636c237b42b",
-      "duration": 0.868,
-      "changes": "Short silent lead-in (287 ms decoded); all original encoded speech frames retained without re-encoding."
+      "sha256": "1fa80e5bb15ec4fe43a11f11981dc7c53ed27afaac126720654e3d0f7757919f",
+      "duration": 0.938,
+      "changes": "65 Hz high-pass filter and adaptive noise reduction. 5/16 ms fades, -3.50 dB, 266/92 ms pre/post-roll. FFmpeg mono MP3 q2 at 44.1 kHz."
     }
   },
   {
@@ -177,9 +183,9 @@
     "reviewStatus": "source word checked; phoneme mapping awaits independent listening review",
     "playback": {
       "path": "/ipa/audio/v2/cup.mp3",
-      "sha256": "25b788820b41ba2468921a94f8ddf8517a7c5022f632c887832d861da4017d13",
-      "duration": 1.007,
-      "changes": "Short silent lead-in (287 ms decoded); all original encoded speech frames retained without re-encoding."
+      "sha256": "af2806986864ba5271308e814839f73e19dd2749e824aebf623d41e8cd0515bf",
+      "duration": 1.0778,
+      "changes": "65 Hz high-pass filter and adaptive noise reduction. 5/16 ms fades, -4.76 dB, 266/92 ms pre/post-roll. FFmpeg mono MP3 q2 at 44.1 kHz."
     }
   },
   {
@@ -198,9 +204,9 @@
     "reviewStatus": "source word checked; phoneme mapping awaits independent listening review",
     "playback": {
       "path": "/ipa/audio/v2/about.mp3",
-      "sha256": "9d7ff62f3d3681533337bd14919808bba5d91544dd2b81abe55ed221559f6989",
-      "duration": 0.879,
-      "changes": "Short silent lead-in (287 ms decoded); all original encoded speech frames retained without re-encoding."
+      "sha256": "d8234f33079ab54bb1b7120ff12681a8cc8644eb8b915452c86e8aaee619276e",
+      "duration": 0.95,
+      "changes": "65 Hz high-pass filter and adaptive noise reduction. 5/16 ms fades, +2.44 dB, 266/92 ms pre/post-roll. FFmpeg mono MP3 q2 at 44.1 kHz."
     }
   },
   {
@@ -216,7 +222,13 @@
     "sha256": "adbbf9213b791cc9a6c29f5dcc214c3238ab22941b6d43d4fa887f804b41b88b",
     "duration": 0.72,
     "changes": "Transcoded Ogg Vorbis to MP3 using FFmpeg qscale 4; no trimming or pitch changes.",
-    "reviewStatus": "source word checked; phoneme mapping awaits independent listening review"
+    "reviewStatus": "source word checked; phoneme mapping awaits independent listening review",
+    "playback": {
+      "path": "/ipa/audio/v2/bird.mp3",
+      "sha256": "f9e51b03c323ee1066568f5d90e7cb760c1fb7ab6ce2c9124154f8e43f724716",
+      "duration": 1.0778,
+      "changes": "65 Hz high-pass filter and adaptive noise reduction. 5/16 ms fades, +1.23 dB, 266/92 ms pre/post-roll. FFmpeg mono MP3 q2 at 44.1 kHz."
+    }
   },
   {
     "word": "late",
@@ -234,9 +246,9 @@
     "reviewStatus": "source word checked; phoneme mapping awaits independent listening review",
     "playback": {
       "path": "/ipa/audio/v2/late.mp3",
-      "sha256": "6d6aba0382e3cf73f168564186a221f9e5eda7fc9ece29d2b915abbfdc5423ba",
-      "duration": 0.763,
-      "changes": "Short silent lead-in (287 ms decoded); all original encoded speech frames retained without re-encoding."
+      "sha256": "6431472d1a9e6b720cf5f2cf73e56b6fdab9c992ba66c87b94879fea0a8c94a0",
+      "duration": 0.834,
+      "changes": "65 Hz high-pass filter and adaptive noise reduction. 5/16 ms fades, -1.49 dB, 266/92 ms pre/post-roll. FFmpeg mono MP3 q2 at 44.1 kHz."
     }
   },
   {
@@ -255,9 +267,9 @@
     "reviewStatus": "source word checked; phoneme mapping awaits independent listening review",
     "playback": {
       "path": "/ipa/audio/v2/my.mp3",
-      "sha256": "f96b3a6e36b9101a9d325373bc87bb2be85e2f022642c881b43579bc18907925",
-      "duration": 0.891,
-      "changes": "Short silent lead-in (287 ms decoded); all original encoded speech frames retained without re-encoding."
+      "sha256": "86f9b05bc0554f1a81bff31c6096e517b25cc252203425b57fdf32a382e1318e",
+      "duration": 0.9617,
+      "changes": "65 Hz high-pass filter and adaptive noise reduction. 5/16 ms fades, -0.58 dB, 266/92 ms pre/post-roll. FFmpeg mono MP3 q2 at 44.1 kHz."
     }
   },
   {
@@ -276,9 +288,9 @@
     "reviewStatus": "source word checked; phoneme mapping awaits independent listening review",
     "playback": {
       "path": "/ipa/audio/v2/boy.mp3",
-      "sha256": "410953539440664eb74f48602b3a7a1e71fc9ade8ef7292f107fda1cf076f29f",
-      "duration": 0.787,
-      "changes": "Short silent lead-in (287 ms decoded); all original encoded speech frames retained without re-encoding."
+      "sha256": "35d4a414f9c5e787efaf62cce5218f5dac7ee4f874a6258394c3caeaab86128b",
+      "duration": 0.857,
+      "changes": "65 Hz high-pass filter and adaptive noise reduction. 5/16 ms fades, -2.62 dB, 266/92 ms pre/post-roll. FFmpeg mono MP3 q2 at 44.1 kHz."
     }
   },
   {
@@ -297,9 +309,9 @@
     "reviewStatus": "source word checked; phoneme mapping awaits independent listening review",
     "playback": {
       "path": "/ipa/audio/v2/now.mp3",
-      "sha256": "b4047f932336ccf7348aa33b23277331f2dd222589abc1fe65f30e75cc65f433",
-      "duration": 0.752,
-      "changes": "Short silent lead-in (287 ms decoded); all original encoded speech frames retained without re-encoding."
+      "sha256": "f2729bd15425f9e5cd18898486830b016fd1001afa73de31c3df781bdaa87de2",
+      "duration": 0.822,
+      "changes": "65 Hz high-pass filter and adaptive noise reduction. 5/16 ms fades, +1.19 dB, 266/92 ms pre/post-roll. FFmpeg mono MP3 q2 at 44.1 kHz."
     }
   },
   {
@@ -315,7 +327,13 @@
     "sha256": "acdaa062d397ae7c262ebc0986940bfba7f728c565093e8808a16ab35cc14f6f",
     "duration": 0.64,
     "changes": "Wikimedia Commons MP3 transcode of the source Ogg file; no local trimming or pitch changes.",
-    "reviewStatus": "source word checked; phoneme mapping awaits independent listening review"
+    "reviewStatus": "source word checked; phoneme mapping awaits independent listening review",
+    "playback": {
+      "path": "/ipa/audio/v2/go.mp3",
+      "sha256": "0b641faf82a88145990778b8f3ebddf674cc70f0a55dfd01979e68bde161ef45",
+      "duration": 0.973,
+      "changes": "65 Hz high-pass filter and adaptive noise reduction. 5/16 ms fades, +5.25 dB, 266/92 ms pre/post-roll. FFmpeg mono MP3 q2 at 44.1 kHz."
+    }
   },
   {
     "word": "pen",
@@ -333,9 +351,9 @@
     "reviewStatus": "source word checked; phoneme mapping awaits independent listening review",
     "playback": {
       "path": "/ipa/audio/v2/pen.mp3",
-      "sha256": "ebd7bd5215855bd344f9255319db279b00c1b8bf3ea3a2d029e6ea96a34290b5",
-      "duration": 1.007,
-      "changes": "Short silent lead-in (287 ms decoded); all original encoded speech frames retained without re-encoding."
+      "sha256": "9a3053706dbb1961f8ffe31ec7b5d6d598c2f2355cf85e32a1fdfe19334926a8",
+      "duration": 1.0778,
+      "changes": "65 Hz high-pass filter and adaptive noise reduction. 5/16 ms fades, +4.00 dB, 266/92 ms pre/post-roll. FFmpeg mono MP3 q2 at 44.1 kHz."
     }
   },
   {
@@ -354,9 +372,9 @@
     "reviewStatus": "source word checked; phoneme mapping awaits independent listening review",
     "playback": {
       "path": "/ipa/audio/v2/bag.mp3",
-      "sha256": "ec9f290aff206949858589ead07a35e92cfb02dda4b2854b844277f4a80518a2",
-      "duration": 0.962,
-      "changes": "Short silent lead-in (287 ms decoded); all original encoded speech frames retained without re-encoding."
+      "sha256": "21a5accf690edf2fdbb35bb715e539c4f623453fa678a2fc8fd819696f8ec654",
+      "duration": 1.031,
+      "changes": "65 Hz high-pass filter and adaptive noise reduction. 5/16 ms fades, -2.09 dB, 266/92 ms pre/post-roll. FFmpeg mono MP3 q2 at 44.1 kHz."
     }
   },
   {
@@ -372,7 +390,13 @@
     "sha256": "c799d59e9b5d9b9705b851a854516a555198ed1bf6ba52726f345038f8c12de8",
     "duration": 0.901,
     "changes": "Wikimedia Commons MP3 transcode of the source Ogg file; no local trimming or pitch changes.",
-    "reviewStatus": "source word checked; phoneme mapping awaits independent listening review"
+    "reviewStatus": "source word checked; phoneme mapping awaits independent listening review",
+    "playback": {
+      "path": "/ipa/audio/v2/tea.mp3",
+      "sha256": "b8f566c9c2b7a067c076d34e40f8e56592a3f17553179425bc937a5f16689f65",
+      "duration": 1.208,
+      "changes": "65 Hz high-pass filter and adaptive noise reduction. 5/16 ms fades, -1.33 dB, 266/92 ms pre/post-roll. FFmpeg mono MP3 q2 at 44.1 kHz."
+    }
   },
   {
     "word": "dog",
@@ -390,9 +414,9 @@
     "reviewStatus": "source word checked; phoneme mapping awaits independent listening review",
     "playback": {
       "path": "/ipa/audio/v2/dog.mp3",
-      "sha256": "b88644ae5adf01181a5c006316f1531a1f75ae4013eb9bb62fb53f17666f9a3e",
-      "duration": 0.953,
-      "changes": "Short silent lead-in (287 ms decoded); all original encoded speech frames retained without re-encoding."
+      "sha256": "8a8802f2bdd9b1d2a4871401dc674d9822b77ec4cf872fc5b2105fb49286dc04",
+      "duration": 0.9849,
+      "changes": "65 Hz high-pass filter and adaptive noise reduction. 5/16 ms fades, +4.27 dB, 266/92 ms pre/post-roll. FFmpeg mono MP3 q2 at 44.1 kHz."
     }
   },
   {
@@ -408,7 +432,13 @@
     "sha256": "71434ba25a5badedc924307f33d9b4236be89495be659162d7eaa296e7b4fa8d",
     "duration": 0.588,
     "changes": "Wikimedia Commons MP3 transcode of the source Ogg file; no local trimming or pitch changes.",
-    "reviewStatus": "source word checked; phoneme mapping awaits independent listening review"
+    "reviewStatus": "source word checked; phoneme mapping awaits independent listening review",
+    "playback": {
+      "path": "/ipa/audio/v2/key.mp3",
+      "sha256": "de4ec7a6d22f8b17191785e03b8854b80ce831052de6a2c79d100113b826a330",
+      "duration": 0.9037,
+      "changes": "65 Hz high-pass filter and adaptive noise reduction. 5/16 ms fades, +2.56 dB, 266/92 ms pre/post-roll. FFmpeg mono MP3 q2 at 44.1 kHz."
+    }
   },
   {
     "word": "fine",
@@ -426,9 +456,9 @@
     "reviewStatus": "source word checked; phoneme mapping awaits independent listening review",
     "playback": {
       "path": "/ipa/audio/v2/fine.mp3",
-      "sha256": "79c2f21107ca4665245b6e4d94a142ba37bfdceca10b4a46c35f16383c89ce46",
-      "duration": 0.988,
-      "changes": "Short silent lead-in (287 ms decoded); all original encoded speech frames retained without re-encoding."
+      "sha256": "0edf175d85689ace78416e432f80107afb4080d3cedbbd20c606ff39f2257e38",
+      "duration": 1.0546,
+      "changes": "65 Hz high-pass filter and adaptive noise reduction. 5/16 ms fades, +0.49 dB, 266/92 ms pre/post-roll. FFmpeg mono MP3 q2 at 44.1 kHz."
     }
   },
   {
@@ -447,9 +477,9 @@
     "reviewStatus": "source word checked; phoneme mapping awaits independent listening review",
     "playback": {
       "path": "/ipa/audio/v2/van.mp3",
-      "sha256": "e558bcb1c50cfd2651553849b56e023fdcd708da7a74983eb9af5f76abacef81",
-      "duration": 1.319,
-      "changes": "Short silent lead-in (287 ms decoded); all original encoded speech frames retained without re-encoding."
+      "sha256": "9fe30d38149bc35b719c8450c144abe83c3983e1e2320b6191abce5a41b755fd",
+      "duration": 1.093,
+      "changes": "Excerpt 0.170 to 0.820 s. 74 Hz high-pass filter and adaptive noise reduction. 10/27 ms fades, -1.29 dB, 296/147 ms pre/post-roll. FFmpeg mono MP3 q2 at 44.1 kHz."
     }
   },
   {
@@ -465,7 +495,13 @@
     "sha256": "c01184cf213b040e0a9bd898cbb2cceed842f633046cfc8b409dbd0561a964e2",
     "duration": 0.692,
     "changes": "Wikimedia Commons MP3 transcode of the source Ogg file; no local trimming or pitch changes.",
-    "reviewStatus": "source word checked; phoneme mapping awaits independent listening review"
+    "reviewStatus": "source word checked; phoneme mapping awaits independent listening review",
+    "playback": {
+      "path": "/ipa/audio/v2/think.mp3",
+      "sha256": "f8b92be263886fadf39198898906edf920cd593d4dbc418637ee85e43793c67b",
+      "duration": 1.0198,
+      "changes": "65 Hz high-pass filter and adaptive noise reduction. 5/16 ms fades, +5.30 dB, 266/92 ms pre/post-roll. FFmpeg mono MP3 q2 at 44.1 kHz."
+    }
   },
   {
     "word": "them",
@@ -483,9 +519,9 @@
     "reviewStatus": "source word checked; phoneme mapping awaits independent listening review",
     "playback": {
       "path": "/ipa/audio/v2/them.mp3",
-      "sha256": "a0a0a03a9148a4a7662aa74f4438611c8910bb46a19a695934c1c74cf71e0bb9",
-      "duration": 1.058,
-      "changes": "Short silent lead-in (287 ms decoded); all original encoded speech frames retained without re-encoding."
+      "sha256": "065881689dd30f45c5a04cbaa575221f85f3e26cb14461989111088e15f356db",
+      "duration": 1.101,
+      "changes": "65 Hz high-pass filter and adaptive noise reduction. 5/16 ms fades, +2.50 dB, 266/92 ms pre/post-roll. FFmpeg mono MP3 q2 at 44.1 kHz."
     }
   },
   {
@@ -501,7 +537,13 @@
     "sha256": "2e94640fbff3f6be6341f1bdae84b37676c9d6403e7da359bd2c59d095806819",
     "duration": 1.084,
     "changes": "Wikimedia Commons MP3 transcode of the source Ogg file; no local trimming or pitch changes.",
-    "reviewStatus": "source word checked; phoneme mapping awaits independent listening review"
+    "reviewStatus": "source word checked; phoneme mapping awaits independent listening review",
+    "playback": {
+      "path": "/ipa/audio/v2/sun.mp3",
+      "sha256": "2c452ff368a9daf39ca997199d295ab82b32d834b5bb14da34ed5e2455ad51fb",
+      "duration": 1.408,
+      "changes": "65 Hz high-pass filter and adaptive noise reduction. 5/16 ms fades, -1.32 dB, 266/92 ms pre/post-roll. FFmpeg mono MP3 q2 at 44.1 kHz."
+    }
   },
   {
     "word": "zip",
@@ -519,9 +561,9 @@
     "reviewStatus": "source word checked; phoneme mapping awaits independent listening review",
     "playback": {
       "path": "/ipa/audio/v2/zip.mp3",
-      "sha256": "14f7090cb91203cff5ba29081a24f11d133129a578ef17cdd97610123138463b",
-      "duration": 0.843,
-      "changes": "Short silent lead-in (287 ms decoded); all original encoded speech frames retained without re-encoding."
+      "sha256": "2aed9c1704147c5c0dfcaf273857879bca856288eb480b28f4c09204ce293c63",
+      "duration": 0.9037,
+      "changes": "65 Hz high-pass filter and adaptive noise reduction. 5/16 ms fades, +9.06 dB, 266/92 ms pre/post-roll. FFmpeg mono MP3 q2 at 44.1 kHz."
     }
   },
   {
@@ -540,9 +582,9 @@
     "reviewStatus": "source word checked; phoneme mapping awaits independent listening review",
     "playback": {
       "path": "/ipa/audio/v2/ship.mp3",
-      "sha256": "c6eaace93c7a02e7dc147b73bfa7d8a0f29c8e23ed1670d1fba6880c5076e5cf",
-      "duration": 0.927,
-      "changes": "Short silent lead-in (287 ms decoded); all original encoded speech frames retained without re-encoding."
+      "sha256": "1ae9cb96da7f7d717b9a5be4bd892b7fa2252bef5a65c37117dfd54eef455bb8",
+      "duration": 0.9617,
+      "changes": "65 Hz high-pass filter and adaptive noise reduction. 5/16 ms fades, +7.39 dB, 266/92 ms pre/post-roll. FFmpeg mono MP3 q2 at 44.1 kHz."
     }
   },
   {
@@ -561,9 +603,9 @@
     "reviewStatus": "source word checked; phoneme mapping awaits independent listening review",
     "playback": {
       "path": "/ipa/audio/v2/vision.mp3",
-      "sha256": "ac0d8fef7dd1e93c9983a88dc195953a6e73e16de79dcf5a9826ddcee16c05df",
-      "duration": 1.29,
-      "changes": "Short silent lead-in (287 ms decoded); all original encoded speech frames retained without re-encoding."
+      "sha256": "17c680e47eb11e1418b83e928ba0c38b46366abd2551a244970e9cb7baf0a6b1",
+      "duration": 1.117,
+      "changes": "Excerpt 0.180 to 0.854 s. 74 Hz high-pass filter and adaptive noise reduction. 10/27 ms fades, -1.26 dB, 296/147 ms pre/post-roll. FFmpeg mono MP3 q2 at 44.1 kHz."
     }
   },
   {
@@ -579,7 +621,13 @@
     "sha256": "6385345914519f8ea1d94c7d296ba31c2092ae9fd34495fc3e01a8a66aff31f7",
     "duration": 0.718,
     "changes": "Wikimedia Commons MP3 transcode of the source Ogg file; no local trimming or pitch changes.",
-    "reviewStatus": "source word checked; phoneme mapping awaits independent listening review"
+    "reviewStatus": "source word checked; phoneme mapping awaits independent listening review",
+    "playback": {
+      "path": "/ipa/audio/v2/hat.mp3",
+      "sha256": "f6a6ad365835d6c07817fe1776f033b2b8fea41d33cf3acdc38a8f677683fbed",
+      "duration": 1.031,
+      "changes": "65 Hz high-pass filter and adaptive noise reduction. 5/16 ms fades, -3.48 dB, 266/92 ms pre/post-roll. FFmpeg mono MP3 q2 at 44.1 kHz."
+    }
   },
   {
     "word": "chair",
@@ -597,9 +645,9 @@
     "reviewStatus": "source word checked; phoneme mapping awaits independent listening review",
     "playback": {
       "path": "/ipa/audio/v2/chair.mp3",
-      "sha256": "4f204f453d6203b6da85e96ee1ccb4bba6fa3778ba7283dd0d159bfaa6606f00",
-      "duration": 0.953,
-      "changes": "Short silent lead-in (287 ms decoded); all original encoded speech frames retained without re-encoding."
+      "sha256": "24c9f5e96b34563405eadec80c7f7305999ae0815e37179e4389fa20c1321802",
+      "duration": 0.9849,
+      "changes": "65 Hz high-pass filter and adaptive noise reduction. 5/16 ms fades, +4.47 dB, 266/92 ms pre/post-roll. FFmpeg mono MP3 q2 at 44.1 kHz."
     }
   },
   {
@@ -618,9 +666,9 @@
     "reviewStatus": "source word checked; phoneme mapping awaits independent listening review",
     "playback": {
       "path": "/ipa/audio/v2/jam.mp3",
-      "sha256": "5f20387e1ca9e902d8828417ca8e339d3344ceae4654d1e3cd18ac5f254aa1d4",
-      "duration": 1.241,
-      "changes": "Short silent lead-in (287 ms decoded); all original encoded speech frames retained without re-encoding."
+      "sha256": "e36b9083d5138f42a9efed17ad04796d02d328fa9a81dd9aa61ca76163ccc837",
+      "duration": 1.058,
+      "changes": "Excerpt 0.210 to 0.825 s. 74 Hz high-pass filter and adaptive noise reduction. 10/27 ms fades, -1.37 dB, 296/147 ms pre/post-roll. FFmpeg mono MP3 q2 at 44.1 kHz."
     }
   },
   {
@@ -636,7 +684,13 @@
     "sha256": "37b6245c46ac05fcf4777da89c595529b9146569b9db8395a3b0e83ea28005d7",
     "duration": 0.666,
     "changes": "Wikimedia Commons MP3 transcode of the source Ogg file; no local trimming or pitch changes.",
-    "reviewStatus": "source word checked; phoneme mapping awaits independent listening review"
+    "reviewStatus": "source word checked; phoneme mapping awaits independent listening review",
+    "playback": {
+      "path": "/ipa/audio/v2/man.mp3",
+      "sha256": "d269950bd5062a22339c02f8166eacf24af7e26afb4231a473858368e2832575",
+      "duration": 0.973,
+      "changes": "65 Hz high-pass filter and adaptive noise reduction. 5/16 ms fades, +5.00 dB, 266/92 ms pre/post-roll. FFmpeg mono MP3 q2 at 44.1 kHz."
+    }
   },
   {
     "word": "no",
@@ -651,7 +705,13 @@
     "sha256": "43f00db240a40bb24234c43b91120f327eafb0fdcd0a814731ee5e1c2f11c2ca",
     "duration": 0.692,
     "changes": "Wikimedia Commons MP3 transcode of the source Ogg file; no local trimming or pitch changes.",
-    "reviewStatus": "source word checked; phoneme mapping awaits independent listening review"
+    "reviewStatus": "source word checked; phoneme mapping awaits independent listening review",
+    "playback": {
+      "path": "/ipa/audio/v2/no.mp3",
+      "sha256": "63370a569c6f15b461716518efb1eba958205f0d3a387c611c7acdd63f0bf673",
+      "duration": 1.008,
+      "changes": "65 Hz high-pass filter and adaptive noise reduction. 5/16 ms fades, +6.67 dB, 266/92 ms pre/post-roll. FFmpeg mono MP3 q2 at 44.1 kHz."
+    }
   },
   {
     "word": "sing",
@@ -669,9 +729,9 @@
     "reviewStatus": "source word checked; phoneme mapping awaits independent listening review",
     "playback": {
       "path": "/ipa/audio/v2/sing.mp3",
-      "sha256": "85629d5ccd1295fb1b54fcff840df92a11605942c77f4d36ba7389e7f1f69aa5",
-      "duration": 0.927,
-      "changes": "Short silent lead-in (287 ms decoded); all original encoded speech frames retained without re-encoding."
+      "sha256": "3d59446aedc109a3227bb3cb4d7a7aca373e67206b6f43e0e3eee44ab8b8ffd0",
+      "duration": 0.973,
+      "changes": "65 Hz high-pass filter and adaptive noise reduction. 5/16 ms fades, -5.13 dB, 266/92 ms pre/post-roll. FFmpeg mono MP3 q2 at 44.1 kHz."
     }
   },
   {
@@ -687,7 +747,13 @@
     "sha256": "1b7145764db785fbf82cfbd622efde96c50dcd18cfe7dc31a6b776aaed9e899b",
     "duration": 0.596,
     "changes": "Wikimedia Commons MP3 transcode of the source Ogg file; no local trimming or pitch changes.",
-    "reviewStatus": "source word checked; phoneme mapping awaits independent listening review"
+    "reviewStatus": "source word checked; phoneme mapping awaits independent listening review",
+    "playback": {
+      "path": "/ipa/audio/v2/leg.mp3",
+      "sha256": "c98cbf75f1e36393e4dbfdebc91fedb3f4f81d1c7ba6a2adab86bb7b83c0e0b1",
+      "duration": 0.95,
+      "changes": "65 Hz high-pass filter and adaptive noise reduction. 5/16 ms fades, -1.40 dB, 266/92 ms pre/post-roll. FFmpeg mono MP3 q2 at 44.1 kHz."
+    }
   },
   {
     "word": "red",
@@ -702,7 +768,13 @@
     "sha256": "7165b7abd40260ebea1aa1767ffe6087fece4b21050a82e1e458d5cb155108b8",
     "duration": 0.582,
     "changes": "Wikimedia Commons MP3 transcode of the source Ogg file; no local trimming or pitch changes.",
-    "reviewStatus": "source word checked; phoneme mapping awaits independent listening review"
+    "reviewStatus": "source word checked; phoneme mapping awaits independent listening review",
+    "playback": {
+      "path": "/ipa/audio/v2/red.mp3",
+      "sha256": "9719f655c505142950d9c8521e3c805938305d1595be86719e57a4914a2b3c7a",
+      "duration": 0.9269,
+      "changes": "65 Hz high-pass filter and adaptive noise reduction. 5/16 ms fades, +5.87 dB, 266/92 ms pre/post-roll. FFmpeg mono MP3 q2 at 44.1 kHz."
+    }
   },
   {
     "word": "yes",
@@ -717,7 +789,13 @@
     "sha256": "599efee3cd4167ad952c78649574c3525dddeac63c850cba91b4101854052e84",
     "duration": 0.875,
     "changes": "Wikimedia Commons MP3 transcode of the source Ogg file; no local trimming or pitch changes.",
-    "reviewStatus": "source word checked; phoneme mapping awaits independent listening review"
+    "reviewStatus": "source word checked; phoneme mapping awaits independent listening review",
+    "playback": {
+      "path": "/ipa/audio/v2/yes.mp3",
+      "sha256": "82d701ef60baa7dc585f77180f96cb5ada59a363cbe08164ae7196d81562d8af",
+      "duration": 1.1939,
+      "changes": "65 Hz high-pass filter and adaptive noise reduction. 5/16 ms fades, +7.24 dB, 266/92 ms pre/post-roll. FFmpeg mono MP3 q2 at 44.1 kHz."
+    }
   },
   {
     "word": "wet",
@@ -732,6 +810,12 @@
     "sha256": "38a7e5d70125e6ba3dbe72c3bb7ef3709ce134805daceb917378e83089651bc4",
     "duration": 0.692,
     "changes": "Wikimedia Commons MP3 transcode of the source Ogg file; no local trimming or pitch changes.",
-    "reviewStatus": "source word checked; phoneme mapping awaits independent listening review"
+    "reviewStatus": "source word checked; phoneme mapping awaits independent listening review",
+    "playback": {
+      "path": "/ipa/audio/v2/wet.mp3",
+      "sha256": "478fb785530d7144e2f0dc0ca712580025a9405a2e14fbab3f10bf13d199d4af",
+      "duration": 1.008,
+      "changes": "65 Hz high-pass filter and adaptive noise reduction. 5/16 ms fades, +4.72 dB, 266/92 ms pre/post-roll. FFmpeg mono MP3 q2 at 44.1 kHz."
+    }
   }
 ]

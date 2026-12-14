@@ -6,6 +6,7 @@ import type { DocxEditorInstance } from '@docx-editor.dev/core';
 import { DocxEditor, LocaleProvider, useDocumentSearch, useDocxEditor, useTranslation, useZoom, type DocxEditorPopups } from '@docx-editor.dev/react';
 import type { TranslationKey, Translations } from '@docx-editor.dev/i18n';
 import '@docx-editor.dev/core/styles/editor.css';
+import './word-workspace.css';
 import type { Locale } from '../../shared/locale';
 import { downloadBlob } from '../downloadTextFile';
 import { fileStem } from './files';
@@ -14,12 +15,14 @@ import { prepareNativeWord } from './nativeWordPackage';
 import { ChartButton, ChartPanel, WordChart } from './WordChart';
 import { FindBar } from './FindBar';
 import { WritingIcon } from './WritingIcon';
-import { WordFormatting, WordToolbarScroll, type FirstFormat } from './WordFormatting';
-import { applyFirstFormat, applyFormat } from './wordFormatActions';
-import { uniqueRange } from './offsets';
+import { WordFormatting, WordToolbarScroll } from './WordFormatting';
+import { applyFormat } from './wordFormatActions';
+import { passageRange, uniqueRange } from './offsets';
 import type { PageHandle } from './WordWorkspace';
 import type { ReportSelection } from './offsets';
 import { WordEditUnsupported, wordMime } from './wordRoundTrip';
+
+export { wordLocale } from './wordLocale';
 
 const { Menu, Toolbar } = DocxEditor;
 const popups: DocxEditorPopups = {
@@ -118,7 +121,7 @@ function WordTools({ t, ready, onReady }: { t: WritingCopy; ready: boolean; onRe
 }
 
 type Props = {
-  bytes: Uint8Array<ArrayBuffer>; parts: Record<string, Uint8Array>; locale: Locale; catalogue: Translations; title: string; t: WritingCopy; markdown: string; firstFormat?: FirstFormat; unsupported: () => void;
+  bytes: Uint8Array<ArrayBuffer>; parts: Record<string, Uint8Array>; locale: Locale; catalogue: Translations; title: string; t: WritingCopy; markdown: string; unsupported: () => void;
   commit: (bytes: Uint8Array<ArrayBuffer>) => Promise<void>; openFiles: () => void;
   handle: RefObject<PageHandle | null>; report?: ReportSelection; onText: (text: string) => void; onState: (state: 'saving' | 'error' | 'saved') => void; discard: () => void;
 };
@@ -127,7 +130,7 @@ export default function NativeWord(props: Props) {
   return <LocaleProvider i18n={props.catalogue}><WordSession {...props}/></LocaleProvider>;
 }
 
-function WordSession({ bytes, parts, locale, title, t, markdown, firstFormat, unsupported, commit, openFiles, handle, report, onText, onState, discard }: Props) {
+function WordSession({ bytes, parts, locale, title, t, markdown, unsupported, commit, openFiles, handle, report, onText, onState, discard }: Props) {
   const { t: lookup } = useTranslation();
   const translate = useCallback((key: string, params?: Record<string, string | number>) => lookup(key as TranslationKey, params), [lookup]);
   const baseline = useRef<ReturnType<typeof prepareNativeWord>>(null);
@@ -199,7 +202,6 @@ function WordSession({ bytes, parts, locale, title, t, markdown, firstFormat, un
     };
   }, [ready]);
   const [showRuler, setShowRuler] = useState(false);
-  const initial = useRef(firstFormat);
   const [generation, setGeneration] = useState(0);
   const changes = useRef(0);
   const stored = useRef(0);
@@ -216,15 +218,10 @@ function WordSession({ bytes, parts, locale, title, t, markdown, firstFormat, un
       if (!active) return;
       baseline.current = prepareNativeWord(parts, bytes, new Uint8Array(saved));
       setMedia(Object.keys(parts).some(name => name.startsWith('word/media/')));
-      if (initial.current) {
-        if (!applyFirstFormat(editor, initial.current)) { unsupported(); return; }
-        if (initial.current.focusEditor) requestAnimationFrame(() => { if (active) editor.focus(); });
-        initial.current = undefined;
-      }
       setReady(true);
     }).catch(() => { if (active) unsupported(); });
     return () => { active = false; baseline.current = null; };
-  }, [editor, bytes, parts, t.wordEditUnsupported]);
+  }, [editor, bytes, parts]);
 
   function download(output: Uint8Array<ArrayBuffer>) {
     downloadBlob(fileStem(title) + '.docx', new Blob([output], { type: wordMime }));
@@ -272,9 +269,9 @@ function WordSession({ bytes, parts, locale, title, t, markdown, firstFormat, un
     if (!text) { report(); return; }
     if (range.scope.kind !== 'body') { report(null); return; }
     const block = editor.getParagraphText(range.head.blockId);
-    const paragraph = block ? uniqueRange(markdown, block.acceptedText) : undefined;
-    const selection = paragraph && range.head.blockId === range.anchor.blockId
-      ? uniqueRange(markdown, text, paragraph.start, paragraph.end) : uniqueRange(markdown, text);
+    const selection = block && range.head.blockId === range.anchor.blockId
+      ? passageRange(markdown, block.acceptedText, text, Math.min(range.head.offset, range.anchor.offset))
+      : uniqueRange(markdown, text);
     report(selection ? { ...selection, source: markdown } : null);
   }
   useImperativeHandle(handle, () => ({
@@ -294,7 +291,10 @@ function WordSession({ bytes, parts, locale, title, t, markdown, firstFormat, un
 
   useEffect(() => {
     if (!ready || !editor) return;
-    const timer = setTimeout(() => onText(editor.getParagraphs().map(block => block.acceptedText.replaceAll('\uFFFC', '')).join('\n')), 180);
+    const reportText = () => onText(editor.getParagraphs().map(block => block.acceptedText.replaceAll('\uFFFC', '')).join('\n'));
+    // Initial statistics signal entry readiness. Only debounce subsequent edits.
+    if (!generation) return reportText();
+    const timer = setTimeout(reportText, 180);
     return () => clearTimeout(timer);
   }, [ready, editor, generation, onText]);
 

@@ -7,3 +7,7 @@ Trace the actual connection. For example, one strand may select interviewees, sh
 When a conclusion claims agreement, compare the construct, unit, population and occasion on each side. Preserve genuine agreement, complementary explanations and discordant results with their scope. If a purposeful subsample qualifies an aggregate, state which inference changes. Seek an explanation only where the manuscript supplies evidence for it. Avoid pooling denominators, treating themes as prevalence, or inferring a mechanism from co-occurrence.
 
 Distinguish a reported integration method from two results placed side by side. A quotation in a survey or a count in an interview study alone establishes neither a second analysis nor integration. When the manuscript claims mixed methods but the connection is unclear, retain the author's stated intent and locate the reporting gap. When only an excerpt is available, identify what the excerpt establishes and what material would resolve uncertainty. A single-strand manuscript can be adequate for its stated question.
+
+## Evidence to compare
+
+- mixed-methods — strand samples, point of integration, disagreement, joint inference

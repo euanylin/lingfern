@@ -11,12 +11,13 @@ test('ordinary edits preserve literal plain-text headings, lists, table-like lin
   await page.getByRole('region', { name: '文件', exact: true }).getByLabel('打开', { exact: true }).setInputFiles({
     name: 'Study notes.txt', mimeType: 'text/plain', buffer: Buffer.from(source.replaceAll('\n', '\r\n')),
   });
-  const editor = page.getByRole('textbox', { name: '文档正文' });
+  const editor = page.locator('#root .docx-pages');
   await expect(editor).toContainText('Indented note', { timeout: 20000 });
-  await editor.click();
-  await editor.press('ControlOrMeta+End');
+  await editor.locator('.layout-run-text').last().click();
+  await page.keyboard.press('End');
   await page.keyboard.insertText(' updated');
-  await editor.press('ControlOrMeta+s');
+  await expect(editor).toContainText('Indented note updated');
+  await page.keyboard.press('ControlOrMeta+s');
   await expect(page.locator('.writing-footer [data-saved]')).toBeVisible();
   await page.reload();
   await expect(editor).toContainText('Indented note updated');

@@ -100,6 +100,42 @@ test('a failed initial answer read releases the claimed session and retries befo
   await expect(page.locator('.material-workspace')).toBeVisible();
 });
 
+test('a failed answer stays recoverable when a profile switch is declined', async ({ page }) => {
+  const { id, lesson } = await openSnapshot(page, 'a1-reading', true);
+  await focusQuestion(page, lesson, 0);
+  await page.evaluate(async () => {
+    const { sessions } = await import('/src/data/db.ts' as string);
+    const update = sessions.update.bind(sessions);
+    sessions.update = (id: string, changes: { workspace?: unknown }) => {
+      if (changes.workspace) {
+        sessions.update = update;
+        throw new Error('Synthetic draft failure');
+      }
+      return update(id, changes);
+    };
+  });
+  const answer = page.getByRole('radio', { name: 'At the library.' });
+  await answer.check();
+  const retry = page.locator('.material-workspace [role=alert]').getByRole('button', { name: '重试', exact: true });
+  await expect(retry).toBeVisible();
+  const prompts: string[] = [];
+  page.on('dialog', async dialog => { prompts.push(dialog.message()); await dialog.dismiss(); });
+  await page.evaluate(async () => {
+    const { profiles, settings } = await import('/src/data/db.ts' as string);
+    await profiles.add({ id: 'other', name: 'Other', createdAt: new Date().toISOString() });
+    await settings.put({ key: 'activeProfile', value: 'other' });
+  });
+  await expect.poll(() => prompts.length).toBe(1);
+  await expect(answer).toBeChecked();
+  await retry.click();
+  await expect(retry).toHaveCount(0);
+  await expect.poll(() => page.evaluate(async ({ id, questionId }) => {
+    const { sessions } = await import('/src/data/db.ts' as string);
+    const session = await sessions.get(id);
+    return [session.profileId, session.workspace.drafts[questionId]];
+  }, { id, questionId: lesson.materials[0].questions[0].id })).toEqual(['local-guest', 1]);
+});
+
 test('switching profiles preserves drafts queued behind an unfinished save', async ({ page, context }) => {
   await page.route(/\/src\/data\/db\.ts(?:\?.*)?$/, async route => {
     const response = await route.fetch();

@@ -1,9 +1,19 @@
 {
-  "description": "Latih kemampuan membaca dan menyimak bahasa Inggris sesuai ritme Anda dengan Lingfern. Belajar secara offline, simpan kemajuan, dan sinkronkan melalui GitHub jika diinginkan.",
-  "dictionary": "Cari kata bahasa Inggris di Open English WordNet, baca definisinya, dan simpan maknanya sebagai markah. Unduh kamus untuk digunakan secara offline.",
-  "ipa": "Jelajahi Alfabet Fonetis Internasional melalui bagan vokal dan konsonan, panduan artikulasi, serta contoh pelafalan.",
-  "grammar": "Pelajari penggunaan bahasa Inggris melalui penjelasan, contoh, kesalahan umum, dan entri terkait. Unduh referensi untuk digunakan secara offline.",
-  "trees": "Gambar pohon sintaksis (konstituen, dependensi, X-bar, CCG, dan lainnya) dari tanda kurung, kerangka, atau kalimat, lalu ekspor ke SVG, PNG, atau PDF.",
-  "writing": "Tulis dan sunting dokumen Markdown dan Word di Lingfern, bahkan saat offline. Simpan draf di perangkat ini dan pulihkan versi sebelumnya.",
-  "about": "Kenali Lingfern, perangkat lunak sumber terbuka, sumber belajar, lisensi, dan informasi kontaknya."
+  "description": "Latih keterampilan membaca dan menyimak bahasa Inggris di Lingfern. Unduh materi untuk belajar luring, buka kamus, bandingkan bunyi, dan sunting dokumen Word.",
+  "dictionary": "Cari kata dan frasa bahasa Inggris, baca definisi dan contoh, lalu tandai makna tertentu. Unduh Open English WordNet untuk menggunakannya secara luring.",
+  "ipa": "Jelajahi bunyi 13 bahasa pada bagan Alfabet Fonetis Internasional (IPA). Dengarkan bunyi dan contoh kata, lalu bandingkan dua bahasa dalam tampilan terperinci.",
+  "grammar": "Telusuri kamus penggunaan bahasa Inggris menurut kata kunci atau abjad. Bandingkan ungkapan serupa melalui pola kalimat, contoh, dan catatan kesalahan umum.",
+  "trees": "Buat pohon sintaksis dan morfologi untuk kalimat, frasa, dan kata bahasa Inggris. Sunting dan ekspor pohon atau minta asisten AI meninjaunya.",
+  "writing": "Sunting dokumen Word (DOCX) dan draf Markdown dalam tampilan halaman. Pulihkan versi yang tersimpan di perangkat atau minta saran dari asisten AI.",
+  "about": "Baca informasi dalam bahasa Inggris tentang komponen sumber terbuka Lingfern, sumber dan lisensi materi serta rekaman, dan kontak pengelola.",
+  "today": "Baca kutipan hari ini dan pilih topik, materi, serta jenis soal untuk berlatih membaca, menyimak, atau keduanya.",
+  "start": "Pilih bahasa, tujuan, dan minat. Atur tingkat awal membaca dan menyimak secara terpisah.",
+  "progress": "Tinjau jawaban dan umpan balik latihan membaca dan menyimak atau lanjutkan latihan yang belum selesai.",
+  "learn": "Baca teks atau dengarkan rekaman, jawab pertanyaan, lalu kirim jawaban untuk mendapatkan umpan balik.",
+  "library": "Buka kamus, bagan IPA, dan penyunting pohon struktur. Unduh materi untuk belajar luring atau impor paket ZIP yang kompatibel.",
+  "saved": "Pelajari kembali kata bahasa Inggris beserta makna yang Anda tandai dan kelola markah kamus.",
+  "history": "Lihat kembali riwayat pencarian kata, penggunaan bahasa, dan simbol IPA serta buka pohon struktur yang telah Anda beri nama dan simpan.",
+  "settings": "Atur bahasa, tampilan, dan preferensi belajar. Kelola profil, cadangan, dan sinkronisasi opsional dengan GitHub.",
+  "api": "Kelola kunci API dan pilih model untuk bantuan menulis dan penilaian jawaban latihan membaca dan menyimak.",
+  "growth": "Pilih teman hari ini, sesuaikan tampilannya atau impor gambar sendiri, lalu lihat pratinjau tahap pertumbuhannya."
 }

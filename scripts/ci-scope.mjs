@@ -5,7 +5,7 @@ import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 const browser = names => names.split(' ').map(name => `tests/browser/${name}.spec.ts`);
-const controls = browser('desktop-layout nav-display picker modal-surfaces learning-layout reference button-feedback arabic-layout refresh-paint theme-palettes');
+const controls = browser('desktop-layout nav-display picker modal-surfaces learning-layout reference button-feedback arabic-layout refresh-paint theme-palettes control-stability disclosure-motion surface-motion group-option-motion');
 const targets = {
   'style.css': controls,
   'MaterialWorkspace.css': browser('learning-layout reader-ui material-workspace question-sheet-keyboard'),
@@ -13,34 +13,38 @@ const targets = {
   'About.tsx': browser('about'), 'aboutCopy.ts': browser('about'), 'GutenbergLicence.tsx': browser('about reference'),
   'Fern.tsx': browser('fern'), 'NavIcon.tsx': browser('nav-display'),
   'PlaybackIcon.tsx': browser('listening'),
-  'SettingsPicker.tsx': browser('picker theme-metadata practice-options theme-palettes settings-picker-toggle'),
+  'SettingsPicker.tsx': browser('picker theme-metadata practice-options theme-palettes settings-picker-toggle writing-picker-scroll'),
   'touchFeedback.ts': browser('touch-feedback nav-display button-feedback'),
   'cardInteraction.ts': browser('touch-feedback task-detail-motion'),
   'scrollbarVisibility.ts': browser('scrollbars'),
-  'modal.ts': browser('modal-surfaces question-sheet-keyboard'),
+  'modal.ts': browser('modal-surfaces question-sheet-keyboard surface-motion'),
   'useTaskDialog.ts': browser('modal-surfaces task-detail practice-options task-detail-motion'),
   'IpaChart.css': browser('ipa-tables ipa-view-switch'),
 };
 export const uiTargets = Object.fromEntries(Object.entries(targets).map(([name, tests]) => ['src/app/' + name, tests]));
 uiTargets['public/ui-tokens.css'] = controls;
-const unitTargets = ['tests/locales.test.ts', 'tests/localeLoading.test.ts', 'tests/fern.test.ts', 'tests/settingsPickerPosition.test.ts', 'tests/palettes.test.ts', 'tests/initial-interface.test.ts'];
+const unitTargets = ['tests/locales.test.ts', 'tests/localeLoading.test.ts', 'tests/fern.test.ts', 'tests/settingsPickerPosition.test.ts', 'tests/palettes.test.ts', 'tests/initial-interface.test.ts', 'tests/pressable-controls.test.ts'];
+const browserTargets = new Set([...Object.values(uiTargets).flat(), ...browser('locales')]);
 // Public assets and licence sources are build inputs, including their Markdown files.
-const document = name => name.endsWith('.md') && name !== 'BRAND.md'
-  && (!name.includes('/') || name.startsWith('docs/') || name.startsWith('scripts/') || name === 'src/locales/README.md');
-const full = () => ({ kind: 'full', browser: [], units: [] });
+const document = name => name.endsWith('.md') && !['BRAND.md', 'Dependency_Notices.md'].includes(name)
+  && (!name.includes('/') || name.startsWith('docs/') || name.startsWith('scripts/'));
+export const full = () => ({ kind: 'full', browser: [], units: [] });
+const validPath = name => typeof name === 'string' && !name.includes('\\') && ![...name].some(char => char < ' ')
+  && name.split('/').every(part => part && part !== '.' && part !== '..');
 
 export async function classifyChanges(files, read = async () => { throw Error('Missing version snapshots'); }) {
-  if (!Array.isArray(files) || files.length >= 300) return full();
+  if (!Array.isArray(files) || !files.length || files.length >= 300) return full();
   const selected = new Set(), versions = [];
   for (const file of files) {
-    if (!file || typeof file.filename !== 'string' || !['added', 'modified', 'removed', 'renamed'].includes(file.status)) return full();
+    if (!file || !validPath(file.filename) || !['added', 'modified', 'removed', 'renamed'].includes(file.status)) return full();
+    if (file.status === 'renamed' ? !validPath(file.previous_filename) : file.previous_filename !== undefined) return full();
     if (document(file.filename) && (!file.previous_filename || document(file.previous_filename))) continue;
     if (file.status !== 'modified' && file.status !== 'added') return full();
     const name = file.filename;
     if (['package.json', 'package-lock.json'].includes(name) && file.status === 'modified') { versions.push(name); continue; }
-    if (uiTargets[name]) { uiTargets[name].forEach(test => selected.add(test)); continue; }
+    if (Object.hasOwn(uiTargets, name)) { uiTargets[name].forEach(test => selected.add(test)); continue; }
     if (/^src\/locales\/[\w-]+\/(messages|teaching)\.json$/.test(name)) { browser('locales').forEach(test => selected.add(test)); continue; }
-    if (Object.values(uiTargets).some(tests => tests.includes(name)) || name === 'tests/browser/locales.spec.ts') { selected.add(name); continue; }
+    if (browserTargets.has(name)) { selected.add(name); continue; }
     if (unitTargets.includes(name)) continue;
     return full();
   }
@@ -53,7 +57,7 @@ export async function classifyChanges(files, read = async () => { throw Error('M
     if (JSON.stringify(snapshots[0]) !== JSON.stringify(snapshots[1])) return full();
   }
   if (!selected.size && !versions.length && files.every(file => document(file.filename))) return { kind: 'docs', browser: [], units: [] };
-  return { kind: 'ui', browser: [...new Set([...browser('desktop-layout'), ...selected])].sort(), units: unitTargets };
+  return { kind: 'ui', browser: [...new Set([...browser('desktop-layout'), ...selected])].sort(), units: [...unitTargets] };
 }
 
 const shaPattern = /^[a-f0-9]{40}$/;
@@ -66,18 +70,21 @@ export function verifiedBaseline(runs, repository, base) {
     && run.path?.split('@')[0] === '.github/workflows/checks.yml');
   if (!matching.length || matching.some(run => run.status !== 'completed')) return false;
   for (const run of matching) assert(Number.isFinite(Date.parse(run.updated_at)), 'Missing baseline timestamp');
-  matching.sort((a, b) => Date.parse(b.updated_at) - Date.parse(a.updated_at));
-  return successfulMain(matching[0], repository);
+  const latest = Math.max(...matching.map(run => Date.parse(run.updated_at)));
+  return matching.every(run => Date.parse(run.updated_at) < latest || successfulMain(run, repository));
 }
 
 export async function compareScope(get, repository, base, head) {
   assert(shaPattern.test(base) && shaPattern.test(head));
   const comparison = await get(`/repos/${repository}/compare/${base}...${head}?per_page=1`);
   assert(['ahead', 'identical'].includes(comparison.status) && comparison.merge_base_commit?.sha === base, 'Unverified ancestry');
+  if (comparison.status === 'identical') return full();
   const read = async (name, ref) => {
     const result = await get(`/repos/${repository}/contents/${name}?ref=${ref === 'base' ? base : head}`);
-    assert(result.encoding === 'base64' && result.size < 2 * 1024 * 1024);
-    return Buffer.from(result.content, 'base64').toString('utf8');
+    assert(result.encoding === 'base64' && result.size > 0 && result.size < 2 * 1024 * 1024);
+    const bytes = Buffer.from(result.content, 'base64');
+    assert.equal(bytes.length, result.size, 'Incomplete package metadata');
+    return bytes.toString('utf8');
   };
   return classifyChanges(comparison.files, read);
 }
@@ -104,6 +111,19 @@ export function canScope(repository, event, attempt, headRepository, baseRef) {
   return repository === 'euanylin/lingfern' && attempt === '1' && (event === 'push' || event === 'pull_request' && headRepository === repository && baseRef === 'main');
 }
 
+export function assertPlan(plan, head) {
+  assert(shaPattern.test(head) && plan.head === head && shaPattern.test(plan.base) && ['docs', 'ui', 'full'].includes(plan.kind));
+  if (plan.kind !== 'full') assert(plan.base !== head && plan.base !== '0'.repeat(40));
+  if (plan.kind === 'ui') {
+    assert.deepEqual(plan.units, unitTargets);
+    assert(Array.isArray(plan.browser) && plan.browser.includes('tests/browser/desktop-layout.spec.ts'));
+    assert(plan.browser.every(path => browserTargets.has(path)) && new Set(plan.browser).size === plan.browser.length);
+  } else {
+    assert.deepEqual(plan.browser, []);
+    assert.deepEqual(plan.units, []);
+  }
+}
+
 if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.meta.url) {
   const [mode] = process.argv.slice(2), file = resolve(process.env.RUNNER_TEMP ?? '/tmp', 'lingfern-ci-plan.json');
   assert(process.argv.length === 3 && ['--select', '--assert', '--run-ui'].includes(mode));
@@ -120,12 +140,13 @@ if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.m
     console.log(JSON.stringify({ ...plan, head }));
   } else {
     const plan = JSON.parse(await readFile(file, 'utf8'));
-    assert(plan.head === process.env.GITHUB_SHA && shaPattern.test(plan.base) && ['docs', 'ui', 'full'].includes(plan.kind));
+    assertPlan(plan, process.env.GITHUB_SHA);
     if (mode === '--run-ui') {
-      assert(plan.kind === 'ui' && plan.browser.length && plan.units.length);
-      for (const name of [...plan.browser, ...plan.units]) { assert(/^tests\/[\w/.-]+\.(spec\.ts|test\.ts)$/.test(name)); await access(name); }
-      for (const args of [['vitest', 'run', ...plan.units], ['playwright', 'test', ...plan.browser]]) {
-        const result = spawnSync('npm', ['exec', '--', ...args], { stdio: 'inherit' });
+      assert.equal(plan.kind, 'ui');
+      for (const name of [...plan.browser, ...plan.units]) await access(name);
+      for (const args of [['node_modules/vitest/vitest.mjs', 'run', ...plan.units], ['node_modules/@playwright/test/cli.js', 'test', ...plan.browser]]) {
+        const result = spawnSync(process.execPath, args, { stdio: 'inherit' });
+        if (result.error) throw result.error;
         assert.equal(result.status, 0, 'Scoped regression failed');
       }
     }

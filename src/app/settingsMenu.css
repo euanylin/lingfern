@@ -1,0 +1,42 @@
+/* Titled model lists share the regular picker, including the API defaults
+   and the model selector in reading and listening feedback. */
+.setting-menu[data-titled] {
+  width: 268px; padding: 6px; color: var(--ink);
+  --button-hover-transform: none; --button-press-transform: none;
+}
+.setting-menu-title {
+  flex: none; display: flex; align-items: center; min-width: 0; gap: 4px;
+  padding: 6px 10px; color: var(--muted); background: transparent;
+  font-size: .8125rem; font-weight: 600; line-height: 1.4; text-align: start;
+  white-space: normal; overflow-wrap: anywhere;
+}
+button.setting-menu-title { padding-inline-start: 6px; min-height: 36px; }
+.setting-menu-title svg {
+  flex: none; width: 16px; height: 16px; fill: none; stroke: currentColor;
+  stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round;
+}
+.setting-menu-title:dir(rtl) svg { transform: scaleX(-1); }
+.setting-menu[data-titled] .setting-menu-scroll {
+  overscroll-behavior: contain; scrollbar-width: thin;
+}
+.setting-menu[data-titled] [role=option] {
+  justify-content: space-between; min-height: 36px; gap: 8px; padding: 6px 10px;
+  font-size: .875rem; line-height: 1.4; white-space: normal; overflow-wrap: anywhere;
+}
+.setting-menu[data-titled] [role=option] > bdi { min-width: 0; }
+.setting-menu[data-titled] .setting-check { order: 1; color: var(--ink); }
+.setting-menu[data-titled] .setting-check svg { stroke-width: 1.6; }
+@media (pointer: coarse) {
+  .setting-menu[data-titled] :is(button.setting-menu-title,[role=option]) { min-height: 44px; }
+}
+@media (hover:hover) and (pointer:fine) {
+  :where(:root:not([data-touch-input])) .setting-menu[data-titled] button:not(:disabled):hover { background: var(--interactive-hover); }
+}
+/* Touch browsers can leave :hover on the next row after the pages swap. */
+:where(:root[data-touch-input]) .setting-menu[data-titled] [role=option]:hover:not([data-touch-active],:active) { background: transparent; }
+.setting-menu[data-titled] button:is(:active,[data-touch-active]) {
+  background: var(--button-hover); transform: none;
+}
+:root:not([data-pointer-input]) .setting-menu[data-titled] button:focus-visible {
+  outline: var(--focus-ring-width,2px) solid var(--focus); outline-offset: -2px; box-shadow: none; text-decoration: none;
+}

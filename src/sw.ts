@@ -12,7 +12,16 @@ import { assetHistorySchema, isBuildAsset, nextAssetHistory, type AssetHistory }
 const sw = self as unknown as ServiceWorkerGlobalScope & { lingfernPrecache: PrecacheEntry[] };
 const precache = new PrecacheController();
 const matchPrecache = (url: string) => precache.matchPrecache(url);
-const serveCached = (request: Request, response: Response) => request.headers.has('Range') ? createPartialResponse(request, response) : response;
+function serveCached(request: Request, response: Response) {
+  if (request.headers.has('Range')) return createPartialResponse(request, response);
+  // Previously installed packages may still carry the old download-only Markdown type.
+  if (request.mode === 'navigate' && response.headers.get('Content-Type')?.startsWith('text/markdown')) {
+    const headers = new Headers(response.headers);
+    headers.set('Content-Type', 'text/plain; charset=utf-8');
+    return new Response(response.body, { status: response.status, headers });
+  }
+  return response;
+}
 let resourcePaths: Promise<Map<string, { id: string; version: string; bytes: number; sha256: string }>> | undefined;
 const paths = () => resourcePaths ??= (async () => {
   const cached = await (await caches.open(catalogueCacheName)).match(cataloguePath);
@@ -111,7 +120,14 @@ sw.addEventListener('activate', event => {
     await sw.clients.claim();
   })());
 });
-registerRoute(new PrecacheRoute(precache));
+registerRoute(new PrecacheRoute(precache, {
+  // Static Assets encodes package versions in links. Installed copies use the file name.
+  urlManipulation: ({ url }) => {
+    if (!url.pathname.startsWith('/licenses/') || !url.pathname.includes('%40')) return [];
+    url.pathname = url.pathname.replaceAll('%40', '@');
+    return [url];
+  },
+}));
 registerRoute(({ request, url }) => url.origin === sw.location.origin && !url.search &&
   !request.headers.has('Authorization') && isBuildAsset(url.pathname), async ({ event, request, url }) => {
   const state = await loadHistory();

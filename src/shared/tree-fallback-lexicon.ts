@@ -21,6 +21,8 @@ export function buildFallbackLexicon(groups: [number, string][], exceptions: Rec
   return {
     fallbackNouns: sets.noun, fallbackVerbs: sets.verb, fallbackAdjectives: sets.adjective, fallbackAdverbs: sets.adverb,
     fallbackVerbReadings, fallbackPos: posLookup(buckets, exceptions),
+    // Morphology needs evidence for the base itself, before POS inference.
+    fallbackHeadword: (word: string, part: WordNetPos) => decodePos(buckets.get(word[0])?.[word] ?? 0)[part] > 0,
     fallbackLemmas: (word: string, part: WordNetPos) => lemmaCandidates(word, exceptions, part),
   };
 }

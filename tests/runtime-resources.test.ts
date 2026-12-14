@@ -47,6 +47,39 @@ describe('runtime resource catalogue trust boundary', () => {
     fetcher.mockImplementation(async () => new Response('x'.repeat(catalogueMaxBytes + 1))); await module.loadRuntimeResources(true); expect(put).toHaveBeenCalledTimes(2); expect(identity).toHaveLength(2);
     fetcher.mockRejectedValue(new Error('offline')); await module.loadRuntimeResources(true); expect(identity).toHaveLength(2);
   });
+  it.each([
+    ['unchanged', 'r1', 'await-refresh', 0],
+    ['updated', 'r2', 'await-refresh', 1],
+    ['evicted during revalidation', 'r1', 'verify', 1],
+  ] as const)('handles a startup cache that is %s', async (_, version, mode, writes) => {
+    const network = Promise.withResolvers<Response>(), fresh = fixture();
+    fresh.offline.version = version;
+    let installed = true;
+    const put = vi.fn(), postMessage = vi.fn();
+    vi.stubGlobal('navigator', { onLine: true, serviceWorker: { controller: { postMessage } } });
+    vi.stubGlobal('caches', {
+      has: async () => installed,
+      open: async () => ({ match: async () => installed ? new Response(JSON.stringify(fixture())) : undefined, put }),
+    });
+    const fetcher = vi.fn(() => network.promise);
+    vi.stubGlobal('fetch', fetcher);
+    const module = await vi.importActual<typeof import('../src/data/runtimeResources')>('../src/data/runtimeResources');
+    const first = await module.loadRuntimeResources();
+    const group = first.offline.groups[0];
+    expect(first.offline.version).toBe('r1');
+    if (mode === 'verify') installed = false;
+    const refresh = module.loadRuntimeResources(mode);
+    network.resolve(new Response(JSON.stringify(fresh)));
+    await refresh;
+    expect(fetcher).toHaveBeenCalledTimes(1);
+    expect(first.offline.version).toBe(version);
+    expect(put).toHaveBeenCalledTimes(writes);
+    if (writes) {
+      expect(put.mock.calls[0][0]).toBe(module.cataloguePath);
+      expect(await put.mock.calls[0][1].json()).toEqual(fresh);
+    } else expect(first.offline.groups[0]).toBe(group);
+    expect(postMessage).toHaveBeenCalledWith({ type: 'RESOURCES_CATALOGUE_UPDATED' });
+  });
   it('serves cold and warm readers from the installed catalogue while mutations await the refresh', async () => {
     const cached = fixture(), fresh = fixture();
     fresh.offline.version = 'r2';

@@ -19,6 +19,7 @@ for (const pack of packs) {
   assert.equal(createHash('sha256').update(bytes).digest('hex'), pack.sha256, pack.id);
   if ('skill' in pack && pack.skill === 'listening') {
     const clips = Object.entries(unzipSync(bytes)).filter(([name]) => name.endsWith('.mp3'));
+    assert.equal(clips.length, pack.clips, `Clip count differs from the catalogue for ${pack.id}`);
     for (let index = 0; index < clips.length; index += 4) await Promise.all(clips.slice(index, index + 4).map(([, data]) => decode(data)));
     audio += clips.length;
   }

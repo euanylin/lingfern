@@ -132,7 +132,7 @@
         "@tiptap/pm",
         "@tiptap/starter-kit"
       ],
-      "role": "ProseMirror-based visual writing editor and Markdown conversion."
+      "role": "Parses Markdown and converts between Markdown and HTML for Writing."
     },
     {
       "name": "DOMPurify",
@@ -233,6 +233,15 @@
         "eslint"
       ],
       "role": "Source linting."
+    },
+    {
+      "name": "eslint-scope",
+      "license": "BSD-2-Clause",
+      "url": "https://github.com/eslint/js",
+      "packages": [
+        "eslint-scope"
+      ],
+      "role": "JavaScript binding analysis for production bundles."
     },
     {
       "name": "typescript-eslint",
@@ -351,8 +360,8 @@
       "families": []
     },
     {
-      "name": "FLEURS / FLORES-200 / Wikinews",
-      "terms": "FLEURS recordings: CC BY 4.0; FLORES transcripts: CC BY-SA 4.0, retaining original article terms",
+      "name": "FLEURS / FLORES-200",
+      "terms": "FLEURS recordings: CC BY 4.0. FLORES-200 transcripts: CC BY-SA 4.0. Articles from Wikinews, Wikibooks and Wikivoyage retain their individual terms",
       "url": "https://huggingface.co/datasets/google/fleurs",
       "families": [
         "fleurs"
@@ -361,7 +370,7 @@
     {
       "name": "VOA Learning English",
       "terms": "Credited original VOA productions; third-party material has separate rights",
-      "url": "https://learningenglish.voanews.com/p/6021.html",
+      "url": "https://learningenglish.voanews.com/p/6861.html",
       "families": [
         "voa"
       ]
@@ -493,6 +502,27 @@
       "url": "https://github.com/nltk/nltk",
       "role": "Adapted word splitting for Hol-CCG.",
       "notice": "/licenses/nltk-treebank/LICENSE.txt"
+    },
+    {
+      "name": "Crosstem",
+      "license": "MIT",
+      "url": "https://github.com/droidmaximus/crosstem",
+      "role": "Graph search adapted for English morphology trees.",
+      "notice": "/licenses/english-morphology/Crosstem-MIT.txt"
+    },
+    {
+      "name": "MorphyNet",
+      "license": "CC BY-SA 3.0",
+      "url": "https://github.com/kbatsuren/MorphyNet",
+      "role": "English derivational relationships and inflectional paradigms, filtered and adapted by Lingfern.",
+      "notice": "/licenses/english-morphology/README.md"
+    },
+    {
+      "name": "SIGMORPHON 2022 Morpheme Segmentation",
+      "license": "CC BY-SA 3.0",
+      "url": "https://github.com/sigmorphon/2022SegmentationST",
+      "role": "English compound boundaries adapted from the word-level training split.",
+      "notice": "/licenses/english-morphology/README.md"
     },
     {
       "name": "ONNX Runtime Web",

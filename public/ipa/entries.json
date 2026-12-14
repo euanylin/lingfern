@@ -1,6 +1,6 @@
 {
   "accent": "General American (broad transcription)",
-  "reviewStatus": "draft; isolated-sound clips and example-word mappings require independent listening review; /ɝ/ and /ɚ/ share a rhotic-vowel demonstration and differ chiefly by stress",
+  "reviewStatus": "Draft. Isolated sounds and example-word mappings require independent listening review. The targets [ɝ] and [ɚ] share a demonstration. Both are written /əɹ/ in the broad word transcriptions.",
   "entries": [
     {
       "ipa": "i",
@@ -10,7 +10,7 @@
       "bold": "ee",
       "after": "",
       "transcription": "/si/",
-      "audio": "/ipa/audio/see.mp3",
+      "audio": "/ipa/audio/v2/see.mp3",
       "soundAudio": "/ipa/phonemes/sound-01.mp3",
       "category": "simple-vowel"
     },
@@ -57,7 +57,7 @@
       "before": "f",
       "bold": "a",
       "after": "ther",
-      "transcription": "/ˈfɑðɚ/",
+      "transcription": "/ˈfɑðəɹ/",
       "audio": "/ipa/audio/v2/father.mp3",
       "soundAudio": "/ipa/phonemes/sound-05.mp3",
       "category": "simple-vowel"
@@ -129,8 +129,8 @@
       "before": "b",
       "bold": "ir",
       "after": "d",
-      "transcription": "/bɝd/",
-      "audio": "/ipa/audio/bird.mp3",
+      "transcription": "/bəɹd/",
+      "audio": "/ipa/audio/v2/bird.mp3",
       "soundAudio": "/ipa/phonemes/sound-11.mp3",
       "category": "rhotic-vowel"
     },
@@ -141,7 +141,7 @@
       "before": "fath",
       "bold": "er",
       "after": "",
-      "transcription": "/ˈfɑðɚ/",
+      "transcription": "/ˈfɑðəɹ/",
       "audio": "/ipa/audio/v2/father.mp3",
       "soundAudio": "/ipa/phonemes/sound-11.mp3",
       "category": "rhotic-vowel"
@@ -202,7 +202,7 @@
       "bold": "o",
       "after": "",
       "transcription": "/ɡoʊ/",
-      "audio": "/ipa/audio/go.mp3",
+      "audio": "/ipa/audio/v2/go.mp3",
       "soundAudio": "/ipa/phonemes/sound-16.mp3",
       "category": "diphthong"
     },
@@ -242,7 +242,7 @@
       "bold": "t",
       "after": "ea",
       "transcription": "/ti/",
-      "audio": "/ipa/audio/tea.mp3",
+      "audio": "/ipa/audio/v2/tea.mp3",
       "soundAudio": "/ipa/phonemes/sound-19.mp3",
       "category": "stop",
       "voicing": "voiceless",
@@ -270,7 +270,7 @@
       "bold": "k",
       "after": "ey",
       "transcription": "/ki/",
-      "audio": "/ipa/audio/key.mp3",
+      "audio": "/ipa/audio/v2/key.mp3",
       "soundAudio": "/ipa/phonemes/sound-21.mp3",
       "category": "stop",
       "voicing": "voiceless",
@@ -284,7 +284,7 @@
       "bold": "g",
       "after": "o",
       "transcription": "/ɡoʊ/",
-      "audio": "/ipa/audio/go.mp3",
+      "audio": "/ipa/audio/v2/go.mp3",
       "soundAudio": "/ipa/phonemes/sound-22.mp3",
       "category": "stop",
       "voicing": "voiced",
@@ -326,7 +326,7 @@
       "bold": "th",
       "after": "ink",
       "transcription": "/θɪŋk/",
-      "audio": "/ipa/audio/think.mp3",
+      "audio": "/ipa/audio/v2/think.mp3",
       "soundAudio": "/ipa/phonemes/sound-25.mp3",
       "category": "fricative",
       "voicing": "voiceless",
@@ -354,7 +354,7 @@
       "bold": "s",
       "after": "un",
       "transcription": "/sʌn/",
-      "audio": "/ipa/audio/sun.mp3",
+      "audio": "/ipa/audio/v2/sun.mp3",
       "soundAudio": "/ipa/phonemes/sound-27.mp3",
       "category": "fricative",
       "voicing": "voiceless",
@@ -410,7 +410,7 @@
       "bold": "h",
       "after": "at",
       "transcription": "/hæt/",
-      "audio": "/ipa/audio/hat.mp3",
+      "audio": "/ipa/audio/v2/hat.mp3",
       "soundAudio": "/ipa/phonemes/sound-31.mp3",
       "category": "fricative",
       "voicing": "voiceless"
@@ -422,7 +422,7 @@
       "before": "",
       "bold": "ch",
       "after": "air",
-      "transcription": "/tʃɛr/",
+      "transcription": "/tʃɛɹ/",
       "audio": "/ipa/audio/v2/chair.mp3",
       "soundAudio": "/ipa/phonemes/sound-32.mp3",
       "category": "affricate",
@@ -451,7 +451,7 @@
       "bold": "m",
       "after": "an",
       "transcription": "/mæn/",
-      "audio": "/ipa/audio/man.mp3",
+      "audio": "/ipa/audio/v2/man.mp3",
       "soundAudio": "/ipa/phonemes/sound-34.mp3",
       "category": "nasal",
       "voicing": "voiced"
@@ -464,7 +464,7 @@
       "bold": "n",
       "after": "o",
       "transcription": "/noʊ/",
-      "audio": "/ipa/audio/no.mp3",
+      "audio": "/ipa/audio/v2/no.mp3",
       "soundAudio": "/ipa/phonemes/sound-35.mp3",
       "category": "nasal",
       "voicing": "voiced"
@@ -490,7 +490,7 @@
       "bold": "l",
       "after": "eg",
       "transcription": "/lɛɡ/",
-      "audio": "/ipa/audio/leg.mp3",
+      "audio": "/ipa/audio/v2/leg.mp3",
       "soundAudio": "/ipa/phonemes/sound-37.mp3",
       "category": "approximant",
       "voicing": "voiced"
@@ -503,7 +503,7 @@
       "bold": "r",
       "after": "ed",
       "transcription": "/ɹɛd/",
-      "audio": "/ipa/audio/red.mp3",
+      "audio": "/ipa/audio/v2/red.mp3",
       "soundAudio": "/ipa/phonemes/sound-38.mp3",
       "category": "approximant",
       "voicing": "voiced"
@@ -516,7 +516,7 @@
       "bold": "y",
       "after": "es",
       "transcription": "/jɛs/",
-      "audio": "/ipa/audio/yes.mp3",
+      "audio": "/ipa/audio/v2/yes.mp3",
       "soundAudio": "/ipa/phonemes/sound-39.mp3",
       "category": "approximant",
       "voicing": "voiced"
@@ -529,7 +529,7 @@
       "bold": "w",
       "after": "et",
       "transcription": "/wɛt/",
-      "audio": "/ipa/audio/wet.mp3",
+      "audio": "/ipa/audio/v2/wet.mp3",
       "soundAudio": "/ipa/phonemes/sound-40.mp3",
       "category": "approximant",
       "voicing": "voiced"

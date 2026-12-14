@@ -7,6 +7,40 @@ import { languagePacks } from '../../src/locales';
 
 test.use({ timezoneId: 'Asia/Shanghai' });
 
+test('an incomplete companion blocks download until its missing bytes arrive', async ({ page }) => {
+  const t = languagePacks['zh-Hans'].profileBackup;
+  await page.goto('/settings');
+  await expect(page.locator('.profile-backup .setting-trigger')).toHaveAttribute('data-value', 'local-guest');
+  const piece = await page.evaluate(async () => {
+    const { commitGarden } = await import('/src/data/garden.ts' as string);
+    const { cat } = await import('/src/growth/cat.ts' as string);
+    const { syncEvents } = await import('/src/data/db.ts' as string);
+    const profile = 'local-guest', id = 'test-cat';
+    await commitGarden(profile, '', { id, work: { ...cat(), id }, apply: true, look: {} });
+    const row = await syncEvents.where('[profileId+type]').equals([profile, 'growth_piece']).first();
+    await syncEvents.delete([profile, row.id]);
+    return row;
+  });
+  let downloads = 0;
+  page.on('download', () => { downloads++; });
+  await page.locator('.backup-download').click();
+  const dialog = page.getByRole('dialog', { name: t.exportTitle });
+  const save = dialog.getByRole('button', { name: t.save, exact: true });
+  await save.click();
+  await expect(dialog.getByRole('alert')).toHaveText(t.incompleteArtwork);
+  expect(downloads).toBe(0);
+  await page.evaluate(async row => {
+    const { syncEvents } = await import('/src/data/db.ts' as string);
+    await syncEvents.add(row);
+  }, piece);
+  const [file] = await Promise.all([page.waitForEvent('download'), save.click()]);
+  expect(downloads).toBe(1);
+  await expect(dialog).toHaveCount(0);
+  await expect(page.locator('.profile-backup [role=status]')).toHaveText(t.prepared);
+  await page.getByLabel(t.choose).setInputFiles((await file.path())!);
+  await expect(page.locator('.backup-preview')).toContainText(t.preview);
+});
+
 for (const touch of [false, true]) test.describe(`modal focus ${touch ? 'touch' : 'mouse'}`, () => {
   test.use({ viewport: { width: touch ? 390 : 1440, height: 900 }, hasTouch: touch, colorScheme: touch ? 'light' : 'dark' });
 
@@ -222,6 +256,9 @@ for (const [locale, profileLabel, exportLabel, importLabel, copyLabel, done] of 
     await page.locator('.backup-file-button').click();
     await (await chooser).setFiles({ name: 'synthetic-profile.zip', mimeType: 'application/zip', buffer: bytes });
     await expect(page.locator('.backup-preview')).toContainText(name);
+    const title = languagePacks[locale as keyof typeof languagePacks].profileBackup.preview;
+    await expect(page.locator('.backup-preview strong')).toContainText(title + (locale === 'zh-Hans' ? '：' : ': ') + name);
+    await expect(page.locator('.backup-preview [dir=ltr]')).toContainText('KiB');
     await page.getByRole('button', { name: importLabel, exact: true }).click();
     await expect(page.getByRole('status').filter({ hasText: done })).toBeVisible();
     await expect(page.getByRole('button', { name: new RegExp(`^${profileLabel}:`) })).toContainText(name);
@@ -305,7 +342,7 @@ for (const locale of ['zh-Hans', 'en', 'ar'] as const) test(`backup filename dia
     const selectedName = download.suggestedFilename().slice(0, -4);
     expect(JSON.parse(new TextDecoder().decode(files['manifest.json'])).profileName).toBe(selectedName);
     await page.getByLabel(t.choose).setInputFiles({ name: 'manually-renamed.zip', mimeType: 'application/zip', buffer: await readFile((await download.path())!) });
-    await expect(page.locator('.backup-preview strong')).toHaveText(`${t.preview}：${selectedName}`);
+    await expect(page.locator('.backup-preview strong')).toHaveText(t.preview + (locale === 'zh-Hans' ? '：' : ': ') + selectedName);
     await page.getByRole('button', { name: t.import, exact: true }).click();
     const picker = page.locator('.profile-backup .setting-trigger');
     await expect(picker).toHaveAttribute('aria-label', `${t.profile}: ${selectedName}`);

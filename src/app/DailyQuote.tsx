@@ -1,4 +1,3 @@
-import { RefreshIcon } from './RefreshIcon';
 import { contentText, messages } from '../locales';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { localDay, quoteSourceUrl } from '../core/dailyQuoteFormat';
@@ -63,18 +62,17 @@ export function takePreparedDailyQuote(date: Date, previous?: string) {
 }
 
 export function quoteNeedsExpansion(fullHeight: number, lineHeight: number) {
-  return Number.isFinite(fullHeight) && Number.isFinite(lineHeight) && lineHeight > 0 && fullHeight > lineHeight * 4 + 1;
+  // A fifth line takes less space than the expand button below a four-line preview.
+  return Number.isFinite(fullHeight) && Number.isFinite(lineHeight) && lineHeight > 0 && fullHeight > lineHeight * 5 + 1;
 }
 
 export function DailyQuote({ locale, onDayChange, initialSelection, onSelection, onEntryRead }: { locale: Locale; onDayChange: (day: string) => void; initialSelection?: DailyQuoteSelection; onSelection?: (selection: DailyQuoteSelection) => void; onEntryRead?: () => void }) {
   const [selection, setSelection] = useState<DailyQuoteSelection>(initialSelection);
-  const [animateQuote, setAnimateQuote] = useState(false);
   const current = useRef(selection);
   const request = useRef(0);
   const pendingDay = useRef<string | undefined>(undefined);
   const [failed, setFailed] = useState(false);
   useLayoutEffect(() => { if (selection || failed) onEntryRead?.(); }, [selection, failed, onEntryRead]);
-  const [loading, setLoading] = useState(false);
   const [retrying, setRetrying] = useState(false);
   const retryController = useRef<AbortController | undefined>(undefined);
   useEffect(() => () => retryController.current?.abort(), []);
@@ -86,9 +84,9 @@ export function DailyQuote({ locale, onDayChange, initialSelection, onSelection,
     catch { /* Keep the existing error visible for another explicit retry. */ }
     finally { retryController.current = undefined; if (!controller.signal.aborted) setRetrying(false); }
   }
-  async function choose(animate = false) {
+  async function choose() {
     const token = ++request.current;
-    setLoading(true); setFailed(false);
+    setFailed(false);
     let previous = current.current?.quote.id;
     try { previous ??= localStorage.getItem('lingfern:last-daily-quote') ?? undefined; } catch { /* Allow browsers with disabled storage. */ }
     try {
@@ -96,9 +94,9 @@ export function DailyQuote({ locale, onDayChange, initialSelection, onSelection,
       pendingDay.current = localDay(date);
       const prepared = takePreparedDailyQuote(date, previous);
       const next = prepared ? await prepared : await (await import('../core/dailyQuoteOnDemand')).dailyQuoteOnDemand(date, previous);
-      if (token === request.current) { current.current = next; setAnimateQuote(animate); setSelection(next); onSelection?.(next); }
+      if (token === request.current) { current.current = next; setSelection(next); onSelection?.(next); }
     } catch { if (token === request.current) setFailed(true); }
-    finally { if (token === request.current) { pendingDay.current = undefined; setLoading(false); } }
+    finally { if (token === request.current) pendingDay.current = undefined; }
   }
   const chooseRef = useRef(choose); chooseRef.current = choose;
   const t = labels[locale];
@@ -118,12 +116,22 @@ export function DailyQuote({ locale, onDayChange, initialSelection, onSelection,
       setOverflow(current => current && current.id === id && current.needed === needed ? current : { id, needed });
     };
     measure();
-    // Observe the full text, including when its parent clips it to four lines.
-    const observer = new ResizeObserver(measure);
+    // Updating the expanded height also resizes the document. Defer this
+    // write past ResizeObserver delivery, keeping the first measure synchronous.
+    let frame = 0;
+    const schedule = () => {
+      if (!frame) frame = requestAnimationFrame(() => { frame = 0; measure(); });
+    };
+    const observer = new ResizeObserver(schedule);
     observer.observe(text);
     document.fonts?.addEventListener('loadingdone', measure);
     void document.fonts?.ready.then(measure);
-    return () => { disposed = true; observer.disconnect(); document.fonts?.removeEventListener('loadingdone', measure); };
+    return () => {
+      disposed = true;
+      cancelAnimationFrame(frame);
+      observer.disconnect();
+      document.fonts?.removeEventListener('loadingdone', measure);
+    };
   }, [selection?.quote.id, locale]);
   useEffect(() => {
     setExpandedId(undefined);
@@ -139,21 +147,27 @@ export function DailyQuote({ locale, onDayChange, initialSelection, onSelection,
     document.addEventListener('visibilitychange', refresh);
     return () => { request.current++; pendingDay.current = undefined; clearInterval(timer); document.removeEventListener('visibilitychange', refresh); };
   }, [onDayChange]);
-  if (!selection) return <section className="daily-quote" data-pending={failed ? undefined : ''}><p role="status">{failed ? t.loadError : t.loading}</p>{failed && <button disabled={retrying} aria-busy={retrying} onClick={() => void retry()}>{messages('app')[locale].retry}</button>}</section>;
-  const expanded = expandedId === selection.quote.id;
-  const canExpand = overflow && overflow.id === selection.quote.id && overflow.needed;
-  return <section className="daily-quote" aria-labelledby="daily-quote-title" data-quote-id={selection.quote.id}>
-    {failed && <p role="status">{t.loadError} <button disabled={retrying} aria-busy={retrying} onClick={() => void retry()}>{messages('app')[locale].retry}</button></p>}
-    <div className="daily-quote-heading"><h2 id="daily-quote-title" className="sr-only">{t.title}</h2></div>
-    <blockquote data-expanded={expanded} data-replaced={animateQuote || undefined} key={selection.quote.id} id="daily-quote-text" lang="en-US" dir="ltr" aria-live="polite"><span ref={quoteText}>{selection.quote.text}</span></blockquote>
-    {canExpand && <button type="button" className="update-action" aria-expanded={expanded} aria-controls="daily-quote-text" onClick={() => setExpandedId(expanded ? undefined : selection.quote.id)}>{expanded ? t.collapse : t.expand}</button>}
-    <div className="daily-quote-source-row">
-      <div className="daily-quote-credit">
-        <p className="daily-quote-attribution" lang="en"><a href={quoteSourceUrl(selection.quote)} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer">{selection.quote.pageTitle}{selection.quote.locator && <> · <cite>{selection.quote.locator}</cite></>}</a></p>
-        {selection.event && <p className="daily-quote-event"><a href={selection.event.url} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer">{contentText(selection.event.labels, locale)}</a></p>}
-        {'kind' in selection.quote.rightsEvidence && selection.quote.rightsEvidence.kind === 'cc-by-4.0' && <p className="daily-quote-license"><a href={selection.quote.rightsEvidence.rightsUrl} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer">CC BY 4.0</a></p>}
+  const quote = selection?.quote;
+  const licensed = quote && 'kind' in quote.rightsEvidence && quote.rightsEvidence.kind === 'cc-by-4.0';
+  const expanded = !!quote && expandedId === quote.id;
+  const canExpand = overflow && overflow.id === quote?.id && overflow.needed;
+  return <section className="daily-quote" aria-labelledby="daily-quote-title" data-quote-id={quote?.id} data-pending={!quote && !failed ? '' : undefined}>
+    <h2 id="daily-quote-title" className="sr-only">{t.title}</h2>
+    {failed && <div className="daily-quote-error"><p role="status">{t.loadError}</p><button disabled={retrying} aria-busy={retrying} onClick={() => void retry()}>{messages('app')[locale].retry}</button></div>}
+    {!quote && !failed && <p className="sr-only" role="status">{t.loading}</p>}
+    {quote && <>
+      <blockquote data-expanded={canExpand ? expanded : undefined} key={quote.id} id="daily-quote-text" lang="en-US" dir="ltr" aria-live="polite"><span ref={quoteText}>{quote.text}</span></blockquote>
+      {canExpand && <button type="button" className="update-action" aria-expanded={expanded} aria-controls="daily-quote-text" onClick={() => setExpandedId(expanded ? undefined : quote.id)}>
+        {expanded ? t.collapse : t.expand}
+        <svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg>
+      </button>}
+      <div className="daily-quote-credit" dir="ltr">
+        <p className="daily-quote-attribution" lang="en"><a href={quoteSourceUrl(quote)} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer">
+          {quote.credit}
+        </a></p>
+        {selection?.event && <p className="daily-quote-event" dir="auto"><a href={selection.event.url} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer">{contentText(selection.event.labels, locale)}</a></p>}
+        {licensed && <p className="daily-quote-license"><a href={quote.rightsEvidence.rightsUrl} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer">CC BY 4.0</a></p>}
       </div>
-      <button type="button" className="daily-quote-next" aria-label={t.next} aria-disabled={loading} aria-busy={loading} onClick={() => { if (!loading) void choose(true); }}><RefreshIcon/></button>
-    </div>
+    </>}
   </section>;
 }

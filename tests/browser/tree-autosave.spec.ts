@@ -1,5 +1,59 @@
 import { expect, test } from '@playwright/test';
 
+test('retries a local read failure before allowing edits to the example tree', async ({ page }) => {
+  await page.goto('/library');
+  const link = page.locator('a[href="/library/trees"]');
+  await expect(link).toBeVisible();
+  await page.evaluate(async () => {
+    const { settings, profiles } = await import('/src/data/db.ts' as string);
+    const { saveTreeDraft } = await import('/src/data/treeDraft.ts' as string);
+    const { drawTree } = await import('/src/shared/tree.ts' as string);
+    const profile = await profiles.toCollection().first();
+    const source = '(Recovered (A) (B))';
+    await saveTreeDraft(profile.id, { diagram: drawTree(source), source, generated: false, form: 'constituency' });
+    const failOnce = (row?: { key: string }) => {
+      if (row?.key.endsWith(':treeDraft')) {
+        settings.hook('reading').unsubscribe(failOnce);
+        throw new Error('Synthetic read failure');
+      }
+      return row;
+    };
+    settings.hook('reading', failOnce);
+  });
+  await link.click();
+  const alert = page.locator('.tree-page [role=alert]');
+  await expect(alert).toContainText('本地记录');
+  await expect(page.locator('#tree-source')).toBeDisabled();
+  await alert.getByRole('button', { name: '重试' }).click();
+  await expect(page.locator('#tree-label')).toHaveValue('Recovered');
+  await expect(page.locator('#tree-source')).toBeEnabled();
+  await expect(alert).toHaveCount(0);
+});
+
+test('restores the active tree on refresh even when another work is unreadable', async ({ page }) => {
+  await page.goto('/library/trees');
+  await expect(page.locator('#tree-source')).toBeEnabled();
+  const badKey = await page.evaluate(async () => {
+    const dbPath = '/src/data/db.ts', draftPath = '/src/data/treeDraft.ts', treePath = '/src/shared/tree.ts';
+    const { profiles, settings } = await import(dbPath);
+    const { saveTreeDraft } = await import(draftPath);
+    const { drawTree } = await import(treePath);
+    const profile = await profiles.toCollection().first();
+    const source = '(StoredRoot (A) (B))';
+    await saveTreeDraft(profile.id, { diagram: drawTree(source), source, generated: false, form: 'constituency' });
+    const key = 'profile:' + profile.id + ':treeDraft:work:' + crypto.randomUUID();
+    await settings.put({ key, value: '{broken' });
+    return key;
+  });
+  await page.reload();
+  await expect(page.locator('#tree-label')).toHaveValue('StoredRoot');
+  await expect(page.locator('.tree-page [role=alert]')).toHaveCount(0);
+  expect(await page.evaluate(async key => {
+    const dbPath = '/src/data/db.ts';
+    return (await (await import(dbPath)).settings.get(key)).value;
+  }, badKey)).toBe('{broken');
+});
+
 for (const oldSource of ['', '(S (NP (N kittens)) (VP (V play)))']) test(`switches a legacy manual board with ${oldSource ? 'different input' : 'an empty source'}`, async ({ page }) => {
   await page.goto('/library/trees');
   const source = page.locator('#tree-source');

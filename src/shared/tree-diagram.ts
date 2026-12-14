@@ -10,11 +10,33 @@ export const maxTreeSourceLength = 200_000;
 
 const labelSchema = z.string().trim().min(1).max(maxLabel).regex(/^[^\p{C}]+$/u);
 const roleSchema = z.string().trim().min(1).max(maxRole).regex(/^[^\p{C}]+$/u);
-const nodeIdSchema = z.string().regex(/^[a-z0-9]{1,10}$/);
-const nodeSchema = z.object({
+export const nodeIdSchema = z.string().regex(/^[a-z0-9]{1,10}$/);
+const field = z.string().max(200);
+const treeAnalysisSchema = z.object({
+  mode: z.enum(['syntax', 'morphology']),
+  language: z.literal('en'),
+  convention: field,
+  original: z.string().max(maxTreeSourceLength),
+  context: z.string().max(1500).optional(),
+  pos: field.optional(),
+  reading: field.optional(),
+  uncertain: z.boolean().optional(),
+}).strict();
+export type Analysis = z.infer<typeof treeAnalysisSchema>;
+
+// Links are secondary correspondences. They never participate in dominance or layout.
+export const morphologySchema = z.object({
+  form: field.optional(), surface: field.optional(), pos: field.optional(),
+  roles: field.optional(), features: field.optional(), operation: field.optional(),
+  gloss: field.optional(), note: z.string().max(1500).optional(), sources: field.optional(),
+  links: z.array(z.object({ target: nodeIdSchema, relation: field.trim().min(1), range: field.optional() }).strict()).max(24).optional(),
+}).strict();
+export type Morphology = z.infer<typeof morphologySchema>;
+export const nodeSchema = z.object({
   id: nodeIdSchema,
   label: labelSchema,
   children: z.array(nodeIdSchema).max(maxChildren),
+  morph: morphologySchema.optional(),
   role: roleSchema.optional(),
   order: z.number().int().min(0).max(999999).optional(),
 }).strict();
@@ -26,6 +48,7 @@ export type TreeForm = typeof treeForms[number];
 export const treeDiagramSchema = z.object({
   nodes: z.array(nodeSchema).min(1).max(maxNodes),
   root: nodeIdSchema,
+  analysis: treeAnalysisSchema.optional(),
   kind: z.enum(['phrase', 'dependency']).optional(),
   form: z.enum(treeForms).optional(),
 }).strict().superRefine((diagram, ctx) => {
@@ -35,6 +58,24 @@ export const treeDiagramSchema = z.object({
     byId.set(node.id, node);
   }
   if (!byId.has(diagram.root)) { ctx.addIssue({ code: 'custom', message: 'Missing tree root' }); return; }
+  const morphology = diagram.analysis?.mode === 'morphology';
+  if (morphology && (diagram.kind === 'dependency' || diagram.form)) {
+    ctx.addIssue({ code: 'custom', message: 'Mixed tree modes' }); return;
+  }
+  for (const node of diagram.nodes) {
+    if (!morphology && node.morph) { ctx.addIssue({ code: 'custom', message: 'Unexpected morphology' }); return; }
+    if (morphology && (node.role !== undefined || node.order !== undefined)) {
+      ctx.addIssue({ code: 'custom', message: 'Unexpected dependency fields' }); return;
+    }
+    const seen = new Set<string>();
+    for (const { target, relation, range } of node.morph?.links ?? []) {
+      const key = JSON.stringify([target,relation,range ?? '']);
+      if (target === node.id || !byId.has(target) || seen.has(key)) {
+        ctx.addIssue({ code: 'custom', message: 'Invalid morphological link' }); return;
+      }
+      seen.add(key);
+    }
+  }
   const parent = new Set<string>();
   for (const node of diagram.nodes) {
     for (const child of node.children) {
@@ -74,7 +115,7 @@ export function blankTree(form: TreeForm = 'constituency'): TreeDiagram {
 }
 
 export function isClearedTree(diagram: TreeDiagram, source: string, form: TreeForm) {
-  return !source.trim() && diagram.nodes.length === 1 && diagram.nodes[0].label === treeFormRoot[form];
+  return diagram.analysis?.mode !== 'morphology' && !source.trim() && diagram.nodes.length === 1 && diagram.nodes[0].label === treeFormRoot[form];
 }
 
 export function orderedDependencyNodes(diagram: TreeDiagram) {

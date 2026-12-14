@@ -10,16 +10,13 @@ export function startSyncSchedule(profileId: string, onMerge: () => Promise<void
   let operation: AbortController | undefined, consentId = '';
   let debounce: ReturnType<typeof setTimeout> | undefined, dirtySince = 0;
   let deferredWake: ReturnType<typeof setTimeout> | undefined;
-  let applied = 0, merging: Promise<void> | undefined;
+  // A startup count is not proof that a pending merge succeeded before reload.
+  let initialReceived: number | undefined, applied: number | undefined, merging: Promise<void> | undefined;
   const received = () => db.table('syncBatches').where('[profileId+state]').equals([profileId, 'received']).count();
-  let baseline: Promise<void> | undefined;
-  // Retry a failed initial read instead of poisoning every later sync round.
-  const initialize = () => baseline ??= received().then(count => { applied = count; }).catch(error => { baseline = undefined; throw error; });
   const foreground = () => !stopped && document.visibilityState === 'visible' && navigator.onLine;
   const apply = async () => {
     if (merging) return merging;
     merging = (async () => {
-      await initialize();
       while (!stopped) {
         const count = await received();
         if (count === applied) return;
@@ -33,7 +30,10 @@ export function startSyncSchedule(profileId: string, onMerge: () => Promise<void
     if (running) { again = true; waking ||= wake; return; }
     running = true;
     try {
-      await initialize();
+      if (initialReceived === undefined) {
+        const count = await received();
+        initialReceived ??= count;
+      }
       if (await syncConfigurationPending(profileId)) return;
       const consent = await prepareAutoSync(profileId, summary);
       if (!consent || !foreground()) return;
@@ -45,7 +45,7 @@ export function startSyncSchedule(profileId: string, onMerge: () => Promise<void
         deferredWake = setTimeout(() => void run(true), Math.max(0, result.wakeAt - Date.now()));
       }
     } catch {
-      // The coordinator retains scoped failure/retry state; local learning stays available.
+      // The coordinator retains retry state while local practice stays available.
     } finally {
       operation = undefined; running = false;
       if (again && !stopped) {
@@ -71,7 +71,8 @@ export function startSyncSchedule(profileId: string, onMerge: () => Promise<void
   }).subscribe({
     next(value) {
       if (value.configuring || value.active && value.active !== profileId || operation && (value.consentId !== consentId || observed && value.association !== association)) operation?.abort();
-      if (value.received !== applied) void apply().catch(() => {});
+      initialReceived ??= value.received;
+      if (value.received !== (applied ?? initialReceived)) void apply().catch(() => {});
       if (!observed || requested !== value.request || association !== value.association || configuring !== value.configuring || storedConsent !== value.consent && (!operation || value.consentId !== consentId)) void run(!observed || requested === value.request);
       storedConsent = value.consent; requested = value.request;
       association = value.association;

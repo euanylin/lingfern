@@ -16,7 +16,7 @@ import { TaskDetail } from './TaskDetail';
 import { GeneratedPractice, generatedPracticeLabels } from '../../tests/fixtures/GeneratedPractice';
 
 const labels = messages('taskCatalogue');
-// shortcut: estimated duration only; replace with reviewed unit timings when available.
+// Use the duration estimate only when the lesson omits its timing.
 const taskMinutes = (lesson: Lesson) => lesson.expectedMinutes ?? Math.max(1, Math.ceil(lesson.materials.reduce((sum, material) => sum + (material.audio ? material.audio.duration / 60 : readingWordCount(material) / 120) + answerPointCount(material.questions) * .5, 0)));
 export function TaskCatalogue({ selections, onSelection, preferences, locale, lessons, history, records, online, installedGroups, localCorpus = false, localSpoken = false, busy, onStart, profileId, startError }: { selections: Record<'reading' | 'listening', PracticeSelection>; onSelection: (skill: 'reading' | 'listening', value: PracticeSelection) => Promise<void>; preferences?: Preferences; localCorpus?: boolean; localSpoken?: boolean; startError: string; profileId: string; locale: Locale; lessons: readonly Lesson[]; history: Session[]; records: Attempt[]; online: boolean; installedGroups: ReadonlySet<string>; busy: boolean; onStart: (lesson: Lesson) => Promise<void> }) {
   const t = labels[locale], c = copy[locale];

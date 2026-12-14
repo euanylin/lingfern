@@ -75,7 +75,7 @@ test.describe('touch scrollbar activity', () => {
       const original = new DOMParser().parseFromString(source, 'image/svg+xml').documentElement, svg = el.querySelector('svg')!;
       return getComputedStyle(el).maskImage === 'none' && svg.getAttribute('viewBox') === original.getAttribute('viewBox') && svg.querySelector('path')!.getAttribute('d') === original.querySelector('path')!.getAttribute('d');
     }, icon)).toBe(true);
-    await content.locator('.daily-quote-next').focus();
+    await content.locator('.daily-quote-attribution a').focus();
     const before = await content.evaluate(el => el.scrollTop);
     await page.keyboard.press('PageDown');
     await expect.poll(() => content.evaluate(el => el.scrollTop)).toBeGreaterThan(before);

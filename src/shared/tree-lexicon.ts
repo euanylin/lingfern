@@ -3,7 +3,7 @@
 // Fingerprint: 9f06f27bd56009da
 import { buildFallbackLexicon } from './tree-fallback-lexicon';
 
-export const { fallbackNouns, fallbackVerbs, fallbackAdjectives, fallbackAdverbs, fallbackVerbReadings, fallbackPos, fallbackLemmas } = buildFallbackLexicon([
+export const { fallbackNouns, fallbackVerbs, fallbackAdjectives, fallbackAdverbs, fallbackVerbReadings, fallbackPos, fallbackHeadword, fallbackLemmas } = buildFallbackLexicon([
   [1, 'adar afterlife aghan aids airs airspeed allhallows allhallowtide anagrams anniversary annum apr april archives asadha asarh ' +
     'asin asvina attosecond aug autumn av baas baisakh barrels bars beads beats bedtime bellows bends bhadon ' +
     'bhadrapada bilges bimester birthrate bitters blinks bones bounds bowls boyhood bpm bps braces brakes briefs brumaire ' +

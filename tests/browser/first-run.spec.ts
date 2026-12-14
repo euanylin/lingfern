@@ -49,6 +49,18 @@ test('finishing setup by keyboard starts Today at the top, with focus in the pag
   await expect(page.locator('main')).toBeFocused();
   await expect.poll(() => page.evaluate(() => scrollY)).toBe(0);
   await page.keyboard.press('Tab');
+  const subject = page.locator('.today-growth .growth-touch');
+  await expect(subject).toBeFocused();
+  await subject.press('Enter');
+  await expect(subject.locator('svg')).toHaveAttribute('data-action', 'tap');
+  // The quotation is asynchronous and can include an expansion button,
+  // a source link, a related event and a licence link.
+  await expect(page.locator('.daily-quote-attribution a')).toBeVisible();
+  for (const control of await page.locator('.daily-quote :is(button,a):visible').all()) {
+    await page.keyboard.press('Tab');
+    await expect(control).toBeFocused();
+  }
+  await page.keyboard.press('Tab');
   await expect(page.locator('.practice-section-heading .records-link')).toBeFocused();
 });
 

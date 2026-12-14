@@ -24,7 +24,6 @@ test('a fully visible board lets the page scroll', async ({ page }) => {
   await expect(page.getByRole('treeitem', { name: 'cat', exact: true })).toBeVisible();
 
   const fit = await state(page);
-  console.log('fit', JSON.stringify(fit));
   expect(fit.insideScrolls).toBe(false);
   expect(fit.touchAction).toBe('pan-y');
 
@@ -37,7 +36,6 @@ test('a fully visible board lets the page scroll', async ({ page }) => {
   for (let step = 0; step < 4; step++) { await page.mouse.wheel(0, 30); await page.waitForTimeout(60); }
   await page.waitForTimeout(400);
   const glided = await state(page);
-  console.log('glide', JSON.stringify(glided));
   expect(glided.pageY).toBeGreaterThan(before);
   expect(glided.cardTop).toBe(0);
 
@@ -77,7 +75,6 @@ test('a long sentence still fits and scrolls the page', async ({ page }) => {
   await source.press('Enter');
   await expect(page.getByRole('treeitem', { name: 'door', exact: true })).toBeVisible();
   const fit = await state(page);
-  console.log('long fit', JSON.stringify(fit));
   expect(fit.insideScrolls).toBe(false);
   await page.evaluate(() => scrollTo(0, 0));
   await page.locator('.tree-scroll').scrollIntoViewIfNeeded();

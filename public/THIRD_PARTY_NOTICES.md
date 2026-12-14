@@ -1465,6 +1465,9 @@ Source: git+https://github.com/colinhacks/zod.git
 - [Hol-CCG](https://github.com/ryosuke-yamaki/hol-ccg) — MIT. Browser implementation of the parser with the MIT RoBERTa-base checkpoint and its extracted grammar rules. [Source and licence notes](resources/tree-hol-ccg-v1/README.md).
 - [Tokenizers.js](https://github.com/huggingface/tokenizers.js) — Apache-2.0. RoBERTa subword tokenization for Hol-CCG. [Source and licence notes](licenses/tokenizers@0.2.0/LICENSE).
 - [NLTK Treebank tokenizer](https://github.com/nltk/nltk) — Apache-2.0. Adapted word splitting for Hol-CCG. [Source and licence notes](licenses/nltk-treebank/LICENSE.txt).
+- [Crosstem](https://github.com/droidmaximus/crosstem) — MIT. Graph search adapted for English morphology trees. [Source and licence notes](licenses/english-morphology/Crosstem-MIT.txt).
+- [MorphyNet](https://github.com/kbatsuren/MorphyNet) — CC BY-SA 3.0. English derivational relationships and inflectional paradigms, filtered and adapted by Lingfern. [Source and licence notes](licenses/english-morphology/README.md).
+- [SIGMORPHON 2022 Morpheme Segmentation](https://github.com/sigmorphon/2022SegmentationST) — CC BY-SA 3.0. English compound boundaries adapted from the word-level training split. [Source and licence notes](licenses/english-morphology/README.md).
 - [ONNX Runtime Web](https://github.com/microsoft/onnxruntime/tree/main) — MIT. Local CPU WebAssembly inference for Stanza and Hol-CCG. [Source and licence notes](licenses/onnxruntime-web@1.31.1/ThirdPartyNotices.txt).
 - [Emscripten](https://github.com/emscripten-core/emscripten) — MIT OR NCSA. WebAssembly toolchain and runtime glue for UDPipe and Charniak. [Source and licence notes](resources/tree-constituency-v1/LICENSE-emscripten.txt).
 - [musl](https://git.musl-libc.org/cgit/musl/) — MIT. C runtime included in the parser WebAssembly builds. [Source and licence notes](resources/tree-constituency-v1/LICENSE-musl.txt).
@@ -1474,9 +1477,15 @@ Artwork and trademark rights are separate. Parser package notes identify the exa
 
 The movement editor’s drop interaction references [Hierplane](https://github.com/allenai/hierplane) (Apache-2.0). The MIT tidy-layout port credits A.J. van der Ploeg’s [Java algorithm](https://github.com/cwi-swat/non-layered-tidy-trees/blob/e84be1bb8cc825fbe16ff000443cb8cf25ce8dd8/treelayout/algorithm/Paper.java#L3-L8), whose source header declares it public domain. Lingfern’s phrase-head heuristics use category labels described in the [Penn Treebank II bracketing guidelines](https://languagelog.ldc.upenn.edu/myl/PennTreebank1995.pdf).
 
-## Dictionary
+## Dictionaries
 
-[Open English WordNet 2025](dictionary/oewn-2025/README.md): [CC BY 4.0](dictionary/oewn-2025/LICENSE.md), with the inherited [Princeton WordNet licence](dictionary/oewn-2025/WNDB_License.txt). Local adaptation and attribution are documented with the dictionary.
+[Open English WordNet 2025](dictionary/oewn-2025/README.md): [CC BY 4.0](dictionary/oewn-2025/LICENSE.md), with the inherited [Princeton WordNet licence](dictionary/oewn-2025/WNDB_License.txt). Lingfern also derives lexical data for syntax and morphology from this edition.
+
+The [English usage dictionary](grammar/README.md) contains original explanations and examples by Lingfern contributors under [CC BY 4.0](licenses/lingfern/CC-BY-4.0.txt). The references listed in the guide retain their own terms.
+
+## Writing
+
+Writing adapts guidance from the [Applied Linguistics Research Skill Pack](licenses/applied-linguistics-research-skill-pack/README.md). The source material retains its own terms.
 
 ## Reading and listening sources
 
@@ -1492,8 +1501,8 @@ Individual author/source/edition and adaptation credits are retained with materi
 - [English Wikiquote](https://en.wikiquote.org/): CC BY-SA 4.0 editorial arrangement; quoted works keep separate rights.
 - [Wikimedia Commons / Spoken Wikipedia](https://commons.wikimedia.org/): Individual recording licences, including CC BY, CC BY-SA, CC0 and public domain.
 - [LibriSpeech / LibriVox readers](https://www.openslr.org/12/): LibriSpeech recordings: CC BY 4.0; source books have separate text rights.
-- [FLEURS / FLORES-200 / Wikinews](https://huggingface.co/datasets/google/fleurs): FLEURS recordings: CC BY 4.0; FLORES transcripts: CC BY-SA 4.0, retaining original article terms.
-- [VOA Learning English](https://learningenglish.voanews.com/p/6021.html): Credited original VOA productions; third-party material has separate rights.
+- [FLEURS / FLORES-200](https://huggingface.co/datasets/google/fleurs): FLEURS recordings: CC BY 4.0. FLORES-200 transcripts: CC BY-SA 4.0. Articles from Wikinews, Wikibooks and Wikivoyage retain their individual terms.
+- [VOA Learning English](https://learningenglish.voanews.com/p/6861.html): Credited original VOA productions; third-party material has separate rights.
 - [NOAA](https://www.noaa.gov/): Selected NOAA public information; retained exceptions, credit and no-endorsement terms.
 - [USGS](https://www.usgs.gov/): Selected USGS-authored text: U.S. public domain; regional limits retained.
 - [NASA](https://www.nasa.gov/): Selected factual/editorial text under NASA reuse guidelines; no endorsement.
@@ -1505,8 +1514,27 @@ Retained edition and processing notices: [open reading](corpus/open-reading-NOTI
 
 ## Lesson word and speech recordings
 
-A1 word listening and IPA chart example words use [Dvortygirl](https://commons.wikimedia.org/wiki/User:Dvortygirl) / Wikimedia Commons recordings, [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/). Per-file credits: [word-recording sources](ipa/SOURCES.json).
+The A1 single words and the examples in the English IPA word list use [Dvortygirl](https://commons.wikimedia.org/wiki/User:Dvortygirl) / Wikimedia Commons recordings, [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/). Per-file credits: [word-recording sources](ipa/SOURCES.json).
 
+- [A1 · Meaning](audio/a1-sentences/MEANING.json) — 6 clips
+- [A1 · Numeric](audio/a1-sentences/NUMERIC.json) — 4 clips
+- [A1 · Sentences](audio/a1-sentences/SENTENCES.json) — 7 clips
+- [A2 · Order](audio/a2-speech/ORDER.json) — 2 clips
+- [A2 · Personal](audio/a2-speech/PERSONAL.json) — 4 clips
+- [A2 · Reason](audio/a2-speech/REASON.json) — 2 clips
+- [A2 · Rule](audio/a2-speech/RULE.json) — 2 clips
+- [A2 · Update](audio/a2-speech/UPDATE.json) — 2 clips
+- [B1 · Condition](audio/b1-speech/CONDITION.json) — 2 clips
+- [B1 · Intention](audio/b1-speech/INTENTION.json) — 2 clips
+- [B1 · Main idea](audio/b1-speech/MAINIDEA.json) — 2 clips
+- [B1 · Motive](audio/b1-speech/MOTIVE.json) — 2 clips
+- [B1 · Procedure](audio/b1-speech/PROCEDURE.json) — 2 clips
+- [B1 · Reference](audio/b1-speech/REFERENCE.json) — 2 clips
+
+- [En-us-bag.ogg](https://commons.wikimedia.org/wiki/File:En-us-bag.ogg) — Dvortygirl. [CC-BY-SA-3.0](https://creativecommons.org/licenses/by-sa/3.0/). Transcoded Ogg Vorbis to MP3 with FFmpeg; no trimming, speed or pitch changes. MP3 retains CC BY-SA 3.0.
+- [En-us-book.ogg](https://commons.wikimedia.org/wiki/File:En-us-book.ogg) — Dvortygirl. [CC-BY-SA-3.0](https://creativecommons.org/licenses/by-sa/3.0/). Transcoded Ogg Vorbis to MP3 with FFmpeg; no trimming, speed or pitch changes. MP3 retains CC BY-SA 3.0.
+- [En-us-cup.ogg](https://commons.wikimedia.org/wiki/File:En-us-cup.ogg) — Dvortygirl. [CC-BY-SA-3.0](https://creativecommons.org/licenses/by-sa/3.0/). Transcoded Ogg Vorbis to MP3 with FFmpeg; no trimming, speed or pitch changes. MP3 retains CC BY-SA 3.0.
+- [En-us-pen.ogg](https://commons.wikimedia.org/wiki/File:En-us-pen.ogg) — Dvortygirl. [CC-BY-SA-3.0](https://creativecommons.org/licenses/by-sa/3.0/). Transcoded Ogg Vorbis to MP3 with FFmpeg; no trimming, speed or pitch changes. MP3 retains CC BY-SA 3.0.
 - [Rice University address — 12 September 1962](https://www.jfklibrary.org/asset-viewer/archives/jfkwha-127-002) — John F. Kennedy; White House Audio Collection. [JFK Library archival recording (public domain)](https://www.jfklibrary.org/asset-viewer/archives/jfkwha-127-002). Original speech recording excerpt 409.04–557.6 seconds; decoded, trimmed and transcoded to 96 kbps MP3. Sample timestamps reset; no pitch or playback-speed change.
 - [Inaugural address — 20 January 1961](https://www.jfklibrary.org/asset-viewer/archives/jfkwha-001) — John F. Kennedy; White House Audio Collection. [JFK Library archival recording (public domain)](https://www.jfklibrary.org/asset-viewer/archives/jfkwha-001). Original speech recording excerpt 465.14–604.3 seconds; decoded, trimmed and transcoded to 96 kbps MP3. Sample timestamps reset; no pitch or playback-speed change.
 - [American University address — 10 June 1963](https://www.jfklibrary.org/asset-viewer/archives/jfkwha-190-002) — John F. Kennedy; White House Audio Collection. [JFK Library archival recording (public domain)](https://www.jfklibrary.org/asset-viewer/archives/jfkwha-190-002). Original speech sample-time excerpt 1230.64–1596.48 seconds. Decoded to mono 16 kHz PCM with sample timestamps reset, trimmed and transcoded to 96 kbps MP3; no playback-speed or pitch change. Source Ogg granule timestamp warnings are retained as acquisition diagnostics; final clip fully decodes without warnings.
@@ -1529,8 +1557,8 @@ A1 word listening and IPA chart example words use [Dvortygirl](https://commons.w
 - [Kinds and Types](https://learningenglish.voanews.com/a/kinds-and-types/7902900.html) — Andrew Smith. [VOA Learning English original production (public domain)](https://learningenglish.voanews.com/p/6861.html). Contiguous author text excerpt, with unspoken heading retained where present. Audio clipped 37.5–126.0 seconds without re-encoding; reader question, images and unrelated closing excluded. Independent listening/editorial review pending.
 - [Practice Your Listening](https://learningenglish.voanews.com/a/practice-your-listening/7847923.html) — Andrew Smith. [VOA Learning English original production (public domain)](https://learningenglish.voanews.com/p/6861.html). Original author explanation only; reader letter, introduction and closing contact invitation excluded. Headings/bullet formatting are unspoken transcript aids. Adopted evidence matches spoken tokens; name recognition outside the excerpt is not used. Independent boundary, transcript, suitability and rights review pending.
 - [Learning English Expressions or Idioms](https://learningenglish.voanews.com/a/learning-english-expressions-or-idioms/7759223.html) — Andrew Smith. [VOA Learning English original production (public domain)](https://learningenglish.voanews.com/p/6861.html). Original author explanation only; reader letter, introduction and closing contact invitation excluded. Headings/bullet formatting are unspoken transcript aids. Adopted evidence matches spoken tokens; name recognition outside the excerpt is not used. Independent boundary, transcript, suitability and rights review pending.
-- [Learning to Read in Safaliba Helps Ghanaian Kids Learn English (2015)](https://learningenglish.voanews.com/a/learn-to-read-safaliba-helps-learn-english/2737208.html) — VOA Learning English — Jill Robbins, Jim Tedder; interview: Paul Schaefer. [VOA Learning English original production (public domain)](https://learningenglish.voanews.com/p/6861.html). Dated2015 report, not current national statistics. Images and glossary excluded. ASR has multiple unrecognized local names; official name spelling retained, not used for exact-token scoring. Official page says working to change that; recording transcript says working to expand its use. Listening uses that recording wording. The interview adds And then she said, well, you know before the child-education proposal; listening retains those spoken words. No scored evidence uses those discrepancies. Independent transcript/name/boundary/suitability/rights review pending.
-- [How to Inspect Your Own Writing (2020)](https://learningenglish.voanews.com/a/how-to-inspect-your-own-writing/5668393.html) — Jill Robbins, VOA Learning English. [VOA Learning English original production (public domain)](https://learningenglish.voanews.com/p/6861.html). Dated2020 explanatory report, not a live recommendation about external tools. Opening learner question, closing name, images and glossary excluded. Headings and displayed quotation-mark symbols are unspoken aids. ASR publish versus official punish is a recognition discrepancy, not adopted as scoring evidence. No external writing service requested. Independent transcript/boundary/suitability/rights review pending.
+- [Learning to Read in Safaliba Helps Ghanaian Kids Learn English (2015)](https://learningenglish.voanews.com/a/learn-to-read-safaliba-helps-learn-english/2737208.html) — VOA Learning English — Jill Robbins, Jim Tedder; interview: Paul Schaefer. [VOA Learning English original production (public domain)](https://learningenglish.voanews.com/p/6861.html). The figures in this report date from 2015. Images and glossary excluded. ASR has multiple unrecognized local names; official name spelling retained, not used for exact-token scoring. Official page says working to change that; recording transcript says working to expand its use. Listening uses that recording wording. The interview adds And then she said, well, you know before the child-education proposal; listening retains those spoken words. No scored evidence uses those discrepancies. Independent transcript/name/boundary/suitability/rights review pending.
+- [How to Inspect Your Own Writing (2020)](https://learningenglish.voanews.com/a/how-to-inspect-your-own-writing/5668393.html) — Jill Robbins, VOA Learning English. [VOA Learning English original production (public domain)](https://learningenglish.voanews.com/p/6861.html). This 2020 report describes the writing tools available at the time. Opening learner question, closing name, images and glossary excluded. Headings and displayed quotation-mark symbols are unspoken aids. ASR publish versus official punish is a recognition discrepancy, not adopted as scoring evidence. No external writing service requested. Independent transcript/boundary/suitability/rights review pending.
 - [When Do I Start? — opening excerpt](https://learningenglish.voanews.com/a/lets-learn-english-lesson-19-when-do-you-start/3357760.html) — VOA Learning English. [VOA Learning English original production (public domain)](https://learningenglish.voanews.com/p/6861.html). Original 0–19 seconds; transcoded with FFmpeg to 96 kbps MP3. No speech synthesis, speed or pitch changes.
 
 ## IPA chart classification
@@ -1538,6 +1566,8 @@ A1 word listening and IPA chart example words use [Dvortygirl](https://commons.w
 Copyright © 2026 International Phonetic Association. [Source and reuse terms](https://www.internationalphoneticassociation.org/content/ipa-chart). IPA chart classification adapted by Lingfern; the adaptation retains CC BY-SA 4.0. Application code and recordings have separate terms. [Local licence](ipa/CC-BY-SA-4.0.txt). Accessed 2026-10-18. Layout reference: https://www.ipachart.com/ ; no site code, fonts, artwork or recordings copied from that site.
 
 ## IPA sound recordings
+
+Each additional sound demonstration and example retains its source licence. See the [recording guide](ipa/README.md) and [language recordings and conversion credits](ipa/LANGUAGE_SOURCES.json).
 
 Individual Wikimedia Commons credits, source links, original hashes, conversions and CC BY-SA 3.0 / CC BY-SA 4.0 / CC0 / public-domain status: [IPA phoneme sources](ipa/PHONEME_SOURCES.json). Each recording retains its own source licence.
 

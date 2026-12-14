@@ -1,5 +1,6 @@
 import { beforeEach, expect, it, vi } from 'vitest';
 import { db, profiles, settings, syncClocks } from '../src/data/db';
+import { chatPrefix, readChats, saveChat } from '../src/data/assistantChats';
 import { deleteWritingVersion, exportWriting, purgeWriting, readWriting, restoreWriting, saveWriting, saveWritingEdits, writingHistory } from '../src/data/writing';
 import { adoptWriting, applyWritingSync, queueWriting, syncedWriting } from '../src/data/writingSync';
 import { exportBackup, inspectBackup } from '../src/data/backup';
@@ -11,6 +12,28 @@ import { writingSyncFits, type WritingRevision } from '../src/shared/writing';
 
 const content = { title: 'Draft', folder: 'Notes', markdown: '# Before', deleted: false };
 beforeEach(async () => { await Promise.all(db.tables.map(table => table.clear())); });
+
+it('keeps local conversations scoped and removes only a purged document’s chats', async () => {
+  const doc = await saveWriting('p', crypto.randomUUID(), undefined, content);
+  const scope = { area: 'writing' as const, profileId: 'p', target: doc.id };
+  const tree = { ...scope, area: 'tree' as const };
+  const chat = { id: crypto.randomUUID(), updated: 1, messages: [
+    { role: 'user' as const, content: 'Local question' }, { role: 'assistant' as const, content: 'Local answer' },
+  ] };
+  await saveChat(scope, chat);
+  await saveChat(tree, chat);
+  await settings.put({ key: chatPrefix(scope) + crypto.randomUUID(), value: '{broken' });
+  await saveChat(scope, { ...chat, updated: 2 });
+  expect(await readChats(scope)).toEqual([{ ...chat, updated: 2 }]);
+  expect(await readChats({ ...scope, profileId: 'other' })).toEqual([]);
+  expect(await readChats({ ...scope, target: undefined })).toEqual([]);
+  expect(JSON.stringify(await exportWriting('p'))).not.toContain('Local question');
+  await saveWriting('p', doc.id, doc.revision, { ...content, deleted: true });
+  await purgeWriting('p', [doc.id]);
+  expect(await readChats(scope)).toEqual([]);
+  expect(await readChats(tree)).toEqual([chat]);
+  await expect(saveChat(scope, chat)).rejects.toThrow('WRITING_MISSING');
+});
 
 it('keeps original versions and rolls back a multi-document edit if any revision is stale', async () => {
   const first = await saveWriting('p', crypto.randomUUID(), undefined, content);
@@ -250,11 +273,11 @@ it('requires a matching MCP reply for calls and accepts an empty acknowledgment 
   } finally { vi.unstubAllGlobals(); }
 });
 
-it('lists and invokes an allowlisted MCP operation through a bounded SSE response', async () => {
+it.each(['\n', '\r', '\r\n'])('lists and invokes an allowlisted MCP operation through a bounded SSE response (%j)', async newline => {
   const captured: { endpoint: string; request?: RequestInit }[] = [];
   vi.stubGlobal('fetch', async (endpoint: string, request?: RequestInit) => {
     captured.push({ endpoint, request });
-    return new Response('event: message\ndata: {"jsonrpc":"2.0","id":1,"result":{"tools":[{"name":"lookup"}]}}\n\n', {
+    return new Response('event: message\ndata: {"jsonrpc":"2.0","id":1,"result":{"tools":[{"name":"lookup"}]}}\n\n'.replaceAll('\n', newline), {
       headers: { 'Content-Type': 'text/event-stream', 'Mcp-Session-Id': 'test-session' },
     });
   });

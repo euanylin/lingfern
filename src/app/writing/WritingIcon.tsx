@@ -1,8 +1,6 @@
 const paths = {
+  image: 'M4.6 4.6h14.8v14.8H4.6Zm1.2 11 4-4 3.6 3.6M12.8 14.6l2.4-2.4 3 3M9.2 8.9h.01',
   chart: 'M4 4v16h16M8 16v-5m5 5V5m5 11V8',
-  table: 'M3 4h18v16H3ZM3 9h18M3 14h18M9 9v11M15 9v11',
-  rule: 'M3 12h18M6 6h12M6 18h12',
-  clearFormat: 'M5 5h14M12 5l-4 14M5 19h6M15 14l6 6m0-6-6 6',
   alignment: 'M4 5h16M4 10h10M4 15h16M4 20h10',
   alignCenter: 'M4 5h16M7 10h10M4 15h16M7 20h10',
   alignRight: 'M4 5h16M10 10h10M4 15h16M10 20h10',
@@ -14,27 +12,22 @@ const paths = {
   firstIndent: 'M3 6h6M6 3l3 3-3 3m7-3h8M3 13h18M3 19h18',
   lineSpacing: 'M5 4v16m-3-13 3-3 3 3M2 17l3 3 3-3M12 5h9m-9 7h9m-9 7h9',
   lineRule: 'M3 5h18M3 19h18M12 8v8m-3-5 3-3 3 3m-6 2 3 3 3-3',
-  textColor: 'M5 17 11 3h2l6 14M8 12h8M3 21h18',
-  highlight: 'm5 13 10-10 5 5-10 10-5-5Zm1 1-3 4h7M3 21h18',
   attach: 'M20.5 11.5 12 20a6 6 0 0 1-8.5-8.5l9-9a4 4 0 0 1 5.66 5.66l-9 9a2 2 0 0 1-2.83-2.83l8.5-8.5',
   archive: 'M4 8h16v11H4Zm0 0 1.5-4h13L20 8M10 12h4',
-  assistant: 'M8.21 21.29L8.39 20.71L8.58 20.11L8.79 19.5L9.02 18.87L9.27 18.23L9.54 17.58L9.82 16.91L10.13 16.23L10.46 15.54L10.81 14.83L11.19 14.12L11.6 13.39L12.02 12.65L12.48 11.9L12.96 11.14L13.47 10.37L14 9.58L14.55 8.77L15.13 7.95L15.75 7.13L16.41 6.3L17.1 5.46L17.82 4.61L18.58 3.75L19.38 2.89L20.2 2L20.2 2L19.31 2.81L18.46 3.63L17.64 4.45L16.87 5.25L16.12 6.05L15.4 6.84L14.71 7.62L14.06 8.39L13.42 9.15L12.82 9.9L12.26 10.66L11.73 11.41L11.23 12.15L10.75 12.88L10.29 13.59L9.86 14.3L9.44 14.99L9.05 15.68L8.68 16.35L8.33 17.01L8 17.66L7.69 18.29L7.39 18.92L7.11 19.53L6.84 20.13L6.59 20.71ZM8.62 17.98Q13.78 18.93 14.37 17.38Q9.4 16.96 8.62 17.98ZM8.62 17.98Q4.48 14.75 5.24 13.29Q8.85 16.72 8.62 17.98ZM10.29 14.65Q14.53 15.81 15.14 14.56Q11.03 13.86 10.29 14.65ZM10.29 14.65Q7.07 11.66 7.8 10.48Q10.56 13.6 10.29 14.65ZM12.39 11.24Q15.55 12.4 16.08 11.48Q12.98 10.67 12.39 11.24ZM12.39 11.24Q10.11 8.74 10.77 7.91Q12.69 10.47 12.39 11.24ZM14.75 8.01Q16.82 8.98 17.15 8.36Q15.1 7.62 14.75 8.01ZM14.75 8.01Q13.32 6.21 13.86 5.75Q15.05 7.58 14.75 8.01Z',
   back: 'm15 6-6 6 6 6',
-  bulletList: 'M9.5 6.5H20M9.5 12H20M9.5 17.5H20M4.5 5.75a.75.75 0 1 1 0 1.5.75.75 0 0 1 0-1.5M4.5 11.25a.75.75 0 1 1 0 1.5.75.75 0 0 1 0-1.5M4.5 16.75a.75.75 0 1 1 0 1.5.75.75 0 0 1 0-1.5',
   chevron: 'm9 6 6 6-6 6',
   check: 'm5 13 4 4 10-10',
   close: 'm6 6 12 12M18 6 6 18',
   document: 'M8 3h7l4 4v14H5V3h3m6 0v5h5M8 12h8m-8 4h8',
   download: 'M12.06 4.5v10m-5-5 5 5 5-5M5.06 19.5h14',
+  upload: 'M12 14.5v-10m-5 5 5-5 5 5M5 19.5h14',
   filter: 'M4 7h16M7 12h10m-7 5h4',
   folder: 'M3 7a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z',
   forward: 'm9 6 6 6-6 6',
-  link: 'M10.32 12.84a4.2 4.2 0 0 0 6.33.45l2.52-2.52a4.2 4.2 0 0 0-5.94-5.94l-1.44 1.44M13.68 11.16a4.2 4.2 0 0 0-6.33-.45l-2.52 2.52a4.2 4.2 0 0 0 5.94 5.94l1.44-1.44',
   more: 'M5 12h.01M12 12h.01m7 0h.01',
   outline: 'M4 5h1m4 0h11M4 12h1m4 0h8M4 19h1m4 0h5',
-  orderedList: 'M10.5 6.5h9.5M10.5 12h9.5M10.5 17.5h9.5M4.3 5.2h1v4.2M3.7 9.4h2.2M3.9 15.4h2.3L3.9 18.7h2.4',
 
-  image: 'M4.6 4.6h14.8v14.8H4.6Zm1.2 11 4-4 3.6 3.6M12.8 14.6l2.4-2.4 3 3M9.2 8.9h.01',
+  home: 'M3 10 12 3l9 7v9a2 2 0 0 1-2 2h-4v-8H9v8H5a2 2 0 0 1-2-2Z',
   history: 'M12 3.8a8.2 8.2 0 1 1-6.2 2.6L3.8 8.4M3.8 3.8v4.6h4.6M12 7.6v4.6l3.4 2',
   plus: 'M12 5v14M5 12h14',
   puzzle: 'M5 5h4a3 3 0 0 1 6 0h4v4a3 3 0 0 1 0 6v4h-4a3 3 0 0 0-6 0H5v-4a3 3 0 0 0 0-6Z',
@@ -53,7 +46,10 @@ const paths = {
   redo: 'M13.95 4.2 19.15 9.4l-5.2 5.2M19.15 9.4h-9a5.2 5.2 0 0 0 0 10.4H12.55',
 } as const;
 
-export function WritingIcon({ name }: { name: keyof typeof paths }) {
-  const filled = name === 'assistant';
-  return <svg viewBox="0 0 24 24" width="20" height="20" fill={filled ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth={filled ? 0.5 : name === 'more' ? 2.8 : 1.65} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={paths[name]}/></svg>;
+export function WritingIcon({ name }: { name: keyof typeof paths | 'assistant' }) {
+  if (name === 'assistant') return <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="M12.5 4H7a4 4 0 0 0-4 4v6a4 4 0 0 0 3 3.87V21l4.5-3H16a4 4 0 0 0 4-4v-3M7.5 10h5m-5 3.5h8"/>
+    <path d="M18 1c.6 3.4 1.6 4.4 5 5-3.4.6-4.4 1.6-5 5-.6-3.4-1.6-4.4-5-5 3.4-.6 4.4-1.6 5-5Z" fill="currentColor" stroke="none"/>
+  </svg>;
+  return <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth={name === 'more' ? 2.8 : 1.65} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={paths[name]}/></svg>;
 }

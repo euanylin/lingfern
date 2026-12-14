@@ -251,6 +251,7 @@ export function spokenCorpusLesson(bank: SpokenCorpus, seen: ReadonlySet<string>
     return scope && corpusComparison(clip.text, value >>> 0);
   };
   const choices = bank.records.flatMap(source => source.clips.map(clip => ({ source, clip, packageId: bank.communityPackageId! }))).filter(({ source, clip }) => !clip.qualityFlags.length && !seen.has(clip.id) && permittedDuration(clip) && (!!restore(clip.text, seed, clip.language) || !!sequenceFor(clip.text, seed) || !!semantic(clip.text, seed) || !!dates(clip.text, seed) || !!matching(source, clip, seed) || !!outcome(clip.text, seed) || !!reference(clip.text, seed) || !!comparison(source, clip, seed) || !!limited(source, clip, seed) || !!attitude(source, clip, seed) || !!synthesis(source, clip, seed) || !!views(source, clip, seed) || !!rhetoric(source, clip, seed) || !!disagreement(source, clip, seed) || !!paraphrase(source, clip, seed) || !!pragmatics(source, clip, seed) || !!layers(source, clip, seed) || !!nuance(source, clip, seed) || !!density(source, clip, seed) || !!implicit(source, clip, seed)));
+  if (!choices.length) return;
   const primaryRoots = new Set(bank.records.map(source => source.rootId));
   const foreign = applicationBanks.flatMap(other => other.records.filter(source => !primaryRoots.has(source.rootId)).flatMap(source => source.clips.map(clip => ({ source, clip, packageId: other.communityPackageId! })))).filter(({ clip, packageId }) => !clip.qualityFlags.length && !seen.has(clip.id) && permittedDuration(clip) && clip.audio.src.startsWith(`/audio/community-${packageId}/`));
   const operationKinds: CorpusQuestionKind[] = [];
@@ -259,64 +260,64 @@ export function spokenCorpusLesson(bank: SpokenCorpus, seen: ReadonlySet<string>
   if (choices.some(({ clip }) => semantic(clip.text, seed))) operationKinds.push('evidence');
   if (choices.some(({ clip }) => restore(clip.text, seed, clip.language))) operationKinds.push('completion');
   if (choices.some(({ source, clip }) => matching(source, clip, seed))) operationKinds.push('matching');
-  const outcomeRoots = new Set([...choices, ...foreign].filter(({ clip }) => outcome(clip.text, seed)).map(listeningWork));
-  if (choices.some(({ clip }) => outcome(clip.text, seed))) operationKinds.push('choice');
-  if (choices.some(({ clip }) => reference(clip.text, seed)) && !operationKinds.includes('choice')) operationKinds.push('choice');
-  const referenceRoots = new Set([...choices, ...foreign].filter(({ clip }) => reference(clip.text, seed)).map(listeningWork));
-  const rhetoricAvailable = new Set([...choices, ...foreign].filter(({ source, clip }) => rhetoric(source, clip, seed)).map(listeningWork)).size > 1;
-  if (rhetoricAvailable && choices.some(({ source, clip }) => rhetoric(source, clip, seed)) && !operationKinds.includes('choice')) operationKinds.push('choice');
-  const disagreementAvailable = new Set([...choices, ...foreign].filter(({ source, clip }) => disagreement(source, clip, seed)).map(listeningWork)).size > 1;
-  if (disagreementAvailable && choices.some(({ source, clip }) => disagreement(source, clip, seed)) && !operationKinds.includes('choice')) operationKinds.push('choice');
-  const paraphraseAvailable = new Set([...choices, ...foreign].filter(({ source, clip }) => paraphrase(source, clip, seed)).map(listeningWork)).size > 1;
-  if (paraphraseAvailable && choices.some(({ source, clip }) => paraphrase(source, clip, seed)) && !operationKinds.includes('choice')) operationKinds.push('choice');
-  const pragmaticsAvailable = new Set([...choices, ...foreign].filter(({ source, clip }) => pragmatics(source, clip, seed)).map(listeningWork)).size > 1;
-  if (pragmaticsAvailable && choices.some(({ source, clip }) => pragmatics(source, clip, seed)) && !operationKinds.includes('choice')) operationKinds.push('choice');
-  const layersAvailable = new Set([...choices, ...foreign].filter(({ source, clip }) => layers(source, clip, seed)).map(listeningWork)).size > 1;
-  if (layersAvailable && choices.some(({ source, clip }) => layers(source, clip, seed)) && !operationKinds.includes('choice')) operationKinds.push('choice');
-  const nuanceAvailable = new Set([...choices, ...foreign].filter(({ source, clip }) => nuance(source, clip, seed)).map(listeningWork)).size > 1;
-  if (nuanceAvailable && choices.some(({ source, clip }) => nuance(source, clip, seed)) && !operationKinds.includes('choice')) operationKinds.push('choice');
-  const densityAvailable = new Set([...choices, ...foreign].filter(({ source, clip }) => density(source, clip, seed)).map(listeningWork)).size > 1;
-  if (densityAvailable && choices.some(({ source, clip }) => density(source, clip, seed)) && !operationKinds.includes('choice')) operationKinds.push('choice');
-  const implicitAvailable = new Set([...choices, ...foreign].filter(({ source, clip }) => implicit(source, clip, seed)).map(listeningWork)).size > 1;
-  if (implicitAvailable && choices.some(({ source, clip }) => implicit(source, clip, seed)) && !operationKinds.includes('choice')) operationKinds.push('choice');
-  const viewsAvailable = new Set([...choices, ...foreign].filter(({ source, clip }) => views(source, clip, seed)).map(listeningWork)).size > 1;
-  if (viewsAvailable && choices.some(({ source, clip }) => views(source, clip, seed)) && !operationKinds.includes('choice')) operationKinds.push('choice');
-  const synthesisAvailable = new Set([...choices, ...foreign].filter(({ source, clip }) => synthesis(source, clip, seed)).map(listeningWork)).size > 1;
-  if (synthesisAvailable && choices.some(({ source, clip }) => synthesis(source, clip, seed)) && !operationKinds.includes('choice')) operationKinds.push('choice');
-  const attitudeAvailable = new Set([...choices, ...foreign].filter(({ source, clip }) => attitude(source, clip, seed)).map(listeningWork)).size > 1;
-  if (attitudeAvailable && choices.some(({ source, clip }) => attitude(source, clip, seed)) && !operationKinds.includes('choice')) operationKinds.push('choice');
-  const limitedAvailable = new Set([...choices, ...foreign].filter(({ source, clip }) => limited(source, clip, seed)).map(listeningWork)).size > 1;
-  if (limitedAvailable && choices.some(({ source, clip }) => limited(source, clip, seed)) && !operationKinds.includes('choice')) operationKinds.push('choice');
-  const comparisonRoots = new Set([...choices, ...foreign].filter(({ source, clip }) => comparison(source, clip, seed)).map(listeningWork));
-  const comparisonAvailable = comparisonRoots.size > 1;
-  if (comparisonAvailable && choices.some(({ source, clip }) => comparison(source, clip, seed)) && !operationKinds.includes('choice')) operationKinds.push('choice');
-  const referenceAvailable = referenceRoots.size > 1;
-  const outcomeAvailable = outcomeRoots.size > 1 && operationKinds.includes('choice');
-  if (!operationKinds.length) return;
-  if (focusOperation === 'choice:stated-outcome' && !outcomeAvailable) return;
-  if (focusOperation === 'choice:reference' && !referenceAvailable) return;
-  if (focusOperation === rhetoricalFunctionOperation && !rhetoricAvailable) return;
-  if (focusOperation === disagreementSynthesisOperation && !disagreementAvailable) return;
-  if (focusOperation === faithfulParaphraseOperation && !paraphraseAvailable) return;
-  if (focusOperation === complexPragmaticsOperation && !pragmaticsAvailable) return;
-  if (focusOperation === layeredPositionOperation && !layersAvailable) return;
-  if (focusOperation === nuancedMeaningOperation && !nuanceAvailable) return;
-  if (focusOperation === informationDensityOperation && !densityAvailable) return;
-  if (focusOperation === implicitIntentionOperation && !implicitAvailable) return;
-  if (focusOperation === viewAttributionOperation && !viewsAvailable) return;
-  if (focusOperation === informationSynthesisOperation && !synthesisAvailable) return;
-  if (focusOperation === speakerAttitudeOperation && !attitudeAvailable) return;
-  if (focusOperation === qualifiedConcessionOperation && !limitedAvailable) return;
-  if (focusOperation === comparisonOperation && !comparisonAvailable) return;
-  const operationPhases = operationKinds.length;
-  const operationCycle = Math.max(1, choices.length);
-  let selectedKind = focus && operationKinds.includes(focus) ? focus : operationKinds[Math.floor(seed / operationCycle) % operationPhases];
-  // Preserve primary-bank operation phases when installing application partners.
-  if (selectedKind === 'choice' && !outcomeAvailable && !referenceAvailable && !comparisonAvailable && !limitedAvailable && !attitudeAvailable && !synthesisAvailable && !viewsAvailable && !implicitAvailable && !densityAvailable && !nuanceAvailable && !rhetoricAvailable && !layersAvailable && !pragmaticsAvailable && !paraphraseAvailable && !disagreementAvailable) {
-    if (focus) return;
-    selectedKind = operationKinds[Math.floor(seed / operationCycle) % (operationPhases - 1)];
+  const all = [...choices, ...foreign];
+  type Matches = (item: typeof all[number]) => unknown;
+  const paired = new Map<string, Matches>();
+  let primaryChoicePhase = false;
+  const checkChoice = (operation: string, matches: Matches, reservePhase = false) => {
+    if (focusOperation && focusOperation !== operation) return;
+    const first = choices.find(matches);
+    if (!first) return;
+    const work = listeningWork(first);
+    const partner = all.find(item => listeningWork(item) !== work && matches(item));
+    if (partner) paired.set(operation, matches);
+    if (reservePhase || partner && primaryRoots.has(partner.source.rootId)) primaryChoicePhase = true;
+  };
+  // Only these two operations reserve a seed phase before a second work is installed.
+  if (!beginner) {
+    checkChoice('choice:stated-outcome', ({ clip }) => outcome(clip.text, seed), true);
+    checkChoice('choice:reference', ({ clip }) => reference(clip.text, seed), true);
   }
-  const focused = choices.filter(({ source, clip }) => selectedKind === 'completion' ? !!restore(clip.text, seed, clip.language) : selectedKind === 'sequence' ? !!sequenceFor(clip.text, seed) : selectedKind === 'table' ? !!dates(clip.text, seed) : selectedKind === 'matching' ? !!matching(source, clip, seed) : selectedKind === 'choice' ? !!outcome(clip.text, seed) || referenceAvailable && !!reference(clip.text, seed) || comparisonAvailable && !!comparison(source, clip, seed) || limitedAvailable && !!limited(source, clip, seed) || attitudeAvailable && !!attitude(source, clip, seed) || synthesisAvailable && !!synthesis(source, clip, seed) || viewsAvailable && !!views(source, clip, seed) || !!rhetoric(source, clip, seed) || !!disagreement(source, clip, seed) || !!paraphrase(source, clip, seed) || !!pragmatics(source, clip, seed) || !!layers(source, clip, seed) || !!nuance(source, clip, seed) || !!density(source, clip, seed) || !!implicit(source, clip, seed) : selectedKind === 'evidence' && !!semantic(clip.text, seed));
+  if (startingPoint === 'C2') {
+    checkChoice(rhetoricalFunctionOperation, ({ source, clip }) => rhetoric(source, clip, seed));
+    checkChoice(disagreementSynthesisOperation, ({ source, clip }) => disagreement(source, clip, seed));
+    checkChoice(faithfulParaphraseOperation, ({ source, clip }) => paraphrase(source, clip, seed));
+    checkChoice(complexPragmaticsOperation, ({ source, clip }) => pragmatics(source, clip, seed));
+    checkChoice(layeredPositionOperation, ({ source, clip }) => layers(source, clip, seed));
+    checkChoice(nuancedMeaningOperation, ({ source, clip }) => nuance(source, clip, seed));
+  } else if (startingPoint === 'C1') {
+    checkChoice(informationDensityOperation, ({ source, clip }) => density(source, clip, seed));
+    checkChoice(implicitIntentionOperation, ({ source, clip }) => implicit(source, clip, seed));
+  } else if (startingPoint === 'B2') {
+    checkChoice(viewAttributionOperation, ({ source, clip }) => views(source, clip, seed));
+    checkChoice(informationSynthesisOperation, ({ source, clip }) => synthesis(source, clip, seed));
+    checkChoice(speakerAttitudeOperation, ({ source, clip }) => attitude(source, clip, seed));
+    checkChoice(qualifiedConcessionOperation, ({ source, clip }) => limited(source, clip, seed));
+    checkChoice(comparisonOperation, ({ source, clip }) => comparison(source, clip, seed));
+  }
+  if (primaryChoicePhase || paired.size) operationKinds.push('choice');
+  if (!operationKinds.length || focusOperation?.startsWith('choice:') && !paired.has(focusOperation)) return;
+  const operationPhases = operationKinds.length;
+  const operationCycle = choices.length;
+  const phase = Math.floor(seed / operationCycle);
+  let selectedKind = focus && operationKinds.includes(focus) ? focus : operationKinds[phase % operationPhases];
+  // An installed choice can fill its own slot without shifting unrelated primary-bank tasks.
+  if (selectedKind === 'choice' && !paired.size) {
+    if (focus || operationPhases === 1) return;
+    selectedKind = operationKinds[phase % (operationPhases - 1)];
+  } else if (!focus && !primaryChoicePhase && paired.size && selectedKind !== 'choice') {
+    selectedKind = operationKinds[phase % (operationPhases - 1)];
+  }
+  const choiceChecks = [...paired.values()];
+  const focused = choices.filter(item => {
+    const { source, clip } = item;
+    if (selectedKind === 'completion') return !!restore(clip.text, seed, clip.language);
+    if (selectedKind === 'sequence') return !!sequenceFor(clip.text, seed);
+    if (selectedKind === 'table') return !!dates(clip.text, seed);
+    if (selectedKind === 'matching') return !!matching(source, clip, seed);
+    if (selectedKind === 'evidence') return !!semantic(clip.text, seed);
+    return selectedKind === 'choice' && choiceChecks.some(matches => matches(item));
+  });
   const candidates = focused.length ? focused : choices;
   const pool = corpusPreferencePool(candidates, ({ source, clip }) => ({ title: source.title, text: clip.text, seconds: clip.audio.duration }), interests, seed, startingPoint);
   const first = pool[seed % pool.length];
@@ -405,7 +406,7 @@ export function spokenCorpusLesson(bank: SpokenCorpus, seen: ReadonlySet<string>
   const targetOperation = corpusOperation(taught.questions[0]);
   if (focus && target !== focus || focusOperation && targetOperation !== focusOperation) return;
   const firstWork = listeningWork(first);
-  const other = [...new Map([...choices, ...foreign].filter(item => listeningWork(item) !== firstWork).map(item => [item.clip.id, item])).values()];
+  const other = [...new Map(all.filter(item => listeningWork(item) !== firstWork).map(item => [item.clip.id, item])).values()];
   const focusedOther = other.filter(({ source, clip }) => target === 'completion' ? !!restore(clip.text, seed + 1, clip.language) : target === 'sequence' ? !!sequenceFor(clip.text, seed + 1) : target === 'table' ? !!dates(clip.text, seed + 1) : target === 'matching' ? !!matching(source, clip, seed + 1, targetOperation) : target === 'choice' ? !!outcome(clip.text, seed + 1, targetOperation) || !!reference(clip.text, seed + 1, targetOperation) || !!comparison(source, clip, seed + 1, targetOperation) || !!limited(source, clip, seed + 1, targetOperation) || !!attitude(source, clip, seed + 1, targetOperation) || !!synthesis(source, clip, seed + 1, targetOperation) || !!views(source, clip, seed + 1, targetOperation) || !!rhetoric(source, clip, seed + 1, targetOperation) || !!disagreement(source, clip, seed + 1, targetOperation) || !!paraphrase(source, clip, seed + 1, targetOperation) || !!pragmatics(source, clip, seed + 1, targetOperation) || !!layers(source, clip, seed + 1, targetOperation) || !!nuance(source, clip, seed + 1, targetOperation) || !!density(source, clip, seed + 1, targetOperation) || !!implicit(source, clip, seed + 1, targetOperation) : target === 'evidence' && !!semantic(clip.text, seed + 1, targetOperation));
   if (!focusedOther.length) {
     // Retry the complete pair when only the first work supports this operation.

@@ -190,7 +190,6 @@ async function main() {
       } catch (error) { item.transcriptStatus = 'failed'; failures.push({ fileId: item.fileId, stage: 'article', error: error.message }); }
     }
   };
-  // shortcut: six bounded downloads; review limits before adding crawls or retries.
   const ordered = acquisitionOrder(state.records);
   let next = 0;
   await Promise.all(Array.from({ length: 6 }, async () => {

@@ -30,7 +30,7 @@ try {
   await page.reload(); await expect(page.locator('.dictionary-results h3')).toHaveText('apple'); await page.goBack();
   await page.locator('.history a').filter({ hasText: 'since / for' }).click(); await expect(page.locator('.grammar-results details')).toHaveAttribute('open', '');
   await page.reload(); await expect(page.locator('.grammar-results details')).toHaveAttribute('open', ''); await page.goBack();
-  await page.locator('.history a').filter({ hasText: '/i/' }).click(); await expect(page.locator('.ipa-entry[tabindex]')).toBeFocused();
+  await page.locator('.history a[href="/library/ipa?q=i"]').click(); await expect(page.locator('.ipa-entry[tabindex]')).toBeFocused();
   assert(await page.locator('audio').evaluate(audio => audio.paused)); await page.goBack(); await expect(page.locator('.history')).toHaveCount(3);
   for (const [width, theme] of [[1440, 'light'], [320, 'dark']]) {
     await page.setViewportSize({ width, height: 812 }); await page.emulateMedia({ reducedMotion: 'reduce' });

@@ -1,4 +1,4 @@
-import { openWritingPanels } from './writing-workspace';
+import { openWritingPanels, replaceWritingText } from './writing-workspace';
 import { expect, test } from '@playwright/test';
 import { languagePacks } from '../../src/locales';
 import { type Locale } from '../../src/shared/locale';
@@ -61,7 +61,7 @@ for (const hasTouch of [false, true]) {
       for (const editing of [false, true]) {
         if (editing) {
           await page.locator('.writing-empty-create').click();
-          await expect(page.locator('.writing-editor .tiptap')).toBeVisible();
+          await expect(page.locator('#root .docx-pages')).toBeVisible();
         }
         for (const [width, height] of [[320, 568], [390, 844], [640, 320], [736, 752], [767, 520], [768, 520], [1024, 768], [1440, 900]]) {
           await page.setViewportSize({ width, height });
@@ -134,8 +134,8 @@ test('Writing keeps selections inside editable content and out of the surroundin
   await page.setViewportSize({ width: 1440, height: 820 });
   await page.goto(origin + '/writing');
   await page.locator('.writing-empty-create').click();
-  const editor = page.locator('.writing-editor .tiptap');
-  await editor.fill('Synthetic editable draft');
+  const editor = page.locator('#root .docx-pages');
+  await replaceWritingText(page, 'Synthetic editable draft');
   await openWritingPanels(page, 'documents', 'assistant');
   const composer = page.locator('.writing-chat-compose textarea');
   await expect(page.locator('.writing-chat-empty-quote')).toBeVisible();
@@ -168,6 +168,25 @@ test('Writing keeps selections inside editable content and out of the surroundin
   }
 });
 
+test('Writing home, documents and file scale only their icons on hover and press', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.goto(origin + '/writing');
+  for (const selector of ['.writing-home', '.writing-documents-trigger', '.writing-file-trigger']) {
+    const control = page.locator(selector);
+    const icon = control.locator('svg');
+    await expect(control).toBeEnabled();
+    const bounds = await control.boundingBox();
+    await control.hover();
+    await expect(icon).toHaveCSS('scale', '1.06');
+    await page.mouse.down();
+    await expect(icon).toHaveCSS('scale', '0.94');
+    expect(await control.boundingBox()).toEqual(bounds);
+    await page.mouse.move(1, 1);
+    await page.mouse.up();
+    await expect(icon).toHaveCSS('scale', 'none');
+  }
+});
+
 test('mobile and desktop Writing controls share feedback and release it after touch', async ({ browser }) => {
   const read = async (hasTouch: boolean) => {
     const p = await browser.newPage({ hasTouch, locale: 'zh-CN', colorScheme: 'dark', reducedMotion: 'reduce',
@@ -175,10 +194,10 @@ test('mobile and desktop Writing controls share feedback and release it after to
     try {
       await p.goto(origin + '/writing');
       await p.locator('.writing-empty-create').click();
-      await expect(p.locator('.writing-editor .tiptap')).toBeVisible();
+      await expect(p.locator('#root .docx-pages')).toBeVisible();
       const states: string[][] = [];
       for (const [panel, controls] of [
-        ['editor', ['.writing-file-trigger', '.writing-history-trigger', '.writing-documents-trigger']],
+        ['editor', ['.writing-home', '.writing-file-trigger', '.writing-history-trigger', '.writing-documents-trigger']],
         ['documents', ['.writing-documents-trash-link', '.writing-new']],
         ['assistant', ['.writing-attach', '.writing-skill-picker']],
       ] as const) {
@@ -237,6 +256,39 @@ test('the trash control changes only its ink on hover and keyboard focus', async
   await expect(trash).toBeFocused();
   await expect.poll(async () => (await style()).color).not.toBe(rest.color);
   expect(await style()).toMatchObject({ backgroundColor: rest.backgroundColor, transform: rest.transform });
+});
+
+test('document search highlights the whole bar and selection actions share a row', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' });
+  await page.goto(origin + '/writing');
+  await openWritingPanels(page, 'documents');
+  const rail = page.locator('#writing-documents');
+  await createDoc(rail, '示例');
+  const search = rail.locator('.writing-documents-search');
+  const field = search.getByRole('searchbox');
+  const rest = await search.evaluate(el => getComputedStyle(el).backgroundColor);
+  await field.click();
+  await expect(search).not.toHaveCSS('background-color', rest);
+  await expect(field).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+  const all = rail.getByRole('button', { name: '全选', exact: true });
+  const clear = rail.getByRole('button', { name: '取消选择', exact: true });
+  await all.click();
+  await page.mouse.move(500, 300);
+  const batch = rail.locator('.writing-batch');
+  await expect(batch).toHaveCSS('border-width', '0px');
+  await expect(batch.getByRole('button')).toHaveCount(3);
+  const style = (button: import('@playwright/test').Locator) => button.evaluate(el => {
+    const { fontSize, fontWeight, padding, backgroundColor, color } = getComputedStyle(el);
+    return { fontSize, fontWeight, padding, backgroundColor, color, top: el.getBoundingClientRect().top };
+  });
+  expect(await style(clear)).toEqual(await style(all));
+  expect((await clear.boundingBox())!.x).toBeGreaterThan((await all.boundingBox())!.x);
+  await clear.press('Enter');
+  await expect(all).toBeFocused();
+  await expect(clear).toBeHidden();
+  await expect(batch).toBeHidden();
+  await openModelSettings(page);
+  await expect(page.locator('.writing-model-form')).toHaveCSS('border-width', '0px');
 });
 
 test('multi-selection supports whole-row clicks, modifier keys and batch trash', async ({ page }) => {
@@ -450,7 +502,8 @@ test('trash view restores a document into the folder it came from', async ({ pag
   for await (const chunk of stream) chunks.push(Buffer.from(chunk));
   expect(Buffer.concat(chunks).toString('utf8')).toContain('研究/文献/文献笔记.md');
 
-  await rail.getByRole('button', { name: '恢复' }).click();
+  await rail.locator('.writing-trash-row .writing-documents-more').click();
+  await rail.getByRole('menuitem', { name: '恢复' }).click();
   await expect(rail.locator('.writing-documents-empty')).toContainText('回收站是空的');
   await expect(trashLink).toHaveCount(0);
   await rail.getByRole('button', { name: '返回' }).click();
@@ -468,6 +521,11 @@ test('trash deletes a single document permanently and can be emptied, without to
   await createDoc(rail, '甲');
   await createDoc(rail, '乙');
 
+  const rowLayout = () => rail.locator('.writing-documents-row').first().evaluate(row => {
+    const bounds = row.getBoundingClientRect();
+    return [bounds.height, ...[...row.children].map(node => node.getBoundingClientRect().left - bounds.left)];
+  });
+  const originalLayout = await rowLayout();
   for (const [index, name] of ['甲', '乙'].entries()) {
     await rail.locator('.writing-documents-row').filter({ hasText: name }).locator('.writing-documents-more').click();
     await rail.getByRole('menuitem', { name: '移到回收站' }).click();
@@ -476,9 +534,30 @@ test('trash deletes a single document permanently and can be emptied, without to
 
   await rail.locator('.writing-documents-trash-link').click();
   await expect(rail.locator('.writing-trash-row')).toHaveCount(2);
+  expect(await rowLayout()).toEqual(originalLayout);
+  await expect(rail.locator('.writing-documents-total')).toHaveText('2 个文档');
+
+  const search = rail.getByRole('searchbox');
+  await search.fill('乙');
+  await expect(rail.locator('.writing-documents-title')).toHaveText(['乙']);
+  await expect(rail.getByRole('button', { name: '清空回收站' })).toBeDisabled();
+  await rail.getByRole('button', { name: '全选' }).click();
+  await expect(rail.getByText('已选择 1 项')).toBeVisible();
+  await rail.getByRole('button', { name: '取消选择' }).click();
+  await search.clear();
+  await expect(rail.locator('.writing-trash-row')).toHaveCount(2);
 
   // A single permanent delete asks first and only removes that row.
-  await rail.locator('.writing-trash-row').first().getByRole('button', { name: '永久删除' }).click();
+  const more = rail.locator('.writing-trash-row .writing-documents-more').first();
+  await more.press('Enter');
+  await expect(rail.getByRole('menuitem')).toHaveText(['恢复', '下载', '永久删除']);
+  await page.keyboard.press('End');
+  await page.keyboard.press('Enter');
+  await expect(rail.locator('.writing-trash-confirm')).toContainText('此操作无法撤销');
+  await page.keyboard.press('Escape');
+  await expect(more).toBeFocused();
+  await more.click();
+  await rail.getByRole('menuitem', { name: '永久删除' }).click();
   await expect(rail.locator('.writing-trash-row').first().locator('.writing-trash-confirm')).toContainText('此操作无法撤销');
   await rail.locator('.writing-trash-row').first().locator('.writing-trash-confirm').getByRole('button', { name: '永久删除' }).click();
   await expect(rail.locator('.writing-trash-row')).toHaveCount(1);
@@ -616,8 +695,8 @@ for (const locale of Object.keys(languagePacks) as Locale[]) {
       await toggle.click();
       const rail = page.locator('#writing-documents');
       await rail.getByRole('button', { name: t.newDocument }).click();
-      const draft = page.locator('.writing-editor .tiptap');
-      await draft.fill('Test test testing');
+      const draft = page.locator('#root .docx-pages');
+      await replaceWritingText(page, 'Test test testing');
       await draft.press('ControlOrMeta+f');
       const find = page.locator('.writing-find-bar');
       await find.getByLabel(t.findText).fill('test');
@@ -626,7 +705,7 @@ for (const locale of Object.keys(languagePacks) as Locale[]) {
       await expect(find.getByRole('status')).toHaveText('1/1');
       expect.soft(await find.evaluate(node => node.scrollWidth <= node.clientWidth + 1), 'find bar fits').toBe(true);
       await find.getByLabel(t.findText).press('Escape');
-      await expect(draft.locator('.writing-find-hit')).toHaveCount(0);
+      await expect(find).toBeHidden();
       const left = page.locator('.writing-resizer[data-side=left]');
       await left.press('Home');
       await expect(left).toHaveAttribute('aria-valuenow', '180');
@@ -662,6 +741,9 @@ for (const locale of Object.keys(languagePacks) as Locale[]) {
       await rail.getByRole('button', { name: t.selectAll, exact: true }).click();
       const batch = rail.locator('.writing-batch');
       await expect(batch).toBeVisible();
+      const selection = rail.locator('.writing-documents-selection');
+      await expect(selection.getByRole('button')).toHaveText([t.selectAll, t.clearSelection]);
+      expect.soft(await controlsOutside(rail, '.writing-documents-selection button'), 'selection controls').toEqual([]);
       expect.soft(await controlsOutside(batch, controls), 'batch actions').toEqual([]);
       await batch.getByRole('button', { name: t.batchMove, exact: true }).click();
       const move = batch.locator('.writing-batch-move');
@@ -671,6 +753,10 @@ for (const locale of Object.keys(languagePacks) as Locale[]) {
       await rail.locator('.writing-documents-trash-link').click();
       await expect(rail.locator('.writing-documents-subhead')).toBeVisible();
       expect.soft(await controlsOutside(rail, controls), 'trash view').toEqual([]);
+      await sorter.click();
+      await expect(rail.getByRole('listbox')).toBeVisible();
+      expect.soft(await controlsOutside(rail, '[role=listbox], [role=option]'), 'trash sorting menu').toEqual([]);
+      await page.keyboard.press('Escape');
 
       await toggle.click();
       await page.getByRole('button', { name: t.assistant, exact: true }).click();
@@ -742,6 +828,30 @@ for (const locale of Object.keys(languagePacks) as Locale[]) {
   });
 }
 
+for (const deliberate of [false, true]) test(`opening the assistant distinguishes editor refocus from a new click (click: ${deliberate})`, async ({ page }) => {
+  await page.setViewportSize({ width: 1100, height: 800 });
+  await page.goto(origin + '/writing');
+  await page.locator('.writing-empty-create').click();
+  const editor = page.locator('#root .docx-pages');
+  await expect(editor.locator('.docx-page').first()).toBeVisible();
+  const loading = Promise.withResolvers<void>(), release = Promise.withResolvers<void>();
+  await page.route('**/assets/Assistant-*.js', async route => {
+    loading.resolve();
+    await release.promise;
+    await route.continue();
+  });
+  try {
+    await page.locator('#root .writing-agent-trigger').click();
+    await loading.promise;
+    if (deliberate) await editor.locator('.docx-page').first().click({ position: { x: 90, y: 90 } });
+    else await editor.focus();
+    await expect(editor).toBeFocused();
+  } finally { release.resolve(); }
+  const close = page.locator('#writing-assistant .writing-dismiss');
+  await expect(close).toBeVisible();
+  await expect(deliberate ? editor : close).toBeFocused();
+});
+
 test('Writing shows focus on the editable surface and the active document action', async ({ page }) => {
   await page.setViewportSize({ width: 1512, height: 820 });
   await page.goto(origin + '/writing');
@@ -755,7 +865,7 @@ test('Writing shows focus on the editable surface and the active document action
     await expect(surface).toHaveCSS('outline-style', 'solid');
     await expect(field).toHaveCSS('outline-style', 'none');
   }
-  const editor = page.locator('.writing-editor .tiptap');
+  const editor = page.locator('#root .docx-pages');
   await editor.focus();
   await expect(editor).toHaveCSS('outline-style', 'solid');
   const row = page.locator('.writing-documents-row[data-current]');

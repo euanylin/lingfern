@@ -1,15 +1,40 @@
 import { readFileSync, readdirSync, unlinkSync } from 'node:fs';
-import { join } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { createHash } from 'node:crypto';
 import { defineConfig } from 'vitest/config';
 import { VitePWA } from 'vite-plugin-pwa';
-import { renderPageHtml } from './src/shared/seo.ts';
+import { pageSeo, renderPageHtml } from './src/shared/seo.ts';
+import { lessonCatalogues, lessonFiles } from './scripts/lesson-credits.ts';
 import { generatorInputs } from './scripts/generator-inputs.ts';
 import { publicPrerender } from './scripts/prerender.ts';
+import { browserChunks, buildModules, featureChunks } from './scripts/build-chunks.ts';
 import { serviceWorkerBuild } from './scripts/service-worker-build.ts';
 
 // Preserve full public provenance; load display credits only.
 const audioCredits = (path: string) => JSON.stringify(JSON.parse(readFileSync(path, 'utf8')).map((item: Record<string, unknown>) => Object.fromEntries(['ipa', 'source', 'author', 'license', 'licenseUrl', 'changes'].map(key => [key, item[key]]))));
+
+// Keep the original credits and hashes in the offline IPA package.
+const languageRecordings: typeof import("./public/ipa/LANGUAGE_SOURCES.json") = JSON.parse(readFileSync('public/ipa/LANGUAGE_SOURCES.json', 'utf8'));
+function ipaAudioIndex() {
+  const index: Record<string, { sounds: Record<string, string>; words: Record<string, string> }> = {};
+  for (const { language, kind, label, path, demonstrates } of languageRecordings) {
+    const entry = index[language] ??= { sounds: {}, words: {} };
+    const files = kind === 'word' ? entry.words : entry.sounds;
+    if (!/^[a-z]{2,3}$/.test(language) || !['word', 'sound'].includes(kind) || files[label]
+      || !/^\/ipa\/languages\/[a-z]{2,3}-[a-f0-9]{14}\.mp3$/.test(path) || !path.startsWith(`/ipa/languages/${language}-`)) {
+      throw new Error('Invalid IPA recording: ' + path);
+    }
+    files[label] = path;
+    // Only curated examples consisting of the complete sound can serve both roles.
+    if (demonstrates !== undefined) {
+      if (kind !== 'word' || typeof demonstrates !== 'string' || !demonstrates || entry.sounds[demonstrates]) {
+        throw new Error('Invalid IPA demonstration: ' + path);
+      }
+      entry.sounds[demonstrates] = path;
+    }
+  }
+  return JSON.stringify(index);
+}
 
 function sourceTopics() {
   type Topic = { rootId: string; sourceHash: string; topic: string };
@@ -30,6 +55,11 @@ const fixtureRoot = process.env.LINGFERN_OFFLINE_FIXTURES === '1' ? '/tmp/lingfe
 
 const workerBuild = serviceWorkerBuild();
 
+// Dev serves public files verbatim. Expose the same reviewed inputs as modules
+// without duplicating the downloadable manifests or changing their URLs.
+const publicInputs = new Map([...generatorInputs.filter(file => file.startsWith('public/')), 'public/icon.svg']
+  .map(file => [resolve(file), file]));
+
 export default defineConfig(({ mode }) => ({
   // A development server can otherwise invalidate the fixture server's optimized modules.
   cacheDir: mode === 'test-fixtures' ? 'node_modules/.vite-fixtures' : undefined,
@@ -37,28 +67,72 @@ export default defineConfig(({ mode }) => ({
   optimizeDeps: { entries: ['index.html'] },
   define: {
     __LINGFERN_SOURCE_TOPICS__: JSON.stringify(sourceTopics()),
+    __LINGFERN_AUDIO_CREDITS__: JSON.stringify({
+      lessons: lessonCatalogues,
+      lessonCount: lessonFiles.size,
+      examples: languageRecordings.filter(row => row.kind === 'word').length,
+      sounds: languageRecordings.filter(row => row.kind === 'sound').length,
+      languages: new Set(languageRecordings.filter(row => row.kind === 'word').map(row => row.language)).size,
+    }),
+    __LINGFERN_IPA_AUDIO_INDEX__: ipaAudioIndex(),
     __LINGFERN_IPA_SOUND_SOURCES__: audioCredits('public/ipa/PHONEME_SOURCES.json'),
     __LINGFERN_RULE_HASHES__: JSON.stringify({ scoring: createHash('sha256').update(readFileSync('src/shared/content.ts')).update(readFileSync('src/shared/practiceQuantity.ts')).digest('hex'), generator: generatorHash() }) },
-  plugins: [publicPrerender(), { name: 'page-metadata', transformIndexHtml: (html, context) => context.path === '/404.html' ? html : renderPageHtml(html, '/') }, { name: 'omit-finder-metadata', writeBundle(options) {
+  plugins: [buildModules(), publicPrerender(), {
+    name: 'public-inputs', apply: 'serve', enforce: 'pre',
+    resolveId(source, importer) {
+      if (!importer || !source.startsWith('.')) return;
+      const file = publicInputs.get(resolve(dirname(importer), source.replace(/\?raw$/, '')));
+      if (file && (source.endsWith('.json') || source.endsWith('.svg?raw'))) return '\0lingfern:' + file;
+    },
+    load(id) {
+      if (!id.startsWith('\0lingfern:')) return;
+      const file = publicInputs.get(resolve(id.slice('\0lingfern:'.length)));
+      if (!file) return;
+      this.addWatchFile(resolve(file));
+      const text = readFileSync(file, 'utf8');
+      return file.endsWith('.json') ? text : 'export default ' + JSON.stringify(text);
+    },
+  }, {
+    name: 'page-metadata',
+    transformIndexHtml(html, context) {
+      if (context.path === '/404.html') return html;
+      const url = new URL(context.originalUrl ?? '/', 'http://localhost');
+      return renderPageHtml(html, url.pathname, url.search);
+    },
+  }, { name: 'omit-finder-metadata', writeBundle(options) {
     if (!options.dir) return;
     for (const file of readdirSync(options.dir, { recursive: true, withFileTypes: true }))
       if (file.isFile() && file.name === '.DS_Store') unlinkSync(join(file.parentPath, file.name));
   } }, VitePWA({
     strategies: 'injectManifest', srcDir: 'src', filename: 'sw.ts', registerType: 'prompt', injectRegister: null,
-    manifest: { id: '/', name: 'Lingfern', short_name: 'Lingfern', description: 'Read, listen, and grow into English.', start_url: '/', scope: '/', display: 'standalone', background_color: '#FFFFFF', theme_color: '#FFFFFF', icons: [{ src: '/icon-192.png', sizes: '192x192', type: 'image/png' }, { src: '/icon-512.png', sizes: '512x512', type: 'image/png' }, { src: '/icon.svg', sizes: 'any', type: 'image/svg+xml' }] },
-    // Keep the full quote catalogue and evidence available offline.
+    manifest: { id: '/', name: 'Lingfern', short_name: 'Lingfern', description: pageSeo('/').description, start_url: '/', scope: '/', display: 'standalone', background_color: '#FFFFFF', theme_color: '#FFFFFF', icons: [{ src: '/icon-192.png', sizes: '192x192', type: 'image/png' }, { src: '/icon-512.png', sizes: '512x512', type: 'image/png' }, { src: '/icon.svg', sizes: 'any', type: 'image/svg+xml' }] },
     injectManifest: {
+      // The classic service worker loads its runtime through importScripts.
+      rollupFormat: 'iife',
       buildPlugins: { vite: [workerBuild.worker] },
-      // Keep the Word engine in one lazy chunk to preserve its module initialization order.
-      maximumFileSizeToCacheInBytes: 6 * 1024 * 1024, globIgnores: ['prerender/**', 'assets/sw-runtime-*.js', 'assets/sw-precache-*.js'], globPatterns: ['**/*.{html,js,mjs,css,svg,png,webmanifest,woff2}', 'assets/harfbuzz-*.wasm', 'audio/a1-words/word-*.mp3', 'daily-quotes/*.{md,txt,json}', 'THIRD_PARTY_NOTICES.md', 'ipa/CC-BY-SA-*.txt', 'licenses/**/*', 'corpus/*.{md,txt}', 'dictionary/oewn-2025/{README.md,LICENSE.md,WNDB_License.txt}'],
+      // The offline quotation catalogue is larger than Workbox's default per-file limit.
+      maximumFileSizeToCacheInBytes: 6 * 1024 * 1024, globIgnores: ['prerender/**', 'assets/sw-runtime-*.js', 'assets/sw-precache-*.js'], globPatterns: [
+        '**/*.{html,js,mjs,css,svg,png,ico,webmanifest,woff2}', 'assets/harfbuzz-*.wasm', 'audio/a1-words/word-*.mp3', 'daily-quotes/*.{md,txt,json}', 'THIRD_PARTY_NOTICES.md',
+        'ipa/CC-BY-SA-*.txt', 'ipa/entries.json', 'ipa/full-sounds.json', 'licenses/**/*', 'corpus/*.{md,txt}', 'dictionary/oewn-2025/{README.md,LICENSE.md,WNDB_License.txt}',
+        'grammar/README.md', 'ipa/README.md', 'tree-parser/{README.md,LICENSE-engine.txt}', 'resources/tree-*/{README.md,NOTICE.txt,LICENSE-*.txt}',
+      ],
       // Refetch notices cached before their browser-readable Content-Type was set.
-      manifestTransforms: [entries => ({ manifest: entries.map(entry => entry.url.startsWith('licenses/') || [
-        'THIRD_PARTY_NOTICES.md', 'dictionary/oewn-2025/README.md', 'dictionary/oewn-2025/LICENSE.md', 'daily-quotes/README.md',
-      ].includes(entry.url) ? { ...entry, revision: `${entry.revision}-text-plain` } : entry) })],
+      manifestTransforms: [entries => ({ manifest: entries.map(entry => entry.url.startsWith('licenses/') || entry.url.endsWith('.md')
+        ? { ...entry, revision: `${entry.revision}-text-plain` } : entry) })],
     },
   }), workerBuild.entry],
-  // Keep shared validation outside the entry to avoid its async catalogue cycle.
-  build: { sourcemap: true, rolldownOptions: { input: ['index.html', '404.html'], output: { codeSplitting: { groups: [{ name: id => `messages-${id.split(/[\\/]/).at(-2)}`, test: /src[\\/]locales[\\/](?!en[\\/])[^/\\]+[\\/]messages\.json$/ }, { name: 'content', test: /src[\\/]shared[\\/]content\.ts$/ }, { name: 'app-shell', tags: ['$initial'], entriesAware: true }, { name: 'text-review', test: /content[\\/]corpus[\\/]text-review-rules\.json$/ }] } } } },
+  worker: {
+    format: 'es',
+    plugins: () => [buildModules()],
+    rolldownOptions: { output: { codeSplitting: { groups: featureChunks } } },
+  },
+  build: {
+    sourcemap: true,
+    rolldownOptions: {
+      input: ['index.html', '404.html'],
+      output: { codeSplitting: { groups: browserChunks } },
+    },
+  },
   server: {
     // Keep direct test imports and the app on one module instance after source edits.
     hmr: mode !== 'test-fixtures',

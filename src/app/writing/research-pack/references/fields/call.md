@@ -9,3 +9,7 @@
 | Generalizing across tools or settings | Bound conclusions to the tested features, participants, and conditions. | Do not generalize one tool's result to all technology or AI; do not weaken a properly bounded supported claim merely because technology is involved. |
 
 When the paper makes several claims about an automated score, address each use separately. Name the model or delivery details that would help interpret the observed comparison, and the specific decision or subgroup evidence needed for each untested use. Preserve the tested task, scale, human benchmark and observed coefficient in the report.
+
+## Evidence to compare
+
+- call — tool version, input, raw output, delivered feedback, uptake

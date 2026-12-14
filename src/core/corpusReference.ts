@@ -41,7 +41,7 @@ export function corpusReference(text: string, seed: number) {
       if (text.indexOf(context.segment.trim()) === text.lastIndexOf(context.segment.trim()) && founded?.[1] === design[1] && algorithms.length === 1 && algorithms[0][1] !== design[1]) candidates.push({ expression: design[3], statement, context, choices: [design[1] + '.', 'The ' + design[2] + '.', algorithms[0][1] + '.'] });
     }
   }
-  // shortcut: two scored forms; review source ambiguity before adding constructions.
+  // Reject ambiguous antecedents before scoring a reference.
   if (candidates.length !== 1) return;
   const { expression, statement, context, choices } = candidates[0];
   const shift = seed % choices.length;

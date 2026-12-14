@@ -6,3 +6,7 @@
 | Describing classroom implementation | Distinguish the intended intervention from what was delivered and measured; locate relevant contextual constraints. | Do not invent fidelity checks, contact hours, teacher training, or adherence. |
 | Generalizing classroom findings | Bound the conclusion to the population, institution, teaching conditions, and evidence actually observed. | A local account can be useful without claiming universal effectiveness. Do not demand a multisite study for a local claim. |
 | Reporting learner/teacher experiences | Preserve the distinction between perceptions, observed practices, and measured learning. | Satisfaction and participation may be valid outcomes in their own right. |
+
+## Evidence to compare
+
+- tesol — teacher, class, enacted instruction, learner outcome

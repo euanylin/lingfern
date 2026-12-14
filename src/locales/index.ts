@@ -54,6 +54,11 @@ export function messages<K extends keyof typeof en>(namespace: K, parameters?: R
 }
 
 /** Translate display only without changing saved snapshots or hashes. */
+export function labelText(locale: Locale, label: string) {
+  if (locale === 'zh-Hans' || locale === 'zh-Hant' || locale === 'ja') return label + '：';
+  return label + (locale === 'fr' ? '\u00a0: ' : ': ');
+}
+
 export function contentText(value: { 'zh-Hans': string; 'zh-Hant': string; en: string }, locale: Locale) {
   return translateInstruction(value[contentLocale(locale)], locale);
 }

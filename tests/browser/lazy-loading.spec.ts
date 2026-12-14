@@ -201,7 +201,8 @@ test('a quote chunk failure leaves Today usable and reload retries without reset
   await page.locator('.daily-quote').getByRole('button', { name: '重试', exact: true }).click();
   await expect(page.locator('.daily-quote[data-quote-id] blockquote')).toBeVisible();
   const id = await page.locator('.daily-quote').getAttribute('data-quote-id');
-  await page.locator('.daily-quote-next').click();
+  await page.reload();
+  await expect(page.locator('.daily-quote[data-quote-id] blockquote')).toBeVisible();
   await expect(page.locator('.daily-quote')).not.toHaveAttribute('data-quote-id', id!);
 });
 
@@ -235,20 +236,21 @@ test('First Run releases its busy state after a teaching download failure', asyn
 });
 
 
-test('changing an asynchronously loaded quotation preserves keyboard focus and English LTR in Arabic', async ({ page }) => {
+test('reloading changes the quotation while keeping English LTR and the source keyboard accessible in Arabic', async ({ page }) => {
   await page.goto('/settings');
   await selectPicker(page, (await page.locator('.settings-language .setting-trigger').getAttribute('aria-label'))!, 'ar');
   await page.goto('/today');
   await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
   await expect(page.locator('.daily-quote blockquote')).toHaveCSS('direction', 'ltr');
   await expect(page.locator('.daily-quote[data-quote-id] blockquote')).toBeVisible();
-  const button = page.locator('.daily-quote-next');
-  await button.focus();
   const previous = await page.locator('.daily-quote').getAttribute('data-quote-id');
-  await page.keyboard.press('Enter');
-  await expect(page.locator('.daily-quote')).not.toHaveAttribute('data-quote-id', previous!);
-  await expect(button).toHaveAttribute('aria-busy', 'false');
-  await expect(button).toBeFocused();
+  await page.reload();
+  const quote = page.locator('.daily-quote[data-quote-id]');
+  await expect(quote.locator('blockquote')).toHaveCSS('direction', 'ltr');
+  await expect(quote).not.toHaveAttribute('data-quote-id', previous!);
+  const source = quote.locator('.daily-quote-attribution a');
+  await source.focus();
+  await expect(source).toBeFocused();
 });
 
 

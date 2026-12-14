@@ -1,4 +1,4 @@
 import rules from '../../content/quote-language-rules.json';
 const archaic = new RegExp(`\\b(?:${rules.archaicForms.join('|')})\\b`, 'i');
-// shortcut: lexical archaic-form holds; review unfamiliar historical syntax separately.
+// The word list screens archaic forms only. Historical syntax needs separate review.
 export const readableQuotation = (text: string) => !archaic.test(text);

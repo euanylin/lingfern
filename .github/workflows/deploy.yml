@@ -46,28 +46,12 @@ jobs:
         if: steps.verification.outputs.scope != 'docs'
       - name: Inspect public build
         if: steps.verification.outputs.scope != 'docs'
-        run: |
-          test -f dist/index.html && test -f dist/sw.js
-          test -z "$(find dist -type f -size +20M -print -quit)"
-          du -sh dist
+        run: npm run check:dist
       - run: npm run deploy:check
         if: steps.verification.outputs.scope != 'docs'
       - name: Check local Worker routes and assets
         if: steps.verification.outputs.scope != 'docs'
-        run: |
-          set -euo pipefail
-          npm run preview > /tmp/lingfern-preview.log 2>&1 &
-          preview_pid=$!
-          trap 'kill "$preview_pid" 2>/dev/null || true' EXIT
-          for attempt in {1..30}; do
-            if curl --fail --silent http://127.0.0.1:8787/sw.js > /dev/null; then
-              npm run test:worker
-              exit 0
-            fi
-            sleep 1
-          done
-          cat /tmp/lingfern-preview.log
-          exit 1
+        run: npm run test:worker -- --isolated
       - name: Require configured first-launch integrations
         if: steps.verification.outputs.scope != 'docs'
         run: node scripts/release-config.mjs --ci /tmp/lingfern-ci-deployment.json

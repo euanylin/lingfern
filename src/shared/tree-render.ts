@@ -1,4 +1,4 @@
-import { deflateSync } from 'fflate';
+import { zlibSync } from 'fflate';
 import { tidyTreeLayout, type TidyInput } from './tidy-tree';
 import { orderedDependencyNodes, type TreeDiagram } from './tree-diagram';
 
@@ -203,7 +203,9 @@ export function treePdf(layout: TreeLayout, labels: TreePdfLabel[], edgeLabels: 
     concatBytes([encoded.encode(`<< /Length ${content.length} >>\nstream\n`), content, encoded.encode('endstream')]),
     encoded.encode('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>'),
     ...images.map(image => {
-      const bytes = deflateSync(image.label.rgb);
+      // PDF FlateDecode needs the zlib header and checksum as well as the
+      // DEFLATE payload. A raw stream leaves Unicode labels blank in readers.
+      const bytes = zlibSync(image.label.rgb);
       return concatBytes([encoded.encode(`<< /Type /XObject /Subtype /Image /Width ${image.label.width} /Height ${image.label.height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /FlateDecode /Length ${bytes.length} >>\nstream\n`), bytes, encoded.encode('\nendstream')]);
     }),
   ];

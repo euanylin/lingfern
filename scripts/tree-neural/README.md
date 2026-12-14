@@ -1,7 +1,5 @@
 # Rebuilding the optional neural parser packs
 
-The ordinary site build uses the checked-in browser assets. These Python tools run locally only when rebuilding a model.
-
 ## Inputs for an exact rebuild
 
 - Hol-CCG uses [source revision 0213ca8](https://github.com/ryosuke-yamaki/hol-ccg/tree/0213ca85d2397c5a4fb2c03bc1b20cf1a6283d26) and the [RoBERTa-base checkpoint at 5d8a7ea](https://huggingface.co/ryosuke-yamaki/hol-ccg-roberta-base/tree/5d8a7eaeafbc5b91562b2ce1249042627bbf09d4). The source model's treebank rules are used.
@@ -36,4 +34,4 @@ python scripts/tree-neural/export_stanza.py "$stanza_en" "$stanza_exported"
 python scripts/tree-neural/package_models.py stanza "$stanza_exported" "$ort_wasm" "$stanza_staged"
 ```
 
-Each graph is split into files up to 16 MiB. When integrating a verified pack, preserve its attribution README and licences. Regenerate the offline manifest and runtime catalogue with `npm run offline:manifest` and `npm run resources:catalogue`, then rerun the raw-sentence and offline editor checks. Stanza and Hol-CCG use individually verified Library downloads. See [resource packages](../../community-content.md#reference-resources) and the [nine-view regressions](../../tests/tree-nine-form-audit.test.ts).
+When integrating a verified pack, preserve its attribution README and licences. Regenerate the offline manifest and runtime catalogue with `npm run offline:manifest` and `npm run resources:catalogue`, then rerun the raw-sentence and offline editor checks. Stanza and Hol-CCG use individually verified Library downloads. See [resource packages](../../community-content.md#reference-resources) and the [nine-view regressions](../../tests/tree-nine-form-audit.test.ts).

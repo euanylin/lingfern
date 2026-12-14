@@ -44,7 +44,7 @@ export function publicPrerender(): Plugin {
           if (path === '/library/grammar') base.grammar = await data('grammar/entries.json');
           if (path === '/library/ipa') { base.ipa = await data('ipa/entries.json'); base.sounds = await data('ipa/full-sounds.json'); }
           const styles = path === '/introduction' ? ['Welcome.css'] : path === '/library/ipa' ? ['IpaChart.css']
-            : path === '/writing' ? ['writing.css'] : [];
+            : path === '/writing' ? ['writing.css'] : path === '/library/trees' ? ['TreeDiagram.css'] : [];
           const sheets = styles.map(style => {
             const asset = Object.values(bundle).find(item => item.type === 'asset' && item.names.includes(style));
             if (!asset) throw Error(`PUBLIC_CSS_MISSING:${style}`);
@@ -59,6 +59,19 @@ export function publicPrerender(): Plugin {
             const styled = extractPublicStyles(body);
             const json = JSON.stringify(state).replace(/&/g, '&amp;').replace(/'/g, '&#39;').replace(/</g, '&lt;');
             let html = renderPageHtml(template, path, '', locale).replace('<div id="root"></div>', () => `<div id="root" data-public-page='${json}'>${styled.html}</div>`);
+            if (path === '/writing') {
+              // Start hydration dependencies with the shell. The editor stays document-only.
+              const modules = new Set<string>();
+              for (const chunk of Object.values(bundle)) {
+                if (chunk.type !== 'chunk' || !chunk.isDynamicEntry) continue;
+                if (chunk.name !== 'Writing' && !chunk.facadeModuleId?.endsWith(`/locales/${locale}/messages.json`)) continue;
+                modules.add(chunk.fileName);
+                for (const dependency of chunk.imports) modules.add(dependency);
+              }
+              for (const file of modules) {
+                if (!html.includes(`="/${file}"`)) html = html.replace('</head>', `<link rel="modulepreload" crossorigin href="/${file}"></head>`);
+              }
+            }
             for (const sheet of sheets) {
               if (!html.includes(`href="${sheet}"`)) html = html.replace('</head>', `<link rel="stylesheet" href="${sheet}"></head>`);
             }

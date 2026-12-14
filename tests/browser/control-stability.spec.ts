@@ -65,7 +65,6 @@ for (const engine of ['chromium', 'webkit'] as const) test(`shared rows, menu op
     await expect.poll(() => page.locator('.question-panel').evaluate(element => element.getAnimations().length)).toBe(0);
     drift.sheet = await geometry(page, page.locator('.question-sheet-toggle'));
     await test.info().attach('control-geometry', { body: JSON.stringify(drift), contentType: 'application/json' });
-    console.log(engine, JSON.stringify(drift));
     for (const [name, value] of Object.entries(drift)) expect.soft(value, `${name} moved ${value}px`).toBeLessThan(.1);
     expect(await page.pageErrors()).toEqual([]);
   } finally { await context.close(); await alternate?.close(); }

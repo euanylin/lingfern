@@ -1,4 +1,4 @@
-import { openWritingPanels } from './writing-workspace';
+import { openWritingPanels, replaceWritingText } from './writing-workspace';
 import { autoSyncFixture, synced } from './autoSyncFixture';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { languagePacks } from '../../src/locales';
@@ -109,27 +109,15 @@ test.describe('installed Writing', () => {
     await expect(page).toHaveTitle('Writing');
     await expect(page.locator('#root > header')).toHaveCount(0);
     await page.locator('#writing-documents').getByRole('button', { name: '新建文档' }).click();
-    // The body is a rendered editor: the Markdown input rules build real blocks while typing.
-    const editor = page.getByRole('textbox', { name: '文档正文' });
-    await editor.click();
-    await page.keyboard.type('# Section');
+    const editor = page.locator('#root .docx-pages');
+    await replaceWritingText(page, 'Section');
+    await page.keyboard.press('End');
     await page.keyboard.press('Enter');
-    await page.keyboard.type('A ');
     await page.keyboard.press('ControlOrMeta+b');
     await page.keyboard.type('bold');
     await page.keyboard.press('ControlOrMeta+b');
-    await page.keyboard.type(' draft.');
-    await page.keyboard.press('Enter');
-    await page.keyboard.type('- Alpha');
-    await page.keyboard.press('Enter');
-    await page.keyboard.type('Beta');
+    await expect(editor).toContainText('bold');
     await expect(page.getByText('已保存到本机')).toBeVisible();
-    await expect(page.locator('.writing-editor h1')).toHaveText('Section');
-    await expect(page.locator('.writing-editor strong')).toHaveText('bold');
-    await expect(page.locator('.writing-editor li')).toHaveCount(2);
-    // The rich editor is the only editing surface.
-    await editor.click();
-    await page.keyboard.press('ControlOrMeta+End');
     await page.keyboard.insertText(' added');
     await expect(page.getByText('已保存到本机')).toBeVisible();
     await expect(editor).toContainText('added');
@@ -143,7 +131,7 @@ test.describe('installed Writing', () => {
     await expect(page.getByRole('heading', { name: '写作' })).toHaveClass('sr-only');
     await expect(page).toHaveTitle('Writing');
     // A reload returns to the rendered editor, which must still hold the saved text.
-    const restored = page.getByRole('textbox', { name: '文档正文' });
+    const restored = page.locator('#root .docx-pages');
     await expect(restored).toContainText('added');
     await restored.click();
     await page.keyboard.press('ControlOrMeta+a');
@@ -151,7 +139,7 @@ test.describe('installed Writing', () => {
     await expect(restored).toHaveText('Offline changes');
     await expect(page.locator('#root .writing-footer [data-saved]')).toHaveText('已保存到本机');
     await page.reload();
-    await expect(page.getByRole('textbox', { name: '文档正文' })).toHaveText('Offline changes');
+    await expect(page.locator('#root .docx-pages')).toHaveText('Offline changes');
   });
 });
 
@@ -175,8 +163,8 @@ test('mobile dark writing opens a focus-trapped document drawer and preserves ed
   await drawer.getByRole('button', { name: '新建文档' }).click();
   await expect(drawer).toBeHidden();
   await expect(toggle).toBeFocused();
-  const source = page.getByRole('textbox', { name: '文档正文' });
-  await source.fill('Mobile draft');
+  const source = page.locator('#root .docx-pages');
+  await replaceWritingText(page, 'Mobile draft');
   await expect(page.getByText('已保存到本机')).toBeVisible();
   await page.getByRole('button', { name: 'AI 助手', exact: true }).click();
   const assistant = page.getByRole('dialog', { name: 'AI 助手' });
@@ -238,13 +226,13 @@ test('mobile keyboard keeps the assistant composer and short landscape editor us
     await assistant.locator('.writing-dismiss').tap();
     await expect(assistant).toBeHidden();
 
-    const editor = page.locator('.writing-editor .tiptap');
-    await editor.fill('横屏下的草稿');
-    await editor.tap({ position: { x: 10, y: 12 } });
+    const editor = page.locator('#root .docx-pages');
+    await replaceWritingText(page, '横屏下的草稿');
+    await editor.tap({ position: { x: 70, y: 76 } });
     await expect(editor).toBeFocused();
     await keyboardViewport(80);
     await expect(shell).toHaveAttribute('data-writing-keyboard', 'compact');
-    await expect(page.locator('.writing-page-scroll')).toBeInViewport();
+    await expect(page.locator('.writing-word-surface')).toBeInViewport();
     await expect(page.locator('.writing-editor-toolbar')).toBeHidden();
     await keyboardViewport();
     await expect(page.locator('.writing-editor-toolbar')).toBeVisible();
@@ -306,8 +294,11 @@ test('assistant only sends the current document and keeps the next draft while w
   await expect(assistant.getByRole('button', { name: '重新生成' })).toBeEnabled();
   await page.locator('#writing-documents').getByText('First', { exact: true }).click();
   await expect(page.locator('.writing-filename')).toHaveValue('First');
-  await assistant.getByRole('button', { name: '重新生成' }).click();
-  await expect(assistant.getByRole('alert')).toHaveText(languagePacks['zh-Hans'].writing.stale);
+  // A different document cannot regenerate or include the previous chat.
+  await expect(assistant.getByRole('button', { name: '重新生成' })).toHaveCount(0);
+  await expect(assistant.getByRole('log')).not.toContainText('Summarise');
+  await assistant.getByRole('button', { name: '对话历史' }).click();
+  await expect(assistant.locator('.writing-conversations')).toContainText('暂无对话记录');
 });
 
 test('streamed edit requires acceptance, then can be undone', async ({ page }) => {
@@ -315,8 +306,8 @@ test('streamed edit requires acceptance, then can be undone', async ({ page }) =
   await page.goto(origin + '/writing');
   await openWritingPanels(page, 'documents', 'assistant');
   await page.locator('#writing-documents').getByRole('button', { name: '新建文档' }).click();
-  const source = page.getByRole('textbox', { name: '文档正文' });
-  await source.fill('Original draft');
+  const source = page.locator('#root .docx-pages');
+  await replaceWritingText(page, 'Original draft');
   await expect(page.getByText('已保存到本机')).toBeVisible();
   await page.route('**/api/writing/generate', async route => {
     const request = route.request().postDataJSON();
@@ -333,9 +324,20 @@ test('streamed edit requires acceptance, then can be undone', async ({ page }) =
   await page.getByRole('button', { name: '发送给服务商' }).click();
   await expect(page.locator('.writing-proposal')).toContainText('Polished draft');
   await expect(source).toHaveText('Original draft');
+  await assistant.getByRole('button', { name: '新建对话' }).click();
+  await expect(assistant.locator('.writing-proposal')).toHaveCount(0);
+  await assistant.getByRole('button', { name: '对话历史' }).click();
+  await assistant.locator('.writing-conversation').filter({ hasText: 'Polish' }).click();
   await page.getByRole('button', { name: '接受', exact: true }).click();
   await expect(source).toHaveText('Polished draft');
   await assistant.getByRole('button', { name: '撤销', exact: true }).click();
+  await expect(source).toHaveText('Original draft');
+  await page.reload();
+  await openWritingPanels(page, 'assistant');
+  await assistant.getByRole('button', { name: '对话历史' }).click();
+  await assistant.locator('.writing-conversation').filter({ hasText: 'Polish' }).click();
+  await expect(assistant.getByRole('log')).toContainText('Polished draft');
+  await expect(assistant.locator('.writing-proposal')).toHaveCount(0);
   await expect(source).toHaveText('Original draft');
 });
 
@@ -401,7 +403,7 @@ test('an accepted edit and its undo enter the bound profile sync queue', async (
     return (await syncedWriting('local-guest')).map(head => ({ conflict: head.conflict, markdown: head.version.markdown.trim() }));
   });
   await page.locator('#writing-documents').getByRole('button', { name: '新建文档' }).click();
-  await page.getByRole('textbox', { name: '文档正文' }).fill('Original draft');
+  await replaceWritingText(page, 'Original draft');
   await expect.poll(queued).toEqual([{ conflict: false, markdown: 'Original draft' }]);
   await page.route('**/api/writing/generate', route => {
     const { documents } = JSON.parse(route.request().postDataJSON().messages.at(-1).content);
@@ -438,8 +440,8 @@ test('an accepted edit and its undo enter the bound profile sync queue', async (
 test('built-in skills route by intent and keep feedback and selected edits within their scope', async ({ page }) => {
   await page.goto(origin + '/writing');
   await page.locator('.writing-empty-create').click();
-  const editor = page.locator('.writing-editor .tiptap');
-  await editor.fill('First paragraph');
+  const editor = page.locator('#root .docx-pages');
+  await replaceWritingText(page, 'First paragraph');
   await editor.press('End');
   await editor.press('Enter');
   await page.keyboard.insertText('I goes to school.');
@@ -473,18 +475,19 @@ test('built-in skills route by intent and keep feedback and selected edits withi
     await expect(preview).toContainText(label);
     await composer.press('Enter');
     await expect(chat.locator('[data-role=assistant]').last()).toHaveText('Practice response ' + (requests.findIndex(item => item[0] === instruction) + 1));
+    expect(wire.at(-1)).toMatchObject({ responseMode: 'chat only' });
     expect(wire.at(-1)?.requestedSkills).toEqual([expect.objectContaining({ name: skill, content: expect.any(String), references: [] })]);
   }
-  await expect(editor.locator('p')).toHaveText(['First paragraph', 'I goes to school.']);
+  await expect(editor.locator('.docx-paragraph-fragment')).toHaveText(['First paragraph', 'I goes to school.']);
   await composer.fill('Check the grammar. Unexpected response');
   await composer.press('Enter');
   await expect(assistant.getByRole('alert')).toBeVisible();
   await expect(composer).toHaveValue('Check the grammar. Unexpected response');
   await expect(assistant.locator('.writing-proposal')).toHaveCount(0);
 
-  const paragraph = editor.locator('p').last();
-  await paragraph.click();
-  await paragraph.evaluate(node => getSelection()!.selectAllChildren(node));
+  await editor.getByText('I goes to school.', { exact: true }).click();
+  await page.keyboard.press('End');
+  await page.keyboard.press('Shift+Home');
   await expect(assistant.locator('.writing-chat-compose .writing-selection')).toHaveText('已选择 1 行');
   await composer.fill('Rewrite only this paragraph');
   for (const decision of ['拒绝', '接受']) {
@@ -497,13 +500,13 @@ test('built-in skills route by intent and keep feedback and selected edits withi
       documentScope: 'selection', documents: [{ markdown: 'I goes to school.' }],
       requestedSkills: [{ name: 'english-text-revision' }],
     });
-    await expect(editor.locator('p')).toHaveText(['First paragraph', 'I goes to school.']);
+    await expect(editor.locator('.docx-paragraph-fragment')).toHaveText(['First paragraph', 'I goes to school.']);
     await proposal.getByRole('button', { name: decision, exact: true }).click();
     if (decision === '拒绝') await composer.fill('Rewrite only this paragraph');
   }
-  await expect(editor.locator('p')).toHaveText(['First paragraph', 'I go to school.']);
+  await expect(editor.locator('.docx-paragraph-fragment')).toHaveText(['First paragraph', 'I go to school.']);
   await assistant.getByRole('button', { name: '撤销', exact: true }).click();
-  await expect(editor.locator('p')).toHaveText(['First paragraph', 'I goes to school.']);
+  await expect(editor.locator('.docx-paragraph-fragment')).toHaveText(['First paragraph', 'I goes to school.']);
 });
 
 test('a document saved in another tab replaces the rendered text before the next edit', async ({ page, context }) => {
@@ -511,23 +514,18 @@ test('a document saved in another tab replaces the rendered text before the next
   await page.goto(origin + '/writing');
   await openWritingPanels(page, 'documents');
   await page.locator('#writing-documents').getByRole('button', { name: '新建文档' }).click();
-  // Type a heading and a paragraph in the one editing surface; Markdown rules build the blocks.
-  const editor = page.getByRole('textbox', { name: '文档正文' });
-  await editor.click();
-  await page.keyboard.type('# First');
-  await page.keyboard.press('Enter');
-  await page.keyboard.type('Paragraph');
+  await replaceWritingText(page, 'First');
   await expect(page.getByText('已保存到本机')).toBeVisible();
   const second = await context.newPage();
   await second.goto(origin + '/writing');
   // The first tab renders the heading inline; it must follow the other tab's save.
-  await expect(page.locator('.writing-editor h1')).toHaveText('First');
-  const other = second.getByRole('textbox', { name: '文档正文' });
+  await expect(page.locator('#root .docx-pages')).toHaveText('First');
+  const other = second.locator('#root .docx-pages');
   await other.click();
   await second.keyboard.press('ControlOrMeta+a');
   await second.keyboard.insertText('Other tab');
   await expect(second.getByText('已保存到本机')).toBeVisible();
-  await expect(page.locator('.writing-editor')).toContainText('Other tab');
+  await expect(page.locator('#root .docx-pages')).toContainText('Other tab');
   await second.close();
 });
 
@@ -540,17 +538,15 @@ test('AI uses Markdown source offsets for imported CRLF files', async ({ page })
     name: 'line-endings.md', mimeType: 'text/markdown', buffer: Buffer.from('Title\r\n\r\nSelected tail'),
   });
   // The rendered editor must report the selected word as a Markdown range.
-  const source = page.getByRole('textbox', { name: '文档正文' });
+  const source = page.locator('#root .docx-pages');
   await expect(source).toContainText('Selected tail');
   // Whole-editor selection and a word in the second block must both map back to Markdown.
   await source.click();
   await page.keyboard.press('ControlOrMeta+a');
   const selection = page.locator('#writing-assistant .writing-chat-compose .writing-selection');
   await expect(selection).toHaveText('已选择 3 行');
-  await source.locator('p').last().evaluate(node => {
-    const text = node.firstChild!;
-    getSelection()!.setBaseAndExtent(text, 'Selected '.length, text, text.textContent!.length);
-  });
+  await page.keyboard.press('ControlOrMeta+End');
+  for (let i = 0; i < 4; i++) await page.keyboard.press('Shift+ArrowLeft');
   // Selecting text scopes the assistant to that range on its own.
   await expect(selection).toHaveText('已选择 1 行');
   await page.route('**/api/writing/generate', async route => {
@@ -568,7 +564,7 @@ test('AI uses Markdown source offsets for imported CRLF files', async ({ page })
   await expect(page.locator('.writing-proposal')).toContainText('end');
   await page.getByRole('button', { name: '接受', exact: true }).click();
   // The replacement must land in the second block, leaving the first untouched.
-  await expect(source.locator('p')).toHaveText(['Title', 'Selected end']);
+  await expect(source.locator('.docx-paragraph-fragment')).toHaveText(['Title', 'Selected end']);
 });
 
 
@@ -577,13 +573,11 @@ test('the assistant keeps the selected occurrence when regenerating after the se
   await expect(page.locator('.writing-empty-create')).toBeVisible();
   await expect(page.locator('.writing-chat, .writing-documents-manager')).toHaveCount(0);
   await page.locator('.writing-empty-create').click();
-  const source = page.locator('.writing-editor .tiptap');
-  await source.fill('word and word');
+  const source = page.locator('#root .docx-pages');
+  await replaceWritingText(page, 'word and word');
   await expect(page.locator('.writing-footer [data-saved]')).toBeVisible();
-  await source.evaluate(node => {
-    const text = node.querySelector('p')!.firstChild!;
-    getSelection()!.setBaseAndExtent(text, 9, text, 13);
-  });
+  await page.keyboard.press('End');
+  for (let i = 0; i < 4; i++) await page.keyboard.press('Shift+ArrowLeft');
   await openWritingPanels(page, 'assistant');
   const assistant = page.locator('#writing-assistant');
   const selection = assistant.locator('.writing-chat-compose .writing-selection');
@@ -613,10 +607,9 @@ test('the assistant keeps the selected occurrence when regenerating after the se
   await assistant.getByRole('button', { name: '接受', exact: true }).click();
   await expect(source).toHaveText('word and change');
   await source.click();
-  await source.evaluate(node => {
-    const text = node.querySelector('p')!.firstChild!;
-    getSelection()!.setBaseAndExtent(text, 4, text, 5);
-  });
+  await page.keyboard.press('Home');
+  for (let i = 0; i < 4; i++) await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('Shift+ArrowRight');
   await expect(selection).toContainText('请先在文档中选中文字');
   await prompt.fill('Please review');
   await expect(assistant.getByRole('button', { name: '发送给服务商' })).toBeDisabled();
@@ -627,7 +620,7 @@ test('writing panels and active controls use every existing light and dark palet
   await page.goto(origin + '/writing');
   await openWritingPanels(page, 'documents', 'assistant');
   await page.locator('#writing-documents').getByRole('button', { name: '新建文档' }).click();
-  await expect(page.getByRole('textbox', { name: '文档正文' })).toBeVisible();
+  await expect(page.locator('#root .docx-pages')).toBeVisible();
   await page.getByRole('textbox', { name: '你想如何处理？' }).fill('Sample prompt');
   const failures = await page.evaluate(palettes => {
     const root = document.documentElement;
@@ -670,7 +663,8 @@ test('desktop assistant closes from the same header position as mobile', async (
   const menu = header.getByRole('button', { name: '助手设置', exact: true });
   await expect(close).toBeVisible();
   expect((await close.boundingBox())!.x).toBeGreaterThan((await menu.boundingBox())!.x);
-  await expect(header.getByRole('button')).toHaveCount(2);
+  await expect(header.getByRole('button', { name: '新建对话' })).toBeVisible();
+  await expect(header.getByRole('button', { name: '对话历史' })).toBeVisible();
   await expect(header.getByRole('heading', { name: 'AI 助手' })).toBeVisible();
   await expect(toolbar).toHaveCount(0);
 
@@ -973,7 +967,8 @@ test('document manager renames, files, searches and restores documents', async (
   await trashLink.click();
   await expect(panel.getByRole('heading', { name: '回收站' })).toBeVisible();
   await expect(panel.locator('.writing-trash-row')).toHaveCount(1);
-  await panel.getByRole('button', { name: '恢复' }).click();
+  await panel.locator('.writing-trash-row .writing-documents-more').click();
+  await panel.getByRole('menuitem', { name: '恢复' }).click();
   await expect(panel.locator('.writing-documents-empty')).toContainText('回收站是空的');
   await panel.getByRole('button', { name: '返回' }).click();
   await expect(panel.locator('.writing-documents-open')).toHaveCount(1);
@@ -1003,7 +998,8 @@ test('separate document, file and history icons keep the desktop bars compact', 
   await toggleDocuments(page);
   await expect(documents).toBeFocused();
   await toggleDocuments(page);
-  const canvas = page.locator('.writing-editor');
+  const canvas = page.locator('#root .writing-word-surface');
+  await expect(canvas).toBeVisible();
   const before = await canvas.boundingBox();
   await file.press('Enter');
   const dropdown = page.locator('.writing-file-menu');
@@ -1029,8 +1025,8 @@ test('separate document, file and history icons keep the desktop bars compact', 
 test('history deletion requires confirmation and survives a reload without editing the document', async ({ page }) => {
   await page.goto(origin + '/writing');
   await page.locator('.writing-empty-create').click();
-  const editor = page.locator('.writing-editor .tiptap');
-  await editor.fill('Keep this document');
+  const editor = page.locator('#root .docx-pages');
+  await replaceWritingText(page, 'Keep this document');
   await expect(page.locator('.writing-footer [data-saved]')).toBeVisible();
   const toggle = page.locator('.writing-history-trigger');
   await toggle.click();
@@ -1051,6 +1047,8 @@ test('history deletion requires confirmation and survives a reload without editi
   await expect(toggle).toBeFocused();
   await page.reload();
   await expect(editor).toHaveText('Keep this document');
+  // The editor restores its text before the inert refresh copy of the toolbar is removed.
+  await expect(page.locator('#writing-refresh-chrome')).toHaveCount(0);
   await toggle.click();
   await expect(history.locator('.writing-history-empty')).toBeVisible();
 });
@@ -1059,13 +1057,13 @@ test('long version history scrolls independently and closes on an outside click'
   await page.setViewportSize({ width: 1024, height: 480 });
   await page.goto(origin + '/writing');
   await page.locator('.writing-empty-create').click();
-  const editor = page.getByRole('textbox', { name: '文档正文' });
-  await editor.fill('Version 版本');
+  const editor = page.locator('#root .docx-pages');
+  await replaceWritingText(page, 'Version 版本');
   await expect(page.locator('.writing-footer [data-saved]')).toBeVisible();
   const now = Date.now();
   for (let i = 1; i <= 10; i++) {
     await page.clock.setFixedTime(now + i * 31_000);
-    await editor.fill('Version 版本 ' + i);
+    await replaceWritingText(page, 'Version 版本 ' + i);
     await expect(page.locator('.writing-footer [data-saved]')).toBeVisible();
   }
   await page.locator('.writing-history-trigger').click();
@@ -1124,16 +1122,15 @@ test('File groups document actions and keeps workspace tools out of the document
   await expect(menu.getByText('写作同步', { exact: true })).toHaveCount(0);
   await menu.getByRole('button', { name: '新建文档', exact: true }).click();
   await expect(menu).toBeHidden();
-  const source = page.getByRole('textbox', { name: '文档正文' });
-  await source.fill('# File menu sample');
+  await replaceWritingText(page, '# File menu sample');
   await expect(page.getByText('已保存到本机')).toBeVisible();
 
   await file.click();
   await menu.getByRole('button', { name: '另存为', exact: true }).click();
   const saveAs = page.getByRole('region', { name: '另存为', exact: true });
   const formats = saveAs.locator('.setting-trigger');
-  await expect(formats).toHaveAttribute('data-value', 'md');
-  await expect(saveAs.locator('.writing-save-heading small')).toHaveText('未命名.md');
+  await expect(formats).toHaveAttribute('data-value', 'docx');
+  await expect(saveAs.locator('.writing-save-heading small')).toHaveText('未命名.docx');
   const save = saveAs.getByRole('button', { name: '保存', exact: true });
   const fieldBox = (await formats.boundingBox())!;
   expect(fieldBox.height).toBeGreaterThanOrEqual(44);
@@ -1159,7 +1156,7 @@ test('document archive stays available outside File and Settings', async ({ page
   const menu = page.getByRole('region', { name: '文件', exact: true });
   await menu.getByRole('button', { name: '新建文档', exact: true }).click();
   await expect(menu).toBeHidden();
-  await page.getByRole('textbox', { name: '文档正文' }).fill('# Archive sample');
+  await replaceWritingText(page, '# Archive sample');
   await expect(page.getByText('已保存到本机')).toBeVisible();
 
   await file.click();
@@ -1176,6 +1173,7 @@ test('document archive stays available outside File and Settings', async ({ page
   await workspace.getByRole('button', { name: '下载工作空间备份' }).click();
   const copy = await backup;
   expect(copy.suggestedFilename()).toBe('lingfern-writing.json');
+  await expect(workspace.getByRole('status')).toContainText('检查下载记录');
   await expect(workspace.getByText('从备份恢复副本', { exact: true })).toBeVisible();
   await workspace.locator('input[type=file]').setInputFiles((await copy.path())!);
   await expect(page.locator('#writing-documents .writing-documents-title')).toHaveCount(2);
@@ -1306,9 +1304,9 @@ test('the split browser keeps resizable rails beside an editable document', asyn
   await expect(assistant).toHaveAttribute('aria-valuenow', String(start - 16));
   await expect(documentWidth).toHaveAttribute('aria-valuenow', left!);
 
-  const editor = page.getByRole('textbox', { name: '文档正文' });
+  const editor = page.locator('#root .docx-pages');
   expect((await page.locator('.writing-main').boundingBox())!.width).toBeGreaterThanOrEqual(220);
-  await editor.fill('Edited beside the assistant.');
+  await replaceWritingText(page, 'Edited beside the assistant.');
   await expect(page.locator('.writing-footer')).toContainText('已保存到本机');
 
   await page.reload();
@@ -1346,8 +1344,8 @@ test('a narrow split switches between resizable rails at their minimum widths', 
   expect((await docs.boundingBox())!.width).toBe(180);
 
   await docs.getByRole('button', { name: '新建文档' }).click();
-  const editor = page.getByRole('textbox', { name: '文档正文' });
-  await editor.fill('Editing between panel changes.');
+  const editor = page.locator('#root .docx-pages');
+  await replaceWritingText(page, 'Editing between panel changes.');
   await page.getByRole('button', { name: 'AI 助手', exact: true }).click();
   await expect(assistant).toBeVisible();
   await expect(docs).toBeHidden();
@@ -1497,7 +1495,9 @@ test('model and extension settings share Writing field sizes and action spacing'
   await openWritingPanels(page, 'documents', 'assistant');
   const rail = page.locator('#writing-assistant');
   const settings = rail.locator('.writing-chat-settings:visible');
-  const reference = await page.locator('.writing-documents-search').evaluate(node =>
+  const search = page.locator('.writing-documents-search');
+  const surface = await search.evaluate(node => getComputedStyle(node).backgroundColor);
+  const reference = await search.evaluate(node =>
     [node.getBoundingClientRect().height, getComputedStyle(node).borderRadius]);
   const checkControls = async () => {
     const controls = settings.locator('button:not(.writing-saved-model, .writing-credential-open), .writing-file, .setting-field, input:not([type=file], [type=checkbox])');
@@ -1505,6 +1505,9 @@ test('model and extension settings share Writing field sizes and action spacing'
       [node.getBoundingClientRect().height, getComputedStyle(node).borderRadius]));
     expect(sizes.length).toBeGreaterThan(2);
     for (const size of sizes) expect(size).toEqual(reference);
+    for (const field of await settings.locator('input:not([type=file], [type=checkbox], :focus), textarea:not(:focus)').all()) {
+      await expect(field).toHaveCSS('background-color', surface);
+    }
     for (const row of await settings.locator('.writing-actions').all()) await expect(row).toHaveCSS('gap', '6px');
   };
   await rail.getByRole('button', { name: '添加模型', exact: true }).click();
@@ -1613,17 +1616,21 @@ test('the narrow assistant keeps model settings and backup controls within its p
   await expect(extensions).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
   await assistant.getByRole('menuitem', { name: '模型设置' }).click();
   const keyField = assistant.getByLabel('API 密钥', { exact: true });
+  const backup = assistant.locator('.writing-model-sync');
+  const passphrase = backup.getByLabel('备份口令');
   const fieldSurface = await keyField.evaluate(input => getComputedStyle(input).backgroundColor);
   const cardSurface = await assistant.locator('.writing-model-form').evaluate(form => getComputedStyle(form).backgroundColor);
   expect(fieldSurface).not.toBe(cardSurface);
+  await expect(passphrase).toHaveCSS('background-color', fieldSurface);
   await keyField.click();
-  await expect(keyField).toHaveCSS('background-color', fieldSurface);
+  await expect(keyField).not.toHaveCSS('background-color', fieldSurface);
+  const focused = await keyField.evaluate(input => getComputedStyle(input).backgroundColor);
   await page.keyboard.press('Shift+Tab');
+  await expect(keyField).toHaveCSS('background-color', fieldSurface);
   await page.keyboard.press('Tab');
   await expect(keyField).toBeFocused();
-  await expect(keyField).not.toHaveCSS('background-color', fieldSurface);
-  const backup = assistant.locator('.writing-model-sync');
-  await expect(backup.getByLabel('备份口令')).toBeVisible();
+  await expect(keyField).toHaveCSS('background-color', focused);
+  await expect(passphrase).toBeVisible();
   expect(await assistant.evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true);
   await assistant.getByRole('button', { name: '返回', exact: true }).click();
   await expect(assistant.getByRole('textbox', { name: '你想如何处理？' })).toBeFocused();
@@ -1798,6 +1805,7 @@ test('long assistant model names stay readable in the composer and model list', 
   const picker = assistant.locator('.writing-compose-options .setting-trigger');
   await addModel(assistant, first);
   await picker.click();
+  await assistant.locator('.writing-effort-heading').click();
   await assistant.getByRole('option', { name: '添加模型', exact: true }).click();
   await pickCatalogModels(assistant, second);
   await expect(picker).toHaveAccessibleName(`选择模型: ${second}`);
@@ -1812,6 +1820,7 @@ test('long assistant model names stay readable in the composer and model list', 
   await expect.poll(() => textFits(picker.locator('bdi'))).toBe(true);
   await expect(assistant.getByRole('button', { name: '发送给服务商', exact: true })).toBeInViewport();
   await picker.click();
+  await assistant.locator('.writing-effort-heading').click();
   const other = assistant.getByRole('option', { name: first, exact: true });
   await expect(other).toBeVisible();
   await expect.poll(() => textFits(other.locator('bdi'))).toBe(true);
@@ -1846,9 +1855,20 @@ for (const width of [390, 1440]) test.describe(`model and reasoning at ${width}p
     if (width === 390) await picker.tap();
     else await picker.press('Enter');
     const panel = assistant.getByRole('dialog', { name: '选择模型' });
-    await expect(panel.getByRole('option', { name: 'synthetic-model' })).toHaveAttribute('aria-selected', 'true');
-    await expect(detail).toHaveText('');
-    await expect(slider).toHaveAttribute('aria-valuetext', '默认 · high');
+    const choices = panel.getByRole('button', { name: '选择模型', exact: true });
+    await expect(choices).toBeFocused();
+    await expect(panel.getByRole('listbox')).toHaveCount(0);
+    await choices.press('ArrowDown');
+    const current = panel.getByRole('option', { name: 'synthetic-model' });
+    await expect(current).toHaveAttribute('aria-selected', 'true');
+    await expect(current).toBeFocused();
+    await current.press('Escape');
+    await expect(choices).toBeFocused();
+    // Compare settled geometry across effort changes, after returning from
+    // the model list, not while the panel itself is sliding into place.
+    await panel.evaluate(el => Promise.allSettled(el.getAnimations({ subtree: true }).map(a => a.finished)));
+    await expect(detail).toHaveCount(0);
+    await expect(slider).toHaveAttribute('aria-valuetext', '默认 · 高');
     await expect(slider).toHaveValue('2');
     const track = (await slider.boundingBox())!;
     const release = await holdApiSettingsRead(page);
@@ -1862,16 +1882,16 @@ for (const width of [390, 1440]) test.describe(`model and reasoning at ${width}p
         await slider.press('End');
         await expect(slider).toBeFocused();
       }
-      await expect(slider).toHaveAttribute('aria-valuetext', 'deep');
+      await expect(slider).toHaveAttribute('aria-valuetext', '深度');
       await expect(picker).toHaveAttribute('aria-label', '选择模型: synthetic-model');
     } finally { await release(); }
-    await expect(picker).toHaveAccessibleDescription('deep');
+    await expect(picker).toHaveAccessibleDescription('深度');
     expect(await slider.boundingBox()).toEqual(track);
     await slider.press('Escape');
     await expect(picker).toBeFocused();
     await expect(slider).toBeHidden();
     await page.reload();
-    await expect(picker).toHaveAccessibleDescription('deep');
+    await expect(picker).toHaveAccessibleDescription('深度');
     await compose.fill('First');
     await compose.press('Enter');
     await expect.poll(() => sent[0]?.effort).toBe('deep');
@@ -1879,11 +1899,11 @@ for (const width of [390, 1440]) test.describe(`model and reasoning at ${width}p
 
     await picker.click();
     await slider.press('Home');
-    await expect(slider).toHaveAttribute('aria-valuetext', 'low');
+    await expect(slider).toHaveAttribute('aria-valuetext', '低');
     await panel.getByRole('button', { name: '恢复 · 默认' }).click();
-    await expect(slider).toHaveAttribute('aria-valuetext', '默认 · high');
+    await expect(slider).toHaveAttribute('aria-valuetext', '默认 · 高');
     await expect(slider).toHaveValue('2');
-    await expect(detail).toHaveText('');
+    await expect(detail).toHaveCount(0);
     await slider.press('Escape');
     await expect(detail).toHaveCount(0);
     await compose.fill('Default');
@@ -1892,15 +1912,16 @@ for (const width of [390, 1440]) test.describe(`model and reasoning at ${width}p
     expect(sent[1]).not.toHaveProperty('effort');
 
     await picker.click();
+    await choices.click();
     await panel.getByRole('option', { name: '添加模型', exact: true }).click();
     await pickCatalogModels(assistant, 'standard-model');
     await expect(picker).toContainText('standard-model');
     await picker.click();
     await expect(slider).toHaveCount(0);
     await panel.getByRole('option', { name: 'synthetic-model' }).click();
-    await expect(slider).toHaveAttribute('aria-valuetext', '默认 · high');
+    await expect(slider).toHaveAttribute('aria-valuetext', '默认 · 高');
     await slider.press('End');
-    await expect(slider).toHaveAttribute('aria-valuetext', 'deep');
+    await expect(slider).toHaveAttribute('aria-valuetext', '深度');
     await slider.press('Escape');
 
     for (levels of [['variable'], []]) {
@@ -2025,8 +2046,8 @@ test('the research pack sends a scoped audit and supports manually selected manu
   await stubModels(page);
   await page.goto(origin + '/writing');
   await page.locator('.writing-empty-create').click();
-  const editor = page.locator('.writing-editor .tiptap');
-  await editor.fill('Ten learners completed the task.');
+  const editor = page.locator('#root .docx-pages');
+  await replaceWritingText(page, 'Ten learners completed the task.');
   await expect(page.locator('.writing-footer [data-saved]')).toBeVisible();
   await openWritingPanels(page, 'assistant');
   const assistant = page.locator('#writing-assistant');
@@ -2046,9 +2067,20 @@ test('the research pack sends a scoped audit and supports manually selected manu
   await expect(assistant.getByRole('log')).toContainText('Claim support is unverified.');
   expect(payload!).toMatchObject({
     documentScope: 'current', documents: [{ markdown: 'Ten learners completed the task.' }],
-    requestedSkills: [{ name: 'citation-auditor', references: [{ path: 'references/protocol.md' }] }],
+    requestedSkills: [{ name: 'citation-auditor', content: expect.stringContaining('source identity'), references: [{ path: 'references/protocol.md' }] }],
     researchWorkspace: expect.stringContaining('Zotero'),
   });
+  await composer.fill('按《现代外语》的投稿要求检查研究类稿件。正常报告');
+  await composer.press('Enter');
+  await expect.poll(() => payload!.instruction).toContain('现代外语');
+  expect(payload!).toMatchObject({
+    responseMode: 'chat only',
+    requestedSkills: [{ name: 'submission-checker', references: [
+      { path: 'references/protocol.md' }, { path: 'references/submission-checks.md' },
+      { path: 'references/journals/modern-foreign-languages.md', text: expect.stringContaining('research-max-length') },
+    ] }],
+  });
+  await expect(assistant.getByRole('log').getByText('No sources were supplied.', { exact: false })).toHaveCount(2);
   await composer.fill('只审查稿件');
   await composer.press('Enter');
   await expect(assistant.getByRole('alert')).toBeVisible();
@@ -2057,11 +2089,19 @@ test('the research pack sends a scoped audit and supports manually selected manu
   await composer.fill('/language-editor');
   await expect(assistant.getByRole('option', { name: /学术语言编辑/ })).toBeVisible();
   await composer.press('Tab');
+  await composer.fill('Please suggest how to revise this section, but don’t rewrite it');
+  await composer.press('Enter');
+  await expect.poll(() => payload!.instruction).toContain('don’t rewrite');
+  expect(payload!).toMatchObject({ responseMode: 'chat only' });
+  await expect(assistant.getByRole('alert')).toBeVisible();
+  await expect(assistant.locator('.writing-proposal')).toHaveCount(0);
+  await expect(editor).toHaveText('Ten learners completed the task.');
   await composer.fill('Please revise this sentence without changing the meaning or count.');
   await expect(preview).toContainText('学术语言编辑');
   await composer.press('Enter');
   await expect(assistant.locator('.writing-proposal')).toContainText('Ten learners finished the task.');
   expect(payload!.requestedSkills.map(skill => skill.name)).toEqual(['language-editor']);
+  expect(payload!).not.toHaveProperty('responseMode');
   await expect(editor).toHaveText('Ten learners completed the task.');
   await assistant.getByRole('button', { name: '接受', exact: true }).click();
   await expect(editor).toHaveText('Ten learners finished the task.');
@@ -2239,6 +2279,51 @@ test('editing a saved key can be cancelled, keeps focus, and names a blank label
   await assistant.getByRole('button', { name: '助手设置' }).click();
   await assistant.getByRole('menuitem', { name: '模型设置' }).click();
   await expect(assistant.locator('.writing-credential').first()).toContainText('0001');
+});
+
+test('the model picker and assistant divider keep the composer steady', async ({ page }) => {
+  const model = 'deepseek-flash';
+  await page.setViewportSize({ width: 1512, height: 755 });
+  await page.route('**/api/writing/models', route => route.fulfill({ json: {
+    models: [{ id: model, effort: { levels: ['low', 'high'], defaultLevel: 'high' } }],
+  } }));
+  await page.goto(origin + '/writing');
+  await openWritingPanels(page, 'assistant');
+  const assistant = page.locator('#writing-assistant');
+  await addModel(assistant, model);
+  const picker = assistant.getByRole('button', { name: /^选择模型:/ });
+  const slider = assistant.getByRole('slider', { name: '思考强度' });
+  const divider = page.getByRole('separator', { name: '助手栏宽度' });
+  const input = assistant.locator('.writing-chat-compose textarea');
+  await divider.press('Home');
+  await expect(divider).toHaveAttribute('aria-valuenow', '260');
+  const initial = (await input.boundingBox())!;
+  await picker.click();
+  await expect(slider).toBeVisible();
+  expect(await input.boundingBox()).toEqual(initial);
+  const track = await slider.boundingBox();
+  await slider.press('Home');
+  await expect(picker).toHaveAccessibleDescription('低');
+  expect(await slider.boundingBox()).toEqual(track);
+  await slider.press('Escape');
+  await expect(slider).toBeHidden();
+  expect(await input.boundingBox()).toEqual(initial);
+
+  const box = (await divider.boundingBox())!;
+  const x = box.x + box.width / 2, y = box.y + box.height / 2;
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  let previous = initial.width;
+  for (const width of [265, 280, 309, 310, 311, 312, 360]) {
+    await page.mouse.move(x - (width - 260), y);
+    await expect(divider).toHaveAttribute('aria-valuenow', String(width));
+    const rect = (await input.boundingBox())!;
+    expect(rect.y).toBe(initial.y);
+    expect(rect.width).toBeGreaterThan(previous);
+    previous = rect.width;
+  }
+  await page.mouse.up();
+  expect((await input.boundingBox())!.y).toBe(initial.y);
 });
 
 test('assistant keeps a single composer action row at every width', async ({ page }) => {

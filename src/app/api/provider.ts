@@ -1,11 +1,16 @@
 import type { WritingCopy } from '../writing/copy';
 import { z } from 'zod';
 import { writingAiRequest, writingModelListResponse, type WritingModelListRequest } from '../../shared/writingAi';
+import { providerEvents } from '../../shared/eventStream';
 
 const failureCodes = { auth: 'PROVIDER_AUTH', rate: 'PROVIDER_RATE', quota: 'PROVIDER_QUOTA', model: 'PROVIDER_MODEL' } as const;
 
 class ProviderFailure extends Error {
   constructor(code: string, readonly status: number) { super(code); }
+}
+
+export function needsProviderSettings(error: unknown) {
+  return error instanceof ProviderFailure && (error.message === 'PROVIDER_AUTH' || error.message === 'PROVIDER_MODEL');
 }
 
 async function failure(response: Response) {
@@ -37,26 +42,20 @@ export async function streamWriting(input: z.input<typeof writingAiRequest>, sig
   return streamProvider('/api/writing/generate', writingAiRequest.parse(input), signal, render);
 }
 
-export async function streamProvider(path: '/api/writing/generate' | '/api/ai/grade', input: unknown, signal: AbortSignal, render?: (text: string) => void) {
+export async function streamProvider(path: '/api/writing/generate' | '/api/ai/grade' | '/api/ai/tree' | '/api/ai/growth', input: unknown, signal: AbortSignal, render?: (text: string) => void) {
   const response = await fetch(path, {
     method: 'POST', credentials: 'omit', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(input), signal,
   });
   if (!response.ok || !response.body) throw await failure(response);
   const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
-  let buffer = '', answer = '', complete = false, finished = false;
+  const events = providerEvents();
+  let answer = '', complete = false, finished = false;
   try {
     while (!complete) {
       const { done, value } = await reader.read();
-      buffer += done ? '\n' : value;
-      if (buffer.length > 512_000) throw new Error('PROVIDER_CAPACITY');
-      for (let newline = buffer.indexOf('\n'); newline >= 0; newline = buffer.indexOf('\n')) {
-        const line = buffer.slice(0, newline).trimEnd();
-        buffer = buffer.slice(newline + 1);
-        if (!line.startsWith('data:')) continue;
-        const raw = line.slice(5).trimStart();
-        if (!raw) continue;
-        if (raw === '[DONE]') { complete = true; break; }
-        const event = JSON.parse(raw);
+      signal.throwIfAborted();
+      for (const event of events(done ? '\n\n' : value)) {
+        if (event === '[DONE]') { complete = true; break; }
         if (event.error || event.type === 'error') throw new Error('PROVIDER_ERROR');
         const finish = event.choices?.[0]?.finish_reason;
         const stop = event.delta?.stop_reason;
@@ -66,6 +65,7 @@ export async function streamProvider(path: '/api/writing/generate' | '/api/ai/gr
           answer += part;
           if (answer.length > 200_000) throw new Error('PROVIDER_CAPACITY');
           render?.(answer);
+          signal.throwIfAborted();
         }
         if (finish === 'stop') finished = true;
         if (event.type === 'message_stop') { complete = true; break; }

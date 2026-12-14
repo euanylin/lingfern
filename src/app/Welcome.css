@@ -30,14 +30,32 @@
 .welcome-writing-toolbar svg{flex:none}
 .welcome-writing-empty{display:grid;justify-items:center;gap:8px;margin:auto;padding:16px 12px;text-align:center}
 .welcome-writing-empty>svg{width:40px;height:40px;color:var(--accent)}
-.welcome-writing-empty p{margin:0;color:var(--muted)}
+.welcome-writing-empty p{margin:0;color:var(--muted);text-wrap:balance}
 .welcome-writing-empty a{overflow-wrap:anywhere}
+@media(max-height:700px){
+  .welcome-content:has(>.welcome-writing-preview){container:writing-preview / size;padding:4px 12px}
+}
+@container writing-preview (max-height:245px){
+  .welcome-writing-empty{gap:6px;padding:4px 8px}
+  .welcome-writing-empty>svg{display:none}
+  .welcome-writing-empty p{font-size:.875rem;line-height:1.4}
+}
+@container writing-preview (max-height:200px){
+  .welcome-writing-toolbar{display:none}
+  .welcome-writing-empty{padding-block:0}
+  .welcome-writing-empty a{grid-row:1;min-height:44px;padding:8px 14px}
+}
+@container writing-preview (min-width:360px) and (max-height:100px){
+  .welcome-writing-empty{grid-template-columns:1fr auto;align-items:center}
+  .welcome-writing-empty a{grid-column:2;align-self:start}
+}
 .welcome-caption-copy{display:grid}.welcome-caption-slide{grid-area:1/1}
 .welcome-caption-slide[aria-hidden=true]{visibility:hidden}
 .welcome-caption{text-align:center;max-width:640px;margin:auto;width:100%}.welcome-caption h1{margin:0;font-size:1.75rem;text-wrap:balance}.welcome-caption p{margin:6px 0 0;color:var(--muted);text-wrap:balance}
 .welcome-controls{display:flex;align-items:center;justify-content:center;gap:8px;margin:8px 0 12px}.welcome-dots{display:flex;justify-content:center}.welcome-dots button{display:grid;place-items:center;min-width:44px;height:44px;padding:0;background:transparent}.welcome-dots button:is(:hover,:active,:focus-visible){transform:none}.welcome-dots span{width:26px;height:7px;border-radius:99px;background:var(--ink);transform:scaleX(.26923);opacity:.4}
 .welcome-start{width:min(100%,260px);min-height:48px}
 .welcome-dots button[aria-current=true] span{transform:scaleX(1);opacity:1}
+.welcome-content .growth-touch{width:fit-content;margin-inline:auto}
 @media(min-width:700px){.welcome-stage{padding-block:0}}
 @media(min-width:768px){
   .welcome-content .today-layout{margin-top:0;padding-top:0;align-items:start}
@@ -47,10 +65,15 @@
 @media(max-width:767px){
   .welcome-content{overflow-x:hidden}
   .welcome-content .fern{max-width:100%}
+  .welcome-content .growth-touch{margin-bottom:32px}
+  .welcome-content .growth-touch .fern{margin:0}
+  /* A wrapped caption or navigation label leaves less room below the date. */
+  .welcome-content:has(.today-home){container-type:size}
+  .welcome-content .today-hero .fern{height:clamp(56px,calc(100cqh - 20px),96px)}
 }
 @media(max-width:767px) and (scripting:enabled){
   /* The inert examples follow the quotation at its actual height. */
-  .welcome-content .today-home:has(>.daily-quote[data-pending]) .practice-section{visibility:hidden}
+  .welcome-content .today-home:has(.daily-quote[data-pending]) .practice-section{visibility:hidden}
 }
 @media(max-width:699px){
   .welcome{gap:12px}
@@ -80,6 +103,9 @@
 }
 @media(min-aspect-ratio:3/2) and (max-height:400px){
   #root>main.welcome-main{padding-block:8px}
+  .welcome{gap:8px}
+  .welcome-caption h1{font-size:1.25rem;line-height:1.25}
+  .welcome-caption p{font-size:.875rem;line-height:1.4;margin-top:3px}
 }
 @media(prefers-reduced-motion:reduce){
   .welcome-card{will-change:auto}

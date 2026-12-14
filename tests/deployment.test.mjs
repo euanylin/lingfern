@@ -58,7 +58,10 @@ test('pinned and ordinary full checks read exact bytes without credentials or wr
   for (const pin of [true, false]) {
     const fixture = fetchFixture();
     const result = await verify(files, { version: next, pin, fetcher: fixture.fetcher });
-    assert.equal(result.files, files.length); assert.equal(result.pages, 14); assert.equal(result.missingPaths, 5);
+    assert.equal(result.files, files.length); assert.equal(result.pages, 7 + Object.keys(publicPages).length); assert.equal(result.missingPaths, 5);
+    for (const path of Object.keys(publicPages)) {
+      assert.equal(fixture.requests.filter(({ url, options }) => url === 'https://lingfern.com' + path && options.headers.Accept === 'text/html').length, 1, path);
+    }
     assert(fixture.requests.some(({ url }) => url === 'https://lingfern.com/sitemap'));
     assert(fixture.requests.some(({ url }) => url === 'https://lingfern.com/404'));
     assert(!fixture.requests.some(({ url }) => url === 'https://lingfern.com/404.html'));

@@ -2,7 +2,6 @@ import scopes from '../../content/corpus/c2-complex-pragmatics-scopes.json';
 import { english, pairedInterpretation } from './pairedInterpretation';
 export const complexPragmaticsOperation = 'choice:complex-pragmatics';
 export const complexPragmaticsPrompt = 'Which account is supported for both A and B? Keep literal wording, interactional force, roles and the actual response or commitment in context.';
-// shortcut: inspected pragmatic relations; review competing interpretations before extending.
 const relations = [
   {
     "focus": "Were you asked to tea?",

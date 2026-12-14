@@ -8,8 +8,8 @@ import type { Format } from './formats';
 import { readWritingText, fileStem, importAccept, importBatch } from './files';
 import { WritingIcon } from './WritingIcon';
 
-export function WritingFiles({ archive, close, busy, setBusy, profileId, t, folder, document, documents, currentContent, onNew, onChoose, onImported, onBackup, onReadDocument }: {
-  archive: boolean; profileId: string; t: WritingCopy; folder: string; document?: WritingRevision; documents: WritingRevision[];
+export function WritingFiles({ archive, close, busy, setBusy, profileId, t, backupReady, folder, document, documents, currentContent, onNew, onChoose, onImported, onBackup, onReadDocument }: {
+  archive: boolean; profileId: string; t: WritingCopy; backupReady: string; folder: string; document?: WritingRevision; documents: WritingRevision[];
   close: () => void; busy: boolean; setBusy: (busy: boolean) => void;
   currentContent: (row: WritingRevision) => WritingRevision;
   onNew: () => Promise<unknown>; onChoose: (id: string) => Promise<void>; onImported: (rows: WritingRevision[]) => void; onBackup: () => Promise<void>;
@@ -90,7 +90,7 @@ export function WritingFiles({ archive, close, busy, setBusy, profileId, t, fold
           const backup = JSON.stringify(await exportWriting(profileId));
           if (new Blob([backup]).size > 64_000_000) throw new Error('WRITING_SIZE');
           downloadTextFile('lingfern-writing.json', backup, 'application/json');
-          setDone(t.saved);
+          setDone(backupReady);
         })}><WritingIcon name="download"/>{t.backup}</button>
         <label className="writing-file-row writing-file"><WritingIcon name="restore"/>{t.restoreBackup}<input type="file" disabled={busy} accept=".json" onChange={event => {
           const file = event.currentTarget.files?.[0]; event.currentTarget.value = '';

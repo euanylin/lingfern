@@ -149,6 +149,9 @@ test('404 follows all fourteen browser languages with real errors and usable lay
     await expect(page.locator('head title')).toHaveAttribute('lang', locale);
     await expect(page.locator('head meta[property="og:title"]')).toHaveAttribute('content', pack.notFound.title);
     await expect(page.locator('head meta[name="twitter:title"]')).toHaveAttribute('content', pack.notFound.title);
+    for (const selector of ['[name=description]', '[property="og:description"]', '[name="twitter:description"]']) {
+      await expect(page.locator('head meta' + selector)).toHaveAttribute('content', pack.notFound.description);
+    }
     await expect(page.locator('.not-found-description')).toHaveText(pack.notFound.description);
     const button = page.locator('.not-found-copy .button');
     await expect(button).toHaveText(pack.app.finish);

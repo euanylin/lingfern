@@ -15,7 +15,7 @@ export function listeningRuns(text, segments, duration, limits = {}) {
       || !Number.isInteger(maxWords) || maxWords < 30 || maxWords > 1200 || (limits.maxCharacters !== undefined && (!Number.isInteger(maxCharacters) || maxCharacters < 1 || maxCharacters > 12000))) throw new Error('INVALID_CLIP_LIMITS');
   if (!Number.isFinite(duration) || duration <= 0) throw new Error('ALIGNMENT_INTEGRITY');
   const runs = [];
-  // shortcut: sentence boundaries propose candidates; review grammar and audio separately.
+  // Sentence boundaries suggest clips. Grammar and audio still need separate review.
   const sentences = [...new Intl.Segmenter('en', { granularity: 'sentence' }).segment(text)]
     .filter(part => /[.!?]["'’”)\]]*\s*$/.test(part.segment))
     .map(part => ({ start: part.index + (part.segment.match(/^[^\p{L}\p{N}]*/u)?.[0].length ?? 0),
@@ -137,7 +137,7 @@ async function main() {
     if (roots.length && !roots.includes(row.rootId)) continue;
     const source = byRoot.get(row.rootId);
     if (!source || sha(source.text) !== row.textSha256 || source.audioSha256 !== row.audioSha256 || row.offsetUnit !== 'utf16-code-units') throw new Error('SOURCE_INTEGRITY');
-    // shortcut: two draft clips per root; review content and mobile timings before expanding.
+    // Draft clips need content and mobile timing checks before release.
     const segments = scoped ? row.segments.filter(segment => segment.start >= scope.start && segment.end <= scope.end) : row.segments;
     const retained = pinned.get(row.rootId);
     const selected = retained ? retained.clips.map(({ start, end, text, wordCount }) => {

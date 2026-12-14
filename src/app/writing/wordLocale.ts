@@ -1,27 +1,12 @@
-import type { Translations } from '@docx-editor.dev/i18n';
+import { locales, type Translations } from '@docx-editor.dev/i18n';
 import type { Locale } from '../../shared/locale';
 import type { WritingCopy } from './copy';
 
-const catalogues = {
-  ar: () => import('@docx-editor.dev/i18n/ar'),
-  de: () => import('@docx-editor.dev/i18n/de'),
-  en: () => import('@docx-editor.dev/i18n/en'),
-  es: () => import('@docx-editor.dev/i18n/es'),
-  fr: () => import('@docx-editor.dev/i18n/fr'),
-  hi: () => import('@docx-editor.dev/i18n/hi'),
-  id: () => import('@docx-editor.dev/i18n/id'),
-  it: () => import('@docx-editor.dev/i18n/it'),
-  ja: () => import('@docx-editor.dev/i18n/ja'),
-  pt: () => import('@docx-editor.dev/i18n/pt-BR'),
-  ru: () => import('@docx-editor.dev/i18n/ru'),
-  'zh-Hans': () => import('@docx-editor.dev/i18n/zh-CN'),
-};
-
 // Fill missing Korean and Traditional Chinese commands from the workspace.
-export async function wordLocale(locale: Locale, t: WritingCopy): Promise<Translations> {
-  if (locale !== 'ko' && locale !== 'zh-Hant') return (await catalogues[locale]()).default;
+export function wordLocale(locale: Locale, t: WritingCopy): Translations {
+  if (locale !== 'ko' && locale !== 'zh-Hant') return locales[locale === 'pt' ? 'pt-BR' : locale === 'zh-Hans' ? 'zh-CN' : locale];
   const korean = locale === 'ko';
-  const base: Translations = (await (korean ? catalogues.en() : catalogues['zh-Hans']())).default;
+  const base = korean ? locales.en : locales['zh-CN'];
   return {
     ...base, _lang: locale,
     fontSize: { ...base.fontSize, increase: korean ? '글꼴 크기 늘리기' : '放大字型', decrease: korean ? '글꼴 크기 줄이기' : '縮小字型' },

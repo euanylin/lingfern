@@ -6,3 +6,7 @@ Load this design rule alongside the actual quantitative or qualitative orientati
 - For quantitative claims, check denominators and the unit of analysis; tokens nested in documents or speakers are not automatically independent observations. Identify missing analysis details without fitting a new model.
 - For qualitative concordance or discourse analysis, trace interpretations to located examples, selection procedures, and relevant counterexamples. Do not impose frequency inference or inter-rater coefficients on every qualitative approach.
 - Separate findings about the sampled texts from claims about speakers, learning, change over time, or causes. A diachronic corpus comparison needs comparability evidence; it is not automatically a longitudinal learner study.
+
+## Evidence to compare
+
+- corpus-based — query, exclusions, unit of comparison, dispersion

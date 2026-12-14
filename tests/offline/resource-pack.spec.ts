@@ -55,7 +55,7 @@ test('imports a verified ZIP offline and leaves an existing package intact after
   await page.getByLabel('导入 ZIP').setInputFiles({ name: 'bad.zip', mimeType: 'application/zip', buffer: Buffer.from(zipSync(corrupted)) });
   await expect(page.getByRole('status').filter({ hasText: '资源包无效' })).toContainText('资源包无效');
   await expect(page.locator('.package-row').filter({ hasText: '英语用法词典' })).toContainText('已安装');
-  await expect(page.locator('.package-row').filter({ hasText: 'A1 单词录音' })).not.toContainText('已安装');
+  await expect(page.locator('.package-row').filter({ hasText: 'A1 单词与对话录音' })).not.toContainText('已安装');
   await context.setOffline(true);
   await page.goto('/library/grammar');
   await page.getByRole('textbox', { name: '搜索单词、搭配或用法疑问' }).fill('条件句');
@@ -117,7 +117,7 @@ test('downloads and removes multiple resources without creating sync events', as
   await page.setViewportSize({ width: 320, height: 812 });
   await page.goto('/library');
   await page.getByRole('button', { name: /^通用材料/ }).last().click();
-  const row = page.locator('.package-row').filter({ hasText: 'A1 单词录音' });
+  const row = page.locator('.package-row').filter({ hasText: 'A1 单词与对话录音' });
   const grammar = page.locator('.package-row').filter({ hasText: '英语用法词典' });
   await row.locator('input').check();
   await grammar.locator('input').check();

@@ -23,10 +23,78 @@ async function recordedQuote(page: Page, predicate: (quote: { text: string }) =>
 }
 
 
+test('a fifth line replaces the toggle and longer quotes stay centered while opening and closing', async ({ page }) => {
+  const record = await recordedQuote(page, quote => quote.text.startsWith('The very dogs were all asleep'));
+  await page.setViewportSize({ width: 920, height: 850 });
+  await page.goto('/today');
+  const quote = page.locator('#daily-quote-text'), toggle = page.locator('.daily-quote .update-action');
+  await expect(quote).toHaveText(record.text);
+  await expect(page.locator('.daily-quote-attribution a')).toHaveText('Charles Dickens · The Old Curiosity Shop');
+  await page.evaluate(() => document.fonts.ready);
+  // Match the recording's line count even when the platform uses a different serif font.
+  const fitLines = (lines: number) => quote.evaluate((element, count) => {
+    const text = element.querySelector('span')!, lineHeight = parseFloat(getComputedStyle(element).lineHeight);
+    for (let width = element.parentElement!.clientWidth; width >= 180; width -= 4) {
+      element.style.maxWidth = width + 'px';
+      if (Math.round(text.offsetHeight / lineHeight) === count) return;
+    }
+    throw new Error('Could not fit the recorded quote to ' + count + ' lines');
+  }, lines);
+  const visibleLines = () => quote.evaluate(el => el.clientHeight / parseFloat(getComputedStyle(el).lineHeight));
+  await fitLines(5);
+  await expect.poll(visibleLines).toBe(5);
+  await expect(toggle).toHaveCount(0);
+  await fitLines(6);
+  await expect.poll(visibleLines).toBe(4);
+  for (const lines of [6, 4]) {
+    await toggle.click();
+    await expect(quote).toHaveCSS('text-align', 'center');
+    await expect.poll(visibleLines).toBe(lines);
+  }
+  await fitLines(5);
+  await expect(toggle).toHaveCount(0);
+  await expect.poll(visibleLines).toBe(5);
+});
+
+test('the daily quote keeps a short linked credit even when the locator contains a whole paragraph', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  const record = await recordedQuote(page, quote => quote.text.startsWith('Many people when they fall in love'));
+  await page.goto('/today');
+  const source = page.locator('.daily-quote-attribution a');
+  await expect(source).toHaveText('Bertrand Russell · The Conquest of Happiness');
+  await expect(source).toHaveAttribute('href', /^https:\/\/en\.wikiquote\.org\/w\/index\.php\?oldid=/);
+  await expect(page.locator('#daily-quote-text')).toHaveText(record.text);
+  for (const width of [320, 375, 768, 1440]) {
+    await page.setViewportSize({ width, height: 820 });
+    await expect(source).toHaveCSS('text-wrap-style', 'balance');
+    await expect(page.locator('#daily-quote-text')).toHaveCSS('text-wrap-style', 'balance');
+    const fern = page.locator('.today-hero .fern');
+    // Finish switching between mobile and desktop navigation before measuring the quote toggle.
+    await page.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+    const before = await fern.boundingBox();
+    const expand = page.locator('.daily-quote .update-action');
+    await expand.click();
+    await expect(expand).toHaveAttribute('aria-expanded', 'true');
+    await expect(source).toHaveText('Bertrand Russell · The Conquest of Happiness');
+    expect(await fern.boundingBox()).toEqual(before);
+    await expand.click();
+    await page.evaluate(() => scrollTo(0, 0));
+  }
+});
+
 test.describe('large text on a narrow screen', () => {
   test.use({ locale: 'ru', viewport: { width: 320, height: 568 }, reducedMotion: 'reduce' });
   test('Today actions wrap and an expanded quotation follows the reader’s text size', async ({ page }) => {
     await recordedQuote(page, quote => quote.text.length > 1500);
+    const resizeErrors: string[] = [];
+    await page.exposeFunction('reportQuoteResize', (message: string) => { resizeErrors.push(message); });
+    await page.addInitScript(() => {
+      window.addEventListener('error', event => {
+        if (event.message.includes('ResizeObserver loop')) {
+          void (window as unknown as { reportQuoteResize: (s: string) => Promise<void> }).reportQuoteResize(event.message);
+        }
+      });
+    });
     await page.goto('/today');
     const expand = page.locator('.daily-quote .update-action');
     await expand.click();
@@ -42,6 +110,7 @@ test.describe('large text on a narrow screen', () => {
       expect(box.x + box.width).toBeLessThanOrEqual(320);
     }
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+    expect(resizeErrors).toEqual([]);
   });
 });
 

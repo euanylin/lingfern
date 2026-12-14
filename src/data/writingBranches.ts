@@ -21,17 +21,22 @@ export function matchingWriting(a: WritingRevision, b: WritingRevision) {
     && a.deleted === b.deleted && a.docx === b.docx && a.originalDocx === b.originalDocx;
 }
 
+export async function writingHeadsByDocument(profileId: string) {
+  const grouped = new Map<string, Map<string, WritingSyncVersion>>();
+  for (const event of await readSyncEvents(profileId, db, ['writing_version'])) {
+    if (event.type !== 'writing_version') continue;
+    const row = event.payload;
+    const group = grouped.get(row.id) ?? new Map<string, WritingSyncVersion>();
+    group.set(row.revision, row);
+    grouped.set(row.id, group);
+  }
+  return new Map([...grouped].map(([id, rows]) => [id, writingHeads([...rows.values()])]));
+}
+
 export async function writingBranches(profileId: string): Promise<WritingBranch[]> {
   const [docs, events, bases] = writingBranchTables();
   return db.transaction('r', docs, events, bases, async () => {
-    const grouped = new Map<string, Map<string, WritingSyncVersion>>();
-    for (const event of await readSyncEvents(profileId, db, ['writing_version'])) {
-      if (event.type !== 'writing_version') continue;
-      const row = event.payload;
-      const group = grouped.get(row.id) ?? new Map<string, WritingSyncVersion>();
-      group.set(row.revision, row);
-      grouped.set(row.id, group);
-    }
+    const grouped = await writingHeadsByDocument(profileId);
     const branches: WritingBranch[] = [];
     const ids = [...grouped.keys()];
     const keys = ids.map(id => [profileId, id]);
@@ -39,7 +44,7 @@ export async function writingBranches(profileId: string): Promise<WritingBranch[
     for (const [i, id] of ids.entries()) {
       const entry = local[i], link = base[i];
       if (!entry && link?.purged) continue;
-      const heads = writingHeads([...grouped.get(id)!.values()]);
+      const heads = grouped.get(id)!;
       const one = heads[0];
       if (heads.length > 1 || (heads.length === 1 && entry && link?.local !== entry.revision && !matchingWriting(entry, one))) {
         const { profileId: localProfile, ...row } = entry ?? { profileId };

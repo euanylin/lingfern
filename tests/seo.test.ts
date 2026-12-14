@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { pageSeo, publicPages, renderPageHtml, seoHead, siteOrigin } from '../src/shared/seo';
+import { pageSeo, prerenderPath, publicPages, renderPageHtml, seoHead, siteOrigin } from '../src/shared/seo';
 import { localeDirection, localeSchema, requestLocale } from '../src/shared/locale';
 import { seoCopy } from '../src/locales/seo';
 
 describe('page metadata', () => {
   it('keeps tab and share titles concise without a brand suffix', () => {
-    const titles = { '/introduction': 'Lingfern', '/library/dictionary': 'Dictionary', '/library/ipa': 'IPA chart', '/library/grammar': 'Usage', '/library/trees': 'Syntax tree', '/writing': 'Writing', '/settings/about': 'About' };
+    const titles = { '/introduction': 'Lingfern', '/library': 'Library', '/library/dictionary': 'Dictionary', '/library/ipa': 'IPA chart', '/library/grammar': 'Usage', '/library/trees': 'Structure tree', '/writing': 'Writing', '/settings/about': 'About' };
     for (const locale of localeSchema.options) for (const [path, title] of Object.entries(titles)) {
       expect(pageSeo(path, '', locale).title).toBe(title);
       expect(seoHead(path, '', locale)).toContain(`property="og:title" content="${title}"`);
@@ -36,6 +36,23 @@ describe('page metadata', () => {
     for (const locale of localeSchema.options) expect(requestLocale(locale)).toBe(locale);
   });
 
+  it.each(localeSchema.options)('describes private features in %s without indexing or disclosing session data', locale => {
+    const pages = {
+      '/today': 'today', '/start': 'start', '/progress': 'progress', '/learn/synthetic-session': 'learn',
+      '/library/saved': 'saved', '/library/history': 'history',
+      '/settings': 'settings', '/settings/api': 'api', '/settings/growth': 'growth',
+    } as const;
+    const descriptions = Object.values(seoCopy[locale]);
+    expect(new Set(descriptions).size).toBe(descriptions.length);
+    for (const [path, key] of Object.entries(pages)) {
+      const seo = pageSeo(path, '?q=synthetic-term', locale);
+      expect(seo).toMatchObject({ description: seoCopy[locale][key], robots: 'noindex, follow', canonical: undefined });
+      expect(seo.description.trim()).not.toBe('');
+      expect(prerenderPath(path, locale)).toBeUndefined();
+      expect(seoHead(path, '?q=synthetic-term', locale)).not.toContain('synthetic-');
+    }
+  });
+
   it('indexes exactly the public sitemap entries with distinct titles and descriptions', () => {
     const sitemap = readFileSync('public/sitemap.xml', 'utf8');
     expect([...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map(match => match[1])).toEqual(Object.keys(publicPages).map(path => siteOrigin + path));
@@ -48,7 +65,7 @@ describe('page metadata', () => {
   });
 
   it('omits private identifiers and query text from every metadata field', () => {
-    for (const path of ['/today', '/start', '/progress', '/settings', '/library', '/library/saved', '/library/history', '/learn/synthetic-private-id', '/missing']) {
+    for (const path of ['/today', '/start', '/progress', '/settings', '/library/saved', '/library/history', '/learn/synthetic-private-id', '/missing']) {
       expect(pageSeo(path, '?token=synthetic-secret')).toMatchObject({ robots: 'noindex, follow', canonical: undefined });
       expect(seoHead(path, '?token=synthetic-secret')).not.toMatch(/synthetic|rel="canonical"|og:url/);
     }
@@ -61,9 +78,50 @@ describe('page metadata', () => {
     expect(seoHead('/writing', '?document=synthetic-private-id')).not.toContain('synthetic-private-id');
   });
 
+  it('limits public templates to indexable requests, even with encoded or mixed parameters', () => {
+    for (const path of Object.keys(publicPages)) {
+      const tracking = '?utm_source=synthetic&ref=example';
+      const file = prerenderPath(path, 'fr', tracking);
+      expect(file).toBe(path === '/writing' ? undefined : prerenderPath(path, 'fr'));
+      expect(pageSeo(path, tracking).robots).toBe(file ? 'index, follow' : 'noindex, follow');
+      if (path !== '/library' && !path.startsWith('/library/')) continue;
+      for (const search of ['?q=', '?ref=example&%71=term', '?q=one&q=two']) {
+        expect(prerenderPath(path, 'en', search)).toBeUndefined();
+        expect(pageSeo(path, search).robots).toBe('noindex, follow');
+      }
+    }
+  });
+
+  it('localizes the cached entry and clears it on every other navigation', () => {
+    const shell = readFileSync('index.html', 'utf8');
+    const home = renderPageHtml(shell, '/');
+    for (const locale of localeSchema.options) {
+      const localized = renderPageHtml(home, '/', '?ref=synthetic-private', locale);
+      expect(localized).toBe(renderPageHtml(shell, '/', '', locale));
+      expect(localized.match(/data-site-entry/g)).toHaveLength(1);
+      expect(localized).not.toContain('synthetic-private');
+      for (const path of ['/today', '/writing', '/library/dictionary', '/introduction']) {
+        expect(renderPageHtml(localized, path)).toBe(renderPageHtml(shell, path));
+        expect(renderPageHtml(localized, path)).not.toContain('data-site-entry');
+      }
+    }
+  });
+
+  it('preloads the navigation mask only on pages that use it', () => {
+    const source = readFileSync('index.html', 'utf8');
+    const initial = renderPageHtml(source, '/today');
+    for (const path of ['/', '/introduction', '/writing', '/today', '/library/trees', '/learn/sample', '/settings/about']) {
+      const page = renderPageHtml(initial, path, '?test=1', 'ar');
+      const expected = ['/', '/introduction', '/writing'].includes(path) ? 0 : 1;
+      expect(page.match(/<link rel="preload" href="\/icon\.svg"/g) ?? [], path).toHaveLength(expected);
+      expect(page).toContain('<link rel="icon" href="/icon.svg"');
+      expect(renderPageHtml(page, '/today')).toBe(initial);
+    }
+  });
+
   it('changes only one metadata block and rejects missing or duplicate templates', () => {
     const source = '<head><!--seo:start-->old<!--seo:end--></head><body>unchanged</body>';
-    expect(renderPageHtml(source, '/settings/about')).toBe(`<head><!--seo:start-->${seoHead('/settings/about')}<!--seo:end--></head><body>unchanged</body>`);
+    expect(renderPageHtml(source, '/settings/about')).toBe(`<head><!--seo:start-->${seoHead('/settings/about')}<link rel="preload" href="/icon.svg" as="image" type="image/svg+xml" fetchpriority="high" crossorigin="anonymous" /><!--seo:end--></head><body>unchanged</body>`);
     expect(() => renderPageHtml('unmarked HTML', '/today')).toThrow('SEO_TEMPLATE');
     expect(() => renderPageHtml(source + source, '/today')).toThrow('SEO_TEMPLATE');
     expect(renderPageHtml(renderPageHtml(source, '/today'), '/library/ipa')).toBe(renderPageHtml(source, '/library/ipa'));

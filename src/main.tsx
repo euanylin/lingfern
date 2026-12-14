@@ -7,6 +7,7 @@ import { loadUiLocale } from './locales';
 import { initialLocale } from './app/i18n';
 import { db } from './data/db';
 import { publicPageStateSchema } from './shared/prerender';
+import { isPublicDocument } from './shared/seo';
 import { prepareDailyQuote } from './app/DailyQuote';
 import { applyInterfaceDisplay, defaultInterface, readInitialInterface } from './app/initialInterface';
 import { localeDirection } from './shared/locale';
@@ -39,7 +40,7 @@ async function boot() {
   if (initial) {
     try {
       const state = publicPageStateSchema.parse(JSON.parse(initial));
-      if (state.path !== location.pathname || location.search) throw new Error('PUBLIC_PAGE_MISMATCH');
+      if (state.path !== location.pathname || !isPublicDocument(state.path, location.search)) throw new Error('PUBLIC_PAGE_MISMATCH');
       await Promise.all([sections, loadUiLocale(state.locale ?? 'en')]);
       for (const element of root.querySelectorAll<HTMLElement>('[data-public-style]')) {
         element.style.cssText = element.dataset.publicStyle!;

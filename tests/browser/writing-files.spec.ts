@@ -29,8 +29,9 @@ async function dropOn(page: Page, selector: string, files: { name: string; type:
       }
     }
     const target = document.querySelector(selector)!;
+    const { x, y, width, height } = target.getBoundingClientRect();
     for (const type of ['dragenter', 'dragover', 'drop']) {
-      target.dispatchEvent(new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer: data }));
+      target.dispatchEvent(new DragEvent(type, { clientX: x + width / 2, clientY: y + Math.min(height / 2, 100), bubbles: true, cancelable: true, dataTransfer: data }));
     }
     return data.items.length;
   }, { selector, files });
@@ -57,19 +58,16 @@ test('dropping a document file on the rail imports it, and dropping an image ins
   await dropOn(page, '#writing-documents', [{ name: 'dropped-file.md', type: 'text/markdown', text: '# Dropped\n\nBody text' }]);
   const rail = page.locator('#writing-documents');
   await expect(rail.locator('.writing-documents-title').filter({ hasText: 'dropped-file' })).toBeVisible();
-  await expect(page.locator('.writing-editor h1')).toHaveText('Dropped');
+  await expect(page.locator('.docx-pages')).toContainText('Dropped');
 
   // An image dropped over the editor lands in the document, not in the rail.
-  await page.locator('.writing-editor .tiptap').click();
+  await page.locator('.docx-pages').click();
   await page.keyboard.type('Caption');
-  await dropOn(page, '.writing-editor', [{ name: 'shot.png', type: 'image/png', png: true }]);
-  const image = page.locator('.writing-editor img');
+  await dropOn(page, '.docx-page', [{ name: 'shot.png', type: 'image/png', png: true }]);
+  const image = page.locator('.docx-pages img');
   await expect(image).toHaveCount(1);
-  await expect(image).toHaveAttribute('src', /^data:image\/png;base64,/);
-  await expect.poll(async () => page.evaluate(() => {
-    const image = document.querySelector('.writing-editor img');
-    return image?.getAttribute('src')?.startsWith('data:image/png') ?? false;
-  })).toBe(true);
+  await expect.poll(() => image.evaluate(node => (node as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
+  await expect(rail.locator('.writing-documents-title')).toHaveCount(2);
 });
 
 test('the composer attaches text and images, and the request carries them', async ({ page }) => {

@@ -1,6 +1,6 @@
 # Local corpus language annotation
 
-The [source-preparation workflow](../../../Product_Plan.md#editorial-annotation) uses spaCy and `en_core_web_sm` in a private Python environment. The annotation script disables NER. Editors check sentence boundaries, POS and dependency predictions. The website and its build do not load the model or infer comprehension scores from it.
+Review sentence boundaries, POS and dependencies in context. A tag alone cannot establish a valid distractor or a learner level.
 
 The [model release](https://github.com/explosion/spacy-models/releases/tag/en_core_web_sm-3.8.0) specifies the required spaCy range in its [compatibility metadata](https://raw.githubusercontent.com/explosion/spacy-models/master/meta/en_core_web_sm-3.8.0.json). Preserve the separate library, model and training-source notices alongside this file.
 
@@ -10,10 +10,8 @@ Reproduce with an isolated environment and the pinned spaCy version plus the off
 private/nlp-env/bin/python scripts/annotate-corpus.py private/corpus/spoken/processed.json private/corpus/spoken/nlp-annotations.jsonl --self-check
 ```
 
-The output must not exist. This script produces a separate JSONL sidecar and leaves input originals unchanged. Each record includes normalized final text, its SHA256, original text SHA256, UTF-16 offsets, lemmas, POS and dependency heads. Header records library/model versions, model directory file-content hash and entire input hash. NFC normalization happens before positions and hashes; any later consumer must display that exact final text. Outputs remain private diagnostic sidecars and are not admitted as learning resources. Do not add sidecars or models to frontend assets before validating the import schema, offsets, source rights and editorial use.
+Use a new output path. Keep the model and sidecars private. Preserve the exact normalized display text used to calculate offsets.
 
 ## Final passage integration
 
-Full-source whitespace differs from the final reading excerpts. Reannotate those displayed texts before export; never reuse raw offsets across text transformations. Local annotated reading ZIPs are separately retained in private/corpus/spoken/annotated-reading-packs. Their optional language metadata contains only bounded content-word POS/lemma/source ranges, pinned generator/model hash and explicit exclusion status. The browser uses actual source token ranges for original-word practice; it does not load spaCy or automatically derive semantic distractors or CEFR difficulty.
-
-Annotated listening ZIPs are stored under private/corpus/spoken/annotated-listening-packs; original recordings/hashes, audio attribution and quality withholding remain intact. Shared source-range validation protects both reading and listening, and listening still maps selected words to original audio segments. Uninspected language metadata remains excluded from published resource packages.
+Reannotate each final passage after text changes. Check offsets, source rights and editorial use before admitting metadata. Preserve recording identity, attribution and quality holds. [Range tests](../../../tests/reading-annotations.test.ts)

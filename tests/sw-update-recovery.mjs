@@ -3,12 +3,13 @@ import { expect } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { Document, Packer, Paragraph } from 'docx';
 import { strFromU8, unzipSync } from 'fflate';
+import { replaceWritingText, wordEditor } from './browser/writing-input.ts';
 
-const draftEditor = page => page.locator('.writing-editor .tiptap');
 const confirm = page => page.locator('.update-confirm-dialog');
 const updateNow = page => confirm(page).getByRole('button', { name: '立即更新', exact: true });
 const saved = page => page.locator('.writing-footer [data-saved]');
 const writingError = page => page.locator('.writing-main [role=alert]');
+const retryWriting = page => page.locator('.writing-paged').getByRole('button', { name: '重试', exact: true });
 
 async function readRows(page, stores) {
   return page.evaluate(stores => new Promise((resolve, reject) => {
@@ -33,8 +34,7 @@ async function newDraft(page, origin, text) {
   const list = page.locator('#writing-documents');
   if (!await list.isVisible()) await toolbar.locator('[aria-controls=writing-documents]').click();
   await list.getByRole('button', { name: '新建文档', exact: true }).click();
-  const editor = draftEditor(page);
-  await editor.fill(text);
+  await replaceWritingText(page, text);
   await expect(saved(page)).toBeVisible();
   return (await readRows(page, ['writingDocuments'])).writingDocuments.find(row => row.markdown.trim() === text).id;
 }
@@ -109,12 +109,12 @@ export async function writingRecovery({ page, context, origin, startUpdate }) {
     await retained.locator('.update-later').click();
     const retainedDocument = await retained.evaluate(() => performance.timeOrigin);
     await retained.evaluate(() => { window.recoveryObservation.quota = true; });
-    await draftEditor(retained).fill('Unsaved in the retained tab.');
+    await replaceWritingText(retained, 'Unsaved in the retained tab.');
     await expect(writingError(retained)).toContainText('保存失败');
 
     const currentDocument = await page.evaluate(() => performance.timeOrigin);
     await page.evaluate(() => { window.recoveryObservation.quota = true; });
-    await draftEditor(page).fill(pending);
+    await replaceWritingText(page, pending);
     await expect(writingError(page)).toContainText('保存失败');
     await page.locator('.update-action').click();
     await updateNow(page).click();
@@ -123,7 +123,7 @@ export async function writingRecovery({ page, context, origin, startUpdate }) {
       document: performance.timeOrigin, messages: window.recoveryObservation.post,
       waiting: (await navigator.serviceWorker.getRegistration('/'))?.waiting?.state,
     })), { document: currentDocument, messages: 0, waiting: 'installed' });
-    await expect(draftEditor(page)).toHaveText(pending);
+    await expect(wordEditor(page)).toHaveText(pending);
     assert.equal((await readRows(page, ['writingDocuments'])).writingDocuments.find(row => row.id === firstId).markdown.trim(), original);
 
     await confirm(page).locator('button.button').click();
@@ -131,10 +131,10 @@ export async function writingRecovery({ page, context, origin, startUpdate }) {
     await page.evaluate(() => { window.recoveryObservation.quota = false; });
     await holdWritingTransaction(retained);
     try {
-      await writingError(page).getByRole('button', { name: '重试' }).click();
+      await retryWriting(page).click();
       // The retry may wait in an IndexedDB read before its read-write transaction starts.
       await expect(page.locator('.writing-footer [role=status]')).toHaveText('正在保存…');
-      await draftEditor(page).fill(trailing);
+      await replaceWritingText(page, trailing, false);
       await page.locator('.update-action').click();
       await updateNow(page).click();
       await expect(updateNow(page)).toHaveAttribute('aria-busy', 'true');
@@ -144,18 +144,22 @@ export async function writingRecovery({ page, context, origin, startUpdate }) {
       await retained.evaluate(() => window.releaseRecoveryWrite());
       await loaded;
       await expect(page.locator('.writing-layout:not([data-view-pending])')).toBeVisible();
-      assert.equal((await readRows(page, ['writingDocuments'])).writingDocuments.find(row => row.id === firstId).markdown.trim(), trailing);
+      const latest = (await readRows(page, ['writingDocuments'])).writingDocuments.find(row => row.id === firstId);
+      assert.equal(latest.markdown.trim(), trailing);
+      assert.equal(wordText(Buffer.from(latest.docx, 'base64')), trailing);
       assert.equal(await retained.evaluate(() => performance.timeOrigin), retainedDocument);
-      await expect(draftEditor(retained)).toHaveText('Unsaved in the retained tab.');
+      await expect(wordEditor(retained)).toHaveText('Unsaved in the retained tab.');
       await retained.evaluate(() => { window.recoveryObservation.quota = false; });
-      await writingError(retained).getByRole('button', { name: '重试' }).click();
+      await retryWriting(retained).click();
       await expect(saved(retained)).toBeVisible();
-      assert.equal((await readRows(retained, ['writingDocuments'])).writingDocuments.find(row => row.id === retainedId).markdown.trim(), 'Unsaved in the retained tab.');
+      const recovered = (await readRows(retained, ['writingDocuments'])).writingDocuments.find(row => row.id === retainedId);
+      assert.equal(recovered.markdown.trim(), 'Unsaved in the retained tab.');
+      assert.equal(wordText(Buffer.from(recovered.docx, 'base64')), 'Unsaved in the retained tab.');
     } finally {
       if (!retained.isClosed()) await retained.evaluate(() => window.releaseRecoveryWrite?.());
     }
   } finally { await retained.close(); }
-  console.log('PASS: Writing protects a rejected save, waits for the newest Markdown write, and leaves a second Writing tab intact.');
+  console.log('PASS: Writing protects a rejected save, waits for the latest document edit and leaves the other tab intact.');
 }
 
 export async function archivedActiveRecovery({ page, context, origin, startUpdate }) {
@@ -209,7 +213,6 @@ export async function archivedActiveRecovery({ page, context, origin, startUpdat
 
 const wordFixture = async text => Packer.toBuffer(new Document({ sections: [{ children: [new Paragraph(text)] }] }));
 const wordText = bytes => [...strFromU8(unzipSync(bytes)['word/document.xml']).matchAll(/<w:t(?:\s[^>]*)?>([^<]*)<\/w:t>/g)].map(match => match[1]).join('');
-const wordEditor = page => page.locator('.docx-pages');
 
 async function openNativeWord(page, origin, title, text) {
   await page.goto(origin + '/writing');
@@ -472,7 +475,7 @@ export async function schemaConnectionRecovery({ page, browser, origin }) {
     await old.waitForFunction(() => window.migrationEvidence.changed !== null);
     assert.deepEqual(await old.evaluate(() => window.migrationEvidence.changed), [120, 130]);
     assert.equal(await old.evaluate(() => window.migrationEvidence.committed), false);
-    const editor = draftEditor(current);
+    const editor = wordEditor(current);
     await expect(editor).toHaveCount(0);
     await old.evaluate(() => { window.migrationEvidence.release = true; });
     await old.waitForFunction(() => window.migrationEvidence.committed);
@@ -481,7 +484,7 @@ export async function schemaConnectionRecovery({ page, browser, origin }) {
     assert.equal(data.writingDocuments.find(row => row.id === doc.id).revision, doc.revision);
     assert.equal(data.writingState.find(row => row.profileId === doc.profileId).models, undefined);
     assert.deepEqual(data.apiSettings.find(row => row.profileId === doc.profileId).models, [model]);
-    await editor.fill('Later edit after migration.');
+    await replaceWritingText(current, 'Later edit after migration.');
     await expect.poll(async () => (await readRows(current, ['writingDocuments'])).writingDocuments.find(row => row.id === doc.id).markdown.trim()).toEqual('Later edit after migration.');
   } finally { await upgraded.close(); }
   console.log('PASS: Chromium IndexedDB delayed v12→v13 until the old write committed, migrated the model, and accepted a subsequent Writing edit.');

@@ -2,6 +2,29 @@ import fs from 'node:fs';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 
+export function teachingGoals(cells) {
+  const byId = new Map(cells.map(cell => [cell.id, cell]));
+  assert.equal(byId.size, cells.length, 'Duplicate teaching cell');
+  const rows = ['| 单元 | 目标族 | 阅读 | 听力 |', '| --- | --- | --- | --- |'];
+  for (const level of ['A1', 'A2', 'B1', 'B2', 'C1', 'C2']) {
+    for (let goal = 1; goal <= 6; goal++) {
+      const id = level + '-0' + goal;
+      const reading = byId.get(id + '-R'), listening = byId.get(id + '-L');
+      assert(reading && listening && reading.goal === listening.goal, id);
+      const fields = [id, reading.goal, reading.actionableGoal['zh-Hans'], listening.actionableGoal['zh-Hans']];
+      assert(fields.every(value => typeof value === 'string' && value.trim() && !/[|\r\n]/.test(value)), id);
+      rows.push('| ' + fields.join(' | ') + ' |');
+    }
+  }
+  assert.equal((rows.length - 2) * 2, cells.length, 'Unexpected teaching cell');
+  return rows.join('\n');
+}
+
+if (import.meta.main) {
+  const source = new URL('../docs/teaching-coverage-matrix.json', import.meta.url);
+  console.log(teachingGoals(JSON.parse(fs.readFileSync(source, 'utf8')).cells));
+}
+
 /** Inventory seed-0 parsing before bounded generator/support checks. */
 export async function teachingCoverage({server,readingForBounds,applicationListening,banks,bundledPaths,generatorHashes,outputPath}) {
  assert(typeof outputPath==='string'&&!fs.existsSync(outputPath),'Use a fresh explicit coverage evidence path; historical reports must not be overwritten.');
@@ -100,6 +123,6 @@ export async function teachingCoverage({server,readingForBounds,applicationListe
  const sha=path=>createHash('sha256').update(fs.readFileSync(path)).digest('hex');
  for(const input of generatorHashes)assert.equal(sha(input.path),input.sha256);
  const result={verifiedAt:new Date().toISOString(),scope:'Full runtime-reviewed excerpt seed-0 parser inventory at all three actual history bounds (0 support needed, 1 normal including empty history, 2 independent application), all twelve level/skill routes; distinct original roots, not distinct ZIPs. One focused two-root generation/scoring/support sample per available operation. Length-band counts use Plan2.6 editorial starting ranges, not difficulty/approval gates. Parser acceptance is not exhaustive seed reachability, editorial suitability, calibrated CEFR or audio/device acceptance. All source/rights/exclusion/audio holds retained.',generatorHashes:[...generatorHashes,{path:'scripts/teaching-coverage.mjs',sha256:sha('scripts/teaching-coverage.mjs')}],sourceHashes:banks.map(({id,hash})=>({id,sha256:hash})),bundledHashes:[...bundledPaths,'public/ipa/SOURCES.json','public/audio/a1-sentences/SENTENCES.json'].map(path=>({path,sha256:sha(path)})),rows};
- fs.mkdirSync('private/corpus',{recursive:true});fs.writeFileSync(outputPath,JSON.stringify(result,null,2)+'\n');
+ fs.mkdirSync('private/corpus',{recursive:true});fs.writeFileSync(outputPath,JSON.stringify(result,null,2)+'\n',{flag:'wx'});
  console.log(JSON.stringify(rows.map(row=>({level:row.level,skill:row.skill,gaps:row.operations.filter(op=>op.materialStatus==='missing'||op.materialStatus==='single-root'||op.sample&&!op.sample.sameOperationApplication).map(op=>({name:op.name,roots:op.roots.length,sample:op.sample?.operation,application:op.sample?.sameOperationApplication}))}))));
 }

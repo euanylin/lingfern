@@ -42,9 +42,19 @@ describe('English Wikiquote daily quotations', () => {
     for (const [index, quote] of catalogueData.quotes.entries()) {
       const display = displayData.quotes[index];
       for (const field of ['id', 'text', 'pageTitle', 'locator', 'url'] as const) expect(display[field]).toBe(quote[field]);
+      expect(display.credit).not.toBe(quote.pageTitle);
+      expect(display.credit).toMatch(/^.+ · .+$/);
       if ('kind' in quote.rightsEvidence) expect(display.rightsEvidence.kind).toBe(quote.rightsEvidence.kind);
       if ('rightsUrl' in quote.rightsEvidence) expect(display.rightsEvidence.rightsUrl).toBe(quote.rightsEvidence.rightsUrl);
     }
+  });
+  it('credits the cited work instead of a topic, person or collection page', () => {
+    const credit = (page: string) => displayData.quotes.find(row => row.pageTitle === page)?.credit;
+    expect(credit('Enthusiasm')).toBe('Ralph Waldo Emerson · Circles');
+    expect(credit('Division of labor')).toBe('Adam Smith · The Wealth of Nations');
+    expect(credit('The Conquest of Happiness')).toBe('Bertrand Russell · The Conquest of Happiness');
+    expect(displayData.quotes.find(row => row.locator.includes('Belfast Waterfront'))?.credit).toBe('Barack Obama · Belfast Town Hall, 2013');
+    expect(displayData.quotes.find(row => row.rightsEvidence.kind === 'cc-by-4.0')?.credit).toBe('Michael D. Beecher · Why Are No Animal Communication Systems Simple Languages?');
   });
   it('excludes the inspected religious narrative by identity and exact wording, including calendar selection', async () => {
     const excluded = exclusions[0];

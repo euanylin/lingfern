@@ -2,7 +2,6 @@ import { z } from 'zod';
 
 // Table data: IPA (2026), adapted by Lingfern, CC BY-SA 4.0; see docs/ipa-classification.md.
 export const officialIpaChart = 'https://www.internationalphoneticassociation.org/IPAcharts/IPA_charts_EI/IPA_charts_EI.html';
-export type IpaCell = readonly (string | null)[];
 export const vowelColumns = ['front', 'near-front', 'central', 'near-back', 'back'] as const;
 // Follow IPA slot order: unrounded/rounded vowels and voiceless/voiced consonants.
 export const vowelRows = [
@@ -14,12 +13,6 @@ export const vowelRows = [
   { key: 'near-open', cells: [['æ', null], [null, null], [null, null], [null, null], [null, null]] },
   { key: 'open', cells: [[null, null], [null, null], [null, null], [null, null], ['ɑ', null]] },
 ] as const;
-export const rhoticRows = [{ key: 'central', cells: [['ɝ'], ['ɚ']] }] as const;
-export const diphthongRows = [
-  { key: 'close-mid', cells: [['eɪ'], ['oʊ']] },
-  { key: 'open-mid', cells: [['ɔɪ'], []] },
-  { key: 'open', cells: [['aɪ'], ['aʊ']] },
-] as const;
 export const consonantColumns = ['bilabial', 'labiodental', 'dental', 'alveolar', 'postalveolar', 'palatal', 'velar', 'glottal', 'labial-velar'] as const;
 export const consonantRows = [
   { key: 'stop', cells: [['p', 'b'], [null, null], [null, null], ['t', 'd'], [null, null], [null, null], ['k', 'ɡ'], [null, null], [null, null]] },
@@ -29,7 +22,12 @@ export const consonantRows = [
   { key: 'approximant', cells: [[null, null], [null, null], [null, null], [null, 'ɹ'], [null, null], [null, 'j'], [null, null], [null, null], [null, 'w']] },
   { key: 'lateral-approximant', cells: [[null, null], [null, null], [null, null], [null, 'l'], [null, null], [null, null], [null, null], [null, null], [null, null]] },
 ] as const;
-export const ipaSymbols: readonly string[] = [...vowelRows, ...rhoticRows, ...diphthongRows, ...consonantRows].flatMap(row => row.cells.flatMap(cell => cell.filter(symbol => symbol !== null)));
+export const ipaSymbols: readonly string[] = [
+  ...vowelRows.flatMap(row => row.cells.flat()),
+  'ɝ', 'ɚ', 'eɪ', 'aɪ', 'ɔɪ', 'aʊ', 'oʊ',
+  ...consonantRows.flatMap(row => row.cells.flat()),
+].filter(symbol => symbol !== null);
 
 const entrySchema = z.object({ ipa: z.string().min(1), group: z.enum(['vowel', 'consonant']), category: z.enum(['simple-vowel', 'rhotic-vowel', 'diphthong', 'stop', 'fricative', 'affricate', 'nasal', 'approximant']), voicing: z.enum(['voiceless', 'voiced']).optional(), pair: z.string().optional(), example: z.string().min(1), before: z.string(), bold: z.string().min(1), after: z.string(), transcription: z.string().min(1), audio: z.string().regex(/^\/ipa\/audio\/(?:v2\/)?[a-z]+\.mp3$/), soundAudio: z.string().regex(/^\/ipa\/phonemes\/sound-\d{2}\.mp3$/) }).strict().refine(entry => entry.before + entry.bold + entry.after === entry.example);
 export const ipaChartSchema = z.object({ accent: z.string(), reviewStatus: z.string(), entries: z.array(entrySchema).length(ipaSymbols.length) }).strict().refine(chart => new Set(chart.entries.map(entry => entry.ipa)).size === ipaSymbols.length && chart.entries.every(entry => ipaSymbols.includes(entry.ipa)), 'Expected the complete English sound inventory');
+export type EnglishEntry = z.infer<typeof entrySchema>;

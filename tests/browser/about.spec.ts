@@ -5,13 +5,16 @@ import { aboutCopy as t } from '../../src/app/aboutCopy';
 import { localeSchema } from '../../src/shared/locale';
 import quotes from '../../content/daily-quotes.json' with { type: 'json' };
 import credits from '../../content/about-credits.json' with { type: 'json' };
-import audio from '../../content/audio-sources.json' with { type: 'json' };
+import { readdirSync } from 'node:fs';
+import sounds from '../../public/ipa/PHONEME_SOURCES.json' with { type: 'json' };
+import recordings from '../../public/ipa/LANGUAGE_SOURCES.json' with { type: 'json' };
 import wordSources from '../../public/ipa/SOURCES.json' with { type: 'json' };
 
 test('every display language opens the same English About page with local artwork and labelled contact links', async ({ page, context }) => {
   const external: string[] = [];
   context.on('request', request => { if (/^https:\/\/(rinuan\.org|github\.com)\//.test(request.url())) external.push(request.url()); });
   await page.setViewportSize({ width: 320, height: 640 });
+  const lessonCount = readdirSync('public/audio', { recursive: true, encoding: 'utf8' }).filter(path => path.endsWith('.mp3')).length;
   let englishText: string | undefined;
   for (const locale of localeSchema.options) {
     const heading = languagePacks[locale].app.about;
@@ -38,12 +41,10 @@ test('every display language opens the same English About page with local artwor
     await expect(page.locator('.about-signature,.about-signature-block')).toHaveCount(0);
     const repositories = page.locator('.about-projects a[target="_blank"]');
     await expect(repositories).toHaveText(credits.software.map(project => `${project.name} ↗`));
-    const lessonCount = audio.filter(item => !wordSources.some(source => source.source === item.source)).length;
-    await expect(page.locator('.about-credit-details summary')).toHaveText([`${t.syntaxProjects} (${credits.syntax.length})`, `${t.buildTools} (${credits.development.length})`, `${t.corpora} (${credits.corpora.length})`, `${t.quotes} (${quotes.quotes.length})`, `${t.originalRecordings} (${lessonCount})`, `${t.ipaSounds} (125)`]);
+    await expect(page.locator('.about-credit-details summary')).toHaveText([`${t.syntaxProjects} (${credits.syntax.length})`, `${t.buildTools} (${credits.development.length})`, `${t.corpora} (${credits.corpora.length})`, `${t.quotes} (${quotes.quotes.length})`, `${t.originalRecordings} (${lessonCount})`, `${t.ipaSounds} (${sounds.length})`, `${t.englishExamples} (${wordSources.length})`, `${t.ipaLanguageRecordings} (${recordings.length})`]);
     const lessonRecordings = page.locator('.about-credit-details').filter({ has: page.getByText(`${t.originalRecordings} (${lessonCount})`, { exact: true }) });
     await lessonRecordings.locator('summary').click();
-    await expect(lessonRecordings).toContainText(t.a1WordCredits);
-    await expect(lessonRecordings.getByRole('link', { name: t.a1WordFiles, exact: true })).toHaveAttribute('href', '/ipa/SOURCES.json');
+    await expect(lessonRecordings).toContainText(t.lessonCatalogues);
     await lessonRecordings.locator('summary').click();
     const dailyCredits = page.locator('.about-credit-details').filter({ has: page.getByText(`${t.quotes} (${quotes.quotes.length})`, { exact: true }) });
     await dailyCredits.locator('summary').click();
@@ -76,8 +77,11 @@ test('every display language opens the same English About page with local artwor
   await sources.locator('summary').click();
   await expect(sources.locator('li a')).toHaveText(credits.corpora.map(source => `${source.name} ↗`));
   await sources.locator('summary').click();
-  await page.getByText('IPA sound recordings (125)' ).click();
-  await expect(page.locator('.about-credit-details[open] li')).toHaveCount(125);
+  await page.getByText(`${t.ipaSounds} (${sounds.length})`).click();
+  await expect(page.locator('.about-credit-details[open] li')).toHaveCount(sounds.length);
+  const examples = page.locator('.about-credit-details').filter({ hasText: t.englishExamples });
+  await examples.locator('summary').click();
+  await expect(examples.locator('li').first()).toContainText(wordSources[0].playback.changes);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
   expect(await page.evaluate(() => document.querySelector('.about-links')!.getBoundingClientRect().bottom <= document.querySelector('.mobile-nav')!.getBoundingClientRect().top)).toBe(true);

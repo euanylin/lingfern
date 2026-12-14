@@ -1,9 +1,19 @@
 {
-  "description": "Practica la lectura y la comprensión auditiva en inglés a tu ritmo con Lingfern. Aprende sin conexión, guarda tu progreso y sincronízalo con GitHub si lo deseas.",
-  "dictionary": "Consulta palabras inglesas en Open English WordNet, explora sus definiciones y guarda acepciones. Descarga el diccionario para usarlo sin conexión.",
-  "ipa": "Explora el alfabeto fonético internacional con tablas de vocales y consonantes, guías de articulación y ejemplos de pronunciación.",
-  "grammar": "Consulta usos del inglés con explicaciones, ejemplos, errores frecuentes y entradas relacionadas. Descarga la guía para usarla sin conexión.",
-  "trees": "Dibuja árboles sintácticos (constituyentes, dependencias, X-barra, CCG y más) desde corchetes, esquemas u oraciones y expórtalos a SVG, PNG o PDF.",
-  "writing": "Crea y edita documentos de Markdown y Word en Lingfern, incluso sin conexión. Guarda borradores en este dispositivo y recupera versiones anteriores.",
-  "about": "Conoce Lingfern, su software de código abierto, sus recursos de aprendizaje, sus licencias y sus datos de contacto."
+  "description": "Practica la lectura y la comprensión oral en inglés con Lingfern. Descarga material, consulta diccionarios, compara sonidos y edita documentos de Word.",
+  "dictionary": "Consulta definiciones y ejemplos de palabras y expresiones en inglés y guarda acepciones en marcadores. Descarga Open English WordNet para usarlo sin conexión.",
+  "ipa": "Explora los sonidos de 13 idiomas en la tabla del alfabeto fonético internacional. Escucha ejemplos y compara dos idiomas en la vista detallada.",
+  "grammar": "Busca por palabra clave o por letra en el diccionario de uso del inglés. Compara expresiones parecidas con estructuras, ejemplos y notas sobre errores frecuentes.",
+  "trees": "Crea árboles sintácticos y morfológicos de oraciones, sintagmas y palabras en inglés. Edítalos, expórtalos o pide a la IA que los revise.",
+  "writing": "Edita documentos de Word (DOCX) y borradores de Markdown en una vista paginada. Recupera versiones guardadas en tu dispositivo o pide sugerencias a la IA.",
+  "about": "Consulta en inglés los componentes de código abierto de Lingfern, las fuentes y licencias de los materiales y las grabaciones, y los datos de contacto.",
+  "today": "Lee la cita del día y elige temas, materiales y tipos de preguntas para practicar lectura, comprensión auditiva o ambas.",
+  "start": "Elige el idioma, los objetivos y tus intereses. Define por separado el nivel inicial de lectura y el de comprensión auditiva.",
+  "progress": "Revisa respuestas y comentarios de sesiones de lectura y escucha o retoma una práctica pendiente.",
+  "learn": "Lee el texto o escucha la grabación, responde a las preguntas y envía tus respuestas para recibir comentarios.",
+  "library": "Abre los diccionarios, la tabla fonética y el editor de árboles. Descarga materiales para estudiar sin conexión o importa archivos ZIP compatibles.",
+  "saved": "Repasa las palabras en inglés y las acepciones que guardaste y organiza tus marcadores.",
+  "history": "Vuelve a consultar palabras, usos y símbolos fonéticos y abre los árboles que guardaste con un nombre.",
+  "settings": "Ajusta el idioma, la apariencia y las preferencias de estudio. Gestiona perfiles, copias de seguridad y la sincronización opcional con GitHub.",
+  "api": "Gestiona las claves API y elige modelos para el asistente de escritura y la corrección de respuestas de lectura y comprensión auditiva.",
+  "growth": "Elige tu compañero del día, personaliza su aspecto o importa tu propio dibujo y observa las etapas de su crecimiento."
 }

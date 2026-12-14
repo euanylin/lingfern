@@ -1,6 +1,6 @@
 import { liveQuery } from 'dexie';
 import { useEffect, useMemo, useState } from 'react';
-import { readAiCredentials } from '../../data/aiVault';
+import { readAiCredentialState } from '../../data/aiVault';
 import { readApiSettings, writeApiSettings } from '../../data/apiSettings';
 import { effectiveApiModel, type ApiFeature, type ApiSettings } from '../../shared/apiSettings';
 import { legacyDeepSeekBaseUrl, normalizeBaseUrl, writingModelIdentity, type WritingModel, type WritingProvider } from '../../shared/writingAi';
@@ -22,28 +22,33 @@ export const customLabel = (item: Credential) => item.label === item.key.slice(-
 export const credentialName = (item: Credential) => [customLabel(item), '····' + item.key.slice(-4)].filter(Boolean).join(' ');
 
 export function useApiSettings(profileId: string, feature?: ApiFeature, enabled = true) {
-  const [preferences, setPreferences] = useState<ApiSettings | null>();
-  const [loaded, setLoaded] = useState<{ profileId: string; credentials: Credential[] }>();
+  const [preferences, setPreferences] = useState<{ profileId: string; value?: ApiSettings }>();
+  const [loaded, setLoaded] = useState<{ profileId: string; credentials: Credential[]; unavailable: boolean }>();
   const [error, setError] = useState(false);
   useEffect(() => {
+    setPreferences(undefined);
+    setLoaded(undefined);
+    setError(false);
     if (!enabled) return;
     const failed = () => setError(true);
-    const settings = liveQuery(() => readApiSettings(profileId)).subscribe({ next: value => setPreferences(value ?? null), error: failed });
-    const credentials = liveQuery(() => readAiCredentials(profileId)).subscribe({
-      next: credentials => setLoaded({ profileId, credentials }), error: failed,
+    const settings = liveQuery(() => readApiSettings(profileId)).subscribe({ next: value => setPreferences({ profileId, value }), error: failed });
+    const credentials = liveQuery(() => readAiCredentialState(profileId)).subscribe({
+      next: state => setLoaded({ profileId, ...state }), error: failed,
     });
     return () => { settings.unsubscribe(); credentials.unsubscribe(); };
   }, [profileId, enabled]);
-  const value = preferences?.profileId === profileId ? preferences : undefined;
-  const credentials = loaded?.profileId === profileId ? loaded.credentials : noCredentials;
+  // Never send a request with a stale key after a failed or incomplete subscription.
+  const current = enabled && !error && loaded?.profileId === profileId && preferences?.profileId === profileId;
+  const value = current ? preferences.value : undefined;
+  const credentials = current ? loaded.credentials : noCredentials;
   const models = value?.models ?? noModels;
   const modelId = feature ? effectiveApiModel(value, feature) : value?.defaultModel;
   const available = useMemo(() => models.flatMap(model => {
     const credential = credentialFor(credentials, model);
     return credential ? [{ item: model, credential, id: writingModelIdentity(model) }] : [];
   }), [models, credentials]);
-  const ready = error || (loaded?.profileId === profileId && (preferences === null || value !== undefined));
-  return { ready, value, credentials, models, modelId, available, active: available.find(model => model.id === modelId), error };
+  return { ready: error || current, value, credentials, models, modelId, available, active: available.find(model => model.id === modelId),
+    error, unavailable: current && loaded.unavailable };
 }
 
 export function chooseApiModel(profileId: string, feature: ApiFeature | undefined, id: string | undefined) {

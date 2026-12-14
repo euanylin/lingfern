@@ -1,0 +1,94 @@
+import { useLayoutEffect, type RefObject } from 'react';
+
+// Allow for wrapped translations, large text, the soft keyboard and the site's
+// own fixed navigation. Keep a document scrollport even on very short screens.
+export function useStudioLayout(root:RefObject<HTMLElement|null>) {
+  useLayoutEffect(()=>{
+    const studio=root.current!;
+    const preview=studio.querySelector<HTMLElement>('.growth-preview')!;
+    const tabs=studio.querySelector<HTMLElement>('.growth-tabs')!;
+    const bar=studio.querySelector<HTMLElement>('.growth-bottom')!;
+    const heading=studio.querySelector<HTMLElement>('.settings-subheading');
+    const header=document.querySelector<HTMLElement>('#root > header');
+    const nav=document.querySelector<HTMLElement>('#root > .mobile-nav');
+    const notice=document.querySelector<HTMLElement>('#root > .network-status');
+    const viewport=window.visualViewport;
+    let frame=0;
+    // Native Tab navigation sometimes scrolls just the first line of a text
+    // box into view, behind the dock. Move only by the remaining obstruction.
+    const reveal=()=>{
+      cancelAnimationFrame(frame);
+      frame=requestAnimationFrame(()=>{
+        const field=document.activeElement;
+        if(!(field instanceof HTMLElement) || !studio.contains(field) || !field.closest('.growth-section') ||
+          field.closest('.setting-menu,[aria-expanded=true]'))return;
+        const stacked=preview.offsetWidth>=studio.clientWidth-1;
+        const top=Math.max(viewport?.offsetTop??0,header?.getBoundingClientRect().bottom??0,
+          studio.hasAttribute('data-sticky-tabs')?tabs.getBoundingClientRect().bottom:0,
+          stacked && studio.hasAttribute('data-sticky-preview')?preview.getBoundingClientRect().bottom:0)+8;
+        const bottom=Math.min((viewport?.offsetTop??0)+(viewport?.height??innerHeight),
+          nav?.offsetHeight?nav.getBoundingClientRect().top:Infinity,
+          bar.offsetHeight && studio.hasAttribute('data-sticky-footer')?bar.getBoundingClientRect().top:Infinity)-8;
+        const rect=field.getBoundingClientRect();
+        const offset=rect.top<top?rect.top-top:Math.min(rect.top-top,Math.max(0,rect.bottom-bottom));
+        if(Math.abs(offset)>1)window.scrollBy({top:offset,behavior:'instant'});
+      });
+    };
+    const focus=(event:FocusEvent)=>{
+      if(document.documentElement.hasAttribute('data-keyboard-input') ||
+        (event.target instanceof HTMLElement && event.target.matches('textarea,input:not([type=range],[type=checkbox],[type=file])')))reveal();
+    };
+    // Most buttons are docked, but on a short tool they sit directly after
+    // the content. Only track their position during a transient announcement.
+    const placeNotice=()=>{
+      if(!notice)return;
+      const controls=bar.getBoundingClientRect();
+      const space=innerHeight-(nav?.offsetHeight??0)-controls.top;
+      const overlap=controls.height && space>0 && space<controls.height+notice.offsetHeight+32;
+      notice.style.translate=overlap?'0 -'+Math.round(space)+'px':'';
+    };
+    const update=()=>{
+      const height=Math.min(innerHeight,viewport?.height??innerHeight);
+      const available=height-(header?.offsetHeight??0)-(nav?.offsetHeight??0)-16;
+      // On a short page the document itself may have no scroll range left
+      // when the keyboard shrinks just the visual viewport.
+      const keyboard=viewport?.scale===1?Math.max(0,innerHeight-height-(nav?.offsetHeight??0)):0;
+      const wide=preview.offsetWidth<studio.clientWidth-1;
+      const actions=bar.offsetHeight;
+      // A sticky footer cannot rise above the start of its containing pane.
+      const fits=wide || tabs.parentElement!.getBoundingClientRect().top+window.scrollY
+        +tabs.offsetHeight+actions+8<=height-(nav?.offsetHeight??0);
+      const footer=fits && height>=600 && actions<=Math.min(160,available*.32);
+      const room=available-(footer?actions:0);
+      const sticky=height>=600 && preview.offsetHeight<=(wide?available:room-220);
+      const toolbar=height>=600 && wide && tabs.offsetHeight+220<=room;
+      studio.style.setProperty('--keyboard-inset',keyboard+'px');
+      studio.toggleAttribute('data-sticky-preview',sticky);
+      studio.toggleAttribute('data-sticky-tabs',toolbar);
+      studio.toggleAttribute('data-sticky-footer',footer);
+      studio.style.setProperty('--tool-inset',((toolbar?tabs.offsetHeight:!wide && sticky?preview.offsetHeight:0)+8)+'px');
+      studio.style.setProperty('--action-inset',((footer?actions:0)+8)+'px');
+      if(notice?.offsetHeight){
+        placeNotice();
+        window.addEventListener('scroll',placeNotice,{passive:true});
+      }else{
+        window.removeEventListener('scroll',placeNotice);
+        if(notice)notice.style.translate='';
+      }
+    };
+    const resize=()=>{update();reveal();};
+    const observer=new ResizeObserver(update);
+    for(const el of [studio,preview,tabs,bar,header,nav,heading,notice])if(el)observer.observe(el);
+    studio.addEventListener('focusin',focus);
+    viewport?.addEventListener('resize',resize);
+    update();
+    return ()=>{
+      cancelAnimationFrame(frame);
+      observer.disconnect();
+      window.removeEventListener('scroll',placeNotice);
+      if(notice)notice.style.translate='';
+      studio.removeEventListener('focusin',focus);
+      viewport?.removeEventListener('resize',resize);
+    };
+  },[root]);
+}

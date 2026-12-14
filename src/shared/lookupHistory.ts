@@ -16,6 +16,6 @@ export const lookupHistorySchema = z.array(lookupRecordSchema).max(100);
 export type LookupRecord = z.infer<typeof lookupRecordSchema>;
 
 export function lookupKey(record: Pick<LookupRecord, 'kind' | 'term'>) {
-  const term = record.term.normalize('NFKC').trim().replace(/\s+/g, ' ');
+  const term = record.term.normalize(record.kind === 'ipa' ? 'NFC' : 'NFKC').trim().replace(/\s+/g, ' ');
   return JSON.stringify([record.kind, record.kind === 'ipa' ? term : term.toLocaleLowerCase('en')]);
 }

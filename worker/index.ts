@@ -42,7 +42,7 @@ export default {
       headers.set('Accept-Encoding', 'identity');
       const search = new URL(request.url).search;
       const locale = requestLocale(request.headers.get('Accept-Language'));
-      const page = !search && prerenderPath(pathname, locale);
+      const page = prerenderPath(pathname, locale, search);
       const asset = await env.ASSETS.fetch(new Request(new URL(page || '/', request.url), { method: 'GET', headers }));
       if (!asset.ok) return asset;
       // Only sealed public documents or the empty app shell are rendered.

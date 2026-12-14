@@ -2,14 +2,15 @@ import { z } from 'zod';
 import { fullVowels, fullConsonants, nonPulmonic, otherSymbols, affricates } from './fullIpa';
 import { ipaSymbols } from './ipaTables';
 
-export const fullIpaSoundSymbols: readonly string[] = [...new Set([
+export const chartSounds: readonly string[] = [...new Set([
   ...fullVowels.flatMap(row => row.cells.flatMap(([, left, right]) => [left, right])),
   ...fullConsonants.flatMap(([, ...cells]) => cells.flat()),
   ...nonPulmonic.flatMap(([, rows]) => rows.map(([symbol]) => symbol)),
   ...otherSymbols.map(([symbol]) => symbol),
   ...affricates.map(([symbol]) => symbol),
-  ...ipaSymbols,
-].filter((symbol): symbol is string => !!symbol && symbol !== '—'))];
+].filter(symbol => symbol !== null && symbol !== '—'))];
+
+export const fullIpaSoundSymbols = [...new Set([...chartSounds, ...ipaSymbols])];
 
 export const fullIpaAudioSchema = z.object({
   version: z.literal(1),

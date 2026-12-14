@@ -1,9 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtemp, mkdir, writeFile, readFile, readdir, rm } from 'node:fs/promises';
+import { cp, mkdtemp, mkdir, writeFile, readFile, readdir, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { backup, restore, compact } from '../scripts/backup.mjs';
+import { backup, backupStatus, restore, compact } from '../scripts/backup.mjs';
 
 test('restores directory/file replacements without replaying obsolete paths', async () => {
   const root = await mkdtemp(path.join(tmpdir(), 'lingfern-backup-path-'));
@@ -106,9 +106,11 @@ test('rejects an empty snapshot name before creating a restore directory', async
   } finally { await rm(root, { recursive: true, force: true }); }
 });
 
-test('at 30 completed backups only changed snapshots require consolidation', async () => {
+test('unrelated snapshot chains block automatic retirement', async () => {
   const root = await mkdtemp(path.join(tmpdir(), 'lingfern-retention-'));
   try {
+    assert.deepEqual(await backupStatus(root), { previous: undefined, complete: 0, incomplete: 0, remaining: 30 });
+    assert.deepEqual(await readdir(root), [], 'Status must not create a backup root or a lock');
     await writeFile(path.join(root, 'entry'), 'before');
     const first = await backup(root);
     const manifest = await readFile(path.join(first, 'manifest.json'));
@@ -118,10 +120,77 @@ test('at 30 completed backups only changed snapshots require consolidation', asy
       if (i < 29) await writeFile(path.join(folder, 'manifest.json'), manifest);
     }
     await writeFile(path.join(root, 'entry'), 'at limit');
+    assert.deepEqual(await backupStatus(root), { previous: path.basename(first), complete: 29, incomplete: 2, remaining: 1 });
     const last = await backup(root);
     assert.equal(await backup(root), last);
+    assert.deepEqual(await backupStatus(root), { previous: path.basename(last), complete: 30, incomplete: 2, remaining: 0 });
     await writeFile(path.join(root, 'entry'), 'after');
-    await assert.rejects(backup(root), /--compact/);
+    await assert.rejects(backup(root), /disconnected/);
     assert.equal(await readFile(path.join(last, 'project/entry'), 'utf8'), 'at limit');
   } finally { await rm(root, { recursive: true, force: true }); }
+});
+
+test('rotation preserves all 30 retained states and ignores incomplete and separately named folders', async t => {
+  const root = await mkdtemp(path.join(tmpdir(), 'lingfern-rotation-'));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const folder = path.join(root, 'backup');
+  const snapshots = [];
+  await mkdir(path.join(root, 'src'));
+  await writeFile(path.join(root, 'src/stable'), 'inherited');
+  await writeFile(path.join(root, 'obsolete'), 'old');
+  for (let i = 0; i < 32; i++) {
+    if (i === 1) {
+      await rm(path.join(root, 'obsolete'));
+      await mkdir(path.join(folder, '2000-01-01T00-00-00.000Z'));
+      await mkdir(path.join(folder, '2000-project-copy'));
+      await writeFile(path.join(folder, '2000-project-copy/manifest.json'), 'unrelated');
+    }
+    if (i === 30) {
+      assert.equal(await backup(root), snapshots[29]);
+      assert.equal(await readFile(path.join(snapshots[0], 'project/obsolete'), 'utf8'), 'old');
+      await cp(snapshots[0], path.join(folder, 'saved-first'), { recursive: true });
+    }
+    await writeFile(path.join(root, 'entry'), String(i));
+    snapshots.push(await backup(root));
+    if (i === 30) {
+      await assert.rejects(readdir(snapshots[0]), { code: 'ENOENT' });
+      // Simulate a stop after publishing the baseline but before retiring its parent.
+      await cp(path.join(folder, 'saved-first'), snapshots[0], { recursive: true });
+      assert.equal(await backup(root), snapshots[30]);
+      await assert.rejects(readdir(snapshots[0]), { code: 'ENOENT' });
+    }
+  }
+  assert.deepEqual(await backupStatus(root), { previous: path.basename(snapshots[31]), complete: 30, incomplete: 1, remaining: 0 });
+  assert.equal(await readFile(path.join(folder, '2000-project-copy/manifest.json'), 'utf8'), 'unrelated');
+  await assert.rejects(readdir(snapshots[1]), { code: 'ENOENT' });
+  for (let i = 2; i < snapshots.length; i++) {
+    const target = path.join(folder, 'restore-' + i);
+    await restore(root, path.basename(snapshots[i]), target);
+    assert.deepEqual((await readdir(target)).sort(), ['entry', 'src']);
+    assert.equal(await readFile(path.join(target, 'src/stable'), 'utf8'), 'inherited');
+    assert.equal(await readFile(path.join(target, 'entry'), 'utf8'), String(i));
+  }
+});
+
+test('a failed promotion leaves the current chain intact and can be retried after repair', async t => {
+  const root = await mkdtemp(path.join(tmpdir(), 'lingfern-rotation-failure-'));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  await writeFile(path.join(root, 'stable'), 'original');
+  const snapshots = [];
+  for (let i = 0; i < 30; i++) {
+    await writeFile(path.join(root, 'entry'), String(i));
+    snapshots.push(await backup(root));
+  }
+  const source = path.join(snapshots[0], 'project/stable');
+  const second = path.join(snapshots[1], 'manifest.json');
+  const before = await readFile(second);
+  await writeFile(source, 'damaged');
+  await writeFile(path.join(root, 'entry'), '30');
+  await assert.rejects(backup(root), /Corrupt backup/);
+  assert.deepEqual(await readFile(second), before);
+  assert.equal((await backupStatus(root)).complete, 30);
+  await writeFile(source, 'original');
+  await backup(root);
+  assert.equal(JSON.parse(await readFile(second)).kind, 'full');
+  await assert.rejects(readdir(snapshots[0]), { code: 'ENOENT' });
 });
