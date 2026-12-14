@@ -7,17 +7,24 @@ import { boundedReferences } from './sync';
 
 export type CompletionSummary = Extract<SyncEvent, { type: 'completion' }>;
 export type ResolvedSummary = { event: CompletionSummary; lesson: Lesson };
+type ActivityIndex = Extract<SyncEvent, { type: 'growth_activity' }>['payload'];
+export type ActivityEntry = {
+  session: { id: string; lesson: Lesson | ActivityIndex };
+  attempt: { rootId: string; questionId: string };
+};
 
 export type ProgressEntry = { attempt: Pick<Attempt, 'id' | 'sessionId' | 'questionId' | 'rootId' | 'correct' | 'assistance' | 'submittedAt'>; session: Pick<Session, 'id' | 'status' | 'lesson'>; localSessionId?: string; materialTitle: string; mark: '●' | '◐' | '○' | '×' | '◇' };
 type ProgressGoal = { key: string; lesson: Lesson; entries: ProgressEntry[] };
 
 // Display answer coverage without implying correctness or ability.
-export function fernActivity(entries: ProgressEntry[]) {
-  const sessions = new Map<string, { lesson: Lesson; items: Map<string, number>; answered: Set<string> }>();
+export function fernActivity(entries: ActivityEntry[]) {
+  const sessions = new Map<string, { lesson: Lesson | ActivityIndex; items: Map<string, number>; answered: Set<string> }>();
   for (const { session, attempt } of entries) {
     let activity = sessions.get(session.id);
     if (!activity) {
-      activity = { lesson: session.lesson, items: new Map(questions(session.lesson).map(item => [JSON.stringify([item.material.rootId, item.question.id]), questionSlots(item.question)])), answered: new Set() };
+      const items = 'items' in session.lesson ? session.lesson.items : questions(session.lesson).map(({ material, question }) =>
+        ({ rootId: material.rootId, questionId: question.id, slots: questionSlots(question) }));
+      activity = { lesson: session.lesson, items: new Map(items.map(item => [JSON.stringify([item.rootId, item.questionId]), item.slots])), answered: new Set() };
       sessions.set(session.id, activity);
     }
     const item = JSON.stringify([attempt.rootId, attempt.questionId]);
@@ -86,6 +93,31 @@ export function progressRecords(lessons: Lesson[], sessions: Session[], attempts
   return { goals: [...goals.values()], valid };
 }
 
+// An incomplete index would make a partial test look complete. Wait for all
+// pages and ignore disagreement between copies of the same immutable lesson.
+function activityIndexes(events: SyncEvent[]) {
+  const groups = new Map<string, Map<number, ActivityIndex>>();
+  const conflicts = new Set<string>();
+  for (const event of events) if (event.type === 'growth_activity') {
+    const value = event.payload, key = value.contentHash, index = value.page?.index ?? 0;
+    const pages = groups.get(key) ?? new Map<number, ActivityIndex>();
+    const prior = pages.get(index);
+    if (prior && canonicalJson(prior) !== canonicalJson(value)) conflicts.add(key);
+    pages.set(index, value);
+    groups.set(key, pages);
+  }
+  const result = new Map<string, ActivityIndex>();
+  for (const [key, pages] of groups) {
+    const first = pages.get(0);
+    if (!first || conflicts.has(key) || pages.size !== (first.page?.count ?? 1)) continue;
+    const values = [...pages.values()];
+    if (values.some(value => value.skill !== first.skill || value.mode !== first.mode || value.page?.count !== first.page?.count)) continue;
+    const items = values.flatMap(value => value.items);
+    if (new Set(items.map(item => item.questionId)).size === items.length) result.set(key, { ...first, items });
+  }
+  return result;
+}
+
 // Resolve exact lesson snapshots without inventing original answers.
 export async function mergeLearningRecords(lessons: Lesson[], sessions: Session[], attempts: Attempt[], events: SyncEvent[]) {
   const merged = projectSyncEvents(events);
@@ -113,12 +145,21 @@ export async function mergeLearningRecords(lessons: Lesson[], sessions: Session[
     byHash.set(Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join(''), lesson);
   }
   const summaries: ResolvedSummary[] = [], unavailable: CompletionSummary[] = [];
+  const indexes = activityIndexes(events);
+  const activity: ActivityEntry[] = [];
   for (const event of remote) {
     const value = event.payload, lesson = byHash.get(value.contentHash);
+    // A weight index is useful for the companion only. Never turn it into a
+    // lesson, score, replay link or a substitute for a mismatched snapshot.
+    const index = indexes.get(value.contentHash);
+    if (!lesson && index && index.skill === value.skill && (index.mode === 'check') === (value.mode === 'check')
+      && index.items.some(item => item.rootId === value.rootId && item.questionId === value.questionId)) {
+      activity.push({ session: { id: value.sessionId, lesson: index }, attempt: value });
+    }
     const bounded = lesson && lesson.goalId.length > 160 ? await boundedReferences({ type: 'completion', payload: { ...value, goalId: lesson.goalId } }) : undefined;
     const goalId = bounded?.type === 'completion' ? bounded.payload.goalId : lesson?.goalId;
     if (!lesson || lesson.skill !== value.skill || lesson.targetLevel !== value.level || goalId !== value.goalId || (lesson.mode === 'check' ? 'check' : 'practice') !== value.mode || !questions(lesson).some(item => item.material.rootId === value.rootId && item.question.id === value.questionId)) unavailable.push(event);
     else summaries.push({ event, lesson });
   }
-  return { records, summaries, unavailable, timingRows: timing.rows, deletedExposures: merged.deletedExposures, exposedRoots: new Set(merged.exposures.map(event => event.payload.rootId)), conflicting };
+  return { records, summaries, unavailable, activity, timingRows: timing.rows, deletedExposures: merged.deletedExposures, exposedRoots: new Set(merged.exposures.map(event => event.payload.rootId)), conflicting };
 }

@@ -5,7 +5,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import { createPortal, flushSync } from 'react-dom';
 import type { Locale } from '../shared/content';
 import { findSavedTree, recordTree } from '../data/lookupHistory';
-import { readTreeDraft, readTreeWorks, saveTreeDraft, recentTreeSteps, type DraftRecovery, type TreeSourceState, type TreeStep as Step, type TreeWork } from '../data/treeDraft';
+import { restoreTreeChats, readTreeDraft, readTreeWorks, saveTreeDraft, recentTreeSteps, type DraftRecovery, type TreeSourceState, type TreeStep as Step, type TreeWork } from '../data/treeDraft';
 import { offlineGroupReady } from '../data/offline';
 import { createTreeAnalysis } from '../data/treeAnalysis';
 import { createTreeParser } from '../data/treeParser';
@@ -25,9 +25,9 @@ import { WritingResizer } from './writing/WritingResizer';
 import { downloadTextFile } from './downloadTextFile';
 import './structure.css';
 
-type WorkState = Pick<TreeWork, 'workId' | 'chat' | 'chatId' | 'chatUpdated' | 'title' | 'group' | 'detailed' | 'flipped'>;
-const workState = ({ workId, chat, chatId, chatUpdated, updated, title, group, detailed, flipped }: TreeWork): WorkState =>
-  ({ workId, chat, chatId, chatUpdated: chatUpdated ?? (chat?.length ? updated : undefined), title, group, detailed, flipped });
+type WorkState = Pick<TreeWork, 'workId' | 'snapshotId' | 'chat' | 'chatId' | 'chatUpdated' | 'title' | 'group' | 'detailed' | 'flipped'>;
+const workState = ({ workId, snapshotId, chat, chatId, chatUpdated, updated, title, group, detailed, flipped }: TreeWork): WorkState =>
+  ({ workId, snapshotId, chat, chatId, chatUpdated: chatUpdated ?? (chat?.length ? updated : undefined), title, group, detailed, flipped });
 const newId = () => crypto.randomUUID();
 const makeWork = (diagram: Diagram, source = diagram.analysis?.original ?? '', generated = false): TreeWork => ({
   workId: newId(), diagram, source, generated, form: diagram.kind === 'dependency' ? 'dependency' : diagram.form ?? 'constituency',
@@ -642,6 +642,8 @@ export function TreeDiagram({ locale, profileId, initialQuery = '', disabled: pr
       if (!live || revision !== editRevision.current) return;
       const previous = prior && { ...prior, workId: prior.workId ?? newId() };
       const others = checkpoints.filter(item => item.workId !== previous?.workId);
+      await restoreTreeChats(profileId, previous ? [previous, ...others] : others)
+        .catch(() => { if (live) setNotice(labels[localeRef.current].partialRestore); });
       readingHistory = !!query;
       const saved = query ? await findSavedTree(profileId, query) : undefined;
       if (!live || revision !== editRevision.current) return;
@@ -661,9 +663,9 @@ export function TreeDiagram({ locale, profileId, initialQuery = '', disabled: pr
       const match = others.find(item => item.title === saved.term && JSON.stringify(item.diagram) === JSON.stringify(diagram));
       if (match) {
         setWorks(others.filter(item => item.workId !== match.workId));
-        return match;
+        return { ...match, snapshotId: saved.id };
       }
-      return { diagram, source, sourceState, form: diagram.form ?? 'constituency', generated: false, workId: newId(), title: saved.term, selected: diagram.root } as TreeWork;
+      return { diagram, source, sourceState, snapshotId: saved.id, form: diagram.form ?? 'constituency', generated: false, workId: newId(), title: saved.term, selected: diagram.root } as TreeWork;
     };
     load().then(saved => {
       if (!live || revision !== editRevision.current) return;
@@ -1249,8 +1251,8 @@ export function TreeDiagram({ locale, profileId, initialQuery = '', disabled: pr
     const stillOpen = () => dialog.open && dialog.isConnected && !dialog.dataset.closing;
     try {
       if (naming === 'save') {
-        await recordTree(profileId, filename, board);
-        if (stillOpen()) { metadataDirty.current = true; setWork(value => ({ ...value, title: filename })); }
+        const snapshotId = await recordTree(profileId, filename, board);
+        if (stillOpen()) { metadataDirty.current = true; setWork(value => ({ ...value, title: filename, snapshotId })); }
       } else if (format === 'json') downloadTextFile(filename + '.json', JSON.stringify(board,null,2), 'application/json');
       else await saveTreeExport(layout, filename, format, stillOpen);
       if (!stillOpen()) return;
@@ -1466,7 +1468,7 @@ export function TreeDiagram({ locale, profileId, initialQuery = '', disabled: pr
     {/* Keep the same panel and its resize handle inside the fullscreen focus boundary. */}
     {agentOpen && !mobile && <WritingResizer side="right" value={activeRail} min={limits.min} max={maxRail} fallback={limits.fallback}
       label={writing.rightWidth} onChange={setRail} onCommit={setRail} onCollapse={closeAgent}/>}
-    <TreeAgent key={work.workId} open={agentOpen} onClose={closeAgent} mobile={mobile} locale={locale} profileId={profileId} workId={work.workId} tree={board} selected={selectedId} disabled={disabled || drawing}
+    <TreeAgent key={work.workId} open={agentOpen} onClose={closeAgent} mobile={mobile} locale={locale} profileId={profileId} workId={work.workId} snapshotId={work.snapshotId} tree={board} selected={selectedId} disabled={disabled || drawing}
       revision={editRevision} prompts={prompts.current} blank={blankNow} auto={autoReview} onAuto={setAutoReview} trigger={trigger} chat={work.chat}
       chatId={work.chatId ?? work.workId} chatUpdated={work.chatUpdated}
       onChat={(chat, chatId, chatUpdated = Date.now()) => {

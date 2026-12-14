@@ -733,6 +733,12 @@ html:has(#root>main.welcome-main){overflow:hidden}
 .github-identity .github-status-line[data-status=connected] .github-status-dot{background:var(--primary-surface)}
 .github-identity .service-disclosure>summary::after{position:static;flex:none;margin:0;line-height:1;color:var(--muted)}
 .settings-service-groups .github-identity .sync-controls{border-top:1px solid var(--line);padding-top:16px;margin-top:0}
+.sync-chats{display:flex;align-items:center;gap:16px;justify-content:space-between;min-height:52px;padding:8px 0;font-size:15px;cursor:pointer}
+.sync-chats span{min-width:0;overflow-wrap:anywhere}
+.sync-chats:has(input:focus-visible),.sync-chats[data-touch-active]{background:color-mix(in srgb,var(--ink) 4%,transparent);border-radius:var(--corner-radius)}
+@media(hover:hover) and (pointer:fine){.sync-chats:has(input:enabled):hover{background:color-mix(in srgb,var(--ink) 4%,transparent);border-radius:var(--corner-radius)}}
+.sync-chats input{width:20px;height:20px;flex:none;margin:0 8px;accent-color:var(--accent)}
+.sync-chats:has(input:disabled){cursor:default;opacity:.65}
 .sync-summary{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 12px;margin:8px 0 16px;color:var(--muted);font-size:13px}
 .sync-summary:empty{display:none}.sync-summary p{margin:0;font-size:inherit}.sync-summary [data-sync-status=error]{color:var(--error)}
 .sync-controls>.backup-actions{flex-direction:column;margin:0;gap:8px}

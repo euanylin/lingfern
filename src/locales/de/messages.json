@@ -1329,6 +1329,9 @@
     "failed": "Konflikte nicht lesbar. Erneut versuchen."
   },
   "syncControls": {
+    "chats": "KI-Chatverlauf synchronisieren",
+    "chatsLocal": "Einige Chats bleiben auf diesem Gerät, da sie oder ihre verknüpften Dateien zu groß sind.",
+    "chatsHint": "Lädt bisherige und neue gespeicherte Chats zu Texten, benannten Bäumen und Begleitern sowie verknüpfte Dokumente innerhalb des Größenlimits in dieses private Repository hoch. Gelöschte Chats können im Git-Verlauf verbleiben.",
     "title": "Synchronisierung",
     "auto": "Automatisch synchronisieren",
     "on": "Ein",

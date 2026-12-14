@@ -8,7 +8,7 @@ import { fernActivity, progressRecords, mergeLearningRecords } from '../src/data
 import { syncEventSchema, type SyncEvent } from '../src/shared/sync';
 import { goalReviews } from '../src/data/goalReview';
 import { selectPractice } from '../src/data/practice';
-import { advance, claimSession, createSession, db, submit } from '../src/data/db';
+import { advance, bootstrapSyncEvents, claimSession, createSession, db, settings, submit, syncEvents } from '../src/data/db';
 import { readSyncEvents } from '../src/data/sync';
 
 const learning = lessonSchema.parse(rawLearning);
@@ -50,6 +50,30 @@ it('resolves ordinary Test completion summaries from their exact snapshot withou
     expect(remote.unavailable).toEqual([]);
     expect(remote.summaries).toHaveLength(questions(lesson).length);
     expect(fernActivity(progressRecords([], [], [], remote.summaries).valid)).toEqual({ reading: 3, listening: 0, tests: 1 });
+    expect(remote.activity).toEqual([]);
+    const withoutLesson = await mergeLearningRecords([], [], [], [...events].reverse());
+    expect(withoutLesson.summaries).toEqual([]);
+    expect(fernActivity(withoutLesson.activity)).toEqual({ reading: 3, listening: 0, tests: 1 });
+    const first = events.find(e => e.type === 'completion')!;
+    const deletion = syncEventSchema.parse({ ...first, id: 'deleted', type: 'deletion',
+      payload: { target: 'record', targetId: first.payload.recordId } });
+    const partial = await mergeLearningRecords([], [], [], [...events, ...events, deletion]);
+    expect(fernActivity(partial.activity)).toEqual({ reading: 0.75, listening: 0, tests: 0 });
+    const weights = events.find(e => e.type === 'growth_activity')!;
+    const base = events.filter(e => e.type !== 'growth_activity');
+    const pages = [0, 1].map(index => syncEventSchema.parse({
+      ...weights, id: 'weights-' + index, payload: { ...weights.payload, page: { index, count: 2 },
+        items: weights.payload.items.slice(index * 2, index * 2 + 2) },
+    }));
+    expect((await mergeLearningRecords([], [], [], [...base, pages[0]])).activity).toEqual([]);
+    const paged = await mergeLearningRecords([], [], [], [...base, pages[1], pages[0], pages[1]]);
+    expect(fernActivity(paged.activity)).toEqual({ reading: 3, listening: 0, tests: 1 });
+    await syncEvents.delete(['local-guest', weights.id]);
+    await settings.put({ key: 'profile:local-guest:syncBootstrap', value: '1' });
+    await Promise.all([bootstrapSyncEvents('local-guest'), bootstrapSyncEvents('local-guest')]);
+    const updated = await readSyncEvents('local-guest');
+    expect(updated.filter(e => e.type === 'growth_activity').map(e => e.payload)).toEqual([weights.payload]);
+    expect(updated.filter(e => e.type === 'completion')).toEqual(events.filter(e => e.type === 'completion'));
     const mismatched = events.map(event => event.type === 'completion' ? { ...event, payload: { ...event.payload, mode: 'check' as const } } : event);
     expect((await mergeLearningRecords([lesson], [], [], mismatched)).summaries).toEqual([]);
   } finally { await Promise.all(db.tables.map(table => table.clear())); }

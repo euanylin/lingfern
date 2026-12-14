@@ -24,7 +24,7 @@ import './studio.css';
 
 const Creator=lazy(()=>import('./Creator'));
 type Tab='gallery'|'appearance'|'importTab'|'create';
-type Edit=Draft & {incoming?:boolean; history?:WritingMessage[]};
+type Edit=Draft & {incoming?:boolean; history?:WritingMessage[]; chatId?:string};
 type Props={initial:Garden;profileId:string;locale:Locale;state:Growth;readFailed:boolean;onApply:(keyboard:boolean)=>void};
 
 export default function Studio({initial,profileId,locale,state,onApply,readFailed}:Props) {
@@ -201,7 +201,8 @@ export default function Studio({initial,profileId,locale,state,onApply,readFaile
       if(request!==revision.current)return;
       const nextLook=look.colors?{...look,colors:Object.fromEntries(Object.entries(look.colors).filter(([k])=>Object.hasOwn(work.colors,k)))}:look;
       await commitGarden(profileId,expected,removing?{id:work.id,remove:true}:
-        {id:value?.id??work.id,work:value,apply:kind==='apply',look:nextLook});
+        {id:value?.id??work.id,work:value,apply:kind==='apply',look:nextLook,
+          chat:draft.history?.length?{id:draft.chatId??crypto.randomUUID(),messages:draft.history,updated:Date.now()}:undefined});
       if(request!==revision.current)return;
       if(kind==='apply'){
         await preloadLookupCount(profileId);
@@ -254,8 +255,10 @@ export default function Studio({initial,profileId,locale,state,onApply,readFaile
                 run={(fn,keep,source)=>void run(fn,keep,source)} fail={problemText} duplicate={canDuplicate?copy:undefined}
                 error={error} repair={repair && <button className="button" type="button" disabled={busy} onClick={()=>selectTab('create')}>{t.create} · {t.fix}</button>}/>}
               {tab==='create' && <Creator composer={composer} running={generating} start={setGenerating} history={draft.history} locale={locale} draft={{...draft,brand}} revision={revision} profileId={profileId} original={repair}
+                  saved={!!previous && !draft.incoming} chatId={draft.chatId}
+                  onHistory={chat=>set({...draft,history:chat?.messages,chatId:chat?.id})}
                   onDraft={(result,keep,history,repaired)=>{
-                    edit({prepared:result,history,look:keep?{...look,colors:{}}:{},incoming:keep && draft.incoming});
+                    edit({prepared:result,history,chatId:keep?draft.chatId:undefined,look:keep?{...look,colors:{}}:{},incoming:keep && draft.incoming});
                     if(repaired)updateInput('');
                   }}/>}
             </div>

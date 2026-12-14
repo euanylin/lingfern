@@ -1,7 +1,7 @@
 import { beforeEach, afterEach, expect, it, vi } from 'vitest';
 import { db, profiles, settings } from '../src/data/db';
 import { appendSyncEvent, nextSyncUpload } from '../src/data/sync';
-import { allowSyncUpload, downloadSyncPage, prepareAutoSync, readSyncState, requestSyncNow, restartSyncDownload, readSyncConsent, stopSyncUpload, synchronize, uploadSyncBatch } from '../src/data/syncClient';
+import { allowSyncUpload, setChatSync, downloadSyncPage, prepareAutoSync, readSyncState, requestSyncNow, restartSyncDownload, readSyncConsent, stopSyncUpload, synchronize, uploadSyncBatch } from '../src/data/syncClient';
 import { validateSyncBatch } from '../src/shared/sync';
 import { type SessionSummary } from '../src/shared/auth';
 import { exportBackup, inspectBackup, importBackup } from '../src/data/backup';
@@ -98,11 +98,18 @@ it('uploads learning records before a fresh automatic Writing checkpoint', async
   expect(await readSyncState('p', scope)).toMatchObject({ phase: 'synced' });
 });
 
-it('continues syncing new learning records while an immutable Writing batch is blocked by capacity', async () => {
+it.each(['writing_version', 'growth_piece', 'assistant_part'] as const)('continues learning sync when %s is blocked by capacity', async kind => {
   await db.table('syncEvents').clear();
   const version = { id: crypto.randomUUID(), revision: crypto.randomUUID(), title: 'Synthetic draft', folder: '', markdown: 'Body',
     deleted: false, parents: [], updatedAt: '2026-04-01T00:00:00.000Z' };
-  await appendSyncEvent('p', { type: 'writing_version', payload: version }, db, { occurredAt: version.updatedAt });
+  const code = kind === 'writing_version' ? 'WRITING_REPOSITORY_CAPACITY' : 'MEDIA_REPOSITORY_CAPACITY';
+  if (kind === 'writing_version') await appendSyncEvent('p', { type: kind, payload: version }, db, { occurredAt: version.updatedAt });
+  if (kind === 'growth_piece') await appendSyncEvent('p', { type: kind, payload: { hash: 'a'.repeat(64), data: 'AAAA' } });
+  if (kind === 'assistant_part') {
+    await prepareAutoSync('p', summary);
+    await setChatSync('p', scope, true);
+    await appendSyncEvent('p', { type: kind, payload: { id: crypto.randomUUID(), scope: { area: 'writing', target: 'empty' }, role: 'user', content: 'Synthetic' } });
+  }
   await appendSyncEvent('p', { type: 'saved_item', payload: { memoryId: 'sense', saved: true } });
   const sent: { type: string; batchId: string }[] = [];
   vi.stubGlobal('fetch', vi.fn(async (path: string, init: RequestInit) => {
@@ -114,19 +121,19 @@ it('continues syncing new learning records while an immutable Writing batch is b
     }
     const { batch, hash } = JSON.parse(init.body as string);
     sent.push({ type: batch.events[0].type, batchId: batch.batchId });
-    if (batch.formatVersion === 4) return Response.json({ error: 'WRITING_REPOSITORY_CAPACITY' }, { status: 413 });
+    if ([4, 5, 7].includes(batch.formatVersion)) return Response.json({ error: code }, { status: 413 });
     return Response.json({ scope, batchId: batch.batchId, hash, previouslyWritten: false });
   }));
   const consent = (await prepareAutoSync('p', summary))!;
   await synchronize('p', consent, async () => {}, new AbortController().signal);
-  expect(sent.map(row => row.type)).toEqual(['writing_version', 'saved_item']);
-  expect((await nextSyncUpload('p', scope))?.batchId).toBe(sent[0].batchId);
-  expect(await readSyncState('p', scope)).toMatchObject({ phase: 'error', error: 'WRITING_REPOSITORY_CAPACITY' });
+  expect(sent.map(row => row.type)).toEqual([kind, 'saved_item']);
+  expect((await nextSyncUpload('p', scope, db, { includeChats: true }))?.batchId).toBe(sent[0].batchId);
+  expect(await readSyncState('p', scope)).toMatchObject({ phase: 'error', error: code });
   await appendSyncEvent('p', { type: 'saved_item', payload: { memoryId: 'second', saved: true } });
   vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 20_000);
   await synchronize('p', consent, async () => {}, new AbortController().signal);
-  expect(sent.map(row => row.type)).toEqual(['writing_version', 'saved_item', 'saved_item']);
-  expect((await nextSyncUpload('p', scope))?.batchId).toBe(sent[0].batchId);
+  expect(sent.map(row => row.type)).toEqual([kind, 'saved_item', 'saved_item']);
+  expect((await nextSyncUpload('p', scope, db, { includeChats: true }))?.batchId).toBe(sent[0].batchId);
 });
 
 it('retains the outbox and never reports success when the initial remote read fails', async () => {
@@ -371,6 +378,7 @@ it('resumes a bounded multi-page read before sending any local batch and never m
       const blobSha = String(index + 1).repeat(40), files = [{ deviceId: 'remote', batchId: value.batch.batchId, blobSha, bytes: value.bytes.length }];
       return Response.json({ scope, commit: 'c'.repeat(40), cursor: String(index), total: 4, ...(index < 3 ? { nextCursor: String(index + 1) } : {}), files, batches: params.has('metadata') ? [] : [{ batch: value.batch, hash: value.hash, blobSha }] });
     }
+    expect(reads).toBe(9); // Four metadata/body pairs and a current-head check before upload.
     posts++; expect((await readLookupHistory('p'))).toHaveLength(4);
     const value = JSON.parse(init.body as string); return Response.json({ scope, batchId: value.batch.batchId, hash: value.hash, previouslyWritten: false });
   }));
@@ -384,7 +392,7 @@ it('resumes a bounded multi-page read before sending any local batch and never m
   expect(reads).toBe(6);
   clock.mockReturnValue(continuation!.wakeAt);
   await synchronize('p', consent, async () => {}, new AbortController().signal, true);
-  expect(reads).toBe(9); expect(posts).toBe(1); expect((await readSyncState('p', scope))?.phase).toBe('synced');
+  expect(reads).toBe(10); expect(posts).toBe(1); expect((await readSyncState('p', scope))?.phase).toBe('synced');
 });
 
 it('rejects configuration races before sending and after a late read, preserving all pending events', async () => {

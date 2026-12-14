@@ -119,7 +119,7 @@ With **Move** on, drag a constituent onto its new parent. Each move of the same 
 
 **Morphology tree** · Enter an English word such as `unlockable`, a segmentation or a sequence such as `happy → happiness`. Press **Enter**, select a reading and edit the node label. The speech bubble opens the assistant. Each mode has its own built-in skills. Local analysis works without an API key.
 
-Drafts and conversations stay on this device, separate from sync and backups. **Save** adds a named snapshot to History. Export JSON to keep the tree editable, or choose SVG, PNG, WebP, JPEG or PDF for presentation. See the [structure tree guide in Chinese](docs/structure-tree.md) for coverage and analysis conventions.
+Unnamed drafts stay on this device. Chats for named snapshots can sync if you enable **Sync AI chat history**. **Save** adds a named snapshot to History. Export JSON to keep the tree editable, or choose SVG, PNG, WebP, JPEG or PDF for presentation. See the [structure tree guide in Chinese](docs/structure-tree.md) for coverage and analysis conventions.
 
 <a id="readme-offline"></a>
 
@@ -143,7 +143,7 @@ Preview the profile and record counts before importing into a separate profile, 
 
 The profile ZIP is **unencrypted**. It contains sessions, answers and drafts, bookmarks, lookup history, feedback, preferences, Today’s companion designs and images, and Writing documents including trash and saved versions. Keep it private. Reinstall resource packs and audio separately. API keys have their own encrypted export.
 
-Writing JSON restores documents and portable extensions as copies. Chats and unnamed tree drafts stay on this device. Store the encrypted key file and its passphrase separately.
+Writing JSON restores documents and portable extensions as copies. Both backup formats exclude assistant chats and unnamed tree drafts. Store the encrypted key file and its passphrase separately.
 
 <a id="readme-sync"></a>
 
@@ -152,6 +152,8 @@ Writing JSON restores documents and portable extensions as copies. Chats and unn
 1. Connect GitHub in Settings, then select an account profile or copy your local profile into it.
 2. Create a dedicated **private** data repository with a README, grant the GitHub App access, then select and verify the repository in setup.
 3. Sync exchanges learning summaries, bookmarks, lookup history, preferences, Today’s companion designs and images, and supported deletions. When enabled, it also uploads [Writing revisions](docs/writing.md#github-sync) within the size limit, including embedded images and Word files. Offline changes wait for reconnection.
+
+**Sync AI chat history** is off by default. Enable it on each device for the same profile and repository. This includes earlier and new Writing conversations, chats for named trees, and companion conversations saved with a design after opt-in. A linked Writing document can upload with its chat. Clearing a chat removes it from synced history. The private repository’s Git history can retain the text.
 
 A Writing revision over 220,000 UTF-8 bytes stays local. Export large documents separately. If a saved edit fails to enter the sync queue, use **Retry** in Writing.
 

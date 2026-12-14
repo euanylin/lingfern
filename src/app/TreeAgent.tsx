@@ -23,7 +23,7 @@ import { WritingIcon } from './writing/WritingIcon';
 import './writing/assistant.css';
 
 type Props = {
-  profileId: string; locale: Locale; workId: string; tree: TreeDiagram; selected: string; disabled: boolean;
+  profileId: string; locale: Locale; workId: string; snapshotId?: string; tree: TreeDiagram; selected: string; disabled: boolean;
   prompts: Map<string,string>;
   revision: RefObject<number>; chat?: TreeChatLine[]; chatId: string; chatUpdated?: number;
   onChat: (messages: TreeChatLine[], id: string, updated?: number) => void;
@@ -81,7 +81,7 @@ function usePanelViewport(panel: RefObject<HTMLDialogElement | null>, open: bool
   }, [panel,open,mobile]);
 }
 
-export function TreeAgent({ profileId, locale, workId, tree, selected, disabled, prompts, revision, chat = empty, chatId, chatUpdated, onChat, onApply,
+export function TreeAgent({ profileId, locale, workId, snapshotId, tree, selected, disabled, prompts, revision, chat = empty, chatId, chatUpdated, onChat, onApply,
   onLocate, auto, onAuto, trigger, blank, open, onClose, mobile }: Props) {
   const t = messages('structure')[locale], w = messages('writing')[locale], api = messages('api')[locale];
   const [selection, setSelection] = useState(false);
@@ -94,7 +94,7 @@ export function TreeAgent({ profileId, locale, workId, tree, selected, disabled,
   const [result, setResult] = useState<Result>();
   const [setup, setSetup] = useState<'menu' | 'picker' | 'history'>();
   const [changing, setChanging] = useState(false);
-  const conversations = { profileId, area: 'tree' as const, target: workId };
+  const conversations = { profileId, area: 'tree' as const, target: workId, snapshotId };
   const currentChat = chat.length ? { id: chatId, messages: chat, updated: chatUpdated ?? 0 } : undefined;
   const reviews = useRef(new Map<string, { result: Result; index: number }>());
   const settings = useAssistantModels(profileId, () => setError(w.error), !!profileId && (open || auto || !!busy));
@@ -182,14 +182,14 @@ export function TreeAgent({ profileId, locale, workId, tree, selected, disabled,
 
   async function switchChat(next?: Conversation, clear = false) {
     if (busy || changing || disabled) return;
-    if (next?.id === chatId) { setSetup(undefined); return; }
+    if (next?.id === chatId && next.updated === chatUpdated) { setSetup(undefined); return; }
     const version = revision.current;
     setChanging(true);
     try {
       // Active messages already live in the work draft, including pre-history drafts.
       // Archive them before replacing that slot. A failed write leaves the chat open.
       if (clear) await removeChat(conversations, chatId);
-      else if (currentChat) await saveChat(conversations, currentChat);
+      else if (currentChat && next?.id !== chatId) await saveChat(conversations, currentChat);
       if (version !== revision.current) return;
       if (clear || !result) reviews.current.delete(chatId);
       else reviews.current.set(chatId, { result, index: chat.indexOf(result.line) });

@@ -371,12 +371,12 @@ function Assistant({ profileId, removedSkills, locale, document, selection, bloc
   const busy = running || applying || readingFiles || switching || savingChat;
   function switchChat(next?: Conversation) {
     if (busy || unsaved) return;
-    if (chat && chat.id === next?.id) { setView('chat'); return; }
+    if (chat && chat.id === next?.id && chat.updated === next.updated) { setView('chat'); return; }
     if (chat) sessions.current.set(chat.id, {
       prompt, proposals, undone, skills: lastSkills.current, document: lastDocument.current,
     });
     resetConversation();
-    const session = next && sessions.current.get(next.id);
+    const session = next && chat?.id !== next.id ? sessions.current.get(next.id) : undefined;
     setChat(next); setPrompt(session?.prompt ?? ''); setAttachments([]);
     setProposals(session?.proposals ?? []); setUndone(session?.undone ?? []);
     lastSkills.current = session?.skills;

@@ -1329,6 +1329,9 @@
     "failed": "Impossible de lire les conflits. Réessayez."
   },
   "syncControls": {
+    "chats": "Synchroniser les conversations IA",
+    "chatsLocal": "Certaines conversations restent sur cet appareil car elles ou leurs fichiers associés dépassent la taille limite.",
+    "chatsHint": "Envoie à ce dépôt privé les conversations enregistrées, actuelles et futures, liées à la rédaction, aux arbres nommés et aux compagnons, ainsi que les documents associés respectant la limite de taille. Git peut conserver les conversations effacées.",
     "title": "Synchronisation",
     "auto": "Synchronisation automatique",
     "on": "Activée",

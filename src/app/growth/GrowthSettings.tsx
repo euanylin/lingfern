@@ -2,7 +2,7 @@ import { liveQuery } from 'dexie';
 import { useEffect, useMemo, useState } from 'react';
 import { readGarden, type Garden } from '../../data/garden';
 import { readLookupHistory } from '../../data/lookupHistory';
-import { fernActivity, type ProgressEntry } from '../../data/progress';
+import { fernActivity, type ActivityEntry } from '../../data/progress';
 import { isBuiltin } from '../../growth/catalogue';
 import { loadBuiltin } from '../../growth/library';
 import { growthFor } from '../../growth/progress';
@@ -12,7 +12,7 @@ import { copy } from '../i18n';
 import { growthCopy } from './copy';
 import Studio from './Studio';
 
-type Props = {profileId:string;locale:Locale;entries:()=>ProgressEntry[];onApply:(keyboard:boolean)=>void};
+type Props = {profileId:string;locale:Locale;entries:()=>ActivityEntry[];onApply:(keyboard:boolean)=>void};
 
 // A visit owns one immutable starting revision. Only the learning data is live.
 // New artwork from another tab is resolved at commit, never over an open draft.

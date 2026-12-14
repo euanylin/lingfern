@@ -2,7 +2,7 @@ import { liveQuery } from 'dexie';
 import { useEffect, useMemo, useState } from 'react';
 import { messages } from '../locales';
 import { readLookupHistory } from '../data/lookupHistory';
-import { fernActivity, type ProgressEntry } from '../data/progress';
+import { fernActivity, type ActivityEntry } from '../data/progress';
 import { activeGarden, emptyGarden, type Garden } from '../data/garden';
 import { isBuiltin } from '../growth/catalogue';
 import { growthFor } from '../growth/progress';
@@ -32,7 +32,7 @@ export function preloadLookupCount(profileId:string) {
   ]).then(()=>{preview.loading=undefined;});
 }
 
-type FernProps={profileId:string;entries:ProgressEntry[];locale:Locale};
+type FernProps={profileId:string;entries:ActivityEntry[];locale:Locale};
 export function Fern({profileId,entries,locale}:FernProps) {
   const preview=initial?.profileId===profileId?initial:undefined;
   const [lookups,setLookups]=useState(()=>preview?.count??0);

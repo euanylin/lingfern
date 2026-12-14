@@ -1329,6 +1329,9 @@
     "failed": "Conflitti non leggibili. Riprova."
   },
   "syncControls": {
+    "chats": "Sincronizza la cronologia delle chat IA",
+    "chatsLocal": "Alcune chat restano su questo dispositivo perché la chat o il file collegato supera il limite di dimensione.",
+    "chatsHint": "Carica in questo repository privato le chat salvate, presenti e future, di Scrittura, degli alberi con nome e dei compagni, insieme ai documenti collegati entro il limite di dimensione. Git può conservare le chat cancellate.",
     "title": "Sincronizzazione",
     "auto": "Sincronizzazione automatica",
     "on": "Attiva",

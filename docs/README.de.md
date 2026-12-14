@@ -119,7 +119,7 @@ Aktiviere **Bewegung** und ziehe die Konstituente auf ihren neuen Elternknoten. 
 
 **Morphologiebaum** · Gib ein englisches Wort wie `unlockable`, eine Zerlegung oder Schritte wie `happy → happiness` ein. Drücke **Enter**, wähle eine Lesart und bearbeite die Knotenbeschriftung. Die Sprechblase öffnet den Assistenten mit eigenen Fähigkeiten je Modus. Die lokale Analyse funktioniert ohne API.
 
-Entwürfe und Chats bleiben auf dem Gerät und sind von Sicherung und Synchronisierung ausgenommen. **Speichern** legt einen benannten Stand im Verlauf ab. JSON erhält die Bearbeitbarkeit. Für die Darstellung stehen SVG, PNG, WebP, JPEG und PDF bereit.
+Unbenannte Entwürfe bleiben auf dem Gerät. Für benannte Bäume lässt sich die Chat-Synchronisierung separat aktivieren. **Speichern** legt einen benannten Stand im Verlauf ab. JSON erhält die Bearbeitbarkeit. Für die Darstellung stehen SVG, PNG, WebP, JPEG und PDF bereit.
 
 <a id="readme-offline"></a>
 
@@ -143,7 +143,7 @@ Prüfe vor dem Import Namen und Anzahl der Einträge. Nach der Bestätigung wird
 
 Die ZIP-Datei des Profils ist **unverschlüsselt**. Sie enthält Sitzungen, Antworten und Entwürfe, Lesezeichen, Suchverlauf, Rückmeldungen, Einstellungen und Schreibdokumente samt Papierkorb und gespeicherten Versionen. Bewahre sie sicher auf. Installiere Ressourcen und Audios separat und exportiere API-Schlüssel über die verschlüsselte Schlüsselsicherung.
 
-Die JSON-Sicherung des Schreibbereichs stellt Dokumente und übertragbare Erweiterungen als Kopien wieder her. Chats und unbenannte Baumentwürfe bleiben auf dem Gerät. Bewahre die Passphrase getrennt von der verschlüsselten Schlüsseldatei auf.
+Die JSON-Sicherung des Schreibbereichs stellt Dokumente und übertragbare Erweiterungen als Kopien wieder her. Beide Sicherungen schließen Chats und unbenannte Baumentwürfe aus. Bewahre die Passphrase getrennt von der verschlüsselten Schlüsseldatei auf.
 
 <a id="readme-sync"></a>
 
@@ -152,6 +152,8 @@ Die JSON-Sicherung des Schreibbereichs stellt Dokumente und übertragbare Erweit
 1. Verbinde GitHub in den Einstellungen und wähle ein Kontoprofil oder kopiere das lokale Profil dorthin.
 2. Erstelle ein eigenes **privates** Daten-Repository mit einer README-Datei. Gewähre der GitHub App Zugriff und wähle und prüfe das Repository bei der Einrichtung.
 3. Die Synchronisierung überträgt Lernzusammenfassungen, Lesezeichen, Suchverlauf, Einstellungen und unterstützte Löschungen. Ist sie aktiv, lädt sie auch [Dokumentversionen](writing.md#github-sync) innerhalb der Größengrenze samt eingebetteten Bildern und Word-Dateien hoch. Offline-Änderungen werden nach Wiederherstellung der Verbindung übertragen.
+
+**KI-Chatverlauf synchronisieren** · Lädt bisherige und neue gespeicherte Chats zu Texten, benannten Bäumen und Begleitern sowie verknüpfte Dokumente innerhalb des Größenlimits in dieses private Repository hoch. Gelöschte Chats können im Git-Verlauf verbleiben.
 
 Ab einer Größe von mehr als 220.000 UTF-8-Bytes pro Fassung bleibt der Text lokal. Exportiere große Dokumente separat. Wenn eine gespeicherte Änderung nicht in die Warteschlange gelangt, starte den Versuch im Schreibbereich erneut.
 

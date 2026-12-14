@@ -42,6 +42,34 @@ const growthChange = z.union([
   z.strictObject({ id:identifier, look:appearanceSchema, apply:z.boolean(), art:artwork.optional() })
     .refine(v => isBuiltin(restoredId(v.id))===!v.art),
 ]);
+// A peer may not have the generated lesson. Only the weights of independently
+// received completions count. This index cannot create a learning record.
+export const activityPageSize = 100;
+const activity = z.strictObject({
+  page: z.strictObject({ index: z.int().nonnegative(), count: z.int().min(2) }).optional(),
+  contentHash: hash, skill: z.enum(['reading', 'listening']), mode: z.enum(['practice', 'test', 'check']),
+  items: z.array(z.strictObject({ rootId: reference, questionId: reference, slots: z.int().min(1).max(12) })).min(1).max(activityPageSize),
+}).refine(value => (!value.page || value.page.index < value.page.count)
+  && new Set(value.items.map(item => item.questionId)).size === value.items.length);
+const chatScope = z.union([
+  z.strictObject({ area: z.literal('writing'), target: z.union([z.uuid(), z.literal('empty')]) }),
+  z.strictObject({ area: z.literal('tree'), target: id }),
+  z.strictObject({ area: z.literal('growth'), target: identifier }),
+]);
+export const chatPartLimit = 6000;
+export const chatFragmentLength = 32000;
+const chatChange = z.union([
+  z.strictObject({ scope: chatScope, id: z.uuid(), remove: z.literal(true) }),
+  z.strictObject({ scope: chatScope, id: z.uuid(), updated: z.int().min(0).max(8.64e15),
+    parts: z.array(z.uuid()).min(1).max(chatPartLimit).refine(ids => new Set(ids).size === ids.length) }),
+]);
+// Typed display text only. No request envelopes, attachments or executable edits.
+const chatPart = z.strictObject({
+  scope: chatScope, id: z.uuid(), role: z.enum(['user', 'assistant']),
+  content: z.string().max(chatFragmentLength), more: z.literal(true).optional(),
+  changes: z.string().max(20000).optional(), proposalCount: z.int().nonnegative().optional(),
+}).refine(p => (p.scope.area === 'tree' ? p.content.length <= 20000 && !p.more : p.changes === undefined)
+  && (p.scope.area === 'writing' || p.proposalCount === undefined));
 // Growth art is opt-in through a saved choice. Keep private answers, notes and lesson materials out of sync.
 export const syncEventSchema = z.discriminatedUnion('type', [
   base.extend({ type: z.literal('completion'), payload: z.object({ recordId: reference, sessionId: reference, questionId: reference, rootId: reference, goalId: reference, skill: z.enum(['reading', 'listening']), level: levelSchema, mode: z.enum(['practice', 'check']), contentHash: hash, scoringHash: hash.optional(), correct: z.boolean().nullable(), assistance }).strict() }).strict(),
@@ -59,6 +87,9 @@ export const syncEventSchema = z.discriminatedUnion('type', [
   base.extend({ type: z.literal('lookup'), payload: lookupRecordSchema }).strict(),
   base.extend({ type: z.literal('lookup_remove'), payload: lookupBaseSchema.pick({ kind: true, term: true }).extend({ seen: lookupContext }).strict() }).strict(),
   base.extend({ type: z.literal('growth_change'), payload: growthChange }).strict(),
+  base.extend({ type: z.literal('growth_activity'), payload: activity }).strict(),
+  base.extend({ type: z.literal('assistant_chat'), payload: chatChange }).strict(),
+  base.extend({ type: z.literal('assistant_part'), payload: chatPart }).strict(),
   base.extend({ type: z.literal('growth_piece'), payload: z.strictObject({ hash, data:z.string().min(4).max(168000).regex(/^[A-Za-z0-9+/]+={0,2}$/) }) }).strict(),
   base.extend({ type: z.literal('writing_version'), payload: writingSyncVersion }).strict(),
   base.extend({ type: z.literal('lookup_clear'), payload: z.object({ seen: lookupContext }).strict() }).strict(),
@@ -77,7 +108,15 @@ export function assertSyncObservation(event: SyncEvent) {
   if ((event.type === 'lookup_remove' || event.type === 'lookup_clear') && Object.values(event.payload.seen).some(counter => compareSyncCounters(counter, event.counter) >= 0)) throw new Error('SYNC_CLOCK_INVALID');
 }
 export const isGrowthEvent = (e: {type:string}) => e.type==='growth_change' || e.type==='growth_piece';
-export const syncBatchSchema = z.object({ product: z.literal('Lingfern'), formatVersion: z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4), z.literal(5)]), profileId: profileIdSchema, deviceId: id, batchId: id, events: z.array(syncEventSchema).min(1).max(500) }).strict().superRefine((batch, ctx) => {
+export const isChatEvent = (e: { type: string }) => e.type === 'assistant_chat' || e.type === 'assistant_part';
+// New batches have recognizable file names so older clients can page through
+// the same repository without downloading data they cannot parse.
+export const batchExtension = (batchId: string) => /^lf[67]-[a-f0-9-]{36}$/.test(batchId) ? Number(batchId[2]) : 0;
+export const syncBatchSchema = z.object({ product: z.literal('Lingfern'), formatVersion: z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4), z.literal(5), z.literal(6), z.literal(7)]), profileId: profileIdSchema, deviceId: id, batchId: id, events: z.array(syncEventSchema).min(1).max(500) }).strict().superRefine((batch, ctx) => {
+  if (batchExtension(batch.batchId) !== (batch.formatVersion >= 6 ? batch.formatVersion : 0)
+    || batch.events.some(event => isChatEvent(event) !== (batch.formatVersion === 7)
+      || (event.type === 'growth_activity') !== (batch.formatVersion === 6)))
+    ctx.addIssue({ code: 'custom', message: 'Activity and chat batches must be isolated' });
   if (batch.events.some(event => isGrowthEvent(event)!==(batch.formatVersion===5))) ctx.addIssue({ code:'custom',message:'Growth requires isolated format 5 batches' });
   if (batch.events.some(event => (event.type === 'writing_version') !== (batch.formatVersion === 4))) ctx.addIssue({ code: 'custom', message: 'Writing requires isolated format 4 batches' });
   if (batch.formatVersion < 3 && batch.events.some(hasTreeLookup)) ctx.addIssue({ code: 'custom', message: 'Tree lookups require batch format 3' });

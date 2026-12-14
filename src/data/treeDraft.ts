@@ -1,5 +1,8 @@
 import { z } from 'zod';
 import { db, settings } from './db';
+import { chatEvents, chatLine, chatPrefix, markChatChanged, parseLocal, projectChats } from './assistantChats';
+import { readLookupHistory, type LookupRecord } from './lookupHistory';
+import { canonicalJson } from '../shared/sync';
 import { profileIdSchema } from '../shared/repository';
 import { isClearedTree, maxTreeSourceLength, treeDiagramSchema, treeForms } from '../shared/tree-diagram';
 
@@ -15,14 +18,10 @@ const stepSchema = z.object({
 }).strict();
 const historyStep = stepSchema.required({ selected: true, sourceState: true });
 export type TreeStep = z.infer<typeof historyStep>;
-export const chatLine = z.object({
-  role: z.enum(['user','assistant']),
-  content: z.string().max(20000),
-  changes: z.string().max(20000).optional(),
-}).strict();
 export type TreeChatLine = z.infer<typeof chatLine>;
 const treeDraftSchema = stepSchema.extend({
   workId: z.uuid().optional(),
+  snapshotId: z.string().regex(/^[\w-]{1,64}$/).optional(),
   updated: z.number().int().nonnegative().optional(),
   past: z.array(historyStep).max(10).optional(),
   future: z.array(historyStep).max(10).optional(),
@@ -36,6 +35,41 @@ const treeDraftSchema = stepSchema.extend({
 }).strict();
 export type TreeDraft = z.infer<typeof treeDraftSchema>;
 export type TreeWork = TreeDraft & { workId: string };
+
+export function savedSnapshot(work: TreeDraft, history: LookupRecord[]) {
+  if (!work.title) return;
+  return history.find(row => row.kind === 'tree' && (work.snapshotId ? row.id === work.snapshotId :
+    row.term === work.title && canonicalJson(row.diagram) === canonicalJson(work.diagram)))?.id;
+}
+
+// Refresh the active slot of a named work too. A clear on another device
+// must not repopulate the conversation from a stale local board on reload.
+export async function restoreTreeChats(profileId: string, works: TreeWork[]) {
+  if (!works.some(work => work.title)) return;
+  const [history, events] = await Promise.all([readLookupHistory(profileId), chatEvents(profileId)]);
+  for (const work of works) {
+    const target = savedSnapshot(work, history);
+    if (!target) continue;
+    work.snapshotId = target;
+    if (!work.chat?.length) continue;
+    const id = work.chatId ?? work.workId;
+    const { chats, removed } = projectChats(events, { area: 'tree', target });
+    if (removed.has(id)) {
+      work.chatId = crypto.randomUUID();
+      delete work.chat;
+      delete work.chatUpdated;
+      continue;
+    }
+    const synced = chats.get(id);
+    if (!synced) continue;
+    const row = await settings.get(chatPrefix({ profileId, area: 'tree', target: work.workId }) + id);
+    const saved = row && parseLocal('tree', row.value);
+    if (saved?.queued === target && saved.chat.updated === (work.chatUpdated ?? work.updated)) {
+      work.chat = synced.messages;
+      work.chatUpdated = synced.updated;
+    }
+  }
+}
 // A history cache must never crowd the current board out of its storage limit.
 export function recentTreeSteps(steps: TreeStep[]) {
   const result: TreeStep[] = [];
@@ -111,7 +145,7 @@ export async function saveTreeDraft(profileId: string, draft: TreeDraft, others:
   const value = encode(draft);
   const checkpoints = others.filter(item => item.workId !== draft.workId)
     .map(work => ({ key: draftKey + ':work:' + work.workId, value: encode(work) }));
-  await db.transaction('rw', ['settings', 'profiles'], async () => {
+  await db.transaction('rw', ['settings', 'profiles', 'syncClocks'], async () => {
     const active = await db.table('settings').get('activeProfile');
     if (!await db.table('profiles').get(profileId) || active && active.value !== profileId) throw new Error('TREE_DRAFT_SCOPE_CHANGED');
     // Keep the original byte-for-byte on the first edit, in the same transaction.
@@ -122,6 +156,13 @@ export async function saveTreeDraft(profileId: string, draft: TreeDraft, others:
         if ((await settings.get(draftKey))?.value !== recovery.value) throw new Error('TREE_DRAFT_CHANGED');
         await settings.add({ key: recoveryKey, value: recovery.value });
       }
+    }
+    if (draft.snapshotId) {
+      const previous = (await settings.get(draftKey))?.value;
+      let before: TreeDraft | undefined;
+      try { if (previous) before = JSON.parse(previous); } catch { /* Preserved above. */ }
+      if (before?.snapshotId !== draft.snapshotId || before?.chatId !== draft.chatId || before?.chatUpdated !== draft.chatUpdated)
+        await markChatChanged(profileId);
     }
     if (checkpoints.length) await db.table('settings').bulkPut(checkpoints);
     // A work has exactly one current copy. Its old checkpoint cannot come

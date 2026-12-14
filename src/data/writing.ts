@@ -1,5 +1,5 @@
 import { db, settings, syncClocks } from './db';
-import { chatPrefix } from './assistantChats';
+import { removeTargetChats } from './assistantChats';
 import { writingBackup, writingContent, type WritingContent, type WritingRevision, type WritingExtension } from '../shared/writing';
 import type { Table } from 'dexie';
 import { recoverableWritingBranches, writingBranchTables } from './writingBranches';
@@ -107,7 +107,7 @@ export async function saveWritingEdits(profileId: string, changes: { id: string;
 // Purge only trashed rows and their local history.
 export async function purgeWriting(profileId: string, ids: string[]) {
   const bases = db.table('writingSyncBase');
-  return db.transaction('rw', documents, versions, bases, syncClocks, settings, async () => {
+  return db.transaction('rw', [documents, versions, bases, syncClocks, settings, db.table('syncEvents')], async () => {
     if ((await syncClocks.get(profileId))?.deleted) throw new Error('PROFILE_DELETED');
     let removed = 0;
     for (const id of new Set(ids)) {
@@ -115,7 +115,7 @@ export async function purgeWriting(profileId: string, ids: string[]) {
       if (!row) continue;
       if (!row.deleted) throw new Error('WRITING_NOT_TRASHED');
       await documents.delete([profileId, id]);
-      await settings.where('key').startsWith(chatPrefix({ profileId, area: 'writing', target: id })).delete();
+      await removeTargetChats({ profileId, area: 'writing', target: id });
       await versions.where('[profileId+id]').equals([profileId, id]).delete();
       const prior = await bases.get([profileId, id]);
       await bases.put({ profileId, id, local: row.revision, parents: prior?.parents ?? [], purged: true });

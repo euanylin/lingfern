@@ -119,7 +119,7 @@ Activez **Déplacement** et faites glisser le constituant sur son nouveau nœud 
 
 **Arbre morphologique** · Saisissez un mot anglais comme `unlockable`, une segmentation ou des étapes comme `happy → happiness`. Appuyez sur **Entrée**, choisissez une interprétation et modifiez le libellé du nœud. La bulle de dialogue ouvre l’assistant avec les compétences du mode actif. L’analyse locale fonctionne sans API.
 
-Les brouillons et discussions restent sur l’appareil, hors sauvegarde et synchronisation. **Enregistrer** ajoute une version nommée à l’historique. Exportez en JSON pour poursuivre les modifications, ou en SVG, PNG, WebP, JPEG ou PDF pour la présentation.
+Les brouillons sans nom restent sur cet appareil. La synchronisation des conversations des arbres nommés s’active séparément. **Enregistrer** ajoute une version nommée à l’historique. Exportez en JSON pour poursuivre les modifications, ou en SVG, PNG, WebP, JPEG ou PDF pour la présentation.
 
 <a id="readme-offline"></a>
 
@@ -143,7 +143,7 @@ Vérifiez le nom et le nombre d’enregistrements avant l’import. Une fois l�
 
 Le ZIP du profil est **non chiffré**. Il contient les sessions, réponses et brouillons, favoris, recherches, retours, préférences et documents de rédaction, y compris la corbeille et les versions enregistrées. Gardez-le en lieu sûr. Réinstallez les ressources et les fichiers audio séparément. Les clés API disposent de leur propre export chiffré.
 
-La sauvegarde JSON de rédaction restaure des copies des documents et des extensions transférables. Les conversations et les brouillons d’arbres sans nom restent sur cet appareil. Conservez la phrase secrète à part du fichier de clés chiffré.
+La sauvegarde JSON de rédaction restaure des copies des documents et des extensions transférables. Les deux sauvegardes excluent les conversations et les brouillons d’arbres sans nom. Conservez la phrase secrète à part du fichier de clés chiffré.
 
 <a id="readme-sync"></a>
 
@@ -152,6 +152,8 @@ La sauvegarde JSON de rédaction restaure des copies des documents et des extens
 1. Connectez GitHub dans les Paramètres ; choisissez un profil du compte ou copiez-y votre profil local.
 2. Créez un dépôt de données dédié **privé** avec un fichier README. Donnez accès à la GitHub App, puis sélectionnez et vérifiez le dépôt pendant la configuration.
 3. La synchronisation transfère les résumés d’apprentissage, favoris, recherches, préférences et suppressions prises en charge. Une fois activée, elle envoie aussi les [versions des documents](writing.md#github-sync) respectant la limite de taille, images intégrées et fichiers Word compris. Les modifications hors ligne sont envoyées à la reconnexion.
+
+**Synchroniser les conversations IA** · Envoie à ce dépôt privé les conversations enregistrées, actuelles et futures, liées à la rédaction, aux arbres nommés et aux compagnons, ainsi que les documents associés respectant la limite de taille. Git peut conserver les conversations effacées.
 
 Au-delà de 220 000 octets en UTF-8 par révision, le texte reste sur cet appareil. Exportez les documents volumineux séparément. Si une modification enregistrée ne rejoint pas la file de synchronisation, choisissez **Réessayer** dans Rédaction.
 

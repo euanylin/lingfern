@@ -1,5 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import { messages } from '../../locales';
+import { removeChat, type Conversation } from '../../data/assistantChats';
+import { ChatHistory } from '../writing/ChatHistory';
 import { WritingIcon } from '../writing/WritingIcon';
 import { assistantInput, assistantReply, guardPrompt } from '../../growth/assistant';
 import { productionPrompt, type Brief } from '../../growth/instructions';
@@ -22,6 +24,7 @@ export type Composer = {id:string;text:string;reference:boolean;question?:Questi
 type Props = {
   composer:RefObject<Composer|undefined>; running:boolean; start:(active:boolean)=>void;
   draft:Draft; profileId:string; locale:Locale; revision:RefObject<number>; original?:Repair;
+  saved:boolean; chatId?:string; onHistory:(chat?:Conversation)=>void;
   history?:WritingMessage[]; onDraft:(value:Prepared,keep:boolean,history:WritingMessage[],repaired:boolean)=>void;
 };
 type Task = {brief:Brief;repair?:Repair;owner?:Work;base?:Work;context?:WritingMessage[]};
@@ -29,13 +32,15 @@ const noHistory:WritingMessage[]=[];
 function conversation(detail:Brief['clarification']):WritingMessage[] {
   return detail?[{role:'user',content:detail.request},{role:'assistant',content:detail.question}]:noHistory;
 }
-export default function Creator({draft,profileId,locale,revision,original,composer,running,start,history=noHistory,onDraft}:Props) {
+export default function Creator({draft,profileId,locale,revision,original,composer,running,start,history=noHistory,onDraft,saved:stored,chatId,onHistory}:Props) {
   const t=growthCopy[locale],w=messages('writing')[locale],work=draft.prepared.work;
   const [error,setError]=useState(''),[status,show]=useState('');
   const api=useAssistantModels(profileId,()=>setError(w.error));
   const trigger=useRef<HTMLButtonElement>(null);
   const back=useRef<HTMLButtonElement>(null);
   const [config,setConfig]=useState(false);
+  const [browsing,browse]=useState(false);
+  const scope={profileId,area:'growth' as const,target:work.id};
   useLayoutEffect(()=>{if(config)back.current?.focus();},[config]);
   function finishConfig(){setConfig(false);requestAnimationFrame(()=>trigger.current?.focus());}
   const [saved]=useState(()=>!original && composer.current?.id===work.id?composer.current:undefined);
@@ -122,8 +127,8 @@ export default function Creator({draft,profileId,locale,revision,original,compos
       if(!request.brief.reference || isBuiltin(base.id))result.work={...result.work,id:newId(),revision:1};
       remember({...repeat,owner:result.work});
       setRepair(undefined);setText('');based(true);ask(undefined);show('');sendImages(undefined);
-      if(request.brief.clarification)context.push(...conversation(request.brief.clarification));
-      onDraft(result,request.brief.reference,[...context,{role:'user',content:request.brief.description||t.fix},
+      const transcript=request.brief.reference?prior:[];
+      onDraft(result,request.brief.reference,[...transcript,...conversation(request.brief.clarification),{role:'user',content:request.brief.description||t.fix},
         {role:'assistant',content:t.changes+' · '+result.work.name}],!!original && request.repair===original);
     }catch(e){
       if(!current())return;
@@ -154,6 +159,17 @@ export default function Creator({draft,profileId,locale,revision,original,compos
         <button type="button" aria-pressed={!reference} disabled={running} onClick={()=>mode(false)}>{t.blank}</button>
         <button type="button" aria-pressed={reference} disabled={running} onClick={()=>mode(true)}>{t.based}</button>
       </div>
+      {stored && <div className="growth-actions">
+        <button type="button" className="growth-text" disabled={running} aria-expanded={browsing}
+          onClick={()=>browse(!browsing)}><WritingIcon name="history"/>{w.chatHistory}</button>
+        {chatId && <button type="button" className="growth-text" disabled={running} onClick={async()=>{
+          try { await removeChat(scope,chatId); onHistory(); remember(undefined); ask(undefined); }
+          catch { setError(w.chatSaveFailed); }
+        }}>{w.reset}</button>}
+      </div>}
+      {stored && browsing && <ChatHistory scope={scope} locale={locale} disabled={running} onChoose={chat=>{
+        onHistory(chat); based(true); ask(undefined); remember(undefined); sendImages(undefined); browse(false);
+      }}/>}
       <div ref={log} className="growth-chat" role="log" aria-label={t.create}>
         {[...(reference?history:[]),...conversation(question)].map((m,i)=><p key={i} className="writing-chat-message" dir="auto" data-role={m.role}>{m.content}</p>)}
       </div>

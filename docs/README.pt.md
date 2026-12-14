@@ -119,7 +119,7 @@ Ative **Movimento** e arraste o constituinte para o novo nó pai. Cada passo dei
 
 **Árvore morfológica** · Introduza uma palavra inglesa como `unlockable`, uma segmentação ou etapas como `happy → happiness`. Prima **Enter**, escolha uma leitura e edite o rótulo do nó. O balão de conversa abre o assistente com competências específicas de cada modo. A análise local funciona sem API.
 
-Rascunhos e conversas ficam no dispositivo, fora das cópias de segurança e da sincronização. **Guardar** adiciona uma versão com nome ao histórico. Exporte em JSON para continuar a editar ou em SVG, PNG, WebP, JPEG ou PDF para apresentar.
+Rascunhos sem nome ficam no dispositivo. A sincronização das conversas de árvores com nome pode ser ativada separadamente. **Guardar** adiciona uma versão com nome ao histórico. Exporte em JSON para continuar a editar ou em SVG, PNG, WebP, JPEG ou PDF para apresentar.
 
 <a id="readme-offline"></a>
 
@@ -143,7 +143,7 @@ Confira o nome e o número de registos antes de importar. Após a confirmação,
 
 O ZIP do perfil **não é encriptado**. Inclui sessões, respostas e rascunhos, favoritos, histórico de consultas, feedback, preferências e documentos de escrita, incluindo a reciclagem e as versões guardadas. Guarde-o em segurança. Reinstale os pacotes e o áudio em separado. As chaves de API têm uma exportação encriptada própria.
 
-O backup JSON da área de escrita restaura cópias de documentos e extensões transferíveis. As conversas e os rascunhos de árvores sem nome ficam no dispositivo. Guarde a senha separadamente do arquivo de chaves criptografado.
+O backup JSON da área de escrita restaura cópias de documentos e extensões transferíveis. As duas cópias de segurança excluem conversas e rascunhos de árvores sem nome. Guarde a senha separadamente do arquivo de chaves criptografado.
 
 <a id="readme-sync"></a>
 
@@ -152,6 +152,8 @@ O backup JSON da área de escrita restaura cópias de documentos e extensões tr
 1. Ligue o GitHub nas Configurações e escolha um perfil da conta ou copie o perfil local para ela.
 2. Crie um repositório de dados dedicado **privado** com um ficheiro README. Conceda acesso à GitHub App e selecione e verifique o repositório na configuração.
 3. A sincronização transfere resumos de aprendizagem, favoritos, histórico, preferências e eliminações suportadas. Quando está ativa, também envia as [versões dos documentos](writing.md#github-sync) que respeitam o limite de tamanho, incluindo imagens incorporadas e ficheiros Word. As alterações offline são enviadas quando a ligação é restabelecida.
+
+**Sincronizar o histórico de conversas com IA** · Envia para este repositório privado as conversas guardadas, atuais e novas, de escrita, árvores com nome e companheiros, incluindo os documentos associados dentro do limite de tamanho. O Git pode manter as conversas apagadas.
 
 Se uma revisão ultrapassar 220.000 bytes em UTF-8, o texto ficará no dispositivo. Exporte documentos grandes separadamente. Se uma alteração salva não entrar na fila de sincronização, tente novamente em Escrita.
 

@@ -1,7 +1,7 @@
 import Dexie from 'dexie';
 import { incrementSyncCounter, maxSyncCounter, type SyncCounter } from '../shared/syncCounter';
 import { db } from './db';
-import { isGrowthEvent, assertSyncObservation, canonicalJson, hasExtendedSyncCounter, hasTreeLookup, legacyKeyEvent, syncAcknowledgementSchema, syncDownloadScopeSchema, syncKnownFilesSchema, syncChangesSchema, compareSyncEvents, mergeSyncEvents, syncEventSchema, validateSyncBatch, syncByteLimit, syncReferenceLimit, type SyncBatch, type SyncEvent, type SyncDownloadScope } from '../shared/sync';
+import { isChatEvent, isGrowthEvent, assertSyncObservation, canonicalJson, hasExtendedSyncCounter, hasTreeLookup, legacyKeyEvent, syncAcknowledgementSchema, syncDownloadScopeSchema, syncKnownFilesSchema, syncChangesSchema, compareSyncEvents, mergeSyncEvents, syncEventSchema, validateSyncBatch, syncByteLimit, syncReferenceLimit, type SyncBatch, type SyncEvent, type SyncDownloadScope } from '../shared/sync';
 import { profileIdSchema } from '../shared/repository';
 
 export type StoredEvent = SyncEvent & { profileId: string; batchId?: string };
@@ -45,8 +45,14 @@ function unstored({ profileId: _profile, batchId: _batch, ...event }: StoredEven
   return syncEventSchema.parse(event);
 }
 
+export function treeSnapshotFits(row: StoredEvent, logicalProfileId: string) {
+  const single = { product: 'Lingfern', formatVersion: 3, profileId: logicalProfileId, deviceId: row.deviceId,
+    batchId: '00000000-0000-4000-8000-000000000000', events: [unstored(row)] };
+  return new TextEncoder().encode(canonicalJson(single)).byteLength <= syncByteLimit;
+}
+
 export const writingCheckpointInterval = 30_000;
-type UploadOptions = { skipWriting?: boolean; writingBefore?: number };
+type UploadOptions = { skipWriting?: boolean; skipMedia?: boolean; includeChats?: boolean; writingBefore?: number };
 
 export async function nextWritingCheckpoint(profileId: string, database: Dexie = db) {
   const rows = await database.table('syncEvents').where('[profileId+type]').equals([profileId, 'writing_version'])
@@ -58,6 +64,8 @@ export async function pendingSyncBatch(profileId: string, database: Dexie = db, 
   profileIdSchema.parse(profileId);
   const eligiblePending = () => database.table('syncBatches').where('[profileId+state]').equals([profileId, 'pending'])
     .filter((row: StoredBatch) => (!options.skipWriting || row.batch.formatVersion !== 4)
+      && (options.includeChats || row.batch.formatVersion !== 7)
+      && (!options.skipMedia || ![5, 7].includes(row.batch.formatVersion))
       && !row.batch.events.some(legacyKeyEvent)).first();
   const pending = await eligiblePending();
   if (pending) return pending;
@@ -67,6 +75,8 @@ export async function pendingSyncBatch(profileId: string, database: Dexie = db, 
     .map(row => `${row.deviceId}/${row.batchId}`));
   const queueable = (row: StoredEvent) => (!row.batchId || mixed.has(`${row.deviceId}/${row.batchId}`))
     && row.type !== 'installation' && !legacyKeyEvent(row)
+    && (options.includeChats || !isChatEvent(row))
+    && (!options.skipMedia || !isGrowthEvent(row) && !isChatEvent(row))
     && (row.type !== 'writing_version' || (!options.skipWriting && Date.parse(row.occurredAt) <= (options.writingBefore ?? Infinity)));
   // Hash outside IndexedDB; compare selected rows before sealing the transaction.
   const selected: StoredEvent[] = await database.table('syncEvents').where('profileId').equals(profileId).filter(queueable).toArray();
@@ -81,8 +91,7 @@ export async function pendingSyncBatch(profileId: string, database: Dexie = db, 
   for (const row of selected) {
     if (row.type === 'lookup' && row.payload.kind === 'tree') {
       // Oversize snapshots remain in local history and backups.
-      const single = { ...batch, formatVersion: 3, deviceId: row.deviceId, events: [unstored(row)] };
-      if (encoder.encode(canonicalJson(single)).byteLength > syncByteLimit) continue;
+      if (!treeSnapshotFits(row, batch.profileId)) continue;
     }
     queue.push(row);
     if (queue.length === 500) break;
@@ -91,20 +100,23 @@ export async function pendingSyncBatch(profileId: string, database: Dexie = db, 
   batch.deviceId = queue[0].deviceId;
   // Count canonical events and separators without re-encoding the growing batch.
   let byteLength = encoder.encode(canonicalJson(batch)).byteLength;
-  let family: 'growth' | 'writing' | 'tree' | 'common' | undefined;
+  let family: SyncBatch['formatVersion'] | undefined;
   for (const row of queue) {
     if (row.deviceId !== batch.deviceId) continue;
     const event = unstored(row);
-    const nextFamily = isGrowthEvent(event) ? 'growth' : event.type === 'writing_version' ? 'writing' : hasTreeLookup(event) ? 'tree' : 'common';
+    const nextFamily = isChatEvent(event) ? 7 : event.type === 'growth_activity' ? 6 : isGrowthEvent(event) ? 5
+      : event.type === 'writing_version' ? 4 : hasTreeLookup(event) ? 3 : 1;
     // Isolate newer records from compatible batches.
     if (family !== undefined && nextFamily !== family) break;
+    if (!family && nextFamily >= 6) {
+      batch.batchId = `lf${nextFamily}-${batch.batchId}`;
+      byteLength += 4;
+    }
     const addedBytes = encoder.encode(canonicalJson(event)).byteLength + (batch.events.length ? 1 : 0);
     if (byteLength + addedBytes > syncByteLimit) break;
     family = nextFamily;
     batch.events.push(event);
-    if (family === 'growth') batch.formatVersion = 5;
-    else if (family === 'writing') batch.formatVersion = 4;
-    else if (family === 'tree') batch.formatVersion = 3;
+    if (family !== 1) batch.formatVersion = family;
     else if (hasExtendedSyncCounter(event)) batch.formatVersion = 2;
     byteLength += addedBytes;
   }
@@ -160,6 +172,8 @@ export async function nextSyncUpload(profileId: string, scope: SyncDownloadScope
       if (stored.batch.events.some(legacyKeyEvent)) continue;
       if (stored.state === 'conflict') throw new Error('SYNC_BATCH_CONFLICT');
       if (options.skipWriting && stored.batch.formatVersion === 4) continue;
+      if (!options.includeChats && stored.batch.formatVersion === 7) continue;
+      if (options.skipMedia && [5, 7].includes(stored.batch.formatVersion)) continue;
       const validated = await Dexie.waitFor(validateSyncBatch(stored.batch));
       if (validated.hash !== stored.hash || stored.batch.profileId !== scope.profileId || stored.deviceId !== stored.batch.deviceId || stored.batchId !== stored.batch.batchId) throw new Error('SYNC_INTEGRITY');
       const received = await database.table('syncReceipts').get([profileId, scope.accountId, scope.bindingVersion, stored.deviceId, stored.batchId]);
@@ -229,8 +243,8 @@ export async function syncConflictReport(profileId: string, hash: string, databa
 }
 
 
-type DownloadContext = SyncDownloadScope & { expectedCursor?: string; previousCursor?: string };
-type DownloadProgress = SyncDownloadScope & { profileId: string; commit: string; cursor: string; nextCursor?: string };
+type DownloadContext = SyncDownloadScope & { format?: number; expectedCursor?: string; previousCursor?: string };
+type DownloadProgress = SyncDownloadScope & { format?: number; profileId: string; commit: string; cursor: string; nextCursor?: string };
 type Receipt = SyncDownloadScope & { profileId: string; deviceId: string; batchId: string; blobSha: string; hash: string };
 const scopeKey = (profileId: string, scope: SyncDownloadScope) => [profileId, scope.accountId, scope.bindingVersion];
 
@@ -301,7 +315,7 @@ export async function receiveSyncPage(profileId: string, raw: unknown, database:
         if (result !== 'conflict' && (await database.table('syncBatches').get(key))?.state === 'pending') await database.table('syncBatches').update(key, { state: 'confirmed' });
       }
     }
-    if (scope) await database.table('syncDownloads').put({ ...scope, profileId, commit: page.commit, cursor: page.cursor, ...(page.nextCursor ? { nextCursor: page.nextCursor } : {}) });
+    if (scope) await database.table('syncDownloads').put({ ...scope, profileId, ...(context?.format && { format: context.format }), commit: page.commit, cursor: page.cursor, ...(page.nextCursor ? { nextCursor: page.nextCursor } : {}) });
     return { results, commit: page.commit, nextCursor: page.nextCursor };
   });
 }

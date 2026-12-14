@@ -1329,6 +1329,9 @@
     "failed": "No se pudieron leer los conflictos. Inténtalo de nuevo."
   },
   "syncControls": {
+    "chats": "Sincronizar el historial de chats con IA",
+    "chatsLocal": "Algunos chats permanecen en este dispositivo porque el chat o su archivo asociado supera el límite de tamaño.",
+    "chatsHint": "Sube a este repositorio privado los chats guardados, tanto actuales como nuevos, de Escritura, árboles con nombre y compañeros, junto con los documentos vinculados que no superen el límite de tamaño. Git puede conservar los chats borrados.",
     "title": "Sincronización",
     "auto": "Sincronización automática",
     "on": "Activada",

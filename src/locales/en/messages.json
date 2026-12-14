@@ -1329,6 +1329,9 @@
     "failed": "Could not read conflicts. Try again."
   },
   "syncControls": {
+    "chats": "Sync AI chat history",
+    "chatsLocal": "Some chats remain on this device because the chat or its linked file exceeds the size limit.",
+    "chatsHint": "Uploads existing and new saved chats for Writing, named trees and companion designs to this private repository, including linked Writing documents within the size limit. Git history may retain cleared chats.",
     "title": "Sync",
     "auto": "Automatic sync",
     "on": "On",

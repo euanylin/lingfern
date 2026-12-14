@@ -119,7 +119,7 @@ Aktifkan **Pemindahan** dan seret konstituen ke simpul induk baru. Setiap langka
 
 **Pohon morfologi** · Masukkan kata bahasa Inggris seperti `unlockable`, pemenggalan morfem, atau tahapan seperti `happy → happiness`. Tekan **Enter**, pilih tafsiran dan edit label simpul. Ikon gelembung percakapan membuka asisten dengan keterampilan khusus tiap mode. Analisis lokal tidak memerlukan API.
 
-Draf dan percakapan disimpan di perangkat dan tidak disertakan dalam pencadangan atau sinkronisasi. **Simpan** menambahkan salinan bernama ke riwayat. Ekspor JSON untuk pengeditan lanjutan atau SVG, PNG, WebP, JPEG atau PDF untuk presentasi.
+Draf tanpa nama tetap di perangkat ini. Sinkronisasi obrolan untuk pohon bernama dapat diaktifkan secara terpisah. **Simpan** menambahkan salinan bernama ke riwayat. Ekspor JSON untuk pengeditan lanjutan atau SVG, PNG, WebP, JPEG atau PDF untuk presentasi.
 
 <a id="readme-offline"></a>
 
@@ -143,7 +143,7 @@ Periksa nama dan jumlah catatan sebelum mengimpor. Setelah dikonfirmasi, profil 
 
 ZIP profil **tidak dienkripsi**. Isinya mencakup sesi, jawaban dan draf, markah, riwayat pencarian, umpan balik, preferensi, serta dokumen tulisan, termasuk isi tempat sampah dan versi tersimpan. Simpan dengan aman. Pasang ulang paket dan audio secara terpisah. Kunci API memiliki ekspor terenkripsi tersendiri.
 
-Cadangan JSON ruang kerja Menulis memulihkan salinan dokumen dan ekstensi yang dapat dipindahkan. Percakapan dan draf pohon tanpa nama tetap di perangkat ini. Simpan frasa sandi terpisah dari file kunci terenkripsi.
+Cadangan JSON ruang kerja Menulis memulihkan salinan dokumen dan ekstensi yang dapat dipindahkan. Kedua cadangan tidak menyertakan percakapan atau draf pohon tanpa nama. Simpan frasa sandi terpisah dari file kunci terenkripsi.
 
 <a id="readme-sync"></a>
 
@@ -152,6 +152,8 @@ Cadangan JSON ruang kerja Menulis memulihkan salinan dokumen dan ekstensi yang d
 1. Hubungkan GitHub di Pengaturan, lalu pilih profil akun atau salin profil lokal ke akun tersebut.
 2. Buat repositori data khusus yang **privat** dengan berkas README. Beri GitHub App akses ke repositori itu, lalu pilih dan verifikasi saat penyiapan.
 3. Sinkronisasi mencakup ringkasan belajar, markah, riwayat pencarian, preferensi, dan penghapusan yang didukung. Jika diaktifkan, [versi dokumen](writing.md#github-sync) yang memenuhi batas ukuran juga diunggah beserta gambar tersemat dan berkas Word. Perubahan luring dikirim saat tersambung kembali.
+
+**Sinkronkan riwayat obrolan AI** · Mengunggah obrolan lama dan baru yang tersimpan untuk tulisan, pohon bernama, dan desain teman ke repositori pribadi ini, termasuk dokumen terkait yang memenuhi batas ukuran. Obrolan yang dihapus dapat tetap ada dalam riwayat Git.
 
 Jika satu revisi melebihi 220.000 byte dalam UTF-8, teksnya hanya tersimpan di perangkat ini. Ekspor dokumen besar secara terpisah. Jika perubahan yang sudah tersimpan gagal masuk ke antrean sinkronisasi, coba lagi di Menulis.
 

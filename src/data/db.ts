@@ -4,9 +4,10 @@ import { validateReadingAnnotations, type ReadingAnnotation } from '../shared/re
 import { communityLessonReady } from './communityInstall';
 import { preferencesSchema, type Preferences } from '../shared/preferences';
 import { exposureSchema, type Exposure } from '../shared/exposure';
-import { appendSyncEvent, boundedReferences, readSyncEvents, type NewEvent } from './sync';
+import { appendSyncEvent, boundedReferences, readSyncEvents, syncReference, type NewEvent } from './sync';
+import { questionSlots } from '../shared/practiceQuantity';
 import { migrateLookupHistory } from './lookupHistory';
-import { canonicalJson, exposureContactKey, projectSyncEvents, syncPlaybackLimit, syncSettingSchema } from '../shared/sync';
+import { activityPageSize, canonicalJson, exposureContactKey, projectSyncEvents, syncPlaybackLimit, syncSettingSchema } from '../shared/sync';
 import Dexie, { type Table } from 'dexie';
 import { teachingSupport, lessonSchema, savedLessonSchema, questions, score, validateAnswer, validateSelfAssessment, type Answer, type Lesson, type Question, type SelfAssessment } from '../shared/content';
 import type { SpokenCorpus } from '../core/spokenCorpus';
@@ -367,6 +368,30 @@ function scoreForSession(session: Session, question: Question, answer: Answer) {
   return session.ruleHashes?.scoring === scoringHash ? result : { ...result, scoringHash };
 }
 
+async function captureActivity(session: Session, recorded?: Set<string>) {
+  const { profileId, contentHash, lesson } = session;
+  const all = questions(lesson);
+  const count = Math.ceil(all.length / activityPageSize);
+  const pages = recorded ?? new Set((await syncEvents.where('[profileId+type]').equals([profileId, 'growth_activity'])
+    .filter(row => row.payload.contentHash === contentHash).toArray()).map(row => activityKey(row.payload)));
+  for (let index = 0; index < count; index++) {
+    const page = count > 1 ? { index, count } : undefined;
+    const key = activityKey({ contentHash, page });
+    if (pages.has(key)) continue;
+    const slice = all.slice(index * activityPageSize, (index + 1) * activityPageSize);
+    const items = await Dexie.waitFor(Promise.all(slice.map(async ({ material, question }) => ({
+      rootId: await syncReference(material.rootId), questionId: await syncReference(question.id), slots: questionSlots(question),
+    }))));
+    await appendSyncEvent(profileId, { type: 'growth_activity', payload: {
+      contentHash, skill: lesson.skill, mode: lesson.mode ?? 'practice', items, ...(page && { page }),
+    } });
+    pages.add(key);
+  }
+}
+
+const activityKey = (value: { contentHash: string; page?: { index: number } }) =>
+  value.contentHash + '/' + (value.page?.index ?? 0);
+
 function taskSyncEvents(session: Session, saved: Attempt, item: ReturnType<typeof questions>[number]): NewEvent[] {
   const id = session.id, scoringHash = saved.scoringHash ?? session.ruleHashes?.scoring;
   return [
@@ -412,6 +437,7 @@ export async function submit(id: string, owner: string, answer: Answer) {
           else await appendSyncEvent(session.profileId, event, db, { occurredAt: saved.submittedAt });
         }
       }
+      await captureActivity(session);
     }
     return attempt;
   });
@@ -527,10 +553,22 @@ export async function bootstrapSyncEvents(profileId: string) {
   return db.transaction('rw', [profiles, sessions, attempts, exposures, memories, settings, syncEvents, syncClocks], async () => {
     if ((await syncClocks.get(profileId))?.deleted) throw new Error('PROFILE_DELETED');
     const marker = `profile:${profileId}:syncBootstrap`;
-    if (await settings.get(marker)) return;
-    const profile = await profiles.get(profileId);
-    const events = await readSyncEvents(profileId);
+    const bootstrapped = await settings.get(marker);
+    if (bootstrapped?.value === '2') return;
+    // Upgrade old profiles without rewriting sealed completion events or
+    // replaying other bootstrap operations (notably deleted preferences).
+    const localSessions = await sessions.where('profileId').equals(profileId).toArray();
+    const events = await readSyncEvents(profileId, db, bootstrapped ? ['completion', 'deletion', 'growth_activity'] : undefined);
+    const recorded = new Set(events.filter(row => row.type === 'growth_activity').map(row => activityKey(row.payload)));
     const merged = projectSyncEvents(events);
+    if (bootstrapped) {
+      const known = new Set(merged.completions.map(row => row.payload.contentHash));
+      for (const session of localSessions) if (session.status === 'completed' && known.has(session.contentHash))
+        await captureActivity(session, recorded);
+      await settings.put({ key: marker, value: '2' });
+      return;
+    }
+    const profile = await profiles.get(profileId);
     const existingIds = new Map(events.map(event => [event.id, event]));
     const completionKeys = new Set(merged.completions.map(event => canonicalJson([event.payload, event.occurredAt])));
     const exposureKeys = new Set(merged.exposures.map(event => canonicalJson(event.payload)));
@@ -553,7 +591,6 @@ export async function bootstrapSyncEvents(profileId: string) {
       await appendSyncEvent(profileId, event, db, { id, occurredAt });
     }
     // Capture sessions and their answers in one consistent profile snapshot.
-    const localSessions = await sessions.where('profileId').equals(profileId).toArray();
     const sessionById = new Map(localSessions.map(session => [session.id, session]));
     const answers = new Map((await attempts.where('profileId').equals(profileId).toArray()).map(attempt => [attempt.id, attempt]));
     for (const exposure of await exposures.where('profileId').equals(profileId).toArray()) {
@@ -577,6 +614,7 @@ export async function bootstrapSyncEvents(profileId: string) {
         if (!attempt) continue;
         for (const event of taskSyncEvents(session, attempt, item)) await queue(event, attempt.submittedAt);
       }
+      if (all.some(item => answers.has(`${session.id}:${item.question.id}`))) await captureActivity(session, recorded);
     }
     for (const memory of await memories.where('profileId').equals(profileId).toArray()) {
       await queue({ type: 'saved_item', payload: { memoryId: memory.memoryId, saved: true } }, memory.savedAt);
@@ -588,7 +626,7 @@ export async function bootstrapSyncEvents(profileId: string) {
       const parsed = syncSettingSchema.safeParse({ key, value: row.value });
       if (parsed.success && key !== 'aiKeys' && !merged.settings.has(key)) await queue({ type: 'setting', payload: parsed.data });
     }
-    await settings.put({ key: marker, value: '1' });
+    await settings.put({ key: marker, value: '2' });
   });
 }
 
@@ -670,6 +708,7 @@ export async function submitWorkspace(id: string, owner: string) {
       if (event.type === 'exposure') await captureExposure(session.profileId, event, record.submittedAt);
       else await appendSyncEvent(session.profileId, event, db, { occurredAt: record.submittedAt });
     }
+    if (session.status !== 'completed' && saved.length) await captureActivity(session);
     session.status = 'completed'; session.workspace = workspace; delete session.draftSavedAt;
     if (session.lesson.mode === 'check') session.checkEndedAt ??= new Date().toISOString();
     await sessions.put(session);

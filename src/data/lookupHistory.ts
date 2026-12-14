@@ -47,7 +47,7 @@ export async function recordLookup(profileId: string, kind: Exclude<Lookup['kind
 export async function recordTree(profileId: string, term: string, diagram: TreeDiagram, database: Dexie = db) {
   const record = lookupRecordSchema.parse({ kind: 'tree', term: term.normalize('NFKC').trim().replace(/\s+/g, ' '), lookedUpAt: new Date().toISOString(), diagram });
   await migrateLookupHistory(profileId, database);
-  await appendSyncEvent(profileId, { type: 'lookup', payload: record }, database);
+  return (await appendSyncEvent(profileId, { type: 'lookup', payload: record }, database)).id;
 }
 
 export async function findSavedTree(profileId: string, term: string, database: Dexie = db) {

@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { bindRepositorySchema, disconnectRepositorySchema, inspectRepositorySchema, profileIdSchema, repositoryMarkerSchema, repositoryNameSchema } from '../src/shared/repository';
 import { ApiError, boundedBody, digest, githubCredential, privateJson, randomSecret, requireSession, revokeAccount, syncEnabled, type AuthEnv, type WebSession } from './auth';
 import { github } from './github';
-import { syncUploadSchema, syncKnownFilesSchema, syncByteLimit, validateSyncBatch } from '../src/shared/sync';
+import { batchExtension, syncUploadSchema, syncKnownFilesSchema, syncByteLimit, validateSyncBatch } from '../src/shared/sync';
 
 const ownerSchema = z.object({ id: z.number().int().positive(), login: z.string().regex(/^[a-zA-Z0-9-]{1,39}$/), type: z.string() });
 const installationSchema = z.object({ id: z.number().int().positive(), account: ownerSchema, repository_selection: z.enum(['all', 'selected']), permissions: z.record(z.string(), z.string()), suspended_at: z.string().nullable() });
@@ -77,7 +77,7 @@ async function input<T>(request: Request, schema: z.ZodType<T>, limit = 4096): P
   catch (error) { if (error instanceof Error && error.message === 'BODY_SIZE') throw new ApiError('SYNC_CAPACITY', 413); throw new ApiError('REPOSITORY_INPUT', 400); }
 }
 
-const cursorSchema = z.object({ accountId: z.number().int().positive(), profileId: profileIdSchema, bindingVersion: z.string().regex(/^[\w-]{43}$/), installationVersion: z.string().min(1).max(64), repositoryVersion: z.string().min(1).max(64), commit: shaSchema, index: z.number().int().min(0).max(5000), expiresAt: z.number().int().positive() }).strict();
+const cursorSchema = z.object({ format: z.union([z.literal(6), z.literal(7)]).optional(), accountId: z.number().int().positive(), profileId: profileIdSchema, bindingVersion: z.string().regex(/^[\w-]{43}$/), installationVersion: z.string().min(1).max(64), repositoryVersion: z.string().min(1).max(64), commit: shaSchema, index: z.number().int().min(0).max(5000), expiresAt: z.number().int().positive() }).strict();
 type Cursor = z.infer<typeof cursorSchema>;
 async function cursorKey(secret: string) {
   return crypto.subtle.importKey('raw', Uint8Array.from(atob(secret), c => c.charCodeAt(0)), 'AES-GCM', false, ['encrypt', 'decrypt']);
@@ -140,6 +140,8 @@ export async function repositoryRoute(request: Request, env: AuthEnv): Promise<R
     const api = github(credential.access);
     if (url.pathname === '/api/sync/changes') {
       if (url.search.length > 8192 || [...url.searchParams.keys()].some(key => !['profileId', 'cursor', 'metadata', 'known', 'sinceCommit'].includes(key)) || [...url.searchParams.keys()].some(key => url.searchParams.getAll(key).length !== 1)) throw new ApiError('REPOSITORY_INPUT', 400);
+      const capability = request.headers.get('X-Lingfern-Sync');
+      const format = capability === '7' ? 7 : capability === '6' ? 6 : undefined;
       const profile = profileIdSchema.safeParse(url.searchParams.get('profileId'));
       if (!profile.success) throw new ApiError('REPOSITORY_INPUT', 400);
       const metadata = url.searchParams.get('metadata');
@@ -150,7 +152,7 @@ export async function repositoryRoute(request: Request, env: AuthEnv): Promise<R
       try { known = syncKnownFilesSchema.parse(JSON.parse(url.searchParams.get('known') ?? '[]')); } catch { throw new ApiError('REPOSITORY_INPUT', 400); }
       const cursor = url.searchParams.has('cursor') ? await openCursor(url.searchParams.get('cursor')!, env.TOKEN_ENCRYPTION_KEY!) : undefined;
       const { binding, allowed } = await syncBinding(request, env, session, profile.data, credential.encrypted);
-      if (cursor && (cursor.accountId !== session.id || cursor.profileId !== profile.data || cursor.bindingVersion !== binding.binding_version || cursor.installationVersion !== binding.installation_version || cursor.repositoryVersion !== binding.repository_version)) throw new ApiError('SYNC_CURSOR_INVALID', 400);
+      if (cursor && (cursor.format !== format || cursor.accountId !== session.id || cursor.profileId !== profile.data || cursor.bindingVersion !== binding.binding_version || cursor.installationVersion !== binding.installation_version || cursor.repositoryVersion !== binding.repository_version)) throw new ApiError('SYNC_CURSOR_INVALID', 400);
       await allowed();
       const checked = await inspect(api, session.id, { installationId: binding.installation_id, repositoryId: binding.repository_id, name: binding.repository_name, profileId: profile.data }, cursor?.commit, since ?? undefined);
       if (checked.unchanged) {
@@ -158,8 +160,12 @@ export async function repositoryRoute(request: Request, env: AuthEnv): Promise<R
         return privateJson({ scope: { accountId: session.id, profileId: profile.data, bindingVersion: binding.binding_version }, commit: checked.head, unchanged: true });
       }
       if (!checked.existing || (cursor && checked.head !== cursor.commit)) throw new ApiError('SYNC_REMOTE_INVALID', 409);
-      const records = checked.tree.filter(entry => /^records\/[^/]+\/[^/]+\.json$/.test(entry.path)).sort((a, b) => a.path < b.path ? -1 : a.path > b.path ? 1 : 0);
-      if (records.length > 5000) throw new ApiError('REPOSITORY_CAPACITY', 413);
+      const allRecords = checked.tree.filter(entry => /^records\/[^/]+\/[^/]+\.json$/.test(entry.path));
+      if (allRecords.length > 5000) throw new ApiError('REPOSITORY_CAPACITY', 413);
+      // Filter before pagination, including metadata, so opted-out devices
+      // never fetch private chat blobs and older clients keep their own view.
+      const records = allRecords.filter(entry => batchExtension(entry.path.split('/')[2].slice(0, -5)) <= (format ?? 5))
+        .sort((a, b) => a.path < b.path ? -1 : a.path > b.path ? 1 : 0);
       const index = cursor?.index ?? 0;
       if (index > records.length) throw new ApiError('SYNC_CURSOR_INVALID', 400);
       const page = []; let size = 0;
@@ -181,7 +187,7 @@ export async function repositoryRoute(request: Request, env: AuthEnv): Promise<R
         }
       }
       await allowed();
-      const state: Cursor = cursor ?? { accountId: session.id, profileId: profile.data, bindingVersion: binding.binding_version, installationVersion: binding.installation_version, repositoryVersion: binding.repository_version, commit: checked.head, index, expiresAt: now + 3600 };
+      const state: Cursor = cursor ?? { format, accountId: session.id, profileId: profile.data, bindingVersion: binding.binding_version, installationVersion: binding.installation_version, repositoryVersion: binding.repository_version, commit: checked.head, index, expiresAt: now + 3600 };
       const nextIndex = index + page.length;
       return privateJson({ scope: { accountId: session.id, profileId: profile.data, bindingVersion: binding.binding_version }, commit: checked.head, cursor: url.searchParams.get('cursor') ?? await sealCursor(state, env.TOKEN_ENCRYPTION_KEY!), ...(nextIndex < records.length ? { nextCursor: await sealCursor({ ...state, index: nextIndex }, env.TOKEN_ENCRYPTION_KEY!) } : {}), total: records.length, files, batches });
     }
@@ -212,7 +218,10 @@ export async function repositoryRoute(request: Request, env: AuthEnv): Promise<R
         const bytesAfterUpload = checked.tree.reduce((size, entry) => size + (entry.size ?? 0), 0) + payload.bytes.byteLength;
         if (fileCount >= 5000 || bytesAfterUpload > 20 * 1024 * 1024) throw new ApiError('REPOSITORY_CAPACITY', 413);
         // Keep space for learning records instead of letting full-text documents exhaust the shared repository.
-        if (payload.batch.formatVersion === 4 && (fileCount >= 4000 || bytesAfterUpload > 16 * 1024 * 1024)) throw new ApiError('WRITING_REPOSITORY_CAPACITY', 413);
+        if (fileCount >= 4000 || bytesAfterUpload > 16 * 1024 * 1024) {
+          if (payload.batch.formatVersion === 4) throw new ApiError('WRITING_REPOSITORY_CAPACITY', 413);
+          if ([5, 7].includes(payload.batch.formatVersion)) throw new ApiError('MEDIA_REPOSITORY_CAPACITY', 413);
+        }
         await allowed();
         try {
           const written = await api('PUT /repos/{owner}/{repo}/contents/{path}', { owner: checked.repository.owner.login, repo: checked.repository.name, path: file, branch: checked.repository.default_branch, message: 'Save Lingfern structured batch', content: btoa(Array.from(payload.bytes, byte => String.fromCharCode(byte)).join('')) });

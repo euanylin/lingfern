@@ -1,4 +1,5 @@
-import { db, profiles, syncClocks, syncEvents } from './db';
+import { chatSyncEnabled, removeTargetChats, storeChat, type Conversation } from './assistantChats';
+import { db, profiles, settings, syncClocks, syncEvents } from './db';
 import { appendSyncEvent, type StoredEvent } from './sync';
 import { canonicalJson, compareSyncEvents, syncEventSchema, type SyncEvent } from '../shared/sync';
 import { defaultId, isBuiltin, restoredId } from '../growth/catalogue';
@@ -144,7 +145,7 @@ export async function activeGarden(profileId:string) {
   return result.damaged || result.selected!==id ? readGarden(profileId) : result;
 }
 
-export type GardenEdit = {id:string; remove:true} | {id:string; work?:Work; look:Appearance; apply:boolean};
+export type GardenEdit = {id:string; remove:true} | {id:string; work?:Work; look:Appearance; apply:boolean; chat?:Conversation};
 function hashes(value:Change['payload']){
   return 'art' in value && value.art ? [...value.art.body,...Object.values(value.art.assets).flat()] : [];
 }
@@ -203,7 +204,7 @@ export async function commitGarden(profileId:string, expected:string, edit:Garde
         throw new WorkError('revision','older');
     }
   }
-  return db.transaction('rw',[profiles,syncEvents,syncClocks],async ()=>{
+  return db.transaction('rw',[profiles,settings,syncEvents,syncClocks],async ()=>{
     if(!await profiles.get(profileId))throw new WorkError('profile','conflict');
     const current=await rows(profileId);
     if(stamp(current)!==expected)throw new WorkError('revision','conflict');
@@ -216,5 +217,8 @@ export async function commitGarden(profileId:string, expected:string, edit:Garde
       await appendSyncEvent(profileId,{type:'growth_piece',payload:{hash,data}});
     }
     await appendSyncEvent(profileId,{type:'growth_change',payload});
+    const scope={profileId,area:'growth' as const,target:edit.id};
+    if ('remove' in edit) await removeTargetChats(scope);
+    else if (edit.work && edit.chat && await chatSyncEnabled(profileId)) await storeChat(scope,edit.chat);
   });
 }

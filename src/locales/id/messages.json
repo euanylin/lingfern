@@ -1329,6 +1329,9 @@
     "failed": "Konflik tidak terbaca. Coba lagi."
   },
   "syncControls": {
+    "chats": "Sinkronkan riwayat obrolan AI",
+    "chatsLocal": "Sebagian obrolan tetap di perangkat ini karena obrolan atau berkas terkait melebihi batas ukuran.",
+    "chatsHint": "Mengunggah obrolan lama dan baru yang tersimpan untuk tulisan, pohon bernama, dan desain teman ke repositori pribadi ini, termasuk dokumen terkait yang memenuhi batas ukuran. Obrolan yang dihapus dapat tetap ada dalam riwayat Git.",
     "title": "Sinkronisasi",
     "auto": "Sinkronisasi otomatis",
     "on": "Aktif",

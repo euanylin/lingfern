@@ -119,7 +119,7 @@ Activa **Movimiento** y arrastra el constituyente hasta su nuevo nodo padre. Cad
 
 **Árbol morfológico** · Introduce una palabra inglesa como `unlockable`, una segmentación o pasos como `happy → happiness`. Pulsa **Enter**, elige una interpretación y edita la etiqueta del nodo. El icono de conversación abre el asistente con habilidades propias de cada modo. El análisis local funciona sin API.
 
-Los borradores y chats quedan en el dispositivo, fuera de las copias y la sincronización. **Guardar** añade una instantánea con nombre al historial. Exporta JSON para seguir editando o SVG, PNG, WebP, JPEG o PDF para presentar el árbol.
+Los borradores sin nombre quedan en el dispositivo. Puedes activar por separado la sincronización de chats de árboles con nombre. **Guardar** añade una instantánea con nombre al historial. Exporta JSON para seguir editando o SVG, PNG, WebP, JPEG o PDF para presentar el árbol.
 
 <a id="readme-offline"></a>
 
@@ -143,7 +143,7 @@ Revisa el nombre y el número de registros antes de importar. Al confirmar, se a
 
 El ZIP del perfil **no está cifrado**. Contiene sesiones, respuestas y borradores, marcadores, historial de consultas, comentarios, preferencias y documentos de escritura, incluidos la papelera y el historial de versiones. Guárdalo en privado. Reinstala los recursos y el audio por separado. Las claves de API tienen su propia exportación cifrada.
 
-La copia JSON del espacio de escritura restaura copias de los documentos y las extensiones transferibles. Los chats y los borradores de árboles sin nombre se quedan en el dispositivo. Guarda la contraseña por separado del archivo de claves cifrado.
+La copia JSON del espacio de escritura restaura copias de los documentos y las extensiones transferibles. Ambas copias excluyen los chats y los borradores de árboles sin nombre. Guarda la contraseña por separado del archivo de claves cifrado.
 
 <a id="readme-sync"></a>
 
@@ -152,6 +152,8 @@ La copia JSON del espacio de escritura restaura copias de los documentos y las e
 1. Conecta GitHub desde Ajustes y selecciona un perfil de la cuenta o copia el local a ella.
 2. Crea un repositorio de datos **privado** con un archivo README. Concede acceso a la GitHub App y selecciona y verifica el repositorio durante la configuración.
 3. Se sincronizan los resúmenes de aprendizaje, marcadores, consultas, preferencias y eliminaciones compatibles. Al activar la sincronización también se suben las [versiones de documentos](writing.md#github-sync) que cumplen el límite de tamaño, con imágenes incrustadas y archivos de Word. Los cambios sin conexión se envían al volver a conectarte.
+
+**Sincronizar el historial de chats con IA** · Sube a este repositorio privado los chats guardados, tanto actuales como nuevos, de Escritura, árboles con nombre y compañeros, junto con los documentos vinculados que no superen el límite de tamaño. Git puede conservar los chats borrados.
 
 Si una revisión supera los 220.000 bytes en UTF-8, el texto se conserva en el dispositivo. Exporta los documentos grandes por separado. Si un cambio guardado no entra en la cola de sincronización, reinténtalo desde Escritura.
 

@@ -45,7 +45,7 @@ Import a Writing ZIP by itself if it contains more than 50 documents. Writing ZI
 | --- | --- | --- |
 | Current drafts as Markdown | The document rail’s ZIP export | Imports the text without trash, history or Word packages. |
 | Writing documents, trash, saved versions and portable extensions | Writing JSON backup | Creates copies in the active profile and disables restored extensions. |
-| Writing documents, trash and saved versions alongside learning records | [Profile ZIP](../README.md#readme-backup) | Creates a new profile. Extensions and API keys stay separate. Copying a profile for a GitHub account uses the same data. |
+| Writing documents, trash and saved versions alongside learning records | [Profile ZIP](../README.md#readme-backup) | Creates a new profile. Extensions and API keys stay separate. The first local copy of a guest profile for a GitHub account also retains its Writing and named-tree chats locally. Copying across accounts excludes them. |
 
 Keep these files private. Both backup formats can include the original and edited Word packages. They allow up to 5,000 documents and 20,000 saved versions. Writing JSON is limited to 64,000,000 bytes. The profile ZIP allows 32 MiB compressed and 64 MiB expanded. Keep separate exports of large documents.
 
@@ -59,7 +59,7 @@ Each serialized revision, including parent IDs and encoded Word packages, must f
 
 If the local save succeeds but queuing fails, choose **Retry** beside the warning in Writing. Once a revision is queued, use the sync controls in Settings to check the transfer or retry a failed connection. Check that your download is complete before clearing local data.
 
-Local autosave is independent of upload. Automatic sync batches rapid edits into checkpoints; a manual sync can send a pending revision sooner. Writing leaves room in the shared repository for other sync records; if Writing reaches that reserve, pending documents stay on this device while other records can still sync if space remains. Back up your data before changing repositories. The app does not rewrite or prune published Git history.
+Local autosave is independent of upload. Automatic sync batches rapid edits into checkpoints; a manual sync can send a pending revision sooner. Writing, companion artwork and chat history leave space for learning records. When the repository reaches the reserve, pending documents, artwork and chats stay on this device while learning records can still sync if space remains. Back up your data before changing repositories. The app does not rewrite or prune published Git history.
 
 Under **Document sync conflicts**, preview either copy, save a separate document, or choose which version to keep. Other versions remain in the document's local history. Writing JSON and full profile backups include distinct unresolved bodies as separate recovery documents without restoring account access or sync bindings.
 
@@ -67,7 +67,13 @@ Under **Document sync conflicts**, preview either copy, save a separate document
 
 Use **New chat** in the Assistant header to start a separate conversation. **Chat history** lists completed exchanges for the open document in this browser profile. Select a conversation to resume it after reloading. Chats started without an open document have a separate history. **Assistant settings → Clear conversation** removes the current chat. Permanently deleting a document removes its local chats too.
 
-Chat history stays on this device and is excluded from document backups and sync. Unsent text, attachments and pending edit actions are not restored after a reload. Choose a saved chat deliberately before sending a follow-up to another provider.
+Chat history is local by default. With automatic sync enabled, select **Sync AI chat history** in GitHub settings and confirm the destination on each device. This choice applies to one profile and repository binding. It includes existing and future Writing chats, including chats without a document, named tree conversations and companion chats saved with a design after opt-in. If a conversation belongs to a document without a synced version, the first eligible document revision also uploads. Open the same document, named snapshot or design to see its conversations.
+
+A thread stays local if it needs more than 6,000 message fragments (up to 32,000 UTF-16 code units per fragment), or if its first linked document or tree snapshot cannot fit in sync. Settings shows a warning in these cases. Long messages travel in parts and the last complete revision remains visible until all new parts arrive.
+
+Only completed messages and visible change summaries travel. Unsent text, attachments, credentials, undo state and pending edit commands stay out of chat sync. Check message text for sensitive material before enabling it. Choose a saved chat deliberately before sending a follow-up to another provider.
+
+Turning off chat sync stops transfers on this device. Previously received copies remain readable. Clearing a conversation or permanently removing its document sends a deletion marker when chat sync is enabled. Git history may retain earlier text. Neither profile ZIPs nor Writing JSON backups include chats.
 
 When you send a request, the Worker forwards it and the chosen credential to the provider. The request includes the active document or its selected passage, your instruction, attachments and any tool result you attached. The Assistant sends up to ten preceding messages from this chat, limited to 16,000 UTF-16 code units per message. Regenerating uses the preceding instruction and text scope. Attachments and tool results are sent only with the request to which you added them.
 

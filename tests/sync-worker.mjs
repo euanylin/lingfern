@@ -216,7 +216,15 @@ try {
     await commitGarden('local-a', (await readGarden('local-a')).stamp, { id: work.id, work, apply: true, look: { base: 'pot', idle: false } });
   });
   await drain('local-a');
-  assert.ok((await client('download', 'local-b')).value);
+  const fetchAll = async () => {
+    let page;
+    do {
+      const reply = await client('download', 'local-b');
+      assert.equal(reply.error, undefined, JSON.stringify(reply));
+      page = reply.value;
+    } while (page.nextCursor);
+  };
+  await fetchAll();
   const garden = await page.evaluate(async () => {
     const { readGarden } = await import('/src/data/garden.ts');
     const target = await readGarden('local-b');
@@ -225,6 +233,39 @@ try {
   });
   assert.deepEqual(garden, { id: 'synthetic-shoot', look: { base: 'pot', idle: false }, path: 'M10 80Q20 0 100 10Q80 91 10 80Z', damaged: false });
   evidence.operations.push('Growth format 5 rebuilds a checked SVG, selection and per-work appearance on the receiving profile');
+  sql('DELETE FROM auth_limits');
+  const enableChats = profile => page.evaluate(async id => {
+    const { scope, consents, db } = globalThis.integration;
+    const { readSyncConsent, setChatSync } = await import('/src/data/syncClient.ts');
+    await db.table('settings').put({ key: 'activeProfile', value: id });
+    await setChatSync(id, scope, true);
+    consents[id] = await readSyncConsent(id);
+  }, profile);
+  await enableChats('local-a');
+  await page.evaluate(async () => {
+    const { saveChat } = await import('/src/data/assistantChats.ts');
+    const { appendSyncEvent } = await import('/src/data/sync.ts');
+    await appendSyncEvent('local-a', { type: 'growth_activity', payload: { contentHash: 'a'.repeat(64), skill: 'reading', mode: 'practice',
+      items: [{ rootId: 'synthetic-root', questionId: 'synthetic-question', slots: 1 }] } });
+    await saveChat({ profileId: 'local-a', area: 'writing' }, { id: crypto.randomUUID(), updated: 1,
+      messages: [{ role: 'user', content: 'Synthetic question' }, { role: 'assistant', content: 'Synthetic reply' }] });
+  });
+  await drain('local-a');
+  const receivedTypes = () => page.evaluate(async () => {
+    const { readChats } = await import('/src/data/assistantChats.ts');
+    const { readSyncEvents } = await import('/src/data/sync.ts');
+    return { activity: (await readSyncEvents('local-b', undefined, ['growth_activity'])).length,
+      chats: (await readChats({ profileId: 'local-b', area: 'writing' })).map(chat => chat.messages.at(-1).content) };
+  });
+  await fetchAll();
+  assert.deepEqual(await receivedTypes(), { activity: 1, chats: [] });
+  sql('DELETE FROM auth_limits');
+  await enableChats('local-b');
+  await fetchAll();
+  assert.deepEqual(await receivedTypes(), { activity: 1, chats: ['Synthetic reply'] });
+  const legacy = await (await request(`/api/sync/changes?profileId=${logical}&metadata=1`)).json();
+  assert.equal(legacy.total, (await control('stats')).paths.length - 2);
+  evidence.operations.push('Activity reaches a peer without chat consent. Opt-in rescans the same commit for chats. Legacy pagination excludes both formats.');
   sql('DELETE FROM auth_limits');
   await control('conflict'); assert.ok((await client('download')).value);
   const conflicts = await page.evaluate(() => globalThis.integration.db.table('syncConflicts').where('profileId').equals('local-a').count()); assert.equal(conflicts, 1); evidence.operations.push('Changed same-path remote batch with new blob SHA is quarantined; no incoming conflicting completion projected');

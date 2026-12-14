@@ -100,7 +100,9 @@ it('keeps the last answer incomplete if its completion events cannot commit', as
   } finally { db.table('syncEvents').hook('creating').unsubscribe(fail); }
   await submit(session.id, 'owner', 2);
   expect((await sessions.get(session.id))?.status).toBe('completed');
-  expect(await readSyncEvents('p')).toHaveLength(8);
+  const events = await readSyncEvents('p');
+  expect(events).toHaveLength(9);
+  expect(events.filter(event => event.type === 'growth_activity')).toHaveLength(1);
 });
 
 it('captures existing originals once and preserves bookmark identities across a restored device', async () => {

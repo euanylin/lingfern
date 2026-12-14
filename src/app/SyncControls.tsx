@@ -1,8 +1,9 @@
 import { messages } from '../locales';
 import { liveQuery } from 'dexie';
+import { chatQueueKey } from '../data/assistantChats';
 import { settings, syncClocks } from '../data/db';
 import { useEffect, useState } from 'react';
-import { allowSyncUpload, prepareAutoSync, storedSyncConsent, readSyncState, requestSyncNow, stopSyncUpload, syncConfigurationPending, syncConnectionError, type SyncState } from '../data/syncClient';
+import { syncControlKey, setChatSync, allowSyncUpload, prepareAutoSync, storedSyncConsent, readSyncState, requestSyncNow, stopSyncUpload, syncConfigurationPending, syncConnectionError, type SyncState } from '../data/syncClient';
 import { canonicalJson, type SyncDownloadScope } from '../shared/sync';
 import type { SessionSummary } from '../shared/auth';
 import type { Locale } from '../shared/content';
@@ -12,7 +13,7 @@ const labels = messages('syncControls');
 
 export function SyncControls({ locale, profileId, scope, summary, refresh }: { locale: Locale; profileId: string; scope: SyncDownloadScope; summary: SessionSummary; refresh: () => void }) {
   const t = labels[locale];
-  const [data, setData] = useState<{ enabled: boolean; state?: SyncState; revision: number; configuring: boolean }>();
+  const [data, setData] = useState<{ enabled: boolean; chats: boolean; partial: boolean; state?: SyncState; revision: number; configuring: boolean }>();
   const [failed, setFailed] = useState(false), [saving, setSaving] = useState(false), [online, setOnline] = useState(navigator.onLine);
   useEffect(() => {
     let alive = true, observer: { unsubscribe(): void } | undefined;
@@ -20,7 +21,8 @@ export function SyncControls({ locale, profileId, scope, summary, refresh }: { l
       if (!alive) return;
       observer = liveQuery(async () => {
         const consent = storedSyncConsent((await settings.get(`profile:${profileId}:syncConsent`))?.value);
-        return { enabled: Boolean(consent && canonicalJson(consent.scope) === canonicalJson(scope)), state: await readSyncState(profileId, scope), revision: (await syncClocks.get(profileId))?.localRevision ?? 0, configuring: await syncConfigurationPending(profileId) };
+        const partial = !!consent?.chats && !!(await settings.get(chatQueueKey(profileId)))?.value.startsWith(`partial:${consent.id}:`);
+        return { partial, chats: (await settings.get(syncControlKey(profileId, scope, 'chats')))?.value === '1', enabled: Boolean(consent && canonicalJson(consent.scope) === canonicalJson(scope)), state: await readSyncState(profileId, scope), revision: (await syncClocks.get(profileId))?.localRevision ?? 0, configuring: await syncConfigurationPending(profileId) };
       }).subscribe({ next(value) { setData(value); setFailed(false); }, error() { setFailed(true); } });
     }).catch(() => { if (alive) setFailed(true); });
     const connection = () => setOnline(navigator.onLine);
@@ -30,6 +32,14 @@ export function SyncControls({ locale, profileId, scope, summary, refresh }: { l
   async function toggle(value: string) {
     setSaving(true); setFailed(false);
     try { if (value === 'on') await allowSyncUpload(profileId, scope, summary); else await stopSyncUpload(profileId, scope); }
+    catch { setFailed(true); }
+    finally { setSaving(false); }
+  }
+  async function toggleChats(enabled: boolean) {
+    const binding = summary.bindings?.find(item => item.bindingVersion === scope.bindingVersion);
+    if (enabled && (!binding || !confirm(`${binding.owner}/${binding.name}\n\n${t.chatsHint}`))) return;
+    setSaving(true); setFailed(false);
+    try { await setChatSync(profileId, scope, enabled); }
     catch { setFailed(true); }
     finally { setSaving(false); }
   }
@@ -43,6 +53,12 @@ export function SyncControls({ locale, profileId, scope, summary, refresh }: { l
   const canSync = data?.enabled && !data.configuring && online && state?.phase !== 'syncing' && !saving;
   return <section className="sync-controls"><h3 className="sr-only">{t.title}</h3>
     <SettingsPicker label={t.auto} value={data?.enabled === false ? 'off' : 'on'} options={[{ value: 'on', label: t.on }, { value: 'off', label: t.off }]} disabled={!data || data.configuring || saving} onChange={value => void toggle(value)}/>
+    <label className="sync-chats">
+      <span>{t.chats}</span>
+      <input type="checkbox" aria-label={t.chats} checked={data?.chats ?? false}
+        disabled={!data?.enabled || data.configuring || saving} onChange={event => void toggleChats(event.target.checked)}/>
+    </label>
+    {data?.partial && <p className="muted" role="status">{t.chatsLocal}</p>}
     <div className="sync-summary">{data && <p role="status" data-sync-status={failed ? 'error' : phase}>{failed || phase === 'error' ? problem : t[phase]}</p>}
     {!data && failed && <p role="status">{t.failed}</p>}
     {state?.lastSuccessAt && <p className="muted">{t.lastSuccess}: <time dateTime={state.lastSuccessAt}><bdi>{new Intl.DateTimeFormat(locale, { dateStyle: 'short', timeStyle: 'short' }).format(new Date(state.lastSuccessAt))}</bdi></time></p>}</div>

@@ -269,6 +269,7 @@ export function App({ initialPage, initialInterface }: { initialPage?: PublicPag
   const lookupQuery = new URLSearchParams(pageSearch).get('q') ?? '';
   const [records, setRecords] = useState<Attempt[]>([]);
   const [summaries, setSummaries] = useState<ResolvedSummary[]>([]);
+  const [remoteActivity, setRemoteActivity] = useState<Awaited<ReturnType<typeof mergeLearningRecords>>['activity']>([]);
   const [unavailableSummaries, setUnavailableSummaries] = useState<CompletionSummary[]>([]);
   const [timingRows, setTimingRows] = useState<CompletionTime[]>([]);
   const [summaryConflicts, setSummaryConflicts] = useState(0);
@@ -332,7 +333,7 @@ export function App({ initialPage, initialInterface }: { initialPage?: PublicPag
           await Promise.all([loadUiLocale(nextLocale), loadInstructionLocale(nextLocale)]);
           return { ...snapshot, nextLocale };
         }),
-        syncClocks.get(profileId), readSyncEvents(profileId, db, ['completion', 'completion_timing', 'deletion']),
+        syncClocks.get(profileId), readSyncEvents(profileId, db, ['completion', 'completion_timing', 'deletion', 'growth_activity']),
         todayLookups,
       ]);
       const available = (await Promise.all(imported.map(async pack => await communityPackageReady(pack) ? pack : undefined))).filter(pack => pack !== undefined);
@@ -355,7 +356,7 @@ export function App({ initialPage, initialInterface }: { initialPage?: PublicPag
       setCommunityLessons(importedLessons);
       setLocalCorpus(available.some(pack => !!pack.corpus?.records.length));
       setLocalSpoken(available.some(pack => !!pack.spoken?.records.length));
-      setTimingRows(effective.timingRows); setSummaries(effective.summaries); setUnavailableSummaries(effective.unavailable); setSummaryConflicts(effective.conflicting.size);
+      setTimingRows(effective.timingRows); setSummaries(effective.summaries); setRemoteActivity(effective.activity); setUnavailableSummaries(effective.unavailable); setSummaryConflicts(effective.conflicting.size);
       if (currentProfile.current !== profileId) setCombinedTopicsChanged(false);
       currentProfile.current = profileId; setSelectedProfile(profile);
       setLogicalProfile(logicalProfileId);
@@ -480,7 +481,7 @@ export function App({ initialPage, initialInterface }: { initialPage?: PublicPag
     const observer = liveQuery(async () => {
       const ids = await Promise.all([
         attempts.where('profileId').equals(activeProfile).primaryKeys(),
-        db.table('syncEvents').where('[profileId+type]').anyOf(['completion', 'deletion'].map(type => [activeProfile,type])).primaryKeys(),
+        db.table('syncEvents').where('[profileId+type]').anyOf(['completion', 'completion_timing', 'deletion', 'growth_activity'].map(type => [activeProfile,type])).primaryKeys(),
       ]);
       return JSON.stringify(ids);
     }).subscribe({ next(value) {
@@ -675,7 +676,7 @@ export function App({ initialPage, initialInterface }: { initialPage?: PublicPag
     await load();
   }
   const navLabels = { ...t, writing: messages('writing')[locale].title };
-  const growthEntries = useCallback(() => progressRecords([], history, records, summaries).valid, [history, records, summaries]);
+  const growthEntries = useCallback(() => [...progressRecords([], history, records, summaries).valid, ...remoteActivity], [history, records, summaries, remoteActivity]);
   const todayEntries = useMemo(() => path === '/today' ? growthEntries() : [], [path, growthEntries]);
   const activeNav = path === '/progress' ? 'today' : path.startsWith('/library/') ? 'library' : path.startsWith('/settings/') ? 'settings' : path.slice(1);
   const introducing = path === '/introduction';

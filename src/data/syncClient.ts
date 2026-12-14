@@ -2,11 +2,11 @@ import { z } from 'zod';
 import { bootstrapSyncEvents, db, settings, syncClocks } from './db';
 import { sessionSummarySchema, type SessionSummary } from '../shared/auth';
 import { readSyncAccount } from './syncAccount';
-import { canonicalJson, syncChangesSchema, syncMetadataSchema, syncDownloadScopeSchema, type SyncDownloadScope } from '../shared/sync';
+import { batchExtension, canonicalJson, syncChangesSchema, syncMetadataSchema, syncDownloadScopeSchema, type SyncDownloadScope } from '../shared/sync';
 import { profileIdSchema } from '../shared/repository';
 import { confirmSyncUpload, nextSyncUpload, nextWritingCheckpoint, writingCheckpointInterval, knownSyncFiles, readSyncDownload, receiveSyncPage, type StoredBatch } from './sync';
 
-const consentSchema = z.object({ scope: syncDownloadScopeSchema, id: z.string().uuid() }).strict();
+const consentSchema = z.object({ scope: syncDownloadScopeSchema, id: z.string().uuid(), chats: z.literal(true).optional() }).strict();
 type Consent = z.infer<typeof consentSchema>;
 const consentKey = (profileId: string) => `profile:${profileId}:syncConsent`;
 export function storedSyncConsent(value?: string): Consent | undefined {
@@ -27,7 +27,7 @@ const syncStateSchema = z.object({
   needsApply: z.boolean().optional(),
 }).strict();
 export type SyncState = z.infer<typeof syncStateSchema>;
-export const syncControlKey = (profileId: string, scope: SyncDownloadScope, field: 'state' | 'off' | 'request') => `profile:${profileId}:autoSync:${scope.accountId}:${scope.profileId}:${scope.bindingVersion}:${field}`;
+export const syncControlKey = (profileId: string, scope: SyncDownloadScope, field: 'state' | 'off' | 'request' | 'chats') => `profile:${profileId}:autoSync:${scope.accountId}:${scope.profileId}:${scope.bindingVersion}:${field}`;
 
 export async function readSyncState(profileId: string, scope: SyncDownloadScope): Promise<SyncState | undefined> {
   const row = await settings.get(syncControlKey(profileId, scope, 'state'));
@@ -50,12 +50,30 @@ async function localScope(profileId: string, scope: SyncDownloadScope) {
   if (await syncConfigurationPending(profileId)) throw new Error('SYNC_CONFIGURATION_CHANGED');
 }
 
+async function newConsent(profileId: string, scope: SyncDownloadScope): Promise<Consent> {
+  const chats = (await settings.get(syncControlKey(profileId, scope, 'chats')))?.value === '1';
+  return { scope, id: crypto.randomUUID(), ...(chats && { chats: true }) };
+}
+
+// Chat consent is specific to this browser profile and this repository binding.
+// Rotate the in-flight consent token and rescan even if the commit is unchanged.
+export async function setChatSync(profileId: string, scope: SyncDownloadScope, enabled: boolean) {
+  profileIdSchema.parse(profileId); scope = syncDownloadScopeSchema.parse(scope);
+  await db.transaction('rw', settings, syncClocks, async () => {
+    const consent = await readSyncConsent(profileId);
+    if (!consent || canonicalJson(consent.scope) !== canonicalJson(scope)) throw new Error('SYNC_SCOPE_CHANGED');
+    await settings.put({ key: syncControlKey(profileId, scope, 'chats'), value: enabled ? '1' : '0' });
+    await settings.put({ key: consentKey(profileId), value: JSON.stringify(await newConsent(profileId, scope)) });
+    await settings.put({ key: syncControlKey(profileId, scope, 'request'), value: crypto.randomUUID() });
+  });
+}
+
 // First configuration enables sync; an explicit scoped opt-out survives reloads.
 export async function allowSyncUpload(profileId: string, scope: SyncDownloadScope, summary: SessionSummary): Promise<Consent> {
   profileIdSchema.parse(profileId); scope = syncDownloadScopeSchema.parse(scope); sessionScope(summary, scope);
   return db.transaction('rw', settings, syncClocks, async () => {
     await localScope(profileId, scope);
-    const consent = { scope, id: crypto.randomUUID() };
+    const consent = await newConsent(profileId, scope);
     await settings.delete(syncControlKey(profileId, scope, 'off'));
     await settings.put({ key: consentKey(profileId), value: JSON.stringify(consent) });
     return consent;
@@ -92,7 +110,7 @@ export async function prepareAutoSync(profileId: string, summary: SessionSummary
     const row = await settings.get(consentKey(profileId));
     const current = storedSyncConsent(row?.value);
     if (current && canonicalJson(current.scope) === canonicalJson(scope)) return current;
-    const consent = { scope, id: crypto.randomUUID() };
+    const consent = await newConsent(profileId, scope);
     await settings.put({ key: consentKey(profileId), value: JSON.stringify(consent) });
     return consent;
   });
@@ -179,8 +197,10 @@ async function uploadBatch(profileId: string, rawConsent: unknown, signal?: Abor
   const consent = consentSchema.parse(rawConsent);
   const abort = signal ? AbortSignal.any([signal, AbortSignal.timeout(30_000)]) : AbortSignal.timeout(30_000);
   await requireConsent(profileId, consent);
-  const stored = selected ?? await nextSyncUpload(profileId, consent.scope);
+  if (!selected && consent.chats) await (await import('./assistantSync')).prepareChatUploads(profileId, consent.id);
+  const stored = selected ?? await nextSyncUpload(profileId, consent.scope, db, { includeChats: consent.chats });
   if (!stored) return 'idle';
+  if (stored.batch.formatVersion === 7 && !consent.chats) throw new Error('SYNC_CONSENT_CHANGED');
   const summary = sessionScope(verifiedSession ?? await jsonRequest('/api/session', abort), consent.scope);
   await requireConsent(profileId, consent);
   abort.throwIfAborted();
@@ -201,29 +221,35 @@ async function downloadPage(profileId: string, scope: SyncDownloadScope, signal?
   const verifyLocal = async () => { if (consent) await requireConsent(profileId, consent); else await localScope(profileId, scope); };
   await db.transaction('r', settings, syncClocks, verifyLocal);
   sessionScope(verifiedSession ?? await jsonRequest('/api/session', abort), scope);
-  const prior = await readSyncDownload(profileId, scope);
+  const format = consent?.chats ? 7 : 6;
+  const headers = { 'X-Lingfern-Sync': String(format) };
+  const previous = await readSyncDownload(profileId, scope);
+  const prior = previous?.format === format ? previous : undefined;
+  if (previous && !prior) await restartSyncDownload(profileId, scope, previous.cursor);
   const params = new URLSearchParams({ profileId: scope.profileId, metadata: '1' });
   if (prior?.nextCursor) params.set('cursor', prior.nextCursor);
   else if (prior) params.set('sinceCommit', prior.commit);
-  const metadata = syncMetadataSchema.parse(await jsonRequest(`/api/sync/changes?${params}`, abort));
+  const metadata = syncMetadataSchema.parse(await jsonRequest(`/api/sync/changes?${params}`, abort, { headers }));
   if (!metadata.scope || canonicalJson(metadata.scope) !== canonicalJson(scope)) throw new Error('SYNC_SCOPE_CHANGED');
   if ('unchanged' in metadata) {
     if (!prior || prior.nextCursor || metadata.commit !== prior.commit) throw new Error('SYNC_DOWNLOAD_CHANGED');
     await db.transaction('r', settings, syncClocks, verifyLocal);
     abort.throwIfAborted();
-    return { results: [], commit: metadata.commit, nextCursor: undefined };
+    return { results: [], commit: metadata.commit, nextCursor: undefined, resumed: false };
   }
+  if (metadata.files.some(file => batchExtension(file.batchId) > format)) throw new Error('SYNC_CONSENT_CHANGED');
   if (metadata.batches.length || (prior?.nextCursor && (metadata.cursor !== prior.nextCursor || metadata.commit !== prior.commit))) throw new Error('SYNC_DOWNLOAD_CHANGED');
   const known = await knownSyncFiles(profileId, scope, metadata.files.map(({ deviceId, batchId, blobSha }) => ({ deviceId, batchId, blobSha })));
   await db.transaction('r', settings, syncClocks, verifyLocal);
   abort.throwIfAborted();
   params.delete('metadata'); params.delete('sinceCommit'); params.set('cursor', metadata.cursor); params.set('known', JSON.stringify(known));
-  const page = syncChangesSchema.parse(await jsonRequest(`/api/sync/changes?${params}`, abort, {}, 2 * 1024 * 1024 + 65536));
+  const page = syncChangesSchema.parse(await jsonRequest(`/api/sync/changes?${params}`, abort, { headers }, 2 * 1024 * 1024 + 65536));
   if ((page.nextCursor && (!page.files.length || page.nextCursor === page.cursor)) || page.cursor !== metadata.cursor || page.commit !== metadata.commit || page.total !== metadata.total || canonicalJson(page.files) !== canonicalJson(metadata.files)) throw new Error('SYNC_DOWNLOAD_CHANGED');
-  return receiveSyncPage(profileId, page, db, { ...scope, ...(prior?.nextCursor ? { expectedCursor: prior.nextCursor } : prior ? { previousCursor: prior.cursor } : {}) }, async () => {
+  const received = await receiveSyncPage(profileId, page, db, { ...scope, format, ...(prior?.nextCursor ? { expectedCursor: prior.nextCursor } : prior ? { previousCursor: prior.cursor } : {}) }, async () => {
     await verifyLocal();
     abort.throwIfAborted();
   });
+  return { ...received, resumed: !!prior?.nextCursor };
 }
 
 
@@ -281,7 +307,9 @@ export async function uploadSyncBatch(profileId: string, rawConsent: unknown, si
 }
 
 export async function downloadSyncPage(profileId: string, scope: SyncDownloadScope, signal?: AbortSignal) {
-  return syncLock(profileId, scope, signal, () => downloadPage(profileId, scope, signal));
+  const consent = await readSyncConsent(profileId);
+  if (consent && canonicalJson(consent.scope) !== canonicalJson(scope)) throw new Error('SYNC_SCOPE_CHANGED');
+  return syncLock(profileId, scope, signal, () => downloadPage(profileId, scope, signal, undefined, consent?.chats ? consent : undefined));
 }
 
 const transientCodes = new Set(['SYNC_NETWORK', 'SYNC_TIMEOUT', 'SYNC_HTTP_500', 'SYNC_HTTP_502', 'SYNC_HTTP_503', 'SYNC_HTTP_504', 'SYNC_HTTP_429', 'SYNC_PENDING', 'RATE_LIMITED', 'SYNC_RATE_LIMITED', 'REPOSITORY_FAILED', 'AUTH_UNAVAILABLE', 'SYNC_LOCAL_CHANGED', 'SYNC_DOWNLOAD_CHANGED']);
@@ -298,13 +326,15 @@ export async function synchronize(profileId: string, consent: Consent, onMerge: 
     const revision = (await syncClocks.get(profileId))?.localRevision ?? 0;
     const now = Date.now();
     const drained = !requested && !wake && state.phase === 'synced' && revision === state.localRevision;
-    const writingWasBlocked = state.error === 'WRITING_REPOSITORY_CAPACITY';
-    const capacityChanged = writingWasBlocked && revision !== state.localRevision;
+    const capacityBlocked = state.error === 'WRITING_REPOSITORY_CAPACITY' || state.error === 'MEDIA_REPOSITORY_CAPACITY' ? state.error : undefined;
+    const capacityChanged = capacityBlocked && revision !== state.localRevision;
     if (!requested && !wake && !capacityChanged && state.phase === 'error' && (!transientCodes.has(state.error ?? '') || (state.retryAt ?? Infinity) > now)) return;
     if (!requested && now < (state.retryAt ?? 0)) return;
     const continuing = state.phase === 'pending' && state.nextCheckAt !== undefined;
     if (!requested && continuing && now < state.nextCheckAt!) return { wakeAt: state.nextCheckAt! };
-    if (!requested && !continuing && now - (state.checkedAt ?? -Infinity) < 15000) return wake ? { wakeAt: state.checkedAt! + 15000 } : undefined;
+    // Holding the lock with an old 'syncing' state means the prior page
+    // closed mid-round. Resume immediately, even during the debounce window.
+    if (!requested && !continuing && state.phase !== 'syncing' && now - (state.checkedAt ?? -Infinity) < 15000) return wake ? { wakeAt: state.checkedAt! + 15000 } : undefined;
     if (drained && now < (state.nextCheckAt ?? 0)) return;
     const save = async (patch: Partial<SyncState>, failed = false) => {
       const next = syncStateSchema.parse({ ...state, ...patch });
@@ -333,7 +363,8 @@ export async function synchronize(profileId: string, consent: Consent, onMerge: 
       const summary = sessionScope(await jsonRequest('/api/session', abort), consent.scope);
       await apply();
       const deadline = Date.now() + 20000;
-      let steps = 0, resetCursor = false, writingCapacity = writingWasBlocked && !requested && !wake;
+      let steps = 0, resetCursor = false;
+      let capacity = !requested && !wake ? capacityBlocked : undefined;
       while (true) {
         while (true) {
           if (steps >= 6 || Date.now() >= deadline) return await partial();
@@ -350,27 +381,30 @@ export async function synchronize(profileId: string, consent: Consent, onMerge: 
           steps += 2;
           if (page.results.includes('conflict')) throw new Error('SYNC_BATCH_CONFLICT');
           if (page.results.includes('received')) await save({ needsApply: true });
-          if (!page.nextCursor) break;
+          // A continuation finishes a pinned commit. Recheck the current head
+          // before claiming success or uploading against a potentially stale view.
+          if (!page.nextCursor && !page.resumed) break;
         }
         await apply();
         let uploaded = false;
         while (true) {
           await requireConsent(profileId, consent); abort.throwIfAborted();
           const completedRevision = (await syncClocks.get(profileId))?.localRevision ?? 0;
+          if (consent.chats) await (await import('./assistantSync')).prepareChatUploads(profileId, consent.id);
           const pending = drained && completedRevision === state.localRevision ? undefined : await nextSyncUpload(profileId, consent.scope, db, {
-            skipWriting: writingCapacity, writingBefore: requested ? Infinity : Date.now() - writingCheckpointInterval,
+            skipWriting: !!capacity, skipMedia: !!capacity, includeChats: consent.chats, writingBefore: requested ? Infinity : Date.now() - writingCheckpointInterval,
           });
           if (!pending) {
             if (uploaded) break;
-            const writingDue = writingCapacity ? Infinity : await nextWritingCheckpoint(profileId);
+            const writingDue = capacity ? Infinity : await nextWritingCheckpoint(profileId);
             let wakeAt: number | undefined;
             await db.transaction('rw', settings, syncClocks, async () => {
               const changed = ((await syncClocks.get(profileId))?.localRevision ?? 0) !== completedRevision;
               if (changed || Number.isFinite(writingDue)) {
                 wakeAt = changed ? Date.now() : Math.max(Date.now() + 500, writingDue);
                 await save({ phase: 'pending', nextCheckAt: wakeAt, attempts: 0 });
-              } else if (writingCapacity) {
-                await save({ phase: 'error', error: 'WRITING_REPOSITORY_CAPACITY', localRevision: completedRevision, nextCheckAt: undefined, attempts: 0 });
+              } else if (capacity) {
+                await save({ phase: 'error', error: capacity, localRevision: completedRevision, nextCheckAt: undefined, attempts: 0 });
               } else await save({ phase: 'synced', localRevision: completedRevision, lastSuccessAt: new Date().toISOString(), nextCheckAt: Date.now() + syncPollInterval, attempts: 0 });
             });
             return wakeAt === undefined ? undefined : { wakeAt };
@@ -378,10 +412,11 @@ export async function synchronize(profileId: string, consent: Consent, onMerge: 
           if (steps >= 6 || Date.now() >= deadline) return await partial();
           try { await uploadBatch(profileId, consent, abort, summary, pending); }
           catch (error) {
-            if (pending.batch.formatVersion !== 4 || !(error instanceof Error)
-              || !['REPOSITORY_CAPACITY', 'WRITING_REPOSITORY_CAPACITY'].includes(error.message)) throw error;
-            // Leave the rejected immutable Writing batch intact, but continue with learning records.
-            writingCapacity = true; steps++; continue;
+            if (![4, 5, 7].includes(pending.batch.formatVersion) || !(error instanceof Error)
+              || !['REPOSITORY_CAPACITY', 'WRITING_REPOSITORY_CAPACITY', 'MEDIA_REPOSITORY_CAPACITY'].includes(error.message)) throw error;
+            // Leave full-text and image batches intact but allow learning records to proceed.
+            capacity = pending.batch.formatVersion === 4 ? 'WRITING_REPOSITORY_CAPACITY' : 'MEDIA_REPOSITORY_CAPACITY';
+            steps++; continue;
           }
           steps++; uploaded = true;
         }
