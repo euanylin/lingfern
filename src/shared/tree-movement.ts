@@ -2,7 +2,7 @@
 const MOVEMENT_DIGITS = '₀₁₂₃₄₅₆₇₈₉';
 const subscriptRun = /(?<=[₀-₉])_[₀-₉]+$|[₀-₉]+$/u;
 // A trace is an empty node: the conventional "t", the empty-category glyph, or "e".
-const traceShape = /^(?:t|∅|e)(?:@[^@\s]+)?$/u;
+const traceShape = /^(?:t|∅|e|⟨[^⟩]+⟩)(?:@[^@\s]+)?$/u;
 const maxIndex = 99;
 
 export function subscript(value: number) {

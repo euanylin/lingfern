@@ -69,7 +69,7 @@ function odtCharacterStyles(content: XMLDocument, named?: XMLDocument) {
   };
 }
 
-function odtHtml(files: Record<string, Uint8Array>) {
+function odtHtml(files: Record<string, Uint8Array>, textOnly: boolean) {
   if (!files['content.xml']) throw new Error('WRITING_FORMAT');
   const parsed = odtXml(files['content.xml']);
   const body = parsed.getElementsByTagNameNS(officeNs, 'text')[0];
@@ -93,6 +93,7 @@ function odtHtml(files: Record<string, Uint8Array>) {
     const effective = namespaceURI === textNs && localName === 'span'
       ? { ...inherited, ...characterStyle(node.getAttributeNS(textNs, 'style-name')) } : inherited;
     if (namespaceURI === drawNs && localName === 'image') {
+      if (textOnly) return '';
       const href = node.getAttributeNS(xlink, 'href')?.replace(/^\.\//, '') ?? '';
       const asset = files[href];
       const extension = href.split('.').at(-1)?.toLowerCase();
@@ -174,25 +175,25 @@ export function assertWordPackage(files: Record<string, Uint8Array>) {
   if (!files['word/document.xml'] || !files['[Content_Types].xml'] || !files['_rels/.rels']) throw new Error('WRITING_FORMAT');
 }
 
-export async function importOffice(bytes: Uint8Array<ArrayBuffer>, kind: 'docx' | 'odt') {
+export async function importOffice(bytes: Uint8Array<ArrayBuffer>, kind: 'docx' | 'odt', textOnly = false) {
   const files = officePackage(bytes);
-  if (kind === 'odt') return odtHtml(files);
-  return wordHtml(files);
+  if (kind === 'odt') return odtHtml(files, textOnly);
+  return wordHtml(files, undefined, textOnly);
 }
 
-export async function wordHtml(files: Record<string, Uint8Array>, styleMap?: string[]) {
+export async function wordHtml(files: Record<string, Uint8Array>, styleMap?: string[], textOnly = false, keepEmpty = false) {
   assertWordPackage(files);
   const { convertToHtml, images } = await import('mammoth');
   // Convert validated members without resolving external links.
   const result = await convertToHtml({ arrayBuffer: new Uint8Array(zipSync(files, { level: 0 })).buffer }, {
-    externalFileAccess: false, styleMap,
+    externalFileAccess: false, styleMap, ignoreEmptyParagraphs: !keepEmpty,
     convertImage: images.imgElement(async image => {
-      if (!/^image\/(png|jpeg|gif|webp)$/.test(image.contentType)) return { src: '' };
+      if (textOnly || !/^image\/(png|jpeg|gif|webp)$/.test(image.contentType)) return { src: '' };
       const base64 = await image.readAsBase64String();
       if (base64.length > 1_024_000) throw new Error('WRITING_IMAGE');
       return { src: 'data:' + image.contentType + ';base64,' + base64 };
     }),
   });
   if (result.messages.some(message => message.type === 'error')) throw new Error('WRITING_FORMAT');
-  return result.value;
+  return textOnly ? result.value.replace(/<img\b[^>]*>/gi, '') : result.value;
 }

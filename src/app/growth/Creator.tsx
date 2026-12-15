@@ -3,15 +3,15 @@ import { messages } from '../../locales';
 import { removeChat, type Conversation } from '../../data/assistantChats';
 import { ChatHistory } from '../writing/ChatHistory';
 import { WritingIcon } from '../writing/WritingIcon';
-import { assistantInput, assistantReply, guardPrompt } from '../../growth/assistant';
+import { artworkDiscussion, artworkAnswer, artworkIntent, assistantInput, assistantReply, guardPrompt } from '../../growth/assistant';
 import { productionPrompt, type Brief } from '../../growth/instructions';
 import { newId, WorkError, type Work } from '../../growth/work';
 import type { Prepared } from '../../growth/assets';
 import { isBuiltin } from '../../growth/catalogue';
 import type { Locale } from '../../shared/locale';
-import { writingAiRequest, writingConversationLimit, writingMessageLimit, type WritingMessage } from '../../shared/writingAi';
+import { assistantMessages, writingAiRequest, writingConversationLimit, writingMessageLimit, type WritingMessage } from '../../shared/writingAi';
 import { AssistantModelPicker, AssistantModelSettings, useAssistantModels } from '../api/AssistantModels';
-import { providerFailureText, streamProvider } from '../api/provider';
+import { providerFailureText, validatedReply } from '../api/provider';
 import { growthCopy, localWork, problem, workColors } from './copy';
 import type { Draft } from './Preview';
 import '../viewSwitch.css';
@@ -19,7 +19,8 @@ import '../writing/panel.css';
 import '../writing/assistant.css';
 
 type Repair={raw:string;error:string};
-type Question = {id:string;model:string;detail:NonNullable<Brief['clarification']>};
+type RepairOffer={value:Repair;imported:boolean;brief?:Brief};
+type Question = {owner:Work;model:string;detail:NonNullable<Brief['clarification']>};
 export type Composer = {id:string;text:string;reference:boolean;question?:Question};
 type Props = {
   composer:RefObject<Composer|undefined>; running:boolean; start:(active:boolean)=>void;
@@ -27,7 +28,7 @@ type Props = {
   saved:boolean; chatId?:string; onHistory:(chat?:Conversation)=>void;
   history?:WritingMessage[]; onDraft:(value:Prepared,keep:boolean,history:WritingMessage[],repaired:boolean)=>void;
 };
-type Task = {brief:Brief;repair?:Repair;owner?:Work;base?:Work;context?:WritingMessage[]};
+type Task = {brief:Brief;repair?:RepairOffer;owner?:Work;base?:Work;context?:WritingMessage[]};
 const noHistory:WritingMessage[]=[];
 function conversation(detail:Brief['clarification']):WritingMessage[] {
   return detail?[{role:'user',content:detail.request},{role:'assistant',content:detail.question}]:noHistory;
@@ -47,7 +48,7 @@ export default function Creator({draft,profileId,locale,revision,original,compos
   const [text,setText]=useState(saved?.text??'');
   const [reference,based]=useState(saved?.reference??(!isBuiltin(work.id) && !original));
   const [pending,ask]=useState(saved?.question);
-  const question=pending?.id===work.id && pending.model===api.selectedModel?pending.detail:undefined;
+  const question=pending?.owner===work && pending.model===api.selectedModel?pending.detail:undefined;
   const input=useRef<HTMLTextAreaElement>(null);
   // Keep the brief during a visit, but never credentials, attachments or
   // permission to transmit them when the user switches tools.
@@ -63,7 +64,7 @@ export default function Creator({draft,profileId,locale,revision,original,compos
   useLayoutEffect(()=>{
     if(error || status || running)response.current?.scrollIntoView({block:'nearest',behavior:'instant'});
   },[error,status,running]);
-  const [repair,setRepair]=useState<Repair|undefined>(original);
+  const [repair,setRepair]=useState<RepairOffer|undefined>(()=>original && {value:original,imported:true});
   const [attachmentSource,sendImages]=useState<Work>();
   const attach=attachmentSource===work;
   const [last,remember]=useState<Task>();
@@ -71,10 +72,25 @@ export default function Creator({draft,profileId,locale,revision,original,compos
   const images=Object.values(work.assets??{}).some(s=>s.startsWith('data:image/'));
   const secrets=api.credentials.map(c=>c.key);
   const brief:Brief={category:reference?work.category:undefined,description:text.trim(),locale,reference,clarification:question,
+    ...(reference && artworkIntent(question?.request??text,work)),
     decide:text.trim()===t.decide || undefined};
   const version=revision.current;
-  useLayoutEffect(()=>()=>{task.current?.abort();task.current=undefined;},[version,api.selectedModel]);
-  useEffect(()=>{start(false);},[version,api.selectedModel,start]);
+  const credential=api.active?.credential;
+  const recipient=useRef(credential);
+  const source=useRef(work);
+  useLayoutEffect(()=>{
+    const prior=recipient.current;
+    recipient.current=credential;
+    const switched=prior && (prior.id!==credential?.id || prior.key!==credential.key || prior.baseUrl!==credential.baseUrl);
+    if(switched || source.current!==work){
+      source.current=work;
+      remember(last=>!switched && last?.owner===work?last:undefined);
+      ask(undefined);sendImages(undefined);setError('');show('');
+      setRepair(original && {value:original,imported:true});
+    }
+  },[credential,original,work]);
+  useLayoutEffect(()=>()=>{task.current?.abort();task.current=undefined;},[version,api.selectedModel,credential?.key,credential?.baseUrl]);
+  useEffect(()=>{start(false);},[version,api.selectedModel,credential?.key,credential?.baseUrl,start]);
   function cancel(){task.current?.abort();task.current=undefined;start(false);show(messages('structure')[locale].stopped);}
   async function copy(){
     setError('');show('');
@@ -100,26 +116,40 @@ export default function Creator({draft,profileId,locale,revision,original,compos
     remember({...repeat,owner:work});start(true);setError('');show('');
     try{
       const {item,credential}=active;
-      const {content,attachments,canAsk}=assistantInput(request.brief,base,reference && attach,request.repair);
+      const {content,attachments,canAsk}=assistantInput(request.brief,base,reference && attach && (!request.base || request.base.assets===work.assets),request.repair?.value);
       if(content.length>writingConversationLimit)throw new WorkError('JSON','large');
       guardPrompt(content,secrets);
-      const context=request.brief.reference?prior.slice(-8).map(m=>({...m,content:m.content.slice(0,4000)})):[];
-      while(context.length && context.reduce((n,m)=>n+m.content.length,content.length)>writingConversationLimit)context.splice(0,2);
-      const messages:WritingMessage[]=[...context];
-      for(let offset=0;offset<content.length;offset+=writingMessageLimit)
-        messages.push({role:'user',content:content.slice(offset,offset+writingMessageLimit)});
-      guardPrompt(JSON.stringify(context),secrets);
+      const messages=assistantMessages(request.brief.reference?prior:[],content,8,4000);
+      guardPrompt(JSON.stringify(messages.slice(0,-1)),secrets);
+      if(content.length>writingMessageLimit){
+        const end=writingMessageLimit-Number(/[\uD800-\uDBFF]/.test(content[writingMessageLimit-1]));
+        messages.splice(-1,1,{role:'user',content:content.slice(0,end)},{role:'user',content:content.slice(end)});
+      }
       const body=writingAiRequest.parse({provider:item.provider,model:item.model,baseUrl:item.baseUrl,key:credential.key,
         messages,attachments,
         ...(api.selectedEffort && {effort:api.selectedEffort,adaptive:item.effort?.adaptive})});
-      raw=await streamProvider('/api/ai/growth',body,signal);
+      const result=await validatedReply('/api/ai/growth',body,signal,async text=>{
+        if(!current())throw Error('STALE');
+        raw=text;
+        guardPrompt(raw,secrets);
+        const discussion=!request.repair && request.brief.reference && artworkDiscussion(raw);
+        if(discussion || request.brief.readOnly && !request.repair)return {answer:discussion || artworkAnswer(raw)};
+        return assistantReply(raw,request.brief.reference?base:undefined,request.brief.scope,canAsk);
+      },error=>error instanceof WorkError && error.code==='invalid' && ['JSON','edits','answer','question'].includes(error.field));
       if(!current())return;
       signal.throwIfAborted();
-      guardPrompt(raw,secrets);
-      const result=await assistantReply(raw,request.brief.reference?base:undefined,request.brief.scope,canAsk);
-      if(!current())return;
+      if('answer' in result){
+        const content=result.answer;
+        guardPrompt(content,secrets);
+        onHistory({id:chatId??crypto.randomUUID(),updated:Date.now(),messages:[
+          ...prior,{role:'user',content:request.brief.description},{role:'assistant',content},
+        ]});
+        setText('');ask(undefined);setRepair(undefined);sendImages(undefined);
+        return;
+      }
       if('question' in result){
-        ask({id:work.id,model:api.selectedModel,detail:{request:request.brief.description,question:result.question}});
+        guardPrompt(result.question,secrets);
+        ask({owner:work,model:api.selectedModel,detail:{request:request.brief.description,question:result.question}});
         remember(undefined);setRepair(undefined);setText('');sendImages(undefined);
         return;
       }
@@ -129,12 +159,14 @@ export default function Creator({draft,profileId,locale,revision,original,compos
       setRepair(undefined);setText('');based(true);ask(undefined);show('');sendImages(undefined);
       const transcript=request.brief.reference?prior:[];
       onDraft(result,request.brief.reference,[...transcript,...conversation(request.brief.clarification),{role:'user',content:request.brief.description||t.fix},
-        {role:'assistant',content:t.changes+' · '+result.work.name}],!!original && request.repair===original);
+        {role:'assistant',content:t.changes+' · '+result.work.name}],!!original && !!request.repair?.imported);
     }catch(e){
       if(!current())return;
       if(e instanceof WorkError){
         setError(problem(e,locale));
-        if(raw && e.code!=='secret' && raw.length<=60_000)setRepair({raw,error:e.message});
+        if(raw && !request.brief.readOnly && e.code!=='secret' && raw.length<=60_000){
+          setRepair({value:{raw,error:e.message},imported:!!request.repair?.imported,brief:request.brief});
+        }
       }else setError(providerFailureText(e,w,w.error));
     }finally{
       if(task.current===op){task.current=undefined;start(false);}
@@ -144,7 +176,8 @@ export default function Creator({draft,profileId,locale,revision,original,compos
   const retry=last?.owner===work && (!text.trim() || text.trim()===last.brief.description)?last:undefined;
   function mode(value:boolean){
     if(value===reference)return;
-    based(value);ask(undefined);sendImages(undefined);show('');setError('');remember(undefined);setRepair(value?undefined:original);
+    based(value);ask(undefined);sendImages(undefined);show('');setError('');remember(undefined);
+    setRepair(!value && original?{value:original,imported:true}:undefined);
   }
   return <div key={config?'models':'composer'} className="growth-create writing-panel" aria-busy={!api.ready || running}>
     {config?<div className="writing-chat growth-models" onKeyDown={e=>{
@@ -204,7 +237,7 @@ export default function Creator({draft,profileId,locale,revision,original,compos
         {error && <div className="growth-alert" role="alert">{error}</div>}
         {!running && retry && <button type="button" className="button growth-retry" disabled={blocked} onClick={()=>void send(retry)}>{error?w.retry:w.regenerate}</button>}
         {!running && repair && <button type="button" className="button" disabled={blocked}
-          onClick={()=>void send({brief:{...(repair===original?{locale,reference:false}:brief),description:text.trim()||t.fix},repair})}>{t.textRepair}</button>}
+          onClick={()=>void send({brief:{...repair.brief??{locale,reference:false},description:text.trim()||repair.brief?.description||t.fix},repair})}>{t.textRepair}</button>}
       </div>}
       <div className="growth-actions">
         <button type="button" className="button" onClick={()=>void copy()} disabled={running || !api.ready}>{t.copy}</button>

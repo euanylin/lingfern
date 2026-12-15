@@ -1,6 +1,6 @@
 ---
 name: review-morphology
-description: Check a synchronic English morphology analysis for attachment, selection, exponents, intermediate categories and evidence.
+description: Check a synchronic morphology analysis for attachment, selection, exponents, intermediate categories and evidence.
 ---
 
 Read original, sense, requested category and convention. Test every layer from base to output. Check that affixes accept their immediate base, compounds mark the intended semantic relation, and inflection has the right scope. Inspect whether one exponent realizes several features. A root can also serve as base and stem. Unattested string remainders alone are insufficient evidence.

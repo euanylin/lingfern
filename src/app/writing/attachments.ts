@@ -1,8 +1,16 @@
-import { attachmentSize, writingAttachmentBudget, writingAttachmentLimit, type WritingAttachment } from '../../shared/writingAi';
+import { writingBackup } from '../../shared/writing';
+import { assistantSource, attachmentSize, writingAttachmentBudget, writingAttachmentLimit, type WritingAttachment } from '../../shared/writingAi';
 import { readWritingText } from './files';
 
 const imageExtensions = new Set(['png', 'jpg', 'jpeg', 'webp', 'gif', 'bmp', 'avif', 'ico', 'tif', 'tiff', 'heic', 'heif']);
 const documentExtensions = new Set(['pdf', 'docx', 'docm', 'odt', 'rtf', 'pptx', 'pptm', 'xlsx', 'xlsm']);
+const documentTypes = new Map([
+  ['application/pdf','pdf'], ['application/rtf','rtf'], ['text/rtf','rtf'],
+  ['application/vnd.oasis.opendocument.text','odt'],
+  ['application/vnd.openxmlformats-officedocument.wordprocessingml.document','docx'],
+  ['application/vnd.openxmlformats-officedocument.presentationml.presentation','pptx'],
+  ['application/vnd.openxmlformats-officedocument.spreadsheetml.sheet','xlsx'],
+]);
 const MAX_FILE = 24_000_000;
 const MAX_TEXT = 200_000;
 const MAX_EDGE = 1568;
@@ -32,24 +40,46 @@ async function readImage(file: File): Promise<{ mime: 'image/png' | 'image/jpeg'
   return { mime, data: base64(canvas.toDataURL(mime, .85)) };
 }
 
-async function readText(file: File) {
-  if (file.size > MAX_TEXT * 4 + 3) throw new Error('ATTACHMENT_SIZE');
+async function readText(file: File, ext: string) {
+  const markdown = ext === 'md' || ext === 'markdown' || file.type === 'text/markdown';
+  const json = ext === 'json' || file.type === 'application/json';
+  if (!markdown && !json && file.size > MAX_TEXT * 4 + 3) throw new Error('ATTACHMENT_SIZE');
   const text = await readWritingText(file);
   if (/[\x00-\x08\x0b\x0e-\x1f]/.test(text)) throw new Error('ATTACHMENT_TYPE');
+  if (markdown) return assistantSource(text).markdown;
+  if (json && text.trimStart().startsWith('{')) {
+    let value: unknown;
+    try { value = JSON.parse(text); } catch { return text; } // Source files can be incomplete.
+    // A portable Writing file contains binary packages of both the original
+    // and the current version. Only the current Markdown is an AI reference.
+    if (value && typeof value === 'object') {
+      if ('markdown' in value && typeof value.markdown === 'string' && ('docx' in value || 'originalDocx' in value)) {
+        return assistantSource(value.markdown).markdown;
+      }
+      // A workspace backup also holds deleted documents, versions and extensions.
+      if ('product' in value && value.product === 'Lingfern' && 'kind' in value && value.kind === 'writing') {
+        const { documents } = writingBackup.parse(value);
+        return documents.filter(doc=>!doc.deleted).map(doc=>JSON.stringify({
+          title:doc.title, markdown:assistantSource(doc.markdown).markdown,
+        })).join('\n');
+      }
+    }
+  }
   return text;
 }
 
 async function readAttachment(file: File): Promise<WritingAttachment> {
   if (file.size > MAX_FILE) throw new Error('ATTACHMENT_SIZE');
-  const ext = extension(file.name);
+  const suffix = extension(file.name);
+  const ext = documentExtensions.has(suffix) ? suffix : documentTypes.get(file.type) ?? suffix;
   const name = file.name.slice(0, 200) || 'file';
   // Treat SVG as source text.
   if ((file.type.startsWith('image/') && file.type !== 'image/svg+xml' && ext !== 'svg') || imageExtensions.has(ext)) {
     return { kind: 'image', name, ...await readImage(file) };
   }
   const text = documentExtensions.has(ext)
-    ? await (await import('./attachmentDocument')).attachmentDocumentText(file, ext)
-    : await readText(file);
+    ? await (await import('./attachmentDocument')).attachmentDocumentText(ext === suffix ? file : new File([file], 'attachment.' + ext), ext)
+    : await readText(file, ext);
   if (text.length > MAX_TEXT) throw new Error('ATTACHMENT_SIZE');
   if (!text.trim()) throw new Error('ATTACHMENT_TYPE');
   return { kind: 'text', name, mime: file.type.slice(0, 120) || 'text/plain', text };

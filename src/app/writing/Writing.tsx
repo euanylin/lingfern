@@ -26,7 +26,8 @@ import './writing.css';
 const closedRails: WritingRails = { documents: false, assistant: false };
 const minEditorWidth = 220;
 const clampWidth = (value: number, { min, max }: { min: number; max: number }) => Math.min(max, Math.max(min, Math.round(value)));
-const sameSelection = (a?: DocumentSelection | null, b?: DocumentSelection | null) => a === b || Boolean(a && b && a.start === b.start && a.end === b.end && a.source === b.source);
+const sameSelection = (a?: DocumentSelection | null, b?: DocumentSelection | null) => a === b || Boolean(a && b &&
+  a.start === b.start && a.end === b.end && a.source === b.source && JSON.stringify(a.word) === JSON.stringify(b.word));
 
 export function Writing({ locale, profileId, ready, profileError, onToday, confirmLeave, onEntryReady, prepareUpdate }: {
   locale: Locale; profileId: string; ready: boolean; profileError: ReactNode;
@@ -832,7 +833,7 @@ export function Writing({ locale, profileId, ready, profileError, onToday, confi
         {Assistant && <Assistant profileId={profileId} removedSkills={data.view?.removedSkills} locale={locale} t={t} document={row?.deleted ? undefined : saved}
           selection={selection?.id === id ? selection?.range : undefined}
           resizing={resizingAssistant} onReady={setAssistantReady}
-          onClose={closeAssistant} blocked={draftIds.length > 0} onApplied={onApplied}/>}
+          onClose={closeAssistant} blocked={draftIds.length > 0 || loading || !!data.loadError} onApplied={onApplied}/>}
       </dialog>
     </div>
   </section>;

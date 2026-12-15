@@ -3,7 +3,8 @@ import { savePracticeGrades, type Attempt, type Session } from '../../data/db';
 import { gradeContextSchema, gradingBatchLimit, parseGradeReply, type GradeContext } from '../../shared/aiGrading';
 import { questions, type Locale } from '../../shared/content';
 import type { WritingModel } from '../../shared/writingAi';
-import { streamProvider } from './provider';
+import { validatedReply } from './provider';
+import { containsCredential } from '../../shared/assistant';
 import type { Credential } from './useApiSettings';
 
 export function gradeBatches(session: Session, attempts: Attempt[], locale: Locale): GradeContext[] {
@@ -54,17 +55,21 @@ export function gradeBatches(session: Session, attempts: Attempt[], locale: Loca
 }
 
 export async function requestPracticeGrades(session: Session, owner: string, attempts: Attempt[], locale: Locale,
-  model: WritingModel, credential: Credential, signal: AbortSignal, onBatch: (records: Attempt[], unable: string[]) => void) {
+  model: WritingModel, credential: Credential, signal: AbortSignal, onBatch: (records: Attempt[], unable: string[]) => void,
+  keys:readonly string[] = [credential.key]) {
   const matches = new Map(attempts.map(attempt => [attempt.questionId, attempt]));
   for (const context of gradeBatches(session, attempts, locale)) {
     signal.throwIfAborted();
     const timeout = AbortSignal.timeout(48_000);
-    const text = await streamProvider('/api/ai/grade', {
+    if (containsCredential(JSON.stringify(context),keys)) throw Error('SECRET');
+    const batch = AbortSignal.any([signal, timeout]);
+    const parsed = await validatedReply('/api/ai/grade', {
       provider: model.provider, model: model.model, baseUrl: model.baseUrl, key: credential.key, context,
-    }, AbortSignal.any([signal, timeout]));
-    signal.throwIfAborted();
-    let parsed;
-    try { parsed = parseGradeReply(text, context); } catch { throw new Error('AI_GRADE_INVALID'); }
+    }, batch,text => {
+      if (containsCredential(text,keys)) throw Error('SECRET');
+      try { return parseGradeReply(text, context); } catch { throw Error('AI_GRADE_INVALID'); }
+    },error => error instanceof Error && error.message === 'AI_GRADE_INVALID');
+    batch.throwIfAborted();
     const stamped = new Date().toISOString();
     const grades = parsed.flatMap(item => {
       if (!('criteria' in item)) return [];

@@ -804,7 +804,7 @@ for (const locale of Object.keys(languagePacks) as Locale[]) {
       await prompt.fill('@');
       const packs = assistant.locator('.writing-skill-menu');
       await expect(packs.getByRole('option')).toHaveCount(2);
-      await expect(packs).toContainText(t.builtInSkills.title);
+      await expect(packs).toContainText(languagePacks.en.writing.builtInSkills.title);
       expect.soft(await controlsOutside(assistant, '.writing-skill-menu, .writing-skill-menu button'), 'skill packs').toEqual([]);
       await prompt.press('Escape');
       await prompt.fill('/');

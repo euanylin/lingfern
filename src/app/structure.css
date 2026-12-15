@@ -18,17 +18,30 @@
 .structure-mode > .setting h1 .setting-chevron { width:22px; height:22px; background:none; color:inherit; }
 .structure-mode > .setting h1 .setting-chevron svg { width:20px; height:20px; }
 .structure-candidate .setting {
-  margin:0; padding:0; min-height:44px; gap:8px; background:none; font-size:.9375rem; white-space:normal;
+  margin:0; padding:0; min-height:44px; gap:8px; background:none; font-size:.9375rem;
 }
 .structure-candidate .setting > span { color:var(--muted); font-weight:500; }
 .structure-candidate .setting-trigger {
-  max-width:32rem; min-height:44px; padding:4px 10px 4px 12px; gap:6px; justify-content:space-between;
-  background:var(--button-surface); text-align:start;
+  max-width:min(100%, 24rem); height:auto; min-height:44px; padding:4px 10px 4px 12px; gap:6px;
+  justify-content:space-between; background:var(--button-surface); text-align:start;
 }
-.structure-candidate .setting-trigger > span:first-child { overflow:visible; min-width:0; }
+.structure-candidate .setting-trigger > span:first-child {
+  display:flex; flex-direction:column; align-items:stretch; flex:1; min-width:0; overflow:hidden;
+}
+.structure-candidate .setting-trigger > span:first-child > bdi,
+.structure-candidate .setting-trigger-detail,
+.structure-candidate [role=option] > bdi,
+.structure-candidate .setting-option-detail {
+  min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+}
+.structure-candidate .setting-trigger-detail,
+.structure-candidate .setting-option-detail {
+  color:var(--muted); font-size:.75rem; font-weight:400; line-height:1.3; unicode-bidi:plaintext;
+}
 .structure-candidate .setting-chevron { width:24px; height:24px; background:none; }
-.structure-candidate [role=option] { min-height:44px; }
-.structure-candidate bdi { min-width:0; overflow-wrap:anywhere; }
+.structure-candidate [role=option] { flex-wrap:wrap; align-items:center; height:auto; min-height:44px; padding-block:6px; }
+.structure-candidate [role=option] > bdi { flex:1; }
+.structure-candidate .setting-option-detail { flex:1 0 100%; white-space:normal; overflow-wrap:anywhere; }
 .tree-page:has(.tree-actions[data-morph]) .tree-node > span:not(:first-child) { color:var(--muted); font-size:14px; line-height:18px; }
 
 /* Use the Writing rail and composer without loading its document workspace. */
@@ -199,4 +212,88 @@
       @starting-style { opacity:0; }
     }
   }
+}
+
+.structure-mode .theory-trigger {
+  display:inline-flex; align-items:center; gap:8px; font-size:.875rem; font-weight:500; text-align:start;
+}
+.theory-trigger > span, .theory-note { color:var(--muted); }
+.theory-panel[open] {
+  --panel-size:36rem; --panel-padding:clamp(14px,4vw,24px);
+  display:grid; width:max-content; padding:var(--panel-padding);
+  grid-template-columns:minmax(0,calc(min(var(--panel-size),100vw - 28px) - 2 * var(--panel-padding)));
+  grid-template-rows:auto minmax(0,1fr);
+  max-height:calc(100dvh - 32px); gap:12px; overflow:hidden; overflow-wrap:anywhere;
+}
+.theory-panel[open][data-comparing] { --panel-size:60rem; }
+.theory-panel .tree-shortcuts-heading h2 { font-size:1.15rem; }
+.theory-panel .theory-body { position:relative; min-height:0; overflow:auto; overscroll-behavior:contain; padding:3px; scroll-padding-block:8px; }
+.theory-body .setting { min-width:0; background:none; min-height:48px; margin:0; padding:2px 0; }
+.theory-body .setting-trigger { min-width:0; max-width:64%; padding-inline-start:6px; }
+.theory-body .setting-trigger > span:first-child { white-space:normal; text-align:end; line-height:1.35; }
+.theory-panel :is(.theory-note,p[role]) { margin:0; font-size:.875rem; }
+.theory-body details, .theory-comparison { border-block-start:1px solid var(--line); }
+.theory-body summary, .theory-comparison > button { cursor:pointer; font-weight:550; padding-block:12px; line-height:1.5; min-height:44px; }
+.theory-body details details { color:var(--muted); font-size:.9375rem; }
+.theory-body :is(input[type=checkbox],summary):focus-visible:where(:root:not([data-pointer-input]) *) {
+  outline:2px solid var(--focus); outline-offset:1px;
+}
+/* Keep the settings in one or two columns as the comparison opens. */
+.theory-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,max(12rem,40%)),1fr)); gap:0 12px; }
+.theory-projections { grid-template-columns:repeat(3,minmax(0,1fr)); }
+.theory-check { display:flex; align-items:center; min-height:44px; gap:9px; cursor:pointer; line-height:1.35; font-size:.9375rem; }
+.theory-check:has(:disabled) { color:var(--muted); cursor:default; }
+.theory-check input[type=checkbox] { width:18px; height:18px; flex:none; margin:0; accent-color:var(--accent); }
+.theory-body .tree-field { padding-block-end:12px; }
+.theory-body .tree-field textarea { resize:none; overflow:auto; scroll-margin-block-end:12px; }
+.theory-save { display:grid; grid-template-columns:minmax(0,1fr) max-content; gap:8px; margin-block:8px; }
+.theory-save .backup-export-field { min-inline-size:0; margin:0; cursor:text; }
+.theory-save .backup-export-field textarea { min-height:0; height:1lh; padding-block:0; font-size:1rem; line-height:1.5; }
+.theory-save button { white-space:nowrap; }
+.theory-actions { display:flex; flex-wrap:wrap; justify-content:flex-end; align-items:center; gap:8px; }
+.theory-body .theory-actions { justify-content:flex-start; margin-bottom:12px; }
+.theory-panel .theory-actions button { max-width:100%; white-space:normal; overflow-wrap:anywhere; }
+.theory-comparison > button {
+  display:flex; width:100%; padding-inline:0; align-items:center; justify-content:space-between;
+  text-align:start; color:var(--ink); background:none;
+}
+.theory-comparison > button::after { content:'⌄'; color:var(--muted); }
+.theory-panel .theory-comparison > button:enabled, .theory-compare .mcp-copy-button:enabled { transform:none; }
+.theory-comparison > button[aria-expanded=true]::after { transform:rotateX(180deg); }
+@media (hover:hover) and (pointer:fine) {
+  .theory-comparison > button:enabled:hover { background:var(--interactive-hover); }
+}
+@media (prefers-reduced-motion:no-preference) {
+  :root[data-pointer-input] .theory-panel[open] { transition:grid-template-columns 280ms ease-in-out; }
+  :root[data-pointer-input] .theory-comparison .disclosure-panel { transition:grid-template-rows 280ms ease-in-out,opacity 200ms ease; }
+  :root[data-pointer-input] .theory-comparison > button::after { transition:transform 200ms ease; }
+  :root:not([data-pointer-input]) .theory-comparison .disclosure-panel { transition:none; }
+}
+.theory-compare { display:grid; gap:16px; padding-top:4px; }
+.theory-compare section { min-width:0; font-size:.875rem; color:var(--muted); display:flex; flex-direction:column; }
+@media (min-width:47rem) {
+  .theory-compare { grid-template-columns:repeat(2,minmax(0,1fr)); row-gap:0; }
+  @supports (grid-template-rows:subgrid) {
+    .theory-compare section { display:grid; grid-row:span 4; grid-template-rows:subgrid; grid-template-columns:minmax(0,1fr); }
+    .theory-compare .mcp-endpoint-field { grid-row:3; }
+  }
+}
+.theory-graph { display:flex; flex:1; color:var(--ink); }
+.theory-graph svg { flex:none; margin:auto; max-width:100%; height:auto; max-height:clamp(16rem,44dvh,25rem); }
+.theory-compare .mcp-endpoint-field { margin:6px 0 12px; direction:ltr; align-items:flex-start; }
+.theory-compare .mcp-copy-button { position:relative; width:44px; height:44px; padding:0; }
+.theory-compare .mcp-copy-button:not([data-copied=true]):focus-visible { background:var(--button-hover); }
+.theory-compare .mcp-copy-button:not([data-copied=true])[data-touch-active] { background:var(--interactive-hover); }
+@media (hover:hover) and (pointer:fine) {
+  .theory-compare .mcp-copy-button:not([data-copied=true]):hover { background:var(--interactive-hover); }
+}
+.theory-compare pre:focus-visible { outline:2px solid var(--focus); outline-offset:-2px; }
+.theory-compare pre {
+  flex:1; min-width:0; max-height:9rem; overflow:auto; overscroll-behavior:contain; padding-block:10px;
+  color:var(--ink); text-align:left; white-space:pre-wrap; margin:0;
+}
+@media(max-width:440px) {
+  .theory-body .setting-trigger { max-width:58%; }
+  .theory-panel[open] { gap:8px; }
+  .theory-panel .theory-actions button { flex:1 1 44%; }
 }

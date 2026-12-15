@@ -1,4 +1,4 @@
-import { drawTree, isWrittenTreeInput, projectTreeModel } from '../shared/tree';
+import { projectTreeInput, isWrittenTreeInput, projectTreeModel } from '../shared/tree';
 import { loadSentencePos } from '../shared/tree-parse';
 import type { TreeAnalysisReply, TreeAnalysisRequest } from './treeAnalysis';
 
@@ -10,7 +10,7 @@ self.addEventListener('message', async ({ data }: MessageEvent<TreeAnalysisReque
       case 'classify': reply = { value: isWrittenTreeInput(input) }; break;
       case 'draw': {
         const pos = input.dictionary ? await loadSentencePos(input.source).catch(() => undefined) : undefined;
-        reply = { value: drawTree(input.source, input.form, pos) };
+        reply = { value: projectTreeInput(input.source, input.form, pos) };
         break;
       }
       case 'model': reply = { value: projectTreeModel(input) }; break;

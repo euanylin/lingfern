@@ -1,3 +1,4 @@
+import { displaySyntax, addMovementArrows } from './theory-view';
 import { zlibSync } from 'fflate';
 import { tidyTreeLayout, type TidyInput } from './tidy-tree';
 import { orderedDependencyNodes, type TreeDiagram } from './tree-diagram';
@@ -45,8 +46,10 @@ export function estimateLabelWidth(label: string) {
   return Math.max(nodeHeight, widest + 32);
 }
 
-export function layoutTree(diagram: TreeDiagram, measure: (label: string) => number = estimateLabelWidth): TreeLayout {
+export function layoutTree(diagram: TreeDiagram, measure: (label: string) => number = estimateLabelWidth, compact = false): TreeLayout {
   if (diagram.kind === 'dependency') return layoutDependency(diagram, measure);
+  const source = diagram;
+  diagram = displaySyntax(source);
   const byId = new Map(diagram.nodes.map(node => [node.id, node]));
   const build = (id: string): TidyInput => {
     const node = byId.get(id)!;
@@ -54,11 +57,11 @@ export function layoutTree(diagram: TreeDiagram, measure: (label: string) => num
     return {
       id,
       width: Math.max(nodeHeight, ...lines.map(measure)),
-      height: lines.length === 1 ? nodeHeight : lines.length * 18 + 16,
+      height: compact ? lines.length*18+6 : lines.length === 1 ? nodeHeight : lines.length * 18 + 16,
       children: node.children.map(build),
     };
   };
-  const { placed, bounds } = tidyTreeLayout(build(diagram.root), gapX, gapY);
+  const { placed, bounds } = tidyTreeLayout(build(diagram.root), compact ? 8 : gapX, compact ? 18 : gapY);
   const dx = pad - bounds.left, dy = pad - bounds.top;
   const nodes: TreeLayout['nodes'] = diagram.nodes.map(node => {
     const { x, y, width, height } = placed.get(node.id)!;
@@ -76,7 +79,7 @@ export function layoutTree(diagram: TreeDiagram, measure: (label: string) => num
     const parent = byLayout.get(node.id)!, child = byLayout.get(childId)!, linked = byId.get(childId)!;
     return { x1: round(parent.x + parent.width / 2), y1: round(parent.y + parent.height), x2: round(child.x + child.width / 2), y2: round(child.y), ...(linked.role ? { label: linked.role } : {}) };
   }));
-  return { width: Math.ceil(bounds.right + dx + pad), height: Math.ceil(bounds.bottom + dy + pad), nodes, edges };
+  return addMovementArrows({ width: Math.ceil(bounds.right + dx + pad), height: Math.ceil(bounds.bottom + dy + pad), nodes, edges },source);
 }
 
 // Dependency arcs follow displaCy: one level per distinct span, so longer arcs sit higher.
@@ -223,7 +226,7 @@ export function treePdf(layout: TreeLayout, labels: TreePdfLabel[], edgeLabels: 
 }
 
 export function treeArrowPoints(edge: TreeLayout['edges'][number]): [TreePoint, TreePoint, TreePoint] {
-  const base = round(edge.y2 - 8);
+  const base = round(edge.y2 + (edge.bend && edge.bend < 0 ? 8 : -8));
   const half = 4.5;
   return [{ x: edge.x2, y: edge.y2 }, { x: round(edge.x2 - half), y: base }, { x: round(edge.x2 + half), y: base }];
 }

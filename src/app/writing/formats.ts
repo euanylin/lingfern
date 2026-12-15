@@ -21,7 +21,7 @@ const rtfCodePages = new Map([
   [874, 'windows-874'], [932, 'shift_jis'], [936, 'gbk'], [949, 'euc-kr'], [950, 'big5'], [65001, 'utf-8'],
 ]);
 
-export function rtfToMarkdown(rtf: string) {
+export function rtfToMarkdown(rtf: string, textOnly = false) {
   if (!rtf.trimStart().startsWith('{\\rtf')) throw new Error('WRITING_FORMAT');
   const parts: string[] = [];
   const groups = [{ skip: false, fallback: 1 }];
@@ -42,6 +42,7 @@ export function rtfToMarkdown(rtf: string) {
     if (group.skip) continue;
     if (picture !== undefined) {
       remaining = 0; // The token includes the picture group's braces.
+      if (textOnly) continue;
       const type = /\\pngblip\b/.test(picture) ? 'png' : /\\jpegblip\b/.test(picture) ? 'jpeg' : '';
       const data = picture.replace(/\\[a-z]+-?\d* ?|\s+/gi, '');
       if (!type || !/^(?:[0-9a-f]{2})+$/i.test(data)) continue;
@@ -148,14 +149,14 @@ export async function importZip(file: File, folder: string) {
   });
 }
 
-export async function importDocument(file: File) {
+export async function importDocument(file: File, textOnly = false) {
   const ext = extensionOf(file.name);
   if (ext === 'zip') throw new Error('WRITING_FORMAT');
   if (ext === 'json') return normalizeEndings(parsePortableDocument(await readWritingText(file)).markdown);
-  if (ext === 'rtf') return rtfToMarkdown(await readWritingText(file));
+  if (ext === 'rtf') return rtfToMarkdown(await readWritingText(file), textOnly);
   if (ext === 'docx' || ext === 'odt') {
     const { importOffice } = await import('./officeImport');
-    const markdown = markdownFromText(await importOffice(await bytesFrom(file, zipImportLimit.maxCompressed), ext), 'html');
+    const markdown = markdownFromText(await importOffice(await bytesFrom(file, zipImportLimit.maxCompressed), ext, textOnly), 'html');
     if (!markdown.trim()) throw new Error('WRITING_FORMAT');
     return markdown;
   }
@@ -203,26 +204,40 @@ const mime: Record<Format, string> = {
   json: 'application/json;charset=utf-8', rtf: 'application/rtf;charset=utf-8', docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', odt: 'application/vnd.oasis.opendocument.text',
 };
 
-export async function wordMarkdown(files: Record<string, Uint8Array>) {
+export async function wordMarkdown(files: Record<string, Uint8Array>, keepEmpty = false) {
   const { wordHtml } = await import('./officeImport');
-  return htmlToMarkdown(await wordHtml(files, ['u => u']), true);
+  return htmlToMarkdown(await wordHtml(files, ['u => u'], false, keepEmpty), true);
+}
+
+export async function verifyWordProjection(files: Record<string, Uint8Array>, expected: string) {
+  const { wordProjectionHtml, wordProjectionKey, WordEditUnsupported } = await import('./wordRoundTrip');
+  const matches = async (keepEmpty: boolean) =>
+    wordProjectionKey(wordProjectionHtml(renderMarkdown(await wordMarkdown(files,keepEmpty)))) === expected;
+  // Removing a selected paragraph can leave a real blank line. Verify it
+  // against the package rather than silently discarding it on either side.
+  if (await matches(false) || expected.includes('<p></p>') && await matches(true)) return;
+  throw new WordEditUnsupported('reimport differs');
 }
 
 export async function currentWord(source: string, markdown: string) {
-  const { openWordSource, writeWordChanges, WordEditUnsupported, wordProjectionHtml } = await import('./wordRoundTrip');
+  const { openWordSource, writeWordChanges, WordEditUnsupported, wordProjectionHtml, wordProjectionKey } = await import('./wordRoundTrip');
   const { bytes, files } = openWordSource(source);
   const { wordHtml } = await import('./officeImport');
   const baseline = await wordMarkdown(files);
   // Previously stored projections omitted underlines and collapsed whitespace.
   if (markdown === baseline || markdown === htmlToMarkdown(await wordHtml(files))) return { bytes, files };
-  const sourceHtml = wordProjectionHtml(renderMarkdown(baseline));
+  let sourceHtml = wordProjectionHtml(renderMarkdown(baseline));
   const editedHtml = wordProjectionHtml(renderMarkdown(markdown));
-  const expected = editedHtml.innerHTML;
-  if (sourceHtml.innerHTML === expected) return { bytes, files };
-  const updated = writeWordChanges(files, sourceHtml, editedHtml);
+  const expected = wordProjectionKey(editedHtml);
+  if (wordProjectionKey(sourceHtml) === expected) return { bytes, files };
+  if (expected.includes('<p></p>') && expected !== '<p></p>') {
+    sourceHtml = wordProjectionHtml(renderMarkdown(await wordMarkdown(files,true)));
+    if (wordProjectionKey(sourceHtml) === expected) return { bytes, files };
+  }
+  const updated = await writeWordChanges(files, sourceHtml, editedHtml);
   if (!updated) throw new WordEditUnsupported();
   // Verify the projection after reimport.
-  if (wordProjectionHtml(renderMarkdown(await wordMarkdown(updated))).innerHTML !== expected) throw new WordEditUnsupported('reimport differs');
+  await verifyWordProjection(updated,expected);
   const packed = new Uint8Array(zipSync(updated));
   if (packed.length > writingDocxLimit) throw new WordEditUnsupported();
   return { bytes: packed, files: updated };

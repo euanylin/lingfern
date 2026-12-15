@@ -1,8 +1,13 @@
 import { z } from 'zod';
-import { nodeIdSchema, type TreeDiagram } from './tree-diagram';
-import { editSchema, editStructure, treeChanges } from './structure-edits';
+import { dialogue, envelope, previousAction, visibleAnswer } from './assistant';
+import { configureTheory, inferTheory, languageTag, presetNames, theoryPatch, type TreeTheory } from './tree-theory';
+import { convertConstituent, convertTheory } from './theory-conversion';
+import { validateTransition } from './tree-validation';
+import { nodeIdSchema, nodeSchema, treeDiagramSchema, type TreeDiagram } from './tree-diagram';
+import { editSchema, editStructure, subtreeIds, treeChanges } from './structure-edits';
+import { modelJsonValues } from './writingAi';
 
-export type TreeTask = 'ask' | 'review' | 'fix';
+export type TreeTask = 'auto' | 'ask' | 'review' | 'fix';
 const replySchema = z.object({
   answer: z.string().trim().min(1).max(20000),
   items: z.array(z.object({
@@ -15,37 +20,106 @@ const replySchema = z.object({
 export type TreeReply = z.infer<typeof replySchema>;
 export type TreeIssue = TreeReply['items'][number];
 
-// Natural-language sends start read-only. Questions, negations and requests
-// for advice cannot escalate to a transaction by mentioning an edit.
-export function readOnlyQuestion(text: string) {
-  return /[?？]|^\s*(?:请|請|帮我|幫我)?\s*(?:解释|解釋|说明|說明|分析一下|告诉我|告訴我)|(?:吗|嗎|么|麼|如何|怎么|怎麼|为什么|為什麼|什么|什麼|不要|不必|无需|無需|勿|别|別|能否|是否|只解释|只解釋|建议|建議|(?:修正|修改|移动|移動|调整|調整)(?:前|后|後)的)|\b(?:why|how|could|should|would|what|if|without|never|don't|don’t|not|suggest|advice|example)\b|^\s*(?:please\s+)?explain\b/i.test(text);
+function nodeToken(tree: TreeDiagram, token: unknown, declared?: Set<string>) {
+  if (typeof token !== 'string') return token;
+  const name = token.trim();
+  if (declared?.has(name) || tree.nodes.some(node => node.id === name)) return name;
+  const reference = tree.nodes.find(node => node.id + ' · ' + node.label === name);
+  if (reference) return reference.id;
+  const labeled = tree.nodes.filter(node => node.label === name);
+  return labeled.length === 1 ? labeled[0].id : name;
 }
-export function requestedTask(text: string): TreeTask {
-  const input = text.trim().replace(/^(?:(?:请|請|please\b|帮我|幫我|麻烦|麻煩)\s*)+/i,'');
-  if (/^(?:审查|審查|检查|檢查|复查|複查|review\b|check\b|recheck\b)/i.test(input)) {
-    const andFix = /(?:并|並|然后|然後|再)(?:直接)?(?:修正|修改|纠正|糾正|改正)|\b(?:and|then)\s+(?:fix|correct|edit)\b/i.test(input);
-    return andFix && !readOnlyQuestion(input) ? 'fix' : 'review';
+
+function numberField(value: unknown) {
+  return typeof value === 'string' && /^\d+$/.test(value) ? Number(value) : value;
+}
+
+function normalizeEdit(edit: unknown, tree: TreeDiagram, declared: Set<string>) {
+  if (!edit || typeof edit !== 'object' || Array.isArray(edit)) return edit;
+  const raw = { ...(edit as Record<string, unknown>) };
+  if ('op' in raw && 'operation' in raw && raw.op !== raw.operation) return edit;
+  if (raw.op === undefined && typeof raw.operation === 'string') raw.op = raw.operation;
+  delete raw.operation;
+  // add/wrap declare new ids. They are not references to existing labels.
+  for (const key of ['id', 'parent', 'child','trace'] as const) {
+    if (key === 'id' && (raw.op === 'add' || raw.op === 'wrap')) continue;
+    if (key in raw) raw[key] = nodeToken(tree, raw[key], declared);
   }
-  if (readOnlyQuestion(input)) return 'ask';
-  if (/^(?:直接)?(?:修正|纠正|糾正|改正|修改|改为|改為|(?:把|将|將).{1,100}(?:改成|改为|改為|设为|設為|设置为|設置為|附加到|接到|连到|連到|移动到|移到|移動到|挂到|掛到|拆分|合并|合併|删除|刪除)|(?:在|给|給).{0,80}(?:添加|插入|增加|加一)|添加|插入|增加|删除|刪除|移动|移動|重新挂接|重新掛接|调整|調整|合并|合併|拆分|(?:fix|correct|edit|rename|change|insert|add|move|remove|delete|wrap|split|merge|reparent|replace)\b)/i.test(input)) return 'fix';
-  return 'ask';
+  if ('index' in raw) raw.index = numberField(raw.index);
+  if ('order' in raw) raw.order = numberField(raw.order);
+  if (raw.morph && typeof raw.morph === 'object' && !Array.isArray(raw.morph)) {
+    const morph = { ...(raw.morph as Record<string, unknown>) };
+    if (Array.isArray(morph.links)) morph.links = morph.links.map(link => {
+      if (!link || typeof link !== 'object' || Array.isArray(link)) return link;
+      return { ...(link as Record<string, unknown>), target: nodeToken(tree, (link as { target?: unknown }).target, declared) };
+    });
+    raw.morph = morph;
+  }
+  if ((raw.op === 'add' || raw.op === 'wrap') && typeof raw.id === 'string') declared.add(raw.id);
+  return raw;
+}
+
+function normalizeFinding(item:unknown, tree:TreeDiagram) {
+  if (!item || typeof item !== 'object' || Array.isArray(item)) return item;
+  const row = item as Record<string, unknown>;
+  if (Object.keys(row).some(key => !['edits','operations','changes','node','id','severity','reason','explanation'].includes(key))) return;
+  const commands = ['edits','operations','changes'].filter(key => key in row);
+  if (commands.length > 1 || ('node' in row && 'id' in row && nodeToken(tree,row.node) !== nodeToken(tree,row.id))) return;
+  const edits = commands.length ? row[commands[0]] : [];
+  if (!Array.isArray(edits) || edits.length > 80) return;
+  const declared = new Set<string>();
+  return {
+    node: nodeToken(tree, row.node ?? row.id),
+    severity: typeof row.severity === 'string' ? row.severity.toLowerCase() : row.severity,
+    reason: row.reason ?? row.explanation,
+    edits: edits.map(edit => normalizeEdit(edit, tree, declared)),
+  };
+}
+
+function normalizeReply(value: unknown, tree: TreeDiagram) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return;
+  const raw = value as Record<string, unknown>;
+  if (Object.keys(raw).some(key => !['answer','items','edits','node','reason','severity'].includes(key))) return;
+  let { items } = raw;
+  if ('edits' in raw) {
+    if ('items' in raw || !Array.isArray(raw.edits) || !raw.edits.length) return;
+    const first = raw.edits[0];
+    const op = first?.op ?? first?.operation;
+    const focus = op === 'add' ? first?.parent : op === 'wrap' ? first?.child : first?.id;
+    items = [{ node: raw.node ?? focus ?? tree.root, severity: raw.severity ?? 'error', reason: raw.reason ?? raw.answer, edits: raw.edits }];
+  }
+  if (!Array.isArray(items) || items.length > 80) return;
+  return {
+    answer: raw.answer,
+    items: items.map(item=>normalizeFinding(item,tree)),
+  };
+}
+
+function parsedReply(value: unknown, tree: TreeDiagram) {
+  return replySchema.safeParse(normalizeReply(value, tree));
 }
 
 export function readTreeReply(raw: string, task: TreeTask, tree: TreeDiagram, scope?: string): TreeReply {
-  const text = raw.trim().replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '');
+  const values = modelJsonValues(raw);
   if (task === 'ask') {
     // Some providers continue the prior review format even on follow-ups.
-    if (text.startsWith('{')) {
-      try { return { answer:replySchema.parse(JSON.parse(text)).answer, items:[] }; } catch { /* free text */ }
+    for (const value of values) {
+      const answer = replySchema.shape.answer.safeParse(value && typeof value === 'object' && Reflect.get(value, 'answer'));
+      if (answer.success) return { answer: answer.data, items: [] };
     }
-    return { answer:raw, items:[] };
+    return { answer: raw, items: [] };
   }
-  const reply = replySchema.parse(JSON.parse(text));
-  for (const item of reply.items) {
-    if (!tree.nodes.some(n => n.id === item.node)) throw Error('TREE_REFERENCE');
-    if (item.edits.length) editStructure(tree,item.edits,scope);
+  for (const value of values) {
+    const reply = parsedReply(value, tree);
+    if (!reply.success) continue;
+    if (reply.data.items.reduce((size, item) => size + item.edits.length, 0) > 80) throw Error('TREE_REPLY');
+    for (const item of reply.data.items) {
+      if (!tree.nodes.some(node => node.id === item.node)) throw Error('TREE_REFERENCE');
+      if (item.edits.length) editStructure(tree, item.edits, scope);
+    }
+    return reply.data;
   }
-  return reply;
+  throw Error('TREE_REPLY');
 }
 
 export function applySuggestions(tree: TreeDiagram, items: TreeIssue[], scope?: string) {
@@ -65,9 +139,160 @@ export function applySuggestions(tree: TreeDiagram, items: TreeIssue[], scope?: 
   return editStructure(tree,items.flatMap(item => item.edits),scope);
 }
 
-export function treeStreamText(raw: string, task: TreeTask) {
-  if (task === 'ask') return raw;
-  const match = raw.match(/"answer"\s*:\s*"((?:[^"\\]|\\.)*)/);
-  if (!match) return '';
-  try { return JSON.parse('"' + match[1] + '"') as string; } catch { return ''; }
+const commands = z.array(z.unknown()).min(1).max(80);
+const edit = z.strictObject({intent:z.literal('edit'), edits:commands, answer:z.string().optional()});
+const configuration = {
+  language:languageTag.optional(),
+  preset:z.enum(presetNames).optional(),theory:theoryPatch.optional(),duration:z.enum(['once','session','tree']).default('once'),
+};
+const transform = z.strictObject({
+  intent:z.literal('convert'),...configuration,node:nodeIdSchema.optional(),edits:commands.optional(),
+}).refine(plan => plan.language || plan.preset || plan.theory && Object.keys(plan.theory).length);
+const generate = z.strictObject({
+  intent:z.literal('generate'),original:z.string().trim().min(1).max(200_000),
+  ...configuration,
+  diagram:z.strictObject({root:nodeIdSchema,nodes:z.array(nodeSchema.omit({localTheory:true})).min(1).max(5000)}),
+});
+const candidate = z.strictObject({intent:z.literal('candidate'),choice:z.number().int().positive()});
+
+function checkedEdit(tree:TreeDiagram, edits:unknown[], scope?:string, visible?:ReadonlySet<string>) {
+  const declared = new Set<string>();
+  const commands = edits.map(item => editSchema.parse(normalizeEdit(item,tree,declared)));
+  const next = editStructure(tree,commands,scope);
+  const changes = treeChanges(tree,next);
+  if (!changes.length) throw Error('TREE_EMPTY');
+  if (visible) {
+    const hidden = new Set(tree.nodes.filter(node=>!visible.has(node.id)).map(node=>node.id));
+    if (changes.some(change=>hidden.has(change.id)) || commands.some(cmd=>
+      hidden.has(cmd.id) || 'parent' in cmd && hidden.has(cmd.parent) || 'child' in cmd && hidden.has(cmd.child) ||
+      'trace' in cmd && hidden.has(cmd.trace) || 'morph' in cmd && cmd.morph?.links?.some(link=>hidden.has(link.target))
+    )) throw Error('TREE_SCOPE');
+  }
+  return next;
+}
+
+// A finding can explain a problem even when the proposed change is unusable.
+// Only offer a button for an independently validated, complete edit group.
+function reviewFindings(value:Record<string,unknown>, tree:TreeDiagram, scope?:string, visible?:ReadonlySet<string>, suggestions=true) {
+  if (!Array.isArray(value.items) || value.items.length>80) throw Error('TREE_REPLY');
+  const notes:string[]=[];
+  if (typeof value.answer==='string' && value.answer.trim()) notes.push(visibleAnswer(replySchema.shape.answer.parse(value.answer)));
+  const known=new Set(tree.nodes.map(n=>n.id));
+  const items:TreeIssue[]=[];
+  const schema=replySchema.shape.items.element;
+  const onlyFindings=suggestions && Object.keys(value).every(key=>key==='answer' || key==='items' || key==='edits' && Array.isArray(value.edits) && !value.edits.length);
+  let budget=80;
+  for (const raw of value.items) {
+    if (!raw || typeof raw!=='object' || Array.isArray(raw)) continue;
+    const text=schema.shape.reason.safeParse(raw.reason ?? raw.explanation);
+    if (!text.success) continue;
+    const reason=visibleAnswer(text.data);
+    const node=nodeToken(tree,raw.node ?? raw.id);
+    if (typeof node!=='string' || !known.has(node) || visible && !visible.has(node)) {
+      notes.push(reason);
+      continue;
+    }
+    const parsed=onlyFindings ? schema.safeParse(normalizeFinding(raw,tree)) : undefined;
+    const severity=schema.shape.severity.safeParse(typeof raw.severity==='string' ? raw.severity.toLowerCase() : raw.severity);
+    const item:TreeIssue={node,severity:severity.success ? severity.data : 'unknown',reason,edits:[]};
+    if (parsed?.success && parsed.data.edits.length) {
+      const edits=parsed.data.edits;
+      budget-=edits.length;
+      if (budget<0) throw Error('TREE_REPLY');
+      try {
+        validateTransition(tree,checkedEdit(tree,edits,scope,visible));
+        item.edits=edits;
+      } catch (error) {
+        if (!(error instanceof z.ZodError || error instanceof Error && error.message.startsWith('TREE_'))) throw error;
+      }
+    }
+    items.push(item);
+  }
+  if (!notes.length && !items.length) throw Error('TREE_REPLY');
+  return {kind:'discussion' as const,answer:[...new Set(notes)].join('\n').slice(0,20000),items};
+}
+
+// A text answer can include observations, but cannot offer executable edits.
+const reviewAnswer=dialogue.extend({answer:z.string().trim().max(100_000).nullish(),items:z.array(z.unknown()).max(80).nullish()});
+
+export function treePlan(raw:string, task:TreeTask, tree:TreeDiagram, scope?:string, theory:TreeTheory = inferTheory(tree),
+  generationTheory = theory, visible?:ReadonlySet<string>) {
+  const value = envelope(raw);
+  if (value === undefined) return {kind:'discussion' as const,answer:visibleAnswer(raw),items:[] as TreeIssue[]};
+  const answer = (task==='review' || task==='ask' ? reviewAnswer : dialogue).safeParse(value);
+  if (answer.success) {
+    if ('items' in answer.data && answer.data.items?.length) return reviewFindings(answer.data,tree,scope,visible,false);
+    if (!answer.data.answer) throw Error('TREE_REPLY');
+    return {kind:'discussion' as const,answer:visibleAnswer(answer.data.answer),items:[] as TreeIssue[]};
+  }
+  const intent = value && typeof value === 'object' && 'intent' in value ? value.intent : undefined;
+  if (intent === undefined || intent === 'review' || intent === 'suggest') {
+    if (!value || typeof value !== 'object' || Array.isArray(value)) throw Error('TREE_REPLY');
+    const cleaned = {...value} as Record<string,unknown>;
+    delete cleaned.intent;
+    if (task!=='ask' && (task==='review' || intent==='review' || intent==='suggest') && Array.isArray(cleaned.items)) {
+      return reviewFindings(cleaned,tree,scope,visible);
+    }
+    if (task === 'ask' || task === 'auto' && !intent && cleaned.edits || !cleaned.items && !cleaned.edits && typeof cleaned.answer === 'string') {
+      return {kind:'discussion' as const,answer:visibleAnswer(replySchema.shape.answer.parse(cleaned.answer)),items:[] as TreeIssue[]};
+    }
+    const result = readTreeReply(JSON.stringify(cleaned),'review',tree,scope);
+    if (visible) for (const item of result.items) {
+      if (!visible.has(item.node)) throw Error('TREE_SCOPE');
+      if (item.edits.length) checkedEdit(tree,item.edits,scope,visible);
+    }
+    const fixes = result.items.filter(item => item.severity === 'error' && item.edits.length);
+    if (task === 'fix' && !intent && fixes.length) {
+      return {kind:'change' as const,next:validateTransition(tree,applySuggestions(tree,fixes,scope))};
+    }
+    for (const item of result.items) {
+      item.reason = visibleAnswer(item.reason);
+      if (item.edits.length) validateTransition(tree,editStructure(tree,item.edits,scope));
+    }
+    return {kind:'discussion' as const,answer:visibleAnswer(result.answer),items:result.items};
+  }
+  if (task === 'review' || task === 'ask') throw Error('TREE_SCOPE');
+  if (intent === 'edit') {
+    const plan = edit.parse(value);
+    return {kind:'change' as const,next:validateTransition(tree,checkedEdit(tree,plan.edits,scope,visible))};
+  }
+  if (intent === 'accept' || intent === 'reject') return {kind:'previous' as const,...previousAction.parse(value)};
+  if (intent === 'convert') {
+    const plan = transform.parse(value);
+    const config = configureTheory(theory,plan.preset,plan.theory);
+    const target = plan.node ?? scope ?? tree.root;
+    if (scope && !subtreeIds(tree,scope).has(target) || visible && !visible.has(target)) throw Error('TREE_SCOPE');
+    if (target !== tree.root) {
+      if (plan.duration !== 'once' || plan.language && plan.language !== tree.analysis?.language) throw Error('TREE_SCOPE');
+      const branch = convertConstituent(tree,target,config);
+      const next = plan.edits ? validateTransition(branch.next,checkedEdit(branch.next,plan.edits,branch.root,visible)) : branch.next;
+      return {kind:'change' as const,next};
+    }
+    const source = plan.language && tree.analysis ? {...tree,analysis:{...tree.analysis,language:plan.language}} : tree;
+    const projected = convertTheory(source,config,plan.duration === 'tree');
+    const next = plan.edits ? validateTransition(projected,checkedEdit(projected,plan.edits,undefined,visible)) : projected;
+    return {kind:'change' as const,next,duration:plan.duration};
+  }
+  if (scope && scope !== tree.root) throw Error('TREE_SCOPE');
+  if (intent === 'candidate') return {kind:'candidate' as const,...candidate.parse(value)};
+  if (intent === 'generate') {
+    if (!tree.analysis || tree.kind === 'dependency') throw Error('TREE_MODE');
+    const plan = generate.parse(value);
+    const {language,mode,convention,preference,display} = tree.analysis;
+    const config = configureTheory(generationTheory,plan.preset,plan.theory);
+    let next = treeDiagramSchema.parse({...plan.diagram,form:tree.form,
+      analysis:{mode,language:plan.language ?? language,convention,original:plan.original,display,theory:config,
+        preference:plan.duration === 'tree' ? config : preference ?? (plan.preset || plan.theory ? generationTheory : undefined)}});
+    const labels = new Set(next.nodes.filter(n=>n.children.length).map(n=>n.label));
+    const neutral = config.mode==='syntax' && (!next.form || ['constituency','bare','xbar'].includes(next.form)) &&
+      (config.clause!=='S' && labels.has('S') && !labels.has(config.clause) ||
+        config.dp && labels.has('NP') && (labels.has('DT') || labels.has('Det')) && !labels.has('DP'));
+    if (neutral || config.framework==='distributed' && !next.nodes.some(n=>n.label.startsWith('√')) &&
+      next.nodes.some(n=>n.morph?.roles?.includes('root'))) {
+      const base = {...next,analysis:{...next.analysis!,theory:undefined},form:mode==='syntax'?'constituency' as const:undefined};
+      next = convertTheory(base,config,plan.duration==='tree');
+    }
+    return {kind:'generate' as const,next:validateTransition(tree,next,true),duration:plan.duration};
+  }
+  return {kind:'previous' as const,...previousAction.parse(value)};
 }

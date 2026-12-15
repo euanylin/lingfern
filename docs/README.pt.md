@@ -119,6 +119,8 @@ Ative **Movimento** e arraste o constituinte para o novo nó pai. Cada passo dei
 
 **Árvore morfológica** · Introduza uma palavra inglesa como `unlockable`, uma segmentação ou etapas como `happy → happiness`. Prima **Enter**, escolha uma leitura e edite o rótulo do nó. O balão de conversa abre o assistente com competências específicas de cada modo. A análise local funciona sem API.
 
+Abra **Teoria** para escolher uma predefinição, ajustar cada hipótese e comparar as duas árvores. Os nós ocultos continuam a fazer parte da análise.
+
 Rascunhos sem nome ficam no dispositivo. A sincronização das conversas de árvores com nome pode ser ativada separadamente. **Guardar** adiciona uma versão com nome ao histórico. Exporte em JSON para continuar a editar ou em SVG, PNG, WebP, JPEG ou PDF para apresentar.
 
 <a id="readme-offline"></a>
@@ -166,6 +168,8 @@ O cartão mostra a sincronização em curso, concluída, pendente offline ou fal
 ## Escrita, IA e MCP
 
 Edite e exporte documentos locais em [Escrita](https://lingfern.com/writing). No assistente, use `+` para explorar as opções, `/` para escolher uma habilidade e `@` para selecionar um pacote.
+
+Descreva a alteração por palavras suas. As alterações claras podem ser aplicadas diretamente e anuladas. Para comparar opções, peça alternativas e escolha uma na conversa.
 
 Em **[Configurações → API](https://lingfern.com/settings/api)**, adicione uma chave e escolha um modelo. Os assistentes da árvore e do companheiro do dia usam o modelo de escrita. Leitura e escuta podem usar modelos diferentes. [Guia de escrita e API em inglês](writing.md)
 

@@ -119,6 +119,8 @@ Aktifkan **Pemindahan** dan seret konstituen ke simpul induk baru. Setiap langka
 
 **Pohon morfologi** · Masukkan kata bahasa Inggris seperti `unlockable`, pemenggalan morfem, atau tahapan seperti `happy → happiness`. Tekan **Enter**, pilih tafsiran dan edit label simpul. Ikon gelembung percakapan membuka asisten dengan keterampilan khusus tiap mode. Analisis lokal tidak memerlukan API.
 
+Buka **Teori** untuk memilih prasetel, menyesuaikan asumsi dan membandingkan kedua pohon. Simpul yang disembunyikan tetap tersimpan dalam analisis.
+
 Draf tanpa nama tetap di perangkat ini. Sinkronisasi obrolan untuk pohon bernama dapat diaktifkan secara terpisah. **Simpan** menambahkan salinan bernama ke riwayat. Ekspor JSON untuk pengeditan lanjutan atau SVG, PNG, WebP, JPEG atau PDF untuk presentasi.
 
 <a id="readme-offline"></a>
@@ -166,6 +168,8 @@ Kartu menampilkan sedang sinkron, sudah sinkron, menunggu offline, atau gagal se
 ## Menulis, AI, dan MCP
 
 Edit dan ekspor dokumen lokal di [Menulis](https://lingfern.com/writing). Di asisten, gunakan `+` untuk melihat daftar, `/` untuk memilih keterampilan, dan `@` untuk memilih paket.
+
+Jelaskan perubahan dengan kata-kata sendiri. Perubahan yang jelas dapat langsung diterapkan dan diurungkan. Untuk membandingkan pilihan, minta beberapa alternatif lalu pilih satu dalam percakapan.
 
 Tambahkan kunci dan pilih model di **[Pengaturan → API](https://lingfern.com/settings/api)**. Asisten pohon struktur dan Teman hari ini menggunakan model Menulis. Anda dapat memilih model tersendiri untuk membaca dan menyimak. [Panduan menulis dan API dalam bahasa Inggris](writing.md)
 

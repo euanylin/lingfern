@@ -102,7 +102,7 @@ const beWords = new Set(['be', 'am', 'is', 'are', 'was', 'were', 'been', 'being'
 const haveWords = new Set(['have', 'has', 'had', "'s", "'d"]);
 const modalWords = new Set(['will', 'would', 'can', 'could', 'may', 'might', 'shall', 'should', 'must']);
 const lexicalLinkingVerbs = new Set('appear become fall feel get go grow look remain seem smell sound stay taste turn'.split(' '));
-const plainObjectVerbs = new Set('acquire buy choose collect deliver discover need obtain order own purchase receive remove repair request require seek sell send use want'.split(' '));
+const plainObjectVerbs = new Set('acquire buy choose collect deliver discover enjoy hate love need obtain order own prefer purchase receive remove repair request require seek sell send use want'.split(' '));
 const custodyVerbs = new Set('arrest charge detain interrogate interview question release search summon'.split(' '));
 const directionalAdverbs = new Set(['ahead', 'ahead of', 'backward', 'forward', 'in', 'inside', 'outside', 'overhead', 'home', 'abroad', 'upstairs', 'downstairs']);
 const determinerWords = new Set('the a an this that these those some any no every each another either neither such all both half my your his her its our their'.split(' '));
@@ -742,6 +742,9 @@ function guessTag(word: string, index: number, previous?: string, next?: string)
   // A plural is a noun unless the previous word makes a subject-verb reading likely.
   if (isPlural(key)) out.push({ tag: 'NNS', cost: 1.0 });
   if (index > 0 && /^\p{Lu}/u.test(word)) out.push({ tag: 'NNP', cost: 1.2 });
+  if (!out.length && previous && fallbackLemmas(previous.toLowerCase(),'verb').some(lemma => plainObjectVerbs.has(lemma))) {
+    out.push({ tag: 'NN', cost: 0.7 });
+  }
   if (!out.length) out.push({ tag: 'NN', cost: 1.6 }, { tag: 'JJ', cost: 1.9 }, { tag: 'VB', cost: 2.1 });
   return out;
 }

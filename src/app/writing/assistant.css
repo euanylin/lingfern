@@ -80,7 +80,9 @@
   .writing-assistant-mark[data-thinking] [data-part] { opacity: 1; transform: none; }
 }
 .writing-proposal { background: var(--raised); padding: 12px; border-radius: var(--corner-radius); margin-block-end: 10px; }
-.writing-proposal h3 { margin: 0 0 6px; font: inherit; font-weight: 650; overflow-wrap: anywhere; }
+.writing-proposal > h3 { margin: 0 0 6px; font: inherit; font-weight: 650; overflow-wrap: anywhere; }
+.writing-diff .writing-proposal-text { margin-block: 8px; max-block-size: min(20rem, 36dvh); overflow: auto; }
+.writing-proposal-text :is(p, li, h1, h2, h3, h4, h5, h6) { white-space: pre-wrap; }
 .writing-chat-replies { padding-block-start: 6px; }
 .writing-chat-replies .button { padding-inline: 10px; }
 .writing-chat-compose {
@@ -263,6 +265,7 @@
   border-right: 1.4px solid currentColor; border-bottom: 1.4px solid currentColor;
   transform: translateY(-1px) rotate(45deg); transition: transform 160ms ease;
 }
+.writing-compose-options .setting-trigger::after { content: none; }
 .writing-chat-compose .setting-trigger[aria-expanded=true]::after {
   transform: translateY(1px) rotate(225deg);
 }
@@ -423,14 +426,26 @@
 .writing-extension-heading { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 8px; overflow-wrap: anywhere; }
 .writing-extension-heading > span { font-size: .75rem; color: var(--muted); }
 .writing-assistant pre { max-height: 19em; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; border-radius: var(--corner-radius); }
-.writing-chat-markdown { white-space: normal; }
+.writing-chat-markdown { min-width: 0; white-space: normal; overflow-wrap: anywhere; }
 .writing-chat-markdown > :first-child { margin-block-start: 0; }
 .writing-chat-markdown > :last-child { margin-block-end: 0; }
-.writing-chat-markdown pre { padding: 10px; background: var(--raised); }
-.writing-chat-markdown :is(p, ul, ol, table, blockquote) { margin-block: 0 10px; }
-.writing-chat-markdown table { display: block; max-width: 100%; overflow: auto; border-collapse: collapse; }
+.writing-chat-markdown :is(h1, h2, h3, h4, h5, h6) { margin: 0 0 8px; font-size: 1rem; line-height: 1.35; }
+.writing-chat-markdown h1 { font-size: 1.15rem; }
+.writing-chat-markdown :is(p, ul, ol, table, blockquote, pre, details, .chat-figure) { margin-block: 0 10px; }
+.writing-chat-markdown blockquote { margin-inline: 0; padding-inline-start: 10px; border-inline-start: 2px solid var(--line); }
+.writing-chat-markdown :is(pre, table, svg, img, math) { max-width: 100%; }
+.writing-chat-markdown pre { padding: 10px; overflow: auto; background: var(--raised); }
+.writing-chat-markdown :not(pre) > code { padding: 0 4px; border-radius: 4px; background: var(--raised); }
+.writing-chat-markdown table { display: block; overflow: auto; border-collapse: collapse; }
 .writing-chat-markdown :is(th, td) { padding: 4px 6px; border: 1px solid var(--line); }
-.writing-chat-markdown img { display: none; }
+.writing-chat-markdown hr { margin: 12px 0; border: 0; border-top: 1px solid var(--line); }
+.writing-chat-markdown a { color: var(--accent); }
+.writing-chat-markdown img, .writing-chat-markdown svg { display: block; width: 100%; height: auto; }
+.writing-chat-markdown .chat-figure { display: block; max-width: 100%; }
+.writing-chat-markdown .chat-figure iframe { display: block; width: 100%; height: 100%; border: 0; background: transparent; }
+.writing-chat-markdown summary { cursor: pointer; }
+.writing-chat-markdown kbd { padding: 0 4px; border: 1px solid var(--line); border-radius: 4px; font-size: .85em; }
+.writing-chat-markdown .chat-task { margin-inline-end: .35em; }
 .writing-chat-settings input:not([type=checkbox], [type=radio], [type=file], [type=range]) { min-height: 44px; }
 .writing-chat .writing-chat-settings :is(input:not([type=checkbox], [type=radio], [type=file], [type=range]), textarea, select) {
   padding: 6px 10px; font-size: .875rem; border-radius: var(--corner-radius);

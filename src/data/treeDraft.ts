@@ -16,7 +16,7 @@ const stepSchema = z.object({
   generated: z.boolean(),
   selected: z.string().max(10).optional(),
 }).strict();
-const historyStep = stepSchema.required({ selected: true, sourceState: true });
+const historyStep = stepSchema.required({ selected: true, sourceState: true }).extend({group:z.uuid().optional()});
 export type TreeStep = z.infer<typeof historyStep>;
 export type TreeChatLine = z.infer<typeof chatLine>;
 const treeDraftSchema = stepSchema.extend({
@@ -91,6 +91,19 @@ function encode(draft: TreeDraft) {
 }
 
 const key = (profileId: string) => `profile:${profileIdSchema.parse(profileId)}:treeDraft`;
+
+// Selection and chat-only saves are independent of an in-flight analysis.
+export function treeIdentity(id:string|undefined,diagram:TreeDraft['diagram']) {
+  return canonicalJson([id ?? null,JSON.parse(JSON.stringify(diagram))]);
+}
+export async function treeDraftState(profileId:string) {
+  const row = await settings.get(key(profileId));
+  if (!row) return;
+  try {
+    const draft = JSON.parse(row.value);
+    return {id:draft.workId as string | undefined,identity:treeIdentity(draft.workId,draft.diagram)};
+  } catch { return; }
+}
 
 // Older undo stacks and chat entries can be incompatible even when the
 // actual board is intact. Never relax validation of the tree itself.

@@ -7,6 +7,7 @@ import type { PosLookup } from './wordnet-pos';
 import { isTraceLabel, labelIndex, movementPairs, nextIndex, normalizeMovementLabel, normalizeTreeInput, withIndex, withoutIndex } from './tree-movement';
 import { discourseAdverb, headIndex, isFiniteVerbPhrase, isQuotedWhQuestion, isReportingVerb, presentReportingAside, presentTree, phraseDependencies, quotedReportingArguments, rowsToDependency, type RawNode } from './tree-forms';
 import { fallbackPos, fallbackVerbReadings } from './tree-lexicon';
+import { dependencyReadings, syntaxReadings, type Reading } from './tree-ambiguity';
 export { blankTree, isClearedTree, orderedDependencyNodes, treeDiagramSchema, treeFormRoot, treeForms, type TreeDiagram, type TreeForm } from './tree-diagram';
 export { estimateLabelWidth, labelLines, layoutTree, treeArrowPath, treeArrowPoints, treeEdgeLabelPoint, treePdf, treeSvg, type TreeLayout, type TreePdfLabel } from './tree-render';
 
@@ -632,6 +633,10 @@ function auxiliaryTag(word: string, slot?: VerbSlot, nextPredicate?: Raw) {
 }
 
 export function drawModelConstituency(source: string, brackets: string, form: TreeForm = 'constituency') {
+  return modelPhrase(source,brackets,form,false).diagram;
+}
+
+function modelPhrase(source: string, brackets: string, form: TreeForm, candidates: boolean): ProjectedTree {
   const root = parseBrackets(checkedTreeInput(brackets));
   if (root.label !== 'S1' || root.children.length !== 1) throw new Error('TREE_PARSE');
   const words: string[] = [];
@@ -711,12 +716,12 @@ export function drawModelConstituency(source: string, brackets: string, form: Tr
   }
   recoverClauseGrammar(clause);
   const annotated = recoverModelRelativeBoundary(source, clause) ?? indexMovement(clause, 'model');
-  const diagram = assign(presentTree(annotated, form), form, false);
-  if (form === 'xbar' || form === 'bare') {
-    const literalTraceIndices = new Set(words.filter(isTraceLabel).map(word => labelIndex(word)!));
-    if (!matchesModelSurface(source, surfaceWords(diagram, literalTraceIndices))) throw new Error('TREE_PARSE');
-  }
-  return diagram;
+  return phraseViews(annotated,form,false,candidates,diagram => {
+    if (form === 'xbar' || form === 'bare') {
+      const literalTraceIndices = new Set(words.filter(isTraceLabel).map(word => labelIndex(word)!));
+      if (!matchesModelSurface(source, surfaceWords(diagram, literalTraceIndices))) throw new Error('TREE_PARSE');
+    }
+  });
 }
 
 function parseOutline(input: string) {
@@ -850,6 +855,7 @@ function readModelCcg(source: string, auto: string) {
 
 type PreparedCcg = {
   diagram: TreeDiagram;
+  readings?: Reading[];
   quoteRetry?: { text: string; convert(output: string): TreeDiagram | undefined };
 };
 
@@ -908,11 +914,15 @@ function prepareInterruptedCcg(source: string, pos?: PosLookup): PreparedCcg | u
   } catch { /* Other quote patterns still use the standard parser. */ }
 }
 
-export function prepareModelCcg(source: string, auto: string): PreparedCcg {
+export function prepareModelCcg(source: string, auto: string, candidates = false): PreparedCcg {
   const interrupted = prepareInterruptedCcg(source);
   if (interrupted) return interrupted;
   const model = readModelCcg(source, auto);
-  const original = () => ({ diagram: assign(model.root, 'ccg', false) });
+  const original = () => {
+    const project = (tree: Raw) => assign(tree,'ccg',false);
+    const diagram = project(model.root);
+    return {diagram,readings:candidates ? syntaxReadings(model.root,diagram,project) : undefined};
+  };
   const closingMark = /^["“]/u.test(source.trimStart()) ? model.words.findIndex((word, i) => i > 0 && /^["”]$/u.test(word)) : -1;
   const modifier = (node: Raw) => sentenceModifier.test(ccgCategory(node));
   const mayMislabel = closingMark >= 0 && model.terminals.slice(closingMark + 1).some(modifier);
@@ -1001,14 +1011,36 @@ export function drawModelCcg(source: string, auto: string) {
 }
 
 export type ModelAnalysis = { source: string; form: TreeForm; output: string; isolatedQuote?: string };
-export type ProjectedTree = { diagram: TreeDiagram; retryQuote?: string; retainedQuote?: boolean };
+type ProjectionSource = { basis?: TreeDiagram };
+export type ProjectedTree = ProjectionSource & {
+  diagram: TreeDiagram; readings?: (Reading & ProjectionSource)[]; retryQuote?: string; retainedQuote?: boolean;
+};
+
+// Lexical bare labels discard the categories needed for later reanalysis.
+// Carry the chosen parse alongside its projection, including each alternative.
+function phraseViews(raw:RawNode,form:TreeForm,written:boolean,candidates:boolean,check?:(tree:TreeDiagram)=>void):ProjectedTree {
+  const sources = candidates && (form === 'xbar' || form === 'bare') ? new Map<TreeDiagram,TreeDiagram>() : undefined;
+  const project = (tree:RawNode) => {
+    const diagram = form === 'dependency' ? dependencyDiagram(tree,!written) : assign(presentTree(tree,form),form,written);
+    check?.(diagram);
+    if (sources) sources.set(diagram,assign(tree,'constituency',written));
+    return diagram;
+  };
+  const diagram = project(raw);
+  const readings = candidates && !written ? syntaxReadings(raw,diagram,project) : undefined;
+  if (!sources) return {diagram,readings};
+  return {diagram,basis:sources.get(diagram),readings:readings?.map(item=>({...item,basis:sources.get(item.diagram)}))};
+}
 
 export function projectTreeModel({ source, form, output, isolatedQuote }: ModelAnalysis): ProjectedTree {
-  if (form === 'dependency') return { diagram: drawInstalledDependency(source, output) };
-  if (form !== 'ccg') return { diagram: drawModelConstituency(source, output, form) };
-  const { diagram, quoteRetry } = prepareModelCcg(source, output);
+  if (form === 'dependency') {
+    const diagram = drawInstalledDependency(source, output);
+    return {diagram,readings:dependencyReadings(diagram)};
+  }
+  if (form !== 'ccg') return modelPhrase(source,output,form,true);
+  const { diagram, readings, quoteRetry } = prepareModelCcg(source, output, true);
   const withQuote = isolatedQuote && quoteRetry?.convert(isolatedQuote);
-  return { diagram: withQuote || diagram, retryQuote: quoteRetry?.text, retainedQuote: Boolean(withQuote) };
+  return { diagram: withQuote || diagram, readings:withQuote ? undefined : readings, retryQuote: quoteRetry?.text, retainedQuote: Boolean(withQuote) };
 }
 
 function wrappedAdverb(lines: string[]) {
@@ -1068,25 +1100,29 @@ export function isWrittenTreeInput(input: string) {
 }
 
 export function drawTree(input: string, form: TreeForm = 'constituency', pos?: PosLookup) {
+  return projectTreeInput(input,form,pos,false).diagram;
+}
+
+export function projectTreeInput(input: string, form: TreeForm = 'constituency', pos?: PosLookup, candidates = true): ProjectedTree {
   const text = checkedTreeInput(input);
-  if (autoStart.test(text)) return assign(parseCcgAuto(text), 'ccg', false);
+  if (autoStart.test(text)) return {diagram:assign(parseCcgAuto(text), 'ccg', false)};
   const header = treeFormHeader.exec(text);
   if (header) {
     const builtForm = treeForms.find(value => value === header[1]);
     const body = text.slice(header[0].length).trimStart();
     if (!builtForm || builtForm === 'dependency' || !body.startsWith('[')) throw new Error('TREE_PARSE');
-    return assign(parseBrackets(body), builtForm);
+    return {diagram:assign(parseBrackets(body), builtForm)};
   }
   const dependency = parseDependency(text);
-  if (dependency) return dependency;
+  if (dependency) return {diagram:dependency};
   const written = isWrittenTreeInput(text);
   if (!written && form === 'ccg') {
     const interrupted = prepareInterruptedCcg(text, pos);
-    if (interrupted) return interrupted.diagram;
+    // The model retry callback cannot cross the analysis worker boundary.
+    if (interrupted) return {diagram:interrupted.diagram};
   }
   const raw = written ? text.startsWith('(') || text.startsWith('[') ? parseBrackets(text) : parseOutline(text) : parseTaggedSentence(text, pos, form === 'dependency');
-  if (form === 'dependency') return dependencyDiagram(raw, !written);
-  return assign(presentTree(raw, form), form, written);
+  return phraseViews(raw,form,written,candidates);
 }
 
 function dependencyDiagram(raw: RawNode, expandMarkers = false) {

@@ -1,11 +1,43 @@
 const syntax = new Set(['*', '_', '~', '`', '>', '#', '|']);
 const space = (character: string) => /\s/.test(character);
 
-const normalize = (text: string) => text.replace(/[*_~`>#|]/g, '').replace(/\s+/g, ' ').trim();
+export const normalize = (text: string) => text.replace(/[*_~`>#|]/g, '').replace(/\s+/g, ' ').trim();
 
 export type Range = { start: number; end: number };
-export type DocumentSelection = Range & { source: string };
+type WordPoint = { paragraph: number; offset: number };
+export type WordSelection = { anchor: WordPoint; head: WordPoint; text: string };
+export type DocumentSelection = Range & { source: string; word?: WordSelection };
 export type ReportSelection = (selection?: DocumentSelection | null) => void;
+
+// Repeated paragraphs are safe to address by position only when the entire
+// visible paragraph sequence agrees with the stored source, in order.
+export function orderedRange(markdown: string, paragraphs: readonly { text: string; acceptedText: string }[], word: WordSelection) {
+  if (!word.text.trim()) return;
+  const [from, to] = [word.anchor, word.head].sort((a,b) => a.paragraph - b.paragraph || a.offset - b.offset);
+  if (from.paragraph < 0 || to.paragraph >= paragraphs.length) return;
+  const content = markdown.matchAll(/[^\r\n]+/g);
+  const lines = paragraphs.map(({text})=>text ? content.next().value : undefined);
+  if (!content.next().done || paragraphs.some(({text,acceptedText},i) =>
+    text !== acceptedText || (text && text !== lines[i]?.[0] && lines[i]?.[0].replace(/\*|~~|_|<\/?u>/gi,'') !== text))) return;
+  const edge = (point: WordPoint, end: boolean) => {
+    const line = lines[point.paragraph];
+    if (!line) return;
+    const text = paragraphs[point.paragraph].text;
+    if (point.offset < 0 || point.offset > text.length) return;
+    if (line[0] === text) return line.index + point.offset;
+    let cursor = 0;
+    for (const item of line[0].matchAll(/~~|<\/?u>|[\s\S]/gi)) {
+      if (item[0].length > 1 || item[0] === '*' || item[0] === '_') continue;
+      if (cursor++ === point.offset - Number(end)) return line.index + item.index + Number(end);
+    }
+  };
+  const start = edge(from,false), end = edge(to,true);
+  if (start === undefined || end === undefined || end <= start) return;
+  const selected = markdown.slice(start,end);
+  // Leave ranges that cross a style boundary to the balanced fallback.
+  if (selected.replace(/[\r\n]+/g,'\n') !== word.text.replace(/[\r\n]+/g,'\n')) return;
+  return { start, end };
+}
 
 export function tolerantRange(markdown: string, text: string, from = 0, to = markdown.length): Range | undefined {
   const needle = normalize(text);

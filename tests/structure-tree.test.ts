@@ -1,8 +1,9 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { analyzeWord, morphologyView } from '../src/shared/morphology';
+import { candidateChoices } from '../src/shared/tree-candidates';
 import { drawTree, addChild, removeNode, moveNode, renameNode, treeDiagramSchema, treeForms, treeSource, layoutTree, treeSvg, type TreeDiagram } from '../src/shared/tree';
 import { editStructure, treeDiff } from '../src/shared/structure-edits';
-import { applySuggestions, readTreeReply, requestedTask, treeStreamText, type TreeIssue } from '../src/shared/tree-agent';
+import { applySuggestions, readTreeReply, treePlan, type TreeIssue } from '../src/shared/tree-agent';
 import { parseStructure } from '../src/app/StructureTools';
 import { streamProvider } from '../src/app/api/provider';
 import { writingRoute } from '../worker/writing';
@@ -106,16 +107,50 @@ it('validates referenced nodes, cycles and selection boundaries before committin
   expect(() => editStructure(tree,[{op:'add',id:'n2',parent:'n1',label:'bad'}])).toThrow();
   expect(tree).toEqual(snapshot);
 });
-it('accepts explicit commands only, rejects ambiguous or conflicting changes and streams the explanation', () => {
+it('rejects a malformed group as a whole and never executes a nested example', () => {
+  const tree = drawTree('[S NP VP]');
+  const edit = {op:'set',id:'n2',label:'X'};
+  const item = {node:'n2',severity:'error',reason:'category',edits:[edit]};
+  const valid = {answer:'Changed',items:[item]};
+  for (const value of [
+    {example:valid}, { ...valid, items:[item,{...item, edits:[null]}] },
+    { ...valid, edits:[edit] }, { ...valid, changes:[edit] }, { ...valid, items:[{...item, edits:[{...edit,operation:'remove'}]}] },
+    { ...valid, items:[{...item, edits:[edit], operations:[]}] },
+  ]) expect(() => readTreeReply(JSON.stringify(value),'fix',tree)).toThrow();
+  expect(() => readTreeReply(JSON.stringify(valid)+'\n'+JSON.stringify(valid),'fix',tree)).toThrow();
+  expect(tree.nodes[1].label).toBe('NP');
+});
+
+it('distinguishes a new id from a label on a different node in the same set of commands', () => {
+  const tree = drawTree('[S word VP]');
+  const reply = readTreeReply(JSON.stringify({answer:'Add layer',edits:[
+    {op:'wrap',child:'n3 · VP',id:'word',label:'VP'},
+    {op:'set',id:'word',label:'New layer'},
+  ]}),'fix',tree,'n3');
+  const changed = applySuggestions(tree,reply.items,'n3');
+  expect(changed.nodes.find(node=>node.id==='n2')?.label).toBe('word');
+  expect(changed.nodes.find(node=>node.id==='word')?.label).toBe('New layer');
+  expect(()=>readTreeReply(JSON.stringify({answer:'Rename',edits:[{op:'set',id:'n3 · Another',label:'X'}]}),'fix',tree)).toThrow();
+});
+
+it('accepts explicit commands only, rejects ambiguous or conflicting changes and withholds unconfirmed changes', () => {
   const tree = drawTree('[S NP VP]');
   const issue: TreeIssue = { node:'n2',severity:'error',reason:'reason',edits:[{op:'set',id:'n2',label:'X'}] };
   const raw = JSON.stringify({answer:'Checked',items:[issue]});
   expect(readTreeReply(raw,'ask',tree).items).toEqual([]);
+  expect(readTreeReply('{"answer":"Two children"}','ask',tree)).toEqual({answer:'Two children',items:[]});
+  expect(readTreeReply('{"answer":"Read only","edits":[{"op":"remove","id":"n2"}]}','ask',tree))
+    .toEqual({answer:'Read only',items:[]});
+  const added = readTreeReply(JSON.stringify({answer:'Added',edits:[{op:'add',parent:'S',id:'n4',label:'Adv'}]}),'fix',tree);
+  expect(added.items[0].node).toBe('n1');
+  expect(applySuggestions(tree,added.items).nodes.at(-1)?.label).toBe('Adv');
   expect(readTreeReply(raw,'review',tree).items).toEqual([issue]);
-  expect(treeStreamText(raw.slice(0,16),'review')).toMatch(/^Check/);
-  expect(requestedTask('请直接修正选中的节点')).toBe('fix');
-  expect(requestedTask('如何修正？')).toBe('ask');
-  expect(requestedTask('检查选区')).toBe('review');
+  const fenced = 'Use this change:\n```json\n' + JSON.stringify({ answer: 'Renamed', items: [{ node: 'NP', severity: 'Error', reason: 'category', edits: [{ operation: 'set', id: 'NP', label: 'Nom' }] }] }) + '\n```';
+  expect(readTreeReply(fenced, 'fix', tree).items[0]).toMatchObject({ node: 'n2', severity: 'error', edits: [{ op: 'set', id: 'n2', label: 'Nom' }] });
+  expect(readTreeReply(JSON.stringify({ answer: 'Label', edits: [{ op: 'set', id: 'VP', label: 'Verb' }] }), 'review', tree).items[0]).toMatchObject({ node: 'n3', edits: [{ op: 'set', id: 'n3', label: 'Verb' }] });
+  expect(tree.nodes.map(node => node.label)).toEqual(['S', 'NP', 'VP']);
+  expect(treePlan('No change required.','auto',tree).kind).toBe('discussion');
+  expect(()=>treePlan('I have updated your tree.','auto',tree)).toThrow('UNCONFIRMED_RESULT');
   expect(() => applySuggestions(tree,[issue,issue])).toThrow();
   expect(applySuggestions(tree,[issue]).nodes[1].label).toBe('X');
   expect(tree.nodes[1].label).toBe('NP');
@@ -314,4 +349,42 @@ it('preserves custom morphology labels and quotes edited leaves in bracket text'
   const text = treeSource(tree);
   expect(text).toBe('[Noun [Adj "happy [ɑ̃]"] [Suffix -ness]]');
   expect(treeSource(analyze(text))).toBe(text);
+});
+
+it('tells same-sentence candidates apart by attachment, not the analysis paragraph', () => {
+  const sentence = 'He killed her with the gun';
+  const reason = '位置：PP (n18) 原为 V\' (n10) 的附加语，现改挂到 NP (n14) 内的新 N\' (n28)。词序仍为 He killed her with the gun。';
+  const leaf = (id: string, label: string) => ({ id, label, children: [] as string[] });
+  const phrase = (id: string, label: string, children: string[]) => ({ id, label, children });
+  const shared = [
+    phrase('s', 'S', []),
+    phrase('np1', 'NP', ['he']), leaf('he', 'He'),
+    leaf('v', 'killed'), leaf('her', 'her'),
+    phrase('pp', 'PP', ['p', 'np3']), leaf('p', 'with'),
+    phrase('np3', 'NP', ['det', 'n']), leaf('det', 'the'), leaf('n', 'gun'),
+  ];
+  const diagram = (vpChildren: string[], objectChildren: string[], reading?: string): TreeDiagram => ({
+    root: 's',
+    nodes: shared.map(node => node.id === 's' ? phrase('s', 'S', ['np1', 'vp']) : node).concat([
+      phrase('vp', 'VP', vpChildren),
+      phrase('np2', 'NP', objectChildren),
+    ]),
+    analysis: { mode: 'syntax', language: 'en', convention: 'test', original: sentence, ...(reading ? { reading } : {}) },
+  });
+  const choices = candidateChoices([
+    { diagram: diagram(['v', 'np2', 'pp'], ['her']) },
+    { diagram: diagram(['v', 'np2'], ['her', 'pp'], reason) },
+  ]);
+  expect(choices.map(choice => choice.label)).toEqual([sentence, sentence]);
+  expect(choices.map(choice => choice.detail)).toEqual(['with the gun · PP←VP', 'with the gun · PP←NP']);
+  const same = candidateChoices([
+    { diagram: diagram(['v', 'np2', 'pp'], ['her'], reason) },
+    { diagram: diagram(['v', 'np2', 'pp'], ['her'], reason + '另一段。') },
+  ]);
+  expect(same.map(choice => choice.detail)).toEqual(['1', '2']);
+  const morph = candidateChoices(analyzeWord('unlockable', english).map(diagram => ({ diagram })));
+  expect(morph).toEqual([
+    { label:'unlockable',detail:'un- + lockable · cannot be locked' },
+    { label:'unlockable',detail:'unlock + -able · can be unlocked' },
+  ]);
 });

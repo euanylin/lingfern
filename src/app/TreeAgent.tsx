@@ -1,39 +1,52 @@
-import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
-import type { TreeChatLine } from '../data/treeDraft';
+import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
+import { treeDraftState, treeIdentity, type TreeChatLine } from '../data/treeDraft';
 import { removeChat, saveChat, type Conversation } from '../data/assistantChats';
 import { ChatHistory } from './writing/ChatHistory';
 import { messages } from '../locales';
 import type { Locale } from '../shared/locale';
 import type { TreeDiagram } from '../shared/tree-diagram';
-import { writingAiRequest, writingMessageLimit, type WritingMessage } from '../shared/writingAi';
-import { applySuggestions, readTreeReply, treeStreamText, type TreeIssue, type TreeTask } from '../shared/tree-agent';
+import { writingReadOnly } from '../shared/writingAi';
+import { assistantTurn } from './api/turn';
+import { inferTheory, type TreeTheory } from '../shared/tree-theory';
+import { validateTransition } from '../shared/tree-validation';
+import { treeContext, pendingIssues } from './structure/context';
+import type { TreeGuidance } from './structure/skills';
+import { applySuggestions, treePlan, type TreeIssue, type TreeTask } from '../shared/tree-agent';
 import { treeDiff } from '../shared/structure-edits';
 import { AssistantModelPicker, AssistantModelSettings, useAssistantModels } from './api/AssistantModels';
-import { needsProviderSettings, providerFailureText, streamProvider } from './api/provider';
+import { needsProviderSettings, providerFailureText } from './api/provider';
 import { cycleModalFocus } from './modal';
 import { SettingsPicker } from './SettingsPicker';
 import { AnimatedDetails } from './AnimatedDetails';
 import { useExitPresence } from './DisclosurePanel';
 import { isImeKey } from './SingleLineField';
-import { treeSkillContext, treeSkillPack, treeSkillTask } from './structure/skills';
+import { treeSkillContext, treeSkillPack, treeSkillRun, treeSkillTask } from './structure/skills';
 import { AssistantHeader } from './writing/AssistantHeader';
 import { AssistantMark } from './writing/AssistantMark';
 import { SkillInput, useComposerHeight } from './writing/SkillInput';
 import { WritingIcon } from './writing/WritingIcon';
 import './writing/assistant.css';
 
+const AssistantReply = lazy(() => import('./writing/AssistantReply').catch(() => ({ default: ({ text }: { text: string }) => text })));
+function Reply({ text }: { text: string }) {
+  return <Suspense fallback={text}><AssistantReply text={text}/></Suspense>;
+}
+
 type Props = {
   profileId: string; locale: Locale; workId: string; snapshotId?: string; tree: TreeDiagram; selected: string; disabled: boolean;
-  prompts: Map<string,string>;
+  prompts: Map<string,string>; sessionTheories: Map<string,TreeTheory>;
+  source: string; guidance:TreeGuidance; candidates:string[]; onCandidate:(choice:number)=>boolean;
+  canUndo:boolean; canRedo:boolean; onTravel:(direction:'undo'|'redo')=>boolean; onTheory:()=>void;
   revision: RefObject<number>; chat?: TreeChatLine[]; chatId: string; chatUpdated?: number;
   onChat: (messages: TreeChatLine[], id: string, updated?: number) => void;
-  onApply: (tree: TreeDiagram, alternative?: { reason: string; changes: string }) => void; onLocate: (id: string) => void;
+  onApply: (tree: TreeDiagram, alternative?: { reason: string; changes: string; others:{tree:TreeDiagram;reason:string}[]; chat?:TreeChatLine[] }, generated?:boolean) => void; onLocate: (id: string) => void;
   auto: boolean; onAuto: (auto: boolean) => void; trigger?: number;
   blank: boolean; open: boolean; onClose: () => void; mobile: boolean;
 };
 type Finding = TreeIssue & { applied?: boolean };
 type Result = { version: number; issues: Finding[]; scope?: string; line: TreeChatLine; answer: string };
-type Request = { task: TreeTask; instruction: string; scope?: string; selected: string; skills: string[]; version: number };
+type Request = { task: TreeTask; instruction: string; scope?: string; selected: string; skills: string[]; version: number;
+  run?:ReturnType<typeof treeSkillRun> };
 const empty: TreeChatLine[] = [];
 
 // A landscape phone or tablet can have a rail and a soft keyboard at the same time.
@@ -82,13 +95,12 @@ function usePanelViewport(panel: RefObject<HTMLDialogElement | null>, open: bool
 }
 
 export function TreeAgent({ profileId, locale, workId, snapshotId, tree, selected, disabled, prompts, revision, chat = empty, chatId, chatUpdated, onChat, onApply,
-  onLocate, auto, onAuto, trigger, blank, open, onClose, mobile }: Props) {
+  onLocate, source, guidance, canUndo, canRedo, onTravel, sessionTheories, candidates, onCandidate, onTheory, auto, onAuto, trigger, blank, open, onClose, mobile }: Props) {
   const t = messages('structure')[locale], w = messages('writing')[locale], api = messages('api')[locale];
   const [selection, setSelection] = useState(false);
   const [skills, setSkills] = useState<string[]>([]);
   const [prompt, setPrompt] = useState(() => prompts.get(chatId) ?? '');
   const [busy, setBusy] = useState<Request>();
-  const [stream, setStream] = useState('');
   const [error, setError] = useState('');
   const [retry, setRetry] = useState<{ request: Request; configure?: boolean }>();
   const [result, setResult] = useState<Result>();
@@ -111,8 +123,12 @@ export function TreeAgent({ profileId, locale, workId, snapshotId, tree, selecte
   const previousSetup = useRef(setup);
   const lastTrigger = useRef<number | undefined>(undefined);
   const mode = tree.analysis?.mode ?? 'syntax';
-  const pack = treeSkillPack(mode,locale);
-  const task = treeSkillTask(mode,skills,prompt);
+  const pack = treeSkillPack(mode,locale,guidance.disabled);
+  const run = prompt.trim() ? undefined : treeSkillRun(pack,skills,blank,!tree.analysis?.original && tree.nodes.length===1 && !!source.trim());
+  const task = run?.task ?? treeSkillTask(mode,skills,prompt);
+  useEffect(() => {
+    setSkills(current => current.some(id=>guidance.disabled.includes(id)) ? current.filter(id=>!guidance.disabled.includes(id)) : current);
+  },[guidance.disabled]);
   const scope = selection && !blank ? selected : undefined;
   const targetNode = busy?.scope ?? selected;
   const name = (id: string) => [id, tree.nodes.find(n => n.id === id)?.label].filter(Boolean).join(' · ');
@@ -120,7 +136,7 @@ export function TreeAgent({ profileId, locale, workId, snapshotId, tree, selecte
   const stop = () => {
     controller.current?.abort();
     controller.current = null;
-    setBusy(undefined); setStream('');
+    setBusy(undefined);
     if (busy) {
       setRetry({ request: busy });
       setPrompt(value => value || busy.instruction);
@@ -142,7 +158,7 @@ export function TreeAgent({ profileId, locale, workId, snapshotId, tree, selecte
   useLayoutEffect(() => {
     if (controller.current) stop();
   }, [active?.id, active?.credential.id, active?.credential.baseUrl, active?.credential.key]);
-  const placeholder = task === 'fix' ? t.fixPrompt : task === 'review' ? t.reviewPrompt : t.ask;
+  const placeholder = task === 'fix' ? t.fixPrompt : run ? w.skillPrompt : task === 'review' ? t.reviewPrompt : task === 'auto' ? t.autoPrompt : t.ask;
   useComposerHeight(composer, prompt || placeholder, open && !setup);
   useLayoutEffect(() => {
     const log = thread.current;
@@ -154,7 +170,7 @@ export function TreeAgent({ profileId, locale, workId, snapshotId, tree, selecte
   }, [open,setup]);
   useLayoutEffect(() => {
     if (open && !setup && pinThread.current && thread.current) thread.current.scrollTop = thread.current.scrollHeight;
-  }, [chat,stream,open,busy,result,error,retry,setup]);
+  }, [chat,open,busy,result,error,retry,setup]);
   useLayoutEffect(() => {
     const previous = previousSetup.current;
     previousSetup.current = setup;
@@ -201,20 +217,32 @@ export function TreeAgent({ profileId, locale, workId, snapshotId, tree, selecte
       setResult(review && line && line.content === review.result.line.content ? { ...review.result, line } : undefined);
       onChat(messages, id, next?.updated);
       setPrompt(prompts.get(id) ?? '');
-      setSelection(false); setSkills([]); setRetry(undefined); setError(''); setStream('');
+      setSelection(false); setSkills([]); setRetry(undefined); setError('');
       pinThread.current = true;
       if (!setup) composer.current?.focus({ preventScroll: true });
     } catch { setError(w.chatSaveFailed); }
     finally { setChanging(false); setSetup(undefined); }
   }
 
-  function apply(items: Finding[], base: Result, history = chat) {
+  function alternatives(variant:Finding, base:Result, changes:string) {
+    const others = base.issues.filter(item => item !== variant && !item.applied && item.severity === 'variant' && item.edits.length)
+      .slice(0,4).flatMap(item => {
+        try { return [{tree:validateTransition(tree,applySuggestions(tree,[item],base.scope)),reason:item.reason}]; }
+        catch { return []; }
+      });
+    return {reason:variant.reason,changes:changes.slice(0,20000),others};
+  }
+  async function apply(items: Finding[], base: Result) {
     if (base.version !== revision.current || disabled) { setError(t.stale); return; }
     try {
-      const next = applySuggestions(tree, items, base.scope);
+      const saved = await treeDraftState(profileId);
+      if (base.version !== revision.current || controller.current || saved?.id === workId && saved.identity !== treeIdentity(workId,tree)) {
+        setError(t.stale);return;
+      }
+      const next = validateTransition(tree,applySuggestions(tree, items, base.scope));
       const diff = treeDiff(tree,next);
-      const alternative = items.find(item => item.severity === 'variant')?.reason;
-      onApply(next,alternative ? {reason:alternative,changes:diff.join('\n').slice(0,20000)} : undefined);
+      const alternative = items.find(item => item.severity === 'variant');
+      onApply(next,alternative ? alternatives(alternative,base,diff.join('\n')) : undefined);
       if (!alternative) {
         const issues = base.issues.flatMap(issue => {
           if (items.includes(issue)) return [{ ...issue, applied: true }];
@@ -225,17 +253,18 @@ export function TreeAgent({ profileId, locale, workId, snapshotId, tree, selecte
         });
         // A follow-up question can come after the review. Update only its originating reply.
         const line = { ...base.line, changes: [base.line.changes,...diff].filter(Boolean).join('\n').slice(-20000) };
-        onChat(history.map(message => message === base.line ? line : message), chatId);
+        onChat(chat.map(message => message === base.line ? line : message), chatId);
         setResult({ ...base, line, version: revision.current, issues });
       }
       setError('');
     } catch { setError(t.invalid); }
   }
 
-  const question = (request: Request) => [request.instruction || t[request.task], request.scope && name(request.scope)].filter(Boolean).join(' · ');
+  const question = (request:Request) => request.instruction || request.run?.label || t[request.task];
   async function send(request: Request) {
     const { task, instruction, scope: target, version, skills, selected } = request;
-    if (!active || settings.error || switching || disabled || controller.current || (!instruction && task === 'ask')) return;
+    if (!active || settings.error || switching || disabled || controller.current || !instruction && !request.run && task !== 'review') return;
+    if (skills.some(id=>guidance.disabled.includes(id))) { setError(t.stale); return; }
     if (version !== revision.current) { setError(t.stale); return; }
     const label = question(request);
     const operation = new AbortController();
@@ -244,64 +273,136 @@ export function TreeAgent({ profileId, locale, workId, snapshotId, tree, selecte
     const current = () => controller.current === operation && !operation.signal.aborted;
     const { credential, item } = active;
     const secrets = settings.credentials.map(c => c.key).filter(key => key.length >= 4);
-    const sensitive = (value: string) => secrets.some(key => value.includes(key));
-    const masked = (value: string) => secrets.reduce((s,key) => s.replaceAll(key, '••••'),value);
     pinThread.current = true;
-    setError(''); setRetry(undefined); setStream(''); setBusy(request);
+    setError(''); setRetry(undefined); setBusy(request);
     if (instruction) setPrompt(value => value.trim() === instruction ? '' : value);
     try {
-      const content = JSON.stringify({ task, instruction, locale, workId, version, scope: target ?? null, selected, tree,
-        ...treeSkillContext(mode,task,skills) });
-      if (content.length > writingMessageLimit) throw Error('TREE_SIZE');
-      const messages: WritingMessage[] = [...chat.slice(-8).map(m => ({ role:m.role, content:[m.content,m.changes].filter(Boolean).join('\n').slice(0,6000) })), { role: 'user', content }];
-      if (messages.some(m => sensitive(m.content))) throw Error('TREE_SECRET');
+      const snapshot = treeContext(tree,selected,source);
+      const visible = snapshot.partial ? new Set(snapshot.tree.nodes.map(node=>node.id)) : undefined;
+      const excerpt = (node:string) => {
+        const view = treeContext(tree,node,source);
+        view.tree.nodes.forEach(item=>visible?.add(item.id));
+        return view;
+      };
+      const before = await treeDraftState(profileId);
+      const identity = treeIdentity(workId,tree);
+      if (before?.id === workId && before.identity !== identity) throw Error('TREE_STALE');
+      const valid = () => current() && version === revision.current;
+      const focus = target ?? tree.root;
+      const configured = sessionTheories.get(chatId) ?? inferTheory(tree);
+      const generation = sessionTheories.get(chatId) ?? tree.analysis?.preference ??
+        inferTheory(tree.analysis?.theory && tree.basis ? tree.basis : tree);
+      const pending = !stale && result && (!target || target === result.scope || target === tree.root) ? result : undefined;
+      const policy = writingReadOnly(instruction) ? 'ask' : task;
       const effort = settings.selectedEffort;
-      const body = writingAiRequest.parse({ provider: item.provider, model: item.model, baseUrl: item.baseUrl, key: credential.key, messages,
-        ...(effort && { effort, adaptive: item.effort?.adaptive }) });
-      const raw = await streamProvider('/api/ai/tree', body, signal, value => {
-        if (current() && !signal.aborted && version === revision.current) setStream(masked(treeStreamText(value,task)));
+      const plan = await assistantTurn({
+        path:'/api/ai/tree',keys:secrets,signal,current:valid,stale:'TREE_STALE',partial:snapshot.partial,
+        connection:{provider:item.provider,model:item.model,baseUrl:item.baseUrl,key:credential.key,
+          ...(effort && {effort,adaptive:item.effort?.adaptive})},
+        history:chat.map(m => ({role:m.role,content:[m.content,m.changes?.slice(0,1200)].filter(Boolean).join('\n')})),
+        context:turn => ({module:'tree',task:policy,instruction:request.run?.instruction ?? instruction,
+          ...(request.run && {skillOnly:true}),locale,workId,version,scope:target ?? null,selected,
+          ...(turn.read?.node ? excerpt(turn.read.node) : snapshot), configuration:configured, candidates:candidates.length > 1 ? candidates : undefined,
+          ...(JSON.stringify(configured)!==JSON.stringify(generation) && {generationDefault:generation}),
+          undo:canUndo,redo:canRedo,pending:pending && pendingIssues(pending.issues),
+          ...treeSkillContext(configured,policy,skills,guidance,turn.skills)}),
+        parse:raw => {
+          const plan=treePlan(raw,policy,tree,target,configured,generation,visible);
+          if (request.run && plan.kind!=='discussion') {
+            if (policy==='auto' && plan.kind==='generate' && plan.duration==='once') {
+              if (plan.next.analysis?.original.normalize('NFC')!==source.trim().normalize('NFC')) throw Error('TREE_YIELD');
+            } else if (policy!=='fix' || plan.kind!=='change' || plan.duration) throw Error('TREE_SCOPE');
+          }
+          return plan;
+        },
       });
-      if (!current()) return;
+      if (!valid()) throw Error('TREE_STALE');
+      const saved = await treeDraftState(profileId);
+      if (!valid() || saved?.identity !== before?.identity && saved?.identity !== identity) throw Error('TREE_STALE');
       signal.throwIfAborted();
-      if (version !== revision.current) { setRetry({ request }); setPrompt(value => value || instruction); return; }
-      if (sensitive(raw)) throw Error('TREE_SECRET');
-      const reply = readTreeReply(raw,task,tree,target);
-      if (sensitive(JSON.stringify(reply))) throw Error('TREE_SECRET');
-      const issues = reply.items;
-      const feedback = [reply.answer, ...issues.map(item => name(item.node) + ' · ' + t[item.severity] + ' · ' + item.reason)].join('\n');
-      const line: TreeChatLine = { role: 'assistant', content: feedback.slice(0,20000) };
-      const history: TreeChatLine[] = [...chat.slice(-18), { role: 'user', content: label }, line];
-      onChat(history, chatId);
+      const changes: TreeChatLine[] = [...chat.slice(-18),{role:'user',content:label}];
+      const record = (content:string,diff?:string) => {
+        const line: TreeChatLine = {role:'assistant',content:content.slice(0,20000),...(diff && {changes:diff.slice(0,20000)})};
+        onChat([...changes,line],chatId);
+        return line;
+      };
+      if (plan.kind === 'discussion') {
+        const issues = plan.items;
+        const line = record([plan.answer,...issues.map(issue => name(issue.node)+' · '+t[issue.severity]+' · '+issue.reason)].join('\n'));
+        if (issues.length) setResult({version,issues,scope:target,line,answer:plan.answer});
+        else if (policy === 'review') setResult(undefined);
+      } else if (plan.kind === 'change' || plan.kind === 'generate') {
+        const diff = treeDiff(tree,plan.next);
+        if (!diff.length && JSON.stringify(tree.analysis) === JSON.stringify(plan.next.analysis)) throw Error('TREE_EMPTY');
+        onApply(plan.next,undefined,plan.kind === 'generate');
+        if (revision.current === version) throw Error('TREE_EMPTY');
+        if (plan.duration === 'session' && plan.next.analysis?.theory) sessionTheories.set(chatId,plan.next.analysis.theory);
+        if (plan.duration === 'tree') sessionTheories.delete(chatId);
+        setResult(undefined);
+        record(t.applied,diff.join('\n'));
+      } else if (plan.kind === 'candidate') {
+        if (plan.choice === 1) throw Error('TREE_EMPTY');
+        if (!onCandidate(plan.choice)) throw Error('TREE_REFERENCE');
+      } else if (plan.intent === 'undo' || plan.intent === 'redo') {
+        if (!onTravel(plan.intent)) throw Error('TREE_EMPTY');
+        setResult(undefined);
+        record(t.applied+' · '+w[plan.intent]);
+      } else {
+        if (!pending) throw Error('TREE_STALE');
+        const group = pending.issues.filter((issue,i) => !issue.applied && issue.edits.length && (!plan.choice || i+1 === plan.choice));
+        if (!group.length || plan.intent === 'accept' && group.length > 1 && group.some(item => item.severity === 'variant')) throw Error('TREE_CONFLICT');
+        if (plan.intent === 'reject') {
+          setResult({...pending,issues:pending.issues.filter(item => !group.includes(item))});
+          record(w.reject);
+        } else {
+          const next = validateTransition(tree,applySuggestions(tree,group,pending.scope ?? focus));
+          const diff = treeDiff(tree,next).join('\n');
+          const variant = group.find(issue => issue.severity === 'variant');
+          onApply(next,variant ? {...alternatives(variant,pending,diff),chat:changes} : undefined);
+          if (revision.current === version) throw Error('TREE_EMPTY');
+          setResult(undefined);
+          if (!variant) record(t.applied,diff);
+        }
+      }
       setSkills(value => value === skills ? [] : value);
-      const fixes = issues.filter(item => item.severity === 'error' && item.edits.length);
-      const currentResult = { version, issues, scope: target, line, answer: reply.answer };
-      if (task !== 'ask') setResult(issues.length ? currentResult : undefined);
-      if (task === 'fix' && fixes.length) apply(fixes,currentResult,history);
     } catch (err) {
       if (!current()) return;
       setPrompt(value => value || instruction);
-      setRetry({ request, configure: needsProviderSettings(err) });
-      setError(err instanceof Error && err.message === 'TREE_SIZE' ? w.contextLimit : providerFailureText(err,w,t.evidence));
+      const code = err instanceof Error ? err.message : '';
+      setRetry({request,configure:needsProviderSettings(err)});
+      setError(signal.reason?.name==='TimeoutError' ? t.timeout
+        : code==='SECRET' ? t.privateData : code==='SKILL_UNAVAILABLE' ? t.skillUnavailable
+        : code==='PROVIDER_INTERRUPTED' || code==='PROVIDER_ERROR' ? t.incompleteReply
+        : code==='PROVIDER_NETWORK' ? t.connectionError
+        : code==='CONTEXT' || code==='PROVIDER_CAPACITY' ? w.contextLimit : code === 'TREE_STALE' ? t.stale
+        : code === 'TREE_SCOPE' || code==='SCOPE' ? t.scopeError : code === 'TREE_YIELD' ? t.orderError
+        : code === 'TREE_RULE' || code === 'TREE_CONFLICT' ? t.conflict : code === 'TREE_MODE' ? t.modeError
+        : code === 'TREE_EMPTY' || code === 'UNCONFIRMED_RESULT' ? t.noChange
+        : ['TREE_REPLY','INVALID_TOOL','INVALID_RESPONSE','PROVIDER_INVALID'].includes(code) ? t.replyFormat
+        : code.startsWith('TREE_') ? t.invalid
+        : providerFailureText(err,w,t.evidence));
     } finally {
-      if (current()) { controller.current = null; setBusy(undefined); setStream(''); }
+      if (current()) { controller.current = null; setBusy(undefined); }
     }
   }
 
   // Consume one explicit generation event. Selecting nodes and reopening the
   // panel never constitute permission for a fresh request.
   useEffect(() => {
-    if (!auto || trigger === undefined || lastTrigger.current === trigger || trigger !== revision.current || !ready || switching || changing || disabled) return;
+    if (!auto || guidance.disabled.includes('review-'+mode) || trigger === undefined || lastTrigger.current === trigger || trigger !== revision.current || !ready || switching || changing || disabled) return;
     lastTrigger.current = trigger;
     if (active && !controller.current) {
       setSetup(undefined);
-      void send({ task:'review', instruction:'', version:trigger, skills:[], selected });
+      const skills=['review-'+mode];
+      const run=treeSkillRun(pack,skills,blank);
+      if (run) void send({ task:run.task, instruction:'', version:trigger, skills, selected, run });
     }
   });
-  const canSend = ready && !settings.error && !disabled && !switching && !changing && (!!prompt.trim() || task !== 'ask');
+  const canSend = ready && !settings.error && !disabled && !switching && !changing && (!!prompt.trim() || !!run);
   const submit = () => {
     if (!canSend || busy) return;
     if (!active) { modelTrigger.current?.click(); return; }
-    void send({ task, instruction:prompt.trim(), scope, selected, version:revision.current, skills });
+    void send({ task, instruction:prompt.trim(), scope, selected, version:revision.current, skills,run });
   };
   const batch = result?.issues.filter(issue => !issue.applied && issue.edits.length && (issue.severity === 'error' || issue.severity === 'suspect')) ?? [];
   const retryStale = retry && retry.request.version !== revision.current;
@@ -310,13 +411,13 @@ export function TreeAgent({ profileId, locale, workId, snapshotId, tree, selecte
   const picker = ready && !settings.error && <AssistantModelPicker api={settings} t={w} trigger={modelTrigger} disabled={!!busy} onOpen={() => setSetup('picker')}/>;
   const quick = !blank && !skills.length && !prompt.trim() && !!active && !busy;
   const shortcuts = (reviewOnly = false) => quick && pack.skills
-    .filter(skill => skill.task === 'review' || (!reviewOnly && skill.task === 'fix'))
-    .map(skill => <button type="button" key={skill.id} className="button" aria-label={skill.label} disabled={disabled || switching} onClick={() => {
+    .filter(skill => skill.installed && (skill.task === 'review' || (!reviewOnly && skill.task === 'fix')))
+    .map(skill => <button type="button" key={skill.id} className="button" aria-label={skill.task==='review' ? t.review : t.fix} disabled={disabled || switching} onClick={() => {
       setSkills([skill.id]);
       if (!matchMedia('(pointer: coarse)').matches) composer.current?.focus({ preventScroll:true });
     }}>
       <WritingIcon name={skill.task === 'review' ? 'search' : 'rename'}/>
-      <span>{reviewOnly ? skill.label : skill.task === 'review' ? t.reviewAction : t.fixAction}</span>
+      <span>{reviewOnly ? t.review : skill.task === 'review' ? t.reviewAction : t.fixAction}</span>
     </button>);
   const changed = <div className="structure-retry"><span role="status">{t.stale}</span>{shortcuts(true)}</div>;
   return <dialog ref={panel} className="structure-agent writing-panel writing-assistant" id="structure-assistant"
@@ -328,6 +429,7 @@ export function TreeAgent({ profileId, locale, workId, snapshotId, tree, selecte
         <button type="button" role="menuitem" disabled={!!busy || switching || !ready || settings.error} onClick={() => setSetup('menu')}>
           <WritingIcon name="sliders"/>{t.apiSettings}
         </button>
+        <button type="button" role="menuitem" disabled={disabled || !!busy} onClick={onTheory}><WritingIcon name="puzzle"/>{t.skills} · {t.theory}</button>
         <button type="button" role="menuitemcheckbox" aria-checked={auto} aria-describedby="structure-privacy"
           disabled={!active && !auto} onClick={() => onAuto(!auto)}>
           <span className="structure-check" aria-hidden="true"/>{t.auto}
@@ -349,7 +451,7 @@ export function TreeAgent({ profileId, locale, workId, snapshotId, tree, selecte
           const review = result?.line === line ? result : undefined;
           const current = review && !stale;
           return <div className="writing-chat-message" key={index} data-role={line.role}>
-            <div dir="auto">{current ? review.answer : line.content}</div>
+            <div dir="auto">{line.role === 'assistant' ? <Reply text={current ? review.answer : line.content}/> : line.content}</div>
             {current && <>
               {review.issues.map((issue,i) => <div className="structure-issue" key={i}>
                 {issue.applied ? <span className="structure-applied" role="status"><WritingIcon name="check"/>{t.applied} · <bdi>{name(issue.node)}</bdi></span>
@@ -362,7 +464,7 @@ export function TreeAgent({ profileId, locale, workId, snapshotId, tree, selecte
               </div>)}
               {batch.length > 1 && <button type="button" className="primary" disabled={disabled || !!busy} onClick={() => apply(batch,review)}>{w.acceptAll}</button>}
             </>}
-            {line.changes && <AnimatedDetails className="structure-changes">
+            {!!line.changes && <AnimatedDetails className="structure-changes">
               <summary>{t.changed}</summary>
               <pre dir="ltr">{line.changes}</pre>
             </AnimatedDetails>}
@@ -371,8 +473,7 @@ export function TreeAgent({ profileId, locale, workId, snapshotId, tree, selecte
         })}
         {busy && <>
           <div className="writing-chat-message" data-role="user" dir="auto">{question(busy)}</div>
-          {stream ? <div className="writing-chat-message" data-role="assistant" dir="auto">{stream}</div>
-            : <p className="writing-chat-status" role="status"><AssistantMark thinking/>{t.busy}…</p>}
+          <p className="writing-chat-status" role="status"><AssistantMark thinking/>{t.busy}…</p>
         </>}
         {settings.error ? <p role="alert" className="error">{w.error}</p>
           : missing && <div className="structure-missing">
@@ -396,8 +497,8 @@ export function TreeAgent({ profileId, locale, workId, snapshotId, tree, selecte
             onChange={value => setSelection(value === 'selection')}/>
         </div>}
         <SkillInput t={w} groups={[pack]} input={composer} prompt={prompt} setPrompt={setPrompt} items={[]} placeholder={placeholder}
-          active={skills} setActive={setSkills} preview={!skills.length && task !== 'ask' ? [t[task]] : []}
-          running={!!busy} send={submit} allowEmpty={task !== 'ask'}
+          active={skills} setActive={setSkills} preview={[]}
+          running={!!busy} send={submit} allowEmpty={!!run}
           modelPicker={picker}
           submitButton={busy ? <button key="stop" type="button" className="primary writing-icon-button" aria-label={w.stop} title={w.stop} onClick={stop}><WritingIcon name="stop"/></button>
             : <button key="send" type="submit" className="primary writing-icon-button" aria-label={w.send} title={w.send} disabled={!canSend}><WritingIcon name="send"/></button>}/>

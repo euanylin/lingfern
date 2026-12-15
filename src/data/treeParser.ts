@@ -3,7 +3,7 @@ import { glossParts, refineDictionaryAttachments } from '../shared/tree-udpipe';
 import { lookupDictionary } from '../shared/dictionary';
 import { offlineGroupReady } from './offline';
 import { loadCachedRuntimeResources } from './runtimeResources';
-import { dependencyModelInput, projectTreeModel, separateModelDashes, type ModelAnalysis, type ProjectedTree, type TreeDiagram, type TreeForm } from '../shared/tree';
+import { dependencyModelInput, projectTreeModel, separateModelDashes, type ModelAnalysis, type ProjectedTree, type TreeForm } from '../shared/tree';
 
 function charniakRetryInput(source: string) {
   if (!/[“”‘’[\]{}]/u.test(source)) return source;
@@ -61,9 +61,12 @@ export function createTreeParser(project: (input: ModelAnalysis, signal: AbortSi
     worker.terminate();
   };
 
-  return {
+  const parser = {
     dispose,
     async parse(text: string, signal: AbortSignal, form: TreeForm) {
+      return (await parser.parseWithReadings(text,signal,form))?.diagram;
+    },
+    async parseWithReadings(text: string, signal: AbortSignal, form: TreeForm) {
       const available = engines[engineFamily(form)];
       const source = normalizeTreeInput(text).trim();
       const dependency = form === 'dependency';
@@ -85,13 +88,18 @@ export function createTreeParser(project: (input: ModelAnalysis, signal: AbortSi
           worker = active.worker;
           const request = AbortSignal.any([signal, active.lifetime.signal]);
           const projection = (output: string, isolatedQuote?: string) => project({ source, form, output, isolatedQuote }, request);
-          const finish = async (diagram: TreeDiagram) => {
-            if (dependency) await refineDictionaryAttachments(diagram, () => offlineGroupReady('dictionary'), lookupDictionary);
-            return request.aborted ? undefined : diagram;
+          const finish = async (result: ProjectedTree) => {
+            if (dependency) {
+              // Dictionary corrections outside the ambiguous phrase belong to every reading.
+              const trees = result.readings?.length ? result.readings : [result];
+              await Promise.all(trees.map(({diagram}) =>
+                refineDictionaryAttachments(diagram, () => offlineGroupReady('dictionary'), lookupDictionary)));
+            }
+            return request.aborted ? undefined : result;
           };
           if (active.last?.source === source) {
             const { output, quoteOutput } = active.last;
-            return finish((await projection(output, quoteOutput)).diagram);
+            return finish(await projection(output, quoteOutput));
           }
           active.pending = true;
           const deadline = performance.now() + 12_000;
@@ -131,12 +139,12 @@ export function createTreeParser(project: (input: ModelAnalysis, signal: AbortSi
             catch {
               request.throwIfAborted();
               dispose();
-              return projected.diagram;
+              return projected;
             }
           }
           active.pending = false;
           active.last = { source, output: parsed, quoteOutput };
-          return finish(projected.diagram);
+          return finish(projected);
         } catch {
           // A failed engine yields to the next installed engine or the rule parser.
           if (worker) {
@@ -148,4 +156,5 @@ export function createTreeParser(project: (input: ModelAnalysis, signal: AbortSi
       if (!signal.aborted) dispose();
     },
   };
+  return parser;
 }

@@ -37,7 +37,7 @@ it('sends untrusted grading inputs as data through the same authenticated stream
     expect(new Headers(init.headers).get('Authorization')).toBe('Bearer synthetic');
     const sent = JSON.parse(String(init.body));
     expect(sent).toMatchObject({ model: 'grader', max_tokens: 4096, stream: true });
-    expect(sent.tools).toBeUndefined();
+    expect(sent.tools.map((tool:{function:{name:string}}) => tool.function.name)).toEqual(['grade_answers']);
     expect(sent.messages).toHaveLength(2);
     expect(sent.messages[0].role).toBe('system');
     expect(sent.messages[0].content).not.toContain(answer);

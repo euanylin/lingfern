@@ -16,9 +16,14 @@ import { labelLines, layoutTree, treeEdgeLabelPoint, treeArrowPath } from '../sh
 import { exportExtension, exportFormats, saveTreeExport, type ExportFormat } from './tree-export';
 import { SettingsPicker } from './SettingsPicker';
 import { labelIndex, movementIndexMark, movementPairs } from '../shared/tree-movement';
+import { candidateChoices } from '../shared/tree-candidates';
+import type { ProjectedTree } from '../shared/tree';
 
 import { morphologyView } from '../shared/morphology-view';
 import { editableTree, parseStructure, syntaxDefaults } from './StructureTools';
+import { TheoryPanel, theoryLabel, useTreePreferences } from './structure/TheoryPanel';
+import { inferTheory, type TreeTheory } from '../shared/tree-theory';
+import { convertTheory, convertible } from '../shared/theory-conversion';
 import { TreeAgent } from './TreeAgent';
 import { AssistantTrigger, assistantRailLimits, drawerViewport } from './writing/AssistantTrigger';
 import { WritingResizer } from './writing/WritingResizer';
@@ -197,6 +202,10 @@ export function TreeDiagram({ locale, profileId, initialQuery = '', disabled: pr
   const [works,setWorks] = useState<TreeWork[]>([]);
   const pending = useRef(new Map<string,TreeWork>());
   const prompts = useRef(new Map<string,string>());
+  const theories = useRef(new Map<string,TreeTheory>());
+  const [theoryVersion,openTheory] = useState<number>();
+  const theoryButton = useRef<HTMLButtonElement>(null);
+  useLayoutEffect(() => { theories.current.clear(); openTheory(undefined); },[profileId]);
   const [autoReview,setAutoReview] = useState(false);
   const [trigger,setTrigger] = useState<number>();
   const writing = messages('writing')[locale];
@@ -335,6 +344,25 @@ export function TreeDiagram({ locale, profileId, initialQuery = '', disabled: pr
   const board = useMemo(() => editableTree(diagram,source), [diagram,source]);
   const info = board.analysis;
   const morph = info.mode === 'morphology';
+  const {prefs,ready:theoryReady,failed:theoryFailure} = useTreePreferences(profileId,info.mode);
+  const sessionTheory = theories.current.get(work.chatId ?? work.workId);
+  const configured = sessionTheory ?? info.preference;
+  const activeTheory = useMemo(()=>inferTheory(board),[board]);
+  const startTheory = () => openTheory(editRevision.current);
+  function configuration(text:string) {
+    if (!text.trim() || text.trim() === info.original.trim() || !info.original || sessionTheory)
+      return {theory:configured ?? prefs.default?.theory,language:info.language,display:info.display};
+    return prefs.default ?? {language:info.language,display:info.display,theory:undefined};
+  }
+  function projected(tree:Diagram,text:string,written=false) {
+    if (!tree.analysis || written || !convertible(tree) || tree.form && tree.form !== 'constituency') return tree;
+    const {theory,display} = configuration(text);
+    if (!theory && !display) return tree;
+    const target = {...tree,analysis:{...tree.analysis,display}};
+    if (!theory) return target;
+    try { return convertTheory(target,theory,!sessionTheory); }
+    catch { return {...target,analysis:{...target.analysis,uncertain:true}}; }
+  }
   const linkedNodes = useMemo(() => morph ? new Set<string>() : new Set(movementPairs(diagram.nodes, diagram.root, {
     explicitOnly: generated, bare: diagram.form === 'bare',
   }).flatMap(pair => [pair.antecedent, pair.trace])), [diagram, generated, morph]);
@@ -753,7 +781,7 @@ export function TreeDiagram({ locale, profileId, initialQuery = '', disabled: pr
     focusBeforeEdit.current = document.activeElement;
     bumpHistory(value => value + 1);
   };
-  const currentStep = (): Step => ({ diagram, form, selected: selectedId, source, sourceState, generated });
+  const currentStep = (): Step => ({ diagram, form, selected: selectedId, source, sourceState, generated, group:work.group });
   const pushHistory = (step = currentStep()) => {
     past.current.push(step);
     if (past.current.length > 50) past.current.shift();
@@ -765,6 +793,7 @@ export function TreeDiagram({ locale, profileId, initialQuery = '', disabled: pr
     const active = document.activeElement;
     if (active?.matches('.tree-node') && scrollRef.current?.contains(active)) returnToNode.current = true;
     edited();
+    if (step.group) setWork(current => current.group === step.group ? current : {...current,group:step.group});
     setDiagram(step.diagram);
     setGenerated(step.generated);
     commitForm(step.form);
@@ -793,7 +822,7 @@ export function TreeDiagram({ locale, profileId, initialQuery = '', disabled: pr
   const blankNow = morph ? !source.trim() && isBlankMorphology(diagram) : isClearedTree(diagram, source, form);
   const clearTree = () => {
     if (blankNow) return;
-    const blank = morph ? blankMorphology(info.convention) : { ...blankTree(form), analysis: { ...info, original: '' } };
+    const blank = morph ? {...blankMorphology(info.convention),analysis:{...info,original:'',reading:undefined}} : { ...blankTree(form), analysis: { ...info, original: '' } };
     pushHistory();
     edited();
     setDiagram(blank);
@@ -815,6 +844,7 @@ export function TreeDiagram({ locale, profileId, initialQuery = '', disabled: pr
     if (next === diagram) return;
     pushHistory();
     edited();
+    if (next.form && next.form !== form) commitForm(next.form);
     setDiagram(next);
     markManualEdit();
     const target = next.nodes.find(node => node.id === id) ?? next.nodes.find(node => node.id === next.root)!;
@@ -955,6 +985,11 @@ export function TreeDiagram({ locale, profileId, initialQuery = '', disabled: pr
     past: recentTreeSteps(past.current), future: recentTreeSteps(future.current),
   });
   const checkpoint = (item: TreeWork) => pending.current.set(item.workId,item);
+  const addAlternatives = (alternatives: TreeWork[]) => {
+    if (!alternatives.length) return;
+    alternatives.forEach(checkpoint);
+    setWorks(previous=>[...alternatives,...previous]);
+  };
   const switchWork = (next: TreeWork, alternatives: TreeWork[] = [], replacingInput = false, fork = false) => {
     const old = currentWork();
     if (fork) old.group = next.group;
@@ -1000,8 +1035,8 @@ export function TreeDiagram({ locale, profileId, initialQuery = '', disabled: pr
   };
   const generateMorphology = (text: string, { analyzeWord, exampleWord }: typeof import('../shared/morphology')) => {
     try {
-      const options = { convention: info.convention, pos: info.pos, context: info.context };
-      const results = analyzeWord(text, options);
+      const options = { convention: info.convention, pos: info.pos, context: info.context, language:configuration(text).language };
+      const results = analyzeWord(text, options).map(tree=>projected(tree,text,/^[[(]/.test(text.trim())));
       const group = results.length > 1 ? newId() : undefined;
       const [next,...alternatives] = results.map(tree => ({ ...makeWork(tree,text,true), group, detailed: work.detailed, flipped: work.flipped }));
       const existing = work.group ? works.filter(item => item.group === work.group) : [];
@@ -1013,8 +1048,8 @@ export function TreeDiagram({ locale, profileId, initialQuery = '', disabled: pr
         && matchingOptions && existing.length === alternatives.length;
       const example = generated && info.original === exampleWord;
       if (repeat) {
-        const match = existing.find(item => item.diagram.analysis?.reading === next.diagram.analysis?.reading);
-        if (match) switchWork(match);
+        // Submitting the same ambiguous word keeps the chosen, possibly edited, reading.
+        if (existing.length) edited();
         else if (JSON.stringify(next.diagram) !== JSON.stringify(board)) {
           applyNodeEdit(next.diagram,next.diagram.root);
           setGenerated(true);
@@ -1024,8 +1059,7 @@ export function TreeDiagram({ locale, profileId, initialQuery = '', disabled: pr
         pushHistory(example ? { ...currentStep(), source: exampleWord } : currentStep());
         edited();
         setWork({ ...workState(next), workId: work.workId });
-        alternatives.forEach(checkpoint);
-        setWorks([...alternatives,...works]);
+        addAlternatives(alternatives);
         setGenerated(true); setDiagram(next.diagram); setSelected(next.diagram.root);
         setDraft(next.diagram.nodes[0].label); setProblem(''); setNotice(''); fitToCard();
       }
@@ -1038,7 +1072,7 @@ export function TreeDiagram({ locale, profileId, initialQuery = '', disabled: pr
       return;
     }
     const { signal, current, finish } = beginDraw();
-    const apply = (next: Diagram, written: boolean) => {
+    const apply = ({diagram:next,readings,basis}: ProjectedTree, written: boolean) => {
       if (!current()) return;
       if (switchingForm && written && next.form !== nextForm) {
         requestedForm.current = form;
@@ -1050,8 +1084,38 @@ export function TreeDiagram({ locale, profileId, initialQuery = '', disabled: pr
       const appliedForm = next.form ?? nextForm;
       const state = plainPhrase && appliedForm === 'constituency' ? 'phrase' : 'input';
       const generatedTree = !written || (plainPhrase && appliedForm !== 'constituency');
-      const drawn = { ...next, analysis: { ...syntaxDefaults(switchingForm && info.original ? info.original : text), convention: info.convention } };
-      if (!switchingForm && info.original !== text && (work.chat?.length || work.chatId || work.title)) {
+      const metadata = { ...syntaxDefaults(switchingForm && written && info.original ? info.original : text), convention: info.convention, language:configuration(text).language };
+      const drawn = projected({ ...next, analysis: metadata, ...(basis && {basis:{...basis,analysis:metadata}}) },text,written);
+      const sameInput = !written && info.original === text;
+      if (readings?.length && !written) {
+        const group = (sameInput && work.group) || newId();
+        const siblings = works.filter(item=>item.group === group && item.form === appliedForm && item.diagram.analysis?.original === text);
+        const choices = readings.map(({diagram,reading,basis})=>({
+          ...makeWork(projected({...diagram,analysis:{...metadata,reading,uncertain:true},...(basis && {basis:{...basis,analysis:metadata}})},text),text,true), group,
+        }));
+        const choice = choices.find(item=>sameInput && item.diagram.analysis?.reading === info.reading) ?? choices[0];
+        const saved = siblings.find(item=>item.diagram.analysis?.reading === choice.diagram.analysis?.reading);
+        const alternatives = choices.filter(item=>item !== choice &&
+          !siblings.some(old=>old.diagram.analysis?.reading === item.diagram.analysis?.reading));
+        if (saved) switchWork(saved,alternatives,true);
+        else if (group === work.group && form === appliedForm && info.reading === choice.diagram.analysis?.reading) {
+          addAlternatives(alternatives);
+          edited();
+        } else if (hasOwnWork(work)) switchWork(choice,alternatives,true);
+        else {
+          pushHistory();
+          edited();
+          setWork({...work,group});
+          addAlternatives(alternatives);
+          setGenerated(true); setSource(text); setSourceState('input'); setDiagram(choice.diagram);
+          commitForm(appliedForm);
+          setSelected(choice.diagram.root); setDraft(choice.diagram.nodes[0].label);
+          setEditingId(undefined); setProblem(''); setNotice(''); fitToCard();
+        }
+        if (!switchingForm && autoReview) { setAgentOpen(true); setTrigger(editRevision.current); }
+        return;
+      }
+      if (work.group || !switchingForm && info.original !== text && hasOwnWork(work)) {
         switchWork({ ...makeWork(drawn,text,generatedTree), sourceState: state, form: appliedForm }, [], true);
       } else {
         editRevision.current += 1;
@@ -1063,8 +1127,8 @@ export function TreeDiagram({ locale, profileId, initialQuery = '', disabled: pr
       }
       if (!written && !switchingForm && autoReview) { setAgentOpen(true); setTrigger(editRevision.current); }
       commitForm(appliedForm);
-      setSelected(next.root);
-      setDraft(next.nodes.find(node => node.id === next.root)?.label ?? '');
+      setSelected(drawn.root);
+      setDraft(drawn.nodes.find(node => node.id === drawn.root)?.label ?? '');
       setEditingId(undefined);
       setNotice(switchingForm && !generated && text === source ? t.formRegenerated : '');
       setProblem('');
@@ -1085,14 +1149,17 @@ export function TreeDiagram({ locale, profileId, initialQuery = '', disabled: pr
     }
     const writtenHint = writtenTreeInputHint(text);
     if (writtenHint === true && !switchingForm) {
-      try { apply(drawTree(text), true); } catch (error) { fail(error); } finally { finish(); }
+      try { apply({diagram:drawTree(text)}, true); } catch (error) { fail(error); } finally { finish(); }
       return;
     }
     setDrawing(true);
     void (async () => {
       const written = writtenHint ?? await analysis.run('classify', text, signal);
       signal.throwIfAborted();
-      let next = written ? undefined : await parser.parse(text, signal, nextForm);
+      if (!written && configuration(text).language.split('-')[0] !== 'en') {
+        setProblem(ui.localLimit); requestedForm.current = form; return;
+      }
+      let next = written ? undefined : await parser.parseWithReadings(text, signal, nextForm);
       if (!next) {
         signal.throwIfAborted();
         const dictionary = !written && (navigator.onLine || await offlineGroupReady('dictionary').catch(() => false));
@@ -1233,7 +1300,8 @@ export function TreeDiagram({ locale, profileId, initialQuery = '', disabled: pr
   const defaultName = () => {
     if (morph) return (work.title || info.original || diagram.nodes[0].label).replace(/[<>:"/\\|?*]/g,'-').slice(0,70) + (work.group && !work.title ? '-' + work.workId.slice(0,5) : '');
     const drawn = treeFileName(diagram);
-    return drawn === 'syntax-tree' && writtenTreeInputHint(source) === false ? sentenceFileName(source) ?? drawn : drawn;
+    const name = drawn === 'syntax-tree' && writtenTreeInputHint(source) === false ? sentenceFileName(source) ?? drawn : drawn;
+    return work.group ? work.title || name.slice(0,74) + '-' + work.workId.slice(0,5) : name;
   };
   const openName = (kind: ExportKind) => { setNaming(kind); setFormat('svg'); setFormatsOpen(false); setFallback(defaultName()); setExportName(''); setExportError(undefined); };
   const chooseFormat = (value: ExportFormat) => { setFormat(value); setFormatsOpen(false); suffixRef.current?.focus({ preventScroll: true }); };
@@ -1374,16 +1442,11 @@ export function TreeDiagram({ locale, profileId, initialQuery = '', disabled: pr
   </>;
   const sourceLabel = morph ? ui.word : t.source;
   const sourceField = <label className="reference-search tree-source"><span className="tree-source-head">{sourceLabel}{showGeneratedReference && <small id="tree-generated-reference" className="tree-generated-note">{unresolvedWord ? ui.unknown : t.generatedReference}{incompleteDerivation && <> <span id="tree-generated-note">{t.incomplete}</span></>}</small>}</span><textarea autoComplete="off" id="tree-source" dir="ltr" enterKeyHint="go" aria-label={sourceLabel} aria-describedby={showGeneratedReference ? "tree-generated-reference" : undefined} ref={sourceRef} rows={1} value={source} maxLength={maxTreeSourceLength} disabled={disabled} onFocus={event => noteSymbolField(event.currentTarget)} onBlur={event => noteSymbolField(event.currentTarget)} onChange={event => editSource(event.target.value)} onKeyDown={event => { if (event.key === 'Enter' && !event.shiftKey && !isImeKey(event.nativeEvent)) { event.preventDefault(); draw(event.currentTarget.value); } }}/></label>;
-  const candidates = work.group ? works.filter(item => item.group === work.group
-    && (!morph || item.diagram.analysis?.original === info.original)
+  const candidates = work.group ? works.filter(item => item.group === work.group && (item.diagram.analysis?.parsedAs ?? item.form) === (info.parsedAs ?? form)
+    && item.diagram.analysis?.original === info.original
     && (item.diagram.analysis?.mode ?? 'syntax') === info.mode) : [];
-  const workName = (item: TreeWork) => {
-    const {reading,original,mode} = item.diagram.analysis ?? {};
-    const name = item.title || original || item.source || item.diagram.nodes[0].label;
-    // Untitled alternatives share a source word. Lead with the difference.
-    if (mode === 'morphology' && !item.title && reading?.startsWith('(')) return reading;
-    return [name.slice(0,110), reading].filter(Boolean).join(' · ');
-  };
+  const listed = [{ ...work, ...currentStep() }, ...candidates];
+  const choices = candidateChoices(listed);
   const locate = (id: string) => {
     setSelected(id); fitToCard();
     requestAnimationFrame(() => {
@@ -1398,15 +1461,25 @@ export function TreeDiagram({ locale, profileId, initialQuery = '', disabled: pr
       <SettingsPicker variant="heading" alignToRowStart label={t.title} value={info.mode} disabled={disabled}
         options={[{ value:'syntax', label:ui.syntax }, { value:'morphology', label:ui.morphology }]}
         onChange={mode => { if ((mode === 'syntax' || mode === 'morphology') && mode !== info.mode) selectAnalysis(mode); }}/>
+      <button type="button" className="button theory-trigger" ref={theoryButton} aria-haspopup="dialog" disabled={disabled || drawing || !theoryReady}
+        aria-label={ui.theory+' · '+theoryLabel(activeTheory)} onClick={startTheory}>
+        <span>{convertible(board) ? ui.theory : ui.skills}</span>
+        {convertible(board) && <bdi>{theoryLabel(activeTheory)}</bdi>}
+      </button>
       {candidates.length > 0 && <div className="structure-candidate">
         <SettingsPicker alignToRowStart label={ui.candidate} value={work.workId} disabled={disabled}
-          options={[{ ...work, ...currentStep() }, ...candidates].map(item => ({ value: item.workId, label: workName(item) }))}
+          options={listed.map((item, index) => ({ value: item.workId, label: choices[index].label, detail: choices[index].detail }))}
           onChange={id => {
             const next = candidates.find(item => item.workId === id);
             if (next) switchWork(next);
           }}/>
       </div>}
     </div>
+    {theoryVersion !== undefined && <TheoryPanel tree={board} locale={locale} profileId={profileId} prefs={prefs}
+      current={()=>!disabled && !theoryFailure && theoryVersion === editRevision.current}
+      apply={next=>{theories.current.delete(work.chatId ?? work.workId); applyNodeEdit(next,selectedId);fitToCard();}}
+      close={()=>{openTheory(undefined); if (!agentOpen) theoryButton.current?.focus({preventScroll:true});}}/>}
+    {theoryFailure && <p className="error" role="alert">{writing.error}</p>}
     {!expanded && feedback}
     <div className="tree-toolbar">
       <div className="tree-form">
@@ -1455,12 +1528,12 @@ export function TreeDiagram({ locale, profileId, initialQuery = '', disabled: pr
             openNodeMenu(node.id, event.currentTarget);
           } else if (!movementMode && event.key === 'Enter' && selectedId === node.id) {
             event.preventDefault();
-            beginEdit(node.id, morph ? diagram.nodes.find(item => item.id === node.id)!.label : node.label);
+            beginEdit(node.id,diagram.nodes.find(item => item.id === node.id)!.label);
           } else if (movementMode && event.key === ' ') {
             event.preventDefault();
             setSelected(node.id);
           }
-        }} onPointerDown={event => startNodePress(event, node.id)} onPointerMove={moveNodePress} onPointerUp={endNodePress} onPointerCancel={endNodePress} onLostPointerCapture={endNodePress} onDoubleClick={() => { if (!movementMode) beginEdit(node.id, morph ? diagram.nodes.find(item => item.id === node.id)!.label : node.label); }} onContextMenu={event => { event.preventDefault(); openNodeMenu(node.id, event.currentTarget); }} onDragStart={event => startDrag(event, node.id)} onDragEnd={finishDrag} onDragOver={event => { if (!draggingId || !canDropNode(diagram, draggingId, node.id)) return; event.preventDefault(); event.stopPropagation(); event.dataTransfer.dropEffect = 'move'; setDropId(current => current === node.id ? current : node.id); }} onDragLeave={event => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDropId(current => current === node.id ? undefined : current); }} onDrop={event => { event.preventDefault(); event.stopPropagation(); const fromId = draggingId; const toId = dropId && diagram.nodes.some(item => item.children.includes(fromId ?? '') && item.children.includes(dropId)) ? dropId : node.id; finishDrag(); dropNode(fromId, toId); }}><NodeLabel label={node.label} linked={linkedNodes.has(node.id)} /></button>)}
+        }} onPointerDown={event => startNodePress(event, node.id)} onPointerMove={moveNodePress} onPointerUp={endNodePress} onPointerCancel={endNodePress} onLostPointerCapture={endNodePress} onDoubleClick={() => { if (!movementMode) beginEdit(node.id,diagram.nodes.find(item => item.id === node.id)!.label); }} onContextMenu={event => { event.preventDefault(); openNodeMenu(node.id, event.currentTarget); }} onDragStart={event => startDrag(event, node.id)} onDragEnd={finishDrag} onDragOver={event => { if (!draggingId || !canDropNode(diagram, draggingId, node.id)) return; event.preventDefault(); event.stopPropagation(); event.dataTransfer.dropEffect = 'move'; setDropId(current => current === node.id ? current : node.id); }} onDragLeave={event => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDropId(current => current === node.id ? undefined : current); }} onDrop={event => { event.preventDefault(); event.stopPropagation(); const fromId = draggingId; const toId = dropId && diagram.nodes.some(item => item.children.includes(fromId ?? '') && item.children.includes(dropId)) ? dropId : node.id; finishDrag(); dropNode(fromId, toId); }}><NodeLabel label={node.label} linked={linkedNodes.has(node.id)} /></button>)}
         </div>
       </div>
     </div>
@@ -1469,19 +1542,41 @@ export function TreeDiagram({ locale, profileId, initialQuery = '', disabled: pr
     {agentOpen && !mobile && <WritingResizer side="right" value={activeRail} min={limits.min} max={maxRail} fallback={limits.fallback}
       label={writing.rightWidth} onChange={setRail} onCommit={setRail} onCollapse={closeAgent}/>}
     <TreeAgent key={work.workId} open={agentOpen} onClose={closeAgent} mobile={mobile} locale={locale} profileId={profileId} workId={work.workId} snapshotId={work.snapshotId} tree={board} selected={selectedId} disabled={disabled || drawing}
+      source={source} guidance={{disabled:prefs.disabled,custom:prefs.customEnabled ? prefs.custom : undefined}} sessionTheories={theories.current}
+      candidates={choices.map(choice=>choice.detail ?? choice.label)} onTheory={startTheory}
+      canUndo={!!past.current.length} canRedo={!!future.current.length}
+      onTravel={direction=>{
+        const before = editRevision.current;
+        if (direction === 'undo') undo(); else redo();
+        return before !== editRevision.current;
+      }}
+      onCandidate={choice=>{
+        const item = candidates[choice-2];
+        if (!item) return false;
+        switchWork(item); return true;
+      }}
       revision={editRevision} prompts={prompts.current} blank={blankNow} auto={autoReview} onAuto={setAutoReview} trigger={trigger} chat={work.chat}
       chatId={work.chatId ?? work.workId} chatUpdated={work.chatUpdated}
       onChat={(chat, chatId, chatUpdated = Date.now()) => {
         metadataDirty.current = true;
         setWork(previous => previous.workId === work.workId ? { ...previous, chat, chatId, chatUpdated } : previous);
       }}
-      onLocate={locate} onApply={(next, alternative) => {
+      onLocate={locate} onApply={(next, alternative, generated) => {
         if (alternative) {
-          const candidate = { ...next, analysis: { ...info, reading: alternative.reason.slice(0,200), uncertain: true } };
-          switchWork({ ...makeWork(candidate,source), group:work.group ?? newId(), detailed:work.detailed, flipped:work.flipped,
-            past:[currentStep()], chat:[{role:'user',content:writing.applyVersion},
-              {role:'assistant',content:alternative.reason,changes:alternative.changes}] }, [], false, true);
-        } else applyNodeEdit(next, selectedId);
+          const group = work.group ?? newId();
+          const reading = (tree:Diagram,reason:string) => ({
+            ...makeWork({...tree,analysis:{...info,reading:reason.slice(0,200),uncertain:true}},source),
+            group,detailed:work.detailed,flipped:work.flipped,
+          });
+          const otherReadings = alternative.others.map(item=>reading(item.tree,item.reason));
+          switchWork({ ...reading(next,alternative.reason),
+            past:[currentStep()], chat:[...(alternative.chat ?? [{role:'user' as const,content:writing.applyVersion}]),
+              {role:'assistant',content:alternative.reason,changes:alternative.changes}] }, otherReadings, false, true);
+        } else {
+          applyNodeEdit(next,generated ? next.root : selectedId);
+          if (generated && next.analysis) { setSource(next.analysis.original);setSourceState('input'); }
+          if (generated || next.analysis?.theory) fitToCard();
+        }
       }}/>
     </div>
     <div className="tree-symbols" dir="ltr" role="group" aria-label={t.symbol.group} onBlur={event => {

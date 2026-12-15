@@ -130,6 +130,9 @@ export const browserChunks: Rolldown.CodeSplittingGroup[] = [
   { name: 'content', test: /src\/shared\/content\.ts$/ },
   { name: 'app-shell', tags: ['$initial'], entriesAware: true },
   { name: 'katex', test: /node_modules\/katex\/dist\/katex\.mjs$/ },
+  // Mermaid's parser and mind-map layout stay out of the application shell.
+  { name: 'diagram-layout', test: /node_modules\/cytoscape(?:-fcose|-cose-bilkent)?\//, includeDependenciesRecursively: false },
+  { name: 'diagram-parser', test: /node_modules\/@mermaid-js\/parser\//, includeDependenciesRecursively: false },
   { name: 'word-libs', test: /node_modules\/(?:bidi-js|clsx|class-variance-authority|@radix-ui|@floating-ui|fast-xml-parser)\//, entriesAware: true },
   { name: wordTools, debugName: 'word-tools', test: /node_modules\/@docx-editor\.dev\/core\/dist\/chunk-.*\.js$/, entriesAware: true, includeDependenciesRecursively: false },
   ...featureChunks,

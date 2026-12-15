@@ -119,6 +119,8 @@ With **Move** on, drag a constituent onto its new parent. Each move of the same 
 
 **Morphology tree** · Enter an English word such as `unlockable`, a segmentation or a sequence such as `happy → happiness`. Press **Enter**, select a reading and edit the node label. The speech bubble opens the assistant. Each mode has its own built-in skills. Local analysis works without an API key.
 
+Open **Theory** to choose a preset, compare the two trees and adjust individual assumptions. Visibility settings keep hidden nodes in the analysis.
+
 Unnamed drafts stay on this device. Chats for named snapshots can sync if you enable **Sync AI chat history**. **Save** adds a named snapshot to History. Export JSON to keep the tree editable, or choose SVG, PNG, WebP, JPEG or PDF for presentation. See the [structure tree guide in Chinese](docs/structure-tree.md) for coverage and analysis conventions.
 
 <a id="readme-offline"></a>
@@ -166,6 +168,8 @@ The card shows syncing/synced/offline-pending/failure status and the last succes
 ## Writing, AI and MCP
 
 Edit and export local documents in [Writing](https://lingfern.com/writing). In the assistant, use `+` to browse skills, `/` to pick a skill and `@` to select a pack.
+
+Ask in your own words. A clear edit can be applied directly and undone. Ask for alternatives to compare them first, then choose one in the conversation.
 
 In **[Settings → API](https://lingfern.com/settings/api)**, add a key and select a model. The tree and companion assistants use the Writing model. Reading and Listening can each use a different model. [Writing and API guide](docs/writing.md)
 

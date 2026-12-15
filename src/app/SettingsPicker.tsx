@@ -112,13 +112,13 @@ export function dismissOnScroll(popup: HTMLElement, close: () => void, { update,
   };
 }
 
-type Option = { value: string; label: string; preview?: ReactNode; lang?: string; palette?: string; keepOpen?: boolean };
+type Option = { value: string; label: string; detail?: string; preview?: ReactNode; lang?: string; palette?: string; keepOpen?: boolean };
 type Props = { alignToRowStart?: boolean; onOpen?: () => void; floating?: boolean; display?: string; displayDetail?: string; triggerRef?: RefObject<HTMLButtonElement | null>; label: string; options: Option[]; disabled?: boolean; pending?: boolean; variant?: 'setting' | 'field' | 'heading'; fieldIcon?: ReactNode; description?: string; footer?: ReactNode;
   menuTitle?: string; overview?: { back: string; render: (showChoices: () => void) => ReactNode };
 } & ({ multiple?: false; value: string; onChange: (value: string) => void } | { multiple: true; value: string[]; onChange: (value: string[]) => void });
 
 export function SettingsPicker(props: Props) {
-  const { label, value, options, disabled = false, pending, variant = 'setting', description, displayDetail, footer } = props;
+  const { label, value, options, disabled = false, pending, variant = 'setting', description, footer } = props;
   const dialog = footer !== undefined || !!props.overview || options.some(option => option.keepOpen);
   const [choosing, setChoosing] = useState(false);
   // While a new model is being saved, keep the list in place. Rendering
@@ -140,6 +140,7 @@ export function SettingsPicker(props: Props) {
   const isSelected = (option: Option) => props.multiple ? option.value ? props.value.includes(option.value) : !props.value.length : option.value === props.value;
   const selected = Math.max(0, options.findIndex(isSelected));
   const selectedText = props.display ?? (props.multiple ? options.filter(isSelected).map(option => option.label).join(' / ') : options.find(isSelected)?.label ?? '—');
+  const displayDetail = props.displayDetail ?? (props.multiple ? undefined : options[selected]?.detail);
   const descriptions = [description && `${id}-description`, displayDetail && `${id}-detail`].filter(Boolean).join(' ');
   const blocked = disabled || options.length === 0;
 
@@ -345,7 +346,7 @@ export function SettingsPicker(props: Props) {
         </button> : <div className="setting-menu-title">{props.menuTitle}</div>)}
       <div ref={scroll} className="setting-menu-scroll" role={dialog && !overview ? 'listbox' : undefined} aria-label={dialog && !overview ? label : undefined} aria-multiselectable={dialog && props.multiple || undefined} tabIndex={-1} onKeyDown={event => { if (event.target === event.currentTarget) move(event, focusIndex); }}>
         {/* Keep Safari focus in the menu until click. */}
-        {overview ? overview.render(() => { setFocusIndex(selected); setChoosing(true); }) : options.map((option, index) => <button key={option.value} type="button" role="option" tabIndex={dialog && index === focusIndex ? 0 : -1} disabled={blocked} aria-disabled={pending || undefined} data-value={option.value} aria-selected={isSelected(option)} onMouseDown={event => event.preventDefault()} onClick={() => choose(option, index)} onKeyDown={event => move(event, index)}><span className="setting-check" aria-hidden="true">{isSelected(option) && <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m3 8 3 3 7-8"/></svg>}</span>{option.palette && <span aria-hidden="true" className="palette-swatches" data-palette={option.palette}/>}{option.preview}<bdi lang={option.lang}>{option.label}</bdi></button>)}
+        {overview ? overview.render(() => { setFocusIndex(selected); setChoosing(true); }) : options.map((option, index) => <button key={option.value} type="button" role="option" tabIndex={dialog && index === focusIndex ? 0 : -1} disabled={blocked} aria-disabled={pending || undefined} data-value={option.value} aria-selected={isSelected(option)} onMouseDown={event => event.preventDefault()} onClick={() => choose(option, index)} onKeyDown={event => move(event, index)}><span className="setting-check" aria-hidden="true">{isSelected(option) && <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m3 8 3 3 7-8"/></svg>}</span>{option.palette && <span aria-hidden="true" className="palette-swatches" data-palette={option.palette}/>}{option.preview}<bdi lang={option.lang}>{option.label}</bdi>{option.detail && <small className="setting-option-detail">{option.detail}</small>}</button>)}
       </div>
       {footer}
     </div>}

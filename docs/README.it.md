@@ -119,6 +119,8 @@ Attiva **Movimento** e trascina il costituente sul nuovo nodo padre. Ogni passag
 
 **Albero morfologico** · Inserisci una parola inglese come `unlockable`, una segmentazione o passaggi come `happy → happiness`. Premi **Invio**, scegli una lettura e modifica l’etichetta del nodo. Il fumetto apre l’assistente con competenze specifiche per ogni modalità. L’analisi locale funziona senza API.
 
+Apri **Teoria** per scegliere una configurazione, regolare le singole ipotesi e confrontare i due alberi. I nodi nascosti restano nell’analisi.
+
 Le bozze senza nome restano sul dispositivo. La sincronizzazione delle chat degli alberi con nome si attiva separatamente. **Salva** aggiunge una versione con nome alla cronologia. Esporta in JSON per continuare a modificare o in SVG, PNG, WebP, JPEG o PDF per la presentazione.
 
 <a id="readme-offline"></a>
@@ -166,6 +168,8 @@ La scheda mostra sincronizzazione in corso, completata, in attesa offline o erro
 ## Scrittura, IA e MCP
 
 In [Scrittura](https://lingfern.com/writing) puoi modificare ed esportare i documenti locali. Nell’assistente usa `+` per sfogliare le opzioni, `/` per scegliere una competenza e `@` per un pacchetto.
+
+Descrivi la modifica con parole tue. Le modifiche chiare si possono applicare direttamente e annullare. Per confrontare più opzioni, chiedi delle alternative e scegline una nella conversazione.
 
 In **[Impostazioni → API](https://lingfern.com/settings/api)** aggiungi una chiave e scegli un modello. Gli assistenti dell’albero e del compagno del giorno usano il modello di scrittura. Per lettura e ascolto puoi scegliere modelli diversi. [Guida alla scrittura e alle API in inglese](writing.md)
 

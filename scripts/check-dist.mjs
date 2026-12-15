@@ -6,8 +6,11 @@ import { buildManifest } from './deploy-verified.mjs';
 export async function checkDist(directory = 'dist', source = 'public') {
   const files = await buildManifest(directory);
   const scripts = files.filter(file => /^assets\/.*\.m?js$/.test(file.path));
+  // These load for a diagram fence and stay precached. ELK is replaced by a stub; Graphviz is the DOT engine.
+  const diagramCaps = [[/^assets\/diagram-layout-[\w-]+\.js$/, 600_000], [/^assets\/diagram-parser-[\w-]+\.js$/, 680_000], [/^assets\/diagram-graphviz-[\w-]+\.js$/, 850_000]];
   for (const { path, bytes } of scripts) {
-    assert(bytes <= 500_000, 'Oversized JavaScript asset: ' + path + ' (' + bytes + ' bytes)');
+    const cap = diagramCaps.find(([pattern]) => pattern.test(path))?.[1] ?? 500_000;
+    assert(bytes <= cap, 'Oversized JavaScript asset: ' + path + ' (' + bytes + ' bytes)');
   }
   const byPath = new Map(files.map(file => [file.path, file]));
   for (const name of ['index.html', '404.html', 'sw.js', 'manifest.webmanifest', 'appearance.js']) {

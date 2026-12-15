@@ -3,7 +3,9 @@ import { autoSyncFixture, synced } from './autoSyncFixture';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { languagePacks } from '../../src/locales';
 import { paletteIds } from '../../src/shared/palettes';
-import { Document, Header, Packer, Paragraph } from 'docx';
+import { Document, Header, Packer, Paragraph, TextRun } from 'docx';
+import { strFromU8, unzipSync } from 'fflate';
+import { readFile } from 'node:fs/promises';
 
 const origin = 'http://127.0.0.1:8787';
 
@@ -264,7 +266,7 @@ test('assistant only sends the current document and keeps the next draft while w
   const pending = new Promise<void>(resolve => { finish = resolve; });
   await page.route('**/api/writing/generate', async route => {
     await pending;
-    await route.fulfill({ contentType: 'text/event-stream', body: 'data: {"choices":[{"delta":{"content":"Done"}}]}\n\ndata: [DONE]\n\n' });
+    await route.fulfill({ contentType: 'text/event-stream', body: 'data: {"choices":[{"delta":{"content":"Noted"}}]}\n\ndata: [DONE]\n\n' });
   });
   const request = page.waitForRequest('**/api/writing/generate');
   await send.click();
@@ -274,7 +276,7 @@ test('assistant only sends the current document and keeps the next draft while w
   await expect(prompt).toHaveValue('');
   await prompt.fill('Next question');
   finish();
-  await expect(assistant.getByRole('log')).toContainText('Done');
+  await expect(assistant.getByRole('log')).toContainText('Noted');
   await expect(prompt).toHaveValue('Next question');
   await page.route('**/api/writing/generate', route => route.fulfill({ status: 429, json: { reason: 'rate' } }));
   await prompt.press('Enter');
@@ -292,8 +294,11 @@ test('assistant only sends the current document and keeps the next draft while w
   expect(JSON.parse((await previous).postDataJSON().messages.at(-1).content).instruction).toBe('Summarise');
   await expect(prompt).toHaveValue('Next question');
   await expect(assistant.getByRole('button', { name: '重新生成' })).toBeEnabled();
+  await assistant.locator('.writing-attach input').setInputFiles({name:'second-only.txt',mimeType:'text/plain',buffer:Buffer.from('Second file only')});
+  await expect(assistant.locator('.writing-attachment-chip')).toContainText('second-only.txt');
   await page.locator('#writing-documents').getByText('First', { exact: true }).click();
   await expect(page.locator('.writing-filename')).toHaveValue('First');
+  await expect(assistant.locator('.writing-attachment-chip')).toHaveCount(0);
   // A different document cannot regenerate or include the previous chat.
   await expect(assistant.getByRole('button', { name: '重新生成' })).toHaveCount(0);
   await expect(assistant.getByRole('log')).not.toContainText('Summarise');
@@ -341,7 +346,352 @@ test('streamed edit requires acceptance, then can be undone', async ({ page }) =
   await expect(source).toHaveText('Original draft');
 });
 
-test('Agent applies and undoes a Word text edit while preserving the package and rejecting structural edits', async ({ page }) => {
+test('a Mermaid drawing stays in the chat instead of replacing the document', async ({ page }) => {
+  test.setTimeout(60_000);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(origin + '/writing');
+  await openWritingPanels(page, 'documents', 'assistant');
+  await page.locator('#writing-documents').getByRole('button', { name: '新建文档' }).click();
+  await replaceWritingText(page, 'Original draft');
+  await expect(page.getByText('已保存到本机')).toBeVisible();
+  await page.route('**/api/writing/generate', route => {
+    const context = JSON.parse(route.request().postDataJSON().messages.at(-1).content);
+    const content = JSON.stringify([{ id: context.documents[0].id, replacement: '```mermaid\ngraph LR\n  A-->B\n```' }]);
+    return route.fulfill({ contentType: 'text/event-stream', body: 'data: ' + JSON.stringify({ choices: [{ delta: { content }, finish_reason: 'stop' }] }) + '\n\ndata: [DONE]\n\n' });
+  });
+  const assistant = page.locator('#writing-assistant');
+  await stubModels(page);
+  await addModel(assistant);
+  await assistant.getByRole('textbox', { name: '你想如何处理？' }).fill('画一个流程图');
+  await assistant.getByRole('button', { name: '发送给服务商' }).click();
+  await expect(assistant.locator('.writing-chat-markdown svg')).toBeVisible();
+  await expect(assistant.locator('.writing-proposal')).toHaveCount(0);
+  await expect(page.locator('.docx-pages')).toContainText('Original draft');
+  await expect(page.getByText('无法无损打开此文档')).toHaveCount(0);
+});
+
+test('an SVG drawing stays in the chat instead of replacing the document', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(origin + '/writing');
+  await openWritingPanels(page, 'documents', 'assistant');
+  await page.locator('#writing-documents').getByRole('button', { name: '新建文档' }).click();
+  await replaceWritingText(page, 'Original draft');
+  await expect(page.getByText('已保存到本机')).toBeVisible();
+  const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 60"><rect width="120" height="60" fill="#def"/><text x="8" y="36">SVG</text></svg>';
+  await page.route('**/api/writing/generate', route => {
+    const context = JSON.parse(route.request().postDataJSON().messages.at(-1).content);
+    const content = JSON.stringify([{ id: context.documents[0].id, replacement: svg }]);
+    return route.fulfill({ contentType: 'text/event-stream', body: 'data: ' + JSON.stringify({ choices: [{ delta: { content }, finish_reason: 'stop' }] }) + '\n\ndata: [DONE]\n\n' });
+  });
+  const assistant = page.locator('#writing-assistant');
+  await stubModels(page);
+  await addModel(assistant);
+  await assistant.getByRole('textbox', { name: '你想如何处理？' }).fill('绘制一个 svg');
+  await assistant.getByRole('button', { name: '发送给服务商' }).click();
+  await expect(assistant.locator('.writing-chat-markdown svg')).toBeVisible();
+  await expect(assistant.locator('.writing-proposal')).toHaveCount(0);
+  await expect(page.locator('.docx-pages')).toContainText('Original draft');
+  await expect(page.getByText('无法无损打开此文档')).toHaveCount(0);
+});
+
+test('the assistant changes the document font without rewriting the words', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(origin + '/writing');
+  await openWritingPanels(page, 'documents', 'assistant');
+  await page.locator('#writing-documents').getByRole('button', { name: '新建文档' }).click();
+  await replaceWritingText(page, 'Original draft');
+  await expect(page.getByText('已保存到本机')).toBeVisible();
+  await page.route('**/api/writing/generate', route => {
+    const context = JSON.parse(route.request().postDataJSON().messages.at(-1).content);
+    expect(context.formatRequest).toBe(true);
+    expect(context.documentScope).toBe('current');
+    const content = JSON.stringify([{ id: context.documents[0].id, format: { font: 'Times New Roman', size: 18 } }]);
+    return route.fulfill({ contentType: 'text/event-stream', body: 'data: ' + JSON.stringify({ choices: [{ delta: { content } }] }) + '\n\ndata: [DONE]\n\n' });
+  });
+  const assistant = page.locator('#writing-assistant');
+  await stubModels(page);
+  await addModel(assistant);
+  await assistant.getByRole('textbox', { name: '你想如何处理？' }).fill('换字体为 Times New Roman');
+  await assistant.getByRole('button', { name: '发送给服务商' }).click();
+  await expect(assistant.locator('.writing-proposal')).toContainText('Times New Roman');
+  await assistant.getByRole('button', { name: '接受', exact: true }).click();
+  const pageText = page.locator('.docx-pages');
+  await expect(pageText).toContainText('Original draft');
+  await expect.poll(() => pageText.evaluate(root => {
+    const node = root.querySelector('span') ?? root;
+    return getComputedStyle(node).fontFamily;
+  })).toMatch(/Times New Roman/i);
+});
+
+test('reads formatting and applies unique patches only to the current Word selection', async ({page}) => {
+  await page.setViewportSize({width:1440,height:920});
+  await page.goto(origin + '/writing');
+  await page.locator('.writing-file-trigger').click();
+  const selected='Nina has a idea.';
+  await page.locator('.writing-file-menu input').setInputFiles({
+    name:'Sample.docx',mimeType:'application/octet-stream',
+    buffer: await Packer.toBuffer(new Document({sections:[{
+      headers:{default:new Header({children:[new Paragraph('Unselected header')]})},
+      children:[new Paragraph('Other paragraph'),new Paragraph(selected),new Paragraph({children:[new TextRun({text:selected,font:'Courier New',size:30})]})],
+    }]})),
+  });
+  const editor=page.locator('#root .docx-pages');
+  await expect(editor).toContainText(selected);
+  await openWritingPanels(page,'assistant');
+  const assistant=page.locator('#writing-assistant');
+  await stubModels(page);await addModel(assistant);
+  await editor.getByText('Nina',{exact:false}).last().click();
+  await page.keyboard.press('End');await page.keyboard.press('Shift+Home');
+  await expect(assistant.locator('.writing-selection')).toHaveText('已选择 1 行');
+  const payloads: {documentScope:string;responseMode?:string;documents:{markdown:string}[];wordFormat?:{font:string;size:number}}[]=[];
+  await page.route('**/api/writing/generate',route=>{
+    const context=JSON.parse(route.request().postDataJSON().messages.at(-1).content);
+    payloads.push(context);
+    const content=payloads.length===1?'The font is Courier New, 15 pt.':JSON.stringify({
+      id:'current',patches:[{before:payloads.length===2?'missing':'a idea',after:'an idea'}],
+    });
+    return route.fulfill({contentType:'text/event-stream',body:'data: '+JSON.stringify({delta:{text:content}})+'\n\ndata: [DONE]\n\n'});
+  });
+  const prompt=assistant.getByRole('textbox',{name:'你想如何处理？'});
+  await prompt.fill('What font and font size is this?');await prompt.press('Enter');
+  await expect(assistant.getByRole('log')).toContainText('The font is Courier New');
+  expect(payloads[0]).toMatchObject({documentScope:'selection',documents:[{markdown:selected}],wordFormat:{font:'Courier New',size:15}});
+  expect(JSON.stringify(payloads[0])).not.toMatch(/Unselected header|Other paragraph|originalDocx/);
+  await prompt.fill('Fix the grammar');await prompt.press('Enter');
+  await expect(assistant.locator('.writing-proposal')).toContainText('Nina has an idea.');
+  expect(payloads).toHaveLength(3);
+  expect(payloads[2]).toMatchObject({repair:{code:'WRITING_PATCH'},documentScope:'selection',documents:[{markdown:selected}]});
+  await expect(editor).toContainText('Nina has a idea.');
+  await assistant.getByRole('button',{name:'接受',exact:true}).click();
+  await expect(editor).toContainText('Nina has an idea.');
+  await expect(editor.locator('.docx-paragraph-fragment').filter({hasText:'Nina'})).toHaveText([selected,'Nina has an idea.']);
+  await expect(editor).toContainText('Other paragraph');
+  await expect(editor).toContainText('Unselected header');
+  await assistant.getByRole('button',{name:'撤销',exact:true}).click();
+  await expect(editor.locator('.docx-paragraph-fragment').filter({hasText:'Nina'})).toHaveText([selected,selected]);
+});
+
+test('assistant formatting stays on the submitted occurrence, survives reload and can be undone', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  let preview: (()=>Promise<void>) | undefined;
+  await page.route('**/assets/WritingDiff-*.js', route => { preview = () => route.continue(); },{times:1});
+  await page.goto(origin + '/writing');
+  await page.locator('.writing-empty-create').click();
+  await replaceWritingText(page,'word and word');
+  await expect(page.locator('.writing-footer [data-saved]')).toBeVisible();
+  await page.keyboard.press('End');
+  for(let i=0;i<4;i++) await page.keyboard.press('Shift+ArrowLeft');
+  await openWritingPanels(page,'assistant');
+  const assistant = page.locator('#writing-assistant');
+  await expect(assistant.locator('.writing-selection')).toHaveText('已选择 1 行');
+  await stubModels(page);
+  await addModel(assistant);
+  await page.route('**/api/writing/generate', route => {
+    const payload = JSON.parse(route.request().postDataJSON().messages.at(-1).content);
+    expect(payload.documentScope).toBe('selection');
+    expect(payload.documents[0].markdown).toBe('word');
+    const content = JSON.stringify({id:'current',format:{font:'Courier New',size:18,bold:true}});
+    return route.fulfill({contentType:'text/event-stream',body:'data: '+JSON.stringify({delta:{text:content}})+'\n\ndata: [DONE]\n\n'});
+  });
+  const prompt = assistant.getByRole('textbox',{name:'你想如何处理？'});
+  const editor = page.locator('#root .docx-pages');
+  const accept = assistant.getByRole('button',{name:'接受',exact:true});
+  const fonts = () => editor.locator('.docx-paragraph-fragment span').evaluateAll(nodes => {
+    const runs = nodes.filter(n => n.childElementCount === 0);
+    return {
+      all: runs.map(n => n.textContent).join(''),
+      changed: runs.filter(n => getComputedStyle(n).fontFamily.includes('Courier New')).map(n => n.textContent).join(''),
+      original: runs.filter(n => !getComputedStyle(n).fontFamily.includes('Courier New')).map(n => n.textContent).join(''),
+    };
+  });
+  const formatted = { all:'word and word', changed:'word', original:'word and ' };
+  for (const undo of [true,false]) {
+    await prompt.fill('Change the font to Courier New, 18 pt and bold');
+    await prompt.press('Enter');
+    if (undo) {
+      await expect.poll(()=>!!preview).toBe(true);
+      await expect(accept).toHaveCount(0);
+      await preview!();
+    }
+    await expect(accept).toBeVisible();
+    await editor.press('Home');
+    for(let i=0;i<4;i++)await page.keyboard.press('Shift+ArrowRight');
+    await accept.click();
+    await expect.poll(fonts).toEqual(formatted);
+    if (undo) {
+      await assistant.getByRole('button',{name:'撤销',exact:true}).click();
+      await expect.poll(fonts).toEqual({all:'word and word', changed:'', original:'word and word'});
+      await editor.press('End');
+      for(let i=0;i<4;i++) await page.keyboard.press('Shift+ArrowLeft');
+      await expect(assistant.locator('.writing-selection')).toHaveText('已选择 1 行');
+    }
+  }
+  await page.reload();
+  await expect.poll(fonts).toEqual(formatted);
+});
+
+test('stale assistant formatting never overwrites later text or creates a sibling proposal', async ({ page }) => {
+  await page.goto(origin + '/writing');
+  await page.locator('.writing-empty-create').click();
+  await replaceWritingText(page,'First draft');
+  await expect(page.locator('.writing-footer [data-saved]')).toBeVisible();
+  await openWritingPanels(page,'assistant');
+  const assistant = page.locator('#writing-assistant');
+  await stubModels(page);
+  await addModel(assistant);
+  await page.route('**/api/writing/generate', route => {
+    const content = JSON.stringify([{id:'current',format:{font:'Courier New'}},{id:'new',title:'Sibling',replacement:'Extra copy'}]);
+    return route.fulfill({contentType:'text/event-stream',body:'data: '+JSON.stringify({delta:{text:content}})+'\n\ndata: [DONE]\n\n'});
+  });
+  const prompt = assistant.getByRole('textbox',{name:'你想如何处理？'});
+  await prompt.fill('Change the font, then create another file');
+  await prompt.press('Enter');
+  await expect(assistant.locator('.writing-proposal')).toHaveCount(2);
+  await replaceWritingText(page,'Newer draft');
+  await expect(page.locator('.writing-footer [data-saved]')).toBeVisible();
+  await assistant.getByRole('button',{name:'全部接受'}).click();
+  await expect(assistant.getByRole('alert')).toHaveText(languagePacks['zh-Hans'].writing.stale);
+  await expect(page.locator('#root .docx-pages')).toHaveText('Newer draft');
+  await page.reload();
+  await openWritingPanels(page,'documents');
+  await expect(page.locator('#writing-documents .writing-documents-open')).toHaveCount(1);
+  await expect(page.locator('#root .docx-pages')).toHaveText('Newer draft');
+});
+
+test('the assistant can fill a cleared Word page, expand a selected passage and undo each change',async ({page})=>{
+  await page.goto(origin+'/writing');
+  await page.locator('.writing-empty-create').click();
+  await replaceWritingText(page,'Temporary text');
+  const editor = page.locator('#root .docx-pages');
+  await editor.press('ControlOrMeta+a');
+  await page.keyboard.press('Backspace');
+  await page.keyboard.press('ControlOrMeta+s');
+  await expect(editor).not.toContainText('Temporary text');
+  await expect(page.locator('.writing-footer [data-saved]')).toBeVisible();
+  await page.reload();
+  await expect(page.locator('.writing-word-editor:not([inert])')).toBeVisible();
+  await openWritingPanels(page,'assistant');
+  const assistant = page.locator('#writing-assistant');
+  await stubModels(page);
+  await addModel(assistant);
+  const scopes: [string,string][] = [];
+  await page.route('**/api/writing/generate',route=>{
+    const context = JSON.parse(route.request().postDataJSON().messages.at(-1).content);
+    scopes.push([context.documentScope,context.documents[0].markdown]);
+    const replacement = scopes.length === 1 ? '# Heading\n\nSelected passage.\n\nLast paragraph.'
+      : 'Replacement one.\n\nReplacement two.';
+    const content = JSON.stringify([{id:'current',replacement}]);
+    return route.fulfill({contentType:'text/event-stream',body:'data: '+JSON.stringify({delta:{text:content}})+'\n\ndata: [DONE]\n\n'});
+  });
+  const send = async (text:string) => {
+    const prompt = assistant.getByRole('textbox',{name:'你想如何处理？'});
+    await prompt.fill(text);
+    await prompt.press('Enter');
+    await assistant.getByRole('button',{name:'接受',exact:true}).click();
+    await expect(assistant.locator('.writing-proposal')).toHaveCount(0);
+  };
+  await send('Fill this page');
+  const paragraphs = editor.locator('.docx-paragraph-fragment');
+  await expect(paragraphs).toHaveText(['Heading','Selected passage.','Last paragraph.']);
+  const undo = assistant.getByRole('button',{name:'撤销',exact:true});
+  await undo.click();
+  await expect(editor).not.toContainText('Selected passage.');
+  await expect(page.locator('.writing-word-editor:not([inert])')).toBeVisible();
+  scopes.length = 0;
+  await send('Fill this page again');
+  await editor.getByText('Selected passage.',{exact:true}).click();
+  await page.keyboard.press('End');
+  await page.keyboard.press('Shift+Home');
+  await expect(assistant.locator('.writing-selection')).toHaveText('已选择 1 行');
+  await send('Expand the selected text');
+  expect(scopes).toEqual([['current',''],['selection','Selected passage.']]);
+  await expect(paragraphs).toHaveText(['Heading','Replacement one.','Replacement two.','Last paragraph.']);
+  await undo.click();
+  await expect(paragraphs).toHaveText(['Heading','Selected passage.','Last paragraph.']);
+});
+
+test('an empty saved Word draft accepts a long proposal, keeps its layout and reopens after undo', async ({page}) => {
+  await page.setViewportSize({width:1512,height:748});
+  await page.emulateMedia({colorScheme:'dark'});
+  await page.goto(origin+'/writing');
+  const original = await Packer.toBuffer(new Document({sections:[{
+    headers:{default:new Header({children:[new Paragraph('Keep this header')]})},
+    properties:{page:{margin:{left:1700,right:1400}}},
+    children:[new Paragraph({alignment:'center',children:[new TextRun({font:'Times New Roman',size:16,text:''})]})],
+  }]}));
+  await page.locator('.writing-file-trigger').click();
+  await page.locator('.writing-file-menu input').setInputFiles({name:'Sample.docx',mimeType:'application/octet-stream',buffer:original});
+  const word = page.locator('.writing-word-surface');
+  await expect(word).toContainText('Keep this header');
+  await openWritingPanels(page,'assistant');
+  const assistant = page.locator('#writing-assistant');
+  await stubModels(page);
+  await addModel(assistant);
+  const replacement = '# What the Tide Left Behind\n\nWhen Ines Valdez returned to Port Sorel, the tide was low.\n\n'
+    + Array.from({length:26},(_,i)=>'Passage '+(i+1)+'. A **small boat** was waiting at the dock. '+ 'The wind had changed. '.repeat(8).trim()).join('\n\n')
+    + '\n\nThe *last* line.\n尾声。';
+  await page.route('**/api/writing/generate',route=>{
+    const { documents } = JSON.parse(route.request().postDataJSON().messages.at(-1).content);
+    expect(documents[0].markdown).toBe('');
+    const content = JSON.stringify([{id:documents[0].id,replacement}]);
+    return route.fulfill({contentType:'text/event-stream',body:'data: '+JSON.stringify({choices:[{delta:{content}}]})+'\n\ndata: [DONE]\n\n'});
+  });
+  const send = async () => {
+    const prompt = assistant.getByRole('textbox',{name:'你想如何处理？'});
+    await prompt.fill('Write a story in this document');
+    await prompt.press('Enter');
+    const proposal = assistant.locator('.writing-proposal');
+    await expect(proposal).toContainText('尾声。');
+    await expect(proposal.locator('.writing-diff > div > strong')).toHaveText(['修改后']);
+    const rendered = proposal.locator('.writing-proposal-text');
+    await expect(rendered.locator('h1')).toHaveText('What the Tide Left Behind');
+    await expect(rendered.locator('strong').first()).toHaveText('small boat');
+    await expect(rendered.locator('em')).toHaveText('last');
+    await expect(rendered).not.toContainText('# What');
+    await expect(rendered).not.toContainText('**small boat**');
+    expect(await proposal.locator('.writing-diff').evaluate(el =>
+      el.querySelector('.writing-proposal-text')!.clientWidth >= el.clientWidth - 16 && el.scrollWidth <= el.clientWidth)).toBe(true);
+    await proposal.getByRole('button',{name:'接受',exact:true}).click();
+    await expect(proposal).toHaveCount(0);
+    await expect(assistant.getByRole('alert')).toHaveCount(0);
+    await expect(page.locator('.writing-word-editor:not([inert])')).toBeVisible();
+    await expect(word).toContainText('When Ines Valdez');
+  };
+  const current = () => page.evaluate(async()=>{
+    const db = await new Promise<IDBDatabase>(resolve=>{const open=indexedDB.open('lingfern');open.onsuccess=()=>resolve(open.result);});
+    try {
+      return await new Promise<{docx:string;originalDocx?:string;markdown:string}>(resolve=>{
+        const rows=db.transaction('writingDocuments').objectStore('writingDocuments').getAll();
+        rows.onsuccess=()=>resolve(rows.result[0]);
+      });
+    } finally {db.close();}
+  });
+  await send();
+  await assistant.locator('.writing-chat-message details summary').click();
+  await expect(assistant.locator('.writing-chat-message details h1')).toHaveText('What the Tide Left Behind');
+  const saved = await current();
+  expect(saved.markdown).toBe(replacement);
+  expect(saved.originalDocx).toBe(original.toString('base64'));
+  const files = unzipSync(Buffer.from(saved.docx,'base64'));
+  const xml = strFromU8(files['word/document.xml']);
+  expect(xml).toContain('Heading1');
+  expect(xml).toContain('尾声。');
+  expect(xml).toContain('w:left="1700"');
+  expect(xml).toContain('w:val="16"');
+  for (const [path,bytes] of Object.entries(unzipSync(original))) {
+    if (path!=='word/document.xml' && !path.endsWith('/')) expect(files[path],path).toEqual(bytes);
+  }
+  await assistant.getByRole('button',{name:'撤销',exact:true}).click();
+  await expect(word).not.toContainText('When Ines Valdez');
+  await expect.poll(async()=>(await current()).docx).toBe(original.toString('base64'));
+  await send();
+  await page.reload();
+  await expect(page.locator('.writing-word-editor:not([inert])')).toBeVisible();
+  await expect(word).toContainText('When Ines Valdez');
+  await expect(word).toContainText('Keep this header');
+});
+
+test('Agent applies and undoes Word text and paragraph edits without losing the header', async ({ page },info) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto(origin + '/writing');
   await page.locator('.writing-file-trigger').click();
@@ -368,21 +718,49 @@ test('Agent applies and undoes a Word text edit while preserving the package and
   const accept = assistant.getByRole('button', { name: '接受', exact: true });
   await prompt.fill('Revise the full document');
   await prompt.press('Enter');
+  await expect(assistant.locator('.writing-diff mark')).toHaveText(['Original','Revised']);
   await accept.click();
   await expect(word).toContainText('Revised body');
   await expect(word).toContainText('Running header');
   await assistant.getByRole('button', { name: '撤销', exact: true }).click();
   await expect(word).toContainText('Original body');
 
-  replacement = '# Added heading\n\nChanged body';
+  replacement = '# Added heading\n\nChanged **body**\n\n- One\n- Two\n\n| A | B |\n| --- | --- |\n| X | Y |\n\n[Source](https://example.org/)';
   await prompt.fill('Revise the full document again');
   await prompt.press('Enter');
+  await expect(assistant.locator('.writing-diff h1')).toHaveText('Added heading');
+  const preview = assistant.locator('.writing-diff .writing-proposal-text').last();
+  await expect(preview.locator('strong')).toHaveText('body');
+  await expect(preview.locator('li')).toHaveText(['One','Two']);
+  await expect(preview.locator('td')).toHaveText(['X','Y']);
+  await expect(preview.getByRole('link',{name:'Source'})).toHaveAttribute('rel','noopener noreferrer');
+  await expect(word).toContainText('Original body');
+  await accept.click();
+  await expect(word).toContainText('Added heading');
+  await expect(word).toContainText('Changed body');
+  await expect(word).toContainText('Running header');
+  await expect(accept).toHaveCount(0);
+  await assistant.getByRole('button', { name: '撤销', exact: true }).click();
+  await expect(word).toContainText('Original body');
+  // An unsupported reflow must neither replace the package nor strand the proposed text.
+  replacement = '> Quoted body with `code`';
+  await prompt.fill('Rewrite as a block quote');
+  await prompt.press('Enter');
+  await expect(assistant.locator('.writing-diff blockquote code')).toHaveText('code');
   await accept.click();
   await expect(assistant.getByRole('alert')).toHaveText(languagePacks['zh-Hans'].writing.wordEditUnsupported);
-  await expect(word).toContainText('Original body');
   await expect(accept).toBeVisible();
+  await expect(word).toContainText('Original body');
+  const download = page.waitForEvent('download');
+  await assistant.getByRole('button',{name:'下载 Markdown'}).click();
+  const path = info.outputPath('proposal.md');
+  await (await download).saveAs(path);
+  expect(await readFile(path,'utf8')).toBe(replacement);
+  await assistant.getByRole('button',{name:'拒绝',exact:true}).click();
+  await expect(assistant.getByRole('alert')).toHaveCount(0);
   await page.reload();
   await expect(word).toContainText('Original body');
+  await expect(word).toContainText('Running header');
 });
 
 test('an accepted edit and its undo enter the bound profile sync queue', async ({ page }) => {
@@ -464,18 +842,18 @@ test('built-in skills route by intent and keep feedback and selected edits withi
     return route.fulfill({ contentType: 'text/event-stream', body: 'data: ' + JSON.stringify({ choices: [{ delta: { content } }] }) + '\n\ndata: [DONE]\n\n' });
   });
   const requests = [
-    ['Check the grammar', '写作批改', 'english-proofreading'],
-    ['Suggest improvements to coherence', '写作建议', 'english-writing-suggestions'],
-    ['Help me draft an outline', '写作指导', 'english-writing-guidance'],
-    ['按 CEFR 评价这篇文章', '写作评价', 'english-writing-assessment'],
-    ['给我一些针对性练习', '学习反馈', 'english-learning-feedback'],
+    ['Check the grammar', 'Proofreading', 'english-proofreading'],
+    ['Suggest improvements to coherence', 'Writing suggestions', 'english-writing-suggestions'],
+    ['Help me draft an outline', 'Writing guidance', 'english-writing-guidance'],
+    ['按 CEFR 评价这篇文章', 'Writing assessment', 'english-writing-assessment'],
+    ['给我一些针对性练习', 'Learning feedback', 'english-learning-feedback'],
   ] as const;
   for (const [instruction, label, skill] of requests) {
     await composer.fill(instruction);
     await expect(preview).toContainText(label);
     await composer.press('Enter');
     await expect(chat.locator('[data-role=assistant]').last()).toHaveText('Practice response ' + (requests.findIndex(item => item[0] === instruction) + 1));
-    expect(wire.at(-1)).toMatchObject({ responseMode: 'chat only' });
+    expect(wire.at(-1)).toMatchObject({module:'writing',instruction});
     expect(wire.at(-1)?.requestedSkills).toEqual([expect.objectContaining({ name: skill, content: expect.any(String), references: [] })]);
   }
   await expect(editor.locator('.docx-paragraph-fragment')).toHaveText(['First paragraph', 'I goes to school.']);
@@ -833,7 +1211,7 @@ test('assistant distinguishes the same model on two keys and sends with the chos
   await assistant.locator('.writing-saved-model').filter({ hasText: '····1234' }).click();
   const composer = assistant.getByRole('textbox', { name: '你想如何处理？' });
   await composer.fill('Test');
-  await page.route('**/api/writing/generate', route => route.fulfill({ contentType: 'text/event-stream', body: 'data: {"choices":[{"delta":{"content":"Done"}}]}\n\ndata: [DONE]\n\n' }));
+  await page.route('**/api/writing/generate', route => route.fulfill({ contentType: 'text/event-stream', body: 'data: {"choices":[{"delta":{"content":"Noted"}}]}\n\ndata: [DONE]\n\n' }));
   await assistant.getByRole('button', { name: /^选择模型:.*1234/ }).click();
   const release = await holdApiSettingsRead(page);
   await assistant.getByRole('option', { name: /synthetic-model.*····odel/ }).click();
@@ -845,7 +1223,7 @@ test('assistant distinguishes the same model on two keys and sends with the chos
   const request = page.waitForRequest('**/api/writing/generate');
   await send.click();
   expect((await request).postDataJSON()).toMatchObject({ model: 'synthetic-model', key: 'synthetic-synthetic-model' });
-  await expect(assistant.getByRole('log')).toContainText('Done');
+  await expect(assistant.getByRole('log')).toContainText('Noted');
 });
 
 test('model settings offer only OpenAI, Anthropic, Google and a custom compatible endpoint', async ({ page }) => {
@@ -1460,6 +1838,8 @@ test.describe('writing key replacement with intercepted provider requests', () =
       await assistant.getByRole('button', { name: '助手设置' }).click();
       await assistant.getByRole('menuitem', { name: '模型设置' }).click();
     };
+    await assistant.locator('.writing-attach input').setInputFiles({name:'old-key.txt',mimeType:'text/plain',buffer:Buffer.from('Previous recipient')});
+    await expect(assistant.locator('.writing-attachment-chip')).toContainText('old-key.txt');
     await openSettings();
     await assistant.getByRole('button', { name: /^编辑密钥:/ }).click();
     const form = assistant.locator('.writing-credential-rename');
@@ -1469,6 +1849,8 @@ test.describe('writing key replacement with intercepted provider requests', () =
     await expect.poll(() => usedKey).toBe('synthetic-replacement');
     await expect(assistant.locator('.writing-saved-model')).toContainText('····ment');
     await expect(assistant.locator('.writing-credential-open')).not.toContainText('odel');
+    await assistant.getByRole('button', { name: '返回', exact: true }).click();
+    await expect(assistant.locator('.writing-attachment-chip')).toHaveCount(0);
     // A separate key with a missing encrypted value must not disable this binding.
     await page.evaluate(async () => {
       const open = indexedDB.open('lingfern');
@@ -1644,11 +2026,14 @@ test('the narrow assistant keeps model settings and backup controls within its p
   await model.press('Enter');
   await expect(model).toHaveAttribute('aria-expanded', 'true');
   await expect(model).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
-  const modelCaret = () => model.evaluate(node => getComputedStyle(node, '::after').transform);
-  await expect.poll(modelCaret).toMatch(/^matrix\(-0\.707/);
+  const options = assistant.getByRole('listbox', { name: '选择模型' });
+  await expect(options).toBeVisible();
+  await expect(options.getByRole('option', { selected: true })).toContainText('synthetic-model');
+  await expect.poll(() => model.evaluate(node => getComputedStyle(node, '::after').content)).toBe('none');
   await page.keyboard.press('Escape');
   await expect(model).toBeFocused();
-  await expect.poll(modelCaret).toMatch(/^matrix\(0\.707/);
+  await expect(model).toHaveAttribute('aria-expanded', 'false');
+  await expect(options).toBeHidden();
 });
 
 test('assistant previews selected extensions, sends only the intended content and preserves drafts', async ({ page }) => {
@@ -1656,7 +2041,7 @@ test('assistant previews selected extensions, sends only the intended content an
   const requests: unknown[] = [];
   await page.route('**/api/writing/generate', route => {
     requests.push(JSON.parse(route.request().postDataJSON().messages.at(-1).content).requestedSkills);
-    return route.fulfill({ contentType: 'text/event-stream', body: 'data: {"choices":[{"delta":{"content":"Done"}}]}\n\ndata: [DONE]\n\n' });
+    return route.fulfill({ contentType: 'text/event-stream', body: 'data: {"choices":[{"delta":{"content":"Noted"}}]}\n\ndata: [DONE]\n\n' });
   });
   await page.goto(origin + '/writing');
   await openWritingPanels(page, 'assistant');
@@ -1686,7 +2071,7 @@ test('assistant previews selected extensions, sends only the intended content an
   await expect(composer).toHaveValue('Original draft');
   expect(requests).toHaveLength(0);
   await composer.press('Enter');
-  await expect(assistant.getByRole('log')).toContainText('Done');
+  await expect(assistant.getByRole('log')).toContainText('Noted');
   expect(requests).toEqual([[{ name: 'proofread', content: 'Check punctuation.', references: [] }]]);
   await composer.fill('Continue');
   await assistant.getByRole('button', { name: '助手设置' }).click();
@@ -1721,7 +2106,7 @@ test('assistant previews selected extensions, sends only the intended content an
   await composer.pressSequentially(' /proofread');
   await assistant.getByRole('option', { name: /proofread$/ }).last().click();
   await expect(composer).toHaveValue('Another task');
-  await expect(preview).toHaveText(['/学习反馈', '/proofread']);
+  await expect(preview).toHaveText(['/Learning feedback', '/proofread']);
   await composer.press('Enter');
   await expect.poll(() => requests.at(-1)).toEqual([
     expect.objectContaining({ name: 'english-learning-feedback' }),
@@ -1734,7 +2119,7 @@ test('extension manager removes and restores built-in packs and members across r
   const counts: number[] = [];
   await page.route('**/api/writing/generate', route => {
     counts.push(JSON.parse(route.request().postDataJSON().messages.at(-1).content).requestedSkills.length);
-    return route.fulfill({ contentType: 'text/event-stream', body: 'data: {"choices":[{"delta":{"content":"Done"}}]}\n\ndata: [DONE]\n\n' });
+    return route.fulfill({ contentType: 'text/event-stream', body: 'data: {"choices":[{"delta":{"content":"Noted"}}]}\n\ndata: [DONE]\n\n' });
   });
   await page.goto(origin + '/writing');
   await openWritingPanels(page, 'assistant');
@@ -1749,15 +2134,15 @@ test('extension manager removes and restores built-in packs and members across r
   await input.fill('Check my grammar /写作批改');
   await input.press('Enter');
   await input.press('Enter');
-  await expect(rail.getByRole('log')).toContainText('Done');
+  await expect(rail.getByRole('log')).toContainText('Noted');
   const reply = rail.locator('.writing-chat-message[data-role=assistant]').last();
   await reply.dblclick();
   await page.keyboard.press('ControlOrMeta+a');
-  await expect.poll(() => page.evaluate(() => window.getSelection()?.toString().trim())).toBe('Done');
+  await expect.poll(() => page.evaluate(() => window.getSelection()?.toString().trim())).toBe('Noted');
   await manage();
   await rail.locator('.writing-pack-name').first().click();
-  await button('移除 · 写作批改').click();
-  await expect(button('恢复 · 写作批改')).toBeVisible();
+  await button('移除 · Proofreading').click();
+  await expect(button('恢复 · Proofreading')).toBeVisible();
   await expect(rail.locator('.writing-pack-name').first()).toContainText('5/6');
   await button('返回').click();
   await expect(rail.locator('.writing-selected-skills')).toHaveCount(0);
@@ -1766,24 +2151,24 @@ test('extension manager removes and restores built-in packs and members across r
   await input.fill('Check my grammar');
   await expect(rail.locator('.writing-matched')).toHaveCount(0);
   await manage();
-  await button('恢复 · 写作批改').click();
+  await button('恢复 · Proofreading').click();
   await expect(rail.locator('.writing-pack-name').first()).toContainText('6/6');
-  await button('移除 · 英语写作技能').click();
-  await expect(button('恢复 · 英语写作技能')).toBeVisible();
+  await button('移除 · English writing skills').click();
+  await expect(button('恢复 · English writing skills')).toBeVisible();
   await page.reload();
   await input.fill('@');
   await expect(rail.getByRole('option')).toHaveCount(1);
-  await expect(rail.getByRole('option')).toContainText('应用语言学研究');
+  await expect(rail.getByRole('option')).toContainText('Applied linguistics research');
   await input.fill('/');
   await expect(rail.getByRole('option')).toHaveCount(13);
   await input.press('Escape');
   await manage();
-  await button('移除 · 应用语言学研究').click();
-  await expect(button('恢复 · 应用语言学研究')).toBeVisible();
+  await button('移除 · Applied linguistics research').click();
+  await expect(button('恢复 · Applied linguistics research')).toBeVisible();
   await button('返回').click();
   await expect(button('选择技能或技能包')).toBeDisabled();
   await manage();
-  for (const name of ['英语写作技能', '应用语言学研究']) {
+  for (const name of ['English writing skills', 'Applied linguistics research']) {
     await button('恢复 · ' + name).click();
     await expect(button('移除 · ' + name)).toBeVisible();
   }
@@ -1840,7 +2225,7 @@ for (const width of [390, 1440]) test.describe(`model and reasoning at ${width}p
     } }));
     await page.route('**/api/writing/generate', route => {
       sent.push(route.request().postDataJSON());
-      return route.fulfill({ contentType: 'text/event-stream', body: 'data: {"choices":[{"delta":{"content":"Done"}}]}\n\ndata: [DONE]\n\n' });
+      return route.fulfill({ contentType: 'text/event-stream', body: 'data: {"choices":[{"delta":{"content":"Noted"}}]}\n\ndata: [DONE]\n\n' });
     });
     await page.goto(origin + '/writing');
     await openWritingPanels(page, 'assistant');
@@ -1895,7 +2280,7 @@ for (const width of [390, 1440]) test.describe(`model and reasoning at ${width}p
     await compose.fill('First');
     await compose.press('Enter');
     await expect.poll(() => sent[0]?.effort).toBe('deep');
-    await expect(assistant.getByRole('log')).toContainText('Done');
+    await expect(assistant.getByRole('log')).toContainText('Noted');
 
     await picker.click();
     await slider.press('Home');
@@ -1990,20 +2375,20 @@ test('slash and at commands preserve prose and send only explicitly chosen skill
   await addModel(assistant);
   const input = assistant.getByRole('textbox', { name: '你想如何处理？' });
   const menu = assistant.locator('.writing-skill-menu');
-  const requests: { instruction: string; requestedSkills: { name: string }[] }[] = [];
+  const requests: { instruction: string; requestedSkills: { name: string }[]; availableSkills:string[]; packs:string[] }[] = [];
   await page.route('**/api/writing/generate', route => {
     requests.push(JSON.parse(route.request().postDataJSON().messages.at(-1).content));
-    return route.fulfill({ contentType: 'text/event-stream', body: 'data: {"choices":[{"delta":{"content":"Done"}}]}\n\ndata: [DONE]\n\n' });
+    return route.fulfill({ contentType: 'text/event-stream', body: 'data: {"choices":[{"delta":{"content":"Noted"}}]}\n\ndata: [DONE]\n\n' });
   });
   await expect(input).toHaveAttribute('placeholder', '输入消息');
   const plus = assistant.getByRole('button', { name: '选择技能或技能包', exact: true });
   await expect(assistant.locator('.writing-attach + .writing-skill-picker + .setting')).toHaveCount(1);
   await input.fill('Keep this draft');
-  for (const label of ['学习反馈', '英语写作技能']) {
+  for (const label of ['Learning feedback', 'English writing skills']) {
     await plus.click();
     await expect(menu.getByRole('option')).toHaveCount(21);
-    const option = menu.getByRole('option', { name: new RegExp(label) }).filter({ has: page.locator('bdi', { hasText: label === '学习反馈' ? '/' : '@' }) });
-    if (label === '学习反馈') await expect(option.locator('small')).toHaveText('英语写作技能');
+    const option = menu.getByRole('option', { name: new RegExp(label) }).filter({ has: page.locator('bdi', { hasText: label === 'Learning feedback' ? '/' : '@' }) });
+    if (label === 'Learning feedback') await expect(option.locator('small')).toHaveText('English writing skills');
     await option.click();
     await expect(input).toHaveValue('Keep this draft');
     await expect(input).toBeFocused();
@@ -2024,7 +2409,7 @@ test('slash and at commands preserve prose and send only explicitly chosen skill
   await input.press('Escape');
   await expect(menu).toHaveCount(0);
   await expect(input).toHaveValue('/');
-  for (const [label, count] of [['英语写作技能', 6], ['应用语言学研究', 13]] as const) {
+  for (const [label, pack, first] of [['English writing skills','writing','english-proofreading'], ['Applied linguistics research','apling','apling']] as const) {
     await input.fill('Review this @');
     await expect(menu.getByRole('option')).toHaveCount(2);
     await menu.getByRole('option', { name: new RegExp(label) }).click();
@@ -2033,9 +2418,12 @@ test('slash and at commands preserve prose and send only explicitly chosen skill
     await expect(chip).toHaveCount(1);
     await expect(chip).toHaveText('@' + label);
     await input.press('Enter');
-    await expect.poll(() => requests.at(-1)?.requestedSkills.length).toBe(count);
+    await expect.poll(() => requests.at(-1)?.packs).toEqual([pack]);
+    expect(requests.at(-1)?.requestedSkills.map(skill=>skill.name)).toEqual([first]);
+    expect(requests.at(-1)?.availableSkills).toHaveLength(18);
+    expect(requests.at(-1)?.availableSkills).not.toContain(first);
     expect(requests.at(-1)?.instruction).toBe('Review this');
-    await expect(assistant.getByRole('log')).toContainText('Done');
+    await expect(assistant.getByRole('log')).toContainText('Noted');
     await chip.click();
     await expect(chip).toHaveCount(0);
   }
@@ -2062,7 +2450,7 @@ test('the research pack sends a scoped audit and supports manually selected manu
     return route.fulfill({ contentType: 'text/event-stream', body: 'data: ' + JSON.stringify({ choices: [{ delta: { content } }] }) + '\n\ndata: [DONE]\n\n' });
   });
   await composer.fill('核对引文。正常报告');
-  await expect(preview).toContainText('引文与证据核对');
+  await expect(preview).toContainText('Citation Audit');
   await composer.press('Enter');
   await expect(assistant.getByRole('log')).toContainText('Claim support is unverified.');
   expect(payload!).toMatchObject({
@@ -2074,7 +2462,7 @@ test('the research pack sends a scoped audit and supports manually selected manu
   await composer.press('Enter');
   await expect.poll(() => payload!.instruction).toContain('现代外语');
   expect(payload!).toMatchObject({
-    responseMode: 'chat only',
+    module:'writing',
     requestedSkills: [{ name: 'submission-checker', references: [
       { path: 'references/protocol.md' }, { path: 'references/submission-checks.md' },
       { path: 'references/journals/modern-foreign-languages.md', text: expect.stringContaining('research-max-length') },
@@ -2087,7 +2475,7 @@ test('the research pack sends a scoped audit and supports manually selected manu
   await expect(assistant.locator('.writing-proposal')).toHaveCount(0);
   await expect(editor).toHaveText('Ten learners completed the task.');
   await composer.fill('/language-editor');
-  await expect(assistant.getByRole('option', { name: /学术语言编辑/ })).toBeVisible();
+  await expect(assistant.getByRole('option', { name: /Academic Language Editing/ })).toBeVisible();
   await composer.press('Tab');
   await composer.fill('Please suggest how to revise this section, but don’t rewrite it');
   await composer.press('Enter');
@@ -2097,7 +2485,7 @@ test('the research pack sends a scoped audit and supports manually selected manu
   await expect(assistant.locator('.writing-proposal')).toHaveCount(0);
   await expect(editor).toHaveText('Ten learners completed the task.');
   await composer.fill('Please revise this sentence without changing the meaning or count.');
-  await expect(preview).toContainText('学术语言编辑');
+  await expect(preview).toContainText('Academic Language Editing');
   await composer.press('Enter');
   await expect(assistant.locator('.writing-proposal')).toContainText('Ten learners finished the task.');
   expect(payload!.requestedSkills.map(skill => skill.name)).toEqual(['language-editor']);
@@ -2124,7 +2512,7 @@ test('assistant attaches an MCP result to the next message only', async ({ page 
   const results: (string | undefined)[] = [];
   await page.route('**/api/writing/generate', route => {
     results.push(JSON.parse(route.request().postDataJSON().messages.at(-1).content).externalToolResult);
-    return route.fulfill({ contentType: 'text/event-stream', body: 'data: {"choices":[{"delta":{"content":"Done"}}]}\n\ndata: [DONE]\n\n' });
+    return route.fulfill({ contentType: 'text/event-stream', body: 'data: {"choices":[{"delta":{"content":"Noted"}}]}\n\ndata: [DONE]\n\n' });
   });
   await page.goto(origin + '/writing');
   await openWritingPanels(page, 'assistant');
@@ -2133,7 +2521,7 @@ test('assistant attaches an MCP result to the next message only', async ({ page 
   const composer = assistant.getByRole('textbox', { name: '你想如何处理？' });
   await composer.fill('First question');
   await composer.press('Enter');
-  await expect(assistant.getByRole('log')).toContainText('Done');
+  await expect(assistant.getByRole('log')).toContainText('Noted');
   await assistant.getByRole('button', { name: '助手设置' }).click();
   await assistant.getByRole('menuitem', { name: '扩展', exact: true }).click();
   await assistant.locator('.writing-extensions .writing-file input').setInputFiles({
@@ -2378,4 +2766,305 @@ test('the recorded quotation keeps its line breaks until the assistant divider i
   }
   await page.mouse.up();
   await expect(quote.locator('br')).toHaveCount(1);
+});
+
+test('one model reads Writing, a tree and a companion without carrying files between tools',async({page})=>{
+  await page.setViewportSize({width:1460,height:900});
+  const sent:{path:string;wire:string}[]=[];
+  await stubModels(page);
+  await page.route(/\/api\/(?:ai\/(?:growth|tree)|writing\/generate)$/,async route=>{
+    const path=new URL(route.request().url()).pathname;
+    const {model,key,messages,attachments}=route.request().postDataJSON();
+    const wire=JSON.stringify([messages,attachments]);
+    expect(model).toBe('synthetic-model');
+    expect(key).toBe('synthetic-synthetic-model');
+    expect(wire).not.toContain(key);
+    sent.push({path,wire});
+    const input=messages.at(-1).content;
+    let content='Read the draft.';
+    if(path.endsWith('/tree')){
+      expect(JSON.parse(input).task).toBe('auto');
+      content=JSON.stringify({answer:'Read the tree.',edits:[{op:'remove',id:'n2'}]});
+    }else if(path.endsWith('/growth')){
+      expect(input).toContain('For discussion');
+      content=JSON.stringify({answer:'Read the artwork.'});
+    }else expect(JSON.parse(input).module).toBe('writing');
+    await route.fulfill({contentType:'text/event-stream',body:'data: '+JSON.stringify({delta:{text:content}})+'\n\ndata: [DONE]\n\n'});
+  });
+  const send=async(input:Locator,text:string)=>{await input.fill(text);await input.press('Enter');};
+  await page.goto(origin+'/writing');
+  await page.locator('.writing-file-trigger').click();
+  await page.locator('.writing-file-menu input').setInputFiles({name:'example.md',mimeType:'text/markdown',buffer:Buffer.from('DRAFT-ONLY')});
+  await expect(page.locator('#root .docx-pages')).toContainText('DRAFT-ONLY');
+  await openWritingPanels(page,'assistant');
+  const writing=page.locator('#writing-assistant');
+  await addModel(writing);
+  await writing.locator('.writing-attach input').setInputFiles({name:'ref.txt',mimeType:'text/plain',buffer:Buffer.from('REF-ONLY')});
+  await expect(writing.locator('.writing-attachment-chip')).toHaveCount(1);
+  await send(writing.getByRole('textbox',{name:'你想如何处理？'}),'读取文件和附件');
+  await expect(writing.getByRole('log')).toContainText('Read the draft.');
+
+  await page.goto(origin+'/library/trees');
+  const node=page.locator('.tree-board [data-tree-node=n2]');
+  await send(page.locator('#tree-source'),'[S NP VP]');
+  await expect(node).toContainText('NP');
+  await page.getByRole('button',{name:'AI 助手',exact:true}).click();
+  const tree=page.locator('.structure-agent');
+  await expect(tree.locator('.writing-compose-options .setting-trigger')).toContainText('synthetic-model');
+  await send(tree.locator('textarea'),'请读取这个树文件 TREE-ONLY');
+  await expect(tree).toContainText('Read the tree.');
+  await expect(node).toContainText('NP');
+
+  await page.goto(origin+'/settings/growth');
+  const studio=page.locator('.growth-studio');
+  await studio.locator('[data-tab="importTab"]').click();
+  const {template}=await import('../../src/growth/instructions');
+  await studio.getByLabel('粘贴 JSON 或 SVG').fill(JSON.stringify({...template,name:'ART-ONLY'}));
+  await studio.getByRole('button',{name:'校验并预览'}).click();
+  await expect(studio.locator('.growth-title')).toHaveText('ART-ONLY');
+  await studio.locator('[data-tab="create"]').click();
+  const creator=studio.locator('.growth-create');
+  await expect(creator.locator('.writing-compose-options .setting-trigger')).toContainText('synthetic-model');
+  await send(creator.locator('textarea'),'这份作品用了哪些配色？');
+  await expect(creator.getByRole('log')).toContainText('Read the artwork.');
+  expect(sent.map(item=>item.path)).toEqual(['/api/writing/generate','/api/ai/tree','/api/ai/growth']);
+  expect(sent[0].wire).toContain('DRAFT-ONLY');
+  expect(sent[0].wire).toContain('REF-ONLY');
+  expect(sent[1].wire).toContain('TREE-ONLY');
+  expect(sent[1].wire).not.toMatch(/DRAFT-ONLY|REF-ONLY/);
+  expect(sent[2].wire).toContain('ART-ONLY');
+  expect(sent[2].wire).not.toMatch(/DRAFT-ONLY|REF-ONLY|TREE-ONLY/);
+});
+
+test('assistant applies scoped tool patches, continues with a pending suggestion and rejects an unconfirmed status',async({page})=>{
+  await page.goto(origin+'/writing');
+  await page.locator('.writing-empty-create').click();
+  const editor=page.locator('#root .docx-pages');
+  await replaceWritingText(page,'I goes home. She have tea.');
+  await expect(page.locator('.writing-footer [data-saved]')).toBeVisible();
+  await openWritingPanels(page,'assistant');
+  const panel=page.locator('#writing-assistant'), input=panel.locator('.writing-chat-compose textarea');
+  await stubModels(page);await addModel(panel);
+  const sent:{instruction:string;documents:{markdown:string}[];pending?:{choice:number}[];canUndo:boolean}[]=[];
+  const planned:unknown[]=[
+    {intent:'edit',proposals:[{id:'current',patches:[{before:'I goes',after:'I go'},{before:'She have',after:'She has'}]}]},
+    {intent:'undo'},
+    {intent:'suggest',proposals:[{id:'current',patches:[{before:'I goes',after:'I go'}]}]},
+    {intent:'accept',choice:1},
+    {intent:'answer',answer:'I have updated the document.'},
+    {intent:'answer',answer:'I have updated the document.'},
+  ];
+  await page.route('**/api/writing/generate',route=>{
+    const body = route.request().postDataJSON();
+    sent.push(JSON.parse(body.messages.at(-1).content));
+    const args=JSON.stringify(planned.shift());
+    const frames=[{choices:[{delta:{tool_calls:[{index:0,function:{name:'writing_action',arguments:args.slice(0,9)}}]}}]},
+      {choices:[{delta:{tool_calls:[{index:0,function:{arguments:args.slice(9)}}]},finish_reason:'tool_calls'}]}];
+    return route.fulfill({contentType:'text/event-stream',body:frames.map(event=>'data: '+JSON.stringify(event)+'\n\n').join('')+'data: [DONE]\n\n'});
+  });
+  const ask=async(text:string)=>{
+    await input.fill(text);
+    const send=panel.getByRole('button',{name:'发送给服务商'});
+    await expect(send).toBeEnabled();await input.press('Enter');
+  };
+  await ask('这里动词不太对，帮我处理一下');
+  await expect(editor).toContainText('I go home. She has tea.');
+  await expect(panel.getByRole('log')).toContainText('已应用');
+  await expect(panel.locator('.writing-proposal')).toHaveCount(0);
+  await ask('恢复之前的');
+  await expect(editor).toContainText('I goes home. She have tea.');
+  expect(sent[1].canUndo).toBe(true);
+  expect(sent[1].documents[0].markdown).toContain('She has tea.');
+  await ask('Only suggest a change to the first sentence.');
+  await expect(panel.locator('.writing-proposal')).toBeVisible();
+  await expect(editor).toContainText('I goes home.');
+  await ask('按你刚才说的来。');
+  await expect(editor).toContainText('I go home. She have tea.');
+  expect(sent[3].pending?.[0].choice).toBe(1);
+  await ask('What else do you notice?');
+  await expect(panel.getByRole('alert')).toBeVisible();
+  await expect(panel.getByRole('log')).not.toContainText('I have updated');
+  await expect(panel.getByRole('log')).not.toContainText('patches');
+  await expect(editor).toContainText('I go home. She have tea.');
+  expect(planned).toHaveLength(0);
+});
+
+test('assistant keeps two rewrites mutually exclusive, applies the second and clears a declined suggestion',async({page})=>{
+  await page.goto(origin+'/writing');
+  await page.locator('.writing-empty-create').click();
+  const editor=page.locator('#root .docx-pages');
+  await replaceWritingText(page,'This is really very long.');
+  await expect(page.locator('.writing-footer [data-saved]')).toBeVisible();
+  await openWritingPanels(page,'assistant');
+  const panel=page.locator('#writing-assistant'), input=panel.locator('.writing-chat-compose textarea');
+  await stubModels(page);await addModel(panel);
+  const pending:{choice:number;after:string}[][]=[];
+  const proposal=(before:string,after:string)=>({id:'current',patches:[{before,after}]});
+  const steps=[
+    {intent:'suggest',proposals:[proposal('really very long','long'),proposal('really very long','too wordy')]},
+    {intent:'accept',choice:2},
+    {intent:'suggest',proposals:[proposal('too wordy','verbose')]},
+    {intent:'reject'},
+    {intent:'answer',answer:'The current wording is “too wordy”.'},
+  ];
+  await page.route('**/api/writing/generate',route=>{
+    const body=route.request().postDataJSON();
+    const current=JSON.parse(body.messages.at(-1).content);
+    pending.push(current.pending??[]);
+    const text=JSON.stringify(steps.shift());
+    return route.fulfill({contentType:'text/event-stream',body:'data: '+JSON.stringify({delta:{text}})+'\n\ndata: [DONE]\n\n'});
+  });
+  const ask=async(text:string)=>{
+    await input.fill(text);
+    await expect(panel.getByRole('button',{name:'发送给服务商'})).toBeEnabled();
+    await input.press('Enter');
+  };
+  await ask('太啰嗦了，给我两种写法。');
+  await expect(panel.locator('.writing-proposal')).toHaveCount(2);
+  await expect(editor).toContainText('really very long');
+  await ask('第二种');
+  await expect(editor).toContainText('This is too wordy.');
+  await expect(panel.locator('.writing-proposal')).toHaveCount(0);
+  expect(pending[1].map(p=>p.choice)).toEqual([1,2]);
+  await ask('Another option?');
+  await expect(panel.locator('.writing-proposal')).toHaveCount(1);
+  await ask('算了，保留原样。');
+  await expect(panel.locator('.writing-proposal')).toHaveCount(0);
+  await ask('What does it say now?');
+  await expect(panel.getByRole('log')).toContainText('The current wording');
+  await expect(editor).toContainText('This is too wordy.');
+  expect(pending[4]).toEqual([]);
+  expect(steps).toHaveLength(0);
+});
+
+test('repeated writing patches and already applied Word styles leave the last real undo intact',async({page})=>{
+  await page.goto(origin + '/writing');
+  await page.locator('.writing-empty-create').click();
+  await replaceWritingText(page,'Soft rain.');
+  await expect(page.locator('.writing-footer [data-saved]')).toBeVisible();
+  await openWritingPanels(page,'assistant');
+  const panel=page.locator('#writing-assistant'), input=panel.locator('.writing-chat-compose textarea');
+  await stubModels(page);await addModel(panel);
+  const seen:boolean[]=[];
+  await page.route('**/api/writing/generate',route=>{
+    const current=JSON.parse(route.request().postDataJSON().messages.at(-1).content);
+    seen.push(current.wordFormat?.bold);
+    const proposal=seen.length===3 ? {replacement:current.documents[0].markdown} : {format:{bold:true}};
+    const text=JSON.stringify({intent:'edit',proposals:[{id:'current',...proposal}]});
+    return route.fulfill({contentType:'text/event-stream',body:'data: '+JSON.stringify({delta:{text}})+'\n\ndata: [DONE]\n\n'});
+  });
+  const replies=panel.locator('.writing-chat-message[data-role=assistant]');
+  const ask=async(text:string,expected:string)=>{
+    const count=await replies.count();
+    await input.fill(text);
+    await expect(panel.getByRole('button',{name:'发送给服务商'})).toBeEnabled();
+    await input.press('Enter');
+    await expect(replies).toHaveCount(count+1);
+    await expect(replies.last()).toHaveText(expected);
+    await expect(panel.locator('.writing-proposal')).toHaveCount(0);
+  };
+  const {applied,noChange}=languagePacks['zh-Hans'].structure;
+  const formatting=()=>page.locator('#root .docx-pages .docx-paragraph-fragment span').evaluateAll(nodes=>{
+    const runs=nodes.filter(node=>!node.childElementCount && node.textContent);
+    return {text:runs.map(node=>node.textContent).join(''),weights:[...new Set(runs.map(node=>getComputedStyle(node).fontWeight))]};
+  });
+  await ask('Bold, please.',applied);
+  await expect.poll(formatting).toEqual({text:'Soft rain.',weights:['700']});
+  await ask('保持这个粗体。',noChange);
+  await ask('这一句就照原样。',noChange);
+  expect(seen.slice(1)).toEqual([true,true]);
+  await panel.getByRole('button',{name:'撤销',exact:true}).click();
+  await expect(panel.getByRole('button',{name:'撤销',exact:true})).toHaveCount(0);
+  await expect.poll(formatting).toEqual({text:'Soft rain.',weights:['400']});
+});
+
+test('all built-in writing and research skills send without extra text on a document',async({page})=>{
+  test.setTimeout(90000);
+  await page.goto(origin+'/writing');
+  await page.locator('.writing-empty-create').click();
+  const sample='Ten learners completed the task.';
+  await replaceWritingText(page,sample);
+  await expect(page.locator('.writing-footer [data-saved]')).toBeVisible();
+  await openWritingPanels(page,'assistant');
+  const panel=page.locator('#writing-assistant');
+  await stubModels(page);
+  await addModel(panel);
+  const input=panel.locator('.writing-chat-compose textarea'), submit=panel.getByRole('button',{name:'发送给服务商'});
+  const requests:{requestedSkills:{name:string;content:string}[];instruction:string;responseMode?:string}[]=[];
+  await page.route('**/api/writing/generate',route=>{
+    const {messages}=route.request().postDataJSON();
+    expect(JSON.stringify(messages)).not.toContain('synthetic-synthetic-model');
+    requests.push(JSON.parse(messages.at(-1).content));
+    const text=JSON.stringify({intent:'answer',answer:'Feedback '+requests.length});
+    return route.fulfill({contentType:'text/event-stream',body:'data: '+JSON.stringify({delta:{text}})+'\n\ndata: [DONE]\n\n'});
+  });
+  for(let i=0;i<19;i++) {
+    await input.fill('/');
+    const options=panel.locator('.writing-skill-menu [role=option]');
+    await expect(options).toHaveCount(19);
+    const label=await options.nth(i).locator('span').innerText();
+    expect(label).toMatch(/^[A-Za-z -]+$/);
+    await options.nth(i).click();
+    await expect(panel.locator('.writing-selected-skills span')).toHaveText(label);
+    await expect(input).toHaveValue('');
+    await expect(input).not.toHaveAttribute('required');
+    await expect(submit).toBeEnabled();
+    expect(requests).toHaveLength(i);
+    if(i%2) await input.press('Enter'); else await submit.click();
+    const chat=panel.getByRole('log');
+    await expect(chat.locator('[data-role=assistant]').last()).toHaveText('Feedback '+(i+1));
+    await expect(chat.locator('[data-role=user]').last()).toHaveText(label);
+    await expect(panel.locator('.writing-selected-skills')).toHaveCount(0);
+    await expect(submit).toBeDisabled();
+    expect(requests).toHaveLength(i+1);
+    const data=requests[i];
+    expect(data).toMatchObject({module:'writing',skillOnly:true,documentScope:'current',documents:[{markdown:sample}]});
+    expect(data.instruction).toMatch(/[A-Za-z]/);
+    expect(data.requestedSkills).toHaveLength(1);
+    const skill=data.requestedSkills[0];
+    expect(skill.content).not.toMatch(/\p{Script=Han}/u);
+    const editing=['english-text-revision','language-editor'].includes(skill.name);
+    expect(data.responseMode).toBe(editing ? undefined : 'chat only');
+  }
+  expect(new Set(requests.map(data=>data.requestedSkills[0].name)).size).toBe(19);
+  await expect(page.locator('#root .docx-pages')).toContainText(sample);
+});
+
+test('a skill alone waits for material and an attachment-only request stays read-only',async({page})=>{
+  await stubModels(page);
+  await page.goto(origin+'/writing');
+  await openWritingPanels(page,'assistant');
+  const panel=page.locator('#writing-assistant');
+  await addModel(panel);
+  const input=panel.locator('.writing-chat-compose textarea'), submit=panel.getByRole('button',{name:'发送给服务商'});
+  let calls=0;
+  await page.route('**/api/writing/generate',route=>{
+    calls++;
+    const {messages,attachments}=route.request().postDataJSON();
+    const turn=JSON.parse(messages.at(-1).content);
+    expect(turn).toMatchObject({skillOnly:true,responseMode:'chat only',documentScope:'none',documents:[],
+      requestedSkills:[{name:'english-text-revision'}]});
+    expect(attachments).toEqual([expect.objectContaining({name:'example.txt',text:'An excerpt.'})]);
+    const text=calls===1 ? JSON.stringify({intent:'generate',proposals:[{id:'new',replacement:'Unexpected file'}]}) : 'A suggested revision';
+    return route.fulfill({contentType:'text/event-stream',body:'data: '+JSON.stringify({delta:{text}})+'\n\ndata: [DONE]\n\n'});
+  });
+  await panel.locator('.writing-skill-picker').click();
+  await panel.getByText('Text revision',{exact:true}).click();
+  await expect(input).toHaveValue('');
+  await expect(submit).toBeDisabled();
+  await panel.locator('.writing-attach input').setInputFiles({name:'example.txt',mimeType:'text/plain',buffer:Buffer.from('An excerpt.')});
+  await expect(submit).toBeEnabled();
+  expect(calls).toBe(0);
+  await submit.click();
+  await expect(panel.getByRole('alert')).toBeVisible();
+  await expect(panel.locator('.writing-proposal')).toHaveCount(0);
+  await expect(panel.locator('.writing-attachment-chip')).toHaveCount(1);
+  await expect(panel.locator('.writing-selected-skills')).toBeVisible();
+  await expect(submit).toBeEnabled();
+  await input.press('Enter');
+  await expect(panel.getByRole('log')).toContainText('A suggested revision');
+  await expect(panel.locator('.writing-attachment-chip')).toHaveCount(0);
+  await expect(panel.getByRole('button',{name:'重新生成'})).toHaveCount(0);
+  await expect(page.locator('.writing-empty-create')).toBeVisible();
+  expect(calls).toBe(2);
 });

@@ -1,3 +1,4 @@
+import { isTraceLabel, labelIndex, nextIndex, withIndex, withoutIndex } from './tree-movement';
 import { z } from 'zod';
 import { freshId, removeNode, removeSubtrees } from './tree';
 import { morphologySchema, nodeIdSchema, nodeSchema, maxNodes, treeDiagramSchema, type TreeDiagram } from './tree-diagram';
@@ -11,6 +12,9 @@ export const editSchema = z.discriminatedUnion('op', [
   z.object({ op: z.literal('add'), id, ...position, ...fields, label }).strict(),
   z.object({ op: z.literal('wrap'), id, child: id, ...fields, label }).strict(),
   z.object({ op: z.literal('move'), id, ...position }).strict(),
+  z.strictObject({op:z.literal('unwrap'),id}),
+  z.strictObject({op:z.literal('link'),id,trace:id,index:z.number().int().min(1).max(99).optional()}),
+  z.strictObject({op:z.literal('unlink'),id,trace:id}),
   z.object({ op: z.literal('remove'), id }).strict(),
   z.object({ op: z.literal('copy'), id, ...position }).strict(),
   z.object({ op: z.literal('split'), id, labels: z.array(label).min(2).max(100) }).strict(),
@@ -19,7 +23,7 @@ export const editSchema = z.discriminatedUnion('op', [
 export type StructureEdit = z.infer<typeof editSchema>;
 type Node = TreeDiagram['nodes'][number];
 
-function subtreeIds(tree: TreeDiagram, start: string) {
+export function subtreeIds(tree: TreeDiagram, start: string) {
   const byId = new Map(tree.nodes.map(n => [n.id,n]));
   const found = new Set<string>();
   const queue = [start];
@@ -51,7 +55,8 @@ export function editStructure(original: TreeDiagram, commands: StructureEdit[], 
   let parentReplacement: Node | undefined;
   const get = (id: string) => {
     const node = tree.nodes.find(n => n.id === id);
-    if (!node || (allowed && !allowed.has(id))) throw Error('TREE_SCOPE');
+    if (!node) throw Error('TREE_REFERENCE');
+    if (allowed && !allowed.has(id)) throw Error('TREE_SCOPE');
     return node;
   };
   const create = (node: Node) => {
@@ -97,6 +102,34 @@ export function editStructure(original: TreeDiagram, commands: StructureEdit[], 
           get(parent.id);
           parent.children.splice(parent.children.indexOf(node.id),1);
           insert(get(cmd.parent), node.id, cmd.index);
+          break;
+        }
+        case 'unwrap': {
+          if (!node.children.length || tree.kind === 'dependency' || allowed && node.id === boundary) throw Error('TREE_SCOPE');
+          const parent = tree.nodes.find(n => n.children.includes(node.id));
+          if (parent) {
+            get(parent.id);
+            parent.children.splice(parent.children.indexOf(node.id),1,...node.children);
+          } else if (node.children.length === 1) tree.root = node.children[0];
+          else throw Error('TREE_ROOT');
+          tree.nodes = tree.nodes.filter(n => n !== node);
+          break;
+        }
+        case 'link':
+        case 'unlink': {
+          if (tree.kind === 'dependency' || tree.analysis?.mode === 'morphology') throw Error('TREE_MODE');
+          const trace = get(cmd.trace);
+          if (trace === node || trace.children.length || !/^(?:t|∅|e|⟨[^⟩]+⟩)$/u.test(withoutIndex(trace.label))) throw Error('TREE_LINK');
+          if (cmd.op === 'unlink') {
+            if (!isTraceLabel(trace.label) || labelIndex(trace.label) !== labelIndex(node.label)) throw Error('TREE_LINK');
+            trace.label = '∅';
+            if (!tree.nodes.some(n => isTraceLabel(n.label) && labelIndex(n.label) === labelIndex(node.label))) node.label = withoutIndex(node.label);
+          } else {
+            const mark = cmd.index ?? labelIndex(node.label) ?? nextIndex(tree.nodes.map(n => n.label));
+            if (tree.nodes.some(n => n.id !== node.id && !isTraceLabel(n.label) && labelIndex(n.label) === mark)) throw Error('TREE_LINK');
+            node.label = withIndex(node.label,mark);
+            trace.label = withIndex(trace.label,mark);
+          }
           break;
         }
         case 'remove':

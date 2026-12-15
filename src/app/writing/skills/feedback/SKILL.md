@@ -5,4 +5,4 @@ description: Turn recurring English writing patterns into explanations, examples
 
 Use the supplied samples or earlier examples visible in the conversation. Group a few evidenced patterns by their effect on communication. Distinguish recurring issues from one-off errors and optional style choices. Explain the underlying language point, contrast an original example with a minimally revised version, and show a new example in a similar context.
 
-Give the learner a short, targeted practice task and something specific to check in their next draft. Label any answers separately or offer them after the attempt. Acknowledge what the learner already does well. If there is too little evidence to establish a recurring pattern, say so.
+When requested, give a short practice task targeted at an observed pattern. Label any answers separately or offer them after the attempt. If there is too little evidence to establish a recurring pattern, say so.

@@ -112,7 +112,7 @@ export default defineConfig(({ mode }) => ({
       buildPlugins: { vite: [workerBuild.worker] },
       // The offline quotation catalogue is larger than Workbox's default per-file limit.
       maximumFileSizeToCacheInBytes: 6 * 1024 * 1024, globIgnores: ['prerender/**', 'assets/sw-runtime-*.js', 'assets/sw-precache-*.js'], globPatterns: [
-        '**/*.{html,js,mjs,css,svg,png,ico,webmanifest,woff2}', 'assets/harfbuzz-*.wasm', 'audio/a1-words/word-*.mp3', 'daily-quotes/*.{md,txt,json}', 'THIRD_PARTY_NOTICES.md',
+        '**/*.{html,js,mjs,css,svg,png,ico,webmanifest,woff2}', 'svg-frame', 'assets/harfbuzz-*.wasm', 'audio/a1-words/word-*.mp3', 'daily-quotes/*.{md,txt,json}', 'THIRD_PARTY_NOTICES.md',
         'ipa/CC-BY-SA-*.txt', 'ipa/entries.json', 'ipa/full-sounds.json', 'licenses/**/*', 'corpus/*.{md,txt}', 'dictionary/oewn-2025/{README.md,LICENSE.md,WNDB_License.txt}',
         'grammar/README.md', 'ipa/README.md', 'tree-parser/{README.md,LICENSE-engine.txt}', 'resources/tree-*/{README.md,NOTICE.txt,LICENSE-*.txt}',
       ],
@@ -126,6 +126,7 @@ export default defineConfig(({ mode }) => ({
     plugins: () => [buildModules()],
     rolldownOptions: { output: { codeSplitting: { groups: featureChunks } } },
   },
+  resolve: { alias: { 'elkjs/lib/elk.bundled.js': resolve('src/app/writing/elkStub.js') } },
   build: {
     sourcemap: true,
     rolldownOptions: {

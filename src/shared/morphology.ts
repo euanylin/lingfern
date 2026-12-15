@@ -172,6 +172,16 @@ function english(input: string, explicit: boolean): Candidate[] {
       const negativeAdjective = links.some(edge => edge.to === 'Adj' && edge.affix === 'un-');
       const outer = !depth && !steps.length ? inflections(word).filter(edge =>
         !negativeAdjective || edge.from !== 'V' || headword(edge.base,'V')) : [];
+      // Irregular paradigms can coincide with an independent dictionary
+      // headword (saw / see, rose / rise). Keep the attested plain reading
+      // without promoting it above the established inflection by default.
+      if (outer.some(edge=>edge.operation && edge.base !== word) && !links.length && !outer.some(edge=>edge.base === word)) {
+        for (const category of partsOfSpeech) {
+          // A dictionary also indexes many ordinary participles as adjectives.
+          if (category === 'Adj' && outer.some(edge=>edge.features === pastParticiple)) continue;
+          if (headword(word,category)) finish(part(word,{form:word,pos:category}),0,true);
+        }
+      }
       // "reread" has a citation form as well as identically written past
       // forms. Without a tense hint prefer the derivation alone.
       if (links.length && outer.some(edge => edge.base === word)) {
@@ -235,16 +245,33 @@ function fromSteps(text: string, analysis: Analysis) {
   let tree = part(steps[0], { form: steps[0] });
   for (const token of steps.slice(1)) {
     const previous = tree.label;
-    const candidates = english(token.toLowerCase(), analysis.convention === 'zero').map(candidate => candidate.tree);
+    const candidates = analysis.language === 'en' ? english(token.toLowerCase(), analysis.convention === 'zero').map(candidate => candidate.tree) : [];
     const known = candidates.find(p => p.children.some(c => c.label === previous.toLowerCase()));
     if (known) {
       const index = known.children.findIndex(p => p.label === previous.toLowerCase());
       known.children[index] = { ...tree, info: { ...tree.info, ...known.children[index].info } };
       tree = known;
+    } else if (analysis.language !== 'en' && (token === previous + previous || token === previous+'-'+previous)) {
+      tree = combine(token,{form:token,operation:'reduplication'},asBase(tree),part(previous,{form:previous,roles:'copy'}),'copies','full',true);
+    } else if (analysis.language !== 'en' && previous.includes('-') && previous.split('-').every(segment => segment.length === 1)) {
+      const consonants = previous.split('-');
+      let i = 0;
+      const pattern = [...token].map(symbol => symbol === consonants[i] ? 'C'+(++i) : symbol).join('');
+      if (i !== consonants.length) throw Error('MORPH_INPUT');
+      tree = combine(token,{form:token,operation:'root and pattern'},asBase(tree),part(pattern,{roles:'pattern'}),'interleaves',pattern,true);
     } else if (token.startsWith(previous) && token !== previous) {
       tree = combine(token, { form: token }, asBase(tree), part(token.slice(previous.length), { roles: 'suffix' }), 'attaches', undefined, true);
     } else if (token.endsWith(previous) && token !== previous) {
       tree = combine(token, { form: token }, part(token.slice(0,-previous.length), { roles: 'prefix' }), asBase(tree), 'attaches');
+    } else if (analysis.language !== 'en' && token.length > previous.length) {
+      const length = token.length-previous.length;
+      const positions = Array.from({length:previous.length-1},(_,i)=>i+1).filter(i => token.slice(0,i)+token.slice(i+length) === previous);
+      // For single-consonant onsets, distinguish Tagalog -um- from an accidental overlap.
+      const um = analysis.language === 'tl' && /^[^aeiou][aeiou]/iu.test(previous) && positions.includes(1) && token.slice(1,1+length) === 'um';
+      if (positions.length === 1 || um) {
+        const at = um ? 1 : positions[0], affix = token.slice(at,at+length);
+        tree = combine(token,{form:token,operation:'infixation'},asBase(tree),part('⟨'+affix+'⟩',{form:affix,roles:'infix'}),'inside',previous.slice(0,at)+'|'+previous.slice(at),true);
+      } else tree = part(token,{form:token,operation:'stem change'},asBase(tree));
     } else tree = part(token, { form: token }, asBase(tree));
   }
   return diagram(tree, { ...analysis, original: tree.label, uncertain: true });
@@ -295,9 +322,9 @@ function matchesSegments(tree: TreeDiagram, tokens: string[], roles: (string | u
   return visit(tree.root) && index === tokens.length;
 }
 
-export function analyzeWord(input: string, options: Pick<Analysis, 'convention' | 'context' | 'pos'> = { convention: 'standard' }): TreeDiagram[] {
+export function analyzeWord(input: string, options: Pick<Analysis, 'convention' | 'context' | 'pos'> & { language?:string } = { convention: 'standard' }): TreeDiagram[] {
   const text = input.trim();
-  const analysis: Analysis = { ...options, language: 'en', mode: 'morphology', original: text };
+  const analysis: Analysis = { ...options, language: options.language ?? 'en', mode: 'morphology', original: text };
   if (/^[[(]/.test(text)) {
     const parsed = readMorphologyBrackets(text);
     return [treeDiagramSchema.parse({ nodes: parsed.nodes, root: parsed.root, analysis: { ...analysis, original: parsed.nodes.find(n => n.id === parsed.root)!.label } })];
@@ -311,7 +338,7 @@ export function analyzeWord(input: string, options: Pick<Analysis, 'convention' 
     const flat = tokens.join('');
     if (flat.length > 200) throw Error('MORPH_INPUT');
     const normalized = tokens.map(token => token.normalize('NFC').toLowerCase());
-    for (const form of new Set([flat,...segmentForms(normalized)])) {
+    if (analysis.language === 'en') for (const form of new Set([flat,...segmentForms(normalized)])) {
       if (form.length > 200 || !/^[\p{L}\p{M}]+$/u.test(form)) continue;
       const exact = analyzeWord(form,options).filter(tree => matchesSegments(tree,normalized,roles));
       if (exact.length) return exact;
@@ -322,7 +349,7 @@ export function analyzeWord(input: string, options: Pick<Analysis, 'convention' 
   }
   if (!text || text.length > 200 || !/^[\p{L}\p{M}]+(?:[-'’][\p{L}\p{M}]+)*(?:(?<=[sS])['’])?$/u.test(text)) throw Error('MORPH_INPUT');
   const word = text.normalize('NFC').toLowerCase();
-  const parts = english(word, options.convention === 'zero');
+  const parts = analysis.language === 'en' ? english(word, options.convention === 'zero') : [];
   if (!parts.length) return [diagram(part(text,{form:text,pos:options.pos}),{...analysis,uncertain:true})];
   const context = options.context?.toLowerCase() ?? '';
   const hint = options.pos?.trim().toLowerCase() ?? '';

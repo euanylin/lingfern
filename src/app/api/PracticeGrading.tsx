@@ -50,7 +50,7 @@ export function usePracticeGrading({ session, owner, locale, online, attempts, o
       await requestPracticeGrades(session, owner, target, locale, api.active.item, api.active.credential, controller.signal, (rows, unable) => {
         onSaved(rows);
         if (unable.length) setMessage(previous => [previous, ...unable].filter(Boolean).join(' · '));
-      });
+      },api.credentials.map(item=>item.key));
     } catch (failure) {
       if (current.current !== controller) return;
       if (controller.signal.aborted) setMessage(t.cancelled);

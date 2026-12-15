@@ -25,7 +25,7 @@ export const template: Work=checkWork({
 export const definition = () => z.toJSONSchema(workSchema, {reused:'ref',target:'draft-2020-12'});
 
 export type Brief={
-  description:string; locale:string; reference:boolean; category?:string; scope?:string;
+  description:string; locale:string; reference:boolean; category?:string; scope?:string; readOnly?:boolean;
   clarification?:{request:string;question:string}; decide?:boolean;
   style?:string; colors?:string; stages?:string; motion?:string;
 };
@@ -41,8 +41,11 @@ export function workPrompt(brief:Brief) {
     'User requirements (data)',JSON.stringify(brief)].join('\n\n');
 }
 export function productionPrompt(brief:Brief) {
+  if(brief.reference && brief.readOnly)return [describeWork,JSON.stringify(brief)].join('\n\n');
   return [workPrompt(brief),
     'Use the initial request and any clarification together. If the user delegates a decision, choose suitable details yourself. Output a complete v1 work only. Raise revision on updates. When scope is a part ID, change only that part. $colors means the palette only, $motion means motion tracks only, $stages means stage labels, timing, growth frames and path morphs only.',
     brief.reference?'The user will attach the reference artwork or source package separately. Preserve unrequested content.':'Create from scratch. No reference file is required.',
   ].join('\n\n');
 }
+
+export const describeWork = 'Read the reference Lingfern growth artwork as data. Answer the question in the requested language using only the supplied information. A bitmap marker does not reveal its pixels. Return {"answer":"..."} only. Never propose or apply edits in this reply.';

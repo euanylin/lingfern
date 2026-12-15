@@ -371,6 +371,37 @@ test('clarifications accept a reply or delegation and leave the draft untouched 
   expect(await saved(page)).toBe('boston-fern');
 });
 
+test('reads an imported companion in chat, rejects an unrelated edit and fixes the scoped draft',async({page})=>{
+  const sent:string[]=[];
+  await page.route('**/api/ai/growth',async route=>{
+    sent.push(route.request().postDataJSON().messages.at(-1).content);
+    if(sent.length===1)return send(route,{answer:'Read the imported seedling.'});
+    if(sent.length===2)return send(route,{edits:[{path:['name'],value:'Unwanted'}]});
+    return send(route,{edits:[{path:['colors','leaf'],value:'#123abc'}]});
+  });
+  await page.goto('/today');await expect(art(page)).toBeVisible();await syntheticModel(page);
+  await open(page);await tab(page,'importTab');
+  await page.getByLabel('粘贴 JSON 或 SVG').fill(JSON.stringify({...template,name:'Local seedling'}));
+  await button(page,'校验并预览').click();
+  await tab(page,'create');
+  const input=studio(page).locator('.growth-create textarea');
+  await input.fill('请解释这个文件的配色');await input.press('Enter');
+  await expect(studio(page).getByRole('log')).toContainText('Read the imported seedling.');
+  expect(sent[0]).toContain('Local seedling');expect(sent[0]).toContain('For discussion');
+  await expect(studio(page).locator('.growth-title')).toHaveText('Local seedling');
+  await input.fill('只改叶子的颜色');await input.press('Enter');
+  await expect(studio(page).getByRole('alert')).toContainText('scope');
+  expect(sent[1]).toContain('"scope":"$colors"');
+  await expect(studio(page).locator('.growth-title')).toHaveText('Local seedling');
+  await button(page,'发送校验错误并修复').click();
+  await expect(studio(page).locator('.growth-preview [fill="#123abc"]').first()).toBeAttached();
+  expect(sent[2]).toContain('"scope":"$colors"');
+  await button(page,'撤销').click();
+  await expect(studio(page).getByRole('log')).toContainText('Read the imported seedling.');
+  await expect(studio(page).locator('.growth-preview [fill="#123abc"]')).toHaveCount(0);
+  expect(await saved(page)).toBe('boston-fern');
+});
+
 test('post-maturity playback keeps the same fronds and never snaps them back at a season boundary',async({page})=>{
   await page.setViewportSize({width:670,height:822});
   await page.goto('/settings/growth');
@@ -441,6 +472,37 @@ test('a rejected local file is sent for repair only on request, with its own val
   expect(requests).toBe(1);expect(payloads[0]).toContain('Broken Sprig');
   expect(payloads[0]).toContain('assets.lost-leaf');
   expect(payloads[0]).not.toContain('wing-fin-0');
+  expect(await saved(page)).toBe('boston-fern');
+});
+
+test('repeated repair resolves the pasted source, and undo invalidates a later failed edit',async({page})=>{
+  const payloads:string[]=[];
+  await page.route('**/api/ai/growth',async route=>{
+    payloads.push(route.request().postDataJSON().messages.at(-1).content);
+    if(payloads.length===2)return send(route,{...template,name:'Repaired twice'});
+    return send(route,{...template,parts:[{id:'sprig',asset:'second-missing'}]});
+  });
+  await page.goto('/today');await expect(art(page)).toBeVisible();await syntheticModel(page);
+  await open(page);await tab(page,'importTab');
+  await page.getByLabel('粘贴 JSON 或 SVG').fill('{"name":"First broken source",}');
+  await button(page,'校验并预览').click();
+  await button(page,'AI 制作 · 修复').click();
+  const fix=button(page,'发送校验错误并修复');
+  await fix.click();
+  await expect(studio(page).getByRole('alert')).toContainText('second-missing');
+  await expect(studio(page).locator('.growth-review')).toBeVisible();
+  expect(payloads).toHaveLength(1);
+  await fix.click();
+  await expect(studio(page).locator('.growth-title')).toHaveText('Repaired twice');
+  expect(payloads[1]).toContain('second-missing');
+  await expect(studio(page).locator('.growth-review')).toHaveCount(0);
+  await expect(button(page,'保存并应用')).toBeEnabled();
+  const input=studio(page).locator('.growth-create textarea');
+  await input.fill('Change the illustration');await input.press('Enter');
+  await expect(fix).toBeEnabled();
+  await button(page,'撤销').click();
+  await expect(fix).toHaveCount(0);
+  await expect(studio(page).getByRole('alert')).toHaveCount(0);
   expect(await saved(page)).toBe('boston-fern');
 });
 

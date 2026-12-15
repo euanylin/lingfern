@@ -119,6 +119,8 @@ Aktiviere **Bewegung** und ziehe die Konstituente auf ihren neuen Elternknoten. 
 
 **Morphologiebaum** · Gib ein englisches Wort wie `unlockable`, eine Zerlegung oder Schritte wie `happy → happiness` ein. Drücke **Enter**, wähle eine Lesart und bearbeite die Knotenbeschriftung. Die Sprechblase öffnet den Assistenten mit eigenen Fähigkeiten je Modus. Die lokale Analyse funktioniert ohne API.
 
+Unter **Theorie** kannst du eine Vorlage wählen, einzelne Annahmen anpassen und beide Bäume vergleichen. Ausgeblendete Knoten bleiben in der Analyse erhalten.
+
 Unbenannte Entwürfe bleiben auf dem Gerät. Für benannte Bäume lässt sich die Chat-Synchronisierung separat aktivieren. **Speichern** legt einen benannten Stand im Verlauf ab. JSON erhält die Bearbeitbarkeit. Für die Darstellung stehen SVG, PNG, WebP, JPEG und PDF bereit.
 
 <a id="readme-offline"></a>
@@ -166,6 +168,8 @@ Die Karte zeigt laufende/abgeschlossene Synchronisierung, Offline-Wartestatus od
 ## Schreiben, KI und MCP
 
 In [Schreiben](https://lingfern.com/writing) kannst du lokale Dokumente bearbeiten und exportieren. Im Assistenten öffnest du mit `+` die Übersicht, mit `/` wählst du einen Skill und mit `@` ein Paket.
+
+Beschreibe die gewünschte Änderung mit eigenen Worten. Eindeutige Änderungen lassen sich direkt anwenden und rückgängig machen. Zum Vergleichen kannst du zuerst Varianten anfordern und dann im Chat eine auswählen.
 
 Füge unter **[Einstellungen → API](https://lingfern.com/settings/api)** einen Schlüssel hinzu und wähle ein Modell. Die Assistenten für Strukturbäume und den Begleiter des Tages nutzen das Schreibmodell. Für Lesen und Hören kannst du jeweils ein eigenes Modell festlegen. [Schreib- und API-Anleitung auf Englisch](writing.md)
 

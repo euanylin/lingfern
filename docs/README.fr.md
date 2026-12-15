@@ -119,6 +119,8 @@ Activez **Déplacement** et faites glisser le constituant sur son nouveau nœud 
 
 **Arbre morphologique** · Saisissez un mot anglais comme `unlockable`, une segmentation ou des étapes comme `happy → happiness`. Appuyez sur **Entrée**, choisissez une interprétation et modifiez le libellé du nœud. La bulle de dialogue ouvre l’assistant avec les compétences du mode actif. L’analyse locale fonctionne sans API.
 
+Dans **Théorie**, choisissez un préréglage, ajustez les hypothèses et comparez les deux arbres. Les nœuds masqués restent dans l’analyse.
+
 Les brouillons sans nom restent sur cet appareil. La synchronisation des conversations des arbres nommés s’active séparément. **Enregistrer** ajoute une version nommée à l’historique. Exportez en JSON pour poursuivre les modifications, ou en SVG, PNG, WebP, JPEG ou PDF pour la présentation.
 
 <a id="readme-offline"></a>
@@ -166,6 +168,8 @@ La carte indique synchronisation en cours, terminée, en attente hors ligne ou �
 ## Rédaction, IA et MCP
 
 Dans [Rédaction](https://lingfern.com/writing), modifiez et exportez vos documents locaux. Dans l’assistant, `+` ouvre le catalogue, `/` sélectionne une compétence et `@` un pack.
+
+Décrivez la modification avec vos propres mots. Une demande claire peut être appliquée directement et la modification peut être annulée. Pour comparer plusieurs possibilités, demandez des variantes puis choisissez-en une dans la conversation.
 
 Dans **[Paramètres → API](https://lingfern.com/settings/api)**, ajoutez une clé et choisissez un modèle. Les assistants de l’arbre et du compagnon du jour utilisent le modèle de rédaction. Vous pouvez choisir des modèles distincts pour la lecture et l’écoute. [Guide de l’écriture et de l’API en anglais](writing.md)
 

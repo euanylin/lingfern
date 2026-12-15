@@ -119,6 +119,8 @@ Activa **Movimiento** y arrastra el constituyente hasta su nuevo nodo padre. Cad
 
 **Árbol morfológico** · Introduce una palabra inglesa como `unlockable`, una segmentación o pasos como `happy → happiness`. Pulsa **Enter**, elige una interpretación y edita la etiqueta del nodo. El icono de conversación abre el asistente con habilidades propias de cada modo. El análisis local funciona sin API.
 
+Abre **Teoría** para elegir un ajuste predefinido, modificar hipótesis concretas y comparar los dos árboles. Los nodos ocultos se conservan en el análisis.
+
 Los borradores sin nombre quedan en el dispositivo. Puedes activar por separado la sincronización de chats de árboles con nombre. **Guardar** añade una instantánea con nombre al historial. Exporta JSON para seguir editando o SVG, PNG, WebP, JPEG o PDF para presentar el árbol.
 
 <a id="readme-offline"></a>
@@ -166,6 +168,8 @@ La tarjeta muestra sincronizando, sincronizado, pendiente sin conexión o error 
 ## Escritura, IA y MCP
 
 Edita y exporta documentos locales en [Escritura](https://lingfern.com/writing). En el asistente, usa `+` para explorar las opciones, `/` para elegir una habilidad y `@` para elegir un paquete.
+
+Describe con tus propias palabras lo que quieres cambiar. Los cambios claros se pueden aplicar directamente y deshacer. Si prefieres comparar opciones, pide alternativas y elige una en el chat.
 
 Añade una clave en **[Ajustes → API](https://lingfern.com/settings/api)** y elige un modelo. Los asistentes del árbol y del compañero del día usan el modelo de escritura. Puedes asignar modelos distintos a la lectura y la escucha. [Guía de escritura y API en inglés](writing.md)
 

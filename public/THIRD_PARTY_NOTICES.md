@@ -2,6 +2,62 @@
 
 Generated from the lockfile and packages actually installed on this machine. Platform-specific optional packages not installed are omitted. Original terms remain authoritative. Project content and logos have separate release terms.
 
+## @antfu/install-pkg 2.1.0
+
+Scope: runtime. License: MIT.
+
+Source: git+https://github.com/antfu-collective/install-pkg.git
+
+- [LICENSE](licenses/@antfu__install-pkg@2.1.0/LICENSE)
+
+## @braintree/sanitize-url 7.1.2
+
+Scope: runtime. License: MIT.
+
+Source: git+https://github.com/braintree/sanitize-url.git
+
+- [LICENSE](licenses/@braintree__sanitize-url@7.1.2/LICENSE)
+
+## @chevrotain/cst-dts-gen 13.2.0
+
+Scope: runtime. License: Apache-2.0.
+
+Source: git://github.com/Chevrotain/chevrotain.git
+
+- [LICENSE.txt](licenses/@chevrotain__cst-dts-gen@13.2.0/LICENSE.txt)
+
+## @chevrotain/gast 13.2.0
+
+Scope: runtime. License: Apache-2.0.
+
+Source: git://github.com/Chevrotain/chevrotain.git
+
+- [LICENSE.txt](licenses/@chevrotain__gast@13.2.0/LICENSE.txt)
+
+## @chevrotain/regexp-to-ast 13.2.0
+
+Scope: runtime. License: Apache-2.0.
+
+Source: git://github.com/Chevrotain/chevrotain.git
+
+- [LICENSE.txt](licenses/@chevrotain__regexp-to-ast@13.2.0/LICENSE.txt)
+
+## @chevrotain/types 13.2.0
+
+Scope: runtime. License: Apache-2.0.
+
+Source: git://github.com/Chevrotain/chevrotain.git
+
+- [LICENSE.txt](licenses/@chevrotain__types@13.2.0/LICENSE.txt)
+
+## @chevrotain/utils 13.2.0
+
+Scope: runtime. License: Apache-2.0.
+
+Source: git://github.com/Chevrotain/chevrotain.git
+
+- [LICENSE.txt](licenses/@chevrotain__utils@13.2.0/LICENSE.txt)
+
 ## @cloudflare/workers-oauth-provider 1.2.1
 
 Scope: runtime. License: MIT.
@@ -72,6 +128,39 @@ Scope: runtime. License: MIT.
 Source: https://github.com/floating-ui/floating-ui.git
 
 - [LICENSE](licenses/@floating-ui__utils@0.2.12/LICENSE)
+
+## @hpcc-js/wasm-graphviz 1.32.1
+
+Scope: runtime. License: Apache-2.0.
+
+Source: git+https://github.com/hpcc-systems/hpcc-js-wasm.git
+
+- [LICENSE](licenses/@hpcc-js__wasm-graphviz@1.32.1/LICENSE)
+- [THIRD-PARTY-NOTICES.txt](licenses/@hpcc-js__wasm-graphviz@1.32.1/THIRD-PARTY-NOTICES.txt)
+
+## @iconify/types 2.0.0
+
+Scope: runtime. License: MIT.
+
+Source: https://github.com/iconify/iconify.git
+
+- [license.txt](licenses/@iconify__types@2.0.0/license.txt)
+
+## @iconify/utils 3.1.8
+
+Scope: runtime. License: MIT.
+
+Source: https://github.com/iconify/iconify.git
+
+- [license.txt](licenses/@iconify__utils@3.1.8/license.txt)
+
+## @mermaid-js/parser 2.0.1
+
+Scope: runtime. License: MIT.
+
+Source: https://github.com/mermaid-js/mermaid.git
+
+- [LICENSE](licenses/@mermaid-js__parser@2.0.1/LICENSE)
 
 ## @modelcontextprotocol/core 2.3.0
 
@@ -569,6 +658,14 @@ Source: https://github.com/ueberdosis/tiptap
 
 - [LICENSE.md](licenses/@tiptap__markdown@3.35.1/LICENSE.md)
 
+## marked 17.0.6
+
+Scope: runtime. License: MIT.
+
+Source: git://github.com/markedjs/marked.git
+
+- [LICENSE.md](licenses/marked@17.0.6/LICENSE.md)
+
 ## @tiptap/pm 3.35.1
 
 Scope: runtime. License: MIT.
@@ -584,6 +681,262 @@ Scope: runtime. License: MIT.
 Source: https://github.com/ueberdosis/tiptap
 
 - [LICENSE.md](licenses/@tiptap__starter-kit@3.35.1/LICENSE.md)
+
+## @types/d3 7.4.3
+
+Scope: runtime. License: MIT.
+
+Source: https://github.com/DefinitelyTyped/DefinitelyTyped.git
+
+- [LICENSE](licenses/@types__d3@7.4.3/LICENSE)
+
+## @types/d3-array 3.2.2
+
+Scope: runtime. License: MIT.
+
+Source: https://github.com/DefinitelyTyped/DefinitelyTyped.git
+
+- [LICENSE](licenses/@types__d3-array@3.2.2/LICENSE)
+
+## @types/d3-axis 3.0.6
+
+Scope: runtime. License: MIT.
+
+Source: https://github.com/DefinitelyTyped/DefinitelyTyped.git
+
+- [LICENSE](licenses/@types__d3-axis@3.0.6/LICENSE)
+
+## @types/d3-brush 3.0.6
+
+Scope: runtime. License: MIT.
+
+Source: https://github.com/DefinitelyTyped/DefinitelyTyped.git
+
+- [LICENSE](licenses/@types__d3-brush@3.0.6/LICENSE)
+
+## @types/d3-chord 3.0.6
+
+Scope: runtime. License: MIT.
+
+Source: https://github.com/DefinitelyTyped/DefinitelyTyped.git
+
+- [LICENSE](licenses/@types__d3-chord@3.0.6/LICENSE)
+
+## @types/d3-color 3.1.3
+
+Scope: runtime. License: MIT.
+
+Source: https://github.com/DefinitelyTyped/DefinitelyTyped.git
+
+- [LICENSE](licenses/@types__d3-color@3.1.3/LICENSE)
+
+## @types/d3-contour 3.0.6
+
+Scope: runtime. License: MIT.
+
+Source: https://github.com/DefinitelyTyped/DefinitelyTyped.git
+
+- [LICENSE](licenses/@types__d3-contour@3.0.6/LICENSE)
+
+## @types/d3-delaunay 6.0.4
+
+Scope: runtime. License: MIT.
+
+Source: https://github.com/DefinitelyTyped/DefinitelyTyped.git
+
+- [LICENSE](licenses/@types__d3-delaunay@6.0.4/LICENSE)
+
+## @types/d3-dispatch 3.0.7
+
+Scope: runtime. License: MIT.
+
+Source: https://github.com/DefinitelyTyped/DefinitelyTyped.git
+
+- [LICENSE](licenses/@types__d3-dispatch@3.0.7/LICENSE)
+
+## @types/d3-drag 3.0.7
+
+Scope: runtime. License: MIT.
+
+Source: https://github.com/DefinitelyTyped/DefinitelyTyped.git
+
+- [LICENSE](licenses/@types__d3-drag@3.0.7/LICENSE)
+
+## @types/d3-dsv 3.0.7
+
+Scope: runtime. License: MIT.
+
+Source: https://github.com/DefinitelyTyped/DefinitelyTyped.git
+
+- [LICENSE](licenses/@types__d3-dsv@3.0.7/LICENSE)
+
+## @types/d3-ease 3.0.2
+
+Scope: runtime. License: MIT.
+
+Source: https://github.com/DefinitelyTyped/DefinitelyTyped.git
+
+- [LICENSE](licenses/@types__d3-ease@3.0.2/LICENSE)
+
+## @types/d3-fetch 3.0.7
+
+Scope: runtime. License: MIT.
+
+Source: https://github.com/DefinitelyTyped/DefinitelyTyped.git
+
+- [LICENSE](licenses/@types__d3-fetch@3.0.7/LICENSE)
+
+## @types/d3-force 3.0.10
+
+Scope: runtime. License: MIT.
+
+Source: https://github.com/DefinitelyTyped/DefinitelyTyped.git
+
+- [LICENSE](licenses/@types__d3-force@3.0.10/LICENSE)
+
+## @types/d3-format 3.0.4
+
+Scope: runtime. License: MIT.
+
+Source: https://github.com/DefinitelyTyped/DefinitelyTyped.git
+
+- [LICENSE](licenses/@types__d3-format@3.0.4/LICENSE)
+
+## @types/d3-geo 3.1.1
+
+Scope: runtime. License: MIT.
+
+Source: https://github.com/DefinitelyTyped/DefinitelyTyped.git
+
+- [LICENSE](licenses/@types__d3-geo@3.1.1/LICENSE)
+
+## @types/d3-hierarchy 3.1.7
+
+Scope: runtime. License: MIT.
+
+Source: https://github.com/DefinitelyTyped/DefinitelyTyped.git
+
+- [LICENSE](licenses/@types__d3-hierarchy@3.1.7/LICENSE)
+
+## @types/d3-interpolate 3.0.4
+
+Scope: runtime. License: MIT.
+
+Source: https://github.com/DefinitelyTyped/DefinitelyTyped.git
+
+- [LICENSE](licenses/@types__d3-interpolate@3.0.4/LICENSE)
+
+## @types/d3-path 3.1.1
+
+Scope: runtime. License: MIT.
+
+Source: https://github.com/DefinitelyTyped/DefinitelyTyped.git
+
+- [LICENSE](licenses/@types__d3-path@3.1.1/LICENSE)
+
+## @types/d3-polygon 3.0.2
+
+Scope: runtime. License: MIT.
+
+Source: https://github.com/DefinitelyTyped/DefinitelyTyped.git
+
+- [LICENSE](licenses/@types__d3-polygon@3.0.2/LICENSE)
+
+## @types/d3-quadtree 3.0.6
+
+Scope: runtime. License: MIT.
+
+Source: https://github.com/DefinitelyTyped/DefinitelyTyped.git
+
+- [LICENSE](licenses/@types__d3-quadtree@3.0.6/LICENSE)
+
+## @types/d3-random 3.0.4
+
+Scope: runtime. License: MIT.
+
+Source: https://github.com/DefinitelyTyped/DefinitelyTyped.git
+
+- [LICENSE](licenses/@types__d3-random@3.0.4/LICENSE)
+
+## @types/d3-scale 4.0.9
+
+Scope: runtime. License: MIT.
+
+Source: https://github.com/DefinitelyTyped/DefinitelyTyped.git
+
+- [LICENSE](licenses/@types__d3-scale@4.0.9/LICENSE)
+
+## @types/d3-scale-chromatic 3.1.0
+
+Scope: runtime. License: MIT.
+
+Source: https://github.com/DefinitelyTyped/DefinitelyTyped.git
+
+- [LICENSE](licenses/@types__d3-scale-chromatic@3.1.0/LICENSE)
+
+## @types/d3-selection 3.0.14
+
+Scope: runtime. License: MIT.
+
+Source: https://github.com/DefinitelyTyped/DefinitelyTyped.git
+
+- [LICENSE](licenses/@types__d3-selection@3.0.14/LICENSE)
+
+## @types/d3-shape 3.2.0
+
+Scope: runtime. License: MIT.
+
+Source: https://github.com/DefinitelyTyped/DefinitelyTyped.git
+
+- [LICENSE](licenses/@types__d3-shape@3.2.0/LICENSE)
+
+## @types/d3-time 3.0.4
+
+Scope: runtime. License: MIT.
+
+Source: https://github.com/DefinitelyTyped/DefinitelyTyped.git
+
+- [LICENSE](licenses/@types__d3-time@3.0.4/LICENSE)
+
+## @types/d3-time-format 4.0.3
+
+Scope: runtime. License: MIT.
+
+Source: https://github.com/DefinitelyTyped/DefinitelyTyped.git
+
+- [LICENSE](licenses/@types__d3-time-format@4.0.3/LICENSE)
+
+## @types/d3-timer 3.0.2
+
+Scope: runtime. License: MIT.
+
+Source: https://github.com/DefinitelyTyped/DefinitelyTyped.git
+
+- [LICENSE](licenses/@types__d3-timer@3.0.2/LICENSE)
+
+## @types/d3-transition 3.0.9
+
+Scope: runtime. License: MIT.
+
+Source: https://github.com/DefinitelyTyped/DefinitelyTyped.git
+
+- [LICENSE](licenses/@types__d3-transition@3.0.9/LICENSE)
+
+## @types/d3-zoom 3.0.9
+
+Scope: runtime. License: MIT.
+
+Source: https://github.com/DefinitelyTyped/DefinitelyTyped.git
+
+- [LICENSE](licenses/@types__d3-zoom@3.0.9/LICENSE)
+
+## @types/geojson 7946.0.16
+
+Scope: runtime. License: MIT.
+
+Source: https://github.com/DefinitelyTyped/DefinitelyTyped.git
+
+- [LICENSE](licenses/@types__geojson@7946.0.16/LICENSE)
 
 ## @types/react 19.3.0
 
@@ -608,6 +961,14 @@ Scope: runtime. License: MIT.
 Source: https://github.com/DefinitelyTyped/DefinitelyTyped.git
 
 - [LICENSE](licenses/@types__trusted-types@2.0.7/LICENSE)
+
+## @upsetjs/venn.js 2.0.0
+
+Scope: runtime. License: MIT.
+
+Source: https://github.com/upsetjs/venn.js.git
+
+- [LICENSE](licenses/@upsetjs__venn.js@2.0.0/LICENSE)
 
 ## @xmldom/xmldom 0.8.15
 
@@ -665,6 +1026,14 @@ Source: git+https://github.com/ExaDev/documents.js.git
 
 - [LICENSE](licenses/byte-codec@2.1.2/LICENSE)
 
+## chevrotain 13.2.0
+
+Scope: runtime. License: Apache-2.0.
+
+Source: git://github.com/Chevrotain/chevrotain.git
+
+- [LICENSE.txt](licenses/chevrotain@13.2.0/LICENSE.txt)
+
 ## class-variance-authority 0.7.1
 
 Scope: runtime. License: Apache-2.0.
@@ -697,6 +1066,14 @@ Source: git://github.com/isaacs/core-util-is
 
 - [LICENSE](licenses/core-util-is@1.0.3/LICENSE)
 
+## cose-base 1.0.3
+
+Scope: runtime. License: MIT.
+
+Source: git+https://github.com/iVis-at-Bilkent/cose-base.git
+
+- [LICENSE](licenses/cose-base@1.0.3/LICENSE)
+
 ## csstype 3.2.3
 
 Scope: runtime. License: MIT.
@@ -704,6 +1081,367 @@ Scope: runtime. License: MIT.
 Source: https://github.com/frenic/csstype
 
 - [LICENSE](licenses/csstype@3.2.3/LICENSE)
+
+## cytoscape 3.35.1
+
+Scope: runtime. License: MIT.
+
+Source: https://github.com/cytoscape/cytoscape.js.git
+
+- [LICENSE](licenses/cytoscape@3.35.1/LICENSE)
+- [license-update.mjs](licenses/cytoscape@3.35.1/license-update.mjs)
+
+## cytoscape-cose-bilkent 4.1.0
+
+Scope: runtime. License: MIT.
+
+Source: https://github.com/cytoscape/cytoscape.js-cose-bilkent.git
+
+- [LICENSE](licenses/cytoscape-cose-bilkent@4.1.0/LICENSE)
+
+## cytoscape-fcose 2.2.0
+
+Scope: runtime. License: MIT.
+
+Source: https://github.com/iVis-at-Bilkent/cytoscape.js-fcose.git
+
+- [LICENSE](licenses/cytoscape-fcose@2.2.0/LICENSE)
+
+## cose-base 2.2.0
+
+Scope: runtime. License: MIT.
+
+Source: git+https://github.com/iVis-at-Bilkent/cose-base.git
+
+- [LICENSE](licenses/cose-base@2.2.0/LICENSE)
+
+## layout-base 2.0.1
+
+Scope: runtime. License: MIT.
+
+Source: git+https://github.com/iVis-at-Bilkent/layout-base.git
+
+- [LICENSE](licenses/layout-base@2.0.1/LICENSE)
+
+## d3 7.9.2
+
+Scope: runtime. License: ISC.
+
+Source: https://github.com/d3/d3.git
+
+- [LICENSE](licenses/d3@7.9.2/LICENSE)
+
+## d3-array 3.2.5
+
+Scope: runtime. License: ISC.
+
+Source: https://github.com/d3/d3-array.git
+
+- [LICENSE](licenses/d3-array@3.2.5/LICENSE)
+
+## d3-axis 3.0.1
+
+Scope: runtime. License: ISC.
+
+Source: https://github.com/d3/d3-axis.git
+
+- [LICENSE](licenses/d3-axis@3.0.1/LICENSE)
+
+## d3-brush 3.0.1
+
+Scope: runtime. License: ISC.
+
+Source: https://github.com/d3/d3-brush.git
+
+- [LICENSE](licenses/d3-brush@3.0.1/LICENSE)
+
+## d3-chord 3.0.2
+
+Scope: runtime. License: ISC.
+
+Source: https://github.com/d3/d3-chord.git
+
+- [LICENSE](licenses/d3-chord@3.0.2/LICENSE)
+
+## d3-color 3.1.1
+
+Scope: runtime. License: ISC.
+
+Source: https://github.com/d3/d3-color.git
+
+- [LICENSE](licenses/d3-color@3.1.1/LICENSE)
+
+## d3-contour 4.0.3
+
+Scope: runtime. License: ISC.
+
+Source: https://github.com/d3/d3-contour.git
+
+- [LICENSE](licenses/d3-contour@4.0.3/LICENSE)
+
+## d3-delaunay 6.0.6
+
+Scope: runtime. License: ISC.
+
+Source: https://github.com/d3/d3-delaunay.git
+
+- [LICENSE](licenses/d3-delaunay@6.0.6/LICENSE)
+
+## d3-dispatch 3.0.2
+
+Scope: runtime. License: ISC.
+
+Source: https://github.com/d3/d3-dispatch.git
+
+- [LICENSE](licenses/d3-dispatch@3.0.2/LICENSE)
+
+## d3-drag 3.0.1
+
+Scope: runtime. License: ISC.
+
+Source: https://github.com/d3/d3-drag.git
+
+- [LICENSE](licenses/d3-drag@3.0.1/LICENSE)
+
+## d3-dsv 3.0.2
+
+Scope: runtime. License: ISC.
+
+Source: https://github.com/d3/d3-dsv.git
+
+- [LICENSE](licenses/d3-dsv@3.0.2/LICENSE)
+
+## commander 7.2.0
+
+Scope: runtime. License: MIT.
+
+Source: https://github.com/tj/commander.js.git
+
+- [LICENSE](licenses/commander@7.2.0/LICENSE)
+
+## d3-ease 3.0.2
+
+Scope: runtime. License: BSD-3-Clause.
+
+Source: https://github.com/d3/d3-ease.git
+
+- [LICENSE](licenses/d3-ease@3.0.2/LICENSE)
+
+## d3-fetch 3.0.2
+
+Scope: runtime. License: ISC.
+
+Source: https://github.com/d3/d3-fetch.git
+
+- [LICENSE](licenses/d3-fetch@3.0.2/LICENSE)
+
+## d3-force 3.0.1
+
+Scope: runtime. License: ISC.
+
+Source: https://github.com/d3/d3-force.git
+
+- [LICENSE](licenses/d3-force@3.0.1/LICENSE)
+
+## d3-format 3.1.3
+
+Scope: runtime. License: ISC.
+
+Source: https://github.com/d3/d3-format.git
+
+- [LICENSE](licenses/d3-format@3.1.3/LICENSE)
+
+## d3-geo 3.1.2
+
+Scope: runtime. License: ISC.
+
+Source: https://github.com/d3/d3-geo.git
+
+- [LICENSE](licenses/d3-geo@3.1.2/LICENSE)
+
+## d3-hierarchy 3.1.3
+
+Scope: runtime. License: ISC.
+
+Source: https://github.com/d3/d3-hierarchy.git
+
+- [LICENSE](licenses/d3-hierarchy@3.1.3/LICENSE)
+
+## d3-interpolate 3.0.2
+
+Scope: runtime. License: ISC.
+
+Source: https://github.com/d3/d3-interpolate.git
+
+- [LICENSE](licenses/d3-interpolate@3.0.2/LICENSE)
+
+## d3-path 3.1.1
+
+Scope: runtime. License: ISC.
+
+Source: https://github.com/d3/d3-path.git
+
+- [LICENSE](licenses/d3-path@3.1.1/LICENSE)
+
+## d3-polygon 3.0.2
+
+Scope: runtime. License: ISC.
+
+Source: https://github.com/d3/d3-polygon.git
+
+- [LICENSE](licenses/d3-polygon@3.0.2/LICENSE)
+
+## d3-quadtree 3.0.2
+
+Scope: runtime. License: ISC.
+
+Source: https://github.com/d3/d3-quadtree.git
+
+- [LICENSE](licenses/d3-quadtree@3.0.2/LICENSE)
+
+## d3-random 3.0.2
+
+Scope: runtime. License: ISC.
+
+Source: https://github.com/d3/d3-random.git
+
+- [LICENSE](licenses/d3-random@3.0.2/LICENSE)
+
+## d3-sankey 0.12.3
+
+Scope: runtime. License: BSD-3-Clause.
+
+Source: https://github.com/d3/d3-sankey.git
+
+- [LICENSE](licenses/d3-sankey@0.12.3/LICENSE)
+
+## d3-array 2.12.1
+
+Scope: runtime. License: BSD-3-Clause.
+
+Source: https://github.com/d3/d3-array.git
+
+- [LICENSE](licenses/d3-array@2.12.1/LICENSE)
+
+## d3-path 1.0.9
+
+Scope: runtime. License: BSD-3-Clause.
+
+Source: https://github.com/d3/d3-path.git
+
+- [LICENSE](licenses/d3-path@1.0.9/LICENSE)
+
+## d3-shape 1.3.7
+
+Scope: runtime. License: BSD-3-Clause.
+
+Source: https://github.com/d3/d3-shape.git
+
+- [LICENSE](licenses/d3-shape@1.3.7/LICENSE)
+
+## internmap 1.0.1
+
+Scope: runtime. License: ISC.
+
+Source: https://github.com/mbostock/internmap.git
+
+- [LICENSE](licenses/internmap@1.0.1/LICENSE)
+
+## d3-scale 4.0.3
+
+Scope: runtime. License: ISC.
+
+Source: https://github.com/d3/d3-scale.git
+
+- [LICENSE](licenses/d3-scale@4.0.3/LICENSE)
+
+## d3-scale-chromatic 3.1.1
+
+Scope: runtime. License: ISC.
+
+Source: https://github.com/d3/d3-scale-chromatic.git
+
+- [LICENSE](licenses/d3-scale-chromatic@3.1.1/LICENSE)
+
+## d3-selection 3.0.1
+
+Scope: runtime. License: ISC.
+
+Source: https://github.com/d3/d3-selection.git
+
+- [LICENSE](licenses/d3-selection@3.0.1/LICENSE)
+
+## d3-shape 3.2.1
+
+Scope: runtime. License: ISC.
+
+Source: https://github.com/d3/d3-shape.git
+
+- [LICENSE](licenses/d3-shape@3.2.1/LICENSE)
+
+## d3-time 3.1.1
+
+Scope: runtime. License: ISC.
+
+Source: https://github.com/d3/d3-time.git
+
+- [LICENSE](licenses/d3-time@3.1.1/LICENSE)
+
+## d3-time-format 4.1.1
+
+Scope: runtime. License: ISC.
+
+Source: https://github.com/d3/d3-time-format.git
+
+- [LICENSE](licenses/d3-time-format@4.1.1/LICENSE)
+
+## d3-timer 3.0.2
+
+Scope: runtime. License: ISC.
+
+Source: https://github.com/d3/d3-timer.git
+
+- [LICENSE](licenses/d3-timer@3.0.2/LICENSE)
+
+## d3-transition 3.0.2
+
+Scope: runtime. License: ISC.
+
+Source: https://github.com/d3/d3-transition.git
+
+- [LICENSE](licenses/d3-transition@3.0.2/LICENSE)
+
+## d3-zoom 3.0.1
+
+Scope: runtime. License: ISC.
+
+Source: https://github.com/d3/d3-zoom.git
+
+- [LICENSE](licenses/d3-zoom@3.0.1/LICENSE)
+
+## dagre-d3-es 7.0.14
+
+Scope: runtime. License: MIT.
+
+Source: git+https://github.com/tbo47/dagre-es.git
+
+- [LICENSE.md](licenses/dagre-d3-es@7.0.14/LICENSE.md)
+
+## dayjs 1.11.23
+
+Scope: runtime. License: MIT.
+
+Source: https://github.com/iamkun/dayjs.git
+
+- [LICENSE](licenses/dayjs@1.11.23/LICENSE)
+
+## delaunator 5.1.0
+
+Scope: runtime. License: ISC.
+
+Source: https://github.com/mapbox/delaunator.git
+
+- [LICENSE](licenses/delaunator@5.1.0/LICENSE)
 
 ## detect-node-es 1.1.0
 
@@ -795,6 +1533,14 @@ Source: https://github.com/mwilliamson/duck.js.git
 
 - [LICENSE](licenses/duck@0.1.12/LICENSE)
 
+## elkjs 0.12.2
+
+Scope: runtime. License: EPL-2.0 OR GPL-3.0-or-later.
+
+Source: https://github.com/kieler/elkjs.git
+
+- [LICENSE.md](licenses/elkjs@0.12.2/LICENSE.md)
+
 ## emf-converter 5.0.4
 
 Scope: runtime. License: Apache-2.0.
@@ -802,6 +1548,15 @@ Scope: runtime. License: Apache-2.0.
 Source: https://github.com/ChristopherVR/emf-converter.git
 
 - [LICENSE](licenses/emf-converter@5.0.4/LICENSE)
+
+## es-toolkit 1.54.0
+
+Scope: runtime. License: MIT.
+
+Source: https://github.com/toss/es-toolkit.git
+
+- [LICENSE](licenses/es-toolkit@1.54.0/LICENSE)
+- [NOTICE](licenses/es-toolkit@1.54.0/NOTICE)
 
 ## excel-number-format 1.2.12
 
@@ -843,6 +1598,14 @@ Source: git@github.com:theKashey/get-nonce.git
 
 - [LICENSE](licenses/get-nonce@1.0.1/LICENSE)
 
+## hachure-fill 0.5.2
+
+Scope: runtime. License: MIT.
+
+Source: git+https://github.com/pshihn/hachure-fill.git
+
+- [LICENSE](licenses/hachure-fill@0.5.2/LICENSE)
+
 ## harfbuzzjs 1.6.4
 
 Scope: runtime. License: MIT.
@@ -850,6 +1613,14 @@ Scope: runtime. License: MIT.
 Source: git+https://github.com/harfbuzz/harfbuzzjs.git
 
 - [LICENSE](licenses/harfbuzzjs@1.6.4/LICENSE)
+
+## iconv-lite 0.6.3
+
+Scope: runtime. License: MIT.
+
+Source: git://github.com/ashtuchkin/iconv-lite.git
+
+- [LICENSE](licenses/iconv-lite@0.6.3/LICENSE)
 
 ## immediate 3.0.6
 
@@ -859,6 +1630,14 @@ Source: git://github.com/calvinmetcalf/immediate.git
 
 - [LICENSE.txt](licenses/immediate@3.0.6/LICENSE.txt)
 
+## import-meta-resolve 4.2.0
+
+Scope: runtime. License: MIT.
+
+Source: wooorm/import-meta-resolve
+
+- [license](licenses/import-meta-resolve@4.2.0/license)
+
 ## inherits 2.0.4
 
 Scope: runtime. License: ISC.
@@ -866,6 +1645,14 @@ Scope: runtime. License: ISC.
 Source: git://github.com/isaacs/inherits
 
 - [LICENSE](licenses/inherits@2.0.4/LICENSE)
+
+## internmap 2.0.3
+
+Scope: runtime. License: ISC.
+
+Source: https://github.com/mbostock/internmap.git
+
+- [LICENSE](licenses/internmap@2.0.3/LICENSE)
 
 ## is-unsafe 2.0.3
 
@@ -907,6 +1694,22 @@ Source: git+https://github.com/tj/commander.js.git
 
 - [LICENSE](licenses/commander@15.1.0/LICENSE)
 
+## khroma 2.1.0
+
+Scope: runtime. License: See original files.
+
+Source: github:fabiospampinato/khroma
+
+- [license](licenses/khroma@2.1.0/license)
+
+## layout-base 1.0.2
+
+Scope: runtime. License: MIT.
+
+Source: git+https://github.com/iVis-at-Bilkent/layout-base.git
+
+- [LICENSE](licenses/layout-base@1.0.2/LICENSE)
+
 ## lie 3.3.0
 
 Scope: runtime. License: MIT.
@@ -922,6 +1725,14 @@ Scope: runtime. License: MIT.
 Source: git+https://github.com/nfrasser/linkifyjs.git
 
 - [LICENSE](licenses/linkifyjs@4.4.0/LICENSE)
+
+## lodash-es 4.18.1
+
+Scope: runtime. License: MIT.
+
+Source: lodash/lodash
+
+- [LICENSE](licenses/lodash-es@4.18.1/LICENSE)
 
 ## lop 0.4.2
 
@@ -939,13 +1750,29 @@ Source: https://github.com/mwilliamson/mammoth.js.git
 
 - [LICENSE](licenses/mammoth@1.13.0/LICENSE)
 
-## marked 17.0.6
+## marked 18.4.1
+
+Scope: runtime. License: MIT.
+
+Source: git+https://github.com/markedjs/marked.git
+
+- [LICENSE](licenses/marked@18.4.1/LICENSE)
+
+## mermaid 12.4.1
+
+Scope: runtime. License: MIT.
+
+Source: https://github.com/mermaid-js/mermaid
+
+- [LICENSE](licenses/mermaid@12.4.1/LICENSE)
+
+## marked 16.4.2
 
 Scope: runtime. License: MIT.
 
 Source: git://github.com/markedjs/marked.git
 
-- [LICENSE.md](licenses/marked@17.0.6/LICENSE.md)
+- [LICENSE.md](licenses/marked@16.4.2/LICENSE.md)
 
 ## ooxml.js 12.2.43
 
@@ -971,6 +1798,14 @@ Source: git+https://github.com/marijnh/orderedmap.git
 
 - [LICENSE](licenses/orderedmap@2.1.1/LICENSE)
 
+## package-manager-detector 1.10.0
+
+Scope: runtime. License: MIT.
+
+Source: git+https://github.com/made-in-common/package-manager-detector.git
+
+- [LICENSE](licenses/package-manager-detector@1.10.0/LICENSE)
+
 ## pako 1.0.11
 
 Scope: runtime. License: (MIT AND Zlib).
@@ -978,6 +1813,14 @@ Scope: runtime. License: (MIT AND Zlib).
 Source: nodeca/pako
 
 - [LICENSE](licenses/pako@1.0.11/LICENSE)
+
+## path-data-parser 0.1.0
+
+Scope: runtime. License: MIT.
+
+Source: git+https://github.com/pshihn/path-data-parser.git
+
+- [LICENSE](licenses/path-data-parser@0.1.0/LICENSE)
 
 ## path-expression-matcher 1.6.2
 
@@ -994,6 +1837,22 @@ Scope: runtime. License: Apache-2.0.
 Source: git+https://github.com/mozilla/pdf.js.git
 
 - [LICENSE](licenses/pdfjs-dist@6.5.438/LICENSE)
+
+## points-on-curve 0.2.0
+
+Scope: runtime. License: MIT.
+
+Source: git+https://github.com/pshihn/bezier-points.git
+
+- [LICENSE](licenses/points-on-curve@0.2.0/LICENSE)
+
+## points-on-path 0.2.1
+
+Scope: runtime. License: MIT.
+
+Source: git+https://github.com/pshihn/points-on-path.git
+
+- [LICENSE](licenses/points-on-path@0.2.1/LICENSE)
 
 ## process-nextick-args 2.0.1
 
@@ -1172,6 +2031,14 @@ Source: floatdrop/require-from-string
 
 - [license](licenses/require-from-string@2.0.2/license)
 
+## robust-predicates 3.0.3
+
+Scope: runtime. License: Unlicense.
+
+Source: https://github.com/mourner/robust-predicates.git
+
+- [LICENSE](licenses/robust-predicates@3.0.3/LICENSE)
+
 ## rope-sequence 1.3.4
 
 Scope: runtime. License: MIT.
@@ -1180,6 +2047,22 @@ Source: git+https://github.com/marijnh/rope-sequence.git
 
 - [LICENSE](licenses/rope-sequence@1.3.4/LICENSE)
 
+## roughjs 4.6.6
+
+Scope: runtime. License: MIT.
+
+Source: git+https://github.com/pshihn/rough.git
+
+- [LICENSE](licenses/roughjs@4.6.6/LICENSE)
+
+## rw 1.3.3
+
+Scope: runtime. License: BSD-3-Clause.
+
+Source: http://github.com/mbostock/rw.git
+
+- [LICENSE](licenses/rw@1.3.3/LICENSE)
+
 ## safe-buffer 5.1.2
 
 Scope: runtime. License: MIT.
@@ -1187,6 +2070,14 @@ Scope: runtime. License: MIT.
 Source: git://github.com/feross/safe-buffer.git
 
 - [LICENSE](licenses/safe-buffer@5.1.2/LICENSE)
+
+## safer-buffer 2.1.2
+
+Scope: runtime. License: MIT.
+
+Source: git+https://github.com/ChALkeR/safer-buffer.git
+
+- [LICENSE](licenses/safer-buffer@2.1.2/LICENSE)
 
 ## scheduler 0.28.0
 
@@ -1227,6 +2118,30 @@ Scope: runtime. License: MIT.
 Source: https://github.com/NaturalIntelligence/strnum
 
 - [LICENSE](licenses/strnum@2.5.1/LICENSE)
+
+## stylis 4.4.0
+
+Scope: runtime. License: MIT.
+
+Source: https://github.com/thysultan/stylis.js
+
+- [LICENSE](licenses/stylis@4.4.0/LICENSE)
+
+## tinyexec 1.3.1
+
+Scope: runtime. License: MIT.
+
+Source: git+https://github.com/tinylibs/tinyexec.git
+
+- [LICENSE](licenses/tinyexec@1.3.1/LICENSE)
+
+## ts-dedent 2.3.0
+
+Scope: runtime. License: MIT.
+
+Source: https://github.com/tamino-martinius/node-ts-dedent.git
+
+- [LICENSE](licenses/ts-dedent@2.3.0/LICENSE)
 
 ## tslib 2.9.1
 

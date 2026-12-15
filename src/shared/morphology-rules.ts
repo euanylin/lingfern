@@ -72,7 +72,7 @@ export function spelling(base: string, suffix: string) {
   if (suffix === 'ian' && base.endsWith('y')) return base.slice(0,-1) + suffix;
   if (base.endsWith('ic') && /^(?:ing|ed)$/.test(suffix)) return base + 'k' + suffix;
   if (/e$/.test(base) && /^[aei]/.test(suffix) && !(suffix === 'ing' && (/(?:ee|oe|ye)$/.test(base) || base === 'be'))
-    && !(suffix === 'able' && /(?:ce|ge|ee)$/.test(base))) return base.slice(0,-1) + suffix;
+    && !(suffix === 'able' && /(?:ce|ge|ee|ie)$/.test(base))) return base.slice(0,-1) + suffix;
   if (doubling(base) && /^(?:ed|ing|er|est|able|y)$/.test(suffix)) return base + base.at(-1) + suffix;
   return base + suffix;
 }
@@ -172,7 +172,21 @@ export function derivations(word: string, pos?: Category): Edge[] {
       && result.some(e => e.affix === '-ness' || e.affix === '-ity')) return false;
     return true;
   });
-  if (specific.length) return specific;
+  if (specific.length) {
+    // A recorded edge can otherwise hide the competing order in un-X-able.
+    // Require a real reversing verb as well as a supported positive adjective.
+    if (/^un[a-z]+able$/.test(word) && (!pos || pos === 'Adj')) {
+      const positive = word.slice(2);
+      for (const edge of derivations(positive,'Adj')) {
+        if (edge.affix !== '-able' || edge.from !== 'V' || !headword(edge.base,'V')) continue;
+        const reverse = 'un'+edge.base;
+        if (!headword(reverse,'V') || !derivations(reverse,'V').some(link=>link.affix === 'un-' && link.base === edge.base)) continue;
+        if (!specific.some(link=>link.base === positive)) specific.push({base:positive,from:'Adj',to:'Adj',affix:'un-',weight:3,inferred:true});
+        if (!specific.some(link=>link.base === reverse)) specific.push({...edge,base:reverse,weight:2,inferred:true});
+      }
+    }
+    return specific;
+  }
   const hyphen = /^(co|re|pre|post|mis|non|anti|ex|un)-([a-z]+)$/.exec(word);
   if (hyphen) {
     const [,prefix,base] = hyphen;

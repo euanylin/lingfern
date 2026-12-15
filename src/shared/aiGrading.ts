@@ -37,7 +37,8 @@ export function gradeScore(grade: Pick<SavedGrade, 'criteria'>) {
 
 export function parseGradeReply(text: string, context: GradeContext) {
   if (text.length > 30_000) throw new Error('AI_GRADE_INVALID');
-  const results = reply.parse(JSON.parse(text.trim().replace(/^\x60{3}(?:json)?\s*([\s\S]*?)\s*\x60{3}$/i, '$1')));
+  const decoded = JSON.parse(text.trim().replace(/^\x60{3}(?:json)?\s*([\s\S]*?)\s*\x60{3}$/i, '$1'));
+  const results = reply.parse(Array.isArray(decoded) ? decoded : z.strictObject({results:reply}).parse(decoded).results);
   const expected = new Map(context.items.map(item => [item.id, item.criteria.length]));
   for (const item of results) {
     const count = expected.get(item.id);

@@ -34,6 +34,7 @@ for (const [directory, entry] of Object.entries(lock.packages).sort()) {
   if (pkg.name === '@docx-editor.dev/core' || pkg.name === '@docx-editor.dev/react') {
     files.push('THIRD_PARTY_NOTICES.md', ...(await readdir(path.join(directory, 'licenses'))).map(name => 'licenses/' + name));
   }
+  if (pkg.name === '@hpcc-js/wasm-graphviz') files.push('THIRD-PARTY-NOTICES.txt');
   const target = path.join('public', 'licenses', id);
   let source = typeof pkg.repository === 'string' ? pkg.repository : pkg.repository?.url ?? pkg.homepage ?? entry.resolved;
   if (!files.length && id === '@nodable__entities@3.1.0') {

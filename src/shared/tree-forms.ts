@@ -314,7 +314,7 @@ export function selectsNominalPreposition(noun: string, prep: string) {
   return prep === 'of' && unitSymbol.test(noun) || Object.hasOwn(nominalFrames, prep) && nominalFrames[prep].test(noun);
 }
 
-const relationalOf = /^(?:portraits?|pictures?|photographs?|photos?|images?|drawings?|statues?|students?|professors?|teachers?|members?|owners?|parts?|pieces?|species)$/u;
+export const relationalOf = /^(?:portraits?|pictures?|photographs?|photos?|images?|drawings?|statues?|students?|professors?|teachers?|members?|owners?|parts?|pieces?|species)$/u;
 export const propositionalNoun = /^(?:claims?|facts?|ideas?|beliefs?|news|assumptions?|evidence|support|possibilit(?:y|ies)|hopes?|fears?|rumou?rs?|suggestions?|hypothes[ie]s|promises?|proposals?|assurances?|predictions?)$/u;
 
 const adjectivePrepositions: Record<string, RegExp> = {

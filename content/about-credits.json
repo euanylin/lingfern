@@ -135,13 +135,22 @@
       "role": "Parses Markdown and converts between Markdown and HTML for Writing."
     },
     {
+      "name": "Marked",
+      "license": "MIT",
+      "url": "https://github.com/markedjs/marked",
+      "packages": [
+        "marked"
+      ],
+      "role": "Renders assistant replies as GitHub Flavored Markdown, including tables, task lists, images, fenced SVG and Mermaid diagrams."
+    },
+    {
       "name": "DOMPurify",
       "license": "(MPL-2.0 OR Apache-2.0)",
       "url": "https://github.com/cure53/DOMPurify",
       "packages": [
         "dompurify"
       ],
-      "role": "Sanitization of imported and exported writing HTML."
+      "role": "Removes unsafe markup from writing HTML and assistant replies. SVG styles stay inside the reply, and SVG scripts run only in a sandboxed frame."
     },
     {
       "name": "KaTeX",
@@ -150,7 +159,25 @@
       "packages": [
         "katex"
       ],
-      "role": "Offline rendering of mathematical notation in Writing."
+      "role": "Offline mathematical notation in Writing and assistant replies, including a delimited number such as $5$."
+    },
+    {
+      "name": "Mermaid",
+      "license": "MIT",
+      "url": "https://github.com/mermaid-js/mermaid",
+      "packages": [
+        "mermaid"
+      ],
+      "role": "Draws Mermaid diagrams in assistant replies on this device. Layout uses dagre so the ELK engine is not downloaded."
+    },
+    {
+      "name": "Graphviz",
+      "license": "Apache-2.0",
+      "url": "https://github.com/hpcc-systems/hpcc-js-wasm",
+      "packages": [
+        "@hpcc-js/wasm-graphviz"
+      ],
+      "role": "Draws DOT diagrams in assistant replies on this device."
     },
     {
       "name": "yaml",

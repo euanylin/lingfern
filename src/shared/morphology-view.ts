@@ -9,7 +9,7 @@ export function morphologyView(tree: TreeDiagram, detailed: boolean): TreeDiagra
       : m.form && m.form !== node.label.replace(/^-|-$/g,'') ? m.form : undefined;
     const links = m.links?.map(link => link.relation + ' → ' + link.target + (link.range ? ' · ' + link.range.replaceAll('|','∣') : ''));
     const description = detailed ? [m.roles, m.operation, m.features, m.gloss, m.sources, realization, ...links ?? [], m.note]
-      : [m.operation, m.operation && m.features];
+      : [m.operation, m.operation && m.features, tree.analysis?.theory?.framework==='distributed' && node.id===tree.root && m.surface];
     return { ...node, label: [node.label, m.pos, ...description].filter(Boolean).join('|') };
   }) };
 }

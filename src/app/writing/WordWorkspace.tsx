@@ -7,34 +7,14 @@ import { downloadTextFile } from '../downloadTextFile';
 import { fileStem } from './files';
 import type { wordLocale } from './wordLocale';
 import type { ReportSelection } from './offsets';
+import { openDocument } from './wordDocument';
 
-export type PageHandle = { selectAll(): void; flush: () => Promise<boolean>; report: () => void };
+export type PageHandle = {
+  selectAll(): void; flush: () => Promise<boolean>; report: () => void;
+};
 
 function sameBody(a: WritingRevision, b: WritingRevision) {
   return a.markdown === b.markdown && a.docx === b.docx;
-}
-
-async function openDocument(row: WritingRevision) {
-  if (row.docx) {
-    // Reuse the package already unpacked and checked against the saved Markdown.
-    const { currentWord } = await import('./formats');
-    return currentWord(row.docx, row.markdown);
-  }
-  const [{ exportOffice }, { officePackage }, formats] = await Promise.all([
-    import('./officeExport'), import('./officeImport'), row.markdown ? import('./formats') : undefined,
-  ]);
-  const body = document.createElement('div');
-  body.innerHTML = formats ? formats.renderMarkdown(row.markdown) : '<p></p>';
-  const blob = await exportOffice(body, 'docx', row.title);
-  const bytes = new Uint8Array(await blob.arrayBuffer());
-  const files = officePackage(bytes);
-  if (formats) {
-    const { wordProjectionHtml } = await import('./wordRoundTrip');
-    const projection = await formats.wordMarkdown(files);
-    const html = (text: string) => wordProjectionHtml(formats.renderMarkdown(text)).innerHTML.replaceAll('<br>', '\n');
-    if (row.markdown.includes('<!--') || html(projection) !== html(row.markdown)) throw new Error('WRITING_FORMAT');
-  }
-  return { bytes, files };
 }
 
 export default function WordWorkspace({ row, profileId, locale, t, settle, remember, openFiles, dirty, onState, discard, handle, report, onText }: {

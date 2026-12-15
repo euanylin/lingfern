@@ -3,7 +3,7 @@ import { assertWordPackage, officePackage, wordHtml } from './officeImport';
 
 export const wordMime = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
 const main = 'word/document.xml';
-const word = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
+export const word = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
 const xmlSpace = 'http://www.w3.org/XML/1998/namespace';
 const paragraphs = 'p,h1,h2,h3,h4,h5,h6';
 const decoder = new TextDecoder('utf-8', { fatal: true });
@@ -83,17 +83,29 @@ export function wordProjectionHtml(html: string) {
   return root;
 }
 
-function projection(root: HTMLTemplateElement) {
-  const blocks = [...root.content.querySelectorAll(paragraphs)];
-  const texts = blocks.map(block => block.textContent ?? '');
-  for (const block of blocks) {
-    const walker = document.createTreeWalker(block, NodeFilter.SHOW_TEXT);
-    for (let node = walker.nextNode(); node; node = walker.nextNode()) node.nodeValue = '';
-  }
-  return { structure: root.innerHTML, texts };
+// Word encodes both a literal inline LF and a Markdown hard break as w:br.
+export function wordProjectionKey(root: HTMLTemplateElement) {
+  return root.innerHTML.replaceAll('<br>', '\n');
 }
 
-function patchParagraph(paragraph: Element, before: string, after: string) {
+function projection(template: HTMLTemplateElement) {
+  const root = template.cloneNode(true) as HTMLTemplateElement;
+  const blocks = [...root.content.querySelectorAll(paragraphs)];
+  const spans = blocks.map(block => {
+    const parts: string[] = [];
+    const walker = document.createTreeWalker(block, NodeFilter.SHOW_TEXT);
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      parts.push(node.nodeValue ?? '');
+      // Preserve the position of text on each side of an inline mark.
+      node.nodeValue = '#';
+    }
+    return parts;
+  });
+  return { structure:root.innerHTML, spans, texts:spans.map(parts=>parts.join('')), blocks };
+}
+
+function patchParagraph(paragraph: Element, previous: string[], replacement: string[]) {
+  const before = previous.join(''), after = replacement.join('');
   const runs = [...paragraph.children].filter(child => child.namespaceURI !== word || child.localName !== 'pPr');
   const texts: Element[] = [];
   if (paragraph.getElementsByTagNameNS(word, 'pPrChange').length) throw new WordEditUnsupported('unsupported document markup');
@@ -107,6 +119,17 @@ function patchParagraph(paragraph: Element, before: string, after: string) {
   if (/[\r\n\t]|[^\u0020-\uD7FF\uE000-\uFFFD\u{10000}-\u{10FFFF}]/u.test(after)
     || texts.map(text => text.textContent).join('') !== before) throw new WordEditUnsupported('unsupported document markup');
 
+  // Exact inline spans disambiguate edits at a formatting boundary, even
+  // when the surrounding text also changed. Never infer a hidden font split.
+  if (texts.length === previous.length && previous.length === replacement.length
+    && texts.every((text,i) => text.textContent === previous[i])) {
+    texts.forEach((text,i) => {
+      if (previous[i] === replacement[i]) return;
+      text.textContent = replacement[i];
+      text.setAttributeNS(xmlSpace, 'xml:space', 'preserve');
+    });
+    return;
+  }
   const oldChars = [...before];
   const newChars = [...after];
   let start = 0, end = oldChars.length, newEnd = newChars.length;
@@ -117,13 +140,24 @@ function patchParagraph(paragraph: Element, before: string, after: string) {
     const chars = [...(text.textContent ?? '')];
     const first = offset;
     offset += chars.length;
-    return start >= first && end <= offset ? [{ text, chars, first }] : [];
+    const intersects = start === end ? first <= start && start <= offset : first < end && start < offset;
+    return intersects ? [{ text, chars, first }] : [];
   });
-  // Insertions on run boundaries have ambiguous styling.
-  if (candidates.length !== 1) throw new WordEditUnsupported('unsupported document markup');
-  const { text, chars, first } = candidates[0];
-  text.textContent = [...chars.slice(0, start - first), ...newChars.slice(start, newEnd), ...chars.slice(end - first)].join('');
-  text.setAttributeNS(xmlSpace, 'xml:space', 'preserve');
+  // Word often splits a single word across runs with identical properties.
+  // Keep every run and its properties. Never guess between different styles.
+  const properties = (text: Element) => text.parentElement!.getElementsByTagNameNS(word, 'rPr')[0] ?? null;
+  if (!candidates.length) throw new WordEditUnsupported('missing run');
+  const style = properties(candidates[0].text);
+  for (const [i, { text, chars, first }] of candidates.entries()) {
+    const next = properties(text);
+    if (style ? !style.isEqualNode(next) : next !== null) throw new WordEditUnsupported('ambiguous run style');
+    text.textContent = [
+      ...chars.slice(0, Math.max(0, start - first)),
+      ...(i ? [] : newChars.slice(start, newEnd)),
+      ...chars.slice(end - first),
+    ].join('');
+    text.setAttributeNS(xmlSpace, 'xml:space', 'preserve');
+  }
 }
 
 function isEditableParagraph(paragraph: Element, body: Element) {
@@ -153,27 +187,36 @@ export function editableWordBody(files: Record<string, Uint8Array>) {
   return { xml, body };
 }
 
-export function writeWordChanges(files: Record<string, Uint8Array>, oldHtml: HTMLTemplateElement, newHtml: HTMLTemplateElement) {
+export async function writeWordChanges(files: Record<string, Uint8Array>, oldHtml: HTMLTemplateElement, newHtml: HTMLTemplateElement) {
   const before = projection(oldHtml);
   const after = projection(newHtml);
-  if (before.structure !== after.structure || before.texts.length !== after.texts.length) throw new WordEditUnsupported('editor structure changed');
   const { xml, body } = editableWordBody(files);
   if (body.getElementsByTagNameNS(word, 'fldChar').length) throw new WordEditUnsupported();
+  if (before.structure !== after.structure || before.texts.length !== after.texts.length
+    || before.texts.some((text,i) => text !== after.texts[i] && (before.blocks[i].querySelector('br') || /[\r\n\t]/.test(text + after.texts[i])))) {
+    const { writeWordBlocks } = await import('./wordBlocks');
+    const parts = await writeWordBlocks(files,body,oldHtml.content,newHtml.content);
+    return { ...parts, [main]: strToU8(new XMLSerializer().serializeToString(xml)) };
+  }
   const targets = new Map<string, Element | null>();
+  const ordered: { paragraph: Element; text: string }[] = [];
   for (const paragraph of body.getElementsByTagNameNS(word, 'p')) {
     const text = [...paragraph.getElementsByTagNameNS(word, 't')].map(node => node.textContent).join('');
+    if (text) ordered.push({ paragraph, text });
     targets.set(text, targets.has(text) || !isEditableParagraph(paragraph, body) ? null : paragraph);
   }
   const counts = new Map<string, number>();
   for (const text of before.texts) counts.set(text, (counts.get(text) ?? 0) + 1);
+  const aligned = ordered.length === before.texts.length && ordered.every(({ paragraph, text }, i) =>
+    isEditableParagraph(paragraph, body) && text === before.texts[i]);
   let changed = false;
   for (const [index, previous] of before.texts.entries()) {
     const next = after.texts[index];
-    if (previous === next) continue;
-    const target = targets.get(previous);
-    if (!target || counts.get(previous) !== 1) throw new WordEditUnsupported('paragraph match');
+    if (previous === next && before.spans[index].every((part,i)=>part === after.spans[index][i])) continue;
+    const target = aligned ? ordered[index].paragraph : counts.get(previous) === 1 ? targets.get(previous) : undefined;
+    if (!target) throw new WordEditUnsupported('paragraph match');
     changed = true;
-    patchParagraph(target, previous, next);
+    patchParagraph(target, before.spans[index], after.spans[index]);
   }
   if (!changed) return;
   const updated = { ...files, [main]: strToU8(new XMLSerializer().serializeToString(xml)) };

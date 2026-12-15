@@ -17,7 +17,7 @@ import { FindBar } from './FindBar';
 import { WritingIcon } from './WritingIcon';
 import { WordFormatting, WordToolbarScroll } from './WordFormatting';
 import { applyFormat } from './wordFormatActions';
-import { passageRange, uniqueRange } from './offsets';
+import { orderedRange, passageRange, uniqueRange } from './offsets';
 import type { PageHandle } from './WordWorkspace';
 import type { ReportSelection } from './offsets';
 import { WordEditUnsupported, wordMime } from './wordRoundTrip';
@@ -268,11 +268,22 @@ function WordSession({ bytes, parts, locale, title, t, markdown, unsupported, co
     const text = editor.query({ type: 'selectedText' });
     if (!text) { report(); return; }
     if (range.scope.kind !== 'body') { report(null); return; }
-    const block = editor.getParagraphText(range.head.blockId);
-    const selection = block && range.head.blockId === range.anchor.blockId
+    // Block ids can change when reopening the package. Keep the ordinal
+    // and model offset as well as the exact visible text for verification.
+    // getParagraphs also returns headers, footers and notes after the body.
+    // Keep the editor's ordinals, but compare Markdown only with the body.
+    const paragraphs = editor.getParagraphs();
+    const body = editor.query({type:'paragraphs'});
+    const bodyBlocks = body.every((p,i) => p.text === paragraphs[i]?.text) ? paragraphs.slice(0,body.length) : paragraphs;
+    const point = ({ blockId, offset }: typeof range.head) => ({
+      paragraph: paragraphs.findIndex(p => p.blockId === blockId), offset,
+    });
+    const word = { anchor: point(range.anchor), head: point(range.head), text };
+    const block = paragraphs[word.head.paragraph];
+    const selection = orderedRange(markdown, bodyBlocks, word) ?? (block && range.head.blockId === range.anchor.blockId
       ? passageRange(markdown, block.acceptedText, text, Math.min(range.head.offset, range.anchor.offset))
-      : uniqueRange(markdown, text);
-    report(selection ? { ...selection, source: markdown } : null);
+      : uniqueRange(markdown, text));
+    report(selection ? { ...selection, source: markdown, word } : null);
   }
   useImperativeHandle(handle, () => ({
     flush: save, report: reportSelection,

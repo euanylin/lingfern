@@ -1,5 +1,23 @@
 import { expect, it } from 'vitest';
-import { passageRange, tolerantRange, uniqueRange } from '../src/app/writing/offsets';
+import { orderedRange, passageRange, tolerantRange, uniqueRange } from '../src/app/writing/offsets';
+
+it('matches the second occurrence by paragraph and character offsets only on verified source lines', () => {
+  const texts = ['Same 🌱 same','Same 🌱 same'];
+  const blocks = texts.map(text => ({ text, acceptedText:text }));
+  const word = { anchor:{paragraph:1,offset:12},head:{paragraph:1,offset:8},text:'same' };
+  for (const source of [texts.join('\r\n\r\n'),'Same 🌱 **same**\n\nSame 🌱 **same**','Same 🌱 *same*\n\nSame 🌱 *same*']) {
+    const start = source.lastIndexOf('same');
+    expect(orderedRange(source,blocks,word)).toEqual({start,end:start+4});
+    expect(orderedRange('Extra\n\n'+source,blocks,word)).toBeUndefined();
+    expect(orderedRange(source,blocks,{...word,text:'Same'})).toBeUndefined();
+    const afterBlank={...word,anchor:{...word.anchor,paragraph:2},head:{...word.head,paragraph:2}};
+    expect(orderedRange(source,[blocks[0],{text:'',acceptedText:''},blocks[1]],afterBlank)).toEqual({start,end:start+4});
+  }
+  const source = 'Some text \n\nother text';
+  const rows = source.split('\n\n').map(text=>({text,acceptedText:text}));
+  const range = orderedRange(source,rows,{anchor:{paragraph:0,offset:5},head:{paragraph:1,offset:5},text:'text \nother'});
+  expect(range && source.slice(range.start,range.end)).toBe('text \n\nother');
+});
 
 it('uses the selection offset inside a unique verbatim paragraph', () => {
   const line = 'word and word';

@@ -3,8 +3,9 @@ import type { WritingCopy } from './copy';
 import type { WritingExtension } from './extensionStore';
 import { WritingIcon } from './WritingIcon';
 
-type SkillGroup = { label: string; name: string; skills: { id: string; name: string; label: string; installed: boolean }[] };
-type Choice = { label: string; name: string; ids: string[]; pack?: boolean; source?: string };
+type Searchable = { label:string; name:string; aliases?:readonly string[] };
+type SkillGroup = Searchable & { skills: (Searchable & { id:string; installed:boolean })[] };
+type Choice = Searchable & { ids:string[]; pack?:boolean; source?:string };
 
 export function useComposerHeight(input: RefObject<HTMLTextAreaElement | null>, prompt: string, visible: boolean) {
   useLayoutEffect(() => {
@@ -47,10 +48,10 @@ export function SkillInput({ t, placeholder = t.message, groups, input, prompt, 
     const ids = [];
     for (const item of group.skills) {
       if (!item.installed) continue;
-      singles.push({ label: item.label, source: group.label, name: item.name, ids: [item.id] });
+      singles.push({ label: item.label, aliases:item.aliases, source: group.label, name: item.name, ids: [item.id] });
       ids.push(item.id);
     }
-    if (ids.length) packs.push({ label: group.label, name: group.name, ids, pack: true });
+    if (ids.length) packs.push({ label: group.label, aliases:group.aliases, name: group.name, ids, pack: true });
   }
   const imported = new Map<string, Choice>();
   for (const item of custom) {
@@ -61,7 +62,7 @@ export function SkillInput({ t, placeholder = t.message, groups, input, prompt, 
     imported.get(id)!.ids.push(item.id);
   }
   packs.push(...[...imported.values()].filter(pack => pack.ids.length > 1));
-  const chosen = packs.filter(pack => pack.ids.every(key => active.includes(key)));
+  const chosen = packs.filter(pack => pack.ids.length > 1 && pack.ids.every(key => active.includes(key)));
   const grouped = new Set(chosen.flatMap(pack => pack.ids));
   chosen.push(...singles.filter(item => active.includes(item.ids[0]) && !grouped.has(item.ids[0])));
 
@@ -70,7 +71,7 @@ export function SkillInput({ t, placeholder = t.message, groups, input, prompt, 
   const query = token ? token[2].toLowerCase() : '';
   const available = [...packs, ...singles].filter(item => item.ids.some(key => !active.includes(key)));
   const options = picking ? available : token ? available.filter(item =>
-    !!item.pack === (token[1] === '@') && (item.label + ' ' + item.name).toLowerCase().includes(query)) : [];
+    !!item.pack === (token[1] === '@') && [item.label,item.name,...item.aliases ?? []].some(value=>value.toLowerCase().includes(query))) : [];
   const current = highlight < options.length ? highlight : 0;
   const show = options.length > 0;
   useLayoutEffect(() => {

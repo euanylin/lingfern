@@ -935,7 +935,7 @@ textarea.tree-node-edit{margin:0;padding:0 8px;border-radius:var(--corner-radius
 
 .preference-save-error{margin:0 0 12px;overflow-wrap:anywhere}.preference-save-error .button{max-width:100%}
 
-.writing-diff{display:grid;gap:5px;grid-template-columns:repeat(2,minmax(0,1fr))}
+.writing-diff{display:grid;gap:5px;grid-template-columns:repeat(auto-fit,minmax(min(100%,12rem),1fr))}
 .writing-diff>div{min-width:0;padding:6px;background:var(--raised);border-radius:8px}
 .writing-diff mark{color:inherit;background:var(--button-surface);text-decoration:underline;text-decoration-skip-ink:none}
-.writing-diff>:first-child mark{text-decoration-line:line-through}
+.writing-diff>[data-before] mark{text-decoration-line:line-through}

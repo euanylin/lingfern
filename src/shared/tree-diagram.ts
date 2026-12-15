@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { displaySchema, languageTag, theorySchema } from './tree-theory';
 
 // Bound memory use and recursion for imported trees.
 export const maxNodes = 5000;
@@ -14,7 +15,11 @@ export const nodeIdSchema = z.string().regex(/^[a-z0-9]{1,10}$/);
 const field = z.string().max(200);
 const treeAnalysisSchema = z.object({
   mode: z.enum(['syntax', 'morphology']),
-  language: z.literal('en'),
+  language: languageTag,
+  theory: theorySchema.optional(),
+  preference: theorySchema.optional(),
+  parsedAs: z.enum(['bare','xbar']).optional(),
+  display: displaySchema.optional(),
   convention: field,
   original: z.string().max(maxTreeSourceLength),
   context: z.string().max(1500).optional(),
@@ -36,6 +41,7 @@ export const nodeSchema = z.object({
   id: nodeIdSchema,
   label: labelSchema,
   children: z.array(nodeIdSchema).max(maxChildren),
+  localTheory: theorySchema.optional(),
   morph: morphologySchema.optional(),
   role: roleSchema.optional(),
   order: z.number().int().min(0).max(999999).optional(),
@@ -45,7 +51,7 @@ export const treeForms = ['constituency', 'dependency', 'xbar', 'bare', 'tag', '
 
 export type TreeForm = typeof treeForms[number];
 
-export const treeDiagramSchema = z.object({
+const graph = z.object({
   nodes: z.array(nodeSchema).min(1).max(maxNodes),
   root: nodeIdSchema,
   analysis: treeAnalysisSchema.optional(),
@@ -59,10 +65,16 @@ export const treeDiagramSchema = z.object({
   }
   if (!byId.has(diagram.root)) { ctx.addIssue({ code: 'custom', message: 'Missing tree root' }); return; }
   const morphology = diagram.analysis?.mode === 'morphology';
+  if ([diagram.analysis?.theory,diagram.analysis?.preference].some(item => item && item.mode !== diagram.analysis?.mode)) {
+    ctx.addIssue({ code:'custom', message:'Mixed theory modes' }); return;
+  }
   if (morphology && (diagram.kind === 'dependency' || diagram.form)) {
     ctx.addIssue({ code: 'custom', message: 'Mixed tree modes' }); return;
   }
   for (const node of diagram.nodes) {
+    if (node.localTheory && (node.localTheory.mode !== 'syntax' || morphology || diagram.kind === 'dependency')) {
+      ctx.addIssue({ code: 'custom', message:'Invalid constituent theory' }); return;
+    }
     if (!morphology && node.morph) { ctx.addIssue({ code: 'custom', message: 'Unexpected morphology' }); return; }
     if (morphology && (node.role !== undefined || node.order !== undefined)) {
       ctx.addIssue({ code: 'custom', message: 'Unexpected dependency fields' }); return;
@@ -92,6 +104,10 @@ export const treeDiagramSchema = z.object({
   };
   if (!walk(diagram.root, 0) || reached.size !== diagram.nodes.length) ctx.addIssue({ code: 'custom', message: 'Disconnected tree' });
 });
+// One non-recursive source graph allows lossless re-projection across saves.
+export const treeDiagramSchema = graph.safeExtend({ basis:graph.optional() }).refine(tree =>
+  !tree.basis || (tree.analysis?.mode === tree.basis.analysis?.mode && tree.analysis?.original === tree.basis.analysis?.original
+    && tree.basis.kind !== 'dependency' && tree.kind !== 'dependency'), 'Invalid analysis basis');
 export type TreeDiagram = z.infer<typeof treeDiagramSchema>;
 export const treeFormRoot: Record<TreeForm, string> = {
   constituency: 'S',

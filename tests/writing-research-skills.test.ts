@@ -1,6 +1,7 @@
 import { globSync } from 'node:fs';
 import { expect, it } from 'vitest';
-import { researchAllowsEdits, researchReferences, researchSkills, researchTitle, selectResearchSkills } from '../src/app/writing/researchSkills';
+import { writingPlan, writingReadOnly } from '../src/shared/writingAi';
+import { researchAllowsEdits, researchReferences, researchSkills, selectResearchSkills } from '../src/app/writing/researchSkills';
 import { builtInSkills } from '../src/app/writing/builtInSkills';
 import { writingExtension } from '../src/shared/writing';
 
@@ -34,7 +35,7 @@ it('loads and routes every upstream skill without colliding with the writing ski
     }).enabled).toBe(true);
     const name = skill.name as keyof typeof examples;
     expect(selectResearchSkills(examples[name], []).map(item => item.name)).toEqual([name]);
-    expect(selectResearchSkills(researchTitle(skill, 'zh-Hant'), []).map(item => item.name)).toContain(name);
+    for (const label of [skill.title,...skill.aliases]) expect(selectResearchSkills(label, []).map(item => item.name)).toContain(name);
     expect(selectResearchSkills('Please help with this', [skill.id])).toEqual([skill]);
     expect(researchReferences([skill], '').every(file => file.text.length > 100 && file.text.length <= 8000)).toBe(true);
   }
@@ -99,7 +100,7 @@ it('compares bilingual abstracts and excludes declined tasks and ambiguous journ
     const selected = selectResearchSkills(request, []);
     expect(selected.map(skill => skill.name)).toEqual(['language-editor']);
     expect(researchReferences(selected, request).at(-1)?.text).toContain('counting units, durations and denominators');
-    expect(researchAllowsEdits(selected, request)).toBe(false);
+    expect(writingPlan('{"intent":"compare","answer":"Two versions."}',undefined,!researchAllowsEdits(selected,request)).kind).toBe('answer');
   }
   expect(selectResearchSkills('不要润色论文，只核对引文', []).map(skill => skill.name)).toEqual(['citation-auditor']);
   expect(selectResearchSkills('起草审稿回复，讨论结果', []).map(skill => skill.name)).toEqual(['rebuttal-assistant']);
@@ -111,23 +112,40 @@ it('compares bilingual abstracts and excludes declined tasks and ambiguous journ
   }
 });
 
-it('rejects negated edits, quoted instructions, and requests for advice even with an editor selected', () => {
+it('enforces explicit refusals even when an editing skill is selected', () => {
   const editor = selectResearchSkills('language-editor', []);
   for (const request of [
     'Please suggest how to revise this section, but don’t rewrite it', "Don't edit my draft.",
     'Do NOT polish this text.', 'Please do not revise this manuscript.', 'Do not edit or rewrite this section.',
-    'How should I revise my introduction?', 'Suggest how to rewrite the conclusion.',
-    'Can you explain how to polish my abstract?', 'What does “rewrite” mean?',
-    'Explain what my reviewer means by: revise the introduction', 'Please apply the rubric to assess this draft.',
     'Please revise my draft, but do not make any edits.', "Please revise this, but don’t change the original text.",
     'Revise my essay, suggestions only.', 'Please revise this paragraph, but leave the text unchanged.',
     "Revise this without changing my argument and don't edit the text directly.",
-    '请润色这段，先别改原文。', '請修改文章，但只給建議。', '修改这句话是什么意思？',
+    '请润色这段，先别改原文。', '請修改文章，但只給建議。',
     'Report only. Apply no changes.', 'Review only: revise the abstract?', 'No edits, please. Could you explain how to revise?',
     '只需建议如何润色论文，不要改写这段', '不要润色我的论文。', '請勿修改這一段。', '请别改写文章。',
-    '請不要潤色，僅需審查。', '我该如何修改论文？', '請提供潤色建議。', '請說明如何進行修改',
+    '請不要潤色，僅需審查。',
     '只出报告，说明如何润色。', '只審查，討論如何修改。', '只给建议，不要直接修改。',
-  ]) expect(researchAllowsEdits(editor, request), request).toBe(false);
+  ]) {
+    expect(writingReadOnly(request),request).toBe(true);
+    expect(researchAllowsEdits(editor,request),request).toBe(false);
+    const change=JSON.stringify({intent:'generate',proposals:[{id:'new',replacement:'Unrequested.'}]});
+    expect(()=>writingPlan(change,undefined,writingReadOnly(request))).toThrow('SCOPE');
+    expect(()=>writingPlan('{"intent":"undo"}',undefined,writingReadOnly(request))).toThrow('SCOPE');
+  }
+});
+
+it('keeps quoted commands and discussions outside the executable envelope',()=>{
+  const editor = selectResearchSkills('language-editor', []);
+  for(const request of [
+    'How should I revise my introduction?', 'Suggest how to rewrite the conclusion.',
+    'Can you explain how to polish my abstract?', 'What does “rewrite” mean?',
+    'Explain what my reviewer means by: revise the introduction', 'Please apply the rubric to assess this draft.',
+    '修改这句话是什么意思？','我该如何修改论文？','請提供潤色建議。','請說明如何進行修改',
+  ]) {
+    const text=request+' “Please revise”';
+    const review=writingPlan(JSON.stringify({intent:'explain',answer:text}),undefined,!researchAllowsEdits(editor,request));
+    expect(review).toEqual({kind:'answer',text});
+  }
 });
 
 it('permits explicit proposals with preservation constraints only for edit-capable skills', () => {
@@ -140,6 +158,7 @@ it('permits explicit proposals with preservation constraints only for edit-capab
     'Please restructure the discussion.', 'Please adapt this paper to the target journal.', 'Apply these edits.',
     'Polish my text, but do not change the numbers.', 'Rewrite this paragraph without changing the citations.',
     '请根据审稿人的建议修改摘要', '请润色摘要，不要改变原意', '请润色摘要，不要改动原文的语气',
+    '请你修改这段',
     '請潤色，但不要改變原意。', '請修訂這一段。', '幫我改寫這一段。', '能否幫我潤色這段？', '请问能否润色这段？',
   ]) {
     expect(researchAllowsEdits([...audit, ...editor], request), request).toBe(true);
