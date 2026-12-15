@@ -7,10 +7,10 @@ import grammar from '../public/grammar/entries.json';
 import languageAudio from '../public/ipa/LANGUAGE_SOURCES.json';
 import sources from '../content/ipa-audio-sources.json';
 import phonemeSources from '../content/ipa-phoneme-sources.json';
-import { ipaChartSchema, ipaSymbols, vowelColumns, vowelRows, consonantColumns, consonantRows } from '../src/app/ipaTables';
-import { fullVowels, fullPlaces, fullConsonants, otherSymbolRows, otherSymbols, affricates, nonPulmonic, diacritics, suprasegmentals, toneGroups, tones } from '../src/app/fullIpa';
-import { fullIpaAudioSchema, fullIpaSoundSymbols } from '../src/app/ipaFullAudio';
-import { ipaComparison, ipaInventory, englishSamples, isPhoneme, notation, simpleSection, sourceNotation } from '../src/app/ipaInventories';
+import { ipaChartSchema, ipaSymbols } from '../src/app/ipaTables';
+import { fullVowels, fullPlaces, fullConsonants, otherSymbolRows, affricates, nonPulmonic, diacritics, suprasegmentals, toneGroups } from '../src/app/fullIpa';
+import { chartSounds, englishSamples, fullIpaAudioSchema, fullIpaSoundSymbols } from '../src/app/ipaFullAudio';
+import { ipaComparison, ipaInventory, isPhoneme, notation, simpleSection, sourceNotation } from '../src/app/ipaInventories';
 import { ipaLanguages, readIpaPreferences, selectLanguages } from '../src/app/useIpaPreferences';
 
 describe('IPA language inventories', () => {
@@ -23,11 +23,10 @@ describe('IPA language inventories', () => {
   it('has one inventory per language and a unique, exact chart cell for each sound in every pairing', () => {
     expect([...ipaLanguages].sort()).toEqual(Object.keys(samples).sort());
     for (const language of ipaLanguages) {
-      const simple = ipaComparison([language], english, false);
-      const { entries: full, index, variants, contrasts } = ipaComparison([language], english, true).profiles[0];
+      const { entries: full, index, variants, contrasts } = ipaComparison([language], english).profiles[0];
       expect(full.map(row => row.ipa)).toEqual(expect.arrayContaining(samples[language]));
-      expect(simple.profiles[0].entries).toEqual(full);
-      expect(simple.cells).toEqual(new Set(index.keys()));
+      expect(full).toEqual(ipaInventory(language, english));
+      expect([...index.keys()]).toEqual(full.map(row => row.ipa));
       expect(full.every(row => row.example.trim())).toBe(true);
       expect(new Set(full.map(row => row.ipa.normalize('NFC'))).size).toBe(full.length);
       expect(full.filter(row => row.english)).toHaveLength(language === 'en' ? 41 : 0);
@@ -49,9 +48,8 @@ describe('IPA language inventories', () => {
         }
       }
       for (const other of ipaLanguages.filter(other => other !== language)) {
-        const { profiles, categories, cells: rendered } = ipaComparison([language, other], english, true);
-        const base = fullIpaSoundSymbols.filter(ipa => !englishSamples.has(ipa));
-        const cells = [...base, ...[...categories.values()].flat().map(item => item.ipa)];
+        const { profiles, categories, cells: rendered } = ipaComparison([language, other], english);
+        const cells = [...chartSounds, ...[...categories.values()].flat().map(item => item.ipa)];
         expect(new Set(cells)).toEqual(rendered);
         expect(new Set(cells).size).toEqual(cells.length);
         for (const { index, entries } of profiles) expect(cells.filter(s => index.has(s)).sort()).toEqual(entries.map(row => row.ipa).sort());
@@ -64,7 +62,7 @@ describe('IPA language inventories', () => {
     expect(old.find(entry => entry.ipa === 'ɚ')?.transcription).toBe('/ˈfɑðɚ/');
   });
   it('keeps segment status and examples separate even when the same symbol is selected', () => {
-    const [american, castilian] = ipaComparison(['en', 'es'], english, true).profiles;
+    const [american, castilian] = ipaComparison(['en', 'es'], english).profiles;
     expect(american.index.get('ɾ')).toMatchObject({ kind: 'allophone', from: 't', example: 'butter' });
     expect(castilian.index.get('ɾ')).toMatchObject({ kind: 'phoneme', example: 'pero' });
     expect(american.index.has('ɒ')).toBe(false);
@@ -74,7 +72,7 @@ describe('IPA language inventories', () => {
     expect(ipaInventory('de', english).some(row => row.ipa === 'i')).toBe(false);
   });
   it('distinguishes examples of one phoneme from realizations of a longer form, quantity and tones', () => {
-    const [en, zh, ja, ko, pt, de, it, fr, ar, id] = ipaComparison(['en', 'zh', 'ja', 'ko', 'pt', 'de', 'it', 'fr', 'ar', 'id'], english, true).profiles;
+    const [en, zh, ja, ko, pt, de, it, fr, ar, id] = ipaComparison(['en', 'zh', 'ja', 'ko', 'pt', 'de', 'it', 'fr', 'ar', 'id'], english).profiles;
     expect(en.variants.get('t')?.map(notation)).toEqual(['[ɾ]', '[ʔ]']);
     expect(en.index.get('l')?.category).toBe('lateral');
     expect(en.index.get('ɝ')).toMatchObject({ kind: 'realization', from: 'əɹ', english: { transcription: '/bəɹd/' } });
@@ -98,15 +96,15 @@ describe('IPA language inventories', () => {
     expect(notation(ar.index.get('aj')!)).toBe('[aj]');
     expect(notation(id.index.get('aj')!)).toBe('/aj/');
     for (const pair of [['ar', 'id'], ['id', 'ar']] as const) {
-      const { categories } = ipaComparison([...pair], english, true);
+      const { categories } = ipaComparison([...pair], english);
       expect(categories.get('diphthong')?.find(row => row.ipa === 'aj')).toEqual({ ipa: 'aj', group: 'vowel' });
     }
   });
   it('ties local recordings to exact words or whole sounds, with hashes and provenance', () => {
     const used = new Set<string>();
     const languages = new Set<string>();
-    const inventory = ipaComparison(ipaLanguages, english, true);
-    const reference = ipaComparison([], english, true);
+    const inventory = ipaComparison(ipaLanguages, english);
+    const reference = ipaComparison([], english);
     const origins = [
       ['https://commons.wikimedia.org/wiki/File:', 'https://upload.wikimedia.org/wikipedia/commons/'],
       ['https://fsi-languages.yojik.eu/audiocollections/detailled/', 'https://fsi-languages.yojik.eu/audiocollections/detailled/'],
@@ -158,7 +156,7 @@ describe('IPA language inventories', () => {
   });
   it('covers every sound and example without borrowing a comparison language’s recordings', () => {
     const audio = __LINGFERN_IPA_AUDIO_INDEX__;
-    for (const symbol of ipaComparison([], english, true).cells) {
+    for (const symbol of ipaComparison([], english).cells) {
       expect(fullIpaSoundSymbols.includes(symbol) && !englishSamples.has(symbol) || audio.ipa?.sounds[symbol], symbol).toBeTruthy();
     }
     for (const language of ipaLanguages) {
@@ -193,6 +191,7 @@ describe('IPA language inventories', () => {
 });
 
 describe('offline references', () => {
+  const tones = toneGroups.flatMap(([, rows]) => [...rows]);
   it('favours one recorder per IPA sound family while keeping exact articulations and word credits', () => {
     for (const symbol of ['f', 'v', 'ɮ']) expect(phonemeSources.find(source => source.ipa.includes(symbol))?.author).toBe('Peter Isotalo');
     const vowels = fullVowels.flatMap(row => row.cells.flatMap(([, left, right]) => [left, right].filter(symbol => symbol != null)));
@@ -202,7 +201,7 @@ describe('offline references', () => {
     expect(sources).toHaveLength(39);
     expect(new Set(sources.map(source => source.author))).toEqual(new Set(['Dvortygirl']));
   });
-  it('provides a licensed local recording for all126independent sounds without changing the English inventory', () => {
+  it('provides a licensed local recording for all 126 independent sounds without changing the English inventory', () => {
     expect(fullIpaSoundSymbols).toHaveLength(126);
     expect(fullIpaAudioSchema.parse(fullAudio)).toEqual(fullAudio);
     expect(fullAudio.entries.map(entry => entry.ipa).sort()).toEqual([...fullIpaSoundSymbols].sort());
@@ -244,7 +243,7 @@ describe('offline references', () => {
     const consonants = fullConsonants.flatMap(([, ...cells]) => { expect(cells).toHaveLength(fullPlaces.length); return cells.flat().filter(symbol => symbol && symbol !== '—'); });
     expect(consonants).toHaveLength(59);
     expect(fullPlaces).toHaveLength(11);
-    const symbols: (string | null)[] = [...vowels, ...consonants, ...otherSymbols.map(([s]) => s), ...affricates.map(([s]) => s), ...englishSamples];
+    const symbols: (string | null)[] = [...vowels, ...consonants, ...otherSymbolRows.flatMap(([symbols]) => [...symbols]), ...affricates.map(([s]) => s), ...englishSamples];
     expect(new Set(symbols).size).toBe(symbols.length);
     expect(symbols.filter(symbol => ipaSymbols.includes(symbol!)).sort()).toEqual([...ipaSymbols].sort());
     expect(nonPulmonic.flatMap(([, rows]) => rows.map(([symbol]) => symbol))).toHaveLength(14);
@@ -254,38 +253,44 @@ describe('offline references', () => {
       ['Ejectives', 'pʼ Bilabial', 'tʼ Dental/alveolar', 'kʼ Velar', 'sʼ Alveolar fricative'],
     ]);
     expect(diacritics).toHaveLength(31); expect(suprasegmentals).toHaveLength(9); expect(tones).toHaveLength(14);
-    expect(otherSymbolRows.flatMap(([symbols]) => [...symbols])).toEqual(otherSymbols.map(([symbol]) => symbol));
+    expect(otherSymbolRows.flatMap(([symbols]) => [...symbols])).toHaveLength(10);
     expect(otherSymbolRows.find(([symbols]) => symbols.length === 2)).toEqual([['ɕ', 'ʑ'], 'Alveolo-palatal fricatives']);
     expect(toneGroups.map(([name, rows]) => [name, rows.length])).toEqual([['Level', 7], ['Contour', 7]]);
-    expect([...tones]).toEqual(toneGroups.flatMap(([, rows]) => [...rows]));
   });
   it('places exactly the existing English inventory on the IPA axes with correct pair slots', () => {
     expect(ipaSymbols).toHaveLength(41);
     expect(new Set(ipaSymbols).size).toBe(41);
     expect([...ipaSymbols].sort()).toEqual(chart.entries.map(entry => entry.ipa).sort());
     expect(ipaChartSchema.parse(chart)).toEqual(chart);
-    for (const row of consonantRows) {
-      expect(row.cells).toHaveLength(consonantColumns.length);
-      for (const cell of row.cells) for (const [slot, symbol] of cell.entries()) if (symbol) {
-        const entry = chart.entries.find(entry => entry.ipa === symbol)!;
-        expect(entry.group).toBe('consonant');
-        expect(entry.category).toBe(row.key === 'lateral-approximant' ? 'approximant' : row.key);
-        expect(entry.voicing).toBe(slot === 0 ? 'voiceless' : 'voiced');
-        if (cell[0] && cell[1]) expect(entry.pair).toBe(cell[1 - slot]);
+    const english = new Map(chart.entries.map(entry => [entry.ipa, entry]));
+    for (const [manner, ...cells] of fullConsonants) {
+      const category = manner === 'Plosive' ? 'stop' : manner === 'Lateral approximant' ? 'approximant' : manner.toLowerCase();
+      for (const cell of cells) for (const [slot, symbol] of cell.entries()) {
+        const entry = symbol && english.get(symbol);
+        if (!entry) continue;
+        expect(entry).toMatchObject({ group: 'consonant', category, voicing: slot ? 'voiced' : 'voiceless' });
+        const other = cell[1 - slot];
+        if (other && english.has(other)) expect(entry.pair).toBe(other);
       }
     }
-    for (const row of vowelRows) {
-      expect(row.cells).toHaveLength(vowelColumns.length);
-      for (const cell of row.cells) for (const [slot, symbol] of cell.entries()) if (symbol) {
-        expect(chart.entries.find(entry => entry.ipa === symbol)?.category).toBe('simple-vowel');
-        expect(slot).toBe(['u', 'ʊ', 'ɔ'].includes(symbol) ? 1 : 0);
+    for (const [symbol, label] of affricates) {
+      const entry = english.get(symbol);
+      if (entry) expect(entry).toMatchObject({ group: 'consonant', category: 'affricate', voicing: label.split(' ')[0].toLowerCase() });
+    }
+    expect(english.get('tʃ')?.pair).toBe('dʒ');
+    expect(english.get('w')).toMatchObject({ group: 'consonant', category: 'approximant', voicing: 'voiced' });
+    for (const { cells } of fullVowels) for (const [, left, right] of cells) {
+      for (const symbol of [left, right]) {
+        if (!symbol || !english.has(symbol)) continue;
+        expect(english.get(symbol)?.category).toBe('simple-vowel');
+        expect(symbol === right).toBe(['u', 'ʊ', 'ɔ'].includes(symbol));
       }
     }
-    expect(vowelRows.find(row => row.key === 'open-mid')!.cells[vowelColumns.indexOf('back')]).toEqual(['ʌ', 'ɔ']);
-    expect(vowelRows.find(row => row.key === 'near-close')!.cells[vowelColumns.indexOf('near-front')]).toEqual(['ɪ', null]);
-    expect(vowelRows.find(row => row.key === 'near-close')!.cells[vowelColumns.indexOf('near-back')]).toEqual([null, 'ʊ']);
-    expect(consonantRows.find(row => row.key === 'lateral-approximant')!.cells[consonantColumns.indexOf('alveolar')]).toEqual([null, 'l']);
-    expect(consonantRows.find(row => row.key === 'approximant')!.cells[consonantColumns.indexOf('labial-velar')]).toEqual([null, 'w']);
+    expect(fullVowels.find(row => row.height === 'Open-mid')?.cells.at(-1)).toEqual([91, 'ʌ', 'ɔ']);
+    expect(fullVowels.find(row => row.height === 'Near-close')?.cells).toEqual([[24, 'ɪ', 'ʏ'], [82, null, 'ʊ']]);
+    const lateral = fullConsonants.find(([manner]) => manner === 'Lateral approximant')!;
+    expect(lateral[1 + fullPlaces.indexOf('Alveolar')]).toEqual([null, 'l']);
+    expect(otherSymbolRows).toContainEqual([['w'], 'Voiced labial-velar approximant']);
     expect([...englishSamples].sort()).toEqual(chart.entries.filter(row => ['rhotic-vowel', 'diphthong'].includes(row.category)).map(row => row.ipa).sort());
   });
   it('rejects missing, duplicate, non-English or unsafe chart data instead of silently omitting sounds', () => {

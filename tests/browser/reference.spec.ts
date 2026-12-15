@@ -8,23 +8,17 @@ test('IPA tables keep their axes while narrow screens scroll inside the table', 
   await page.goto('/library/ipa');
   await expect(page.getByRole('button', { name: '简易版', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await page.getByRole('button', { name: '详细版', exact: true }).click();
-  await expect(page.locator('.ipa-table')).toHaveCount(1);
-  await expect(page.locator('.ipa-entry')).toHaveCount(126);
-  await expect(page.locator('.ipa-reference-entry')).toHaveCount(83);
-  await expect(page.locator('.ipa-entry:not(.ipa-reference-entry)')).toHaveCount(43);
+  const scroll = page.locator('.ipa-table-scroll');
+  const rowHeading = scroll.locator('tbody th').first();
+  await expect(rowHeading).toBeVisible();
   for (const width of [320, 375, 640, 700, 1440]) {
     await page.setViewportSize({ width, height: 900 });
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-    for (const selector of ['.ipa-table-consonants']) {
-      const scroll = page.locator(selector).locator('..');
-      const rowHeading = page.locator(selector).locator('tbody th').first();
-      await scroll.evaluate(el => el.scrollLeft = 0);
-      const before = (await rowHeading.boundingBox())!;
-      await scroll.evaluate(el => el.scrollLeft = el.scrollWidth);
-      expect(Math.abs((await rowHeading.boundingBox())!.x - before.x)).toBeLessThanOrEqual(1);
-      expect(await scroll.evaluate(el => el.clientWidth <= innerWidth)).toBe(true);
-      await scroll.evaluate(el => el.scrollLeft = 0);
-    }
+    await scroll.evaluate(el => el.scrollLeft = 0);
+    const before = (await rowHeading.boundingBox())!;
+    await scroll.evaluate(el => el.scrollLeft = el.scrollWidth);
+    expect(Math.abs((await rowHeading.boundingBox())!.x - before.x)).toBeLessThanOrEqual(1);
+    expect(await scroll.evaluate(el => el.clientWidth <= innerWidth)).toBe(true);
   }
 });
 

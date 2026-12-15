@@ -1,16 +1,18 @@
 import { z } from 'zod';
-import { fullVowels, fullConsonants, nonPulmonic, otherSymbols, affricates } from './fullIpa';
+import { fullVowels, fullConsonants, nonPulmonic, otherSymbolRows, affricates, tieBarExamples } from './fullIpa';
 import { ipaSymbols } from './ipaTables';
 
-export const chartSounds: readonly string[] = [...new Set([
+// The reference and comparison charts differ only in their example rows.
+const commonSounds = [
   ...fullVowels.flatMap(row => row.cells.flatMap(([, left, right]) => [left, right])),
   ...fullConsonants.flatMap(([, ...cells]) => cells.flat()),
   ...nonPulmonic.flatMap(([, rows]) => rows.map(([symbol]) => symbol)),
-  ...otherSymbols.map(([symbol]) => symbol),
-  ...affricates.map(([symbol]) => symbol),
-].filter(symbol => symbol !== null && symbol !== '—'))];
-
-export const fullIpaSoundSymbols = [...new Set([...chartSounds, ...ipaSymbols])];
+  ...otherSymbolRows.flatMap(([symbols]) => [...symbols]),
+].filter(symbol => symbol !== null && symbol !== '—');
+export const referenceSounds: readonly string[] = [...commonSounds, ...tieBarExamples.map(([ipa]) => ipa)];
+export const chartSounds: readonly string[] = [...commonSounds, ...affricates.map(([ipa]) => ipa)];
+export const englishSamples = new Set(ipaSymbols.filter(ipa => !chartSounds.includes(ipa)));
+export const fullIpaSoundSymbols = [...chartSounds, ...englishSamples];
 
 export const fullIpaAudioSchema = z.object({
   version: z.literal(1),

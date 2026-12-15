@@ -1,9 +1,8 @@
 // Sources, varieties and transcription choices: docs/ipa-classification.md.
 // Keys are whole chart symbols. Never split a tie, strip a diacritic or infer membership from spelling.
 import type { Locale } from '../shared/locale';
-import { ipaSymbols, type EnglishEntry } from './ipaTables';
-import { chartSounds } from './ipaFullAudio';
-import { affricates, tieBarExamples } from './fullIpa';
+import type { EnglishEntry } from './ipaTables';
+import { chartSounds, referenceSounds } from './ipaFullAudio';
 
 export type IpaLanguage = Exclude<Locale, 'zh-Hans' | 'zh-Hant'> | 'zh';
 type Category = EnglishEntry['category'] | 'nasalVowel' | 'triphthong' | 'trill' | 'tap' | 'lateral' | 'syllabic' | 'length' | 'tone';
@@ -251,13 +250,7 @@ const minimalSets: Partial<Record<IpaLanguage, string[][]>> = {
   pt: [['ɔ', 'o']], ru: [['l', 'lʲ']], hi: [['ɖ', 'ɖʱ']],
 };
 
-export const englishSamples = new Set(ipaSymbols.filter(ipa => !chartSounds.includes(ipa)));
-const referenceSounds = [
-  ...chartSounds.filter(ipa => !affricates.some(([symbol]) => ipa === symbol)),
-  ...tieBarExamples.map(([ipa]) => ipa),
-];
-
-export function ipaComparison(languages: IpaLanguage[], english: readonly EnglishEntry[], detailed: boolean) {
+export function ipaComparison(languages: IpaLanguage[], english: readonly EnglishEntry[]) {
   const profiles = languages.map(language => {
     const entries = ipaInventory(language, english);
     const index = new Map(entries.map(entry => [entry.ipa, entry]));
@@ -277,8 +270,7 @@ export function ipaComparison(languages: IpaLanguage[], english: readonly Englis
     }
     return { language, entries, variants, contrasts, index };
   });
-  const base = languages.length ? chartSounds : referenceSounds;
-  const cells = new Set<string>(detailed ? base : []);
+  const cells = new Set(languages.length ? chartSounds : referenceSounds);
   // A comparison cell must not inherit either language's analysis, example or recording.
   const categories = new Map<Category, Pick<IpaEntry, 'ipa' | 'group'>[]>();
   for (const { entries } of profiles) for (const entry of entries) {

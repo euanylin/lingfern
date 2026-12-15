@@ -2480,6 +2480,10 @@ The A1 single words and the examples in the English IPA word list use [Dvortygir
 
 Copyright © 2026 International Phonetic Association. [Source and reuse terms](https://www.internationalphoneticassociation.org/content/ipa-chart). IPA chart classification adapted by Lingfern; the adaptation retains CC BY-SA 4.0. Application code and recordings have separate terms. [Local licence](ipa/CC-BY-SA-4.0.txt). Accessed 2026-10-18. Layout reference: https://www.ipachart.com/ ; no site code, fonts, artwork or recordings copied from that site.
 
+## IPA chart font
+
+Fern Phonetic is a renamed WOFF2 subset of [Andika 7.000](https://software.sil.org/andika/download/) Regular and SemiBold. Copyright © 2004–2025 SIL Global. Distributed under the [SIL Open Font License 1.1](licenses/fern-phonetic/OFL.txt).
+
 ## IPA sound recordings
 
 Each additional sound demonstration and example retains its source licence. See the [recording guide](ipa/README.md) and [language recordings and conversion credits](ipa/LANGUAGE_SOURCES.json).

@@ -15,10 +15,6 @@ test('narrow vowel chart keeps the full trapezoid visible and playable', async (
       const bounds = el.getBoundingClientRect();
       return el.scrollWidth <= el.clientWidth + 1 && labels.length === 3 && labels.every(box => box.left >= bounds.left - 1 && box.right <= bounds.right + 1);
     })).toBe(true);
-    expect(await chart.locator('.ipa-vowel-columns span').evaluateAll(labels => labels.map(label => {
-      const chart = label.closest('.ipa-vowel-scroll')!.getBoundingClientRect(), box = label.getBoundingClientRect();
-      return box.left >= chart.left - 1 && box.right <= chart.right + 1;
-    }))).toEqual([true, true, true]);
     for (const name of ['听音标 [i]', '听音标 [u]'] as const) {
       const word = chart.getByRole('button', { name, exact: true });
       await word.evaluate(element => element.scrollIntoView({ block: 'center' }));
@@ -42,16 +38,16 @@ test('narrow vowel chart keeps the full trapezoid visible and playable', async (
   }
 });
 
-for (const [table, leftSound, rightSound] of [['consonants', 'p', 'ʔ']] as const) test(`narrow ${table} reveals feedback beyond its sticky row title`, async ({ page }, testInfo) => {
+test('a narrow consonant table reveals feedback beyond its sticky row title', async ({ page }, testInfo) => {
   await page.goto('/library/ipa');
   await page.getByRole('button', { name: '详细版', exact: true }).click();
-  const chart = page.locator(`.ipa-table-${table}`).locator('..');
+  const chart = page.locator('.ipa-table-scroll');
   await chart.evaluate(element => Promise.allSettled(element.getAnimations({ subtree: true }).filter(animation => animation.effect?.getTiming().iterations !== Infinity).map(animation => animation.finished)));
   await page.locator('audio').evaluate((audio: HTMLAudioElement) => { audio.muted = true; audio.loop = true; });
   for (const width of [390, 320]) {
     await page.setViewportSize({ width, height: 812 });
-    for (const edge of ['left', 'right'] as const) {
-      const button = chart.getByRole('button', { name: `听音标 [${edge === 'left' ? leftSound : rightSound}]`, exact: true });
+    for (const [edge, sound] of [['left', 'p'], ['right', 'ʔ']] as const) {
+      const button = chart.getByRole('button', { name: `听音标 [${sound}]`, exact: true });
       await button.evaluate(element => element.scrollIntoView({ block: 'center', inline: 'center' }));
       const point = await button.evaluate((button, edge) => {
         const chart = button.closest('.ipa-table-scroll')!, bounds = chart.getBoundingClientRect(), box = button.getBoundingClientRect();
@@ -72,7 +68,7 @@ for (const [table, leftSound, rightSound] of [['consonants', 'p', 'ʔ']] as cons
         const box = button.getBoundingClientRect();
         return [box.left + 5, box.right - 5].every(x => [box.top + 12, box.bottom - 12].every(y => button.contains(document.elementFromPoint(x, y))));
       })).toBe(true);
-      await page.screenshot({ path: testInfo.outputPath(`${table}-${width}-${edge}.png`) });
+      await page.screenshot({ path: testInfo.outputPath(`consonants-${width}-${edge}.png`) });
       await button.tap();
       await expect(button).toHaveAttribute('aria-pressed', 'false');
     }
@@ -140,7 +136,7 @@ test.describe('320px IPA chart', () => {
   test('keyboard focus reveals a consonant obscured by its sticky row title', async ({ page, browserName }) => {
     await page.goto('/library/ipa');
     await page.getByRole('button', { name: '详细版', exact: true }).click();
-    const chart = page.locator('.ipa-table-consonants').locator('..');
+    const chart = page.locator('.ipa-table-scroll');
     const button = chart.getByRole('button', { name: '听音标 [p]', exact: true });
     // WebKit's default macOS tab mode needs Option-Tab to include buttons.
     const nextControl = browserName === 'webkit' ? 'Alt+Tab' : 'Tab';

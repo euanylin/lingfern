@@ -50,9 +50,9 @@ test('all simple charts use their own examples and all single selections mark th
     await expect(page.locator('.ipa-full-chart')).toBeVisible();
     await checkPair(page, language);
     await expect(page.locator('.ipa-entry .ipa-symbol:not([aria-pressed])')).toHaveCount(0);
-    await expect(page.locator('.ipa-table-diphthongs,.ipa-table-rhotic')).toHaveCount(0);
+    await expect(page.locator('.ipa-full-chart table')).toHaveCount(1);
     await expect(page.locator('.ipa-entry[data-ipa="eɪ"]')).toHaveCount(language === 'en' ? 1 : 0);
-    for (const [category, items] of ipaComparison([language], english, true).categories) {
+    for (const [category, items] of ipaComparison([language], english).categories) {
       const row = page.locator(`.ipa-classified[data-category="${category}"]`);
       await expect(row.locator('h3')).toHaveText(languagePacks.en.ipaChart.categories[category]);
       await expect(row.locator('.ipa-entry')).toHaveCount(items.length);
@@ -186,6 +186,27 @@ test('phonetic sources, examples and new sections fit narrow screens and enlarge
   }
 });
 
+test('large-text details leave both the selected sound and its example reachable near the page end', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/library/ipa');
+  await page.evaluate(() => { document.documentElement.style.fontSize = '200%'; });
+  await page.locator('audio').evaluate((el: HTMLAudioElement) => { el.muted = true; });
+  for (const language of Object.keys(copy.languages) as IpaLanguage[]) {
+    await selectPicker(page, copy.primary, language);
+    const rows = page.locator('.ipa-grid .ipa-entry');
+    const row = rows.nth(await rows.count() - 2);
+    await row.locator('.ipa-symbol').evaluate(button => button.scrollIntoView({ block: 'center' }));
+    await row.locator('.ipa-symbol').click();
+    await expect(page.locator('.ipa-detail')).toBeVisible();
+    expect(await row.locator('button').evaluateAll(buttons => buttons.every(button => {
+      const box = button.getBoundingClientRect();
+      return button.contains(document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2));
+    })), language).toBe(true);
+    await page.keyboard.press('Escape');
+  }
+});
+
 test('complex vowels sustain voicing, Mandarin glides limit rumble and hiss, and repeated consonants have quiet pauses', async ({ page }) => {
   const vowels = (Object.keys(copy.languages) as IpaLanguage[]).flatMap(language =>
     ipaInventory(language, english).filter(entry => ['diphthong', 'triphthong'].includes(entry.category)).map(({ ipa, english }) => ({
@@ -252,6 +273,51 @@ test('complex vowels sustain voicing, Mandarin glides limit rumble and hiss, and
   }
 });
 
+test('Korean tension marks and Hindi nasalization stay on their base letters', async ({ page }) => {
+  await page.goto('/library/ipa');
+  for (const [language, symbols] of [
+    ['ko', ['p͈', 't͈', 'k͈', 's͈', 't͡ɕ͈']],
+    ['hi', ['ɪ̃', 'ɛ̃ː', 'ə̃', 'ɑ̃ː', 'ɔ̃ː', 'ʊ̃']],
+  ] as const) {
+    await selectPicker(page, copy.primary, language);
+    for (const detailed of [false, true]) {
+      if (detailed) await modes(page).last().click();
+      for (const symbol of symbols) {
+        const target = sound(page, symbol).locator('> span');
+        await expect(target).toHaveText(detailed ? symbol : `/${symbol}/`);
+        await expect(target).toHaveCSS('font-family', /^(?:")?Fern Phonetic/);
+        const aligned = await target.evaluate(async (node, symbol) => {
+          const style = getComputedStyle(node);
+          const font = `${style.fontWeight} 100px ${style.fontFamily}`;
+          if (!(await document.fonts.load(font, symbol)).length) return false;
+          const canvas = document.createElement('canvas');
+          canvas.width = 200;
+          canvas.height = 160;
+          const ctx = canvas.getContext('2d')!;
+          ctx.font = font;
+          // Exclude the length sign. A combining mark must not add a new cell.
+          const cluster = symbol.replace('ː', '');
+          const base = cluster.slice(0, -1);
+          const width = ctx.measureText(base).width;
+          if (Math.abs(ctx.measureText(cluster).width - width) > 1) return false;
+          ctx.fillText(cluster, 20, 110);
+          // Isolate the tilde above the x-height or the bars below the descender.
+          const nasal = cluster.endsWith('̃');
+          const { data } = ctx.getImageData(0, nasal ? 30 : 135, canvas.width, nasal ? 24 : 13);
+          const columns = new Set<number>();
+          for (let i = 3; i < data.length; i += 4) if (data[i] > 100) columns.add(Math.floor(i / 4) % canvas.width);
+          const center = (Math.min(...columns) + Math.max(...columns)) / 2 - 20;
+          const start = ctx.measureText(base.slice(0, -1)).width;
+          return Math.abs(center - (start + width) / 2) < 8
+            && (nasal || [...columns].filter(x => !columns.has(x - 1)).length === 2);
+        }, symbol);
+        expect(aligned, symbol).toBe(true);
+      }
+    }
+    await modes(page).first().click();
+  }
+});
+
 test('Mandarin syllabic approximants keep a separate, visible mark and copy as IPA in both views', async ({ page }) => {
   await page.goto('/library/ipa');
   await selectPicker(page, copy.primary, 'zh');
@@ -279,6 +345,80 @@ test('Mandarin syllabic approximants keep a separate, visible mark and copy as I
   }
 });
 
+test('Hindi examples use the current accent and an outside click dismisses details without stealing focus', async ({ page }) => {
+  await page.goto('/library/ipa');
+  await selectPicker(page, copy.primary, 'hi');
+  const panel = page.locator('.ipa-detail'), audio = page.locator('.ipa-page audio');
+  await audio.evaluate((player: HTMLAudioElement) => { player.muted = true; player.loop = true; });
+  for (const detailed of [false, true]) {
+    if (detailed) await modes(page).last().click();
+    const ghar = sound(page, 'ɡʱ');
+    await ghar.click();
+    const example = panel.locator('.ipa-detail-example .ipa-word');
+    await expect(example).toHaveText('घर');
+    for (const palette of ['original', 'ruby']) {
+      const accent = await page.evaluate(value => {
+        document.documentElement.dataset.palette = value;
+        // Read the palette directly while the chart button is transitioning.
+        const probe = document.createElement('span');
+        probe.style.color = 'var(--accent)';
+        document.body.appendChild(probe);
+        const color = getComputedStyle(probe).color;
+        probe.remove();
+        return color;
+      }, palette);
+      await expect(ghar).toHaveCSS('color', accent);
+      await expect(example.locator('span')).toHaveCSS('color', accent);
+      await expect(panel.locator('.ipa-variant')).toHaveCSS('color', accent);
+      await expect(panel.locator('.ipa-example-label')).not.toHaveCSS('color', accent);
+      if (!detailed) await expect(page.locator('[data-ipa="ɡʱ"] .ipa-word')).toHaveCSS('color', accent);
+    }
+    await example.click();
+    await expect(audio).toHaveAttribute('src', recording('hi', 'घर'));
+    await expect(example).toHaveAttribute('aria-pressed', 'true');
+    await panel.locator('.ipa-detail-head strong').click();
+    await expect(panel).toHaveAttribute('data-symbol', 'ɡʱ');
+    await sound(page, 'k').click();
+    await expect(panel).toHaveAttribute('data-symbol', 'k');
+    await page.mouse.click(8, 180);
+    await expect(panel).toHaveCount(0);
+    await expect(sound(page, 'k')).toHaveAttribute('aria-expanded', 'false');
+    await ghar.click();
+    // The language picker preserves the current text selection on pointer down.
+    await panel.locator('.ipa-detail-head strong').evaluate(el => getSelection()?.selectAllChildren(el));
+    await trigger(page).click();
+    await expect(panel).toHaveCount(0);
+    await expect(trigger(page)).toHaveAttribute('aria-expanded', 'true');
+    await expect(option(page, 'hi')).toBeFocused();
+    await page.keyboard.press('Escape');
+  }
+});
+
+test('Tab visits the details and then continues at the next chart entry', async ({ page, browserName }) => {
+  await page.goto('/library/ipa');
+  const panel = page.locator('.ipa-detail');
+  const tab = browserName === 'webkit' ? 'Alt+Tab' : 'Tab';
+  await page.locator('audio').evaluate((el: HTMLAudioElement) => { el.muted = true; });
+  for (const detailed of [false, true]) {
+    if (detailed) await modes(page).last().click();
+    const first = sound(page, 'i');
+    await expect(first).toBeEnabled();
+    await first.press('Enter');
+    if (!detailed) await page.keyboard.press(tab);
+    await page.keyboard.press(tab);
+    await expect(panel.locator('.ipa-close')).toBeFocused();
+    await page.keyboard.press('Shift+' + tab);
+    await expect(detailed ? first : page.locator('[data-ipa="i"] .ipa-word')).toBeFocused();
+    await page.keyboard.press(tab);
+    for (const action of await panel.locator('button:enabled').all()) {
+      await expect(action).toBeFocused();
+      await page.keyboard.press(tab);
+    }
+    await expect(page.locator('.ipa-entry .ipa-symbol').nth(1)).toBeFocused();
+    await expect(panel).toHaveCount(0);
+  }
+});
+
 test('each Mandarin tone and its ma example play the same clip in both views', async ({ page }) => {
   await page.goto('/library/ipa');
   await selectPicker(page, copy.primary, 'zh');
@@ -296,7 +436,7 @@ test('each Mandarin tone and its ma example play the same clip in both views', a
       expect(await label.evaluate(el => {
         const value = el.nextElementSibling!;
         const text = value.querySelector('span') ?? value;
-        return getComputedStyle(el).color === getComputedStyle(text).color
+        return getComputedStyle(el).color !== getComputedStyle(text).color
           && Math.abs(text.getBoundingClientRect().left + parseFloat(getComputedStyle(text).paddingLeft) - el.getBoundingClientRect().right) < 1;
       })).toBe(true);
       await expect(audio).toHaveAttribute('src', src);
@@ -349,7 +489,7 @@ for (const [width, theme] of [[1440, 'light'], [375, 'dark'], [320, 'light']] as
     await expect(trigger(page)).toContainText(copy.reference);
     await expect(page.locator('.ipa-limit')).not.toBeVisible();
     expect(await dimensions()).toEqual(initial);
-    await expect(page.locator('.ipa-legend,.ipa-mark-controls,.ipa-classified,.ipa-table-rhotic,.ipa-table-diphthongs')).toHaveCount(0);
+    await expect(page.locator('.ipa-legend,.ipa-mark-controls,.ipa-classified')).toHaveCount(0);
     await click(option(page, 'en'));
     await expect(option(page, 'en')).toHaveAttribute('aria-selected', 'true');
     expect(await pickerWidth()).toBe(single);
@@ -418,6 +558,7 @@ for (const [width, theme] of [[1440, 'light'], [375, 'dark'], [320, 'light']] as
     await expect(audio).toHaveAttribute('src', english[0].audio);
     await expect.poll(() => audio.evaluate((el: HTMLAudioElement) => !el.paused)).toBe(true);
     await click(trigger(page));
+    await expect(detail).toHaveCount(0);
     await expect(page.locator('.ipa-limit')).not.toBeVisible();
     await click(option(page, 'en'));
     await checkPair(page, 'es');
@@ -427,6 +568,7 @@ for (const [width, theme] of [[1440, 'light'], [375, 'dark'], [320, 'light']] as
     await click(option(page, 'zh'));
     await checkPair(page, 'es', 'zh');
     await page.keyboard.press('Escape');
+    await click(shared);
     await expect(detail.locator('[data-language=zh]')).toContainText('一 yī');
     await click(detail.locator('[data-language=zh] .ipa-word'));
     await expect(audio).toHaveAttribute('src', recording('zh', '一 yī'));
@@ -496,13 +638,18 @@ test('Mandarin and English share classified vowel rows and keep their own rhotic
   await expect(audio).toHaveAttribute('src', recording('zh', 'ɚ'));
   await expect(sound(page, 'ɚ')).toHaveAttribute('aria-pressed', 'true');
   await toggleEnglish();
+  await expect(detail).toHaveCount(0);
+  await expect(audio).not.toHaveAttribute('src');
+  await sound(page, 'ɚ').click();
   await expect(detail.locator('.ipa-detail-head')).toHaveText('ɚ×');
   await expect(detail.locator('.ipa-variant')).toHaveText(['[ɚ]']);
   await expect(detail).toContainText('儿 ér');
   await expect(detail).not.toContainText(copy.rhoticNote);
   await expect(rhotics.locator('.ipa-symbol')).toHaveText(['ɚ']);
   await expect(diphthongs.locator('.ipa-symbol')).toHaveCount(11);
-  await expect(audio).not.toHaveAttribute('src');
+  await expect(audio).toHaveAttribute('src', recording('zh', 'ɚ'));
+  await mandarin.press('Space');
+  await expect(audio).toHaveJSProperty('paused', true);
   await mandarin.press('Space');
   await expect(audio).toHaveAttribute('src', recording('zh', 'ɚ'));
   await expect(sound(page, 'ɚ')).toHaveAttribute('aria-pressed', 'true');
@@ -599,7 +746,7 @@ test('clearing the last language persists the IPA reference independently of Sim
   await page.keyboard.press('Escape');
   await expect(page.locator('.ipa-detail')).toHaveCount(0);
   await expect(trigger(page)).toContainText(copy.reference);
-  await expect(page.locator('.ipa-legend,.ipa-mark-controls,.ipa-classified,.ipa-table-rhotic,.ipa-table-diphthongs,.ipa-primary,.ipa-comparison')).toHaveCount(0);
+  await expect(page.locator('.ipa-legend,.ipa-mark-controls,.ipa-classified,.ipa-primary,.ipa-comparison')).toHaveCount(0);
   await expect(page.locator('[data-ipa="ʈ͡ʂʰ"],[data-ipa="ɚ"],[data-ipa="tʃ"]')).toHaveCount(0);
   await expect(page.locator('.ipa-vowel-map,.ipa-table-consonants,.ipa-airstreams,.ipa-tone-columns')).toHaveCount(4);
   await sound(page, 'k͡p').click();
@@ -641,6 +788,8 @@ test('a shared vowel keeps two separate recordings and one stable detail dock as
   const example = sound(page, 'k');
   await example.evaluate(el => el.scrollIntoView({ block: 'center' }));
   await example.click();
+  // Measure scroll stability once the entrance has reached its resting position.
+  await detail.evaluate(el => Promise.allSettled(el.getAnimations().map(animation => animation.finished)));
   const tops = await example.evaluate(async el => {
     const positions: number[] = [], panel = document.querySelector('.ipa-detail')!;
     for (const offset of [0.4, 0.82, 0.94, 1.1, 0.92, 0.55]) {

@@ -45,6 +45,8 @@ The table counts **teaching entries**. The counts include selected contextual ph
 
 ## Chart and recording boundaries
 
+The chart uses two local WOFF2 subsets of [Andika 7.000](https://software.sil.org/downloads/r/andika/Andika-7.000.zip) under the [SIL Open Font License](../public/licenses/fern-phonetic/OFL.txt). To rebuild Fern Phonetic, install `fonttools[woff]==4.69.1` in an isolated Python environment and run `python scripts/subset-ipa-font.py /path/to/Andika-7.000`. Keep base letters and combining marks in the same face so the browser can use the font’s positioning tables.
+
 Each symbol has one comparison target. The existing /tʃ dʒ/ spellings omit the optional tie bar. Sounds without an exact base cell are grouped by category under vowels, pulmonic consonants or tones. Diphthongs and rhotic vowels use the same category rows for all languages. Each row contains the union of the selected inventories. Sounds such as /pʰ/, /ɕː/, /t̪ʰ/ and /ɑ̃/ retain their modifiers. Diacritic specimens such as ẽ remain notation examples even when an inventory contains that sequence. Blank consonant slots are unspecified. Shaded slots mark articulations judged impossible.
 
 The symbol at the top of the details panel is a static heading. Select the symbol in the chart to play its recording. Select the transcription in a language row to hear that language’s demonstration. Selecting the active sound again stops playback. For example, Mandarin and English share the chart symbol ɚ. The primary language plays first. In the Mandarin row, select [ɚ]. In the English row, select [ɚ] after /əɹ/ →. Select the examples to compare 儿 with the unstressed vowel in *father*.

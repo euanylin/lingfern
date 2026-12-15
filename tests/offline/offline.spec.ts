@@ -276,8 +276,11 @@ test('verified install reopens, looks up an unvisited word, plays audio and save
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.getByRole('button', { name: '详细版', exact: true }).click();
   await expect(page.locator('.ipa-entry')).toHaveCount(126);
-  await expect(page.locator('.ipa-compound-tone')).toHaveCount(3);
-  expect(await page.locator('.ipa-compound-tone svg').evaluateAll(marks => marks.every(mark => mark.getBoundingClientRect().width > 10))).toBe(true);
+  await expect(page.locator('.ipa-tone-columns .ipa-reference-symbol')).toHaveCount(14);
+  for (const weight of [400, 600]) {
+    expect(await page.evaluate(async weight =>
+      (await document.fonts.load(`${weight} 16px "Fern Phonetic"`, 'e᷄ ˧˥ ɪ̃ p͈')).length, weight)).toBe(1);
+  }
   await expect(page.locator('.ipa-entry .ipa-word')).toHaveCount(0);
   await page.locator('audio').evaluate((audio: HTMLAudioElement) => { audio.muted = true; });
   await page.getByRole('button', { name: '听音标 [i]' }).click();

@@ -13,7 +13,8 @@ async function dragText(text: Locator, releaseOnText = true) {
   const page = text.page(), y = line.y + line.height / 2;
   await page.mouse.move(line.x + 1, y);
   await page.mouse.down();
-  await page.mouse.move(line.right - 1, y, { steps: 8 });
+  // A joined tone's final stem can advance less than 2px. Drag through its end.
+  await page.mouse.move(Math.ceil(line.right), y, { steps: 8 });
   const selection = await page.evaluate(() => getSelection()?.toString());
   if (!releaseOnText) await page.mouse.move(0, 0);
   await page.mouse.up();
@@ -71,12 +72,18 @@ test('IPA selection preserves symbols and tone letters without activating playba
   for (const symbol of ['i', 'tʃ']) {
     expect(await dragText(page.locator(`[data-ipa="${symbol}"] .ipa-symbol > span`))).toBe(symbol);
   }
-  expect(await dragText(page.locator('[data-symbol="e᷄ ˧˥"] .ipa-tone-text'))).toBe('e᷄ ˧˥');
+  for (const tone of ['e᷄ ˧˥', 'e᷅ ˩˧', 'e᷈ ˦˥˦']) {
+    expect(await dragText(page.locator(`[data-symbol="${tone}"]`))).toBe(tone);
+  }
   await expect(audio).not.toHaveAttribute('src');
   await expect(page.locator('.ipa-detail')).toHaveCount(0);
   await sound.click();
   await expect(page.locator('.ipa-detail')).toBeVisible();
   await expect(audio).toHaveAttribute('src', /sound-01\.mp3$/);
+  expect(await dragText(page.locator('[data-symbol="e᷄ ˧˥"]'))).toBe('e᷄ ˧˥');
+  await expect(page.locator('.ipa-detail')).toHaveAttribute('data-symbol', 'i');
+  await page.locator('.ipa-chart-controls > .setting .setting-trigger').click();
+  await expect(page.locator('.ipa-detail')).toHaveCount(0);
 });
 
 test('dragging usage text leaves its disclosure unchanged', async ({ page }) => {

@@ -3,15 +3,15 @@ import { AudioStartupTimeout, startAudio } from './audioPlayback';
 import './IpaChart.css';
 import './viewSwitch.css';
 import { messages } from '../locales';
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { englishSamples, ipaComparison, isPhoneme, notation, simpleCategory, simpleSection, simpleSections, sourceNotation, type IpaEntry, type IpaLanguage } from './ipaInventories';
+import { useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { ipaComparison, isPhoneme, notation, simpleCategory, simpleSection, simpleSections, sourceNotation, type IpaEntry, type IpaLanguage } from './ipaInventories';
 import { ipaLanguages, selectLanguages, useIpaPreferences } from './useIpaPreferences';
 import { SettingsPicker } from './SettingsPicker';
 import { AnimatedDetails } from './AnimatedDetails';
 import { useExitPresence } from './DisclosurePanel';
 import { ipaChartSchema, ipaSymbols, officialIpaChart } from './ipaTables';
 import { useBriefReferenceWait, useReferenceData } from './useReferenceData';
-import { fullIpaAudioSchema } from './ipaFullAudio';
+import { englishSamples, fullIpaAudioSchema } from './ipaFullAudio';
 import type { Locale } from '../shared/content';
 import { recordLookup } from '../data/lookupHistory';
 
@@ -19,8 +19,7 @@ import { fullVowels, fullPlaces, placeBreaks, fullConsonants, affricates, nonPul
 
 const labels = messages('ipaChart');
 const audioIndex = __LINGFERN_IPA_AUDIO_INDEX__;
-// Common mobile fonts lack these compound accents.
-const toneAccents: Record<string, string> = { '᷄': 'M2 9H9L16 2', '᷅': 'M2 2L9 9H16', '᷈': 'M2 2L7 9L12 2L17 9' };
+const referenceChart = ipaComparison([], []);
 
 // Some system fonts attach U+0329 to the stem or the retroflex hook. Keep the
 // original grapheme selectable and give the syllabic mark its own space.
@@ -39,15 +38,30 @@ function soundText(symbol: string, form: string) {
   return form === symbol ? glyph : <>{form[0]}{glyph}{form.at(-1)}</>;
 }
 
+// Keep embedded specimens such as ŋ̊ and β̞ together without restyling the English prose.
+function inlineDiacritics(text: string) {
+  return text.split(/(\p{L}\p{M}+)/u).map((part, index) =>
+    index % 2 ? <span key={index} lang="und-fonipa">{part}</span> : part);
+}
+
 // A diacritic specimen (e.g. ẽ) is a notation guide even when a language has that exact sound.
 function referenceSymbol(symbol: string) {
-  const [vowel, letters] = symbol.split(' '), accent = toneAccents[vowel[1]];
-  if (!letters || !/^[˥˦˧˨˩]+$/.test(letters)) return <span className="ipa-reference-symbol" key={symbol} data-symbol={symbol}>{symbol}</span>;
-  const right = Math.max(8, (letters.length - 1) * 6 + 2);
-  const points = [...letters].map((letter, index) => `${index * 6 + 2},${'˥˦˧˨˩'.indexOf(letter) * 5 + 2}`).join(' ');
-  return <span className="ipa-reference-symbol ipa-tone-symbol" key={symbol} data-symbol={symbol}>
-    <span className="ipa-tone-text">{symbol}</span><span aria-hidden="true">{accent ? <span className="ipa-compound-tone">e<svg viewBox="0 0 19 12" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round"><path d={accent}/></svg></span> : vowel}<svg className="ipa-tone-letter" viewBox={`0 0 ${right + 3} 26`} style={{ width: `${(right + 3) / 26}em` }} fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round"><polyline points={letters.length === 1 ? `${points} ${right},${'˥˦˧˨˩'.indexOf(letters) * 5 + 2}` : points}/><path d={`M${right} 2V22`}/></svg></span>
-  </span>;
+  return <span className="ipa-reference-symbol" key={symbol} data-symbol={symbol}>{symbol}</span>;
+}
+
+function ChartGroup({ title, headingId, children }: { title: string; headingId?: string; children: React.ReactNode }) {
+  return <section className="ipa-group" lang="en" dir="ltr">
+    <h2 id={headingId}>{title}</h2>
+    {children}
+  </section>;
+}
+
+function symbolList(items: readonly (readonly [string, string])[], render = referenceSymbol, columns = '') {
+  return <div className={`ipa-symbol-list${columns ? ` ${columns}` : ''}`}>
+    {items.map(([symbol, description]) => <div className="ipa-symbol-item" key={symbol}>
+      {render(symbol)}<span>{inlineDiacritics(description)}</span>
+    </div>)}
+  </div>;
 }
 
 type IpaPress = {
@@ -118,10 +132,11 @@ function linesAfterSpaces(text: string) {
   return parts.map((part, index) => <span key={`${index}-${part}`}>{index > 0 && <br/>}{part}{index < parts.length - 1 ? ' ' : null}</span>);
 }
 
-function revealChartControl(target: EventTarget) {
+function revealConsonant({ currentTarget: chart, target, type }: React.SyntheticEvent<HTMLDivElement>) {
+  // Pointer focus precedes activation. Keep the target in place until the click.
+  if (type === 'focus' && document.documentElement.hasAttribute('data-pointer-input')) return;
   const button = target instanceof Element ? target.closest('button') : null;
-  const chart = button?.closest<HTMLElement>('.ipa-vowel-scroll,.ipa-table-scroll');
-  if (!button || !chart) return;
+  if (!button || chart.scrollWidth <= chart.clientWidth) return;
   const bounds = chart.getBoundingClientRect(), box = button.getBoundingClientRect();
   const start = bounds.left + chart.clientLeft, right = start + chart.clientWidth;
   const left = Math.max(start, button.closest('tr')?.querySelector('th')?.getBoundingClientRect().right ?? start);
@@ -149,15 +164,17 @@ export function IpaChart({ locale, profileId, initialQuery = '', initialEntries,
     return () => window.clearTimeout(timer);
   }, [warning]);
   const [historyError, setHistoryError] = useState(false);
-  const simple = useMemo(() => ipaComparison([primary], entries ?? [], false), [primary, entries]);
-  const simpleIndex = simple.profiles[0].index;
-  const hasSimpleQuery = simpleIndex.has(initialQuery) || (primary === 'en' && ipaSymbols.includes(initialQuery));
-  const chart = useMemo(() => ipaComparison(preferences.reference ? [] : comparison ? [primary, comparison] : [primary], entries ?? [], true),
-    [primary, comparison, entries, preferences.reference]);
+  const comparisonChart = useMemo(() => ipaComparison(comparison ? [primary, comparison] : [primary], entries ?? []),
+    [primary, comparison, entries]);
+  // Simple always uses the primary language, even when Detailed shows the unmarked reference.
+  const main = comparisonChart.profiles[0];
+  const simple = { profiles: [main], cells: main.index };
+  const chart = preferences.reference ? referenceChart : comparisonChart;
+  const hasSimpleQuery = main.index.has(initialQuery) || (primary === 'en' && ipaSymbols.includes(initialQuery));
   const view = manualView ?? (chart.cells.has(initialQuery) && !hasSimpleQuery ? 'detailed' : 'simple');
   const detailed = view === 'detailed';
   const reference = detailed && !!preferences.reference;
-  const { profiles, cells, categories } = detailed ? chart : simple;
+  const { profiles, cells } = detailed ? chart : simple;
   const languages = profiles.map(profile => profile.language);
   const languageNames = languages.map(lang => t.languages[lang]).join(' / ');
   const marked = detailed && !reference && marks;
@@ -183,10 +200,14 @@ export function IpaChart({ locale, profileId, initialQuery = '', initialEntries,
       focusedEntry.current.focus({ preventScroll: true });
     }
   }, [entries, sounds, initialQuery, ready, view]);
+  function clearPlaying() {
+    playback.current.id = '';
+    setPlaying('');
+  }
   function stop() {
     const state = playback.current;
     state.request++;
-    state.id = '';
+    clearPlaying();
     state.start?.abort();
     const audio = player.current;
     if (audio?.hasAttribute('src')) {
@@ -194,7 +215,6 @@ export function IpaChart({ locale, profileId, initialQuery = '', initialEntries,
       audio.removeAttribute('src');
       audio.load();
     }
-    setPlaying('');
     setAudioError(undefined);
   }
   async function play(id: string, src: string, term = id) {
@@ -205,7 +225,7 @@ export function IpaChart({ locale, profileId, initialQuery = '', initialEntries,
     state.start?.abort();
     audio.pause();
     if (state.id === id) {
-      state.id = ''; setPlaying(''); return;
+      clearPlaying(); return;
     }
     const start = new AbortController();
     state.start = start; state.id = id;
@@ -218,8 +238,7 @@ export function IpaChart({ locale, profileId, initialQuery = '', initialEntries,
     );
     try { await startAudio(audio, start.signal); } catch (error) {
       if (request === state.request) {
-        state.id = '';
-        setPlaying('');
+        clearPlaying();
         setAudioError(error instanceof AudioStartupTimeout ? 'timeout' : 'failed');
       }
     } finally {
@@ -255,7 +274,7 @@ export function IpaChart({ locale, profileId, initialQuery = '', initialEntries,
   function demonstration(symbol: string, selectedProfiles = profiles) {
     // Resolve the first matching inventory before choosing between its own clip and a general demo.
     const owner = selectedProfiles.find(profile => profile.index.has(symbol))?.language;
-    const catalogue = bySound.get(symbol) ?? simpleIndex.get(symbol)?.english?.soundAudio;
+    const catalogue = bySound.get(symbol) ?? main.index.get(symbol)?.english?.soundAudio;
     const englishOnly = englishSamples.has(symbol);
     if (owner) {
       const src = owner === 'en' && englishOnly ? catalogue : audioIndex[owner]?.sounds[symbol];
@@ -272,11 +291,12 @@ export function IpaChart({ locale, profileId, initialQuery = '', initialEntries,
     if (!src) return;
     const id = 'word:' + language + ':' + item.ipa;
     const word = item.english;
-    const label = t.playExample + ' ' + item.example + (position === 'related' ? ' · ' + notation(item) : '');
+    const includeSound = position === 'related' || (position === 'detail' && !detailed);
+    const label = t.playExample + ' ' + item.example + (includeSound ? ' · ' + notation(item) : '');
     return <button type="button" className="ipa-word" disabled={!ready} aria-label={label}
       aria-description={t.varieties[language]} aria-pressed={playing === id}
       onClick={() => {
-        if (position === 'chart') setDetail(undefined);
+        if (position === 'chart' && open) closeDetail(false);
         void play(id, src, item.ipa);
       }}><span lang={language} dir="auto">{word ? <>{word.before}<strong>{word.bold}</strong>{word.after}</> : item.example}</span></button>;
   }
@@ -295,13 +315,37 @@ export function IpaChart({ locale, profileId, initialQuery = '', initialEntries,
     const source = sourceNotation(entry);
     return [classification(entry), source ? `${source} → ${notation(entry)}` : notation(entry)].join(' · ');
   }
-  function closeDetail() {
+  function closeDetail(restoreFocus = true) {
     if (detailed && (playing.startsWith('word:') || playing.startsWith('variant:'))) stop();
-    detailTrigger.current?.focus({ preventScroll: true });
+    if (restoreFocus) detailTrigger.current?.focus({ preventScroll: true });
     if (detail) setDetail({ ...detail, closing: true });
   }
   const validDetail = !reference && detail && cells.has(detail.symbol) && (!detailed || !waitingForChart);
   const open = !!validDetail && !detail?.closing;
+  const dismissOutside = useEffectEvent(() => closeDetail(false));
+  useEffect(() => {
+    if (!open) return;
+    // Wait for a click so scrolling and dragging to copy don't dismiss the panel.
+    let start: PointerEvent | undefined;
+    function rememberPress(event: PointerEvent) {
+      if (event.isPrimary) start = event;
+    }
+    function outside(event: MouseEvent) {
+      const target = event.target;
+      if (!(target instanceof Element) || keyboardClick(event) || detailPanel.current?.contains(target)) return;
+      // Chart controls handle activation after the selection gesture has been checked.
+      if (target.closest('button:is(.ipa-symbol,.ipa-word):enabled')) return;
+      if (start && window.getSelection()?.type === 'Range'
+        && Math.hypot(event.clientX - start.clientX, event.clientY - start.clientY) > 2) return;
+      dismissOutside();
+    }
+    document.addEventListener('pointerdown', rememberPress, true);
+    document.addEventListener('click', outside, true);
+    return () => {
+      document.removeEventListener('pointerdown', rememberPress, true);
+      document.removeEventListener('click', outside, true);
+    };
+  }, [open]);
   const present = useExitPresence(open, detailPanel);
   const selected = validDetail && present ? detail.symbol : undefined;
   const mainDemo = selected ? demonstration(selected) : undefined;
@@ -314,8 +358,21 @@ export function IpaChart({ locale, profileId, initialQuery = '', initialEntries,
     if (!open || !panel || !trigger) return;
     // Only reveal a newly activated symbol. Scrolling never changes the dock position.
     panel.scrollTop = 0;
-    const box = trigger.getBoundingClientRect(), top = panel.getBoundingClientRect().top;
-    if (box.top < innerHeight && box.bottom > top - 8) window.scrollBy({ top: box.bottom - top + 8, behavior: 'instant' });
+    panel.style.removeProperty('--ipa-detail-offset');
+    // The simple chart's example can share a row or wrap below the symbol.
+    const box = (trigger.closest('.ipa-simple .ipa-entry') ?? trigger).getBoundingClientRect();
+    // Measure the resting position, independent of an entrance or interrupted exit.
+    const overlap = box.bottom + 8 - panel.offsetTop;
+    if (overlap <= 0 || box.top >= innerHeight || box.right <= panel.offsetLeft || box.left >= panel.offsetLeft + panel.offsetWidth) return;
+    // At the end of the chart move the panel above the entry without extending the page.
+    if (scrollY + innerHeight + overlap > document.documentElement.scrollHeight) {
+      panel.style.setProperty('--ipa-detail-offset', `${panel.offsetTop + panel.offsetHeight - box.top + 8}px`);
+      // On short screens the header limits how far the dock can move up.
+      const remaining = box.top - panel.offsetTop - panel.offsetHeight - 8;
+      if (remaining < -1) window.scrollBy({ top: Math.ceil(remaining), behavior: 'instant' });
+    } else {
+      window.scrollBy({ top: overlap, behavior: 'instant' });
+    }
   }, [open, selected, primary, comparison]);
   const selection = useIpaSelection();
   function detailSound(symbol: string, form: string, demo: ReturnType<typeof demonstration>, language: IpaLanguage) {
@@ -340,7 +397,8 @@ export function IpaChart({ locale, profileId, initialQuery = '', initialEntries,
     const source = !detailed && entry && sourceNotation(entry);
     const mark = marked ? [inScope(entry) && 'ipa-primary', inScope(other) && 'ipa-comparison'].filter(Boolean).join(' ') : undefined;
     const expanded = open && selected === symbol;
-    return <article className={entry || other ? 'ipa-entry' : 'ipa-entry ipa-reference-entry'} key={symbol} data-ipa={symbol} data-kind={entry?.kind} data-other-kind={other?.kind} ref={symbol === initialQuery ? focusedEntry : undefined} tabIndex={symbol === initialQuery ? -1 : undefined}>
+    return <article className={entry || other ? 'ipa-entry' : 'ipa-entry ipa-reference-entry'} key={symbol} data-ipa={symbol}
+      ref={symbol === initialQuery ? focusedEntry : undefined} tabIndex={symbol === initialQuery ? -1 : undefined}>
       {source && <span className="ipa-source muted" dir="ltr">{source} →</span>}
       <button disabled={!ready || (reference && !src)} type="button" lang={locale} className="ipa-symbol"
         ref={expanded ? detailTrigger : undefined} aria-controls={expanded ? 'ipa-detail' : undefined}
@@ -361,14 +419,11 @@ export function IpaChart({ locale, profileId, initialQuery = '', initialEntries,
     return entry && (!phonemesOnly || isPhoneme(entry));
   }
   function classifiedRows(group: IpaEntry['group']) {
-    return [...categories].filter(([, rows]) => rows[0].group === group).map(([category, rows]) =>
+    return [...chart.categories].filter(([, rows]) => rows[0].group === group).map(([category, rows]) =>
       <section className="ipa-category ipa-classified" key={category} data-category={category}>
         <h3>{labels.en.categories[category]}</h3>
         <div>{rows.map(row => renderEntry(row.ipa))}</div>
       </section>);
-  }
-  function symbolList(title: string, items: readonly (readonly [string, string])[], columns = '', note?: string, render = referenceSymbol) {
-    return <section className="ipa-group" lang="en" dir="ltr" key={title}><h2>{title}</h2>{note && <p className="muted">{note}</p>}<div className={`ipa-symbol-list${columns ? ` ${columns}` : ''}`}>{items.map(([symbol, description]) => <div className="ipa-symbol-item" key={symbol}>{render(symbol)}<span>{description}</span></div>)}</div></section>;
   }
   return <section className={`reference-page ipa-page ipa-${view}`} {...selection} hidden={restoringSymbol} onKeyDown={event => {
     if (!open || event.defaultPrevented) return;
@@ -376,13 +431,18 @@ export function IpaChart({ locale, profileId, initialQuery = '', initialEntries,
     if (event.key !== 'Tab') return;
     const trigger = detailTrigger.current;
     const last = trigger?.closest('.ipa-entry')?.querySelector<HTMLButtonElement>('.ipa-word') ?? trigger;
-    const close = detailPanel.current?.querySelector<HTMLButtonElement>('.ipa-close');
+    const actions = detailPanel.current?.querySelectorAll<HTMLButtonElement>('button:enabled');
+    if (!actions?.length || !last) return;
     if (event.target === last && !event.shiftKey) {
       event.preventDefault();
-      close?.focus({ preventScroll: true });
-    } else if (event.target === close && event.shiftKey) {
+      actions[0].focus({ preventScroll: true });
+    } else if (event.target === actions[0] && event.shiftKey) {
       event.preventDefault();
-      last?.focus();
+      last.focus();
+    } else if (event.target === actions[actions.length - 1] && !event.shiftKey) {
+      // Resume native tab order just after the entry, even at a group boundary.
+      last.focus({ preventScroll: true });
+      closeDetail(false);
     }
   }}>
     <div className="ipa-heading">
@@ -425,7 +485,14 @@ export function IpaChart({ locale, profileId, initialQuery = '', initialEntries,
       if (needsFull && full.failed) full.retry();
     }}>{messages('app')[locale].retry}</button>}</p>}
     {historyError && <p role="alert" className="error">{messages('lookupHistory_lookupHistoryCopy')[locale].saveFailed}</p>}
-    <audio ref={player} preload="none" onPause={() => { if (player.current?.paused) { playback.current.id = ''; setPlaying(''); } }} onEnded={() => { if (player.current?.ended) { playback.current.id = ''; setPlaying(''); } }} onError={() => { if (player.current?.error) { playback.current.id = ''; setPlaying(''); setAudioError(current => current ?? 'failed'); } }}/>
+    <audio ref={player} preload="none"
+      onPause={() => { if (player.current?.paused) clearPlaying(); }}
+      onEnded={() => { if (player.current?.ended) clearPlaying(); }}
+      onError={() => {
+        if (!player.current?.error) return;
+        clearPlaying();
+        setAudioError(current => current ?? 'failed');
+      }}/>
     {(!needsEnglish || entries) && <div className="ipa-content" key={detailed ? view : primary}>{!detailed ? simpleSections.map(group => {
       const rows = profiles[0].entries.filter(entry => simpleSection(entry) === group);
       if (!rows.length) return null;
@@ -439,57 +506,84 @@ export function IpaChart({ locale, profileId, initialQuery = '', initialEntries,
         </section>)}
       </section>;
     }) : sounds && <>
-      <div className="ipa-full-chart" lang="en" dir="ltr" onClick={event => revealChartControl(event.target)} onFocus={event => {
-        // Pointer focus precedes activation; leave the pressed target in place until the click.
-        if (!document.documentElement.hasAttribute('data-pointer-input')) revealChartControl(event.target);
-      }}>
-      <section className="ipa-group" lang="en" dir="ltr"><h2>Vowels</h2><p className="muted">{labels.en.vowelGuide}</p>
-        <div className="ipa-vowel-layout">
-          <div className="ipa-vowel-scroll" role="region" aria-label="Vowel chart: height and backness" tabIndex={0}><div className="ipa-vowel-map">
-            <div className="ipa-vowel-columns"><span>Front</span><span>Central</span><span>Back</span></div>
-            <div className="ipa-vowel-body"><svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d="M10 8H91V92H49ZM51 8L71 92M23 36H91M36 64H91"/></svg>
-            {fullVowels.map(row => <div className="ipa-vowel-row" key={row.height}><span className="ipa-vowel-height" style={{ top: `calc(var(--vowel-inset-y) + (100% - 2 * var(--vowel-inset-y)) * ${row.y} / 100)` }}>{row.height}</span>{row.cells.map(([x, left, right]) => <div className="ipa-vowel-pair" key={x} style={{ left: `calc(var(--vowel-inset-x) + (100% - 2 * var(--vowel-inset-x)) * ${x} / 100)`, top: `calc(var(--vowel-inset-y) + (100% - 2 * var(--vowel-inset-y)) * ${row.y} / 100)` }}>{[left, right].map(symbol => symbol ? renderEntry(symbol) : null)}</div>)}</div>)}
-            </div>
-          </div></div>
-          <div className="ipa-vowel-extras">{classifiedRows('vowel')}</div>
+      <div className="ipa-full-chart" lang="en" dir="ltr">
+        <ChartGroup title="Vowels">
+          <p className="muted">{labels.en.vowelGuide}</p>
+          <div className="ipa-vowel-layout">
+            <div className="ipa-vowel-scroll" role="region" aria-label="Vowel chart: height and backness" tabIndex={0}><div className="ipa-vowel-map">
+              <div className="ipa-vowel-columns"><span>Front</span><span>Central</span><span>Back</span></div>
+              <div className="ipa-vowel-body"><svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d="M10 8H91V92H49ZM51 8L71 92M23 36H91M36 64H91"/></svg>
+              {fullVowels.map(row => <div className="ipa-vowel-row" key={row.height}><span className="ipa-vowel-height" style={{ top: `calc(var(--vowel-inset-y) + (100% - 2 * var(--vowel-inset-y)) * ${row.y} / 100)` }}>{row.height}</span>{row.cells.map(([x, left, right]) => <div className="ipa-vowel-pair" key={x} style={{ left: `calc(var(--vowel-inset-x) + (100% - 2 * var(--vowel-inset-x)) * ${x} / 100)`, top: `calc(var(--vowel-inset-y) + (100% - 2 * var(--vowel-inset-y)) * ${row.y} / 100)` }}>{[left, right].map(symbol => symbol ? renderEntry(symbol) : null)}</div>)}</div>)}
+              </div>
+            </div></div>
+            <div className="ipa-vowel-extras">{classifiedRows('vowel')}</div>
+          </div>
+        </ChartGroup>
+        <ChartGroup title="Consonants (pulmonic)" headingId="ipa-pulmonic">
+          <p className="muted">{labels.en.consonantGuide}</p>
+          <div className="ipa-table-scroll" role="region" aria-labelledby="ipa-pulmonic" tabIndex={0}
+            onClick={revealConsonant} onFocus={revealConsonant}>
+            <table className="ipa-table ipa-table-consonants">
+              <thead><tr><th scope="col"/>{fullPlaces.map(place => {
+                const parts = placeBreaks[place];
+                return <th scope="col" key={place}>{parts
+                  ? <span className="ipa-place-break">{parts[0]}<br/>{parts[1]}</span>
+                  : <span className="ipa-place">{place}</span>}</th>;
+              })}</tr></thead>
+              <tbody>{fullConsonants.map(([manner, ...cells]) =>
+                <tr key={manner} data-row={manner.toLowerCase().replaceAll(' ', '-')}>
+                  <th scope="row">{linesAfterSpaces(manner)}</th>
+                  {cells.map((cell, index) => <td key={index} data-column={fullPlaces[index].toLowerCase()}>
+                    <div className="ipa-cell-pair">{[cell[0], cell[1]].map((symbol, slot) => symbol === '—'
+                      ? <span className="ipa-impossible" aria-label="Articulation judged impossible" key={slot}/>
+                      : symbol ? renderEntry(symbol) : <span key={slot}/>)}</div>
+                  </td>)}
+                </tr>)}</tbody>
+            </table>
+          </div>
+          {classifiedRows('consonant')}
+        </ChartGroup>
+        <div className="ipa-band">
+          <ChartGroup title="Consonants (non-pulmonic)">
+            <p className="muted">ʼ marks an ejective.</p>
+            <div className="ipa-airstreams">{nonPulmonic.map(([title, rows]) => <section className="ipa-airstream" key={title}><h3>{title}</h3>{title === 'Ejectives' && <p className="ipa-examples-label">Examples</p>}{rows.map(([symbol, place]) => <div className="ipa-airstream-row" key={symbol}>{renderEntry(symbol)}<span>{place}</span></div>)}</section>)}</div>
+          </ChartGroup>
+          <ChartGroup title="Other symbols">
+            <div className="ipa-symbol-list ipa-cols-other">{otherSymbolRows.map(([symbols, label]) => <div className="ipa-symbol-item" key={label}><span className="ipa-symbol-cluster">{symbols.map(symbol => renderEntry(symbol))}</span><span>{label}</span></div>)}</div>
+            <p className="muted">Affricates and double articulations can be represented by two symbols joined by a tie bar if necessary.</p>
+            {reference && symbolList(tieBarExamples, renderEntry, 'ipa-cols-examples')}
+          </ChartGroup>
         </div>
-      </section>
-      <section className="ipa-group" lang="en" dir="ltr"><h2 id="ipa-pulmonic">Consonants (pulmonic)</h2><p className="muted">{labels.en.consonantGuide}</p>
-        <div className="ipa-table-scroll" role="region" aria-labelledby="ipa-pulmonic" tabIndex={0}><table className="ipa-table ipa-table-consonants"><thead><tr><th scope="col"/>{fullPlaces.map(place => { const parts = placeBreaks[place]; return <th scope="col" key={place}>{parts ? <span className="ipa-place-break">{parts[0]}<br/>{parts[1]}</span> : <span className="ipa-place">{place}</span>}</th>; })}</tr></thead><tbody>{fullConsonants.map(([manner, ...cells]) => <tr key={manner} data-row={manner.toLowerCase().replaceAll(' ', '-')}><th scope="row">{linesAfterSpaces(manner)}</th>{cells.map((cell, index) => <td key={index} data-column={fullPlaces[index].toLowerCase()}><div className="ipa-cell ipa-cell-pair">{[cell[0], cell[1]].map((symbol, slot) => symbol === '—' ? <span className="ipa-impossible" aria-label="Articulation judged impossible" key={slot}/> : symbol ? renderEntry(symbol) : <span key={slot}/>)}</div></td>)}</tr>)}</tbody></table></div>
-        {classifiedRows('consonant')}
-      </section>
-      <div className="ipa-band">
-      <section className="ipa-group" lang="en" dir="ltr"><h2>Consonants (non-pulmonic)</h2>
-        <p className="muted">ʼ marks an ejective.</p>
-        <div className="ipa-airstreams">{nonPulmonic.map(([title, rows]) => <section className="ipa-airstream" key={title}><h3>{title}</h3>{title === 'Ejectives' && <p className="ipa-examples-label">Examples</p>}{rows.map(([symbol, place]) => <div className="ipa-airstream-row" key={symbol}>{renderEntry(symbol)}<span>{place}</span></div>)}</section>)}</div>
-      </section>
-      <section className="ipa-group" lang="en" dir="ltr"><h2>Other symbols</h2>
-        <div className="ipa-symbol-list ipa-cols-other">{otherSymbolRows.map(([symbols, label]) => <div className="ipa-symbol-item" key={label}><span className="ipa-symbol-cluster">{symbols.map(symbol => renderEntry(symbol))}</span><span>{label}</span></div>)}</div>
-        <p className="muted">Affricates and double articulations can be represented by two symbols joined by a tie bar if necessary.</p>
-        {reference && <div className="ipa-symbol-list ipa-cols-examples">{tieBarExamples.map(([symbol, label]) =>
-          <div className="ipa-symbol-item" key={symbol}>{renderEntry(symbol)}<span>{label}</span></div>)}</div>}
-      </section>
-      </div>
-      {!reference && symbolList('Affricates (examples)', affricates, 'ipa-cols-examples', undefined, renderEntry)}
-      <div className="ipa-band">
-      {symbolList('Diacritics', diacritics, 'ipa-cols-3', 'Some diacritics may be placed above a symbol with a descender, e.g. ŋ̊.')}
-      <div className="ipa-band-side">
-      {symbolList('Suprasegmentals', suprasegmentals)}
-      <section className="ipa-group" lang="en" dir="ltr"><h2>Tones and word accents</h2><div className="ipa-tone-columns">{toneGroups.map(([title, rows]) => <div key={title}><p className="ipa-tone-head">{title}</p><div className="ipa-symbol-list">{rows.map(([symbol, description]) => <div className="ipa-symbol-item" key={symbol}>{referenceSymbol(symbol)}<span>{description}</span></div>)}</div></div>)}</div>{classifiedRows('tone')}</section>
-      </div>
-      </div>
+        {!reference && <ChartGroup title="Affricates (examples)">
+          {symbolList(affricates, renderEntry, 'ipa-cols-examples')}
+        </ChartGroup>}
+        <div className="ipa-band">
+          <ChartGroup title="Diacritics">
+            <p className="muted">{inlineDiacritics('Some diacritics may be placed above a symbol with a descender, e.g. ŋ̊.')}</p>
+            {symbolList(diacritics, referenceSymbol, 'ipa-cols-3')}
+          </ChartGroup>
+          <div className="ipa-band-side">
+            <ChartGroup title="Suprasegmentals">{symbolList(suprasegmentals)}</ChartGroup>
+            <ChartGroup title="Tones and word accents">
+              <div className="ipa-tone-columns">{toneGroups.map(([title, rows]) =>
+                <div key={title}><p className="ipa-tone-head">{title}</p>{symbolList(rows)}</div>)}
+              </div>
+              {classifiedRows('tone')}
+            </ChartGroup>
+          </div>
+        </div>
       </div>
       <p className="muted ipa-attribution" lang="en">IPA classification: <a href="https://www.internationalphoneticassociation.org/content/ipa-chart" target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer">International Phonetic Association</a> (2026), adapted by Lingfern · <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer">CC BY-SA 4.0</a>.</p>
     </>}</div>}
     {selected && mainDemo && <aside id="ipa-detail" className="ipa-detail" aria-label={t.details} ref={detailPanel} data-symbol={selected} inert={!open} aria-hidden={!open}>
       <div className="ipa-detail-head">
-        <strong lang="und-fonipa" dir="ltr">{soundText(selected, selected)}</strong>
+        <strong key={selected} lang="und-fonipa" dir="ltr">{soundText(selected, selected)}</strong>
         {!compareAudio && !mainDemo.src && <span className="muted">{t.noDemo}</span>}
-        <button type="button" className="button ipa-close" aria-label={messages('taskDetail')[locale].close} onClick={closeDetail}>×</button>
+        <button type="button" className="button ipa-close" aria-label={messages('taskDetail')[locale].close} onClick={() => closeDetail()}>×</button>
       </div>
       <div className="ipa-detail-body" aria-live="polite" aria-atomic="true">
         {profiles.every(profile => !profile.index.has(selected))
-          ? <div className="muted">{languageNames} · {t.outside}</div>
+          ? <div className="muted" key={selected}>{languageNames} · {t.outside}</div>
           : profiles.map(({ language, index, variants, contrasts }) => {
           const item = index.get(selected), word = item && wordButton(item, language, 'detail');
           const source = item && sourceNotation(item);
@@ -497,13 +591,13 @@ export function IpaChart({ locale, profileId, initialQuery = '', initialEntries,
           return <div key={language + ':' + selected} data-language={language}>
             <strong>{t.varieties[language]}</strong>
             {item ? <>
-              <div>{classification(item)} · <bdi dir="ltr">{source && `${source} → `}{detailSound(selected, notation(item), demo, language)}</bdi>
+              <div>{classification(item)} · <bdi dir="ltr" lang="und-fonipa">{source && `${source} → `}{detailSound(selected, notation(item), demo, language)}</bdi>
                 {compareAudio && !demo.src && <span className="muted"> · {t.noDemo}</span>}
               </div>
               <div className="ipa-detail-example">
                 <span className="ipa-example-label">{t.exampleLabel}</span>
-                {word && detailed ? word : <bdi lang={language}>{item.example}</bdi>}
-                {item.english && <bdi dir="ltr">{item.english.transcription}</bdi>}
+                {word ?? <bdi lang={language}>{item.example}</bdi>}
+                {item.english && <bdi dir="ltr" lang="und-fonipa">{item.english.transcription}</bdi>}
                 {!word && <span className="muted">{t.noExampleAudio}</span>}
               </div>
               {relatedExamples(t.kinds.allophone, language, variants.get(selected))}

@@ -7,6 +7,71 @@ import { selectPicker } from './picker';
 
 const chart = JSON.parse(readFileSync('public/ipa/entries.json', 'utf8'));
 const fullSounds = JSON.parse(readFileSync('public/ipa/full-sounds.json', 'utf8'));
+
+test('IPA controls keep a pointer over the selectable glyph and example text', async ({ page }) => {
+  await page.goto('/library/ipa');
+  const first = page.locator('[data-ipa="i"]');
+  await expect(first.locator('.ipa-symbol')).toBeEnabled();
+  await expect(first.locator('.ipa-symbol > span')).toHaveCSS('cursor', 'pointer');
+  await expect(first.locator('.ipa-word strong')).toHaveCSS('cursor', 'pointer');
+  await page.locator('.ipa-view-switch button').last().click();
+  const vowel = page.locator('.ipa-vowel-pair [data-ipa="ʊ"] .ipa-symbol > span');
+  await vowel.hover();
+  await expect(vowel).toHaveCSS('cursor', 'pointer');
+  await expect(page.locator('.ipa-classified .ipa-symbol > span').first()).toHaveCSS('cursor', 'pointer');
+  await expect(page.locator('.ipa-table .ipa-symbol > span').first()).toHaveCSS('cursor', 'pointer');
+  await expect(page.locator('.ipa-reference-symbol').first()).toHaveCSS('cursor', 'text');
+  await first.locator('.ipa-symbol').click();
+  await expect(page.locator('.ipa-detail .ipa-variant > span')).toHaveCSS('cursor', 'pointer');
+  await expect(page.locator('.ipa-detail-example .ipa-word > span')).toHaveCSS('cursor', 'pointer');
+});
+
+test('opening and closing IPA details keeps the page end fixed and the last symbol accessible', async ({ page }) => {
+  await page.goto('/library/ipa');
+  const panel = page.locator('.ipa-detail');
+  const end = () => page.evaluate(() => document.documentElement.scrollHeight - innerHeight);
+  for (const [width, height] of [[1512, 747], [390, 844], [320, 568]]) {
+    await page.setViewportSize({ width, height });
+    for (const detailed of [false, true]) {
+      await page.locator('.ipa-view-switch button').nth(Number(detailed)).click();
+      const button = detailed ? page.locator('[data-ipa="tʃ"] .ipa-symbol') : page.locator('.ipa-grid .ipa-symbol').last();
+      await expect(button).toBeEnabled();
+      await page.evaluate(() => document.fonts.ready);
+      const before = await end();
+      await button.click();
+      await expect(panel).toBeVisible();
+      expect(await end()).toBe(before);
+      expect(await button.evaluate(el => {
+        const box = el.getBoundingClientRect();
+        return el.contains(document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2));
+      })).toBe(true);
+      await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
+      expect(await page.evaluate(() => scrollY)).toBe(before);
+      await panel.locator('.ipa-close').click();
+      await expect(panel).toHaveCount(0);
+      expect(await end()).toBe(before);
+      expect(await page.evaluate(() => scrollY)).toBe(before);
+    }
+  }
+});
+
+test('the IPA close button stays below the header when a large-text phone rotates', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/library/ipa');
+  await page.evaluate(() => document.documentElement.style.fontSize = '200%');
+  await page.locator('.ipa-grid .ipa-symbol').last().click();
+  const close = page.locator('.ipa-detail .ipa-close');
+  await expect(close).toBeVisible();
+  await page.setViewportSize({ width: 667, height: 320 });
+  await expect.poll(() => close.evaluate(button => {
+    const box = button.getBoundingClientRect();
+    return box.top >= document.querySelector('#root > header')!.getBoundingClientRect().bottom
+      && button.contains(document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2));
+  })).toBe(true);
+  await close.click();
+  await expect(close).toHaveCount(0);
+});
+
 test('IPA playback ignores superseded requests and the active button stops playback', async ({ page }) => {
   await page.goto('/library/ipa');
   await expect(page.locator('.ipa-entry')).toHaveCount(43);
@@ -95,32 +160,37 @@ test('now retains audible onset headroom and plays from the beginning through na
   await expect.poll(() => page.locator('audio').evaluate((audio: HTMLAudioElement) => audio.ended && audio.played.length > 0 && audio.played.start(0) < .05 && audio.played.end(0) >= audio.duration - .05)).toBe(true);
   await expect(page.locator('.ipa-entry button[aria-pressed=true]')).toHaveCount(0);
 });
-test('compound tone accents remain legible without platform font support', async ({ page }) => {
+test('tone accents and contours share a baseline and a fixed label column', async ({ page }) => {
   await page.goto('/library/ipa');
   await page.getByRole('button', { name: '详细版', exact: true }).click();
   const section = page.locator('.ipa-group').filter({ has: page.getByRole('heading', { name: 'Tones and word accents', exact: true }) });
   for (const [symbol, description] of [['e᷄ ˧˥', 'High rising'], ['e᷅ ˩˧', 'Low rising'], ['e᷈ ˦˥˦', 'Rising–falling']]) {
     const row = section.locator('.ipa-symbol-item').filter({ has: page.getByText(description, { exact: true }) });
-    await expect(row.locator('.ipa-tone-text')).toHaveText(symbol);
-    await expect(row.locator('.ipa-compound-tone')).toHaveText('e');
-    await expect(row.locator('.ipa-compound-tone svg path')).toHaveCount(1);
-    await expect(row.locator('[aria-hidden=true]')).toHaveText('e');
-    await expect(row.locator('.ipa-tone-letter polyline')).toHaveAttribute('points', description === 'High rising' ? '2,12 8,2' : description === 'Low rising' ? '2,22 8,12' : '2,7 8,2 14,7');
+    await expect(row.locator('.ipa-reference-symbol')).toHaveText(symbol);
   }
-  await expect(section.locator('.ipa-tone-letter')).toHaveCount(10);
+  await page.evaluate(() => document.fonts.ready);
   for (const width of [1440, 375, 320]) {
     await page.setViewportSize({ width, height: 812 });
     await section.scrollIntoViewIfNeeded();
-    expect(await section.locator('.ipa-compound-tone svg').evaluateAll(marks => marks.every(mark => {
-      const box = mark.getBoundingClientRect(), row = mark.closest('.ipa-symbol-item')!.getBoundingClientRect();
-      return box.width > 10 && box.height > 6 && box.top >= row.top && box.bottom < row.bottom;
-    }))).toBe(true);
+    for (const column of await section.locator('.ipa-tone-columns .ipa-symbol-list').all()) {
+      const rows = await column.locator('.ipa-symbol-item').evaluateAll(items => items.map(item => {
+        const [sample, label] = [...item.children];
+        const box = sample.getBoundingClientRect(), description = label.getBoundingClientRect();
+        return {
+          left: description.left, height: box.height,
+          fits: sample.scrollWidth <= sample.clientWidth && box.right < description.left,
+          offset: Math.abs((box.top + box.bottom - description.top - description.bottom) / 2),
+        };
+      }));
+      expect(rows).toHaveLength(7);
+      expect(rows.every(row => row.left === rows[0].left && row.height === rows[0].height && row.fits && row.offset < 1)).toBe(true);
+    }
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     await section.screenshot({ path: `output/playwright/ipa-tones-${width}.png` });
   }
 });
 
-for (const [width, theme] of [[1440, 'dark'], [375, 'light']] as const) test(`vowel chart keeps its central line and complete button feedback at ${width}/${theme}`, async ({ page }, testInfo) => {
+for (const [width, theme] of [[1440, 'dark'], [375, 'light'], [320, 'dark']] as const) test(`vowel chart keeps its central line and complete button feedback at ${width}/${theme}`, async ({ page }, testInfo) => {
   await page.setViewportSize({ width, height: 900 });
   await page.emulateMedia({ colorScheme: theme });
   await page.goto('/library/ipa');

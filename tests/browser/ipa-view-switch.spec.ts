@@ -203,6 +203,19 @@ for (const locale of ['zh-Hans', 'zh-Hant', 'en', 'ar'] as const) for (const the
   expect(await page.locator('.ipa-entry').count()).toBe(43);
 });
 
+test('enlarged consonant headers and symbol lists fit their columns', async ({ page }) => {
+  await page.goto('/library/ipa');
+  await page.locator('.ipa-view-switch button').last().click();
+  await expect(page.locator('.ipa-table')).toBeVisible();
+  await page.evaluate(() => { document.documentElement.style.fontSize = '200%'; });
+  for (const width of [320, 768, 901, 940, 1024, 1440]) {
+    await page.setViewportSize({ width, height: 800 });
+    const overflow = await page.locator('.ipa-table th, .ipa-airstream h3, .ipa-airstream-row, .ipa-airstream-row > span, .ipa-symbol-item')
+      .evaluateAll(nodes => nodes.filter(el => el.scrollWidth > el.clientWidth + 1).map(el => el.textContent));
+    expect(overflow, String(width)).toEqual([]);
+  }
+});
+
 test('IPA opens simple on every screen without overriding a manual choice on resize', async ({ page }) => {
   for (const width of [320, 375, 767, 768, 1024, 1440]) {
     await page.setViewportSize({ width, height: 900 });

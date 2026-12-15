@@ -65,6 +65,49 @@ test('tree assistant reveals from the side and releases focus on dismissal', asy
   await expect(panel).toHaveCSS('transition-duration', '0s');
 });
 
+test('IPA details enter, update in place and exit when a chart example plays', async ({ page }) => {
+  await page.goto('/library/ipa');
+  const panel = page.locator('.ipa-detail');
+  const first = page.locator('[data-ipa="i"] .ipa-symbol');
+  const next = page.locator('[data-ipa="ɪ"] .ipa-symbol');
+  await expect(first).toBeEnabled();
+  await page.locator('audio').evaluate((el: HTMLAudioElement) => { el.muted = true; });
+  const events = await page.evaluateHandle(() => {
+    const runs: string[] = [];
+    document.addEventListener('transitionrun', event => {
+      const el = event.target as Element;
+      if (el.matches('.ipa-detail')) runs.push('panel:' + event.propertyName);
+      if (el.matches('.ipa-detail-head strong, .ipa-detail-body > div')) runs.push('content:' + event.propertyName);
+    });
+    return runs;
+  });
+  await first.click();
+  await panel.evaluate(el => Promise.allSettled(el.getAnimations({ subtree: true }).map(animation => animation.finished)));
+  await expect(panel).toHaveCSS('opacity', '1');
+  expect(await events.evaluate(runs => runs.splice(0))).toEqual(expect.arrayContaining(['panel:transform', 'panel:opacity']));
+  const original = await panel.evaluateHandle(el => el);
+  await next.click();
+  await expect(panel).toHaveAttribute('data-symbol', 'ɪ');
+  expect(await original.evaluate(element => element.isConnected)).toBe(true);
+  await original.dispose();
+  await expect.poll(() => events.evaluate(runs => runs.includes('content:transform'))).toBe(true);
+  expect(await events.evaluate(runs => runs.splice(0))).not.toContain('panel:opacity');
+  await page.locator('[data-ipa="ɪ"] .ipa-word').click();
+  await expect(panel).toHaveCount(0);
+  expect(await events.evaluate(runs => runs.splice(0))).toEqual(expect.arrayContaining(['panel:transform', 'panel:opacity']));
+  await first.press('Enter');
+  await expect(panel).toHaveCSS('transition-duration', '0s');
+  await panel.locator('.ipa-close').click();
+  await page.keyboard.press('Tab');
+  // Switching to keyboard input during the pointer exit must not flash the dock back on.
+  expect(await panel.evaluateAll(nodes => nodes.every(el => {
+    el.getAnimations().forEach(animation => animation.finish());
+    return getComputedStyle(el).opacity === '0';
+  }))).toBe(true);
+  await expect(panel).toHaveCount(0);
+  await events.dispose();
+});
+
 test('IPA view indicator follows direction and the detail dock can reopen during dismissal', async ({ page }) => {
   await page.goto('/library/ipa');
   const modes = page.locator('.ipa-view-switch');
