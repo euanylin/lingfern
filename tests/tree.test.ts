@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { inflateSync } from 'node:zlib';
+import treeFont from '../src/app/fern-tree-font.json';
 import { resolvePos, type WordNetPos } from '../src/shared/wordnet-pos';
 
 // The installed Open English WordNet buckets, read the way the page reads them. The grammar and
@@ -156,7 +156,7 @@ it('scales an oversized PDF page while keeping one page', () => {
   const wide = drawTree(`[S ${Array.from({ length: 400 }, (_, index) => `[X${index}]`).join(' ')}]`);
   const layout = layoutTree(wide);
   expect(layout.width).toBeGreaterThan(14400);
-  const text = new TextDecoder().decode(treePdf(layout, layout.nodes.map(() => null)));
+  const text = new TextDecoder().decode(treePdf(layout));
   const box = /\/MediaBox \[0 0 (\d+) (\d+)\]/.exec(text)!;
   expect(Number(box[1])).toBeLessThanOrEqual(14400);
   expect(Number(box[2])).toBeLessThanOrEqual(14400);
@@ -228,7 +228,7 @@ it('moves and inserts dependency siblings in surface order while retaining their
 it('draws tree branches as vectors and keeps non-Latin labels as text', () => {
   const layout = layoutTree(drawTree('(S NP)'));
   const edge = layout.edges[0];
-  const pdf = treePdf(layout, layout.nodes.map(() => null));
+  const pdf = treePdf(layout);
   const text = new TextDecoder().decode(pdf);
   expect(text.startsWith('%PDF-1.4\n')).toBe(true);
   expect(text.endsWith('%%EOF')).toBe(true);
@@ -238,19 +238,42 @@ it('draws tree branches as vectors and keeps non-Latin labels as text', () => {
   expect(text).toContain('(NP) Tj');
   expect(text).toContain('0 0 0 RG');
   expect(text).not.toContain('/DCTDecode');
-  const chinese = layoutTree(drawTree('(中 文)'));
-  const bitmap = { width: 1, height: 1, cssWidth: 8, cssHeight: 8, rgb: new Uint8Array([0, 0, 0]) };
-  const painted = treePdf(chinese, chinese.nodes.map(() => bitmap));
-  const images = [...Buffer.from(painted).toString('latin1').matchAll(/\/Filter \/FlateDecode \/Length (\d+) >>\nstream\n/g)];
-  expect(images).toHaveLength(chinese.nodes.length);
-  for (const entry of images) {
-    const start = entry.index + entry[0].length;
-    expect(new Uint8Array(inflateSync(painted.subarray(start,start+Number(entry[1]))))).toEqual(bitmap.rgb);
-  }
-  const paintedText = new TextDecoder().decode(painted).toLowerCase();
-  expect(paintedText).toContain('/flatedecode');
-  expect(paintedText).toContain('feff4e2d');
-  expect(paintedText).not.toContain('/dctdecode');
+});
+
+it('uses embedded text for syntax symbols and multilingual edge labels', () => {
+  const layout = layoutTree(drawTree('(T′ who₁ ∅ t₂)'));
+  layout.edges[0].label = 'θ→β';
+  const pdf = Buffer.from(treePdf(layout, treeFont)).toString('latin1');
+  expect(pdf).toContain('/FontFile2');
+  expect(pdf).toContain('/ToUnicode');
+  expect(pdf).not.toContain('/Subtype /Image');
+  expect(pdf.match(/> Tj/g)).toHaveLength(layout.nodes.length + 1);
+  for (const char of '′₁∅₂θ→β') expect(pdf).toContain(`<${char.charCodeAt(0).toString(16).padStart(4, '0')}>`);
+});
+
+it('fits long labels to their nodes and keeps joining letters together', () => {
+  const layout = layoutTree(drawTree('(S N)'));
+  layout.nodes[0].label = 'W'.repeat(100);
+  layout.nodes[1].label = 'كلمة';
+  const fallback = vi.fn(() => ({ width: 1000, path: '0 0 400 400 re f' }));
+  const pdf = Buffer.from(treePdf(layout, treeFont, fallback)).toString('latin1');
+  expect(fallback).toHaveBeenCalledExactlyOnceWith('كلمة');
+  const scale = Number(/(0\.\d+) 0 0 1 [\d.]+ [\d.]+ Tm/.exec(pdf)![1]);
+  expect(scale * 100 * treeFont.glyphs.W[1] * 16 / 1000).toBeLessThanOrEqual(layout.nodes[0].width);
+});
+
+it('reuses missing glyphs and splits fallback fonts at the single-byte limit', () => {
+  const layout = layoutTree(drawTree('(A B C)'));
+  const chars = Array.from({ length: 256 }, (_, i) => String.fromCodePoint(0x4e00 + i));
+  layout.nodes[0].label = chars.slice(0, 128).join('');
+  layout.nodes[1].label = chars.slice(128).join('');
+  layout.nodes[2].label = '一𠀀';
+  const fallback = vi.fn(() => ({ width: 1000, path: '0 0 400 400 re f' }));
+  const pdf = Buffer.from(treePdf(layout, treeFont, fallback)).toString('latin1');
+  expect(fallback).toHaveBeenCalledTimes(257);
+  expect(pdf.match(/\/Subtype \/Type3/g)).toHaveLength(2);
+  expect(pdf).toContain('<02> <d840dc00>');
+  expect(pdf).not.toContain('/Subtype /Image');
 });
 
 it('lays out a tidy tree with variable widths, heights and centered parents', () => {
@@ -288,7 +311,7 @@ it('assigns one dependency arc level per distinct span and marks arrow ends', ()
   const svg = treeSvg(layout, { line: '#D6D3CA' });
   expect(svg).toContain('stroke-width="1.5"');
   expect(svg).toContain('fill="#000" stroke="none"');
-  const pdf = new TextDecoder().decode(treePdf(layout, layout.nodes.map(() => null)));
+  const pdf = new TextDecoder().decode(treePdf(layout));
   expect(pdf).toContain(' c\n');
   expect(pdf).toContain('h\nf');
 });
@@ -364,7 +387,7 @@ it('draws dependency arcs, edge roles and stacked feature labels', () => {
   expect(placed.edges.map(edge => edge.label).sort()).toEqual(['det', 'nsubj']);
   expect(placed.edges.every(edge => edge.bend && edge.bend > 0)).toBe(true);
   expect(treeSvg(placed, { line: '#000' })).toContain(' Q ');
-  const pdf = new TextDecoder().decode(treePdf(placed, placed.nodes.map(() => null)));
+  const pdf = new TextDecoder().decode(treePdf(placed));
   expect(pdf).toContain(' c\n');
   expect(pdf).toContain('(nsubj) Tj');
   const cat = projective.nodes.find(node => node.label === 'cat')!;
@@ -399,7 +422,7 @@ it('draws dependency arcs, edge roles and stacked feature labels', () => {
   const matrix = layoutTree(drawTree('["NP|CASE nom|NUM sg" N]', 'constituency', lookup));
   expect(matrix.nodes[0].height).toBe(70);
   expect(treeSvg(matrix, { line: '#000' })).toContain('<tspan');
-  expect(new TextDecoder().decode(treePdf(matrix, matrix.nodes.map(() => null)))).toContain('(CASE nom) Tj');
+  expect(new TextDecoder().decode(treePdf(matrix))).toContain('(CASE nom) Tj');
   const legacy = treeDiagramSchema.parse({ root: 'n1', nodes: [{ id: 'n1', label: 'S', children: ['n2'] }, { id: 'n2', label: 'NP', children: [] }] });
   expect(legacy.kind).toBeUndefined();
   expect(layoutTree(legacy).edges[0].bend).toBeUndefined();
@@ -762,4 +785,22 @@ it('attaches a restrictive object relative below the determiner and preserves a 
   expect(restrictive).toContain("(NP (Det The) (N' (N' (N book)) (CP");
   const supplementary = shape(drawTree('The book, which I read, is old.', 'xbar'));
   expect(supplementary).toContain("(NP (NP (Det The) (N' (N book))) (, ,) (CP");
+});
+
+it('keeps long dependency roles and all rows within the shared export bounds', () => {
+  const diagram = drawTree('1 A 2 dep\n2 B 0 root');
+  const child = diagram.nodes.find(node => node.label === 'A')!;
+  const rows = ['T′', '中文', '∅', 'ɑ̃', 'who₁', 't₂'];
+  child.label = rows.join('|');
+  child.role = 'X'.repeat(80);
+  const layout = layoutTree(diagram);
+  const [edge] = layout.edges;
+  const center = (edge.x1 + edge.x2) / 2;
+  expect(center).toBeGreaterThan(80 * 8 / 2);
+  expect(layout.width - center).toBeGreaterThan(80 * 8 / 2);
+  expect(layout.height - edge.y2).toBeGreaterThan(18 * rows.length);
+  const svg = treeSvg(layout, {line:'#000'}, () => 2000);
+  expect(svg).toContain('lengthAdjust="spacingAndGlyphs"');
+  expect(svg.match(/<tspan /g)).toHaveLength(rows.length);
+  expect(svg).not.toContain('<image');
 });

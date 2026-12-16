@@ -9,7 +9,7 @@ import { discourseAdverb, headIndex, isFiniteVerbPhrase, isQuotedWhQuestion, isR
 import { fallbackPos, fallbackVerbReadings } from './tree-lexicon';
 import { dependencyReadings, syntaxReadings, type Reading } from './tree-ambiguity';
 export { blankTree, isClearedTree, orderedDependencyNodes, treeDiagramSchema, treeFormRoot, treeForms, type TreeDiagram, type TreeForm } from './tree-diagram';
-export { estimateLabelWidth, labelLines, layoutTree, treeArrowPath, treeArrowPoints, treeEdgeLabelPoint, treePdf, treeSvg, type TreeLayout, type TreePdfLabel } from './tree-render';
+export { estimateLabelWidth, labelLines, layoutTree, treeArrowPath, treeArrowPoints, treeEdgeLabelPoint, treePdf, treeSvg, type TreeLayout } from './tree-render';
 
 type Raw = { label: string; children: Raw[]; writtenRole?: string };
 // The built-in example must render identically before and after hydration.

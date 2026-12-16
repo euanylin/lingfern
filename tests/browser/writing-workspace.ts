@@ -5,7 +5,7 @@ export { replaceWritingText } from './writing-input';
 export function writingFixturePdf(label: string) {
   return Buffer.from(treePdf({ width: 400, height: 80, edges: [],
     nodes: [{ id: 'fixture', label, x: 20, y: 20, width: 360, height: 40 }],
-  }, [null]));
+  }));
 }
 
 export async function openWritingPanels(page: Page, ...names: ('documents' | 'assistant')[]) {

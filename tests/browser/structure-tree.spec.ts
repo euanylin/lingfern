@@ -1,6 +1,5 @@
 import { expect, test, type Locator, type Page, type Route } from '@playwright/test';
 import { readFileSync } from 'node:fs';
-import { inflateSync } from 'node:zlib';
 import type { TreeDiagram } from '../../src/shared/tree-diagram';
 import { languagePacks } from '../../src/locales';
 import { openWritingPanels } from './writing-workspace';
@@ -1219,20 +1218,109 @@ test('generates, edits and restores morphology offline in the installed mobile a
   } finally { await context.close(); }
 });
 
-test('PDF readers can decode the actual pixels for Unicode annotations and affix labels',async ({page}) => {
+test('exports multiline dependency labels, arrows and editable SVG text across all graphic formats', async ({page}) => {
+  await page.emulateMedia({reducedMotion:'reduce'});
+  await open(page);
+  const rows = ['T′', '形容词', 'who₁', 't₂', '∅', 'ɑ̃', 'A & B', 'end'];
+  const role = '主语 & <关系> nsubj';
+  const input = { kind:'dependency', form:'dependency', root:'n2', nodes:[
+    {id:'n1',order:1,label:rows.join('|'),role,children:[]},
+    {id:'n2',order:2,label:'语法  Test',children:['n1']},
+  ] };
+  await field(page).fill(JSON.stringify(input));
+  await field(page).press('Enter');
+  await expect(board(page).locator('.tree-edge-label')).toHaveText(role);
+  const json = await download(page,'JSON');
+  expect(JSON.parse(json)).toMatchObject(input);
+  await page.locator('#tree-label').fill('temporary');
+  await field(page).fill(json);
+  await field(page).press('Enter');
+  await expect(board(page).locator('[data-tree-node=n2]')).toHaveText('语法  Test');
+  expect(JSON.parse(await download(page,'JSON'))).toEqual(JSON.parse(json));
+
+  const pdf = (await downloadBytes(page,'PDF')).toString('latin1');
+  expect(pdf).not.toContain('/Subtype /Image');
+  expect(pdf).toContain('/ActualText <feff');
+  const svg = await download(page,'SVG');
+  const parsed = await page.evaluate(source => {
+    const doc = new DOMParser().parseFromString(source,'image/svg+xml');
+    return {
+      errors:doc.querySelectorAll('parsererror,image,foreignObject,script').length,
+      paths:doc.querySelectorAll('path').length,
+      labels:[...doc.querySelectorAll('text')].map(item => item.textContent),
+      rows:[...doc.querySelectorAll('tspan')].map(item => item.textContent),
+      width:Number(doc.documentElement.getAttribute('width')), height:Number(doc.documentElement.getAttribute('height')),
+    };
+  },svg);
+  expect(parsed).toMatchObject({errors:0,paths:2,labels:[role,rows.join(''),'语法  Test'],rows});
+  expect(parsed.height).toBeGreaterThan(18 * rows.length + 60);
+  for (const format of ['PNG','WebP','JPEG']) {
+    const bytes = await downloadBytes(page,format);
+    if (format === 'JPEG') expect(bytes.readUInt16BE(0)).toBe(0xffd8);
+    if (format === 'PNG') expect(bytes.toString('ascii',1,4)).toBe('PNG');
+    if (format === 'WebP') expect(bytes.toString('ascii',8,12)).toBe('WEBP');
+    const image = await page.evaluate(async src => {
+      const image = new Image();
+      image.src = src;
+      await image.decode();
+      const canvas = document.createElement('canvas');
+      const width = canvas.width = image.naturalWidth, height = canvas.height = image.naturalHeight;
+      const context = canvas.getContext('2d')!;
+      context.drawImage(image,0,0);
+      const pixels = context.getImageData(0,0,width,height).data;
+      const ink = new Set<number>();
+      for (let i=0; i<pixels.length; i+=4) {
+        if (pixels[i+3] > 100 && pixels[i] < 100) ink.add(Math.floor(i / 4 / width));
+      }
+      return {width,height,corner:[...pixels.slice(0,4)],top:Math.min(...ink),bottom:Math.max(...ink)};
+    },'data:image/'+format.toLowerCase()+';base64,'+bytes.toString('base64'));
+    expect(image.width).toBe(parsed.width * 2);
+    expect(image.height).toBe(parsed.height * 2);
+    expect(image.corner).toEqual(format === 'JPEG' ? [255,255,255,255] : [0,0,0,0]);
+    expect(image.top).toBeLessThan(100);
+    expect(image.bottom).toBeGreaterThan(image.height - 80);
+    expect(image.bottom).toBeLessThan(image.height - 30);
+  }
+});
+
+test('large exported JSON bypasses sentence truncation and keeps the original text', async ({page}) => {
+  await open(page);
+  const source = 'a'.repeat(199990);
+  const original = {root:'n1', nodes:[{id:'n1',label:'Large',children:[]}],
+    analysis:{mode:'syntax',language:'en',convention:'standard',original:source}};
+  const paste = async (value: string) => {
+    await field(page).evaluate((el,text) => {
+      const clipboardData = new DataTransfer();
+      clipboardData.setData('text/plain',text);
+      el.dispatchEvent(new ClipboardEvent('paste',{clipboardData,bubbles:true,cancelable:true}));
+    },value);
+    await field(page).press('Enter');
+  };
+  await paste(JSON.stringify(original));
+  await expect(root(page)).toHaveText('Large');
+  const json = await download(page,'JSON');
+  expect(json.length).toBeGreaterThan(200_000);
+  expect(JSON.parse(json)).toEqual(original);
+  await page.locator('#tree-label').fill('Other');
+  await paste(json);
+  await expect(root(page)).toHaveText('Large');
+  expect(await field(page).inputValue()).toBe(source);
+});
+
+test('PDF readers can extract Unicode annotations, syntax symbols and affix labels as text',async ({page}) => {
   await open(page);
   await chooseMode(page,'形态树');
   await generate(page,'governmental');
   await restoreDetailedDraft(page);
-  await page.locator('#tree-label').fill('形容词 · ɑ̃ ɲ ∅');
+  await page.locator('#tree-label').fill('形容词 · ɑ̃ ɲ ∅ T′ who₁ t₂');
   const bytes = await downloadBytes(page,'PDF');
-  const images = [...bytes.toString('latin1').matchAll(/\/Subtype \/Image \/Width (\d+) \/Height (\d+).*?\/FlateDecode \/Length (\d+) >>\nstream\n/g)];
-  expect(images).toHaveLength(3);
-  for (const match of images) {
-    const start = match.index + match[0].length;
-    const data = inflateSync(bytes.subarray(start,start+Number(match[3])));
-    expect(data.length).toBe(Number(match[1])*Number(match[2])*3);
-    expect(data.some(value=>value < 100)).toBe(true);
+  expect(bytes.toString('latin1')).not.toContain('/Subtype /Image');
+  const text = await page.evaluate(async data => {
+    const { pdfText } = await import('/src/app/writing/pdfImport.ts' as string);
+    return pdfText(Uint8Array.from(data));
+  }, [...bytes]);
+  for (const label of ['形容词', 'ɑ̃', 'ɲ', '∅', 'T′', 'who₁', 't₂', '→', '-ment', '-al']) {
+    expect(text).toContain(label);
   }
 });
 

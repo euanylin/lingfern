@@ -262,7 +262,7 @@ test('dependency relation labels align between the editor and SVG export', async
   expect(Number(/<text [^>]* y="([^"]+)"[^>]*>nsubj<\/text>/u.exec(svg)?.[1])).toBeCloseTo(y, 2);
 });
 
-test('rejects a PNG encoder fallback when WebP was requested', async ({ page }) => {
+test('encodes a real WebP even when the browser returns PNG', async ({ page }) => {
   await page.addInitScript(() => {
     const toBlob = HTMLCanvasElement.prototype.toBlob;
     HTMLCanvasElement.prototype.toBlob = function (callback, type, quality) {
@@ -274,8 +274,19 @@ test('rejects a PNG encoder fallback when WebP was requested', async ({ page }) 
   await page.getByRole('button', { name: '导出', exact: true }).click();
   await exportDialog.getByRole('button', { name: '格式: .svg' }).click();
   await exportDialog.getByRole('option', { name: 'WebP', exact: true }).click();
+  const pending = page.waitForEvent('download');
   await exportDialog.getByRole('button', { name: '保存', exact: true }).click();
-  await expect(exportDialog.getByRole('alert')).toContainText('导出失败');
+  const file = await pending;
+  expect(file.suggestedFilename()).toMatch(/\.webp$/);
+  const bytes = await readFile((await file.path())!);
+  expect(bytes.toString('ascii', 0, 4)).toBe('RIFF');
+  expect(bytes.toString('ascii', 8, 16)).toBe('WEBPVP8L');
+  expect(await page.evaluate(async src => {
+    const image = new Image();
+    image.src = src;
+    await image.decode();
+    return image.naturalWidth;
+  }, 'data:image/webp;base64,' + bytes.toString('base64'))).toBeGreaterThan(100);
 });
 
 test('a picker closes and stops accepting choices when disabled', async ({ page }) => {

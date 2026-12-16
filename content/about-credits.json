@@ -75,6 +75,13 @@
       "role": "Trackpad and wheel gesture handling."
     },
     {
+      "name": "emf-converter",
+      "license": "Apache-2.0",
+      "url": "https://github.com/ChristopherVR/emf-converter",
+      "packages": ["emf-converter"],
+      "role": "Encodes tree diagrams as lossless WebP images when the browser cannot export WebP directly."
+    },
+    {
       "name": "fflate",
       "license": "MIT",
       "url": "https://github.com/101arrowz/fflate",

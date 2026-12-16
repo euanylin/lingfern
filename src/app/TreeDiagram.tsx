@@ -1,7 +1,7 @@
 import { keyboardClick } from './cardInteraction';
 import { isImeKey, SingleLineField } from './SingleLineField';
 import { messages } from '../locales';
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type DragEvent, type KeyboardEvent, type PointerEvent as ReactPointerEvent, type RefObject } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ClipboardEvent, type CSSProperties, type DragEvent, type KeyboardEvent, type PointerEvent as ReactPointerEvent, type RefObject } from 'react';
 import { createPortal, flushSync } from 'react-dom';
 import type { Locale } from '../shared/content';
 import { findSavedTree, recordTree } from '../data/lookupHistory';
@@ -20,7 +20,7 @@ import { candidateChoices } from '../shared/tree-candidates';
 import type { ProjectedTree } from '../shared/tree';
 
 import { morphologyView } from '../shared/morphology-view';
-import { editableTree, parseStructure, syntaxDefaults } from './StructureTools';
+import { editableTree, maxStructureLength, parseStructure, syntaxDefaults } from './StructureTools';
 import { TheoryPanel, theoryLabel, useTreePreferences } from './structure/TheoryPanel';
 import { inferTheory, type TreeTheory } from '../shared/tree-theory';
 import { convertTheory, convertible } from '../shared/theory-conversion';
@@ -244,6 +244,9 @@ export function TreeDiagram({ locale, profileId, initialQuery = '', disabled: pr
   localeRef.current = locale;
   const sourceRef = useRef<HTMLTextAreaElement>(null);
   const [source, setSource] = useState(exampleSentence);
+  // Exported JSON can exceed the source limit. Stage it separately until Enter
+  // so it is never truncated, saved as a sentence or copied into undo history.
+  const [largeJson, setLargeJson] = useState<string>();
   const [sourceState, setSourceState] = useState<TreeSourceState>('input');
   const [draggingId, setDraggingId] = useState<string>();
   const [dropId, setDropId] = useState<string>();
@@ -655,7 +658,7 @@ export function TreeDiagram({ locale, profileId, initialQuery = '', disabled: pr
     if (!field) return;
     field.style.height = '0px';
     field.style.height = `${field.scrollHeight}px`;
-  }, [source, frame.width, morph]);
+  }, [source, largeJson, frame.width, morph]);
   useEffect(() => {
     if (profilePending) return;
     const query = initialQuery.trim();
@@ -772,8 +775,18 @@ export function TreeDiagram({ locale, profileId, initialQuery = '', disabled: pr
     }
     if (!keepRequestedForm) requestedForm.current = form;
   };
+  function pasteStructure(event: ClipboardEvent<HTMLTextAreaElement>) {
+    const text = event.clipboardData.getData('text/plain');
+    if (text.length <= maxTreeSourceLength || !text.trimStart().startsWith('{')) return;
+    event.preventDefault();
+    if (text.length > maxStructureLength) { setProblem(ui.invalid); return; }
+    edited(true);
+    setLargeJson(text);
+  }
   const editSource = (value: string) => {
     edited(true);
+    if (value.length > maxTreeSourceLength) { setLargeJson(value); return; }
+    setLargeJson(undefined);
     setSource(value);
     setSourceState('input');
   };
@@ -798,6 +811,7 @@ export function TreeDiagram({ locale, profileId, initialQuery = '', disabled: pr
     setGenerated(step.generated);
     commitForm(step.form);
     setSelected(step.selected);
+    setLargeJson(undefined);
     setSource(step.source);
     setSourceState(step.sourceState);
     setDraft(step.diagram.nodes.find(node => node.id === step.selected)!.label);
@@ -828,6 +842,7 @@ export function TreeDiagram({ locale, profileId, initialQuery = '', disabled: pr
     setDiagram(blank);
     setWork({ workId: newId(), detailed: work.detailed, flipped: work.flipped });
     setGenerated(false);
+    setLargeJson(undefined);
     setSource('');
     setSourceState('input');
     setSelected(blank.root);
@@ -1071,6 +1086,7 @@ export function TreeDiagram({ locale, profileId, initialQuery = '', disabled: pr
       try { importBoard(parseStructure(text)); } catch { setProblem(ui.invalid); }
       return;
     }
+    if (text.length > maxTreeSourceLength) { setProblem(ui.invalid); return; }
     const { signal, current, finish } = beginDraw();
     const apply = ({diagram:next,readings,basis}: ProjectedTree, written: boolean) => {
       if (!current()) return;
@@ -1298,7 +1314,11 @@ export function TreeDiagram({ locale, profileId, initialQuery = '', disabled: pr
   }
   // Prefer edited labels, then fall back to the source sentence.
   const defaultName = () => {
-    if (morph) return (work.title || info.original || diagram.nodes[0].label).replace(/[<>:"/\\|?*]/g,'-').slice(0,70) + (work.group && !work.title ? '-' + work.workId.slice(0,5) : '');
+    if (morph) {
+      const stem = (work.title || info.original || diagram.nodes[0].label).slice(0,70)
+        .replace(/[<>:"/\\|?*\p{C}]+/gu,'-').replace(/[. ]+$/u,'');
+      return (stem || 'morphology-tree') + (work.group && !work.title ? '-' + work.workId.slice(0,5) : '');
+    }
     const drawn = treeFileName(diagram);
     const name = drawn === 'syntax-tree' && writtenTreeInputHint(source) === false ? sentenceFileName(source) ?? drawn : drawn;
     return work.group ? work.title || name.slice(0,74) + '-' + work.workId.slice(0,5) : name;
@@ -1441,7 +1461,7 @@ export function TreeDiagram({ locale, profileId, initialQuery = '', disabled: pr
     {notice && <p role="status">{notice}</p>}
   </>;
   const sourceLabel = morph ? ui.word : t.source;
-  const sourceField = <label className="reference-search tree-source"><span className="tree-source-head">{sourceLabel}{showGeneratedReference && <small id="tree-generated-reference" className="tree-generated-note">{unresolvedWord ? ui.unknown : t.generatedReference}{incompleteDerivation && <> <span id="tree-generated-note">{t.incomplete}</span></>}</small>}</span><textarea autoComplete="off" id="tree-source" dir="ltr" enterKeyHint="go" aria-label={sourceLabel} aria-describedby={showGeneratedReference ? "tree-generated-reference" : undefined} ref={sourceRef} rows={1} value={source} maxLength={maxTreeSourceLength} disabled={disabled} onFocus={event => noteSymbolField(event.currentTarget)} onBlur={event => noteSymbolField(event.currentTarget)} onChange={event => editSource(event.target.value)} onKeyDown={event => { if (event.key === 'Enter' && !event.shiftKey && !isImeKey(event.nativeEvent)) { event.preventDefault(); draw(event.currentTarget.value); } }}/></label>;
+  const sourceField = <label className="reference-search tree-source"><span className="tree-source-head">{sourceLabel}{showGeneratedReference && <small id="tree-generated-reference" className="tree-generated-note">{unresolvedWord ? ui.unknown : t.generatedReference}{incompleteDerivation && <> <span id="tree-generated-note">{t.incomplete}</span></>}</small>}</span><textarea autoComplete="off" id="tree-source" dir="ltr" enterKeyHint="go" aria-label={sourceLabel} aria-describedby={showGeneratedReference ? "tree-generated-reference" : undefined} ref={sourceRef} rows={1} value={largeJson ?? source} onPaste={pasteStructure} maxLength={largeJson ? maxStructureLength : maxTreeSourceLength} disabled={disabled} onFocus={event => noteSymbolField(event.currentTarget)} onBlur={event => noteSymbolField(event.currentTarget)} onChange={event => editSource(event.target.value)} onKeyDown={event => { if (event.key === 'Enter' && !event.shiftKey && !isImeKey(event.nativeEvent)) { event.preventDefault(); draw(event.currentTarget.value); } }}/></label>;
   const candidates = work.group ? works.filter(item => item.group === work.group && (item.diagram.analysis?.parsedAs ?? item.form) === (info.parsedAs ?? form)
     && item.diagram.analysis?.original === info.original
     && (item.diagram.analysis?.mode ?? 'syntax') === info.mode) : [];

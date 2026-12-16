@@ -1,3 +1,4 @@
+import treeFont from '../src/app/fern-tree-font.json';
 import { readFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
 import { drawTree, layoutTree, moveConstituent, sentenceFileName, treeFileName, treePdf, treeSvg, treeText, treeDiagramSchema, cancelMovement, type TreeDiagram } from '../src/shared/tree';
@@ -115,8 +116,7 @@ it('draws only parent-child branches for coindexed phrase nodes', () => {
   expect(svg).not.toContain('<path');
   expect(svg.match(/<line /g)).toHaveLength(4);
   expect(svg).toContain('t₂');
-  const bitmap = { width: 1, height: 1, cssWidth: 1, cssHeight: 1, rgb: new Uint8Array(3) };
-  const pdf = new TextDecoder().decode(treePdf(indexed, indexed.nodes.map(() => bitmap)));
+  const pdf = new TextDecoder().decode(treePdf(indexed, treeFont));
   expect(pdf.match(/^S$/gm)).toHaveLength(4);
   expect(pdf).not.toContain('\nh\nf\n');
 });
