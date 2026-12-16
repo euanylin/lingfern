@@ -10,7 +10,7 @@ import { applyWritingSync } from '../src/data/writingSync';
 import { copyProfileForAccount } from '../src/data/syncAccount';
 import { purgeWriting, readWritingDocument, saveWriting } from '../src/data/writing';
 import { recordTree } from '../src/data/lookupHistory';
-import { restoreTreeChats, saveTreeDraft } from '../src/data/treeDraft';
+import { readTreeDraft, restoreTreeChats, saveTreeDraft } from '../src/data/treeDraft';
 import { drawTree } from '../src/shared/tree';
 import { commitGarden, readGarden } from '../src/data/garden';
 import { cat } from '../src/growth/cat';
@@ -156,6 +156,22 @@ it('leaves an oversized unlinked document and its chat local without blocking an
   expect(await readChats(local)).toEqual([chat]);
   await receive(rows);
   expect(await readChats({ ...writing, profileId: 'b' })).toEqual([other]);
+});
+
+it('keeps long tree replies, change logs and whole threads through local saves and opt-in sync',async()=>{
+  const diagram = drawTree('[S [NP Birds] [VP sing]]');
+  const snapshotId = await recordTree('a','Birds',diagram);
+  const workId = crypto.randomUUID();
+  const chat=sample();
+  chat.messages=Array.from({length:12},()=>sample().messages).flat();
+  chat.messages.push({role:'assistant',content:'x'.repeat(31999)+'📄'+ '说明'.repeat(22000),changes:'修改'.repeat(39000)});
+  await saveTreeDraft('a',{workId,snapshotId,title:'Birds',source:'Birds sing',diagram,form:'constituency',generated:false,
+    chatId:chat.id,chat:chat.messages,chatUpdated:chat.updated});
+  expect((await readTreeDraft('a'))?.chat).toEqual(chat.messages);
+  await setChatSync('a',scope,true);
+  const rows=await seal();
+  await receive(rows);
+  expect(await readChats({profileId:'b',area:'tree',target:crypto.randomUUID(),snapshotId})).toEqual([chat]);
 });
 
 it('links active and archived tree chats to the named snapshot only, without shipping other drafts', async () => {

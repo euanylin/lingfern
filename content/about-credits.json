@@ -5,28 +5,28 @@
       "license": "Apache-2.0",
       "url": "https://github.com/eigenpal/docx-editor",
       "packages": ["@docx-editor.dev/core", "@docx-editor.dev/i18n", "@docx-editor.dev/react"],
-      "role": "Edits paginated Word documents and section layout locally."
+      "role": "Displays and edits DOCX files page by page and checks the assistant’s proposed edits on a local copy before saving."
     },
     {
       "name": "docx",
       "license": "MIT",
       "url": "https://github.com/dolanmiu/docx",
       "packages": ["docx"],
-      "role": "Creates Word documents with embedded media."
+      "role": "Creates DOCX files from drafts, assistant suggestions and recovered text. Supports formatting and embedded images."
     },
     {
       "name": "documents.js",
       "license": "MIT",
       "url": "https://github.com/ExaDev/documents.js",
       "packages": ["archive-codec", "doc-codec", "ooxml.js"],
-      "role": "Reads legacy Word files and their document containers locally."
+      "role": "Converts Word 97–2003 DOC files to DOCX in the browser and supports export back to DOC."
     },
     {
       "name": "Mammoth",
       "license": "BSD-2-Clause",
       "url": "https://github.com/mwilliamson/mammoth.js",
       "packages": ["mammoth"],
-      "role": "Imports Word documents and embedded media."
+      "role": "Converts DOCX content to HTML for text extraction, Markdown copies and formatted exports."
     },
     {
       "name": "PDF.js",
@@ -52,7 +52,7 @@
       "packages": [
         "dexie"
       ],
-      "role": "IndexedDB learning records, settings and transactions."
+      "role": "Stores learning records, settings, drafts and document versions in IndexedDB."
     },
     {
       "name": "Workbox",
@@ -81,7 +81,7 @@
       "packages": [
         "fflate"
       ],
-      "role": "ZIP import and export, plus PDF stream compression."
+      "role": "Unpacks and rebuilds DOCX files, handles ZIP imports and exports, and compresses PDF streams."
     },
     {
       "name": "Zod",
@@ -120,6 +120,13 @@
       "role": "Requests to the GitHub API."
     },
     {
+      "name": "ProseMirror Model",
+      "license": "MIT",
+      "url": "https://github.com/ProseMirror/prosemirror-model",
+      "packages": [],
+      "role": "Compares document structure, text and formatting to detect empty or unchanged assistant edits. Used through Tiptap."
+    },
+    {
       "name": "Tiptap",
       "license": "MIT",
       "url": "https://github.com/ueberdosis/tiptap",
@@ -141,7 +148,7 @@
       "packages": [
         "marked"
       ],
-      "role": "Renders assistant replies as GitHub Flavored Markdown, including tables, task lists, images, fenced SVG and Mermaid diagrams."
+      "role": "Parses GitHub Flavored Markdown in assistant replies, including tables, task lists and code blocks. Lingfern passes diagram blocks to dedicated renderers."
     },
     {
       "name": "DOMPurify",
@@ -150,7 +157,7 @@
       "packages": [
         "dompurify"
       ],
-      "role": "Removes unsafe markup from writing HTML and assistant replies. SVG styles stay inside the reply, and SVG scripts run only in a sandboxed frame."
+      "role": "Sanitises imported HTML and assistant replies. Lingfern isolates interactive SVG figures in sandboxed frames."
     },
     {
       "name": "KaTeX",
@@ -159,7 +166,7 @@
       "packages": [
         "katex"
       ],
-      "role": "Offline mathematical notation in Writing and assistant replies, including a delimited number such as $5$."
+      "role": "Renders mathematical notation locally in Writing and assistant replies."
     },
     {
       "name": "Mermaid",
@@ -168,7 +175,7 @@
       "packages": [
         "mermaid"
       ],
-      "role": "Draws Mermaid diagrams in assistant replies on this device. Layout uses dagre so the ELK engine is not downloaded."
+      "role": "Draws Mermaid diagrams in assistant replies on this device."
     },
     {
       "name": "Graphviz",

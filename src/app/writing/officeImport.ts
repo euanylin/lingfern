@@ -1,5 +1,5 @@
 import { zipSync } from 'fflate';
-import { writingDocxLimit } from '../../shared/writing';
+import { writingDocxLimit, writingLimit } from '../../shared/writing';
 import { unpackZip } from '../../data/zip';
 
 const office = 'urn:oasis:names:tc:opendocument:xmlns:';
@@ -178,22 +178,43 @@ export function assertWordPackage(files: Record<string, Uint8Array>) {
 export async function importOffice(bytes: Uint8Array<ArrayBuffer>, kind: 'docx' | 'odt', textOnly = false) {
   const files = officePackage(bytes);
   if (kind === 'odt') return odtHtml(files, textOnly);
-  return wordHtml(files, undefined, textOnly);
+  return wordHtml(files, { textOnly });
 }
 
-export async function wordHtml(files: Record<string, Uint8Array>, styleMap?: string[], textOnly = false, keepEmpty = false) {
+export async function wordHtml(files: Record<string, Uint8Array>, {
+  styleMap, textOnly = false, keepEmpty = false, projection = false,
+}: { styleMap?: string[]; textOnly?: boolean; keepEmpty?: boolean; projection?: boolean } = {}) {
   assertWordPackage(files);
   const { convertToHtml, images } = await import('mammoth');
+  let imageSize = 0;
+  let withoutImages = textOnly;
   // Convert validated members without resolving external links.
   const result = await convertToHtml({ arrayBuffer: new Uint8Array(zipSync(files, { level: 0 })).buffer }, {
-    externalFileAccess: false, styleMap, ignoreEmptyParagraphs: !keepEmpty,
+    externalFileAccess: false, includeEmbeddedStyleMap: false, ignoreEmptyParagraphs: !keepEmpty,
+    styleMap: [...(styleMap ?? []), 'p.LingfernQuote => blockquote > p:fresh',
+      "p.LingfernSceneBreak => p[data-type='scene-break']:fresh"],
     convertImage: images.imgElement(async image => {
-      if (textOnly || !/^image\/(png|jpeg|gif|webp)$/.test(image.contentType)) return { src: '' };
-      const base64 = await image.readAsBase64String();
+      if (withoutImages || !/^image\/(png|jpeg|gif|webp)$/.test(image.contentType)) return { src: '' };
+      let base64: string;
+      try { base64 = await image.readAsBase64String(); }
+      catch (error) {
+        // A linked picture is not an embedded payload. Keep its relationship
+        // in the source package without resolving it just to index the text.
+        if (!projection) throw error;
+        withoutImages = true;
+        return { src: '' };
+      }
+      imageSize += base64.length;
+      // The DOCX owns the pictures. A large bitmap or repeated logo must not
+      // exhaust the separate Markdown budget and block open or autosave.
+      if (projection && (base64.length > 1_024_000 || imageSize > writingLimit)) {
+        withoutImages = true;
+        return { src: '' };
+      }
       if (base64.length > 1_024_000) throw new Error('WRITING_IMAGE');
       return { src: 'data:' + image.contentType + ';base64,' + base64 };
     }),
   });
   if (result.messages.some(message => message.type === 'error')) throw new Error('WRITING_FORMAT');
-  return textOnly ? result.value.replace(/<img\b[^>]*>/gi, '') : result.value;
+  return withoutImages ? result.value.replace(/<img\b[^>]*>/gi, '') : result.value;
 }

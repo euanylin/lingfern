@@ -1,5 +1,8 @@
 import { z } from 'zod';
 
+// Limit a single buffered JSON object or event. Streamed text can span any number of events.
+export const replyBufferLimit = 8 * 1024 * 1024;
+
 export const assistantTools = {
   '/api/ai/tree': 'tree_action',
   '/api/writing/generate': 'writing_action',
@@ -10,7 +13,7 @@ export type AssistantPath = keyof typeof assistantTools;
 export const dialogueIntents = ['answer', 'explain', 'compare', 'discuss', 'clarify'] as const;
 export const dialogue = z.strictObject({
   intent: z.enum(dialogueIntents),
-  answer: z.string().trim().min(1).max(100_000),
+  answer: z.string().trim().min(1),
 });
 export const skillRequest = z.strictObject({
   intent: z.literal('skills'),
@@ -56,8 +59,8 @@ export function resolveSkills(catalog: Skill[], ids: readonly string[], disabled
 // Prose, examples and previous chat lines cannot contain executable fragments.
 export function envelope(raw: string): unknown {
   const full = raw.trim();
-  const fenced = /^(?:\x60{3}|~~~)(?:json)?\s*([\s\S]*?)\s*(?:\x60{3}|~~~)$/iu.exec(full);
-  const source = fenced?.[1] ?? full;
+  const fenced = /^(\x60{3}|~~~)(?:json)?\s*([\s\S]*?)\s*\1$/iu.exec(full);
+  const source = fenced?.[2] ?? full;
   if (!/^[\[{]/.test(source)) return;
   try { return JSON.parse(source); }
   catch {
@@ -66,7 +69,7 @@ export function envelope(raw: string): unknown {
 }
 
 export function containsCredential(value: string, keys: readonly string[] = []) {
-  return keys.some(key => key.length >= 4 && value.includes(key))
+  return keys.some(key => key.length >= 4 && (value.includes(key) || /["\\]/.test(key) && value.includes(JSON.stringify(key).slice(1,-1))))
     || /(?:\b(?:sk-|gh[pousr]_|github_pat_|AIza|(?:x-)?api[-_ ]?key\s*[=:]|authorization\s*[:=]|bearer\s+)[\w.\-+/= ]{6,}|-----BEGIN [A-Z ]*PRIVATE KEY-----)/i.test(value);
 }
 
@@ -77,32 +80,56 @@ export function visibleAnswer(text: string) {
   const status = result.replace(/[*_\x60]/gu,'').replace(/^(?:好的|好|sure|ok(?:ay)?|of course)[，,。!！.\s]+/iu,'');
   const zh = /^(?:我)?已(?:经|經)?(?:成功)?(?:完成|修改|修正|改好|调整|調整|应用|套用|保存|更新|替换|替換|添加|刪除|删除|撤销|撤銷|[将將把].{0,80}(?:改|换|換|移|删|刪|保存))|^(?:已)?(?:修改|修正|调整|調整)(?:好了|完毕|完畢|完成)/u;
   const en = /^(?:done\b|(?:i(?:['’]ve| have)?|(?:the |your )?(?:edits?|changes?|document|tree|draft) (?:has|have) been)\s+(?:successfully\s+)?(?:applied|edited|updated|changed|modified|replaced|revised|rewritten|fixed|saved|removed|added|undone)\b)/iu;
-  if (zh.test(status) || en.test(status)) throw Error('UNCONFIRMED_RESULT');
+  // Reserve the short success labels for the application, including when a
+  // provider echoes a previous confirmation in a different interface language.
+  const receipt = /^(?:applied|लागू किया गया|aplicado|modifiche applicate|modifications appliquées|適用済み|angewendet|تم التطبيق|diterapkan|적용됨|изменения применены|alterações aplicadas)[.!。！\s]*$/iu;
+  if (zh.test(status) || en.test(status) || receipt.test(status)) throw Error('UNCONFIRMED_RESULT');
   return result;
 }
 
-// Route-specific parsers still validate every field after the stream ends.
+// One action per turn. Invalid fragments poison the whole action, but only
+// report a repairable error after the provider has confirmed completion.
 export function toolAccumulator(path: AssistantPath) {
-  let name = '', args = '', index: number | undefined;
-  const append = (slot: number, part: {name?:unknown; arguments?:unknown}) => {
-    if (!Number.isInteger(slot) || slot < 0 || (index !== undefined && slot !== index)) throw Error('INVALID_TOOL');
-    index = slot;
-    if (typeof part.name === 'string') name += part.name;
-    if (typeof part.arguments === 'string') args += part.arguments;
-    if (args.length > 200_000 || name.length > 80) throw Error('PROVIDER_CAPACITY');
+  let name = '', args = '', slot: number | undefined, id: string | undefined;
+  let source: 'chat' | 'block' | 'call' | undefined, invalid = false;
+  const append = (index: unknown, value: unknown) => {
+    if (typeof index !== 'number' || !Number.isSafeInteger(index) || index < 0 || (slot !== undefined && index !== slot)) invalid = true;
+    else slot = index;
+    if (value != null && typeof value !== 'string') invalid = true;
+    if (typeof value === 'string') args += value;
+    if (args.length > replyBufferLimit || name.length > 80) throw Error('PROVIDER_CAPACITY');
   };
   return {
-    openai(slot: number, fn: {name?:unknown; arguments?:unknown}) { append(slot,fn); },
-    start(slot: number, tool: unknown, input?: unknown) {
-      if (index !== undefined || typeof tool !== 'string') throw Error('INVALID_TOOL');
-      append(slot,{ name: tool, arguments: input && typeof input === 'object' && Object.keys(input).length ? JSON.stringify(input) : '' });
+    invalid() { invalid = true; },
+    openai(call: Record<string,unknown>, fn: Record<string,unknown>) {
+      if (source && source !== 'chat' || call.type != null && call.type !== 'function') invalid = true;
+      source = 'chat';
+      if (call.id != null && call.id !== '') {
+        if (typeof call.id !== 'string' || call.id.length > 512 || id && call.id !== id) invalid = true;
+        else id = call.id;
+      }
+      // Some compatible gateways repeat the full function name on every delta.
+      if (typeof fn.name === 'string') {
+        if (fn.name !== name || name !== assistantTools[path]) name += fn.name;
+      } else if (fn.name != null) invalid = true;
+      append(call.index ?? 0, fn.arguments);
     },
-    delta(slot: number, value: unknown) {
-      if (index === undefined || typeof value !== 'string') throw Error('INVALID_TOOL');
-      append(slot,{arguments:value});
+    start(index: unknown, tool: unknown, input: unknown, whole = false) {
+      if (source || typeof tool !== 'string' || input != null && (typeof input !== 'object' || Array.isArray(input))) {
+        invalid = true;
+        return;
+      }
+      source = whole ? 'call' : 'block';
+      name = tool;
+      append(index, input && (whole || Object.keys(input).length) ? JSON.stringify(input) : '');
+    },
+    delta(index: unknown, value: unknown) {
+      if (source !== 'block' || typeof value !== 'string') invalid = true;
+      append(index,value);
     },
     result(expected: boolean) {
-      if (index === undefined && !expected) return;
+      if (invalid) throw Error('INVALID_TOOL');
+      if (!source && !expected) return;
       if (name !== assistantTools[path] || !args.trim().startsWith('{')) throw Error('INVALID_TOOL');
       try { JSON.parse(args); } catch { throw Error('INVALID_TOOL'); }
       return args;

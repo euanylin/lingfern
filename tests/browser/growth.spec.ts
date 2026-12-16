@@ -506,6 +506,37 @@ test('repeated repair resolves the pasted source, and undo invalidates a later f
   expect(await saved(page)).toBe('boston-fern');
 });
 
+test('deleting a companion conversation preserves the saved artwork',async({page})=>{
+  await open(page);
+  await tab(page,'importTab');
+  await page.getByLabel('粘贴 JSON 或 SVG').fill(JSON.stringify(template));
+  await button(page,'校验并预览').click();
+  await button(page,'保存到我的作品').click();
+  const artwork=studio(page).locator('[data-work=tiny-shoot]');
+  await expect(artwork).toHaveAttribute('aria-pressed','true');
+  await page.evaluate(async()=>{
+    const {saveChat}=await import('/src/data/assistantChats.ts' as string);
+    const {settings}=await import('/src/data/db.ts' as string);
+    const profileId=(await settings.get('activeProfile'))?.value ?? 'local-guest';
+    await saveChat({profileId,area:'growth',target:'tiny-shoot'},{
+      id:crypto.randomUUID(),updated:Date.now(),messages:[{role:'user',content:'Synthetic leaf'}],
+    });
+  });
+  await tab(page,'create');
+  await button(page,'对话历史').click();
+  await studio(page).locator('.writing-conversation').click();
+  await expect(studio(page).getByRole('log')).toContainText('Synthetic leaf');
+  await button(page,'对话历史').click();
+  await button(page,'删除对话 · Synthetic leaf').click();
+  const dialog=page.getByRole('alertdialog',{name:'删除对话'});
+  await dialog.getByRole('button',{name:'确认删除'}).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(studio(page).locator('.writing-conversations')).toContainText('暂无对话记录');
+  await expect(studio(page).locator('.growth-chat')).toBeEmpty();
+  await tab(page,'gallery');
+  await expect(artwork).toHaveAttribute('aria-pressed','true');
+});
+
 test('raw edits stay gated across tabs, and an edited colour overrides the saved look',async({page})=>{
   await open(page);await tab(page,'importTab');
   const input=page.getByLabel('粘贴 JSON 或 SVG');

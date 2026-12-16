@@ -23,7 +23,7 @@ import { readSyncEvents } from '../data/sync';
 import { startSyncSchedule } from '../data/syncSchedule';
 import { readSyncAccount } from '../data/syncAccount';
 import { applyWritingSync } from '../data/writingSync';
-import { hasWritingDocument } from '../data/writing';
+import { hasWritingDocument, readWritingView } from '../data/writing';
 import { languageOptions, loadUiLocale, messages } from '../locales';
 import { loadInstructionLocale } from '../locales/teaching';
 import { asTestLesson, type Lesson, type Locale } from '../shared/content';
@@ -36,7 +36,7 @@ import { Fern, preloadLookupCount } from './Fern';
 import { SettingsEntry } from './SettingsNavigation';
 import { FirstRun, firstRunCopy } from './FirstRun';
 import { copy, initialLocale } from './i18n';
-import { AppNav, slideToWriting } from './AppNav';
+import { AppNav, slideToLink } from './AppNav';
 import { NotFound } from './NotFound';
 import { applyInterfaceDisplay, navDisplay, type InitialInterface, type NavDisplay } from './initialInterface';
 import { updatePageMetadata } from './pageMetadata';
@@ -106,6 +106,9 @@ const UnsavedDemo: ComponentType<{ lesson: Lesson; locale: Locale; onClose: () =
 const { View: Writing, preload: loadWriting } = entrySection(async () => (await import('./writing/Writing')).Writing);
 async function preloadWritingEditor(profileId: string) {
   // Keep empty workspaces light. The editor still reads the live revision on mount.
+  void readWritingView(profileId).then(view => {
+    if (view?.rails?.assistant) return import('./writing/Assistant');
+  }).catch(() => {});
   if (await hasWritingDocument(profileId)) {
     await Promise.all([import('./writing/NativeWord'), import('./writing/formats'), import('./writing/officeImport')]);
   }
@@ -247,12 +250,22 @@ export function App({ initialPage, initialInterface }: { initialPage?: PublicPag
     const timer = window.setTimeout(() => setGrowthSaved(false), 2000);
     return () => window.clearTimeout(timer);
   }, [growthSaved,path]);
-  const linkNavigation = useRef<'keyboard' | 'pointer' | undefined>(undefined);
+  const linkNavigation = useRef<'keyboard' | 'pointer' | 'tab-forward' | 'tab-back' | undefined>(undefined);
+  const tabSlide = useRef<ReturnType<typeof slideToLink>>(undefined);
   useLayoutEffect(() => {
     if (entryPath.current !== path) entryPath.current = undefined;
-    if (!linkNavigation.current) return;
+    const slide = tabSlide.current;
+    if (slide) {
+      tabSlide.current = undefined;
+      if (slide.motion.playState === 'finished') slide.clear();
+      else slide.motion.onfinish = slide.clear;
+    }
     const main = document.getElementById('main');
-    main?.setAttribute('data-navigated', '');
+    if (!linkNavigation.current) {
+      main?.removeAttribute('data-navigated');
+      return;
+    }
+    main?.setAttribute('data-navigated', linkNavigation.current);
     if (linkNavigation.current === 'keyboard') main?.focus({ preventScroll: true });
     linkNavigation.current = undefined;
     scrollTo(0, 0);
@@ -392,14 +405,18 @@ export function App({ initialPage, initialInterface }: { initialPage?: PublicPag
   useEffect(() => {
     initializePageHistory();
     let writingEntry: ViewTransition | undefined;
-    let writingSlide: ReturnType<typeof slideToWriting>;
+    let writingSlide: ReturnType<typeof slideToLink>;
     const cancelSlide = () => {
       writingSlide?.clear();
       writingSlide = undefined;
     };
     let navigation = 0;
     const navigate = (event?: PopStateEvent) => {
-      if (event) cancelSlide();
+      if (event) {
+        cancelSlide();
+        tabSlide.current?.clear();
+        tabSlide.current = undefined;
+      }
       if (event && !acceptPageHistory(() => (route() === currentPath.current && location.search === currentPageSearch.current) || canLeave())) return;
       practiceRequest.current++;
       const next = route();
@@ -438,10 +455,9 @@ export function App({ initialPage, initialInterface }: { initialPage?: PublicPag
       event.preventDefault();
       const keyboard = keyboardClick(event);
       if (writingSlide && !keyboard && url.pathname === '/writing') return;
-      cancelSlide();
-      if (url.pathname === location.pathname && url.search === location.search) return;
+      if (url.pathname === location.pathname && url.search === location.search) { cancelSlide(); return; }
       if (!keyboard && url.pathname === '/writing') {
-        const slide = slideToWriting(anchor);
+        const slide = slideToLink(anchor);
         if (slide) {
           const address = location.href;
           writingSlide = slide;
@@ -456,8 +472,14 @@ export function App({ initialPage, initialInterface }: { initialPage?: PublicPag
         }
       }
       if (!canLeave()) { cancelSlide(); return; }
-      writingSlide = undefined;
-      linkNavigation.current = keyboard ? 'keyboard' : 'pointer';
+      const tab = !keyboard && anchor.parentElement?.matches('#root > .mobile-nav');
+      // Start feedback on tap, before React renders a potentially lazy destination.
+      const slide = tab && url.pathname !== '/writing' ? slideToLink(anchor) : undefined;
+      if (url.pathname !== '/writing') cancelSlide();
+      else writingSlide = undefined;
+      if (!slide) tabSlide.current?.clear();
+      tabSlide.current = slide;
+      linkNavigation.current = keyboard ? 'keyboard' : slide ? (slide.forward ? 'tab-forward' : 'tab-back') : 'pointer';
       pushPageHistory(null, url.pathname + url.search);
       navigate();
     };

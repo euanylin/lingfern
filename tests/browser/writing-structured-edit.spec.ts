@@ -88,6 +88,29 @@ test('stages headings, links, lists and a table around unchanged Word content an
   expect(result).toEqual({unchanged:true,section:true,newList:true,link:true,original:true,stable:true});
 });
 
+test('scene breaks and quotation paragraphs round trip without swallowing edited text or dollar amounts', async ({page})=>{
+  await page.goto('/writing');
+  const result=await page.evaluate(async()=>{
+    const {openDocument}=await import('/src/app/writing/wordDocument.ts' as string);
+    const {wordMarkdown,renderMarkdown}=await import('/src/app/writing/formats.ts' as string);
+    const {word,parseXml}=await import('/src/app/writing/wordRoundTrip.ts' as string);
+    const markdown='# Prologue\n\nA ticket cost $5 and a map cost $10.\n\n* * *\n\n> First line.\n>\n> *Second* line.\n\nEnd.';
+    const {files}=await openDocument({title:'Notes',markdown});
+    const html=renderMarkdown(await wordMarkdown(files));
+    const xml=parseXml(files['word/document.xml']);
+    const marker=[...xml.getElementsByTagNameNS(word,'t')].find((t:Element)=>t.textContent==='* * *')!;
+    marker.textContent='A new scene';
+    files['word/document.xml']=new TextEncoder().encode(new XMLSerializer().serializeToString(xml));
+    return {html,edited:renderMarkdown(await wordMarkdown(files)),math:renderMarkdown('A formula: $5$')};
+  });
+  expect(result.html).toContain('$5 and a map cost $10.');
+  expect(result.html).toContain('<hr>');
+  expect(result.html).toContain('<blockquote><p>First line.</p><p><em>Second</em> line.</p></blockquote>');
+  expect(result.edited).toContain('A new scene');
+  expect(result.edited).not.toContain('<hr>');
+  expect(result.math).toContain('data-latex="5"');
+});
+
 test('writes text without a pre-existing run and keeps inline boundaries, blank paragraphs and line breaks',async({page})=>{
   await page.goto('/writing');
   const result=await page.evaluate(async()=>{

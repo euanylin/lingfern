@@ -58,6 +58,8 @@ const chatScope = z.union([
 ]);
 export const chatPartLimit = 6000;
 export const chatFragmentLength = 32000;
+export const chatFragments = (line:{content:string;changes?:string}) =>
+  Math.max(1, Math.ceil((line.content.length + (line.changes?.length ?? 0)) / chatFragmentLength));
 const chatChange = z.union([
   z.strictObject({ scope: chatScope, id: z.uuid(), remove: z.literal(true) }),
   z.strictObject({ scope: chatScope, id: z.uuid(), updated: z.int().min(0).max(8.64e15),
@@ -67,8 +69,8 @@ const chatChange = z.union([
 const chatPart = z.strictObject({
   scope: chatScope, id: z.uuid(), role: z.enum(['user', 'assistant']),
   content: z.string().max(chatFragmentLength), more: z.literal(true).optional(),
-  changes: z.string().max(20000).optional(), proposalCount: z.int().nonnegative().optional(),
-}).refine(p => (p.scope.area === 'tree' ? p.content.length <= 20000 && !p.more : p.changes === undefined)
+  changes: z.string().max(chatFragmentLength).optional(), proposalCount: z.int().nonnegative().optional(),
+}).refine(p => (p.scope.area === 'tree' || p.changes === undefined)
   && (p.scope.area === 'writing' || p.proposalCount === undefined));
 // Growth art is opt-in through a saved choice. Keep private answers, notes and lesson materials out of sync.
 export const syncEventSchema = z.discriminatedUnion('type', [

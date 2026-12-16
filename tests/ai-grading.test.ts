@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from 'vitest';
-import { gradeBatches } from '../src/app/api/gradeRequest';
+import { gradeBatches, requestPracticeGrades } from '../src/app/api/gradeRequest';
 import { streamProvider } from '../src/app/api/provider';
 import { exportBackup, importBackup, inspectBackup } from '../src/data/backup';
 import { attempts, claimSession, createSession, savePracticeGrades, saveWorkspaceDraft, skipWorkspaceQuestion, submitWorkspace } from '../src/data/db';
@@ -36,7 +36,8 @@ it('sends untrusted grading inputs as data through the same authenticated stream
   const upstream = vi.fn(async (_url: string, init: RequestInit) => {
     expect(new Headers(init.headers).get('Authorization')).toBe('Bearer synthetic');
     const sent = JSON.parse(String(init.body));
-    expect(sent).toMatchObject({ model: 'grader', max_tokens: 4096, stream: true });
+    expect(sent).toMatchObject({ model: 'grader', stream: true });
+    expect(sent).not.toHaveProperty('max_tokens');
     expect(sent.tools.map((tool:{function:{name:string}}) => tool.function.name)).toEqual(['grade_answers']);
     expect(sent.messages).toHaveLength(2);
     expect(sent.messages[0].role).toBe('system');
@@ -70,6 +71,29 @@ it('keeps a full passage distinct from a different question excerpt with the sam
   expect(sourceFor(long.questions[0].id)).toMatch(/^\[Source excerpts\]/);
 });
 
+it('checks decoded feedback for stored credentials before committing a batch',async()=>{
+  const created = await createSession(fixture,'ai-grade-private');
+  const [first, ...rest] = questions(created.lesson);
+  await claimSession(created.id,'writer');
+  await saveWorkspaceDraft(created.id,'writer',first.question.id,answer);
+  for (const {question} of rest) await skipWorkspaceQuestion(created.id,'writer',question.id,true);
+  const saved = await submitWorkspace(created.id,'writer');
+  const [batch] = gradeBatches(saved.session,saved.attempts,'en');
+  const key = 'test-credential-fixture';
+  const text = JSON.stringify([{ id:first.question.id, criteria:batch.items[0].criteria.map(()=>({points:1,reason:key})) }])
+    .replaceAll(key,'test\\u002dcredential-fixture');
+  expect(text).not.toContain(key);
+  const fetcher = vi.fn(async()=>new Response('data: '+JSON.stringify({delta:{text}})+'\n\ndata: [DONE]\n\n'));
+  vi.stubGlobal('fetch',fetcher);
+  const applied = vi.fn();
+  await expect(requestPracticeGrades(saved.session,'writer',saved.attempts,'en',
+    {provider:'openai',model:'grader'},{id:'test',provider:'openai',key,label:'Test'},
+    new AbortController().signal,applied)).rejects.toThrow('SECRET');
+  expect(applied).not.toHaveBeenCalled();
+  expect(fetcher).toHaveBeenCalledOnce();
+  expect(await attempts.get(saved.attempts[0].id)).toEqual(saved.attempts[0]);
+});
+
 it('builds context only for answered items and preserves official scoring, abort and backup behavior', async () => {
   const profileId = 'ai-grading-test', owner = 'writer';
   const created = await createSession(fixture, profileId);
@@ -98,3 +122,5 @@ it('builds context only for answered items and preserves official scoring, abort
   const restored = await importBackup(archive);
   expect((await attempts.where('profileId').equals(restored).first())?.aiGrade).toEqual(grade);
 });
+  const detailed={...result,advice:'Detailed feedback. '.repeat(2500)};
+  expect(parseGradeReply(JSON.stringify([detailed]),context)[0]).toMatchObject({advice:detailed.advice.trim()});

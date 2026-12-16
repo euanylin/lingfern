@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { strToU8, zipSync } from 'fflate';
-import { Document, ImageRun, Packer, Paragraph } from 'docx';
+import { Document, Header, ImageRun, Packer, Paragraph } from 'docx';
+import { legacyWord } from '../../src/app/writing/legacyWord';
 
 const packageNs = 'http://schemas.openxmlformats.org/package/2006/relationships';
 const transitional = {
@@ -43,6 +44,19 @@ async function extract(page: Page, entries: Record<string, string>, extension = 
 }
 
 test.beforeEach(async ({ page }) => { await page.goto('/today'); });
+
+test('a binary Word attachment supplies only its body text', async ({ page }) => {
+  const bytes = await Packer.toBuffer(new Document({ sections: [{
+    headers: { default: new Header({ children: [new Paragraph('Header')] }) },
+    children: [new Paragraph('旧版文档正文')],
+  }] }));
+  const result = await page.evaluate(async data => {
+    const { addAttachments } = await import('/src/app/writing/attachments.ts' as string);
+    const { items, failure } = await addAttachments([], [new File([new Uint8Array(data)], 'sample.doc')]);
+    return { failure, kind: items[0]?.kind, text: items[0]?.text, data: items[0]?.data };
+  }, Array.from(legacyWord(new Uint8Array(bytes))));
+  expect(result).toEqual({ failure: undefined, kind: 'text', text: '旧版文档正文', data: undefined });
+});
 
 test('reads portable Writing exports as current text without forwarding either Word package', async ({page})=>{
   const result = await page.evaluate(async()=>{

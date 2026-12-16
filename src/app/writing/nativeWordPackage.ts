@@ -1,40 +1,41 @@
+import { createDocxEditor, type Editor } from '@docx-editor.dev/core';
+import { normalizeParagraphIdentity, ooxmlTreesEqual, readOoxmlPart } from '@docx-editor.dev/core/store';
 import { zipSync } from 'fflate';
 import { officePackage } from './officeImport';
-import { editableWordBody, parseXml, WordEditUnsupported } from './wordRoundTrip';
+import { editableWordBody, inspectWordBody, parseXml, WordEditUnsupported, wordForEditing } from './wordRoundTrip';
 
 const main = 'word/document.xml';
-const word = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
-const word14 = 'http://schemas.microsoft.com/office/word/2010/wordml';
-const xmlns = 'http://www.w3.org/2000/xmlns/';
+const decoder = new TextDecoder('utf-8', { fatal: true });
 
 function equalBytes(left: Uint8Array, right?: Uint8Array) {
   return right?.length === left.length && left.every((byte, index) => byte === right[index]);
 }
 
-function normalizedPart(bytes: Uint8Array, name: string) {
-  const xml = parseXml(bytes);
-  const body = xml.getElementsByTagNameNS(word, 'body')[0];
-  if (name === main && !body) throw new WordEditUnsupported();
-  // Ignore generated paragraph IDs and the final caret paragraph.
-  const section = body?.lastElementChild;
-  const tail = section?.localName === 'sectPr' ? section.previousElementSibling : section;
-  if (tail?.namespaceURI === word && tail.localName === 'p' && !tail.childNodes.length
-    && tail.previousElementSibling?.localName === 'tbl') tail.remove();
-  for (const element of xml.querySelectorAll('*')) {
-    for (const attribute of [...element.attributes]) {
-      const generatedId = attribute.namespaceURI === word14 && ['paraId', 'textId'].includes(attribute.localName);
-      const redundantSpace = attribute.name === 'xml:space' && element.namespaceURI === word && element.localName === 't'
-        && !/^\s|\s$/.test(element.textContent ?? '');
-      if (attribute.namespaceURI === xmlns || generatedId || redundantSpace) element.removeAttributeNode(attribute);
+// Compare the same canonical OOXML trees the editor reads. Word, WPS and
+// LibreOffice can spell namespace lists and order run properties differently.
+// Use the engine's deterministic IDs so existing paragraph identities still count.
+function canonicalPart(bytes: Uint8Array, name: string) {
+  const result = readOoxmlPart(decoder.decode(bytes), { name: '/' + name, contentType: 'application/xml' });
+  if (!result.ok) throw new WordEditUnsupported(result.reason);
+  return name === main ? normalizeParagraphIdentity(result.part) : result.part;
+}
+
+// A dangling note reference, for example, can prevent HTML conversion even
+// when the native editor understands the document. Index only accepted body
+// text. getParagraphs() also includes headers, footers and notes.
+export async function nativeBodyText(source: { bytes: Uint8Array<ArrayBuffer>; files: Record<string, Uint8Array> }) {
+  const { bytes, files } = await wordForEditing(source);
+  inspectWordBody(files);
+  const editor = createDocxEditor({ document: bytes, container: document.createElement('div'), mode: 'view' });
+  try {
+    if (editor.snapshot().isOpening) await editor.save();
+    const body = editor.query({ type: 'paragraphs' });
+    const paragraphs = editor.getParagraphs({ fields: 'result' });
+    if (editor.snapshot().parseError || !body.length || !body.every((p, i) => p.text === paragraphs[i]?.text)) {
+      throw new WordEditUnsupported();
     }
-    // XML indentation is not document text.
-    if (element.childElementCount) {
-      for (const child of [...element.childNodes]) {
-        if (child.nodeType === Node.TEXT_NODE && !child.textContent?.trim()) child.remove();
-      }
-    }
-  }
-  return xml.documentElement;
+    return paragraphs.slice(0, body.length).map(p => p.acceptedText.replaceAll('\uFFFC', '')).join('\n\n');
+  } finally { editor.destroy(); }
 }
 
 // Preserve untouched parts verbatim.
@@ -104,13 +105,22 @@ function checkRelationships(original: Uint8Array | undefined, revised: Uint8Arra
   }
 }
 
+// Both interactive edits and staged Assistant changes must start with the
+// same checks. save() also completes a deferred open for a large document.
+export type WordWriter = ReturnType<typeof prepareNativeWord>;
+export async function wordWriter(editor: Editor, source: Record<string, Uint8Array>, original: Uint8Array<ArrayBuffer>) {
+  const baseline = new Uint8Array(await editor.save());
+  if (!editor.snapshot().editable) throw new WordEditUnsupported();
+  return prepareNativeWord(source, original, baseline);
+}
+
 export function prepareNativeWord(source: Record<string, Uint8Array>, original: Uint8Array<ArrayBuffer>, baseline: Uint8Array<ArrayBuffer>) {
   const before = officePackage(baseline);
   function checkBaseline(name: string) {
-    if (!source[name] && !before[name]) return;
-    if (!source[name] || !before[name] || !normalizedPart(source[name], name).isEqualNode(normalizedPart(before[name], name))) {
-      throw new WordEditUnsupported();
-    }
+    if (name !== main && !source[name] && !before[name]) return;
+    if (!source[name] || !before[name]) throw new WordEditUnsupported();
+    if (!equalBytes(source[name], before[name]) &&
+      !ooxmlTreesEqual(canonicalPart(source[name], name), canonicalPart(before[name], name))) throw new WordEditUnsupported();
   }
   checkBaseline(main);
   return (revised: Uint8Array<ArrayBuffer>) => {

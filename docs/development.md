@@ -32,6 +32,16 @@ The complete local browser suite needs Chrome and the Playwright WebKit engine. 
 
 Run `npm run build` followed by `npm run check:dist`. The asset check verifies offline coverage and a 500,000-byte limit per JavaScript file in `dist/assets`, including module workers. [Chunk groups](../scripts/build-chunks.ts) keep feature data and editor code behind their lazy imports. [Engine splitting](../scripts/bundle-modules.ts) handles prebundled ESM dependencies. After changing these dependencies, exercise Word editing, PDF import and offline recovery against the built preview.
 
+### Assistant requests
+
+The four assistant routes leave optional output limits to the provider. Anthropic Messages requires `max_tokens`. The Worker uses the model catalogue value, looks up the model when needed and falls back to 8192 only if neither supplies a value. The client stops a request after five minutes without data. Active streams have no overall time limit. Individual buffered responses, events and tool arguments still have memory guards. A provider length stop requires a manual retry.
+
+Run `node tests/assistant-worker.mjs` from the project root. The [local Worker test](../tests/assistant-worker.mjs) intercepts every upstream request. It covers the four AI routes with JSON and streamed replies, split Unicode, provider errors, tool fallback and concurrent requests. It requires no keys or running preview. Use the browser suites for document, tree, companion and grading behaviour.
+
+[Request ownership](../src/app/api/request.ts) and [validation](../src/app/api/turn.ts) follow the cancellation and repair patterns in Vercel’s [chat](https://github.com/vercel/ai/blob/main/packages/ai/src/ui/chat.ts) and [tool parser](https://github.com/vercel/ai/blob/main/packages/ai/src/generate-text/parse-tool-call.ts). A cancelled or superseded request cannot finish a later turn. A validation failure can trigger one correction. A transport interruption ends the turn.
+
+The [shared decoder](../src/shared/providerStream.ts) checks completion before returning an action. For upstream protocol changes, compare [OpenAI choice handling](https://github.com/openai/openai-node/blob/main/src/lib/ChatCompletionStream.ts), [Anthropic content blocks](https://github.com/anthropics/anthropic-sdk-typescript/blob/main/src/lib/MessageStream.ts) and [eventsource-parser line handling](https://github.com/rexxars/eventsource-parser/blob/main/src/parse.ts). The editor still checks the target and revision before saving.
+
 ### Today’s companion
 
 Use `node scripts/growth-resources.mjs --check` to compare the [format and examples](growth.md) with the runtime schema and built-in drawings. To update them, run `node scripts/growth-resources.mjs --overview`. This also renders 40 designs at four growth points to `output/playwright/growth/overview.html` and three PNG sheets, with two importable ZIP examples and a sample production prompt. It uses isolated Chrome and synthetic data.

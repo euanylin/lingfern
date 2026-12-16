@@ -626,10 +626,46 @@ for (const morph of [false,true]) test('uses saved models for review, scoped fix
   })).not.toContain(secret);
 });
 
+for (const [failure,resend] of [['length',false],['length',true],['aborted',false],['disconnect',true]] as const)
+test('Syntax Review keeps truncated edits out of the tree and retries only on request · '+failure+(resend?' · resend':''),async({page})=>{
+  const snapshots:(Snapshot & {compactRetry?:boolean})[]=[];
+  await page.route('**/api/ai/tree',route=>{
+    const snap=capture(route);
+    snapshots.push(snap);
+    const choice=snapshots.length===1
+      ? {delta:{content:JSON.stringify(proposal(snap.tree.root,'Unfinished'))},finish_reason:failure==='disconnect'?null:failure}
+      : {message:{content:'The relative clause modifies man.'},finish_reason:'stop'};
+    return route.fulfill({contentType:'text/event-stream',body:'data: '+JSON.stringify({choices:[choice]})+'\n\n'});
+  });
+  await open(page,true);
+  await expect(field(page)).toHaveValue('The man who caught the ball is my uncle');
+  if(failure==='length')await generate(page,'The man who caught the ball was a famous football star');
+  await page.locator('.theory-trigger').click();
+  await preset(page,'Standard X-bar');
+  await commitTheory(page);
+  await expect(page.locator('.theory-trigger')).toContainText('X-bar · TP');
+  const original=await tree(page);
+  await button(page,'AI 助手').click();
+  await runSkill(page,'AI 审查');
+  await expect(agent(page).getByRole('alert')).toContainText(failure==='length'?'长度上限':'内容不完整');
+  expect(snapshots).toHaveLength(1);
+  expect(snapshots[0].compactRetry).toBeUndefined();
+  await expect(agent(page).locator('.structure-accept')).toHaveCount(0);
+  if (resend) await button(page,'发送给服务商').click();
+  else await button(page,'重试').click();
+  await expect(agent(page)).toContainText('The relative clause modifies man.');
+  await expect(agent(page).getByRole('alert')).toHaveCount(0);
+  expect(snapshots).toHaveLength(2);
+  expect(snapshots[1]).toEqual({...snapshots[0],compactRetry:true});
+  expect(await tree(page)).toEqual(original);
+});
+
 test('handles late, cancelled, invalid and failed edits, timeout and automatic review exactly once',async ({page}) => {
   await page.addInitScript(() => {
-    const timeout = AbortSignal.timeout;
-    AbortSignal.timeout = ms => timeout(ms === 115000 && localStorage.getItem('fixture-timeout') ? 80 : ms);
+    window.setTimeout = new Proxy(window.setTimeout, { apply(target, receiver, args) {
+      if (args[1]===300_000 && localStorage.getItem('fixture-timeout')) args[1]=80;
+      return Reflect.apply(target,receiver,args);
+    } });
   });
   const held: Route[] = [];
   const requests: Snapshot[] = [];
@@ -1314,6 +1350,44 @@ for (const area of ['tree', 'writing'] as const) test(`${area} starts a clean ch
   await history.click();
   await expect(entries).toHaveCount(1);
   await expect(entries).toContainText('First topic');
+  await entries.click();
+  await start.click();
+  await ask('Active topic', 5);
+  await compose.fill('Keep this draft');
+  await history.click();
+  const remove = panel.getByRole('button',{name:'删除对话 · First topic'});
+  const dialog = page.getByRole('alertdialog',{name:'删除对话'});
+  await remove.click();
+  await expect(dialog).toContainText('First topic');
+  await expect(dialog.getByRole('button',{name:'取消'})).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(remove).toBeFocused();
+  await expect(entries).toHaveCount(2);
+  if (treeView) await page.emulateMedia({ reducedMotion: 'reduce' });
+  await remove.click();
+  await dialog.getByRole('button',{name:'确认删除'}).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(entries).toHaveCount(1);
+  await expect(entries).toHaveAttribute('aria-current','true');
+  await expect(entries).toBeFocused();
+  await entries.click();
+  await expect(compose).toHaveValue('Keep this draft');
+  await expect(log).toContainText('Active topic');
+  await history.click();
+  await panel.getByRole('button',{name:'删除对话 · Active topic'}).click();
+  await dialog.getByRole('button',{name:'确认删除'}).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(panel.locator('.writing-conversations')).toContainText('暂无对话记录');
+  await panel.getByRole('button',{name:'返回',exact:true}).click();
+  await expect(log).not.toContainText('Active topic');
+  await ask('Fresh topic', 6);
+  expect(sent[5]).toEqual([]);
+  await page.reload();
+  if (treeView) await button(page,'AI 助手').click();
+  else await openWritingPanels(page,'assistant');
+  await history.click();
+  await expect(entries).toHaveCount(1);
+  await expect(entries).toContainText('Fresh topic');
 });
 
 const theoryPanel = (page:Page) => page.locator('.theory-panel');
@@ -1639,6 +1713,8 @@ test('theory text controls follow the existing tree fields and keep Save on one 
   const node=await appearance(page.locator('#tree-label'));
   await page.locator('.tree-save-actions').getByText('保存',{exact:true}).click();
   const filename=await appearance(page.locator('#tree-export-name'));
+  // The wrapper paints the rounded surface. An inner radius clips the caret at column zero.
+  expect(filename).toMatchObject({radius:'0px',background:'rgba(0, 0, 0, 0)'});
   await page.keyboard.press('Escape');
   await expect(page.locator('.backup-export-dialog')).toHaveCount(0);
   for (const mode of ['句法树','形态树']) {

@@ -17,6 +17,8 @@ const paths = {
   back: 'm15 6-6 6 6 6',
   chevron: 'm9 6 6 6-6 6',
   check: 'm5 13 4 4 10-10',
+  copy: 'M9 9h11v12H9zM15 6V3H4v12h2',
+  down: 'M12 5v14m-6-6 6 6 6-6',
   close: 'm6 6 12 12M18 6 6 18',
   document: 'M8 3h7l4 4v14H5V3h3m6 0v5h5M8 12h8m-8 4h8',
   download: 'M12.06 4.5v10m-5-5 5 5 5-5M5.06 19.5h14',

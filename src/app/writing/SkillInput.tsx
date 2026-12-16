@@ -23,11 +23,11 @@ export function useComposerHeight(input: RefObject<HTMLTextAreaElement | null>, 
   }, [input, prompt, visible]);
 }
 
-export function SkillInput({ t, placeholder = t.message, groups, input, prompt, setPrompt, items, active, setActive, preview, running, send, addFiles, readingFiles, allowEmpty = false, modelPicker, submitButton }: {
+export function SkillInput({ t, placeholder = t.message, groups, input, prompt, setPrompt, items, active, setActive, preview, running, send, addFiles, readingFiles, allowEmpty = false, modelPicker, submitButton, readOnly }: {
   t: WritingCopy; placeholder?: string; groups: SkillGroup[]; input: RefObject<HTMLTextAreaElement | null>; prompt: string; setPrompt: (value: string) => void;
   items: WritingExtension[]; active: string[]; setActive: (ids: string[]) => void; preview: string[];
   readingFiles?: boolean; allowEmpty?: boolean; modelPicker: ReactNode; submitButton: ReactNode;
-  running: boolean; send: () => void; addFiles?: (files: File[]) => void;
+  running: boolean; readOnly?: boolean; send: () => void; addFiles?: (files: File[]) => void;
 }) {
   const id = useId();
   const [picking, setPicking] = useState(false);
@@ -133,7 +133,7 @@ export function SkillInput({ t, placeholder = t.message, groups, input, prompt, 
         {option.pack ? <small>{option.ids.length}</small> : option.source && <small dir="auto" title={option.source}>{option.source}</small>}
       </button>)}
     </div>}
-    <textarea autoComplete="off" ref={input} rows={1} aria-label={t.instruction} placeholder={placeholder} required={!allowEmpty} maxLength={8000}
+    <textarea autoComplete="off" ref={input} rows={1} aria-label={t.instruction} placeholder={placeholder} readOnly={readOnly} required={!allowEmpty} maxLength={8000}
       aria-autocomplete="list" aria-controls={show ? id : undefined} aria-activedescendant={show ? id + '-' + current : undefined}
       value={prompt} onChange={event => { setPrompt(event.target.value); update(event.target); }}
       onSelect={event => {

@@ -315,6 +315,8 @@ test('verified install reopens, looks up an unvisited word, plays audio and save
   await page.locator('.ipa-detail [data-language=zh] .ipa-variant').click();
   await expect(player).toHaveAttribute('src', /^\/ipa\/languages\/zh-/);
   await expect.poll(() => player.evaluate((el: HTMLAudioElement) => el.currentTime > 0 && !el.error)).toBe(true);
+  await page.locator('.ipa-detail .ipa-close').click();
+  await expect(page.locator('.ipa-detail')).toHaveCount(0);
   await page.locator('[data-ipa="˧˩˧"] .ipa-symbol').click();
   const thirdTone = await player.getAttribute('src');
   expect(thirdTone).toMatch(/^\/ipa\/languages\/zh-/);

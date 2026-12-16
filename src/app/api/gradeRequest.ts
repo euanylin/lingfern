@@ -60,16 +60,15 @@ export async function requestPracticeGrades(session: Session, owner: string, att
   const matches = new Map(attempts.map(attempt => [attempt.questionId, attempt]));
   for (const context of gradeBatches(session, attempts, locale)) {
     signal.throwIfAborted();
-    const timeout = AbortSignal.timeout(48_000);
     if (containsCredential(JSON.stringify(context),keys)) throw Error('SECRET');
-    const batch = AbortSignal.any([signal, timeout]);
     const parsed = await validatedReply('/api/ai/grade', {
-      provider: model.provider, model: model.model, baseUrl: model.baseUrl, key: credential.key, context,
-    }, batch,text => {
+      provider: model.provider, model: model.model, anthropicMaxTokens:model.anthropicMaxTokens, baseUrl: model.baseUrl, key: credential.key, context,
+    }, signal,text => {
       if (containsCredential(text,keys)) throw Error('SECRET');
       try { return parseGradeReply(text, context); } catch { throw Error('AI_GRADE_INVALID'); }
     },error => error instanceof Error && error.message === 'AI_GRADE_INVALID');
-    batch.throwIfAborted();
+    signal.throwIfAborted();
+    if (containsCredential(JSON.stringify(parsed),keys)) throw Error('SECRET');
     const stamped = new Date().toISOString();
     const grades = parsed.flatMap(item => {
       if (!('criteria' in item)) return [];

@@ -125,6 +125,16 @@ async function bytesFrom(file: File, limit: number) {
   return new Uint8Array(await file.arrayBuffer());
 }
 
+async function wordBytes(file: File) {
+  const bytes = await bytesFrom(file, writingDocxLimit);
+  // Detect the container, including DOCX packages saved with a .doc suffix.
+  if (bytes[0] === 0x50 && bytes[1] === 0x4b) return bytes;
+  if (![0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1].every((byte, i) => bytes[i] === byte)) {
+    throw new Error('WRITING_FORMAT');
+  }
+  return (await import('./importLegacyWord')).importLegacyWord(bytes);
+}
+
 // Normalize line endings before mapping selections.
 const normalizeEndings = (text: string) => text.replace(/\r\n?/g, '\n');
 
@@ -154,9 +164,10 @@ export async function importDocument(file: File, textOnly = false) {
   if (ext === 'zip') throw new Error('WRITING_FORMAT');
   if (ext === 'json') return normalizeEndings(parsePortableDocument(await readWritingText(file)).markdown);
   if (ext === 'rtf') return rtfToMarkdown(await readWritingText(file), textOnly);
-  if (ext === 'docx' || ext === 'odt') {
+  if (ext === 'docx' || ext === 'doc' || ext === 'odt') {
     const { importOffice } = await import('./officeImport');
-    const markdown = markdownFromText(await importOffice(await bytesFrom(file, zipImportLimit.maxCompressed), ext, textOnly), 'html');
+    const bytes = ext === 'odt' ? await bytesFrom(file, zipImportLimit.maxCompressed) : await wordBytes(file);
+    const markdown = markdownFromText(await importOffice(bytes, ext === 'odt' ? ext : 'docx', textOnly), 'html');
     if (!markdown.trim()) throw new Error('WRITING_FORMAT');
     return markdown;
   }
@@ -176,8 +187,8 @@ export async function importWritingFiles(file: File, folder: string, untitled: s
     return [{ title: doc.title, folder: doc.folder || folder, markdown: normalizeEndings(doc.markdown), docx: doc.docx, originalDocx: doc.originalDocx }];
   }
   const title = file.name.replace(/\.[^.]+$/, '').slice(0, 160) || untitled;
-  if (ext === 'docx') {
-    const bytes = await bytesFrom(file, writingDocxLimit);
+  if (ext === 'docx' || ext === 'doc') {
+    const bytes = await wordBytes(file);
     const { encodeWordSource } = await import('./wordRoundTrip');
     const markdown = await projectWord(bytes);
     return [{ title, folder, markdown, docx: encodeWordSource(bytes) }];
@@ -206,7 +217,20 @@ const mime: Record<Format, string> = {
 
 export async function wordMarkdown(files: Record<string, Uint8Array>, keepEmpty = false) {
   const { wordHtml } = await import('./officeImport');
-  return htmlToMarkdown(await wordHtml(files, ['u => u'], false, keepEmpty), true);
+  const html = await wordHtml(files, { styleMap: ['u => u'], keepEmpty, projection: true });
+  const markdown = htmlToMarkdown(html, true);
+  if (markdown.length <= writingLimit || !html.includes('<img')) return markdown;
+  return htmlToMarkdown(html.replace(/<img\b[^>]*>/gi, ''), true);
+}
+
+async function indexWord(bytes: Uint8Array<ArrayBuffer>, files: Record<string, Uint8Array>) {
+  try {
+    return { markdown: await wordMarkdown(files), textOnly: false };
+  } catch {
+    const { nativeBodyText } = await import('./nativeWordPackage');
+    const text = await nativeBodyText({ bytes, files });
+    return { markdown: markdownFromText(text, 'txt'), textOnly: true };
+  }
 }
 
 export async function verifyWordProjection(files: Record<string, Uint8Array>, expected: string) {
@@ -220,12 +244,16 @@ export async function verifyWordProjection(files: Record<string, Uint8Array>, ex
 }
 
 export async function currentWord(source: string, markdown: string) {
-  const { openWordSource, writeWordChanges, WordEditUnsupported, wordProjectionHtml, wordProjectionKey } = await import('./wordRoundTrip');
+  const { openWordSource, wordForEditing, writeWordChanges, WordEditUnsupported, wordProjectionHtml, wordProjectionKey } = await import('./wordRoundTrip');
   const { bytes, files } = openWordSource(source);
   const { wordHtml } = await import('./officeImport');
-  const baseline = await wordMarkdown(files);
+  const { markdown: baseline, textOnly } = await indexWord(bytes, files);
+  if (markdown === baseline) return { bytes, files, recovered: textOnly };
+  // An index recovered from plain text cannot identify formatting boundaries
+  // for an older Markdown-only revision or an Assistant rewrite.
+  if (textOnly) throw new WordEditUnsupported();
   // Previously stored projections omitted underlines and collapsed whitespace.
-  if (markdown === baseline || markdown === htmlToMarkdown(await wordHtml(files))) return { bytes, files };
+  if (markdown === htmlToMarkdown(await wordHtml(files, { projection: true }))) return { bytes, files };
   let sourceHtml = wordProjectionHtml(renderMarkdown(baseline));
   const editedHtml = wordProjectionHtml(renderMarkdown(markdown));
   const expected = wordProjectionKey(editedHtml);
@@ -234,7 +262,8 @@ export async function currentWord(source: string, markdown: string) {
     sourceHtml = wordProjectionHtml(renderMarkdown(await wordMarkdown(files,true)));
     if (wordProjectionKey(sourceHtml) === expected) return { bytes, files };
   }
-  const updated = await writeWordChanges(files, sourceHtml, editedHtml);
+  const working = await wordForEditing({ bytes, files });
+  const updated = await writeWordChanges(working.files, sourceHtml, editedHtml);
   if (!updated) throw new WordEditUnsupported();
   // Verify the projection after reimport.
   await verifyWordProjection(updated,expected);
@@ -269,8 +298,10 @@ export async function exportWord(row: WritingRevision) {
 }
 
 export async function projectWord(bytes: Uint8Array<ArrayBuffer>) {
-  const { officePackage } = await import('./officeImport');
-  return wordMarkdown(officePackage(bytes));
+  const { assertWordPackage, officePackage } = await import('./officeImport');
+  const files = officePackage(bytes);
+  assertWordPackage(files);
+  return (await indexWord(bytes, files)).markdown;
 }
 
 export async function exportLegacyWord(row: WritingRevision) {

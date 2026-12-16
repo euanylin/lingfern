@@ -1,7 +1,6 @@
 // Keep About in English, separate from interface translations.
 export const aboutCopy = {
   "title": "About",
-  "overview": "Lingfern combines English reading and listening practice with dictionaries, an IPA chart, structure trees and a writing workspace. Download materials in the Library to practise offline.",
   "projectCode": "Lingfern code · Apache-2.0",
   "projectText": "Original Lingfern text · CC BY 4.0",
   "projectNotice": "Lingfern contributors",
@@ -21,16 +20,20 @@ export const aboutCopy = {
   "researchTerms": "Writing adapts guidance from this pack. The source material retains its own terms.",
   "ipaClassification": "IPA chart classification",
   "ipaAdaptation": "Adapted by Lingfern under the same licence. Recordings have separate terms.",
+  "ipaFont": "The IPA chart uses Fern Phonetic, a renamed subset of Andika Regular and SemiBold by SIL Global.",
+  "ipaFontLicence": "SIL Open Font Licence 1.1",
   "ipaGuide": "Language coverage and recording guide",
   "corpora": "Reading and listening sources",
   "corpusNotice": "Each work and recording keeps its own terms. Individual authors, editions, changes and source credits are listed with the material and in each downloaded source package. Source-specific exceptions and regional restrictions still apply.",
+  "gutenbergTerms": "Project Gutenberg licence",
+  "voaTerms": "VOA Learning English terms",
   "openReading": "Open textbook credits",
   "readingExpansion": "Article credits",
   "libriSpeech": "LibriSpeech recording notes",
   "quotes": "Daily quotes",
   "reuseNotes": "Source and reuse notes",
   "audioSources": "Audio sources and licences",
-  "audioNotice": "Each list counts distinct files. One recording can illustrate several sounds or appear in several exercises. Download the relevant lesson or IPA package for offline access to its recording credits. Topic packages include credits in each ZIP.",
+  "audioNotice": "Counts refer to recordings in each catalogue. One recording can illustrate several sounds or appear in several exercises. Download the relevant lesson or IPA package for offline access to its recording credits. Topic packages include credits in each ZIP.",
   "originalRecordings": "Lesson recordings",
   "lessonCatalogues": "Open an exercise list to see the credits for each clip. Other lesson recordings are listed individually below.",
   "fileCredits": "Full recording credits and licences",
@@ -38,7 +41,7 @@ export const aboutCopy = {
   "englishExamples": "English IPA word list",
   "ipaLanguageRecordings": "Additional IPA recordings",
   languageBreakdown: (examples: number, languages: number, sounds: number) =>
-    `The catalogue lists ${examples} example recordings across ${languages} languages and ${sounds} sound demonstrations. Files used in both roles count once. For example, each Mandarin tone recording also plays as the word example.`,
+    `The catalogue lists ${examples} word recordings across ${languages} languages and ${sounds} additional sound recordings. A file used in both roles counts once.`,
   "blog": "Blog",
   "email": "Email"
 } as const;

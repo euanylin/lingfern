@@ -9,31 +9,36 @@ function slideHighlight(from: HTMLAnchorElement, to: HTMLAnchorElement) {
   const layer = nav.querySelector<HTMLElement>('.nav-highlight');
   if (!layer || !document.documentElement.hasAttribute('data-pointer-input') ||
       matchMedia('(prefers-reduced-motion: reduce), (forced-colors: active)').matches) return;
-  const bounds = layer.getBoundingClientRect();
-  if (!bounds.width) return;
-  const clip = (link: HTMLAnchorElement) => {
-    const box = link.getBoundingClientRect();
-    return `inset(${box.top - bounds.top}px ${bounds.right - box.right}px ${bounds.bottom - box.bottom}px ${box.left - bounds.left}px round ${getComputedStyle(link).borderRadius})`;
-  };
-  // Retarget a second click from the visible highlight, even between two links.
+  const bounds = nav.getBoundingClientRect();
+  const end = to.getBoundingClientRect();
+  if (!end.width || !end.height) return;
+  // Read the interpolated box before cancelling, including on a rapid reversal.
   const [running] = layer.getAnimations();
-  const start = running ? getComputedStyle(layer).clipPath : clip(from);
+  const start = (running ? layer : from).getBoundingClientRect();
+  const left = bounds.left + nav.clientLeft, top = bounds.top + nav.clientTop;
+  const transform = (box: DOMRect) =>
+    `translate3d(${box.left - left}px,${box.top - top}px,0) scale(${box.width / end.width},${box.height / end.height})`;
   if (running) {
     running.onfinish = null;
     running.cancel();
   }
-  const motion = layer.animate({ clipPath: [start, clip(to)] },
-    { duration: 220, easing: 'cubic-bezier(.2,0,0,1)', fill: 'both' });
+  // Size just the moving surface once. The links retain their normal hit areas.
+  layer.style.width = end.width + 'px';
+  layer.style.height = end.height + 'px';
+  const distance = Math.abs(end.left - start.left);
+  const duration = nav.classList.contains('mobile-nav') ? Math.min(230, 160 + distance * .22) : 220;
+  const motion = layer.animate({ transform: [transform(start), transform(end)] },
+    { duration, easing: 'cubic-bezier(.25,.55,.26,1)', fill: 'both' });
   nav.dataset.sliding = to.pathname;
   const clear = () => {
+    if (motion.playState === 'idle') return;
     delete nav.dataset.sliding;
     motion.cancel();
   };
-  return { motion, clear };
+  return { motion, clear, forward: end.left > start.left };
 }
 
-// Writing replaces the entire shell. Reach its link before taking the old page snapshot.
-export function slideToWriting(link: HTMLAnchorElement) {
+export function slideToLink(link: HTMLAnchorElement) {
   const from = link.parentElement?.querySelector<HTMLAnchorElement>('a[aria-current]');
   if (from && from !== link) return slideHighlight(from, link);
 }
@@ -48,7 +53,7 @@ export function AppNav({ mobile, display, pending, active, labels }: {
     const from = previous.current;
     const to = bar.current!.querySelector<HTMLAnchorElement>('a[aria-current]');
     previous.current = to;
-    if (!from || !to || from === to) return;
+    if (!from || !to || from === to || bar.current!.dataset.sliding === to.pathname) return;
     const slide = slideHighlight(from, to);
     if (slide) slide.motion.onfinish = slide.clear;
   }, [active]);

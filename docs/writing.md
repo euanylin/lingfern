@@ -1,6 +1,6 @@
 # Writing workspace
 
-[Writing](https://lingfern.com/writing) saves documents in the active browser profile. The document rail manages drafts, folders and trash. New documents, Markdown drafts and supported Word files share one paginated editor. Opening an existing draft leaves its source unchanged. The first saved edit stores the Word package alongside the Markdown text. If Writing cannot verify a conversion, it shows the saved text in a read-only preview with retry and download controls. Open the Assistant when you want feedback or a proposed edit. [Word compatibility](writing-docx.md)
+[Writing](https://lingfern.com/writing) saves documents in the active browser profile. The document rail manages drafts, folders and trash. New documents, Markdown drafts and supported Word files share one paginated editor. Opening an existing draft leaves its source unchanged. The first saved edit stores the Word package alongside the Markdown text. If a Word file cannot be edited safely, Writing keeps the source and offers available recovery options. Open the Assistant when you want feedback or a proposed edit. [Word compatibility](writing-docx.md)
 
 ## Editing and navigation
 
@@ -31,7 +31,7 @@ Open a file from the **File** menu or drop it on the workspace. Choose **Save as
 | Markdown and plain text | Import and export editable text. Markdown carries supported draft formatting. |
 | HTML | Import sanitizes the markup. Export carries supported formatting and embedded images. |
 | Portable JSON | Stores one document with its title, folder, Markdown and any Word packages. Open a large portable document by itself. |
-| DOCX and DOC | DOCX import retains the source package. Export to DOCX for native editing or DOC for a binary Word file. Convert DOC to DOCX or HTML before importing it. [Word compatibility](writing-docx.md) |
+| DOCX and DOC | Open a DOCX directly or import a Word 97–2003 DOC as a local DOCX copy. Keep the original DOC for reference. Choose DOCX for further editing or DOC for older versions of Word. [Word compatibility](writing-docx.md) |
 | OpenDocument (`.odt`) | Exchange basic headings, table headers and inline bold, italic, underline and strikethrough. Check complex page styles, revisions and merged table layouts in the receiving application. |
 | RTF | Import extracts Unicode text, escaped text in common Windows code pages, typographic punctuation and supported embedded images. Export carries basic formatting. |
 | PDF | Import extracts the text layer from up to 250 pages. Run OCR separately on scanned files. **Print / Save PDF** opens the browser's print dialog. |
@@ -68,6 +68,8 @@ Under **Document sync conflicts**, preview either copy, save a separate document
 Ask a question, describe the change you want or pick an option from the last reply. “Why does this sound formal?” asks for an explanation. “Make this paragraph sound more natural” asks for an edit. “Give me two alternatives” keeps the draft in place while you compare them. You can follow up with “Use the second one” or decline the suggestion. Include a request for examples or reasoning when you want a fuller explanation.
 
 A clear, reversible edit can go straight into the open document after validation. Ask for a review or suggestions only if you want to inspect options first. A proposed change includes a diff. Choose one of the alternatives, or accept a compatible batch. With no open document you can request a new document. The result depends on how the selected model interprets the request, so check the editor after each change.
+
+On a blank page you can request a draft and its formatting together. For example, ask for a short story in 9 pt Times New Roman with emphasis on selected phrases. If the assistant creates a separate file, Writing opens it and records the generation exchange there. Earlier conversations stay with their original document. **Applied** appears after the editor opens the saved revision. **Undo** restores the previous version or moves a newly generated file to the trash.
 
 Use **New chat** in the Assistant header to start a separate conversation. **Chat history** lists completed exchanges for the open document in this browser profile. Select a conversation to resume it after reloading. Chats started without an open document have a separate history. **Assistant settings → Clear conversation** removes the current chat. Permanently deleting a document removes its local chats too.
 

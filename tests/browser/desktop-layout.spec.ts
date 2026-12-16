@@ -38,6 +38,11 @@ for (const locale of ['zh-Hans', 'zh-Hant', 'en']) for (const width of [1440, 60
       await page.route('**/resources/catalogue.json', async route => { await pending; if (visit === 2) await route.abort('failed'); else await route.continue(); });
       await page.locator('nav a[href="/library"]:visible').first().click();
       await expect(page.locator('.offline-install')).toHaveAttribute('aria-busy', 'false');
+      // Keep the catalogue pending while the mobile tab finishes sliding.
+      // Compare layout on either side of the resource check, at rest.
+      await page.locator('.library-page').evaluate(async page => {
+        await Promise.allSettled(page.getAnimations().map(animation => animation.finished));
+      });
       const before = await geometry();
       const disabled = await page.locator('.offline-install').evaluate(element => element.querySelector('fieldset')?.disabled);
       finishCheck();

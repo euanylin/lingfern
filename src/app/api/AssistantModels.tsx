@@ -2,13 +2,13 @@ import { useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type Po
 import { writeApiSettings } from '../../data/apiSettings';
 import { effectiveApiModel } from '../../shared/apiSettings';
 import type { Locale } from '../../shared/locale';
-import type { EffortOptions, WritingModel } from '../../shared/writingAi';
+import type { EffortOptions } from '../../shared/writingAi';
 import { SettingsPicker } from '../SettingsPicker';
 import type { WritingCopy } from '../writing/copy';
 import { WritingIcon } from '../writing/WritingIcon';
 import { apiCopy } from './copy';
 import { ModelSettings } from './ModelSettings';
-import { chooseApiModel, credentialName, saveApiModels, useApiSettings } from './useApiSettings';
+import { credentialName, useApiSettings } from './useApiSettings';
 
 const addModel = 'add-model';
 
@@ -26,23 +26,8 @@ export function useAssistantModels(profileId: string, onError: () => void, enabl
       (effortUpdate.saved && (effortUpdate.level === savedEffort || effortUpdate.level !== selectedEffort)))) setEffortUpdate(undefined);
   }, [effortUpdate, selectedModel, savedEffort, selectedEffort]);
 
-  // Wait for the live query before enabling the new model.
-  const [switching, setSwitching] = useState(false);
-  useLayoutEffect(() => { setSwitching(false); }, [api.active?.id]);
-
-  async function persistModel(id: string | undefined, next?: WritingModel[]) {
-    if (id !== api.active?.id) setSwitching(true);
-    try {
-      if (next) await saveApiModels(profileId, api.models, next, id, 'writing');
-      else await chooseApiModel(profileId, 'writing', id);
-    } catch (error) {
-      setSwitching(false);
-      throw error;
-    }
-  }
-
   function changeEffort(level: string) {
-    if (!selectedModel || switching || level === selectedEffort) return;
+    if (!selectedModel || api.switching || level === selectedEffort) return;
     const update = { modelId: selectedModel, level };
     setEffortUpdate(update);
     void writeApiSettings(profileId, prior => effectiveApiModel(prior, 'writing') !== selectedModel ? prior : {
@@ -56,7 +41,7 @@ export function useAssistantModels(profileId: string, onError: () => void, enabl
     });
   }
 
-  return { ...api, profileId, switching, persistModel, selectedModel, selectedEffort, savedEffort, changeEffort, onError };
+  return { ...api, profileId, selectedModel, selectedEffort, savedEffort, changeEffort, onError };
 }
 
 type AssistantModels = ReturnType<typeof useAssistantModels>;

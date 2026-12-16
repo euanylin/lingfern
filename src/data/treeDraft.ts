@@ -31,7 +31,7 @@ const treeDraftSchema = stepSchema.extend({
   flipped: z.boolean().optional(),
   chatId: z.uuid().optional(),
   chatUpdated: z.number().int().min(0).max(8.64e15).optional(),
-  chat: z.array(chatLine).max(20).optional(),
+  chat: z.array(chatLine).optional(),
 }).strict();
 export type TreeDraft = z.infer<typeof treeDraftSchema>;
 export type TreeWork = TreeDraft & { workId: string };
@@ -81,12 +81,20 @@ export function recentTreeSteps(steps: TreeStep[]) {
   return result.length ? result : undefined;
 }
 
+// Chat is stored with a board for atomic recovery, but does not consume
+// the board and undo budget. Large replies must survive the next reload.
+function fitsBoard(value:string, draft:TreeDraft) {
+  return value.length <= 4_000_000 ||
+    !!draft.chat?.length && JSON.stringify({...draft,chat:undefined}).length <= 4_000_000;
+}
+
 function encode(draft: TreeDraft) {
   const parsed = treeDraftSchema.parse(draft);
   const value = JSON.stringify(parsed);
-  if (value.length <= 4_000_000) return value;
-  const essential = JSON.stringify({ ...parsed, past: undefined, future: undefined });
-  if (essential.length > 4_000_000) throw new Error('TREE_DRAFT_TOO_BIG');
+  if (fitsBoard(value,parsed)) return value;
+  const current = { ...parsed, past: undefined, future: undefined };
+  const essential = JSON.stringify(current);
+  if (!fitsBoard(essential,current)) throw new Error('TREE_DRAFT_TOO_BIG');
   return essential;
 }
 
@@ -120,8 +128,9 @@ export async function readTreeDraft(profileId: string, onRecovery?: (original: D
   let raw: unknown;
   let draft: TreeDraft;
   try {
-    if (row.value.length > 4_000_000) throw new Error('TREE_DRAFT_TOO_BIG');
-    raw = JSON.parse(row.value);
+    const data = JSON.parse(row.value);
+    if (!data || !fitsBoard(row.value,data)) throw new Error('TREE_DRAFT_TOO_BIG');
+    raw = data;
     draft = treeDraftSchema.parse(raw);
   } catch (error) {
     if (!onRecovery) throw error;
@@ -144,11 +153,11 @@ export async function readTreeWorks(profileId: string) {
   const works: TreeWork[] = [];
   for (const row of rows) {
     // Isolate bad checkpoints without deleting them or swallowing database failures.
-    if (typeof row.value !== 'string' || row.value.length > 4_000_000) continue;
+    if (typeof row.value !== 'string') continue;
     let raw: unknown;
     try { raw = JSON.parse(row.value); } catch { continue; }
     const parsed = schema.safeParse(raw);
-    if (parsed.success && row.key === prefix + parsed.data.workId) works.push(parsed.data);
+    if (parsed.success && fitsBoard(row.value,parsed.data) && row.key === prefix + parsed.data.workId) works.push(parsed.data);
   }
   return works.sort((a,b) => (b.updated ?? 0) - (a.updated ?? 0));
 }

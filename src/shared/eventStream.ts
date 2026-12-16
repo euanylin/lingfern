@@ -1,28 +1,30 @@
-const eventLimit = 512_000;
+import { replyBufferLimit as eventLimit } from './assistant';
 
+// Scan each character once, even when one long line arrives a byte at a time.
 // A CR ends a line immediately, even if its paired LF arrives in the next chunk.
 export function eventStreamLines() {
   let tail = '', afterCR = false;
   return function* lines(chunk: string) {
     if (!chunk) return;
-    const text = tail + (afterCR && chunk.startsWith('\n') ? chunk.slice(1) : chunk);
+    let start = Number(afterCR && chunk.startsWith('\n'));
     afterCR = chunk.endsWith('\r');
-    let start = 0;
     const end = /\r\n?|\n/g;
-    for (let match = end.exec(text); match; match = end.exec(text)) {
-      if (match.index - start > eventLimit) throw new Error('PROVIDER_CAPACITY');
-      yield text.slice(start, match.index);
+    end.lastIndex = start;
+    for (let match = end.exec(chunk); match; match = end.exec(chunk)) {
+      if (tail.length + match.index - start > eventLimit) throw new Error('PROVIDER_CAPACITY');
+      yield tail + chunk.slice(start, match.index);
+      tail = '';
       start = end.lastIndex;
     }
-    if (text.length - start > eventLimit) throw new Error('PROVIDER_CAPACITY');
-    tail = text.slice(start);
+    if (tail.length + chunk.length - start > eventLimit) throw new Error('PROVIDER_CAPACITY');
+    tail += chunk.slice(start);
   };
 }
 
 export function providerEvents() {
   const lines = eventStreamLines();
   let pending = '';
-  return function* events(chunk: string) {
+  return function* events(chunk: string): Generator<Record<string, unknown> | '[DONE]'> {
     for (const row of lines(chunk)) {
       const line = row.trim();
       if (line && !line.startsWith('data:')) continue;

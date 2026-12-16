@@ -1,11 +1,12 @@
 import { assistantProtocol } from './assistant';
-import { containsCredential, type AssistantPath } from '../src/shared/assistant';
+import { replyBufferLimit, assistantTools, containsCredential, type AssistantPath } from '../src/shared/assistant';
 import { z } from 'zod';
 import { writingMcpRequest } from '../src/shared/writingMcp';
-import { effortLevel, type EffortOptions, customEndpoint, legacyDeepSeekBaseUrl, writingAiRequest, writingMessageLimit, writingModelListRequest, writingModelListResponse, type WritingAttachment, type WritingMessage, type WritingModelListRequest } from '../src/shared/writingAi';
+import { anthropicMaxTokens, effortLevel, type EffortOptions, customEndpoint, legacyDeepSeekBaseUrl, writingAiRequest, writingMessageLimit, writingModelListRequest, writingModelListResponse, type WritingAttachment, type WritingMessage, type WritingModelListRequest } from '../src/shared/writingAi';
 import { boundedBody, privateJson } from './auth';
 import { gradeContextSchema } from '../src/shared/aiGrading';
-import { eventStreamLines, providerEvents } from '../src/shared/eventStream';
+import { eventStreamLines } from '../src/shared/eventStream';
+import { replyDecoder, reportedFailure, streamError, streamReason, type ReplyFrame } from '../src/shared/providerStream';
 
 const endpoints: Readonly<Record<string, string>> = {
   openai: 'https://api.openai.com/v1/chat/completions',
@@ -17,49 +18,53 @@ const modelEndpoints = {
 } as const;
 const google = 'https://generativelanguage.googleapis.com/v1beta/models';
 
-const blocked = new Set(['SAFETY', 'RECITATION', 'BLOCKLIST', 'PROHIBITED_CONTENT', 'SPII']);
-
-// Normalize Google candidates to client deltas.
-function googleStream(body: ReadableStream<Uint8Array>) {
-  const decoder = new TextDecoder();
+// Only forward public text, a single completed call or a bounded error code.
+// Keep the SSE representation readable by previously installed clients.
+function providerResponse(upstream:Response,path:AssistantPath,provider:WritingModelListRequest['provider']) {
+  const decoder = replyDecoder(path,provider);
+  const headers = { 'Content-Type': 'text/event-stream', 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff' };
   const encoder = new TextEncoder();
-  const events = providerEvents();
-  let total = 0;
-  const event = (value: unknown) => encoder.encode('data: ' + JSON.stringify(value) + '\n\n');
-  function consume(data: string, controller: TransformStreamDefaultController<Uint8Array>) {
-    for (const message of events(data)) {
-      if (message === '[DONE]') continue;
-      const payload: { error?: unknown; promptFeedback?: { blockReason?: string }; candidates?: { content?: { parts?: { text?: unknown; thought?: boolean; functionCall?: {name: string; args: unknown} }[] }; finishReason?: string }[] } = message;
-      const candidate = payload?.candidates?.[0];
-      const reason = candidate?.finishReason;
-      if (payload?.error || payload?.promptFeedback?.blockReason || (reason && reason !== 'STOP')) {
-        controller.enqueue(event({ error: reason && blocked.has(reason) ? 'PROVIDER_BLOCKED' : 'PROVIDER_INTERRUPTED' }));
-        controller.terminate();
-        return;
+  const event = (value: unknown) => 'data: ' + JSON.stringify(value) + '\n\n';
+  function* wire(frame:ReplyFrame) {
+    if (frame.args) yield event({functionCall:{name:assistantTools[path],args:JSON.parse(frame.args)}});
+    else if (frame.text) yield event({delta:{text:frame.text}});
+    if (frame.done) yield 'data: [DONE]\n\n';
+  }
+  const type = upstream.headers.get('Content-Type')?.toLowerCase() ?? '';
+  if (type.includes('application/json') || type.includes('+json')) {
+    return boundedJson(upstream,replyBufferLimit).then(payload => new Response([...wire(decoder.json(payload))].join(''), { headers }))
+      .catch((error:unknown) => {
+        const reason = error instanceof Error && error.message === 'BODY_SIZE' ? 'capacity'
+          : error instanceof SyntaxError || error instanceof TypeError ? 'interrupted'
+          : error instanceof Error ? streamReason(error.message) ?? 'unavailable' : 'unavailable';
+        return privateJson({ error:'PROVIDER_REJECTED', reason },502);
+      });
+  }
+  let lastOutput = Date.now();
+  function consume(chunk:Uint8Array | undefined, controller:TransformStreamDefaultController<Uint8Array>) {
+    try {
+      for (const frame of decoder.push(chunk)) {
+        lastOutput = Date.now();
+        for (const line of wire(frame)) controller.enqueue(encoder.encode(line));
+        if (frame.done) { controller.terminate(); return; }
       }
-      for (const part of candidate?.content?.parts ?? []) {
-        if (part.functionCall && !part.thought) controller.enqueue(event({ functionCall:part.functionCall }));
+      // Pass along liveness while private reasoning or tool arguments are still arriving.
+      if (chunk?.length && Date.now() - lastOutput >= 15_000) {
+        controller.enqueue(encoder.encode(': progress\n\n'));
+        lastOutput = Date.now();
       }
-      const text = (candidate?.content?.parts ?? []).map(part => typeof part?.text === 'string' && !part.thought ? part.text : '').join('');
-      if (text) {
-        total += text.length;
-        if (total > 200_000) throw new Error('PROVIDER_CAPACITY');
-        controller.enqueue(event({ delta: { text } }));
-      }
-      if (reason === 'STOP') {
-        controller.enqueue(encoder.encode('data: [DONE]\n\n'));
-        controller.terminate();
-        return;
-      }
+    } catch (error) {
+      const code = error instanceof Error && streamError(error.message) || 'PROVIDER_INVALID';
+      controller.enqueue(encoder.encode(event({error:code})));
+      controller.terminate();
     }
   }
-  return body.pipeThrough(new TransformStream<Uint8Array, Uint8Array>({
-    transform(chunk, controller) { consume(decoder.decode(chunk, { stream: true }), controller); },
-    flush(controller) { consume(decoder.decode() + '\n\n', controller); },
-  }));
+  return new Response(upstream.body!.pipeThrough(new TransformStream<Uint8Array, Uint8Array>({
+    transform:consume, flush(controller) { consume(undefined,controller); },
+  })), {headers});
 }
 
-function googleBody(system: string, messages: WritingMessage[], attachments: WritingAttachment[], maxTokens: number, effort?: string, tools?: unknown[]) {
+function googleBody(system: string, messages: WritingMessage[], attachments: WritingAttachment[], effort?: string, tools?: unknown[]) {
   return JSON.stringify({
     tools, ...(system ? { systemInstruction: { parts: [{ text: system }] } } : {}),
     contents: messages.map((message, index) => ({
@@ -67,7 +72,7 @@ function googleBody(system: string, messages: WritingMessage[], attachments: Wri
       // Attach files only to the current turn.
       parts: index === messages.length - 1 ? [{ text: message.content }, ...attachmentParts(attachments, 'google')] : [{ text: message.content }],
     })),
-    generationConfig: { maxOutputTokens: maxTokens, ...(effort && { thinkingConfig: { thinkingLevel: effort } }) },
+    ...(effort && { generationConfig: { thinkingConfig: { thinkingLevel: effort } } }),
   });
 }
 
@@ -108,11 +113,30 @@ function modelTarget(input: WritingModelListRequest) {
   return { url: modelEndpoints[input.provider], headers };
 }
 
-async function boundedJson(response: Response): Promise<unknown> {
-  return JSON.parse(new TextDecoder().decode(await boundedBody(response.body, 1_000_000)));
+async function boundedJson(response: Response, limit = 1_000_000): Promise<unknown> {
+  return JSON.parse(new TextDecoder().decode(await boundedBody(response.body, limit)));
 }
 
 const item = (value: unknown) => (value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : undefined);
+
+// Messages requires max_tokens. Older saved entries and manual IDs may not
+// have been through discovery. Only send the model ID for this lookup.
+async function claudeOutput(model:string, key:string, signal:AbortSignal) {
+  if (model !== '.' && model !== '..') {
+    try {
+      const response = await fetch('https://api.anthropic.com/v1/models/'+encodeURIComponent(model), {
+        method:'GET', redirect:'manual', headers:providerHeaders('anthropic',key,new Headers({Accept:'application/json'})),
+        signal:AbortSignal.any([signal,AbortSignal.timeout(6000)]),
+      });
+      if (response.ok) {
+        const limit = anthropicMaxTokens.safeParse(item(await boundedJson(response))?.max_tokens);
+        if (limit.success && limit.data) return limit.data;
+      } else await response.body?.cancel();
+    } catch { /* A key can allow Messages but not model discovery. */ }
+  }
+  // Retain the previous compatible value only when the provider gives no limit.
+  return 8192;
+}
 
 function modelEffort(provider: WritingModelListRequest['provider'], model: Record<string, unknown>): EffortOptions | undefined {
   const capabilities = item(model.capabilities);
@@ -135,16 +159,24 @@ function modelEffort(provider: WritingModelListRequest['provider'], model: Recor
 function modelEntries(input: WritingModelListRequest, payload: unknown) {
   const list = input.provider === 'google' ? item(payload)?.models : item(payload)?.data;
   if (!Array.isArray(list)) throw new Error('MODEL_LIST_SHAPE');
-  const entries = new Map<string, { id: string; label?: string; effort?: EffortOptions }>();
+  const entries = new Map<string, { id: string; label?: string; effort?: EffortOptions; anthropicMaxTokens?: number }>();
+  const sensitive = (text:string) => containsCredential(text,[input.key]);
   for (const entry of list.slice(0, 500)) {
     const value = item(entry);
     if (!value) continue;
     if (input.provider === 'google' && Array.isArray(value.supportedGenerationMethods) && !value.supportedGenerationMethods.includes('generateContent')) continue;
     const raw = input.provider === 'google' && typeof value.name === 'string' ? value.name.replace(/^models\//, '') : value.id;
-    if (typeof raw !== 'string' || !/^[a-zA-Z0-9._:/-]{1,120}$/.test(raw)) continue;
-    const label = typeof value.displayName === 'string' ? value.displayName.slice(0, 200)
-      : typeof value.display_name === 'string' ? value.display_name.slice(0, 200) : undefined;
-    if (!entries.has(raw) && entries.size < 200) entries.set(raw, { id: raw, effort: modelEffort(input.provider, value), ...(label ? { label } : {}) });
+    if (typeof raw !== 'string' || !/^[a-zA-Z0-9._:/-]{1,120}$/.test(raw) || sensitive(raw) || entries.has(raw)) continue;
+    // These fields are visible in Settings or saved outside the encrypted vault.
+    const label = value.displayName ?? value.display_name;
+    const effort = modelEffort(input.provider, value);
+    const limit = anthropicMaxTokens.safeParse(input.provider === 'anthropic' ? value.max_tokens : undefined);
+    entries.set(raw, { id: raw,
+      ...(limit.success && limit.data && { anthropicMaxTokens:limit.data }),
+      ...(typeof label === 'string' && label && !sensitive(label) && { label: label.slice(0,200) }),
+      ...(effort && !sensitive(JSON.stringify(effort)) && { effort }),
+    });
+    if (entries.size === 200) break;
   }
   return [...entries.values()].sort((a, b) => a.id.localeCompare(b.id));
 }
@@ -157,11 +189,36 @@ type FailureReason = 'auth' | 'rate' | 'quota' | 'model' | 'unavailable';
 // Map provider-specific errors to shared failure codes.
 function failureReason(status: number, text: string): FailureReason {
   if (status === 401 || status === 403) return 'auth';
-  if (/API_KEY_INVALID|API key not valid|invalid_api_key|invalid x-api-key|incorrect api key/i.test(text)) return 'auth';
-  if (status === 402 || /insufficient.quota|insufficient.balance|exceeded your current quota|billing/i.test(text)) return 'quota';
+  if (status === 402) return 'quota';
+  try {
+    const reason = reportedFailure(item(JSON.parse(text))?.error);
+    if (reason) return reason;
+  } catch { /* A bounded error prefix may contain HTML or incomplete JSON. */ }
+  if (/API_KEY_INVALID|API key not valid|invalid[ _]api[ _]key|invalid x-api-key|incorrect api key/i.test(text)) return 'auth';
+  if (/insufficient.quota|insufficient.balance|exceeded your current quota|billing/i.test(text)) return 'quota';
   if (status === 429) return 'rate';
-  if (status === 404 || /model_not_found|model .* does not exist|no such model|not supported for/i.test(text)) return 'model';
+  if (status === 404 || /model_not_found|model .* does not exist|no such model|unknown model|models?[ /][^"\n]{0,120}not supported for/i.test(text)) return 'model';
   return 'unavailable';
+}
+
+// A gateway may echo the whole request in an unrelated error. Only retry
+// when the diagnostic actually identifies the tool parameter as unsupported.
+function unsupportedTools(text:string) {
+  const parameter = /^(?:tools?|tool_choice|tool_use|function_declarations?)(?:$|[.[])/i;
+  let message = text;
+  try {
+    const payload = item(JSON.parse(text));
+    const error = item(payload?.error) ?? payload;
+    if (typeof error?.param === 'string' && parameter.test(error.param) &&
+      ['unsupported_parameter','unknown_parameter','invalid_function_parameters'].includes(String(error.code))) return true;
+    if (Array.isArray(payload?.detail) && payload.detail.some(detail =>
+      detail?.type === 'extra_forbidden' && Array.isArray(detail.loc) && detail.loc.some((field:unknown) =>
+        typeof field === 'string' && parameter.test(field)))) return true;
+    message = typeof payload?.error === 'string' ? payload.error : typeof error?.message === 'string' ? error.message : '';
+  } catch { /* Plain text diagnostics are also supported. */ }
+  const diagnostic = message.toLowerCase().replace(/['"\x60]/g,'').replace(/[_-]/g,' ');
+  return /\b(?:tools?|tool (?:calling|choice|use)|function (?:calling|declarations?)) (?:is |are )?(?:unsupported|not (?:supported|available|allowed|permitted))\b/.test(diagnostic)
+    || /\b(?:does not support|unsupported|unknown|unrecognized|invalid schema for)(?: (?:parameter|argument|field|name))?[: ]+(?:tools?|function(?:s| calling)?)\b/.test(diagnostic);
 }
 
 async function providerFailure(response: Response, tools?: { unsupported: boolean }): Promise<{ reason: FailureReason; status: number }> {
@@ -181,9 +238,9 @@ async function providerFailure(response: Response, tools?: { unsupported: boolea
     } catch { /* Fall back to the status and any readable prefix. */ }
     finally { await reader.cancel().catch(() => {}); reader.releaseLock(); }
   }
-  if (tools) tools.unsupported = /\b(?:tools?|tool_choice|tool_use|function[ _-]?(?:calling|declarations?))\b/iu.test(text)
-    && /unsupported|not (?:supported|available|allowed|permitted)|does not support|unknown|unrecognized|invalid schema|extra inputs/i.test(text);
-  return { reason: failureReason(response.status, text), status: response.status };
+  const reason = failureReason(response.status, text);
+  if (tools) tools.unsupported = reason === 'unavailable' && unsupportedTools(text);
+  return { reason, status: response.status };
 }
 
 const failureStatus = (reason: FailureReason) => reason === 'auth' ? 401 : reason === 'rate' ? 429 : reason === 'quota' ? 402 : 502;
@@ -216,7 +273,7 @@ export async function writingRoute(request: Request, env: { LOCAL_AUTH?: string 
     }
     if (grading) {
       const { context, ...connection } = z.object({
-        provider: writingAiRequest.shape.provider, baseUrl: writingAiRequest.shape.baseUrl,
+        provider: writingAiRequest.shape.provider, baseUrl: writingAiRequest.shape.baseUrl, anthropicMaxTokens,
         key: writingAiRequest.shape.key, model: writingAiRequest.shape.model,
         context: gradeContextSchema,
       }).strict().parse(raw);
@@ -236,18 +293,21 @@ export async function writingRoute(request: Request, env: { LOCAL_AUTH?: string 
     || attachments.length && messages.at(-1)?.role !== 'user') return privateJson({ error: 'INPUT' }, 400);
   if (messages.some(m => containsCredential(m.content,[key]))
     || attachments.some(a => containsCredential(a.name,[key]) || a.kind === 'text' && containsCredential(a.text,[key]))) return privateJson({ error: 'INPUT' }, 400);
-  const { system:guidance, definitions, fallback, plainText } = assistantProtocol(url.pathname as AssistantPath,provider,last?.content);
+  const { system:guidance, definitions, fallback, direct, treeDiscussion } = assistantProtocol(url.pathname as AssistantPath,provider,messages.at(-1)?.content,growth && input.intent === 'ask');
   const instructions = retryTool ? guidance + '\nThe previous tool arguments failed validation. Check the required fields, IDs, types and scope against the same input and return a corrected result.' : guidance;
-  const maxTokens = grading ? 4096 : 8192;
   const anthropic = provider === 'anthropic';
-  const headers = providerHeaders(provider, key, new Headers({ 'Content-Type': 'application/json', Accept: 'text/event-stream' }));
+  // A read-only tree result is only shown after validation. Ask Chat Completions
+  // for one bounded message, but still handle gateways that always return SSE.
+  const stream = !treeDiscussion || anthropic || provider === 'google';
+  const headers = providerHeaders(provider, key, new Headers({ 'Content-Type': 'application/json', Accept: stream ? 'text/event-stream' : 'application/json' }));
   // Resolve saved DeepSeek models through the compatible endpoint.
   const compatible = provider === 'custom' ? input.baseUrl : provider === 'deepseek' ? legacyDeepSeekBaseUrl : undefined;
   const target = provider === 'google' ? google + '/' + encodeURIComponent(model.replace(/^models\//, '')) + ':streamGenerateContent?alt=sse'
     : compatible ? customEndpoint(compatible, 'chat/completions')
     : endpoints[provider];
   if (!target) return privateJson({ error: 'INPUT' }, 400);
-  const legacyThinking = new URL(target).hostname === 'api.deepseek.com'
+  const deepseek = new URL(target).hostname === 'api.deepseek.com';
+  const legacyThinking = deepseek
     ? model === 'deepseek-chat' ? 'disabled' : model === 'deepseek-reasoner' ? 'enabled' : undefined
     : undefined;
   const chat = provider === 'google' ? [] : messages.map((message, index) => {
@@ -259,20 +319,22 @@ export async function writingRoute(request: Request, env: { LOCAL_AUTH?: string 
     return { ...message, content: [{ type: 'text', text: message.content }, ...attachmentParts(attachments, anthropic ? 'anthropic' : 'openai')] };
   });
 
-  const signal = AbortSignal.any([request.signal, AbortSignal.timeout(grading ? 50_000 : 120_000)]);
+  const signal = request.signal;
+  const maxTokens = anthropic ? input.anthropicMaxTokens ?? await claudeOutput(model,key,signal) : undefined;
   const send = (tools?: unknown[], system = tools ? instructions : instructions + fallback) => fetch(target, {
     method: 'POST', headers, redirect: 'manual', signal,
     body: anthropic ? JSON.stringify({ model, tools, stream: true, max_tokens: maxTokens, ...(effort && { output_config: { effort }, ...(input.adaptive && { thinking: { type: 'adaptive' } }) }), system, messages: chat })
-      : provider === 'google' ? googleBody(system, messages, attachments, maxTokens, effort, tools)
-      : JSON.stringify({ model: legacyThinking ? 'deepseek-flash' : model, tools, ...(effort ? { reasoning_effort: effort } : legacyThinking && { thinking: { type: legacyThinking } }), stream: true, ...(provider === 'openai' ? { max_completion_tokens: maxTokens } : { max_tokens: maxTokens }), messages: [{ role: 'system', content: system }, ...chat] }),
+      : provider === 'google' ? googleBody(system, messages, attachments, effort, tools)
+      : JSON.stringify({ model: legacyThinking ? 'deepseek-flash' : model, tools, ...(effort ? { reasoning_effort: effort } : legacyThinking && { thinking: { type: legacyThinking } }), stream, messages: [{ role: 'system', content: system }, ...chat] }),
   });
   let upstream;
   try {
-    upstream = plainText ? await send(undefined,instructions) : await send(definitions);
-    if (!plainText && [400,422].includes(upstream.status)) {
+    signal.throwIfAborted();
+    upstream = direct ? await send(undefined,instructions) : await send(definitions);
+    if (!direct && [400,422].includes(upstream.status)) {
       const tools = { unsupported:false };
       const failure = await providerFailure(upstream,tools);
-      if (!tools.unsupported || ['auth','rate','quota'].includes(failure.reason)) return privateJson({ error:'PROVIDER_REJECTED', ...failure },failureStatus(failure.reason));
+      if (!tools.unsupported) return privateJson({ error:'PROVIDER_REJECTED', ...failure },failureStatus(failure.reason));
       signal.throwIfAborted();
       upstream = await send();
     }
@@ -281,26 +343,12 @@ export async function writingRoute(request: Request, env: { LOCAL_AUTH?: string 
     await upstream.body?.cancel().catch(() => {});
     return privateJson({ error: 'PROVIDER_REJECTED', reason: 'unavailable', status: 502 }, 502);
   }
-  const streamHeaders = { 'Content-Type': 'text/event-stream', 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff' };
   const type = upstream.headers.get('Content-Type')?.toLowerCase() ?? '';
-  if (upstream.ok && compatible && type.includes('application/json')) {
-    try {
-      const payload = z.object({ choices: z.array(z.object({
-        finish_reason: z.enum(['stop','tool_calls']).nullish(),
-        message: z.object({ content: z.string().max(200_000).nullish(),
-          tool_calls:z.array(z.object({function:z.object({name:z.string(),arguments:z.string().max(200_000)})})).max(1).nullish() }),
-      })).min(1) }).parse(await boundedJson(upstream));
-      const {message,finish_reason} = payload.choices[0];
-      if (!message.tool_calls?.length && (finish_reason === 'tool_calls' || !message.content?.trim())) throw Error('PROVIDER_INVALID');
-      const event = JSON.stringify(message.tool_calls?.length ? { choices:[{delta:{tool_calls:message.tool_calls},finish_reason:'tool_calls'}] } : {delta:{text:message.content}});
-      return new Response('data: ' + event + '\n\ndata: [DONE]\n\n', { headers: streamHeaders });
-    } catch { return privateJson({ error: 'PROVIDER_REJECTED', reason: 'unavailable' }, 502); }
-  }
-  if (!upstream.ok || !upstream.body || !type.includes('text/event-stream')) {
+  if (!upstream.ok || !upstream.body || !/^(?:text\/event-stream|application\/(?:[\w.-]+\+)?json)(?:\s*;|$)/.test(type)) {
     const failure = await providerFailure(upstream);
     return privateJson({ error: 'PROVIDER_REJECTED', ...failure }, failureStatus(failure.reason));
   }
-  return new Response(provider === 'google' ? googleStream(upstream.body) : upstream.body, { headers: streamHeaders });
+  return providerResponse(upstream,url.pathname as AssistantPath,provider);
 }
 
 async function writingModelsRoute(request: Request, env: { LOCAL_AUTH?: string }) {
@@ -323,7 +371,13 @@ async function writingModelsRoute(request: Request, env: { LOCAL_AUTH?: string }
   }
   let models;
   try {
-    models = modelEntries(input, await boundedJson(upstream));
+    const payload = await boundedJson(upstream);
+    const error = item(payload)?.error;
+    if (error) {
+      const reason = reportedFailure(error) ?? 'unavailable';
+      return privateJson({error:'PROVIDER_REJECTED',reason},failureStatus(reason));
+    }
+    models = modelEntries(input, payload);
   } catch { return privateJson({ error: 'PROVIDER_REJECTED' }, 502); }
   const parsed = writingModelListResponse.safeParse({ models });
   if (!parsed.success) return privateJson({ error: 'PROVIDER_REJECTED' }, 502);

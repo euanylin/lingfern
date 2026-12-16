@@ -2,14 +2,14 @@ import { z } from 'zod';
 import { db, settings, syncClocks, syncEvents } from './db';
 import { profileIdSchema } from '../shared/repository';
 import { identifier } from '../growth/appearance';
-import { canonicalJson, chatFragmentLength, compareSyncEvents, type SyncEvent } from '../shared/sync';
+import { canonicalJson, chatFragmentLength, chatFragments, compareSyncEvents, type SyncEvent } from '../shared/sync';
 import { appendSyncEvent, type StoredEvent } from './sync';
 import { storedSyncConsent } from './syncClient';
 
 export const chatLine = z.object({
   role: z.enum(['user','assistant']),
-  content: z.string().max(20000),
-  changes: z.string().max(20000).optional(),
+  content: z.string(),
+  changes: z.string().optional(),
 }).strict();
 
 // Only completed, user-visible messages belong in history. No request
@@ -25,8 +25,19 @@ const conversation = z.object({
   updated: z.number().int().min(0).max(8.64e15),
   messages: z.array(message).min(1),
 });
-const treeConversation = conversation.extend({ messages: z.array(chatLine).min(1).max(20) });
+const treeConversation = conversation.extend({ messages: z.array(chatLine).min(1) });
 export type Conversation = z.infer<typeof conversation>;
+// A thread ID survives edits and sync. Only an identical revision can
+// regain local controls such as an unaccepted proposal or an undo button.
+export function sameConversation(previous?: Conversation, current?: Conversation) {
+  return !!previous && !!current && previous.id === current.id && previous.updated === current.updated &&
+    previous.messages.length === current.messages.length && previous.messages.every((message,i) => {
+      const row = current.messages[i];
+      return row.role === message.role && row.content === message.content && row.changes === message.changes &&
+        row.proposalCount === message.proposalCount;
+    });
+}
+
 type Change = Extract<SyncEvent, { type: 'assistant_chat' }>['payload'];
 type Part = Extract<SyncEvent, { type: 'assistant_part' }>['payload'];
 type Destination = Change['scope'];
@@ -83,15 +94,17 @@ export function projectChats(rows: ChatEvent[], target: Destination) {
     if ('remove' in change || removed.has(change.id) || chats.has(change.id)
       || change.scope.area !== target.area || change.scope.target !== target.target) continue;
     const messages: Conversation['messages'] = [];
-    let content = '', complete = true;
+    let content = '', changes: string | undefined, role:Part['role'] | undefined, complete = true;
     for (const id of change.parts) {
       const part = parts.get(id);
-      if (!part || chatKey(part) !== chatKey(change)) { complete = false; break; }
+      if (!part || chatKey(part) !== chatKey(change) || role && role !== part.role) { complete = false; break; }
+      role = part.role;
       content += part.content;
+      if (part.changes !== undefined) changes = (changes ?? '') + part.changes;
       if (part.more) { complete = false; continue; }
-      messages.push({ role: part.role, content, ...(part.changes !== undefined && { changes: part.changes }),
+      messages.push({ role, content, ...(changes !== undefined && { changes }),
         ...(part.proposalCount !== undefined && { proposalCount: part.proposalCount }) });
-      content = ''; complete = true;
+      content = ''; changes = undefined; role = undefined; complete = true;
     }
     if (!complete) continue;
     const parsed = schema(target.area).safeParse({ id: change.id, updated: change.updated, messages });
@@ -190,10 +203,16 @@ export async function queueChat(scope: ChatScope, chat: Conversation, events: Ch
   }
   const ids: string[] = [];
   for (const message of chat.messages) {
-    for (let offset = 0; offset < Math.max(message.content.length, 1); offset += chatFragmentLength) {
-      const more = offset + chatFragmentLength < message.content.length;
-      const payload: Part = { ...identity, role: message.role, content: message.content.slice(offset, offset + chatFragmentLength),
-        ...(more && { more: true }), ...(scope.area === 'tree' && message.changes !== undefined && { changes: message.changes }),
+    // Keep one fragment budget for both the reply and its change log.
+    const count = chatFragments(message);
+    for (let i = 0; i < count; i++) {
+      const offset = i * chatFragmentLength;
+      const end = offset + chatFragmentLength;
+      const changeOffset = offset - message.content.length;
+      const payload: Part = { ...identity, role: message.role, content: message.content.slice(offset,end),
+        ...(i + 1 < count && { more: true }),
+        ...(scope.area === 'tree' && message.changes !== undefined && end >= message.content.length &&
+          { changes:message.changes.slice(Math.max(0,changeOffset),end - message.content.length) }),
         ...(scope.area === 'writing' && message.proposalCount !== undefined && { proposalCount: message.proposalCount }) };
       const existing = parts.get(canonicalJson(payload))?.shift();
       ids.push(existing ?? (await appendSyncEvent(scope.profileId, { type: 'assistant_part', payload })).id);

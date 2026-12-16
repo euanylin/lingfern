@@ -108,8 +108,10 @@ async function openPractice(page: Page, lesson: Lesson) {
 test('manages a shared provider and completes grading, retries, recovery and local history for reading', async ({ page, context }, info) => {
   test.setTimeout(120_000);
   await page.addInitScript(() => {
-    const timeout = AbortSignal.timeout;
-    AbortSignal.timeout = milliseconds => timeout(milliseconds === 48_000 && localStorage.getItem('grade-test-timeout') ? 100 : milliseconds);
+    window.setTimeout = new Proxy(window.setTimeout, { apply(target, receiver, args) {
+      if (args[1]===300_000 && localStorage.getItem('grade-test-timeout')) args[1]=100;
+      return Reflect.apply(target,receiver,args);
+    } });
   });
   const discoveries = await setupProvider(page);
   await pick(page, '阅读', new RegExp(alternate));
@@ -185,12 +187,14 @@ test('manages a shared provider and completes grading, retries, recovery and loc
   await failed(401, 'auth', /HTTP 401/);
   await failed(429, 'rate', /HTTP 429/);
   await failed(502, 'unavailable', /HTTP 502/);
+  await failed(502, 'outputLimit', /长度上限/);
   reply = route => sse(route, '[{"id":"unrelated","score":100}]');
   await regrade.click();
   await expect(error).toContainText('无效的批改结果');
   reply = route => route.abort('internetdisconnected');
   await regrade.click();
-  await expect(error).toContainText('批改未完成');
+  await expect(error).toContainText('无法连接服务商');
+  await expect(grading).toContainText('4.5/9');
   reply = route => new Promise(resolve => setTimeout(() => { void route.abort().catch(() => {}).finally(resolve); }, 1200));
   await regrade.click();
   await grading.getByRole('button', { name: '取消', exact: true }).click();

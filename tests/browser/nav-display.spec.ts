@@ -113,18 +113,28 @@ for (const width of [1280, 390]) test(`navigation retargets the highlight withou
   });
   await page.mouse.up();
   await expect(library).toHaveAttribute('aria-current', 'page');
-  const midway = await layer.evaluate(el => getComputedStyle(el).clipPath);
-  expect(midway).toContain('inset(');
+  const midway = (await layer.boundingBox())!;
+  expect(midway.x).toBeGreaterThan(area!.x);
+  expect(midway.x).toBeLessThan((await nav.locator('[href="/settings"]').boundingBox())!.x);
   await today.click();
   await expect(today).toHaveAttribute('aria-current', 'page');
   const [start, end] = await layer.evaluate(el => {
     const [slide] = el.getAnimations();
-    const frames = (slide.effect as KeyframeEffect).getKeyframes();
+    const effect = slide.effect as KeyframeEffect;
+    const at = (time: number) => {
+      slide.currentTime = time;
+      const { x, y, width, height } = el.getBoundingClientRect();
+      return { x, y, width, height };
+    };
+    const boxes = [at(0), at(Number(effect.getTiming().duration))];
     slide.play();
-    return frames.map(frame => frame.clipPath);
+    return boxes;
   });
-  expect(start).toBe(midway);
-  expect(end).not.toBe(start);
+  const target = (await today.boundingBox())!;
+  for (const key of ['x','y','width','height'] as const) {
+    expect(Math.abs(start[key]-midway[key])).toBeLessThan(.5);
+    expect(Math.abs(end[key]-target[key])).toBeLessThan(.5);
+  }
   await expect(nav).not.toHaveAttribute('data-sliding');
   await expect(today).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
 
@@ -145,6 +155,35 @@ for (const width of [1280, 390]) test(`navigation retargets the highlight withou
   await library.click();
   await expect(library).toHaveAttribute('aria-current', 'page');
   await expect(nav).not.toHaveAttribute('data-sliding');
+});
+
+test('mobile tab taps keep a single highlight and readable content in both directions', async ({ browser }) => {
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 }, locale: 'en', colorScheme: 'dark', isMobile: true, hasTouch: true });
+  try {
+    await page.goto('/settings');
+    const nav = page.locator('#root>.mobile-nav:not([data-pending])');
+    await selectPicker(page, 'Mobile navigation', 'text');
+    await expect(nav).toHaveAttribute('data-display', 'text');
+    const boxes = () => nav.locator('a').evaluateAll(links => links.map(link => link.getBoundingClientRect().toJSON()));
+    const before = await boxes();
+    const cdp = await page.context().newCDPSession(page);
+    const link = nav.locator('a[href="/library"]');
+    const box = (await link.boundingBox())!;
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: box.x + box.width/2, y: box.y + box.height/2 }] });
+    await expect(link).toHaveAttribute('data-touch-active', '');
+    await expect(link).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await expect(page.locator('.library-page')).toHaveCSS('animation-name', 'tab-back');
+    expect(await boxes()).toEqual(before);
+    await nav.locator('a[href="/settings"]').tap();
+    await expect(page.locator('.settings-page')).toHaveCSS('animation-name', 'tab-forward');
+    await expect(nav).not.toHaveAttribute('data-sliding');
+    expect(await boxes()).toEqual(before);
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await link.tap();
+    await expect(page.locator('.library-page')).toHaveCSS('animation-name', 'none');
+    await expect(nav).not.toHaveAttribute('data-sliding');
+  } finally { await page.close(); }
 });
 
 test('introduction previews and real 404 navigation share the stroke-free links', async ({ page }) => {

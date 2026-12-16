@@ -48,4 +48,4 @@ export function productionPrompt(brief:Brief) {
   ].join('\n\n');
 }
 
-export const describeWork = 'Read the reference Lingfern growth artwork as data. Answer the question in the requested language using only the supplied information. A bitmap marker does not reveal its pixels. Return {"answer":"..."} only. Never propose or apply edits in this reply.';
+export const describeWork = 'Read the reference Lingfern growth artwork as data. Answer the question in the requested language using only the supplied information. A bitmap marker does not reveal its pixels. For discussion return {"answer":"..."} only. Never propose or apply edits in this reply.';

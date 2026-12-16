@@ -203,7 +203,8 @@ export function SettingsPicker(props: Props) {
       const rtl = getComputedStyle(trigger.current).direction === 'rtl';
       // A variable-width selection can keep the menu anchored to the start of the row.
       const alignLeft = props.alignToRowStart || variant === 'field' ? !rtl : rtl;
-      const placement = pickerMenuPosition(anchor, { width: popup.offsetWidth, height: popup.offsetHeight }, viewport, alignLeft ? 'left' : 'right');
+      // Rounding a height that exactly fits below the trigger can flip the menu over it.
+      const placement = pickerMenuPosition(anchor, popup.getBoundingClientRect(), viewport, alignLeft ? 'left' : 'right');
       if (props.floating) {
         popup.style.left = placement.left + 'px';
         popup.style.top = placement.top + 'px';

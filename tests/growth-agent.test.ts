@@ -53,7 +53,7 @@ it('reads the current file without accepting edits and preserves explicit author
   expect(artworkIntent('Change the colors and motion',template)).toEqual({});
 });
 it.each(['openai','google','anthropic','custom','deepseek'])('shares %s credentials, transports v1 data through the Worker and validates streamed work',async provider=>{
-  const body={key,provider,model:provider==='deepseek'?'deepseek-chat':'synthetic-model',
+  const body={key,provider,...(provider==='anthropic' && {anthropicMaxTokens:64000}),model:provider==='deepseek'?'deepseek-chat':'synthetic-model',
     ...(provider==='custom' && {baseUrl:'https://gateway.example.com/v1'}),
     messages:[{role:'user',content:assistantInput(brief,template,false).content}]};
   const text=JSON.stringify(template);
@@ -116,12 +116,14 @@ it('fits every built-in into a reference request and sends bitmap data only on e
   expect(repair.content).not.toContain('@keep:leaf');
 });
 
-it('allows one bounded question without opening the work or repair paths',async()=>{
+it('allows one question without opening the work or repair paths',async()=>{
   const ask=assistantInput(brief,template,false);
   expect(ask.canAsk).toBe(true);
   const value={question:'What should grow?'};
   await expect(assistantReply(JSON.stringify(value),undefined,undefined,true)).resolves.toEqual(value);
-  for(const invalid of [{question:' '},{question:'x'.repeat(481)},{...value,edits:[]}])
+  const longer={question:'x'.repeat(481)};
+  await expect(assistantReply(JSON.stringify(longer),undefined,undefined,true)).resolves.toEqual(longer);
+  for(const invalid of [{question:' '},{...value,edits:[]}])
     await expect(assistantReply(JSON.stringify(invalid),undefined,undefined,true)).rejects.toThrow('question');
   const reply=assistantInput({...brief,clarification:{...value,request:'My first request'}},template,false);
   expect(reply.content).toContain('My first request');

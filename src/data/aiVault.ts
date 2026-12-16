@@ -78,9 +78,9 @@ async function putKey(profileId: string, input: KeyInput, sealed: { iv: string; 
   const config = await api.get(profileId);
   if (!config || !existing) return record;
   if (existing.baseUrl === record.baseUrl && existing.provider === record.provider &&
-    !config.models.some(model => model.credentialId === record.id && model.effort)) return record;
+    !config.models.some(model => model.credentialId === record.id && (model.effort || model.anthropicMaxTokens))) return record;
   const models = config.models.map(model => model.credentialId !== record.id ? model
-    : { ...model, provider: record.provider, baseUrl: record.baseUrl, effort: undefined });
+    : { ...model, provider: record.provider, baseUrl: record.baseUrl, effort: undefined, anthropicMaxTokens:undefined });
   const remap = (id: string | undefined) => {
     const position = config.models.findIndex(model => writingModelIdentity(model) === id);
     return position < 0 ? undefined : writingModelIdentity(models[position]);
@@ -90,21 +90,34 @@ async function putKey(profileId: string, input: KeyInput, sealed: { iv: string; 
   return record;
 }
 
-function credentialSnapshot(profileId: string) {
-  return db.transaction('r', records, secrets, device, async () => {
-    const rows = await listAiKeys(profileId);
-    return { rows, sealed: await secrets.bulkGet(rows.map(row => [profileId, row.id])), key: (await device.get('device'))?.key as CryptoKey | undefined };
-  });
+async function encryptedKeys(profileId: string) {
+  const rows = await listAiKeys(profileId);
+  return { rows, sealed: await secrets.bulkGet(rows.map(row => [profileId, row.id])), key: (await device.get('device'))?.key as CryptoKey | undefined };
 }
 
-export async function readAiCredentialState(profileId: string) {
-  const { rows, sealed, key } = await credentialSnapshot(profileId);
+function credentialSnapshot(profileId: string) {
+  return db.transaction('r', records, secrets, device, () => encryptedKeys(profileId));
+}
+
+async function decodeKeys({ rows, sealed, key }: Awaited<ReturnType<typeof encryptedKeys>>) {
   if (!key) return { credentials: [], unavailable: rows.length > 0 };
   const decoded = await Promise.allSettled(rows.map(async (row, index) => ({
     ...row, key: await openValue(sealed[index], key),
   })));
   const credentials = decoded.flatMap(result => result.status === 'fulfilled' ? [result.value] : []);
   return { credentials, unavailable: credentials.length !== rows.length };
+}
+
+export async function readAiCredentialState(profileId: string) {
+  return decodeKeys(await credentialSnapshot(profileId));
+}
+
+// A key replacement can also rewrite the model catalogue. Read both from
+// the same IndexedDB transaction, then decrypt outside the transaction.
+export async function readApiConnection(profileId: string) {
+  const [value, snapshot] = await db.transaction('r', api, records, secrets, device, () =>
+    Promise.all([api.get(profileId), encryptedKeys(profileId)]));
+  return { profileId, value, ...await decodeKeys(snapshot) };
 }
 
 export async function readAiCredentials(profileId: string) {

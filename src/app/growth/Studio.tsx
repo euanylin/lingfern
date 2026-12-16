@@ -257,6 +257,13 @@ export default function Studio({initial,profileId,locale,state,onApply,readFaile
               {tab==='create' && <Creator composer={composer} running={generating} start={setGenerating} history={draft.history} locale={locale} draft={{...draft,brand}} revision={revision} profileId={profileId} original={repair}
                   saved={!!previous && !draft.incoming} chatId={draft.chatId}
                   onHistory={chat=>set({...draft,history:chat?.messages,chatId:chat?.id})}
+                  onRemoved={id=>{
+                    // Undo restores artwork, never a deleted conversation.
+                    const forget=(item:Edit)=>item.prepared.work.id===work.id && item.chatId===id
+                      ? {...item,history:undefined,chatId:undefined} : item;
+                    undo.current=undo.current.map(forget);
+                    set(forget);
+                  }}
                   onDraft={(result,keep,history,repaired)=>{
                     edit({prepared:result,history,chatId:keep?draft.chatId:undefined,look:keep?{...look,colors:{}}:{},incoming:keep && draft.incoming});
                     if(repaired)updateInput('');

@@ -1,0 +1,184 @@
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { createRequire } from 'node:module';
+
+// Use the same build and runtime versions as the locked Wrangler dependency.
+const wrangler = createRequire(import.meta.resolve('wrangler'));
+const { build } = wrangler('esbuild');
+const { Miniflare, Response: Upstream, convertV4MiniflareOptions } = wrangler('miniflare');
+const config = JSON.parse(await readFile('wrangler.jsonc', 'utf8'));
+const { outputFiles } = await build({
+  entryPoints: [config.main], bundle: true, format: 'esm', target: 'es2022', platform: 'browser',
+  external: ['node:*', 'cloudflare:*'], conditions: ['worker', 'workerd'], write: false,
+});
+
+const origin = 'http://127.0.0.1:8787';
+const key = 'synthetic-bridge-only';
+const hosts = {
+  openai: 'api.openai.com', google: 'generativelanguage.googleapis.com', anthropic: 'api.anthropic.com',
+  deepseek: 'api.deepseek.com', custom: 'local-fixture.example.org',
+};
+const headers = { 'Content-Type': 'text/event-stream' };
+const events = (...frames) => frames.map(f => 'data: ' + (typeof f === 'string' ? f : JSON.stringify(f)) + '\r\n\r\n').join('');
+const response = (...frames) => new Upstream(events(...frames), { headers });
+const message = (content, finish_reason = 'stop') => ({ choices: [{ index: 0, delta: { role: 'assistant', content }, finish_reason }] });
+const context = {
+  skill: 'reading', locale: 'en', sources: [{ id: 'f', text: 'One source.' }],
+  items: [{ id: 'q', source: 'f', question: 'When?', rationale: 'For a test', criteria: ['One', 'Two'], answers: ['Now.'] }],
+};
+const routes = [
+  ['/api/writing/generate', 'writing_action', { intent: 'answer', answer: '合成文本 📄' }],
+  ['/api/ai/tree', 'tree_action', { intent: 'answer', answer: '合成节点 📄' }],
+  ['/api/ai/growth', 'illustration_action', { answer: '合成伙伴 📄' }],
+  ['/api/ai/grade', 'grade_answers', { results: [{ id: 'q', criteria: [{ reason: 'One', points: 1 }, { reason: 'Two', points: 0.5 }] }] }],
+];
+
+function nativeReply(provider, name, result, stream) {
+  const args = JSON.stringify(result);
+  const middle = Math.floor(args.length / 2);
+  const call = (part, first) => ({
+    index: 0, ...(first && { id: 'fixture', type: 'function' }), function: { ...(first && { name }), arguments: part },
+  });
+  let frames;
+  if (provider === 'anthropic') {
+    if (!stream) return Upstream.json({ type: 'message', role: 'assistant', content: [{ type: 'tool_use', name, input: result }], stop_reason: 'tool_use' });
+    frames = [
+      { type: 'message_start', message: { id: 'fixture', role: 'assistant' } },
+      { type: 'content_block_start', index: 0, content_block: { type: 'thinking', thinking: 'HIDDEN' } },
+      { type: 'content_block_stop', index: 0 },
+      { type: 'content_block_start', index: 1, content_block: { type: 'tool_use', name, input: {} } },
+      ...[args.slice(0, middle), args.slice(middle)].map(partial_json => ({
+        type: 'content_block_delta', index: 1, delta: { type: 'input_json_delta', partial_json },
+      })),
+      { type: 'content_block_stop', index: 1 }, { type: 'message_delta', delta: { stop_reason: 'tool_use' } }, { type: 'message_stop' },
+    ];
+  } else if (provider === 'google') {
+    const reply = { candidates: [{ index: 0, content: {
+      role: 'model', parts: [{ thought: true, text: 'HIDDEN' }, { functionCall: { name, args: result } }],
+    }, finishReason: 'STOP' }] };
+    if (!stream) return Upstream.json(reply);
+    frames = [reply];
+  } else {
+    if (!stream) return Upstream.json({ choices: [{ message: {
+      role: 'assistant', content: null, tool_calls: [call(args, true)],
+    }, finish_reason: 'tool_calls' }] });
+    frames = [
+      { id: 'one', choices: [{ index: 0, delta: { reasoning_content: 'HIDDEN', tool_calls: [call(args.slice(0, middle), true)] }, finish_reason: null }] },
+      { id: 'one', choices: [{ index: 0, delta: { tool_calls: [call(args.slice(middle), false)] }, finish_reason: 'tool_calls' }] },
+      '[DONE]',
+    ];
+  }
+  // Split inside the first multibyte character whenever possible.
+  const bytes = new TextEncoder().encode(events(...frames));
+  const pos = Math.max(5, bytes.findIndex(byte => byte >= 224) + 1);
+  return new Upstream(new ReadableStream({
+    async start(controller) {
+      controller.enqueue(bytes.slice(0, pos));
+      await new Promise(resolve => setTimeout(resolve, 4));
+      controller.enqueue(bytes.slice(pos));
+      controller.close();
+    },
+  }), { headers });
+}
+
+let calls = 0, handle;
+const errors = [];
+const runtime = new Miniflare(convertV4MiniflareOptions({
+  cf: false, modules: true, script: outputFiles[0].text, compatibilityDate: config.compatibility_date,
+  compatibilityFlags: config.compatibility_flags, bindings: { LOCAL_AUTH: 'true' }, host: '127.0.0.1', port: 0, verbose: false,
+  // Intercept every outbound request in workerd, including unrecognised hosts.
+  async outboundService(request) {
+    try {
+      if (request.method==='GET') {
+        assert.equal(request.url,'https://api.anthropic.com/v1/models/anthropic%2Fnative');
+        assert.equal(request.headers.get('x-api-key'),key);
+        return Upstream.json({id:'anthropic/native',max_tokens:128000});
+      }
+      const input = await request.json();
+      const host = new URL(request.url).hostname;
+      const provider = host === hosts.google ? 'google' : input.model.split('/')[0];
+      assert.equal(host, hosts[provider]);
+      const header = provider === 'anthropic' ? 'x-api-key' : provider === 'google' ? 'x-goog-api-key' : 'authorization';
+      assert.equal(request.headers.get(header), (header === 'authorization' ? 'Bearer ' : '') + key);
+      assert(!JSON.stringify(input).includes(key));
+      calls++;
+      return await handle(input, provider);
+    } catch (error) {
+      errors.push(error.message);
+      return new Upstream('unexpected call', { status: 500 });
+    }
+  },
+}));
+
+function dispatch(provider, model, path = routes[0][0]) {
+  return runtime.dispatchFetch(origin + path, {
+    method: 'POST', headers: { origin, 'content-type': 'application/json' },
+    body: JSON.stringify({
+      provider, key, model: provider + '/' + model, ...(provider === 'custom' && { baseUrl: 'https://' + hosts.custom + '/v1' }),
+      ...(path === '/api/ai/grade' ? { context } : { messages: [{ role: 'user', content: 'Please answer.' }] }),
+    }),
+  });
+}
+async function send(provider, model, path) {
+  const result = await dispatch(provider, model, path);
+  const body = await result.text();
+  assert.deepEqual(errors, []);
+  assert.equal(result.headers.get('x-robots-tag'), 'noindex, nofollow');
+  assert(result.headers.get('cache-control').includes('no-store'));
+  assert(!body.includes(key));
+  assert(!body.includes('HIDDEN'));
+  return { result, body };
+}
+
+try {
+  for (const provider of Object.keys(hosts)) {
+    for (const [path, name, args] of routes) {
+      for (const stream of [true, false]) {
+        handle = (input, actual) => {
+          const tool = input.tools?.[0];
+          assert.equal(tool?.function?.name ?? tool?.functionDeclarations?.[0]?.name ?? tool?.name, name);
+          assert.equal(actual, provider);
+          if(provider==='anthropic') assert.equal(input.max_tokens,128000);
+          else assert(!('max_tokens' in input));
+          assert(!('max_completion_tokens' in input));
+          assert(!input.generationConfig || !('maxOutputTokens' in input.generationConfig));
+          return nativeReply(provider, name, args, stream);
+        };
+        const { result, body } = await send(provider, 'native', path);
+        assert.equal(result.status, 200);
+        const lines = body.trim().split('\n\n');
+        assert.equal(lines.pop(), 'data: [DONE]');
+        assert.equal(lines.length, 1);
+        assert.deepEqual(JSON.parse(lines[0].slice(6)), { functionCall: { name, args } });
+      }
+    }
+    console.log(provider, 'passed all four routes in JSON and streaming modes');
+  }
+
+  for (const [status, reason] of [[401, 'auth'], [402, 'quota'], [403, 'auth'], [429, 'rate'], [503, 'unavailable']]) {
+    const before = calls;
+    handle = () => Upstream.json({ error: { message: key + ' tools unsupported' } }, { status });
+    const { body } = await send('custom', 'error');
+    assert.equal(JSON.parse(body).reason, reason);
+    assert.equal(calls, before + 1);
+  }
+  const before = calls;
+  handle = input => input.tools ? Upstream.json({ error: { message: 'tool calling is not supported' } }, { status: 400 }) : response(message('Fallback.'));
+  assert((await send('openai', 'fallback')).body.includes('Fallback.'));
+  assert.equal(calls, before + 2);
+  handle = () => response(message('Partial', null));
+  assert((await send('custom', 'interrupted')).body.includes('PROVIDER_INTERRUPTED'));
+  handle = () => response(message('HIDDEN', 'length'));
+  assert((await send('openai', 'limited')).body.includes('PROVIDER_OUTPUT_LIMIT'));
+  handle = () => response(message('Visible.'), message('HIDDEN'));
+  assert((await send('openai', 'end')).body.includes('Visible.'));
+  handle = () => response({ error: { code: 'insufficient_quota', message: key } });
+  assert((await send('custom', 'embedded-error')).body.includes('PROVIDER_QUOTA'));
+
+  handle = input => response(message(input.model + ' 🔤'));
+  await Promise.all(Array.from({ length: 12 }, async (_, i) => {
+    const { body } = await send('openai', 'parallel-' + i);
+    assert(body.includes('openai/parallel-' + i + ' 🔤'));
+  }));
+  console.log('Verified errors, fallback, termination and 12 parallel requests.', calls, 'intercepted upstream calls.');
+} finally { await runtime.dispose(); }

@@ -16,6 +16,7 @@ type Catalog = { status: 'idle' | 'loading' | 'error'; error?: string; models: A
 
 const modelChoice = (credential: Credential, model: string, catalog: Catalog) => writingModel.safeParse({
   effort: catalog.models.find(item => item.id === model)?.effort,
+  anthropicMaxTokens: catalog.models.find(item => item.id === model)?.anthropicMaxTokens,
   provider: credential.provider, model, credentialId: credential.id, ...(credential.baseUrl ? { baseUrl: credential.baseUrl } : {}),
 });
 
@@ -104,15 +105,16 @@ export function ModelSettings({ visible, profileId, t, api, credentials, models,
         setCatalog({ status: 'idle', models: found, error: found.length ? undefined : t.modelsUnavailable });
         setPicked(current => current.filter(id => found.some(item => item.id === id)));
         // Only update capability metadata. Concurrent model assignments belong to their own tab.
-        const byId = new Map(found.map(item => [item.id, item.effort]));
-        const refreshEffort = (item: WritingModel) => {
+        const byId = new Map(found.map(item => [item.id, item]));
+        const refreshCapabilities = (item: WritingModel) => {
           if (item.credentialId !== credential.id || !byId.has(item.model) || !credentialFor([credential], item)) return item;
-          const effort = byId.get(item.model);
-          return JSON.stringify(item.effort) === JSON.stringify(effort) ? item : { ...item, effort };
+          const { effort, anthropicMaxTokens } = byId.get(item.model)!;
+          return JSON.stringify(item.effort) === JSON.stringify(effort) && item.anthropicMaxTokens === anthropicMaxTokens
+            ? item : { ...item, effort, anthropicMaxTokens };
         };
-        if (models.some(item => refreshEffort(item) !== item)) {
+        if (models.some(item => refreshCapabilities(item) !== item)) {
           void writeApiSettings(profileId, prior => operation.signal.aborted ? prior :
-            { ...prior, models: prior.models.map(refreshEffort) }).catch(() => { if (!operation.signal.aborted) setFailure(t.error); });
+            { ...prior, models: prior.models.map(refreshCapabilities) }).catch(() => { if (!operation.signal.aborted) setFailure(t.error); });
         }
       })
       .catch(error => {

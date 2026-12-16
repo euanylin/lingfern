@@ -3,7 +3,7 @@ import StarterKit from '@tiptap/starter-kit';
 import { MarkdownManager } from '@tiptap/markdown';
 import { TableKit } from '@tiptap/extension-table';
 import Image from '@tiptap/extension-image';
-import { Mathematics } from '@tiptap/extension-mathematics';
+import { BlockMath, InlineMath } from '@tiptap/extension-mathematics';
 import DOMPurify from 'dompurify';
 
 const raster = /^data:image\/(?:png|jpeg|webp|gif);base64,[a-z0-9+/=]+$/i;
@@ -44,7 +44,7 @@ const WritingStarterKit = StarterKit.extend({
   },
 });
 
-export function cleanWritingHtml(html: string, unwrapWordImages = false) {
+export function cleanWritingHtml(html: string, fromWord = false) {
   const fragment = DOMPurify.sanitize(html, {
     RETURN_DOM_FRAGMENT: true,
     ALLOWED_TAGS: ['p', 'br', 'strong', 'b', 'em', 'i', 's', 'del', 'u', 'a', 'img', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'ul', 'ol', 'li', 'blockquote', 'pre', 'code', 'hr', 'table', 'thead', 'tbody', 'tr', 'td', 'th', 'div', 'span'],
@@ -57,17 +57,35 @@ export function cleanWritingHtml(html: string, unwrapWordImages = false) {
     if (!raster.test(image.getAttribute('src') ?? '')) image.removeAttribute('src');
     // Word wraps standalone images in a paragraph. Our block image would leave it empty.
     const parent = image.parentElement;
-    if (unwrapWordImages && parent?.tagName === 'P' && parent.childNodes.length === 1) parent.replaceWith(image);
+    if (fromWord && parent?.tagName === 'P' && parent.childNodes.length === 1) parent.replaceWith(image);
+  }
+  // Only restore an intact scene break. Text edited in Word must stay visible.
+  if (fromWord) for (const marker of fragment.querySelectorAll('p[data-type="scene-break"]')) {
+    if (!marker.childElementCount && marker.textContent === '* * *') marker.replaceWith(document.createElement('hr'));
   }
   const wrapper = globalThis.document.createElement('div');
   wrapper.appendChild(fragment);
   return wrapper.innerHTML;
 }
 
+// In "$5 a day and $10 at night" the second price starts with another
+// dollar sign. Keep actual delimited math ($5$) intact.
+const mathTokenizer = InlineMath.config.markdownTokenizer!;
+const proseMath = InlineMath.extend({
+  markdownTokenizer: {
+    ...mathTokenizer,
+    tokenize(src, tokens, helpers) {
+      if (/^\$\d[^$\n]*\s\$\d/.test(src)) return;
+      return mathTokenizer.tokenize(src, tokens, helpers);
+    },
+  },
+});
+const katexOptions = { trust: false, maxExpand: 100, maxSize: 20 };
+
 // Import and export only. No editor instance, editable DOM or input handlers.
 const extensions = [
   WritingStarterKit.configure({ link: { openOnClick: false, isAllowedUri: safeLink }, dropcursor: false }),
-  TableKit, LocalImage, Mathematics.configure({ katexOptions: { trust: false, maxExpand: 100, maxSize: 20 } }),
+  TableKit, LocalImage, BlockMath.configure({ katexOptions }), proseMath.configure({ katexOptions }),
 ];
 const converter = new MarkdownManager({ extensions });
 const schema = getSchema(extensions);
@@ -80,6 +98,19 @@ export function htmlToMarkdown(html: string, fromWord = false) {
 export function markdownToHtml(markdown: string) {
   // Word needs a paragraph to anchor the caret in an empty document.
   return generateHTML(converter.parse(markdown), extensions) || '<p></p>';
+}
+
+// Compare ProseMirror documents, including marks. Markdown delimiters and
+// whitespace alone can change the source without changing the page at all.
+export function visibleWritingChange(before: string, after: string, selection: boolean) {
+  const next = schema.nodeFromJSON(converter.parse(after));
+  if (next.eq(schema.nodeFromJSON(converter.parse(before)))) return false;
+  if (selection || /[^\s\p{Cf}]/u.test(next.textContent)) return true;
+  let content = false;
+  next.descendants(node => {
+    if (node.type.name === 'image' && raster.test(node.attrs.src) || node.attrs.latex?.trim()) content = true;
+  });
+  return content;
 }
 
 export function plainText(markdown: string) {

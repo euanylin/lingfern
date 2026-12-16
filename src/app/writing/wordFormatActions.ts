@@ -1,10 +1,10 @@
 import { commandForSlot, commandForSlotValue, createDocxEditor, type DocxEditorInstance, type RunFormatting } from '@docx-editor.dev/core';
 import type { FormatAction } from './WordFormatting';
 import type { WordSelection } from './offsets';
-import type { WritingRevision } from '../../shared/writing';
+import type { WritingContent, WritingRevision } from '../../shared/writing';
 import type { WritingFormat } from '../../shared/writingAi';
 import { openDocument } from './wordDocument';
-import { prepareNativeWord } from './nativeWordPackage';
+import { wordWriter, type WordWriter } from './nativeWordPackage';
 import { editableWordBody, encodeWordSource, WordEditUnsupported } from './wordRoundTrip';
 
 export function applyFormat(editor: DocxEditorInstance, action: FormatAction) {
@@ -64,28 +64,28 @@ function setFormat(editor: DocxEditorInstance, format: WritingFormat) {
   }
 }
 
-async function withWordEditor<T>(base: WritingRevision,
-  run: (editor: DocxEditorInstance, verify: ReturnType<typeof prepareNativeWord>, body: Element, bytes: Uint8Array<ArrayBuffer>) => T | Promise<T>) {
+async function withWordEditor<T>(base: WritingContent,
+  run: (editor: DocxEditorInstance, verify: WordWriter, body: Element, bytes: Uint8Array<ArrayBuffer>) => T | Promise<T>) {
   const { bytes, files } = await openDocument(base);
   const { body } = editableWordBody(files);
   const editor = createDocxEditor({ document: bytes, container: document.createElement('div') });
   try {
-    const verify = prepareNativeWord(files, bytes, new Uint8Array(await editor.save()));
+    const verify = await wordWriter(editor, files, bytes);
     return await run(editor, verify, body, bytes);
   } finally { editor.destroy(); }
 }
 
-// Check the staged package with the same lossless-open test as the live
-// editor, before committing any member of an assistant proposal batch.
-export function stageWordText(base: WritingRevision, markdown: string) {
-  return withWordEditor({...base, markdown}, (_editor, _verify, _body, bytes) => {
+// Check staged edits and recovery copies against the live editor's rules.
+export function stageWordText(base: WritingContent, markdown: string) {
+  return withWordEditor({...base, markdown}, (editor, _verify, _body, bytes) => {
+    if (!base.markdown?.trim() && !editor.getParagraphs().some(block => block.acceptedText.trim())) throw new WordEditUnsupported();
     const docx = encodeWordSource(bytes);
     return docx === base.docx ? {} : { docx, originalDocx: base.originalDocx ?? base.docx };
   });
 }
 
-function withWordScope<T>(base: WritingRevision, selection: WordSelection | undefined,
-  run: (editor: DocxEditorInstance, verify: ReturnType<typeof prepareNativeWord>, body: Element) => T | Promise<T>) {
+function withWordScope<T>(base: WritingContent, selection: WordSelection | undefined,
+  run: (editor: DocxEditorInstance, verify: WordWriter, body: Element) => T | Promise<T>) {
   return withWordEditor(base,(editor,verify,body) => {
     if (!selectFormatTarget(editor, selection) || !editor.query({ type: 'selectedText' })) throw new WordEditUnsupported();
     return run(editor,verify,body);
@@ -141,7 +141,7 @@ export function readWordFormat(base: WritingRevision, selection?: WordSelection)
   });
 }
 
-export function formatDocument(base: WritingRevision, format: WritingFormat, selection?: WordSelection) {
+export function formatDocument(base: WritingContent, format: WritingFormat, selection?: WordSelection) {
   return withWordScope(base, selection, async (editor, verify) => {
     const { projectWord } = await import('./formats');
     setFormat(editor, format);

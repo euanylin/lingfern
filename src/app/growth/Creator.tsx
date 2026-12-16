@@ -1,7 +1,10 @@
-import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
+import { useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import { messages } from '../../locales';
 import { removeChat, type Conversation } from '../../data/assistantChats';
 import { ChatHistory } from '../writing/ChatHistory';
+import { useChatScroll } from '../api/useChatScroll';
+import { ChatReply } from '../writing/ChatReply';
+import { ChatProgress, ReplyActions, JumpToLatest } from '../writing/ChatControls';
 import { WritingIcon } from '../writing/WritingIcon';
 import { artworkDiscussion, artworkAnswer, artworkIntent, assistantInput, assistantReply, guardPrompt } from '../../growth/assistant';
 import { productionPrompt, type Brief } from '../../growth/instructions';
@@ -9,9 +12,10 @@ import { newId, WorkError, type Work } from '../../growth/work';
 import type { Prepared } from '../../growth/assets';
 import { isBuiltin } from '../../growth/catalogue';
 import type { Locale } from '../../shared/locale';
-import { assistantMessages, writingAiRequest, writingConversationLimit, writingMessageLimit, type WritingMessage } from '../../shared/writingAi';
+import { assistantMessages, assistantQuestion, writingAiRequest, writingConversationLimit, writingMessageLimit, type WritingMessage } from '../../shared/writingAi';
 import { AssistantModelPicker, AssistantModelSettings, useAssistantModels } from '../api/AssistantModels';
-import { providerFailureText, validatedReply } from '../api/provider';
+import { replyFailureText, validatedReply } from '../api/provider';
+import { useAssistantRequests } from '../api/request';
 import { growthCopy, localWork, problem, workColors } from './copy';
 import type { Draft } from './Preview';
 import '../viewSwitch.css';
@@ -26,6 +30,7 @@ type Props = {
   composer:RefObject<Composer|undefined>; running:boolean; start:(active:boolean)=>void;
   draft:Draft; profileId:string; locale:Locale; revision:RefObject<number>; original?:Repair;
   saved:boolean; chatId?:string; onHistory:(chat?:Conversation)=>void;
+  onRemoved:(id:string)=>void;
   history?:WritingMessage[]; onDraft:(value:Prepared,keep:boolean,history:WritingMessage[],repaired:boolean)=>void;
 };
 type Task = {brief:Brief;repair?:RepairOffer;owner?:Work;base?:Work;context?:WritingMessage[]};
@@ -33,7 +38,7 @@ const noHistory:WritingMessage[]=[];
 function conversation(detail:Brief['clarification']):WritingMessage[] {
   return detail?[{role:'user',content:detail.request},{role:'assistant',content:detail.question}]:noHistory;
 }
-export default function Creator({draft,profileId,locale,revision,original,composer,running,start,history=noHistory,onDraft,saved:stored,chatId,onHistory}:Props) {
+export default function Creator({draft,profileId,locale,revision,original,composer,running,start,history=noHistory,onDraft,saved:stored,chatId,onHistory,onRemoved}:Props) {
   const t=growthCopy[locale],w=messages('writing')[locale],work=draft.prepared.work;
   const [error,setError]=useState(''),[status,show]=useState('');
   const api=useAssistantModels(profileId,()=>setError(w.error));
@@ -53,14 +58,13 @@ export default function Creator({draft,profileId,locale,revision,original,compos
   // Keep the brief during a visit, but never credentials, attachments or
   // permission to transmit them when the user switches tools.
   useLayoutEffect(()=>{composer.current={id:work.id,text,reference,question:pending};},[composer,work.id,text,reference,pending]);
-  const log=useRef<HTMLDivElement>(null);
+  const {thread:log,pinThread,jump}=useChatScroll(!config,running,question ?? history.at(-1));
   useLayoutEffect(()=>{
     if(running || config || (!question && !history.length))return;
     input.current?.parentElement?.scrollIntoView({block:'nearest',behavior:'instant'});
     if(question && !matchMedia('(pointer:coarse)').matches)input.current?.focus({preventScroll:true});
   },[question,running,config,history]);
   const response=useRef<HTMLDivElement>(null);
-  useLayoutEffect(()=>{if(log.current)log.current.scrollTop=log.current.scrollHeight;},[history,config,question,reference]);
   useLayoutEffect(()=>{
     if(error || status || running)response.current?.scrollIntoView({block:'nearest',behavior:'instant'});
   },[error,status,running]);
@@ -68,11 +72,12 @@ export default function Creator({draft,profileId,locale,revision,original,compos
   const [attachmentSource,sendImages]=useState<Work>();
   const attach=attachmentSource===work;
   const [last,remember]=useState<Task>();
-  const task=useRef<AbortController|undefined>(undefined);
+  const requests=useAssistantRequests(profileId,api.active);
   const images=Object.values(work.assets??{}).some(s=>s.startsWith('data:image/'));
   const secrets=api.credentials.map(c=>c.key);
   const brief:Brief={category:reference?work.category:undefined,description:text.trim(),locale,reference,clarification:question,
     ...(reference && artworkIntent(question?.request??text,work)),
+    ...(reference && !question && assistantQuestion(text) && {readOnly:true}),
     decide:text.trim()===t.decide || undefined};
   const version=revision.current;
   const credential=api.active?.credential;
@@ -89,9 +94,8 @@ export default function Creator({draft,profileId,locale,revision,original,compos
       setRepair(original && {value:original,imported:true});
     }
   },[credential,original,work]);
-  useLayoutEffect(()=>()=>{task.current?.abort();task.current=undefined;},[version,api.selectedModel,credential?.key,credential?.baseUrl]);
-  useEffect(()=>{start(false);},[version,api.selectedModel,credential?.key,credential?.baseUrl,start]);
-  function cancel(){task.current?.abort();task.current=undefined;start(false);show(messages('structure')[locale].stopped);}
+  useLayoutEffect(()=>{requests.cancel('scope');},[requests,version,chatId]);
+  function cancel(){requests.cancel();}
   async function copy(){
     setError('');show('');
     try{
@@ -103,16 +107,20 @@ export default function Creator({draft,profileId,locale,revision,original,compos
   }
   async function send(request:Task){
     const active=api.active;
-    if(!active || task.current || api.switching || !api.ready || version!==revision.current)return;
-    const op=new AbortController();
-    task.current=op;
-    const signal=AbortSignal.any([op.signal,AbortSignal.timeout(115000)]);
-    const current=()=>op===task.current && !op.signal.aborted && version===revision.current;
+    if(!active || requests.pending() || api.switching || !api.ready || version!==revision.current)return;
+    const op=requests.begin(reason=>{
+      start(false);
+      if(reason==='stop')show(messages('structure')[locale].stopped);
+    });
+    if(!op)return;
+    const {signal}=op;
+    const current=()=>op.current() && version===revision.current;
     let raw='';
     // Regeneration starts from the same input, not from its previous output.
     const base=request.base??{...localWork(work,t),colors:workColors(work,draft.look,draft.brand)};
     const prior=request.context??history;
     const repeat={...request,base,context:prior};
+    pinThread.current=true;
     remember({...repeat,owner:work});start(true);setError('');show('');
     try{
       const {item,credential}=active;
@@ -125,8 +133,8 @@ export default function Creator({draft,profileId,locale,revision,original,compos
         const end=writingMessageLimit-Number(/[\uD800-\uDBFF]/.test(content[writingMessageLimit-1]));
         messages.splice(-1,1,{role:'user',content:content.slice(0,end)},{role:'user',content:content.slice(end)});
       }
-      const body=writingAiRequest.parse({provider:item.provider,model:item.model,baseUrl:item.baseUrl,key:credential.key,
-        messages,attachments,
+      const body=writingAiRequest.parse({provider:item.provider,model:item.model,anthropicMaxTokens:item.anthropicMaxTokens,baseUrl:item.baseUrl,key:credential.key,
+        messages,attachments,...(request.brief.readOnly && !request.repair && {intent:'ask'}),
         ...(api.selectedEffort && {effort:api.selectedEffort,adaptive:item.effort?.adaptive})});
       const result=await validatedReply('/api/ai/growth',body,signal,async text=>{
         if(!current())throw Error('STALE');
@@ -167,15 +175,20 @@ export default function Creator({draft,profileId,locale,revision,original,compos
         if(raw && !request.brief.readOnly && e.code!=='secret' && raw.length<=60_000){
           setRepair({value:{raw,error:e.message},imported:!!request.repair?.imported,brief:request.brief});
         }
-      }else setError(providerFailureText(e,w,w.error));
+      }else setError(replyFailureText(signal.reason ?? e,locale,w.error));
     }finally{
-      if(task.current===op){task.current=undefined;start(false);}
+      if(op.finish())start(false);
     }
   }
   const blocked=!api.active || !api.ready || api.error || api.switching;
+  function forgetChat(id:string) {
+    onRemoved(id);
+    if(id===chatId){remember(undefined);ask(undefined);setRepair(undefined);}
+  }
   const retry=last?.owner===work && (!text.trim() || text.trim()===last.brief.description)?last:undefined;
   function mode(value:boolean){
     if(value===reference)return;
+    pinThread.current=true;
     based(value);ask(undefined);sendImages(undefined);show('');setError('');remember(undefined);
     setRepair(!value && original?{value:original,imported:true}:undefined);
   }
@@ -196,16 +209,20 @@ export default function Creator({draft,profileId,locale,revision,original,compos
         <button type="button" className="growth-text" disabled={running} aria-expanded={browsing}
           onClick={()=>browse(!browsing)}><WritingIcon name="history"/>{w.chatHistory}</button>
         {chatId && <button type="button" className="growth-text" disabled={running} onClick={async()=>{
-          try { await removeChat(scope,chatId); onHistory(); remember(undefined); ask(undefined); }
+          try { await removeChat(scope,chatId); forgetChat(chatId); }
           catch { setError(w.chatSaveFailed); }
         }}>{w.reset}</button>}
       </div>}
-      {stored && browsing && <ChatHistory scope={scope} locale={locale} disabled={running} onChoose={chat=>{
+      {stored && browsing && <ChatHistory scope={scope} locale={locale} disabled={running} onRemoved={forgetChat} onChoose={chat=>{
+        pinThread.current=true;
         onHistory(chat); based(true); ask(undefined); remember(undefined); sendImages(undefined); browse(false);
       }}/>}
-      <div ref={log} className="growth-chat" role="log" aria-label={t.create}>
-        {[...(reference?history:[]),...conversation(question)].map((m,i)=><p key={i} className="writing-chat-message" dir="auto" data-role={m.role}>{m.content}</p>)}
+      <div ref={log} className="growth-chat" role="log" tabIndex={0} aria-label={t.create}>
+        {[...(reference?history:[]),...conversation(question)].map((m,i)=>m.role==='assistant'
+          ? <div key={i} className="writing-chat-message" dir="auto" data-role={m.role}><ChatReply text={m.content}/><ReplyActions locale={locale} text={m.content}/></div>
+          : <p key={i} className="writing-chat-message" dir="auto" data-role={m.role}>{m.content}</p>)}
       </div>
+      <JumpToLatest label={w.jumpLatest} jump={jump}/>
       {question && !text.trim() && <button type="button" className="button growth-delegate" disabled={blocked || running} onClick={()=>{
         setText(t.decide);void send({brief:{...brief,description:t.decide,decide:true}});
       }}>{t.decide}</button>}
@@ -233,7 +250,8 @@ export default function Creator({draft,profileId,locale,revision,original,compos
       </div>
       {api.error && !error && <div className="growth-alert" role="alert">{w.error}</div>}
       {(running || error || status || retry || repair) && <div className="growth-actions growth-response" ref={response}>
-        {(running || status) && <span role="status" className="muted">{running?w.running:status}</span>}
+        {running ? <ChatProgress label={w.running}/>
+          : status && <span role="status" className="muted">{status}</span>}
         {error && <div className="growth-alert" role="alert">{error}</div>}
         {!running && retry && <button type="button" className="button growth-retry" disabled={blocked} onClick={()=>void send(retry)}>{error?w.retry:w.regenerate}</button>}
         {!running && repair && <button type="button" className="button" disabled={blocked}

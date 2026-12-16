@@ -1,13 +1,19 @@
-import { useEffect, useRef, useState, type RefObject } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useRef, useState, type RefObject } from 'react';
 import { readWritingDocument, saveWriting } from '../../data/writing';
 import type { Locale } from '../../shared/locale';
 import { writingFields, type WritingRevision } from '../../shared/writing';
 import type { WritingCopy } from './copy';
-import { downloadTextFile } from '../downloadTextFile';
+import { downloadBlob, downloadTextFile } from '../downloadTextFile';
 import { fileStem } from './files';
 import type { wordLocale } from './wordLocale';
 import type { ReportSelection } from './offsets';
 import { openDocument } from './wordDocument';
+
+// Use the same sanitized document view as the Assistant. Keep the source
+// readable even if an offline client is missing the renderer.
+const TextPreview = lazy(() => import('./WritingDiff').catch(() => ({
+  default: ({ text }: { text: string }) => <pre dir="auto">{text}</pre>,
+})));
 
 export type PageHandle = {
   selectAll(): void; flush: () => Promise<boolean>; report: () => void;
@@ -17,38 +23,51 @@ function sameBody(a: WritingRevision, b: WritingRevision) {
   return a.markdown === b.markdown && a.docx === b.docx;
 }
 
-export default function WordWorkspace({ row, profileId, locale, t, settle, remember, openFiles, dirty, onState, discard, handle, report, onText }: {
+type WordSource = {
+  Editor: typeof import('./NativeWord').default; bytes: Uint8Array<ArrayBuffer>; parts: Record<string, Uint8Array>;
+  catalogue: ReturnType<typeof wordLocale>; key: string; readOnly: boolean; recovered: boolean;
+};
+
+export default function WordWorkspace({ row, profileId, locale, t, settle, remember, openFiles, copyText, dirty, onState, discard, handle, report, onText }: {
   row: WritingRevision; profileId: string; locale: Locale; t: WritingCopy;
   settle: () => Promise<void>; remember: (rows: WritingRevision[]) => void; openFiles: () => void;
+  copyText: () => Promise<void>;
   dirty: boolean; onState: (state: 'saving' | 'error' | 'saved') => void; discard: () => void;
-  handle: RefObject<PageHandle | null>; report?: ReportSelection; onText: (text: string) => void;
+  handle: RefObject<PageHandle | null>; report?: ReportSelection; onText: (text: string, revision: string, ready: boolean) => void;
 }) {
   const revision = useRef<WritingRevision>(null);
-  const [failed, setFailed] = useState(false);
-  function unsupported() {
-    setFailed(true);
+  const [failed, setFailed] = useState<{ canCopy: boolean }>();
+  const [copying, setCopying] = useState(false);
+  function unsupported(canCopy = false) {
+    setFailed({ canCopy });
     setSource(undefined);
     revision.current = null;
-    onText(row.markdown);
+    onText(row.markdown, row.revision, false);
     report?.();
   }
   const lastCheckpoint = useRef(0);
-  const [source, setSource] = useState<{ Editor: typeof import('./NativeWord').default; bytes: Uint8Array<ArrayBuffer>; parts: Record<string, Uint8Array>; catalogue: ReturnType<typeof wordLocale>; key: string }>();
+  const [source, setSource] = useState<WordSource>();
+  // During a reload the outgoing editor may still report its old body.
+  const opened = source?.key;
+  const reportBody = useCallback((text: string) => {
+    if (opened) onText(text, opened, !source?.readOnly);
+  }, [onText, opened, source?.readOnly]);
 
   useEffect(() => {
     // Save echoes must preserve selection and undo.
     if (dirty || (revision.current && sameBody(revision.current, row))) return;
     let active = true;
     async function open() {
-      setFailed(false);
+      revision.current = null;
+      setFailed(undefined);
       setSource(undefined);
-      const [{ bytes, files: parts }, { default: Editor, wordLocale }, { editableWordBody }] = await Promise.all([
+      const [{ bytes, files: parts, recovered }, { default: Editor, wordLocale }, { inspectWordBody }] = await Promise.all([
         openDocument(row), import('./NativeWord'), import('./wordRoundTrip'),
       ]);
       if (!active) return;
-      editableWordBody(parts);
+      const { readOnly } = inspectWordBody(parts);
       revision.current = row;
-      setSource({ Editor, bytes, parts, catalogue: wordLocale(locale, t), key: row.revision });
+      setSource({ Editor, bytes, parts, readOnly, recovered, catalogue: wordLocale(locale, t), key: row.revision });
     }
     void open().catch(() => {
       if (active) unsupported();
@@ -72,19 +91,32 @@ export default function WordWorkspace({ row, profileId, locale, t, settle, remem
     remember([saved]);
   }
 
+  const textCopy = (failed?.canCopy || source?.recovered) && row.markdown.trim() && <button className="button" type="button" disabled={copying}
+    onClick={() => { setCopying(true); void copyText().finally(() => setCopying(false)); }}>{t.wordTextCopy}</button>;
+
   if (failed) return <div className="writing-paged writing-source-preview">
     <p role="alert">{t.readOnlyPreview}</p>
     <div className="writing-actions">
       <button className="button" type="button" onClick={discard}>{t.retry}</button>
+      {textCopy}
+      {row.docx && <button className="button" type="button" onClick={async () => {
+        const { decodeWordSource, wordMime } = await import('./wordRoundTrip');
+        downloadBlob(fileStem(row.title) + '.docx', new Blob([decodeWordSource(row.docx!)], { type: wordMime }));
+      }}>{t.export} DOCX</button>}
       <button className="button" type="button"
         onClick={() => downloadTextFile(fileStem(row.title) + '.md', row.markdown, 'text/markdown')}>{t.export} Markdown</button>
     </div>
-    <pre dir="auto">{row.markdown}</pre>
+    {row.docx ? <Suspense fallback={<pre dir="auto">{row.markdown}</pre>}>
+      <TextPreview text={row.markdown}/>
+    </Suspense> : <pre dir="auto">{row.markdown}</pre>}
   </div>;
 
   return <div className={source ? 'writing-paged' : 'writing-paged writing-paper-loading'} role="region" aria-label={t.document} aria-busy={!source}>
-    {source && <source.Editor key={source.key} bytes={source.bytes} parts={source.parts} catalogue={source.catalogue} locale={locale}
-      t={t} title={row.title} markdown={row.markdown} unsupported={unsupported} report={report} onText={onText}
+    {source?.recovered && !source.readOnly && textCopy && <div className="writing-file-status writing-actions">
+      <span role="status">{t.wordRecovered}</span>{textCopy}
+    </div>}
+    {source && <source.Editor key={source.key} bytes={source.bytes} parts={source.parts} readOnly={source.readOnly} catalogue={source.catalogue} locale={locale}
+      t={t} title={row.title} markdown={row.markdown} unsupported={() => unsupported(!!row.docx && !source.readOnly)} report={report} onText={reportBody}
       commit={commit} openFiles={openFiles} handle={handle} onState={onState} discard={discard}/>}
   </div>;
 }

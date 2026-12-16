@@ -90,6 +90,16 @@ function wordContent(root: HTMLElement, images: Map<Element, Raster>) {
 
   function blocks(element: Element): (Paragraph | Table)[] {
     const { tagName } = element;
+    // A visible scene marker survives Word editors that omit empty paragraphs
+    // or ignore paragraph borders. Keep it distinct from literal asterisks.
+    if (tagName === 'HR') return [new Paragraph({
+      style: 'LingfernSceneBreak', alignment: AlignmentType.CENTER, text: '* * *',
+    })];
+    if (tagName === 'BLOCKQUOTE' && [...element.children].every(child => child.tagName === 'P')) {
+      return [...element.children].map(child => new Paragraph({
+        style: 'LingfernQuote', indent: { left: 720, right: 720 }, children: inline(child),
+      }));
+    }
     if (hasTag(tagName, 'ARTICLE', 'DIV', 'BLOCKQUOTE') && element.childElementCount && !(element as HTMLElement).dataset.latex) return [...element.children].flatMap(blocks);
     if (tagName === 'TABLE') {
       const rows = [...(element as HTMLTableElement).rows].filter(row => row.cells.length).map(row => new TableRow({
@@ -231,7 +241,13 @@ export async function exportOffice(root: HTMLElement, format: 'docx' | 'odt' | '
   if (format === 'docx') {
     const { children, numbering } = wordContent(root, images);
     return Packer.toBlob(new Document({ title, numbering,
-      styles: { characterStyles: [{ id: 'HTMLCode', name: 'HTML Code', basedOn: 'DefaultParagraphFont' }] },
+      styles: {
+        characterStyles: [{ id: 'HTMLCode', name: 'HTML Code', basedOn: 'DefaultParagraphFont' }],
+        paragraphStyles: [
+          ...(root.querySelector('hr') ? [{ id: 'LingfernSceneBreak', name: 'Lingfern Scene Break', basedOn: 'Normal' }] : []),
+          ...(root.querySelector('blockquote') ? [{ id: 'LingfernQuote', name: 'Lingfern Quote', basedOn: 'Normal' }] : []),
+        ],
+      },
       sections: [{
         properties: { page: {
           size: { width: defaultPageWidth, height: defaultPageHeight },

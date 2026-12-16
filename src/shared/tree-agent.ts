@@ -9,11 +9,11 @@ import { modelJsonValues } from './writingAi';
 
 export type TreeTask = 'auto' | 'ask' | 'review' | 'fix';
 const replySchema = z.object({
-  answer: z.string().trim().min(1).max(20000),
+  answer: z.string().trim().min(1),
   items: z.array(z.object({
     node: nodeIdSchema,
     severity: z.enum(['error','suspect','variant','unknown']),
-    reason: z.string().trim().min(1).max(3000),
+    reason: z.string().trim().min(1),
     edits: z.array(editSchema).max(80).default([]),
   }).strict()).max(80),
 }).strict();
@@ -209,11 +209,11 @@ function reviewFindings(value:Record<string,unknown>, tree:TreeDiagram, scope?:s
     items.push(item);
   }
   if (!notes.length && !items.length) throw Error('TREE_REPLY');
-  return {kind:'discussion' as const,answer:[...new Set(notes)].join('\n').slice(0,20000),items};
+  return {kind:'discussion' as const,answer:[...new Set(notes)].join('\n'),items};
 }
 
 // A text answer can include observations, but cannot offer executable edits.
-const reviewAnswer=dialogue.extend({answer:z.string().trim().max(100_000).nullish(),items:z.array(z.unknown()).max(80).nullish()});
+const reviewAnswer=dialogue.extend({answer:z.string().trim().nullish(),items:z.array(z.unknown()).max(80).nullish()});
 
 export function treePlan(raw:string, task:TreeTask, tree:TreeDiagram, scope?:string, theory:TreeTheory = inferTheory(tree),
   generationTheory = theory, visible?:ReadonlySet<string>) {
@@ -262,6 +262,7 @@ export function treePlan(raw:string, task:TreeTask, tree:TreeDiagram, scope?:str
     const config = configureTheory(theory,plan.preset,plan.theory);
     const target = plan.node ?? scope ?? tree.root;
     if (scope && !subtreeIds(tree,scope).has(target) || visible && !visible.has(target)) throw Error('TREE_SCOPE');
+    if (visible && [...subtreeIds(tree,target)].some(id=>!visible.has(id))) throw Error('TREE_SCOPE');
     if (target !== tree.root) {
       if (plan.duration !== 'once' || plan.language && plan.language !== tree.analysis?.language) throw Error('TREE_SCOPE');
       const branch = convertConstituent(tree,target,config);
@@ -273,7 +274,7 @@ export function treePlan(raw:string, task:TreeTask, tree:TreeDiagram, scope?:str
     const next = plan.edits ? validateTransition(projected,checkedEdit(projected,plan.edits,undefined,visible)) : projected;
     return {kind:'change' as const,next,duration:plan.duration};
   }
-  if (scope && scope !== tree.root) throw Error('TREE_SCOPE');
+  if (scope && scope !== tree.root || visible && tree.nodes.some(node=>!visible.has(node.id))) throw Error('TREE_SCOPE');
   if (intent === 'candidate') return {kind:'candidate' as const,...candidate.parse(value)};
   if (intent === 'generate') {
     if (!tree.analysis || tree.kind === 'dependency') throw Error('TREE_MODE');

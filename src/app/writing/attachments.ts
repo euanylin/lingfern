@@ -3,8 +3,9 @@ import { assistantSource, attachmentSize, writingAttachmentBudget, writingAttach
 import { readWritingText } from './files';
 
 const imageExtensions = new Set(['png', 'jpg', 'jpeg', 'webp', 'gif', 'bmp', 'avif', 'ico', 'tif', 'tiff', 'heic', 'heif']);
-const documentExtensions = new Set(['pdf', 'docx', 'docm', 'odt', 'rtf', 'pptx', 'pptm', 'xlsx', 'xlsm']);
+const documentExtensions = new Set(['pdf', 'doc', 'docx', 'docm', 'odt', 'rtf', 'pptx', 'pptm', 'xlsx', 'xlsm']);
 const documentTypes = new Map([
+  ['application/msword','doc'],
   ['application/pdf','pdf'], ['application/rtf','rtf'], ['text/rtf','rtf'],
   ['application/vnd.oasis.opendocument.text','odt'],
   ['application/vnd.openxmlformats-officedocument.wordprocessingml.document','docx'],

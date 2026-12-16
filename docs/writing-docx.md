@@ -1,24 +1,30 @@
 # Word document compatibility
 
-Writing uses a paginated editor for supported DOCX files and stores the Markdown projection used for text search, text exports and AI context. The saved Word package remains the source for Word layout and review data. [Writing guide](writing.md)
+Use **File → Open** or drag a Word document into [Writing](writing.md). The paginated editor reads the Word package directly. A separate Markdown copy supplies search, text exports and Assistant context. Opening a file does not change it.
 
 ## Editing and export
 
 | Content | Behaviour |
 | --- | --- |
 | Unchanged DOCX | Save as Word downloads the original bytes. |
+| Strict Open XML | Writing maps supported Strict namespaces to Transitional Open XML in the working copy. The first edit retains the original package for recovery. |
+| Word 97–2003 DOC | The browser converts supported binary files to DOCX. It can carry over formatted text, tables, sections, headers, footers and inline pictures. Keep the original DOC separately. Complex fields, drawing objects, review history and page layout can change. Encrypted or write-protected files may fail to import. |
 | Editable DOCX | The paginated editor saves the current Word package. It supports paragraph and character formatting, page setup, tables, images and links. |
+| Pictures | Large images can be omitted from the Markdown copy. Embedded pictures stay in the DOCX. Opening the file does not download linked pictures. |
+| Text extraction | If HTML conversion fails but the Word engine can read the document, Writing uses accepted body text for search and Markdown export. This fallback omits formatting, headers, footers and notes. Any damage in the source, such as a missing footnote part, can still prevent another application from opening the export. Use **Edit a copy of the text** to make a fresh DOCX from the recovered text. |
 | Assistant text edits | Writing can fill blank pages, revise text, split or merge ordinary paragraphs, and insert headings, lists, links and simple tables. It retains the original package for recovery. Unchanged sections, headers, footers and media stay in the file. |
 | Assistant limits | Protected documents, fields, revisions, ambiguous formatting boundaries and changes inside complex objects can prevent safe write-back. Writing checks the package before saving an assistant edit. If safe write-back fails, the original stays in place. Review the proposed text or download it as Markdown. |
 | Charts | Writing creates common chart types with an embedded worksheet. Reopen the chart panel to edit the series, titles, legend or colours. External workbooks and complex imported charts have limited editing support. |
-| Review and layout | The native editor retains untouched package parts and checks parts it writes. Document protection, unsupported edits and review markup can restrict write-back. |
-| Read-only preview | If the editor cannot verify a conversion, the saved source stays unchanged. Retry opening it or download the Markdown text. Portable JSON retains any saved Word packages. |
+| Review and layout | Protected DOCX files and documents with Track Changes enabled open for reading with pagination and zoom when the renderer supports them. To edit, change the restrictions in the authoring application if you have permission. |
+| Recovery | If the editor cannot open a saved package safely, retry or download the DOCX and Markdown separately. When **Edit a copy of the text** is available, it creates a separate document from the extracted text. Layout and review data stay with the original. Portable JSON includes the saved Word packages. |
 | Other formats | HTML, RTF, ODT, DOC and print/PDF apply supported font and size choices. Available fonts and glyphs affect rendering. Markdown and plain text carry text without font or page layout. Use DOCX to preserve editable charts, review markup and complex layouts. |
 
 Choose **Save as → Word (.docx) → Save** and retain the source file. Reopen the export in the receiving application. Compare page breaks, headers and footers, section orientation, fields, tracked changes and chart labels with the source. Verify the print layout with the intended fonts installed.
 
 ## Local storage and validation
 
-Word files must fit within 24,000,000 compressed bytes and 32,000,000 expanded bytes. Checkpoints and Writing or profile backups can include both packages. Use single-document JSON or DOCX exports when a large workspace reaches its backup limit.
+Word files must fit within 24,000,000 bytes. A DOCX package can contain up to 350 entries and expand to 32,000,000 bytes. Checkpoints and Writing or profile backups can include both the original and edited packages. Use single-document JSON or DOCX exports when a large workspace reaches its backup limit.
+
+Writing compares [EigenPal’s OOXML trees](https://github.com/eigenpal/docx-editor) before editing. Equivalent namespace lists and run property order can differ across applications. The editor checks text, formatting and structure, and copies untouched package parts from the source. Binary DOC import uses [documents.js](https://github.com/ExaDev/documents.js).
 
 Opening, editing and exporting a document is local. An attached document or selected passage may leave the browser only through an explicit AI, tool, sharing or sync action. Use the [backup and sync guidance](writing.md#github-sync) before moving data between devices.

@@ -2,8 +2,8 @@ import { writingShortcut } from './shortcuts';
 import { dismissOnScroll, fitPickerPopover } from '../SettingsPicker';
 import { PageZoom, writingPageFit } from './PageZoom';
 import { memo, useCallback, useEffect, useEffectEvent, useImperativeHandle, useLayoutEffect, useRef, useState, type RefObject } from 'react';
-import type { DocxEditorInstance } from '@docx-editor.dev/core';
-import { DocxEditor, LocaleProvider, useDocumentSearch, useDocxEditor, useTranslation, useZoom, type DocxEditorPopups } from '@docx-editor.dev/react';
+import type { DocxEditorInstance, Editor } from '@docx-editor.dev/core';
+import { DocxEditor, LocaleProvider, useDocumentSearch, useDocxEditor, useOpenFailure, useTranslation, useZoom, type DocxEditorPopups } from '@docx-editor.dev/react';
 import type { TranslationKey, Translations } from '@docx-editor.dev/i18n';
 import '@docx-editor.dev/core/styles/editor.css';
 import './word-workspace.css';
@@ -11,7 +11,7 @@ import type { Locale } from '../../shared/locale';
 import { downloadBlob } from '../downloadTextFile';
 import { fileStem } from './files';
 import type { WritingCopy } from './copy';
-import { prepareNativeWord } from './nativeWordPackage';
+import { wordWriter, type WordWriter } from './nativeWordPackage';
 import { ChartButton, ChartPanel, WordChart } from './WordChart';
 import { FindBar } from './FindBar';
 import { WritingIcon } from './WritingIcon';
@@ -100,10 +100,14 @@ const WordContent = memo(function WordContent() {
   return <LocaleProvider i18n={{}}><DocxEditor.Content/></LocaleProvider>;
 });
 
+function WordZoom() {
+  const zoom = useZoom();
+  return <PageZoom {...zoom} auto={() => zoom.setMode(writingPageFit)}/>;
+}
+
 function WordTools({ t, ready, onReady }: { t: WritingCopy; ready: boolean; onReady: (editor: DocxEditorInstance) => void }) {
   const editor = useDocxEditor();
   const { t: label } = useTranslation();
-  const zoom = useZoom();
   useEffect(() => { if (editor) onReady(editor); }, [editor, onReady]);
   const step = (up: boolean) => {
     const command = { type: up ? 'increaseFontSize' : 'decreaseFontSize' } as const;
@@ -116,24 +120,65 @@ function WordTools({ t, ready, onReady }: { t: WritingCopy; ready: boolean; onRe
   return <>
     <WordFormatting ready={ready} editor={editor} t={t} apply={action => !!editor && applyFormat(editor, action)}
       fontTools={<>{step(false)}{step(true)}</>}/>
-    {ready && <PageZoom {...zoom} auto={() => zoom.setMode(writingPageFit)}/>}
+    {ready && <WordZoom/>}
   </>;
 }
 
 type Props = {
   bytes: Uint8Array<ArrayBuffer>; parts: Record<string, Uint8Array>; locale: Locale; catalogue: Translations; title: string; t: WritingCopy; markdown: string; unsupported: () => void;
-  commit: (bytes: Uint8Array<ArrayBuffer>) => Promise<void>; openFiles: () => void;
+  readOnly: boolean; commit: (bytes: Uint8Array<ArrayBuffer>) => Promise<void>; openFiles: () => void;
   handle: RefObject<PageHandle | null>; report?: ReportSelection; onText: (text: string) => void; onState: (state: 'saving' | 'error' | 'saved') => void; discard: () => void;
 };
 
 export default function NativeWord(props: Props) {
-  return <LocaleProvider i18n={props.catalogue}><WordSession {...props}/></LocaleProvider>;
+  return <LocaleProvider i18n={props.catalogue}>
+    {props.readOnly ? <WordReader {...props}/> : <WordSession {...props}/>}
+  </LocaleProvider>;
+}
+
+function wordTheme() {
+  const theme = document.documentElement.dataset.theme;
+  const colorMode = theme === 'dark' || theme === 'light' ? theme : 'system';
+  const dark = colorMode === 'dark' || (colorMode === 'system' && matchMedia('(prefers-color-scheme: dark)').matches);
+  return { colorMode, className: 'writing-word-editor docx-editor' + (dark ? ' dark' : '') } as const;
+}
+
+function editorText(editor: Editor) {
+  return editor.getParagraphs().map(block => block.acceptedText.replaceAll('\uFFFC', '')).join('\n');
+}
+
+// Rejected packages never reach Root.onReady.
+function OpenFailure({ unsupported }: Pick<Props, 'unsupported'>) {
+  const { failure } = useOpenFailure();
+  useEffect(() => { if (failure) unsupported(); }, [failure, unsupported]);
+  return null;
+}
+
+// Protected and revision-tracked documents can still use the page renderer.
+// This view has no editing controls, change listener, or save callback.
+function WordReader({ bytes, locale, t, onText, unsupported }: Props) {
+  const { colorMode, className } = wordTheme();
+  return <>
+    <p className="writing-file-status" role="status">{t.wordRestricted}</p>
+    <div className={className}>
+      <DocxEditor.Root document={bytes} locale={locale} colorMode={colorMode} mode="view" zoomMode={writingPageFit}
+        onReady={editor => onText(editorText(editor))}>
+        <OpenFailure unsupported={unsupported}/>
+        <WordZoom/>
+        <div className="writing-word-pages">
+          <DocxEditor.Viewport className="writing-word-surface"><WordContent/></DocxEditor.Viewport>
+          <DocxEditor.PageNumber/>
+          <DocxEditor.Loading overlay/>
+        </div>
+      </DocxEditor.Root>
+    </div>
+  </>;
 }
 
 function WordSession({ bytes, parts, locale, title, t, markdown, unsupported, commit, openFiles, handle, report, onText, onState, discard }: Props) {
   const { t: lookup } = useTranslation();
   const translate = useCallback((key: string, params?: Record<string, string | number>) => lookup(key as TranslationKey, params), [lookup]);
-  const baseline = useRef<ReturnType<typeof prepareNativeWord>>(null);
+  const baseline = useRef<WordWriter>(null);
   const [editor, setEditor] = useState<DocxEditorInstance | null>(null);
   const [ready, setReady] = useState(false);
   const [media, setMedia] = useState(false);
@@ -207,16 +252,14 @@ function WordSession({ bytes, parts, locale, title, t, markdown, unsupported, co
   const stored = useRef(0);
   const writing = useRef<Promise<boolean> | null>(null);
   const [saving, setSaving] = useState(false);
-  const theme = document.documentElement.dataset.theme;
-  const colorMode = theme === 'dark' || theme === 'light' ? theme : 'system';
-  const dark = colorMode === 'dark' || (colorMode === 'system' && matchMedia('(prefers-color-scheme: dark)').matches);
+  const { colorMode, className } = wordTheme();
 
   useEffect(() => {
     if (!editor) return;
     let active = true;
-    void editor.save().then(saved => {
+    void wordWriter(editor, parts, bytes).then(verify => {
       if (!active) return;
-      baseline.current = prepareNativeWord(parts, bytes, new Uint8Array(saved));
+      baseline.current = verify;
       setMedia(Object.keys(parts).some(name => name.startsWith('word/media/')));
       setReady(true);
     }).catch(() => { if (active) unsupported(); });
@@ -254,6 +297,9 @@ function WordSession({ bytes, parts, locale, title, t, markdown, unsupported, co
   }
 
   async function save() {
+    // A committed IME string can already be painted while its change event is
+    // queued for the next frame. Land it before deciding the page is clean.
+    editor?.surface?.flushPendingInput();
     while (stored.current !== changes.current) {
       writing.current ??= persist().finally(() => { writing.current = null; });
       if (!await writing.current) return false;
@@ -302,7 +348,7 @@ function WordSession({ bytes, parts, locale, title, t, markdown, unsupported, co
 
   useEffect(() => {
     if (!ready || !editor) return;
-    const reportText = () => onText(editor.getParagraphs().map(block => block.acceptedText.replaceAll('\uFFFC', '')).join('\n'));
+    const reportText = () => onText(editorText(editor));
     // Initial statistics signal entry readiness. Only debounce subsequent edits.
     if (!generation) return reportText();
     const timer = setTimeout(reportText, 180);
@@ -319,6 +365,7 @@ function WordSession({ bytes, parts, locale, title, t, markdown, unsupported, co
   useLayoutEffect(() => {
     const leaving = () => { if (document.visibilityState === 'hidden') autosave(); };
     const leave = (event: BeforeUnloadEvent) => {
+      editor?.surface?.flushPendingInput();
       if (changes.current !== stored.current) event.preventDefault();
     };
     window.addEventListener('beforeunload', leave);
@@ -328,7 +375,7 @@ function WordSession({ bytes, parts, locale, title, t, markdown, unsupported, co
       document.removeEventListener('visibilitychange', leaving);
       if (stored.current !== changes.current) autosave();
     };
-  }, []);
+  }, [editor]);
 
   return <>
     {error && <p className="error" role="alert">{error}</p>}
@@ -342,7 +389,7 @@ function WordSession({ bytes, parts, locale, title, t, markdown, unsupported, co
       }}>{t.cancel}</button>
     </div>}
     {ready && media && <p className="writing-file-status" role="status">{t.wordMediaPreview}</p>}
-    <div className={'writing-word-editor docx-editor' + (dark ? ' dark' : '')} inert={!ready}
+    <div className={className} inert={!ready}
       onKeyDownCapture={event => {
         // Prevent Enter from editing the restored selection.
         if (event.key === 'Enter' && event.target instanceof HTMLInputElement &&
@@ -367,6 +414,7 @@ function WordSession({ bytes, parts, locale, title, t, markdown, unsupported, co
           setRecovery(undefined);
           onState('saving');
         }}>
+        {!ready && <OpenFailure unsupported={unsupported}/>}
         <DocxEditor.UnsupportedElement match={element => element.graphicKind === 'chart'}>
           {({ element }) => <WordChart drawingNodeId={element.nodeId}/>}
         </DocxEditor.UnsupportedElement>

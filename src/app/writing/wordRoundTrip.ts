@@ -28,13 +28,26 @@ export function encodeWordSource(bytes: Uint8Array) {
   return chunks.join('');
 }
 
-export function openWordSource(source: string) {
+export function decodeWordSource(source: string) {
   const binary = atob(source);
   const bytes = new Uint8Array(binary.length);
   for (let index = 0; index < binary.length; index++) bytes[index] = binary.charCodeAt(index);
+  return bytes;
+}
+
+export function openWordSource(source: string) {
+  const bytes = decodeWordSource(source);
   const files = officePackage(bytes);
   assertWordPackage(files);
   return { bytes, files };
+}
+
+// Keep the original bytes for unedited export. Only the working package
+// uses the Transitional namespaces understood by the paginated editor.
+export async function wordForEditing(source: ReturnType<typeof openWordSource>) {
+  if (!decoder.decode(source.files[main]).includes('http://purl.oclc.org/ooxml/wordprocessingml/main')) return source;
+  if (parseXml(source.files[main]).documentElement.namespaceURI !== 'http://purl.oclc.org/ooxml/wordprocessingml/main') return source;
+  return (await import('./strictWord')).convertStrictWord(source.files);
 }
 
 // Give Mammoth temporary run styles on a copy. Only the generated IDs enter its style map.
@@ -64,7 +77,7 @@ export async function formattedWordBody(files: Record<string, Uint8Array>) {
   const map = entries.map(({ id }) => `r.${id} => span[data-type='${id}']`);
   const copy = { ...files, [main]: strToU8(new XMLSerializer().serializeToString(xml)) };
   const root = document.createElement('div');
-  root.innerHTML = cleanWritingHtml(await wordHtml(copy, ['u => u', ...map]));
+  root.innerHTML = cleanWritingHtml(await wordHtml(copy, { styleMap: ['u => u', ...map] }));
   for (const span of root.querySelectorAll<HTMLElement>('span[data-type^="LF"]')) {
     const style = entries[Number(span.dataset.type!.slice(2))];
     delete span.dataset.type;
@@ -171,20 +184,36 @@ function isEditableParagraph(paragraph: Element, body: Element) {
   return parent === body;
 }
 
-export function editableWordBody(files: Record<string, Uint8Array>) {
+export function inspectWordBody(files: Record<string, Uint8Array>) {
   const xml = parseXml(files[main]);
   const body = xml.documentElement.getElementsByTagNameNS(word, 'body')[0];
   const contentTypes = parseXml(files['[Content_Types].xml']);
-  if (!body || [...contentTypes.documentElement.children].some(part => /signature|macroEnabled/i.test(part.getAttribute('ContentType') ?? ''))) throw new WordEditUnsupported('unsupported document markup');
+  if (!body || body.parentElement !== xml.documentElement || xml.documentElement.localName !== 'document'
+    || xml.documentElement.namespaceURI !== word || [...contentTypes.documentElement.children].some(part =>
+      /signature|macroEnabled/i.test(part.getAttribute('ContentType') ?? ''))) throw new WordEditUnsupported('unsupported document markup');
   // Find protected settings by content type, regardless of part name.
+  const settingsParts = new Set<string>();
+  if (files['word/settings.xml']) settingsParts.add('word/settings.xml');
   for (const part of [...contentTypes.documentElement.children]) {
     if (part.getAttribute('ContentType') !== 'application/vnd.openxmlformats-officedocument.wordprocessingml.settings+xml') continue;
-    const settings = files[part.getAttribute('PartName')?.slice(1) ?? ''];
+    settingsParts.add(part.getAttribute('PartName')?.slice(1) ?? '');
+  }
+  for (const name of settingsParts) {
+    const settings = files[name];
     if (!settings) throw new WordEditUnsupported('unsupported document markup');
     const config = parseXml(settings);
-    if (['documentProtection', 'writeProtection', 'trackRevisions'].some(name => config.getElementsByTagNameNS(word, name).length)) throw new WordEditUnsupported('unsupported document markup');
+    const enabled = (key: string, attribute: string) => [...config.getElementsByTagNameNS(word, key)]
+      .some(node => !/^(?:0|false|off)$/i.test(node.getAttributeNS(word, attribute) ?? ''));
+    if (enabled('documentProtection', 'enforcement') || enabled('trackRevisions', 'val')
+      || config.getElementsByTagNameNS(word, 'writeProtection').length) return { xml, body, readOnly: true };
   }
-  return { xml, body };
+  return { xml, body, readOnly: false };
+}
+
+export function editableWordBody(files: Record<string, Uint8Array>) {
+  const content = inspectWordBody(files);
+  if (content.readOnly) throw new WordEditUnsupported('protected document');
+  return content;
 }
 
 export async function writeWordChanges(files: Record<string, Uint8Array>, oldHtml: HTMLTemplateElement, newHtml: HTMLTemplateElement) {

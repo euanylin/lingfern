@@ -379,6 +379,9 @@ body:has(> #writing-refresh-chrome) #root .writing-main :is(.writing-editor-tool
 }
 .writing-source-preview { padding: 16px; gap: 12px; }
 .writing-source-preview :is(p, pre) { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }
+.writing-source-preview .writing-proposal-text { line-height: 1.6; overflow-wrap: anywhere; user-select: text; }
+.writing-source-preview .writing-proposal-text > p { margin-block-end: .8em; }
+.writing-source-preview :is(img, math) { max-inline-size: 100%; }
 .writing-paged, .writing-word-editor { display: flex; flex-direction: column; }
 .writing-paged { isolation: isolate; flex: 1; min-block-size: 0; overflow: auto; background: var(--raised); }
 [data-writing-keyboard=compact] .writing-main:has(.docx-pages:focus) :is(

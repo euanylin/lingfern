@@ -96,10 +96,17 @@ export async function restoreWriting(profileId: string, raw: unknown) {
   return restored.map(publicRow);
 }
 
-export async function saveWritingEdits(profileId: string, changes: { id: string; expected?: string; content: WritingContent }[]) {
+export async function saveWritingEdits(profileId: string, changes: { id: string; expected?: string; content: WritingContent }[], guard?: () => void) {
   return db.transaction('rw', documents, versions, syncClocks, async () => {
     const saved: WritingRevision[] = [];
-    for (const change of changes) saved.push(await saveWriting(profileId, change.id, change.expected, change.content, true));
+    // The transaction can be waiting behind another tab. Recheck ownership
+    // inside it, including after the last write so cancellation rolls back
+    // the versions and documents together.
+    guard?.();
+    for (const change of changes) {
+      saved.push(await saveWriting(profileId, change.id, change.expected, change.content, true));
+      guard?.();
+    }
     return saved;
   });
 }

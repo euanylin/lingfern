@@ -4,6 +4,7 @@ import { dismissOnScroll, fitPickerPopover } from '../SettingsPicker';
 import { textEntry } from '../cardInteraction';
 import { WritingIcon } from './WritingIcon';
 import { detectCommonFonts } from './commonFonts';
+import { chineseSizes } from '../../shared/wordSizes';
 
 type Choice = { value: string; label: string; detail?: string; aliases?: string[] };
 type LocalFace = { family: string; fullName: string; postscriptName: string };
@@ -25,11 +26,6 @@ async function localFonts(): Promise<Choice[]> {
 }
 
 const normalize = (text: string) => text.normalize('NFKC').toLowerCase().replace('號', '号');
-const chineseSizes = [
-  ['初号', 42], ['小初', 36], ['一号', 26], ['小一', 24], ['二号', 22], ['小二', 18],
-  ['三号', 16], ['小三', 15], ['四号', 14], ['小四', 12], ['五号', 10.5], ['小五', 9],
-  ['六号', 7.5], ['小六', 6.5], ['七号', 5.5], ['八号', 5],
-] as const;
 // Allow numeric equivalents of named sizes.
 const points = [...new Set([...chineseSizes.map(([, pt]) => pt), 6, 7, 8, 8.5, 9.5, 10, 11, 11.5, 13, 20, 28, 48, 72])].sort((a, b) => a - b);
 function sizeChoices(): Choice[] {

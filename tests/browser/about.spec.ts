@@ -31,6 +31,9 @@ test('every display language opens the same English About page with local artwor
     const text = await page.locator('.about-page').innerText();
     englishText ??= text;
     expect(text).toBe(englishText);
+    await expect(page.locator('.about-credits > :first-child')).toHaveText('© Euan Lin');
+    await expect(page.locator('.about-credits > .about-project-terms')).toHaveCount(1);
+    expect(text).toContain(t.ipaFont);
     await expect(page.getByRole('img', { name: 'Lingfern' }).last()).toBeVisible();
     const logo = page.locator('.about-logo .brand-symbol');
     await expect(logo).toBeVisible();

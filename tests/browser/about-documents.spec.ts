@@ -23,8 +23,10 @@ test('About licence links display their original text without downloading', asyn
     '/licenses/lingfern/LICENSE', '/licenses/lingfern/CC-BY-4.0.txt', '/licenses/lingfern/NOTICE', '/licenses/lingfern/BRAND.md',
     '/licenses/octicons/LICENSE', '/THIRD_PARTY_NOTICES.md', '/dictionary/oewn-2025/README.md', '/dictionary/oewn-2025/LICENSE.md',
     '/dictionary/oewn-2025/WNDB_License.txt', '/grammar/README.md', '/ipa/README.md',
-    '/licenses/applied-linguistics-research-skill-pack/README.md', '/corpus/open-reading-NOTICE.md',
-    '/corpus/reading-expansion-NOTICE.md', '/corpus/librispeech-NOTICE.md', '/daily-quotes/README.md',
+    '/ipa/CC-BY-SA-3.0.txt', '/ipa/CC-BY-SA-4.0.txt', '/licenses/fern-phonetic/OFL.txt',
+    '/licenses/applied-linguistics-research-skill-pack/README.md', '/corpus/gutenberg-license.txt', '/corpus/VOA-LICENSE.txt',
+    '/corpus/open-reading-NOTICE.md', '/corpus/open-reading-CC-BY-4.0.txt', '/corpus/reading-expansion-NOTICE.md',
+    '/corpus/librispeech-NOTICE.md', '/daily-quotes/README.md', '/daily-quotes/CC-BY-SA-4.0.txt',
   ]);
   for (const pathname of paths) {
     const original = readFileSync(`public${pathname}`, 'utf8');

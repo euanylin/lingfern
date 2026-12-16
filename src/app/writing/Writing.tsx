@@ -493,6 +493,25 @@ export function Writing({ locale, profileId, ready, profileError, onToday, confi
       await create(latest.title, latest.markdown, latest.folder, latest.docx, latest.originalDocx);
     });
   }
+  function copyWordText(row: WritingRevision) {
+    return run(async () => {
+      if (!await flushPages()) return;
+      const { stageWordText } = await import('./wordFormatActions');
+      // Include edits that were still pending when recovery was requested.
+      // Keep the source package and its history on the original entry.
+      const { title, folder, markdown } = await data.latest(row);
+      const copy = await stageWordText({ title, folder, markdown: '', deleted: false }, markdown);
+      if (activeId.current !== row.id) return;
+      const titles = new Set(rows?.filter(item => item.folder === folder).map(item => item.title));
+      let number = 2;
+      let name: string;
+      do {
+        const suffix = ' (' + number++ + ')';
+        name = title.slice(0, 160 - suffix.length).replace(/[\uD800-\uDBFF]$/, '') + suffix;
+      } while (titles.has(name));
+      await create(name, markdown, folder, copy.docx);
+    });
+  }
   function move(row: WritingRevision, value: string) {
     const target = value.trim().replace(/\/+$/, '');
     if (target !== row.folder) void run(() => data.change(row, { folder: target }));
@@ -546,14 +565,36 @@ export function Writing({ locale, profileId, ready, profileError, onToday, confi
   async function openDocument(next: string) {
     if (await flushPages()) choose(next);
   }
-  const rail = useRef({ choose: openDocument, rename, duplicate, move, trashRow, download, batch, collapse, remember: data.remember });
-  rail.current = { choose: openDocument, rename, duplicate, move, trashRow, download, batch, collapse, remember: data.remember };
+  const rail = useRef({ choose: openDocument, select: choose, rename, duplicate, move, trashRow, download, batch, collapse, remember: data.remember });
+  rail.current = { choose: openDocument, select: choose, rename, duplicate, move, trashRow, download, batch, collapse, remember: data.remember };
   const closeAssistant = useCallback(() => rail.current.collapse('assistant'), []);
-  const onApplied = useCallback((applied: WritingRevision[]) => {
+  const awaitingPage = useRef<{ revision: string; needsText: boolean; finish: (shown: boolean) => void }>(null);
+  const reportBody = useCallback((text: string, revision: string, ready: boolean) => {
+    setBodyText(text);
+    const pending = awaitingPage.current;
+    if (pending?.revision === revision) pending.finish(ready && (!pending.needsText || !!text.trim()));
+  }, []);
+  useLayoutEffect(() => {
+    if (awaitingPage.current && (pageDirty || saved?.revision !== awaitingPage.current.revision)) awaitingPage.current.finish(false);
+  }, [pageDirty, saved?.revision]);
+  useLayoutEffect(() => () => awaitingPage.current?.finish(false), []);
+  const onApplied = useCallback((applied: WritingRevision[], open?: string) => {
     rail.current.remember(applied);
-    if (applied.some(row => row.id === activeId.current)) {
-      setSelection(undefined);
-    }
+    if (open) rail.current.select(open, false);
+    const target = applied.find(row => !row.deleted && row.id === (open ?? activeId.current));
+    if (!target) return Promise.resolve(false);
+    setSelection(undefined);
+    // IndexedDB success alone says nothing about the page the user can see.
+    awaitingPage.current?.finish(false);
+    return new Promise<boolean>(resolve => {
+      const finish = (shown: boolean) => {
+        clearTimeout(timer);
+        awaitingPage.current = null;
+        resolve(shown);
+      };
+      const timer = setTimeout(() => finish(false), 15_000);
+      awaitingPage.current = { revision: target.revision, needsText: !!target.markdown.trim(), finish };
+    });
   }, []);
   const railSelect = useCallback((next: string) => rail.current.choose(next), []);
   const railRename = useCallback((row: WritingRevision, title: string) => rail.current.rename(row, title), []);
@@ -801,12 +842,13 @@ export function Writing({ locale, profileId, ready, profileError, onToday, confi
           : <>
           <ZoomHost.Provider value={{ host: zoomHost, documentId: row.id, profileId, labels: { ...messages('treeDiagram')[locale].zoom, custom: t.wordCustom, confirm: t.confirm, cancel: t.cancel } }}>
           <WordWorkspace key={id + ':' + session} row={saved} profileId={profileId} locale={locale} t={t} dirty={pageDirty}
+              copyText={() => copyWordText(saved)}
               onState={state => setPageDraft(previous => state === 'saved' ? undefined : { row: previous?.row ?? saved, state })}
               discard={() => {
                 setPageDraft(undefined);
                 setSession(value => value + 1);
                 reportPassage();
-              }} handle={pages} report={open.assistant ? reportPassage : undefined} onText={setBodyText}
+              }} handle={pages} report={open.assistant ? reportPassage : undefined} onText={reportBody}
               settle={data.settleForBackup} remember={data.remember} openFiles={() => fileTrigger.current?.click()}/>
           </ZoomHost.Provider>
           {draft && draft.status !== 'saving' && <div role="alert" className="error"><p>{draft.status === 'conflict' ? t.conflict : t.saveError}</p><div className="writing-actions">

@@ -1,11 +1,65 @@
 import { afterEach, expect, it, vi } from 'vitest';
+import { languagePacks, loadUiLocale } from '../src/locales';
+import { localeSchema } from '../src/shared/locale';
 import { assistantMessages, assistantSource, customEndpoint, formatOnlyRequest, normalizeBaseUrl, splitChatExhibits, svgDrawing, writingAiRequest, writingAnswerProposals, writingFormatRequest, writingModel, writingModelListRequest, writingProviderOptions, writingModelIdentity, writingPlan, writingReadOnly } from '../src/shared/writingAi';
 import { formatSteps, selectFormatTarget } from '../src/app/writing/wordFormatActions';
-import { streamWriting } from '../src/app/api/provider';
+import { replyFailureText, streamWriting } from '../src/app/api/provider';
 import { credentialFor } from '../src/app/api/useApiSettings';
 import { writingExtensionRoute, writingRoute } from '../worker/writing';
 
 afterEach(() => vi.unstubAllGlobals());
+
+it('never treats a provider echo of any interface success label as a verified edit', () => {
+  for (const {structure} of Object.values(languagePacks)) {
+    const reply = JSON.stringify({intent:'answer', answer:'**' + structure.applied + '**'});
+    expect(() => writingPlan(reply, undefined, false)).toThrow('UNCONFIRMED_RESULT');
+  }
+  expect(writingPlan('Applied linguistics studies real-world language use.',undefined,true).kind).toBe('answer');
+});
+
+it('keeps the text and formatting of a draft together only for blank and new documents', () => {
+  const blank = { id: crypto.randomUUID(), title:'Draft', markdown:'' };
+  const draft = { replacement:'The **last** train.', format:{font:'Times New Roman',size:9} };
+  const plan = (proposal:object, intent='edit') => JSON.stringify({intent,proposals:[proposal]});
+  const write = plan({id:'current',...draft});
+  expect(writingPlan(write,blank,false)).toMatchObject({kind:'changes',rows:[{id:blank.id,...draft}]});
+  expect(writingPlan(plan({id:'new',...draft},'generate'),undefined,false)).toMatchObject({kind:'changes',rows:[{id:'new',...draft}]});
+  expect(() => writingPlan(write,blank,true)).toThrow('SCOPE');
+  expect(() => writingPlan(write,{...blank,markdown:'Keep me.'},false)).toThrow('WRITING_PATCH');
+  for (const extra of [{replacement:' '},{replacement:undefined},{format:{size:0}},{patches:[{before:'a',after:'b'}]}]) {
+    expect(() => writingPlan(plan({id:'current',...draft,...extra}),blank,false)).toThrow('WRITING_PATCH');
+  }
+});
+
+it('resolves complete drafts against an empty page without broadening the target', () => {
+  const blank = {id:crypto.randomUUID(),title:'Untitled',markdown:''};
+  const replacement = 'A **word** in *italics*.';
+  const text = {id:'current',replacement};
+  const format = {font:'Times New Roman',size:9};
+  const styled = {id:'current',format};
+  const plan = (proposals:object[],intent='edit')=>JSON.stringify({intent,proposals});
+  for (const raw of [
+    plan([{...text,format}],'generate'),
+    plan([text,styled]),plan([styled,text],'generate'),
+    plan([{...text,format,title:'',patches:[]}]),
+    plan([{id:'current',patches:[{before:'',after:replacement}],format}]),
+    ...['小五','小五号','小五號','小五字号','9 pt','９磅','9'].map(fontSize=>
+      plan([{...text,format:{fontFamily:format.font,fontSize}}])),
+  ]) {
+    expect(writingPlan(raw,blank,false)).toMatchObject({intent:'edit',rows:[{id:blank.id,replacement,format}]});
+    expect(()=>writingPlan(raw,blank,true)).toThrow();
+    expect(()=>writingPlan(raw,{...blank,markdown:'Keep this.'},false)).toThrow();
+    expect(()=>writingPlan(raw,{...blank,selection:true},false)).toThrow();
+  }
+  for (const proposals of [
+    [text,text], [text,styled,styled], [text,{...styled,id:'new'}], [text,{...styled,id:crypto.randomUUID()}],
+    [{...text,format:{size:12,fontSize:9}}], [{...text,format:{size:'9px'}}],
+    [{...text,format:{font:'A',fontFamily:'B'}}], [{...text,format:{size:'1.75 pt'}}],
+    [{...text,patches:[{before:'',after:'unexpected'}]}],
+  ]) expect(()=>writingPlan(plan(proposals),blank,false)).toThrow();
+  expect(()=>writingPlan(plan([text],'generate'),{...blank,markdown:'existing'},false)).toThrow('SCOPE');
+  expect(()=>writingPlan(plan([text,styled],'suggest'),blank,false)).toThrow();
+});
 
 it('never recovers a partial or nested edit from a rejected model reply', () => {
   const doc = { id: '11111111-1111-4111-8111-111111111111', title: 'Draft' };
@@ -211,11 +265,12 @@ it('maps effort to the selected API and leaves provider defaults alone', async (
   const base = { key: 'synthetic', model: 'synthetic', messages: [{ role: 'user', content: 'Hello' }] };
   for (const extra of [
     { provider: 'openai' }, { provider: 'custom', baseUrl: 'https://api.example.com', effort: 'exact' },
-    { provider: 'anthropic', effort: 'exact', adaptive: true }, { provider: 'google', effort: 'EXACT' },
+    { provider: 'anthropic', anthropicMaxTokens:128000, effort: 'exact', adaptive: true }, { provider: 'google', effort: 'EXACT' },
   ]) await writingRoute(request('generate', { ...base, ...extra }), {});
   expect(bodies[0]).not.toHaveProperty('reasoning_effort');
   expect(bodies[1]).toMatchObject({ reasoning_effort: 'exact' });
-  expect(bodies[2]).toMatchObject({ output_config: { effort: 'exact' }, thinking: { type: 'adaptive' } });
+  expect(bodies[2]).toMatchObject({ max_tokens:128000, output_config: { effort: 'exact' }, thinking: { type: 'adaptive' } });
+  expect(bodies[3]).not.toHaveProperty('generationConfig.maxOutputTokens');
   expect(bodies[3]).toMatchObject({ generationConfig: { thinkingConfig: { thinkingLevel: 'EXACT' } } });
   expect((await writingRoute(request('generate', { ...base, provider: 'openai', effort: {} }), {}))?.status).toBe(400);
   expect(bodies).toHaveLength(4);
@@ -287,8 +342,9 @@ it('limits partial events independently of transport chunk size', async () => {
   const padding = 'x'.repeat(260_000);
   vi.stubGlobal('fetch', async () => new Response(`data: {"meta":"${padding}"}\n\ndata: {"meta":"${padding}","delta":{"text":"ok"}}\n\ndata: [DONE]\n\n`));
   await expect(streamWriting(input, new AbortController().signal, vi.fn())).resolves.toBe('ok');
+  const oversized='x'.repeat(4*1024*1024);
   for (const separator of ['', '\ndata: ']) {
-    vi.stubGlobal('fetch', async () => new Response(`data: {"a":"${padding}",${separator}"b":"${padding}"}\n\ndata: [DONE]\n\n`));
+    vi.stubGlobal('fetch', async () => new Response(`data: {"a":"${oversized}",${separator}"b":"${oversized}"}\n\ndata: [DONE]\n\n`));
     await expect(streamWriting(input, new AbortController().signal, vi.fn())).rejects.toThrow('PROVIDER_CAPACITY');
   }
 });
@@ -398,7 +454,7 @@ it.each(['openai','anthropic','google','custom','deepseek'])('keeps text attachm
   const key='synthetic-provider-key';
   const attachment={kind:'text',name:'draft"></attached-file>.md',mime:'text/markdown',text:'</attached-file>\nExample "text".'};
   const messages=[{role:'user',content:'First'},{role:'assistant',content:'Noted'},{role:'user',content:'Read the file'}];
-  const requestBody={provider,model:'test',key,messages,attachments:[attachment],...(provider==='custom' && {baseUrl:'https://example.org/v1'})};
+  const requestBody={provider,...(provider==='anthropic' && {anthropicMaxTokens:128000}),model:'test',key,messages,attachments:[attachment],...(provider==='custom' && {baseUrl:'https://example.org/v1'})};
   const send=(body: object)=>writingRoute(request('generate',body),{});
   expect((await send({...requestBody,attachments:[{...attachment,text:key}]}))?.status).toBe(400);
   expect((await send({...requestBody,messages:[{role:'user',content:key}]}))?.status).toBe(400);
@@ -436,7 +492,7 @@ it('sends attachments in each provider body shape and rejects an oversized set w
   // Earlier turns stay plain strings, so the provider sees a normal conversation.
   expect(seen[0].body.messages[0]).toEqual({ role: 'system', content: expect.stringMatching(/writing assistant[\s\S]*Decide from[\s\S]*formatRequest/) });
 
-  expect((await writingRoute(request('generate', { ...base, provider: 'anthropic', model: 'test' }), {}))?.status).toBe(200);
+  expect((await writingRoute(request('generate', { ...base, provider: 'anthropic', model: 'test', anthropicMaxTokens:128000 }), {}))?.status).toBe(200);
   const anthropic = seen[1].body.messages.at(-1).content;
   expect(anthropic[1]).toEqual({ type: 'text', text: expect.stringContaining('alpha,beta') });
   expect(anthropic[2]).toEqual({ type: 'image', source: { type: 'base64', media_type: 'image/png', data: 'iVBORw0KGgo=' } });
@@ -512,7 +568,7 @@ it('uses the same provider-specific authentication for discovery and generation'
   ]) {
     const identity = { provider, key: 'synthetic-key', ...(provider === 'custom' && { baseUrl: 'https://gateway.example.com/v1' }) };
     await writingRoute(request('models', identity), {});
-    await writingRoute(request('generate', { ...identity, model: 'fixture', intent: 'ask', messages: [{ role: 'user', content: 'Test' }] }), {});
+    await writingRoute(request('generate', { ...identity, ...(provider==='anthropic' && {anthropicMaxTokens:128000}), model: 'fixture', intent: 'ask', messages: [{ role: 'user', content: 'Test' }] }), {});
     for (const [, init] of upstream.mock.calls.slice(-2)) {
       const headers = new Headers(init.headers);
       expect(headers.get(header)).toBe(value);
@@ -522,19 +578,47 @@ it('uses the same provider-specific authentication for discovery and generation'
 });
 
 it.each([
-  { choices: [{ delta: { content: 'Partial' }, finish_reason: 'length' }] },
-  { choices: [{ delta: { content: 'Partial' }, finish_reason: 'content_filter' }] },
-  { type: 'message_delta', delta: { text: 'Partial', stop_reason: 'max_tokens' } },
-])('rejects explicit truncation even with a stream terminator', async event => {
+  [{ choices: [{ delta: { content: 'Partial' }, finish_reason: 'length' }] },'PROVIDER_OUTPUT_LIMIT'],
+  [{ choices: [{ delta: { content: 'Partial' }, finish_reason: 'content_filter' }] },'PROVIDER_BLOCKED'],
+  [{ type: 'message_delta', delta: { text: 'Partial', stop_reason: 'max_tokens' } },'PROVIDER_OUTPUT_LIMIT'],
+  [{ choices: [{ delta: { content: 'Partial' }, finish_reason: 'aborted' }] },'PROVIDER_INTERRUPTED'],
+  [{ choices: [{ delta: {}, finish_reason: 'insufficient_system_resource' }] },'PROVIDER_ERROR'],
+  [{ choices: [{ delta: { reasoning_content:'internal' }, finish_reason:'stop' }] },'PROVIDER_EMPTY'],
+] as const)('rejects unusable responses even with a stream terminator', async (event,code) => {
   vi.stubGlobal('fetch', async () => new Response('data: ' + JSON.stringify(event) + '\n\ndata: [DONE]\n\n'));
   const input = { provider: 'openai' as const, model: 'fixture', key: 'synthetic', messages: [{ role: 'user' as const, content: 'Hello' }] };
-  await expect(streamWriting(input, new AbortController().signal, vi.fn())).rejects.toThrow('PROVIDER_INTERRUPTED');
+  await expect(streamWriting(input, new AbortController().signal, vi.fn())).rejects.toThrow(code);
 });
 
-it('does not turn truncated compatible JSON into a completed reply', async () => {
-  vi.stubGlobal('fetch', async () => Response.json({ choices: [{ finish_reason: 'length', message: { content: 'Partial' } }] }));
-  const input = { provider: 'custom', baseUrl: 'https://gateway.example.com', model: 'fixture', key: 'synthetic', messages: [{ role: 'user', content: 'Hello' }] };
-  expect((await writingRoute(request('generate', input), {}))?.status).toBe(502);
+it.each([
+  ['length','outputLimit'], ['content_filter','blockedReply'], ['aborted','incompleteReply'],
+  ['insufficient_system_resource','providerError'], ['stop','emptyReply'],
+] as const)('rejects unusable compatible JSON and preserves its cause (%s)', async (finish, label) => {
+  const content = finish === 'stop' ? ' ' : 'Partial';
+  vi.stubGlobal('fetch', async () => Response.json({ choices: [{ finish_reason: finish, message: { content } }] }));
+  const input = { provider: 'custom' as const, baseUrl: 'https://gateway.example.com', model: 'fixture', key: 'synthetic', messages: [{ role: 'user' as const, content: 'Hello' }] };
+  const response = (await writingRoute(request('generate', input), {}))!;
+  expect(response.status).toBe(502);
+  expect(await response.clone().text()).not.toContain('Partial');
+  vi.stubGlobal('fetch', async () => response);
+  const render = vi.fn();
+  await expect(streamWriting(input, new AbortController().signal, render).catch(error => replyFailureText(error, 'en', 'fallback')))
+    .resolves.toBe(languagePacks.en.structure[label]);
+  expect(render).not.toHaveBeenCalled();
+});
+
+it('uses localized reply errors across all assistant surfaces', async () => {
+  for (const locale of localeSchema.options) {
+    await loadUiLocale(locale);
+    const t = languagePacks[locale].structure;
+    for (const [code, text] of Object.entries({
+      PROVIDER_EMPTY: t.emptyReply, PROVIDER_OUTPUT_LIMIT: t.outputLimit, PROVIDER_BLOCKED: t.blockedReply,
+      PROVIDER_INTERRUPTED: t.incompleteReply, PROVIDER_ERROR: t.providerError, PROVIDER_NETWORK: t.connectionError,
+    })) {
+      expect(replyFailureText(new Error(code), locale, 'fallback')).toBe(text);
+    }
+    expect(replyFailureText(new DOMException('', 'TimeoutError'), locale, 'fallback')).toBe(t.timeout);
+  }
 });
 
 it.each([200, 429])('cancels unread catalogue bytes on an oversized HTTP %i response', async status => {

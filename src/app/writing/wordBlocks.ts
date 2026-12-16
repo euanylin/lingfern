@@ -11,7 +11,8 @@ const encode = (xml: XMLDocument) => strToU8(new XMLSerializer().serializeToStri
 const same = (a?: Element, b?: Element) => a ? a.isEqualNode(b ?? null) : !b;
 const paragraph = (html: Element) => /^(?:P|H[1-6])$/.test(html.tagName);
 const list = (html: Element) => html.tagName === 'UL' || html.tagName === 'OL';
-const rowCount = (html: Element) => list(html) ? html.querySelectorAll('li').length : 1;
+const rowCount = (html: Element) => html.tagName === 'BLOCKQUOTE' ? html.childElementCount
+  : list(html) ? html.querySelectorAll('li').length : 1;
 
 // Mammoth skips empty paragraphs. A drawing, field or revision with no
 // projected text must never be mistaken for the empty editor placeholder.
@@ -74,8 +75,7 @@ function template(p: Element) {
   return { p, properties:child(p,'pPr'), style };
 }
 
-// Native Word serialization orders run properties according to CT_RPr.
-// Putting bold after the font size would fail the editor's lossless open check.
+// Emit run properties in the order defined by CT_RPr.
 const runOrder = 'rStyle rFonts b bCs i iCs caps smallCaps strike dstrike outline shadow emboss imprint noProof snapToGrid vanish webHidden color spacing w kern position sz szCs highlight u effect bdr shd fitText vertAlign rtl cs em lang eastAsianLayout specVanish oMath'.split(' ');
 function inherit(p: Element, source: ReturnType<typeof template>, reuse: boolean) {
   const properties = source.properties?.cloneNode(true) as Element | undefined;
@@ -190,13 +190,31 @@ function changedIntervals(old: Element[], next: Element[]) {
   return changes;
 }
 
+// Carry only the newly referenced paragraph styles into a template. Leave
+// existing definitions and unmodified styles parts byte-for-byte intact.
+function addParagraphStyles(files: Parts, generated: Parts, source: Element) {
+  const key = 'word/styles.xml';
+  if (!files[key] || !generated[key]) return;
+  const needed = new Set<string | null>(elements(source,'pStyle').map(p=>p.getAttributeNS(word,'val'))
+    .filter(id => id === 'LingfernSceneBreak' || id === 'LingfernQuote'));
+  if (!needed.size) return;
+  const dest = parseXml(files[key]);
+  for (const style of elements(dest.documentElement,'style')) needed.delete(style.getAttributeNS(word,'styleId'));
+  if (!needed.size) return;
+  for (const style of elements(parseXml(generated[key]).documentElement,'style')) {
+    if (needed.has(style.getAttributeNS(word,'styleId'))) dest.documentElement.appendChild(style);
+  }
+  files[key] = encode(dest);
+}
+
 // Export just the new blocks, then transplant them into the old package.
 export async function writeWordBlocks(files: Parts, body: Element, before: DocumentFragment, after: DocumentFragment) {
   const old = [...before.children], mapped = mapBody(body,old);
   const changes = changedIntervals(old,[...after.children]);
   const fragment = document.createElement('div');
   for (const {added} of changes) for (const block of added) {
-    if ((!paragraph(block) && !list(block) && block.tagName !== 'TABLE') || block.querySelector('img,code,[data-latex]')) {
+    const quote = block.tagName === 'BLOCKQUOTE' && [...block.children].every(child => child.tagName === 'P');
+    if ((!paragraph(block) && !list(block) && !quote && block.tagName !== 'HR' && block.tagName !== 'TABLE') || block.querySelector('img,code,[data-latex]')) {
       throw new WordEditUnsupported('unsupported block');
     }
     fragment.appendChild(block.cloneNode(true));
@@ -207,6 +225,7 @@ export async function writeWordBlocks(files: Parts, body: Element, before: Docum
     const docx = await exportOffice(fragment,'docx','');
     const generated = officePackage(new Uint8Array(await docx.arrayBuffer()));
     const source = parseXml(generated['word/document.xml']).getElementsByTagNameNS(word,'body')[0];
+    addParagraphStyles(result,generated,source);
     addNumbering(result,generated,source);
     addLinks(result,generated,source);
     generatedRows = [...source.children].filter(node=>!is(node,'sectPr'));

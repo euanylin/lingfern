@@ -3,7 +3,7 @@ import { localeSchema } from './locale';
 
 export const gradingBatchLimit = 6;
 const id = z.string().min(1).max(160);
-const feedback = z.string().trim().min(1).max(1200).refine(text => !/<\/?[a-z!][^>]*>/i.test(text));
+const feedback = z.string().trim().min(1).refine(text => !/<\/?[a-z!][^>]*>/i.test(text));
 export const gradeContextSchema = z.object({
   skill: z.enum(['reading', 'listening']), locale: localeSchema,
   sources: z.array(z.object({ id, text: z.string().min(1).max(24_000) }).strict()).min(1).max(gradingBatchLimit),
@@ -36,7 +36,6 @@ export function gradeScore(grade: Pick<SavedGrade, 'criteria'>) {
 }
 
 export function parseGradeReply(text: string, context: GradeContext) {
-  if (text.length > 30_000) throw new Error('AI_GRADE_INVALID');
   const decoded = JSON.parse(text.trim().replace(/^\x60{3}(?:json)?\s*([\s\S]*?)\s*\x60{3}$/i, '$1'));
   const results = reply.parse(Array.isArray(decoded) ? decoded : z.strictObject({results:reply}).parse(decoded).results);
   const expected = new Map(context.items.map(item => [item.id, item.criteria.length]));

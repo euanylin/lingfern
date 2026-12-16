@@ -267,7 +267,7 @@ it.each(['openai','anthropic','google','deepseek','custom'] as const)(
   'sends a tree through the %s Worker adapter using only authentication headers for the key',async provider => {
     const key = 'synthetic-private-auth-only';
     const body = {
-      provider, key, model:provider === 'deepseek' ? 'deepseek-chat' : 'test-model',
+      provider, key, ...(provider==='anthropic' && {anthropicMaxTokens:64000}), model:provider === 'deepseek' ? 'deepseek-chat' : 'test-model',
       ...(provider === 'custom' ? {baseUrl:'https://gateway.example.com/v1'} : {}),
       messages:[{role:'user',content:JSON.stringify({task:'ask',tree:analyze('happiness')})}],
     };

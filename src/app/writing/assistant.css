@@ -12,9 +12,15 @@
   .writing-chat-header:has(.writing-chat-menu) .writing-chat-controls { width: 100%; }
   .writing-chat-controls .writing-chat-menu { margin-inline-start: auto; }
 }
+.writing-conversation-row {
+  display: grid; grid-template-columns: minmax(0, 1fr) 44px; align-items: center; gap: 4px; margin-block-end: 4px;
+}
+.writing-conversation-row > .writing-icon-button svg { width: 18px; height: 18px; }
+.writing-conversation-row > .writing-icon-button:is(:focus-visible, [data-touch-active], :hover:where(:root:not([data-touch-input]) *)) { color: var(--error); }
+.writing-chat-delete-title { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
 .writing-conversations .writing-conversation.button {
   display: grid; width: 100%; grid-template-columns: minmax(0, 1fr) auto; align-items: center;
-  gap: 3px 10px; padding: 10px 12px; text-align: start; margin-block-end: 4px;
+  gap: 3px 10px; padding: 10px 12px; text-align: start;
   --button-rest: transparent; --button-rest-ink: var(--ink);
 }
 .writing-conversations .writing-conversation[aria-current] { --button-rest: var(--raised); }
@@ -60,6 +66,28 @@
 .writing-chat-message[data-role=user] { margin-inline-start: auto; max-width: 86%; background: var(--raised); border-radius: var(--corner-radius); padding: 9px 12px; }
 .writing-chat-message[data-role=assistant] { max-width: 100%; padding: 2px 0; }
 .writing-chat-status { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: .88rem; }
+.writing-chat-status bdi { font-variant-numeric: tabular-nums; font-size: .8125rem; }
+.writing-reply-actions {
+  display: flex; align-items: center; gap: 2px; color: var(--muted);
+  font-size: .8125rem; white-space: normal; margin-block: 2px -4px; margin-inline-start: -6px;
+}
+.writing-chat-message .writing-reply-actions .writing-icon-button {
+  --button-rest: transparent; --button-rest-ink: var(--muted); --button-feedback-ink: var(--ink);
+  padding: 0; width: 36px; height: 36px; min-width: 36px; min-height: 36px;
+}
+.writing-chat-message .writing-reply-actions svg { width: 16px; height: 16px; }
+@media (pointer: coarse) {
+  .writing-chat-message .writing-reply-actions .writing-icon-button { width: 44px; height: 44px; }
+}
+.writing-jump { flex: none; display: flex; justify-content: center; }
+.writing-jump .button {
+  display: inline-flex; align-items: center; gap: 6px; padding: 4px 12px; min-height: 44px;
+  font-size: .8125rem; line-height: 1.35; font-weight: 500; overflow-wrap: anywhere;
+  --button-rest: transparent; --button-rest-ink: var(--writing-accent);
+}
+.writing-jump svg { width: 16px; height: 16px; flex: none; }
+.growth-create > .writing-jump { margin-block: -8px; }
+.writing-chat:has(.writing-skill-menu) .writing-jump { visibility: hidden; }
 .writing-assistant-mark { flex: none; color: var(--accent); overflow: visible; }
 .writing-assistant-mark [data-part] { transform-box: view-box; transform-origin: var(--ox, 8.21px) var(--oy, 21.29px); }
 .writing-chat-status .writing-assistant-mark { width: 18px; height: 18px; }
@@ -81,6 +109,7 @@
 }
 .writing-proposal { background: var(--raised); padding: 12px; border-radius: var(--corner-radius); margin-block-end: 10px; }
 .writing-proposal > h3 { margin: 0 0 6px; font: inherit; font-weight: 650; overflow-wrap: anywhere; }
+.writing-proposal > .writing-actions { position: sticky; inset-block-end: 0; background: var(--raised); }
 .writing-diff .writing-proposal-text { margin-block: 8px; max-block-size: min(20rem, 36dvh); overflow: auto; }
 .writing-proposal-text :is(p, li, h1, h2, h3, h4, h5, h6) { white-space: pre-wrap; }
 .writing-chat-replies { padding-block-start: 6px; }
@@ -142,6 +171,12 @@
 .writing-chat-compose > textarea::placeholder { color: var(--muted); opacity: 1; }
 .writing-compose-actions, .writing-compose-options { display: flex; align-items: center; gap: var(--compose-gap); min-width: 0; }
 .writing-compose-actions { justify-content: space-between; }
+/* Keep the 44px hit area when shared button states repaint the 32px fill. */
+:root .writing-chat-compose .writing-compose-actions > .primary.writing-icon-button {
+  border: 6px solid transparent;
+  background-clip: padding-box !important;
+  & > svg { width: 18px; height: 18px; }
+}
 .writing-chat-compose .writing-compose-actions > .primary.writing-icon-button:disabled { opacity: .5; }
 .writing-compose-options { flex: 1 1 auto; }
 .writing-compose-options .setting { flex: 1 1 auto; }

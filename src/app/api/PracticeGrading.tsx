@@ -1,13 +1,14 @@
-import { useEffect, useRef, useState } from 'react';
+import { useLayoutEffect, useState } from 'react';
 import type { Attempt, Session } from '../../data/db';
 import { gradeScore, type SavedGrade } from '../../shared/aiGrading';
 import type { Locale } from '../../shared/locale';
 import { messages } from '../../locales';
 import { copy } from '../i18n';
 import { apiCopy } from './copy';
-import { chooseApiModel, credentialName, useApiSettings } from './useApiSettings';
+import { credentialName, useApiSettings } from './useApiSettings';
 import { requestPracticeGrades } from './gradeRequest';
-import { providerFailureText } from './provider';
+import { replyFailureText } from './provider';
+import { useAssistantRequests } from './request';
 import { SettingsPicker } from '../SettingsPicker';
 
 export function GradeDetails({ grade, locale }: { grade: SavedGrade; locale: Locale }) {
@@ -25,43 +26,40 @@ export function usePracticeGrading({ session, owner, locale, online, attempts, o
 }) {
   const t = apiCopy[locale], w = messages('writing')[locale];
   const api = useApiSettings(session.profileId, session.lesson.skill, enabled && online);
-  const [busy, setBusy] = useState(false), [selecting, setSelecting] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const selecting = api.switching;
   const [error, setError] = useState(''), [message, setMessage] = useState('');
-  const current = useRef<AbortController>(null);
-  useEffect(() => () => {
-    const running = current.current;
-    current.current = null;
-    running?.abort();
-  }, [session.id]);
-  useEffect(() => {
-    if (!online || !enabled || !api.active) current.current?.abort();
-  }, [online, enabled, api.active]);
+  const requests = useAssistantRequests(session.profileId,api.active);
+  useLayoutEffect(() => {
+    requests.cancel('scope');
+    setError(''); setMessage('');
+  }, [requests,session.id,owner]);
   const eligible = attempts.filter(attempt => attempt.correct === null && (typeof attempt.answer === 'string'
     ? !!attempt.answer.trim() : Array.isArray(attempt.answer) && attempt.answer.length > 0 && attempt.answer.every(item => !!item.trim())));
   const ungraded = eligible.filter(attempt => !attempt.aiGrade);
   const scores = eligible.flatMap(attempt => attempt.aiGrade ? [gradeScore(attempt.aiGrade)] : []);
 
   async function run(target: Attempt[]) {
-    if (current.current || selecting || !online || !api.active || !enabled || !target.length) return;
-    const controller = new AbortController();
-    current.current = controller;
+    if (selecting || !online || !api.active || !enabled || !target.length) return;
+    const operation = requests.begin(reason => {
+      setBusy(false);
+      if (reason !== 'scope') setMessage(t.cancelled);
+    });
+    if (!operation) return;
     setBusy(true); setError(''); setMessage('');
     try {
-      await requestPracticeGrades(session, owner, target, locale, api.active.item, api.active.credential, controller.signal, (rows, unable) => {
+      await requestPracticeGrades(session, owner, target, locale, api.active.item, api.active.credential, operation.signal, (rows, unable) => {
+        if (!operation.current()) return;
         onSaved(rows);
         if (unable.length) setMessage(previous => [previous, ...unable].filter(Boolean).join(' · '));
       },api.credentials.map(item=>item.key));
     } catch (failure) {
-      if (current.current !== controller) return;
-      if (controller.signal.aborted) setMessage(t.cancelled);
-      else setError(failure instanceof Error && failure.name === 'TimeoutError' ? t.timeout
+      if (!operation.current()) return;
+      setError(failure instanceof Error && failure.name === 'TimeoutError' ? t.timeout
         : failure instanceof Error && failure.message === 'AI_GRADE_INVALID' ? t.invalid
-        : providerFailureText(failure, w, t.failed));
+        : replyFailureText(failure, locale, t.failed));
     } finally {
-      if (current.current === controller) {
-        current.current = null;
-        setBusy(false);
-      }
+      if (operation.finish()) setBusy(false);
     }
   }
 
@@ -73,10 +71,10 @@ export function usePracticeGrading({ session, owner, locale, online, attempts, o
       <SettingsPicker variant="field" label={w.chooseModel} menuTitle={w.chooseModel} value={api.active.id}
         disabled={busy || selecting} options={api.available.map(({ id, item, credential }) => ({ value: id, label: item.model + ' · ' + credentialName(credential) }))}
         onChange={id => {
-          setSelecting(true); setError('');
-          void chooseApiModel(session.profileId, session.lesson.skill, id).catch(() => setError(t.failed)).finally(() => setSelecting(false));
+          setError('');
+          void api.persistModel(id).catch(() => setError(t.failed));
         }}/>
-      {busy ? <button type="button" className="button" onClick={() => current.current?.abort()}>{w.cancel}</button>
+      {busy ? <button type="button" className="button" onClick={() => requests.cancel()}>{w.cancel}</button>
         : <button type="button" className="button" disabled={!ungraded.length || selecting} onClick={() => void run(ungraded)}>{t.gradeAll}</button>}
     </> : <p>{api.error ? w.error : api.unavailable ? t.unavailableKeys : t.noModel} <a href="/settings/api">API</a></p>}
     {busy && <p role="status">{w.fetching}</p>}

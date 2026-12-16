@@ -9,7 +9,7 @@ import { queueWriting } from './writingSync';
 import { writingSyncFits } from '../shared/writing';
 import { readSyncConsent } from './syncClient';
 import { treeSnapshotFits } from './sync';
-import { chatFragmentLength, chatPartLimit } from '../shared/sync';
+import { chatFragments, chatPartLimit } from '../shared/sync';
 
 async function pendingLocalChats(profileId: string) {
   const prefix = `profile:${profileId}:assistant:`;
@@ -80,7 +80,7 @@ export async function prepareChatUploads(profileId: string, consentId: string) {
     const documents = new Set<string>();
     let partial = false;
     for (const { scope, chat } of pending.values()) {
-      const count = chat.messages.reduce((n, m) => n + Math.max(1, Math.ceil(m.content.length / chatFragmentLength)), 0);
+      const count = chat.messages.reduce((n, m) => n + chatFragments(m), 0);
       if (count > chatPartLimit) { partial = true; continue; }
       if (scope.area === 'tree') {
         const tree = await syncEvents.get([profileId, scope.snapshotId]);

@@ -125,7 +125,7 @@ export async function attachmentDocumentText(file: File, extension: string) {
   if (extension === 'docm') {
     return importDocument(new File([file], 'attachment.docx'), true);
   }
-  if (extension === 'docx' || extension === 'odt' || extension === 'rtf') return importDocument(file, true);
+  if (extension === 'doc' || extension === 'docx' || extension === 'odt' || extension === 'rtf') return importDocument(file, true);
 
   // Read only document XML, never macros or embedded objects.
   const files = unpackZip(new Uint8Array(await file.arrayBuffer()), {

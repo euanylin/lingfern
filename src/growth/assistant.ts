@@ -6,8 +6,8 @@ import { prepareWork } from './assets';
 import { describeWork, workPrompt, type Brief } from './instructions';
 import { WorkError, type Work } from './work';
 
-const question = z.strictObject({question:z.string().trim().min(1).max(480)});
-const answer = z.strictObject({answer:z.string().trim().min(1).max(20_000)});
+const question = z.strictObject({question:z.string().trim().min(1)});
+const answer = z.strictObject({answer:z.string().trim().min(1)});
 
 // Infer only explicit restrictions. The model may narrow a general request,
 // but it cannot remove or widen a scope supplied by the author.
@@ -31,7 +31,7 @@ export function artworkIntent(request:string,work:Work):Pick<Brief,'scope'|'read
 export function artworkAnswer(raw:string) {
   const text=raw.trim();
   const source=modelJsonSource(text);
-  if(!source.startsWith('{') && !source.startsWith('[') && !/^(?:~~~|```)/.test(text) && text && text.length<=20_000)return visibleAnswer(text);
+  if(!source.startsWith('{') && !source.startsWith('[') && !/^(?:~~~|```)/.test(text) && text)return visibleAnswer(text);
   const result=answer.safeParse(parseJSON(source));
   if(!result.success)throw new WorkError('answer');
   return visibleAnswer(result.data.answer);
