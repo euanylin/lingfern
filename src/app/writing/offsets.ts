@@ -16,9 +16,24 @@ export function orderedRange(markdown: string, paragraphs: readonly { text: stri
   const [from, to] = [word.anchor, word.head].sort((a,b) => a.paragraph - b.paragraph || a.offset - b.offset);
   if (from.paragraph < 0 || to.paragraph >= paragraphs.length) return;
   const content = markdown.matchAll(/[^\r\n]+/g);
-  const lines = paragraphs.map(({text})=>text ? content.next().value : undefined);
+  const lines = paragraphs.map(({text})=>{
+    const line = text ? content.next().value : undefined;
+    if (!line || line[0] === text) return line;
+    const prefix = /^(?:#{1,6}|[-+*>]|\d+[.)])[ \t]+/.exec(line[0])?.[0];
+    if (!prefix) return line;
+    const rest = line[0].slice(prefix.length);
+    return rest === text || rest.replace(/\*|~~|_|<\/?u>/gi,'') === text
+      ? {0:rest,index:line.index+prefix.length} : line;
+  });
   if (!content.next().done || paragraphs.some(({text,acceptedText},i) =>
     text !== acceptedText || (text && text !== lines[i]?.[0] && lines[i]?.[0].replace(/\*|~~|_|<\/?u>/gi,'') !== text))) return;
+  const first = lines[from.paragraph], last = lines[to.paragraph];
+  if (first && last && from.offset===0 && to.offset===paragraphs[to.paragraph].text.length
+    && paragraphs.slice(from.paragraph,to.paragraph+1).map(p=>p.text).join('\n') === word.text.replace(/\r\n?/g,'\n')) {
+    // Preserve paired inline markers, even when the same formatted
+    // paragraph occurs twice. The block prefix stays outside the edit.
+    return {start:first.index,end:last.index+last[0].length};
+  }
   const edge = (point: WordPoint, end: boolean) => {
     const line = lines[point.paragraph];
     if (!line) return;

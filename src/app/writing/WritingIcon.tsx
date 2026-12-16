@@ -16,6 +16,7 @@ const paths = {
   archive: 'M4 8h16v11H4Zm0 0 1.5-4h13L20 8M10 12h4',
   back: 'm15 6-6 6 6 6',
   chevron: 'm9 6 6 6-6 6',
+  notice: 'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0ZM12 7.5v5M12 16h.01',
   check: 'm5 13 4 4 10-10',
   copy: 'M9 9h11v12H9zM15 6V3H4v12h2',
   down: 'M12 5v14m-6-6 6 6 6-6',

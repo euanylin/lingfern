@@ -395,6 +395,7 @@ export function Writing({ locale, profileId, ready, profileError, onToday, confi
     return isCurrent();
   }
   useImperativeHandle(prepareUpdate, () => saveBeforeReload);
+  const clearPassage = useCallback(()=>pages.current?.clearSelection(),[]);
   const reportPassage = useCallback((range?: DocumentSelection | null) => {
     if (!id || id !== activeId.current) return;
     setSelection(current => range === undefined ? undefined
@@ -878,7 +879,7 @@ export function Writing({ locale, profileId, ready, profileError, onToday, confi
         {assistantError && <p className="error" role="alert">{t.error} <button className="button writing-dismiss" type="button" onClick={() => collapse('assistant')}>{t.close}</button></p>}
         {open.assistant && !Assistant && !assistantError && <span className="sr-only" role="status">{copy[locale].loadingPage}</span>}
         {Assistant && <Assistant profileId={profileId} removedSkills={data.view?.removedSkills} locale={locale} t={t} document={row?.deleted ? undefined : saved}
-          selection={selection?.id === id ? selection?.range : undefined}
+          selection={selection?.id === id ? selection?.range : undefined} clearSelection={clearPassage}
           resizing={resizingAssistant} onReady={setAssistantReady}
           onClose={closeAssistant} blocked={draftIds.length > 0 || loading || !!data.loadError} onApplied={onApplied}/>}
       </dialog>

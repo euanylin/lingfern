@@ -1,11 +1,15 @@
-import { commandForSlot, commandForSlotValue, createDocxEditor, type DocxEditorInstance, type RunFormatting } from '@docx-editor.dev/core';
+import { commandForSlot, commandForSlotValue, createDocxEditor, type DocxEditorInstance } from '@docx-editor.dev/core';
 import type { FormatAction } from './WordFormatting';
 import type { WordSelection } from './offsets';
 import type { WritingContent, WritingRevision } from '../../shared/writing';
 import type { WritingFormat } from '../../shared/writingAi';
+import { inspectFormatting, paragraphSettings, selectRun, wordScope } from './wordInspection';
+import { patchTargets } from './wordTargets';
+import { centimetersToTwips, maxPageLength } from './pageLayout';
+import { uniqueQuote, type WordPatches, type WordStyle } from '../../shared/wordAssistant';
 import { openDocument } from './wordDocument';
 import { wordWriter, type WordWriter } from './nativeWordPackage';
-import { editableWordBody, encodeWordSource, WordEditUnsupported } from './wordRoundTrip';
+import { editableWordBody, encodeWordSource, inspectWordBody, WordEditUnsupported } from './wordRoundTrip';
 
 export function applyFormat(editor: DocxEditorInstance, action: FormatAction) {
   if (action.type === 'script') {
@@ -26,15 +30,6 @@ export function applyFormat(editor: DocxEditorInstance, action: FormatAction) {
 
 const marks = ['bold', 'italic', 'underline', 'strike'] as const;
 
-export function formatSteps(current: { bold?: boolean; italic?: boolean; underline?: boolean; strike?: boolean } | null, format: WritingFormat) {
-  const steps: FormatAction[] = [];
-  if (format.font) steps.push({ type: 'wordField', slot: 'font.family', value: format.font });
-  if (format.size !== undefined) steps.push({ type: 'wordField', slot: 'font.size', value: String(format.size) });
-  for (const mark of marks) if (format[mark] !== undefined && current?.[mark] !== format[mark]) steps.push({ type: 'toggleMark', mark });
-  if (format.align) steps.push({ type: 'setAlignment', align: format.align });
-  return steps;
-}
-
 export function selectFormatTarget(editor: Pick<DocxEditorInstance, 'exec' | 'getParagraphs' | 'query'>, selection?: WordSelection) {
   if (!selection) return editor.exec({ type: 'selectAll' }).ok;
   const paragraphs = editor.getParagraphs();
@@ -49,14 +44,19 @@ export function selectFormatTarget(editor: Pick<DocxEditorInstance, 'exec' | 'ge
 
 // Never toggle a mixed range based on the first run. Set both script variants
 // explicitly, including false values, on a disposable copy of the saved file.
-function setFormat(editor: DocxEditorInstance, format: WritingFormat) {
+function setFormat(editor: DocxEditorInstance, format: WordStyle) {
+  if (format.style && !applyFormat(editor,{type:'setParagraphStyle',styleId:format.style})) throw new WordEditUnsupported();
+  const fields = paragraphSettings(format);
+  if (Object.keys(fields).length && !applyFormat(editor,{type:'setParagraphFormat',...fields})) throw new WordEditUnsupported();
+  for (const [localName,val] of [['color',format.color],['highlight',format.highlight],['vertAlign',format.script]] as const) {
+    if (val !== undefined && editor.surface?.setRunProperty(localName,{val}) !== null) throw new WordEditUnsupported();
+  }
   const properties = { bold: ['b', 'bCs'], italic: ['i', 'iCs'], underline: ['u'], strike: ['strike'] };
-  for (const step of formatSteps(null, format)) {
-    if (step.type !== 'toggleMark') {
-      if (!applyFormat(editor, step)) throw new WordEditUnsupported();
-      continue;
-    }
-    const mark = step.mark as keyof typeof properties;
+  if (format.font && !applyFormat(editor,{type:'wordField',slot:'font.family',value:format.font})) throw new WordEditUnsupported();
+  if (format.size && !applyFormat(editor,{type:'wordField',slot:'font.size',value:String(format.size)})) throw new WordEditUnsupported();
+  if (format.align && !applyFormat(editor,{type:'setAlignment',align:format.align})) throw new WordEditUnsupported();
+  for (const mark of marks) {
+    if (format[mark]===undefined) continue;
     const val = mark === 'underline' ? format[mark] ? 'single' : 'none' : format[mark] ? '1' : '0';
     if (editor.surface?.setRunProperties(properties[mark].map(localName => ({ localName, attributes: { val } }))) !== null) {
       throw new WordEditUnsupported();
@@ -65,87 +65,110 @@ function setFormat(editor: DocxEditorInstance, format: WritingFormat) {
 }
 
 async function withWordEditor<T>(base: WritingContent,
-  run: (editor: DocxEditorInstance, verify: WordWriter, body: Element, bytes: Uint8Array<ArrayBuffer>) => T | Promise<T>) {
+  run: (editor: DocxEditorInstance, verify: WordWriter, body: Element, bytes: Uint8Array<ArrayBuffer>, files: Record<string,Uint8Array>) => T | Promise<T>) {
   const { bytes, files } = await openDocument(base);
   const { body } = editableWordBody(files);
   const editor = createDocxEditor({ document: bytes, container: document.createElement('div') });
   try {
     const verify = await wordWriter(editor, files, bytes);
-    return await run(editor, verify, body, bytes);
+    return await run(editor, verify, body, bytes, files);
   } finally { editor.destroy(); }
 }
 
 // Check staged edits and recovery copies against the live editor's rules.
 export function stageWordText(base: WritingContent, markdown: string) {
   return withWordEditor({...base, markdown}, (editor, _verify, _body, bytes) => {
-    if (!base.markdown?.trim() && !editor.getParagraphs().some(block => block.acceptedText.trim())) throw new WordEditUnsupported();
+    if (!base.markdown?.trim() && !wordScope(editor).some(({block}) => block.acceptedText.trim())) throw new WordEditUnsupported();
     const docx = encodeWordSource(bytes);
     return docx === base.docx ? {} : { docx, originalDocx: base.originalDocx ?? base.docx };
   });
 }
 
-function withWordScope<T>(base: WritingContent, selection: WordSelection | undefined,
-  run: (editor: DocxEditorInstance, verify: WordWriter, body: Element) => T | Promise<T>) {
-  return withWordEditor(base,(editor,verify,body) => {
-    if (!selectFormatTarget(editor, selection) || !editor.query({ type: 'selectedText' })) throw new WordEditUnsupported();
-    return run(editor,verify,body);
-  });
+export { fittedLayout, sameWordFormat } from './wordInspection';
+
+export async function readWordContext(base: WritingRevision, selection?: WordSelection, instruction?:string) {
+  return inspectWordSource(await openDocument(base),selection,instruction);
 }
 
-// The toolbar reports false for a mark on only part of a selection. Read the
-// effective style at verified run boundaries on the disposable editor instead.
-function runFormats(editor: DocxEditorInstance, body: Element, selection?: WordSelection) {
-  const blocks = editor.getParagraphs();
-  const paragraphs = body.getElementsByTagNameNS(body.namespaceURI, 'p');
-  const [from,to] = selection ? [selection.anchor,selection.head].sort((a,b)=>a.paragraph-b.paragraph || a.offset-b.offset)
-    : [{paragraph:0,offset:0},{paragraph:paragraphs.length-1,offset:Infinity}];
-  const formats: RunFormatting[] = [];
-  for (let index = from.paragraph; index <= to.paragraph; index++) {
-    const block = blocks[index], paragraph = paragraphs[index];
-    if (!paragraph || !block || block.acceptedText !== block.text) return;
-    const strings = [...paragraph.getElementsByTagNameNS(body.namespaceURI,'t')].map(node=>node.textContent ?? '');
-    if (strings.join('') !== block.text) return;
-    let offset = 0;
-    for (const text of strings) {
-      const start = index === from.paragraph ? Math.max(from.offset,offset) : offset;
-      offset += text.length;
-      const end = index === to.paragraph ? Math.min(to.offset,offset) : offset;
-      if (start >= end) continue;
-      // Bound extra layout work on highly fragmented documents.
-      if (formats.length >= 64) return;
-      const anchor = {blockId:block.blockId,offset:start}, head = {blockId:block.blockId,offset:end};
-      if (!editor.exec({type:'setSelection',range:{anchor,head}}).ok ||
-        editor.query({type:'selectedText'}) !== block.text.slice(start,end)) return;
-      const format = editor.query({type:'selectionFormatting'});
-      if (!format) return;
-      formats.push(format);
-    }
-  }
-  return formats;
+export async function inspectWordSource({bytes,files}:Pick<Awaited<ReturnType<typeof openDocument>>,'bytes'|'files'>,
+  selection?:WordSelection,instruction?:string) {
+  const {body,readOnly} = inspectWordBody(files);
+  const editor = createDocxEditor({document:bytes,container:document.createElement('div')});
+  try {
+    if (editor.snapshot().isOpening) await editor.save();
+    if (editor.snapshot().parseError) throw new WordEditUnsupported();
+    if (selection && !selectFormatTarget(editor,selection)) throw new WordEditUnsupported();
+    return {...inspectFormatting(editor,body,files,selection,instruction),readOnly};
+  } catch (error) {
+    // A layout failure must never remove the protection flag.
+    if (readOnly) return {readOnly,wordFormat:undefined,wordLayout:undefined};
+    throw error;
+  } finally { editor.destroy(); }
 }
 
-// Only style fields leave the editor, never header stories, page data or XML.
-export function readWordFormat(base: WritingRevision, selection?: WordSelection) {
-  return withWordScope(base, selection, (editor, _verify, body) => {
-    const current = editor.query({ type: 'selectionFormatting' });
-    if (!current) return;
-    const runs = runFormats(editor,body,selection);
-    function field(key: typeof marks[number] | 'fontFamily' | 'fontSizePt') {
-      const values = new Set(runs?.map(run=>run[key]));
-      if (values.size > 1) return 'mixed';
-      if (values.size === 1) return [...values][0];
-      return current?.[key] === false ? undefined : current?.[key];
-    }
-    const align = current.disagrees?.alignment ? 'mixed' : current.alignment === 'both' ? 'justify' : current.alignment;
-    return { font:field('fontFamily'), size:field('fontSizePt'), align, ...Object.fromEntries(marks.map(mark=>[mark,field(mark)])) };
-  });
+function setPage(editor:DocxEditorInstance, page:NonNullable<WritingFormat['page']>, body:Element) {
+  const current = editor.snapshot().pageSetup;
+  if (!current || body.getElementsByTagNameNS(body.namespaceURI,'sectPr').length>1) throw new WordEditUnsupported();
+  const twips = centimetersToTwips;
+  const side = current.marginsTwips;
+  const marginTop = page.top===undefined ? side.top : twips(page.top);
+  const marginRight = page.right===undefined ? side.right : twips(page.right);
+  const marginBottom = page.bottom===undefined ? side.bottom : twips(page.bottom);
+  const marginLeft = page.left===undefined ? side.left : twips(page.left);
+  let width = page.width===undefined ? current.pageWidthTwips : twips(page.width);
+  let height = page.height===undefined ? current.pageHeightTwips : twips(page.height);
+  if (page.orientation && (page.orientation==='landscape') !== (width>height)) [width,height]=[height,width];
+  if (width>maxPageLength || height>maxPageLength || width<=marginLeft+marginRight+(current.gutterTwips ?? 0)
+    || height<=marginTop+marginBottom || !applyFormat(editor,{
+      type:'setPageSetup',scope:'document',
+      ...(page.width!==undefined && {pageWidth:width,pageHeight:height}),
+      ...(page.orientation || page.width!==undefined ? {orientation:width>height ? 'landscape':'portrait'} : {}),
+      ...(page.top!==undefined && {marginTop}), ...(page.right!==undefined && {marginRight}),
+      ...(page.bottom!==undefined && {marginBottom}), ...(page.left!==undefined && {marginLeft}),
+    })) throw new WordEditUnsupported();
 }
 
 export function formatDocument(base: WritingContent, format: WritingFormat, selection?: WordSelection) {
-  return withWordScope(base, selection, async (editor, verify) => {
+  return withWordEditor(base, async (editor, verify, body) => {
     const { projectWord } = await import('./formats');
-    setFormat(editor, format);
+    const {page,paragraphs,...uniform} = format;
+    if (selection && page || !selectFormatTarget(editor,selection) || !editor.query({type:'selectedText'})) throw new WordEditUnsupported();
+    const before = editor.getParagraphs().map(row=>row.acceptedText);
+    if (page) setPage(editor,page,body);
+    if (Object.keys(uniform).length) setFormat(editor,uniform);
+    if (paragraphs) {
+      const rows = wordScope(editor,selection);
+      for (const {from,to=from,quote,...fields} of paragraphs) {
+        const first = rows[from-1], last = rows[to-1];
+        if (!first || !last || from>to || rows.slice(from-1,to).some(row=>row.block.text!==row.block.acceptedText))
+          throw new WordEditUnsupported();
+        if (quote) {
+          if (from!==to || !uniqueQuote(first.text,quote)) throw new WordEditUnsupported();
+          const start = first.start+first.text.indexOf(quote);
+          if (!selectRun(editor,first,start,start+quote.length)) throw new WordEditUnsupported();
+        } else if (first===last) {
+          if (!selectRun(editor,first)) throw new WordEditUnsupported();
+        } else {
+          const range = {scope:{kind:'body' as const},anchor:{blockId:first.block.blockId,offset:first.start},
+            head:{blockId:last.block.blockId,offset:last.end}};
+          if (!editor.exec({type:'setSelection',range}).ok) throw new WordEditUnsupported();
+        }
+        setFormat(editor,fields);
+      }
+    }
+    const after = editor.getParagraphs();
+    if (before.length!==after.length || before.some((text,i)=>text!==after[i].acceptedText)) throw new WordEditUnsupported();
     const output = verify(new Uint8Array(await editor.save()));
     return { markdown: await projectWord(output), docx: encodeWordSource(output), originalDocx: base.originalDocx ?? base.docx };
+  });
+}
+
+export function editWordTargets(base:WritingContent, patches:WordPatches) {
+  return withWordEditor(base,async (_editor,_verify,body,_bytes,files)=>{
+    const output = patchTargets(files,body,patches);
+    if (!output) return base;
+    const { projectWord } = await import('./formats');
+    const content = {...base,markdown:await projectWord(output),docx:encodeWordSource(output),originalDocx:base.originalDocx ?? base.docx};
+    return withWordEditor(content,()=>content);
   });
 }

@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import type { TreeDiagram } from '../../src/shared/tree-diagram';
 import { languagePacks } from '../../src/locales';
 import { openWritingPanels } from './writing-workspace';
+import { checkAssistantMenus, checkJumpToLatest, expandChanges } from './assistant-controls';
 
 const secret = 'synthetic-tree-secret-value';
 const origin = 'http://127.0.0.1:8787';
@@ -534,6 +535,13 @@ test('the fullscreen scope menu follows the selected node and locks the submitte
   await expect(scope).toHaveAccessibleName('目标节点: 选中子树 · n2');
 });
 
+test('tree assistant menus reverse on repeat clicks and honour reduced motion',async ({page}) => {
+  await open(page,true);
+  await generate(page,'The dog sleeps');
+  await button(page,'AI 助手').click();
+  await checkAssistantMenus(agent(page));
+});
+
 for (const morph of [false,true]) test('uses saved models for review, scoped fixes, questions and follow-up — ' + (morph ? 'morphology':'syntax'),async ({page},info) => {
   const snapshots: Snapshot[] = [];
   await page.route('**/api/ai/tree',route => {
@@ -582,6 +590,8 @@ for (const morph of [false,true]) test('uses saved models for review, scoped fix
   await button(page,'接受').click();
   await expect(board(page).locator('[data-tree-node=n2]')).toContainText('Revised');
   await expect(agent(page).locator('.structure-applied')).toContainText('n2 · Revised');
+  const undoReply=button(page,'撤销 · AI 助手');
+  await expect(undoReply).toBeEnabled();
   if (morph) {
     await button(page,'退出全屏').click();
     await expect(agent(page).locator('.structure-applied')).toContainText('n2 · Revised');
@@ -589,10 +599,17 @@ for (const morph of [false,true]) test('uses saved models for review, scoped fix
   }
   await button(page,'撤销').click();
   expect(await tree(page)).toEqual(original);
+  await expect(undoReply).toHaveCount(0);
   await runSkill(page,'AI 修正');
   await expect(board(page).locator('[data-tree-node=n2]')).toContainText('Revised');
   expect(snapshots[2]).toMatchObject({scope:'n2',task:'fix'});
-  await button(page,'撤销').click();
+  const receipt=agent(page).locator('.writing-receipt').last();
+  await expect(receipt).toContainText('已应用');
+  await expect(button(page,'重新生成')).toHaveCount(0);
+  await expandChanges(receipt);
+  await expect(receipt.locator('pre')).toContainText('Revised');
+  if(process.env.WRITING_UI_CAPTURE)await agent(page).screenshot({path:info.outputPath('tree.png'),animations:'disabled'});
+  await undoReply.click();
   expect(await tree(page)).toEqual(original);
   await button(page,'重做').click();
   await expect(board(page).locator('[data-tree-node=n2]')).toContainText('Revised');
@@ -601,6 +618,7 @@ for (const morph of [false,true]) test('uses saved models for review, scoped fix
   await composer.fill('为什么？');
   await composer.press('Enter');
   await expect(agent(page)).toContainText('Because the modifier');
+  await checkJumpToLatest(agent(page));
   expect(await tree(page)).toEqual(revised);
   expect(snapshots.at(-1)?.tree).toEqual(revised);
   expect(snapshots.at(-1)?.version).toBeGreaterThan(snapshots[0].version);
@@ -611,7 +629,9 @@ for (const morph of [false,true]) test('uses saved models for review, scoped fix
   await composer.press('Enter');
   await expect(root(page)).toContainText('Revised');
   expect(snapshots.at(-1)).toMatchObject({task:'auto',scope:null});
+  await expect(undoReply).toBeEnabled();
   await page.locator('#tree-label').fill('Manual');
+  await expect(undoReply).toHaveCount(0);
   await save(page,'saved tree');
   expect(await download(page,'JSON')).not.toContain(secret);
   await page.screenshot({path:info.outputPath('agent.png'),fullPage:true});
@@ -650,6 +670,9 @@ test('Syntax Review keeps truncated edits out of the tree and retries only on re
   expect(snapshots).toHaveLength(1);
   expect(snapshots[0].compactRetry).toBeUndefined();
   await expect(agent(page).locator('.structure-accept')).toHaveCount(0);
+  await agent(page).locator('textarea').fill('请使用不同要求');
+  await expect(button(page,'重试')).toHaveCount(0);
+  await agent(page).locator('textarea').fill('');
   if (resend) await button(page,'发送给服务商').click();
   else await button(page,'重试').click();
   await expect(agent(page)).toContainText('The relative clause modifies man.');
@@ -657,6 +680,45 @@ test('Syntax Review keeps truncated edits out of the tree and retries only on re
   expect(snapshots).toHaveLength(2);
   expect(snapshots[1]).toEqual({...snapshots[0],compactRetry:true});
   expect(await tree(page)).toEqual(original);
+});
+
+for (const resend of ['Retry','Enter']) test('regenerating a tree review replaces only that reply and cannot edit or replay on a changed tree · '+resend,async ({page})=>{
+  let calls=0;
+  await page.route('**/api/ai/tree',route=>{
+    const snap=capture(route);
+    expect(snap.task).toBe('review');
+    expect(route.request().postDataJSON().messages).toHaveLength(1);
+    calls++;
+    return send(route,calls===1 ? proposal(snap.tree.root,'Suggestion')
+      : calls===2 ? {intent:'edit',edits:[{op:'set',id:snap.tree.root,label:'Unwanted'}]}
+      : {answer:'Checked again.'});
+  });
+  await open(page,true);
+  await generate(page,'The dog sleeps');
+  const original=await tree(page);
+  await button(page,'AI 助手').click();
+  const prompt=agent(page).locator('textarea');
+  if (resend==='Enter') await prompt.fill('检查主语');
+  await runSkill(page,'AI 审查');
+  const panel=agent(page), repeat=button(page,'重新生成');
+  await expect(panel.locator('.structure-accept')).toBeVisible();
+  await repeat.click();
+  await expect(panel.getByRole('alert')).toBeVisible();
+  await expect(panel.locator('.structure-accept')).toBeVisible();
+  await button(page,'拒绝').click();
+  await expect(panel.locator('.structure-issue')).toHaveCount(0);
+  expect(await tree(page)).toEqual(original);
+  if (resend==='Enter') {
+    await expect(prompt).toHaveValue('检查主语');
+    await prompt.press('Enter');
+  } else await button(page,'重试').click();
+  await expect(panel.getByRole('log')).toContainText('Checked again.');
+  await expect(panel.locator('.writing-chat-message')).toHaveCount(2);
+  await expect(panel.locator('.structure-accept')).toHaveCount(0);
+  await expect(repeat).toBeEnabled();
+  await page.locator('#tree-label').fill('Manual');
+  await expect(repeat).toHaveCount(0);
+  expect(calls).toBe(3);
 });
 
 test('handles late, cancelled, invalid and failed edits, timeout and automatic review exactly once',async ({page}) => {
@@ -926,7 +988,7 @@ test('keeps a review read-only, locates findings and applies one compatible grou
   const edited = await tree(page);
   expect(edited.nodes[0].children).toEqual(['stem','n5']);
   expect(edited.nodes[4].morph?.links?.[0].target).toBe('stem');
-  await agent(page).getByText('修改差异',{exact:true}).last().click();
+  await agent(page).getByLabel('修改差异',{exact:true}).last().click();
   await expect(agent(page).locator('pre').last()).toContainText('STEM');
   await page.reload();
   await expect.poll(() => tree(page)).toEqual(edited);
@@ -1212,6 +1274,8 @@ test('generates, edits and restores morphology offline in the installed mobile a
     await expect(page.locator('.structure-candidate').getByRole('option')).toHaveText([/cannot be locked/, /can be unlocked/]);
     await page.keyboard.press('Escape');
     await page.locator('#tree-label').fill('offline-IPA ə');
+    // Reload bypasses the unsaved-edits dialog. Check the IndexedDB commit first.
+    await expect.poll(async()=> (await tree(page)).nodes.find(n=>n.id==='n1')?.label).toBe('offline-IPA ə');
     await page.reload();
     await expect(root(page)).toContainText('offline-IPA ə');
     expect(errors).toEqual([]);

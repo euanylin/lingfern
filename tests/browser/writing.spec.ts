@@ -1,9 +1,10 @@
 import { openWritingPanels, replaceWritingText } from './writing-workspace';
+import { checkAssistantMenus, expandChanges } from './assistant-controls';
 import { autoSyncFixture, synced } from './autoSyncFixture';
 import { expect, test, type Locator, type Page, type Route } from '@playwright/test';
 import { languagePacks } from '../../src/locales';
 import { paletteIds } from '../../src/shared/palettes';
-import { Document, Header, Packer, Paragraph, TextRun } from 'docx';
+import { Document, Header, HeadingLevel, Packer, Paragraph, TextRun } from 'docx';
 import { strFromU8, unzipSync } from 'fflate';
 import { readFile } from 'node:fs/promises';
 
@@ -335,6 +336,7 @@ test('assistant reads a tall answer from the start, preserves a reader’s posit
   const copy=log.getByRole('button',{name:'复制回复'});
   await expect(copy).toBeInViewport(); await copy.click();
   expect(await page.evaluate(()=>sessionStorage.getItem('mock-clipboard'))).toBe(answer);
+  await expect(copy.locator('svg')).toHaveCSS('animation-name','writing-action-in');
   await send('Can you elaborate?',2);
   await log.evaluate(el=>{el.scrollTop=128;});
   await expect(jump).toBeVisible();
@@ -469,6 +471,157 @@ test('the assistant changes the document font without rewriting the words', asyn
   })).toMatch(/Times New Roman/i);
 });
 
+test('assistant repairs unchanged layout replies, styles title and body independently and undoes the saved package',async({page})=>{
+  await page.setViewportSize({width:1440,height:920});
+  await page.goto(origin+'/writing');
+  const run=(text:string,marks={})=>new TextRun({text,font:'Times New Roman',size:18,...marks});
+  const original=await Packer.toBuffer(new Document({sections:[{
+    headers:{default:new Header({children:[new Paragraph('Unrequested header')]})},
+    children:[
+      new Paragraph({heading:HeadingLevel.HEADING_1,children:[run('The Harbour Lamp')]}),
+      new Paragraph({children:[run('Rain over '),run('water.',{italics:true})]}),
+      new Paragraph({children:[run('Light',{bold:true}),run(' on the shore.')]}),
+    ],
+  }]}));
+  await page.locator('.writing-file-trigger').click();
+  await page.locator('.writing-file-menu input').setInputFiles({name:'Story.docx',mimeType:'application/octet-stream',buffer:original});
+  const editor=page.locator('#root .docx-pages');
+  await expect(editor).toContainText('The Harbour Lamp');
+  await openWritingPanels(page,'assistant');
+  const panel=page.locator('#writing-assistant'), input=panel.locator('.writing-chat-compose textarea');
+  await stubModels(page); await addModel(panel);
+  const saved=()=>page.evaluate(async()=>{
+    const db=await new Promise<IDBDatabase>(resolve=>{const req=indexedDB.open('lingfern');req.onsuccess=()=>resolve(req.result);});
+    const request=db.transaction('writingDocuments').objectStore('writingDocuments').getAll();
+    db.close();
+    return new Promise<string>(resolve=>{request.onsuccess=()=>resolve(request.result[0]?.docx);});
+  });
+  const sent:object[]=[];
+  await page.route('**/api/writing/generate',route=>{
+    const context=JSON.parse(route.request().postDataJSON().messages.at(-1).content);
+    sent.push(context);
+    const proposal=sent.length===5 ? {wordPatches:[{target:'header1.1',before:'Unrequested header',after:'New heading'}]}
+      : sent.length===1 ? {format:{font:'Times New Roman',size:9}} : sent.length===3
+      ? {replacement:context.documents[0].markdown}
+      : {format:{paragraphs:[
+        {from:1,align:'center',size:16,spaceAfter:12},
+        {from:2,to:3,lineSpacing:1.5,firstLineIndent:18},
+      ]}};
+    const text=JSON.stringify({intent:'edit',proposals:[{id:'current',...proposal}]});
+    return route.fulfill({contentType:'text/event-stream',body:'data: '+JSON.stringify({delta:{text}})+'\n\ndata: [DONE]\n\n'});
+  });
+  for (const [i,message] of ['按照最最标准的格式调整一下','格式哪里可以优化的，处理一下'].entries()) {
+    const replies=panel.locator('.writing-chat-message[data-role=assistant]');
+    const count=await replies.count();
+    await input.fill(message);
+    await expect(panel.getByRole('button',{name:'发送给服务商'})).toBeEnabled();
+    await input.press('Enter');
+    await expect(replies).toHaveCount(count+1);
+    await expect(replies.last().locator('.writing-receipt summary')).toHaveText('已应用');
+    await expect(replies.last().getByRole('button',{name:'撤销',exact:true})).toBeEnabled();
+    expect(sent[i*2]).toMatchObject({formatOnly:true,wordFormat:{size:9,font:'Times New Roman',italic:'mixed'},
+      wordLayout:{count:3,paragraphs:[{style:'Heading1',text:'The Harbour Lamp'},{text:'Rain over water.'},{text:'Light on the shore.'}]}});
+    expect(sent[i*2+1]).toMatchObject({repair:{code:'WRITING_STYLE'}});
+    expect(JSON.stringify(sent)).not.toContain('Unrequested header');
+    const files=unzipSync(Buffer.from(await saved(),'base64'));
+    expect(files['word/header1.xml']).toEqual(unzipSync(original)['word/header1.xml']);
+    const xml=strFromU8(files['word/document.xml']);
+    expect(xml).toContain('w:jc w:val="center"');
+    expect(xml.match(/w:line="360"/g)).toHaveLength(2);
+    expect(xml.match(/w:firstLine="360"/g)).toHaveLength(2);
+    expect(xml).toMatch(/<w:i[ />]/);
+    expect(xml).toMatch(/<w:b[ />]/);
+    await expect(editor).toContainText('Rain over water.');
+    if (i===0) {
+      await panel.getByRole('button',{name:'撤销',exact:true}).click();
+      await expect.poll(saved).toBe(original.toString('base64'));
+    }
+  }
+  const revised=await saved();
+  await input.fill('将页眉改为 New heading');
+  await input.press('Enter');
+  await expect(editor).toContainText('New heading');
+  expect(sent[4]).toMatchObject({wordLayout:{parts:[{target:'header1.1',text:'Unrequested header'}]}});
+  expect(unzipSync(Buffer.from(await saved(),'base64'))['word/document.xml'])
+    .toEqual(unzipSync(Buffer.from(revised,'base64'))['word/document.xml']);
+  await panel.getByRole('button',{name:'撤销',exact:true}).click();
+  await expect(editor).toContainText('Unrequested header');
+  await expect.poll(saved).toBe(revised);
+  await page.reload();
+  await expect(editor).toContainText('Light on the shore.');
+  expect(await saved()).toBe(revised);
+});
+
+test('assistant keeps review, undo and recovery actions with their own turns in a narrow panel',async({page},info)=>{
+  await page.setViewportSize({width:1440,height:940});
+  await page.goto(origin+'/writing');
+  await page.locator('.writing-empty-create').click();
+  await replaceWritingText(page,'The lights goes out.');
+  await expect(page.locator('.writing-footer [data-saved]')).toBeVisible();
+  await openWritingPanels(page,'assistant');
+  const panel=page.locator('#writing-assistant');
+  await stubModels(page);await addModel(panel);
+  const input=panel.locator('.writing-chat-compose textarea');
+  const button=(name:string)=>panel.getByRole('button',{name,exact:true});
+  const responses=[
+    {intent:'suggest',proposals:[{id:'current',patches:[{before:'goes',after:'go'}]}]},
+    {intent:'edit',proposals:[{id:'current',format:{paragraphs:[{from:1,lineSpacing:1.5,spaceAfter:6,firstLineIndent:18}]}}]},
+    undefined,
+    {intent:'answer',answer:'行距是 1.5 倍。'},
+  ];
+  await page.route('**/api/writing/generate',route=>{
+    const result=responses.shift();
+    const frame=result ? {delta:{text:JSON.stringify(result)}} : {error:'PROVIDER_INTERRUPTED'};
+    return route.fulfill({contentType:'text/event-stream',body:'data: '+JSON.stringify(frame)+'\n\ndata: [DONE]\n\n'});
+  });
+  const send=async(text:string)=>{
+    await input.fill(text); await expect(button('发送给服务商')).toBeEnabled();await input.press('Enter');
+  };
+  const capture=async(name:string)=>{
+    for (const width of [260,320,480]) {
+      await page.locator('.writing-layout').evaluate((node,width)=>(node as HTMLElement).style.setProperty('--writing-right',width+'px'),width);
+      await expect.poll(()=>panel.evaluate(node=>Math.round(node.getBoundingClientRect().width))).toBe(width);
+      const log=panel.getByRole('log');
+      expect(await log.evaluate(root=>root.scrollWidth<=root.clientWidth+1 &&
+        [...root.querySelectorAll<HTMLElement>('.writing-actions button,.writing-receipt button,summary')].every(button=>{
+          const rect=button.getBoundingClientRect(), bounds=root.getBoundingClientRect();
+          return rect.width>0 && rect.height>=35 && rect.left>=bounds.left-1 && rect.right<=bounds.right+1;
+        }))).toBe(true);
+      if (process.env.WRITING_UI_CAPTURE && width===320) await panel.screenshot({path:info.outputPath(name+'.png'),animations:'disabled'});
+    }
+  };
+  await send('给我修改建议');
+  await expect(panel.locator('.writing-proposal')).toContainText('The lights go out.');
+  await expect(panel.locator('.writing-proposals')).toHaveCSS('transition-property',/opacity/);
+  await capture('suggestion');
+  await button('接受').click();
+  await expect(page.locator('#root .docx-pages')).toContainText('The lights go out.');
+  await expect(button('撤销')).toHaveCount(1);
+  await send('将行距设为 1.5 倍，首行缩进 18 磅，段后 6 磅');
+  await expect(panel.locator('.writing-chat-message[data-role=assistant]')).toHaveCount(2);
+  await expect(panel.locator('.writing-receipt')).toContainText('已应用');
+  await expect(panel.locator('.writing-receipt-detail')).toHaveCount(0);
+  await expandChanges(panel.locator('.writing-receipt'));
+  await expect(panel.locator('.writing-receipt-detail')).toContainText('1.5');
+  await capture('applied');
+  await page.emulateMedia({colorScheme:'dark',reducedMotion:'reduce'});
+  await send('现在的行距是多少？');
+  await expect(button('重试')).toBeEnabled();
+  await expect(panel.locator('.writing-feedback')).toHaveCSS('transition-duration','0s');
+  await capture('retry');
+  await button('修改请求').click();await expect(input).toBeFocused();
+  await expect(panel.locator('.writing-chat-compose')).toHaveCSS('outline-style','none');
+  await expect(panel.locator('.writing-chat-compose')).toHaveCSS('border-color','rgba(0, 0, 0, 0)');
+  await expect(input).toHaveValue('现在的行距是多少？');
+  await button('重试').click();
+  await expect(panel.getByRole('log')).toContainText('行距是 1.5 倍。');
+  await expect(button('撤销')).toHaveCount(1);
+  await button('撤销').click();
+  await expect(button('撤销')).toHaveCount(0);
+  await expect(page.locator('#root .docx-pages')).toContainText('The lights go out.');
+  expect(responses).toHaveLength(0);
+});
+
 test('reads formatting and applies unique patches only to the current Word selection', async ({page}) => {
   await page.setViewportSize({width:1440,height:920});
   await page.goto(origin + '/writing');
@@ -493,7 +646,7 @@ test('reads formatting and applies unique patches only to the current Word selec
   await page.route('**/api/writing/generate',route=>{
     const context=JSON.parse(route.request().postDataJSON().messages.at(-1).content);
     payloads.push(context);
-    const content=payloads.length===1?'The font is Courier New, 15 pt.':JSON.stringify({
+    const content=context.documentScope==='current'?'There are two fonts.':payloads.length===1?'The font is Courier New, 15 pt.':JSON.stringify({
       id:'current',patches:[{before:payloads.length===2?'missing':'a idea',after:'an idea'}],
     });
     return route.fulfill({contentType:'text/event-stream',body:'data: '+JSON.stringify({delta:{text:content}})+'\n\ndata: [DONE]\n\n'});
@@ -515,6 +668,14 @@ test('reads formatting and applies unique patches only to the current Word selec
   await expect(editor).toContainText('Unselected header');
   await assistant.getByRole('button',{name:'撤销',exact:true}).click();
   await expect(editor.locator('.docx-paragraph-fragment').filter({hasText:'Nina'})).toHaveText([selected,selected]);
+  await editor.getByText('Nina',{exact:false}).last().click();
+  await page.keyboard.press('End');await page.keyboard.press('Shift+Home');
+  await assistant.getByRole('button',{name:'取消选择',exact:true}).click();
+  await expect(assistant.locator('.writing-selection')).toHaveCount(0);
+  await expect(prompt).toBeFocused();
+  await prompt.fill('What font is in this document?');await prompt.press('Enter');
+  await expect(assistant.getByRole('log')).toContainText('There are two fonts.');
+  expect(payloads.at(-1)?.documentScope).toBe('current');
 });
 
 test('assistant formatting stays on the submitted occurrence, survives reload and can be undone', async ({ page }) => {
@@ -2715,6 +2876,8 @@ test('the assistant mark is one fern frond, animated while empty and while gener
   try {
     expect(await thinking.locator('path').evaluateAll(paths => paths.map(path => path.getAttribute('d')))).toEqual(fern);
     await expect(thinking).toHaveCSS('animation-name', 'writing-mark-breathe');
+    const stop=page.locator('.writing-stop svg');
+    await expect(stop).toHaveCSS('animation-name','writing-action-in');
     await expect(thinking.locator('[data-part="0"]')).toHaveCSS('animation-name', 'none');
     const frames = await thinking.evaluate(element => {
       const animations = element.getAnimations({ subtree: true });
@@ -2736,6 +2899,7 @@ test('the assistant mark is one fern frond, animated while empty and while gener
     expect(frames[2][1].scale).toBeGreaterThan(frames[2][4].scale);
     expect(frames[3]).toEqual(frames[0]);
     await page.emulateMedia({ reducedMotion: 'reduce' });
+    await expect(stop).toHaveCSS('animation-name','none');
     await expect.poll(() => thinking.evaluate(element => element.getAnimations({ subtree: true }).length)).toBe(0);
     await expect(thinking).toBeVisible();
   } finally { finish(); }
@@ -2787,6 +2951,12 @@ test('editing a saved key can be cancelled, keeps focus, and names a blank label
   await expect(assistant.locator('.writing-credential').first()).toContainText('0001');
 });
 
+test('assistant menus reverse on repeat clicks and honour reduced motion', async ({ page }) => {
+  await page.goto(origin + '/writing');
+  await openWritingPanels(page, 'assistant');
+  await checkAssistantMenus(page.locator('#writing-assistant'));
+});
+
 test('the model picker and assistant divider keep the composer steady', async ({ page }) => {
   const model = 'deepseek-flash';
   await page.setViewportSize({ width: 1512, height: 755 });
@@ -2830,6 +3000,13 @@ test('the model picker and assistant divider keep the composer steady', async ({
   }
   await page.mouse.up();
   expect((await input.boundingBox())!.y).toBe(initial.y);
+  await page.mouse.down();
+  await page.mouse.move(x + 60, y);
+  await expect(divider).toHaveAttribute('data-closing', 'true');
+  await divider.dispatchEvent('pointercancel', { pointerId: 1 });
+  await page.mouse.up();
+  await expect(divider).toHaveAttribute('aria-valuenow', '360');
+  await expect(assistant).toBeVisible();
 });
 
 test('assistant keeps a single composer action row at every width', async ({ page }) => {
@@ -2905,6 +3082,13 @@ test('all assistant composers preserve the prompt and explain truncated replies 
     await expect(panel.getByRole('alert')).toContainText('长度上限');
     await expect(input).toHaveValue('请介绍当前内容');
     await expect(panel).not.toContainText('Partial answer');
+    const retry=panel.getByRole('button',{name:'重试',exact:true});
+    await expect(retry).toBeEnabled();
+    await panel.getByRole('button',{name:'修改请求',exact:true}).click();
+    await expect(input).toBeFocused();
+    await expect(input).toHaveCSS('box-shadow','none');
+    await input.fill('下一条草稿');
+    await expect(retry).toHaveCount(0);
   };
   await page.goto(origin + '/writing');
   await openWritingPanels(page, 'assistant');
@@ -2912,9 +3096,6 @@ test('all assistant composers preserve the prompt and explain truncated replies 
   await addModel(writing);
   await check(writing);
   await expect(writing.getByRole('log')).toContainText('请介绍当前内容');
-  await expect(writing.getByRole('button',{name:'重试',exact:true})).toBeVisible();
-  await writing.locator('.writing-chat-compose textarea').fill('下一条草稿');
-  await expect(writing.getByRole('button',{name:'重试',exact:true})).toHaveCount(0);
   for (const mode of ['句法树', '形态树']) {
     await page.goto(origin + '/library/trees');
     const trigger = page.locator('.structure-mode h1 button');
@@ -3118,6 +3299,153 @@ test('a formatted story fills the existing blank Word page, survives reload and 
   expect(xml).toMatch(/<w:i[ />]/);
 });
 
+test('long revisions scroll continuously without text leaking below the decision bar',async({page},info)=>{
+  await page.setViewportSize({width:1512,height:748});
+  await page.emulateMedia({colorScheme:'dark'});
+  await page.goto(origin+'/writing');
+  const paragraphs=Array.from({length:18},(_,i)=>'Section '+(i+1)+'. The early tide reached the harbour. The lamp was still burning on the pier. The keeper waited for the ship.');
+  const text='First draft.\n\n'+paragraphs.join('\n\n')+'\n\nOld ending.';
+  await page.locator('.writing-file-trigger').click();
+  await page.locator('.writing-file-menu input').setInputFiles({name:'Harbour.md',mimeType:'text/markdown',buffer:Buffer.from(text)});
+  await expect(page.locator('#root .docx-pages')).toContainText('First draft.');
+  await openWritingPanels(page,'assistant');
+  const panel=page.locator('#writing-assistant'), log=panel.getByRole('log');
+  await stubModels(page); await addModel(panel);
+  await page.route('**/api/writing/generate',route=>{
+    const replacement=text.replace('First','Second').replace('Old','New');
+    const reply=JSON.stringify({intent:'suggest',proposals:[{id:'current',replacement}]});
+    return route.fulfill({contentType:'text/event-stream',body:'data: '+JSON.stringify({delta:{text:reply}})+'\n\ndata: [DONE]\n\n'});
+  });
+  const input=panel.locator('.writing-chat-compose textarea');
+  await input.fill('给我修改建议');
+  await input.press('Enter');
+  const card=panel.locator('.writing-proposal'), bar=card.locator('.writing-actions');
+  await expect(card.locator('.writing-proposal-text').first().locator('p').first()).toBeInViewport();
+  const jump=panel.getByRole('button',{name:'回到最新消息'});
+  await expect(jump).toBeVisible();
+  for(const width of [340,240,500]){
+    if (width===500) await page.emulateMedia({colorScheme:'light',reducedMotion:'reduce'});
+    await page.locator('.writing-layout').evaluate((node,w)=>(node as HTMLElement).style.setProperty('--writing-right',w+'px'),width);
+    await expect.poll(()=>panel.evaluate(node=>Math.round(node.getBoundingClientRect().width))).toBe(width);
+    const height=await log.evaluate(node=>node.clientHeight);
+    const controls=panel.locator('.writing-chat-controls');
+    const toolbarPositions=()=>controls.evaluate(node=>[...node.querySelectorAll('button:not(.writing-jump)')]
+      .map(button=>button.getBoundingClientRect().left));
+    const positions=await toolbarPositions();
+    for(const part of [.25,.8]){
+      await log.evaluate((node,p)=>{node.scrollTop=(node.scrollHeight-node.clientHeight)*p;},part);
+      await expect(bar).toBeInViewport({ratio:1});
+      expect(await log.evaluate(node=>{
+        const footer=node.querySelector('.writing-proposal > .writing-actions')!;
+        const top=node.getBoundingClientRect().top;
+        const labels=node.querySelectorAll('.writing-diff > div > strong');
+        return Math.abs(node.getBoundingClientRect().bottom-footer.getBoundingClientRect().bottom)<1 &&
+          [...labels].some(el=>Math.abs(el.getBoundingClientRect().top-top)<1) &&
+          [...node.querySelectorAll('.writing-proposal-text')].every(el=>el.scrollHeight<=el.clientHeight+1) &&
+          node.scrollWidth<=node.clientWidth+1;
+      })).toBe(true);
+      // Computed radii alone miss the square background behind a sticky footer.
+      if (part===.8) {
+        const box=(await bar.boundingBox())!;
+        const shot=await page.screenshot({scale:'css',clip:{x:box.x-4,y:box.y-8,width:box.width+8,height:box.height+8}});
+        const corners=await bar.evaluate(async (node,encoded)=>{
+          const image=await createImageBitmap(new Blob([Uint8Array.from(atob(encoded),c=>c.charCodeAt(0))]));
+          const ctx=document.createElement('canvas').getContext('2d')!;
+          const {width,height}=image;
+          ctx.canvas.width=width;ctx.canvas.height=height;
+          ctx.drawImage(image,0,0);
+          const color=(x:number,y:number)=>Array.from(ctx.getImageData(x,y,1,1).data);
+          const inset=4+Math.round(parseFloat(getComputedStyle(node).paddingInlineStart));
+          return {outside:color(0,height-3),fill:color(width>>1,height-3),
+            outer:[color(5,height-3),color(width-6,height-3)],
+            inner:[color(inset+1,6),color(width-inset-2,6)]};
+        },shot.toString('base64'));
+        expect(corners.fill).not.toEqual(corners.outside);
+        expect(corners.outer).toEqual([corners.outside,corners.outside]);
+        expect(corners.inner).toEqual([corners.fill,corners.fill]);
+      }
+      if (process.env.WRITING_UI_CAPTURE) await panel.screenshot({path:info.outputPath('review-'+width+'-'+part+'.png'),animations:'disabled'});
+    }
+    await jump.click();
+    await expect(jump).toHaveCount(0);
+    expect(await toolbarPositions()).toEqual(positions);
+    expect(await log.evaluate(node=>node.clientHeight)).toBe(height);
+    await expect(card.locator('.writing-proposal-text').last().locator('p').last()).toBeInViewport({ratio:1});
+    await log.evaluate(node=>{node.scrollTop=0;});
+    await expect(jump).toBeVisible();
+  }
+  await expect(card.locator('mark')).toHaveText(['First','Old','Second','New']);
+  await bar.getByRole('button',{name:'拒绝'}).click();
+  await expect(card).toHaveCount(0);
+  await expect(page.locator('#root .docx-pages')).toContainText('First draft.');
+
+  // Rejected and historical proposals have no receipt. The disclosure must
+  // still stay under the pointer when a full-width preview opens below it.
+  await page.emulateMedia({colorScheme:'dark',reducedMotion:'no-preference'});
+  await page.locator('.writing-layout').evaluate(node=>(node as HTMLElement).style.setProperty('--writing-right','280px'));
+  await expect.poll(()=>panel.evaluate(node=>Math.round(node.getBoundingClientRect().width))).toBe(280);
+  const history=log.locator('.writing-chat-message > details');
+  const summary=history.locator('summary');
+  await expect(summary).toHaveText('查看更改');
+  await expect(summary.locator('svg')).toHaveCount(1);
+  expect(await summary.evaluate(node=>getComputedStyle(node,'::after').content)).toBe('none');
+  const position=()=>summary.evaluate(node=>{
+    const box=node.getBoundingClientRect(), icon=node.querySelector('svg')!.getBoundingClientRect();
+    return [box.x,box.y,box.width,icon.x+icon.width/2].map(Math.round);
+  });
+  await summary.hover();
+  const closed=await position();
+  await summary.click();
+  await expect(history).toHaveAttribute('open');
+  await expect(history).not.toHaveAttribute('data-expanded');
+  await expect.poll(position).toEqual(closed);
+  await expect(summary.locator('svg')).toHaveCSS('transform','matrix(0, 1, -1, 0, 0, 0)');
+  await expect(history.locator('p').first()).toBeInViewport({ratio:1});
+  await expect(jump).toBeVisible();
+  await expect(jump).toHaveCSS('transition-property',/opacity/);
+  if(process.env.WRITING_UI_CAPTURE)await panel.screenshot({path:info.outputPath('history-open.png')});
+  await page.mouse.down();await page.mouse.up();
+  await expect(history).not.toHaveAttribute('open');
+  await expect.poll(position).toEqual(closed);
+  await expect(jump).toHaveCount(0);
+  await page.emulateMedia({reducedMotion:'reduce'});
+  await summary.press('Enter');
+  await expect(history).toHaveAttribute('open');
+  expect(await history.evaluate(node=>node.getAnimations({subtree:true}).length)).toBe(0);
+  await summary.press('Enter');
+  await expect(history).not.toHaveAttribute('open');
+  await page.emulateMedia({reducedMotion:'no-preference'});
+  await page.locator('.writing-layout').evaluate(node=>(node as HTMLElement).style.setProperty('--writing-right','500px'));
+  await input.fill('给我修改建议');
+  await input.press('Enter');
+  await bar.getByRole('button',{name:'接受'}).click();
+  const receipt=panel.locator('.writing-receipt');
+  await expect(receipt).toBeVisible();
+  await receipt.evaluate(async node=>{await Promise.allSettled(node.getAnimations().map(a=>a.finished));});
+  const frames=await receipt.evaluate(async node=>{
+    const log=node.closest('[role=log]')!, summary=node.querySelector('summary')!;
+    summary.dispatchEvent(new MouseEvent('click',{bubbles:true,cancelable:true,detail:1}));
+    await new Promise(requestAnimationFrame);
+    const animation=node.getAnimations().find(a=>a.id==='chat-change')!;
+    animation.pause();
+    const frames=[0,.25,.5,.75,.99].map(progress=>{
+      animation.currentTime=progress*Number(animation.effect!.getTiming().duration);
+      return {y:summary.getBoundingClientRect().top, height:node.clientHeight, scroll:log.scrollTop};
+    });
+    animation.finish();
+    return frames;
+  });
+  expect(frames[0].height).toBeGreaterThan(1000);
+  expect(new Set(frames.map(f=>f.height)).size).toBe(1);
+  expect(new Set(frames.map(f=>f.scroll)).size).toBe(1);
+  for (let i=1;i<frames.length;i++) expect(frames[i].y).toBeLessThan(frames[i-1].y);
+  await expect(receipt.locator('summary')).toBeInViewport({ratio:1});
+  await expect(receipt.locator('mark')).toHaveText(['First','Old','Second','New']);
+  await receipt.locator('summary').click();
+  await expect(receipt.locator('details')).not.toHaveAttribute('open');
+  await expect(receipt.locator('.writing-receipt-detail')).toHaveCount(0);
+});
+
 test('long formatted proposals keep recovery controls above the composer on failed write-back',async({page})=>{
   await page.setViewportSize({width:1512,height:748});
   await page.emulateMedia({colorScheme:'dark'});
@@ -3136,6 +3464,7 @@ test('long formatted proposals keep recovery controls above the composer on fail
   await input.fill('写一篇有标题的英文小说，小五字号，保留注释');
   await input.press('Enter');
   await expect(panel.getByRole('alert')).toBeVisible();
+  await expect(panel.getByRole('alert')).toBeInViewport();
   await expect(editor).toHaveText('');
   const actions=panel.locator('.writing-proposal > .writing-actions');
   await expect(actions).toBeInViewport({ratio:1});
@@ -3299,6 +3628,10 @@ test('assistant applies scoped tool patches, continues with a pending suggestion
   await ask('这里动词不太对，帮我处理一下');
   await expect(editor).toContainText('I go home. She has tea.');
   await expect(panel.getByRole('log')).toContainText('已应用');
+  const summary=panel.locator('.writing-receipt summary');
+  await summary.press('Enter');
+  await expect(panel.locator('.writing-receipt mark')).toHaveText(['goes','have','go','has']);
+  await summary.press('Enter');
   await expect(panel.locator('.writing-proposal')).toHaveCount(0);
   await ask('恢复之前的');
   await expect(editor).toContainText('I goes home. She have tea.');
@@ -3392,7 +3725,7 @@ test('repeated writing patches and already applied Word styles leave the last re
     await expect(panel.getByRole('button',{name:'发送给服务商'})).toBeEnabled();
     await input.press('Enter');
     await expect(replies).toHaveCount(count+1);
-    await expect(replies.last()).toHaveText(expected);
+    await expect(expected===applied ? replies.last().locator('.writing-receipt summary') : replies.last()).toHaveText(expected);
     await expect(panel.locator('.writing-proposal')).toHaveCount(0);
   };
   const {applied,noChange}=languagePacks['zh-Hans'].structure;

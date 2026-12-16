@@ -2,6 +2,7 @@ import { useId, useLayoutEffect, useRef, useState, type FocusEvent, type Keyboar
 import type { WritingCopy } from './copy';
 import type { WritingExtension } from './extensionStore';
 import { WritingIcon } from './WritingIcon';
+import { useExitPresence } from '../DisclosurePanel';
 
 type Searchable = { label:string; name:string; aliases?:readonly string[] };
 type SkillGroup = Searchable & { skills: (Searchable & { id:string; installed:boolean })[] };
@@ -11,7 +12,7 @@ export function useComposerHeight(input: RefObject<HTMLTextAreaElement | null>, 
   useLayoutEffect(() => {
     const box = input.current;
     const panel = box?.closest('.writing-chat');
-    if (!box || !panel || !visible) return;
+    if (!box || !panel || !visible || CSS.supports('field-sizing','content')) return;
     const fit = () => {
       box.style.height = 'auto';
       box.style.height = Math.min(box.scrollHeight, Math.max(42, Math.min(panel.clientHeight * .32, 240))) + 'px';
@@ -31,6 +32,9 @@ export function SkillInput({ t, placeholder = t.message, groups, input, prompt, 
 }) {
   const id = useId();
   const [picking, setPicking] = useState(false);
+  const list = useRef<HTMLDivElement>(null);
+  const present = useExitPresence(picking, list);
+  const previous = useRef<Choice[]>([]);
   const [cursor, setCursor] = useState<number>();
   const [highlight, setHighlight] = useState(0);
   const caret = useRef<number | null>(null);
@@ -74,6 +78,11 @@ export function SkillInput({ t, placeholder = t.message, groups, input, prompt, 
     !!item.pack === (token[1] === '@') && [item.label,item.name,...item.aliases ?? []].some(value=>value.toLowerCase().includes(query))) : [];
   const current = highlight < options.length ? highlight : 0;
   const show = options.length > 0;
+  // Keep the outgoing pointer menu intact when choosing a skill removes
+  // that row from the available choices. Typed completions stay immediate.
+  useLayoutEffect(() => {
+    if (picking || !present) previous.current = picking ? options : [];
+  }, [options, picking, present]);
   useLayoutEffect(() => {
     const menu = selected.current?.parentElement;
     const composer = menu?.closest('.writing-chat-compose');
@@ -91,7 +100,7 @@ export function SkillInput({ t, placeholder = t.message, groups, input, prompt, 
   }, [show]);
   useLayoutEffect(() => {
     const option = selected.current, menu = option?.parentElement;
-    if (!option || !menu) return;
+    if (!show || !option || !menu) return;
     const end = option.offsetTop + option.offsetHeight;
     if (option.offsetTop < menu.scrollTop) menu.scrollTop = option.offsetTop;
     else if (end > menu.scrollTop + menu.clientHeight) menu.scrollTop = end - menu.clientHeight;
@@ -140,8 +149,9 @@ export function SkillInput({ t, placeholder = t.message, groups, input, prompt, 
     </div> : preview.length > 0 && <div className="writing-chat-skills writing-matched" title={preview.join(' · ')} role="status">
       <WritingIcon name="puzzle"/><span>{preview.length === 1 ? preview[0] : t.extensions + ' (' + preview.length + ')'}</span>
     </div>}
-    {show && <div className="writing-skill-menu" id={id} role="listbox" aria-label={t.chooseSkills}>
-      {options.map((option, index) => <button key={(option.pack ? '@' : '/') + option.ids[0]} id={id + '-' + index} type="button" role="option"
+    {(show || present) && <div className="writing-skill-menu" ref={list} id={id} role="listbox" aria-label={t.chooseSkills}
+      data-command={show && !picking || undefined} inert={!show}>
+      {(show ? options : previous.current).map((option, index) => <button key={(option.pack ? '@' : '/') + option.ids[0]} id={id + '-' + index} type="button" role="option"
         ref={current === index ? selected : null} aria-selected={current === index} tabIndex={-1}
         onMouseDown={event => event.preventDefault()} onClick={() => choose(option)}>
         <bdi>{option.pack ? '@' : '/'}</bdi><span dir="auto">{option.label}</span>

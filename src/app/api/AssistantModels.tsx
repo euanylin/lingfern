@@ -69,35 +69,48 @@ function levelName(t: WritingCopy, level: string) {
 // Track the pointer continuously without storing intermediate choices. Keep
 // the native range's discrete keyboard and assistive-technology controls.
 function useEffortSlider(current: number, count: number, commit: (index: number) => void) {
-  const gesture = useRef<{ id: number; origin: number; span: number; start: number; offset: number } | null>(null);
-  const [preview, setPreview] = useState<{ position: number; moving: boolean }>();
+  const gesture = useRef<{ id: number; origin: number; span: number; start: number; offset: number; index: number; moving: boolean } | null>(null);
+  const rail = useRef<HTMLDivElement>(null);
+  const [preview, setPreview] = useState<number>();
   const steps = Math.max(1, count - 1);
+  function reset() {
+    gesture.current = null;
+    rail.current?.removeAttribute('data-dragging');
+    rail.current?.style.removeProperty('--effort-progress');
+    setPreview(undefined);
+  }
   function track(event: PointerEvent<HTMLInputElement>, release = false) {
     const drag = gesture.current;
     if (drag?.id !== event.pointerId) return;
     const position = Math.max(0, Math.min(1, (event.clientX - drag.origin - drag.offset) / drag.span));
     const closest = Math.round(position * steps);
     if (release) {
-      gesture.current = null;
-      setPreview(undefined);
+      reset();
       if (closest !== current) commit(closest);
     } else {
-      const moving = Math.abs(event.clientX - drag.start) > 2;
-      setPreview({ position: moving ? position : closest / steps, moving });
+      // Only crossing a stop changes the label or accessible range value.
+      // Between stops, move the visual track without rendering the menu.
+      if (!drag.moving && Math.abs(event.clientX - drag.start) > 2) {
+        drag.moving = true;
+        rail.current?.setAttribute('data-dragging','');
+      }
+      if (drag.moving) rail.current?.style.setProperty('--effort-progress', String(position));
+      if (closest !== drag.index) {
+        drag.index = closest;
+        setPreview(closest);
+      }
     }
   }
   function cancel(event: PointerEvent<HTMLInputElement>) {
     if (gesture.current?.id !== event.pointerId) return;
-    gesture.current = null;
-    setPreview(undefined);
+    reset();
   }
   return {
-    position: preview?.position ?? current / steps, moving: preview?.moving,
-    index: preview ? Math.round(preview.position * steps) : current,
+    rail, position: (preview ?? current) / steps, index: preview ?? current,
     input: {
       min: 0, max: steps, step: 1,
       onPointerDown(event: PointerEvent<HTMLInputElement>) {
-        if (!event.isPrimary || event.button !== 0 || matchMedia('(forced-colors: active)').matches) return;
+        if (gesture.current || !event.isPrimary || event.button !== 0 || matchMedia('(forced-colors: active)').matches) return;
         event.preventDefault();
         const input = event.currentTarget;
         const rect = input.getBoundingClientRect();
@@ -109,7 +122,7 @@ function useEffortSlider(current: number, count: number, commit: (index: number)
         const distance = event.clientX - (origin + current / steps * span);
         input.focus({ preventScroll: true });
         input.setPointerCapture(event.pointerId);
-        gesture.current = { id: event.pointerId, origin, span, start: event.clientX, offset: Math.abs(distance) <= half ? distance : 0 };
+        gesture.current = { id: event.pointerId, origin, span, start: event.clientX, offset: Math.abs(distance) <= half ? distance : 0, index:current, moving:false };
         track(event);
       },
       onPointerMove: (event: PointerEvent<HTMLInputElement>) => track(event),
@@ -150,8 +163,8 @@ function EffortPanel({ api, t, model, effort, showChoices }: {
       <bdi>{label}</bdi>
       <span><bdi>{model}</bdi><WritingIcon name="chevron"/></span>
     </button>
-    <div className="writing-effort-slider" data-dragging={slider.moving || undefined} style={{ '--effort-progress': slider.position } as CSSProperties}>
-      <div className="writing-effort-track" aria-hidden="true">
+    <div className="writing-effort-slider" style={{ '--effort-progress': slider.position } as CSSProperties}>
+      <div className="writing-effort-track" ref={slider.rail} aria-hidden="true">
         <span className="writing-effort-fill"/>
         <div className="writing-effort-stops">{levels.map(key => <span key={key}/>)}</div>
         <span className="writing-effort-thumb"/>

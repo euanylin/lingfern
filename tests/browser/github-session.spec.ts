@@ -5,6 +5,25 @@ const account = { account: { id: 1234, login: 'synthetic-learner' }, csrfToken: 
 
 test.afterEach(async ({ page }) => { expect(await page.pageErrors()).toEqual([]); });
 
+test('a stalled session body releases the request and allows the automatic retry', async ({ page }) => {
+  await page.addInitScript(() => {
+    const request = window.fetch;
+    const timeout = AbortSignal.timeout.bind(AbortSignal);
+    AbortSignal.timeout = ms => timeout(ms === 10_000 ? 150 : ms);
+    window.fetch = (input, init) => {
+      if (input !== '/api/session') return request(input, init);
+      window.fetch = request;
+      AbortSignal.timeout = timeout;
+      return Promise.resolve(new Response(new ReadableStream({
+        cancel() { return new Promise<void>(() => {}); },
+      }), { headers: { 'Content-Type': 'application/json' } }));
+    };
+  });
+  await page.route('**/api/session', route => route.fulfill({ json: account }));
+  await page.goto('/settings');
+  await expect(page.locator('.github-status-line')).toHaveAttribute('data-status', 'connected', { timeout: 6500 });
+});
+
 test('unchanged session revalidation preserves the chosen account profile', async ({ page }) => {
   let reads = 0;
   await page.route('**/api/session', route => { reads++; return route.fulfill({ json: { ...account, bindings: [

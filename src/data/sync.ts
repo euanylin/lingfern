@@ -54,30 +54,41 @@ export function treeSnapshotFits(row: StoredEvent, logicalProfileId: string) {
 export const writingCheckpointInterval = 30_000;
 type UploadOptions = { skipWriting?: boolean; skipMedia?: boolean; includeChats?: boolean; writingBefore?: number };
 
+function eligibleBatch({ batch }: StoredBatch, options: UploadOptions) {
+  return (!options.skipWriting || batch.formatVersion !== 4)
+    && (options.includeChats || batch.formatVersion !== 7)
+    && (!options.skipMedia || ![5, 7].includes(batch.formatVersion))
+    && !batch.events.some(legacyKeyEvent);
+}
+
 export async function nextWritingCheckpoint(profileId: string, database: Dexie = db) {
   const rows = await database.table('syncEvents').where('[profileId+type]').equals([profileId, 'writing_version'])
     .filter((row: StoredEvent) => !row.batchId).toArray() as StoredEvent[];
-  return rows.reduce((earliest, row) => Math.min(earliest, Date.parse(row.occurredAt) + writingCheckpointInterval), Infinity);
+  const now = Date.now();
+  return rows.reduce((earliest, row) => Math.min(earliest, Math.min(now, Date.parse(row.occurredAt)) + writingCheckpointInterval), Infinity);
 }
 
 export async function pendingSyncBatch(profileId: string, database: Dexie = db, options: UploadOptions = {}): Promise<StoredBatch | undefined> {
   profileIdSchema.parse(profileId);
   const eligiblePending = () => database.table('syncBatches').where('[profileId+state]').equals([profileId, 'pending'])
-    .filter((row: StoredBatch) => (!options.skipWriting || row.batch.formatVersion !== 4)
-      && (options.includeChats || row.batch.formatVersion !== 7)
-      && (!options.skipMedia || ![5, 7].includes(row.batch.formatVersion))
-      && !row.batch.events.some(legacyKeyEvent)).first();
+    .filter((row: StoredBatch) => eligibleBatch(row, options)).first();
   const pending = await eligiblePending();
   if (pending) return pending;
   // Reseal ordinary events from historical mixed batches without changing the original batch or uploading its keys.
   const mixed = new Set((await database.table('syncBatches').where('profileId').equals(profileId)
     .filter((row: StoredBatch) => row.state !== 'conflict' && row.batch.events.some(legacyKeyEvent)).toArray())
     .map(row => `${row.deviceId}/${row.batchId}`));
+  // A local draft saved before the device clock was set back is already due.
+  const now = Date.now();
+  const writingReady = (timestamp: string) => {
+    const saved = Date.parse(timestamp);
+    return !options.skipWriting && (saved > now || saved <= (options.writingBefore ?? Infinity));
+  };
   const queueable = (row: StoredEvent) => (!row.batchId || mixed.has(`${row.deviceId}/${row.batchId}`))
     && row.type !== 'installation' && !legacyKeyEvent(row)
     && (options.includeChats || !isChatEvent(row))
     && (!options.skipMedia || !isGrowthEvent(row) && !isChatEvent(row))
-    && (row.type !== 'writing_version' || (!options.skipWriting && Date.parse(row.occurredAt) <= (options.writingBefore ?? Infinity)));
+    && (row.type !== 'writing_version' || writingReady(row.occurredAt));
   // Hash outside IndexedDB; compare selected rows before sealing the transaction.
   const selected: StoredEvent[] = await database.table('syncEvents').where('profileId').equals(profileId).filter(queueable).toArray();
   selected.sort(compareSyncEvents);
@@ -148,7 +159,9 @@ export async function confirmSyncBatch(profileId: string, deviceId: string, batc
 // Exclude binding-specific upload receipts from backups, like download receipts.
 export async function confirmSyncUpload(profileId: string, expected: { scope: SyncDownloadScope; deviceId: string; batchId: string; hash: string }, raw: unknown, database: Dexie = db) {
   profileIdSchema.parse(profileId);
-  const scope = syncDownloadScopeSchema.parse(expected.scope), ack = syncAcknowledgementSchema.parse(raw);
+  const scope = syncDownloadScopeSchema.parse(expected.scope);
+  const ack = syncAcknowledgementSchema.safeParse(raw).data;
+  if (!ack) throw new Error('SYNC_RESPONSE_INVALID');
   if (canonicalJson(ack.scope) !== canonicalJson(scope) || ack.batchId !== expected.batchId || ack.hash !== expected.hash) throw new Error('SYNC_ACK_INVALID');
   return database.transaction('rw', database.table('syncBatches'), database.table('syncUploads'), database.table('syncClocks'), async () => {
     const clock: Clock | undefined = await database.table('syncClocks').get(profileId);
@@ -166,20 +179,21 @@ export async function nextSyncUpload(profileId: string, scope: SyncDownloadScope
   profileIdSchema.parse(profileId); scope = syncDownloadScopeSchema.parse(scope);
   const outstanding = await database.transaction('r', database.table('syncBatches'), database.table('syncUploads'), database.table('syncReceipts'), database.table('syncClocks'), database.table('syncConflicts'), async () => {
     const clock: Clock | undefined = await database.table('syncClocks').get(profileId);
-    if ((clock?.logicalProfileId ?? profileId) !== scope.profileId) throw new Error('SYNC_SCOPE_CHANGED');
-    if (await database.table('syncConflicts').where('profileId').equals(profileId).count()) throw new Error('SYNC_BATCH_CONFLICT');
-    for (const stored of await database.table('syncBatches').where('profileId').equals(profileId).toArray() as StoredBatch[]) {
-      if (stored.batch.events.some(legacyKeyEvent)) continue;
-      if (stored.state === 'conflict') throw new Error('SYNC_BATCH_CONFLICT');
-      if (options.skipWriting && stored.batch.formatVersion === 4) continue;
-      if (!options.includeChats && stored.batch.formatVersion === 7) continue;
-      if (options.skipMedia && [5, 7].includes(stored.batch.formatVersion)) continue;
+    if (clock?.deleted || (clock?.logicalProfileId ?? profileId) !== scope.profileId) throw new Error('SYNC_SCOPE_CHANGED');
+    const batches = database.table('syncBatches');
+    // Quarantine applies to the whole profile, regardless of batch sort order.
+    if (await database.table('syncConflicts').where('profileId').equals(profileId).count()
+      || await batches.where('[profileId+state]').equals([profileId, 'conflict']).count()) throw new Error('SYNC_BATCH_CONFLICT');
+    const candidates = await batches.where('profileId').equals(profileId)
+      .filter((row: StoredBatch) => eligibleBatch(row, options)).toArray() as StoredBatch[];
+    const keys = candidates.map(row => [...scopeKey(profileId, scope), row.deviceId, row.batchId]);
+    const [downloads, uploads] = await Promise.all([database.table('syncReceipts').bulkGet(keys), database.table('syncUploads').bulkGet(keys)]);
+    for (const [i, stored] of candidates.entries()) {
+      if (stored.batch.profileId !== scope.profileId || stored.deviceId !== stored.batch.deviceId || stored.batchId !== stored.batch.batchId) throw new Error('SYNC_INTEGRITY');
+      if (downloads[i]?.hash === stored.hash || uploads[i]?.hash === stored.hash) continue;
       const validated = await Dexie.waitFor(validateSyncBatch(stored.batch));
-      if (validated.hash !== stored.hash || stored.batch.profileId !== scope.profileId || stored.deviceId !== stored.batch.deviceId || stored.batchId !== stored.batch.batchId) throw new Error('SYNC_INTEGRITY');
-      const received = await database.table('syncReceipts').get([profileId, scope.accountId, scope.bindingVersion, stored.deviceId, stored.batchId]);
-      if (received?.hash === stored.hash) continue;
-      const receipt = await database.table('syncUploads').get([profileId, scope.accountId, scope.bindingVersion, stored.deviceId, stored.batchId]);
-      if (!receipt || receipt.hash !== stored.hash) return stored;
+      if (validated.hash !== stored.hash) throw new Error('SYNC_INTEGRITY');
+      return stored;
     }
   });
   const next = outstanding ?? await pendingSyncBatch(profileId, database, options);
@@ -244,8 +258,8 @@ export async function syncConflictReport(profileId: string, hash: string, databa
 
 
 type DownloadContext = SyncDownloadScope & { format?: number; expectedCursor?: string; previousCursor?: string };
-type DownloadProgress = SyncDownloadScope & { format?: number; profileId: string; commit: string; cursor: string; nextCursor?: string };
-type Receipt = SyncDownloadScope & { profileId: string; deviceId: string; batchId: string; blobSha: string; hash: string };
+type DownloadProgress = SyncDownloadScope & { format?: number; commit: string; cursor: string; nextCursor?: string; processed?: number; total?: number };
+type Receipt = SyncDownloadScope & { deviceId: string; batchId: string; blobSha: string; hash: string };
 const scopeKey = (profileId: string, scope: SyncDownloadScope) => [profileId, scope.accountId, scope.bindingVersion];
 
 // Exclude account/binding cursor caches from backups; restore by redownloading.
@@ -275,7 +289,7 @@ export async function knownSyncFiles(profileId: string, scope: SyncDownloadScope
 }
 
 // Validate first; atomically commit events, quarantine, receipts, and page progress.
-export async function receiveSyncPage(profileId: string, raw: unknown, database: Dexie = db, context?: DownloadContext, beforeCommit?: () => Promise<void>) {
+export async function receiveSyncPage(profileId: string, raw: unknown, database: Dexie = db, context?: DownloadContext, beforeCommit?: (received: boolean) => Promise<void>) {
   profileIdSchema.parse(profileId);
   const page = syncChangesSchema.parse(raw);
   const scope = context ? syncDownloadScopeSchema.parse({ accountId: context.accountId, profileId: context.profileId, bindingVersion: context.bindingVersion }) : undefined;
@@ -295,13 +309,22 @@ export async function receiveSyncPage(profileId: string, raw: unknown, database:
   }
   const tables = ['syncEvents', 'syncBatches', 'syncClocks', 'syncConflicts', ...(scope ? ['syncDownloads', 'syncReceipts'] : []), ...(beforeCommit ? ['settings'] : [])].map(name => database.table(name));
   return database.transaction('rw', tables, async () => {
-    await beforeCommit?.();
+    let processed: number | undefined;
     if (scope) {
       const clock: Clock | undefined = await database.table('syncClocks').get(profileId);
+      if (clock?.deleted) throw new Error('PROFILE_DELETED');
       if ((clock?.logicalProfileId ?? profileId) !== scope.profileId) throw new Error('SYNC_INTEGRITY');
       const prior: DownloadProgress | undefined = await database.table('syncDownloads').get(scopeKey(profileId, scope));
       const replay = prior?.cursor === page.cursor && prior.commit === page.commit;
-      if (!replay && (prior?.nextCursor !== context?.expectedCursor || (context?.expectedCursor && prior?.commit !== page.commit) || (prior && !context?.expectedCursor && context?.previousCursor !== prior.cursor))) throw new Error('SYNC_DOWNLOAD_CHANGED');
+      if (!replay && (prior?.nextCursor !== context?.expectedCursor
+        || (context?.expectedCursor ? prior?.commit !== page.commit : context?.previousCursor !== prior?.cursor))) throw new Error('SYNC_DOWNLOAD_CHANGED');
+      // Older snapshots have no counts. Keep their cursor usable until the next full scan.
+      const continuing = replay || context?.expectedCursor !== undefined;
+      if (continuing && prior?.total !== undefined && prior.total !== page.total) throw new Error('SYNC_DOWNLOAD_CHANGED');
+      processed = !continuing ? page.files.length : replay ? prior?.processed
+        : prior?.processed === undefined ? undefined : prior.processed + page.files.length;
+      if (page.nextCursor && (!page.files.length || page.nextCursor === page.cursor)
+        || processed !== undefined && (page.nextCursor ? processed >= page.total : processed !== page.total)) throw new Error('SYNC_DOWNLOAD_CHANGED');
       for (const file of files.values()) if (!await receiptPresent(profileId, scope, file, database)) throw new Error('SYNC_RECEIPT_MISSING');
     }
     const results = [];
@@ -315,7 +338,8 @@ export async function receiveSyncPage(profileId: string, raw: unknown, database:
         if (result !== 'conflict' && (await database.table('syncBatches').get(key))?.state === 'pending') await database.table('syncBatches').update(key, { state: 'confirmed' });
       }
     }
-    if (scope) await database.table('syncDownloads').put({ ...scope, profileId, ...(context?.format && { format: context.format }), commit: page.commit, cursor: page.cursor, ...(page.nextCursor ? { nextCursor: page.nextCursor } : {}) });
+    await beforeCommit?.(results.includes('received'));
+    if (scope) await database.table('syncDownloads').put({ ...scope, profileId, ...(context?.format && { format: context.format }), commit: page.commit, cursor: page.cursor, processed, total: page.total, ...(page.nextCursor ? { nextCursor: page.nextCursor } : {}) });
     return { results, commit: page.commit, nextCursor: page.nextCursor };
   });
 }

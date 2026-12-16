@@ -12,7 +12,7 @@ import { sourcePacks, installedSourcePacks, installSourcePack } from '../data/so
 import { goalReviews } from '../data/goalReview';
 import { relatedListeningRoots, spokenCorpusLesson } from '../core/spokenCorpus';
 import { filterCorpusRoots, corpusLesson } from '../core/corpus';
-import { beginnerSentenceReady, corpusInterestMatch, corpusPreferenceScore, corpusOperation, corpusPracticeHistory } from '../core/corpusPractice';
+import { topicPool, beginnerSentenceReady, corpusInterestMatch, corpusPreferenceScore, corpusOperation, corpusPracticeHistory } from '../core/corpusPractice';
 import { wordListeningLesson, wordListeningWords } from '../core/wordListening';
 import { sentenceListeningLesson, sentencePolarityLesson, sentenceDescriptionLesson, sentenceMeaningLesson, sentenceNumericLesson } from '../core/beginnerListening';
 import sentenceSources from '../../public/audio/a1-sentences/SENTENCES.json';
@@ -32,6 +32,12 @@ import { automaticQuestionKinds, practiceSelectionMatches, practiceSelectionSche
 const unfamiliarGoals = new Set(["argument-boundaries-in-context", "attributed-views-in-context", "claim-example-link", "complex-pragmatics", "contextual-comparison", "disagreement-synthesis", "discourse-organization-in-context", "explicit-basic-instruction", "explicit-detail-verification", "explicit-person-description", "explicit-personal-update", "explicit-place-relation", "explicit-planned-order", "explicit-small-count", "explicit-stated-need", "explicit-stated-preference", "explicit-stated-reason", "explicit-stated-time", "faithful-paraphrase", "implicit-intention-in-context", "indirect-stance-in-context", "information-density-in-context", "integrated-source-information", "layered-positions", "nuanced-meaning-in-context", "qualified-concession-meaning", "register-audience-in-context", "rhetorical-function-in-context", "speaker-attitude-in-context"]);
 
 const sourceTopics = new Map(__LINGFERN_SOURCE_TOPICS__.map(record => [record.rootId, record]));
+
+function readingTopic({ source }: { source: { rootId: string; sourceHash: string; id: string } }) {
+  const label = sourceTopics.get(source.rootId);
+  // Unlabelled collections retain their previous source-family draw.
+  return label?.sourceHash === source.sourceHash ? label.topic : source.id.split('-')[0];
+}
 
 type PracticeReason = 'reteach' | 'retry' | 'review';
 
@@ -220,6 +226,7 @@ export async function prepareCorpusPractice({ profileId, preferences, history, r
   if (procedureRequested && (online || await offlineGroupReady('audio-b1'))) next = procedureListeningLesson(procedureListeningSources.filter(availableShortSource), seen, seed);
   if (procedureRequested && requestedFocus === 'choice' && !next) return { downloadFailed: false };
 
+  const balanceTopics = !focus && !interests?.length;
   let downloadedFallback: Lesson | undefined;
   let downloadFailed = false;
   // Use eligible local text/audio before putting a new package download on the Start path.
@@ -229,14 +236,8 @@ export async function prepareCorpusPractice({ profileId, preferences, history, r
       const installedPacks = await installedSourcePacks(profileId);
       const available = sourcePacks.filter(pack => pack.skill === skill && (!topics.length || topics.some(topic => topic === pack.topic)) && !installedPacks.has(pack.id) && (skill === 'listening' ? pack.minSeconds !== null && pack.minSeconds <= maxSeconds : pack.minWords !== null && pack.minWords <= maxWords));
       if (available.length) {
-        let chosen = available[packSeed % available.length];
-        if (skill === 'listening' && !interests?.length) {
-          // Extra ZIPs for the same topic should not increase its share of ordinary starts.
-          const availableTopics = [...new Set(available.map(pack => pack.topic))];
-          const topic = availableTopics[packSeed % availableTopics.length];
-          const packs = available.filter(pack => pack.topic === topic);
-          chosen = packs[Math.floor(packSeed / availableTopics.length) % packs.length];
-        }
+        const chosen = interests?.length ? available[packSeed % available.length]
+          : topicPool(available, { seed: packSeed, group: pack => pack.topic }, 'download').pick!;
         try { yield await installSourcePack(chosen.id, profileId); }
         catch { downloadFailed = true; }
         if (skill === 'listening') yield undefined;
@@ -255,12 +256,13 @@ export async function prepareCorpusPractice({ profileId, preferences, history, r
       if (!next) {
         const loaded = await loadReadingCorpus(profileId, maxWords).catch(error => { if (error instanceof TypeError || error instanceof Error && error.message === 'MISSING_CORPUS') return { version: 1 as const, records: [], failures: [] }; throw error; });
         const corpus = filterCorpusRoots(topics.length ? { ...loaded, records: loaded.records.map(record => ({ ...record, passages: record.passages.filter(passage => corpusInterestMatch(record.title + '\n' + passage.text, topics)) })).filter(record => record.passages.length) } : loaded, previewRoots);
-        if (freshReview) next = corpusLesson(filterCorpusRoots(corpus, seenRoots), seen, seed, maxWords, preferences?.reading, interests, requestedFocus, requestedFocus ? focus?.operation : undefined);
-        next ??= corpusLesson(corpus, seen, seed, maxWords, preferences?.reading, interests, requestedFocus, requestedFocus ? focus?.operation : undefined);
+        const draw = balanceTopics && !['A1', 'A2'].includes(preferences?.reading ?? 'B2') ? { seed: packSeed, group: readingTopic } : undefined;
+        if (freshReview || draw && seenRoots.size) next = corpusLesson(filterCorpusRoots(corpus, seenRoots), seen, seed, maxWords, preferences?.reading, interests, requestedFocus, requestedFocus ? focus?.operation : undefined, undefined, true, draw);
+        next ??= corpusLesson(corpus, seen, seed, maxWords, preferences?.reading, interests, requestedFocus, requestedFocus ? focus?.operation : undefined, undefined, true, draw);
         if (next && unfamiliarGoals.has(next.goalId) && next.materials.some(material => seenRoots.has(material.rootId))) next = corpusLesson(filterCorpusRoots(corpus, seenRoots), seen, seed, maxWords, preferences?.reading, interests, ['explicit-person-description', 'claim-example-link', 'discourse-organization-in-context', 'register-audience-in-context', 'argument-boundaries-in-context', 'indirect-stance-in-context'].includes(next.goalId) ? 'matching' : 'choice', corpusOperation(next.materials[0].questions[0]));
         // The automatic operation may lack a second work. Try an exact completion pair on the same draw.
         if (!next && !focus && !topics.length && !['A1', 'A2'].includes(preferences?.reading ?? 'B2')) {
-          const completion = corpusLesson(corpus, seen, seed, maxWords, preferences?.reading, interests, 'completion');
+          const completion = corpusLesson(corpus, seen, seed, maxWords, preferences?.reading, interests, 'completion', undefined, undefined, true, draw);
           if (completion?.materials.every(material => corpusOperation(material.questions[0]) === 'completion')) next = completion;
         }
       }
@@ -292,13 +294,22 @@ export async function prepareCorpusPractice({ profileId, preferences, history, r
       const installedBanks = topics.length ? loadedBanks.map(bank => ({ ...bank, records: bank.records.map(record => ({ ...record, clips: record.clips.filter(clip => corpusInterestMatch(record.title + '\n' + clip.text, topics)) })).filter(record => record.clips.length) })).filter(bank => bank.records.length) : loadedBanks;
       const qualifiedSeconds = qualifiedLongSeconds(installedBanks, preferences?.listening, maxSeconds);
       const banks = (source?.spoken && !interests?.length ? [source.spoken] : installedBanks).map(bank => ({ ...bank, records: bank.records.filter(source => !previewRoots.has(source.rootId)) }));
+      const packTopics = balanceTopics && banks.length > 1
+        ? new Map(sourcePacks.filter(pack => pack.skill === 'listening').map(pack => [pack.sha256, pack.topic])) : undefined;
       const preferNewWorks = freshReview || (!focus && seenRoots.size > 0);
       for (const freshOnly of preferNewWorks ? [true, false] : [false]) {
         const applicationBanks = installedBanks.map(other => ({ ...other, records: other.records.filter(record => !previewRoots.has(record.rootId) && (!freshOnly || !seenRoots.has(record.rootId))) }));
-        for (let offset = 0; offset < banks.length; offset++) {
-          const bank = banks[(packSeed + offset) % banks.length];
-          const eligible = freshOnly ? { ...bank, records: bank.records.filter(source => !seenRoots.has(source.rootId)) } : bank;
-          if (freshOnly && !eligible.records.length) continue;
+        const candidates = freshOnly ? banks.map(bank => ({ ...bank, records: bank.records.filter(source => !seenRoots.has(source.rootId)) })).filter(bank => bank.records.length) : banks;
+        let start = packSeed;
+        if (packTopics && candidates.length > 1) {
+          const available = candidates.filter(bank => bank.records.some(record => record.clips.some(clip =>
+            !clip.qualityFlags.length && !seen.has(clip.id) && clip.audio.duration <= qualifiedSeconds)));
+          if (!available.length) continue;
+          const { pick } = topicPool(available, { seed: packSeed, group: bank => packTopics.get(bank.communityPackageId!) ?? bank.communityPackageId! });
+          start = candidates.indexOf(pick!);
+        }
+        for (let offset = 0; offset < candidates.length; offset++) {
+          const eligible = candidates[(start + offset) % candidates.length];
           let candidate = spokenCorpusLesson(eligible, seen, seed, qualifiedSeconds, preferences?.listening, interests, requestedFocus, requestedFocus ? focus?.operation : undefined, applicationBanks);
           if (candidate && unfamiliarGoals.has(candidate.goalId) && candidate.materials.some(material => seenRoots.has(material.rootId))) {
             const unseen = { ...eligible, records: eligible.records.filter(record => !seenRoots.has(record.rootId)) };

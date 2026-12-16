@@ -24,7 +24,7 @@ import './studio.css';
 
 const Creator=lazy(()=>import('./Creator'));
 type Tab='gallery'|'appearance'|'importTab'|'create';
-type Edit=Draft & {incoming?:boolean; history?:WritingMessage[]; chatId?:string};
+type Edit=Draft & {incoming?:boolean; history?:WritingMessage[]; chatId?:string; receipt?:WritingMessage};
 type Props={initial:Garden;profileId:string;locale:Locale;state:Growth;readFailed:boolean;onApply:(keyboard:boolean)=>void};
 
 export default function Studio({initial,profileId,locale,state,onApply,readFailed}:Props) {
@@ -154,7 +154,7 @@ export default function Studio({initial,profileId,locale,state,onApply,readFaile
     }
   }
   function replace(work:Work,record=true){
-    edit({...draft,prepared:{...prepared,work}},record);
+    edit({...draft,prepared:{...prepared,work},receipt:undefined},record);
   }
   function newCopy(){
     const source=localWork(work,t);
@@ -219,6 +219,7 @@ export default function Studio({initial,profileId,locale,state,onApply,readFaile
     finally{wait(false);}
   }
   const locked=busy || !!pending || generating;
+  const prior=undo.current.at(-1);
   const saveBlocked=!nameOk || older || stale || dirtyText;
   const warning=!nameOk?t.needsName:older?t.errors.older:stale?t.errors.conflict:'';
   const footerError=tab==='importTab' && error?'':error||warning;
@@ -250,22 +251,23 @@ export default function Studio({initial,profileId,locale,state,onApply,readFaile
               </div>}
               {tab==='gallery' && <Gallery filters={filters} setFilters={setFilters} locale={locale} library={library}
                 front={front??0} onReady={reveal} current={pending??work.id} onSelect={id=>void select(id)}/>}
-              {tab==='appearance' && <AppearancePanel reduced={reduced} t={t} confirm={w.confirm} draft={{...draft,brand}} edit={(look,record)=>edit({...draft,look},record)}/>}
+              {tab==='appearance' && <AppearancePanel reduced={reduced} t={t} confirm={w.confirm} draft={{...draft,brand}} edit={(look,record)=>edit({...draft,look,receipt:undefined},record)}/>}
               {tab==='importTab' && <Exchange draft={{...draft,brand}} locale={locale} input={input} change={updateInput}
                 run={(fn,keep,source)=>void run(fn,keep,source)} fail={problemText} duplicate={canDuplicate?copy:undefined}
                 error={error} repair={repair && <button className="button" type="button" disabled={busy} onClick={()=>selectTab('create')}>{t.create} · {t.fix}</button>}/>}
               {tab==='create' && <Creator composer={composer} running={generating} start={setGenerating} history={draft.history} locale={locale} draft={{...draft,brand}} revision={revision} profileId={profileId} original={repair}
                   saved={!!previous && !draft.incoming} chatId={draft.chatId}
-                  onHistory={chat=>set({...draft,history:chat?.messages,chatId:chat?.id})}
+                  change={draft.receipt && prior ? {line:draft.receipt,before:prior,undo:undoEdit,locked} : undefined}
+                  onHistory={chat=>set({...draft,history:chat?.messages,chatId:chat?.id,receipt:draft.receipt && chat?.messages.includes(draft.receipt) ? draft.receipt : undefined})}
                   onRemoved={id=>{
                     // Undo restores artwork, never a deleted conversation.
                     const forget=(item:Edit)=>item.prepared.work.id===work.id && item.chatId===id
-                      ? {...item,history:undefined,chatId:undefined} : item;
+                      ? {...item,history:undefined,chatId:undefined,receipt:undefined} : item;
                     undo.current=undo.current.map(forget);
                     set(forget);
                   }}
                   onDraft={(result,keep,history,repaired)=>{
-                    edit({prepared:result,history,chatId:keep?draft.chatId:undefined,look:keep?{...look,colors:{}}:{},incoming:keep && draft.incoming});
+                    edit({prepared:result,history,receipt:history.at(-1),chatId:keep?draft.chatId:undefined,look:keep?{...look,colors:{}}:{},incoming:keep && draft.incoming});
                     if(repaired)updateInput('');
                   }}/>}
             </div>

@@ -3,7 +3,7 @@ import { liveQuery } from 'dexie';
 import { chatQueueKey } from '../data/assistantChats';
 import { settings, syncClocks } from '../data/db';
 import { useEffect, useState } from 'react';
-import { syncControlKey, setChatSync, allowSyncUpload, prepareAutoSync, storedSyncConsent, readSyncState, requestSyncNow, stopSyncUpload, syncConfigurationPending, syncConnectionError, type SyncState } from '../data/syncClient';
+import { syncControlKey, setChatSync, allowSyncUpload, storedSyncConsent, readSyncState, requestSyncNow, stopSyncUpload, syncConfigurationUntil, syncConnectionError, type SyncState } from '../data/syncClient';
 import { canonicalJson, type SyncDownloadScope } from '../shared/sync';
 import type { SessionSummary } from '../shared/auth';
 import type { Locale } from '../shared/content';
@@ -16,19 +16,29 @@ export function SyncControls({ locale, profileId, scope, summary, refresh }: { l
   const [data, setData] = useState<{ enabled: boolean; chats: boolean; partial: boolean; state?: SyncState; revision: number; configuring: boolean }>();
   const [failed, setFailed] = useState(false), [saving, setSaving] = useState(false), [online, setOnline] = useState(navigator.onLine);
   useEffect(() => {
-    let alive = true, observer: { unsubscribe(): void } | undefined;
-    void prepareAutoSync(profileId, summary).then(() => {
-      if (!alive) return;
-      observer = liveQuery(async () => {
-        const consent = storedSyncConsent((await settings.get(`profile:${profileId}:syncConsent`))?.value);
-        const partial = !!consent?.chats && !!(await settings.get(chatQueueKey(profileId)))?.value.startsWith(`partial:${consent.id}:`);
-        return { partial, chats: (await settings.get(syncControlKey(profileId, scope, 'chats')))?.value === '1', enabled: Boolean(consent && canonicalJson(consent.scope) === canonicalJson(scope)), state: await readSyncState(profileId, scope), revision: (await syncClocks.get(profileId))?.localRevision ?? 0, configuring: await syncConfigurationPending(profileId) };
-      }).subscribe({ next(value) { setData(value); setFailed(false); }, error() { setFailed(true); } });
-    }).catch(() => { if (alive) setFailed(true); });
+    // The scheduler prepares consent. Observe even while a binding is paused,
+    // and reread on expiry if the tab performing the change disappeared.
+    let expiry: ReturnType<typeof setTimeout> | undefined;
+    const query = liveQuery(async () => {
+      const consent = storedSyncConsent((await settings.get(`profile:${profileId}:syncConsent`))?.value);
+      const partial = !!consent?.chats && !!(await settings.get(chatQueueKey(profileId)))?.value.startsWith(`partial:${consent.id}:`);
+      return { partial, chats: (await settings.get(syncControlKey(profileId, scope, 'chats')))?.value === '1', enabled: Boolean(consent && canonicalJson(consent.scope) === canonicalJson(scope)), state: await readSyncState(profileId, scope), revision: (await syncClocks.get(profileId))?.localRevision ?? 0, until: await syncConfigurationUntil(profileId) };
+    });
+    const subscribe = () => query.subscribe({
+      next({ until, ...value }) {
+        clearTimeout(expiry);
+        const remaining = until - Date.now();
+        if (remaining > 0) expiry = setTimeout(() => { observer.unsubscribe(); observer = subscribe(); }, Math.min(remaining, 60_000));
+        setData({ ...value, configuring: remaining > 0 });
+        setFailed(false);
+      },
+      error() { setFailed(true); },
+    });
+    let observer = subscribe();
     const connection = () => setOnline(navigator.onLine);
     window.addEventListener('online', connection); window.addEventListener('offline', connection);
-    return () => { alive = false; observer?.unsubscribe(); window.removeEventListener('online', connection); window.removeEventListener('offline', connection); };
-  }, [profileId, scope.accountId, scope.profileId, scope.bindingVersion, summary]);
+    return () => { clearTimeout(expiry); observer.unsubscribe(); window.removeEventListener('online', connection); window.removeEventListener('offline', connection); };
+  }, [profileId, scope.accountId, scope.profileId, scope.bindingVersion]);
   async function toggle(value: string) {
     setSaving(true); setFailed(false);
     try { if (value === 'on') await allowSyncUpload(profileId, scope, summary); else await stopSyncUpload(profileId, scope); }

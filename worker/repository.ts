@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { bindRepositorySchema, disconnectRepositorySchema, inspectRepositorySchema, profileIdSchema, repositoryMarkerSchema, repositoryNameSchema } from '../src/shared/repository';
 import { ApiError, boundedBody, digest, githubCredential, privateJson, randomSecret, requireSession, revokeAccount, syncEnabled, type AuthEnv, type WebSession } from './auth';
 import { github } from './github';
-import { batchExtension, syncUploadSchema, syncKnownFilesSchema, syncByteLimit, validateSyncBatch } from '../src/shared/sync';
+import { batchExtension, legacyKeyEvent, syncUploadSchema, syncKnownFilesSchema, syncByteLimit, validateSyncBatch } from '../src/shared/sync';
 
 const ownerSchema = z.object({ id: z.number().int().positive(), login: z.string().regex(/^[a-zA-Z0-9-]{1,39}$/), type: z.string() });
 const installationSchema = z.object({ id: z.number().int().positive(), account: ownerSchema, repository_selection: z.enum(['all', 'selected']), permissions: z.record(z.string(), z.string()), suspended_at: z.string().nullable() });
@@ -29,17 +29,23 @@ async function installedRepositories(api: ReturnType<typeof github>, installatio
   if (result.total_count > result.repositories.length) throw new ApiError('REPOSITORY_CAPACITY', 413);
   return result.repositories;
 }
-async function inspect(api: ReturnType<typeof github>, accountId: number, choice: z.infer<typeof inspectRepositorySchema>, fixedCommit?: string, sinceCommit?: string) {
+async function inspect(api: ReturnType<typeof github>, accountId: number, choice: z.infer<typeof inspectRepositorySchema>, { branch, fixedCommit, sinceCommit }: { branch?: string; fixedCommit?: string; sinceCommit?: string } = {}) {
   const installation = (await installations(api, accountId)).find(value => value.id === choice.installationId);
   if (!installation || !readyInstallation(installation, accountId)) throw new ApiError('INSTALLATION_SCOPE', 403);
   const selected = (await installedRepositories(api, installation.id)).find(value => value.id === choice.repositoryId && value.name === choice.name);
   if (!selected) throw new ApiError('REPOSITORY_ACCESS', 403);
   const repository = repositorySchema.parse((await api('GET /repos/{owner}/{repo}', { owner: installation.account.login, repo: selected.name })).data);
-  if (repository.id !== selected.id || !readyRepository(repository, accountId)) throw new ApiError('REPOSITORY_UNSAFE', 409);
+  if (repository.id !== selected.id || repository.name !== choice.name || !readyRepository(repository, accountId)) throw new ApiError('REPOSITORY_UNSAFE', 409);
+  if (branch && repository.default_branch !== branch) throw new ApiError('AUTHORISATION_CHANGED', 409);
   const path = { owner: repository.owner.login, repo: repository.name };
   let commit: unknown;
   try { commit = (await api('GET /repos/{owner}/{repo}/commits/{ref}', { ...path, ref: fixedCommit ?? repository.default_branch })).data; }
-  catch (error) { if (error && typeof error === 'object' && 'status' in error && error.status === 409) throw new ApiError('REPOSITORY_UNINITIALISED', 409); throw error; }
+  catch (error) {
+    const status = error && typeof error === 'object' && 'status' in error ? error.status : undefined;
+    if (fixedCommit && (status === 404 || status === 422)) throw new ApiError('SYNC_CURSOR_INVALID', 400);
+    if (status === 409) throw new ApiError('REPOSITORY_UNINITIALISED', 409);
+    throw error;
+  }
   const head = z.object({ sha: shaSchema, commit: z.object({ tree: z.object({ sha: shaSchema }) }) }).parse(commit);
   if (head.sha === sinceCommit) return { repository, existing: true, head: head.sha, tree: [] as z.infer<typeof treeSchema>['tree'], unchanged: true };
   const tree = treeSchema.parse((await api('GET /repos/{owner}/{repo}/git/trees/{tree_sha}', { ...path, tree_sha: head.commit.tree.sha, recursive: '1' })).data);
@@ -99,14 +105,19 @@ async function openCursor(token: string, secret: string): Promise<Cursor> {
 }
 async function syncBinding(request: Request, env: AuthEnv, session: WebSession, profileId: string, encrypted: string) {
   const db = env.AUTH_DB!;
-  const binding = await db.prepare('SELECT b.*,i.version AS installation_version,r.version AS repository_version FROM repository_bindings b JOIN installation_states i ON i.id=b.installation_id JOIN repository_states r ON r.id=b.repository_id WHERE b.account_id=? AND b.profile_id=? AND b.disabled=0 AND i.disabled=0').bind(session.id, profileId).first<{ repository_id: number; installation_id: number; repository_name: string; binding_version: string; installation_version: string; repository_version: string }>();
-  if (!binding?.binding_version) throw new ApiError('SYNC_NOT_BOUND', 409);
+  const binding = await db.prepare('SELECT b.*,i.version AS installation_version,r.version AS repository_version FROM repository_bindings b JOIN installation_states i ON i.id=b.installation_id JOIN repository_states r ON r.id=b.repository_id WHERE b.account_id=? AND b.profile_id=? AND b.disabled=0 AND i.disabled=0').bind(session.id, profileId).first<{ repository_id: number; installation_id: number; repository_name: string; branch: string; binding_version: string; installation_version: string; repository_version: string }>();
+  if (!binding?.binding_version || !binding.branch) throw new ApiError('SYNC_NOT_BOUND', 409);
   const allowed = async () => {
     await requireSession(request, env, request.method === 'POST');
     const current = await db.prepare('SELECT b.profile_id FROM repository_bindings b JOIN installation_states i ON i.id=b.installation_id JOIN repository_states r ON r.id=b.repository_id JOIN accounts a ON a.id=b.account_id WHERE b.account_id=? AND b.profile_id=? AND b.binding_version=? AND b.disabled=0 AND i.version=? AND i.disabled=0 AND r.version=? AND a.revoked=0 AND a.encrypted_tokens=?').bind(session.id, profileId, binding.binding_version, binding.installation_version, binding.repository_version, encrypted).first();
     if (!current) throw new ApiError('AUTHORISATION_CHANGED', 409);
   };
-  return { binding, allowed };
+  const choice = { installationId: binding.installation_id, repositoryId: binding.repository_id, name: binding.repository_name, profileId };
+  const inspectBound = async (api: ReturnType<typeof github>, fixedCommit?: string, sinceCommit?: string) => {
+    await allowed();
+    return inspect(api, session.id, choice, { branch: binding.branch, fixedCommit, sinceCommit });
+  };
+  return { binding, allowed, inspectBound };
 }
 
 export async function repositoryRoute(request: Request, env: AuthEnv): Promise<Response | undefined> {
@@ -151,10 +162,9 @@ export async function repositoryRoute(request: Request, env: AuthEnv): Promise<R
       let known: z.infer<typeof syncKnownFilesSchema> = [];
       try { known = syncKnownFilesSchema.parse(JSON.parse(url.searchParams.get('known') ?? '[]')); } catch { throw new ApiError('REPOSITORY_INPUT', 400); }
       const cursor = url.searchParams.has('cursor') ? await openCursor(url.searchParams.get('cursor')!, env.TOKEN_ENCRYPTION_KEY!) : undefined;
-      const { binding, allowed } = await syncBinding(request, env, session, profile.data, credential.encrypted);
+      const { binding, allowed, inspectBound } = await syncBinding(request, env, session, profile.data, credential.encrypted);
       if (cursor && (cursor.format !== format || cursor.accountId !== session.id || cursor.profileId !== profile.data || cursor.bindingVersion !== binding.binding_version || cursor.installationVersion !== binding.installation_version || cursor.repositoryVersion !== binding.repository_version)) throw new ApiError('SYNC_CURSOR_INVALID', 400);
-      await allowed();
-      const checked = await inspect(api, session.id, { installationId: binding.installation_id, repositoryId: binding.repository_id, name: binding.repository_name, profileId: profile.data }, cursor?.commit, since ?? undefined);
+      const checked = await inspectBound(api, cursor?.commit, since ?? undefined);
       if (checked.unchanged) {
         await allowed();
         return privateJson({ scope: { accountId: session.id, profileId: profile.data, bindingVersion: binding.binding_version }, commit: checked.head, unchanged: true });
@@ -193,11 +203,12 @@ export async function repositoryRoute(request: Request, env: AuthEnv): Promise<R
     }
     if (url.pathname === '/api/sync/batches') {
       const value = await input(request, syncUploadSchema, syncByteLimit + 4096);
+      if (value.batch.events.some(legacyKeyEvent)) throw new ApiError('API_KEYS_LOCAL', 400);
       let payload: Awaited<ReturnType<typeof validateSyncBatch>>;
       try { payload = await validateSyncBatch(value.batch); }
       catch (error) { const capacity = error instanceof Error && error.message === 'SYNC_CAPACITY'; throw new ApiError(capacity ? 'SYNC_CAPACITY' : 'SYNC_INTEGRITY', capacity ? 413 : 400); }
       if (payload.hash !== value.hash) throw new ApiError('SYNC_INTEGRITY', 400);
-      const { binding, allowed } = await syncBinding(request, env, session, payload.batch.profileId, credential.encrypted);
+      const { binding, allowed, inspectBound } = await syncBinding(request, env, session, payload.batch.profileId, credential.encrypted);
       if (value.scope.accountId !== session.id || value.scope.profileId !== payload.batch.profileId || value.scope.bindingVersion !== binding.binding_version) throw new ApiError('AUTHORISATION_CHANGED', 409);
       const file = `records/${payload.batch.deviceId}/${payload.batch.batchId}.json`;
       const confirmBlob = async (repository: z.infer<typeof repositorySchema>, sha: string, size: number) => {
@@ -205,8 +216,7 @@ export async function repositoryRoute(request: Request, env: AuthEnv): Promise<R
         if (hash !== payload.hash) throw new ApiError('SYNC_BATCH_CONFLICT', 409);
       };
       for (let attempt = 0; attempt <= 3; attempt++) {
-        await allowed();
-        const checked = await inspect(api, session.id, { installationId: binding.installation_id, repositoryId: binding.repository_id, name: binding.repository_name, profileId: payload.batch.profileId });
+        const checked = await inspectBound(api);
         if (!checked.existing) throw new ApiError('REPOSITORY_MARKER', 409);
         const existing = checked.tree.find(entry => entry.path === file);
         if (existing) {
@@ -296,13 +306,14 @@ export async function repositoryRoute(request: Request, env: AuthEnv): Promise<R
     const path = { owner: checked.repository.owner.login, repo: checked.repository.name };
     if (!checked.existing) {
       const current = repositorySchema.parse((await api('GET /repos/{owner}/{repo}', path)).data);
-      if (current.id !== intent.repository_id || !readyRepository(current, session.id)) throw new ApiError('REPOSITORY_UNSAFE', 409);
+      if (current.id !== intent.repository_id || current.name !== choice.name || !readyRepository(current, session.id)) throw new ApiError('REPOSITORY_UNSAFE', 409);
+      if (current.default_branch !== checked.repository.default_branch) throw new ApiError('AUTHORISATION_CHANGED', 409);
       const stillAllowed = await db.prepare('SELECT hash FROM binding_intents WHERE hash=? AND consumed=1 AND expires_at>unixepoch() AND EXISTS(SELECT 1 FROM installation_states WHERE id=? AND version=? AND disabled=0) AND EXISTS(SELECT 1 FROM repository_states WHERE id=? AND version=?)').bind(intent.hash, intent.installation_id, intent.installation_version, intent.repository_id, intent.repository_version).first();
       if (!stillAllowed) throw new ApiError('AUTHORISATION_CHANGED', 409);
       await requireSession(request, env, true);
       // Omit the SHA to prevent overwriting an existing marker.
       await api('PUT /repos/{owner}/{repo}/contents/{path}', { ...path, path: 'profile.json', branch: checked.repository.default_branch, message: 'Initialise Lingfern profile marker', content: btoa(JSON.stringify({ product: 'Lingfern', formatVersion: 1, profileId: intent.profile_id })) });
-      checked = await inspect(api, session.id, choice);
+      checked = await inspect(api, session.id, choice, { branch: current.default_branch });
       if (!checked.existing) throw new ApiError('REPOSITORY_MARKER', 409);
     }
     const bindingVersion = randomSecret();

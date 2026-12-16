@@ -1091,6 +1091,21 @@ it('retains the supporting source but falls back together when its semantic part
   expect(explicit.materials.every(material => 'kind' in material.questions[0] && material.questions[0].kind === 'completion')).toBe(true);
 });
 
+it('switches both automatic reading tasks together when only one work has a naming request', () => {
+  const bank = corpusSchema.parse(JSON.parse(readFileSync('public/corpus/voa.json', 'utf8')));
+  const plain = 'Several visitors explored the museum together. The director showed them a collection of paintings.';
+  bank.records = bank.records.slice(0, 2).map((source, index) => {
+    const text = index ? plain : "Please refer to the tickets as 'passes' and not 'vouchers'. " + plain;
+    return { ...source, passages: [{ ...source.passages[0], text, wordCount: text.split(' ').length, language: undefined, task: undefined }] };
+  });
+  const single = corpusLesson(bank, new Set(), 14, 300, 'B2')!;
+  expect(single.materials[0].questions[0]).toMatchObject({ kind: 'matching' });
+  const lesson = corpusLesson(bank, new Set(), 14, 300, 'B2', [], undefined, undefined, undefined, true, { seed: 0, group: () => 'culture' })!;
+  expect(lesson.materials.map(material => corpusOperation(material.questions[0]))).toEqual(['completion', 'completion']);
+  expect(lesson.materials[0].rootId).toBe(bank.records[0].rootId);
+  expect(lesson.generation).not.toHaveProperty('focus');
+});
+
 it('retains complete honorific names in actual beginner ordering and speaker tasks', () => {
   const bank = corpusSchema.parse(JSON.parse(readFileSync('public/corpus/voa.json', 'utf8')));
   const passage = bank.records.find(record => record.rootId === 'voa-article-3240468')!.passages[0];

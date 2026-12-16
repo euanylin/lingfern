@@ -217,7 +217,7 @@ function unsupportedTools(text:string) {
     message = typeof payload?.error === 'string' ? payload.error : typeof error?.message === 'string' ? error.message : '';
   } catch { /* Plain text diagnostics are also supported. */ }
   const diagnostic = message.toLowerCase().replace(/['"\x60]/g,'').replace(/[_-]/g,' ');
-  return /\b(?:tools?|tool (?:calling|choice|use)|function (?:calling|declarations?)) (?:is |are )?(?:unsupported|not (?:supported|available|allowed|permitted))\b/.test(diagnostic)
+  return /\b(?:tools?|tool (?:calling|calls?|choice|use)|function (?:calling|calls?|declarations?)) (?:is |are )?(?:unsupported|not (?:supported|available|allowed|permitted))\b/.test(diagnostic)
     || /\b(?:does not support|unsupported|unknown|unrecognized|invalid schema for)(?: (?:parameter|argument|field|name))?[: ]+(?:tools?|function(?:s| calling)?)\b/.test(diagnostic);
 }
 

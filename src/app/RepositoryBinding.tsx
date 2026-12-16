@@ -26,7 +26,7 @@ export function RepositoryBinding({ locale, profileId, localProfileId, summary, 
   }
   function fail(error: unknown) {
     const code = error instanceof Error ? error.message : '';
-    const key = ['REPOSITORY_UNSAFE', 'REPOSITORY_NOT_DEDICATED', 'REPOSITORY_MARKER'].includes(code) ? 'unsafe' : code === 'REPOSITORY_UNINITIALISED' ? 'uninitialised' : code === 'REPOSITORY_UNAVAILABLE' ? 'unavailable' : code === 'PROFILE_MISMATCH' ? 'mismatch' : ['BINDING_EXPIRED', 'AUTHORISATION_CHANGED'].includes(code) ? 'expired' : code === 'REPOSITORY_CAPACITY' ? 'capacity' : ['GITHUB_PERMISSION', 'INSTALLATION_SCOPE', 'REPOSITORY_ACCESS', 'UNAUTHENTICATED'].includes(code) ? 'permission' : code === 'RATE_LIMITED' ? 'limited' : 'failed';
+    const key = ['REPOSITORY_UNSAFE', 'REPOSITORY_NOT_DEDICATED', 'REPOSITORY_MARKER'].includes(code) ? 'unsafe' : code === 'REPOSITORY_UNINITIALISED' ? 'uninitialised' : code === 'REPOSITORY_UNAVAILABLE' ? 'unavailable' : code === 'PROFILE_MISMATCH' ? 'mismatch' : ['BINDING_EXPIRED', 'AUTHORISATION_CHANGED'].includes(code) ? 'expired' : code === 'REPOSITORY_CAPACITY' ? 'capacity' : ['GITHUB_PERMISSION', 'INSTALLATION_SCOPE', 'REPOSITORY_ACCESS', 'UNAUTHENTICATED'].includes(code) ? 'permission' : ['RATE_LIMITED', 'SYNC_RATE_LIMITED', 'SYNC_HTTP_429'].includes(code) ? 'limited' : 'failed';
     setMessage(key);
   }
   async function repositories() {
@@ -36,7 +36,6 @@ export function RepositoryBinding({ locale, profileId, localProfileId, summary, 
     setSelected(String(choice?.repositoryId ?? ''));
     if (binding && !choice) setMessage('unavailable');
     if (result.installationUrl) setInstallationUrl(result.installationUrl);
-    return result.repositories;
   }
   async function find() {
     setBusy(true); setMessage(undefined); setIntent(undefined);
@@ -47,29 +46,46 @@ export function RepositoryBinding({ locale, profileId, localProfileId, summary, 
     try {
       const choice = choices?.find(value => String(value.repositoryId) === selected);
       if (!choice) throw new Error('REPOSITORY_UNAVAILABLE');
-      setIntent(bindingIntentSchema.parse(await call('/api/sync/inspect', { ...choice, profileId })));
+      const result = bindingIntentSchema.parse(await call('/api/sync/inspect', { ...choice, profileId }));
+      if (result.profileId !== profileId || result.name !== choice.name) throw new Error('AUTHORISATION_CHANGED');
+      setIntent(result);
     } catch (error) { fail(error); } finally { setBusy(false); }
+  }
+  async function configure(change: () => Promise<void>) {
+    let resume: Awaited<ReturnType<typeof pauseSyncConfiguration>> | undefined;
+    let changed = false;
+    setBusy(true); setMessage(undefined);
+    try {
+      resume = await pauseSyncConfiguration(localProfileId);
+      await change();
+      changed = true;
+      await reload();
+    } catch (error) {
+      fail(error);
+      if (error instanceof Error && error.message === 'AUTHORISATION_CHANGED') await reload();
+    } finally {
+      const retired = changed && binding?.bindingVersion && summary.account
+        ? { accountId: summary.account.id, profileId, bindingVersion: binding.bindingVersion } : undefined;
+      await resume?.(retired).catch(() => setMessage('failed'));
+      setIntent(undefined); setBusy(false);
+    }
   }
   async function bind() {
     if (!intent) return;
-    setBusy(true); setMessage(undefined);
-    let resume: (() => Promise<unknown>) | undefined;
-    try { resume = await pauseSyncConfiguration(localProfileId); const result = await call('/api/sync/bind', { intent: intent.intent, confirm: true }) as { binding: unknown }; repositoryBindingSchema.parse(result.binding); setIntent(undefined); await reload(); }
-    catch (error) { setIntent(undefined); fail(error); } finally { await resume?.().catch(() => setMessage('failed')); setBusy(false); }
+    await configure(async () => {
+      const result = await call('/api/sync/bind', { intent: intent.intent, confirm: true }) as { binding: unknown };
+      const saved = repositoryBindingSchema.parse(result.binding);
+      if (!saved.bindingVersion || saved.disabled || saved.profileId !== profileId || saved.name !== intent.name || saved.owner !== intent.owner) throw new Error('AUTHORISATION_CHANGED');
+    });
   }
   async function disconnect() {
     if (!binding || !confirm(`${binding.owner}/${binding.name}\n\n${t.disconnectConfirm}`)) return;
-    setBusy(true); setMessage(undefined);
-    let resume: (() => Promise<unknown>) | undefined;
-    try {
-      resume = await pauseSyncConfiguration(localProfileId);
+    await configure(async () => {
       const { name, owner, bindingVersion } = binding;
-      await call('/api/sync/disconnect', { profileId, confirm: true, binding: { name, owner, bindingVersion } });
-      setIntent(undefined); setMessage('disconnected'); await reload();
-    } catch (error) {
-      fail(error);
-      if (error instanceof Error && error.message === 'AUTHORISATION_CHANGED') { setIntent(undefined); await reload(); }
-    } finally { await resume?.().catch(() => setMessage('failed')); setBusy(false); }
+      const result = await call('/api/sync/disconnect', { profileId, confirm: true, binding: { name, owner, bindingVersion } });
+      if (!result || typeof result !== 'object' || !('disconnected' in result) || result.disconnected !== true) throw new Error('SYNC_RESPONSE_INVALID');
+      setMessage('disconnected');
+    });
   }
   const connected = binding && !binding.disabled;
   const canInspect = choices?.some(choice => String(choice.repositoryId) === selected);

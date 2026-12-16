@@ -20,14 +20,13 @@ import { AssistantModelPicker, AssistantModelSettings, useAssistantModels } from
 import { needsProviderSettings, replyFailureText } from './api/provider';
 import { cycleModalFocus } from './modal';
 import { SettingsPicker } from './SettingsPicker';
-import { AnimatedDetails } from './AnimatedDetails';
 import { useExitPresence } from './DisclosurePanel';
 import { isImeKey } from './SingleLineField';
 import { treeSkillContext, treeSkillPack, treeSkillRun, treeSkillTask } from './structure/skills';
 import { AssistantHeader } from './writing/AssistantHeader';
 import { AssistantMark } from './writing/AssistantMark';
 import { ChatReply } from './writing/ChatReply';
-import { ChatProgress, ReplyActions, JumpToLatest } from './writing/ChatControls';
+import { ChangeReceipt, ChatFeedback, ChatSubmit, ChatProgress, ReplyActions } from './writing/ChatControls';
 import { SkillInput, useComposerHeight } from './writing/SkillInput';
 import { WritingIcon } from './writing/WritingIcon';
 import './writing/assistant.css';
@@ -46,7 +45,7 @@ type Props = {
 type Finding = TreeIssue & { applied?: boolean };
 type Result = { version: number; issues: Finding[]; scope?: string; line: TreeChatLine; answer: string };
 type Request = { task: TreeTask; instruction: string; scope?: string; selected: string; skills: string[]; version: number;
-  run?:ReturnType<typeof treeSkillRun>; compactRetry?:boolean };
+  run?:ReturnType<typeof treeSkillRun>; compactRetry?:boolean; automatic?:boolean; replaceReply?:TreeChatLine };
 const empty: TreeChatLine[] = [];
 
 // A landscape phone or tablet can have a rail and a soft keyboard at the same time.
@@ -101,6 +100,9 @@ export function TreeAgent({ profileId, locale, workId, snapshotId, tree, selecte
   const [skills, setSkills] = useState<string[]>([]);
   const [prompt, setPrompt] = useState(() => prompts.get(chatId) ?? '');
   const [busy, setBusy] = useState<Request>();
+  const [checking, setChecking] = useState(false);
+  const [lastChange, setLastChange] = useState<{line:TreeChatLine;version:number}>();
+  const [repeatable, setRepeatable] = useState<Request>();
   const [error, setError] = useState('');
   const [retry, setRetry] = useState<{ request: Request; configure?: boolean }>();
   const [result, setResult] = useState<Result>();
@@ -178,6 +180,8 @@ export function TreeAgent({ profileId, locale, workId, snapshotId, tree, selecte
     prompts.delete(id);
     if (id !== chatId) return;
     onChat([], crypto.randomUUID());
+    setLastChange(undefined);
+    setRepeatable(undefined);
     setPrompt(''); setResult(undefined); setSelection(false); setSkills([]); setRetry(undefined); setError('');
     pinThread.current = true;
   }
@@ -209,6 +213,8 @@ export function TreeAgent({ profileId, locale, workId, snapshotId, tree, selecte
       setResult(review && line && sameConversation(review.chat,next) ? { ...review.result, line } : undefined);
       reviews.current.delete(id);
       onChat(messages, id, next?.updated);
+      setLastChange(undefined);
+      setRepeatable(undefined);
       setPrompt(prompts.get(id) ?? '');
       setSelection(false); setSkills([]); setRetry(undefined); setError('');
       pinThread.current = true;
@@ -242,6 +248,7 @@ export function TreeAgent({ profileId, locale, workId, snapshotId, tree, selecte
       const alternative = items.find(item => item.severity === 'variant');
       onApply(next,alternative ? alternatives(alternative,base,diff.join('\n')) : undefined);
       if (!alternative) {
+        if (base.version === revision.current) { setError(t.noChange); return; }
         const issues = base.issues.flatMap(issue => {
           if (items.includes(issue)) return [{ ...issue, applied: true }];
           if (issue.applied) return [issue];
@@ -252,6 +259,7 @@ export function TreeAgent({ profileId, locale, workId, snapshotId, tree, selecte
         // A follow-up question can come after the review. Update only its originating reply.
         const line = { ...base.line, changes: [base.line.changes,...diff].filter(Boolean).join('\n') };
         onChat(chat.map(message => message === base.line ? line : message), chatId);
+        setLastChange({line,version:revision.current});
         setResult({ ...base, line, version: revision.current, issues });
       }
       setError('');
@@ -264,7 +272,10 @@ export function TreeAgent({ profileId, locale, workId, snapshotId, tree, selecte
     const { task, instruction, scope: target, version, skills, selected } = request;
     if (!active || settings.error || switching || disabled || changing || local.pending() || requests.pending() || !instruction && !request.run && task !== 'review') return;
     if (skills.some(id=>guidance.disabled.includes(id))) { setError(t.stale); return; }
-    if (version !== revision.current) { setError(t.stale); return; }
+    if (version !== revision.current || request.replaceReply && request.replaceReply !== chat.at(-1)) { setError(t.stale); return; }
+    // A regenerated answer replaces one exchange only after validation.
+    // It never repeats a mutation or uses the rejected answer as context.
+    const prior = request.replaceReply ? chat.slice(0,-2) : chat;
     const label = question(request);
     const operation = requests.begin(reason => {
       setBusy(undefined);
@@ -278,7 +289,7 @@ export function TreeAgent({ profileId, locale, workId, snapshotId, tree, selecte
     const { credential, item } = active;
     const secrets = settings.credentials.map(c => c.key).filter(key => key.length >= 4);
     pinThread.current = true;
-    setError(''); setRetry(undefined); setBusy(request);
+    setError(''); setRetry(undefined); setChecking(false); setBusy(request);
     if (instruction) setPrompt(value => value.trim() === instruction ? '' : value);
     const policy = writingReadOnly(instruction) ? 'ask' : task;
     const questionOnly = policy === 'auto' && assistantQuestion(instruction);
@@ -297,7 +308,7 @@ export function TreeAgent({ profileId, locale, workId, snapshotId, tree, selecte
       const configured = sessionTheories.get(chatId) ?? inferTheory(tree);
       const generation = sessionTheories.get(chatId) ?? tree.analysis?.preference ??
         inferTheory(tree.analysis?.theory && tree.basis ? tree.basis : tree);
-      const pending = !stale && result && (!target || target === result.scope || target === tree.root) ? result : undefined;
+      const pending = !stale && result && result.line!==request.replaceReply && (!target || target === result.scope || target === tree.root) ? result : undefined;
       const effort = settings.selectedEffort;
       const before = await draft;
       if (before?.id === workId && before.identity !== identity) throw Error('TREE_STALE');
@@ -305,7 +316,7 @@ export function TreeAgent({ profileId, locale, workId, snapshotId, tree, selecte
         path:'/api/ai/tree',keys:secrets,signal,current:valid,stale:'TREE_STALE',partial:snapshot.partial,
         connection:{provider:item.provider,model:item.model,anthropicMaxTokens:item.anthropicMaxTokens,baseUrl:item.baseUrl,key:credential.key,
           ...(effort && {effort,adaptive:item.effort?.adaptive})},
-        history:request.compactRetry && request.run ? [] : chat.map(m => ({role:m.role,content:[m.content,m.changes?.slice(0,1200)].filter(Boolean).join('\n')})),
+        history:request.compactRetry && request.run ? [] : prior.map(m => ({role:m.role,content:[m.content,m.changes?.slice(0,1200)].filter(Boolean).join('\n')})),
         context:turn => ({module:'tree',task:policy,instruction:request.run?.instruction ?? instruction,
           ...(request.run && {skillOnly:true}), ...(questionOnly && {responseMode:'chat only'}),
           locale,workId,version,scope:target ?? null,selected,
@@ -315,7 +326,9 @@ export function TreeAgent({ profileId, locale, workId, snapshotId, tree, selecte
           undo:canUndo,redo:canRedo,pending:pending && pendingIssues(pending.issues),
           ...treeSkillContext(configured,policy,skills,guidance,turn.skills)}),
         parse:raw => {
+          setChecking(true);
           const plan=treePlan(raw,questionOnly?'ask':policy,tree,target,configured,generation,visible);
+          if (request.replaceReply && plan.kind!=='discussion') throw Error('TREE_SCOPE');
           if (request.run && plan.kind!=='discussion') {
             if (policy==='auto' && plan.kind==='generate' && plan.duration==='once') {
               if (plan.next.analysis?.original.normalize('NFC')!==source.trim().normalize('NFC')) throw Error('TREE_YIELD');
@@ -328,15 +341,17 @@ export function TreeAgent({ profileId, locale, workId, snapshotId, tree, selecte
       const saved = await treeDraftState(profileId);
       if (!valid() || saved?.identity !== before?.identity && saved?.identity !== identity) throw Error('TREE_STALE');
       signal.throwIfAborted();
-      const changes: TreeChatLine[] = [...chat,{role:'user',content:label}];
+      const changes: TreeChatLine[] = [...prior,{role:'user',content:label}];
       const record = (content:string,diff?:string) => {
         const line: TreeChatLine = {role:'assistant',content,...(diff && {changes:diff})};
         onChat([...changes,line],chatId);
+        if (diff) setLastChange({line,version:revision.current});
         return line;
       };
       if (plan.kind === 'discussion') {
         const issues = plan.items;
         const line = record([plan.answer,...issues.map(issue => name(issue.node)+' · '+t[issue.severity]+' · '+issue.reason)].join('\n'));
+        setRepeatable(policy==='ask' || policy==='review' || questionOnly ? {...request,replaceReply:line} : undefined);
         if (issues.length) setResult({version,issues,scope:target,line,answer:plan.answer});
         else if (policy === 'review') setResult(undefined);
       } else if (plan.kind === 'change' || plan.kind === 'generate') {
@@ -401,24 +416,27 @@ export function TreeAgent({ profileId, locale, workId, snapshotId, tree, selecte
       setSetup(undefined);
       const skills=['review-'+mode];
       const run=treeSkillRun(pack,skills,blank);
-      if (run) void send({ task:run.task, instruction:'', version:trigger, skills, selected, run });
+      if (run) void send({ task:run.task, instruction:'', version:trigger, skills, selected, run, automatic:true });
     }
   });
   const canSend = ready && !settings.error && !disabled && !switching && !changing && (!!prompt.trim() || !!run);
+  const previous = retry?.request;
+  const sameScope = (request:Request) => request.version===revision.current && request.scope===scope && request.selected===selected;
+  const retryStale = previous && !sameScope(previous);
+  const sameRequest = previous && !retryStale && previous.instruction === prompt.trim() &&
+    (previous.automatic || previous.replaceReply ? !skills.length : previous.task === task &&
+      previous.skills.length === skills.length && previous.skills.every((id,i) => id === skills[i]));
+  const repeat = repeatable && sameScope(repeatable) && repeatable.replaceReply===chat.at(-1) && !prompt.trim() && !skills.length &&
+    !busy && !retry && active && !repeatable.skills.some(id=>guidance.disabled.includes(id)) ? repeatable : undefined;
   const submit = () => {
     if (!canSend || busy) return;
     if (!active) { modelTrigger.current?.click(); return; }
-    // Resubmitting the same review from the composer should use the same recovery as Retry.
-    const previous = retry?.request;
-    const compactRetry = previous && previous.version === revision.current && previous.task === task &&
-      previous.scope === scope && previous.selected === selected && previous.instruction === prompt.trim() &&
-      previous.skills.length === skills.length && previous.skills.every((id,i) => id === skills[i]) ? previous.compactRetry : undefined;
-    void send({ task, instruction:prompt.trim(), scope, selected, version:revision.current, skills,run,compactRetry });
+    // Enter and Retry must preserve the same review policy and reply to replace.
+    void send(sameRequest ? previous : {task,instruction:prompt.trim(),scope,selected,version:revision.current,skills,run});
   };
   const batch = result?.issues.filter(issue => !issue.applied && issue.edits.length && (issue.severity === 'error' || issue.severity === 'suspect')) ?? [];
-  const retryStale = retry && retry.request.version !== revision.current;
   const sent = busy ?? retry?.request;
-  const sentLabel = sent && question(sent);
+  const sentLabel = sent && !sent.replaceReply && question(sent);
   const emptyChat = !chat.length && !busy && !retry && !error;
   const missing = ready && !settings.error && !settings.available.length && !switching;
   const picker = ready && !settings.error && <AssistantModelPicker api={settings} t={w} trigger={modelTrigger} disabled={!!busy} onOpen={() => setSetup('picker')}/>;
@@ -432,12 +450,12 @@ export function TreeAgent({ profileId, locale, workId, snapshotId, tree, selecte
       <WritingIcon name={skill.task === 'review' ? 'search' : 'rename'}/>
       <span>{reviewOnly ? t.review : skill.task === 'review' ? t.reviewAction : t.fixAction}</span>
     </button>);
-  const changed = <div className="structure-retry"><span role="status">{t.stale}</span>{shortcuts(true)}</div>;
+  const changed = <ChatFeedback t={w} status={t.stale}>{shortcuts(true)}</ChatFeedback>;
   return <dialog ref={panel} className="structure-agent writing-panel writing-assistant" id="structure-assistant"
     aria-label={w.assistant} open={present} inert={!open} onKeyDown={mobile ? event => cycleModalFocus(event, event.currentTarget) : undefined}>
     <div className="writing-chat">
       {present && <AssistantHeader t={w} title={setup === 'history' ? w.chatHistory : setup ? t.apiSettings : w.assistant} menuButton={menuButton} viewSwitch={viewSwitch}
-        busy={!!busy || changing || disabled} onNew={() => void switchChat()} onHistory={() => setSetup('history')}
+        busy={!!busy || changing || disabled} jump={jump} onNew={() => void switchChat()} onHistory={() => setSetup('history')}
         onBack={setup ? () => setSetup(undefined) : undefined} onClose={onClose}>
         <button type="button" role="menuitem" disabled={!!busy || switching || !ready || settings.error} onClick={() => setSetup('menu')}>
           <WritingIcon name="sliders"/>{t.apiSettings}
@@ -462,8 +480,13 @@ export function TreeAgent({ profileId, locale, workId, snapshotId, tree, selecte
         {chat.map((line,index) => {
           const review = result?.line === line ? result : undefined;
           const current = review && !stale;
+          const applied = !!line.changes && line.content === t.applied;
+          const undo = canUndo && lastChange?.line === line && lastChange.version === revision.current ? () => {
+            if (lastChange.version !== revision.current || requests.pending() || local.pending()) return;
+            if (onTravel('undo')) { setLastChange(undefined); setResult(undefined); }
+          } : undefined;
           return <div className="writing-chat-message" key={index} data-role={line.role}>
-            <div dir="auto">{line.role === 'assistant' ? <ChatReply text={current ? review.answer : line.content}/> : line.content}</div>
+            {!applied && <div dir="auto">{line.role === 'assistant' ? <ChatReply text={current ? review.answer || (review.issues.length ? '' : t.noChange) : line.content}/> : line.content}</div>}
             {current && <>
               {review.issues.map((issue,i) => <div className="structure-issue" key={i}>
                 {issue.applied ? <span className="structure-applied" role="status"><WritingIcon name="check"/>{t.applied} · <bdi>{name(issue.node)}</bdi></span>
@@ -471,36 +494,43 @@ export function TreeAgent({ profileId, locale, workId, snapshotId, tree, selecte
                     <WritingIcon name="search"/><span>{t[issue.severity]} · <bdi>{name(issue.node)}</bdi></span>
                   </button>}
                 <div dir="auto">{issue.reason}</div>
-                {!issue.applied && !!issue.edits.length && <button type="button" className="button structure-accept" disabled={disabled || changing || !!busy}
-                  onClick={() => apply([issue],review)}>{issue.severity === 'variant' ? w.applyVersion : w.accept}</button>}
+                {!issue.applied && !!issue.edits.length && <div className="writing-actions">
+                  <button type="button" className="primary structure-accept" disabled={disabled || changing || !!busy}
+                    onClick={() => apply([issue],review)}><WritingIcon name="check"/>{issue.severity === 'variant' ? w.applyVersion : w.accept}</button>
+                  <button type="button" className="button" disabled={disabled || changing || !!busy}
+                    onClick={() => setResult({...review,issues:review.issues.filter(other=>other!==issue)})}>
+                    <WritingIcon name="close"/>{w.reject}
+                  </button>
+                </div>}
               </div>)}
-              {batch.length > 1 && <button type="button" className="primary" disabled={disabled || !!busy} onClick={() => apply(batch,review)}>{w.acceptAll}</button>}
+              {batch.length > 1 && <div className="writing-actions"><button type="button" className="primary" disabled={disabled || changing || !!busy}
+                onClick={() => apply(batch,review)}><WritingIcon name="check"/>{w.acceptAll}</button></div>}
             </>}
-            {!!line.changes && <AnimatedDetails className="structure-changes">
-              <summary>{t.changed}</summary>
-              <pre dir="ltr">{line.changes}</pre>
-            </AnimatedDetails>}
+            {!!line.changes && <ChangeReceipt t={w} label={applied ? t.applied : t.changed} title={t.changed}
+              disabled={disabled || changing || !!busy} undo={undo} undoLabel={w.undo+' · '+w.assistant}>
+              <pre className="structure-changes" dir="ltr">{line.changes}</pre>
+            </ChangeReceipt>}
             {review && stale && review.issues.some(issue => !issue.applied) && !busy && !error && !retry && changed}
-            {line.role === 'assistant' && <ReplyActions locale={locale} text={line.changes ? line.content+'\n\n'+line.changes : line.content}/>}
+            {line.role === 'assistant' && <ReplyActions locale={locale} text={line.changes ? line.content+'\n\n'+line.changes : line.content}
+              disabled={disabled || changing || switching || settings.error} regenerate={repeat?.replaceReply===line ? ()=>void send(repeat) : undefined}/>}
           </div>;
         })}
         {sentLabel && !containsCredential(sentLabel,settings.credentials.map(c=>c.key)) &&
           <div className="writing-chat-message" data-role="user" dir="auto">{sentLabel}</div>}
-        {busy && <ChatProgress label={t.busy+'…'}/>}
-        {settings.error ? <p role="alert" className="error">{w.error}</p>
+        {busy && <ChatProgress label={checking ? w.checkingReply : t.busy+'…'}/>}
+        {settings.error ? <ChatFeedback t={w} error={w.error}/>
           : missing && <div className="structure-missing">
             <span role="status">{settings.models.length ? w.missingKey : !settings.credentials.length ? api.noProviders : api.noModel}</span>
           </div>}
         {retryStale ? changed
-          : (error || retry) && <div className="structure-retry">
-            {error ? <span role="alert" className="error">{error}</span> : <span role="status">{t.stopped}</span>}
-            {retry && active && <div className="writing-actions">
-              {retry.configure && <button className="button" type="button" disabled={switching} onClick={() => setSetup('menu')}>{t.apiSettings}</button>}
-              <button className="button" type="button" disabled={switching || disabled} onClick={() => void send(retry.request)}>{w.retry}</button>
-            </div>}
-          </div>}
+          : (error || retry) && <ChatFeedback t={w} error={error} status={t.stopped}
+            retry={sameRequest && active ? ()=>void send(previous) : undefined} disabled={switching || changing || disabled}
+            edit={sameRequest && prompt ? ()=>composer.current?.focus() : undefined}>
+            {retry?.configure && <button className="button" type="button" disabled={switching} onClick={() => setSetup('menu')}>
+              <WritingIcon name="sliders"/>{t.apiSettings}
+            </button>}
+          </ChatFeedback>}
       </div>
-      <JumpToLatest label={w.jumpLatest} jump={jump}/>
       <form className="writing-chat-compose" hidden={!!setup} autoComplete="off" onSubmit={event => { event.preventDefault(); submit(); }}>
         {open && !setup && !blank && (selected !== tree.root || selection) && <div className="structure-scope">
           <SettingsPicker variant="field" floating label={t.target} disabled={!!busy}
@@ -513,8 +543,7 @@ export function TreeAgent({ profileId, locale, workId, snapshotId, tree, selecte
           active={skills} setActive={setSkills} preview={[]}
           running={!!busy} readOnly={changing || disabled} send={submit} allowEmpty={!!run}
           modelPicker={picker}
-          submitButton={busy ? <button key="stop" type="button" className="primary writing-icon-button" aria-label={w.stop} title={w.stop} onClick={stop}><WritingIcon name="stop"/></button>
-            : <button key="send" type="submit" className="primary writing-icon-button" aria-label={w.send} title={w.send} disabled={!canSend}><WritingIcon name="send"/></button>}/>
+          submitButton={<ChatSubmit t={w} stop={busy ? stop : undefined} disabled={!canSend}/>}/>
       </form>
     </div>
   </dialog>;

@@ -173,10 +173,19 @@ export function organizePractice(raw: Lesson, banks: readonly SpokenCorpus[] = [
     let target = Math.min(budget.baseline, fair, available), chosen = choose(material, pool, target, lesson.skill, level);
     const reasons: NonNullable<Material['quantity']>['reasons'] = [];
     if (target < budget.baseline) reasons.push('session-budget');
+    // A shorter extra question must not displace the paired reading task.
+    const anchor = originals.find(question => question.id === material.questions[0]?.id);
+    const intactLimit = Math.min(available, budget.maximum, budget.baseline + (budget.baseline >= 10 ? 2 : 1));
+    if (lesson.skill === 'reading' && material.id.startsWith('corpus-') && anchor && ('rows' in anchor || 'pairs' in anchor)
+      && questionSlots(anchor) > target && questionSlots(anchor) <= intactLimit) {
+      target = questionSlots(anchor);
+      chosen = choose(material, pool, target, lesson.skill, level);
+      reasons.push('intact-groups');
+    }
     if (chosen.some(question => 'criteria' in question) && target > 3) { target--; chosen = choose(material, pool, target, lesson.skill, level); reasons.push('complexity'); }
     if (answerPointCount(chosen) < target) {
       const smallest = Math.min(...pool.map(questionSlots));
-      if (smallest > target && smallest <= Math.min(available, budget.maximum, budget.baseline + (budget.baseline >= 10 ? 2 : 1))) { target = smallest; chosen = choose(material, pool, target, lesson.skill, level); reasons.push('intact-groups'); }
+      if (smallest > target && smallest <= intactLimit) { target = smallest; chosen = choose(material, pool, target, lesson.skill, level); reasons.push('intact-groups'); }
     }
     if (answerPointCount(chosen) < target) {
       if (lesson.skill === 'listening' && pool.some(question => !globalQuestion(question) && !listeningAnswerSpans(question).length)) reasons.push('incomplete-slot-timing');

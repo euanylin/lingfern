@@ -61,7 +61,7 @@ import topicExpansionSources from '../../content/corpus/topic-expansion-sources.
 import { openReadingEdition, openReadingBookUrl, openReadingDownloadUrl, openReadingLicenceUrl, validOpenReadingChapter, validOpenReadingBeginnerScope } from '../shared/openReading';
 import { z } from 'zod';
 import { spokenAttributionMatchingPrompt } from './spokenAttribution';
-import { corpusPreferencePool, corpusOperation, pairedReliancePrompt, pairedRelianceOperation, qualificationPrompt, politeRequestPrompt, qualifiedTimingPrompt, concessiveRelationPrompt, explicitContrastPrompt, negatedNecessityPrompt, outcomePrompt, qualifiedCausePrompt, actionSelectionPrompt, stageActionPrompt, requestedAddressPrompt, statedOriginPrompt, statedIntentionPrompt, workPhonePrompt, plannedOrderPrompt, personalGoalPrompts } from './corpusPractice';
+import { topicPool, type TopicDraw, corpusPreferencePool, corpusOperation, pairedReliancePrompt, pairedRelianceOperation, qualificationPrompt, politeRequestPrompt, qualifiedTimingPrompt, concessiveRelationPrompt, explicitContrastPrompt, negatedNecessityPrompt, outcomePrompt, qualifiedCausePrompt, actionSelectionPrompt, stageActionPrompt, requestedAddressPrompt, statedOriginPrompt, statedIntentionPrompt, workPhonePrompt, plannedOrderPrompt, personalGoalPrompts } from './corpusPractice';
 import type { Preferences } from '../shared/preferences';
 import { lessonSchema, levelSchema, type Lesson, type CorpusQuestionKind } from '../shared/content';
 
@@ -273,14 +273,17 @@ function unseenCorpusPassages(source: Corpus['records'][number], seen: ReadonlyS
   });
 }
 
+type ReadingDraw = TopicDraw<{ source: Corpus['records'][number] }>;
+
 /** Keep candidates source-rooted and local; infer no ability. */
-export function selectCorpusPassage(corpus: Corpus, seen: ReadonlySet<string>, seed: number, maxWords = 500, interests: Preferences['interests'] = [], startingPoint?: Preferences['reading']) {
+export function selectCorpusPassage(corpus: Corpus, seen: ReadonlySet<string>, seed: number, maxWords = 500, interests: Preferences['interests'] = [], startingPoint?: Preferences['reading'], draw?: ReadingDraw) {
   if (!Number.isSafeInteger(seed) || seed < 0 || !Number.isInteger(maxWords) || maxWords < 120 || maxWords > maxCorpusWords) throw new Error('INVALID_CORPUS_SELECTION');
   const candidates = corpus.records.flatMap(source => unseenCorpusPassages(source, seen).map(passage => ({ source, passage })))
     .filter(({ passage }) => passage.wordCount <= maxWords && (startingPoint !== 'C1' && startingPoint !== 'C2' || passage.wordCount >= 120));
   const minimum = startingPoint === 'C1' ? 500 : startingPoint === 'C2' ? 700 : 0;
   const substantial = candidates.filter(({ passage }) => passage.wordCount >= minimum);
-  const pool = corpusPreferencePool(substantial.length ? substantial : candidates, ({ source, passage }) => ({ title: source.title, text: passage.text }), interests, seed, startingPoint);
+  const eligible = substantial.length ? substantial : candidates;
+  const pool = corpusPreferencePool(draw ? topicPool(eligible, draw).pool : eligible, ({ source, passage }) => ({ title: source.title, text: passage.text }), interests, seed, startingPoint);
   if (!pool.length) return undefined;
   const firstFamily = pool[0].source.id.split('-')[0];
   if (corpus.records.every(source => source.id.split('-')[0] === firstFamily)) return pool[seed % pool.length];
@@ -2178,7 +2181,7 @@ export function corpusMaterial({ source, passage }: NonNullable<ReturnType<typeo
 }
 
 /** Apply the session source quota after ordinary material selection and generation. */
-function corpusCandidateLesson(corpus: Corpus, seen: ReadonlySet<string>, seed: number, maxWords = 300, startingPoint?: z.infer<typeof levelSchema>, interests: Preferences['interests'] = [], focus?: CorpusQuestionKind, focusOperation?: string, applicationCorpus?: Corpus, includeResponse = true) {
+function corpusCandidateLesson(corpus: Corpus, seen: ReadonlySet<string>, seed: number, maxWords = 300, startingPoint?: z.infer<typeof levelSchema>, interests: Preferences['interests'] = [], focus?: CorpusQuestionKind, focusOperation?: string, applicationCorpus?: Corpus, includeResponse = true, draw?: ReadingDraw) {
   // Wrap application seeds at the public seed's 32-bit boundary.
   const nextSeed = (seed + 1) >>> 0;
   const beginner = startingPoint === 'A1' || startingPoint === 'A2';
@@ -2246,7 +2249,7 @@ function corpusCandidateLesson(corpus: Corpus, seen: ReadonlySet<string>, seed: 
   const reviewedFocusReady = [disagreementSynthesisOperation, faithfulParaphraseOperation, complexPragmaticsOperation, layeredPositionOperation, rhetoricalFunctionOperation, nuancedMeaningOperation, informationDensityOperation, indirectStanceOperation, argumentBoundariesOperation, registerAudienceOperation, discourseOrganizationOperation, implicitIntentionOperation, viewAttributionOperation, informationSynthesisOperation, speakerAttitudeOperation, qualifiedConcessionOperation, comparisonOperation, claimExampleOperation, 'choice:main-point', 'choice:condition-outcome', 'choice:reference', 'choice:narrative-motive', 'choice:specific-intention', 'choice:procedural-plan'].includes(rotation?.[1] ?? '') && new Set(eligible.records.filter(source => source.passages.some(passage => canFocus(passage, seed, rotation?.[0], rotation?.[1]))).map(source => source.rootId)).size >= 2;
   const automatic = !focus ? (reviewedFocusReady ? rotation : !beginner && referenceRoots.size >= 2 ? ['choice', 'choice:reference'] as const : rotation) : undefined;
   const focused = { ...eligible, records: eligible.records.map(source => ({ ...source, passages: source.passages.filter(passage => canFocus(passage, seed, focus ?? automatic?.[0], focusOperation ?? automatic?.[1])) })) };
-  let first = selectCorpusPassage(focused, seen, seed, maxWords, interests, startingPoint) ?? selectCorpusPassage(eligible, seen, seed, maxWords, interests, startingPoint);
+  let first = selectCorpusPassage(focused, seen, seed, maxWords, interests, startingPoint, draw) ?? selectCorpusPassage(eligible, seen, seed, maxWords, interests, startingPoint, draw);
   if (!first) return;
   const materialFor = (item: NonNullable<ReturnType<typeof selectCorpusPassage>>, index: number, preferred = focus, preferredOperation = focusOperation) => corpusMaterial(item, (seed + index) >>> 0, startingPoint, preferred, preferredOperation, attributionCycle, includeResponse);
   let taught = materialFor(first, 0, focus ?? automatic?.[0], focusOperation ?? automatic?.[1]);
@@ -2280,7 +2283,9 @@ function corpusCandidateLesson(corpus: Corpus, seen: ReadonlySet<string>, seed: 
   }
   if (!applied) return;
   if ([disagreementSynthesisOperation, faithfulParaphraseOperation, complexPragmaticsOperation, layeredPositionOperation, rhetoricalFunctionOperation, nuancedMeaningOperation, informationDensityOperation, indirectStanceOperation, argumentBoundariesOperation, registerAudienceOperation, discourseOrganizationOperation, implicitIntentionOperation, viewAttributionOperation, informationSynthesisOperation, speakerAttitudeOperation, qualifiedConcessionOperation, comparisonOperation, claimExampleOperation, 'choice:procedural-plan', 'choice:specific-intention', 'choice:narrative-motive', 'choice:condition-outcome', 'choice:main-point', 'choice:personal-need', 'choice:personal-preference', 'choice:personal-update', 'choice:personal-reason', 'choice:personal-rule', 'choice:personal-integration', 'choice:planned-order', 'choice:stated-time', 'choice:small-quantity', 'choice:detail-verification', 'choice:stated-location', 'choice:basic-instruction', `matching:${peopleMatchingPrompt}`, 'choice:reference'].includes(taughtOperation ?? '') && corpusOperation(applied.questions[0]) !== taughtOperation) return;
-  if ((startingPoint === 'A2' && taughtOperation === 'choice:requested-address' || ['choice:stated-intention', 'choice:explicit-contrast', 'choice:concessive-relation', 'choice:qualified-timing', 'choice:polite-request', `matching:${attributionMatchingPrompt}`].includes(taughtOperation ?? '')) && corpusOperation(applied.questions[0]) !== taughtOperation) {
+  // Pair automatic drills without changing standalone tasks or authored evidence.
+  const automaticPair = draw && !focus && !first.passage.task && !second.passage.task;
+  if ((automaticPair || startingPoint === 'A2' && taughtOperation === 'choice:requested-address' || ['choice:stated-intention', 'choice:explicit-contrast', 'choice:concessive-relation', 'choice:qualified-timing', 'choice:polite-request', `matching:${attributionMatchingPrompt}`].includes(taughtOperation ?? '')) && corpusOperation(applied.questions[0]) !== taughtOperation) {
     if (focus) return;
     const fallback = materialFor(first, 0, 'completion'), application = materialFor(second, 1, 'completion');
     if (!fallback || !application || corpusOperation(fallback.questions[0]) !== 'completion' || corpusOperation(application.questions[0]) !== 'completion') return;
@@ -2304,15 +2309,15 @@ function corpusCandidateLesson(corpus: Corpus, seen: ReadonlySet<string>, seed: 
 }
 
 // Shared eligibility per 16 seeds limits Wikiquote to slot zero: at most 1/16 with uniform seeds.
-export function corpusLesson(corpus: Corpus, seen: ReadonlySet<string>, seed: number, maxWords = 300, startingPoint?: z.infer<typeof levelSchema>, interests: Preferences['interests'] = [], focus?: CorpusQuestionKind, focusOperation?: string, applicationCorpus?: Corpus, includeResponse = true) {
+export function corpusLesson(corpus: Corpus, seen: ReadonlySet<string>, seed: number, maxWords = 300, startingPoint?: z.infer<typeof levelSchema>, interests: Preferences['interests'] = [], focus?: CorpusQuestionKind, focusOperation?: string, applicationCorpus?: Corpus, includeResponse = true, draw?: ReadingDraw) {
   const hasQuotes = startingPoint !== 'A1' && startingPoint !== 'A2' && [corpus, applicationCorpus].some(bank => bank?.records.some(source => source.passages.some(passage => passage.quoteProvenance)));
-  if (!hasQuotes) return corpusCandidateLesson(corpus, seen, seed, maxWords, startingPoint, interests, focus, focusOperation, applicationCorpus, includeResponse);
+  if (!hasQuotes) return corpusCandidateLesson(corpus, seen, seed, maxWords, startingPoint, interests, focus, focusOperation, applicationCorpus, includeResponse, draw);
   if (!Number.isSafeInteger(seed) || seed < 0) throw new Error('INVALID_CORPUS_SELECTION');
   const ordinary = (bank: Corpus): Corpus => ({ ...bank, records: bank.records.map(source => ({ ...source,
     passages: source.passages.filter(passage => !passage.quoteProvenance),
   })).filter(source => source.passages.length) });
   const baseSeed = Math.floor(seed / 16);
-  const baseline = corpusCandidateLesson(ordinary(corpus), seen, baseSeed, maxWords, startingPoint, interests, focus, focusOperation, applicationCorpus && ordinary(applicationCorpus), includeResponse);
+  const baseline = corpusCandidateLesson(ordinary(corpus), seen, baseSeed, maxWords, startingPoint, interests, focus, focusOperation, applicationCorpus && ordinary(applicationCorpus), includeResponse, draw);
   if (!baseline) return;
   const savedSeed = { ...baseline, generation: { ...baseline.generation!, seed } };
   if (seed % 16) return savedSeed;

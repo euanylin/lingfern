@@ -250,7 +250,9 @@
         }, { once: true });
         document.head.append(link);
       }
-      document.body.append(chrome);
+      // The temporary shell precedes the workspace so CSS can target its
+      // sibling without watching every change under the document body.
+      document.getElementById('root').before(chrome);
       setTimeout(() => chrome.remove(), 12000);
       restoreTitles(chrome);
       // Another reload can start before this page has a live editor to snapshot.

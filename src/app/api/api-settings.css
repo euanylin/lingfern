@@ -191,7 +191,7 @@
   border-radius: 0;
 }
 .api-settings .writing-model-filter svg, .api-settings .writing-model-sync svg { width: 16px; height: 16px; flex: none; }
-.api-settings :is(.writing-model-filter:focus-within, .writing-credential-open:focus-visible, .writing-saved-model:focus-visible):where(:root:not([data-pointer-input]) *) {
+:where(:root:not([data-pointer-input])) .api-settings :is(.writing-model-filter:focus-within, .writing-credential-open:focus-visible, .writing-saved-model:focus-visible) {
   outline: 2px solid var(--focus) !important;
   outline-offset: -2px;
 }

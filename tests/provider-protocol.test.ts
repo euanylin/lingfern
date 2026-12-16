@@ -3,6 +3,7 @@ import { needsProviderSettings, replyFailureText, streamProvider, validatedReply
 import { languagePacks } from '../src/locales';
 import { assistantTurn } from '../src/app/api/turn';
 import { replyDecoder } from '../src/shared/providerStream';
+import { writingPlan } from '../src/shared/writingAi';
 import { writingRoute } from '../worker/writing';
 
 const path = '/api/writing/generate';
@@ -192,6 +193,7 @@ it.each([
   {detail:[{type:'extra_forbidden',loc:['body','tools'],msg:'Extra inputs are not permitted'}]},
   {error:{message:'Unknown field: "tool_choice"'}},
   {error:'This model does not support function calling.'},
+  {error:{message:'Tool calls are not supported by this model'}},
 ])('tries exactly one plain reply for a tool-specific rejection %j',async rejection=>{
   const upstream=vi.fn(async(_url:string,init:RequestInit)=>JSON.parse(String(init.body)).tools
     ? Response.json(rejection,{status:422}) : events(choice({content:'ok'},'stop')));
@@ -218,6 +220,38 @@ it('does not offer credentials echoed by a catalogue as model IDs, display names
 it('distinguishes a shared call repeated by a gateway from crossed calls',async()=>{
   vi.stubGlobal('fetch',async()=>events(choice(segment('one',args.slice(0,9),tool)),choice(segment('one',args.slice(9),tool),'tool_calls')));
   await expect(stream()).resolves.toBe(args);
+});
+
+it.each(['openai','google','anthropic','custom','deepseek'] as const)('carries scoped text and formatting through %s native calls and plain JSON fallback',async provider=>{
+  const file={id:crypto.randomUUID(),title:'Sample',markdown:'# Title\n\nA note.'};
+  const layout={count:2,paragraphs:[{n:1,text:'Title'},{n:2,text:'A note.',target:'p2'}]};
+  const context={module:'writing',instruction:'Refine this',documents:[file],documentScope:'current',wordLayout:layout};
+  const plan=(raw:string)=>writingPlan(raw,file,false,undefined,layout);
+  const formats=[{from:1,align:'center',size:16},{from:2,lineSpacing:1.5,firstLineIndent:18}];
+  const format={intent:'edit',proposals:[{id:'current',format:{paragraphs:formats}}]};
+  const edit={intent:'edit',proposals:[{id:'current',patches:[{before:'A note.',after:'The note.'}]}]};
+  const sent:Record<string,unknown>[]=[];
+  vi.stubGlobal('fetch',async(url:string,init:RequestInit)=>{
+    if (url===path) return writingRoute(new Request('https://lingfern.com'+url,{...init,headers:{Origin:'https://lingfern.com','Content-Type':'application/json'}}),{});
+    const body=JSON.parse(String(init.body));
+    sent.push(body);
+    if (sent.length===2) return Response.json({error:{message:'Tool use is not supported'}},{status:400});
+    const call=!!body.tools, text=JSON.stringify(edit);
+    if (provider==='google') return Response.json({candidates:[{content:{role:'model',parts:[call ? {functionCall:{name:tool,args:format}} : {text}]},finishReason:'STOP'}]});
+    if (provider==='anthropic') return Response.json({type:'message',role:'assistant',content:[call ? {type:'tool_use',name:tool,input:format} : {type:'text',text}],stop_reason:call?'tool_use':'end_turn'});
+    return Response.json({choices:[{message:call ? {tool_calls:[{function:{name:tool,arguments:provider==='custom' ? format : JSON.stringify(format)}}]} : {content:text},finish_reason:call?'tool_calls':'stop'}]});
+  });
+  const send=()=>assistantTurn({path,connection:{...connection,provider,...(provider==='custom' && {baseUrl:'https://example.org/v1'}),
+    ...(provider==='anthropic' && {anthropicMaxTokens:4096})},signal:new AbortController().signal,keys:[connection.key],
+    current:()=>true,context:()=>context,parse:plan,stale:'STALE',history:[]});
+  await expect(send()).resolves.toMatchObject({kind:'changes',intent:'edit',rows:[{id:file.id,format:{paragraphs:formats}}]});
+  await expect(send()).resolves.toMatchObject({kind:'changes',intent:'edit',rows:[{id:file.id,replacement:'# Title\n\nThe note.'}]});
+  expect(sent).toHaveLength(3);
+  for(const body of sent) {
+    expect(JSON.stringify(body)).not.toContain(connection.key);
+    expect(JSON.stringify(body)).toContain('wordLayout');
+  }
+  expect(sent[2].tools).toBeUndefined();
 });
 
 it('does not treat an upstream error string as a local repair instruction',async()=>{

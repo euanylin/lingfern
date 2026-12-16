@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { strToU8, zipSync } from 'fflate';
-import { Document, Header, ImageRun, Packer, Paragraph } from 'docx';
+import { Document, Header, ImageRun, Packer, Paragraph, TextRun } from 'docx';
 import { legacyWord } from '../../src/app/writing/legacyWord';
 
 const packageNs = 'http://schemas.openxmlformats.org/package/2006/relationships';
@@ -44,6 +44,24 @@ async function extract(page: Page, entries: Record<string, string>, extension = 
 }
 
 test.beforeEach(async ({ page }) => { await page.goto('/today'); });
+
+test('Word references can describe body formatting without including target IDs, headers or package data',async({page})=>{
+  const data=await Packer.toBuffer(new Document({sections:[{
+    headers:{default:new Header({children:[new Paragraph('Private running head')]})},
+    children:[new Paragraph({children:[new TextRun({text:'Word reference',font:'Cambria',size:26,italics:true})]})],
+  }]}));
+  const result=await page.evaluate(async bytes=>{
+    const {addAttachments,providerAttachments}=await import('/src/app/writing/attachments.ts' as string);
+    const {items}=await addAttachments([],[new File([new Uint8Array(bytes)],'format.docx')]);
+    return {plain:providerAttachments(items,false),styled:providerAttachments(items,true)};
+  },Array.from(data));
+  expect(result.plain[0].text).toContain('Word reference');
+  expect(JSON.stringify(result.plain)).not.toContain('Cambria');
+  expect(result.styled[0].text).toContain('"font":"Cambria"');
+  expect(result.styled[0].text).toContain('"size":13');
+  expect(result.styled[0].text).toContain('"italic":true');
+  expect(JSON.stringify(result)).not.toMatch(/Private running head|target|originalDocx|base64/);
+});
 
 test('a binary Word attachment supplies only its body text', async ({ page }) => {
   const bytes = await Packer.toBuffer(new Document({ sections: [{

@@ -86,6 +86,25 @@ test('GitHub card keeps compact rows, full-width sync and one identity disconnec
   expect(await page.pageErrors()).toEqual([]);
 });
 
+test('sync controls opened during a binding change recover on release or expiry without reloading', async ({ page, context }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.clock.install();
+  const server = autoSyncFixture(); await server.attach(context); await connectSync(page); await synced(page);
+  await page.evaluate(async () => {
+    const { pauseSyncConfiguration } = await import('/src/data/syncClient.ts' as string);
+    await pauseSyncConfiguration('local-guest');
+  });
+  await page.goto('/settings');
+  const controls = page.locator('.sync-controls');
+  await expect(controls.locator('.setting-trigger')).toBeDisabled();
+  await expect(controls.locator('[data-sync-status]')).toHaveAttribute('data-sync-status', 'pending');
+  await page.clock.fastForward(61_000);
+  await expect(controls.locator('.setting-trigger')).toBeEnabled();
+  await controls.locator('.backup-actions button').click();
+  await synced(page);
+  expect(await page.pageErrors()).toEqual([]);
+});
+
 test('automatic controls use one retry and an enduring opt-out in three languages and widths', async ({ page, context }) => {
   await page.setViewportSize({ width: 375, height: 812 }); await page.emulateMedia({ colorScheme: 'dark' }); await page.clock.install();
   const server = autoSyncFixture(); await server.attach(context); await connectSync(page); await synced(page);
@@ -191,4 +210,29 @@ for (const [width, locale, theme] of [[390, 'zh-Hans', 'dark'], [1440, 'en', 'li
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     expect(await page.pageErrors()).toEqual([]);
   });
+});
+
+test('disconnecting a repository refreshes other tabs and retires only that binding’s consent', async ({ page, context }) => {
+  const server = autoSyncFixture();
+  await server.attach(context);
+  await context.route('**/api/sync/disconnect', route => {
+    server.summary.bindings = [];
+    return route.fulfill({ json: { disconnected: true } });
+  });
+  await connectSync(page); await synced(page);
+  await page.goto('/settings');
+  const other = await context.newPage();
+  await other.goto('/settings');
+  for (const tab of [page, other]) await expect(tab.locator('.sync-controls')).toBeVisible();
+  page.on('dialog', dialog => dialog.accept());
+  await page.locator('.repository-reset>summary').click();
+  await page.locator('.repository-binding .service-danger').click();
+  for (const tab of [page, other]) {
+    await expect(tab.locator('.sync-controls')).toHaveCount(0);
+    await expect(tab.locator('.github-status-line')).toHaveAttribute('data-status', 'connected');
+  }
+  await expect.poll(() => page.evaluate(async () => {
+    const { settings } = await import('/src/data/db.ts' as string);
+    return !!await settings.get('profile:local-guest:syncConsent');
+  })).toBe(false);
 });

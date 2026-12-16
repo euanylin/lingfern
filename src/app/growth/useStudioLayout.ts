@@ -14,12 +14,23 @@ export function useStudioLayout(root:RefObject<HTMLElement|null>) {
     const notice=document.querySelector<HTMLElement>('#root > .network-status');
     const viewport=window.visualViewport;
     let frame=0;
+    // These siblings share an offset parent. Measure the space between them
+    // before transforms so the dock doesn't chase the disclosure animation.
+    const assistantLayout=()=>{
+      const compose=studio.querySelector<HTMLElement>('.growth-create .writing-chat-compose');
+      if(!compose)return;
+      const log=studio.querySelector('.writing-receipt')?.closest<HTMLElement>('.growth-chat');
+      const feedback=studio.querySelector('.growth-response > .writing-feedback')?.parentElement;
+      if(!log && !feedback)return;
+      const start=log??compose, end=feedback??compose;
+      return {start,height:end.offsetTop+end.offsetHeight-start.offsetTop};
+    };
     // Native Tab navigation sometimes scrolls just the first line of a text
     // box into view, behind the dock. Move only by the remaining obstruction.
-    const reveal=()=>{
+    const reveal=(receipt?:HTMLElement)=>{
       cancelAnimationFrame(frame);
       frame=requestAnimationFrame(()=>{
-        const field=document.activeElement;
+        const field=receipt??document.activeElement;
         if(!(field instanceof HTMLElement) || !studio.contains(field) || !field.closest('.growth-section') ||
           field.closest('.setting-menu,[aria-expanded=true]'))return;
         const stacked=preview.offsetWidth>=studio.clientWidth-1;
@@ -29,10 +40,25 @@ export function useStudioLayout(root:RefObject<HTMLElement|null>) {
         const bottom=Math.min((viewport?.offsetTop??0)+(viewport?.height??innerHeight),
           nav?.offsetHeight?nav.getBoundingClientRect().top:Infinity,
           bar.offsetHeight && studio.hasAttribute('data-sticky-footer')?bar.getBoundingClientRect().top:Infinity)-8;
-        const rect=field.getBoundingClientRect();
-        const offset=rect.top<top?rect.top-top:Math.min(rect.top-top,Math.max(0,rect.bottom-bottom));
-        if(Math.abs(offset)>1)window.scrollBy({top:offset,behavior:'instant'});
+        const message=field.closest('.writing-receipt')?.closest('.writing-chat-message');
+        const rect=(message??field).getBoundingClientRect();
+        let offset=Math.max(0,rect.bottom-bottom);
+        const chat=message && assistantLayout();
+        if(chat){
+          const log=chat.start.getBoundingClientRect();
+          const all=log.top+chat.height;
+          // If both cannot fit, leave the composer below the fold instead
+          // of showing part of it underneath the fixed navigation.
+          offset=all-rect.top<=bottom-top ? Math.max(0,all-bottom) : log.bottom-bottom;
+        }
+        offset=Math.min(rect.top-top,offset);
+        const smooth=receipt?.querySelector('details[data-expanded]') && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+        if(Math.abs(offset)>1)window.scrollBy({top:offset,behavior:smooth?'smooth':'instant'});
       });
+    };
+    const toggle=(event:Event)=>{
+      const card=event.target instanceof HTMLDetailsElement && event.target.closest<HTMLElement>('.growth-chat .writing-receipt');
+      if(card)reveal(card);
     };
     const focus=(event:FocusEvent)=>{
       if(document.documentElement.hasAttribute('data-keyboard-input') ||
@@ -60,7 +86,8 @@ export function useStudioLayout(root:RefObject<HTMLElement|null>) {
         +tabs.offsetHeight+actions+8<=height-(nav?.offsetHeight??0);
       const footer=fits && height>=600 && actions<=Math.min(160,available*.32);
       const room=available-(footer?actions:0);
-      const sticky=height>=600 && preview.offsetHeight<=(wide?available:room-220);
+      const needed=wide ? 0 : Math.max(220,(assistantLayout()?.height??0)+8);
+      const sticky=height>=600 && preview.offsetHeight<=(wide?available:room-needed);
       const toolbar=height>=600 && wide && tabs.offsetHeight+220<=room;
       studio.style.setProperty('--keyboard-inset',keyboard+'px');
       studio.toggleAttribute('data-sticky-preview',sticky);
@@ -77,9 +104,15 @@ export function useStudioLayout(root:RefObject<HTMLElement|null>) {
       }
     };
     const resize=()=>{update();reveal();};
-    const observer=new ResizeObserver(update);
+    const observer=new ResizeObserver(entries=>{
+      update();
+      // Navigation can wrap or switch layouts after the viewport resize.
+      if(entries.some(({target})=>target===nav || target===bar || target===header) &&
+        document.activeElement?.closest('.growth-chat .writing-receipt'))reveal();
+    });
     for(const el of [studio,preview,tabs,bar,header,nav,heading,notice])if(el)observer.observe(el);
     studio.addEventListener('focusin',focus);
+    studio.addEventListener('toggle',toggle,true);
     viewport?.addEventListener('resize',resize);
     update();
     return ()=>{
@@ -88,6 +121,7 @@ export function useStudioLayout(root:RefObject<HTMLElement|null>) {
       window.removeEventListener('scroll',placeNotice);
       if(notice)notice.style.translate='';
       studio.removeEventListener('focusin',focus);
+      studio.removeEventListener('toggle',toggle,true);
       viewport?.removeEventListener('resize',resize);
     };
   },[root]);

@@ -81,14 +81,14 @@ html{scroll-padding-top:calc(var(--site-header-height,72px) + 16px)}
 .dictionary-heading,.saved-word-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
 .dictionary-heading{margin-bottom:24px}.dictionary-heading h1{display:flex;align-items:center;min-height:44px;margin:0}
 .dictionary-bookmarks{display:inline-flex;align-items:center;justify-content:center;min-width:44px;min-height:44px;max-width:100%;font-size:.875rem;overflow-wrap:anywhere}
-:is(.dictionary-bookmarks,.ipa-official-link,.about-credits a):is([data-touch-active],:hover:where(:root:not([data-touch-input]) *)){background:transparent;color:var(--ink);text-decoration-line:underline}
-.dictionary-bookmarks:is([data-touch-active],:hover:where(:root:not([data-touch-input]) *)){text-decoration-thickness:2px}
+:is(.dictionary-bookmarks,.ipa-official-link,.about-credits a):is([data-touch-active],:hover:where(:root:not([data-touch-input]) a)){background:transparent;color:var(--ink);text-decoration-line:underline}
+.dictionary-bookmarks:is([data-touch-active],:hover:where(:root:not([data-touch-input]) a)){text-decoration-thickness:2px}
 .sense-definition{display:flex;align-items:flex-start;gap:8px}
 :is(.dictionary-results,.saved-word) .sense-definition p{margin:7px 0 6px;min-width:0}
 :is(.dictionary-results,.saved-word) .sense-star{margin:0;flex:none;width:44px;min-width:44px;min-height:44px;padding:0;border:0;background:transparent;color:var(--muted);font-size:1.3rem;line-height:1}
 :is(.dictionary-results,.saved-word) .sense-star[aria-pressed=true]{color:var(--accent)}
 :is(.dictionary-results,.saved-word) .sense-star[aria-disabled=true]{cursor:default;opacity:.65}
-:is(.dictionary-results,.saved-word) .sense-star:not(:disabled,[aria-disabled=true]):is([data-touch-active],:hover:where(:root:not([data-touch-input]) *)){background:var(--interactive-hover)}
+:is(.dictionary-results,.saved-word) .sense-star:not(:disabled,[aria-disabled=true]):is([data-touch-active],:hover:where(:root:not([data-touch-input]) button)){background:var(--interactive-hover)}
 @media(prefers-reduced-motion:no-preference){:is(.dictionary-results,.saved-word) .sense-star:not(:disabled,[aria-disabled=true])[data-touch-active]{transform:scale(1.025)}}
 .dictionary-results .sense-example{margin-inline-start:52px}
 .saved-word .saved-word-heading{min-height:44px;padding:0;padding-inline-end:44px;gap:8px;flex-wrap:nowrap;cursor:pointer}.saved-word-heading h2{flex:1;min-width:0;font-size:1.125rem;line-height:1.35;overflow-wrap:anywhere}
@@ -113,7 +113,7 @@ html{scroll-padding-top:calc(var(--site-header-height,72px) + 16px)}
 @media(hover:hover) and (pointer:fine){.lookup-history-list a:hover{background:color-mix(in srgb,var(--ink) 4%,transparent)}}@media(prefers-reduced-motion:reduce){.lookup-history-list a{transition:none}}
 
 main:has(> .library-page > .dictionary){min-height:0}@media(max-width:374px){.dictionary-heading{margin-bottom:8px}.dictionary h2{margin:8px 0}.dictionary .online-lookup{margin:8px 0 16px}}
-.online-lookup{margin:16px 0 24px}.online-lookup-links{display:flex;flex-wrap:wrap;gap:4px 8px}.online-lookup-links a,.online-lookup-disabled{display:inline-flex;align-items:center;min-height:44px;max-width:100%;padding:7px 9px;border-radius:var(--corner-radius);font-size:.875rem;overflow-wrap:anywhere}.online-lookup-links a{transition:background-color 160ms ease,transform 160ms ease}.online-lookup-links a:is([data-touch-active],:hover:where(:root:not([data-touch-input]) *)){background:var(--interactive-hover);transform:scale(1.025)}.online-lookup-links a:active:where(:root:not([data-touch-input]) *){transform:scale(.98)}.online-lookup-disabled{color:var(--muted);opacity:.6}.online-lookup .muted{margin:4px 9px 0}@media(prefers-reduced-motion:reduce){.online-lookup-links a{transition:none}.online-lookup-links a:is(:hover,:active,[data-touch-active]){transform:none}}
+.online-lookup{margin:16px 0 24px}.online-lookup-links{display:flex;flex-wrap:wrap;gap:4px 8px}.online-lookup-links a,.online-lookup-disabled{display:inline-flex;align-items:center;min-height:44px;max-width:100%;padding:7px 9px;border-radius:var(--corner-radius);font-size:.875rem;overflow-wrap:anywhere}.online-lookup-links a{transition:background-color 160ms ease,transform 160ms ease}.online-lookup-links a:is([data-touch-active],:hover:where(:root:not([data-touch-input]) a)){background:var(--interactive-hover);transform:scale(1.025)}.online-lookup-links a:active:where(:root:not([data-touch-input]) a){transform:scale(.98)}.online-lookup-disabled{color:var(--muted);opacity:.6}.online-lookup .muted{margin:4px 9px 0}@media(prefers-reduced-motion:reduce){.online-lookup-links a{transition:none}.online-lookup-links a:is(:hover,:active,[data-touch-active]){transform:none}}
 .setting{position:relative;display:flex;justify-content:space-between;align-items:center;min-height:68px;margin:0 0 8px;padding:10px 12px 10px 18px;gap:12px;border:0;border-radius:var(--corner-radius);background:var(--raised);font-weight:600;white-space:nowrap;transition:background-color 160ms ease}.setting:has(.setting-menu){z-index:20}
 /* Open menus sit above fading siblings. */
 .setting:has(>.setting-menu[data-open=true]){z-index:21}
@@ -207,7 +207,7 @@ html:has(main.writing-workspace) { overflow-y: auto; }
 .about-credit-details ul{list-style:none;margin:0 0 12px;padding:0}
 .about-credit-details li{display:flex;flex-wrap:wrap;align-items:center;gap:0 10px;min-height:44px;border-top:1px solid var(--line);font-size:.875rem}
 .about-credit-details li a{min-height:44px}
-.about-links a:is([data-touch-active],:hover:where(:root:not([data-touch-input]) *)){background:transparent;color:var(--accent);transform:translateX(3px)}
+.about-links a:is([data-touch-active],:hover:where(:root:not([data-touch-input]) a)){background:transparent;color:var(--accent);transform:translateX(3px)}
 :root:not([data-pointer-input]) .about-links a:focus-visible{outline-width:2px}
 @media(max-width:767px){.about-logo{padding:28px 0 40px}.about-logo .brand-symbol{width:min(100%,220px)}.about-links{grid-template-columns:1fr;gap:0}.about-links a{min-height:74px}.about-credits{grid-template-columns:1fr;gap:24px;margin-top:32px}.about-copyright{grid-column:auto;margin:0}}
 @media(prefers-reduced-motion:reduce){.about-links a{transition:none}.about-links a:is(:hover,[data-touch-active]){transform:none}}
@@ -262,7 +262,7 @@ footer{border-top:0}
   #root>footer{display:flex;padding:3px 0 calc(var(--mobile-nav-height) + 10px)}
   .primary-task{margin-top:12px;padding-top:16px}
 }
-@media(max-width:767px) and (hover:hover) and (pointer:fine){.mobile-nav a:not([aria-current]):hover:where(:root:not([data-touch-input]) *){background:var(--interactive-hover)}.mobile-nav a:is(:hover:where(:root:not([data-touch-input]) *),:focus-visible:where(:root:not([data-pointer-input]) *)) svg{transform:translateY(-2px) rotate(-3deg)}}
+@media(max-width:767px) and (hover:hover) and (pointer:fine){.mobile-nav a:not([aria-current]):hover:where(:root:not([data-touch-input]) a){background:var(--interactive-hover)}.mobile-nav a:is(:hover:where(:root:not([data-touch-input]) a),:focus-visible:where(:root:not([data-pointer-input]) a)) svg{transform:translateY(-2px) rotate(-3deg)}}
 @media(max-width:767px){#root:has(>header){padding-top:var(--site-header-height,64px)}html:has(#root>.mobile-nav){scroll-padding-bottom:calc(var(--mobile-nav-height) + 20px)}#root:has(input:focus:not([type=radio]):not([type=checkbox]):not([type=file]),textarea:focus)>footer{display:none}}
 @media(prefers-reduced-motion:reduce){.mobile-nav svg{transition:none}.mobile-nav a:is(:hover,:focus-visible) svg{transform:none}}
 
@@ -298,7 +298,7 @@ footer{border-top:0}
 
 .reading-task{position:relative}.reading-task h2{padding-inline-end:100px}.records-link{position:absolute;top:16px;inset-inline-end:0;display:inline-flex;align-items:center;min-height:44px;padding:0 2px;font-size:.8125rem;color:var(--muted);text-decoration:none}.records-link:hover{color:var(--ink);text-decoration:none}.back-button{display:inline-flex;align-items:center;justify-content:center;min-width:44px;min-height:44px;padding:0;font-size:1.25rem;text-decoration:none}
 :is(.about-back,.records-back){border-radius:var(--corner-radius)}
-:is(.about-back,.records-back):is([data-touch-active],:focus-visible:where(:root:not([data-pointer-input]) *),:hover:where(:root:not([data-touch-input]) *)){background:var(--interactive-hover)}
+:is(.about-back,.records-back):is([data-touch-active],:focus-visible:where(:root:not([data-pointer-input]) a),:hover:where(:root:not([data-touch-input]) a)){background:var(--interactive-hover)}
 
 .today-grid .primary-task + .primary-task{border-top:0}
 @media(min-width:768px){.today-layout{position:relative;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;gap:96px;max-width:1040px;margin:0 auto;padding:0 0 24px}.today-layout::before{content:"";position:absolute;top:0;bottom:0;left:50%;width:1px;background:var(--line)}.today-hero{grid-column:2;grid-row:1;width:100%;margin:0}.today-hero .fern-space{width:280px;max-width:100%;margin-bottom:16px}.today-grid{grid-column:1;grid-row:1;display:flex;flex-direction:column;gap:40px;min-width:0;margin:0;padding:0}.today-grid .primary-task{border-top:0;padding:16px 0}.today-grid .primary-task h2{font-size:2rem;margin:8px 0 20px;text-align:center}.today-grid .primary{display:table;margin-inline:auto;min-width:160px;min-height:60px;font-size:1.125rem;padding:14px 28px}.records-link{font-size:.9375rem;min-height:48px}.today-grid .records-link{top:16px}.today-grid .reading-task h2{padding-inline-end:0}}
@@ -491,10 +491,10 @@ button:not([role=option]):focus-visible,a.button:focus-visible,a.settings-card:f
     & a{transition:background-color 160ms var(--nav-ease),color 160ms var(--nav-ease)}
     & a > :is(svg,.nav-label){transition:scale 140ms var(--nav-ease),transform 160ms var(--nav-ease)}
     @media(hover:hover) and (pointer:fine){
-      &:where(:root:not([data-touch-input]) *) a:hover > .nav-label{scale:1.04}
-      &:where(:root:not([data-touch-input]) *) a:hover > svg{scale:1.06}
+      :where(:root:not([data-touch-input])) & a:hover > .nav-label{scale:1.04}
+      :where(:root:not([data-touch-input])) & a:hover > svg{scale:1.06}
     }
-    &:where(:root[data-pointer-input] *) a:is(:active,[data-touch-active]) > :is(svg,.nav-label){scale:.96;transition-duration:100ms}
+    :where(:root[data-pointer-input]) & a:is(:active,[data-touch-active]) > :is(svg,.nav-label){scale:.96;transition-duration:100ms}
     &[data-sliding]{--interactive-hover:transparent}
     &[data-sliding] > .nav-highlight{background:var(--nav-current)}
     &[data-sliding] a{transition-property:color}
@@ -687,8 +687,11 @@ details[open]:not(.installed-resources)>summary::after{transform:rotateX(180deg)
 a[href]:not(.button):focus-visible,summary:focus-visible{text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:5px}
 :is(.desktop-nav,.mobile-nav) a[href]:focus-visible{outline:2px solid var(--focus);outline-offset:-2px;background:var(--nav-current);box-shadow:none;text-decoration:none}
 .setting .setting-trigger:focus-visible{box-shadow:none;border-radius:var(--corner-radius);text-decoration:none}
-.setting .setting-trigger:focus-visible:where(:root:not([data-pointer-input]) *){background:var(--button-hover)}
-.setting-trigger:focus-visible:where(:root:not([data-pointer-input]) *)>span:first-child{text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:4px}
+:where(:root:not([data-pointer-input])) .setting .setting-trigger:focus-visible{background:var(--button-hover)}
+/* Keep input-mode changes on the controls. Targeting every span here also
+   invalidates the thousands of text runs in an open Word document. */
+:where(:root:not([data-pointer-input])) .setting-trigger:focus-visible{--setting-underline:underline}
+.setting-trigger:focus-visible>span:first-child{text-decoration:var(--setting-underline,none);text-decoration-thickness:2px;text-underline-offset:4px}
 .backup-file-label:has(input:focus-visible) .backup-file-button{background:var(--button-hover)}
 :is(.option,.package-row):has(input:focus-visible),.offline-install :is(.package-row,.offline-group-check):has(input:focus-visible),.learning-grid .question-panel .option:not([data-result]):not(:has(input:disabled)):has(input:focus-visible){background:var(--selection)}
 .offline-group-check{border-radius:var(--corner-radius)}
@@ -703,7 +706,6 @@ a[href]:not(.button):focus-visible,summary:focus-visible{text-decoration:underli
 @media(hover:hover) and (pointer:fine){.topic-picker .setting-trigger:hover{background:var(--button-hover);color:var(--accent);scale:1.025;translate:0 -1px}.topic-picker .setting-trigger:hover .setting-chevron{translate:2px 0;color:var(--accent)}.topic-picker:dir(rtl) .setting-trigger:hover .setting-chevron{translate:-2px 0}}
 /* Safari can retain keyboard-looking focus after a pointer closes a dialog. */
 :root[data-pointer-input] .topic-picker .setting-trigger:focus-visible{border-radius:var(--corner-radius)}
-:root[data-pointer-input] .topic-picker .setting-trigger:focus-visible>span:first-child{text-decoration:none}
 :root[data-pointer-input] .topic-picker .setting-trigger:focus-visible:not(:hover,[data-touch-active],[aria-expanded=true]){background:var(--button-surface);color:var(--ink);scale:none;translate:none}
 :root[data-pointer-input] .topic-picker .setting-trigger:focus-visible:not(:hover,[data-touch-active],[aria-expanded=true]) .setting-chevron{translate:none;color:var(--muted)}
 @media(prefers-reduced-motion:reduce){.topic-picker .setting-trigger,.topic-picker .setting-chevron{transition:none;scale:none!important;translate:none!important}}
@@ -763,7 +765,7 @@ html:has(#root>main.welcome-main){overflow:hidden}
 .sync-controls>.backup-actions{flex-direction:column;margin:0;gap:8px}
 .github-identity .sync-controls .backup-actions>button{width:100%;min-height:48px;border-radius:var(--corner-radius);font-size:15px;font-weight:600}
 .github-identity .sync-controls .backup-actions>.primary{background:var(--primary-surface);color:var(--primary-ink)}
-:is(.profile-backup .backup-actions>button.backup-download,.github-identity .sync-controls .backup-actions>.primary):is(:hover,:focus-visible:where(:root:not([data-pointer-input]) *),[data-touch-active]):not(:disabled){background:var(--primary-hover);color:var(--on-accent)}
+:is(.profile-backup .backup-actions>button.backup-download,.github-identity .sync-controls .backup-actions>.primary):is(:hover,:focus-visible:where(:root:not([data-pointer-input]) button),[data-touch-active]):not(:disabled){background:var(--primary-hover);color:var(--on-accent)}
 
 .repository-binding:has(>.repository-configuration){margin-top:12px}.repository-configuration{border-top:1px solid var(--line);padding-top:12px}.repository-configuration>h4,.repository-reset h4{margin:8px 0;font-size:15px;font-weight:600}.repository-binding>.repository-reset{margin-top:8px;border-top:0}.repository-reset>summary>bdi{flex:1;min-width:0;color:var(--muted);text-align:end;overflow-wrap:anywhere}
 
@@ -792,7 +794,7 @@ html:has(#root>main.welcome-main){overflow:hidden}
 .settings-page .setting:not(.topic-picker):has(>.setting-trigger[data-touch-active]){background:none}
 @media(hover:hover) and (pointer:fine){.settings-page .setting:not(.setting-field):not(.topic-picker) .setting-trigger:hover:not(:disabled),.settings-page .setting-menu [role=option]:hover:not([aria-selected=true]),.settings-page :is(.mcp-copy-button:not([data-copied=true]),.sharing-refresh):hover:not(:disabled){background:color-mix(in srgb,var(--ink) 4%,transparent)}}
 .settings-page .setting:not(.setting-field):not(.topic-picker) .setting-trigger:is([data-touch-active],[aria-expanded=true]):not(:disabled),.settings-page .setting-menu [role=option][data-touch-active]:not([aria-selected=true]),.settings-page :is(.mcp-copy-button:not([data-copied=true]),.sharing-refresh)[data-touch-active]:not(:disabled){background:color-mix(in srgb,var(--ink) 4%,transparent)}
-.settings-page .setting:not(.setting-field):not(.topic-picker) .setting-trigger:focus-visible:where(:root:not([data-pointer-input]) *){background:var(--button-hover);text-decoration:none}
+:where(:root:not([data-pointer-input])) .settings-page .setting:not(.setting-field):not(.topic-picker) .setting-trigger:focus-visible{background:var(--button-hover);text-decoration:none}
 .settings-page .setting:not(.setting-field):not(.topic-picker) .setting-trigger:focus-visible>span:first-child{text-underline-offset:5px}
 .settings-page :is(.mcp-copy-button,.sharing-refresh){border-radius:var(--corner-radius)}
 .settings-page :is(.mcp-copy-button:not([data-copied=true]),.sharing-refresh):focus-visible{background:var(--button-hover)}
@@ -968,8 +970,3 @@ textarea.tree-node-edit{margin:0;padding:0 8px;border-radius:var(--corner-radius
 .tree-shortcuts-dialog kbd{display:grid;place-items:center;min-width:2rem;min-height:2rem;border-radius:8px;background:var(--button-surface);color:var(--secondary-ink);font-family:inherit;font-size:.875rem;font-weight:600;font-variant-numeric:tabular-nums}
 
 .preference-save-error{margin:0 0 12px;overflow-wrap:anywhere}.preference-save-error .button{max-width:100%}
-
-.writing-diff{display:grid;gap:5px;grid-template-columns:repeat(auto-fit,minmax(min(100%,12rem),1fr))}
-.writing-diff>div{min-width:0;padding:6px;background:var(--raised);border-radius:8px}
-.writing-diff mark{color:inherit;background:var(--button-surface);text-decoration:underline;text-decoration-skip-ink:none}
-.writing-diff>[data-before] mark{text-decoration-line:line-through}

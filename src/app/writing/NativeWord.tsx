@@ -343,6 +343,11 @@ function WordSession({ bytes, parts, locale, title, t, markdown, unsupported, co
   }
   useImperativeHandle(handle, () => ({
     flush: save, report: reportSelection,
+    clearSelection() {
+      const range=editor?.getSelectionRange();
+      if (editor && range) editor.exec({type:'setSelection',range:{...range,anchor:range.head}});
+      reportSelection();
+    },
     selectAll() { editor?.focus(); editor?.exec({ type: 'selectAll' }); },
   }));
   const syncSelection = useEffectEvent(reportSelection);

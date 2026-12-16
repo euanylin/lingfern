@@ -2,7 +2,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { languagePacks, loadUiLocale } from '../src/locales';
 import { localeSchema } from '../src/shared/locale';
 import { assistantMessages, assistantSource, customEndpoint, formatOnlyRequest, normalizeBaseUrl, splitChatExhibits, svgDrawing, writingAiRequest, writingAnswerProposals, writingFormatRequest, writingModel, writingModelListRequest, writingProviderOptions, writingModelIdentity, writingPlan, writingReadOnly } from '../src/shared/writingAi';
-import { formatSteps, selectFormatTarget } from '../src/app/writing/wordFormatActions';
+import { selectFormatTarget } from '../src/app/writing/wordFormatActions';
 import { replyFailureText, streamWriting } from '../src/app/api/provider';
 import { credentialFor } from '../src/app/api/useApiSettings';
 import { writingExtensionRoute, writingRoute } from '../worker/writing';
@@ -136,14 +136,6 @@ it('reads edit proposals from a model reply and leaves ordinary prose as chat', 
   expect(splitChatExhibits('```dot\ndigraph { a -> b }\n```', '').exhibits[0].lang).toBe('dot');
   expect(splitChatExhibits('See ![diagram](https://example.com/a.png)', 'See').exhibits[0].lang).toBe('md');
   expect(splitChatExhibits('```plantuml\n@startuml\nA -> B\n@enduml\n```', '').text).toBe('');
-  expect(formatSteps({ bold: true }, { font: '宋体', bold: true, size: 12 })).toEqual([
-    { type: 'wordField', slot: 'font.family', value: '宋体' },
-    { type: 'wordField', slot: 'font.size', value: '12' },
-  ]);
-  expect(formatSteps(null, { bold: true, align: 'center' })).toEqual([
-    { type: 'toggleMark', mark: 'bold' },
-    { type: 'setAlignment', align: 'center' },
-  ]);
 });
 
 it('reselects the exact range on a staged copy and refuses a different selection', () => {

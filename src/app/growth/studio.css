@@ -323,6 +323,7 @@ main:has(>.growth-studio)>.update-notice{position:static;transform:none;margin:0
 .growth-paste .growth-text{margin-inline-end:auto}
 .growth-exchange .growth-alert{font-size:.9375rem;unicode-bidi:plaintext}
 .growth-studio .growth-actions .growth-text{padding-inline:10px}
+.growth-create .growth-actions .growth-text[aria-expanded=true]{background:var(--button-surface)}
 .growth-create{gap:12px}
 .growth-create .growth-delegate{align-self:flex-start;max-width:100%;padding:6px 12px;min-height:44px}
 .growth-studio:has(.growth-models) .growth-bottom{display:none}
@@ -344,7 +345,8 @@ main:has(>.growth-studio)>.update-notice{position:static;transform:none;margin:0
 .growth-create .writing-icon-button svg{width:18px;height:18px}
 .growth-response,.growth-alert{scroll-margin-block:var(--tool-inset) var(--action-inset)}
 .growth-response .muted{margin-inline-end:auto}
-.growth-response .growth-alert{flex:1 1 200px}
+.growth-response .writing-feedback{width:100%;margin:0}
+.growth-response>.button svg{width:16px;height:16px;flex:none}
 .growth-create .growth-models {height:auto;gap:8px}
 .growth-models>.growth-text {align-self:flex-start;display:flex;align-items:center;gap:6px}
 .growth-models:dir(rtl)>.growth-text svg{transform:scaleX(-1)}
@@ -356,8 +358,16 @@ main:has(>.growth-studio)>.update-notice{position:static;transform:none;margin:0
   max-height:clamp(132px,27dvh,260px);overflow-y:auto;scrollbar-width:thin;
   padding-inline-end:4px;scroll-margin-block:var(--tool-inset) var(--action-inset)
 }
+/* Allow for the 44px touch controls on both sides of the comparison. */
+.growth-chat:has(.writing-receipt details[open]){max-height:clamp(260px,46dvh,360px)}
 .growth-chat .writing-chat-message{margin-bottom:8px}
 .growth-chat .writing-chat-message:last-child{margin:0}
+.growth-chat .writing-chat-message:last-child .writing-reply-actions{margin-block-end:0}
+.growth-chat .growth-diff{grid-template-columns:repeat(2,minmax(0,1fr));font-size:.8125rem}
+.growth-diff .growth-art{display:block;width:100%;height:76px;margin:4px auto}
+.growth-chat .writing-receipt details{flex:1 1 8em}
+.growth-chat .writing-receipt details[open]{flex-basis:100%}
+.growth-chat .writing-receipt summary{text-align:start}
 /* Preserve the selected fill while hovering, and distinguish key focus from contact. */
 .growth-studio :is(.growth-icon,.growth-text,.growth-tabs button,.growth-segment button,.growth-tile,.growth-presets button){
   transform:none;text-decoration:none;
@@ -392,7 +402,7 @@ main:has(>.growth-studio)>.update-notice{position:static;transform:none;margin:0
   --press-fill:color-mix(in srgb,var(--accent) 6%,var(--button-surface))
 }
 @media(prefers-reduced-motion:no-preference){
-  .growth-chat .writing-chat-message,.growth-slider .playback-icon path{
+  .growth-slider .playback-icon path{
     transition:opacity 160ms ease-out
   }
   .growth-preview-picture .growth-art{
@@ -405,7 +415,6 @@ main:has(>.growth-studio)>.update-notice{position:static;transform:none;margin:0
       & .growth-tile:is(:focus,[data-touch-active]) .growth-check{scale:.75;opacity:.45}
       & .growth-slider .playback-icon path{opacity:.25}
     }
-    .growth-chat .writing-chat-message{opacity:.5}
   }
 }
 
@@ -442,8 +451,8 @@ main:has(>.growth-studio)>.update-notice{position:static;transform:none;margin:0
   :where(#root:has(.growth-studio))>.mobile-nav{background:var(--bg)}
   .growth-bottom{padding:8px 0}
   .growth-commands{width:100%;display:grid;grid-template-columns:fit-content(38%) minmax(0,1fr)}
-  .growth-commands:has(>:nth-child(3)){grid-template-columns:fit-content(26%) minmax(0,1fr) minmax(0,1.15fr)}
-  .growth-bottom :is(button,a.button){min-height:44px;min-width:0;padding:8px 10px}
+  .growth-commands:has(>:nth-child(3)){grid-template-columns:fit-content(26%) fit-content(44%) minmax(0,1fr)}
+  .growth-bottom :is(button,a.button){min-height:44px;min-width:0;padding:8px 10px;text-wrap:balance}
   .growth-bottom :is(.growth-alert,.growth-confirm){flex-basis:100%}
   .growth-workspace{gap:8px}
   .growth-preview{grid-template-columns:minmax(0,42fr) minmax(0,58fr);gap:8px;padding:10px 12px}

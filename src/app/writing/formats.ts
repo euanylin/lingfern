@@ -159,6 +159,27 @@ export async function importZip(file: File, folder: string) {
   });
 }
 
+// References keep their body text even if the native layout reader cannot
+// open the package. No editable targets or auxiliary stories leave this path.
+export async function wordReference(file:File) {
+  const bytes=await wordBytes(file);
+  const {officePackage,wordHtml}=await import('./officeImport');
+  const files=officePackage(bytes);
+  const text=markdownFromText(await wordHtml(files,{textOnly:true,styleMap:['u => u']}),'html');
+  if (!text.trim() || text.length>=200_000) return {text};
+  try {
+    const [{inspectWordSource,fittedLayout},{wordForEditing}]=await Promise.all([import('./wordFormatActions'),import('./wordRoundTrip')]);
+    const {wordLayout}=await inspectWordSource(await wordForEditing({bytes,files}));
+    if (wordLayout) {
+      const reference={...wordLayout,styles:[],paragraphs:wordLayout.paragraphs.map(({n,style,format,runs,cell,list,level})=>
+        ({n,style,format,runs,cell,list,level}))};
+      const layout=fittedLayout(reference,Math.min(24000,200_000-text.length-32));
+      if (layout) return {text,layout:'\n\n'+JSON.stringify({referenceLayout:layout})};
+    }
+  } catch { /* The validated text is still useful independently. */ }
+  return {text};
+}
+
 export async function importDocument(file: File, textOnly = false) {
   const ext = extensionOf(file.name);
   if (ext === 'zip') throw new Error('WRITING_FORMAT');

@@ -19,6 +19,17 @@ it('matches the second occurrence by paragraph and character offsets only on ver
   expect(range && source.slice(range.start,range.end)).toBe('text \n\nother');
 });
 
+it('addresses repeated text after a heading and inside a numbered list by the verified visible offset', () => {
+  const source='# Heading\n\n1. **Same**\n2. **Same**';
+  const blocks=['Heading','Same','Same'].map(text=>({text,acceptedText:text}));
+  const last={anchor:{paragraph:2,offset:0},head:{paragraph:2,offset:4},text:'Same'};
+  const start=source.lastIndexOf('**Same**');
+  expect(orderedRange(source,blocks,last)).toEqual({start,end:start+8});
+  const substring={...last,head:{paragraph:2,offset:2},text:'Sa'};
+  expect(orderedRange(source,blocks,substring)).toEqual({start:start+2,end:start+4});
+  expect(orderedRange(source.replace('Heading','Other'),blocks,last)).toBeUndefined();
+});
+
 it('uses the selection offset inside a unique verbatim paragraph', () => {
   const line = 'word and word';
   expect(passageRange(line, line, 'word', 9)).toEqual({ start: 9, end: 13 });

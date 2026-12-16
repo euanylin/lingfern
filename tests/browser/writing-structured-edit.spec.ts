@@ -1,10 +1,117 @@
 import { expect, test, type Page } from '@playwright/test';
 import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
-import { Document, Header, Packer, Paragraph, TextRun } from 'docx';
+import { CommentRangeEnd, CommentRangeStart, CommentReference, Document, EndnoteReferenceRun, Footer, FootnoteReferenceRun, Header, HeadingLevel, Packer, Paragraph, Table, TableCell, TableRow, TextRun } from 'docx';
 import { readFile } from 'node:fs/promises';
 import { openWritingPanels } from './writing-workspace';
 
 test.use({ serviceWorkers: 'block' });
+
+test('Word assistant reads heading, runs, cells and scoped stories and saves separate formatting rules', async ({page})=>{
+  await page.goto('/writing');
+  const bytes=await Packer.toBuffer(new Document({sections:[{
+    headers:{default:new Header({children:[new Paragraph('Header text')]})},
+    footers:{default:new Footer({children:[new Paragraph('Private footer')]})},
+    children:[
+      new Paragraph({heading:HeadingLevel.HEADING_1,text:'The harbour'}),
+      new Paragraph({children:[new TextRun('First '),new TextRun({text:'light',italics:true}),new TextRun({text:' shines',bold:true})]}),
+      new Paragraph('Repeated'),
+      new Table({rows:[new TableRow({children:[new TableCell({children:[new Paragraph('Repeated')]})]})]}),
+    ],
+  }]}));
+  const result=await page.evaluate(async bytes=>{
+    const {projectWord}=await import('/src/app/writing/formats.ts' as string);
+    const {encodeWordSource}=await import('/src/app/writing/wordRoundTrip.ts' as string);
+    const {readWordContext,formatDocument,editWordTargets,sameWordFormat,fittedLayout}=await import('/src/app/writing/wordFormatActions.ts' as string);
+    const original=new Uint8Array(bytes);
+    const doc={markdown:await projectWord(original),docx:encodeWordSource(original)};
+    const {wordLayout:before}=await readWordContext(doc,undefined,'读取页眉');
+    const markdown='# The harbour\n\nFirst *light* **shines**\n\nRepeated\n\nRepeated';
+    const view={partial:true,length:markdown.length,start:'# The har',end:'Repeated',excerpt:{offset:15,markdown:'First *light* **shines**'}};
+    const excerpt=fittedLayout(before,8000,{markdown,view});
+    const selection={anchor:{paragraph:1,offset:6},head:{paragraph:1,offset:11},text:'light'};
+    const selected=await readWordContext(doc,selection,'页眉和页脚');
+    const formatted=await formatDocument(doc,{page:{left:2,right:2,orientation:'landscape'},paragraphs:[
+      {from:1,align:'center',size:16,spaceAfter:12,color:'123456',keepNext:true},
+      {from:2,to:3,firstLineIndent:24,lineSpacing:1.5,spaceBefore:6},
+      {from:2,quote:'light',highlight:'yellow'},
+    ]});
+    const {wordLayout:after,wordFormat}=await readWordContext(formatted);
+    const repeated=sameWordFormat(wordFormat,{paragraphs:[{from:2,quote:'light',highlight:'yellow'},{from:1,size:16}]},after);
+    const different=sameWordFormat(wordFormat,{paragraphs:[{from:2,quote:'shines',highlight:'yellow'}]},after);
+    const edited=await editWordTargets(formatted,[
+      {target:'header1.1',before:'text',after:'A & B'},
+      {target:'header1.1',before:'Header',after:'New text'},
+      {target:'p4',before:'Repeated',after:'Cell'},
+    ]);
+    const {wordLayout:changed}=await readWordContext(edited,undefined,'read the header');
+    return {before,selected,after,changed,repeated,different,excerpt,docx:edited.docx,original:edited.originalDocx===doc.docx};
+  },Array.from(bytes));
+  const {before,selected,after,changed}=result;
+  expect(before.count).toBe(4);
+  expect(before.paragraphs[0]).toMatchObject({n:1,text:'The harbour',style:'Heading1'});
+  expect(before.paragraphs[3]).toMatchObject({n:4,target:'p4',cell:{row:1,column:1,span:1}});
+  expect(before.parts).toEqual([{target:'header1.1',text:'Header text'}]);
+  expect(result.excerpt.paragraphs).toMatchObject([{n:2,text:'First light shines'}]);
+  expect(result.excerpt.formats[result.excerpt.paragraphs[0].runs[1].format-1].italic).toBe(true);
+  expect(JSON.stringify(result.excerpt)).not.toMatch(/Header text|Heading1|Repeated|target/);
+  expect(selected.wordFormat.italic).toBe(true);
+  expect(selected.wordLayout.paragraphs).toMatchObject([{n:1,text:'light'}]);
+  expect(JSON.stringify(selected)).not.toMatch(/Header text|Private footer|The harbour|Repeated|shines|target|orientation/);
+  expect(after.parts).toBeUndefined();
+  expect(result.repeated).toBe(true);
+  expect(result.different).toBe(false);
+  expect(after.page).toMatchObject({orientation:'landscape',left:2,right:2});
+  expect(after.formats[after.paragraphs[0].format-1]).toMatchObject({align:'center',size:16,color:'123456',spaceAfter:12,keepNext:true});
+  const runs=after.paragraphs[1].runs;
+  expect(runs[1]).toMatchObject({start:6,end:11});
+  expect(after.formats[runs[1].format-1]).toMatchObject({italic:true,highlight:'yellow',firstLineIndent:24,lineSpacing:1.5,spaceBefore:6});
+  expect(after.formats[runs[2].format-1]).toMatchObject({bold:true,highlight:'none'});
+  expect(after.formats[after.paragraphs[2].format-1]).toMatchObject({firstLineIndent:24,lineSpacing:1.5});
+  expect(changed.parts).toEqual([{target:'header1.1',text:'New text A & B'}]);
+  expect(changed.paragraphs.slice(2,4)).toMatchObject([{text:'Repeated'},{text:'Cell'}]);
+  expect(result.original).toBe(true);
+  expect(unzipSync(Buffer.from(result.docx,'base64'))['word/footer1.xml']).toEqual(unzipSync(bytes)['word/footer1.xml']);
+});
+
+test('Word assistant scopes review notes, preserves author metadata and reads runs beyond the first 64',async({page})=>{
+  await page.goto('/writing');
+  const bytes=await Packer.toBuffer(new Document({
+    comments:{children:[{id:0,author:'Private author',children:[new Paragraph('First comment')]}]},
+    footnotes:{1:{children:[new Paragraph('First footnote')]}},
+    endnotes:{2:{children:[new Paragraph('First endnote')]}},
+    sections:[{children:[
+      new Paragraph({children:[...Array.from({length:72},()=>new TextRun('wind ')),new TextRun({text:'rain',bold:true})]}),
+      new Paragraph({children:[new CommentRangeStart(0),new TextRun('Body'),new CommentRangeEnd(0),new CommentReference(0),
+        new FootnoteReferenceRun(1),new EndnoteReferenceRun(2)]}),
+    ]}],
+  }));
+  const result=await page.evaluate(async bytes=>{
+    const {projectWord}=await import('/src/app/writing/formats.ts' as string);
+    const {encodeWordSource}=await import('/src/app/writing/wordRoundTrip.ts' as string);
+    const {readWordContext,editWordTargets,fittedLayout}=await import('/src/app/writing/wordFormatActions.ts' as string);
+    const original=new Uint8Array(bytes);
+    const doc={markdown:await projectWord(original),docx:encodeWordSource(original)};
+    const normal=await readWordContext(doc);
+    const {wordLayout:notes}=await readWordContext(doc,undefined,'处理批注、脚注和尾注');
+    const patch=(target:string)=>({target,before:'First',after:'New'});
+    const revised=await editWordTargets(doc,[patch('comment0.1'),patch('footnote1.1'),patch('endnote2.1')]);
+    const {wordLayout:after}=await readWordContext(revised,undefined,'comments, footnotes and endnotes');
+    const view={partial:true,start:'',end:'',length:doc.markdown.length};
+    return {normal,notes,after,partial:fittedLayout(notes,1000,{markdown:doc.markdown,view}),docx:revised.docx};
+  },Array.from(bytes));
+  expect(result.normal.wordLayout.parts).toBeUndefined();
+  expect(result.normal.wordFormat.bold).toBe('mixed');
+  expect(result.notes.paragraphs[0].runs.at(-1)).toMatchObject({start:360,end:364});
+  expect(result.notes.parts).toHaveLength(3);
+  expect(JSON.stringify(result.notes)).not.toContain('Private author');
+  expect(JSON.stringify(result.partial)).not.toMatch(/wind|comment|footnote|endnote/);
+  expect(result.after.parts).toEqual(expect.arrayContaining([
+    {target:'comment0.1',text:'New comment'},{target:'footnote1.1',text:'New footnote'},{target:'endnote2.1',text:'New endnote'},
+  ]));
+  const files=unzipSync(Buffer.from(result.docx,'base64'));
+  expect(strFromU8(files['word/comments.xml'])).toContain('Private author');
+  expect(files['word/document.xml']).toEqual(unzipSync(bytes)['word/document.xml']);
+});
 
 test('Word format inspection distinguishes mixed marks and excludes the unselected runs and header', async ({page})=>{
   await page.goto('/writing');
@@ -18,18 +125,18 @@ test('Word format inspection distinguishes mixed marks and excludes the unselect
   const result=await page.evaluate(async bytes=>{
     const {projectWord}=await import('/src/app/writing/formats.ts' as string);
     const {encodeWordSource}=await import('/src/app/writing/wordRoundTrip.ts' as string);
-    const {readWordFormat,formatDocument}=await import('/src/app/writing/wordFormatActions.ts' as string);
+    const {readWordContext,formatDocument}=await import('/src/app/writing/wordFormatActions.ts' as string);
     const original=new Uint8Array(bytes);
     const doc={markdown:await projectWord(original),docx:encodeWordSource(original)};
     const last={anchor:{paragraph:0,offset:13},head:{paragraph:0,offset:9},text:'word'};
-    const mixed=await readWordFormat(doc);
-    const selected=await readWordFormat(doc,last);
-    const uniform=await formatDocument(doc,{bold:false,font:'Arial',size:12});
-    return {mixed,selected,uniform:await readWordFormat(uniform)};
+    const {wordFormat:mixed}=await readWordContext(doc);
+    const {wordFormat:selected}=await readWordContext(doc,last);
+    const uniform=await formatDocument(doc,{bold:false,font:'Arial',size:12,align:'center'});
+    return {mixed,selected,uniform:(await readWordContext(uniform)).wordFormat};
   },Array.from(bytes));
   expect(result.mixed).toMatchObject({font:'mixed',size:'mixed',bold:'mixed',italic:false});
   expect(result.selected).toMatchObject({font:'Courier New',size:15,bold:true});
-  expect(result.uniform).toMatchObject({font:'Arial',size:12,bold:false});
+  expect(result.uniform).toMatchObject({font:'Arial',size:12,bold:false,align:'center'});
   expect(JSON.stringify(result)).not.toMatch(/Hidden header|Consolas|word and/);
 });
 

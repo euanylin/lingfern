@@ -1,17 +1,20 @@
 import { useEffect, useId, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { dismissOnScroll } from '../SettingsPicker';
+import { useExitPresence } from '../DisclosurePanel';
+import { JumpToLatest } from './ChatControls';
 import type { WritingCopy } from './copy';
 import { WritingIcon } from './WritingIcon';
 
-export function AssistantHeader({ t, title, menuButton, viewSwitch, onBack, onClose, onNew, onHistory, busy, children }: {
+export function AssistantHeader({ t, title, menuButton, viewSwitch, onBack, onClose, onNew, onHistory, jump, busy, children }: {
   t: WritingCopy; title: string; children: ReactNode;
   onNew: () => void; onHistory: () => void; busy: boolean;
   menuButton: RefObject<HTMLButtonElement | null>; viewSwitch: RefObject<HTMLButtonElement | null>;
-  onBack?: () => void; onClose: () => void;
+  onBack?: () => void; onClose: () => void; jump?: (pointer:boolean) => void;
 }) {
   const id = useId();
   const [menu, setMenu] = useState(false);
   const menuList = useRef<HTMLDivElement>(null);
+  const present = useExitPresence(menu, menuList);
   const dismiss = () => {
     setMenu(false);
     menuButton.current?.focus({ preventScroll: true });
@@ -38,6 +41,7 @@ export function AssistantHeader({ t, title, menuButton, viewSwitch, onBack, onCl
     </div>
     <div className="writing-chat-controls">
       {!onBack && <>
+        <JumpToLatest label={t.jumpLatest} jump={jump}/>
         <button type="button" className="button writing-icon-button" aria-label={t.newChat} title={t.newChat}
           disabled={busy} onClick={onNew}><WritingIcon name="rename"/></button>
         <button type="button" className="button writing-icon-button" aria-label={t.chatHistory} title={t.chatHistory}
@@ -51,7 +55,7 @@ export function AssistantHeader({ t, title, menuButton, viewSwitch, onBack, onCl
         <button type="button" ref={menuButton} className="button writing-icon-button" aria-label={t.assistantMenu} title={t.assistantMenu}
           aria-expanded={menu} aria-haspopup="menu" aria-controls={menu ? id : undefined}
           onClick={() => setMenu(value => !value)}><WritingIcon name="sliders"/></button>
-        {menu && <div className="writing-chat-menu-list" id={id} role="menu" aria-label={t.assistantMenu} ref={menuList}
+        {present && <div className="writing-chat-menu-list" id={id} role="menu" aria-label={t.assistantMenu} ref={menuList} inert={!menu}
           onClick={event => { if ((event.target as Element).closest('button:enabled')) dismiss(); }}
           onKeyDown={event => {
             if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return;

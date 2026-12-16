@@ -141,22 +141,85 @@ it('never hides a local integrity failure behind an automatic download', async (
   expect(installSourcePack).not.toHaveBeenCalled();
 });
 
-it('gives eligible listening topics equal turns even when one has more downloadable packs', async () => {
-  const available = sourcePacks.filter(pack => pack.skill === 'listening' && pack.minSeconds !== null && pack.minSeconds <= 25);
+it.each(['reading', 'listening'] as const)('gives eligible %s topics equal turns even when one has more downloadable packs', async skill => {
+  const available = sourcePacks.filter(pack => pack.skill === skill && (skill === 'listening'
+    ? pack.minSeconds !== null && pack.minSeconds <= 25 : pack.minWords !== null && pack.minWords <= 220));
   const literature = available.filter(pack => pack.topic === 'literature').slice(0, 2);
   const sport = available.find(pack => pack.topic === 'sport')!;
   const remaining = [...literature, sport];
   const installed = new Set(sourcePacks.filter(pack => !remaining.includes(pack)).map(pack => pack.id));
   vi.mocked(loadSpokenCorpora).mockResolvedValue([]);
+  vi.mocked(loadReadingCorpus).mockResolvedValue({ version: 1, records: [], failures: [] });
   const draw = vi.spyOn(crypto, 'getRandomValues');
   for (let seed = 0; seed < 4; seed++) {
     draw.mockReturnValue(new Uint32Array([seed, 0]));
     vi.mocked(installedSourcePacks).mockResolvedValueOnce(installed);
-    await prepareCorpusPractice({ ...base, skill: 'listening', online: true, preferences: { listening: 'B2', interests: [], step: 4, completed: true } });
+    await prepareCorpusPractice({ ...base, skill, online: true, preferences: { [skill]: 'B2', interests: [], step: 4, completed: true } });
   }
   const ids = vi.mocked(installSourcePack).mock.calls.map(([id]) => id);
   expect(ids.filter(id => id === sport.id)).toHaveLength(2);
   expect(literature.map(pack => ids.filter(id => id === pack.id).length)).toEqual([1, 1]);
+});
+
+it('balances installed listening by topic, keeps both packs reachable and skips exhausted previews', async () => {
+  const { inspectCommunityPack } = await import('../src/data/communityPack');
+  const packs = ['listening-literature-3001ad98a847', 'listening-literature-1b5e84790cc6', 'listening-sport-27c1d7a392a2'];
+  const banks = await Promise.all(packs.map(async id => (await inspectCommunityPack(new Uint8Array(readFileSync(`public/source-packs/${id}.zip`)))).spoken!));
+  vi.mocked(loadSpokenCorpora).mockResolvedValue(banks);
+  vi.mocked(spokenCorpusLesson).mockReturnValue(JSON.parse(readFileSync('tests/fixtures/content/a1-listening.json', 'utf8')));
+  const draw = vi.spyOn(crypto, 'getRandomValues');
+  const request = { ...base, skill: 'listening' as const, preferences: { listening: 'B2' as const, interests: [], step: 4, completed: true } };
+  for (let seed = 0; seed < 6; seed++) {
+    draw.mockReturnValue(new Uint32Array([seed, 0]));
+    await prepareCorpusPractice(request);
+  }
+  const hashes = vi.mocked(spokenCorpusLesson).mock.calls.map(([bank]) => bank.communityPackageId);
+  expect(banks.map(bank => hashes.filter(id => id === bank.communityPackageId).length)).toEqual([1, 1, 4]);
+  await prepareCorpusPractice({ ...request, previewRoots: new Set(banks[2].records.map(record => record.rootId)) });
+  expect(vi.mocked(spokenCorpusLesson).mock.calls.at(-1)![0].communityPackageId).not.toBe(banks[2].communityPackageId);
+  expect(installSourcePack).not.toHaveBeenCalled();
+});
+
+it('balances eligible reading topics across source sizes and prefers two unfamiliar works', async () => {
+  const core = await vi.importActual<typeof import('../src/core/corpus')>('../src/core/corpus');
+  const { exposures } = await import('../src/data/db');
+  const bank = readingBank();
+  const text = 'The museum opened in 1981. The library was rebuilt in 1995. Visitors explored the collection.';
+  bank.records = bank.records.slice(0, 6).map(record => ({ ...record,
+    passages: [{ ...record.passages[0], text, wordCount: text.split(' ').length, language: undefined, task: undefined }] }));
+  vi.mocked(loadReadingCorpus).mockResolvedValue(bank);
+  vi.mocked(corpusLesson).mockImplementation(core.corpusLesson);
+  const draw = vi.spyOn(crypto, 'getRandomValues');
+  const profileId = 'topic-reading-repeat';
+  const request = { ...base, profileId, skill: 'reading' as const, preferences: { reading: 'B2' as const, interests: [], step: 4, completed: true } };
+  const roots: string[] = [];
+  for (let seed = 0; seed < 3; seed++) {
+    draw.mockReturnValue(new Uint32Array([seed, 0]));
+    const { lesson } = await prepareCorpusPractice(request);
+    roots.push(lesson!.materials[0].rootId);
+  }
+  expect(roots).toEqual([bank.records[0].rootId, bank.records[5].rootId, bank.records[0].rootId]);
+  try {
+    await exposures.bulkPut(roots.slice(0, 2).map(rootId => ({ profileId, rootId, firstSeenAt: '2026-11-24T00:00:00.000Z' })));
+    const { lesson } = await prepareCorpusPractice(request);
+    expect(lesson!.materials.every(material => !roots.includes(material.rootId))).toBe(true);
+    expect(new Set(lesson!.materials.map(material => material.rootId)).size).toBe(2);
+  } finally { await exposures.where('profileId').equals(profileId).delete(); }
+});
+
+it('keeps short apartment tables intact even with enough one-point alternatives', async () => {
+  const core = await vi.importActual<typeof import('../src/core/corpus')>('../src/core/corpus');
+  const bank = readingBank();
+  bank.records = bank.records.filter(record => ['voa-article-3113733', 'lingfern-dialogue-iris'].includes(record.rootId));
+  vi.mocked(loadReadingCorpus).mockResolvedValue(bank);
+  vi.mocked(corpusLesson).mockImplementation(core.corpusLesson);
+  vi.spyOn(crypto, 'getRandomValues').mockReturnValue(new Uint32Array([0, 0]));
+  const { lesson } = await prepareCorpusPractice({ ...base, skill: 'reading', preferences: { reading: 'A1', interests: [], step: 4, completed: true } });
+  expect(lesson?.materials).toHaveLength(2);
+  for (const material of lesson!.materials) {
+    expect(material.questions[0]).toMatchObject({ kind: 'table', prompt: 'Write each person’s apartment code.' });
+    expect(material.quantity).toMatchObject({ baseline: 1, target: 2, actual: 2, reasons: ['intact-groups'] });
+  }
 });
 
 it('tries unfamiliar installed listening works across packs and reuses familiar works on exhaustion', async () => {

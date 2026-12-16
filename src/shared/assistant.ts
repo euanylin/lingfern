@@ -76,7 +76,7 @@ export function containsCredential(value: string, keys: readonly string[] = []) 
 // No model-supplied status is proof of an editor transaction.
 export function visibleAnswer(text: string) {
   const result = text.replace(/<(think|thinking|analysis)>[\s\S]*?(?:<\/\1>|$)/gi,'').trim();
-  if (!result || /^(?:\x60{3}|~~~)json\b|\{\s*"(?:intent|edits|replacement|tool_calls|patches|workJson|valueJson)"\s*:|<\/?(?:tool_call|function_call)>/i.test(result)) throw Error('INVALID_RESPONSE');
+  if (!result || /^(?:\x60{3}|~~~)json\b|\{\s*"(?:intent|edits|replacement|tool_calls|patches|wordPatches|workJson|valueJson)"\s*:|<\/?(?:tool_call|function_call)>/i.test(result)) throw Error('INVALID_RESPONSE');
   const status = result.replace(/[*_\x60]/gu,'').replace(/^(?:好的|好|sure|ok(?:ay)?|of course)[，,。!！.\s]+/iu,'');
   const zh = /^(?:我)?已(?:经|經)?(?:成功)?(?:完成|修改|修正|改好|调整|調整|应用|套用|保存|更新|替换|替換|添加|刪除|删除|撤销|撤銷|[将將把].{0,80}(?:改|换|換|移|删|刪|保存))|^(?:已)?(?:修改|修正|调整|調整)(?:好了|完毕|完畢|完成)/u;
   const en = /^(?:done\b|(?:i(?:['’]ve| have)?|(?:the |your )?(?:edits?|changes?|document|tree|draft) (?:has|have) been)\s+(?:successfully\s+)?(?:applied|edited|updated|changed|modified|replaced|revised|rewritten|fixed|saved|removed|added|undone)\b)/iu;
@@ -112,7 +112,10 @@ export function toolAccumulator(path: AssistantPath) {
       if (typeof fn.name === 'string') {
         if (fn.name !== name || name !== assistantTools[path]) name += fn.name;
       } else if (fn.name != null) invalid = true;
-      append(call.index ?? 0, fn.arguments);
+      // A compatible API may have decoded the complete arguments object.
+      // Still bind the name, call ID and index, and require a terminal frame.
+      const input = fn.arguments;
+      append(call.index ?? 0, input && typeof input==='object' && !Array.isArray(input) ? JSON.stringify(input) : input);
     },
     start(index: unknown, tool: unknown, input: unknown, whole = false) {
       if (source || typeof tool !== 'string' || input != null && (typeof input !== 'object' || Array.isArray(input))) {

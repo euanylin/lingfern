@@ -100,12 +100,93 @@ it('keeps requests for changes separate from requests to compare alternatives',(
 
 it('protects the wording when only a formatting change was requested',()=>{
   for (const text of ['只改格式','仅调整排版，不要改正文','只加粗','只改字體','Formatting only.','Only change the font size.',
+    '按照最最标准的格式调整一下','格式哪里可以优化的，处理一下','優化排版','Improve the layout',
     'Change the font without changing the text.']) {
     expect(formatOnlyRequest(text),text).toBe(true);
     expect(writingReadOnly(text),text).toBe(false);
+    expect(assistantQuestion(text),text).toBe(false);
   }
+  expect(assistantQuestion('格式哪里可以优化？')).toBe(true);
+  for (const denial of ['不要调整格式','不要修改，看看排版哪里可以优化','Do not change the formatting.'])
+    expect(writingReadOnly(denial),denial).toBe(true);
   for (const text of ['Format the text and correct the grammar','重写段落并保留格式','What font is this?']) {
     expect(formatOnlyRequest(text),text).toBe(false);
+  }
+});
+
+it('limits Word formatting and anchored changes to the exact layout supplied for this request',()=>{
+  const file={...doc,markdown:'# Title\n\nWord word\n\nWord word'};
+  const layout={count:3,styles:['Heading1'],page:{left:2},paragraphs:[
+    {n:1,text:'Title'},{n:2,text:'Word word',target:'p2'},{n:3,text:'Word word',target:'p3'},
+  ],parts:[{target:'header1.1',text:'Header'}]};
+  const plan=(row:object,selection=false)=>writingPlan(JSON.stringify({intent:'edit',proposals:[{id:'current',...row}]}),
+    {...file,selection},false,undefined,layout);
+  const format={paragraphs:[
+    {from:1,styleId:'Heading1',textAlign:'centre',fontSize:'小五',color:'#ff00aa'},
+    {from:2,to:3,firstLineIndent:'18pt',spacingAfter:'6磅',lineSpacing:{rule:'multiple',value:1.5}},
+    {from:2,quote:'Word',italic:true},
+  ]};
+  expect(plan({format,patches:[],replacement:file.markdown})).toMatchObject({rows:[{format:{paragraphs:[
+    {style:'Heading1',align:'center',size:9,color:'FF00AA'},
+    {firstLineIndent:18,spaceAfter:6,lineSpacing:1.5,lineRule:'multiple'},{quote:'Word',italic:true},
+  ]}}]});
+  for (const row of [{from:0,bold:true},{from:1,to:4,italic:true},{from:2,quote:'ord',bold:true},
+    {from:2,quote:'word',align:'center'},{from:1,style:'Unknown'},{from:3,to:1,size:10},{from:2,lineSpacing:'2pt'},
+    {from:1,lineSpacing:240},{from:1,align:'right',textAlign:'left'},{from:2,quote:'absent',italic:true}]) {
+    expect(()=>plan({format:{paragraphs:[row]}}),JSON.stringify(row)).toThrow();
+  }
+  const wordPatches=[{target:'p3',before:'Word',after:'Revised'},{target:'header1.1',before:'Header',after:'Title'}];
+  expect(plan({wordPatches})).toMatchObject({rows:[{wordPatches}]});
+  const another={target:'p3',before:'word',after:'Word'};
+  expect(plan({wordPatches:[...wordPatches,another]})).toMatchObject({rows:[{wordPatches:[...wordPatches,another]}]});
+  expect(()=>plan({wordPatches:[...wordPatches,{...another,before:'Word wo'}]})).toThrow('WRITING_PATCH');
+  expect(()=>plan({wordPatches:[{...another,after:'\u0000'}]})).toThrow('WRITING_PATCH');
+  expect(plan({format:{page:{top:'25mm',left:'2.54 cm'},paragraphs:[{startParagraph:1,endParagraph:2,firstLineIndent:'0.5 in'}]}}))
+    .toMatchObject({rows:[{format:{page:{top:2.5,left:2.54},paragraphs:[{from:1,to:2,firstLineIndent:36}]}}]});
+  expect(()=>plan({wordPatches},true)).toThrow('SCOPE');
+  expect(()=>plan({format:{page:{top:2}}},true)).toThrow('SCOPE');
+  expect(()=>plan({wordPatches,format})).toThrow();
+  for (const target of ['footer1.1','p1','p4','../../document.xml']) {
+    expect(()=>plan({wordPatches:[{...wordPatches[0],target}]})).toThrow('WRITING_PATCH');
+  }
+});
+
+it('ignores unused compatible API fields but keeps ambiguous answers for review',()=>{
+  const file={...doc,markdown:'Example'};
+  const proposal={id:'current',format:{lineSpacing:'1.5倍'},title:'',wordPatches:[],patches:[],replacement:null};
+  const change=(answer:string)=>JSON.stringify({intent:'edit',answer,proposals:[proposal]});
+  expect(writingPlan(change(''),file,false)).toMatchObject({intent:'edit',rows:[{format:{lineSpacing:1.5}}]});
+  expect(writingPlan(change('Already applied.'),file,false)).toMatchObject({intent:'suggest'});
+  expect(()=>writingPlan(change('Done.'),file,true)).toThrow('SCOPE');
+  expect(writingPlan('{"intent":"answer","answer":"Read only.","proposals":[]}',file,true)).toEqual({kind:'answer',text:'Read only.'});
+  for (const instruction of ['标题居中，正文设置为 1.5 倍行距','设置段落缩进','Change the font to Arial','請統一字體'])
+    expect(formatOnlyRequest(instruction),instruction).toBe(true);
+  expect(formatOnlyRequest('Change the font, then create another file')).toBe(false);
+});
+
+it('only addresses the paragraph numbers present in the current long document excerpts',()=>{
+  const file={...doc,markdown:'Opening\n'+'x'.repeat(100000)+'\nLast'};
+  const partial=writingWindow(file.markdown);
+  const layout={count:3,paragraphs:[{n:1,text:'Opening'},{n:3,text:'Last'}]};
+  const change=(from:number,to?:number)=>writingPlan(JSON.stringify({intent:'edit',proposals:[
+    {id:'current',format:{paragraphs:[{from,to,italic:true}]}}]}),file,false,partial,layout);
+  expect(change(3)).toMatchObject({intent:'edit'});
+  expect(()=>change(2)).toThrow('WRITING_STYLE');
+  expect(()=>change(1,3)).toThrow('WRITING_STYLE');
+});
+
+it('advertises scoped paragraph rules across providers without authorizing text, page or story edits in selections',()=>{
+  const content=JSON.stringify({module:'writing',documentScope:'selection',documents:[{...doc,markdown:'Title'}],
+    wordLayout:{count:1,paragraphs:[{n:1,text:'Title'}]},formatOnly:true,formatRequest:true});
+  for (const provider of ['openai','anthropic','google','custom','deepseek'] as const) {
+    const protocol=assistantProtocol('/api/writing/generate',provider,content);
+    const [tool]=JSON.parse(JSON.stringify(protocol.definitions));
+    const schema=tool.function?.parameters ?? tool.input_schema ?? tool.functionDeclarations[0].parameters;
+    const proposal=schema.properties.proposals.items.properties;
+    expect(Object.keys(proposal).sort()).toEqual(['format','id']);
+    expect(proposal.format.properties).not.toHaveProperty('page');
+    expect(proposal.format.properties.paragraphs.items.properties).toMatchObject({lineSpacing:{type:'number'},quote:{type:'string'}});
+    expect(protocol.system).toContain('format.paragraphs');
   }
 });
 

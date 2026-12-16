@@ -278,6 +278,31 @@ export function corpusPreferenceScore(title: string, text: string, interests: Pr
   const distance = point ? Math.floor(Math.abs(load - target[point]) / 1.25) : 0;
   return -distance * 100 + Math.min(40, corpusInterestScore(title, text, interests, seed));
 }
+// In the complete 18-topic collection the six historically sparse topics share
+// 60% of local draws. Cap their extra turns when fewer other topics are present.
+const sparseTopics = new Set(['travel', 'daily-life', 'language', 'food', 'environment', 'sport']);
+export type TopicDraw<T> = { seed: number; group: (item: T) => string };
+export function topicPool<T>(items: T[], { seed, group }: TopicDraw<T>, mode: 'local' | 'download' = 'local') {
+  const groups = new Map<string, T[]>();
+  for (const item of items) {
+    const key = group(item);
+    const bucket = groups.get(key);
+    if (bucket) bucket.push(item);
+    else groups.set(key, [item]);
+  }
+  if (!groups.size) return { pool: [], pick: undefined };
+  const turns = [...groups.keys()];
+  if (mode === 'local') {
+    const sparse = turns.filter(topic => sparseTopics.has(topic));
+    if (sparse.length && sparse.length < groups.size) {
+      turns.push(...sparse);
+      if (groups.size >= 3 * sparse.length) turns.push(...sparse);
+    }
+  }
+  const pool = groups.get(turns[seed % turns.length])!;
+  return { pool, pick: pool[Math.floor(seed / turns.length) % pool.length] };
+}
+
 export function corpusPreferencePool<T>(items: T[], describe: (item: T) => { title: string; text: string; seconds?: number }, interests: Preferences['interests'], seed: number, point?: Preferences['reading']): T[] {
   validateInterests(interests);
   if (!interests.length || !items.length) return items;

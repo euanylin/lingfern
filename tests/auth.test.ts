@@ -715,6 +715,31 @@ async function boundEnvironment() {
   return { ...result, invoke, scope };
 }
 
+test('a changed default branch requires a fresh binding before reads or writes', async () => {
+  const { invoke, fixture, upstream } = await boundEnvironment();
+  fixture.repository.default_branch = 'other';
+  upstream.mockClear();
+  for (const response of [
+    await invoke('/api/sync/changes?profileId=local-guest&metadata=1'),
+    await invoke('/api/sync/batches', await uploadValue()),
+  ]) {
+    expect(response.status).toBe(409);
+    expect(await response.json()).toEqual({ error: 'AUTHORISATION_CHANGED' });
+  }
+  expect(upstream.mock.calls.some(([url]) => url.includes('/commits/'))).toBe(false);
+  expect(fixture.batchWrites).toBe(0);
+});
+
+test('the Worker refuses new encrypted key uploads even from a legacy client', async () => {
+  const { invoke, fixture } = await boundEnvironment();
+  const { batch } = await uploadValue();
+  const value = JSON.stringify({ v: 1, kdf: 'PBKDF2-SHA256', iterations: 100000, salt: 'a'.repeat(16), iv: 'b'.repeat(12), data: 'c'.repeat(16) });
+  const legacy = await validateSyncBatch({ ...batch, events: [{ ...batch.events[0], type: 'setting', payload: { key: 'aiKeys', value } }] });
+  const response = await invoke('/api/sync/batches', { batch: legacy.batch, hash: legacy.hash });
+  expect(response.status).toBe(400);
+  expect(fixture.batchWrites).toBe(0);
+});
+
 test('fixed batch uploads confirm remote canonical content and duplicate retries never rewrite', async () => {
   const { invoke, fixture, scope } = await boundEnvironment(), value = await uploadValue();
   const first = await invoke('/api/sync/batches', value);
@@ -874,6 +899,18 @@ test('metadata listing and known immutable blobs avoid refetching local batches'
   expect(page.cursor).toBe(metadata.cursor);
   expect(page.scope).toEqual(metadata.scope);
   expect(upstream.mock.calls.filter(([url]) => url.includes('/git/blobs/') && !url.endsWith('d'.repeat(40)))).toHaveLength(count);
+});
+
+test('a disappeared pinned commit requests a rescan while the current branch stays readable', async () => {
+  const { invoke, fixture } = await boundEnvironment();
+  const path = '/api/sync/changes?profileId=local-guest&metadata=1';
+  const page = syncChangesSchema.parse(await (await invoke(path)).json());
+  fixture.snapshots.delete(page.commit);
+  fixture.head = 'f'.repeat(40);
+  const gone = await invoke(`${path}&cursor=${page.cursor}`);
+  expect(gone.status).toBe(400);
+  expect(await gone.json()).toEqual({ error: 'SYNC_CURSOR_INVALID' });
+  expect(await (await invoke(path)).json()).toMatchObject({ commit: fixture.head });
 });
 
 test('cursor tampering, cross-profile query and a changed binding fail without reading a batch', async () => {

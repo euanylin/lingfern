@@ -1,4 +1,4 @@
-/* Document and assistant panels share these controls on Writing and Trees. */
+/* Shared document and assistant panel controls. */
 .writing-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
 .writing-actions > :is(.button, .primary) { max-inline-size: 100%; padding: 6px 10px; overflow-wrap: anywhere; }
 .writing-panel[hidden], .writing-chat > [hidden] { display: none !important; }
@@ -12,7 +12,7 @@
 .writing-panel .setting-field { min-width: 0; min-height: 0; gap: 0; margin: 0; padding: 0; background: none; }
 .writing-file { position: relative; display: inline-flex; align-items: center; cursor: pointer; }
 .writing-file input { position: absolute; opacity: 0; inset: 0; width: 100%; height: 100%; cursor: inherit; }
-.writing-file:has(> input:focus-visible):where(:root:not([data-pointer-input]) *) { outline: 2px solid var(--focus); outline-offset: -2px; }
+:where(:root:not([data-pointer-input])) .writing-file:has(> input:focus-visible) { outline: 2px solid var(--focus); outline-offset: -2px; }
 .writing-documents-header, .writing-chat-header {
   position: relative; z-index: 3; display: flex; align-items: center; justify-content: space-between;
   min-height: 56px; gap: 4px; padding-block: 6px; padding-inline: 16px 8px;
@@ -28,25 +28,27 @@
 }
 .writing-resizer[data-side=left] { inset-inline-start: calc(var(--writing-docs) - 7px); }
 .writing-resizer[data-side=right] { inset-inline-end: calc(var(--writing-ai) - 7px); }
+.writing-resizer[data-side=left][data-closing] ~ .writing-documents,
+.writing-resizer[data-side=right][data-closing] ~ .writing-assistant { opacity: .45; }
 .writing-resizer::after {
   content: ''; position: absolute; inset-block: 0; inset-inline: 6px; border-radius: 2px;
   background: transparent; transition: background-color 140ms ease;
 }
-.writing-resizer:is(:focus-visible:where(:root:not([data-pointer-input]) *), :hover:where(:root:not([data-touch-input]) *), [data-dragging])::after { background: color-mix(in srgb, var(--ink) 22%, transparent); }
+.writing-resizer:is(:focus-visible:where(:root:not([data-pointer-input]) .writing-resizer), :hover:where(:root:not([data-touch-input]) .writing-resizer), [data-dragging])::after { background: color-mix(in srgb, var(--ink) 22%, transparent); }
 @media (prefers-reduced-motion: reduce) { .writing-resizer::after { transition: none; } }
 
 @media (prefers-reduced-motion: no-preference) {
-  :is(.writing-page, .tree-page) { --writing-ease: cubic-bezier(.23, 1, .32, 1); }
+  :is(.writing-page, .tree-page, .growth-create) { --writing-ease: cubic-bezier(.23, 1, .32, 1); }
 
   /* Keep hit targets and focus outlines stationary, even in the compact toolbar. */
-  :is(.writing-page, .tree-page) :is(button:enabled, a:any-link).writing-icon-button:not([aria-disabled=true]) {
-    & > :is(svg, span) { transition: scale 140ms var(--writing-ease); }
-    &.writing-toolbar-toggle:where(:root[data-pointer-input] *) > svg { transition-property: scale, transform; }
+  :is(.writing-page, .tree-page, .growth-create) :is(button:enabled, a:any-link, label.writing-attach:has(input:enabled)).writing-icon-button:not([aria-disabled=true]) {
+    & > :is(svg, span) { scale: var(--icon-scale, none); transition: scale var(--icon-speed, 140ms) var(--writing-ease); }
+    :where(:root[data-pointer-input]) &:is(.writing-toolbar-toggle,.writing-skill-picker) > svg { transition-property: scale, transform; }
     @media (hover: hover) and (pointer: fine) {
-      &:hover:where(:root:not([data-touch-input]) *) > :is(svg, span) { scale: 1.06; }
+      &:hover:where(:root:not([data-touch-input]) .writing-icon-button) { --icon-scale: 1.06; }
     }
-    &:is(:active, [data-touch-active]):where(:root[data-pointer-input] *) > :is(svg, span) {
-      scale: .94; transition-duration: 100ms;
+    &:is(:active, [data-touch-active]):where(:root[data-pointer-input] .writing-icon-button) {
+      --icon-scale: .94; --icon-speed: 100ms;
     }
   }
 
@@ -78,9 +80,12 @@
     }
     & .writing-skill-menu { transform-origin: bottom left; }
     & .writing-skill-menu:dir(rtl) { transform-origin: bottom right; }
-    & :is(.writing-dropdown, .writing-documents-menu, .writing-chat-menu-list, .writing-skill-menu) {
+    & :is(.writing-dropdown, .writing-documents-menu, .writing-chat-menu-list, .writing-skill-menu:not([data-command])) {
       transition: opacity 150ms ease, scale 160ms var(--writing-ease);
       @starting-style { opacity: 0; scale: .97; }
+    }
+    & :is(.writing-chat-menu-list, .writing-skill-menu)[inert] {
+      opacity: 0; scale: .97; transition-duration: 125ms;
     }
   }
 }

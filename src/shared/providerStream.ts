@@ -122,6 +122,7 @@ export function replyDecoder(path: AssistantPath, provider?: WritingProvider) {
     const text = record(content) ? parts(content.parts ?? [],'google') : '';
     if (full && !candidate.finishReason) throw Error('PROVIDER_INTERRUPTED');
     const reason = candidate.finishReason;
+    if (reason === 'MALFORMED_FUNCTION_CALL') throw Error('INVALID_TOOL');
     if (reason && reason !== 'STOP' && reason !== 'MAX_TOKENS' && !blocked.has(String(reason))) throw Error('PROVIDER_INTERRUPTED');
     return frame(text,reason);
   }

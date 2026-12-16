@@ -3,7 +3,8 @@ import { WritingIcon } from './WritingIcon';
 import type { skillPacks } from './skillPacks';
 import { SettingsPicker } from '../SettingsPicker';
 import { McpControls } from './McpControls';
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useId, useLayoutEffect, useRef, useState } from 'react';
+import { DisclosurePanel } from '../DisclosurePanel';
 import { fromExtensionFile, importExtensions, removeExtension, saveExtensions, type ExtensionKind, type WritingExtension } from './extensionStore';
 import { z } from 'zod';
 import type { WritingCopy } from './copy';
@@ -20,6 +21,7 @@ export function Extensions({ profileId, packs, items, t, onDisable, onContext, o
   const [github, setGithub] = useState(false);
   const [deleting, setDeleting] = useState<string>();
   const [expanded, setExpanded] = useState<string>();
+  const packId = useId();
   const [repository, setRepository] = useState('');
   const [commit, setCommit] = useState('');
   const [path, setPath] = useState('');
@@ -117,20 +119,20 @@ export function Extensions({ profileId, packs, items, t, onDisable, onContext, o
           {item.enabled && item.kind === 'mcp' && <McpControls key={item.content} content={item.content} t={t} onContext={onContext}/>}
         </li>)}</ul></>}
       <h3>{t.builtInPacks}</h3>
-      <div className="writing-packs">{packs.map(pack => {
+      <div className="writing-packs">{packs.map((pack,index) => {
         const count = pack.skills.filter(item => item.installed).length;
         const open = expanded === pack.name;
         return <div key={pack.name}>
           <div className="writing-pack-row">
-            <button className="button writing-pack-name" aria-expanded={open} onClick={() => setExpanded(open ? undefined : pack.name)}>
+            <button className="button writing-pack-name" aria-expanded={open} aria-controls={packId+'-'+index} onClick={() => setExpanded(open ? undefined : pack.name)}>
               <WritingIcon name="chevron"/>
               <span>{pack.label}<small dir="ltr">@{pack.name} · {count}/{pack.skills.length}</small></span>
             </button>
             {manage(pack.label, pack.skills.map(item => item.id), count > 0)}
           </div>
-          {open && pack.skills.map(item => <div className="writing-pack-row writing-pack-member" key={item.id}>
+          <DisclosurePanel id={packId+'-'+index} open={open}>{()=>pack.skills.map(item => <div className="writing-pack-row writing-pack-member" key={item.id}>
             <span dir="auto">{item.label}</span>{manage(item.label, [item.id], item.installed)}
-          </div>)}
+          </div>)}</DisclosurePanel>
         </div>;
       })}</div>
       <details className="writing-extension-help">

@@ -22,7 +22,7 @@ type Turn<T> = {
 };
 
 const recoverable = new Set(['INVALID_TOOL','INVALID_RESPONSE','UNCONFIRMED_RESULT','SKILL_UNAVAILABLE','TREE_REFERENCE','TREE_REPLY','TREE_POSITION','TREE_ROOT',
-  'TREE_DUPLICATE','TREE_LEAF','TREE_EMPTY','TREE_CYCLE','TREE_CONFLICT','TREE_ORDER','TREE_YIELD','TREE_LINK','TREE_RULE','WRITING_PATCH']);
+  'TREE_DUPLICATE','TREE_LEAF','TREE_EMPTY','TREE_CYCLE','TREE_CONFLICT','TREE_ORDER','TREE_YIELD','TREE_LINK','TREE_RULE','WRITING_PATCH','WRITING_STYLE']);
 
 // Only validation failures get a repair turn. Recheck the live revision on
 // both sides of every await. The parser must return a plan without side effects.

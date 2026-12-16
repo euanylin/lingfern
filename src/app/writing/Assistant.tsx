@@ -1,5 +1,5 @@
 import { liveQuery } from 'dexie';
-import { lazy, memo, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { saveWritingEdits } from '../../data/writing';
 import { removeChat, sameConversation, saveChat, type Conversation } from '../../data/assistantChats';
 import { writingFields, writingLimit, type WritingRevision } from '../../shared/writing';
@@ -7,20 +7,18 @@ import { assistantTurn } from '../api/turn';
 import { useAssistantRequests, type AssistantRequest } from '../api/request';
 import { writingSkillLabels, writingSkillRun, writingSkills } from './skillContext';
 import { messages } from '../../locales';
-import { assistantQuestion, assistantSource, suggestionsRequested, formatOnlyRequest, writingMessageLimit, writingPlan, writingWindow, writingFormatRequest, writingReadOnly, splitChatExhibits, showsChatExhibit, type ChatExhibit, type WritingFormat, type WritingMessage, type WritingAttachment } from '../../shared/writingAi';
-import { addAttachments, attachmentLabel, type AttachmentFailure } from './attachments';
+import { assistantQuestion, assistantSource, suggestionsRequested, formatOnlyRequest, writingMessageLimit, writingPlan, writingWindow, writingFormatRequest, writingReadOnly, splitChatExhibits, showsChatExhibit, type ChatExhibit, type WritingFormat, type WritingMessage } from '../../shared/writingAi';
+import { addAttachments, attachmentLabel, providerAttachments, type AttachmentFailure, type LocalAttachment } from './attachments';
 import { AssistantHeader } from './AssistantHeader';
 import { ChatHistory } from './ChatHistory';
-import { ChatProgress, ReplyActions, JumpToLatest } from './ChatControls';
+import { ChatFeedback, ChatSubmit, ChatProgress, ReplyActions } from './ChatControls';
 import { containsCredential } from '../../shared/assistant';
 import { ChatReply } from './ChatReply';
 import { AssistantModelPicker, AssistantModelSettings, useAssistantModels } from '../api/AssistantModels';
 import { WritingIcon } from './WritingIcon';
 import { AssistantMark } from './AssistantMark';
 import { EmptyQuote } from './EmptyQuote';
-import type { WritingDiffProps } from './WritingDiff';
-import { downloadTextFile } from '../downloadTextFile';
-import { fileStem } from './files';
+import { AppliedChanges, PendingChanges, ProposalHistory, formatSummary, patchSummary, type Proposal } from './WritingChanges';
 import { skillPacks } from './skillPacks';
 import { useChatScroll } from '../api/useChatScroll';
 import { SkillInput, useComposerHeight } from './SkillInput';
@@ -31,42 +29,16 @@ import { researchSkills, researchAllowsEdits, selectResearchSkills } from './res
 import type { Locale } from '../../shared/locale';
 import { replyFailureText } from '../api/provider';
 import type { WritingCopy } from './copy';
+import type { WordTargets } from '../../shared/wordAssistant';
 import type { DocumentSelection } from './offsets';
 import './assistant.css';
 
 type ConversationMessage = WritingMessage & { proposalCount?: number };
-type Proposal = {
-  id: string; base?: WritingRevision; title: string; before: string; after: string; full: string;
-  format?: WritingFormat; word?: DocumentSelection['word']; start?:number; end?:number; alternative?:boolean; summary?:string;
-};
 
-const WritingDiff = memo(lazy(() => import('./WritingDiff').catch(() => ({
-  default: (props: WritingDiffProps) => <pre>{'text' in props ? props.text : props.before+'\n\n'+props.after}</pre>,
-}))));
-
-function ProposalHistory({title,text}: {title:string; text:string}) {
-  const [open,setOpen] = useState(false);
-  return <details onToggle={event => setOpen(event.currentTarget.open)}>
-    <summary>{title}</summary>
-    {open ? <Suspense fallback={text}><WritingDiff text={text}/></Suspense> : text}
-  </details>;
-}
-
-function formatSummary(format: WritingFormat, t: WritingCopy) {
-  const align = { left: t.wordAlignLeft, center: t.wordAlignCenter, right: t.wordAlignRight, justify: t.wordAlignJustify };
-  const mark = (on: boolean | undefined, label: string) => on === undefined ? '' : label + (on ? '' : ' ×');
-  return [
-    format.font && t.wordFont + ' ' + format.font,
-    format.size !== undefined && t.wordFontSize + ' ' + format.size,
-    mark(format.bold, t.fmtBold), mark(format.italic, t.fmtItalic), mark(format.underline, t.fmtUnderline), mark(format.strike, t.fmtStrike),
-    format.align && align[format.align],
-  ].filter(Boolean).join(' · ');
-}
-
-function Assistant({ profileId, removedSkills, locale, document, selection, blocked, t, onApplied, onClose, resizing, onReady }: {
+function Assistant({ profileId, removedSkills, locale, document, selection, blocked, t, onApplied, onClose, clearSelection, resizing, onReady }: {
   profileId: string; removedSkills?: string[]; locale: Locale; document?: WritingRevision; selection?: DocumentSelection | null;
   blocked: boolean; t: WritingCopy; onApplied: (rows: WritingRevision[], open?: string) => Promise<boolean>;
-  resizing: boolean; onClose: () => void; onReady: (ready: boolean) => void;
+  clearSelection: () => void; resizing: boolean; onClose: () => void; onReady: (ready: boolean) => void;
 }) {
   const [error, setError] = useState('');
   const api = useAssistantModels(profileId, () => setError(t.error));
@@ -75,7 +47,7 @@ function Assistant({ profileId, removedSkills, locale, document, selection, bloc
   const activeModel = api.active?.item;
   const credential = api.active?.credential;
   const [prompt, setPrompt] = useState('');
-  const [attachments, setAttachments] = useState<WritingAttachment[]>([]);
+  const [attachments, setAttachments] = useState<LocalAttachment[]>([]);
   const attachCurrent = useRef(attachments);
   attachCurrent.current = attachments;
   const [readingFiles, setReadingFiles] = useState(false);
@@ -154,10 +126,12 @@ function Assistant({ profileId, removedSkills, locale, document, selection, bloc
   const returnToModel = useRef(false);
   const previousView = useRef(view);
   const [running, setRunning] = useState(false);
+  const [progress,setProgress] = useState<'readingDocument'|'running'|'checkingReply'>('running');
   const { thread, pinThread, jump } = useChatScroll(view === 'chat', running, history.at(-1));
   const [applying, setApplying] = useState(false);
   const [proposals, setProposals] = useState<Proposal[]>([]);
-  const [undone, setUndone] = useState<{ proposal: Proposal; saved: WritingRevision; previousId?: string }[]>([]);
+  const [undone, setUndone] = useState<{ proposal: Proposal; saved: WritingRevision; previousId?: string; replyAt:number; shown:boolean }[]>([]);
+  const currentEdit = undone.find(item=>item.saved.id===document?.id && item.saved.revision===document?.revision);
   const [extensionItems, setExtensions] = useState<WritingExtension[]>([]);
   const [active, setActive] = useState<string[]>([]);
   const packs = useMemo(() => skillPacks(t, removedSkills), [t, removedSkills]);
@@ -253,7 +227,7 @@ function Assistant({ profileId, removedSkills, locale, document, selection, bloc
     const research = skills.research.length > 0;
     const adviceSkill = !!skills.builtIn.length && skills.builtIn.every(item => item.purpose !== 'revision');
     const manualRead = active.length > 0 && (research ? !researchAllowsEdits(skills.research) : adviceSkill);
-    const readOnly = redo ? lastSkills.current!.readOnly
+    let readOnly = redo ? lastSkills.current!.readOnly
       : selectedRun ? selectedRun.readOnly : manualRead || writingReadOnly(instruction) || assistantQuestion(instruction);
     const suggest = !selectedRun && !readOnly && suggestionsRequested(instruction);
     const formatOnly = !selectedRun && !readOnly && formatOnlyRequest(instruction);
@@ -266,7 +240,7 @@ function Assistant({ profileId, removedSkills, locale, document, selection, bloc
       (!range || item.start === range.start && item.end === range.end) : !range;
     const pending = proposals.map((item,index) => validProposal(item)
       ? {choice:index+1,title:item.title,after:(item.summary ?? item.after).slice(0,1200)} : {choice:index+1,stale:true});
-    const canUndo = !range && undone.length > 0 && undone.every(item => item.saved.revision === document?.revision);
+    const canUndo = !range && !!currentEdit && undone.length===1;
     const lastEdit = canUndo && undone[0].proposal;
     const context = {
       ...(lastEdit && {lastEdit:lastEdit.summary?.slice(0,1200) ?? {before:lastEdit.before.slice(0,600),after:lastEdit.after.slice(0,600)}}),
@@ -275,7 +249,6 @@ function Assistant({ profileId, removedSkills, locale, document, selection, bloc
       ...(!redo && attachments.length && { attachedFiles: attachments.map(({ kind, name }) => ({ kind, name })) }),
       documentScope: range ? 'selection' : document ? 'current' : 'none',
       ...(formatting && { formatRequest: true }),
-      ...(readOnly && { responseMode: 'chat only' }),
       ...(suggest && { suggestionsOnly: true }), ...(formatOnly && { formatOnly: true }),
     };
     // Omit previous document payloads from chat history.
@@ -299,29 +272,53 @@ function Assistant({ profileId, removedSkills, locale, document, selection, bloc
     if (sendingDraft) setPrompt('');
     setFailed(undefined);
     setRequestText(containsCredential(label,keys) ? '' : label); pinThread.current = true;
-    setError(''); setRunning(true);
+    setError(''); setProgress(document?.markdown.trim() ? 'readingDocument' : 'running'); setRunning(true);
     try {
-      const wordFormat = document?.docx && (!range || range.word)
-        ? await import('./wordFormatActions').then(({readWordFormat}) => readWordFormat(document,range?.word)).catch(() => undefined)
-        : undefined;
+      const word = document && (document.docx || document.markdown.trim()) && (!range || range.word)
+        && (document.docx || document.markdown.length<=writingMessageLimit || formatting)
+        ? await import('./wordFormatActions') : undefined;
+      const snapshot = word && document ? await word.readWordContext(document,range?.word,instruction).catch(()=>undefined) : undefined;
+      if (snapshot?.readOnly) readOnly = true;
+      const wordFormat = snapshot?.wordFormat;
+      const unchanged = (format:WritingFormat)=>!!word && !!wordFormat && word.sameWordFormat(wordFormat,format,snapshot.wordLayout);
+      let layout:WordTargets|undefined;
       signal.throwIfAborted();
       if (latest.current.blocked || latest.current.revision !== document?.revision) throw Error('WRITING_CONFLICT');
       const prior = previous.map(item => item.proposalCount ? {role:item.role,content:t.edit} : item);
       const plan = await assistantTurn({
         path:'/api/writing/generate', signal, keys, history:prior, stale:'WRITING_CONFLICT',
-        connection:{provider,model,key,anthropicMaxTokens:activeModel.anthropicMaxTokens,baseUrl:activeModel.baseUrl,attachments:redo ? [] : attachments,
+        connection:{provider,model,key,anthropicMaxTokens:activeModel.anthropicMaxTokens,baseUrl:activeModel.baseUrl,attachments:redo ? [] : providerAttachments(attachments,formatting),
           ...(selectedEffort && {effort:selectedEffort,adaptive:activeModel.effort?.adaptive})},
         current:() => operation.current() && currentDocument.current === scope.target
           && !latest.current.blocked && latest.current.revision === document?.revision,
         context:turn => {
-          const payload = {...context,wordFormat,...loadSkills(turn.skills)};
+          setProgress(turn.repair ? 'checkingReply' : 'running');
+          const payload = {...context,...(readOnly && {responseMode:'chat only'}),wordFormat,...loadSkills(turn.skills)};
           const available = writingMessageLimit - JSON.stringify({...payload,documents:[],repair:turn.repair && {code:turn.repair.code}}).length;
-          if (!docs.length || !excerpt && documentSize <= Math.min(74_000,available)) return {...payload,documents:docs};
-          const {markdown,...meta} = docs[0];
-          excerpt = writingWindow(markdown,turn.read?.offset,available - JSON.stringify(meta).length);
-          return {...payload,documents:[{...meta,...excerpt}]};
+          const partial = !!excerpt || documentSize > Math.min(74_000,available);
+          let documents:object[]=docs;
+          if (partial && docs.length) {
+            const {markdown,...meta} = docs[0];
+            excerpt = writingWindow(markdown,turn.read?.offset,available-JSON.stringify(meta).length-8);
+            documents=[{...meta,...excerpt}];
+          }
+          const budget=available-(excerpt ? JSON.stringify(documents).length : documentSize)-24;
+          layout = word?.fittedLayout(snapshot?.wordLayout,budget,excerpt && {markdown:source.markdown,view:excerpt});
+          return {...payload,wordLayout:layout,documents};
         },
-        parse:raw => writingPlan(raw,range ? {...docs[0],selection:true} : docs[0],readOnly,excerpt),
+        parse:(raw,turn) => {
+          setProgress('checkingReply');
+          const plan = writingPlan(raw,range ? {...docs[0],selection:true} : docs[0],readOnly,excerpt,layout);
+          // A layout request can elicit an unchanged Markdown echo or a
+          // repeat of the existing font. Ask for a scoped plan once.
+          if (formatOnly && !readOnly && !turn.repair && source.markdown.trim()) {
+            if (plan.kind==='changes' && (plan.intent==='edit' || plan.legacy)
+              && plan.rows.every(item=>item.replacement===source.markdown || !!item.format && unchanged(item.format)))
+              throw Error('WRITING_STYLE');
+            if (plan.kind==='answer' && plan.text===messages('structure')[locale].noChange) throw Error('WRITING_STYLE');
+          }
+          return plan;
+        },
       });
       signal.throwIfAborted();
       let proposalCount: number | undefined;
@@ -341,25 +338,34 @@ function Assistant({ profileId, removedSkills, locale, document, selection, bloc
             setProposals(items => items.filter(item => !chosen.includes(item)));
             reply = t.reject;
           } else {
-            const result = await accept(chosen,operation);
+            const result = await accept(chosen,operation,previous.length+1);
             if (!result) return;
             reply = result;
           }
         }
       }
       if (plan.kind === 'changes') {
-        if (selectedRun && plan.rows.some(item=>item.id!==document?.id || item.format)) throw Error('SCOPE');
+        if (selectedRun && plan.rows.some(item=>item.id!==document?.id || item.format || item.wordPatches)) throw Error('SCOPE');
         if (plan.legacy && (adviceSkill && !formatting || research && !researchAllowsEdits(skills.research))) throw Error('SCOPE');
         const candidates: Proposal[] = [];
-        const selection = {start:range?.start,end:range?.end,alternative:plan.alternatives};
+        const selection = {start:range?.start,end:range?.end,alternative:plan.alternatives,turn:previous.length+1};
         for (const item of plan.rows) {
+          if (item.wordPatches) {
+            if (!document || document.id!==item.id || range || formatOnly) throw Error('SCOPE');
+            if (item.wordPatches.every(row=>row.before===row.after)) continue;
+            const summary=patchSummary(item.wordPatches,t);
+            candidates.push({ ...selection,id:document.id,base:document,title:document.title,full:document.markdown,
+              before:'',after:summary,summary,wordPatches:item.wordPatches });
+            continue;
+          }
           if (item.format && item.replacement === undefined) {
             if (!document || document.id !== item.id || (range && !range.word)) throw new Error('SCOPE');
-            if (wordFormat && Object.entries(item.format).every(([field,value]) => Reflect.get(wordFormat,field) === value)) continue;
+            if (unchanged(item.format)) continue;
             candidates.push({ ...selection, id: document.id, base: document, title: document.title, before: range ? source.markdown : t.document,
               after: formatSummary(item.format, t), full: document.markdown, format: item.format, word: range?.word });
             continue;
           }
+          if (formatOnly && item.replacement===source.markdown && item.id===document?.id) continue;
           if (item.replacement === undefined || formatOnly || (item.format && range)) throw new Error('SCOPE');
           const beforeText = item.id === 'new' ? '' : source.markdown;
           const split = splitChatExhibits(item.replacement, beforeText);
@@ -368,7 +374,7 @@ function Assistant({ profileId, removedSkills, locale, document, selection, bloc
           if (!replacement && split.exhibits.length) continue;
           if (item.id === 'new') {
             if (research || range || !replacement.trim()) throw new Error('SCOPE');
-            candidates.push({ id: crypto.randomUUID(), title: item.title ?? t.untitled, before: '', after: replacement, full: replacement, format:item.format });
+            candidates.push({ ...selection, id: crypto.randomUUID(), title: item.title ?? t.untitled, before: '', after: replacement, full: replacement, format:item.format });
             continue;
           }
           if (!document || document.id !== item.id) throw new Error('SCOPE');
@@ -388,6 +394,7 @@ function Assistant({ profileId, removedSkills, locale, document, selection, bloc
         if (!next.length && !exhibits.length) reply = messages('structure')[locale].noChange;
         if (next.length) {
           const direct = !suggest && plan.intent !== 'suggest' && next.length === 1 && !exhibits.length
+            && !next[0].wordPatches?.some(row=>!row.after.trim())
             && !!next[0].after.trim() && (!next[0].base || next[0].full.trim().length > 0);
           if (direct) {
             const result = await accept(next,operation);
@@ -406,7 +413,7 @@ function Assistant({ profileId, removedSkills, locale, document, selection, bloc
       lastSkills.current = {...skills,run:selectedRun,readOnly};
       if (selectedRun && !redo) setActive(current=>current===active ? [] : current);
       const target = currentDocument.current, revision = latest.current.revision;
-      lastDocument.current = target && revision && (!range || revision === document?.revision)
+      lastDocument.current = target && revision && revision === document?.revision
         ? { id: target, revision, range } : undefined;
       // History may display the proposed wording, but cannot replay an edit command.
       const drawn = exhibits.map(item => item.lang === 'html' || item.lang === 'md' ? item.body : '```' + item.lang + '\n' + item.body + '\n```').join('\n\n');
@@ -422,6 +429,8 @@ function Assistant({ profileId, removedSkills, locale, document, selection, bloc
       interrupted(false);
       const emptyDraft = !range && !readOnly && !pending.length && !document?.markdown.trim();
       setError(error instanceof Error && error.message === 'WRITING_CONFLICT' ? t.stale
+        : error instanceof Error && (error.message==='WRITING_STYLE' || formatOnly && !emptyDraft &&
+          ['WRITING_PATCH','INVALID_RESPONSE','INVALID_TOOL','UNCONFIRMED_RESULT'].includes(error.message)) ? t.wordFormatRejected
         : error instanceof Error && error.message === 'UNCONFIRMED_RESULT' ? messages('structure')[locale].noChange
         : error instanceof Error && ['SCOPE','INVALID_RESPONSE','INVALID_TOOL','WRITING_PATCH'].includes(error.message)
           ? emptyDraft ? t.draftRejected : t.editRejected
@@ -448,20 +457,24 @@ function Assistant({ profileId, removedSkills, locale, document, selection, bloc
     };
   }
 
-  async function accept(changes: Proposal[], operation?: AssistantRequest) {
+  async function accept(changes: Proposal[], operation?: AssistantRequest, replyAt=changes[0].turn) {
     const write = startWrite(operation);
     if (!write) return false;
     try {
       write.guard();
       if (changes.some(item=>item.base && item.base.revision !== latest.current.revision)) throw Error('WRITING_CONFLICT');
-      const { formatDocument, stageWordText } = await import('./wordFormatActions');
-      const edits = await Promise.all(changes.map(async ({ base, id, title, full, format, word }) => {
+      const { formatDocument, stageWordText, editWordTargets } = await import('./wordFormatActions');
+      const edits = await Promise.all(changes.map(async ({ base, id, title, full, format, word, wordPatches }) => {
         const content = { ...(base ? writingFields(base) : { folder: '', deleted: false, title }), markdown: full };
-        const staged = format ? await formatDocument(content, format, word)
+        const staged = wordPatches ? await editWordTargets(content,wordPatches) : format ? await formatDocument(content, format, word)
           : await stageWordText(base ?? { ...content, markdown:'' }, full);
         return { id, expected: base?.revision, content: { ...content, ...staged } };
       }));
       write.guard();
+      if (changes.every(({base},i)=>base && edits[i].content.docx===base.docx && edits[i].content.markdown===base.markdown)) {
+        setProposals(prior=>prior.filter(item=>!changes.includes(item)));
+        return messages('structure')[locale].noChange;
+      }
       const created = changes.every(item => !item.base) ? changes[0].id : undefined;
       opening.current = created;
       const saved = await saveWritingEdits(profileId, edits, write.guard);
@@ -471,10 +484,13 @@ function Assistant({ profileId, removedSkills, locale, document, selection, bloc
         void onApplied(saved);
         return false;
       }
-      setUndone(changes.map((proposal, index) => ({ proposal, saved: saved[index], previousId: created ? scope.target : undefined })));
+      const recorded=changes.map((proposal,index)=>({proposal,saved:saved[index],previousId:created ? scope.target : undefined,
+        replyAt:created ? 1 : replyAt, shown:false}));
+      setUndone(recorded);
       setProposals(prior => prior.filter(item => !changes.includes(item) && !(item.alternative && changes.some(change=>change.id===item.id))));
       const shown = await onApplied(saved, created);
       if (!write.current()) return false;
+      if (shown) setUndone(recorded.map(item=>({...item,shown:true})));
       if (!shown && !operation && currentDocument.current === (created ?? scope.target)) setError(t.savedNotShown);
       return shown ? messages('structure')[locale].applied : t.savedNotShown;
     } catch (error) {
@@ -604,11 +620,27 @@ function Assistant({ profileId, removedSkills, locale, document, selection, bloc
     finally { setSavingChat(false); }
   }
 
-  const empty = !history.length && !requestText && !failed && !running && !error && !proposals.length;
+  const receipt = currentEdit?.shown && <AppliedChanges key={currentEdit.saved.revision} label={messages('structure')[locale].applied}
+    items={undone.map(item=>item.proposal)} t={t} disabled={blocked || applying || running}
+    undo={()=>void undoAccepted()}/>;
+  const anchor=currentEdit?.replyAt;
+  const showReceipt=receipt && anchor!==undefined && history[anchor]?.role==='assistant' &&
+    (history[anchor].proposalCount!==undefined || history[anchor].content===messages('structure')[locale].applied);
+  // Keep the preview inside its reply, including while the diff renderer loads.
+  // A failed direct write can have a preview without a completed reply.
+  const proposalTurn = proposals[0]?.turn;
+  const pendingAt = proposalTurn !== undefined && history[proposalTurn]?.proposalCount !== undefined
+    && !(showReceipt && anchor===proposalTurn) ? proposalTurn : undefined;
+  const pendingChanges = proposals.length > 0 && <PendingChanges items={proposals} t={t} busy={applying || running} blocked={blocked}
+    recover={error===t.wordEditUnsupported} accept={items=>void accept(items)} reject={item=>{
+      setProposals(items=>items.filter(other=>other!==item));
+      if (error===t.wordEditUnsupported || error===t.stale) setError('');
+    }}/>;
+  const empty = !currentEdit && !history.length && !requestText && !failed && !running && !error && !proposals.length;
 
   return <div className="writing-chat">
     <AssistantHeader t={t} title={view === 'chat' ? t.assistant : view === 'history' ? t.chatHistory : view === 'settings' ? t.models : t.extensions}
-      busy={busy || unsaved} onNew={() => switchChat()} onHistory={() => setView('history')}
+      busy={busy || unsaved} jump={jump} onNew={() => switchChat()} onHistory={() => setView('history')}
       menuButton={menuButton} viewSwitch={viewSwitch} onBack={view === 'chat' ? undefined : () => setView('chat')} onClose={onClose}>
       <button type="button" role="menuitem" disabled={switching || running}
         onClick={() => openModels()}><WritingIcon name="sliders"/>{t.models}</button>
@@ -638,52 +670,33 @@ function Assistant({ profileId, removedSkills, locale, document, selection, bloc
         <AssistantMark animated/>
         <EmptyQuote text={emptyLine} resizing={resizing}/>
       </div>}
-      {history.map((item, index) => <div className="writing-chat-message" key={index} data-role={item.role} dir="auto">
-        {item.role === 'assistant' && item.proposalCount !== undefined && showsChatExhibit(item.content) && <ChatReply text={item.content}/>}
-        {item.proposalCount !== undefined
-          ? showsChatExhibit(item.content) ? null : index === history.length - 1 && proposals.length ? t.edit
-            : <ProposalHistory title={t.edit} text={item.content}/>
-          : item.role === 'assistant' ? <ChatReply text={item.content}/> : item.content}
-        {item.role === 'assistant' && (item.proposalCount === undefined || index !== history.length - 1 || !proposals.length || showsChatExhibit(item.content)) &&
-          <ReplyActions locale={locale} text={item.content}>
-            {canRegenerate && index === history.length - 1 && <button type="button" className="button writing-icon-button"
-              aria-label={t.regenerate} title={t.regenerate} disabled={blocked || readingFiles || savingChat}
-              onClick={() => void generate(lastPrompt, true)}><WritingIcon name="restore"/></button>}
-          </ReplyActions>}
-      </div>)}
-      {requestText && <div className="writing-chat-message" data-role="user" dir="auto">{requestText}</div>}
-      {running && <ChatProgress label={t.running}/>}
-      {failed && <div className="writing-chat-message" data-role="user" dir="auto">{failed.label}</div>}
-      {failed?.stopped && !error && <span className="muted" role="status">{messages('structure')[locale].stopped}</span>}
-      {error && <p className="error" role="alert">{error}</p>}
-      {canRetry && <div className="writing-actions"><button type="button" className="button" disabled={sendDisabled} onClick={send}>{t.retry}</button></div>}
-      {unsaved && chat && <p className="error" role="alert">{t.chatSaveFailed}{' '}
-        <button className="button" disabled={savingChat} type="button" onClick={() => void persist(chat)}>{t.retry}</button></p>}
-      {(proposals.length > 0 || undone.length > 0) && <div className="writing-proposals">
-        <Suspense fallback={<AssistantMark thinking/>}>
-          {proposals.map((proposal,index) => <article className="writing-proposal" key={proposal.id+'-'+index}>
-            <h3 dir="auto">{proposal.alternative && (index+1)+' · '}{proposal.title}</h3>
-            {proposal.format && proposal.full !== proposal.base?.markdown && <p>{formatSummary(proposal.format,t)}</p>}
-            <WritingDiff before={proposal.before} after={proposal.after} format={!!proposal.format && proposal.full === proposal.base?.markdown} t={t}/>
-            <div className="writing-actions">
-              <button className="primary" disabled={blocked || applying || running} onClick={() => void accept([proposal])}>{t.accept}</button>
-              <button className="button" disabled={applying || running} onClick={() => {
-                setProposals(items => items.filter(item => item !== proposal));
-                if (error === t.wordEditUnsupported) setError('');
-              }}>{t.reject}</button>
-              {error === t.wordEditUnsupported && proposal.full && proposal.full !== proposal.base?.markdown &&
-                <button type="button" className="button" onClick={() =>
-                  downloadTextFile(fileStem(proposal.title) + '.md',proposal.full,'text/markdown')}>{t.export} Markdown</button>}
-            </div>
-          </article>)}
-          {(proposals.length > 1 && !proposals.some(item=>item.alternative) || undone.length > 0) && <div className="writing-actions writing-chat-replies">
-            {proposals.length > 1 && !proposals.some(item=>item.alternative) && <button className="primary" disabled={blocked || applying || running} onClick={() => void accept(proposals)}>{t.acceptAll}</button>}
-            {undone.length > 0 && <button className="button" disabled={blocked || applying || running} onClick={() => void undoAccepted()}>{t.undo}</button>}
-          </div>}
-        </Suspense>
+      {history.map((item,index)=>{
+        if (showReceipt && index===anchor) return receipt;
+        const proposal=item.proposalCount!==undefined && !showsChatExhibit(item.content);
+        const pending=pendingAt===index;
+        const assistant=item.role==='assistant';
+        const status=assistant && [messages('structure')[locale].applied,messages('structure')[locale].noChange,t.savedNotShown].includes(item.content);
+        return <div className="writing-chat-message" key={index} data-role={item.role} dir={pending ? undefined : 'auto'} data-status={status || undefined}>
+          {proposal ? pending ? t.edit : <ProposalHistory title={t.viewChanges} text={item.content}/>
+            : assistant && !status ? <ChatReply text={item.content}/> : item.content}
+          {pending && pendingChanges}
+          {assistant && !proposal && !status && <ReplyActions locale={locale} text={item.content} disabled={blocked || readingFiles || savingChat}
+            regenerate={canRegenerate && index===history.length-1 ? ()=>void generate(lastPrompt,true) : undefined}/>}
+        </div>;
+      })}
+      {!showReceipt && receipt}
+      {currentEdit && !currentEdit.shown && !applying && <div className="writing-actions">
+        <button className="button" disabled={blocked || running} onClick={()=>void undoAccepted()}><WritingIcon name="undo"/>{t.undo}</button>
       </div>}
+      {requestText && <div className="writing-chat-message" data-role="user" dir="auto">{requestText}</div>}
+      {(running || applying) && <ChatProgress label={applying ? t.saving : t[progress]}/>}
+      {failed && <div className="writing-chat-message" data-role="user" dir="auto">{failed.label}</div>}
+      {(error || failed?.stopped) && <ChatFeedback t={t} error={error} status={messages('structure')[locale].stopped}
+        disabled={sendDisabled} retry={canRetry ? send : undefined}
+        edit={canRetry && prompt ? ()=>composer.current?.focus() : undefined}/>}
+      {unsaved && chat && <ChatFeedback t={t} error={t.chatSaveFailed} disabled={savingChat} retry={()=>void persist(chat)}/>}
+      {pendingAt===undefined && pendingChanges}
     </div>
-    <JumpToLatest label={t.jumpLatest} jump={jump}/>
     <form autoComplete="off" className="writing-chat-compose" hidden={view !== 'chat'} onSubmit={event => { event.preventDefault(); send(); }}
       onDragOver={event => { if (!event.dataTransfer.types.includes('Files')) return; event.preventDefault(); event.stopPropagation(); event.dataTransfer.dropEffect = 'copy'; }}
       onDrop={event => {
@@ -696,6 +709,10 @@ function Assistant({ profileId, removedSkills, locale, document, selection, bloc
       {selection !== undefined && <div className="writing-selection" role="status">
         <WritingIcon name="document"/>
         <span>{selectionLabel}</span>
+        <button type="button" className="button writing-icon-button" aria-label={t.clearSelection} title={t.clearSelection}
+          disabled={running || applying} onClick={()=>{clearSelection(); composer.current?.focus({preventScroll:true});}}>
+          <WritingIcon name="close"/>
+        </button>
       </div>}
       {mcpResult && <button className="button" type="button" onClick={() => setMcpResult('')}>{t.remove} · {t.mcp}</button>}
       {attachments.length > 0 && <ul className="writing-attachments" aria-label={t.attachFiles}>
@@ -710,8 +727,7 @@ function Assistant({ profileId, removedSkills, locale, document, selection, bloc
         allowEmpty={!!run} placeholder={run ? run.readOnly ? t.skillPrompt : messages('structure')[locale].fixPrompt : t.message}
         active={active} setActive={setActive} preview={previewSkills} running={running} send={send} addFiles={addFiles} readingFiles={readingFiles}
         modelPicker={<AssistantModelPicker api={api} t={t} disabled={running || !!proposals.length} trigger={modelTrigger} onOpen={() => openModels(true)}/>}
-        submitButton={running ? <button key="stop" type="button" className="primary writing-icon-button" aria-label={t.stop} title={t.stop} onClick={event => { event.preventDefault(); requests.cancel(); }}><WritingIcon name="stop"/></button>
-          : <button key="send" type="submit" className="primary writing-icon-button" aria-label={t.send} title={t.send} disabled={sendDisabled}><WritingIcon name="send"/></button>}/>
+        submitButton={<ChatSubmit t={t} disabled={sendDisabled} stop={running && !applying ? ()=>requests.cancel() : undefined}/>}/>
     </form>
   </div>;
 }

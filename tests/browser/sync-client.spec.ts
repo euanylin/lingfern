@@ -75,7 +75,7 @@ test('download pages commit in Chrome and repeated rounds reuse verified blob re
       return downloadSyncPage(scope.profileId, scope);
     }, scope)).nextCursor).toBeUndefined();
   }
-  expect(known).toEqual([[], [{ deviceId: 'remote', batchId: 'remote-batch', blobSha: 'b'.repeat(40) }]]);
+  expect(known).toEqual([[]]); // Second round only needs the verified metadata.
   const state = await page.evaluate(async scope => {
     const { db } = await import('/src/data/db.ts' as string);
     return { events: await db.table('syncEvents').where('profileId').equals(scope.profileId).count(), receipts: await db.table('syncReceipts').where('profileId').equals(scope.profileId).count(), cursor: (await db.table('syncDownloads').get([scope.profileId, scope.accountId, scope.bindingVersion])).cursor };

@@ -4,6 +4,7 @@ import { zipSync, strToU8 } from 'fflate';
 import { template } from '../../src/growth/instructions';
 import { builtins } from '../../src/growth/catalogue';
 import { seedLegacyAnswers } from './workspace';
+import { checkJumpToLatest, expandChanges } from './assistant-controls';
 
 const art=(page:Page)=>page.locator('.today-growth .fern');
 const studio=(page:Page)=>page.locator('.growth-studio');
@@ -287,7 +288,7 @@ async function syntheticModel(page:Page) {
   },base);
 }
 
-test('existing provider and revision-scoped repair, local edits, undo, cancellation and navigation',async({page})=>{
+test('existing provider and revision-scoped repair, local edits, undo, cancellation and navigation',async({page},info)=>{
   const requests:{messages:{content:string}[];key:string;model:string}[]=[];
   const pending:Route[]=[];
   await page.route('**/api/ai/growth',async route=>{
@@ -305,6 +306,7 @@ test('existing provider and revision-scoped repair, local edits, undo, cancellat
   const input=studio(page).getByLabel('描述想制作的形象或修改要求');
   await input.fill('Draw a sprig');await button(page,'发送给服务商').click();
   await expect(studio(page).getByRole('alert')).toContainText('assets.absent');
+  await button(page,'修改请求').click();await expect(input).toBeFocused();
   expect(await saved(page)).toBe('boston-fern');
   await button(page,'发送校验错误并修复').click();
   await expect(studio(page).locator('.growth-preview')).toContainText('Sprig');
@@ -312,29 +314,96 @@ test('existing provider and revision-scoped repair, local edits, undo, cancellat
   expect(requests[1].messages.at(-1)?.content).toContain('assets.absent');
   await tab(page,'appearance');await tab(page,'create');
   await expect(studio(page).getByRole('log')).toContainText('Draw a sprig');
+  const receipt=studio(page).locator('.writing-receipt');
+  await expect(receipt).toContainText('已更新草稿');
+  await expect(receipt.locator('svg.growth-art')).toHaveCount(0);
   await input.fill('Green leaves');await button(page,'发送给服务商').click();
   const changed=studio(page).locator('.growth-preview [fill="#719c46"]');
   await expect(changed.first()).toBeAttached();
   expect(requests[2].messages.length).toBeGreaterThan(2);
   expect(JSON.stringify(requests[2].messages)).not.toContain('synthetic-key-only-for-tests');
-  await button(page,'撤销').click();await expect(changed).toHaveCount(0);
+  await expandChanges(receipt);
+  await expect(receipt.locator('.growth-art')).toHaveCount(2);
+  await expect(receipt.locator('[data-before] [fill="#719c46"]')).toHaveCount(0);
+  await expect(receipt.locator('[fill="#719c46"]').first()).toBeVisible();
+  // A sticky preview or save bar can cover the corners even in the viewport.
+  const clearEdges=async(name:string,includeComposer=true)=>{
+    const selectors=['.writing-receipt'];
+    if(includeComposer)selectors.push('.writing-chat-compose');
+    await expect.poll(()=>studio(page).evaluate((root,list)=>list.every(selector=>{
+      const node=root.querySelector(selector)!;
+      const {left,width,top,bottom}=node.getBoundingClientRect();
+      return [top+2,bottom-2].every(y=>node.contains(document.elementFromPoint(left+width/2,y)));
+    }),selectors)).toBe(true);
+    // Capturing the whole locator would scroll the page and move the dock.
+    if(process.env.WRITING_UI_CAPTURE)await page.screenshot({path:info.outputPath(name+'.png'),animations:'disabled'});
+  };
+  const viewport=page.viewportSize()!;
+  await clearEdges('companion');
+  await page.setViewportSize({width:340,height:680});
+  await clearEdges('companion-narrow');
+  expect(await studio(page).locator('.growth-commands > *').evaluateAll(buttons=>buttons.map(button=>{
+    const range=document.createRange();
+    range.selectNodeContents(button);
+    return range.getClientRects().length;
+  }))).toEqual([1,1,1]);
+  await page.setViewportSize({width:480,height:520});
+  await clearEdges('companion-short',false);
+  await page.setViewportSize(viewport);
+  await button(page,'撤销 · AI 助手').click();await expect(changed).toHaveCount(0);
+  expect(await saved(page)).toBe('boston-fern');
   await input.fill('Do not keep this');await button(page,'发送给服务商').click();
   await expect.poll(()=>pending.length).toBe(1);
+  await expect(input).toBeEditable();
+  await expect(input).toHaveValue('');
+  await expect(studio(page).getByRole('log')).toContainText('Do not keep this');
   await button(page,'停止').click();await send(pending[0],{...template,name:'Stale'}).catch(()=>{});
   await expect(studio(page).locator('.growth-preview')).toContainText('Sprig');
-  await button(page,'重新生成').click();await expect.poll(()=>pending.length).toBe(2);
+  await expect(studio(page).locator('.writing-feedback')).toContainText('已停止');
+  await expect(input).toHaveValue('Do not keep this');
+  await expect(button(page,'重新生成')).toHaveCount(0);
+  await button(page,'重试').click();await expect.poll(()=>pending.length).toBe(2);
+  expect(requests[4].messages).toEqual(requests[3].messages);
   await tab(page,'gallery');await choose(page,'cat');
   await send(pending[1],{...template,name:'Stale'}).catch(()=>{});
   await expect(studio(page).locator('.growth-preview .growth-art')).toHaveAttribute('data-art','cat');
   await tab(page,'create');await button(page,'基于当前作品').click();
   await input.fill('Change the eyes');await button(page,'发送给服务商').click();await expect.poll(()=>pending.length).toBe(3);
+  await input.fill('Next unsent description');
   await send(pending[2],{edits:[{path:['colors','eye'],value:'#1199cc'}]});
   await expect(studio(page).locator('.growth-preview [fill="#1199cc"]').first()).toBeAttached();
+  await expect(input).toHaveValue('Next unsent description');
+  await expect(studio(page).getByRole('log')).not.toContainText('Next unsent description');
+  expect(requests).toHaveLength(6);
   await apply(page);await expect(art(page)).toHaveAttribute('data-art',/^work-/);
   await expect(art(page)).toHaveAttribute('data-growth','0');
   await page.reload();await expect(art(page).locator('[fill="#1199cc"]').first()).toBeAttached();
 });
 
+
+test('a later companion draft survives interruption without retrying or repairing the wrong request',async({page})=>{
+  const pending:Route[]=[];
+  await page.route('**/api/ai/growth',route=>{pending.push(route);});
+  await page.goto('/today');await expect(art(page)).toBeVisible();await syntheticModel(page);
+  await open(page);await tab(page,'create');
+  const input=studio(page).locator('.growth-create textarea');
+  await input.fill('Draw a leaf');await input.press('Enter');
+  await expect.poll(()=>pending.length).toBe(1);
+  await input.fill('Draw a tree');
+  await button(page,'停止').click();
+  await expect(input).toHaveValue('Draw a tree');
+  await expect(button(page,'重试')).toHaveCount(0);
+  await expect(studio(page).getByRole('log')).toContainText('Draw a leaf');
+  await input.press('Enter');
+  await expect.poll(()=>pending.length).toBe(2);
+  await input.fill('Keep this draft');
+  await send(pending[1],{...template,parts:[{id:'leaf',asset:'absent'}]});
+  await expect(studio(page).getByRole('alert')).toContainText('assets.absent');
+  await expect(input).toHaveValue('Keep this draft');
+  await expect(button(page,'重试')).toHaveCount(0);
+  await expect(button(page,'发送校验错误并修复')).toHaveCount(0);
+  expect(pending).toHaveLength(2);
+});
 
 test('clarifications accept a reply or delegation and leave the draft untouched until generation',async({page})=>{
   const requests:string[]=[];
@@ -594,9 +663,11 @@ test('creator preserves the unsent brief and retries the same base without growi
   await expect(page.locator('.growth-preview [stroke="#ba7421"]').first()).toBeAttached();
   expect(calls).toHaveLength(3);expect(new Set(calls).size).toBe(1);
   const log=studio(page).getByRole('log');
-  await expect(log.locator('p')).toHaveCount(2);
+  await expect(log.locator('[data-role]')).toHaveCount(2);
+  await expect(log.locator('.writing-receipt')).toHaveCount(1);
   expect(await log.evaluate(node=>node.clientHeight<=260 && node.scrollHeight>node.clientHeight
     && node.scrollHeight-node.clientHeight-node.scrollTop<2)).toBe(true);
+  await checkJumpToLatest(studio(page).locator('.growth-create'));
   expect(await saved(page)).toBe('boston-fern');
 });
 

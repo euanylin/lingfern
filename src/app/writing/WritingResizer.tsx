@@ -6,12 +6,15 @@ export function WritingResizer({ side, label, value, min, max, fallback, onChang
   side: 'left' | 'right'; label: string; value: number; min: number; max: number; fallback: number;
   onChange: (value: number) => void; onCommit: (value: number) => void; onCollapse: () => void; onDragChange?: (dragging: boolean) => void;
 }) {
-  const drag = useRef<{ start: number; from: number; scale: number; raw: number; latest: number } | undefined>(undefined);
+  const drag = useRef<{ id: number; start: number; from: number; scale: number; raw: number; frame?: number } | undefined>(undefined);
   const pressed = useRef(false);
   const [dragging, setDragging] = useState(false);
   const [closing, setClosing] = useState(false);
   const collapseAt = min - 40;
-  useEffect(() => () => onDragChange?.(false), [onDragChange]);
+  useEffect(() => () => {
+    if (drag.current?.frame !== undefined) cancelAnimationFrame(drag.current.frame);
+    onDragChange?.(false);
+  }, [onDragChange]);
 
   // Mirror the drag direction in RTL layouts.
   function scale(element: HTMLElement) {
@@ -19,35 +22,43 @@ export function WritingResizer({ side, label, value, min, max, fallback, onChang
     return (side === 'left' ? 1 : -1) * (rtl ? -1 : 1);
   }
   function down(event: ReactPointerEvent<HTMLElement>) {
-    if (event.pointerType === 'mouse' && event.button !== 0) return;
+    if (drag.current || !event.isPrimary || event.button !== 0) return;
     event.preventDefault();
     const next = clamp(value, min, max);
-    drag.current = { start: event.clientX, from: next, scale: scale(event.currentTarget), raw: next, latest: next };
+    drag.current = { id: event.pointerId, start: event.clientX, from: next, scale: scale(event.currentTarget), raw: next };
     event.currentTarget.setPointerCapture(event.pointerId);
     setDragging(true);
     onDragChange?.(true);
   }
   function move(event: ReactPointerEvent<HTMLElement>) {
     const current = drag.current;
-    if (!current) return;
+    if (current?.id !== event.pointerId) return;
     current.raw = current.from + (event.clientX - current.start) * current.scale;
-    current.latest = clamp(current.raw, min, max);
-    setClosing(current.raw < collapseAt);
-    onChange(current.latest);
+    // Multiple pointer samples can arrive before the editor can lay out one width.
+    if (current.frame !== undefined) return;
+    current.frame = requestAnimationFrame(() => {
+      current.frame = undefined;
+      setClosing(current.raw < collapseAt);
+      const width = clamp(current.raw, min, max);
+      if (width !== value) onChange(width);
+    });
   }
   function up(event: ReactPointerEvent<HTMLElement>) {
     const current = drag.current;
-    if (!current) return;
+    if (current?.id !== event.pointerId) return;
+    if (current.frame !== undefined) cancelAnimationFrame(current.frame);
     drag.current = undefined;
     setDragging(false);
     onDragChange?.(false);
     setClosing(false);
     if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId);
-    if (current.raw < collapseAt) {
-      // Restore the previous width on reopen.
+    // Only a deliberate release can save a width or dismiss the panel.
+    const raw = current.from + (event.clientX - current.start) * current.scale;
+    const width = clamp(raw, min, max);
+    if (event.type !== 'pointerup' || raw < collapseAt || width === current.from) {
       onChange(current.from);
-      onCollapse();
-    } else if (current.latest !== current.from) onCommit(current.latest);
+      if (event.type === 'pointerup' && raw < collapseAt) onCollapse();
+    } else onCommit(width);
   }
   function keys(event: React.KeyboardEvent<HTMLElement>) {
     const step = event.shiftKey ? 32 : 8;

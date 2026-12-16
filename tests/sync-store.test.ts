@@ -150,6 +150,9 @@ it('persists account-bound receipts and progress with page data, rejects stale t
   expect(await knownSyncFiles('p', scope, known, destination)).toEqual([]);
   await expect(receiveSyncPage('p', { ...page, cursor: 'new-round', batches: [] }, destination, { ...scope, previousCursor: 'second' })).rejects.toThrow('SYNC_RECEIPT_MISSING');
   expect((await readSyncDownload('p', scope, destination))?.cursor).toBe('second');
+  await destination.table('syncDownloads').clear();
+  await expect(receiveSyncPage('p', page, destination, { ...scope, previousCursor: 'second' })).rejects.toThrow('SYNC_DOWNLOAD_CHANGED');
+  expect(await readSyncDownload('p', scope, destination)).toBeUndefined();
 });
 
 it('checks restored logical profiles and retained conflict payloads before skipping immutable files', async () => {
@@ -299,4 +302,14 @@ it('rolls back fresh events in a mixed duplicate batch when a later bulk write f
   expect(await receiveSyncBatch('p', incoming.batch, incoming.hash, destination)).toBe('received');
   expect(await readSyncEvents('p', destination)).toEqual(incoming.batch.events);
   expect(await destination.table('syncClocks').get('p')).toMatchObject({ counter: 3 });
+});
+
+it('checks quarantine before offering an earlier pending batch', async () => {
+  const database = device(), scope = { accountId: 1, profileId: 'p', bindingVersion: 'a'.repeat(43) };
+  await appendSyncEvent('p', { type: 'saved_item', payload: { memoryId: 'sense', saved: true } }, database);
+  const pending = (await pendingSyncBatch('p', database))!;
+  const incoming = await validateSyncBatch({ ...pending.batch, deviceId: 'zzz',
+    events: pending.batch.events.map(event => ({ ...event, deviceId: 'zzz' })) });
+  expect(await receiveSyncBatch('p', incoming.batch, incoming.hash, database)).toBe('conflict');
+  await expect(nextSyncUpload('p', scope, database)).rejects.toThrow('SYNC_BATCH_CONFLICT');
 });

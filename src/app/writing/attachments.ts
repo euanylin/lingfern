@@ -17,6 +17,11 @@ const MAX_TEXT = 200_000;
 const MAX_EDGE = 1568;
 
 export type AttachmentFailure = 'ATTACHMENT_COUNT' | 'ATTACHMENT_SIZE' | 'ATTACHMENT_TYPE';
+export type LocalAttachment = WritingAttachment & { layout?:string };
+
+export function providerAttachments(items:LocalAttachment[],formatting:boolean):WritingAttachment[] {
+  return items.map(({layout,...item})=>item.kind==='text' && formatting && layout ? {...item,text:item.text+layout} : item);
+}
 
 const extension = (name: string) => name.split('.').pop()?.toLowerCase() ?? '';
 
@@ -69,7 +74,7 @@ async function readText(file: File, ext: string) {
   return text;
 }
 
-async function readAttachment(file: File): Promise<WritingAttachment> {
+async function readAttachment(file: File): Promise<LocalAttachment> {
   if (file.size > MAX_FILE) throw new Error('ATTACHMENT_SIZE');
   const suffix = extension(file.name);
   const ext = documentExtensions.has(suffix) ? suffix : documentTypes.get(file.type) ?? suffix;
@@ -78,23 +83,25 @@ async function readAttachment(file: File): Promise<WritingAttachment> {
   if ((file.type.startsWith('image/') && file.type !== 'image/svg+xml' && ext !== 'svg') || imageExtensions.has(ext)) {
     return { kind: 'image', name, ...await readImage(file) };
   }
-  const text = documentExtensions.has(ext)
-    ? await (await import('./attachmentDocument')).attachmentDocumentText(ext === suffix ? file : new File([file], 'attachment.' + ext), ext)
-    : await readText(file, ext);
+  const {text,layout} = ext==='doc' || ext==='docx' ? await (await import('./formats')).wordReference(file)
+    : {text:documentExtensions.has(ext)
+      ? await (await import('./attachmentDocument')).attachmentDocumentText(ext === suffix ? file : new File([file], 'attachment.' + ext), ext)
+      : await readText(file, ext),layout:undefined};
   if (text.length > MAX_TEXT) throw new Error('ATTACHMENT_SIZE');
   if (!text.trim()) throw new Error('ATTACHMENT_TYPE');
-  return { kind: 'text', name, mime: file.type.slice(0, 120) || 'text/plain', text };
+  return { kind: 'text', name, mime: file.type.slice(0, 120) || 'text/plain', text, ...(layout && {layout}) };
 }
 
-export async function addAttachments(current: WritingAttachment[], files: File[]) {
-  const accepted: WritingAttachment[] = [];
+export async function addAttachments(current: LocalAttachment[], files: File[]) {
+  const accepted: LocalAttachment[] = [];
   let failure: AttachmentFailure | undefined;
-  let total = current.reduce((size, item) => size + attachmentSize(item), 0);
+  const sizeOf=(item:LocalAttachment)=>attachmentSize(item)+(item.layout?.length ?? 0);
+  let total = current.reduce((size, item) => size + sizeOf(item), 0);
   for (const file of files) {
     if (current.length + accepted.length >= writingAttachmentLimit) { failure = 'ATTACHMENT_COUNT'; break; }
     try {
       const attachment = await readAttachment(file);
-      const size = attachmentSize(attachment);
+      const size = sizeOf(attachment);
       if (total + size > writingAttachmentBudget) { failure = 'ATTACHMENT_SIZE'; continue; }
       total += size;
       accepted.push(attachment);

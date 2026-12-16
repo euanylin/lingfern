@@ -224,7 +224,8 @@ export function SettingsPicker(props: Props) {
     previousPage.current = page;
     const transitions: Animation[] = [];
     // Lay out the anchored menu once, then slide just its contents.
-    if (props.menuTitle && page && previous && previous !== page && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    if (props.menuTitle && page && previous && previous !== page && document.documentElement.hasAttribute('data-pointer-input')
+      && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
       const rtl = getComputedStyle(popup).direction === 'rtl';
       const timing = { duration: 190, easing: 'cubic-bezier(.23,1,.32,1)' };
       for (const child of Array.from(popup.children)) transitions.push(child.animate(

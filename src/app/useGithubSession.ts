@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { jsonRequest } from '../data/syncClient';
 import { disconnectSummarySchema, sessionSummarySchema, type SessionSummary } from '../shared/auth';
 
 type IdentityState = { summary?: SessionSummary; status: 'loading' | 'ready' | 'unavailable' | 'failed' };
@@ -18,18 +19,20 @@ export function useGithubSession(active: boolean, enabled: boolean) {
     const abort = new AbortController(); request.current = abort;
     setState(previous => previous.status === 'ready' ? previous : { ...previous, status: 'loading' });
     try {
-      const response = await fetch('/api/session', { credentials: 'same-origin', cache: 'no-store', signal: AbortSignal.any([abort.signal, AbortSignal.timeout(10000)]) });
-      if (response.status === 503 && (await response.json() as { error?: string }).error === 'AUTH_NOT_CONFIGURED') {
-        if (!abort.signal.aborted) setState({ status: 'unavailable' });
-        return;
-      }
-      if (!response.ok) throw new Error('SESSION');
-      const summary = sessionSummarySchema.parse(await response.json());
+      const summary = sessionSummarySchema.parse(await jsonRequest('/api/session', AbortSignal.any([abort.signal, AbortSignal.timeout(10000)])));
       // Retain unchanged bindings so revalidation does not rebuild local profile choices.
       if (!abort.signal.aborted) setState(previous => previous.status === 'ready' && JSON.stringify(previous.summary) === JSON.stringify(summary) ? previous : { summary, status: 'ready' });
-    } catch { if (!abort.signal.aborted) setState(previous => ({ ...previous, status: 'failed' })); }
+    } catch (error) {
+      if (abort.signal.aborted) return;
+      if (error instanceof Error && error.message === 'AUTH_NOT_CONFIGURED') setState({ status: 'unavailable' });
+      else setState(previous => ({ ...previous, status: 'failed' }));
+    }
     finally { if (request.current === abort) request.current = undefined; }
   }, []);
+  const reloadBindings = useCallback(async () => {
+    channel.current?.postMessage('bindings');
+    await refresh();
+  }, [refresh]);
   const endSession = useCallback(async (): Promise<'done' | 'partial' | 'failed' | undefined> => {
     const { summary, status } = state;
     if (mutating.current || status !== 'ready' || !summary?.csrfToken) return;
@@ -39,9 +42,8 @@ export function useGithubSession(active: boolean, enabled: boolean) {
     channel.current?.postMessage('ending');
     setState({ summary, status: 'loading' });
     try {
-      const response = await fetch('/api/auth/disconnect', { method: 'POST', credentials: 'same-origin', cache: 'no-store', redirect: 'error', signal: AbortSignal.any([abort.signal, AbortSignal.timeout(30_000)]), headers: { 'X-CSRF-Token': summary.csrfToken, 'Content-Type': 'application/json' }, body: JSON.stringify({ confirm: true }) });
-      if (!response.ok) throw new Error('SESSION_END');
-      const result = disconnectSummarySchema.parse(await response.json());
+      const signal = AbortSignal.any([abort.signal, AbortSignal.timeout(30_000)]);
+      const result = disconnectSummarySchema.parse(await jsonRequest('/api/auth/disconnect', signal, { method: 'POST', headers: { 'X-CSRF-Token': summary.csrfToken, 'Content-Type': 'application/json' }, body: JSON.stringify({ confirm: true }) }));
       if (abort.signal.aborted) return;
       ending.current = false;
       setState({ summary: { account: null, syncAvailable: false }, status: 'ready' });
@@ -57,6 +59,10 @@ export function useGithubSession(active: boolean, enabled: boolean) {
     const changes = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel('lingfern-identity') : undefined;
     channel.current = changes;
     if (changes) changes.onmessage = event => {
+      if (event.data === 'bindings') {
+        if (!ending.current && navigator.onLine) void refresh();
+        return;
+      }
       if (!['ending', 'ended', 'changed'].includes(event.data)) return;
       clearTimeout(endingTimer);
       request.current?.abort(); request.current = undefined; mutating.current = false;
@@ -76,10 +82,10 @@ export function useGithubSession(active: boolean, enabled: boolean) {
   }, [enabled, refresh]);
   useEffect(() => {
     if (state.status === 'ready' || state.status === 'unavailable') { retries.current = 0; return; }
-    if (state.status !== 'failed' || ending.current || !navigator.onLine || retries.current >= 2) return;
+    if (!enabled || state.status !== 'failed' || ending.current || !navigator.onLine || retries.current >= 2) return;
     const timer = setTimeout(() => { if (navigator.onLine) { retries.current++; void refresh(true); } }, 2000 * 2 ** retries.current);
     return () => clearTimeout(timer);
-  }, [state, refresh]);
-  useEffect(() => { if (active && !ending.current && !request.current) void refresh(); }, [active, refresh]);
-  return { ...state, refresh, endSession };
+  }, [enabled, state, refresh]);
+  useEffect(() => { if (enabled && active && !ending.current && !request.current) void refresh(); }, [active, enabled, refresh]);
+  return { ...state, refresh, reloadBindings, endSession };
 }

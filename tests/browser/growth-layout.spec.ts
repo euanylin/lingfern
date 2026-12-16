@@ -581,6 +581,15 @@ test('the assistant tracks a drag continuously, saves on release and omits only 
   await page.mouse.up();
   await expect.poll(position).toBeCloseTo(1/3,2);
   await expect(detail).toHaveText('中');
+  await page.mouse.move(x(1/3),y);
+  await page.mouse.down();
+  await page.mouse.move(x(.94),y);
+  await expect(range).toHaveAttribute('aria-valuetext','最高');
+  await range.dispatchEvent('pointercancel',{pointerId:1});
+  await page.mouse.up();
+  await expect.poll(position).toBeCloseTo(1/3,2);
+  await expect(range).toHaveAttribute('aria-valuetext','中');
+  await expect(detail).toHaveText('中');
   await range.press('Escape');
   await expect(detail).toBeVisible();
   const label=(await trigger.locator('bdi').boundingBox())!,badge=(await detail.boundingBox())!;

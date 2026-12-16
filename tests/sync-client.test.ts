@@ -1,7 +1,7 @@
 import { beforeEach, afterEach, expect, it, vi } from 'vitest';
 import { db, profiles, settings } from '../src/data/db';
 import { appendSyncEvent, nextSyncUpload } from '../src/data/sync';
-import { allowSyncUpload, setChatSync, downloadSyncPage, prepareAutoSync, readSyncState, requestSyncNow, restartSyncDownload, readSyncConsent, stopSyncUpload, synchronize, uploadSyncBatch } from '../src/data/syncClient';
+import { allowSyncUpload, setChatSync, downloadSyncPage, pauseSyncConfiguration, prepareAutoSync, readSyncState, requestSyncNow, restartSyncDownload, readSyncConsent, stopSyncUpload, synchronize, uploadSyncBatch } from '../src/data/syncClient';
 import { validateSyncBatch } from '../src/shared/sync';
 import { type SessionSummary } from '../src/shared/auth';
 import { exportBackup, inspectBackup, importBackup } from '../src/data/backup';
@@ -28,6 +28,32 @@ it('defaults a configured scope to automatic sync while preserving opt-out and a
   expect(await prepareAutoSync('p', { ...summary, account: { id: 2, login: 'other' } })).toBeUndefined();
   const enabled = await allowSyncUpload('p', scope, summary);
   expect(await prepareAutoSync('p', summary)).toEqual(enabled);
+});
+
+it('a stale tab cannot rotate the consent of a newer binding back to its old session', async () => {
+  await prepareAutoSync('p', summary);
+  const current = { ...summary, bindings: [{ ...summary.bindings![0], bindingVersion: 'b'.repeat(43) }] };
+  vi.stubGlobal('fetch', async () => Response.json(current));
+  const consent = await prepareAutoSync('p', current);
+  expect(consent?.scope.bindingVersion).toBe('b'.repeat(43));
+  await expect(prepareAutoSync('p', summary)).rejects.toThrow('SYNC_SCOPE_CHANGED');
+  expect(await readSyncConsent('p')).toEqual(consent);
+});
+
+it('two configuration actions cannot replace or prematurely release each other’s pause', async () => {
+  const resume = await pauseSyncConfiguration('p');
+  await expect(pauseSyncConfiguration('p')).rejects.toThrow('SYNC_CONFIGURATION_CHANGED');
+  await resume();
+  expect(await prepareAutoSync('p', summary)).toBeDefined();
+});
+
+it('retiring a binding prevents a stale tab from restarting it and preserves the outbox', async () => {
+  await prepareAutoSync('p', summary);
+  const resume = await pauseSyncConfiguration('p');
+  await resume(scope);
+  expect(await readSyncConsent('p')).toBeUndefined();
+  expect(await prepareAutoSync('p', summary)).toBeUndefined();
+  expect(await nextSyncUpload('p', scope)).toBeDefined();
 });
 
 it('reads and applies remote events before uploading, drains both directions and never echoes received batches', async () => {
@@ -66,6 +92,77 @@ it('reads and applies remote events before uploading, drains both directions and
   const clock = vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 125000);
   await synchronize('p', consent, merge, new AbortController().signal);
   expect(scan).not.toHaveBeenCalled(); clock.mockRestore();
+});
+
+it('makes upload progress even when each head check takes longer than the soft round budget', async () => {
+  const consent = (await prepareAutoSync('p', summary))!;
+  const clock = vi.spyOn(Date, 'now').mockReturnValue(Date.now());
+  let posts = 0;
+  vi.stubGlobal('fetch', async (path: string, init: RequestInit) => {
+    if (path === '/api/session') return Response.json(summary);
+    if (path.startsWith('/api/sync/changes?')) {
+      const query = new URL(path, 'https://local.test').searchParams;
+      if (query.has('metadata')) clock.mockReturnValue(Date.now() + 21_000);
+      const commit = 'c'.repeat(40);
+      return Response.json(query.has('sinceCommit') ? { scope, commit, unchanged: true }
+        : { scope, commit, cursor: 'empty', total: 0, files: [], batches: [] });
+    }
+    posts++;
+    const { batch, hash } = JSON.parse(init.body as string);
+    return Response.json({ scope, batchId: batch.batchId, hash, previouslyWritten: false });
+  });
+  await requestSyncNow('p', scope);
+  const run = () => synchronize('p', consent, async () => {}, new AbortController().signal, true);
+  const next = await run();
+  expect(posts).toBe(1);
+  expect(next).toEqual({ wakeAt: Date.now() + 1000 });
+  expect((await readSyncState('p', scope))?.lastSuccessAt).toBeUndefined();
+  clock.mockReturnValue(next!.wakeAt);
+  await run();
+  expect(posts).toBe(1);
+  expect((await readSyncState('p', scope))?.phase).toBe('synced');
+});
+
+it('releases the sync lock on backgrounding even if the response stream never finishes cancelling', async () => {
+  const consent = (await prepareAutoSync('p', summary))!;
+  const controller = new AbortController();
+  const cancel = vi.fn(() => new Promise<void>(() => {}));
+  vi.stubGlobal('fetch', async () => new Response(new ReadableStream({
+    pull() { setTimeout(() => controller.abort(), 0); },
+    cancel,
+  }), { headers: { 'Content-Type': 'application/json' } }));
+  await synchronize('p', consent, async () => {}, controller.signal);
+  expect(cancel).toHaveBeenCalledOnce();
+  expect(await settings.get('profile:p:syncLease')).toBeUndefined();
+  expect(await db.table('syncUploads').count()).toBe(0);
+  expect(await nextSyncUpload('p', scope)).toBeDefined();
+}, 1500);
+
+it('recovers a deferred Writing checkpoint after a device clock correction', async () => {
+  const time = Date.now(), clock = vi.spyOn(Date, 'now').mockReturnValue(time);
+  const updatedAt = new Date(time).toISOString();
+  await appendSyncEvent('p', { type: 'writing_version', payload: { id: crypto.randomUUID(), revision: crypto.randomUUID(),
+    title: 'Synthetic draft', folder: '', markdown: 'Draft', deleted: false, parents: [], updatedAt } }, db, { occurredAt: updatedAt });
+  const sent: string[] = [];
+  vi.stubGlobal('fetch', async (path: string, init: RequestInit) => {
+    if (path === '/api/session') return Response.json(summary);
+    if (path.startsWith('/api/sync/changes?')) {
+      const commit = 'c'.repeat(40);
+      return Response.json(path.includes('sinceCommit') ? { scope, commit, unchanged: true }
+        : { scope, commit, cursor: 'empty', total: 0, files: [], batches: [] });
+    }
+    const { batch, hash } = JSON.parse(init.body as string);
+    sent.push(batch.events[0].type);
+    return Response.json({ scope, batchId: batch.batchId, hash, previouslyWritten: false });
+  });
+  const consent = (await prepareAutoSync('p', summary))!;
+  const run = () => synchronize('p', consent, async () => {}, new AbortController().signal);
+  expect(await run()).toEqual({ wakeAt: time + 30_000 });
+  clock.mockReturnValue(time - 3600_000);
+  await appendSyncEvent('p', { type: 'saved_item', payload: { memoryId: 'new', saved: true } });
+  await run();
+  expect(sent).toEqual(['saved_item', 'writing_version', 'saved_item']);
+  expect((await readSyncState('p', scope))?.phase).toBe('synced');
 });
 
 it('uploads learning records before a fresh automatic Writing checkpoint', async () => {
@@ -130,10 +227,21 @@ it.each(['writing_version', 'growth_piece', 'assistant_part'] as const)('continu
   expect((await nextSyncUpload('p', scope, db, { includeChats: true }))?.batchId).toBe(sent[0].batchId);
   expect(await readSyncState('p', scope)).toMatchObject({ phase: 'error', error: code });
   await appendSyncEvent('p', { type: 'saved_item', payload: { memoryId: 'second', saved: true } });
-  vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 20_000);
+  const clock = vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 20_000);
   await synchronize('p', consent, async () => {}, new AbortController().signal);
   expect(sent.map(row => row.type)).toEqual([kind, 'saved_item', 'saved_item']);
   expect((await nextSyncUpload('p', scope, db, { includeChats: true }))?.batchId).toBe(sent[0].batchId);
+  const page = await remotePage();
+  const merge = vi.fn(async () => {});
+  vi.stubGlobal('fetch', async (path: string) => {
+    if (path === '/api/session') return Response.json(summary);
+    expect(path).toMatch(/^\/api\/sync\/changes\?/);
+    return Response.json(path.includes('metadata=1') ? { ...page, batches: [] } : page);
+  });
+  clock.mockReturnValue(Date.now() + 125_000);
+  await synchronize('p', consent, merge, new AbortController().signal);
+  expect(merge).toHaveBeenCalledOnce();
+  expect(await readSyncState('p', scope)).toMatchObject({ phase: 'error', error: code });
 });
 
 it('retains the outbox and never reports success when the initial remote read fails', async () => {
@@ -264,13 +372,17 @@ it('downloads a fixed page atomically, resumes next cursors and sends only verif
       expect(query.get('cursor')).toBe('second');
       return Response.json(query.get('metadata') ? { ...secondPage, batches: [] } : secondPage);
     }
-    if (query.get('metadata')) return Response.json({ ...page, commit: 'd'.repeat(40), cursor: 'new-round', batches: [] });
+    const mixed = { ...page, commit: 'd'.repeat(40), cursor: 'new-round', files: [...page.files, ...secondPage.files], total: 2 };
+    if (query.get('metadata')) return Response.json({ ...mixed, batches: [] });
     expect(query.get('cursor')).toBe('new-round'); known.push(JSON.parse(query.get('known')!));
-    return Response.json({ ...page, commit: 'd'.repeat(40), cursor: 'new-round', batches: [] });
+    return Response.json({ ...mixed, batches: secondPage.batches });
   }));
   expect((await downloadSyncPage('p', scope)).nextCursor).toBe('second');
   round = 1; expect((await downloadSyncPage('p', scope)).nextCursor).toBeUndefined();
   round = 2; await downloadSyncPage('p', scope);
+  expect(known).toEqual([[]]); // Fully verified page, including the new cursor.
+  await db.table('syncReceipts').delete(['p', scope.accountId, scope.bindingVersion, 'remote', 'remote-two']);
+  await downloadSyncPage('p', scope);
   expect(known).toEqual([[], [{ deviceId: 'remote', batchId: 'remote-one', blobSha: 'b'.repeat(40) }]]);
   expect(await db.table('syncEvents').count()).toBe(3);
   expect(await db.table('syncReceipts').count()).toBe(2);
@@ -302,12 +414,42 @@ it('failed, foreign or changed download pages do not advance cursors or overwrit
 });
 
 
+it('does not mark a partial snapshot complete if the body drops the continuation or metadata omits files', async () => {
+  const page = { ...await remotePage(), total: 2 };
+  for (const nextCursor of ['second', undefined]) {
+    vi.stubGlobal('fetch', async (path: string) => {
+      if (path === '/api/session') return Response.json(summary);
+      return Response.json(path.includes('metadata=1') ? { ...page, nextCursor, batches: [] } : page);
+    });
+    await expect(downloadSyncPage('p', scope)).rejects.toThrow('SYNC_DOWNLOAD_CHANGED');
+    expect(await db.table('syncDownloads').count()).toBe(0);
+    expect(await db.table('syncReceipts').count()).toBe(0);
+  }
+});
+
+it('an interrupted merge marker write rolls back the downloaded page and its cursor', async () => {
+  const consent = (await prepareAutoSync('p', summary))!;
+  const page = await remotePage();
+  vi.stubGlobal('fetch', async (path: string) => path === '/api/session' ? Response.json(summary)
+    : Response.json(path.includes('metadata=1') ? { ...page, batches: [] } : page));
+  const fail = (changes: unknown) => {
+    if (changes && typeof changes === 'object' && 'value' in changes && String(changes.value).includes('"needsApply":true')) throw new Error('STORAGE_FAILURE');
+  };
+  settings.hook('updating', fail);
+  try {
+    await expect(synchronize('p', consent, async () => {}, new AbortController().signal)).rejects.toThrow('STORAGE_FAILURE');
+    expect(await db.table('syncDownloads').count()).toBe(0);
+    expect(await db.table('syncReceipts').count()).toBe(0);
+    expect(await db.table('syncEvents').get(['p', 'remote-event'])).toBeUndefined();
+  } finally { settings.hook('updating').unsubscribe(fail); }
+});
+
 it('expired cursors require an explicit CAS rescan that keeps records and receipts', async () => {
   const page = await remotePage(); let expired = false;
   vi.stubGlobal('fetch', vi.fn(async (path: string) => {
     if (path === '/api/session') return Response.json(summary);
     if (expired) return Response.json({ error: 'SYNC_CURSOR_INVALID' }, { status: 400 });
-    return Response.json(new URL(path, 'http://local').searchParams.has('metadata') ? { ...page, nextCursor: 'expired-next', batches: [] } : { ...page, nextCursor: 'expired-next' });
+    return Response.json({ ...page, total: 2, nextCursor: 'expired-next', batches: path.includes('metadata=1') ? [] : page.batches });
   }));
   await downloadSyncPage('p', scope); expired = true;
   await expect(downloadSyncPage('p', scope)).rejects.toThrow('SYNC_CURSOR_INVALID');
@@ -338,6 +480,64 @@ it('serializes fallback-tab uploads, releases the lease and preserves immutable 
   release(); expect(await first).toBe('uploaded');
   expect(await settings.get('profile:p:syncLease')).toBeUndefined();
   expect(await uploadSyncBatch('p', consent)).toBe('idle');
+});
+
+it.each(['{', JSON.stringify({ owner: crypto.randomUUID(), expiresAt: Date.now() + 3600000 })])('recovers the fallback lock after corruption or a clock correction (%s)', async value => {
+  vi.stubGlobal('navigator', {});
+  const consent = (await prepareAutoSync('p', summary))!;
+  await settings.put({ key: 'profile:p:syncLease', value });
+  vi.stubGlobal('fetch', async (path: string, init: RequestInit) => {
+    if (path === '/api/session') return Response.json(summary);
+    const { batch, hash } = JSON.parse(init.body as string);
+    return Response.json({ scope, batchId: batch.batchId, hash, previouslyWritten: false });
+  });
+  expect(await uploadSyncBatch('p', consent)).toBe('uploaded');
+  expect(await settings.get('profile:p:syncLease')).toBeUndefined();
+});
+
+it.each(['{"scope":', '{}'])('retries an incomplete success response (%s) without acknowledging or resealing the pending batch', async body => {
+  const consent = (await prepareAutoSync('p', summary))!;
+  const clock = vi.spyOn(Date, 'now').mockReturnValue(Date.now());
+  const ids: string[] = [];
+  vi.stubGlobal('fetch', async (path: string, init: RequestInit) => {
+    if (path === '/api/session') return Response.json(summary);
+    if (path.startsWith('/api/sync/changes?')) {
+      const commit = 'c'.repeat(40);
+      return Response.json(path.includes('sinceCommit') ? { scope, commit, unchanged: true }
+        : { scope, commit, cursor: 'empty', total: 0, files: [], batches: [] });
+    }
+    const { batch, hash } = JSON.parse(init.body as string);
+    ids.push(batch.batchId);
+    if (ids.length === 1) return new Response(body, { headers: { 'Content-Type': 'application/json' } });
+    return Response.json({ scope, batchId: batch.batchId, hash, previouslyWritten: true });
+  });
+  const run = () => synchronize('p', consent, async () => {}, new AbortController().signal);
+  await expect(run()).rejects.toThrow('SYNC_RESPONSE_INVALID');
+  expect(await db.table('syncUploads').count()).toBe(0);
+  expect((await readSyncState('p', scope))?.retryAt).toBeGreaterThan(Date.now());
+  clock.mockReturnValue(Date.now() + 16_000);
+  await run();
+  expect(ids).toEqual([ids[0], ids[0]]);
+  expect((await readSyncState('p', scope))?.phase).toBe('synced');
+});
+
+it.each([
+  [429, 'text/html', 'Busy'],
+  [503, 'application/json', '{"error":'],
+  [502, 'application/json', 'x'.repeat(4100)],
+] as const)('respects retry timing on an unreadable HTTP %i response', async (status, contentType, body) => {
+  const consent = (await prepareAutoSync('p', summary))!;
+  const now = Date.now();
+  vi.spyOn(Date, 'now').mockReturnValue(now);
+  const fetch = vi.fn(async () => new Response(body, { status, headers: { 'Content-Type': contentType, 'Retry-After': '95' } }));
+  vi.stubGlobal('fetch', fetch);
+  const run = () => synchronize('p', consent, async () => {}, new AbortController().signal);
+  await expect(run()).rejects.toThrow(`SYNC_HTTP_${status}`);
+  expect(await readSyncState('p', scope)).toMatchObject({ phase: 'error', retryAt: now + 95_000 });
+  await requestSyncNow('p', scope);
+  await expect(run()).rejects.toThrow('SYNC_RETRY_LATER');
+  expect(fetch).toHaveBeenCalledOnce();
+  expect(await nextSyncUpload('p', scope)).toBeDefined();
 });
 
 it('honours provider retry timing across calls without confirming batches or blocking a different binding', async () => {
@@ -396,7 +596,6 @@ it('resumes a bounded multi-page read before sending any local batch and never m
 });
 
 it('rejects configuration races before sending and after a late read, preserving all pending events', async () => {
-  const { pauseSyncConfiguration } = await import('../src/data/syncClient');
   const consent = (await prepareAutoSync('p', summary))!;
   let resume = await pauseSyncConfiguration('p');
   const fetch = vi.fn(); vi.stubGlobal('fetch', fetch);

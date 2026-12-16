@@ -16,7 +16,7 @@ const TextPreview = lazy(() => import('./WritingDiff').catch(() => ({
 })));
 
 export type PageHandle = {
-  selectAll(): void; flush: () => Promise<boolean>; report: () => void;
+  selectAll(): void; clearSelection(): void; flush: () => Promise<boolean>; report: () => void;
 };
 
 function sameBody(a: WritingRevision, b: WritingRevision) {

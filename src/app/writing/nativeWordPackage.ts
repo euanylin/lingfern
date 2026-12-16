@@ -2,7 +2,7 @@ import { createDocxEditor, type Editor } from '@docx-editor.dev/core';
 import { normalizeParagraphIdentity, ooxmlTreesEqual, readOoxmlPart } from '@docx-editor.dev/core/store';
 import { zipSync } from 'fflate';
 import { officePackage } from './officeImport';
-import { editableWordBody, inspectWordBody, parseXml, WordEditUnsupported, wordForEditing } from './wordRoundTrip';
+import { editableWordBody, inspectWordBody, parseXml, word, WordEditUnsupported, wordForEditing } from './wordRoundTrip';
 
 const main = 'word/document.xml';
 const decoder = new TextDecoder('utf-8', { fatal: true });
@@ -18,6 +18,20 @@ function canonicalPart(bytes: Uint8Array, name: string) {
   const result = readOoxmlPart(decoder.decode(bytes), { name: '/' + name, contentType: 'application/xml' });
   if (!result.ok) throw new WordEditUnsupported(result.reason);
   return name === main ? normalizeParagraphIdentity(result.part) : result.part;
+}
+
+// A table can add a virtual caret paragraph. Conversely the editor may
+// omit an unsupported paragraph. The canonical node ID still identifies
+// each real paragraph in the original package, even for repeated text.
+export function wordParagraphIndices(files:Record<string,Uint8Array>) {
+  const {root} = canonicalPart(files[main],main);
+  const positions = new Map<string,number>();
+  function visit(node:typeof root) {
+    if (node.namespaceUri===word && node.localName==='p' && !node.id.endsWith('~end')) positions.set(node.id,positions.size);
+    for (const child of node.children) if (child.kind!=='textValue') visit(child);
+  }
+  for (const node of root.children) if (node.kind!=='textValue' && node.namespaceUri===word && node.localName==='body') visit(node);
+  return positions;
 }
 
 // A dangling note reference, for example, can prevent HTML conversion even

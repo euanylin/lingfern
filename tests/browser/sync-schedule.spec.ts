@@ -3,6 +3,45 @@ import { autoSyncFixture, connectSync, history, lookup, syncNow, syncState, sync
 
 test.afterEach(async ({ page }) => { expect(await page.pageErrors()).toEqual([]); });
 
+test.describe('mobile foreground recovery', () => {
+  test.use({ viewport: { width: 375, height: 812 }, isMobile: true, hasTouch: true });
+
+  test('a manual sync interrupted mid-response resumes once on return', async ({ page, context }) => {
+    const server = autoSyncFixture();
+    await server.attach(context); await connectSync(page); await synced(page);
+    await page.goto('/settings');
+    const controls = page.locator('.sync-controls');
+    const status = controls.locator('[data-sync-status]');
+    await expect(status).toHaveAttribute('data-sync-status', 'synced');
+    await page.evaluate(() => {
+      const request = window.fetch;
+      window.fetch = (input, init) => {
+        if (!String(input).startsWith('/api/sync/changes?')) return request(input, init);
+        window.fetch = request;
+        return Promise.resolve(new Response(new ReadableStream({
+          pull() {
+            Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'hidden' });
+            document.dispatchEvent(new Event('visibilitychange'));
+          },
+          cancel() { return new Promise<void>(() => {}); },
+        }), { headers: { 'Content-Type': 'application/json' } }));
+      };
+    });
+    await lookup(page, 'resume');
+    await controls.locator('.backup-actions button').tap();
+    await expect.poll(() => page.evaluate(() => document.visibilityState)).toBe('hidden');
+    expect(server.uploads).toHaveLength(0);
+    await page.evaluate(() => {
+      Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'visible' });
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    await synced(page);
+    await expect(status).toHaveAttribute('data-sync-status', 'synced');
+    expect(server.uploads).toHaveLength(1);
+    expect(server.uploads[0].events).toMatchObject([{ type: 'lookup', payload: { term: 'resume' } }]);
+  });
+});
+
 test('a healthy multi-page backlog continues after a short yield without another manual request', async ({ page, context }) => {
   const server = autoSyncFixture();
   for (let index = 0; index < 31; index++) await server.add({ product: 'Lingfern', formatVersion: 1, profileId: 'local-guest', deviceId: 'remote', batchId: `backlog-${index}`, events: [{ id: `lookup-${index}`, deviceId: 'remote', counter: index + 1, occurredAt: '2026-10-01T00:00:00.000Z', type: 'lookup', payload: { kind: 'dictionary', term: `word-${index}`, lookedUpAt: '2026-10-01T00:00:00.000Z' } }] });

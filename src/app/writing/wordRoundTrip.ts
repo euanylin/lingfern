@@ -173,7 +173,7 @@ function patchParagraph(paragraph: Element, previous: string[], replacement: str
   }
 }
 
-function isEditableParagraph(paragraph: Element, body: Element) {
+export function isEditableParagraph(paragraph: Element, body: Element) {
   let parent = paragraph.parentElement;
   while (parent?.namespaceURI === word && parent.localName === 'tc') {
     const row = parent.parentElement;
