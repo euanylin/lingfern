@@ -55,13 +55,20 @@ function DocumentManagerView({ t, locale, inTrash, showTrash, documents, selecte
     const popup = rail.current?.querySelector<HTMLElement>('.writing-documents-menu');
     const list = popup?.closest('.writing-documents-scroll');
     if (!popup || !list) return;
-    const bounds = list.getBoundingClientRect();
-    const row = popup.parentElement!.getBoundingClientRect();
-    const below = bounds.bottom - row.bottom;
-    const above = row.top - bounds.top;
-    const up = popup.offsetHeight > below && above > below;
-    popup.toggleAttribute('data-above', up);
-    popup.style.maxHeight = Math.max(56, up ? above : below) + 'px';
+    const row = popup.parentElement!;
+    const fit = () => {
+      const bounds = list.getBoundingClientRect();
+      const anchor = row.getBoundingClientRect();
+      const below = bounds.bottom - anchor.bottom;
+      const above = anchor.top - bounds.top;
+      const up = popup.scrollHeight > below && above > below;
+      popup.toggleAttribute('data-above', up);
+      popup.style.maxHeight = Math.max(56, up ? above : below) + 'px';
+    };
+    const resize = new ResizeObserver(fit);
+    resize.observe(list);
+    resize.observe(row);
+    fit();
     popup.querySelector<HTMLButtonElement>('[role=menuitem]')?.focus({ preventScroll: true });
     const close = (event: Event) => {
       if (popup.contains(event.target as Node) || (event.target as Element).closest('[data-row-menu]')) return;
@@ -79,7 +86,7 @@ function DocumentManagerView({ t, locale, inTrash, showTrash, documents, selecte
     });
     globalThis.document.addEventListener('pointerdown', close);
     globalThis.document.addEventListener('keydown', escape);
-    return () => { stop(); globalThis.document.removeEventListener('pointerdown', close); globalThis.document.removeEventListener('keydown', escape); };
+    return () => { resize.disconnect(); stop(); globalThis.document.removeEventListener('pointerdown', close); globalThis.document.removeEventListener('keydown', escape); };
   }, [menu, focusRowMenu]);
 
   useLayoutEffect(() => {

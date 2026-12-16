@@ -112,7 +112,8 @@ export function DailyQuote({ locale, onDayChange, initialSelection, onSelection,
       // Measure overflow without disturbing browser-bar motion.
       const height = text.offsetHeight;
       const needed = quoteNeedsExpansion(height, parseFloat(getComputedStyle(element).lineHeight));
-      element.style.setProperty('--quote-height', `${height}px`);
+      const measured = height + 'px';
+      if (element.style.getPropertyValue('--quote-height') !== measured) element.style.setProperty('--quote-height', measured);
       setOverflow(current => current && current.id === id && current.needed === needed ? current : { id, needed });
     };
     measure();

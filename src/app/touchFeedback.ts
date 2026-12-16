@@ -20,10 +20,10 @@ export function touchFeedback() {
   const start = (event: PointerEvent) => {
     cancel();
     if (event.isPrimary) {
-      document.documentElement.dataset.pointerInput = '';
-      delete document.documentElement.dataset.keyboardInput;
-      if (['touch', 'pen'].includes(event.pointerType)) document.documentElement.dataset.touchInput = '';
-      else delete document.documentElement.dataset.touchInput;
+      const root = document.documentElement;
+      root.toggleAttribute('data-pointer-input', true);
+      root.removeAttribute('data-keyboard-input');
+      root.toggleAttribute('data-touch-input', ['touch', 'pen'].includes(event.pointerType));
     }
     if (!event.isPrimary || !['touch', 'pen'].includes(event.pointerType) || !(event.target instanceof Element)) return;
     const control = event.target.closest<HTMLElement>(pressableControlSelector);

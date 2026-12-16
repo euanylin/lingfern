@@ -14,7 +14,7 @@ export function WritingNumericPopover({ anchor, title, fields, confirm, cancel, 
     if (!panel || !anchor) return;
     panel.showPopover({ source: anchor });
     const visual = window.visualViewport;
-    const position = () => fitPickerPopover(panel, anchor, Infinity);
+    const position = () => fitPickerPopover(panel, anchor);
     position();
     const focus = document.documentElement.hasAttribute('data-touch-input') ? panel : panel.querySelector('input');
     focus?.focus({ preventScroll: true });

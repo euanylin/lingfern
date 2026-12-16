@@ -195,9 +195,18 @@ function WordSession({ bytes, parts, locale, title, t, markdown, unsupported, co
     const viewport = pages.current?.querySelector<HTMLElement>('.writing-word-surface');
     const host = pages.current?.closest('.writing-word-editor');
     if (!viewport || !host) return;
+    const pane = host.closest('.writing-paged') ?? host;
     disableAutofill(host);
     let popup: HTMLElement | null = null;
     const fit = () => {
+      if (popup?.parentElement?.matches('.docx-menubar__menu-root')) {
+        const bounds = pane.getBoundingClientRect();
+        const anchor = popup.parentElement.getBoundingClientRect();
+        const box = popup.getBoundingClientRect();
+        const room = getComputedStyle(popup).direction === 'rtl' ? anchor.right - bounds.left : bounds.right - anchor.left;
+        popup.style.insetInlineStart = Math.min(0, room - box.width - 8) + 'px';
+        popup.style.maxHeight = Math.max(0, bounds.bottom - box.top - 8) + 'px';
+      }
       if (popup?.matches('.docx-hf-chrome__options-menu')) fitPageMenu(viewport, popup);
       if (popup?.closest('.writing-word-commands') && popup.parentElement) {
         // Let menus escape the toolbar scrollport.
@@ -206,7 +215,7 @@ function WordSession({ bytes, parts, locale, title, t, markdown, unsupported, co
           popup.setAttribute('popover', 'manual');
           popup.showPopover();
         }
-        fitPickerPopover(popup, popup.parentElement, 416);
+        fitPickerPopover(popup, popup.parentElement);
       }
     };
     const resize = new ResizeObserver(() => {
@@ -215,6 +224,7 @@ function WordSession({ bytes, parts, locale, title, t, markdown, unsupported, co
       fit();
     });
     resize.observe(viewport);
+    resize.observe(pane);
     let stop: (() => void) | undefined;
     const watch = new MutationObserver(records => {
       for (const record of records) {

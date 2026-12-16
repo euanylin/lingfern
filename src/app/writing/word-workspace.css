@@ -28,8 +28,20 @@
 }
 .writing-word-editor :is(.docx-hf-chrome__menu-item, .docx-hf-chrome__menu-row) { white-space: normal; overflow-wrap: anywhere; }
 .writing-word-editor :is(.docx-notes-menu, .docx-nav__list, .docx-nav__goto-list) { overscroll-behavior: contain; }
-.writing-word-editor :is(.docx-toolbar__menu, .docx-toolbar__mode-menu, .docx-toolbar__more-panel, .docx-menubar__menu, .docx-toolbar__zoom-menu, .docx-toolbar__line-spacing-menu):not(:has(.docx-menubar__submenu-panel)) {
+.writing-word-editor :is(.docx-toolbar__menu, .docx-toolbar__mode-menu, .docx-toolbar__more-panel, .docx-toolbar__zoom-menu, .docx-toolbar__line-spacing-menu):not(.docx-menubar__menu) {
   max-height: clamp(88px, 100dvh - 216px, 26rem); overflow-y: auto; overscroll-behavior: contain;
+}
+.writing-word-editor .docx-menubar__menu { max-height: calc(100dvh - 16px); overflow-y: auto; }
+.writing-word-editor .docx-menubar__menu-root > .docx-menubar__menu {
+  width: max-content; min-width: min(220px, 100cqi - 16px); max-width: calc(100cqi - 16px);
+}
+/* Word positions fixed submenus with a physical left offset, including in RTL. */
+.writing-word-editor .docx-menubar__submenu-panel { right: auto; width: max-content; }
+.writing-word-editor .docx-menubar__item-label { white-space: normal; overflow-wrap: anywhere; }
+.writing-word-editor .docx-menubar button.docx-menubar__item { block-size: auto; padding-block: 4px; }
+/* A backdrop filter would anchor fixed submenus inside the scrolling menu. */
+.writing-word-editor .docx-menubar__menu-root > .docx-menubar__menu:has(.docx-menubar__submenu) {
+  background: var(--button-surface); -webkit-backdrop-filter: none; backdrop-filter: none;
 }
 .writing-word-pages { display: flex; overflow: hidden; background: var(--raised); isolation: isolate; }
 .writing-word-pages .writing-chart { display: block; background: white; font-family: system-ui, sans-serif; pointer-events: none; }
@@ -60,8 +72,9 @@
   inset-inline-end: auto; width: min(288px, 100%); box-shadow: var(--picker-shadow);
 }
 .writing-word-pages .docx-nav .docx-nav__searchbox { border-radius: var(--corner-radius); gap: 8px; }
-.writing-word-pages .docx-nav .docx-nav__searchbox:focus-within { box-shadow: none; }
-.writing-word-pages .docx-nav .docx-nav__search-input { min-height: 26px; padding: 0; border: 0; background: transparent; }
+.writing-word-pages .docx-nav .docx-nav__searchbox:focus-within { border-color: var(--doc-border-input); box-shadow: none; }
+/* Only the outer search box is rounded. A rounded input clips the caret at either end. */
+.writing-word-pages .docx-nav .docx-nav__search-input { min-height: 26px; padding: 0; border: 0; border-radius: 0; background: transparent; }
 .writing-word-pages .docx-nav .docx-nav__search-input::placeholder { color: var(--writing-muted); opacity: 1; }
 .writing-word-pages .docx-nav .docx-nav__header { padding: 0 4px; justify-content: space-between; }
 .writing-word-pages .docx-nav .docx-nav__title { font-size: .94rem; font-weight: 600; color: var(--ink); }

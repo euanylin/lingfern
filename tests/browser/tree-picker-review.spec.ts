@@ -38,7 +38,7 @@ test('End keeps the focused export format inside a short dialog after expansion'
   await expect(pdf).toBeFocused();
 });
 
-test('tree export formats expand and collapse continuously through a reversal', async ({ page }) => {
+test('tree export formats and the following actions move continuously through a reversal', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/library/trees');
   await page.getByRole('button', { name: '导出', exact: true }).click();
@@ -47,10 +47,12 @@ test('tree export formats expand and collapse continuously through a reversal', 
     const button = element as HTMLButtonElement;
     const save = button.form!.querySelector<HTMLButtonElement>('[type="submit"]')!;
     const gap = () => save.getBoundingClientRect().top - button.getBoundingClientRect().bottom;
+    const menu = button.form!.querySelector<HTMLElement>('.tree-format-menu')!;
+    const opacity = () => Number(getComputedStyle(menu).opacity);
     const before = gap();
     button.click();
     await Promise.resolve();
-    const start = gap();
+    const start = gap(), startOpacity = opacity();
     const animations = button.form!.getAnimations({ subtree: true });
     const samples = fractions.map(fraction => {
       for (const animation of animations) {
@@ -60,13 +62,13 @@ test('tree export formats expand and collapse continuously through a reversal', 
           animation.currentTime = Number(animation.effect!.getComputedTiming().duration) * fraction;
         }
       }
-      return gap();
+      return { gap: gap(), opacity: opacity() };
     });
-    return { before, start, samples };
+    return { before, start, startOpacity, samples };
   }, fractions);
 
   const reducedOpen = await toggle([1]), reducedClose = await toggle([1]);
-  const closed = reducedOpen.before, open = reducedOpen.samples[0];
+  const closed = reducedOpen.before, open = reducedOpen.samples[0].gap;
   expect(open).toBeGreaterThan(closed + 1);
   expect(reducedOpen.start).toBeCloseTo(open, 0);
   expect(reducedClose.start).toBeCloseTo(closed, 0);
@@ -74,13 +76,19 @@ test('tree export formats expand and collapse continuously through a reversal', 
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   for (const opening of [true, false]) {
     const { samples: [early, middle] } = await toggle([.15, .45]);
-    expect(early).toBeGreaterThan(closed + 1);
-    expect(early).toBeLessThan(open - 1);
-    if (opening) expect(middle).toBeGreaterThan(early);
-    else expect(middle).toBeLessThan(early);
+    expect(early.gap).toBeGreaterThan(closed + 1);
+    expect(early.gap).toBeLessThan(open - 1);
+    if (opening) expect(middle.gap).toBeGreaterThan(early.gap);
+    else expect(middle.gap).toBeLessThan(early.gap);
+    expect(early.opacity).toBeGreaterThan(0);
+    expect(early.opacity).toBeLessThan(1);
+    if (opening) expect(middle.opacity).toBeGreaterThan(early.opacity);
+    else expect(middle.opacity).toBeLessThan(early.opacity);
     const reversed = await toggle([1]);
-    expect(reversed.start).toBeCloseTo(middle, 0);
-    expect(reversed.samples[0]).toBeCloseTo(opening ? closed : open, 0);
+    expect(reversed.start).toBeCloseTo(middle.gap, 0);
+    expect(reversed.startOpacity).toBeCloseTo(middle.opacity, 2);
+    expect(reversed.samples[0].gap).toBeCloseTo(opening ? closed : open, 0);
+    expect(reversed.samples[0].opacity).toBe(opening ? 0 : 1);
     if (opening) await toggle([1]);
   }
 });

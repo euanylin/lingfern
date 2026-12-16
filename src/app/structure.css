@@ -163,7 +163,7 @@
   .structure-agent .writing-chat-compose { position:sticky; inset-block-end:0; }
   .structure-agent .writing-chat-header { min-height:44px; padding-block:0; }
   .structure-agent .writing-chat-empty { padding-block:0; }
-  .structure-agent .writing-chat-empty > svg { display:none; }
+  .structure-agent .writing-chat-empty > .writing-assistant-mark { display:none; }
   .structure-agent .writing-chat-compose:has(.writing-selected-skills,.writing-matched) .structure-scope { max-width:40%; }
   .structure-agent .writing-chat-compose .writing-selected-skills { flex:1 1 0; }
   .structure-agent .writing-chat-compose .writing-matched { flex:1 1 0; }
@@ -265,7 +265,7 @@
 }
 @media (prefers-reduced-motion:no-preference) {
   :root[data-pointer-input] .theory-panel[open] { transition:grid-template-columns 280ms ease-in-out; }
-  :root[data-pointer-input] .theory-comparison .disclosure-panel { transition:grid-template-rows 280ms ease-in-out,opacity 200ms ease; }
+  :root[data-pointer-input] .theory-comparison .disclosure-panel { transition:grid-template-rows 280ms ease-in-out,opacity 280ms linear; }
   :root[data-pointer-input] .theory-comparison > button::after { transition:transform 200ms ease; }
   :root:not([data-pointer-input]) .theory-comparison .disclosure-panel { transition:none; }
 }

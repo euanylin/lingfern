@@ -4,11 +4,11 @@ import { seedLegacyAnswers } from './workspace';
 async function sampleMotion(row: Locator) {
   return row.evaluate(async element => {
     const panel = element.querySelector<HTMLElement>('.history-records-panel')!, icon = element.querySelector('svg')!;
-    const samples: { height: number; horizontal: number; vertical: number }[] = [], until = performance.now() + 340;
+    const samples: { height: number; opacity: number; horizontal: number; vertical: number }[] = [], until = performance.now() + 340;
     while (performance.now() < until) {
       await new Promise(requestAnimationFrame);
       const transform = new DOMMatrixReadOnly(getComputedStyle(icon).transform);
-      samples.push({ height: panel.getBoundingClientRect().height, horizontal: transform.a, vertical: transform.d });
+      samples.push({ height: panel.getBoundingClientRect().height, opacity: Number(getComputedStyle(panel).opacity), horizontal: transform.a, vertical: transform.d });
     }
     return samples;
   });
@@ -34,6 +34,7 @@ test('history disclosure matches Library flips, reverses safely and respects red
   expect(iconBox.y + iconBox.height / 2).toBeCloseTo(buttonBox.y + buttonBox.height / 2, 1);
   await toggle.focus(); await toggle.press('Enter');
   const opening = await sampleMotion(row), fullHeight = (await panel.boundingBox())!.height;
+  expect(opening.some(frame => frame.opacity > 0 && frame.opacity < 1)).toBe(true);
   expect(opening.some(frame => frame.height > 1 && frame.height < fullHeight - 1)).toBe(true);
   expect(opening.every(frame => Math.abs(frame.horizontal - 1) < .001)).toBe(true);
   expect(opening.some(frame => Math.abs(frame.vertical) < .99)).toBe(true);
@@ -43,6 +44,7 @@ test('history disclosure matches Library flips, reverses safely and respects red
   await toggle.press('Space');
   await expect(panel).toHaveAttribute('inert', ''); await expect(panel).toHaveAttribute('aria-hidden', 'true');
   const closing = await sampleMotion(row);
+  expect(closing.some(frame => frame.opacity > 0 && frame.opacity < 1)).toBe(true);
   expect(closing.some(frame => frame.height > 1 && frame.height < fullHeight - 1)).toBe(true);
   expect(closing.every(frame => Math.abs(frame.horizontal - 1) < .001)).toBe(true);
   expect(closing.some(frame => Math.abs(frame.vertical) < .99)).toBe(true);

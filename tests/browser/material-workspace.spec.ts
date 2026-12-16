@@ -427,7 +427,7 @@ test('mobile reading opens from the original bottom peek and keeps the reader mo
   await expect(page.locator('.workspace-mobile-switch')).toHaveCount(0);
   await expect(reader).toBeVisible(); await expect(panel).toHaveAttribute('data-open', 'false');
   await panel.locator('.question-sheet-toggle').click(); await expect(panel).toHaveAttribute('data-open', 'true');
-  expect(await panel.evaluate(el => { const css = getComputedStyle(el), box = el.getBoundingClientRect(); return css.borderBottomLeftRadius === '0px' && css.borderBottomRightRadius === '0px' && box.bottom <= innerHeight + 1; })).toBe(true);
+  await expect.poll(() => panel.evaluate(el => { const css = getComputedStyle(el), box = el.getBoundingClientRect(); return css.borderBottomLeftRadius === '0px' && css.borderBottomRightRadius === '0px' && box.bottom <= innerHeight + 1; })).toBe(true);
   await panel.locator('.question-close').click(); await expect(panel).toHaveAttribute('data-open', 'false');
   await expect(panel.locator('.question-sheet-toggle')).toBeFocused(); await expect(reader).toBeVisible();
 });
@@ -666,6 +666,28 @@ test('touch interaction and scrolling blur the mobile sheet backdrop while editi
   await input.dispatchEvent('pointerup', { pointerId: 8, pointerType: 'touch', bubbles: true });
 });
 
+test('a mouse drag takes over the sliding answer sheet at the visible handle', async ({ page }) => {
+  await page.setViewportSize({ width: 1024, height: 820 });
+  await start(page, worksheet);
+  const panel = page.locator('.workspace-questions');
+  const grip = panel.locator('.question-sheet-resize');
+  const visibleTop = await panel.evaluate(async el => {
+    (el.querySelector('.question-sheet-toggle') as HTMLButtonElement).click();
+    await Promise.resolve();
+    const slide = el.getAnimations().find(a => a instanceof CSSTransition && a.transitionProperty === 'transform')!;
+    slide.pause();
+    slide.currentTime = Number(slide.effect!.getTiming().duration) * .45;
+    return el.getBoundingClientRect().top;
+  });
+  const box = (await grip.boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  expect((await panel.boundingBox())!.y).toBeCloseTo(visibleTop, 0);
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2 + 32);
+  expect((await panel.boundingBox())!.y).toBeCloseTo(visibleTop + 32, 0);
+  await page.mouse.up();
+});
+
 test('mobile answer sheet resizes continuously with pointer and keyboard without changing answers', async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 375, height: 900 });
   const { id } = await start(page, worksheet);
@@ -678,7 +700,8 @@ test('mobile answer sheet resizes continuously with pointer and keyboard without
   await expect(grip).toHaveCSS('touch-action', 'none');
   await expect.poll(() => panel.evaluate(element => {
     const target = parseFloat(getComputedStyle(element).getPropertyValue('--question-sheet-height'));
-    return Math.abs(element.getBoundingClientRect().height - target);
+    const box = element.getBoundingClientRect();
+    return Math.max(Math.abs(box.height - target), Math.abs(box.bottom - innerHeight));
   })).toBeLessThanOrEqual(1);
   const initial = (await panel.boundingBox())!.height;
   const handle = (await grip.boundingBox())!;
@@ -845,7 +868,12 @@ for (const mobile of [false, true]) test(`reading card fits available height and
     const measure = async (opening: boolean) => panel.evaluate(async (el, opening) => {
       const samples: number[] = [], start = performance.now();
       (el.querySelector(opening ? '.question-sheet-toggle' : '.question-close') as HTMLElement).click();
-      while (performance.now() - start < 340) { samples.push(el.getBoundingClientRect().height); await new Promise(requestAnimationFrame); }
+      // The scrollport stays full-sized while its visible portion slides in and out.
+      while (performance.now() - start < 340) {
+        const box = el.getBoundingClientRect();
+        samples.push(Math.min(innerHeight, box.bottom) - box.top);
+        await new Promise(requestAnimationFrame);
+      }
       return samples;
     }, opening);
     const closed = (await panel.boundingBox())!.height, opening = await measure(true), open = (await panel.boundingBox())!;

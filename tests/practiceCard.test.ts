@@ -88,7 +88,7 @@ it('uses a full muted bar only for real completed sessions and offers a secondar
   for (const [locale, done, again] of [['zh-Hans', '已完成', '再练一组'], ['zh-Hant', '已完成', '再練一組'], ['en', 'Completed', 'Practice again']] as const) {
     const html = renderToStaticMarkup(createElement(PracticeCard, { title: 'Card', locale, sessions: [completed], records, recommended: true, onStart: () => undefined, onRestart: async () => undefined }));
     expect(html).toContain('data-state="completed"'); expect(html).not.toContain(`>${done}`); expect(html).toContain(`>${again}</button>`);
-    expect(html).toContain(`aria-valuenow="${records.length}"`); expect(html).toContain('width:100%'); expect(html).toContain('class="button practice-card-action"');
+    expect(html).toContain(`aria-valuenow="${records.length}"`); expect(html).toContain('transform:scaleX(1)'); expect(html).toContain('class="button practice-card-action"');
     expect(html).not.toMatch(/practice-card-status|practice-card-restart|practice-card-tag|correct|正确|正確/);
   }
   const peer = { ...session, id: 'unfinished-peer' };
@@ -103,7 +103,7 @@ it('does not invent full progress when a completed snapshot lacks saved answers'
   const completed = { ...session, status: 'completed' as const };
   const html = renderToStaticMarkup(createElement(PracticeCard, { title: 'Card', locale: 'en', sessions: [completed], records: [attempt], onStart: () => undefined }));
   expect(html).toContain('data-state="active"'); expect(html).toContain('aria-valuenow="1"');
-  expect(html).not.toContain('width:100%'); expect(html).not.toContain('Practice again');
+  expect(html).toContain(`transform:scaleX(${1 / questions(lesson).length})`); expect(html).not.toContain('Practice again');
   const empty = renderToStaticMarkup(createElement(PracticeCard, { title: 'Card', locale: 'en', sessions: [completed], records: [], onStart: () => undefined }));
   expect(empty).toContain('data-state="empty"'); expect(empty).not.toContain('progressbar');
 });

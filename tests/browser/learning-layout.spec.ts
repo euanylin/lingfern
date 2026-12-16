@@ -22,7 +22,11 @@ for (const workspace of [false, true]) test(`mobile sheet keeps its frame throug
   const panel = page.locator('.question-panel');
   for (const open of [false, true]) {
     if (open) await panel.locator('.question-sheet-toggle').click();
-    await expect.poll(() => panel.evaluate(element => Math.abs(element.getBoundingClientRect().height - parseFloat(getComputedStyle(element).getPropertyValue('--question-sheet-height'))))).toBeLessThanOrEqual(1);
+    await expect.poll(() => panel.evaluate(element => {
+      const box = element.getBoundingClientRect();
+      const height = parseFloat(getComputedStyle(element).getPropertyValue('--question-sheet-height'));
+      return Math.max(Math.abs(box.height - height), Math.abs(box.bottom - innerHeight));
+    })).toBeLessThanOrEqual(1);
     const samples = await panel.evaluate(async element => {
       const viewport = window.visualViewport!, initial = element.getBoundingClientRect(), sizes: { height: number; bottom: number; target: number }[] = [];
       try {
@@ -105,19 +109,23 @@ test('the reading sheet keeps its handle space while reversing and fades its pre
     return ['.question-progress', '.question-sheet-content'].map(selector => panel.querySelector(selector)!.getBoundingClientRect().top - top);
   });
   const collapsed = await offsets();
+  // Subtracting two translated DOMRects can leave fractional pixel noise.
+  const expectStableOffsets = async () => {
+    (await offsets()).forEach((offset, index) => expect(offset).toBeCloseTo(collapsed[index], 2));
+  };
   await toggle.click();
   await expect(toggle).toHaveAttribute('inert', '');
   await expect(sheet.getByRole('separator')).toBeVisible();
-  expect(await offsets()).toEqual(collapsed);
+  await expectStableOffsets();
   expect(await toggle.evaluate(element => getComputedStyle(element).transitionProperty.split(',').map(value => value.trim()))).toContain('visibility');
 
   await sheet.locator('.question-close').evaluate(button => (button as HTMLButtonElement).click());
   await expect(handle).toHaveAttribute('inert', '');
-  expect(await offsets()).toEqual(collapsed);
+  await expectStableOffsets();
   await expect(toggle).toBeFocused();
   await page.keyboard.press('Enter');
   await expect(sheet.locator('.workspace-question h2').first()).toBeFocused();
-  expect(await offsets()).toEqual(collapsed);
+  await expectStableOffsets();
   await page.keyboard.press('Escape');
   await expect(toggle).toBeFocused();
   await expect(handle).toBeHidden();
@@ -154,7 +162,7 @@ test('mobile answer sheet peeks from below, expands, and closes without losing r
   await expect.poll(corners).toEqual(['0px', '0px', '16px']);
   await expect(sheet.locator('.question-progress')).toBeVisible();
   await expect(toggle).toBeHidden();
-  expect(await sheet.evaluate(el => {
+  await expect.poll(() => sheet.evaluate(el => {
     const card = el.getBoundingClientRect();
     const viewport = window.visualViewport;
     return card.top >= (viewport?.offsetTop ?? 0) && card.bottom <= (viewport?.offsetTop ?? 0) + (viewport?.height ?? innerHeight) + 1;
@@ -203,10 +211,15 @@ test('touching outside closes the answer sheet', async ({ browser }) => {
   const context = await browser.newContext({ viewport: { width: 375, height: 812 }, isMobile: true, hasTouch: true, locale: 'zh-CN' });
   const page = await context.newPage();
   await startLongReading(page);
+  const panel = page.locator('.question-panel');
+  const preview = await panel.evaluate(el => el.clientHeight);
   await page.locator('.question-sheet-toggle').tap();
-  await expect(page.locator('.question-panel')).toHaveAttribute('data-open', 'true');
+  await expect(panel).toHaveAttribute('data-open', 'true');
+  await expect(panel).toHaveCSS('transition-property', 'transform');
   await page.touchscreen.tap(6, 100);
-  await expect(page.locator('.question-panel')).toHaveAttribute('data-open', 'false');
+  await expect(panel).toHaveAttribute('data-open', 'false');
+  await expect.poll(() => panel.evaluate(el => el.clientHeight)).toBe(preview);
+  await expect(panel.locator('.question-sheet-toggle')).toBeInViewport({ ratio: .99 });
   await context.close();
 });
 

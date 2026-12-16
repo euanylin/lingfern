@@ -472,8 +472,8 @@ export function App({ initialPage, initialInterface }: { initialPage?: PublicPag
         }
       }
       if (!canLeave()) { cancelSlide(); return; }
-      const tab = !keyboard && anchor.parentElement?.matches('#root > .mobile-nav');
-      // Start feedback on tap, before React renders a potentially lazy destination.
+      const tab = !keyboard && anchor.parentElement?.matches('#root > .mobile-nav, #root > header > .desktop-nav');
+      // Start the highlight before React renders a potentially lazy destination.
       const slide = tab && url.pathname !== '/writing' ? slideToLink(anchor) : undefined;
       if (url.pathname !== '/writing') cancelSlide();
       else writingSlide = undefined;

@@ -152,6 +152,7 @@ function EffortPanel({ api, t, model, effort, showChoices }: {
     </button>
     <div className="writing-effort-slider" data-dragging={slider.moving || undefined} style={{ '--effort-progress': slider.position } as CSSProperties}>
       <div className="writing-effort-track" aria-hidden="true">
+        <span className="writing-effort-fill"/>
         <div className="writing-effort-stops">{levels.map(key => <span key={key}/>)}</div>
         <span className="writing-effort-thumb"/>
       </div>

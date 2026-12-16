@@ -112,7 +112,7 @@ export function WritingCombo({ editor = null, label, value, options = [], apply,
     if (!field || !popup || !visible) return;
     popup.showPopover();
     const visual = window.visualViewport;
-    const position = () => fitPickerPopover(popup, field, 320, !folder);
+    const position = () => fitPickerPopover(popup, field, !folder);
     const observer = new ResizeObserver(position);
     observer.observe(popup);
     observer.observe(field);

@@ -178,9 +178,8 @@ export default function MaterialWorkspace({ session, initialAttempts, owner, loc
         const player = bar && getComputedStyle(bar).position === 'sticky' ? bar.getBoundingClientRect().height : 0;
         scrollTo(0, scrollY + anchor!.getBoundingClientRect().top - header - player - 16);
       }
-      // Preserve the anchor through sheet expansion.
-      if (panel?.closest('.question-panel')?.getAnimations().some(animation => animation.playState === 'running')) frame = requestAnimationFrame(focusQuestion);
-      else focusRequest.current = undefined;
+      // The whole sheet moves together, so the anchor stays fixed in its scrollport.
+      focusRequest.current = undefined;
     };
     frame = requestAnimationFrame(focusQuestion);
     return () => cancelAnimationFrame(frame);

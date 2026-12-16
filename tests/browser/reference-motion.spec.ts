@@ -56,7 +56,9 @@ test('tree assistant reveals from the side and releases focus on dismissal', asy
   await expect(page.locator('#tree-source')).toBeEnabled();
   const trigger = page.locator('.writing-agent-trigger');
   const panel = page.locator('.structure-agent');
-  expect(await transitions(panel, trigger)).toEqual(expect.arrayContaining(['clip-path', 'opacity']));
+  const opening = await transitions(panel, trigger);
+  expect(opening).toEqual(expect.arrayContaining(['transform', 'opacity']));
+  expect(opening).not.toContain('clip-path');
   expect(await transitions(panel, panel.locator('.writing-dismiss'))).toContain('opacity');
   await expect(trigger).toBeFocused();
   await expect(panel).toBeHidden();

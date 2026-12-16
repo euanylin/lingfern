@@ -395,11 +395,11 @@ export function Writing({ locale, profileId, ready, profileError, onToday, confi
     return isCurrent();
   }
   useImperativeHandle(prepareUpdate, () => saveBeforeReload);
-  function reportPassage(range?: DocumentSelection | null) {
+  const reportPassage = useCallback((range?: DocumentSelection | null) => {
     if (!id || id !== activeId.current) return;
     setSelection(current => range === undefined ? undefined
       : current?.id === id && sameSelection(current.range, range) ? current : { id, range });
-  }
+  }, [id]);
   function choose(id: string, close = true) {
     void data.flushAll();
     setSelected(id); setSelection(undefined); setHistory([]); setMenu(undefined);
@@ -565,8 +565,9 @@ export function Writing({ locale, profileId, ready, profileError, onToday, confi
   async function openDocument(next: string) {
     if (await flushPages()) choose(next);
   }
-  const rail = useRef({ choose: openDocument, select: choose, rename, duplicate, move, trashRow, download, batch, collapse, remember: data.remember });
-  rail.current = { choose: openDocument, select: choose, rename, duplicate, move, trashRow, download, batch, collapse, remember: data.remember };
+  const handlers = { choose: openDocument, select: choose, rename, duplicate, move, trashRow, download, batch, collapse, remember: data.remember, settle: data.settleForBackup, copyWordText };
+  const rail = useRef(handlers);
+  rail.current = handlers;
   const closeAssistant = useCallback(() => rail.current.collapse('assistant'), []);
   const awaitingPage = useRef<{ revision: string; needsText: boolean; finish: (shown: boolean) => void }>(null);
   const reportBody = useCallback((text: string, revision: string, ready: boolean) => {
@@ -709,6 +710,20 @@ export function Writing({ locale, profileId, ready, profileError, onToday, confi
     finally { setMenuBusy(false); }
   }
 
+  // Panel animations and view preference writes should not rerender the paginated editor.
+  const editor = useMemo(() => saved && <ZoomHost.Provider value={{ host: zoomHost, documentId: saved.id, profileId,
+    labels: { ...messages('treeDiagram')[locale].zoom, custom: t.wordCustom, confirm: t.confirm, cancel: t.cancel } }}>
+    <WordWorkspace key={saved.id + ':' + session} row={saved} profileId={profileId} locale={locale} t={t} dirty={pageDirty}
+      copyText={() => rail.current.copyWordText(saved)}
+      onState={state => setPageDraft(previous => state === 'saved' ? undefined : { row: previous?.row ?? saved, state })}
+      discard={() => {
+        setPageDraft(undefined);
+        setSession(value => value + 1);
+        reportPassage();
+      }} handle={pages} report={open.assistant ? reportPassage : undefined} onText={reportBody}
+      settle={() => rail.current.settle()} remember={rows => rail.current.remember(rows)} openFiles={() => fileTrigger.current?.click()}/>
+  </ZoomHost.Provider>, [saved, zoomHost, profileId, locale, t, session, pageDirty, open.assistant, reportPassage, reportBody]);
+
   const assistantButton = <AssistantTrigger className="writing-icon-button button" keepVisible={mobile} open={open.assistant} controls="writing-assistant"
     label={t.assistant} disabled={viewPending} onToggle={trigger => toggle('assistant', trigger)}/>;
   const paperLoading = <div className="writing-paged writing-paper-loading" aria-busy="true" aria-label={t.document}/>;
@@ -840,17 +855,7 @@ export function Writing({ locale, profileId, ready, profileError, onToday, confi
           : !row || !saved ? <div className="writing-empty"><WritingIcon name="document"/><p>{t.empty}</p>
             {createButton(true)}</div>
           : <>
-          <ZoomHost.Provider value={{ host: zoomHost, documentId: row.id, profileId, labels: { ...messages('treeDiagram')[locale].zoom, custom: t.wordCustom, confirm: t.confirm, cancel: t.cancel } }}>
-          <WordWorkspace key={id + ':' + session} row={saved} profileId={profileId} locale={locale} t={t} dirty={pageDirty}
-              copyText={() => copyWordText(saved)}
-              onState={state => setPageDraft(previous => state === 'saved' ? undefined : { row: previous?.row ?? saved, state })}
-              discard={() => {
-                setPageDraft(undefined);
-                setSession(value => value + 1);
-                reportPassage();
-              }} handle={pages} report={open.assistant ? reportPassage : undefined} onText={reportBody}
-              settle={data.settleForBackup} remember={data.remember} openFiles={() => fileTrigger.current?.click()}/>
-          </ZoomHost.Provider>
+          {editor}
           {draft && draft.status !== 'saving' && <div role="alert" className="error"><p>{draft.status === 'conflict' ? t.conflict : t.saveError}</p><div className="writing-actions">
             <button className="button" onClick={() => void (draft.status === 'conflict' ? run(async () => { const copy = await data.recover(saved); if (copy) { data.remember([copy]); choose(copy.id); } }) : data.retry(saved.id))}>{draft.status === 'conflict' ? t.duplicate : t.retry}</button>
             <button className="button" onClick={() => downloadTextFile(fileStem(row.title) + '.md', row.markdown, 'text/markdown')}>{t.export}</button>

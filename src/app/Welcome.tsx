@@ -75,7 +75,7 @@ export function Welcome({ locale, profileId, online, date, dateLabel, onDayChang
   const screenRatio = viewport.width / viewport.height;
   const inputFrame = useRef(0);
   const stage = useRef<HTMLDivElement>(null), frame = useRef(0), current = useRef(0), destination = useRef(0);
-  const cards = useRef<({ card: HTMLElement; window: HTMLElement; shadow: HTMLElement; shade: HTMLElement } | null)[]>([]), dots = useRef<(HTMLSpanElement | null)[]>([]);
+  const cards = useRef<({ card: HTMLElement; window: HTMLElement; shadow: HTMLElement; shade: HTMLElement; distance?: number } | null)[]>([]), dots = useRef<(HTMLSpanElement | null)[]>([]);
   const selected = useRef(0), growing = useRef(true);
   const drag = useRef<{ id: number; x: number; y: number; position: number; at: number; last: number; velocity: number; axis?: 'x' | 'y' } | undefined>(undefined), suppressClick = useRef(false);
   const pointerHeld = useRef(false), cancelWheel = useRef(() => {});
@@ -116,8 +116,13 @@ export function Welcome({ locale, profileId, online, date, dateLabel, onDayChang
       const inert = index !== next || drag.current?.axis === 'x';
       if (window.inert !== inert) window.inert = inert;
       if (card.dataset.current !== String(index === next)) { card.dataset.current = String(index === next); card.setAttribute('aria-hidden', String(index !== next)); }
+      // Beyond one card the shadow and indicator are already at rest.
+      const previous = layers.distance;
+      layers.distance = away;
+      if (previous === undefined || Math.min(previous, .25 / .18) !== Math.min(away, .25 / .18))
+        shade.style.opacity = String(reduced ? 0 : Math.min(.25, away * .18));
+      if (previous !== undefined && previous >= 1 && away >= 1) return;
       shadow.style.opacity = String(reduced ? 1 : 1 - .8 * Math.min(away, 1));
-      shade.style.opacity = String(reduced ? 0 : Math.min(.25, away * .18));
       const dot = dots.current[index], weight = Math.max(0, 1 - away);
       if (dot) {
         const button = dot.parentElement!;
@@ -149,8 +154,9 @@ export function Welcome({ locale, profileId, online, date, dateLabel, onDayChang
     const animate = (now: number) => {
       const seconds = (now - began) / 1000, decay = Math.exp(-18 * seconds);
       const value = target + (offset + (speed + 18 * offset) * seconds) * decay;
+      if (seconds >= .8 || Math.abs(value - target) <= .0005) { finish(); return; }
       livePaint.current(value);
-      if (seconds < .8 && Math.abs(value - target) > .0005) frame.current = requestAnimationFrame(animate); else finish();
+      frame.current = requestAnimationFrame(animate);
     };
     frame.current = requestAnimationFrame(animate);
   }, [reduced]);

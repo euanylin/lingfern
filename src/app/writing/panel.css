@@ -50,26 +50,25 @@
     }
   }
 
-  /* Reveal from the outer edge without moving reload snapshots or repaginating
-     the editor on each frame. The outgoing rail keeps its width until hidden. */
+  /* Move the sized panel as a unit. Docked rails retain their width until hidden
+     so the editor only repaginates once per toggle. */
   :root[data-pointer-input] :is(.writing-layout[data-rails-changed] > dialog, .structure-agent[open]) {
-    --rail-closed: inset(0 0 0 80%);
-    clip-path: inset(-1px);
-    transition: opacity 160ms ease, clip-path 220ms var(--writing-ease);
-    &:is(.writing-documents:dir(ltr), .writing-assistant:dir(rtl)) { --rail-closed: inset(0 80% 0 0); }
+    --rail-offset: 24px;
+    &:is(.writing-documents:dir(ltr), .writing-assistant:dir(rtl), .structure-agent:dir(rtl)) { --rail-offset: -24px; }
+    transition: opacity 160ms ease, transform 200ms cubic-bezier(.25,.55,.26,1);
     &[inert] {
-      opacity: 0; clip-path: var(--rail-closed);
-      transition: opacity 140ms ease, clip-path 140ms var(--writing-ease);
-      &:not(.structure-agent) {
-        z-index: 5;
-        transition: opacity 140ms ease, clip-path 140ms var(--writing-ease), display 140ms allow-discrete, width 0s 140ms;
-      }
+      opacity: 0; transform: translate3d(var(--rail-offset),0,0);
+      transition: opacity 140ms ease, transform 140ms ease, display 140ms allow-discrete;
     }
     @media (width >= 576px) {
       &.writing-documents { width: var(--writing-left); justify-self: start; }
       &.writing-assistant:not(.structure-agent) { width: var(--writing-right); justify-self: end; }
+      &[inert]:not(.structure-agent) {
+        z-index: 5;
+        transition: opacity 140ms ease, transform 140ms ease, display 140ms allow-discrete, width 0s 140ms;
+      }
     }
-    @starting-style { opacity: 0; clip-path: var(--rail-closed); }
+    @starting-style { opacity: 0; transform: translate3d(var(--rail-offset),0,0); }
   }
 
   :root[data-pointer-input] :is(.writing-page, .tree-page) {

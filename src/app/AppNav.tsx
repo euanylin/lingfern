@@ -26,7 +26,7 @@ function slideHighlight(from: HTMLAnchorElement, to: HTMLAnchorElement) {
   layer.style.width = end.width + 'px';
   layer.style.height = end.height + 'px';
   const distance = Math.abs(end.left - start.left);
-  const duration = nav.classList.contains('mobile-nav') ? Math.min(230, 160 + distance * .22) : 220;
+  const duration = Math.min(230, 160 + distance * .22);
   const motion = layer.animate({ transform: [transform(start), transform(end)] },
     { duration, easing: 'cubic-bezier(.25,.55,.26,1)', fill: 'both' });
   nav.dataset.sliding = to.pathname;

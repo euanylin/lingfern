@@ -120,7 +120,10 @@ export function useQuestionSheetLayout(layoutKey: string, enabled: boolean, mobi
       const panel = event.currentTarget.closest<HTMLElement>('.question-panel');
       if (!panel) return;
       event.preventDefault(); event.currentTarget.focus({ preventScroll: true });
-      const height = panel.getBoundingClientRect().height;
+      // Take over at the visible edge even if the opening slide is still running.
+      const transform = getComputedStyle(panel).transform;
+      const offset = transform === 'none' ? 0 : new DOMMatrixReadOnly(transform).m42;
+      const height = Math.max(size.minimum, panel.getBoundingClientRect().height - offset);
       drag.current = { id: event.pointerId, y: event.clientY, height, handle: event.currentTarget };
       panel.dataset.resizing = 'true'; requested.current = height; fitCurrent.current?.();
       event.currentTarget.setPointerCapture(event.pointerId);

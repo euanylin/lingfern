@@ -2696,11 +2696,14 @@ test('the assistant mark is one fern frond, animated while empty and while gener
   }));
   expect(empty.sway).toContain('writing-mark-sway');
   expect(empty.grow).toContain('writing-mark-grow');
+  const fern = await mark.locator('path').evaluateAll(paths => paths.map(path => path.getAttribute('d')));
 
   await page.locator('#writing-documents').getByRole('button', { name: '新建文档' }).click();
   await addModel(assistant, 'synthetic-model');
+  let finish!: () => void;
+  const pending = new Promise<void>(resolve => { finish = resolve; });
   await page.route('**/api/writing/generate', async route => {
-    await new Promise(resolve => setTimeout(resolve, 1500));
+    await pending;
     await route.fulfill({ headers: { 'Content-Type': 'text/event-stream' }, body: 'data: [DONE]\n\n' });
   });
   await page.getByLabel('你想如何处理？').fill('What is a concise opening?');
@@ -2709,10 +2712,34 @@ test('the assistant mark is one fern frond, animated while empty and while gener
   await expect(status).toContainText('正在生成');
   const thinking = status.locator('.writing-assistant-mark');
   await expect(thinking).toHaveAttribute('data-thinking', 'true');
-  expect(await thinking.evaluate(element => getComputedStyle(element.querySelector('[data-part]')!).animationName)).toContain('writing-mark-wave');
-  // One mark shape for the toolbar, the empty thread and the waiting line.
-  const shapes = await page.evaluate(() => [...document.querySelectorAll('.writing-assistant-mark path')].length);
-  expect(shapes).toBeGreaterThan(0);
+  try {
+    expect(await thinking.locator('path').evaluateAll(paths => paths.map(path => path.getAttribute('d')))).toEqual(fern);
+    await expect(thinking).toHaveCSS('animation-name', 'writing-mark-breathe');
+    await expect(thinking.locator('[data-part="0"]')).toHaveCSS('animation-name', 'none');
+    const frames = await thinking.evaluate(element => {
+      const animations = element.getAnimations({ subtree: true });
+      const parts = [...element.querySelectorAll('[data-part]')];
+      const period = Number(animations[0].effect!.getTiming().duration);
+      return [0, .3, .6, 1].map(fraction => {
+        for (const animation of animations) {
+          animation.pause();
+          animation.currentTime = period * fraction;
+        }
+        return parts.map(part => {
+          const style = getComputedStyle(part);
+          return { opacity: style.opacity, scale: new DOMMatrixReadOnly(style.transform).a };
+        });
+      });
+    });
+    expect(frames.flat().every(part => part.opacity === '1')).toBe(true);
+    expect(frames[1][1].scale).toBeLessThan(frames[1][4].scale);
+    expect(frames[2][1].scale).toBeGreaterThan(frames[2][4].scale);
+    expect(frames[3]).toEqual(frames[0]);
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await expect.poll(() => thinking.evaluate(element => element.getAnimations({ subtree: true }).length)).toBe(0);
+    await expect(thinking).toBeVisible();
+  } finally { finish(); }
+  await expect(thinking).toHaveCount(0);
 });
 
 test('editing a saved key can be cancelled, keeps focus, and names a blank label consistently', async ({ page }) => {

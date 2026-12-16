@@ -21,11 +21,18 @@ export default function QuestionInputs({ question, answer, onChange, disabled, l
   };
   useLayoutEffect(() => {
     const rows = Array.from(sequence.current?.children ?? []) as HTMLElement[];
-    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) for (const row of rows) {
-      const previous = positions.current.get(row);
-      if (previous === undefined || previous === row.offsetTop) continue;
-      row.getAnimations().filter(animation => animation.id === 'sequence-move').forEach(animation => animation.cancel());
-      row.animate([{ transform: `translateY(${previous - row.offsetTop}px)` }, { transform: 'translateY(0)' }], { id: 'sequence-move', duration: 220, easing: 'cubic-bezier(.2,0,0,1)' });
+    if (positions.current.size && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      // Read every destination before cancelling or starting any transforms.
+      const offsets = rows.map(row => {
+        const previous = positions.current.get(row);
+        return previous === undefined ? 0 : previous - row.offsetTop;
+      });
+      const running = rows.flatMap(row => row.getAnimations().filter(animation => animation.id === 'sequence-move'));
+      running.forEach(animation => animation.cancel());
+      rows.forEach((row, index) => {
+        if (offsets[index]) row.animate({ transform: [`translateY(${offsets[index]}px)`, 'none'] },
+          { id: 'sequence-move', duration: 220, easing: 'cubic-bezier(.2,0,0,1)' });
+      });
     }
     positions.current.clear();
     const nextControl = sequenceFocus.current?.();

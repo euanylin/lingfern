@@ -18,26 +18,74 @@ test('a two-column usage entry keeps its position and size through a reversal', 
     const summary = element.querySelector('summary')!;
     const box = () => {
       const rect = element.getBoundingClientRect(), grid = element.parentElement!.getBoundingClientRect();
-      return [rect.left - grid.left, rect.top - grid.top, rect.width, rect.height];
+      const next = element.nextElementSibling!.getBoundingClientRect();
+      return [rect.left - grid.left, rect.top - grid.top, rect.width, rect.height, next.top - grid.top, next.left - grid.left];
     };
     const closed = box();
     summary.click();
     const start = box();
     await new Promise(requestAnimationFrame);
-    const opening = element.getAnimations()[0];
-    opening.pause(); opening.currentTime = Number(opening.effect!.getComputedTiming().duration) * .45;
+    const moving = () => element.parentElement!.getAnimations({ subtree: true }).filter(animation =>
+      animation.id === 'grammar-shift' || (animation.effect as KeyframeEffect).target === element);
+    for (const animation of moving()) {
+      animation.pause(); animation.currentTime = Number(animation.effect!.getComputedTiming().duration) * .45;
+    }
     const middle = box();
     summary.click();
     const reversed = box();
     await new Promise(requestAnimationFrame);
-    element.getAnimations()[0].finish();
+    moving().forEach(animation => animation.finish());
     const end = box();
     await new Promise(requestAnimationFrame); await new Promise(requestAnimationFrame);
     return { closed, start, middle, reversed, end, settled: box() };
   });
   expect(boxes.middle[2]).toBeGreaterThan(boxes.closed[2] + 1);
+  expect(boxes.middle[4]).toBeGreaterThan(boxes.closed[4] + 1);
   for (const [actual, expected] of [[boxes.start, boxes.closed], [boxes.reversed, boxes.middle], [boxes.end, boxes.closed], [boxes.settled, boxes.closed]]) {
     actual.forEach((value, index) => expect(value).toBeCloseTo(expected[index], 0));
+  }
+});
+
+for (const width of [390, 1440]) test(`Library moves the next group continuously and keeps the list sized at ${width}px`, async ({ page }) => {
+  await page.setViewportSize({ width, height: 860 });
+  await page.goto('/library');
+  const toggle = page.locator('[aria-controls="offline-group-items-reading:literature"]');
+  await toggle.scrollIntoViewIfNeeded();
+  const frames = await toggle.evaluate(async button => {
+    const panel = document.getElementById(button.getAttribute('aria-controls')!)!;
+    const next = panel.parentElement!.nextElementSibling!;
+    const sample = () => ({
+      y: next.getBoundingClientRect().top - button.getBoundingClientRect().top,
+      height: panel.clientHeight, list: panel.firstElementChild!.clientHeight,
+    });
+    const run = async (reverse: boolean) => {
+      (button as HTMLButtonElement).click();
+      await Promise.resolve();
+      const row = panel.getAnimations().find(a => a instanceof CSSTransition && a.transitionProperty === 'grid-template-rows')!;
+      row.pause();
+      const frames = (reverse ? [0, .2, .5] : [0, .2, .5, .85, 1]).map(t => {
+        row.currentTime = Number(row.effect!.getTiming().duration) * t;
+        return sample();
+      });
+      if (!reverse) row.finish();
+      return frames;
+    };
+    const before = sample(), opening = await run(false), closing = await run(true), reopening = await run(false), exit = await run(false);
+    return { before, opening, closing, reopening, exit };
+  });
+  const { before, opening, closing, reopening, exit } = frames;
+  const full = opening.at(-1)!;
+  expect(full.height).toBeGreaterThan(100);
+  expect(opening[0].y).toBeCloseTo(before.y, 0);
+  expect(closing[0].y).toBeCloseTo(full.y, 0);
+  expect(reopening[0].y).toBeCloseTo(closing.at(-1)!.y, 0);
+  expect(exit.at(-1)!.y).toBeCloseTo(before.y, 0);
+  for (const samples of [opening, closing, reopening, exit]) {
+    for (const [index, frame] of samples.entries()) {
+      expect(frame.list).toBe(full.height);
+      expect(Math.abs(frame.y - before.y - frame.height)).toBeLessThan(1);
+      if (index) expect(Math.sign(frame.y - samples[index - 1].y)).toBe(samples === closing || samples === exit ? -1 : 1);
+    }
   }
 });
 

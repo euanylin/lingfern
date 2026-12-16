@@ -2,14 +2,14 @@ import { expect, test, type Page } from '@playwright/test';
 import { languagePacks } from '../../src/locales';
 import { selectPicker } from './picker';
 
-const sample = (page: Page) => page.evaluate(() => new Promise<{ present: boolean; open: boolean; blur: number; opacity: number }[]>(resolve => {
-  const frames: { present: boolean; open: boolean; blur: number; opacity: number }[] = [], began = performance.now();
+const sample = (page: Page) => page.evaluate(() => new Promise<{ present: boolean; open: boolean; blur: number; backdropOpacity: number; opacity: number }[]>(resolve => {
+  const frames: { present: boolean; open: boolean; blur: number; backdropOpacity: number; opacity: number }[] = [], began = performance.now();
   let start: number | undefined;
   const capture = () => {
     const dialog = document.querySelector<HTMLDialogElement>('.task-detail');
     if (dialog && start === undefined) start = performance.now();
     const backdrop = dialog && getComputedStyle(dialog, '::backdrop');
-    frames.push({ present: !!dialog, open: !!dialog?.open, blur: Number(/blur\(([\d.]+)px\)/.exec(backdrop?.backdropFilter || backdrop?.getPropertyValue('-webkit-backdrop-filter') || '')?.[1] ?? 0), opacity: dialog ? Number(getComputedStyle(dialog).opacity) : 0 });
+    frames.push({ present: !!dialog, open: !!dialog?.open, backdropOpacity: Number(backdrop?.opacity ?? 0), blur: Number(/blur\(([\d.]+)px\)/.exec(backdrop?.backdropFilter || backdrop?.getPropertyValue('-webkit-backdrop-filter') || '')?.[1] ?? 0), opacity: dialog ? Number(getComputedStyle(dialog).opacity) : 0 });
   };
   const sampled = new WeakSet<Animation>();
   // Sample native interpolation directly when a busy runner misses animation frames.
@@ -17,7 +17,7 @@ const sample = (page: Page) => page.evaluate(() => new Promise<{ present: boolea
     const dialog = document.querySelector<HTMLDialogElement>('.task-detail');
     for (const animation of dialog?.getAnimations({ subtree: true }) ?? []) {
       const effect = animation.effect;
-      if (sampled.has(animation) || !(animation instanceof CSSTransition) || !(effect instanceof KeyframeEffect) || effect.target !== dialog || !['opacity', 'backdrop-filter', '-webkit-backdrop-filter'].includes(animation.transitionProperty)) continue;
+      if (sampled.has(animation) || !(animation instanceof CSSTransition) || !(effect instanceof KeyframeEffect) || effect.target !== dialog || animation.transitionProperty !== 'opacity') continue;
       sampled.add(animation);
       const time = animation.currentTime, duration = Number(effect.getTiming().duration);
       animation.pause();
@@ -89,7 +89,7 @@ for (const [width, theme, locale, action] of [[1440, 'light', 'zh-Hans', 'escape
   if (locale === 'ar') await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
   const box = (await dialog.boundingBox())!;
   const hovering = sample(page); await page.mouse.move(box.x + 60, 200); const entered = await hovering;
-  expect(new Set(entered.filter(frame => frame.blur > 0 && frame.blur < 3).map(frame => frame.blur)).size).toBeGreaterThanOrEqual(3);
+  expect(new Set(entered.filter(frame => frame.blur === 3 && frame.backdropOpacity > 0 && frame.backdropOpacity < 1).map(frame => frame.backdropOpacity)).size).toBeGreaterThanOrEqual(3);
   await page.screenshot({ path: `output/playwright/task-detail-motion-${browserName}-${width}-${theme}-${locale}.png` });
   const closing = sample(page);
   if (action === 'escape') await page.keyboard.press('Escape');
@@ -98,8 +98,8 @@ for (const [width, theme, locale, action] of [[1440, 'light', 'zh-Hans', 'escape
   await expect(dialog).toHaveAttribute('data-open', 'false'); await expect(dialog).toHaveJSProperty('open', true);
   await page.mouse.up();
   const exited = await closing;
-  expect(new Set(exited.filter(frame => frame.blur > 0 && frame.blur < 3).map(frame => frame.blur)).size).toBeGreaterThanOrEqual(3);
-  expect(exited.some(frame => frame.present && frame.open && frame.blur > 0 && frame.blur < 3)).toBe(true);
+  expect(new Set(exited.filter(frame => frame.blur === 3 && frame.backdropOpacity > 0 && frame.backdropOpacity < 1).map(frame => frame.backdropOpacity)).size).toBeGreaterThanOrEqual(3);
+  expect(exited.some(frame => frame.present && frame.open && frame.blur === 3 && frame.backdropOpacity > 0 && frame.backdropOpacity < 1)).toBe(true);
   await expect(dialog).toHaveCount(0); await expect(trigger).toBeFocused();
   await test.info().attach('task-detail-native-frames', { body: JSON.stringify({ opened, entered, exited }), contentType: 'application/json' });
 });
@@ -180,13 +180,13 @@ for (const [width, theme, locale] of [[1440, 'light', 'zh-Hans'], [900, 'dark', 
   expect(await dialog.evaluate(el => el.scrollTop)).toBe(0);
   await expect(dialog).toHaveCSS('overflow', 'hidden');
   const leaving = sample(page); await page.mouse.up(); await page.mouse.move(20, 200); const cleared = await leaving;
-  expect(new Set(cleared.filter(f => f.blur > 0 && f.blur < 3).map(f => f.blur)).size).toBeGreaterThanOrEqual(3);
+  expect(new Set(cleared.filter(f => f.blur === 3 && f.backdropOpacity > 0 && f.backdropOpacity < 1).map(f => f.backdropOpacity)).size).toBeGreaterThanOrEqual(3);
   await expect.poll(() => dialog.evaluate(el => getComputedStyle(el, '::backdrop').backdropFilter)).toBe('blur(0px)');
   await expect(dialog).toHaveCSS('opacity', '1'); await expect(dialog).toHaveJSProperty('open', true);
   expect(await dialog.evaluate(el => getComputedStyle(el).boxShadow)).not.toBe('none');
   expect(await dialog.evaluate(el => getComputedStyle(el, '::backdrop').backgroundColor)).toMatch(/(?:, |\/ )0\)$/);
   const returning = sample(page); await page.mouse.move(box.x + 60, 200); if (width < 1200) await page.mouse.down(); const restored = await returning;
-  expect(new Set(restored.filter(f => f.blur > 0 && f.blur < 3).map(f => f.blur)).size).toBeGreaterThanOrEqual(3);
+  expect(new Set(restored.filter(f => f.blur === 3 && f.backdropOpacity > 0 && f.backdropOpacity < 1).map(f => f.backdropOpacity)).size).toBeGreaterThanOrEqual(3);
   await expect.poll(() => dialog.evaluate(el => getComputedStyle(el, '::backdrop').backdropFilter)).toBe('blur(3px)');
   // Move outside the viewport without dismissing the native dialog.
   await page.mouse.up(); await page.mouse.move(-10, -10);

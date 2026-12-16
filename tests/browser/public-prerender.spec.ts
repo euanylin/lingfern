@@ -106,6 +106,9 @@ for (const width of [390, 740, 1440]) test(`Writing keeps its controls visible w
       await page.locator('.writing-documents-search input').fill('Synthetic private search');
       await page.locator('.writing-documents-search input').clear();
       await expect(page.locator('#root .writing-documents-title')).toHaveText('未命名');
+      // Compare the restored layout with the docked rails after their entrance.
+      await expect(page.locator('#writing-documents')).toHaveCSS('transform', 'none');
+      await expect(page.locator('#writing-assistant')).toHaveCSS('transform', 'none');
     }
     const rails = await railGeometry(page.locator('#root'));
     const before = await geometry(workspace);

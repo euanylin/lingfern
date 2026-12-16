@@ -75,6 +75,21 @@ export function SkillInput({ t, placeholder = t.message, groups, input, prompt, 
   const current = highlight < options.length ? highlight : 0;
   const show = options.length > 0;
   useLayoutEffect(() => {
+    const menu = selected.current?.parentElement;
+    const composer = menu?.closest('.writing-chat-compose');
+    const thread = composer?.closest('.writing-page .writing-chat')?.querySelector('.writing-chat-thread');
+    if (!show || !menu || !composer || !thread) return;
+    const fit = () => {
+      const room = composer.getBoundingClientRect().top - thread.getBoundingClientRect().top;
+      menu.style.maxHeight = getComputedStyle(menu).position === 'absolute' ? Math.max(56, room - 12) + 'px' : '';
+    };
+    const resize = new ResizeObserver(fit);
+    resize.observe(thread);
+    resize.observe(composer);
+    fit();
+    return () => resize.disconnect();
+  }, [show]);
+  useLayoutEffect(() => {
     const option = selected.current, menu = option?.parentElement;
     if (!option || !menu) return;
     const end = option.offsetTop + option.offsetHeight;

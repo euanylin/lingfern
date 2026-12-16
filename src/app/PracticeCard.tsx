@@ -55,7 +55,7 @@ export function PracticeCard({ title, locale, sessions = [], records, recommende
     <header className="practice-card-heading"><h2 id={headingId}>{title}</h2>
       {answered > 0 && !completed && onRestart && <button type="button" ref={trigger} className="practice-card-restart" aria-label={`${title} ${t.restart}`} disabled={busy || restarting} onClick={() => { setError(''); setConfirming(true); }}>{t.restart}</button>}
     </header>
-    {(answered > 0 || completed) && total > 0 && <div className="practice-card-progress" role="progressbar" aria-label={t.progress} aria-valuemin={0} aria-valuemax={total} aria-valuenow={answered}><span className="practice-card-progress-fill" style={{ width: `${answered / total * 100}%` }}/></div>}
+    {(answered > 0 || completed) && total > 0 && <div className="practice-card-progress" role="progressbar" aria-label={t.progress} aria-valuemin={0} aria-valuemax={total} aria-valuenow={answered}><span className="practice-card-progress-fill" style={{ transform: `scaleX(${answered / total})` }}/></div>}
     <div className="practice-card-actions">
       <div className="practice-card-topics">{children}</div>
       <button type="button" ref={action} className={`${recommended && answered > 0 && !completed ? 'primary' : 'button'} practice-card-action`} disabled={busy || restarting} onClick={onStart}>{completed ? t.again : answered > 0 ? t.resume : t.start}</button>

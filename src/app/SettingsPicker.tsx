@@ -37,7 +37,7 @@ export function pickerMenuPosition(anchor: { left: number; top: number; right: n
   return { left, top };
 }
 
-export function fitPickerPopover(popup: HTMLElement, trigger: HTMLElement, maxHeight: number, preferBelow = false) {
+export function fitPickerPopover(popup: HTMLElement, trigger: HTMLElement, preferBelow = false) {
   const visual = window.visualViewport;
   const viewport = { left: visual?.offsetLeft ?? 0, top: visual?.offsetTop ?? 0,
     width: visual?.width ?? innerWidth, height: visual?.height ?? innerHeight };
@@ -47,7 +47,7 @@ export function fitPickerPopover(popup: HTMLElement, trigger: HTMLElement, maxHe
   const below = viewport.top + viewport.height - anchor.bottom;
   // Keep choice lists below the trigger while there is still room to browse.
   const available = preferBelow && below >= 100 ? below : Math.max(anchor.top - viewport.top, below);
-  popup.style.maxHeight = Math.max(0, Math.min(maxHeight, viewport.height - 16, available - 12)) + 'px';
+  popup.style.maxHeight = Math.max(0, Math.min(viewport.height - 16, available - 12)) + 'px';
   popup.style.maxWidth = Math.max(0, viewport.width - 16) + 'px';
   const pos = pickerMenuPosition(anchor, popup.getBoundingClientRect(), viewport, getComputedStyle(trigger).direction === 'rtl' ? 'right' : 'left');
   popup.style.left = pos.left + 'px';
@@ -135,8 +135,7 @@ export function SettingsPicker(props: Props) {
   const menu = useRef<HTMLDivElement>(null);
   const present = useExitPresence(open, menu);
   const scroll = useRef<HTMLDivElement>(null);
-  const wasList = useRef(false);
-  const page = useRef<{ overview: boolean; top: string; height: number } | null>(null);
+  const previousPage = useRef<'overview' | 'list' | null>(null);
   const isSelected = (option: Option) => props.multiple ? option.value ? props.value.includes(option.value) : !props.value.length : option.value === props.value;
   const selected = Math.max(0, options.findIndex(isSelected));
   const selectedText = props.display ?? (props.multiple ? options.filter(isSelected).map(option => option.label).join(' / ') : options.find(isSelected)?.label ?? '—');
@@ -156,9 +155,8 @@ export function SettingsPicker(props: Props) {
     if (!present || !menu.current || !scroll.current || !trigger.current || !root.current) return;
     const popup = menu.current, scroller = scroll.current;
     if (props.floating && !popup.matches(':popover-open')) popup.showPopover();
-    let motion: Animation | undefined;
     const update = (centerSelected = false) => {
-      if (!trigger.current || !root.current || motion?.playState === 'running') return;
+      if (!trigger.current || !root.current) return;
       const visual = window.visualViewport;
       let viewport = { left: visual?.offsetLeft ?? 0, top: visual?.offsetTop ?? 0, width: visual?.width ?? innerWidth, height: visual?.height ?? innerHeight };
       // Page menus sit between the fixed bars; dialogs have their own scrollport.
@@ -194,6 +192,7 @@ export function SettingsPicker(props: Props) {
       // Floating editor menus can use the space beside the trigger without clipping the last choice.
       const limit = props.floating ? height : Math.min(340, height);
       const room = visualOptions || props.menuTitle || (editor && (dialog || variant === 'field')) ? Math.max(Math.min(294, height), spaceBesideTrigger)
+        : props.floating && popup.closest('.writing-page') ? Math.max(56, spaceBesideTrigger)
         : Math.min(viewport.height * .7, Math.max(editor ? 148 : 56, spaceBesideTrigger));
       popup.style.maxHeight = Math.min(limit, room) + 'px';
       if (centerSelected) {
@@ -219,28 +218,20 @@ export function SettingsPicker(props: Props) {
       popup.style.top = `${placement.top - origin.top - parent.clientTop + parent.scrollTop}px`;
     };
     // Save and layout updates can rerender an open menu while the user scrolls it.
-    update(open && !onOverview && !wasList.current && !props.multiple);
-    wasList.current = open && !onOverview;
-    const previous = page.current;
-    page.current = open && props.menuTitle ? { overview: onOverview, top: popup.style.top, height: popup.offsetHeight } : null;
+    const previous = previousPage.current;
+    const page = open ? (onOverview ? 'overview' : 'list') : null;
+    update(page === 'list' && previous !== 'list' && !props.multiple);
+    previousPage.current = page;
     const transitions: Animation[] = [];
-    if (page.current && previous && previous.overview !== onOverview && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      // Keep the edge nearest the composer anchored as the two pages change
-      // height. Animate the contents separately so text never stretches.
+    // Lay out the anchored menu once, then slide just its contents.
+    if (props.menuTitle && page && previous && previous !== page && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
       const rtl = getComputedStyle(popup).direction === 'rtl';
       const timing = { duration: 190, easing: 'cubic-bezier(.23,1,.32,1)' };
-      const box = (p: typeof previous) => ({ top: p.top, height: p.height + 'px' });
-      motion = popup.animate([box(previous), box(page.current)], timing);
-      transitions.push(motion);
       for (const child of Array.from(popup.children)) transitions.push(child.animate(
         [{ opacity: 0, transform: `translateX(${rtl === onOverview ? 12 : -12}px)` }, { opacity: 1, transform: 'none' }], timing));
     }
     const visual = window.visualViewport;
-    const reposition = () => {
-      motion?.cancel();
-      update();
-      if (page.current) { page.current.top = popup.style.top; page.current.height = popup.offsetHeight; }
-    };
+    const reposition = () => update();
     window.addEventListener('resize', reposition);
     visual?.addEventListener('resize', reposition);
     const stopRepositioning = () => {

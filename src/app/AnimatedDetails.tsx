@@ -30,12 +30,26 @@ export function AnimatedDetails({ ref, onToggle, onClickCapture, onExpandedChang
     const gridBox = (collapsed = false) => {
       if (collapsed) element.dataset.measureCollapsed = '';
       const box = element.getBoundingClientRect(), origin = grid!.getBoundingClientRect();
+      // Spanning both columns can move the following cards by an entire row
+      // before the height starts changing. Only sample cards near the fold.
+      const following = new Map<HTMLElement, { left: number; top: number }>();
+      for (let node = element.nextElementSibling; node instanceof HTMLElement; node = node.nextElementSibling) {
+        const rect = node.getBoundingClientRect();
+        if (rect.top > Math.max(0, box.bottom) + innerHeight) break;
+        following.set(node, { left: rect.left - origin.left, top: rect.top - origin.top });
+      }
       if (collapsed) delete element.dataset.measureCollapsed;
-      return { left: box.left - origin.left, top: box.top - origin.top, width: box.width, height: box.height };
+      return { left: box.left - origin.left, top: box.top - origin.top, width: box.width, height: box.height, following };
     };
     const offsetTo = (target: ReturnType<typeof gridBox>) => {
       const box = gridBox();
-      return `${target.left - box.left}px ${target.top - box.top}px`;
+      const offsets = new Map<HTMLElement, string>();
+      for (const [node, to] of target.following) {
+        const from = box.following.get(node);
+        if (from && (from.left !== to.left || from.top !== to.top))
+          offsets.set(node, `translate(${to.left - from.left}px,${to.top - from.top}px)`);
+      }
+      return { card: `${target.left - box.left}px ${target.top - box.top}px`, offsets };
     };
     const startBox = columns.length === 2 ? gridBox(nativeOpened) : undefined;
     if (nativeOpened && startBox) start = startBox.height;
@@ -57,7 +71,10 @@ export function AnimatedDetails({ ref, onToggle, onClickCapture, onExpandedChang
       }
     }) : undefined;
     additions?.observe(element, { childList: true });
+    const shifts: Animation[] = [];
+    const clearShifts = () => { for (const shift of shifts) shift.cancel(); shifts.length = 0; };
     motion.current.restore = () => {
+      clearShifts();
       additions?.disconnect();
       element.style.height = height; element.style.overflow = overflow;
       if (startBox) { element.style.width = width; element.style.translate = translate; }
@@ -65,17 +82,21 @@ export function AnimatedDetails({ ref, onToggle, onClickCapture, onExpandedChang
       for (const state of states) { state.child.inert = state.inert; if (state.hidden === null) state.child.removeAttribute('aria-hidden'); else state.child.setAttribute('aria-hidden', state.hidden); }
     };
     // Clip height transitions without trimming the summary's horizontal feedback.
-    element.style.height = `${start}px`; element.style.overflow = 'visible clip';
+    element.style.height = `${start}px`; element.style.overflow = startBox ? 'clip' : 'visible clip';
     element.dataset.expanded = String(expanded); summary.setAttribute('aria-expanded', String(expanded)); element.open = true;
     // Hold the current grid position while lazy content mounts in the full-width row.
-    let startOffset: string | undefined;
+    let startOffset: ReturnType<typeof offsetTo> | undefined;
     if (startBox) {
       element.style.width = `${startBox.width}px`;
       startOffset = offsetTo(startBox);
-      element.style.translate = startOffset;
+      element.style.translate = startOffset.card;
+      for (const [node, transform] of startOffset.offsets)
+        shifts.push(node.animate({ transform: [transform, transform] }, { fill: 'both', composite: 'add' }));
     }
     // Native toggle handlers can mount lazy contents before measuring the open height.
     motion.current.frame = requestAnimationFrame(() => {
+      clearShifts();
+      const timing = startBox ? { duration: 280, easing: 'ease-in-out' } : { duration: 220, easing: 'cubic-bezier(.2,0,0,1)' };
       element.style.height = height;
       let endBox;
       if (startBox) {
@@ -89,10 +110,13 @@ export function AnimatedDetails({ ref, onToggle, onClickCapture, onExpandedChang
       if (startBox && endBox && startOffset) {
         keyframes.width = [`${startBox.width}px`, `${endBox.width}px`];
         const endOffset = offsetTo(endBox);
-        keyframes.translate = [startOffset, endOffset];
-        element.style.translate = endOffset;
+        keyframes.translate = [startOffset.card, endOffset.card];
+        element.style.translate = endOffset.card;
+        for (const node of new Set([...startOffset.offsets.keys(), ...endOffset.offsets.keys()])) {
+          const transform = [startOffset.offsets.get(node) ?? 'none', endOffset.offsets.get(node) ?? 'none'];
+          shifts.push(node.animate({ transform }, { ...timing, id: 'grammar-shift', fill: 'both', composite: 'add' }));
+        }
       }
-      const timing = startBox ? { duration: 280, easing: 'ease-in-out' } : { duration: 220, easing: 'cubic-bezier(.2,0,0,1)' };
       const animation = element.animate(keyframes, timing);
       motion.current.animation = animation; animation.onfinish = finish;
     });
