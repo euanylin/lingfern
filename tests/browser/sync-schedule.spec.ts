@@ -1,7 +1,59 @@
 import { devices, expect, test } from '@playwright/test';
 import { autoSyncFixture, connectSync, history, lookup, syncNow, syncState, synced } from './autoSyncFixture';
 
+async function seedLookups(server: ReturnType<typeof autoSyncFixture>, count: number) {
+  for (let index = 0; index < count; index++) await server.add({ product: 'Lingfern', formatVersion: 1, profileId: 'local-guest', deviceId: 'remote', batchId: `backlog-${index}`, events: [{ id: `lookup-${index}`, deviceId: 'remote', counter: index + 1, occurredAt: '2026-10-01T00:00:00.000Z', type: 'lookup', payload: { kind: 'dictionary', term: `word-${index}`, lookedUpAt: '2026-10-01T00:00:00.000Z' } }] });
+}
+
 test.afterEach(async ({ page }) => { expect(await page.pageErrors()).toEqual([]); });
+
+for (const device of ['Desktop Chrome', 'Pixel 7']) test.describe(`${device} sync pagination`, () => {
+  const { viewport, userAgent, isMobile, hasTouch, deviceScaleFactor } = devices[device];
+  test.use({ viewport, userAgent, isMobile, hasTouch, deviceScaleFactor });
+
+  test('220 remote batches finish automatically within one sync request allowance', async ({ page, context }) => {
+    test.setTimeout(60000);
+    const server = autoSyncFixture(true);
+    await seedLookups(server, 220);
+    await server.attach(context);
+    await connectSync(page);
+    await expect.poll(async () => (await syncState(page))?.phase, { timeout: 40000 }).toBe('synced');
+    const reads = server.calls.filter(call => call === '/api/sync/changes').length;
+    expect(await page.evaluate(async () => {
+      const { db } = await import('/src/data/db.ts' as string);
+      const [progress] = await db.table('syncDownloads').toArray();
+      return [await db.table('syncReceipts').count(), await db.table('syncEvents').count(), progress.processed, progress.nextCursor];
+    })).toEqual([220, 220, 220, undefined]);
+    expect(server.uploads).toHaveLength(0);
+    expect(reads).toBeLessThanOrEqual(15);
+  });
+
+  test('a failed compact page resumes from the last receipt with smaller pages', async ({ page, context }) => {
+    const server = autoSyncFixture(true);
+    await seedLookups(server, 41);
+    await server.attach(context);
+    let failed = false;
+    const bodies: [string, string | undefined][] = [];
+    await page.route('**/api/sync/changes**', route => {
+      const request = route.request(), query = new URL(request.url()).searchParams;
+      if (!query.has('metadata')) {
+        const offset = query.get('cursor')!.split(':')[1];
+        bodies.push([offset, request.headers()['x-lingfern-sync-size']]);
+        if (!failed && offset === '20') {
+          failed = true;
+          return route.fulfill({ status: 503, json: { error: 'REPOSITORY_FAILED' } });
+        }
+      }
+      return route.fallback();
+    });
+    await connectSync(page);
+    await expect.poll(async () => (await syncState(page))?.phase).toBe('error');
+    await syncNow(page); await synced(page);
+    expect(bodies).toEqual([['0', '20'], ['20', '20'], ['20', undefined], ['30', undefined], ['40', undefined]]);
+    expect(await history(page)).toHaveLength(41);
+    expect(server.uploads).toHaveLength(0);
+  });
+});
 
 test.describe('Android Chrome sync', () => {
   const { viewport, userAgent, isMobile, hasTouch, deviceScaleFactor } = devices['Pixel 7'];
@@ -196,7 +248,7 @@ test.describe('mobile foreground recovery', () => {
 
 test('a healthy multi-page backlog continues after a short yield without another manual request', async ({ page, context }) => {
   const server = autoSyncFixture();
-  for (let index = 0; index < 31; index++) await server.add({ product: 'Lingfern', formatVersion: 1, profileId: 'local-guest', deviceId: 'remote', batchId: `backlog-${index}`, events: [{ id: `lookup-${index}`, deviceId: 'remote', counter: index + 1, occurredAt: '2026-10-01T00:00:00.000Z', type: 'lookup', payload: { kind: 'dictionary', term: `word-${index}`, lookedUpAt: '2026-10-01T00:00:00.000Z' } }] });
+  await seedLookups(server, 31);
   await server.attach(context); await page.clock.install(); await connectSync(page);
   await expect.poll(async () => (await syncState(page))?.phase).toBe('pending');
   const pending = await syncState(page);

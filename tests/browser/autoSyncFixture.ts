@@ -3,7 +3,7 @@ import { validateSyncBatch, type SyncBatch } from '../../src/shared/sync';
 import type { LookupRecord } from '../../src/data/lookupHistory';
 
 // Synthetic immutable provider shared by isolated browser devices; never fall through to real APIs.
-export function autoSyncFixture() {
+export function autoSyncFixture(prefetch = false) {
   const scope = { accountId: 1, profileId: 'local-guest', bindingVersion: 'a'.repeat(43) };
   const summary = { account: { id: 1, login: 'synthetic' }, csrfToken: 't'.repeat(43), syncAvailable: true, bindings: [{ name: 'lingfern-data', owner: 'synthetic', profileId: scope.profileId, disabled: false, bindingVersion: scope.bindingVersion }] };
   type Stored = Awaited<ReturnType<typeof validateSyncBatch>> & { blobSha: string };
@@ -40,10 +40,19 @@ export function autoSyncFixture() {
         if (!query.has('cursor')) snapshots.set(head, [...records.values()]);
         const snapshot = snapshots.get(head);
         if (!snapshot) return route.fulfill({ status: 400, json: { error: 'SYNC_CURSOR_INVALID' } });
-        const page = snapshot.slice(offset, offset + 10);
-        const files = page.map(value => ({ deviceId: value.batch.deviceId, batchId: value.batch.batchId, blobSha: value.blobSha, bytes: value.bytes.length }));
+        const width = prefetch && request.headers()['x-lingfern-sync-size'] === '20' ? 20 : 10;
+        const listing = (start: number) => ({
+          files: snapshot.slice(start, start + width).map(value => ({ deviceId: value.batch.deviceId, batchId: value.batch.batchId, blobSha: value.blobSha, bytes: value.bytes.length })),
+          nextCursor: start + width < snapshot.length ? `${head}:${start + width}` : undefined,
+        });
+        const page = snapshot.slice(offset, offset + width);
+        const { files, nextCursor } = listing(offset);
+        const following = [];
+        if (prefetch && query.has('metadata') && request.headers()['x-lingfern-sync-pages'] === '6') {
+          for (let start = offset + width; start < snapshot.length && following.length < 5; start += width) following.push(listing(start));
+        }
         const known = JSON.parse(query.get('known') ?? '[]') as typeof files;
-        return route.fulfill({ json: { scope, commit: head, cursor, total: snapshot.length, ...(offset + 10 < snapshot.length ? { nextCursor: `${head}:${offset + 10}` } : {}), files, batches: query.has('metadata') ? [] : page.filter(value => !known.some(file => file.deviceId === value.batch.deviceId && file.batchId === value.batch.batchId && file.blobSha === value.blobSha)).map(({ batch, hash, blobSha }) => ({ batch, hash, blobSha })) } });
+        return route.fulfill({ json: { scope, commit: head, cursor, total: snapshot.length, nextCursor, ...(following.length && { following }), files, batches: query.has('metadata') ? [] : page.filter(value => !known.some(file => file.deviceId === value.batch.deviceId && file.batchId === value.batch.batchId && file.blobSha === value.blobSha)).map(({ batch, hash, blobSha }) => ({ batch, hash, blobSha })) } });
       }
       return route.fulfill({ status: 404, json: { error: 'SYNTHETIC_API_NOT_FOUND' } });
     });

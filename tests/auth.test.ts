@@ -914,6 +914,28 @@ test('opt-in metadata covers six bounded pages with usable pinned cursors and no
   expect(last.nextCursor).toBeUndefined();
 });
 
+test('compact listings support known files and switching page sizes at a pinned cursor', async () => {
+  const { invoke, fixture } = await boundEnvironment();
+  await seedDownload(fixture, 41);
+  const path = '/api/sync/changes?profileId=local-guest';
+  const headers = { 'X-Lingfern-Sync': '6', 'X-Lingfern-Sync-Size': '20' };
+  const listing = syncMetadataSchema.parse(await (await invoke(path + '&metadata=1', undefined, { ...headers, 'X-Lingfern-Sync-Pages': '6' })).json());
+  if ('unchanged' in listing) throw new Error('Missing listing');
+  expect(listing.files).toHaveLength(20);
+  expect(listing.following?.map(page => page.files.length)).toEqual([20, 1]);
+  const known = listing.files.slice(0, 19).map(({ deviceId, batchId, blobSha }) => ({ deviceId, batchId, blobSha }));
+  const query = path + '&cursor=' + listing.cursor + '&known=' + encodeURIComponent(JSON.stringify(known));
+  const first = syncChangesSchema.parse(await (await invoke(query, undefined, headers)).json());
+  expect(first.batches.map(entry => entry.blobSha)).toEqual([listing.files[19].blobSha]);
+  expect((await invoke(query, undefined, { 'X-Lingfern-Sync': '6' })).status).toBe(400);
+  const small = syncChangesSchema.parse(await (await invoke(path + '&cursor=' + first.nextCursor, undefined, { 'X-Lingfern-Sync': '6' })).json());
+  const last = syncChangesSchema.parse(await (await invoke(path + '&cursor=' + small.nextCursor, undefined, headers)).json());
+  expect(small.batches).toHaveLength(10);
+  expect(last.batches).toHaveLength(11);
+  expect([...small.files, ...last.files]).toEqual(listing.following!.flatMap(page => page.files));
+  expect(last.nextCursor).toBeUndefined();
+});
+
 test('metadata listing and known immutable blobs avoid refetching local batches', async () => {
   const { invoke, fixture, upstream } = await boundEnvironment(); await seedDownload(fixture, 3);
   const metadata = syncChangesSchema.parse(await (await invoke('/api/sync/changes?profileId=local-guest&metadata=1')).json());
@@ -1008,7 +1030,7 @@ test('large decoded blobs respect the two-MiB page budget and at most two parall
     await new Promise(resolve => setTimeout(resolve, 5));
     try { return await normal(url, init); } finally { active--; }
   });
-  const page = syncChangesSchema.parse(await (await invoke('/api/sync/changes?profileId=local-guest')).json());
+  const page = syncChangesSchema.parse(await (await invoke('/api/sync/changes?profileId=local-guest', undefined, { 'X-Lingfern-Sync': '6', 'X-Lingfern-Sync-Size': '20' })).json());
   expect(page.batches).toHaveLength(8); expect(page.files.reduce((sum, file) => sum + file.bytes, 0)).toBeLessThanOrEqual(2 * 1024 * 1024);
   expect(maximum).toBe(2); expect(page.nextCursor).toBeDefined();
 });

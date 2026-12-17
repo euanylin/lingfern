@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { bindRepositorySchema, disconnectRepositorySchema, inspectRepositorySchema, profileIdSchema, repositoryMarkerSchema, repositoryNameSchema } from '../src/shared/repository';
 import { ApiError, boundedBody, digest, githubCredential, privateJson, randomSecret, requireSession, revokeAccount, syncEnabled, type AuthEnv, type WebSession } from './auth';
 import { github } from './github';
-import { batchExtension, legacyKeyEvent, syncUploadSchema, syncKnownFilesSchema, syncByteLimit, syncMetadataPages, validateSyncBatch } from '../src/shared/sync';
+import { batchExtension, legacyKeyEvent, syncUploadSchema, syncKnownFilesSchema, syncByteLimit, syncCompactPageSize, syncDefaultPageSize, syncMetadataPages, validateSyncBatch } from '../src/shared/sync';
 
 const ownerSchema = z.object({ id: z.number().int().positive(), login: z.string().regex(/^[a-zA-Z0-9-]{1,39}$/), type: z.string() });
 const installationSchema = z.object({ id: z.number().int().positive(), account: ownerSchema, repository_selection: z.enum(['all', 'selected']), permissions: z.record(z.string(), z.string()), suspended_at: z.string().nullable() });
@@ -159,8 +159,10 @@ export async function repositoryRoute(request: Request, env: AuthEnv): Promise<R
       if (metadata !== null && metadata !== '1') throw new ApiError('REPOSITORY_INPUT', 400);
       const since = url.searchParams.get('sinceCommit');
       if (since !== null && (metadata !== '1' || url.searchParams.has('cursor') || !shaSchema.safeParse(since).success)) throw new ApiError('REPOSITORY_INPUT', 400);
+      const pageSize = format && request.headers.get('X-Lingfern-Sync-Size') === String(syncCompactPageSize) ? syncCompactPageSize : syncDefaultPageSize;
       let known: z.infer<typeof syncKnownFilesSchema> = [];
       try { known = syncKnownFilesSchema.parse(JSON.parse(url.searchParams.get('known') ?? '[]')); } catch { throw new ApiError('REPOSITORY_INPUT', 400); }
+      if (known.length > pageSize) throw new ApiError('REPOSITORY_INPUT', 400);
       const cursor = url.searchParams.has('cursor') ? await openCursor(url.searchParams.get('cursor')!, env.TOKEN_ENCRYPTION_KEY!) : undefined;
       const { binding, allowed, inspectBound } = await syncBinding(request, env, session, profile.data, credential.encrypted);
       if (cursor && (cursor.format !== format || cursor.accountId !== session.id || cursor.profileId !== profile.data || cursor.bindingVersion !== binding.binding_version || cursor.installationVersion !== binding.installation_version || cursor.repositoryVersion !== binding.repository_version)) throw new ApiError('SYNC_CURSOR_INVALID', 400);
@@ -180,7 +182,13 @@ export async function repositoryRoute(request: Request, env: AuthEnv): Promise<R
       if (index > records.length) throw new ApiError('SYNC_CURSOR_INVALID', 400);
       const pageAt = (start: number) => {
         const page = []; let size = 0;
-        for (const entry of records.slice(start, start + 10)) { if (size + entry.size! > 2 * 1024 * 1024) break; page.push(entry); size += entry.size!; }
+        // Only extend small pages. Large batches retain both the original
+        // decoded byte ceiling and the lower parallelism used on older clients.
+        for (const entry of records.slice(start, start + pageSize)) {
+          const limit = page.length < syncDefaultPageSize ? 2 * 1024 * 1024 : 512 * 1024;
+          if (size + entry.size! > limit) break;
+          page.push(entry); size += entry.size!;
+        }
         const files = page.map(entry => { const [, deviceId, name] = entry.path.split('/'); return { deviceId, batchId: name.slice(0, -5), blobSha: entry.sha, bytes: entry.size! }; });
         return { page, files };
       };
@@ -189,15 +197,16 @@ export async function repositoryRoute(request: Request, env: AuthEnv): Promise<R
       if (!metadata) {
         const missing = page.filter((_, position) => !known.some(item => item.deviceId === files[position].deviceId && item.batchId === files[position].batchId && item.blobSha === files[position].blobSha));
         // Limit parallel blob reads and return only complete pages.
-        for (let offset = 0; offset < missing.length; offset += 2) {
+        const parallel = page.length > syncDefaultPageSize ? 5 : 2;
+        for (let offset = 0; offset < missing.length; offset += parallel) {
           await allowed();
-          const pair = await Promise.all(missing.slice(offset, offset + 2).map(async entry => {
+          const group = await Promise.all(missing.slice(offset, offset + parallel).map(async entry => {
             const { batch, hash } = await readBatchBlob(api, checked.repository, entry.sha, entry.size!);
             const [, deviceId, name] = entry.path.split('/');
             if (batch.profileId !== profile.data || batch.deviceId !== deviceId || batch.batchId !== name.slice(0, -5)) throw new ApiError('SYNC_REMOTE_INVALID', 409);
             return { batch, hash, blobSha: entry.sha };
           }));
-          batches.push(...pair);
+          batches.push(...group);
         }
       }
       const state: Cursor = cursor ?? { format, accountId: session.id, profileId: profile.data, bindingVersion: binding.binding_version, installationVersion: binding.installation_version, repositoryVersion: binding.repository_version, commit: checked.head, index, expiresAt: now + 3600 };

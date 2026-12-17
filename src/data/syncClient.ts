@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { bootstrapSyncEvents, db, settings, syncClocks } from './db';
 import { sessionSummarySchema, type SessionSummary } from '../shared/auth';
 import { readSyncAccount } from './syncAccount';
-import { batchExtension, canonicalJson, syncChangesSchema, syncMetadataPages, syncMetadataSchema, syncDownloadScopeSchema, type SyncDownloadScope } from '../shared/sync';
+import { batchExtension, canonicalJson, syncChangesSchema, syncCompactPageSize, syncDefaultPageSize, syncMetadataPages, syncMetadataSchema, syncDownloadScopeSchema, type SyncDownloadScope } from '../shared/sync';
 import { profileIdSchema } from '../shared/repository';
 import { confirmSyncUpload, nextSyncUpload, nextWritingCheckpoint, writingCheckpointInterval, knownSyncFiles, readSyncDownload, receiveSyncPage, type StoredBatch } from './sync';
 
@@ -284,7 +284,7 @@ async function uploadBatch(profileId: string, consent: Consent, signal?: AbortSi
 }
 
 
-type MetadataWindow = Map<string, z.infer<typeof syncChangesSchema>>;
+type MetadataWindow = { pages: Map<string, z.infer<typeof syncChangesSchema>>; compact: boolean };
 
 // Read one fixed-commit page; use verified receipts to avoid duplicate downloads.
 async function downloadPage(profileId: string, scope: SyncDownloadScope, signal?: AbortSignal, verifiedSession?: SessionSummary, consent?: Consent, markReceived?: () => Promise<void>, prefetched?: MetadataWindow) {
@@ -297,15 +297,16 @@ async function downloadPage(profileId: string, scope: SyncDownloadScope, signal?
   sessionScope(verifiedSession ?? await jsonRequest('/api/session', deadline()), scope);
   const format = consent?.chats ? 7 : 6;
   const headers = { 'X-Lingfern-Sync': String(format) };
+  const compactHeaders = { ...headers, 'X-Lingfern-Sync-Size': String(syncCompactPageSize) };
   const previous = await readSyncDownload(profileId, scope);
   const prior = previous?.format === format ? previous : undefined;
   if (previous && !prior) await restartSyncDownload(profileId, scope, previous.cursor);
   const params = new URLSearchParams({ profileId: scope.profileId, metadata: '1' });
   if (prior?.nextCursor) params.set('cursor', prior.nextCursor);
   else if (prior) params.set('sinceCommit', prior.commit);
-  const cached = prior?.nextCursor ? prefetched?.get(prior.nextCursor) : undefined;
+  const cached = prior?.nextCursor ? prefetched?.pages.get(prior.nextCursor) : undefined;
   const response: z.infer<typeof syncMetadataSchema> = cached ?? parseResponse(syncMetadataSchema, await jsonRequest(`/api/sync/changes?${params}`, deadline(), {
-    headers: prefetched ? { ...headers, 'X-Lingfern-Sync-Pages': String(syncMetadataPages) } : headers,
+    headers: prefetched ? { ...(prefetched.compact ? compactHeaders : headers), 'X-Lingfern-Sync-Pages': String(syncMetadataPages) } : headers,
   }));
   if (!response.scope || canonicalJson(response.scope) !== canonicalJson(scope)) throw new Error('SYNC_SCOPE_CHANGED');
   if ('unchanged' in response) {
@@ -316,11 +317,11 @@ async function downloadPage(profileId: string, scope: SyncDownloadScope, signal?
   }
   const { following, ...metadata } = response;
   if (prefetched && !cached) {
-    prefetched.clear();
+    prefetched.pages.clear();
     let cursor = metadata.nextCursor;
     for (const item of following ?? []) {
-      if (!cursor || cursor === metadata.cursor || prefetched.has(cursor) || !item.files.length) throw new Error('SYNC_DOWNLOAD_CHANGED');
-      prefetched.set(cursor, { ...metadata, cursor, files: item.files, nextCursor: item.nextCursor });
+      if (!cursor || cursor === metadata.cursor || prefetched.pages.has(cursor) || !item.files.length) throw new Error('SYNC_DOWNLOAD_CHANGED');
+      prefetched.pages.set(cursor, { ...metadata, cursor, files: item.files, nextCursor: item.nextCursor });
       cursor = item.nextCursor;
     }
   }
@@ -334,7 +335,9 @@ async function downloadPage(profileId: string, scope: SyncDownloadScope, signal?
   let page = metadata;
   if (known.length < metadata.files.length) {
     params.delete('metadata'); params.delete('sinceCommit'); params.set('cursor', metadata.cursor); params.set('known', JSON.stringify(known));
-    page = parseResponse(syncChangesSchema, await jsonRequest(`/api/sync/changes?${params}`, deadline(), { headers }, 2 * 1024 * 1024 + 65536));
+    // An older Worker may have ignored the size hint on the metadata request.
+    const bodyHeaders = metadata.files.length > syncDefaultPageSize ? compactHeaders : headers;
+    page = parseResponse(syncChangesSchema, await jsonRequest(`/api/sync/changes?${params}`, deadline(), { headers: bodyHeaders }, 2 * 1024 * 1024 + 65536));
   }
   // Each response seals its own continuation with a fresh IV.
   if (Boolean(page.nextCursor) !== Boolean(metadata.nextCursor) || page.cursor !== metadata.cursor || page.commit !== metadata.commit || page.total !== metadata.total || canonicalJson(page.files) !== canonicalJson(metadata.files)) throw new Error('SYNC_DOWNLOAD_CHANGED');
@@ -344,7 +347,7 @@ async function downloadPage(profileId: string, scope: SyncDownloadScope, signal?
     signal?.throwIfAborted();
     if (hasNewEvents) await markReceived?.();
   });
-  return { ...received, resumed: !!prior?.nextCursor, steps: page === metadata ? 1 : 2 };
+  return { ...received, resumed: !!prior?.nextCursor, steps: cached || page === metadata ? 1 : 2 };
 }
 
 
@@ -481,13 +484,14 @@ export async function synchronize(profileId: string, consent: Consent, onMerge: 
       await save({ phase: 'pending', localRevision: undefined, nextCheckAt: wakeAt, error: undefined, retryAt: undefined, attempts: 0 });
       return { wakeAt };
     };
+    // Retry a failed transfer with smaller pages, retaining the pinned cursor.
+    const prefetched: MetadataWindow = { pages: new Map(), compact: !state.error };
     try {
       await save({ phase: 'syncing', checkedAt: now, requestId, flushWriting, error: undefined, retryAt: undefined });
       await bootstrapSyncEvents(profileId);
       const summary = sessionScope(await jsonRequest('/api/session', abort), consent.scope);
       await apply();
       const deadline = Date.now() + 20000;
-      const prefetched: MetadataWindow = new Map();
       let steps = 0, resetCursor = false;
       let capacity = !requested && !wake ? capacityBlocked : undefined;
       while (true) {
