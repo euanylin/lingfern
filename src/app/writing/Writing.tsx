@@ -21,6 +21,7 @@ import { WritingIcon } from './WritingIcon';
 import { WritingFiles } from './WritingFiles';
 import { WritingResizer } from './WritingResizer';
 import { useWriting } from './useWriting';
+import { createTextCounter } from './textCounts';
 import './writing.css';
 
 const closedRails: WritingRails = { documents: false, assistant: false };
@@ -160,14 +161,12 @@ export function Writing({ locale, profileId, ready, profileError, onToday, confi
   const rightMax = Math.min(rightLimits.max, railBudget - (open.documents ? activeLeft : 0));
   const [bodyText, setBodyText] = useState<string>();
   useEffect(() => setBodyText(undefined), [id]);
+  const countText = useMemo(() => createTextCounter(locale), [locale, id]);
   const stats = useMemo(() => {
     if (bodyText === undefined) return null;
-    let words = 0;
-    for (const item of new Intl.Segmenter(locale, { granularity: 'word' }).segment(bodyText)) if (item.isWordLike) words++;
-    let characters = 0;
-    for (const item of new Intl.Segmenter(locale, { granularity: 'grapheme' }).segment(bodyText)) if (item.segment !== '\n') characters++;
-    return messages('writing', { words, characters })[locale].words;
-  }, [bodyText, locale]);
+    const { words, characters } = countText(bodyText);
+    return t.words.replaceAll('{words}', String(words)).replaceAll('{characters}', String(characters));
+  }, [bodyText, countText, t.words]);
   const panelsReady = !open.assistant || assistantReady || assistantError;
   useLayoutEffect(() => {
     if (profileError || data.loadError || draft || pageDirty || (panelsReady && !loading && (!row || stats !== null))) {

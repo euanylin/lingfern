@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { basename, dirname, resolve } from 'node:path';
 import { normalizePath, type Plugin, type Rolldown } from 'vite';
+import { wordEngineSource } from './word-layout.ts';
 
 const dictionaries = new Map([
   [normalizePath(resolve('content/morphology-en.json')), 'morphology-data'],
@@ -84,7 +85,7 @@ export function buildModules(): Plugin {
           }
         }
         if (!engines.test(id)) return;
-        const source = await readFile(id, 'utf8');
+        const source = wordEngineSource(id, await readFile(id, 'utf8'));
         if (Buffer.byteLength(source) < 450_000) return source;
         if (id.endsWith('/pdf.worker.mjs')) pdfNotice = source.match(/^\/\*\*[\s\S]*?@licend[\s\S]*?\*\//)?.[0].replace('/**', '/*!') ?? '';
         const { splitModule } = await import('./bundle-modules.ts');

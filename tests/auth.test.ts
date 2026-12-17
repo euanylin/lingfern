@@ -740,6 +740,27 @@ test('the Worker refuses new encrypted key uploads even from a legacy client', a
   expect(fixture.batchWrites).toBe(0);
 });
 
+test.each(['direct', 'concurrent', 'merge', 'legacy', 'missing'])('upload reports only a proven direct append to a capable client (%s)', async scenario => {
+  const { invoke, fixture, upstream } = await boundEnvironment(), value = await uploadValue();
+  const parent = fixture.head, commit = 'e'.repeat(40);
+  const normal = upstream.getMockImplementation()!;
+  upstream.mockImplementation(async (url, init) => {
+    const response = await normal(url, init);
+    if (init.method !== 'PUT' || scenario === 'missing') return response;
+    const parents = [{ sha: scenario === 'concurrent' ? 'f'.repeat(40) : parent }];
+    if (scenario === 'merge') parents.push({ sha: 'f'.repeat(40) });
+    const written = await response.json() as { content: { sha: string } };
+    return Response.json({ ...written, commit: { sha: commit, parents } }, { status: 201 });
+  });
+  const headers = { 'X-Lingfern-Sync-Receipt': '1', ...(scenario !== 'legacy' && { 'X-Lingfern-Sync-Append': '1' }) };
+  const response = await invoke('/api/sync/batches', value, headers);
+  expect(response.status).toBe(200);
+  const body = await response.json();
+  expect(body).toMatchObject({ previouslyWritten: false, hash: value.hash, blobSha: [...fixture.batches.values()][0].sha });
+  if (scenario === 'direct') expect(body).toHaveProperty('append', { parent, commit, total: 1 });
+  else expect(body).not.toHaveProperty('append');
+});
+
 test('fixed batch uploads confirm remote canonical content and duplicate retries never rewrite', async () => {
   const { invoke, fixture, scope } = await boundEnvironment(), value = await uploadValue();
   const first = await invoke('/api/sync/batches', value);

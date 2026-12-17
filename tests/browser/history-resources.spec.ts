@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { showLearningPane } from './learning-pane';
 
 test('offline Worker history resolves split sources, shares installation and retains summaries', async ({ page, context }) => {
   test.setTimeout(90_000);
@@ -33,6 +34,23 @@ test('offline Worker history resolves split sources, shares installation and ret
           questionId: 'corpus-c8c9dfe5caaf71705e3e1a7e731c788e15231a53103caf391d6630012dfbc3e5-restore',
           title: 'The Patchwork Girl of Oz', prompt: 'Which place does the speaker mention?', answer: 0, selection: 'The garden' },
       });
+      // Two questions from a pre-snapshot exercise. Neither has a local
+      // session. A wrong submitted answer must not determine the new gap.
+      const excerpts = [
+        ['697', '279cdd9dfd465643a6df32abc0d2faff22fcded80ec0e97b44d7da9b283b8d55', 'the ________ could scarcely believe'],
+        ['6955', '9db7eb6449410e91ed31fc4a82242b0a7bfa07b62ea93caca8791408897c7f94', 'he ________ dusted'],
+      ];
+      for (const [index, [book, hash, gap]] of excerpts.entries()) {
+        const base = { profileId: 'local-guest', deviceId: 'history-device', occurredAt: '2026-11-17T11:48:00.000Z' };
+        const common = { sessionId: 'legacy-pair', recordId: 'legacy-' + index, questionId: 'corpus-' + hash + '-restore',
+          rootId: 'gutenberg-book-' + book, contentHash: 'c'.repeat(64) };
+        tx.objectStore('syncEvents').add({ ...base, type: 'completion', counter: 6 + index, id: 'old-record-' + index,
+          payload: { ...common, goalId: 'synthetic', skill: 'listening', mode: 'practice', level: 'B2', correct: false,
+            assistance: { hintLevel: 0, dictionaryUsed: false, audioCompleted: true, playbackRequests: 1 } } });
+        tx.objectStore('syncEvents').add({ ...base, type: 'submitted_answer', counter: 8 + index, id: 'old-answer-' + index,
+          payload: { ...common, title: index ? 'The Prince and Betty' : 'The Light Princess',
+            prompt: 'Listen and complete the sentence:\n' + gap, answer: 'incorrect' } });
+      }
       tx.oncomplete = () => { db.close(); resolve(); };
       tx.onerror = () => reject(tx.error);
     };
@@ -52,9 +70,9 @@ test('offline Worker history resolves split sources, shares installation and ret
   await button.hover();
   await expect.poll(() => button.evaluate(el => new DOMMatrix(getComputedStyle(el).transform).a)).toBeCloseTo(1.025, 2);
   await page.screenshot({ path: 'output/playwright/history-sources-desktop.png' });
-  await rows.last().locator('.history-records-toggle').click();
-  await expect(rows.last().locator('.history-entry-records')).toBeVisible();
-  await expect(rows.last().locator('.history-download')).toHaveCount(0);
+  await rows.nth(3).locator('.history-records-toggle').click();
+  await expect(rows.nth(3).locator('.history-entry-records')).toBeVisible();
+  await expect(rows.nth(3).locator('.history-download')).toHaveCount(0);
 
   // Delay only the ZIP so cancellation and an integrity failure are deterministic.
   await page.evaluate(() => {
@@ -84,6 +102,10 @@ test('offline Worker history resolves split sources, shares installation and ret
   await page.screenshot({ path: 'output/playwright/history-sources-mobile.png', fullPage: true });
   await install.click();
   await expect(rows.locator('.history-installed')).toHaveCount(2, { timeout: 25_000 });
+  const first = rows.nth(4), second = rows.nth(5);
+  await first.locator('.history-summary-label').click();
+  await first.locator('.history-download button').click();
+  await expect(first.locator('.history-practice')).toBeEnabled({ timeout: 25_000 });
   await context.setOffline(true);
   await page.reload();
   await expect(article).toContainText('Action Recognition Happens Very Quickly');
@@ -93,4 +115,30 @@ test('offline Worker history resolves split sources, shares installation and ret
   await expect(button).toBeDisabled();
   await expect(book.locator('.history-answer')).toHaveText('The garden');
   await expect(rows.locator('a')).toHaveCount(0);
+  await article.locator('.history-practice').click();
+  await showLearningPane(page, 'question');
+  await expect(page.locator('.workspace-question').getByRole('textbox').first()).toBeEditable();
+  await page.goto(base + '/progress');
+  await first.locator('.history-records-toggle').click();
+  await expect(first.locator('.history-answer')).toHaveText('incorrect');
+  await expect(first.locator('.history-practice')).toBeEnabled();
+  await first.locator('.history-summary-label').click();
+  const input = page.locator('.workspace-question').getByRole('textbox').first();
+  await expect(page.locator('.workspace-question').first()).toContainText('the ________ could scarcely believe');
+  await expect(page.locator('h1')).toContainText('The Light Princess · The Prince and Betty');
+  await page.locator('.audio-play').click();
+  await expect.poll(() => page.locator('audio').evaluate((el: HTMLAudioElement) => el.currentTime)).toBeGreaterThan(0);
+  await expect(input).toHaveValue('');
+  await input.fill('Offline draft');
+  const url = page.url();
+  await page.getByRole('link', { name: '离开任务' }).click();
+  await expect(page).toHaveURL(base + '/today');
+  await page.goto(base + '/progress');
+  await first.locator('.history-summary-label').click();
+  await expect(page).toHaveURL(url);
+  await expect(input).toHaveValue('Offline draft');
+  await page.goto(base + '/progress');
+  await second.locator('.history-summary-label').click();
+  await expect(page.locator('.workspace-question').first()).toContainText('he ________ dusted');
+  await expect(input).toBeEditable();
 });

@@ -1,7 +1,8 @@
 import { WritingNumericPopover } from './WritingNumericPopover';
 import { centimetersToTwips, defaultPageHeight, defaultPageMargin, defaultPageWidth, maxPageLength, twipsToCentimeters } from './pageLayout';
 import { SettingsPicker } from '../SettingsPicker';
-import { useEffect, useRef, useState, type ComponentProps, type ReactNode } from 'react';
+import { useEditorState } from '@docx-editor.dev/react';
+import { useRef, useState, type ComponentProps, type ReactNode } from 'react';
 import type { Editor, EditorCommand, RunFormatting } from '@docx-editor.dev/core';
 import { WritingCombo } from './WritingCombo';
 import { WritingIcon } from './WritingIcon';
@@ -27,8 +28,28 @@ function WordFormatSelect<Value extends string>({ label, value, options, disable
   </div>;
 }
 
-function WordParagraphTools({ editor, format, t, saving, apply }: {
-  editor: Editor | null; format: RunFormatting | null | undefined; t: WritingCopy; saving: boolean; apply: Apply;
+// Only the displayed values and command availability matter when the caret moves.
+function useFormatControls(editor: Editor | null, ready: boolean) {
+  const disabled = (command: EditorCommand) => !ready || !editor || !editor.can(command).ok;
+  return useEditorState(({ formatting, pageSetup }) => ({
+    format: formatting,
+    page: pageSetup,
+    undo: disabled({ type: 'undo' }), redo: disabled({ type: 'redo' }),
+    portrait: disabled({ type: 'setPageSetup', orientation: 'portrait', scope: 'section' }),
+    landscape: disabled({ type: 'setPageSetup', orientation: 'landscape', scope: 'section' }),
+    left: disabled({ type: 'setIndent', left: 0 }), right: disabled({ type: 'setIndent', right: 0 }),
+    firstLine: disabled({ type: 'setIndent', firstLine: 0 }),
+    alignment: disabled({ type: 'setAlignment', align: 'left' }),
+    lineRule: disabled({ type: 'setLineSpacing', rule: 'multiple', value: 1 }),
+    spacing: disabled({ type: 'setLineSpacing', rule: formatting?.lineSpacing?.rule ?? 'multiple', value: 1 }),
+  }), (a, b) => a.page === b.page && (a.format === b.format || JSON.stringify(a.format) === JSON.stringify(b.format))
+    && a.undo === b.undo && a.redo === b.redo && a.portrait === b.portrait && a.landscape === b.landscape
+    && a.left === b.left && a.right === b.right && a.firstLine === b.firstLine
+    && a.alignment === b.alignment && a.lineRule === b.lineRule && a.spacing === b.spacing);
+}
+
+function WordParagraphTools({ editor, format, t, disabled, apply }: {
+  editor: Editor | null; format: RunFormatting | null | undefined; t: WritingCopy; disabled: ReturnType<typeof useFormatControls>; apply: Apply;
 }) {
   const alignment = format?.alignment;
   const alignIcon = alignment === 'center' ? 'alignCenter' : alignment === 'right' ? 'alignRight'
@@ -36,12 +57,11 @@ function WordParagraphTools({ editor, format, t, saving, apply }: {
   const spacing = format?.lineSpacing;
   const rule = spacing?.rule ?? 'multiple';
   const indent = format?.indent;
-  const disabled = (command: EditorCommand) => saving || !!editor && !editor.can(command).ok;
 
   function indentField(field: 'left' | 'right' | 'firstLine', label: string) {
     return <WritingCombo editor={editor} label={label} custom={t.wordCustom}
       icon={field === 'left' ? 'leftIndent' : field === 'right' ? 'rightIndent' : 'firstIndent'} kind="number"
-      disabled={disabled({ type: 'setIndent', [field]: 0 })}
+      disabled={disabled[field]}
       value={indent && !indent.mixed[field] ? String(indent[field] / 20) : ''}
       options={field === 'firstLine' ? ['-18', '0', '18', '24'] : ['0', '18', '36']}
       apply={value => /^-?\d+(?:[.,]\d+)?$/.test(value) && apply({
@@ -51,7 +71,7 @@ function WordParagraphTools({ editor, format, t, saving, apply }: {
 
   return <div className="writing-word-paragraph-fields" role="group" aria-label={t.wordParagraphFormat}>
       <WordFormatSelect icon={alignIcon} label={t.wordAlignment} value={alignment === 'both' ? 'justify' : alignment ?? ''}
-        disabled={disabled({ type: 'setAlignment', align: 'left' })}
+        disabled={disabled.alignment}
         options={[['left', t.wordAlignLeft], ['center', t.wordAlignCenter], ['right', t.wordAlignRight], ['justify', t.wordAlignJustify]]}
         apply={align => apply({ type: 'setAlignment', align })}/>
       {indentField('left', t.wordStartIndent)}
@@ -59,11 +79,11 @@ function WordParagraphTools({ editor, format, t, saving, apply }: {
       {indentField('firstLine', t.wordFirstLineIndent)}
       <span className="writing-tool-divider" aria-hidden="true"/>
       <WordFormatSelect icon="lineRule" label={t.wordLineRule} value={spacing?.rule ?? ''}
-        disabled={disabled({ type: 'setLineSpacing', rule: 'multiple', value: 1 })}
+        disabled={disabled.lineRule}
         options={[['multiple', t.wordLineMultiple], ['exact', t.wordLineExact], ['atLeast', t.wordLineMinimum]]}
         apply={rule => apply({ type: 'setLineSpacing', rule, value: rule === 'multiple' ? 1.15 : 12 })}/>
       <WritingCombo editor={editor} icon="lineSpacing" label={rule === 'multiple' ? t.wordLineSpacing : t.wordLineSpacingPoints} custom={t.wordCustom}
-        kind="number" disabled={disabled({ type: 'setLineSpacing', rule, value: 1 })}
+        kind="number" disabled={disabled.spacing}
         value={spacing ? String(spacing.value) : ''} options={rule === 'multiple' ? ['1', '1.15', '1.5', '2', '2.5', '3'] : ['12', '18', '24', '30']}
         apply={value => /^\d+(?:[.,]\d+)?$/.test(value) && apply({
           type: 'setLineSpacing', rule, value: Number(value.replace(',', '.')),
@@ -90,14 +110,8 @@ export function WordFormatting({ editor, ready, t, apply, fontTools }: {
   fontTools?: ReactNode;
   editor: Editor | null; ready: boolean; t: WritingCopy; apply: Apply;
 }) {
-  const [, refresh] = useState(0);
-  useEffect(() => {
-    if (!editor) return;
-    const update = () => refresh(count => count + 1);
-    const release = [editor.on('selectionChange', update), editor.on('change', update)];
-    return () => release.forEach(stop => stop());
-  }, [editor]);
-  const page = editor?.snapshot().pageSetup;
+  const controls = useFormatControls(editor, ready);
+  const { page, format } = controls;
   const [customLayout, setCustomLayout] = useState<'paper' | 'margins'>();
   const paperTrigger = useRef<HTMLButtonElement>(null);
   const marginsTrigger = useRef<HTMLButtonElement>(null);
@@ -105,7 +119,6 @@ export function WordFormatting({ editor, ready, t, apply, fontTools }: {
   const width = page?.pageWidthTwips ?? defaultPageWidth;
   const height = page?.pageHeightTwips ?? defaultPageHeight;
   const gutter = page?.gutterTwips ?? 0;
-  const format = editor?.query({ type: 'selectionFormatting' });
   const fontSize = format?.fontSizePt === undefined ? '' : String(format.fontSizePt);
   const pageSize = [width, height].sort((left, right) => left - right).join('×');
   const marginSize = Object.values(side).every(margin => margin === side.left) ? String(side.left) : '';
@@ -130,9 +143,9 @@ export function WordFormatting({ editor, ready, t, apply, fontTools }: {
     apply({ type: 'setPageSetup', scope: 'section', pageWidth: sizes[0], pageHeight: sizes[1] });
   }
 
-  const control = (command: FormatAction, label: string, icon: ToolIcon, pressed?: boolean) =>
+  const control = (command: FormatAction, label: string, icon: ToolIcon, disabled: boolean, pressed?: boolean) =>
     <button type="button" className="button writing-icon-button"
-      disabled={!ready || !!editor && command.type !== 'script' && command.type !== 'wordField' && !editor.can(command).ok}
+      disabled={disabled}
       aria-pressed={pressed} aria-label={label} title={label}
       onMouseDown={event => event.preventDefault()} onClick={() => apply(command)}>
       <WritingIcon name={icon}/>
@@ -151,15 +164,15 @@ export function WordFormatting({ editor, ready, t, apply, fontTools }: {
     {editor && <>
       <span className="writing-tool-divider" aria-hidden="true"/>
       {fontTools}
-      {control({ type: 'undo' }, t.undo, 'undo')}
-      {control({ type: 'redo' }, t.redo, 'redo')}
+      {control({ type: 'undo' }, t.undo, 'undo', controls.undo)}
+      {control({ type: 'redo' }, t.redo, 'redo', controls.redo)}
       <span className="writing-tool-divider" aria-hidden="true"/>
     </>}
-    {control({ type: 'script', slot: 'script.sub' }, t.wordSubscript, 'subscript', format?.subscript)}
-    {control({ type: 'script', slot: 'script.super' }, t.wordSuperscript, 'superscript', format?.superscript)}
-    <WordParagraphTools editor={editor} format={format} t={t} saving={!ready} apply={apply}/>
-    {control({ type: 'setPageSetup', orientation: 'portrait', scope: 'section' }, t.wordPortrait, 'portrait', page?.orientation === 'portrait')}
-    {control({ type: 'setPageSetup', orientation: 'landscape', scope: 'section' }, t.wordLandscape, 'landscape', page?.orientation === 'landscape')}
+    {control({ type: 'script', slot: 'script.sub' }, t.wordSubscript, 'subscript', !ready, format?.subscript)}
+    {control({ type: 'script', slot: 'script.super' }, t.wordSuperscript, 'superscript', !ready, format?.superscript)}
+    <WordParagraphTools editor={editor} format={format} t={t} disabled={controls} apply={apply}/>
+    {control({ type: 'setPageSetup', orientation: 'portrait', scope: 'section' }, t.wordPortrait, 'portrait', controls.portrait, page?.orientation === 'portrait')}
+    {control({ type: 'setPageSetup', orientation: 'landscape', scope: 'section' }, t.wordLandscape, 'landscape', controls.landscape, page?.orientation === 'landscape')}
     <span className="writing-tool-divider" aria-hidden="true"/>
     <div className="writing-word-setting">
       <SettingsPicker variant="field" floating triggerRef={paperTrigger} label={t.wordPaper} disabled={!ready} value={pageSize} onChange={value => value === 'custom' ? setCustomLayout('paper') : paper(value)}

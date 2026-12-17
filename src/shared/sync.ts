@@ -155,7 +155,10 @@ export type SyncBatch = z.infer<typeof syncBatchSchema>;
 export const syncDownloadScopeSchema = z.object({ accountId: z.number().int().positive(), profileId: profileIdSchema, bindingVersion: z.string().regex(/^[\w-]{43}$/) }).strict();
 export const syncUploadSchema = z.object({ scope: syncDownloadScopeSchema, batch: syncBatchSchema, hash }).strict();
 const blobSha = z.string().regex(/^[a-f0-9]{40}$/);
-export const syncAcknowledgementSchema = z.object({ scope: syncDownloadScopeSchema, batchId: id, hash, previouslyWritten: z.boolean(), blobSha: blobSha.optional() }).strict();
+export const syncAcknowledgementSchema = z.object({
+  scope: syncDownloadScopeSchema, batchId: id, hash, previouslyWritten: z.boolean(), blobSha: blobSha.optional(),
+  append: z.strictObject({ parent: blobSha, commit: blobSha, total: z.number().int().min(1).max(5000) }).optional(),
+}).strict();
 const syncFileSchema = z.object({ deviceId: id, batchId: id, blobSha, bytes: z.number().int().min(0).max(syncByteLimit) }).strict();
 export const syncDefaultPageSize = 10;
 export const syncCompactPageSize = 20;

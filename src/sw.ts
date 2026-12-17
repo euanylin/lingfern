@@ -1,6 +1,6 @@
 /// <reference lib="webworker" />
 import { canonicalPagePath, pageRoute } from './shared/pageRoutes';
-import { PrecacheController, PrecacheRoute, type PrecacheEntry } from 'workbox-precaching';
+import { PrecacheController, PrecacheRoute } from 'workbox-precaching';
 import { registerRoute } from 'workbox-routing';
 import { createPartialResponse } from 'workbox-range-requests';
 import { catalogueCacheName, cataloguePath, completedOfflineMarker, previousOfflineCaches, publicResourcePathSchema, resourceCatalogueSchema } from './shared/resourceCatalogue';
@@ -8,8 +8,9 @@ import { readResourceBytes } from './data/resourceBytes';
 import { pageSeo, renderPageHtml } from './shared/seo';
 import { requestLocale } from './shared/locale';
 import { assetHistorySchema, isBuildAsset, nextAssetHistory, type AssetHistory } from './workerAssetHistory';
+import { reusableChunks, type ChunkEntry } from './workerChunkReuse';
 
-const sw = self as unknown as ServiceWorkerGlobalScope & { lingfernPrecache: PrecacheEntry[] };
+const sw = self as unknown as ServiceWorkerGlobalScope & { lingfernPrecache: ChunkEntry[] };
 const precache = new PrecacheController();
 const matchPrecache = (url: string) => precache.matchPrecache(url);
 function serveCached(request: Request, response: Response) {
@@ -80,11 +81,19 @@ sw.addEventListener('install', event => {
     const cache = await caches.open(precache.strategy.cacheName);
     const cached = new Set((await cache.keys()).map(request => request.url));
     const missing = [...precache.getURLsToCacheKeys()].filter(([, key]) => !cached.has(key));
+    const reuse = reusableChunks(sw.lingfernPrecache, cached, sw.registration.scope);
     const queue = missing.values(), downloads = new AbortController();
     // Each slot takes the next revision as soon as its previous cache write finishes.
     const download = async () => {
       for (const [url, cacheKey] of queue) {
         downloads.signal.throwIfAborted();
+        const rebuilt = await reuse(cache, cacheKey, downloads.signal);
+        downloads.signal.throwIfAborted();
+        if (rebuilt) {
+          // Keep the predecessor intact for open tabs and interrupted installs.
+          await cache.put(cacheKey, rebuilt);
+          continue;
+        }
         const request = new Request(url, {
           cache: url === cacheKey ? 'default' : 'reload', credentials: 'same-origin',
           integrity: precache.getIntegrityForCacheKey(cacheKey), signal: downloads.signal,

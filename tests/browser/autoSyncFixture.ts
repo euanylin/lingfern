@@ -28,10 +28,13 @@ export function autoSyncFixture(prefetch = false) {
         const value = request.postDataJSON();
         expect(value.scope).toEqual(scope); expect(request.headers()['x-csrf-token']).toBe(summary.csrfToken);
         const existed = records.has(`${value.batch.deviceId}/${value.batch.batchId}`);
+        const parent = commit();
         uploads.push(value.batch); await add(value.batch);
         if (lost) { lost = false; return route.fulfill({ status: 503, json: { error: 'SYNC_PENDING' } }); }
         const receipt = request.headers()['x-lingfern-sync-receipt'] === '1' && records.get(`${value.batch.deviceId}/${value.batch.batchId}`);
-        return route.fulfill({ json: { scope, batchId: value.batch.batchId, hash: value.hash, previouslyWritten: existed, ...(receipt && { blobSha: receipt.blobSha }) } });
+        const append = prefetch && !existed && request.headers()['x-lingfern-sync-append'] === '1'
+          ? { parent, commit: commit(), total: records.size } : undefined;
+        return route.fulfill({ json: { scope, batchId: value.batch.batchId, hash: value.hash, previouslyWritten: existed, ...(receipt && { blobSha: receipt.blobSha, append }) } });
       }
       if (url.pathname === '/api/sync/changes') {
         const query = url.searchParams;

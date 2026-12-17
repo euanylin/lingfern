@@ -1,5 +1,5 @@
 import { beforeEach, expect, it } from 'vitest';
-import { advance, attempts, claimSession, createCombinedPractice, createSession, db, profiles, recordPlayback, releaseSession, saveDraft, saveWorkspaceDraft, selectWorkspaceQuestion, sessions, settings, skipWorkspaceQuestion, submit, submitWorkspace, syncClocks, syncEvents } from '../src/data/db';
+import { advance, attempts, claimSession, createCombinedPractice, createSession, db, practiceFromHistory, profiles, recordPlayback, releaseSession, saveDraft, saveWorkspaceDraft, selectWorkspaceQuestion, sessions, settings, skipWorkspaceQuestion, submit, submitWorkspace, syncClocks, syncEvents } from '../src/data/db';
 import { deleteLearningSession, purgeDeletedRecords } from '../src/data/deletion';
 import { exportBackup, inspectBackup } from '../src/data/backup';
 import { activeCombinedPractice } from '../src/data/practice';
@@ -203,4 +203,59 @@ it.each([false, true])('only a genuine unsent edit blocks the peer submission af
   if (edited) expect(restored?.workspace?.drafts[second]).toBe('Still offline');
   else expect((await attempts.get(source.id + ':' + first))?.answer).toBe('Final answer');
   expect(await seal('a')).toEqual([]);
+});
+
+it('backfills pre-upgrade submissions once, waits for their records and keeps replay drafts separate', async () => {
+  const session = await createSession(response, 'a');
+  const [first, second] = questions(session.lesson).map(item => item.question.id);
+  await claimSession(session.id, 'original');
+  await saveWorkspaceDraft(session.id, 'original', first, 'Original answer');
+  await saveWorkspaceDraft(session.id, 'original', second, 'Another answer');
+  await submitWorkspace(session.id, 'original');
+  await releaseSession(session.id, 'original');
+  // A client with the previous marker already sent the summaries.
+  const consent = (await readSyncConsent('a'))!;
+  const revision = (await syncClocks.get('a'))!.localRevision;
+  await settings.put({ key: 'profile:a:practiceRevision', value: consent.id + ':' + revision });
+  const batches = await seal();
+  await receive(batches.filter(row => row.batch.formatVersion === 9));
+  expect(await local('b')).toEqual([]);
+  await receive(batches.filter(row => row.batch.formatVersion !== 9));
+  const [peer] = await local('b');
+  expect(peer).toMatchObject({ status: 'completed', syncSessionId: session.id, contentHash: session.contentHash });
+  expect(await seal()).toEqual([]);
+  expect(await seal('b')).toEqual([]);
+  const repeat = await practiceFromHistory(peer.lesson, 'b');
+  expect(repeat.id).not.toBe(peer.id);
+  await claimSession(repeat.id, 'retry');
+  await saveWorkspaceDraft(repeat.id, 'retry', first, 'Different answer');
+  expect((await practiceFromHistory(peer.lesson, 'b')).workspace?.drafts[first]).toBe('Different answer');
+  expect(await local('b')).toHaveLength(2);
+  expect(await attempts.get(peer.id + ':' + first)).toMatchObject({ answer: 'Original answer' });
+  await receive(await seal('b'), 'a');
+  expect((await local('a')).find(row => row.syncSessionId === repeat.id)?.workspace?.drafts[first]).toBe('Different answer');
+  expect(await attempts.where('profileId').equals('a').count()).toBe(2);
+  await expect(practiceFromHistory(peer.lesson, 'b')).rejects.toThrow('PROFILE_CHANGED');
+});
+
+it('backfills both halves of an already submitted combined practice without requiring a prior draft', async () => {
+  const pair = await createCombinedPractice(reading, listening, 'a');
+  for (const session of pair) {
+    await claimSession(session.id, 'owner');
+    for (const { question } of questions(session.lesson)) {
+      await selectWorkspaceQuestion(session.id, 'owner', question.id);
+      if (session.lesson.skill === 'listening') {
+        await recordPlayback(session.id, 'owner', question.id, false);
+        await recordPlayback(session.id, 'owner', question.id, true);
+      }
+      await saveWorkspaceDraft(session.id, 'owner', question.id, 0);
+    }
+    await submitWorkspace(session.id, 'owner');
+  }
+  await receive(await seal());
+  const restored = await local('b');
+  expect(restored).toHaveLength(2);
+  expect(restored.every(s => s.status === 'completed' && s.practiceGroupId === pair[0].practiceGroupId)).toBe(true);
+  expect(activeCombinedPractice(restored)).toBeUndefined();
+  expect(await seal('b')).toEqual([]);
 });

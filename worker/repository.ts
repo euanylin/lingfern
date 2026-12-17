@@ -130,8 +130,11 @@ export async function repositoryRoute(request: Request, env: AuthEnv): Promise<R
     const session = await requireSession(request, env, write), db = env.AUTH_DB!, now = Math.floor(Date.now() / 1000);
     if (['/api/sync/changes', '/api/sync/batches'].includes(url.pathname) && !syncEnabled(env)) throw new ApiError('SYNC_UNAVAILABLE', 503);
     const key = await digest(`repository:${session.id}:${Math.floor(now / 60)}`);
-    await db.prepare('DELETE FROM auth_limits WHERE expires_at<?').bind(now).run();
-    const limit = await db.prepare('INSERT INTO auth_limits(key,count,expires_at) VALUES(?,1,?) ON CONFLICT(key) DO UPDATE SET count=count+1 RETURNING count').bind(key, now + 120).first<{ count: number }>();
+    const [, counts] = await db.batch<{ count: number }>([
+      db.prepare('DELETE FROM auth_limits WHERE expires_at<?').bind(now),
+      db.prepare('INSERT INTO auth_limits(key,count,expires_at) VALUES(?,1,?) ON CONFLICT(key) DO UPDATE SET count=count+1 RETURNING count').bind(key, now + 120),
+    ]);
+    const limit = counts.results[0];
     if (!limit || limit.count > 20) { const response = privateJson({ error: 'RATE_LIMITED' }, 429); response.headers.set('Retry-After', String(60 - now % 60)); return response; }
     if (url.pathname === '/api/sync/disconnect') {
       const { profileId, binding } = await input(request, disconnectRepositorySchema);
@@ -244,9 +247,9 @@ export async function repositoryRoute(request: Request, env: AuthEnv): Promise<R
       const file = `records/${payload.batch.deviceId}/${payload.batch.batchId}.json`;
       // Older clients reject extra response fields. Only offer a receipt
       // after reading the stored blob back and rechecking access.
-      const acknowledge = (sha: string, previouslyWritten: boolean) => privateJson({
+      const acknowledge = (sha: string, previouslyWritten: boolean, append?: { parent: string; commit: string; total: number }) => privateJson({
         scope: value.scope, batchId: payload.batch.batchId, hash: payload.hash, previouslyWritten,
-        ...(request.headers.get('X-Lingfern-Sync-Receipt') === '1' && { blobSha: sha }),
+        ...(request.headers.get('X-Lingfern-Sync-Receipt') === '1' && { blobSha: sha, append }),
       });
       const confirmBlob = async (repository: z.infer<typeof repositorySchema>, sha: string, size: number) => {
         const { hash } = await readBatchBlob(api, repository, sha, size);
@@ -275,7 +278,13 @@ export async function repositoryRoute(request: Request, env: AuthEnv): Promise<R
           const created = z.object({ content: z.object({ sha: shaSchema }) }).parse(written.data);
           await confirmBlob(checked.repository, created.content.sha, payload.bytes.byteLength);
           await allowed();
-          return acknowledge(created.content.sha, false);
+          // The contents write adds exactly one path only when its sole parent
+          // is the tree we inspected. A concurrent commit requires a full scan.
+          const commit = request.headers.get('X-Lingfern-Sync-Append') === '1'
+            ? z.object({ sha: shaSchema, parents: z.tuple([z.object({ sha: shaSchema })]) }).safeParse(written.data.commit).data
+            : undefined;
+          return acknowledge(created.content.sha, false, commit?.parents[0].sha === checked.head
+            ? { parent: checked.head, commit: commit.sha, total: fileCount + 1 } : undefined);
         } catch (error) {
           if (error instanceof ApiError) throw error;
           const status = error && typeof error === 'object' && 'status' in error ? error.status : undefined;

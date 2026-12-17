@@ -75,7 +75,7 @@ try {
   vite = await createServer({ server: { host: '127.0.0.1', port: 5191, strictPort: true, hmr: false, ws: false } }); await vite.listen();
   browser = await chromium.launch({ channel: process.env.CI ? undefined : 'chrome', headless: true });
   const context = await browser.newContext(); await context.addCookies([{ name: 'lingfern_local_session', value: cookie, url: browserOrigin }]);
-  const page = await context.newPage(), sent = [];
+  const page = await context.newPage(), sent = [], appends = [];
   await page.route(browserOrigin + '/', route => route.fulfill({ contentType: 'text/html', body: '<!doctype html><title>Synthetic sync integration</title>' }));
   // The isolated fixture doesn't load the app shell that provides the scoring version.
   await page.addInitScript(hashes => { globalThis.__LINGFERN_RULE_HASHES__ = hashes; }, JSON.parse(vite.config.define.__LINGFERN_RULE_HASHES__));
@@ -83,7 +83,10 @@ try {
     try {
     const r = route.request(), url = new URL(r.url());
     const response = await fetch(address + url.pathname + url.search, { method: r.method(), headers: r.headers(), ...(r.postData() ? { body: r.postData() } : {}) });
-    if (url.pathname === '/api/sync/batches') sent.push(r.postDataJSON().batch.batchId);
+    if (url.pathname === '/api/sync/batches') {
+      sent.push(r.postDataJSON().batch.batchId);
+      if (response.ok) appends.push((await response.clone().json()).append);
+    }
     const headers = Object.fromEntries(response.headers); delete headers['content-encoding']; delete headers['content-length'];
     await route.fulfill({ status: response.status, headers, body: Buffer.from(await response.arrayBuffer()) });
     } catch (error) { evidence.bridgeFailure = String(error); await route.abort('failed'); }
@@ -115,11 +118,18 @@ try {
   }
   await control('lost'); assert.ok((await client('upload')).error); assert.equal((await control('stats')).writes, 1);
   const retried = await client('upload'); assert.equal(retried.value, 'uploaded', JSON.stringify(retried)); assert.equal(sent.length, 2); assert.equal(new Set(sent).size, 1); assert.equal((await control('stats')).writes, 1);
+  assert.deepEqual(appends, [undefined], 'An existing blob cannot prove an append');
   assert.equal(await page.evaluate(() => globalThis.integration.db.table('syncReceipts').where('profileId').equals('local-a').count()), 1);
   evidence.operations.push('Provider writes then loses ack; retry identical batchID acknowledges existing blob without second write');
   assert.ok((await client('download', 'local-b')).value);
   await page.evaluate(async () => { const { deleteLearningRecord } = await import('/src/data/deletion.ts'); await deleteLearningRecord('local-b', 'synthetic-record'); });
-  await drain('local-b'); assert.ok((await client('download')).value); assert.ok((await client('download', 'local-b')).value); await drain('local-a');
+  await drain('local-b'); assert.ok((await client('download')).value);
+  const beforeRecheck = await control('stats');
+  const rechecked = (await client('download', 'local-b')).value;
+  assert.equal(appends.at(-1)?.total, 2);
+  assert.equal(rechecked.commit, appends.at(-1).commit);
+  assert.equal((await control('stats')).trees, beforeRecheck.trees, 'A verified append only needs a conditional head check');
+  await drain('local-a');
   const projected = await page.evaluate(async () => { const { readSyncEvents } = await import('/src/data/sync.ts'); const { projectSyncEvents } = await import('/src/shared/sync.ts'); return Promise.all(['local-a', 'local-b'].map(async id => { const p = projectSyncEvents(await readSyncEvents(id)); return { completions: p.completions.length, deleted: [...p.deletedRecords] }; })); });
   assert.deepEqual(projected, [{ completions: 0, deleted: ['synthetic-record'] }, { completions: 0, deleted: ['synthetic-record'] }]); evidence.operations.push('Second local profile downloads completion and uploads real deletion event; both projections retain tombstone after repeated downloads');
   await page.evaluate(async () => { const { appendSyncEvent } = await import('/src/data/sync.ts'); await appendSyncEvent('local-a', { type: 'saved_item', payload: { memoryId: 'synthetic-sense', saved: true } }); });

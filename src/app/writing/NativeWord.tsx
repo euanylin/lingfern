@@ -227,10 +227,15 @@ function WordSession({ bytes, parts, locale, title, t, markdown, unsupported, co
     resize.observe(pane);
     let stop: (() => void) | undefined;
     const watch = new MutationObserver(records => {
+      let checkMenus = false;
       for (const record of records) {
+        // Word repaints text runs and caret layers inside the page canvas.
+        // Menu chrome and form fields live outside that canvas.
+        if (!(record.target instanceof Element) || record.target.closest('.docx-pages')) continue;
+        checkMenus = true;
         for (const node of record.addedNodes) if (node instanceof Element) disableAutofill(node);
       }
-      if (!records.some(record => record.target instanceof Element && !record.target.closest('.docx-page'))) return;
+      if (!checkMenus) return;
       const next = host.querySelector<HTMLElement>(wordPopup);
       if (popup === next) return;
       stop?.();
@@ -257,9 +262,9 @@ function WordSession({ bytes, parts, locale, title, t, markdown, unsupported, co
     };
   }, [ready]);
   const [showRuler, setShowRuler] = useState(false);
-  const [generation, setGeneration] = useState(0);
   const changes = useRef(0);
   const stored = useRef(0);
+  const saveTimer = useRef<number>(undefined);
   const writing = useRef<Promise<boolean> | null>(null);
   const [saving, setSaving] = useState(false);
   const { colorMode, className } = wordTheme();
@@ -310,6 +315,7 @@ function WordSession({ bytes, parts, locale, title, t, markdown, unsupported, co
     // A committed IME string can already be painted while its change event is
     // queued for the next frame. Land it before deciding the page is clean.
     editor?.surface?.flushPendingInput();
+    clearTimeout(saveTimer.current);
     while (stored.current !== changes.current) {
       writing.current ??= persist().finally(() => { writing.current = null; });
       if (!await writing.current) return false;
@@ -361,21 +367,41 @@ function WordSession({ bytes, parts, locale, title, t, markdown, unsupported, co
     return () => { stop(); clearTimeout(timer); };
   }, [reporting, ready, editor, markdown, saving]);
 
-  useEffect(() => {
-    if (!ready || !editor) return;
-    const reportText = () => onText(editorText(editor));
-    // Initial statistics signal entry readiness. Only debounce subsequent edits.
-    if (!generation) return reportText();
-    const timer = setTimeout(reportText, 180);
-    return () => clearTimeout(timer);
-  }, [ready, editor, generation, onText]);
-
   const autosave = useEffectEvent(() => { void save(); });
+  const markDirty = useEffectEvent(() => {
+    const first = changes.current === stored.current;
+    changes.current++;
+    if (first || error) {
+      setError('');
+      setRecovery(undefined);
+      onState('saving');
+    }
+  });
+  useLayoutEffect(() => {
+    if (!editor) return;
+    let textTimer: number | undefined;
+    // Track every edit synchronously without rendering the entire session per key.
+    const stop = editor.on('change', change => {
+      if (!baseline.current || change.source) return;
+      markDirty();
+      clearTimeout(textTimer);
+      textTimer = window.setTimeout(() => onText(editorText(editor)), 180);
+      clearTimeout(saveTimer.current);
+      // An in-flight save already drains newer edits before resolving.
+      if (!writing.current) saveTimer.current = window.setTimeout(autosave, 1500);
+    });
+    return () => {
+      editor.surface?.flushPendingInput();
+      stop();
+      clearTimeout(textTimer);
+      clearTimeout(saveTimer.current);
+    };
+  }, [editor, onText]);
+
   useEffect(() => {
-    if (!ready || generation === stored.current || error || saving) return;
-    const timer = setTimeout(autosave, 1500);
-    return () => clearTimeout(timer);
-  }, [generation, ready, error, saving]);
+    // Initial statistics signal entry readiness.
+    if (ready && editor) onText(editorText(editor));
+  }, [ready, editor, onText]);
 
   useLayoutEffect(() => {
     const leaving = () => { if (document.visibilityState === 'hidden') autosave(); };
@@ -422,13 +448,7 @@ function WordSession({ bytes, parts, locale, title, t, markdown, unsupported, co
         }
       }}>
       <DocxEditor.Root document={bytes} locale={locale} colorMode={colorMode} mode="edit" zoomMode={writingPageFit}
-        popups={popups} onChange={change => {
-          if (!baseline.current || change.source) return;
-          setGeneration(++changes.current);
-          setError('');
-          setRecovery(undefined);
-          onState('saving');
-        }}>
+        popups={popups}>
         {!ready && <OpenFailure unsupported={unsupported}/>}
         <DocxEditor.UnsupportedElement match={element => element.graphicKind === 'chart'}>
           {({ element }) => <WordChart drawingNodeId={element.nodeId}/>}

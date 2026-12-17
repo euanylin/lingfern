@@ -109,19 +109,24 @@ export function PageZoom({ zoom, setZoom, auto, isFit, levels = presets }: {
     const persist = (position: Position) => {
       try { localStorage.setItem(key, JSON.stringify(position)); } catch { /* Viewing still works without storage. */ }
     };
-    let saveFrame = 0;
+    let saveTimer: number | undefined;
     let pending: Position | undefined;
     const flush = () => {
-      saveFrame = 0;
+      clearTimeout(saveTimer);
+      saveTimer = undefined;
       if (pending) persist(pending);
       pending = undefined;
     };
     const schedule = () => {
       if (restoring) return;
       pending = capture();
-      if (!saveFrame) saveFrame = requestAnimationFrame(flush);
+      // Coalesce scroll and pinch events instead of writing storage every frame.
+      saveTimer ??= window.setTimeout(flush, 150);
     };
-    const leaving = () => { if (!restoring) persist(capture()); };
+    const leaving = () => {
+      if (!restoring) pending = capture();
+      flush();
+    };
     scheduleSave.current = schedule;
     area.addEventListener('scroll', schedule, { passive: true });
     window.addEventListener('pagehide', leaving);
@@ -129,7 +134,6 @@ export function PageZoom({ zoom, setZoom, auto, isFit, levels = presets }: {
       area.removeEventListener('scroll', schedule);
       window.removeEventListener('pagehide', leaving);
       cancelAnimationFrame(restoreFrame);
-      cancelAnimationFrame(saveFrame);
       flush();
       scheduleSave.current = undefined;
     };

@@ -1,6 +1,6 @@
 import { liveQuery } from 'dexie';
 import { db, settings, syncClocks } from './db';
-import { prepareAutoSync, retryDeadline, storedSyncConsent, syncConfigurationPending, syncControlKey, synchronize } from './syncClient';
+import { prepareAutoSync, readSyncState, retryDeadline, storedSyncConsent, syncConfigurationPending, syncControlKey, synchronize } from './syncClient';
 import type { SessionSummary } from '../shared/auth';
 import { profileIdSchema } from '../shared/repository';
 
@@ -35,18 +35,19 @@ export function startSyncSchedule(profileId: string, onMerge: () => Promise<void
     if (!foreground()) { operation?.abort(); return; }
     if (running) { again = true; waking ||= wake; return; }
     running = true;
+    let consent;
     try {
       if (initialReceived === undefined) {
         const count = await received();
         initialReceived ??= count;
       }
       if (await syncConfigurationPending(profileId)) return;
-      const consent = await prepareAutoSync(profileId, summary);
+      consent = await prepareAutoSync(profileId, summary);
       if (!consent || !foreground()) return;
       consentId = consent.id;
       operation = new AbortController();
       const result = await synchronize(profileId, consent, apply, operation.signal, wake);
-      if (result) defer(result.wakeAt);
+      if (result) defer(result.wakeAt, result.wake);
     } catch (error) {
       if (stopped || operation?.signal.aborted) return;
       const code = error instanceof Error ? error.message : '';
@@ -56,8 +57,10 @@ export function startSyncSchedule(profileId: string, onMerge: () => Promise<void
         await revalidate?.();
       }
       // A short foreground visit may end before the next polling tick.
-      const retryAt = retryDeadline(error);
-      if (retryAt > Date.now()) defer(retryAt);
+      const saved = consent && code !== 'SYNC_BUSY' ? await readSyncState(profileId, consent.scope).catch(() => undefined) : undefined;
+      const retryAt = Math.max(retryDeadline(error), saved?.retryAt ?? 0);
+      // Local retries must preserve the attempt counter and exponential backoff.
+      if (retryAt > Date.now()) defer(retryAt, false);
       else if (code === 'SYNC_BUSY' && foreground()) defer(Date.now() + 1500, false);
     } finally {
       operation = undefined; running = false;
@@ -97,7 +100,7 @@ export function startSyncSchedule(profileId: string, onMerge: () => Promise<void
       if (revision !== undefined && value.revision !== revision) {
         dirtySince ||= Date.now();
         clearTimeout(debounce);
-        debounce = setTimeout(() => { dirtySince = 0; void run(); }, Math.max(0, Math.min(2000, dirtySince + 10000 - Date.now())));
+        debounce = setTimeout(() => { dirtySince = 0; void run(); }, Math.max(0, Math.min(600, dirtySince + 10000 - Date.now())));
       }
       revision = value.revision;
     },

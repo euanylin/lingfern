@@ -166,6 +166,23 @@ export async function createSession(raw: unknown, profileId = 'local-guest') {
   return session;
 }
 
+// An explicit replay can reuse a generated lesson. Never reset a submitted
+// session or replace an in-progress answer when the same row is opened twice.
+export async function practiceFromHistory(lesson: Lesson, profileId: string) {
+  if (lesson.mode === 'check') throw new Error('CHECK_RESTRICTED');
+  const session = await prepareSession(lesson, profileId);
+  return db.transaction('rw', sessions, settings, syncClocks, async () => {
+    if ((await settings.get('activeProfile'))?.value !== profileId || (await syncClocks.get(profileId))?.deleted)
+      throw new Error('PROFILE_CHANGED');
+    const existing = await sessions.where('status').equals('active').filter(row =>
+      row.profileId === profileId && row.contentHash === session.contentHash && !row.recordsDeleted && !row.practiceGroupId).first();
+    if (existing) return existing;
+    await sessions.add(session);
+    await practiceChanged(session);
+    return session;
+  });
+}
+
 export async function createCombinedCheck(readingRaw: unknown, listeningRaw: unknown, profileId = 'local-guest'): Promise<[Session, Session]> {
   const reading = lessonSchema.parse(readingRaw), listening = lessonSchema.parse(listeningRaw);
   const roots = new Set(reading.materials.map(material => material.rootId));

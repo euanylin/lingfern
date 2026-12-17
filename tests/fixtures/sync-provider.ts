@@ -82,10 +82,11 @@ export function installProvider(env: AuthEnv) {
       if (!/^records\/[\w-]+\/[\w-]+\.json$/.test(file)) throw new Error('SYNTHETIC_PROVIDER_PATH');
       if (records.has(file)) return json({}, 422);
       if (race) { race = false; head = undefined; return json({}, 409); }
-      const id = sha(); records.set(file, { content: body.content, sha: id }); blobs.set(id, body.content); writes++; head = undefined;
+      const parent = head, id = sha();
+      records.set(file, { content: body.content, sha: id }); blobs.set(id, body.content); writes++; head = sha();
       if (revokeOnPut) { revokeOnPut = false; await env.AUTH_DB!.prepare('UPDATE accounts SET revoked=1 WHERE id=1').run(); }
       if (lost) { lost = false; throw new Error('SYNTHETIC_PROVIDER_LOST_ACK'); }
-      return json({ content: { sha: id } }, 201);
+      return json({ content: { sha: id }, commit: { sha: head, parents: [{ sha: parent }] } }, 201);
     }
     throw new Error('SYNTHETIC_PROVIDER_UNEXPECTED_PATH');
     } catch (error) { lastFailure = error instanceof Error ? error.message : 'unknown'; throw error; }

@@ -36,5 +36,5 @@ test('a small edit after a long history sync needs no download of its own upload
   expect(incoming.bodies).toBe(1);
   expect(incoming.calls).toBeLessThanOrEqual(3);
   expect(edit.bodies).toBe(0);
-  expect(edit.calls).toBeLessThanOrEqual(4);
+  expect(edit.calls).toBe(3); // Check head, write, and conditionally recheck the new head.
 });

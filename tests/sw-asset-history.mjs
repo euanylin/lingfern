@@ -15,13 +15,20 @@ const hash = body => createHash('sha256').update(body).digest('hex');
 const releases = Array.from({ length: 4 }, (_, index) => {
   const module = `export default "Release ${index}"`;
   const asset = '/assets/Dictionary-' + hash(module).slice(0, 8) + '.js';
-  const manifest = 'self.lingfernPrecache=' + JSON.stringify([{ url: asset, revision: null }]) + ';';
+  const wrapper = `export { default } from ".${asset.slice(7)}";` + (index === 3 ? '\n// Changed logic' : '');
+  const entry = '/assets/Wrapper-' + hash(wrapper).slice(0, 8) + '.js';
+  const integrity = 'sha256-' + createHash('sha256').update(wrapper).digest('base64');
+  const manifest = 'self.lingfernPrecache=' + JSON.stringify([
+    { url: asset.slice(1), revision: null },
+    { url: entry.slice(1), revision: null, ...(index && { refs: [0], integrity }) },
+  ]) + ';';
   const manifestPath = '/assets/sw-precache-' + hash(manifest) + '.js';
-  return { asset, module, manifest, manifestPath };
+  return { asset, module, manifest, manifestPath, entry, wrapper };
 });
 let version = 0;
+const wrapperDownloads = [];
 const server = createServer((request, response) => {
-  const { asset, module, manifest, manifestPath } = releases[version];
+  const { asset, module, manifest, manifestPath, entry, wrapper } = releases[version];
   const send = (type, body) => {
     response.writeHead(200, { 'Content-Type': type, 'Cache-Control': 'no-store' });
     response.end(body);
@@ -31,10 +38,14 @@ const server = createServer((request, response) => {
   else if (pathname === manifestPath) send('text/javascript', manifest);
   else if (pathname === runtimePath) send('text/javascript', runtime);
   else if (pathname === asset) send('text/javascript', module);
+  else if (pathname === entry) {
+    wrapperDownloads.push(version);
+    send('text/javascript', wrapper);
+  }
   else if (pathname === '/tab') send('text/html', `<button>Open dictionary</button><output></output>
     <script type="module">
       document.querySelector('button').onclick = async () => {
-        try { document.querySelector('output').textContent = (await import("${asset}")).default; }
+        try { document.querySelector('output').textContent = (await import("${entry}")).default; }
         catch { document.querySelector('output').textContent = "Unavailable"; }
       };
     </script>`);
@@ -83,6 +94,7 @@ try {
   await upgrade(first);
   const second = await tab();
   await upgrade(second);
+  assert.deepEqual(wrapperDownloads, [0], 'Import-only revisions reuse verified local bytes');
   const current = await tab();
   await context.setOffline(true);
   const cdp = await context.newCDPSession(current);
@@ -102,6 +114,7 @@ try {
   await first.close();
   await context.setOffline(false);
   await upgrade(current);
+  assert.deepEqual(wrapperDownloads, [0, 3], 'A different body must be fetched from the origin');
   const cached = await current.evaluate(async () => {
     const name = (await caches.keys()).find(name => name.startsWith('workbox-precache-'));
     return (await (await caches.open(name)).keys()).map(key => new URL(key.url).pathname);

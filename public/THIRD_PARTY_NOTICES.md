@@ -2400,6 +2400,8 @@ The [English usage dictionary](grammar/README.md) contains original explanations
 
 ## Writing
 
+Lingfern modifies the bundled @docx-editor.dev/core 2.43.0 layout and painting modules to reuse unchanged lines in long paragraphs.
+
 Writing adapts guidance from the [Applied Linguistics Research Skill Pack](licenses/applied-linguistics-research-skill-pack/README.md). The source material retains its own terms.
 
 ## Reading and listening sources

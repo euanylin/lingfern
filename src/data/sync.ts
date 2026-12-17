@@ -1,7 +1,7 @@
 import Dexie from 'dexie';
 import { incrementSyncCounter, maxSyncCounter, type SyncCounter } from '../shared/syncCounter';
 import { db } from './db';
-import { batchExtension, visibleSyncBatch, isChatEvent, isGrowthEvent, assertSyncObservation, canonicalJson, hasExtendedSyncCounter, hasTreeLookup, legacyKeyEvent, syncAcknowledgementSchema, syncDownloadScopeSchema, syncKnownFilesSchema, syncChangesSchema, compareSyncEvents, mergeSyncEvents, syncEventSchema, validateSyncBatch, syncByteLimit, syncReferenceLimit, type SyncBatch, type SyncEvent, type SyncDownloadScope } from '../shared/sync';
+import { batchExtension, visibleSyncBatch, isChatEvent, isGrowthEvent, assertSyncObservation, canonicalJson, hasExtendedSyncCounter, hasTreeLookup, legacyKeyEvent, syncAcknowledgementSchema, syncDownloadFormat, syncDownloadScopeSchema, syncKnownFilesSchema, syncChangesSchema, compareSyncEvents, mergeSyncEvents, syncEventSchema, validateSyncBatch, syncByteLimit, syncReferenceLimit, type SyncBatch, type SyncEvent, type SyncDownloadScope } from '../shared/sync';
 import { profileIdSchema } from '../shared/repository';
 
 export type StoredEvent = SyncEvent & { profileId: string; batchId?: string };
@@ -164,7 +164,7 @@ export async function confirmSyncUpload(profileId: string, expected: { scope: Sy
   const ack = syncAcknowledgementSchema.safeParse(raw).data;
   if (!ack) throw new Error('SYNC_RESPONSE_INVALID');
   if (canonicalJson(ack.scope) !== canonicalJson(scope) || ack.batchId !== expected.batchId || ack.hash !== expected.hash) throw new Error('SYNC_ACK_INVALID');
-  return database.transaction('rw', database.table('syncBatches'), database.table('syncUploads'), database.table('syncReceipts'), database.table('syncClocks'), async () => {
+  return database.transaction('rw', database.table('syncBatches'), database.table('syncUploads'), database.table('syncReceipts'), database.table('syncDownloads'), database.table('syncClocks'), async () => {
     const clock: Clock | undefined = await database.table('syncClocks').get(profileId);
     const key = [profileId, expected.deviceId, expected.batchId];
     const stored: StoredBatch | undefined = await database.table('syncBatches').get(key);
@@ -172,6 +172,21 @@ export async function confirmSyncUpload(profileId: string, expected: { scope: Sy
     const validated = await Dexie.waitFor(validateSyncBatch(stored.batch));
     if (validated.hash !== ack.hash || validated.batch.deviceId !== expected.deviceId || validated.batch.batchId !== ack.batchId) throw new Error('SYNC_ACK_INVALID');
     const receipt = { ...scope, profileId, deviceId: expected.deviceId, batchId: ack.batchId, hash: ack.hash };
+    // Only extend a complete scan of this exact parent. The normal final
+    // sinceCommit check still detects any peer writes after our own.
+    const append = ack.append;
+    if (append && ack.blobSha && !ack.previouslyWritten && append.commit !== append.parent) {
+      const prior = await readSyncDownload(profileId, scope, database);
+      const prefix = scopeKey(profileId, scope);
+      if (prior?.format === syncDownloadFormat && !prior.nextCursor && prior.commit === append.parent
+        && prior.total === append.total - 1 && prior.processed === prior.total
+        && !await database.table('syncReceipts').get([...prefix, stored.deviceId, stored.batchId])) {
+        // Completed cursors are local compare-and-swap tokens. Only a
+        // server-issued nextCursor can be sent as a continuation.
+        await database.table('syncDownloads').put({ ...prior, commit: append.commit,
+          cursor: 'upload:' + append.commit, processed: append.total, total: append.total });
+      }
+    }
     await database.table('syncUploads').put(receipt);
     if (ack.blobSha) await database.table('syncReceipts').put({ ...receipt, blobSha: ack.blobSha });
     if (stored.state === 'pending') await database.table('syncBatches').update(key, { state: 'confirmed' });
@@ -211,11 +226,13 @@ export async function receiveSyncBatch(profileId: string, raw: unknown, expected
 }
 
 async function receiveValidatedBatch(profileId: string, batch: SyncBatch, hash: string, database: Dexie) {
-    const currentClock: Clock | undefined = await database.table('syncClocks').get(profileId);
+    const key = [profileId, batch.deviceId, batch.batchId];
+    const [currentClock, prior] = await Promise.all([
+      database.table<Clock>('syncClocks').get(profileId),
+      database.table<StoredBatch>('syncBatches').get(key),
+    ]);
     if (currentClock?.deleted) throw new Error('PROFILE_DELETED');
     if (batch.profileId !== (currentClock?.logicalProfileId ?? profileId)) throw new Error('SYNC_INTEGRITY');
-    const key = [profileId, batch.deviceId, batch.batchId];
-    const prior: StoredBatch | undefined = await database.table('syncBatches').get(key);
     if (prior && prior.hash !== hash) {
       await database.table('syncConflicts').put({ profileId, hash, batch, reason: 'SYNC_BATCH_CONFLICT' });
       return 'conflict';
@@ -230,7 +247,7 @@ async function receiveValidatedBatch(profileId: string, batch: SyncBatch, hash: 
     if (conflict) return 'conflict'; // Retain conflicting input without applying any part of its batch.
     const existingIds = new Set(old.filter(Boolean).map(row => row.id));
     await database.table('syncEvents').bulkAdd(batch.events.filter(event => !existingIds.has(event.id)).map(event => ({ ...event, profileId, batchId: batch.batchId })));
-    const clock: Clock = await database.table('syncClocks').get(profileId) ?? { profileId, deviceId: crypto.randomUUID(), counter: 0, logicalProfileId: profileId };
+    const clock: Clock = currentClock ?? { profileId, deviceId: crypto.randomUUID(), counter: 0, logicalProfileId: profileId };
     await database.table('syncClocks').put({ ...clock, counter: batch.events.reduce((counter, event) => maxSyncCounter(counter, event.counter), clock.counter) });
     return 'received';
 }
@@ -317,15 +334,16 @@ export async function receiveSyncPage(profileId: string, raw: unknown, database:
   if (page.total < page.files.length || (!scope && page.files.length !== page.batches.length)) throw new Error('SYNC_PAGE_INVALID');
   const files = new Map(page.files.map(file => [`${file.deviceId}/${file.batchId}`, file]));
   if (files.size !== page.files.length || page.files.reduce((sum, file) => sum + file.bytes, 0) > 2 * 1024 * 1024) throw new Error('SYNC_PAGE_INVALID');
-  const validated: (Awaited<ReturnType<typeof validateSyncBatch>> & { blobSha: string })[] = [];
-  for (const entry of page.batches) {
+  // Hash the bounded page together, but apply in wire order so conflicts and
+  // the logical clock still see every earlier batch in this transaction.
+  const validated = await Promise.all(page.batches.map(async entry => {
     const value = await validateSyncBatch(entry.batch);
     const key = `${value.batch.deviceId}/${value.batch.batchId}`;
     const file = files.get(key);
     if (!file || file.blobSha !== entry.blobSha || value.hash !== entry.hash || value.bytes.length > file.bytes || (scope && value.batch.profileId !== scope.profileId)) throw new Error('SYNC_INTEGRITY');
     files.delete(key);
-    validated.push({ ...value, blobSha: entry.blobSha });
-  }
+    return { ...value, blobSha: entry.blobSha };
+  }));
   const tables = ['syncEvents', 'syncBatches', 'syncClocks', 'syncConflicts', ...(scope ? ['syncDownloads', 'syncReceipts'] : []), ...(beforeCommit ? ['settings'] : [])].map(name => database.table(name));
   return database.transaction('rw', tables, async () => {
     let processed: number | undefined;
@@ -350,13 +368,14 @@ export async function receiveSyncPage(profileId: string, raw: unknown, database:
     for (const value of validated) {
       const result = await receiveValidatedBatch(profileId, value.batch, value.hash, database);
       results.push(result);
-      if (scope) {
-        await database.table('syncReceipts').put({ ...scope, profileId, deviceId: value.batch.deviceId, batchId: value.batch.batchId, blobSha: value.blobSha, hash: value.hash });
+      if (scope && result === 'duplicate') {
         const key = [profileId, value.batch.deviceId, value.batch.batchId];
         // A verified remote copy confirms an unacknowledged write.
-        if (result !== 'conflict' && (await database.table('syncBatches').get(key))?.state === 'pending') await database.table('syncBatches').update(key, { state: 'confirmed' });
+        if ((await database.table('syncBatches').get(key))?.state === 'pending') await database.table('syncBatches').update(key, { state: 'confirmed' });
       }
     }
+    if (scope && validated.length) await database.table('syncReceipts').bulkPut(validated.map(({ batch, blobSha, hash }) =>
+      ({ ...scope, profileId, deviceId: batch.deviceId, batchId: batch.batchId, blobSha, hash })));
     const format = context?.format;
     if (scope && format && !page.nextCursor) {
       // A binding is append-only. A repeated page or disappeared record can

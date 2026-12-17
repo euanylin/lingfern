@@ -261,8 +261,11 @@ test('a healthy multi-page backlog continues after a short yield without another
 
 test('the first edit bypasses a recent read, but consecutive writes still share a cooldown', async ({ page, context }) => {
   const server = autoSyncFixture(true); await server.attach(context);
-  await page.clock.install(); await connectSync(page); await synced(page);
-  await lookup(page, 'first'); await page.clock.fastForward(2500);
+  await page.clock.install();
+  await connectSync(page); await synced(page);
+  await page.clock.pauseAt(new Date(await page.evaluate(() => Date.now()) + 200));
+  await lookup(page, 'first');
+  await page.clock.runFor(1000);
   await expect.poll(() => server.uploads.length).toBe(1); await synced(page);
   await lookup(page, 'second'); await lookup(page, 'third');
   await page.clock.fastForward(5000);
@@ -274,9 +277,12 @@ test('the first edit bypasses a recent read, but consecutive writes still share 
 
 test('a new device picks up a late peer upload promptly, then returns to idle polling', async ({ page, context }) => {
   const server = autoSyncFixture(true); await server.attach(context);
-  await page.clock.install(); await connectSync(page); await synced(page);
+  await page.clock.install();
+  await connectSync(page); await synced(page);
+  await page.clock.pauseAt(new Date(await page.evaluate(() => Date.now()) + 200));
   await seedLookups(server, 1);
-  await page.clock.fastForward(31000);
+  await page.clock.fastForward(14000);
+  await page.clock.runFor(2000);
   await expect.poll(() => history(page)).toHaveLength(1);
   await synced(page);
   const before = server.calls.length;
@@ -351,15 +357,18 @@ test('observed deletion and clear survive an old offline device, reload and reco
 
 test('temporary failures back off, preserve the outbox and only mark success after an acknowledged retry', async ({ page, context }) => {
   const server = autoSyncFixture(); await server.attach(context); await page.clock.install();
-  await connectSync(page); await synced(page); const success = (await syncState(page)).lastSuccessAt;
+  await connectSync(page); await synced(page);
+  await page.clock.pauseAt(new Date(await page.evaluate(() => Date.now()) + 200));
+  const success = (await syncState(page)).lastSuccessAt;
   await lookup(page, 'reliable'); server.loseAck(); await syncNow(page);
   await expect.poll(async () => (await syncState(page))?.phase).toBe('error');
   expect((await syncState(page)).lastSuccessAt).toBe(success);
-  server.fail(2); await page.clock.fastForward(16000); await expect.poll(async () => (await syncState(page))?.attempts).toBe(2);
+  server.fail(2); await page.clock.fastForward(3000);
+  await expect.poll(async () => (await syncState(page))?.attempts).toBe(1);
+  await page.clock.fastForward(8500); await expect.poll(async () => (await syncState(page))?.attempts).toBe(2);
   await page.clock.fastForward(31000); await expect.poll(async () => (await syncState(page))?.attempts).toBe(3);
   const before = server.calls.length; await page.clock.fastForward(180000); expect(server.calls).toHaveLength(before);
-  await page.clock.setFixedTime(new Date((await syncState(page)).retryAt + 1000));
-  await page.clock.fastForward(15000); await synced(page);
+  await page.clock.fastForward((await syncState(page)).retryAt - await page.evaluate(() => Date.now()) + 1000); await synced(page);
   expect(await history(page)).toHaveLength(1);
   expect(new Set(server.uploads.map(batch => batch.batchId)).size).toBe(1);
   expect((await syncState(page)).lastSuccessAt).not.toBe(success);

@@ -178,7 +178,7 @@ export function SkillInput({ t, placeholder = t.message, groups, input, prompt, 
       }}/>
     <div className="writing-compose-actions">
       <div className="writing-compose-options">
-        {addFiles && <label className="writing-icon-button writing-attach" title={t.attach} aria-label={t.attach}>
+        {addFiles && <label className="writing-icon-button writing-attach" title={t.attach} aria-label={t.attach} aria-disabled={running || readingFiles}>
           <WritingIcon name="attach"/>
           <input type="file" multiple aria-label={t.attach} aria-busy={readingFiles} disabled={running || readingFiles}
             onChange={event => { const files = [...(event.currentTarget.files ?? [])]; event.currentTarget.value = ''; addFiles(files); }}/>

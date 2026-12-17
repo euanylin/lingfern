@@ -31,7 +31,15 @@ export async function checkDist(directory = 'dist', source = 'public') {
   const manifest = await readFile(join(directory, imports[1].slice(1)), 'utf8');
   const assignment = manifest.trim().match(/^self\.lingfernPrecache=(\[.*\]);$/s);
   assert(assignment, 'Missing Service Worker precache manifest');
-  const cached = new Set(JSON.parse(assignment[1]).map(item => item.url));
+  const entries = JSON.parse(assignment[1]);
+  const cached = new Set(entries.map(item => item.url));
+  for (const { url, refs, integrity } of entries) {
+    if (!refs) continue;
+    const file = byPath.get(url);
+    assert(file && integrity === 'sha256-' + Buffer.from(file.sha256, 'hex').toString('base64'), 'Invalid chunk integrity: ' + url);
+    assert(Array.isArray(refs) && refs.every(index => Number.isInteger(index) && entries[index]?.url.startsWith('assets/')),
+      'Invalid chunk references: ' + url);
+  }
   // The two importScripts entries are installed with the worker itself.
   for (const { path } of scripts) {
     if (!imports.slice(1).includes('/' + path)) assert(cached.has(path), 'Uncached JavaScript asset: ' + path);

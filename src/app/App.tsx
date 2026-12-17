@@ -12,7 +12,7 @@ import { version as appVersion } from '../../package.json';
 import { formatCalendarDay, localDay } from '../core/dailyQuoteFormat';
 import { communityPackageReady } from '../data/communityInstall';
 import type { CompletionTime } from '../data/completionTiming';
-import { attempts, bootstrapSyncEvents, communityPacks, createCombinedPractice, createSession, db, profiles, projectPreferences, saveSetting, sessions, settings, syncClocks, whenLearningIdle, type Attempt, type Profile, type Session } from '../data/db';
+import { attempts, bootstrapSyncEvents, communityPacks, createCombinedPractice, createSession, practiceFromHistory, db, profiles, projectPreferences, saveSetting, sessions, settings, syncClocks, whenLearningIdle, type Attempt, type Profile, type Session } from '../data/db';
 import { purgeDeletedRecords, restartPractice } from '../data/deletion';
 import { installedOfflineGroups } from '../data/offline';
 import { loadCachedRuntimeResources } from '../data/runtimeResources';
@@ -587,21 +587,24 @@ export function App({ initialPage, initialInterface }: { initialPage?: PublicPag
     else if (key === 'mobileNavDisplay' && navDisplay(value)) setMobileNavDisplay(value);
     else if (key === 'onlineDictionary') setOnlineDictionary(defaultOnlineDictionary(value));
   }
-  async function start(selected: Lesson) {
+  async function start(selected: Lesson, fromHistory = false) {
     const request = ++practiceRequest.current;
     setStarting(true); setError('');
     try {
       if (selected.mode === 'check') throw new Error('CHECK_UNAVAILABLE');
       const prior = individualHistory.find(s => s.status === 'active' && !s.recordsDeleted && s.lesson.id === selected.id && s.lesson.mode === selected.mode && JSON.stringify(s.lesson) === JSON.stringify(selected));
       const frozenTest = selected.mode === 'test' && history.some(s => !s.lesson.mode && s.lesson.id === selected.id && JSON.stringify(asTestLesson(s.lesson)) === JSON.stringify(selected));
-      const prepared = prior || frozenTest ? selected : (await import('../core/practiceOrganization')).organizePractice(selected);
-      const session = prior ?? await createSession(prepared, activeProfile);
+      const prepared = fromHistory || prior || frozenTest ? selected : (await import('../core/practiceOrganization')).organizePractice(selected);
+      const session = prior ?? (fromHistory ? await practiceFromHistory(prepared, activeProfile) : await createSession(prepared, activeProfile));
       // Retain the session after dismissal or navigation.
       if (request !== practiceRequest.current || activeProfile !== currentProfile.current) { await syncLoad.current(); return; }
       if (window.history.state?.practicePreview) replacePageHistory(null, `/learn/${session.id}`); else pushPageHistory(null, `/learn/${session.id}`);
       setCombinedDetail(undefined); setPath(route()); scrollTo(0, 0);
     }
-    catch { if (request === practiceRequest.current && activeProfile === currentProfile.current) setError('save'); } finally { setStarting(false); }
+    catch (cause) {
+      if (fromHistory) throw cause;
+      if (request === practiceRequest.current && activeProfile === currentProfile.current) setError('save');
+    } finally { setStarting(false); }
   }
   async function savePracticeSelection(skill: 'reading' | 'listening', value: PracticeSelection) {
     practiceRequest.current++; setCombinedPreparing(false); setCombinedDetail(undefined); setCombinedError('');
@@ -840,7 +843,7 @@ export function App({ initialPage, initialInterface }: { initialPage?: PublicPag
         <a className="records-back back-button" href="/today" aria-label={t.today}><span dir="ltr" aria-hidden="true">←</span></a>
         <h1>{t.progress}</h1>
         {!history.length && !records.length && !hasProgressSummaries && !timingRows.length && <p className="progress-empty">{t.empty}</p>}
-        {(history.length > 0 || hasProgressSummaries) && <HistoryResources key={activeProfile} onInstalled={load} locale={locale} online={online} profileId={activeProfile} installed={offlineSnapshot?.profileId === activeProfile ? offlineSnapshot.groups : undefined}>
+        {(history.length > 0 || hasProgressSummaries) && <HistoryResources key={activeProfile} onInstalled={load} onPractice={lesson => start(lesson, true)} locale={locale} online={online} profileId={activeProfile} installed={offlineSnapshot?.profileId === activeProfile ? offlineSnapshot.groups : undefined}>
           {history.length > 0 && <PageSection locale={locale} directEntry={directEntry}><SessionHistory history={history} records={records} locale={locale} profileId={activeProfile} onChange={load}/></PageSection>}
           {hasProgressSummaries && <PageSection locale={locale} directEntry={directEntry}><ProgressRecords answers={syncedAnswers} locale={locale} summaries={summaries} unavailable={unavailableSummaries} conflicts={summaryConflicts} profileId={activeProfile} onChange={load}/></PageSection>}
         </HistoryResources>}

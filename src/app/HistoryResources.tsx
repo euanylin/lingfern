@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { messages } from '../locales';
+import { copy } from './i18n';
 import { materialPackageId, type Lesson, type Locale } from '../shared/content';
 import { offlineGroups } from '../data/offline';
 import { sourcePacks } from '../data/sourcePacks';
@@ -8,7 +9,7 @@ import { downloadError, downloadResource, resourceSize } from './resourceDownloa
 
 type Lookup = typeof import('../data/historySources').historySource;
 type Resource = { id: string; bytes: number };
-type Props = { locale: Locale; profileId: string; online: boolean; installed?: Set<string>; onInstalled: () => Promise<void>; children: ReactNode };
+type Props = { locale: Locale; profileId: string; online: boolean; installed?: Set<string>; onInstalled: () => Promise<void>; onPractice: (lesson: Lesson) => Promise<void>; children: ReactNode };
 type Transfer = { id: string; progress: number; error?: ReturnType<typeof downloadError> };
 
 const Sources = createContext<Lookup>(() => undefined);
@@ -16,11 +17,12 @@ export function useHistorySource() { return useContext(Sources); }
 
 const Downloads = createContext<{
   locale: Locale; online: boolean; installed?: Set<string>; resources: Map<string, Resource>;
+  onPractice: Props['onPractice'];
   transfer?: Transfer; start: (resource: Resource) => Promise<void>; cancel: () => void;
 } | null>(null);
 
 // Keep one transfer across repeated questions, collapsed rows and both history lists.
-export function HistoryResources({ locale, profileId, online, installed, onInstalled, children }: Props) {
+export function HistoryResources({ locale, profileId, online, installed, onInstalled, onPractice, children }: Props) {
   const [lookup, setLookup] = useState<Lookup>(() => () => undefined);
   const [transfer, setTransfer] = useState<Transfer>();
   const request = useRef<AbortController | null>(null);
@@ -59,9 +61,41 @@ export function HistoryResources({ locale, profileId, online, installed, onInsta
       setTransfer(controller.signal.aborted ? undefined : { id, progress: 0, error: downloadError(cause) });
     } finally { request.current = null; }
   }
-  return <Sources.Provider value={lookup}><Downloads.Provider value={{ locale, online, installed, resources, transfer, start, cancel: () => request.current?.abort() }}>
+  return <Sources.Provider value={lookup}><Downloads.Provider value={{ locale, online, installed, resources, transfer, start, onPractice, cancel: () => request.current?.abort() }}>
     {children}
   </Downloads.Provider></Sources.Provider>;
+}
+
+export function useHistoryPractice(resolve: () => Promise<Lesson | undefined>, pack?: string) {
+  const context = useContext(Downloads);
+  const [busy, setBusy] = useState(false), [error, setError] = useState('');
+  const mounted = useRef(false);
+  useEffect(() => {
+    mounted.current = true;
+    return () => { mounted.current = false; };
+  }, []);
+  async function practice() {
+    if (!context || busy) return;
+    setBusy(true); setError('');
+    let lesson: Lesson | undefined;
+    try {
+      lesson = await resolve();
+      if (!lesson) throw new Error('MISSING_LESSON');
+      if (mounted.current) await context.onPractice(lesson);
+    } catch {
+      setError(lesson ? copy[context.locale].saveError : messages('practiceOptions')[context.locale].unavailable);
+    } finally { setBusy(false); }
+  }
+  const resource = pack && context?.resources.get(pack);
+  const available = !!context && (!pack || !!resource && !!context.installed?.has(resource.id));
+  const action = available && <div className="history-download">
+    <button className="button history-practice" type="button" disabled={busy} onClick={practice}>
+      {busy ? messages('practiceOptions')[context.locale].loading : messages('app_practice')[context.locale]}
+    </button>
+    {pack && <span className="muted history-installed" role="status">{messages('offlineInstall')[context.locale].ready}</span>}
+    {error && <p className="error" role="alert">{error}</p>}
+  </div>;
+  return { available, busy, error, practice, action };
 }
 
 export function HistoryDownload({ pack, title, showTitle = false }: { pack: string; title: string; showTitle?: boolean }) {

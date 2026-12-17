@@ -43,7 +43,11 @@
 .writing-word-editor .docx-menubar__menu-root > .docx-menubar__menu:has(.docx-menubar__submenu) {
   background: var(--button-surface); -webkit-backdrop-filter: none; backdrop-filter: none;
 }
-.writing-word-pages { display: flex; overflow: hidden; background: var(--raised); isolation: isolate; }
+.writing-word-pages {
+  display: flex; overflow: hidden; background: var(--raised); isolation: isolate;
+  /* The workspace handles keyboard panning. Keep its changing offsets out of Word runs. */
+  --writing-viewport-top: initial; --writing-viewport-height: initial;
+}
 .writing-word-pages .writing-chart { display: block; background: white; font-family: system-ui, sans-serif; pointer-events: none; }
 .writing-word-editor .writing-word-pages .docx-image-selection-overlay__handle {
   min-height: 0; border-radius: 50%; background: white; border: 1.5px solid var(--doc-accent);

@@ -78,19 +78,18 @@ export async function preparePracticeUploads(profileId: string, consentId: strin
   await db.transaction('rw', tables, async () => {
     if ((await readSyncConsent(profileId))?.id !== consentId) throw new Error('SYNC_CONSENT_CHANGED');
     const marker = `profile:${profileId}:practiceRevision`;
-    const revision = async () => consentId + ':' + ((await syncClocks.get(profileId))?.localRevision ?? 0);
+    // Revisit profiles whose last scan only published unfinished exercises.
+    const revision = async () => '2:' + consentId + ':' + ((await syncClocks.get(profileId))?.localRevision ?? 0);
     if ((await settings.get(marker))?.value === await revision()) return;
     const local = await sessions.where('profileId').equals(profileId).toArray();
-    const groups = new Set(local.filter(s => s.status === 'active' && s.practiceGroupId).map(s => s.practiceGroupId));
+    // Put current drafts ahead of the one-time history backfill.
+    local.sort((a, b) => Number(b.status === 'active') - Number(a.status === 'active') || b.startedAt.localeCompare(a.startedAt));
     const copies = snapshots(await readSyncEvents(profileId, db, ['practice_part']));
     const { deletedRecords, completions } = projectSyncEvents(await readSyncEvents(profileId, db, ['completion', 'deletion']));
     const completed = new Set(completions.map(row => row.payload.sessionId));
     for (const session of local) {
       if (session.lesson.mode === 'check' || session.checkDeviceId || session.recordsDeleted || session.status === 'ended') continue;
       const id = logicalId(session), copy = copies.get(id);
-      // Publish a terminal revision for an existing handoff, or a completed
-      // sibling in a combined exercise. Historical submissions keep their summaries.
-      if (session.status !== 'active' && !copy && !groups.has(session.practiceGroupId)) continue;
       // A device with an open editor may still hold an earlier draft while a
       // peer's submission is waiting to be applied. Don't send it back.
       if (session.status === 'active' && completed.has(id)) continue;
@@ -103,6 +102,15 @@ export async function preparePracticeUploads(profileId: string, consentId: strin
       // A very large external lesson stays available locally and in backups.
       // Never let it block uploads of other exercises or learning records.
       if (Math.max(material?.length ?? 0, text.length) > practicePartSize * 128) continue;
+      // A partial legacy session must not block the peer's other downloads.
+      if (material && session.status === 'completed') {
+        if (await hash(material) !== session.contentHash) continue;
+        try {
+          const lesson = savedLessonSchema.parse(session.lesson);
+          if (JSON.stringify(lesson) !== material) continue;
+          validateProgress(lesson, progressSchema.parse(JSON.parse(text)));
+        } catch { continue; }
+      }
       if (material) await queue(session, 'lesson', material, session.contentHash);
       if (copy?.progress?.digest !== digest) await queue(session, 'progress', text, digest);
       await settings.put({ key, value: digest });

@@ -195,6 +195,33 @@ it('checks restored logical profiles and retained conflict payloads before skipp
 });
 
 
+it.each(['complete', 'peer', 'partial', 'old format', 'wrong count', 'replay', 'no blob', 'storage failure'])(
+  'advances only an uninterrupted append together with its receipt (%s)', async scenario => {
+    const database = device(), scope = { accountId: 1, profileId: 'p', bindingVersion: 'a'.repeat(43) };
+    const parent = 'b'.repeat(40), commit = 'c'.repeat(40);
+    const prior = { ...scope, format: scenario === 'old format' ? 9 : 10, commit: parent, cursor: 'page',
+      total: 1, processed: scenario === 'partial' ? 0 : 1, ...(scenario === 'partial' && { nextCursor: 'continue' }) };
+    await database.table('syncDownloads').put(prior);
+    await database.table('syncReceipts').put({ ...scope, deviceId: 'peer', batchId: 'history' });
+    await appendSyncEvent('p', { type: 'saved_item', payload: { memoryId: 'sense', saved: true } }, database);
+    const stored = (await nextSyncUpload('p', scope, database))!;
+    const expected = { scope, deviceId: stored.deviceId, batchId: stored.batchId, hash: stored.hash };
+    const ack = { scope, batchId: stored.batchId, hash: stored.hash, previouslyWritten: scenario === 'replay',
+      blobSha: scenario === 'no blob' ? undefined : 'e'.repeat(40),
+      append: { parent: scenario === 'peer' ? 'f'.repeat(40) : parent, commit, total: scenario === 'wrong count' ? 3 : 2 } };
+    const confirm = () => confirmSyncUpload('p', expected, ack, database);
+    if (scenario === 'storage failure') {
+      database.table('syncReceipts').hook('creating', () => { throw new Error('STORAGE_FAILURE'); });
+      await expect(confirm()).rejects.toThrow('STORAGE_FAILURE');
+      expect(await nextSyncUpload('p', scope, database)).toEqual(stored);
+    } else await confirm();
+    const after = await readSyncDownload('p', scope, database);
+    if (scenario === 'complete') {
+      expect(after).toMatchObject({ commit, total: 2, processed: 2 });
+      expect(after?.cursor).not.toBe(prior.cursor);
+    } else expect(after).toEqual(prior);
+  });
+
 it('persists scoped upload receipts without trusting another account or binding generation', async () => {
   const database = device(), scope = { accountId: 1, profileId: 'p', bindingVersion: 'a'.repeat(43) };
   await appendSyncEvent('p', { type: 'saved_item', payload: { memoryId: 'sense', saved: true } }, database);

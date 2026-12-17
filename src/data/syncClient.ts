@@ -268,8 +268,10 @@ async function uploadBatch(profileId: string, consent: Consent, signal?: AbortSi
   const summary = sessionScope(verifiedSession ?? await jsonRequest('/api/session', abort), consent.scope);
   await requireConsent(profileId, consent);
   abort.throwIfAborted();
-  const ack = await jsonRequest('/api/sync/batches', abort, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': summary.csrfToken!, 'X-Lingfern-Sync-Receipt': '1' }, body: JSON.stringify({ scope: consent.scope, batch: stored.batch, hash: stored.hash }) });
-  await db.transaction('rw', settings, syncClocks, db.table('syncBatches'), db.table('syncUploads'), db.table('syncReceipts'), async () => {
+  const ack = await jsonRequest('/api/sync/batches', abort, { method: 'POST', headers: {
+    'Content-Type': 'application/json', 'X-CSRF-Token': summary.csrfToken!, 'X-Lingfern-Sync-Receipt': '1', 'X-Lingfern-Sync-Append': '1',
+  }, body: JSON.stringify({ scope: consent.scope, batch: stored.batch, hash: stored.hash }) });
+  await db.transaction('rw', [settings, syncClocks, db.table('syncBatches'), db.table('syncUploads'), db.table('syncReceipts'), db.table('syncDownloads')], async () => {
     await requireConsent(profileId, consent);
     abort.throwIfAborted();
     await confirmSyncUpload(profileId, { scope: consent.scope, deviceId: stored.deviceId, batchId: stored.batchId, hash: stored.hash }, ack);
@@ -434,7 +436,7 @@ const retryable = (code = '') => transientCodes.has(code) || /^SYNC_HTTP_5\d\d$/
 export const syncConnectionError = (code?: string) => ['SYNC_SCOPE_CHANGED', 'SYNC_CONSENT_CHANGED', 'AUTHORISATION_CHANGED', 'UNAUTHENTICATED', 'SYNC_HTTP_401', 'SYNC_HTTP_403', 'CSRF', 'GITHUB_PERMISSION', 'INSTALLATION_SCOPE', 'REPOSITORY_ACCESS', 'REPOSITORY_UNAVAILABLE', 'REPOSITORY_UNSAFE', 'SYNC_NOT_BOUND', 'SYNC_UNAVAILABLE', 'ACCOUNT_CHANGED'].includes(code ?? '');
 
 // One lock covers reading, merging and uploading; partial rounds never claim success.
-export async function synchronize(profileId: string, consent: Consent, onMerge: () => Promise<void>, signal: AbortSignal, wake = false) {
+export async function synchronize(profileId: string, consent: Consent, onMerge: () => Promise<void>, signal: AbortSignal, wake = false): Promise<{ wakeAt: number; wake?: boolean } | undefined> {
   const abort = AbortSignal.any([signal, AbortSignal.timeout(60000)]);
   return syncLock(profileId, consent.scope, abort, async () => {
     await requireConsent(profileId, consent);
@@ -456,7 +458,7 @@ export async function synchronize(profileId: string, consent: Consent, onMerge: 
     // Provider deadlines are enforced separately by syncLock. Local backoff
     // cannot exceed five minutes plus jitter, even after clock correction.
     const retryIn = (state.retryAt ?? 0) - now;
-    if (!requested && retryIn > 0 && retryIn <= 301_000) return;
+    if (!requested && retryIn > 0 && retryIn <= 301_000) return { wakeAt: state.retryAt!, wake: false };
     const continuing = state.phase === 'pending' && state.nextCheckAt !== undefined;
     // Local polling and checkpoint deadlines can outlive a clock correction.
     // Server retry deadlines above still apply.
@@ -563,6 +565,10 @@ export async function synchronize(profileId: string, consent: Consent, onMerge: 
                 await save({ phase: 'error', error: capacity, flushWriting: undefined, localRevision: completedRevision, nextCheckAt: Date.now() + syncPollInterval, attempts: 0 });
               } else await save({ phase: 'synced', flushWriting: undefined, localRevision: completedRevision, lastSuccessAt: new Date().toISOString(), nextCheckAt: Date.now() + pollAfter, attempts: 0 });
             });
+            // Check once at the saved deadline even if the periodic tick
+            // lands just before it. Do not turn that poll into another wake.
+            if (wakeAt === undefined && state.phase === 'synced' && pollAfter === syncWriteInterval)
+              return { wakeAt: state.nextCheckAt!, wake: false };
             return wakeAt === undefined ? undefined : { wakeAt };
           }
           // A slow head check must not starve the first pending upload on

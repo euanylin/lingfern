@@ -1,3 +1,4 @@
+import { wordEngineFile, wordEngineSource } from './scripts/word-layout.ts';
 import { historySourceModule } from './scripts/history-sources.ts';
 import { readFileSync, readdirSync, unlinkSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
@@ -65,7 +66,13 @@ export default defineConfig(({ mode }) => ({
   // A development server can otherwise invalidate the fixture server's optimized modules.
   cacheDir: mode === 'test-fixtures' ? 'node_modules/.vite-fixtures' : undefined,
   publicDir: mode === 'test-fixtures' ? `${fixtureRoot}/public` : 'public',
-  optimizeDeps: { entries: ['index.html'] },
+  optimizeDeps: {
+    entries: ['index.html'],
+    rolldownOptions: { plugins: [{
+      name: 'lingfern-word-layout',
+      transform: { filter: { id: wordEngineFile }, handler: (source, id) => wordEngineSource(id, source) },
+    }] },
+  },
   define: {
     __LINGFERN_SOURCE_TOPICS__: JSON.stringify(sourceTopics()),
     __LINGFERN_AUDIO_CREDITS__: JSON.stringify({

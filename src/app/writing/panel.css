@@ -41,7 +41,8 @@
   :is(.writing-page, .tree-page, .growth-create) { --writing-ease: cubic-bezier(.23, 1, .32, 1); }
 
   /* Keep hit targets and focus outlines stationary, even in the compact toolbar. */
-  :is(.writing-page, .tree-page, .growth-create) :is(button:enabled, a:any-link, label.writing-attach:has(input:enabled)).writing-icon-button:not([aria-disabled=true]) {
+  /* Keep :has() out of this shared ancestor selector. Word replaces spans as the caret moves. */
+  :is(.writing-page, .tree-page, .growth-create) :is(button:enabled, a:any-link, label.writing-attach).writing-icon-button:not([aria-disabled=true]) {
     & > :is(svg, span) { scale: var(--icon-scale, none); transition: scale var(--icon-speed, 140ms) var(--writing-ease); }
     :where(:root[data-pointer-input]) &:is(.writing-toolbar-toggle,.writing-skill-picker) > svg { transition-property: scale, transform; }
     @media (hover: hover) and (pointer: fine) {

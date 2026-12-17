@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { autoSyncFixture, connectSync, synced, syncNow } from './autoSyncFixture';
+import { showLearningPane } from './learning-pane';
 import { selectPicker } from './picker';
 
 test('learning sync includes original answers and saved conversations across devices with one control', async ({ page, context, browser }) => {
@@ -44,18 +45,32 @@ test('learning sync includes original answers and saved conversations across dev
     await connectSync(other);
     await synced(other);
     await other.goto('/progress');
-    const rows = other.locator('.synced-summary-list .history');
-    await expect(rows).toHaveCount(2);
+    const rows = other.locator('.history-grid .history');
+    await expect(rows).toHaveCount(1);
+    await expect(other.locator('.synced-summary-list')).toHaveCount(0);
     const replies = await other.evaluate(async () => {
       const { readChats } = await import('/src/data/assistantChats.ts' as string);
       return readChats({ profileId: 'local-guest', area: 'writing' });
     });
     expect(replies).toMatchObject([{ messages: [{ content: 'Saved question' }, { content: 'Saved reply' }] }]);
-    for (const row of await rows.all()) await row.locator('.history-summary-label').click();
+    await rows.locator('.history-records-toggle').click();
     await expect(other.locator('.history-answer')).toHaveCount(2);
     expect(await other.locator('.history-answer').allTextContents()).toContain('First line.\nSecond line.');
     await expect(other.locator('.history-entry-records h3')).toHaveCount(2);
     expect(await other.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-    expect(await other.evaluate(async () => (await import('/src/data/db.ts' as string)).attempts.count())).toBe(0);
+    expect(await other.evaluate(async () => (await import('/src/data/db.ts' as string)).attempts.count())).toBe(2);
+    await rows.locator('.history-entry-link').click();
+    await expect(other).toHaveURL(/\/learn\//);
+    const review = other.url();
+    await expect(other.locator('#workspace-result')).toHaveCount(1);
+    await other.goto('/progress');
+    await rows.locator('.history-records-toggle').click();
+    await rows.locator('.history-practice').click();
+    await expect(other).toHaveURL(/\/learn\//);
+    expect(other.url()).not.toBe(review);
+    await expect(other.locator('#workspace-result')).toHaveCount(0);
+    await showLearningPane(other, 'question');
+    await expect(other.locator('.workspace-question').getByRole('textbox').first()).toBeEditable();
+    expect(await other.evaluate(async () => (await import('/src/data/db.ts' as string)).attempts.count())).toBe(2);
   } finally { await peer.close(); }
 });
