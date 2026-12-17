@@ -65,7 +65,7 @@ export function CorpusPractice({ locale, profileId, preferences, selection, onSe
     <PracticeCard title={t.title} locale={locale} dataSkill={skill} sessions={active ? [active] : []} records={records} recommended={recommended} busy={busy || loading} onStart={() => {
       invoker.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
       if (!active) { void choose(); return; }
-      if (onCheck && active.lesson.mode !== 'test') { setDetailReason(undefined); setDetail(active.lesson); }
+      if (onCheck && !active.syncSessionId && active.lesson.mode !== 'test') { setDetailReason(undefined); setDetail(active.lesson); }
       else void onStart(active.lesson);
     }} onRestart={active && onRestart ? async () => {
       await onRestart(active);

@@ -1367,7 +1367,7 @@
     "offline": "Offline · waiting to sync",
     "lastSuccess": "Last successful sync",
     "disabled": "Automatic sync is off.",
-    "detail": "Syncs learning records, submitted answers, saved AI chats, linked documents, bookmarks, lookup history, preferences and deletion records with this private repository. Saved growth artwork, images and appearance settings also sync. Git history can retain earlier versions.",
+    "detail": "Syncs learning records, unfinished exercises and drafts, submitted answers, saved AI chats, linked documents, bookmarks, lookup history, preferences and deletion records with this private repository. Saved growth artwork, images and appearance settings also sync. Git history can retain earlier versions.",
     "syncing": "Syncing…",
     "failed": "Sync did not finish. Try again. Local records remain.",
     "conflict": "Conflicting batches were preserved. Uploads are paused.",

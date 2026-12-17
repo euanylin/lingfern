@@ -748,6 +748,8 @@ test('fixed batch uploads confirm remote canonical content and duplicate retries
   expect(await first.json()).toEqual({ scope: scope, batchId: 'fixed-batch', hash: value.hash, previouslyWritten: false });
   const retry = await invoke('/api/sync/batches', value);
   expect(await retry.json()).toEqual({ scope, batchId: 'fixed-batch', hash: value.hash, previouslyWritten: true });
+  const verified = await invoke('/api/sync/batches', value, { 'X-Lingfern-Sync-Receipt': '1' });
+  expect(await verified.json()).toMatchObject({ hash: value.hash, blobSha: [...fixture.batches.values()][0].sha, previouslyWritten: true });
   expect(fixture.batchWrites).toBe(1);
   const different = await validateSyncBatch({ ...value.batch, events: value.batch.events.map(event => ({ ...event, occurredAt: '2026-01-01T00:00:00.000Z' })) });
   const conflict = await invoke('/api/sync/batches', { batch: different.batch, hash: different.hash });
@@ -891,14 +893,34 @@ test('download pages stay on a fixed commit after the branch advances, with encr
 test('current sync includes answers and chats while older clients retain their pinned views', async () => {
   const { invoke, fixture } = await boundEnvironment();
   await seedDownload(fixture, 1);
-  fixture.extraFiles = [7, 8].map(version => ({ path: 'records/aa/lf' + version + '-' + crypto.randomUUID() + '.json',
+  fixture.extraFiles = [7, 8, 9].map(version => ({ path: 'records/aa/lf' + version + '-' + crypto.randomUUID() + '.json',
     type: 'blob', mode: '100644', sha: 'f'.repeat(40), size: 500 }));
   const path = '/api/sync/changes?profileId=local-guest&metadata=1';
-  for (const [view, visible] of [['6', []], ['7', ['lf7']], ['8', ['lf8']], ['9', ['lf7', 'lf8']]] as const) {
+  for (const [view, visible] of [['6', []], ['7', ['lf7']], ['8', ['lf8']], ['9', ['lf7', 'lf8']], ['10', ['lf7', 'lf8', 'lf9']]] as const) {
     const page = syncChangesSchema.parse(await (await invoke(path, undefined, { 'X-Lingfern-Sync': view })).json());
     expect(page.files.filter(file => file.batchId.startsWith('lf')).map(file => file.batchId.slice(0, 3)).sort()).toEqual(visible);
     if (view === '8') expect((await invoke(path + '&cursor=' + page.cursor, undefined, { 'X-Lingfern-Sync': '9' })).status).toBe(400);
   }
+});
+
+test('an opt-in initial listing includes only the first page of data and expanded rescans include only metadata', async () => {
+  const { invoke, fixture, upstream } = await boundEnvironment();
+  await seedDownload(fixture, 130);
+  const path = '/api/sync/changes?profileId=local-guest&metadata=1';
+  const headers = { 'X-Lingfern-Sync': '10', 'X-Lingfern-Sync-Size': '20' };
+  const initial = syncMetadataSchema.parse(await (await invoke(path, undefined, { ...headers,
+    'X-Lingfern-Sync-Inline': '1', 'X-Lingfern-Sync-Pages': '6' })).json());
+  if ('unchanged' in initial) throw new Error('Missing listing');
+  expect(initial.batches.map(item => item.blobSha)).toEqual(initial.files.map(item => item.blobSha));
+  expect(initial.batches).toHaveLength(20);
+  expect(initial.following).toHaveLength(5);
+  const reads = () => upstream.mock.calls.filter(([url]) => url.includes('/git/blobs/') && !url.endsWith('d'.repeat(40))).length;
+  expect(reads()).toBe(20);
+  const rescan = syncMetadataSchema.parse(await (await invoke(path, undefined, { ...headers, 'X-Lingfern-Sync-Pages': '24' })).json());
+  if ('unchanged' in rescan) throw new Error('Missing listing');
+  expect(rescan.batches).toEqual([]);
+  expect(rescan.following?.flatMap(page => page.files)).toHaveLength(110);
+  expect(reads()).toBe(20);
 });
 
 test('legacy metadata covers six bounded pages with pinned cursors and no unsupported chats', async () => {

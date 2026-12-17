@@ -25,7 +25,7 @@ for (const device of ['Desktop Chrome', 'Pixel 7']) test.describe(`${device} syn
       return [await db.table('syncReceipts').count(), await db.table('syncEvents').count(), progress.processed, progress.nextCursor];
     })).toEqual([220, 220, 220, undefined]);
     expect(server.uploads).toHaveLength(0);
-    expect(reads).toBeLessThanOrEqual(15);
+    expect(reads).toBeLessThanOrEqual(12);
   });
 
   test('a failed compact page resumes from the last receipt with smaller pages', async ({ page, context }) => {
@@ -36,8 +36,8 @@ for (const device of ['Desktop Chrome', 'Pixel 7']) test.describe(`${device} syn
     const bodies: [string, string | undefined][] = [];
     await page.route('**/api/sync/changes**', route => {
       const request = route.request(), query = new URL(request.url()).searchParams;
-      if (!query.has('metadata')) {
-        const offset = query.get('cursor')!.split(':')[1];
+      if (!query.has('metadata') || request.headers()['x-lingfern-sync-inline'] === '1') {
+        const offset = query.get('cursor')?.split(':')[1] ?? '0';
         bodies.push([offset, request.headers()['x-lingfern-sync-size']]);
         if (!failed && offset === '20') {
           failed = true;
@@ -259,6 +259,31 @@ test('a healthy multi-page backlog continues after a short yield without another
   expect(server.uploads).toHaveLength(0);
 });
 
+test('the first edit bypasses a recent read, but consecutive writes still share a cooldown', async ({ page, context }) => {
+  const server = autoSyncFixture(true); await server.attach(context);
+  await page.clock.install(); await connectSync(page); await synced(page);
+  await lookup(page, 'first'); await page.clock.fastForward(2500);
+  await expect.poll(() => server.uploads.length).toBe(1); await synced(page);
+  await lookup(page, 'second'); await lookup(page, 'third');
+  await page.clock.fastForward(5000);
+  expect(server.uploads).toHaveLength(1);
+  await page.clock.fastForward(11000);
+  await expect.poll(() => server.uploads.length).toBe(2); await synced(page);
+  expect(server.uploads[1].events).toHaveLength(2);
+});
+
+test('a new device picks up a late peer upload promptly, then returns to idle polling', async ({ page, context }) => {
+  const server = autoSyncFixture(true); await server.attach(context);
+  await page.clock.install(); await connectSync(page); await synced(page);
+  await seedLookups(server, 1);
+  await page.clock.fastForward(31000);
+  await expect.poll(() => history(page)).toHaveLength(1);
+  await synced(page);
+  const before = server.calls.length;
+  await page.clock.fastForward(60000);
+  expect(server.calls.length).toBe(before);
+});
+
 test('automatic debounce batches edits; idle polling is conditional and opt-out persists', async ({ page, context }) => {
   const server = autoSyncFixture(); await server.attach(context); await page.clock.install();
   await connectSync(page); await synced(page);
@@ -271,7 +296,9 @@ test('automatic debounce batches edits; idle polling is conditional and opt-out 
   // The 15s coordinator tick can follow the saved two-minute deadline by a full interval.
   const untilPoll = (await syncState(page)).nextCheckAt - await page.evaluate(() => Date.now());
   await page.clock.fastForward(untilPoll + 15000); await expect.poll(() => server.calls.length).toBe(before + 2);
-  expect(server.uploads).toHaveLength(1); expect(before - initial).toBe(5);
+  // Session, conditional check, upload and final listing. The verified
+  // upload receipt means no second request for the same file's contents.
+  expect(server.uploads).toHaveLength(1); expect(before - initial).toBe(4);
   await page.evaluate(async () => { const { stopSyncUpload } = await import('/src/data/syncClient.ts' as string); await stopSyncUpload('local-guest'); });
   await lookup(page, 'offline-choice'); await page.reload();
   const stopped = server.calls.filter(call => call.startsWith('/api/sync')).length;
@@ -341,7 +368,12 @@ test('temporary failures back off, preserve the outbox and only mark success aft
 test('two tabs coordinate one round and hidden/offline/configuring states stop traffic', async ({ page, context }) => {
   const server = autoSyncFixture(); await server.attach(context); await page.clock.install();
   await connectSync(page); await synced(page);
-  const other = await context.newPage(); await other.clock.install(); await other.goto('/today');
+  const other = await context.newPage(); await other.clock.install();
+  // Finish the second tab's initial identity check before measuring traffic
+  // after both tabs are hidden.
+  const [identity] = await Promise.all([other.waitForResponse('**/api/session'), other.goto('/today')]);
+  expect(identity.ok()).toBe(true);
+  await expect(other.getByRole('heading', { name: '今日', exact: true })).toBeVisible();
   await lookup(page, 'one-upload'); await syncNow(page); await synced(page);
   expect(server.uploads).toHaveLength(1);
   await Promise.all([page, other].map(tab => tab.evaluate(() => { Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'hidden' }); document.dispatchEvent(new Event('visibilitychange')); })));

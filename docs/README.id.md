@@ -155,11 +155,11 @@ Cadangan JSON ruang kerja Menulis memulihkan salinan dokumen dan ekstensi yang d
 2. Buat repositori data khusus yang **privat** dengan berkas README. Beri GitHub App akses ke repositori itu, lalu pilih dan verifikasi saat penyiapan.
 3. Sinkronisasi mencakup ringkasan belajar, markah, riwayat pencarian, preferensi, dan penghapusan yang didukung. Jika diaktifkan, [versi dokumen](writing.md#github-sync) yang memenuhi batas ukuran juga diunggah beserta gambar tersemat dan berkas Word. Perubahan luring dikirim saat tersambung kembali.
 
-Riwayat belajar disinkronkan bersama judul materi, soal, jawaban yang dikirim, dan obrolan AI yang disimpan, termasuk data lama yang masih ada di perangkat. Obrolan mencakup tulisan, pohon bernama, dan desain teman. Dokumen terkait juga dapat diunggah bersama obrolan. Jawaban yang belum dikirim tetap di perangkat. Riwayat Git dapat menyimpan salinan yang dihapus.
+Riwayat belajar disinkronkan bersama judul materi, soal, jawaban yang dikirim, dan obrolan AI yang disimpan, termasuk data lama yang masih ada di perangkat. Obrolan mencakup tulisan, pohon bernama, dan desain teman. Dokumen terkait juga dapat diunggah bersama obrolan. Sinkronkan latihan yang belum selesai dan draf di perangkat pertama, lalu lanjutkan dari Hari Ini atau Riwayat di perangkat lain. Riwayat Git dapat menyimpan salinan yang dihapus.
 
 Jika satu revisi melebihi 220.000 byte dalam UTF-8, teksnya hanya tersimpan di perangkat ini. Ekspor dokumen besar secara terpisah. Jika perubahan yang sudah tersimpan gagal masuk ke antrean sinkronisasi, coba lagi di Menulis.
 
-Kartu menampilkan sedang sinkron, sudah sinkron, menunggu offline, atau gagal serta waktu keberhasilan terakhir. Gunakan **Sinkronkan sekarang / Coba lagi**, jeda sinkronisasi otomatis, atau putuskan ikatan repositori saat pengaturan. Data konflik dapat diekspor saat pemulihan ditawarkan. Sesi lengkap dan audio terpasang tidak ditransfer; gunakan cadangan untuk catatan lengkap.
+Kartu menampilkan sedang sinkron, sudah sinkron, menunggu offline, atau gagal serta waktu keberhasilan terakhir. Gunakan **Sinkronkan sekarang / Coba lagi**, jeda sinkronisasi otomatis, atau putuskan ikatan repositori saat pengaturan. Data konflik dapat diekspor saat pemulihan ditawarkan. Tes yang terikat pada perangkat dan audio yang terpasang tetap di perangkat asal. Gunakan cadangan untuk catatan lengkap.
 
 **Putuskan identitas GitHub** mengakhiri sesi situs pada semua perangkat, menonaktifkan ikatan sinkronisasi, menghapus berbagi aktif, dan mencabut koneksi MCP. Catatan lokal dan berkas repositori tetap ada. Ikuti petunjuk jika pencabutan di GitHub tidak terkonfirmasi. Anda juga dapat mencabut satu berbagi atau koneksi MCP tanpa memutuskan identitas.
 

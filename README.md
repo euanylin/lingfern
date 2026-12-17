@@ -155,11 +155,11 @@ Writing JSON restores documents and portable extensions as copies. Both backup f
 2. Create a dedicated **private** data repository with a README, grant the GitHub App access, then select and verify the repository in setup.
 3. Sync exchanges learning summaries, bookmarks, lookup history, preferences, Today’s companion designs and images, and supported deletions. When enabled, it also uploads [Writing revisions](docs/writing.md#github-sync) within the size limit, including embedded images and Word files. Offline changes wait for reconnection.
 
-Learning records include the material title, question and original answer for each submitted task, including earlier submissions still on the device. Saved AI chats in Writing, named trees and companion designs sync with these records. A linked Writing document may upload with its chat. Unsubmitted answers stay local. Git history can retain deleted copies.
+Learning records include the material title, question and original answer for each submitted task, including earlier submissions still on the device. Saved AI chats in Writing, named trees and companion designs sync with these records. A linked Writing document may upload with its chat. To continue on another device, sync the unfinished exercise and draft on the first device, then open it from Today or History on the other device. Git history can retain deleted copies.
 
 A Writing revision over 220,000 UTF-8 bytes stays local. Export large documents separately. If a saved edit fails to enter the sync queue, use **Retry** in Writing.
 
-The card shows syncing/synced/offline-pending/failure status and the last successful time; use **Sync now / Retry**, pause automatic sync, or disconnect the repository binding in setup. Conflicting data can be exported when the recovery control appears. Sync does not transfer full sessions or installed audio. Use a backup for full records.
+The card shows syncing/synced/offline-pending/failure status and the last successful time; use **Sync now / Retry**, pause automatic sync, or disconnect the repository binding in setup. Conflicting data can be exported when the recovery control appears. Device-bound checks and installed audio stay local. Use a backup for full records.
 
 **Disconnect GitHub identity** signs out every device, disables sync bindings, removes active shares and revokes MCP connections. Local records and repository files remain. Follow the displayed steps if GitHub-side revocation cannot be confirmed. Individual MCP shares/connections can also be revoked without disconnecting identity.
 

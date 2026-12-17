@@ -56,7 +56,7 @@ type UploadOptions = { skipWriting?: boolean; skipMedia?: boolean; writingBefore
 
 function eligibleBatch({ batch }: StoredBatch, options: UploadOptions) {
   return (!options.skipWriting || batch.formatVersion !== 4)
-    && (!options.skipMedia || ![5, 7, 8].includes(batch.formatVersion))
+    && (!options.skipMedia || ![5, 7, 8, 9].includes(batch.formatVersion))
     && !batch.events.some(legacyKeyEvent);
 }
 
@@ -85,7 +85,7 @@ export async function pendingSyncBatch(profileId: string, database: Dexie = db, 
   };
   const queueable = (row: StoredEvent) => (!row.batchId || mixed.has(`${row.deviceId}/${row.batchId}`))
     && row.type !== 'installation' && !legacyKeyEvent(row)
-    && (!options.skipMedia || !isGrowthEvent(row) && !isChatEvent(row) && row.type !== 'submitted_answer')
+    && (!options.skipMedia || !isGrowthEvent(row) && !isChatEvent(row) && row.type !== 'submitted_answer' && row.type !== 'practice_part')
     && (row.type !== 'writing_version' || writingReady(row.occurredAt));
   // Hash outside IndexedDB; compare selected rows before sealing the transaction.
   const selected: StoredEvent[] = await database.table('syncEvents').where('profileId').equals(profileId).filter(queueable).toArray();
@@ -113,7 +113,7 @@ export async function pendingSyncBatch(profileId: string, database: Dexie = db, 
   for (const row of queue) {
     if (row.deviceId !== batch.deviceId) continue;
     const event = unstored(row);
-    const nextFamily = event.type === 'submitted_answer' ? 8 : isChatEvent(event) ? 7 : event.type === 'growth_activity' ? 6 : isGrowthEvent(event) ? 5
+    const nextFamily = event.type === 'practice_part' ? 9 : event.type === 'submitted_answer' ? 8 : isChatEvent(event) ? 7 : event.type === 'growth_activity' ? 6 : isGrowthEvent(event) ? 5
       : event.type === 'writing_version' ? 4 : hasTreeLookup(event) ? 3 : 1;
     // Interleaved learning and activity records share a logical clock, but
     // travel in distinct formats. Keep the order within each device/format.
@@ -164,14 +164,16 @@ export async function confirmSyncUpload(profileId: string, expected: { scope: Sy
   const ack = syncAcknowledgementSchema.safeParse(raw).data;
   if (!ack) throw new Error('SYNC_RESPONSE_INVALID');
   if (canonicalJson(ack.scope) !== canonicalJson(scope) || ack.batchId !== expected.batchId || ack.hash !== expected.hash) throw new Error('SYNC_ACK_INVALID');
-  return database.transaction('rw', database.table('syncBatches'), database.table('syncUploads'), database.table('syncClocks'), async () => {
+  return database.transaction('rw', database.table('syncBatches'), database.table('syncUploads'), database.table('syncReceipts'), database.table('syncClocks'), async () => {
     const clock: Clock | undefined = await database.table('syncClocks').get(profileId);
     const key = [profileId, expected.deviceId, expected.batchId];
     const stored: StoredBatch | undefined = await database.table('syncBatches').get(key);
     if ((clock?.logicalProfileId ?? profileId) !== scope.profileId || !stored || stored.state === 'conflict' || stored.batch.profileId !== scope.profileId || stored.hash !== ack.hash) throw new Error('SYNC_ACK_INVALID');
     const validated = await Dexie.waitFor(validateSyncBatch(stored.batch));
     if (validated.hash !== ack.hash || validated.batch.deviceId !== expected.deviceId || validated.batch.batchId !== ack.batchId) throw new Error('SYNC_ACK_INVALID');
-    await database.table('syncUploads').put({ ...scope, profileId, deviceId: expected.deviceId, batchId: ack.batchId, hash: ack.hash });
+    const receipt = { ...scope, profileId, deviceId: expected.deviceId, batchId: ack.batchId, hash: ack.hash };
+    await database.table('syncUploads').put(receipt);
+    if (ack.blobSha) await database.table('syncReceipts').put({ ...receipt, blobSha: ack.blobSha });
     if (stored.state === 'pending') await database.table('syncBatches').update(key, { state: 'confirmed' });
   });
 }
@@ -256,6 +258,7 @@ export async function syncConflictReport(profileId: string, hash: string, databa
     // Diagnostic exports must not disclose submitted answers or chat text, even for a colliding event ID.
     const diagnostic = (event: SyncEvent) => event.type === 'submitted_answer'
       ? { ...event, payload: { recordId: event.payload.recordId, contentHash: event.payload.contentHash } }
+      : event.type === 'practice_part' ? { ...event, payload: { sessionId: event.payload.sessionId, digest: event.payload.digest } }
       : event.type === 'assistant_part' ? { ...event, payload: { id: event.payload.id } } : event;
     const describe = (batch: SyncBatch) => ({ ...batch, events: batch.events.map(diagnostic) });
     return { product: 'Lingfern', formatVersion: 1, kind: 'sync-conflict-diagnosis', incoming: { batch: describe(validated.batch), hash },
@@ -275,25 +278,33 @@ export async function readSyncDownload(profileId: string, scope: SyncDownloadSco
   return database.table('syncDownloads').get(scopeKey(profileId, scope));
 }
 
-async function receiptPresent(profileId: string, scope: SyncDownloadScope, file: { deviceId: string; batchId: string; blobSha: string }, database: Dexie) {
-  const receipt: Receipt | undefined = await database.table('syncReceipts').get([...scopeKey(profileId, scope), file.deviceId, file.batchId]);
-  if (!receipt || receipt.blobSha !== file.blobSha) return false;
-  if (receipt.answersPurged && batchExtension(file.batchId) === 8) return true;
-  const stored: StoredBatch | undefined = await database.table('syncBatches').get([profileId, file.deviceId, file.batchId]);
-  const conflict = stored?.hash === receipt.hash ? stored : await database.table('syncConflicts').get([profileId, receipt.hash]);
-  if (!conflict || conflict.batch.profileId !== scope.profileId || conflict.batch.deviceId !== file.deviceId || conflict.batch.batchId !== file.batchId) return false;
-  const validated = await Dexie.waitFor(validateSyncBatch(conflict.batch));
-  return validated.hash === receipt.hash;
+type FileIdentity = { deviceId: string; batchId: string; blobSha: string };
+// One bounded page at a time. Read the receipts together, then verify only
+// matching local blobs. Repeat inside the cursor transaction to catch races.
+async function verifiedFiles(profileId: string, scope: SyncDownloadScope, files: FileIdentity[], database: Dexie) {
+  if (!files.length) return [];
+  const keys = files.map(file => [...scopeKey(profileId, scope), file.deviceId, file.batchId]);
+  const receipts = await database.table<Receipt>('syncReceipts').bulkGet(keys);
+  const matching = files.flatMap((file, index) => {
+    const receipt = receipts[index];
+    return receipt?.blobSha === file.blobSha ? [{ file, receipt }] : [];
+  });
+  if (!matching.length) return [];
+  const stored = await database.table<StoredBatch>('syncBatches').bulkGet(matching.map(({ file }) => [profileId, file.deviceId, file.batchId]));
+  const checks = await Promise.all(matching.map(async ({ file, receipt }, i) => {
+    if (receipt.answersPurged && [8, 9].includes(batchExtension(file.batchId))) return true;
+    const row = stored[i]?.hash === receipt.hash ? stored[i] : await database.table('syncConflicts').get([profileId, receipt.hash]);
+    if (!row || row.batch.profileId !== scope.profileId || row.batch.deviceId !== file.deviceId || row.batch.batchId !== file.batchId) return false;
+    return (await Dexie.waitFor(validateSyncBatch(row.batch))).hash === receipt.hash;
+  }));
+  return matching.filter((_, index) => checks[index]).map(({ file }) => file);
 }
 
 export async function knownSyncFiles(profileId: string, scope: SyncDownloadScope, raw: unknown, database: Dexie = db) {
   profileIdSchema.parse(profileId); syncDownloadScopeSchema.parse(scope);
   const files = syncKnownFilesSchema.parse(raw);
-  return database.transaction('r', database.table('syncReceipts'), database.table('syncBatches'), database.table('syncConflicts'), async () => {
-    const known = [];
-    for (const file of files) if (await receiptPresent(profileId, scope, file, database)) known.push(file);
-    return known;
-  });
+  return database.transaction('r', database.table('syncReceipts'), database.table('syncBatches'), database.table('syncConflicts'),
+    () => verifiedFiles(profileId, scope, files, database));
 }
 
 // Validate first; atomically commit events, quarantine, receipts, and page progress.
@@ -333,7 +344,7 @@ export async function receiveSyncPage(profileId: string, raw: unknown, database:
         : prior?.processed === undefined ? undefined : prior.processed + page.files.length;
       if (page.nextCursor && (!page.files.length || page.nextCursor === page.cursor)
         || processed !== undefined && (page.nextCursor ? processed >= page.total : processed !== page.total)) throw new Error('SYNC_DOWNLOAD_CHANGED');
-      for (const file of files.values()) if (!await receiptPresent(profileId, scope, file, database)) throw new Error('SYNC_RECEIPT_MISSING');
+      if (files.size && (await verifiedFiles(profileId, scope, [...files.values()], database)).length !== files.size) throw new Error('SYNC_RECEIPT_MISSING');
     }
     const results = [];
     for (const value of validated) {

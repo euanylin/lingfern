@@ -1367,7 +1367,7 @@
     "offline": "Luring · menunggu sinkronisasi",
     "lastSuccess": "Sinkronisasi terakhir berhasil",
     "disabled": "Sinkronisasi otomatis nonaktif.",
-    "detail": "Menyinkronkan riwayat belajar, jawaban yang dikirim, obrolan AI yang disimpan, dokumen terkait, markah, riwayat pencarian, preferensi, dan catatan penghapusan dengan repositori privat ini. Karya, gambar, dan tampilan juga disinkronkan. Riwayat Git bisa menyimpan versi lama.",
+    "detail": "Menyinkronkan riwayat belajar, latihan yang belum selesai dan draf, jawaban yang dikirim, obrolan AI yang disimpan, dokumen terkait, markah, riwayat pencarian, preferensi, dan catatan penghapusan dengan repositori privat ini. Karya, gambar, dan tampilan juga disinkronkan. Riwayat Git bisa menyimpan versi lama.",
     "syncing": "Menyinkronkan…",
     "failed": "Sinkronisasi belum selesai. Coba lagi. Catatan lokal tetap.",
     "conflict": "Kelompok berkonflik dipertahankan. Unggahan dijeda.",

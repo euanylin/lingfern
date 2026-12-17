@@ -74,10 +74,10 @@ export async function exportBackup(profileId: string, profileName?: string) {
       exposures: await exposures.where('profileId').equals(profileId).toArray(),
       memories: (await memories.where('profileId').equals(profileId).toArray()).map(memory => ({ profileId: memory.profileId, memoryId: memory.memoryId, term: memory.term, definition: memory.definition, savedAt: memory.savedAt })),
       feedbackNotes: await feedbackNotes.where('profileId').equals(profileId).toArray(),
-      syncEvents: (await db.table('syncEvents').where('profileId').equals(profileId).filter(event => event.type !== 'writing_version' && !isChatEvent(event)).toArray()).map(({ profileId, batchId, ...event }: StoredEvent) => ({ profileId, batchId, event })),
-      syncBatches: await db.table('syncBatches').where('profileId').equals(profileId).filter(row => row.batch.formatVersion !== 4 && row.batch.formatVersion !== 7).toArray(),
+      syncEvents: (await db.table('syncEvents').where('profileId').equals(profileId).filter(event => event.type !== 'writing_version' && event.type !== 'practice_part' && !isChatEvent(event)).toArray()).map(({ profileId, batchId, ...event }: StoredEvent) => ({ profileId, batchId, event })),
+      syncBatches: await db.table('syncBatches').where('profileId').equals(profileId).filter(row => ![4, 7, 9].includes(row.batch.formatVersion)).toArray(),
       syncClocks: await db.table('syncClocks').where('profileId').equals(profileId).toArray(),
-      syncConflicts: await db.table('syncConflicts').where('profileId').equals(profileId).filter(row => row.batch.formatVersion !== 4 && row.batch.formatVersion !== 7).toArray(),
+      syncConflicts: await db.table('syncConflicts').where('profileId').equals(profileId).filter(row => ![4, 7, 9].includes(row.batch.formatVersion)).toArray(),
       writingDocuments: [...await db.table('writingDocuments').where('profileId').equals(profileId).toArray(), ...await recoverableWritingBranches(profileId)],
       writingVersions: await db.table('writingVersions').where('profileId').equals(profileId).toArray(),
     }));
@@ -172,7 +172,7 @@ export async function inspectBackup(bytes: Uint8Array): Promise<BackupInspection
     ? await Promise.all([read('writingDocuments.json', writingRecordSchema, writingDocumentLimit), read('writingVersions.json', writingRecordSchema, writingVersionLimit)])
     : [[], []] as [BackupInspection['records']['writingDocuments'], BackupInspection['records']['writingVersions']];
   const batches = [...savedSyncBatches, ...savedSyncConflicts];
-  if (savedSyncEvents.some(isChatEvent) || batches.some(row => row.batch.formatVersion === 7)) throw new Error('BACKUP_REFERENCE');
+  if (savedSyncEvents.some(row => isChatEvent(row) || row.type === 'practice_part') || batches.some(row => [7, 9].includes(row.batch.formatVersion))) throw new Error('BACKUP_REFERENCE');
   if (manifest.version < 14 && (savedSyncEvents.some(row => row.type === 'submitted_answer')
     || batches.some(row => row.batch.formatVersion === 8))) throw new Error('BACKUP_REFERENCE');
   if (manifest.version < 13 && (savedSyncEvents.some(row => row.type === 'growth_activity')

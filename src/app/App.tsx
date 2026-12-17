@@ -335,6 +335,9 @@ export function App({ initialPage, initialInterface }: { initialPage?: PublicPag
       const profileId = profile.id;
       await bootstrapSyncEvents(profileId).catch(projectionFailed);
       await purgeDeletedRecords(profileId);
+      // Retry a handoff deferred while this browser was still editing the session.
+      if (await db.table('syncEvents').where('[profileId+type]').equals([profileId, 'practice_part']).count())
+        await (await import('../data/practiceSync')).applyPracticeUpdates(profileId).catch(projectionFailed);
       // Keep the fern in the same frame as Today. A failed count still opens the page.
       const todayLookups = currentPath.current === '/today' ? preloadLookupCount(profileId).catch(() => undefined) : undefined;
       const [all, answers, imported, context, clock, events] = await Promise.all([
@@ -505,7 +508,7 @@ export function App({ initialPage, initialInterface }: { initialPage?: PublicPag
     const observer = liveQuery(async () => {
       const ids = await Promise.all([
         attempts.where('profileId').equals(activeProfile).primaryKeys(),
-        db.table('syncEvents').where('[profileId+type]').anyOf(['completion', 'completion_timing', 'deletion', 'growth_activity', 'submitted_answer'].map(type => [activeProfile,type])).primaryKeys(),
+        db.table('syncEvents').where('[profileId+type]').anyOf(['completion', 'completion_timing', 'deletion', 'growth_activity', 'submitted_answer', 'practice_part'].map(type => [activeProfile,type])).primaryKeys(),
       ]);
       return JSON.stringify(ids);
     }).subscribe({ next(value) {
@@ -614,7 +617,7 @@ export function App({ initialPage, initialInterface }: { initialPage?: PublicPag
     setCombinedPreparing(true); setCombinedError('');
     try {
       if (combinedPracticeSession && !combinedTopicsChanged && combinedPeers.every(session => practiceSelectionMatches(session.lesson, practiceSelections[session.lesson.skill]))) {
-        if (combinedPracticeSession.lesson.mode === 'test') {
+        if (combinedPracticeSession.syncSessionId || combinedPracticeSession.lesson.mode === 'test') {
           pushPageHistory(null, `/learn/${combinedPracticeSession.id}`); setPath(route()); scrollTo(0, 0);
         } else {
           setCombinedDetail([combinedPeers.find(item => item.lesson.skill === 'reading')!.lesson, combinedPeers.find(item => item.lesson.skill === 'listening')!.lesson]);
@@ -686,8 +689,8 @@ export function App({ initialPage, initialInterface }: { initialPage?: PublicPag
   const training = messages('app_training')[locale];
   const combinedPeers = combinedPractice?.peers ?? [];
   const individualSessions = {
-    reading: todayReading?.session ?? activeCorpusPractice(individualHistory, activeProfile, 'reading'),
-    listening: todayListening?.session ?? activeCorpusPractice(individualHistory, activeProfile, 'listening'),
+    reading: activeCorpusPractice(individualHistory, activeProfile, 'reading') ?? todayReading?.session,
+    listening: activeCorpusPractice(individualHistory, activeProfile, 'listening') ?? todayListening?.session,
   };
   const recommendation = ([
     { skill: 'reading', progress: practiceCardProgress(individualSessions.reading ? [individualSessions.reading] : [], records) },

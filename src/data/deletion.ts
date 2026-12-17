@@ -1,7 +1,7 @@
 import Dexie from 'dexie';
 import { attempts, db, exposures, feedbackNotes, profiles, sessionInUse, sessions, settings, syncClocks, syncEvents, type Session } from './db';
 import { appendSyncEvent, boundedReferences, readSyncEvents, type StoredBatch, type StoredEvent } from './sync';
-import { batchExtension, exposureContactKey, projectSyncEvents } from '../shared/sync';
+import { batchExtension, exposureContactKey, projectSyncEvents, type SyncEvent } from '../shared/sync';
 import { questions } from '../shared/content';
 import { profileIdSchema } from '../shared/repository';
 import { writingPositionKey } from './writing';
@@ -53,19 +53,22 @@ async function purge(profileId: string) {
     const batches = db.table<StoredBatch, [string, string, string]>('syncBatches');
     // Do not deserialize writing documents, artwork and chats on every history refresh.
     const keys = await batches.where('profileId').equals(profileId).primaryKeys();
-    const answers = await batches.bulkGet(keys.filter(key => batchExtension(key[2]) === 8));
-    const affected = answers.filter((row): row is StoredBatch => row?.batch.formatVersion === 8
-      && row.state !== 'conflict' && row.batch.events.some(event => event.type === 'submitted_answer' && deleted.has(event.payload.recordId)));
+    const affectedSessions = new Set([...deleted].map(id => id.split(':')[0]));
+    const erased = (event: SyncEvent) =>
+      event.type === 'submitted_answer' && deleted.has(event.payload.recordId)
+      || event.type === 'practice_part' && affectedSessions.has(event.payload.sessionId);
+    const answers = await batches.bulkGet(keys.filter(key => [8, 9].includes(batchExtension(key[2]))));
+    const affected = answers.filter((row): row is StoredBatch => !!row && row.state !== 'conflict' && row.batch.events.some(erased));
     const removed = new Map(affected.map(row => [row.deviceId + '/' + row.batchId, row.hash]));
     // Keep the verified blob identity, never the removed text. A changed blob
     // or a different binding must still go through normal verification.
     if (removed.size) await db.table('syncReceipts').where('profileId').equals(profileId)
       .filter(row => removed.get(row.deviceId + '/' + row.batchId) === row.hash).modify({ answersPurged: true });
     await batches.bulkDelete(affected.map(row => [profileId, row.deviceId, row.batchId]));
-    await syncEvents.where('[profileId+type]').equals([profileId, 'submitted_answer'])
-      .filter((row: StoredEvent) => row.type === 'submitted_answer' && (deleted.has(row.payload.recordId) || removed.has(row.deviceId + '/' + row.batchId)))
+    await syncEvents.where('[profileId+type]').anyOf([[profileId, 'submitted_answer'], [profileId, 'practice_part']])
+      .filter((row: StoredEvent) => erased(row) || removed.has(row.deviceId + '/' + row.batchId))
       .modify(function (this: { value?: StoredEvent }, row: StoredEvent) {
-        if (row.type === 'submitted_answer' && deleted.has(row.payload.recordId)) delete this.value;
+        if (erased(row)) delete this.value;
         else delete row.batchId;
       });
   }

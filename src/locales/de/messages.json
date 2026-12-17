@@ -1367,7 +1367,7 @@
     "offline": "Offline · Synchronisierung ausstehend",
     "lastSuccess": "Letzte erfolgreiche Synchronisierung",
     "disabled": "Die automatische Synchronisierung ist ausgeschaltet.",
-    "detail": "Synchronisiert Lernverlauf, abgegebene Antworten, gespeicherte KI-Chats, verknüpfte Dokumente, Lesezeichen, Suchverlauf, Einstellungen und Löschungen mit diesem privaten Repository. Werke, Bilder und Aussehen werden ebenfalls synchronisiert. Git kann frühere Versionen behalten.",
+    "detail": "Synchronisiert Lernverlauf, offene Übungen und Entwürfe, abgegebene Antworten, gespeicherte KI-Chats, verknüpfte Dokumente, Lesezeichen, Suchverlauf, Einstellungen und Löschungen mit diesem privaten Repository. Werke, Bilder und Aussehen werden ebenfalls synchronisiert. Git kann frühere Versionen behalten.",
     "syncing": "Synchronisieren…",
     "failed": "Synchronisierung unvollständig. Erneut versuchen. Lokale Aufzeichnungen bleiben.",
     "conflict": "Konfliktstapel erhalten. Upload pausiert.",

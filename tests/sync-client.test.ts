@@ -39,12 +39,12 @@ it('upgrades older bindings without a new prompt, rescanning the same commit for
   await db.table('syncDownloads').put({ ...scope, profileId: 'p', format: 7, commit, cursor: 'legacy', nextCursor: 'legacy-page' });
   vi.stubGlobal('fetch', async (path: string, init: RequestInit) => {
     if (path === '/api/session') return Response.json(summary);
-    expect(new Headers(init.headers).get('X-Lingfern-Sync')).toBe('9');
+    expect(new Headers(init.headers).get('X-Lingfern-Sync')).toBe('10');
     expect(path).not.toMatch(/cursor=|sinceCommit=/);
     return Response.json({ scope, commit, cursor: 'current', total: 0, files: [], batches: [] });
   });
   await downloadSyncPage('p', scope);
-  expect(await db.table('syncDownloads').toArray()).toMatchObject([{ format: 9, cursor: 'current' }]);
+  expect(await db.table('syncDownloads').toArray()).toMatchObject([{ format: 10, cursor: 'current' }]);
 });
 
 it('a stale tab cannot rotate the consent of a newer binding back to its old session', async () => {
@@ -152,6 +152,41 @@ it('reads and applies remote events before uploading, drains both directions and
   const clock = vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 125000);
   await synchronize('p', consent, merge, new AbortController().signal);
   expect(scan).not.toHaveBeenCalled(); clock.mockRestore();
+});
+
+it('does not mark a draft saved during upload preparation as synced before sending it', async () => {
+  await db.table('syncEvents').clear();
+  const consent = (await prepareAutoSync('p', summary))!;
+  const { createSession, claimSession, saveWorkspaceDraft } = await import('../src/data/db');
+  const { default: lesson } = await import('./fixtures/content/b1-summary-reading.json');
+  const chat = await import('../src/data/assistantSync');
+  // This save lands after the practice snapshot but before the queue is inspected.
+  vi.spyOn(chat, 'prepareChatUploads').mockImplementationOnce(async () => {
+    const session = await createSession(lesson, 'p');
+    await claimSession(session.id, 'writer');
+    await saveWorkspaceDraft(session.id, 'writer', lesson.materials[0].questions[0].id, 'Late edit');
+  });
+  const sent: string[] = [];
+  vi.stubGlobal('fetch', async (path: string, init: RequestInit) => {
+    if (path === '/api/session') return Response.json(summary);
+    if (path.startsWith('/api/sync/changes?')) {
+      const commit = 'c'.repeat(40);
+      return Response.json(path.includes('sinceCommit') ? { scope, commit, unchanged: true }
+        : { scope, commit, cursor: 'empty', total: 0, files: [], batches: [] });
+    }
+    const { batch, hash } = JSON.parse(init.body as string);
+    sent.push(JSON.stringify(batch));
+    return Response.json({ scope, batchId: batch.batchId, hash, previouslyWritten: false });
+  });
+  const run = () => synchronize('p', consent, async () => {}, new AbortController().signal);
+  const next = await run();
+  if (next) {
+    expect((await readSyncState('p', scope))?.phase).toBe('pending');
+    vi.spyOn(Date, 'now').mockReturnValue(next.wakeAt);
+    await run();
+  }
+  expect((await readSyncState('p', scope))?.phase).toBe('synced');
+  expect(sent.filter(body => body.includes('Late edit'))).toHaveLength(1);
 });
 
 it('makes upload progress even when each head check takes longer than the soft round budget', async () => {

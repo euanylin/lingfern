@@ -1367,7 +1367,7 @@
     "offline": "Sin conexión · sincronización pendiente",
     "lastSuccess": "Última sincronización correcta",
     "disabled": "La sincronización automática está desactivada.",
-    "detail": "Sincroniza registros de aprendizaje, respuestas enviadas, chats guardados con IA, documentos vinculados, marcadores, historial de consultas, preferencias y eliminaciones con este repositorio privado. También se sincronizan las obras, imágenes y ajustes de apariencia. Git puede conservar versiones anteriores.",
+    "detail": "Sincroniza registros de aprendizaje, ejercicios pendientes y borradores, respuestas enviadas, chats guardados con IA, documentos vinculados, marcadores, historial de consultas, preferencias y eliminaciones con este repositorio privado. También se sincronizan las obras, imágenes y ajustes de apariencia. Git puede conservar versiones anteriores.",
     "syncing": "Sincronizando…",
     "failed": "La sincronización no terminó. Inténtalo de nuevo. Se conservan los registros locales.",
     "conflict": "Se conservaron los lotes en conflicto. Las subidas están pausadas.",

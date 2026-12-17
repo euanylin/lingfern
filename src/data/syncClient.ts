@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { bootstrapSyncEvents, db, settings, syncClocks } from './db';
 import { sessionSummarySchema, type SessionSummary } from '../shared/auth';
 import { readSyncAccount } from './syncAccount';
-import { syncDownloadFormat, visibleSyncBatch, canonicalJson, syncChangesSchema, syncCompactPageSize, syncDefaultPageSize, syncMetadataPages, syncMetadataSchema, syncDownloadScopeSchema, type SyncDownloadScope } from '../shared/sync';
+import { syncDownloadFormat, visibleSyncBatch, canonicalJson, syncChangesSchema, syncCompactPageSize, syncDefaultPageSize, syncMetadataPages, syncRescanPages, syncMetadataSchema, syncDownloadScopeSchema, type SyncDownloadScope } from '../shared/sync';
 import { profileIdSchema } from '../shared/repository';
 import { confirmSyncUpload, nextSyncUpload, nextWritingCheckpoint, writingCheckpointInterval, knownSyncFiles, readSyncDownload, receiveSyncPage, type StoredBatch } from './sync';
 
@@ -20,6 +20,7 @@ export function storedSyncConsent(value?: string): Consent | undefined {
   catch { return undefined; }
 }
 const syncPollInterval = 120000;
+const syncWriteInterval = 15000;
 const syncStateSchema = z.object({
   phase: z.enum(['syncing', 'synced', 'pending', 'error']),
   checkedAt: z.number().finite().nonnegative().optional(),
@@ -34,7 +35,7 @@ const syncStateSchema = z.object({
   needsApply: z.boolean().optional(),
 }).strict();
 export type SyncState = z.infer<typeof syncStateSchema>;
-export const syncControlKey = (profileId: string, scope: SyncDownloadScope, field: 'state' | 'off' | 'request') => `profile:${profileId}:autoSync:${scope.accountId}:${scope.profileId}:${scope.bindingVersion}:${field}`;
+export const syncControlKey = (profileId: string, scope: SyncDownloadScope, field: 'state' | 'off' | 'request' | 'uploadedAt') => `profile:${profileId}:autoSync:${scope.accountId}:${scope.profileId}:${scope.bindingVersion}:${field}`;
 
 export async function readSyncState(profileId: string, scope: SyncDownloadScope): Promise<SyncState | undefined> {
   const row = await settings.get(syncControlKey(profileId, scope, 'state'));
@@ -251,7 +252,8 @@ export async function jsonRequest(path: string, signal: AbortSignal, init: Reque
 }
 
 async function prepareUploads(profileId: string, consent: Consent) {
-  const [{ prepareAnswerUploads }, { prepareChatUploads }] = await Promise.all([import('./answerSync'), import('./assistantSync')]);
+  const [{ prepareAnswerUploads }, { prepareChatUploads }, { preparePracticeUploads }] = await Promise.all([import('./answerSync'), import('./assistantSync'), import('./practiceSync')]);
+  await preparePracticeUploads(profileId, consent.id);
   await prepareAnswerUploads(profileId, consent.id);
   await prepareChatUploads(profileId, consent.id);
 }
@@ -266,11 +268,12 @@ async function uploadBatch(profileId: string, consent: Consent, signal?: AbortSi
   const summary = sessionScope(verifiedSession ?? await jsonRequest('/api/session', abort), consent.scope);
   await requireConsent(profileId, consent);
   abort.throwIfAborted();
-  const ack = await jsonRequest('/api/sync/batches', abort, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': summary.csrfToken! }, body: JSON.stringify({ scope: consent.scope, batch: stored.batch, hash: stored.hash }) });
-  await db.transaction('rw', settings, syncClocks, db.table('syncBatches'), db.table('syncUploads'), async () => {
+  const ack = await jsonRequest('/api/sync/batches', abort, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': summary.csrfToken!, 'X-Lingfern-Sync-Receipt': '1' }, body: JSON.stringify({ scope: consent.scope, batch: stored.batch, hash: stored.hash }) });
+  await db.transaction('rw', settings, syncClocks, db.table('syncBatches'), db.table('syncUploads'), db.table('syncReceipts'), async () => {
     await requireConsent(profileId, consent);
     abort.throwIfAborted();
     await confirmSyncUpload(profileId, { scope: consent.scope, deviceId: stored.deviceId, batchId: stored.batchId, hash: stored.hash }, ack);
+    await settings.put({ key: syncControlKey(profileId, consent.scope, 'uploadedAt'), value: String(Date.now()) });
   });
   return 'uploaded';
 }
@@ -297,9 +300,15 @@ async function downloadPage(profileId: string, scope: SyncDownloadScope, signal?
   if (prior?.nextCursor) params.set('cursor', prior.nextCursor);
   else if (prior) params.set('sinceCommit', prior.commit);
   const cached = prior?.nextCursor ? prefetched?.pages.get(prior.nextCursor) : undefined;
+  // A new installation has no files beyond its pinned cursor. Let the Worker
+  // include this page in the listing, avoiding a second repository inspection.
+  const inline = !cached && prefetched?.compact && (!previous || prior?.nextCursor && prior.processed !== undefined)
+    && await db.table('syncReceipts').where('profileId').equals(profileId).count() === (prior?.processed ?? 0);
+  const rescan = !inline && prefetched?.compact && (prior?.processed ?? 0) >= syncMetadataPages * syncCompactPageSize;
   const response: z.infer<typeof syncMetadataSchema> = cached ?? parseResponse(syncMetadataSchema, await jsonRequest(`/api/sync/changes?${params}`, deadline(), {
-    headers: prefetched ? { ...(prefetched.compact ? compactHeaders : headers), 'X-Lingfern-Sync-Pages': String(syncMetadataPages) } : headers,
-  }));
+    headers: prefetched ? { ...(prefetched.compact ? compactHeaders : headers), 'X-Lingfern-Sync-Pages': String(rescan ? syncRescanPages : syncMetadataPages),
+      ...(inline && { 'X-Lingfern-Sync-Inline': '1' }) } : headers,
+  }, inline ? 2 * 1024 * 1024 + 65536 : rescan ? 256 * 1024 : 64 * 1024));
   if (!response.scope || canonicalJson(response.scope) !== canonicalJson(scope)) throw new Error('SYNC_SCOPE_CHANGED');
   if ('unchanged' in response) {
     if (!prior || prior.nextCursor || response.commit !== prior.commit) throw new Error('SYNC_DOWNLOAD_CHANGED');
@@ -313,19 +322,20 @@ async function downloadPage(profileId: string, scope: SyncDownloadScope, signal?
     let cursor = metadata.nextCursor;
     for (const item of following ?? []) {
       if (!cursor || cursor === metadata.cursor || prefetched.pages.has(cursor) || !item.files.length) throw new Error('SYNC_DOWNLOAD_CHANGED');
-      prefetched.pages.set(cursor, { ...metadata, cursor, files: item.files, nextCursor: item.nextCursor });
+      prefetched.pages.set(cursor, { ...metadata, batches: [], cursor, files: item.files, nextCursor: item.nextCursor });
       cursor = item.nextCursor;
     }
   }
   if (metadata.files.some(file => !visibleSyncBatch(file.batchId, format))) throw new Error('SYNC_CONSENT_CHANGED');
-  if (metadata.batches.length || (prior?.nextCursor && (metadata.cursor !== prior.nextCursor || metadata.commit !== prior.commit))) throw new Error('SYNC_DOWNLOAD_CHANGED');
-  const known = await knownSyncFiles(profileId, scope, metadata.files.map(({ deviceId, batchId, blobSha }) => ({ deviceId, batchId, blobSha })));
+  if (metadata.batches.length && (!inline || metadata.batches.length !== metadata.files.length)
+    || prior?.nextCursor && (metadata.cursor !== prior.nextCursor || metadata.commit !== prior.commit)) throw new Error('SYNC_DOWNLOAD_CHANGED');
+  const known = metadata.batches.length ? [] : await knownSyncFiles(profileId, scope, metadata.files.map(({ deviceId, batchId, blobSha }) => ({ deviceId, batchId, blobSha })));
   await db.transaction('r', settings, syncClocks, verifyLocal);
   signal?.throwIfAborted();
   // A fully verified page needs no second GitHub inspection. receiveSyncPage
   // checks each receipt again in the transaction that advances the cursor.
   let page = metadata;
-  if (known.length < metadata.files.length) {
+  if (!metadata.batches.length && known.length < metadata.files.length) {
     params.delete('metadata'); params.delete('sinceCommit'); params.set('cursor', metadata.cursor); params.set('known', JSON.stringify(known));
     // An older Worker may have ignored the size hint on the metadata request.
     const bodyHeaders = metadata.files.length > syncDefaultPageSize ? compactHeaders : headers;
@@ -339,7 +349,9 @@ async function downloadPage(profileId: string, scope: SyncDownloadScope, signal?
     signal?.throwIfAborted();
     if (hasNewEvents) await markReceived?.();
   });
-  return { ...received, resumed: !!prior?.nextCursor, steps: cached || page === metadata ? 1 : 2 };
+  // The request budget counts network calls. A prefetched, verified page
+  // only consumes local work, still bounded by the round deadline.
+  return { ...received, resumed: !!prior?.nextCursor, steps: Number(!cached) + Number(page !== metadata) };
 }
 
 
@@ -452,8 +464,15 @@ export async function synchronize(profileId: string, consent: Consent, onMerge: 
       && (state.localRevision === undefined || revision === state.localRevision)) return { wakeAt: state.nextCheckAt! };
     // Holding the lock with an old 'syncing' state means the prior page
     // closed mid-round. Resume immediately, even during the debounce window.
-    const elapsed = now - (state.checkedAt ?? -Infinity);
-    if (!requested && !continuing && state.phase !== 'syncing' && state.phase !== 'error' && elapsed >= 0 && elapsed < 15000) return wake ? { wakeAt: state.checkedAt! + 15000 } : undefined;
+    if (!requested && !continuing && state.phase !== 'syncing' && state.phase !== 'error') {
+      // A read-only check must not hold up the first edit. Coalesce repeated
+      // writes across tabs, scheduling the exact deadline instead of losing a tick.
+      const dirty = state.phase === 'synced' && revision !== state.localRevision;
+      const last = dirty ? Number((await settings.get(syncControlKey(profileId, consent.scope, 'uploadedAt')))?.value)
+        : state.checkedAt ?? -Infinity;
+      const elapsed = now - last;
+      if (elapsed >= 0 && elapsed < syncWriteInterval) return wake || dirty ? { wakeAt: last + syncWriteInterval } : undefined;
+    }
     if (drained && waitingForPoll) return;
     const save = async (patch: Partial<SyncState>, failed = false) => {
       const next = syncStateSchema.parse({ ...state, ...patch });
@@ -466,16 +485,21 @@ export async function synchronize(profileId: string, consent: Consent, onMerge: 
     };
     const apply = async () => {
       if (!state.needsApply) return;
+      if (await db.table('syncEvents').where('[profileId+type]').equals([profileId, 'practice_part']).count())
+        await (await import('./practiceSync')).applyPracticeUpdates(profileId);
       await onMerge();
       await save({ needsApply: false });
     };
-    const partial = async () => {
+    const partial = async (delay = 1000) => {
       await apply();
       // Yield between bounded rounds without leaving a healthy backlog idle for a minute.
-      const wakeAt = Date.now() + 1000;
+      const wakeAt = Date.now() + delay;
       await save({ phase: 'pending', localRevision: undefined, nextCheckAt: wakeAt, error: undefined, retryAt: undefined, attempts: 0 });
       return { wakeAt };
     };
+    // A peer may still be flushing its last edit when this device opens.
+    // Check again once after a foreground visit, then return to idle polling.
+    const pollAfter = !requested && (wake || !state.lastSuccessAt) ? syncWriteInterval : syncPollInterval;
     // Retry a failed transfer with smaller pages, retaining the pinned cursor.
     const prefetched: MetadataWindow = { pages: new Map(), compact: !state.error };
     try {
@@ -488,7 +512,7 @@ export async function synchronize(profileId: string, consent: Consent, onMerge: 
       let capacity = !requested && !wake ? capacityBlocked : undefined;
       while (true) {
         while (true) {
-          if (steps >= 6 || Date.now() >= deadline) return await partial();
+          if (steps >= 6 || Date.now() >= deadline) return await partial(prefetched.pages.size && Date.now() < deadline ? 150 : 1000);
           await requireConsent(profileId, consent); abort.throwIfAborted();
           let page;
           try {
@@ -514,6 +538,9 @@ export async function synchronize(profileId: string, consent: Consent, onMerge: 
           if (!page.nextCursor && !page.resumed) break;
         }
         await apply();
+        // A draft save advances the clock before it has a transferable event.
+        // An empty outbox only covers edits visible when preparation began.
+        const preparingRevision = (await syncClocks.get(profileId))?.localRevision ?? 0;
         if (!capacity) await prepareUploads(profileId, consent);
         let uploaded = false;
         while (true) {
@@ -527,13 +554,14 @@ export async function synchronize(profileId: string, consent: Consent, onMerge: 
             const writingDue = capacity ? Infinity : await nextWritingCheckpoint(profileId);
             let wakeAt: number | undefined;
             await db.transaction('rw', settings, syncClocks, async () => {
-              const changed = ((await syncClocks.get(profileId))?.localRevision ?? 0) !== completedRevision;
+              const changed = (!capacity && preparingRevision !== completedRevision)
+                || ((await syncClocks.get(profileId))?.localRevision ?? 0) !== completedRevision;
               if (changed || Number.isFinite(writingDue)) {
                 wakeAt = changed ? Date.now() : Math.max(Date.now() + 500, writingDue);
                 await save({ phase: 'pending', localRevision: completedRevision, flushWriting: undefined, nextCheckAt: wakeAt, attempts: 0 });
               } else if (capacity) {
                 await save({ phase: 'error', error: capacity, flushWriting: undefined, localRevision: completedRevision, nextCheckAt: Date.now() + syncPollInterval, attempts: 0 });
-              } else await save({ phase: 'synced', flushWriting: undefined, localRevision: completedRevision, lastSuccessAt: new Date().toISOString(), nextCheckAt: Date.now() + syncPollInterval, attempts: 0 });
+              } else await save({ phase: 'synced', flushWriting: undefined, localRevision: completedRevision, lastSuccessAt: new Date().toISOString(), nextCheckAt: Date.now() + pollAfter, attempts: 0 });
             });
             return wakeAt === undefined ? undefined : { wakeAt };
           }
@@ -542,7 +570,7 @@ export async function synchronize(profileId: string, consent: Consent, onMerge: 
           if (steps >= 6 || (uploaded && Date.now() >= deadline)) return await partial();
           try { await uploadBatch(profileId, consent, abort, summary, pending); }
           catch (error) {
-            if (![4, 5, 7, 8].includes(pending.batch.formatVersion) || !(error instanceof Error)
+            if (![4, 5, 7, 8, 9].includes(pending.batch.formatVersion) || !(error instanceof Error)
               || !['REPOSITORY_CAPACITY', 'WRITING_REPOSITORY_CAPACITY', 'MEDIA_REPOSITORY_CAPACITY'].includes(error.message)) throw error;
             // Leave full-text and image batches intact but allow learning records to proceed.
             capacity = pending.batch.formatVersion === 4 ? 'WRITING_REPOSITORY_CAPACITY' : 'MEDIA_REPOSITORY_CAPACITY';

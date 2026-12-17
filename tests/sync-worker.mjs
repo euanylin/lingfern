@@ -77,6 +77,8 @@ try {
   const context = await browser.newContext(); await context.addCookies([{ name: 'lingfern_local_session', value: cookie, url: browserOrigin }]);
   const page = await context.newPage(), sent = [];
   await page.route(browserOrigin + '/', route => route.fulfill({ contentType: 'text/html', body: '<!doctype html><title>Synthetic sync integration</title>' }));
+  // The isolated fixture doesn't load the app shell that provides the scoring version.
+  await page.addInitScript(hashes => { globalThis.__LINGFERN_RULE_HASHES__ = hashes; }, JSON.parse(vite.config.define.__LINGFERN_RULE_HASHES__));
   await page.route('**/api/**', async route => {
     try {
     const r = route.request(), url = new URL(r.url());
@@ -113,6 +115,7 @@ try {
   }
   await control('lost'); assert.ok((await client('upload')).error); assert.equal((await control('stats')).writes, 1);
   const retried = await client('upload'); assert.equal(retried.value, 'uploaded', JSON.stringify(retried)); assert.equal(sent.length, 2); assert.equal(new Set(sent).size, 1); assert.equal((await control('stats')).writes, 1);
+  assert.equal(await page.evaluate(() => globalThis.integration.db.table('syncReceipts').where('profileId').equals('local-a').count()), 1);
   evidence.operations.push('Provider writes then loses ack; retry identical batchID acknowledges existing blob without second write');
   assert.ok((await client('download', 'local-b')).value);
   await page.evaluate(async () => { const { deleteLearningRecord } = await import('/src/data/deletion.ts'); await deleteLearningRecord('local-b', 'synthetic-record'); });
@@ -259,6 +262,28 @@ try {
   const legacy = await (await request(`/api/sync/changes?profileId=${logical}&metadata=1`)).json();
   assert.equal(legacy.total, (await control('stats')).paths.length - 3);
   evidence.operations.push('Activity, submitted answers and saved chats reach the peer with learning sync. Legacy pagination excludes all three formats.');
+  sql('DELETE FROM auth_limits');
+  const draft = await page.evaluate(async () => {
+    const { settings, createSession, claimSession, saveWorkspaceDraft, selectWorkspaceQuestion } = await import('/src/data/db.ts');
+    await settings.put({ key: 'activeProfile', value: 'local-a' });
+    const { default: lesson } = await import('/tests/fixtures/content/b1-summary-reading.json');
+    const session = await createSession(lesson, 'local-a');
+    await claimSession(session.id, 'synthetic-owner');
+    const question = lesson.materials.flatMap(m => m.questions)[1].id;
+    await selectWorkspaceQuestion(session.id, 'synthetic-owner', question);
+    await saveWorkspaceDraft(session.id, 'synthetic-owner', question, 'Synthetic unfinished draft');
+    return { id: session.id, question };
+  });
+  await drain('local-a');
+  await fetchAll();
+  const restored = await page.evaluate(async () => {
+    const { applyPracticeUpdates } = await import('/src/data/practiceSync.ts');
+    await applyPracticeUpdates('local-b');
+    const session = await globalThis.integration.db.table('sessions').where('profileId').equals('local-b').first();
+    return { id: session?.syncSessionId, question: session?.workspace?.selected, answer: session?.workspace?.drafts[session.workspace.selected] };
+  });
+  assert.deepEqual(restored, { ...draft, answer: 'Synthetic unfinished draft' });
+  evidence.operations.push('A saved exercise resumes on the second profile with its selected question and unsubmitted draft.');
   sql('DELETE FROM auth_limits');
   await control('conflict'); assert.ok((await client('download')).value);
   const conflicts = await page.evaluate(() => globalThis.integration.db.table('syncConflicts').where('profileId').equals('local-a').count()); assert.equal(conflicts, 1); evidence.operations.push('Changed same-path remote batch with new blob SHA is quarantined; no incoming conflicting completion projected');

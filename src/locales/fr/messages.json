@@ -1367,7 +1367,7 @@
     "offline": "Hors ligne · synchronisation en attente",
     "lastSuccess": "Dernière synchronisation réussie",
     "disabled": "La synchronisation automatique est désactivée.",
-    "detail": "Synchronise les données d’apprentissage, réponses envoyées, conversations IA enregistrées, documents associés, favoris, historiques de recherche, préférences et suppressions avec ce dépôt privé. Les créations, les images et leur apparence sont aussi synchronisées. Git peut conserver les versions précédentes.",
+    "detail": "Synchronise les données d’apprentissage, exercices en cours et brouillons, réponses envoyées, conversations IA enregistrées, documents associés, favoris, historiques de recherche, préférences et suppressions avec ce dépôt privé. Les créations, les images et leur apparence sont aussi synchronisées. Git peut conserver les versions précédentes.",
     "syncing": "Synchronisation…",
     "failed": "La synchronisation n’est pas terminée. Réessayez. Les données locales sont conservées.",
     "conflict": "Les lots en conflit sont conservés. Envois suspendus.",

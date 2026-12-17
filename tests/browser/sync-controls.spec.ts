@@ -118,10 +118,13 @@ test('automatic controls use one retry and an enduring opt-out in three language
   await context.setOffline(true);
   await expect(controls.locator('[data-sync-status]')).toHaveAttribute('data-sync-status', 'offline');
   await expect(controls.locator('.backup-actions')).toHaveCount(0);
-  await context.setOffline(false); await expect(controls.locator('.backup-actions')).toBeVisible();
-
+  // Queue one request before reconnecting. Otherwise the online wake can
+  // upload first and the manual request will already have recovered the lost ack.
   server.loseAck(); await lookup(page, 'test'); await syncNow(page);
+  await expect(controls.locator('[data-sync-status]')).toHaveAttribute('data-sync-status', 'offline');
+  await context.setOffline(false); await expect(controls.locator('.backup-actions')).toBeVisible();
   await expect(controls.locator('[data-sync-status]')).toHaveAttribute('data-sync-status', 'error');
+  expect(server.uploads).toHaveLength(1);
   await controls.getByRole('button', { name: '重试', exact: true }).click(); await synced(page);
   await expect(controls.locator('time')).toBeVisible();
   expect(new Set(server.uploads.map(batch => batch.batchId)).size).toBe(1);

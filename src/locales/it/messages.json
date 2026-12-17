@@ -1367,7 +1367,7 @@
     "offline": "Offline · sincronizzazione in attesa",
     "lastSuccess": "Ultima sincronizzazione riuscita",
     "disabled": "La sincronizzazione automatica è disattivata.",
-    "detail": "Sincronizza attività di apprendimento, risposte inviate, chat IA salvate, documenti collegati, segnalibri, cronologia delle ricerche, preferenze ed eliminazioni con questo repository privato. Anche le opere, le immagini e l’aspetto vengono sincronizzati. Git può conservare versioni precedenti.",
+    "detail": "Sincronizza attività di apprendimento, esercizi in corso e bozze, risposte inviate, chat IA salvate, documenti collegati, segnalibri, cronologia delle ricerche, preferenze ed eliminazioni con questo repository privato. Anche le opere, le immagini e l’aspetto vengono sincronizzati. Git può conservare versioni precedenti.",
     "syncing": "Sincronizzazione…",
     "failed": "Sincronizzazione incompleta. Riprova. Record locali conservati.",
     "conflict": "Lotti in conflitto conservati. Caricamenti sospesi.",

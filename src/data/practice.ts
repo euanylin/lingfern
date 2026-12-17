@@ -8,8 +8,9 @@ import { goalReviews } from './goalReview';
 type PracticeReason = 'resume' | 'reteach' | 'retry' | 'review' | 'new' | 'first' | 'chosen';
 
 export function activeCorpusPractice(history: Session[], profileId: string, skill: Lesson['skill'], matches: (lesson: Lesson) => boolean = () => true) {
+  // Synced exercises can outlive their catalogue entry on this device.
   return history.find(session => session.profileId === profileId && session.lesson.skill === skill
-    && session.lesson.generation?.generator === 'corpus-v1' && session.lesson.mode !== 'check'
+    && (session.lesson.generation?.generator === 'corpus-v1' || session.syncSessionId) && session.lesson.mode !== 'check'
     && session.status === 'active' && !session.recordsDeleted && !session.practiceGroupId && matches(session.lesson));
 }
 

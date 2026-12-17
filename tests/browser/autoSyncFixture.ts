@@ -30,7 +30,8 @@ export function autoSyncFixture(prefetch = false) {
         const existed = records.has(`${value.batch.deviceId}/${value.batch.batchId}`);
         uploads.push(value.batch); await add(value.batch);
         if (lost) { lost = false; return route.fulfill({ status: 503, json: { error: 'SYNC_PENDING' } }); }
-        return route.fulfill({ json: { scope, batchId: value.batch.batchId, hash: value.hash, previouslyWritten: existed } });
+        const receipt = request.headers()['x-lingfern-sync-receipt'] === '1' && records.get(`${value.batch.deviceId}/${value.batch.batchId}`);
+        return route.fulfill({ json: { scope, batchId: value.batch.batchId, hash: value.hash, previouslyWritten: existed, ...(receipt && { blobSha: receipt.blobSha }) } });
       }
       if (url.pathname === '/api/sync/changes') {
         const query = url.searchParams;
@@ -50,11 +51,13 @@ export function autoSyncFixture(prefetch = false) {
         const page = snapshot.slice(offset, offset + width);
         const { files, nextCursor } = listing(offset);
         const following = [];
-        if (prefetch && query.has('metadata') && request.headers()['x-lingfern-sync-pages'] === '6') {
-          for (let start = offset + width; start < snapshot.length && following.length < 5; start += width) following.push(listing(start));
+        const pages = Number(request.headers()['x-lingfern-sync-pages']);
+        if (prefetch && query.has('metadata') && [6, 24].includes(pages)) {
+          for (let start = offset + width; start < snapshot.length && following.length < pages - 1; start += width) following.push(listing(start));
         }
         const known = JSON.parse(query.get('known') ?? '[]') as typeof files;
-        return route.fulfill({ json: { scope, commit: head, cursor, total: snapshot.length, nextCursor, ...(following.length && { following }), files, batches: query.has('metadata') ? [] : page.filter(value => !known.some(file => file.deviceId === value.batch.deviceId && file.batchId === value.batch.batchId && file.blobSha === value.blobSha)).map(({ batch, hash, blobSha }) => ({ batch, hash, blobSha })) } });
+        const inline = prefetch && view === 10 && request.headers()['x-lingfern-sync-inline'] === '1' && !query.has('sinceCommit');
+        return route.fulfill({ json: { scope, commit: head, cursor, total: snapshot.length, nextCursor, ...(following.length && { following }), files, batches: query.has('metadata') && !inline ? [] : page.filter(value => !known.some(file => file.deviceId === value.batch.deviceId && file.batchId === value.batch.batchId && file.blobSha === value.blobSha)).map(({ batch, hash, blobSha }) => ({ batch, hash, blobSha })) } });
       }
       return route.fulfill({ status: 404, json: { error: 'SYNTHETIC_API_NOT_FOUND' } });
     });

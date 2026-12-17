@@ -200,7 +200,8 @@ it('persists scoped upload receipts without trusting another account or binding 
   await appendSyncEvent('p', { type: 'saved_item', payload: { memoryId: 'sense', saved: true } }, database);
   const stored = (await nextSyncUpload('p', scope, database))!;
   const expected = { scope, deviceId: stored.deviceId, batchId: stored.batchId, hash: stored.hash };
-  const ack = { scope, batchId: stored.batchId, hash: stored.hash, previouslyWritten: false };
+  const ack = { scope, batchId: stored.batchId, hash: stored.hash, previouslyWritten: false, blobSha: 'e'.repeat(40) };
+  const file = { deviceId: stored.deviceId, batchId: stored.batchId, blobSha: ack.blobSha };
   for (const invalid of [{ ...ack, hash: '0'.repeat(64) }, { ...ack, batchId: 'other' }, { ...ack, scope: { ...scope, accountId: 2 } }, { ...ack, scope: { ...scope, bindingVersion: 'b'.repeat(43) } }]) {
     await expect(confirmSyncUpload('p', expected, invalid, database)).rejects.toThrow('SYNC_ACK_INVALID');
   }
@@ -209,13 +210,17 @@ it('persists scoped upload receipts without trusting another account or binding 
   database.table('syncBatches').hook('updating', fail);
   await expect(confirmSyncUpload('p', expected, ack, database)).rejects.toThrow('STORAGE_FAILURE');
   expect(await database.table('syncUploads').count()).toBe(0);
+  expect(await database.table('syncReceipts').count()).toBe(0);
   expect(await nextSyncUpload('p', scope, database)).toEqual(stored);
   database.table('syncBatches').hook('updating').unsubscribe(fail);
   await confirmSyncUpload('p', expected, ack, database);
   await confirmSyncUpload('p', expected, { ...ack, previouslyWritten: true }, database);
   database.close(); await database.open();
   expect(await nextSyncUpload('p', scope, database)).toBeUndefined();
+  expect(await knownSyncFiles('p', scope, [file], database)).toEqual([file]);
+  expect(await knownSyncFiles('p', scope, [{ ...file, blobSha: '1'.repeat(40) }], database)).toEqual([]);
   for (const changed of [{ ...scope, accountId: 2 }, { ...scope, bindingVersion: 'b'.repeat(43) }]) {
+    expect(await knownSyncFiles('p', changed, [file], database)).toEqual([]);
     expect((await nextSyncUpload('p', changed, database))?.batch).toEqual(stored.batch);
   }
   await expect(nextSyncUpload('p', { ...scope, profileId: 'foreign' }, database)).rejects.toThrow('SYNC_SCOPE_CHANGED');

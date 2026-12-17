@@ -817,6 +817,8 @@ dialog::backdrop{left:calc(0px - var(--modal-left-gutter,0px));right:calc(0px - 
 .history-entry-records .history-download:first-child{margin-top:16px}
 .history-download{display:flex;align-items:center;gap:8px 12px;flex-wrap:wrap;margin-top:12px}
 .history-download .button{display:inline-flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:6px;padding:9px 14px;font-size:.875rem;max-width:100%;overflow-wrap:anywhere}
+.history-entry-records .history-download .button:focus-visible{outline:none;box-shadow:none;text-decoration:none;background:var(--button-hover)}
+@media(forced-colors:active){.history-entry-records .history-download .button:focus-visible{outline:2px solid Highlight;outline-offset:-3px}}
 .history-download svg{width:17px;height:17px}
 .history-download>span{flex:1 1 12rem;min-width:0;overflow-wrap:anywhere}
 .history-download>.error{width:100%;margin:0}

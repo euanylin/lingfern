@@ -138,6 +138,18 @@ async function prepareSession(raw: unknown, profileId: string): Promise<Session>
   return session;
 }
 
+// Wake the normal sync coordinator for edits, never for lease renewals.
+// Snapshot serialization runs after the save transaction, not on each keystroke.
+async function practiceChanged(session: Session) {
+  if (session.lesson.mode === 'check' || session.status !== 'active') return;
+  const profileId = session.profileId;
+  if (!await settings.get(`profile:${profileId}:syncConsent`)) return;
+  const clock = await syncClocks.get(profileId);
+  if (clock?.deleted) throw new Error('PROFILE_DELETED');
+  await syncClocks.put({ profileId, deviceId: crypto.randomUUID(), counter: 0, logicalProfileId: profileId,
+    ...clock, localRevision: (clock?.localRevision ?? 0) + 1 });
+}
+
 async function addSession(session: Session) {
   if ((await syncClocks.get(session.profileId))?.deleted) throw new Error('PROFILE_DELETED');
   if (session.lesson.generation) {
@@ -145,11 +157,12 @@ async function addSession(session: Session) {
     if (previous) throw new Error('VARIANT_ALREADY_SAVED');
   }
   await sessions.add(session);
+  await practiceChanged(session);
 }
 
 export async function createSession(raw: unknown, profileId = 'local-guest') {
   const session = await prepareSession(raw, profileId);
-  await db.transaction('rw', sessions, syncClocks, () => addSession(session));
+  await db.transaction('rw', sessions, settings, syncClocks, () => addSession(session));
   return session;
 }
 
@@ -162,7 +175,7 @@ export async function createCombinedCheck(readingRaw: unknown, listeningRaw: unk
   const pair: [Session, Session] = [await prepareSession(reading, profileId), await prepareSession(listening, profileId)];
   const checkGroupId = crypto.randomUUID();
   pair.forEach(session => { session.checkGroupId = checkGroupId; });
-  await db.transaction('rw', sessions, syncClocks, async () => { for (const session of pair) await addSession(session); });
+  await db.transaction('rw', sessions, settings, syncClocks, async () => { for (const session of pair) await addSession(session); });
   return pair;
 }
 
@@ -172,7 +185,7 @@ export async function createCombinedPractice(readingRaw: unknown, listeningRaw: 
   const pair: [Session, Session] = [await prepareSession(reading, profileId), await prepareSession(listening, profileId)];
   const practiceGroupId = crypto.randomUUID();
   pair.forEach(session => { session.practiceGroupId = practiceGroupId; });
-  await db.transaction('rw', sessions, syncClocks, async () => { for (const session of pair) await addSession(session); });
+  await db.transaction('rw', sessions, settings, syncClocks, async () => { for (const session of pair) await addSession(session); });
   return pair;
 }
 
@@ -284,28 +297,31 @@ export async function endCheck(id: string, owner: string) {
 }
 
 export async function saveDraft(id: string, owner: string, answer: Answer) {
-  await db.transaction('rw', sessions, settings, async () => {
+  await db.transaction('rw', sessions, settings, syncClocks, async () => {
     const session = await owned(id, owner);
     if (session.lesson.organization) throw new Error('CONFLICT');
     if (session.status === 'ended' || (session.lesson.mode === 'check' && !session.checkStartedAt)) throw new Error('CHECK_RESTRICTED');
     validateAnswer(questions(session.lesson)[session.position].question, answer, true);
-    if (JSON.stringify(session.draft) !== JSON.stringify(answer)) await sessions.update(id, { draft: answer, draftSavedAt: new Date().toISOString() });
+    if (JSON.stringify(session.draft) === JSON.stringify(answer)) return;
+    await practiceChanged(session);
+    await sessions.update(id, { draft: answer, draftSavedAt: new Date().toISOString() });
   });
 }
 
 export async function revealHint(id: string, owner: string) {
-  return db.transaction('rw', sessions, settings, async () => {
+  return db.transaction('rw', sessions, settings, syncClocks, async () => {
     const session = await owned(id, owner);
     if (session.lesson.mode) throw new Error('CHECK_RESTRICTED');
     if (session.lesson.organization === 'material-v1' ? !questions(session.lesson)[session.position].material.questions.some(question => question.hints?.length) : !questions(session.lesson)[session.position].question.hints?.length) return session.assistance;
     const assistance = { ...session.assistance, hintLevel: Math.min(3, session.assistance.hintLevel + 1) };
+    await practiceChanged(session);
     await sessions.update(id, { assistance });
     return assistance;
   });
 }
 
 export async function recordPlayback(id: string, owner: string, questionId: string, completed: boolean) {
-  return db.transaction('rw', sessions, settings, async () => {
+  return db.transaction('rw', sessions, settings, syncClocks, async () => {
     const session = await owned(id, owner);
     if (session.status === 'ended' || (session.lesson.mode === 'check' && !session.checkStartedAt)) throw new Error('CHECK_RESTRICTED');
     const all = questions(session.lesson), played = all.find(item => item.question.id === questionId);
@@ -318,6 +334,7 @@ export async function recordPlayback(id: string, owner: string, questionId: stri
       const previous = workspaceAssistance(session.lesson, workspace, played.material);
       if (session.status !== 'active' || !previous.playbackRequests || previous.audioCompleted) throw new Error('CONFLICT');
       const assistance = { ...previous, audioCompleted: true };
+      await practiceChanged(session);
       await sessions.update(id, { workspace: { ...workspace,
         assistance: { ...workspace.assistance, [played.material.id]: assistance },
       } });
@@ -330,18 +347,20 @@ export async function recordPlayback(id: string, owner: string, questionId: stri
       playbackRequests: (session.assistance.playbackRequests ?? 0) + (completed ? 0 : 1),
       audioCompleted: session.assistance.audioCompleted || completed,
     };
+    await practiceChanged(session);
     await sessions.update(id, { assistance });
     return assistance;
   });
 }
 
 export async function recordDictionaryUse(id: string, owner: string, questionId: string) {
-  return db.transaction('rw', sessions, settings, async () => {
+  return db.transaction('rw', sessions, settings, syncClocks, async () => {
     const session = await owned(id, owner);
     if (session.lesson.mode) throw new Error('CHECK_RESTRICTED');
     if (questions(session.lesson)[session.position].question.id !== questionId) throw new Error('CONFLICT');
     if (session.status === 'completed') return session.assistance;
     const assistance = { ...session.assistance, dictionaryUsed: true };
+    await practiceChanged(session);
     await sessions.update(id, { assistance });
     return assistance;
   });
@@ -427,6 +446,7 @@ export async function submit(id: string, owner: string, answer: Answer) {
       rootId: material.rootId, answer, ...scoreForSession(session, question, answer), assistance: { ...session.assistance, ...(teachingSupport(session.lesson, material.rootId, session.assistance.teachingProvided) ? { teachingProvided: true } : {}) }, submittedAt: new Date().toISOString(),
     };
     await attempts.add(attempt);
+    if (session.position < all.length - 1) await practiceChanged(session);
     await sessions.update(id, { draft: answer, draftSavedAt: undefined, status: session.position === all.length - 1 ? 'completed' : 'active' });
     if (session.position === all.length - 1) {
       for (const item of all) {
@@ -444,7 +464,7 @@ export async function submit(id: string, owner: string, answer: Answer) {
 }
 
 export async function advance(id: string, owner: string) {
-  return db.transaction('rw', sessions, settings, attempts, async () => {
+  return db.transaction('rw', sessions, settings, syncClocks, attempts, async () => {
     const session = await owned(id, owner);
     if (session.lesson.organization) throw new Error('CONFLICT');
     if (session.status === 'ended' || (session.lesson.mode === 'check' && !session.checkStartedAt)) throw new Error('CHECK_RESTRICTED');
@@ -455,6 +475,7 @@ export async function advance(id: string, owner: string) {
       const sameMaterial = all[session.position].material.id === all[session.position + 1].material.id;
       const taught = teachingSupport(session.lesson, all[session.position].material.rootId, session.assistance.teachingProvided);
       session.position += 1; session.draft = undefined; session.assistance = { hintLevel: 0, ...(sameMaterial && taught ? { teachingProvided: true } : {}), ...(sameAudio ? { audioCompleted: true, playbackRequests: 0 } : {}) };
+      await practiceChanged(session);
       await sessions.put(session);
     }
     return session;
@@ -632,7 +653,7 @@ export async function bootstrapSyncEvents(profileId: string) {
 
 
 export async function saveWorkspaceDraft(id: string, owner: string, questionId: string, answer: Answer) {
-  return db.transaction('rw', sessions, settings, async () => {
+  return db.transaction('rw', sessions, settings, syncClocks, async () => {
     const session = await owned(id, owner);
     if (session.status !== 'active' || session.lesson.mode === 'check' && !session.checkStartedAt) throw new Error('CONFLICT');
     const item = questions(session.lesson).find(item => item.question.id === questionId);
@@ -641,12 +662,13 @@ export async function saveWorkspaceDraft(id: string, owner: string, questionId: 
     const workspace = session.workspace ?? { drafts: {}, assistance: {} };
     if (JSON.stringify(workspace.drafts[questionId]) === JSON.stringify(answer)) return;
     workspace.drafts[questionId] = answer;
+    await practiceChanged(session);
     await sessions.update(id, { workspace, draftSavedAt: new Date().toISOString() });
   });
 }
 
 export async function skipWorkspaceQuestion(id: string, owner: string, questionId: string, skipped: boolean) {
-  return db.transaction('rw', sessions, settings, attempts, async () => {
+  return db.transaction('rw', sessions, settings, syncClocks, attempts, async () => {
     const session = await owned(id, owner);
     if (session.status !== 'active' || session.lesson.mode === 'check') throw new Error('CONFLICT');
     const item = questions(session.lesson).find(item => item.question.id === questionId);
@@ -655,19 +677,20 @@ export async function skipWorkspaceQuestion(id: string, owner: string, questionI
     if (ids.has(questionId) === skipped) return;
     if (skipped) ids.add(questionId); else ids.delete(questionId);
     if (ids.size) workspace.skipped = [...ids]; else delete workspace.skipped;
+    await practiceChanged(session);
     await sessions.update(id, { workspace, draftSavedAt: new Date().toISOString() });
   });
 }
 
 export async function selectWorkspaceQuestion(id: string, owner: string, questionId: string) {
-  return db.transaction('rw', sessions, settings, async () => {
+  return db.transaction('rw', sessions, settings, syncClocks, async () => {
     const session = await owned(id, owner), all = questions(session.lesson);
     if (session.lesson.mode === 'check' && !session.checkStartedAt) throw new Error('CHECK_RESTRICTED');
     const target = all.find(item => item.question.id === questionId);
     if (!target) throw new Error('INVALID_ANSWER');
     const previous = all[session.position].material;
     const workspace = session.workspace ?? { drafts: {}, assistance: {} };
-    const currentQuestion = all[session.position].question.id;
+    const currentQuestion = all[session.position].question.id, previousSelection = workspace.selected ?? currentQuestion;
     if (session.draft !== undefined) { workspace.drafts[currentQuestion] ??= session.draft; delete session.draft; }
     workspace.assistance[previous.id] = session.assistance; workspace.selected = questionId;
     if (previous.id !== target.material.id) {
@@ -675,6 +698,7 @@ export async function selectWorkspaceQuestion(id: string, owner: string, questio
       session.assistance = { ...(!workspace.assistance[target.material.id] && !session.lesson.mode && target.material.id === session.lesson.materials[0].id ? { teachingProvided: true } : {}), ...workspaceAssistance(session.lesson, workspace, target.material) };
     }
     session.workspace = workspace;
+    if (previousSelection !== questionId) await practiceChanged(session);
     await sessions.put(session);
     return session;
   });
@@ -709,6 +733,7 @@ export async function submitWorkspace(id: string, owner: string) {
       else await appendSyncEvent(session.profileId, event, db, { occurredAt: record.submittedAt });
     }
     if (session.status !== 'completed' && saved.length) await captureActivity(session);
+    if (!saved.length) await practiceChanged(session);
     session.status = 'completed'; session.workspace = workspace; delete session.draftSavedAt;
     if (session.lesson.mode === 'check') session.checkEndedAt ??= new Date().toISOString();
     await sessions.put(session);
