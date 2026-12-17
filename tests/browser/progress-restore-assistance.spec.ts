@@ -4,7 +4,7 @@ import { languagePacks } from '../../src/locales';
 
 test.use({ locale: 'en-GB', serviceWorkers: 'block', viewport: { width: 390, height: 860 } });
 
-test('restored progress distinguishes a legacy taught response from an independent response', async ({ page }) => {
+test('restored legacy summaries show the question without evaluative labels', async ({ page }) => {
   await page.route('**/api/session', route => route.fulfill({ status: 503, json: { error: 'AUTH_NOT_CONFIGURED' } }));
   await page.goto('/settings');
   const t = languagePacks.en;
@@ -42,14 +42,12 @@ test('restored progress distinguishes a legacy taught response from an independe
 
   await page.goto('/progress');
   const summaries = page.getByRole('region', { name: t.progressRecords_summaryCopy.summaries });
-  for (const [id, label] of [
-    ['legacy-taught', t.i18n_progressCopy.assisted],
-    ['legacy-independent', t.progressRecords_summaryCopy.correct],
-    ['legacy-unavailable', t.progressRecords_summaryCopy.correct],
-  ]) {
+  for (const [index, id] of ['legacy-taught', 'legacy-independent', 'legacy-unavailable'].entries()) {
     const panel = summaries.locator('#summary-' + id);
     await summaries.locator(`[aria-controls="summary-${id}"]`).click();
-    await expect(panel.locator('.history-entry-records > p').first()).toHaveText(t.i18n_progressCopy.reading + ' · ' + label);
+    if (index < 2) await expect(panel.locator('h3')).toHaveText(lesson.materials[index].questions[0].prompt);
+    await expect(panel.locator('.history-answer')).toHaveCount(0);
+    await expect(panel).not.toContainText(' · ');
     if (id === 'legacy-unavailable') await expect(panel).toContainText(t.progressRecords_summaryCopy.missing);
   }
 });

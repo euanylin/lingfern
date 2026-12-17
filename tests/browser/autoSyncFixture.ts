@@ -1,5 +1,5 @@
 import { expect, type BrowserContext, type Page } from '@playwright/test';
-import { validateSyncBatch, type SyncBatch } from '../../src/shared/sync';
+import { visibleSyncBatch, validateSyncBatch, type SyncBatch } from '../../src/shared/sync';
 import type { LookupRecord } from '../../src/data/lookupHistory';
 
 // Synthetic immutable provider shared by isolated browser devices; never fall through to real APIs.
@@ -37,8 +37,10 @@ export function autoSyncFixture(prefetch = false) {
         if (query.get('sinceCommit') === commit()) return route.fulfill({ json: { scope, commit: commit(), unchanged: true } });
         const cursor = query.get('cursor') ?? `${commit()}:0`;
         const [head, offsetText] = cursor.split(':'), offset = Number(offsetText);
-        if (!query.has('cursor')) snapshots.set(head, [...records.values()]);
-        const snapshot = snapshots.get(head);
+        const view = Number(request.headers()['x-lingfern-sync'] ?? 5);
+        const key = head + '/' + view;
+        if (!query.has('cursor')) snapshots.set(key, [...records.values()].filter(row => visibleSyncBatch(row.batch.batchId, view)));
+        const snapshot = snapshots.get(key);
         if (!snapshot) return route.fulfill({ status: 400, json: { error: 'SYNC_CURSOR_INVALID' } });
         const width = prefetch && request.headers()['x-lingfern-sync-size'] === '20' ? 20 : 10;
         const listing = (start: number) => ({

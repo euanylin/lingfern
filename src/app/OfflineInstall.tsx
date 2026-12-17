@@ -1,3 +1,4 @@
+import { downloadResource, downloadError, resourceSize as size } from './resourceDownload';
 import { SingleLineField } from './SingleLineField';
 import { DisclosurePanel } from './DisclosurePanel';
 import { AnimatedDetails } from './AnimatedDetails';
@@ -5,20 +6,18 @@ import { closeModal, isBackdropClick, showModal } from './modal';
 import { contentLocale } from '../shared/locale';
 import { messages } from '../locales';
 import { loadRuntimeResources, runtimeResources } from '../data/runtimeResources';
-import { sourcePacks, installedSourcePacks, installSourcePack, removeSourcePack } from '../data/sourcePacks';
+import { sourcePacks, installedSourcePacks, removeSourcePack } from '../data/sourcePacks';
 import { createPortal } from 'react-dom';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { topicSchema, type Locale } from '../shared/content';
 import { firstRunCopy } from './FirstRun';
-import { installOfflineResources, installedOfflineGroups, offlineGroups, removeOfflineResources, storedOfflineGroups } from '../data/offline';
+import { installedOfflineGroups, offlineGroups, removeOfflineResources, storedOfflineGroups } from '../data/offline';
 
 const labels = messages('offlineInstall');
 
 const libraryLabels = messages('offlineInstall_libraryLabels');
 const treeLabels = messages('structure');
 const isTreePack = (id: string) => id.startsWith('tree-');
-
-const size = (bytes: number) => bytes < 1_048_576 ? `${Math.ceil(bytes / 1024)} KiB` : `${(bytes / 1_048_576).toFixed(1)} MiB`;
 
 export function OfflineInstall({ locale, online, onReady, profileId, initialInstalled, preview = false }: { preview?: boolean; initialInstalled?: Set<string>; profileId: string; locale: Locale; online: boolean; onReady: (publicGroups: Set<string>) => void }) {
   const t = labels[locale], ui = libraryLabels[locale], treeTitle = treeLabels[locale].syntax;
@@ -215,14 +214,12 @@ export function OfflineInstall({ locale, online, onReady, profileId, initialInst
       for (const group of packages) {
         request.signal.throwIfAborted();
         currentGroup = group.id; setActive(group.id);
-        const isSource = sourcePacks.some(pack => pack.id === group.id);
-        const ready = isSource ? (await installSourcePack(group.id, profileId, request.signal, report), true) : await installOfflineResources(group.id, report, request.signal);
-        if (!ready) throw new Error('INCOMPLETE_PACKAGE');
+        await downloadResource(group.id, profileId, request.signal, report);
         completed += group.bytes; setProgress(completed); finished.add(group.id); currentGroup = undefined;
       }
     } catch (cause) {
       if (request.signal.aborted && cause instanceof Error && cause.name === 'AbortError') cancelled = true;
-      else setError(cause instanceof DOMException && cause.name === 'QuotaExceededError' ? t.quota : cause instanceof Error && cause.message === 'UNSUPPORTED' ? t.unsupported : t.failed);
+      else setError(t[downloadError(cause)]);
     } finally {
       busy.current = false;
       const found = await refresh();

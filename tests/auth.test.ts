@@ -888,7 +888,20 @@ test('download pages stay on a fixed commit after the branch advances, with encr
   expect(fresh.commit).toBe(fixture.head); expect(fresh.total).toBe(13);
 });
 
-test('opt-in metadata covers six bounded pages with usable pinned cursors and no chat leakage', async () => {
+test('current sync includes answers and chats while older clients retain their pinned views', async () => {
+  const { invoke, fixture } = await boundEnvironment();
+  await seedDownload(fixture, 1);
+  fixture.extraFiles = [7, 8].map(version => ({ path: 'records/aa/lf' + version + '-' + crypto.randomUUID() + '.json',
+    type: 'blob', mode: '100644', sha: 'f'.repeat(40), size: 500 }));
+  const path = '/api/sync/changes?profileId=local-guest&metadata=1';
+  for (const [view, visible] of [['6', []], ['7', ['lf7']], ['8', ['lf8']], ['9', ['lf7', 'lf8']]] as const) {
+    const page = syncChangesSchema.parse(await (await invoke(path, undefined, { 'X-Lingfern-Sync': view })).json());
+    expect(page.files.filter(file => file.batchId.startsWith('lf')).map(file => file.batchId.slice(0, 3)).sort()).toEqual(visible);
+    if (view === '8') expect((await invoke(path + '&cursor=' + page.cursor, undefined, { 'X-Lingfern-Sync': '9' })).status).toBe(400);
+  }
+});
+
+test('legacy metadata covers six bounded pages with pinned cursors and no unsupported chats', async () => {
   const { invoke, fixture, upstream } = await boundEnvironment();
   await seedDownload(fixture, 65);
   fixture.extraFiles = [{ path: 'records/aa/lf7-' + crypto.randomUUID() + '.json', type: 'blob', mode: '100644', sha: 'f'.repeat(40), size: 500 }];

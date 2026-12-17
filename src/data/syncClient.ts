@@ -2,11 +2,16 @@ import { z } from 'zod';
 import { bootstrapSyncEvents, db, settings, syncClocks } from './db';
 import { sessionSummarySchema, type SessionSummary } from '../shared/auth';
 import { readSyncAccount } from './syncAccount';
-import { batchExtension, canonicalJson, syncChangesSchema, syncCompactPageSize, syncDefaultPageSize, syncMetadataPages, syncMetadataSchema, syncDownloadScopeSchema, type SyncDownloadScope } from '../shared/sync';
+import { syncDownloadFormat, visibleSyncBatch, canonicalJson, syncChangesSchema, syncCompactPageSize, syncDefaultPageSize, syncMetadataPages, syncMetadataSchema, syncDownloadScopeSchema, type SyncDownloadScope } from '../shared/sync';
 import { profileIdSchema } from '../shared/repository';
 import { confirmSyncUpload, nextSyncUpload, nextWritingCheckpoint, writingCheckpointInterval, knownSyncFiles, readSyncDownload, receiveSyncPage, type StoredBatch } from './sync';
 
-const consentSchema = z.object({ scope: syncDownloadScopeSchema, id: z.string().uuid(), chats: z.literal(true).optional() }).strict();
+// Older bindings carried optional per-category flags. Only the profile's
+// automatic sync setting controls transfers now. Keep the existing token.
+const consentSchema = z.strictObject({
+  scope: syncDownloadScopeSchema, id: z.string().uuid(),
+  chats: z.literal(true).optional(), answers: z.literal(true).optional(),
+}).transform(({ scope, id }) => ({ scope, id }));
 type Consent = z.infer<typeof consentSchema>;
 const consentKey = (profileId: string) => `profile:${profileId}:syncConsent`;
 const savedConsent = async (profileId: string) => storedSyncConsent((await settings.get(consentKey(profileId)))?.value);
@@ -29,7 +34,7 @@ const syncStateSchema = z.object({
   needsApply: z.boolean().optional(),
 }).strict();
 export type SyncState = z.infer<typeof syncStateSchema>;
-export const syncControlKey = (profileId: string, scope: SyncDownloadScope, field: 'state' | 'off' | 'request' | 'chats') => `profile:${profileId}:autoSync:${scope.accountId}:${scope.profileId}:${scope.bindingVersion}:${field}`;
+export const syncControlKey = (profileId: string, scope: SyncDownloadScope, field: 'state' | 'off' | 'request') => `profile:${profileId}:autoSync:${scope.accountId}:${scope.profileId}:${scope.bindingVersion}:${field}`;
 
 export async function readSyncState(profileId: string, scope: SyncDownloadScope): Promise<SyncState | undefined> {
   const row = await settings.get(syncControlKey(profileId, scope, 'state'));
@@ -58,30 +63,12 @@ async function localScope(profileId: string, scope: SyncDownloadScope) {
   if (await syncConfigurationPending(profileId)) throw new Error('SYNC_CONFIGURATION_CHANGED');
 }
 
-async function newConsent(profileId: string, scope: SyncDownloadScope): Promise<Consent> {
-  const chats = (await settings.get(syncControlKey(profileId, scope, 'chats')))?.value === '1';
-  return { scope, id: crypto.randomUUID(), ...(chats && { chats: true }) };
-}
-
-// Chat consent is specific to this browser profile and this repository binding.
-// Rotate the in-flight consent token and rescan even if the commit is unchanged.
-export async function setChatSync(profileId: string, scope: SyncDownloadScope, enabled: boolean) {
-  profileIdSchema.parse(profileId); scope = syncDownloadScopeSchema.parse(scope);
-  await db.transaction('rw', settings, syncClocks, async () => {
-    const consent = await readSyncConsent(profileId);
-    if (!consent || canonicalJson(consent.scope) !== canonicalJson(scope)) throw new Error('SYNC_SCOPE_CHANGED');
-    await settings.put({ key: syncControlKey(profileId, scope, 'chats'), value: enabled ? '1' : '0' });
-    await settings.put({ key: consentKey(profileId), value: JSON.stringify(await newConsent(profileId, scope)) });
-    await settings.put({ key: syncControlKey(profileId, scope, 'request'), value: crypto.randomUUID() });
-  });
-}
-
 // First configuration enables sync; an explicit scoped opt-out survives reloads.
 export async function allowSyncUpload(profileId: string, scope: SyncDownloadScope, summary: SessionSummary): Promise<Consent> {
   profileIdSchema.parse(profileId); scope = syncDownloadScopeSchema.parse(scope); sessionScope(summary, scope);
   return db.transaction('rw', settings, syncClocks, async () => {
     await localScope(profileId, scope);
-    const consent = await newConsent(profileId, scope);
+    const consent = { scope, id: crypto.randomUUID() };
     await settings.delete(syncControlKey(profileId, scope, 'off'));
     await settings.put({ key: consentKey(profileId), value: JSON.stringify(consent) });
     return consent;
@@ -126,7 +113,7 @@ export async function prepareAutoSync(profileId: string, summary: SessionSummary
     const current = await savedConsent(profileId);
     if (current && canonicalJson(current.scope) === canonicalJson(scope)) return current;
     if (current?.id !== previous?.id) throw new Error('SYNC_CONSENT_CHANGED');
-    const consent = await newConsent(profileId, scope);
+    const consent = { scope, id: crypto.randomUUID() };
     await settings.put({ key: consentKey(profileId), value: JSON.stringify(consent) });
     return consent;
   });
@@ -263,14 +250,19 @@ export async function jsonRequest(path: string, signal: AbortSignal, init: Reque
   return result;
 }
 
+async function prepareUploads(profileId: string, consent: Consent) {
+  const [{ prepareAnswerUploads }, { prepareChatUploads }] = await Promise.all([import('./answerSync'), import('./assistantSync')]);
+  await prepareAnswerUploads(profileId, consent.id);
+  await prepareChatUploads(profileId, consent.id);
+}
+
 // Send one bounded batch; retry its immutable ID after lost acknowledgements.
 async function uploadBatch(profileId: string, consent: Consent, signal?: AbortSignal, verifiedSession?: SessionSummary, selected?: StoredBatch): Promise<'idle' | 'uploaded'> {
   const abort = signal ? AbortSignal.any([signal, AbortSignal.timeout(30_000)]) : AbortSignal.timeout(30_000);
   await requireConsent(profileId, consent);
-  if (!selected && consent.chats) await (await import('./assistantSync')).prepareChatUploads(profileId, consent.id);
-  const stored = selected ?? await nextSyncUpload(profileId, consent.scope, db, { includeChats: consent.chats });
+  if (!selected) await prepareUploads(profileId, consent);
+  const stored = selected ?? await nextSyncUpload(profileId, consent.scope);
   if (!stored) return 'idle';
-  if (stored.batch.formatVersion === 7 && !consent.chats) throw new Error('SYNC_CONSENT_CHANGED');
   const summary = sessionScope(verifiedSession ?? await jsonRequest('/api/session', abort), consent.scope);
   await requireConsent(profileId, consent);
   abort.throwIfAborted();
@@ -295,7 +287,7 @@ async function downloadPage(profileId: string, scope: SyncDownloadScope, signal?
   const verifyLocal = async () => { if (consent) await requireConsent(profileId, consent); else await localScope(profileId, scope); };
   await db.transaction('r', settings, syncClocks, verifyLocal);
   sessionScope(verifiedSession ?? await jsonRequest('/api/session', deadline()), scope);
-  const format = consent?.chats ? 7 : 6;
+  const format = consent ? syncDownloadFormat : 6;
   const headers = { 'X-Lingfern-Sync': String(format) };
   const compactHeaders = { ...headers, 'X-Lingfern-Sync-Size': String(syncCompactPageSize) };
   const previous = await readSyncDownload(profileId, scope);
@@ -325,7 +317,7 @@ async function downloadPage(profileId: string, scope: SyncDownloadScope, signal?
       cursor = item.nextCursor;
     }
   }
-  if (metadata.files.some(file => batchExtension(file.batchId) > format)) throw new Error('SYNC_CONSENT_CHANGED');
+  if (metadata.files.some(file => !visibleSyncBatch(file.batchId, format))) throw new Error('SYNC_CONSENT_CHANGED');
   if (metadata.batches.length || (prior?.nextCursor && (metadata.cursor !== prior.nextCursor || metadata.commit !== prior.commit))) throw new Error('SYNC_DOWNLOAD_CHANGED');
   const known = await knownSyncFiles(profileId, scope, metadata.files.map(({ deviceId, batchId, blobSha }) => ({ deviceId, batchId, blobSha })));
   await db.transaction('r', settings, syncClocks, verifyLocal);
@@ -522,13 +514,13 @@ export async function synchronize(profileId: string, consent: Consent, onMerge: 
           if (!page.nextCursor && !page.resumed) break;
         }
         await apply();
+        if (!capacity) await prepareUploads(profileId, consent);
         let uploaded = false;
         while (true) {
           await requireConsent(profileId, consent); abort.throwIfAborted();
           const completedRevision = (await syncClocks.get(profileId))?.localRevision ?? 0;
-          if (consent.chats) await (await import('./assistantSync')).prepareChatUploads(profileId, consent.id);
           const pending = drained && completedRevision === state.localRevision ? undefined : await nextSyncUpload(profileId, consent.scope, db, {
-            skipWriting: !!capacity, skipMedia: !!capacity, includeChats: consent.chats, writingBefore: flushWriting ? Infinity : Date.now() - writingCheckpointInterval,
+            skipWriting: !!capacity, skipMedia: !!capacity, writingBefore: flushWriting ? Infinity : Date.now() - writingCheckpointInterval,
           });
           if (!pending) {
             if (uploaded) break;
@@ -550,7 +542,7 @@ export async function synchronize(profileId: string, consent: Consent, onMerge: 
           if (steps >= 6 || (uploaded && Date.now() >= deadline)) return await partial();
           try { await uploadBatch(profileId, consent, abort, summary, pending); }
           catch (error) {
-            if (![4, 5, 7].includes(pending.batch.formatVersion) || !(error instanceof Error)
+            if (![4, 5, 7, 8].includes(pending.batch.formatVersion) || !(error instanceof Error)
               || !['REPOSITORY_CAPACITY', 'WRITING_REPOSITORY_CAPACITY', 'MEDIA_REPOSITORY_CAPACITY'].includes(error.message)) throw error;
             // Leave full-text and image batches intact but allow learning records to proceed.
             capacity = pending.batch.formatVersion === 4 ? 'WRITING_REPOSITORY_CAPACITY' : 'MEDIA_REPOSITORY_CAPACITY';

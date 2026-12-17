@@ -131,8 +131,8 @@ export async function readChats(scope: ChatScope) {
 }
 
 export const chatQueueKey = (profileId: string) => `profile:${profileId}:chatQueue`;
-export async function chatSyncEnabled(profileId: string) {
-  return !!storedSyncConsent((await settings.get(`profile:${profileId}:syncConsent`))?.value)?.chats;
+async function syncEnabled(profileId: string) {
+  return !!storedSyncConsent((await settings.get(`profile:${profileId}:syncConsent`))?.value);
 }
 
 // Saving remains local and atomic even when a repository is full. The next
@@ -141,7 +141,7 @@ export async function markChatChanged(profileId: string) {
   const clock = await syncClocks.get(profileId);
   if (clock?.deleted) throw new Error('PROFILE_DELETED');
   await settings.delete(chatQueueKey(profileId));
-  if (await chatSyncEnabled(profileId)) {
+  if (await syncEnabled(profileId)) {
     await syncClocks.put({ profileId, deviceId: crypto.randomUUID(), counter: 0, logicalProfileId: profileId,
       ...clock, localRevision: (clock?.localRevision ?? 0) + 1 });
   }
@@ -175,7 +175,7 @@ export function removeChat(scope: ChatScope, id: string) {
     // Never publish still-unsealed text after its owner clears a conversation.
     const pending = prior.filter(row => !row.batchId);
     if (pending.length) await syncEvents.bulkDelete(pending.map(row => [scope.profileId, row.id]));
-    if (prior.length || await chatSyncEnabled(scope.profileId))
+    if (prior.length || await syncEnabled(scope.profileId))
       await appendSyncEvent(scope.profileId, { type: 'assistant_chat', payload });
   });
 }

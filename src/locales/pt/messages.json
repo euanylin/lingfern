@@ -1200,10 +1200,8 @@
     "shortNote": "Registos, documentos e obras com imagens sem encriptação. Exclui pacotes, gravações, extensões e chaves."
   },
   "progressRecords_summaryCopy": {
-    "only": "Só resumo. Respostas originais ficam no dispositivo usado.",
     "missing": "Versão necessária não instalada",
     "summaries": "Resumos sincronizados",
-    "correct": "Correto",
     "conflict": "Resumos em conflito não entram nas estatísticas.",
     "content": "Versão do material"
   },
@@ -1357,9 +1355,7 @@
     "failed": "Não foi possível ler conflitos. Tente novamente."
   },
   "syncControls": {
-    "chats": "Sincronizar o histórico de conversas com IA",
     "chatsLocal": "Algumas conversas ficam neste dispositivo porque a conversa ou o ficheiro associado excede o limite de tamanho.",
-    "chatsHint": "Envia para este repositório privado as conversas guardadas, atuais e novas, de escrita, árvores com nome e companheiros, incluindo os documentos associados dentro do limite de tamanho. O Git pode manter as conversas apagadas.",
     "title": "Sincronização",
     "auto": "Sincronização automática",
     "on": "Ativada",
@@ -1371,7 +1367,7 @@
     "offline": "Offline · sincronização pendente",
     "lastSuccess": "Última sincronização concluída",
     "disabled": "A sincronização automática está desativada.",
-    "detail": "Sincroniza resumos de aprendizagem, favoritos, histórico de consultas, preferências e exclusões com este repositório privado. Obras, imagens e aparência também são sincronizadas. O Git pode manter versões anteriores.",
+    "detail": "Sincroniza registros de aprendizagem, respostas enviadas, conversas salvas com IA, documentos vinculados, favoritos, histórico de consultas, preferências e exclusões com este repositório privado. Obras, imagens e aparência também são sincronizadas. O Git pode manter versões anteriores.",
     "syncing": "Sincronizando…",
     "failed": "Sincronização não concluída. Tente novamente. Registros locais preservados.",
     "conflict": "Lotes em conflito preservados. Envios pausados.",
@@ -1441,10 +1437,6 @@
   "i18n_progressCopy": {
     "reading": "Leitura",
     "listening": "Escuta",
-    "unscored": "Salvo, sem pontuação",
-    "checkCorrect": "Correto na verificação",
-    "assisted": "Correto após ajuda",
-    "incorrect": "Incorreto",
     "details": "Ver respostas"
   },
   "meta": {
@@ -1638,7 +1630,7 @@
     "writingPrompt": "Crie um documento ou importe um arquivo do Word ou Markdown.",
     "subWriting": "Os rascunhos são salvos neste dispositivo. Restaure versões anteriores ou peça sugestões à IA.",
     "openWriting": "Abrir Escrita",
-    "subSettings": "Escolha um companheiro, faça backup do perfil ou sincronize resumos com um repositório privado do GitHub.",
+    "subSettings": "Escolha um companheiro, faça backup do perfil ou sincronize registros de aprendizagem com um repositório privado do GitHub.",
     "carousel": "Apresentação",
     "slideN": "Cartão {n} de 4"
   },

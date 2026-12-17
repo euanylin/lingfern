@@ -121,7 +121,7 @@ Attiva **Movimento** e trascina il costituente sul nuovo nodo padre. Ogni passag
 
 Apri **Teoria** per scegliere una configurazione, regolare le singole ipotesi e confrontare i due alberi. I nodi nascosti restano nell’analisi.
 
-Le bozze senza nome restano sul dispositivo. La sincronizzazione delle chat degli alberi con nome si attiva separatamente. **Salva** aggiunge una versione con nome alla cronologia. Esporta in JSON per continuare a modificare o in SVG, PNG, WebP, JPEG o PDF per la presentazione.
+Le bozze senza nome restano sul dispositivo. **Salva** aggiunge una versione con nome alla cronologia. Esporta in JSON per continuare a modificare o in SVG, PNG, WebP, JPEG o PDF per la presentazione.
 
 <a id="readme-offline"></a>
 
@@ -155,11 +155,11 @@ Il backup JSON dello spazio di scrittura ripristina copie dei documenti e delle 
 2. Crea un repository dati dedicato **privato** con un file README. Concedi l’accesso alla GitHub App, quindi seleziona e verifica il repository durante la configurazione.
 3. La sincronizzazione trasferisce riepiloghi di apprendimento, preferiti, cronologia, preferenze ed eliminazioni supportate. Quando è attiva carica anche le [versioni dei documenti](writing.md#github-sync) entro il limite di dimensione, comprese immagini incorporate e file Word. Le modifiche offline vengono inviate alla riconnessione.
 
-**Sincronizza la cronologia delle chat IA** · Carica in questo repository privato le chat salvate, presenti e future, di Scrittura, degli alberi con nome e dei compagni, insieme ai documenti collegati entro il limite di dimensione. Git può conservare le chat cancellate.
+Con la cronologia di apprendimento si sincronizzano titoli dei materiali, domande, risposte inviate e chat IA salvate, anche quelle precedenti ancora presenti sul dispositivo. Sono incluse le chat di Scrittura, degli alberi con nome e dei progetti dei compagni. Il documento collegato può essere caricato insieme alla chat. Le risposte non inviate restano sul dispositivo. Git può conservare copie eliminate.
 
 Se una revisione supera 220.000 byte in UTF-8, il testo rimane sul dispositivo. Esporta separatamente i documenti grandi. Se una modifica salvata non entra nella coda di sincronizzazione, riprova da Scrittura.
 
-La scheda mostra sincronizzazione in corso, completata, in attesa offline o errore e l’ultimo successo. Usa **Sincronizza ora / Riprova**, sospendi l’automatismo o scollega il repository nella configurazione. I dati in conflitto sono esportabili quando viene proposta la funzione di recupero. Sessioni complete, risposte e audio installato non vengono trasferiti: usa un backup per tutti i record.
+La scheda mostra sincronizzazione in corso, completata, in attesa offline o errore e l’ultimo successo. Usa **Sincronizza ora / Riprova**, sospendi l’automatismo o scollega il repository nella configurazione. I dati in conflitto sono esportabili quando viene proposta la funzione di recupero. Sessioni complete e audio installato non vengono trasferiti: usa un backup per tutti i record.
 
 **Scollega identità GitHub** termina le sessioni su tutti i dispositivi, disattiva i collegamenti di sincronizzazione, elimina le condivisioni attive e revoca le connessioni MCP. Dati locali e file del repository rimangono. Segui le istruzioni se la revoca su GitHub non è confermata. Puoi anche revocare singole condivisioni o connessioni MCP senza scollegare l’identità.
 

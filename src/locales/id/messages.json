@@ -1200,10 +1200,8 @@
     "shortNote": "Catatan, dokumen, karya dan gambar tidak terenkripsi. Paket, rekaman, ekstensi dan kunci tidak disertakan."
   },
   "progressRecords_summaryCopy": {
-    "only": "Hanya ringkasan. Jawaban asli tetap di perangkat asal.",
     "missing": "Versi materi yang diperlukan belum terpasang",
     "summaries": "Ringkasan tersinkron",
-    "correct": "Benar",
     "conflict": "Ringkasan berkonflik tidak dihitung dalam statistik.",
     "content": "Versi materi"
   },
@@ -1357,9 +1355,7 @@
     "failed": "Konflik tidak terbaca. Coba lagi."
   },
   "syncControls": {
-    "chats": "Sinkronkan riwayat obrolan AI",
     "chatsLocal": "Sebagian obrolan tetap di perangkat ini karena obrolan atau berkas terkait melebihi batas ukuran.",
-    "chatsHint": "Mengunggah obrolan lama dan baru yang tersimpan untuk tulisan, pohon bernama, dan desain teman ke repositori pribadi ini, termasuk dokumen terkait yang memenuhi batas ukuran. Obrolan yang dihapus dapat tetap ada dalam riwayat Git.",
     "title": "Sinkronisasi",
     "auto": "Sinkronisasi otomatis",
     "on": "Aktif",
@@ -1371,7 +1367,7 @@
     "offline": "Luring · menunggu sinkronisasi",
     "lastSuccess": "Sinkronisasi terakhir berhasil",
     "disabled": "Sinkronisasi otomatis nonaktif.",
-    "detail": "Menyinkronkan ringkasan belajar, markah, riwayat pencarian, preferensi, dan catatan penghapusan dengan repositori privat ini. Karya, gambar, dan tampilan juga disinkronkan. Riwayat Git bisa menyimpan versi lama.",
+    "detail": "Menyinkronkan riwayat belajar, jawaban yang dikirim, obrolan AI yang disimpan, dokumen terkait, markah, riwayat pencarian, preferensi, dan catatan penghapusan dengan repositori privat ini. Karya, gambar, dan tampilan juga disinkronkan. Riwayat Git bisa menyimpan versi lama.",
     "syncing": "Menyinkronkan…",
     "failed": "Sinkronisasi belum selesai. Coba lagi. Catatan lokal tetap.",
     "conflict": "Kelompok berkonflik dipertahankan. Unggahan dijeda.",
@@ -1441,10 +1437,6 @@
   "i18n_progressCopy": {
     "reading": "Membaca",
     "listening": "Menyimak",
-    "unscored": "Tersimpan, tanpa skor",
-    "checkCorrect": "Benar dalam pemeriksaan",
-    "assisted": "Benar setelah bantuan",
-    "incorrect": "Salah",
     "details": "Lihat jawaban"
   },
   "meta": {
@@ -1638,7 +1630,7 @@
     "writingPrompt": "Buat dokumen baru atau impor berkas Word atau Markdown.",
     "subWriting": "Draf tersimpan otomatis di perangkat ini. Pulihkan versi sebelumnya atau minta saran AI.",
     "openWriting": "Buka ruang menulis",
-    "subSettings": "Pilih teman, cadangkan profil, atau sinkronkan ringkasan belajar ke repositori GitHub pribadi.",
+    "subSettings": "Pilih teman, cadangkan profil, atau sinkronkan riwayat belajar ke repositori GitHub pribadi.",
     "carousel": "Ikhtisar fitur",
     "slideN": "Kartu {n} dari 4"
   },

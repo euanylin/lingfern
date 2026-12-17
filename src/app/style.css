@@ -578,7 +578,8 @@ button[aria-expanded]:is(:hover,:active),.sequence-choices>button:is(:hover,:act
 .disclosure-clip,.tree-format-menu-clip{align-self:start;min-height:0;display:flow-root}
 .disclosure-clip[hidden]{display:none}
 .history-entry-records{padding:0 18px 16px;border-top:1px solid var(--line)}.history-entry-records>section{padding-block:16px;border-bottom:1px solid var(--line)}.history-entry-records>section:last-child{border-bottom:0}.history-entry-records h3{font-size:1rem}
-.history-entry-heading>.history-entry-link:is(:focus-visible,[data-touch-active]){background:color-mix(in srgb,var(--ink) 4%,transparent);text-decoration:none}.history-entry-heading>.history-entry-link:focus-visible,.history-entry-heading>.history-records-toggle:focus-visible{outline:2px solid var(--focus);outline-offset:-3px;text-decoration:none}
+.history-entry-heading>.history-entry-link:is(:focus-visible,[data-touch-active]){background:color-mix(in srgb,var(--ink) 4%,transparent);text-decoration:none}.history-grid .history-entry-heading>:is(.history-entry-link,.history-records-toggle,.history-delete):focus-visible{outline:none;box-shadow:none;text-decoration:none;background:var(--button-hover)}
+@media(forced-colors:active){.history-grid .history-entry-heading>:is(.history-entry-link,.history-records-toggle,.history-delete):focus-visible{outline:2px solid Highlight;outline-offset:-3px}}
 @media(hover:hover) and (pointer:fine){.history-entry-heading>.history-entry-link:hover{background:color-mix(in srgb,var(--ink) 4%,transparent)}}@media(prefers-reduced-motion:reduce){.history-entry-heading>.history-entry-link,.history-records-toggle>svg,.disclosure-panel{transition:none}}
 .update-notice .update-action,.update-notice .update-later{border-radius:var(--corner-radius)}
 
@@ -754,12 +755,6 @@ html:has(#root>main.welcome-main){overflow:hidden}
 .github-identity .github-status-line[data-status=connected] .github-status-dot{background:var(--primary-surface)}
 .github-identity .service-disclosure>summary::after{position:static;flex:none;margin:0;line-height:1;color:var(--muted)}
 .settings-service-groups .github-identity .sync-controls{border-top:1px solid var(--line);padding-top:16px;margin-top:0}
-.sync-chats{display:flex;align-items:center;gap:16px;justify-content:space-between;min-height:52px;padding:8px 0;font-size:15px;cursor:pointer}
-.sync-chats span{min-width:0;overflow-wrap:anywhere}
-.sync-chats:has(input:focus-visible),.sync-chats[data-touch-active]{background:color-mix(in srgb,var(--ink) 4%,transparent);border-radius:var(--corner-radius)}
-@media(hover:hover) and (pointer:fine){.sync-chats:has(input:enabled):hover{background:color-mix(in srgb,var(--ink) 4%,transparent);border-radius:var(--corner-radius)}}
-.sync-chats input{width:20px;height:20px;flex:none;margin:0 8px;accent-color:var(--accent)}
-.sync-chats:has(input:disabled){cursor:default;opacity:.65}
 .sync-summary{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 12px;margin:8px 0 16px;color:var(--muted);font-size:13px}
 .sync-summary:empty{display:none}.sync-summary p{margin:0;font-size:inherit}.sync-summary [data-sync-status=error]{color:var(--error)}
 .sync-controls>.backup-actions{flex-direction:column;margin:0;gap:8px}
@@ -814,7 +809,19 @@ html:has(#root>main.welcome-main){overflow:hidden}
 /* Keep the document still while native modal surfaces own scrolling. */
 html:has(dialog:modal){overflow:hidden;scrollbar-gutter:var(--modal-gutter,auto)}dialog:modal{overscroll-behavior:contain}
 dialog::backdrop{left:calc(0px - var(--modal-left-gutter,0px));right:calc(0px - var(--modal-right-gutter,0px))}.task-detail:modal{right:calc(0px - var(--modal-right-gutter,0px))}@media(max-width:767px){.task-detail:modal{left:calc(0px - var(--modal-left-gutter,0px));width:auto;max-width:none}}
-.synced-summary-list{margin-top:16px}.history-summary-label{font-weight:400;text-align:start}#today-records .completion-timing{margin-top:24px}
+.synced-summary-list{margin-top:16px}.history-summary-label{font-weight:400;text-align:start;background:transparent}
+.history-entry-heading>.history-summary-label{align-items:stretch;transform:none}
+.history-summary-label>span{text-align:start}
+.history-summary-label[aria-expanded=true]>span{white-space:normal;overflow-wrap:anywhere}
+.history-entry-records .history-answer{white-space:pre-wrap;overflow-wrap:anywhere}
+.history-entry-records .history-download:first-child{margin-top:16px}
+.history-download{display:flex;align-items:center;gap:8px 12px;flex-wrap:wrap;margin-top:12px}
+.history-download .button{display:inline-flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:6px;padding:9px 14px;font-size:.875rem;max-width:100%;overflow-wrap:anywhere}
+.history-download svg{width:17px;height:17px}
+.history-download>span{flex:1 1 12rem;min-width:0;overflow-wrap:anywhere}
+.history-download>.error{width:100%;margin:0}
+.history-installed{margin-bottom:0}
+#today-records .completion-timing{margin-top:24px}
 
 /* Keep native disclosures and controlled menus aligned with Library flips. */
 /* Avoid rewrapping a long answer at every intermediate card width. */

@@ -72,8 +72,14 @@ const chatPart = z.strictObject({
   changes: z.string().max(chatFragmentLength).optional(), proposalCount: z.int().nonnegative().optional(),
 }).refine(p => (p.scope.area === 'tree' || p.changes === undefined)
   && (p.scope.area === 'writing' || p.proposalCount === undefined));
-// Growth art is opt-in through a saved choice. Keep private answers, notes and lesson materials out of sync.
+// Submitted answers travel separately from summaries. Never include drafts, private notes or full lessons.
 export const syncEventSchema = z.discriminatedUnion('type', [
+  base.extend({ type: z.literal('submitted_answer'), payload: z.strictObject({
+    recordId: reference, sessionId: reference, questionId: reference, rootId: reference, contentHash: hash,
+    title: z.string().max(500), prompt: z.string().max(4000),
+    answer: z.union([z.int().nonnegative(), z.string().max(4000), z.array(z.string().max(4000)).min(1).max(12)]),
+    selection: z.string().max(4000).optional(),
+  }).refine(value => typeof value.answer === 'number' ? !!value.selection : value.selection === undefined) }).strict(),
   base.extend({ type: z.literal('completion'), payload: z.object({ recordId: reference, sessionId: reference, questionId: reference, rootId: reference, goalId: reference, skill: z.enum(['reading', 'listening']), level: levelSchema, mode: z.enum(['practice', 'check']), contentHash: hash, scoringHash: hash.optional(), correct: z.boolean().nullable(), assistance }).strict() }).strict(),
   base.extend({ type: z.literal('exposure'), payload: z.object({ sessionId: reference, rootId: reference, materialId: reference, questionId: reference, variantGroup: reference }).strict() }).strict(),
   base.extend({ type: z.literal('saved_item'), payload: z.object({ memoryId: reference, saved: z.boolean(), reviewEnabled: z.boolean().optional() }).strict() }).strict(),
@@ -113,12 +119,22 @@ export const isGrowthEvent = (e: {type:string}) => e.type==='growth_change' || e
 export const isChatEvent = (e: { type: string }) => e.type === 'assistant_chat' || e.type === 'assistant_part';
 // New batches have recognizable file names so older clients can page through
 // the same repository without downloading data they cannot parse.
-export const batchExtension = (batchId: string) => /^lf[67]-[a-f0-9-]{36}$/.test(batchId) ? Number(batchId[2]) : 0;
-export const syncBatchSchema = z.object({ product: z.literal('Lingfern'), formatVersion: z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4), z.literal(5), z.literal(6), z.literal(7)]), profileId: profileIdSchema, deviceId: id, batchId: id, events: z.array(syncEventSchema).min(1).max(500) }).strict().superRefine((batch, ctx) => {
+export const batchExtension = (batchId: string) => /^lf[678]-[a-f0-9-]{36}$/.test(batchId) ? Number(batchId[2]) : 0;
+// Include both chats and answers. Keep older cursors scoped to the files
+// that client requested (6 = summaries, 7 = with chats, 8 = with answers).
+export const syncDownloadFormat = 9;
+export function visibleSyncBatch(batchId: string, view: number) {
+  const format = batchExtension(batchId);
+  if (format === 7) return view === 7 || view === syncDownloadFormat;
+  if (format === 8) return view === 8 || view === syncDownloadFormat;
+  return format <= view;
+}
+export const syncBatchSchema = z.object({ product: z.literal('Lingfern'), formatVersion: z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4), z.literal(5), z.literal(6), z.literal(7), z.literal(8)]), profileId: profileIdSchema, deviceId: id, batchId: id, events: z.array(syncEventSchema).min(1).max(500) }).strict().superRefine((batch, ctx) => {
   if (batchExtension(batch.batchId) !== (batch.formatVersion >= 6 ? batch.formatVersion : 0)
     || batch.events.some(event => isChatEvent(event) !== (batch.formatVersion === 7)
+      || (event.type === 'submitted_answer') !== (batch.formatVersion === 8)
       || (event.type === 'growth_activity') !== (batch.formatVersion === 6)))
-    ctx.addIssue({ code: 'custom', message: 'Activity and chat batches must be isolated' });
+    ctx.addIssue({ code: 'custom', message: 'Activity, answer and chat batches must be isolated' });
   if (batch.events.some(event => isGrowthEvent(event)!==(batch.formatVersion===5))) ctx.addIssue({ code:'custom',message:'Growth requires isolated format 5 batches' });
   if (batch.events.some(event => (event.type === 'writing_version') !== (batch.formatVersion === 4))) ctx.addIssue({ code: 'custom', message: 'Writing requires isolated format 4 batches' });
   if (batch.formatVersion < 3 && batch.events.some(hasTreeLookup)) ctx.addIssue({ code: 'custom', message: 'Tree lookups require batch format 3' });

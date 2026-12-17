@@ -2,8 +2,8 @@ import { beforeEach, expect, it } from 'vitest';
 import { chatQueueKey, readChats, removeChat, saveChat, type ChatScope, type Conversation } from '../src/data/assistantChats';
 import { prepareChatUploads } from '../src/data/assistantSync';
 import { db, profiles, settings, syncClocks, syncEvents } from '../src/data/db';
-import { allowSyncUpload, readSyncConsent, setChatSync, stopSyncUpload } from '../src/data/syncClient';
-import { confirmSyncBatch, nextSyncUpload, pendingSyncBatch, receiveSyncBatch, type StoredBatch } from '../src/data/sync';
+import { allowSyncUpload, readSyncConsent, uploadSyncBatch, stopSyncUpload } from '../src/data/syncClient';
+import { syncConflictReport, confirmSyncBatch, nextSyncUpload, pendingSyncBatch, receiveSyncBatch, type StoredBatch } from '../src/data/sync';
 import { validateSyncBatch } from '../src/shared/sync';
 import { exportBackup, inspectBackup } from '../src/data/backup';
 import { applyWritingSync } from '../src/data/writingSync';
@@ -39,7 +39,7 @@ async function seal(profile = 'a') {
   await stage(profile);
   const out: StoredBatch[] = [];
   for (;;) {
-    const row = await pendingSyncBatch(profile, db, { includeChats: true });
+    const row = await pendingSyncBatch(profile);
     if (!row) return out;
     out.push(row);
     await confirmSyncBatch(profile, row.deviceId, row.batchId, row.hash);
@@ -67,36 +67,47 @@ it('retains local chats on first account setup without inheriting consent or cro
   expect(await readChats({ ...writing, profileId: other })).toEqual([]);
 });
 
-it('requires fresh per-binding opt-in even for in-flight or previously acknowledged chats, and excludes them from ZIP', async () => {
+it('keeps local chats through a pause, rejects stale uploads and excludes chats from ZIP', async () => {
+  const prior = (await readSyncConsent('a'))!;
+  await stopSyncUpload('a', scope);
   const chat = sample();
   await saveChat(writing, chat);
-  expect(await pendingSyncBatch('a')).toBeUndefined();
-  const prior = (await readSyncConsent('a'))!;
-  await setChatSync('a', scope, true);
   await expect(prepareChatUploads('a', prior.id)).rejects.toThrow('SYNC_CONSENT_CHANGED');
+  expect(await pendingSyncBatch('a')).toBeUndefined();
+  const current = await allowSyncUpload('a', scope, summary);
   await stage();
-  const row = (await nextSyncUpload('a', scope, db, { includeChats: true }))!;
+  const row = (await nextSyncUpload('a', scope))!;
   expect(row.batch.formatVersion).toBe(7);
   await expect(validateSyncBatch({ ...row.batch, formatVersion: 1 })).rejects.toThrow();
-  await setChatSync('a', scope, false);
-  expect(await nextSyncUpload('a', scope)).toBeUndefined();
-  expect(await pendingSyncBatch('a')).toBeUndefined();
+  await stopSyncUpload('a', scope);
+  await expect(uploadSyncBatch('a', current)).rejects.toThrow('SYNC_CONSENT_CHANGED');
+  expect(await readChats(writing)).toEqual([chat]);
   await confirmSyncBatch('a', row.deviceId, row.batchId, row.hash);
   const replacement = { ...scope, bindingVersion: 'b'.repeat(43) };
-  await setChatSync('a', scope, true);
-  await stopSyncUpload('a', scope);
-  const changed = await allowSyncUpload('a', replacement, { ...summary, bindings: [{ ...summary.bindings[0], bindingVersion: replacement.bindingVersion }] });
-  expect(changed.chats).toBeUndefined();
-  expect(await nextSyncUpload('a', replacement)).toBeUndefined();
+  await allowSyncUpload('a', replacement, { ...summary, bindings: [{ ...summary.bindings[0], bindingVersion: replacement.bindingVersion }] });
+  expect((await nextSyncUpload('a', replacement))?.batchId).toBe(row.batchId);
   const archive = (await inspectBackup(await exportBackup('a'))).records;
   expect(JSON.stringify(archive)).not.toContain('Private synthetic question');
   expect(archive.syncEvents).toHaveLength(0);
   expect(archive.syncBatches).toHaveLength(0);
 });
 
+it('keeps chat text out of conflict diagnostics for both versions', async () => {
+  await saveChat(writing, sample());
+  const [row] = await seal();
+  await receive([row]);
+  const changed = structuredClone(row.batch);
+  const part = changed.events.find(event => event.type === 'assistant_part')!;
+  part.payload.content = 'Incoming private text';
+  const { hash } = await validateSyncBatch(changed);
+  expect(await receiveSyncBatch('b', changed, hash)).toBe('conflict');
+  const report = JSON.stringify(await syncConflictReport('b', hash));
+  expect(report).toContain(part.id);
+  expect(report).not.toMatch(/Private synthetic|Synthetic reply|Incoming private/);
+});
+
 it('assembles long Unicode conversations across reordered pages, reuses unchanged parts and propagates a clear', async () => {
   const chat = sample();
-  await setChatSync('a', scope, true);
   await saveChat(writing, chat);
   const initial = await seal();
   await receive(initial);
@@ -114,7 +125,6 @@ it('assembles long Unicode conversations across reordered pages, reuses unchange
   expect(await readChats(peer)).toEqual([long]);
   expect(await seal()).toEqual([]);
   await select('b');
-  await setChatSync('b', scope, true);
   await removeChat(peer, chat.id);
   await receive(await seal('b'), 'a');
   await receive(extra);
@@ -129,7 +139,6 @@ it('backfills only the linked Writing document, strips request fields and clears
   const local = { ...writing, target: doc.id }, peer = { ...local, profileId: 'b' };
   const chat = sample();
   await saveChat(local, { ...chat, messages: chat.messages.map(line => ({ ...line, key: 'secret-key', attachments: ['private attachment'] })) });
-  await setChatSync('a', scope, true);
   const rows = await seal();
   expect(JSON.stringify(rows)).not.toMatch(/Unrelated|secret-key|private attachment/);
   await receive(rows);
@@ -149,7 +158,6 @@ it('leaves an oversized unlinked document and its chat local without blocking an
   const local = { ...writing, target: doc.id }, chat = sample(), other = sample();
   await saveChat(local, chat);
   await saveChat(writing, other);
-  await setChatSync('a', scope, true);
   const rows = await seal();
   expect(JSON.stringify(rows)).not.toContain(chat.id);
   expect((await settings.get(chatQueueKey('a')))?.value).toMatch(/^partial:/);
@@ -158,7 +166,7 @@ it('leaves an oversized unlinked document and its chat local without blocking an
   expect(await readChats({ ...writing, profileId: 'b' })).toEqual([other]);
 });
 
-it('keeps long tree replies, change logs and whole threads through local saves and opt-in sync',async()=>{
+it('keeps long tree replies, change logs and whole threads through local saves and automatic sync',async()=>{
   const diagram = drawTree('[S [NP Birds] [VP sing]]');
   const snapshotId = await recordTree('a','Birds',diagram);
   const workId = crypto.randomUUID();
@@ -168,7 +176,6 @@ it('keeps long tree replies, change logs and whole threads through local saves a
   await saveTreeDraft('a',{workId,snapshotId,title:'Birds',source:'Birds sing',diagram,form:'constituency',generated:false,
     chatId:chat.id,chat:chat.messages,chatUpdated:chat.updated});
   expect((await readTreeDraft('a'))?.chat).toEqual(chat.messages);
-  await setChatSync('a',scope,true);
   const rows=await seal();
   await receive(rows);
   expect(await readChats({profileId:'b',area:'tree',target:crypto.randomUUID(),snapshotId})).toEqual([chat]);
@@ -183,7 +190,6 @@ it('links active and archived tree chats to the named snapshot only, without shi
   await saveTreeDraft('a', draft, [{ ...draft, workId: crypto.randomUUID(), title: undefined,
     chat: [{ role: 'user', content: 'Unsaved tree' }] }]);
   await saveChat({ profileId: 'a', area: 'tree', target: workId }, prior);
-  await setChatSync('a', scope, true);
   const rows = await seal();
   expect(JSON.stringify(rows)).not.toContain('Unsaved tree');
   await receive(rows);
@@ -192,7 +198,6 @@ it('links active and archived tree chats to the named snapshot only, without shi
   expect(await readChats({ ...peer, snapshotId: crypto.randomUUID() })).toEqual([]);
   expect(await readChats({ ...peer, snapshotId: undefined })).toEqual([]);
   await select('b');
-  await setChatSync('b', scope, true);
   await removeChat(peer, chat.id);
   await receive(await seal('b'), 'a');
   await restoreTreeChats('a', [draft]);
@@ -200,14 +205,14 @@ it('links active and archived tree chats to the named snapshot only, without shi
   expect(draft.chatId).not.toBe(chat.id);
 });
 
-it('keeps companion conversations transient by default and transfers only saved work history on opt-in', async () => {
+it('syncs saved companion conversations after resuming and propagates deletions', async () => {
   const work = { ...cat(), id: 'miso', name: 'Miso' }, chat = sample();
   const edit = { id: work.id, work, chat, apply: true, look: {} };
   const target: ChatScope = { profileId: 'a', area: 'growth', target: work.id };
+  await stopSyncUpload('a', scope);
   await commitGarden('a', '', edit);
-  expect(await readChats(target)).toEqual([]);
-  await setChatSync('a', scope, true);
-  await commitGarden('a', (await readGarden('a')).stamp, edit);
+  expect(await readChats(target)).toEqual([chat]);
+  await allowSyncUpload('a', scope, summary);
   await receive(await seal());
   const peer = { ...target, profileId: 'b' };
   expect((await readGarden('b')).selected).toBe(work.id);

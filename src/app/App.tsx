@@ -17,7 +17,7 @@ import { purgeDeletedRecords, restartPractice } from '../data/deletion';
 import { installedOfflineGroups } from '../data/offline';
 import { loadCachedRuntimeResources } from '../data/runtimeResources';
 import { activeCombinedPractice, activeCorpusPractice, selectPractice } from '../data/practice';
-import { mergeLearningRecords, progressRecords, type CompletionSummary, type ResolvedSummary } from '../data/progress';
+import { mergeLearningRecords, progressRecords, type CompletionSummary, type SubmittedAnswer, type ResolvedSummary } from '../data/progress';
 import { installedSourcePacks } from '../data/sourcePacks';
 import { readSyncEvents } from '../data/sync';
 import { startSyncSchedule } from '../data/syncSchedule';
@@ -49,6 +49,7 @@ import { activateUpdateWithSaveBarrier } from './activateUpdateWithSaveBarrier';
 import type { UpdateCandidate } from './serviceWorkerUpdate';
 import { useAppUpdate } from './useAppUpdate';
 import { PreferencePicker } from './SettingsPicker';
+import { HistoryResources } from './HistoryResources';
 import { TaskCatalogue } from './TaskCatalogue';
 import { TaskDetail } from './TaskDetail';
 import { touchFeedback } from './touchFeedback';
@@ -283,6 +284,7 @@ export function App({ initialPage, initialInterface }: { initialPage?: PublicPag
   const [records, setRecords] = useState<Attempt[]>([]);
   const [summaries, setSummaries] = useState<ResolvedSummary[]>([]);
   const [remoteActivity, setRemoteActivity] = useState<Awaited<ReturnType<typeof mergeLearningRecords>>['activity']>([]);
+  const [syncedAnswers, setSyncedAnswers] = useState(new Map<string, SubmittedAnswer>());
   const [unavailableSummaries, setUnavailableSummaries] = useState<CompletionSummary[]>([]);
   const [timingRows, setTimingRows] = useState<CompletionTime[]>([]);
   const [summaryConflicts, setSummaryConflicts] = useState(0);
@@ -346,7 +348,7 @@ export function App({ initialPage, initialInterface }: { initialPage?: PublicPag
           await Promise.all([loadUiLocale(nextLocale), loadInstructionLocale(nextLocale)]);
           return { ...snapshot, nextLocale };
         }),
-        syncClocks.get(profileId), readSyncEvents(profileId, db, ['completion', 'completion_timing', 'deletion', 'growth_activity']),
+        syncClocks.get(profileId), readSyncEvents(profileId, db, ['completion', 'completion_timing', 'deletion', 'growth_activity', 'submitted_answer']),
         todayLookups,
       ]);
       const available = (await Promise.all(imported.map(async pack => await communityPackageReady(pack) ? pack : undefined))).filter(pack => pack !== undefined);
@@ -369,7 +371,7 @@ export function App({ initialPage, initialInterface }: { initialPage?: PublicPag
       setCommunityLessons(importedLessons);
       setLocalCorpus(available.some(pack => !!pack.corpus?.records.length));
       setLocalSpoken(available.some(pack => !!pack.spoken?.records.length));
-      setTimingRows(effective.timingRows); setSummaries(effective.summaries); setRemoteActivity(effective.activity); setUnavailableSummaries(effective.unavailable); setSummaryConflicts(effective.conflicting.size);
+      setTimingRows(effective.timingRows); setSummaries(effective.summaries); setSyncedAnswers(effective.answers); setRemoteActivity(effective.activity); setUnavailableSummaries(effective.unavailable); setSummaryConflicts(effective.conflicting.size);
       if (currentProfile.current !== profileId) setCombinedTopicsChanged(false);
       currentProfile.current = profileId; setSelectedProfile(profile);
       setLogicalProfile(logicalProfileId);
@@ -503,7 +505,7 @@ export function App({ initialPage, initialInterface }: { initialPage?: PublicPag
     const observer = liveQuery(async () => {
       const ids = await Promise.all([
         attempts.where('profileId').equals(activeProfile).primaryKeys(),
-        db.table('syncEvents').where('[profileId+type]').anyOf(['completion', 'completion_timing', 'deletion', 'growth_activity'].map(type => [activeProfile,type])).primaryKeys(),
+        db.table('syncEvents').where('[profileId+type]').anyOf(['completion', 'completion_timing', 'deletion', 'growth_activity', 'submitted_answer'].map(type => [activeProfile,type])).primaryKeys(),
       ]);
       return JSON.stringify(ids);
     }).subscribe({ next(value) {
@@ -835,8 +837,10 @@ export function App({ initialPage, initialInterface }: { initialPage?: PublicPag
         <a className="records-back back-button" href="/today" aria-label={t.today}><span dir="ltr" aria-hidden="true">←</span></a>
         <h1>{t.progress}</h1>
         {!history.length && !records.length && !hasProgressSummaries && !timingRows.length && <p className="progress-empty">{t.empty}</p>}
-        {history.length > 0 && <PageSection locale={locale} directEntry={directEntry}><SessionHistory history={history} records={records} locale={locale} profileId={activeProfile} onChange={load}/></PageSection>}
-        {hasProgressSummaries && <PageSection locale={locale} directEntry={directEntry}><ProgressRecords locale={locale} summaries={summaries} unavailable={unavailableSummaries} conflicts={summaryConflicts} profileId={activeProfile} onChange={load}/></PageSection>}
+        {(history.length > 0 || hasProgressSummaries) && <HistoryResources key={activeProfile} onInstalled={load} locale={locale} online={online} profileId={activeProfile} installed={offlineSnapshot?.profileId === activeProfile ? offlineSnapshot.groups : undefined}>
+          {history.length > 0 && <PageSection locale={locale} directEntry={directEntry}><SessionHistory history={history} records={records} locale={locale} profileId={activeProfile} onChange={load}/></PageSection>}
+          {hasProgressSummaries && <PageSection locale={locale} directEntry={directEntry}><ProgressRecords answers={syncedAnswers} locale={locale} summaries={summaries} unavailable={unavailableSummaries} conflicts={summaryConflicts} profileId={activeProfile} onChange={load}/></PageSection>}
+        </HistoryResources>}
         {timingRows.length > 0 && <PageSection locale={locale} directEntry={directEntry}><CompletionTiming key={activeProfile} locale={locale} profileId={activeProfile} rows={timingRows} onChange={load}/></PageSection>}
         </section> : path === '/library' ? <div className="library-page"><div className="library-page-heading"><h1>{t.library}</h1><div className="library-history-entry"><a className="button records-link" href="/library/history">{lookupHistoryCopy[locale].entry}</a></div></div><section className="library-references"><h2>{t.references}</h2>{[
           { path: 'dictionary', title: t.dictionaryEntry },

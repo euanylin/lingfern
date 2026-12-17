@@ -1,3 +1,4 @@
+import { historySourceModule } from './scripts/history-sources.ts';
 import { readFileSync, readdirSync, unlinkSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { createHash } from 'node:crypto';
@@ -77,7 +78,7 @@ export default defineConfig(({ mode }) => ({
     __LINGFERN_IPA_AUDIO_INDEX__: ipaAudioIndex(),
     __LINGFERN_IPA_SOUND_SOURCES__: audioCredits('public/ipa/PHONEME_SOURCES.json'),
     __LINGFERN_RULE_HASHES__: JSON.stringify({ scoring: createHash('sha256').update(readFileSync('src/shared/content.ts')).update(readFileSync('src/shared/practiceQuantity.ts')).digest('hex'), generator: generatorHash() }) },
-  plugins: [buildModules(), publicPrerender(), {
+  plugins: [historySourceModule(), buildModules(), publicPrerender(), {
     name: 'public-inputs', apply: 'serve', enforce: 'pre',
     resolveId(source, importer) {
       if (!importer || !source.startsWith('.')) return;

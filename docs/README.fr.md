@@ -121,7 +121,7 @@ Activez **Déplacement** et faites glisser le constituant sur son nouveau nœud 
 
 Dans **Théorie**, choisissez un préréglage, ajustez les hypothèses et comparez les deux arbres. Les nœuds masqués restent dans l’analyse.
 
-Les brouillons sans nom restent sur cet appareil. La synchronisation des conversations des arbres nommés s’active séparément. **Enregistrer** ajoute une version nommée à l’historique. Exportez en JSON pour poursuivre les modifications, ou en SVG, PNG, WebP, JPEG ou PDF pour la présentation.
+Les brouillons sans nom restent sur cet appareil. **Enregistrer** ajoute une version nommée à l’historique. Exportez en JSON pour poursuivre les modifications, ou en SVG, PNG, WebP, JPEG ou PDF pour la présentation.
 
 <a id="readme-offline"></a>
 
@@ -155,11 +155,11 @@ La sauvegarde JSON de rédaction restaure des copies des documents et des extens
 2. Créez un dépôt de données dédié **privé** avec un fichier README. Donnez accès à la GitHub App, puis sélectionnez et vérifiez le dépôt pendant la configuration.
 3. La synchronisation transfère les résumés d’apprentissage, favoris, recherches, préférences et suppressions prises en charge. Une fois activée, elle envoie aussi les [versions des documents](writing.md#github-sync) respectant la limite de taille, images intégrées et fichiers Word compris. Les modifications hors ligne sont envoyées à la reconnexion.
 
-**Synchroniser les conversations IA** · Envoie à ce dépôt privé les conversations enregistrées, actuelles et futures, liées à la rédaction, aux arbres nommés et aux compagnons, ainsi que les documents associés respectant la limite de taille. Git peut conserver les conversations effacées.
+Les titres des supports, les questions, les réponses envoyées et les conversations IA enregistrées se synchronisent avec l’historique d’apprentissage, y compris les anciennes données encore présentes sur l’appareil. Cela concerne la rédaction, les arbres nommés et les créations de compagnons. Un document lié peut accompagner sa conversation. Les réponses non envoyées restent sur l’appareil. Git peut conserver des copies supprimées.
 
 Au-delà de 220 000 octets en UTF-8 par révision, le texte reste sur cet appareil. Exportez les documents volumineux séparément. Si une modification enregistrée ne rejoint pas la file de synchronisation, choisissez **Réessayer** dans Rédaction.
 
-La carte indique synchronisation en cours, terminée, en attente hors ligne ou échec, ainsi que la dernière réussite. Utilisez **Synchroniser / Réessayer**, suspendez l’automatisme ou détachez le dépôt dans la configuration. Les données conflictuelles sont exportables lorsque cette récupération est proposée. Sessions complètes, réponses et audio ne sont pas transférés : utilisez une sauvegarde pour tous les enregistrements.
+La carte indique synchronisation en cours, terminée, en attente hors ligne ou échec, ainsi que la dernière réussite. Utilisez **Synchroniser / Réessayer**, suspendez l’automatisme ou détachez le dépôt dans la configuration. Les données conflictuelles sont exportables lorsque cette récupération est proposée. Sessions complètes et audio ne sont pas transférés : utilisez une sauvegarde pour tous les enregistrements.
 
 **Déconnecter l’identité GitHub** ferme les sessions sur tous les appareils, désactive les liaisons de synchronisation, supprime les partages actifs et révoque les connexions MCP. Données locales et fichiers du dépôt restent. Suivez les instructions si la révocation côté GitHub n’est pas confirmée. Vous pouvez aussi révoquer un partage ou une connexion MCP sans déconnecter l’identité.
 

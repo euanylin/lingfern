@@ -1200,10 +1200,8 @@
     "shortNote": "Unverschlüsselte Lerndaten, Dokumente und Werke mit Bildern. Ohne Pakete, Aufnahmen, Erweiterungen und Schlüssel."
   },
   "progressRecords_summaryCopy": {
-    "only": "Nur Zusammenfassung. Originalantworten bleiben auf dem Antwortgerät.",
     "missing": "Benötigte Materialversion nicht installiert",
     "summaries": "Synchronisierte Zusammenfassungen",
-    "correct": "Richtig",
     "conflict": "Widersprüchliche Zusammenfassungen zählen nicht zur Statistik.",
     "content": "Materialversion"
   },
@@ -1357,9 +1355,7 @@
     "failed": "Konflikte nicht lesbar. Erneut versuchen."
   },
   "syncControls": {
-    "chats": "KI-Chatverlauf synchronisieren",
     "chatsLocal": "Einige Chats bleiben auf diesem Gerät, da sie oder ihre verknüpften Dateien zu groß sind.",
-    "chatsHint": "Lädt bisherige und neue gespeicherte Chats zu Texten, benannten Bäumen und Begleitern sowie verknüpfte Dokumente innerhalb des Größenlimits in dieses private Repository hoch. Gelöschte Chats können im Git-Verlauf verbleiben.",
     "title": "Synchronisierung",
     "auto": "Automatisch synchronisieren",
     "on": "Ein",
@@ -1371,7 +1367,7 @@
     "offline": "Offline · Synchronisierung ausstehend",
     "lastSuccess": "Letzte erfolgreiche Synchronisierung",
     "disabled": "Die automatische Synchronisierung ist ausgeschaltet.",
-    "detail": "Synchronisiert Lernzusammenfassungen, Lesezeichen, Suchverlauf, Einstellungen und Löschungen mit diesem privaten Repository. Werke, Bilder und Aussehen werden ebenfalls synchronisiert. Git kann frühere Versionen behalten.",
+    "detail": "Synchronisiert Lernverlauf, abgegebene Antworten, gespeicherte KI-Chats, verknüpfte Dokumente, Lesezeichen, Suchverlauf, Einstellungen und Löschungen mit diesem privaten Repository. Werke, Bilder und Aussehen werden ebenfalls synchronisiert. Git kann frühere Versionen behalten.",
     "syncing": "Synchronisieren…",
     "failed": "Synchronisierung unvollständig. Erneut versuchen. Lokale Aufzeichnungen bleiben.",
     "conflict": "Konfliktstapel erhalten. Upload pausiert.",
@@ -1441,10 +1437,6 @@
   "i18n_progressCopy": {
     "reading": "Lesen",
     "listening": "Hören",
-    "unscored": "Gespeichert, unbewertet",
-    "checkCorrect": "In Prüfung richtig",
-    "assisted": "Nach Hilfe richtig",
-    "incorrect": "Falsch",
     "details": "Antworten ansehen"
   },
   "meta": {
@@ -1638,7 +1630,7 @@
     "writingPrompt": "Neues Dokument erstellen oder eine Word- oder Markdown-Datei importieren.",
     "subWriting": "Entwürfe werden lokal gespeichert. Frühere Versionen und KI-Feedback sind auf Wunsch verfügbar.",
     "openWriting": "Schreibbereich öffnen",
-    "subSettings": "Begleiter wählen, Profil sichern oder Lernübersichten mit einem privaten GitHub-Repository abgleichen.",
+    "subSettings": "Begleiter wählen, Profil sichern oder Lerndaten mit einem privaten GitHub-Repository abgleichen.",
     "carousel": "Funktionsübersicht",
     "slideN": "Karte {n} von 4"
   },

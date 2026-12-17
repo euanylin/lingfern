@@ -121,7 +121,7 @@ Aktifkan **Pemindahan** dan seret konstituen ke simpul induk baru. Setiap langka
 
 Buka **Teori** untuk memilih prasetel, menyesuaikan asumsi dan membandingkan kedua pohon. Simpul yang disembunyikan tetap tersimpan dalam analisis.
 
-Draf tanpa nama tetap di perangkat ini. Sinkronisasi obrolan untuk pohon bernama dapat diaktifkan secara terpisah. **Simpan** menambahkan salinan bernama ke riwayat. Ekspor JSON untuk pengeditan lanjutan atau SVG, PNG, WebP, JPEG atau PDF untuk presentasi.
+Draf tanpa nama tetap di perangkat ini. **Simpan** menambahkan salinan bernama ke riwayat. Ekspor JSON untuk pengeditan lanjutan atau SVG, PNG, WebP, JPEG atau PDF untuk presentasi.
 
 <a id="readme-offline"></a>
 
@@ -155,11 +155,11 @@ Cadangan JSON ruang kerja Menulis memulihkan salinan dokumen dan ekstensi yang d
 2. Buat repositori data khusus yang **privat** dengan berkas README. Beri GitHub App akses ke repositori itu, lalu pilih dan verifikasi saat penyiapan.
 3. Sinkronisasi mencakup ringkasan belajar, markah, riwayat pencarian, preferensi, dan penghapusan yang didukung. Jika diaktifkan, [versi dokumen](writing.md#github-sync) yang memenuhi batas ukuran juga diunggah beserta gambar tersemat dan berkas Word. Perubahan luring dikirim saat tersambung kembali.
 
-**Sinkronkan riwayat obrolan AI** · Mengunggah obrolan lama dan baru yang tersimpan untuk tulisan, pohon bernama, dan desain teman ke repositori pribadi ini, termasuk dokumen terkait yang memenuhi batas ukuran. Obrolan yang dihapus dapat tetap ada dalam riwayat Git.
+Riwayat belajar disinkronkan bersama judul materi, soal, jawaban yang dikirim, dan obrolan AI yang disimpan, termasuk data lama yang masih ada di perangkat. Obrolan mencakup tulisan, pohon bernama, dan desain teman. Dokumen terkait juga dapat diunggah bersama obrolan. Jawaban yang belum dikirim tetap di perangkat. Riwayat Git dapat menyimpan salinan yang dihapus.
 
 Jika satu revisi melebihi 220.000 byte dalam UTF-8, teksnya hanya tersimpan di perangkat ini. Ekspor dokumen besar secara terpisah. Jika perubahan yang sudah tersimpan gagal masuk ke antrean sinkronisasi, coba lagi di Menulis.
 
-Kartu menampilkan sedang sinkron, sudah sinkron, menunggu offline, atau gagal serta waktu keberhasilan terakhir. Gunakan **Sinkronkan sekarang / Coba lagi**, jeda sinkronisasi otomatis, atau putuskan ikatan repositori saat pengaturan. Data konflik dapat diekspor saat pemulihan ditawarkan. Sesi lengkap, jawaban, dan audio terpasang tidak ditransfer; gunakan cadangan untuk catatan lengkap.
+Kartu menampilkan sedang sinkron, sudah sinkron, menunggu offline, atau gagal serta waktu keberhasilan terakhir. Gunakan **Sinkronkan sekarang / Coba lagi**, jeda sinkronisasi otomatis, atau putuskan ikatan repositori saat pengaturan. Data konflik dapat diekspor saat pemulihan ditawarkan. Sesi lengkap dan audio terpasang tidak ditransfer; gunakan cadangan untuk catatan lengkap.
 
 **Putuskan identitas GitHub** mengakhiri sesi situs pada semua perangkat, menonaktifkan ikatan sinkronisasi, menghapus berbagi aktif, dan mencabut koneksi MCP. Catatan lokal dan berkas repositori tetap ada. Ikuti petunjuk jika pencabutan di GitHub tidak terkonfirmasi. Anda juga dapat mencabut satu berbagi atau koneksi MCP tanpa memutuskan identitas.
 

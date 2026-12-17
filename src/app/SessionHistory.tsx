@@ -1,3 +1,4 @@
+import { SessionDownloads } from './HistoryResources';
 import { GradeDetails } from './api/PracticeGrading';
 import { useMemo, useState } from 'react';
 import { contentText, messages, instructionLanguage, translateInstruction } from '../locales';
@@ -53,6 +54,7 @@ function HistoryEntry({ session: s, records, locale, profileId, onChange }: Omit
       {skipped.map(item => <section key={item.question.id}><h3 lang="en">{item.question.prompt}</h3><p>{messages('workspace')[locale].skipped}</p></section>)}
       </>}
       <GutenbergLicence sourceUrl={s.lesson.materials.find(material => isGutenbergSource(material.credit?.sourceUrl))?.credit?.sourceUrl} locale={locale}/>
+      <SessionDownloads lesson={s.lesson}/>
     </div>}</DisclosurePanel>
   </article>;
 }

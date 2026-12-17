@@ -121,7 +121,7 @@ Activa **Movimiento** y arrastra el constituyente hasta su nuevo nodo padre. Cad
 
 Abre **Teoría** para elegir un ajuste predefinido, modificar hipótesis concretas y comparar los dos árboles. Los nodos ocultos se conservan en el análisis.
 
-Los borradores sin nombre quedan en el dispositivo. Puedes activar por separado la sincronización de chats de árboles con nombre. **Guardar** añade una instantánea con nombre al historial. Exporta JSON para seguir editando o SVG, PNG, WebP, JPEG o PDF para presentar el árbol.
+Los borradores sin nombre quedan en el dispositivo. **Guardar** añade una instantánea con nombre al historial. Exporta JSON para seguir editando o SVG, PNG, WebP, JPEG o PDF para presentar el árbol.
 
 <a id="readme-offline"></a>
 
@@ -155,11 +155,11 @@ La copia JSON del espacio de escritura restaura copias de los documentos y las e
 2. Crea un repositorio de datos **privado** con un archivo README. Concede acceso a la GitHub App y selecciona y verifica el repositorio durante la configuración.
 3. Se sincronizan los resúmenes de aprendizaje, marcadores, consultas, preferencias y eliminaciones compatibles. Al activar la sincronización también se suben las [versiones de documentos](writing.md#github-sync) que cumplen el límite de tamaño, con imágenes incrustadas y archivos de Word. Los cambios sin conexión se envían al volver a conectarte.
 
-**Sincronizar el historial de chats con IA** · Sube a este repositorio privado los chats guardados, tanto actuales como nuevos, de Escritura, árboles con nombre y compañeros, junto con los documentos vinculados que no superen el límite de tamaño. Git puede conservar los chats borrados.
+El historial de aprendizaje incluye títulos, preguntas, respuestas enviadas y chats con IA guardados, también los anteriores que queden en el dispositivo. Se sincronizan los chats de Escritura, los árboles con nombre y los diseños de compañeros. El documento vinculado puede subirse con su chat. Las respuestas sin enviar se quedan en el dispositivo. Git puede conservar copias eliminadas.
 
 Si una revisión supera los 220.000 bytes en UTF-8, el texto se conserva en el dispositivo. Exporta los documentos grandes por separado. Si un cambio guardado no entra en la cola de sincronización, reinténtalo desde Escritura.
 
-La tarjeta muestra sincronizando, sincronizado, pendiente sin conexión o error y la última sincronización correcta. Usa **Sincronizar ahora / Reintentar**, pausa el modo automático o desvincula el repositorio en la configuración. Los conflictos pueden exportarse cuando aparezca la recuperación. No se transfieren sesiones completas, respuestas ni audio instalado: usa copias de seguridad para todos los registros.
+La tarjeta muestra sincronizando, sincronizado, pendiente sin conexión o error y la última sincronización correcta. Usa **Sincronizar ahora / Reintentar**, pausa el modo automático o desvincula el repositorio en la configuración. Los conflictos pueden exportarse cuando aparezca la recuperación. No se transfieren sesiones completas ni audio instalado: usa copias de seguridad para todos los registros.
 
 **Desconectar identidad de GitHub** cierra las sesiones en todos los dispositivos, desactiva las vinculaciones de sincronización, elimina los elementos compartidos activos y revoca las conexiones MCP. Los registros locales y archivos del repositorio permanecen. Sigue las instrucciones si no se confirma la revocación en GitHub. También puedes revocar un elemento o conexión MCP sin desconectar la identidad.
 

@@ -1,7 +1,7 @@
 import Dexie from 'dexie';
 import { incrementSyncCounter, maxSyncCounter, type SyncCounter } from '../shared/syncCounter';
 import { db } from './db';
-import { batchExtension, isChatEvent, isGrowthEvent, assertSyncObservation, canonicalJson, hasExtendedSyncCounter, hasTreeLookup, legacyKeyEvent, syncAcknowledgementSchema, syncDownloadScopeSchema, syncKnownFilesSchema, syncChangesSchema, compareSyncEvents, mergeSyncEvents, syncEventSchema, validateSyncBatch, syncByteLimit, syncReferenceLimit, type SyncBatch, type SyncEvent, type SyncDownloadScope } from '../shared/sync';
+import { batchExtension, visibleSyncBatch, isChatEvent, isGrowthEvent, assertSyncObservation, canonicalJson, hasExtendedSyncCounter, hasTreeLookup, legacyKeyEvent, syncAcknowledgementSchema, syncDownloadScopeSchema, syncKnownFilesSchema, syncChangesSchema, compareSyncEvents, mergeSyncEvents, syncEventSchema, validateSyncBatch, syncByteLimit, syncReferenceLimit, type SyncBatch, type SyncEvent, type SyncDownloadScope } from '../shared/sync';
 import { profileIdSchema } from '../shared/repository';
 
 export type StoredEvent = SyncEvent & { profileId: string; batchId?: string };
@@ -52,12 +52,11 @@ export function treeSnapshotFits(row: StoredEvent, logicalProfileId: string) {
 }
 
 export const writingCheckpointInterval = 30_000;
-type UploadOptions = { skipWriting?: boolean; skipMedia?: boolean; includeChats?: boolean; writingBefore?: number };
+type UploadOptions = { skipWriting?: boolean; skipMedia?: boolean; writingBefore?: number };
 
 function eligibleBatch({ batch }: StoredBatch, options: UploadOptions) {
   return (!options.skipWriting || batch.formatVersion !== 4)
-    && (options.includeChats || batch.formatVersion !== 7)
-    && (!options.skipMedia || ![5, 7].includes(batch.formatVersion))
+    && (!options.skipMedia || ![5, 7, 8].includes(batch.formatVersion))
     && !batch.events.some(legacyKeyEvent);
 }
 
@@ -86,8 +85,7 @@ export async function pendingSyncBatch(profileId: string, database: Dexie = db, 
   };
   const queueable = (row: StoredEvent) => (!row.batchId || mixed.has(`${row.deviceId}/${row.batchId}`))
     && row.type !== 'installation' && !legacyKeyEvent(row)
-    && (options.includeChats || !isChatEvent(row))
-    && (!options.skipMedia || !isGrowthEvent(row) && !isChatEvent(row))
+    && (!options.skipMedia || !isGrowthEvent(row) && !isChatEvent(row) && row.type !== 'submitted_answer')
     && (row.type !== 'writing_version' || writingReady(row.occurredAt));
   // Hash outside IndexedDB; compare selected rows before sealing the transaction.
   const selected: StoredEvent[] = await database.table('syncEvents').where('profileId').equals(profileId).filter(queueable).toArray();
@@ -115,7 +113,7 @@ export async function pendingSyncBatch(profileId: string, database: Dexie = db, 
   for (const row of queue) {
     if (row.deviceId !== batch.deviceId) continue;
     const event = unstored(row);
-    const nextFamily = isChatEvent(event) ? 7 : event.type === 'growth_activity' ? 6 : isGrowthEvent(event) ? 5
+    const nextFamily = event.type === 'submitted_answer' ? 8 : isChatEvent(event) ? 7 : event.type === 'growth_activity' ? 6 : isGrowthEvent(event) ? 5
       : event.type === 'writing_version' ? 4 : hasTreeLookup(event) ? 3 : 1;
     // Interleaved learning and activity records share a logical clock, but
     // travel in distinct formats. Keep the order within each device/format.
@@ -255,14 +253,20 @@ export async function syncConflictReport(profileId: string, hash: string, databa
     const prior = stored && stored.hash !== hash ? await Dexie.waitFor(validateSyncBatch(stored.batch)) : undefined;
     if (prior && (prior.hash !== stored!.hash || prior.batch.profileId !== validated.batch.profileId || prior.batch.deviceId !== validated.batch.deviceId || prior.batch.batchId !== validated.batch.batchId)) throw new Error('SYNC_INTEGRITY');
     const originals: StoredEvent[] = await database.table('syncEvents').bulkGet(validated.batch.events.map(event => [profileId, event.id]));
-    return { product: 'Lingfern', formatVersion: 1, kind: 'sync-conflict-diagnosis', incoming: { batch: validated.batch, hash }, ...(prior ? { originalBatch: { batch: prior.batch, hash: prior.hash } } : {}), originalEvents: originals.filter(Boolean).map(unstored) };
+    // Diagnostic exports must not disclose submitted answers or chat text, even for a colliding event ID.
+    const diagnostic = (event: SyncEvent) => event.type === 'submitted_answer'
+      ? { ...event, payload: { recordId: event.payload.recordId, contentHash: event.payload.contentHash } }
+      : event.type === 'assistant_part' ? { ...event, payload: { id: event.payload.id } } : event;
+    const describe = (batch: SyncBatch) => ({ ...batch, events: batch.events.map(diagnostic) });
+    return { product: 'Lingfern', formatVersion: 1, kind: 'sync-conflict-diagnosis', incoming: { batch: describe(validated.batch), hash },
+      ...(prior ? { originalBatch: { batch: describe(prior.batch), hash: prior.hash } } : {}), originalEvents: originals.filter(Boolean).map(unstored).map(diagnostic) };
   });
 }
 
 
 type DownloadContext = SyncDownloadScope & { format?: number; expectedCursor?: string; previousCursor?: string };
 type DownloadProgress = SyncDownloadScope & { format?: number; commit: string; cursor: string; nextCursor?: string; processed?: number; total?: number };
-type Receipt = SyncDownloadScope & { deviceId: string; batchId: string; blobSha: string; hash: string };
+type Receipt = SyncDownloadScope & { deviceId: string; batchId: string; blobSha: string; hash: string; answersPurged?: true };
 const scopeKey = (profileId: string, scope: SyncDownloadScope) => [profileId, scope.accountId, scope.bindingVersion];
 
 // Exclude account/binding cursor caches from backups; restore by redownloading.
@@ -274,6 +278,7 @@ export async function readSyncDownload(profileId: string, scope: SyncDownloadSco
 async function receiptPresent(profileId: string, scope: SyncDownloadScope, file: { deviceId: string; batchId: string; blobSha: string }, database: Dexie) {
   const receipt: Receipt | undefined = await database.table('syncReceipts').get([...scopeKey(profileId, scope), file.deviceId, file.batchId]);
   if (!receipt || receipt.blobSha !== file.blobSha) return false;
+  if (receipt.answersPurged && batchExtension(file.batchId) === 8) return true;
   const stored: StoredBatch | undefined = await database.table('syncBatches').get([profileId, file.deviceId, file.batchId]);
   const conflict = stored?.hash === receipt.hash ? stored : await database.table('syncConflicts').get([profileId, receipt.hash]);
   if (!conflict || conflict.batch.profileId !== scope.profileId || conflict.batch.deviceId !== file.deviceId || conflict.batch.batchId !== file.batchId) return false;
@@ -345,11 +350,11 @@ export async function receiveSyncPage(profileId: string, raw: unknown, database:
     if (scope && format && !page.nextCursor) {
       // A binding is append-only. A repeated page or disappeared record can
       // satisfy the raw page counts while leaving the two devices inconsistent.
-      // Count only visible paths, never chat receipts after opting out.
+      // Count only paths visible to this client version.
       const prefix = scopeKey(profileId, scope);
       const keys = await database.table<Receipt, [string, number, string, string, string]>('syncReceipts').where(':id')
         .between([...prefix, Dexie.minKey], [...prefix, Dexie.maxKey]).primaryKeys();
-      const count = keys.filter(key => batchExtension(key[4]) <= format).length;
+      const count = keys.filter(key => visibleSyncBatch(key[4], format)).length;
       if (count < page.total) throw new Error('SYNC_DOWNLOAD_CHANGED');
       if (count > page.total) throw new Error('SYNC_REMOTE_MISSING');
     }

@@ -1200,10 +1200,8 @@
     "shortNote": "Unencrypted records, documents and growth artwork with images. Packs, recordings, extensions and keys excluded."
   },
   "progressRecords_summaryCopy": {
-    "only": "Summary only. Original answers remain on the answering device.",
     "missing": "Required material version is not installed",
     "summaries": "Synced summaries",
-    "correct": "Correct",
     "conflict": "Conflicting summaries are excluded from statistics.",
     "content": "Material version"
   },
@@ -1357,9 +1355,7 @@
     "failed": "Could not read conflicts. Try again."
   },
   "syncControls": {
-    "chats": "Sync AI chat history",
     "chatsLocal": "Some chats remain on this device because the chat or its linked file exceeds the size limit.",
-    "chatsHint": "Uploads existing and new saved chats for Writing, named trees and companion designs to this private repository, including linked Writing documents within the size limit. Git history may retain cleared chats.",
     "title": "Sync",
     "auto": "Automatic sync",
     "on": "On",
@@ -1371,7 +1367,7 @@
     "offline": "Offline · waiting to sync",
     "lastSuccess": "Last successful sync",
     "disabled": "Automatic sync is off.",
-    "detail": "Syncs learning summaries, bookmarks, lookup history, preferences and deletion records with this private repository. Saved growth artwork, images and appearance settings also sync. Git history can retain earlier versions.",
+    "detail": "Syncs learning records, submitted answers, saved AI chats, linked documents, bookmarks, lookup history, preferences and deletion records with this private repository. Saved growth artwork, images and appearance settings also sync. Git history can retain earlier versions.",
     "syncing": "Syncing…",
     "failed": "Sync did not finish. Try again. Local records remain.",
     "conflict": "Conflicting batches were preserved. Uploads are paused.",
@@ -1441,10 +1437,6 @@
   "i18n_progressCopy": {
     "reading": "Reading",
     "listening": "Listening",
-    "unscored": "Saved, unscored",
-    "checkCorrect": "Correct in a check",
-    "assisted": "Correct after help",
-    "incorrect": "Incorrect",
     "details": "View responses"
   },
   "meta": {
@@ -1638,7 +1630,7 @@
     "writingPrompt": "Start a new document or import a Word or Markdown file.",
     "subWriting": "Drafts autosave on this device. Restore an earlier version or ask AI for feedback.",
     "openWriting": "Open Writing",
-    "subSettings": "Pick a companion, back up your profile or sync study summaries to a private GitHub repository.",
+    "subSettings": "Pick a companion, back up your profile or sync learning records to a private GitHub repository.",
     "carousel": "Feature overview",
     "slideN": "Card {n} of 4"
   },

@@ -121,7 +121,7 @@ Aktiviere **Bewegung** und ziehe die Konstituente auf ihren neuen Elternknoten. 
 
 Unter **Theorie** kannst du eine Vorlage wählen, einzelne Annahmen anpassen und beide Bäume vergleichen. Ausgeblendete Knoten bleiben in der Analyse erhalten.
 
-Unbenannte Entwürfe bleiben auf dem Gerät. Für benannte Bäume lässt sich die Chat-Synchronisierung separat aktivieren. **Speichern** legt einen benannten Stand im Verlauf ab. JSON erhält die Bearbeitbarkeit. Für die Darstellung stehen SVG, PNG, WebP, JPEG und PDF bereit.
+Unbenannte Entwürfe bleiben auf dem Gerät. **Speichern** legt einen benannten Stand im Verlauf ab. JSON erhält die Bearbeitbarkeit. Für die Darstellung stehen SVG, PNG, WebP, JPEG und PDF bereit.
 
 <a id="readme-offline"></a>
 
@@ -155,11 +155,11 @@ Die JSON-Sicherung des Schreibbereichs stellt Dokumente und übertragbare Erweit
 2. Erstelle ein eigenes **privates** Daten-Repository mit einer README-Datei. Gewähre der GitHub App Zugriff und wähle und prüfe das Repository bei der Einrichtung.
 3. Die Synchronisierung überträgt Lernzusammenfassungen, Lesezeichen, Suchverlauf, Einstellungen und unterstützte Löschungen. Ist sie aktiv, lädt sie auch [Dokumentversionen](writing.md#github-sync) innerhalb der Größengrenze samt eingebetteten Bildern und Word-Dateien hoch. Offline-Änderungen werden nach Wiederherstellung der Verbindung übertragen.
 
-**KI-Chatverlauf synchronisieren** · Lädt bisherige und neue gespeicherte Chats zu Texten, benannten Bäumen und Begleitern sowie verknüpfte Dokumente innerhalb des Größenlimits in dieses private Repository hoch. Gelöschte Chats können im Git-Verlauf verbleiben.
+Mit dem Lernverlauf werden Materialtitel, Fragen, abgegebene Antworten und gespeicherte KI-Chats synchronisiert, auch ältere Einträge auf diesem Gerät. Dazu gehören Chats zu Texten, benannten Bäumen und Begleitern. Ein verknüpftes Dokument kann mit dem Chat hochgeladen werden. Entwürfe von Antworten bleiben lokal. Git kann gelöschte Inhalte im Verlauf behalten.
 
 Ab einer Größe von mehr als 220.000 UTF-8-Bytes pro Fassung bleibt der Text lokal. Exportiere große Dokumente separat. Wenn eine gespeicherte Änderung nicht in die Warteschlange gelangt, starte den Versuch im Schreibbereich erneut.
 
-Die Karte zeigt laufende/abgeschlossene Synchronisierung, Offline-Wartestatus oder Fehler sowie den letzten Erfolg. Nutze **Jetzt synchronisieren / Erneut versuchen**, pausiere die Automatik oder löse die Repository-Bindung in der Einrichtung. Konfliktdaten lassen sich beim entsprechenden Wiederherstellungsangebot exportieren. Vollständige Sitzungen, Antworten und installierte Audios werden nicht übertragen; dafür dient die Sicherung.
+Die Karte zeigt laufende/abgeschlossene Synchronisierung, Offline-Wartestatus oder Fehler sowie den letzten Erfolg. Nutze **Jetzt synchronisieren / Erneut versuchen**, pausiere die Automatik oder löse die Repository-Bindung in der Einrichtung. Konfliktdaten lassen sich beim entsprechenden Wiederherstellungsangebot exportieren. Vollständige Sitzungen und installierte Audios werden nicht übertragen; dafür dient die Sicherung.
 
 **GitHub-Identität trennen** beendet Website-Sitzungen auf allen Geräten, deaktiviert Sync-Bindungen, entfernt aktive Freigaben und widerruft MCP-Verbindungen. Lokale Daten und Repository-Dateien bleiben erhalten. Folge den Hinweisen, falls der Widerruf bei GitHub nicht bestätigt wird. Einzelne MCP-Freigaben oder -Verbindungen lassen sich auch ohne Trennung der Identität widerrufen.
 

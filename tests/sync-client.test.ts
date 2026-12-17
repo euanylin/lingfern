@@ -1,7 +1,7 @@
 import { beforeEach, afterEach, expect, it, vi } from 'vitest';
 import { db, profiles, settings } from '../src/data/db';
 import { appendSyncEvent, nextSyncUpload } from '../src/data/sync';
-import { allowSyncUpload, setChatSync, downloadSyncPage, pauseSyncConfiguration, prepareAutoSync, readSyncState, requestSyncNow, restartSyncDownload, readSyncConsent, stopSyncUpload, synchronize, uploadSyncBatch } from '../src/data/syncClient';
+import { allowSyncUpload, downloadSyncPage, pauseSyncConfiguration, prepareAutoSync, readSyncState, requestSyncNow, restartSyncDownload, readSyncConsent, stopSyncUpload, synchronize, uploadSyncBatch } from '../src/data/syncClient';
 import { validateSyncBatch } from '../src/shared/sync';
 import { type SessionSummary } from '../src/shared/auth';
 import { exportBackup, inspectBackup, importBackup } from '../src/data/backup';
@@ -28,6 +28,23 @@ it('defaults a configured scope to automatic sync while preserving opt-out and a
   expect(await prepareAutoSync('p', { ...summary, account: { id: 2, login: 'other' } })).toBeUndefined();
   const enabled = await allowSyncUpload('p', scope, summary);
   expect(await prepareAutoSync('p', summary)).toEqual(enabled);
+});
+
+it('upgrades older bindings without a new prompt, rescanning the same commit for answers and chats', async () => {
+  const prior = await allowSyncUpload('p', scope, summary);
+  await settings.put({ key: 'profile:p:syncConsent', value: JSON.stringify({ ...prior, chats: true }) });
+  await settings.put({ key: 'profile:p:autoSync:1:p:' + scope.bindingVersion + ':answers', value: '0' });
+  expect(await prepareAutoSync('p', summary)).toEqual(prior);
+  const commit = 'c'.repeat(40);
+  await db.table('syncDownloads').put({ ...scope, profileId: 'p', format: 7, commit, cursor: 'legacy', nextCursor: 'legacy-page' });
+  vi.stubGlobal('fetch', async (path: string, init: RequestInit) => {
+    if (path === '/api/session') return Response.json(summary);
+    expect(new Headers(init.headers).get('X-Lingfern-Sync')).toBe('9');
+    expect(path).not.toMatch(/cursor=|sinceCommit=/);
+    return Response.json({ scope, commit, cursor: 'current', total: 0, files: [], batches: [] });
+  });
+  await downloadSyncPage('p', scope);
+  expect(await db.table('syncDownloads').toArray()).toMatchObject([{ format: 9, cursor: 'current' }]);
 });
 
 it('a stale tab cannot rotate the consent of a newer binding back to its old session', async () => {
@@ -268,16 +285,18 @@ it('a manual Writing upload survives an interrupted download and a foreground re
   expect((await readSyncState('p', scope))?.phase).toBe('synced');
 });
 
-it.each(['writing_version', 'growth_piece', 'assistant_part'] as const)('continues learning sync when %s is blocked by capacity', async kind => {
+it.each(['writing_version', 'growth_piece', 'assistant_part', 'submitted_answer'] as const)('continues learning sync when %s is blocked by capacity', async kind => {
   await db.table('syncEvents').clear();
   const version = { id: crypto.randomUUID(), revision: crypto.randomUUID(), title: 'Synthetic draft', folder: '', markdown: 'Body',
     deleted: false, parents: [], updatedAt: '2026-04-01T00:00:00.000Z' };
   const code = kind === 'writing_version' ? 'WRITING_REPOSITORY_CAPACITY' : 'MEDIA_REPOSITORY_CAPACITY';
   if (kind === 'writing_version') await appendSyncEvent('p', { type: kind, payload: version }, db, { occurredAt: version.updatedAt });
   if (kind === 'growth_piece') await appendSyncEvent('p', { type: kind, payload: { hash: 'a'.repeat(64), data: 'AAAA' } });
+  if (kind === 'submitted_answer') await appendSyncEvent('p', { type: kind, payload: {
+    recordId: 'record', sessionId: 'session', rootId: 'root', questionId: 'question', contentHash: 'a'.repeat(64),
+    title: 'Material', prompt: 'Question', answer: 'Synthetic response',
+  } });
   if (kind === 'assistant_part') {
-    await prepareAutoSync('p', summary);
-    await setChatSync('p', scope, true);
     await appendSyncEvent('p', { type: kind, payload: { id: crypto.randomUUID(), scope: { area: 'writing', target: 'empty' }, role: 'user', content: 'Synthetic' } });
   }
   await appendSyncEvent('p', { type: 'saved_item', payload: { memoryId: 'sense', saved: true } });
@@ -291,19 +310,19 @@ it.each(['writing_version', 'growth_piece', 'assistant_part'] as const)('continu
     }
     const { batch, hash } = JSON.parse(init.body as string);
     sent.push({ type: batch.events[0].type, batchId: batch.batchId });
-    if ([4, 5, 7].includes(batch.formatVersion)) return Response.json({ error: code }, { status: 413 });
+    if ([4, 5, 7, 8].includes(batch.formatVersion)) return Response.json({ error: code }, { status: 413 });
     return Response.json({ scope, batchId: batch.batchId, hash, previouslyWritten: false });
   }));
   const consent = (await prepareAutoSync('p', summary))!;
   await synchronize('p', consent, async () => {}, new AbortController().signal);
   expect(sent.map(row => row.type)).toEqual([kind, 'saved_item']);
-  expect((await nextSyncUpload('p', scope, db, { includeChats: true }))?.batchId).toBe(sent[0].batchId);
+  expect((await nextSyncUpload('p', scope))?.batchId).toBe(sent[0].batchId);
   expect(await readSyncState('p', scope)).toMatchObject({ phase: 'error', error: code });
   await appendSyncEvent('p', { type: 'saved_item', payload: { memoryId: 'second', saved: true } });
   const clock = vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 20_000);
   await synchronize('p', consent, async () => {}, new AbortController().signal);
   expect(sent.map(row => row.type)).toEqual([kind, 'saved_item', 'saved_item']);
-  expect((await nextSyncUpload('p', scope, db, { includeChats: true }))?.batchId).toBe(sent[0].batchId);
+  expect((await nextSyncUpload('p', scope))?.batchId).toBe(sent[0].batchId);
   const page = await remotePage();
   const merge = vi.fn(async () => {});
   vi.stubGlobal('fetch', async (path: string) => {

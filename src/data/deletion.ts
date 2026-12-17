@@ -1,7 +1,7 @@
 import Dexie from 'dexie';
 import { attempts, db, exposures, feedbackNotes, profiles, sessionInUse, sessions, settings, syncClocks, syncEvents, type Session } from './db';
-import { appendSyncEvent, boundedReferences, readSyncEvents } from './sync';
-import { exposureContactKey, projectSyncEvents } from '../shared/sync';
+import { appendSyncEvent, boundedReferences, readSyncEvents, type StoredBatch, type StoredEvent } from './sync';
+import { batchExtension, exposureContactKey, projectSyncEvents } from '../shared/sync';
 import { questions } from '../shared/content';
 import { profileIdSchema } from '../shared/repository';
 import { writingPositionKey } from './writing';
@@ -47,6 +47,28 @@ export async function deleteLocalProfile(profileId: string, expectedName: string
 async function purge(profileId: string) {
   const projected = projectSyncEvents(await readSyncEvents(profileId, db, ['deletion']));
   const deleted = projected.deletedRecords;
+  if (deleted.size) {
+    // Discard local copies containing erased answers, never edit a sealed batch.
+    // Other answers retain their event IDs and can be sealed again independently.
+    const batches = db.table<StoredBatch, [string, string, string]>('syncBatches');
+    // Do not deserialize writing documents, artwork and chats on every history refresh.
+    const keys = await batches.where('profileId').equals(profileId).primaryKeys();
+    const answers = await batches.bulkGet(keys.filter(key => batchExtension(key[2]) === 8));
+    const affected = answers.filter((row): row is StoredBatch => row?.batch.formatVersion === 8
+      && row.state !== 'conflict' && row.batch.events.some(event => event.type === 'submitted_answer' && deleted.has(event.payload.recordId)));
+    const removed = new Map(affected.map(row => [row.deviceId + '/' + row.batchId, row.hash]));
+    // Keep the verified blob identity, never the removed text. A changed blob
+    // or a different binding must still go through normal verification.
+    if (removed.size) await db.table('syncReceipts').where('profileId').equals(profileId)
+      .filter(row => removed.get(row.deviceId + '/' + row.batchId) === row.hash).modify({ answersPurged: true });
+    await batches.bulkDelete(affected.map(row => [profileId, row.deviceId, row.batchId]));
+    await syncEvents.where('[profileId+type]').equals([profileId, 'submitted_answer'])
+      .filter((row: StoredEvent) => row.type === 'submitted_answer' && (deleted.has(row.payload.recordId) || removed.has(row.deviceId + '/' + row.batchId)))
+      .modify(function (this: { value?: StoredEvent }, row: StoredEvent) {
+        if (row.type === 'submitted_answer' && deleted.has(row.payload.recordId)) delete this.value;
+        else delete row.batchId;
+      });
+  }
   // Without tombstones there is nothing to erase or resolve against local IDs.
   for (const attempt of deleted.size ? await attempts.where('profileId').equals(profileId).toArray() : []) {
     const event = await Dexie.waitFor(boundedReferences({ type: 'deletion', payload: { target: 'record', targetId: attempt.syncRecordId ?? attempt.id } }));
@@ -92,14 +114,14 @@ async function purge(profileId: string) {
 // Retain immutable batches and minimal tombstones; erase private answers and feedback.
 export async function purgeDeletedRecords(profileId: string) {
   profileIdSchema.parse(profileId);
-  await db.transaction('rw', [attempts, exposures, feedbackNotes, sessions, syncEvents], () => purge(profileId));
+  await db.transaction('rw', [attempts, exposures, feedbackNotes, sessions, syncEvents, db.table('syncBatches'), db.table('syncReceipts')], () => purge(profileId));
 }
 
 export async function deleteLearningRecord(profileId: string, recordId: string, removeExposure = false) {
   profileIdSchema.parse(profileId);
   const event = await boundedReferences({ type: 'deletion', payload: { target: 'record', targetId: recordId } });
   if (event.type !== 'deletion') throw new Error('NOT_FOUND');
-  await db.transaction('rw', [attempts, exposures, feedbackNotes, sessions, settings, syncEvents, syncClocks], async () => {
+  await db.transaction('rw', [attempts, exposures, feedbackNotes, sessions, settings, syncEvents, syncClocks, db.table('syncBatches'), db.table('syncReceipts')], async () => {
     const active = await settings.get('activeProfile');
     if (active && active.value !== profileId) throw new Error('SYNC_SCOPE_CHANGED');
     const local = await attempts.where('profileId').equals(profileId).filter(attempt => (attempt.syncRecordId ?? attempt.id) === recordId).first();
@@ -127,7 +149,7 @@ export async function deleteLearningRecord(profileId: string, recordId: string, 
 
 export async function restartPractice(profileId: string, sessionId: string) {
   profileIdSchema.parse(profileId);
-  await db.transaction('rw', [attempts, exposures, feedbackNotes, sessions, settings, syncEvents, syncClocks], async () => {
+  await db.transaction('rw', [attempts, exposures, feedbackNotes, sessions, settings, syncEvents, syncClocks, db.table('syncBatches'), db.table('syncReceipts')], async () => {
     const active = await settings.get('activeProfile');
     if (active && active.value !== profileId) throw new Error('SYNC_SCOPE_CHANGED');
     const current = await sessions.get(sessionId);
@@ -145,7 +167,7 @@ export async function restartPractice(profileId: string, sessionId: string) {
 
 export async function deleteLearningSession(profileId: string, sessionId: string) {
   profileIdSchema.parse(profileId);
-  await db.transaction('rw', [attempts, exposures, feedbackNotes, sessions, settings, syncEvents, syncClocks], async () => {
+  await db.transaction('rw', [attempts, exposures, feedbackNotes, sessions, settings, syncEvents, syncClocks, db.table('syncBatches'), db.table('syncReceipts')], async () => {
     const active = await settings.get('activeProfile');
     if (active && active.value !== profileId) throw new Error('SYNC_SCOPE_CHANGED');
     const current = await sessions.get(sessionId);

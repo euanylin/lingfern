@@ -70,7 +70,7 @@ export async function prepareChatUploads(profileId: string, consentId: string) {
   if (checkpoint === consentId || checkpoint === `partial:${consentId}:${(await syncClocks.get(profileId))?.localRevision ?? 0}`) return;
   await db.transaction('rw', [settings, syncClocks, syncEvents, db.table('writingDocuments'), db.table('writingSyncBase')], async () => {
     const consent = await readSyncConsent(profileId);
-    if (!consent?.chats || consent.id !== consentId) throw new Error('SYNC_CONSENT_CHANGED');
+    if (consent?.id !== consentId) throw new Error('SYNC_CONSENT_CHANGED');
     if (!await syncClocks.get(profileId)) await syncClocks.add({
       profileId, deviceId: crypto.randomUUID(), logicalProfileId: consent.scope.profileId, counter: 0,
     });

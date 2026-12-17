@@ -1200,10 +1200,8 @@
     "shortNote": "Données, documents et créations avec images non chiffrés. Packs, enregistrements, extensions et clés exclus."
   },
   "progressRecords_summaryCopy": {
-    "only": "Résumé uniquement. Les réponses d’origine restent sur l’appareil utilisé.",
     "missing": "La version requise du document n’est pas installée",
     "summaries": "Résumés synchronisés",
-    "correct": "Correct",
     "conflict": "Les résumés en conflit sont exclus des statistiques.",
     "content": "Version du document"
   },
@@ -1357,9 +1355,7 @@
     "failed": "Impossible de lire les conflits. Réessayez."
   },
   "syncControls": {
-    "chats": "Synchroniser les conversations IA",
     "chatsLocal": "Certaines conversations restent sur cet appareil car elles ou leurs fichiers associés dépassent la taille limite.",
-    "chatsHint": "Envoie à ce dépôt privé les conversations enregistrées, actuelles et futures, liées à la rédaction, aux arbres nommés et aux compagnons, ainsi que les documents associés respectant la limite de taille. Git peut conserver les conversations effacées.",
     "title": "Synchronisation",
     "auto": "Synchronisation automatique",
     "on": "Activée",
@@ -1371,7 +1367,7 @@
     "offline": "Hors ligne · synchronisation en attente",
     "lastSuccess": "Dernière synchronisation réussie",
     "disabled": "La synchronisation automatique est désactivée.",
-    "detail": "Synchronise les résumés d’apprentissage, favoris, historiques de recherche, préférences et suppressions avec ce dépôt privé. Les créations, les images et leur apparence sont aussi synchronisées. Git peut conserver les versions précédentes.",
+    "detail": "Synchronise les données d’apprentissage, réponses envoyées, conversations IA enregistrées, documents associés, favoris, historiques de recherche, préférences et suppressions avec ce dépôt privé. Les créations, les images et leur apparence sont aussi synchronisées. Git peut conserver les versions précédentes.",
     "syncing": "Synchronisation…",
     "failed": "La synchronisation n’est pas terminée. Réessayez. Les données locales sont conservées.",
     "conflict": "Les lots en conflit sont conservés. Envois suspendus.",
@@ -1441,10 +1437,6 @@
   "i18n_progressCopy": {
     "reading": "Lecture",
     "listening": "Écoute",
-    "unscored": "Enregistré, non noté",
-    "checkCorrect": "Correct au test",
-    "assisted": "Correct après aide",
-    "incorrect": "Incorrect",
     "details": "Voir les réponses"
   },
   "meta": {
@@ -1638,7 +1630,7 @@
     "writingPrompt": "Créez un document ou importez un fichier Word ou Markdown.",
     "subWriting": "Vos brouillons sont enregistrés sur cet appareil. Revenez à une version antérieure ou demandez conseil à l’IA.",
     "openWriting": "Ouvrir l’espace de rédaction",
-    "subSettings": "Choisissez un compagnon, sauvegardez votre profil ou synchronisez vos bilans avec un dépôt GitHub privé.",
+    "subSettings": "Choisissez un compagnon, sauvegardez votre profil ou synchronisez votre historique d’apprentissage avec un dépôt GitHub privé.",
     "carousel": "Présentation",
     "slideN": "Carte {n} sur 4"
   },

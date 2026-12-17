@@ -4,3 +4,8 @@ declare const __LINGFERN_IPA_SOUND_SOURCES__: Pick<typeof import('../public/ipa/
 
 declare const __LINGFERN_SOURCE_TOPICS__: { rootId: string; sourceHash: string; topic: import('./shared/preferences').Preferences['interests'][number] }[];
 declare const __LINGFERN_AUDIO_CREDITS__: { lessons: typeof import('../scripts/lesson-credits').lessonCatalogues; lessonCount: number; examples: number; sounds: number; languages: number };
+
+declare module 'virtual:history-sources' {
+  const sources: { packages: string[]; rows: [key: string, title: string, pack: number, excerpts: string[]][] };
+  export default sources;
+}

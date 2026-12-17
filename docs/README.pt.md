@@ -121,7 +121,7 @@ Ative **Movimento** e arraste o constituinte para o novo nó pai. Cada passo dei
 
 Abra **Teoria** para escolher uma predefinição, ajustar cada hipótese e comparar as duas árvores. Os nós ocultos continuam a fazer parte da análise.
 
-Rascunhos sem nome ficam no dispositivo. A sincronização das conversas de árvores com nome pode ser ativada separadamente. **Guardar** adiciona uma versão com nome ao histórico. Exporte em JSON para continuar a editar ou em SVG, PNG, WebP, JPEG ou PDF para apresentar.
+Rascunhos sem nome ficam no dispositivo. **Guardar** adiciona uma versão com nome ao histórico. Exporte em JSON para continuar a editar ou em SVG, PNG, WebP, JPEG ou PDF para apresentar.
 
 <a id="readme-offline"></a>
 
@@ -155,11 +155,11 @@ O backup JSON da área de escrita restaura cópias de documentos e extensões tr
 2. Crie um repositório de dados dedicado **privado** com um ficheiro README. Conceda acesso à GitHub App e selecione e verifique o repositório na configuração.
 3. A sincronização transfere resumos de aprendizagem, favoritos, histórico, preferências e eliminações suportadas. Quando está ativa, também envia as [versões dos documentos](writing.md#github-sync) que respeitam o limite de tamanho, incluindo imagens incorporadas e ficheiros Word. As alterações offline são enviadas quando a ligação é restabelecida.
 
-**Sincronizar o histórico de conversas com IA** · Envia para este repositório privado as conversas guardadas, atuais e novas, de escrita, árvores com nome e companheiros, incluindo os documentos associados dentro do limite de tamanho. O Git pode manter as conversas apagadas.
+Os títulos dos materiais, as perguntas, as respostas enviadas e as conversas guardadas com IA são sincronizados com o histórico de aprendizagem, incluindo registos anteriores ainda no dispositivo. Incluem-se as conversas de escrita, das árvores com nome e dos projetos dos companheiros. O documento associado pode ser enviado com a conversa. As respostas por enviar ficam no dispositivo. O Git pode manter cópias apagadas.
 
 Se uma revisão ultrapassar 220.000 bytes em UTF-8, o texto ficará no dispositivo. Exporte documentos grandes separadamente. Se uma alteração salva não entrar na fila de sincronização, tente novamente em Escrita.
 
-O cartão mostra a sincronização em curso, concluída, pendente offline ou falhada e a última operação bem-sucedida. Use **Sincronizar agora / Tentar novamente**, pause o modo automático ou desligue o repositório na configuração. Os dados em conflito podem ser exportados quando a recuperação for oferecida. Sessões completas, respostas e áudio instalado não são transferidos: use uma cópia de segurança para os registos completos.
+O cartão mostra a sincronização em curso, concluída, pendente offline ou falhada e a última operação bem-sucedida. Use **Sincronizar agora / Tentar novamente**, pause o modo automático ou desligue o repositório na configuração. Os dados em conflito podem ser exportados quando a recuperação for oferecida. Sessões completas e áudio instalado não são transferidos: use uma cópia de segurança para os registos completos.
 
 **Desligar identidade GitHub** termina as sessões em todos os dispositivos, desativa as ligações de sincronização, remove partilhas ativas e revoga as ligações MCP. Registos locais e ficheiros do repositório permanecem. Siga as instruções se a revogação no GitHub não for confirmada. Também pode revogar uma partilha ou ligação MCP sem desligar a identidade.
 

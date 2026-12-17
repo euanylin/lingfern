@@ -1,4 +1,4 @@
-import { chatSyncEnabled, removeTargetChats, storeChat, type Conversation } from './assistantChats';
+import { removeTargetChats, storeChat, type Conversation } from './assistantChats';
 import { db, profiles, settings, syncClocks, syncEvents } from './db';
 import { appendSyncEvent, type StoredEvent } from './sync';
 import { canonicalJson, compareSyncEvents, syncEventSchema, type SyncEvent } from '../shared/sync';
@@ -219,6 +219,6 @@ export async function commitGarden(profileId:string, expected:string, edit:Garde
     await appendSyncEvent(profileId,{type:'growth_change',payload});
     const scope={profileId,area:'growth' as const,target:edit.id};
     if ('remove' in edit) await removeTargetChats(scope);
-    else if (edit.work && edit.chat && await chatSyncEnabled(profileId)) await storeChat(scope,edit.chat);
+    else if (edit.work && edit.chat) await storeChat(scope,edit.chat);
   });
 }

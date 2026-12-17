@@ -1200,10 +1200,8 @@
     "shortNote": "Dati, documenti e opere con immagini non cifrati. Esclusi pacchetti, registrazioni, estensioni e chiavi."
   },
   "progressRecords_summaryCopy": {
-    "only": "Solo riepilogo. Risposte originali sul dispositivo usato.",
     "missing": "Versione richiesta non installata",
     "summaries": "Riepiloghi sincronizzati",
-    "correct": "Corretto",
     "conflict": "Riepiloghi in conflitto esclusi dalle statistiche.",
     "content": "Versione del materiale"
   },
@@ -1357,9 +1355,7 @@
     "failed": "Conflitti non leggibili. Riprova."
   },
   "syncControls": {
-    "chats": "Sincronizza la cronologia delle chat IA",
     "chatsLocal": "Alcune chat restano su questo dispositivo perché la chat o il file collegato supera il limite di dimensione.",
-    "chatsHint": "Carica in questo repository privato le chat salvate, presenti e future, di Scrittura, degli alberi con nome e dei compagni, insieme ai documenti collegati entro il limite di dimensione. Git può conservare le chat cancellate.",
     "title": "Sincronizzazione",
     "auto": "Sincronizzazione automatica",
     "on": "Attiva",
@@ -1371,7 +1367,7 @@
     "offline": "Offline · sincronizzazione in attesa",
     "lastSuccess": "Ultima sincronizzazione riuscita",
     "disabled": "La sincronizzazione automatica è disattivata.",
-    "detail": "Sincronizza riepiloghi di apprendimento, segnalibri, cronologia delle ricerche, preferenze ed eliminazioni con questo repository privato. Anche le opere, le immagini e l’aspetto vengono sincronizzati. Git può conservare versioni precedenti.",
+    "detail": "Sincronizza attività di apprendimento, risposte inviate, chat IA salvate, documenti collegati, segnalibri, cronologia delle ricerche, preferenze ed eliminazioni con questo repository privato. Anche le opere, le immagini e l’aspetto vengono sincronizzati. Git può conservare versioni precedenti.",
     "syncing": "Sincronizzazione…",
     "failed": "Sincronizzazione incompleta. Riprova. Record locali conservati.",
     "conflict": "Lotti in conflitto conservati. Caricamenti sospesi.",
@@ -1441,10 +1437,6 @@
   "i18n_progressCopy": {
     "reading": "Lettura",
     "listening": "Ascolto",
-    "unscored": "Salvato, senza punteggio",
-    "checkCorrect": "Corretto in verifica",
-    "assisted": "Corretto dopo aiuto",
-    "incorrect": "Errato",
     "details": "Vedi risposte"
   },
   "meta": {
@@ -1638,7 +1630,7 @@
     "writingPrompt": "Crea un documento o importa un file Word o Markdown.",
     "subWriting": "Le bozze si salvano sul dispositivo. Ripristina una versione precedente o chiedi suggerimenti all’IA.",
     "openWriting": "Apri Scrittura",
-    "subSettings": "Scegli un compagno, salva una copia del profilo o sincronizza i riepiloghi con un repository GitHub privato.",
+    "subSettings": "Scegli un compagno, salva una copia del profilo o sincronizza la cronologia di apprendimento con un repository GitHub privato.",
     "carousel": "Panoramica",
     "slideN": "Scheda {n} di 4"
   },

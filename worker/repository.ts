@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { bindRepositorySchema, disconnectRepositorySchema, inspectRepositorySchema, profileIdSchema, repositoryMarkerSchema, repositoryNameSchema } from '../src/shared/repository';
 import { ApiError, boundedBody, digest, githubCredential, privateJson, randomSecret, requireSession, revokeAccount, syncEnabled, type AuthEnv, type WebSession } from './auth';
 import { github } from './github';
-import { batchExtension, legacyKeyEvent, syncUploadSchema, syncKnownFilesSchema, syncByteLimit, syncCompactPageSize, syncDefaultPageSize, syncMetadataPages, validateSyncBatch } from '../src/shared/sync';
+import { visibleSyncBatch, legacyKeyEvent, syncUploadSchema, syncKnownFilesSchema, syncByteLimit, syncCompactPageSize, syncDefaultPageSize, syncMetadataPages, validateSyncBatch } from '../src/shared/sync';
 
 const ownerSchema = z.object({ id: z.number().int().positive(), login: z.string().regex(/^[a-zA-Z0-9-]{1,39}$/), type: z.string() });
 const installationSchema = z.object({ id: z.number().int().positive(), account: ownerSchema, repository_selection: z.enum(['all', 'selected']), permissions: z.record(z.string(), z.string()), suspended_at: z.string().nullable() });
@@ -83,7 +83,7 @@ async function input<T>(request: Request, schema: z.ZodType<T>, limit = 4096): P
   catch (error) { if (error instanceof Error && error.message === 'BODY_SIZE') throw new ApiError('SYNC_CAPACITY', 413); throw new ApiError('REPOSITORY_INPUT', 400); }
 }
 
-const cursorSchema = z.object({ format: z.union([z.literal(6), z.literal(7)]).optional(), accountId: z.number().int().positive(), profileId: profileIdSchema, bindingVersion: z.string().regex(/^[\w-]{43}$/), installationVersion: z.string().min(1).max(64), repositoryVersion: z.string().min(1).max(64), commit: shaSchema, index: z.number().int().min(0).max(5000), expiresAt: z.number().int().positive() }).strict();
+const cursorSchema = z.object({ format: z.union([z.literal(6), z.literal(7), z.literal(8), z.literal(9)]).optional(), accountId: z.number().int().positive(), profileId: profileIdSchema, bindingVersion: z.string().regex(/^[\w-]{43}$/), installationVersion: z.string().min(1).max(64), repositoryVersion: z.string().min(1).max(64), commit: shaSchema, index: z.number().int().min(0).max(5000), expiresAt: z.number().int().positive() }).strict();
 type Cursor = z.infer<typeof cursorSchema>;
 async function cursorKey(secret: string) {
   return crypto.subtle.importKey('raw', Uint8Array.from(atob(secret), c => c.charCodeAt(0)), 'AES-GCM', false, ['encrypt', 'decrypt']);
@@ -152,7 +152,7 @@ export async function repositoryRoute(request: Request, env: AuthEnv): Promise<R
     if (url.pathname === '/api/sync/changes') {
       if (url.search.length > 8192 || [...url.searchParams.keys()].some(key => !['profileId', 'cursor', 'metadata', 'known', 'sinceCommit'].includes(key)) || [...url.searchParams.keys()].some(key => url.searchParams.getAll(key).length !== 1)) throw new ApiError('REPOSITORY_INPUT', 400);
       const capability = request.headers.get('X-Lingfern-Sync');
-      const format = capability === '7' ? 7 : capability === '6' ? 6 : undefined;
+      const format = capability === '9' ? 9 : capability === '8' ? 8 : capability === '7' ? 7 : capability === '6' ? 6 : undefined;
       const profile = profileIdSchema.safeParse(url.searchParams.get('profileId'));
       if (!profile.success) throw new ApiError('REPOSITORY_INPUT', 400);
       const metadata = url.searchParams.get('metadata');
@@ -174,9 +174,8 @@ export async function repositoryRoute(request: Request, env: AuthEnv): Promise<R
       if (!checked.existing || (cursor && checked.head !== cursor.commit)) throw new ApiError('SYNC_REMOTE_INVALID', 409);
       const allRecords = checked.tree.filter(entry => /^records\/[^/]+\/[^/]+\.json$/.test(entry.path));
       if (allRecords.length > 5000) throw new ApiError('REPOSITORY_CAPACITY', 413);
-      // Filter before pagination, including metadata, so opted-out devices
-      // never fetch private chat blobs and older clients keep their own view.
-      const records = allRecords.filter(entry => batchExtension(entry.path.split('/')[2].slice(0, -5)) <= (format ?? 5))
+      // Filter before pagination so older clients only see supported batches.
+      const records = allRecords.filter(entry => visibleSyncBatch(entry.path.split('/')[2].slice(0, -5), format ?? 5))
         .sort((a, b) => a.path < b.path ? -1 : a.path > b.path ? 1 : 0);
       const index = cursor?.index ?? 0;
       if (index > records.length) throw new ApiError('SYNC_CURSOR_INVALID', 400);
@@ -256,7 +255,7 @@ export async function repositoryRoute(request: Request, env: AuthEnv): Promise<R
         // Keep space for learning records instead of letting full-text documents exhaust the shared repository.
         if (fileCount >= 4000 || bytesAfterUpload > 16 * 1024 * 1024) {
           if (payload.batch.formatVersion === 4) throw new ApiError('WRITING_REPOSITORY_CAPACITY', 413);
-          if ([5, 7].includes(payload.batch.formatVersion)) throw new ApiError('MEDIA_REPOSITORY_CAPACITY', 413);
+          if ([5, 7, 8].includes(payload.batch.formatVersion)) throw new ApiError('MEDIA_REPOSITORY_CAPACITY', 413);
         }
         await allowed();
         try {

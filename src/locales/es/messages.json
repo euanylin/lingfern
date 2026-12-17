@@ -1200,10 +1200,8 @@
     "shortNote": "Registros, documentos, obras e imágenes sin cifrar. Se excluyen paquetes, grabaciones, extensiones y claves."
   },
   "progressRecords_summaryCopy": {
-    "only": "Solo un resumen. Las respuestas originales permanecen en el dispositivo donde se respondieron.",
     "missing": "La versión necesaria del material no está instalada",
     "summaries": "Resúmenes sincronizados",
-    "correct": "Correcto",
     "conflict": "Los resúmenes en conflicto se excluyen de las estadísticas.",
     "content": "Versión del material"
   },
@@ -1357,9 +1355,7 @@
     "failed": "No se pudieron leer los conflictos. Inténtalo de nuevo."
   },
   "syncControls": {
-    "chats": "Sincronizar el historial de chats con IA",
     "chatsLocal": "Algunos chats permanecen en este dispositivo porque el chat o su archivo asociado supera el límite de tamaño.",
-    "chatsHint": "Sube a este repositorio privado los chats guardados, tanto actuales como nuevos, de Escritura, árboles con nombre y compañeros, junto con los documentos vinculados que no superen el límite de tamaño. Git puede conservar los chats borrados.",
     "title": "Sincronización",
     "auto": "Sincronización automática",
     "on": "Activada",
@@ -1371,7 +1367,7 @@
     "offline": "Sin conexión · sincronización pendiente",
     "lastSuccess": "Última sincronización correcta",
     "disabled": "La sincronización automática está desactivada.",
-    "detail": "Sincroniza resúmenes de aprendizaje, marcadores, historial de consultas, preferencias y eliminaciones con este repositorio privado. También se sincronizan las obras, imágenes y ajustes de apariencia. Git puede conservar versiones anteriores.",
+    "detail": "Sincroniza registros de aprendizaje, respuestas enviadas, chats guardados con IA, documentos vinculados, marcadores, historial de consultas, preferencias y eliminaciones con este repositorio privado. También se sincronizan las obras, imágenes y ajustes de apariencia. Git puede conservar versiones anteriores.",
     "syncing": "Sincronizando…",
     "failed": "La sincronización no terminó. Inténtalo de nuevo. Se conservan los registros locales.",
     "conflict": "Se conservaron los lotes en conflicto. Las subidas están pausadas.",
@@ -1441,10 +1437,6 @@
   "i18n_progressCopy": {
     "reading": "Lectura",
     "listening": "Comprensión auditiva",
-    "unscored": "Guardado, sin calificar",
-    "checkCorrect": "Correcto en prueba",
-    "assisted": "Correcto tras ayuda",
-    "incorrect": "Incorrecto",
     "details": "Ver respuestas"
   },
   "meta": {
@@ -1638,7 +1630,7 @@
     "writingPrompt": "Crea un documento o importa un archivo de Word o Markdown.",
     "subWriting": "Tus borradores se guardan en este dispositivo. Recupera versiones anteriores o pide sugerencias a la IA.",
     "openWriting": "Abrir Escritura",
-    "subSettings": "Elige un compañero, guarda una copia de tu perfil o sincroniza resúmenes con un repositorio privado de GitHub.",
+    "subSettings": "Elige un compañero, guarda una copia de tu perfil o sincroniza registros de aprendizaje con un repositorio privado de GitHub.",
     "carousel": "Presentación",
     "slideN": "Tarjeta {n} de 4"
   },

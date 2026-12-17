@@ -74,7 +74,7 @@ test.describe('Android Chrome sync', () => {
         throw new Error('TEMPORARY_STORAGE_FAILURE');
       };
       table.hook('reading', fail);
-      await settings.put({ key: 'profile:local-guest:autoSync:1:local-guest:' + 'a'.repeat(43) + ':chats', value: '0' });
+      await settings.delete('profile:local-guest:chatQueue');
     });
     await expect(controls.locator('.setting-trigger')).toBeDisabled();
     await page.clock.fastForward(2100);

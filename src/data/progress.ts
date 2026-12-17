@@ -6,6 +6,7 @@ import { questionSlots } from '../shared/practiceQuantity';
 import { boundedReferences } from './sync';
 
 export type CompletionSummary = Extract<SyncEvent, { type: 'completion' }>;
+export type SubmittedAnswer = Extract<SyncEvent, { type: 'submitted_answer' }>['payload'];
 export type ResolvedSummary = { event: CompletionSummary; lesson: Lesson };
 type ActivityIndex = Extract<SyncEvent, { type: 'growth_activity' }>['payload'];
 export type ActivityEntry = {
@@ -138,6 +139,18 @@ export async function mergeLearningRecords(lessons: Lesson[], sessions: Session[
     localIds.add(id); records.push(effectiveByRecord.get(id) ? { ...record, submittedAt: effectiveByRecord.get(id)! } : record);
   }
   const remote = [...byRecord.values()].filter(event => !localIds.has(event.payload.recordId) && !conflicting.has(event.payload.recordId) && !timing.invalidRecords.has(event.payload.recordId)).map(event => timing.recordTimes.has(event.payload.recordId) ? { ...event, occurredAt: timing.recordTimes.get(event.payload.recordId)! } : event);
+  // Answers are display-only and cannot create attempts, restore deleted rows or affect scores.
+  const answers = new Map<string, SubmittedAnswer>(), disputed = new Set<string>();
+  for (const event of events) if (event.type === 'submitted_answer') {
+    const value = event.payload, id = value.recordId, summary = byRecord.get(id)?.payload;
+    if (!summary || localIds.has(id) || conflicting.has(id) || timing.invalidRecords.has(id) || disputed.has(id)
+      || summary.contentHash !== value.contentHash || summary.sessionId !== value.sessionId
+      || summary.questionId !== value.questionId || summary.rootId !== value.rootId) continue;
+    const previous = answers.get(id);
+    if (previous && canonicalJson(previous) !== canonicalJson(value)) {
+      answers.delete(id); disputed.add(id);
+    } else answers.set(id, value);
+  }
   const byHash = new Map(sessions.map(session => [session.contentHash, session.lesson]));
   for (const raw of lessons) {
     const lesson = savedLessonSchema.parse(raw);
@@ -161,5 +174,5 @@ export async function mergeLearningRecords(lessons: Lesson[], sessions: Session[
     if (!lesson || lesson.skill !== value.skill || lesson.targetLevel !== value.level || goalId !== value.goalId || (lesson.mode === 'check' ? 'check' : 'practice') !== value.mode || !questions(lesson).some(item => item.material.rootId === value.rootId && item.question.id === value.questionId)) unavailable.push(event);
     else summaries.push({ event, lesson });
   }
-  return { records, summaries, unavailable, activity, timingRows: timing.rows, deletedExposures: merged.deletedExposures, exposedRoots: new Set(merged.exposures.map(event => event.payload.rootId)), conflicting };
+  return { records, summaries, unavailable, answers, activity, timingRows: timing.rows, deletedExposures: merged.deletedExposures, exposedRoots: new Set(merged.exposures.map(event => event.payload.rootId)), conflicting };
 }
