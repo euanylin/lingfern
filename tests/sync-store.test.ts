@@ -12,6 +12,26 @@ function device() {
 }
 afterEach(async () => { await Promise.all(databases.splice(0).map(database => database.delete())); });
 
+it('packs interleaved offline activity by format while keeping every event and clock', async () => {
+  const source = device(), peer = device();
+  for (let i = 0; i < 20; i++) {
+    await appendSyncEvent('p', { type: 'saved_item', payload: { memoryId: 'item-' + i, saved: true } }, source);
+    await appendSyncEvent('p', { type: 'growth_activity', payload: {
+      contentHash: 'a'.repeat(64), skill: 'reading', mode: 'practice',
+      items: [{ rootId: 'root', questionId: 'question-' + i, slots: 1 }],
+    } }, source);
+  }
+  const formats = [];
+  for (let row; (row = await pendingSyncBatch('p', source));) {
+    formats.push(row.batch.formatVersion);
+    await receiveSyncBatch('p', row.batch, row.hash, peer);
+    await confirmSyncBatch('p', row.deviceId, row.batchId, row.hash, source);
+  }
+  expect(await readSyncEvents('p', peer)).toEqual(await readSyncEvents('p', source));
+  expect(formats).toHaveLength(2);
+  expect(formats).toEqual([1, 6]);
+});
+
 it('persists one immutable batch across concurrent tabs, reopening and lost acknowledgement', async () => {
   const database = device();
   await appendSyncEvent('p', { type: 'saved_item', payload: { memoryId: 'sense', saved: true } }, database);

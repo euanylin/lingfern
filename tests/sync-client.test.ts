@@ -52,8 +52,51 @@ it('retiring a binding prevents a stale tab from restarting it and preserves the
   const resume = await pauseSyncConfiguration('p');
   await resume(scope);
   expect(await readSyncConsent('p')).toBeUndefined();
+  await expect(requestSyncNow('p', scope)).rejects.toThrow('SYNC_CONSENT_CHANGED');
   expect(await prepareAutoSync('p', summary)).toBeUndefined();
   expect(await nextSyncUpload('p', scope)).toBeDefined();
+});
+
+it('does not strand configuration or local error recovery when the clock is set back', async () => {
+  const clock = vi.spyOn(Date, 'now').mockReturnValue(Date.now());
+  const consent = (await prepareAutoSync('p', summary))!;
+  const pause = await pauseSyncConfiguration('p');
+  clock.mockReturnValue(Date.now() - 3600_000);
+  expect(await readSyncConsent('p')).toEqual(consent);
+  await pause();
+  const fetch = vi.fn(async () => new Response('Unavailable', { status: 524 }));
+  vi.stubGlobal('fetch', fetch);
+  const run = () => synchronize('p', consent, async () => {}, new AbortController().signal);
+  await expect(run()).rejects.toThrow('SYNC_HTTP_524');
+  expect((await readSyncState('p', scope))?.retryAt).toBeGreaterThan(Date.now());
+  await run();
+  expect(fetch).toHaveBeenCalledOnce();
+  clock.mockReturnValue(Date.now() - 3600_000);
+  await expect(run()).rejects.toThrow('SYNC_HTTP_524');
+  expect(fetch).toHaveBeenCalledTimes(2);
+});
+
+it('automatically retries failed projection before sending anything, even with an unchanged head', async () => {
+  const page = await remotePage(), consent = (await prepareAutoSync('p', summary))!;
+  const apply = vi.fn().mockRejectedValueOnce(new Error('SYNC_APPLY_FAILED')).mockResolvedValue(undefined);
+  const clock = vi.spyOn(Date, 'now').mockReturnValue(Date.now());
+  let posts = 0;
+  vi.stubGlobal('fetch', async (path: string, init: RequestInit) => {
+    if (path === '/api/session') return Response.json(summary);
+    if (path.includes('sinceCommit')) return Response.json({ scope, commit: page.commit, unchanged: true });
+    if (path.includes('changes?')) return Response.json({ ...page, batches: path.includes('metadata=1') ? [] : page.batches });
+    expect(apply).toHaveBeenCalledTimes(2);
+    posts++;
+    const { batch, hash } = JSON.parse(init.body as string);
+    return Response.json({ scope, batchId: batch.batchId, hash, previouslyWritten: false });
+  });
+  const run = () => synchronize('p', consent, apply, new AbortController().signal);
+  await expect(run()).rejects.toThrow('SYNC_APPLY_FAILED');
+  expect(posts).toBe(0);
+  clock.mockReturnValue(Date.now() + 16_000);
+  await run();
+  expect(posts).toBe(1);
+  expect(await readSyncState('p', scope)).toMatchObject({ phase: 'synced', needsApply: false });
 });
 
 it('reads and applies remote events before uploading, drains both directions and never echoes received batches', async () => {
@@ -189,10 +232,40 @@ it('uploads learning records before a fresh automatic Writing checkpoint', async
   expect(kinds).toEqual(['saved_item']);
   expect(deferred).toEqual({ wakeAt: time + 30_000 });
   expect(await readSyncState('p', scope)).toMatchObject({ phase: 'pending', nextCheckAt: time + 30_000 });
+  now.mockReturnValue(time + 4_000);
+  await appendSyncEvent('p', { type: 'saved_item', payload: { memoryId: 'another', saved: true } });
+  await run();
+  expect(kinds).toEqual(['saved_item', 'saved_item']);
   now.mockReturnValue(time + 31_000);
   await run(true);
-  expect(kinds).toEqual(['saved_item', 'writing_version']);
+  expect(kinds).toEqual(['saved_item', 'saved_item', 'writing_version']);
   expect(await readSyncState('p', scope)).toMatchObject({ phase: 'synced' });
+});
+
+it('a manual Writing upload survives an interrupted download and a foreground restart', async () => {
+  const consent = (await prepareAutoSync('p', summary))!;
+  const updatedAt = new Date().toISOString();
+  await appendSyncEvent('p', { type: 'writing_version', payload: { id: crypto.randomUUID(), revision: crypto.randomUUID(),
+    title: 'Mobile', folder: '', markdown: 'Fresh text', deleted: false, parents: [], updatedAt } });
+  const first = new AbortController(), sent: number[] = [];
+  vi.stubGlobal('fetch', async (path: string, init: RequestInit) => {
+    if (path === '/api/session') return Response.json(summary);
+    if (path.startsWith('/api/sync/changes?')) {
+      first.abort();
+      const commit = 'c'.repeat(40);
+      return Response.json(path.includes('sinceCommit') ? { scope, commit, unchanged: true }
+        : { scope, commit, cursor: 'empty', total: 0, files: [], batches: [] });
+    }
+    const { batch, hash } = JSON.parse(init.body as string);
+    sent.push(batch.formatVersion);
+    return Response.json({ scope, batchId: batch.batchId, hash, previouslyWritten: false });
+  });
+  await requestSyncNow('p', scope);
+  await synchronize('p', consent, async () => {}, first.signal);
+  expect(sent).toHaveLength(0);
+  await synchronize('p', consent, async () => {}, new AbortController().signal, true);
+  expect(sent).toEqual([1, 4]);
+  expect((await readSyncState('p', scope))?.phase).toBe('synced');
 });
 
 it.each(['writing_version', 'growth_piece', 'assistant_part'] as const)('continues learning sync when %s is blocked by capacity', async kind => {
@@ -353,6 +426,82 @@ async function remotePage() {
   const file = { deviceId: 'remote', batchId: 'remote-one', blobSha: 'b'.repeat(40), bytes: value.bytes.length };
   return { scope, commit: 'c'.repeat(40), cursor: 'first', total: 1, files: [file], batches: [{ batch: value.batch, hash: value.hash, blobSha: file.blobSha }] };
 }
+
+it('uses prefetched metadata only under the same commit and rechecks the head after the last page', async () => {
+  const page = await remotePage();
+  const second = await validateSyncBatch({ ...page.batches[0].batch, batchId: 'remote-two',
+    events: page.batches[0].batch.events.map(event => ({ ...event, id: 'event-2', counter: 3 })) });
+  const files = [{ ...page.files[0], batchId: second.batch.batchId, bytes: second.bytes.length, blobSha: 'd'.repeat(40) }];
+  const reads: string[] = [];
+  await db.table('syncEvents').clear();
+  vi.stubGlobal('fetch', async (path: string, init: RequestInit) => {
+    if (path === '/api/session') return Response.json(summary);
+    const query = new URL(path, 'http://local').searchParams;
+    reads.push(query.has('sinceCommit') ? 'head' : query.has('metadata') ? 'listing' : query.get('cursor')!);
+    if (query.has('sinceCommit')) return Response.json({ scope, commit: page.commit, unchanged: true });
+    if (query.has('metadata')) {
+      expect(new Headers(init.headers).get('X-Lingfern-Sync-Pages')).toBe('6');
+      return Response.json({ ...page, total: 2, batches: [], nextCursor: 'second', following: [{ files }] });
+    }
+    if (query.get('cursor') === 'first') return Response.json({ ...page, total: 2, nextCursor: 'alternate-seal' });
+    return Response.json({ ...page, cursor: 'second', total: 2, files, batches: [{ batch: second.batch, hash: second.hash, blobSha: files[0].blobSha }] });
+  });
+  const consent = (await prepareAutoSync('p', summary))!;
+  await synchronize('p', consent, async () => {}, new AbortController().signal);
+  expect(reads).toEqual(['listing', 'first', 'second', 'head']);
+  expect(await db.table('syncReceipts').count()).toBe(2);
+  expect((await readSyncState('p', scope))?.phase).toBe('synced');
+});
+
+it('does not claim success or replay private records after a remote rollback, and resumes when restored', async () => {
+  const page = await remotePage();
+  let missing = false;
+  vi.stubGlobal('fetch', async (path: string) => {
+    if (path === '/api/session') return Response.json(summary);
+    if (!path.startsWith('/api/sync/changes?')) throw new Error('UNEXPECTED_UPLOAD');
+    if (missing) return Response.json({ scope, commit: 'd'.repeat(40), cursor: 'empty', total: 0, files: [], batches: [] });
+    if (path.includes('sinceCommit')) return Response.json({ scope, commit: page.commit, unchanged: true });
+    return Response.json({ ...page, batches: path.includes('metadata') ? [] : page.batches });
+  });
+  await db.table('syncEvents').clear();
+  const consent = (await prepareAutoSync('p', summary))!;
+  const run = () => synchronize('p', consent, async () => {}, new AbortController().signal);
+  await run();
+  const success = (await readSyncState('p', scope))?.lastSuccessAt;
+  missing = true;
+  await requestSyncNow('p', scope);
+  await expect(run()).rejects.toThrow('SYNC_REMOTE_MISSING');
+  expect(await readSyncState('p', scope)).toMatchObject({ phase: 'error', lastSuccessAt: success });
+  expect(await db.table('syncEvents').count()).toBe(1);
+  expect((await db.table('syncDownloads').toCollection().first()).commit).toBe(page.commit);
+  missing = false;
+  await requestSyncNow('p', scope); await run();
+  expect((await readSyncState('p', scope))?.phase).toBe('synced');
+});
+
+it('a slow metadata request does not consume the blob request timeout', async () => {
+  const page = await remotePage();
+  const timers: AbortController[] = [];
+  vi.spyOn(AbortSignal, 'timeout').mockImplementation(() => {
+    const timer = new AbortController();
+    timers.push(timer);
+    return timer.signal;
+  });
+  let metadataTimer: AbortController;
+  vi.stubGlobal('fetch', async (path: string, init: RequestInit) => {
+    if (path === '/api/session') return Response.json(summary);
+    if (path.includes('metadata=1')) {
+      metadataTimer = timers.at(-1)!;
+      return Response.json({ ...page, batches: [] });
+    }
+    metadataTimer.abort(new DOMException('Timeout', 'TimeoutError'));
+    init.signal!.throwIfAborted();
+    return Response.json(page);
+  });
+  const result = await downloadSyncPage('p', scope, new AbortController().signal);
+  expect(result.results).toEqual(['received']);
+  expect(await db.table('syncReceipts').count()).toBe(1);
+});
 
 it('downloads a fixed page atomically, resumes next cursors and sends only verified known receipts', async () => {
   const page = await remotePage();

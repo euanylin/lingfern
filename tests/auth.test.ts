@@ -1,6 +1,6 @@
 import { sessionSummarySchema } from '../src/shared/auth';
 import { repositoryBindingSchema } from '../src/shared/repository';
-import { syncChangesSchema, validateSyncBatch } from '../src/shared/sync';
+import { syncChangesSchema, syncMetadataSchema, validateSyncBatch } from '../src/shared/sync';
 import { repositoryRoute } from '../worker/repository';
 import { webhookRoute } from '../worker/webhook';
 import { DatabaseSync } from 'node:sqlite';
@@ -886,6 +886,32 @@ test('download pages stay on a fixed commit after the branch advances, with encr
   expect(next.cursor).toBe(page.nextCursor);
   const fresh = syncChangesSchema.parse(await (await invoke('/api/sync/changes?profileId=local-guest&metadata=1')).json());
   expect(fresh.commit).toBe(fixture.head); expect(fresh.total).toBe(13);
+});
+
+test('opt-in metadata covers six bounded pages with usable pinned cursors and no chat leakage', async () => {
+  const { invoke, fixture, upstream } = await boundEnvironment();
+  await seedDownload(fixture, 65);
+  fixture.extraFiles = [{ path: 'records/aa/lf7-' + crypto.randomUUID() + '.json', type: 'blob', mode: '100644', sha: 'f'.repeat(40), size: 500 }];
+  const headers = { 'X-Lingfern-Sync': '6', 'X-Lingfern-Sync-Pages': '6' };
+  const path = '/api/sync/changes?profileId=local-guest';
+  const response = await invoke(path + '&metadata=1', undefined, headers);
+  const listing = syncMetadataSchema.parse(await response.json());
+  if ('unchanged' in listing) throw new Error('Missing listing');
+  expect(listing.total).toBe(65);
+  expect(listing.following).toHaveLength(5);
+  expect(upstream.mock.calls.filter(([url]) => url.includes('/git/blobs/') && !url.endsWith('d'.repeat(40)))).toHaveLength(0);
+  fixture.head = 'e'.repeat(40);
+  let cursor = listing.nextCursor;
+  for (const next of listing.following!) {
+    const page = syncChangesSchema.parse(await (await invoke(path + '&cursor=' + cursor, undefined, headers)).json());
+    expect(page.files).toEqual(next.files);
+    expect(page.commit).toBe(listing.commit);
+    expect(page.batches).toHaveLength(10);
+    cursor = next.nextCursor;
+  }
+  const last = syncChangesSchema.parse(await (await invoke(path + '&cursor=' + cursor, undefined, headers)).json());
+  expect(last.batches).toHaveLength(5);
+  expect(last.nextCursor).toBeUndefined();
 });
 
 test('metadata listing and known immutable blobs avoid refetching local batches', async () => {

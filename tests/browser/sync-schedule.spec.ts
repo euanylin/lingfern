@@ -1,7 +1,159 @@
-import { expect, test } from '@playwright/test';
+import { devices, expect, test } from '@playwright/test';
 import { autoSyncFixture, connectSync, history, lookup, syncNow, syncState, synced } from './autoSyncFixture';
 
 test.afterEach(async ({ page }) => { expect(await page.pageErrors()).toEqual([]); });
+
+test.describe('Android Chrome sync', () => {
+  const { viewport, userAgent, isMobile, hasTouch, deviceScaleFactor } = devices['Pixel 7'];
+  test.use({ viewport, userAgent, isMobile, hasTouch, deviceScaleFactor });
+
+  test('the sync card resubscribes after a transient storage read failure', async ({ page, context }) => {
+    const server = autoSyncFixture();
+    await server.attach(context); await page.clock.install(); await connectSync(page); await synced(page);
+    await page.goto('/settings');
+    const controls = page.locator('.sync-controls');
+    const status = controls.locator('[data-sync-status]');
+    await expect(status).toHaveAttribute('data-sync-status', 'synced');
+    await page.evaluate(async () => {
+      const { db, settings } = await import('/src/data/db.ts' as string);
+      const table = db.table('syncDownloads');
+      const fail = () => {
+        table.hook('reading').unsubscribe(fail);
+        throw new Error('TEMPORARY_STORAGE_FAILURE');
+      };
+      table.hook('reading', fail);
+      await settings.put({ key: 'profile:local-guest:autoSync:1:local-guest:' + 'a'.repeat(43) + ':chats', value: '0' });
+    });
+    await expect(controls.locator('.setting-trigger')).toBeDisabled();
+    await page.clock.fastForward(2100);
+    await expect(status).toHaveAttribute('data-sync-status', 'synced');
+    await lookup(page, 'after-recovery');
+    await expect(status).toHaveAttribute('data-sync-status', 'pending');
+    await controls.locator('.backup-actions button').tap();
+    await synced(page);
+    expect(server.uploads).toHaveLength(1);
+  });
+
+  test('session expiry clears the connected card without uploading or losing local edits', async ({ page, context }) => {
+    const server = autoSyncFixture();
+    await server.attach(context); await connectSync(page); await synced(page);
+    await page.goto('/settings');
+    const status = page.locator('.github-status-line');
+    await expect(status).toHaveAttribute('data-status', 'connected');
+    await expect(page.locator('[data-sync-status]')).toHaveAttribute('data-sync-status', 'synced');
+    await page.route('**/api/session', route => route.fulfill({ json: { account: null, syncAvailable: false } }));
+    await lookup(page, 'still-local'); await syncNow(page);
+    await expect(status).toHaveAttribute('data-status', 'signed-out');
+    expect(server.uploads).toHaveLength(0);
+    expect((await history(page)).map(row => row.term)).toEqual(['still-local']);
+  });
+
+  test('a brief lock held by another tab does not strand a manual sync until the next poll', async ({ page, context }) => {
+    const server = autoSyncFixture();
+    await server.attach(context); await page.clock.install(); await connectSync(page); await synced(page);
+    await page.evaluate(() => new Promise<void>(ready => {
+      const name = 'lingfern-sync:local-guest';
+      void navigator.locks.request(name, () => new Promise<void>(release => {
+        const request = navigator.locks.request;
+        navigator.locks.request = new Proxy(request, {
+          async apply(target, self, args) {
+            try { return await Reflect.apply(target, self, args); }
+            finally {
+              if (args[0] === name) { navigator.locks.request = request; release(); }
+            }
+          },
+        });
+        ready();
+      }));
+    }));
+    await lookup(page, 'contended'); await syncNow(page);
+    await expect.poll(() => page.evaluate(async () => (await navigator.locks.query()).held?.some(lock => lock.name === 'lingfern-sync:local-guest'))).toBe(false);
+    expect(server.uploads).toHaveLength(0);
+    await page.clock.fastForward(1700);
+    await synced(page); expect(server.uploads).toHaveLength(1);
+  });
+
+  test('returning before response headers arrive releases an interrupted sync and uploads once', async ({ page, context }) => {
+    const server = autoSyncFixture();
+    await server.attach(context); await connectSync(page); await synced(page);
+    await page.goto('/settings');
+    const controls = page.locator('.sync-controls');
+    const status = controls.locator('[data-sync-status]');
+    await expect(status).toHaveAttribute('data-sync-status', 'synced');
+    await page.evaluate(() => {
+      const request = window.fetch;
+      window.fetch = (input, init) => {
+        if (!String(input).startsWith('/api/sync/changes?')) return request(input, init);
+        window.fetch = request;
+        Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'hidden' });
+        document.dispatchEvent(new Event('visibilitychange'));
+        return new Promise<Response>(() => {});
+      };
+    });
+    await lookup(page, 'return');
+    await controls.locator('.backup-actions button').tap();
+    await expect.poll(() => page.evaluate(() => document.visibilityState)).toBe('hidden');
+    await page.evaluate(() => {
+      Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'visible' });
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    await synced(page);
+    await expect(status).toHaveAttribute('data-sync-status', 'synced');
+    expect(server.uploads).toHaveLength(1);
+  });
+
+  test('a frozen tab reconciles an upload committed before the lost response', async ({ page, context }) => {
+    const server = autoSyncFixture();
+    await server.attach(context); await connectSync(page); await synced(page);
+    await page.evaluate(() => {
+      const request = window.fetch;
+      window.fetch = async (input, init) => {
+        const response = await request(input, init);
+        if (input !== '/api/sync/batches') return response;
+        window.fetch = request;
+        document.dispatchEvent(new Event('freeze'));
+        return new Promise<Response>(() => {});
+      };
+    });
+    await lookup(page, 'committed'); await syncNow(page);
+    await expect.poll(() => server.uploads.length).toBe(1);
+    await expect.poll(() => page.evaluate(async () => (await navigator.locks.query()).held?.some(lock => lock.name?.startsWith('lingfern-sync:')))).toBe(false);
+    expect((await syncState(page)).phase).not.toBe('synced');
+    await page.evaluate(() => document.dispatchEvent(new Event('resume')));
+    await synced(page);
+    expect(server.uploads).toHaveLength(1);
+    expect(await history(page)).toHaveLength(1);
+  });
+
+  test('an upgraded profile resumes at the server retry deadline and keeps verified pages', async ({ page, context }) => {
+    const server = autoSyncFixture();
+    await server.attach(context); await page.clock.install(); await connectSync(page); await synced(page);
+    await page.goto('/settings');
+    const controls = page.locator('.sync-controls');
+    const status = controls.locator('[data-sync-status]');
+    await expect(status).toHaveAttribute('data-sync-status', 'synced');
+    await page.evaluate(async () => {
+      const { db } = await import('/src/data/db.ts' as string);
+      await db.table('syncDownloads').toCollection().modify({ format: undefined, total: undefined, processed: undefined });
+    });
+    for (let i = 0; i < 11; i++) await server.add({ product: 'Lingfern', formatVersion: 1, profileId: 'local-guest', deviceId: 'peer', batchId: `data-${i}`, events: [{ id: `record-${i}`, deviceId: 'peer', counter: i + 1, occurredAt: '2026-12-07T00:00:00.000Z', type: 'lookup', payload: { kind: 'dictionary', term: `peer-${i}`, lookedUpAt: '2026-12-07T00:00:00.000Z' } }] });
+    let reads = 0;
+    await page.route('**/api/sync/changes**', route => ++reads === 3
+      ? route.fulfill({ status: 429, headers: { 'Retry-After': '5' }, json: { error: 'RATE_LIMITED' } })
+      : route.fallback());
+    await lookup(page, 'local');
+    await controls.locator('.backup-actions button').tap();
+    await expect(status).toHaveAttribute('data-sync-status', 'error');
+    await expect(status).toContainText('10/11');
+    await expect(controls.locator('.backup-actions button')).toBeDisabled();
+    await page.clock.fastForward(3000);
+    expect(reads).toBe(3); expect(server.uploads).toHaveLength(0);
+    await page.clock.fastForward(2100); await synced(page);
+    expect(server.uploads).toHaveLength(1);
+    expect(await history(page)).toHaveLength(12);
+    await expect(status).toHaveText('已同步');
+  });
+});
 
 test.describe('mobile foreground recovery', () => {
   test.use({ viewport: { width: 375, height: 812 }, isMobile: true, hasTouch: true });

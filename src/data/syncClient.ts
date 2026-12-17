@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { bootstrapSyncEvents, db, settings, syncClocks } from './db';
 import { sessionSummarySchema, type SessionSummary } from '../shared/auth';
 import { readSyncAccount } from './syncAccount';
-import { batchExtension, canonicalJson, syncChangesSchema, syncMetadataSchema, syncDownloadScopeSchema, type SyncDownloadScope } from '../shared/sync';
+import { batchExtension, canonicalJson, syncChangesSchema, syncMetadataPages, syncMetadataSchema, syncDownloadScopeSchema, type SyncDownloadScope } from '../shared/sync';
 import { profileIdSchema } from '../shared/repository';
 import { confirmSyncUpload, nextSyncUpload, nextWritingCheckpoint, writingCheckpointInterval, knownSyncFiles, readSyncDownload, receiveSyncPage, type StoredBatch } from './sync';
 
@@ -21,6 +21,7 @@ const syncStateSchema = z.object({
   nextCheckAt: z.number().finite().nonnegative().optional(),
   localRevision: z.number().int().nonnegative().optional(),
   requestId: z.string().uuid().optional(),
+  flushWriting: z.literal(true).optional(),
   lastSuccessAt: z.iso.datetime().optional(),
   attempts: z.number().int().nonnegative().optional(),
   retryAt: z.number().finite().nonnegative().optional(),
@@ -134,7 +135,8 @@ export async function prepareAutoSync(profileId: string, summary: SessionSummary
 export async function requestSyncNow(profileId: string, scope: SyncDownloadScope) {
   profileIdSchema.parse(profileId); scope = syncDownloadScopeSchema.parse(scope);
   await db.transaction('rw', settings, syncClocks, async () => {
-    await localScope(profileId, scope);
+    const consent = await readSyncConsent(profileId);
+    if (!consent || canonicalJson(consent.scope) !== canonicalJson(scope)) throw new Error('SYNC_CONSENT_CHANGED');
     await settings.put({ key: syncControlKey(profileId, scope, 'request'), value: crypto.randomUUID() });
   });
 }
@@ -143,7 +145,10 @@ const configurationSchema = z.object({ id: z.string().uuid(), until: z.number().
 const configurationKey = (profileId: string) => `profile:${profileId}:syncConfiguration`;
 export async function syncConfigurationUntil(profileId: string) {
   const row = await settings.get(configurationKey(profileId));
-  try { return row ? configurationSchema.parse(JSON.parse(row.value)).until : 0; }
+  try {
+    const until = row ? configurationSchema.parse(JSON.parse(row.value)).until : 0;
+    return until <= Date.now() + 60_000 ? until : 0;
+  }
   catch { return 0; }
 }
 
@@ -199,14 +204,27 @@ function httpFailure(response: Response, body?: unknown) {
   return new Error(error.success ? error.data.error : `SYNC_HTTP_${response.status}`, { cause: retryAt ? { retryAt } : undefined });
 }
 
-function retryDeadline(error: unknown) {
+export function retryDeadline(error: unknown) {
   const cause = error instanceof Error ? error.cause : undefined;
   return cause && typeof cause === 'object' && 'retryAt' in cause && typeof cause.retryAt === 'number' && Number.isFinite(cause.retryAt) ? cause.retryAt : 0;
 }
 
 // Bound response size and duration; never store website credentials in IndexedDB.
 export async function jsonRequest(path: string, signal: AbortSignal, init: RequestInit = {}, limit = 64 * 1024) {
-  const response = await fetch(path, { ...init, credentials: 'same-origin', cache: 'no-store', redirect: 'error', signal });
+  signal.throwIfAborted();
+  // A mobile network handoff can strand fetch before it returns a reader.
+  // Release the coordinator on cancellation even if the transport never settles.
+  let cancelFetch: () => void;
+  const cancelled = new Promise<never>((_, reject) => {
+    cancelFetch = () => reject(signal.reason);
+    signal.addEventListener('abort', cancelFetch, { once: true });
+  });
+  let response: Response;
+  try {
+    response = await Promise.race([fetch(path, { ...init, credentials: 'same-origin', cache: 'no-store', redirect: 'error', signal }), cancelled]);
+  } finally {
+    signal.removeEventListener('abort', cancelFetch!);
+  }
   if (response.headers.get('content-type')?.split(';', 1)[0].trim().toLowerCase() !== 'application/json' || !response.body) {
     void response.body?.cancel().catch(() => {});
     throw response.ok ? new Error('SYNC_RESPONSE_INVALID') : httpFailure(response);
@@ -266,13 +284,17 @@ async function uploadBatch(profileId: string, consent: Consent, signal?: AbortSi
 }
 
 
+type MetadataWindow = Map<string, z.infer<typeof syncChangesSchema>>;
+
 // Read one fixed-commit page; use verified receipts to avoid duplicate downloads.
-async function downloadPage(profileId: string, scope: SyncDownloadScope, signal?: AbortSignal, verifiedSession?: SessionSummary, consent?: Consent, markReceived?: () => Promise<void>) {
+async function downloadPage(profileId: string, scope: SyncDownloadScope, signal?: AbortSignal, verifiedSession?: SessionSummary, consent?: Consent, markReceived?: () => Promise<void>, prefetched?: MetadataWindow) {
   profileIdSchema.parse(profileId); scope = syncDownloadScopeSchema.parse(scope);
-  const abort = signal ? AbortSignal.any([signal, AbortSignal.timeout(30_000)]) : AbortSignal.timeout(30_000);
+  // Metadata and blobs each require a separate repository inspection.
+  // Give each request its own budget under the same round cancellation.
+  const deadline = () => signal ? AbortSignal.any([signal, AbortSignal.timeout(30_000)]) : AbortSignal.timeout(30_000);
   const verifyLocal = async () => { if (consent) await requireConsent(profileId, consent); else await localScope(profileId, scope); };
   await db.transaction('r', settings, syncClocks, verifyLocal);
-  sessionScope(verifiedSession ?? await jsonRequest('/api/session', abort), scope);
+  sessionScope(verifiedSession ?? await jsonRequest('/api/session', deadline()), scope);
   const format = consent?.chats ? 7 : 6;
   const headers = { 'X-Lingfern-Sync': String(format) };
   const previous = await readSyncDownload(profileId, scope);
@@ -281,34 +303,48 @@ async function downloadPage(profileId: string, scope: SyncDownloadScope, signal?
   const params = new URLSearchParams({ profileId: scope.profileId, metadata: '1' });
   if (prior?.nextCursor) params.set('cursor', prior.nextCursor);
   else if (prior) params.set('sinceCommit', prior.commit);
-  const metadata = parseResponse(syncMetadataSchema, await jsonRequest(`/api/sync/changes?${params}`, abort, { headers }));
-  if (!metadata.scope || canonicalJson(metadata.scope) !== canonicalJson(scope)) throw new Error('SYNC_SCOPE_CHANGED');
-  if ('unchanged' in metadata) {
-    if (!prior || prior.nextCursor || metadata.commit !== prior.commit) throw new Error('SYNC_DOWNLOAD_CHANGED');
+  const cached = prior?.nextCursor ? prefetched?.get(prior.nextCursor) : undefined;
+  const response: z.infer<typeof syncMetadataSchema> = cached ?? parseResponse(syncMetadataSchema, await jsonRequest(`/api/sync/changes?${params}`, deadline(), {
+    headers: prefetched ? { ...headers, 'X-Lingfern-Sync-Pages': String(syncMetadataPages) } : headers,
+  }));
+  if (!response.scope || canonicalJson(response.scope) !== canonicalJson(scope)) throw new Error('SYNC_SCOPE_CHANGED');
+  if ('unchanged' in response) {
+    if (!prior || prior.nextCursor || response.commit !== prior.commit) throw new Error('SYNC_DOWNLOAD_CHANGED');
     await db.transaction('r', settings, syncClocks, verifyLocal);
-    abort.throwIfAborted();
-    return { results: [], commit: metadata.commit, nextCursor: undefined, resumed: false };
+    signal?.throwIfAborted();
+    return { results: [], commit: response.commit, nextCursor: undefined, resumed: false, steps: 1 };
+  }
+  const { following, ...metadata } = response;
+  if (prefetched && !cached) {
+    prefetched.clear();
+    let cursor = metadata.nextCursor;
+    for (const item of following ?? []) {
+      if (!cursor || cursor === metadata.cursor || prefetched.has(cursor) || !item.files.length) throw new Error('SYNC_DOWNLOAD_CHANGED');
+      prefetched.set(cursor, { ...metadata, cursor, files: item.files, nextCursor: item.nextCursor });
+      cursor = item.nextCursor;
+    }
   }
   if (metadata.files.some(file => batchExtension(file.batchId) > format)) throw new Error('SYNC_CONSENT_CHANGED');
   if (metadata.batches.length || (prior?.nextCursor && (metadata.cursor !== prior.nextCursor || metadata.commit !== prior.commit))) throw new Error('SYNC_DOWNLOAD_CHANGED');
   const known = await knownSyncFiles(profileId, scope, metadata.files.map(({ deviceId, batchId, blobSha }) => ({ deviceId, batchId, blobSha })));
   await db.transaction('r', settings, syncClocks, verifyLocal);
-  abort.throwIfAborted();
+  signal?.throwIfAborted();
   // A fully verified page needs no second GitHub inspection. receiveSyncPage
   // checks each receipt again in the transaction that advances the cursor.
   let page = metadata;
   if (known.length < metadata.files.length) {
     params.delete('metadata'); params.delete('sinceCommit'); params.set('cursor', metadata.cursor); params.set('known', JSON.stringify(known));
-    page = parseResponse(syncChangesSchema, await jsonRequest(`/api/sync/changes?${params}`, abort, { headers }, 2 * 1024 * 1024 + 65536));
+    page = parseResponse(syncChangesSchema, await jsonRequest(`/api/sync/changes?${params}`, deadline(), { headers }, 2 * 1024 * 1024 + 65536));
   }
   // Each response seals its own continuation with a fresh IV.
   if (Boolean(page.nextCursor) !== Boolean(metadata.nextCursor) || page.cursor !== metadata.cursor || page.commit !== metadata.commit || page.total !== metadata.total || canonicalJson(page.files) !== canonicalJson(metadata.files)) throw new Error('SYNC_DOWNLOAD_CHANGED');
-  const received = await receiveSyncPage(profileId, page, db, { ...scope, format, ...(prior?.nextCursor ? { expectedCursor: prior.nextCursor } : prior ? { previousCursor: prior.cursor } : {}) }, async hasNewEvents => {
+  // The metadata continuation also identifies the next prefetched page.
+  const received = await receiveSyncPage(profileId, { ...page, nextCursor: metadata.nextCursor }, db, { ...scope, format, ...(prior?.nextCursor ? { expectedCursor: prior.nextCursor } : prior ? { previousCursor: prior.cursor } : {}) }, async hasNewEvents => {
     await verifyLocal();
-    abort.throwIfAborted();
+    signal?.throwIfAborted();
     if (hasNewEvents) await markReceived?.();
   });
-  return { ...received, resumed: !!prior?.nextCursor };
+  return { ...received, resumed: !!prior?.nextCursor, steps: page === metadata ? 1 : 2 };
 }
 
 
@@ -327,20 +363,24 @@ export async function restartSyncDownload(profileId: string, scope: SyncDownload
 
 const leaseSchema = z.object({ owner: z.string().uuid(), expiresAt: z.number().finite() }).strict();
 const leaseDuration = 90_000;
+const retryKey = (profileId: string, scope: SyncDownloadScope) => `profile:${profileId}:syncRetry:${scope.accountId}:${scope.bindingVersion}`;
+export async function syncRetryUntil(profileId: string, scope: SyncDownloadScope) {
+  const until = Number((await settings.get(retryKey(profileId, scope)))?.value);
+  return Number.isFinite(until) ? until : 0;
+}
 
 // A suspended tab can outlive its fallback lease. Batch IDs and conditional writes protect retries.
 async function syncLock<T>(profileId: string, scope: SyncDownloadScope, signal: AbortSignal | undefined, work: () => Promise<T>): Promise<T> {
   profileIdSchema.parse(profileId); scope = syncDownloadScopeSchema.parse(scope);
-  const retryKey = `profile:${profileId}:syncRetry:${scope.accountId}:${scope.bindingVersion}`;
   const run = async () => {
     signal?.throwIfAborted();
-    const retry = await settings.get(retryKey);
-    if (retry && Number(retry.value) > Date.now()) throw new Error('SYNC_RETRY_LATER');
+    const retry = await syncRetryUntil(profileId, scope);
+    if (retry > Date.now()) throw new Error('SYNC_RETRY_LATER', { cause: { retryAt: retry } });
     try { return await work(); }
     catch (error) {
       const retryAt = retryDeadline(error);
       if (retryAt > Date.now()) await db.transaction('rw', settings, syncClocks, async () => {
-        if (!(await syncClocks.get(profileId))?.deleted) await settings.put({ key: retryKey, value: String(retryAt) });
+        if (!(await syncClocks.get(profileId))?.deleted) await settings.put({ key: retryKey(profileId, scope), value: String(retryAt) });
       });
       throw error;
     }
@@ -378,11 +418,13 @@ export async function uploadSyncBatch(profileId: string, rawConsent: unknown, si
 export async function downloadSyncPage(profileId: string, scope: SyncDownloadScope, signal?: AbortSignal) {
   const consent = await readSyncConsent(profileId);
   if (consent && canonicalJson(consent.scope) !== canonicalJson(scope)) throw new Error('SYNC_SCOPE_CHANGED');
-  return syncLock(profileId, scope, signal, () => downloadPage(profileId, scope, signal, undefined, consent));
+  const abort = signal ? AbortSignal.any([signal, AbortSignal.timeout(60_000)]) : AbortSignal.timeout(60_000);
+  return syncLock(profileId, scope, abort, () => downloadPage(profileId, scope, abort, undefined, consent));
 }
 
-const transientCodes = new Set(['SYNC_NETWORK', 'SYNC_TIMEOUT', 'SYNC_RESPONSE_INVALID', 'SYNC_HTTP_408', 'SYNC_HTTP_500', 'SYNC_HTTP_502', 'SYNC_HTTP_503', 'SYNC_HTTP_504', 'SYNC_HTTP_429', 'SYNC_PENDING', 'RATE_LIMITED', 'SYNC_RATE_LIMITED', 'REPOSITORY_FAILED', 'GITHUB_RESPONSE', 'AUTH_UNAVAILABLE', 'SYNC_LOCAL_CHANGED', 'SYNC_DOWNLOAD_CHANGED']);
-export const syncConnectionError = (code?: string) => ['SYNC_SCOPE_CHANGED', 'SYNC_CONSENT_CHANGED', 'AUTHORISATION_CHANGED', 'UNAUTHENTICATED', 'CSRF', 'GITHUB_PERMISSION', 'INSTALLATION_SCOPE', 'REPOSITORY_ACCESS', 'REPOSITORY_UNAVAILABLE', 'REPOSITORY_UNSAFE', 'SYNC_NOT_BOUND', 'SYNC_UNAVAILABLE', 'ACCOUNT_CHANGED'].includes(code ?? '');
+const transientCodes = new Set(['SYNC_NETWORK', 'SYNC_TIMEOUT', 'SYNC_RESPONSE_INVALID', 'SYNC_HTTP_408', 'SYNC_HTTP_429', 'SYNC_PENDING', 'RATE_LIMITED', 'SYNC_RATE_LIMITED', 'REPOSITORY_FAILED', 'GITHUB_RESPONSE', 'AUTH_UNAVAILABLE', 'SYNC_LOCAL_CHANGED', 'SYNC_DOWNLOAD_CHANGED', 'SYNC_APPLY_FAILED']);
+const retryable = (code = '') => transientCodes.has(code) || /^SYNC_HTTP_5\d\d$/.test(code);
+export const syncConnectionError = (code?: string) => ['SYNC_SCOPE_CHANGED', 'SYNC_CONSENT_CHANGED', 'AUTHORISATION_CHANGED', 'UNAUTHENTICATED', 'SYNC_HTTP_401', 'SYNC_HTTP_403', 'CSRF', 'GITHUB_PERMISSION', 'INSTALLATION_SCOPE', 'REPOSITORY_ACCESS', 'REPOSITORY_UNAVAILABLE', 'REPOSITORY_UNSAFE', 'SYNC_NOT_BOUND', 'SYNC_UNAVAILABLE', 'ACCOUNT_CHANGED'].includes(code ?? '');
 
 // One lock covers reading, merging and uploading; partial rounds never claim success.
 export async function synchronize(profileId: string, consent: Consent, onMerge: () => Promise<void>, signal: AbortSignal, wake = false) {
@@ -392,6 +434,9 @@ export async function synchronize(profileId: string, consent: Consent, onMerge: 
     let state = await readSyncState(profileId, consent.scope) ?? { phase: 'pending' as const };
     const requestId = (await settings.get(syncControlKey(profileId, consent.scope, 'request')))?.value;
     const requested = requestId !== state.requestId;
+    // Consuming the request once keeps retry limits intact. Carry its Writing
+    // checkpoint through download pages and interrupted foreground rounds.
+    const flushWriting = requested ? true : state.flushWriting;
     const revision = (await syncClocks.get(profileId))?.localRevision ?? 0;
     const now = Date.now();
     const drained = !requested && !wake && state.phase === 'synced' && revision === state.localRevision;
@@ -399,17 +444,21 @@ export async function synchronize(profileId: string, consent: Consent, onMerge: 
     // A full media allocation must not stop polling for peer learning records.
     const pollIn = (state.nextCheckAt ?? 0) - now;
     const waitingForPoll = pollIn > 0 && pollIn <= syncPollInterval;
-    if (!requested && !wake && state.phase === 'error' && !capacityBlocked && !transientCodes.has(state.error ?? '')) return;
+    if (!requested && !wake && state.phase === 'error' && !capacityBlocked && !retryable(state.error)) return;
     if (!requested && !wake && capacityBlocked && revision === state.localRevision && waitingForPoll) return;
-    if (!requested && now < (state.retryAt ?? 0)) return;
+    // Provider deadlines are enforced separately by syncLock. Local backoff
+    // cannot exceed five minutes plus jitter, even after clock correction.
+    const retryIn = (state.retryAt ?? 0) - now;
+    if (!requested && retryIn > 0 && retryIn <= 301_000) return;
     const continuing = state.phase === 'pending' && state.nextCheckAt !== undefined;
     // Local polling and checkpoint deadlines can outlive a clock correction.
     // Server retry deadlines above still apply.
-    if (!requested && continuing && pollIn > 0 && pollIn <= writingCheckpointInterval) return { wakeAt: state.nextCheckAt! };
+    if (!requested && continuing && pollIn > 0 && pollIn <= writingCheckpointInterval
+      && (state.localRevision === undefined || revision === state.localRevision)) return { wakeAt: state.nextCheckAt! };
     // Holding the lock with an old 'syncing' state means the prior page
     // closed mid-round. Resume immediately, even during the debounce window.
     const elapsed = now - (state.checkedAt ?? -Infinity);
-    if (!requested && !continuing && state.phase !== 'syncing' && elapsed >= 0 && elapsed < 15000) return wake ? { wakeAt: state.checkedAt! + 15000 } : undefined;
+    if (!requested && !continuing && state.phase !== 'syncing' && state.phase !== 'error' && elapsed >= 0 && elapsed < 15000) return wake ? { wakeAt: state.checkedAt! + 15000 } : undefined;
     if (drained && waitingForPoll) return;
     const save = async (patch: Partial<SyncState>, failed = false) => {
       const next = syncStateSchema.parse({ ...state, ...patch });
@@ -429,15 +478,16 @@ export async function synchronize(profileId: string, consent: Consent, onMerge: 
       await apply();
       // Yield between bounded rounds without leaving a healthy backlog idle for a minute.
       const wakeAt = Date.now() + 1000;
-      await save({ phase: 'pending', nextCheckAt: wakeAt, error: undefined, retryAt: undefined, attempts: 0 });
+      await save({ phase: 'pending', localRevision: undefined, nextCheckAt: wakeAt, error: undefined, retryAt: undefined, attempts: 0 });
       return { wakeAt };
     };
     try {
-      await save({ phase: 'syncing', checkedAt: now, requestId, error: undefined, retryAt: undefined });
+      await save({ phase: 'syncing', checkedAt: now, requestId, flushWriting, error: undefined, retryAt: undefined });
       await bootstrapSyncEvents(profileId);
       const summary = sessionScope(await jsonRequest('/api/session', abort), consent.scope);
       await apply();
       const deadline = Date.now() + 20000;
+      const prefetched: MetadataWindow = new Map();
       let steps = 0, resetCursor = false;
       let capacity = !requested && !wake ? capacityBlocked : undefined;
       while (true) {
@@ -449,16 +499,19 @@ export async function synchronize(profileId: string, consent: Consent, onMerge: 
             page = await downloadPage(profileId, consent.scope, abort, summary, consent, async () => {
               // Persist the merge obligation in the same transaction as the page.
               if (!state.needsApply) await save({ needsApply: true });
-            });
+            }, prefetched);
           }
           catch (error) {
-            if (resetCursor || !(error instanceof Error) || error.message !== 'SYNC_CURSOR_INVALID') throw error;
+            if (resetCursor || !(error instanceof Error) || !['SYNC_CURSOR_INVALID', 'SYNC_REMOTE_MISSING'].includes(error.message)) throw error;
             const prior = await readSyncDownload(profileId, consent.scope);
-            if (!prior) throw error;
+            if (!prior || (error.message === 'SYNC_REMOTE_MISSING' && !prior.nextCursor)) throw error;
             await restartSyncDownload(profileId, consent.scope, prior.cursor);
+            // Discard a pinned incomplete listing so an explicit retry can see
+            // a restored head. Keep local records and all verified receipts.
+            if (error.message === 'SYNC_REMOTE_MISSING') throw error;
             resetCursor = true; steps += 2; continue;
           }
-          steps += 2;
+          steps += page.steps;
           if (page.results.includes('conflict')) throw new Error('SYNC_BATCH_CONFLICT');
           // A continuation finishes a pinned commit. Recheck the current head
           // before claiming success or uploading against a potentially stale view.
@@ -471,7 +524,7 @@ export async function synchronize(profileId: string, consent: Consent, onMerge: 
           const completedRevision = (await syncClocks.get(profileId))?.localRevision ?? 0;
           if (consent.chats) await (await import('./assistantSync')).prepareChatUploads(profileId, consent.id);
           const pending = drained && completedRevision === state.localRevision ? undefined : await nextSyncUpload(profileId, consent.scope, db, {
-            skipWriting: !!capacity, skipMedia: !!capacity, includeChats: consent.chats, writingBefore: requested ? Infinity : Date.now() - writingCheckpointInterval,
+            skipWriting: !!capacity, skipMedia: !!capacity, includeChats: consent.chats, writingBefore: flushWriting ? Infinity : Date.now() - writingCheckpointInterval,
           });
           if (!pending) {
             if (uploaded) break;
@@ -481,10 +534,10 @@ export async function synchronize(profileId: string, consent: Consent, onMerge: 
               const changed = ((await syncClocks.get(profileId))?.localRevision ?? 0) !== completedRevision;
               if (changed || Number.isFinite(writingDue)) {
                 wakeAt = changed ? Date.now() : Math.max(Date.now() + 500, writingDue);
-                await save({ phase: 'pending', nextCheckAt: wakeAt, attempts: 0 });
+                await save({ phase: 'pending', localRevision: completedRevision, flushWriting: undefined, nextCheckAt: wakeAt, attempts: 0 });
               } else if (capacity) {
-                await save({ phase: 'error', error: capacity, localRevision: completedRevision, nextCheckAt: Date.now() + syncPollInterval, attempts: 0 });
-              } else await save({ phase: 'synced', localRevision: completedRevision, lastSuccessAt: new Date().toISOString(), nextCheckAt: Date.now() + syncPollInterval, attempts: 0 });
+                await save({ phase: 'error', error: capacity, flushWriting: undefined, localRevision: completedRevision, nextCheckAt: Date.now() + syncPollInterval, attempts: 0 });
+              } else await save({ phase: 'synced', flushWriting: undefined, localRevision: completedRevision, lastSuccessAt: new Date().toISOString(), nextCheckAt: Date.now() + syncPollInterval, attempts: 0 });
             });
             return wakeAt === undefined ? undefined : { wakeAt };
           }
@@ -504,10 +557,17 @@ export async function synchronize(profileId: string, consent: Consent, onMerge: 
       }
     } catch (error) {
       if (signal.aborted) return;
-      const raw = abort.aborted || error instanceof Error && error.name === 'TimeoutError' ? 'SYNC_TIMEOUT' : error instanceof TypeError ? 'SYNC_NETWORK' : error instanceof Error ? error.message : 'SYNC_FAILED';
+      const raw = abort.aborted || error instanceof Error && error.name === 'TimeoutError' ? 'SYNC_TIMEOUT'
+        : error instanceof TypeError || error instanceof Error && ['AbortError', 'NetworkError'].includes(error.name) ? 'SYNC_NETWORK'
+        : error instanceof Error ? error.message : 'SYNC_FAILED';
       const code = /^[A-Z_0-9]{1,64}$/.test(raw) ? raw : 'SYNC_FAILED';
       const attempts = requested || wake || (state.attempts ?? 0) >= 3 ? 1 : (state.attempts ?? 0) + 1;
-      const retryAt = transientCodes.has(code) ? Math.max(retryDeadline(error), Date.now() + (attempts >= 3 ? 300000 : 10000 * 2 ** (attempts - 1)) + Math.random() * 1000) : undefined;
+      // A rate window can reopen sooner than local network backoff, especially
+      // during a long rescan. Keep the displayed deadline and the wake in sync.
+      const serverRetry = retryDeadline(error);
+      const limited = code === 'RATE_LIMITED' || code === 'SYNC_RATE_LIMITED' || code === 'SYNC_HTTP_429';
+      const retryAt = limited && serverRetry > Date.now() ? serverRetry
+        : retryable(code) ? Math.max(serverRetry, Date.now() + (attempts >= 3 ? 300000 : 10000 * 2 ** (attempts - 1)) + Math.random() * 1000) : undefined;
       await save({ phase: 'error', error: code, attempts, retryAt }, true).catch(() => {});
       throw error;
     }

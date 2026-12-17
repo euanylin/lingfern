@@ -1,7 +1,7 @@
 import Dexie from 'dexie';
 import { incrementSyncCounter, maxSyncCounter, type SyncCounter } from '../shared/syncCounter';
 import { db } from './db';
-import { isChatEvent, isGrowthEvent, assertSyncObservation, canonicalJson, hasExtendedSyncCounter, hasTreeLookup, legacyKeyEvent, syncAcknowledgementSchema, syncDownloadScopeSchema, syncKnownFilesSchema, syncChangesSchema, compareSyncEvents, mergeSyncEvents, syncEventSchema, validateSyncBatch, syncByteLimit, syncReferenceLimit, type SyncBatch, type SyncEvent, type SyncDownloadScope } from '../shared/sync';
+import { batchExtension, isChatEvent, isGrowthEvent, assertSyncObservation, canonicalJson, hasExtendedSyncCounter, hasTreeLookup, legacyKeyEvent, syncAcknowledgementSchema, syncDownloadScopeSchema, syncKnownFilesSchema, syncChangesSchema, compareSyncEvents, mergeSyncEvents, syncEventSchema, validateSyncBatch, syncByteLimit, syncReferenceLimit, type SyncBatch, type SyncEvent, type SyncDownloadScope } from '../shared/sync';
 import { profileIdSchema } from '../shared/repository';
 
 export type StoredEvent = SyncEvent & { profileId: string; batchId?: string };
@@ -117,8 +117,9 @@ export async function pendingSyncBatch(profileId: string, database: Dexie = db, 
     const event = unstored(row);
     const nextFamily = isChatEvent(event) ? 7 : event.type === 'growth_activity' ? 6 : isGrowthEvent(event) ? 5
       : event.type === 'writing_version' ? 4 : hasTreeLookup(event) ? 3 : 1;
-    // Isolate newer records from compatible batches.
-    if (family !== undefined && nextFamily !== family) break;
+    // Interleaved learning and activity records share a logical clock, but
+    // travel in distinct formats. Keep the order within each device/format.
+    if (family !== undefined && nextFamily !== family) continue;
     if (!family && nextFamily >= 6) {
       batch.batchId = `lf${nextFamily}-${batch.batchId}`;
       byteLength += 4;
@@ -136,13 +137,15 @@ export async function pendingSyncBatch(profileId: string, database: Dexie = db, 
   return database.transaction('rw', database.table('syncEvents'), database.table('syncBatches'), async () => {
     const concurrent = await eligiblePending();
     if (concurrent) return concurrent;
-    for (const event of batch.events) {
-      const current: StoredEvent | undefined = await database.table('syncEvents').get([profileId, event.id]);
+    const events = database.table('syncEvents');
+    const rows: StoredEvent[] = await events.bulkGet(batch.events.map(event => [profileId, event.id]));
+    for (const [index, event] of batch.events.entries()) {
+      const current = rows[index];
       if (!current || !queueable(current) || canonicalJson(unstored(current)) !== canonicalJson(event)) throw new Error('SYNC_LOCAL_CHANGED');
     }
     const stored: StoredBatch = { profileId, deviceId: batch.deviceId, batchId: batch.batchId, batch, hash: validated.hash, state: 'pending' };
     await database.table('syncBatches').add(stored);
-    for (const event of batch.events) await database.table('syncEvents').update([profileId, event.id], { batchId: batch.batchId });
+    await events.bulkPut(rows.map(row => ({ ...row, batchId: batch.batchId })));
     return stored;
   });
 }
@@ -337,6 +340,18 @@ export async function receiveSyncPage(profileId: string, raw: unknown, database:
         // A verified remote copy confirms an unacknowledged write.
         if (result !== 'conflict' && (await database.table('syncBatches').get(key))?.state === 'pending') await database.table('syncBatches').update(key, { state: 'confirmed' });
       }
+    }
+    const format = context?.format;
+    if (scope && format && !page.nextCursor) {
+      // A binding is append-only. A repeated page or disappeared record can
+      // satisfy the raw page counts while leaving the two devices inconsistent.
+      // Count only visible paths, never chat receipts after opting out.
+      const prefix = scopeKey(profileId, scope);
+      const keys = await database.table<Receipt, [string, number, string, string, string]>('syncReceipts').where(':id')
+        .between([...prefix, Dexie.minKey], [...prefix, Dexie.maxKey]).primaryKeys();
+      const count = keys.filter(key => batchExtension(key[4]) <= format).length;
+      if (count < page.total) throw new Error('SYNC_DOWNLOAD_CHANGED');
+      if (count > page.total) throw new Error('SYNC_REMOTE_MISSING');
     }
     await beforeCommit?.(results.includes('received'));
     if (scope) await database.table('syncDownloads').put({ ...scope, profileId, ...(context?.format && { format: context.format }), commit: page.commit, cursor: page.cursor, processed, total: page.total, ...(page.nextCursor ? { nextCursor: page.nextCursor } : {}) });

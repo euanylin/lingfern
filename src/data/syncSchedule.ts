@@ -1,19 +1,25 @@
 import { liveQuery } from 'dexie';
 import { db, settings, syncClocks } from './db';
-import { prepareAutoSync, storedSyncConsent, syncConfigurationPending, syncControlKey, synchronize } from './syncClient';
+import { prepareAutoSync, retryDeadline, storedSyncConsent, syncConfigurationPending, syncControlKey, synchronize } from './syncClient';
 import type { SessionSummary } from '../shared/auth';
 import { profileIdSchema } from '../shared/repository';
 
-export function startSyncSchedule(profileId: string, onMerge: () => Promise<void>, summary: SessionSummary) {
+export function startSyncSchedule(profileId: string, onMerge: () => Promise<void>, summary: SessionSummary, revalidate?: () => Promise<void>) {
   profileIdSchema.parse(profileId);
-  let stopped = false, running = false, again = false, waking = false;
+  let stopped = false, suspended = false, running = false, again = false, waking = false;
   let operation: AbortController | undefined, consentId = '';
   let debounce: ReturnType<typeof setTimeout> | undefined, dirtySince = 0;
   let deferredWake: ReturnType<typeof setTimeout> | undefined;
+  let resubscribe: ReturnType<typeof setTimeout> | undefined;
   // A startup count is not proof that a pending merge succeeded before reload.
   let initialReceived: number | undefined, applied: number | undefined, merging: Promise<void> | undefined;
   const received = () => db.table('syncBatches').where('[profileId+state]').equals([profileId, 'received']).count();
-  const foreground = () => !stopped && document.visibilityState === 'visible' && navigator.onLine;
+  const foreground = () => !stopped && !suspended && document.visibilityState === 'visible' && navigator.onLine;
+  const defer = (when: number, wake = true) => {
+    if (stopped) return;
+    clearTimeout(deferredWake);
+    deferredWake = setTimeout(() => void run(wake), Math.max(0, when - Date.now()));
+  };
   const apply = async () => {
     if (merging) return merging;
     merging = (async () => {
@@ -40,12 +46,19 @@ export function startSyncSchedule(profileId: string, onMerge: () => Promise<void
       consentId = consent.id;
       operation = new AbortController();
       const result = await synchronize(profileId, consent, apply, operation.signal, wake);
-      if (result) {
-        clearTimeout(deferredWake);
-        deferredWake = setTimeout(() => void run(true), Math.max(0, result.wakeAt - Date.now()));
+      if (result) defer(result.wakeAt);
+    } catch (error) {
+      if (stopped || operation?.signal.aborted) return;
+      const code = error instanceof Error ? error.message : '';
+      if (foreground() && ['UNAUTHENTICATED', 'SYNC_HTTP_401', 'SYNC_SCOPE_CHANGED', 'SYNC_NOT_BOUND', 'AUTHORISATION_CHANGED', 'CSRF'].includes(code)) {
+        // A session may expire or a peer may rebind while this page stays open.
+        // Only the identity hook can replace the app's signed-in summary.
+        await revalidate?.();
       }
-    } catch {
-      // The coordinator retains retry state while local practice stays available.
+      // A short foreground visit may end before the next polling tick.
+      const retryAt = retryDeadline(error);
+      if (retryAt > Date.now()) defer(retryAt);
+      else if (code === 'SYNC_BUSY' && foreground()) defer(Date.now() + 1500, false);
     } finally {
       operation = undefined; running = false;
       if (again && !stopped) {
@@ -55,8 +68,10 @@ export function startSyncSchedule(profileId: string, onMerge: () => Promise<void
     }
   }
   const wake = () => { if (foreground()) void run(true); else operation?.abort(); };
+  const suspend = () => { suspended = true; operation?.abort(); };
+  const resume = () => { if (suspended) { suspended = false; wake(); } };
   let revision: number | undefined, requested: string | undefined, storedConsent: string | undefined, association: string | undefined, configuring = false, observed = false;
-  const observer = liveQuery(async () => {
+  const query = liveQuery(async () => {
     const consent = (await settings.get(`profile:${profileId}:syncConsent`))?.value;
     const stored = storedSyncConsent(consent);
     return {
@@ -68,7 +83,8 @@ export function startSyncSchedule(profileId: string, onMerge: () => Promise<void
       revision: (await syncClocks.get(profileId))?.localRevision ?? 0,
       received: await received(),
     };
-  }).subscribe({
+  });
+  const subscribe = () => query.subscribe({
     next(value) {
       if (value.configuring || value.active && value.active !== profileId || operation && (value.consentId !== consentId || observed && value.association !== association)) operation?.abort();
       initialReceived ??= value.received;
@@ -85,14 +101,28 @@ export function startSyncSchedule(profileId: string, onMerge: () => Promise<void
       }
       revision = value.revision;
     },
-    error() { operation?.abort(); },
+    error() {
+      operation?.abort();
+      // A failed IndexedDB read ends this subscription. Reconnect so consent
+      // changes and manual requests still reach the coordinator.
+      if (!stopped) resubscribe = setTimeout(() => {
+        observer.unsubscribe();
+        observed = false;
+        observer = subscribe();
+      }, 2000);
+    },
   });
+  let observer = subscribe();
   const timer = setInterval(() => { void run(); }, 15000);
   document.addEventListener('visibilitychange', wake);
+  document.addEventListener('freeze', suspend); document.addEventListener('resume', resume);
+  window.addEventListener('pagehide', suspend); window.addEventListener('pageshow', resume);
   window.addEventListener('online', wake); window.addEventListener('offline', wake);
   return () => {
-    stopped = true; operation?.abort(); clearInterval(timer); clearTimeout(debounce); clearTimeout(deferredWake); observer.unsubscribe();
+    stopped = true; operation?.abort(); clearInterval(timer); clearTimeout(debounce); clearTimeout(deferredWake); clearTimeout(resubscribe); observer.unsubscribe();
     document.removeEventListener('visibilitychange', wake);
+    document.removeEventListener('freeze', suspend); document.removeEventListener('resume', resume);
+    window.removeEventListener('pagehide', suspend); window.removeEventListener('pageshow', resume);
     window.removeEventListener('online', wake); window.removeEventListener('offline', wake);
   };
 }

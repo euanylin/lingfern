@@ -138,7 +138,12 @@ const syncFileSchema = z.object({ deviceId: id, batchId: id, blobSha, bytes: z.n
 export const syncKnownFilesSchema = z.array(syncFileSchema.pick({ deviceId: true, batchId: true, blobSha: true })).max(10);
 export type SyncDownloadScope = z.infer<typeof syncDownloadScopeSchema>;
 export const syncChangesSchema = z.object({ scope: syncDownloadScopeSchema.optional(), commit: blobSha, cursor: z.string().min(1).max(4096), nextCursor: z.string().min(1).max(4096).optional(), total: z.number().int().min(0).max(5000), files: z.array(syncFileSchema).max(10), batches: z.array(z.object({ batch: syncBatchSchema, hash, blobSha }).strict()).max(10) }).strict();
-export const syncMetadataSchema = z.union([syncChangesSchema, z.object({ scope: syncDownloadScopeSchema, commit: blobSha, unchanged: z.literal(true) }).strict()]);
+export const syncMetadataPages = 6;
+const followingPage = syncChangesSchema.pick({ files: true, nextCursor: true }).strict();
+export const syncMetadataSchema = z.union([
+  syncChangesSchema.extend({ following: z.array(followingPage).max(syncMetadataPages - 1).optional() }),
+  z.object({ scope: syncDownloadScopeSchema, commit: blobSha, unchanged: z.literal(true) }).strict(),
+]);
 
 
 // Canonicalize validated data only; reject undefined, code and non-finite numbers.

@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { bindRepositorySchema, disconnectRepositorySchema, inspectRepositorySchema, profileIdSchema, repositoryMarkerSchema, repositoryNameSchema } from '../src/shared/repository';
 import { ApiError, boundedBody, digest, githubCredential, privateJson, randomSecret, requireSession, revokeAccount, syncEnabled, type AuthEnv, type WebSession } from './auth';
 import { github } from './github';
-import { batchExtension, legacyKeyEvent, syncUploadSchema, syncKnownFilesSchema, syncByteLimit, validateSyncBatch } from '../src/shared/sync';
+import { batchExtension, legacyKeyEvent, syncUploadSchema, syncKnownFilesSchema, syncByteLimit, syncMetadataPages, validateSyncBatch } from '../src/shared/sync';
 
 const ownerSchema = z.object({ id: z.number().int().positive(), login: z.string().regex(/^[a-zA-Z0-9-]{1,39}$/), type: z.string() });
 const installationSchema = z.object({ id: z.number().int().positive(), account: ownerSchema, repository_selection: z.enum(['all', 'selected']), permissions: z.record(z.string(), z.string()), suspended_at: z.string().nullable() });
@@ -178,9 +178,13 @@ export async function repositoryRoute(request: Request, env: AuthEnv): Promise<R
         .sort((a, b) => a.path < b.path ? -1 : a.path > b.path ? 1 : 0);
       const index = cursor?.index ?? 0;
       if (index > records.length) throw new ApiError('SYNC_CURSOR_INVALID', 400);
-      const page = []; let size = 0;
-      for (const entry of records.slice(index, index + 10)) { if (size + entry.size! > 2 * 1024 * 1024) break; page.push(entry); size += entry.size!; }
-      const files = page.map(entry => { const [, deviceId, name] = entry.path.split('/'); return { deviceId, batchId: name.slice(0, -5), blobSha: entry.sha, bytes: entry.size! }; });
+      const pageAt = (start: number) => {
+        const page = []; let size = 0;
+        for (const entry of records.slice(start, start + 10)) { if (size + entry.size! > 2 * 1024 * 1024) break; page.push(entry); size += entry.size!; }
+        const files = page.map(entry => { const [, deviceId, name] = entry.path.split('/'); return { deviceId, batchId: name.slice(0, -5), blobSha: entry.sha, bytes: entry.size! }; });
+        return { page, files };
+      };
+      const { page, files } = pageAt(index);
       const batches: { batch: z.infer<typeof syncUploadSchema>['batch']; hash: string; blobSha: string }[] = [];
       if (!metadata) {
         const missing = page.filter((_, position) => !known.some(item => item.deviceId === files[position].deviceId && item.batchId === files[position].batchId && item.blobSha === files[position].blobSha));
@@ -196,10 +200,23 @@ export async function repositoryRoute(request: Request, env: AuthEnv): Promise<R
           batches.push(...pair);
         }
       }
-      await allowed();
       const state: Cursor = cursor ?? { format, accountId: session.id, profileId: profile.data, bindingVersion: binding.binding_version, installationVersion: binding.installation_version, repositoryVersion: binding.repository_version, commit: checked.head, index, expiresAt: now + 3600 };
       const nextIndex = index + page.length;
-      return privateJson({ scope: { accountId: session.id, profileId: profile.data, bindingVersion: binding.binding_version }, commit: checked.head, cursor: url.searchParams.get('cursor') ?? await sealCursor(state, env.TOKEN_ENCRYPTION_KEY!), ...(nextIndex < records.length ? { nextCursor: await sealCursor({ ...state, index: nextIndex }, env.TOKEN_ENCRYPTION_KEY!) } : {}), total: records.length, files, batches });
+      const continuation = (index: number) => index < records.length ? sealCursor({ ...state, index }, env.TOKEN_ENCRYPTION_KEY!) : undefined;
+      // Reuse this verified tree for a bounded window of metadata only. Each
+      // blob request still passes the normal binding, commit and access checks.
+      const following = [];
+      if (metadata && format && request.headers.get('X-Lingfern-Sync-Pages') === String(syncMetadataPages)) {
+        for (let start = nextIndex; start < records.length && following.length < syncMetadataPages - 1;) {
+          const next = pageAt(start);
+          start += next.files.length;
+          following.push({ files: next.files, nextCursor: await continuation(start) });
+        }
+      }
+      const current = url.searchParams.get('cursor') ?? await sealCursor(state, env.TOKEN_ENCRYPTION_KEY!);
+      const nextCursor = await continuation(nextIndex);
+      await allowed();
+      return privateJson({ scope: { accountId: session.id, profileId: profile.data, bindingVersion: binding.binding_version }, commit: checked.head, cursor: current, nextCursor, total: records.length, files, batches, ...(following.length && { following }) });
     }
     if (url.pathname === '/api/sync/batches') {
       const value = await input(request, syncUploadSchema, syncByteLimit + 4096);

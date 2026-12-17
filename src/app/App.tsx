@@ -400,8 +400,8 @@ export function App({ initialPage, initialInterface }: { initialPage?: PublicPag
   const syncLoad = useRef(load); syncLoad.current = load;
   useEffect(() => {
     const summary = githubSession.summary;
-    return ready && githubSession.status === 'ready' && summary?.account ? startSyncSchedule(activeProfile, () => syncLoad.current(true), summary) : undefined;
-  }, [activeProfile, ready, githubSession.status, githubSession.summary]);
+    return ready && githubSession.status === 'ready' && summary?.account ? startSyncSchedule(activeProfile, () => syncLoad.current(true), summary, githubSession.refresh) : undefined;
+  }, [activeProfile, ready, githubSession.status, githubSession.summary, githubSession.refresh]);
   useEffect(() => {
     initializePageHistory();
     let writingEntry: ViewTransition | undefined;
