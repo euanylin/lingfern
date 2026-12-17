@@ -33,6 +33,61 @@ function alignPage(area: HTMLElement, point: Anchor, zoom: number) {
   if (rect) area.scrollBy({ left: rect.left + point.dx * zoom - point.x, top: rect.top + point.dy * zoom - point.y, behavior: 'instant' });
 }
 
+// Transform the common host so drawing handles and page content move together.
+// A 2D transform lets the browser rasterize glyphs at the current scale.
+function beginPreview(area: HTMLElement, zoom: number, x: number, y: number) {
+  const stack = area.querySelector<HTMLElement>('.docx-paginated-surface');
+  const point = pageAnchor(area, zoom, x, y);
+  if (!stack || !point) return;
+  const rect = stack.getBoundingClientRect(), box = area.getBoundingClientRect();
+  const width = area.clientWidth, height = area.clientHeight;
+  const inset = rect.top - box.top + area.scrollTop;
+  let originX = x - rect.left, originY = y - rect.top;
+  const host = stack.closest<HTMLElement>('.docx-content-mount') ?? stack;
+  const origin = host.getBoundingClientRect();
+  const { transform, transformOrigin } = host.style;
+  // A shrinking transform can clamp scrollLeft/Top before the gesture ends.
+  // Preserve the original scroll range until we align the committed pages.
+  const spacer = document.createElement('div');
+  spacer.setAttribute('aria-hidden', 'true');
+  Object.assign(spacer.style, {
+    position: 'absolute', left: '0', top: '0', pointerEvents: 'none',
+    width: area.scrollWidth + 'px', height: area.scrollHeight + 'px',
+  });
+  area.appendChild(spacer);
+  host.dataset.writingZoomPreview = '';
+  host.style.transformOrigin = `${rect.left - origin.left}px ${rect.top - origin.top}px`;
+  return {
+    zoom, point,
+    // Another pinch can start before the previous one settles. Reuse this
+    // layout, but measure the new fingers against the visible, scaled pages.
+    reanchor(scale: number, cx: number, cy: number) {
+      const next = pageAnchor(area, scale, cx, cy);
+      if (!next) return false;
+      const current = stack.getBoundingClientRect();
+      originX = (cx - current.left) * zoom / scale;
+      originY = (cy - current.top) * zoom / scale;
+      this.point = next;
+      return true;
+    },
+    paint(scale: number, cx: number, cy: number) {
+      const ratio = scale / zoom;
+      const w = rect.width * ratio, h = rect.height * ratio;
+      // Match the scroll limits and automatic centring of the committed layout.
+      const scrollX = originX * ratio - (cx - box.left);
+      const scrollY = originY * ratio - (cy - box.top) + inset;
+      const left = w <= width ? (width - w) / 2 : -Math.max(0, Math.min(w - width, scrollX));
+      const top = inset - Math.max(0, Math.min(h + 2 * inset - height, scrollY));
+      host.style.transform = `translate(${box.left + left - rect.left}px,${box.top + top - rect.top}px) scale(${ratio})`;
+    },
+    clear() {
+      spacer.remove();
+      delete host.dataset.writingZoomPreview;
+      Object.assign(host.style, { transform, transformOrigin });
+    },
+  };
+}
+
 function readPosition(key: string, id: string): Position | undefined {
   try {
     const saved = JSON.parse(localStorage.getItem(key) ?? 'null') as Position | null;
@@ -47,35 +102,34 @@ export function PageZoom({ zoom, setZoom, auto, isFit, levels = presets }: {
 }) {
   const context = useContext(ZoomHost);
   const host = context?.host;
+  const [liveZoom, setLiveZoom] = useState<number>();
   const [custom, setCustom] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
   const viewport = useRef<HTMLElement | null>(null);
-  const anchor = useRef<Anchor>(undefined);
   const min = levels[0], max = levels[levels.length - 1];
 
-  function change(next: number, x?: number, y?: number, point?: Anchor) {
+  function change(next: number, point?: Anchor) {
     const area = viewport.current;
     if (!area) return;
-    const scale = Math.max(min, Math.min(max, Math.round(next * 100) / 100));
+    // Keep the last gesture's geometry. Round only the percentage in the footer.
+    const scale = Math.max(min, Math.min(max, next));
     if (scale === zoom) {
       if (point) alignPage(area, point, zoom);
       if (isFit) setZoom(scale);
       return;
     }
-    const box = area.getBoundingClientRect();
-    x ??= box.left + box.width / 2;
-    y ??= box.top + box.height / 2;
-    anchor.current = point ?? pageAnchor(area, zoom, x, y);
-    setZoom(scale);
+    const gesture = !!point;
+    if (!point) {
+      const box = area.getBoundingClientRect();
+      point = pageAnchor(area, zoom, box.left + box.width / 2, box.top + box.height / 2);
+    }
+    // Word redraws synchronously and centres the viewport. Correct that scroll
+    // before the next paint, without waiting for React's zoom subscription.
+    if (gesture) area.dataset.writingGestureZoom = '';
+    try { setZoom(scale); }
+    finally { if (gesture) delete area.dataset.writingGestureZoom; }
+    if (point) alignPage(area, point, scale);
   }
-
-  // Keep the pointer anchored during zoom.
-  useLayoutEffect(() => {
-    const area = viewport.current, point = anchor.current;
-    if (!area || !point) return;
-    anchor.current = undefined;
-    alignPage(area, point, zoom);
-  }, [zoom]);
 
   const profileId = context?.profileId;
   const documentId = context?.documentId;
@@ -140,77 +194,173 @@ export function PageZoom({ zoom, setZoom, auto, isFit, levels = presets }: {
   }, [host, documentId, profileId, min, max]);
   useEffect(() => { scheduleSave.current?.(); }, [zoom, isFit]);
 
-  const scaleBy = useEffectEvent((ratio: number, x: number, y: number) => change(zoom * ratio, x, y));
-  const startPinch = useEffectEvent((area: HTMLElement, x: number, y: number) => ({ zoom, point: pageAnchor(area, zoom, x, y) }));
-  const applyPinch = useEffectEvent((next: number, x: number, y: number, point?: Anchor) => change(next, x, y, point && { ...point, x, y }));
+  const commit = useEffectEvent(change);
   useEffect(() => {
     const area = host?.closest('.writing-main')?.querySelector<HTMLElement>(surfaceSelector);
     if (!area) return;
     viewport.current = area;
-    let gestureScale = 0, frame = 0;
-    let start: (ReturnType<typeof startPinch> & { distance: number; ids: [number, number] }) | undefined;
-    let latest: { scale: number; x: number; y: number; point?: Anchor } | undefined;
+    let gestureScale = 0, frame = 0, settleTimer = 0, settleFrame = 0;
+    let start: { distance: number; zoom: number; ids: [number, number] } | undefined;
+    let preview: ReturnType<typeof beginPreview>;
+    let latest: { scale: number; x: number; y: number } | undefined;
     let tracking: AbortController | undefined;
-    const stopPinch = () => {
+    const cancelSettle = () => {
+      clearTimeout(settleTimer);
+      cancelAnimationFrame(settleFrame);
+      settleTimer = settleFrame = 0;
+    };
+    const clear = () => {
+      cancelAnimationFrame(frame);
+      cancelSettle();
+      frame = gestureScale = 0;
       start = undefined;
       tracking?.abort();
       tracking = undefined;
+      preview?.clear();
+      preview = latest = undefined;
+    };
+    const finish = () => {
+      const point = preview?.point, last = latest;
+      clear();
+      setLiveZoom(undefined);
+      if (point && last) commit(last.scale, { ...point, x: last.x, y: last.y });
     };
     const paint = () => {
       frame = 0;
-      if (!latest) return;
-      const { scale, x, y, point } = latest;
-      latest = undefined;
-      applyPinch(scale, x, y, point);
+      if (!preview || !latest) return;
+      const { scale, x, y } = latest;
+      preview.paint(scale, x, y);
+      setLiveZoom(Math.round(scale * 100) / 100);
     };
+    const update = (scale: number, x: number, y: number) => {
+      latest = { scale: Math.max(min, Math.min(max, scale)), x, y };
+      if (!frame) frame = requestAnimationFrame(paint);
+    };
+    const settle = () => {
+      cancelSettle();
+      // Give the final size and overlay updates a full paint interval.
+      settleTimer = window.setTimeout(() => { settleFrame = requestAnimationFrame(finish); }, 180);
+    };
+    const finishPending = () => { if (settleTimer) finish(); };
     const wheel = (event: WheelEvent) => {
-      if ((!event.ctrlKey && !event.metaKey) || !event.deltaY || gestureScale || start) return;
+      if (gestureScale || start) return;
+      if (!event.ctrlKey && !event.metaKey) {
+        finishPending();
+        return;
+      }
+      if (!event.deltaY) return;
       event.preventDefault();
+      const { clientX: x, clientY: y } = event;
+      preview ??= beginPreview(area, view().zoom, x, y);
+      if (!preview) return;
       const delta = event.deltaY * (event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? area.clientHeight : 1);
-      scaleBy(Math.exp(-Math.max(-.25, Math.min(.25, delta * .01))), event.clientX, event.clientY);
+      update((latest?.scale ?? preview.zoom) * Math.exp(-Math.max(-.25, Math.min(.25, delta * .01))), x, y);
+      settle();
     };
     const pinch = (event: TouchEvent) => {
       if (event.type === 'touchcancel') {
-        stopPinch();
-        latest = undefined;
+        finish();
         return;
       }
       const initial = start;
       const ending = event.type === 'touchend' && initial;
       let a: Touch | undefined = event.touches[0], b: Touch | undefined = event.touches[1];
       if (ending) {
-        stopPinch();
         const points = [...event.touches, ...event.changedTouches];
         [a, b] = ending.ids.map(id => points.find(point => point.identifier === id));
       } else if (event.touches.length !== 2) {
-        stopPinch();
+        if (initial) finish();
         return;
       }
       if (event.cancelable && (a && b || ending)) event.preventDefault();
-      if (!a || !b) return;
-      const distance = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
-      if (!distance) return;
+      const distance = a && b && Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
+      if (!a || !b || !distance) {
+        if (ending) finish();
+        return;
+      }
       const x = (a.clientX + b.clientX) / 2, y = (a.clientY + b.clientY) / 2;
-      if (!initial) { start = { ...startPinch(area, x, y), distance, ids: [a.identifier, b.identifier] }; return; }
-      if (event.type !== 'touchmove' && !ending) return;
-      // Touch events can arrive before Word applies the last scale.
-      latest = { scale: initial.zoom * distance / initial.distance, x, y, point: initial.point };
-      if (!frame) frame = requestAnimationFrame(paint);
+      if (!initial) {
+        if (settleTimer && latest && preview) {
+          if (frame) { cancelAnimationFrame(frame); paint(); }
+          if (!preview.reanchor(latest.scale, x, y)) return;
+          cancelSettle();
+          latest = { scale: latest.scale, x, y };
+        } else {
+          if (preview) finish();
+          preview = beginPreview(area, view().zoom, x, y);
+        }
+        if (preview) start = { distance, zoom: latest?.scale ?? preview.zoom, ids: [a.identifier, b.identifier] };
+        return;
+      }
+      if (!preview || (event.type !== 'touchmove' && !ending)) return;
+      update(initial.zoom * distance / initial.distance, x, y);
+      if (ending) {
+        tracking?.abort();
+        tracking = undefined;
+        start = undefined;
+        settle();
+      }
     };
     const gesture = (event: Event) => {
       event.preventDefault();
+      if (start) return; // Safari may also send touch events for the same pinch.
       const { scale, clientX, clientY } = event as MouseEvent & { scale: number };
-      if (!start && event.type === 'gesturechange' && gestureScale) scaleBy(scale / gestureScale, clientX, clientY);
-      gestureScale = event.type === 'gestureend' ? 0 : scale;
+      if (event.type === 'gesturestart') {
+        if (preview) finish();
+        preview = beginPreview(area, view().zoom, clientX, clientY);
+        gestureScale = scale;
+      } else if (event.type === 'gestureend') {
+        if (gestureScale) finish();
+      } else if (gestureScale && preview) {
+        update(preview.zoom * scale / gestureScale, clientX, clientY);
+      }
     };
     const controller = new AbortController();
     const options = { passive: false, signal: controller.signal };
     area.addEventListener('wheel', wheel, options);
+    // A first finger can land on an image or table resize handle before
+    // touchstart reports the pair. Cancel its drag before it can edit the file.
+    let firstTouch: PointerEvent | undefined;
+    window.addEventListener('pointerdown', event => {
+      if (event.pointerType !== 'touch' || !event.composedPath().includes(area)) {
+        finishPending();
+        return;
+      }
+      if (event.isPrimary) firstTouch = event;
+      else if (firstTouch || start) {
+        event.stopPropagation();
+        const first = firstTouch;
+        firstTouch = undefined;
+        if (first?.target instanceof Element) {
+          const target = first.target.isConnected ? first.target : area;
+          target.dispatchEvent(new PointerEvent('pointercancel', {
+            bubbles: true, pointerId: first.pointerId, pointerType: 'touch', isPrimary: true,
+          }));
+        }
+      }
+    }, { ...options, capture: true });
+    const release = (event: PointerEvent) => {
+      if (firstTouch?.pointerId === event.pointerId) firstTouch = undefined;
+    };
+    window.addEventListener('pointerup', release, { ...options, capture: true });
+    window.addEventListener('pointercancel', release, { ...options, capture: true });
+    area.addEventListener('pointermove', event => {
+      if (start && event.pointerType === 'touch') event.stopPropagation();
+    }, { ...options, capture: true });
+    // The two fingers can lift separately. Only a new tap or a single-finger
+    // pan needs the editable layout before the next gesture.
+    let singleTouch = false;
+    area.addEventListener('touchmove', finishPending, { capture: true, passive: true, signal: controller.signal });
+    area.addEventListener('touchend', () => { if (singleTouch) finishPending(); }, { capture: true, passive: true, signal: controller.signal });
+    window.addEventListener('keydown', finishPending, { ...options, capture: true });
+    window.addEventListener('blur', finish, options);
+    window.addEventListener('pagehide', finish, { ...options, capture: true });
     area.addEventListener('touchstart', event => {
+      singleTouch = event.touches.length === 1;
       pinch(event);
       if (!start || tracking) return;
       tracking = new AbortController();
-      // Pinch events keep targeting the page Word replaced.
+      // Touch events keep targeting the element where the gesture started.
       for (const target of new Set([...event.touches].map(touch => touch.target))) {
         for (const type of ['touchmove', 'touchend', 'touchcancel'] as const) {
           target.addEventListener(type, pinch as EventListener, { passive: false, signal: tracking.signal });
@@ -218,23 +368,24 @@ export function PageZoom({ zoom, setZoom, auto, isFit, levels = presets }: {
       }
     }, { ...options, capture: true });
     for (const type of ['gesturestart', 'gesturechange', 'gestureend']) area.addEventListener(type, gesture, options);
-    return () => { controller.abort(); stopPinch(); cancelAnimationFrame(frame); viewport.current = null; };
-  }, [host]);
+    return () => { controller.abort(); clear(); viewport.current = null; };
+  }, [host, documentId, min, max]);
 
   if (!context || !host) return null;
   const { labels } = context;
+  const shown = liveZoom ?? Math.round(zoom * 100) / 100, fit = liveZoom === undefined && isFit;
   const choices = [...levels];
-  if (!isFit && !choices.includes(zoom)) choices.push(zoom);
+  if (!fit && !choices.includes(shown)) choices.push(shown);
   return createPortal(<div className="writing-zoom" role="group" aria-label={labels.group} dir="ltr">
-    <button type="button" aria-label={labels.out} title={labels.out} disabled={zoom <= min}
-      onClick={() => change(levels.findLast(level => level < zoom) ?? min)}>−</button>
-    <SettingsPicker variant="field" floating triggerRef={trigger} label={labels.group} value={isFit ? 'auto' : String(zoom)}
-      display={percent(zoom)} options={[{ value: 'auto', label: labels.fit },
+    <button type="button" aria-label={labels.out} title={labels.out} disabled={shown <= min}
+      onClick={() => change(levels.findLast(level => level < shown) ?? min)}>−</button>
+    <SettingsPicker variant="field" floating triggerRef={trigger} label={labels.group} value={fit ? 'auto' : String(shown)}
+      display={percent(shown)} options={[{ value: 'auto', label: labels.fit },
         ...choices.sort((a, b) => a - b).map(value => ({ value: String(value), label: percent(value) })),
         { value: 'custom', label: labels.custom }]}
       onChange={value => { if (value === 'custom') setCustom(true); else if (value === 'auto') auto(); else change(Number(value)); }}/>
-    <button type="button" aria-label={labels.in} title={labels.in} disabled={zoom >= max}
-      onClick={() => change(levels.find(level => level > zoom) ?? max)}>+</button>
+    <button type="button" aria-label={labels.in} title={labels.in} disabled={shown >= max}
+      onClick={() => change(levels.find(level => level > shown) ?? max)}>+</button>
     {custom && <WritingNumericPopover anchor={trigger.current} title={labels.group}
       fields={[{ label: labels.group, value: String(Math.round(zoom * 100)), unit: '%' }]}
       confirm={labels.confirm} cancel={labels.cancel} error={percent(min) + ' – ' + percent(max)}

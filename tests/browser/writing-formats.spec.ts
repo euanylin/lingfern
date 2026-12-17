@@ -1379,6 +1379,8 @@ test('a burst of mobile pinch moves scales Word from the initial distance and fo
       send('touchend', 64, y + 30);
     }, { x, y });
     await expect(zoom).toHaveAttribute('data-value', '1.2');
+    // The live percentage updates before Word replaces the preview pages.
+    await expect(area.locator('.docx-content-mount')).toHaveCSS('transform', 'none');
     await expect.poll(async () => Math.abs((await sheet.boundingBox())!.y + (y - before.y) * 1.2 / .75 - (y + 30))).toBeLessThan(4);
     const currentScroll = await area.evaluate(node => node.scrollTop);
     const cdp = await page.context().newCDPSession(page);
@@ -1445,6 +1447,68 @@ test('a searchable Chinese size writes both half-point properties and reopens by
   await openFile(page, 'Named size.docx', bytes);
   await mixed.click();
   await expect(size).toHaveValue('五号');
+});
+
+test('Word font notices follow the scripts in use and preserve localized font names', async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(window, 'queryLocalFonts', { value: async () => {
+      document.body.dataset.queried = 'true';
+      return [];
+    } });
+    // The device recognizes only the English name, and only for Han glyphs.
+    const measure = CanvasRenderingContext2D.prototype.measureText;
+    CanvasRenderingContext2D.prototype.measureText = function (text) {
+      if (!this.font.startsWith('48px ')) return measure.call(this, text);
+      const found = this.font.includes('Microsoft YaHei') && text.includes('汉');
+      return { width: text.length * 12, actualBoundingBoxAscent: found ? 45 : 42 } as TextMetrics;
+    };
+  });
+  await page.goto(origin + '/writing');
+  const font = { ascii: 'UnusedLatin', hAnsi: 'UnusedLatin', eastAsia: '微软雅黑' };
+  await openFile(page, 'Names.docx', await Packer.toBuffer(new Document({ sections: [{ children: [
+    new Paragraph('未指定字体 Hello'),
+    new Paragraph({ children: [new TextRun({ text: '中文字体', font })] }),
+    new Paragraph({ children: [new TextRun({ text: '西文', font: { ascii: 'UsedLatin', eastAsia: '微软雅黑' } })] }),
+    new Paragraph({ children: [new TextRun({ text: '混排 ABC', font: { ascii: 'UsedLatin', eastAsia: '微软雅黑' } })] }),
+  ] }] })));
+  const text = page.locator('.docx-page').getByText('中文字体', { exact: true }).last();
+  await expect(text).toHaveCSS('font-family', /^.*微软雅黑.*Microsoft YaHei/);
+  await text.click({ position: { x: 3, y: 7 } });
+  await expect(page.locator('.writing-word-font')).toHaveValue('微软雅黑');
+  const notice = page.locator('.docx-font-notice');
+  await expect(notice).toContainText('UsedLatin');
+  await expect(notice).not.toContainText(/UnusedLatin|微软雅黑|SimSun|Times New Roman/);
+  await expect(page.locator('body')).not.toHaveAttribute('data-queried');
+});
+
+test('Word font notices distinguish implicit defaults from authored style and table fonts', async ({ page }) => {
+  await page.goto(origin + '/writing');
+  await openFile(page, 'Defaults.docx', await Packer.toBuffer(new Document({ sections: [{
+    children: [new Paragraph('未指定字体 Hello')],
+  }] })));
+  await expect(page.locator('.docx-page')).toContainText('未指定字体');
+  await expect(page.locator('.docx-font-notice')).toHaveCount(0);
+  await openFile(page, 'Styles.docx', await Packer.toBuffer(new Document({
+    styles: {
+      default: { document: { run: { font: { eastAsia: 'MissingDocumentFont' } } } },
+      paragraphStyles: [
+        { id: 'Used', name: 'Used', run: { font: { eastAsia: 'MissingStyleFont' } } },
+        { id: 'Unused', name: 'Unused', run: { font: 'MissingUnusedStyle' } },
+      ],
+    },
+    sections: [{ children: [
+      new Paragraph('文档默认字体'),
+      new Paragraph({ text: '样式字体', style: 'Used' }),
+      new Table({ rows: [new TableRow({ children: [new TableCell({ children: [
+        new Paragraph({ children: [new TextRun({ text: '表格', font: { eastAsia: 'MissingTableFont' } })] }),
+      ] })] })] }),
+    ] }],
+  })));
+  const notice = page.locator('.docx-font-notice');
+  await expect(notice).toContainText('MissingDocumentFont');
+  await expect(notice).toContainText('MissingStyleFont');
+  await expect(notice).toContainText('MissingTableFont');
+  await expect(notice).not.toContainText('MissingUnusedStyle');
 });
 
 test('round-trips mixed-script Word fonts and sizes with selection and undo', async ({ page }, info) => {
@@ -2036,6 +2100,16 @@ test('Word chart handles, data, undo and embedded workbook survive save and reop
   const handles = word.locator('.docx-image-selection-overlay__handle');
   await expect(handles).toHaveCount(8);
   expect(await handles.evaluateAll(nodes => nodes.every(node => node.clientWidth === node.clientHeight))).toBe(true);
+  const chartBefore = (await chart.boundingBox())!;
+  await word.locator('.writing-word-surface').evaluate((area, box) => {
+    area.dispatchEvent(new WheelEvent('wheel', { bubbles: true, cancelable: true, ctrlKey: true,
+      clientX: box.x + box.width / 2, clientY: box.y + box.height / 2, deltaY: -100 * Math.log(.85) }));
+  }, chartBefore);
+  await expect.poll(async () => (await chart.boundingBox())!.width / chartBefore.width).toBeCloseTo(.85, 2);
+  await expect(word.locator('.docx-content-mount')).toHaveCSS('transform', 'none');
+  const chartAfter = (await chart.boundingBox())!;
+  const outline = (await word.locator('.docx-image-selection-overlay__frame').boundingBox())!;
+  for (const key of ['x', 'y', 'width', 'height'] as const) expect(Math.abs(chartAfter[key] - outline[key])).toBeLessThan(1);
   const handle = (await word.getByRole('button', { name: '调整右下角大小' }).boundingBox())!;
   const width = (await chart.boundingBox())!.width;
   await page.mouse.move(handle.x + handle.width / 2, handle.y + handle.height / 2);
@@ -2103,4 +2177,297 @@ test('exports a Word list starting at zero or a negative number', async ({ page 
     expect(strFromU8(word['word/numbering.xml'])).toContain(`<w:start w:val="${start}"/>`);
     expect(strFromU8(word['word/document.xml'])).toContain('<w:numPr>');
   }
+});
+
+for (const input of ['wheel', 'pinch', 'gesture']) test(`continuous Word zoom keeps text and its anchor stable during ${input}`, async ({ browser, browserName }) => {
+  test.skip(input === 'pinch' && browserName !== 'chromium', 'Synthetic Touch constructor uses Chromium');
+  const page = await browser.newPage({ locale: 'zh-CN', hasTouch: input === 'pinch', viewport: { width: input === 'pinch' ? 390 : 1280, height: 844 } });
+  try {
+    await page.goto(origin + '/writing');
+    await openFile(page, 'Continuous zoom.docx', await Packer.toBuffer(new Document({
+      sections: [{ children: Array.from({ length: 95 }, (_, index) => new Paragraph('Stable line ' + index)) }],
+    })));
+    const zoom = page.locator('.writing-zoom .setting-trigger');
+    await zoom.click();
+    await page.locator('.writing-zoom [role=option][data-value="1"]').click();
+    await expect(zoom).toHaveAttribute('data-value', '1');
+    const area = page.locator('.writing-word-surface');
+    const second = area.locator('.docx-page').nth(1);
+    await second.waitFor();
+    const result = await area.evaluate(async (element, input) => {
+      const page = element.querySelectorAll('.docx-page')[1];
+      element.scrollTop = page.getBoundingClientRect().top - element.getBoundingClientRect().top + element.scrollTop + 60;
+      const box = element.getBoundingClientRect(), initial = page.getBoundingClientRect();
+      const x = box.x + box.width / 2, y = box.y + 185;
+      function touch(type: string, ratio: number, cy = y) {
+        const points = [-1, 1].map((sign, identifier) => new Touch({ identifier, target: element, clientX: x + sign * 64 * ratio, clientY: cy }));
+        const send = (touches: Touch[], changedTouches: Touch[]) =>
+          element.dispatchEvent(new TouchEvent(type, { bubbles: true, cancelable: true, touches, changedTouches }));
+        if (type === 'touchend') {
+          send([points[0]], [points[1]]);
+          send([], [points[0]]);
+        } else send(points, points);
+      }
+      const gesture = (type: string, scale: number) => element.dispatchEvent(Object.assign(new MouseEvent(type, { clientX: x, clientY: y, bubbles: true, cancelable: true }), { scale }));
+      if (input === 'pinch') touch('touchstart', 1);
+      if (input === 'gesture') gesture('gesturestart', 1);
+      let previous = 1, drift = 0;
+      for (const scale of [1.08, 1.16, 1.21, 1.15, 1.10, input === 'pinch' ? 1.1443 : 1.14]) {
+        if (input === 'pinch') touch('touchmove', scale);
+        else if (input === 'gesture') gesture('gesturechange', scale);
+        else element.dispatchEvent(new WheelEvent('wheel', { ctrlKey: true, clientX: x, clientY: y, deltaY: -100 * Math.log(scale / previous), bubbles: true, cancelable: true }));
+        previous = scale;
+        await new Promise(requestAnimationFrame);
+        const current = page.getBoundingClientRect();
+        drift = Math.max(drift, Math.abs(current.width - initial.width * scale), Math.abs(current.y + (y - initial.y) * scale - y));
+      }
+      if (input === 'pinch') {
+        touch('touchend', previous);
+        await new Promise(requestAnimationFrame);
+        const before = page.getBoundingClientRect(), cy = y + 52;
+        touch('touchstart', 1, cy);
+        for (const ratio of [1.12, 1]) {
+          touch('touchmove', ratio, cy);
+          await new Promise(requestAnimationFrame);
+          const current = page.getBoundingClientRect();
+          drift = Math.max(drift, Math.abs(current.width - before.width * ratio), Math.abs(current.y + (cy - before.y) * ratio - cy));
+        }
+      }
+      const stable = page === element.querySelectorAll('.docx-page')[1];
+      const { x: left, y: top, width } = page.getBoundingClientRect();
+      if (input === 'pinch') {
+        touch('touchend', 1, y + 52);
+        // A transient recenter can disappear before the final bounding-box check.
+        const stack = element.querySelector<HTMLElement>('.docx-content-mount')!;
+        for (let settled = 0; settled < 4;) {
+          await new Promise(requestAnimationFrame);
+          const rect = element.querySelectorAll('.docx-page')[1].getBoundingClientRect();
+          drift = Math.max(drift, Math.abs(rect.x - left), Math.abs(rect.y - top), Math.abs(rect.width - width));
+          if (!stack.style.transform) settled++;
+        }
+      }
+      if (input === 'gesture') gesture('gestureend', previous);
+      return { stable, drift, left, top, width };
+    }, input);
+    expect(result.stable).toBe(true);
+    expect(result.drift).toBeLessThan(1);
+    await expect(zoom).toHaveAttribute('data-value', '1.14');
+    await expect(area.locator('.docx-content-mount')).toHaveCSS('transform', 'none');
+    const final = (await second.boundingBox())!;
+    expect(Math.abs(final.width - result.width)).toBeLessThan(1);
+    expect(Math.abs(final.y - result.top)).toBeLessThan(1);
+    expect(Math.abs(final.x - result.left)).toBeLessThan(1);
+    await page.reload();
+    await expect(zoom).toHaveAttribute('data-value', '1.14');
+    await expect(second).toBeVisible();
+    await expect.poll(async () => Math.abs(((await second.boundingBox())?.y ?? Infinity) - final.y)).toBeLessThan(2);
+  } finally { await page.close(); }
+});
+
+test('Word text stays sharp while a zoom gesture is held', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 844 });
+  await page.goto(origin + '/writing');
+  await openFile(page, 'Zoom clarity.docx', await Packer.toBuffer(new Document({
+    sections: [{ children: Array.from({ length: 12 }, () => new Paragraph('A line of text should stay clear as the page grows. '.repeat(3))) }],
+  })));
+  const zoom = page.locator('.writing-zoom .setting-trigger');
+  await zoom.click();
+  await page.locator('.writing-zoom [role=option][data-value="0.5"]').click();
+  await expect(zoom).toHaveAttribute('data-value', '0.5');
+  const area = page.locator('.writing-word-surface');
+  const box = (await area.boundingBox())!;
+  const x = Math.round(box.x + box.width / 2), y = Math.round(box.y + 155);
+  const gesture = (type: string, scale: number) => area.evaluate(async (node, args) => {
+    node.dispatchEvent(Object.assign(new MouseEvent(args.type, { clientX: args.x, clientY: args.y, bubbles: true, cancelable: true }), { scale: args.scale }));
+    await new Promise(requestAnimationFrame);
+  }, { type, scale, x, y });
+  // A clipped screenshot can trigger a new rasterization and hide the blur.
+  // Measure edges in the same text area of two full viewport captures.
+  const contrast = async () => page.evaluate(async ({ png, x, y }) => {
+    const bytes = Uint8Array.from(atob(png), c => c.charCodeAt(0));
+    const image = await createImageBitmap(new Blob([bytes], { type: 'image/png' }));
+    const canvas = document.createElement('canvas');
+    canvas.width = 360;
+    canvas.height = 180;
+    const ctx = canvas.getContext('2d')!;
+    ctx.drawImage(image, 180 - x, 90 - y);
+    image.close();
+    const pixels = ctx.getImageData(0, 0, 360, 180).data;
+    let edges = 0;
+    for (let i = 4; i < pixels.length; i += 4) edges += Math.abs(pixels[i] - pixels[i - 4]);
+    return edges;
+  }, { png: (await page.screenshot({ scale: 'css' })).toString('base64'), x, y });
+  await gesture('gesturestart', 1);
+  for (const scale of [1.05, 1.2, 1.5, 2, 2.5]) await gesture('gesturechange', scale);
+  await expect(zoom).toHaveAttribute('data-value', '1.25');
+  const held = await contrast();
+  await gesture('gestureend', 2.5);
+  await expect(area.locator('.docx-content-mount')).toHaveCSS('transform', 'none');
+  const settled = await contrast();
+  expect(settled).toBeGreaterThan(0);
+  expect(held / settled).toBeGreaterThan(0.8);
+});
+
+test('mobile Word reuses text pages after pinch and maps touches, edits and preset zoom to the same text', async ({ browser, browserName }) => {
+  test.skip(browserName !== 'chromium', 'Uses native Chromium touch input');
+  const page = await browser.newPage({ locale: 'zh-CN', isMobile: true, hasTouch: true, deviceScaleFactor: 2, viewport: { width: 390, height: 844 } });
+  try {
+    await page.goto(origin + '/writing');
+    await openFile(page, 'Touch positions.docx', await Packer.toBuffer(new Document({
+      sections: [{ children: Array.from({ length: 240 }, (_, i) => new Paragraph('Writing a sample line to check cursor placement ' + i)) }],
+    })));
+    const area = page.locator('.writing-word-surface');
+    const zoom = page.locator('.writing-zoom .setting-trigger');
+    await zoom.tap();
+    await page.locator('.writing-zoom [role=option][data-value="0.75"]').tap();
+    await expect(zoom).toHaveAttribute('data-value', '0.75');
+    const sheet = area.locator('.docx-page').nth(2);
+    await sheet.scrollIntoViewIfNeeded();
+    await expect(sheet.locator('.layout-run-text').first()).toBeAttached();
+    const initial = (await sheet.boundingBox())!;
+    const original = await sheet.elementHandle();
+    const box = (await area.boundingBox())!;
+    const cdp = await page.context().newCDPSession(page);
+    const pinch = async (from: number, to: number, value: string) => {
+      for (const radius of [from, (from + to) / 2, to]) {
+        await cdp.send('Input.dispatchTouchEvent', { type: radius === from ? 'touchStart' : 'touchMove',
+          touchPoints: [-1, 1].map((sign, id) => ({ id, x: box.x + box.width / 2 + sign * radius, y: box.y + box.height / 2 })) });
+      }
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+      await expect(zoom).toHaveAttribute('data-value', value);
+      await expect(area.locator('.docx-content-mount')).toHaveCSS('transform', 'none');
+      await expect.poll(async () => (await sheet.boundingBox())!.width / initial.width).toBeCloseTo(Number(value) / .75, 2);
+    };
+    await pinch(50, 90, '1.35');
+    await pinch(90, 40, '0.6');
+    await pinch(40, 80, '1.2');
+    expect(await original!.evaluate(node => node.isConnected)).toBe(true);
+    const point = await sheet.evaluate(node => {
+      for (const run of node.querySelectorAll('.layout-run-text')) {
+        const text = run.firstChild;
+        if (!text || text.nodeType !== Node.TEXT_NODE || !text.textContent?.includes('cursor')) continue;
+        const range = new Range();
+        range.setStart(text, text.textContent.indexOf('cursor') + 2);
+        range.collapse(true);
+        const rect = range.getBoundingClientRect();
+        if (rect.top > 320 && rect.bottom < 670 && rect.left > 25 && rect.left < innerWidth - 25) {
+          return { x: rect.left, y: rect.top + rect.height / 2 };
+        }
+      }
+      throw new Error('No visible text target');
+    });
+    await page.touchscreen.tap(point.x, point.y);
+    const caret = area.locator('[data-docx-caret]');
+    await expect(caret).toBeAttached();
+    const cursor = (await caret.boundingBox())!;
+    expect(Math.abs(cursor.x - point.x)).toBeLessThan(2);
+    expect(Math.abs(cursor.y + cursor.height / 2 - point.y)).toBeLessThan(3);
+    await page.keyboard.insertText('Z');
+    await expect(sheet).toContainText('cuZrsor');
+    await page.keyboard.press('ControlOrMeta+s');
+    await expect(page.locator('.writing-footer [data-saved]')).toBeVisible();
+    await zoom.tap();
+    await page.locator('.writing-zoom [role=option][data-value="0.75"]').tap();
+    await expect.poll(async () => (await sheet.boundingBox())!.width).toBeCloseTo(initial.width, 0);
+    await expect(sheet).toHaveCSS('transform', 'none');
+    await page.reload();
+    await expect(sheet).toContainText('cuZrsor');
+    await expect(zoom).toHaveAttribute('data-value', '0.75');
+  } finally { await page.close(); }
+});
+
+test('pinching a selected image keeps the file intact and scales its frame, table and page together', async ({ browser, browserName }) => {
+  test.skip(browserName !== 'chromium', 'Native multi-touch uses the Chromium protocol');
+  const page = await browser.newPage({ locale: 'zh-CN', hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 }, deviceScaleFactor: 3 });
+  try {
+    const data = await readFile('public/icon-192.png');
+    await page.goto(origin + '/writing');
+    await openFile(page, 'Illustrated.docx', await Packer.toBuffer(new Document({
+      footnotes: { 1: { children: [new Paragraph('Footnote')] } },
+      sections: [{
+        headers: { default: new Header({ children: [new Paragraph('Running head')] }) },
+        footers: { default: new Footer({ children: [new Paragraph('Footer')] }) },
+        children: Array.from({ length: 5 }, (_, index) => [
+          new Paragraph({ pageBreakBefore: index > 0, children: [new TextRun('Mixed page ' + index), ...(index ? [] : [new FootnoteReferenceRun(1)])] }),
+          new Table({ width: { size: 100, type: 'pct' }, rows: Array.from({ length: 6 }, (_, row) => new TableRow({
+            children: [0, 1, 2].map(col => new TableCell({ children: [new Paragraph(`Cell ${index} ${row} ${col} Mixed 中文 text`)] })),
+          })) }),
+          new Paragraph({ alignment: 'center', children: [new ImageRun({ data, type: 'png', transformation: { width: 104, height: 84 } })] }),
+        ]).flat(),
+      }],
+    })));
+    const area = page.locator('.writing-word-surface');
+    const sheet = area.locator('.docx-page').nth(2);
+    const image = sheet.locator('.docx-drawing-image');
+    const frame = area.locator('.docx-image-selection-overlay__frame');
+    const table = sheet.locator('.docx-table,table,.docx-table-fragment').first();
+    const zoom = page.locator('.writing-zoom .setting-trigger');
+    await zoom.tap();
+    await page.locator('.writing-zoom [role=option][data-value="0.75"]').tap();
+    await expect(zoom).toHaveAttribute('data-value', '0.75');
+    await sheet.scrollIntoViewIfNeeded();
+    await sheet.locator('.docx-drawing').click();
+    await expect(frame).toBeVisible();
+    const original = await image.elementHandle();
+    const initial = (await image.boundingBox())!;
+    const tableWidth = (await table.boundingBox())!.width;
+    const x = initial.x + initial.width / 2, y = initial.y + initial.height / 2;
+    const cdp = await page.context().newCDPSession(page);
+    // Start directly on the two opposite resize handles.
+    for (const ratio of [1, 1.1, 1.3, 1.6]) {
+      await cdp.send('Input.dispatchTouchEvent', { type: ratio === 1 ? 'touchStart' : 'touchMove',
+        touchPoints: [-1, 1].map((sign, id) => ({ id, x: x + sign * initial.width / 2 * ratio, y })) });
+    }
+    await expect(zoom).toHaveAttribute('data-value', '1.2');
+    const check = async () => {
+      const [photo, border, grid] = await Promise.all([image.boundingBox(), frame.boundingBox(), table.boundingBox()]);
+      expect(Math.abs(photo!.width - initial.width * 1.6)).toBeLessThan(1);
+      expect(Math.abs(grid!.width - tableWidth * 1.6)).toBeLessThan(1);
+      for (const key of ['x', 'y', 'width', 'height'] as const) expect(Math.abs(photo![key] - border![key])).toBeLessThan(1);
+      return photo!;
+    };
+    const held = await check();
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await expect(area.locator('.docx-content-mount')).toHaveCSS('transform', 'none');
+    const settled = await check();
+    expect(Math.abs(settled.y - held.y)).toBeLessThan(1);
+    expect(Math.abs(settled.x - held.x)).toBeLessThan(1);
+    expect(await original!.evaluate(node => node.isConnected)).toBe(true);
+    const cell = table.locator('.layout-run-text').filter({ hasText: 'Mixed' }).nth(4);
+    await cell.tap();
+    await expect(frame).toBeHidden();
+    // Word moves its existing image caret into the cell on the next paint.
+    await expect.poll(async () => {
+      const [cursor, run] = await Promise.all([sheet.locator('[data-docx-caret]').boundingBox(), cell.boundingBox()]);
+      return cursor && run && Math.abs(cursor.y - run.y) < 2 && cursor.x > run.x && cursor.x < run.x + run.width;
+    }).toBe(true);
+    await page.keyboard.insertText('Z');
+    await expect(table).toContainText(/Cell 2 1 1 M\w*Z\w* 中文/);
+    await page.keyboard.press('ControlOrMeta+s');
+    await expect(page.locator('.writing-footer [data-saved]')).toBeVisible();
+    await page.reload();
+    await expect(table).toContainText(/Cell 2 1 1 M\w*Z\w* 中文/);
+    await expect(image).toBeVisible();
+    expect(Math.abs((await image.boundingBox())!.width - settled.width)).toBeLessThan(1);
+    // Zoom out past the width of the viewport. Browser scroll clamping must
+    // not move the middle sheet or discard the objects under the fingers.
+    const view = (await area.boundingBox())!;
+    const middle = { x: view.x + view.width / 2, y: view.y + view.height / 2 };
+    for (const radius of [120, 100, 85, 60, 48, 32, 25]) {
+      await cdp.send('Input.dispatchTouchEvent', { type: radius === 120 ? 'touchStart' : 'touchMove',
+        touchPoints: [-1, 1].map((sign, id) => ({ id, x: middle.x + sign * radius, y: middle.y })) });
+    }
+    await expect(zoom).toHaveAttribute('data-value', '0.25');
+    const small = (await sheet.boundingBox())!;
+    expect(Math.abs(small.x + small.width / 2 - middle.x)).toBeLessThan(1);
+    await expect(image).toBeVisible();
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await expect(area.locator('.docx-content-mount')).toHaveCSS('transform', 'none');
+    const after = (await sheet.boundingBox())!;
+    expect(Math.abs(after.x - small.x)).toBeLessThan(1);
+    expect(Math.abs(after.y - small.y)).toBeLessThan(1);
+    await expect(table).toContainText(/Cell 2 1 1 M\w*Z\w* 中文/);
+    await area.evaluate(node => { node.scrollTop = node.scrollHeight; });
+    await expect(area.locator('.docx-page').last()).toContainText('Mixed page 4');
+  } finally { await page.close(); }
 });

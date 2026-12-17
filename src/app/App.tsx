@@ -93,7 +93,6 @@ const { View: Learning, preload: loadLearning } = entrySection(async () => (awai
 const { View: GithubIdentity, preload: loadGithubIdentity } = entrySection(async () => (await import('./GithubIdentity')).GithubIdentity);
 const { View: ProfileBackup, preload: loadProfileBackup } = entrySection(async () => (await import('./ProfileBackup')).ProfileBackup);
 const { View: SavedWords, preload: loadSavedWords } = entrySection(async () => (await import('./SavedWords')).SavedWords);
-const { View: ProgressRecords, preload: loadProgressRecords } = entrySection(async () => (await import('./ProgressRecords')).ProgressRecords);
 const { View: CompletionTiming, preload: loadCompletionTiming } = entrySection(async () => (await import('./CompletionTiming')).CompletionTiming);
 const { View: SessionHistory, preload: loadSessionHistory } = entrySection(async () => (await import('./SessionHistory')).SessionHistory);
 const { View: SyncConflicts, preload: loadSyncConflicts } = entrySection(async () => (await import('./SyncConflicts')).SyncConflicts);
@@ -117,7 +116,7 @@ async function preloadWritingEditor(profileId: string) {
 const { View: GrowthSettings, preload: loadGrowthSettings } = entrySection(async () => (await import('./growth/GrowthSettings')).GrowthSettings);
 const { View: ApiSettings, preload: loadApiSettings } = entrySection(async () => (await import('./api/ApiSettings')).ApiSettings);
 const { View: ApiSettingsSummary, preload: loadApiSettingsSummary } = entrySection(async () => (await import('./api/ApiSettingsSummary')).ApiSettingsSummary);
-const prepareHistorySections = () => Promise.all([loadSessionHistory(), loadProgressRecords(), loadCompletionTiming()]);
+const prepareHistorySections = () => Promise.all([loadSessionHistory(), loadCompletionTiming()]);
 const prepareLibrarySections = () => Promise.all([loadOfflineInstall(), loadCommunityImport(), loadInstalledResources(), loadCachedRuntimeResources()]);
 const prepareSettingsSections = () => Promise.all([loadApiSettingsSummary(), loadGithubIdentity(), loadProfileBackup(), loadSyncConflicts()]);
 const entryPreloads: Record<string, () => Promise<unknown>> = {
@@ -844,8 +843,10 @@ export function App({ initialPage, initialInterface }: { initialPage?: PublicPag
         <h1>{t.progress}</h1>
         {!history.length && !records.length && !hasProgressSummaries && !timingRows.length && <p className="progress-empty">{t.empty}</p>}
         {(history.length > 0 || hasProgressSummaries) && <HistoryResources key={activeProfile} onInstalled={load} onPractice={lesson => start(lesson, true)} locale={locale} online={online} profileId={activeProfile} installed={offlineSnapshot?.profileId === activeProfile ? offlineSnapshot.groups : undefined}>
-          {history.length > 0 && <PageSection locale={locale} directEntry={directEntry}><SessionHistory history={history} records={records} locale={locale} profileId={activeProfile} onChange={load}/></PageSection>}
-          {hasProgressSummaries && <PageSection locale={locale} directEntry={directEntry}><ProgressRecords answers={syncedAnswers} locale={locale} summaries={summaries} unavailable={unavailableSummaries} conflicts={summaryConflicts} profileId={activeProfile} onChange={load}/></PageSection>}
+          <PageSection locale={locale} directEntry={directEntry}>
+            <SessionHistory history={history} records={records} answers={syncedAnswers} summaries={summaries} unavailable={unavailableSummaries}
+              conflicts={summaryConflicts} locale={locale} profileId={activeProfile} onChange={load}/>
+          </PageSection>
         </HistoryResources>}
         {timingRows.length > 0 && <PageSection locale={locale} directEntry={directEntry}><CompletionTiming key={activeProfile} locale={locale} profileId={activeProfile} rows={timingRows} onChange={load}/></PageSection>}
         </section> : path === '/library' ? <div className="library-page"><div className="library-page-heading"><h1>{t.library}</h1><div className="library-history-entry"><a className="button records-link" href="/library/history">{lookupHistoryCopy[locale].entry}</a></div></div><section className="library-references"><h2>{t.references}</h2>{[

@@ -1,3 +1,6 @@
+import type { CompletionSummary, ResolvedSummary, SubmittedAnswer } from '../data/progress';
+import { HistoryHeading } from './HistoryHeading';
+import { SummaryEntry } from './ProgressRecords';
 import { SessionDownloads, useHistoryPractice } from './HistoryResources';
 import { GradeDetails } from './api/PracticeGrading';
 import { useMemo, useState } from 'react';
@@ -19,9 +22,13 @@ function hasDraftContent(answer: Answer | undefined) {
   return typeof answer === 'number' || (Array.isArray(answer) ? answer.some(part => part.trim()) : !!answer?.trim());
 }
 
-type Props = { history: Session[]; records: Attempt[]; locale: Locale; profileId: string; onChange: () => Promise<void> };
+type EntryProps = { locale: Locale; profileId: string; onChange: () => Promise<void> };
+type Props = EntryProps & {
+  history: Session[]; records: Attempt[]; answers: Map<string, SubmittedAnswer>;
+  summaries: ResolvedSummary[]; unavailable: CompletionSummary[]; conflicts: number;
+};
 
-export function SessionHistory({ history, records, ...props }: Props) {
+export function SessionHistory({ history, records, summaries, unavailable, answers, conflicts, ...props }: Props) {
   const bySession = useMemo(() => {
     const grouped = new Map<string, Attempt[]>();
     for (const record of records) {
@@ -30,23 +37,36 @@ export function SessionHistory({ history, records, ...props }: Props) {
     }
     return grouped;
   }, [records]);
-  return <div className="history-grid">{history.map(session => <HistoryEntry key={session.id} session={session} records={bySession.get(session.id) ?? noAnswers} {...props}/>)}</div>;
+  const rows = useMemo(() => [
+    ...history.map(session => ({ timestamp: session.startedAt, id: session.id, session })),
+    ...summaries.map(({ event, lesson }) => ({ timestamp: event.occurredAt, id: event.payload.recordId, event, lesson })),
+    ...unavailable.map(event => ({ timestamp: event.occurredAt, id: event.payload.recordId, event, lesson: undefined })),
+  ].sort((a, b) => b.timestamp.localeCompare(a.timestamp) || a.id.localeCompare(b.id)), [history, summaries, unavailable]);
+  return <>
+    {conflicts > 0 && <p role="status">{messages('progressRecords_summaryCopy')[props.locale].conflict} ({conflicts})</p>}
+    {rows.length > 0 && <div className="history-grid">{rows.map(row => 'session' in row
+      ? <HistoryEntry key={`session:${row.id}`} session={row.session} records={bySession.get(row.id) ?? noAnswers} {...props}/>
+      : <SummaryEntry key={`summary:${row.id}`} event={row.event} lesson={row.lesson} related={unavailable} answer={answers.get(row.id)} {...props}/>
+    )}</div>}
+  </>;
 }
 
-function HistoryEntry({ session: s, records, locale, profileId, onChange }: Omit<Props, 'history'> & { session: Session }) {
+function HistoryEntry({ session: s, records, locale, profileId, onChange }: EntryProps & { session: Session; records: Attempt[] }) {
   const t = copy[locale], [open, setOpen] = useState(false);
   const items = useMemo(() => questions(s.lesson), [s.lesson]);
-  const title = contentText(s.lesson.title, locale), started = new Date(s.startedAt);
-  const time = started.toDateString() === new Date().toDateString()
-    ? `${messages('practiceCard_today')[locale]} ${started.toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })}`
-    : started.toLocaleString(locale, { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+  const title = contentText(s.lesson.title, locale);
+  const panelId = `history-records-${s.id}`;
   const count = records.reduce((sum, record) => { const item = items.find(item => item.question.id === record.questionId); return sum + (item ? questionSlots(item.question) : 0); }, 0);
   const skipped = items.filter(item => s.workspace?.skipped?.includes(item.question.id));
   const resume = s.syncSessionId && s.status === 'active' && !s.recordsDeleted && s.lesson.mode !== 'check';
   const replay = useHistoryPractice(async () => s.lesson);
   const hasResponses = count > 0 || skipped.length > 0 || hasDraftContent(s.draft) || Object.values(s.workspace?.drafts ?? {}).some(hasDraftContent);
-  return <article className="history"><div className="history-entry-heading"><a className="history-entry-link" href={`/learn/${s.id}`} title={title}><span lang={title === s.lesson.title.en ? 'en' : undefined}>{title}</span><time dateTime={s.startedAt}>{time}</time></a><button className="history-records-toggle" type="button" title={`${t.count}: ${count}`} aria-label={`${t.count}: ${count}`} aria-expanded={open} aria-controls={`history-records-${s.id}`} onClick={() => setOpen(value => !value)}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false"><path d="m6 9 6 6 6-6"/></svg></button><DeleteHistory locale={locale} title={s.lesson.title.en} linked={!!(s.practiceGroupId || s.checkGroupId)} onDelete={() => deleteLearningSession(profileId, s.id)} onChange={onChange}/></div>
-    <DisclosurePanel className="history-records-panel" id={`history-records-${s.id}`} open={open}>{() => <div className="history-entry-records">
+  return <article className="history">
+    <HistoryHeading title={title} english={title === s.lesson.title.en} timestamp={s.startedAt} locale={locale} href={`/learn/${s.id}`}
+      label={`${t.count}: ${count}`} panelId={panelId} open={open} toggle={() => setOpen(value => !value)}>
+      <DeleteHistory locale={locale} title={s.lesson.title.en} linked={!!(s.practiceGroupId || s.checkGroupId)} onDelete={() => deleteLearningSession(profileId, s.id)} onChange={onChange}/>
+    </HistoryHeading>
+    <DisclosurePanel className="history-records-panel" id={panelId} open={open}>{() => <div className="history-entry-records">
       {(s.lesson.mode === 'check' || s.lesson.mode === 'test') && s.status === 'active' ? !resume && <p>{hasResponses ? t.checkResponseSaved : t.historyEmpty}</p> : <>
       {!resume && !count && !skipped.length && <p>{t.historyEmpty}</p>}
       {records.map(r => {

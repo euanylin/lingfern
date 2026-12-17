@@ -270,8 +270,6 @@ footer{border-top:0}
 
 .first-run{max-width:560px;margin:0 auto 64px;overflow-wrap:anywhere}.first-run-top{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:32px}.first-run-top span{font-size:.85rem}.first-run-choices{min-inline-size:0;border:0;padding:0;margin:28px 0}.first-run-choices fieldset{min-inline-size:0;border:0;padding:0;margin:24px 0}.first-run-choices legend{font-weight:600;margin-bottom:12px}.first-run>.primary{display:block;max-width:100%;min-height:48px;margin-inline-start:auto}.first-run h1:focus{outline:none}@media(max-width:600px){.first-run>.primary{width:100%}.first-run-top{flex-wrap:wrap}}
 
-.synced-summary-list li{overflow-wrap:anywhere;margin:16px 0}.synced-summary-list code{font-size:.75rem}.synced-summary-list time{color:var(--muted);font-size:.875rem}
-
 .memory-problems li{overflow-wrap:anywhere;margin:12px 0}.memory-problems button{min-height:44px}
 
 .sharing-upload,.sharing-management{margin:24px 0;border-top:1px solid var(--line);padding-top:12px;overflow-wrap:anywhere}.sharing-upload>summary,.sharing-management>summary{min-height:44px;cursor:pointer;color:var(--accent);font-weight:600}.sharing-management article{border-bottom:1px solid var(--line)}.sharing-management button{min-height:44px}
@@ -564,7 +562,7 @@ button[aria-expanded]:is(:hover,:active),.sequence-choices>button:is(:hover,:act
 
 #today-records{max-width:760px;margin-inline:auto}
 .history-grid{display:flex;flex-direction:column;gap:0;background:var(--card);border-radius:var(--corner-radius);overflow:hidden}
-.history-entry-heading>.history-entry-link{display:flex;flex:1;flex-direction:column;justify-content:center;gap:5px;min-width:0;min-height:56px;margin:4px;padding:10px 14px;padding-inline-end:4px;border-radius:var(--corner-radius);color:var(--ink);transition:background-color 160ms ease}
+.history-grid .history-entry-heading>.history-entry-link{--button-feedback:color-mix(in srgb,var(--ink) 4%,transparent);background:transparent;transform:none;font-weight:400;text-align:start;overflow-wrap:anywhere;display:flex;flex:1;flex-direction:column;justify-content:center;gap:5px;min-width:0;min-height:56px;margin:4px;padding:10px 14px;padding-inline-end:4px;border-radius:var(--corner-radius);color:var(--ink);transition:background-color 160ms ease}
 .history-entry-link>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:1rem;font-weight:600;line-height:1.35}.history-entry-link>time{font-size:.78125rem;line-height:1.3}
 .history-records-toggle{display:flex;align-items:center;justify-content:center;flex:none;width:44px;height:44px;margin-inline:0 4px;padding:0;background:transparent;color:var(--muted)}
 .history-records-toggle>svg{width:18px;height:18px;transition:transform 200ms ease}.history-records-toggle[aria-expanded=true]>svg{transform:rotateX(180deg)}
@@ -578,9 +576,10 @@ button[aria-expanded]:is(:hover,:active),.sequence-choices>button:is(:hover,:act
 .disclosure-clip,.tree-format-menu-clip{align-self:start;min-height:0;display:flow-root}
 .disclosure-clip[hidden]{display:none}
 .history-entry-records{padding:0 18px 16px;border-top:1px solid var(--line)}.history-entry-records>section{padding-block:16px;border-bottom:1px solid var(--line)}.history-entry-records>section:last-child{border-bottom:0}.history-entry-records h3{font-size:1rem}
-.history-entry-heading>.history-entry-link:is(:focus-visible,[data-touch-active]){background:color-mix(in srgb,var(--ink) 4%,transparent);text-decoration:none}.history-grid .history-entry-heading>:is(.history-entry-link,.history-records-toggle,.history-delete):focus-visible{outline:none;box-shadow:none;text-decoration:none;background:var(--button-hover)}
+@media(hover:hover) and (pointer:fine){.history-grid .history-entry-heading>.history-entry-link:hover{background:var(--button-feedback)}}
+.history-grid .history-entry-heading>.history-entry-link[data-touch-active]{background:var(--button-feedback);text-decoration:none}.history-grid .history-entry-heading>:is(.history-entry-link,.history-records-toggle,.history-delete):focus-visible{outline:none;box-shadow:none;text-decoration:none;background:var(--button-hover)}
 @media(forced-colors:active){.history-grid .history-entry-heading>:is(.history-entry-link,.history-records-toggle,.history-delete):focus-visible{outline:2px solid Highlight;outline-offset:-3px}}
-@media(hover:hover) and (pointer:fine){.history-entry-heading>.history-entry-link:hover{background:color-mix(in srgb,var(--ink) 4%,transparent)}}@media(prefers-reduced-motion:reduce){.history-entry-heading>.history-entry-link,.history-records-toggle>svg,.disclosure-panel{transition:none}}
+@media(prefers-reduced-motion:reduce){.history-grid .history-entry-heading>.history-entry-link,.history-records-toggle>svg,.disclosure-panel{transition:none}}
 .update-notice .update-action,.update-notice .update-later{border-radius:var(--corner-radius)}
 
 details>summary{list-style:none}
@@ -809,9 +808,7 @@ html:has(#root>main.welcome-main){overflow:hidden}
 /* Keep the document still while native modal surfaces own scrolling. */
 html:has(dialog:modal){overflow:hidden;scrollbar-gutter:var(--modal-gutter,auto)}dialog:modal{overscroll-behavior:contain}
 dialog::backdrop{left:calc(0px - var(--modal-left-gutter,0px));right:calc(0px - var(--modal-right-gutter,0px))}.task-detail:modal{right:calc(0px - var(--modal-right-gutter,0px))}@media(max-width:767px){.task-detail:modal{left:calc(0px - var(--modal-left-gutter,0px));width:auto;max-width:none}}
-.synced-summary-list{margin-top:16px}.history-summary-label{font-weight:400;text-align:start;background:transparent}
-.history-entry-heading>.history-summary-label{align-items:stretch;transform:none}
-.history-summary-label>span{text-align:start}
+.history-summary code{font-size:.75rem}
 .history-summary-label[aria-expanded=true]>span{white-space:normal;overflow-wrap:anywhere}
 .history-entry-records .history-answer{white-space:pre-wrap;overflow-wrap:anywhere}
 .history-entry-records .history-download:first-child{margin-top:16px}

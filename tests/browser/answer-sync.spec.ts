@@ -47,7 +47,7 @@ test('learning sync includes original answers and saved conversations across dev
     await other.goto('/progress');
     const rows = other.locator('.history-grid .history');
     await expect(rows).toHaveCount(1);
-    await expect(other.locator('.synced-summary-list')).toHaveCount(0);
+    await expect(other.locator('.history-summary')).toHaveCount(0);
     const replies = await other.evaluate(async () => {
       const { readChats } = await import('/src/data/assistantChats.ts' as string);
       return readChats({ profileId: 'local-guest', area: 'writing' });

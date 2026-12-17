@@ -38,7 +38,7 @@ test('restoring a profile in another tab closes a summary confirmation from the 
 
   await page.goto('/progress');
   await expect(page.locator(`a[href="/learn/${sourceId}"]`)).toBeVisible();
-  const summaries = page.getByRole('region', { name: t.progressRecords_summaryCopy.summaries });
+  const summaries = page.locator('.history-grid>.history-summary');
   const remove = summaries.getByRole('button', { name: t.historyDeletion.remove + ': ' + lesson.title.en });
   await remove.click();
   const dialog = page.getByRole('dialog');
@@ -56,7 +56,7 @@ test('restoring a profile in another tab closes a summary confirmation from the 
   // Prove the first tab has actually switched while retaining the same logical summary.
   await expect(page.locator(`a[href="/learn/${restoredSessionId}"]`)).toBeVisible();
   await expect(page.locator(`a[href="/learn/${sourceId}"]`)).toHaveCount(0);
-  await expect(summaries.locator('[aria-controls="summary-shared-original-response"]')).toBeVisible();
+  await expect(summaries.locator('.history-records-toggle[aria-controls="summary-shared-original-response"]')).toBeVisible();
   await expect(dialog).toHaveCount(0);
   // The new profile has its own confirmation; do not confirm any removal in this test.
   await remove.click();

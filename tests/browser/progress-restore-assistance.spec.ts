@@ -41,10 +41,10 @@ test('restored legacy summaries show the question without evaluative labels', as
   await expect(picker).not.toHaveAttribute('data-value', 'local-guest');
 
   await page.goto('/progress');
-  const summaries = page.getByRole('region', { name: t.progressRecords_summaryCopy.summaries });
+  const summaries = page.locator('.history-grid>.history-summary');
   for (const [index, id] of ['legacy-taught', 'legacy-independent', 'legacy-unavailable'].entries()) {
     const panel = summaries.locator('#summary-' + id);
-    await summaries.locator(`[aria-controls="summary-${id}"]`).click();
+    await summaries.locator(`.history-records-toggle[aria-controls="summary-${id}"]`).click();
     if (index < 2) await expect(panel.locator('h3')).toHaveText(lesson.materials[index].questions[0].prompt);
     await expect(panel.locator('.history-answer')).toHaveCount(0);
     await expect(panel).not.toContainText(' · ');

@@ -56,7 +56,7 @@ test('offline Worker history resolves split sources, shares installation and ret
     };
   }));
   await page.goto(base + '/progress');
-  const rows = page.locator('.synced-summary-list .history');
+  const rows = page.locator('.history-grid>.history-summary');
   const book = rows.first(), article = rows.nth(1);
   await expect(book).toContainText('The Patchwork Girl of Oz');
   await expect(article).toContainText('Action Recognition Happens Very Quickly in the Human Brain');

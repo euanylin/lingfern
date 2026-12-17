@@ -21,7 +21,7 @@ const Downloads = createContext<{
   transfer?: Transfer; start: (resource: Resource) => Promise<void>; cancel: () => void;
 } | null>(null);
 
-// Keep one transfer across repeated questions, collapsed rows and both history lists.
+// Keep one transfer across repeated questions and collapsed history rows.
 export function HistoryResources({ locale, profileId, online, installed, onInstalled, onPractice, children }: Props) {
   const [lookup, setLookup] = useState<Lookup>(() => () => undefined);
   const [transfer, setTransfer] = useState<Transfer>();

@@ -101,20 +101,57 @@ function commonFonts(language: string) {
   });
 }
 
-const samples = ['MWmwil10Q@&', '汉字繁體かな한글', 'العربية हिन्दी', '∑⚙☺️'];
+// Use the same aliases when measuring, painting and checking a Word run.
+// Only names from the catalogue may be added to a CSS font stack.
+const aliases = new Map<string, { names: string[]; css: string }>();
+for (const family of [...simplified, ...traditional, ...Object.values(regional).flat()]) {
+  if (typeof family === 'string') continue;
+  for (const name of family) {
+    const names = family.filter(other => other !== name);
+    // The measurer can request a font stack for every glyph in a paragraph.
+    aliases.set(name.toLowerCase(), { names, css: names.map(other => JSON.stringify(other)).join(', ') + ', ' });
+  }
+}
+
+export function wordFontFallback(family: string, fallback: string) {
+  const match = aliases.get(family.toLowerCase());
+  return match ? match.css + fallback : fallback;
+}
+
+export function distinctWordFonts(missing: string[]) {
+  const seen = new Set<string>();
+  return missing.filter(family => {
+    const key = family.toLowerCase();
+    if (seen.has(key)) return false;
+    seen.add(key);
+    for (const name of aliases.get(key)?.names ?? []) seen.add(name.toLowerCase());
+    return true;
+  });
+}
+
+const han = '汉字繁體';
+const samples = ['MWmwil10Q@&', han, 'かな한글', 'العربية हिन्दी', '∑⚙☺️', '\uF021\uF041\uF061\uF0A1\uF0E1\uE700\uE710'];
 const metrics = ['width', 'actualBoundingBoxLeft', 'actualBoundingBoxRight', 'actualBoundingBoxAscent',
   'actualBoundingBoxDescent', 'fontBoundingBoxAscent', 'fontBoundingBoxDescent'] as const;
 
-function fontProbe() {
-  const canvas = document.createElement('canvas').getContext('2d');
+function fontProbe(canvas: CanvasRenderingContext2D | null) {
   if (!canvas) return;
-  // A font may itself be the default serif, or have the same advance widths
-  // as another face. Compare glyph bounds and use independent fallback stacks.
+  // A loaded subset may have no glyphs in the samples. This set contains
+  // the page's own faces only, never the device's local font inventory.
+  const loaded = new Set<string>();
+  canvas.canvas?.ownerDocument?.fonts?.forEach?.(face => {
+    if (face.status === 'loaded') loaded.add(face.family.replace(/^(['"])(.*)\1$/, '$2').toLowerCase());
+  });
+  // Mobile browsers can resolve all three generic families to the same Han
+  // face. Compare Han glyphs alone against a different CJK stack as well.
   const baselines = ['monospace', 'serif', 'sans-serif'].map(fallback => {
     canvas.font = '48px ' + fallback;
     return { fallback, samples: samples.map(text => ({ text, base: canvas.measureText(text) })) };
   });
-  const renders = (name: string) => baselines.some(({ fallback, samples }) => {
+  const fallback = '"Songti SC", "Noto Serif CJK SC", "Noto Serif SC", "Hiragino Mincho ProN", serif';
+  canvas.font = '48px ' + fallback;
+  baselines.push({ fallback, samples: [{ text: han, base: canvas.measureText(han) }] });
+  const renders = (name: string) => loaded.has(name.toLowerCase()) || baselines.some(({ fallback, samples }) => {
     canvas.font = '48px ' + JSON.stringify(name) + ', ' + fallback;
     return samples.some(({ text, base }) => {
       const measured = canvas.measureText(text);
@@ -122,13 +159,37 @@ function fontProbe() {
     });
   });
   // Unstable or masked measurements must not turn every candidate into a match.
-  if (!renders('Lingfern Missing Font Probe')) return renders;
+  if (renders('Lingfern Missing Font Probe')) return;
+  const widths = new Set(baselines.flatMap(base => base.samples.map(sample => sample.base.width)));
+  return { renders, canConfirmMissing: widths.size > 1 };
+}
+
+// Called once per editor. A blocked or unstable canvas cannot establish that
+// a document font is missing. Never prompt for local font access on open.
+export function wordFontAvailable(canvas: CanvasRenderingContext2D | null) {
+  let probe: ReturnType<typeof fontProbe>;
+  try { probe = fontProbe(canvas); } catch { /* Measurement is unavailable. */ }
+  const results = new Map<string, boolean>();
+  return (family: string) => {
+    if (!probe?.canConfirmMissing) return true;
+    const key = family.toLowerCase();
+    const known = results.get(key);
+    if (known !== undefined) return known;
+    try {
+      const found = probe.renders(family) || !!aliases.get(key)?.names.some(probe.renders);
+      results.set(key, found);
+      return found;
+    } catch {
+      probe = undefined;
+      return true;
+    }
+  };
 }
 
 export async function detectCommonFonts(language: string, signal: AbortSignal) {
   const available: ReturnType<typeof commonFonts> = [];
   try {
-    const renders = fontProbe();
+    const renders = fontProbe(document.createElement('canvas').getContext('2d'))?.renders;
     if (!renders) return available;
     let start = performance.now();
     for (const font of commonFonts(language)) {
