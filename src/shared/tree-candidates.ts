@@ -3,14 +3,37 @@ import type { TreeDiagram } from './tree-diagram';
 type Candidate = { title?: string; source?: string; diagram: TreeDiagram };
 type Span = { text: string; words: number; label: string; parent: string };
 
-// Use the same two lines for local readings and reviewed alternatives.
-// If there is no short description, compare the actual attachment sites.
+type Contrast = { modifier: string; first: string; second: string } | { word: string };
+
+// Keep the full, language-neutral keys for saved works and switching forms.
+// Summarise a single known contrast only, in either selection order.
+export function readingContrast(current?: string, alternate?: string): Contrast | undefined {
+  if (!current || !alternate || current === alternate) return;
+  const [part,left,...rest] = current.split(' · '), [other,right,...more] = alternate.split(' · ');
+  if (!left || !right || part !== other || rest.length || more.length) return;
+  const roles = new Set([left,right]);
+  if (roles.has('PRP$ + NN') && roles.has('PRP + VB') || roles.has('NP') && roles.has('NP + VB')) {
+    return {word:part.split(' ').at(-1)!};
+  }
+  if ([' and ',' or '].some(cc => left.startsWith(right + cc) || right.startsWith(left + cc))) {
+    return {modifier:part,first:left,second:right};
+  }
+  const pattern = /^(PP|SBAR)←[NV]P \(([^()·\n]{1,30})\)$/u;
+  const a = left.match(pattern), b = right.match(pattern);
+  if (!a || !b || a[1] !== b[1] || a[2] === b[2]) return;
+  const modifier = part.length > 18 ? part.split(' ')[0] + ' …' : part;
+  return { modifier, first: a[2], second: b[2] };
+}
+
+// All candidates belong to one source. A saved title is not a reading,
+// so compare the actual attachments even if the works have different names.
 export function candidateChoices(items: Candidate[]): { label: string; detail?: string }[] {
   const labels = items.map(item=>(item.title || item.diagram.analysis?.original || item.source || item.diagram.nodes[0].label).slice(0,80));
-  const notes = items.map((item, index) => candidateDetail(item) ?? (labels.some((label, other) => other !== index && label === labels[index])
-    ? attachment(item.diagram, items.filter((_, other) => other !== index && labels[other] === labels[index]).map(other => other.diagram))
+  const contrast = items.length === 2 ? readingContrast(items[0].diagram.analysis?.reading,items[1].diagram.analysis?.reading) : undefined;
+  const notes = items.map((item, index) => candidateDetail(item,contrast) ?? (items.length>1
+    ? attachment(item.diagram, items.filter((_, other) => other !== index).map(other => other.diagram))
     : undefined));
-  const keys = labels.map((label, index) => `${label}\0${notes[index] ?? ''}`);
+  const keys = notes.map(note=>note ?? '');
   const counts = new Map<string, number>();
   for (const key of keys) counts.set(key, (counts.get(key) ?? 0) + 1);
   const seen = new Map<string, number>();
@@ -22,10 +45,10 @@ export function candidateChoices(items: Candidate[]): { label: string; detail?: 
   });
 }
 
-function candidateDetail({diagram}: Candidate) {
+function candidateDetail({diagram}: Candidate, contrast?: Contrast) {
   const { reading, mode } = diagram.analysis ?? {};
   const note = reading?.replace(/\s+/g, ' ').trim();
-  if (!note || /[\n。！？]/.test(note)) return;
+  if (!note || note===diagram.analysis?.original.replace(/\s+/g,' ').trim()) return;
   if (mode === 'morphology') {
     if (note.startsWith('(')) {
       const [structure,,,features] = note.split(' · ');
@@ -39,10 +62,13 @@ function candidateDetail({diagram}: Candidate) {
     }
     return note;
   }
-  if (note.includes(' · PP←')) {
-    if (diagram.form === 'xbar') return note.replace(/PP←([NV])P /g,"PP←$1' ");
-    if (diagram.form === 'dependency') return note.replaceAll('PP←NP','nmod←').replaceAll('PP←VP','obl←');
-    return note;
+  if (/ · (?:PP|SBAR)←/u.test(note)) {
+    // Keep the distinguishing head visible even in the collapsed phone picker.
+    const detail = contrast && 'modifier' in contrast ? contrast.modifier + note.slice(note.indexOf(' · ')) : note;
+    if (diagram.form === 'xbar') return detail.replaceAll('SBAR←','CP←').replace(/([PC]P)←([NV])P /gu,"$1←$2' ");
+    if (diagram.form === 'dependency') return detail.replaceAll('PP←NP','nmod←').replaceAll('PP←VP','obl←')
+      .replaceAll('SBAR←VP','advcl←').replaceAll('SBAR←NP','acl:relcl←');
+    return detail;
   }
   return note.length <= 60 ? note : undefined;
 }
@@ -92,5 +118,6 @@ function attachment(diagram: TreeDiagram, others: TreeDiagram[]) {
   if (!pick) return;
   const text = pick.text.length > 32 ? pick.text.slice(0, 31) + '…' : pick.text;
   const clip = (value: string) => value.length > 16 ? value.slice(0, 15) + '…' : value;
-  return `${text} · ${clip(pick.label)}←${clip(pick.parent)}`;
+  const relation = `${clip(pick.label)}←${clip(pick.parent)}`;
+  return pick.text===diagram.analysis?.original.trim() ? relation : `${text} · ${relation}`;
 }

@@ -182,8 +182,8 @@ export async function importOffice(bytes: Uint8Array<ArrayBuffer>, kind: 'docx' 
 }
 
 export async function wordHtml(files: Record<string, Uint8Array>, {
-  styleMap, textOnly = false, keepEmpty = false, projection = false,
-}: { styleMap?: string[]; textOnly?: boolean; keepEmpty?: boolean; projection?: boolean } = {}) {
+  styleMap, textOnly = false, keepEmpty = false, projection = false, printing = false,
+}: { styleMap?: string[]; textOnly?: boolean; keepEmpty?: boolean; projection?: boolean; printing?: boolean } = {}) {
   assertWordPackage(files);
   const { convertToHtml, images } = await import('mammoth');
   let imageSize = 0;
@@ -194,7 +194,8 @@ export async function wordHtml(files: Record<string, Uint8Array>, {
     styleMap: [...(styleMap ?? []), 'p.LingfernQuote => blockquote > p:fresh',
       "p.LingfernSceneBreak => p[data-type='scene-break']:fresh"],
     convertImage: images.imgElement(async image => {
-      if (withoutImages || !/^image\/(png|jpeg|gif|webp)$/.test(image.contentType)) return { src: '' };
+      const printImage = printing && /^image\/(svg\+xml|bmp)$/.test(image.contentType);
+      if (withoutImages || (!printImage && !/^image\/(png|jpeg|gif|webp)$/.test(image.contentType))) return { src: '' };
       let base64: string;
       try { base64 = await image.readAsBase64String(); }
       catch (error) {
@@ -211,7 +212,7 @@ export async function wordHtml(files: Record<string, Uint8Array>, {
         withoutImages = true;
         return { src: '' };
       }
-      if (base64.length > 1_024_000) throw new Error('WRITING_IMAGE');
+      if (printing ? imageSize > writingDocxLimit * 4 / 3 : base64.length > 1_024_000) throw new Error('WRITING_IMAGE');
       return { src: 'data:' + image.contentType + ';base64,' + base64 };
     }),
   });

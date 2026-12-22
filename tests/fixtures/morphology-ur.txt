@@ -1,0 +1,301 @@
+# group / surface / structure / required features (tab-separated)
+f-cons	راتیں	N(N:رات,-یں)	Gender=Fem Number=Plur Case=Dir
+f-cons	راتوں	N(N:رات,-وں)	Gender=Fem Number=Plur Case=Obl
+f-cons	باتیں	N(N:بات,-یں)	Gender=Fem Number=Plur Case=Dir
+f-cons	باتوں	N(N:بات,-وں)	Gender=Fem Number=Plur Case=Obl
+f-cons	آنکھیں	N(N:آنکھ,-یں)	Gender=Fem Number=Plur Case=Dir
+f-cons	آنکھوں	N(N:آنکھ,-وں)	Gender=Fem Number=Plur Case=Obl
+f-cons	آوازیں	N(N:آواز,-یں)	Gender=Fem Number=Plur Case=Dir
+f-cons	آوازوں	N(N:آواز,-وں)	Gender=Fem Number=Plur Case=Obl
+f-cons	عادتیں	N(N:عادت,-یں)	Gender=Fem Number=Plur Case=Dir
+f-cons	عادتوں	N(N:عادت,-وں)	Gender=Fem Number=Plur Case=Obl
+f-cons	چیزیں	N(N:چیز,-یں)	Gender=Fem Number=Plur Case=Dir
+f-cons	چیزوں	N(N:چیز,-وں)	Gender=Fem Number=Plur Case=Obl
+f-cons	میزیں	N(N:میز,-یں)	Gender=Fem Number=Plur Case=Dir
+f-cons	میزوں	N(N:میز,-وں)	Gender=Fem Number=Plur Case=Obl
+f-cons	خبریں	N(N:خبر,-یں)	Gender=Fem Number=Plur Case=Dir
+f-cons	خبروں	N(N:خبر,-وں)	Gender=Fem Number=Plur Case=Obl
+f-cons	دیواریں	N(N:دیوار,-یں)	Gender=Fem Number=Plur Case=Dir
+f-cons	دیواروں	N(N:دیوار,-وں)	Gender=Fem Number=Plur Case=Obl
+f-cons	گیندیں	N(N:گیند,-یں)	Gender=Fem Number=Plur Case=Dir
+f-cons	گیندوں	N(N:گیند,-وں)	Gender=Fem Number=Plur Case=Obl
+f-cons	چھتیں	N(N:چھت,-یں)	Gender=Fem Number=Plur Case=Dir
+f-cons	چھتوں	N(N:چھت,-وں)	Gender=Fem Number=Plur Case=Obl
+f-cons	یادیں	N(N:یاد,-یں)	Gender=Fem Number=Plur Case=Dir
+f-cons	یادوں	N(N:یاد,-وں)	Gender=Fem Number=Plur Case=Obl
+f-cons	دکانیں	N(N:دکان,-یں)	Gender=Fem Number=Plur Case=Dir
+f-cons	دکانوں	N(N:دکان,-وں)	Gender=Fem Number=Plur Case=Obl
+f-cons	تصویریں	N(N:تصویر,-یں)	Gender=Fem Number=Plur Case=Dir
+f-cons	تصویروں	N(N:تصویر,-وں)	Gender=Fem Number=Plur Case=Obl
+f-cons	فلمیں	N(N:فلم,-یں)	Gender=Fem Number=Plur Case=Dir
+f-cons	فلموں	N(N:فلم,-وں)	Gender=Fem Number=Plur Case=Obl
+f-cons	شامیں	N(N:شام,-یں)	Gender=Fem Number=Plur Case=Dir
+f-cons	شاموں	N(N:شام,-وں)	Gender=Fem Number=Plur Case=Obl
+f-cons	لہریں	N(N:لہر,-یں)	Gender=Fem Number=Plur Case=Dir
+f-cons	لہروں	N(N:لہر,-وں)	Gender=Fem Number=Plur Case=Obl
+f-cons	بہنیں	N(N:بہن,-یں)	Gender=Fem Number=Plur Case=Dir
+f-cons	بہنوں	N(N:بہن,-وں)	Gender=Fem Number=Plur Case=Obl
+f-cons	سڑکیں	N(N:سڑک,-یں)	Gender=Fem Number=Plur Case=Dir
+f-cons	سڑکوں	N(N:سڑک,-وں)	Gender=Fem Number=Plur Case=Obl
+f-cons	دولتیں	N(N:دولت,-یں)	Gender=Fem Number=Plur Case=Dir
+f-cons	دولتوں	N(N:دولت,-وں)	Gender=Fem Number=Plur Case=Obl
+f-cons	زبانیں	N(N:زبان,-یں)	Gender=Fem Number=Plur Case=Dir
+f-cons	زبانوں	N(N:زبان,-وں)	Gender=Fem Number=Plur Case=Obl
+f-cons	عورتیں	N(N:عورت,-یں)	Gender=Fem Number=Plur Case=Dir
+f-cons	عورتوں	N(N:عورت,-وں)	Gender=Fem Number=Plur Case=Obl
+f-cons	محبتیں	N(N:محبت,-یں)	Gender=Fem Number=Plur Case=Dir
+f-cons	محبتوں	N(N:محبت,-وں)	Gender=Fem Number=Plur Case=Obl
+f-cons	مثالیں	N(N:مثال,-یں)	Gender=Fem Number=Plur Case=Dir
+f-cons	مثالوں	N(N:مثال,-وں)	Gender=Fem Number=Plur Case=Obl
+f-cons	نظمیں	N(N:نظم,-یں)	Gender=Fem Number=Plur Case=Dir
+f-cons	نظموں	N(N:نظم,-وں)	Gender=Fem Number=Plur Case=Obl
+f-long-i	ندیاں	N(N:ندی,-یاں)	Gender=Fem Number=Plur Case=Dir
+f-long-i	ندیوں	N(N:ندی,-یوں)	Gender=Fem Number=Plur Case=Obl
+f-long-i	گاڑیاں	N(N:گاڑی,-یاں)	Gender=Fem Number=Plur Case=Dir
+f-long-i	گاڑیوں	N(N:گاڑی,-یوں)	Gender=Fem Number=Plur Case=Obl
+f-long-i	بیٹیاں	N(N:بیٹی,-یاں)	Gender=Fem Number=Plur Case=Dir
+f-long-i	بیٹیوں	N(N:بیٹی,-یوں)	Gender=Fem Number=Plur Case=Obl
+f-long-i	کہانیاں	N(N:کہانی,-یاں)	Gender=Fem Number=Plur Case=Dir
+f-long-i	کہانیوں	N(N:کہانی,-یوں)	Gender=Fem Number=Plur Case=Obl
+f-long-i	لڑکیاں	N(N:لڑکی,-یاں)	Gender=Fem Number=Plur Case=Dir
+f-long-i	لڑکیوں	N(N:لڑکی,-یوں)	Gender=Fem Number=Plur Case=Obl
+f-long-i	چابیاں	N(N:چابی,-یاں)	Gender=Fem Number=Plur Case=Dir
+f-long-i	چابیوں	N(N:چابی,-یوں)	Gender=Fem Number=Plur Case=Obl
+f-long-i	ٹوپیاں	N(N:ٹوپی,-یاں)	Gender=Fem Number=Plur Case=Dir
+f-long-i	ٹوپیوں	N(N:ٹوپی,-یوں)	Gender=Fem Number=Plur Case=Obl
+f-long-i	مچھلیاں	N(N:مچھلی,-یاں)	Gender=Fem Number=Plur Case=Dir
+f-long-i	مچھلیوں	N(N:مچھلی,-یوں)	Gender=Fem Number=Plur Case=Obl
+f-long-i	کھڑکیاں	N(N:کھڑکی,-یاں)	Gender=Fem Number=Plur Case=Dir
+f-long-i	کھڑکیوں	N(N:کھڑکی,-یوں)	Gender=Fem Number=Plur Case=Obl
+f-long-i	گھڑیاں	N(N:گھڑی,-یاں)	Gender=Fem Number=Plur Case=Dir
+f-long-i	گھڑیوں	N(N:گھڑی,-یوں)	Gender=Fem Number=Plur Case=Obl
+f-long-i	کرسیاں	N(N:کرسی,-یاں)	Gender=Fem Number=Plur Case=Dir
+f-long-i	کرسیوں	N(N:کرسی,-یوں)	Gender=Fem Number=Plur Case=Obl
+f-long-i	روٹیاں	N(N:روٹی,-یاں)	Gender=Fem Number=Plur Case=Dir
+f-long-i	روٹیوں	N(N:روٹی,-یوں)	Gender=Fem Number=Plur Case=Obl
+f-long-i	بولیاں	N(N:بولی,-یاں)	Gender=Fem Number=Plur Case=Dir
+f-long-i	بولیوں	N(N:بولی,-یوں)	Gender=Fem Number=Plur Case=Obl
+f-long-i	سبزیاں	N(N:سبزی,-یاں)	Gender=Fem Number=Plur Case=Dir
+f-long-i	سبزیوں	N(N:سبزی,-یوں)	Gender=Fem Number=Plur Case=Obl
+f-long-i	چھٹیاں	N(N:چھٹی,-یاں)	Gender=Fem Number=Plur Case=Dir
+f-long-i	چھٹیوں	N(N:چھٹی,-یوں)	Gender=Fem Number=Plur Case=Obl
+f-long-i	سیڑھیاں	N(N:سیڑھی,-یاں)	Gender=Fem Number=Plur Case=Dir
+f-long-i	سیڑھیوں	N(N:سیڑھی,-یوں)	Gender=Fem Number=Plur Case=Obl
+f-long-i	کلیاں	N(N:کلی,-یاں)	Gender=Fem Number=Plur Case=Dir
+f-long-i	کلیوں	N(N:کلی,-یوں)	Gender=Fem Number=Plur Case=Obl
+f-long-i	رانیاں	N(N:رانی,-یاں)	Gender=Fem Number=Plur Case=Dir
+f-long-i	رانیوں	N(N:رانی,-یوں)	Gender=Fem Number=Plur Case=Obl
+f-long-i	بلیاں	N(N:بلی,-یاں)	Gender=Fem Number=Plur Case=Dir
+f-long-i	بلیوں	N(N:بلی,-یوں)	Gender=Fem Number=Plur Case=Obl
+f-long-i	خوبیاں	N(N:خوبی,-یاں)	Gender=Fem Number=Plur Case=Dir
+f-long-i	خوبیوں	N(N:خوبی,-یوں)	Gender=Fem Number=Plur Case=Obl
+m-long-a	لڑکے	N(N:لڑکا,-ے)	Gender=Masc Number=Plur Case=Dir
+m-long-a	لڑکوں	N(N:لڑکا,-وں)	Gender=Masc Number=Plur Case=Obl
+m-long-a	بیٹے	N(N:بیٹا,-ے)	Gender=Masc Number=Plur Case=Dir
+m-long-a	بیٹوں	N(N:بیٹا,-وں)	Gender=Masc Number=Plur Case=Obl
+m-long-a	کمرے	N(N:کمرہ,-ے)	Gender=Masc Number=Plur Case=Dir
+m-long-a	کمروں	N(N:کمرہ,-وں)	Gender=Masc Number=Plur Case=Obl
+m-long-a	جوتے	N(N:جوتا,-ے)	Gender=Masc Number=Plur Case=Dir
+m-long-a	جوتوں	N(N:جوتا,-وں)	Gender=Masc Number=Plur Case=Obl
+m-long-a	کپڑے	N(N:کپڑا,-ے)	Gender=Masc Number=Plur Case=Dir
+m-long-a	کپڑوں	N(N:کپڑا,-وں)	Gender=Masc Number=Plur Case=Obl
+m-long-a	کتے	N(N:کتا,-ے)	Gender=Masc Number=Plur Case=Dir
+m-long-a	کتوں	N(N:کتا,-وں)	Gender=Masc Number=Plur Case=Obl
+m-long-a	گھوڑے	N(N:گھوڑا,-ے)	Gender=Masc Number=Plur Case=Dir
+m-long-a	گھوڑوں	N(N:گھوڑا,-وں)	Gender=Masc Number=Plur Case=Obl
+m-long-a	بچے	N(N:بچہ,-ے)	Gender=Masc Number=Plur Case=Dir
+m-long-a	بچوں	N(N:بچہ,-وں)	Gender=Masc Number=Plur Case=Obl
+m-long-a	پتے	N(N:پتا,-ے)	Gender=Masc Number=Plur Case=Dir
+m-long-a	پتوں	N(N:پتا,-وں)	Gender=Masc Number=Plur Case=Obl
+m-long-a	پنکھے	N(N:پنکھا,-ے)	Gender=Masc Number=Plur Case=Dir
+m-long-a	پنکھوں	N(N:پنکھا,-وں)	Gender=Masc Number=Plur Case=Obl
+m-long-a	راستے	N(N:راستہ,-ے)	Gender=Masc Number=Plur Case=Dir
+m-long-a	راستوں	N(N:راستہ,-وں)	Gender=Masc Number=Plur Case=Obl
+m-long-a	دروازے	N(N:دروازہ,-ے)	Gender=Masc Number=Plur Case=Dir
+m-long-a	دروازوں	N(N:دروازہ,-وں)	Gender=Masc Number=Plur Case=Obl
+m-long-a	طوطے	N(N:طوطا,-ے)	Gender=Masc Number=Plur Case=Dir
+m-long-a	طوطوں	N(N:طوطا,-وں)	Gender=Masc Number=Plur Case=Obl
+m-long-a	کندھے	N(N:کندھا,-ے)	Gender=Masc Number=Plur Case=Dir
+m-long-a	کندھوں	N(N:کندھا,-وں)	Gender=Masc Number=Plur Case=Obl
+m-long-a	گھڑے	N(N:گھڑا,-ے)	Gender=Masc Number=Plur Case=Dir
+m-long-a	گھڑوں	N(N:گھڑا,-وں)	Gender=Masc Number=Plur Case=Obl
+m-long-a	کیلے	N(N:کیلا,-ے)	Gender=Masc Number=Plur Case=Dir
+m-long-a	کیلوں	N(N:کیلا,-وں)	Gender=Masc Number=Plur Case=Obl
+m-long-a	پیسے	N(N:پیسہ,-ے)	Gender=Masc Number=Plur Case=Dir
+m-long-a	پیسوں	N(N:پیسہ,-وں)	Gender=Masc Number=Plur Case=Obl
+m-long-a	چوہے	N(N:چوہا,-ے)	Gender=Masc Number=Plur Case=Dir
+m-long-a	چوہوں	N(N:چوہا,-وں)	Gender=Masc Number=Plur Case=Obl
+m-long-a	چشمے	N(N:چشمہ,-ے)	Gender=Masc Number=Plur Case=Dir
+m-long-a	چشموں	N(N:چشمہ,-وں)	Gender=Masc Number=Plur Case=Obl
+m-long-a	سپنے	N(N:سپنا,-ے)	Gender=Masc Number=Plur Case=Dir
+m-long-a	سپنوں	N(N:سپنا,-وں)	Gender=Masc Number=Plur Case=Obl
+habit	کھیلتا	V(V(V:کھیلنا,-ت),-ا)	Aspect=Hab Gender=Masc
+habit	کھیلتی	V(V(V:کھیلنا,-ت),-ی)	Aspect=Hab Gender=Fem
+habit	بولتا	V(V(V:بولنا,-ت),-ا)	Aspect=Hab Gender=Masc
+habit	بولتی	V(V(V:بولنا,-ت),-ی)	Aspect=Hab Gender=Fem
+habit	پڑھتا	V(V(V:پڑھنا,-ت),-ا)	Aspect=Hab Gender=Masc
+habit	پڑھتی	V(V(V:پڑھنا,-ت),-ی)	Aspect=Hab Gender=Fem
+habit	لکھتا	V(V(V:لکھنا,-ت),-ا)	Aspect=Hab Gender=Masc
+habit	لکھتی	V(V(V:لکھنا,-ت),-ی)	Aspect=Hab Gender=Fem
+habit	دیکھتا	V(V(V:دیکھنا,-ت),-ا)	Aspect=Hab Gender=Masc
+habit	دیکھتی	V(V(V:دیکھنا,-ت),-ی)	Aspect=Hab Gender=Fem
+habit	چلتا	V(V(V:چلنا,-ت),-ا)	Aspect=Hab Gender=Masc
+habit	چلتی	V(V(V:چلنا,-ت),-ی)	Aspect=Hab Gender=Fem
+habit	سیکھتا	V(V(V:سیکھنا,-ت),-ا)	Aspect=Hab Gender=Masc
+habit	سیکھتی	V(V(V:سیکھنا,-ت),-ی)	Aspect=Hab Gender=Fem
+habit	سنتا	V(V(V:سننا,-ت),-ا)	Aspect=Hab Gender=Masc
+habit	سنتی	V(V(V:سننا,-ت),-ی)	Aspect=Hab Gender=Fem
+habit	سمجھتا	V(V(V:سمجھنا,-ت),-ا)	Aspect=Hab Gender=Masc
+habit	سمجھتی	V(V(V:سمجھنا,-ت),-ی)	Aspect=Hab Gender=Fem
+habit	کرتا	V(V(V:کرنا,-ت),-ا)	Aspect=Hab Gender=Masc
+habit	کرتی	V(V(V:کرنا,-ت),-ی)	Aspect=Hab Gender=Fem
+habit	گنتا	V(V(V:گننا,-ت),-ا)	Aspect=Hab Gender=Masc
+habit	گنتی	V(V(V:گننا,-ت),-ی)	Aspect=Hab Gender=Fem
+habit	ملتا	V(V(V:ملنا,-ت),-ا)	Aspect=Hab Gender=Masc
+habit	ملتی	V(V(V:ملنا,-ت),-ی)	Aspect=Hab Gender=Fem
+habit	کھولتا	V(V(V:کھولنا,-ت),-ا)	Aspect=Hab Gender=Masc
+habit	کھولتی	V(V(V:کھولنا,-ت),-ی)	Aspect=Hab Gender=Fem
+habit	رہتا	V(V(V:رہنا,-ت),-ا)	Aspect=Hab Gender=Masc
+habit	رہتی	V(V(V:رہنا,-ت),-ی)	Aspect=Hab Gender=Fem
+habit	اٹھتا	V(V(V:اٹھنا,-ت),-ا)	Aspect=Hab Gender=Masc
+habit	اٹھتی	V(V(V:اٹھنا,-ت),-ی)	Aspect=Hab Gender=Fem
+habit	بیٹھتا	V(V(V:بیٹھنا,-ت),-ا)	Aspect=Hab Gender=Masc
+habit	بیٹھتی	V(V(V:بیٹھنا,-ت),-ی)	Aspect=Hab Gender=Fem
+habit	پوچھتا	V(V(V:پوچھنا,-ت),-ا)	Aspect=Hab Gender=Masc
+habit	پوچھتی	V(V(V:پوچھنا,-ت),-ی)	Aspect=Hab Gender=Fem
+habit	پکڑتا	V(V(V:پکڑنا,-ت),-ا)	Aspect=Hab Gender=Masc
+habit	پکڑتی	V(V(V:پکڑنا,-ت),-ی)	Aspect=Hab Gender=Fem
+habit	جیتتا	V(V(V:جیتنا,-ت),-ا)	Aspect=Hab Gender=Masc
+habit	جیتتی	V(V(V:جیتنا,-ت),-ی)	Aspect=Hab Gender=Fem
+habit	مرتا	V(V(V:مرنا,-ت),-ا)	Aspect=Hab Gender=Masc
+habit	مرتی	V(V(V:مرنا,-ت),-ی)	Aspect=Hab Gender=Fem
+habit	جانتا	V(V(V:جاننا,-ت),-ا)	Aspect=Hab Gender=Masc
+habit	جانتی	V(V(V:جاننا,-ت),-ی)	Aspect=Hab Gender=Fem
+habit	دوڑتا	V(V(V:دوڑنا,-ت),-ا)	Aspect=Hab Gender=Masc
+habit	دوڑتی	V(V(V:دوڑنا,-ت),-ی)	Aspect=Hab Gender=Fem
+habit	رکھتا	V(V(V:رکھنا,-ت),-ا)	Aspect=Hab Gender=Masc
+habit	رکھتی	V(V(V:رکھنا,-ت),-ی)	Aspect=Hab Gender=Fem
+habit	ہنستا	V(V(V:ہنسنا,-ت),-ا)	Aspect=Hab Gender=Masc
+habit	ہنستی	V(V(V:ہنسنا,-ت),-ی)	Aspect=Hab Gender=Fem
+habit	کہتا	V(V(V:کہنا,-ت),-ا)	Aspect=Hab Gender=Masc
+habit	کہتی	V(V(V:کہنا,-ت),-ی)	Aspect=Hab Gender=Fem
+adj	اچھی	Adj(Adj:اچھا,-ی)	Gender=Fem
+adj	اچھے	Adj(Adj:اچھا,-ے)	Gender=Masc
+adj	بڑی	Adj(Adj:بڑا,-ی)	Gender=Fem
+adj	بڑے	Adj(Adj:بڑا,-ے)	Gender=Masc
+adj	چھوٹی	Adj(Adj:چھوٹا,-ی)	Gender=Fem
+adj	چھوٹے	Adj(Adj:چھوٹا,-ے)	Gender=Masc
+adj	نیلی	Adj(Adj:نیلا,-ی)	Gender=Fem
+adj	نیلے	Adj(Adj:نیلا,-ے)	Gender=Masc
+adj	پرانی	Adj(Adj:پرانا,-ی)	Gender=Fem
+adj	پرانے	Adj(Adj:پرانا,-ے)	Gender=Masc
+adj	کالی	Adj(Adj:کالا,-ی)	Gender=Fem
+adj	کالے	Adj(Adj:کالا,-ے)	Gender=Masc
+adj	پیلی	Adj(Adj:پیلا,-ی)	Gender=Fem
+adj	پیلے	Adj(Adj:پیلا,-ے)	Gender=Masc
+adj	ہری	Adj(Adj:ہرا,-ی)	Gender=Fem
+adj	ہرے	Adj(Adj:ہرا,-ے)	Gender=Masc
+adj	ٹھنڈی	Adj(Adj:ٹھنڈا,-ی)	Gender=Fem
+adj	ٹھنڈے	Adj(Adj:ٹھنڈا,-ے)	Gender=Masc
+adj	میٹھی	Adj(Adj:میٹھا,-ی)	Gender=Fem
+adj	میٹھے	Adj(Adj:میٹھا,-ے)	Gender=Masc
+simple	گھر
+simple	دن
+simple	رات
+simple	کام
+simple	دودھ
+simple	سورج
+simple	چاند
+simple	پھول
+simple	درخت
+simple	ہاتھ
+simple	سر
+simple	دل
+simple	دال
+simple	آگ
+simple	آج
+simple	سیب
+simple	نمک
+simple	رنگ
+simple	نام
+simple	دھوپ
+simple	گھاس
+simple	منہ
+simple	گاؤں
+simple	کھیت
+simple	چائے
+simple	گوشت
+simple	ہوا
+simple	خون
+simple	دوست
+simple	ملک
+simple	شہر
+simple	جنگل
+simple	ڈر
+simple	زخم
+simple	بھوک
+simple	پیاس
+simple	ہاتھی
+simple	پانی
+simple	چاول
+simple	بال
+simple	بچہ
+simple	کل
+simple	مور
+simple	پہاڑ
+simple	سانپ
+simple	کپ
+simple	آم
+simple	پھل
+simple	شیر
+simple	گھوڑا
+challenge	ٹہوبوں
+challenge	ٹہوبیں
+challenge	ٹہوبتا
+challenge	ٹہوبے
+challenge	ٹہوبتی
+challenge	ژیکپوں
+challenge	ژیکپیں
+challenge	ژیکپتا
+challenge	ژیکپے
+challenge	ژیکپتی
+challenge	ٹھومچوں
+challenge	ٹھومچیں
+challenge	ٹھومچتا
+challenge	ٹھومچے
+challenge	ٹھومچتی
+challenge	لوژھوں
+challenge	لوژھیں
+challenge	لوژھتا
+challenge	لوژھے
+challenge	لوژھتی
+challenge	ڈوبچوں
+challenge	ڈوبچیں
+challenge	ڈوبچتا
+challenge	ڈوبچے
+challenge	ڈوبچتی
+challenge	ڑبوشوں
+challenge	ڑبوشیں
+challenge	ڑبوشتا
+challenge	ڑبوشے
+challenge	ڑبوشتی
+challenge	شٹہکوں
+challenge	شٹہکیں
+challenge	شٹہکتا
+challenge	شٹہکے
+challenge	شٹہکتی
+challenge	جیوڑکوں
+challenge	جیوڑکیں
+challenge	جیوڑکتا
+challenge	جیوڑکے
+challenge	جیوڑکتی
+challenge	ہوبغوں
+challenge	ہوبغیں
+challenge	ہوبغتا
+challenge	ہوبغے
+challenge	ہوبغتی
+challenge	فومٹھوں
+challenge	فومٹھیں
+challenge	فومٹھتا
+challenge	فومٹھے
+challenge	فومٹھتی

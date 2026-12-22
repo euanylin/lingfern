@@ -1,0 +1,218 @@
+# Disjoint source-sampled checks. No runtime analyzer or compiled index used for selection.
+# Licensed sources and limitations in public/licenses/paradigm-morphology. Unknown items are synthetic.
+[derivation]
+zögern/V -er zögerer/N -in zögerin/N
+neapel/N -er neapeler/N -in neapelerin/N
+religion/N -ös religiös/A multi- multireligiös/A
+kanada/N -isch kanadisch/A nord- nordkanadisch/A
+schwaben/N -isch schwäbisch/A alt- altschwäbisch/A
+elektrik/N -er elektriker/N -in elektrikerin/N
+zion/N -ist zionist/N -in zionistin/N
+wahr/A -heit wahrheit/N un- unwahrheit/N
+dramaturg/N -ie dramaturgie/N -isch dramaturgisch/A
+außenseite/N -er außenseiter/N -in außenseiterin/N
+schimpfen/V be- beschimpfen/V -ung beschimpfung/N
+haus/N -en hausen/N -er hausener/N
+zahl/N -en zahlen/V be- bezahlen/V an- anbezahlen/V
+gallien/N -er gallier/N -in gallierin/N
+teilen/V ver- verteilen/V -bar verteilbar/A
+halb/A -ieren halbieren/V -er halbierer/N
+abenteuer/N -er abenteurer/N -in abenteurerin/N
+schleppen/V -er schlepper/N -ei schlepperei/N
+amerika/N -anisch amerikanisch/A un- unamerikanisch/A
+stimmen/V be- bestimmen/V voraus- vorausbestimmen/V
+diakon/N -ie diakonie/N -werk diakoniewerk/N
+gesund/A -en gesunden/V -ung gesundung/N
+zugang/N -lich zugänglich/A un- unzugänglich/A
+blasen/V auf- aufblasen/V -er aufblaser/N
+lassen/V nieder- niederlassen/V -ung niederlassung/N
+dschibuti/N -er dschibutier/N -in dschibutierin/N
+hauen/V be- behauen/V un- unbehauen/A
+tour/N -ist tourist/N -in touristin/N
+schießen/V ver- verschießen/V -er verschießer/N
+antworten/V be- beantworten/V -bar beantwortbar/A
+rang/N nach- nachrang/N -ig nachrangig/A -keit nachrangigkeit/N
+steigen/V -ern steigern/V -ung steigerung/N
+schmutzen/V be- beschmutzen/V -er beschmutzer/N
+usus/N -ell usuell/A un- unusuell/A
+dichten/A ab- abdichten/V -ung abdichtung/N
+senden/V ab- absenden/V -er absender/N
+jagen/V be- bejagen/V -end bejagend/V
+tanken/V voll- volltanken/V -end volltankend/V
+impression/N -ist impressionist/N -in impressionistin/N
+passiv/A -ieren passivieren/V -end passivierend/A
+wahren/V ver- verwahren/V -ung verwahrung/N
+datum/N -ieren datieren/V auf- aufdatieren/V
+ragen/V heraus- herausragen/V -end herausragend/A
+ehren/V ver- verehren/V -er verehrer/N
+scheiße/A -en scheißen/V an- anscheißen/V
+schuld/N -en schulden/N -frei schuldenfrei/A
+schotte/N -isch schottisch/A nieder- niederschottisch/A
+kannibale/N -ismus kannibalismus/N auto- autokannibalismus/N
+ökologie/N -isch ökologisch/A sozio- sozioökologisch/A
+holstein/N -er holsteiner/N -in holsteinerin/N
+hamm/N -er hammer/N -chen hämmerchen/N
+mauretanien/N -er mauretanier/N -in mauretanierin/N
+klagen/V an- anklagen/V -end anklagend/V
+werten/A aus- auswerten/V -ung auswertung/N
+fall/N ab- abfall/N -en abfallen/N
+spieß/N -en spießen/V an- anspießen/V
+gespann/N ober- obergespann/N -schaft obergespannschaft/N
+prügel/N -n prügeln/V los- losprügeln/V
+forschen/A -er forscher/N -in forscherin/N
+fügen/V hinzu- hinzufügen/V -ung hinzufügung/N
+exzentrik/N -er exzentriker/N -in exzentrikerin/N
+funktion/N -är funktionär/N -in funktionärin/N
+heim/N -lich heimlich/A -erweise heimlicherweise/D
+block/N -en blocken/V ab- abblocken/V
+nass/A -en nässen/V ein- einnässen/V
+lehnen/V ent- entlehnen/V -ung entlehnung/N
+dingen/V be- bedingen/V -ung bedingung/N -los bedingungslos/A
+schule/N grund- grundschule/N -er grundschüler/N -in grundschülerin/N
+heißen/A ver- verheißen/V -ung verheißung/N
+ruanda/N -er ruander/N -in ruanderin/N
+ordern/V be- beordern/V weg- wegbeordern/V
+leiten/V ab- ableiten/V -ung ableitung/N
+meiden/V ver- vermeiden/V -lich vermeidlich/A
+flach/A -e fläche/N -mäßig flächenmäßig/A
+england/N -er engländer/N -ei engländerei/N
+europa/N -isch europäisch/A nord- nordeuropäisch/A
+reiten/N -er reiter/N -ei reiterei/N
+werben/V um- umwerben/V -end umwerbend/V
+pandemie/N -isch pandemisch/A vor- vorpandemisch/A
+peru/N -aner peruaner/N -in peruanerin/N
+[inflection]
+kindgerecht/A kindgerechten Case=Dat Number=Plur
+gelassen/A gelassenen Case=Dat Number=Plur
+wegweisend/A wegweisender Case=Gen Number=Plur
+kussecht/A kussechter Case=Gen Number=Plur
+verdruckst/A verdrucksten Case=Dat Number=Plur
+ungeeignet/A ungeeigneten Case=Dat Number=Plur
+flippig/A flippiger Case=Gen Number=Plur
+klug/A kluger Case=Gen Number=Plur
+fischreich/A fischreichen Case=Dat Number=Plur
+spektakulär/A spektakulärer Case=Gen Number=Plur
+kosten/V kostete Mood=Ind Number=Sing Person=1 Tense=Past
+vergraulen/V vergraultest Mood=Ind Number=Sing Person=2 Tense=Past
+stärken/V stärkt Mood=Ind Number=Plur Person=2 Tense=Pres
+nominieren/V nominierten Mood=Ind Number=Plur Person=1 Tense=Past
+wichsen/V wichstest Mood=Ind Number=Sing Person=2 Tense=Past
+duckmäusern/V duckmäusere Mood=Ind Number=Sing Person=1 Tense=Pres
+vermaßen/V vermaßt Mood=Ind Number=Sing Person=2 Tense=Pres
+relaxen/V relaxt Mood=Ind Number=Plur Person=2 Tense=Pres
+fuchteln/V fuchteltet Mood=Ind Number=Plur Person=2 Tense=Past
+saugen/V sauge Mood=Ind Number=Sing Person=1 Tense=Pres
+schnibbeln/V schnibbelte Mood=Ind Number=Sing Person=1 Tense=Past
+ächten/V ächtet Mood=Ind Number=Plur Person=2 Tense=Pres
+ereignen/V ereignest Mood=Ind Number=Sing Person=2 Tense=Pres
+schätzen/V schätztet Mood=Ind Number=Plur Person=2 Tense=Past
+beschränken/V beschränkten Mood=Ind Number=Plur Person=1 Tense=Past
+ratfragen/V ratfragte Mood=Ind Number=Sing Person=1 Tense=Past
+plaudern/V plaudre Mood=Ind Number=Sing Person=1 Tense=Pres
+dackeln/V dackel Mood=Ind Number=Sing Person=1 Tense=Pres
+beruhigen/V beruhigst Mood=Ind Number=Sing Person=2 Tense=Pres
+entgegnen/V entgegnete Mood=Ind Number=Sing Person=1 Tense=Past
+heuert/N heuerten Case=Dat Number=Plur
+serval/N servale Case=Gen Number=Plur
+tagebuch/N tagebüchern Case=Dat Number=Plur
+rezession/N rezessionen Case=Dat Number=Plur
+wortwurzel/N wortwurzeln Case=Gen Number=Plur
+salami/N salamis Case=Dat Number=Plur
+dunkelgrün/N dunkelgrüns Case=Gen Number=Plur
+kurzarbeit/N kurzarbeiten Case=Dat Number=Plur
+schlamm/N schlämme Case=Gen Number=Plur
+busfahrt/N busfahrten Case=Dat Number=Plur
+zahnlaut/N zahnlaute Case=Gen Number=Plur
+cornwallit/N cornwallite Case=Gen Number=Plur
+flugplatz/N flugplätze Case=Gen Number=Plur
+kontrakt/N kontrakten Case=Dat Number=Plur
+arsenatom/N arsenatomen Case=Dat Number=Plur
+solotänzer/N solotänzern Case=Dat Number=Plur
+gnadenstoß/N gnadenstößen Case=Dat Number=Plur
+merkmal/N merkmale Case=Gen Number=Plur
+molke/N molken Case=Dat Number=Plur
+flitter/N flittern Case=Dat Number=Plur
+paparazza/N paparazzen Case=Dat Number=Plur
+schall/N schalle Case=Gen Number=Plur
+berggipfel/N berggipfeln Case=Dat Number=Plur
+abzählreim/N abzählreimen Case=Dat Number=Plur
+berufsstand/N berufsständen Case=Dat Number=Plur
+nachspeise/N nachspeisen Case=Dat Number=Plur
+nachruf/N nachrufe Case=Gen Number=Plur
+ahorn/N ahornen Case=Dat Number=Plur
+eisenkies/N eisenkiese Case=Gen Number=Plur
+vagant/N vaganten Case=Gen Number=Plur
+[mixed]
+linguist/N -in linguistin/N linguistinnen Case=Dat Number=Plur
+potent/A prä- präpotent/A präpotenter Case=Gen Number=Plur
+stehlen/V be- bestehlen/V bestiehlst Mood=Ind Number=Sing Person=2 Tense=Pres
+weisen/A über- überweisen/V überweise Mood=Ind Number=Sing Person=1 Tense=Pres
+reichen/A über- überreichen/V überreichte Mood=Ind Number=Sing Person=1 Tense=Past
+reuen/V be- bereuen/V bereutet Mood=Ind Number=Plur Person=2 Tense=Past
+runzeln/V ver- verrunzeln/V verrunzelten Mood=Ind Number=Plur Person=1 Tense=Past
+retten/V -ung rettung/N rettungen Case=Gen Number=Plur
+induzieren/V -bar induzierbar/A induzierbarer Case=Gen Number=Plur
+reißen/V um- umreißen/V umrissen Mood=Ind Number=Plur Person=1 Tense=Past
+neigen/V ver- verneigen/V verneigtest Mood=Ind Number=Sing Person=2 Tense=Past
+schlag/N ab- abschlag/N abschlägen Case=Dat Number=Plur
+dock/N -en docken/V dockten Mood=Ind Number=Plur Person=1 Tense=Past
+hauchen/V ver- verhauchen/V verhauche Mood=Ind Number=Sing Person=1 Tense=Pres
+tanzen/V er- ertanzen/V ertanzte Mood=Ind Number=Sing Person=1 Tense=Past
+ordnen/V ver- verordnen/V verordnetest Mood=Ind Number=Sing Person=2 Tense=Past
+staub/N -ig staubig/A staubigen Case=Dat Number=Plur
+schwächen/V -eln schwächeln/V schwächelte Mood=Ind Number=Sing Person=1 Tense=Past
+bannen/V ver- verbannen/V verbanntest Mood=Ind Number=Sing Person=2 Tense=Past
+rühren/V ver- verrühren/V verrührten Mood=Ind Number=Plur Person=1 Tense=Past
+sack/N -en sacken/V sackten Mood=Ind Number=Plur Person=1 Tense=Past
+scherzen/V ver- verscherzen/V verscherze Mood=Ind Number=Sing Person=1 Tense=Pres
+speien/V be- bespeien/V speie Mood=Ind Number=Sing Person=1 Tense=Pres
+pickel/N -ig picklig/A pickliger Case=Gen Number=Plur
+elite/N -är elitär/A elitären Case=Dat Number=Plur
+hehlen/V ver- verhehlen/V verhehle Mood=Ind Number=Sing Person=1 Tense=Pres
+ruhe/N -los ruhelos/A ruhelosen Case=Dat Number=Plur
+meter/N nano- nanometer/N nanometern Case=Dat Number=Plur
+leben/V er- erleben/V erlebtest Mood=Ind Number=Sing Person=2 Tense=Past
+wahlkampf/N -er wahlkämpfer/N wahlkämpfern Case=Dat Number=Plur
+trocken/A -en trocknen/V trocknest Mood=Ind Number=Sing Person=2 Tense=Pres
+text/N ur- urtext/N urtexten Case=Dat Number=Plur
+klarieren/V de- deklarieren/V deklariert Mood=Ind Number=Plur Person=2 Tense=Pres
+magie/N -isch magisch/A magischen Case=Dat Number=Plur
+pole/N -in polin/N polinnen Case=Gen Number=Plur
+welken/A ver- verwelken/V verwelktet Mood=Ind Number=Plur Person=2 Tense=Past
+chillen/V -ig chillig/A chilliger Case=Gen Number=Plur
+spitzeln/V be- bespitzeln/V bespitzle Mood=Ind Number=Sing Person=1 Tense=Pres
+segel/N -er segler/N seglern Case=Dat Number=Plur
+betteln/V er- erbetteln/V erbetteltet Mood=Ind Number=Plur Person=2 Tense=Past
+[ambiguous]
+vorbeiflug/N vorbeiflüge Case=Nom,Number=Plur Case=Acc,Number=Plur
+bordell/N bordelle Case=Nom,Number=Plur Case=Acc,Number=Plur
+satanas/N satanasse Case=Nom,Number=Plur Case=Acc,Number=Plur
+stimulus/N stimuli Case=Nom,Number=Plur Case=Acc,Number=Plur
+werkküche/N werkküchen Case=Nom,Number=Plur Case=Acc,Number=Plur
+uniform/N uniformen Case=Nom,Number=Plur Case=Acc,Number=Plur
+sophismus/N sophismen Case=Nom,Number=Plur Case=Acc,Number=Plur
+spiegeltest/N spiegelteste Case=Nom,Number=Plur Case=Acc,Number=Plur
+zirbeldrüse/N zirbeldrüsen Case=Nom,Number=Plur Case=Acc,Number=Plur
+spitzname/N spitznamen Case=Nom,Number=Plur Case=Acc,Number=Plur
+perlenkette/N perlenketten Case=Nom,Number=Plur Case=Acc,Number=Plur
+königsgelb/N königsgelbs Case=Nom,Number=Plur Case=Acc,Number=Plur
+plattner/N plattnere Case=Nom,Number=Plur Case=Acc,Number=Plur
+wehmutter/N wehmütter Case=Nom,Number=Plur Case=Acc,Number=Plur
+supermarkt/N supermärkte Case=Nom,Number=Plur Case=Acc,Number=Plur
+foulspiel/N foulspiele Case=Nom,Number=Plur Case=Acc,Number=Plur
+stillstand/N stillstände Case=Nom,Number=Plur Case=Acc,Number=Plur
+isobar/N isobare Case=Nom,Number=Plur Case=Acc,Number=Plur
+steueroase/N steueroasen Case=Nom,Number=Plur Case=Acc,Number=Plur
+nitratsalz/N nitratsalze Case=Nom,Number=Plur Case=Acc,Number=Plur
+[simple]
+malz grab vesper puffe twist relikt würgen fron guinee selfie
+chance paket lerche kolben matjes tüttel mandel karo veggie stufe
+epikie girant argon gewühl lulu krokus gulag statut presse kozi
+ferkel hacke info stop zucht mimose alawit adobe sinter lippe
+diktat ecker hussit zensus dental memme ölsaat zulage aspie judas
+[unknown]
+ruglapheit tapkamkeit nevmorbar debkapchen morbolung salbarlich bippasten pirpoden nabpumern rirmuver
+levrabheit dedbikkeit dubsikbar golkoschen sadmonung gebvitlich diplovten sedvuren tabganern mirpaker
+rubvonheit vudmadkeit korpabbar pepbekchen gertegung padrurlich sopkanten komkoten kagsesern tuntaper
+mosvadheit sibnivkeit tuggugbar bepdapchen rimkesung litgoklich navvinten sitdoden poddesern nurpaper
+sulvosheit noplekkeit pikkotbar gispebchen puvgovung makluvlich beltutten neklimen vivtetern vatnuper

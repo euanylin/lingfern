@@ -19,33 +19,38 @@ export async function modelJson(base, name) {
   return (await modelResponse(base + name + '.json')).json();
 }
 
+export async function modelBytes(base, name, size) {
+  if (!Number.isInteger(size) || size < 1 || size > maxGraphBytes) throw new Error('TREE_MODEL_SIZE');
+  const graph = new Uint8Array(size);
+  for (let i = 0; i * chunkBytes < size; i++) {
+    const start = i * chunkBytes;
+    const end = Math.min(start + chunkBytes, size);
+    const response = await modelResponse(base + name + '-' + i + '.bin');
+    const reader = response.body.getReader();
+    let position = start;
+    try {
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        if (position + value.length > end) throw new Error('TREE_MODEL_SIZE');
+        graph.set(value, position);
+        position += value.length;
+      }
+    } finally {
+      await reader.cancel().catch(() => {});
+      reader.releaseLock();
+    }
+    if (position !== end) throw new Error('TREE_MODEL_SIZE');
+  }
+  return graph;
+}
+
 export async function graphLoader(base) {
   env.wasm.wasmPaths = { wasm: new URL(base + 'ort-wasm-simd-threaded.wasm', self.location.href).href };
   const sizes = await modelJson(base, 'graphs');
   return async name => {
     const size = sizes[name];
-    if (!Number.isInteger(size) || size < 1 || size > maxGraphBytes) throw new Error('TREE_MODEL_SIZE');
-    const graph = new Uint8Array(size);
-    for (let i = 0; i * chunkBytes < size; i++) {
-      const start = i * chunkBytes;
-      const end = Math.min(start + chunkBytes, size);
-      const response = await modelResponse(base + name + '-' + i + '.bin');
-      const reader = response.body.getReader();
-      let position = start;
-      try {
-        for (;;) {
-          const { done, value } = await reader.read();
-          if (done) break;
-          if (position + value.length > end) throw new Error('TREE_MODEL_SIZE');
-          graph.set(value, position);
-          position += value.length;
-        }
-      } finally {
-        await reader.cancel().catch(() => {});
-        reader.releaseLock();
-      }
-      if (position !== end) throw new Error('TREE_MODEL_SIZE');
-    }
+    const graph = await modelBytes(base, name, size);
     return InferenceSession.create(graph, { executionProviders: ['wasm'] });
   };
 }

@@ -6,7 +6,13 @@ import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 const fingerprint = value => createHash('sha256').update(value).digest('hex');
-const codeFiles = ['src/shared/tree.ts', 'src/shared/tree-parse.ts', 'src/shared/tree-ranking.ts', 'src/shared/tree-forms.ts', 'src/shared/tree-auxiliary.ts', 'src/shared/tree-dates.ts', 'src/shared/tree-movement.ts', 'src/shared/wordnet-pos.ts', 'src/shared/tree-lexicon.ts', 'src/shared/tree-fallback-lexicon.ts', 'content/tree-inflection-pos.json', 'scripts/tree-benchmark.mjs'];
+const codeFiles = [
+  'src/shared/tree.ts', 'src/shared/tree-parse.ts', 'src/shared/tree-ranking.ts', 'src/shared/tree-forms.ts', 'src/shared/tree-confidence.ts',
+  'src/shared/tree-auxiliary.ts', 'src/shared/tree-dates.ts', 'src/shared/tree-movement.ts', 'src/shared/tree-punctuation.ts',
+  'src/shared/tree-dependency-words.ts', 'src/shared/tree-udpipe.ts', 'src/shared/tree-model-clauses.ts', 'src/shared/tree-ambiguity.ts', 'src/shared/tree-diagram.ts',
+  'src/shared/theory-view.ts', 'src/shared/wordnet-pos.ts', 'src/shared/tree-lexicon.ts', 'src/shared/tree-fallback-lexicon.ts',
+  'content/tree-inflection-pos.json', 'content/tree-clause-frames.json', 'scripts/tree-benchmark.mjs',
+];
 const dictionaryFiles = [...'abcdefghijklmnopqrstuvwxyz0'].map(letter => `public/dictionary/oewn-2025/pos-${letter}.json`).concat('public/dictionary/oewn-2025/forms.json');
 const hashes = paths => Object.fromEntries(paths.map(path => [path, fingerprint(readFileSync(path))]));
 
@@ -87,15 +93,36 @@ export function errorUpperBound(errors, total, alpha = .05) {
   return high;
 }
 
+// Count only clausal edges on a root path. Two parallel relatives are
+// different from a complement containing a relative. parseConllu has
+// already verified that every head reaches the root.
+export function clauseProfile(tokens) {
+  const clause = tokens.map(token => /^(?:acl|advcl|ccomp|csubj|xcomp)(?::|$)/u.test(token.relation));
+  const clauses = clause.filter(Boolean).length;
+  let depth = 0;
+  for (let i = 0; i < tokens.length; i++) {
+    if (!clause[i]) continue;
+    let current = 1;
+    for (let head = tokens[i].head; head; head = tokens[head - 1].head) if (clause[head - 1]) current++;
+    depth = Math.max(depth, current);
+  }
+  return { clauses, depth, complex: tokens.length >= 25 || tokens.length >= 16 && clauses >= 2 };
+}
+
 function strata(sentence) {
   const count = sentence.tokens.length;
   const length = count <= 5 ? '1-5' : count <= 10 ? '6-10' : count <= 20 ? '11-20' : count <= 40 ? '21-40' : count <= 80 ? '41-80' : count <= 200 ? '81-200' : '201+';
   const relations = new Set(sentence.tokens.map(token => token.relation));
   const structures = ['all'];
+  const profile = clauseProfile(sentence.tokens);
+  if (profile.complex) structures.push('long-or-complex');
+  if (count >= 40) structures.push('40-plus');
+  if (profile.clauses >= 2) structures.push('multiple-clauses');
+  if (profile.depth >= 2) structures.push('nested-clauses');
   for (const relation of ['conj', 'ccomp', 'xcomp', 'advcl', 'acl:relcl', 'nsubj:pass', 'iobj']) if (relations.has(relation)) structures.push(relation);
   if (sentence.tokens.some(token => token.tag === 'MD')) structures.push('modal');
   if (sentence.text.endsWith('?')) structures.push('question');
-  return { length, structures, genre: sentence.id.split('-')[0] };
+  return { length, structures, ...profile, genre: sentence.id.split('-')[0] };
 }
 
 export async function benchmark(input, output, withDictionary = true) {
@@ -136,7 +163,17 @@ export async function benchmark(input, output, withDictionary = true) {
   } finally { globalThis.fetch = originalFetch; await server.close(); }
   const summarize = rows => {
     const errors = rows.filter(row => !row.exact).length;
-    return { sentences: rows.length, errors, treeErrorRate: errors / rows.length, oneSided95Upper: errorUpperBound(errors, rows.length), parseFailures: rows.filter(row => row.failure).length, tokenMismatches: rows.filter(row => !row.failure && !row.aligned).length, labeledAttachment: rows.reduce((sum, row) => sum + row.correctLabels, 0) / rows.reduce((sum, row) => sum + row.gold.length, 0) };
+    const words = rows.reduce((sum, row) => sum + row.gold.length, 0);
+    const aligned = rows.filter(row => row.aligned);
+    const lexical = aligned.reduce((sum, row) => sum + row.gold.filter(word => word.pos !== 'PUNCT').length, 0);
+    return {
+      sentences: rows.length, errors, treeErrorRate: errors / rows.length, oneSided95Upper: errorUpperBound(errors, rows.length),
+      parseFailures: rows.filter(row => row.failure).length, tokenMismatches: rows.filter(row => !row.failure && !row.aligned).length,
+      words, unlabeledAttachment: rows.reduce((sum, row) => sum + row.correctHeads, 0) / words,
+      labeledAttachment: rows.reduce((sum, row) => sum + row.correctLabels, 0) / words,
+      alignedSentences: aligned.length, alignedLexicalWords: lexical,
+      alignedLexicalAttachment: lexical ? aligned.reduce((sum, row) => sum + row.correctLexicalLabels, 0) / lexical : null,
+    };
   };
   const summary = summarize(results);
   const by = key => Object.fromEntries([...new Set(results.flatMap(row => row[key]))].sort().map(value => [value, summarize(results.filter(row => Array.isArray(row[key]) ? row[key].includes(value) : row[key] === value))]));

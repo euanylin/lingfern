@@ -8,6 +8,7 @@ test('the docked AI controls stay in view beside the full-width symbol and sourc
   const divider = page.locator('.structure-workspace .writing-resizer');
   const agent = page.locator('.structure-agent');
   await expect(agent.locator('.writing-compose-actions .writing-add-model')).toBeVisible();
+  await agent.evaluate(el => Promise.allSettled(el.getAnimations().map(animation => animation.finished)));
   const controls = () => Promise.all(['.writing-dismiss', '.writing-chat-compose'].map(selector => agent.locator(selector).boundingBox()));
   const original = await controls();
   await page.evaluate(() => scrollTo(0,document.documentElement.scrollHeight));
@@ -16,13 +17,14 @@ test('the docked AI controls stay in view beside the full-width symbol and sourc
   await divider.hover();
   for (const key of ['Enter', 'Home', 'End']) {
     await divider.press(key);
-    const [handle, panel, symbols, source] = await Promise.all([divider, agent,
-      page.locator('.tree-symbols'), page.locator('#tree-source')].map(item => item.boundingBox()));
+    const [handle, panel, symbols, source, style] = await Promise.all([divider, agent,
+      page.locator('.tree-symbols'), page.locator('#tree-source'), page.locator('.tree-style-trigger')].map(item => item.boundingBox()));
     expect(panel!.x + panel!.width).toBe(await page.evaluate(() => document.documentElement.clientWidth));
     expect(panel).toMatchObject({ y:0, height:748 });
     expect(handle).toMatchObject({ y:panel!.y, height:panel!.height });
     expect(handle!.x + handle!.width / 2).toBe(panel!.x);
     expect(symbols!.x + symbols!.width).toBeLessThanOrEqual(handle!.x);
+    expect(style!.x + style!.width).toBeLessThanOrEqual(handle!.x);
     expect(source!.x).toBe(symbols!.x);
     expect(source!.width).toBe(symbols!.width);
   }
@@ -152,7 +154,7 @@ for (const width of [320, 390, 1120]) test(`movement toggle keeps its size and u
   if (width === 1120) expect(normalGaps).toHaveLength(10);
   else expect(normalGaps.length).toBeGreaterThanOrEqual(7);
   for (const gap of normalGaps) expect(gap).toBeCloseTo(8, 1);
-  await source.fill('(Root (A₁) (B₁))');
+  await source.fill('(Root (A_1) (t_1))');
   await source.press('Enter');
   await page.getByRole('treeitem', { name: 'A₁', exact: true }).click();
   const toggle = page.getByRole('button', { name: '移位', exact: true });
@@ -208,7 +210,7 @@ test('indexed French actions retain their text and touch targets across breakpoi
     await page.goto('/library/trees');
     const source = page.locator('#tree-source');
     await expect(source).toBeEnabled();
-    await source.fill('[Root A₁ B₁]');
+    await source.fill('[Root A_1 t_1]');
     await source.press('Enter');
     await page.getByRole('treeitem', { name: 'A₁', exact: true }).click();
     await expect(page.locator('.tree-movement-actions button')).toHaveCount(4);

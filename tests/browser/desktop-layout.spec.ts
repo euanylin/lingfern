@@ -135,11 +135,13 @@ test('checking updates keeps the action and status layout stable', async ({ page
       await action.evaluate(element => element.scrollIntoView({ block: 'center' }));
       const initial = await section.boundingBox();
       await expect(section.getByRole('status')).toHaveText(`v${version.split('.').slice(0, 2).join('.')}`);
-      await expect(section.getByRole('link')).toHaveAttribute('href', '/settings/about');
+      const links = section.getByRole('link');
+      await expect(links).toHaveCount(2);
+      await expect(links.nth(0)).toHaveAttribute('href', `/docs/${locale.toLowerCase()}`);
+      await expect(links.nth(1)).toHaveAttribute('href', '/settings/about');
       expect(await section.getByRole('button').count()).toBe(1);
-      const aboutBox = await section.getByRole('link').boundingBox();
-      expect(aboutBox!.height).toBeGreaterThanOrEqual(44);
-      expect(initial!.height).toBeGreaterThanOrEqual(88);
+      for (const link of await links.all()) expect((await link.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+      expect(initial!.height).toBeGreaterThanOrEqual(132);
       const actionBox = await action.boundingBox();
       const label = await action.locator(':scope > span').first().textContent();
       await action.click();

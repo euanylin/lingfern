@@ -1,0 +1,16 @@
+---
+title: "Travailler un enregistrement en plusieurs écoutes"
+description: "Repérez l’idée générale, réécoutez un passage précis et vérifiez ce qui vous a échappé."
+---
+
+1. Dans [Aujourd’hui](https://lingfern.com/today), sous **Écoute**, sélectionnez **Commencer** puis **Entraînement** dans l’aperçu. Pour travailler hors ligne, téléchargez au préalable le pack contenant l’audio.
+2. À la première écoute, repérez qui parle et dans quel but. Ne notez que l’essentiel.
+3. Lisez les questions associées à l’enregistrement. Faites une pause ou déplacez le curseur pour retrouver une phrase. Le passage d’une question à l’autre conserve la position et les réponses en cours.
+4. Choisissez **Valider l’exercice**. Pour chaque erreur, comparez les mots manqués avec ce que vous aviez compris.
+
+## Repérer une rectification {#check}
+
+Dans `Meet at six, no, at seven.`, notez les deux heures et déterminez laquelle a été corrigée. À la deuxième écoute, concentrez-vous sur la suite de `no`.
+
+> [!TIP]
+> Si vous n’entendez rien, vérifiez que la lecture a démarré et que l’audio est présent sur l’appareil. Reconnectez-vous et suivez les indications pour réparer les ressources manquantes.

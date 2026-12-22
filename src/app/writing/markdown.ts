@@ -44,7 +44,7 @@ const WritingStarterKit = StarterKit.extend({
   },
 });
 
-export function cleanWritingHtml(html: string, fromWord = false) {
+export function cleanWritingHtml(html: string, fromWord = false, printing = false) {
   const fragment = DOMPurify.sanitize(html, {
     RETURN_DOM_FRAGMENT: true,
     ALLOWED_TAGS: ['p', 'br', 'strong', 'b', 'em', 'i', 's', 'del', 'u', 'a', 'img', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'ul', 'ol', 'li', 'blockquote', 'pre', 'code', 'hr', 'table', 'thead', 'tbody', 'tr', 'td', 'th', 'div', 'span'],
@@ -54,7 +54,8 @@ export function cleanWritingHtml(html: string, fromWord = false) {
   if (!fragment) return '';
   for (const link of fragment.querySelectorAll('a')) if (!safeLink(link.getAttribute('href') ?? '')) link.removeAttribute('href');
   for (const image of fragment.querySelectorAll('img')) {
-    if (!raster.test(image.getAttribute('src') ?? '')) image.removeAttribute('src');
+    const src = image.getAttribute('src') ?? '';
+    if (!raster.test(src) && !(printing && /^data:image\/(?:svg\+xml|bmp);base64,[a-z0-9+/=]+$/i.test(src))) image.removeAttribute('src');
     // Word wraps standalone images in a paragraph. Our block image would leave it empty.
     const parent = image.parentElement;
     if (fromWord && parent?.tagName === 'P' && parent.childNodes.length === 1) parent.replaceWith(image);

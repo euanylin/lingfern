@@ -3,9 +3,9 @@
   "dictionary": "Cerca parole ed espressioni inglesi, leggi definizioni ed esempi e salva singole accezioni nei preferiti. Scarica Open English WordNet per usarlo offline.",
   "ipa": "Esplora i suoni di 13 lingue nella tabella dell’alfabeto fonetico internazionale. Ascolta suoni e parole di esempio e confronta due lingue nella vista dettagliata.",
   "grammar": "Cerca per parola chiave o per lettera nel dizionario d’uso inglese. Confronta espressioni simili con schemi di frase, esempi e note sugli errori frequenti.",
-  "trees": "Crea alberi sintattici e morfologici per analizzare frasi, sintagmi e parole in inglese. Modifica ed esporta gli alberi o chiedi all’IA di verificarli.",
+  "trees": "Analizza sul dispositivo la sintassi inglese e la formazione delle parole in 26 lingue. Confronta le letture ed esporta gli alberi in JSON, SVG, PDF o LaTeX.",
   "writing": "Modifica file Word (DOCX) e bozze Markdown nell’editor con vista a pagine. Ripristina versioni salvate sul dispositivo o chiedi suggerimenti all’IA.",
-  "about": "Consulta in inglese i componenti open source di Lingfern, le fonti e le licenze dei materiali didattici e delle registrazioni e i recapiti del progetto.",
+  "about": "Scopri in inglese gli strumenti di Lingfern, il salvataggio offline, la sincronizzazione e l’IA facoltative, le fonti, le licenze e i contatti.",
   "today": "Leggi la citazione del giorno e scegli argomenti, materiali e tipi di domande per esercitarti nella lettura, nell’ascolto o in entrambi.",
   "start": "Scegli lingua, obiettivi e interessi e imposta separatamente i livelli iniziali di lettura e ascolto.",
   "progress": "Rivedi risposte e commenti degli esercizi di lettura e ascolto o riprendi un esercizio interrotto.",
@@ -14,6 +14,6 @@
   "saved": "Ripassa le parole inglesi e le accezioni salvate e organizza i tuoi preferiti.",
   "history": "Rivedi le ricerche di parole, usi e simboli fonetici e riapri gli alberi salvati con un nome.",
   "settings": "Regola lingua, aspetto e preferenze di studio. Gestisci profili, copie di backup e sincronizzazione facoltativa con GitHub.",
-  "api": "Gestisci le chiavi API e scegli i modelli per l’assistenza alla scrittura e la correzione delle risposte di lettura e ascolto.",
+  "api": "Usa modelli via API o MCP e condividi gli esercizi che scegli.",
   "growth": "Scegli il compagno del giorno, personalizzalo o importa un tuo disegno e osserva in anteprima le fasi della crescita."
 }

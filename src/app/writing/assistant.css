@@ -70,7 +70,7 @@
 }
 .writing-chat-message[data-role=user] { margin-inline-start: auto; max-width: 86%; background: var(--raised); border-radius: var(--corner-radius); padding: 9px 12px; }
 .writing-chat-message[data-role=assistant] { max-width: 100%; padding: 2px 0; }
-.writing-chat-status { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: .88rem; }
+.writing-chat-status { overflow-wrap: anywhere; min-width: 0; display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: .88rem; }
 .writing-chat-status bdi { font-variant-numeric: tabular-nums; font-size: .8125rem; }
 .writing-reply-actions {
   display: flex; align-items: center; gap: 2px; color: var(--muted);
@@ -541,6 +541,9 @@
     display: flex; justify-content: space-between; align-items: center; position: absolute; inset: 0; z-index: 1;
     margin-inline: calc(var(--thumb) / 2 - 2px);
   }
+  .writing-effort-slider[data-unset] .writing-effort-fill::before,
+  .writing-effort-slider[data-unset] .writing-effort-thumb { visibility: hidden; }
+  .writing-effort-stops > span:only-child { margin-inline: auto; }
   .writing-effort-stops span {
     border-radius: 50%; width: 4px; height: 4px; background: var(--bg); opacity: .8;
     box-shadow: 0 0 0 1px color-mix(in srgb, var(--ink) 15%, transparent);
@@ -629,8 +632,6 @@
 .writing-chat-settings .writing-saved-models > li { display: grid; grid-template-columns: minmax(0, 1fr) 16px 44px; }
 .writing-chat-settings .writing-saved-models > li > .writing-icon-button { grid-column: 3; }
 .writing-chat-settings .writing-saved-models > li > svg { color: var(--writing-accent); }
-.writing-chat-settings .writing-saved-models > li:has([aria-current]) { background: color-mix(in srgb, var(--selection) 60%, transparent); }
-.writing-chat-settings .writing-credential[data-current]:not(:has(form)) { background: transparent; }
 .writing-chat-settings .writing-credential-open[aria-pressed=true] > span { color: var(--writing-accent); }
 .writing-chat-settings :is(.writing-saved-model, .writing-credential-open, .writing-icon-button):focus-visible { outline-offset: -2px; }
 .writing-model-form, .writing-model-discover, .writing-model-sync, .writing-credential-rename,
@@ -694,12 +695,13 @@
 .writing-chat-settings .writing-extensions details > summary:is(:hover:where(:root:not([data-touch-input]) summary), [data-touch-active], :focus-visible) {
   background: transparent; color: var(--accent);
 }
-.writing-chat-settings details:not(.installed-resources) > summary::after {
+.writing-chat-settings details:not(.installed-resources,.api-disclosure) > summary::after {
   content: ''; position: static; margin: 0 4px; flex: none;
   width: 8px; height: 8px; border: solid currentColor; border-width: 0 1.5px 1.5px 0;
   transform: translateY(-2px) rotate(45deg);
 }
-.writing-chat-settings details[open]:not(.installed-resources) > summary::after { transform: translateY(2px) rotate(225deg); }
+.writing-chat-settings details[open]:not(.installed-resources,.api-disclosure,[data-expanded=false]) > summary::after { transform: translateY(2px) rotate(225deg); }
+.writing-chat-settings details.animated-details:not(.api-disclosure)[data-expanded=false] > summary::after { transform: translateY(-2px) rotate(45deg); }
 .writing-extension-editor textarea { min-height: 7rem; resize: vertical; }
 .writing-extension-auto { margin-block-start: 8px; }
 .writing-extensions > h3 { margin: 4px 0 -6px; color: var(--muted); font-size: .8125rem; font-weight: 550; overflow-wrap: anywhere; }

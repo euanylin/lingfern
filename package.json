@@ -1,6 +1,6 @@
 {
   "name": "lingfern",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
   "type": "module",
   "engines": {
@@ -76,6 +76,7 @@
     "doc-codec": "6.1.30",
     "docx": "9.16.2",
     "dompurify": "3.5.1",
+    "eld": "2.1.1",
     "emf-converter": "5.0.4",
     "fflate": "0.8.3",
     "katex": "0.18.10",

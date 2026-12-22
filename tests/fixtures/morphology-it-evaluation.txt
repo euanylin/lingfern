@@ -1,0 +1,218 @@
+# N noun, A adjective, V verb, D adverb. Citation forms from base to outermost derivation.
+# Inflection fields are required at the surface. Separate alternatives in the ambiguity group must all be present.
+[derivation]
+felice/A in- infelice/A -mente infelicemente/D
+solito/A in- insolito/A -mente insolitamente/D
+certo/A in- incerto/A -mente incertamente/D
+finito/A in- infinito/A -mente infinitamente/D
+distinto/A in- indistinto/A -mente indistintamente/D
+degno/A in- indegno/A -mente indegnamente/D
+sano/A in- insano/A -mente insanamente/D
+tranquillo/A in- intranquillo/A -mente intranquillamente/D
+civile/A in- incivile/A -mente incivilmente/D
+cauto/A in- incauto/A -mente incautamente/D
+delicato/A in- indelicato/A -mente indelicatamente/D
+consueto/A in- inconsueto/A -mente inconsuetamente/D
+quieto/A in- inquieto/A -mente inquietamente/D
+sospettato/A in- insospettato/A -mente insospettatamente/D
+credibile/A in- incredibile/A -mente incredibilmente/D
+capace/A in- incapace/A -mente incapacemente/D
+attivo/A in- inattivo/A -mente inattivamente/D
+aspettato/A in- inaspettato/A -mente inaspettatamente/D
+adeguato/A in- inadeguato/A -mente inadeguatamente/D
+costante/A in- incostante/A -mente incostantemente/D
+possibile/A im- impossibile/A -ità impossibilità/N
+utile/A in- inutile/A -ità inutilità/N
+abile/A in- inabile/A -ità inabilità/N
+accessibile/A in- inaccessibile/A -ità inaccessibilità/N
+ammissibile/A in- inammissibile/A -ità inammissibilità/N
+divisibile/A in- indivisibile/A -ità indivisibilità/N
+comprensibile/A in- incomprensibile/A -ità incomprensibilità/N
+variabile/A in- invariabile/A -ità invariabilità/N
+vulnerabile/A in- invulnerabile/A -ità invulnerabilità/N
+adattabile/A in- inadattabile/A -ità inadattabilità/N
+mobile/A im- immobile/A -ità immobilità/N
+materiale/A im- immateriale/A -ità immaterialità/N
+mortale/A im- immortale/A -ità immortalità/N
+fedele/A in- infedele/A -tà infedeltà/N
+valido/A in- invalido/A -ità invalidità/N
+sensato/A in- insensato/A -ezza insensatezza/N
+colpevole/A in- incolpevole/A -ezza incolpevolezza/N
+efficiente/A in- inefficiente/A -enza inefficienza/N
+solubile/A in- insolubile/A -ità insolubilità/N
+leggibile/A il- illeggibile/A -ità illeggibilità/N
+rigore/N -oso rigoroso/A -mente rigorosamente/D
+fortuna/N -ato fortunato/A -mente fortunatamente/D
+rispetto/N -oso rispettoso/A -mente rispettosamente/D
+grazia/N -oso grazioso/A -mente graziosamente/D
+vergogna/N -oso vergognoso/A -mente vergognosamente/D
+orgoglio/N -oso orgoglioso/A -mente orgogliosamente/D
+ansia/N -oso ansioso/A -mente ansiosamente/D
+danno/N -oso dannoso/A -mente dannosamente/D
+fatica/N -oso faticoso/A -mente faticosamente/D
+rumore/N -oso rumoroso/A -mente rumorosamente/D
+nazione/N -ale nazionale/A -mente nazionalmente/D
+lingua/N -istico linguistico/A -mente linguisticamente/D
+politica/N -ico politico/A -mente politicamente/D
+pratica/N -ico pratico/A -mente praticamente/D
+musica/N -ale musicale/A -mente musicalmente/D
+filosofia/N -ico filosofico/A -mente filosoficamente/D
+fisica/N -ico fisico/A -mente fisicamente/D
+tecnica/N -ico tecnico/A -mente tecnicamente/D
+industria/N -ale industriale/A -mente industrialmente/D
+commercio/N -ale commerciale/A -mente commercialmente/D
+calcolare/V -abile calcolabile/A in- incalcolabile/A
+curare/V -abile curabile/A in- incurabile/A
+imitare/V -abile imitabile/A in- inimitabile/A
+contare/V -abile contabile/A in- incontabile/A
+perdonare/V -abile perdonabile/A im- imperdonabile/A
+superare/V -abile superabile/A in- insuperabile/A
+prevedere/V -ibile prevedibile/A im- imprevedibile/A
+raggiungere/V -ibile raggiungibile/A ir- irraggiungibile/A
+dimenticare/V -abile dimenticabile/A in- indimenticabile/A
+controllare/V -abile controllabile/A in- incontrollabile/A
+centrale/A -izzare centralizzare/V -zione centralizzazione/N
+industriale/A -izzare industrializzare/V -zione industrializzazione/N
+ideale/A -izzare idealizzare/V -zione idealizzazione/N
+materiale/A -izzare materializzare/V -zione materializzazione/N
+civile/A -izzare civilizzare/V -zione civilizzazione/N
+popolare/A -izzare popolarizzare/V -zione popolarizzazione/N
+radicale/A -izzare radicalizzare/V -zione radicalizzazione/N
+globale/A -izzare globalizzare/V -zione globalizzazione/N
+minimo/A -izzare minimizzare/V -zione minimizzazione/N
+attuale/A -izzare attualizzare/V -zione attualizzazione/N
+[inflection]
+tazza/N tazze Number=Plur
+bicchiere/N bicchieri Number=Plur
+quadro/N quadri Number=Plur
+parco/N parchi Number=Plur
+amico/N amici Number=Plur
+chiesa/N chiese Number=Plur
+medico/N medici Number=Plur
+film/N film Number=Plur
+mese/N mesi Number=Plur
+nave/N navi Number=Plur
+città/N città Number=Plur
+causa/N cause Number=Plur
+collega/N colleghi Number=Plur
+problema/N problemi Number=Plur
+lavoro/N lavori Number=Plur
+figlia/N figlie Number=Plur
+bambino/N bambini Number=Plur
+suono/N suoni Number=Plur
+radio/N radio Number=Plur
+classe/N classi Number=Plur
+lento/A lente Gender=Fem Number=Plur
+corto/A corte Gender=Fem Number=Plur
+basso/A basse Gender=Fem Number=Plur
+fresco/A fresche Gender=Fem Number=Plur
+stretto/A strette Gender=Fem Number=Plur
+caro/A care Gender=Fem Number=Plur
+duro/A dure Gender=Fem Number=Plur
+povero/A povere Gender=Fem Number=Plur
+ricco/A ricche Gender=Fem Number=Plur
+grosso/A grosse Gender=Fem Number=Plur
+giovane/A giovani Number=Plur
+debole/A deboli Number=Plur
+dolce/A dolci Number=Plur
+felice/A felici Number=Plur
+breve/A brevi Number=Plur
+mangiare/V mangiavamo Mood=Ind Tense=Imp Person=1 Number=Plur
+parlare/V parlano Mood=Ind Tense=Pres Person=3 Number=Plur
+prendere/V prenderanno Mood=Ind Tense=Fut Person=3 Number=Plur
+chiedere/V chiedevi Mood=Ind Tense=Imp Person=2 Number=Sing
+finire/V finisco Mood=Ind Tense=Pres Person=1 Number=Sing
+amare/V amando VerbForm=Ger
+ridere/V ridendo VerbForm=Ger
+piangere/V pianto VerbForm=Part Tense=Past
+rompere/V rotto VerbForm=Part Tense=Past
+chiudere/V chiuse VerbForm=Part Tense=Past Gender=Fem Number=Plur
+cadere/V caduto VerbForm=Part Tense=Past
+svegliare/V sveglierei Mood=Cnd Tense=Pres Person=1 Number=Sing
+lavorare/V lavorerete Mood=Ind Tense=Fut Person=2 Number=Plur
+trarre/V trasse Mood=Ind Tense=Past Person=3 Number=Sing
+andare/V andiamo Mood=Ind Tense=Pres Person=1 Number=Plur
+avere/V avete Mood=Ind Tense=Pres Person=2 Number=Plur
+essere/V erano Mood=Ind Tense=Imp Person=3 Number=Plur
+sapere/V so Mood=Ind Tense=Pres Person=1 Number=Sing
+rimanere/V rimangono Mood=Ind Tense=Pres Person=3 Number=Plur
+scegliere/V scelgo Mood=Ind Tense=Pres Person=1 Number=Sing
+uscire/V escono Mood=Ind Tense=Pres Person=3 Number=Plur
+salire/V saliamo Mood=Ind Tense=Pres Person=1 Number=Plur
+morire/V morto VerbForm=Part Tense=Past
+mettere/V messo VerbForm=Part Tense=Past
+nascere/V nati VerbForm=Part Tense=Past Gender=Masc Number=Plur
+[mixed]
+lavorare/V -tore lavoratore/N lavoratori Number=Plur
+parlare/V -tore parlatore/N parlatori Number=Plur
+ammirare/V -tore ammiratore/N ammiratori Number=Plur
+dirigere/V -tore direttore/N direttori Number=Plur
+navigare/V -tore navigatore/N navigatori Number=Plur
+guidare/V -tore guidatore/N guidatori Number=Plur
+tradurre/V -tore traduttore/N traduttori Number=Plur
+ricercare/V -tore ricercatore/N ricercatori Number=Plur
+pagare/V -tore pagatore/N pagatori Number=Plur
+vincere/V -tore vincitore/N vincitori Number=Plur
+chitarra/N -ista chitarrista/N chitarristi Number=Plur
+violoncello/N -ista violoncellista/N violoncellisti Number=Plur
+giornale/N -ista giornalista/N giornalisti Number=Plur
+flauto/N -ista flautista/N flautisti Number=Plur
+tromba/N -ista trombettista/N trombettisti Number=Plur
+dialogo/N -ista dialoghista/N dialoghisti Number=Plur
+macchina/N -ista macchinista/N macchinisti Number=Plur
+coro/N -ista corista/N coristi Number=Plur
+scacchi/N -ista scacchista/N scacchisti Number=Plur
+collezione/N -ista collezionista/N collezionisti Number=Plur
+tradurre/V -zione traduzione/N traduzioni Number=Plur
+comunicare/V -zione comunicazione/N comunicazioni Number=Plur
+installare/V -zione installazione/N installazioni Number=Plur
+realizzare/V -zione realizzazione/N realizzazioni Number=Plur
+modificare/V -zione modificazione/N modificazioni Number=Plur
+valutare/V -zione valutazione/N valutazioni Number=Plur
+dichiarare/V -zione dichiarazione/N dichiarazioni Number=Plur
+pubblicare/V -zione pubblicazione/N pubblicazioni Number=Plur
+trasformare/V -zione trasformazione/N trasformazioni Number=Plur
+conservare/V -zione conservazione/N conservazioni Number=Plur
+prendere/V ri- riprendere/V ripreso VerbForm=Part Tense=Past
+mettere/V ri- rimettere/V rimesso VerbForm=Part Tense=Past
+vivere/V ri- rivivere/V rivissuto VerbForm=Part Tense=Past
+dare/V ri- ridare/V ridato VerbForm=Part Tense=Past
+pagare/V ri- ripagare/V ripagato VerbForm=Part Tense=Past
+tentare/V ri- ritentare/V ritentato VerbForm=Part Tense=Past
+calcolare/V ri- ricalcolare/V ricalcolato VerbForm=Part Tense=Past
+contare/V ri- ricontare/V ricontato VerbForm=Part Tense=Past
+cominciare/V ri- ricominciare/V ricominciato VerbForm=Part Tense=Past
+pubblicare/V ri- ripubblicare/V ripubblicato VerbForm=Part Tense=Past
+[ambiguous]
+cenare/V ceni Mood=Sub,Person=1 Mood=Sub,Person=3
+decidere/V decida Mood=Sub,Person=1 Mood=Sub,Person=3
+volare/V voli Mood=Sub,Person=1 Mood=Sub,Person=3
+accendere/V accenda Mood=Sub,Person=1 Mood=Sub,Person=3
+chiudere/V chiuda Mood=Sub,Person=1 Mood=Sub,Person=3
+conoscere/V conosca Mood=Sub,Person=1 Mood=Sub,Person=3
+pulire/V pulisca Mood=Sub,Person=1 Mood=Sub,Person=3
+finire/V finisca Mood=Sub,Person=1 Mood=Sub,Person=3
+scegliere/V scelga Mood=Sub,Person=1 Mood=Sub,Person=3
+morire/V muoia Mood=Sub,Person=1 Mood=Sub,Person=3
+uscire/V esca Mood=Sub,Person=1 Mood=Sub,Person=3
+salire/V salga Mood=Sub,Person=1 Mood=Sub,Person=3
+cambiare/V cambi Mood=Sub,Person=1 Mood=Sub,Person=3
+offrire/V offra Mood=Sub,Person=1 Mood=Sub,Person=3
+chiedere/V chieda Mood=Sub,Person=1 Mood=Sub,Person=3
+lottare/V lotti Mood=Sub,Person=1 Mood=Sub,Person=3
+conservare/V conservi Mood=Sub,Person=1 Mood=Sub,Person=3
+spostare/V sposti Mood=Sub,Person=1 Mood=Sub,Person=3
+raccogliere/V raccolga Mood=Sub,Person=1 Mood=Sub,Person=3
+riflettere/V rifletta Mood=Sub,Person=1 Mood=Sub,Person=3
+[simple]
+casa rana formica capra asino serpente ape borsa fumo bocca
+viso gomito pelle petto gamba braccio dito osso coscia pesco
+cima valle collina tuono onda pietra ruota rete tasca salame
+carne brodo torta pasta farina cipolla ciliegia pesca fico noce
+oliva tè vino birra zuppa zucca seta lana filo stoffa
+[unknown]
+anello calza ferro sasso scopa moneta busta cesta sacco prato
+fungo zappa fiato corno lago fiamma rospo faro pecora pece
+piuma seno castello candela regalo cintura abito fieno pozzo ritratto
+pirlimente cravonità slorpiscono marfulini frubboso drecchiare morbunzale sfragghiamo nerepivo stelluqra
+vantromico draghevole sbarfilate bullipiere vaporlare zvartino spilunghi blorgata smotacci izalemmo

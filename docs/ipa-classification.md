@@ -1,5 +1,7 @@
 # IPA chart and pronunciation recordings
 
+Open the [IPA sound chart](https://lingfern.com/library/ipa) in **Library → Reference**. It has 13 language inventories across 14 interface languages. Both Chinese interfaces use the same Mandarin inventory.
+
 ## Comparing languages
 
 Both language menus follow the English alphabetical order used in Settings. Mandarin occupies the Chinese position once for both scripts. The order in which you select languages determines their roles and the order of the detail columns.
@@ -8,7 +10,7 @@ Simple shows one variety, grouped by the role of each entry. Detailed locates th
 
 A solid ring marks the primary language and a dashed ring marks the comparison. Two rings indicate that the **same symbol** occurs in both lists. Articulation and phonological status can differ. **Phonemes only** restricts each language’s rings to the vowel and consonant phonemes of the chosen analysis, including loan phonemes. Choose **All symbols** to circle every entry in the selected languages or **None** to hide the rings. The chart, examples and audio remain available in all three modes.
 
-The picker fits the current selection. Its menu stays in place while you check or clear languages. Trying to select a third language briefly shows the limit and leaves both choices intact. The [chart setting](../src/app/useIpaPreferences.ts) is local to a profile in IndexedDB. English with markings enabled is the default. Changing interface language preserves the selection. Both Chinese interfaces use the same Mandarin inventory. In Detailed, the chart headings, axes, category names and explanatory notes are always in English. The language controls, roles, sound classifications in the details, and availability messages follow the interface language.
+The picker fits the current selection. Its menu stays in place while you check or clear languages. Trying to select a third language briefly shows the limit and leaves both choices intact. The [chart setting](../src/app/useIpaPreferences.ts) is local to a profile in IndexedDB. English with markings enabled is the default. Changing interface language preserves the selection. In Detailed, the chart headings, axes, category names and explanatory notes are always in English. The language controls, roles, sound classifications in the details, and availability messages follow the interface language.
 
 ## Reading the inventories
 
@@ -104,6 +106,8 @@ Examples of sound-to-word mappings in the recording credits include the followin
 | Indonesian | /oj/ | [aboi](https://en.wiktionary.org/wiki/aboi) |
 
 ## Data and attribution
+
+To trace a clip, open [About](https://lingfern.com/settings/about). Expand **IPA chart demonstrations** for the reference chart, **English IPA word list** for the English examples or **Additional IPA recordings** for the other inventories. Each entry links to its source and lists the contributor, terms and edits.
 
 - [Classification](../src/app/fullIpa.ts) · [Inventory and recordings](../tests/reference.test.ts) · [Language comparisons](../tests/browser/ipa-languages.spec.ts) · [Playback and layout](../tests/browser/ipa-tables.spec.ts)
 - The International Phonetic Association's 2026 chart supplies the adapted classification under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). Recordings and application code retain their separate terms. The official chart and its reuse terms are available from the [International Phonetic Association](https://www.internationalphoneticassociation.org/content/ipa-chart).

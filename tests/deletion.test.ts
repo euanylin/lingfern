@@ -92,17 +92,24 @@ it('incoming tombstones erase restored private answers and keep unrelated profil
   await purgeDeletedRecords('p'); expect(await attempts.count()).toBe(4);
 });
 
-it('optional contact removal defeats old replay and bootstrap while allowing a genuine new session', async () => {
+async function markLegacyContactDeleted(record: Awaited<ReturnType<typeof completed>>['record']) {
+  await appendSyncEvent('p', { type: 'deletion', payload: {
+    target: 'exposure_contact', targetId: record.rootId, sessionId: record.sessionId, questionId: record.questionId,
+  } });
+}
+
+it('a legacy contact deletion defeats old replay and bootstrap while allowing a genuine new session', async () => {
   const { session, record } = await completed();
   const sealed = (await pendingSyncBatch('p'))!;
-  await deleteLearningRecord('p', record.id, true);
+  await markLegacyContactDeleted(record);
+  await deleteLearningRecord('p', record.id);
   expect(await exposures.get(['p', record.rootId])).toBeUndefined();
   await receiveSyncBatch('p', sealed.batch, sealed.hash);
   await bootstrapSyncEvents('p');
   const effective = projectSyncEvents(await readSyncEvents('p'));
   expect(effective.exposures.some(event => event.payload.sessionId === session.id && event.payload.questionId === record.questionId)).toBe(false);
   expect(effective.exposures.length).toBeGreaterThan(0);
-  await deleteLearningRecord('p', record.id, true);
+  await deleteLearningRecord('p', record.id);
   expect((await readSyncEvents('p')).filter(event => event.type === 'deletion')).toHaveLength(2);
   const fresh = await createSession(raw, 'p'); await markExposure(fresh);
   await purgeDeletedRecords('p');
@@ -111,15 +118,16 @@ it('optional contact removal defeats old replay and bootstrap while allowing a g
   expect((await inspectBackup(await exportBackup('p'))).records.exposures[0].contacts?.[0].sessionId).toBe(fresh.id);
 });
 
-it('contact purge failure rolls back answer deletion and both tombstones', async () => {
+it('contact purge failure rolls back answer deletion and retains the existing contact marker', async () => {
   const { record } = await completed();
+  await markLegacyContactDeleted(record);
   const fail = () => { throw new Error('EXPOSURE_FAILURE'); };
   db.table('exposures').hook('deleting', fail);
-  try { await expect(deleteLearningRecord('p', record.id, true)).rejects.toThrow('EXPOSURE_FAILURE'); }
+  try { await expect(deleteLearningRecord('p', record.id)).rejects.toThrow('EXPOSURE_FAILURE'); }
   finally { db.table('exposures').hook('deleting').unsubscribe(fail); }
   expect(await attempts.get(record.id)).toEqual(record);
   expect(await feedbackNotes.get('note')).toBeDefined(); expect(await exposures.count()).toBe(1);
-  expect((await readSyncEvents('p')).some(event => event.type === 'deletion')).toBe(false);
+  expect((await readSyncEvents('p')).filter(event => event.type === 'deletion')).toMatchObject([{ payload: { target: 'exposure_contact' } }]);
 });
 
 it('contact removal preserves sibling contacts and recomputes their exposure time range', async () => {
@@ -129,6 +137,7 @@ it('contact removal preserves sibling contacts and recomputes their exposure tim
   const time = new Date(Date.parse(contact.lastSeenAt) + 1000).toISOString();
   const sibling = { ...contact, questionId: session.lesson.materials[0].questions[1].id, variantGroup: session.lesson.materials[0].questions[1].id, firstSeenAt: time, lastSeenAt: time };
   await exposures.put({ ...exposure, lastSeenAt: time, contacts: [contact, sibling] });
-  await deleteLearningRecord('p', record.id, true);
+  await markLegacyContactDeleted(record);
+  await purgeDeletedRecords('p');
   expect(await exposures.get(['p', record.rootId])).toEqual({ ...exposure, firstSeenAt: time, lastSeenAt: time, contacts: [sibling] });
 });

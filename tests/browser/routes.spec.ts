@@ -73,15 +73,17 @@ test('search-engine sitemap returns XML without a user-facing page', async ({ pa
   const robots = await context.request.get(origin + '/robots.txt');
   expect(robots.status()).toBe(200);
   expect(robots.headers()['content-type']).toMatch(/^text\/plain/);
-  expect(await robots.text()).toBe('Sitemap: https://lingfern.com/sitemap.xml\n');
+  expect(await robots.text()).toBe('Sitemap: https://lingfern.com/sitemap.xml\nSitemap: https://lingfern.com/docs-sitemap.xml\n');
   for (const path of ['/sitemap', '/sitemap/missing', '/sitemap.xml/missing', '/sitemaps']) {
     expect((await context.request.get(origin + path, { headers: { Accept: 'text/html' } })).status()).toBe(404);
   }
   expect((await context.request.head(origin + '/sitemap')).status()).toBe(404);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(origin + '/settings');
-  await expect(page.locator('.settings-update a')).toHaveAttribute('href', '/settings/about');
-  await expect(page.locator('a[href="/sitemap"], a[href="/sitemap.xml"]')).toHaveCount(0);
+  const updates = page.locator('.settings-update');
+  await expect(updates.getByRole('link', { name: '关于', exact: true })).toHaveAttribute('href', '/settings/about');
+  await expect(updates.getByRole('link', { name: '说明文档', exact: true })).toHaveAttribute('href', '/docs/zh-hans');
+  await expect(page.locator('a[href="/sitemap"], a[href="/sitemap.xml"], a[href="/docs-sitemap.xml"]')).toHaveCount(0);
   await page.screenshot({ path: 'output/playwright/settings-without-sitemap.png', fullPage: true });
   await page.goto(origin + '/today');
   await expect(page.getByRole('heading', { name: '练习', exact: true })).toBeVisible();

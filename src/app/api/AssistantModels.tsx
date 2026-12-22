@@ -6,7 +6,10 @@ import type { EffortOptions } from '../../shared/writingAi';
 import { SettingsPicker } from '../SettingsPicker';
 import type { WritingCopy } from '../writing/copy';
 import { WritingIcon } from '../writing/WritingIcon';
-import { apiCopy } from './copy';
+import { AgentSettings } from './AgentSettings';
+import { FastMode } from './FastMode';
+import { modelLabel, modelName } from './agent';
+import { apiCopy, levelName } from './copy';
 import { ModelSettings } from './ModelSettings';
 import { credentialName, useApiSettings } from './useApiSettings';
 
@@ -52,18 +55,13 @@ export function AssistantModelSettings({ api, locale, t, visible, onDone }: {
   const [error, setError] = useState(false);
   useLayoutEffect(() => { if (!visible) setError(false); }, [visible]);
   return <div className="writing-chat-settings" hidden={!visible}>
-    <ModelSettings visible={visible} profileId={api.profileId} t={t} api={apiCopy[locale]} credentials={api.credentials}
+    {visible && <AgentSettings locale={locale} key={api.profileId} api={api} t={t} onDone={onDone}/>}
+    <ModelSettings visible={visible} choices={api.available} profileId={api.profileId} locale={locale} api={apiCopy[locale]} credentials={api.credentials}
       models={api.models} activeModel={api.active?.id} onSave={(next, id) => api.persistModel(id, next)}
       onDone={onDone} onError={() => setError(true)}/>
     {api.unavailable && <p className="error" role="alert">{apiCopy[locale].unavailableKeys}</p>}
     {(error || api.error) && <p className="error" role="alert">{t.error}</p>}
   </div>;
-}
-
-function levelName(t: WritingCopy, level: string) {
-  const key = level.toLowerCase() === 'none' ? 'off' : level.toLowerCase();
-  return Object.hasOwn(t.effortLevels, key)
-    ? t.effortLevels[key as keyof WritingCopy['effortLevels']] : level || t.effortDefault;
 }
 
 // Track the pointer continuously without storing intermediate choices. Keep
@@ -72,7 +70,9 @@ function useEffortSlider(current: number, count: number, commit: (index: number)
   const gesture = useRef<{ id: number; origin: number; span: number; start: number; offset: number; index: number; moving: boolean } | null>(null);
   const rail = useRef<HTMLDivElement>(null);
   const [preview, setPreview] = useState<number>();
-  const steps = Math.max(1, count - 1);
+  const steps = Math.max(0, count - 1);
+  const index = preview ?? current;
+  const position = steps ? Math.max(0, index) / steps : .5;
   function reset() {
     gesture.current = null;
     rail.current?.removeAttribute('data-dragging');
@@ -106,9 +106,14 @@ function useEffortSlider(current: number, count: number, commit: (index: number)
     reset();
   }
   return {
-    rail, position: (preview ?? current) / steps, index: preview ?? current,
+    rail, position, index,
     input: {
       min: 0, max: steps, step: 1,
+      onKeyDown(event: React.KeyboardEvent<HTMLInputElement>) {
+        if (current >= 0 || !['Home','End','ArrowDown','ArrowUp','ArrowLeft','ArrowRight','PageUp','PageDown','Enter',' '].includes(event.key)) return;
+        event.preventDefault();
+        commit(event.key === 'End' ? steps : 0);
+      },
       onPointerDown(event: PointerEvent<HTMLInputElement>) {
         if (gesture.current || !event.isPrimary || event.button !== 0 || matchMedia('(forced-colors: active)').matches) return;
         event.preventDefault();
@@ -119,7 +124,7 @@ function useEffortSlider(current: number, count: number, commit: (index: number)
         const rtl = style.direction === 'rtl';
         const origin = rtl ? rect.right - half : rect.left + half;
         const span = Math.max(1, rect.width - 2 * half) * (rtl ? -1 : 1);
-        const distance = event.clientX - (origin + current / steps * span);
+        const distance = current < 0 ? Infinity : event.clientX - (origin + position * span);
         input.focus({ preventScroll: true });
         input.setPointerCapture(event.pointerId);
         gesture.current = { id: event.pointerId, origin, span, start: event.clientX, offset: Math.abs(distance) <= half ? distance : 0, index:current, moving:false };
@@ -137,21 +142,19 @@ function useEffortSlider(current: number, count: number, commit: (index: number)
 }
 
 function EffortPanel({ api, t, model, effort, showChoices }: {
-  api: AssistantModels; t: WritingCopy; model: string; effort: EffortOptions; showChoices: () => void;
+  api: AssistantModels; t: WritingCopy; model: string; effort?: EffortOptions; showChoices: () => void;
 }) {
   const { selectedEffort, switching, changeEffort } = api;
-  const levels = [...new Set(effort.levels)];
-  // An unadvertised default is a separate stop. Never infer a provider
-  // parameter from a translated label or silently set an explicit level.
-  const preferred = levels.indexOf(effort.defaultLevel ?? '');
-  if (preferred < 0) levels.unshift('');
-  const current = selectedEffort ? levels.indexOf(selectedEffort) : Math.max(0, preferred);
+  const levels = [...new Set(effort?.levels)];
+  // With no advertised default, leave the track unselected until an explicit choice.
+  const current = levels.indexOf(selectedEffort || effort?.defaultLevel || '');
   const slider = useEffortSlider(current, levels.length, index => changeEffort(levels[index]));
-  const level = levels[slider.index];
+  const level = levels[slider.index] ?? '';
   const label = levelName(t, level);
   const valueText = !selectedEffort && slider.index === current && level ? t.effortDefault + ' · ' + label : label;
   const restore = t.restore + ' · ' + t.effortDefault;
-  return <div className="writing-model-effort" role="group" aria-label={t.effort}>
+  return <div className="writing-model-effort" role="group" aria-label={effort ? t.effort : t.fastMode}>
+    <FastMode api={api} t={t}/>
     <button type="button" className="writing-effort-heading" data-initial-focus="" aria-label={t.chooseModel}
       aria-description={model} aria-haspopup="listbox" aria-disabled={switching} title={model}
       onClick={() => { if (!switching) showChoices(); }}
@@ -160,23 +163,23 @@ function EffortPanel({ api, t, model, effort, showChoices }: {
           event.preventDefault(); showChoices();
         }
       }}>
-      <bdi>{label}</bdi>
+      <bdi>{effort ? label : t.fastMode}</bdi>
       <span><bdi>{model}</bdi><WritingIcon name="chevron"/></span>
     </button>
-    <div className="writing-effort-slider" style={{ '--effort-progress': slider.position } as CSSProperties}>
+    {effort && <><div className="writing-effort-slider" data-unset={slider.index<0 || undefined} style={{ '--effort-progress': slider.position } as CSSProperties}>
       <div className="writing-effort-track" ref={slider.rail} aria-hidden="true">
         <span className="writing-effort-fill"/>
         <div className="writing-effort-stops">{levels.map(key => <span key={key}/>)}</div>
         <span className="writing-effort-thumb"/>
       </div>
-      <input type="range" {...slider.input} value={slider.index}
-        aria-label={t.effort} aria-valuetext={valueText}
-        disabled={switching || levels.length === 1}/>
+      <input type="range" {...slider.input} value={Math.max(0,slider.index)}
+        aria-label={t.effort} aria-valuetext={valueText} title={levels.map(level=>levelName(t,level)).join(' · ')}
+        disabled={switching || levels.length === 1 && current >= 0}/>
     </div>
     <button type="button" className="writing-effort-reset" aria-label={restore} title={restore}
       aria-disabled={!selectedEffort || switching} onClick={() => changeEffort('')}>
       <WritingIcon name="restore"/>
-    </button>
+    </button></>}
   </div>;
 }
 
@@ -184,7 +187,7 @@ export function AssistantModelPicker({ api, t, disabled, trigger, onOpen }: {
   api: AssistantModels; t: WritingCopy; disabled: boolean; trigger: RefObject<HTMLButtonElement | null>; onOpen: () => void;
 }) {
   const { available: availableModels, selectedModel, savedEffort, switching } = api;
-  const effort = api.active?.item.effort;
+  const effort = api.active?.item.effort?.levels.length ? api.active.item.effort : undefined;
   function chooseModel(value: string) {
     if (value === addModel) { onOpen(); return; }
     if (value !== selectedModel && availableModels.some(({ id }) => id === value)) {
@@ -193,12 +196,13 @@ export function AssistantModelPicker({ api, t, disabled, trigger, onOpen }: {
   }
 
   const options = useMemo(() => [...availableModels.map(({ item, id, credential }) => ({
-    value: id, keepOpen: Boolean(item.effort),
-    label: availableModels.some(other => other.id !== id && other.item.model === item.model)
-      ? item.model + ' · ' + credentialName(credential) : item.model,
+    value: id, keepOpen: Boolean(item.effort?.levels.length || item.fast),
+    label: item.provider==='mcp'?modelLabel(item,availableModels)
+      : availableModels.some(other=>other.id!==id && modelName(other.item)===item.model)
+        ? item.model+' · '+credentialName(credential) : item.model,
   })), { value: addModel, label: t.addModel }], [availableModels, t.addModel]);
   const model = options.find(option => option.value === selectedModel)?.label ?? t.chooseModel;
-  const detail = effort?.levels.includes(savedEffort) ? levelName(t, savedEffort) : '';
+  const detail = [api.fast && t.fastMode,effort?.levels.includes(savedEffort) && levelName(t, savedEffort)].filter(Boolean).join(' · ');
   useLayoutEffect(() => {
     const button = trigger.current;
     const row = button?.parentElement;
@@ -220,9 +224,10 @@ export function AssistantModelPicker({ api, t, disabled, trigger, onOpen }: {
     <WritingIcon name="sliders"/><span>{t.addModel}</span>
   </button>;
   return <SettingsPicker variant="field" floating triggerRef={trigger} label={t.chooseModel} disabled={disabled} pending={switching}
+    onOpen={api.session ? api.discovery.check : undefined}
     value={selectedModel} display={model} displayDetail={detail || undefined}
-    options={options} menuTitle={t.chooseModel} overview={effort && {
+    options={options} menuTitle={t.chooseModel} overview={(effort || api.active?.item.fast) && {
       back: t.back,
-      render: showChoices => <EffortPanel key={selectedModel} api={api} t={t} model={model} effort={effort} showChoices={showChoices}/>,
+      render: showChoices => <EffortPanel key={JSON.stringify([selectedModel,effort])} api={api} t={t} model={model} effort={effort} showChoices={showChoices}/>,
     }} onChange={chooseModel}/>;
 }

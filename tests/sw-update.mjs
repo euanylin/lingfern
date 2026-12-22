@@ -5,7 +5,7 @@ import { createServer } from 'node:http';
 import { readFile, readdir } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { chromium, expect } from '@playwright/test';
-import { archivedActiveRecovery, captureUpdateWritingFixture, nativeWritingRecovery, writingRevisionRecovery, learningUpgradeRecovery, schemaConnectionRecovery, writingRecovery } from './sw-update-recovery.mjs';
+import { assistantUpgradeRecovery, archivedActiveRecovery, captureUpdateWritingFixture, nativeWritingRecovery, writingRevisionRecovery, learningUpgradeRecovery, schemaConnectionRecovery, writingRecovery } from './sw-update-recovery.mjs';
 
 const root = resolve(process.env.LINGFERN_SW_TEST_DIST ?? 'dist');
 const previousBuild = process.argv.find(argument => argument.startsWith('--previous-dist='))?.slice('--previous-dist='.length);
@@ -13,11 +13,13 @@ const previousRoot = previousBuild ? resolve(previousBuild) : root;
 const writingMode = process.argv.includes('--writing-recovery');
 const nativeMode = process.argv.includes('--native-writing-recovery');
 const schemaMode = process.argv.includes('--schema-connections');
+const assistantMode = process.argv.includes('--assistant-recovery');
+if (assistantMode) assert(previousBuild, 'Assistant recovery requires a distinct preceding build');
 const conflictMode = process.argv.includes('--writing-revision-conflict');
 const learningMode = process.argv.find(argument => argument.startsWith('--learning-recovery='))?.split('=')[1];
 if (learningMode) assert(previousBuild && ['listening', 'combined'].includes(learningMode), 'Learning upgrade requires a distinct preceding build');
 const archivedMode = process.argv.includes('--archived-active');
-assert([writingMode, archivedMode, nativeMode, conflictMode, !!learningMode, schemaMode].filter(Boolean).length <= 1, 'Choose one update-recovery scenario');
+assert([writingMode, archivedMode, nativeMode, conflictMode, !!learningMode, schemaMode, assistantMode].filter(Boolean).length <= 1, 'Choose one update-recovery scenario');
 if (writingMode || archivedMode) assert(!previousBuild, 'Exercise the candidate client using two real workers from the same application build');
 const entry = await readFile(join(root, 'sw.js'), 'utf8');
 const imports = [...entry.matchAll(/["'](\/assets\/sw-(?:precache|runtime)-[0-9a-f]{64}\.js)["']/g)].map(match => match[1]);
@@ -138,7 +140,9 @@ try {
   const currentStyle = /<link[^>]+rel="stylesheet"[^>]+href="([^"]+)"/.exec(currentHtml)[1];
   const previousScripts = [...previousHtml.matchAll(/<script[^>]+type="module"[^>]+src="([^"]+)"/g)].map(match => match[1]);
   const currentScripts = [...currentHtml.matchAll(/<script[^>]+type="module"[^>]+src="([^"]+)"/g)].map(match => match[1]);
-  assert.equal(await page.locator('link[rel=stylesheet]').getAttribute('href'), previousStyle);
+  // The entry HTML uses a root-relative path. Lazy settings styles use absolute URLs.
+  const entryStyle = page.locator('link[rel=stylesheet][href^="/assets/"]');
+  assert.equal(await entryStyle.getAttribute('href'), previousStyle);
   assert.deepEqual(await page.locator('script[type=module]').evaluateAll(scripts => scripts.map(script => script.getAttribute('src'))), previousScripts);
   if (previousBuild) assert.notDeepEqual([previousStyle, previousScripts], [currentStyle, currentScripts], 'The archived predecessor must exercise a real application asset revision');
   await page.goto(`${origin}/settings`);
@@ -179,7 +183,9 @@ try {
     await page.evaluate(async () => { await (await navigator.serviceWorker.getRegistration('/')).update(); });
   }
 
-  if (schemaMode) {
+  if (assistantMode) {
+    await assistantUpgradeRecovery({ page, context, origin, startUpdate, clearHttpAndStopWorkers, currentScripts });
+  } else if (schemaMode) {
     await schemaConnectionRecovery({ page, browser, origin });
   } else if (learningMode) {
     await learningUpgradeRecovery({ page, context, origin, startUpdate, clearHttpAndStopWorkers, currentScripts, previousScripts, learningMode });
@@ -233,7 +239,7 @@ try {
     assert.equal(await library.evaluate(path => performance.getEntriesByName(location.origin + path).length, chunk), 0);
     assert.equal(await page.evaluate(() => sessionStorage.getItem('matrix:controllerchange')), 'observed');
     assert.deepEqual(await page.locator('script[type=module]').evaluateAll(scripts => scripts.map(script => script.getAttribute('src'))), currentScripts);
-    assert.equal(await page.locator('link[rel=stylesheet]').getAttribute('href'), currentStyle);
+    assert.equal(await entryStyle.getAttribute('href'), currentStyle);
     await clearHttpAndStopWorkers(library);
     await library.locator(`a[href="${reference.route}"]`).first().click();
     await expect(library.locator(reference.heading)).toBeVisible();
@@ -307,7 +313,8 @@ try {
     }
     assert.equal(await section.getByRole('button').count(), 1);
     assert.equal(await section.locator('button[data-update-ready=true]').count(), 1);
-    assert.equal(await section.getByRole('link').getAttribute('href'), '/settings/about');
+    assert.equal(await section.getByRole('link', { name: '关于', exact: true }).getAttribute('href'), '/settings/about');
+    if (!previousBuild) assert.equal(await section.getByRole('link', { name: '说明文档', exact: true }).getAttribute('href'), '/docs/zh-hans');
     await page.goto(`${origin}/today`);
     await page.locator('.update-notice').waitFor();
     await page.locator('.update-notice').getByRole('button', { name: '稍后', exact: true }).click();
@@ -369,7 +376,7 @@ try {
     await page.waitForFunction(async () => !(await navigator.serviceWorker.getRegistration())?.waiting);
     await page.getByRole('heading', { name: '设置', exact: true }).waitFor();
     assert.deepEqual(await page.locator('script[type=module]').evaluateAll(scripts => scripts.map(script => script.getAttribute('src'))), currentScripts);
-    assert.equal(await page.locator('link[rel=stylesheet]').getAttribute('href'), currentStyle);
+    assert.equal(await entryStyle.getAttribute('href'), currentStyle);
     await section.getByRole('button', { name: /^检查更新/ }).waitFor();
     await page.setViewportSize({ width: 1280, height: 900 });
     await section.evaluate(element => element.scrollIntoView({ block: 'center' }));
@@ -607,7 +614,7 @@ try {
   await refreshed;
   await page.waitForFunction(async () => !(await navigator.serviceWorker.getRegistration())?.waiting, { timeout: 15000 });
   await page.getByRole('heading', { name: '今日' }).waitFor();
-  assert.equal(await page.locator('link[rel=stylesheet]').getAttribute('href'), currentStyle);
+  assert.equal(await entryStyle.getAttribute('href'), currentStyle);
   assert.deepEqual(await page.locator('script[type=module]').evaluateAll(scripts => scripts.map(script => script.getAttribute('src'))), currentScripts);
   assert.deepEqual(await savedState(page), saved);
   if (previousBuild) {

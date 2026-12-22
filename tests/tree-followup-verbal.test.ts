@@ -39,10 +39,10 @@ it.each([
   expect(treeText(drawTree(source, 'dependency')).split('\n')).toEqual(expect.arrayContaining(expected));
 });
 
-it('keeps the shared passive auxiliary and both lexical participles', () => {
+it('keeps the shared passive auxiliary and an argument gap under each lexical participle', () => {
   const source = 'The seeds can be flown and stored.';
   const phrase = treeText(drawTree(source, 'constituency')).replace(/\n\s*/gu, ' ');
-  expect(phrase).toContain('[VP [VB be] [VP [VP [VBN flown] t₁] [CC and] [VP [VBN stored]]]]');
+  expect(phrase).toContain('[VP [VB be] [VP [VP [VBN flown] t₁] [CC and] [VP [VBN stored] t₁]]]');
   const dependencies = treeText(drawTree(source, 'dependency')).split('\n');
   expect(dependencies).toEqual(expect.arrayContaining(['2 seeds 5 nsubj:pass', '3 can 5 aux', '4 be 5 aux:pass', '7 stored 5 conj']));
 });

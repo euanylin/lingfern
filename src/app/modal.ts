@@ -74,9 +74,11 @@ export function closeModal(dialog: HTMLDialogElement | null, onClosed: () => voi
     reduced.removeEventListener('change', changed);
   };
   const current = getComputedStyle(dialog);
-  dialog.style.setProperty('--modal-exit-opacity', current.opacity);
-  dialog.style.setProperty('--modal-exit-translate', current.translate);
-  dialog.style.setProperty('--modal-backdrop-opacity', getComputedStyle(dialog, '::backdrop').opacity);
+  const { opacity, translate } = current;
+  const backdropOpacity = getComputedStyle(dialog, '::backdrop').opacity;
+  dialog.style.setProperty('--modal-exit-opacity', opacity);
+  dialog.style.setProperty('--modal-exit-translate', translate);
+  dialog.style.setProperty('--modal-backdrop-opacity', backdropOpacity);
   dialog.dataset.closing = 'true';
   dialog.addEventListener('click', block, true); dialog.addEventListener('keydown', block, true);
   dialog.addEventListener('close', cleanup); dialog.addEventListener('animationend', ended);

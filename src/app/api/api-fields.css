@@ -1,0 +1,166 @@
+.assistant-fields { min-inline-size: 0; align-self: start; overflow-anchor: none; }
+.assistant-fields > div { display: flow-root; }
+.writing-add-credential > span { display: grid; }
+.writing-add-credential > span > span { height: 0; visibility: hidden; }
+.writing-add-credential[aria-expanded=true] > svg { rotate: 45deg; }
+@media (prefers-reduced-motion: no-preference) {
+  .writing-add-credential > svg { transition: rotate 180ms cubic-bezier(.2,0,0,1); }
+  .api-disclosure-chevron { transition: transform 200ms cubic-bezier(.2,0,0,1); }
+  .writing-credential, .writing-saved-models > li, .writing-model-option {
+    transition: background-color 140ms ease, color 140ms ease;
+  }
+  :is(.writing-model-form,.writing-model-discover,.writing-credential-rename,.writing-model-manual,.writing-model-status) {
+    transition: opacity 150ms ease;
+    @starting-style { opacity: .5; }
+  }
+}
+.api-fields label:not(.writing-model-filter):has(> :is(input.writing-secret, input[inputmode=url], input:not([type]), textarea)) {
+  display: grid;
+  align-items: center;
+  gap: 6px;
+  min-inline-size: 0;
+  font-size: 15px;
+}
+.api-fields :is(input.writing-secret, input[inputmode=url], input:not([type]), textarea) {
+  min-inline-size: 0;
+  min-block-size: 48px;
+  inline-size: 100%;
+  background: var(--button-surface);
+  border-color: transparent;
+}
+.api-fields :is(input.writing-secret, input[inputmode=url], input:not([type]), textarea):focus {
+  background: var(--button-hover);
+  border-color: transparent;
+}
+@media (pointer: coarse) {
+  .api-fields :is(input.writing-secret, input[inputmode=url], input:not([type]), textarea) { font-size: max(16px, 1rem); }
+}
+
+/* Closed details should have no interactive or measurable controls. */
+.api-disclosure:not([open]) > :not(summary) { display: none; }
+.model-probe > summary, .model-protocol > summary, .mcp-action summary {
+  cursor: pointer;
+  min-block-size: 44px;
+  align-content: center;
+  font-weight: 600;
+}
+.model-protocol, .model-probe { min-inline-size: 0; grid-column: 1 / -1; }
+.model-protocol .setting-trigger, .model-probe .setting-trigger { min-inline-size: 0; overflow-wrap: anywhere; }
+
+.api-credential-enabled {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-block-size: 44px;
+  cursor: pointer;
+}
+.api-credential-enabled input { accent-color: var(--accent); }
+
+/* The primary action and its edit/remove buttons have separate hit areas.
+   Expansion is indicated by the chevron, selection by the check mark. */
+.api-key-heading {
+  display: flex; align-items: center; justify-content: space-between;
+  flex-wrap: wrap; gap: 4px 12px;
+}
+.api-key-heading > h3 { font-size: .875rem; font-family: inherit; margin: 0; }
+.api-new-key { grid-template-columns: minmax(0, 1fr); }
+.api-new-key .disclosure-clip { min-inline-size: 0; }
+.writing-model-settings :is(.writing-credential, .writing-saved-models > li) > button.button,
+.api-tools .mcp-server > .writing-icon-button,
+.assistant-mcp .mcp-title .writing-icon-button {
+  --button-rest: transparent;
+  --button-feedback: color-mix(in srgb, var(--ink) 6%, transparent);
+  --button-hover-transform: none;
+  --button-press-transform: none;
+}
+.writing-model-settings :is(.writing-credential, .writing-saved-models > li) > button.writing-icon-button {
+  --button-rest-ink: var(--muted);
+  --button-feedback-ink: var(--ink);
+}
+:where(:root:not([data-pointer-input])) :is(.writing-model-settings,.assistant-mcp) button.button:is(
+  .writing-credential-open,.writing-saved-model,.writing-icon-button,.writing-add-credential
+):focus-visible {
+  outline: var(--focus-ring-width,2px) solid var(--focus) !important;
+  outline-offset: -3px;
+}
+:where(:root:not([data-pointer-input])) .writing-model-settings .writing-credential-open:focus-visible > span:first-child {
+  text-decoration: underline; text-underline-offset: 4px;
+}
+
+/* A real flex item reserves space for each chevron, including in an RTL rail. */
+:is(.api-settings,.assistant-mcp,.writing-chat-settings) details.api-disclosure {
+  min-inline-size: 0; overflow-wrap: anywhere;
+}
+:is(.api-settings,.assistant-mcp,.writing-chat-settings) details.api-disclosure > summary {
+  display: flex; align-items: center; gap: 12px; min-inline-size: 0;
+  padding-block: 8px; line-height: 1.5; font-family: inherit;
+  color: var(--ink); list-style: none;
+}
+details.api-disclosure > summary > :first-child { min-inline-size: 0; }
+details.api-disclosure > summary > :nth-child(2) {
+  margin-inline-start: auto; min-inline-size: 0;
+  color: var(--muted); font-size: .875rem; font-weight: 400; text-align: end;
+}
+details.api-disclosure > summary > .assistant-agent-state[data-connected=true] { color: var(--secondary-ink); }
+:is(.api-settings,.assistant-mcp,.writing-chat-settings) details.api-disclosure > summary::after {
+  position: static; content: ''; flex: none; width: 7px; height: 7px;
+  border: solid var(--muted); border-width: 0 1.5px 1.5px 0;
+  margin: 0; margin-inline-end: 6px; transform: translateY(-2px) rotate(45deg);
+}
+:is(.api-settings,.assistant-mcp,.writing-chat-settings) details.api-disclosure > summary:not(:has(> :nth-child(2)))::after {
+  margin-inline-start: auto;
+}
+:is(.api-settings,.assistant-mcp,.writing-chat-settings) details.api-disclosure:is([open]:not([data-expanded=false]),[data-expanded=true]) > summary::after {
+  transform: translateY(2px) rotate(225deg);
+}
+:is(.assistant-mcp,.writing-chat-settings) details.api-disclosure > summary {
+  min-block-size: 48px; padding-inline: 10px;
+  font-size: .9375rem; font-weight: 500; border-radius: var(--corner-radius);
+}
+:is(.assistant-mcp,.writing-chat-settings) .api-disclosure > summary[data-touch-active] {
+  background: var(--interactive-hover);
+}
+@media (hover:hover) and (pointer:fine) {
+  :root:not([data-touch-input]) :is(.assistant-mcp,.writing-chat-settings) .api-disclosure > summary:hover {
+    background: var(--interactive-hover);
+  }
+}
+:root:not([data-pointer-input]) :is(.assistant-mcp,.writing-chat-settings) .api-disclosure > summary:focus-visible {
+  background: var(--button-hover);
+  outline: var(--focus-ring-width,2px) solid var(--focus); outline-offset: -2px;
+}
+.writing-chat-settings .writing-model-settings .writing-model-sync { background: none; padding: 0; }
+.api-backup .writing-model-sync-body { min-width: 0; overflow-wrap: anywhere; }
+.api-backup .writing-model-sync-body .button {
+  --button-hover-transform: none;
+  --button-press-transform: none;
+  transform: none;
+}
+.api-backup .writing-file:has(input:disabled) { opacity: .65; cursor: default; }
+.api-backup .key-backup-confirm { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
+.api-backup .key-backup-confirm .button { flex: 1 1 auto; max-width: 100%; min-height: 44px; }
+.api-backup .key-backup-path { display: block; font-weight: 500; color: var(--ink); }
+.writing-chat-settings .api-backup h3 { font: inherit; margin: 0; }
+.writing-chat-settings .api-backup .writing-model-sync-body { padding: 8px 10px 10px; }
+.writing-chat-settings .api-key-group { gap: 0; }
+.writing-chat-settings .api-key-group > .assistant-fields,
+.writing-chat-settings .api-key-group .api-new-key .disclosure-clip { padding-block-start: 8px; }
+.writing-chat-settings .api-key-group > .writing-credentials { margin-block-start: 8px; }
+.writing-chat-settings .writing-model-settings .api-key-heading { padding-inline-start: 8px; }
+.writing-chat-settings .api-key-heading .writing-add-credential { --button-rest: transparent; margin-inline-start: auto; }
+.writing-chat-settings .agent-settings .agent-fields { padding-block: 6px 12px; }
+.writing-chat-settings .agent-settings .agent-fields > .button { justify-self: stretch; }
+.writing-chat-settings .agent-settings .agent-fields > .muted { font-size: .8125rem; line-height: 1.5; }
+.writing-chat-settings .agent-settings .agent-fields > [role=status] { font-size: .875rem; }
+.writing-chat-settings :is(.api-disclosure,.agent-settings) .setting.setting-field > .setting-trigger {
+  padding-inline-end: 34px; display: flex; gap: 4px 10px;
+}
+.writing-chat-settings :is(.api-disclosure,.agent-settings) .setting.setting-field > .setting-trigger::after {
+  inset-inline-end: 12px;
+}
+.agent-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.agent-actions > .button { flex: 1 1 8rem; white-space: normal; min-inline-size: 0; }
+.agent-actions > :not(.button) { flex: 1 0 100%; min-inline-size: 0; }
+.agent-actions > .agent-disconnect { --button-rest: transparent; --button-rest-ink: var(--muted); }
+.agent-fields .agent-client { font-weight: 500; font-size: .9375rem; }
+

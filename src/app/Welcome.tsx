@@ -160,7 +160,13 @@ export function Welcome({ locale, profileId, online, date, dateLabel, onDayChang
     };
     frame.current = requestAnimationFrame(animate);
   }, [reduced]);
-  useEffect(() => { if (reduced) go(Math.round(current.current)); }, [go, reduced]);
+  useLayoutEffect(() => {
+    if (!reduced) return;
+    // Honor a chosen destination even before the spring crosses its midpoint.
+    // For an automatic rotation or an ongoing drag, keep the nearest card.
+    const hasDestination = frame.current && !autoRotating.current && !drag.current;
+    go(hasDestination ? destination.current : Math.round(current.current));
+  }, [go, reduced]);
   useEffect(() => {
     if (reduced) return;
     const rotate = () => {
@@ -456,7 +462,8 @@ export function Welcome({ locale, profileId, online, date, dateLabel, onDayChang
         </div>)}
     </div>
     <div className="welcome-caption"><div className="welcome-caption-copy" aria-live="polite" aria-atomic="true">{previewPages.map((name, index) => <div key={name} className="welcome-caption-slide" aria-hidden={index !== active}><h1>{titles[name]}</h1><p>{subtitles[name]}</p></div>)}</div>
-      <div className="welcome-controls"><div className="welcome-dots" dir="ltr">{previewPages.map((name, index) => <button key={name} type="button" aria-label={t.slideN.replace('{n}', String(index + 1))} aria-current={index === 0 ? 'true' : undefined} onClick={() => selectCard(index)}><span ref={node => { dots.current[index] = node; }}/></button>)}</div></div>
+      <div className="welcome-controls">
+        <div className="welcome-dots" dir="ltr">{previewPages.map((name, index) => <button key={name} type="button" aria-label={t.slideN.replace('{n}', String(index + 1))} aria-current={index === 0 ? 'true' : undefined} onClick={() => selectCard(index)}><span ref={node => { dots.current[index] = node; }}/></button>)}</div></div>
       <button type="button" className="primary welcome-start" onClick={onContinue}>{messages('corpusPractice')[locale].start}</button>
     </div>
   </section>;

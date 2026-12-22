@@ -1,0 +1,301 @@
+# group / surface / structure / required features (tab-separated)
+plural	புத்தகங்கள்	N(N:புத்தகம்,-கள்)	Number=Plur
+pl-Acc	புத்தகங்களை	N(N(N:புத்தகம்,-கள்),-ஐ)	Number=Plur Case=Acc
+pl-Loc	புத்தகங்களில்	N(N(N:புத்தகம்,-கள்),-இல்)	Number=Plur Case=Loc
+pl-Ins	புத்தகங்களால்	N(N(N:புத்தகம்,-கள்),-ஆல்)	Number=Plur Case=Ins
+pl-Dat	புத்தகங்களுக்கு	N(N(N:புத்தகம்,-கள்),-உக்கு)	Number=Plur Case=Dat
+plural	பழங்கள்	N(N:பழம்,-கள்)	Number=Plur
+pl-Acc	பழங்களை	N(N(N:பழம்,-கள்),-ஐ)	Number=Plur Case=Acc
+pl-Loc	பழங்களில்	N(N(N:பழம்,-கள்),-இல்)	Number=Plur Case=Loc
+pl-Ins	பழங்களால்	N(N(N:பழம்,-கள்),-ஆல்)	Number=Plur Case=Ins
+pl-Dat	பழங்களுக்கு	N(N(N:பழம்,-கள்),-உக்கு)	Number=Plur Case=Dat
+plural	படங்கள்	N(N:படம்,-கள்)	Number=Plur
+pl-Acc	படங்களை	N(N(N:படம்,-கள்),-ஐ)	Number=Plur Case=Acc
+pl-Loc	படங்களில்	N(N(N:படம்,-கள்),-இல்)	Number=Plur Case=Loc
+pl-Ins	படங்களால்	N(N(N:படம்,-கள்),-ஆல்)	Number=Plur Case=Ins
+pl-Dat	படங்களுக்கு	N(N(N:படம்,-கள்),-உக்கு)	Number=Plur Case=Dat
+plural	இடங்கள்	N(N:இடம்,-கள்)	Number=Plur
+pl-Acc	இடங்களை	N(N(N:இடம்,-கள்),-ஐ)	Number=Plur Case=Acc
+pl-Loc	இடங்களில்	N(N(N:இடம்,-கள்),-இல்)	Number=Plur Case=Loc
+pl-Ins	இடங்களால்	N(N(N:இடம்,-கள்),-ஆல்)	Number=Plur Case=Ins
+pl-Dat	இடங்களுக்கு	N(N(N:இடம்,-கள்),-உக்கு)	Number=Plur Case=Dat
+plural	நகரங்கள்	N(N:நகரம்,-கள்)	Number=Plur
+pl-Acc	நகரங்களை	N(N(N:நகரம்,-கள்),-ஐ)	Number=Plur Case=Acc
+pl-Loc	நகரங்களில்	N(N(N:நகரம்,-கள்),-இல்)	Number=Plur Case=Loc
+pl-Ins	நகரங்களால்	N(N(N:நகரம்,-கள்),-ஆல்)	Number=Plur Case=Ins
+pl-Dat	நகரங்களுக்கு	N(N(N:நகரம்,-கள்),-உக்கு)	Number=Plur Case=Dat
+plural	நாடகங்கள்	N(N:நாடகம்,-கள்)	Number=Plur
+pl-Acc	நாடகங்களை	N(N(N:நாடகம்,-கள்),-ஐ)	Number=Plur Case=Acc
+pl-Loc	நாடகங்களில்	N(N(N:நாடகம்,-கள்),-இல்)	Number=Plur Case=Loc
+pl-Ins	நாடகங்களால்	N(N(N:நாடகம்,-கள்),-ஆல்)	Number=Plur Case=Ins
+pl-Dat	நாடகங்களுக்கு	N(N(N:நாடகம்,-கள்),-உக்கு)	Number=Plur Case=Dat
+plural	முகங்கள்	N(N:முகம்,-கள்)	Number=Plur
+pl-Acc	முகங்களை	N(N(N:முகம்,-கள்),-ஐ)	Number=Plur Case=Acc
+pl-Loc	முகங்களில்	N(N(N:முகம்,-கள்),-இல்)	Number=Plur Case=Loc
+pl-Ins	முகங்களால்	N(N(N:முகம்,-கள்),-ஆல்)	Number=Plur Case=Ins
+pl-Dat	முகங்களுக்கு	N(N(N:முகம்,-கள்),-உக்கு)	Number=Plur Case=Dat
+plural	பாடங்கள்	N(N:பாடம்,-கள்)	Number=Plur
+pl-Acc	பாடங்களை	N(N(N:பாடம்,-கள்),-ஐ)	Number=Plur Case=Acc
+pl-Loc	பாடங்களில்	N(N(N:பாடம்,-கள்),-இல்)	Number=Plur Case=Loc
+pl-Ins	பாடங்களால்	N(N(N:பாடம்,-கள்),-ஆல்)	Number=Plur Case=Ins
+pl-Dat	பாடங்களுக்கு	N(N(N:பாடம்,-கள்),-உக்கு)	Number=Plur Case=Dat
+plural	தோட்டங்கள்	N(N:தோட்டம்,-கள்)	Number=Plur
+pl-Acc	தோட்டங்களை	N(N(N:தோட்டம்,-கள்),-ஐ)	Number=Plur Case=Acc
+pl-Loc	தோட்டங்களில்	N(N(N:தோட்டம்,-கள்),-இல்)	Number=Plur Case=Loc
+pl-Ins	தோட்டங்களால்	N(N(N:தோட்டம்,-கள்),-ஆல்)	Number=Plur Case=Ins
+pl-Dat	தோட்டங்களுக்கு	N(N(N:தோட்டம்,-கள்),-உக்கு)	Number=Plur Case=Dat
+plural	குளங்கள்	N(N:குளம்,-கள்)	Number=Plur
+pl-Acc	குளங்களை	N(N(N:குளம்,-கள்),-ஐ)	Number=Plur Case=Acc
+pl-Loc	குளங்களில்	N(N(N:குளம்,-கள்),-இல்)	Number=Plur Case=Loc
+pl-Ins	குளங்களால்	N(N(N:குளம்,-கள்),-ஆல்)	Number=Plur Case=Ins
+pl-Dat	குளங்களுக்கு	N(N(N:குளம்,-கள்),-உக்கு)	Number=Plur Case=Dat
+plural	வீடுகள்	N(N:வீடு,-கள்)	Number=Plur
+pl-Acc	வீடுகளை	N(N(N:வீடு,-கள்),-ஐ)	Number=Plur Case=Acc
+pl-Loc	வீடுகளில்	N(N(N:வீடு,-கள்),-இல்)	Number=Plur Case=Loc
+pl-Ins	வீடுகளால்	N(N(N:வீடு,-கள்),-ஆல்)	Number=Plur Case=Ins
+pl-Dat	வீடுகளுக்கு	N(N(N:வீடு,-கள்),-உக்கு)	Number=Plur Case=Dat
+plural	நாடுகள்	N(N:நாடு,-கள்)	Number=Plur
+pl-Acc	நாடுகளை	N(N(N:நாடு,-கள்),-ஐ)	Number=Plur Case=Acc
+pl-Loc	நாடுகளில்	N(N(N:நாடு,-கள்),-இல்)	Number=Plur Case=Loc
+pl-Ins	நாடுகளால்	N(N(N:நாடு,-கள்),-ஆல்)	Number=Plur Case=Ins
+pl-Dat	நாடுகளுக்கு	N(N(N:நாடு,-கள்),-உக்கு)	Number=Plur Case=Dat
+plural	கைகள்	N(N:கை,-கள்)	Number=Plur
+pl-Acc	கைகளை	N(N(N:கை,-கள்),-ஐ)	Number=Plur Case=Acc
+pl-Loc	கைகளில்	N(N(N:கை,-கள்),-இல்)	Number=Plur Case=Loc
+pl-Ins	கைகளால்	N(N(N:கை,-கள்),-ஆல்)	Number=Plur Case=Ins
+pl-Dat	கைகளுக்கு	N(N(N:கை,-கள்),-உக்கு)	Number=Plur Case=Dat
+plural	மலைகள்	N(N:மலை,-கள்)	Number=Plur
+pl-Acc	மலைகளை	N(N(N:மலை,-கள்),-ஐ)	Number=Plur Case=Acc
+pl-Loc	மலைகளில்	N(N(N:மலை,-கள்),-இல்)	Number=Plur Case=Loc
+pl-Ins	மலைகளால்	N(N(N:மலை,-கள்),-ஆல்)	Number=Plur Case=Ins
+pl-Dat	மலைகளுக்கு	N(N(N:மலை,-கள்),-உக்கு)	Number=Plur Case=Dat
+plural	கதைகள்	N(N:கதை,-கள்)	Number=Plur
+pl-Acc	கதைகளை	N(N(N:கதை,-கள்),-ஐ)	Number=Plur Case=Acc
+pl-Loc	கதைகளில்	N(N(N:கதை,-கள்),-இல்)	Number=Plur Case=Loc
+pl-Ins	கதைகளால்	N(N(N:கதை,-கள்),-ஆல்)	Number=Plur Case=Ins
+pl-Dat	கதைகளுக்கு	N(N(N:கதை,-கள்),-உக்கு)	Number=Plur Case=Dat
+plural	பூனைகள்	N(N:பூனை,-கள்)	Number=Plur
+pl-Acc	பூனைகளை	N(N(N:பூனை,-கள்),-ஐ)	Number=Plur Case=Acc
+pl-Loc	பூனைகளில்	N(N(N:பூனை,-கள்),-இல்)	Number=Plur Case=Loc
+pl-Ins	பூனைகளால்	N(N(N:பூனை,-கள்),-ஆல்)	Number=Plur Case=Ins
+pl-Dat	பூனைகளுக்கு	N(N(N:பூனை,-கள்),-உக்கு)	Number=Plur Case=Dat
+plural	நாய்கள்	N(N:நாய்,-கள்)	Number=Plur
+pl-Acc	நாய்களை	N(N(N:நாய்,-கள்),-ஐ)	Number=Plur Case=Acc
+pl-Loc	நாய்களில்	N(N(N:நாய்,-கள்),-இல்)	Number=Plur Case=Loc
+pl-Ins	நாய்களால்	N(N(N:நாய்,-கள்),-ஆல்)	Number=Plur Case=Ins
+pl-Dat	நாய்களுக்கு	N(N(N:நாய்,-கள்),-உக்கு)	Number=Plur Case=Dat
+plural	வழிகள்	N(N:வழி,-கள்)	Number=Plur
+pl-Acc	வழிகளை	N(N(N:வழி,-கள்),-ஐ)	Number=Plur Case=Acc
+pl-Loc	வழிகளில்	N(N(N:வழி,-கள்),-இல்)	Number=Plur Case=Loc
+pl-Ins	வழிகளால்	N(N(N:வழி,-கள்),-ஆல்)	Number=Plur Case=Ins
+pl-Dat	வழிகளுக்கு	N(N(N:வழி,-கள்),-உக்கு)	Number=Plur Case=Dat
+plural	கடைகள்	N(N:கடை,-கள்)	Number=Plur
+pl-Acc	கடைகளை	N(N(N:கடை,-கள்),-ஐ)	Number=Plur Case=Acc
+pl-Loc	கடைகளில்	N(N(N:கடை,-கள்),-இல்)	Number=Plur Case=Loc
+pl-Ins	கடைகளால்	N(N(N:கடை,-கள்),-ஆல்)	Number=Plur Case=Ins
+pl-Dat	கடைகளுக்கு	N(N(N:கடை,-கள்),-உக்கு)	Number=Plur Case=Dat
+plural	பள்ளிகள்	N(N:பள்ளி,-கள்)	Number=Plur
+pl-Acc	பள்ளிகளை	N(N(N:பள்ளி,-கள்),-ஐ)	Number=Plur Case=Acc
+pl-Loc	பள்ளிகளில்	N(N(N:பள்ளி,-கள்),-இல்)	Number=Plur Case=Loc
+pl-Ins	பள்ளிகளால்	N(N(N:பள்ளி,-கள்),-ஆல்)	Number=Plur Case=Ins
+pl-Dat	பள்ளிகளுக்கு	N(N(N:பள்ளி,-கள்),-உக்கு)	Number=Plur Case=Dat
+sg-Acc	பணத்தை	N(N:பணம்,-ஐ)	Number=Sing Case=Acc
+sg-Loc	பணத்தில்	N(N:பணம்,-இல்)	Number=Sing Case=Loc
+sg-Acc	வனத்தை	N(N:வனம்,-ஐ)	Number=Sing Case=Acc
+sg-Loc	வனத்தில்	N(N:வனம்,-இல்)	Number=Sing Case=Loc
+sg-Acc	கடிதத்தை	N(N:கடிதம்,-ஐ)	Number=Sing Case=Acc
+sg-Loc	கடிதத்தில்	N(N:கடிதம்,-இல்)	Number=Sing Case=Loc
+sg-Acc	அரங்கத்தை	N(N:அரங்கம்,-ஐ)	Number=Sing Case=Acc
+sg-Loc	அரங்கத்தில்	N(N:அரங்கம்,-இல்)	Number=Sing Case=Loc
+sg-Acc	விமானத்தை	N(N:விமானம்,-ஐ)	Number=Sing Case=Acc
+sg-Loc	விமானத்தில்	N(N:விமானம்,-இல்)	Number=Sing Case=Loc
+sg-Acc	காலத்தை	N(N:காலம்,-ஐ)	Number=Sing Case=Acc
+sg-Loc	காலத்தில்	N(N:காலம்,-இல்)	Number=Sing Case=Loc
+sg-Acc	வண்டியை	N(N:வண்டி,-ஐ)	Number=Sing Case=Acc
+sg-Loc	வண்டியில்	N(N:வண்டி,-இல்)	Number=Sing Case=Loc
+sg-Acc	குருவியை	N(N:குருவி,-ஐ)	Number=Sing Case=Acc
+sg-Loc	குருவியில்	N(N:குருவி,-இல்)	Number=Sing Case=Loc
+sg-Acc	புலியை	N(N:புலி,-ஐ)	Number=Sing Case=Acc
+sg-Loc	புலியில்	N(N:புலி,-இல்)	Number=Sing Case=Loc
+sg-Acc	குழந்தையை	N(N:குழந்தை,-ஐ)	Number=Sing Case=Acc
+sg-Loc	குழந்தையில்	N(N:குழந்தை,-இல்)	Number=Sing Case=Loc
+sg-Acc	நதியை	N(N:நதி,-ஐ)	Number=Sing Case=Acc
+sg-Loc	நதியில்	N(N:நதி,-இல்)	Number=Sing Case=Loc
+sg-Acc	யானையை	N(N:யானை,-ஐ)	Number=Sing Case=Acc
+sg-Loc	யானையில்	N(N:யானை,-இல்)	Number=Sing Case=Loc
+sg-Acc	காட்டை	N(N:காடு,-ஐ)	Number=Sing Case=Acc
+sg-Loc	காட்டில்	N(N:காடு,-இல்)	Number=Sing Case=Loc
+sg-Acc	கூட்டை	N(N:கூடு,-ஐ)	Number=Sing Case=Acc
+sg-Loc	கூட்டில்	N(N:கூடு,-இல்)	Number=Sing Case=Loc
+sg-Acc	ஆற்றை	N(N:ஆறு,-ஐ)	Number=Sing Case=Acc
+sg-Loc	ஆற்றில்	N(N:ஆறு,-இல்)	Number=Sing Case=Loc
+Pres	செய்கிறேன்	V(V(V:செய்,-கிற்),-ஏன்)	Tense=Pres Person=1 Number=Sing
+Pres	செய்கிறான்	V(V(V:செய்,-கிற்),-ஆன்)	Tense=Pres Person=3 Number=Sing
+Pres	செய்கிறாய்	V(V(V:செய்,-கிற்),-ஆய்)	Tense=Pres Person=2 Number=Sing
+Fut	செய்வேன்	V(V(V:செய்,-வ்),-ஏன்)	Tense=Fut Person=1 Number=Sing
+Fut	செய்வான்	V(V(V:செய்,-வ்),-ஆன்)	Tense=Fut Person=3 Number=Sing
+Fut	செய்வாய்	V(V(V:செய்,-வ்),-ஆய்)	Tense=Fut Person=2 Number=Sing
+Past	செய்தேன்	V(V(V:செய்,-த்),-ஏன்)	Tense=Past Person=1 Number=Sing
+Pres	பேசுகிறேன்	V(V(V:பேசு,-கிற்),-ஏன்)	Tense=Pres Person=1 Number=Sing
+Pres	பேசுகிறான்	V(V(V:பேசு,-கிற்),-ஆன்)	Tense=Pres Person=3 Number=Sing
+Pres	பேசுகிறாய்	V(V(V:பேசு,-கிற்),-ஆய்)	Tense=Pres Person=2 Number=Sing
+Fut	பேசுவேன்	V(V(V:பேசு,-வ்),-ஏன்)	Tense=Fut Person=1 Number=Sing
+Fut	பேசுவான்	V(V(V:பேசு,-வ்),-ஆன்)	Tense=Fut Person=3 Number=Sing
+Fut	பேசுவாய்	V(V(V:பேசு,-வ்),-ஆய்)	Tense=Fut Person=2 Number=Sing
+Past	பேசினேன்	V(V(V:பேசு,-இன்),-ஏன்)	Tense=Past Person=1 Number=Sing
+Pres	பாடுகிறேன்	V(V(V:பாடு,-கிற்),-ஏன்)	Tense=Pres Person=1 Number=Sing
+Pres	பாடுகிறான்	V(V(V:பாடு,-கிற்),-ஆன்)	Tense=Pres Person=3 Number=Sing
+Pres	பாடுகிறாய்	V(V(V:பாடு,-கிற்),-ஆய்)	Tense=Pres Person=2 Number=Sing
+Fut	பாடுவேன்	V(V(V:பாடு,-வ்),-ஏன்)	Tense=Fut Person=1 Number=Sing
+Fut	பாடுவான்	V(V(V:பாடு,-வ்),-ஆன்)	Tense=Fut Person=3 Number=Sing
+Fut	பாடுவாய்	V(V(V:பாடு,-வ்),-ஆய்)	Tense=Fut Person=2 Number=Sing
+Past	பாடினேன்	V(V(V:பாடு,-இன்),-ஏன்)	Tense=Past Person=1 Number=Sing
+Pres	ஓடுகிறேன்	V(V(V:ஓடு,-கிற்),-ஏன்)	Tense=Pres Person=1 Number=Sing
+Pres	ஓடுகிறான்	V(V(V:ஓடு,-கிற்),-ஆன்)	Tense=Pres Person=3 Number=Sing
+Pres	ஓடுகிறாய்	V(V(V:ஓடு,-கிற்),-ஆய்)	Tense=Pres Person=2 Number=Sing
+Fut	ஓடுவேன்	V(V(V:ஓடு,-வ்),-ஏன்)	Tense=Fut Person=1 Number=Sing
+Fut	ஓடுவான்	V(V(V:ஓடு,-வ்),-ஆன்)	Tense=Fut Person=3 Number=Sing
+Fut	ஓடுவாய்	V(V(V:ஓடு,-வ்),-ஆய்)	Tense=Fut Person=2 Number=Sing
+Past	ஓடினேன்	V(V(V:ஓடு,-இன்),-ஏன்)	Tense=Past Person=1 Number=Sing
+Pres	ஆடுகிறேன்	V(V(V:ஆடு,-கிற்),-ஏன்)	Tense=Pres Person=1 Number=Sing
+Pres	ஆடுகிறான்	V(V(V:ஆடு,-கிற்),-ஆன்)	Tense=Pres Person=3 Number=Sing
+Pres	ஆடுகிறாய்	V(V(V:ஆடு,-கிற்),-ஆய்)	Tense=Pres Person=2 Number=Sing
+Fut	ஆடுவேன்	V(V(V:ஆடு,-வ்),-ஏன்)	Tense=Fut Person=1 Number=Sing
+Fut	ஆடுவான்	V(V(V:ஆடு,-வ்),-ஆன்)	Tense=Fut Person=3 Number=Sing
+Fut	ஆடுவாய்	V(V(V:ஆடு,-வ்),-ஆய்)	Tense=Fut Person=2 Number=Sing
+Past	ஆடினேன்	V(V(V:ஆடு,-இன்),-ஏன்)	Tense=Past Person=1 Number=Sing
+Pres	எழுதுகிறேன்	V(V(V:எழுது,-கிற்),-ஏன்)	Tense=Pres Person=1 Number=Sing
+Pres	எழுதுகிறான்	V(V(V:எழுது,-கிற்),-ஆன்)	Tense=Pres Person=3 Number=Sing
+Pres	எழுதுகிறாய்	V(V(V:எழுது,-கிற்),-ஆய்)	Tense=Pres Person=2 Number=Sing
+Fut	எழுதுவேன்	V(V(V:எழுது,-வ்),-ஏன்)	Tense=Fut Person=1 Number=Sing
+Fut	எழுதுவான்	V(V(V:எழுது,-வ்),-ஆன்)	Tense=Fut Person=3 Number=Sing
+Fut	எழுதுவாய்	V(V(V:எழுது,-வ்),-ஆய்)	Tense=Fut Person=2 Number=Sing
+Past	எழுதினேன்	V(V(V:எழுது,-இன்),-ஏன்)	Tense=Past Person=1 Number=Sing
+Pres	தேடுகிறேன்	V(V(V:தேடு,-கிற்),-ஏன்)	Tense=Pres Person=1 Number=Sing
+Pres	தேடுகிறான்	V(V(V:தேடு,-கிற்),-ஆன்)	Tense=Pres Person=3 Number=Sing
+Pres	தேடுகிறாய்	V(V(V:தேடு,-கிற்),-ஆய்)	Tense=Pres Person=2 Number=Sing
+Fut	தேடுவேன்	V(V(V:தேடு,-வ்),-ஏன்)	Tense=Fut Person=1 Number=Sing
+Fut	தேடுவான்	V(V(V:தேடு,-வ்),-ஆன்)	Tense=Fut Person=3 Number=Sing
+Fut	தேடுவாய்	V(V(V:தேடு,-வ்),-ஆய்)	Tense=Fut Person=2 Number=Sing
+Past	தேடினேன்	V(V(V:தேடு,-இன்),-ஏன்)	Tense=Past Person=1 Number=Sing
+Pres	படிக்கிறேன்	V(V(V:படி,-க்கிற்),-ஏன்)	Tense=Pres Person=1 Number=Sing
+Pres	படிக்கிறான்	V(V(V:படி,-க்கிற்),-ஆன்)	Tense=Pres Person=3 Number=Sing
+Pres	படிக்கிறாய்	V(V(V:படி,-க்கிற்),-ஆய்)	Tense=Pres Person=2 Number=Sing
+Fut	படிப்பேன்	V(V(V:படி,-ப்ப்),-ஏன்)	Tense=Fut Person=1 Number=Sing
+Fut	படிப்பான்	V(V(V:படி,-ப்ப்),-ஆன்)	Tense=Fut Person=3 Number=Sing
+Fut	படிப்பாய்	V(V(V:படி,-ப்ப்),-ஆய்)	Tense=Fut Person=2 Number=Sing
+Past	படித்தேன்	V(V(V:படி,-த்த்),-ஏன்)	Tense=Past Person=1 Number=Sing
+Pres	பார்க்கிறேன்	V(V(V:பார்,-க்கிற்),-ஏன்)	Tense=Pres Person=1 Number=Sing
+Pres	பார்க்கிறான்	V(V(V:பார்,-க்கிற்),-ஆன்)	Tense=Pres Person=3 Number=Sing
+Pres	பார்க்கிறாய்	V(V(V:பார்,-க்கிற்),-ஆய்)	Tense=Pres Person=2 Number=Sing
+Fut	பார்ப்பேன்	V(V(V:பார்,-ப்ப்),-ஏன்)	Tense=Fut Person=1 Number=Sing
+Fut	பார்ப்பான்	V(V(V:பார்,-ப்ப்),-ஆன்)	Tense=Fut Person=3 Number=Sing
+Fut	பார்ப்பாய்	V(V(V:பார்,-ப்ப்),-ஆய்)	Tense=Fut Person=2 Number=Sing
+Past	பார்த்தேன்	V(V(V:பார்,-த்த்),-ஏன்)	Tense=Past Person=1 Number=Sing
+Pres	கொடுக்கிறேன்	V(V(V:கொடு,-க்கிற்),-ஏன்)	Tense=Pres Person=1 Number=Sing
+Pres	கொடுக்கிறான்	V(V(V:கொடு,-க்கிற்),-ஆன்)	Tense=Pres Person=3 Number=Sing
+Pres	கொடுக்கிறாய்	V(V(V:கொடு,-க்கிற்),-ஆய்)	Tense=Pres Person=2 Number=Sing
+Fut	கொடுப்பேன்	V(V(V:கொடு,-ப்ப்),-ஏன்)	Tense=Fut Person=1 Number=Sing
+Fut	கொடுப்பான்	V(V(V:கொடு,-ப்ப்),-ஆன்)	Tense=Fut Person=3 Number=Sing
+Fut	கொடுப்பாய்	V(V(V:கொடு,-ப்ப்),-ஆய்)	Tense=Fut Person=2 Number=Sing
+Past	கொடத்தேன்	V(V(V:கொடு,-த்த்),-ஏன்)	Tense=Past Person=1 Number=Sing
+simple	நீர்
+simple	பால்
+simple	தீ
+simple	கடல்
+simple	மண்
+simple	கண்
+simple	கல்
+simple	பூ
+simple	புல்
+simple	நிலா
+simple	பல்
+simple	மீன்
+simple	உப்பு
+simple	சோறு
+simple	நாள்
+simple	மழை
+simple	அப்பா
+simple	அம்மா
+simple	அண்ணன்
+simple	மொழி
+simple	தமிழ்
+simple	வாய்
+simple	கால்
+simple	தோல்
+simple	மகன்
+simple	பெண்
+simple	ஆண்
+simple	மரம்
+simple	பசு
+simple	மேகம்
+simple	ஏரி
+simple	பனி
+simple	பூமி
+simple	வானம்
+simple	இரவு
+simple	காற்று
+simple	சூரியன்
+simple	நேரம்
+simple	ஓசை
+simple	தலை
+simple	தெரு
+simple	குரல்
+simple	தாய்
+simple	தந்தை
+simple	மக்கள்
+simple	நெல்
+simple	அரிசி
+simple	அருள்
+simple	பறவை
+simple	பசி
+challenge	ழௌபிகள்
+challenge	ழௌபிகளில்
+challenge	ழௌபிக்கிறேன்
+challenge	ழௌபித்தேன்
+challenge	ழௌபிவான்
+challenge	க்ஷோவகள்
+challenge	க்ஷோவகளில்
+challenge	க்ஷோவக்கிறேன்
+challenge	க்ஷோவத்தேன்
+challenge	க்ஷோவவான்
+challenge	ச்யூணிகள்
+challenge	ச்யூணிகளில்
+challenge	ச்யூணிக்கிறேன்
+challenge	ச்யூணித்தேன்
+challenge	ச்யூணிவான்
+challenge	ஜெக்ஷிகள்
+challenge	ஜெக்ஷிகளில்
+challenge	ஜெக்ஷிக்கிறேன்
+challenge	ஜெக்ஷித்தேன்
+challenge	ஜெக்ஷிவான்
+challenge	ஞௌலகள்
+challenge	ஞௌலகளில்
+challenge	ஞௌலக்கிறேன்
+challenge	ஞௌலத்தேன்
+challenge	ஞௌலவான்
+challenge	ந்யூமகள்
+challenge	ந்யூமகளில்
+challenge	ந்யூமக்கிறேன்
+challenge	ந்யூமத்தேன்
+challenge	ந்யூமவான்
+challenge	சௌஞ்சுகள்
+challenge	சௌஞ்சுகளில்
+challenge	சௌஞ்சுக்கிறேன்
+challenge	சௌஞ்சுத்தேன்
+challenge	சௌஞ்சுவான்
+challenge	ம்யாதிகள்
+challenge	ம்யாதிகளில்
+challenge	ம்யாதிக்கிறேன்
+challenge	ம்யாதித்தேன்
+challenge	ம்யாதிவான்
+challenge	ரௌம்பிகள்
+challenge	ரௌம்பிகளில்
+challenge	ரௌம்பிக்கிறேன்
+challenge	ரௌம்பித்தேன்
+challenge	ரௌம்பிவான்
+challenge	கீப்ஷகள்
+challenge	கீப்ஷகளில்
+challenge	கீப்ஷக்கிறேன்
+challenge	கீப்ஷத்தேன்
+challenge	கீப்ஷவான்

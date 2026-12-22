@@ -1,7 +1,8 @@
 import { expect, test } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import type { ResourceCatalogue } from '../../src/shared/resourceCatalogue';
-import { drawTree, labelLines, treeForms } from '../../src/shared/tree';
+import { drawTree, labelLines, treeViews } from '../../src/shared/tree';
+import { displaySyntax } from '../../src/shared/theory-view';
 import { reportedQuestionCases } from '../fixtures/tree-reported-questions';
 import { interruptedQuestionParts, interruptedQuestions } from '../fixtures/tree-interrupted-questions';
 
@@ -134,7 +135,8 @@ test('generates fresh constituent and dependency trees offline with no installed
   const source = page.locator('#tree-source');
   await source.fill(sentence);
   await source.press('Enter');
-  await expect(page.getByRole('treeitem', { name: 'that₁', exact: true })).toBeVisible();
+  await expect(page.getByRole('treeitem', { name: 'that', exact: true })).toBeVisible();
+  await expect(page.getByRole('treeitem', { name: 'WHNP₁', exact: true })).toBeVisible();
   await expect(page.getByRole('treeitem', { name: 't₁', exact: true })).toBeVisible();
   await source.fill('John left\n  after lunch.');
   await source.press('Enter');
@@ -149,7 +151,8 @@ test('generates fresh constituent and dependency trees offline with no installed
   await source.press('Enter');
   await expect(page.getByRole('treeitem', { name: 'ran', exact: true })).toBeVisible();
   await expect(page.getByRole('treeitem', { name: 'away', exact: true })).toBeVisible();
-  await expect(page.getByRole('treeitem', { name: 'that₁', exact: true })).toBeVisible();
+  await expect(page.getByRole('treeitem', { name: 'that', exact: true })).toBeVisible();
+  await expect(page.getByRole('treeitem', { name: 'WHNP₁', exact: true })).toBeVisible();
   await page.getByRole('button', { name: '类型: 成分树' }).click();
   await page.getByRole('option', { name: '依存树', exact: true }).click();
   await expect(page.getByRole('treeitem', { name: 'ran', exact: true })).toHaveAttribute('aria-selected', 'true');
@@ -262,11 +265,12 @@ test('generates fresh constituent and dependency trees offline with no installed
     'The bird that followed cranes, however, flew away',
   ]) {
     await source.fill(sentence);
-    for (const form of treeForms) {
+    for (const form of treeViews) {
       await type.click();
       await page.locator('[role=option][data-value=' + form + ']').press('Enter');
       await expect(type).toHaveAttribute('data-value', form);
-      await expect(nodes).toHaveText(drawTree(sentence, form).nodes.map(node => labelLines(node.label).join('')));
+      const view = displaySyntax(drawTree(sentence, form),true);
+      await expect(nodes).toHaveText(view.nodes.map(node => labelLines(node.label).join('')));
     }
   }
   expect(await page.evaluate(() => Reflect.get(window, 'optionalTreeRequests'))).toEqual([]);

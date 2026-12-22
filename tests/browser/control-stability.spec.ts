@@ -6,13 +6,24 @@ test('mobile resource search and API text fields stay at a readable size when fo
   const context = await browser.newContext({ locale: 'de-DE', hasTouch: true, viewport: { width: 320, height: 640 } });
   try {
     const page = await context.newPage();
-    for (const [path, selector] of [['/library', '.offline-search textarea'], ['/settings/api', '.api-settings .writing-secret']] as const) {
-      await page.goto(`http://127.0.0.1:8787${path}`);
-      const field = page.locator(selector).first();
+    const checkField = async (field: Locator) => {
+      await expect(field).toBeVisible();
       await field.tap();
       await expect(field).toBeFocused();
       expect(await field.evaluate(node => parseFloat(getComputedStyle(node).fontSize))).toBeGreaterThanOrEqual(16);
-    }
+    };
+    await page.goto('http://127.0.0.1:8787/library');
+    await checkField(page.locator('.offline-search textarea').first());
+    await page.goto('http://127.0.0.1:8787/settings/assistant');
+    const settings = page.locator('.api-settings');
+    await settings.locator('.writing-add-credential').tap();
+    await checkField(settings.locator('.writing-model-form .writing-secret'));
+    await settings.locator('.writing-add-credential').tap();
+    await settings.locator('.api-tools > summary').tap();
+    await checkField(settings.locator('.mcp-servers input[type=url]'));
+    await settings.locator('.api-backup > summary').tap();
+    await checkField(settings.locator('.writing-model-sync .writing-secret'));
+    expect(await page.pageErrors()).toEqual([]);
   } finally { await context.close(); }
 });
 

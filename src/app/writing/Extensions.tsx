@@ -2,21 +2,24 @@ import { writeView } from '../../data/writing';
 import { WritingIcon } from './WritingIcon';
 import type { skillPacks } from './skillPacks';
 import { SettingsPicker } from '../SettingsPicker';
-import { McpControls } from './McpControls';
+import { McpControls, type McpCallbacks } from './McpControls';
 import { useId, useLayoutEffect, useRef, useState } from 'react';
 import { DisclosurePanel } from '../DisclosurePanel';
-import { fromExtensionFile, importExtensions, removeExtension, saveExtensions, type ExtensionKind, type WritingExtension } from './extensionStore';
+import { AnimatedDetails } from '../AnimatedDetails';
+import { FieldGroup } from '../api/FieldGroup';
+import { pluginCommands, fromExtensionFile, importExtensions, removeExtension, saveExtensions, type ExtensionKind, type WritingExtension } from './extensionStore';
 import { z } from 'zod';
+import { containsCredential } from '../../shared/assistant';
 import type { WritingCopy } from './copy';
 
 function commands(item: WritingExtension) {
   if (item.kind !== 'plugin' || !item.enabled) return [];
-  try { return z.object({ commands: z.array(z.object({ name: z.string().max(100), prompt: z.string().max(8000) })).max(30) }).parse(JSON.parse(item.content)).commands; }
+  try { return pluginCommands(item.content); }
   catch { return []; }
 }
 
-export function Extensions({ profileId, packs, items, t, onDisable, onContext, onPrompt }: {
-  profileId: string; packs: ReturnType<typeof skillPacks>; items: WritingExtension[]; t: WritingCopy; onDisable: (id: string) => void; onContext: (value: string) => void; onPrompt: (value: string) => boolean;
+export function Extensions({ visible, profileId, packs, items, t, offered, onDisable, onContext, onTool, keys, onPrompt }: McpCallbacks & {
+  visible:boolean; profileId: string; packs: ReturnType<typeof skillPacks>; items: WritingExtension[]; t: WritingCopy; onDisable: (id: string) => void; keys: string[]; onPrompt: (value: string) => boolean;
 }) {
   const [github, setGithub] = useState(false);
   const [deleting, setDeleting] = useState<string>();
@@ -40,9 +43,15 @@ export function Extensions({ profileId, packs, items, t, onDisable, onContext, o
     if (reveal) setReveal(undefined);
   }, [items, reveal, error]);
 
+  function save(...values:WritingExtension[]) {
+    if (values.some(item=>item.enabled && containsCredential(JSON.stringify(item),keys) ||
+      item.kind==='mcp' && keys.some(key=>key.length>=4 && item.content.includes(key)))) throw Error('SECRET');
+    return saveExtensions(profileId,...values);
+  }
+
   async function handle(action: () => Promise<unknown>) {
     setError('');
-    try { await action(); } catch { setError(t.error); }
+    try { await action(); } catch (error) { setError(error instanceof Error && error.message==='SECRET'?t.mcpSecret:t.error); }
   }
 
   async function runImport(read: () => Promise<WritingExtension[]>) {
@@ -50,7 +59,7 @@ export function Extensions({ profileId, packs, items, t, onDisable, onContext, o
     setError(''); setImporting(true);
     try {
       const imported = await read();
-      await saveExtensions(profileId, ...imported);
+      await save(...imported);
       setGithub(false);
       setReveal(imported[0].id);
     } catch { setError(t.extensionImportError); }
@@ -73,14 +82,14 @@ export function Extensions({ profileId, packs, items, t, onDisable, onContext, o
     {error && <p className="error" role="alert" tabIndex={-1} ref={alert}>{error}</p>}
     {editing && <form autoComplete="off" key={editing.id} className="writing-form writing-extension-editor" onSubmit={event => {
       event.preventDefault();
-      void handle(async () => { await saveExtensions(profileId, editing); onDisable(editing.id); setEditing(undefined); setReveal(editing.id); });
+      void handle(async () => { await save(editing); onDisable(editing.id); setEditing(undefined); setReveal(editing.id); });
     }}>
       <SettingsPicker variant="field" label={t.extensionType} value={editing.kind} onChange={kind => setEditing({ ...editing, kind: kind as ExtensionKind })}
         options={(['skill', 'rule', 'plugin', 'mcp'] as const).map(value => ({ value, label: t[value] }))}/>
       <label>{t.extensionName}<input autoFocus autoComplete="off" required value={editing.name} maxLength={150} onChange={event => setEditing({ ...editing, name: event.target.value })}/></label>
       <label>{t.extensionDescription}<input autoComplete="off" value={editing.description} maxLength={1024} onChange={event => setEditing({ ...editing, description: event.target.value })}/></label>
       <label>{t.extensionContent}<textarea autoComplete="off" required value={editing.content} maxLength={64_000} onChange={event => setEditing({ ...editing, content: event.target.value })}/></label>
-      {editing.files.map(file => <details key={file.path}><summary>{file.path}</summary><pre>{file.text}</pre></details>)}
+      {editing.files.map(file => <AnimatedDetails key={file.path}><summary>{file.path}</summary><pre>{file.text}</pre></AnimatedDetails>)}
       <div className="writing-actions"><button className="primary">{t.save}</button><button className="button" type="button" onClick={() => setEditing(undefined)}>{t.cancel}</button></div>
     </form>}
     {!editing && !github && <>
@@ -104,7 +113,7 @@ export function Extensions({ profileId, packs, items, t, onDisable, onContext, o
           <div className="writing-actions">
             <button className="button" onClick={() => { setError(''); setEditing(item); }}>{t.editExtension}</button>
             <button className="button" onClick={() => void handle(async () => {
-              await saveExtensions(profileId, { ...item, enabled: !item.enabled });
+              await save({ ...item, enabled: !item.enabled });
               if (item.enabled) onDisable(item.id);
             })}>{item.enabled ? t.disable : t.enable}</button>
             {deleting === item.id ? <>
@@ -116,7 +125,7 @@ export function Extensions({ profileId, packs, items, t, onDisable, onContext, o
             </> : <button className="button" onClick={() => setDeleting(item.id)}>{t.remove}</button>}
           </div>
           {commands(item).map((command, index) => <button key={index} className="button" onClick={() => setError(onPrompt(command.prompt) ? '' : t.error)}>{command.name}</button>)}
-          {item.enabled && item.kind === 'mcp' && <McpControls key={item.content} content={item.content} t={t} onContext={onContext}/>}
+          {visible && item.enabled && item.kind === 'mcp' && <FieldGroup><McpControls key={item.content} profileId={profileId} serverId={item.id} content={item.content} keys={keys} t={t} offered={offered} onContext={onContext} onTool={onTool}/></FieldGroup>}
         </li>)}</ul></>}
       <h3>{t.builtInPacks}</h3>
       <div className="writing-packs">{packs.map((pack,index) => {
@@ -135,13 +144,13 @@ export function Extensions({ profileId, packs, items, t, onDisable, onContext, o
           </div>)}</DisclosurePanel>
         </div>;
       })}</div>
-      <details className="writing-extension-help">
+      <AnimatedDetails className="writing-extension-help">
         <summary>{t.extensionHelp}</summary>
         <p className="writing-model-note">{t.extensionGuide}</p>
         <p className="writing-model-note">{t.extensionPrivacy}</p>
         <p className="writing-model-note">{t.extensionFormats}</p>
         <p className="writing-model-note">{t.extensionLimit}</p>
-      </details>
+      </AnimatedDetails>
     </>}
     {github && <section className="writing-extension-import" aria-labelledby="writing-extension-import-heading">
       <h3 id="writing-extension-import-heading">{t.githubImport}</h3>
@@ -150,7 +159,8 @@ export function Extensions({ profileId, packs, items, t, onDisable, onContext, o
         event.preventDefault();
         const target = path.trim().replace(/\/+$/, '');
         void runImport(async () => {
-          const response = await fetch('/api/writing/extension', { method: 'POST', credentials: 'omit', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ repository: repository.trim(), commit: commit.trim().toLowerCase(), path: target }) });
+          if (containsCredential([repository,commit,target].join('/'),keys)) throw Error('SECRET');
+          const response = await fetch('/api/writing/extension', { method: 'POST', credentials: 'omit', cache:'no-store',redirect:'error',signal:AbortSignal.timeout(40_000),headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ repository: repository.trim(), commit: commit.trim().toLowerCase(), path: target }) });
           if (!response.ok) throw new Error('GITHUB_IMPORT');
           const files = z.array(z.object({ path: z.string(), text: z.string() })).max(12).parse(await response.json());
           const file = files.find(file => file.path === target || file.path === target + '/SKILL.md');

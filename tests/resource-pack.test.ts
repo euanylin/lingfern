@@ -9,7 +9,7 @@ import { loadRuntimeResources, runtimeResources } from '../src/data/runtimeResou
 it('accepts every current official resource ZIP only after verifying its catalogue hashes', async () => {
   const releases = runtimeResources.downloads.packs;
   expect(offlineGroups.filter(group => !releases.some(release => release.id === group.id)).map(group => group.id).sort())
-    .toEqual(['tree-hol-ccg', 'tree-stanza']);
+    .toEqual(['tree-aj-bert', 'tree-dependency', 'tree-hol-ccg', 'tree-stanza']);
   for (const release of releases) {
     const group = offlineGroups.find(item => item.id === release.id && item.version === release.version)!;
     const bytes = await readFile(`public${release.path}`);

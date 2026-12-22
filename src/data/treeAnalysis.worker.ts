@@ -10,7 +10,7 @@ self.addEventListener('message', async ({ data }: MessageEvent<TreeAnalysisReque
       case 'classify': reply = { value: isWrittenTreeInput(input) }; break;
       case 'draw': {
         const pos = input.dictionary ? await loadSentencePos(input.source).catch(() => undefined) : undefined;
-        reply = { value: projectTreeInput(input.source, input.form, pos) };
+        reply = { value: projectTreeInput(input.source, input.form, pos, true, input.phrases) };
         break;
       }
       case 'model': reply = { value: projectTreeModel(input) }; break;

@@ -40,7 +40,7 @@ describe('page metadata', () => {
     const pages = {
       '/today': 'today', '/start': 'start', '/progress': 'progress', '/learn/synthetic-session': 'learn',
       '/library/saved': 'saved', '/library/history': 'history',
-      '/settings': 'settings', '/settings/api': 'api', '/settings/growth': 'growth',
+      '/settings': 'settings', '/settings/assistant': 'api', '/settings/growth': 'growth',
     } as const;
     const descriptions = Object.values(seoCopy[locale]);
     expect(new Set(descriptions).size).toBe(descriptions.length);
@@ -99,6 +99,7 @@ describe('page metadata', () => {
       const localized = renderPageHtml(home, '/', '?ref=synthetic-private', locale);
       expect(localized).toBe(renderPageHtml(shell, '/', '', locale));
       expect(localized.match(/data-site-entry/g)).toHaveLength(1);
+      expect(localized).not.toContain('href="/docs');
       expect(localized).not.toContain('synthetic-private');
       for (const path of ['/today', '/writing', '/library/dictionary', '/introduction']) {
         expect(renderPageHtml(localized, path)).toBe(renderPageHtml(shell, path));

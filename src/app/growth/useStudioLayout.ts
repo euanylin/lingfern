@@ -103,7 +103,18 @@ export function useStudioLayout(root:RefObject<HTMLElement|null>) {
         if(notice)notice.style.translate='';
       }
     };
-    const resize=()=>{update();reveal();};
+    const resize=()=>{
+      update();
+      // Reflow can move an expanded comparison below the chat's own clip
+      // even while the entire chat is visible above the bottom navigation.
+      const card=document.activeElement?.closest<HTMLElement>('.writing-receipt:has(details[open])');
+      const log=card?.closest<HTMLElement>('.growth-chat');
+      if(card && log && studio.contains(log)){
+        const box=card.getBoundingClientRect(), bounds=log.getBoundingClientRect();
+        if(box.height<=bounds.height)log.scrollTop+=Math.min(box.top-bounds.top,Math.max(0,box.bottom-bounds.bottom));
+      }
+      reveal();
+    };
     const observer=new ResizeObserver(entries=>{
       update();
       // Navigation can wrap or switch layouts after the viewport resize.

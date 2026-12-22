@@ -1,0 +1,217 @@
+# A, D, N, V = adjective, adverb, noun, verb. Left-to-right, from base to word.
+[derivation]
+juste/A in- injuste/A -ment injustement/D
+certain/A in- incertain/A -itude incertitude/N
+égal/A in- inégal/A -ité inégalité/N
+fidèle/A in- infidèle/A -ité infidélité/N
+stable/A in- instable/A -ité instabilité/N
+sensible/A in- insensible/A -ité insensibilité/N
+prudent/A im- imprudent/A -ment imprudemment/D
+patient/A im- impatient/A -ment impatiemment/D
+mobile/A im- immobile/A -ité immobilité/N
+poli/A im- impoli/A -esse impolitesse/N
+régulier/A ir- irrégulier/A -ment irrégulièrement/D
+rationnel/A ir- irrationnel/A -ité irrationalité/N
+réel/A ir- irréel/A -ité irréalité/N
+logique/A il- illogique/A -ment illogiquement/D
+légitime/A il- illégitime/A -ité illégitimité/N
+correct/A in- incorrect/A -ment incorrectement/D
+direct/A in- indirect/A -ment indirectement/D
+complet/A in- incomplet/A -ment incomplètement/D
+suffisant/A in- insuffisant/A -ment insuffisamment/D
+efficace/A in- inefficace/A -ité inefficacité/N
+normal/A a- anormal/A -ment anormalement/D
+agréable/A dés- désagréable/A -ment désagréablement/D
+honnête/A mal- malhonnête/A -té malhonnêteté/N
+adroit/A mal- maladroit/A -ment maladroitement/D
+propre/A mal- malpropre/A -té malpropreté/N
+respect/N -ueux respectueux/A -ment respectueusement/D
+danger/N -eux dangereux/A -ment dangereusement/D
+soin/N -eux soigneux/A -ment soigneusement/D
+joie/N -eux joyeux/A -ment joyeusement/D
+peur/N -eux peureux/A -ment peureusement/D
+religion/N -ieux religieux/A -ment religieusement/D
+silence/N -ieux silencieux/A -ment silencieusement/D
+mystère/N -ieux mystérieux/A -ment mystérieusement/D
+gloire/N -ieux glorieux/A -ment glorieusement/D
+harmonie/N -eux harmonieux/A -ment harmonieusement/D
+hasard/N -eux hasardeux/A -ment hasardeusement/D
+nature/N -el naturel/A -ment naturellement/D
+culture/N -el culturel/A -ment culturellement/D
+esprit/N -uel spirituel/A -ment spirituellement/D
+accident/N -el accidentel/A -ment accidentellement/D
+exception/N -el exceptionnel/A -ment exceptionnellement/D
+tradition/N -el traditionnel/A -ment traditionnellement/D
+personne/N -el personnel/A -ment personnellement/D
+profession/N -el professionnel/A -ment professionnellement/D
+angle/N -eux anguleux/A -ment anguleusement/D
+économie/N -ique économique/A -ment économiquement/D
+science/N -ifique scientifique/A -ment scientifiquement/D
+histoire/N -ique historique/A -ment historiquement/D
+musique/N -al musical/A -ment musicalement/D
+monde/N -ial mondial/A -ment mondialement/D
+origine/N -al original/A -ité originalité/N
+centre/N -al central/A -iser centraliser/V -ation centralisation/N
+industrie/N -el industriel/A -iser industrialiser/V -ation industrialisation/N
+moderne/A -iser moderniser/V -ation modernisation/N
+privé/A -iser privatiser/V -ation privatisation/N
+social/A -iser socialiser/V -ation socialisation/N
+urbain/A -iser urbaniser/V -ation urbanisation/N
+automatique/A -iser automatiser/V -ation automatisation/N
+visible/A -iser visibiliser/V -ation visibilisation/N
+fragile/A -iser fragiliser/V -ation fragilisation/N
+comparer/V -able comparable/A in- incomparable/A
+croire/V -able croyable/A in- incroyable/A
+réparer/V -able réparable/A ir- irréparable/A
+supporter/V -able supportable/A in- insupportable/A
+tolérer/V -able tolérable/A in- intolérable/A
+éviter/V -able évitable/A in- inévitable/A
+pardonner/V -able pardonnable/A im- impardonnable/A
+raison/N -able raisonnable/A -ment raisonnablement/D
+admirer/V -able admirable/A -ment admirablement/D
+remarquer/V -able remarquable/A -ment remarquablement/D
+confort/N -able confortable/A -ment confortablement/D
+arrêter/V -able arrêtable/A in- inarrêtable/A
+résister/V -ible résistible/A ir- irrésistible/A
+expliquer/V -able explicable/A in- inexplicable/A
+compter/V -able comptable/A -ité comptabilité/N
+estimer/V -able estimable/A in- inestimable/A
+construire/V re- reconstruire/V -tion reconstruction/N
+loger/V re- reloger/V -ment relogement/N
+bois/N -er boiser/V dé- déboiser/V -ment déboisement/N
+classer/V dé- déclasser/V -ment déclassement/N
+[inflection]
+arbre/N arbres Number=Plur
+voiture/N voitures Number=Plur
+stylo/N stylos Number=Plur
+chien/N chiens Number=Plur
+ami/N amis Number=Plur
+poire/N poires Number=Plur
+porte/N portes Number=Plur
+plage/N plages Number=Plur
+cuisine/N cuisines Number=Plur
+montagne/N montagnes Number=Plur
+chapeau/N chapeaux Number=Plur
+gâteau/N gâteaux Number=Plur
+feu/N feux Number=Plur
+jeu/N jeux Number=Plur
+bijou/N bijoux Number=Plur
+genou/N genoux Number=Plur
+hibou/N hiboux Number=Plur
+journal/N journaux Number=Plur
+hôpital/N hôpitaux Number=Plur
+vitrail/N vitraux Number=Plur
+petit/A petites Gender=Fem Number=Plur
+grand/A grande Gender=Fem Number=Sing
+vert/A vertes Gender=Fem Number=Plur
+noir/A noirs Number=Plur
+roux/A rousse Gender=Fem
+fou/A folles Gender=Fem Number=Plur
+neuf/A neuve Gender=Fem
+blanc/A blanches Gender=Fem Number=Plur
+long/A longue Gender=Fem
+doux/A douces Gender=Fem Number=Plur
+cher/A chère Gender=Fem
+sportif/A sportives Gender=Fem Number=Plur
+bon/A bonnes Gender=Fem Number=Plur
+vieux/A vieille Gender=Fem
+nouveau/A nouvelles Gender=Fem Number=Plur
+parler/V parlerons Mood=Ind Tense=Fut Person=1 Number=Plur
+aimer/V aimiez Person=2 Number=Plur
+trouver/V trouvaient Mood=Ind Tense=Imp Person=3 Number=Plur
+donner/V donnerais Mood=Cnd Person=1 Number=Sing
+marcher/V marchons Person=1 Number=Plur
+avancer/V avançons Person=1 Number=Plur
+manger/V mangeons Person=1 Number=Plur
+appeler/V appellent Person=3 Number=Plur
+jeter/V jettera Tense=Fut Person=3 Number=Sing
+acheter/V achètes Person=2 Number=Sing
+choisir/V choisissons Person=1 Number=Plur
+finir/V finissaient Tense=Imp Person=3 Number=Plur
+réussir/V réussirez Tense=Fut Person=2 Number=Plur
+rendre/V rendons Person=1 Number=Plur
+boire/V buvaient Tense=Imp Person=3 Number=Plur
+ouvrir/V ouvertes VerbForm=Part Gender=Fem Number=Plur
+sortir/V sortant VerbForm=Part Tense=Pres
+pouvoir/V pourrons Tense=Fut Person=1 Number=Plur
+vouloir/V voudrais Mood=Cnd Person=1 Number=Sing
+savoir/V savent Person=3 Number=Plur
+partir/V partis VerbForm=Part Number=Plur
+recevoir/V recevrez Tense=Fut Person=2 Number=Plur
+connaître/V connaissons Person=1 Number=Plur
+courir/V couraient Tense=Imp Person=3 Number=Plur
+mettre/V mettrons Tense=Fut Person=1 Number=Plur
+[mixed]
+danser/V -eur danseur/N danseurs Number=Plur
+voyager/V -eur voyageur/N voyageurs Number=Plur
+consommer/V -ateur consommateur/N consommateurs Number=Plur
+chercher/V -eur chercheur/N chercheurs Number=Plur
+nager/V -eur nageur/N nageurs Number=Plur
+jouer/V -eur joueur/N joueurs Number=Plur
+pêcher/V -eur pêcheur/N pêcheurs Number=Plur
+visiter/V -eur visiteur/N visiteurs Number=Plur
+coiffer/V -eur coiffeur/N coiffeurs Number=Plur
+mentir/V -eur menteur/N menteurs Number=Plur
+boulanger/N -erie boulangerie/N boulangeries Number=Plur
+libraire/N -erie librairie/N librairies Number=Plur
+maison/N -ette maisonnette/N maisonnettes Number=Plur
+fille/N -ette fillette/N fillettes Number=Plur
+jardin/N -ier jardinier/N jardiniers Number=Plur
+poisson/N -ier poissonnier/N poissonniers Number=Plur
+dent/N -iste dentiste/N dentistes Number=Plur
+piano/N -iste pianiste/N pianistes Number=Plur
+violon/N -iste violoniste/N violonistes Number=Plur
+fleur/N -iste fleuriste/N fleuristes Number=Plur
+bijou/N -ier bijoutier/N bijoutiers Number=Plur
+bavarder/V -age bavardage/N bavardages Number=Plur
+nettoyer/V -age nettoyage/N nettoyages Number=Plur
+passer/V -age passage/N passages Number=Plur
+afficher/V -age affichage/N affichages Number=Plur
+marier/V -age mariage/N mariages Number=Plur
+déménager/V -ment déménagement/N déménagements Number=Plur
+changer/V -ment changement/N changements Number=Plur
+événement/N -iel événementiel/A événementiels Number=Plur
+talent/N -ueux talentueux/A talentueuses Gender=Fem Number=Plur
+honte/N -eux honteux/A honteuses Gender=Fem Number=Plur
+chance/N -eux chanceux/A chanceuses Gender=Fem Number=Plur
+peindre/V re- repeindre/V repeignaient Tense=Imp Person=3 Number=Plur
+peupler/V re- repeupler/V repeuplons Person=1 Number=Plur
+dire/V re- redire/V redirons Tense=Fut Person=1 Number=Plur
+écrire/V ré- réécrire/V réécrivent Person=3 Number=Plur
+venir/V re- revenir/V reviendra Tense=Fut Person=3 Number=Sing
+prendre/V re- reprendre/V reprenez Person=2 Number=Plur
+commencer/V re- recommencer/V recommençaient Person=3 Number=Plur
+voir/V re- revoir/V reverrons Tense=Fut Person=1 Number=Plur
+[ambiguous]
+penser/V pense 1 3
+dessiner/V dessine 1 3
+entrer/V entre 1 3
+aider/V aide 1 3
+gagner/V gagne 1 3
+habiter/V habitais 1 2
+demander/V demandais 1 2
+fuir/V fuis 1 2
+tenir/V tiens 1 2
+sentir/V sens 1 2
+porter/V portais 1 2
+sourire/V souris 1 2
+rire/V ris 1 2
+apprendre/V apprends 1 2
+dormir/V dors 1 2
+suivre/V suis 1 2
+battre/V bats 1 2
+attendre/V attends 1 2
+perdre/V perds 1 2
+conduire/V conduis 1 2
+[simple]
+bébé bras chat ciel cœur corps cou dos nez œil
+pain thé lait eau sel sucre pomme riz vin mer
+nuit jour temps table mur sol pierre route lune terre
+forêt vent neige rue roi reine main pied village matin
+feuille fruit miel ville toit train clé lit chaise son
+[unknown]
+xolivance zurgelablement fropatiser blinvité frandouche tarbifions exbramons glarigions amoulineux machourienne
+frintablement phorysage quibolière pigraton zoudiront plavette tordilieux zhilonnes grenovouloir xanquement
+crépuscule papillon pantalon guitare orange fraise biscuit citron perle ventre
+baguette colline oiseau éléphant dimanche moustache mouche fenêtre sommeil oignon
+café abeille cerise crayon tortue flamme miroir beurre serpent tapis

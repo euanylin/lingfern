@@ -6,6 +6,7 @@ import { spawn, execFileSync } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
 import { createServer } from 'node:http';
 import { chromium } from '@playwright/test';
+import './agent-pairs.mjs';
 
 const directory = await mkdtemp(path.join(tmpdir(), 'lingfern-mcp-test-'));
 const origin = 'http://127.0.0.1:8787', address = 'http://127.0.0.1:8789';
@@ -30,6 +31,9 @@ execFileSync('npx', [...cli, 'd1', 'migrations', 'apply', 'mcp-test', '--local',
 const time = Math.floor(Date.now() / 1000);
 sql(`INSERT INTO accounts(id,login,encrypted_tokens,updated_at) VALUES(1,'synthetic-learner','unused',${time}); INSERT INTO sessions(hash,account_id,csrf,expires_at,absolute_expires_at) VALUES('${hash(cookie)}',1,'${csrf}',${time + 86400},${time + 86400});`);
 const server = spawn('npx', [...cli, 'dev', '--local', '--ip', '127.0.0.1', '--port', '8789', '--persist-to', state], { stdio: 'ignore', detached: true });
+const otherCookie='y'.repeat(43);
+sql(`INSERT INTO sessions(hash,account_id,csrf,expires_at,absolute_expires_at) VALUES('${hash(otherCookie)}',1,'${csrf}',${time+86400},${time+86400});`);
+const otherBrowser=new Map([['lingfern_local_session',otherCookie]]);
 const jar = new Map([['lingfern_local_session', cookie]]);
 async function request(route, options = {}, cookies = jar) {
   const headers = new Headers(options.headers);
@@ -199,7 +203,281 @@ try {
     return { response, body: JSON.parse(raw.startsWith('event:') ? raw.split('\n').find(line => line.startsWith('data: ')).slice(6) : raw) };
   };
   const initialized = await rpc('initialize', { protocolVersion: '2025-11-25', capabilities: {}, clientInfo: { name: 'Synthetic client', version: '1' } }); assert.equal(initialized.response.status, 200, JSON.stringify(initialized.body)); assert.equal(initialized.body.result.serverInfo.name, 'Lingfern');
-  const listed = await rpc('tools/list'); assert.equal(listed.body.result.tools.length, 6);
+  const modern=async(method,params={})=>{
+    const protocol='2026-07-28';
+    const headers={Authorization:'Bearer '+token.access_token,'Content-Type':'application/json',Accept:'application/json, text/event-stream',
+      'MCP-Protocol-Version':protocol,'Mcp-Method':method,...(params.name && {'Mcp-Name':params.name})};
+    const response=await request('/mcp',{method:'POST',headers,body:JSON.stringify({jsonrpc:'2.0',id:5,method,params:{...params,
+      _meta:{'io.modelcontextprotocol/protocolVersion':protocol,'io.modelcontextprotocol/clientCapabilities':{}}}})},new Map());
+    assert.equal(response.headers.get('Mcp-Session-Id'),null);
+    assert.match(response.headers.get('Cache-Control'),/no-store/);
+    return (await json(response,200)).result;
+  };
+  assert.ok((await modern('server/discover')).capabilities.tools);
+  assert.equal((await modern('tools/list')).tools.length,8);
+  assert.equal((await modern('tools/call',{name:'list_shared_contexts',arguments:{}})).structuredContent.contexts.length,1);
+  const listed = await rpc('tools/list'); assert.equal(listed.body.result.tools.length, 8);
+  const exchange=async(name,args)=>(await rpc('tools/call',{name,arguments:args})).body.result;
+  const client=async(data,cookies=jar)=>request('/api/ai/agents/'+connection.id,{method:'POST',headers:{Origin:origin,'X-CSRF-Token':csrf,'Content-Type':'application/json'},body:JSON.stringify(data)},cookies);
+  const models=[{agent:'codex',model:'test-codex',effort:{levels:['low','high']},fast:true},
+    {agent:'claude_code',model:'test-claude[1m]',effort:{levels:['low','max']}}];
+  const discovery=async (cookies=jar)=>json(await request('/api/ai/agents?discover=1',{},cookies),200);
+  // Reproduce the actual client capability shapes. Merely authorizing,
+  // initializing and listing tools must never synthesize a model catalogue.
+  for (const [name,protocolVersion,capabilities] of [
+    ['codex-mcp-client','2025-06-18',{elicitation:{form:{},url:{}}}],
+    ['claude-code','2025-11-25',{roots:{listChanged:true},elicitation:{}}],
+  ]) {
+    const hello=await rpc('initialize',{protocolVersion,capabilities,clientInfo:{name,version:'synthetic'}});
+    assert.equal(hello.body.result.protocolVersion,protocolVersion);
+    await rpc('tools/list');
+    assert.deepEqual(await discovery(),{authorized:true,channels:[],pairing:true});
+  }
+  assert.deepEqual(await json(await request('/api/ai/agents'),200),[]);
+  assert.deepEqual((await exchange('agent_next',{models})).structuredContent,{job:null});
+  assert.deepEqual(await discovery(new Map()),{authorized:false,channels:[],pairing:true});
+  assert.deepEqual((await json(await request('/api/ai/agents'),200))[0].models,models);
+  const options={agent:'codex',model:'test-codex',effort:'high',fast:true};
+  const task={...options,prompt:'Synthetic review',images:[]};
+  for (const changed of [{model:'other'},{effort:'extreme'},{agent:'claude_code',model:'test-claude[1m]',effort:'max'}]) {
+    assert.equal((await client({action:'send',task:{...task,...changed}})).status,409);
+  }
+  const {job}=await json(await client({action:'send',task}),200);
+  assert.equal((await client({action:'send',task})).status,409);
+  assert.deepEqual((await exchange('agent_next',{})).structuredContent,{job,...task});
+  assert.deepEqual((await exchange('agent_next',{})).structuredContent,{job:null});
+  assert.equal((await exchange('agent_reply',{job,...options,effort:'low',text:'wrong level'})).isError,true);
+  assert.deepEqual((await exchange('agent_reply',{job,...options,text:'Final reply'})).structuredContent,{accepted:true});
+  assert.deepEqual(await json(await client({job,action:'read'}),200),{text:'Final reply'});
+  assert.equal((await client({job,action:'read'})).status,404);
+  const receipt=randomUUID();
+  assert.deepEqual(await json(await client({action:'send',task,job:receipt}),200),{job:receipt});
+  const peek=()=>client({action:'peek',job:receipt});
+  assert.deepEqual(await json(await peek(),200),{pending:true,phase:'ready'});
+  assert.equal((await client({action:'ack',job:receipt})).status,409);
+  await exchange('agent_next',{});
+  assert.deepEqual(await json(await peek(),200),{pending:true,phase:'claimed'});
+  assert.equal((await exchange('agent_next',{check:receipt,models})).isError,true);
+  await exchange('agent_reply',{...options,job:receipt,text:'Recoverable'});
+  // A different signed-in browser of the same account cannot consume or clear another session's task.
+  assert.equal((await client({action:'peek',job:receipt},otherBrowser)).status,404);
+  assert.equal((await client({action:'cancel',job:receipt},otherBrowser)).status,200);
+  for (let i=0;i<2;i++) assert.deepEqual(await json(await peek(),200),{text:'Recoverable'});
+  assert.equal((await client({action:'ack',job:receipt})).status,200);
+  assert.equal((await peek()).status,404);
+  const cancelled=await json(await client({action:'send',task}),200);
+  assert.deepEqual(await json(await client({action:'ack',job:receipt}),200),{acknowledged:true});
+  assert.deepEqual(await json(await client({action:'peek',job:cancelled.job}),200),{pending:true,phase:'ready'});
+  await exchange('agent_next',{});
+  assert.deepEqual(await json(await client({...cancelled,action:'cancel'}),200),{cancelled:true});
+  assert.deepEqual((await exchange('agent_next',{check:cancelled.job})).structuredContent,{active:false});
+  assert.equal((await exchange('agent_reply',{...cancelled,...options,text:'Late reply'})).isError,true);
+  assert.equal((await exchange('agent_next',{stop:true,wait:true})).isError,true);
+  // Exercise encrypted multi-row storage and the MCP response contract in both directions.
+  const big={...task,images:[{mime:'image/png',data:'A'.repeat(1_040_000)}]};
+  const large=await json(await client({action:'send',task:big}),200);
+  const taken=(await exchange('agent_next',{})).structuredContent;
+  assert.equal(taken.job,large.job);
+  assert.equal(hash(taken.images[0].data),hash(big.images[0].data));
+  const answer='合成回传'.repeat(90_000);
+  const replied=await exchange('agent_reply',{...large,...options,text:answer});
+  assert.deepEqual(replied.structuredContent,{accepted:true});
+  const text=await json(await client({action:'peek',...large}),200);
+  assert.equal(hash(text.text),hash(answer));
+  assert.equal((await client({action:'ack',...large})).status,200);
+  const stopped=await json(await client({action:'send',task}),200);
+  assert.deepEqual((await exchange('agent_next',{stop:true})).structuredContent,{stopped:true});
+  assert.equal((await client({action:'peek',...stopped})).status,404);
+  assert.deepEqual((await exchange('agent_next',{})).structuredContent,{job:null});
+  assert.deepEqual(await discovery(),{authorized:true,channels:[],pairing:true});
+  // Exercise the built site against this isolated OAuth connection. Stub only
+  // GitHub session verification, model discovery and the outbound tool. Block generation APIs.
+  const agentBrowser=await chromium.launch({channel:process.env.CI?undefined:'chrome',headless:true});
+  try {
+    const context=await agentBrowser.newContext({locale:'zh-CN',serviceWorkers:'block',colorScheme:'dark',viewport:{width:390,height:844}});
+    await context.addCookies([{name:'lingfern_local_session',value:cookie,url:address}]);
+    await context.route('**/api/session',route=>route.fulfill({json:{account:{id:1,login:'synthetic-learner'},csrfToken:csrf,syncAvailable:false}}));
+    const http=[];
+    await context.route(/\/api\/(writing\/(generate|models)|ai\/(tree|growth|grade))$/,route=>{http.push(route.request().url());return route.abort();});
+    const page=await context.newPage();
+    page.setDefaultTimeout(8000);
+    await page.goto(address+'/settings/assistant');
+    // An available API model must stay idle when an agent handles the turn.
+    const apiKey='synthetic-catalogue-only';
+    await page.route('**/api/writing/models',route=>{
+      assert.equal(route.request().postDataJSON().key,apiKey);
+      return route.fulfill({json:{models:[{id:'alternate-api-model'}]}});
+    });
+    await page.getByRole('button',{name:'添加密钥',exact:true}).click();
+    const form=page.locator('.writing-model-form');
+    await form.getByLabel('API 密钥').fill(apiKey);
+    await form.getByRole('button',{name:'添加密钥'}).click();
+    await page.getByRole('checkbox',{name:'alternate-api-model'}).check();
+    await page.getByRole('button',{name:'添加所选模型'}).click();
+    await page.getByRole('button',{name:/^全局默认模型: alternate-api-model/}).waitFor();
+    await page.unroute('**/api/writing/models');
+    const card=page.locator('.agent-settings');
+    await card.locator('summary').first().click();
+    assert.equal((await card.locator('summary > span').first().innerText()).trim(),'外部 Agent');
+    await card.getByText('已授权，等待 Agent 提供模型。').waitFor();
+    assert.equal(await card.locator('.sharing-endpoint').innerText(), address+'/mcp');
+    assert.equal(await card.locator('a[download],pre,details').count(),0);
+    assert.equal(await card.locator('.setting-trigger').count(),0);
+    assert.ok(!(await card.innerText()).includes('agent_next'));
+    const prompt=await readFile('docs/lingfern-agent.en.md','utf8');
+    assert.match(prompt,/^[\x09\x0a\x0d\x20-\x7e]+$/);
+    assert.ok(prompt.includes('model/list') && prompt.includes('agent_reply') && prompt.includes('connectLingfern'));
+    await page.evaluate(()=>Object.defineProperty(navigator,'clipboard',{configurable:true,value:{
+      writeText:async text=>{window.copiedSetup=text;},
+    }}));
+    await card.getByRole('button',{name:'复制接入提示词'}).click();
+    await card.getByText('已复制',{exact:true}).waitFor();
+    const checkCopy=async text=>{
+      assert.ok(text.endsWith('\n\n'+prompt));
+      const invite=JSON.parse(text.match(/const invite = (.+)/)[1]);
+      assert.match(invite.ticket,/^[0-9a-f-]{36}$/);
+      assert.equal(invite.site,address);
+      assert.equal(invite.endpoint,address+'/mcp');
+      assert.equal(new URL(invite.runner).origin,address);
+      const script=await readFile('scripts/lingfern-agent.py');
+      assert.equal(invite.sha256,createHash('sha256').update(script).digest('hex'));
+      assert.equal(text.includes(csrf)||text.includes(cookie)||text.includes(apiKey),false);
+      return invite.ticket;
+    };
+    const firstTicket=await checkCopy(await page.evaluate(()=>window.copiedSetup));
+    await page.evaluate(()=>Object.defineProperty(navigator,'clipboard',{configurable:true,value:undefined}));
+    await card.getByRole('button',{name:'复制接入提示词'}).click();
+    const fallback=card.getByRole('textbox',{name:'复制接入提示词'});
+    const manual=await fallback.inputValue();
+    assert.notEqual(await checkCopy(manual),firstTicket);
+    assert.equal(await fallback.evaluate(el=>el.selectionEnd-el.selectionStart),manual.length);
+    assert.equal((await request('/api/ai/agents/pair',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'claim',ticket:firstTicket,client:'External'})},new Map())).status,403);
+    // Only this synthetic client supports model sharing. The website learns
+    // about it when focus returns, without any Connect click.
+    await exchange('agent_next',{models});
+    await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
+    await card.locator('.setting-trigger').waitFor();
+    await card.getByRole('button',{name:'断开连接',exact:true}).click();
+    await page.reload();
+    await card.locator('summary').first().click();
+    await card.getByRole('button',{name:'连接',exact:true}).click();
+    await card.locator('.setting-trigger').waitFor();
+    await page.reload();
+    await card.locator('summary').first().click();
+    await card.locator('.setting-trigger').click();
+    await page.getByRole('option',{name:/test-codex/}).click();
+    await page.getByRole('button',{name:/^全局默认模型: test-codex/}).waitFor();
+    // A fresh tab shares the model preference but has no trusted recipient.
+    const second=await context.newPage();
+    await second.goto(address+'/settings/assistant');
+    const recipient=second.locator('.agent-settings');
+    await recipient.locator('.setting-trigger').waitFor();
+    assert.equal(await recipient.getByRole('button',{name:'断开连接',exact:true}).count(),0);
+    await recipient.locator('.setting-trigger').click();
+    await second.getByRole('option',{name:new RegExp(connection.id.slice(0,8))}).click();
+    await recipient.getByRole('button',{name:'断开连接',exact:true}).waitFor();
+    await second.close();
+    await page.goto(address+'/writing');
+    await page.locator('.writing-editor-toolbar [aria-controls="writing-assistant"]').click();
+    const panel=page.locator('#writing-assistant');
+    const picker=panel.locator('.writing-compose-options .setting-trigger');
+    assert.match(await picker.innerText(),/MCP.*Synthetic/);
+    await picker.click();
+    const slider=panel.getByRole('slider',{name:'思考强度'});
+    const fast=panel.getByRole('button',{name:'快速模式'});
+    await slider.press('End');
+    await fast.click();
+    assert.equal(await fast.getAttribute('aria-pressed'),'true');
+    assert.ok((await fast.boundingBox()).x<(await panel.locator('.writing-effort-heading').boundingBox()).x);
+    await slider.press('Escape');
+    const send=page.waitForResponse(r=>r.url().endsWith('/api/ai/agents/'+connection.id) && r.request().postDataJSON().action==='send');
+    await panel.locator('textarea').last().fill('What do you see?');
+    await panel.getByRole('button',{name:'发送给服务商'}).click();
+    assert.equal((await send).status(),200);
+    await panel.getByText(/等待 Agent 领取任务.*Synthetic/).waitFor();
+    const received=(await exchange('agent_next',{})).structuredContent;
+    await panel.getByText(/Agent 正在处理.*Synthetic/).waitFor();
+    assert.ok(received.prompt.includes('What do you see?'));
+    for(const [key,value] of Object.entries(options)) assert.equal(received[key],value);
+    await exchange('agent_reply',{...options,job:received.job,text:'Synthetic agent reply'});
+    await panel.getByRole('log').getByText('Synthetic agent reply').waitFor();
+    // Exercise the full recipient and approval flow with a synthetic tool
+    // behind the proxy. The separate Worker suite uses a real SDK server.
+    const toolToken='synthetic-tool-only', toolUrl='https://tools.example/mcp';
+    const toolCalls=[];
+    await page.route('**/api/writing/mcp',route=>{
+      const input=route.request().postDataJSON();
+      assert.equal(input.endpoint,toolUrl);
+      assert.equal(input.token,toolToken);
+      assert.equal(JSON.stringify(input).includes(apiKey),false);
+      assert.equal(JSON.stringify(input).includes('Synthetic agent reply'),false);
+      const {id,method,params}=input.message;
+      const reply=result=>route.fulfill({json:{session:null,message:{jsonrpc:'2.0',id,result}}});
+      if (method==='server/discover') return reply({supportedVersions:['2026-07-28'],capabilities:{tools:{}}});
+      if (method==='tools/list') return reply({tools:[{name:'lookup',inputSchema:{
+        type:'object',properties:{term:{type:'string'}},required:['term'],additionalProperties:false,
+      }}]});
+      assert.equal(method,'tools/call');
+      toolCalls.push(params);
+      return reply({content:[{type:'text',text:'Synthetic evidence: one leaf'}]});
+    });
+    await panel.getByRole('button',{name:'助手设置'}).click();
+    await panel.getByRole('menuitem',{name:'MCP 服务'}).click();
+    const settings=panel.locator('.assistant-mcp-settings');
+    const dialog=page.locator('dialog.assistant-mcp');
+    await settings.getByRole('heading',{name:'外部工具'}).waitFor();
+    assert.equal(await settings.locator('summary').count(),0);
+    assert.equal(await dialog.count(),0);
+    await settings.getByLabel('HTTPS URL').fill(toolUrl);
+    await settings.getByLabel('MCP 令牌').fill(toolToken);
+    await settings.getByRole('button',{name:'连接',exact:true}).click();
+    await settings.getByRole('button',{name:/供下次请求选择/}).click();
+    await settings.waitFor({state:'detached'});
+    assert.equal(await dialog.count(),0);
+    const composer=panel.getByRole('textbox',{name:'你想如何处理？'});
+    await composer.fill('Explain leaf using lookup /');
+    await panel.locator('.writing-skill-menu').getByRole('option',{name:/Learning feedback/}).click();
+    await composer.press('Enter');
+    const jobs=new Set();
+    async function serveTurn(text) {
+      const task=(await exchange('agent_next',{wait:true})).structuredContent;
+      assert.ok(task.job && !jobs.has(task.job));
+      jobs.add(task.job);
+      for (const secret of [apiKey,toolToken,toolUrl,connection.id]) assert.equal(task.prompt.includes(secret),false);
+      const data=JSON.parse(task.prompt.split('\n\n').at(-1));
+      const input=JSON.parse(data.messages.at(-1).content);
+      assert.equal(input.instruction,'Explain leaf using lookup');
+      assert.deepEqual(input.requestedSkills.map(skill=>skill.name),['english-learning-feedback']);
+      assert.ok(input.requestedSkills[0].content.length>20);
+      assert.deepEqual((await exchange('agent_reply',{...options,job:task.job,text})).structuredContent,{accepted:true});
+      return {plan:data.mcpPlan,input};
+    }
+    const draft=await serveTurn(JSON.stringify({calls:[{id:'lookup_1',name:'lf_mcp_1',arguments:{term:'leaf'}}]}));
+    assert.equal(draft.plan.tools[0].tool.name,'lookup');
+    assert.deepEqual(draft.plan.rounds,[]);
+    assert.deepEqual(toolCalls,[]);
+    await dialog.getByRole('button',{name:'执行所选操作'}).click();
+    await dialog.getByText(/Synthetic evidence: one leaf/).waitFor();
+    assert.deepEqual(toolCalls,[{name:'lookup',arguments:{term:'leaf'}}]);
+    assert.equal((await exchange('agent_next',{})).structuredContent.job,null);
+    await dialog.getByRole('button',{name:'发送给服务商'}).click();
+    const follow=await serveTurn('{"calls":[]}');
+    assert.equal(follow.plan.rounds[0][0].id,'lookup_1');
+    assert.match(follow.plan.rounds[0][0].result,/Synthetic evidence: one leaf/);
+    const finished=await serveTurn('A leaf is singular.');
+    assert.equal(finished.plan,undefined);
+    assert.match(finished.input.externalToolResult,/Synthetic evidence: one leaf/);
+    await panel.getByRole('log').getByText('A leaf is singular.').waitFor();
+    assert.equal(toolCalls.length,1);
+    assert.match(await panel.locator('.mcp-receipt').innerText(),/lookup \(tools.example\)/);
+    await picker.click();
+    await panel.locator('.writing-effort-heading').click();
+    await panel.getByRole('option',{name:/test-claude/}).click();
+    await slider.waitFor();
+    assert.equal(await fast.count(),0);
+    assert.equal(await slider.inputValue(),'0');
+    assert.deepEqual(http,[]);
+  } finally {await agentBrowser.close();}
   assert.equal((await rpc('tools/list', {}, token.access_token, 'https://client.example')).response.status, 200);
   assert.equal((await rpc('tools/list', {}, token.access_token, callbackOrigin)).response.status, 200);
   assert.equal((await rpc('tools/list', {}, token.access_token, 'https://foreign.example')).response.status, 403);
@@ -235,6 +513,7 @@ try {
   }
   // An active website account must not revive an already-revoked MCP connection.
   sql(`UPDATE mcp_connections SET revoked=1 WHERE id='${connection.id}'`);
+  assert.ok(!(await discovery()).channels.some(row=>row.id===connection.id));
   assert.equal((await rpc('tools/list', {}, refreshed.access_token)).response.status, 401);
   const inactiveRefresh = await json(await request('/oauth/token', post({ grant_type: 'refresh_token', refresh_token: refreshed.refresh_token, client_id: registered.client_id, resource: `${origin}/mcp` })), 400);
   assert.equal(inactiveRefresh.error, 'invalid_grant');

@@ -1,0 +1,218 @@
+# Review set based on raw sources and checked examples. Vocabulary held apart from regression and raw sample.
+# Test material and scope in public/licenses/paradigm-morphology. Negative nonce words are synthetic.
+[derivation]
+ehre/N -würdig ehrwürdig/A -keit ehrwürdigkeit/N
+suffix/N -ieren suffigieren/V -ung suffigierung/N
+stieg/N auf- aufstieg/N wieder- wiederaufstieg/N
+heizen/V -ung heizung/N elektro- elektroheizung/N
+symmetrie/N -isch symmetrisch/A a- asymmetrisch/A
+salvador/N -aner salvadorianer/N -in salvadorianerin/N
+praktik/N -ant praktikant/N -in praktikantin/N
+streiten/V -ig streitig/A -keit streitigkeit/N
+stammen/V ab- abstammen/V -ung abstammung/N
+silbe/N -isch silbisch/A un- unsilbisch/A
+akadien/N -er akadier/N -in akadierin/N
+stecken/V an- anstecken/V -bar ansteckbar/A
+warten/V auf- aufwarten/V -ung aufwartung/N
+fachen/V an- anfachen/V -ung anfachung/N
+muten/V ver- vermuten/V -ung vermutung/N
+sterben/V -lich sterblich/A un- unsterblich/A
+schließen/V ver- verschließen/V -bar verschließbar/A
+esperanto/N -ist esperantist/N -in esperantistin/N
+nähren/V er- ernähren/V zwangs- zwangsernähren/V -ung zwangsernährung/N
+thema/N -isch thematisch/A a- athematisch/A
+senken/V ab- absenken/V -ung absenkung/N
+carrara/N -er carrarer/N -in carrarerin/N
+saufen/V be- besaufen/V -nis besäufnis/N
+latein/N mittel- mittellatein/N -isch mittellateinisch/A
+fleisch/N -er fleischer/N -ei fleischerei/N
+solo/N -ist solist/N -in solistin/N
+irak/N -er iraker/N -in irakerin/N
+blähen/V auf- aufblähen/V -ung aufblähung/N
+babyboom/N -er babyboomer/N -in babyboomerin/N
+hängen/V an- anhängen/V -lich anhänglich/A
+grenze/N -en grenzen/V um- umgrenzen/V
+werken/V -eln werkeln/V herum- herumwerkeln/V
+folgen/V ver- verfolgen/V mit- mitverfolgen/V
+leihen/V ver- verleihen/V -ung verleihung/N
+fesseln/V ent- entfesseln/V -ung entfesselung/N
+nennen/V er- ernennen/V -bar ernennbar/A
+bauen/V ab- abbauen/V -bar abbaubar/A
+gestern/D vor- vorgestern/D vor- vorvorgestern/D -ig vorvorgestrig/A
+wirt/N -schaft wirtschaft/N -lich wirtschaftlich/A un- unwirtschaftlich/A
+korrekt/A in- inkorrekt/A -erweise inkorrekterweise/D
+brennen/V -bar brennbar/A -keit brennbarkeit/N
+jung/A -e junge/N -haft jungenhaft/A
+hetzen/V auf- aufhetzen/V -er aufhetzer/N
+rasse/N -ist rassist/N -isch rassistisch/A anti- antirassistisch/A
+häufen/V an- anhäufen/V -ung anhäufung/N
+dringen/V zu- zudringen/V -lich zudringlich/A
+staatsrecht/N -ler staatsrechtler/N -in staatsrechtlerin/N
+palau/N -er palauer/N -in palauerin/N
+versagen/N -er versager/N -in versagerin/N
+alchemie/N -ist alchemist/N -in alchemistin/N
+schlingen/V ver- verschlingen/V -er verschlinger/N
+körper/N -lich körperlich/A -keit körperlichkeit/N
+schwede/N -isch schwedisch/A alt- altschwedisch/A
+lenken/V ab- ablenken/V -ung ablenkung/N
+gründen/V er- ergründen/V -bar ergründbar/A
+spray/N -er sprayer/N -in sprayerin/N
+wechseln/V ver- verwechseln/V -ung verwechslung/N
+gaffen/V -er gaffer/N -in gafferin/N
+chemie/N -isch chemisch/A thermo- thermochemisch/A
+kombinieren/V -ation kombination/N re- rekombination/N
+strahlen/V aus- ausstrahlen/V -ung ausstrahlung/N
+verschwenden/V -er verschwender/N -in verschwenderin/N
+mensch/N -lich menschlich/A un- unmenschlich/A -keit unmenschlichkeit/N
+sudan/N -ese sudanese/N -in sudanesin/N
+grieche/N -isch griechisch/A pseudo- pseudogriechisch/A
+messen/V ab- abmessen/V -ung abmessung/N
+entbehren/V -lich entbehrlich/A un- unentbehrlich/A
+säge/N -en sägen/V zer- zersägen/V
+guyana/N -er guyaner/N -in guyanerin/N
+knospe/N -en knospen/V be- beknospen/V
+islam/N -ist islamist/N -in islamistin/N
+angst/N -igen ängstigen/V -ung ängstigung/N
+inner/A -lich innerlich/A -keit innerlichkeit/N
+untertan/A -ig untertänig/A -keit untertänigkeit/N
+acht/N -en achten/V hoch- hochachten/V
+merken/V be- bemerken/V -ung bemerkung/N
+gramm/N deka- dekagramm/N -weise dekagrammweise/A
+zeigen/V vor- vorzeigen/V -bar vorzeigbar/A
+schnüffeln/V -er schnüffler/N -in schnüfflerin/N
+weben/V -er weber/N -in weberin/N
+[inflection]
+großherzig/A großherziger Degree=Cmp
+hinreißend/A hinreißender Degree=Cmp
+elastisch/A elastischer Degree=Cmp
+dekadent/A dekadenter Degree=Cmp
+europamüde/A europamüder Degree=Cmp
+entenartig/A entenartiger Degree=Cmp
+elegant/A eleganter Degree=Cmp
+egal/A egaler Degree=Cmp
+vulgär/A vulgärer Degree=Cmp
+tiefsinnig/A tiefsinniger Degree=Cmp
+verfeinern/V verfeinerst Mood=Ind Number=Sing Person=2 Tense=Pres
+tauchen/V tauchtest Mood=Ind Number=Sing Person=2 Tense=Past
+töpfern/V töpfertest Mood=Ind Number=Sing Person=2 Tense=Past
+quaken/V quakst Mood=Ind Number=Sing Person=2 Tense=Pres
+heischen/V heischtest Mood=Ind Number=Sing Person=2 Tense=Past
+erkunden/V erkundest Mood=Ind Number=Sing Person=2 Tense=Pres
+strauchen/V strauchst Mood=Ind Number=Sing Person=2 Tense=Pres
+fungieren/V fungiertest Mood=Ind Number=Sing Person=2 Tense=Past
+kapern/V kaperst Mood=Ind Number=Sing Person=2 Tense=Pres
+proben/V probtest Mood=Ind Number=Sing Person=2 Tense=Past
+schaufeln/V schaufeltest Mood=Ind Number=Sing Person=2 Tense=Past
+pumpen/V pumptest Mood=Ind Number=Sing Person=2 Tense=Past
+leeren/V leerst Mood=Ind Number=Sing Person=2 Tense=Pres
+blinzeln/V blinzeltest Mood=Ind Number=Sing Person=2 Tense=Past
+applizieren/V applizierst Mood=Ind Number=Sing Person=2 Tense=Pres
+hüsteln/V hüstelst Mood=Ind Number=Sing Person=2 Tense=Pres
+ätzen/V ätztest Mood=Ind Number=Sing Person=2 Tense=Past
+baggern/V baggertest Mood=Ind Number=Sing Person=2 Tense=Past
+kratzen/V kratztest Mood=Ind Number=Sing Person=2 Tense=Past
+wehklagen/V wehklagst Mood=Ind Number=Sing Person=2 Tense=Pres
+balsam/N balsamen Case=Dat Number=Plur
+anteil/N anteils Case=Gen Number=Sing
+fixer/N fixers Case=Gen Number=Sing
+halogen/N halogens Case=Gen Number=Sing
+muster/N musters Case=Gen Number=Sing
+pfeiler/N pfeilers Case=Gen Number=Sing
+abwurf/N abwurfs Case=Gen Number=Sing
+muskat/N muskaten Case=Dat Number=Plur
+ausgang/N ausgängen Case=Dat Number=Plur
+knochen/N knochens Case=Gen Number=Sing
+zuber/N zubern Case=Dat Number=Plur
+gauch/N gauchs Case=Gen Number=Sing
+füllgas/N füllgases Case=Gen Number=Sing
+phönix/N phönixen Case=Dat Number=Plur
+südwind/N südwindes Case=Gen Number=Sing
+element/N elementes Case=Gen Number=Sing
+verbund/N verbünden Case=Dat Number=Plur
+forst/N forsts Case=Gen Number=Sing
+turm/N turms Case=Gen Number=Sing
+inlett/N inlettes Case=Gen Number=Sing
+leib/N leibes Case=Gen Number=Sing
+baryt/N baryten Case=Dat Number=Plur
+isoton/N isotons Case=Gen Number=Sing
+wurm/N wurms Case=Gen Number=Sing
+verlag/N verlagen Case=Dat Number=Plur
+flügel/N flügeln Case=Dat Number=Plur
+stift/N stifts Case=Gen Number=Sing
+atrazin/N atrazinen Case=Dat Number=Plur
+heiland/N heilandes Case=Gen Number=Sing
+öhr/N öhres Case=Gen Number=Sing
+[mixed]
+leugnen/V ver- verleugnen/V verleugnest Mood=Ind Number=Sing Person=2 Tense=Pres
+betrag/N fehl- fehlbetrag/N fehlbetrags Case=Gen Number=Sing
+drucken/V be- bedrucken/V bedrucktest Mood=Ind Number=Sing Person=2 Tense=Past
+wiegen/V ver- verwiegen/V verwogst Mood=Ind Number=Sing Person=2 Tense=Past
+band/N -el bändel/N bändels Case=Gen Number=Sing
+zentrum/N -ieren zentrieren/V zentrierst Mood=Ind Number=Sing Person=2 Tense=Pres
+schein/N -en scheinen/N scheinens Case=Gen Number=Sing
+pennen/V ver- verpennen/V verpennst Mood=Ind Number=Sing Person=2 Tense=Pres
+wagen/N -er wagner/N wagners Case=Gen Number=Sing
+satz/N haupt- hauptsatz/N hauptsätzen Case=Dat Number=Plur
+seiltanz/N -er seiltänzer/N seiltänzers Case=Gen Number=Sing
+kuppeln/V ver- verkuppeln/V verkuppelst Mood=Ind Number=Sing Person=2 Tense=Pres
+reform/N -er reformer/N reformers Case=Gen Number=Sing
+schauern/V er- erschauern/V erschauerst Mood=Ind Number=Sing Person=2 Tense=Pres
+just/D -ieren justieren/V justiertest Mood=Ind Number=Sing Person=2 Tense=Past
+gans/N -chen gänschen/N gänschens Case=Gen Number=Sing
+streben/V er- erstreben/V erstrebtest Mood=Ind Number=Sing Person=2 Tense=Past
+benzoe/N -in benzin/N benzinen Case=Dat Number=Plur
+druck/N aus- ausdruck/N ausdruckes Case=Gen Number=Sing
+teil/N einzel- einzelteil/N einzelteils Case=Gen Number=Sing
+wucht/N -en wuchten/N wuchtens Case=Gen Number=Sing
+rinnen/V ge- gerinnen/V gerannst Mood=Ind Number=Sing Person=2 Tense=Past
+schnitt/N ab- abschnitt/N abschnittes Case=Gen Number=Sing
+ader/N -chen äderchen/N äderchens Case=Gen Number=Sing
+wiege/N -eln wiegeln/V wiegeltest Mood=Ind Number=Sing Person=2 Tense=Past
+schwatzen/V -er schwätzer/N schwätzers Case=Gen Number=Sing
+metall/N bi- bimetall/N bimetallen Case=Dat Number=Plur
+einwecken/V -er einwecker/N einweckern Case=Dat Number=Plur
+härten/V ver- verhärten/V verhärtest Mood=Ind Number=Sing Person=2 Tense=Pres
+hemmen/V ent- enthemmen/V enthemmtest Mood=Ind Number=Sing Person=2 Tense=Past
+faulen/V ver- verfaulen/V verfaultest Mood=Ind Number=Sing Person=2 Tense=Past
+wirken/V er- erwirken/V erwirkst Mood=Ind Number=Sing Person=2 Tense=Pres
+gas/N ab- abgas/N abgasen Case=Dat Number=Plur
+weise/A -tum weistum/N weistümern Case=Dat Number=Plur
+bausch/N -el beuschel/N beuscheln Case=Dat Number=Plur
+telefon/N -at telefonat/N telefonaten Case=Dat Number=Plur
+dosis/N -ieren dosieren/V dosierst Mood=Ind Number=Sing Person=2 Tense=Pres
+fass/N -chen fässchen/N fässchens Case=Gen Number=Sing
+lingen/V miss- misslingen/V misslingst Mood=Ind Number=Sing Person=2 Tense=Pres
+tattern/V -rich tatterich/N tatterichs Case=Gen Number=Sing
+[ambiguous]
+knick/N knicke Case=Nom,Number=Plur Case=Acc,Number=Plur
+tasse/N tassen Case=Nom,Number=Plur Case=Acc,Number=Plur
+ross/N rösser Case=Nom,Number=Plur Case=Acc,Number=Plur
+report/N reporte Case=Nom,Number=Plur Case=Acc,Number=Plur
+stoff/N stoffe Case=Nom,Number=Plur Case=Acc,Number=Plur
+akku/N akkus Case=Nom,Number=Plur Case=Acc,Number=Plur
+buxe/N buxen Case=Nom,Number=Plur Case=Acc,Number=Plur
+elch/N elche Case=Nom,Number=Plur Case=Acc,Number=Plur
+topf/N töpfe Case=Nom,Number=Plur Case=Acc,Number=Plur
+bann/N banne Case=Nom,Number=Plur Case=Acc,Number=Plur
+nabe/N naben Case=Nom,Number=Plur Case=Acc,Number=Plur
+pint/N pinte Case=Nom,Number=Plur Case=Acc,Number=Plur
+tablet/N tablets Case=Nom,Number=Plur Case=Acc,Number=Plur
+brief/N briefe Case=Nom,Number=Plur Case=Acc,Number=Plur
+alaun/N alaune Case=Nom,Number=Plur Case=Acc,Number=Plur
+lunte/N lunten Case=Nom,Number=Plur Case=Acc,Number=Plur
+lüge/N lügen Case=Nom,Number=Plur Case=Acc,Number=Plur
+zahn/N zähne Case=Nom,Number=Plur Case=Acc,Number=Plur
+psalm/N psalmen Case=Nom,Number=Plur Case=Acc,Number=Plur
+zinne/N zinnen Case=Nom,Number=Plur Case=Acc,Number=Plur
+[simple]
+mieder tweet rechen engel axiom droge traufe kluft patt robbe
+anilin schrei jubel maut fackel litze konzil iltis harem reiz
+sucht schelm taufe hanf geiß freude sakko bogen drink sau
+taube hotel zander prinz pokal hammel ried wams ballen zyklon
+muße siphon kuss qualle truppe meute spalte job maß krabbe
+[unknown]
+bilpogheit tekmibkeit momvetbar rabdulchen pivgopung rutputlich tekvorten nubdinen dermabern lensuber
+duspekheit pusmebkeit butgokbar keglapchen visnugung nispoplich vogsonten giptomen bidsatern gesneter
+gobmudheit nekveskeit silmudbar betbeschen gerdobung dadtiklich bivtivten paksusen tugrugern vodkuker
+sennomheit keglovkeit lodgombar pimserchen nemmekung vovtollich vubtedten kitlaten kinborern resvaser
+rimludheit lidlenkeit busgegbar rebmigchen repdigung bogruklich disvalten vosbilen rudgunern tolsaler

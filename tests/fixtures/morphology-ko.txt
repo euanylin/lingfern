@@ -1,0 +1,301 @@
+# group / surface / structure / required features (tab-separated)
+past-다	갔다	V(V(V:가다,-았),-다)	Tense=Past Mood=Ind
+past-어요	갔어요	V(V(V:가다,-았),-어요)	Tense=Past Polite=Form
+past-습니다	갔습니다	V(V(V:가다,-았),-습니다)	Tense=Past Polite=Form
+past-지만	갔지만	V(V(V:가다,-았),-지만)	Tense=Past VerbForm=Conv
+past-다	왔다	V(V(V:오다,-았),-다)	Tense=Past Mood=Ind
+past-어요	왔어요	V(V(V:오다,-았),-어요)	Tense=Past Polite=Form
+past-습니다	왔습니다	V(V(V:오다,-았),-습니다)	Tense=Past Polite=Form
+past-지만	왔지만	V(V(V:오다,-았),-지만)	Tense=Past VerbForm=Conv
+past-다	먹었다	V(V(V:먹다,-었),-다)	Tense=Past Mood=Ind
+past-어요	먹었어요	V(V(V:먹다,-었),-어요)	Tense=Past Polite=Form
+past-습니다	먹었습니다	V(V(V:먹다,-었),-습니다)	Tense=Past Polite=Form
+past-지만	먹었지만	V(V(V:먹다,-었),-지만)	Tense=Past VerbForm=Conv
+past-다	읽었다	V(V(V:읽다,-었),-다)	Tense=Past Mood=Ind
+past-어요	읽었어요	V(V(V:읽다,-었),-어요)	Tense=Past Polite=Form
+past-습니다	읽었습니다	V(V(V:읽다,-었),-습니다)	Tense=Past Polite=Form
+past-지만	읽었지만	V(V(V:읽다,-었),-지만)	Tense=Past VerbForm=Conv
+past-다	잤다	V(V(V:자다,-았),-다)	Tense=Past Mood=Ind
+past-어요	잤어요	V(V(V:자다,-았),-어요)	Tense=Past Polite=Form
+past-습니다	잤습니다	V(V(V:자다,-았),-습니다)	Tense=Past Polite=Form
+past-지만	잤지만	V(V(V:자다,-았),-지만)	Tense=Past VerbForm=Conv
+past-다	썼다	V(V(V:쓰다,-었),-다)	Tense=Past Mood=Ind
+past-어요	썼어요	V(V(V:쓰다,-었),-어요)	Tense=Past Polite=Form
+past-습니다	썼습니다	V(V(V:쓰다,-었),-습니다)	Tense=Past Polite=Form
+past-지만	썼지만	V(V(V:쓰다,-었),-지만)	Tense=Past VerbForm=Conv
+past-다	봤다	V(V(V:보다,-았),-다)	Tense=Past Mood=Ind
+past-어요	봤어요	V(V(V:보다,-았),-어요)	Tense=Past Polite=Form
+past-습니다	봤습니다	V(V(V:보다,-았),-습니다)	Tense=Past Polite=Form
+past-지만	봤지만	V(V(V:보다,-았),-지만)	Tense=Past VerbForm=Conv
+past-다	마셨다	V(V(V:마시다,-었),-다)	Tense=Past Mood=Ind
+past-어요	마셨어요	V(V(V:마시다,-었),-어요)	Tense=Past Polite=Form
+past-습니다	마셨습니다	V(V(V:마시다,-었),-습니다)	Tense=Past Polite=Form
+past-지만	마셨지만	V(V(V:마시다,-었),-지만)	Tense=Past VerbForm=Conv
+past-다	들었다	V(V(V:듣다,-었),-다)	Tense=Past Mood=Ind
+past-어요	들었어요	V(V(V:듣다,-었),-어요)	Tense=Past Polite=Form
+past-습니다	들었습니다	V(V(V:듣다,-었),-습니다)	Tense=Past Polite=Form
+past-지만	들었지만	V(V(V:듣다,-었),-지만)	Tense=Past VerbForm=Conv
+past-다	걸었다	V(V(V:걷다,-었),-다)	Tense=Past Mood=Ind
+past-어요	걸었어요	V(V(V:걷다,-었),-어요)	Tense=Past Polite=Form
+past-습니다	걸었습니다	V(V(V:걷다,-었),-습니다)	Tense=Past Polite=Form
+past-지만	걸었지만	V(V(V:걷다,-었),-지만)	Tense=Past VerbForm=Conv
+past-다	했다	V(V(V:하다,-였),-다)	Tense=Past Mood=Ind
+past-어요	했어요	V(V(V:하다,-였),-어요)	Tense=Past Polite=Form
+past-습니다	했습니다	V(V(V:하다,-였),-습니다)	Tense=Past Polite=Form
+past-지만	했지만	V(V(V:하다,-였),-지만)	Tense=Past VerbForm=Conv
+past-다	만들었다	V(V(V:만들다,-었),-다)	Tense=Past Mood=Ind
+past-어요	만들었어요	V(V(V:만들다,-었),-어요)	Tense=Past Polite=Form
+past-습니다	만들었습니다	V(V(V:만들다,-었),-습니다)	Tense=Past Polite=Form
+past-지만	만들었지만	V(V(V:만들다,-었),-지만)	Tense=Past VerbForm=Conv
+past-다	배웠다	V(V(V:배우다,-었),-다)	Tense=Past Mood=Ind
+past-어요	배웠어요	V(V(V:배우다,-었),-어요)	Tense=Past Polite=Form
+past-습니다	배웠습니다	V(V(V:배우다,-었),-습니다)	Tense=Past Polite=Form
+past-지만	배웠지만	V(V(V:배우다,-었),-지만)	Tense=Past VerbForm=Conv
+past-다	찾았다	V(V(V:찾다,-았),-다)	Tense=Past Mood=Ind
+past-어요	찾았어요	V(V(V:찾다,-았),-어요)	Tense=Past Polite=Form
+past-습니다	찾았습니다	V(V(V:찾다,-았),-습니다)	Tense=Past Polite=Form
+past-지만	찾았지만	V(V(V:찾다,-았),-지만)	Tense=Past VerbForm=Conv
+past-다	살았다	V(V(V:살다,-았),-다)	Tense=Past Mood=Ind
+past-어요	살았어요	V(V(V:살다,-았),-어요)	Tense=Past Polite=Form
+past-습니다	살았습니다	V(V(V:살다,-았),-습니다)	Tense=Past Polite=Form
+past-지만	살았지만	V(V(V:살다,-았),-지만)	Tense=Past VerbForm=Conv
+past-다	놀았다	V(V(V:놀다,-았),-다)	Tense=Past Mood=Ind
+past-어요	놀았어요	V(V(V:놀다,-았),-어요)	Tense=Past Polite=Form
+past-습니다	놀았습니다	V(V(V:놀다,-았),-습니다)	Tense=Past Polite=Form
+past-지만	놀았지만	V(V(V:놀다,-았),-지만)	Tense=Past VerbForm=Conv
+past-다	열었다	V(V(V:열다,-었),-다)	Tense=Past Mood=Ind
+past-어요	열었어요	V(V(V:열다,-었),-어요)	Tense=Past Polite=Form
+past-습니다	열었습니다	V(V(V:열다,-었),-습니다)	Tense=Past Polite=Form
+past-지만	열었지만	V(V(V:열다,-었),-지만)	Tense=Past VerbForm=Conv
+past-다	닫았다	V(V(V:닫다,-았),-다)	Tense=Past Mood=Ind
+past-어요	닫았어요	V(V(V:닫다,-았),-어요)	Tense=Past Polite=Form
+past-습니다	닫았습니다	V(V(V:닫다,-았),-습니다)	Tense=Past Polite=Form
+past-지만	닫았지만	V(V(V:닫다,-았),-지만)	Tense=Past VerbForm=Conv
+past-다	공부했다	V(V(V:공부하다,-였),-다)	Tense=Past Mood=Ind
+past-어요	공부했어요	V(V(V:공부하다,-였),-어요)	Tense=Past Polite=Form
+past-습니다	공부했습니다	V(V(V:공부하다,-였),-습니다)	Tense=Past Polite=Form
+past-지만	공부했지만	V(V(V:공부하다,-였),-지만)	Tense=Past VerbForm=Conv
+past-다	일했다	V(V(V:일하다,-였),-다)	Tense=Past Mood=Ind
+past-어요	일했어요	V(V(V:일하다,-였),-어요)	Tense=Past Polite=Form
+past-습니다	일했습니다	V(V(V:일하다,-였),-습니다)	Tense=Past Polite=Form
+past-지만	일했지만	V(V(V:일하다,-였),-지만)	Tense=Past VerbForm=Conv
+past-다	기다렸다	V(V(V:기다리다,-었),-다)	Tense=Past Mood=Ind
+past-어요	기다렸어요	V(V(V:기다리다,-었),-어요)	Tense=Past Polite=Form
+past-습니다	기다렸습니다	V(V(V:기다리다,-었),-습니다)	Tense=Past Polite=Form
+past-지만	기다렸지만	V(V(V:기다리다,-었),-지만)	Tense=Past VerbForm=Conv
+past-다	씻었다	V(V(V:씻다,-었),-다)	Tense=Past Mood=Ind
+past-어요	씻었어요	V(V(V:씻다,-었),-어요)	Tense=Past Polite=Form
+past-습니다	씻었습니다	V(V(V:씻다,-었),-습니다)	Tense=Past Polite=Form
+past-지만	씻었지만	V(V(V:씻다,-었),-지만)	Tense=Past VerbForm=Conv
+past-다	줬다	V(V(V:주다,-었),-다)	Tense=Past Mood=Ind
+past-어요	줬어요	V(V(V:주다,-었),-어요)	Tense=Past Polite=Form
+past-습니다	줬습니다	V(V(V:주다,-었),-습니다)	Tense=Past Polite=Form
+past-지만	줬지만	V(V(V:주다,-었),-지만)	Tense=Past VerbForm=Conv
+past-다	받았다	V(V(V:받다,-았),-다)	Tense=Past Mood=Ind
+past-어요	받았어요	V(V(V:받다,-았),-어요)	Tense=Past Polite=Form
+past-습니다	받았습니다	V(V(V:받다,-았),-습니다)	Tense=Past Polite=Form
+past-지만	받았지만	V(V(V:받다,-았),-지만)	Tense=Past VerbForm=Conv
+past-다	탔다	V(V(V:타다,-았),-다)	Tense=Past Mood=Ind
+past-어요	탔어요	V(V(V:타다,-았),-어요)	Tense=Past Polite=Form
+past-습니다	탔습니다	V(V(V:타다,-았),-습니다)	Tense=Past Polite=Form
+past-지만	탔지만	V(V(V:타다,-았),-지만)	Tense=Past VerbForm=Conv
+past-다	불렀다	V(V(V:부르다,-었),-다)	Tense=Past Mood=Ind
+past-어요	불렀어요	V(V(V:부르다,-었),-어요)	Tense=Past Polite=Form
+past-습니다	불렀습니다	V(V(V:부르다,-었),-습니다)	Tense=Past Polite=Form
+past-지만	불렀지만	V(V(V:부르다,-었),-지만)	Tense=Past VerbForm=Conv
+past-다	바빴다	Adj(Adj(Adj:바쁘다,-았),-다)	Tense=Past Mood=Ind
+past-어요	바빴어요	Adj(Adj(Adj:바쁘다,-았),-어요)	Tense=Past Polite=Form
+past-습니다	바빴습니다	Adj(Adj(Adj:바쁘다,-았),-습니다)	Tense=Past Polite=Form
+past-지만	바빴지만	Adj(Adj(Adj:바쁘다,-았),-지만)	Tense=Past VerbForm=Conv
+past-다	추웠다	Adj(Adj(Adj:춥다,-었),-다)	Tense=Past Mood=Ind
+past-어요	추웠어요	Adj(Adj(Adj:춥다,-었),-어요)	Tense=Past Polite=Form
+past-습니다	추웠습니다	Adj(Adj(Adj:춥다,-었),-습니다)	Tense=Past Polite=Form
+past-지만	추웠지만	Adj(Adj(Adj:춥다,-었),-지만)	Tense=Past VerbForm=Conv
+past-다	작았다	Adj(Adj(Adj:작다,-았),-다)	Tense=Past Mood=Ind
+past-어요	작았어요	Adj(Adj(Adj:작다,-았),-어요)	Tense=Past Polite=Form
+past-습니다	작았습니다	Adj(Adj(Adj:작다,-았),-습니다)	Tense=Past Polite=Form
+past-지만	작았지만	Adj(Adj(Adj:작다,-았),-지만)	Tense=Past VerbForm=Conv
+past-다	컸다	Adj(Adj(Adj:크다,-었),-다)	Tense=Past Mood=Ind
+past-어요	컸어요	Adj(Adj(Adj:크다,-었),-어요)	Tense=Past Polite=Form
+past-습니다	컸습니다	Adj(Adj(Adj:크다,-었),-습니다)	Tense=Past Polite=Form
+past-지만	컸지만	Adj(Adj(Adj:크다,-었),-지만)	Tense=Past VerbForm=Conv
+case	학생이	N(N:학생,-이)	Case=Nom
+case	학생을	N(N:학생,-을)	Case=Acc
+plural-case	학생들을	N(N(N:학생,-들),-을)	Number=Plur Case=Acc
+case	선생님이	N(N:선생님,-이)	Case=Nom
+case	선생님을	N(N:선생님,-을)	Case=Acc
+plural-case	선생님들을	N(N(N:선생님,-들),-을)	Number=Plur Case=Acc
+case	아이가	N(N:아이,-가)	Case=Nom
+case	아이를	N(N:아이,-를)	Case=Acc
+plural-case	아이들을	N(N(N:아이,-들),-을)	Number=Plur Case=Acc
+case	책이	N(N:책,-이)	Case=Nom
+case	책을	N(N:책,-을)	Case=Acc
+plural-case	책들을	N(N(N:책,-들),-을)	Number=Plur Case=Acc
+case	친구가	N(N:친구,-가)	Case=Nom
+case	친구를	N(N:친구,-를)	Case=Acc
+plural-case	친구들을	N(N(N:친구,-들),-을)	Number=Plur Case=Acc
+case	학교가	N(N:학교,-가)	Case=Nom
+case	학교를	N(N:학교,-를)	Case=Acc
+plural-case	학교들을	N(N(N:학교,-들),-을)	Number=Plur Case=Acc
+case	사람이	N(N:사람,-이)	Case=Nom
+case	사람을	N(N:사람,-을)	Case=Acc
+plural-case	사람들을	N(N(N:사람,-들),-을)	Number=Plur Case=Acc
+case	도시가	N(N:도시,-가)	Case=Nom
+case	도시를	N(N:도시,-를)	Case=Acc
+plural-case	도시들을	N(N(N:도시,-들),-을)	Number=Plur Case=Acc
+case	가방이	N(N:가방,-이)	Case=Nom
+case	가방을	N(N:가방,-을)	Case=Acc
+plural-case	가방들을	N(N(N:가방,-들),-을)	Number=Plur Case=Acc
+case	사진이	N(N:사진,-이)	Case=Nom
+case	사진을	N(N:사진,-을)	Case=Acc
+plural-case	사진들을	N(N(N:사진,-들),-을)	Number=Plur Case=Acc
+case	강아지가	N(N:강아지,-가)	Case=Nom
+case	강아지를	N(N:강아지,-를)	Case=Acc
+plural-case	강아지들을	N(N(N:강아지,-들),-을)	Number=Plur Case=Acc
+case	고양이가	N(N:고양이,-가)	Case=Nom
+case	고양이를	N(N:고양이,-를)	Case=Acc
+plural-case	고양이들을	N(N(N:고양이,-들),-을)	Number=Plur Case=Acc
+case	꽃이	N(N:꽃,-이)	Case=Nom
+case	꽃을	N(N:꽃,-을)	Case=Acc
+plural-case	꽃들을	N(N(N:꽃,-들),-을)	Number=Plur Case=Acc
+case	바다가	N(N:바다,-가)	Case=Nom
+case	바다를	N(N:바다,-를)	Case=Acc
+plural-case	바다들을	N(N(N:바다,-들),-을)	Number=Plur Case=Acc
+case	나라가	N(N:나라,-가)	Case=Nom
+case	나라를	N(N:나라,-를)	Case=Acc
+plural-case	나라들을	N(N(N:나라,-들),-을)	Number=Plur Case=Acc
+case	사과가	N(N:사과,-가)	Case=Nom
+case	사과를	N(N:사과,-를)	Case=Acc
+plural-case	사과들을	N(N(N:사과,-들),-을)	Number=Plur Case=Acc
+case	공원이	N(N:공원,-이)	Case=Nom
+case	공원을	N(N:공원,-을)	Case=Acc
+plural-case	공원들을	N(N(N:공원,-들),-을)	Number=Plur Case=Acc
+case	책상이	N(N:책상,-이)	Case=Nom
+case	책상을	N(N:책상,-을)	Case=Acc
+plural-case	책상들을	N(N(N:책상,-들),-을)	Number=Plur Case=Acc
+case	여자가	N(N:여자,-가)	Case=Nom
+case	여자를	N(N:여자,-를)	Case=Acc
+plural-case	여자들을	N(N(N:여자,-들),-을)	Number=Plur Case=Acc
+case	남자가	N(N:남자,-가)	Case=Nom
+case	남자를	N(N:남자,-를)	Case=Acc
+plural-case	남자들을	N(N(N:남자,-들),-을)	Number=Plur Case=Acc
+honorific	오셨다	V(V(V(V:오다,-시),-었),-다)	Honorific=Yes Tense=Past
+connective	오고	V(V:오다,-고)	VerbForm=Conv
+honorific	가셨다	V(V(V(V:가다,-시),-었),-다)	Honorific=Yes Tense=Past
+connective	가고	V(V:가다,-고)	VerbForm=Conv
+honorific	보셨다	V(V(V(V:보다,-시),-었),-다)	Honorific=Yes Tense=Past
+connective	보고	V(V:보다,-고)	VerbForm=Conv
+honorific	주셨다	V(V(V(V:주다,-시),-었),-다)	Honorific=Yes Tense=Past
+connective	주고	V(V:주다,-고)	VerbForm=Conv
+honorific	읽으셨다	V(V(V(V:읽다,-으시),-었),-다)	Honorific=Yes Tense=Past
+connective	읽고	V(V:읽다,-고)	VerbForm=Conv
+honorific	먹으셨다	V(V(V(V:먹다,-으시),-었),-다)	Honorific=Yes Tense=Past
+connective	먹고	V(V:먹다,-고)	VerbForm=Conv
+honorific	받으셨다	V(V(V(V:받다,-으시),-었),-다)	Honorific=Yes Tense=Past
+connective	받고	V(V:받다,-고)	VerbForm=Conv
+honorific	하셨다	V(V(V(V:하다,-시),-었),-다)	Honorific=Yes Tense=Past
+connective	하고	V(V:하다,-고)	VerbForm=Conv
+honorific	쓰셨다	V(V(V(V:쓰다,-시),-었),-다)	Honorific=Yes Tense=Past
+connective	쓰고	V(V:쓰다,-고)	VerbForm=Conv
+honorific	찾으셨다	V(V(V(V:찾다,-으시),-었),-다)	Honorific=Yes Tense=Past
+connective	찾고	V(V:찾다,-고)	VerbForm=Conv
+simple	나
+simple	너
+simple	저
+simple	물
+simple	차
+simple	산
+simple	달
+simple	배
+simple	말
+simple	집
+simple	소
+simple	눈
+simple	길
+simple	빛
+simple	돌
+simple	개
+simple	밤
+simple	낮
+simple	밥
+simple	불
+simple	해
+simple	손
+simple	방
+simple	발
+simple	쌀
+simple	날
+simple	팔
+simple	귀
+simple	코
+simple	땅
+simple	꿈
+simple	몸
+simple	옷
+simple	강
+simple	공
+simple	문
+simple	죽
+simple	빵
+simple	뼈
+simple	입
+simple	등
+simple	피
+simple	돈
+simple	비
+simple	맘
+simple	잎
+simple	옆
+simple	천
+simple	애
+simple	숲
+challenge	쟈킵었다
+challenge	쟈킵에서
+challenge	쟈킵들에게
+challenge	쟈킵습니다
+challenge	쟈킵지만
+challenge	쯔린었다
+challenge	쯔린에서
+challenge	쯔린들에게
+challenge	쯔린습니다
+challenge	쯔린지만
+challenge	궤즈었다
+challenge	궤즈에서
+challenge	궤즈들에게
+challenge	궤즈습니다
+challenge	궤즈지만
+challenge	걜뮤었다
+challenge	걜뮤에서
+challenge	걜뮤들에게
+challenge	걜뮤습니다
+challenge	걜뮤지만
+challenge	쯔갭었다
+challenge	쯔갭에서
+challenge	쯔갭들에게
+challenge	쯔갭습니다
+challenge	쯔갭지만
+challenge	림큘었다
+challenge	림큘에서
+challenge	림큘들에게
+challenge	림큘습니다
+challenge	림큘지만
+challenge	훼넬었다
+challenge	훼넬에서
+challenge	훼넬들에게
+challenge	훼넬습니다
+challenge	훼넬지만
+challenge	넴쥬었다
+challenge	넴쥬에서
+challenge	넴쥬들에게
+challenge	넴쥬습니다
+challenge	넴쥬지만
+challenge	드캅었다
+challenge	드캅에서
+challenge	드캅들에게
+challenge	드캅습니다
+challenge	드캅지만
+challenge	킴랴었다
+challenge	킴랴에서
+challenge	킴랴들에게
+challenge	킴랴습니다
+challenge	킴랴지만

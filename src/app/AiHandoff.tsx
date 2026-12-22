@@ -7,6 +7,7 @@ import { feedbackNotes, saveFeedbackNote, type Attempt, type FeedbackNote } from
 import { prepareFeedback } from '../shared/ai-feedback';
 import { practiceLocale, answerText, correctAnswerText, explanationText, type Lesson, type Locale, type Question } from '../shared/content';
 import { copy } from './i18n';
+import { PracticeFeedback } from './api/PracticeFeedback';
 import { SharingUpload } from './SharingUpload';
 import { downloadTextFile } from './downloadTextFile';
 
@@ -15,6 +16,7 @@ const labels = messages('aiHandoff');
 
 export function AiHandoff({ locale, lesson, material, question, attempt }: { locale: Locale; lesson: Lesson; material: Lesson['materials'][number]; question: Question; attempt: Attempt }) {
   const t = labels[locale];
+  const [open,setOpen]=useState(false);
   const [request, setRequest] = useState(0);
   const [included, setIncluded] = useState({ goal: true, material: true, task: true, response: true, feedback: true });
   const materialInput = useRef<HTMLTextAreaElement>(null);
@@ -22,6 +24,8 @@ export function AiHandoff({ locale, lesson, material, question, attempt }: { loc
   const [message, setMessage] = useState('');
   const [pasted, setPasted] = useState('');
   const feedbackInput = useRef<HTMLTextAreaElement>(null);
+  const review = useRef<HTMLDivElement>(null);
+  const focusReply = useRef(false);
   const focusAfterSave = useRef<'input' | HTMLButtonElement | undefined>(undefined);
   const [pending, setPending] = useState<{ kind: FeedbackNote['kind']; content: string; unknownReferences: boolean }>();
   const processing = useRef(false);
@@ -31,6 +35,11 @@ export function AiHandoff({ locale, lesson, material, question, attempt }: { loc
   useLayoutEffect(() => {
     // The saved preview can unmount, and the controls cannot receive focus until the busy state commits.
     if (busy) return;
+    if (focusReply.current && pending) {
+      focusReply.current=false;
+      review.current?.focus({preventScroll:true});
+      review.current?.scrollIntoView({block:'nearest'});
+    }
     const target = focusAfterSave.current;
     focusAfterSave.current = undefined;
     if (!target || document.activeElement !== document.body) return;
@@ -94,17 +103,33 @@ export function AiHandoff({ locale, lesson, material, question, attempt }: { loc
   const markdown = [`# Lingfern`, ...sections.map(({ label, text }) => `## ${label}\n${text}`), `## ${t.request}\n${requests[locale][request]}`].join('\n\n');
   const json = JSON.stringify({ product: 'Lingfern', sections, request: requests[locale][request] }, null, 2);
   const tooLarge = Math.max(new TextEncoder().encode(markdown).length, new TextEncoder().encode(json).length) > 64 * 1024;
-  return <AnimatedDetails className="ai-handoff"><summary>{t.title}</summary><p className="muted">{t.intro}</p>
+  return <AnimatedDetails className="ai-handoff" onExpandedChange={setOpen}><summary>{t.title}</summary><p className="muted">{t.intro}</p>
     <fieldset><legend>{t.request}</legend>{requests[locale].map((label, index) => <label className="ai-request" key={label}><input type="radio" name={`ai-request-${attempt.id}`} checked={request === index} onChange={() => setRequest(index)}/>{label}</label>)}</fieldset>
     <fieldset><legend>{t.preview}</legend><div className="ai-select">{(Object.keys(included) as (keyof typeof included)[]).map(key => <label key={key}><input type="checkbox" checked={included[key]} onChange={event => setIncluded(previous => ({ ...previous, [key]: event.target.checked }))}/>{t[key]}</label>)}</div>
       {included.material && <AnimatedDetails className="ai-excerpt"><summary>{t.excerpt}</summary><label htmlFor={`ai-material-${attempt.id}`}>{t.material}</label><textarea autoComplete="off" ref={materialInput} id={`ai-material-${attempt.id}`} readOnly value={materialText} rows={5}/><div className="ai-actions"><button className="button" type="button" onClick={applyExcerpt}>{t.applyExcerpt}</button>{materialExcerpt !== null && <button className="button" type="button" onClick={() => setMaterialExcerpt(null)}>{t.fullMaterial}</button>}</div></AnimatedDetails>}
     </fieldset>
     <article className="ai-preview"><h3>{t.preview}</h3><p><strong>Lingfern</strong></p>{sections.map(({ label, text }) => <section key={label}><h4>{label}</h4>{label === t.source && isGutenbergSource(material.credit?.sourceUrl) ? <><p>{sourceCredit}</p><GutenbergLicence sourceUrl={material.credit?.sourceUrl} locale={locale}/></> : <p>{text}</p>}</section>)}<section><h4>{t.request}</h4><p>{requests[locale][request]}</p></section></article>
     {tooLarge && <p role="alert" className="error">{t.tooLarge}</p>}
+    {open && !tooLarge && !busy && !pending && !pasted && <PracticeFeedback key={attempt.id+json} locale={locale} skill={lesson.skill}
+      attempt={attempt} instruction={requests[locale][request]} sections={sections} onReply={content=>{
+        setPending({kind:'text',content,unknownReferences:false});
+        setMessage('');
+        focusReply.current=true;
+      }}/>}
     <div className="ai-actions"><button className="button" type="button" disabled={tooLarge} onClick={() => void (navigator.clipboard?.writeText(markdown) ?? Promise.reject()).then(() => setMessage(t.copied)).catch(() => setMessage(t.failed))}>{t.copy}</button><button className="button" type="button" disabled={tooLarge} onClick={() => downloadTextFile('lingfern-context.md', markdown, 'text/markdown;charset=utf-8')}>{t.markdown}</button><button className="button" type="button" disabled={tooLarge} onClick={() => downloadTextFile('lingfern-context.json', json, 'application/json')}>{t.json}</button>{typeof navigator.share === 'function' && <button className="button" type="button" disabled={tooLarge} onClick={() => void navigator.share({ text: markdown }).catch(() => setMessage(t.failed))}>{t.share}</button>}</div>
     <SharingUpload key={`${attempt.profileId}:${attempt.id}:${contentText(lesson.title, locale)}:${markdown}`} locale={locale} profileId={attempt.profileId} attemptId={attempt.id} title={contentText(lesson.title, locale)} text={markdown}/>
     <section className="ai-import"><h3>{t.importTitle}</h3><label htmlFor={`ai-paste-${attempt.id}`}>{t.paste}</label><textarea autoComplete="off" ref={feedbackInput} id={`ai-paste-${attempt.id}`} disabled={busy} value={pasted} onChange={event => { setPasted(event.target.value); setPending(undefined); setMessage(''); }} rows={5}/><div className="ai-actions"><button className="button" type="button" disabled={busy} onClick={previewPlainText}>{t.review}</button><label className="backup-file-label"><input className="sr-only" type="file" accept=".json,application/json" disabled={busy} aria-label={t.structured} onChange={event => { void previewJson(event.target.files?.[0]); event.target.value = ''; }}/><span className="button backup-file-button">{t.structured}</span></label></div>
-      {pending && <div className="ai-preview"><h4>{t.review}</h4><p>{pending.content}</p>{pending.unknownReferences && <p className="muted">{t.unknown}</p>}<button className="button" type="button" disabled={busy} onClick={event => void saveNote(event.currentTarget)}>{t.save}</button></div>}
+      {pending && <div ref={review} tabIndex={-1} className="ai-preview">
+        <h4>{t.review}</h4><p>{pending.content}</p>{pending.unknownReferences && <p className="muted">{t.unknown}</p>}
+        <div className="ai-actions">
+          <button className="button" type="button" disabled={busy} onClick={event => void saveNote(event.currentTarget)}>{t.save}</button>
+          <button className="button" type="button" disabled={busy} onClick={()=>{
+            focusAfterSave.current='input';
+            setPending(undefined);
+            setMessage('');
+          }}>{messages('writing')[locale].cancel}</button>
+        </div>
+      </div>}
       {notes.length > 0 && <div><h4>{t.notes}</h4>{notes.map(note => <div className="ai-preview" key={note.id}><p>{note.content}</p>{note.unknownReferences && <p className="muted">{t.unknown}</p>}</div>)}</div>}
     </section><p role="status" aria-live="polite">{message}</p>
   </AnimatedDetails>;

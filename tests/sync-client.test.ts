@@ -39,12 +39,12 @@ it('upgrades older bindings without a new prompt, rescanning the same commit for
   await db.table('syncDownloads').put({ ...scope, profileId: 'p', format: 7, commit, cursor: 'legacy', nextCursor: 'legacy-page' });
   vi.stubGlobal('fetch', async (path: string, init: RequestInit) => {
     if (path === '/api/session') return Response.json(summary);
-    expect(new Headers(init.headers).get('X-Lingfern-Sync')).toBe('10');
+    expect(new Headers(init.headers).get('X-Lingfern-Sync')).toBe('11');
     expect(path).not.toMatch(/cursor=|sinceCommit=/);
     return Response.json({ scope, commit, cursor: 'current', total: 0, files: [], batches: [] });
   });
   await downloadSyncPage('p', scope);
-  expect(await db.table('syncDownloads').toArray()).toMatchObject([{ format: 10, cursor: 'current' }]);
+  expect(await db.table('syncDownloads').toArray()).toMatchObject([{ format: 11, cursor: 'current' }]);
 });
 
 it('a stale tab cannot rotate the consent of a newer binding back to its old session', async () => {

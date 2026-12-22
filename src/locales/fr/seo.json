@@ -3,9 +3,9 @@
   "dictionary": "Recherchez des mots et expressions en anglais, lisez les exemples et ajoutez un sens aux favoris. Téléchargez Open English WordNet pour un accès hors ligne.",
   "ipa": "Explorez les sons de 13 langues dans le tableau phonétique IPA. Écoutez les sons et les mots enregistrés, puis comparez deux langues en vue détaillée.",
   "grammar": "Recherchez un mot dans le dictionnaire d’usage anglais ou parcourez l’index. Comparez des expressions proches à l’aide de structures, d’exemples et de pièges à éviter.",
-  "trees": "Analysez la syntaxe des phrases et la formation des mots en anglais. Modifiez et exportez vos arbres ou demandez à l’IA de les vérifier.",
+  "trees": "Analysez sur votre appareil la syntaxe anglaise et la formation des mots dans 26 langues. Comparez et exportez vos arbres en JSON, SVG, PDF ou LaTeX.",
   "writing": "Modifiez des fichiers Word (DOCX) et des brouillons Markdown en mode page. Retrouvez les versions enregistrées sur cet appareil ou demandez conseil à l’IA.",
-  "about": "Découvrez en anglais Lingfern, ses composants libres, les sources et licences des ressources et des enregistrements, ainsi que les coordonnées du projet.",
+  "about": "Découvrez en anglais les outils de Lingfern, le stockage hors ligne, la synchronisation et l’IA en option, les sources, les licences et les coordonnées.",
   "today": "Lisez la citation du jour et choisissez les thèmes, les supports et les questions pour travailler la compréhension écrite, orale ou les deux.",
   "start": "Choisissez la langue de l’interface, vos objectifs et vos centres d’intérêt. Réglez séparément les niveaux de départ à l’écrit et à l’oral.",
   "progress": "Consultez vos réponses et les commentaires des séances de lecture et d’écoute ou reprenez un exercice en cours.",
@@ -14,6 +14,6 @@
   "saved": "Retrouvez les mots anglais et les définitions que vous avez enregistrés, et gérez vos favoris sens par sens.",
   "history": "Retrouvez vos recherches dans les dictionnaires et le tableau phonétique et rouvrez vos arbres enregistrés sous un nom.",
   "settings": "Réglez la langue, l’apparence et les préférences d’étude. Gérez les profils, les sauvegardes et la synchronisation facultative avec GitHub.",
-  "api": "Gérez les clés API et choisissez les modèles pour l’aide à la rédaction et la correction des réponses en lecture et en écoute.",
+  "api": "Utilisez des modèles via API ou MCP et partagez les exercices de votre choix.",
   "growth": "Choisissez votre compagnon du jour, personnalisez son apparence ou importez votre propre dessin et prévisualisez sa croissance."
 }

@@ -88,6 +88,25 @@ test('model settings, document rail and file menu keep every control clear of it
 
   await openModelSettings(page);
   expect(await overlaps(page, '#writing-assistant')).toEqual([]);
+  const agent=page.locator('#writing-assistant .agent-settings');
+  await agent.locator('summary').click();
+  await expect(agent).not.toHaveAttribute('data-expanded');
+  await expect(agent.getByRole('button',{name:'复制接入提示词'})).toBeVisible();
+  const protocol = page.locator('#writing-assistant .model-protocol');
+  await protocol.locator('summary').click();
+  await expect(protocol.getByRole('button',{name:/^API: Chat Completions/})).toBeVisible();
+  // The full option box exists behind the clip while the disclosure opens.
+  // Check the field's hit area during the reveal, then the final rectangles.
+  expect(await protocol.evaluate(async element => {
+    const field = element.closest('form')!.querySelector('input:not([type=hidden])')!;
+    do {
+      const box = field.getBoundingClientRect();
+      if (document.elementFromPoint(box.x + box.width / 2, box.top + 2) !== field) return false;
+      await new Promise(requestAnimationFrame);
+    } while (element.hasAttribute('data-expanded'));
+    return true;
+  })).toBe(true);
+  expect(await overlaps(page, '#writing-assistant')).toEqual([]);
   await page.locator('.writing-chat-title button').click();
 
   await page.locator('.writing-file-trigger').click();
@@ -95,6 +114,35 @@ test('model settings, document rail and file menu keep every control clear of it
 });
 
 const tabKey = (browser: string) => browser === 'webkit' && process.platform === 'darwin' ? 'Alt+Tab' : 'Tab';
+
+test('the document menu becomes inert on exit and can reopen during the fade', async ({ page }) => {
+  await page.goto(origin + '/writing');
+  await page.locator('.writing-empty-create').click();
+  await openWritingPanels(page, 'documents');
+  const more = page.locator('.writing-documents-more').first();
+  const menu = page.locator('.writing-documents-menu');
+  await more.click();
+  await expect(menu).toHaveCSS('opacity', '1');
+  const exiting = await more.evaluate(async button => {
+    const menu = document.querySelector<HTMLElement>('.writing-documents-menu')!;
+    (button as HTMLButtonElement).click();
+    await Promise.resolve();
+    const fade = menu.getAnimations().find(a => a instanceof CSSTransition && a.transitionProperty === 'opacity')!;
+    fade.pause();
+    fade.currentTime = Number(fade.effect!.getTiming().duration) / 2;
+    return { inert: menu.inert, opacity: Number(getComputedStyle(menu).opacity) };
+  });
+  expect(exiting.inert).toBe(true);
+  expect(exiting.opacity).toBeGreaterThan(0);
+  expect(exiting.opacity).toBeLessThan(1);
+  await more.click();
+  await expect(menu).toHaveCSS('opacity', '1');
+  await expect(menu).toHaveJSProperty('inert', false);
+  await expect(menu.getByRole('menuitem').first()).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(menu).toHaveCount(0);
+  await expect(more).toBeFocused();
+});
 
 test('composer focus leaves its surface unchanged and only recolors the attachment icon', async ({ page, browserName }) => {
   await page.goto(origin + '/writing');
@@ -769,7 +817,8 @@ for (const locale of Object.keys(languagePacks) as Locale[]) {
       await assistant.getByRole('button', { name: t.assistantMenu, exact: true }).click();
       expect.soft(await controlsOutside(assistant, '[role=menu] button'), 'assistant menu').toEqual([]);
       await assistant.getByRole('menuitem', { name: t.models, exact: true }).click();
-      const provider = assistant.locator('.writing-model-form .setting-trigger');
+      const form = assistant.locator('.writing-model-form');
+      const provider = form.locator('.setting-trigger').filter({ has: page.locator('.setting-field-label').filter({ hasText: t.provider }) });
       await expect(provider).toBeVisible();
       expect(await provider.locator('.setting-field-label').evaluate(
         node => node.scrollWidth <= node.clientWidth + 1,

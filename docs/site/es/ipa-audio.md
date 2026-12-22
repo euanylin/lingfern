@@ -1,0 +1,28 @@
+---
+title: "Grabaciones de sonidos y ejemplos del AFI"
+description: "Localiza el origen y los créditos de las grabaciones de sonidos aislados y palabras de ejemplo."
+---
+
+[Lingfern](https://lingfern.com)
+
+Simple muestra uno de 13 inventarios lingüísticos. Detallado compara hasta dos en el mismo mapa IPA. Elimina la última selección para ver el mapa de referencia IPA. Un anillo sólido marca el idioma principal y un anillo discontinuo marca la comparación. Dos anillos significan que el símbolo aparece en ambos cuadros. Selecciona **Solo fonemas** para limitar los anillos de cada idioma a sus fonemas, incluyendo los fonemas prestados. Los dos sistemas de escritura chino comparten un inventario mandarín.
+
+Elige un símbolo para ver su función y un ejemplo en cada lengua. Los fonemas se escriben entre barras / / y los sonidos entre corchetes [ ]. La vista simple agrupa los alófonos en la sección de sonidos. La vibrante simple del inglés estadounidense *butter* ilustra /t/ → [ɾ]. En *pero* y *perro*, /ɾ/ y /r/ distinguen palabras. Las secuencias de sonidos, la duración de las consonantes y los tonos tienen secciones propias. La aplicación incluye los inventarios. Este paquete aporta las grabaciones y las [41 entradas de inglés estadounidense general](../../../public/ipa/entries.json). Ambas vistas incluyen también [ɾ] y [ʔ] para un total de 43 entradas en inglés.
+
+El [126 correspondencias de sonidos](../../../public/ipa/full-sounds.json) utiliza 125 grabaciones. La mayoría ilustran sonidos en la IPA en aislamiento. Algunas consonantes incluyen un acento vocal. Las demostraciones de [ʜ] y [ʢ] usan realizations epiglóticas trilladas. Los cinco díptongos ingleses y dos objetivos róticos tienen grabaciones específicas del inglés. El chart utiliza /əɹ/ para ambos [ɝ] acentuado en *bird* y [ɚ] sin acento en *father*. Estas entradas comparten una demostración de calidad vocal. El chart también incluye grabaciones para todos los pares de idioma y ejemplos 542 distintos y demostraciones para cada entrada en los 13 inventarios. Cuando dos lenguajes seleccionados utilizan grabaciones diferentes para un símbolo, selecciona el símbolo para escuchar primero el lenguaje principal, luego reproduce cualquiera de las grabaciones en los detalles. Por ejemplo, Mandarin [ɚ] tiene su propia grabación.
+
+## Grabaciones y créditos {#recordings-and-credits}
+
+Los [créditos de grabación del idioma](../../../public/ipa/LANGUAGE_SOURCES.json) incluyen los ejemplos adicionales y las demostraciones fónicas en `languages/`. Cada entrada proporciona el lenguaje o alcance general en IPA, el ejemplo o sonido exacto, contribuyente, enlace de fuente, revisión, licencia, SHA-1, del origen y SHA-256 del MP3, así como el procesamiento. Las fuentes incluyen Wikimedia Commons, Lingua Libre, colecciones de Shtooka y SWAC, Tofugu y WaniKani, MLCommons, Google FLEURS, Multilingual LibriSpeech, Storybooks Canada y Digital Green. Fragmentos cortos pueden incluir sonidos circundantes necesarios para percibir la articulación. Los miembros del archivo, los cortes, los créditos secundarios y los usos explícitos de sonidos completos de ejemplos se registran en el mismo archivo. Los cuatro tonos mandarines son extractos separados de la sílaba *ma*. El sonido y el ejemplo reproducen el mismo registro para cada tono. Los créditos de autor y la licencia indicada acompañan a cada fragmento. Los archivos MP3 son obras independientes con sus propios términos.
+
+Los [créditos del ejemplo en inglés](../../../public/ipa/SOURCES.json) incluyen todos los ejemplos de 39 en `audio/`, registrados por Dvortygirl y compartidos en Wikimedia Commons bajo CC BY-SA 3.0. Los [créditos de sonido](../../../public/ipa/PHONEME_SOURCES.json) identifican al autor, página de origen, hashes originales y locales, licencia y detalles de conversión para cada archivo en `phonemes/`. Peter Isotalo, también reconocido como Karmosin, proporciona grabaciones de 79. Denelson83 proporciona 28,, incluyendo 27 de las vocales del 28 de la tabla de vocales. Mantenga la articulación correcta y los créditos individuales de fuentes al reemplazar grabaciones.
+
+El ejemplo en inglés original y los grabados de las tablas mantienen sus términos de origen bajo [CC BY-SA 3.0](../../../public/ipa/CC-BY-SA-3.0.txt), [CC BY-SA 4.0](../../../public/ipa/CC-BY-SA-4.0.txt), CC0 o el dominio público. La clasificación de la tabla lleva atribución separada de la Asociación Internacional de Fonetía.
+
+## Escuchar las grabaciones {#listening-to-the-recordings}
+
+Los ejemplos se reproducen a la velocidad registrada. Las demostraciones seleccionadas utilizan superposición-adición o interpolación entre ciclos de pitch adyacentes para hacer que las transiciones breves sean más fáciles de escuchar. Las demostraciones de mandarín [uə] y [iu] provienen de los mismos grabados que los ejemplos 婚 y 胸. Escucha los ejemplos para un timing natural. Los cuatro ejemplos de tonos mandarines usan los mismos grabados que sus contornos.
+
+El procesamiento varía según el registro. Incluye filtrado de ronquidos bajos, reducción de ruido de fondo constante, eliminación de sonidos extraños en pausas y suavizado de los límites de los fragmentos. Margenes cortos protegen el comienzo y el final de la reproducción. Los manifestos describen los editados y los hashes de cada archivo. Para palabras en inglés, `playback` identifica la copia del chart en `audio/v2/`. Los archivos originales en `audio/` permanecen disponibles para actividades de escucha guardadas.
+
+Instale o actualice el paquete de recursos IPA para reproducir todos los grabados en modo offline. Lingfern entrega el audio directamente sin necesidad de contactar un servicio de audio externo.

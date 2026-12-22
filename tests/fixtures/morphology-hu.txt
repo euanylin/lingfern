@@ -1,0 +1,218 @@
+# N noun, A adjective, V verb, D adverb. Reference chains start at a citation form.
+# Each listed ambiguous bundle must be present. See public/licenses/paradigm-morphology for sources.
+[derivation]
+szent/A -el szentel/V meg- megszentel/V
+jog/N -os jogos/A -ság jogosság/N
+áram/N -lik áramlik/V be- beáramlik/V -ás beáramlás/N
+tiszta/A -talan tisztátalan/A -ság tisztátalanság/N
+rejt/V -őzik rejtőzik/V el- elrejtőzik/V
+magasztal/V fel- felmagasztal/V -ás felmagasztalás/N
+harag/N -ít haragít/V meg- megharagít/V
+szám/N -ol számol/V meg- megszámol/V
+bűn/N -ös bűnös/A -ség bűnösség/N
+ház/N -as házas/A -ít házasít/V össze- összeházasít/V
+kéreg/N -es kérges/A -edik kérgesedik/V
+haszon/N -os hasznos/A -ít hasznosít/V újra- újrahasznosít/V
+hosszabb/A -ít hosszabbít/V -ás hosszabbítás/N
+hajt/V meg- meghajt/V -ás meghajtás/N
+nyom/V -tat nyomtat/V ki- kinyomtat/V
+apró/A -lék aprólék/N -os aprólékos/A -an aprólékosan/D
+reggel/D -i reggeli/A -zik reggelizik/V meg- megreggelizik/V
+vacsora/N -zik vacsorázik/V meg- megvacsorázik/V
+csonk/N -ít csonkít/V meg- megcsonkít/V
+emlék/N -ezik emlékezik/V meg- megemlékezik/V
+fiatal/A -odik fiatalodik/V meg- megfiatalodik/V
+fésű/N -l fésül/V meg- megfésül/V
+puszi/N -l puszil/V meg- megpuszil/V
+rosta/N -l rostál/V meg- megrostál/V
+részeg/A -ül részegül/V meg- megrészegül/V
+rövid/A -ít rövidít/V meg- megrövidít/V
+szó/N -az szavaz/V meg- megszavaz/V
+sért/V -ődik sértődik/V meg- megsértődik/V
+tea/N -zik teázik/V meg- megteázik/V
+tánc/N -ol táncol/V -tat táncoltat/V meg- megtáncoltat/V
+uzsonna/N -zik uzsonnázik/V meg- meguzsonnázik/V
+vén/A -ül vénül/V meg- megvénül/V
+vétó/N -z vétóz/V meg- megvétóz/V
+alkalom/N -atlan alkalmatlan/A -ság alkalmatlanság/N
+nyel/V el- elnyel/V -és elnyelés/N
+mélyed/V el- elmélyed/V -és elmélyedés/N
+enged/V át- átenged/V -és átengedés/N
+szállás/N -ol szállásol/V el- elszállásol/V -ás elszállásolás/N
+fér/V hozzá- hozzáfér/V -hető hozzáférhető/A -ség hozzáférhetőség/N
+sors/N -ol sorsol/V -ás sorsolás/N
+kiált/V ki- kikiált/V -ás kikiáltás/N
+béna/A -ul bénul/V -ás bénulás/N
+tud/V -at tudat/N -os tudatos/A -ság tudatosság/N
+old/A -oz oldoz/V fel- feloldoz/V -ás feloldozás/N
+kemény/A -ít keményít/V meg- megkeményít/V
+szabad/A -ul szabadul/V meg- megszabadul/V
+nyom/N -oz nyomoz/V ki- kinyomoz/V
+elme/N -s elmés/A -ség elmésség/N
+vád/N -ol vádol/V meg- megvádol/V
+erőszak/N -os erőszakos/A -kodik erőszakoskodik/V
+kerek/A -ít kerekít/V ki- kikerekít/V
+lék/N -el lékel/V meg- meglékel/V
+sok/A -féle sokféle/A -ség sokféleség/N
+retesz/N -el reteszel/V el- elreteszel/V
+kép/N -ez képez/V ki- kiképez/V
+bukik/V -tat buktat/V meg- megbuktat/V
+rend/N -ez rendez/V meg- megrendez/V
+indul/V -at indulat/N -os indulatos/A -an indulatosan/D
+egyetem/N -es egyetemes/A -en egyetemesen/D
+selejt/N -ez selejtez/V ki- kiselejtez/V
+hisz/V -ékeny hiszékeny/A -ség hiszékenység/N
+közöny/N -ös közönyös/A -ség közönyösség/N
+bocsát/V be- bebocsát/V -ás bebocsátás/N
+dupla/A -z dupláz/V meg- megdupláz/V
+dráma/N -i drámai/A -an drámaian/D
+saját/A -ít sajátít/V ki- kisajátít/V
+kristály/N -os kristályos/A -odik kristályosodik/V
+szem/N -el szemel/V ki- kiszemel/V
+szökik/V -tet szöktet/V el- elszöktet/V
+gondol/N el- elgondol/V -ás elgondolás/N
+hatás/N -talan hatástalan/A -ság hatástalanság/N
+vándor/N -ol vándorol/V át- átvándorol/V -ás átvándorlás/N
+dölyf/N -ös dölyfös/A -ség dölyfösség/N
+koszorú/N -z koszorúz/V meg- megkoszorúz/V
+rozsda/N -s rozsdás/A -odik rozsdásodik/V meg- megrozsdásodik/V
+szürke/A -ül szürkül/V meg- megszürkül/V
+vas/N -al vasal/V meg- megvasal/V
+vastag/A -odik vastagodik/V meg- megvastagodik/V
+önkény/N -es önkényes/A -kedik önkényeskedik/V
+szippant/V fel- felszippant/V -ás felszippantás/N
+[inflection]
+ház/N házakban Case=Ine Number=Plur
+könyv/N könyvekben Case=Ine Number=Plur
+kert/N kertekben Case=Ine Number=Plur
+iskola/N iskolákban Case=Ine Number=Plur
+város/N városokban Case=Ine Number=Plur
+erdő/N erdőkben Case=Ine Number=Plur
+táska/N táskákban Case=Ine Number=Plur
+szoba/N szobákban Case=Ine Number=Plur
+barát/N barátokkal Case=Ins Number=Plur
+ember/N emberekkel Case=Ins Number=Plur
+autó/N autókkal Case=Ins Number=Plur
+asztal/N asztalokkal Case=Ins Number=Plur
+gyerek/N gyerekekkel Case=Ins Number=Plur
+tanár/N tanárokkal Case=Ins Number=Plur
+kéz/N kézzel Case=Ins Number=Sing
+víz/N vízzel Case=Ins Number=Sing
+kutya/N kutyával Case=Ins Number=Sing
+ablak/N ablakkal Case=Ins Number=Sing
+lány/N lánnyal Case=Ins Number=Sing
+hegy/N heggyel Case=Ins Number=Sing
+folyó/N folyókból Case=Ela Number=Plur
+virág/N virágokból Case=Ela Number=Plur
+levél/N levelekből Case=Ela Number=Plur
+fej/N fejekből Case=Ela Number=Plur
+ajtó/N ajtókból Case=Ela Number=Plur
+orvos/N orvoshoz Case=All Number=Sing
+tükör/N tükörhöz Case=All Number=Sing
+szék/N székhez Case=All Number=Sing
+föld/N földhöz Case=All Number=Sing
+busz/N buszhoz Case=All Number=Sing
+könyv/N könyveim Person[psor]=1 Number[psor]=Sing Number=Plur
+barát/N barátaim Person[psor]=1 Number[psor]=Sing Number=Plur
+ház/N házaim Person[psor]=1 Number[psor]=Sing Number=Plur
+kutya/N kutyáim Person[psor]=1 Number[psor]=Sing Number=Plur
+autó/N autóinkban Person[psor]=1 Number[psor]=Plur Number=Plur Case=Ine
+kert/N kertjeinkben Person[psor]=1 Number[psor]=Plur Number=Plur Case=Ine
+szoba/N szobáinkban Person[psor]=1 Number[psor]=Plur Number=Plur Case=Ine
+könyv/N könyveinkben Person[psor]=1 Number[psor]=Plur Number=Plur Case=Ine
+olvas/V olvasunk Mood=Ind Person=1 Number=Plur Tense=Pres
+ír/V írunk Mood=Ind Person=1 Number=Plur Tense=Pres
+hall/V hallunk Mood=Ind Person=1 Number=Plur Tense=Pres
+tud/V tudunk Mood=Ind Person=1 Number=Plur Tense=Pres
+néz/V nézünk Mood=Ind Person=1 Number=Plur Tense=Pres
+kér/V kérünk Mood=Ind Person=1 Number=Plur Tense=Pres
+lát/V láttál Mood=Ind Person=2 Number=Sing Tense=Past
+megy/V mentél Mood=Ind Person=2 Number=Sing Tense=Past
+vesz/V vettél Mood=Ind Person=2 Number=Sing Tense=Past
+alszik/V aludtál Mood=Ind Person=2 Number=Sing Tense=Past
+jön/V jöttél Mood=Ind Person=2 Number=Sing Tense=Past
+eszik/V ettél Mood=Ind Person=2 Number=Sing Tense=Past
+ír/V írnék Mood=Cnd Person=1 Number=Sing
+kap/V kapnék Mood=Cnd Person=1 Number=Sing
+mer/V mernék Mood=Cnd Person=1 Number=Sing
+ad/V adnék Mood=Cnd Person=1 Number=Sing
+nagy/A nagyobb Degree=Cmp
+szép/A szebb Degree=Cmp
+kicsi/A kisebb Degree=Cmp
+hosszú/A hosszabb Degree=Cmp
+magas/A magasabb Degree=Cmp
+gyors/A gyorsabb Degree=Cmp
+[mixed]
+barát/N -ság barátság/N barátságban Case=Ine Number=Sing
+boldog/A -ság boldogság/N boldogságban Case=Ine Number=Sing
+szabad/A -ság szabadság/N szabadságban Case=Ine Number=Sing
+igaz/A -ság igazság/N igazságban Case=Ine Number=Sing
+gazdag/A -ság gazdagság/N gazdagságban Case=Ine Number=Sing
+beteg/A -ség betegség/N betegségben Case=Ine Number=Sing
+egész/A -ség egészség/N egészségben Case=Ine Number=Sing
+szép/A -ség szépség/N szépségben Case=Ine Number=Sing
+erős/A -ség erősség/N erősségben Case=Ine Number=Sing
+gyenge/A -ség gyengeség/N gyengeségben Case=Ine Number=Sing
+olvas/V -ás olvasás/N olvasást Case=Acc Number=Sing
+ír/V -ás írás/N írást Case=Acc Number=Sing
+tud/V -ás tudás/N tudást Case=Acc Number=Sing
+hall/V -ás hallás/N hallást Case=Acc Number=Sing
+lát/V -ás látás/N látást Case=Acc Number=Sing
+kér/V -és kérés/N kérést Case=Acc Number=Sing
+asztal/N -os asztalos/N asztalosoknak Case=Dat Number=Plur
+zene/N -ész zenész/N zenészeknek Case=Dat Number=Plur
+kert/N -ész kertész/N kertészeknek Case=Dat Number=Plur
+hal/N -ász halász/N halászoknak Case=Dat Number=Plur
+ír/V meg- megír/V megírtam Mood=Ind Tense=Past Person=1 Number=Sing
+ír/V le- leír/V leírtam Mood=Ind Tense=Past Person=1 Number=Sing
+ír/V alá- aláír/V aláírtam Mood=Ind Tense=Past Person=1 Number=Sing
+ír/V át- átír/V átírtam Mood=Ind Tense=Past Person=1 Number=Sing
+olvas/V el- elolvas/V elolvastam Mood=Ind Tense=Past Person=1 Number=Sing
+olvas/V fel- felolvas/V felolvastam Mood=Ind Tense=Past Person=1 Number=Sing
+lát/V meg- meglát/V megláttam Mood=Ind Tense=Past Person=1 Number=Sing
+kér/V meg- megkér/V megkértem Mood=Ind Tense=Past Person=1 Number=Sing
+hall/V meg- meghall/V meghallottam Mood=Ind Tense=Past Person=1 Number=Sing
+néz/V meg- megnéz/V megnéztem Mood=Ind Tense=Past Person=1 Number=Sing
+ad/V el- elad/V eladunk Mood=Ind Tense=Pres Person=1 Number=Plur
+ad/V ki- kiad/V kiadunk Mood=Ind Tense=Pres Person=1 Number=Plur
+ad/V át- átad/V átadunk Mood=Ind Tense=Pres Person=1 Number=Plur
+ad/V be- bead/V beadunk Mood=Ind Tense=Pres Person=1 Number=Plur
+vesz/V meg- megvesz/V megveszünk Mood=Ind Tense=Pres Person=1 Number=Plur
+megy/V el- elmegy/V elmegyünk Mood=Ind Tense=Pres Person=1 Number=Plur
+megy/V ki- kimegy/V kimegyünk Mood=Ind Tense=Pres Person=1 Number=Plur
+megy/V be- bemegy/V bemegyünk Mood=Ind Tense=Pres Person=1 Number=Plur
+jön/V el- eljön/V eljövünk Mood=Ind Tense=Pres Person=1 Number=Plur
+jön/V vissza- visszajön/V visszajövünk Mood=Ind Tense=Pres Person=1 Number=Plur
+[ambiguous]
+ír/V írtam Definite=Def,Person=1 Definite=Ind,Person=1
+olvas/V olvastam Definite=Def,Person=1 Definite=Ind,Person=1
+hall/V hallottam Definite=Def,Person=1 Definite=Ind,Person=1
+néz/V néztem Definite=Def,Person=1 Definite=Ind,Person=1
+lát/V láttam Definite=Def,Person=1 Definite=Ind,Person=1
+kap/V kaptam Definite=Def,Person=1 Definite=Ind,Person=1
+ad/V adtam Definite=Def,Person=1 Definite=Ind,Person=1
+kér/V kértem Definite=Def,Person=1 Definite=Ind,Person=1
+tud/V tudtam Definite=Def,Person=1 Definite=Ind,Person=1
+vár/V vártam Definite=Def,Person=1 Definite=Ind,Person=1
+szeret/V szerettem Definite=Def,Person=1 Definite=Ind,Person=1
+talál/V találtam Definite=Def,Person=1 Definite=Ind,Person=1
+nyit/V nyitottam Definite=Def,Person=1 Definite=Ind,Person=1
+hoz/V hoztam Definite=Def,Person=1 Definite=Ind,Person=1
+mond/V mondtam Definite=Def,Person=1 Definite=Ind,Person=1
+olvas/V olvassuk Mood=Ind,Definite=Def Mood=Sub,Definite=Def
+néz/V nézzük Mood=Ind,Definite=Def Mood=Sub,Definite=Def
+keres/V keressük Mood=Ind,Definite=Def Mood=Sub,Definite=Def
+hoz/V hozzuk Mood=Ind,Definite=Def Mood=Sub,Definite=Def
+főz/V főzzük Mood=Ind,Definite=Def Mood=Sub,Definite=Def
+[simple]
+nap víz ég fa szél hó jég tűz hold csillag
+föld kő folyó tenger tó hegy fű út szív hal
+ló kutya macska medve madár alma kenyér tej só bor
+hús rizs méz kávé tea pénz idő kéz láb fej
+szem fül nyár ősz tél tavasz szín kék vörös zöld
+[unknown]
+híd láz ember bank telefon iskola pohár vonat ablak asztal
+tükör cukor narancs citrom papír motor park rádió könyv hajó
+világ szombat pince erdő reggel őszlyagban öndömes zsükösség rábrünkezett tőmjétek
+megbüttyögés újhányság fülőnix zsorfás brenylők tünczellen töklyekben őszarintás kérműköd zöflőknek
+geregyükből pürciként qandáinkkal blühetek szőmlakik gyömfülünk róndít súmlernél vültyetű kréfpékből

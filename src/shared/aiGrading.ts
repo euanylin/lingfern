@@ -5,6 +5,7 @@ export const gradingBatchLimit = 6;
 const id = z.string().min(1).max(160);
 const feedback = z.string().trim().min(1).refine(text => !/<\/?[a-z!][^>]*>/i.test(text));
 export const gradeContextSchema = z.object({
+  externalToolResult: z.string().min(1).max(32_000).optional(),
   skill: z.enum(['reading', 'listening']), locale: localeSchema,
   sources: z.array(z.object({ id, text: z.string().min(1).max(24_000) }).strict()).min(1).max(gradingBatchLimit),
   items: z.array(z.object({
@@ -27,7 +28,7 @@ const result = z.object({
 const unable = z.object({ id, unable: feedback }).strict();
 const reply = z.array(z.union([result, unable])).min(1).max(gradingBatchLimit);
 export const savedGradeSchema = result.omit({ id: true }).extend({
-  model: z.string().regex(/^[a-zA-Z0-9._:/-]{1,120}$/), gradedAt: z.iso.datetime(),
+  model: z.string().max(120).regex(/^(?:[a-zA-Z0-9._:/-]+|mcp\/(?:claude_code|codex|external)\/[a-zA-Z0-9._:/-]+\[1m\])$/), gradedAt: z.iso.datetime(),
 }).strict();
 export type SavedGrade = z.infer<typeof savedGradeSchema>;
 

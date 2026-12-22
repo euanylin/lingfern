@@ -17,7 +17,7 @@ const lookup = (word: string) => {
   return ordered.length ? ordered : undefined;
 };
 
-const features = new Set(['past', 'pres', 'fut', 'inf', 'modal', '∅']);
+const features = new Set(['past', 'pres', 'fut', 'inf', 'modal', 'subj', '∅']);
 const norm = (value: string) => value.toLocaleLowerCase('en').replace(/[^a-z0-9]/gu, '');
 
 function audit(diagram: TreeDiagram, sentence: string, form: string): string[] {
@@ -41,7 +41,7 @@ function audit(diagram: TreeDiagram, sentence: string, form: string): string[] {
     if (!node.children.length) {
       // A movement trace is not a word of the sentence, and an index is notation on the word.
       if (parent === 'T' && features.has(node.label)) return;
-      if (/^(?:T\[(?:past|pres|inf|modal)\]|C\[∅\])$/u.test(node.label)) return;
+      if (/^(?:T\[(?:past|pres|inf|modal|subj)\]|C\[∅\])$/u.test(node.label)) return;
       if (isTraceLabel(node.label)) return;
       words.push(withoutIndex(node.label).split('|')[0]);
       return;

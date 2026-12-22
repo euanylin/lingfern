@@ -15,6 +15,7 @@ import ar from './ar/messages.json' with { type: 'json' };
 import hi from './hi/messages.json' with { type: 'json' };
 import id from './id/messages.json' with { type: 'json' };
 import { contentLocale, localeSchema, type Locale } from '../shared/locale';
+import { languageChoicesByName } from '../shared/languages';
 
 // Export the full inventory for checks; render only loaded packages.
 export const languagePacks = { en, 'zh-Hans': hans, 'zh-Hant': hant, ja, ko, fr, es, de, pt, it, ru, ar, hi, id } satisfies Record<Locale, typeof en>;
@@ -34,10 +35,7 @@ export async function loadUiLocale(locale: Locale) {
   await loading.get(locale);
 }
 // List languages without downloading their full packages.
-const nativeNames: Record<Locale, string> = { en: 'English', 'zh-Hans': '简体中文', 'zh-Hant': '繁體中文', ja: '日本語', ko: '한국어', fr: 'Français', es: 'Español', de: 'Deutsch', pt: 'Português', it: 'Italiano', ru: 'Русский', ar: 'العربية', hi: 'हिन्दी', id: 'Bahasa Indonesia' };
-const englishLanguageNames = new Intl.DisplayNames('en', { type: 'language', languageDisplay: 'standard' });
-export const languageOptions = localeSchema.options.map(value => ({ value, label: nativeNames[value], lang: value }))
-  .sort((a, b) => englishLanguageNames.of(a.value)!.localeCompare(englishLanguageNames.of(b.value)!, 'en'));
+export const languageOptions = languageChoicesByName();
 
 function interpolate<T>(value: T, parameters: Record<string, string | number>): T {
   if (typeof value === 'string') return value.replace(/\{(\w+)\}/g, (match, key: string) => Object.hasOwn(parameters, key) ? String(parameters[key]) : match) as T;

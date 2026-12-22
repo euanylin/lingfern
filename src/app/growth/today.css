@@ -7,11 +7,15 @@
 .today-growth>.growth-touch{width:min(100%,285px)}
 .today-hero .growth-touch:is(:hover,:active):not(:disabled){background:transparent;transform:none}
 .growth-touch:focus-visible{outline-offset:0}
+@media(prefers-reduced-motion:no-preference){
+  .growth-touch>.growth-art{transform-origin:50% 85%;transition:scale 180ms var(--motion-out)}
+  @media(hover:hover) and (pointer:fine){
+    :where(:root:not([data-touch-input])) .growth-touch:hover:not(:active)>.growth-art{scale:1.015}
+  }
+  .growth-touch:is(:active,[data-touch-active])>.growth-art{scale:.98;transition-duration:100ms}
+}
 .today-layout:has(.today-growth) .today-hero{padding-block-start:30px;gap:14px}
 .today-hero:has(.today-growth) .daily-quote{margin-block-start:12px}
-:root[data-theme=dark] .growth-art{filter:drop-shadow(0 0 .85px rgb(235 248 255/.56))}
-:root:not([data-theme=dark]) .growth-art{filter:drop-shadow(0 .6px .6px rgb(24 43 39/.24))}
-@media (prefers-color-scheme:dark){:root[data-theme=system] .growth-art{filter:drop-shadow(0 0 .85px rgb(235 248 255/.56))}}
 @media(max-width:767px){
   .today-growth{margin-bottom:14px;gap:4px}
   .today-hero .today-growth>.growth-art,.today-hero .today-growth>.growth-touch>.growth-art{width:min(100%,211px);height:clamp(120px,38vw,152px)}

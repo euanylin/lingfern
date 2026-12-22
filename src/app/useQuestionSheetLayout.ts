@@ -10,7 +10,7 @@ export function useQuestionSheetLayout(layoutKey: string, enabled: boolean, mobi
   const clearance = useRef(0), container = useRef<HTMLElement | null>(null);
   const requested = useRef<number | undefined>(undefined), fitCurrent = useRef<(() => void) | undefined>(undefined);
   const preferred = useRef<number | undefined>(undefined);
-  const drag = useRef<{ id: number; y: number; height: number; handle: HTMLElement } | undefined>(undefined);
+  const drag = useRef<{ id: number; y: number; height: number; handle: HTMLElement; panel: HTMLElement } | undefined>(undefined);
   const activity = useRef<ReturnType<typeof cardInteraction> | undefined>(undefined);
   const viewportMotion = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const [blurBackground, setBlurBackground] = useState(false);
@@ -18,7 +18,8 @@ export function useQuestionSheetLayout(layoutKey: string, enabled: boolean, mobi
   function endDrag() {
     const current = drag.current; drag.current = undefined;
     if (!current) return;
-    delete current.handle.closest<HTMLElement>('.question-panel')?.dataset.resizing;
+    delete current.panel.dataset.resizing;
+    if (current.panel.isConnected) fitCurrent.current?.();
     if (current.handle.hasPointerCapture(current.id)) current.handle.releasePointerCapture(current.id);
   }
   // Preserve reserved space across pane changes to prevent scroll clamping.
@@ -26,8 +27,12 @@ export function useQuestionSheetLayout(layoutKey: string, enabled: boolean, mobi
     endDrag();
     clearTimeout(viewportMotion.current);
     const main = container.current;
-    if (main) delete main.querySelector<HTMLElement>('.question-panel')?.dataset.viewportResizing;
-    if (main) for (const property of ['--learning-viewport', '--learning-header', '--learning-panels-height', '--learning-bottom', '--question-sheet-clearance', '--question-sheet-height']) main.style.removeProperty(property);
+    const panel = main?.querySelector<HTMLElement>('.question-panel');
+    if (panel) {
+      delete panel.dataset.viewportResizing;
+      panel.style.removeProperty('--question-sheet-height');
+    }
+    if (main) for (const property of ['--learning-viewport', '--learning-header', '--learning-panels-height', '--learning-bottom', '--question-sheet-clearance']) main.style.removeProperty(property);
   }, [enabled]);
   useLayoutEffect(() => {
     if (!mobile || !open) endDrag();
@@ -38,6 +43,7 @@ export function useQuestionSheetLayout(layoutKey: string, enabled: boolean, mobi
     const header = document.querySelector<HTMLElement>('.session-header');
     if (!grid || !main || !panel || !header) return;
     container.current = main;
+    if (!mobile) panel.style.removeProperty('--question-sheet-height');
     const viewport = window.visualViewport;
     const toggle = panel.querySelector<HTMLElement>('.question-sheet-toggle');
     let fittedGeometry = '';
@@ -45,7 +51,6 @@ export function useQuestionSheetLayout(layoutKey: string, enabled: boolean, mobi
     const fit = (scrollOnly = false) => {
       if (!grid.isConnected) return;
       const height = viewport?.height ?? innerHeight;
-      const headerHeight = ['sticky', 'fixed'].includes(getComputedStyle(header).position) ? header.getBoundingClientRect().height : 0;
       const constrained = textEntry(document.activeElement) || (viewport?.scale ?? 1) > 1;
       const bottom = constrained ? Math.max(0, innerHeight - height - (viewport?.offsetTop ?? 0)) : 0;
       const geometry = [innerWidth, innerHeight, viewport?.width, height, viewport?.scale].join(':');
@@ -55,6 +60,7 @@ export function useQuestionSheetLayout(layoutKey: string, enabled: boolean, mobi
         return;
       }
       fittedGeometry = geometry;
+      const headerHeight = ['sticky', 'fixed'].includes(getComputedStyle(header).position) ? header.getBoundingClientRect().height : 0;
       const viewportChanged = !!main.style.getPropertyValue('--learning-viewport') && (parseFloat(main.style.getPropertyValue('--learning-viewport')) !== height || parseFloat(main.style.getPropertyValue('--learning-bottom')) !== bottom);
       if (mobile && viewportChanged && (constrained || bottom > 0 || parseFloat(main.style.getPropertyValue('--learning-bottom')) > 0)) {
         // Follow keyboard motion without restarting the animation.
@@ -78,7 +84,7 @@ export function useQuestionSheetLayout(layoutKey: string, enabled: boolean, mobi
         if (!constrained || preferred.current === undefined) preferred.current = available * .7 - safeBottom;
         const next = questionSheetSize(available, headerBottom + safeBottom, requested.current ?? preferred.current);
         setSize(previous => previous.minimum === next.minimum && previous.maximum === next.maximum && previous.height === next.height ? previous : next);
-        main.style.setProperty('--question-sheet-height', `${open ? next.height : clearance.current}px`);
+        panel.style.setProperty('--question-sheet-height', `${open ? next.height : clearance.current}px`);
       }
       main.style.setProperty('--question-sheet-clearance', `${clearance.current}px`);
       const field = document.activeElement;
@@ -124,14 +130,22 @@ export function useQuestionSheetLayout(layoutKey: string, enabled: boolean, mobi
       const transform = getComputedStyle(panel).transform;
       const offset = transform === 'none' ? 0 : new DOMMatrixReadOnly(transform).m42;
       const height = Math.max(size.minimum, panel.getBoundingClientRect().height - offset);
-      drag.current = { id: event.pointerId, y: event.clientY, height, handle: event.currentTarget };
+      drag.current = { id: event.pointerId, y: event.clientY, height, handle: event.currentTarget, panel };
       panel.dataset.resizing = 'true'; requested.current = height; fitCurrent.current?.();
       event.currentTarget.setPointerCapture(event.pointerId);
     },
     onPointerMove(event: ReactPointerEvent<HTMLElement>) {
       const current = drag.current;
       if (current?.id !== event.pointerId) return;
-      requested.current = current.height + current.y - event.clientY; fitCurrent.current?.();
+      // Viewport observers keep the bounds current. During a drag, write only
+      // the panel and its accessible value. Reconcile React state on release.
+      requested.current = current.height + current.y - event.clientY;
+      const height = Math.max(size.minimum, Math.min(size.maximum, requested.current));
+      current.panel.style.setProperty('--question-sheet-height', height + 'px');
+      if (size.maximum > size.minimum) {
+        const value = Math.round((height - size.minimum) / (size.maximum - size.minimum) * 100);
+        current.handle.setAttribute('aria-valuenow', String(value));
+      }
     },
     onPointerUp: endDrag, onPointerCancel: endDrag, onLostPointerCapture: endDrag,
     onKeyDown(event: KeyboardEvent<HTMLElement>) {

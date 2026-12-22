@@ -7,6 +7,8 @@ const repository = { id: 21, name: 'lingfern-data', owner, private: true, fork: 
 const installation = { id: 31, account: owner, repository_selection: 'selected', permissions: { contents: 'write', metadata: 'read' }, suspended_at: null };
 const blobs = new Map<string, string>();
 const records = new Map<string, { content: string; sha: string }>();
+let backup: { content: string; sha: string } | undefined;
+let backupWrites = 0;
 type Entry = { path: string; type: string; mode: string; sha: string; size: number };
 const snapshots = new Map<string, Entry[]>();
 let marker: string | undefined, head: string | undefined, serial = 1, writes = 0, lost = false, race = false, revokeOnPut = false;
@@ -19,6 +21,7 @@ export async function fixtureControl(request: Request, env: AuthEnv) {
   if (mode === 'local-redirect') return Response.redirect('http://127.0.0.1:8792/forbidden', 302);
   if (mode === 'native-manual') { const response = await nativeFetch('http://127.0.0.1:8791/__fixture?mode=local-redirect', { redirect: 'manual', headers: { Authorization: 'Bearer synthetic-local-probe' } }); return json({ status: response.status }); }
   if (mode === 'native-redirect') { try { await nativeFetch('http://127.0.0.1:8791/__fixture?mode=stats', { redirect: 'error' }); return json({ nativeRedirect: 'accepted' }); } catch (error) { return json({ nativeRedirect: error instanceof Error ? error.message : 'unknown' }); } }
+  if (mode === 'backup') return json({ content: backup?.content, backupWrites });
   if (mode === 'diagnostic') return json({ lastFailure, calls });
   if (mode === 'lost') lost = true;
   else if (mode === 'race') race = true;
@@ -63,7 +66,7 @@ export function installProvider(env: AuthEnv) {
     const prefix = '/repos/synthetic/lingfern-data/';
     if (path.startsWith(prefix + 'commits/')) {
       const ref = path.slice((prefix + 'commits/').length), commit = ref === 'main' ? (head ??= sha()) : ref;
-      if (ref === 'main') snapshots.set(commit, [{ path: 'README.md', type: 'blob', mode: '100644', sha: 'a'.repeat(40), size: 10 }, ...(marker ? [{ path: 'profile.json', type: 'blob', mode: '100644', sha: 'b'.repeat(40), size: atob(marker).length }] : []), ...[...records].map(([path, item]) => ({ path, type: 'blob', mode: '100644', sha: item.sha, size: atob(item.content).length }))]);
+      if (ref === 'main') snapshots.set(commit, [{ path: 'README.md', type: 'blob', mode: '100644', sha: 'a'.repeat(40), size: 10 }, ...(marker ? [{ path: 'profile.json', type: 'blob', mode: '100644', sha: 'b'.repeat(40), size: atob(marker).length }] : []), ...(backup ? [{ path: 'lingfern-api-keys.json', type: 'blob', mode: '100644', sha: backup.sha, size: atob(backup.content).length }] : []), ...[...records].map(([path, item]) => ({ path, type: 'blob', mode: '100644', sha: item.sha, size: atob(item.content).length }))]);
       return snapshots.has(commit) ? json({ sha: commit, commit: { tree: { sha: commit } } }) : json({}, 404);
     }
     if (path.startsWith(prefix + 'git/trees/')) { trees++; return json({ truncated: false, tree: snapshots.get(path.slice((prefix + 'git/trees/').length)) ?? [] }); }
@@ -74,6 +77,13 @@ export function installProvider(env: AuthEnv) {
     }
     if (path.startsWith(prefix + 'contents/') && request.method === 'PUT') {
       const file = path.slice((prefix + 'contents/').length), body = await request.json() as { content: string; branch: string; sha?: string };
+      if (file === 'lingfern-api-keys.json') {
+        if (!marker || body.branch !== 'main' || body.sha !== backup?.sha) return json({}, 409);
+        backup = { sha: sha(), content: body.content };
+        blobs.set(backup.sha, backup.content);
+        backupWrites++; head = undefined;
+        return json({ content: { sha: backup.sha } }, body.sha ? 200 : 201);
+      }
       if (body.sha !== undefined || body.branch !== 'main') throw new Error('SYNTHETIC_PROVIDER_UNSAFE_WRITE');
       if (file === 'profile.json') {
         if (marker) return json({}, 422);

@@ -4,6 +4,10 @@ Use **File → Open** or drag a Word document into [Writing](writing.md). The pa
 
 ## Editing and export
 
+Use **Insert → Image**, drop a picture on a page or paste it at the cursor. Writing embeds PNG, JPEG, GIF, WebP, BMP and static SVG files in their original formats. For a structure tree, choose **SVG** in the tree export dialog. SVG files must be self-contained and no larger than 2 MiB. Scripts, animation and external resources are unsupported.
+
+Choose **DOCX** to retain the original media. Use a reader with native support for the embedded format. Older readers may not display SVG or WebP. **Print / Save PDF** uses the browser’s print renderer.
+
 | Content | Behaviour |
 | --- | --- |
 | Unchanged DOCX | Save as Word downloads the original bytes. |
@@ -25,8 +29,12 @@ Choose **Save as → Word (.docx) → Save** and retain the source file. Reopen 
 
 ## Local storage and validation
 
+**Save** commits the current draft in this browser. **Save as** creates a separate file. To move an editable Word document, export DOCX. To keep the saved document together with its original package when available, use single-document JSON. To retain local checkpoints as well, use a [Writing or profile backup](writing.md#storage-and-exchange).
+
+The [sync limit](writing.md#github-sync) applies to the encoded revision, including Word packages and embedded images. A document can open and save locally even if that revision exceeds 220,000 UTF-8 bytes. Keep an exported copy when the editor reports a local-only revision.
+
 Word files must fit within 24,000,000 bytes. A DOCX package can contain up to 350 entries and expand to 32,000,000 bytes. Checkpoints and Writing or profile backups can include both the original and edited packages. Use single-document JSON or DOCX exports when a large workspace reaches its backup limit.
 
 Writing compares [EigenPal’s OOXML trees](https://github.com/eigenpal/docx-editor) before editing. Equivalent namespace lists and run property order can differ across applications. The editor checks text, formatting and structure, and copies untouched package parts from the source. Binary DOC import uses [documents.js](https://github.com/ExaDev/documents.js).
 
-Opening, editing and exporting a document is local. An attached document or selected passage may leave the browser only through an explicit AI, tool, sharing or sync action. Use the [backup and sync guidance](writing.md#github-sync) before moving data between devices.
+Opening and editing a file works locally. With automatic sync enabled, eligible revisions can upload after a save. Check the selected text, attachments and destination before sending a request to an assistant or external tool.

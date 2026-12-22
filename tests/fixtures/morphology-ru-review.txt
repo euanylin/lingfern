@@ -1,0 +1,218 @@
+# Review set based on raw sources and checked examples. Vocabulary held apart from regression and raw sample.
+# Test material and scope in public/licenses/paradigm-morphology. Negative nonce words are synthetic.
+[derivation]
+энтропия/N -ный энтропийный/A -ость энтропийность/N
+форма/N -ировать формировать/V рас- расформировать/V -ание расформирование/N
+дуть/V об- обдуть/V -вать обдувать/V
+самодур/N -ство самодурство/N -овать самодурствовать/V
+грызть/V о- огрызть/V -ся огрызться/V
+коптить/V за- закоптить/V -ся закоптиться/V
+терем/N -ок теремок/N -ек теремочек/N
+лить/V до- долить/V не- недолить/V
+ковать/V пере- перековать/V -ывать перековывать/V -ся перековываться/V
+знак/N -ить значить/V -ение значение/N
+рифля/N -ить рифлить/V -ёный рифлёный/A
+ампула/N -ка ампулка/N -ка ампулочка/N
+хореограф/N -ия хореография/N -ический хореографический/A
+канитель/N -щик канительщик/N -ица канительщица/N
+керосин/N -щик керосинщик/N -ица керосинщица/N
+созидать/V -тель созидатель/N -ница созидательница/N
+катать/V с- скатать/V -ывать скатывать/V -ание скатывание/N
+кидывать/V до- докидывать/V -ание докидывание/N
+кобза/N -арь кобзарь/N -ский кобзарский/A
+шпиговать/V на- нашпиговать/V -ывать нашпиговывать/V -ание нашпиговывание/N
+волочь/V вы- выволочь/V -ивать выволакивать/V
+литургия/N -ический литургический/A вне- внелитургический/A
+плыть/V на- наплыть/V -вать наплывать/V
+беспокоить/V о- обеспокоить/V -вать обеспокоивать/V
+гугл/N -ить гуглить/V за- загуглить/V
+грамматика/N -ный грамматичный/A -ость грамматичность/N
+ангел/N -ок ангелок/N -ек ангелочек/N
+лепить/V об- облепить/V -ять облеплять/V -ся облепляться/V
+лечь/V на- налечь/V при- приналечь/V
+пирог/N -ник пирожник/N -ница пирожница/N
+звон/N -ить звонить/V -лка звонилка/N
+стеречь/V о- остеречь/V -ать остерегать/V
+план/N -ировать планировать/V -щик планировщик/N -ица планировщица/N
+дума/N -ать думать/V при- придумать/V -щик придумщик/N
+двинуть/V раз- раздвинуть/V -ной раздвижной/A
+поза/N -ировать позировать/V -ание позирование/N
+сословие/N -ный сословный/A бес- бессословный/A
+лобби/N -ировать лоббировать/V -ание лоббирование/N
+прогул/N -щик прогульщик/N -ица прогульщица/N
+дрова/N -яной дровяной/A -ик дровяник/N
+плата/N вы- выплата/N не- невыплата/N
+комфорт/N -ный комфортный/A -ость комфортность/N
+бульдозер/N -ист бульдозерист/N -ка бульдозеристка/N
+контакт/N -ный контактный/A -ость контактность/N
+стоп/N авто- автостоп/N -щик автостопщик/N
+фантазия/N -ировать фантазировать/V -ание фантазирование/N
+диплом/N -ник дипломник/N -ница дипломница/N
+провинциал/N -ный провинциальный/A -ость провинциальность/N
+взрослый/A -еть взрослеть/V по- повзрослеть/V
+номинатив/N -ный номинативный/A -ость номинативность/N
+дело/N -ать делать/V с- сделать/V -ся сделаться/V
+колхоз/N -ный колхозный/A внутри- внутриколхозный/A
+обременить/V -ять обременять/V пере- переобременять/V -ся переобременяться/V
+оригинал/N -ный оригинальный/A не- неоригинальный/A
+пудра/N -ить пудрить/V по- попудрить/V
+анекдот/N -ичный анекдотичный/A -ость анекдотичность/N
+тонна/N кило- килотонна/N -ный килотонный/A
+молчать/V -льник молчальник/N -ница молчальница/N
+посетить/V -тель посетитель/N -ница посетительница/N
+сорт/N -ный сортный/A -ость сортность/N
+упорядочить/V -енный упорядоченный/A -ость упорядоченность/N
+стяжать/V -тель стяжатель/N -ский стяжательский/A
+навить/V -вать навивать/V -ание навивание/N
+курьёз/N -ный курьёзный/A -ость курьёзность/N
+фотограф/N -ировать фотографировать/V -ание фотографирование/N
+подточить/V -ивать подтачивать/V -ание подтачивание/N
+трепет/N -ный трепетный/A бес- бестрепетный/A
+пенсия/N -ер пенсионер/N пред- предпенсионер/N
+лицензия/N -ировать лицензировать/V -ся лицензироваться/V
+пустить/V от- отпустить/V -ение отпущение/N
+готовый/A -ить готовить/V с- сготовить/V -ся сготовиться/V
+дряхлый/A -еть дряхлеть/V о- одряхлеть/V
+хандра/N -ить хандрить/V по- похандрить/V
+плут/N -овать плутовать/V с- сплутовать/V
+лимнолог/N -ия лимнология/N -ический лимнологический/A
+шить/V с- сшить/V -вать сшивать/V
+пилить/V от- отпилить/V -вать отпиливать/V
+рисовать/V -альный рисовальный/A -щик рисовальщик/N
+клон/N -ировать клонировать/V -ание клонирование/N -ный клонированный/A
+корень/N -евой корневой/A бес- бескорневой/A
+[inflection]
+нацелящий/A нацелящим Case=Dat Number=Plur
+аламный/A аламных Case=Loc Number=Plur
+дочерин/A дочериных Case=Loc Number=Plur
+шестипалый/A шестипалым Case=Dat Number=Plur
+великий/A великих Case=Loc Number=Plur
+дюжий/A дюжих Case=Loc Number=Plur
+никитский/A никитскими Case=Ins Number=Plur
+упругий/A упругими Case=Ins Number=Plur
+косорукий/A косоруких Case=Loc Number=Plur
+зелёный/A зелёным Case=Dat Number=Plur
+подымать/V подымаю Mood=Ind Tense=Pres Person=1 Number=Sing
+стращать/V стращаю Mood=Ind Tense=Pres Person=1 Number=Sing
+кушать/V кушаю Mood=Ind Tense=Pres Person=1 Number=Sing
+утрировать/V утрируем Mood=Ind Tense=Pres Person=1 Number=Plur
+шептать/V шепчешь Mood=Ind Tense=Pres Person=2 Number=Sing
+заставлять/V заставляете Mood=Ind Tense=Pres Person=2 Number=Plur
+подбирать/V подбираете Mood=Ind Tense=Pres Person=2 Number=Plur
+отлагать/V отлагаете Mood=Ind Tense=Pres Person=2 Number=Plur
+ужимать/V ужимала Mood=Ind Tense=Past Number=Sing
+сипнуть/V сипла Mood=Ind Tense=Past Number=Sing
+кувыркать/V кувыркаем Mood=Ind Tense=Pres Person=1 Number=Plur
+казать/V кажем Mood=Ind Tense=Pres Person=1 Number=Plur
+облагать/V облагала Mood=Ind Tense=Past Number=Sing
+сослать/V сослала Mood=Ind Tense=Past Number=Sing
+позволить/V позволила Mood=Ind Tense=Past Number=Sing
+рассылать/V рассылаю Mood=Ind Tense=Pres Person=1 Number=Sing
+млеть/V млеешь Mood=Ind Tense=Pres Person=2 Number=Sing
+вжимать/V вжимаешь Mood=Ind Tense=Pres Person=2 Number=Sing
+рубить/V рубишь Mood=Ind Tense=Pres Person=2 Number=Sing
+перейти/V перешла Mood=Ind Tense=Past Number=Sing
+бок/N бокам Case=Dat Number=Plur
+полигамия/N полигамиях Case=Loc Number=Plur
+забвение/N забвениям Case=Dat Number=Plur
+зяблик/N зябликами Case=Ins Number=Plur
+соввласть/N соввластями Case=Ins Number=Plur
+постановка/N постановками Case=Ins Number=Plur
+коляда/N колядам Case=Dat Number=Plur
+следствие/N следствиями Case=Ins Number=Plur
+гурукула/N гурукулах Case=Loc Number=Plur
+рацея/N рацеями Case=Ins Number=Plur
+маджонг/N маджонгами Case=Ins Number=Plur
+пантеизм/N пантеизмами Case=Ins Number=Plur
+година/N годинах Case=Loc Number=Plur
+трость/N тростях Case=Loc Number=Plur
+дюбель/N дюбелям Case=Dat Number=Plur
+пикет/N пикетах Case=Loc Number=Plur
+ордер/N ордерам Case=Dat Number=Plur
+вельвет/N вельветах Case=Loc Number=Plur
+плюсна/N плюснами Case=Ins Number=Plur
+размолвка/N размолвкам Case=Dat Number=Plur
+безлюдье/N безлюдьям Case=Dat Number=Plur
+революция/N революциям Case=Dat Number=Plur
+шибболет/N шибболетам Case=Dat Number=Plur
+длина/N длинам Case=Dat Number=Plur
+сонатина/N сонатинам Case=Dat Number=Plur
+интервьюер/N интервьюерами Case=Ins Number=Plur
+разговор/N разговорами Case=Ins Number=Plur
+торопчанин/N торопчанах Case=Loc Number=Plur
+пукля/N пуклями Case=Ins Number=Plur
+смотр/N смотрам Case=Dat Number=Plur
+[mixed]
+копать/V за- закопать/V закопала Mood=Ind Tense=Past Number=Sing
+тамил/N -ский тамильский/A тамильскими Case=Ins Number=Plur
+зубр/N -ить зубрить/V зубрю Mood=Ind Tense=Pres Person=1 Number=Sing
+оборона/N -ка оборонка/N оборонками Case=Ins Number=Plur
+дерзкий/A -ость дерзость/N дерзостям Case=Dat Number=Plur
+никнуть/V в- вникнуть/V вникла Mood=Ind Tense=Past Number=Sing
+голос/N -ок голосок/N голосках Case=Loc Number=Plur
+ревность/N -ный ревностный/A ревностными Case=Ins Number=Plur
+файл/N -ик файлик/N файликами Case=Ins Number=Plur
+пороть/V вы- выпороть/V выпорола Mood=Ind Tense=Past Number=Sing
+еврей/N -ка еврейка/N еврейкам Case=Dat Number=Plur
+воз/N -ить возить/V возите Mood=Ind Tense=Pres Person=2 Number=Plur
+насытить/V -ать насыщать/V насыщаете Mood=Ind Tense=Pres Person=2 Number=Plur
+батя/N -юшка батюшка/N батюшках Case=Loc Number=Plur
+ворс/N -ить ворсить/V ворсила Mood=Ind Tense=Past Number=Sing
+гомофоб/N -ия гомофобия/N гомофобиями Case=Ins Number=Plur
+хам/N -ский хамский/A хамским Case=Dat Number=Plur
+краснеть/V -ся краснеться/V краснеемся Mood=Ind Tense=Pres Person=1 Number=Plur
+дохнуть/V с- сдохнуть/V сдохла Mood=Ind Tense=Past Number=Sing
+забирать/V -ся забираться/V забираюсь Mood=Ind Tense=Pres Person=1 Number=Sing
+отказ/N -ник отказник/N отказникам Case=Dat Number=Plur
+угол/N -ник угольник/N угольниках Case=Loc Number=Plur
+лепет/N -ать лепетать/V лепечем Mood=Ind Tense=Pres Person=1 Number=Plur
+монополия/N -ист монополист/N монополистами Case=Ins Number=Plur
+честь/N -ствовать чествовать/V чествуете Mood=Ind Tense=Pres Person=2 Number=Plur
+посыл/N -ать посылать/V посылала Mood=Ind Tense=Past Number=Sing
+трус/N -ить трусить/V трусишь Mood=Ind Tense=Pres Person=2 Number=Sing
+балканец/N -ский балканский/A балканскими Case=Ins Number=Plur
+казнь/N -ить казнить/V казнила Mood=Ind Tense=Past Number=Sing
+пошлый/A -ость пошлость/N пошлостям Case=Dat Number=Plur
+глядеть/V вы- выглядеть/V выглядите Mood=Ind Tense=Pres Person=2 Number=Plur
+пёс/N -ик пёсик/N пёсикам Case=Dat Number=Plur
+диван/N -ный диванный/A диванным Case=Dat Number=Plur
+бак/N бензо- бензобак/N бензобаках Case=Loc Number=Plur
+тесьма/N -ка тесёмка/N тесёмками Case=Ins Number=Plur
+слуга/N -ить служить/V служите Mood=Ind Tense=Pres Person=2 Number=Plur
+катер/N -ный катерный/A катерными Case=Ins Number=Plur
+шахматы/N -ный шахматный/A шахматными Case=Ins Number=Plur
+отбор/N -ный отборный/A отборными Case=Ins Number=Plur
+позор/N -ить позорить/V позоришь Mood=Ind Tense=Pres Person=2 Number=Sing
+[ambiguous]
+тарт/N тарты Case=Nom,Number=Plur Case=Acc,Number=Plur
+повтор/N повторы Case=Nom,Number=Plur Case=Acc,Number=Plur
+сомнение/N сомнения Case=Nom,Number=Plur Case=Acc,Number=Plur
+мазанка/N мазанки Case=Nom,Number=Plur Case=Acc,Number=Plur
+стоимость/N стоимости Case=Nom,Number=Plur Case=Acc,Number=Plur
+привесок/N привески Case=Nom,Number=Plur Case=Acc,Number=Plur
+кран/N краны Case=Nom,Number=Plur Case=Acc,Number=Plur
+целлофан/N целлофаны Case=Nom,Number=Plur Case=Acc,Number=Plur
+билет/N билеты Case=Nom,Number=Plur Case=Acc,Number=Plur
+мечта/N мечты Case=Nom,Number=Plur Case=Acc,Number=Plur
+гумно/N гумна Case=Nom,Number=Plur Case=Acc,Number=Plur
+премия/N премии Case=Nom,Number=Plur Case=Acc,Number=Plur
+холера/N холеры Case=Nom,Number=Plur Case=Acc,Number=Plur
+фреска/N фрески Case=Nom,Number=Plur Case=Acc,Number=Plur
+апперкот/N апперкоты Case=Nom,Number=Plur Case=Acc,Number=Plur
+грифель/N грифели Case=Nom,Number=Plur Case=Acc,Number=Plur
+подполье/N подполья Case=Nom,Number=Plur Case=Acc,Number=Plur
+журнал/N журналы Case=Nom,Number=Plur Case=Acc,Number=Plur
+брильянт/N брильянты Case=Nom,Number=Plur Case=Acc,Number=Plur
+профессура/N профессуры Case=Nom,Number=Plur Case=Acc,Number=Plur
+[simple]
+древо пасха вымя визирь око фальшь даль топаз текст лейбл
+плеяда каолин хобот миф урюк гарпун омар шелест ареал пуля
+медуза лифт галька блеск олень этюд пшено сурок нота кабан
+муляж жёлудь малина пинцет барион фонд монета масло кроха бензин
+вираж долг лимон сустав сумма тина аромат йогурт панель этаж
+[unknown]
+пулжамость лотгосик вудмосник савмевами дафдупями лафмодить саткувать недпарал веддиление догтепный
+сужмежость пупнежик жефбодник накмежами мупнежями ветфевить пенжадать фикберал пелженение пожбипный
+вагпиность тенмосик фолнумник нугмугами генжежями бернакить жирдемать гинликал рафсоление падкебный
+фаббапость сутсагик малповник пукгусами лермовями жардимить лавпопать жабболал фодбегение бимнерный
+тужмофость санпукик желнатник веследами недпубями междимить гипкорать фегканал тегфежение фижжабный

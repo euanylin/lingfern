@@ -178,7 +178,7 @@ it('treats a manually indexed pair the same way as an automatic one', () => {
   const dependency = drawTree(treeText(diagram), 'dependency');
   expect(dependency.nodes.some(node => isTraceLabel(node.label))).toBe(false);
   expect(dependency.nodes.map(node => node.label)).toEqual(['what', 'see']);
-  // For a pair of ordinary words, the deeper node is the trace side.
+  // Equal indices without a gap do not establish a direction.
   const linked = treeDiagramSchema.parse({
     root: 'n1',
     nodes: [
@@ -188,8 +188,8 @@ it('treats a manually indexed pair the same way as an automatic one', () => {
       { id: 'n4', label: 'left₁', children: [] },
     ],
   });
-  expect(pairs(linked)).toEqual([{ trace: 'n4', antecedent: 'n2', index: 1 }]);
-  expect(treeText(cancelMovement(linked, 'n4').diagram)).toBe('[S Mary [VP left]]');
+  expect(pairs(linked)).toEqual([]);
+  expect(cancelMovement(linked, 'n4').diagram).toBe(linked);
 });
 
 it('allocates a free movement index when the tree already uses 99', () => {
@@ -202,10 +202,29 @@ it('allocates a free movement index when the tree already uses 99', () => {
   expect(() => nextIndex(Array.from({ length: 99 }, (_, index) => withIndex('used', index + 1)))).toThrow('TREE_MOVE_INDEX');
 });
 
-it('keeps equal-depth manual pairs when stored nodes are reordered', () => {
+it('does not infer an arrow from the order of siblings with the same index', () => {
   const diagram = drawTree('(S A₁ B₁)');
-  expect(pairs(diagram)).toHaveLength(1);
+  expect(pairs(diagram)).toHaveLength(0);
   expect(pairs({ ...diagram, nodes: [...diagram.nodes].reverse() })).toEqual(pairs(diagram));
+});
+
+it('keeps a word’s lexical subscript when moving and restoring it',()=>{
+  const tree=drawTree('[S [NP H₂] [VP measured CO₂]]');
+  const word=tree.nodes.find(n=>n.label==='CO₂')!;
+  const moved=moveConstituent(tree,word.id,tree.root);
+  expect(treeText(moved)).toBe('[S CO₂_₃ [NP H₂] [VP measured t₃]]');
+  expect(pairs(moved)).toHaveLength(1);
+  expect(cancelMovement(moved,word.id).diagram).toEqual(tree);
+});
+
+it.each(['PRO','pro'])('never cancels or overwrites a %s coindex when undoing movement',pronoun=>{
+  const tree=drawTree('[TP [DP_1 Jo] [VP t_1 [V tries] [TP '+pronoun+'_1 [VP to leave]]]]');
+  const control=tree.nodes.find(n=>n.label===pronoun+'₁')!;
+  expect(pairs(tree)).toHaveLength(1);
+  expect(cancelMovement(tree,control.id).diagram).toBe(tree);
+  const restored=cancelMovement(tree,pairs(tree)[0].trace).diagram;
+  expect(restored.nodes.map(n=>n.label)).toEqual(expect.arrayContaining(['DP₁',pronoun+'₁']));
+  expect(pairs(restored)).toEqual([]);
 });
 
 
@@ -305,8 +324,8 @@ it('keeps a by-passive wh-question verbal rather than treating its participle as
   const diagram = drawTree('who was seen by Mary', 'constituency', lookup);
   expect(indexed(diagram, 'who')).toBe('who₁');
   expect(diagram.nodes.some(node => node.label === 'VBN' && diagram.nodes.find(word => word.id === node.children[0])?.label === 'seen')).toBe(true);
-  expect(pairs(diagram)).toHaveLength(1);
-  expect(treeText(diagram)).toContain('[S t₁ [VP [VBD was]');
+  expect(pairs(diagram)).toHaveLength(2);
+  expect(treeText(diagram)).toContain('[S t₁ [VP [VBD was] [VP [VBN seen] t₁ [PP');
   const dependency = drawTree('who was seen by Mary', 'dependency', lookup);
   expect(dependency.nodes.find(node => node.label === 'who')?.role).toBe('nsubj:pass');
   expect(dependency.nodes.find(node => node.label === 'was')?.role).toBe('aux:pass');

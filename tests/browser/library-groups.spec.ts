@@ -182,7 +182,7 @@ test('long syntax-tree resource titles stay fully visible beside installation st
   await expect(page.locator('.offline-install')).toHaveAttribute('aria-busy', 'false');
   await page.evaluate(async () => {
     const { offlineGroups, offlineCacheName, offlineMarker } = await import('/src/data/offline.ts' as string) as typeof import('../../src/data/offline');
-    for (const id of ['tree-parser', 'tree-stanza']) {
+    for (const id of ['tree-parser', 'tree-dependency', 'tree-stanza']) {
       const group = offlineGroups.find(item => item.id === id)!;
       const cache = await caches.open(offlineCacheName(group));
       await cache.put(offlineMarker(group), new Response(group.version));
@@ -194,11 +194,11 @@ test('long syntax-tree resource titles stay fully visible beside installation st
 
   const group = page.getByRole('group', { name: '句法树', exact: true });
   const toggle = group.getByRole('button');
-  await expect(toggle).toContainText('已装 2');
+  await expect(toggle).toContainText('已装 3');
   await toggle.click();
   const titles = group.locator('.package-title');
-  await expect(titles).toHaveCount(4);
-  await expect(group.locator('.package-status')).toHaveText(['已安装', '已安装']);
+  await expect(titles).toHaveCount(6);
+  await expect(group.locator('.package-status')).toHaveText(['已安装', '已安装', '已安装']);
   const layout = () => titles.evaluateAll(nodes => nodes.map(node => {
     const title = node.getBoundingClientRect();
     const range = document.createRange();

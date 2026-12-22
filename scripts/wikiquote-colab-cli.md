@@ -1,6 +1,6 @@
 # Reading and Wikiquote preparation with Colab CLI
 
-Use this guide for cloud preparation. Follow the [corpus constraints](../content/corpus/README.md#review-scope) for privacy, hardware, sampling and acceptance. [Community content](../community-content.md) owns local packaging. Keep Wikiquote acquisition manifests, source hashes and exclusion decisions under `private/wikiquote/`.
+Follow the [corpus constraints](../content/corpus/README.md#review-scope) for privacy, hardware, sampling and acceptance. [Community content](../community-content.md) owns local packaging. Keep Wikiquote acquisition manifests, source hashes and exclusion decisions under `private/wikiquote/`.
 
 ## Prepare a scoped public workload
 

@@ -1,3 +1,4 @@
+import { AnimatedDetails } from '../AnimatedDetails';
 import { liveQuery } from 'dexie';
 import { messages } from '../../locales';
 import { useEffect, useState } from 'react';
@@ -13,7 +14,7 @@ function VersionDetails({ row, head, t, locale, busy, onKeep, onCopy }: {
   onKeep: () => void; onCopy: () => void;
 }) {
   const [open, setOpen] = useState(false);
-  return <details onToggle={event => setOpen(event.currentTarget.open)}>
+  return <AnimatedDetails onToggle={event => setOpen(event.currentTarget.open)}>
     <summary>{head ? t.version + ' ' + head.revision.slice(0, 8) : t.local} · <time dateTime={row.updatedAt}>{new Date(row.updatedAt).toLocaleString(locale)}</time>{row.deleted ? ' · ' + t.deleted : ''}</summary>
     {open && <>
       <strong>{row.title}</strong>
@@ -21,7 +22,7 @@ function VersionDetails({ row, head, t, locale, busy, onKeep, onCopy }: {
       <button type="button" className="button" disabled={busy} onClick={onKeep}>{t.retain}</button>
       {head && <button type="button" className="button" disabled={busy} onClick={onCopy}>{t.copy}</button>}
     </>}
-  </details>;
+  </AnimatedDetails>;
 }
 
 export function WritingSyncConflicts({ locale, profileId, onPrepare, onSaved }: {
@@ -65,7 +66,7 @@ export function WritingSyncConflicts({ locale, profileId, onPrepare, onSaved }: 
   if (!groups.length && !result) return null;
   return <section className="writing-sync-conflicts" aria-label={t.conflicts}>
     {result && <p role={result === 'failed' ? 'alert' : 'status'}>{t[result]}</p>}
-    {!!groups.length && <details>
+    {!!groups.length && <AnimatedDetails>
       <summary>{t.conflicts} ({groups.length})</summary>
       {groups.map(group => <section key={group.id}>
         <h3>{group.local?.title ?? group.heads[0]?.title}</h3>
@@ -75,6 +76,6 @@ export function WritingSyncConflicts({ locale, profileId, onPrepare, onSaved }: 
             onKeep={() => void perform(group, head?.revision ?? 'local')}
             onCopy={() => { if (head) void perform(group, head.revision, head); }}/>)}
       </section>)}
-    </details>}
+    </AnimatedDetails>}
   </section>;
 }

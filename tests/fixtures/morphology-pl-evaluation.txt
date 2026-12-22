@@ -1,0 +1,218 @@
+# Disjoint source-sampled checks. No runtime analyzer or compiled index used for selection.
+# Licensed sources and limitations in public/licenses/paradigm-morphology. Unknown items are synthetic.
+[derivation]
+islam/N -ski islamski/A przed- przedislamski/A
+emalia/N -er emalier/N -ski emalierski/A
+obłuda/N -ny obłudny/A -ie obłudnie/D
+łupać/V roz- rozłupać/V -nia rozłupnia/N
+kurfirst/N -owa kurfirstowa/N -ski kurfirstowski/A
+szpachla/N -ować szpachlować/V -anie szpachlowanie/N
+trzepać/V roz- roztrzepać/V -anie roztrzepanie/N
+kostium/N -owy kostiumowy/A -ka kostiumówka/N
+miazga/N -yć miażdżyć/V -enie miażdżenie/N
+komplet/N -ny kompletny/A -ie kompletnie/D
+taśma/N -iec tasiemiec/N -yca tasiemczyca/N
+obsesja/N -ny obsesyjny/A -ość obsesyjność/N
+nuty/N -a nuta/N pół- półnuta/N
+piła/N -ka piłka/N -arz piłkarz/N -ski piłkarski/A
+kryć/V s- skryć/V -dło skrzydło/N -inka skrzydlinka/N
+kwas/N -ny kwaśny/A -eć kwaśnieć/V
+winąć/V za- zawinąć/V -ęcie zawinięcie/N
+waga/N roz- rozwaga/N -ny rozważny/A -ość rozważność/N
+angaż/N -ować angażować/V -anie angażowanie/N
+filtr/N -ować filtrować/V prze- przefiltrować/V -ywać przefiltrowywać/V
+obszczać/V -ywać obszczywać/V -anie obszczywanie/N
+gromada/N -ić gromadzić/V na- nagromadzić/V
+dynamika/N -ny dynamiczny/A -ość dynamiczność/N
+tworzyć/V s- stworzyć/V -enie stworzenie/N
+komfort/N -owy komfortowy/A -o komfortowo/D
+płaca/N -ić płacić/V prze- przepłacić/V
+kpić/V -arz kpiarz/N -ski kpiarski/A
+słód/N -ować słodować/V -anie słodowanie/N
+ufać/V -ny ufny/A nie- nieufny/A -ość nieufność/N
+sakramentalia/N -ny sakramentalny/A -ie sakramentalnie/D
+barykada/N -ować barykadować/V -anie barykadowanie/N
+sypać/V po- posypać/V -anie posypanie/N
+żyronda/N -ysta żyrondysta/N -owski żyrondystowski/A
+stos/N -ować stosować/V do- dostosować/V -any dostosowany/A
+emocja/N -ować emocjonować/V -anie emocjonowanie/N
+wrazić/V -liwy wrażliwy/A -ie wrażliwie/D
+ronić/V po- poronić/V -iec poroniec/N
+partia/N -ny partyjny/A wielo- wielopartyjny/A
+donica/N -ka doniczka/N -owy doniczkowy/A
+weekend/N -owy weekendowy/A -o weekendowo/D
+formuła/N -ować formułować/V -anie formułowanie/N
+łączyć/V od- odłączyć/V -nik odłącznik/N
+dążyć/V z- zdążyć/V -ać zdążać/V
+inicjować/V -ator inicjator/N -ka inicjatorka/N
+purpura/N -owy purpurowy/A -o purpurowo/D
+gotycyzacja/N re- regotycyzacja/N -ować regotycyzować/V
+absorbat/N -ować absorbować/V za- zaabsorbować/V
+karykatura/N -ysta karykaturzysta/N -ka karykaturzystka/N
+diagnoza/N -ować diagnozować/V -anie diagnozowanie/N
+skład/N -ać składać/V -ka składka/N
+rząd/N -ić rządzić/V z- zrządzić/V
+szkic/N -owy szkicowy/A -ość szkicowość/N
+panika/N -ować panikować/V -anie panikowanie/N
+pieprz/N -ny pieprzny/A -ość pieprzność/N
+samotny/A -ik samotnik/N -ctwo samotnictwo/N
+kora/N -nik kornik/N -owy kornikowy/A
+kruchy/A -eć kruszeć/V s- skruszeć/V -ały skruszały/A
+krewa/N -ić krewić/V s- skrewić/V -enie skrewienie/N
+ława/N -nik ławnik/N -ka ławniczka/N
+gbur/N -owaty gburowaty/A -o gburowato/D
+pierdoły/N -a pierdoła/N -ić pierdolić/V -ec pierdolec/N
+jebać/V wy- wyjebać/V -anie wyjebanie/N
+ziarno/N -ko ziarenko/N -owiec ziarenkowiec/N
+spychać/V -arka spycharka/N -owy spycharkowy/A
+wazelina/N -arz wazeliniarz/N -ski wazeliniarski/A
+bocian/N -ę bocianię/N -ątko bocianiątko/N
+chęć/N nie- niechęć/N -liwy niechętliwy/A
+gmin/N -a gmina/N -ny gminny/A
+garnąć/V z- zgarnąć/V -ęcie zgarnięcie/N
+rdzeń/N -ny rdzenny/A -ość rdzenność/N
+gadać/V -liwy gadatliwy/A -ość gadatliwość/N
+higiena/N -iczny higieniczny/A -ie higienicznie/D
+drąg/N -ek drążek/N -owy drążkowy/A
+garniec/N -arz garncarz/N -ka garncarka/N
+płukać/V s- spłukać/V -ka spłuczka/N
+strach/N -yć straszyć/V od- odstraszyć/V
+pamięć/N -ka pamiątka/N -owy pamiątkowy/A
+panteizm/N -ista panteista/N -ka panteistka/N
+kumulować/V -cja kumulacja/N -ny kumulacyjny/A
+dwór/N -anin dworzanin/N -ka dworzanka/N
+[inflection]
+nienordowy/A nienordowym Case=Dat Number=Plur
+opatowy/A opatowymi Case=Ins Number=Plur
+niesekretny/A niesekretnymi Case=Ins Number=Plur
+wotalny/A wotalnych Case=Loc Number=Plur
+wyciągalny/A wyciągalnych Case=Loc Number=Plur
+raby/A rabych Case=Loc Number=Plur
+słodkooki/A słodkookich Case=Loc Number=Plur
+niemuflowy/A niemuflowym Case=Dat Number=Plur
+osnowny/A osnownymi Case=Ins Number=Plur
+zemściwy/A zemściwymi Case=Ins Number=Plur
+stumanić/V stumaniłyśmy Mood=Ind Tense=Past Person=1 Number=Plur
+wypustoszać/V wypustoszałem Mood=Ind Tense=Past Person=1 Number=Sing
+rozgrymasić/V rozgrymasiłyśmy Mood=Ind Tense=Past Person=1 Number=Plur
+odtopić/V odtopiłyście Mood=Ind Tense=Past Person=2 Number=Plur
+zamoknąć/V zamoknęłaś Mood=Ind Tense=Past Person=2 Number=Sing
+pokończyć/V pokończyłom Mood=Ind Tense=Past Person=1 Number=Sing
+przeinaczyć/V przeinaczyłyśmy Mood=Ind Tense=Past Person=1 Number=Plur
+zderzać/V zderzałoś Mood=Ind Tense=Past Person=2 Number=Sing
+upodobniać/V upodobniałyście Mood=Ind Tense=Past Person=2 Number=Plur
+wilżyć/V wilżyliśmy Mood=Ind Tense=Past Person=1 Number=Plur
+oszczerbić/V oszczerbiłem Mood=Ind Tense=Past Person=1 Number=Sing
+pobogacić/V pobogaciłyśmy Mood=Ind Tense=Past Person=1 Number=Plur
+obrysowywać/V obrysowywałoś Mood=Ind Tense=Past Person=2 Number=Sing
+zsyntezować/V zsyntezowałyście Mood=Ind Tense=Past Person=2 Number=Plur
+bęcnąć/V bęcnęłoś Mood=Ind Tense=Past Person=2 Number=Sing
+pozarybiać/V pozarybiałaś Mood=Ind Tense=Past Person=2 Number=Sing
+odchlipywać/V odchlipywałeś Mood=Ind Tense=Past Person=2 Number=Sing
+pozaszywać/V pozaszywałom Mood=Ind Tense=Past Person=1 Number=Sing
+mgleć/V mglałam Mood=Ind Tense=Past Person=1 Number=Sing
+żyźnić/V żyźniłoś Mood=Ind Tense=Past Person=2 Number=Sing
+zadruga/N zadrugami Case=Ins Number=Plur
+zoobentos/N zoobentosom Case=Dat Number=Plur
+mincmistrz/N mincmistrzom Case=Dat Number=Plur
+lokalowość/N lokalowościach Case=Loc Number=Plur
+szybkowar/N szybkowarom Case=Dat Number=Plur
+moczymorda/N moczymordami Case=Ins Number=Plur
+kutwa/N kutwom Case=Dat Number=Plur
+witeź/N witeziach Case=Loc Number=Plur
+łubnickość/N łubnickościach Case=Loc Number=Plur
+akinezja/N akinezjom Case=Dat Number=Plur
+chalkozyn/N chalkozynom Case=Dat Number=Plur
+posagowość/N posagowościami Case=Ins Number=Plur
+dżihad/N dżihadami Case=Ins Number=Plur
+reprodukcja/N reprodukcjom Case=Dat Number=Plur
+sorokówka/N sorokówkach Case=Loc Number=Plur
+aplet/N apletami Case=Ins Number=Plur
+serwituty/N serwitutami Case=Ins Number=Plur
+półsetka/N półsetkach Case=Loc Number=Plur
+zębacizna/N zębaciznach Case=Loc Number=Plur
+oładka/N oładkach Case=Loc Number=Plur
+obsydian/N obsydianom Case=Dat Number=Plur
+świeżota/N świeżotach Case=Loc Number=Plur
+walik/N walikom Case=Dat Number=Plur
+dowcipasek/N dowcipaskami Case=Ins Number=Plur
+wywieszka/N wywieszkom Case=Dat Number=Plur
+podbabie/N podbabiami Case=Ins Number=Plur
+happener/N happenerach Case=Loc Number=Plur
+palczysko/N palczyskom Case=Dat Number=Plur
+triada/N triadach Case=Loc Number=Plur
+ostróżka/N ostróżkach Case=Loc Number=Plur
+[mixed]
+lump/N -owski lumpowski/A lumpowskimi Case=Ins Number=Plur
+kształt/N -ić kształcić/V kształciłyśmy Mood=Ind Tense=Past Person=1 Number=Plur
+amnestia/N -ować amnestiować/V amnestiowałyśmy Mood=Ind Tense=Past Person=1 Number=Plur
+kartusz/N -owy kartuszowy/A kartuszowych Case=Loc Number=Plur
+nekrolog/N -ia nekrologia/N nekrologiom Case=Dat Number=Plur
+kapować/V -nik kapownik/N kapownikach Case=Loc Number=Plur
+giąć/V u- ugiąć/V ugięłyście Mood=Ind Tense=Past Person=2 Number=Plur
+szereg/N -ować szeregować/V szeregowałyśmy Mood=Ind Tense=Past Person=1 Number=Plur
+bój/N -ka bójka/N bójkach Case=Loc Number=Plur
+nagłówek/N -owy nagłówkowy/A nagłówkowych Case=Loc Number=Plur
+wiersz/N -ować wierszować/V wierszowałom Mood=Ind Tense=Past Person=1 Number=Sing
+ukrainizm/N -ski ukraiński/A ukraińskim Case=Dat Number=Plur
+schnąć/V do- doschnąć/V doschnęłyście Mood=Ind Tense=Past Person=2 Number=Plur
+wczasy/N -owy wczasowy/A wczasowymi Case=Ins Number=Plur
+sparing/N -owy sparingowy/A sparingowych Case=Loc Number=Plur
+srać/V na- nasrać/V nasrałom Mood=Ind Tense=Past Person=1 Number=Sing
+lubrzanin/N -ski lubrzański/A lubrzańskich Case=Loc Number=Plur
+kandyzacja/N -ować kandyzować/V kandyzowałeś Mood=Ind Tense=Past Person=2 Number=Sing
+łoś/N -ę łosię/N łosiętach Case=Loc Number=Plur
+maglować/V wy- wymaglować/V wymaglowałyśmy Mood=Ind Tense=Past Person=1 Number=Plur
+ssać/V po- possać/V possałoś Mood=Ind Tense=Past Person=2 Number=Sing
+paraplegia/N -ik paraplegik/N paraplegikach Case=Loc Number=Plur
+kabel/N -owy kablowy/A kablowymi Case=Ins Number=Plur
+cholera/N -ny cholerny/A cholernymi Case=Ins Number=Plur
+śrut/N -ówka śrutówka/N śrutówkach Case=Loc Number=Plur
+czart/N -i czarci/A czarcim Case=Dat Number=Plur
+ugięty/A nie- nieugięty/A nieugiętym Case=Dat Number=Plur
+kapusta/N -ka kapustka/N kapustkach Case=Loc Number=Plur
+ruch/N -ać ruchać/V ruchałyście Mood=Ind Tense=Past Person=2 Number=Plur
+użyźnić/V -ać użyźniać/V użyźniałyście Mood=Ind Tense=Past Person=2 Number=Plur
+szukać/V po- poszukać/V poszukałyśmy Mood=Ind Tense=Past Person=1 Number=Plur
+brzmieć/V wy- wybrzmieć/V wybrzmieliśmy Mood=Ind Tense=Past Person=1 Number=Plur
+żyd/N -ić żydzić/V żydziliście Mood=Ind Tense=Past Person=2 Number=Plur
+seledyn/N -owy seledynowy/A seledynowym Case=Dat Number=Plur
+grzać/V wy- wygrzać/V wygrzałoś Mood=Ind Tense=Past Person=2 Number=Sing
+zmowny/A -ość zmowność/N zmownościom Case=Dat Number=Plur
+tercja/N -owy tercjowy/A tercjowych Case=Loc Number=Plur
+synod/N -ować synodować/V synodowałeś Mood=Ind Tense=Past Person=2 Number=Sing
+osełka/N -owy osełkowy/A osełkowym Case=Dat Number=Plur
+cynk/N -owy cynkowy/A cynkowych Case=Loc Number=Plur
+[ambiguous]
+papieros/N papierosy Case=Nom,Number=Plur Case=Acc,Number=Plur
+przyusznica/N przyusznice Case=Nom,Number=Plur Case=Acc,Number=Plur
+praktycyzm/N praktycyzmy Case=Nom,Number=Plur Case=Acc,Number=Plur
+kanelowanie/N kanelowania Case=Nom,Number=Plur Case=Acc,Number=Plur
+reofobność/N reofobności Case=Nom,Number=Plur Case=Acc,Number=Plur
+selenostat/N selenostaty Case=Nom,Number=Plur Case=Acc,Number=Plur
+rezedowość/N rezedowości Case=Nom,Number=Plur Case=Acc,Number=Plur
+tabla/N table Case=Nom,Number=Plur Case=Acc,Number=Plur
+glicerol/N glicerole Case=Nom,Number=Plur Case=Acc,Number=Plur
+gwoździak/N gwoździaki Case=Nom,Number=Plur Case=Acc,Number=Plur
+grdyń/N grdynie Case=Nom,Number=Plur Case=Acc,Number=Plur
+ratler/N ratlery Case=Nom,Number=Plur Case=Acc,Number=Plur
+punkcyjność/N punkcyjności Case=Nom,Number=Plur Case=Acc,Number=Plur
+minbar/N minbary Case=Nom,Number=Plur Case=Acc,Number=Plur
+wymachowość/N wymachowości Case=Nom,Number=Plur Case=Acc,Number=Plur
+gambit/N gambity Case=Nom,Number=Plur Case=Acc,Number=Plur
+arden/N ardeny Case=Nom,Number=Plur Case=Acc,Number=Plur
+izbeczka/N izbeczki Case=Nom,Number=Plur Case=Acc,Number=Plur
+redukcja/N redukcje Case=Nom,Number=Plur Case=Acc,Number=Plur
+szlagier/N szlagiery Case=Nom,Number=Plur Case=Acc,Number=Plur
+[simple]
+plakat kyudo kwesta adwena szyna resume dobieg kokosz lexus fontaź
+alofan zaród cezar ratar aktant polder bibop zmiana bambus clerk
+trotyl asauł parkan forynt haust szczyr balot balsam ściąg umowa
+czasek cokół koczyk ustyrk mufty clown scania bombaż cuma naróg
+soszka jęta alwar bursa kanał obród edytor szupo tekst latyt
+[unknown]
+danpavość didkanami galnevom vudregowy merkunka gesrasowi vadmabach sobnugych tobgipłem bibmalyśmy
+tipritość kudrolami terdotom bepbesowy depdumka lipsinowi patradach domsunych nestarłem vedrigyśmy
+pegbevość bungadami gorvogom bibnilowy labgutka dullotowi bemlupach nepnikych lontapłem vetgibyśmy
+kudkokość tekligami tulkovom vutnonowy biktukka vumsevowi sennokach gulvesych nigtapłem pittesyśmy
+maplagość pognudami bambisom sadmolowy dektarka kodbidowi sasdegach bilnisych takminłem lollidyśmy

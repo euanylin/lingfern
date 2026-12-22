@@ -377,6 +377,11 @@ it('tells same-sentence candidates apart by attachment, not the analysis paragra
   ]);
   expect(choices.map(choice => choice.label)).toEqual([sentence, sentence]);
   expect(choices.map(choice => choice.detail)).toEqual(['with the gun · PP←VP', 'with the gun · PP←NP']);
+  const named = candidateChoices([
+    { title:'A', diagram:diagram(['v', 'np2', 'pp'], ['her'], sentence) },
+    { title:'B', diagram:diagram(['v', 'np2'], ['her', 'pp'], reason) },
+  ]);
+  expect(named.map(choice=>choice.detail)).toEqual(choices.map(choice=>choice.detail));
   const same = candidateChoices([
     { diagram: diagram(['v', 'np2', 'pp'], ['her'], reason) },
     { diagram: diagram(['v', 'np2', 'pp'], ['her'], reason + '另一段。') },

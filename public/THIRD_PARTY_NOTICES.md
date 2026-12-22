@@ -1533,6 +1533,14 @@ Source: https://github.com/mwilliamson/duck.js.git
 
 - [LICENSE](licenses/duck@0.1.12/LICENSE)
 
+## eld 2.1.1
+
+Scope: runtime. License: Apache-2.0.
+
+Source: git+https://github.com/nitotm/efficient-language-detector-js.git
+
+- [LICENSE](licenses/eld@2.1.1/LICENSE)
+
 ## elkjs 0.12.2
 
 Scope: runtime. License: EPL-2.0 OR GPL-3.0-or-later.
@@ -2369,22 +2377,47 @@ Source: git+https://github.com/colinhacks/zod.git
 
 ## Vendored and adapted components
 
+- [Efficient Language Detector (ELD)](https://github.com/nitotm/efficient-language-detector-js) — Apache-2.0. The structure tree editor uses Nito T.M.’s extra-small model to identify the input language on this device. [Source and licence notes](licenses/eld@2.1.1/LICENSE).
 - [Octicons](https://github.com/primer/octicons) — MIT. Book, email and GitHub glyphs on this page. [Source and licence notes](licenses/octicons/LICENSE).
+- [HarfBuzz](https://harfbuzz.github.io/) — Old MIT. Shapes text in the paginated Word editor. [Source and licence notes](licenses/@docx-editor.dev__core@2.43.0/licenses/HarfBuzz-COPYING.txt).
+- [harfbuzzjs](https://harfbuzz.github.io/harfbuzzjs) — MIT. Connects the document layout engine to HarfBuzz in WebAssembly. [Source and licence notes](licenses/@docx-editor.dev__core@2.43.0/THIRD_PARTY_NOTICES.md).
+- [Material Symbols](https://github.com/google/material-design-icons) — Apache-2.0. Google’s icon paths used in the DOCX editor. [Source and licence notes](licenses/@docx-editor.dev__react@2.43.0/licenses/MaterialSymbols-NOTICE.md).
+- [shadcn/ui](https://ui.shadcn.com) — MIT. Button component adapted by the DOCX editor. [Source and licence notes](licenses/@docx-editor.dev__react@2.43.0/licenses/shadcn-ui-MIT.md).
+- [Graphviz](https://gitlab.com/graphviz/graphviz) — EPL-2.0 and component notices. Lays out graphs in the HPCC WebAssembly module. [Source and licence notes](licenses/@hpcc-js__wasm-graphviz@1.32.1/THIRD-PARTY-NOTICES.txt).
+- [Expat](https://github.com/libexpat/libexpat) — CC0-1.0 AND MIT. XML parser linked into Graphviz. [Source and licence notes](licenses/@hpcc-js__wasm-graphviz@1.32.1/THIRD-PARTY-NOTICES.txt).
+- [zlib](https://www.zlib.net/) — Zlib. Compression library linked into Graphviz. [Source and licence notes](licenses/@hpcc-js__wasm-graphviz@1.32.1/THIRD-PARTY-NOTICES.txt).
+- [@cfworker/json-schema](https://github.com/cfworker/cfworker/tree/main/packages/json-schema) — MIT. Bundled with the MCP SDK to check external tool arguments and structured results in a browser worker. [Source and licence notes](licenses/@cfworker__json-schema@4.1.1/LICENSE.md).
+- [Hierplane](https://github.com/allenai/hierplane) — Apache-2.0. Reference for dragging a node onto a sibling or a new parent. [Source and licence notes](tree-parser/README.md).
+- [Non-layered tidy trees](https://github.com/cwi-swat/non-layered-tidy-trees/blob/e84be1bb8cc825fbe16ff000443cb8cf25ce8dd8/treelayout/algorithm/Paper.java) — Public domain. A.J. van der Ploeg’s original layout algorithm, used via the JavaScript port. [Source and licence notes](tree-parser/README.md).
 - [non-layered-tidy-tree-layout](https://github.com/stetrevor/non-layered-tidy-tree-layout) — MIT. Michael Wong’s JavaScript layout algorithm, adapted to TypeScript for syntax trees with variable-sized nodes. [Source and licence notes](licenses/non-layered-tidy-tree-layout@2.0.2/LICENSE).
 - [UDPipe](https://github.com/ufal/udpipe) — MPL-2.0. Tokenization, part-of-speech tags and dependency parsing from the ÚFAL engine. [Source and licence notes](tree-parser/README.md).
 - [udpipe-wasm](https://github.com/exp-ouroborous/udpipe-wasm) — MPL-2.0. The Embind bridge used by the local UDPipe WebAssembly build. [Source and licence notes](tree-parser/LICENSE-engine.txt).
-- [BNOSAC English UD 2.1 model](https://github.com/bnosac/udpipe.models.ud) — CC BY-SA 4.0. Unmodified weights for optional English dependency analysis. [Source and licence notes](resources/tree-parser-v1/README.md).
+- [BNOSAC English UD model](https://github.com/bnosac/udpipe.models.ud) — CC BY-SA 4.0. Unmodified weights trained with Universal Dependencies English annotations and fastText Wikipedia word vectors. [Source and licence notes](resources/tree-parser-v1/README.md).
 - [BLLIP Parser](https://github.com/BLLIP/bllip-parser) — Apache-2.0. The Charniak first-stage constituency engine and its bundled English model. [Source and licence notes](resources/tree-constituency-v1/NOTICE.txt).
 - [Charniak Emscripten port](https://github.com/antimatter15/charniak-emscripten) — Apache-2.0. Kevin Kwok’s browser port, with Lingfern fixes to input handling. [Source and licence notes](resources/tree-constituency-v1/README.md).
-- [Stanza](https://github.com/stanfordnlp/stanza) — Apache-2.0. English constituency checkpoints and in-order transition rules adapted for the browser. [Source and licence notes](resources/tree-stanza-v1/README.md).
+- [Stanza English EWT tagger and dependency parser](https://huggingface.co/stanfordnlp/stanza-en) — Apache-2.0. English POS and dependency checkpoints adapted and quantized for offline use. The CoNLL vectors have separate terms. [Source and licence notes](resources/tree-dependency-v1/README.md).
+- [CoNLL 2017 English word embeddings](https://hdl.handle.net/11234/1-1989) — CC BY-NC-SA 4.0. Ginter, Hajič, Luotolahti, Straka and Zeman. English vectors adapted for the optional Stanza parsers. Noncommercial use and share-alike terms apply. [Source and licence notes](resources/tree-dependency-v1/README.md).
+- [Stanza](https://github.com/stanfordnlp/stanza) — Apache-2.0. English constituency checkpoints and in-order transition rules adapted for the browser. The CoNLL vectors have separate terms. [Source and licence notes](resources/tree-stanza-v1/README.md).
+- [Attach-Juxtapose (AJ-BERT)](https://huggingface.co/kaiyuy/attach-juxtapose-parser-ptb-bert) — BSD-2-Clause. Kaiyu Yang and Jia Deng. Optional English constituency parser adapted to 3/4-bit CPU inference with local graph decoding. [Source and licence notes](tree-parser/README.md).
+- [BERT large uncased](https://huggingface.co/google-bert/bert-large-uncased) — Apache-2.0. The Google AI Language Team Authors. BERT vocabulary and contextual encoder underlying the optional AJ-BERT model. [Source and licence notes](resources/tree-aj-bert-v1/NOTICE.txt).
 - [Hol-CCG](https://github.com/ryosuke-yamaki/hol-ccg) — MIT. Browser implementation of the parser with the MIT RoBERTa-base checkpoint and its extracted grammar rules. [Source and licence notes](resources/tree-hol-ccg-v1/README.md).
 - [Tokenizers.js](https://github.com/huggingface/tokenizers.js) — Apache-2.0. RoBERTa subword tokenization for Hol-CCG. [Source and licence notes](licenses/tokenizers@0.2.0/LICENSE).
-- [NLTK Treebank tokenizer](https://github.com/nltk/nltk) — Apache-2.0. Adapted word splitting for Hol-CCG. [Source and licence notes](licenses/nltk-treebank/LICENSE.txt).
-- [Crosstem](https://github.com/droidmaximus/crosstem) — MIT. Graph search adapted for English morphology trees. [Source and licence notes](licenses/english-morphology/Crosstem-MIT.txt).
-- [MorphyNet](https://github.com/kbatsuren/MorphyNet) — CC BY-SA 3.0. English derivational relationships and inflectional paradigms, filtered and adapted by Lingfern. [Source and licence notes](licenses/english-morphology/README.md).
-- [SIGMORPHON 2022 Morpheme Segmentation](https://github.com/sigmorphon/2022SegmentationST) — CC BY-SA 3.0. English compound boundaries adapted from the word-level training split. [Source and licence notes](licenses/english-morphology/README.md).
+- [NLTK Treebank tokenizer](https://github.com/nltk/nltk) — Apache-2.0. Adapted Treebank word splitting shared by Hol-CCG and AJ-BERT. [Source and licence notes](licenses/nltk-treebank/LICENSE.txt).
+- [Crosstem](https://github.com/droidmaximus/crosstem) — MIT. Graph search adapted for the ten MorphyNet-based local morphology analyzers. [Source and licence notes](licenses/english-morphology/Crosstem-MIT.txt).
+- [MorphyNet](https://github.com/kbatsuren/MorphyNet) — CC BY-SA 3.0. Derivational relationships and inflectional paradigms for ten languages, filtered and adapted by Lingfern. [Source and licence notes](licenses/english-morphology/README.md).
+- [SIGMORPHON 2022 Morpheme Segmentation](https://github.com/sigmorphon/2022SegmentationST) — CC BY-SA 3.0. English, French, Italian, Spanish, Russian and Hungarian segmentation evidence adapted from the word-level training splits. [Source and licence notes](licenses/english-morphology/README.md).
+- [UniMorph French](https://github.com/unimorph/fra) — CC BY-SA 3.0. Additional inflected forms of French verbs, filtered and combined with the French morphology index. [Source and licence notes](licenses/french-morphology/README.md).
+- [UniMorph Italian, Spanish and Portuguese](https://unimorph.github.io/) — CC BY-SA 3.0. Verb paradigms filtered and combined with the Italian, Spanish and Portuguese morphology indices. [Source and licence notes](licenses/romance-morphology/README.md).
+- [UniMorph German, Russian, Polish, Hungarian and Finnish](https://unimorph.github.io/) — CC BY-SA 3.0. Inflection tables, including the Grammatical Dictionary of Polish (SGJP), adapted for local morphology trees. [Source and licence notes](licenses/paradigm-morphology/README.md).
+- [MALINDO Morph](https://github.com/matbahasa/MALINDO_Morph) — CC BY 4.0. Checked Malay and Indonesian roots, stems, affixes and reduplication adapted for local morphology trees. [Source and licence notes](licenses/malindo-morphology/README.md).
+- [Wordnet Bahasa](https://github.com/omwn/omw-data/tree/main/wns/msa) — MIT. Indonesian and Standard Malay lemma and part-of-speech evidence for local morphology trees. [Source and licence notes](licenses/malindo-morphology/Wordnet-Bahasa-MIT.txt).
+- [TRmorph](https://github.com/coltekin/TRmorph) — MIT. Turkish stems, alternations and verb classes for local morphology trees. [Source and licence notes](licenses/turkish-morphology/TRmorph-LICENSE.txt).
+- [Turkish Morphology Lexicon](https://github.com/turkish-nlp-suite/turkish-morph-lexicon) — MIT. Turkish roots, parts of speech and proper names for local morphology trees. [Source and licence notes](licenses/turkish-morphology/TMorph-LICENSE.txt).
+- [English Wiktionary via kaikki.org](https://kaikki.org/dictionary/) — CC BY-SA 4.0. English Wiktionary contributors supplied lexical entries, inflections and formation records for thirteen local morphology analyzers. Extracted with Wiktextract. [Source and licence notes](licenses/multilingual-morphology/README.md).
+- [JMdict via jmdict-simplified](https://www.edrdg.org/dokuwiki/doku.php?id=wiki_index.php_jmdict-edict_dictionary_project) — CC BY-SA 4.0. Japanese spelling, word classes and conjugation groups from JMdict, copyright James William Breen and the Electronic Dictionary Research and Development Group. [Source and licence notes](licenses/multilingual-morphology/README.md).
+- [Camel Morph MSA](https://github.com/CAMeL-Lab/camel_morph) — CC BY 4.0. Modern Standard Arabic stems, templates, affixes and compatibility tables. © 2024 New York University Abu Dhabi. [Source and licence notes](licenses/multilingual-morphology/README.md).
 - [ONNX Runtime Web](https://github.com/microsoft/onnxruntime/tree/main) — MIT. Local CPU WebAssembly inference for Stanza and Hol-CCG. [Source and licence notes](licenses/onnxruntime-web@1.31.1/ThirdPartyNotices.txt).
-- [Emscripten](https://github.com/emscripten-core/emscripten) — MIT OR NCSA. WebAssembly toolchain and runtime glue for UDPipe and Charniak. [Source and licence notes](resources/tree-constituency-v1/LICENSE-emscripten.txt).
+- [Emscripten](https://github.com/emscripten-core/emscripten) — MIT OR NCSA. WebAssembly toolchain and runtime for UDPipe and Charniak. The separate Graphviz build includes its own runtime notices. [Source and licence notes](resources/tree-constituency-v1/LICENSE-emscripten.txt).
 - [musl](https://git.musl-libc.org/cgit/musl/) — MIT. C runtime included in the parser WebAssembly builds. [Source and licence notes](resources/tree-constituency-v1/LICENSE-musl.txt).
 - [LLVM libc++ and libc++abi](https://github.com/llvm/llvm-project) — Apache-2.0 WITH LLVM-exception. C++ standard library and ABI support linked into the parser builds. [Source and licence notes](resources/tree-constituency-v1/LICENSE-libcxx.txt).
 

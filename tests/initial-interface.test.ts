@@ -1,12 +1,37 @@
 import { beforeEach, expect, it } from 'vitest';
-import { db, profiles, settings } from '../src/data/db';
-import { defaultInterface, readInitialInterface } from '../src/app/initialInterface';
+import { db, profiles, settings, syncEvents } from '../src/data/db';
+import { defaultInterface, readInitialInterface, saveDocumentLanguage } from '../src/app/initialInterface';
 
 beforeEach(async () => { await Promise.all(db.tables.map(table => table.clear())); });
 
 it('returns defaults without creating a profile or writing settings', async () => {
   expect(await readInitialInterface('fr')).toEqual(defaultInterface('fr'));
   expect(await profiles.count()).toBe(0); expect(await settings.count()).toBe(0);
+});
+
+it('can choose a language before onboarding and return to the browser without creating a profile', async () => {
+  await saveDocumentLanguage('zh-Hant');
+  expect(await readInitialInterface('pt')).toMatchObject({ locale: 'zh-Hant', followBrowser: undefined });
+  await saveDocumentLanguage('browser');
+  expect(await readInitialInterface('pt')).toEqual(defaultInterface('pt'));
+  expect(await settings.count()).toBe(0);
+  expect(await profiles.count()).toBe(0);
+  expect(await syncEvents.count()).toBe(0);
+});
+
+it('documents and the app share explicit choices, while browser mode is local to the active profile', async () => {
+  await profiles.bulkAdd(['a', 'b'].map(id => ({ id, name: id, createdAt: new Date().toISOString() })));
+  await settings.bulkPut([{ key: 'activeProfile', value: 'b' }, { key: 'profile:a:locale', value: 'id' }]);
+  await saveDocumentLanguage('hi');
+  const explicit = await syncEvents.toArray();
+  expect(explicit).toMatchObject([{ profileId: 'b', type: 'setting', payload: { key: 'locale', value: 'hi' } }]);
+  await saveDocumentLanguage('browser');
+  expect(await readInitialInterface('fr')).toEqual(defaultInterface('fr'));
+  expect(await readInitialInterface('ja')).toEqual(defaultInterface('ja'));
+  expect(await syncEvents.toArray()).toEqual(explicit);
+  await saveDocumentLanguage('ar');
+  expect((await readInitialInterface('ja')).locale).toBe('ar');
+  expect((await settings.get('profile:a:locale'))?.value).toBe('id');
 });
 
 it('reads the selected profile atomically and leaves both profiles unchanged', async () => {

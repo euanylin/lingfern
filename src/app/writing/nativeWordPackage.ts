@@ -54,10 +54,36 @@ export async function nativeBodyText(source: { bytes: Uint8Array<ArrayBuffer>; f
 
 // Preserve untouched parts verbatim.
 const editablePart = /^(?:\[Content_Types\]\.xml|word\/(?:document|styles|numbering|footnotes|endnotes|comments|header\d+|footer\d+|charts\/chart\d+)\.xml|word\/_rels\/(?:document|header\d+|footer\d+|footnotes|endnotes)\.xml\.rels)$/;
-const imagePart = /^word\/media\/[^/]+\.(?:png|jpe?g|gif|webp)$/i;
+const imagePart = /^word\/media\/[^/]+\.(?:png|jpe?g|gif|webp|bmp|svg)$/i;
 const chartRels = /^word\/charts\/_rels\/(chart\d+\.xml)\.rels$/;
 const workbookPart = /^word\/embeddings\/Workbook\d+\.xlsx$/;
 const relationships = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+
+// Office's SVG extension and the ordinary DrawingML reference share the same
+// media part. No raster fallback or second copy of the drawing is created.
+function markSvgDrawings(files: Record<string, Uint8Array>, xml: XMLDocument, added: Set<string>) {
+  const rels = files['word/_rels/document.xml.rels'];
+  if (!rels) return;
+  const ids = new Set<string>();
+  for (const rel of parseXml(rels).documentElement.children) {
+    const target = rel.getAttribute('Target') ?? '';
+    if (rel.getAttribute('Type') === relationships + '/image' && rel.getAttribute('TargetMode') !== 'External'
+      && added.has(target.startsWith('/') ? target.slice(1) : 'word/' + target)) ids.add(rel.getAttribute('Id')!);
+  }
+  const drawing = 'http://schemas.openxmlformats.org/drawingml/2006/main';
+  const svg = 'http://schemas.microsoft.com/office/drawing/2016/SVG/main';
+  let changed = false;
+  for (const blip of xml.getElementsByTagNameNS(drawing, 'blip')) {
+    const id = blip.getAttributeNS(relationships, 'embed');
+    if (!id || !ids.has(id) || blip.getElementsByTagNameNS(svg, 'svgBlip').length) continue;
+    const list = blip.getElementsByTagNameNS(drawing, 'extLst')[0] ?? blip.appendChild(xml.createElementNS(drawing, 'a:extLst'));
+    const extension = list.appendChild(xml.createElementNS(drawing, 'a:ext'));
+    extension.setAttribute('uri', '{96DAC541-7B7A-43D3-8B79-37D633B846F1}');
+    extension.appendChild(xml.createElementNS(svg, 'asvg:svgBlip')).setAttributeNS(relationships, 'r:embed', id);
+    changed = true;
+  }
+  if (changed) files[main] = new TextEncoder().encode(new XMLSerializer().serializeToString(xml));
+}
 
 // Only chart workbooks are editable embedded objects.
 function chartWorkbooks(files: Record<string, Uint8Array>, before: Record<string, Uint8Array>) {
@@ -141,6 +167,7 @@ export function prepareNativeWord(source: Record<string, Uint8Array>, original: 
     const after = officePackage(revised);
     if (!after[main] || Object.keys(before).some(name => !after[name])) throw new WordEditUnsupported();
     const merged = { ...source };
+    const addedSvg = new Set<string>();
     let workbooks: Set<string> | undefined;
     let changed = false;
     for (const [name, bytes] of Object.entries(after)) {
@@ -151,6 +178,7 @@ export function prepareNativeWord(source: Record<string, Uint8Array>, original: 
         if (workbookPart.test(name)) checkWorkbook(bytes, source[name]);
       } else if (imagePart.test(name)) {
         if (source[name] && (!before[name] || !equalBytes(source[name], before[name]))) throw new WordEditUnsupported();
+        if (!source[name] && /\.svg$/i.test(name)) addedSvg.add(name);
       } else {
         if (!editablePart.test(name)) throw new WordEditUnsupported();
         if (name !== main) checkBaseline(name);
@@ -161,7 +189,8 @@ export function prepareNativeWord(source: Record<string, Uint8Array>, original: 
       merged[name] = bytes;
     }
     if (!changed) return original;
-    editableWordBody(merged);
+    const { xml } = editableWordBody(merged);
+    if (addedSvg.size) markSvgDrawings(merged, xml, addedSvg);
     return new Uint8Array(zipSync(merged));
   };
 }

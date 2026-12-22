@@ -1,0 +1,66 @@
+{
+  "ita.derivational.v1.tsv": {
+    "url": "https://raw.githubusercontent.com/kbatsuren/MorphyNet/378144f64df58c78db5245af19d16a511ccecf3a/ita/ita.derivational.v1.tsv",
+    "sha256": "b0988c57afdaef185bf6d9e557f994d9c960b634eb6cf9f5040c1de02f66ed99"
+  },
+  "ita.inflectional.v1.tsv": {
+    "url": "https://raw.githubusercontent.com/kbatsuren/MorphyNet/378144f64df58c78db5245af19d16a511ccecf3a/ita/ita.inflectional.v1.tsv",
+    "sha256": "06fda3d9db2d0884e4aa2bccf6e1efcb1578cc2bb42bd3a90afe64bde5441b74"
+  },
+  "por.derivational.v1.tsv": {
+    "url": "https://raw.githubusercontent.com/kbatsuren/MorphyNet/378144f64df58c78db5245af19d16a511ccecf3a/por/por.derivational.v1.tsv",
+    "sha256": "2c9a92f63e23de9d7390cc2a43611ca041db31fef121a50e4af0344d1aa55c52"
+  },
+  "pt.inflectional.v1.tsv": {
+    "url": "https://raw.githubusercontent.com/kbatsuren/MorphyNet/378144f64df58c78db5245af19d16a511ccecf3a/por/pt.inflectional.v1.tsv",
+    "sha256": "5ba454dd05b8870fc91781d15cda42f67933e17f9159669f903befeee3c9607c"
+  },
+  "spa.derivational.v1.tsv": {
+    "url": "https://raw.githubusercontent.com/kbatsuren/MorphyNet/378144f64df58c78db5245af19d16a511ccecf3a/spa/spa.derivational.v1.tsv",
+    "sha256": "1f1d98ec6ffa7ba1ef55dcae1db3d98931f749db5390c810887c71f80a20d519"
+  },
+  "spa.inflectional.v1.part1.tsv": {
+    "url": "https://raw.githubusercontent.com/kbatsuren/MorphyNet/378144f64df58c78db5245af19d16a511ccecf3a/spa/spa.inflectional.v1.part1.tsv",
+    "sha256": "135afd6bfad6c1e2774349cde2eba052a35c5d697e89ae92a526521ede83a057"
+  },
+  "spa.inflectional.v1.part2.tsv": {
+    "url": "https://raw.githubusercontent.com/kbatsuren/MorphyNet/378144f64df58c78db5245af19d16a511ccecf3a/spa/spa.inflectional.v1.part2.tsv",
+    "sha256": "accad9db6e5f9b8a4691fc3aefc6af06ef30fbfc6a1b8d42950c8a08ce211f6a"
+  },
+  "ita.word.dev.tsv": {
+    "url": "https://raw.githubusercontent.com/sigmorphon/2022SegmentationST/ac161e1107e423577e922b05f8c43c6ebad6722a/data/ita.word.dev.tsv",
+    "sha256": "3cf9fe692d649cb02bacf8a68f4ecffdb474c71fe38dd3b73235d9bec45f167e"
+  },
+  "ita.word.test.gold.tsv": {
+    "url": "https://raw.githubusercontent.com/sigmorphon/2022SegmentationST/ac161e1107e423577e922b05f8c43c6ebad6722a/data/ita.word.test.gold.tsv",
+    "sha256": "86b7a2ab245ba47c9bbbad6b86e6eaa53fc87fd108c98493636b5a557b6d00ae"
+  },
+  "ita.word.train.tsv": {
+    "url": "https://raw.githubusercontent.com/sigmorphon/2022SegmentationST/ac161e1107e423577e922b05f8c43c6ebad6722a/data/ita.word.train.tsv",
+    "sha256": "2738d824708d1d7841fdde885120f3582535352589c22046403be39012318b7b"
+  },
+  "spa.word.dev.tsv": {
+    "url": "https://raw.githubusercontent.com/sigmorphon/2022SegmentationST/ac161e1107e423577e922b05f8c43c6ebad6722a/data/spa.word.dev.tsv",
+    "sha256": "c774421402b3ced3b25603608c291ea42a821618ec13bc421ca4a5458577656b"
+  },
+  "spa.word.test.gold.tsv": {
+    "url": "https://raw.githubusercontent.com/sigmorphon/2022SegmentationST/ac161e1107e423577e922b05f8c43c6ebad6722a/data/spa.word.test.gold.tsv",
+    "sha256": "bccf8150c7e9f513554fd5ad7061166b2bdab07220aaaa548b1ed01b9bd7e930"
+  },
+  "spa.word.train.tsv": {
+    "url": "https://raw.githubusercontent.com/sigmorphon/2022SegmentationST/ac161e1107e423577e922b05f8c43c6ebad6722a/data/spa.word.train.tsv",
+    "sha256": "593cbe11792fbc2cc421c6f3b888e777a1ea4dc8f5f28d5c459a422603dbf7a8"
+  },
+  "ita": {
+    "url": "https://raw.githubusercontent.com/unimorph/ita/fa2cc6ce173643e748bd8f4162709365bdc98805/ita",
+    "sha256": "6347bb15b3d2c3dafcbe4adc0e7beaa97a8bc61bcccc345079afb154c03f1321"
+  },
+  "spa": {
+    "url": "https://raw.githubusercontent.com/unimorph/spa/b9655efb0e5ce0f99809badaa7f4e93017ab8430/spa",
+    "sha256": "7a165d4b44eb078d23964f3eee3813f5140c5df0ffab0143c806c562e67f8771"
+  },
+  "por": {
+    "url": "https://raw.githubusercontent.com/unimorph/por/fc2778e08e2da476d9d2f27f15f218b1cbb25ad5/por",
+    "sha256": "af71c94afbb857b3875817d8edb8ea4a1211d902326b74de4d86de85ea348944"
+  }
+}

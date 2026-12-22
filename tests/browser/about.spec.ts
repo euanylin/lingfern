@@ -3,8 +3,10 @@ import { selectPicker } from './picker';
 import { languagePacks } from '../../src/locales';
 import { aboutCopy as t } from '../../src/app/aboutCopy';
 import { localeSchema } from '../../src/shared/locale';
+import { docsPath } from '../../src/shared/docs';
 import quotes from '../../content/daily-quotes.json' with { type: 'json' };
 import credits from '../../content/about-credits.json' with { type: 'json' };
+import packages from '../../content/about-packages.json' with { type: 'json' };
 import { readdirSync } from 'node:fs';
 import sounds from '../../public/ipa/PHONEME_SOURCES.json' with { type: 'json' };
 import recordings from '../../public/ipa/LANGUAGE_SOURCES.json' with { type: 'json' };
@@ -20,8 +22,10 @@ test('every display language opens the same English About page with local artwor
     const heading = languagePacks[locale].app.about;
     await page.goto('/settings');
     await selectPicker(page, (await page.locator('.settings-preferences .setting-trigger').first().getAttribute('aria-label'))!, locale);
+    await expect(page.locator('a[href^="/docs"]')).toHaveAttribute('href', docsPath(locale));
     await page.getByRole('link', { name: heading, exact: true }).click();
     await expect(page.getByRole('heading', { name: 'About', exact: true })).toBeVisible();
+    await expect(page.locator('a[href^="/docs"]')).toHaveCount(0);
     await expect(page.locator('.about-page')).toHaveAttribute('lang', 'en');
     await expect(page.locator('.about-page')).toHaveAttribute('dir', 'ltr');
     expect(await page.locator('.about-page').evaluate(el => getComputedStyle(el).direction)).toBe('ltr');
@@ -31,9 +35,17 @@ test('every display language opens the same English About page with local artwor
     const text = await page.locator('.about-page').innerText();
     englishText ??= text;
     expect(text).toBe(englishText);
+    const overview = page.locator('.about-intro');
+    await expect(overview.getByRole('heading', { name: 'Lingfern', exact: true })).toBeVisible();
+    await expect(overview).toContainText(t.storage);
+    await expect(overview).toContainText(t.connections);
+    expect(await overview.locator('a').evaluateAll(links => links.map(link => link.getAttribute('href'))))
+      .toEqual(['/today', '/library', '/writing']);
     await expect(page.locator('.about-credits > :first-child')).toHaveText('© Euan Lin');
     await expect(page.locator('.about-credits > .about-project-terms')).toHaveCount(1);
     expect(text).toContain(t.ipaFont);
+    expect(text).toContain(t.treeFont);
+    await expect(page.getByRole('link', { name: 'DejaVu Sans Bold ↗' })).toHaveAttribute('href', 'https://dejavu-fonts.github.io/');
     await expect(page.getByRole('img', { name: 'Lingfern' }).last()).toBeVisible();
     const logo = page.locator('.about-logo .brand-symbol');
     await expect(logo).toBeVisible();
@@ -44,7 +56,7 @@ test('every display language opens the same English About page with local artwor
     await expect(page.locator('.about-signature,.about-signature-block')).toHaveCount(0);
     const repositories = page.locator('.about-projects a[target="_blank"]');
     await expect(repositories).toHaveText(credits.software.map(project => `${project.name} ↗`));
-    await expect(page.locator('.about-credit-details summary')).toHaveText([`${t.syntaxProjects} (${credits.syntax.length})`, `${t.buildTools} (${credits.development.length})`, `${t.corpora} (${credits.corpora.length})`, `${t.quotes} (${quotes.quotes.length})`, `${t.originalRecordings} (${lessonCount})`, `${t.ipaSounds} (${sounds.length})`, `${t.englishExamples} (${wordSources.length})`, `${t.ipaLanguageRecordings} (${recordings.length})`]);
+    await expect(page.locator('.about-credit-details summary')).toHaveText([`${t.embedded} (${credits.embedded.length})`, `${t.syntaxProjects} (${credits.syntax.length})`, `${t.indirect} (${packages.length})`, `${t.buildTools} (${credits.development.length})`, `${t.corpora} (${credits.corpora.length})`, `${t.quotes} (${quotes.quotes.length})`, `${t.originalRecordings} (${lessonCount})`, `${t.ipaSounds} (${sounds.length})`, `${t.englishExamples} (${wordSources.length})`, `${t.ipaLanguageRecordings} (${recordings.length})`]);
     const lessonRecordings = page.locator('.about-credit-details').filter({ has: page.getByText(`${t.originalRecordings} (${lessonCount})`, { exact: true }) });
     await lessonRecordings.locator('summary').click();
     await expect(lessonRecordings).toContainText(t.lessonCatalogues);

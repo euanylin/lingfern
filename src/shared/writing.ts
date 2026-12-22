@@ -28,6 +28,7 @@ export function writingFields({ title, folder, markdown, deleted, docx, original
 
 export const writingExtensionKinds = z.enum(['skill', 'rule', 'plugin', 'mcp']);
 export const portableMcpConfig = z.object({ url: z.url({ protocol: /^https$/ }).max(500).refine(value => {
+  if (!URL.canParse(value)) return false;
   const url = new URL(value);
   return !url.username && !url.password && !url.hash && !url.search && !url.port;
 }) }).strict();

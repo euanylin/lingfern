@@ -179,11 +179,8 @@
   position: relative; display: flex; align-items: stretch; gap: 0; min-height: 44px;
   border-radius: var(--corner-radius); transition: background-color 140ms ease;
 }
-.writing-documents-row:is(:hover:where(:root:not([data-touch-input]) .writing-documents-row), :has([data-touch-active])),
-.writing-saved-models > li:is(:hover:where(:root:not([data-touch-input]) li), :has([data-touch-active])),
-.writing-credential:not(:has(form)):is(:hover:where(:root:not([data-touch-input]) .writing-credential), :has([data-touch-active])) { background: var(--interactive-hover); }
-.writing-documents-manager:not(:has(.writing-batch)) .writing-documents-row[data-current],
-.writing-saved-models > li:has([aria-current]), .writing-credential[data-current]:not(:has(form)) { background: var(--selection); }
+.writing-documents-row:is(:hover:where(:root:not([data-touch-input]) .writing-documents-row), :has([data-touch-active])) { background: var(--interactive-hover); }
+.writing-documents-manager:not(:has(.writing-batch)) .writing-documents-row[data-current] { background: var(--selection); }
 .writing-documents-row :is(.writing-documents-open, .writing-documents-more).button {
   --button-rest: transparent; --button-feedback: transparent; --button-rest-ink: var(--ink); --button-feedback-ink: var(--ink);
   border-radius: 0; box-shadow: none !important;
@@ -366,7 +363,7 @@
   body:has(> .writing-print-sheet) > :not(.writing-print-sheet) { display: none !important; }
   body:has(> .writing-print-sheet) { background: white !important; padding: 0 !important; }
   .writing-print-sheet { display: block; color: black; line-height: 1.5; overflow-wrap: anywhere; }
-  .writing-print-sheet img { max-width: 100%; }
+  .writing-print-sheet img { max-width: 100%; max-height: 95vh; object-fit: contain; break-inside: avoid; }
   .writing-print-sheet table { border-collapse: collapse; }
   .writing-print-sheet :is(th, td) { border: 1px solid #888; padding: 3px 6px; }
   .writing-print-sheet pre { white-space: pre-wrap; }
@@ -811,6 +808,10 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
+  .writing-page .writing-main :is(.docx-menubar__trigger, .docx-toolbar__button, .docx-toolbar__picker,
+      .docx-toolbar__style-trigger, .docx-toolbar__colorsplit-caret) {
+    transition: color 140ms ease-out;
+  }
   :root[data-pointer-input] .writing-page {
     & .primary:not(.writing-icon-button) { --button-press-transform: scale(.97); }
     & :is(.writing-combo > button, .writing-pack-name) > svg,
@@ -821,7 +822,11 @@
     /* Floating pickers measure their bounds when shown. Leave their size intact. */
     & :is(.writing-choices, .writing-numeric-popover):popover-open,
     & :is(.docx-menubar__menu, .docx-menubar__submenu-panel, .docx-toolbar__menu, .docx-toolbar__mode-menu,
-          .docx-toolbar__swatch-popup, .docx-toolbar__more-panel, .docx-toolbar__line-spacing-menu) {
+          .docx-toolbar__swatch-popup, .docx-toolbar__more-panel, .docx-toolbar__line-spacing-menu,
+          .docx-toolbar__font-size-menu, .docx-toolbar__zoom-menu, .docx-toolbar__alignment-popup,
+          .docx-toolbar__table-insert-menu, .docx-toolbar__image-wrap-menu, .docx-contextmenu,
+          .writing-documents-rename, .writing-documents-move, .writing-batch, .writing-batch-move,
+          .writing-batch-confirm, .writing-save-heading) {
       transition: opacity 160ms ease;
       @starting-style { opacity: 0; }
     }

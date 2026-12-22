@@ -1,4 +1,5 @@
 import { beforeEach, expect, it, vi } from 'vitest';
+import { saveExtensions,readExtensions,checkMcpServer } from '../src/app/writing/extensionRecords';
 import { db, profiles, settings, syncClocks } from '../src/data/db';
 import { chatPrefix, readChats, saveChat } from '../src/data/assistantChats';
 import { deleteWritingVersion, exportWriting, purgeWriting, readWriting, restoreWriting, saveWriting, saveWritingEdits, writingHistory } from '../src/data/writing';
@@ -284,13 +285,42 @@ it.each(['\n', '\r', '\r\n'])('lists and invokes an allowlisted MCP operation th
   try {
     const endpoint = 'https://approved.example/mcp';
     const message = { jsonrpc: '2.0', id: 1, method: 'tools/list' };
-    const req = new Request('https://lingfern.com/api/writing/mcp', { method: 'POST', headers: { Origin: 'https://lingfern.com' },
+    const request = (contentType?:string) => new Request('https://lingfern.com/api/writing/mcp', {
+      method: 'POST', headers: { Origin: 'https://lingfern.com', ...(contentType && {'Content-Type':contentType}) },
       body: JSON.stringify({ endpoint, token: 'synthetic', session: 'test-session', protocol: '2025-11-25', message }),
     });
-    const response = await writingMcpRoute(req, { WRITING_MCP_ENDPOINTS: endpoint });
+    expect((await writingMcpRoute(request(), {WRITING_MCP_ENDPOINTS:endpoint}))?.status).toBe(415);
+    expect(captured).toHaveLength(0);
+    const response = await writingMcpRoute(request('application/json; charset=utf-8'), { WRITING_MCP_ENDPOINTS: endpoint });
     expect(await response?.json()).toEqual({ session: 'test-session', message: { jsonrpc: '2.0', id: 1, result: { tools: [{ name: 'lookup' }] } } });
     expect(captured[0].endpoint).toBe(endpoint);
     expect(captured[0].request?.redirect).toBe('manual');
     expect(new Headers(captured[0].request?.headers).get('Mcp-Session-Id')).toBe('test-session');
   } finally { vi.unstubAllGlobals(); }
+});
+
+it('prevents duplicate grants and respects a saved server being disabled between planning and execution',async()=>{
+  const url='https://tools.example/mcp';
+  const server={id:crypto.randomUUID(),name:'Tools',kind:'mcp' as const,description:'',content:JSON.stringify({url}),enabled:true,files:[]};
+  const other={...server,id:crypto.randomUUID()};
+  const grants=await Promise.allSettled([saveExtensions('p',server),saveExtensions('p',other)]);
+  expect(grants.filter(row=>row.status==='fulfilled')).toHaveLength(1);
+  const [saved]=await readExtensions('p');
+  await checkMcpServer('p',saved.id,url);
+  await saveExtensions('p',{...saved,enabled:false});
+  await expect(checkMcpServer('p',saved.id,url)).rejects.toThrow('MCP_ENDPOINT_DISABLED');
+  await saveExtensions('other',server);
+  await expect(checkMcpServer('other',server.id,url+'/wrong')).rejects.toThrow('MCP_ENDPOINT_DISABLED');
+  await expect(saveExtensions('p',{...server,content:JSON.stringify({url:'https://localhost/mcp'})})).rejects.toThrow();
+});
+
+it('rejects active plug-ins with duplicate commands and rolls back the entire import',async()=>{
+  const plugin={id:crypto.randomUUID(),name:'Tools',kind:'plugin' as const,description:'',enabled:true,files:[]};
+  const command={name:'Read',prompt:'Explain the text'};
+  const valid={...plugin,content:JSON.stringify({commands:[command]})};
+  await expect(saveExtensions('p',valid,{...plugin,id:crypto.randomUUID(),
+    content:JSON.stringify({commands:[command,command]})})).rejects.toThrow();
+  expect(await readExtensions('p')).toEqual([]);
+  await expect(saveExtensions('p',{...plugin,content:JSON.stringify({commands:[{...command,prompt:'api_key=fixture-secret'}]})}))
+    .rejects.toThrow('SECRET');
 });

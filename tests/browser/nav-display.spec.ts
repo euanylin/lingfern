@@ -147,13 +147,17 @@ for (const width of [1280, 390]) test(`navigation retargets the highlight withou
   await today.click();
   await expect(nav).not.toHaveAttribute('data-sliding');
   await expect(page).toHaveURL(/\/today$/);
-  await probe.evaluate(observer => observer.disconnect());
 
+  await library.click();
+  await expect(nav).toHaveAttribute('data-sliding', '/library');
   await page.emulateMedia({ reducedMotion: 'reduce' });
+  await expect(nav).not.toHaveAttribute('data-sliding');
+  expect(await layer.evaluate(el => el.getAnimations().length)).toBe(0);
+  await probe.evaluate(observer => observer.disconnect());
   await library.hover();
   await expect(label).toHaveCSS('scale', 'none');
-  await library.click();
-  await expect(library).toHaveAttribute('aria-current', 'page');
+  await today.click();
+  await expect(today).toHaveAttribute('aria-current', 'page');
   await expect(nav).not.toHaveAttribute('data-sliding');
 });
 

@@ -233,6 +233,121 @@ test('touching a Word outline heading reveals it without focusing the document',
   } finally { await page.close(); }
 });
 
+test('tree SVG stays native through Word and PDF export', async ({ page }, info) => {
+  test.setTimeout(60000);
+  await page.goto(origin + '/library/trees');
+  await page.locator('.tree-style-trigger').click();
+  for (const name of ['移位箭头', '节点着色', '多词短语三角形']) await page.getByRole('checkbox', { name }).check();
+  await page.locator('#tree-source').fill('[S [NP_i Kim] [VP [V^0 saw] [NP 这本 书 ->1]]]');
+  await page.locator('#tree-source').press('Enter');
+  await expect(page.locator('.tree-board .tree-triangle')).toHaveCount(1);
+  await expect(page.locator('.tree-board .tree-movement-line')).toHaveCount(1);
+  await page.getByRole('button', { name:'导出', exact:true }).click();
+  const dialog = page.locator('.backup-export-dialog');
+  await dialog.locator('.tree-format-suffix').click();
+  await dialog.getByRole('option', { name:'SVG', exact:true }).click();
+  const [svg] = await Promise.all([page.waitForEvent('download'), dialog.getByRole('button', { name:'保存', exact:true }).click()]);
+  await svg.saveAs(info.outputPath('tree.svg'));
+  const buffer = await readFile(info.outputPath('tree.svg'));
+  await page.goto(origin + '/writing');
+  await page.locator('.writing-empty-create').click();
+  const editor = page.locator('.docx-pages');
+  await editor.click();
+  await page.keyboard.type('Native SVG');
+  await page.keyboard.press('Enter');
+  await page.getByRole('menuitem', { name:'插入', exact:true }).click();
+  const choosing = page.waitForEvent('filechooser');
+  await page.getByRole('menuitem', { name:'图片', exact:true }).click();
+  const picker = await choosing;
+  expect(await picker.element().getAttribute('accept')).toContain('image/svg+xml');
+  await picker.setFiles({ name:'tree.svg', mimeType:'image/svg+xml', buffer });
+  await expect(page.locator('.docx-menubar__menu')).toBeHidden();
+  const image = editor.locator('img');
+  await expect(image).toHaveCount(1);
+  await expect.poll(() => image.evaluate(node => (node as HTMLImageElement).naturalWidth)).toBeGreaterThan(100);
+  await expect(page.locator('.writing-footer [data-saved]')).toBeVisible();
+  await page.screenshot({path:info.outputPath('word.png')});
+  await saveAs(page,'docx');
+  const downloading = page.waitForEvent('download');
+  await page.locator('.writing-file-menu').getByRole('button', { name:'保存', exact:true }).click();
+  const path = info.outputPath('native.docx');
+  await (await downloading).saveAs(path);
+  const word = unzipSync(await readFile(path));
+  const media = Object.keys(word).filter(key => key.startsWith('word/media/'));
+  expect(media).toHaveLength(1);
+  expect(media[0]).toMatch(/\.svg$/);
+  expect(Buffer.from(word[media[0]]).equals(buffer)).toBe(true);
+  expect(strFromU8(word['[Content_Types].xml'])).toContain('image/svg+xml');
+  expect(strFromU8(word['word/document.xml'])).toContain('asvg:svgBlip');
+  await page.reload();
+  await expect(image).toHaveCount(1);
+  await expect.poll(() => image.evaluate(node => (node as HTMLImageElement).naturalWidth)).toBeGreaterThan(100);
+  await page.evaluate(() => { window.print = () => {}; });
+  await saveAs(page,'pdf');
+  await page.getByRole('button', { name:'打印 / 保存 PDF', exact:true }).click();
+  const printed = page.locator('.writing-print-sheet img');
+  await expect(printed).toHaveAttribute('src','data:image/svg+xml;base64,' + buffer.toString('base64'));
+  await expect.poll(() => printed.evaluate(node => (node as HTMLImageElement).naturalWidth)).toBeGreaterThan(100);
+  await page.pdf({ path:info.outputPath('native.pdf') });
+  await page.evaluate(() => window.dispatchEvent(new Event('afterprint')));
+});
+
+test('WebP and BMP remain original files through insert, paste, reopen and print', async ({ page }, info) => {
+  await page.goto(origin + '/writing');
+  await page.locator('.writing-empty-create').click();
+  const editor = page.locator('.docx-pages');
+  await editor.click();
+  const webp = await page.evaluate(() => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 120;
+    canvas.height = 80;
+    const context = canvas.getContext('2d')!;
+    context.fillStyle = '#417861';
+    context.fillRect(0,0,120,80);
+    return canvas.toDataURL('image/webp').split(',')[1];
+  });
+  const bmp = Buffer.alloc(54 + 96 * 80 * 3);
+  bmp.write('BM');
+  bmp.writeUInt32LE(bmp.length, 2);
+  bmp.writeUInt32LE(54, 10);
+  bmp.writeUInt32LE(40, 14);
+  bmp.writeUInt32LE(96, 18);
+  bmp.writeUInt32LE(80, 22);
+  bmp.writeUInt16LE(1, 26);
+  bmp.writeUInt16LE(24, 28);
+  bmp.fill(Buffer.from([30, 80, 210]),54);
+  await page.getByRole('menuitem', { name:'插入', exact:true }).click();
+  const choosing = page.waitForEvent('filechooser');
+  await page.getByRole('menuitem', { name:'图片', exact:true }).click();
+  await (await choosing).setFiles({ name:'green.webp', mimeType:'image/webp', buffer:Buffer.from(webp,'base64') });
+  await expect(editor.locator('img')).toHaveCount(1);
+  await editor.evaluate((node, base64) => {
+    const transfer = new DataTransfer();
+    transfer.items.add(new File([Uint8Array.from(atob(base64), c => c.charCodeAt(0))], 'orange.bmp', {type:'image/bmp'}));
+    node.dispatchEvent(new ClipboardEvent('paste', { bubbles:true, cancelable:true, clipboardData:transfer }));
+  }, bmp.toString('base64'));
+  await expect(editor.locator('img')).toHaveCount(2);
+  await saveAs(page,'docx');
+  const downloading = page.waitForEvent('download');
+  await page.locator('.writing-file-menu').getByRole('button', { name:'保存', exact:true }).click();
+  const path = info.outputPath('pictures.docx');
+  await (await downloading).saveAs(path);
+  const files = unzipSync(await readFile(path));
+  for (const [suffix, bytes] of [['.webp', Buffer.from(webp,'base64')], ['.bmp', bmp]] as const) {
+    const name = Object.keys(files).find(key => key.endsWith(suffix))!;
+    expect(Buffer.from(files[name]).equals(bytes)).toBe(true);
+  }
+  await page.reload();
+  await expect(editor.locator('img')).toHaveCount(2);
+  await page.evaluate(() => { window.print = () => {}; });
+  await saveAs(page,'pdf');
+  await page.getByRole('button', { name:'打印 / 保存 PDF', exact:true }).click();
+  await expect.poll(() => page.locator('.writing-print-sheet img').evaluateAll(items =>
+    items.map(item => (item as HTMLImageElement).naturalWidth).sort())).toEqual([120,96]);
+  await page.pdf({path:info.outputPath('pictures.pdf')});
+  await page.evaluate(() => window.dispatchEvent(new Event('afterprint')));
+});
+
 test('embeds an inserted image in Office downloads and loads it again on import', async ({ page, browserName }, info) => {
   test.setTimeout(75_000);
   await page.goto(origin + '/writing');

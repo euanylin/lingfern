@@ -1,0 +1,218 @@
+# N noun, A adjective, V verb, D adverb. Reference chains start at a citation form.
+# Each listed ambiguous bundle must be present. See public/licenses/paradigm-morphology for sources.
+[derivation]
+stellen/V be- bestellen/V -ung bestellung/N
+setzen/V über- übersetzen/V -ung übersetzung/N
+binden/V ver- verbinden/V -ung verbindung/N
+gewöhnen/V -lich gewöhnlich/A un- ungewöhnlich/A
+ständig/A voll- vollständig/A un- unvollständig/A
+stellen/V fest- feststellen/V -ung feststellung/N
+stützen/V unter- unterstützen/V -ung unterstützung/N
+viel/A -falt vielfalt/N -ig vielfältig/A
+lohnen/V be- belohnen/V -ung belohnung/N
+aufmerken/V -sam aufmerksam/A -keit aufmerksamkeit/N
+kurz/A -en kürzen/V ab- abkürzen/V -ung abkürzung/N
+setzen/V be- besetzen/V -ung besetzung/N
+geschlecht/N -lich geschlechtlich/A un- ungeschlechtlich/A
+handeln/V be- behandeln/V -ung behandlung/N
+danken/V ab- abdanken/V -ung abdankung/N
+klären/V auf- aufklären/V -ung aufklärung/N
+führen/V ent- entführen/V -ung entführung/N
+führen/V ent- entführen/V -er entführer/N
+strafrecht/N -ler strafrechtler/N -in strafrechtlerin/N
+mitteln/V ver- vermitteln/V -ung vermittlung/N
+schauen/V an- anschauen/V -ung anschauung/N
+staunen/V er- erstaunen/V -lich erstaunlich/A
+ändern/V ab- abändern/V -ung abänderung/N
+gemüt/N -lich gemütlich/A -keit gemütlichkeit/N
+kennen/V er- erkennen/V an- anerkennen/V
+wunden/V ver- verwunden/V -bar verwundbar/A -keit verwundbarkeit/N
+fassen/V zusammen- zusammenfassen/V -ung zusammenfassung/N
+nutzen/V be- benutzen/V -er benutzer/N
+nutzen/V be- benutzen/V -ung benutzung/N
+aktiv/A -ieren aktivieren/V de- deaktivieren/V
+sammeln/V ver- versammeln/V -ung versammlung/N
+deuten/V be- bedeuten/V -sam bedeutsam/A
+legen/V wider- widerlegen/V -ung widerlegung/N
+falsch/A -en fälschen/V -ung fälschung/N
+drücken/V aus- ausdrücken/V -lich ausdrücklich/A
+harren/V be- beharren/V -lich beharrlich/A -keit beharrlichkeit/N
+wenden/V an- anwenden/V -er anwender/N
+fehlen/V -bar fehlbar/A un- unfehlbar/A
+stellen/V ein- einstellen/V -ung einstellung/N
+macht/N -ig mächtig/A all- allmächtig/A
+spruch/N wider- widerspruch/N -lich widersprüchlich/A
+bevölkern/V -ung bevölkerung/N über- überbevölkerung/N
+deuten/V be- bedeuten/V -ung bedeutung/N
+zeichnen/V aus- auszeichnen/V -ung auszeichnung/N
+walten/V ver- verwalten/V -ung verwaltung/N
+vernunft/N -ig vernünftig/A un- unvernünftig/A
+sicht/N ein- einsicht/N -ig einsichtig/A
+hindern/V be- behindern/V -ung behinderung/N
+gemein/A -schaft gemeinschaft/N -lich gemeinschaftlich/A
+schneiden/V be- beschneiden/V -ung beschneidung/N
+wandern/V ein- einwandern/V -ung einwanderung/N
+wandern/V aus- auswandern/V -ung auswanderung/N
+wandern/V ein- einwandern/V -er einwanderer/N
+mode/N -isch modisch/A neu- neumodisch/A
+drücken/V unter- unterdrücken/V -ung unterdrückung/N
+schaden/N -igen schädigen/V be- beschädigen/V
+malen/V -er maler/N -isch malerisch/A
+programm/N -ieren programmieren/V -er programmierer/N
+schieben/V ab- abschieben/V -ung abschiebung/N
+kaufen/V ver- verkaufen/V -er verkäufer/N
+glück/N -lich glücklich/A über- überglücklich/A
+million/N -är millionär/N multi- multimillionär/N
+holen/V er- erholen/V -ung erholung/N
+dehnen/V aus- ausdehnen/V -ung ausdehnung/N
+suchen/V unter- untersuchen/V -ung untersuchung/N
+liefern/V aus- ausliefern/V -ung auslieferung/N
+drohen/V be- bedrohen/V -lich bedrohlich/A
+heben/V er- erheben/V -ung erhebung/N
+trügen/V be- betrügen/V -er betrüger/N -in betrügerin/N
+schwören/V ver- verschwören/V -ung verschwörung/N
+global/A -isieren globalisieren/V -ung globalisierung/N
+beten/V an- anbeten/V -ung anbetung/N
+schaffen/V ab- abschaffen/V -ung abschaffung/N
+zeichnen/V be- bezeichnen/V -ung bezeichnung/N
+teilnehmen/V -er teilnehmer/N -in teilnehmerin/N
+juwel/N -ier juwelier/N -in juwelierin/N
+fahren/V er- erfahren/V -ung erfahrung/N
+täuschen/V ent- enttäuschen/V -ung enttäuschung/N
+rechnen/V be- berechnen/V -ung berechnung/N
+partei/N -isch parteiisch/A un- unparteiisch/A
+[inflection]
+baum/N bäumen Case=Dat Number=Plur
+buch/N büchern Case=Dat Number=Plur
+mann/N männern Case=Dat Number=Plur
+kind/N kindern Case=Dat Number=Plur
+wort/N wörtern Case=Dat Number=Plur
+stadt/N städten Case=Dat Number=Plur
+gast/N gästen Case=Dat Number=Plur
+zug/N zügen Case=Dat Number=Plur
+vogel/N vögeln Case=Dat Number=Plur
+tisch/N tischen Case=Dat Number=Plur
+schiff/N schiffen Case=Dat Number=Plur
+schuh/N schuhen Case=Dat Number=Plur
+tag/N tages Case=Gen Number=Sing
+bild/N bildes Case=Gen Number=Sing
+pferd/N pferdes Case=Gen Number=Sing
+bruder/N bruders Case=Gen Number=Sing
+vater/N vaters Case=Gen Number=Sing
+meer/N meeres Case=Gen Number=Sing
+weg/N weges Case=Gen Number=Sing
+glas/N glases Case=Gen Number=Sing
+fahren/V fährst Mood=Ind Tense=Pres Person=2 Number=Sing
+tragen/V trägst Mood=Ind Tense=Pres Person=2 Number=Sing
+lesen/V liest Mood=Ind Tense=Pres Person=2 Number=Sing
+schlafen/V schläfst Mood=Ind Tense=Pres Person=2 Number=Sing
+geben/V gibst Mood=Ind Tense=Pres Person=2 Number=Sing
+sprechen/V sprichst Mood=Ind Tense=Pres Person=2 Number=Sing
+laufen/V läufst Mood=Ind Tense=Pres Person=2 Number=Sing
+sehen/V siehst Mood=Ind Tense=Pres Person=2 Number=Sing
+gehen/V gingst Mood=Ind Tense=Past Person=2 Number=Sing
+schreiben/V schriebst Mood=Ind Tense=Past Person=2 Number=Sing
+trinken/V trankst Mood=Ind Tense=Past Person=2 Number=Sing
+helfen/V halfst Mood=Ind Tense=Past Person=2 Number=Sing
+kommen/V kamst Mood=Ind Tense=Past Person=2 Number=Sing
+nehmen/V nahmst Mood=Ind Tense=Past Person=2 Number=Sing
+spielen/V gespielt VerbForm=Part Tense=Past
+kaufen/V gekauft VerbForm=Part Tense=Past
+rufen/V gerufen VerbForm=Part Tense=Past
+finden/V gefunden VerbForm=Part Tense=Past
+essen/V gegessen VerbForm=Part Tense=Past
+denken/V gedacht VerbForm=Part Tense=Past
+bringen/V gebracht VerbForm=Part Tense=Past
+singen/V gesungen VerbForm=Part Tense=Past
+stehen/V gestanden VerbForm=Part Tense=Past
+halten/V gehalten VerbForm=Part Tense=Past
+bleiben/V geblieben VerbForm=Part Tense=Past
+schwimmen/V geschwommen VerbForm=Part Tense=Past
+kalt/A kälter Degree=Cmp
+warm/A wärmer Degree=Cmp
+stark/A stärker Degree=Cmp
+schön/A schöner Degree=Cmp
+alt/A älter Degree=Cmp
+klein/A kleiner Degree=Cmp
+gut/A besser Degree=Cmp
+groß/A größer Degree=Cmp
+lang/A langem Case=Dat Gender=Neut Number=Sing
+neu/A neuem Case=Dat Gender=Neut Number=Sing
+tief/A tiefem Case=Dat Gender=Neut Number=Sing
+dunkel/A dunklem Case=Dat Gender=Neut Number=Sing
+breit/A breitem Case=Dat Gender=Neut Number=Sing
+hell/A hellem Case=Dat Gender=Neut Number=Sing
+[mixed]
+freund/N -in freundin/N freundinnen Case=Nom Number=Plur
+freund/N -schaft freundschaft/N freundschaften Case=Nom Number=Plur
+frei/A -heit freiheit/N freiheiten Case=Nom Number=Plur
+krank/A -heit krankheit/N krankheiten Case=Nom Number=Plur
+schön/A -heit schönheit/N schönheiten Case=Nom Number=Plur
+hoffen/V -ung hoffnung/N hoffnungen Case=Nom Number=Plur
+prüfen/V -ung prüfung/N prüfungen Case=Nom Number=Plur
+wohnen/V -ung wohnung/N wohnungen Case=Nom Number=Plur
+rechnen/V -ung rechnung/N rechnungen Case=Nom Number=Plur
+zeichnen/V -ung zeichnung/N zeichnungen Case=Nom Number=Plur
+sammeln/V -ung sammlung/N sammlungen Case=Nom Number=Plur
+lösen/V -ung lösung/N lösungen Case=Nom Number=Plur
+nutzen/V -ung nutzung/N nutzungen Case=Nom Number=Plur
+leisten/V -ung leistung/N leistungen Case=Nom Number=Plur
+meinen/V -ung meinung/N meinungen Case=Nom Number=Plur
+lesen/V -er leser/N lesern Case=Dat Number=Plur
+spielen/V -er spieler/N spielern Case=Dat Number=Plur
+fahren/V -er fahrer/N fahrern Case=Dat Number=Plur
+lehren/V -er lehrer/N lehrern Case=Dat Number=Plur
+backen/V -er bäcker/N bäckern Case=Dat Number=Plur
+stehen/V auf- aufstehen/V aufgestanden VerbForm=Part Tense=Past
+kaufen/V ein- einkaufen/V eingekauft VerbForm=Part Tense=Past
+machen/V auf- aufmachen/V aufgemacht VerbForm=Part Tense=Past
+schreiben/V ab- abschreiben/V abgeschrieben VerbForm=Part Tense=Past
+lesen/V vor- vorlesen/V vorgelesen VerbForm=Part Tense=Past
+gehen/V aus- ausgehen/V ausgegangen VerbForm=Part Tense=Past
+nehmen/V mit- mitnehmen/V mitgenommen VerbForm=Part Tense=Past
+kommen/V an- ankommen/V angekommen VerbForm=Part Tense=Past
+fahren/V ab- abfahren/V abgefahren VerbForm=Part Tense=Past
+geben/V ab- abgeben/V abgegeben VerbForm=Part Tense=Past
+ziehen/V um- umziehen/V umgezogen VerbForm=Part Tense=Past
+stehen/V ver- verstehen/V verstanden VerbForm=Part Tense=Past
+kennen/V er- erkennen/V erkannt VerbForm=Part Tense=Past
+suchen/V be- besuchen/V besucht VerbForm=Part Tense=Past
+glück/N -lich glücklich/A glücklicher Degree=Cmp
+freund/N -lich freundlich/A freundlicher Degree=Cmp
+mut/N -ig mutig/A mutiger Degree=Cmp
+kraft/N -ig kräftig/A kräftiger Degree=Cmp
+sicher/A un- unsicher/A unsicherer Degree=Cmp
+klar/A un- unklar/A unklarer Degree=Cmp
+[ambiguous]
+apfel/N äpfel Case=Nom,Number=Plur Case=Acc,Number=Plur Case=Gen,Number=Plur
+hand/N hände Case=Nom,Number=Plur Case=Acc,Number=Plur Case=Gen,Number=Plur
+fuß/N füße Case=Nom,Number=Plur Case=Acc,Number=Plur Case=Gen,Number=Plur
+kopf/N köpfe Case=Nom,Number=Plur Case=Acc,Number=Plur Case=Gen,Number=Plur
+mutter/N mütter Case=Nom,Number=Plur Case=Acc,Number=Plur Case=Gen,Number=Plur
+kuh/N kühe Case=Nom,Number=Plur Case=Acc,Number=Plur Case=Gen,Number=Plur
+dach/N dächer Case=Nom,Number=Plur Case=Acc,Number=Plur Case=Gen,Number=Plur
+bad/N bäder Case=Nom,Number=Plur Case=Acc,Number=Plur Case=Gen,Number=Plur
+land/N länder Case=Nom,Number=Plur Case=Acc,Number=Plur Case=Gen,Number=Plur
+wald/N wälder Case=Nom,Number=Plur Case=Acc,Number=Plur Case=Gen,Number=Plur
+lernen/V lernt Mood=Ind,Person=3,Number=Sing Mood=Ind,Person=2,Number=Plur
+wohnen/V wohnt Mood=Ind,Person=3,Number=Sing Mood=Ind,Person=2,Number=Plur
+hören/V hört Mood=Ind,Person=3,Number=Sing Mood=Ind,Person=2,Number=Plur
+lieben/V liebt Mood=Ind,Person=3,Number=Sing Mood=Ind,Person=2,Number=Plur
+kochen/V kocht Mood=Ind,Person=3,Number=Sing Mood=Ind,Person=2,Number=Plur
+sitzen/V saß Mood=Ind,Tense=Past,Person=1 Mood=Ind,Tense=Past,Person=3
+kommen/V kam Mood=Ind,Tense=Past,Person=1 Mood=Ind,Tense=Past,Person=3
+fallen/V fiel Mood=Ind,Tense=Past,Person=1 Mood=Ind,Tense=Past,Person=3
+laufen/V lief Mood=Ind,Tense=Past,Person=1 Mood=Ind,Tense=Past,Person=3
+tragen/V trug Mood=Ind,Tense=Past,Person=1 Mood=Ind,Tense=Past,Person=3
+[simple]
+wasser sonne mond luft wolke stern stein himmel feuer sand
+wind regen schnee eis gras licht nacht hund katze fisch
+maus brot milch käse salz zucker tee kaffee wein öl
+garten stuhl tür fenster wand dach brücke uhr berg fluss
+see wiese grün blau grau schwarz gelb süß leise laut
+[unknown]
+butter sommer winter schwester tochter schlüssel messer löffel kissen birne
+lampe insel feder spiegel magen eisen koffer leber mantel märz
+abend morgen schatten teppich winkel flürmigkeit graschlich zunferei trössung blaffner
+pehlbar geklienert schaubenz blidlichkeit zömpchen darflig unwörglin prünzelte knürpfen blinsig
+trüpfelnix gäufling wurzelix plesumer quatisch zirmbar knuffelschaft löschel zümpelheit fauroß

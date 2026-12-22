@@ -1,0 +1,21 @@
+button.model-fast {
+  display: grid; place-items: center; grid-column: 1; grid-row: 1;
+  inline-size: 44px; block-size: 44px; padding: 0; border: 0;
+  border-radius: calc(var(--corner-radius) * .75); background: transparent; color: var(--muted);
+}
+button.model-fast > svg { width: 17px; height: 17px; fill: transparent; }
+button.model-fast[aria-pressed=true] { color: var(--writing-accent, var(--accent)); }
+button.model-fast[aria-pressed=true] > svg { fill: currentColor; }
+button.model-fast:enabled:is(:hover:where(:root:not([data-touch-input]) *),:focus-visible,[data-touch-active]) {
+  background: var(--selection); color: var(--writing-accent, var(--accent));
+}
+.grade-model { display: flex; align-items: center; gap: 4px; min-inline-size: 0; }
+.grade-model .setting-field { flex: 1; min-inline-size: 0; }
+@media (prefers-reduced-motion: no-preference) {
+  button.model-fast, .writing-model-effort > button {
+    transition: color 140ms ease, background-color 140ms ease, opacity 140ms ease;
+  }
+  button.model-fast > svg { transition: fill 150ms ease, scale 140ms cubic-bezier(.2,0,0,1); }
+  button.model-fast[aria-pressed=true] > svg { scale: 1.08; }
+  button.model-fast:enabled:is(:active,[data-touch-active]) > svg { scale: .92; }
+}

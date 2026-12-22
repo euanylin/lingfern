@@ -1,0 +1,218 @@
+# Disjoint source-sampled checks. No runtime analyzer or compiled index used for selection.
+# Licensed sources and limitations in public/licenses/paradigm-morphology. Unknown items are synthetic.
+[derivation]
+говор/N за- заговор/N -щик заговорщик/N -ица заговорщица/N
+аутолиз/N -ировать аутолизировать/V -ся аутолизироваться/V
+вафля/N -щик вафельщик/N -ица вафельщица/N
+трата/N -ить тратить/V ис- истратить/V -ся истратиться/V
+наив/N -ный наивный/A -ничать наивничать/V
+единый/A -ица единица/N -ный единичный/A
+железнить/V -ение железнение/N о- ожелезнение/N
+тянуть/V за- затянуть/V -ся затянуться/V
+старина/N -ный старинный/A под- подстаринный/A
+будить/V про- пробудить/V -ать пробуждать/V -ся пробуждаться/V
+нуклид/N радио- радионуклид/N -ный радионуклидный/A
+живодёр/N -ство живодёрство/N -овать живодёрствовать/V
+дурь/N -еть дуреть/V о- одуреть/V -лый одурелый/A
+кинуть/V на- накинуть/V -ывать накидывать/V
+церковь/N -ный церковный/A про- процерковный/A
+ложа/N -ить ложить/V по- положить/V -ся положиться/V
+выщелачивать/V -ание выщелачивание/N био- биовыщелачивание/N
+ущербить/V -ять ущерблять/V -ся ущербляться/V
+дёрнуть/V -ать дёргать/V по- подёргать/V
+хлопоты/N -ный хлопотный/A -ость хлопотность/N
+матерь/N -ик материк/N -овый материковый/A
+упор/N -ный упорный/A -ость упорность/N
+фтизиатр/N -ия фтизиатрия/N -ический фтизиатрический/A
+жертва/N -овать жертвовать/V -тель жертвователь/N -ница жертвовательница/N
+юдофоб/N -ство юдофобство/N -овать юдофобствовать/V
+разлиновать/V -ывать разлиновывать/V -ся разлиновываться/V
+обстукать/V -ивать обстукивать/V -ание обстукивание/N
+махнуть/V вы- вымахнуть/V -ивать вымахивать/V -ание вымахивание/N
+ширококостый/A -ный ширококостный/A -ость ширококостность/N
+стряпать/V об- обстряпать/V -ся обстряпаться/V
+расти/V от- отрасти/V -ать отрастать/V -ание отрастание/N
+жать/V на- нажать/V -тие нажатие/N
+абсурд/N -ный абсурдный/A -ость абсурдность/N
+эргономия/N -ка эргономика/N -ический эргономический/A
+село/N -ить селить/V в- вселить/V -ся вселиться/V
+чаша/N -ка чашка/N -ный чашечный/A
+портить/V под- подпортить/V -ся подпортиться/V
+распрячь/V -ать распрягать/V -ание распрягание/N
+досада/N -овать досадовать/V раз- раздосадовать/V
+ставить/V пред- представить/V -ение представление/N анти- антипредставление/N
+ассириолог/N -ия ассириология/N -ический ассириологический/A
+перевербовать/V -ывать перевербовывать/V -ся перевербовываться/V
+жевать/V про- прожевать/V -ывать прожёвывать/V -ание прожёвывание/N
+безупречный/A -ость безупречность/N не- небезупречность/N
+архей/N пре- преархей/N -ский преархейский/A
+грамм/N кило- килограмм/N -овый килограммовый/A
+руль/N -ить рулить/V раз- разрулить/V
+кривой/A -ить кривить/V -ся кривиться/V на- накривиться/V
+стричь/V по- постричь/V -ать постригать/V
+пахта/N -ать пахтать/V -анье пахтанье/N
+брасопить/V о- обрасопить/V -ивать обрасопливать/V
+скролл/N -ить скроллить/V -ся скроллиться/V
+высь/N -ить высить/V -ся выситься/V
+статья/N -ный статейный/A -ник статейник/N
+верх/N -овный верховный/A -ство верховенство/N -овать верховенствовать/V
+охмурить/V -ять охмурять/V -ся охмуряться/V
+топырить/V рас- растопырить/V -ивать растопыривать/V
+крапива/N -ник крапивник/N -овый крапивниковый/A
+христарадник/N -ать христарадничать/V -ество христарадничество/N
+веять/V на- навеять/V -вать навевать/V -ание навевание/N
+тревога/N -ить тревожить/V вс- встревожить/V -енный встревоженный/A
+тавтолог/N -ия тавтология/N -ический тавтологический/A
+литр/N -овый литровый/A -ка литровка/N -ка литровочка/N
+парень/N -ёк паренёк/N -ек паренёчек/N
+обезнадёжить/V -вать обезнадёживать/V -ание обезнадёживание/N
+свет/N -ить светить/V -ло светило/N
+окорот/N -ить окоротить/V -ся окоротиться/V
+холод/N -ный холодный/A -ватый холодноватый/A
+ворот/N по- поворот/N -ливый поворотливый/A
+галантерея/N -ный галантерейный/A -щик галантерейщик/N -ица галантерейщица/N
+обезличить/V -енный обезличенный/A -ость обезличенность/N
+ведьма/N -ак ведьмак/N -еский ведьмаческий/A
+тащить/V при- притащить/V -ивать притаскивать/V
+рана/N -ить ранить/V -имый ранимый/A -ость ранимость/N
+промежуток/N -ный промежуточный/A -ость промежуточность/N
+цена/N -ить ценить/V на- наценить/V
+муть/N -ить мутить/V за- замутить/V
+колоша/N -ник колошник/N -овый колошниковый/A
+гореть/V об- обгореть/V -ать обгорать/V -ание обгорание/N
+вена/N -ка венка/N -ка веночка/N
+[inflection]
+фарёрский/A фарёрскими Case=Ins Number=Plur
+опрятный/A опрятным Case=Dat Number=Plur
+подопытный/A подопытными Case=Ins Number=Plur
+наглый/A наглых Case=Loc Number=Plur
+сложённый/A сложённым Case=Dat Number=Plur
+бородинский/A бородинских Case=Loc Number=Plur
+терёзвый/A терёзвыми Case=Ins Number=Plur
+креплёный/A креплёными Case=Ins Number=Plur
+безымянный/A безымянных Case=Loc Number=Plur
+взбалмошный/A взбалмошными Case=Ins Number=Plur
+разлагать/V разлагала Mood=Ind Tense=Past Number=Sing
+угрожать/V угрожаем Mood=Ind Tense=Pres Person=1 Number=Plur
+уповать/V упуем Mood=Ind Tense=Pres Person=1 Number=Plur
+нуждаться/V нуждаетесь Mood=Ind Tense=Pres Person=2 Number=Plur
+курировать/V курирую Mood=Ind Tense=Pres Person=1 Number=Sing
+беречь/V бережём Mood=Ind Tense=Pres Person=1 Number=Plur
+ворожить/V ворожу Mood=Ind Tense=Pres Person=1 Number=Sing
+утолить/V утолила Mood=Ind Tense=Past Number=Sing
+торкнуть/V торкнула Mood=Ind Tense=Past Number=Sing
+гравировать/V гравирую Mood=Ind Tense=Pres Person=1 Number=Sing
+взъерошить/V взъерошила Mood=Ind Tense=Past Number=Sing
+согласиться/V согласилась Mood=Ind Tense=Past Number=Sing
+обедать/V обедаешь Mood=Ind Tense=Pres Person=2 Number=Sing
+мерцать/V мерцаете Mood=Ind Tense=Pres Person=2 Number=Plur
+скучать/V скучала Mood=Ind Tense=Past Number=Sing
+проницать/V проницаем Mood=Ind Tense=Pres Person=1 Number=Plur
+припирать/V припирала Mood=Ind Tense=Past Number=Sing
+материть/V материте Mood=Ind Tense=Pres Person=2 Number=Plur
+пестовать/V пестуете Mood=Ind Tense=Pres Person=2 Number=Plur
+сократить/V сократила Mood=Ind Tense=Past Number=Sing
+гомик/N гомиках Case=Loc Number=Plur
+брег/N брегам Case=Dat Number=Plur
+отель/N отелям Case=Dat Number=Plur
+прима/N примами Case=Ins Number=Plur
+пласт/N пластах Case=Loc Number=Plur
+соцреализм/N соцреализмах Case=Loc Number=Plur
+палата/N палатам Case=Dat Number=Plur
+морфема/N морфемам Case=Dat Number=Plur
+итог/N итогами Case=Ins Number=Plur
+аттометр/N аттометрами Case=Ins Number=Plur
+бурьян/N бурьянам Case=Dat Number=Plur
+брошь/N брошах Case=Loc Number=Plur
+дисковод/N дисководам Case=Dat Number=Plur
+шарада/N шарадами Case=Ins Number=Plur
+колба/N колбах Case=Loc Number=Plur
+формалист/N формалистам Case=Dat Number=Plur
+кайма/N каймами Case=Ins Number=Plur
+софит/N софитах Case=Loc Number=Plur
+двоежёнство/N двоежёнствами Case=Ins Number=Plur
+госаппарат/N госаппаратах Case=Loc Number=Plur
+изолят/N изолятах Case=Loc Number=Plur
+аджика/N аджикам Case=Dat Number=Plur
+масштаб/N масштабами Case=Ins Number=Plur
+скрепер/N скреперам Case=Dat Number=Plur
+цевка/N цевками Case=Ins Number=Plur
+октаэдр/N октаэдрах Case=Loc Number=Plur
+оксюморон/N оксюморонах Case=Loc Number=Plur
+буза/N бузами Case=Ins Number=Plur
+заслуга/N заслугах Case=Loc Number=Plur
+галс/N галсами Case=Ins Number=Plur
+[mixed]
+отличие/N -ный отличный/A отличными Case=Ins Number=Plur
+холм/N -ик холмик/N холмиках Case=Loc Number=Plur
+пригибать/V -ся пригибаться/V пригибаемся Mood=Ind Tense=Pres Person=1 Number=Plur
+бухарец/N -ский бухарский/A бухарским Case=Dat Number=Plur
+боль/N -евой болевой/A болевым Case=Dat Number=Plur
+кофта/N -очка кофточка/N кофточках Case=Loc Number=Plur
+водолаз/N -ка водолазка/N водолазках Case=Loc Number=Plur
+уместный/A не- неуместный/A неуместным Case=Dat Number=Plur
+тулово/N -ище туловище/N туловищами Case=Ins Number=Plur
+повар/N -енный поваренный/A поваренным Case=Dat Number=Plur
+воин/N -ство воинство/N воинствам Case=Dat Number=Plur
+объявить/V -ение объявление/N объявлениях Case=Loc Number=Plur
+улучшить/V -ать улучшать/V улучшаешь Mood=Ind Tense=Pres Person=2 Number=Sing
+бокс/N -ировать боксировать/V боксируешь Mood=Ind Tense=Pres Person=2 Number=Sing
+стреха/N за- застреха/N застрехами Case=Ins Number=Plur
+пророк/N -еский пророческий/A пророческим Case=Dat Number=Plur
+повадить/V -ивать поваживать/V поваживаем Mood=Ind Tense=Pres Person=1 Number=Plur
+латераль/N -ный латеральный/A латеральных Case=Loc Number=Plur
+акан/N -ский аканский/A аканским Case=Dat Number=Plur
+одолжить/V -ение одолжение/N одолжениям Case=Dat Number=Plur
+москвич/N -ка москвичка/N москвичками Case=Ins Number=Plur
+рыть/V -ся рыться/V рылась Mood=Ind Tense=Past Number=Sing
+спасти/V -тель спаситель/N спасителях Case=Loc Number=Plur
+ауешный/A -ник ауешник/N ауешникам Case=Dat Number=Plur
+надзирать/V -тель надзиратель/N надзирателями Case=Ins Number=Plur
+тускнеть/V по- потускнеть/V потускнела Mood=Ind Tense=Past Number=Sing
+пар/N -ить парить/V парим Mood=Ind Tense=Pres Person=1 Number=Plur
+грек/N -цкий грецкий/A грецких Case=Loc Number=Plur
+крик/N -ать кричать/V кричим Mood=Ind Tense=Pres Person=1 Number=Plur
+эпоха/N -альный эпохальный/A эпохальных Case=Loc Number=Plur
+кол/N -ышек колышек/N колышками Case=Ins Number=Plur
+мрамор/N -ный мраморный/A мраморных Case=Loc Number=Plur
+октябрь/N -ёнок октябрёнок/N октябрятами Case=Ins Number=Plur
+дубль/N -ировать дублировать/V дублируешь Mood=Ind Tense=Pres Person=2 Number=Sing
+морда/N -очка мордочка/N мордочках Case=Loc Number=Plur
+оголить/V -ять оголять/V оголяла Mood=Ind Tense=Past Number=Sing
+блуд/N -ить блудить/V блудила Mood=Ind Tense=Past Number=Sing
+пёстрый/A -еть пестреть/V пестришь Mood=Ind Tense=Pres Person=2 Number=Sing
+ухитриться/V -ся ухитряться/V ухитряешься Mood=Ind Tense=Pres Person=2 Number=Sing
+обобщить/V -ение обобщение/N обобщениями Case=Ins Number=Plur
+[ambiguous]
+пестицид/N пестициды Case=Nom,Number=Plur Case=Acc,Number=Plur
+оплеуха/N оплеухи Case=Nom,Number=Plur Case=Acc,Number=Plur
+вдох/N вдохи Case=Nom,Number=Plur Case=Acc,Number=Plur
+забор/N заборы Case=Nom,Number=Plur Case=Acc,Number=Plur
+насест/N насесты Case=Nom,Number=Plur Case=Acc,Number=Plur
+вальс/N вальсы Case=Nom,Number=Plur Case=Acc,Number=Plur
+пробег/N пробеги Case=Nom,Number=Plur Case=Acc,Number=Plur
+гудрон/N гудроны Case=Nom,Number=Plur Case=Acc,Number=Plur
+обилие/N обилия Case=Nom,Number=Plur Case=Acc,Number=Plur
+экспозиция/N экспозиции Case=Nom,Number=Plur Case=Acc,Number=Plur
+реклама/N рекламы Case=Nom,Number=Plur Case=Acc,Number=Plur
+чертополох/N чертополохи Case=Nom,Number=Plur Case=Acc,Number=Plur
+месседж/N месседжи Case=Nom,Number=Plur Case=Acc,Number=Plur
+мегафон/N мегафоны Case=Nom,Number=Plur Case=Acc,Number=Plur
+бойница/N бойницы Case=Nom,Number=Plur Case=Acc,Number=Plur
+телефон/N телефоны Case=Nom,Number=Plur Case=Acc,Number=Plur
+собство/N собства Case=Nom,Number=Plur Case=Acc,Number=Plur
+дымоход/N дымоходы Case=Nom,Number=Plur Case=Acc,Number=Plur
+медиатор/N медиаторы Case=Nom,Number=Plur Case=Acc,Number=Plur
+паскуда/N паскуды Case=Nom,Number=Plur Case=Acc,Number=Plur
+[simple]
+чепок полено риза курьер инжир лето тайга покос смута ольха
+радон разлом оселок хурма дудук роза тропик граб брашно бугель
+кукла клинч орудие пижама экипаж погода вежа балкон драйв окоп
+жребий конус костёр инфикс рояль сдвиг сгиб горком степь искра
+вакуф цапля рапорт влага сабля блуза слон стан корыто висмут
+[unknown]
+пумтесость кингарик тожтипник такжанами денванями фуфтапить нилсонать жиквусал бужделение лубфужный
+табдитость диптумик ниффанник тутдипами вожнебями фижсубить жунсевать габпапал легтифение басфорный
+саксифость фомсакик кумфевник гулсупами жегтужями нукфавить ситфетать вофбефал тиглакение тудлопный
+диссирость татпетик лемжесник фадмепами родкебями селпилить мартенать дудбутал лувдуление васфирный
+дистопость ликлутик мелпулник фидводами сумбавями гуджалить балрувать жеггурал гуфгабение лодвагный

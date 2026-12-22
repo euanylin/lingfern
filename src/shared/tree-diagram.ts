@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { displaySchema, languageTag, theorySchema } from './tree-theory';
+import { displaySchema, fitsTreeForm, formDefault, inferTheory, languageTag, syntaxForms, theoryPresets, theorySchema } from './tree-theory';
 
 // Bound memory use and recursion for imported trees.
 export const maxNodes = 5000;
@@ -9,13 +9,19 @@ export const maxLabel = 200;
 export const maxRole = 80;
 export const maxTreeSourceLength = 200_000;
 
-const labelSchema = z.string().trim().min(1).max(maxLabel).regex(/^[^\p{C}]+$/u);
+// Some spellings require a joiner inside the word, e.g. Persian می‌خوانم.
+// Other control characters and free-standing joiners remain invalid.
+export const validTreeText = (text:string) =>
+  !/\p{C}/u.test(text.replace(/(?<=[\p{L}\p{M}])[\u200c\u200d](?=\p{L})/gu,''));
+const labelSchema = z.string().trim().min(1).max(maxLabel).refine(validTreeText);
 const roleSchema = z.string().trim().min(1).max(maxRole).regex(/^[^\p{C}]+$/u);
 export const nodeIdSchema = z.string().regex(/^[a-z0-9]{1,10}$/);
 const field = z.string().max(200);
 const treeAnalysisSchema = z.object({
   mode: z.enum(['syntax', 'morphology']),
   language: languageTag,
+  // Keep a concrete language for projections, validation and exported trees.
+  autoLanguage: z.boolean().optional(),
   theory: theorySchema.optional(),
   preference: theorySchema.optional(),
   parsedAs: z.enum(['bare','xbar']).optional(),
@@ -50,6 +56,29 @@ export const nodeSchema = z.object({
 export const treeForms = ['constituency', 'dependency', 'xbar', 'bare', 'tag', 'cst', 'ast', 'ccg', 'feature'] as const;
 
 export type TreeForm = typeof treeForms[number];
+
+// Historical tag/cst records used the same constituency analysis. Preserve
+// their wire values on read, but offer that analysis only once in the picker.
+export const treeViews = ['constituency','ast','feature','xbar','bare','dependency','ccg'] as const satisfies readonly TreeForm[];
+export function treeView(form:TreeForm) {
+  return form === 'tag' || form === 'cst' ? 'constituency' : form;
+}
+
+// Theory conversions store a neutral constituency graph for subsequent edits.
+// Keep the selected view in sync with the actual projection across undo and reload.
+export function editorForm(tree:TreeDiagram, fallback:TreeForm = 'constituency'):TreeForm {
+  if (tree.kind === 'dependency') return 'dependency';
+  const view = treeView(tree.form ?? fallback);
+  const theory = tree.analysis?.theory;
+  return view === 'constituency' && theory?.mode === 'syntax' ? syntaxForms[theory.framework] : view;
+}
+
+// Resolve the board once, before accepting any model-supplied labels.
+export function editorTheory(tree:TreeDiagram) {
+  const theory = inferTheory(tree);
+  const form = editorForm(tree);
+  return fitsTreeForm(theory,theory.mode,form) ? theory : theoryPresets[formDefault(theory.mode,form)];
+}
 
 const graph = z.object({
   nodes: z.array(nodeSchema).min(1).max(maxNodes),
@@ -104,8 +133,12 @@ const graph = z.object({
   };
   if (!walk(diagram.root, 0) || reached.size !== diagram.nodes.length) ctx.addIssue({ code: 'custom', message: 'Disconnected tree' });
 });
-// One non-recursive source graph allows lossless re-projection across saves.
-export const treeDiagramSchema = graph.safeExtend({ basis:graph.optional() }).refine(tree =>
+// The parser's full output and the basis for theory conversion are distinct.
+// Both are shallow graphs, so a saved tree cannot recursively embed drafts.
+export const treeDiagramSchema = graph.safeExtend({ basis:graph.optional(), phraseSource:graph.optional() }).refine(tree =>
+  !tree.phraseSource || (tree.analysis?.mode === 'syntax' && tree.kind !== 'dependency'
+    && tree.phraseSource.root === tree.root && !tree.phraseSource.analysis && !tree.phraseSource.kind
+    && !tree.phraseSource.form), 'Invalid phrase source').refine(tree =>
   !tree.basis || (tree.analysis?.mode === tree.basis.analysis?.mode && tree.analysis?.original === tree.basis.analysis?.original
     && tree.basis.kind !== 'dependency' && tree.kind !== 'dependency'), 'Invalid analysis basis');
 export type TreeDiagram = z.infer<typeof treeDiagramSchema>;

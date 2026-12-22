@@ -1,0 +1,21 @@
+.api-settings-summary { overflow-wrap: anywhere; }
+.assistant-overview {
+  margin: 8px 0 16px;
+  padding-block-start: 12px;
+  border-block-start: 1px solid var(--line);
+  font-size: .8125rem;
+  line-height: 1.5;
+  color: var(--muted);
+}
+.assistant-current, .assistant-current > span:first-child {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 12px;
+  min-inline-size: 0;
+}
+.assistant-current > span:first-child { flex-grow: 1; }
+.assistant-current > span:first-child:not(:last-child) { justify-content: start; }
+.assistant-model { color: var(--ink); font-size: .9375rem; font-weight: 600; }
+.assistant-overview p { margin: 5px 0 0; font-size: inherit; line-height: inherit; }

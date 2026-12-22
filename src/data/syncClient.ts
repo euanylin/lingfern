@@ -2,7 +2,8 @@ import { z } from 'zod';
 import { bootstrapSyncEvents, db, settings, syncClocks } from './db';
 import { sessionSummarySchema, type SessionSummary } from '../shared/auth';
 import { readSyncAccount } from './syncAccount';
-import { syncDownloadFormat, visibleSyncBatch, canonicalJson, syncChangesSchema, syncCompactPageSize, syncDefaultPageSize, syncMetadataPages, syncRescanPages, syncMetadataSchema, syncDownloadScopeSchema, type SyncDownloadScope } from '../shared/sync';
+import type { AiVaultBlob } from '../shared/aiVault';
+import { contentHash, keyBackupReceiptSchema, keyBackupSchema, syncDownloadFormat, visibleSyncBatch, canonicalJson, syncChangesSchema, syncCompactPageSize, syncDefaultPageSize, syncMetadataPages, syncRescanPages, syncMetadataSchema, syncDownloadScopeSchema, type SyncDownloadScope } from '../shared/sync';
 import { profileIdSchema } from '../shared/repository';
 import { confirmSyncUpload, nextSyncUpload, nextWritingCheckpoint, writingCheckpointInterval, knownSyncFiles, readSyncDownload, receiveSyncPage, type StoredBatch } from './sync';
 
@@ -62,6 +63,35 @@ async function localScope(profileId: string, scope: SyncDownloadScope) {
   const active = await settings.get('activeProfile');
   if (clock?.deleted || (active && active.value !== profileId) || !association || association.accountId !== scope.accountId || association.profileId !== scope.profileId || (clock?.logicalProfileId ?? profileId) !== scope.profileId) throw new Error('SYNC_SCOPE_CHANGED');
   if (await syncConfigurationPending(profileId)) throw new Error('SYNC_CONFIGURATION_CHANGED');
+}
+
+export type KeyBackupTarget = { scope: SyncDownloadScope; owner: string; name: string };
+
+// Looking up the destination never enables sync or queues a future upload.
+export async function keyBackupTarget(profileId: string, signal: AbortSignal): Promise<KeyBackupTarget | undefined> {
+  const account = await readSyncAccount(profileId);
+  if (!account) return;
+  const summary = parseResponse(sessionSummarySchema, await jsonRequest('/api/session', signal));
+  const binding = summary.bindings?.find(entry => entry.profileId === account.profileId);
+  if (!summary.syncAvailable || !summary.csrfToken || summary.account?.id !== account.accountId || !binding?.bindingVersion || binding.disabled) return;
+  const scope = { ...account, bindingVersion: binding.bindingVersion };
+  await localScope(profileId, scope);
+  return { scope, owner: binding.owner, name: binding.name };
+}
+
+export async function uploadKeyBackup(profileId: string, target: KeyBackupTarget, sealed: AiVaultBlob, signal: AbortSignal) {
+  const { scope, vault } = keyBackupSchema.parse({ scope: target.scope, vault: sealed });
+  const hash = await contentHash(new TextEncoder().encode(JSON.stringify(vault)));
+  const summary = sessionScope(await jsonRequest('/api/session', signal), scope);
+  const binding = summary.bindings?.find(entry => entry.profileId === scope.profileId);
+  if (binding?.owner !== target.owner || binding.name !== target.name) throw new Error('SYNC_SCOPE_CHANGED');
+  await localScope(profileId, scope);
+  const receipt = parseResponse(keyBackupReceiptSchema, await jsonRequest('/api/sync/key-backup', signal, {
+    method: 'POST', headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': summary.csrfToken! },
+    body: JSON.stringify({ scope, vault }),
+  }));
+  if (canonicalJson(receipt.scope) !== canonicalJson(scope) || receipt.hash !== hash) throw new Error('SYNC_RESPONSE_INVALID');
+  await localScope(profileId, scope);
 }
 
 // First configuration enables sync; an explicit scoped opt-out survives reloads.
@@ -576,7 +606,7 @@ export async function synchronize(profileId: string, consent: Consent, onMerge: 
           if (steps >= 6 || (uploaded && Date.now() >= deadline)) return await partial();
           try { await uploadBatch(profileId, consent, abort, summary, pending); }
           catch (error) {
-            if (![4, 5, 7, 8, 9].includes(pending.batch.formatVersion) || !(error instanceof Error)
+            if (![4, 5, 7, 8, 9, 10].includes(pending.batch.formatVersion) || !(error instanceof Error)
               || !['REPOSITORY_CAPACITY', 'WRITING_REPOSITORY_CAPACITY', 'MEDIA_REPOSITORY_CAPACITY'].includes(error.message)) throw error;
             // Leave full-text and image batches intact but allow learning records to proceed.
             capacity = pending.batch.formatVersion === 4 ? 'WRITING_REPOSITORY_CAPACITY' : 'MEDIA_REPOSITORY_CAPACITY';

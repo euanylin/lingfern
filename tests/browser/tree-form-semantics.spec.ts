@@ -1,7 +1,8 @@
 import { expect, test } from '@playwright/test';
-import { exampleSentence, exampleTree, labelLines, treeForms } from '../../src/shared/tree';
+import { exampleSentence, exampleTree, labelLines, treeViews } from '../../src/shared/tree';
+import { displaySyntax } from '../../src/shared/theory-view';
 
-for (const width of [390, 1120]) test(`keeps checked analyses across all nine forms at ${width}px`, async ({ page }) => {
+for (const width of [390, 1120]) test(`keeps checked analyses across all tree views at ${width}px`, async ({ page }) => {
   await page.setViewportSize({ width, height: 900 });
   await page.goto('/library/trees');
   const source = page.locator('#tree-source');
@@ -16,7 +17,7 @@ for (const width of [390, 1120]) test(`keeps checked analyses across all nine fo
     }
     await source.fill(sentence);
     await source.press('Enter');
-    for (const form of treeForms) {
+    for (const form of treeViews) {
       if (await page.locator('.tree-form .setting-trigger').getAttribute('data-value') !== form) {
         await page.locator('.tree-form .setting-trigger').click();
         await page.locator(`[role=option][data-value=${form}]`).click();
@@ -24,7 +25,7 @@ for (const width of [390, 1120]) test(`keeps checked analyses across all nine fo
       await expect(page.locator('.tree-form .setting-trigger')).toHaveAttribute('data-value', form);
       await expect(page.getByRole('alert')).toHaveCount(0);
       if (sentence === exampleSentence) {
-        const nodes = exampleTree(form).nodes;
+        const nodes = displaySyntax(exampleTree(form),true).nodes;
         const board = page.getByRole('tree');
         await expect(board.getByRole('treeitem')).toHaveText(nodes.map(node => labelLines(node.label).join('')));
         await expect(board.locator(form === 'dependency' ? '.tree-arrow' : 'svg line')).toHaveCount(nodes.length - 1);

@@ -1,15 +1,17 @@
 import { writingShortcut } from './shortcuts';
 import { dismissOnScroll, fitPickerPopover } from '../SettingsPicker';
 import { PageZoom, writingPageFit } from './PageZoom';
-import { memo, useCallback, useEffect, useEffectEvent, useImperativeHandle, useLayoutEffect, useRef, useState, type RefObject } from 'react';
+import { memo, useCallback, useEffect, useEffectEvent, useId, useImperativeHandle, useLayoutEffect, useRef, useState, type RefObject } from 'react';
+import { createPortal } from 'react-dom';
+import { closeModal, isBackdropClick, showModal } from '../modal';
 import type { DocxEditorInstance, Editor } from '@docx-editor.dev/core';
-import { DocxEditor, LocaleProvider, useDocumentSearch, useDocxEditor, useOpenFailure, useTranslation, useZoom, type DocxEditorPopups } from '@docx-editor.dev/react';
+import { DocxEditor, LocaleProvider, useDocumentSearch, useDocxEditor, useOpenFailure, useTranslation, useZoom, type DocxEditorImageInsertErrorDialogProps, type DocxEditorPopups } from '@docx-editor.dev/react';
 import type { TranslationKey, Translations } from '@docx-editor.dev/i18n';
 import '@docx-editor.dev/core/styles/editor.css';
 import './word-workspace.css';
 import type { Locale } from '../../shared/locale';
 import { downloadBlob } from '../downloadTextFile';
-import { fileStem } from './files';
+import { extendedImage, fileStem } from './files';
 import type { WritingCopy } from './copy';
 import { wordWriter, type WordWriter } from './nativeWordPackage';
 import { ChartButton, ChartPanel, WordChart } from './WordChart';
@@ -21,16 +23,38 @@ import { orderedRange, passageRange, uniqueRange } from './offsets';
 import type { PageHandle } from './WordWorkspace';
 import type { ReportSelection } from './offsets';
 import { WordEditUnsupported, wordMime } from './wordRoundTrip';
+import { clipboardPicture, insertWordImage, wordImageAccept } from './wordImages';
 
 export { wordLocale } from './wordLocale';
 
 const { Menu, Toolbar } = DocxEditor;
 const popups: DocxEditorPopups = {
+  imageInsertError: props => <WordErrorDialog {...props}/>,
   hyperlink: props => <DocxEditor.HyperLink {...props}/>,
   equation: () => <DocxEditor.Equation/>,
   contextMenu: props => <DocxEditor.ContextMenu {...props}/>,
   contentControl: props => <DocxEditor.ContentControl {...props}/>,
 };
+
+// Word shares this popup with clipboard errors, which supply their own title.
+function WordErrorDialog({ title, message, onClose }: DocxEditorImageInsertErrorDialogProps) {
+  const { t } = useTranslation();
+  const dialog = useRef<HTMLDialogElement>(null);
+  const heading = useId();
+  useLayoutEffect(() => { showModal(dialog.current); }, []);
+  const dismiss = () => closeModal(dialog.current, onClose);
+  return createPortal(<dialog ref={dialog} className="update-confirm-dialog" role="alertdialog"
+    aria-labelledby={heading} aria-describedby={heading + '-message'}
+    onCancel={event => { event.preventDefault(); dismiss(); }}
+    onClick={event => { if (isBackdropClick(event)) dismiss(); }}
+    onKeyDown={event => event.stopPropagation()}>
+    <h2 id={heading}>{title ?? t('imageInsert.errors.title')}</h2>
+    <p id={heading + '-message'}>{message}</p>
+    <div className="update-confirm-actions">
+      <button className="button" type="button" onClick={dismiss}>{t('common.close')}</button>
+    </div>
+  </dialog>, document.body);
+}
 
 function WordFind({ t, close }: { t: WritingCopy; close: () => void }) {
   const editor = useDocxEditor();
@@ -263,6 +287,20 @@ function WordSession({ bytes, parts, locale, title, t, markdown, unsupported, co
   }, [ready]);
   const [showRuler, setShowRuler] = useState(false);
   const changes = useRef(0);
+  const imagePicker = useRef<HTMLInputElement>(null);
+  const [imageError, setImageError] = useState('');
+  const inserting = useRef<Promise<void> | null>(null);
+  function insertPicture(file: File) {
+    if (!editor || !ready || inserting.current) return;
+    editor.surface?.flushPendingInput();
+    const revision = editor.surface?.session.packageRevision();
+    const range = JSON.stringify(editor.getSelectionRange());
+    inserting.current = insertWordImage(editor, file, () => !!pages.current && editor.surface?.session.packageRevision() === revision
+      && range === JSON.stringify(editor.getSelectionRange()))
+      .then(reason => { if (reason) setImageError(lookup(reason)); })
+      .catch(() => setImageError(lookup('imageInsert.errors.invalidSignature')))
+      .finally(() => { inserting.current = null; });
+  }
   const stored = useRef(0);
   const saveTimer = useRef<number>(undefined);
   const writing = useRef<Promise<boolean> | null>(null);
@@ -312,6 +350,7 @@ function WordSession({ bytes, parts, locale, title, t, markdown, unsupported, co
   }
 
   async function save() {
+    if (inserting.current) await inserting.current;
     // A committed IME string can already be painted while its change event is
     // queued for the next frame. Land it before deciding the page is clean.
     editor?.surface?.flushPendingInput();
@@ -328,7 +367,17 @@ function WordSession({ bytes, parts, locale, title, t, markdown, unsupported, co
     const range = editor.getSelectionRange();
     if (!range) { report(); return; }
     const text = editor.query({ type: 'selectedText' });
-    if (!text) { report(); return; }
+    if (!text) {
+      const {head,anchor}=range;
+      if (range.scope.kind!=='body' || head.blockId!==anchor.blockId || head.offset!==anchor.offset) {report();return;}
+      const paragraphs=editor.getParagraphs();
+      const index=paragraphs.findIndex(row=>row.blockId===head.blockId);
+      const body=editor.query({type:'paragraphs'});
+      if (index<0 || !body[index] || body[index].text!==paragraphs[index].text ||
+        head.offset<0 || head.offset>paragraphs[index].text.length) {report();return;}
+      report({source:markdown,cursor:{paragraph:index+1,offset:head.offset}});
+      return;
+    }
     if (range.scope.kind !== 'body') { report(null); return; }
     // Block ids can change when reopening the package. Keep the ordinal
     // and model offset as well as the exact visible text for verification.
@@ -431,7 +480,17 @@ function WordSession({ bytes, parts, locale, title, t, markdown, unsupported, co
     </div>}
     {ready && media && <p className="writing-file-status" role="status">{t.wordMediaPreview}</p>}
     <div className={className} inert={!ready}
+      onClickCapture={event => {
+        // Keep Word's command position, keyboard activation and disabled state.
+        const trigger = (event.target as Element).closest('button[data-slot="image.insert"]:not(:disabled,[aria-disabled=true],[data-disabled])');
+        if (!trigger) return;
+        event.preventDefault();
+        event.stopPropagation();
+        trigger.closest('.docx-menubar__menu')?.dispatchEvent(new KeyboardEvent('keydown', { key:'Escape', bubbles:true, cancelable:true }));
+        imagePicker.current?.click();
+      }}
       onKeyDownCapture={event => {
+        if (!event.currentTarget.contains(event.target as Node)) return;
         // Prevent Enter from editing the restored selection.
         if (event.key === 'Enter' && event.target instanceof HTMLInputElement &&
           event.target.matches('.docx-toolbar__swatch-hex') && !event.nativeEvent.isComposing && event.keyCode !== 229) {
@@ -449,6 +508,12 @@ function WordSession({ bytes, parts, locale, title, t, markdown, unsupported, co
       }}>
       <DocxEditor.Root document={bytes} locale={locale} colorMode={colorMode} mode="edit" zoomMode={writingPageFit}
         popups={popups}>
+        <input ref={imagePicker} hidden type="file" accept={wordImageAccept} onChange={event => {
+          const file = event.currentTarget.files?.[0];
+          event.currentTarget.value = '';
+          if (file) insertPicture(file);
+        }}/>
+        {imageError && <WordErrorDialog message={imageError} onClose={() => setImageError('')}/>}
         {!ready && <OpenFailure unsupported={unsupported}/>}
         <DocxEditor.UnsupportedElement match={element => element.graphicKind === 'chart'}>
           {({ element }) => <WordChart drawingNodeId={element.nodeId}/>}
@@ -503,7 +568,31 @@ function WordSession({ bytes, parts, locale, title, t, markdown, unsupported, co
         }}/>}
         {showRuler && <DocxEditor.HorizontalRuler/>}
         <DocxEditor.FontNotice/>
-        <div className="writing-word-pages" ref={pages} onClickCapture={event => {
+        <div className="writing-word-pages" ref={pages}
+          onPasteCapture={event => {
+            if (!(event.target as Element).closest('.docx-paginated-surface, .docx-image-selection-overlay')) return;
+            const file = clipboardPicture(event.clipboardData);
+            if (!file) return;
+            event.preventDefault();
+            event.stopPropagation();
+            insertPicture(file);
+          }}
+          onDropCapture={event => {
+            if (!editor || !(event.target as Element).closest('.docx-paginated-surface')) return;
+            const file = [...event.dataTransfer.files].find(extendedImage);
+            if (!file) return;
+            event.preventDefault();
+            event.stopPropagation();
+            editor.surface?.flushPendingInput();
+            const point = editor.positionAtPoint(event.clientX, event.clientY);
+            if (!point || !editor.exec({ type:'setSelection', range:{ anchor:point, head:point } }).ok) {
+              setImageError(lookup('imageInsert.errors.refused'));
+              return;
+            }
+            editor.focus();
+            insertPicture(file);
+          }}
+        onClickCapture={event => {
           if (!document.documentElement.hasAttribute('data-touch-input')) return;
           const item = event.target instanceof Element && event.target.closest<HTMLButtonElement>('.docx-nav__heading');
           const surface = event.currentTarget.querySelector<HTMLElement>('.docx-pages');

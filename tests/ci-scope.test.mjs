@@ -16,9 +16,12 @@ test('same-repository pull requests may be scoped; forks, manual runs and reruns
   for (const args of [[repository, 'pull_request', '1', 'foreign/fork', 'main'], [repository, 'pull_request', '1', repository, 'other'], [repository, 'pull_request', '1'], [repository, 'workflow_dispatch', '1'], [repository, 'push', '2'], ['foreign/fork', 'push', '1']]) assert(!canScope(...args));
 });
 
-test('documents need no application checks; UI selects real callers and regression tests', async () => {
-  assert.deepEqual(await classifyChanges(changed('README.md', 'AGENTS.md', 'docs/development.md')), { kind: 'docs', browser: [], units: [] });
-  const plan = await classifyChanges(changed('src/app/modal.ts', 'docs/development.md'));
+test('only private documentation skips the build and UI changes select their callers', async () => {
+  assert.deepEqual(await classifyChanges(changed('AGENTS.md', 'docs/history/example.md')), { kind: 'docs', browser: [], units: [] });
+  for (const file of ['README.md', 'docs/README.zh-CN.md', 'docs/development.md', 'scripts/tree-neural/README.md', 'docs/site/ar/levels.md']) {
+    assert.equal((await classifyChanges(changed(file))).kind, 'full', file);
+  }
+  const plan = await classifyChanges(changed('src/app/modal.ts', 'AGENTS.md'));
   assert.equal(plan.kind, 'ui');
   assert(plan.browser.includes('tests/browser/modal-surfaces.spec.ts') && plan.browser.includes('tests/browser/desktop-layout.spec.ts'));
   for (const name of [...plan.browser, ...plan.units, ...Object.values(uiTargets).flat()]) await access(name);
@@ -54,7 +57,7 @@ test('a stored scope has the expected head, baseline and known regression target
     { units: plan.units.slice(1) }, { browser: [] }, { browser: [...plan.browser, 'tests/../private/other.spec.ts'] }]) {
     assert.throws(() => assertPlan({ ...plan, ...change }, head));
   }
-  assertPlan({ ...await classifyChanges(changed('docs/development.md')), base, head }, head);
+  assertPlan({ ...await classifyChanges(changed('AGENTS.md')), base, head }, head);
   assertPlan({ ...await classifyChanges(changed('worker/index.ts')), base: '0'.repeat(40), head }, head);
 });
 

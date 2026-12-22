@@ -1,0 +1,301 @@
+# group / surface / structure / required features (tab-separated)
+f-cons	सड़कें	N(N:सड़क,-ें)	Gender=Fem Number=Plur Case=Dir
+f-cons	सड़कों	N(N:सड़क,-ों)	Gender=Fem Number=Plur Case=Obl
+f-cons	रातें	N(N:रात,-ें)	Gender=Fem Number=Plur Case=Dir
+f-cons	रातों	N(N:रात,-ों)	Gender=Fem Number=Plur Case=Obl
+f-cons	बातें	N(N:बात,-ें)	Gender=Fem Number=Plur Case=Dir
+f-cons	बातों	N(N:बात,-ों)	Gender=Fem Number=Plur Case=Obl
+f-cons	आँखें	N(N:आँख,-ें)	Gender=Fem Number=Plur Case=Dir
+f-cons	आँखों	N(N:आँख,-ों)	Gender=Fem Number=Plur Case=Obl
+f-cons	आवाज़ें	N(N:आवाज़,-ें)	Gender=Fem Number=Plur Case=Dir
+f-cons	आवाज़ों	N(N:आवाज़,-ों)	Gender=Fem Number=Plur Case=Obl
+f-cons	आदतें	N(N:आदत,-ें)	Gender=Fem Number=Plur Case=Dir
+f-cons	आदतों	N(N:आदत,-ों)	Gender=Fem Number=Plur Case=Obl
+f-cons	चीज़ें	N(N:चीज़,-ें)	Gender=Fem Number=Plur Case=Dir
+f-cons	चीज़ों	N(N:चीज़,-ों)	Gender=Fem Number=Plur Case=Obl
+f-cons	मेज़ें	N(N:मेज़,-ें)	Gender=Fem Number=Plur Case=Dir
+f-cons	मेज़ों	N(N:मेज़,-ों)	Gender=Fem Number=Plur Case=Obl
+f-cons	ख़बरें	N(N:ख़बर,-ें)	Gender=Fem Number=Plur Case=Dir
+f-cons	ख़बरों	N(N:ख़बर,-ों)	Gender=Fem Number=Plur Case=Obl
+f-cons	दीवारें	N(N:दीवार,-ें)	Gender=Fem Number=Plur Case=Dir
+f-cons	दीवारों	N(N:दीवार,-ों)	Gender=Fem Number=Plur Case=Obl
+f-cons	गेंदें	N(N:गेंद,-ें)	Gender=Fem Number=Plur Case=Dir
+f-cons	गेंदों	N(N:गेंद,-ों)	Gender=Fem Number=Plur Case=Obl
+f-cons	छतें	N(N:छत,-ें)	Gender=Fem Number=Plur Case=Dir
+f-cons	छतों	N(N:छत,-ों)	Gender=Fem Number=Plur Case=Obl
+f-cons	यादें	N(N:याद,-ें)	Gender=Fem Number=Plur Case=Dir
+f-cons	यादों	N(N:याद,-ों)	Gender=Fem Number=Plur Case=Obl
+f-cons	भूलें	N(N:भूल,-ें)	Gender=Fem Number=Plur Case=Dir
+f-cons	भूलों	N(N:भूल,-ों)	Gender=Fem Number=Plur Case=Obl
+f-cons	दुकानें	N(N:दुकान,-ें)	Gender=Fem Number=Plur Case=Dir
+f-cons	दुकानों	N(N:दुकान,-ों)	Gender=Fem Number=Plur Case=Obl
+f-cons	तस्वीरें	N(N:तस्वीर,-ें)	Gender=Fem Number=Plur Case=Dir
+f-cons	तस्वीरों	N(N:तस्वीर,-ों)	Gender=Fem Number=Plur Case=Obl
+f-cons	फ़िल्में	N(N:फ़िल्म,-ें)	Gender=Fem Number=Plur Case=Dir
+f-cons	फ़िल्मों	N(N:फ़िल्म,-ों)	Gender=Fem Number=Plur Case=Obl
+f-cons	शामें	N(N:शाम,-ें)	Gender=Fem Number=Plur Case=Dir
+f-cons	शामों	N(N:शाम,-ों)	Gender=Fem Number=Plur Case=Obl
+f-cons	लहरें	N(N:लहर,-ें)	Gender=Fem Number=Plur Case=Dir
+f-cons	लहरों	N(N:लहर,-ों)	Gender=Fem Number=Plur Case=Obl
+f-cons	बहनें	N(N:बहन,-ें)	Gender=Fem Number=Plur Case=Dir
+f-cons	बहनों	N(N:बहन,-ों)	Gender=Fem Number=Plur Case=Obl
+f-long-i	नदियाँ	N(N:नदी,-याँ)	Gender=Fem Number=Plur Case=Dir
+f-long-i	नदियों	N(N:नदी,-यों)	Gender=Fem Number=Plur Case=Obl
+f-long-i	गाड़ियाँ	N(N:गाड़ी,-याँ)	Gender=Fem Number=Plur Case=Dir
+f-long-i	गाड़ियों	N(N:गाड़ी,-यों)	Gender=Fem Number=Plur Case=Obl
+f-long-i	बेटियाँ	N(N:बेटी,-याँ)	Gender=Fem Number=Plur Case=Dir
+f-long-i	बेटियों	N(N:बेटी,-यों)	Gender=Fem Number=Plur Case=Obl
+f-long-i	कहानियाँ	N(N:कहानी,-याँ)	Gender=Fem Number=Plur Case=Dir
+f-long-i	कहानियों	N(N:कहानी,-यों)	Gender=Fem Number=Plur Case=Obl
+f-long-i	लड़कियाँ	N(N:लड़की,-याँ)	Gender=Fem Number=Plur Case=Dir
+f-long-i	लड़कियों	N(N:लड़की,-यों)	Gender=Fem Number=Plur Case=Obl
+f-long-i	चाबियाँ	N(N:चाबी,-याँ)	Gender=Fem Number=Plur Case=Dir
+f-long-i	चाबियों	N(N:चाबी,-यों)	Gender=Fem Number=Plur Case=Obl
+f-long-i	टोपियाँ	N(N:टोपी,-याँ)	Gender=Fem Number=Plur Case=Dir
+f-long-i	टोपियों	N(N:टोपी,-यों)	Gender=Fem Number=Plur Case=Obl
+f-long-i	थालियाँ	N(N:थाली,-याँ)	Gender=Fem Number=Plur Case=Dir
+f-long-i	थालियों	N(N:थाली,-यों)	Gender=Fem Number=Plur Case=Obl
+f-long-i	रानियाँ	N(N:रानी,-याँ)	Gender=Fem Number=Plur Case=Dir
+f-long-i	रानियों	N(N:रानी,-यों)	Gender=Fem Number=Plur Case=Obl
+f-long-i	मछलियाँ	N(N:मछली,-याँ)	Gender=Fem Number=Plur Case=Dir
+f-long-i	मछलियों	N(N:मछली,-यों)	Gender=Fem Number=Plur Case=Obl
+f-long-i	खिड़कियाँ	N(N:खिड़की,-याँ)	Gender=Fem Number=Plur Case=Dir
+f-long-i	खिड़कियों	N(N:खिड़की,-यों)	Gender=Fem Number=Plur Case=Obl
+f-long-i	घड़ियाँ	N(N:घड़ी,-याँ)	Gender=Fem Number=Plur Case=Dir
+f-long-i	घड़ियों	N(N:घड़ी,-यों)	Gender=Fem Number=Plur Case=Obl
+f-long-i	कुर्सियाँ	N(N:कुर्सी,-याँ)	Gender=Fem Number=Plur Case=Dir
+f-long-i	कुर्सियों	N(N:कुर्सी,-यों)	Gender=Fem Number=Plur Case=Obl
+f-long-i	रोटियाँ	N(N:रोटी,-याँ)	Gender=Fem Number=Plur Case=Dir
+f-long-i	रोटियों	N(N:रोटी,-यों)	Gender=Fem Number=Plur Case=Obl
+f-long-i	कमियाँ	N(N:कमी,-याँ)	Gender=Fem Number=Plur Case=Dir
+f-long-i	कमियों	N(N:कमी,-यों)	Gender=Fem Number=Plur Case=Obl
+f-long-i	बोलियाँ	N(N:बोली,-याँ)	Gender=Fem Number=Plur Case=Dir
+f-long-i	बोलियों	N(N:बोली,-यों)	Gender=Fem Number=Plur Case=Obl
+f-long-i	सब्ज़ियाँ	N(N:सब्ज़ी,-याँ)	Gender=Fem Number=Plur Case=Dir
+f-long-i	सब्ज़ियों	N(N:सब्ज़ी,-यों)	Gender=Fem Number=Plur Case=Obl
+f-long-i	छुट्टियाँ	N(N:छुट्टी,-याँ)	Gender=Fem Number=Plur Case=Dir
+f-long-i	छुट्टियों	N(N:छुट्टी,-यों)	Gender=Fem Number=Plur Case=Obl
+f-long-i	सीढ़ियाँ	N(N:सीढ़ी,-याँ)	Gender=Fem Number=Plur Case=Dir
+f-long-i	सीढ़ियों	N(N:सीढ़ी,-यों)	Gender=Fem Number=Plur Case=Obl
+f-long-i	कलियाँ	N(N:कली,-याँ)	Gender=Fem Number=Plur Case=Dir
+f-long-i	कलियों	N(N:कली,-यों)	Gender=Fem Number=Plur Case=Obl
+m-long-a	लड़के	N(N:लड़का,-े)	Gender=Masc Number=Plur Case=Dir
+m-long-a	लड़कों	N(N:लड़का,-ों)	Gender=Masc Number=Plur Case=Obl
+m-long-a	बेटे	N(N:बेटा,-े)	Gender=Masc Number=Plur Case=Dir
+m-long-a	बेटों	N(N:बेटा,-ों)	Gender=Masc Number=Plur Case=Obl
+m-long-a	कमरे	N(N:कमरा,-े)	Gender=Masc Number=Plur Case=Dir
+m-long-a	कमरों	N(N:कमरा,-ों)	Gender=Masc Number=Plur Case=Obl
+m-long-a	जूते	N(N:जूता,-े)	Gender=Masc Number=Plur Case=Dir
+m-long-a	जूतों	N(N:जूता,-ों)	Gender=Masc Number=Plur Case=Obl
+m-long-a	कपड़े	N(N:कपड़ा,-े)	Gender=Masc Number=Plur Case=Dir
+m-long-a	कपड़ों	N(N:कपड़ा,-ों)	Gender=Masc Number=Plur Case=Obl
+m-long-a	कुत्ते	N(N:कुत्ता,-े)	Gender=Masc Number=Plur Case=Dir
+m-long-a	कुत्तों	N(N:कुत्ता,-ों)	Gender=Masc Number=Plur Case=Obl
+m-long-a	घोड़े	N(N:घोड़ा,-े)	Gender=Masc Number=Plur Case=Dir
+m-long-a	घोड़ों	N(N:घोड़ा,-ों)	Gender=Masc Number=Plur Case=Obl
+m-long-a	बच्चे	N(N:बच्चा,-े)	Gender=Masc Number=Plur Case=Dir
+m-long-a	बच्चों	N(N:बच्चा,-ों)	Gender=Masc Number=Plur Case=Obl
+m-long-a	पत्ते	N(N:पत्ता,-े)	Gender=Masc Number=Plur Case=Dir
+m-long-a	पत्तों	N(N:पत्ता,-ों)	Gender=Masc Number=Plur Case=Obl
+m-long-a	पंखे	N(N:पंखा,-े)	Gender=Masc Number=Plur Case=Dir
+m-long-a	पंखों	N(N:पंखा,-ों)	Gender=Masc Number=Plur Case=Obl
+m-long-a	रास्ते	N(N:रास्ता,-े)	Gender=Masc Number=Plur Case=Dir
+m-long-a	रास्तों	N(N:रास्ता,-ों)	Gender=Masc Number=Plur Case=Obl
+m-long-a	दरवाज़े	N(N:दरवाज़ा,-े)	Gender=Masc Number=Plur Case=Dir
+m-long-a	दरवाज़ों	N(N:दरवाज़ा,-ों)	Gender=Masc Number=Plur Case=Obl
+m-long-a	तोते	N(N:तोता,-े)	Gender=Masc Number=Plur Case=Dir
+m-long-a	तोतों	N(N:तोता,-ों)	Gender=Masc Number=Plur Case=Obl
+m-long-a	कंधे	N(N:कंधा,-े)	Gender=Masc Number=Plur Case=Dir
+m-long-a	कंधों	N(N:कंधा,-ों)	Gender=Masc Number=Plur Case=Obl
+m-long-a	घड़े	N(N:घड़ा,-े)	Gender=Masc Number=Plur Case=Dir
+m-long-a	घड़ों	N(N:घड़ा,-ों)	Gender=Masc Number=Plur Case=Obl
+m-long-a	केले	N(N:केला,-े)	Gender=Masc Number=Plur Case=Dir
+m-long-a	केलों	N(N:केला,-ों)	Gender=Masc Number=Plur Case=Obl
+m-long-a	पैसे	N(N:पैसा,-े)	Gender=Masc Number=Plur Case=Dir
+m-long-a	पैसों	N(N:पैसा,-ों)	Gender=Masc Number=Plur Case=Obl
+m-long-a	चूहे	N(N:चूहा,-े)	Gender=Masc Number=Plur Case=Dir
+m-long-a	चूहों	N(N:चूहा,-ों)	Gender=Masc Number=Plur Case=Obl
+m-long-a	चश्मे	N(N:चश्मा,-े)	Gender=Masc Number=Plur Case=Dir
+m-long-a	चश्मों	N(N:चश्मा,-ों)	Gender=Masc Number=Plur Case=Obl
+m-long-a	सपने	N(N:सपना,-े)	Gender=Masc Number=Plur Case=Dir
+m-long-a	सपनों	N(N:सपना,-ों)	Gender=Masc Number=Plur Case=Obl
+adj	अच्छी	Adj(Adj:अच्छा,-ी)	Gender=Fem
+adj	अच्छे	Adj(Adj:अच्छा,-े)	Gender=Masc
+adj	बड़ी	Adj(Adj:बड़ा,-ी)	Gender=Fem
+adj	बड़े	Adj(Adj:बड़ा,-े)	Gender=Masc
+adj	छोटी	Adj(Adj:छोटा,-ी)	Gender=Fem
+adj	छोटे	Adj(Adj:छोटा,-े)	Gender=Masc
+adj	नीली	Adj(Adj:नीला,-ी)	Gender=Fem
+adj	नीले	Adj(Adj:नीला,-े)	Gender=Masc
+adj	पुरानी	Adj(Adj:पुराना,-ी)	Gender=Fem
+adj	पुराने	Adj(Adj:पुराना,-े)	Gender=Masc
+adj	काली	Adj(Adj:काला,-ी)	Gender=Fem
+adj	काले	Adj(Adj:काला,-े)	Gender=Masc
+adj	पीली	Adj(Adj:पीला,-ी)	Gender=Fem
+adj	पीले	Adj(Adj:पीला,-े)	Gender=Masc
+adj	हरी	Adj(Adj:हरा,-ी)	Gender=Fem
+adj	हरे	Adj(Adj:हरा,-े)	Gender=Masc
+adj	ठंडी	Adj(Adj:ठंडा,-ी)	Gender=Fem
+adj	ठंडे	Adj(Adj:ठंडा,-े)	Gender=Masc
+adj	मीठी	Adj(Adj:मीठा,-ी)	Gender=Fem
+adj	मीठे	Adj(Adj:मीठा,-े)	Gender=Masc
+habit	खेलता	V(V(V:खेलना,-त),-ा)	Aspect=Hab Gender=Masc
+habit	खेलती	V(V(V:खेलना,-त),-ी)	Aspect=Hab Gender=Fem
+future	खेलेगा	V(V(V:खेलना,-े),-गा)	Tense=Fut Gender=Masc Number=Sing
+habit	बोलता	V(V(V:बोलना,-त),-ा)	Aspect=Hab Gender=Masc
+habit	बोलती	V(V(V:बोलना,-त),-ी)	Aspect=Hab Gender=Fem
+future	बोलेगा	V(V(V:बोलना,-े),-गा)	Tense=Fut Gender=Masc Number=Sing
+habit	पढ़ता	V(V(V:पढ़ना,-त),-ा)	Aspect=Hab Gender=Masc
+habit	पढ़ती	V(V(V:पढ़ना,-त),-ी)	Aspect=Hab Gender=Fem
+future	पढ़ेगा	V(V(V:पढ़ना,-े),-गा)	Tense=Fut Gender=Masc Number=Sing
+habit	लिखता	V(V(V:लिखना,-त),-ा)	Aspect=Hab Gender=Masc
+habit	लिखती	V(V(V:लिखना,-त),-ी)	Aspect=Hab Gender=Fem
+future	लिखेगा	V(V(V:लिखना,-े),-गा)	Tense=Fut Gender=Masc Number=Sing
+habit	देखता	V(V(V:देखना,-त),-ा)	Aspect=Hab Gender=Masc
+habit	देखती	V(V(V:देखना,-त),-ी)	Aspect=Hab Gender=Fem
+future	देखेगा	V(V(V:देखना,-े),-गा)	Tense=Fut Gender=Masc Number=Sing
+habit	चलता	V(V(V:चलना,-त),-ा)	Aspect=Hab Gender=Masc
+habit	चलती	V(V(V:चलना,-त),-ी)	Aspect=Hab Gender=Fem
+future	चलेगा	V(V(V:चलना,-े),-गा)	Tense=Fut Gender=Masc Number=Sing
+habit	सीखता	V(V(V:सीखना,-त),-ा)	Aspect=Hab Gender=Masc
+habit	सीखती	V(V(V:सीखना,-त),-ी)	Aspect=Hab Gender=Fem
+future	सीखेगा	V(V(V:सीखना,-े),-गा)	Tense=Fut Gender=Masc Number=Sing
+habit	सुनता	V(V(V:सुनना,-त),-ा)	Aspect=Hab Gender=Masc
+habit	सुनती	V(V(V:सुनना,-त),-ी)	Aspect=Hab Gender=Fem
+future	सुनेगा	V(V(V:सुनना,-े),-गा)	Tense=Fut Gender=Masc Number=Sing
+habit	समझता	V(V(V:समझना,-त),-ा)	Aspect=Hab Gender=Masc
+habit	समझती	V(V(V:समझना,-त),-ी)	Aspect=Hab Gender=Fem
+future	समझेगा	V(V(V:समझना,-े),-गा)	Tense=Fut Gender=Masc Number=Sing
+habit	करता	V(V(V:करना,-त),-ा)	Aspect=Hab Gender=Masc
+habit	करती	V(V(V:करना,-त),-ी)	Aspect=Hab Gender=Fem
+future	करेगा	V(V(V:करना,-े),-गा)	Tense=Fut Gender=Masc Number=Sing
+habit	गिनता	V(V(V:गिनना,-त),-ा)	Aspect=Hab Gender=Masc
+habit	गिनती	V(V(V:गिनना,-त),-ी)	Aspect=Hab Gender=Fem
+future	गिनेगा	V(V(V:गिनना,-े),-गा)	Tense=Fut Gender=Masc Number=Sing
+habit	मिलता	V(V(V:मिलना,-त),-ा)	Aspect=Hab Gender=Masc
+habit	मिलती	V(V(V:मिलना,-त),-ी)	Aspect=Hab Gender=Fem
+future	मिलेगा	V(V(V:मिलना,-े),-गा)	Tense=Fut Gender=Masc Number=Sing
+habit	खोलता	V(V(V:खोलना,-त),-ा)	Aspect=Hab Gender=Masc
+habit	खोलती	V(V(V:खोलना,-त),-ी)	Aspect=Hab Gender=Fem
+future	खोलेगा	V(V(V:खोलना,-े),-गा)	Tense=Fut Gender=Masc Number=Sing
+habit	रहता	V(V(V:रहना,-त),-ा)	Aspect=Hab Gender=Masc
+habit	रहती	V(V(V:रहना,-त),-ी)	Aspect=Hab Gender=Fem
+future	रहेगा	V(V(V:रहना,-े),-गा)	Tense=Fut Gender=Masc Number=Sing
+habit	उठता	V(V(V:उठना,-त),-ा)	Aspect=Hab Gender=Masc
+habit	उठती	V(V(V:उठना,-त),-ी)	Aspect=Hab Gender=Fem
+future	उठेगा	V(V(V:उठना,-े),-गा)	Tense=Fut Gender=Masc Number=Sing
+habit	बैठता	V(V(V:बैठना,-त),-ा)	Aspect=Hab Gender=Masc
+habit	बैठती	V(V(V:बैठना,-त),-ी)	Aspect=Hab Gender=Fem
+future	बैठेगा	V(V(V:बैठना,-े),-गा)	Tense=Fut Gender=Masc Number=Sing
+habit	पूछता	V(V(V:पूछना,-त),-ा)	Aspect=Hab Gender=Masc
+habit	पूछती	V(V(V:पूछना,-त),-ी)	Aspect=Hab Gender=Fem
+future	पूछेगा	V(V(V:पूछना,-े),-गा)	Tense=Fut Gender=Masc Number=Sing
+habit	पकड़ता	V(V(V:पकड़ना,-त),-ा)	Aspect=Hab Gender=Masc
+habit	पकड़ती	V(V(V:पकड़ना,-त),-ी)	Aspect=Hab Gender=Fem
+future	पकड़ेगा	V(V(V:पकड़ना,-े),-गा)	Tense=Fut Gender=Masc Number=Sing
+habit	जीतता	V(V(V:जीतना,-त),-ा)	Aspect=Hab Gender=Masc
+habit	जीतती	V(V(V:जीतना,-त),-ी)	Aspect=Hab Gender=Fem
+future	जीतेगा	V(V(V:जीतना,-े),-गा)	Tense=Fut Gender=Masc Number=Sing
+habit	सोखता	V(V(V:सोखना,-त),-ा)	Aspect=Hab Gender=Masc
+habit	सोखती	V(V(V:सोखना,-त),-ी)	Aspect=Hab Gender=Fem
+future	सोखेगा	V(V(V:सोखना,-े),-गा)	Tense=Fut Gender=Masc Number=Sing
+simple	घर
+simple	दिन
+simple	रात
+simple	काम
+simple	दूध
+simple	सूरज
+simple	चाँद
+simple	फूल
+simple	पेड़
+simple	हाथ
+simple	सिर
+simple	दिल
+simple	दाल
+simple	आग
+simple	आज
+simple	सेब
+simple	नमक
+simple	रंग
+simple	नाम
+simple	धूप
+simple	घास
+simple	मुँह
+simple	गाँव
+simple	खेत
+simple	चाय
+simple	मांस
+simple	हवा
+simple	रक्त
+simple	मित्र
+simple	देश
+simple	शहर
+simple	जंगल
+simple	डर
+simple	घाव
+simple	भूख
+simple	प्यास
+simple	हाथी
+simple	पानी
+simple	चावल
+simple	बाल
+simple	बच्चा
+simple	कल
+simple	मोर
+simple	पर्वत
+simple	साँप
+simple	कप
+simple	आम
+simple	फल
+simple	शेर
+simple	घोड़ा
+challenge	झौभों
+challenge	झौभें
+challenge	झौभता
+challenge	झौभेगी
+challenge	झौभती
+challenge	डौक़ों
+challenge	डौक़ें
+challenge	डौक़ता
+challenge	डौक़ेगी
+challenge	डौक़ती
+challenge	फ़ैंमों
+challenge	फ़ैंमें
+challenge	फ़ैंमता
+challenge	फ़ैंमेगी
+challenge	फ़ैंमती
+challenge	लृगों
+challenge	लृगें
+challenge	लृगता
+challenge	लृगेगी
+challenge	लृगती
+challenge	झीक़ों
+challenge	झीक़ें
+challenge	झीक़ता
+challenge	झीक़ेगी
+challenge	झीक़ती
+challenge	ढोव्यों
+challenge	ढोव्यें
+challenge	ढोव्यता
+challenge	ढोव्येगी
+challenge	ढोव्यती
+challenge	ख्यौमों
+challenge	ख्यौमें
+challenge	ख्यौमता
+challenge	ख्यौमेगी
+challenge	ख्यौमती
+challenge	त्रुज़ों
+challenge	त्रुज़ें
+challenge	त्रुज़ता
+challenge	त्रुज़ेगी
+challenge	त्रुज़ती
+challenge	ध्युफ़ों
+challenge	ध्युफ़ें
+challenge	ध्युफ़ता
+challenge	ध्युफ़ेगी
+challenge	ध्युफ़ती
+challenge	घ्वेड़ों
+challenge	घ्वेड़ें
+challenge	घ्वेड़ता
+challenge	घ्वेड़ेगी
+challenge	घ्वेड़ती

@@ -81,5 +81,8 @@ it('recognizes quantified subjects and repeated that markers in a selected coord
   expect(coordinated.text).toContain('[SBAR [SBAR [IN that] [S [NP [QP [RB "at least"]');
   expect(coordinated.text).toContain('[CC and] [SBAR [IN that]');
   expect(coordinated.dependencies).toEqual(expect.arrayContaining(['8 agreed 2 ccomp', '9 and 15 cc', '10 that 15 mark', '13 six 15 nsubj', '15 waiting 8 conj']));
-  expect(analyze('That five-person group arrived.').dependencies).toContain('1 That 3 det');
+  // The demonstrative still determines the outer noun after UD word segmentation.
+  expect(analyze('That five-person group arrived.').dependencies).toEqual([
+    '1 That 5 det', '2 five 4 nummod', '3 - 2 punct', '4 person 5 compound', '5 group 6 nsubj', '6 arrived 0 root', '7 . 6 punct',
+  ]);
 });

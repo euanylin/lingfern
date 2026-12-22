@@ -7,6 +7,7 @@ import { checkReleaseConfig } from '../scripts/release-config.mjs';
 import { allowed } from '../scripts/release-files.mjs';
 import { teachingGoals } from '../scripts/teaching-coverage.mjs';
 import { pageRoute } from '../src/shared/pageRoutes.ts';
+import { docsPath } from '../src/shared/docs.ts';
 
 const read = name => readFileSync(name, 'utf8');
 const json = name => JSON.parse(read(name));
@@ -99,7 +100,8 @@ test('all language guides retain the same public destinations and isolate local 
   assert.deepEqual(guides, ['README.md', ...globSync('docs/README.*.md')].sort());
   const routes = text => new Set([...text.matchAll(/\]\(https:\/\/lingfern\.com(\/[^)]*)?\)/g)].map(match => match[1] || '/'));
   const expected = routes(read('README.md'));
-  for (const path of expected) assert(path === '/' || pageRoute(path), 'Unknown page in guide: ' + path);
+  assert(expected.has(docsPath()), 'Missing link to documentation');
+  for (const path of expected) assert(path === '/' || path === docsPath() || pageRoute(path), 'Unknown page in guide: ' + path);
   const version = json('package.json').version;
   for (const file of guides) {
     const guide = read(file);
@@ -109,7 +111,17 @@ test('all language guides retain the same public destinations and isolate local 
       ['/settings/growth', labels.growth.setting], ['/library/ipa', labels.app.ipa], ['/library/grammar', labels.app.grammar]]) {
       assert(guide.includes(`[${label}](https://lingfern.com${route})`), `${file} → ${route}: ${label}`);
     }
-    assert(guide.includes('https://lingfern.com/settings/api)') && guide.includes(labels.api.grade), file);
+    const arrow = locale === 'ar' ? ' ← ' : ' → ';
+    assert(guide.includes(`[${labels.app.settings}${arrow}${labels.writing.assistant}](https://lingfern.com/settings/assistant)`), file);
+    assert(guide.includes([labels.writing.mcp, labels.writing.agentTitle].join(arrow)), file);
+    assert(guide.includes('lingfern-agent.en.md)') && guide.includes(labels.writing.agentPrompt), file);
+    assert(guide.includes([labels.treeDiagram.appearance.title, labels.treeDiagram.movementArrows].join(arrow)), file);
+    assert(guide.includes([labels.structure.theory, labels.structure.language].join(arrow)), file);
+    const { engine } = labels.offlineInstall;
+    for (const label of [labels.structure.auto, engine.algorithm, engine.aj, engine.rules, engine.current, engine.reparse]) {
+      assert(guide.includes(`**${label}**`), `${file} → ${label}`);
+    }
+    assert(guide.includes(labels.api.grade), file);
     assert.deepEqual(routes(guide), expected, file);
     const translations = [...guide.matchAll(/<a href="([^"]+\.md)"/g)].map(([, path]) => join(dirname(file), path));
     assert.deepEqual(translations.sort(), guides, file);
@@ -117,6 +129,25 @@ test('all language guides retain the same public destinations and isolate local 
     assert(guide.includes('writing-docx.md)'), file);
     assert(!guide.includes('Lingfern ' + version) && !guide.includes('Lingfern v' + version), file);
     assert.doesNotMatch(guide.replace(/<a id="readme-development">[\s\S]*?(?=<a id=)/, ''), /https?:\/\/(?:localhost|127\.0\.0\.1)\b/i, file);
+  }
+});
+
+test('the public documentation catalogue covers the current manuals in every language', () => {
+  const list = json('docs/site/catalogue.json');
+  const sources = list.filter(entry => entry.source).map(entry => entry.source).sort();
+  const manuals = globSync(['*.md', 'docs/*.md', 'scripts/**/*.md', 'worker/**/*.md', 'content/**/*.md', 'public/**/README.md'])
+    .filter(path => allowed(path) && !['AGENTS.md', 'Dependency_Notices.md', 'README.md'].includes(path)
+      && !/^docs\/README\./.test(path) && !path.endsWith('-NOTICE.md') && !/^public\/licenses\/[^/]+@/.test(path));
+  assert.deepEqual(sources, manuals.sort());
+  for (const { source, digest } of list) {
+    if (source) assert.equal(createHash('sha256').update(readFileSync(source)).digest('hex'), digest, source);
+  }
+  for (const path of globSync('src/locales/*/messages.json')) {
+    const locale = path.split('/')[2];
+    const translations = list.filter(d => d.kind === 'tutorial' || (d.source && d.original !== locale));
+    const files = translations.map(d => `docs/site/${locale}/${d.slug}.md`);
+    assert.deepEqual(globSync(`docs/site/${locale}/*.md`).sort(), files.sort(), locale);
+    assert(existsSync(`docs/site/ui/${locale}.json`));
   }
 });
 

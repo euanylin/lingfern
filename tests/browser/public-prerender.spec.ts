@@ -580,43 +580,41 @@ for (const locale of ['en', 'zh-Hans'] as const) test(`canonical public document
   } finally { await context.close(); }
 });
 
-test('hydrated public views match navigation from the cached shell', async ({ browser }) => {
-  for (const path of paths) {
-    const context = await browser.newContext({ locale: 'en-US', reducedMotion: 'reduce', viewport: { width: path === '/introduction' ? 390 : 1440, height: 844 } });
-    const page = await context.newPage(), samples: Buffer[] = [], geometry: unknown[] = [];
-    try {
-      for (const index of [0, 1]) {
-        if (index) await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller), { timeout: 15000 }).toBe(true);
-        const response = (await page.goto(origin + path))!;
-        expect(response.fromServiceWorker()).toBe(index === 1);
-        expect((await response.text()).includes('data-public-page=')).toBe(index === 0);
-        await page.waitForLoadState('networkidle'); await page.evaluate(() => document.fonts.ready);
-        const suffix = path.replaceAll('/', '-');
-        samples.push(await page.screenshot({ path: `output/playwright/prerender${suffix}-${index}.png`, animations: 'disabled' }));
-        if (path === '/introduction') geometry.push(await page.locator('.welcome-stage,.welcome-caption').evaluateAll(elements => elements.map(element => element.getBoundingClientRect().toJSON())));
-      }
-      if (path === '/introduction') expect(geometry[0]).toEqual(geometry[1]);
-      else if (path === '/library/trees' && !samples[0].equals(samples[1])) {
-        // Chromium can round a single antialiased SVG pixel by one shade after hydration.
-        const difference = await page.evaluate(async images => {
-          const [a, b] = await Promise.all(images.map(async encoded => {
-            const image = await createImageBitmap(new Blob([Uint8Array.from(atob(encoded), c => c.charCodeAt(0))]));
-            const ctx = new OffscreenCanvas(image.width, image.height).getContext('2d')!;
-            ctx.drawImage(image, 0, 0);
-            return ctx.getImageData(0, 0, image.width, image.height);
-          }));
-          if (a.width !== b.width || a.height !== b.height) return Infinity;
-          let sum = 0;
-          for (let i = 0; i < a.data.length; i += 4) {
-            sum += Math.max(...[0, 1, 2, 3].map(c => Math.abs(a.data[i + c] - b.data[i + c])));
-          }
-          return sum;
-        }, samples.map(buffer => buffer.toString('base64')));
-        expect(difference).toBeLessThanOrEqual(1);
-      }
-      else expect(samples[0].equals(samples[1]), path).toBe(true);
-    } finally { await context.close(); }
-  }
+for (const path of paths) test(`hydrated public views match navigation from the cached shell: ${path}`, async ({ browser }) => {
+  const context = await browser.newContext({ locale: 'en-US', reducedMotion: 'reduce', viewport: { width: path === '/introduction' ? 390 : 1440, height: 844 } });
+  const page = await context.newPage(), samples: Buffer[] = [], geometry: unknown[] = [];
+  try {
+    for (const index of [0, 1]) {
+      if (index) await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller), { timeout: 15000 }).toBe(true);
+      const response = (await page.goto(origin + path))!;
+      expect(response.fromServiceWorker()).toBe(index === 1);
+      expect((await response.text()).includes('data-public-page=')).toBe(index === 0);
+      await page.waitForLoadState('networkidle'); await page.evaluate(() => document.fonts.ready);
+      const suffix = path.replaceAll('/', '-');
+      samples.push(await page.screenshot({ path: `output/playwright/prerender${suffix}-${index}.png`, animations: 'disabled' }));
+      if (path === '/introduction') geometry.push(await page.locator('.welcome-stage,.welcome-caption').evaluateAll(elements => elements.map(element => element.getBoundingClientRect().toJSON())));
+    }
+    if (path === '/introduction') expect(geometry[0]).toEqual(geometry[1]);
+    else if (path === '/library/trees' && !samples[0].equals(samples[1])) {
+      // Chromium can round a single antialiased SVG pixel by one shade after hydration.
+      const difference = await page.evaluate(async images => {
+        const [a, b] = await Promise.all(images.map(async encoded => {
+          const image = await createImageBitmap(new Blob([Uint8Array.from(atob(encoded), c => c.charCodeAt(0))]));
+          const ctx = new OffscreenCanvas(image.width, image.height).getContext('2d')!;
+          ctx.drawImage(image, 0, 0);
+          return ctx.getImageData(0, 0, image.width, image.height);
+        }));
+        if (a.width !== b.width || a.height !== b.height) return Infinity;
+        let sum = 0;
+        for (let i = 0; i < a.data.length; i += 4) {
+          sum += Math.max(...[0, 1, 2, 3].map(c => Math.abs(a.data[i + c] - b.data[i + c])));
+        }
+        return sum;
+      }, samples.map(buffer => buffer.toString('base64')));
+      expect(difference).toBeLessThanOrEqual(1);
+    }
+    else expect(samples[0].equals(samples[1]), path).toBe(true);
+  } finally { await context.close(); }
 });
 
 test('a saved profile and RTL preferences load before public actions write records', async ({ browser }) => {

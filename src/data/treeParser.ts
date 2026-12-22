@@ -1,30 +1,23 @@
 import { normalizeTreeInput } from '../shared/tree-movement';
 import { glossParts, refineDictionaryAttachments } from '../shared/tree-udpipe';
 import { lookupDictionary } from '../shared/dictionary';
-import { offlineGroupReady } from './offline';
+import { offlineGroupReady, offlineGroups } from './offline';
 import { loadCachedRuntimeResources } from './runtimeResources';
-import { dependencyModelInput, projectTreeModel, separateModelDashes, type ModelAnalysis, type ProjectedTree, type TreeForm } from '../shared/tree';
+import { dependencyModelInput, projectTreeModel, type EnglishParser, type ModelAnalysis, type ProjectedTree, type TreeForm } from '../shared/tree';
+import { separatePunctuation } from '../shared/tree-punctuation';
+import { ajDesktop, ajPack, enginesFor, type Engine, type TreeEngineIssue, type TreeEngineOptions } from './treeEngines';
 
-function charniakRetryInput(source: string) {
-  if (!/[“”‘’[\]{}]/u.test(source)) return source;
-  return source.replace(/[“”]/gu, '"').replace(/[‘’]/gu, "'").replace(/[[\]{}]/gu, ' $& ').replace(/\s+/gu, ' ').trim();
+class ModelProblem extends Error {
+  constructor(readonly issue: TreeEngineIssue) { super('TREE_MODEL'); }
 }
 
-type Engine = { pack: string; script: string; requires?: string; retryInput?: (source: string) => string };
-const engines: Record<'dependency' | 'constituency' | 'ccg', Engine[]> = {
-  dependency: [{ pack: 'tree-parser', script: 'worker-v1' }],
-  constituency: [
-    { pack: 'tree-stanza', script: 'stanza-v1', requires: 'tree-parser' },
-    { pack: 'tree-constituency', script: 'constituency-v1', retryInput: charniakRetryInput },
-  ],
-  ccg: [{ pack: 'tree-hol-ccg', script: 'hol-ccg-v1' }],
-};
-
-function engineFamily(form: TreeForm) {
-  return form === 'dependency' || form === 'ccg' ? form : 'constituency';
+function ajResources() {
+  const model = offlineGroups.find(group => group.id === ajPack);
+  const pos = offlineGroups.find(group => group.id === 'tree-parser');
+  return { model, pos, version: model?.version + '/' + pos?.version };
 }
 
-function requestParse(worker: Worker, source: string, signal: AbortSignal, deadline: number) {
+function requestParse(worker: Worker, source: string, signal: AbortSignal, deadline: number, retain?: (output: string) => void) {
   return new Promise<string>((resolve, reject) => {
     signal.throwIfAborted();
     const remaining = deadline - performance.now();
@@ -39,6 +32,18 @@ function requestParse(worker: Worker, source: string, signal: AbortSignal, deadl
     }
     function fail() { finish(); reject(new Error('TREE_MODEL')); }
     function receive(event: MessageEvent<unknown>) {
+      const data = event.data;
+      if (retain && data && typeof data === 'object' && 'original' in data && typeof data.original === 'string') {
+        retain(data.original);
+        return;
+      }
+      if (data && typeof data === 'object' && 'problem' in data &&
+          (data.problem === 'repair' || data.problem === 'pos' || data.problem === 'unsupported' || data.problem === 'failed')) {
+        finish();
+        reject(new ModelProblem(data.problem));
+        return;
+      }
+      if (data === null) { finish(); reject(new ModelProblem('rejected')); return; }
       if (typeof event.data !== 'string') { fail(); return; }
       finish();
       resolve(event.data);
@@ -51,14 +56,60 @@ function requestParse(worker: Worker, source: string, signal: AbortSignal, deadl
   });
 }
 
-export function createTreeParser(project: (input: ModelAnalysis, signal: AbortSignal) => Promise<ProjectedTree> = async input => projectTreeModel(input)) {
-  let active: { worker: Worker; engine: Engine; lifetime: AbortController; pending?: boolean; last?: { source: string; output: string; quoteOutput?: string } } | undefined;
-  const dispose = (keep?: TreeForm) => {
-    if (!active || (keep && engines[engineFamily(keep)].includes(active.engine))) return;
+async function finishDependency(result: ProjectedTree, signal: AbortSignal) {
+  // Dictionary corrections outside the ambiguous phrase belong to every reading.
+  const trees = result.readings?.length ? result.readings : [result];
+  await Promise.all(trees.map(({diagram}) =>
+    refineDictionaryAttachments(diagram, () => offlineGroupReady('dictionary'), lookupDictionary)));
+  return signal.aborted ? undefined : result;
+}
+
+export function createTreeParser(
+  project: (input: ModelAnalysis, signal: AbortSignal) => Promise<ProjectedTree> = async input => projectTreeModel(input),
+  { mode: choice, report }: TreeEngineOptions = { mode: 'auto' },
+) {
+  const modeFor = (form: TreeForm) => typeof choice === 'function' ? choice(form) : choice;
+  let active: { worker: Worker; engine: Engine; lifetime: AbortController; pending?: boolean } | undefined;
+  let idle: ReturnType<typeof setTimeout> | undefined;
+  let ajVersion = '';
+  let paused: TreeEngineIssue | undefined;
+  // Retain just the current sentence's verified raw outputs. Each view
+  // reprojects its own fresh nodes, including any dictionary corrections.
+  let sentence = '';
+  const outputs = new Map<Engine, { output: string; isolatedQuote?: string; baseline?: string }>();
+  let lifetime = new AbortController();
+  const release = () => {
+    clearTimeout(idle);
+    idle = undefined;
+    if (!active) return;
     const { worker, lifetime } = active;
     active = undefined;
     lifetime.abort();
     worker.terminate();
+  };
+  function idleRelease() {
+    clearTimeout(idle);
+    idle = active?.engine.pack === ajPack ? setTimeout(release, 60_000) : undefined;
+  }
+  const dispose = (keep?: TreeForm) => {
+    if (!keep) {
+      lifetime.abort();
+      lifetime = new AbortController();
+      outputs.clear();
+      sentence = '';
+    } else if (active && !active.pending) {
+      if (enginesFor(keep, modeFor(keep)).includes(active.engine)) {
+        idleRelease();
+        return;
+      }
+      // Reopening a large WASM graph before the browser has reclaimed
+      // its old heap can multiply peak memory during rapid view changes.
+      if (active.engine.pack === 'tree-dependency') {
+        idle ??= setTimeout(release, 4_000);
+        return;
+      }
+    }
+    release();
   };
 
   const parser = {
@@ -66,46 +117,108 @@ export function createTreeParser(project: (input: ModelAnalysis, signal: AbortSi
     async parse(text: string, signal: AbortSignal, form: TreeForm) {
       return (await parser.parseWithReadings(text,signal,form))?.diagram;
     },
-    async parseWithReadings(text: string, signal: AbortSignal, form: TreeForm) {
-      const available = engines[engineFamily(form)];
+    async parseWithReadings(text: string, caller: AbortSignal, form: TreeForm, selected?: (parser: EnglishParser) => void) {
+      const signal = AbortSignal.any([caller, lifetime.signal]);
+      const mode = modeFor(form);
+      const available = enginesFor(form, mode);
+      if (!available.length) { release(); return; }
+      // A cold tab can parse before the resource panel has an installation snapshot.
+      // Record the first eligible model even if this particular sentence falls back.
+      let primary = mode === 'auto' ? undefined : available[0].pack;
+      if (primary) selected?.(primary);
       const source = normalizeTreeInput(text).trim();
       const dependency = form === 'dependency';
       if (!source || source.length > (dependency ? 8192 : 4096) || source.split(/\s+/u).length > (dependency ? 200 : 120)
           || /\p{C}/u.test(source.replace(/[\t\r\n]/gu, '')) || (!dependency && /[<>]/u.test(source))) return;
       if (signal.aborted) return;
-      const modelInput = dependency ? dependencyModelInput(source) : separateModelDashes(source);
-      try { await loadCachedRuntimeResources(); } catch { return; }
+      if (sentence !== source) {
+        outputs.clear();
+        sentence = source;
+      }
+      const modelInput = dependency ? dependencyModelInput(source) : separatePunctuation(source);
+      try { await loadCachedRuntimeResources(); } catch {
+        if (!signal.aborted && mode === 'aj' && form === 'constituency') report?.('missing');
+        return;
+      }
       for (const engine of available) {
         if (signal.aborted) return;
+        // Never allocate a second large graph after invoking AJ on this sentence.
+        if (primary === ajPack && engine.pack === 'tree-stanza') continue;
+        const enhanced = engine.pack === 'tree-dependency';
+        const aj = engine.pack === ajPack;
+        const finish = (result: ProjectedTree, request: AbortSignal) => {
+          if (request.aborted) return;
+          const identified = { ...result, parser: engine.pack };
+          return dependency ? finishDependency(identified, request) : identified;
+        };
+        // Usage labels can require several separate UDPipe requests.
+        if (enhanced && glossParts(source)) continue;
         let worker: Worker | undefined;
+        let original: string | undefined;
+        let answered = false;
         try {
-          if (!await offlineGroupReady(engine.pack) || (engine.requires && !await offlineGroupReady(engine.requires))) continue;
+          if (aj && !ajDesktop()) {
+            if (mode === 'aj') report?.('unsupported');
+            continue;
+          }
+          const packages = aj ? ajResources() : undefined;
+          // A catalogue refresh can land between the two readiness checks,
+          // during inference, or even while projecting a cached answer.
+          const ensureCurrent = () => {
+            if (packages && packages.version !== ajResources().version) throw new ModelProblem('missing');
+          };
+          if (packages) {
+            const {version} = packages;
+            if (ajVersion !== version) {
+              if (active?.engine === engine) release();
+              outputs.delete(engine);
+              paused = undefined;
+              ajVersion = version;
+            }
+          }
+          const ready = await offlineGroupReady(engine.pack) && (!engine.requires || await offlineGroupReady(engine.requires));
           if (signal.aborted) return;
+          ensureCurrent();
+          if (!ready || (packages && (!packages.model || !packages.pos))) {
+            outputs.delete(engine);
+            if (active?.engine === engine) release();
+            if (aj) { paused = undefined; report?.(mode === 'aj' ? 'missing' : undefined); }
+            continue;
+          }
+          if (!primary) {
+            primary = engine.pack;
+            selected?.(primary);
+          }
+          if (aj && paused) { report?.(paused); continue; }
+          const cached = sentence === source && outputs.get(engine);
+          if (cached) {
+            const result = await project({ source, form, ...cached, ...(enhanced && { dependencyEngine: 'stanza' }) }, signal);
+            if (signal.aborted) return;
+            ensureCurrent();
+            if (aj) { report?.(); idleRelease(); }
+            return finish(result, signal);
+          }
+          clearTimeout(idle);
+          idle = undefined;
           if (active?.engine !== engine || active.pending) {
-            dispose();
+            release();
             active = { worker: new Worker(`/tree-parser/${engine.script}.js`, { type: 'module' }), engine, lifetime: new AbortController() };
+            worker = active.worker;
+            if (packages) worker.postMessage({ model: packages.model, pos: packages.pos });
           }
           worker = active.worker;
           const request = AbortSignal.any([signal, active.lifetime.signal]);
-          const projection = (output: string, isolatedQuote?: string) => project({ source, form, output, isolatedQuote }, request);
-          const finish = async (result: ProjectedTree) => {
-            if (dependency) {
-              // Dictionary corrections outside the ambiguous phrase belong to every reading.
-              const trees = result.readings?.length ? result.readings : [result];
-              await Promise.all(trees.map(({diagram}) =>
-                refineDictionaryAttachments(diagram, () => offlineGroupReady('dictionary'), lookupDictionary)));
-            }
-            return request.aborted ? undefined : result;
-          };
-          if (active.last?.source === source) {
-            const { output, quoteOutput } = active.last;
-            return finish(await projection(output, quoteOutput));
-          }
+          const projection = (output: string, isolatedQuote?: string) =>
+            project({ source, form, output, isolatedQuote, ...(enhanced && { dependencyEngine: 'stanza', baseline: original }) }, request);
           active.pending = true;
           const deadline = performance.now() + 12_000;
           // Charniak's tokenizer recognizes only a straight apostrophe within a word.
-          const engineInput = engine.pack === 'tree-constituency' ? modelInput.replace(/(?<=\p{L})’(?=\p{L})/gu, "'") : modelInput;
-          let parsed = await requestParse(worker, engineInput, request, deadline);
+          // AJ aligns Treebank leaves and POS tags against the same original text.
+          const engineInput = aj ? source : engine.pack === 'tree-constituency' ? modelInput.replace(/(?<=\p{L})’(?=\p{L})/gu, "'") : modelInput;
+          let parsed = await requestParse(worker, engineInput, request, deadline, enhanced ? value => { original = value; } : undefined);
+          answered = true;
+          ensureCurrent();
+          if (!parsed) throw new Error('TREE_MODEL');
           if (request.aborted) return;
           let projected: ProjectedTree;
           try {
@@ -138,22 +251,56 @@ export function createTreeParser(project: (input: ModelAnalysis, signal: AbortSi
             }
             catch {
               request.throwIfAborted();
-              dispose();
-              return projected;
+              release();
+              ensureCurrent();
+              return finish(projected, signal);
             }
           }
+          ensureCurrent();
           active.pending = false;
-          active.last = { source, output: parsed, quoteOutput };
-          return finish(projected);
-        } catch {
+          if (aj) { report?.(); idleRelease(); }
+          if (sentence === source) outputs.set(engine, { output: parsed, isolatedQuote: quoteOutput, ...(original && { baseline: original }) });
+          return finish(projected, request);
+        } catch (error) {
           // A failed engine yields to the next installed engine or the rule parser.
+          if (aj && primary === ajPack && !signal.aborted && (!worker || active?.worker === worker)) {
+            const issue = error instanceof ModelProblem ? error.issue : answered ? 'rejected' : 'failed';
+            // Invalid input is sentence-specific. Repeated large heap allocations
+            // after a failed start, crash or timeout require an explicit retry.
+            if (issue !== 'rejected' && issue !== 'missing') paused = issue;
+            if (issue === 'missing' && !worker && active?.engine === engine) release();
+            report?.(issue);
+          }
+          if (sentence === source && !signal.aborted) outputs.delete(engine);
           if (worker) {
             if (active?.worker !== worker) return;
-            dispose();
+            // A late result from a timed-out graph must never satisfy the next
+            // request. A completed but unusable tree can keep its warm worker.
+            if (original && !signal.aborted) {
+              if (!answered) release();
+              const fallback = active ? AbortSignal.any([signal, active.lifetime.signal]) : signal;
+              try {
+                const result = await project({ source, form, output: original }, fallback);
+                if (!fallback.aborted) return finishDependency({ ...result, parser: 'tree-parser' }, fallback);
+              } catch { /* Invalid original as well: allow the rule parser. */ }
+              finally { if (active?.worker === worker) active.pending = false; }
+              return;
+            }
+            // Rejecting a completed parse (e.g. two separate sentences)
+            // need not reload UDPipe on the next keystroke. A multi-part
+            // gloss may still have a later request outstanding.
+            if (engine.pack === 'tree-parser' && answered && !signal.aborted && !glossParts(source)) {
+              active.pending = false;
+              return;
+            }
+            release();
           }
         }
       }
-      if (!signal.aborted) dispose();
+      if (!signal.aborted) {
+        if (active && available.includes(active.engine)) release();
+        else dispose(form);
+      }
     },
   };
   return parser;

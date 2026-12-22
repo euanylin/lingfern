@@ -1,5 +1,5 @@
 {
-  "version": "a23a690497dd658c",
+  "version": "4296fe5915ba510c",
   "groups": [
     {
       "id": "dictionary",
@@ -4835,6 +4835,58 @@
       ]
     },
     {
+      "id": "tree-dependency",
+      "version": "6c4abc8d7a8561e2",
+      "bytes": 78754449,
+      "files": [
+        {
+          "path": "/resources/tree-dependency-v1/dependency-0.bin",
+          "bytes": 16777216,
+          "sha256": "e099f6f6df35eeb0967ada5767d48ac3e1bfd5f20461e547db072c5d3e8b2351"
+        },
+        {
+          "path": "/resources/tree-dependency-v1/dependency-1.bin",
+          "bytes": 10200284,
+          "sha256": "c570c1b389f9f3ce7f6b0f51e71079110fd24b6cacaeb14727c7639bda8c2a14"
+        },
+        {
+          "path": "/resources/tree-dependency-v1/graphs.json",
+          "bytes": 73,
+          "sha256": "740c946633f61aba6b0fdbef8a067f942782404ff8e2a56f74803b1f324159ae"
+        },
+        {
+          "path": "/resources/tree-dependency-v1/metadata.json",
+          "bytes": 2661526,
+          "sha256": "f80c17fd63d5b0bbb8c8b8345221a71d634145b457e5e400112eac7c31d796ee"
+        },
+        {
+          "path": "/resources/tree-dependency-v1/ort-wasm-simd-threaded.wasm",
+          "bytes": 14848852,
+          "sha256": "4b884c203b0fa48d057be3332c65513ff85aa3c5bddd6946acc0fab7ecda001d"
+        },
+        {
+          "path": "/resources/tree-dependency-v1/README.md",
+          "bytes": 1914,
+          "sha256": "a7073c075819a3ae6a37c20cbd4a487140b17993237c9e1b3db2fbb7fdbc1d2e"
+        },
+        {
+          "path": "/resources/tree-dependency-v1/tagger-0.bin",
+          "bytes": 8264584,
+          "sha256": "ffd4e3a7c1a782df18ebeb814f4f9628199bb70b2ba3578dbb0ddca24c6ad4c1"
+        },
+        {
+          "path": "/resources/tree-dependency-v1/vectors-0.bin",
+          "bytes": 16777216,
+          "sha256": "d17f235847a01743def608d3fdd494f3944586b74b03b84ad91157856ede7871"
+        },
+        {
+          "path": "/resources/tree-dependency-v1/vectors-1.bin",
+          "bytes": 9222784,
+          "sha256": "3810fe0338d5d68805eebd88d36a326f5c29f957490edd4459610287e2640b33"
+        }
+      ]
+    },
+    {
       "id": "tree-constituency",
       "version": "06efae56c0c6974b",
       "bytes": 7341369,
@@ -4950,6 +5002,98 @@
           "path": "/resources/tree-stanza-v1/words-3.bin",
           "bytes": 8320214,
           "sha256": "83f80a35892457aa3efd817a9a4c47e04c3ad547014b5651438e30877a4596b6"
+        }
+      ]
+    },
+    {
+      "id": "tree-aj-bert",
+      "version": "c1474946cd1be956",
+      "bytes": 149075271,
+      "files": [
+        {
+          "path": "/resources/tree-aj-bert-v1/core.wasm",
+          "bytes": 8691,
+          "sha256": "73639c07c340678df621340391f892c87e32039b941ae1c7cf6a8bfcba248957"
+        },
+        {
+          "path": "/resources/tree-aj-bert-v1/LICENSE-aj.txt",
+          "bytes": 1341,
+          "sha256": "25fcb6844650b6035db8cc9362c74f69e21337bb028516bdeeb1300635954146"
+        },
+        {
+          "path": "/resources/tree-aj-bert-v1/LICENSE-bert.txt",
+          "bytes": 11358,
+          "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+        },
+        {
+          "path": "/resources/tree-aj-bert-v1/net.json",
+          "bytes": 22354,
+          "sha256": "e6a92de9aaff1377fb14662db682be1832b2e75674b2ba1f4a5cdd2084cfcbbc"
+        },
+        {
+          "path": "/resources/tree-aj-bert-v1/NOTICE.txt",
+          "bytes": 917,
+          "sha256": "14fb7f8724416501905e53439c19ec9fc9edc33d63092136fd49af499df01996"
+        },
+        {
+          "path": "/resources/tree-aj-bert-v1/README.md",
+          "bytes": 2910,
+          "sha256": "19f1af50c7adfebf34bf1243d892cd3173b7a134427a387993087d5c77612fde"
+        },
+        {
+          "path": "/resources/tree-aj-bert-v1/simd.wasm",
+          "bytes": 7788,
+          "sha256": "043caac52b2a10597568f94c5412fe9104efa4475e817fee03fa1daff4837db9"
+        },
+        {
+          "path": "/resources/tree-aj-bert-v1/vocab.txt",
+          "bytes": 231508,
+          "sha256": "07eced375cec144d27c900241f3e339478dec958f92fddbc551f295c992038a3"
+        },
+        {
+          "path": "/resources/tree-aj-bert-v1/weights-01.bin",
+          "bytes": 16777216,
+          "sha256": "d014e6ac2b7695e22071ed0f8ff70307c6d52dea4f465c52020a465eb9991f08"
+        },
+        {
+          "path": "/resources/tree-aj-bert-v1/weights-02.bin",
+          "bytes": 16777216,
+          "sha256": "506b7db77df4cb3b80ecc9b2ef8bb4fe2ee3c788aa121bd5abc8c4b6d38be0b8"
+        },
+        {
+          "path": "/resources/tree-aj-bert-v1/weights-03.bin",
+          "bytes": 16777216,
+          "sha256": "6d06a8e2d94fe3b8b3e5d803933b13b6de8a6252c36a4f2677cd86e216566670"
+        },
+        {
+          "path": "/resources/tree-aj-bert-v1/weights-04.bin",
+          "bytes": 16777216,
+          "sha256": "d4b783410c0242d592796155a3bbfdb8112d946e394383766d54841b82680698"
+        },
+        {
+          "path": "/resources/tree-aj-bert-v1/weights-05.bin",
+          "bytes": 16777216,
+          "sha256": "52bd07d3e69d745bb3aa39d23a5fbbcc045fa059bdaa72d835b8f8b33722621f"
+        },
+        {
+          "path": "/resources/tree-aj-bert-v1/weights-06.bin",
+          "bytes": 16777216,
+          "sha256": "c105cd47b37af36c767136fd5f8c8b0d3771b91eb2de40c2e764712911f8fee2"
+        },
+        {
+          "path": "/resources/tree-aj-bert-v1/weights-07.bin",
+          "bytes": 16777216,
+          "sha256": "9dd9c7d24f332da2b469cd3eda1715787879051b303db21c331860706d9d15d2"
+        },
+        {
+          "path": "/resources/tree-aj-bert-v1/weights-08.bin",
+          "bytes": 16777216,
+          "sha256": "f7a8586a428ad3c18c5370ff47f5ef51371a1500957044be922ff3be1307d4d5"
+        },
+        {
+          "path": "/resources/tree-aj-bert-v1/weights-09.bin",
+          "bytes": 14570676,
+          "sha256": "26fabad819913196fd4755dca103f4eae93a89f9556753852185e59d0adcc18f"
         }
       ]
     },

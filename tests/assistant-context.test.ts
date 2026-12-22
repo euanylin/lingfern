@@ -8,8 +8,18 @@ import { sameConversation } from '../src/data/assistantChats';
 import { readApiConnection, saveAiKey } from '../src/data/aiVault';
 import { credentialFor, saveApiModels } from '../src/app/api/useApiSettings';
 import { assistantProtocol } from '../worker/assistant';
+import { presetNames } from '../src/shared/tree-theory';
 
 const doc = {id:crypto.randomUUID(),title:'Research notes'};
+it('exposes the same tree presets in provider schemas and text fallback',()=>{
+  for (const provider of ['openai','anthropic','google','custom','deepseek'] as const) {
+    const protocol=assistantProtocol('/api/ai/tree',provider);
+    const [tool]=JSON.parse(JSON.stringify(protocol.definitions));
+    const schema=tool.function?.parameters ?? tool.input_schema ?? tool.functionDeclarations[0].parameters;
+    expect(schema.properties.preset.enum).toEqual(presetNames);
+    expect(protocol.fallback).toContain(presetNames.join(', '));
+  }
+});
 const patch = (before:string,after:string) => JSON.stringify({intent:'edit',proposals:[{id:'current',patches:[{before,after}]}]});
 
 it('preserves the end of long discussions on every assistant surface',()=>{
@@ -106,7 +116,12 @@ it('protects the wording when only a formatting change was requested',()=>{
     expect(writingReadOnly(text),text).toBe(false);
     expect(assistantQuestion(text),text).toBe(false);
   }
-  expect(assistantQuestion('格式哪里可以优化？')).toBe(true);
+  for(const question of ['格式哪里可以优化？','这段文字通顺吗','這句話有沒有語病','帮我看看这段','Can you compare these ideas?']) {
+    expect(assistantQuestion(question),question).toBe(true);
+  }
+  for(const instruction of ['看看这句话，然后帮我修改','Can you review it and fix the grammar?']) {
+    expect(assistantQuestion(instruction),instruction).toBe(false);
+  }
   for (const denial of ['不要调整格式','不要修改，看看排版哪里可以优化','Do not change the formatting.'])
     expect(writingReadOnly(denial),denial).toBe(true);
   for (const text of ['Format the text and correct the grammar','重写段落并保留格式','What font is this?']) {

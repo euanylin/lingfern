@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { drawTree, isWrittenTreeInput, treeForms, treeText } from '../src/shared/tree';
+import { drawModelConstituency, drawTree, isWrittenTreeInput, treeForms, treeText } from '../src/shared/tree';
 import { withoutIndex } from '../src/shared/tree-movement';
 
 it.each([
@@ -9,6 +9,7 @@ it.each([
   ['she left?!', 'left', '?!'],
   ['she left...', 'left', '...'],
   ['she left…', 'left', '...'],
+  ['she left。', 'left', '。'],
 ])('retains the predicate and terminal punctuation in %s', (sentence, predicate, stop) => {
   const tree = drawTree(sentence, 'dependency');
   expect(tree.nodes.find(node => node.id === tree.root)?.label).toBe(predicate);
@@ -94,11 +95,40 @@ it.each([['5:30', '.'], ['07:45:10', '!']])('retains the numerical time %s and i
 
 it.each([
   ['She paused;he stayed.', 'She paused; he stayed.', '5 stayed 2 parataxis'],
+  ['She paused:he stayed.', 'She paused: he stayed.', '5 stayed 2 parataxis'],
+  ['She paused!He stayed.', 'She paused! He stayed.', '5 stayed 2 parataxis'],
   ['He went,then came home.', 'He went, then came home.', '5 came 2 conj'],
 ])('uses the same clause boundaries with adjacent punctuation in %s', (input, spaced, relation) => {
   const tree = drawTree(input, 'dependency');
   expect(tree).toEqual(drawTree(spaced, 'dependency'));
   expect(treeText(tree).split('\n')).toContain(relation);
+});
+
+it.each([
+  ['I bought apples, pears, oranges, and bananas.', ['pears', 'oranges', 'bananas']],
+  ['She bought red apples, green pears and ripe bananas.', ['pears']],
+  ['My brother, a teacher, left.', ['teacher', 'teacher']],
+  ['The girl, who wrote the letter, left.', ['wrote', 'wrote']],
+  ['She left, before he arrived.', ['arrived']],
+  ['She left, when he arrived.', ['arrived']],
+  ['She left, after he arrived.', ['arrived']],
+] as const)('attaches commas to the units they delimit in %s', (source, expected) => {
+  const tree = drawTree(source, 'dependency');
+  const commas = tree.nodes.filter(part => part.label === ',');
+  expect(commas.map(part => tree.nodes.find(head => head.children.includes(part.id))?.label)).toEqual(expected);
+  expect(commas.every(part => part.role === 'punct' && !part.children.length)).toBe(true);
+});
+
+it('raises a misplaced model stop without moving a quoted stop or an explicit bracket', () => {
+  const buried = '(S (NP (PRP He)) (VP (VBD said) (SBAR (IN that) (S (NP (PRP she)) (VP (VBD left) (. .))))))';
+  const tree = drawModelConstituency('He said that she left.', '(S1 ' + buried + ')');
+  expect(treeText(tree)).toMatch(/\[VBD left\]\]+ \[\. \.\]\]$/u);
+  expect(treeText(drawTree(buried))).toContain('[VP [VBD left] [. .]]');
+  const quoted = treeText(drawTree('He said “She left.”'));
+  expect(quoted.indexOf('[. .]')).toBeGreaterThan(0);
+  expect(quoted.indexOf('[. .]')).toBeLessThan(quoted.indexOf('”'));
+  expect(treeText(drawModelConstituency('He left。', '(S1 (S (NP (PRP He)) (VP (VBD left) (ADVP (. 。)))))')))
+    .toBe('[S [NP [PRP He]] [VP [VBD left]] [. 。]]');
 });
 
 it.each([

@@ -59,7 +59,7 @@ export function autoSyncFixture(prefetch = false) {
           for (let start = offset + width; start < snapshot.length && following.length < pages - 1; start += width) following.push(listing(start));
         }
         const known = JSON.parse(query.get('known') ?? '[]') as typeof files;
-        const inline = prefetch && view === 10 && request.headers()['x-lingfern-sync-inline'] === '1' && !query.has('sinceCommit');
+        const inline = prefetch && view >= 10 && request.headers()['x-lingfern-sync-inline'] === '1' && !query.has('sinceCommit');
         return route.fulfill({ json: { scope, commit: head, cursor, total: snapshot.length, nextCursor, ...(following.length && { following }), files, batches: query.has('metadata') && !inline ? [] : page.filter(value => !known.some(file => file.deviceId === value.batch.deviceId && file.batchId === value.batch.batchId && file.blobSha === value.blobSha)).map(({ batch, hash, blobSha }) => ({ batch, hash, blobSha })) } });
       }
       return route.fulfill({ status: 404, json: { error: 'SYNTHETIC_API_NOT_FOUND' } });

@@ -1,0 +1,218 @@
+# N noun, A adjective, V verb, D adverb. Citation forms from base to outermost derivation.
+# Inflection fields are required at the surface. Separate alternatives in the ambiguity group must all be present.
+[derivation]
+justo/A in- injusto/A -mente injustamente/D
+exacto/A in- inexacto/A -mente inexactamente/D
+correcto/A in- incorrecto/A -mente incorrectamente/D
+completo/A in- incompleto/A -mente incompletamente/D
+directo/A in- indirecto/A -mente indirectamente/D
+seguro/A in- inseguro/A -mente inseguramente/D
+consciente/A in- inconsciente/A -mente inconscientemente/D
+voluntario/A in- involuntario/A -mente involuntariamente/D
+esperado/A in- inesperado/A -mente inesperadamente/D
+visible/A in- invisible/A -mente invisiblemente/D
+oportuno/A in- inoportuno/A -mente inoportunamente/D
+legal/A i- ilegal/A -mente ilegalmente/D
+lógico/A i- ilógico/A -mente ilógicamente/D
+legítimo/A i- ilegítimo/A -mente ilegítimamente/D
+regular/A ir- irregular/A -mente irregularmente/D
+racional/A ir- irracional/A -mente irracionalmente/D
+responsable/A ir- irresponsable/A -mente irresponsablemente/D
+real/A ir- irreal/A -mente irrealmente/D
+paciente/A im- impaciente/A -mente impacientemente/D
+prudente/A im- imprudente/A -mente imprudentemente/D
+perfecto/A im- imperfecto/A -mente imperfectamente/D
+preciso/A im- impreciso/A -mente imprecisamente/D
+propio/A im- impropio/A -mente impropiamente/D
+parcial/A im- imparcial/A -mente imparcialmente/D
+probable/A im- improbable/A -mente improbablemente/D
+estable/A in- inestable/A -idad inestabilidad/N
+sensible/A in- insensible/A -idad insensibilidad/N
+compatible/A in- incompatible/A -idad incompatibilidad/N
+flexible/A in- inflexible/A -idad inflexibilidad/N
+disponible/A in- indisponible/A -idad indisponibilidad/N
+móvil/A in- inmóvil/A -idad inmovilidad/N
+igual/A des- desigual/A -dad desigualdad/N
+continuo/A dis- discontinuo/A -idad discontinuidad/N
+conforme/A dis- disconforme/A -idad disconformidad/N
+honesto/A des- deshonesto/A -idad deshonestidad/N
+maduro/A in- inmaduro/A -ez inmadurez/N
+humano/A in- inhumano/A -idad inhumanidad/N
+personal/A im- impersonal/A -idad impersonalidad/N
+moral/A in- inmoral/A -idad inmoralidad/N
+puro/A im- impuro/A -eza impureza/N
+cuidado/N -oso cuidadoso/A -mente cuidadosamente/D
+peligro/N -oso peligroso/A -mente peligrosamente/D
+misterio/N -oso misterioso/A -mente misteriosamente/D
+silencio/N -oso silencioso/A -mente silenciosamente/D
+amor/N -oso amoroso/A -mente amorosamente/D
+furia/N -oso furioso/A -mente furiosamente/D
+dolor/N -oso doloroso/A -mente dolorosamente/D
+religión/N -oso religioso/A -mente religiosamente/D
+fama/N -oso famoso/A -mente famosamente/D
+gloria/N -oso glorioso/A -mente gloriosamente/D
+cultura/N -al cultural/A -mente culturalmente/D
+centro/N -al central/A -mente centralmente/D
+origen/N -al original/A -mente originalmente/D
+profesión/N -al profesional/A -mente profesionalmente/D
+tradición/N -al tradicional/A -mente tradicionalmente/D
+excepción/N -al excepcional/A -mente excepcionalmente/D
+accidente/N -al accidental/A -mente accidentalmente/D
+región/N -al regional/A -mente regionalmente/D
+historia/N -ico histórico/A -mente históricamente/D
+teoría/N -ico teórico/A -mente teóricamente/D
+alfabeto/N -ico alfabético/A -mente alfabéticamente/D
+economía/N -ico económico/A -mente económicamente/D
+ciencia/N -ífico científico/A -mente científicamente/D
+geografía/N -ico geográfico/A -mente geográficamente/D
+método/N -ico metódico/A -mente metódicamente/D
+moderno/A -izar modernizar/V -ción modernización/N
+especial/A -izar especializar/V -ción especialización/N
+local/A -izar localizar/V -ción localización/N
+general/A -izar generalizar/V -ción generalización/N
+social/A -izar socializar/V -ción socialización/N
+privado/A -izar privatizar/V -ción privatización/N
+urbano/A -izar urbanizar/V -ción urbanización/N
+normal/A -izar normalizar/V -ción normalización/N
+digital/A -izar digitalizar/V -ción digitalización/N
+formal/A -izar formalizar/V -ción formalización/N
+comparar/V -able comparable/A in- incomparable/A
+tolerar/V -able tolerable/A in- intolerable/A
+aceptar/V -able aceptable/A in- inaceptable/A
+evitar/V -able evitable/A in- inevitable/A
+explicar/V -able explicable/A in- inexplicable/A
+[inflection]
+libro/N libros Number=Plur
+árbol/N árboles Number=Plur
+mesa/N mesas Number=Plur
+flor/N flores Number=Plur
+mar/N mares Number=Plur
+día/N días Number=Plur
+puerta/N puertas Number=Plur
+escuela/N escuelas Number=Plur
+niña/N niñas Number=Plur
+montaña/N montañas Number=Plur
+luz/N luces Number=Plur
+pez/N peces Number=Plur
+vez/N veces Number=Plur
+nariz/N narices Number=Plur
+voz/N voces Number=Plur
+joven/N jóvenes Number=Plur
+país/N países Number=Plur
+inglés/N ingleses Number=Plur
+león/N leones Number=Plur
+café/N cafés Number=Plur
+alto/A altas Gender=Fem Number=Plur
+pequeño/A pequeñas Gender=Fem Number=Plur
+rojo/A rojas Gender=Fem Number=Plur
+negro/A negras Gender=Fem Number=Plur
+nuevo/A nuevas Gender=Fem Number=Plur
+blanco/A blancas Gender=Fem Number=Plur
+largo/A largas Gender=Fem Number=Plur
+bonito/A bonitas Gender=Fem Number=Plur
+bueno/A buenas Gender=Fem Number=Plur
+viejo/A viejas Gender=Fem Number=Plur
+grande/A grandes Number=Plur
+verde/A verdes Number=Plur
+fuerte/A fuertes Number=Plur
+fácil/A fáciles Number=Plur
+difícil/A difíciles Number=Plur
+caminar/V caminamos Mood=Ind Tense=Pres Person=1 Number=Plur
+saltar/V saltan Mood=Ind Tense=Pres Person=3 Number=Plur
+llevar/V llevabas Mood=Ind Tense=Imp Person=2 Number=Sing
+tocar/V tocábamos Mood=Ind Tense=Imp Person=1 Number=Plur
+comprar/V comprarán Mood=Ind Tense=Fut Person=3 Number=Plur
+buscar/V busqué Mood=Ind Tense=Past Person=1 Number=Sing
+llegar/V llegó Mood=Ind Tense=Past Person=3 Number=Sing
+cocinar/V cocinando VerbForm=Ger
+escuchar/V escuchadas VerbForm=Part Tense=Past Gender=Fem Number=Plur
+preparar/V preparados VerbForm=Part Tense=Past Gender=Masc Number=Plur
+vender/V venden Mood=Ind Tense=Pres Person=3 Number=Plur
+beber/V bebíamos Mood=Ind Tense=Imp Person=1 Number=Plur
+correr/V correréis Mood=Ind Tense=Fut Person=2 Number=Plur
+perder/V perdería Mood=Cnd Tense=Pres Person=3 Number=Sing
+recibir/V recibido VerbForm=Part Tense=Past
+dormir/V dormimos Mood=Ind Tense=Pres Person=1 Number=Plur
+partir/V partirán Mood=Ind Tense=Fut Person=3 Number=Plur
+abrir/V abiertas VerbForm=Part Tense=Past Gender=Fem Number=Plur
+vivir/V vivo Mood=Ind Tense=Pres Person=1 Number=Sing
+sentir/V sentía Mood=Ind Tense=Imp Person=1 Number=Sing
+decir/V dicho VerbForm=Part Tense=Past
+ver/V visto VerbForm=Part Tense=Past
+venir/V vienen Mood=Ind Tense=Pres Person=3 Number=Plur
+poder/V podemos Mood=Ind Tense=Pres Person=1 Number=Plur
+querer/V quiero Mood=Ind Tense=Pres Person=1 Number=Sing
+[mixed]
+visitar/V -ante visitante/N visitantes Number=Plur
+jugar/V -dor jugador/N jugadores Number=Plur
+entrenar/V -dor entrenador/N entrenadores Number=Plur
+nadar/V -dor nadador/N nadadores Number=Plur
+pescar/V -dor pescador/N pescadores Number=Plur
+cazar/V -dor cazador/N cazadores Number=Plur
+crear/V -dor creador/N creadores Number=Plur
+fundar/V -dor fundador/N fundadores Number=Plur
+consumir/V -dor consumidor/N consumidores Number=Plur
+observar/V -dor observador/N observadores Number=Plur
+piano/N -ista pianista/N pianistas Number=Plur
+violín/N -ista violinista/N violinistas Number=Plur
+diente/N -ista dentista/N dentistas Number=Plur
+arte/N -ista artista/N artistas Number=Plur
+ciclo/N -ista ciclista/N ciclistas Number=Plur
+pan/N -adero panadero/N panaderos Number=Plur
+jardín/N -ero jardinero/N jardineros Number=Plur
+reloj/N -ero relojero/N relojeros Number=Plur
+zapato/N -ería zapatería/N zapaterías Number=Plur
+helado/N -ería heladería/N heladerías Number=Plur
+sabor/N -oso sabroso/A sabrosas Gender=Fem Number=Plur
+nervio/N -oso nervioso/A nerviosas Gender=Fem Number=Plur
+viento/N -oso ventoso/A ventosas Gender=Fem Number=Plur
+lluvia/N -oso lluvioso/A lluviosas Gender=Fem Number=Plur
+nube/N -oso nuboso/A nubosas Gender=Fem Number=Plur
+formar/V -ción formación/N formaciones Number=Plur
+organizar/V -ción organización/N organizaciones Number=Plur
+educar/V -ción educación/N educaciones Number=Plur
+inventar/V -ción invención/N invenciones Number=Plur
+celebrar/V -ción celebración/N celebraciones Number=Plur
+hacer/V re- rehacer/V rehicieron Tense=Past Person=3 Number=Plur
+construir/V re- reconstruir/V reconstruyeron Tense=Past Person=3 Number=Plur
+escribir/V re- reescribir/V reescrito VerbForm=Part Tense=Past
+leer/V re- releer/V releían Tense=Imp Person=3 Number=Plur
+usar/V re- reusar/V reusaron Tense=Past Person=3 Number=Plur
+cargar/V re- recargar/V recargando VerbForm=Ger
+ordenar/V re- reordenar/V reordenado VerbForm=Part Tense=Past
+iniciar/V re- reiniciar/V reiniciaron Tense=Past Person=3 Number=Plur
+producir/V re- reproducir/V reproducido VerbForm=Part Tense=Past
+unir/V re- reunir/V reunidos VerbForm=Part Tense=Past
+[ambiguous]
+cantar/V cantaba Tense=Imp,Person=1 Tense=Imp,Person=3
+mirar/V miraba Tense=Imp,Person=1 Tense=Imp,Person=3
+viajar/V viajaba Tense=Imp,Person=1 Tense=Imp,Person=3
+esperar/V esperaba Tense=Imp,Person=1 Tense=Imp,Person=3
+soñar/V soñaba Tense=Imp,Person=1 Tense=Imp,Person=3
+pensar/V pensaba Tense=Imp,Person=1 Tense=Imp,Person=3
+ayudar/V ayudaba Tense=Imp,Person=1 Tense=Imp,Person=3
+estudiar/V estudiaba Tense=Imp,Person=1 Tense=Imp,Person=3
+bailar/V bailaba Tense=Imp,Person=1 Tense=Imp,Person=3
+llamar/V llamaba Tense=Imp,Person=1 Tense=Imp,Person=3
+regresar/V regresamos Tense=Pres,Person=1 Tense=Past,Person=1
+entrar/V entramos Tense=Pres,Person=1 Tense=Past,Person=1
+encontrar/V encontramos Tense=Pres,Person=1 Tense=Past,Person=1
+mostrar/V mostramos Tense=Pres,Person=1 Tense=Past,Person=1
+enseñar/V enseñamos Tense=Pres,Person=1 Tense=Past,Person=1
+habitar/V habitamos Tense=Pres,Person=1 Tense=Past,Person=1
+probar/V probamos Tense=Pres,Person=1 Tense=Past,Person=1
+dejar/V dejamos Tense=Pres,Person=1 Tense=Past,Person=1
+invitar/V invitamos Tense=Pres,Person=1 Tense=Past,Person=1
+mandar/V mandamos Tense=Pres,Person=1 Tense=Past,Person=1
+[simple]
+agua sol luna tierra fuego nieve aire estrella cielo roca
+gato perro lobo tigre ratón oso caballo vaca pájaro oveja
+manzana pera uva huevo leche miel arroz sal pimienta queso
+padre madre hijo tío hermana hermano corazón cabeza pie mano
+calle techo pared silla llave noche tiempo rey reina sangre
+[unknown]
+espejo ventana pelota isla mariposa muchacho oro arena playa puente
+mañana invierno sombra vidrio pluma ajo mantequilla río pueblo limón
+mundo mochila bosque guante calzado cuento cuello naranja violeta domingo
+zorbamente blusidad fragnizamos spleverá snorbeles ultravrojo plindoso crutacitas espenalidad restrugeto
+brelito trunfable sordignos gropanzas milvates snoltrando triquero zurbeza glimones estromante

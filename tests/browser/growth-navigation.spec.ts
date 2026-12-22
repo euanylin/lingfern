@@ -1,7 +1,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { paletteIds } from '../../src/shared/palettes';
 
-const rows = ['.growth-custom', '.settings-start-link', '.settings-api-link'];
+const rows = ['.growth-custom', '.settings-start-link', '.settings-assistant-link'];
 const growthPath = '/settings/growth';
 
 async function feedback(row: Locator) {
@@ -22,7 +22,7 @@ test('growth, start and API links share one pointer and keyboard treatment', asy
   await page.goto('/settings');
   await expect(page.locator('.settings-entry-link')).toHaveCount(3);
   expect(await page.locator('.settings-entry-link').evaluateAll(links => links.map(el => el.getAttribute('href'))))
-    .toEqual([growthPath, '/start', '/settings/api']);
+    .toEqual([growthPath, '/start', '/settings/assistant']);
   const results = [];
   for (const selector of rows) {
     const row = page.locator(selector);
@@ -32,6 +32,7 @@ test('growth, start and API links share one pointer and keyboard treatment', asy
     const rest = await feedback(row);
     await row.hover();
     const hover = await feedback(row);
+    await expect(row.locator('span[dir=ltr]')).toHaveCSS('translate', '3px');
     await page.mouse.down();
     const pressed = await feedback(row);
     await page.mouse.move(2, 2);
@@ -55,17 +56,22 @@ test('growth, start and API links share one pointer and keyboard treatment', asy
   expect(results[0]).toEqual(results[1]);
   expect(results[2]).toEqual(results[1]);
   await page.emulateMedia({reducedMotion:'reduce'});
-  for(const selector of rows) await expect(page.locator(selector)).toHaveCSS('transition-duration','0s');
+  for(const selector of rows) {
+    await expect(page.locator(selector)).toHaveCSS('transition-duration','0s');
+    await expect(page.locator(selector+' span[dir=ltr]')).toHaveCSS('translate','none');
+  }
 });
 
 test('the two settings pages share route history, top position, heading and keyboard focus', async ({page})=>{
   await page.goto('/settings');
   const headings = [];
-  for(const destination of [growthPath, '/settings/api', growthPath]){
+  for(const destination of [growthPath, '/settings/assistant', growthPath]){
     const entry = page.locator('a[href="'+destination+'"]');
     await entry.focus();await page.keyboard.press('Enter');
     await expect(page).toHaveURL(new RegExp(destination+'$'));
     await expect(page.locator('main')).toBeFocused();
+    await expect(page.locator('main')).toHaveAttribute('data-navigated','keyboard');
+    await expect(page.locator('main > .settings-page')).toHaveCSS('animation-name','none');
     const heading=page.locator('.settings-subheading');
     await expect(heading).toBeVisible();
     await expect(page.locator('dialog[open]')).toHaveCount(0);
@@ -145,7 +151,7 @@ test('all site palettes fit narrow and wide settings, preview, gallery and edit 
   for(const width of [320,1440]){
     await page.setViewportSize({width,height:width===320?640:900});
     await page.goto('/settings');
-    await expect(page.locator('.settings-api-link')).toBeVisible();
+    await expect(page.locator('.settings-assistant-link')).toBeVisible();
     await checkThemes(page,'.settings-entry-link');
     await page.locator('.growth-custom').click();
     await expect(page.locator('.growth-grid')).toBeVisible();

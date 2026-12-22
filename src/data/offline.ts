@@ -1,4 +1,5 @@
-import { readResourceBytes } from './resourceBytes';
+import { waitForOfflineWorker } from './workerReady';
+import { readResourceBytes, releaseResourceBuffer } from './resourceBytes';
 import { loadRuntimeResources, runtimeResources } from './runtimeResources';
 import { notifyResourceChange, removeResources } from './resourceChanges';
 import { mutateResourceCache } from './resourceMutation';
@@ -18,22 +19,7 @@ export const offlineMarker = (id: string | OfflineGroup) => {
   return `/offline-complete-${item.id}-${item.version}`;
 };
 
-export async function waitForOfflineWorker(signal?: AbortSignal) {
-  signal?.throwIfAborted();
-  if (!('serviceWorker' in navigator)) throw new Error('UNSUPPORTED');
-  let timeout: ReturnType<typeof setTimeout> | undefined;
-  let abort: (() => void) | undefined;
-  try {
-    const registration = await Promise.race([navigator.serviceWorker.ready, new Promise<never>((_, reject) => {
-      // A first install validates and caches the offline application before activation.
-      timeout = setTimeout(() => reject(new Error('WORKER_START_TIMEOUT')), 60_000);
-      abort = () => reject(signal?.reason);
-      signal?.addEventListener('abort', abort, { once: true });
-    })]);
-    signal?.throwIfAborted();
-    if (!registration.active) throw new Error('UNSUPPORTED');
-  } finally { clearTimeout(timeout); if (abort) signal?.removeEventListener('abort', abort); }
-}
+export { waitForOfflineWorker };
 
 export async function offlineGroupReady(id: string | OfflineGroup) {
   const item = group(id);
@@ -99,16 +85,35 @@ export async function removeOfflineResources(ids: string | string[]) {
   });
 }
 
-export async function installOfflineResources(id: string, onProgress: (bytes: number) => void, signal: AbortSignal) {
+let persistenceRequested = false;
+
+export async function installOfflineResources(id: string, onProgress: (bytes: number) => void, signal: AbortSignal, repair = false) {
   await loadRuntimeResources('await-refresh');
   const item = group(id);
   if (!item) throw new Error('UNKNOWN_PACKAGE');
   if (!('caches' in window) || !crypto.subtle) throw new Error('UNSUPPORTED');
   await waitForOfflineWorker(signal);
-  await navigator.storage?.persist?.().catch(() => false);
+  // Two tabs can otherwise download and stage the same large model twice.
+  // Keep the short commit lock separate from this cancellable network wait.
+  const install = () => installGroup(item, onProgress, signal, repair);
+  if (item.id.startsWith('tree-') && navigator.locks) {
+    return navigator.locks.request(offlineCacheName(item) + ':download', { signal }, install);
+  }
+  return install();
+}
+
+async function installGroup(item: OfflineGroup, onProgress: (bytes: number) => void, signal: AbortSignal, repair: boolean) {
   const ready = await offlineGroupReady(item);
   signal.throwIfAborted();
-  if (ready) return true;
+  // An explicit repair may be necessary even when every cache key exists.
+  // The previous copy remains in place while downloading and verifying.
+  if (ready && !repair) return true;
+  // Firefox can leave this optional prompt pending indefinitely. The Cache
+  // API works without it. Never stall a download or its cancel button here.
+  if (!persistenceRequested && navigator.storage?.persist) {
+    persistenceRequested = true;
+    void navigator.storage.persist().catch(() => false);
+  }
   const name = offlineCacheName(item), stagedName = `${name}-staged-${crypto.randomUUID()}`;
   const cache = await caches.open(stagedName);
   let completed = 0;
@@ -122,17 +127,23 @@ export async function installOfflineResources(id: string, onProgress: (bytes: nu
         throw new Error(`HTTP_OR_TYPE:${file.path}`);
       }
       if (!response.body) throw new Error(`NO_BODY:${file.path}`);
-      const body = await readResourceBytes(response.body, file.bytes, `SIZE:${file.path}`, bytes => onProgress(completed + bytes));
-      const digest = [...new Uint8Array(await crypto.subtle.digest('SHA-256', body.buffer))].map(byte => byte.toString(16).padStart(2, '0')).join('');
-      if (digest !== file.sha256) throw new Error(`HASH:${file.path}`);
-      await cache.put(file.path, new Response(body.buffer, { headers: { 'Content-Type': type, 'Content-Length': String(body.byteLength) } }));
-      completed += body.byteLength; onProgress(completed);
+      const largeModel = item.id.startsWith('tree-') && file.bytes >= 1_048_576;
+      const body = await readResourceBytes(response.body, file.bytes, `SIZE:${file.path}`,
+        bytes => onProgress(completed + bytes), largeModel);
+      try {
+        const digest = [...new Uint8Array(await crypto.subtle.digest('SHA-256', body.buffer))].map(byte => byte.toString(16).padStart(2, '0')).join('');
+        if (digest !== file.sha256) throw new Error(`HASH:${file.path}`);
+        await cache.put(file.path, new Response(body.buffer, { headers: { 'Content-Type': type, 'Content-Length': String(body.byteLength) } }));
+      } finally {
+        if (largeModel) releaseResourceBuffer(body.buffer);
+      }
+      completed += file.bytes; onProgress(completed);
     }
     signal.throwIfAborted();
     const complete = await mutateResourceCache(name, async assertActive => {
       const ready = await offlineGroupReady(item);
       signal.throwIfAborted(); assertActive();
-      if (ready) return true;
+      if (ready && !repair) return true;
       const destination = await caches.open(name);
       for (const file of item.files) {
         signal.throwIfAborted(); assertActive();

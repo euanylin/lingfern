@@ -345,6 +345,83 @@ async function answerItem(page, question, slot) {
 }
 const sessionData = async (page, id) => (await readRows(page, ['sessions'])).sessions.find(row => row.id === id);
 
+export async function assistantUpgradeRecovery({ page, context, origin, startUpdate, clearHttpAndStopWorkers, currentScripts }) {
+  const key = 'synthetic-upgrade-4711', endpoint = 'https://tools.example/mcp';
+  const stores = ['aiVaultRecords', 'aiVaultSecrets', 'apiSettings', 'writingExtensions'];
+  const scripts = () => page.locator('script[type=module]').evaluateAll(nodes => nodes.map(node => node.getAttribute('src')));
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  await page.route('**/api/writing/models', route => {
+    assert.deepEqual(route.request().postDataJSON(), { provider: 'openai', key });
+    return route.fulfill({ json: { models: [{id:'reading-only'}, {id:'primary-model'}] } });
+  });
+  await page.locator('#mcp a.settings-entry-link').click();
+  await page.getByRole('button', { name: '添加密钥', exact: true }).click();
+  const form = page.locator('.writing-model-form');
+  await form.getByLabel('API 密钥').fill(key);
+  await form.getByRole('button', { name: '添加密钥' }).click();
+  for (const name of ['reading-only','primary-model']) await page.getByRole('checkbox', { name }).check();
+  await page.getByRole('button', { name: '添加所选模型' }).click();
+  const defaults = page.locator('.api-defaults');
+  const primary = defaults.getByRole('button', { name: /^全局默认模型: primary-model/ });
+  const reading = defaults.getByRole('button', { name: /^阅读: reading-only/ });
+  await expect(primary).toBeVisible();
+  await page.reload();
+  await expect(primary).toBeVisible();
+  await defaults.getByRole('button', { name: /^阅读:/ }).click();
+  await page.getByRole('option', { name: /reading-only/ }).click();
+  await expect(reading).toBeVisible();
+  const servers = page.locator('.mcp-servers');
+  const tools = page.locator('.api-tools > summary');
+  if (await tools.count()) await tools.click();
+  await servers.getByLabel('HTTPS URL').fill(endpoint);
+  await servers.getByRole('button', { name: '保存', exact: true }).click();
+  await expect(servers.locator('.mcp-server small')).toHaveText(endpoint);
+  const before = await readRows(page, stores);
+  for (const store of stores) assert.equal(before[store].length, 1);
+  assert.equal(JSON.stringify(before).includes(key), false);
+  await page.unroute('**/api/writing/models');
+  await page.goto(origin + '/settings');
+  await startUpdate();
+  await page.locator('.settings-update-row[data-update-ready=true]').click();
+  const loaded = page.waitForEvent('load');
+  await updateNow(page).click();
+  await loaded;
+  assert.deepEqual(await scripts(), currentScripts);
+  await context.setOffline(true);
+  await clearHttpAndStopWorkers(page);
+  await page.goto(origin + '/settings/assistant');
+  assert.deepEqual(await scripts(), currentScripts);
+  await expect(primary).toBeVisible();
+  await expect(reading).toBeVisible();
+  await expect(tools).toContainText('已启用 1 / 1');
+  await tools.click();
+  await expect(servers.locator('.mcp-server small')).toHaveText(endpoint);
+  assert.deepEqual(await readRows(page, stores), before);
+  await context.setOffline(false);
+  let calls = 0;
+  await page.route('**/api/writing/generate', route => {
+    const data = route.request().postDataJSON();
+    assert.equal(data.key, key);
+    assert.equal(data.model, 'primary-model');
+    assert.equal(data.apiMode ?? 'chat', 'chat');
+    assert.equal(data.messages.length, 1);
+    const task = JSON.parse(data.messages[0].content);
+    assert.deepEqual(task.documents, []);
+    const text = task.instruction.split(': ').at(-1);
+    assert.match(text, /^Lingfern-/);
+    calls++;
+    return route.fulfill({contentType:'text/event-stream',body:'data: '+JSON.stringify({delta:{text}})+'\n\ndata: [DONE]\n\n'});
+  });
+  const probe = page.locator('.model-probe');
+  await probe.locator('summary').click();
+  await probe.getByRole('button', { name: '测试生成', exact: true }).click();
+  await expect(probe).toContainText('生成测试通过');
+  assert.equal(calls, 1);
+  assert.deepEqual(errors, []);
+  console.log('PASS: existing encrypted key, default/reading assignments and MCP endpoint survived activation and a cold offline load. One synthetic probe succeeded after reconnection.');
+}
+
 export async function learningUpgradeRecovery({ page, context, origin, startUpdate, clearHttpAndStopWorkers, currentScripts, previousScripts, learningMode }) {
   await page.goto(origin + '/today');
   const combined = learningMode === 'combined';

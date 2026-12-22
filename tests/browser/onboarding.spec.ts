@@ -9,6 +9,8 @@ test('only the current caption is exposed as the Introduction page heading', asy
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/introduction');
   const slides = page.locator('.welcome-dots button');
+  await expect(page.locator('.welcome-stage')).toBeVisible();
+  await expect(page.locator('a[href^="/docs"]')).toHaveCount(0);
   for (const [index, title] of ['今日', '资料库', '写作', '设置'].entries()) {
     await slides.nth(index).click();
     const heading = page.getByRole('heading', { level: 1 });
@@ -1003,15 +1005,28 @@ test('the introduction fern matches the default Today bud with reduced motion', 
     await expect(fern).toHaveAttribute('data-motion', 'reduced');
     await expect(fern).toHaveAttribute('data-growth', '0');
     await expect(fern.locator('[data-piece="crozier"]')).toHaveAttribute('opacity', '1');
-    return fern.evaluate(el => ({
-      work: el.getAttribute('data-art'),
-      parts: Array.from(el.querySelectorAll('[data-piece]'), group => [
-        group.getAttribute('data-piece'), group.getAttribute('transform'), group.getAttribute('opacity'),
-      ]),
-      paths: Array.from(el.querySelectorAll('path'), path => [
-        path.getAttribute('d'), getComputedStyle(path).fill, getComputedStyle(path).stroke,
-      ]),
-    }));
+    return fern.evaluate(el => {
+      // Different React roots can allocate different SVG IDs. Resolve the
+      // local gradient so the test checks its geometry and every stop.
+      const paint = (value: string) => {
+        const id = value.match(/^url\(["']?[^#]*#([^"')]+)["']?\)$/)?.[1];
+        if (!id) return value;
+        const node = el.querySelector('#' + CSS.escape(id));
+        if (!node) throw new Error('Missing SVG paint ' + id);
+        const definition = node.cloneNode(true) as Element;
+        definition.removeAttribute('id');
+        return definition.outerHTML;
+      };
+      return {
+        work: el.getAttribute('data-art'),
+        parts: Array.from(el.querySelectorAll('[data-piece]'), group => [
+          group.getAttribute('data-piece'), group.getAttribute('transform'), group.getAttribute('opacity'),
+        ]),
+        paths: Array.from(el.querySelectorAll('path'), path => [
+          path.getAttribute('d'), paint(getComputedStyle(path).fill), paint(getComputedStyle(path).stroke),
+        ]),
+      };
+    });
   };
   await page.goto('/today');
   const today = await bud('.today-growth .fern');
@@ -1787,4 +1802,27 @@ test('side card drags do not become clicks and reduced-motion navigation does no
   await expect(side.locator('.desktop-nav a[aria-current=page]')).toBeFocused();
   await expect(side).toHaveCSS('transform','none');
   await expect(page).toHaveURL(/\/introduction$/);
+});
+
+test('reducing motion during a card change keeps the chosen destination and keyboard focus', async ({ page }) => {
+  const time = new Date('2026-01-01T00:00:00Z');
+  await page.clock.install({ time });
+  await page.clock.pauseAt(new Date(time.getTime() + 1000));
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/introduction');
+  const cards = page.locator('.welcome-card');
+  await expect(cards.first()).toBeVisible();
+  await cards.first().locator('.desktop-nav a[href="/writing"]').focus();
+  await page.keyboard.press('Enter');
+  await page.clock.runFor(32);
+  await expect(cards.first()).toHaveAttribute('data-current', 'true');
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  const chosen = cards.nth(2);
+  await expect(chosen).toHaveAttribute('data-current', 'true');
+  await expect(chosen.locator('.desktop-nav a[aria-current=page]')).toBeFocused();
+  await expect(page.locator('.welcome-dots button').nth(2)).toHaveAttribute('aria-current', 'true');
+  await page.clock.runFor(1000);
+  await expect(chosen).toHaveCSS('transform', 'none');
+  await expect(chosen.locator('.welcome-window')).toHaveJSProperty('inert', false);
+  await expect(page.locator('.welcome-window:not([inert])')).toHaveCount(1);
 });

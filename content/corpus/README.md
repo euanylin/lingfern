@@ -2,7 +2,7 @@
 
 [Preparation decisions](runtime-audit.json) · [Teaching objectives](../../docs/teaching-coverage-matrix.md) · [Installable packages](../../public/resources/catalogue.json)
 
-Count articles, excerpts, recordings, goals and ZIPs separately.
+Count articles, excerpts, recordings, goals and ZIPs separately. In the catalogue, `sources.packs` lists topic packages for reading and listening. `offline.groups` describes the files in each offline resource, and `downloads.packs` lists which of those resources have a ZIP. For the installation paths and how to resume a batch, see [Installing a ZIP](../../community-content.md#installing-a-zip).
 
 ## Review scope
 

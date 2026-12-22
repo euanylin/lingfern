@@ -14,7 +14,7 @@ MAX_GRAPH = 160 * 1024 * 1024
 WASM = 'ort-wasm-simd-threaded.wasm'
 
 
-def quantize(file, hol_encoder):
+def quantize(file, hol_encoder, dependency=False):
     model = onnx.load(file)
     axes = {}
     if hol_encoder:
@@ -34,6 +34,10 @@ def quantize(file, hol_encoder):
             axis = axes.get(name)
             if axis is None or weights.ndim != 2 or weights.size < 500000:
                 continue
+        elif dependency:
+            if weights.size < 65536:
+                continue
+            axis = 1 if 'LSTM' in name or weights.shape[0] == 1 else 0
         else:
             if weights.size < 250000:
                 continue
@@ -59,31 +63,52 @@ def quantize(file, hol_encoder):
     return model.SerializeToString()
 
 
+def write_chunks(target, name, data):
+    for index, start in enumerate(range(0, len(data), CHUNK)):
+        (target / f'{name}-{index}.bin').write_bytes(data[start:start + CHUNK])
+
+
+def vector_rows(file):
+    # Gather the rows for one sentence in JS. Both sessions use the same
+    # table without materializing two full float32 copies in WASM.
+    vectors = np.load(file, allow_pickle=False)
+    if vectors.shape != (250000, 100) or not np.isfinite(vectors).all():
+        raise ValueError('Unexpected EWT word vectors')
+    scales = np.maximum(np.max(np.abs(vectors), axis=1, keepdims=True) / 127, 1e-12).astype('<f4')
+    values = np.rint(vectors / scales).clip(-127, 127).astype(np.int8)
+    return np.concatenate([scales.view(np.int8), values], axis=1).tobytes()
+
+
 def package(name, export, wasm, checkpoint, target):
+    sizes = {}
     if name == 'stanza':
         graphs = ['words', 'constituent', 'transition', 'predict', 'reduce']
         shutil.copyfile(export / 'metadata.json', target / 'metadata.json')
+    elif name == 'dependency':
+        graphs = ['tagger', 'dependency']
+        shutil.copyfile(export / 'metadata.json', target / 'metadata.json')
+        rows = vector_rows(export / 'vectors.npy')
+        sizes['vectors'] = len(rows)
+        write_chunks(target, 'vectors', rows)
     else:
         graphs = ['encoder', 'heads']
         shutil.copyfile(export / 'grammar.json', target / 'grammar.json')
         for file in ('tokenizer.json', 'tokenizer_config.json'):
             shutil.copyfile(checkpoint / file, target / file)
-    sizes = {}
     for graph in graphs:
         file = export / (graph + '.onnx')
-        data = file.read_bytes() if graph == 'heads' else quantize(file, name == 'hol-ccg')
+        data = file.read_bytes() if graph == 'heads' else quantize(file, name == 'hol-ccg', name == 'dependency')
         if not 0 < len(data) <= MAX_GRAPH:
             raise ValueError(f'{graph} is outside the browser graph size limit')
         sizes[graph] = len(data)
-        for index, start in enumerate(range(0, len(data), CHUNK)):
-            (target / f'{graph}-{index}.bin').write_bytes(data[start:start + CHUNK])
+        write_chunks(target, graph, data)
     (target / 'graphs.json').write_text(json.dumps(sizes, indent=2) + '\n', encoding='utf-8')
     shutil.copyfile(wasm, target / WASM)
 
 
 if __name__ == '__main__':
     cli = argparse.ArgumentParser()
-    cli.add_argument('engine', choices=['stanza', 'hol-ccg'])
+    cli.add_argument('engine', choices=['stanza', 'hol-ccg', 'dependency'])
     cli.add_argument('export', type=Path)
     cli.add_argument('wasm', type=Path)
     cli.add_argument('target', type=Path)

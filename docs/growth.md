@@ -1,16 +1,26 @@
 # 今日伙伴
 
-在 **设置 → 偏好设置 → 今日伙伴** 选择一个形象。首次使用的是波士顿蕨。进入设置后，宽屏左侧显示预览、右侧显示选项，窄屏将预览放在上方。返回箭头和取消都会离开草稿。**保存并应用** 后，「今日」才会更新。
+在**设置 → 偏好设置 → [今日伙伴](https://lingfern.com/settings/growth)**选择伙伴，默认为波士顿蕨。点击**保存并应用**后，[今日](https://lingfern.com/today)才会更新。返回或取消会放弃未保存的修改。
 
-## 试一试
+点击伙伴或介绍页上的蕨芽可触发互动。点击、试播和切换形象都不会增加成长值。学习记录见[记录与进度](README.zh-CN.md#readme-history)。
 
-1. 在「形象」搜索名字，或按植物、动物筛选。来源可选内置或我的作品。缩略图展示成熟造型，选中后大图使用当前档案的实际进度。
-2. 点击大图可触发形象支持的互动。带成长阶段的形象可用播放键演示完整过程，拖动滑块或点阶段名可以定位。系统开启减少动态效果或动画强度为零时，播放键会隐藏，仍可手动切换阶段。右侧回转箭头回到当前进度。预览和点击不计入学习记录。
-3. 在「外观」挑一组色板，或点部位名与色块调色。拖动颜色平面和色相条，也可以输入 RGB 或六位 HEX。支持屏幕取色的浏览器会显示滴管，取色须主动点击。按 Esc 收起面板。一次调色可整体撤销。
-4. 下方图示菜单提供 16 种内置造型。可搭配 20 款植物容器或 20 款动物饰品、22 种背景和 20 种地面，数量包含默认设置。内置植物有丛生、迎风、双株等造型，动物可选择笑眼、圆框眼镜、星眸等。可关闭待机、将动画强度设为零或单独调低光效。
-5. 每个形象独立保留已保存的配色和搭配。恢复默认外观只清除当前草稿的外观设置。切换形象前先保存想保留的调整。撤销最多保留 20 次修改，离开编辑页会丢弃未提交的修改。伙伴制作对话默认只在本次编辑中保留。
+<a id="试一试"></a>
 
-「今日」保留日期、图形和引文。预览里的进度条下方显示当前阶段，点击可切换阶段。屏幕阅读器还能读出「今日」的形象名、阶段和学习概况。
+## 选择形象与调整外观
+
+1. 在**形象**中搜索名称，按植物或动物筛选，或在**来源**中选择“内置”或“我的作品”。缩略图展示成熟形态，选中后的大图显示当前档案的实际进度。
+2. 点击大图可互动。按**播放**演示成长过程，拖动滑块或点阶段名可切换阶段，回转箭头可回到当前进度。开启“减少动态效果”或将动画强度设为零时，播放键隐藏，仍可手动切换。
+3. 在**外观**中选择色板，或点部位名和色块调色。拖动取色区域和色相条，或输入 RGB 或六位 HEX 色值。浏览器支持时，可点击滴管从屏幕取色。按 Esc 收起面板。一次调色可整体撤销。
+4. 菜单提供 16 种造型、20 款植物容器或 20 款动物饰品、22 种背景和 20 种地面，均含默认选项。可关闭待机动画，单独调整动画强度和光效。
+5. 每个形象分别保存配色和搭配，切换前请先保存。恢复默认外观只影响当前草稿，最多可撤销 20 次修改。保存或应用自定义作品后，可在作品的**对话历史**中继续之前的制作对话。
+
+屏幕阅读器可以读出「今日」中伙伴的名称、成长阶段和学习概况。
+
+### 试戴与场景
+
+- **看成长变化**　试着把波士顿蕨从「葳蕤」拖到「夏荫」，看卷芽从叶丛上方探出，舒展成一片新叶。双足飞龙会展开翼膜，尾端长出鳍。四季的花瓣、斜阳、落叶和霜晶出现在伙伴身后，保留你选的配色。将「光效」调到零，仍能看到形态变化。
+- **试戴饰品**　内置动物的菜单显示成熟时的佩戴局部，大图保留当前预览阶段。同一枚羽毛胸针可以别在猫耳、天马的翼根或不死鸟的胸羽上。自定义动物沿用作品中的 `neck` 部件定位。
+- **搭配场景**　可以试试「细雨」配「涟漪」、「樱花」配「落花」或「极光」配「云海」。雨滴落到水面时会泛起小圈。只想保留点击反馈时，关闭「待机动态」即可。动画强度为零或系统开启减少动态效果时，形象和场景都会静止。
 
 ### 内置图鉴
 
@@ -33,7 +43,7 @@
 | 波士顿蕨 | 初卷 | 抽茎 | 舒叶 | 新生 | 叠翠 | 葳蕤 | 春晓 | 夏荫 | 秋露 | 冬晴 |
 | 九尾狐 | 初醒 | 试步 | 曳尾 | 点绛 | 流光 | 九华 | 春晓 | 夏荫 | 秋露 | 冬晴 |
 
-[时间映射](../src/growth/progress.ts)在相邻门槛间线性插值。自动预览用 8 秒演示成熟前的生长，随后每 1.6 秒转换一次季节。作品自行安排 0 到 1 之间的阶段，内置形象有五或六段。成熟后每 12 个单位进入下一个季节。前四季可继续长出新叶、花朵、尾纹、羽饰等。此后主体保留时间 2 的结构，季节色彩、花叶和细节继续循环。成长仅用于展示学习活动。
+[时间映射](../src/growth/progress.ts)在相邻门槛之间线性插值。自动预览用 8 秒演示成熟前的生长，随后每 1.6 秒切换一次季节。每件作品自行安排时间 0 到 1 之间的阶段，内置形象有五或六段。32 个单位达到成熟，再每 12 个单位进入下一季。内置伙伴在首轮四季持续生长，到 80 个单位保留「冬晴」时的完整形态，此后背景继续轮换。想重看从幼年开始的变化，可以重新播放。预览不会改变学习记录。
 
 ## 导入与管理
 
@@ -53,14 +63,17 @@
 
 展开**已更新草稿**，可并排查看修改前后的形象。点回复中的**撤销**可回到修改前的草稿。预览不会改变学习进度，确认满意后再保存或应用。
 
-- 站内制作与写作、结构树共用[写作模型和思考强度](writing.md#ai-and-extensions)。在[设置 → API](https://lingfern.com/settings/api)中添加密钥并选择模型。选择从零制作或基于当前作品，直接描述想要的形象，或指定只修改某个部件、配色、阶段或动作。缺少关键信息时，助手可以追问一次。你可以补充细节，也可以说「你看着办」，让助手自行决定。生成结果先进入草稿，可继续对话、撤销、停止或重试。
+- 站内制作与写作、结构树共用[写作模型和思考强度](writing.md#ai-and-extensions)。可在[设置 → AI 助手](https://lingfern.com/settings/assistant)中添加 API 密钥，也可[通过 MCP 接入外部 Agent](writing.md#use-an-external-agent-over-mcp)。在制作面板中选择模型。模型支持时，可以调节思考强度或点闪电按钮开启快速模式。
+- 要用 [MCP 工具](writing.md#imported-extensions)提供参考资料，在制作面板的 **MCP 服务** 中连接已获准的服务，手动运行或勾选工具供下一次请求选择。每次都要确认参数和结果。外部图片链接不会自动下载，工具也不能直接写入作品或成长记录。
+- 选择从零制作或基于当前作品，直接描述想要的形象，或指定只修改某个部件、配色、阶段或动作。缺少关键信息时，助手可以追问一次。你可以补充细节，也可以说「你看着办」，让助手自行决定。生成结果先进入草稿，可继续对话、撤销、停止或重试。
+- 在「从零制作」中可先讨论配色或构图。提问不会修改作品，也不会附上当前作品的内容和原有对话。切换制作方式或模型后会清空这段临时讨论。
 - 选择「基于当前作品」后，可以问「这份作品用了哪些配色？」。回答留在对话中，草稿保持原样。也可以接着说「叶片再淡一点」，让助手根据当前草稿调整。要限制修改范围，可以写「只改配色」「仅调整动作」或「只修改部件 left」。部件名称请使用作品 JSON 中的实际 ID。超出已识别范围的修改不会进入预览。
-- 仅在主动发送时向选定服务商提交制作描述和所需上下文。基于当前作品时会提供声明式结构及 SVG，已有位图默认通过引用保留。勾选发送图片前，请确认模型支持图像输入并检查素材内容。服务商通过请求头接收密钥，提示文本中不含密钥。各模型的输出长度、图像支持和生成质量有差异。
+- 主动发送时，选定的 API 服务商或外部 Agent 会收到制作描述和所需上下文。基于当前作品时会提供声明式结构及 SVG，已有位图默认通过引用保留。勾选发送图片前，请确认模型支持图像输入并检查素材内容。使用 API 时，密钥放在请求头中。使用外部 Agent 时，任务由所选客户端处理，消耗该账号的额度。各模型的输出长度、图像支持和生成质量有差异。
 - 原生工具的参数无效时，助手可以在同一草稿范围内自动重试一次。越界操作会停止。若作品仍未通过校验，请核对提示的资源或字段。点击**发送校验错误并修复**才会附上被拒的原文和错误。原文过长、二进制包或疑似含凭据时，请先在本地处理。未通过校验的结果不会自动应用。
-- 没有站内 API 也可以输入描述后点「复制制作提示词」。将其粘贴到一个新对话中。基于现有形象时另附作品文件或参考图。将返回的纯 JSON 粘贴回「导入与编辑」。复制内容由[同一份规则、模板与格式定义](../src/growth/instructions.ts)生成。复制前仍请检查自己填写的文字，避免分享私人内容。
+- 未连接模型时，也可以输入描述后点「复制制作提示词」。将其粘贴到一个新对话中。基于现有形象时另附作品文件或参考图。将返回的纯 JSON 粘贴回「导入与编辑」。复制内容由[同一份规则、模板与格式定义](../src/growth/instructions.ts)生成。复制前仍请检查自己填写的文字，避免分享私人内容。
 - 图形由 SVG、路径或已有图片组合。文字模型可直接生成矢量路径。站内没有自动调用额外的位图生成服务。复杂作品建议分部位修改。每次请求绑定当前草稿版本，切换作品、停止请求或离开制作面板后，旧回复失效。
 
-## 作品格式 v1
+## 作品格式
 
 使用 UTF-8 JSON。字段和枚举区分大小写。以下说明与[数据结构和语义校验](../src/growth/work.ts)配合使用。JSON Schema 负责结构检查，图形内容、安全性、父子引用、时间顺序和总预算还需要运行时校验。
 
@@ -93,9 +106,15 @@
 
 ## 备份、离线和同步
 
+| 要保留的内容 | 迁移方式 |
+| --- | --- |
+| 单件可编辑作品及其素材 | 在制作页导出 JSON 或 ZIP。在新设备导入后先预览，再决定是否应用。 |
+| 已选伙伴、外观、作品、图片和学习记录 | 从[设置 → 备份](README.zh-CN.md#readme-backup)导出档案 ZIP，恢复后切换到该档案检查。 |
+| 随自定义作品保存的制作对话 | 启用[自动同步](README.zh-CN.md#readme-sync)，等原设备同步完成，在另一台设备打开同一档案和作品。 |
+
 [档案存储](../src/data/garden.ts)将选中项与外观、作品本体、图像资源和学习记录分开。配置写入前重新校验。资源按 126,000 字节分块，使用 SHA-256 寻址，相同内容可复用。提交时在 IndexedDB 事务内比对事件版本，资源和索引一起写入。单档案写入时已编码的成长资源预算为 16,000,000 字节，还受浏览器可用空间和档案总量约束。
 
-没有成长设置的旧档案自动使用 `boston-fern`。已保存的旧标识 `fern` 在读取时映射到波士顿蕨，原始同步批次和哈希不变。版本 6–12 档案仍可导入。含同步原始答案的档案使用备份格式 14，含练习权重索引的档案使用备份格式 13，仅含成长作品的使用格式 12，其余使用格式 11。导入前请检查接收设备是否支持相应格式。档案 ZIP 未加密，包含作品及图片，请妥善保管。
+没有成长设置的旧档案自动使用 `boston-fern`。已保存的旧标识 `fern` 在读取时映射到波士顿蕨，原始同步批次和哈希不变。可导入版本 6–15 的档案。导出时按内容选择所需的最高格式版本。结构树预设同步记录使用版本 15，原始答案同步记录使用版本 14，练习权重索引使用版本 13，成长作品使用版本 12，其余使用版本 11。导入前请检查接收设备是否支持相应格式。档案 ZIP 未加密，包含作品及图片，请妥善保管。
 
 开启 GitHub 同步后，成长索引与资源使用独立的第 5 版批次。选择和外观按逻辑时间合并，作品优先使用删除边界之后修订号最高的完整版本。资源迟到或校验失败时，优先保留可读取的旧版本，必要时回退到波士顿蕨。缺少资源块或作品校验失败时，档案导出会停止。请保留本机数据，重试同步或从完整的作品包恢复，确认作品可用后再导出。仅清理本地尚未封存且已无引用的数据。删除不会抹去已封存批次或远端仓库历史。
 
@@ -116,8 +135,8 @@
 | [svgdotjs/svg.js](https://github.com/svgdotjs/svg.js#readme) | [2026-12-11](https://github.com/svgdotjs/svg.js/commit/53802de90ffde1ea4c97f5243c750a4a1e609969) | [MIT](https://github.com/svgdotjs/svg.js/blob/53802de90ffde1ea4c97f5243c750a4a1e609969/LICENSE.txt) | [Runner.js](https://github.com/svgdotjs/svg.js/blob/53802de90ffde1ea4c97f5243c750a4a1e609969/src/animation/Runner.js)　参考时间轴和变换中心。用 React 保留 SVG 层级，直接更新有变化的属性。 |
 | [motiondivision/motion](https://github.com/motiondivision/motion#readme) | [2026-12-11](https://github.com/motiondivision/motion/commit/e8b778f696cc243e930c4030bce1367a9849ed44) | [MIT](https://github.com/motiondivision/motion/blob/e8b778f696cc243e930c4030bce1367a9849ed44/LICENSE.md) | [JSAnimation.ts](https://github.com/motiondivision/motion/blob/e8b778f696cc243e930c4030bce1367a9849ed44/packages/motion-dom/src/animation/JSAnimation.ts)　参考播放头和缓动。复用站内弹簧与单一帧时钟，预览控件和图形同步推进，跨季时保留尚未结束的动作。 |
 | [SVG-Edit/svgedit](https://github.com/SVG-Edit/svgedit#readme) | [2026-12-07](https://github.com/SVG-Edit/svgedit/commit/e6088422840858c1d6d2c4f2e894a38facd2f570) | [MIT](https://github.com/SVG-Edit/svgedit/blob/e6088422840858c1d6d2c4f2e894a38facd2f570/LICENSE-MIT.txt) | [svgcanvas.js](https://github.com/SVG-Edit/svgedit/blob/e6088422840858c1d6d2c4f2e894a38facd2f570/packages/svgcanvas/svgcanvas.js)　参考图形分组和导入流程。编辑页提供参数、分层 JSON、校验和预览，未嵌入通用矢量编辑器。 |
-| [cure53/DOMPurify](https://github.com/cure53/DOMPurify#readme) | [2026-12-12](https://github.com/cure53/DOMPurify/commit/c88b45ee28df64abdf8754ccf22ea9ea7939a1e6) | [Apache-2.0 或 MPL-2.0](https://github.com/cure53/DOMPurify/blob/c88b45ee28df64abdf8754ccf22ea9ea7939a1e6/LICENSE) | [purify.ts](https://github.com/cure53/DOMPurify/blob/c88b45ee28df64abdf8754ccf22ea9ea7939a1e6/src/purify.ts)　沿用已有的 DOMPurify 3.5.1。净化前后检查标签、属性、引用和复杂度，再从受限数据生成 SVG。 |
-| [ajv-validator/ajv](https://github.com/ajv-validator/ajv#readme) | [2026-04-24](https://github.com/ajv-validator/ajv/commit/f177fe323420ccb23e1a79445fd470cbf80aee7c) | [MIT](https://github.com/ajv-validator/ajv/blob/f177fe323420ccb23e1a79445fd470cbf80aee7c/LICENSE) | [core.ts](https://github.com/ajv-validator/ajv/blob/f177fe323420ccb23e1a79445fd470cbf80aee7c/lib/core.ts)　参考结构化校验错误。沿用 Zod 4.6.6 生成 JSON Schema 2020-12，额外检查图形和时序，浏览器无需新增校验库。 |
-| [101arrowz/fflate](https://github.com/101arrowz/fflate#readme) | [2026-12-07](https://github.com/101arrowz/fflate/commit/cdd3dcc97a2441145b8195fdf11119e9275e95c4) | [MIT](https://github.com/101arrowz/fflate/blob/cdd3dcc97a2441145b8195fdf11119e9275e95c4/LICENSE) | [index.ts](https://github.com/101arrowz/fflate/blob/cdd3dcc97a2441145b8195fdf11119e9275e95c4/src/index.ts)　沿用已有的 fflate 0.8.3。在本地 Worker 处理 ZIP，限制目录、资源类型和展开大小。 |
+| [cure53/DOMPurify](https://github.com/cure53/DOMPurify#readme) | [2026-12-12](https://github.com/cure53/DOMPurify/commit/c88b45ee28df64abdf8754ccf22ea9ea7939a1e6) | [Apache-2.0 或 MPL-2.0](https://github.com/cure53/DOMPurify/blob/c88b45ee28df64abdf8754ccf22ea9ea7939a1e6/LICENSE) | [purify.ts](https://github.com/cure53/DOMPurify/blob/c88b45ee28df64abdf8754ccf22ea9ea7939a1e6/src/purify.ts)　沿用已有的 DOMPurify。净化前后检查标签、属性、引用和复杂度，再从受限数据生成 SVG。 |
+| [ajv-validator/ajv](https://github.com/ajv-validator/ajv#readme) | [2026-04-24](https://github.com/ajv-validator/ajv/commit/f177fe323420ccb23e1a79445fd470cbf80aee7c) | [MIT](https://github.com/ajv-validator/ajv/blob/f177fe323420ccb23e1a79445fd470cbf80aee7c/LICENSE) | [core.ts](https://github.com/ajv-validator/ajv/blob/f177fe323420ccb23e1a79445fd470cbf80aee7c/lib/core.ts)　参考结构化校验错误。沿用 Zod 生成 JSON Schema 2020-12，额外检查图形和时序，浏览器无需新增校验库。 |
+| [101arrowz/fflate](https://github.com/101arrowz/fflate#readme) | [2026-12-07](https://github.com/101arrowz/fflate/commit/cdd3dcc97a2441145b8195fdf11119e9275e95c4) | [MIT](https://github.com/101arrowz/fflate/blob/cdd3dcc97a2441145b8195fdf11119e9275e95c4/LICENSE) | [index.ts](https://github.com/101arrowz/fflate/blob/cdd3dcc97a2441145b8195fdf11119e9275e95c4/src/index.ts)　沿用已有的 fflate。在本地 Worker 处理 ZIP，限制目录、资源类型和展开大小。 |
 
 项目单独绘制了全部内置矢量图形。部分参考项目的图像另有署名或授权条件，例如 [vscode-pets 的素材来源](https://github.com/tonybaloney/vscode-pets/blob/c9ed4f736bda011f361e052e252b947928501d68/README.md#credits)。依赖声明见[许可说明](../LICENSING.md)。导入和分享他人作品时请保留适用的署名和许可信息。

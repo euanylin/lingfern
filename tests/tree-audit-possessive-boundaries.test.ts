@@ -45,7 +45,7 @@ describe.each([['offline', undefined], ['WordNet', lookup]] as const)('possessiv
     ['Does tonight’s meeting start at six?', ['1 Does 5 aux', '2 tonight 4 nmod:poss', '3 ’s 2 case', '4 meeting 5 nsubj', '5 start 0 root']],
     ['Is tomorrow’s meeting at noon?', ['1 Is 6 cop', '2 tomorrow 4 nmod:poss', '3 ’s 2 case', '4 meeting 6 nsubj', '6 noon 0 root']],
     ['Is tomorrow’s interview still happening?', ['1 Is 6 aux', '2 tomorrow 4 nmod:poss', '3 ’s 2 case', '4 interview 6 nsubj', '6 happening 0 root']],
-    ['What’s tomorrow’s schedule?', ['2 ’s 5 cop', '3 tomorrow 5 nmod:poss', '4 ’s 3 case', '5 schedule 0 root']],
+    ['What’s tomorrow’s schedule?', ['1 What 0 root', '2 ’s 1 cop', '3 tomorrow 5 nmod:poss', '4 ’s 3 case', '5 schedule 1 nsubj']],
   ] as const)('keeps the operator separate from the dated subject in %s', expectDependencies);
 
   it('keeps a dated object inside a temporal clause under a relative', () => {

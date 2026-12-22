@@ -61,7 +61,7 @@ export function assistantInput(brief:Brief,base:Work,attach:boolean,repair?:{raw
   }
   if(attachments.length>writingAttachmentLimit)throw new WorkError('attachments','large');
   const context=JSON.stringify({current:snapshot,repair});
-  if(brief.reference && brief.readOnly && !repair){
+  if(brief.readOnly && !repair){
     return {content:[describeWork,JSON.stringify(brief),context].join('\n\n'),attachments,canAsk:false};
   }
   const prompt=brief.reference && !repair

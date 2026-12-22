@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 const origin = 'http://127.0.0.1:8787';
-const paths = ['/introduction', '/start', '/today', '/progress', '/writing', '/library', '/library/dictionary', '/library/saved', '/library/ipa', '/library/grammar', '/library/history', '/library/trees', '/settings', '/settings/about', '/settings/api', '/settings/growth'];
+const paths = ['/introduction', '/start', '/today', '/progress', '/writing', '/library', '/library/dictionary', '/library/saved', '/library/ipa', '/library/grammar', '/library/history', '/library/trees', '/settings', '/settings/about', '/settings/assistant', '/settings/growth'];
 
 for (const controlled of [false, true]) test(`canonical routes and valid saved practice: SW ${controlled}`, async ({ browser }) => {
   test.setTimeout(120_000);
@@ -40,8 +40,11 @@ for (const controlled of [false, true]) test(`canonical routes and valid saved p
       }
     }
     await context.setOffline(false);
-    for (const path of ['/missing-page', '/missing.html', '/library/missing', '/settings/missing', '/tasks', '/tests']) {
+    for (const path of ['/missing-page', '/missing.html', '/library/missing', '/settings/missing', '/settings/api', '/settings/api/', '/tasks', '/tests']) {
       const response = (await page.goto(path))!; expect(response.status()).toBe(404);
+      expect(response.request().redirectedFrom()).toBeNull();
+      expect(response.headers().location).toBeUndefined();
+      await expect(page).toHaveURL(origin+path);
       await expect(page.getByRole('heading', { name: '找不到页面' })).toBeVisible();
       await expect(page.getByRole('link', { name: '返回今日' })).toHaveAttribute('href', '/today');
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);

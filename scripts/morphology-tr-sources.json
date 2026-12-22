@@ -1,0 +1,78 @@
+{
+  "trmorph-noun": {
+    "url": "https://raw.githubusercontent.com/coltekin/TRmorph/fbceb1133fbdc51bd63693d448b7cb75672e2256/lexicon/noun",
+    "sha256": "25a4c192442696caf636d6444d9dd3ab3e640be128a02506a327ce33fce5fb4b"
+  },
+  "trmorph-adjective": {
+    "url": "https://raw.githubusercontent.com/coltekin/TRmorph/fbceb1133fbdc51bd63693d448b7cb75672e2256/lexicon/adjective",
+    "sha256": "18096e56b413553313858a189cc3862dc85bda8cc27a79e5d2fbfe245a397468"
+  },
+  "trmorph-verb": {
+    "url": "https://raw.githubusercontent.com/coltekin/TRmorph/fbceb1133fbdc51bd63693d448b7cb75672e2256/lexicon/verb",
+    "sha256": "139e7033f66c760cd15d175e4d8b65639d1a84acdd2647ffa1f14097ed92200e"
+  },
+  "trmorph-verb_la": {
+    "url": "https://raw.githubusercontent.com/coltekin/TRmorph/fbceb1133fbdc51bd63693d448b7cb75672e2256/lexicon/verb_la",
+    "sha256": "ed6f2b744a7089d878e5a468bb72a2fb7879442d6148c20472229687232265df"
+  },
+  "trmorph-adverb": {
+    "url": "https://raw.githubusercontent.com/coltekin/TRmorph/fbceb1133fbdc51bd63693d448b7cb75672e2256/lexicon/adverb",
+    "sha256": "c16a4aef58d2b8908e09b49c18faae83006c7b53704953460e50612cb606c84d"
+  },
+  "trmorph-new-items": {
+    "url": "https://raw.githubusercontent.com/coltekin/TRmorph/fbceb1133fbdc51bd63693d448b7cb75672e2256/lexicon/new-items",
+    "sha256": "6aa29ce28cca8f0bd399a2a2aae59ea43aa6a2ff60d5056d7927118df6e31616"
+  },
+  "trmorph-pronoun": {
+    "url": "https://raw.githubusercontent.com/coltekin/TRmorph/fbceb1133fbdc51bd63693d448b7cb75672e2256/lexicon/pronoun",
+    "sha256": "fa680e3a9d430dbb1e67b71a4b83fa3a02c3b62aafe4ff59adcf983d2720369e"
+  },
+  "trmorph-proper_noun": {
+    "url": "https://raw.githubusercontent.com/coltekin/TRmorph/fbceb1133fbdc51bd63693d448b7cb75672e2256/lexicon/proper_noun",
+    "sha256": "39b774c0ad3c986dde879874f03818b105647dcf8ad34d08eaa7948f06c19529"
+  },
+  "TRmorph-LICENSE": {
+    "url": "https://raw.githubusercontent.com/coltekin/TRmorph/fbceb1133fbdc51bd63693d448b7cb75672e2256/LICENSE",
+    "sha256": "c180279f52c13aa9df7a6487b5d70f0b544d8c2b6ee9a270fadee00a27ebd897"
+  },
+  "noun_roots.txt": {
+    "url": "https://raw.githubusercontent.com/turkish-nlp-suite/turkish-morph-lexicon/680cbe5b56ba98c875408d8af4214c056b567297/lemmas/noun/noun_roots.txt",
+    "sha256": "a97d940f04c2225f71f71891ba97e32944477c6fc4246d6f8b4cb6911c1d9374"
+  },
+  "verb_roots.txt": {
+    "url": "https://raw.githubusercontent.com/turkish-nlp-suite/turkish-morph-lexicon/680cbe5b56ba98c875408d8af4214c056b567297/lemmas/verb/verb_roots.txt",
+    "sha256": "74129397e5ddfffd9802903943fcc7c552c54b4c56980203bf30453e2c15bbd0"
+  },
+  "adj_roots.txt": {
+    "url": "https://raw.githubusercontent.com/turkish-nlp-suite/turkish-morph-lexicon/680cbe5b56ba98c875408d8af4214c056b567297/lemmas/adjective/adj_roots.txt",
+    "sha256": "4691149031858cbc623a312777d8c432a60fb03976a9e63e9982ad557391c9a6"
+  },
+  "poss_noun_roots.txt": {
+    "url": "https://raw.githubusercontent.com/turkish-nlp-suite/turkish-morph-lexicon/680cbe5b56ba98c875408d8af4214c056b567297/lemmas/poss_noun/poss_noun_roots.txt",
+    "sha256": "dbd920c5cfdba5c1095539ab5031fe8a8324d09936b26458f9588be499fa46a0"
+  },
+  "proper_noun_roots.txt": {
+    "url": "https://raw.githubusercontent.com/turkish-nlp-suite/turkish-morph-lexicon/680cbe5b56ba98c875408d8af4214c056b567297/lemmas/proper_noun/proper_noun_roots.txt",
+    "sha256": "ab2775e816be6f14e6f25c8c20e403cf0c9e3686dc2bce1e44b5fcee79c5a61e"
+  },
+  "all_geo_roots.txt": {
+    "url": "https://raw.githubusercontent.com/turkish-nlp-suite/turkish-morph-lexicon/680cbe5b56ba98c875408d8af4214c056b567297/lemmas/geopraphical_name/all_geo_roots.txt",
+    "sha256": "1c2d03ccc8f8337ac100376261287b1b432819fbcbf21189179649ecafe1d7d6"
+  },
+  "TMorph-LICENSE": {
+    "url": "https://raw.githubusercontent.com/turkish-nlp-suite/turkish-morph-lexicon/680cbe5b56ba98c875408d8af4214c056b567297/LICENSE",
+    "sha256": "e556a9bddf0ee31494644acf18a8e20b046679e9b3877dfc8de81f46ab09c453"
+  },
+  "trmorph-qwords": {
+    "url": "https://raw.githubusercontent.com/coltekin/TRmorph/fbceb1133fbdc51bd63693d448b7cb75672e2256/lexicon/qwords",
+    "sha256": "bd78dd497332614393220db9ef8806b9aa77e148bd0050c2f31a569c9024a4de"
+  },
+  "pronoun_root.txt": {
+    "url": "https://raw.githubusercontent.com/turkish-nlp-suite/turkish-morph-lexicon/680cbe5b56ba98c875408d8af4214c056b567297/lemmas/pronoun/pronoun_root.txt",
+    "sha256": "c109acf2becbe12bc83255fabc8e4ddc5006e542f32d36231efc281d6cd5f5c3"
+  },
+  "adverbs.txt": {
+    "url": "https://raw.githubusercontent.com/turkish-nlp-suite/turkish-morph-lexicon/680cbe5b56ba98c875408d8af4214c056b567297/analyses/adverb/adverbs.txt",
+    "sha256": "cb3605872c9fb1424d614480a40a7f755e7f8850978d42674af5d6989e79e09c"
+  }
+}

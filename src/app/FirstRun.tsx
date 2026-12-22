@@ -1,6 +1,7 @@
 import { keyboardClick } from './cardInteraction';
 import { replacePageHistory } from './pageHistory';
-import { messages, languageOptions } from '../locales';
+import { messages } from '../locales';
+import { languageChoices } from './i18n';
 import { topicSchema } from '../shared/content';
 import { useEffect, useId, useRef, useState } from 'react';
 import { savePreferences } from '../data/db';
@@ -13,7 +14,7 @@ const purposes = ['daily-life', 'study', 'work', 'travel', 'pleasure'] as const;
 const themes = topicSchema.options;
 const levels = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'] as const;
 const lastStep = 3;
-export function FirstRun({ profileId, initial, locale, onLocale, onSaved, onComplete }: { profileId: string; initial?: Preferences; locale: Locale; onLocale: (locale: Locale) => Promise<void>; onSaved: (value: Preferences) => void; onComplete: (keyboard: boolean) => void }) {
+export function FirstRun({ profileId, initial, locale, followBrowser, onLocale, onSaved, onComplete }: { profileId: string; initial?: Preferences; locale: Locale; followBrowser: boolean; onLocale: (locale: string) => Promise<void>; onSaved: (value: Preferences) => void; onComplete: (keyboard: boolean) => void }) {
   const [value, setValue] = useState<Preferences>(() => {
     if (!initial) return initialPreferences;
     // Legacy unfinished drafts can point to the retired trial step.
@@ -35,7 +36,7 @@ export function FirstRun({ profileId, initial, locale, onLocale, onSaved, onComp
   useEffect(() => {
     if (!busy && localeFocus.current) { localeFocus.current.focus(); localeFocus.current = null; }
   }, [busy]);
-  async function changeLocale(locale: Locale) {
+  async function changeLocale(locale: string) {
     localeFocus.current = heading.current?.closest('.first-run')?.querySelector<HTMLElement>('.setting-trigger') ?? null;
     setBusy(true); setFailed(false);
     try { await onLocale(locale); } catch { setFailed(true); } finally { setBusy(false); }
@@ -48,7 +49,7 @@ export function FirstRun({ profileId, initial, locale, onLocale, onSaved, onComp
     if (skip && value.step === 2) next.interests = [];
     if (skip && value.step === 3) { delete next.reading; delete next.listening; }
     try {
-      const saved = await savePreferences(profileId, next.completed ? { ...next, step: lastStep } : next, locale);
+      const saved = await savePreferences(profileId, next.completed ? { ...next, step: lastStep } : next, locale, followBrowser);
       // Keep the save, but do not undo navigation after this flow has closed.
       if (!live.current) return;
       if (value.completed) {
@@ -62,7 +63,7 @@ export function FirstRun({ profileId, initial, locale, onLocale, onSaved, onComp
     <div className="first-run-top"><button className="back-button" aria-label={t.back} disabled={busy || value.step === 0} onClick={() => void move(value.step - 1)}><span dir="ltr" aria-hidden="true">←</span></button><span>{t.step.replace('{n}', String(value.step + 1))}</span><button className="button" disabled={busy} onClick={event => void move(value.step + 1, true, keyboardClick(event.nativeEvent))}>{t.skip}</button></div>
     <h1 id={headingId} ref={heading} tabIndex={-1}>{t.headings[value.step]}</h1>
     <fieldset key={value.step} disabled={busy} aria-labelledby={headingId} className="first-run-choices" data-step-changed={stepChanged || undefined}>
-      {value.step === 0 && <SettingsPicker label={t.headings[0]} value={locale} options={languageOptions} onChange={value => void changeLocale(value as Locale)}/>}
+      {value.step === 0 && <SettingsPicker label={t.headings[0]} value={followBrowser ? 'browser' : locale} options={languageChoices(locale)} onChange={value => void changeLocale(value)}/>}
       {value.step === 1 && [undefined, ...purposes].map((purpose, index) => <label className="option" key={purpose ?? 'none'}><input type="radio" name="purpose" checked={value.purpose === purpose} onChange={() => setValue({ ...value, purpose })}/><span>{index === 0 ? t.unsure : t.purposes[index - 1]}</span></label>)}
       {value.step === 2 && <><p className="muted">{t.interestLimit} · {value.interests.length}/5</p>{themes.map((theme, index) => <label className="option" key={theme}><input type="checkbox" disabled={!value.interests.includes(theme) && value.interests.length >= 5} checked={value.interests.includes(theme)} onChange={event => setValue({ ...value, interests: event.target.checked ? [...value.interests, theme] : value.interests.filter(item => item !== theme) })}/><span>{t.themes[index]}</span></label>)}</>}
       {value.step === 3 && <>{(['reading', 'listening'] as const).map(skill => <fieldset key={skill}><legend>{t[skill]}</legend>{[undefined, ...levels].map((level, index) => <label className="option" key={level ?? 'none'}><input type="radio" name={skill} checked={value[skill] === level} onChange={() => setValue({ ...value, [skill]: level })}/><span>{level ? `${level} · ${t.levels[index - 1]}` : t.unsure}</span></label>)}</fieldset>)}</>}

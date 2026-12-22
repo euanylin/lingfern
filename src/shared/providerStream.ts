@@ -1,4 +1,6 @@
-import { toolAccumulator, type AssistantPath } from './assistant';
+import { plannerCalls } from './plannerCalls';
+import { toolPlan } from './writingMcp';
+import { envelope, replyBufferLimit, toolAccumulator, type AssistantPath } from './assistant';
 import { providerEvents } from './eventStream';
 import type { WritingProvider } from './writingAi';
 
@@ -6,7 +8,7 @@ type Data = Record<string, unknown>;
 const record = (value:unknown):value is Data => !!value && typeof value === 'object' && !Array.isArray(value);
 const blocked = new Set(['SAFETY','RECITATION','BLOCKLIST','PROHIBITED_CONTENT','SPII','IMAGE_SAFETY','IMAGE_PROHIBITED_CONTENT']);
 const completed = {
-  chat: ['stop','tool_calls'], google: ['STOP'], anthropic: ['end_turn','stop_sequence','tool_use'], wire: [],
+  responses:['completed'], chat: ['stop','tool_calls'], google: ['STOP'], anthropic: ['end_turn','stop_sequence','tool_use'], wire: [],
 } as const;
 type Protocol = keyof typeof completed;
 export const failureCodes = {
@@ -35,13 +37,14 @@ export type ReplyFrame = { text: string; done: boolean; args?: string };
 
 // There is one requested completion and at most one action. Keep the same
 // terminal rules for JSON, streamed deltas and older Workers' pass-through SSE.
-export function replyDecoder(path: AssistantPath, provider?: WritingProvider) {
-  const tool = toolAccumulator(path);
+export function replyDecoder(path: AssistantPath, provider?: WritingProvider|'responses', aliases?:readonly string[]) {
+  const tool = aliases ? plannerCalls(aliases) : toolAccumulator(path);
+  let outputSize=0, planText='', nextGoogleCall=0, evidenceOnly=false;
   let finished = false;
   const events = providerEvents();
   const decoder = new TextDecoder('utf-8',{fatal:true});
   let protocol: Protocol | undefined = !provider ? undefined
-    : provider === 'google' || provider === 'anthropic' ? provider : 'chat';
+    : provider === 'google' || provider === 'anthropic' || provider === 'responses' ? provider : 'chat';
   let responseId: string | undefined;
   let blockIndex: number | undefined, blockType: unknown;
   const closed = new Set<number>();
@@ -63,9 +66,20 @@ export function replyDecoder(path: AssistantPath, provider?: WritingProvider) {
       if (!protocol || typeof reason !== 'string' || !completed[protocol].some(value => value === reason)) throw Error('PROVIDER_INTERRUPTED');
       done = true;
     }
-    if (!done) return { text, done };
+    outputSize+=text.length;
+    if (outputSize>replyBufferLimit || aliases && outputSize>100_000) throw Error('PROVIDER_CAPACITY');
+    if (aliases) planText+=text;
+    if (!done) return {text:aliases?'':text,done};
     finished = true;
-    return { text, done, args: tool.result(reason === 'tool_calls' || reason === 'tool_use') };
+    const args=tool.result(reason==='tool_calls' || reason==='tool_use');
+    if (aliases) {
+      if (args && !evidenceOnly) return {text:args,done};
+      // No replayable provider call exists for a text plan or private reasoning.
+      const parsed=toolPlan.safeParse(envelope(args??planText));
+      if (!parsed.success) throw Error('INVALID_TOOL');
+      return {text:JSON.stringify({...parsed.data,evidenceOnly:true}),done};
+    }
+    return {text,done,args};
   }
 
   function parts(value: unknown, format: 'google'|'anthropic'|'chat') {
@@ -73,12 +87,18 @@ export function replyDecoder(path: AssistantPath, provider?: WritingProvider) {
     let text = '';
     for (const [index,part] of value.entries()) {
       if (!record(part)) throw Error('PROVIDER_INVALID');
-      if (part.thought || part.type === 'thinking' || part.type === 'redacted_thinking' || part.type === 'reasoning') continue;
+      if (part.thoughtSignature) evidenceOnly=true;
+      if (part.thought || part.type === 'thinking' || part.type === 'redacted_thinking' || part.type === 'reasoning') {
+        evidenceOnly=true;
+        continue;
+      }
       if (part.type === 'refusal') throw Error('PROVIDER_BLOCKED');
       if (format === 'google' && record(part.functionCall)) {
-        tool.start(index,part.functionCall.name,part.functionCall.args,true);
+        if (part.functionCall.partialArgs || part.functionCall.willContinue) throw Error('INVALID_TOOL');
+        if (!part.functionCall.id) evidenceOnly=true;
+        tool.start(nextGoogleCall++,part.functionCall.name,part.functionCall.args??{},true,part.functionCall.id??crypto.randomUUID());
       } else if (format === 'anthropic' && part.type === 'tool_use') {
-        tool.start(index,part.name,part.input,true);
+        tool.start(index,part.name,part.input,true,part.id);
       } else if (typeof part.text === 'string' && (format === 'google' || part.type === 'text' || part.type === 'output_text')) {
         text += part.text;
       } else throw Error('PROVIDER_INVALID');
@@ -96,11 +116,15 @@ export function replyDecoder(path: AssistantPath, provider?: WritingProvider) {
     const message = choice.delta ?? choice.message ?? {};
     if (!record(message) || message.role != null && message.role !== 'assistant' ||
         choice.delta != null && choice.message != null) throw Error('PROVIDER_INVALID');
+    if (message.reasoning_content || message.reasoning) evidenceOnly=true;
     if (message.refusal) throw Error('PROVIDER_BLOCKED');
     const calls = message.tool_calls;
     if (calls != null && !(Array.isArray(calls) && !calls.length)) {
-      if (!Array.isArray(calls) || calls.length !== 1 || !record(calls[0]) || !record(calls[0].function)) tool.invalid();
-      else tool.openai(calls[0],calls[0].function);
+      if (!Array.isArray(calls) || calls.length>6 || calls.length>1 && !aliases) tool.invalid();
+      else for (const [index,call] of calls.entries()) {
+        if (!record(call) || !record(call.function) || !full && calls.length>1 && call.index==null) tool.invalid();
+        else tool.openai({...call,index:call.index??index},call.function);
+      }
     }
     // A JSON envelope with no finish field is supported by compatible APIs.
     // A null finish field or a delta alone is an unfinished streaming chunk.
@@ -154,7 +178,8 @@ export function replyDecoder(path: AssistantPath, provider?: WritingProvider) {
       if (!record(block) || typeof event.index !== 'number' || blockIndex != null) throw Error('PROVIDER_INVALID');
       blockIndex = event.index;
       blockType = block.type;
-      if (block.type === 'tool_use') tool.start(event.index,block.name,block.input);
+      if (blockType==='thinking' || blockType==='redacted_thinking') evidenceOnly=true;
+      if (block.type === 'tool_use') tool.start(event.index,block.name,block.input,false,block.id);
       if (block.type === 'text' && typeof block.text === 'string') return frame(block.text);
       return frame('');
     }
@@ -166,9 +191,40 @@ export function replyDecoder(path: AssistantPath, provider?: WritingProvider) {
     return frame(text,delta.stop_reason,event.type === 'message_stop');
   }
 
+  // Responses publishes the complete output snapshot on response.completed.
+  // Deltas alone cannot establish a completed message or authorize a call.
+  function responses(event:Data,full:boolean) {
+    const value=full?event:event.response;
+    bind('responses',record(value)?value.id:undefined);
+    if (!full && !['response.completed','response.failed','response.incomplete'].includes(String(event.type))) {
+      if (event.type==='response.refusal.delta') throw Error('PROVIDER_BLOCKED');
+      return frame('');
+    }
+    if (!record(value)) throw Error('PROVIDER_INVALID');
+    if (value.error || value.status==='failed' || event.type==='response.failed') {
+      const reason=reportedFailure(value.error);
+      throw Error(reason?failureCodes[reason]:'PROVIDER_ERROR');
+    }
+    if (value.status==='incomplete' || event.type==='response.incomplete') {
+      const reason=record(value.incomplete_details)?value.incomplete_details.reason:undefined;
+      throw Error(reason==='max_output_tokens'?'PROVIDER_OUTPUT_LIMIT':reason==='content_filter'?'PROVIDER_BLOCKED':'PROVIDER_INTERRUPTED');
+    }
+    if (value.status!=='completed' || !Array.isArray(value.output)) throw Error('PROVIDER_INTERRUPTED');
+    let text='';
+    for (const [index,item] of value.output.entries()) {
+      if (!record(item)) throw Error('PROVIDER_INVALID');
+      if (item.type==='reasoning' || item.type==='message' && item.phase==='commentary') {evidenceOnly=true;continue;}
+      if (item.status!=null && item.status!=='completed') throw Error('PROVIDER_INTERRUPTED');
+      if (item.type==='message' && item.role==='assistant') text+=parts(item.content,'chat');
+      else if (item.type==='function_call') tool.openai({index,id:item.call_id,type:'function'},item);
+      else throw Error('PROVIDER_INVALID');
+    }
+    return frame(text,'completed');
+  }
+
   function decode(event:Data | '[DONE]', full = false): ReplyFrame {
     if (event === '[DONE]') {
-      if (protocol === 'google' || protocol === 'anthropic') throw Error('PROVIDER_INTERRUPTED');
+      if (protocol === 'google' || protocol === 'anthropic' || protocol==='responses') throw Error('PROVIDER_INTERRUPTED');
       return frame('',undefined,true);
     }
     // Only our own adapter can signal a validated tool failure worth repairing.
@@ -176,6 +232,10 @@ export function replyDecoder(path: AssistantPath, provider?: WritingProvider) {
       const reason = reportedFailure(event.error);
       if (reason) throw Error(failureCodes[reason]);
       throw Error(provider ? 'PROVIDER_ERROR' : streamError(event.error) ?? 'PROVIDER_ERROR');
+    }
+    if (protocol==='responses' || typeof event.type==='string' && event.type.startsWith('response.') || full && event.object==='response') {
+      if ('choices' in event || 'candidates' in event) throw Error('PROVIDER_INVALID');
+      return responses(event,full);
     }
     const googleEvent = 'candidates' in event || 'promptFeedback' in event;
     const chatEvent = 'choices' in event;

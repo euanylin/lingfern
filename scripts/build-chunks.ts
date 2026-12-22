@@ -1,19 +1,45 @@
 import { readFile } from 'node:fs/promises';
 import { basename, dirname, resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { normalizePath, type Plugin, type Rolldown } from 'vite';
 import { wordEngineSource } from './word-layout.ts';
 
 const dictionaries = new Map([
   [normalizePath(resolve('content/morphology-en.json')), 'morphology-data'],
+  [normalizePath(resolve('content/morphology-fr.json')), 'morphology-fr-data'],
+  [normalizePath(resolve('content/morphology-it.json')), 'morphology-it-data'],
+  [normalizePath(resolve('content/morphology-es.json')), 'morphology-es-data'],
+  [normalizePath(resolve('content/morphology-pt.json')), 'morphology-pt-data'],
+  [normalizePath(resolve('content/morphology-de.json')), 'morphology-de-data'],
+  [normalizePath(resolve('content/morphology-ru.json')), 'morphology-ru-data'],
+  [normalizePath(resolve('content/morphology-pl.json')), 'morphology-pl-data'],
+  [normalizePath(resolve('content/morphology-hu.json')), 'morphology-hu-data'],
+  [normalizePath(resolve('content/morphology-fi.json')), 'morphology-fi-data'],
+  [normalizePath(resolve('content/morphology-malindo.json')), 'morphology-malindo-data'],
+  [normalizePath(resolve('content/morphology-tr.json')), 'morphology-tr-data'],
+  [normalizePath(resolve('content/morphology-vi.json')), 'morphology-vi-data'],
+  [normalizePath(resolve('content/morphology-th.json')), 'morphology-th-data'],
+  [normalizePath(resolve('content/morphology-ar.json')), 'morphology-ar-data'],
+  [normalizePath(resolve('content/morphology-he.json')), 'morphology-he-data'],
+  [normalizePath(resolve('content/morphology-fa.json')), 'morphology-fa-data'],
+  [normalizePath(resolve('content/morphology-ta.json')), 'morphology-ta-data'],
+  [normalizePath(resolve('content/morphology-hi.json')), 'morphology-hi-data'],
+  [normalizePath(resolve('content/morphology-ur.json')), 'morphology-ur-data'],
+  [normalizePath(resolve('content/morphology-ko.json')), 'morphology-ko-data'],
+  [normalizePath(resolve('content/morphology-ja.json')), 'morphology-ja-data'],
+  [normalizePath(resolve('content/morphology-zh.json')), 'morphology-zh-data'],
+  [normalizePath(resolve('content/morphology-tl.json')), 'morphology-tl-data'],
+  [normalizePath(resolve('content/morphology-sw.json')), 'morphology-sw-data'],
   [normalizePath(resolve('content/corpus/text-review-rules.json')), 'text-review'],
 ]);
 const engines = /\/node_modules\/(?:@docx-editor\.dev\/(?:core|react|i18n)\/dist\/[^/]+|pdfjs-dist\/build\/pdf\.worker)\.m?js$/;
 const partPattern = /\?lingfern-part=(\d+)$/;
 const dataId = /^\0lingfern-data:/;
 const dataPrefix = '\0lingfern-data:';
+const languageModel = /\/node_modules\/eld\/src\/ngrams\/extrasmall\.js$/;
 
 // Preserve the default JSON export and record order at the original lazy import boundary.
-export function dictionaryModule(text: string, name: string, files: Map<string, string>) {
+export function dictionaryModule(text: string, name: string, files: Map<string, string>, namedExport?: string) {
   const imports: string[] = [];
   function part(value: unknown) {
     const local = 'data' + imports.length;
@@ -24,6 +50,10 @@ export function dictionaryModule(text: string, name: string, files: Map<string, 
     return local;
   }
 
+  if (namedExport) {
+    const parts = text.match(/[\s\S]{1,350000}/gu)!.map(part);
+    return imports.join('\n') + '\nexport const ' + namedExport + ' = JSON.parse([' + parts.join(',') + '].join(""));';
+  }
   const properties = Object.entries(JSON.parse(text)).map(([key, value]) => {
     const field = JSON.stringify(key) + ': ';
     if (Array.isArray(value) && JSON.stringify(value).length > 350_000) {
@@ -73,9 +103,14 @@ export function buildModules(): Plugin {
       },
     },
     load: {
-      filter: { id: [engines, partPattern, dataId, /\?dictionary$/] },
+      filter: { id: [engines, partPattern, dataId, languageModel, /\?dictionary$/] },
       async handler(id) {
         if (files.has(id)) return files.get(id);
+        // Keep ELD's static model in the tree feature and under the offline chunk limit.
+        if (languageModel.test(id)) {
+          const { ngramsData } = await import(pathToFileURL(id).href);
+          return dictionaryModule(JSON.stringify(ngramsData),'tree-language',files,'ngramsData');
+        }
         if (id.endsWith('?dictionary')) {
           const file = id.split('?')[0];
           const name = dictionaries.get(file);
@@ -120,13 +155,20 @@ function engineName(id: string) {
 export const featureChunks: Rolldown.CodeSplittingGroup[] = [
   { name: engineName, debugName: 'engines', test: partPattern, includeDependenciesRecursively: false },
   { name: id => id.slice(dataPrefix.length), debugName: 'dictionaries', test: dataId },
+  // Split at static imports in both the offline analysis worker and the tree editor.
+  { name: 'tree-inflections', test: /content\/tree-inflection-pos\.json$/ },
   { name: 'tree-lexicon', test: /src\/shared\/tree-lexicon\.ts$/ },
+  // The chart and model both use these rules. Keep them with the
+  // shared forms so the worker entry remains within the asset budget.
+  { name: 'tree-forms', test: /src\/shared\/tree-(?:forms|ranking|model-clauses)\.ts$/ },
   { name: 'corpus-data', test: /content\/corpus\/.*\.json$/, entriesAware: true, maxSize: 370_000 },
   { name: 'corpus-rules', test: /src\/core\/corpus[A-Z].+\.ts$/, entriesAware: true },
 ];
 
 export const browserChunks: Rolldown.CodeSplittingGroup[] = [
   { name: id => 'messages-' + id.split('/').at(-2), debugName: 'messages', test: /src\/locales\/(?!en\/)[^/]+\/messages\.json$/ },
+  // The public reader only needs the language list, not the lesson catalogue and its validators.
+  { name: 'languages', test: /src\/shared\/languages\.ts$/, includeDependenciesRecursively: false },
   // Keep shared validation outside the entry to avoid its async catalogue cycle.
   { name: 'content', test: /src\/shared\/content\.ts$/ },
   { name: 'app-shell', tags: ['$initial'], entriesAware: true },

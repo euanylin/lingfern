@@ -1,0 +1,301 @@
+# group / surface / structure / required features (tab-separated)
+negative	書かない	V(V:書く,-ない)	Polarity=Neg
+negative-past	書かなかった	V(V(V:書く,-ない),-た)	Polarity=Neg Tense=Past
+past	書いた	V(V:書く,-た)	Tense=Past
+te	書いて	V(V:書く,-て)	VerbForm=Conv
+polite-past	書きました	V(V(V:書く,-ます),-た)	Polite=Form Tense=Past
+polite	書きます	V(V:書く,-ます)	Polite=Form
+negative	読まない	V(V:読む,-ない)	Polarity=Neg
+negative-past	読まなかった	V(V(V:読む,-ない),-た)	Polarity=Neg Tense=Past
+past	読んだ	V(V:読む,-た)	Tense=Past
+te	読んで	V(V:読む,-て)	VerbForm=Conv
+polite-past	読みました	V(V(V:読む,-ます),-た)	Polite=Form Tense=Past
+polite	読みます	V(V:読む,-ます)	Polite=Form
+negative	話さない	V(V:話す,-ない)	Polarity=Neg
+negative-past	話さなかった	V(V(V:話す,-ない),-た)	Polarity=Neg Tense=Past
+past	話した	V(V:話す,-た)	Tense=Past
+te	話して	V(V:話す,-て)	VerbForm=Conv
+polite-past	話しました	V(V(V:話す,-ます),-た)	Polite=Form Tense=Past
+polite	話します	V(V:話す,-ます)	Polite=Form
+negative	行かない	V(V:行く,-ない)	Polarity=Neg
+negative-past	行かなかった	V(V(V:行く,-ない),-た)	Polarity=Neg Tense=Past
+past	行った	V(V:行く,-た)	Tense=Past
+te	行って	V(V:行く,-て)	VerbForm=Conv
+polite-past	行きました	V(V(V:行く,-ます),-た)	Polite=Form Tense=Past
+polite	行きます	V(V:行く,-ます)	Polite=Form
+negative	聞かない	V(V:聞く,-ない)	Polarity=Neg
+negative-past	聞かなかった	V(V(V:聞く,-ない),-た)	Polarity=Neg Tense=Past
+past	聞いた	V(V:聞く,-た)	Tense=Past
+te	聞いて	V(V:聞く,-て)	VerbForm=Conv
+polite-past	聞きました	V(V(V:聞く,-ます),-た)	Polite=Form Tense=Past
+polite	聞きます	V(V:聞く,-ます)	Polite=Form
+negative	走らない	V(V:走る,-ない)	Polarity=Neg
+negative-past	走らなかった	V(V(V:走る,-ない),-た)	Polarity=Neg Tense=Past
+past	走った	V(V:走る,-た)	Tense=Past
+te	走って	V(V:走る,-て)	VerbForm=Conv
+polite-past	走りました	V(V(V:走る,-ます),-た)	Polite=Form Tense=Past
+polite	走ります	V(V:走る,-ます)	Polite=Form
+negative	買わない	V(V:買う,-ない)	Polarity=Neg
+negative-past	買わなかった	V(V(V:買う,-ない),-た)	Polarity=Neg Tense=Past
+past	買った	V(V:買う,-た)	Tense=Past
+te	買って	V(V:買う,-て)	VerbForm=Conv
+polite-past	買いました	V(V(V:買う,-ます),-た)	Polite=Form Tense=Past
+polite	買います	V(V:買う,-ます)	Polite=Form
+negative	遊ばない	V(V:遊ぶ,-ない)	Polarity=Neg
+negative-past	遊ばなかった	V(V(V:遊ぶ,-ない),-た)	Polarity=Neg Tense=Past
+past	遊んだ	V(V:遊ぶ,-た)	Tense=Past
+te	遊んで	V(V:遊ぶ,-て)	VerbForm=Conv
+polite-past	遊びました	V(V(V:遊ぶ,-ます),-た)	Polite=Form Tense=Past
+polite	遊びます	V(V:遊ぶ,-ます)	Polite=Form
+negative	待たない	V(V:待つ,-ない)	Polarity=Neg
+negative-past	待たなかった	V(V(V:待つ,-ない),-た)	Polarity=Neg Tense=Past
+past	待った	V(V:待つ,-た)	Tense=Past
+te	待って	V(V:待つ,-て)	VerbForm=Conv
+polite-past	待ちました	V(V(V:待つ,-ます),-た)	Polite=Form Tense=Past
+polite	待ちます	V(V:待つ,-ます)	Polite=Form
+negative	死なない	V(V:死ぬ,-ない)	Polarity=Neg
+negative-past	死ななかった	V(V(V:死ぬ,-ない),-た)	Polarity=Neg Tense=Past
+past	死んだ	V(V:死ぬ,-た)	Tense=Past
+te	死んで	V(V:死ぬ,-て)	VerbForm=Conv
+polite-past	死にました	V(V(V:死ぬ,-ます),-た)	Polite=Form Tense=Past
+polite	死にます	V(V:死ぬ,-ます)	Polite=Form
+negative	泳がない	V(V:泳ぐ,-ない)	Polarity=Neg
+negative-past	泳がなかった	V(V(V:泳ぐ,-ない),-た)	Polarity=Neg Tense=Past
+past	泳いだ	V(V:泳ぐ,-た)	Tense=Past
+te	泳いで	V(V:泳ぐ,-て)	VerbForm=Conv
+polite-past	泳ぎました	V(V(V:泳ぐ,-ます),-た)	Polite=Form Tense=Past
+polite	泳ぎます	V(V:泳ぐ,-ます)	Polite=Form
+negative	帰らない	V(V:帰る,-ない)	Polarity=Neg
+negative-past	帰らなかった	V(V(V:帰る,-ない),-た)	Polarity=Neg Tense=Past
+past	帰った	V(V:帰る,-た)	Tense=Past
+te	帰って	V(V:帰る,-て)	VerbForm=Conv
+polite-past	帰りました	V(V(V:帰る,-ます),-た)	Polite=Form Tense=Past
+polite	帰ります	V(V:帰る,-ます)	Polite=Form
+negative	作らない	V(V:作る,-ない)	Polarity=Neg
+negative-past	作らなかった	V(V(V:作る,-ない),-た)	Polarity=Neg Tense=Past
+past	作った	V(V:作る,-た)	Tense=Past
+te	作って	V(V:作る,-て)	VerbForm=Conv
+polite-past	作りました	V(V(V:作る,-ます),-た)	Polite=Form Tense=Past
+polite	作ります	V(V:作る,-ます)	Polite=Form
+negative	取らない	V(V:取る,-ない)	Polarity=Neg
+negative-past	取らなかった	V(V(V:取る,-ない),-た)	Polarity=Neg Tense=Past
+past	取った	V(V:取る,-た)	Tense=Past
+te	取って	V(V:取る,-て)	VerbForm=Conv
+polite-past	取りました	V(V(V:取る,-ます),-た)	Polite=Form Tense=Past
+polite	取ります	V(V:取る,-ます)	Polite=Form
+negative	立たない	V(V:立つ,-ない)	Polarity=Neg
+negative-past	立たなかった	V(V(V:立つ,-ない),-た)	Polarity=Neg Tense=Past
+past	立った	V(V:立つ,-た)	Tense=Past
+te	立って	V(V:立つ,-て)	VerbForm=Conv
+polite-past	立ちました	V(V(V:立つ,-ます),-た)	Polite=Form Tense=Past
+polite	立ちます	V(V:立つ,-ます)	Polite=Form
+negative	見ない	V(V:見る,-ない)	Polarity=Neg
+negative-past	見なかった	V(V(V:見る,-ない),-た)	Polarity=Neg Tense=Past
+past	見た	V(V:見る,-た)	Tense=Past
+te	見て	V(V:見る,-て)	VerbForm=Conv
+polite-past	見ました	V(V(V:見る,-ます),-た)	Polite=Form Tense=Past
+polite	見ます	V(V:見る,-ます)	Polite=Form
+negative	寝ない	V(V:寝る,-ない)	Polarity=Neg
+negative-past	寝なかった	V(V(V:寝る,-ない),-た)	Polarity=Neg Tense=Past
+past	寝た	V(V:寝る,-た)	Tense=Past
+te	寝て	V(V:寝る,-て)	VerbForm=Conv
+polite-past	寝ました	V(V(V:寝る,-ます),-た)	Polite=Form Tense=Past
+polite	寝ます	V(V:寝る,-ます)	Polite=Form
+negative	着ない	V(V:着る,-ない)	Polarity=Neg
+negative-past	着なかった	V(V(V:着る,-ない),-た)	Polarity=Neg Tense=Past
+past	着た	V(V:着る,-た)	Tense=Past
+te	着て	V(V:着る,-て)	VerbForm=Conv
+polite-past	着ました	V(V(V:着る,-ます),-た)	Polite=Form Tense=Past
+polite	着ます	V(V:着る,-ます)	Polite=Form
+negative	開けない	V(V:開ける,-ない)	Polarity=Neg
+negative-past	開けなかった	V(V(V:開ける,-ない),-た)	Polarity=Neg Tense=Past
+past	開けた	V(V:開ける,-た)	Tense=Past
+te	開けて	V(V:開ける,-て)	VerbForm=Conv
+polite-past	開けました	V(V(V:開ける,-ます),-た)	Polite=Form Tense=Past
+polite	開けます	V(V:開ける,-ます)	Polite=Form
+negative	教えない	V(V:教える,-ない)	Polarity=Neg
+negative-past	教えなかった	V(V(V:教える,-ない),-た)	Polarity=Neg Tense=Past
+past	教えた	V(V:教える,-た)	Tense=Past
+te	教えて	V(V:教える,-て)	VerbForm=Conv
+polite-past	教えました	V(V(V:教える,-ます),-た)	Polite=Form Tense=Past
+polite	教えます	V(V:教える,-ます)	Polite=Form
+negative	起きない	V(V:起きる,-ない)	Polarity=Neg
+negative-past	起きなかった	V(V(V:起きる,-ない),-た)	Polarity=Neg Tense=Past
+past	起きた	V(V:起きる,-た)	Tense=Past
+te	起きて	V(V:起きる,-て)	VerbForm=Conv
+polite-past	起きました	V(V(V:起きる,-ます),-た)	Polite=Form Tense=Past
+polite	起きます	V(V:起きる,-ます)	Polite=Form
+negative	使わない	V(V:使う,-ない)	Polarity=Neg
+negative-past	使わなかった	V(V(V:使う,-ない),-た)	Polarity=Neg Tense=Past
+past	使った	V(V:使う,-た)	Tense=Past
+te	使って	V(V:使う,-て)	VerbForm=Conv
+polite-past	使いました	V(V(V:使う,-ます),-た)	Polite=Form Tense=Past
+polite	使います	V(V:使う,-ます)	Polite=Form
+negative	飲まない	V(V:飲む,-ない)	Polarity=Neg
+negative-past	飲まなかった	V(V(V:飲む,-ない),-た)	Polarity=Neg Tense=Past
+past	飲んだ	V(V:飲む,-た)	Tense=Past
+te	飲んで	V(V:飲む,-て)	VerbForm=Conv
+polite-past	飲みました	V(V(V:飲む,-ます),-た)	Polite=Form Tense=Past
+polite	飲みます	V(V:飲む,-ます)	Polite=Form
+negative	しない	V(V:する,-ない)	Polarity=Neg
+negative-past	しなかった	V(V(V:する,-ない),-た)	Polarity=Neg Tense=Past
+past	した	V(V:する,-た)	Tense=Past
+te	して	V(V:する,-て)	VerbForm=Conv
+polite-past	しました	V(V(V:する,-ます),-た)	Polite=Form Tense=Past
+polite	します	V(V:する,-ます)	Polite=Form
+negative	来ない	V(V:来る,-ない)	Polarity=Neg
+negative-past	来なかった	V(V(V:来る,-ない),-た)	Polarity=Neg Tense=Past
+past	来た	V(V:来る,-た)	Tense=Past
+te	来て	V(V:来る,-て)	VerbForm=Conv
+polite-past	来ました	V(V(V:来る,-ます),-た)	Polite=Form Tense=Past
+polite	来ます	V(V:来る,-ます)	Polite=Form
+adj	大きかった	Adj(Adj:大きい,-た)	Tense=Past
+adj-neg	大きくない	Adj(Adj:大きい,-ない)	Polarity=Neg
+adj	小さかった	Adj(Adj:小さい,-た)	Tense=Past
+adj-neg	小さくない	Adj(Adj:小さい,-ない)	Polarity=Neg
+adj	高かった	Adj(Adj:高い,-た)	Tense=Past
+adj-neg	高くない	Adj(Adj:高い,-ない)	Polarity=Neg
+adj	安かった	Adj(Adj:安い,-た)	Tense=Past
+adj-neg	安くない	Adj(Adj:安い,-ない)	Polarity=Neg
+adj	暑かった	Adj(Adj:暑い,-た)	Tense=Past
+adj-neg	暑くない	Adj(Adj:暑い,-ない)	Polarity=Neg
+adj	寒かった	Adj(Adj:寒い,-た)	Tense=Past
+adj-neg	寒くない	Adj(Adj:寒い,-ない)	Polarity=Neg
+adj	新しかった	Adj(Adj:新しい,-た)	Tense=Past
+adj-neg	新しくない	Adj(Adj:新しい,-ない)	Polarity=Neg
+adj	古かった	Adj(Adj:古い,-た)	Tense=Past
+adj-neg	古くない	Adj(Adj:古い,-ない)	Polarity=Neg
+adj	白かった	Adj(Adj:白い,-た)	Tense=Past
+adj-neg	白くない	Adj(Adj:白い,-ない)	Polarity=Neg
+adj	赤かった	Adj(Adj:赤い,-た)	Tense=Past
+adj-neg	赤くない	Adj(Adj:赤い,-ない)	Polarity=Neg
+voice	書かれる	V(V:書く,-れる)	Voice=Pass
+causative	書かせる	V(V:書く,-せる)	Voice=Cau
+caus-pass	書かせられた	V(V(V(V:書く,-せる),-られる),-た)	Voice=Pass Tense=Past
+voice	読まれる	V(V:読む,-れる)	Voice=Pass
+causative	読ませる	V(V:読む,-せる)	Voice=Cau
+caus-pass	読ませられた	V(V(V(V:読む,-せる),-られる),-た)	Voice=Pass Tense=Past
+voice	話される	V(V:話す,-れる)	Voice=Pass
+causative	話させる	V(V:話す,-せる)	Voice=Cau
+caus-pass	話させられた	V(V(V(V:話す,-せる),-られる),-た)	Voice=Pass Tense=Past
+voice	行かれる	V(V:行く,-れる)	Voice=Pass
+causative	行かせる	V(V:行く,-せる)	Voice=Cau
+caus-pass	行かせられた	V(V(V(V:行く,-せる),-られる),-た)	Voice=Pass Tense=Past
+voice	聞かれる	V(V:聞く,-れる)	Voice=Pass
+causative	聞かせる	V(V:聞く,-せる)	Voice=Cau
+caus-pass	聞かせられた	V(V(V(V:聞く,-せる),-られる),-た)	Voice=Pass Tense=Past
+voice	走られる	V(V:走る,-れる)	Voice=Pass
+causative	走らせる	V(V:走る,-せる)	Voice=Cau
+caus-pass	走らせられた	V(V(V(V:走る,-せる),-られる),-た)	Voice=Pass Tense=Past
+voice	買われる	V(V:買う,-れる)	Voice=Pass
+causative	買わせる	V(V:買う,-せる)	Voice=Cau
+caus-pass	買わせられた	V(V(V(V:買う,-せる),-られる),-た)	Voice=Pass Tense=Past
+voice	遊ばれる	V(V:遊ぶ,-れる)	Voice=Pass
+causative	遊ばせる	V(V:遊ぶ,-せる)	Voice=Cau
+caus-pass	遊ばせられた	V(V(V(V:遊ぶ,-せる),-られる),-た)	Voice=Pass Tense=Past
+voice	待たれる	V(V:待つ,-れる)	Voice=Pass
+causative	待たせる	V(V:待つ,-せる)	Voice=Cau
+caus-pass	待たせられた	V(V(V(V:待つ,-せる),-られる),-た)	Voice=Pass Tense=Past
+voice	死なれる	V(V:死ぬ,-れる)	Voice=Pass
+causative	死なせる	V(V:死ぬ,-せる)	Voice=Cau
+caus-pass	死なせられた	V(V(V(V:死ぬ,-せる),-られる),-た)	Voice=Pass Tense=Past
+simple	猫
+simple	犬
+simple	山
+simple	川
+simple	水
+simple	海
+simple	本
+simple	人
+simple	口
+simple	花
+simple	木
+simple	魚
+simple	机
+simple	鳥
+simple	皿
+simple	町
+simple	空
+simple	車
+simple	雪
+simple	家
+simple	耳
+simple	目
+simple	猿
+simple	兎
+simple	駅
+simple	茶
+simple	火
+simple	橋
+simple	風
+simple	月
+simple	日
+simple	竹
+simple	米
+simple	友
+simple	道
+simple	夢
+simple	朝
+simple	夜
+simple	子
+simple	服
+simple	傘
+simple	紙
+simple	箱
+simple	神
+simple	赤
+simple	春
+simple	夏
+simple	秋
+simple	冬
+simple	靴
+challenge	ヌベザった
+challenge	ヌベザない
+challenge	ヌベザました
+challenge	ヌベザかった
+challenge	ヌベザられる
+challenge	チョラプった
+challenge	チョラプない
+challenge	チョラプました
+challenge	チョラプかった
+challenge	チョラプられる
+challenge	ムメソった
+challenge	ムメソない
+challenge	ムメソました
+challenge	ムメソかった
+challenge	ムメソられる
+challenge	ジェズコった
+challenge	ジェズコない
+challenge	ジェズコました
+challenge	ジェズコかった
+challenge	ジェズコられる
+challenge	ポイヌった
+challenge	ポイヌない
+challenge	ポイヌました
+challenge	ポイヌかった
+challenge	ポイヌられる
+challenge	ダガズった
+challenge	ダガズない
+challenge	ダガズました
+challenge	ダガズかった
+challenge	ダガズられる
+challenge	ミエボった
+challenge	ミエボない
+challenge	ミエボました
+challenge	ミエボかった
+challenge	ミエボられる
+challenge	ヘキプった
+challenge	ヘキプない
+challenge	ヘキプました
+challenge	ヘキプかった
+challenge	ヘキプられる
+challenge	ホセヌった
+challenge	ホセヌない
+challenge	ホセヌました
+challenge	ホセヌかった
+challenge	ホセヌられる
+challenge	ズカワった
+challenge	ズカワない
+challenge	ズカワました
+challenge	ズカワかった
+challenge	ズカワられる

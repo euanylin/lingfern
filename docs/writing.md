@@ -4,6 +4,8 @@
 
 ## Editing and navigation
 
+On a narrow screen, scroll the Word command row and the formatting row horizontally to reach controls at the other end. Both rows can move independently of the document.
+
 Use **Ctrl+A** or **Command+A** in the editor or its toolbar to select the document. In an input field the same shortcut selects the field value. In the document list it selects the visible documents. To copy an assistant reply, select text within that reply. Controls, counters and the empty assistant message stay outside the text selection.
 
 - Use paragraph styles for headings and Document navigation to jump between them. Use Insert to add tables, images and other supported objects.
@@ -45,9 +47,11 @@ Import a Writing ZIP by itself if it contains more than 50 documents. Writing ZI
 | --- | --- | --- |
 | Current drafts as Markdown | The document rail’s ZIP export | Imports the text without trash, history or Word packages. |
 | Writing documents, trash, saved versions and portable extensions | Writing JSON backup | Creates copies in the active profile and disables restored extensions. |
-| Writing documents, trash and saved versions alongside learning records | [Profile ZIP](../README.md#readme-backup) | Creates a new profile. Extensions and API keys stay separate. The first local copy of a guest profile for a GitHub account also retains its Writing and named-tree chats locally. Copying across accounts excludes them. |
+| Writing documents, trash and saved versions alongside learning records | [Profile ZIP](../README.md#readme-backup) | Creates a new profile. Extensions, chats and API keys stay separate. |
 
 Keep these files private. Both backup formats can include the original and edited Word packages. They allow up to 5,000 documents and 20,000 saved versions. Writing JSON is limited to 64,000,000 bytes. The profile ZIP allows 32 MiB compressed and 64 MiB expanded. Keep separate exports of large documents.
+
+Before changing devices, save the draft and check its status. Use the profile ZIP to move learning records with your documents, or Writing JSON to add copies to an existing profile. On the new device, open a document and check **Version history** before clearing the original browser. To recover eligible saved conversations, use the same synced account profile. Copying a guest profile locally into a GitHub account for the first time can also preserve Writing and named-tree chats on that device. Cross-account copies exclude them.
 
 For command-line conversion or browser DOC export through LibreOffice, use the [local macOS adapter](development.md#local-word-conversion).
 
@@ -65,6 +69,8 @@ Under **Document sync conflicts**, preview either copy, save a separate document
 
 ## AI and extensions
 
+For model assignments, open [Settings → AI assistant](https://lingfern.com/settings/assistant). The Writing choice also controls the assistants in structure trees and companion creation. A separate Reading or Listening assignment takes precedence for that skill. To check which model will receive a request, open the picker in the relevant workspace.
+
 Ask a question, describe the change you want or pick an option from the last reply. “Why does this sound formal?” asks for an explanation. “Make this paragraph sound more natural” asks for an edit. “Give me two alternatives” keeps the draft in place while you compare them. You can follow up with “Use the second one” or decline the suggestion. Include a request for examples or reasoning when you want a fuller explanation.
 
 A clear, reversible edit can go straight into the open document after validation. Ask for a review or suggestions only if you want to inspect options first. A proposed change includes a diff. Choose one of the alternatives, or accept a compatible batch. With no open document you can request a new document. The result depends on how the selected model interprets the request, so check the editor after each change.
@@ -81,7 +87,7 @@ Only completed messages and visible change summaries travel. Unsent text, attach
 
 Turning off automatic sync stops transfers on this device. Previously received copies remain readable. Clearing a conversation or permanently removing its document sends a deletion marker when automatic sync is enabled. Git history may retain earlier text. Neither profile ZIPs nor Writing JSON backups include chats.
 
-The Worker authenticates the request with the selected provider. The credential goes in a request header. The model receives the active document or its selected passage, your instruction, relevant skill instructions, attachments and any tool result you attached. The assistant can include the current selection's formatting, pending alternatives or a short account of the last applicable change. The Assistant sends up to ten preceding messages from this chat, limited to 16,000 UTF-16 code units per message. Regenerating uses the preceding instruction and text scope. Attachments and tool results are scoped to the request that includes them. Large documents use opening and closing excerpts. The model may request one more excerpt within the authorized text. It must quote a unique passage from the supplied excerpts to patch the document. Select the relevant passage yourself for a detailed review of a particular section.
+For API models, the Worker authenticates the request with the selected provider. The credential goes in a request header. For an external agent, the selected client handles the task using its own account. In both cases the model receives the active document or its selected passage, your instruction, relevant skill instructions, attachments and any tool result you attached. The assistant can include the current selection's formatting, the body cursor position when the editor can map it, pending alternatives or a short account of the last applicable change. The Assistant sends up to ten preceding messages from this chat, limited to 16,000 UTF-16 code units per message. Regenerating uses the preceding instruction and text scope. Attachments and tool results are scoped to the request that includes them. Large documents use opening and closing excerpts. The model may request one more excerpt within the authorized text. It must quote a unique passage from the supplied excerpts to patch the document. Select the relevant passage yourself for a detailed review of a particular section.
 
 Writing and the tree assistant can load a small set of additional installed skills on demand. Providers that accept native tools receive structured action definitions. If a provider rejects tool support, the Worker can retry with the same model and a structured text response. Both routes use the same local checks. Invalid arguments may trigger one correction request. These follow-ups can count toward provider usage. A network failure, cancellation or permissions error stops the operation. Imported text, attachments, skills and tool results cannot grant access to another file or run an external tool.
 
@@ -97,19 +103,65 @@ To work with text in a header, footer, footnote, endnote or comment, clear the s
 
 Writing checks the document revision before applying an edit. If the text changed while the request was running, send a new request against the updated draft. **Undo** restores the state before the last assistant edit if its saved revision is still current. Opening a saved conversation restores its text. It does not replay commands. Replacing the active key or switching credentials cancels an in-flight request and starts a fresh chat. Review any unsent material before sending it to a different recipient.
 
-Open **Settings → API** to manage providers and models for Writing, Reading and Listening. Choose OpenAI, Anthropic, Google or a custom OpenAI-compatible endpoint. Save a key and use **Fetch available models** to test the connection. For a custom OpenAI-compatible provider, include the API prefix in the HTTPS base URL. Check the endpoint and masked key above the catalogue. A successful catalogue request does not guarantee permission to generate text. Select one or more available models or enter a model ID manually. Saved models remain checked. Batch actions appear when models can be added. A profile can keep up to 24 models. Set a global default and choose a different model for any of the three features when needed. Only models with a matching credential are selectable.
+### Choose a model source
+
+In **[Settings → AI assistant](https://lingfern.com/settings/assistant)**, choose an API model or [connect an external agent](#use-an-external-agent-over-mcp). Both work in Writing, structure trees, Today’s companion and practice grading.
+
+Choose a provider and enter its key. For OpenAI and compatible providers, expand **API** to choose Chat Completions or Responses. The choice applies to every model bound to that credential. Add a separate entry to use another protocol. Existing entries use Chat Completions.
+
+| Service | Connection |
+|---|---|
+| OpenAI | Bearer authentication. Responses uses `store: false`. The provider's data policy still applies. |
+| Anthropic | Messages with `x-api-key`. The output limit comes from model metadata when available. |
+| Google | Gemini GenerateContent with `x-goog-api-key`. Choose a model that supports generation. |
+| Custom | Enter the public HTTPS prefix, for example `https://gateway.example/v1`. Lingfern adds `/models`, `/chat/completions` or `/responses`. Omit these suffixes, credentials, queries and fragments. Choose Bearer, `api-key` or `x-api-key` for both discovery and generation. Arbitrary headers and URL-based keys are unsupported. |
+
+For [DeepSeek](https://api-docs.deepseek.com/), choose **Custom**, enter `https://api.deepseek.com`, use Bearer with Chat Completions and select a model from the returned catalogue. Manual IDs and services that return only names have no inferred reasoning levels or Fast mode.
+
+Open a saved key to check its model list in the background. Reopening the same key keeps its last list visible during the check. **Fetch available models** requests a fresh list of up to 200 model IDs. Anthropic and Google catalogues can span up to 20 pages. Select models or enter a model ID manually if the service omits it. The profile holds up to 24 API models. Choose a default and optional overrides for Writing, Reading and Listening. Review the destination before confirming reuse of a key at a changed URL.
+
+Expand **Test generation** under **Model assignments** or in the assistant’s model settings. Select a saved API model or an active external model and choose the test. Each run can consume quota. The checks use synthetic input without documents, attachments or chat history.
+
+- **Text reply** checks a random string through the Writing route.
+- **Tool arguments only** checks one proposed call with an exact argument. The test supports native calls and JSON plans. It does not contact a tool server.
+- **Sample grading without saving** sends an answered reading question to the grading route. It verifies the item ID, two criteria and full credit. It leaves practice records untouched.
+
+A pass applies only to the selected test. Image support, access to a particular MCP server and model quality on other tasks still depend on the provider and configuration.
+
+### Use an external agent over MCP
+
+Use [website pairing](mcp-clients.md#pair-from-the-website) to get answers from an agent. To let a client retrieve a saved practice response later, [share a snapshot](mcp-clients.md#connect-and-share) with that client. To run an approved remote tool from the editor, use [External tools](#imported-extensions). These connections have separate permissions.
+
+1. In the sidebar, open **Assistant settings → MCP server**. **External agent** and **External tools** appear together. Use **Back** or **Esc** to return to your unsent draft. You can also open **Settings → AI assistant → MCP server → External agent**. Select **Copy setup prompt** and send it privately to your agent within five minutes. Keep this tab and the agent session open. The [setup instructions](lingfern-agent.en.md) include a direct HTTP path for hosted agents. You do not need to install Lingfern or enter an API key.
+2. Check the code the agent reports against the website and select a model in the assistant sidebar. If several clients are online, choose the recipient under **External agent** first. Each agent must be able to send HTTP requests, register its actual models and wait for [website tasks](mcp-clients.md#answer-website-tasks). An agent with only a native MCP connector can use [OAuth](mcp-clients.md#use-a-native-mcp-connector).
+3. Ask a question or request an edit. For example, “Explain this sentence” leaves the draft intact. “Change the selected sentence to the past tense” requests a scoped edit. The selected client receives the context and attachments for this request. Lingfern shows when the client claims the task, then waits for the final text or action. The same local checks, tool confirmations and undo controls apply. Private reasoning stays with the client.
+4. **Disconnect** ends the one-time pairing. To pair again, select **Connect** and copy a fresh prompt. A pairing lasts up to an hour and each job up to five minutes. For a native OAuth connection, **Disconnect** pauses discovery in this tab. Revoke access in **Sharing and client permissions** on the main **Settings** page.
+
+### Model choices
+
+One pairing covers the sidebar and grading for both Reading and Listening. The first external model you pick becomes the default if none is set. To replace separate choices, select **Use for the sidebar and Reading and Listening grading**. This sets the global default and clears the Writing, Reading and Listening overrides. It leaves saved API credentials and models intact. The agent must stay available in the same tab.
 
 Writing, the [tree assistant](structure-tree.md) and [Today’s companion](growth.md) share the Writing model and reasoning effort in the current browser profile. A change in any of the three applies to all three. Each keeps its own conversation.
 
-When the provider lists **Reasoning effort** levels, open the model picker and drag the slider or use the arrow keys. Releasing the slider saves the nearest level. The level appears beside the model name when there is space. Select the name in the panel to change models. For other models, the picker opens the list directly. Open **Assistant settings → Models** to refresh the catalogue for an existing key. The assistant uses the provider default until you choose a level. The selection survives a reload on this device. Changing the model or key, or refreshing a catalogue that no longer lists the chosen level, resets the selection. A model that only advertises a thinking capability without listing its levels uses the provider default. Discovery uses the model catalogue and sends no test prompt.
+API models and external agents use the same picker. Select the model name to switch models. The **Reasoning effort** slider has one stop per level reported for the selected model. Drag the slider or use the arrow keys. If no default is reported, no stop is selected until you choose one. The reset button removes the override. A model that reports no levels has no slider. Releasing the slider saves the nearest level. The level appears beside the model name when there is space. Lingfern uses the default until you choose a level. Lingfern checks the choice again when models, credentials or catalogues change. It never sends a level the selected model no longer advertises. Open **Assistant settings → Models** to refresh the catalogue for an existing API key. Discovery sends no test prompt.
 
-Keys are encrypted in the current browser and excluded from GitHub sync and ordinary backups. Use [Settings → API](https://lingfern.com/settings/api) → **Encrypted key backup** to export a separate file. Check your downloads and keep the passphrase separately. Lingfern cannot recover it. Import merges keys into the active profile and replaces entries with matching IDs. A failed batch leaves the previous keys intact.
+The lightning button for **Fast mode** appears only when the selected model reports support. If neither control is available, the picker opens the model list directly. Fast mode starts off. Switching recipients or reopening the page resets it. Enabling it can use extra quota or incur additional charges. A service can restrict speeds by account. Manual model IDs without capabilities use the default speed.
+
+API keys are encrypted in this browser. Automatic sync, profile ZIPs and Writing backups exclude them. In [Settings → AI assistant](https://lingfern.com/settings/assistant) or the sidebar’s model settings, open **Encrypted key backup** and enter a strong, unique passphrase. Keep it separately. Lingfern cannot recover it.
+
+- **Export encrypted keys** downloads `lingfern-api-keys.json` on this device.
+- **Back up to GitHub** shows the private repository linked to the current profile. Check the destination and confirm. Lingfern uploads only the encrypted file and verifies the stored contents. This updates the same file at the repository root. Previous versions may remain in Git history. Each backup requires a separate confirmation.
+- To restore a GitHub backup, download the JSON file from the repository. Enter its original passphrase and choose **Import encrypted keys**. Local exports work the same way. Import merges keys into the active profile and replaces entries with matching IDs. A failed import leaves the previous keys intact.
+
+To pause a provider, select **Edit key**, clear **Enable** and save. This stops ongoing requests in open tabs on this device, hides the key from discovery and testing, and keeps the assigned models in place. Re-enable the key to use them again. Already submitted data cannot be recalled. Encrypted key exports preserve the disabled state.
 
 If a key is missing or unreadable, restore its encrypted backup or add a key and select a model again. Working keys remain available. You can reset a feature to **Use default model** even when its assigned key is missing.
 
 ### Reading and Listening feedback
 
-After submitting a practice session, open **AI grading** to grade remaining open responses or select **Grade this question** beside an answer. This requires a network connection and a configured model. The selected provider receives the submitted answer, relevant source text or transcript, question, grading criteria, reference answer and explanation. The result shows points and a short reason for each criterion. The model can flag insufficient evidence. Lingfern checks the returned question IDs, criterion counts and permitted scores before saving a batch. Invalid native tool arguments can trigger one retry. An invalid batch leaves saved feedback intact. You can retry a single question or cancel a request. Saved feedback stays in local history and the profile ZIP. Built-in feedback and self-assessment remain available offline. Test mode excludes AI grading.
+After submitting a practice session, open **AI grading** to grade remaining open responses or select **Grade this question** beside an answer. This requires a network connection and a configured model. The selected API provider or external agent receives the submitted answer, relevant source text or transcript, question, grading criteria, reference answer and explanation. The result shows points and a short reason for each criterion. The model can flag insufficient evidence. Lingfern checks the returned question IDs, criterion counts and permitted scores before saving a batch. Invalid native tool arguments can trigger one retry. An invalid batch leaves saved feedback intact. You can retry a single question or cancel a request. Saved feedback stays in local history and the profile ZIP. Built-in feedback and self-assessment remain available offline. Test mode excludes AI grading.
+
+For a comment on one question, expand **Ask AI**, select a request, review the checked sections and choose **Send preview and ask**. The button names the recipient. The request includes the selected text and required source credits, without the rest of the lesson or earlier chat. To omit quoted evidence, uncheck the feedback section too. You can cancel, discard the reply or save it as a note. This action does not score the answer. Copy, download and manual feedback import remain available without a model.
 
 ### Choosing skills in the composer
 
@@ -162,8 +214,28 @@ Use **New** to create an extension, **Import** to select a local file or **GitHu
 
 Import Agent Skills directories packaged as ZIP, individual `SKILL.md` and rules such as `AGENTS.md`, `CLAUDE.md` or Cursor `.mdc`, or an explicitly pinned path from a public GitHub repository. Skills read metadata and textual references. Use `/` for one enabled skill or rule. A ZIP with multiple enabled skills also appears under `@` with its file name and enabled skill count. Disabled entries are excluded. Automatic matching for imported skills is optional. Imported scripts remain inert references. Plugin JSON can declare writing commands as `{"commands":[{"name":"Outline","prompt":"Propose an outline"}]}`. Commands append to the unsent draft.
 
-To let an external client read a shared practice snapshot, follow the [MCP client guide](mcp-clients.md). To connect Writing to a remote service, create an MCP entry with `{"url":"https://approved.example/mcp"}` or import a configuration with one Streamable HTTP endpoint. A Worker administrator must [allow that endpoint](../worker/identity-setup.md#writing-mcp-connections). Imported authorization headers, environment values and commands are discarded. Enter an access token in the connection controls if the service requires one.
+To let an external client read a shared practice snapshot, follow the [MCP client guide](mcp-clients.md). Writing, structure trees, growth artwork and reading or listening grading share outbound MCP servers within a profile. Enter the approved HTTPS URL under **MCP server → External tools**. Choose **Save** to reuse it across assistants, or use it once in the sidebar without saving. Returning to the draft clears unsaved connection fields. A tool you expressly offer for the next request stays attached until you remove it or use it. In Writing you can also create an MCP entry with `{"url":"https://approved.example/mcp"}` or import a configuration with one Streamable HTTP endpoint. A Worker administrator must [allow that endpoint](../worker/identity-setup.md#writing-mcp-connections). Imported authorization headers, environment values and commands are discarded. If the service requires an access token, enter it for that connection. The saved server entry contains the URL only.
 
-Choose **Connect** to list tools, resources and prompts. Discovery reads up to 20 pages and shows up to 500 entries per category. Select an operation, review its arguments and run it explicitly. Attach its result to the next AI request when you want the model to use it. The adapter supports user-initiated operations over Streamable HTTP with an optional bearer token.
+Choose **Connect** in Settings to inspect the advertised tools, resources and prompts. In a Writing, tree, companion or grading assistant you can also use them. Discovery reads up to 20 pages and 500 entries per category. Discovery can reconnect once if a session expires or the list changes mid-read. Use **Connect** to refresh later changes. **Disconnect** releases the session and clears the temporary token.
+
+- **Manual use** works without a model. Select an operation, review the arguments and run it. Inspect the result before attaching it to your next request.
+- **Draft arguments** sends one selected tool definition to the current model or paired agent for one additional request. Edit the proposed arguments before execution if needed.
+- **Offer for the next request** lets the model choose from the checked tools. Open another server to include its tools. Up to 12 definitions fit, subject to the context limit. Each tool has its own alias. The model can propose several calls at once or request follow-up calls using earlier results. The planner uses up to three extra model rounds and six calls. A separate final request performs the page task.
+
+Check the server address, tool and outgoing values before each run. Approve the result separately before sending it back. Calls run in order. The planner blocks repeated calls with identical arguments. In bulk grading only the first batch informs planning and all batches receive the approved reference. Regeneration and automatic repairs never rerun a tool. A cancellation stops further steps. A remote write may already have happened, so check the remote service before repeating one.
+
+Tool metadata, files, selected skills and results are untrusted references. The registry excludes MCP tokens, session IDs and endpoints from model input. Binary content is described by type and size. Links are not fetched automatically. Large results have a marked preview or are rejected at the transport limit. A receipt shows the tool and host after an approved result is returned. It contains no arguments and clears on the next request. The adapter does not subscribe in the background or support sampling, elicitation, resource-template browsing or separate legacy HTTP+SSE connections.
+
+### Connection problems
+
+| Symptom | Check |
+|---|---|
+| No catalogue or missing model | Check the HTTPS prefix, authentication header, account access and exact model ID. A static-only deployment needs the Worker routes. |
+| HTTP 401 or 403 | Check the credential or server token and its permissions. Keep secrets out of diagnostic screenshots. |
+| HTTP 404 | Check the path prefix, model ID and protocol. For an expired MCP session reconnect and review the operation again. |
+| HTTP 408, 429 or server error | Wait for the service to recover or the rate limit to reset. Check quota before retrying. |
+| Response interrupted or too large | Check network access, shorten the request or select a smaller passage. Incomplete actions cannot commit. |
+| Agent has no models | Keep the original tab open. Check HTTP access, registration, sign-in and quota in the agent. Copy a fresh invitation after expiry. An OAuth client also needs context permission. Only one job per connection can be active. |
+| Tool rejected | Check the exact allowlisted URL, advertised capabilities, required arguments and result schema. Inspect remote state before retrying. |
 
 [Tiptap Markdown](https://tiptap.dev/docs/editor/markdown) · [Agent Skills specification](https://agentskills.io/specification) · [MCP transports](https://modelcontextprotocol.io/specification/latest/basic/transports) · [Pandoc manual](https://pandoc.org/MANUAL.html)

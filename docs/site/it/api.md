@@ -1,0 +1,16 @@
+---
+title: "Configurare una chiave API e un modello"
+description: "Aggiungi le credenziali e verifica separatamente l’elenco dei modelli e una breve risposta."
+---
+
+1. In [Impostazioni](https://lingfern.com/settings) → [Assistente IA](https://lingfern.com/settings/assistant) scegli **Aggiungi chiave** sotto **Chiavi API**. Verifica fornitore e indirizzo del servizio. Inserisci la chiave solo nel campo dedicato.
+2. Scegli il protocollo supportato. Un servizio compatibile con OpenAI può usare Chat Completions o Responses. Salva e scegli **Ottieni i modelli disponibili** oppure inserisci l’ID indicato dal fornitore.
+3. In **Modelli per funzionalità** assegna un modello alla barra laterale. Per correggere lettura e ascolto puoi usare il modello predefinito o modelli separati.
+4. Se accetti di consumare credito, premi **Prova generazione** per richiedere una breve risposta.
+
+## Il modello appare ma non risponde {#check}
+
+Elencare i modelli e generare testo sono richieste diverse. Controlla che la chiave sia attiva e verifica protocollo, ID del modello e credito. Non incollare chiavi in chat o segnalazioni di errori.
+
+> [!TIP]
+> La sincronizzazione ordinaria e lo ZIP del profilo escludono le chiavi. Per trasferirle usa **Backup cifrato delle chiavi** e conserva il file cifrato separato dalla frase segreta.

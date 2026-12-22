@@ -356,3 +356,28 @@ it('exposes no editing tools for a read-only document and never includes a rejec
     expect(JSON.stringify(call)).not.toContain('never-forward');
   }
 });
+
+it.each([
+  ['openai',{service_tiers:[{id:'priority'}]},'priority','service_tier'],
+  ['custom',{supportsFastMode:true},'fast','service_tier'],
+  ['anthropic',{capabilities:{fast_mode:{supported:true}}},'fast','speed'],
+  ['google',{supportedServiceTiers:['priority']},'priority','serviceTier'],
+] as const)('discovers explicit fast support and opts in per request for %s',async(provider,metadata,tier,parameter)=>{
+  const account={provider,key:connection.key,...(provider==='custom' && {baseUrl:'https://gateway.example.com/v1'})};
+  const records=[{id:'fast-name-only'},{id:'real',...metadata},{id:'disabled',...metadata,supportsFastMode:false}];
+  const sent:Record<string,unknown>[]=[];
+  vi.stubGlobal('fetch',async (_url:string,init:RequestInit)=>{
+    if(init.method==='POST'){
+      sent.push(JSON.parse(String(init.body)));
+      return events(choice({content:'ok'},'stop'));
+    }
+    return Response.json(provider==='google'?{models:records.map(row=>({...row,name:row.id}))}:{data:records});
+  });
+  const route=async(endpoint:string,data:object)=>(await writingRoute(new Request('https://lingfern.com/api/writing/'+endpoint,{
+    method:'POST',headers:{Origin:'https://lingfern.com','Content-Type':'application/json'},body:JSON.stringify({...account,...data}),
+  }),{}))!;
+  expect(await (await route('models',{})).json()).toEqual({models:[{id:'disabled'},{id:'fast-name-only'},{id:'real',fast:tier}]});
+  for(const fast of [undefined,tier]) await route('generate',{model:'real',fast,anthropicMaxTokens:1024,messages:[{role:'user',content:'Hi'}]});
+  expect(sent[0]).not.toHaveProperty(parameter);
+  expect(sent[1][parameter]).toBe(tier);
+});

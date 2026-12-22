@@ -9,8 +9,16 @@ export function calendarMonth(word: string) {
   return short === 'sept' ? 8 : abbreviations.indexOf(short);
 }
 
-// The most specific date component heads the expression: day, or month when no day is present.
+// Keep the hour intact, even when a meridiem marker is printed without
+// a space. A standalone "am" still has its ordinary auxiliary reading.
+export function clockWithMeridiem(hour: string | undefined, marker: string) {
+  return /^[ap]\.?m\.?$/iu.test(marker) && !!hour && /^(?:0?[1-9]|1[0-2])(?::[0-5]\d(?::[0-5]\d)?)?$/u.test(hour);
+}
+
+// The time value heads its marker. For a date the day heads the
+// expression, or the month when no day is present.
 export function calendarDateHead(words: readonly string[]): number | undefined {
+  if (words.length === 2 && clockWithMeridiem(words[0], words[1])) return 0;
   const iso = words.length === 1 && /^([1-9]\d{3})-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/u.exec(words[0]);
   if (iso) return calendarDateHead([iso[3], months[Number(iso[2]) - 1], iso[1]]) !== undefined ? 0 : undefined;
   const parts = words.filter(word => word !== ',');

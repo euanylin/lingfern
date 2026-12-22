@@ -2,12 +2,14 @@ import { contentText } from '../../locales';
 import { savePracticeGrades, type Attempt, type Session } from '../../data/db';
 import { gradeContextSchema, gradingBatchLimit, parseGradeReply, type GradeContext } from '../../shared/aiGrading';
 import { questions, type Locale } from '../../shared/content';
-import type { WritingModel } from '../../shared/writingAi';
-import { validatedReply } from './provider';
+import { writingMessageLimit, type WritingModel } from '../../shared/writingAi';
+import { closeTools } from './toolLoop';
+import { resolveMcp, validatedReply, type McpInput } from './provider';
 import { containsCredential } from '../../shared/assistant';
+import { modelConnection, type AgentModel, type AgentCredential } from './agent';
 import type { Credential } from './useApiSettings';
 
-export function gradeBatches(session: Session, attempts: Attempt[], locale: Locale): GradeContext[] {
+export function gradeBatches(session: Session, attempts: Attempt[], locale: Locale, externalToolResult?: string): GradeContext[] {
   const all = questions(session.lesson);
   const items: GradeContext['items'] = [];
   const sources = new Map<string, string>();
@@ -36,34 +38,48 @@ export function gradeBatches(session: Session, attempts: Attempt[], locale: Loca
     });
   }
   const context = (items: GradeContext['items']): GradeContext => ({
-    skill: session.lesson.skill, locale, items, sources: [...new Set(items.map(item => item.source))].map(id => ({ id, text: sources.get(id)! })),
+    skill: session.lesson.skill, locale, items, ...(externalToolResult && {externalToolResult}), sources: [...new Set(items.map(item => item.source))].map(id => ({ id, text: sources.get(id)! })),
   });
-  const size = (value: GradeContext) => new TextEncoder().encode(JSON.stringify(value)).length;
+  const tooLarge = (value: GradeContext) => {
+    const text = JSON.stringify(value);
+    return text.length > writingMessageLimit || new TextEncoder().encode(text).length > (externalToolResult ? 150_000 : 80_000);
+  };
   const batches: GradeContext[] = [];
   let next: GradeContext['items'] = [];
   for (const item of items) {
     const group = [...next, item];
-    if (next.length && (group.length > gradingBatchLimit || size(context(group)) > 80_000)) {
+    if (next.length && (group.length > gradingBatchLimit || tooLarge(context(group)))) {
       batches.push(gradeContextSchema.parse(context(next)));
       next = [];
     }
     next.push(item);
-    if (size(context(next)) > 80_000) throw new Error('AI_GRADE_SIZE');
+    if (tooLarge(context(next))) throw new Error('AI_GRADE_SIZE');
   }
   if (next.length) batches.push(gradeContextSchema.parse(context(next)));
   return batches;
 }
 
 export async function requestPracticeGrades(session: Session, owner: string, attempts: Attempt[], locale: Locale,
-  model: WritingModel, credential: Credential, signal: AbortSignal, onBatch: (records: Attempt[], unable: string[]) => void,
-  keys:readonly string[] = [credential.key]) {
-  const matches = new Map(attempts.map(attempt => [attempt.questionId, attempt]));
-  for (const context of gradeBatches(session, attempts, locale)) {
-    signal.throwIfAborted();
+  model: WritingModel|AgentModel, credential: Credential|AgentCredential, signal: AbortSignal, onBatch: (records: Attempt[], unable: string[]) => void,
+  keys:readonly string[] = [credential.key], mcp?: McpInput, fast=false) {
+  let batches:GradeContext[];
+  try {
+    if (attempts.some(row=>row.sessionId!==session.id || row.profileId!==session.profileId || row.correct!==null)
+      || new Set(attempts.map(row=>row.questionId)).size!==attempts.length) throw Error('AI_GRADE_INVALID');
+    batches=gradeBatches(session,attempts,locale);
+  } catch (error) {closeTools(mcp);throw error;}
+  const matches = new Map(attempts.map(attempt => [attempt.questionId, structuredClone(attempt)]));
+  const body = (context: GradeContext) => {
     if (containsCredential(JSON.stringify(context),keys)) throw Error('SECRET');
-    const parsed = await validatedReply('/api/ai/grade', {
-      provider: model.provider, model: model.model, anthropicMaxTokens:model.anthropicMaxTokens, baseUrl: model.baseUrl, key: credential.key, context,
-    }, signal,text => {
+    return {...modelConnection(model,credential,undefined,fast),context};
+  };
+  if (!batches.length) {closeTools(mcp);return;}
+  const externalToolResult = await resolveMcp(mcp,'/api/ai/grade',() => body(batches[0]),signal);
+  // Account for the same approved reference in every batch, including JSON escaping.
+  const prepared = externalToolResult ? gradeBatches(session,attempts,locale,externalToolResult) : batches;
+  for (const context of prepared) {
+    signal.throwIfAborted();
+    const parsed = await validatedReply('/api/ai/grade', body(context), signal,text => {
       if (containsCredential(text,keys)) throw Error('SECRET');
       try { return parseGradeReply(text, context); } catch { throw Error('AI_GRADE_INVALID'); }
     },error => error instanceof Error && error.message === 'AI_GRADE_INVALID');
@@ -73,8 +89,8 @@ export async function requestPracticeGrades(session: Session, owner: string, att
     const grades = parsed.flatMap(item => {
       if (!('criteria' in item)) return [];
       const prior = matches.get(item.id)!;
-      return [{ attemptId: prior.id, expected: prior.aiGrade?.gradedAt,
-        grade: { criteria: item.criteria, advice: item.advice, model: model.model, gradedAt: stamped } }];
+      return [{ attemptId: prior.id,source:{questionId:prior.questionId,answer:prior.answer}, expected: prior.aiGrade?.gradedAt,
+        grade: { criteria: item.criteria, advice: item.advice, model: model.provider==='mcp' ? credential.id : model.model, gradedAt: stamped } }];
     });
     const saved = grades.length ? await savePracticeGrades(session.id, owner, grades, signal) : [];
     if (!signal.aborted) onBatch(saved, parsed.flatMap(item => 'unable' in item ? [item.unable] : []));

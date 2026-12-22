@@ -16,7 +16,7 @@
   .learning-grid{padding-bottom:0}
 }
 @media(max-width:1199px){
-  .question-sheet-scrim{display:block;position:fixed;inset:0;z-index:19;padding:0;border-radius:0;background:transparent;opacity:0;pointer-events:none;transition:opacity 260ms ease,background-color 0s 260ms,-webkit-backdrop-filter 0s 260ms,backdrop-filter 0s 260ms;-webkit-backdrop-filter:blur(0px);backdrop-filter:blur(0px)}
+  .question-sheet-scrim{display:block;position:fixed;inset:0;z-index:19;padding:0;border-radius:0;background:transparent;opacity:0;pointer-events:none;transition:opacity 260ms ease,background-color 260ms ease,-webkit-backdrop-filter 260ms ease,backdrop-filter 260ms ease;-webkit-backdrop-filter:blur(0px);backdrop-filter:blur(0px)}
 }
 @media(max-width:1199px){
   .question-sheet-scrim[data-open=true]{pointer-events:auto}
@@ -153,8 +153,8 @@
 .question-progress progress::-webkit-progress-bar{background:var(--progress-track);border-radius:999px}
 .question-progress progress::-webkit-progress-value{background:var(--accent);border-radius:999px}
 .question-progress progress::-moz-progress-bar{background:var(--accent);border-radius:999px}
-.material-workspace{min-width:0}.workspace-grid{align-items:start}.workspace-material{min-width:0}.workspace-material .reading-workspace{margin-top:0}.workspace-questions{min-width:0}.workspace-card{padding:0 0 16px;border-bottom:1px solid var(--line);margin:0 0 16px}.workspace-card summary{display:flex;align-items:center;justify-content:space-between;min-height:44px;padding:8px 0;cursor:pointer;color:var(--muted);font-size:.875rem;list-style:none}.workspace-card summary::-webkit-details-marker{display:none}.workspace-card summary::after{content:'⌄';font-size:1rem}.workspace-card[open] summary::after{transform:rotateX(180deg)}.workspace-card nav{display:grid;grid-template-columns:repeat(auto-fill,44px);gap:8px;max-height:28dvh;overflow:auto;max-width:100%;padding:4px;margin:0;scroll-padding:4px}.workspace-card button{color:var(--muted);position:relative;min-width:44px;width:100%;min-height:44px;height:44px;padding:0;border:2px solid transparent;border-radius:var(--corner-radius);background:var(--button-surface);font-size:.875rem;font-weight:500;line-height:1;white-space:nowrap;transform:none}.workspace-card button[data-answered=true]::after{content:'';position:absolute;inset-block-end:4px;inset-inline-end:4px;width:4px;height:4px;border-radius:50%;background:currentColor}.workspace-card button[data-answered=true]{background:var(--button-hover);color:var(--ink)}.workspace-card button[aria-current]{background:var(--accent);color:var(--on-accent);border-color:transparent;font-weight:600}.workspace-card button:focus-visible{outline:var(--focus-ring-width,2px) solid var(--focus);outline-offset:1px}.workspace-question{padding:0 0 20px;margin:0 0 20px;border-bottom:1px solid var(--line)}.workspace-question h2{white-space:pre-line}.workspace-save-status{margin:0 0 16px}.workspace-questions form>.primary{width:100%;min-height:48px}.workspace-review{padding:20px 0;border-bottom:1px solid var(--line)}.workspace-review cite{display:block}.workspace-question-actions .hint{font-size:.875rem}.workspace-question .sequence-order li{grid-template-columns:minmax(0,1fr) auto}.workspace-player .source a{overflow-wrap:anywhere}.gap-passage{line-height:2.1;white-space:pre-wrap}.inline-gap{display:inline-flex;align-items:center;gap:4px;max-width:100%;margin:0 4px;vertical-align:middle}.inline-gap>span{font-size:.8125rem;color:var(--muted)}.inline-gap textarea{line-height:1.4;border-radius:var(--corner-radius);width:9ch;max-width:100%;min-width:44px;min-height:44px;padding:6px;border-bottom:2px solid var(--control);background:var(--raised);color:var(--ink)}
-@media(hover:hover) and (pointer:fine){.question-sheet-content .submit:not(:disabled):hover{transform:translateY(-1px)}}
+.material-workspace{min-width:0}.workspace-grid{align-items:start}.workspace-material{min-width:0}.workspace-material .reading-workspace{margin-top:0}.workspace-questions{min-width:0}.workspace-card{padding:0 0 16px;border-bottom:1px solid var(--line);margin:0 0 16px}.workspace-card summary{display:flex;align-items:center;justify-content:space-between;min-height:44px;padding:8px 0;cursor:pointer;color:var(--muted);font-size:.875rem;list-style:none}.workspace-card summary::-webkit-details-marker{display:none}.workspace-card summary::after{content:'⌄';font-size:1rem}.workspace-card[open] summary::after{transform:rotateX(180deg)}.workspace-card nav{display:grid;grid-template-columns:repeat(auto-fill,44px);gap:8px;max-height:28dvh;overflow:auto;max-width:100%;padding:4px;margin:0;scroll-padding:4px}.workspace-card button{color:var(--muted);position:relative;min-width:44px;width:100%;min-height:44px;height:44px;padding:0;border:2px solid transparent;border-radius:var(--corner-radius);background:var(--button-surface);font-size:.875rem;font-weight:500;line-height:1;white-space:nowrap;transform:none}.workspace-card button[data-answered]::after{opacity:0;content:'';position:absolute;inset-block-end:4px;inset-inline-end:4px;width:4px;height:4px;border-radius:50%;background:currentColor}.workspace-card button[data-answered=true]::after{opacity:1}.workspace-card button[data-answered=true]{background:var(--button-hover);color:var(--ink)}.workspace-card button[aria-current]{background:var(--accent);color:var(--on-accent);border-color:transparent;font-weight:600}.workspace-card button:focus-visible{outline:var(--focus-ring-width,2px) solid var(--focus);outline-offset:1px}.workspace-question{padding:0 0 20px;margin:0 0 20px;border-bottom:1px solid var(--line)}.workspace-question h2{white-space:pre-line}.workspace-save-status{margin:0 0 16px}.workspace-questions form>.primary{width:100%;min-height:48px}.workspace-review{padding:20px 0;border-bottom:1px solid var(--line)}.workspace-review cite{display:block}.workspace-question-actions .hint{font-size:.875rem}.workspace-question .sequence-order li{grid-template-columns:minmax(0,1fr) auto}.workspace-player .source a{overflow-wrap:anywhere}.gap-passage{line-height:2.1;white-space:pre-wrap}.inline-gap{display:inline-flex;align-items:center;gap:4px;max-width:100%;margin:0 4px;vertical-align:middle}.inline-gap>span{font-size:.8125rem;color:var(--muted)}.inline-gap textarea{line-height:1.4;border-radius:var(--corner-radius);width:9ch;max-width:100%;min-width:44px;min-height:44px;padding:6px;border-bottom:2px solid var(--control);background:var(--raised);color:var(--ink)}
+@media(hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference){.question-sheet-content .submit:not(:disabled):hover{transform:translateY(-1px)}}
 @media(min-width:1200px) and (prefers-reduced-motion:no-preference){
   .workspace-grid:not(.listening-layout) .workspace-questions form>.primary{--button-hover-transform:translateY(-1px)}
 }
@@ -273,3 +273,26 @@
 .api-grade-controls :is(.button, .setting-trigger), .api-grade-review .button { min-block-size: 44px; max-inline-size: 100%; }
 .api-grade-review { display: grid; justify-items: start; gap: 6px; margin-block: 12px; }
 .api-grade-result > ol { padding-inline-start: 1.5em; }
+@media (prefers-reduced-motion: no-preference) {
+  .api-grade-result, .api-grade-controls > :is([role=status],[role=alert],.grade-model) {
+    transition: opacity 160ms ease;
+    @starting-style { opacity: .5; }
+  }
+}
+
+/* Keep the grip's hit area and the question numbers fixed while giving feedback. */
+@media(max-width:1199px) {
+  .question-panel[data-resizing=true] .question-sheet-resize>span{background:var(--accent)}
+}
+@media(prefers-reduced-motion:no-preference){
+  .question-sheet-resize>span{transition:transform 160ms var(--motion-out),background-color 140ms ease}
+  @media(hover:hover) and (pointer:fine){
+    :root:not([data-touch-input]) .question-sheet-resize:hover>span{transform:scaleX(1.1)}
+  }
+  .question-panel[data-resizing=true] .question-sheet-resize>span{transform:scaleX(1.2);transition-duration:100ms}
+  .workspace-card button[data-answered]::after{
+    transform:scale(.75);
+    transition:opacity 140ms ease,transform 160ms var(--motion-out)
+  }
+  .workspace-card button[data-answered=true]::after{transform:none}
+}

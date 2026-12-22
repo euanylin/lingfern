@@ -1,0 +1,219 @@
+# Additional examples frozen before the first run of this set. The compiler never reads it.
+# Each expected chain describes one analysis. Other linguistically valid analyses can miss.
+# A, D, N, V = adjective, adverb, noun, verb. Left-to-right, from base to word.
+[derivation]
+actif/A in- inactif/A -ité inactivité/N
+exact/A in- inexact/A -itude inexactitude/N
+discret/A in- indiscret/A -ment indiscrètement/D
+conscient/A in- inconscient/A -ment inconsciemment/D
+délicat/A in- indélicat/A -esse indélicatesse/N
+capable/A in- incapable/A -ité incapacité/N
+soluble/A in- insoluble/A -ité insolubilité/N
+valide/A in- invalide/A -ité invalidité/N
+dépendre/V -ant dépendant/A in- indépendant/A -ment indépendamment/D
+volontaire/A in- involontaire/A -ment involontairement/D
+probable/A im- improbable/A -ité improbabilité/N
+moral/A im- immoral/A -ité immoralité/N
+mature/A im- immature/A -ité immaturité/N
+partial/A im- impartial/A -ité impartialité/N
+précis/A im- imprécis/A -ment imprécisément/D
+parfait/A im- imparfait/A -ment imparfaitement/D
+réduire/V -ible réductible/A ir- irréductible/A
+remplacer/V -able remplaçable/A ir- irremplaçable/A
+remédier/V -able remédiable/A ir- irrémédiable/A
+réfuter/V -able réfutable/A ir- irréfutable/A
+séparer/V -able séparable/A in- inséparable/A
+opérer/V -able opérable/A in- inopérable/A
+accepter/V -able acceptable/A in- inacceptable/A
+aborder/V -able abordable/A in- inabordable/A
+excuser/V -able excusable/A in- inexcusable/A
+attaquer/V -able attaquable/A in- inattaquable/A
+toucher/V -able touchable/A in- intouchable/A
+désirer/V -able désirable/A in- indésirable/A
+imaginer/V -able imaginable/A in- inimaginable/A
+épuiser/V -able épuisable/A in- inépuisable/A
+courage/N -eux courageux/A -ment courageusement/D
+malice/N -ieux malicieux/A -ment malicieusement/D
+amour/N -eux amoureux/A -ment amoureusement/D
+envie/N -eux envieux/A -ment envieusement/D
+paresse/N -eux paresseux/A -ment paresseusement/D
+orgueil/N -eux orgueilleux/A -ment orgueilleusement/D
+délice/N -ieux délicieux/A -ment délicieusement/D
+grâce/N -ieux gracieux/A -ment gracieusement/D
+merveille/N -eux merveilleux/A -ment merveilleusement/D
+majesté/N -ueux majestueux/A -ment majestueusement/D
+luxe/N -ueux luxueux/A -ment luxueusement/D
+rigueur/N -eux rigoureux/A -ment rigoureusement/D
+vertu/N -eux vertueux/A -ment vertueusement/D
+soupçon/N -eux soupçonneux/A -ment soupçonneusement/D
+cérémonie/N -eux cérémonieux/A -ment cérémonieusement/D
+miracle/N -eux miraculeux/A -ment miraculeusement/D
+faveur/N -able favorable/A -ment favorablement/D
+mélodie/N -eux mélodieux/A -ment mélodieusement/D
+caprice/N -eux capricieux/A -ment capricieusement/D
+outrage/N -eux outrageux/A -ment outrageusement/D
+artifice/N -iel artificiel/A -ment artificiellement/D
+structure/N -el structurel/A -ment structurellement/D
+office/N -iel officiel/A -ment officiellement/D
+univers/N -el universel/A -ment universellement/D
+habitude/N -el habituel/A -ment habituellement/D
+fonction/N -el fonctionnel/A -ment fonctionnellement/D
+finance/N -ier financier/A -ment financièrement/D
+continent/N -al continental/A inter- intercontinental/A
+région/N -al régional/A -ment régionalement/D
+verbe/N -al verbal/A -ment verbalement/D
+public/A -ité publicité/N -aire publicitaire/A
+commune/N -al communal/A inter- intercommunal/A
+diplomatie/N -ique diplomatique/A -ment diplomatiquement/D
+alphabet/N -ique alphabétique/A -ment alphabétiquement/D
+géographie/N -ique géographique/A -ment géographiquement/D
+théorie/N -ique théorique/A -ment théoriquement/D
+politique/A -iser politiser/V -ation politisation/N
+technologie/N -ique technologique/A -ment technologiquement/D
+méthode/N -ique méthodique/A -ment méthodiquement/D
+système/N -atique systématique/A -ment systématiquement/D
+local/A -iser localiser/V -ation localisation/N
+robot/N -iser robotiser/V -ation robotisation/N
+spécial/A -iser spécialiser/V -ation spécialisation/N
+banal/A -iser banaliser/V -ation banalisation/N
+idéal/A -iser idéaliser/V -ation idéalisation/N
+neutre/A -iser neutraliser/V -ation neutralisation/N
+civil/A -iser civiliser/V -ation civilisation/N
+canal/N -iser canaliser/V -ation canalisation/N
+symbole/N -iser symboliser/V -ation symbolisation/N
+matériel/A -iser matérialiser/V -ation matérialisation/N
+[inflection]
+panier/N paniers Number=Plur
+lampe/N lampes Number=Plur
+trou/N trous Number=Plur
+vélo/N vélos Number=Plur
+malle/N malles Number=Plur
+étoile/N étoiles Number=Plur
+chemin/N chemins Number=Plur
+horloge/N horloges Number=Plur
+tasse/N tasses Number=Plur
+rivière/N rivières Number=Plur
+bateau/N bateaux Number=Plur
+morceau/N morceaux Number=Plur
+château/N châteaux Number=Plur
+caillou/N cailloux Number=Plur
+pou/N poux Number=Plur
+joujou/N joujoux Number=Plur
+lieu/N lieux Number=Plur
+bocal/N bocaux Number=Plur
+métal/N métaux Number=Plur
+corail/N coraux Number=Plur
+bleu/A bleues Gender=Fem Number=Plur
+court/A courtes Gender=Fem Number=Plur
+laid/A laides Gender=Fem Number=Plur
+lent/A lentes Gender=Fem Number=Plur
+épais/A épaisses Gender=Fem Number=Plur
+gris/A grises Gender=Fem Number=Plur
+jaloux/A jalouses Gender=Fem Number=Plur
+sec/A sèches Gender=Fem Number=Plur
+gros/A grosses Gender=Fem Number=Plur
+frais/A fraîches Gender=Fem Number=Plur
+bas/A basses Gender=Fem Number=Plur
+rouge/A rouges Number=Plur
+vif/A vives Gender=Fem Number=Plur
+haut/A hautes Gender=Fem Number=Plur
+gentil/A gentilles Gender=Fem Number=Plur
+fermer/V fermons Mood=Ind Tense=Pres Person=1 Number=Plur
+laver/V laveraient Mood=Cnd Person=3 Number=Plur
+quitter/V quitterons Mood=Ind Tense=Fut Person=1 Number=Plur
+tomber/V tombait Mood=Ind Tense=Imp Person=3 Number=Sing
+lever/V lèvent Mood=Ind Tense=Pres Person=3 Number=Plur
+lancer/V lançons Mood=Ind Tense=Pres Person=1 Number=Plur
+vendre/V vendra Mood=Ind Tense=Fut Person=3 Number=Sing
+décider/V décidiez Mood=Ind Tense=Imp Person=2 Number=Plur
+signer/V signées VerbForm=Part Gender=Fem Number=Plur
+tourner/V tournant VerbForm=Part Tense=Pres
+traverser/V traversent Mood=Ind Tense=Pres Person=3 Number=Plur
+cesser/V cesseraient Mood=Cnd Person=3 Number=Plur
+répondre/V répondons Mood=Ind Tense=Pres Person=1 Number=Plur
+agir/V agissait Mood=Ind Tense=Imp Person=3 Number=Sing
+obéir/V obéissons Mood=Ind Tense=Pres Person=1 Number=Plur
+valser/V valsaient Mood=Ind Tense=Imp Person=3 Number=Plur
+devoir/V devront Mood=Ind Tense=Fut Person=3 Number=Plur
+vivre/V vivait Mood=Ind Tense=Imp Person=3 Number=Sing
+valoir/V vaut Mood=Ind Tense=Pres Person=3 Number=Sing
+mourir/V mourront Mood=Ind Tense=Fut Person=3 Number=Plur
+entendre/V entendons Mood=Ind Tense=Pres Person=1 Number=Plur
+craindre/V craignaient Mood=Ind Tense=Imp Person=3 Number=Plur
+plaire/V plaît Mood=Ind Tense=Pres Person=3 Number=Sing
+envoyer/V enverrai Mood=Ind Tense=Fut Person=1 Number=Sing
+payer/V payées VerbForm=Part Gender=Fem Number=Plur
+[mixed]
+lutter/V -eur lutteur/N lutteurs Number=Plur
+tuer/V -eur tueur/N tueurs Number=Plur
+livrer/V -eur livreur/N livreurs Number=Plur
+défendre/V -eur défenseur/N défenseurs Number=Plur
+entraîner/V -eur entraîneur/N entraîneurs Number=Plur
+rêver/V -eur rêveur/N rêveurs Number=Plur
+tricher/V -eur tricheur/N tricheurs Number=Plur
+tromper/V -eur trompeur/N trompeurs Number=Plur
+sauter/V -eur sauteur/N sauteurs Number=Plur
+chasser/V -eur chasseur/N chasseurs Number=Plur
+prison/N -ier prisonnier/N prisonniers Number=Plur
+poule/N -et poulet/N poulets Number=Plur
+moto/N -ard motard/N motards Number=Plur
+flûte/N -iste flûtiste/N flûtistes Number=Plur
+art/N -iste artiste/N artistes Number=Plur
+banque/N -ier banquier/N banquiers Number=Plur
+accordéon/N -iste accordéoniste/N accordéonistes Number=Plur
+épice/N -ier épicier/N épiciers Number=Plur
+camion/N -ette camionnette/N camionnettes Number=Plur
+boîte/N -ier boîtier/N boîtiers Number=Plur
+brosser/V -age brossage/N brossages Number=Plur
+charger/V -ment chargement/N chargements Number=Plur
+trembler/V -ment tremblement/N tremblements Number=Plur
+ranger/V -ment rangement/N rangements Number=Plur
+traiter/V -ment traitement/N traitements Number=Plur
+roche/N -eux rocheux/A rocheuses Gender=Fem Number=Plur
+nuage/N -eux nuageux/A nuageuses Gender=Fem Number=Plur
+venin/N -eux venimeux/A venimeuses Gender=Fem Number=Plur
+orage/N -eux orageux/A orageuses Gender=Fem Number=Plur
+soie/N -eux soyeux/A soyeuses Gender=Fem Number=Plur
+monter/V re- remonter/V remontent Mood=Ind Person=3 Number=Plur
+grouper/V re- regrouper/V regroupait Tense=Imp Person=3 Number=Sing
+pousser/V re- repousser/V repoussera Tense=Fut Person=3 Number=Sing
+tenter/V re- retenter/V retenterai Tense=Fut Person=1 Number=Sing
+copier/V re- recopier/V recopierons Tense=Fut Person=1 Number=Plur
+placer/V dé- déplacer/V déplacent Person=3 Number=Plur
+brancher/V dé- débrancher/V débranchez Person=2 Number=Plur
+boucher/V dé- déboucher/V débouchait Tense=Imp Person=3 Number=Sing
+rouler/V dé- dérouler/V déroulent Person=3 Number=Plur
+coller/V dé- décoller/V décolleront Tense=Fut Person=3 Number=Plur
+[ambiguous]
+oser/V ose 1 3
+taper/V tape 1 3
+causer/V cause 1 3
+voter/V vote 1 3
+préférer/V préfère 1 3
+peser/V pèse 1 3
+glisser/V glisse 1 3
+hésiter/V hésite 1 3
+élever/V élève 1 3
+cacher/V cache 1 3
+couper/V coupais 1 2
+fêter/V fêtais 1 2
+laisser/V laissais 1 2
+verser/V versais 1 2
+fumer/V fumais 1 2
+saisir/V saisis 1 2
+remplir/V remplis 1 2
+détruire/V détruis 1 2
+rompre/V romps 1 2
+servir/V sers 1 2
+[simple]
+œuf noix prune raisin melon blé maïs lard navet ail
+été hiver automne avril mardi jeudi samedi heure mois année
+paix nord sud ouest froid air lac sable île pluie
+loup ours porc bœuf coq rat canard mule singe lapin
+jambe doigt front gorge peau menton coude tête langue sang
+[unknown]
+zavrotique larpinette prublevité chondariser smivelle trompix fleuvable inbérable trilusons marivions
+gloruchons déplavèrent frosibler capronnait gauventine mûlocité jauspaille taziment lambesque zeurion
+citrouille tomate vanille olive tigre girafe baleine hyène zèbre dauphin
+horizon paradis cuivre caoutchouc boulevard corbeau fourmi mouton pinson coton
+fromage palais volet moineau couteau cadeau marteau renard rideau manteau

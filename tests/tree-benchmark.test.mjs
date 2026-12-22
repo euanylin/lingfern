@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { compareDependencies, dependencyTokens, errorUpperBound, parseConllu } from '../scripts/tree-benchmark.mjs';
+import { clauseProfile, compareDependencies, dependencyTokens, errorUpperBound, parseConllu } from '../scripts/tree-benchmark.mjs';
 
 const source = '# sent_id = fixture-1\n# text = She left.\n1\tShe\tshe\tPRON\tPRP\t_\t2\tnsubj\t_\t_\n2\tleft\tleave\tVERB\tVBD\t_\t0\troot\t_\t_\n3\t.\t.\tPUNCT\t.\t_\t2\tpunct\t_\t_';
 
@@ -9,6 +9,19 @@ test('reads one rooted gold tree and rejects corrupt or duplicate annotations', 
   assert.throws(() => parseConllu(source + '\n\n' + source));
   assert.throws(() => parseConllu(source.replace('\t0\troot', '\t1\troot')));
   assert.throws(() => parseConllu(source.replace('\t2\tnsubj', '\t8\tnsubj')));
+});
+
+test('separates parallel clause edges from nesting and keeps the length boundaries inclusive', () => {
+  const make = length => Array.from({ length }, (_, i) => ({ head: i ? 1 : 0, relation: i ? 'obj' : 'root' }));
+  assert.equal(clauseProfile(make(24)).complex, false);
+  assert.equal(clauseProfile(make(25)).complex, true);
+  const tokens = make(16);
+  tokens[2].relation = 'acl:relcl';
+  tokens[7].relation = 'csubj:pass';
+  assert.deepEqual(clauseProfile(tokens), { clauses: 2, depth: 1, complex: true });
+  tokens[7].head = 6;
+  tokens[5].head = 3;
+  assert.deepEqual(clauseProfile(tokens.slice(0, 15)), { clauses: 2, depth: 2, complex: false });
 });
 
 test('counts wrong heads, labels, missing words and punctuation as whole-tree errors', () => {

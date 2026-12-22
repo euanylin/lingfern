@@ -220,6 +220,16 @@ test('a large image stays in DOCX without using up the Markdown budget', async (
   const saved = unzipSync(await saveWord(page));
   const image = Object.keys(saved).find(name => name.startsWith('word/media/') && name.endsWith('.png'))!;
   expect(Buffer.from(saved[image]).equals(data)).toBe(true);
+  await page.evaluate(() => { window.print = () => {}; });
+  await page.locator('#root .writing-file-trigger').click();
+  await page.getByRole('button', { name:'另存为', exact:true }).click();
+  await page.getByRole('button', { name:/^另存为:/ }).click();
+  await page.getByRole('listbox', { name:'另存为' }).locator('[data-value=pdf]').click();
+  await page.getByRole('button', { name:'打印 / 保存 PDF', exact:true }).click();
+  const printed = page.locator('.writing-print-sheet img');
+  await expect.poll(() => printed.evaluate(node => (node as HTMLImageElement).naturalWidth)).toBe(540);
+  await expect(printed).toHaveAttribute('width','80');
+  await page.evaluate(() => window.dispatchEvent(new Event('afterprint')));
 });
 
 test('a linked picture does not block editing or trigger a remote request', async ({ page }) => {

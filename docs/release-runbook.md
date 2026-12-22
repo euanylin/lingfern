@@ -18,6 +18,8 @@ A website publication request authorizes this sequence. Run the applicable local
 
 For documentation-only work outside the website build and served assets, use the [repository tests](../tests/repository.test.mjs). A standalone source publication needs its own authorized scope. The main-check exception below is limited to the verified website release sequence.
 
+The [agent setup text](lingfern-agent.en.md) ships inside Settings. [About, its credits and translated page descriptions](development.md#guides-and-about) also ship with the site, as do the notices under `public/`.
+
 Keep Checks and Deploy disabled on GitHub. Retain their [verification guards](../tests/ci-verification.test.mjs) and use least-privilege secrets. Enabling, dispatching or rerunning a workflow requires explicit maintainer authorization. Use `[skip ci]` as an additional commit guard.
 
 Resource/account/domain changes, new incompatible migrations, secret rotation, production data restoration, destructive actions or wider protection bypasses need their own explicit scope. Routine publication preserves the existing account, Worker, domain, bindings and stable secrets. Never request secret values in chat.

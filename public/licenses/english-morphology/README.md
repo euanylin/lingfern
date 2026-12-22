@@ -1,5 +1,7 @@
 # English morphology in Lingfern
 
+The [French](../french-morphology/README.md), [Italian, Spanish and Portuguese](../romance-morphology/README.md) and [German, Russian, Polish, Hungarian and Finnish](../paradigm-morphology/README.md) analyzers use the same graph traversal. Each linked notice documents the data, filtering, licences and rebuild steps.
+
 ## Algorithm
 
 Lingfern adapts the [Crosstem traversal](https://github.com/droidmaximus/crosstem/blob/f3be13059b6460dbfbb3debdb129b78ca3a1761d/rust/src/lib.rs) by Avinash Bhojanapalli. The [original MIT notice](Crosstem-MIT.txt) accompanies the implementation. Lingfern retains the breadth-first search over parent links and uses English family size as a ranking signal. It tracks the category and attachment history of each path, allows competing paths to reach the same base, and reconstructs intermediate constituents, compounds and inflections in TypeScript. The browser runs without a Python or Rust service.

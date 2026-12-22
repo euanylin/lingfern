@@ -1,0 +1,127 @@
+import type { Candidate, Category, Part, WordOptions } from './morphology-engine';
+import type { ParadigmLanguage } from './morphology-paradigms';
+
+const posNames:Record<string,Category>={
+  n:'N',noun:'N',nomen:'N',substantiv:'N',существительное:'N',rzeczownik:'N',főnév:'N',substantiivi:'N',名词:'N',名詞:'N',
+  v:'V',verb:'V',глагол:'V',czasownik:'V',ige:'V',verbi:'V',动词:'V',動詞:'V',
+  a:'Adj',adj:'Adj',adjective:'Adj',adjektiv:'Adj',прилагательное:'Adj',przymiotnik:'Adj',melléknév:'Adj',adjektiivi:'Adj',形容词:'Adj',形容詞:'Adj',
+  adv:'Adv',adverb:'Adv',adverbio:'Adv',наречие:'Adv',przysłówek:'Adv',határozószó:'Adv',adverbi:'Adv',副词:'Adv',副詞:'Adv',
+};
+const subjects:Record<ParadigmLanguage,Record<string,string>>={
+  de:{ich:'1s',du:'2s',er:'3s',es:'3s',wir:'1p',ihr:'2p',sie:'3'},
+  ru:{я:'1s',ты:'2s',он:'3sm',она:'3sf',оно:'3sn',мы:'1p',вы:'2p',они:'3p'},
+  pl:{ja:'1s',ty:'2s',on:'3sm',ona:'3sf',ono:'3sn',my:'1p',wy:'2p',oni:'3p',one:'3p'},
+  hu:{én:'1s',te:'2s',ő:'3s',mi:'1p',ti:'2p',ők:'3p'},
+  fi:{minä:'1s',sinä:'2s',hän:'3s',me:'1p',te:'2p',he:'3p'},
+};
+const governed:Partial<Record<ParadigmLanguage,Record<string,string>>>={
+  de:{mit:'Dat',bei:'Dat',dem:'Dat',aus:'Dat',nach:'Dat',von:'Dat',zum:'Dat',zu:'Dat',ohne:'Acc',für:'Acc',durch:'Acc',des:'Gen'},
+  ru:{без:'Gen',от:'Gen',для:'Gen',нет:'Gen',из:'Gen',до:'Gen',у:'Gen',к:'Dat',по:'Dat',над:'Ins',с:'Ins',перед:'Ins',о:'Loc',об:'Loc',в:'Loc',на:'Loc'},
+  pl:{bez:'Gen',do:'Gen',dla:'Gen',od:'Gen',ku:'Dat',dzięki:'Dat',przed:'Ins',z:'Ins',w:'Loc',o:'Loc',na:'Loc'},
+};
+
+function reading(tree:Part,capital:boolean) {
+  const {pos,features,operation}=tree.info;
+  const bases=tree.children.filter(p=>p.info.pos).map(p=>capital && p.info.pos==='N'?
+    p.label[0].toUpperCase()+p.label.slice(1):p.label);
+  const title=[pos,...bases,features||operation].filter(Boolean).join(' · ');
+  // The picker omits long undifferentiated titles. Keep the full feature
+  // bundle on the nodes and use its values for the compact description.
+  if(title.length<=80 || !features)return title;
+  const values=features.replace(/\b(?:Gender|Case|Number|Mood|Tense|Voice|VerbForm|Aspect|Animacy|Degree)=/g,'');
+  return [pos,...bases,values].join(' · ');
+}
+
+export function rankParadigms(id:ParadigmLanguage,word:string,choices:Candidate[],options:WordOptions,capital=false) {
+  const pos=posNames[options.pos?.trim().toLowerCase()??''];
+  const context=options.context?.normalize('NFC').toLowerCase()??'';
+  const tokens:string[]=context.match(/\p{L}+/gu)??[];
+  const index=tokens.indexOf(word);
+  const prior=index===0?'':tokens.at(index===-1?-1:index-1)??'';
+  const subject=subjects[id][prior];
+  const article=id==='de' && /^(?:der|die|das|den|dem|des|ein(?:e|er|en|em|es)?)$/.test(prior) ||
+    id==='hu' && /^(?:a|az|egy)$/.test(prior) ||
+    id==='pl' && /^(?:ten|ta|to|te|ci|tych|tego|tym)$/.test(prior) ||
+    id==='ru' && /^(?:этот|эта|эти|этой|тот|та|те)$/.test(prior) ||
+    id==='fi' && /^(?:tämä|tuo|nämä|nuo|ne)$/.test(prior);
+  const targetCase=governed[id]?.[prior];
+  const perfect=id==='de' && /^(?:haben|hast|hat|habe|habt|ist|sind|bin|bist|seid)$/.test(prior);
+  const plural=/plural|复数|複數|множественное|monikko|többes|liczba mnoga/.test(context) ||
+    article && /^(?:te|ci|tych|эти|те|nämä|nuo|ne)$/.test(prior);
+  const ranked=choices.map(({tree,score,uncertain})=>{
+    const {pos:tag,features='',operation}=tree.info;
+    const match=(key:string,value:string)=>features.includes(key+'='+value);
+    let priority=pos?pos===tag?80:-80:0;
+    // A citation form and an unrelated inflected word may be identical.
+    // Prefer an attested bare noun over e.g. a subjunctive or an invented
+    // clitic. Explicit POS, context and the zero convention override this.
+    if(!tree.children.length && tag==='N' && (score===2 || score===1 && id==='fi'))priority+=4;
+    if(operation==='zero inflection')priority+=options.convention==='zero'?8:-6;
+    const stem=tree.children.find(p=>p.info.pos);
+    if(tag==='V') {
+      if(subject) {
+        priority+=17;
+        if(match('Person',subject[0]))priority+=12;
+        if(subject[1] && match('Number',subject[1]==='p'?'Plur':'Sing'))priority+=8;
+        if(subject[2] && match('Gender',subject[2]==='f'?'Fem':subject[2]==='m'?'Masc':'Neut'))priority+=5;
+      }
+      if(match('Mood','Ind'))priority+=2;
+      if(match('Mood','Imp'))priority+=context.endsWith('!')?12:-2;
+      if(match('VerbForm','Part'))priority+=perfect?16:operation==='circumfixation'?5:id==='de'?3:1;
+      // Active Polish participles can also be lexical adjectives or
+      // nouns. Prefer the attested verbal analysis of a bare -ący form.
+      if(id==='pl' && match('VerbForm','Part') && match('Voice','Act') && /ąc[yae]$/.test(word))priority+=4;
+      if(id==='hu' && match('VerbForm','Part') && match('Tense','Pres') && /[óő]$/.test(word))priority+=4;
+      if(match('VerbForm','Vnoun'))priority-=2;
+      if(match('Definite','Def') && /^(?:a|az)$/.test(tokens[index+1]??''))priority+=5;
+      if(id==='de' && !capital && !features && /en$/.test(word))priority+=5;
+      if(id==='de' && !capital && stem && /^(?:sein|haben|werden|können|dürfen|müssen|wollen|sollen|mögen)$/.test(stem.label))priority+=4;
+      if(id==='hu' && stem?.label==='van')priority+=4;
+      if(id==='hu' && stem?.label==='menik')priority-=2;
+      if(id==='fi' && match('Mood','Cnd'))priority+=2;
+    }
+    if(tag==='N'){
+      if(article)priority+=13;
+      if(capital)priority+=4;
+      if(operation==='compound')priority+=2;
+      if(id==='de' && match('Number','Plur') && prior==='die')priority+=3;
+      if(id==='de' && operation==='inflection' && match('Number','Plur'))priority+=2;
+      if(id==='ru' && operation==='suppletion')priority+=3;
+      if(id==='pl' && match('Animacy','Anim'))priority+=1;
+      if(id==='fi' && operation==='derivation' && word.endsWith('minen'))priority+=3;
+      if((id==='fi' || id==='hu' && !match('Case','Nom')) &&
+        features.includes('Person[psor]') && operation==='inflection')priority+=3;
+    }
+    if(tag==='Adj' && features.includes('Degree='))priority+=5;
+    if(tag==='Adj' && features.includes('Case=') && (id==='pl' && /(?:[yi]mi|[yi]ch|ego|emu|ej)$/.test(word)
+      || id==='ru' && /(?:[ыи]ми|[ыи]х|[ое]го|[ое]му)$/.test(word)))priority+=3;
+    if(tag==='Adv' && operation==='derivation')priority+=2;
+    if(targetCase && match('Case',targetCase))priority+=16;
+    if(match('Case','Nom') && operation!=='zero inflection')priority+=1;
+    if(match('Number','Plur') && plural)priority+=9;
+    if(id==='de' && !features && tag==='N' && /(?:heit|keit|ung|schaft|nis)$/.test(word))priority+=3;
+    // For deverbal -er nouns a verbal source is stronger than a homograph.
+    if(id==='de' && tag==='N'){
+      const noun=features?stem:tree;
+      if(noun?.children[1]?.label==='-er' && noun.children[0].info.pos==='V')score+=3;
+    }
+    return {tree,reading:reading(tree,capital),priority,score,uncertain:uncertain||!!pos && pos!==tag};
+  });
+  if(ranked.length<=6)return ranked;
+  // One participle can fill all six slots with syncretic case readings.
+  // Keep the leading choices and leave room for independently supported
+  // categories unless the user or a strong contextual cue ruled them out.
+  ranked.sort((a,b)=>b.priority-a.priority || b.score-a.score);
+  const represented=new Set(ranked.slice(0,4).map(r=>r.tree.info.pos));
+  const alternatives:typeof ranked=[];
+  const cutoff=pos || context || capital?ranked[0].priority-3:0;
+  for(const choice of ranked.slice(4)){
+    if(choice.priority<cutoff || alternatives.length===2)break;
+    if(choice.score<=0 || represented.has(choice.tree.info.pos))continue;
+    represented.add(choice.tree.info.pos);
+    alternatives.push(choice);
+  }
+  if(!alternatives.length)return ranked;
+  const remaining=ranked.slice(4).filter(r=>!alternatives.includes(r));
+  return [...ranked.slice(0,4),...alternatives,...remaining].map((r,i)=>({...r,priority:-i}));
+}

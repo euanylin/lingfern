@@ -10,6 +10,8 @@ export function decodeWritingText(bytes: Uint8Array) {
 export const readWritingText = async (file: File) => decodeWritingText(new Uint8Array(await file.arrayBuffer()));
 
 export const importAccept = '.md,.markdown,.txt,.text,.html,.htm,.json,.zip,.docx,.doc,.odt,.rtf,.pdf';
+export const extendedImage = (file: File) => /^image\/(?:svg\+xml|webp|(?:x-ms-)?bmp)$/i.test(file.type)
+  || /\.(svg|webp|bmp)$/i.test(file.name);
 export const fileStem = (title: string) => title.replace(/[\\/:*?"<>|\u0000-\u001f\u007f]/g, '_').replace(/^\.+/, '').slice(0, 120) || 'document';
 
 export async function importBatch(profileId: string, files: File[], folder: string, untitled: string, allowPartial = false) {

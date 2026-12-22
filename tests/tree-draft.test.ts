@@ -1,6 +1,7 @@
 import { beforeEach, expect, it, vi } from 'vitest';
 import { db, profiles, settings } from '../src/data/db';
-import { readTreeDraft, readTreeWorks, saveTreeDraft, type DraftRecovery } from '../src/data/treeDraft';
+import { readTreeArrows, readTreeStyle, readTreeDraft, readTreeWorks, saveTreeDraft, type DraftRecovery } from '../src/data/treeDraft';
+import { defaultTreeStyle } from '../src/shared/tree-theory';
 import { blankTree, drawTree, treeForms } from '../src/shared/tree';
 
 const draft = { diagram: drawTree('(Root (A) (B))'), source: '(Root (A) (B))', form: 'constituency' as const, generated: false };
@@ -17,6 +18,43 @@ it('keeps the latest complete draft per profile without adding history events', 
   expect(await readTreeDraft('p')).toEqual({ ...draft, source: 'new text', sourceState: 'input' });
   expect(await readTreeDraft('other')).toEqual({ ...draft, source: 'unfinished sentence' });
   expect(await readTreeDraft('missing')).toBeUndefined();
+  expect(await db.table('syncEvents').count()).toBe(0);
+});
+
+it('keeps explicit arrow preferences local to the active profile, including after a clear', async () => {
+  expect(await readTreeArrows('p')).toBeUndefined();
+  await saveTreeDraft('p',draft,[],undefined,true);
+  await saveTreeDraft('other',draft,[],undefined,false);
+  await saveTreeDraft('p',{...draft,diagram:blankTree(),source:''});
+  expect(await readTreeDraft('p')).toBeUndefined();
+  expect(await readTreeArrows('p')).toBe(true);
+  expect(await readTreeArrows('other')).toBe(false);
+  await settings.put({key:'activeProfile',value:'other'});
+  await expect(saveTreeDraft('p',draft,[],undefined,false)).rejects.toThrow('TREE_DRAFT_SCOPE_CHANGED');
+  expect(await readTreeArrows('p')).toBe(true);
+  expect(await db.table('syncEvents').count()).toBe(0);
+});
+
+it('stores style changes with the draft and keeps them independent of snapshots and other profiles',async()=>{
+  const style={...defaultTreeStyle,size:24 as const,spacing:145,live:true,triangles:true};
+  await saveTreeDraft('p',draft,[],undefined,true,style);
+  await saveTreeDraft('p',{...draft,diagram:blankTree(),source:''});
+  expect(await readTreeDraft('p')).toBeUndefined();
+  expect(await readTreeStyle('p')).toEqual(style);
+  expect(await readTreeStyle('other')).toBeUndefined();
+  await expect(saveTreeDraft('p',draft,[],undefined,false,{...style,spacing:0})).rejects.toThrow();
+  expect(await readTreeDraft('p')).toBeUndefined();
+  expect(await readTreeStyle('p')).toEqual(style);
+  expect(await readTreeArrows('p')).toBe(true);
+  await saveTreeDraft('p',draft,[],undefined,undefined,defaultTreeStyle);
+  expect(await readTreeStyle('p')).toEqual(defaultTreeStyle);
+  expect(await readTreeArrows('p')).toBe(true);
+  await settings.put({key:'activeProfile',value:'other'});
+  await expect(saveTreeDraft('p',draft,[],undefined,undefined,style)).rejects.toThrow('TREE_DRAFT_SCOPE_CHANGED');
+  expect(await readTreeStyle('p')).toEqual(defaultTreeStyle);
+  await settings.put({key:'profile:p:treeStyle',value:'{broken'});
+  expect(await readTreeStyle('p')).toBeUndefined();
+  expect(await readTreeDraft('p')).toEqual(draft);
   expect(await db.table('syncEvents').count()).toBe(0);
 });
 

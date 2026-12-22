@@ -1,6 +1,8 @@
+import { useId, type ReactNode } from 'react';
 import { expressions, lineStyles, plantStyles, type Appearance } from '../../growth/appearance';
 import type { Part, Work } from '../../growth/work';
 import { rgb } from './color';
+import { supportTransform } from './placement';
 
 type Style=Exclude<Appearance['variant'],undefined|'alternate'>;
 
@@ -33,6 +35,33 @@ export function stylesFor(work:Work) {
   if(parts.some(p=>p.paths?.some(path=>path.fill!=='none' && !path.stroke)))variants.push(...lineStyles);
   if(parts.some(p=>p.paths?.some(path=>path.fill.startsWith('$') || path.stroke?.startsWith('$'))))variants.push('inkWash');
   return variants;
+}
+
+// The aperture is authored around the same pivot as the iris. The two
+// lid strokes keep it readable on pale fur and on a panda's dark patch.
+function Eye({piece,ink,children}:{piece:Part;ink:string;children:ReactNode}){
+  const id=useId().replace(/\W/g,'')+'-lid';
+  const [x,y]=piece.pivot!,r=radius(piece);
+  const d='M-.94 -.02Q-.03 .52 .94 -.02';
+  const [red,green,blue]=rgb(ink.startsWith('#')?ink:'#192d3b');
+  const edge=red*.299+green*.587+blue*.114>150?'#102433':'#fffaf0';
+  return <g data-eyelid={r}>
+    <clipPath id={id}>
+      <path d="M-1.68 0Q-1.64 -1.51 0 -1.51Q1.64 -1.51 1.68 0Q1.64 1.51 0 1.51Q-1.64 1.51 -1.68 0Z"/>
+    </clipPath>
+    <g>{children}</g>
+    <g opacity="0" transform={`translate(${x} ${y}) scale(${r})`} fill="none">
+      <path d={d} stroke={edge} strokeWidth=".48" opacity=".65"/>
+      <path d={d} stroke={ink} strokeWidth=".29"/>
+    </g>
+  </g>;
+}
+
+export function withEyelid(p:Part,style:Appearance['variant'],ink:string,siblings:Part[],drawing:ReactNode){
+  if(!eye(p))return drawing;
+  if(style==='smile'||style==='dream'||style==='wink' && siblings.find(eye)===p)
+    return <g data-eyelid="closed">{drawing}</g>;
+  return <Eye piece={p} ink={ink}>{drawing}</Eye>;
 }
 
 export function expression(p:Part,style:Appearance['variant'],ink:string,iris:string,siblings:Part[]) {
@@ -106,65 +135,75 @@ export function lineStyle(style:Appearance['variant']){
 
 // Reuse one animated group for small companion shoots. They share the same
 // clock, with no duplicate part IDs, observers or requestAnimationFrame loops.
-export function PlantStyle({id,style,base,potted}:{id:string;style:Appearance['variant'];base:number;potted:boolean}){
+export function PlantStyle({id,style,base,potted,time}:{id:string;style:Appearance['variant'];base:number;potted:boolean;time:number}){
+  if(!style)return null;
   if(style==='cluster')return <g opacity=".91">
     {[-1,1].map((s,i)=><use key={s} href={'#'+id} transform={`translate(${120+s*(potted?24:52)} ${base}) scale(${i?.49:-.51} ${i?.59:.72}) translate(-120 ${-base})`}/>)}
   </g>;
   if(style==='twins')return <use href={'#'+id} transform="translate(240 0) scale(-1 1)"/>;
   // The soil sits higher in a pot and on short, wide plants.
-  const support=`translate(120 ${base}) scale(${Math.min(1,base/152)})`;
-  if(style==='trellis')return <g transform={support}>
-    <path d="M-50 -3L-65 -117M50 -3L65 -117M0 -3V-129M-72 -102H72M-66 -66H66M-61 -33H61" stroke="#bd8553" strokeWidth="5.7" fill="none"/>
-    {[-1,1].map(s=><path key={s} d="M47 -29L59 -36M52 -62L64 -70M57 -98L69 -105" transform={`scale(${s} 1)`} stroke="#84603a" strokeWidth="3"/>)}
+  const support={'data-support':style,'data-soil':base,'data-potted':potted?'yes':'no',transform:supportTransform(style,base,potted,time)};
+  if(style==='trellis')return <g {...support}>
+    <path d={potted?'M-18 0L-65 -117M18 0L65 -117M-67 -102Q0 -100 67 -102M-51 -66Q0 -64 51 -66M-38 -33H38':'M-50 0L-65 -117M50 0L65 -117M-72 -102Q0 -100 72 -102M-66 -66Q0 -64 66 -66M-61 -33H61'} stroke="#b48354" strokeWidth="4.3" fill="none"/>
+    <path d={potted?'M-59 -103L-64 -114M-23 -11L-42 -59M-42 -104H-11M10 -67H37':'M-62 -103L-64 -114M-52 -11L-57 -59M61 -98L57 -71M-42 -103H-11M10 -67H37'} fill="none" stroke="#f0c788" strokeWidth="1.4"/>
+    {[-1,1].map(s=><path key={s} d={potted?'M26 -29L37 -36M39 -62L50 -70M53 -98L64 -105':'M47 -29L59 -36M52 -62L64 -70M57 -98L69 -105'} transform={`scale(${s} 1)`} stroke="#84603a" strokeWidth="3"/>)}
   </g>;
-  if(style==='arch')return <g transform={support}>
-    <path d="M-79 0V-62C-79 -155 79 -155 79 -62V0" fill="none" stroke="#819d68" strokeWidth="5"/>
-    {Array.from({length:13},(_,i)=><g key={i} transform={`translate(0 -54) rotate(${i*15-90}) translate(0 -79)`}>
+  if(style==='arch')return <g {...support}>
+    <path d={potted?'M-21 0Q-79 -12 -79 -62C-79 -155 79 -155 79 -62Q79 -12 21 0':'M-79 0V-62C-79 -155 79 -155 79 -62V0'} fill="none" stroke="#819d68" strokeWidth="5"/>
+    {Array.from({length:13},(_,i)=><g key={i} transform={`translate(0 -54) rotate(${i*15-90}) translate(0 -79) scale(${[.79,1,.64,.91,.72][i%5]}) rotate(${i*29%76})`}>
       <path d="M-2 0Q-13 -14 -17 -8Q-14 -1 -2 0M4 0Q11 10 15 6Q10 -1 4 0" fill="#58815f"/>
       {[0,90,180,270].map(n=><ellipse key={n} cy="-4.5" rx="4.2" ry="5.8" transform={`rotate(${n})`} fill={i%3?'#e1a0ad':'#f7d49a'}/>)}
       <circle r="3.1" fill="#bd8343"/>
     </g>)}
   </g>;
-  if(style==='butterflies')return <g transform={support}>
+  if(style==='butterflies')return <g {...support}>
     {[[67,-86,.93],[-58,-115,.73],[-77,-44,.56]].map(([x,y,k],i)=><g key={i} transform={`translate(${x} ${y}) rotate(${i%2?-28:19}) scale(${k})`}>
+      <g data-air="flutter" data-phase={i*.27}>
+      <g data-air="flap" data-phase={i*.38}>
       {[-1,1].map(s=><g key={s} transform={`scale(${s} 1)`}>
         <path d="M0 1C10 -27 31 -13 12 1C23 11 5 18 0 1Z" stroke="#854d58" strokeWidth="1.4" fill={i?'#e5988c':'#edb64e'}/>
+        <path d="M2 -2L11 -10M2 4L10 8" stroke="#a64652" strokeWidth="1.45"/>
         <ellipse cx="11" cy="-6" rx="4.6" ry="3.8" fill="#ffebc3"/>
         <path d="M0 7V-3Q0 -9 5 -11" stroke="#563652" fill="none" strokeWidth="1.8"/>
       </g>)}
+      </g>
+      <ellipse rx="1.55" ry="6.8" fill="#4b3440"/>
+      </g>
     </g>)}
   </g>;
-  if(style==='ivy' || style==='sprouts')return <g transform={support}>
+  if(style==='sprouts')return <g opacity=".94">
+    {[-1,1].map((s,i)=><g key={s} transform={`translate(${120+s*(potted?19:42)} ${base})`}>
+      <g data-air="grass" data-phase={i*.5}>
+        <use href={'#'+id} transform={`scale(${i?.38:-.46} ${i?.45:.56}) translate(-120 ${-base})`}/>
+      </g>
+    </g>)}
+  </g>;
+  if(style==='ivy')return <g {...support}>
     {[-1,1].map(s=><g key={s} transform={`scale(${s} ${s===1?1:.78})`}>
-      {style==='ivy'?<>
-        <path d="M16 -2C130 -81 19 -58 66 -126" fill="none" stroke="#608858" strokeWidth="2.5"/>
-        {[[28,-12],[53,-34],[64,-56],[54,-82],[52,-104],[66,-125]].map(([x,y],i)=>
-          <g key={i} transform={`translate(${x} ${y}) rotate(${i%2?32:-41})`}>
-            <path d="M0 0Q-15 1 -12 -12L-6 -10L0 -24L6 -10L13 -12Q14 0 0 0" fill={i%2?'#558961':'#82a862'}/>
-            <path stroke="#d9e2a7" d="M0 0V-19M-8 -9L0 -4L8 -9" fill="none"/>
-          </g>)}
-      </>:<>
-        {[0,1,2].map(i=><g key={i} transform={`translate(${10+i*6} 0) rotate(${18+18*i}) scale(${1-i*.14})`}>
-          <path d="M0 0Q8 -41 0 -67" stroke="#608557" fill="none" strokeWidth="3"/>
-          <path d="M4 -29Q-24 -42 -16 -61Q3 -61 4 -29M4 -44Q7 -69 27 -65Q23 -46 4 -44M2 -55Q-16 -81 1 -87Q14 -71 2 -55Z" fill={i%2?'#699a62':'#a3c26d'}/>
+      <path d="M16 0C130 -81 19 -58 66 -126" fill="none" stroke="#608858" strokeWidth="2.5"/>
+      {[[28,-12],[53,-34],[64,-56],[54,-82],[52,-104],[66,-125]].map(([x,y],i)=>
+        <g key={i} transform={`translate(${x} ${y}) rotate(${i%2?32:-41})`}>
+          <path d="M0 0Q-15 1 -12 -12L-6 -10L0 -24L6 -10L13 -12Q14 0 0 0" fill={i%2?'#558961':'#82a862'}/>
+          <path stroke="#d9e2a7" d="M0 0V-19M-8 -9L0 -4L8 -9" fill="none"/>
         </g>)}
-      </>}
     </g>)}
   </g>;
-  if(style==='bonsai')return <g transform={`translate(120 ${base})`}>
-    <path d="M-65 -2Q-55 -21 -42 -13Q-28 -52 -11 -9Q9 -21 28 -11Q48 -27 62 -3Z" fill="#848f98"/>
+  if(style==='bonsai')return <g {...support}>
+    <path d="M-65 0Q-55 -21 -42 -13Q-28 -52 -11 -9Q9 -21 28 -11Q48 -27 62 0Z" fill="#848f98"/>
     <path d="M-53 -9Q-40 -25 -32 -27L-27 -14Q-24 -8 -13 -7Z" fill="#afb7b0"/>
     <path d="M-56 -5Q-50 -19 -38 -13Q-22 -28 7 -7Q34 -22 49 -6Z" fill="#799752"/>
   </g>;
   if(style!=='bouquet')return null;
-  return <g transform={`translate(120 ${base})`}>
+  return <g {...support}>
     {[-1,1].map((s,i)=><g key={s} transform={`scale(${s} ${i?1:.82})`}>
+      <g data-air="grass" data-phase={i*.38}>
       <path d="M13 0Q17 -24 65 -51M35 -28Q32 -51 47 -72M24 -14Q44 -26 73 -21" fill="none" stroke="#4e8467" strokeWidth="2"/>
       <path d="M42 -33Q53 -50 43 -55Q39 -49 42 -33M34 -20Q62 -9 67 -15Q57 -23 34 -20M24 -12Q18 -28 8 -33Q9 -16 24 -12" fill="#87ad70"/>
       {[[47,-72,.83],[65,-51,1],[73,-21,.73],[35,-45,.59]].map(([x,y,k],j)=><g key={j} transform={`translate(${x} ${y}) scale(${k})`}>
         {[0,72,144,216,288].map(angle=><ellipse key={angle} cy="-6" rx="4.2" ry="6.4" transform={`rotate(${angle})`} fill={j%2?'#df8892':'#efd4ad'}/>)}
         <circle r="4" fill="#c8873f"/><circle r="1.5" cx="-1" cy="-1" fill="#ffe499"/>
       </g>)}
+      </g>
     </g>)}
   </g>;
 }

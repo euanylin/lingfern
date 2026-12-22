@@ -1,6 +1,17 @@
 import { expect, test } from 'vitest';
 import { drawModelConstituency, drawTree, treeForms, treeText } from '../src/shared/tree';
 
+test('preserves literal Penn quotes and ordinary quotes at their own offsets', () => {
+  const brackets = "(S1 (S (`` ``) (NP (PRP She)) (VP (VBD left)) (. .) ('' '')))";
+  for (const [open, close] of [['``', "''"], ['“', '”'], ['"', '"'], ['``', '”']]) {
+    const diagram = drawModelConstituency(open + 'She left.' + close, brackets);
+    expect(diagram.nodes.filter(node => !node.children.length).map(node => node.label)).toEqual([open, 'She', 'left', '.', close]);
+  }
+  for (const source of ["''She left.``", "`She left.''", "``They left.''", 'She left.']) {
+    expect(() => drawModelConstituency(source, brackets)).toThrow('TREE_PARSE');
+  }
+});
+
 test('imports a matching Charniak tree and normalizes its auxiliary POS tag', () => {
   const tree = drawModelConstituency('She is ready.', '(S1 (S (NP (PRP She)) (VP (AUX is) (ADJP (JJ ready))) (. .)))');
   expect(tree.form).toBe('constituency');

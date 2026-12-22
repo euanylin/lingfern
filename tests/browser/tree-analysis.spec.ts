@@ -9,7 +9,7 @@ test('shows incomplete CCG derivations and clears the warning after a valid redr
   await source.fill('the more you read');
   await source.press('Enter');
   await page.getByRole('button', { name: '类型: 成分树' }).click();
-  await page.getByRole('option', { name: '组合范畴语法（CCG）', exact: true }).click();
+  await page.getByRole('option', { name: 'CCG 推导树', exact: true }).click();
   await expect(page.getByRole('treeitem', { name: '?', exact: true }).first()).toBeVisible();
   await expect(page.locator('#tree-generated-note')).toHaveText('推导未完成：? 表示无法组合。');
   await expect(source).toHaveAccessibleDescription('自动生成，仅供参考。 推导未完成：? 表示无法组合。');
@@ -25,11 +25,14 @@ test('names the available phrase presentations without claiming a TAG grammar', 
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/library/trees');
   await page.getByRole('button', { name: '类型: 成分树' }).click();
-  for (const name of ['X′ 结构', '裸短语结构', '派生成分树', '完整成分树', '简化成分树', '组合范畴语法（CCG）', '特征标注树']) {
+  for (const name of ['X′ 结构', '裸短语结构', '简化成分树', 'CCG 推导树', '特征标注树']) {
     await expect(page.getByRole('option', { name, exact: true })).toBeVisible();
   }
-  await page.getByRole('option', { name: '派生成分树', exact: true }).click();
-  await expect(page.getByRole('button', { name: '类型: 派生成分树' })).toBeVisible();
+  await expect(page.getByRole('option')).toHaveCount(7);
+  await expect(page.getByRole('group',{name:'投射'}).getByRole('option')).toHaveCount(2);
+  await expect(page.getByRole('option',{name:/派生成分树|完整成分树/})).toHaveCount(0);
+  await page.getByRole('option', { name: '简化成分树', exact: true }).click();
+  await expect(page.getByRole('button', { name: '类型: 简化成分树' })).toBeVisible();
   await expect(page.getByRole('treeitem', { name: /[αβ]/u })).toHaveCount(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
 });
@@ -40,7 +43,7 @@ test('draws an inverted passive with a coindexed subject and gap', async ({ page
   await expect(source).toBeEnabled();
   await source.fill('Was the letter written yesterday?');
   await source.press('Enter');
-  await expect(page.getByRole('treeitem', { name: 'letter₁', exact: true })).toBeVisible();
+  await expect(page.getByRole('treeitem', { name: 'NP₁', exact: true })).toBeVisible();
   await expect(page.getByRole('treeitem', { name: 't₁', exact: true })).toBeVisible();
   await page.getByRole('button', { name: '类型: 成分树' }).click();
   await page.getByRole('option', { name: '依存树', exact: true }).click();
@@ -55,7 +58,7 @@ test('places a zero relative under its noun and preserves its stranded prepositi
   await expect(source).toBeEnabled();
   await source.fill('I bought the book I was looking for.');
   await source.press('Enter');
-  await expect(page.getByRole('treeitem', { name: 'book₁', exact: true })).toBeVisible();
+  await expect(page.getByRole('treeitem', { name: 'NP₁', exact: true })).toBeVisible();
   await expect(page.getByRole('treeitem', { name: 't₁', exact: true })).toBeVisible();
   await page.getByRole('button', { name: '类型: 成分树' }).click();
   await page.getByRole('option', { name: '依存树', exact: true }).click();

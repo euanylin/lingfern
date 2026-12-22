@@ -1,3 +1,5 @@
+import { createMcpHandler, McpServer } from '@modelcontextprotocol/server';
+import { z } from 'zod';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
@@ -8,7 +10,7 @@ const { build } = wrangler('esbuild');
 const { Miniflare, Response: Upstream, convertV4MiniflareOptions } = wrangler('miniflare');
 const config = JSON.parse(await readFile('wrangler.jsonc', 'utf8'));
 const { outputFiles } = await build({
-  entryPoints: [config.main], bundle: true, format: 'esm', target: 'es2022', platform: 'browser',
+  entryPoints: [config.main], bundle: true, format: 'esm', target: 'es2022', platform: 'browser', loader: { '.sql': 'text' },
   external: ['node:*', 'cloudflare:*'], conditions: ['worker', 'workerd'], write: false,
 });
 
@@ -81,14 +83,34 @@ function nativeReply(provider, name, result, stream) {
   }), { headers });
 }
 
+const endpoint='https://approved.example/mcp';
+const toolKey='synthetic-tool-only';
+const executed=[];
+const sdk=createMcpHandler(()=>{
+  const server=new McpServer({name:'Local glossary',version:'1'});
+  server.registerTool('lookup',{inputSchema:z.object({word:z.string()})},async({word})=>{
+    executed.push(word);
+    return {content:[{type:'text',text:word.toUpperCase()}],structuredContent:{word}};
+  });
+  return server;
+},{maxSubscriptions:0,keepAliveMs:0});
+
 let calls = 0, handle;
 const errors = [];
 const runtime = new Miniflare(convertV4MiniflareOptions({
   cf: false, modules: true, script: outputFiles[0].text, compatibilityDate: config.compatibility_date,
-  compatibilityFlags: config.compatibility_flags, bindings: { LOCAL_AUTH: 'true' }, host: '127.0.0.1', port: 0, verbose: false,
+  compatibilityFlags: config.compatibility_flags, bindings: { LOCAL_AUTH: 'true',WRITING_MCP_ENDPOINTS:endpoint }, host: '127.0.0.1', port: 0, verbose: false,
   // Intercept every outbound request in workerd, including unrecognised hosts.
   async outboundService(request) {
     try {
+      if (request.url===endpoint) {
+        assert.equal(request.headers.get('Authorization'),'Bearer '+toolKey);
+        assert.equal(request.headers.has('cookie'),false);
+        const body=await request.text();
+        assert(!body.includes(key));
+        const reply=await sdk.fetch(new Request(endpoint,{method:request.method,headers:[...request.headers],body}));
+        return new Upstream(await reply.text(),{status:reply.status,headers:[...reply.headers]});
+      }
       if (request.method==='GET') {
         assert.equal(request.url,'https://api.anthropic.com/v1/models/anthropic%2Fnative');
         assert.equal(request.headers.get('x-api-key'),key);
@@ -98,8 +120,15 @@ const runtime = new Miniflare(convertV4MiniflareOptions({
       const host = new URL(request.url).hostname;
       const provider = host === hosts.google ? 'google' : input.model.split('/')[0];
       assert.equal(host, hosts[provider]);
-      const header = provider === 'anthropic' ? 'x-api-key' : provider === 'google' ? 'x-goog-api-key' : 'authorization';
+      if (input.model?.endsWith('/responses')) {
+        assert.equal(request.url,'https://'+host+'/v1/responses');
+        assert.equal(input.store,false);
+        assert.equal(input.tools[0].type,'function');
+        assert.equal(input.input[0].role,'user');
+      }
+      const header = provider==='custom' && input.model.endsWith('/responses')?'api-key':provider === 'anthropic' ? 'x-api-key' : provider === 'google' ? 'x-goog-api-key' : 'authorization';
       assert.equal(request.headers.get(header), (header === 'authorization' ? 'Bearer ' : '') + key);
+      if (header!=='authorization') assert(!request.headers.has('authorization'));
       assert(!JSON.stringify(input).includes(key));
       calls++;
       return await handle(input, provider);
@@ -114,6 +143,7 @@ function dispatch(provider, model, path = routes[0][0]) {
   return runtime.dispatchFetch(origin + path, {
     method: 'POST', headers: { origin, 'content-type': 'application/json' },
     body: JSON.stringify({
+      ...(model==='responses' && {apiMode:'responses',...(provider==='custom' && {authHeader:'api-key'})}),
       provider, key, model: provider + '/' + model, ...(provider === 'custom' && { baseUrl: 'https://' + hosts.custom + '/v1' }),
       ...(path === '/api/ai/grade' ? { context } : { messages: [{ role: 'user', content: 'Please answer.' }] }),
     }),
@@ -155,6 +185,48 @@ try {
     console.log(provider, 'passed all four routes in JSON and streaming modes');
   }
 
+  for (const provider of ['openai','custom']) {
+    for (const [path,name,args] of routes) {
+      for (const stream of [true,false]) {
+        handle=input=>{
+          assert.equal(input.tools[0].name,name);
+          const payload={object:'response',id:'resp_local',status:'completed',output:[
+            {type:'reasoning',summary:'HIDDEN'},
+            {type:'function_call',name,call_id:'a',arguments:JSON.stringify(args),status:'completed'},
+          ]};
+          return stream?response({type:'response.created',response:{id:payload.id}},
+            {type:'response.completed',response:payload}):Upstream.json(payload);
+        };
+        const {result,body}=await send(provider,'responses',path);
+        assert.equal(result.status,200);
+        assert.deepEqual(JSON.parse(body.split('\n')[0].slice(6)),{functionCall:{name,args}});
+      }
+    }
+  }
+  console.log('OpenAI and custom Responses passed all four routes in JSON and streaming modes.');
+  const tool=async(method,id,params,url=endpoint)=>{
+    const res=await runtime.dispatchFetch(origin+'/api/writing/mcp',{method:'POST',
+      headers:{origin,'content-type':'application/json',Cookie:'local=do-not-forward'},
+      body:JSON.stringify({endpoint:url,protocol:'2026-07-28',token:toolKey,message:{method,jsonrpc:'2.0',id,params}}),
+    });
+    assert(res.headers.get('cache-control')?.includes('no-store'));
+    const text=await res.text();
+    assert(!text.includes(toolKey));
+    assert.deepEqual(errors,[]);
+    if (url!==endpoint) {assert.equal(res.status,403);return;}
+    assert.equal(res.status,200,text);
+    const data=JSON.parse(text);
+    assert.equal(data.message.id,id);
+    return data.message.result;
+  };
+  assert((await tool('server/discover',1)).capabilities.tools);
+  assert.equal((await tool('tools/list',2)).tools[0].name,'lookup');
+  const params={name:'lookup',arguments:{word:'leaf'}};
+  assert.deepEqual((await tool('tools/call',3,params)).structuredContent,{word:'leaf'});
+  await tool('tools/call',4,params,endpoint+'/other');
+  assert.deepEqual(executed,['leaf']);
+  console.log('Verified SDK discovery, execution, credential separation and exact endpoint allowlist through workerd.');
+
   for (const [status, reason] of [[401, 'auth'], [402, 'quota'], [403, 'auth'], [429, 'rate'], [503, 'unavailable']]) {
     const before = calls;
     handle = () => Upstream.json({ error: { message: key + ' tools unsupported' } }, { status });
@@ -166,6 +238,11 @@ try {
   handle = input => input.tools ? Upstream.json({ error: { message: 'tool calling is not supported' } }, { status: 400 }) : response(message('Fallback.'));
   assert((await send('openai', 'fallback')).body.includes('Fallback.'));
   assert.equal(calls, before + 2);
+  const streamAttempt=calls;
+  handle = input => Object.hasOwn(input,'stream')?Upstream.json({error:{param:'stream',code:'unsupported_parameter'}},{status:422}):
+    Upstream.json({choices:[{message:{content:'JSON fallback.'},finish_reason:'stop'}]});
+  assert((await send('custom','stream-rejected')).body.includes('JSON fallback.'));
+  assert.equal(calls,streamAttempt+2);
   handle = () => response(message('Partial', null));
   assert((await send('custom', 'interrupted')).body.includes('PROVIDER_INTERRUPTED'));
   handle = () => response(message('HIDDEN', 'length'));
@@ -181,4 +258,4 @@ try {
     assert(body.includes('openai/parallel-' + i + ' 🔤'));
   }));
   console.log('Verified errors, fallback, termination and 12 parallel requests.', calls, 'intercepted upstream calls.');
-} finally { await runtime.dispose(); }
+} finally { await runtime.dispose();await sdk.close(); }

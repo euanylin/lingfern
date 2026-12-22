@@ -1,8 +1,9 @@
+import type { Category, Edge } from './morphology-engine';
+export type { Category, Edge } from './morphology-engine';
 import data from '../../content/morphology-en.json';
 import { fallbackHeadword } from './tree-lexicon';
 
 const categories = { N: 'N', V: 'V', J: 'Adj', R: 'Adv' } as const;
-export type Category = typeof categories[keyof typeof categories];
 const dictionary = { N: 'noun', V: 'verb', Adj: 'adjective', Adv: 'adverb' } as const;
 export const partsOfSpeech = Object.values(categories);
 const set = (list: string) => new Set(list.split(' '));
@@ -35,11 +36,6 @@ export function headword(word: string, pos: Category) {
 export const inDictionary = (word: string) => partsOfSpeech.some(pos => headword(word,pos));
 export const freeRoot = (word: string, pos: Category) => roots[pos].has(word);
 export const productiveBase = (word: string) => productive.has(word);
-
-export type Edge = {
-  base: string; from: Category; to: Category; affix: string; weight: number;
-  features?: string; operation?: string; surface?: string; inferred?: boolean;
-};
 
 // Look up only the rewrites matching this word's edge. Keeping lemmas in
 // space-delimited blocks avoids constructing a 120k-node graph on each device.

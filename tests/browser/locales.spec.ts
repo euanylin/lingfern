@@ -1,10 +1,22 @@
 import { expect, test } from '@playwright/test';
 import { languagePacks, languageOptions } from '../../src/locales';
+import { docsLabels } from '../../src/locales/docs';
 import { localeSchema } from '../../src/shared/locale';
 import { selectPicker } from './picker';
 import { confirmTask } from './task-start';
 import { questionSlots } from '../../src/shared/practiceWorkspace';
 import type { Lesson } from '../../src/shared/content';
+
+test('Settings and First Run show only the browser option label when following the browser', async ({ page }) => {
+  for (const [path, section] of [['/settings', '.settings-language'], ['/start', '.first-run']]) {
+    await page.goto(path);
+    const trigger = page.locator(`${section} .setting-trigger`);
+    await expect(trigger).toHaveAttribute('data-value', 'browser');
+    await expect(trigger).toHaveText('跟随浏览器');
+    await trigger.click();
+    await expect(page.getByRole('option', { selected: true })).toHaveText('跟随浏览器');
+  }
+});
 
 test('Settings and First Run share English alphabetical language order in every display direction', async ({ page }) => {
   const ordered = ['ar', 'zh-Hans', 'zh-Hant', 'en', 'fr', 'de', 'hi', 'id', 'it', 'ja', 'ko', 'pt', 'ru', 'es'];
@@ -18,8 +30,8 @@ test('Settings and First Run share English alphabetical language order in every 
       const trigger = page.locator(route === '/settings' ? '.settings-language .setting-trigger' : '.first-run .setting-trigger');
       await trigger.click();
       const options = page.getByRole('listbox').getByRole('option');
-      expect(await options.evaluateAll(items => items.map(item => item.getAttribute('data-value')))).toEqual(ordered);
-      await expect(options).toHaveText(ordered.map(value => languageOptions.find(option => option.value === value)!.label));
+      expect(await options.evaluateAll(items => items.map(item => item.getAttribute('data-value')))).toEqual(['browser', ...ordered]);
+      await expect(options).toHaveText([docsLabels[locale].automatic, ...ordered.map(value => languageOptions.find(option => option.value === value)!.label)]);
       await expect(page.getByRole('option').and(page.locator(`[data-value="${locale}"]`))).toHaveAttribute('aria-selected', 'true');
       await page.keyboard.press('Home'); await expect(options.first()).toBeFocused();
       await page.keyboard.press('End'); await expect(options.last()).toBeFocused();
@@ -54,7 +66,7 @@ for (const locale of localeSchema.options) {
       await language.click();
       if (locale === 'ar') await expect.poll(() => language.locator('.setting-chevron').evaluate(element => new DOMMatrix(getComputedStyle(element).transform).d)).toBe(-1);
       const options = page.getByRole('listbox', { name: t.language });
-      await expect(options.getByRole('option')).toHaveText(languageOptions.map(item => item.label));
+      await expect(options.getByRole('option')).toHaveText([docsLabels[locale].automatic, ...languageOptions.map(item => item.label)]);
       await expect(options.getByRole('option', { name: languagePacks[locale].meta.nativeName, exact: true })).toHaveAttribute('aria-selected', 'true');
       for (const option of languageOptions) await expect(options.locator(`[data-value="${option.value}"] bdi`)).toHaveAttribute('lang', option.value);
       await page.keyboard.press('Escape');

@@ -8,7 +8,7 @@ import { checkDist } from '../scripts/check-dist.mjs';
 import { commandsFor, localScope } from '../scripts/local-check.mjs';
 
 test('working tree selection includes staged, unstaged and untracked inputs without classifying retained originals as code', async () => {
-  const docs = ' M docs/two words.md\0?? content/corpus/raw/a.txt\0?? docs/history/old.md\0';
+  const docs = ' M docs/history/two words.md\0?? content/corpus/raw/a.txt\0?? docs/history/old.md\0';
   const scoped = await localScope(docs);
   assert.equal(scoped.kind, 'docs');
   assert.deepEqual(commandsFor(scoped, { browser: true, parallel: true }), [['npm', 'run', 'check:repo']]);

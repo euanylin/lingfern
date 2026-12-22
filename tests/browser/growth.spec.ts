@@ -29,7 +29,10 @@ async function open(page:Page) {
 async function apply(page:Page) {
   await studio(page).locator('.growth-bottom .primary').click();
   await expect(studio(page)).toHaveCount(0);
-  await page.goto('/today');
+  await page.locator('nav a[href="/today"]:visible').first().click();
+  await expect(art(page)).toBeVisible();
+  await page.reload();
+  await expect(art(page)).toBeVisible();
 }
 const base='local-guest';
 const svg='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><defs><linearGradient id="color"><stop stop-color="#64918a"/><stop offset="1" stop-color="#f4bc5e"/></linearGradient><clipPath id="edge"><circle cx="50" cy="50" r="49"/></clipPath><mask id="light"><rect width="100" height="100" fill="white"/></mask></defs><path mask="url(#light)" clip-path="url(#edge)" fill="url(#color)" d="M4 81Q30 14 79 21Q70 97 4 81Z"/></svg>';
@@ -77,6 +80,7 @@ test('all choices have static tiles, editable isolated looks and non-scoring rea
   await color.fill('#126837');await apply(page);
   await expect(art(page)).toHaveAttribute('data-art','wyvern');
   await open(page);await choose(page,'cat');await apply(page);
+  await expect(art(page)).toHaveAttribute('data-art','cat');
   await page.reload();await expect(art(page)).toHaveAttribute('data-art','cat');
   await open(page);await choose(page,'wyvern');await tab(page,'appearance');await expect(color).toHaveValue('#126837');
   await apply(page);await expect(art(page)).toHaveAttribute('data-growth','0');
@@ -89,7 +93,9 @@ test('all choices have static tiles, editable isolated looks and non-scoring rea
 test('the full collection stays inside the stage, isolated from static thumbnails',async({page})=>{
   test.setTimeout(90000);
   await page.emulateMedia({reducedMotion:'reduce',colorScheme:'dark'});
-  await page.setViewportSize({width:390,height:844});await page.goto('/today');await open(page);
+  await page.setViewportSize({width:390,height:844});await page.goto('/today');
+  await expect(art(page)).toBeVisible();
+  await open(page);
   const display=studio(page).locator('.growth-preview .growth-art').first();
   for(const key of builtins){
     await choose(page,key);
@@ -471,6 +477,34 @@ test('reads an imported companion in chat, rejects an unrelated edit and fixes t
   expect(await saved(page)).toBe('boston-fern');
 });
 
+test('the growth slider and drawing pause together on hide and on reduced motion',async({page})=>{
+  await page.goto('/settings/growth');
+  const range=page.locator('.growth-slider input'),drawing=page.locator('.growth-preview .growth-art');
+  const point=async()=>Number(await range.inputValue());
+  await page.locator('.growth-slider button').first().click();
+  await expect.poll(point).toBeGreaterThan(.02);
+  await page.evaluate(()=>{
+    Object.defineProperty(document,'hidden',{configurable:true,value:true});
+    document.dispatchEvent(new Event('visibilitychange'));
+  });
+  await expect(drawing).toHaveAttribute('data-motion','paused');
+  const frozen=await point();
+  await page.evaluate(()=>new Promise<void>(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve()))));
+  expect(await point()).toBe(frozen);
+  await page.evaluate(()=>{
+    Reflect.deleteProperty(document,'hidden');
+    document.dispatchEvent(new Event('visibilitychange'));
+  });
+  await expect.poll(point).toBeGreaterThan(frozen);
+  await page.emulateMedia({reducedMotion:'reduce'});
+  await expect(drawing).toHaveAttribute('data-motion','reduced');
+  const stopped=await point();
+  expect(stopped).toBeGreaterThanOrEqual(frozen);
+  await page.emulateMedia({reducedMotion:'no-preference'});
+  await expect(page.locator('.growth-slider button').first()).toHaveAttribute('aria-label','播放');
+  expect(await point()).toBe(stopped);
+});
+
 test('post-maturity playback keeps the same fronds and never snaps them back at a season boundary',async({page})=>{
   await page.setViewportSize({width:670,height:822});
   await page.goto('/settings/growth');
@@ -712,4 +746,30 @@ test('image attachments require an explicit choice for the current draft',async(
   await attach.check();await button(page,'撤销').click();
   await expect(studio(page).locator('.growth-title')).toHaveText('Image 1');
   await expect(attach).not.toBeChecked();
+});
+
+test('questions in blank creation stay read-only and isolated from the current artwork',async({page})=>{
+  const inputs:{intent?:string;messages:{content:string}[]}[]=[];
+  await page.route('**/api/ai/growth',route=>{
+    const input=route.request().postDataJSON();
+    inputs.push(input);
+    if (inputs.length===1) return send(route,{answer:'Choose a soft green palette.'});
+    return send(route,{...template,name:'Unrequested plant'});
+  });
+  await page.goto('/today');
+  await expect(art(page)).toBeVisible();
+  await syntheticModel(page);
+  await open(page);await tab(page,'create');
+  const compose=studio(page).locator('.writing-chat-compose textarea');
+  await compose.fill('How can I make the leaves look natural?');await compose.press('Enter');
+  await expect(studio(page).getByRole('log')).toContainText('Choose a soft green palette.');
+  await compose.fill('这段设计合理吗');await compose.press('Enter');
+  await expect(studio(page).getByRole('alert')).toBeVisible();
+  expect(inputs.map(input=>input.intent)).toEqual(['ask','ask']);
+  expect(JSON.stringify(inputs[1].messages)).toContain('soft green palette');
+  expect(JSON.stringify(inputs)).not.toMatch(/boston-fern|@keep:|Unrequested plant/);
+  await expect(studio(page).locator('.growth-preview [data-art=boston-fern]')).toBeVisible();
+  await expect(button(page,'撤销')).toBeDisabled();
+  await expect(button(page,'发送校验错误并修复')).toHaveCount(0);
+  expect(await saved(page)).toBe('boston-fern');
 });

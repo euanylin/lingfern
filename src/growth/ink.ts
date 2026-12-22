@@ -27,27 +27,23 @@ export function unfold(from: number, to: number, angle = 0, end = 1): Frame[] {
 // Allow the full extension of horns, ears and wing tips at 150% motion.
 // Each illustration uses one frame at every age, including during a tap.
 const headroom: Partial<Record<Builtin,number>> = {
-  'boston-fern':14, cactus:32, jackalope:45, rabbit:34,
-  dragon:28, wyvern:30, unicorn:34, deer:36, griffin:24,
+  'boston-fern':19, pine:27, bamboo:20, oak:22, wisteria:24, cactus:38, wolf:42, hedgehog:32, jackalope:60, rabbit:34, owl:27,
+  kyubi:39, phoenix:60, long:56, cerberus:57, dragon:45, wyvern:51, pegasus:83, unicorn:67, deer:36, griffin:49,
 };
 export function art(id: Builtin, category: Work['category'], colors: Work['colors'], parts: Part[]): Work {
   const count = category === 'plant' ? 6 : sequence(id) === 'coat' ? 5 : 6;
   const stages = Array.from({length:count},(_,i) => ({at:i/(count-1), name:sequence(id) + '-' + i}));
-  // Frame a young shoot more closely, then ease back to leave room for the crown.
+  // The root and the camera stay put. Each shoot, limb and head has its
+  // own proportions at birth. Keep the field of view across all ages.
   const plant=category==='plant';
   const tree=['pine','maple','oak','ginkgo'].includes(id);
-  const camera = plant ? (id==='boston-fern'?1.16:tree?1.32:1.38)
-    : ['cerberus','dragon','long'].includes(id)?1.08:1.29;
-  const mid=id==='boston-fern'?1.14:tree?1.12:1.04;
   const base=id==='lotus'?158:id==='boston-fern'?171:plant&&!tree?165:168;
   parts=parts.map(p=>p.parent||p.effect?p:{...p,parent:'canopy'});
-  parts.unshift(part('canopy',[],[120,base],{frames:[
-    {at:0,sx:camera,sy:camera},{at:tree?.22:plant?.19:.35,sx:mid,sy:mid},{at:tree?.45:plant?.37:.7},
-  ]}));
+  parts.unshift(part('canopy',[],[120,base]));
   const used = new Set(parts.flatMap(p => p.paths?.flatMap(path => [path.fill, path.stroke]) ?? []));
   const top = headroom[id]??(plant?16:21);
-  const bottom = id==='maidenhair'?21:id==='cactus'?12:id==='long'?6:id==='phoenix' || id==='kyubi'?8:['harefoot','staghorn','bamboo','sunflower','rose','wisteria'].includes(id)?10:0;
-  const wide = id==='long'?31:id==='cactus'?28:0;
+  const bottom = id==='maidenhair'?21:id==='bamboo'?16:id==='cactus'?12:id==='long'?6:id==='phoenix' || id==='kyubi'?8:['harefoot','staghorn','sunflower','rose','wisteria'].includes(id)?10:0;
+  const wide = id==='long'?20:0;
   return { format, version:1, id, revision:1, category, name:id, stages, thumbnail:1,
     viewBox:[-wide || 0,-top,240+2*wide,180+top+bottom],
     colors:Object.fromEntries(Object.entries(colors).filter(([key]) => used.has('$' + key))), parts };
@@ -58,4 +54,19 @@ export function blade(x: number,y: number, tx: number,ty: number, width: number,
   const dx = tx-x, dy = ty-y, len = Math.hypot(dx,dy) || 1;
   const p = (t:number,n:number) => xy(x+dx*t-dy*n/len,y+dy*t+dx*n/len);
   return fill(`M${p(0,0)}C${p(.26,width+arc)} ${p(.62,width*.78+arc)} ${p(1,0)}C${p(.56,arc-width*.56)} ${p(.28,arc-width*.94)} ${p(0,0)}Z`,color);
+}
+
+// Build paths from a small motif with absolute coordinate pairs. Baking
+// this placement into its knots keeps each branch a single moving joint.
+export function motif(x:number,y:number,angle:number,sx=1,sy=sx,digits=2) {
+  const a=angle*Math.PI/180,c=Math.cos(a),s=Math.sin(a);
+  return (path:string)=>path.replace(/(-?[\d.]+) (-?[\d.]+)/g,(_,u,v)=>
+    +(x+c*sx*Number(u)-s*sy*Number(v)).toFixed(digits)+' '+ +(y+s*sx*Number(u)+c*sy*Number(v)).toFixed(digits));
+}
+
+// A new structure grows out of an existing joint over a quarter of the
+// mature timeline. Neither its palette nor its shape depends on the sky.
+export function extend(quarter:1|2|3|4,angle=0):Frame[] {
+  const at=1+(quarter-1)*.25;
+  return [{at,opacity:0,sx:.13,sy:.13,angle},{at:at+.1,sx:.59,sy:.61,angle:angle*.38},{at:at+.25}];
 }

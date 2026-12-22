@@ -5,6 +5,7 @@ import { batchExtension, exposureContactKey, projectSyncEvents, type SyncEvent }
 import { questions } from '../shared/content';
 import { profileIdSchema } from '../shared/repository';
 import { writingPositionKey } from './writing';
+import { clearTreeEngineModes } from './treeEnginePreference';
 
 export async function deleteLocalProfile(profileId: string, expectedName: string) {
   profileIdSchema.parse(profileId);
@@ -41,6 +42,7 @@ export async function deleteLocalProfile(profileId: string, expectedName: string
       return remove();
     }) : await remove();
   try { localStorage.removeItem(writingPositionKey(profileId)); } catch { /* Storage may be unavailable. */ }
+  try { clearTreeEngineModes(profileId); } catch { /* Storage may be unavailable. */ }
   return next;
 }
 
@@ -120,7 +122,7 @@ export async function purgeDeletedRecords(profileId: string) {
   await db.transaction('rw', [attempts, exposures, feedbackNotes, sessions, syncEvents, db.table('syncBatches'), db.table('syncReceipts')], () => purge(profileId));
 }
 
-export async function deleteLearningRecord(profileId: string, recordId: string, removeExposure = false) {
+export async function deleteLearningRecord(profileId: string, recordId: string) {
   profileIdSchema.parse(profileId);
   const event = await boundedReferences({ type: 'deletion', payload: { target: 'record', targetId: recordId } });
   if (event.type !== 'deletion') throw new Error('NOT_FOUND');
@@ -136,15 +138,6 @@ export async function deleteLearningRecord(profileId: string, recordId: string, 
       const isBusy = await Dexie.waitFor(sessionInUse());
       if (isBusy(session)) throw new Error('BUSY');
     } else if (!original.some(item => item.type === 'completion' && item.payload.recordId === event.payload.targetId) && !projected.deletedRecords.has(event.payload.targetId)) throw new Error('NOT_FOUND');
-    if (removeExposure) {
-      const completion = original.find(item => item.type === 'completion' && item.payload.recordId === event.payload.targetId);
-      const session = local && await sessions.get(local.sessionId);
-      const contact = completion?.type === 'completion' ? completion.payload : local ? { rootId: local.rootId, sessionId: session?.syncSessionId ?? local.sessionId, questionId: local.questionId } : undefined;
-      if (contact) {
-        const marker = await Dexie.waitFor(boundedReferences({ type: 'deletion', payload: { target: 'exposure_contact', targetId: contact.rootId, sessionId: contact.sessionId, questionId: contact.questionId } }));
-        if (marker.type === 'deletion' && marker.payload.target === 'exposure_contact' && !projected.deletedContacts.has(exposureContactKey({ ...marker.payload, rootId: marker.payload.targetId }))) await appendSyncEvent(profileId, marker);
-      }
-    }
     if (!projected.deletedRecords.has(event.payload.targetId)) await appendSyncEvent(profileId, event);
     await purge(profileId);
   });

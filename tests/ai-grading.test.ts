@@ -113,6 +113,9 @@ it('builds context only for answered items and preserves official scoring, abort
   const rows = [{ attemptId: record.id, grade }];
   await expect(savePracticeGrades(created.id, 'other-owner', rows)).rejects.toThrow('BUSY');
   await expect(savePracticeGrades(created.id, owner, rows, AbortSignal.abort())).rejects.toMatchObject({ name: 'AbortError' });
+  for (const source of [{questionId:record.questionId,answer:'edited answer'}, {questionId:blank.question.id,answer:record.answer}]) {
+    await expect(savePracticeGrades(created.id,owner,[{...rows[0],source}])).rejects.toThrow('CONFLICT');
+  }
   expect(await attempts.get(record.id)).toEqual(record);
   await expect(savePracticeGrades(created.id, owner, rows)).resolves.toEqual([{ ...record, aiGrade: grade }]);
   await expect(savePracticeGrades(created.id, owner, rows)).rejects.toThrow('CONFLICT');

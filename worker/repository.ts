@@ -2,7 +2,8 @@ import { z } from 'zod';
 import { bindRepositorySchema, disconnectRepositorySchema, inspectRepositorySchema, profileIdSchema, repositoryMarkerSchema, repositoryNameSchema } from '../src/shared/repository';
 import { ApiError, boundedBody, digest, githubCredential, privateJson, randomSecret, requireSession, revokeAccount, syncEnabled, type AuthEnv, type WebSession } from './auth';
 import { github } from './github';
-import { visibleSyncBatch, legacyKeyEvent, syncUploadSchema, syncKnownFilesSchema, syncByteLimit, syncCompactPageSize, syncDefaultPageSize, syncMetadataPages, syncRescanPages, validateSyncBatch } from '../src/shared/sync';
+import { aiVaultBlob, keyBackupFile, vaultFileLimit } from '../src/shared/aiVault';
+import { contentHash, keyBackupSchema, visibleSyncBatch, legacyKeyEvent, syncUploadSchema, syncKnownFilesSchema, syncByteLimit, syncCompactPageSize, syncDefaultPageSize, syncMetadataPages, syncRescanPages, validateSyncBatch } from '../src/shared/sync';
 
 const ownerSchema = z.object({ id: z.number().int().positive(), login: z.string().regex(/^[a-zA-Z0-9-]{1,39}$/), type: z.string() });
 const installationSchema = z.object({ id: z.number().int().positive(), account: ownerSchema, repository_selection: z.enum(['all', 'selected']), permissions: z.record(z.string(), z.string()), suspended_at: z.string().nullable() });
@@ -10,6 +11,7 @@ const installationsSchema = z.object({ total_count: z.number().int().nonnegative
 const repositorySchema = z.object({ id: z.number().int().positive(), name: repositoryNameSchema, owner: ownerSchema, private: z.boolean(), fork: z.boolean(), archived: z.boolean(), disabled: z.boolean(), default_branch: z.string().min(1).max(255), permissions: z.object({ push: z.boolean(), pull: z.boolean() }) });
 const repositoriesSchema = z.object({ total_count: z.number().int().nonnegative(), repositories: z.array(repositorySchema).max(100) });
 const shaSchema = z.string().regex(/^[a-f0-9]{40}$/);
+const repositoryByteLimit = 20 * 1024 * 1024;
 const treeSchema = z.object({ truncated: z.boolean(), tree: z.array(z.object({ path: z.string().max(200), mode: z.string(), type: z.enum(['blob', 'tree', 'commit']), sha: shaSchema, size: z.number().int().nonnegative().optional() })).max(10002) });
 const batchBlobSchema = z.object({ encoding: z.literal('base64'), content: z.string().max(360000) });
 type InstallationState = { version: string; disabled: number };
@@ -49,14 +51,15 @@ async function inspect(api: ReturnType<typeof github>, accountId: number, choice
   const head = z.object({ sha: shaSchema, commit: z.object({ tree: z.object({ sha: shaSchema }) }) }).parse(commit);
   if (head.sha === sinceCommit) return { repository, existing: true, head: head.sha, tree: [] as z.infer<typeof treeSchema>['tree'], unchanged: true };
   const tree = treeSchema.parse((await api('GET /repos/{owner}/{repo}/git/trees/{tree_sha}', { ...path, tree_sha: head.commit.tree.sha, recursive: '1' })).data);
-  if (tree.truncated || tree.tree.reduce((size, entry) => size + (entry.size ?? 0), 0) > 20 * 1024 * 1024) throw new ApiError('REPOSITORY_CAPACITY', 413);
+  if (tree.truncated || tree.tree.reduce((size, entry) => size + (entry.size ?? 0), 0) > repositoryByteLimit) throw new ApiError('REPOSITORY_CAPACITY', 413);
   const marker = tree.tree.find(entry => entry.path === 'profile.json');
   for (const entry of tree.tree) {
     const ordinary = ['README.md', 'README', '.gitignore', 'LICENSE', 'profile.json'].includes(entry.path);
     const record = /^records\/[\w-]{1,64}\/[\w-]{1,64}\.json$/.test(entry.path);
+    const backup = entry.path === keyBackupFile;
     const directory = entry.type === 'tree' && /^records(?:\/[\w-]{1,64})?$/.test(entry.path) && marker;
     if (directory && entry.mode === '040000') continue;
-    if (entry.type !== 'blob' || entry.mode !== '100644' || (!ordinary && !(marker && record)) || entry.size === undefined || entry.size > (record ? syncByteLimit : 65536)) throw new ApiError('REPOSITORY_NOT_DEDICATED', 409);
+    if (entry.type !== 'blob' || entry.mode !== '100644' || (!ordinary && !(marker && (record || backup))) || entry.size === undefined || entry.size > (record ? syncByteLimit : backup ? vaultFileLimit : 65536)) throw new ApiError('REPOSITORY_NOT_DEDICATED', 409);
   }
   if (marker) {
     if (marker.size! > 1024) throw new ApiError('REPOSITORY_MARKER', 409);
@@ -68,6 +71,18 @@ async function inspect(api: ReturnType<typeof github>, accountId: number, choice
   }
   return { repository, existing: Boolean(marker), head: head.sha, tree: tree.tree };
 }
+async function readKeyBackup(api: ReturnType<typeof github>, repository: z.infer<typeof repositorySchema>, sha: string) {
+  const { data } = await api('GET /repos/{owner}/{repo}/git/blobs/{file_sha}', { owner: repository.owner.login, repo: repository.name, file_sha: sha });
+  try {
+    const blob = z.object({ encoding: z.literal('base64'), content: z.string().max(2 * 1024 * 1024) }).parse(data);
+    const raw = atob(blob.content);
+    if (raw.length > vaultFileLimit) throw new Error('size');
+    // Never replace an unrelated file occupying the reserved path.
+    aiVaultBlob.parse(JSON.parse(raw));
+    return raw;
+  } catch { throw new ApiError('SYNC_REMOTE_INVALID', 409); }
+}
+
 async function readBatchBlob(api: ReturnType<typeof github>, repository: z.infer<typeof repositorySchema>, sha: string, size: number) {
   const { data } = await api('GET /repos/{owner}/{repo}/git/blobs/{file_sha}', { owner: repository.owner.login, repo: repository.name, file_sha: sha });
   try {
@@ -83,7 +98,7 @@ async function input<T>(request: Request, schema: z.ZodType<T>, limit = 4096): P
   catch (error) { if (error instanceof Error && error.message === 'BODY_SIZE') throw new ApiError('SYNC_CAPACITY', 413); throw new ApiError('REPOSITORY_INPUT', 400); }
 }
 
-const cursorSchema = z.object({ format: z.union([z.literal(6), z.literal(7), z.literal(8), z.literal(9), z.literal(10)]).optional(), accountId: z.number().int().positive(), profileId: profileIdSchema, bindingVersion: z.string().regex(/^[\w-]{43}$/), installationVersion: z.string().min(1).max(64), repositoryVersion: z.string().min(1).max(64), commit: shaSchema, index: z.number().int().min(0).max(5000), expiresAt: z.number().int().positive() }).strict();
+const cursorSchema = z.object({ format: z.union([z.literal(6), z.literal(7), z.literal(8), z.literal(9), z.literal(10), z.literal(11)]).optional(), accountId: z.number().int().positive(), profileId: profileIdSchema, bindingVersion: z.string().regex(/^[\w-]{43}$/), installationVersion: z.string().min(1).max(64), repositoryVersion: z.string().min(1).max(64), commit: shaSchema, index: z.number().int().min(0).max(5000), expiresAt: z.number().int().positive() }).strict();
 type Cursor = z.infer<typeof cursorSchema>;
 async function cursorKey(secret: string) {
   return crypto.subtle.importKey('raw', Uint8Array.from(atob(secret), c => c.charCodeAt(0)), 'AES-GCM', false, ['encrypt', 'decrypt']);
@@ -105,7 +120,7 @@ async function openCursor(token: string, secret: string): Promise<Cursor> {
 }
 async function syncBinding(request: Request, env: AuthEnv, session: WebSession, profileId: string, encrypted: string) {
   const db = env.AUTH_DB!;
-  const binding = await db.prepare('SELECT b.*,i.version AS installation_version,r.version AS repository_version FROM repository_bindings b JOIN installation_states i ON i.id=b.installation_id JOIN repository_states r ON r.id=b.repository_id WHERE b.account_id=? AND b.profile_id=? AND b.disabled=0 AND i.disabled=0').bind(session.id, profileId).first<{ repository_id: number; installation_id: number; repository_name: string; branch: string; binding_version: string; installation_version: string; repository_version: string }>();
+  const binding = await db.prepare('SELECT b.*,i.version AS installation_version,r.version AS repository_version FROM repository_bindings b JOIN installation_states i ON i.id=b.installation_id JOIN repository_states r ON r.id=b.repository_id WHERE b.account_id=? AND b.profile_id=? AND b.disabled=0 AND i.disabled=0').bind(session.id, profileId).first<{ repository_id: number; installation_id: number; repository_name: string; owner_login: string; branch: string; binding_version: string; installation_version: string; repository_version: string }>();
   if (!binding?.binding_version || !binding.branch) throw new ApiError('SYNC_NOT_BOUND', 409);
   const allowed = async () => {
     await requireSession(request, env, request.method === 'POST');
@@ -122,13 +137,13 @@ async function syncBinding(request: Request, env: AuthEnv, session: WebSession, 
 
 export async function repositoryRoute(request: Request, env: AuthEnv): Promise<Response | undefined> {
   const url = new URL(request.url);
-  if (!['/api/auth/setup', '/api/sync/repositories', '/api/sync/inspect', '/api/sync/bind', '/api/sync/disconnect', '/api/sync/batches', '/api/sync/changes'].includes(url.pathname)) return;
-  const write = ['/api/sync/inspect', '/api/sync/bind', '/api/sync/disconnect', '/api/sync/batches'].includes(url.pathname);
+  if (!['/api/auth/setup', '/api/sync/repositories', '/api/sync/inspect', '/api/sync/bind', '/api/sync/disconnect', '/api/sync/batches', '/api/sync/changes', '/api/sync/key-backup'].includes(url.pathname)) return;
+  const write = ['/api/sync/inspect', '/api/sync/bind', '/api/sync/disconnect', '/api/sync/batches', '/api/sync/key-backup'].includes(url.pathname);
   if (request.method !== (write ? 'POST' : 'GET')) return privateJson({ error: 'METHOD_NOT_ALLOWED' }, 405);
   let generation: { accountId: number; encrypted: string } | undefined;
   try {
     const session = await requireSession(request, env, write), db = env.AUTH_DB!, now = Math.floor(Date.now() / 1000);
-    if (['/api/sync/changes', '/api/sync/batches'].includes(url.pathname) && !syncEnabled(env)) throw new ApiError('SYNC_UNAVAILABLE', 503);
+    if (['/api/sync/changes', '/api/sync/batches', '/api/sync/key-backup'].includes(url.pathname) && !syncEnabled(env)) throw new ApiError('SYNC_UNAVAILABLE', 503);
     const key = await digest(`repository:${session.id}:${Math.floor(now / 60)}`);
     const [, counts] = await db.batch<{ count: number }>([
       db.prepare('DELETE FROM auth_limits WHERE expires_at<?').bind(now),
@@ -152,10 +167,35 @@ export async function repositoryRoute(request: Request, env: AuthEnv): Promise<R
     const credential = await githubCredential(env, session.id);
     generation = { accountId: session.id, encrypted: credential.encrypted };
     const api = github(credential.access);
+    if (url.pathname === '/api/sync/key-backup') {
+      const { scope, vault } = await input(request, keyBackupSchema, vaultFileLimit + 512);
+      if (scope.accountId !== session.id) throw new ApiError('ACCOUNT_CHANGED', 403);
+      const { binding, allowed, inspectBound } = await syncBinding(request, env, session, scope.profileId, credential.encrypted);
+      if (scope.bindingVersion !== binding.binding_version) throw new ApiError('AUTHORISATION_CHANGED', 409);
+      const { repository, tree, existing } = await inspectBound(api);
+      if (!existing || repository.owner.login !== binding.owner_login) throw new ApiError('AUTHORISATION_CHANGED', 409);
+
+      const previous = tree.find(entry => entry.path === keyBackupFile);
+      const raw = JSON.stringify(vault); // The envelope uses only ASCII, including base64url ciphertext.
+      const retained = tree.reduce((size, entry) => size + (entry.size ?? 0), 0) - (previous?.size ?? 0);
+      if (retained + raw.length > repositoryByteLimit) throw new ApiError('REPOSITORY_CAPACITY', 413);
+      if (!previous || await readKeyBackup(api, repository, previous.sha) !== raw) {
+        await allowed();
+        const written = await api('PUT /repos/{owner}/{repo}/contents/{path}', {
+          owner: repository.owner.login, repo: repository.name, branch: repository.default_branch, path: keyBackupFile,
+          message: 'Back up encrypted Lingfern API keys', content: btoa(raw), ...(previous && { sha: previous.sha }),
+        });
+        const created = z.object({ content: z.object({ sha: shaSchema }) }).parse(written.data);
+        await allowed();
+        if (await readKeyBackup(api, repository, created.content.sha) !== raw) throw new ApiError('SYNC_REMOTE_INVALID', 409);
+      }
+      await allowed();
+      return privateJson({ scope, hash: await contentHash(new TextEncoder().encode(raw)) });
+    }
     if (url.pathname === '/api/sync/changes') {
       if (url.search.length > 8192 || [...url.searchParams.keys()].some(key => !['profileId', 'cursor', 'metadata', 'known', 'sinceCommit'].includes(key)) || [...url.searchParams.keys()].some(key => url.searchParams.getAll(key).length !== 1)) throw new ApiError('REPOSITORY_INPUT', 400);
       const capability = request.headers.get('X-Lingfern-Sync');
-      const format = capability === '10' ? 10 : capability === '9' ? 9 : capability === '8' ? 8 : capability === '7' ? 7 : capability === '6' ? 6 : undefined;
+      const format = capability === '11' ? 11 : capability === '10' ? 10 : capability === '9' ? 9 : capability === '8' ? 8 : capability === '7' ? 7 : capability === '6' ? 6 : undefined;
       const profile = profileIdSchema.safeParse(url.searchParams.get('profileId'));
       if (!profile.success) throw new ApiError('REPOSITORY_INPUT', 400);
       const metadata = url.searchParams.get('metadata');
@@ -198,7 +238,7 @@ export async function repositoryRoute(request: Request, env: AuthEnv): Promise<R
       const batches: { batch: z.infer<typeof syncUploadSchema>['batch']; hash: string; blobSha: string }[] = [];
       // On a fresh device the client has no receipts to compare. Serve the
       // first bounded page while the verified repository tree is already here.
-      const inline = format === 10 && request.headers.get('X-Lingfern-Sync-Inline') === '1' && !since && !known.length;
+      const inline = (format === 10 || format === 11) && request.headers.get('X-Lingfern-Sync-Inline') === '1' && !since && !known.length;
       if (!metadata || inline) {
         const missing = page.filter((_, position) => !known.some(item => item.deviceId === files[position].deviceId && item.batchId === files[position].batchId && item.blobSha === files[position].blobSha));
         // Limit parallel blob reads and return only complete pages.
@@ -220,7 +260,7 @@ export async function repositoryRoute(request: Request, env: AuthEnv): Promise<R
       // Reuse this verified tree for a bounded window of metadata only. Each
       // blob request still passes the normal binding, commit and access checks.
       const hint = request.headers.get('X-Lingfern-Sync-Pages');
-      const windowSize = format === 10 && hint === String(syncRescanPages) ? syncRescanPages
+      const windowSize = (format === 10 || format === 11) && hint === String(syncRescanPages) ? syncRescanPages
         : format && hint === String(syncMetadataPages) ? syncMetadataPages : 1;
       const following = [];
       if (metadata) {
@@ -266,11 +306,11 @@ export async function repositoryRoute(request: Request, env: AuthEnv): Promise<R
         }
         const fileCount = checked.tree.filter(entry => /^records\/[^/]+\/[^/]+\.json$/.test(entry.path)).length;
         const bytesAfterUpload = checked.tree.reduce((size, entry) => size + (entry.size ?? 0), 0) + payload.bytes.byteLength;
-        if (fileCount >= 5000 || bytesAfterUpload > 20 * 1024 * 1024) throw new ApiError('REPOSITORY_CAPACITY', 413);
+        if (fileCount >= 5000 || bytesAfterUpload > repositoryByteLimit) throw new ApiError('REPOSITORY_CAPACITY', 413);
         // Keep space for learning records instead of letting full-text documents exhaust the shared repository.
         if (fileCount >= 4000 || bytesAfterUpload > 16 * 1024 * 1024) {
           if (payload.batch.formatVersion === 4) throw new ApiError('WRITING_REPOSITORY_CAPACITY', 413);
-          if ([5, 7, 8, 9].includes(payload.batch.formatVersion)) throw new ApiError('MEDIA_REPOSITORY_CAPACITY', 413);
+          if ([5, 7, 8, 9, 10].includes(payload.batch.formatVersion)) throw new ApiError('MEDIA_REPOSITORY_CAPACITY', 413);
         }
         await allowed();
         try {

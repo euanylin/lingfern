@@ -1,0 +1,18 @@
+---
+title: "Laute zweier Sprachen mit dem IPA vergleichen"
+description: "Höre zunächst einen Laut und finde dann die Gemeinsamkeiten und Unterschiede beider Sprachen."
+---
+
+1. Öffne [IPA-Lauttabelle](https://lingfern.com/library/ipa). Wähle im Modus **Einfach** eine Sprache und tippe auf ein Zeichen, um den Laut zu hören.
+2. Wechsle zu **Detailliert**. Öffne **Sprachen** und wähle Englisch sowie eine weitere vertraute Sprache.
+3. Erkenne anhand der Legende gemeinsame und nur für eine Sprache markierte Laute. Wähle einen Laut für Artikulationshinweise und verfügbare Hörbeispiele.
+4. Hebe die Sprachauswahl auf, um zur IPA-Referenztabelle zurückzukehren. Dann spielt ein Tipp auf das Zeichen den Laut ohne Detailfenster ab.
+
+![Die einfache IPA-Tabelle zeigt englische Vokale mit je einem Beispielwort](/docs-media/de/ipa.webp)
+
+## Benachbarte Laute üben {#check}
+
+Spiele `/i/` und `/ɪ/` abwechselnd ab. Sprich sie nach und höre dir die Beispielwörter an. Die Tabelle verwendet bestimmte Aussprachemodelle. Regionale Akzente können davon abweichen.
+
+> [!TIP]
+> Fehlt der Ton bei einem Wort, prüfe, ob es überhaupt eine Aufnahme gibt und das IPA-Paket vollständig ist. Ein Sprachwechsel ergänzt fehlende Aufnahmen nicht.

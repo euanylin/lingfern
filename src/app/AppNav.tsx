@@ -1,14 +1,22 @@
 import { useLayoutEffect, useRef } from 'react';
-import { NavIcon } from './NavIcon';
-import type { NavDisplay } from './initialInterface';
+import { followMotionPreference } from './motion.ts';
+import { NavIcon } from './NavIcon.tsx';
+import type { NavDisplay } from './initialInterface.ts';
 
 const pages = ['today', 'library', 'writing', 'settings'] as const;
+
+export function HomeMark() {
+  return <>
+    <a className="home-mark" href="/today" aria-label="Lingfern"><span className="brand-symbol" aria-hidden="true"/></a>
+    <a className="mobile-brand" href="/today" aria-label="Lingfern"><span className="brand-symbol" aria-hidden="true"/></a>
+  </>;
+}
 
 function slideHighlight(from: HTMLAnchorElement, to: HTMLAnchorElement) {
   const nav = to.parentElement!;
   const layer = nav.querySelector<HTMLElement>('.nav-highlight');
-  if (!layer || !document.documentElement.hasAttribute('data-pointer-input') ||
-      matchMedia('(prefers-reduced-motion: reduce), (forced-colors: active)').matches) return;
+  const media = matchMedia('(prefers-reduced-motion: reduce), (forced-colors: active)');
+  if (!layer || !document.documentElement.hasAttribute('data-pointer-input') || media.matches) return;
   const bounds = nav.getBoundingClientRect();
   const end = to.getBoundingClientRect();
   if (!end.width || !end.height) return;
@@ -29,6 +37,7 @@ function slideHighlight(from: HTMLAnchorElement, to: HTMLAnchorElement) {
   const duration = Math.min(230, 160 + distance * .22);
   const motion = layer.animate({ transform: [transform(start), transform(end)] },
     { duration, easing: 'cubic-bezier(.25,.55,.26,1)', fill: 'both' });
+  followMotionPreference(motion, media);
   nav.dataset.sliding = to.pathname;
   const clear = () => {
     if (motion.playState === 'idle') return;

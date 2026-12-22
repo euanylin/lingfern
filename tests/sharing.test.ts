@@ -112,7 +112,7 @@ test('client snapshot pagination returns only authorized summaries and validates
   expect(f.primary.every(value => value === 'first-primary')).toBe(true);
 });
 
-test('official stateless SDK serves initialization and six read-only tools with per-request authorization', async () => {
+test('official stateless SDK serves initialization, six read-only tools and two agent tools with per-request authorization', async () => {
   const f = await fixture(), summary = await (await f.create()).json() as { id: string };
   f.sqlite.exec('UPDATE mcp_connections SET materials_read=1');
   const auth = { token: 'synthetic-verified-token', clientId: 'synthetic-client', scopes: ['mcp:read', 'contexts:read', 'materials:read'], expiresAt: Math.floor(Date.now() / 1000) + 3600, resource: new URL('http://127.0.0.1:8787/mcp'), extra: { accountId: 1, connectionId: f.value.connectionId } };
@@ -126,8 +126,9 @@ test('official stateless SDK serves initialization and six read-only tools with 
   };
   expect((await call('initialize', { protocolVersion: '2025-11-25', capabilities: {}, clientInfo: { name: 'Synthetic protocol client', version: '1' } })).body.result.serverInfo).toMatchObject({ name: 'Lingfern', version });
   const tools = (await call('tools/list')).body.result.tools;
-  expect(tools.map((tool: { name: string }) => tool.name).sort()).toEqual(['fetch', 'get_practice_template', 'list_shared_contexts', 'read_shared_context', 'search', 'search_materials']);
-  expect(tools.every((tool: { annotations: { readOnlyHint: boolean } }) => tool.annotations.readOnlyHint)).toBe(true);
+  expect(tools.map((tool: { name: string }) => tool.name).sort()).toEqual(['agent_next', 'agent_reply', 'fetch', 'get_practice_template', 'list_shared_contexts', 'read_shared_context', 'search', 'search_materials']);
+  expect(tools.every((tool: {name:string; annotations: { readOnlyHint: boolean } }) =>
+    tool.annotations.readOnlyHint===!tool.name.startsWith('agent_'))).toBe(true);
   const limitBefore = f.sqlite.prepare('SELECT sum(count) AS total FROM auth_limits').get()!.total;
   for (const query of [Array(33).fill(0), { nested: Array(31).fill(0) }]) {
     const rejected = (await call('tools/call', { name: 'search', arguments: { query } })).body.result;

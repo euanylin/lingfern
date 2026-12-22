@@ -1,7 +1,8 @@
 import { expect, test } from '@playwright/test';
+import { reparse } from './tree-engine-helpers';
 import { quotedQuestionNode, reportedQuestionCases } from '../fixtures/tree-reported-questions';
 import { interruptedQuestionParts, interruptedQuestions } from '../fixtures/tree-interrupted-questions';
-import { drawTree, exampleSentence, exampleTree, treeForms, treeSource, treeText } from '../../src/shared/tree';
+import { drawTree, exampleSentence, exampleTree, treeViews, treeClipboardText } from '../../src/shared/tree';
 
 const origin = 'http://127.0.0.1:8787';
 
@@ -10,7 +11,7 @@ test('installs Stanza and Hol-CCG and uses both on the same offline editor route
   // whole offline model and fixture run room on slower CI CPU workers.
   test.setTimeout(240_000);
   const policy = async (path: string) => (await request.get(origin + path)).headers()['content-security-policy'];
-  for (const worker of ['stanza-v1.js', 'hol-ccg-v1.js']) {
+  for (const worker of ['stanza-v1.js', 'hol-ccg-v1.js', 'dependency-v1.js', 'aj-bert-v1.js']) {
     expect(await policy('/tree-parser/' + worker)).toContain("'wasm-unsafe-eval'");
   }
   expect(await policy('/library/trees')).not.toContain("'wasm-unsafe-eval'");
@@ -57,13 +58,15 @@ test('installs Stanza and Hol-CCG and uses both on the same offline editor route
   await expect(treeGroup.getByRole('checkbox', { name: /Charniak/u })).toHaveCount(0);
   const search = page.locator('.offline-install').getByRole('textbox');
   await search.fill('句法树');
-  await expect(treeGroup.locator('.package-row')).toHaveCount(4);
+  await expect(treeGroup.locator('.package-row')).toHaveCount(6);
   await search.clear();
   await expect(toggle).toHaveAttribute('aria-expanded', 'false');
   await toggle.press('Enter');
-  await expect(treeGroup.locator('.package-row')).toHaveCount(4);
-  const models = page.locator('.package-row').filter({ hasText: /Stanza|Hol-CCG|UDPipe/u });
-  const options = page.getByRole('checkbox', { name: /Stanza|Hol-CCG|UDPipe/u });
+  await expect(treeGroup.locator('.package-row')).toHaveCount(6);
+  // Keep this suite on the original UDPipe dependency route.
+  const originalPacks = /成分句法解析器（Stanza|Hol-CCG|（UDPipe）/u;
+  const models = page.locator('.package-row').filter({ hasText: originalPacks });
+  const options = page.getByRole('checkbox', { name: originalPacks });
   await expect(options).toHaveCount(3);
   for (const option of await options.all()) await option.check();
   await expect(treeGroup.getByRole('checkbox', { name: '参考资料 · 句法树' })).toHaveAttribute('aria-checked', 'mixed');
@@ -87,10 +90,12 @@ test('installs Stanza and Hol-CCG and uses both on the same offline editor route
   await expect(source).toHaveValue(exampleSentence);
   await source.press('Enter');
   await expect.poll(() => result('stanza'), { timeout: 15_000 }).toContain('(VBZ is)');
-  for (const form of treeForms) {
+  await expect(page.locator('.tree-parser-result')).toHaveAttribute('data-parser', 'tree-stanza');
+  for (const form of treeViews) {
     if (form !== 'constituency') await choose(form);
     await page.getByRole('button', { name: '复制文本', exact: true }).click();
     if (form === 'ccg') {
+      await expect(page.locator('.tree-resources-trigger')).toContainText('Hol-CCG');
       await expect.poll(() => result('hol-ccg')).toContain('(<T S[dcl]');
       const analysis = await copied();
       expect(analysis).toContain(String.raw`who|(NP\NP)/(S[dcl]\NP)`);
@@ -98,10 +103,26 @@ test('installs Stanza and Hol-CCG and uses both on the same offline editor route
       expect(analysis).toContain(String.raw`is|(S[dcl]\NP)/NP`);
       await expect(page.getByRole('treeitem', { name: '?', exact: true })).toHaveCount(0);
     } else {
-      expect(await copied(), form).toBe(treeSource(exampleTree(form)));
+      expect(await copied(), form).toBe(treeClipboardText(exampleTree(form)));
     }
   }
   await expect.poll(() => result('worker')).toContain('\tacl:relcl\t');
+  await reparse(page, 'rules', 'tree-hol-ccg', 'rules');
+  await reparse(page, 'standard', 'rules', 'tree-hol-ccg');
+  await choose('xbar');
+  for (const sentence of ['Who are you', 'Who are you?', 'who are you']) {
+    await source.fill(sentence);
+    await source.press('Enter');
+    await expect.poll(() => result('stanza')).toContain('(VBP are)');
+    await expect(page.getByRole('treeitem', { name: 'NP₁', exact: true })).toHaveCount(1);
+    await expect(page.getByRole('treeitem', { name: 'are₂', exact: true })).toHaveCount(1);
+    await expect(page.getByRole('treeitem', { name: 't₂', exact: true })).toHaveCount(2);
+    await expect(page.getByRole('treeitem', { name: 'TP', exact: true })).toHaveCount(1);
+  }
+  await choose('ccg');
+  await page.getByRole('button', { name: '复制文本', exact: true }).click();
+  expect(await copied()).toContain('who|S[wq]/(S[q]/NP)');
+  await expect(page.locator('.tree-board .tree-movement-index')).toHaveCount(0);
   await choose('constituency');
 
   const fragment = 'The birds that followed cranes';
@@ -114,7 +135,7 @@ test('installs Stanza and Hol-CCG and uses both on the same offline editor route
   const longAside = 'The bird that followed cranes, as predicted by the researchers from the university, flew away.';
   const quotedRequest = '“We’ve requested other nations to help us populate the zoo with different species of animals, including a pig,” Saqib said.';
   for (const [sentence, raw, terminal, repaired] of [
-    ['Who does he think left?', '(JJ left)', 'left', '[S t₁ [VP [VBD left]]]'],
+    ['Who does he think left?', '(JJ left)', 'left', '[S t_1 [VP [VBD left]]]'],
     ['I will probably have been working.', '(VBP have)', 'working', '[VP [VB have] [VP [VBN been] [VP [VBG working]]]]'],
     ['John left\n  yesterday', ' yesterday)', 'yesterday', '[VBD left]'],
     [longAside, '(NNS cranes)) (, ,) (SBAR', 'university', '[VBD followed] [NP [NNS cranes]]]]]] [VP [PRN'],
@@ -139,7 +160,7 @@ test('installs Stanza and Hol-CCG and uses both on the same offline editor route
     await expect.poll(() => result('stanza')).toContain(raw);
     await expect(page.getByRole('treeitem', { name: terminal, exact: true })).toBeVisible();
     await page.getByRole('button', { name: '复制文本', exact: true }).click();
-    expect(await copied()).toBe(treeText(drawTree(sentence)));
+    expect(await copied()).toBe(treeClipboardText(drawTree(sentence)));
   }
   await choose('dependency');
   await source.fill(finite);
@@ -153,7 +174,7 @@ test('installs Stanza and Hol-CCG and uses both on the same offline editor route
     await expect.poll(() => result('worker')).toContain('# text = ' + sentence + '\n');
     await expect(page.getByRole('treeitem', { name: root, exact: true })).toHaveAttribute('aria-selected', 'true');
     await page.getByRole('button', { name: '复制文本', exact: true }).click();
-    expect(await copied()).toBe(treeText(drawTree(sentence, 'dependency')));
+    expect(await copied()).toBe(treeClipboardText(drawTree(sentence, 'dependency')));
   }
   for (const [sentence, root, raw, edges] of [
     [professor, 'read', '\t7\tnsubj\t', ['2 professor 7 nsubj', '4 helped 2 acl:relcl', '5 us 4 obj', '6 has 7 aux', '7 read 0 root']],
@@ -268,7 +289,7 @@ test('installs Stanza and Hol-CCG and uses both on the same offline editor route
   await expect(page.getByRole('treeitem', { name: 't₁', exact: true })).toBeVisible();
 
   await page.getByRole('button', { name: '类型: 成分树' }).click();
-  await page.getByRole('option', { name: '组合范畴语法（CCG）', exact: true }).click();
+  await page.getByRole('option', { name: 'CCG 推导树', exact: true }).click();
   await expect.poll(() => result('hol-ccg'), { timeout: 15_000 }).toMatch(/^\(<T/u);
   await source.fill('She left.');
   await source.press('Enter');

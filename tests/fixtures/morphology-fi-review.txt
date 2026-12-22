@@ -1,0 +1,218 @@
+# Review set based on raw sources and checked examples. Vocabulary held apart from regression and raw sample.
+# Test material and scope in public/licenses/paradigm-morphology. Negative nonce words are synthetic.
+[derivation]
+yhtenäinen/A epä- epäyhtenäinen/A -sti epäyhtenäisesti/D
+hurma/N -ta hurmata/V -utua hurmautua/V
+hiiskua/V -maton hiiskumaton/A -uus hiiskumattomuus/N
+vaiva/N -ta vaivata/V -ja vaivaaja/N
+lava/N -staa lavastaa/V -us lavastus/N
+tahto/N -ton tahdoton/A -sti tahdottomasti/D
+kuri/N -llinen kurillinen/A -uus kurillisuus/N
+hiutale/N -inen hiutaleinen/A -uus hiutaleisuus/N
+kuorma/N -ta kuormata/V -in kuormain/N
+porvari/N -llinen porvarillinen/A -taa porvarillistaa/V
+kunnia/N -oittaa kunnioittaa/V -va kunnioittava/A
+aihe/N -llinen aiheellinen/A -sti aiheellisesti/D
+patikka/N -oida patikoida/V -nti patikointi/N
+tolkku/N -llinen tolkullinen/A -sti tolkullisesti/D
+armahtaa/V -va armahtava/A -sti armahtavasti/D
+paljas/A -taa paljastaa/V -ua paljastua/V -ma paljastuma/N
+muoto/N -inen muotoinen/A moni- monimuotoinen/A
+korjata/V -maton korjaamaton/A -uus korjaamattomuus/N
+majesteetti/N -inen majesteettinen/A -sti majesteettisesti/D
+arkipäivä/N -inen arkipäiväinen/A -sti arkipäiväisesti/D
+suutari/N -oida suutaroida/V -nti suutarointi/N
+aktuaalinen/A -taa aktuaalistaa/V -ua aktuaalistua/V
+loukata/V -va loukkaava/A -sti loukkaavasti/D
+vastakkain/D -inen vastakkainen/A -sti vastakkaisesti/D
+analyysi/N -oida analysoida/V -minen analysoiminen/N
+umpi/N -istaa ummistaa/V -minen ummistaminen/N
+ommella/V -ja ompelija/N -tar ompelijatar/N
+solmu/N -inen solmuinen/A -sti solmuisesti/D
+kokki/N -ata kokata/V -illa kokkailla/V
+looginen/A epä- epälooginen/A -sti epäloogisesti/D
+happi/N -ttaa hapettaa/V -ua hapettua/V -maton hapettumaton/A
+tiuha/A -ntaa tiuhentaa/V -ua tiuhentua/V
+loistaa/V -va loistava/A -sti loistavasti/D
+tarina/N -oida tarinoida/V -ja tarinoija/N
+pullea/A -istaa pullistaa/V -ella pullistella/V
+riita/N -ton riidaton/A -uus riidattomuus/N
+väkivalta/N -ton väkivallaton/A -uus väkivallattomuus/N
+mitta/N -va mittava/A -sti mittavasti/D
+savu/N -staa savustaa/V -ttu savustettu/A
+sama/N -lainen samanlainen/A -sti samanlaisesti/D
+tupsu/N -ttaa tupsuttaa/V -ella tupsutella/V
+nurmi/N -kko nurmikko/N -oitua nurmikoitua/V
+palata/A -utua palautua/V -minen palautuminen/N
+haara/N -utua haarautua/V -minen haarautuminen/N
+taju/N -ton tajuton/A -uus tajuttomuus/N
+patsas/N -tella patsastella/V -minen patsasteleminen/N
+kuva/N -ta kuvata/V -us kuvaus/N makro- makrokuvaus/N
+tippa/N -ua tippua/V -ahtaa tipahtaa/V -minen tipahtaminen/N
+miettivä/V -inen miettiväinen/A -sti miettiväisesti/D
+jalo/A -staa jalostaa/V -ua jalostua/V
+horjua/V -ahtaa horjahtaa/V -us horjahdus/N
+arka/A -istaa aristaa/V -us aristus/N
+kampi/N -ta kammeta/V -minen kampeaminen/N
+kura/N -ta kurata/V -minen kuraaminen/N
+viipale/N -oida viipaloida/V -minen viipaloiminen/N
+lukutaito/N -ton lukutaidoton/A -uus lukutaidottomuus/N
+mappi/N -ttaa mapittaa/V -minen mapittaminen/N
+ponsi/N -kas ponnekas/A -uus ponnekkuus/N
+lammas/N -mainen lammasmainen/A -uus lammasmaisuus/N
+rento/A -uttaa rentouttaa/V -minen rentouttaminen/N
+argumentti/N -oida argumentoida/V -nti argumentointi/N
+murista/V -ahtaa murahtaa/V -minen murahtaminen/N
+liehua/V -ttaa liehuttaa/V -ella liehutella/V
+soma/A -istaa somistaa/V -ja somistaja/N
+vajaa/A -va vajava/A -inen vajavainen/A -sti vajavaisesti/D
+heilua/V -ahtaa heilahtaa/V -us heilahdus/N
+usva/N -inen usvainen/A -uus usvaisuus/N
+hento/A -inen hentoinen/A -sti hentoisesti/D
+kauna/N -inen kaunainen/A -uus kaunaisuus/N
+elämys/N -llinen elämyksellinen/A -sti elämyksellisesti/D
+tahra/N -inen tahrainen/A -uus tahraisuus/N
+tahti/N -ttaa tahdittaa/V -minen tahdittaminen/N
+noki/N -inen nokinen/A -sti nokisesti/D
+halpa/A -ntaa halventaa/V -ua halventua/V
+kahista/V -ahtaa kahahtaa/V -minen kahahtaminen/N
+latina/N -ntaa latinantaa/V -us latinannus/N
+nuhde/N -ton nuhteeton/A -uus nuhteettomuus/N
+hapuilla/V -va hapuileva/A -sti hapuilevasti/D
+lipsua/V -ahtaa lipsahtaa/V -uttaa lipsauttaa/V
+sokea/A -utua sokeutua/V -minen sokeutuminen/N
+[inflection]
+äänetön/A äänettömiä Case=Par Number=Plur
+harva/A harvoille Case=All Number=Plur
+jäätävä/A jäätäviä Case=Par Number=Plur
+korkea/A korkeista Case=Ela Number=Plur
+vasuri/A vasureita Case=Par Number=Plur
+kirpeä/A kirpeitä Case=Par Number=Plur
+mäkisin/A mäkisimmistä Case=Ela Number=Plur
+ronski/A ronskeista Case=Ela Number=Plur
+uhkea/A uhkeille Case=All Number=Plur
+vanhin/A vanhimmille Case=All Number=Plur
+uuvahtaa/V uuvahdan Mood=Ind Tense=Pres Person=1 Number=Sing
+hönöttää/V hönötät Mood=Ind Tense=Pres Person=2 Number=Sing
+nasuttaa/V nasutit Mood=Ind Tense=Past Person=2 Number=Sing
+kiherrellä/V kihertelit Mood=Ind Tense=Past Person=2 Number=Sing
+terittää/V terititte Mood=Ind Tense=Past Person=2 Number=Plur
+kätkeä/V kätkitte Mood=Ind Tense=Past Person=2 Number=Plur
+pyöriä/V pyörit Mood=Ind Tense=Past Person=2 Number=Sing
+melskata/V melskaat Mood=Ind Tense=Pres Person=2 Number=Sing
+kuivaa/V kuivimme Mood=Ind Tense=Past Person=1 Number=Plur
+välähtää/V välähdätte Mood=Ind Tense=Pres Person=2 Number=Plur
+jysähdellä/V jysähtelit Mood=Ind Tense=Past Person=2 Number=Sing
+pöyhistyä/V pöyhistyn Mood=Ind Tense=Pres Person=1 Number=Sing
+rämettyä/V rämetyt Mood=Ind Tense=Pres Person=2 Number=Sing
+teuhata/V teuhaatte Mood=Ind Tense=Pres Person=2 Number=Plur
+lekottaa/V lekotamme Mood=Ind Tense=Pres Person=1 Number=Plur
+kähertyä/V käherryin Mood=Ind Tense=Past Person=1 Number=Sing
+päästää/V päästätte Mood=Ind Tense=Pres Person=2 Number=Plur
+koijata/V koijasin Mood=Ind Tense=Past Person=1 Number=Sing
+suutia/V suudimme Mood=Ind Tense=Past Person=1 Number=Plur
+pukahtaa/V pukahditte Mood=Ind Tense=Past Person=2 Number=Plur
+lämsä/N lämsistä Case=Ela Number=Plur
+kero/N keroissa Case=Ine Number=Plur
+liippa/N liipoille Case=All Number=Plur
+morsian/N morsiamissa Case=Ine Number=Plur
+tujoni/N tujoneissa Case=Ine Number=Plur
+passu/N passuissa Case=Ine Number=Plur
+miina/N miinoissa Case=Ine Number=Plur
+tina/N tinoille Case=All Number=Plur
+valakki/N valakeissa Case=Ine Number=Plur
+misteli/N misteleille Case=All Number=Plur
+piuru/N piuruja Case=Par Number=Plur
+denier/N deniereissä Case=Ine Number=Plur
+regaali/N regaaleissa Case=Ine Number=Plur
+pujo/N pujoja Case=Par Number=Plur
+ravi/N raveille Case=All Number=Plur
+naakka/N naakkoja Case=Par Number=Plur
+ranki/N rangeille Case=All Number=Plur
+kangas/N kankaille Case=All Number=Plur
+synodi/N synodeja Case=Par Number=Plur
+jockey/N jockeyille Case=All Number=Plur
+avain/N avaimille Case=All Number=Plur
+mesoni/N mesoneille Case=All Number=Plur
+kumissi/N kumisseissa Case=Ine Number=Plur
+muro/N muroista Case=Ela Number=Plur
+lokus/N lokuksissa Case=Ine Number=Plur
+seesami/N seesameita Case=Par Number=Plur
+kelme/N kelmeille Case=All Number=Plur
+hammas/N hampaissa Case=Ine Number=Plur
+yöpyjä/N yöpyjissä Case=Ine Number=Plur
+pipana/N pipanoista Case=Ela Number=Plur
+[mixed]
+vasara/N -taa vasartaa/V vasarsimme Mood=Ind Tense=Past Person=1 Number=Plur
+lunastaa/V -us lunastus/N lunastuksissa Case=Ine Number=Plur
+ulvoa/V -ahtaa ulvahtaa/V ulvahdat Mood=Ind Tense=Pres Person=2 Number=Sing
+huokea/A -istaa huojistaa/V huojistat Mood=Ind Tense=Pres Person=2 Number=Sing
+runsas/A -tua runsastua/V runsastuimme Mood=Ind Tense=Past Person=1 Number=Plur
+nauraa/V -ttaa naurattaa/V nauratatte Mood=Ind Tense=Pres Person=2 Number=Plur
+sotia/N -las sotilas/N sotilaista Case=Ela Number=Plur
+tutkia/N -ttaa tutkittaa/V tutkitit Mood=Ind Tense=Past Person=2 Number=Sing
+neula/N -sto neulasto/N neulastoille Case=All Number=Plur
+aukile/N etu- etuaukile/N etuaukileita Case=Par Number=Plur
+raaka/A -ntaa raaentaa/V raaennan Mood=Ind Tense=Pres Person=1 Number=Sing
+kuiva/A -ua kuivua/V kuivuimme Mood=Ind Tense=Past Person=1 Number=Plur
+kiemura/N -taa kiemurtaa/V kiemurran Mood=Ind Tense=Pres Person=1 Number=Sing
+ala/N -nne alanne/N alanteissa Case=Ine Number=Plur
+lorottaa/V -ella lorotella/V lorottelet Mood=Ind Tense=Pres Person=2 Number=Sing
+kehottaa/V -ella kehotella/V kehottelemme Mood=Ind Tense=Pres Person=1 Number=Plur
+kiho/N -kki kihokki/N kihokeille Case=All Number=Plur
+kiljua/V -minen kiljuminen/N kiljumisista Case=Ela Number=Plur
+hora/N -logia horologia/N horologioille Case=All Number=Plur
+ulkoinen/A -taa ulkoistaa/V ulkoistitte Mood=Ind Tense=Past Person=2 Number=Plur
+pamahtaa/V -uttaa pamauttaa/V pamautat Mood=Ind Tense=Pres Person=2 Number=Sing
+kerttu/N -nen kerttunen/N kerttusia Case=Par Number=Plur
+painaa/V -va painava/A painavista Case=Ela Number=Plur
+turha/A -ke turhake/N turhakkeita Case=Par Number=Plur
+narrata/V -illa narrailla/V narrailet Mood=Ind Tense=Pres Person=2 Number=Sing
+purra/V -utua pureutua/V pureuduit Mood=Ind Tense=Past Person=2 Number=Sing
+lokero/N sala- salalokero/N salalokeroista Case=Ela Number=Plur
+lämmin/A tasa- tasalämmin/A tasalämpimille Case=All Number=Plur
+tumma/N -ntaa tummentaa/V tummennamme Mood=Ind Tense=Pres Person=1 Number=Plur
+kerska/N -ua kerskua/V kerskut Mood=Ind Tense=Pres Person=2 Number=Sing
+lana/N -ta lanata/V lanaamme Mood=Ind Tense=Pres Person=1 Number=Plur
+kaataa/V -ella kaadella/V kaatelen Mood=Ind Tense=Pres Person=1 Number=Sing
+kajastaa/V -ella kajastella/V kajastelit Mood=Ind Tense=Past Person=2 Number=Sing
+jokeltaa/V -ella jokellella/V jokeltelit Mood=Ind Tense=Past Person=2 Number=Sing
+viila/N -ta viilata/V viilasin Mood=Ind Tense=Past Person=1 Number=Sing
+oksa/N -staa oksastaa/V oksastan Mood=Ind Tense=Pres Person=1 Number=Sing
+vaimo/N apu- apuvaimo/N apuvaimoja Case=Par Number=Plur
+sorsia/V -mo sorsimo/N sorsimoissa Case=Ine Number=Plur
+silottaa/V -ella silotella/V silottelette Mood=Ind Tense=Pres Person=2 Number=Plur
+uhri/N -utua uhriutua/V uhriuduin Mood=Ind Tense=Past Person=1 Number=Sing
+[ambiguous]
+anioni/N anionit Case=Nom,Number=Plur Case=Acc,Number=Plur
+laipio/N laipiot Case=Nom,Number=Plur Case=Acc,Number=Plur
+hetiö/N hetiöt Case=Nom,Number=Plur Case=Acc,Number=Plur
+koma/N komat Case=Nom,Number=Plur Case=Acc,Number=Plur
+töhö/N töhöt Case=Nom,Number=Plur Case=Acc,Number=Plur
+bitti/N bitit Case=Nom,Number=Plur Case=Acc,Number=Plur
+tuffi/N tuffit Case=Nom,Number=Plur Case=Acc,Number=Plur
+magia/N magiat Case=Nom,Number=Plur Case=Acc,Number=Plur
+ontelo/N ontelot Case=Nom,Number=Plur Case=Acc,Number=Plur
+arki/N arjet Case=Nom,Number=Plur Case=Acc,Number=Plur
+fan/N fanit Case=Nom,Number=Plur Case=Acc,Number=Plur
+hinta/N hinnat Case=Nom,Number=Plur Case=Acc,Number=Plur
+pulkka/N pulkat Case=Nom,Number=Plur Case=Acc,Number=Plur
+teriö/N teriöt Case=Nom,Number=Plur Case=Acc,Number=Plur
+sialma/N sialmat Case=Nom,Number=Plur Case=Acc,Number=Plur
+meelia/N meeliat Case=Nom,Number=Plur Case=Acc,Number=Plur
+lumen/N lumenit Case=Nom,Number=Plur Case=Acc,Number=Plur
+ritilä/N ritilät Case=Nom,Number=Plur Case=Acc,Number=Plur
+kaappi/N kaapit Case=Nom,Number=Plur Case=Acc,Number=Plur
+sorva/N sorvat Case=Nom,Number=Plur Case=Acc,Number=Plur
+[simple]
+lysoli dekadi peikko sumppi kiira kookos plussa päärme käki blokki
+tunti roisto halva povi brandi tarve leija isäntä noni salva
+ruis olmi barium häkä hunni kuutti ahjo melu muuli miinus
+pulmu koati apaja kammio faradi reuma gesso humma iho monni
+kyyti äkämä rupi malli botti graafi tyyppi reikä hippa pyörä
+[unknown]
+dobdedyys mitrolisesti tuggogminen lutvakllinen dammansta nokvadissa devpanssä resminni sopkeptön demgednen
+dugsonyys kisgirisesti siknorminen mopkolllinen pelvudsta lagdivissa togturssä reprukni demkemtön nasgopnen
+memkekyys pokmilisesti putbavminen pogvorllinen lukdobsta babpatissa mabdibssä govbipni nevliktön podgavnen
+kunsemyys sagtevisesti rudmepminen durkigllinen rinlirsta gembokissa ravvivssä ruskugni dutrontön boldodnen
+nergiryys rilnanisesti gonnetminen darduvllinen pemvavsta tirdinissa rumkakssä vildudni kedkeptön mikbadnen

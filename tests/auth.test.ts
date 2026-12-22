@@ -730,7 +730,30 @@ test('a changed default branch requires a fresh binding before reads or writes',
   expect(fixture.batchWrites).toBe(0);
 });
 
-test('the Worker refuses new encrypted key uploads even from a legacy client', async () => {
+test('manual key backup requires a private bound repository and protects unrelated files', async () => {
+  const { invoke, scope, fixture, upstream } = await boundEnvironment();
+  const path = '/api/sync/key-backup';
+  const vault = { v: 1, kdf: 'PBKDF2-SHA256', iterations: 210000, salt: 'a'.repeat(22), iv: 'b'.repeat(16), data: 'c'.repeat(300) };
+  const body = { scope, vault };
+  upstream.mockClear();
+  expect((await invoke(path, body, { 'X-CSRF-Token': 'wrong' })).status).toBe(403);
+  expect((await invoke(path, { scope, vault: { ...vault, data: 'c'.repeat(1_501_000) } })).status).toBe(413);
+  expect(upstream).not.toHaveBeenCalled();
+  fixture.repository.private = false;
+  expect(await (await invoke(path, body)).json()).toEqual({ error: 'REPOSITORY_UNSAFE' });
+  fixture.repository.private = true;
+  fixture.batches.set('lingfern-api-keys.json', { content: btoa('unrelated content'), sha: 'f'.repeat(40) });
+  expect(await (await invoke(path, body)).json()).toEqual({ error: 'SYNC_REMOTE_INVALID' });
+  fixture.batches.clear();
+  fixture.extraFiles = [{ path: 'lingfern-api-keys.json', type: 'blob', mode: '120000', sha: 'f'.repeat(40), size: 100 }];
+  expect(await (await invoke(path, body)).json()).toEqual({ error: 'REPOSITORY_NOT_DEDICATED' });
+  fixture.extraFiles = [];
+  fixture.marker = undefined;
+  expect((await invoke(path, body)).status).toBe(409);
+  expect(upstream.mock.calls.some(([, init]) => init.method === 'PUT')).toBe(false);
+});
+
+test('the Worker refuses encrypted key events through learning sync even from a legacy client', async () => {
   const { invoke, fixture } = await boundEnvironment();
   const { batch } = await uploadValue();
   const value = JSON.stringify({ v: 1, kdf: 'PBKDF2-SHA256', iterations: 100000, salt: 'a'.repeat(16), iv: 'b'.repeat(12), data: 'c'.repeat(16) });
@@ -914,12 +937,12 @@ test('download pages stay on a fixed commit after the branch advances, with encr
 test('current sync includes answers and chats while older clients retain their pinned views', async () => {
   const { invoke, fixture } = await boundEnvironment();
   await seedDownload(fixture, 1);
-  fixture.extraFiles = [7, 8, 9].map(version => ({ path: 'records/aa/lf' + version + '-' + crypto.randomUUID() + '.json',
+  fixture.extraFiles = [7, 8, 9, 10].map(version => ({ path: 'records/aa/lf' + version + '-' + crypto.randomUUID() + '.json',
     type: 'blob', mode: '100644', sha: 'f'.repeat(40), size: 500 }));
   const path = '/api/sync/changes?profileId=local-guest&metadata=1';
-  for (const [view, visible] of [['6', []], ['7', ['lf7']], ['8', ['lf8']], ['9', ['lf7', 'lf8']], ['10', ['lf7', 'lf8', 'lf9']]] as const) {
+  for (const [view, visible] of [['6', []], ['7', ['lf7']], ['8', ['lf8']], ['9', ['lf7', 'lf8']], ['10', ['lf7', 'lf8', 'lf9']], ['11', ['lf10', 'lf7', 'lf8', 'lf9']]] as const) {
     const page = syncChangesSchema.parse(await (await invoke(path, undefined, { 'X-Lingfern-Sync': view })).json());
-    expect(page.files.filter(file => file.batchId.startsWith('lf')).map(file => file.batchId.slice(0, 3)).sort()).toEqual(visible);
+    expect(page.files.filter(file => file.batchId.startsWith('lf')).map(file => file.batchId.split('-')[0]).sort()).toEqual(visible);
     if (view === '8') expect((await invoke(path + '&cursor=' + page.cursor, undefined, { 'X-Lingfern-Sync': '9' })).status).toBe(400);
   }
 });
@@ -1121,6 +1144,7 @@ test('sync availability is explicit, fails closed at transport, and never grants
     if (flag !== 'true') {
       expect(await response.json()).toEqual({ error: 'SYNC_UNAVAILABLE' });
       expect((await invoke('/api/sync/batches', {})).status).toBe(503);
+      expect((await invoke('/api/sync/key-backup', {})).status).toBe(503);
       expect(upstream.mock.calls.length).toBe(before);
     }
   }

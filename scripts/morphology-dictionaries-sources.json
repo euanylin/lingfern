@@ -1,0 +1,83 @@
+{
+  "tl": {
+    "file": "Tagalog.jsonl.gz",
+    "url": "https://kaikki.org/dictionary/Tagalog/kaikki.org-dictionary-Tagalog.jsonl.gz",
+    "sha256": "9c4bd39ae1876a324abb37a7848240a192e04cb8b4d657dc7c5748b1f98f7b94"
+  },
+  "sw": {
+    "file": "Swahili.jsonl.gz",
+    "url": "https://kaikki.org/dictionary/Swahili/kaikki.org-dictionary-Swahili.jsonl.gz",
+    "sha256": "3762a0649a8017f6eeed903786e4f80715a6a5cdb8367c79575d86f72d87325a"
+  },
+  "vi": {
+    "file": "Vietnamese.jsonl.gz",
+    "url": "https://kaikki.org/dictionary/Vietnamese/kaikki.org-dictionary-Vietnamese.jsonl.gz",
+    "sha256": "6adcb83f6a00e17ee2f3f658f7da61e38fd90ceabaa8a5f9bd4d2500cc40d309"
+  },
+  "th": {
+    "file": "Thai.jsonl.gz",
+    "url": "https://kaikki.org/dictionary/Thai/kaikki.org-dictionary-Thai.jsonl.gz",
+    "sha256": "fcd83d053ccc7856192ba785fe8be00eaf9b8e50ff1efbc97b2a8758a34f2c2c"
+  },
+  "fa": {
+    "file": "Persian.jsonl.gz",
+    "url": "https://kaikki.org/dictionary/Persian/kaikki.org-dictionary-Persian.jsonl.gz",
+    "sha256": "d425896d1963647622358dd309ab0cc6dbbc557301421f505b8a8232d82454b5"
+  },
+  "hi": {
+    "file": "Hindi.jsonl.gz",
+    "url": "https://kaikki.org/dictionary/Hindi/kaikki.org-dictionary-Hindi.jsonl.gz",
+    "sha256": "e60b373dbec502cbbd916e286b6156f582bb5cab85e279d8f0c09a763331e0e7"
+  },
+  "ur": {
+    "file": "Urdu.jsonl.gz",
+    "url": "https://kaikki.org/dictionary/Urdu/kaikki.org-dictionary-Urdu.jsonl.gz",
+    "sha256": "a4cb8cf507a61dee879695deb795d123066a6523d44fc40d6b98a029a3bc0e1e",
+    "extra": {
+      "file": "Hindi.jsonl.gz",
+      "url": "https://kaikki.org/dictionary/Hindi/kaikki.org-dictionary-Hindi.jsonl.gz",
+      "sha256": "e60b373dbec502cbbd916e286b6156f582bb5cab85e279d8f0c09a763331e0e7"
+    }
+  },
+  "ta": {
+    "file": "Tamil.jsonl.gz",
+    "url": "https://kaikki.org/dictionary/Tamil/kaikki.org-dictionary-Tamil.jsonl.gz",
+    "sha256": "52854ab60cbbbcb1572d1d82c5b7608679c4279d0733b93c4819c1086c3d1fd2"
+  },
+  "he": {
+    "file": "Hebrew.jsonl.gz",
+    "url": "https://kaikki.org/dictionary/Hebrew/kaikki.org-dictionary-Hebrew.jsonl.gz",
+    "sha256": "e21e3f9731a2075c45f9884071c7711aa725a1cc72a3bc85866d036a250e3759"
+  },
+  "ko": {
+    "file": "Korean.jsonl.gz",
+    "url": "https://kaikki.org/dictionary/Korean/kaikki.org-dictionary-Korean.jsonl.gz",
+    "sha256": "2bf0aeac466458f2621e0ecfdd72b7b5b00a90c0e775443d55d369d6dab5ea83"
+  },
+  "ja": {
+    "file": "Japanese.jsonl.gz",
+    "url": "https://kaikki.org/dictionary/Japanese/kaikki.org-dictionary-Japanese.jsonl.gz",
+    "sha256": "1e0b1e48498e5af6665bad258c5b713b824ff6cc8f6b7d8d9e33c2ad89838158",
+    "extra": {
+      "file": "jmdict-eng.json",
+      "url": "https://github.com/scriptin/jmdict-simplified/releases/download/3.6.2%2B20261215195728/jmdict-eng-3.6.2%2B20261215195728.json.zip",
+      "zipSha256": "33e3d534d8d00eb3fafc3092c42d6fc89007ab6c7fc1d287e951bea7e2692ce2",
+      "sha256": "fc0cfe973b6c6d2fedfa16707b18bbc6a587f8ddecced8f2182e38410b1e6773"
+    }
+  },
+  "zh": {
+    "file": "Chinese.jsonl.gz",
+    "url": "https://kaikki.org/dictionary/Chinese/kaikki.org-dictionary-Chinese.jsonl.gz",
+    "sha256": "9663c01322014cea417fbe4812cc073ca2d6a6998946edb244bf4f26853819c9"
+  },
+  "ar": {
+    "file": "camel_morph_msa_v1.0.db",
+    "url": "https://raw.githubusercontent.com/CAMeL-Lab/camel_morph/aaa39653c2a53ebacf087f0b98e7f7cfb55cca81/official_releases/lrec-coling2024_release/databases/camel-morph-msa/camel_morph_msa_v1.0.db",
+    "sha256": "110e03baa282874062d076e23d9671e985b6f76520b891d58cba4e55de0b8f60",
+    "extra": {
+      "file": "Arabic.jsonl.gz",
+      "url": "https://kaikki.org/dictionary/Arabic/kaikki.org-dictionary-Arabic.jsonl.gz",
+      "sha256": "b833fc5017d51a7ef1edf428272067b112281d9a79150d1f2ac7646b178065a3"
+    }
+  }
+}

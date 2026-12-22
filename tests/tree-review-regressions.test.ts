@@ -42,7 +42,7 @@ it.each([['offline', undefined], ['dictionary', lookup]] as const)('preserves le
     ['Which student is singing?', '[S t₁ [VP [VBZ is] [VP [VBG singing]]]]'],
     ['What is happening?', '[S t₁ [VP [VBZ is] [VP [VBG happening]]]]'],
     ['Who is happy?', '[S t₁ [VP [VBZ is] [ADJP [JJ happy]]]]'],
-    ['Who is the teacher?', '[SQ [VBZ is] [NP [DT the] [NN teacher]]]'],
+    ['Who is the teacher?', '[SQ [VBZ is] [NP [DT the] [NN teacher]] [NP t₁]]'],
   ]) expect(phrase(sentence), sentence).toContain(expected);
   for (const [word, tag] of [
     ...['honest', 'modest', 'clever', 'bitter', 'eager', 'proper'].map(word => [word, 'JJ']),
@@ -104,7 +104,7 @@ it.each([['offline', undefined], ['dictionary', lookup]] as const)('keeps discou
 it('returns auto-indexed phrases and a moved head to their trace slots', () => {
   for (const [sentence, expected] of [
     ['Which book did Mary read', '[VP [VB read] [WHNP [WDT Which] [NOM [NN book]]]]'],
-    ['To whom did he speak?', '[VP [VB speak] [PP [IN To] [WHNP [WP whom]]]]'],
+    ['To whom did he speak?', '[VP [VB speak] [WHPP [IN To] [WHNP [WP whom]]]]'],
     ['The letter was written by Mary', '[VBN written] [NP [DT The] [NN letter]]'],
   ]) {
     const diagram = drawTree(sentence);
@@ -436,7 +436,7 @@ it('moves the external governor and case marker to the day of a connected UDPipe
 it('retains the original enumerator and rejects an incomplete model response', () => {
   const body = 'I waited.';
   const conllu = '1\tI\tI\tPRON\t_\t_\t2\tnsubj\t_\t_\n2\twaited\twait\tVERB\t_\t_\t0\troot\t_\t_\n3\t.\t.\tPUNCT\t_\t_\t2\tpunct\t_\t_';
-  for (const marker of ['(4)', '4)', '(c)', 'iv)', '12.']) {
+  for (const marker of ['(4)', '[4]', '4)', '(c)', 'iv)', '12.']) {
     const text = `${marker} ${body}`;
     expect(isWrittenTreeInput(text)).toBe(false);
     expect(dependencyModelInput(text)).toBe(body);

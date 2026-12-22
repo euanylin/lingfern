@@ -1,0 +1,18 @@
+---
+title: "Personalise your Today companion"
+description: "Choose a companion, preview growth stages and change the colours, shape or background."
+---
+
+1. In [Settings](https://lingfern.com/settings) → [Today’s companion](https://lingfern.com/settings/growth), open **Gallery**. Search for **Maple** and select its thumbnail.
+2. Drag the slider or select a stage by name. Choose **Canopy** to preview the mature maple. The circular arrow returns to your current progress.
+3. Under **Appearance**, adjust the colours, shape or background and choose **Save & apply**.
+4. [Today](https://lingfern.com/today) shows the companion at your profile’s actual stage.
+
+![Maple at the Canopy stage with the play button and stage slider below the preview](/docs-media/en/companion.webp)
+
+## How your companion grows {#check}
+
+Saved exercise answers and dictionary lookups count towards growth. Tapping the companion, playing the preview and switching companions have no effect on progress.
+
+> [!TIP]
+> Reduced motion or zero animation strength hides the play button. You can still select stages manually.

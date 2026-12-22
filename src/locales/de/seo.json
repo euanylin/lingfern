@@ -3,9 +3,9 @@
   "dictionary": "Schlage englische Wörter und Wendungen nach, lies Beispiele und speichere einzelne Bedeutungen. Lade Open English WordNet für die Offline-Nutzung herunter.",
   "ipa": "Erkunde die IPA-Lauttabelle für 13 Sprachen. Höre dir Laute und Beispielwörter an und vergleiche in der Detailansicht zwei Sprachen miteinander.",
   "grammar": "Durchsuche das Wörterbuch zum englischen Sprachgebrauch nach Stichworten oder Anfangsbuchstaben. Vergleiche Satzmuster, Beispiele und typische Fehler.",
-  "trees": "Erstelle Syntaxbäume für englische Sätze und Phrasen oder Morphologiebäume für englische Wörter. Bearbeite und exportiere sie oder lass sie von der KI prüfen.",
+  "trees": "Erstelle englische Syntaxbäume und untersuche Wortbildung in 26 Sprachen. Vergleiche Lesarten und exportiere Bäume als JSON, SVG, PDF oder LaTeX.",
   "writing": "Bearbeite Word-Dateien (DOCX) und Markdown-Entwürfe in der Seitenansicht. Stelle lokal gespeicherte Versionen wieder her oder bitte die KI um Feedback.",
-  "about": "Auf Englisch findest du hier die Open-Source-Komponenten von Lingfern, Quellen und Lizenzen der Lernmaterialien und Aufnahmen sowie Kontaktmöglichkeiten.",
+  "about": "Informationen auf Englisch zu Lingferns Lern- und Schreibwerkzeugen, Offline-Speicher, optionaler Synchronisierung und KI, Quellen, Lizenzen und Kontakt.",
   "today": "Lies das Tageszitat und wähle Themen, Materialien und Aufgabentypen für Leseübungen, Hörübungen oder beides.",
   "start": "Wähle Sprache, Lernziele und Interessen und lege die Ausgangsniveaus für Lesen und Hören getrennt fest.",
   "progress": "Sieh dir Antworten und Rückmeldungen zu früheren Lese- und Hörübungen an oder setze eine angefangene Übung fort.",
@@ -14,6 +14,6 @@
   "saved": "Wiederhole englische Wörter und einzelne Bedeutungen aus deinen Lesezeichen und verwalte deine Auswahl.",
   "history": "Rufe frühere Wörterbuch- und IPA-Abfragen auf und öffne die Strukturbäume, die du unter einem Namen gespeichert hast.",
   "settings": "Passe Sprache, Darstellung und Lernoptionen an. Verwalte Profile, Sicherungskopien und die optionale Synchronisierung mit GitHub.",
-  "api": "Verwalte API-Schlüssel und wähle Modelle für die Schreibhilfe und die Auswertung von Lese- und Höraufgaben.",
+  "api": "Nutze Modelle per API oder MCP und teile ausgewählte Übungen.",
   "growth": "Wähle deinen Begleiter des Tages, passe ihn an oder importiere ein eigenes Bild und sieh dir die Wachstumsphasen an."
 }

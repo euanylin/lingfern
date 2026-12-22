@@ -3,9 +3,9 @@
   "dictionary": "Consulte definições e exemplos de palavras e expressões em inglês e salve acepções nos favoritos. Baixe o Open English WordNet para usar offline.",
   "ipa": "Explore os sons de 13 idiomas na tabela do alfabeto fonético internacional. Ouça sons e palavras de exemplo e compare dois idiomas na visualização detalhada.",
   "grammar": "Pesquise por palavra-chave ou letra no dicionário de uso do inglês. Compare expressões parecidas com estruturas, exemplos e dicas sobre erros comuns.",
-  "trees": "Crie árvores sintáticas e morfológicas para analisar frases, sintagmas e palavras em inglês. Edite e exporte as árvores ou peça uma revisão à IA.",
+  "trees": "Analise a sintaxe inglesa e a formação de palavras em 26 idiomas no dispositivo. Compare leituras e exporte árvores em JSON, SVG, PDF ou LaTeX.",
   "writing": "Edite documentos do Word (DOCX) e rascunhos em Markdown na visualização por páginas. Restaure versões salvas no dispositivo ou peça sugestões à IA.",
-  "about": "Veja em inglês os componentes de código aberto do Lingfern, as fontes e licenças dos materiais e das gravações e os dados de contato.",
+  "about": "Conheça em inglês as ferramentas do Lingfern, o armazenamento offline, a sincronização e a IA opcionais, as fontes, as licenças e os contactos.",
   "today": "Leia a citação do dia e escolha temas, materiais e tipos de questão para praticar leitura, compreensão oral ou ambas.",
   "start": "Escolha o idioma, seus objetivos e interesses. Defina separadamente os níveis iniciais de leitura e compreensão oral.",
   "progress": "Reveja respostas e comentários das atividades de leitura e compreensão oral ou retome uma atividade em andamento.",
@@ -14,6 +14,6 @@
   "saved": "Revise as palavras em inglês e as acepções que você salvou e organize seus favoritos.",
   "history": "Reveja suas consultas de palavras, usos e símbolos fonéticos e abra as árvores que você salvou com um nome.",
   "settings": "Ajuste o idioma, a aparência e as preferências de estudo. Gerencie perfis, backups e a sincronização opcional com o GitHub.",
-  "api": "Gerencie chaves de API e escolha modelos para o assistente de escrita e a correção de respostas de leitura e compreensão oral.",
+  "api": "Use modelos via API ou MCP e compartilhe exercícios selecionados.",
   "growth": "Escolha o companheiro do dia, personalize sua aparência ou importe seu próprio desenho e veja as etapas de crescimento."
 }

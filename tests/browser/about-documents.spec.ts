@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test';
 import { readFileSync, readdirSync } from 'node:fs';
 import { aboutCopy } from '../../src/app/aboutCopy';
 import credits from '../../content/about-credits.json' with { type: 'json' };
+import packages from '../../content/about-packages.json' with { type: 'json' };
 
 // Static response headers require the Worker preview, rather than Vite.
 test.use({ baseURL: 'http://127.0.0.1:8787', serviceWorkers: 'block' });
@@ -21,15 +22,16 @@ test('About licence links display their original text without downloading', asyn
   const paths = await page.locator('.about-credits a[href^="/"]:visible').evaluateAll(links => links.map(link => link.getAttribute('href')!));
   expect(paths).toEqual([
     '/licenses/lingfern/LICENSE', '/licenses/lingfern/CC-BY-4.0.txt', '/licenses/lingfern/NOTICE', '/licenses/lingfern/BRAND.md',
-    '/licenses/octicons/LICENSE', '/THIRD_PARTY_NOTICES.md', '/dictionary/oewn-2025/README.md', '/dictionary/oewn-2025/LICENSE.md',
+    ...credits.software.flatMap(project => project.notice ? [project.notice.replaceAll('@', '%40')] : []),
+    '/THIRD_PARTY_NOTICES.md', '/dictionary/oewn-2025/README.md', '/dictionary/oewn-2025/LICENSE.md',
     '/dictionary/oewn-2025/WNDB_License.txt', '/grammar/README.md', '/ipa/README.md',
-    '/ipa/CC-BY-SA-3.0.txt', '/ipa/CC-BY-SA-4.0.txt', '/licenses/fern-phonetic/OFL.txt',
+    '/ipa/CC-BY-SA-3.0.txt', '/ipa/CC-BY-SA-4.0.txt', '/licenses/fern-phonetic/OFL.txt', '/licenses/fern-tree/LICENSE',
     '/licenses/applied-linguistics-research-skill-pack/README.md', '/corpus/gutenberg-license.txt', '/corpus/VOA-LICENSE.txt',
     '/corpus/open-reading-NOTICE.md', '/corpus/open-reading-CC-BY-4.0.txt', '/corpus/reading-expansion-NOTICE.md',
     '/corpus/librispeech-NOTICE.md', '/daily-quotes/README.md', '/daily-quotes/CC-BY-SA-4.0.txt',
   ]);
   for (const pathname of paths) {
-    const original = readFileSync(`public${pathname}`, 'utf8');
+    const original = readFileSync(`public${decodeURIComponent(pathname)}`, 'utf8');
     const response = await page.request.get(pathname);
     expect(response.status(), pathname).toBe(200);
     expect(response.headers()['content-type'], pathname).toBe('text/plain; charset=utf-8');
@@ -51,14 +53,15 @@ test('About licence links display their original text without downloading', asyn
   expect((await page.request.get('/licenses/missing-LICENSE')).status()).toBe(404);
 });
 
-test('About exposes the optional syntax projects and their exact local provenance documents', async ({ page }) => {
+for (const [title, projects] of [[aboutCopy.syntaxProjects, credits.syntax], [aboutCopy.embedded, credits.embedded]] as const)
+test(`About displays the original notices for ${title}`, async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 780 });
   await page.goto('/settings/about');
-  const summary = page.locator('summary').filter({ hasText: aboutCopy.syntaxProjects });
+  const summary = page.locator('summary').filter({ hasText: title });
   await summary.click();
   const rows = summary.locator('..').locator('li');
-  await expect(rows).toHaveCount(credits.syntax.length);
-  for (const [index, project] of credits.syntax.entries()) {
+  await expect(rows).toHaveCount(projects.length);
+  for (const [index, project] of projects.entries()) {
     const row = rows.nth(index);
     await expect(row).toContainText(project.license);
     await expect(row).toContainText(project.role);
@@ -70,6 +73,17 @@ test('About exposes the optional syntax projects and their exact local provenanc
     expect(document.headers()['content-type'], project.name).toMatch(/^text\/plain/);
     expect(await document.text(), project.name).toBe(readFileSync(`public${project.notice}`, 'utf8'));
   }
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+});
+
+test('About links each indirect package to its source and every included licence on narrow screens', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 780 });
+  await page.goto('/settings/about');
+  await page.locator('summary').filter({ hasText: aboutCopy.indirect }).click();
+  const list = page.locator('.about-packages');
+  await expect(list).toBeVisible();
+  const links = await list.locator('a').evaluateAll(items => items.map(link => [link.textContent, decodeURIComponent(link.getAttribute('href')!)]));
+  expect(links).toEqual(packages.flatMap(({ name, url, notices }) => [[name + ' ↗', url], ...notices.map(({ license, notice }) => [license, notice])]));
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
 });
 

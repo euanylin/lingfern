@@ -1,109 +1,125 @@
-import { art, blade, dark, fill, grow, idle, part, round, shade, shine, stroke, tap, unfold, white, xy } from './ink';
-import type { Ink, Part, Point } from './work';
+import { art, dark, fill, grow, idle, part, round, stroke, tap, white, xy } from './ink';
+import type { Frame, Ink, Part, Point } from './work';
 
-// The first frond uncoils along a cubic spine. Sample the same knots for
-// petioles so the bases stay on the moving stem, including between stages.
-const coil:Point[]=[[120,171],[114,141],[88,106],[101,76]];
-const upright:Point[]=[[120,171],[117,124],[109,51],[129,9]];
-const path=([first,...rest]:Point[])=>'M'+xy(...first)+'C'+rest.map(p=>xy(...p)).join(' ');
-const unroll=.64;
-function anchor(u:number,at:number) {
-  const v=1-u;
-  const coord=(p:Point[],axis:0|1)=>v*v*v*p[0][axis]+3*v*v*u*p[1][axis]+3*v*u*u*p[2][axis]+u*u*u*p[3][axis];
-  const f=Math.min(1,at/unroll),mix=f*f*(3-2*f);
-  const value=(axis:0|1)=>round(coord(coil,axis)*(1-mix)+coord(upright,axis)*mix);
-  return {at,x:value(0),y:value(1)};
+type Spine=[Point,Point,Point,Point];
+const root:Point=[120,171];
+const bud:Spine=[root,[127,141],[125,124],[139,110]];
+const high:Spine=[root,[115,88],[110,18],[152,25]];
+const line=([a,b,c,d]:Spine)=>`M${xy(...a)}C${xy(...b)} ${xy(...c)} ${xy(...d)}`;
+function along([a,b,c,d]:Spine,t:number):Point {
+  const u=1-t;
+  const value=(axis:0|1)=>round(a[axis]*u**3+3*b[axis]*t*u*u+3*c[axis]*u*t*t+d[axis]*t**3);
+  return [value(0),value(1)];
 }
 
-// Slightly scalloped, blunt-ended pinnae following each frond's local tangent.
-function pinna(x:number,y:number,tx:number,ty:number,r:number,color:string,bow:number) {
-  const dx=tx-x,dy=ty-y,len=Math.hypot(dx,dy)||1;
-  const p=(t:number,n:number)=>xy(x+dx*t-dy*n/len,y+dy*t+dx*n/len);
-  return fill(`M${p(0,0)}C${p(.12,r*.83+bow)} ${p(.32,r+bow)} ${p(.53,r*.67+bow)}
-    Q${p(.67,r*.76+bow)} ${p(.88,r*.32)}Q${p(1.17,0)} ${p(.87,-r*.38)}
-    C${p(.62,-r*.7+bow)} ${p(.28,-r+bow)} ${p(0,0)}Z`.replace(/\s+/g,' '),color);
+// A gently hooked, narrow leaflet. Slightly offset its insertion on either
+// side of the midrib, and taper the outer third towards the frond tip.
+function pinna(a:Point,b:Point,w:number,bow:number){
+  const dx=b[0]-a[0],dy=b[1]-a[1],len=Math.hypot(dx,dy);
+  const p=(u:number,v:number)=>+(a[0]+dx*u-dy*v/len).toFixed(1)+' '+ +(a[1]+dy*u+dx*v/len).toFixed(1);
+  return `M${p(0,0)}Q${p(.05,-w)} ${p(.36,-w+bow)}Q${p(.84,-w*.8+bow)} ${p(1,0)}Q${p(.75,w+bow)} ${p(.39,w*.84+bow)}Q${p(.24,w+bow)} ${p(0,0)}Z`;
 }
 
-function feather(id:string,x:number,y:number,tx:number,ty:number,width:number,pairs:number,from:number,to:number,color:string,curve:number,phase:number):Part {
-  const dx=tx-x,dy=ty-y,length=Math.hypot(dx,dy);
-  const point=(t:number,n=0):Point=>{
-    const offset=curve*4*t*(1-t)+n;
-    return [round(x+dx*t-dy*offset/length),round(y+dy*t+dx*offset/length)];
-  };
-  const paths:Ink[]=[stroke(`M${x} ${y}Q${xy(...point(.5,curve))} ${tx} ${ty}`,'$stem',2.5)];
-  for(let i=0;i<pairs;i++)for(const s of [-1,1]){
-    const t=.15+.76*(i+(s+1)*.14)/pairs;
-    const w=width*Math.sin((t+.04)*Math.PI)**.74;
-    const a=point(t), d=point(t+.04),vx=d[0]-a[0],vy=d[1]-a[1],len=Math.hypot(vx,vy);
-    const end=(l:number,n:number):Point=>[a[0]+(vx*l-vy*n)/len,a[1]+(vy*l+vx*n)/len];
-    const b=end(w*.54+4,w*s);
-    paths.push(pinna(...a,...b,Math.min(w*.53,length/pairs*.52),color,-s*1.5));
-    if(i%2===0)paths.push(stroke(`M${xy(...a)}Q${xy(...end(w*.29+3,w*s*.4))} ${xy(...b)}`,s===1?white:dark,.9,.32));
+function frond(id:string,spine:Spine,n:number,r:number,paint:string,age:Frame[],offset:number):Part {
+  const paths:Ink[]=[stroke(line(spine),'$stem',2.2),stroke(line(spine),'$leaf',1.45)];
+  let veins='',shadow='';
+  for(let i=0;i<n;i++)for(const s of [-1,1]){
+    const t=.14+.81*(i+(s===1?.36:0))/n;
+    const a=along(spine,t),d=along(spine,t+.01);
+    const dx=d[0]-a[0],dy=d[1]-a[1],l=Math.hypot(dx,dy);
+    const tangent=(u:number,v:number):Point=>[a[0]+(u*dx-v*dy)/l,a[1]+(u*dy+v*dx)/l];
+    const width=r*(.31+.69*Math.sin(t*Math.PI)**.76)*(1+(i%3-1)*.048);
+    const b=tangent(3+.4*width,s*width);
+    const thick=Math.min(4.6,width*.32);
+    paths.push(fill(pinna(a,b,thick,s*1.32),paint));
+    if(s<0 || i%2)veins+=`M${xy(...a)}Q${xy(...tangent(width*.12,width*s*.47))} ${xy(...tangent(width*.32+1,width*s*.8))}`;
+    if(s===1)shadow+=`M${xy(...a)}Q${xy(...tangent(width*.27-3,width*.7))} ${xy(...b)}Q${xy(...tangent(width*.19+1,width*.65))} ${xy(...a)}Z`;
   }
-  paths.push(pinna(...point(.88),tx,ty,4.7,color,1.2));
-  return part(id,paths,[x,y],{frames:unfold(from,to,tx<x?22:-22),motion:[
-    idle(tx<x?1.7:-2,4850+phase*301,phase*357),tap(tx<x?-6:6,-1,phase*43),grow(3,.09,phase*50),
-  ]});
+  paths.push(fill(pinna(along(spine,.91),along(spine,1.06),3.2,-.8),paint),fill(shadow,dark,.18),
+    stroke(veins,white,.87,.32),stroke(line(spine),'$tip',1.08,.61));
+  const dir=spine[3][0]<120?-1:1;
+  // Low fronds lift back into the plant. An outward swing here would
+  // drive the longest terminal leaflet below the soil.
+  const low=spine[3][1]>=148;
+  return part(id,paths,root,{frames:age,motion:[idle(dir*1.38,4620+offset*275,offset*519),
+    tap(dir*(low?-4.3:3.5+offset%4),0,offset*35),grow(dir*(low?-1:1.8),.048,offset*28)]});
+}
+
+function arch(from:number,to:number,angle:number):Frame[]{
+  return [{at:from,sx:.09,sy:.16,opacity:0,angle},{at:round(from+(to-from)*.37),sx:.39,sy:.62,angle:angle*.47},{at:to}];
+}
+
+// The pinna bases travel with the interpolated spine. Sampling the smooth
+// curve at twelve knots keeps the joints close between named growth stages.
+function ride(t:number,from:number,length:number,turn:number,scale=1){
+  return Array.from({length:13},(_,i)=>{
+    const at=round(i*.06),u=Math.min(1,at/.64),f=u*u*(3-2*u);
+    const a=along(bud,t),b=along(high,t),k=Math.max(0,Math.min(1,(at-from)/length));
+    return {at,x:round(a[0]+(b[0]-a[0])*f),y:round(a[1]+(b[1]-a[1])*f),
+      angle:round((1-k)*turn),sx:round(scale*(.13+.87*k)),sy:round(scale*(.44+.56*k)),opacity:round(Math.min(1,k*2))};
+  });
 }
 
 export function bostonFern() {
   const parts:Part[]=[
-    feather('rear',120,169,56,48,17,10,.52,.91,'$stem',10,3),
-    feather('spire',119,169,174,38,17,11,.66,.96,'$leaf',-8,5),
-    feather('left',120,170,27,100,17,10,.32,.68,'$leaf',29,1),
-    feather('right',120,170,213,94,17,10,.4,.79,'$leaf',-29,4),
-    feather('arching',119,170,19,145,13,8,.8,1.16,'$tip',27,2),
-    feather('high',121,169,202,58,15,10,1.06,1.59,'$tip',-24,8),
-    feather('low',121,169,220,135,14,8,1.36,1.95,'$leaf',-26,7),
-    {...feather('lace',119,168,178,101,13,9,.21,.88,'$tip',-16,5),variant:'alternate'},
+    frond('rear',[root,[124,82],[72,22],[49,60]],13,15,'$leaf',arch(.35,.87,14),4),
+    frond('spire',[root,[115,76],[176,26],[199,76]],14,16,'$leaf',[...arch(.48,.97,-14),{at:1.25,sx:1.08,sy:1.07,angle:4},{at:2,sx:1.1,sy:1.08,angle:5}],5),
+    frond('high',[root,[105,80],[88,25],[108,12]],15,15,'$tip',arch(1.66,2,-4),7),
+    frond('left',[root,[112,93],[46,61],[19,122]],14,16,'$tip',arch(.35,.77,27),1),
+    frond('right',[root,[136,72],[211,59],[218,125]],14,16,'$leaf',arch(.23,.7,-24),2),
+    frond('low',[root,[95,109],[40,104],[23,155]],11,15,'$leaf',arch(1.43,1.75,21),6),
+    {...frond('lace',[root,[121,90],[64,19],[90,20]],12,14,'$tip',arch(.39,.92,15),7),variant:'alternate'},
+    frond('young',[root,[93,116],[72,110],[47,127]],8,13,'$leaf',[
+      {at:0,sx:.73,sy:1.11,angle:4},{at:.4,sy:1.15,angle:4},{at:.85,sx:1.04,sy:1.12,angle:1},
+      {at:1.5,sx:1.08,sy:1.1,angle:1},{at:2,sx:1.12,sy:1.08,angle:-.5}],3),
   ];
-  const curl=(width:number,color:string,opacity=1)=>({
-    ...stroke(path(coil),color,width,opacity),morph:{d:path(upright),from:0,to:unroll},
+  const stem=(width:number,color:string,opacity=1)=>({
+    ...stroke(line(bud),color,width,opacity),morph:{d:line(high),from:0,to:.64},
   });
-  parts.push(part('rachis',[curl(5.6,'$stem'),curl(2.4,'$leaf',.82),curl(1,white,.42)],[120,171],{
-    motion:[idle(1.25,6240,12,{bend:1.34}),tap(-4,0,0,{sy:.035}),grow(-2,.038)],
-  }));
-  // A shrinking spiral travels with the growing tip. Morphing its inner
-  // loops into a straight line would create a knot midway through opening.
-  const spiral='M0 0C10 -27 46 -27 53 -2C60 23 27 33 20 13C16 0 31 -6 37 4C40 10 34 14 31 10';
+  parts.push(part('rachis',[stem(3.8,'$stem'),stem(2,'$leaf'),stem(.75,white,.53)],root,{
+    motion:[idle(1.38,5740,20,{bend:1.4}),tap(-4,0,0,{sy:.027}),grow(-1.3,.032)]}));
+  const spiral='M0 0C10 -9 22 2 15 10C10 16 2 11 5 5C7 2 11 3 10 6';
   parts.push(part('crozier',[
-    stroke(spiral,'$leaf',9),stroke(spiral,'$tip',5.7),
-    stroke('M1 -1C12 -25 46 -25 52 -2C57 15 39 25 28 20',white,1.5,.58),
-    stroke('M24 6C32 -5 42 10 32 10','$stem',3.5,.7),
-    fill('M-2 1Q-9 -7 2 -15Q7 -9 2 2Q6 -8 12 -11C10 -17 5 -24 19 -26Q19 -19 14 -15Q28 -30 36 -24Q37 -20 32 -17Z','$leaf',.76),
-    shine('M0 -3Q-3 -8 1 -12L0 -3M14 -17L17 -23L18 -19Z',.47),
-  ],[0,0],{parent:'rachis',frames:Array.from({length:11},(_,i)=>{
-    const at=i*.056,k=1-.976*(i/10)**1.35;
-    return {...anchor(1,round(at*1000)/1000),sx:k,sy:k,angle:i?-i*3.7:0,opacity:i===10?0:1};
-  }),motion:[idle(0,6240,12,{x:.98}),tap(-6)]}));
-  const base=(at:number,scale:number)=>({...anchor(.34-.13*Math.min(1,at/unroll),at),sx:scale,sy:scale});
-  parts.push(part('first',[
-    pinna(0,0,-48,-29,14,'$leaf',-4),
-    shade('M0 0Q-26 4 -47 -29Q-20 -7 0 0',.14),
-    stroke('M0 0Q-16 -16 -44 -27',white,1.45,.54),
-    pinna(0,1,40,-22,12,'$tip',1),stroke('M0 1Q17 -11 36 -20',white,1.35,.58),
-  ],[0,0],{parent:'rachis',frames:[base(0,.79),base(.14,.93),base(.26,1.02),base(.38,1),base(.51,.89),base(.64,.76)],
-    motion:[idle(2.5,4380,80,{bend:4.3}),tap(-8),grow(2)]}));
-  for(let i=0;i<11;i++){
-    const knot=.278+i*.056, w=round(12+Math.sin((i+1)/12*Math.PI)*21),from=.135+i*.038;
+    stroke(spiral,'$leaf',5.7),stroke(spiral,'$tip',3.6),
+    stroke('M1 0C9 -8 19 0 16 8',white,1.1,.66),
+    fill('M-6 8Q-9 2 -6 -3L-4 3Q-3 -1 -1 -4L0 2L6 -5Q5 0 -6 8Z','$tip'),
+  ],[0,0],{parent:'rachis',frames:ride(1,0,1,0).map(f=>{
+    const scale=Math.max(.025,1-(f.at/.59)**1.52);
+    return {...f,opacity:round(Math.min(1,Math.max(0,(.56-f.at)/.1))),sx:scale,sy:scale,angle:f.at?-f.at*86:0};
+  }),motion:[idle(.6,5740,20,{x:1.14}),tap(-7)]}));
+  for(let i=0;i<15;i++){
+    const knot=.16+i*.054, w=round(5+Math.sin((i+1)/16*Math.PI)**.8*13);
     const paths:Ink[]=[];
     for(const s of [-1,1]){
-      const b=-12-i*.38-(s===1?3:0);
-      paths.push(pinna(0,0,w*s,b,6.65,i>7?'$tip':'$leaf',s*-1.2),
-        stroke(`M0 0Q${xy(w*.58*s,b*.36)} ${xy(w*.9*s,b*.91)}`,s===1?white:dark,1.05,.36));
+      const a:Point=[0,s<0?0:-2.7],tip:Point=[s*w*(1+(i%3-1)*s*.044),-5-w*.24-(s>0?2:0)];
+      const paint=i>=11?'$tip':'$leaf';
+      paths.push(fill(pinna(a,tip,Math.min(4.5,w*.3),s*1.1),paint),
+        stroke(`M${xy(...a)}Q${xy(tip[0]*.42,tip[1]*.65)} ${xy(tip[0]*.81,tip[1]*.88)}`,s===1?dark:white,.94,.32));
     }
-    const frames=Array.from({length:9},(_,j)=>{
-      const at=from+j*.073,k=Math.min(1,(at-from)/.22);
-      return {...anchor(knot,round(at*1000)/1000),sx:.04+k*.96,sy:.04+k*.96,opacity:Math.min(1,k*2.4),angle:16*(k-1)};
-    });
-    parts.push(part('pair-'+i,paths,[0,0],{parent:'rachis',frames,
-      motion:[idle(i%2?2.8:-2.5,4030+i*170,210+i*150),tap(6,0,i*37)]}));
+    const frames=ride(knot,.04+i*.031,.17,10);
+    // Turn each pair with the local tangent as the curled tip opens.
+    const tangent=(spine:Spine)=>{
+      const [x,y]=along(spine,knot-.012),[u,v]=along(spine,knot+.012);
+      return Math.atan2(u-x,y-v)*180/Math.PI;
+    };
+    const young=tangent(bud),open=tangent(high);
+    for(const f of frames){
+      const u=Math.min(1,f.at/.64);
+      f.angle=round(f.angle+young+(open-young)*u*u*(3-2*u));
+    }
+    parts.push(part(i?'pair-'+i:'first',paths,[0,0],{parent:'rachis',frames,
+      motion:[idle(i%2?1.5:-1.6,4220+i*161,125+i*135,i?{}:{bend:4.8}),tap(5,0,i*19)]}));
   }
-  parts.push(part('tip',[pinna(0,0,9,-33,6.6,'$tip',-1),shine('M0 0Q-3 -20 8 -32Q2 -17 0 0Z')],[0,0],{
-    parent:'rachis',frames:unfold(.47,.67,-15).map(f=>({...f,...anchor(.836,f.at)})),motion:[idle(-4,3860),tap(12)],
-  }));
-  parts.push(feather('young',119,169,166,120,10,5,.12,.56,'$tip',-10,3));
-  parts.push(part('crown',[blade(120,170,90,145,7,'$leaf',4),blade(120,170,146,141,8,'$tip',-3),
-    blade(120,170,107,137,6,'$stem',0)],[120,170],{frames:unfold(.45,.98,7),motion:[idle(2.3,3270),tap(-9)]}));
-  return art('boston-fern','plant',{stem:'#285745',leaf:'#44896c',tip:'#8cb56d'},parts);
+  parts.push(part('tip',[fill(pinna([0,0],[16,2],3.4,.4),'$tip')],[0,0],{
+    parent:'rachis',frames:ride(.945,.47,.16,12),motion:[idle(1.5,4450),tap(9)]}));
+  const hook='M120 171C137 141 129 44 158 29C181 14 187 45 170 44Q159 40 169 34';
+  parts.push(part('fiddlehead',[stroke(hook,'$leaf',5.9),stroke(hook,'$tip',3.5),
+    fill('M140 62L134 49L141 54L142 40L146 44L151 34L157 31L155 41L148 49L153 48Z','$tip')],root,{
+    frames:[{at:1,sx:.14,sy:.14,opacity:0},{at:1.18,sx:.77,sy:.76},{at:1.25},{at:1.43,sy:1.02,opacity:0}],
+    motion:[idle(1.3,4320),tap(4)]}));
+  parts.push(frond('sunward',[root,[139,105],[130,11],[186,25]],15,17,'$tip',arch(1.07,1.5,4),5),
+    frond('front',[root,[134,94],[195,121],[202,154]],10,13,'$tip',[
+      {at:0,sx:.41,sy:.63,angle:-13},{at:.25,sx:.6,sy:.71,angle:-9},{at:.64,sx:.79,sy:.81,angle:-7},{at:1}],3),
+    frond('arching',[root,[112,108],[63,117],[54,148]],9,13,'$tip',arch(.47,.94,17),2));
+  return art('boston-fern','plant',{stem:'#27634d',leaf:'#348760',tip:'#8bc964'},parts);
 }

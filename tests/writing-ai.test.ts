@@ -82,6 +82,23 @@ it('never recovers a partial or nested edit from a rejected model reply', () => 
 const request = (path: string, body: object, origin = 'https://lingfern.com') =>
   new Request('https://lingfern.com/api/writing/' + path, { method: 'POST', headers: { Origin: origin, 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
 
+it('requires the JSON media type across model, generation and extension routes before forwarding',async()=>{
+  const upstream = vi.fn();
+  vi.stubGlobal('fetch',upstream);
+  for (const path of ['generate','models','extension']) {
+    const route = path==='extension' ? writingExtensionRoute : writingRoute;
+    for (const type of ['application/jsonp','text/plain','application/json+xml']) {
+      const input = request(path,{});
+      input.headers.set('Content-Type',type);
+      expect((await route(input,{}))?.status).toBe(415);
+    }
+    const input = request(path,{});
+    input.headers.set('Content-Type','Application/JSON; charset=utf-8');
+    expect((await route(input,{}))?.status).toBe(400);
+  }
+  expect(upstream).not.toHaveBeenCalled();
+});
+
 it('keeps the picker free of DeepSeek while legacy snapshots still decode', () => {
   expect(writingProviderOptions).toEqual(['openai', 'anthropic', 'google', 'custom']);
   expect(writingModel.safeParse({ provider: 'deepseek', model: 'deepseek-chat' }).success).toBe(true);
@@ -232,6 +249,47 @@ it('maps each provider catalogue to sorted model IDs', async () => {
   expect(upstream).toHaveBeenCalledWith('https://api.deepseek.com/models', expect.objectContaining({ redirect: 'manual' }));
 });
 
+it.each(['anthropic','google'])('paginates %s on the same origin and stops repeated cursors',async provider=>{
+  const first=provider==='google'?'https://generativelanguage.googleapis.com/v1beta/models':'https://api.anthropic.com/v1/models';
+  const next='page/+2&key=not-a-header';
+  let loop=false;
+  const upstream=vi.fn(async (url:string,init:RequestInit)=>{
+    const parsed=new URL(url);
+    expect(parsed.origin+parsed.pathname).toBe(first);
+    const cursor=parsed.searchParams.get(provider==='google'?'pageToken':'after_id');
+    expect(parsed.searchParams.has('key')).toBe(false);
+    expect(new Headers(init.headers).get(provider==='google'?'x-goog-api-key':'x-api-key')).toBe('synthetic');
+    if (cursor) expect(cursor).toBe(next);
+    const more=loop || !cursor;
+    const ids=cursor?['a','z']:['z'];
+    return Response.json(provider==='google'?{
+      models:ids.map(id=>({name:'models/'+id})),...(more && {nextPageToken:next}),
+    }:{data:ids.map(id=>({id})),has_more:more,last_id:next});
+  });
+  vi.stubGlobal('fetch',upstream);
+  const list=()=>writingRoute(request('models',{provider,key:'synthetic'}),{});
+  expect(await (await list())?.json()).toEqual({models:[{id:'a'},{id:'z'}]});
+  loop=true;
+  expect((await list())?.status).toBe(502);
+  expect(upstream).toHaveBeenCalledTimes(4);
+});
+
+it('accepts compatible alternate catalogues and respects cancellation before another page',async()=>{
+  const upstream=vi.fn(async()=>{
+    return Response.json({models:[{name:'z'},'a',{name:'z'}],nextPageToken:'next'});
+  });
+  vi.stubGlobal('fetch',upstream);
+  const list=await writingRoute(request('models',{provider:'custom',baseUrl:'https://catalog.example/v1',key:'synthetic'}),{});
+  expect(await list?.json()).toEqual({models:[{id:'a'},{id:'z'}]});
+  const other=new AbortController();
+  upstream.mockImplementationOnce(async()=>{
+    other.abort();
+    return Response.json({models:[{name:'models/a'}],nextPageToken:'next'});
+  });
+  await writingRoute(new Request(request('models',{provider:'google',key:'synthetic'}),{signal:other.signal}),{});
+  expect(upstream).toHaveBeenCalledTimes(2);
+});
+
 it('discovers provider-defined effort levels without inferring them from model names', async () => {
   const upstream = vi.fn(async () => Response.json({ data: [
     { id: 'deepseek-flash', effort: { supported_levels: ['light', 'deep', 'deep', 'bad value', null], default_level: 'deep' } },
@@ -246,6 +304,26 @@ it('discovers provider-defined effort levels without inferring them from model n
     { id: 'opaque' },
     { id: 'unknown', effort: { levels: ['precise'], adaptive: true } },
   ] });
+});
+
+it('uses each runtime catalogue verbatim without turning flags or a default into new levels',async()=>{
+  vi.stubGlobal('fetch',async()=>Response.json({data:[
+    {id:'a',supportedReasoningEfforts:[{reasoningEffort:'review-v2'},{reasoningEffort:'wide'},{reasoningEffort:'hidden',supported:false}],
+      defaultReasoningEffort:'wide'},
+    {id:'b',supportsEffort:true,supportedEffortLevels:['tiny','brief','brief','audit','full','custom-12'],defaultEffortLevel:'not-listed'},
+    {id:'c',supportsEffort:true},
+    {id:'d',effort:{levels:['sole'],defaultLevel:'sole'}},
+    {id:'e',supportsEffort:false,supportedEffortLevels:['none','low']},
+    {id:'f',supportedThinkingLevels:['LIGHT','STRONG'],defaultThinkingLevel:'LIGHT'},
+    {id:'g',effort:{levels:[]}},
+  ]}));
+  const response=await writingRoute(request('models',{provider:'custom',baseUrl:'https://api.example.com',key:'synthetic'}),{});
+  expect(await response?.json()).toEqual({models:[
+    {id:'a',effort:{levels:['review-v2','wide'],defaultLevel:'wide'}},
+    {id:'b',effort:{levels:['tiny','brief','audit','full','custom-12']}},
+    {id:'c'},{id:'d',effort:{levels:['sole'],defaultLevel:'sole'}},{id:'e'},
+    {id:'f',effort:{levels:['LIGHT','STRONG'],defaultLevel:'LIGHT'}},{id:'g'},
+  ]});
 });
 
 it('maps effort to the selected API and leaves provider defaults alone', async () => {
@@ -434,6 +512,9 @@ it('refuses attachment sets outside the schema limits before any provider reques
   expect(writingAiRequest.safeParse({ ...base, attachments: [text, text, text, text, text, text] }).success).toBe(false);
   expect(writingAiRequest.safeParse({ ...base, attachments: [{ ...text, text: 'x'.repeat(200_001) }] }).success).toBe(false);
   expect(writingAiRequest.safeParse({ ...base, attachments: [{ ...image, data: 'x'.repeat(4_000_001) }] }).success).toBe(false);
+  for (const data of ['', 'not an image', 'data:image/png;base64,AAA=']) {
+    expect(writingAiRequest.safeParse({ ...base, attachments:[{ ...image, data }] }).success).toBe(false);
+  }
   // An unsupported image type is refused rather than silently downgraded.
   expect(writingAiRequest.safeParse({ ...base, attachments: [{ ...image, mime: 'image/gif' }] }).success).toBe(false);
   // Binary payloads cannot masquerade as text.
@@ -449,6 +530,7 @@ it.each(['openai','anthropic','google','custom','deepseek'])('keeps text attachm
   const requestBody={provider,...(provider==='anthropic' && {anthropicMaxTokens:128000}),model:'test',key,messages,attachments:[attachment],...(provider==='custom' && {baseUrl:'https://example.org/v1'})};
   const send=(body: object)=>writingRoute(request('generate',body),{});
   expect((await send({...requestBody,attachments:[{...attachment,text:key}]}))?.status).toBe(400);
+  expect((await send({...requestBody,attachments:[{...attachment,mime:key}]}))?.status).toBe(400);
   expect((await send({...requestBody,messages:[{role:'user',content:key}]}))?.status).toBe(400);
   expect((await send({...requestBody,messages:messages.slice(0,2)}))?.status).toBe(400);
   expect(upstream).not.toHaveBeenCalled();

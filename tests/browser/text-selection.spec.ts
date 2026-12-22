@@ -25,7 +25,7 @@ test.use({ reducedMotion: 'reduce', viewport: { width: 1440, height: 900 } });
 
 test('settings navigation, progress and field labels stay out of text selections', async ({ page }) => {
   await page.goto('/settings');
-  for (const entry of ['.growth-custom', '.settings-start-link', '.settings-api-link']) {
+  for (const entry of ['.growth-custom', '.settings-start-link', '.settings-assistant-link']) {
     expect(await dragText(page.locator(entry + ' > span').first(), false)).toBe('');
   }
   await page.locator('.growth-custom').click();
@@ -54,7 +54,7 @@ test('catalogue counts and empty states are UI, quotations and lesson text can s
   expect(await dragText(page.locator('.task-row > p[lang]').first())).toBeTruthy();
   await page.goto('/library/history');
   expect(await dragText(page.locator('.lookup-history > p:visible'))).toBe('');
-  await page.goto('/settings/api');
+  await page.goto('/settings/assistant');
   expect(await dragText(page.locator('.writing-model-note:visible').first())).toBe('');
 });
 

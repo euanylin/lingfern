@@ -12,6 +12,8 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { topicSchema, type Locale } from '../shared/content';
 import { firstRunCopy } from './FirstRun';
 import { installedOfflineGroups, offlineGroups, removeOfflineResources, storedOfflineGroups } from '../data/offline';
+import { ajDesktop, ajPack, planDownloads, treeResourcesFor } from '../data/treeEngines';
+import { TreeEngineChoice } from './structure/TreeEngineChoice';
 
 const labels = messages('offlineInstall');
 
@@ -23,7 +25,13 @@ export function OfflineInstall({ locale, online, onReady, profileId, initialInst
   const t = labels[locale], ui = libraryLabels[locale], treeTitle = treeLabels[locale].syntax;
   const sourceById = new Map(sourcePacks.map(pack => [pack.id, pack]));
   const downloads = new Map(runtimeResources.downloads.packs.map(pack => [pack.id, pack]));
-  const downloadableGroups = [...offlineGroups, ...sourcePacks];
+  const [installed, setInstalled] = useState<Set<string>>(() => initialInstalled ?? new Set());
+  const [{ stored, retained }, setStorage] = useState(() => ({ stored: new Set<string>(), retained: new Set<string>() }));
+  // Unsupported devices can reclaim an existing copy, but "select all"
+  // should never fetch a model that the editor cannot run.
+  const desktop = ajDesktop();
+  const downloadableGroups = [...offlineGroups.filter(group => group.id !== ajPack || desktop ||
+    installed.has(group.id) || stored.has(group.id)), ...sourcePacks];
   const zipPath = (group: typeof downloadableGroups[number]) => {
     if ('path' in group) return group.path;
     const zip = downloads.get(group.id);
@@ -49,7 +57,7 @@ export function OfflineInstall({ locale, online, onReady, profileId, initialInst
   const categories = [
     { id: 'reading' as const, groups: downloadableGroups.filter(group => (group.id === 'corpus' || group.id === 'corpus-open-reading') || sourceById.get(group.id)?.skill === 'reading') },
     { id: 'listening' as const, groups: downloadableGroups.filter(group => group.id.startsWith('audio-') || sourceById.get(group.id)?.skill === 'listening') },
-    { id: 'reference' as const, groups: offlineGroups.filter(group => !group.id.startsWith('audio-') && group.id !== 'corpus' && group.id !== 'corpus-open-reading') },
+    { id: 'reference' as const, groups: downloadableGroups.filter(group => !sourceById.has(group.id) && !group.id.startsWith('audio-') && group.id !== 'corpus' && group.id !== 'corpus-open-reading') },
   ];
   const [catalogueState, setCatalogueState] = useState<'loading' | 'ready' | 'failed'>(initialInstalled && downloadableGroups.length ? 'ready' : 'loading');
   const [catalogueAttempt, setCatalogueAttempt] = useState(0);
@@ -59,8 +67,6 @@ export function OfflineInstall({ locale, online, onReady, profileId, initialInst
   const restoreCatalogueFocus = useRef(false);
   const catalogueReady = catalogueState === 'ready';
   const checking = catalogueState === 'loading';
-  const [installed, setInstalled] = useState<Set<string>>(() => initialInstalled ?? new Set());
-  const [{ stored, retained }, setStorage] = useState(() => ({ stored: new Set<string>(), retained: new Set<string>() }));
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [query, setQuery] = useState('');
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
@@ -110,7 +116,12 @@ export function OfflineInstall({ locale, online, onReady, profileId, initialInst
     if (document.activeElement === document.body) (catalogueReady ? searchField.current : retryButton.current)?.focus();
     restoreCatalogueFocus.current = false;
   }, [catalogueState, catalogueReady]);
-  const chosen = downloadableGroups.filter(group => selected.has(group.id) && !installed.has(group.id));
+  // Implicit prerequisites are download-only. They must never be selected
+  // for removal just because another package depends on them.
+  const selectedModels = new Set([...selected].filter(id => isTreePack(id) && !installed.has(id) && (desktop || id !== ajPack)));
+  const required = treeResourcesFor('constituency', offlineGroups).plan(installed, selectedModels).required;
+  const { downloads: chosen, bytes: chosenBytes } = planDownloads(
+    desktop ? downloadableGroups : downloadableGroups.filter(group => group.id !== ajPack), installed, selected, required);
   const removable = downloadableGroups.filter(group => selected.has(group.id) && (installed.has(group.id) || stored.has(group.id)));
   const removableSources = removable.filter(group => sourceById.has(group.id));
   const removablePublic = removable.filter(group => !sourceById.has(group.id));
@@ -126,7 +137,6 @@ export function OfflineInstall({ locale, online, onReady, profileId, initialInst
     const path = zipPath(group);
     return path ? [{ id: group.id, path }] : [];
   });
-  const chosenBytes = chosen.reduce((sum, group) => sum + group.bytes, 0);
   const search = query.trim().toLocaleLowerCase();
   const visible = search ? categories.flatMap(category => category.groups.filter(({ id }) => {
     const pack = sourceById.get(id);
@@ -162,7 +172,8 @@ export function OfflineInstall({ locale, online, onReady, profileId, initialInst
     const pack = sourceById.get(group.id);
     const fullTitle = name(group.id), parts = fullTitle.split(' · '), title = pack && parts.length > 2 ? parts.slice(2).join(' · ') : fullTitle;
     return <label className="package-row" key={group.id}>
-      <input type="checkbox" checked={selected.has(group.id)} aria-label={fullTitle} aria-describedby={`package-info-${group.id}`} onChange={() => selectGroups([group.id])}/>
+      <input type="checkbox" checked={selected.has(group.id) || required.has(group.id)} disabled={required.has(group.id)}
+        aria-label={fullTitle} aria-describedby={`package-info-${group.id}`} onChange={() => selectGroups([group.id])}/>
       <span className="package-copy">
         <span className="package-title" dir="auto" lang={pack && title === pack.title.en.split(' · ').slice(2).join(' · ') ? 'en' : undefined}>{title}</span>
         <small id={`package-info-${group.id}`}><bdi dir="ltr">{size(group.bytes)}</bdi>{details(group.id)}{!zipPath(group) && ` · ${ui.noZip}`}</small>
@@ -194,16 +205,21 @@ export function OfflineInstall({ locale, online, onReady, profileId, initialInst
             <label className="offline-group-check"><input type="checkbox" aria-label={`${t.categories[category.id]} · ${bucket.title}`} checked={selectedCount === groups.length} aria-checked={selectedCount > 0 && selectedCount < groups.length ? 'mixed' : selectedCount === groups.length} ref={node => { if (node) node.indeterminate = selectedCount > 0 && selectedCount < groups.length; }} onChange={() => { selectGroups(groups.map(group => group.id)); if (!open && selectedCount !== groups.length) toggleGroup(key); }}/></label>
             <button className="offline-source-group-toggle" type="button" aria-expanded={open} aria-controls={`offline-group-items-${key}`} onClick={() => toggleGroup(key)}><span id={`offline-group-${key}`}>{bucket.title}</span><small>{ui.count.replace('{count}', String(groups.length))}{installedCount > 0 && ` · ${ui.installed.replace('{count}', String(installedCount))}`}</small><span className="offline-group-chevron" aria-hidden="true">⌄</span></button>
           </div>
-          <DisclosurePanel id={`offline-group-items-${key}`} open={open} keepMounted={bucket.key === 'general'}>{() => <div className="package-list offline-group-items">{groups.map(row)}</div>}</DisclosurePanel>
+          <DisclosurePanel id={`offline-group-items-${key}`} open={open} keepMounted={bucket.key === 'general'}>{() => <div className="package-list offline-group-items">
+            {bucket.key === 'trees' && !preview && <TreeEngineChoice locale={locale} profileId={profileId} online={online}
+              installed={installed} downloads={chosen} disabled={installing || deleting}
+              onSelect={id => setSelected(previous => new Set(previous).add(id))} onRepair={id => void install(id)}/>}
+            {groups.map(row)}
+          </div>}</DisclosurePanel>
         </div>;
       })}
     </>;
   }
-  async function install() {
-    if (!catalogueReady || busy.current || !chosen.length) return;
+  async function install(repair?: string) {
+    const packages = repair ? offlineGroups.filter(group => group.id === repair) : chosen;
+    if (!catalogueReady || busy.current || !online || !packages.length) return;
     const request = new AbortController(); controller.current = request; busy.current = true; progressTime.current = 0;
-    const packages = chosen;
-    const bytes = chosenBytes;
+    const bytes = repair ? packages[0].bytes : chosenBytes;
     let completed = 0;
     const finished = new Set<string>();
     let currentGroup: string | undefined;
@@ -214,7 +230,7 @@ export function OfflineInstall({ locale, online, onReady, profileId, initialInst
       for (const group of packages) {
         request.signal.throwIfAborted();
         currentGroup = group.id; setActive(group.id);
-        await downloadResource(group.id, profileId, request.signal, report);
+        await downloadResource(group.id, profileId, request.signal, report, !!repair);
         completed += group.bytes; setProgress(completed); finished.add(group.id); currentGroup = undefined;
       }
     } catch (cause) {

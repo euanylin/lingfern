@@ -11,10 +11,10 @@ import { downloadTextFile } from '../downloadTextFile';
 import { copy } from '../i18n';
 import { SingleLineField } from '../SingleLineField';
 import { cycleModalFocus } from '../modal';
-import type { DocumentSelection } from './offsets';
+import type { DocumentCursor, DocumentSelection } from './offsets';
 import { DocumentManager, type BatchAction, type BatchResult } from './DocumentManager';
 import WordWorkspace, { type PageHandle } from './WordWorkspace';
-import { fileStem, importBatch } from './files';
+import { extendedImage, fileStem, importBatch } from './files';
 import { ZoomHost } from './PageZoom';
 import { AssistantTrigger, assistantRailLimits, drawerViewport } from './AssistantTrigger';
 import { WritingIcon } from './WritingIcon';
@@ -27,8 +27,10 @@ import './writing.css';
 const closedRails: WritingRails = { documents: false, assistant: false };
 const minEditorWidth = 220;
 const clampWidth = (value: number, { min, max }: { min: number; max: number }) => Math.min(max, Math.max(min, Math.round(value)));
-const sameSelection = (a?: DocumentSelection | null, b?: DocumentSelection | null) => a === b || Boolean(a && b &&
-  a.start === b.start && a.end === b.end && a.source === b.source && JSON.stringify(a.word) === JSON.stringify(b.word));
+const sameSelection = (a?: DocumentSelection | DocumentCursor | null, b?: DocumentSelection | DocumentCursor | null) => a === b || Boolean(a && b &&
+  a.source===b.source && ('cursor' in a || 'cursor' in b
+    ? 'cursor' in a && 'cursor' in b && a.cursor.paragraph===b.cursor.paragraph && a.cursor.offset===b.cursor.offset
+    : a.start===b.start && a.end===b.end && JSON.stringify(a.word)===JSON.stringify(b.word)));
 
 export function Writing({ locale, profileId, ready, profileError, onToday, confirmLeave, onEntryReady, prepareUpdate }: {
   locale: Locale; profileId: string; ready: boolean; profileError: ReactNode;
@@ -55,7 +57,7 @@ export function Writing({ locale, profileId, ready, profileError, onToday, confi
   const [mobile, setMobile] = useState(false);
   const [viewportWidth, setViewportWidth] = useState(1440);
   const [error, setError] = useState('');
-  const [selection, setSelection] = useState<{ id: string; range: DocumentSelection | null }>();
+  const [selection, setSelection] = useState<{ id: string; range: DocumentSelection | DocumentCursor | null }>();
   const [history, setHistory] = useState<WritingRevision[]>([]);
   const historyId = useRef<string>(undefined);
   const [menuBusy, setMenuBusy] = useState(false);
@@ -395,7 +397,7 @@ export function Writing({ locale, profileId, ready, profileError, onToday, confi
   }
   useImperativeHandle(prepareUpdate, () => saveBeforeReload);
   const clearPassage = useCallback(()=>pages.current?.clearSelection(),[]);
-  const reportPassage = useCallback((range?: DocumentSelection | null) => {
+  const reportPassage = useCallback((range?: DocumentSelection | DocumentCursor | null) => {
     if (!id || id !== activeId.current) return;
     setSelection(current => range === undefined ? undefined
       : current?.id === id && sameSelection(current.range, range) ? current : { id, range });
@@ -457,11 +459,15 @@ export function Writing({ locale, profileId, ready, profileError, onToday, confi
   function dropFiles(event: DragEvent) {
     if (!droppingFiles(event)) return;
     event.preventDefault();
-    setDropping(false);
     const files = [...(event.dataTransfer?.files ?? [])];
     if (!files.length) return;
-    const images = files.filter(file => /^image\/(png|jpeg|webp|gif)$/.test(file.type));
+    // Word accepts image/* drops and reports unsupported formats itself.
+    const images = files.filter(file => file.type.startsWith('image/') || extendedImage(file));
     const others = files.filter(file => !images.includes(file));
+    if (row && !others.length && (event.target as Element).closest('.docx-paginated-surface')) {
+      setError('');
+      return;
+    }
     void run(async () => {
       if (!await flushPages()) return;
       if (images.length && row) {
@@ -742,7 +748,11 @@ export function Writing({ locale, profileId, ready, profileError, onToday, confi
     <div className="writing-layout" style={{ '--writing-left': activeLeft + 'px', '--writing-right': activeRight + 'px' } as CSSProperties}
       data-documents={open.documents} data-assistant={open.assistant} data-view-pending={viewPending || undefined}
       data-rails-changed={changedRails ? '' : undefined}
-      onDragOver={dragOver} onDragLeave={dragLeave} onDrop={dropFiles}>
+      onDragOver={dragOver} onDragLeave={dragLeave} onDropCapture={event => {
+        setDropping(false);
+        // The editor takes image drops in capture. Still import documents in a mixed drop.
+        if ((event.target as Element).closest('.docx-paginated-surface') && [...event.dataTransfer.files].some(extendedImage)) dropFiles(event);
+      }} onDrop={dropFiles}>
       {dropping && <div className="writing-drop" role="status"><WritingIcon name="folder"/><p>{t.dropImport}{row && <> · {t.dropImage}</>}</p></div>}
       {!mobile && open.documents && <WritingResizer side="left" label={t.leftWidth} value={activeLeft} {...leftLimits} max={leftMax}
         onChange={value => resizeRail('left', value)} onCollapse={() => collapse('documents')}
@@ -879,7 +889,7 @@ export function Writing({ locale, profileId, ready, profileError, onToday, confi
         {open.assistant && !Assistant && !assistantError && <span className="sr-only" role="status">{copy[locale].loadingPage}</span>}
         {Assistant && <Assistant profileId={profileId} removedSkills={data.view?.removedSkills} locale={locale} t={t} document={row?.deleted ? undefined : saved}
           selection={selection?.id === id ? selection?.range : undefined} clearSelection={clearPassage}
-          resizing={resizingAssistant} onReady={setAssistantReady}
+          resizing={resizingAssistant} onReady={setAssistantReady} visible={open.assistant}
           onClose={closeAssistant} blocked={draftIds.length > 0 || loading || !!data.loadError} onApplied={onApplied}/>}
       </dialog>
     </div>

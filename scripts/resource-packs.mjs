@@ -26,7 +26,7 @@ for (const pack of retained.packs) {
   retainedPaths.add(pack.path);
 }
 // Large models install from individually verified assets.
-const groups = catalogue.groups.filter(group => group.id !== 'tree-stanza' && group.id !== 'tree-hol-ccg');
+const groups = catalogue.groups.filter(group => !['tree-dependency', 'tree-stanza', 'tree-aj-bert', 'tree-hol-ccg'].includes(group.id));
 const packPath = group => `/packs/${group.id}-${group.version}.zip`;
 const obsolete = [];
 if (!check) {

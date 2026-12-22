@@ -1,0 +1,18 @@
+{
+  "malindo_dic_2024.tsv": {
+    "url": "https://raw.githubusercontent.com/matbahasa/MALINDO_Morph/e3ab07c435343d39d6ab3cb87cd9ba57c27f49d3/malindo_dic_2024.tsv",
+    "sha256": "3c3379e889d3cc74446de709935fca5e0de80154f1a5e8e5b37d9b47180e4c73"
+  },
+  "wn-data-ind.tab": {
+    "url": "https://raw.githubusercontent.com/omwn/omw-data/406bf83b3c507a3d1f26e88252d5d66893fd36bf/wns/msa/wn-data-ind.tab",
+    "sha256": "aa4fffad11f83199a7a0ffe062aad65eb72216b47f3b2944b86cb806b4c1175a"
+  },
+  "wn-data-zsm.tab": {
+    "url": "https://raw.githubusercontent.com/omwn/omw-data/406bf83b3c507a3d1f26e88252d5d66893fd36bf/wns/msa/wn-data-zsm.tab",
+    "sha256": "6d672be825026e45d175f1927edad4d9a28f9037fe4a933ca2eba2b5a0ff1888"
+  },
+  "ind": {
+    "url": "https://raw.githubusercontent.com/unimorph/ind/4663cf3b8127fb85cb7e8a0c1a4f07e96103fe34/ind",
+    "sha256": "77c709f98b581a80051d0e18aa899e0d84d70436223054efa09831d71cdc2ac6"
+  }
+}

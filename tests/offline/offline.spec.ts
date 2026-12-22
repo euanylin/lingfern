@@ -533,12 +533,18 @@ test('MCP settings reopens offline without a cloud session prerequisite', async 
   expect(await page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true);
   await context.setOffline(true);
   await page.goto('/settings');
-  await expect(page.getByRole('heading', { name: 'MCP', exact: true })).toBeVisible();
-  await expect(page.locator('.sharing-endpoint')).toHaveText('https://lingfern.com/mcp');
+  await expect(page.locator('#mcp').getByRole('heading',{name:'AI 助手',exact:true})).toBeVisible();
+  await expect(page.locator('#mcp').getByRole('link',{name:'AI 助手'})).toHaveAttribute('href','/settings/assistant');
+  await expect(page.locator('.sharing-endpoint')).toHaveText(new URL('/mcp',page.url()).href);
   await expect(page.locator('.github-identity')).toContainText('暂时无法检查连接状态。');
   await expect(page.locator('.mobile-nav a[aria-current=page]')).toHaveAttribute('href', '/settings');
   await page.reload();
-  await expect(page.getByRole('heading', { name: 'MCP', exact: true })).toBeVisible();
+  await expect(page.locator('#mcp').getByRole('heading',{name:'AI 助手',exact:true})).toBeVisible();
+  await expect(page.locator('#mcp').getByRole('link',{name:'AI 助手'})).toHaveAttribute('href','/settings/assistant');
+  await page.locator('#mcp').getByRole('link',{name:'AI 助手'}).click();
+  await expect(page.getByRole('heading',{name:'MCP 服务',exact:true})).toBeVisible();
+  await page.locator('.api-tools > summary').click();
+  await expect(page.locator('.mcp-servers').getByLabel('HTTPS URL')).toBeEditable();
 });
 
 test('C1 concessions complete and reopen with new course definitions while disconnected', async ({ page, context }) => {

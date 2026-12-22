@@ -31,7 +31,10 @@ test('growth gallery, imports, local edits and a saved image survive a cold offl
   await apply();
   await page.reload();
   await expect(current).toHaveAttribute('data-art','cerberus');
-  await expect(current.locator('clipPath')).toHaveCount(1);
+  await expect(current.locator('[data-scene=aurora] clipPath')).toHaveCount(1);
+  await expect(current.locator('[data-eyelid] clipPath')).toHaveCount(4);
+  const masks=await current.locator('clipPath').evaluateAll(nodes=>nodes.map(n=>n.id));
+  expect(new Set(masks).size).toBe(5);
   await open();
   await page.locator('[data-tab=appearance]').click();
   for(const [i,value] of styles.entries())await expect(page.locator('.growth-choices .setting-trigger').nth(i)).toHaveAttribute('data-value',value);

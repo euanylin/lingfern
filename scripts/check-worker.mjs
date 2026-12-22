@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import { pageSeo, prerenderPath, publicPages, renderPageHtml, siteOrigin } from '../src/shared/seo.ts';
+import { docsPath, docsRoute } from '../src/shared/docs.ts';
+import { languages } from '../src/shared/languages.ts';
 
 const origin = 'http://127.0.0.1:8787';
 
@@ -29,7 +31,7 @@ const html = await home.text();
 assert.equal(html, await readFile('dist/index.html', 'utf8'));
 assert.match(html, /<main data-site-entry>/);
 assert.equal(home.headers.get('x-robots-tag'), 'index, follow');
-for (const pathname of [...Object.keys(publicPages), '/start', '/today', '/progress', '/library/saved', '/library/history', '/settings', '/settings/api', '/settings/growth', '/learn/test-id']) {
+for (const pathname of [...Object.keys(publicPages), '/start', '/today', '/progress', '/library/saved', '/library/history', '/settings', '/settings/assistant', '/settings/growth', '/learn/test-id']) {
   const response = await fetch(origin + pathname, { headers: { Accept: 'text/html' } });
   assert.equal(response.status, 200, pathname);
   assert.match(response.headers.get('content-type'), /text\/html/);
@@ -52,7 +54,12 @@ for (const pathname of [...Object.keys(publicPages), '/start', '/today', '/progr
     assert.equal(await tracked.text(), privateQuery ? renderPageHtml(html, pathname, '?utm_source=synthetic') : body);
   }
 }
-for (const path of ['/introduction', '/today', '/library', '/settings', '/settings/about', '/settings/api', '/settings/growth', '/learn/test-id']) {
+for (const removed of ['/settings/api', '/settings/api/']) {
+  const response = await fetch(origin + removed, { headers: { Accept: 'text/html' }, redirect: 'manual' });
+  assert.equal(response.status,404,removed);
+  assert.equal(response.headers.get('location'),null);
+}
+for (const path of ['/introduction', '/today', '/library', '/settings', '/settings/about', '/settings/assistant', '/settings/growth', '/learn/test-id']) {
   const response = await fetch(origin + path + '/?q=one%20two&x=1', { redirect: 'manual' });
   assert.equal(response.status, 301, path);
   assert.equal(response.headers.get('Location'), origin + path + '?q=one%20two&x=1');
@@ -79,6 +86,40 @@ const robots = await fetch(origin + '/robots.txt');
 assert.equal(robots.status, 200);
 assert.match(robots.headers.get('content-type'), /^text\/plain/);
 assert.equal(await robots.text(), await readFile('public/robots.txt', 'utf8'));
+const docMap = await fetch(origin + '/docs-sitemap.xml');
+assert.equal(docMap.status, 200);
+assert.match(docMap.headers.get('content-type'), /^application\/xml/);
+const docXml = await docMap.text();
+assert.equal(docXml, await readFile('dist/docs-sitemap.xml', 'utf8'));
+const docSlugs = ['', ...JSON.parse(await readFile('docs/site/catalogue.json', 'utf8')).map(row => row.slug)];
+assert.deepEqual([...docXml.matchAll(/<loc>([^<]+)<\/loc>/g)].map(m => m[1]).sort(),
+  languages.flatMap(locale => docSlugs.map(slug => siteOrigin + docsPath(locale, slug))).sort());
+for (const locale of languages) {
+  for (const [path, page] of [['/docs', ''], [docsPath(locale, 'first-steps'), 'first-steps']]) {
+    const response = await fetch(origin + path, { headers: { 'Accept-Language': page ? 'es' : locale, Accept: 'text/html' } });
+    assert.equal(response.status, 200, path);
+    assert.equal(response.headers.get('content-language'), locale);
+    assert.match(response.headers.get('content-type'), /^text\/html/);
+    assert.match(response.headers.get('content-security-policy'), /frame-ancestors 'none'/);
+    assert.equal(response.headers.get('x-robots-tag'), 'index, follow');
+    if (!page) assert.match(response.headers.get('vary'), /accept-language/i);
+    const body = await response.text();
+    assert.equal(body, await readFile('dist' + docsRoute(path, locale).file, 'utf8'));
+    assert(body.includes(`rel="canonical" href="${siteOrigin}${docsPath(locale, page)}"`));
+    assert(body.includes(`<html lang="${locale}"`) && body.includes('<h1'));
+    assert.equal([...body.matchAll(/<link rel="alternate" hreflang="/g)].length, languages.length + 1);
+  }
+}
+for (const path of ['/docs/guide', '/docs/en/feed.xml', '/docs/en/search.json', '/docs/en/offline.json', '/docs/en/guide?q=test']) {
+  const response = await fetch(origin + path, { method: 'HEAD', headers: { 'Accept-Language': 'zh-HK' } });
+  assert.equal(response.status, 200, path);
+  assert.equal(response.headers.get('content-language'), path === '/docs/guide' ? 'zh-Hant' : 'en');
+  assert.equal(response.headers.get('x-robots-tag'), path === '/docs/guide' ? 'index, follow' : 'noindex, follow');
+  assert.equal(await response.text(), '');
+}
+for (const path of ['/docs/en/history', '/docs/zz/guide', '/docs/zh-hans/private', '/docs/en/unknown.md']) {
+  assert.equal((await fetch(origin + path, { headers: { Accept: 'text/html' } })).status, 404, path);
+}
 const serviceWorker = await fetch(origin + '/sw.js');
 assert.equal(serviceWorker.status, 200);
 assert.deepEqual(Buffer.from(await serviceWorker.arrayBuffer()), await readFile('dist/sw.js'), 'Preview is serving a different Service Worker build');

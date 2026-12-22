@@ -1,0 +1,84 @@
+/* Shared by the application and the pre-rendered documentation. */
+header{max-width:1248px;margin:auto;min-height:72px;display:flex;align-items:center;gap:40px;padding:12px 64px;border-bottom:1px solid var(--line)}
+.home-mark{width:44px;height:44px;display:flex;align-items:center;justify-content:center;flex:none}
+.brand-symbol{display:block;flex:none;width:40px;height:40px;aspect-ratio:1;background:var(--brand-accent);mask:url(/icon.svg) center/contain no-repeat}
+
+@media(max-width:1439px){header{padding-inline:48px}}
+@media(max-width:1199px){header{padding-inline:32px;gap:24px}}
+@media(max-width:767px){header{padding:12px 20px;flex-wrap:wrap;gap:8px 16px}}
+@media(max-width:374px){header{padding-inline:16px}}
+.desktop-nav a{display:inline-flex;align-items:center;justify-content:center;gap:7px}
+.desktop-nav svg{display:none;width:20px;height:20px;flex:none}:is(.desktop-nav[data-display=icon],[data-desktop-nav=icon] .desktop-nav[data-pending]) svg,:is(.desktop-nav[data-display=both],[data-desktop-nav=both] .desktop-nav[data-pending]) svg{display:block}:is(.desktop-nav[data-display=icon],[data-desktop-nav=icon] .desktop-nav[data-pending]) .nav-label{display:none}:is(.desktop-nav[data-display=icon],[data-desktop-nav=icon] .desktop-nav[data-pending]) a{min-width:44px}
+
+#root>header{position:fixed;inset:0 0 auto;width:100%;z-index:20;isolation:isolate;border-bottom:0;transform:translateZ(0);will-change:transform}
+#root:has(>header){padding-top:var(--site-header-height,72px)}
+html{scroll-padding-top:calc(var(--site-header-height,72px) + 16px)}
+#root>header::before{content:"";position:absolute;inset:0 auto 0 50%;width:100vw;transform:translateX(-50%);z-index:-1;pointer-events:none;background:var(--bg);border-bottom:1px solid var(--line)}
+@supports ((-webkit-backdrop-filter:blur(1px)) or (backdrop-filter:blur(1px))){:is(#root>header,.welcome-site-header)::before{background:color-mix(in srgb,var(--bg) 78%,transparent);-webkit-backdrop-filter:blur(16px) saturate(120%);backdrop-filter:blur(16px) saturate(120%)}}
+@media(max-width:374px){header:not(.session-header){padding-inline:8px;gap:4px}header:not(.session-header) nav{gap:2px;justify-content:space-between}header:not(.session-header) nav a{font-size:.875rem}}
+
+@media(min-width:768px){
+  header{width:100%}
+}
+.mobile-brand,.mobile-nav{display:none}
+@media(max-width:767px){
+  header:not(.session-header){width:100%;max-width:none;min-height:64px;padding:6px 20px;justify-content:center;flex-wrap:nowrap}
+  header .home-mark,header .desktop-nav{display:none}
+  header .mobile-brand{display:flex;align-items:center;justify-content:center;min-width:44px;min-height:52px}
+  .mobile-brand .brand-symbol{opacity:.76}
+  .mobile-nav{position:fixed;isolation:isolate;contain:paint;inset:auto 0 0;z-index:25;display:grid;flex:none;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;min-height:64px;padding:4px max(6px,env(safe-area-inset-right)) calc(4px + env(safe-area-inset-bottom)) max(6px,env(safe-area-inset-left));border-top:1px solid var(--line);background:transparent;transform:translateZ(0);will-change:transform}
+  /* Isolate backdrop sampling from composited control feedback. */
+  .mobile-nav::before{content:"";position:absolute;inset:0;z-index:0;pointer-events:none;background:var(--bg)}
+  .mobile-nav a{z-index:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:4px 2px;color:var(--muted);font-size:.625rem;line-height:1.2}
+  .mobile-nav .nav-label{max-width:100%;white-space:normal;text-align:center;overflow-wrap:anywhere;hyphens:auto}
+  /* Keep the same line breaks and target geometry as selection moves. */
+  .mobile-nav a{font-weight:550}
+  .mobile-nav svg{width:22px;height:22px;flex:none}
+  :is(.mobile-nav[data-display=text],[data-mobile-nav=text] .mobile-nav[data-pending]) svg,:is(.mobile-nav[data-display=icon],[data-mobile-nav=icon] .mobile-nav[data-pending]) .nav-label{display:none}:is(.mobile-nav[data-display=text],[data-mobile-nav=text] .mobile-nav[data-pending]) a{font-size:.875rem}:is(.mobile-nav[data-display=icon],[data-mobile-nav=icon] .mobile-nav[data-pending]) svg{width:24px;height:24px}
+  @supports ((-webkit-backdrop-filter:blur(1px)) or (backdrop-filter:blur(1px))){.mobile-nav::before{background:color-mix(in srgb,var(--bg) 86%,transparent);-webkit-backdrop-filter:blur(14px) saturate(120%);backdrop-filter:blur(14px) saturate(120%)}}
+  :root:has(#root>.mobile-nav){--mobile-nav-height:calc(64px + env(safe-area-inset-bottom))}
+}
+@media(max-width:767px) and (hover:hover) and (pointer:fine){.mobile-nav a:not([aria-current]):hover:where(:root:not([data-touch-input]) a){background:var(--interactive-hover)}.mobile-nav a:is(:hover:where(:root:not([data-touch-input]) a),:focus-visible:where(:root:not([data-pointer-input]) a)) svg{transform:translateY(-2px) rotate(-3deg)}}
+@media(max-width:767px){#root:has(>header){padding-top:var(--site-header-height,64px)}html:has(#root>.mobile-nav){scroll-padding-bottom:calc(var(--mobile-nav-height) + 20px)}}
+@media(prefers-reduced-motion:reduce){.mobile-nav svg{transition:none}.mobile-nav a:is(:hover,:focus-visible) svg{transform:none}}
+:is(.desktop-nav,.mobile-nav){--nav-current:color-mix(in srgb,var(--ink) 10%,transparent);--interactive-hover:color-mix(in srgb,var(--ink) 15%,transparent)}
+:is(.desktop-nav,.mobile-nav) a[aria-current]{background:var(--nav-current);color:var(--nav-current-ink,var(--ink));transition-property:color}
+.desktop-nav{position:relative;gap:8px}
+.desktop-nav a{z-index:1;padding:8px 14px;border-radius:var(--corner-radius);min-height:44px}
+@media(hover:hover) and (pointer:fine){:root:not([data-touch-input]) .desktop-nav a:not([aria-current]):hover{background:var(--interactive-hover)}}
+@media(max-width:767px){.mobile-nav{--nav-current-ink:var(--accent)}.mobile-nav a{margin:auto;min-height:48px;width:max-content;max-width:calc(100% - 8px);min-width:64px;padding-inline:6px;border-radius:var(--corner-radius)}.mobile-nav a[aria-current]{box-shadow:none}}
+.nav-highlight{position:absolute;top:0;left:0;pointer-events:none;border-radius:var(--corner-radius);transform-origin:0 0}
+@media(prefers-reduced-motion:no-preference){
+  :is(.desktop-nav,.mobile-nav){
+    --nav-ease:cubic-bezier(.23,1,.32,1);
+    & a{transition:background-color 160ms var(--nav-ease),color 160ms var(--nav-ease)}
+    & a > :is(svg,.nav-label){transition:scale 140ms var(--nav-ease),transform 160ms var(--nav-ease)}
+    @media(hover:hover) and (pointer:fine){
+      :where(:root:not([data-touch-input])) & a:hover > .nav-label{scale:1.04}
+      :where(:root:not([data-touch-input])) & a:hover > svg{scale:1.06}
+    }
+    :where(:root[data-pointer-input]) & a:is(:active,[data-touch-active]) > :is(svg,.nav-label){scale:.96;transition-duration:100ms}
+    &[data-sliding]{--interactive-hover:transparent}
+    &[data-sliding] > .nav-highlight{background:var(--nav-current)}
+    &[data-sliding] a{transition-property:color}
+    &[data-sliding] a:is([aria-current],[data-touch-active]){background:transparent}
+    &[data-sliding="/writing"] a[aria-current]{color:var(--muted)}
+    &[data-sliding="/writing"] a[href="/writing"]{color:var(--nav-current-ink,var(--ink))}
+  }
+  @media(max-width:767px) and (pointer:coarse){
+    #root>.mobile-nav a{touch-action:manipulation;transition-property:color}
+    #root>.mobile-nav a[data-touch-active]:not([aria-current]){background:transparent;color:var(--nav-current-ink)}
+    #root>.mobile-nav a[data-touch-active] svg{transform:none;scale:.91}
+  }
+}
+@media(prefers-reduced-transparency:reduce){#root>header::before,.welcome-site-header::before,.mobile-nav::before{background:var(--bg);-webkit-backdrop-filter:none;backdrop-filter:none}:is(.desktop-nav,.mobile-nav){--nav-current:var(--button-surface);--interactive-hover:var(--button-hover)}}
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){:is(.desktop-nav,.mobile-nav){--nav-current:var(--button-surface);--interactive-hover:var(--button-hover)}}
+:root[data-touch-input] header>a:is(.home-mark,.mobile-brand){background:transparent;transform:none}
+.mobile-nav a[data-touch-active] svg{transform:translateY(-2px) rotate(-3deg)}
+:root[data-pointer-input] .mobile-nav a[href]:focus-visible{outline:none}
+nav:is(.desktop-nav,.mobile-nav) a[href]:focus-visible{outline:2px solid var(--focus);outline-offset:-2px;background:var(--nav-current);box-shadow:none;text-decoration:none}
+@media(forced-colors:active){
+  :is(.desktop-nav,.mobile-nav) a[aria-current]{forced-color-adjust:none;background:Highlight;color:HighlightText}
+  :root :is(.desktop-nav,.mobile-nav) a[aria-current]:focus-visible{outline-color:HighlightText!important}
+  .brand-symbol:empty,.about-brand-icon{forced-color-adjust:none;background-color:CanvasText}
+}

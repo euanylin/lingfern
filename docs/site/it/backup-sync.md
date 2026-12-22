@@ -1,0 +1,18 @@
+---
+title: "Fare un backup e cambiare dispositivo"
+description: "Crea una copia locale e verifica cosa trasferire oltre alla sincronizzazione con GitHub."
+---
+
+1. Sul vecchio dispositivo apri [Impostazioni](https://lingfern.com/settings) → **Backup**, verifica il profilo e scegli **Scarica backup**. Dai allo ZIP un nome chiaro e proteggilo perché non è cifrato.
+2. Esporta gli alberi senza nome in JSON e i documenti Word grandi in DOCX. Per le chiavi usa **Backup cifrato delle chiavi**. Reinstalla i pacchetti e l’audio sul nuovo dispositivo.
+3. Importa lo ZIP dall’area di backup del nuovo dispositivo. Verifica nome e numero di elementi prima di ripristinare in un profilo separato. Controlla cronologia, preferiti, documenti e revisioni.
+4. Per sincronizzare regolarmente collega GitHub, conferma il profilo dell’account e associa un repository privato dedicato. Verificalo, premi **Sincronizza ora** e controlla l’ora dell’ultima sincronizzazione riuscita.
+
+![Comandi per scaricare o ripristinare un backup sotto il profilo attivo](/docs-media/it/backup-sync.webp)
+
+## Verificare il trasferimento {#check}
+
+Confronta sui due dispositivi una risposta inviata, un preferito e un documento. Lo ZIP esclude le chat con l’assistente e le bozze di alberi senza nome. La sincronizzazione automatica tralascia parte della cronologia di scrittura.
+
+> [!TIP]
+> Domande, risposte originali, documenti supportati e chat salvate possono essere caricati nel repository privato. Conserva i vecchi dati e il backup fino al termine delle verifiche.

@@ -3,9 +3,9 @@
   "dictionary": "Consulta definiciones y ejemplos de palabras y expresiones en inglés y guarda acepciones en marcadores. Descarga Open English WordNet para usarlo sin conexión.",
   "ipa": "Explora los sonidos de 13 idiomas en la tabla del alfabeto fonético internacional. Escucha ejemplos y compara dos idiomas en la vista detallada.",
   "grammar": "Busca por palabra clave o por letra en el diccionario de uso del inglés. Compara expresiones parecidas con estructuras, ejemplos y notas sobre errores frecuentes.",
-  "trees": "Crea árboles sintácticos y morfológicos de oraciones, sintagmas y palabras en inglés. Edítalos, expórtalos o pide a la IA que los revise.",
+  "trees": "Analiza en tu dispositivo la sintaxis inglesa y la formación de palabras en 26 idiomas. Compara lecturas y exporta árboles en JSON, SVG, PDF o LaTeX.",
   "writing": "Edita documentos de Word (DOCX) y borradores de Markdown en una vista paginada. Recupera versiones guardadas en tu dispositivo o pide sugerencias a la IA.",
-  "about": "Consulta en inglés los componentes de código abierto de Lingfern, las fuentes y licencias de los materiales y las grabaciones, y los datos de contacto.",
+  "about": "Consulta en inglés las funciones de Lingfern, el almacenamiento sin conexión, la sincronización y la IA opcionales, las fuentes, las licencias y los datos de contacto.",
   "today": "Lee la cita del día y elige temas, materiales y tipos de preguntas para practicar lectura, comprensión auditiva o ambas.",
   "start": "Elige el idioma, los objetivos y tus intereses. Define por separado el nivel inicial de lectura y el de comprensión auditiva.",
   "progress": "Revisa respuestas y comentarios de sesiones de lectura y escucha o retoma una práctica pendiente.",
@@ -14,6 +14,6 @@
   "saved": "Repasa las palabras en inglés y las acepciones que guardaste y organiza tus marcadores.",
   "history": "Vuelve a consultar palabras, usos y símbolos fonéticos y abre los árboles que guardaste con un nombre.",
   "settings": "Ajusta el idioma, la apariencia y las preferencias de estudio. Gestiona perfiles, copias de seguridad y la sincronización opcional con GitHub.",
-  "api": "Gestiona las claves API y elige modelos para el asistente de escritura y la corrección de respuestas de lectura y comprensión auditiva.",
+  "api": "Usa modelos por API o MCP y comparte los ejercicios que elijas.",
   "growth": "Elige tu compañero del día, personaliza su aspecto o importa tu propio dibujo y observa las etapas de su crecimiento."
 }

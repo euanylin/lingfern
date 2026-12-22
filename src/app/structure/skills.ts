@@ -2,7 +2,9 @@ import { messages } from '../../locales';
 import type { Locale } from '../../shared/locale';
 import type { TreeTask } from '../../shared/tree-agent';
 import { resolveSkills, type Skill } from '../../shared/assistant';
-import { morphologyFrameworks, syntaxFrameworks, type Mode, type TreeTheory } from '../../shared/tree-theory';
+import { treeView, type TreeForm } from '../../shared/tree-diagram';
+import { boardRules, lexicalMerge, treeNotation } from '../../shared/tree-instructions';
+import { headDirection, morphologyFrameworks, syntaxForms, syntaxFrameworks, type Mode, type TreeTheory } from '../../shared/tree-theory';
 
 const files = import.meta.glob<string>('./*-pack/skills/*/SKILL.md', { eager:true,query:'?raw',import:'default' });
 const framework: Record<TreeTheory['framework'],string> = {
@@ -49,16 +51,33 @@ const specialist:Record<string,string> = {
   'formation-morphology':'Determine prefixation, suffixation, infixation or circumfixation by distribution. For compounding check internal constituency and headedness. Distinguish conversion and zero derivation from zero inflection. Represent reduplication with copies plus range, infixation with inside, circumfixation with around, root-and-pattern morphology with interleaves. Use whole-form steps for suppletion or internal change. Treat clipping, blending and back-formation as source relations unless independent synchronic evidence supports segmentation. State any limits of a tree.',
   'ambiguity-morphology':'Compare scope by deriving both intermediate bases. Test the input category and sense each affix requires. For unlockable contrast negative un- outside lockable and reversative un- inside -able. Do not assume every prefix–suffix sequence is ambiguous. Supply independently applicable variants only with evidence.',
 };
-function notation(config: TreeTheory) {
-  if (config.mode === 'morphology') return 'Separate form, surface spelling and gloss. Validate the immediate attachment base, category path and final word. Keep non-tree relations as typed links.';
+function notation(config: TreeTheory,language?:string) {
+  if (config.mode === 'morphology') return [treeNotation.morphology,{
+    morpheme:'Use successive attachment bases. Give roots and affixes their roles.',
+    arrangement:'Order the attested morphs under the word. Preserve discontinuities through links.',
+    process:'Record the process in morph.operation on the output with the input base as its child.',
+    lexeme:'Represent input lexemes and the operation yielding the output, without separate affix children.',
+    paradigm:'Use children with roles "lexeme" and "paradigm cell". Link the cell to its lexeme using realises.',
+    distributed:'Give each category-neutral √root a categoriser with roles "categoriser". Omit pos on the root itself.',
+  }[config.framework]].join(' ');
+  const directions = ['VP','PP','NP','DP','AP','AdvP','TP','IP','CP'].flatMap(label=>{
+    const direction=headDirection(config,label,language ?? '');
+    return direction ? [label+' '+direction] : [];
+  });
+  const direction = 'Preserve source order. Respect language-specific heads and complements.'+
+    (directions.length ? ' Head directions for this analysis (including silent heads) — '+directions.join(', ')+'.' : '');
+  if (config.lexical) return [lexicalMerge,direction].join(' ');
   return [
-    config.dp ? 'D heads DP over NP. Account for pronouns, names, bare nominals, overt determiners and possessors separately. Respect nullD.' : 'Keep nominal heads inside NP. Determiners need not head DP.',
-    config.clause === 'S' ? 'Use the selected S analysis.' : 'Distinguish the subject, finite head, auxiliary chain and predicate.',
-    config.cp !== 'off' && 'Check overt or silent C, root CP policy, embedded clauses, relative and interrogative positions.',
-    config.vpSubject && 'Represent the lower subject and its licensed higher occurrence. Do not conflate raising with control.',
-    config.littleV && 'Distinguish little v and V, and internal from external arguments. Check causative and inchoative alternations.',
-    config.functional.length && 'Add extra projections only where morphosyntax or the explicit analysis supports them.',
-    'Respect head direction per category. Use the selected movement analysis and coindices independently of what is hidden.',
+    treeNotation[syntaxForms[config.framework]],direction,
+    config.dp ? 'D heads DP over NP. Account for pronouns, names, bare nominals, overt determiners and possessors separately. '+(config.nullD ? 'Use D ∅ for bare nominal arguments where needed.' : 'Do not insert empty D.') : 'Use NP, never DP. Keep determiners inside NP.',
+    'Treat wh as a feature. In treebank notation distinguish WHNP, WHPP, WHADJP and WHADVP. In projections use the phrase category (NP or DP, PP, AP, AdvP) and coindex the full displaced phrase. Respect explicit course conventions.',
+    config.clause === 'S' ? 'Use S for clauses.' : 'Build '+config.clause+' with a '+config.clause[0]+' head and predicate. Use ∅ for an unpronounced head.',
+    {off:'No CP layer.',root:'Wrap main clauses in CP headed by C.',embedded:'Use CP for embedded clauses or independently licensed matrix interrogatives, not ordinary root declaratives.'}[config.cp],
+    config.vpSubject ? 'Link the overt subject to its lower occurrence inside the predicate.' : 'Do not add an automatic lower subject.',
+    config.littleV ? 'Project little v above an applicable lexical VP.' : 'Omit little v.',
+    config.functional.length && 'Add supported additional projections only from '+config.functional.join(', ')+'.',
+    config.branching==='binary' && 'Use binary branching except for punctuation.',
+    'Coindex the displaced constituent and its '+(config.movement==='trace' ? 'trace t₁.' : 'lower copy ⟨…⟩₁.'),
   ].filter(Boolean).join(' ');
 }
 function skill(mode: Mode, key:string, description:string, instructions:()=>string, layer:Skill['layer']='task'):Skill {
@@ -124,12 +143,26 @@ export function treeSkillTask(mode: Mode, active: string[], prompt: string): Tre
   return 'auto';
 }
 
-export function treeSkillContext(theory:TreeTheory,task:TreeTask,active:string[],guidance:TreeGuidance,requested:string[]=[]) {
+export function treeSkillContext(theory:TreeTheory,task:TreeTask,active:string[],guidance:TreeGuidance,requested:string[]=[],
+  target?:{form:TreeForm;language?:string;existing?:boolean}) {
   const {mode} = theory;
   const available = treeCatalog(mode).filter(s => !guidance.disabled.includes(s.id));
   if (requested.some(id=>!available.some(item=>item.id===id))) throw Error('SKILL_UNAVAILABLE');
-  const notationSkill = skill(mode,'notation','Notation',()=>notation(theory),'notation');
-  notationSkill.requires = [mode+'-framework-'+theory.framework];
+  const view = mode==='syntax' && target && treeView(target.form);
+  const independent = view && (view==='ast' || view==='dependency' || view==='feature' || view==='ccg');
+  const notationSkill = skill(mode,'notation','Notation',()=>{
+    const rules=independent ? treeNotation[view] : notation(theory,target?.language);
+    return task==='auto' && !target?.existing ? rules : rules+' '+boardRules;
+  },'notation');
+  if (!independent) notationSkill.requires = [mode+'-framework-'+theory.framework];
+  else {
+    const parse = available.find(s=>s.id==='parse-syntax');
+    if (parse) parse.instructions=()=> 'Segment the input in its own language. Establish heads, arguments and modifiers, then check the selected notation, token order and graph connectivity.';
+    for (const item of available) {
+      if (item.id==='review-syntax') item.instructions=()=> 'Audit this representation on its own terms. Check every affected step and justify findings by node ID. A different notation is not a correction.';
+      if (item.id==='fix-syntax') item.instructions=()=> 'Make minimal changes in this notation. Keep token order and affected head relations consistent. Only use fields that belong to the current form.';
+    }
+  }
   const catalog = [...available,
     ...frameworkCatalog(mode),notationSkill,
   ];

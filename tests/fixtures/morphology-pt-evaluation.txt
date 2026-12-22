@@ -1,0 +1,218 @@
+# N noun, A adjective, V verb, D adverb. Citation forms from base to outermost derivation.
+# Inflection fields are required at the surface. Separate alternatives in the ambiguity group must all be present.
+[derivation]
+feliz/A in- infeliz/A -mente infelizmente/D
+usual/A in- inusual/A -mente inusualmente/D
+certo/A in- incerto/A -mente incertamente/D
+finito/A in- infinito/A -mente infinitamente/D
+distinto/A in- indistinto/A -mente indistintamente/D
+digno/A in- indigno/A -mente indignamente/D
+adequado/A in- inadequado/A -mente inadequadamente/D
+coerente/A in- incoerente/A -mente incoerentemente/D
+tranquilo/A in- intranquilo/A -mente intranquilamente/D
+cómodo/A in- incómodo/A -mente incomodamente/D
+civil/A in- incivil/A -mente incivilmente/D
+cauto/A in- incauto/A -mente incautamente/D
+delicado/A in- indelicado/A -mente indelicadamente/D
+conveniente/A in- inconveniente/A -mente inconvenientemente/D
+quieto/A in- inquieto/A -mente inquietamente/D
+suspeito/A in- insuspeito/A -mente insuspeitamente/D
+crível/A in- incrível/A -mente incrivelmente/D
+eficaz/A in- ineficaz/A -mente ineficazmente/D
+ativo/A in- inativo/A -mente inativamente/D
+dependente/A in- independente/A -mente independentemente/D
+possível/A im- impossível/A -idade impossibilidade/N
+útil/A in- inútil/A -idade inutilidade/N
+hábil/A in- inábil/A -idade inabilidade/N
+acessível/A in- inacessível/A -idade inacessibilidade/N
+admissível/A in- inadmissível/A -idade inadmissibilidade/N
+divisível/A in- indivisível/A -idade indivisibilidade/N
+compreensível/A in- incompreensível/A -idade incompreensibilidade/N
+legível/A i- ilegível/A -idade ilegibilidade/N
+variável/A in- invariável/A -idade invariabilidade/N
+vulnerável/A in- invulnerável/A -idade invulnerabilidade/N
+adaptável/A in- inadaptável/A -idade inadaptabilidade/N
+material/A i- imaterial/A -idade imaterialidade/N
+válido/A in- inválido/A -idade invalidade/N
+eficaz/A in- ineficaz/A -ácia ineficácia/N
+fiel/A in- infiel/A -idade infidelidade/N
+constante/A in- inconstante/A -ância inconstância/N
+dependente/A in- independente/A -ência independência/N
+solúvel/A in- insolúvel/A -idade insolubilidade/N
+permeável/A im- impermeável/A -idade impermeabilidade/N
+previsível/A im- imprevisível/A -idade imprevisibilidade/N
+rigor/N -oso rigoroso/A -mente rigorosamente/D
+respeito/N -oso respeitoso/A -mente respeitosamente/D
+graça/N -oso gracioso/A -mente graciosamente/D
+vergonha/N -oso vergonhoso/A -mente vergonhosamente/D
+orgulho/N -oso orgulhoso/A -mente orgulhosamente/D
+dano/N -oso danoso/A -mente danosamente/D
+fadiga/N -oso fadigoso/A -mente fadigosamente/D
+ruído/N -oso ruidoso/A -mente ruidosamente/D
+zelo/N -oso zeloso/A -mente zelosamente/D
+luxo/N -oso luxuoso/A -mente luxuosamente/D
+nação/N -al nacional/A -mente nacionalmente/D
+língua/N -ístico linguístico/A -mente linguisticamente/D
+política/N -ico político/A -mente politicamente/D
+prática/N -ico prático/A -mente praticamente/D
+música/N -al musical/A -mente musicalmente/D
+filosofia/N -ico filosófico/A -mente filosoficamente/D
+física/N -ico físico/A -mente fisicamente/D
+técnica/N -ico técnico/A -mente tecnicamente/D
+indústria/N -al industrial/A -mente industrialmente/D
+comércio/N -al comercial/A -mente comercialmente/D
+calcular/V -ável calculável/A in- incalculável/A
+curar/V -ável curável/A in- incurável/A
+imitar/V -ável imitável/A in- inimitável/A
+contar/V -ável contável/A in- incontável/A
+perdoar/V -ável perdoável/A im- imperdoável/A
+superar/V -ável superável/A in- insuperável/A
+imaginar/V -ável imaginável/A in- inimaginável/A
+negar/V -ável negável/A i- inegável/A
+esquecer/V -ível esquecível/A in- inesquecível/A
+controlar/V -ável controlável/A in- incontrolável/A
+nacional/A -izar nacionalizar/V -ção nacionalização/N
+industrial/A -izar industrializar/V -ção industrialização/N
+ideal/A -izar idealizar/V -ção idealização/N
+material/A -izar materializar/V -ção materialização/N
+civil/A -izar civilizar/V -ção civilização/N
+popular/A -izar popularizar/V -ção popularização/N
+radical/A -izar radicalizar/V -ção radicalização/N
+global/A -izar globalizar/V -ção globalização/N
+mínimo/A -izar minimizar/V -ção minimização/N
+atual/A -izar atualizar/V -ção atualização/N
+[inflection]
+chávena/N chávenas Number=Plur
+copo/N copos Number=Plur
+quadro/N quadros Number=Plur
+parque/N parques Number=Plur
+amigo/N amigos Number=Plur
+igreja/N igrejas Number=Plur
+médico/N médicos Number=Plur
+mês/N meses Number=Plur
+barco/N barcos Number=Plur
+cidade/N cidades Number=Plur
+causa/N causas Number=Plur
+colega/N colegas Number=Plur
+problema/N problemas Number=Plur
+trabalho/N trabalhos Number=Plur
+filha/N filhas Number=Plur
+menino/N meninos Number=Plur
+som/N sons Number=Plur
+classe/N classes Number=Plur
+caminhão/N caminhões Number=Plur
+cruz/N cruzes Number=Plur
+lento/A lentas Gender=Fem Number=Plur
+curto/A curtas Gender=Fem Number=Plur
+baixo/A baixas Gender=Fem Number=Plur
+fresco/A frescas Gender=Fem Number=Plur
+estreito/A estreitas Gender=Fem Number=Plur
+caro/A caras Gender=Fem Number=Plur
+duro/A duras Gender=Fem Number=Plur
+pobre/A pobres Number=Plur
+rico/A ricas Gender=Fem Number=Plur
+grosso/A grossas Gender=Fem Number=Plur
+jovem/A jovens Number=Plur
+fraco/A fracas Gender=Fem Number=Plur
+doce/A doces Number=Plur
+feliz/A felizes Number=Plur
+breve/A breves Number=Plur
+comer/V comíamos Mood=Ind Tense=Imp Person=1 Number=Plur
+falar/V falam Mood=Ind Tense=Pres Person=3 Number=Plur
+tomar/V tomarão Mood=Ind Tense=Fut Person=3 Number=Plur
+pedir/V pedias Mood=Ind Tense=Imp Person=2 Number=Sing
+terminar/V termino Mood=Ind Tense=Pres Person=1 Number=Sing
+amar/V amando VerbForm=Ger
+rir/V rindo VerbForm=Ger
+chorar/V chorado VerbForm=Part Tense=Past
+romper/V rompido VerbForm=Part Tense=Past
+fechar/V fechadas VerbForm=Part Tense=Past Gender=Fem Number=Plur
+cair/V caído VerbForm=Part Tense=Past
+acordar/V acordaria Mood=Cnd Tense=Pres Person=1 Number=Sing
+trabalhar/V trabalhareis Mood=Ind Tense=Fut Person=2 Number=Plur
+trazer/V trouxe Mood=Ind Tense=Past Person=3 Number=Sing
+ir/V vamos Mood=Ind Tense=Pres Person=1 Number=Plur
+ter/V tendes Mood=Ind Tense=Pres Person=2 Number=Plur
+ser/V eram Mood=Ind Tense=Imp Person=3 Number=Plur
+saber/V sei Mood=Ind Tense=Pres Person=1 Number=Sing
+ficar/V ficam Mood=Ind Tense=Pres Person=3 Number=Plur
+escolher/V escolho Mood=Ind Tense=Pres Person=1 Number=Sing
+sair/V saem Mood=Ind Tense=Pres Person=3 Number=Plur
+subir/V subimos Mood=Ind Tense=Pres Person=1 Number=Plur
+morrer/V morto VerbForm=Part Tense=Past
+pôr/V posto VerbForm=Part Tense=Past
+nascer/V nascidos VerbForm=Part Tense=Past Gender=Masc Number=Plur
+[mixed]
+trabalhar/V -dor trabalhador/N trabalhadores Number=Plur
+falar/V -dor falador/N faladores Number=Plur
+admirar/V -dor admirador/N admiradores Number=Plur
+dirigir/V -tor diretor/N diretores Number=Plur
+navegar/V -dor navegador/N navegadores Number=Plur
+traduzir/V -tor tradutor/N tradutores Number=Plur
+investigar/V -dor investigador/N investigadores Number=Plur
+pagar/V -dor pagador/N pagadores Number=Plur
+ganhar/V -dor ganhador/N ganhadores Number=Plur
+lutar/V -dor lutador/N lutadores Number=Plur
+guitarra/N -ista guitarrista/N guitarristas Number=Plur
+violoncelo/N -ista violoncelista/N violoncelistas Number=Plur
+jornal/N -ista jornalista/N jornalistas Number=Plur
+flauta/N -ista flautista/N flautistas Number=Plur
+trompete/N -ista trompetista/N trompetistas Number=Plur
+máquina/N -ista maquinista/N maquinistas Number=Plur
+esporte/N -ista esportista/N esportistas Number=Plur
+coro/N -ista corista/N coristas Number=Plur
+coleção/N -ista colecionista/N colecionistas Number=Plur
+motor/N -ista motorista/N motoristas Number=Plur
+traduzir/V -ção tradução/N traduções Number=Plur
+comunicar/V -ção comunicação/N comunicações Number=Plur
+instalar/V -ção instalação/N instalações Number=Plur
+realizar/V -ção realização/N realizações Number=Plur
+modificar/V -ção modificação/N modificações Number=Plur
+avaliar/V -ção avaliação/N avaliações Number=Plur
+declarar/V -ção declaração/N declarações Number=Plur
+publicar/V -ção publicação/N publicações Number=Plur
+transformar/V -ção transformação/N transformações Number=Plur
+conservar/V -ção conservação/N conservações Number=Plur
+tomar/V re- retomar/V retomado VerbForm=Part Tense=Past
+pôr/V re- repor/V reposto VerbForm=Part Tense=Past
+avaliar/V re- reavaliar/V reavaliado VerbForm=Part Tense=Past
+calcular/V re- recalcular/V recalculado VerbForm=Part Tense=Past
+contar/V re- recontar/V recontado VerbForm=Part Tense=Past
+começar/V re- recomeçar/V recomeçado VerbForm=Part Tense=Past
+publicar/V re- republicar/V republicado VerbForm=Part Tense=Past
+eleger/V re- reeleger/V reeleito VerbForm=Part Tense=Past
+instalar/V re- reinstalar/V reinstalado VerbForm=Part Tense=Past
+utilizar/V re- reutilizar/V reutilizado VerbForm=Part Tense=Past
+[ambiguous]
+jantar/V jantava Tense=Imp,Person=1 Tense=Imp,Person=3
+decidir/V decidia Tense=Imp,Person=1 Tense=Imp,Person=3
+voar/V voava Tense=Imp,Person=1 Tense=Imp,Person=3
+acender/V acendia Tense=Imp,Person=1 Tense=Imp,Person=3
+fechar/V fechava Tense=Imp,Person=1 Tense=Imp,Person=3
+conhecer/V conhecia Tense=Imp,Person=1 Tense=Imp,Person=3
+limpar/V limpava Tense=Imp,Person=1 Tense=Imp,Person=3
+terminar/V terminava Tense=Imp,Person=1 Tense=Imp,Person=3
+escolher/V escolhia Tense=Imp,Person=1 Tense=Imp,Person=3
+morrer/V morria Tense=Imp,Person=1 Tense=Imp,Person=3
+sair/V saía Tense=Imp,Person=1 Tense=Imp,Person=3
+subir/V subia Tense=Imp,Person=1 Tense=Imp,Person=3
+mudar/V mudava Tense=Imp,Person=1 Tense=Imp,Person=3
+oferecer/V oferecia Tense=Imp,Person=1 Tense=Imp,Person=3
+pedir/V pedia Tense=Imp,Person=1 Tense=Imp,Person=3
+lutar/V lutava Tense=Imp,Person=1 Tense=Imp,Person=3
+conservar/V conservava Tense=Imp,Person=1 Tense=Imp,Person=3
+mover/V movia Tense=Imp,Person=1 Tense=Imp,Person=3
+recolher/V recolhia Tense=Imp,Person=1 Tense=Imp,Person=3
+sorrir/V sorria Tense=Imp,Person=1 Tense=Imp,Person=3
+[simple]
+casa rã formiga cabra burro cobra abelha bolsa fumaça boca
+rosto cotovelo pele peito perna braço dedo osso coxa ameixa
+cume vale colina trovão onda pedra roda rede bolso carne
+caldo torta massa farinha cebola cereja pêssego figo noz azeitona
+chá vinho cerveja sopa abóbora seda lã fio pano colher
+[unknown]
+anel meia ferro saco vassoura moeda envelope cesta barro prado
+fungo enxada hálito chifre lago chama sapo farol pena seio
+castelo vela presente cinto roupa feno poço retrato banana sofá
+pirlimente cravonidade eslorpimos marfulins fruboso drequear morbunzal fraguçamos nerepivo esteluqra
+vantrômico dragável farpilaste bulipeiro vapurlar zuartino espilungos blorgada esmotaches izalemos

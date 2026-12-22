@@ -12,7 +12,7 @@ export function ChatHistory({ scope, locale, current, onChoose, onRemoved, disab
   onRemoved: (id: string) => void;
 }) {
   const { profileId, area, target, snapshotId } = scope;
-  const t = messages('writing')[locale], common = messages('deleteRecord_deletionCopy')[locale];
+  const t = messages('writing')[locale], common = messages('historyDeletion')[locale];
   const list = useRef<HTMLDivElement>(null);
   const dialog = useRef<HTMLDialogElement>(null);
   const heading = useId();

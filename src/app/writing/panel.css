@@ -79,14 +79,16 @@
       transform-origin: top right;
       &:not(.writing-file-menu):dir(rtl), &.writing-file-menu:dir(ltr) { transform-origin: top left; }
     }
+    & .writing-documents-menu[data-above] { transform-origin: bottom right; }
+    & .writing-documents-menu[data-above]:dir(rtl) { transform-origin: bottom left; }
     & .writing-skill-menu { transform-origin: bottom left; }
     & .writing-skill-menu:dir(rtl) { transform-origin: bottom right; }
     & :is(.writing-dropdown, .writing-documents-menu, .writing-chat-menu-list, .writing-skill-menu:not([data-command])) {
       transition: opacity 150ms ease, scale 160ms var(--writing-ease);
       @starting-style { opacity: 0; scale: .97; }
     }
-    & :is(.writing-chat-menu-list, .writing-skill-menu)[inert] {
-      opacity: 0; scale: .97; transition-duration: 125ms;
+    & :is(.writing-documents-menu, .writing-chat-menu-list, .writing-skill-menu)[inert] {
+      opacity: 0; scale: .97; transition-duration: 125ms; pointer-events: none;
     }
   }
 }

@@ -1,0 +1,301 @@
+# group / surface / structure / required features (tab-separated)
+active	فَتَحَ	V(Root:فتح,@1َ2َ3)	Voice=Act Tense=Past Person=3
+passive	فُتِحَ	V(Root:فتح,@1ُ2ِ3)	Voice=Pass Tense=Past
+pointed-1s	فَتَحْتُ	V(V(Root:فتح,@1َ2َ3),-ت)	Person=1 Number=Sing Tense=Past
+pointed-2p	فَتَحْتُمْ	V(V(Root:فتح,@1َ2َ3),-تم)	Person=2 Number=Plur Gender=Masc
+unpointed	فتحوا	V(V(Root:فتح,@1َ2َ3),-وا)	Voice=Act Person=3 Number=Plur
+ambiguous	فتحت	V(V(Root:فتح,@1َ2َ3),-ت)	Tense=Past Voice=Act
+conjunction	وفتحنا	V(=و,V(V(Root:فتح,@1َ2َ3),-نا))	Person=1 Number=Plur Voice=Act
+imperfect	يَفْتَحُ	V(ي-,V(Root:فتح,@1ْ2َ3))	Aspect=Imp Person=3 Voice=Act
+active	دَرَسَ	V(Root:درس,@1َ2َ3)	Voice=Act Tense=Past Person=3
+passive	دُرِسَ	V(Root:درس,@1ُ2ِ3)	Voice=Pass Tense=Past
+pointed-1s	دَرَسْتُ	V(V(Root:درس,@1َ2َ3),-ت)	Person=1 Number=Sing Tense=Past
+pointed-2p	دَرَسْتُمْ	V(V(Root:درس,@1َ2َ3),-تم)	Person=2 Number=Plur Gender=Masc
+unpointed	درسوا	V(V(Root:درس,@1َ2َ3),-وا)	Voice=Act Person=3 Number=Plur
+ambiguous	درست	V(V(Root:درس,@1َ2َ3),-ت)	Tense=Past Voice=Act
+conjunction	ودرسنا	V(=و,V(V(Root:درس,@1َ2َ3),-نا))	Person=1 Number=Plur Voice=Act
+imperfect	يَدْرُسُ	V(ي-,V(Root:درس,@1ْ2ُ3))	Aspect=Imp Person=3 Voice=Act
+active	غَسَلَ	V(Root:غسل,@1َ2َ3)	Voice=Act Tense=Past Person=3
+passive	غُسِلَ	V(Root:غسل,@1ُ2ِ3)	Voice=Pass Tense=Past
+pointed-1s	غَسَلْتُ	V(V(Root:غسل,@1َ2َ3),-ت)	Person=1 Number=Sing Tense=Past
+pointed-2p	غَسَلْتُمْ	V(V(Root:غسل,@1َ2َ3),-تم)	Person=2 Number=Plur Gender=Masc
+unpointed	غسلوا	V(V(Root:غسل,@1َ2َ3),-وا)	Voice=Act Person=3 Number=Plur
+ambiguous	غسلت	V(V(Root:غسل,@1َ2َ3),-ت)	Tense=Past Voice=Act
+conjunction	وغسلنا	V(=و,V(V(Root:غسل,@1َ2َ3),-نا))	Person=1 Number=Plur Voice=Act
+imperfect	يَغْسِلُ	V(ي-,V(Root:غسل,@1ْ2ِ3))	Aspect=Imp Person=3 Voice=Act
+active	ضَرَبَ	V(Root:ضرب,@1َ2َ3)	Voice=Act Tense=Past Person=3
+passive	ضُرِبَ	V(Root:ضرب,@1ُ2ِ3)	Voice=Pass Tense=Past
+pointed-1s	ضَرَبْتُ	V(V(Root:ضرب,@1َ2َ3),-ت)	Person=1 Number=Sing Tense=Past
+pointed-2p	ضَرَبْتُمْ	V(V(Root:ضرب,@1َ2َ3),-تم)	Person=2 Number=Plur Gender=Masc
+unpointed	ضربوا	V(V(Root:ضرب,@1َ2َ3),-وا)	Voice=Act Person=3 Number=Plur
+ambiguous	ضربت	V(V(Root:ضرب,@1َ2َ3),-ت)	Tense=Past Voice=Act
+conjunction	وضربنا	V(=و,V(V(Root:ضرب,@1َ2َ3),-نا))	Person=1 Number=Plur Voice=Act
+imperfect	يَضْرِبُ	V(ي-,V(Root:ضرب,@1ْ2ِ3))	Aspect=Imp Person=3 Voice=Act
+active	حَمَلَ	V(Root:حمل,@1َ2َ3)	Voice=Act Tense=Past Person=3
+passive	حُمِلَ	V(Root:حمل,@1ُ2ِ3)	Voice=Pass Tense=Past
+pointed-1s	حَمَلْتُ	V(V(Root:حمل,@1َ2َ3),-ت)	Person=1 Number=Sing Tense=Past
+pointed-2p	حَمَلْتُمْ	V(V(Root:حمل,@1َ2َ3),-تم)	Person=2 Number=Plur Gender=Masc
+unpointed	حملوا	V(V(Root:حمل,@1َ2َ3),-وا)	Voice=Act Person=3 Number=Plur
+ambiguous	حملت	V(V(Root:حمل,@1َ2َ3),-ت)	Tense=Past Voice=Act
+conjunction	وحملنا	V(=و,V(V(Root:حمل,@1َ2َ3),-نا))	Person=1 Number=Plur Voice=Act
+imperfect	يَحْمِلُ	V(ي-,V(Root:حمل,@1ْ2ِ3))	Aspect=Imp Person=3 Voice=Act
+active	دَفَعَ	V(Root:دفع,@1َ2َ3)	Voice=Act Tense=Past Person=3
+passive	دُفِعَ	V(Root:دفع,@1ُ2ِ3)	Voice=Pass Tense=Past
+pointed-1s	دَفَعْتُ	V(V(Root:دفع,@1َ2َ3),-ت)	Person=1 Number=Sing Tense=Past
+pointed-2p	دَفَعْتُمْ	V(V(Root:دفع,@1َ2َ3),-تم)	Person=2 Number=Plur Gender=Masc
+unpointed	دفعوا	V(V(Root:دفع,@1َ2َ3),-وا)	Voice=Act Person=3 Number=Plur
+ambiguous	دفعت	V(V(Root:دفع,@1َ2َ3),-ت)	Tense=Past Voice=Act
+conjunction	ودفعنا	V(=و,V(V(Root:دفع,@1َ2َ3),-نا))	Person=1 Number=Plur Voice=Act
+imperfect	يَدْفَعُ	V(ي-,V(Root:دفع,@1ْ2َ3))	Aspect=Imp Person=3 Voice=Act
+active	رَفَعَ	V(Root:رفع,@1َ2َ3)	Voice=Act Tense=Past Person=3
+passive	رُفِعَ	V(Root:رفع,@1ُ2ِ3)	Voice=Pass Tense=Past
+pointed-1s	رَفَعْتُ	V(V(Root:رفع,@1َ2َ3),-ت)	Person=1 Number=Sing Tense=Past
+pointed-2p	رَفَعْتُمْ	V(V(Root:رفع,@1َ2َ3),-تم)	Person=2 Number=Plur Gender=Masc
+unpointed	رفعوا	V(V(Root:رفع,@1َ2َ3),-وا)	Voice=Act Person=3 Number=Plur
+ambiguous	رفعت	V(V(Root:رفع,@1َ2َ3),-ت)	Tense=Past Voice=Act
+conjunction	ورفعنا	V(=و,V(V(Root:رفع,@1َ2َ3),-نا))	Person=1 Number=Plur Voice=Act
+imperfect	يَرْفَعُ	V(ي-,V(Root:رفع,@1ْ2َ3))	Aspect=Imp Person=3 Voice=Act
+active	جَمَعَ	V(Root:جمع,@1َ2َ3)	Voice=Act Tense=Past Person=3
+passive	جُمِعَ	V(Root:جمع,@1ُ2ِ3)	Voice=Pass Tense=Past
+pointed-1s	جَمَعْتُ	V(V(Root:جمع,@1َ2َ3),-ت)	Person=1 Number=Sing Tense=Past
+pointed-2p	جَمَعْتُمْ	V(V(Root:جمع,@1َ2َ3),-تم)	Person=2 Number=Plur Gender=Masc
+unpointed	جمعوا	V(V(Root:جمع,@1َ2َ3),-وا)	Voice=Act Person=3 Number=Plur
+ambiguous	جمعت	V(V(Root:جمع,@1َ2َ3),-ت)	Tense=Past Voice=Act
+conjunction	وجمعنا	V(=و,V(V(Root:جمع,@1َ2َ3),-نا))	Person=1 Number=Plur Voice=Act
+imperfect	يَجْمَعُ	V(ي-,V(Root:جمع,@1ْ2َ3))	Aspect=Imp Person=3 Voice=Act
+active	طَلَبَ	V(Root:طلب,@1َ2َ3)	Voice=Act Tense=Past Person=3
+passive	طُلِبَ	V(Root:طلب,@1ُ2ِ3)	Voice=Pass Tense=Past
+pointed-1s	طَلَبْتُ	V(V(Root:طلب,@1َ2َ3),-ت)	Person=1 Number=Sing Tense=Past
+pointed-2p	طَلَبْتُمْ	V(V(Root:طلب,@1َ2َ3),-تم)	Person=2 Number=Plur Gender=Masc
+unpointed	طلبوا	V(V(Root:طلب,@1َ2َ3),-وا)	Voice=Act Person=3 Number=Plur
+ambiguous	طلبت	V(V(Root:طلب,@1َ2َ3),-ت)	Tense=Past Voice=Act
+conjunction	وطلبنا	V(=و,V(V(Root:طلب,@1َ2َ3),-نا))	Person=1 Number=Plur Voice=Act
+imperfect	يَطْلُبُ	V(ي-,V(Root:طلب,@1ْ2ُ3))	Aspect=Imp Person=3 Voice=Act
+active	قَطَعَ	V(Root:قطع,@1َ2َ3)	Voice=Act Tense=Past Person=3
+passive	قُطِعَ	V(Root:قطع,@1ُ2ِ3)	Voice=Pass Tense=Past
+pointed-1s	قَطَعْتُ	V(V(Root:قطع,@1َ2َ3),-ت)	Person=1 Number=Sing Tense=Past
+pointed-2p	قَطَعْتُمْ	V(V(Root:قطع,@1َ2َ3),-تم)	Person=2 Number=Plur Gender=Masc
+unpointed	قطعوا	V(V(Root:قطع,@1َ2َ3),-وا)	Voice=Act Person=3 Number=Plur
+ambiguous	قطعت	V(V(Root:قطع,@1َ2َ3),-ت)	Tense=Past Voice=Act
+conjunction	وقطعنا	V(=و,V(V(Root:قطع,@1َ2َ3),-نا))	Person=1 Number=Plur Voice=Act
+imperfect	يَقْطَعُ	V(ي-,V(Root:قطع,@1ْ2َ3))	Aspect=Imp Person=3 Voice=Act
+active	رَسَمَ	V(Root:رسم,@1َ2َ3)	Voice=Act Tense=Past Person=3
+passive	رُسِمَ	V(Root:رسم,@1ُ2ِ3)	Voice=Pass Tense=Past
+pointed-1s	رَسَمْتُ	V(V(Root:رسم,@1َ2َ3),-ت)	Person=1 Number=Sing Tense=Past
+pointed-2p	رَسَمْتُمْ	V(V(Root:رسم,@1َ2َ3),-تم)	Person=2 Number=Plur Gender=Masc
+unpointed	رسموا	V(V(Root:رسم,@1َ2َ3),-وا)	Voice=Act Person=3 Number=Plur
+ambiguous	رسمت	V(V(Root:رسم,@1َ2َ3),-ت)	Tense=Past Voice=Act
+conjunction	ورسمنا	V(=و,V(V(Root:رسم,@1َ2َ3),-نا))	Person=1 Number=Plur Voice=Act
+imperfect	يَرْسُمُ	V(ي-,V(Root:رسم,@1ْ2ُ3))	Aspect=Imp Person=3 Voice=Act
+active	حَفِظَ	V(Root:حفظ,@1َ2ِ3)	Voice=Act Tense=Past Person=3
+passive	حُفِظَ	V(Root:حفظ,@1ُ2ِ3)	Voice=Pass Tense=Past
+pointed-1s	حَفِظْتُ	V(V(Root:حفظ,@1َ2ِ3),-ت)	Person=1 Number=Sing Tense=Past
+pointed-2p	حَفِظْتُمْ	V(V(Root:حفظ,@1َ2ِ3),-تم)	Person=2 Number=Plur Gender=Masc
+unpointed	حفظوا	V(V(Root:حفظ,@1َ2ِ3),-وا)	Voice=Act Person=3 Number=Plur
+ambiguous	حفظت	V(V(Root:حفظ,@1َ2ِ3),-ت)	Tense=Past Voice=Act
+conjunction	وحفظنا	V(=و,V(V(Root:حفظ,@1َ2ِ3),-نا))	Person=1 Number=Plur Voice=Act
+imperfect	يَحْفَظُ	V(ي-,V(Root:حفظ,@1ْ2َ3))	Aspect=Imp Person=3 Voice=Act
+active	سَمِعَ	V(Root:سمع,@1َ2ِ3)	Voice=Act Tense=Past Person=3
+passive	سُمِعَ	V(Root:سمع,@1ُ2ِ3)	Voice=Pass Tense=Past
+pointed-1s	سَمِعْتُ	V(V(Root:سمع,@1َ2ِ3),-ت)	Person=1 Number=Sing Tense=Past
+pointed-2p	سَمِعْتُمْ	V(V(Root:سمع,@1َ2ِ3),-تم)	Person=2 Number=Plur Gender=Masc
+unpointed	سمعوا	V(V(Root:سمع,@1َ2ِ3),-وا)	Voice=Act Person=3 Number=Plur
+ambiguous	سمعت	V(V(Root:سمع,@1َ2ِ3),-ت)	Tense=Past Voice=Act
+conjunction	وسمعنا	V(=و,V(V(Root:سمع,@1َ2ِ3),-نا))	Person=1 Number=Plur Voice=Act
+imperfect	يَسْمَعُ	V(ي-,V(Root:سمع,@1ْ2َ3))	Aspect=Imp Person=3 Voice=Act
+active	فَهِمَ	V(Root:فهم,@1َ2ِ3)	Voice=Act Tense=Past Person=3
+passive	فُهِمَ	V(Root:فهم,@1ُ2ِ3)	Voice=Pass Tense=Past
+pointed-1s	فَهِمْتُ	V(V(Root:فهم,@1َ2ِ3),-ت)	Person=1 Number=Sing Tense=Past
+pointed-2p	فَهِمْتُمْ	V(V(Root:فهم,@1َ2ِ3),-تم)	Person=2 Number=Plur Gender=Masc
+unpointed	فهموا	V(V(Root:فهم,@1َ2ِ3),-وا)	Voice=Act Person=3 Number=Plur
+ambiguous	فهمت	V(V(Root:فهم,@1َ2ِ3),-ت)	Tense=Past Voice=Act
+conjunction	وفهمنا	V(=و,V(V(Root:فهم,@1َ2ِ3),-نا))	Person=1 Number=Plur Voice=Act
+imperfect	يَفْهَمُ	V(ي-,V(Root:فهم,@1ْ2َ3))	Aspect=Imp Person=3 Voice=Act
+active	شَرِبَ	V(Root:شرب,@1َ2ِ3)	Voice=Act Tense=Past Person=3
+passive	شُرِبَ	V(Root:شرب,@1ُ2ِ3)	Voice=Pass Tense=Past
+pointed-1s	شَرِبْتُ	V(V(Root:شرب,@1َ2ِ3),-ت)	Person=1 Number=Sing Tense=Past
+pointed-2p	شَرِبْتُمْ	V(V(Root:شرب,@1َ2ِ3),-تم)	Person=2 Number=Plur Gender=Masc
+unpointed	شربوا	V(V(Root:شرب,@1َ2ِ3),-وا)	Voice=Act Person=3 Number=Plur
+ambiguous	شربت	V(V(Root:شرب,@1َ2ِ3),-ت)	Tense=Past Voice=Act
+conjunction	وشربنا	V(=و,V(V(Root:شرب,@1َ2ِ3),-نا))	Person=1 Number=Plur Voice=Act
+imperfect	يَشْرَبُ	V(ي-,V(Root:شرب,@1ْ2َ3))	Aspect=Imp Person=3 Voice=Act
+def	الولد	N(ال-,N(Root:ولد,@1َ2َ3))	Definite=Def
+coord	والولد	N(=و,N(ال-,N(Root:ولد,@1َ2َ3)))	Definite=Def
+dual	ولدان	N(N(Root:ولد,@1َ2َ3),-ان)	Number=Dual
+prep	بالولد	N(=ب,N(ال-,N(Root:ولد,@1َ2َ3)))	Definite=Def
+poss	ولدهم	N(N(Root:ولد,@1َ2َ3),=هم)	Person[psor]=3 Number[psor]=Plur
+def	القمر	N(ال-,N(Root:قمر,@1َ2َ3))	Definite=Def
+coord	والقمر	N(=و,N(ال-,N(Root:قمر,@1َ2َ3)))	Definite=Def
+dual	قمران	N(N(Root:قمر,@1َ2َ3),-ان)	Number=Dual
+prep	بالقمر	N(=ب,N(ال-,N(Root:قمر,@1َ2َ3)))	Definite=Def
+poss	قمرهم	N(N(Root:قمر,@1َ2َ3),=هم)	Person[psor]=3 Number[psor]=Plur
+def	الجبل	N(ال-,N(Root:جبل,@1َ2َ3))	Definite=Def
+coord	والجبل	N(=و,N(ال-,N(Root:جبل,@1َ2َ3)))	Definite=Def
+dual	جبلان	N(N(Root:جبل,@1َ2َ3),-ان)	Number=Dual
+prep	بالجبل	N(=ب,N(ال-,N(Root:جبل,@1َ2َ3)))	Definite=Def
+poss	جبلهم	N(N(Root:جبل,@1َ2َ3),=هم)	Person[psor]=3 Number[psor]=Plur
+def	القلم	N(ال-,N(Root:قلم,@1َ2َ3))	Definite=Def
+coord	والقلم	N(=و,N(ال-,N(Root:قلم,@1َ2َ3)))	Definite=Def
+dual	قلمان	N(N(Root:قلم,@1َ2َ3),-ان)	Number=Dual
+prep	بالقلم	N(=ب,N(ال-,N(Root:قلم,@1َ2َ3)))	Definite=Def
+poss	قلمهم	N(N(Root:قلم,@1َ2َ3),=هم)	Person[psor]=3 Number[psor]=Plur
+def	البحر	N(ال-,N(Root:بحر,@1َ2ْ3))	Definite=Def
+coord	والبحر	N(=و,N(ال-,N(Root:بحر,@1َ2ْ3)))	Definite=Def
+dual	بحران	N(N(Root:بحر,@1َ2ْ3),-ان)	Number=Dual
+prep	بالبحر	N(=ب,N(ال-,N(Root:بحر,@1َ2ْ3)))	Definite=Def
+poss	بحرهم	N(N(Root:بحر,@1َ2ْ3),=هم)	Person[psor]=3 Number[psor]=Plur
+def	النهر	N(ال-,N(Root:نهر,@1َ2ْ3))	Definite=Def
+coord	والنهر	N(=و,N(ال-,N(Root:نهر,@1َ2ْ3)))	Definite=Def
+dual	نهران	N(N(Root:نهر,@1َ2ْ3),-ان)	Number=Dual
+prep	بالنهر	N(=ب,N(ال-,N(Root:نهر,@1َ2ْ3)))	Definite=Def
+poss	نهرهم	N(N(Root:نهر,@1َ2ْ3),=هم)	Person[psor]=3 Number[psor]=Plur
+def	القلب	N(ال-,N(Root:قلب,@1َ2ْ3))	Definite=Def
+coord	والقلب	N(=و,N(ال-,N(Root:قلب,@1َ2ْ3)))	Definite=Def
+dual	قلبان	N(N(Root:قلب,@1َ2ْ3),-ان)	Number=Dual
+prep	بالقلب	N(=ب,N(ال-,N(Root:قلب,@1َ2ْ3)))	Definite=Def
+poss	قلبهم	N(N(Root:قلب,@1َ2ْ3),=هم)	Person[psor]=3 Number[psor]=Plur
+def	البيت	N(ال-,N(Root:بيت,@1َ2ْ3))	Definite=Def
+coord	والبيت	N(=و,N(ال-,N(Root:بيت,@1َ2ْ3)))	Definite=Def
+dual	بيتان	N(N(Root:بيت,@1َ2ْ3),-ان)	Number=Dual
+prep	بالبيت	N(=ب,N(ال-,N(Root:بيت,@1َ2ْ3)))	Definite=Def
+poss	بيتهم	N(N(Root:بيت,@1َ2ْ3),=هم)	Person[psor]=3 Number[psor]=Plur
+def	العلم	N(ال-,N(Root:علم,@1ِ2ْ3))	Definite=Def
+coord	والعلم	N(=و,N(ال-,N(Root:علم,@1ِ2ْ3)))	Definite=Def
+dual	علمان	N(N(Root:علم,@1ِ2ْ3),-ان)	Number=Dual
+prep	بالعلم	N(=ب,N(ال-,N(Root:علم,@1ِ2ْ3)))	Definite=Def
+poss	علمهم	N(N(Root:علم,@1ِ2ْ3),=هم)	Person[psor]=3 Number[psor]=Plur
+def	الدرس	N(ال-,N(Root:درس,@1َ2ْ3))	Definite=Def
+coord	والدرس	N(=و,N(ال-,N(Root:درس,@1َ2ْ3)))	Definite=Def
+dual	درسان	N(N(Root:درس,@1َ2ْ3),-ان)	Number=Dual
+prep	بالدرس	N(=ب,N(ال-,N(Root:درس,@1َ2ْ3)))	Definite=Def
+poss	درسهم	N(N(Root:درس,@1َ2ْ3),=هم)	Person[psor]=3 Number[psor]=Plur
+def	العمل	N(ال-,N(Root:عمل,@1َ2َ3))	Definite=Def
+coord	والعمل	N(=و,N(ال-,N(Root:عمل,@1َ2َ3)))	Definite=Def
+dual	عملان	N(N(Root:عمل,@1َ2َ3),-ان)	Number=Dual
+prep	بالعمل	N(=ب,N(ال-,N(Root:عمل,@1َ2َ3)))	Definite=Def
+poss	عملهم	N(N(Root:عمل,@1َ2َ3),=هم)	Person[psor]=3 Number[psor]=Plur
+def	الخبر	N(ال-,N(Root:خبر,@1َ2َ3))	Definite=Def
+coord	والخبر	N(=و,N(ال-,N(Root:خبر,@1َ2َ3)))	Definite=Def
+dual	خبران	N(N(Root:خبر,@1َ2َ3),-ان)	Number=Dual
+prep	بالخبر	N(=ب,N(ال-,N(Root:خبر,@1َ2َ3)))	Definite=Def
+poss	خبرهم	N(N(Root:خبر,@1َ2َ3),=هم)	Person[psor]=3 Number[psor]=Plur
+broken	الأقلام	N(ال-,N(Root:قلم,@أَ1ْ2َا3))	Number=Plur Definite=Def
+broken	الأولاد	N(ال-,N(Root:ولد,@أَ1ْ2َا3))	Number=Plur Definite=Def
+broken	القلوب	N(ال-,N(Root:قلب,@1ُ2ُو3))	Number=Plur Definite=Def
+broken	البحار	N(ال-,N(Root:بحر,@1ِ2َا3))	Number=Plur Definite=Def
+broken	الجبال	N(ال-,N(Root:جبل,@1ِ2َا3))	Number=Plur Definite=Def
+broken	الدروس	N(ال-,N(Root:درس,@1ُ2ُو3))	Number=Plur Definite=Def
+broken	البيوت	N(ال-,N(Root:بيت,@1ُ2ُو3))	Number=Plur Definite=Def
+broken	الأخبار	N(ال-,N(Root:خبر,@أَ1ْ2َا3))	Number=Plur Definite=Def
+broken	الأعمال	N(ال-,N(Root:عمل,@أَ1ْ2َا3))	Number=Plur Definite=Def
+broken	الأنهار	N(ال-,N(Root:نهر,@أَ1ْ2َا3))	Number=Plur Definite=Def
+weak-gem	قال	V(Root:قول,@1َا3)	Voice=Act Tense=Past
+weak-gem	باع	V(Root:بيع,@1َا3)	Voice=Act Tense=Past
+weak-gem	نام	V(Root:نوم,@1َا3)	Voice=Act Tense=Past
+weak-gem	عاد	V(Root:عود,@1َا3)	Voice=Act Tense=Past
+weak-gem	صام	V(Root:صوم,@1َا3)	Voice=Act Tense=Past
+weak-gem	شدّ	V(Root:شدد,@1َ2ّ)	Voice=Act Tense=Past
+weak-gem	مدّ	V(Root:مدد,@1َ2ّ)	Voice=Act Tense=Past
+weak-gem	ردّ	V(Root:ردد,@1َ2ّ)	Voice=Act Tense=Past
+weak-gem	مرّ	V(Root:مرر,@1َ2ّ)	Voice=Act Tense=Past
+weak-gem	حلّ	V(Root:حلل,@1َ2ّ)	Voice=Act Tense=Past
+simple	في
+simple	من
+simple	إلى
+simple	على
+simple	عن
+simple	هل
+simple	لا
+simple	لم
+simple	لن
+simple	لو
+simple	قد
+simple	ثم
+simple	أو
+simple	إن
+simple	كل
+simple	بعض
+simple	هو
+simple	هي
+simple	أنا
+simple	نحن
+simple	أنت
+simple	هم
+simple	أنتم
+simple	هما
+simple	هنا
+simple	هذا
+simple	هذه
+simple	ذلك
+simple	تلك
+simple	الذي
+simple	التي
+simple	إذا
+simple	الآن
+simple	أين
+simple	متى
+simple	مع
+simple	بعد
+simple	قبل
+simple	بين
+simple	عند
+simple	فوق
+simple	تحت
+simple	أمس
+simple	كيف
+simple	بل
+simple	حتى
+simple	أما
+simple	نعم
+simple	لعل
+simple	ماذا
+challenge	طظقذان
+challenge	طظقذون
+challenge	طظقذتي
+challenge	طظقذنا
+challenge	طظقذها
+challenge	هجثطان
+challenge	هجثطون
+challenge	هجثطتي
+challenge	هجثطنا
+challenge	هجثطها
+challenge	خظجغان
+challenge	خظجغون
+challenge	خظجغتي
+challenge	خظجغنا
+challenge	خظجغها
+challenge	كظجقان
+challenge	كظجقون
+challenge	كظجقتي
+challenge	كظجقنا
+challenge	كظجقها
+challenge	غهصشان
+challenge	غهصشون
+challenge	غهصشتي
+challenge	غهصشنا
+challenge	غهصشها
+challenge	دظثغان
+challenge	دظثغون
+challenge	دظثغتي
+challenge	دظثغنا
+challenge	دظثغها
+challenge	فظغسان
+challenge	فظغسون
+challenge	فظغستي
+challenge	فظغسنا
+challenge	فظغسها
+challenge	ضرغثان
+challenge	ضرغثون
+challenge	ضرغثتي
+challenge	ضرغثنا
+challenge	ضرغثها
+challenge	ثقظزان
+challenge	ثقظزون
+challenge	ثقظزتي
+challenge	ثقظزنا
+challenge	ثقظزها
+challenge	بظغثان
+challenge	بظغثون
+challenge	بظغثتي
+challenge	بظغثنا
+challenge	بظغثها

@@ -36,6 +36,39 @@ async function createConflict(page: Page) {
   });
 }
 
+test('opening a preview midway through the conflict list keeps both heights moving together', async ({ page }) => {
+  await createConflict(page);
+  const heights = await page.locator('.writing-sync-conflicts').evaluate(async region => {
+    const outer = region.querySelector('details')!, inner = outer.querySelectorAll('details')[1];
+    const measure = () => [outer, inner].map(item => item.getBoundingClientRect().height);
+    const seek = (item: HTMLDetailsElement, fraction: number) => {
+      const motion = item.getAnimations().find(a => (a.effect as KeyframeEffect).getKeyframes()[0]?.height)!;
+      motion.pause();
+      motion.currentTime = Number(motion.effect!.getComputedTiming().duration) * fraction;
+      return motion;
+    };
+    outer.querySelector('summary')!.click();
+    await new Promise(requestAnimationFrame);
+    seek(outer, .5);
+    const before = measure();
+    inner.querySelector('summary')!.click();
+    await new Promise(requestAnimationFrame);
+    const start = measure();
+    const motions = [outer, inner].map(item => seek(item, .5));
+    const middle = measure();
+    motions.forEach(motion => motion.finish());
+    const end = measure();
+    await new Promise(requestAnimationFrame);
+    await new Promise(requestAnimationFrame);
+    return { before, start, middle, end, settled: measure() };
+  });
+  expect(heights.start[0]).toBeCloseTo(heights.before[0], 0);
+  const previewGrowth = heights.middle[1] - heights.start[1];
+  expect(previewGrowth).toBeGreaterThan(100);
+  expect(heights.middle[0] - heights.start[0]).toBeGreaterThanOrEqual(previewGrowth - 1);
+  expect(heights.end[0]).toBeCloseTo(heights.settled[0], 0);
+});
+
 test('Writing previews both branches and retains the alternative after resolving a conflict', async ({ page }) => {
   const docId = await createConflict(page);
   const region = page.getByRole('region', { name: 'Document sync conflicts' });

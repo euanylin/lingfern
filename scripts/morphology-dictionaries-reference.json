@@ -1,0 +1,116 @@
+{
+  "ud": {
+    "tl": {
+      "file": "tl_ugnayan-ud-test.conllu",
+      "url": "https://raw.githubusercontent.com/UniversalDependencies/UD_Tagalog-Ugnayan/master/tl_ugnayan-ud-test.conllu",
+      "sha256": "f3b553de1eff4c0d0bbcd2e92aead10f242e2fe6173593c7f497d94ac9df3639"
+    },
+    "sw": {
+      "file": "sw_opusgv-ud-test.conllu",
+      "url": "https://raw.githubusercontent.com/UniversalDependencies/UD_Swahili-OPUSGV/dev/sw_opusgv-ud-test.conllu",
+      "sha256": "1aabaedcdb04109140b76b71a6bebee1208d82467d7995d303b121621ae7cd12"
+    },
+    "zh": {
+      "file": "zh_gsd-ud-test.conllu",
+      "url": "https://raw.githubusercontent.com/UniversalDependencies/UD_Chinese-GSD/master/zh_gsd-ud-test.conllu",
+      "sha256": "0ec6919aa6250a754f623ba4ac456879385f9f2c8a217dc40a3ae5653ac14cbb"
+    },
+    "ja": {
+      "file": "ja_gsd-ud-test.conllu",
+      "url": "https://raw.githubusercontent.com/UniversalDependencies/UD_Japanese-GSD/master/ja_gsd-ud-test.conllu",
+      "sha256": "5f50ee6ed45c7ebda3787e593eaf5e9a225f25e53f6b4b32df778031862c843f"
+    },
+    "ko": {
+      "file": "ko_gsd-ud-test.conllu",
+      "url": "https://raw.githubusercontent.com/UniversalDependencies/UD_Korean-GSD/master/ko_gsd-ud-test.conllu",
+      "sha256": "02c79cddb809a35fc29cc5205e73d07775ade76dda05904f1b580e9cba2f26f4"
+    },
+    "hi": {
+      "file": "hi_hdtb-ud-test.conllu",
+      "url": "https://raw.githubusercontent.com/UniversalDependencies/UD_Hindi-HDTB/master/hi_hdtb-ud-test.conllu",
+      "sha256": "a11438de530e8c41cd66f8ed7273a434fdf17ac839e70dc0933b2315c0b9a36f"
+    },
+    "ta": {
+      "file": "ta_ttb-ud-test.conllu",
+      "url": "https://raw.githubusercontent.com/UniversalDependencies/UD_Tamil-TTB/master/ta_ttb-ud-test.conllu",
+      "sha256": "62fc1abaaa99febe4582889f170828597d4bcba95083ea539e885df13253fc86"
+    },
+    "fa": {
+      "file": "fa_seraji-ud-test.conllu",
+      "url": "https://raw.githubusercontent.com/UniversalDependencies/UD_Persian-Seraji/master/fa_seraji-ud-test.conllu",
+      "sha256": "93379b9665b518ed6a384eb792d24e42ad832ff06eb15f8acdf22830d6b05417"
+    },
+    "ur": {
+      "file": "ur_udtb-ud-test.conllu",
+      "url": "https://raw.githubusercontent.com/UniversalDependencies/UD_Urdu-UDTB/master/ur_udtb-ud-test.conllu",
+      "sha256": "2e498b206ade35230159654e210df7a1f429595d594396b4d3ba16b5e8cd4d0a"
+    },
+    "ar": {
+      "file": "ar_padt-ud-test.conllu",
+      "url": "https://raw.githubusercontent.com/UniversalDependencies/UD_Arabic-PADT/master/ar_padt-ud-test.conllu",
+      "sha256": "d038b211a99d7a7ec54f4b13d55f54fc466ccabe9f6a09264288daefae7d6402"
+    },
+    "he": {
+      "file": "he_htb-ud-test.conllu",
+      "url": "https://raw.githubusercontent.com/UniversalDependencies/UD_Hebrew-HTB/master/he_htb-ud-test.conllu",
+      "sha256": "026fcebd2e953776fe9e954ae5506a2c9d1a7449266ce0cbe76b3297ed793ce7"
+    },
+    "vi": {
+      "file": "vi_vtb-ud-test.conllu",
+      "url": "https://raw.githubusercontent.com/UniversalDependencies/UD_Vietnamese-VTB/master/vi_vtb-ud-test.conllu",
+      "sha256": "abc1b0ea98661bbb494a8c0da123ba2fe1a3ef71322c380fe66468884d9b4285"
+    },
+    "th": {
+      "file": "th_pud-ud-test.conllu",
+      "url": "https://raw.githubusercontent.com/UniversalDependencies/UD_Thai-PUD/master/th_pud-ud-test.conllu",
+      "sha256": "0eeeaf5cf4352df2fe0b7f114e29d5ab5c1f54476faf64e99313de14d588a31b"
+    }
+  },
+  "unimorph": {
+    "tl": {
+      "file": "tgl",
+      "url": "https://raw.githubusercontent.com/unimorph/tgl/main/tgl",
+      "sha256": "84bcc773fde9430d9c8f9d10c72cd4ebca6410eac0eb8408accf0fd6b49e840b"
+    },
+    "sw": {
+      "file": "swc",
+      "url": "https://raw.githubusercontent.com/unimorph/swc/master/swc",
+      "sha256": "fed7a61f279f5f1db3216cf33aa72cea9cb16fdf175d884508c187e03ef4a924"
+    },
+    "ja": {
+      "file": "jpn",
+      "url": "https://raw.githubusercontent.com/unimorph/jpn/main/jpn",
+      "sha256": "6ba4589cd43846c8afab5bdf5f4c498e03e32849f95c3e5c9840be2975d4b888"
+    },
+    "ko": {
+      "file": "kor",
+      "url": "https://raw.githubusercontent.com/unimorph/kor/main/kor",
+      "sha256": "fcf730bfa5f51bfa15285a619f53283054fd38045a1ad426fbdc3336c9b99195"
+    },
+    "fa": {
+      "file": "fas",
+      "url": "https://raw.githubusercontent.com/unimorph/fas/master/fas",
+      "sha256": "58e271562c184ed0bc38d85bf91e0d5427c32e4b5a55f2bf42bbdeb0843ca232"
+    },
+    "hi": {
+      "file": "hin",
+      "url": "https://raw.githubusercontent.com/unimorph/hin/master/hin",
+      "sha256": "3c9228053925a69fa5c20c5bafc880268c294afd8d267504258ee405597fb18a"
+    },
+    "he": {
+      "file": "heb",
+      "url": "https://raw.githubusercontent.com/unimorph/heb/master/heb",
+      "sha256": "d671647f0a4fb55c97d27ebe9ebe3321c956d8560afb0f08ef95174beb97174d"
+    },
+    "ar": {
+      "file": "ara",
+      "url": "https://raw.githubusercontent.com/unimorph/ara/master/ara",
+      "sha256": "01663d08dbc6bb2a4207749cb4c000926c72c7cf9ec3faa8521e4cb5e9d690f1"
+    }
+  },
+  "wist": {
+    "file": "WIST.conll",
+    "url": "https://raw.githubusercontent.com/SUDA-LA/wist/main/WIST.conll",
+    "sha256": "3d435354d6edd504510c9e0b853bf6034c39567e0d7692d3ffaa49409783b8fb"
+  }
+}

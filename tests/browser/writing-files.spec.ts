@@ -70,6 +70,87 @@ test('dropping a document file on the rail imports it, and dropping an image ins
   await expect(rail.locator('.writing-documents-title')).toHaveCount(2);
 });
 
+test('direct SVG drop and clipboard paste preserve editable content', async ({ page }) => {
+  await page.goto(origin + '/writing');
+  await page.locator('.writing-empty-create').click();
+  const editor = page.locator('.docx-pages');
+  await editor.click();
+  await page.keyboard.type('Caption');
+  const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 80"><rect width="100" height="80" fill="orange"/></svg>';
+  await dropOn(page, '.docx-page', [{ name: 'tree.svg', type: 'image/svg+xml', text: svg }]);
+  await expect(page.locator('.writing-drop')).toHaveCount(0);
+  await expect(editor.locator('img')).toHaveCount(1);
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect(editor.locator('img')).toHaveCount(0);
+  await expect(editor).toContainText('Caption');
+  for (const [index, type] of ['file', 'image/svg+xml', 'text/html', 'text/plain'].entries()) {
+    await editor.evaluate((node, { type, svg }) => {
+      const data = new DataTransfer();
+      if (type === 'file') data.items.add(new File([svg], 'tree.svg', { type: 'image/svg+xml' }));
+      else data.setData(type, svg);
+      node.dispatchEvent(new ClipboardEvent('paste', { bubbles:true, cancelable:true, clipboardData:data }));
+    }, {type, svg});
+    await expect(editor.locator('img')).toHaveCount(index + 1);
+  }
+  await expect(editor).not.toContainText('<svg');
+  await expect(page.locator('.writing-main > [role=alert], dialog:modal')).toHaveCount(0);
+  await expect(page.locator('.writing-footer [data-saved]')).toBeVisible();
+  await page.reload();
+  await expect(editor.locator('img')).toHaveCount(4);
+});
+
+for (const width of [772, 320]) test('unsupported image shows a single Writing dialog at ' + width + 'px', async ({ page }, info) => {
+  await page.setViewportSize({ width, height: 740 });
+  await page.emulateMedia({ colorScheme: width === 772 ? 'dark' : 'light', reducedMotion: width === 320 ? 'reduce' : 'no-preference' });
+  await page.goto(origin + '/writing');
+  await page.locator('.writing-empty-create').click();
+  const editor = page.locator('.docx-pages');
+  await expect(editor).toBeEditable();
+  await editor.click();
+  await page.keyboard.type('Caption');
+  const svg = { name: 'active.svg', type: 'image/svg+xml', text: '<svg xmlns="http://www.w3.org/2000/svg" width="30" height="30"><script/></svg>' };
+  await dropOn(page, '.docx-page', [svg]);
+  const dialog = page.getByRole('alertdialog', { name: '无法插入图片' });
+  const close = dialog.getByRole('button', { name: '关闭' });
+  await expect(close).toBeFocused();
+  await expect(dialog).toHaveCSS('opacity', '1');
+  await page.screenshot({ path: info.outputPath('image-error.png') });
+  await expect(page.locator('.writing-main > [role=alert]')).toHaveCount(0);
+  await expect(dialog).toHaveAccessibleDescription('不支持插入此图像格式。');
+  await expect(dialog).toHaveClass(/update-confirm-dialog/);
+  await expect(close).toHaveClass(/\bbutton\b/);
+  expect(await dialog.evaluate(el => el.scrollWidth <= el.clientWidth && el.getBoundingClientRect().width <= innerWidth - 32)).toBe(true);
+  await page.keyboard.press('Tab');
+  await expect(close).toBeFocused();
+  if (width === 772) await page.keyboard.press('Escape');
+  else await close.click();
+  await expect(dialog).toHaveCount(0);
+  await expect(editor).toBeFocused();
+  await expect(editor).toContainText('Caption');
+  await expect(editor.locator('img')).toHaveCount(0);
+  await expect(page.locator('.writing-main > [role=alert]')).toHaveCount(0);
+});
+
+test('image picker errors follow RTL layout and dismiss on the backdrop', async ({ browser }, info) => {
+  const page = await browser.newPage({ locale: 'ar', viewport: { width: 390, height: 780 }, reducedMotion: 'reduce' });
+  try {
+    await page.goto(origin + '/writing');
+    await page.locator('.writing-empty-create').click();
+    await page.locator('.docx-pages').click();
+    await page.getByRole('menuitem', { name: 'إدراج', exact: true }).click();
+    const choosing = page.waitForEvent('filechooser');
+    await page.getByRole('menuitem', { name: 'صورة', exact: true }).click();
+    await (await choosing).setFiles({ name: 'empty.png', mimeType: 'image/png', buffer: Buffer.alloc(0) });
+    const dialog = page.getByRole('alertdialog', { name: 'لا يمكن إدراج الصورة' });
+    await expect(dialog).toHaveCSS('direction', 'rtl');
+    await expect(dialog).toHaveAccessibleDescription('الملف المحدد فارغ.');
+    await expect(dialog.getByRole('button', { name: 'إغلاق' })).toBeFocused();
+    await page.screenshot({ path: info.outputPath('image-error-rtl.png') });
+    await page.mouse.click(4, 4);
+    await expect(dialog).toHaveCount(0);
+  } finally { await page.close(); }
+});
+
 test('the composer attaches text and images, and the request carries them', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto(origin + '/writing');

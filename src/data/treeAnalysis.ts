@@ -3,7 +3,7 @@ import type { ModelAnalysis, ProjectedTree } from '../shared/tree';
 
 type TreeAnalysisTasks = {
   classify: { input: string; result: boolean };
-  draw: { input: { source: string; form: TreeForm; dictionary: boolean }; result: ProjectedTree };
+  draw: { input: { source: string; form: TreeForm; dictionary: boolean; phrases?:boolean }; result: ProjectedTree };
   model: { input: ModelAnalysis; result: ProjectedTree };
 };
 export type TreeAnalysisRequest = { [Kind in keyof TreeAnalysisTasks]:

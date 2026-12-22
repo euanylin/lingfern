@@ -278,13 +278,17 @@ it('preserves readable findings without authorising invalid root, reference, sco
     {...observation,edits:[{op:'set',id:diagram.root,label:'S'}]},
     {...observation,edits:null},
     {...observation,edits:[{op:'set',id:host.id,label:'Adj'}]},
+    {...observation,edits:[{op:'set',id:host.id,role:'modifier'}]},
     {...observation,node:'missing',reason:'A note without an anchor.'},
   ];
   const result=treePlan(JSON.stringify({intent:'review',answer:'',items}),'review',diagram,host.id);
   expect(result.kind).toBe('discussion');
   if(result.kind!=='discussion') throw Error('Unexpected edit');
   expect(result.answer).toBe('A note without an anchor.');
-  expect(result.items.map(i=>i.edits.length)).toEqual([0,0,0,0,0,1]);
+  // Replacing Adv alone leaves Adv′ without its head. An edge annotation
+  // preserves the projection and stays available within the same scope.
+  expect(result.items.map(i=>i.edits.length)).toEqual([0,0,0,0,0,0,1]);
+  expect(result.items[5].incompatible).toBe(true);
   expect(result.items.every(i=>i.reason===observation.reason && i.severity===observation.severity)).toBe(true);
   const answer={intent:'answer',answer:'A plain observation.',items:[]};
   for (const task of ['ask','review'] as const) {

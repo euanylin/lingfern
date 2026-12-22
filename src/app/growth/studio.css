@@ -89,40 +89,6 @@ main:has(>.growth-studio)>.update-notice{position:static;transform:none;margin:0
 .growth-studio :is(.growth-filters,.growth-stage,.growth-file,.growth-manage) .setting .setting-trigger{margin-inline:0}
 .growth-options .setting .setting-trigger{margin-inline-end:-8px}
 .growth-studio .setting-chevron{height:16px;width:16px;background:none}
-.growth-studio .growth-range {
-  display:block;block-size:44px;margin:0;padding:0;border:0;accent-color:var(--accent);
-  cursor:pointer;touch-action:pan-y;outline-offset:0
-}
-.growth-range:disabled{cursor:default;opacity:.55}
-@media(forced-colors:none){
-  .growth-range{
-    --direction:to right;
-    --position:calc(7px + (100% - 14px)*var(--growth-fraction));
-    --rail:color-mix(in srgb,var(--ink) 17%,transparent);
-    --timeline:linear-gradient(var(--direction),var(--accent) var(--position),var(--rail) var(--position));
-    --grip-shadow:0 1px 3px #0003,0 0 0 var(--halo,0px) color-mix(in srgb,var(--accent) 16%,transparent);
-    appearance:none;background:transparent;border-radius:var(--corner-radius)
-  }
-  .growth-range:dir(rtl){--direction:to left}
-  .growth-range::-webkit-slider-runnable-track{block-size:4px;background:var(--timeline);border:0;border-radius:8px}
-  .growth-range::-moz-range-track{block-size:4px;background:var(--timeline);border:0;border-radius:8px}
-  .growth-range::-moz-range-progress{background:transparent}
-  .growth-range::-webkit-slider-thumb{
-    appearance:none;width:14px;height:14px;margin-block-start:-5px;box-sizing:border-box;box-shadow:var(--grip-shadow);
-    border:1.5px solid var(--bg);border-radius:50%;background:var(--accent)
-  }
-  .growth-range::-moz-range-thumb{
-    width:14px;height:14px;box-sizing:border-box;box-shadow:var(--grip-shadow);
-    border:1.5px solid var(--bg);border-radius:50%;background:var(--accent)
-  }
-  @media(hover:hover) and (pointer:fine){.growth-range:enabled:hover{--halo:4px}}
-  .growth-range:enabled:is(:active,:focus-visible,[data-touch-active]){--halo:6px}
-  @media(prefers-reduced-motion:no-preference) {
-    .growth-range::-webkit-slider-thumb{transition:box-shadow 140ms ease-out}
-    .growth-range::-moz-range-thumb{transition:box-shadow 140ms ease-out}
-  }
-}
-
 
 .growth-tools{container:growth-tools / inline-size;min-width:0;display:flex;flex-direction:column}
 .growth-studio:has(textarea:focus,input:focus:not([type=range],[type=checkbox])){padding-block-end:var(--keyboard-inset)}
@@ -402,7 +368,16 @@ main:has(>.growth-studio)>.update-notice{position:static;transform:none;margin:0
   --press-fill:color-mix(in srgb,var(--accent) 6%,var(--button-surface))
 }
 @media(prefers-reduced-motion:no-preference){
-  .growth-slider .playback-icon path{
+  :root[data-pointer-input] .growth-section{
+    transition:opacity 150ms ease-out;
+    @starting-style{opacity:.65}
+  }
+  .growth-icon>svg{transition:scale 160ms var(--motion-out)}
+  :root[data-pointer-input] .growth-icon:enabled:is(:active,[data-touch-active])>svg{
+    scale:.94;transition-duration:100ms
+  }
+  /* A tag selector here would invalidate every gallery path on first tap. */
+  .growth-slider .playback-shape{
     transition:opacity 160ms ease-out
   }
   .growth-preview-picture .growth-art{
@@ -413,7 +388,7 @@ main:has(>.growth-studio)>.update-notice{position:static;transform:none;margin:0
     :root[data-pointer-input] .growth-studio:not([inert]){
       & .growth-preview-picture .growth-art{scale:.96}
       & .growth-tile:is(:focus,[data-touch-active]) .growth-check{scale:.75;opacity:.45}
-      & .growth-slider .playback-icon path{opacity:.25}
+      & .growth-slider .playback-shape{opacity:.25}
     }
   }
 }
@@ -565,7 +540,11 @@ main:has(>.growth-studio)>.update-notice{position:static;transform:none;margin:0
 .growth-sample{display:grid;place-items:center;width:100%;height:52px;pointer-events:none}
 .growth-sample svg{width:100%;max-width:112px;height:52px}
 .growth-sample .growth-art{height:78px;width:104px;max-width:100%}
-.growth-sample:has(.growth-art){height:78px}
+.growth-sample:has(.growth-art),.growth-sample[data-closeup]{height:78px}
+.growth-sample[data-closeup] .growth-art{
+  border-radius:32% / 40%;
+  background:color-mix(in srgb,currentColor 5%,transparent)
+}
 .growth-choices [role=option][aria-selected=true]{background:var(--selection)}
 .growth-studio :is(.setting-trigger,[role=option],.view-switch button):enabled:is(:active,[data-touch-active]){color:var(--accent);background:var(--press-fill)}
 .growth-choices .setting-menu[data-visual] .setting-check{position:absolute;inset-block-start:6px;inset-inline-end:6px;color:var(--accent)}

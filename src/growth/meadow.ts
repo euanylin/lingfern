@@ -1,152 +1,107 @@
-import { art, blade, dark, fill, grow, idle, oval, part, shade, shine, stroke, tap, unfold, white } from './ink';
-import { late, bodyMotion, coat, fluff, glints, marking, pupil, toe } from './animalInk';
-import { antlers } from './woodland';
+import { art, blade, fill, grow, idle, oval, part, shade, shine, stroke, tap, unfold, white } from './ink';
+import { coat, fluff, marking, mature, pupil } from './animalInk';
 import type { Part } from './work';
 
-type Kind='deer'|'unicorn'|'pegasus'|'griffin';
-// Both wings pivot at the shoulder. Rounded primaries share a continuous
-// leading edge, with a shorter scalloped layer folded over the wing root.
-function shoulderWing(far:boolean,griffin:boolean):Part[] {
-  const id=far?'far':'near',x=far?108:111,y=far?97:104;
-  const scale=far?.79:1,angle=far?-19:4;
-  const outline=griffin?
-    'M-4 3C-12 -23 17 -38 34 -46Q58 -58 78 -79Q79 -63 62 -48Q83 -56 95 -66Q91 -47 68 -32Q81 -34 90 -41Q87 -26 64 -17Q76 -17 81 -20Q71 -3 47 -5Q56 0 65 -2Q51 12 27 6Q1 14 -4 3Z':
-    'M-5 1C-12 -22 7 -37 26 -45C45 -53 51 -65 62 -76C69 -84 78 -80 75 -69Q73 -60 61 -48C84 -66 94 -56 84 -43Q77 -34 64 -29C83 -35 87 -24 76 -16Q67 -9 53 -8C72 -8 69 3 57 6Q40 10 28 7Q0 15 -5 1Z';
-  const cover='M-5 2C-11 -17 6 -30 28 -38Q36 -41 38 -38Q41 -34 29 -25Q46 -32 46 -24Q46 -19 33 -14Q47 -16 44 -9Q42 -4 28 -3Q39 1 30 6C16 12 0 11 -5 2Z';
-  return [
-    part(id,[
-      fill(outline,'$feather'),stroke(outline,'$wing',2.4),
-      fill('M19 -19Q47 -38 62 -49Q50 -32 19 -19M25 -11Q43 -14 66 -30Q50 -12 25 -11M29 0Q42 0 55 -8Q48 1 29 2Z','$wing',.8),
-      shine('M0 -18Q7 -33 34 -45Q49 -52 62 -71Q56 -54 37 -43Q17 -34 0 -18Z',.68),
-      ...(far?[fill(outline,'$wing',.29)]:[]),
-    ],[0,0],{parent:'body',frames:[
-      {at:0,x,y,sx:scale*.59,sy:scale*.52,angle:angle+32},
-      {at:.38,x,y,sx:scale*.76,sy:scale*.74,angle:angle+19},
-      {at:.74,x,y,sx:scale*.92,sy:scale*.92,angle:angle+6},
-      {at:1,x,y,sx:scale,sy:scale,angle},
-      {at:2,x,y,sx:scale*1.025,sy:scale*1.03,angle:angle-2},
-    ],motion:[idle(far?2:2.5,4230,far?120:30),tap(far?-7:-11,0,far?50:0),grow(-3,.024)]}),
-    part(id+'-cover',[
-      fill(cover,'$wing'),
-      fill('M-4 0Q-4 -20 20 -31Q39 -41 28 -31L18 -20Q49 -34 37 -22L22 -12Q47 -17 37 -9L19 -4Q34 -3 26 3Q4 12 -4 0Z',griffin?'$horn':'$fur'),
-      stroke('M2 -10Q7 -19 16 -23M5 -4L15 -10',white,2,.65),
-    ],[0,0],{parent:id}),
-    part(id+'-tip',[stroke('M31 -41Q49 -48 60 -64M46 -27Q63 -37 74 -47','$mark',2.8,.8)],[0,0],
-      {parent:id,variant:'alternate'}),
-  ];
+function antlers(){
+  return [-1,1].flatMap((s,i)=>{
+    const id='antler-'+i,x=65+s*12,y=52;
+    return [
+      part(id,[
+        fill('M-3 1C-4 -16 20 -18 21 -43Q31 -28 13 -15Q4 -9 4 2Z','$horn'),
+        stroke('M1 -3Q2 -10 13 -19',white,1.55,.39),
+      ],[0,0],{parent:'head',frames:[{at:.29,x,y,sx:s*.37,sy:.09,opacity:0},
+        {at:.4,x,y,sx:s*.45,sy:.25},{at:.63,x,y,sx:s*.66,sy:.61},
+        {at:1,x,y,sx:s*.92,sy:.84},{at:2,x,y,sx:s*1.05,sy:1}]}),
+      part('tines-'+i,[
+        fill('M7 -12Q-4 -21 2 -35Q1 -20 12 -17ZM15 -21Q34 -22 37 -36Q39 -19 14 -17Z','$horn'),
+        stroke('M5 -25Q6 -20 10 -17','$horn',2.7),
+      ],[11,-16],{parent:id,frames:unfold(.61+i*.05,.94+i*.04)}),
+      mature('beam-'+i,id,1,[21,-34],[
+        fill('M18 -30Q24 -39 18 -60Q26 -55 24 -43Q32 -48 35 -57Q36 -41 22 -34Z','$horn'),
+        stroke('M21 -35L23 -46',white,1.1,.41),
+      ],s*2),
+      mature('spur-'+i,'tines-'+i,2,[6,-18],[
+        fill('M9 -14Q-8 -15 -11 -32Q-4 -23 5 -21Z','$horn'),
+      ],s*2),
+      mature('fork-'+i,id,4,[31,-25],[
+        fill('M27 -24Q38 -26 46 -44Q49 -37 41 -29L49 -33Q44 -23 31 -22Z','$horn'),
+      ],s*2),
+    ];
+  });
 }
 
-function meadowLeg(i:number,griffin:boolean):Part {
-  const hind=i%2===1,far=i<2,x=[113,148,90,171][i],y=far?113:117;
-  // Fold the stifle forward and the hock back. The far pair stands just
-  // above the near pair, so the four feet remain distinct at every age.
-  const shape=hind?
-    'M-13 -13C-24 -1 -19 11 -10 16Q1 22 2 28L-1 43L10 43Q8 33 12 27Q12 24 8 19C3 12 20 -5 8 -16Q-3 -24 -13 -13Z':
-    'M-9 -7Q-13 4 -8 15Q-5 20 -8 24Q-10 27 -9 30L-13 43L-2 43Q-1 35 2 30Q4 27 3 24L10 -3Q6 -15 -9 -7Z';
-  const shadePath=hind?'M-7 15Q6 18 7 27L4 41L10 43Q8 33 12 27Q12 24 8 19L6 8Q1 15 -7 15Z':
-    'M8 1L3 24Q4 27 2 30L-2 42L-6 41L-2 26Z';
-  const sock=hind?'M1 34Q6 36 10 33L10 44L-2 44Z':'M-10 33Q-6 36 0 34L-2 44L-14 43Z';
-  const hoof=hind?'M-2 41Q4 39 10 41L12 48Q7 50 -6 49Q-7 45 -2 41Z':'M-13 40Q-8 39 -2 41L0 48Q-8 50 -18 49Q-18 45 -13 40Z';
+function leg(i:number):Part{
+  const hind=i%2===1,far=i<2,x=[115,141,90,168][i],y=far?113:117;
+  const outline=hind?
+    'M-10 -17C-25 -6 -16 9 -9 14L4 23Q8 26 5 32L2 41H10L12 29Q17 25 12 20C6 13 24 -4 9 -18Q-2 -24 -10 -17Z':
+    'M-11 -8C-12 6 -7 15 -10 21Q-11 25 -9 27L-13 42L-4 43L-2 27Q1 25 -1 22L8 -4Q2 -18 -11 -8Z';
   return part('leg-'+i,[
-    fill(shape,griffin&&!hind?'$horn':'$fur'),shade(shadePath,.12),
-    ...(far?[]:[
-      stroke(hind?'M-17 -4Q-22 8 -11 15M0 23L3 27':'M-8 10Q-5 19 -7 23M-8 26Q-5 24 -2 26','$mark',1.55,.6),
-      shine(hind?'M-15 -9Q-7 -23 6 -15Q-6 -17 -15 -9Z':'M-7 2L-1 1L-5 13Z',.25),
+    fill(outline,'$fur'),
+    ...(far?[shade(outline,.25)]:[
+      stroke(hind?'M-16 -3Q-17 8 -6 15M5 23L8 25':'M-9 11Q-6 19 -9 22M-8 26L-10 36','$mark',1.55,.6),
+      shine(hind?'M-15 -8Q-8 -22 6 -16Q-6 -17 -15 -8Z':'M-7 2L-1 1L-5 13Z',.27),
     ]),
-    ...(!griffin?[
-      fill(sock,'$bib',.82),fill(hoof,'$ink',.9),
-      stroke(hind?'M-3 46L0 43L5 43':'M-15 46L-12 43L-7 43',white,1.25,.44),
-    ]:hind?toe(4,44,'$bib'):[
-      fill('M-14 38Q-1 37 0 43Q1 49 -8 49L-21 47Q-21 41 -14 38Z','$horn'),
-      stroke('M-10 29L-1 30M-11 34L-3 35M-11 39L-4 40','$mark',1.35,.57),
-      ...[-18,-11,-4].map(n=>fill(`M${n} 44q-5 1 -6 6q3 -2 8 -2q1 -3 -2 -4Z`,'$ink')),
-    ]),
-    ...(far?[shade(shape,.22),...(!griffin?[shade(sock,.21)]:[])]:[]),
-  ],[0,0],{parent:'body',frames:[{at:0,x,y,sx:1.08},{at:1,x,y}],
-    ...(i===2 && {motion:[tap(14,-2,90)]})});
+    fill(hind?'M4 34Q8 36 11 33L10 44L0 44Z':'M-11 33Q-7 35 -3 34L-4 43H-14Z','$bib',far?.61:.9),
+    fill(hind?'M0 41Q5 39 10 41L11 49Q6 50 -5 49Q-4 45 0 41Z':'M-14 41Q-9 39 -4 41L-3 49Q-10 50 -18 49Q-18 45 -14 41Z','$ink'),
+    stroke(hind?'M-1 47L2 43L5 43':'M-15 47L-12 43L-9 43',white,1.3,.49),
+  ],[0,0],{parent:'body',frames:[{at:0,x,y,sx:.86},{at:.2,x,y,angle:i===2?12:0},{at:.4,x,y},
+    {at:.6,x,y,angle:i===2?18:0},{at:.8,x,y},{at:2,x,y}],
+    ...(i===2&&{motion:[tap(16,-1,90,{sy:-.08})]})});
 }
 
-export function meadow(id:Kind){
-  const deer=id==='deer', lion=id==='griffin', magic=id==='unicorn', wings=id==='pegasus'||lion;
-  const parts:Part[]=[];
-  if(!deer)parts.push(glints(wings?216:201,wings?42:59));
-  parts.push(part('body',[],[119,166],{frames:[{at:0,sx:.68,sy:.54},{at:.54,sx:.89,sy:.83},{at:1},{at:2,sx:1.03,sy:1.03}],motion:bodyMotion}));
-  if(wings)parts.push(...shoulderWing(true,lion));
-  parts.push(part('tail',deer?[
-    blade(166,105,194,74,14,'$fur',5),blade(173,105,195,82,8,'$bib',4),
-  ]:lion?[
-    stroke('M164 111Q201 134 201 93Q197 72 211 70','$fur',6),
-    blade(204,79,222,54,13,'$mark',4),
-  ]:[
-    fill('M162 94C218 67 188 144 220 147C188 160 167 130 162 94Z','$mane'),
-    fill('M174 94C203 109 177 143 216 155C170 155 193 117 174 94Z','$mark'),
-    shine('M175 96Q198 98 196 131Q191 109 175 96Z'),
-    stroke('M180 127Q188 149 200 149',white,1.7,.67),
-  ],[167,103],{parent:'body',frames:[{at:0,sx:.82,sy:.91,angle:1},{at:.56,sx:.91,sy:.96},{at:1,angle:lion?7:-3},{at:2,angle:lion?5:-8,sx:1.01,sy:1.02}],
-    motion:[idle(5,3980,430),tap(-21,-3),grow(-4)]}));
-  parts.push(meadowLeg(0,lion),meadowLeg(1,lion),
+export function deer(){
+  const parts:Part[]=[
+    part('body',[],[119,166],{frames:[
+      {at:0,sx:.62,sy:.683},{at:.4,sx:.8,sy:.8},{at:.6,sx:.89,sy:.88},{at:.8,sx:.95,sy:.95},
+      {at:1},{at:1.5,sx:1.02,sy:1.02},{at:1.75,sx:1.04,sy:1.045},{at:2,sx:1.045,sy:1.08}],
+      motion:[idle(0,3880,0,{sy:.01}),tap(0,0,30,{sy:-.039}),grow(0,.013)]}),
+    part('tail',[
+      fill('M163 98Q179 96 194 74Q202 107 176 111Z','$fur'),
+      fill('M169 103Q182 102 193 83Q195 107 175 111Z','$bib'),
+    ],[167,103],{parent:'body',frames:[{at:0,sx:.73,sy:.72,angle:12},{at:.7},{at:2,sx:1.05,sy:1.07,angle:-9}],
+      motion:[idle(5,3980,430),tap(-17),grow(-4,.04)]}),
+    leg(0),leg(1),
     part('barrel',[
       fill('M75 77C92 64 98 85 112 90Q132 96 150 88C177 78 197 102 183 123Q179 132 165 132C144 129 129 143 98 132Q67 128 75 77Z','$fur'),
-      shade('M76 110Q105 133 156 117Q142 138 111 136Q83 136 76 110Z',.12),
-      fill('M75 71Q78 100 101 128Q66 120 75 71Z','$bib'),
+      fill('M77 106Q98 135 148 121L156 128Q87 154 77 106Z','$bib'),
+      shade('M76 110Q105 133 156 117Q142 138 111 136Q83 136 76 110Z',.1),
       shine('M143 94Q171 79 179 102Q166 89 143 94Z',.22),
-    ],[120,104],{parent:'body'}),meadowLeg(2,lion),meadowLeg(3,lion));
-  parts.push(part('neck',[fill('M63 65Q86 48 96 68C103 84 106 93 120 98L90 116Q72 112 63 65Z','$fur'),
-    fill('M70 69Q76 99 98 112Q94 118 88 117Q69 107 64 73Z','$bib')],[86,96],{parent:'body'}));
-  if(!deer && !lion) parts.push(part('mane',[
-    fill('M78 48Q112 31 113 66Q119 80 134 83Q122 91 104 82L109 91Q96 89 94 69Z','$mane'),
-    fill('M87 48Q107 45 110 63Q109 74 123 82Q99 76 98 59Z','$mark'),
-    stroke('M96 48Q104 51 106 63',white,1.75,.62),
-  ],[84,57],{parent:'body',frames:[{at:0,sx:.52,sy:.62},{at:.72},{at:2,sx:1.15,sy:1.17}],
-    motion:[idle(4,3250,30,{bend:5}),tap(-12),grow(-4)]}));
-  if(wings)parts.push(...shoulderWing(false,lion));
-  if(deer)for(const [i,x] of [119,135,155,165].entries())parts.push(part('spot-'+i,[oval(x,107-i%2*7,4,3,'$bib'),oval(x+5,115-i%2*8,2.6,2,'$bib')],[x,108],
-    {parent:'body',frames:unfold(i*.21,.44+i*.3)}));
-  parts.push(part('head',[],[76,73],{parent:'body',frames:[{at:0,sx:1.14,sy:1.42,angle:-7},{at:.48,sx:1.05,sy:1.16,angle:2},{at:1},{at:2,angle:2}],
-    motion:[idle(-2.8,5070,400,{y:1.3}),tap(deer||magic?7:12,-1),grow(-3,.022)]}));
-  if(deer)parts.push(...antlers('head',70,54,.71,.29));
-  if(magic)parts.push(part('horn',[fill('M54 58L29 9L68 50Z','$horn'),
-    shade('M61 53L29 9L68 50Z'),stroke('M44 29L48 26M49 38L54 33M53 46L61 41',white,1.7,.78)],[60,54],
-    {parent:'head',frames:[{at:0,sx:.32,sy:.32},{at:.56,sx:.75,sy:.81},{at:1},{at:2,sx:1.08,sy:1.02}],motion:[grow(1,.018)]}));
-  parts.push(part('face',lion?[
-    fill('M35 59C39 29 88 26 99 52Q104 59 112 57L105 65L113 74L102 73L108 87L98 83L97 95L86 87L82 99Q48 94 42 71Z','$feather'),
-    fill('M43 55C51 39 70 43 73 55Q76 65 91 71L82 72L89 80Q65 88 47 75Z','$bib'),
-    fill('M49 60Q22 58 26 85Q32 76 48 77L55 74Z','$horn'),
-    shade('M29 76Q44 65 55 73L48 77Q33 75 26 85Z'),
-    stroke('M29 76Q42 69 51 73',dark,1.6,.66),oval(36,66,2.1,1.4,'$mark'),
-    stroke('M51 49Q58 44 65 47','$mark',2.25),
-    oval(71,70,6.5,3.3,'$inner',.75),
-    stroke('M83 58Q87 63 95 63M81 64L88 69','$mark',1.4,.61),
-  ]:[
-    fill(deer?'M36 67C41 39 80 35 91 58Q99 83 67 91Q30 96 31 78Z':
-      'M39 62C51 32 91 34 94 58Q98 79 76 86Q62 86 50 95C25 107 12 86 27 74Z','$fur'),
-    fill(deer?'M33 76Q49 81 69 72Q81 88 58 92Q30 96 33 76Z':'M33 71Q45 73 48 85Q53 95 36 99Q20 99 21 85Q21 75 33 71Z','$bib'),
-    oval(deer?36:30,deer?76:81,deer?6:3.1,deer?4.5:2.4,'$ink'),oval(70,76,7.2,3.6,'$inner',.66),
-    stroke(deer?'M40 83Q48 89 55 81':'M30 92Q40 96 46 87','$mark',1.7),
-    stroke('M51 50Q57 46 64 49','$mark',2.05),
-    ...(deer?[oval(79,56,2,2,'$bib'),oval(83,61,2,2,'$bib')]:[shine('M42 62Q48 48 55 46L48 62Z',.61)]),
-  ],[65,66],{parent:'head'}),pupil('eye','head',lion?59:57,lion?60:62,lion?8.1:7.9,2));
-  if(!lion)parts.push(part('ear',[blade(78,55,deer?111:96,deer?39:25,11,'$fur',-2),blade(79,52,deer?105:93,deer?40:31,5,'$inner',1)],[78,53],
-    {parent:'head',frames:[{at:0,sx:.65,sy:.7},{at:.63},{at:2,sy:1.1}],motion:[idle(5,3850,410),tap(19)]}));
-  parts.push(fluff(73,51,lion?.67:.6,'head','forelock',lion?'$feather':deer?'$fur':'$mane',lion?56:-31));
-  if(!wings)parts.push(part('variant',[blade(77,49,102,22,8,deer?'$horn':'$mane',-4),blade(77,45,73,22,4,'$mark',4)],[77,47],{parent:'head',variant:'alternate',motion:[idle(4),tap(15)]}));
-  if(deer)for(const i of [0,1])parts.push(marking('tine-'+i,'antler-'+i,[20,-25],[
-    blade(21,-23,4,-50,3,'$horn',7),blade(19,-27,37,-58,3.1,'$horn',-6),
-  ],1+i*.1,1.85+i*.1));
-  if(magic)parts.push(late('forelock-curl','mane',[102,67],[
-    fill('M97 50Q125 51 122 71Q125 82 146 80Q107 97 111 65Z','$mane'),
-    fill('M103 53Q120 65 116 85Q121 95 135 95Q110 99 106 76Z','$mark'),
-    stroke('M112 60Q117 83 133 83',white,1.3,.63),
-  ],-13,150));
-  if(lion)parts.push(marking('beard','head',[79,84],[
-    stroke('M63 84Q72 88 76 92M74 82Q82 84 87 89M86 78L94 83','$mark',1.7,.72),
-  ],1.16,1.95));
-  if(id==='pegasus')parts.push(marking('streamers','near',[46,-27],[
-    stroke('M39 -39Q59 -55 65 -66M48 -26Q66 -33 74 -46M46 -11Q60 -13 70 -20','$wing',2,.68),
-  ],1.08,1.94));
-  const hues=deer?coat('#c88650','#ffe2b5','#985439','#6d4534',{horn:'#7f5437'}):lion?
-    coat('#be8537','#fff1cf','#835030','#cf9634',{horn:'#dc8e22',wing:'#916139',feather:'#f7e0ad',light:'#f2ca67'}):
-    coat(magic?'#eee3d7':'#c6dae7','#fdf9ed',magic?'#9873aa':'#637191','#615384',
-      {mane:magic?'#d58fae':'#6689a7',horn:'#dfad37',wing:'#7a9ec2',feather:'#f6efdc',light:'#e5a965'});
-  return art(id,'animal',hues,parts);
+    ],[120,104],{parent:'body'}),leg(2),leg(3),
+    part('neck',[
+      fill('M63 65Q86 48 96 68C103 84 106 93 120 98L90 116Q69 112 63 65Z','$fur'),
+      fill('M70 69Q76 99 98 112Q94 118 88 117Q69 107 64 73Z','$bib'),
+      shade('M69 77L90 66Q72 80 97 106Q85 107 69 77Z',.12),
+    ],[86,96],{parent:'body'}),
+    part('head',[],[76,73],{parent:'body',frames:[{at:0,sx:1.13,sy:1.24,angle:-7},{at:.48,sx:1.01,sy:1.09,y:-2},{at:1,sx:.93,sy:.93,angle:3,y:-4},{at:2,sx:.93,sy:.93,angle:6,y:-4}],
+      motion:[idle(-2.8,5070,400,{y:1.3}),tap(5,1,115),grow(-3,.008)]}),
+    part('far-ear',[blade(51,54,32,34,10,'$mark',-2),blade(51,54,35,38,6,'$inner',-2)],[51,54],{parent:'head',motion:[idle(-3),tap(-12)]}),
+    ...antlers(),
+    part('face',[
+      fill('M32 69C41 39 80 35 91 58Q99 83 67 91Q26 96 26 77Z','$fur'),
+      fill('M27 76Q49 81 69 72Q81 88 58 92Q27 96 27 76Z','$bib'),
+      oval(31,74,6.3,4.7,'$ink'),oval(70,76,7,3,'$inner',.6),
+      stroke('M34 82Q44 89 52 81M49 51Q54 47 61 49','$mark',1.97),
+      oval(79,56,2,2,'$bib'),oval(83,61,2,2,'$bib'),
+    ],[65,66],{parent:'head'}),
+    pupil('eye','head',55,62,6.2,2),
+    marking('bridle-mark','head',[58,57],[
+      stroke('M42 66L48 69M73 57L80 51M72 61L85 57','$bib',2.4),
+      shade('M53 77L64 72L72 71L60 80Z'),
+    ],.16,.81),
+    part('ear',[blade(77,57,115,36,15,'$fur',-1),blade(79,56,109,39,8,'$inner',1)],[78,53],
+      {parent:'head',frames:[{at:0,sx:.75,sy:.79},{at:.63},{at:2,sy:1.1}],motion:[idle(5,3850,410),tap(19)]}),
+    fluff(73,51,.6,'head','forelock','$fur',-31),
+    part('variant',[blade(77,49,102,22,8,'$horn',-4),blade(77,45,73,22,4,'$mark',4)],[77,47],{parent:'head',variant:'alternate',motion:[idle(4),tap(15)]}),
+    mature('haunch','body',3,[154,112],[
+      fill('M145 90Q186 71 189 109Q190 122 180 133Q181 112 155 108Z','$fur'),
+      stroke('M158 91Q177 89 183 104',white,2.1,.36),oval(168,100,3.3,2.1,'$bib'),
+    ],2),
+    mature('ruff','neck',4,[76,89],[
+      fill('M66 76Q64 109 77 127L79 119L89 129L88 113L95 114Z','$bib'),
+      stroke('M72 91L76 108M77 103L82 111','$fur',1.5,.72),
+    ],5),
+  ];
+  for(const [i,x] of [116,133,151,164].entries())parts.push(part('spot-'+i,[oval(x,106-i%2*7,4,3,'$bib'),oval(x+5,114-i%2*8,2.6,2,'$bib')],[x,108],
+    {parent:'body',frames:[{at:0,sx:.79,sy:.84},{at:1},{at:2,sx:.85,sy:.85}]}));
+  return art('deer','animal',coat('#c88650','#ffe2b5','#985439','#6d4534',{horn:'#7f5437'}),parts);
 }

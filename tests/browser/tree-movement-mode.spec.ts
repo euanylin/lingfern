@@ -65,24 +65,32 @@ for (const touch of [false, true]) test(`movement mode moves the subtree and lea
     await expect(page.getByRole('treeitem', { name: 't₁', exact: true })).toBeVisible();
     const marks = page.locator('.tree-movement-index');
     await expect(marks).toHaveCount(2);
-    const red = touch ? 'rgb(255, 96, 96)' : 'rgb(212, 0, 0)';
     for (const name of ['A₁', 't₁']) {
       const node = page.getByRole('treeitem', { name, exact: true });
       await expect(node.locator('.tree-movement-index')).toHaveText('₁');
-      await expect(node.locator('.tree-movement-index')).toHaveCSS('color', red);
-      await expect(node).not.toHaveCSS('color', red);
+      const base = await node.evaluate(el=>getComputedStyle(el).color);
+      await expect(node.locator('.tree-movement-index')).not.toHaveCSS('color',base);
     }
     await expect(mode).toHaveAttribute('aria-pressed', 'true');
-    await expectCopiedTree('[Root t₁ [B A₁] C]');
+    await expectCopiedTree('[Root t_1 [B A_1] C]');
     await expect(page.locator('.tree-board svg path')).toHaveCount(0);
     await expect(page.locator('.tree-board svg line')).toHaveCount(4);
     await page.getByRole('button', { name: '撤销', exact: true }).click();
     await expect(page.getByRole('treeitem', { name: 'A', exact: true })).toHaveCount(1);
     await page.getByRole('button', { name: '重做', exact: true }).click();
     await expect(page.getByRole('treeitem', { name: 'A₁', exact: true })).toHaveCount(1);
+    const toggle = page.getByRole('checkbox', { name: '移位箭头' });
+    await page.locator('.tree-style-trigger').click();
+    await toggle.check();
+    await expect(page.locator('.tree-board .tree-movement-tip')).toHaveCount(1);
+    await expect(mode).toHaveAttribute('aria-pressed', 'true');
+    await expectCopiedTree('[Root t_1 ->2 [B A_1] C]');
     await page.getByRole('button', { name: '取消移位', exact: true }).click();
     await expect(page.getByRole('treeitem', { name: 'B', exact: true })).toHaveCount(1);
     await expect(marks).toHaveCount(0);
+    await expect(page.locator('.tree-board .tree-movement-tip')).toHaveCount(0);
+    await expect(toggle).toHaveCount(0);
+    await page.locator('.tree-style-trigger').click();
     // A drop onto the source itself must not create another movement or change the hierarchy.
     await drag('A', 'A');
     await expect(page.getByRole('treeitem', { name: 'A', exact: true })).toHaveCount(1);
@@ -90,17 +98,17 @@ for (const touch of [false, true]) test(`movement mode moves the subtree and lea
     await expect(mode).toHaveAttribute('aria-pressed', 'false');
     if (touch) {
       await drag('A', 'C', true);
-      await expectCopiedTree('[Root A B C]');
+      await expectCopiedTree('[Root "A" "B" "C"]');
       await drag('A', 'C');
     } else {
       await page.getByRole('treeitem', { name: 'A', exact: true }).dragTo(page.getByRole('treeitem', { name: 'C', exact: true }));
     }
-    await expectCopiedTree('[Root B C A]');
+    await expectCopiedTree('[Root "B" "C" "A"]');
     if (touch) {
       await source.fill('(Root (A) (B (D)) (C))');
       await source.press('Enter');
       await drag('D', 'C');
-      await expectCopiedTree('[Root A B [C D]]');
+      await expectCopiedTree('[Root "A" "B" [C D]]');
     }
     await page.screenshot({ path: info.outputPath('movement-mode.png'), fullPage: true });
     const dependency = '1 Cats 3 nsubj\n2 often 3 advmod\n3 play 0 root';
@@ -169,14 +177,22 @@ test('distinguishes lexical subscripts from generated movement indices', async (
   await expect(node('H₂')).toBeVisible();
   await node('CO₂').click();
   await expect(board.locator('.tree-movement-index')).toHaveCount(0);
+  await page.locator('.tree-style-trigger').click();
+  const arrows = page.getByRole('checkbox', { name: '移位箭头' });
+  await expect(arrows).toHaveCount(0);
+  await expect(board.locator('.tree-movement-line')).toHaveCount(0);
   await expect(page.getByRole('button', { name: '取消移位', exact: true })).toHaveCount(0);
   await source.fill('The model₃ we bought arrived.');
   await source.press('Enter');
-  await expect(node('model₃_₁').locator('.tree-movement-index')).toHaveText('_₁');
+  await expect(node('model₃')).toBeVisible();
+  await arrows.check();
+  await expect(node('NP₁').locator('.tree-movement-index')).toHaveText('₁');
   await expect(node('t₁').locator('.tree-movement-index')).toHaveText('₁');
+  await expect(board.locator('.tree-movement-line')).toHaveCount(1);
   await expect.poll(() => page.evaluate(() => window.dispatchEvent(new Event('beforeunload', { cancelable: true })))).toBe(true);
   await page.reload();
-  await expect(node('model₃_₁').locator('.tree-movement-index')).toHaveText('_₁');
+  await expect(node('model₃')).toBeVisible();
+  await expect(node('NP₁').locator('.tree-movement-index')).toHaveText('₁');
   await node('t₁').click();
   await page.getByRole('button', { name: '取消移位', exact: true }).click();
   await expect(node('model₃')).toBeVisible();

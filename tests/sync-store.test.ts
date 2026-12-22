@@ -199,7 +199,7 @@ it.each(['complete', 'peer', 'partial', 'old format', 'wrong count', 'replay', '
   'advances only an uninterrupted append together with its receipt (%s)', async scenario => {
     const database = device(), scope = { accountId: 1, profileId: 'p', bindingVersion: 'a'.repeat(43) };
     const parent = 'b'.repeat(40), commit = 'c'.repeat(40);
-    const prior = { ...scope, format: scenario === 'old format' ? 9 : 10, commit: parent, cursor: 'page',
+    const prior = { ...scope, format: scenario === 'old format' ? 10 : 11, commit: parent, cursor: 'page',
       total: 1, processed: scenario === 'partial' ? 0 : 1, ...(scenario === 'partial' && { nextCursor: 'continue' }) };
     await database.table('syncDownloads').put(prior);
     await database.table('syncReceipts').put({ ...scope, deviceId: 'peer', batchId: 'history' });

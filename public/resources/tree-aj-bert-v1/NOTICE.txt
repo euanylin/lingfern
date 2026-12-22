@@ -1,0 +1,18 @@
+AJ-BERT for English constituency parsing
+
+Strongly Incremental Constituency Parsing with Graph Neural Networks
+Kaiyu Yang and Jia Deng (2020)
+Copyright (c) 2020, Princeton Vision & Learning Lab. All rights reserved.
+The authors' attach-juxtapose parser and PTB BERT model are available under
+the BSD 2-Clause License. See LICENSE-aj.txt for the full terms.
+
+BERT (bert-large-uncased)
+Copyright 2018 The Google AI Language Team Authors.
+The vocabulary and underlying BERT model are available under the Apache
+License, Version 2.0. See LICENSE-bert.txt.
+
+Lingfern converted the released graph checkpoint to a 24-layer, mixed
+3/4-bit inference format, folded constant embeddings, and implemented CPU
+WebAssembly kernels and a browser graph decoder. This distribution omits
+training data, optimizer state, and unused parameters. The vocabulary file
+is unmodified. See README.md for sources, hashes, and related licences.

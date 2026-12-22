@@ -7,6 +7,7 @@ import { exposureSchema, type Exposure } from '../shared/exposure';
 import { appendSyncEvent, boundedReferences, readSyncEvents, syncReference, type NewEvent } from './sync';
 import { questionSlots } from '../shared/practiceQuantity';
 import { migrateLookupHistory } from './lookupHistory';
+import { migrateTreePresets } from './treePreferences';
 import { activityPageSize, canonicalJson, exposureContactKey, projectSyncEvents, syncPlaybackLimit, syncSettingSchema } from '../shared/sync';
 import Dexie, { type Table } from 'dexie';
 import { teachingSupport, lessonSchema, savedLessonSchema, questions, score, validateAnswer, validateSelfAssessment, type Answer, type Lesson, type Question, type SelfAssessment } from '../shared/content';
@@ -513,19 +514,20 @@ export async function saveSelfAssessment(id: string, owner: string, questionId: 
   });
 }
 
-export async function savePracticeGrades(id: string, owner: string, grades: { attemptId: string; expected?: string; grade: SavedGrade }[], signal?: AbortSignal) {
+export async function savePracticeGrades(id: string, owner: string, grades: { attemptId: string; expected?: string; grade: SavedGrade; source?:Pick<Attempt,'questionId'|'answer'> }[], signal?: AbortSignal) {
   return db.transaction('rw', sessions, settings, attempts, async () => {
     signal?.throwIfAborted();
     const session = await owned(id, owner);
     if (session.lesson.mode || session.status !== 'completed') throw new Error('CONFLICT');
     const items = new Map(questions(session.lesson).map(item => [item.question.id, item.question]));
     const updated: Attempt[] = [];
-    for (const { attemptId, expected, grade: value } of grades) {
+    for (const { attemptId, expected, grade: value, source } of grades) {
       const attempt = await attempts.get(attemptId);
       const question = attempt && items.get(attempt.questionId);
       const grade = savedGradeSchema.parse(value);
       if (!attempt || attempt.profileId !== session.profileId || attempt.sessionId !== id || attempt.correct !== null
         || !question || !('criteria' in question) || question.criteria.length !== grade.criteria.length
+        || source && (attempt.questionId!==source.questionId || JSON.stringify(attempt.answer)!==JSON.stringify(source.answer))
         || attempt.aiGrade?.gradedAt !== expected) throw new Error('CONFLICT');
       validateAnswer(question, attempt.answer);
       signal?.throwIfAborted();
@@ -537,16 +539,15 @@ export async function savePracticeGrades(id: string, owner: string, grades: { at
   });
 }
 
-export async function savePreferences(profileId: string, value: unknown, locale: string) {
+export async function savePreferences(profileId: string, value: unknown, locale: string, followBrowser = false) {
   const preferences = preferencesSchema.parse(value);
   const language = localeSchema.safeParse(locale);
   if (!language.success) throw new Error('INVALID_LOCALE');
   await db.transaction('rw', profiles, settings, syncEvents, syncClocks, async () => {
     if (!await profiles.get(profileId)) throw new Error('NOT_FOUND');
     await profiles.update(profileId, { preferences });
-    await settings.put({ key: `profile:${profileId}:locale`, value: locale });
     await appendSyncEvent(profileId, { type: 'preferences', payload: preferences });
-    await appendSyncEvent(profileId, { type: 'setting', payload: { key: 'locale', value: language.data } });
+    await saveLanguage(profileId, followBrowser ? 'browser' : language.data);
   });
   return preferences;
 }
@@ -555,8 +556,19 @@ export async function saveSetting(profileId: string, key: string, value: string)
   const payload = syncSettingSchema.parse({ key, value });
   await db.transaction('rw', profiles, settings, syncEvents, syncClocks, async () => {
     if (!await profiles.get(profileId)) throw new Error('NOT_FOUND');
+    if (key === 'locale') await settings.delete(`profile:${profileId}:followBrowser`);
     await settings.put({ key: `profile:${profileId}:${key}`, value });
     await appendSyncEvent(profileId, { type: 'setting', payload });
+  });
+}
+
+// The browser preference is local to this device and profile. Only an explicit
+// language choice belongs in the existing cross-device locale setting.
+export async function saveLanguage(profileId: string, value: string) {
+  if (value !== 'browser') return saveSetting(profileId, 'locale', value);
+  await db.transaction('rw', profiles, settings, async () => {
+    if (!await profiles.get(profileId)) throw new Error('NOT_FOUND');
+    await settings.put({ key: `profile:${profileId}:followBrowser`, value: '1' });
   });
 }
 
@@ -581,7 +593,7 @@ export async function projectPreferences(profileId: string) {
       const key = `profile:${profileId}:${payload.key}`;
       if (stored.get(key) !== payload.value) await settings.put({ key, value: payload.value });
     }
-    return { preferences, values };
+    return { preferences, values, followBrowser: stored.get(prefix + 'followBrowser') === '1' || !values.has('locale') };
   });
 }
 
@@ -591,6 +603,7 @@ export async function bootstrapSyncEvents(profileId: string) {
   return db.transaction('rw', [profiles, sessions, attempts, exposures, memories, settings, syncEvents, syncClocks], async () => {
     if ((await syncClocks.get(profileId))?.deleted) throw new Error('PROFILE_DELETED');
     const marker = `profile:${profileId}:syncBootstrap`;
+    await migrateTreePresets(profileId);
     const bootstrapped = await settings.get(marker);
     if (bootstrapped?.value === '2') return;
     // Upgrade old profiles without rewriting sealed completion events or

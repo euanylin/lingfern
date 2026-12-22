@@ -172,7 +172,7 @@ test('forks, pull requests and unavailable credentials fall back to full checks;
 test('scoped proof reclassifies all changes against an independently successful main', async () => {
   const base = 'b'.repeat(40), baseline = { ...run, id: 10, head_branch: 'main', head_sha: base };
   const scoped = kind => ({ ...job, steps: ['Select verification scope', `Verify ${kind} scope from ${base}`, ...(kind === 'ui' ? uiSteps : kind === 'full' ? fullSteps : [])].map(name => ({ name, status: 'completed', conclusion: 'success' })) });
-  let files = [{ filename: 'README.md', status: 'modified' }], main = baseline;
+  let files = [{ filename: 'AGENTS.md', status: 'modified' }], main = baseline;
   const get = async path => path.includes('compare/') ? { status: 'ahead', merge_base_commit: { sha: base }, files } : history(main);
   assert.equal(await scopedChecksJob(scoped('docs'), run, get, repository), 'docs');
   files = [{ filename: 'src/app/modal.ts', status: 'modified' }];
@@ -192,7 +192,7 @@ test('scoped proof ignores unrelated workflows at its baseline commit', async ()
   const scoped = { ...job, steps: ['Select verification scope', `Verify docs scope from ${base}`].map(name => ({ name, status: 'completed', conclusion: 'success' })) };
   let runs = [deploy, baseline];
   const get = async path => path.includes('compare/')
-    ? { status: 'ahead', merge_base_commit: { sha: base }, files: [{ filename: 'README.md', status: 'modified' }] }
+    ? { status: 'ahead', merge_base_commit: { sha: base }, files: [{ filename: 'AGENTS.md', status: 'modified' }] }
     : history(...runs);
 
   assert.equal(await scopedChecksJob(scoped, run, get, repository), 'docs');

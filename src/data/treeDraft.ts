@@ -5,6 +5,7 @@ import { readLookupHistory, type LookupRecord } from './lookupHistory';
 import { canonicalJson } from '../shared/sync';
 import { profileIdSchema } from '../shared/repository';
 import { isClearedTree, maxTreeSourceLength, treeDiagramSchema, treeForms } from '../shared/tree-diagram';
+import { treeStyleSchema, type TreeStyle } from '../shared/tree-theory';
 
 const sourceStateSchema = z.enum(['input', 'phrase', 'edited-phrase']);
 export type TreeSourceState = z.infer<typeof sourceStateSchema>;
@@ -162,7 +163,21 @@ export async function readTreeWorks(profileId: string) {
   return works.sort((a,b) => (b.updated ?? 0) - (a.updated ?? 0));
 }
 
-export async function saveTreeDraft(profileId: string, draft: TreeDraft, others: TreeWork[] = [], recovery?: DraftRecovery) {
+const arrowKey = (profileId: string) => 'profile:' + profileId + ':treeArrows';
+export async function readTreeArrows(profileId: string) {
+  const value = (await settings.get(arrowKey(profileId)))?.value;
+  return value === 'true' ? true : value === 'false' ? false : undefined;
+}
+
+const styleKey = (profileId:string) => 'profile:' + profileId + ':treeStyle';
+export async function readTreeStyle(profileId:string) {
+  const value = (await settings.get(styleKey(profileId)))?.value;
+  if (!value) return;
+  // A damaged preference must not prevent the draft itself from opening.
+  try { return treeStyleSchema.safeParse(JSON.parse(value)).data; } catch { return; }
+}
+
+export async function saveTreeDraft(profileId: string, draft: TreeDraft, others: TreeWork[] = [], recovery?: DraftRecovery, arrows?: boolean, style?:TreeStyle) {
   const draftKey = key(profileId);
   const value = encode(draft);
   const checkpoints = others.filter(item => item.workId !== draft.workId)
@@ -191,5 +206,7 @@ export async function saveTreeDraft(profileId: string, draft: TreeDraft, others:
     // back after clearing or reopening the active work.
     if (draft.workId && others.length) await db.table('settings').delete(draftKey + ':work:' + draft.workId);
     await db.table('settings').put({ key: draftKey, value });
+    if (arrows !== undefined) await settings.put({ key: arrowKey(profileId), value: String(arrows) });
+    if (style) await settings.put({ key: styleKey(profileId), value: JSON.stringify(treeStyleSchema.parse(style)) });
   });
 }

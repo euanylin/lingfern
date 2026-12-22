@@ -61,16 +61,16 @@ async function addModel(assistant: Locator, name = 'synthetic-model', provider?:
 }
 
 
-async function holdApiSettingsRead(page: Page) {
-  await page.evaluate(async () => {
+async function holdStoreRead(page: Page, name: 'apiSettings' | 'settings') {
+  await page.evaluate(async name => {
     const open = indexedDB.open('lingfern');
     const db = await new Promise<IDBDatabase>(resolve => { open.onsuccess = () => resolve(open.result); });
-    const store = db.transaction('apiSettings').objectStore('apiSettings');
+    const store = db.transaction(name).objectStore(name);
     let held = true;
     window.addEventListener('release-view', () => { held = false; db.close(); }, { once: true });
     const read = () => { if (held) store.count().onsuccess = read; };
     read();
-  });
+  }, name);
   return () => page.evaluate(() => window.dispatchEvent(new Event('release-view')));
 }
 
@@ -1420,7 +1420,7 @@ test('assistant distinguishes the same model on two keys and sends with the chos
   await composer.fill('Test');
   await page.route('**/api/writing/generate', route => route.fulfill({ contentType: 'text/event-stream', body: 'data: {"choices":[{"delta":{"content":"Noted"}}]}\n\ndata: [DONE]\n\n' }));
   await assistant.getByRole('button', { name: /^选择模型:.*1234/ }).click();
-  const release = await holdApiSettingsRead(page);
+  const release = await holdStoreRead(page,'apiSettings');
   await assistant.getByRole('option', { name: /synthetic-model.*····odel/ }).click();
   const send = assistant.getByRole('button', { name: '发送给服务商' });
   await expect(send).toBeDisabled();
@@ -1523,6 +1523,8 @@ test('model settings offer only OpenAI, Anthropic, Google and a custom compatibl
   const rename = assistant.locator('.writing-credential-rename');
   await rename.getByLabel('基础 URL').fill('https://gateway.example.com/v1');
   await rename.getByRole('button', { name: '保存', exact: true }).click();
+  await expect(rename.getByRole('alert')).toContainText('gateway.example.com');
+  await rename.getByRole('button',{name:/确认/}).click();
   await expect(rename).toHaveCount(0);
   await expect(assistant.locator('.writing-credential')).toContainText('https://gateway.example.com/v1');
   await expect(assistant.locator('.writing-model-endpoint')).toHaveText('https://gateway.example.com/v1');
@@ -2135,7 +2137,7 @@ test('model and extension settings share Writing field sizes and action spacing'
     [node.getBoundingClientRect().height, getComputedStyle(node).borderRadius]);
   const checkControls = async () => {
     const controls = settings.locator('button:not(.writing-saved-model, .writing-credential-open), .writing-file, .setting-field, input:not([type=file], [type=checkbox])');
-    const sizes = await controls.evaluateAll(nodes => nodes.map(node =>
+    const sizes = await controls.filter({visible:true}).evaluateAll(nodes => nodes.map(node =>
       [node.getBoundingClientRect().height, getComputedStyle(node).borderRadius]));
     expect(sizes.length).toBeGreaterThan(2);
     for (const size of sizes) expect(size).toEqual(reference);
@@ -2146,6 +2148,10 @@ test('model and extension settings share Writing field sizes and action spacing'
   };
   await rail.getByRole('button', { name: '添加模型', exact: true }).click();
   await checkControls();
+  await rail.locator('.model-protocol summary').click();
+  await expect(rail.getByRole('button',{name:/^API: Chat Completions/})).toBeVisible();
+  await checkControls();
+  await rail.locator('.model-protocol summary').click();
   await rail.getByLabel('API 密钥').fill('synthetic-test');
   await rail.getByRole('button', { name: '添加密钥', exact: true }).click();
   await expect(rail.locator('.writing-model-discover')).toBeFocused();
@@ -2252,6 +2258,9 @@ test('the narrow assistant keeps model settings and backup controls within its p
   const keyField = assistant.getByLabel('API 密钥', { exact: true });
   const backup = assistant.locator('.writing-model-sync');
   const passphrase = backup.getByLabel('备份口令');
+  await expect(passphrase).toBeHidden();
+  await backup.locator('summary').click();
+  await expect(backup.getByRole('button', { name: '备份到 GitHub', exact: true })).toBeVisible();
   const fieldSurface = await keyField.evaluate(input => getComputedStyle(input).backgroundColor);
   const cardSurface = await assistant.locator('.writing-model-form').evaluate(form => getComputedStyle(form).backgroundColor);
   expect(fieldSurface).not.toBe(cardSurface);
@@ -2469,7 +2478,7 @@ test('long assistant model names stay readable in the composer and model list', 
 
 for (const width of [390, 1440]) test.describe(`model and reasoning at ${width}px`, () => {
   test.use({ viewport: { width, height: 820 }, hasTouch: width === 390, isMobile: width === 390 });
-  test('the combined picker keeps reasoning effort in sync with the selected model', async ({ page }) => {
+  test('the combined picker keeps reasoning effort in sync with the selected model', async ({ page, browserName }) => {
     let levels = ['low', 'medium', 'high', 'deep'];
     const sent: { effort?: string }[] = [];
     await page.route('**/api/writing/models', route => route.fulfill({ json: {
@@ -2508,13 +2517,13 @@ for (const width of [390, 1440]) test.describe(`model and reasoning at ${width}p
     await expect(slider).toHaveAttribute('aria-valuetext', '默认 · 高');
     await expect(slider).toHaveValue('2');
     const track = (await slider.boundingBox())!;
-    const release = await holdApiSettingsRead(page);
+    const release = await holdStoreRead(page,'apiSettings');
     try {
       if (width === 390) {
         await slider.tap({ position: { x: track.width - 5, y: track.height / 2 } });
         await expect(compose).not.toBeFocused();
       } else {
-        await page.keyboard.press('Tab');
+        await page.keyboard.press(browserName === 'webkit' && process.platform === 'darwin' ? 'Alt+Tab' : 'Tab');
         await expect(slider).toBeFocused();
         await slider.press('End');
         await expect(slider).toBeFocused();
@@ -2753,13 +2762,14 @@ test('assistant attaches an MCP result to the next message only', async ({ page 
   await stubModels(page);
   const cursors: (string | undefined)[] = [];
   await page.route('**/api/writing/mcp', route => {
-    const { method, params } = route.request().postDataJSON().message;
+    const { method, params, id } = route.request().postDataJSON().message;
+    if (method==='server/discover') return route.fulfill({status:409,json:{error:'MCP_LEGACY'}});
     if (method === 'tools/list') cursors.push(params?.cursor);
-    const result = method === 'initialize' ? { protocolVersion: '2025-11-25' }
+    const result = method === 'initialize' ? { protocolVersion: '2025-11-25',capabilities:{tools:{}} }
       : method === 'tools/list' ? params?.cursor === 'second' ? { tools: [{ name: 'Example' }] }
         : { tools: [{ name: 'First tool' }], nextCursor: 'second' }
-      : method === 'tools/call' ? { text: 'Synthetic result' } : { resources: [], prompts: [] };
-    return route.fulfill({ json: { session: null, message: { result } } });
+      : method === 'tools/call' ? {content:[{type:'text',text:'Synthetic result'}]} : { resources: [], prompts: [] };
+    return route.fulfill({ json: {session:null,message:id?{jsonrpc:'2.0',id,result}:null} });
   });
   const results: (string | undefined)[] = [];
   await page.route('**/api/writing/generate', route => {
@@ -3833,4 +3843,110 @@ test('a skill alone waits for material and an attachment-only request stays read
   await expect(panel.getByRole('button',{name:'重新生成'})).toHaveCount(0);
   await expect(page.locator('.writing-empty-create')).toBeVisible();
   expect(calls).toBe(2);
+});
+
+test('fast mode is optional in the shared API picker even for a model without effort levels',async({page})=>{
+  await page.route('**/api/writing/models',route=>route.fulfill({json:{models:[
+    {id:'synthetic-model',fast:'priority'},{id:'plain',effort:{levels:['low','high']}},
+  ]}}));
+  const sent:Record<string,unknown>[]=[];
+  await page.route('**/api/writing/generate',route=>{
+    sent.push(route.request().postDataJSON());
+    return route.fulfill({contentType:'text/event-stream',body:'data: {"choices":[{"delta":{"content":"Noted"}}]}\n\ndata: [DONE]\n\n'});
+  });
+  await page.goto(origin+'/writing');
+  await openWritingPanels(page,'assistant');
+  const panel=page.locator('#writing-assistant');
+  await addModel(panel);
+  const picker=panel.locator('.writing-compose-options .setting-trigger');
+  const bolt=panel.getByRole('button',{name:'快速模式'});
+  await picker.click();
+  await expect(bolt).toHaveAttribute('aria-pressed','false');
+  await expect(panel.locator('.writing-effort-slider')).toHaveCount(0);
+  await bolt.click();
+  await expect(bolt).toHaveAttribute('aria-pressed','true');
+  await bolt.press('Escape');
+  const composer=panel.locator('.writing-chat-compose textarea');
+  await composer.fill('Check fast mode?');
+  await composer.press('Enter');
+  await expect.poll(()=>sent[0]?.fast).toBe('priority');
+  await expect(panel.getByRole('log')).toContainText('Noted');
+  await picker.click();
+  await bolt.click();
+  await bolt.press('Escape');
+  await composer.fill('Check normal mode?');
+  await composer.press('Enter');
+  await expect.poll(()=>sent.length).toBe(2);
+  expect(sent[1]).not.toHaveProperty('fast');
+});
+
+test('Writing sends a verified body caret and isolates chat when the model changes',async({page})=>{
+  await page.setViewportSize({width:1440,height:920});
+  await page.goto(origin+'/writing');
+  await page.locator('.writing-empty-create').click();
+  await replaceWritingText(page,'First body sentence.');
+  await expect(page.locator('.writing-footer [data-saved]')).toBeVisible();
+  await openWritingPanels(page,'assistant');
+  const panel=page.locator('#writing-assistant');
+  await stubModels(page);
+  await addModel(panel);
+  await addModel(panel,'second-model');
+  const payloads:{model:string;messages:{content:string}[]}[]=[];
+  await page.route('**/api/writing/generate',route=>{
+    payloads.push(route.request().postDataJSON());
+    return route.fulfill({contentType:'text/event-stream',body:'data: '+JSON.stringify({
+      delta:{text:'Fixture reply '+payloads.length},
+    })+'\n\ndata: [DONE]\n\n'});
+  });
+  await page.locator('#root .docx-pages').getByText('First body sentence.',{exact:false}).first().click();
+  await page.keyboard.press('Home');
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('ArrowRight');
+  await expect(panel.locator('.writing-selection')).toHaveCount(0);
+  const prompt=panel.locator('.writing-chat-compose textarea');
+  await prompt.fill('Where is the cursor in private-turn-X?');
+  await prompt.press('Enter');
+  await expect(panel.getByRole('log')).toContainText('Fixture reply 1');
+  expect(JSON.parse(payloads[0].messages.at(-1)!.content)).toMatchObject({
+    documentScope:'current',cursor:{paragraph:1,offset:2},
+  });
+  await panel.getByRole('button',{name:/^选择模型: second-model/}).click();
+  await panel.getByRole('option',{name:/synthetic-model/}).click();
+  await expect(panel.getByRole('button',{name:/^选择模型: synthetic-model/})).toBeVisible();
+  await prompt.fill('Which sentence is visible?');
+  await prompt.press('Enter');
+  await expect(panel.getByRole('log')).toContainText('Fixture reply 2');
+  expect(payloads.map(row=>row.model)).toEqual(['second-model','synthetic-model']);
+  expect(JSON.stringify(payloads[1])).not.toMatch(/private-turn-X|Fixture reply 1/);
+});
+
+test('a slow chat save preserves the next Enter and commits both turns in order',async({page})=>{
+  await stubModels(page);
+  const requests:string[][]=[];
+  await page.route('**/api/writing/generate',route=>{
+    const {messages}=route.request().postDataJSON();
+    requests.push(messages.map(({content}:{content:string})=>content));
+    return route.fulfill({contentType:'text/event-stream',body:
+      'data: '+JSON.stringify({delta:{text:'Reply '+requests.length}})+'\n\ndata: [DONE]\n\n'});
+  });
+  await page.goto('/writing');
+  await openWritingPanels(page,'assistant');
+  const panel=page.locator('#writing-assistant');
+  await addModel(panel);
+  const prompt=panel.getByRole('textbox',{name:'你想如何处理？'});
+  const release=await holdStoreRead(page,'settings');
+  try {
+    for(const i of [1,2]) {
+      await prompt.fill('Question '+i);
+      await prompt.press('Enter');
+      await expect(panel.getByRole('log')).toContainText('Reply '+i);
+    }
+    expect(requests).toHaveLength(2);
+    expect(requests[1].slice(0,-1)).toEqual(['Question 1','Reply 1']);
+  } finally {await release();}
+  await expect.poll(()=>page.evaluate(async()=>{
+    const {settings}=await import('/src/data/db.ts' as string);
+    const row=(await settings.toArray()).find((item:{key:string})=>item.key.includes(':assistant:writing:'));
+    return row && JSON.parse(row.value).messages.map((line:{content:string})=>line.content);
+  })).toEqual(['Question 1','Reply 1','Question 2','Reply 2']);
 });

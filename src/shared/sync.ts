@@ -10,7 +10,8 @@ import { preferencesSchema } from './preferences';
 import { levelSchema } from './content';
 import { readPracticeSelection } from './practiceSelection';
 import { lookupBaseSchema, lookupKey, lookupRecordSchema } from './lookupHistory';
-import { aiKeySetting } from './aiVault';
+import { treePresetChange } from './treePreset';
+import { aiKeySetting, aiVaultBlob, vaultIterations } from './aiVault';
 
 export const syncByteLimit = 250 * 1024;
 export const syncReferenceLimit = 160;
@@ -75,6 +76,7 @@ const chatPart = z.strictObject({
 // Unfinished exercises travel separately from summaries and submitted answers.
 export const practicePartSize = 32000;
 export const syncEventSchema = z.discriminatedUnion('type', [
+  base.extend({ type: z.literal('tree_preset'), payload: treePresetChange }).strict(),
   base.extend({ type: z.literal('practice_part'), payload: z.strictObject({
     sessionId: z.string().min(1).max(80), contentHash: hash,
     kind: z.enum(['lesson', 'progress']), revision: z.uuid(), digest: hash,
@@ -125,22 +127,24 @@ export const isGrowthEvent = (e: {type:string}) => e.type==='growth_change' || e
 export const isChatEvent = (e: { type: string }) => e.type === 'assistant_chat' || e.type === 'assistant_part';
 // New batches have recognizable file names so older clients can page through
 // the same repository without downloading data they cannot parse.
-export const batchExtension = (batchId: string) => /^lf[6789]-[a-f0-9-]{36}$/.test(batchId) ? Number(batchId[2]) : 0;
-// View 9 already shipped without practice snapshots. Only view 10 can read lf9 files.
-export const syncDownloadFormat = 10;
+export const batchExtension = (batchId: string) => /^lf(?:[6789]|10)-[a-f0-9-]{36}$/.test(batchId) ? Number(batchId.split('-')[0].slice(2)) : 0;
+// Practice snapshots require view 10, named tree presets require view 11.
+export const syncDownloadFormat = 11;
 export function visibleSyncBatch(batchId: string, view: number) {
   const format = batchExtension(batchId);
-  if (format === 9) return view >= syncDownloadFormat;
+  if (format === 10) return view >= 11;
+  if (format === 9) return view >= 10;
   if (format === 7 || format === 8) return view === format || view >= 9;
   return format <= view;
 }
-export const syncBatchSchema = z.object({ product: z.literal('Lingfern'), formatVersion: z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4), z.literal(5), z.literal(6), z.literal(7), z.literal(8), z.literal(9)]), profileId: profileIdSchema, deviceId: id, batchId: id, events: z.array(syncEventSchema).min(1).max(500) }).strict().superRefine((batch, ctx) => {
+export const syncBatchSchema = z.object({ product: z.literal('Lingfern'), formatVersion: z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4), z.literal(5), z.literal(6), z.literal(7), z.literal(8), z.literal(9), z.literal(10)]), profileId: profileIdSchema, deviceId: id, batchId: id, events: z.array(syncEventSchema).min(1).max(500) }).strict().superRefine((batch, ctx) => {
   if (batchExtension(batch.batchId) !== (batch.formatVersion >= 6 ? batch.formatVersion : 0)
     || batch.events.some(event => isChatEvent(event) !== (batch.formatVersion === 7)
+      || (event.type === 'tree_preset') !== (batch.formatVersion === 10)
       || (event.type === 'practice_part') !== (batch.formatVersion === 9)
       || (event.type === 'submitted_answer') !== (batch.formatVersion === 8)
       || (event.type === 'growth_activity') !== (batch.formatVersion === 6)))
-    ctx.addIssue({ code: 'custom', message: 'Practice, activity, answer and chat batches must be isolated' });
+    ctx.addIssue({ code: 'custom', message: 'Preset, practice, activity, answer and chat batches must be isolated' });
   if (batch.events.some(event => isGrowthEvent(event)!==(batch.formatVersion===5))) ctx.addIssue({ code:'custom',message:'Growth requires isolated format 5 batches' });
   if (batch.events.some(event => (event.type === 'writing_version') !== (batch.formatVersion === 4))) ctx.addIssue({ code: 'custom', message: 'Writing requires isolated format 4 batches' });
   if (batch.formatVersion < 3 && batch.events.some(hasTreeLookup)) ctx.addIssue({ code: 'custom', message: 'Tree lookups require batch format 3' });
@@ -153,6 +157,16 @@ export const syncBatchSchema = z.object({ product: z.literal('Lingfern'), format
 });
 export type SyncBatch = z.infer<typeof syncBatchSchema>;
 export const syncDownloadScopeSchema = z.object({ accountId: z.number().int().positive(), profileId: profileIdSchema, bindingVersion: z.string().regex(/^[\w-]{43}$/) }).strict();
+// Explicit backups are portable encrypted files, never learning events.
+export const keyBackupSchema = z.strictObject({
+  scope: syncDownloadScopeSchema,
+  vault: aiVaultBlob.extend({
+    iterations: z.literal(vaultIterations),
+    salt: aiVaultBlob.shape.salt.length(22), iv: aiVaultBlob.shape.iv.length(16),
+    data: aiVaultBlob.shape.data.min(128),
+  }),
+});
+export const keyBackupReceiptSchema = z.strictObject({ scope: syncDownloadScopeSchema, hash });
 export const syncUploadSchema = z.object({ scope: syncDownloadScopeSchema, batch: syncBatchSchema, hash }).strict();
 const blobSha = z.string().regex(/^[a-f0-9]{40}$/);
 export const syncAcknowledgementSchema = z.object({
@@ -187,8 +201,12 @@ export function canonicalJson(value: unknown): string {
   throw new Error('SYNC_INVALID_JSON');
 }
 
-export async function eventHash(event: SyncEvent) {
-  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(canonicalJson(event)));
+export function eventHash(event: SyncEvent) {
+  return contentHash(new TextEncoder().encode(canonicalJson(event)));
+}
+
+export async function contentHash(bytes: Uint8Array<ArrayBuffer>) {
+  const digest = await crypto.subtle.digest('SHA-256', bytes);
   return Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('');
 }
 
@@ -197,8 +215,7 @@ export async function validateSyncBatch(raw: unknown) {
   for (const event of batch.events) assertSyncObservation(event);
   const bytes = new TextEncoder().encode(canonicalJson(batch));
   if (bytes.byteLength > syncByteLimit) throw new Error('SYNC_CAPACITY');
-  const digest = await crypto.subtle.digest('SHA-256', bytes);
-  return { batch, bytes, hash: Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('') };
+  return { batch, bytes, hash: await contentHash(bytes) };
 }
 
 export function compareSyncEvents(a: SyncEvent, b: SyncEvent) {

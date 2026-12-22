@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { analyzeWord } from '../src/shared/morphology';
 import { convertTheory } from '../src/shared/theory-conversion';
-import { configureTheory, inferTheory, initialDisplay, morphologyFrameworks, theoryPresets, type TreeTheory } from '../src/shared/tree-theory';
+import { editorForm } from '../src/shared/tree-diagram';
+import { configureTheory, fitsTreeForm, formDefault, inferTheory, initialDisplay, morphologyFrameworks, presetNames, presetOf, theoryPresets, type TreeTheory } from '../src/shared/tree-theory';
 import { drawTree, layoutTree, projectTreeInput, projectTreeModel, renameNode, treeDiagramSchema, treeText, type TreeDiagram } from '../src/shared/tree';
 import { diagnose, surfaceNodes, syntaxTerminals, validateTransition } from '../src/shared/tree-validation';
 import { labelIndex, movementPairs } from '../src/shared/tree-movement';
@@ -25,6 +26,46 @@ const wordCases = ['unhappiness','unlockable','nationalisation','internationalis
 const hard = (tree:TreeDiagram) => diagnose(tree).filter(item=>item.kind==='constraint' || item.kind==='data');
 
 describe('project the actual parser output',()=>{
+  it.each([
+    ['Which book did Mary read?','WHNP','NP'],
+    ['Who wrote this letter?','WHNP','NP'],
+    ['Whose book did he read?','WHNP','NP'],
+    ['How many books did he buy?','WHNP','NP'],
+    ['Where did she go?','WHADVP','AdvP'],
+    ['How quickly did he run?','WHADVP','AdvP'],
+    ['How tall is John?','WHADJP','AP'],
+    ['How fast is he?','WHADJP','AP'],
+    ['How fast did he run?','WHADVP','AdvP'],
+    ['To whom did Mary give the book?','WHPP','PP'],
+  ])('projects the fronted constituent and its chain by category in %s',(sentence,tag,category)=>{
+    const base = syntax(sentence);
+    expect(treeText(base)).toContain('[SBARQ ['+tag+' ');
+    for (const config of [xbar,gb,theoryPresets['xbar-dp'],minimalist]) {
+      const tree = convertTheory(base,config);
+      const phrase = category === 'NP' && config.dp ? 'DP' : category;
+      const root = tree.nodes.find(n=>n.id===tree.root)!;
+      expect(root.label).toBe('CP');
+      expect(tree.nodes.find(n=>n.id===root.children[0])?.label).toBe(phrase+'₁');
+      expect(movementPairs(tree.nodes,tree.root)).toContainEqual(expect.objectContaining({index:1,antecedent:root.children[0]}));
+      expect(treeText(tree)).not.toMatch(/\[Wh(?:P|′)?\b/u);
+      expect(syntaxTerminals(tree)).toEqual(syntaxTerminals(base));
+    }
+  });
+  it('keeps nominal heads in feature trees and complete degree phrases in bare movement',()=>{
+    for (const text of ['Which book did Mary read?','Whose book did he read?']) {
+      expect(drawTree(text,'feature').nodes.map(n=>n.label)).toContain('WHNP|HEAD book');
+    }
+    for (const [text,label] of [['How tall is John?','tall₁'],['How many books did he buy?','books₁']]) {
+      const view = displaySyntax(drawTree(text,'bare'),true);
+      const link = movementPairs(view.nodes,view.root,{bare:true}).find(p=>p.index===1);
+      expect(view.nodes.find(n=>n.id===link?.antecedent)?.label).toBe(label);
+    }
+  });
+  it('respects written categories and distinguishes treebank and projection labels',()=>{
+    expect(treeText(drawTree('[WhP [Wh who]]'))).toBe('[WhP [Wh who]]');
+    expect(inferTheory(drawTree('[CP_i [DP_1 Kim] [IP [I past]]]'))).toMatchObject({cp:'root',dp:true,clause:'IP'});
+    expect(inferTheory(drawTree('[S [NP [N′ [N Kim]]] [VP [V left]] [SBAR [S today]]]'))).toMatchObject({cp:'off',clause:'S',framework:'xbar'});
+  });
   it.each(samples)('preserves overt terminals and stable editable IDs across analyses of %s',sentence=>{
     const tree = syntax(sentence);
     const source = structuredClone(tree);
@@ -62,14 +103,14 @@ describe('project the actual parser output',()=>{
     expect(treeText(convert('He is happy.'))).toContain('[DP [D′ [D He]]]');
   });
   it('checks the distinctions that would be lost in a relabel-only transform',()=>{
-    expect(treeText(convert('Is he happy?'))).toMatch(/C₁ Is.*T t₁.*V t₁/u);
+    expect(treeText(convert('Is he happy?'))).toMatch(/C Is₁.*T t₁.*V t₁/u);
     expect(treeText(convert('I think that he hates Bill.'))).toContain('[C that] [TP');
     expect(treeText(convert('I think he hates Bill.'))).toMatch(/think.*C ∅.*TP/u);
-    expect(treeText(convert('The professor that helped us left.'))).toMatch(/that₁.*TP t₁.*helped.*T past.*left/u);
+    expect(treeText(convert('The professor that helped us left.'))).toMatch(/DP₁.*D that.*TP t₁.*helped.*T past.*left/u);
     expect(treeText(convert('Sarah and Lisa ran up the bill.'))).toMatch(/ConjP.*Conj and.*ran.*Prt up/);
     expect(treeText(convert('The student of linguistics from London left.'))).toContain('[N student] [PP [P′ [P of]');
     expect(treeText(convert('The boy saw the man with a telescope.'))).toMatch(/V′ \[V′ \[V saw\].*man.*PP \[P′ \[P with/u);
-    expect(treeText(convert('What did Mary buy?'))).toMatch(/What₁.*did.*buy.*t₁/u);
+    expect(treeText(convert('What did Mary buy?'))).toMatch(/DP₁.*D What.*did.*buy.*t₁/u);
     expect(treeText(convert('John seems to be happy.'))).toMatch(/DP₁.*John.*seems.*TP t₁/u);
     expect(treeText(convert('John persuaded Mary to leave.'))).toMatch(/persuaded.*DP₁.*Mary.*TP PRO₁/u);
     expect(treeText(convert('John promised Mary to leave.'))).toMatch(/DP₁.*John.*promised.*Mary.*TP PRO₁/u);
@@ -91,7 +132,7 @@ describe('project the actual parser output',()=>{
     const traces = convertTheory(copies,{...full,vpSubject:true,movement:'trace'});
     expect(treeText(traces)).toContain('t₁');
     expect(treeText(copies)).toContain('⟨The girl⟩₁');
-    expect(movementPairs(copies.nodes,copies.root,{explicitOnly:true})).toHaveLength(1);
+    expect(movementPairs(copies.nodes,copies.root)).toHaveLength(1);
     const board = {...copies,analysis:{...copies.analysis!,display:{...initialDisplay,arrows:true}}};
     const withArrows = layoutTree(board);
     expect(withArrows.edges.some(edge=>edge.arrow)).toBe(true);
@@ -105,6 +146,9 @@ describe('project the actual parser output',()=>{
   it('rejects incompatible settings and respects per-category direction without reordering',()=>{
     expect(()=>configureTheory(xbar,undefined,{framework:'xbar',projection:'bare'})).toThrow('TREE_RULE');
     expect(()=>configureTheory(xbar,undefined,{branching:'nary'})).toThrow('TREE_RULE');
+    expect(()=>configureTheory(gb,undefined,{projection:'bare'})).toThrow('TREE_RULE');
+    expect(()=>configureTheory(minimalist,undefined,{projection:'full'})).toThrow('TREE_RULE');
+    expect(()=>configureTheory(basic,undefined,{projection:'full'})).toThrow('TREE_RULE');
     const japanese = syntax('[S [NP [N 私]] [VP [NP [N 本]] [V 読む]]]');
     japanese.analysis.language = 'ja';
     const projected = convertTheory(japanese,{...full,heads:{DP:'initial'}});
@@ -268,6 +312,14 @@ describe('constituent boundaries and projection decisions',()=>{
     const english=request(syntax(sample),sample,'en','xbar-full',board);
     expect(treeText(english)).toBe(treeText(convert(sample)));
     expect(english.analysis).toMatchObject({preference:basic,theory:full});
+    const lexical=request(syntax(sample),sample,'en','bare',english);
+    expect(editorForm(lexical)).toBe('bare');
+    expect(treeText(lexical)).toBe(treeText(drawTree(sample,'bare')));
+    const category=request(convert(sample,minimalist),sample,'en','minimalist',lexical);
+    expect(editorForm(category)).toBe('bare');
+    expect(category.form).toBe('constituency');
+    const back=request(english,sample,'en','xbar-full',lexical);
+    expect(editorForm(back)).toBe('xbar');
     const japanese=request(syntax('[S [NP [N 私]] [VP [NP [N 本]] [V 読む]]]'),'私 本 読む','ja','xbar',board);
     expect(japanese.analysis?.language).toBe('ja');
     expect(treeText(japanese)).toContain('[V′ [NP [N′ [N 本]]] [V 読む]]');
@@ -302,6 +354,41 @@ describe('constituent boundaries and projection decisions',()=>{
 });
 
 describe('analysis from the existing X-bar and lexical bare presentations',()=>{
+  it.each(['Mary left.','Which book did Mary read?','I think that Mary left.'])('keeps the native X-bar preset independent of CP in %s',sentence=>{
+    const {diagram,basis}=projectTreeInput(sentence,'xbar');
+    expect(presetOf(inferTheory({...diagram,basis}))).toBe('xbar');
+  });
+  it('scopes presets, custom projections and resets to the editor view',()=>{
+    for (const form of ['constituency','tag','cst','xbar','bare','ast','feature','dependency','ccg'] as const) {
+      const compatible = presetNames.filter(key=>fitsTreeForm(theoryPresets[key],'syntax',form));
+      const expected = ['constituency','tag','cst'].includes(form) ? ['basic','intro']
+        : form==='xbar' ? ['xbar','xbar-dp','xbar-full','gb'] : form==='bare' ? ['bare','minimalist'] : [];
+      expect(compatible,form).toEqual(expected);
+      if (expected.length) expect(formDefault('syntax',form)).toBe(expected[0]);
+    }
+    expect(fitsTreeForm({...xbar,projection:'simple'},'syntax','xbar')).toBe(false);
+    expect(fitsTreeForm({...gb,dp:true},'syntax','xbar')).toBe(true);
+    expect(fitsTreeForm(theoryPresets.distributed,'morphology','constituency')).toBe(true);
+  });
+  it.each([...samples,'Which book did Mary read?'])('restores the lexical BPS default for %s',sentence=>{
+    const {diagram,basis}=projectTreeInput(sentence,'bare');
+    const shown=editableTree(diagram,sentence);
+    const original={...shown,basis:{...basis!,analysis:shown.analysis}};
+    const preset=theoryPresets[formDefault('syntax','bare')];
+    expect(presetOf(inferTheory(original))).toBe('bare');
+    const projected=convertTheory(convertTheory(original,preset),minimalist);
+    const restored=convertTheory(projected,preset);
+    expect(restored.form).toBe('bare');
+    expect(presetOf(inferTheory(restored))).toBe('bare');
+    expect(treeText(displaySyntax(restored,true))).toBe(treeText(displaySyntax(original,true)));
+    expect(convertTheory(restored,minimalist).nodes).toEqual(projected.nodes);
+  });
+  it('distinguishes lexical labels from a custom category projection with the same settings',()=>{
+    const custom=configureTheory(theoryPresets.bare,undefined,{dp:true});
+    expect(presetOf(configureTheory(custom,undefined,{dp:false}))).toBeUndefined();
+    const edited=renameNode(editableTree(drawTree(sample,'bare'),sample),'n1','Lecture');
+    expect(convertTheory(edited,theoryPresets.bare).nodes).toEqual(edited.nodes);
+  });
   it.each(samples)('uses the original parse and keeps surface node IDs for %s',sentence=>{
     const traditional=syntax(sentence);
     for (const form of ['xbar','bare'] as const) {
@@ -315,6 +402,7 @@ describe('analysis from the existing X-bar and lexical bare presentations',()=>{
         expect(surfaceNodes(next).map(n=>n.id)).toEqual(surfaceNodes(current).map(n=>n.id));
         expect(hard(next)).toEqual([]);
         expect(next.form).toBe('constituency');
+        expect(editorForm(next)).toBe(config===basic ? 'constituency' : config===minimalist ? 'bare' : 'xbar');
       }
       expect(treeText(convertTheory(shown,full))).toBe(treeText(convertTheory(traditional,full)));
     }
@@ -343,9 +431,9 @@ describe('analysis from the existing X-bar and lexical bare presentations',()=>{
     expect(treeText(convert('my book'))).toMatch(/^\[DP/u);
     expect(treeText(convert('in the garden'))).toMatch(/^\[PP/u);
     expect(treeText(convert('happy'))).toBe('[AP [A′ [A happy]]]');
-    expect(treeText(convert('Who left?'))).toMatch(/Who₁.*TP t₁.*V left/u);
+    expect(treeText(convert('Who left?'))).toMatch(/DP₁.*D Who.*TP t₁.*V left/u);
     expect(treeText(convert('Which book did John read?',minimalist))).toContain('⟨Which book⟩');
-    expect(treeText(convert('They put the book on the table.'))).toMatch(/V₁ put.*V t₁\] \[PP/u);
+    expect(treeText(convert('They put the book on the table.'))).toMatch(/V put₁.*V t₁\] \[PP/u);
     const fronted='If I were you, I would stay.';
     expect(syntaxTerminals(convert(fronted))).toEqual(syntaxTerminals(syntax(fronted)));
     const deg=treeText(convert('The students are very happy.',{...full,functional:['DegP','NumP','PredP']}));
@@ -362,6 +450,8 @@ describe('analysis from the existing X-bar and lexical bare presentations',()=>{
     const analyses=readings.map(({diagram,basis,reading})=>{
       const shown=editableTree(diagram,source);
       const graph={...shown,basis:{...basis!,analysis:shown.analysis}};
+      const restored=convertTheory(convertTheory(graph,minimalist),theoryPresets.bare);
+      expect(restored.nodes).toEqual(graph.nodes);
       return {reading,tree:treeText(convertTheory(graph,full))};
     });
     expect(analyses[0].tree).not.toEqual(analyses[1].tree);

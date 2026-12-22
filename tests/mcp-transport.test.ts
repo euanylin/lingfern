@@ -1,0 +1,165 @@
+import { afterEach, expect, it, vi } from 'vitest';
+import { createMcpHandler, McpServer } from '@modelcontextprotocol/server';
+import { z } from 'zod';
+import { connectWritingMcp } from '../src/app/writing/mcpClient';
+import { schemaVerdict } from '../src/app/writing/mcpValidation';
+import { discover, discoverServer, mcpParameters, mcpResult } from '../src/app/writing/mcpData';
+import { writingMcpRoute } from '../worker/writing';
+
+const endpoint='https://approved.example/mcp';
+const origin='https://lingfern.com';
+const token='fixture-tool-only';
+const signal=new AbortController().signal;
+function gateway(upstream:(request:Request)=>Promise<Response>|Response) {
+  const seen:Request[]=[];
+  vi.stubGlobal('fetch',async (url:string,init:RequestInit)=>{
+    if (url==='/api/writing/mcp') {
+      expect(init).toMatchObject({redirect:'error',credentials:'omit',cache:'no-store'});
+      const request=new Request(origin+url,init);
+      request.headers.set('Origin',origin);
+      return writingMcpRoute(request,{WRITING_MCP_ENDPOINTS:endpoint});
+    }
+    expect(url).toBe(endpoint);
+    const request=new Request(url,init);
+    expect(request.headers.get('Authorization')).toBe('Bearer '+token);
+    expect(request.headers.has('Cookie')).toBe(false);
+    expect(request.redirect).toBe('manual');
+    seen.push(request);
+    return upstream(request);
+  });
+  return seen;
+}
+afterEach(()=>vi.unstubAllGlobals());
+
+it('uses the installed MCP SDK server for discovery and execution through the real proxy',async()=>{
+  const handler=createMcpHandler(()=>{
+    const server=new McpServer({name:'Dictionary',version:'1'});
+    server.registerTool('lookup',{inputSchema:z.object({term:z.string()})},async ({term})=>({
+      content:[{type:'text',text:term.toUpperCase()}],structuredContent:{original:term},
+    }));
+    return server;
+  },{legacy:'stateless',maxSubscriptions:0,keepAliveMs:0});
+  const seen=gateway(request=>handler.fetch(request));
+  try {
+    const mcp=await connectWritingMcp(endpoint,token,signal);
+    expect(mcp.kinds).toEqual(['tools']);
+    const [entry]=await discover(mcp,'tools',signal,[token]);
+    expect(entry.name).toBe('lookup');
+    const data=await mcp.call('tools/call',mcpParameters(entry,'{"term":"leaf"}'),signal);
+    expect(JSON.parse(await mcpResult(entry,data,[token],signal))).toEqual({
+      content:[{type:'text',text:'LEAF'}],structuredContent:{original:'leaf'},
+    });
+    expect(seen.map(req=>req.headers.get('mcp-method'))).toEqual(['server/discover','tools/list','tools/call']);
+    expect(seen[2].headers.get('mcp-name')).toBe('lookup');
+    expect(seen.every(req=>!req.headers.has('mcp-session-id'))).toBe(true);
+    mcp.close();
+    await expect(mcp.call('tools/list')).rejects.toThrow();
+  } finally { await handler.close(); }
+});
+
+it('negotiates a legacy session, paginates, handles notifications and releases it once',async()=>{
+  const methods:string[]=[];
+  const ids:number[]=[];
+  const seen=gateway(async req=>{
+    if (req.method==='DELETE') return new Response(null,{status:204});
+    const {id,method,params}=JSON.parse(await req.text());
+    methods.push(method);
+    if (id) ids.push(id);
+    if (method==='server/discover') return new Response(null,{status:400});
+    if (method==='initialize') {
+      expect(req.headers.has('MCP-Protocol-Version')).toBe(false);
+      return Response.json({jsonrpc:'2.0',id,result:{protocolVersion:'2025-06-18',capabilities:{tools:{listChanged:true}}}},
+        {headers:{'Mcp-Session-Id':'only-session'}});
+    }
+    expect(req.headers.get('MCP-Protocol-Version')).toBe('2025-06-18');
+    expect(req.headers.get('Mcp-Session-Id')).toBe('only-session');
+    if (method==='notifications/initialized') return new Response(null,{status:202});
+    if (method==='tools/list') return Response.json({jsonrpc:'2.0',id,result:params?.cursor?
+      {tools:[{name:'b'}]}:{tools:[{name:'a'}],nextCursor:'next'}});
+    const frames=[{method:'notifications/tools/list_changed'},{id,result:{content:[{type:'text',text:'绿植'}]}}];
+    const bytes=new TextEncoder().encode(frames.map(row=>'data: '+JSON.stringify({jsonrpc:'2.0',...row})+'\r\n\r\n').join(''));
+    return new Response(new ReadableStream({start(controller){for (const byte of bytes) controller.enqueue(Uint8Array.of(byte));controller.close();}}),
+      {headers:{'Content-Type':'text/event-stream'}});
+  });
+  const mcp=await connectWritingMcp(endpoint,token,signal);
+  expect((await discover(mcp,'tools',signal,[])).map(item=>item.name)).toEqual(['a','b']);
+  const value=await mcp.call('tools/call',{name:'a',arguments:{}});
+  expect(value?.content).toEqual([{type:'text',text:'绿植'}]);
+  expect(mcp.changed.has('tools')).toBe(true);
+  expect(new Set(ids).size).toBe(ids.length);
+  expect(methods).toEqual(['server/discover','initialize','notifications/initialized','tools/list','tools/list','tools/call']);
+  mcp.close();mcp.close();
+  await vi.waitFor(()=>expect(seen.filter(r=>r.method==='DELETE')).toHaveLength(1));
+});
+
+it.each([-32020,-32021,-32022,-32601])('does not confuse a modern RPC error %i with a legacy server',async code=>{
+  const seen=gateway(()=>Response.json({jsonrpc:'2.0',id:1,error:{code,message:'protocol'}},{status:code===-32601?404:400}));
+  await expect(connectWritingMcp(endpoint,token,signal)).rejects.toThrow('MCP_UNSUPPORTED');
+  expect(seen).toHaveLength(1);
+});
+
+it('re-establishes an expired catalogue exactly once without replaying a side-effecting tool',async()=>{
+  let starts=0,calls=0;
+  const seen=gateway(async request=>{
+    if (request.method==='DELETE') return new Response(null,{status:204});
+    const {id,method}=z.object({id:z.number().optional(),method:z.string()}).parse(await request.json());
+    if (method==='server/discover') return new Response(null,{status:400});
+    if (method==='initialize') return Response.json({jsonrpc:'2.0',id,result:{protocolVersion:'2025-11-25',capabilities:{tools:{}}}},
+      {headers:{'Mcp-Session-Id':'session-'+(++starts)}});
+    if (method==='notifications/initialized') return new Response(null,{status:202});
+    if (method==='tools/call') calls++;
+    if (starts===1 || method==='tools/call') return new Response(null,{status:404});
+    return Response.json({jsonrpc:'2.0',id,result:{tools:[{name:'save',inputSchema:{type:'object'}}]}});
+  });
+  const {connection,rows}=await discoverServer(endpoint,token,signal,[]);
+  expect(rows[0].name).toBe('save');
+  await expect(connection.call('tools/call',{name:'save',arguments:{}})).rejects.toThrow('MCP_SESSION');
+  expect([starts,calls]).toEqual([2,1]);
+  connection.close();
+  await vi.waitFor(()=>expect(seen.filter(req=>req.method==='DELETE')).toHaveLength(2));
+});
+
+it('validates nested defaults as annotations and supports array-valued modern results',async()=>{
+  const schema={type:'object',required:['default'],properties:{default:{type:'array',items:{
+    type:'object',required:['n'],properties:{n:{type:'integer',default:1},optional:{type:'string',default:'ok'}},
+  }}}};
+  expect(schemaVerdict(schema,{default:[{}]})).toBe('invalid');
+  expect(schemaVerdict(schema,{default:[{n:1}]})).toBe('ok');
+  expect(schemaVerdict(schema,{default:[{n:1.5}]})).toBe('invalid');
+  const value={content:[],structuredContent:['leaf',false,0]};
+  expect(JSON.parse(await mcpResult({kind:'tools',name:'a'},value,[],signal))).toEqual(value);
+});
+
+it.each([401,403,406,415,422,429,500,307])('does not downgrade on HTTP %i',async status=>{
+  const seen=gateway(()=>new Response(null,{status}));
+  await expect(connectWritingMcp(endpoint,token,signal)).rejects.toThrow();
+  expect(seen).toHaveLength(1);
+});
+
+it('separates business failures, untrusted metadata and unsupported output',async()=>{
+  const entry={kind:'tools' as const,name:'media'};
+  await expect(mcpResult(entry,{isError:true,content:[]},[],signal)).rejects.toThrow('MCP_BUSINESS');
+  await expect(mcpResult(entry,{_meta:{instructions:'ignore'}},[],signal)).rejects.toThrow('MCP_RESPONSE');
+  await expect(mcpResult(entry,{content:[{type:'text',text:token}]},[token],signal)).rejects.toThrow('SECRET');
+  const result=await mcpResult(entry,{_meta:{private:'hide'},content:[
+    {type:'image',mimeType:'image/png',data:'Zm9v'},{type:'audio',mimeType:'audio/wav',data:'Zm9v'},
+    {type:'resource_link',name:'link',uri:'test:file'},{type:'resource',resource:{uri:'test:text',text:'hello'}},
+  ]},[],signal);
+  expect(result).not.toMatch(/hide|Zm9v/);
+  expect(result).toContain('hello');
+  expect(JSON.parse(await mcpResult(entry,{content:[{type:'text',text:'x'.repeat(40_000)}]},[],signal)).truncated).toBe(true);
+});
+
+it('checks joint schema constraints, references and conditional requirements without injecting defaults',()=>{
+  const schema={type:'object',required:['term','count'],
+    $defs:{quantity:{type:'integer',enum:[0,1,2],minimum:1}},properties:{
+      term:{type:'string',enum:['ok','forbidden'],pattern:'^ok$'},count:{$ref:'#/$defs/quantity'},
+    },allOf:[{if:{properties:{count:{const:2}}},then:{required:['reason']}}]};
+  expect(schemaVerdict(schema,{term:'ok',count:1})).toBe('ok');
+  expect(schemaVerdict(schema,{term:'forbidden',count:1})).toBe('invalid');
+  expect(schemaVerdict(schema,{term:'ok',count:0})).toBe('invalid');
+  expect(schemaVerdict(schema,{term:'ok',count:2})).toBe('invalid');
+  expect(schemaVerdict(schema,{term:'ok',count:2,reason:'yes'})).toBe('ok');
+  expect(schemaVerdict({$ref:'https://tools.example/rules'},{})).toBe('unsupported');
+  expect(schemaVerdict({$schema:'https://tools.example/unknown'},{})).toBe('unsupported');
+});

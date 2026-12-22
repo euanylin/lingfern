@@ -10,7 +10,6 @@ import type { Attempt, Session } from '../data/db';
 import { isGutenbergSource } from '../shared/sourceLicence';
 import { questionSlots } from '../shared/practiceQuantity';
 import { copy } from './i18n';
-import { DeleteRecord } from './DeleteRecord';
 import { GutenbergLicence } from './GutenbergLicence';
 import { DeleteHistory } from './DeleteHistory';
 import { DisclosurePanel } from './DisclosurePanel';
@@ -71,7 +70,7 @@ function HistoryEntry({ session: s, records, locale, profileId, onChange }: Entr
       {!resume && !count && !skipped.length && <p>{t.historyEmpty}</p>}
       {records.map(r => {
         const item = items.find(item => item.question.id === r.questionId);
-        return item && <section key={r.id}><h3 lang="en">{item.question.prompt}</h3><p>{t.yourAnswer}: <span className="history-answer" lang="en">{answerText(item.question, r.answer)}</span> · <span className="result-status" data-result={r.correct === null ? undefined : r.correct ? 'correct' : 'incorrect'}>{r.correct === null ? t.unscored : r.correct ? `✓ ${t.correct}` : `× ${t.incorrect}`}</span></p><p lang={instructionLanguage(explanationText(item.question, r.answer, practiceLocale(s.lesson, locale)), practiceLocale(s.lesson, locale))}>{translateInstruction(explanationText(item.question, r.answer, practiceLocale(s.lesson, locale)), practiceLocale(s.lesson, locale))}</p>{r.aiGrade && <GradeDetails grade={r.aiGrade} locale={locale}/>}<p>{t.conditions}: {r.assistance.hintLevel}/3{teachingSupport(s.lesson, r.rootId, r.assistance.teachingProvided) ? ` · ${t.teachingProvided}` : ''}{r.assistance.dictionaryUsed ? ` · ${t.dictionaryUsed}` : ''}</p>{s.lesson.skill === 'listening' && <p>{t.playbackRequests}: {r.assistance.playbackRequests ?? 0}</p>}<time>{new Date(r.submittedAt).toLocaleString(locale)}</time>{s.status !== 'active' && <DeleteRecord locale={locale} profileId={profileId} recordId={r.syncRecordId ?? r.id} onChange={onChange}/>}</section>;
+        return item && <section key={r.id}><h3 lang="en">{item.question.prompt}</h3><p>{t.yourAnswer}: <span className="history-answer" lang="en">{answerText(item.question, r.answer)}</span> · <span className="result-status" data-result={r.correct === null ? undefined : r.correct ? 'correct' : 'incorrect'}>{r.correct === null ? t.unscored : r.correct ? `✓ ${t.correct}` : `× ${t.incorrect}`}</span></p><p lang={instructionLanguage(explanationText(item.question, r.answer, practiceLocale(s.lesson, locale)), practiceLocale(s.lesson, locale))}>{translateInstruction(explanationText(item.question, r.answer, practiceLocale(s.lesson, locale)), practiceLocale(s.lesson, locale))}</p>{r.aiGrade && <GradeDetails grade={r.aiGrade} locale={locale}/>}<p>{t.conditions}: {r.assistance.hintLevel}/3{teachingSupport(s.lesson, r.rootId, r.assistance.teachingProvided) ? ` · ${t.teachingProvided}` : ''}{r.assistance.dictionaryUsed ? ` · ${t.dictionaryUsed}` : ''}</p>{s.lesson.skill === 'listening' && <p>{t.playbackRequests}: {r.assistance.playbackRequests ?? 0}</p>}<time>{new Date(r.submittedAt).toLocaleString(locale)}</time></section>;
       })}
       {skipped.map(item => <section key={item.question.id}><h3 lang="en">{item.question.prompt}</h3><p>{messages('workspace')[locale].skipped}</p></section>)}
       </>}

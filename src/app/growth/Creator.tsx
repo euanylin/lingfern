@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import { messages } from '../../locales';
 import { removeChat, type Conversation } from '../../data/assistantChats';
 import { ChatHistory } from '../writing/ChatHistory';
+import { isImeKey } from '../SingleLineField';
 import { useChatScroll } from '../api/useChatScroll';
 import { ChatReply } from '../writing/ChatReply';
 import { ChangeReceipt, ChatFeedback, ChatProgress, ChatSubmit, ReplyActions, JumpToLatest } from '../writing/ChatControls';
@@ -13,10 +14,12 @@ import type { Prepared } from '../../growth/assets';
 import { isBuiltin } from '../../growth/catalogue';
 import type { Locale } from '../../shared/locale';
 import { containsCredential } from '../../shared/assistant';
-import { assistantMessages, assistantQuestion, writingAiRequest, writingConversationLimit, writingMessageLimit, type WritingMessage } from '../../shared/writingAi';
+import { assistantMessages, assistantQuestion, writingReadOnly, writingConversationLimit, writingMessageLimit, type WritingMessage } from '../../shared/writingAi';
 import { AssistantModelPicker, AssistantModelSettings, useAssistantModels } from '../api/AssistantModels';
-import { replyFailureText, validatedReply } from '../api/provider';
-import { useAssistantRequests } from '../api/request';
+import { replyFailureText, resolveMcp, validatedReply } from '../api/provider';
+import { modelConnection, prepareAssistant } from '../api/agent';
+import { useAssistantMcp } from '../api/AssistantMcp';
+import { useAssistantRequests, useRecipientHistory } from '../api/request';
 import { growthCopy, localWork, problem, workColors, workName } from './copy';
 import { previewAt } from '../../growth/progress';
 import { Artwork } from './Artwork';
@@ -50,14 +53,22 @@ export default function Creator({draft,change,profileId,locale,revision,original
   const api=useAssistantModels(profileId,()=>setError(w.error));
   const trigger=useRef<HTMLButtonElement>(null);
   const back=useRef<HTMLButtonElement>(null);
-  const [config,setConfig]=useState(false);
+  const mcpTrigger=useRef<HTMLButtonElement>(null);
+  const [config,setConfig]=useState<'models'|'mcp'>();
   const [browsing,browse]=useState(false);
   const scope={profileId,area:'growth' as const,target:work.id};
   useLayoutEffect(()=>{if(config)back.current?.focus();},[config]);
-  function finishConfig(){setConfig(false);requestAnimationFrame(()=>trigger.current?.focus());}
+  function finishConfig(){
+    const source=config==='mcp'?mcpTrigger:trigger;
+    setConfig(undefined);
+    requestAnimationFrame(()=>source.current?.focus({preventScroll:true}));
+  }
   const [saved]=useState(()=>!original && composer.current?.id===work.id?composer.current:undefined);
   const [text,setText]=useState(saved?.text??'');
   const [reference,based]=useState(saved?.reference??(!isBuiltin(work.id) && !original));
+  // A blank design discussion must not inherit the open artwork's conversation.
+  const [ideas,setIdeas]=useState<WritingMessage[]>([]);
+  const thread=reference?history:ideas;
   const [pending,ask]=useState(saved?.question);
   const question=pending?.owner===work && pending.model===api.selectedModel?pending.detail:undefined;
   const input=useRef<HTMLTextAreaElement>(null);
@@ -66,12 +77,12 @@ export default function Creator({draft,change,profileId,locale,revision,original
   // Keep the brief during a visit, but never credentials, attachments or
   // permission to transmit them when the user switches tools.
   useLayoutEffect(()=>{composer.current={id:work.id,text:text || (running && submitted) || '',reference,question:pending};},[composer,work.id,text,running,submitted,reference,pending]);
-  const {thread:log,pinThread,jump}=useChatScroll(!config,running,question ?? history.at(-1));
+  const {thread:log,pinThread,jump}=useChatScroll(!config,running,question ?? thread.at(-1));
   useLayoutEffect(()=>{
-    if(running || config || (!question && !history.length))return;
+    if(running || config || (!question && !thread.length))return;
     input.current?.parentElement?.scrollIntoView({block:'nearest',behavior:'instant'});
     if(question && !matchMedia('(pointer:coarse)').matches)input.current?.focus({preventScroll:true});
-  },[question,running,config,history]);
+  },[question,running,config,thread]);
   const response=useRef<HTMLDivElement>(null);
   useLayoutEffect(()=>{
     if(error || status || running)response.current?.scrollIntoView({block:'nearest',behavior:'instant'});
@@ -80,27 +91,32 @@ export default function Creator({draft,change,profileId,locale,revision,original
   const [attachmentSource,sendImages]=useState<Work>();
   const attach=attachmentSource===work;
   const requests=useAssistantRequests(profileId,api.active);
+  const recipientHistory=useRecipientHistory(work.id+'/'+chatId,history,api.active);
+  const mcp=useAssistantMcp(locale,profileId,api,w,work.id+'/'+chatId+'/'+reference,cancel);
   const images=Object.values(work.assets??{}).some(s=>s.startsWith('data:image/'));
-  const secrets=api.credentials.map(c=>c.key);
+  const secrets=api.secrets;
   const brief:Brief={category:reference?work.category:undefined,description:text.trim(),locale,reference,clarification:question,
     ...(reference && artworkIntent(question?.request??text,work)),
-    ...(reference && !question && assistantQuestion(text) && {readOnly:true}),
+    ...(!question && (assistantQuestion(text) || writingReadOnly(text)) && {readOnly:true}),
     decide:text.trim()===t.decide || undefined};
   const version=revision.current;
   const credential=api.active?.credential;
   const recipient=useRef(credential);
+  const priorModel=useRef(api.selectedModel);
   const source=useRef(work);
   useLayoutEffect(()=>{
     const prior=recipient.current;
     recipient.current=credential;
-    const switched=prior && (prior.id!==credential?.id || prior.key!==credential.key || prior.baseUrl!==credential.baseUrl);
+    const switched=prior && (priorModel.current!==api.selectedModel || prior.id!==credential?.id || prior.key!==credential.key || prior.baseUrl!==credential.baseUrl || prior.apiMode!==credential.apiMode || prior.authHeader!==credential.authHeader);
+    priorModel.current=api.selectedModel;
     if(switched || source.current!==work){
       source.current=work;
+      setIdeas([]);
       remember(last=>!switched && last?.owner===work?last:undefined);
       ask(undefined);sendImages(undefined);setError('');show('');
       setRepair(original && {value:original,imported:true});
     }
-  },[credential,original,work]);
+  },[credential,original,work,api.selectedModel]);
   useLayoutEffect(()=>{requests.cancel('scope');},[requests,version,chatId]);
   function cancel(){requests.cancel();}
   async function copy(){
@@ -128,25 +144,30 @@ export default function Creator({draft,change,profileId,locale,revision,original
     let raw='';
     // Regeneration starts from the same input, not from its previous output.
     const base=request.base??{...localWork(work,t),colors:workColors(work,draft.look,draft.brand)};
-    const prior=request.context??history;
+    const prior=request.context??(request.brief.reference?history:ideas);
     const repeat={brief:request.brief,repair:request.repair,base,context:prior};
     pinThread.current=true;
     remember({...repeat,owner:work,submitted:text});setText('');start(true);setChecking(false);setError('');show('');
     try{
       const {item,credential}=active;
-      const {content,attachments,canAsk}=assistantInput(request.brief,base,reference && attach && (!request.base || request.base.assets===work.assets),request.repair?.value);
-      if(content.length>writingConversationLimit)throw new WorkError('JSON','large');
-      guardPrompt(content,secrets);
-      const messages=assistantMessages(request.brief.reference?prior:[],content,8,4000);
-      guardPrompt(JSON.stringify(messages.slice(0,-1)),secrets);
-      if(content.length>writingMessageLimit){
-        const end=writingMessageLimit-Number(/[\uD800-\uDBFF]/.test(content[writingMessageLimit-1]));
-        messages.splice(-1,1,{role:'user',content:content.slice(0,end)},{role:'user',content:content.slice(end)});
-      }
-      const body=writingAiRequest.parse({provider:item.provider,model:item.model,anthropicMaxTokens:item.anthropicMaxTokens,baseUrl:item.baseUrl,key:credential.key,
-        messages,attachments,...(request.brief.readOnly && !request.repair && {intent:'ask'}),
-        ...(api.selectedEffort && {effort:api.selectedEffort,adaptive:item.effort?.adaptive})});
-      const result=await validatedReply('/api/ai/growth',body,signal,async text=>{
+      const {content:task,attachments,canAsk}=assistantInput(request.brief,base,reference && attach && (!request.base || request.base.assets===work.assets),request.repair?.value);
+      const prepare=(externalToolResult?:string)=>{
+        const content=externalToolResult ? task+'\n\n'+JSON.stringify({externalToolResult}) : task;
+        if(content.length>writingConversationLimit)throw new WorkError('JSON','large');
+        guardPrompt(content,secrets);
+        const messages=assistantMessages(request.brief.reference?recipientHistory(prior):prior,content,8,4000);
+        guardPrompt(JSON.stringify(messages.slice(0,-1)),secrets);
+        if(content.length>writingMessageLimit){
+          const end=writingMessageLimit-Number(/[\uD800-\uDBFF]/.test(content[writingMessageLimit-1]));
+          messages.splice(-1,1,{role:'user',content:content.slice(0,end)},{role:'user',content:content.slice(end)});
+        }
+        return prepareAssistant({...modelConnection(item,credential,api.selectedEffort,api.fast),
+          messages,attachments,...(request.brief.readOnly && !request.repair && {intent:'ask' as const})});
+      };
+      const resultData=await resolveMcp(request.base ? undefined : mcp.take(),'/api/ai/growth',prepare,signal,()=>{
+        if(!current())throw Error('STALE');
+      });
+      const result=await validatedReply('/api/ai/growth',prepare(resultData),signal,async text=>{
         if(!current())throw Error('STALE');
         setChecking(true);
         raw=text;
@@ -162,9 +183,9 @@ export default function Creator({draft,change,profileId,locale,revision,original
         guardPrompt(content,secrets);
         const reply:WritingMessage={role:'assistant',content};
         remember({...repeat,owner:work,reply});
-        onHistory({id:chatId??crypto.randomUUID(),updated:Date.now(),messages:[
-          ...prior,{role:'user',content:request.brief.description},reply,
-        ]});
+        const messages:WritingMessage[]=[...prior,{role:'user',content:request.brief.description},reply];
+        if (request.brief.reference) onHistory({id:chatId??crypto.randomUUID(),updated:Date.now(),messages});
+        else setIdeas(messages.slice(-16));
         ask(undefined);setRepair(undefined);sendImages(undefined);
         return;
       }
@@ -179,8 +200,7 @@ export default function Creator({draft,change,profileId,locale,revision,original
       const reply:WritingMessage={role:'assistant',content:t.changes+' · '+result.work.name};
       remember({...repeat,owner:result.work,reply});
       setRepair(undefined);based(true);ask(undefined);show('');sendImages(undefined);
-      const transcript=request.brief.reference?prior:[];
-      onDraft(result,request.brief.reference,[...transcript,...conversation(request.brief.clarification),{role:'user',content:request.brief.description||t.fix},
+      onDraft(result,request.brief.reference,[...prior,...conversation(request.brief.clarification),{role:'user',content:request.brief.description||t.fix},
         reply],!!original && !!request.repair?.imported);
     }catch(e){
       if(!current())return;
@@ -209,17 +229,18 @@ export default function Creator({draft,change,profileId,locale,revision,original
   function mode(value:boolean){
     if(value===reference)return;
     pinThread.current=true;
-    based(value);ask(undefined);sendImages(undefined);show('');setError('');remember(undefined);
+    based(value);setIdeas([]);ask(undefined);sendImages(undefined);show('');setError('');remember(undefined);
     setRepair(!value && original?{value:original,imported:true}:undefined);
   }
-  return <div key={config?'models':'composer'} className="growth-create writing-panel" aria-busy={!api.ready || running}>
+  return <div key={config??'composer'} className="growth-create writing-panel" aria-busy={!api.ready || running}>
+    {mcp.panel}
     {config?<div className="writing-chat growth-models" onKeyDown={e=>{
-      if(e.key==='Escape' && !e.defaultPrevented)finishConfig();
+      if(e.key==='Escape' && !e.defaultPrevented && !isImeKey(e.nativeEvent)){e.preventDefault();finishConfig();}
     }}>
       <button type="button" ref={back} className="growth-text" onClick={finishConfig} aria-label={w.back+' · '+t.create}>
         <WritingIcon name="back"/>{t.create}
       </button>
-      <AssistantModelSettings api={api} t={w} locale={locale} visible onDone={finishConfig}/>
+      {config==='mcp'?mcp.settings(finishConfig):<AssistantModelSettings api={api} t={w} locale={locale} visible onDone={finishConfig}/>}
     </div>:<>
       <div className="view-switch" role="group" aria-label={t.create}>
         <button type="button" aria-pressed={!reference} disabled={running} onClick={()=>mode(false)}>{t.blank}</button>
@@ -239,7 +260,7 @@ export default function Creator({draft,change,profileId,locale,revision,original
         setRepair(undefined);setError('');show('');
       }}/>}
       <div ref={log} className="growth-chat" role="log" tabIndex={0} aria-label={t.create}>
-        {[...(reference?history:[]),...conversation(question)].map((m,i)=>m.role==='assistant'
+        {[...thread,...conversation(question)].map((m,i)=>m.role==='assistant'
           ? <div key={i} className="writing-chat-message" data-role={m.role}>
               {change?.line===m ? <ChangeReceipt t={w} label={<span>{t.changes} · <bdi>{work.name}</bdi></span>}
                 disabled={change.locked} undoLabel={w.undo+' · '+w.assistant} undo={()=>{if(version===revision.current)change.undo();}}>
@@ -252,7 +273,7 @@ export default function Creator({draft,change,profileId,locale,revision,original
                 </div>}
               </ChangeReceipt> : <div dir="auto"><ChatReply text={m.content}/></div>}
               <ReplyActions locale={locale} text={m.content} disabled={blocked || running}
-                regenerate={retry?.reply===m && m===history.at(-1) ? ()=>void send(retry) : undefined}/>
+                regenerate={retry?.reply===m && m===thread.at(-1) ? ()=>void send(retry) : undefined}/>
             </div>
           : <p key={i} className="writing-chat-message" dir="auto" data-role={m.role}>{m.content}</p>)}
         {submitted && (running || stopped || error) && !containsCredential(submitted,secrets) &&
@@ -262,6 +283,7 @@ export default function Creator({draft,change,profileId,locale,revision,original
         void send({brief:{...brief,description:t.decide,decide:true}});
       }}>{t.decide}</button>}
       <div className="writing-chat-compose">
+        {mcp.chip(running)}
         <textarea ref={input} rows={4} dir="auto" aria-label={t.description} placeholder={t.description} maxLength={4000}
           value={text} onChange={e=>{
             setText(e.target.value);show('');setError('');
@@ -277,15 +299,15 @@ export default function Creator({draft,change,profileId,locale,revision,original
         <div className="writing-compose-actions">
           <div className="writing-compose-options growth-agent-bar">
             <JumpToLatest label={w.jumpLatest} jump={jump}/>
-            {api.ready && <AssistantModelPicker api={api} t={w} trigger={trigger} disabled={running} onOpen={()=>setConfig(true)}/>}
+            {api.ready && <AssistantModelPicker api={api} t={w} trigger={trigger} disabled={running} onOpen={()=>setConfig('models')}/>}
             {!!api.available.length && <button type="button" aria-label={w.models} title={w.models} className="growth-icon growth-setup writing-icon-button"
-              disabled={running} onClick={()=>setConfig(true)}><WritingIcon name="sliders"/></button>}
+              disabled={running} onClick={()=>setConfig('models')}><WritingIcon name="sliders"/></button>}
           </div>
           <ChatSubmit t={w} stop={running ? cancel : undefined} disabled={blocked || !text.trim()} send={()=>void send({brief})}/>
         </div>
       </div>
       {(running || api.error || error || status || repair) && <div className="growth-actions growth-response" ref={response}>
-        {running ? <ChatProgress label={checking ? w.checkingReply : w.running}/>
+        {running ? <ChatProgress label={checking ? w.checkingReply : requests.label(w)??w.running}/>
           : error || api.error || stopped ? <ChatFeedback t={w} error={error || (api.error ? w.error : '')} status={messages('structure')[locale].stopped}
               retry={retry && !retry.reply ? ()=>void send(retry) : undefined} disabled={blocked}
               edit={retry && !retry.reply && text ? ()=>input.current?.focus() : undefined}>
@@ -294,6 +316,7 @@ export default function Creator({draft,change,profileId,locale,revision,original
           : <>{status && <span role="status" className="muted">{status==='copiedReference'?t.copied+' · '+t.uploaded:t.copied}</span>}{repairAction}</>}
       </div>}
       <div className="growth-actions">
+        <button type="button" ref={mcpTrigger} className="button" disabled={running || !api.ready || api.switching} onClick={()=>setConfig('mcp')}>{w.mcp}</button>
         <button type="button" className="button" onClick={()=>void copy()} disabled={running || !api.ready}>{t.copy}</button>
       </div>
     </>}

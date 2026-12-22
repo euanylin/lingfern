@@ -1,0 +1,222 @@
+# Surface form, stem/category, successive suffixes and output categories.
+# Suffixes use the lexical allomorph before outer edits. Features after | are required.
+# Never used to build the lexicon, choose suffixes or compute weights.
+[derivation]
+balıkçılık balık/N çı/N lık/N
+madencilik maden/N ci/N lik/N
+çiçekçilik çiçek/N çi/N lik/N
+ormancılık orman/N cı/N lık/N
+hayvancılık hayvan/N cı/N lık/N
+denizcilik deniz/N ci/N lik/N
+gazetecilik gazete/N ci/N lik/N
+ticaretçilik ticaret/N çi/N lik/N
+müzikçilik müzik/N çi/N lik/N
+fırıncılık fırın/N cı/N lık/N
+tarihçilik tarih/N çi/N lik/N
+işçilik iş/N çi/N lik/N
+demircilik demir/N ci/N lik/N
+dokumacılık dokuma/N cı/N lık/N
+bankacılık banka/N cı/N lık/N
+iktisatçılık iktisat/N çı/N lık/N
+arıcılık arı/N cı/N lık/N
+avcılık av/N cı/N lık/N
+kuşçuluk kuş/N çu/N luk/N
+fırsatçılık fırsat/N çı/N lık/N
+umutsuzluk umut/N suz/Adj luk/N
+işsizlik iş/N siz/Adj lik/N
+çaresizlik çare/N siz/Adj lik/N
+adaletsizlik adalet/N siz/Adj lik/N
+huzursuzluk huzur/N suz/Adj luk/N
+susuzluk su/N suz/Adj luk/N
+dikkatsizlik dikkat/N siz/Adj lik/N
+parasızlık para/N sız/Adj lık/N
+sınırsızlık sınır/N sız/Adj lık/N
+tatsızlık tat/N sız/Adj lık/N
+sessizlik ses/N siz/Adj lik/N
+güçsüzlük güç/N süz/Adj lük/N
+bilinçsizlik bilinç/N siz/Adj lik/N
+renksizlik renk/N siz/Adj lik/N
+kuralsızlık kural/N sız/Adj lık/N
+akılsızlık akıl/N sız/Adj lık/N
+şanssızlık şans/N sız/Adj lık/N
+evsizlik ev/N siz/Adj lik/N
+sağlıksızlık sağlık/N sız/Adj lık/N
+dengesizlik denge/N siz/Adj lik/N
+hızlılık hız/N lı/Adj lık/N
+suçluluk suç/N lu/Adj luk/N
+yaşlılık yaş/N lı/Adj lık/N
+kararlılık karar/N lı/Adj lık/N
+başarılılık başarı/N lı/Adj lık/N
+farklılık fark/N lı/Adj lık/N
+haklılık hak/N lı/Adj lık/N
+bağımlılık bağım/N lı/Adj lık/N
+değerlilik değer/N li/Adj lik/N
+canlılık can/N lı/Adj lık/N
+sadeleşme sade/Adj leş/V me/N
+özelleştirme özel/Adj leş/V tir/V me/N
+millileştirme milli/Adj leş/V tir/V me/N
+modernleşme modern/Adj leş/V me/N
+sanayileşme sanayi/N leş/V me/N
+demokratikleşme demokratik/Adj leş/V me/N
+merkezileşme merkezi/Adj leş/V me/N
+küreselleşme küresel/Adj leş/V me/N
+kentleşme kent/N leş/V me/N
+kolaylaştırma kolay/Adj laş/V tır/V ma/N
+uzaklaştırma uzak/Adj laş/V tır/V ma/N
+zorlaştırma zor/Adj laş/V tır/V ma/N
+yaygınlaşma yaygın/Adj laş/V ma/N
+yakınlaşma yakın/Adj laş/V ma/N
+gerçekleşme gerçek/Adj leş/V me/N
+esmerleşme esmer/Adj leş/V me/N
+derinleşme derin/Adj leş/V me/N
+kalınlaşma kalın/Adj laş/V ma/N
+yabancılaşma yabancı/Adj laş/V ma/N
+şeffaflaşma şeffaf/Adj laş/V ma/N
+paketleme paket/N le/V me/N
+numaralama numara/N la/V ma/N
+sıralama sıra/N la/V ma/N
+depolama depo/N la/V ma/N
+gruplama grup/N la/V ma/N
+kodlama kod/N la/V ma/N
+programlama program/N la/V ma/N
+tuzlama tuz/N la/V ma/N
+etiketleme etiket/N le/V me/N
+arşivleme arşiv/N le/V me/N
+
+[inflection]
+kütüphanelerimizden kütüphane/N ler/N imiz/N den/N | Number=Plur Person[psor]=1 Number[psor]=Plur Case=Abl
+dağlarınıza dağ/N lar/N ınız/N a/N | Number=Plur Person[psor]=2 Number[psor]=Plur Case=Dat
+köylerimizde köy/N ler/N imiz/N de/N | Number=Plur Person[psor]=1 Case=Loc
+ailelerinizle aile/N ler/N iniz/N le/N | Number=Plur Person[psor]=2 Case=Ins
+bahçelerimde bahçe/N ler/N im/N de/N | Person[psor]=1 Case=Loc
+masalarımızı masa/N lar/N ımız/N ı/N | Number=Plur Person[psor]=1 Case=Acc
+dostlarımızın dost/N lar/N ımız/N ın/N | Number=Plur Person[psor]=1 Case=Gen
+sorularınıza soru/N lar/N ınız/N a/N | Number=Plur Person[psor]=2 Case=Dat
+oyuncaklarımızdan oyuncak/N lar/N ımız/N dan/N | Case=Abl
+kapısında kapı/N sı/N nda/N | Person[psor]=3 Case=Loc
+köprüsünden köprü/N sü/N nden/N | Person[psor]=3 Case=Abl
+odasında oda/N sı/N nda/N | Person[psor]=3 Case=Loc
+penceremizden pencere/N miz/N den/N | Person[psor]=1 Case=Abl
+sandalyesine sandalye/N si/N ne/N | Person[psor]=3 Case=Dat
+çantasını çanta/N sı/N nı/N | Person[psor]=3 Case=Acc
+çantamızın çanta/N mız/N ın/N | Person[psor]=1 Case=Gen
+göğsümde göğüs/N üm/N de/N | Person[psor]=1 Case=Loc
+burnumdan burun/N um/N dan/N | Person[psor]=1 Case=Abl
+omuzlarımdan omuz/N lar/N ım/N dan/N | Person[psor]=1 Case=Abl
+ağzımızda ağız/N ımız/N da/N | Person[psor]=1 Case=Loc
+devlete devlet/N e/N | Case=Dat
+sokaktan sokak/N tan/N | Case=Abl
+yüreğimizde yürek/N imiz/N de/N | Person[psor]=1 Case=Loc
+kulağımızdan kulak/N ımız/N dan/N | Person[psor]=1 Case=Abl
+dolabımda dolap/N ım/N da/N | Person[psor]=1 Case=Loc
+ekmeğimizi ekmek/N imiz/N i/N | Person[psor]=1 Case=Acc
+kanadından kanat/N ı/N ndan/N | Person[psor]=3 Case=Abl
+otobüslerle otobüs/N ler/N le/N | Number=Plur Case=Ins
+göllerinizde göl/N ler/N iniz/N de/N | Person[psor]=2 Case=Loc
+çayımızla çay/N ımız/N la/N | Person[psor]=1 Case=Ins
+kaldınız kal/V dı/V nız/V | Tense=Past Person=2 Number=Plur
+açtık aç/V tı/V k/V | Tense=Past Person=1 Number=Plur
+döndüm dön/V dü/V m/V | Tense=Past Person=1 Number=Sing
+koştunuz koş/V tu/V nuz/V | Tense=Past Person=2 Number=Plur
+sevdin sev/V di/V n/V | Tense=Past Person=2 Number=Sing
+bitti bit/V ti/V | Tense=Past Person=3 Number=Sing
+yıkadılar yıka/V dı/V lar/V | Tense=Past Person=3 Number=Plur
+güldük gül/V dü/V k/V | Tense=Past Person=1 Number=Plur
+buluşmuşuz buluş/V muş/V uz/V | Evident=Nfh Person=1 Number=Plur
+duymuşsunuz duy/V muş/V sunuz/V | Evident=Nfh Person=2
+satmışlar sat/V mış/V lar/V | Evident=Nfh Person=3
+bakıyoruz bak/V ıyor/V uz/V | Aspect=Prog Person=1 Number=Plur
+konuşuyorsunuz konuş/V uyor/V sunuz/V | Aspect=Prog Person=2
+izliyorum izle/V iyor/V um/V | Aspect=Prog Person=1 Number=Sing
+anlıyorsun anla/V ıyor/V sun/V | Aspect=Prog Person=2
+yürüyoruz yürü/V yor/V uz/V | Aspect=Prog Person=1
+göreceğiz gör/V ecek/V iz/V | Tense=Fut Person=1 Number=Plur
+korkacağım kork/V acak/V ım/V | Tense=Fut Person=1 Number=Sing
+uçacaksınız uç/V acak/V sınız/V | Tense=Fut Person=2
+öğrenecekler öğren/V ecek/V ler/V | Tense=Fut Person=3
+çalışırım çalış/V ır/V ım/V | Aspect=Hab Person=1
+bulursun bul/V ur/V sun/V | Aspect=Hab Person=2
+düşeriz düş/V er/V iz/V | Aspect=Hab Person=1
+sorarlar sor/V ar/V lar/V | Aspect=Hab Person=3
+ödemedim öde/V me/V di/V m/V | Polarity=Neg Tense=Past Person=1
+unutmadınız unut/V ma/V dı/V nız/V | Polarity=Neg Tense=Past Person=2
+seçmeyeceğiz seç/V me/V yecek/V iz/V | Polarity=Neg Tense=Fut Person=1
+düşünmüyoruz düşün/V me/V üyor/V uz/V | Polarity=Neg Aspect=Prog Person=1
+almazsın al/V ma/V z/V sın/V | Polarity=Neg Aspect=Hab Person=2
+ağlamayacaklar ağla/V ma/V yacak/V lar/V | Polarity=Neg Tense=Fut Person=3
+
+[mixed]
+gençliğimizde genç/Adj lik/N imiz/N de/N | Person[psor]=1 Case=Loc
+çocukluğumdan çocuk/N luk/N um/N dan/N | Person[psor]=1 Case=Abl
+dostluklarımızı dost/N luk/N lar/N ımız/N ı/N | Number=Plur Person[psor]=1 Case=Acc
+yazlıklarımızda yaz/N lık/N lar/N ımız/N da/N | Case=Loc
+anneliğin anne/N lik/N in/N | Case=Gen
+özgürlüğümüz özgür/Adj lük/N ümüz/N | Person[psor]=1 Number[psor]=Plur
+kardeşliğimizi kardeş/N lik/N imiz/N i/N | Person[psor]=1 Case=Acc
+vatandaşlıktan vatandaş/N lık/N tan/N | Case=Abl
+temizliğe temiz/Adj lik/N e/N | Case=Dat
+hastalıklarımızdan hasta/Adj lık/N lar/N ımız/N dan/N | Case=Abl
+oyuncularımız oyun/N cu/N lar/N ımız/N | Person[psor]=1
+mühendisliğinde mühendis/N lik/N i/N nde/N | Person[psor]=3 Case=Loc
+güneşliklerden güneş/N lik/N ler/N den/N | Number=Plur Case=Abl
+kitapçılardan kitap/N çı/N lar/N dan/N | Number=Plur Case=Abl
+madencilerimiz maden/N ci/N ler/N imiz/N | Person[psor]=1
+yolcularınıza yol/N cu/N lar/N ınız/N a/N | Person[psor]=2 Case=Dat
+sanatçıların sanat/N çı/N lar/N ın/N | Number=Plur Case=Gen
+sporcuların spor/N cu/N lar/N ın/N | Number=Plur Case=Gen
+simitçilerden simit/N çi/N ler/N den/N | Number=Plur Case=Abl
+taksicilerle taksi/N ci/N ler/N le/N | Number=Plur Case=Ins
+balıkçıların balık/N çı/N lar/N ın/N | Number=Plur Case=Gen
+görevlilerden görev/N li/N ler/N den/N | Number=Plur Case=Abl
+köylülerimiz köy/N lü/N ler/N imiz/N | Person[psor]=1
+kömürcülerde kömür/N cü/N ler/N de/N | Number=Plur Case=Loc
+şekersizlerden şeker/N siz/Adj ler/Adj den/Adj | Case=Abl
+zenginleştiler zengin/Adj leş/V ti/V ler/V | Tense=Past Person=3
+fakirleşti fakir/Adj leş/V ti/V | Tense=Past Person=3
+sessizleşti ses/N siz/Adj leş/V ti/V | Tense=Past Person=3
+iyileştim iyi/Adj leş/V ti/V m/V | Tense=Past Person=1
+hızlandı hız/N lan/V dı/V | Tense=Past Person=3
+suluyoruz su/N la/V uyor/V uz/V | Aspect=Prog Person=1
+başladınız baş/N la/V dı/V nız/V | Tense=Past Person=2
+planlayacağız plan/N la/V yacak/V ız/V | Tense=Fut Person=1
+hesaplayacaklar hesap/N la/V yacak/V lar/V | Tense=Fut Person=3
+imzaladım imza/N la/V dı/V m/V | Tense=Past Person=1
+gecikmeler gecik/V me/N ler/N | Number=Plur
+açıklamalarda açık/Adj la/V ma/N lar/N da/N | Number=Plur Case=Loc
+denemelerden dene/V me/N ler/N den/N | Number=Plur Case=Abl
+incelemelerimizde incele/V me/N ler/N imiz/N de/N | Person[psor]=1 Case=Loc
+görüşmelerde görüş/V me/N ler/N de/N | Number=Plur Case=Loc
+[ambiguity]
+defteri defter/N i/N | Case=Acc
+kolu kol/N u/N | Case=Acc
+bebekleri bebek/N ler/N i/N | Number=Plur Case=Acc
+verileri veri/N ler/N i/N | Number=Plur Case=Acc
+yolları yol/N lar/N ı/N | Number=Plur Case=Acc
+doktorun doktor/N un/N | Case=Gen
+babanın baba/N nın/N | Case=Gen
+bileti bilet/N i/N | Case=Acc
+başını baş/N ı/N nı/N | Person[psor]=3 Case=Acc
+ceketin ceket/N in/N | Case=Gen
+yüzüm yüz/N üm/N | Person[psor]=1
+kalemi kalem/N i/N | Case=Acc
+evleri ev/N ler/N i/N | Case=Acc Number=Plur
+sorunu sorun/N u/N | Case=Acc
+suyu su/N yu/N | Case=Acc
+öğretmenin öğretmen/N in/N | Case=Gen
+okuma oku/V ma/N
+dolma dol/V ma/N
+alış al/V ış/N
+yazar yaz/V ar/V | Aspect=Hab Person=3
+
+[simple]
+elma masa kapı kedi köpek kalem perde nehir güneş orman
+merdiven sabun şişe kuzu tarih lokum papatya demir yağmur kiraz
+çorap deniz kitap park pencere adres şehir saat otobüs sandalye
+çanta eldiven anahtar paket limon yastık dolap havuç makas kaşık
+insan makine bahçe çilek gölge pilav radyo gündüz ayna bayrak
+[unknown]
+zıpröm bekçur löşpen dövnap buralpız ğamlar şuğger diğzon nöftem şoprak
+bröşler çöğvün taypılar kıvçığı zürmbükler ğıpmızda zortkemin jültrenim zıgfrakçı moçgünler
+qzpxler zqvimizden xğlarımda vümkixler şekqizlik xebçelik öbqıçılar zarpqlık mştxde vrqünü
+böğşmüyoruz zgtrmışlar xğramıyorum grkşacağız köxünmüş kıçqılımlar zxvlikten zqvvleşme txğirsin qxzılsın
+pxvkan ctzlup büğfret döşvürtükler tçnyacaklar kırtşmız trözjülüğün brşgümde müştqaqçılar çığqızı

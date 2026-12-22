@@ -3,13 +3,16 @@ import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'rea
 import { saveWritingEdits } from '../../data/writing';
 import { removeChat, sameConversation, saveChat, type Conversation } from '../../data/assistantChats';
 import { writingFields, writingLimit, type WritingRevision } from '../../shared/writing';
+import { modelConnection } from '../api/agent';
 import { assistantTurn } from '../api/turn';
+import { useAssistantMcp } from '../api/AssistantMcp';
 import { useAssistantRequests, type AssistantRequest } from '../api/request';
 import { writingSkillLabels, writingSkillRun, writingSkills } from './skillContext';
 import { messages } from '../../locales';
 import { assistantQuestion, assistantSource, suggestionsRequested, formatOnlyRequest, writingMessageLimit, writingPlan, writingWindow, writingFormatRequest, writingReadOnly, splitChatExhibits, showsChatExhibit, type ChatExhibit, type WritingFormat, type WritingMessage } from '../../shared/writingAi';
 import { addAttachments, attachmentLabel, providerAttachments, type AttachmentFailure, type LocalAttachment } from './attachments';
 import { AssistantHeader } from './AssistantHeader';
+import { isImeKey } from '../SingleLineField';
 import { ChatHistory } from './ChatHistory';
 import { ChatFeedback, ChatSubmit, ChatProgress, ReplyActions } from './ChatControls';
 import { containsCredential } from '../../shared/assistant';
@@ -30,15 +33,15 @@ import type { Locale } from '../../shared/locale';
 import { replyFailureText } from '../api/provider';
 import type { WritingCopy } from './copy';
 import type { WordTargets } from '../../shared/wordAssistant';
-import type { DocumentSelection } from './offsets';
+import type { DocumentCursor, DocumentSelection } from './offsets';
 import './assistant.css';
 
 type ConversationMessage = WritingMessage & { proposalCount?: number };
 
-function Assistant({ profileId, removedSkills, locale, document, selection, blocked, t, onApplied, onClose, clearSelection, resizing, onReady }: {
-  profileId: string; removedSkills?: string[]; locale: Locale; document?: WritingRevision; selection?: DocumentSelection | null;
+function Assistant({ profileId, removedSkills, locale, document, selection, blocked, t, onApplied, onClose, clearSelection, resizing, onReady, visible }: {
+  profileId: string; removedSkills?: string[]; locale: Locale; document?: WritingRevision; selection?: DocumentSelection | DocumentCursor | null;
   blocked: boolean; t: WritingCopy; onApplied: (rows: WritingRevision[], open?: string) => Promise<boolean>;
-  clearSelection: () => void; resizing: boolean; onClose: () => void; onReady: (ready: boolean) => void;
+  clearSelection: () => void; resizing: boolean; onClose: () => void; onReady: (ready: boolean) => void; visible: boolean;
 }) {
   const [error, setError] = useState('');
   const api = useAssistantModels(profileId, () => setError(t.error));
@@ -84,8 +87,9 @@ function Assistant({ profileId, removedSkills, locale, document, selection, bloc
     });
     fileQueue.current = pending;
   };
-  const documentRange = selection && selection.source === document?.markdown ? selection : undefined;
-  const missingContext = selection !== undefined && !documentRange;
+  const caret=selection && 'cursor' in selection ? selection:undefined;
+  const documentRange = selection && 'start' in selection && selection.source===document?.markdown ? selection:undefined;
+  const missingContext = selection!==undefined && !caret && !documentRange;
   const selectionLabel = useMemo(() => {
     if (!documentRange) return t.noSelection;
     const { source, start, end } = documentRange;
@@ -116,8 +120,9 @@ function Assistant({ profileId, removedSkills, locale, document, selection, bloc
   const latest = useRef({ revision: document?.revision, blocked });
   useLayoutEffect(() => { latest.current = { revision: document?.revision, blocked }; }, [document?.revision, blocked]);
   const [savingChat, setSavingChat] = useState(false);
+  const chatWrites = useRef(Promise.resolve());
   const [unsaved, setUnsaved] = useState(false);
-  const [view, setView] = useState<'chat' | 'settings' | 'extensions' | 'history'>('chat');
+  const [view, setView] = useState<'chat' | 'settings' | 'mcp' | 'extensions' | 'history'>('chat');
   const [requestText, setRequestText] = useState('');
   const [failed, setFailed] = useState<{ label:string; instruction:string; stopped:boolean; skills:string[] }>();
   const composer = useRef<HTMLTextAreaElement>(null);
@@ -138,13 +143,13 @@ function Assistant({ profileId, removedSkills, locale, document, selection, bloc
   useLayoutEffect(() => {
     if (removedSkills?.length) setActive(ids => ids.some(id => removedSkills.includes(id)) ? ids.filter(id => !removedSkills.includes(id)) : ids);
   }, [removedSkills]);
-  const [mcpResult, setMcpResult] = useState('');
+  const requests = useAssistantRequests(profileId,api.active);
+  const mcp = useAssistantMcp(locale,profileId,api,t,document?.id ?? '',() => requests.cancel());
   // Only offer to resend while the original inputs and destination are current.
   useLayoutEffect(() => setFailed(undefined),
-    [document?.id,document?.revision,documentRange,selectedModel,selectedEffort,attachments,mcpResult]);
+    [document?.id,document?.revision,documentRange,selectedModel,selectedEffort,attachments,mcp.input]);
   const [auto, setAuto] = useState(false);
   const menuButton = useRef<HTMLButtonElement>(null);
-  const requests = useAssistantRequests(profileId,api.active);
   const writes = useAssistantRequests(profileId,api.active);
   const lastPrompt = history.at(-2)?.content;
   const lastSkills = useRef<ReturnType<typeof skillsFor> & {run?:ReturnType<typeof writingSkillRun>; readOnly:boolean}>(undefined);
@@ -164,14 +169,16 @@ function Assistant({ profileId, removedSkills, locale, document, selection, bloc
     return () => sub.unsubscribe();
   }, [profileId, t.error]);
   useLayoutEffect(() => {
+    if (!visible && view === 'mcp') { setView('chat'); return; }
     if (previousView.current === view) return;
     previousView.current = view;
+    if (!visible) return;
     const root = globalThis.document.documentElement;
     const mouse = root.hasAttribute('data-pointer-input') && !root.hasAttribute('data-touch-input');
     const chatTarget = returnToModel.current && modelTrigger.current ? modelTrigger : mouse ? composer : menuButton;
     (view === 'chat' ? chatTarget : viewSwitch).current?.focus({ preventScroll: true });
     if (view === 'chat') returnToModel.current = false;
-  }, [view]);
+  }, [view,visible]);
 
   const installed = (skill: { id: string }) => !removedSkills?.includes(skill.id);
   function skillsFor(instruction: string) {
@@ -187,29 +194,34 @@ function Assistant({ profileId, removedSkills, locale, document, selection, bloc
   const previewSkills = writingSkillLabels(preview);
   const run = !prompt.trim() && active.length && !missingContext
     ? writingSkillRun(preview,installed,!!document?.markdown.slice(documentRange?.start,documentRange?.end).trim(),
-      !!attachments.length || !!mcpResult) : undefined;
+      !!attachments.length || !!mcp.input) : undefined;
 
-  async function persist(item: Conversation, target = scope.target) {
+  function persist(item: Conversation, target = scope.target) {
     setSavingChat(true);
-    try {
-      const keys = api.credentials.map(row => row.key).filter(key => key.length >= 4);
-      const messages = item.messages.map(line => ({
-        role: line.role, proposalCount: line.proposalCount,
-        content: keys.reduce((text, key) => text.replaceAll(key, '••••'), line.content),
-      }));
-      await saveChat({ ...scope, target }, { ...item, messages });
-      if (currentDocument.current === target) setUnsaved(false);
-    } catch { if (currentDocument.current === target) setUnsaved(true); }
-    finally { setSavingChat(false); }
+    const keys = api.secrets.filter(key => key.length >= 4);
+    const messages = item.messages.map(line => ({
+      role: line.role, proposalCount: line.proposalCount,
+      content: keys.reduce((text, key) => text.replaceAll(key, '••••'), line.content),
+    }));
+    // The visible reply is ready for a follow-up even if storage is slow.
+    // Serialize full transcripts so an older write cannot win or clear a later error.
+    const next = chatWrites.current.then(async () => {
+      let failed = false;
+      try { await saveChat({ ...scope, target }, { ...item, messages }); }
+      catch { failed = true; }
+      if (chatWrites.current !== next) return;
+      if (currentDocument.current === target) setUnsaved(failed);
+      setSavingChat(false);
+    });
+    chatWrites.current = next;
+    return next;
   }
 
   async function generate(instruction: string, redo = false) {
     const selectedRun = redo ? lastSkills.current?.run : run;
     if (redo && !canRepeatTask) return;
-    if (!activeModel || !instruction.trim() && !selectedRun || running || applying || switching || savingChat || fileQueue.current || blocked || requests.pending() || writes.pending()) return;
-    const { provider, model } = activeModel;
+    if (!activeModel || !instruction.trim() && !selectedRun || running || applying || switching || fileQueue.current || blocked || requests.pending() || writes.pending()) return;
     if (!credential) return;
-    const key = credential.key;
     const previousDocument = lastDocument.current;
     if (redo ? previousDocument?.id !== document?.id || previousDocument?.revision !== document?.revision : missingContext) {
       setError(t.stale);
@@ -245,15 +257,16 @@ function Assistant({ profileId, removedSkills, locale, document, selection, bloc
     const context = {
       ...(lastEdit && {lastEdit:lastEdit.summary?.slice(0,1200) ?? {before:lastEdit.before.slice(0,600),after:lastEdit.after.slice(0,600)}}),
       instruction:selectedRun?.instruction ?? instruction, ...(selectedRun && {skillOnly:true}), locale, module:'writing',
-      canUndo, ...(pending.length && {pending}), ...(!redo && mcpResult && { externalToolResult: mcpResult }),
+      canUndo, ...(pending.length && {pending}),
       ...(!redo && attachments.length && { attachedFiles: attachments.map(({ kind, name }) => ({ kind, name })) }),
+      ...(!redo && caret && caret.source===document?.markdown && {cursor:caret.cursor}),
       documentScope: range ? 'selection' : document ? 'current' : 'none',
       ...(formatting && { formatRequest: true }),
       ...(suggest && { suggestionsOnly: true }), ...(formatOnly && { formatOnly: true }),
     };
     // Omit previous document payloads from chat history.
     const previous = redo ? history.slice(0, -2) : history;
-    const keys = api.credentials.map(row => row.key);
+    const keys = api.secrets;
     const sendingDraft = !redo && instruction === prompt;
     const interrupted = (stopped:boolean) => {
       if (!sendingDraft || currentDocument.current !== scope.target) return;
@@ -287,13 +300,13 @@ function Assistant({ profileId, removedSkills, locale, document, selection, bloc
       const prior = previous.map(item => item.proposalCount ? {role:item.role,content:t.edit} : item);
       const plan = await assistantTurn({
         path:'/api/writing/generate', signal, keys, history:prior, stale:'WRITING_CONFLICT',
-        connection:{provider,model,key,anthropicMaxTokens:activeModel.anthropicMaxTokens,baseUrl:activeModel.baseUrl,attachments:redo ? [] : providerAttachments(attachments,formatting),
-          ...(selectedEffort && {effort:selectedEffort,adaptive:activeModel.effort?.adaptive})},
+        connection:{...modelConnection(activeModel,credential,selectedEffort,api.fast),attachments:redo ? [] : providerAttachments(attachments,formatting)},
+        mcp:redo ? undefined : mcp.take(true),
         current:() => operation.current() && currentDocument.current === scope.target
           && !latest.current.blocked && latest.current.revision === document?.revision,
         context:turn => {
           setProgress(turn.repair ? 'checkingReply' : 'running');
-          const payload = {...context,...(readOnly && {responseMode:'chat only'}),wordFormat,...loadSkills(turn.skills)};
+          const payload = {...context,externalToolResult:turn.externalToolResult,...(readOnly && {responseMode:'chat only'}),wordFormat,...loadSkills(turn.skills)};
           const available = writingMessageLimit - JSON.stringify({...payload,documents:[],repair:turn.repair && {code:turn.repair.code}}).length;
           const partial = !!excerpt || documentSize > Math.min(74_000,available);
           let documents:object[]=docs;
@@ -422,8 +435,7 @@ function Assistant({ profileId, removedSkills, locale, document, selection, bloc
       const completed = { id: !created && chat ? chat.id : crypto.randomUUID(), updated: Date.now(), messages: transcript };
       setChat(completed);
       void persist(completed, currentDocument.current);
-      if (!redo) setAttachments([]);
-      if (!redo && mcpResult) setMcpResult(current => current === mcpResult ? '' : current);
+      if (!redo) { setAttachments([]); mcp.release(); }
     } catch (error) {
       if (!operation.current()) return;
       interrupted(false);
@@ -534,7 +546,7 @@ function Assistant({ profileId, removedSkills, locale, document, selection, bloc
     if (previous === document?.id) return;
     clearAttachments();
     sessions.current.clear();
-    if (view === 'history') setView('chat');
+    if (view === 'history' || view === 'mcp') setView('chat');
     if (document && opening.current === document.id) {
       setChat(undefined);
       setProposals([]);
@@ -550,16 +562,19 @@ function Assistant({ profileId, removedSkills, locale, document, selection, bloc
 
   // A second tab or a key replacement can also change the recipient.
   const recipient = useRef(credential);
+  const priorModel=useRef(selectedModel);
   useLayoutEffect(() => {
     const prior = recipient.current;
     recipient.current = credential;
-    if (prior && (prior.id !== credential?.id || prior.provider !== credential.provider
-      || prior.baseUrl !== credential.baseUrl || prior.key !== credential.key)) {
+    const modelChanged=priorModel.current!==selectedModel;
+    priorModel.current=selectedModel;
+    if (prior && (modelChanged || prior.id !== credential?.id || prior.provider !== credential.provider
+      || prior.baseUrl !== credential.baseUrl || prior.apiMode!==credential.apiMode || prior.authHeader!==credential.authHeader || prior.key !== credential.key)) {
       clearAttachments();
       sessions.current.clear();
       resetConversation();
     }
-  }, [credential]);
+  }, [credential,selectedModel]);
 
   // A typed instruction can run without a removed skill. A skill-only task
   // depends on the skill itself and cannot be reconstructed from its label.
@@ -569,7 +584,7 @@ function Assistant({ profileId, removedSkills, locale, document, selection, bloc
     priorRun.skills.custom.every(item => extensionItems.some(ext=>ext.id===item.id && ext.enabled));
   const canRegenerate = selectedModel && !switching && !running && !applying && !!lastSkills.current && canRepeatTask && !proposals.length &&
     lastDocument.current?.id === document?.id && lastDocument.current?.revision === document?.revision && lastPrompt;
-  const sendDisabled = switching || applying || savingChat || !prompt.trim() && !run || blocked || readingFiles || missingContext;
+  const sendDisabled = switching || applying || !prompt.trim() && !run || blocked || readingFiles || missingContext;
   const canRetry = failed && failed.instruction === prompt && failed.skills === active && (!!prompt || run?.label === failed.label);
   const send = () => {
     if (sendDisabled || running || fileQueue.current) return;
@@ -581,7 +596,7 @@ function Assistant({ profileId, removedSkills, locale, document, selection, bloc
     lastSkills.current = undefined;
     lastDocument.current = undefined;
     setFailed(undefined);
-    setActive([]); setMcpResult('');
+    setActive([]); mcp.clear();
     setChat(undefined); setProposals([]); setUndone([]); setError(''); setUnsaved(false);
     setEmptyLine(pickEmptyLine());
     pinThread.current = true;
@@ -638,12 +653,21 @@ function Assistant({ profileId, removedSkills, locale, document, selection, bloc
     }}/>;
   const empty = !currentEdit && !history.length && !requestText && !failed && !running && !error && !proposals.length;
 
-  return <div className="writing-chat">
-    <AssistantHeader t={t} title={view === 'chat' ? t.assistant : view === 'history' ? t.chatHistory : view === 'settings' ? t.models : t.extensions}
+  const title = {chat:t.assistant,history:t.chatHistory,settings:t.models,mcp:t.mcp,extensions:t.extensions}[view];
+  const back = () => setView('chat');
+  return <div className="writing-chat" onKeyDown={event=>{
+    if ((view === 'settings' || view === 'mcp') && event.key === 'Escape' && !event.defaultPrevented && !isImeKey(event.nativeEvent)) {
+      event.preventDefault();
+      back();
+    }
+  }}>
+    {mcp.panel}
+    <AssistantHeader t={t} title={title}
       busy={busy || unsaved} jump={jump} onNew={() => switchChat()} onHistory={() => setView('history')}
-      menuButton={menuButton} viewSwitch={viewSwitch} onBack={view === 'chat' ? undefined : () => setView('chat')} onClose={onClose}>
+      menuButton={menuButton} viewSwitch={viewSwitch} onBack={view === 'chat' ? undefined : back} onClose={onClose}>
       <button type="button" role="menuitem" disabled={switching || running}
         onClick={() => openModels()}><WritingIcon name="sliders"/>{t.models}</button>
+      <button type="button" role="menuitem" disabled={busy || switching} onClick={() => setView('mcp')}><WritingIcon name="plug"/>{t.mcp}</button>
       <button type="button" role="menuitem" onClick={() => setView('extensions')}><WritingIcon name="puzzle"/>{t.extensions}</button>
       {(history.length > 0 || proposals.length > 0 || error) && <button type="button" role="menuitem" disabled={busy}
         onClick={() => void clearConversation()}><WritingIcon name="trash"/>{t.reset}</button>}
@@ -653,10 +677,11 @@ function Assistant({ profileId, removedSkills, locale, document, selection, bloc
         sessions.current.delete(id);
         if (chat?.id === id && currentDocument.current === scope.target) resetConversation();
       }}/>}
-    <AssistantModelSettings api={api} t={t} locale={locale} visible={view === 'settings'} onDone={() => setView('chat')}/>
+    <AssistantModelSettings api={api} t={t} locale={locale} visible={visible && view === 'settings'} onDone={back}/>
+    {view === 'mcp' && visible && mcp.settings(back)}
     <div className="writing-chat-settings" hidden={view !== 'extensions'}>
-      <Extensions profileId={profileId} packs={packs} t={t} items={extensionItems} onDisable={id => setActive(ids => ids.filter(key => key !== id))}
-        onContext={value => { setMcpResult(value); setView('chat'); }} onPrompt={value => {
+      <Extensions visible={view==='extensions'} profileId={profileId} packs={packs} t={t} items={extensionItems} onDisable={id => setActive(ids => ids.filter(key => key !== id))}
+        keys={mcp.keys} {...mcp.callbacks(back)} onPrompt={value => {
           const next = prompt ? prompt + '\n' + value : value;
           if (next.length > 8000) return false;
           setPrompt(next); setView('chat'); return true;
@@ -689,7 +714,7 @@ function Assistant({ profileId, removedSkills, locale, document, selection, bloc
         <button className="button" disabled={blocked || running} onClick={()=>void undoAccepted()}><WritingIcon name="undo"/>{t.undo}</button>
       </div>}
       {requestText && <div className="writing-chat-message" data-role="user" dir="auto">{requestText}</div>}
-      {(running || applying) && <ChatProgress label={applying ? t.saving : t[progress]}/>}
+      {(running || applying) && <ChatProgress label={applying ? t.saving : progress==='running' ? requests.label(t)??t.running : t[progress]}/>}
       {failed && <div className="writing-chat-message" data-role="user" dir="auto">{failed.label}</div>}
       {(error || failed?.stopped) && <ChatFeedback t={t} error={error} status={messages('structure')[locale].stopped}
         disabled={sendDisabled} retry={canRetry ? send : undefined}
@@ -706,7 +731,7 @@ function Assistant({ profileId, removedSkills, locale, document, selection, bloc
         event.stopPropagation();
         addFiles(files);
       }}>
-      {selection !== undefined && <div className="writing-selection" role="status">
+      {selection !== undefined && !caret && <div className="writing-selection" role="status">
         <WritingIcon name="document"/>
         <span>{selectionLabel}</span>
         <button type="button" className="button writing-icon-button" aria-label={t.clearSelection} title={t.clearSelection}
@@ -714,7 +739,7 @@ function Assistant({ profileId, removedSkills, locale, document, selection, bloc
           <WritingIcon name="close"/>
         </button>
       </div>}
-      {mcpResult && <button className="button" type="button" onClick={() => setMcpResult('')}>{t.remove} · {t.mcp}</button>}
+      {mcp.chip(busy)}
       {attachments.length > 0 && <ul className="writing-attachments" aria-label={t.attachFiles}>
         {attachments.map((attachment, index) => <li key={attachment.name + index} className="writing-attachment-chip">
           <WritingIcon name={attachment.kind === 'image' ? 'image' : 'document'}/>

@@ -1,0 +1,301 @@
+# group / surface / structure / required features (tab-separated)
+nouns	xe đạp	N(Root:xe,Root:đạp)
+nouns	xe máy	N(Root:xe,Root:máy)
+nouns	xe hơi	N(Root:xe,Root:hơi)
+nouns	xe lửa	N(Root:xe,Root:lửa)
+nouns	xe tải	N(Root:xe,Root:tải)
+nouns	xe ngựa	N(Root:xe,Root:ngựa)
+nouns	máy tính	N(Root:máy,Root:tính)
+nouns	máy ảnh	N(Root:máy,Root:ảnh)
+nouns	máy in	N(Root:máy,Root:in)
+nouns	máy giặt	N(Root:máy,Root:giặt)
+nouns	máy lạnh	N(Root:máy,Root:lạnh)
+nouns	sân bay	N(Root:sân,Root:bay)
+nouns	sân chơi	N(Root:sân,Root:chơi)
+nouns	sân khấu	N(Root:sân,Root:khấu)
+nouns	nhà máy	N(Root:nhà,Root:máy)
+nouns	nhà ăn	N(Root:nhà,Root:ăn)
+nouns	nhà hàng	N(Root:nhà,Root:hàng)
+nouns	nhà thờ	N(Root:nhà,Root:thờ)
+nouns	nhà ở	N(Root:nhà,Root:ở)
+nouns	nhà văn	N(Root:nhà,Root:văn)
+nouns	nhà thơ	N(Root:nhà,Root:thơ)
+nouns	nhà báo	N(Root:nhà,Root:báo)
+nouns	nhà trường	N(Root:nhà,Root:trường)
+nouns	nhà nước	N(Root:nhà,Root:nước)
+nouns	cửa hàng	N(Root:cửa,Root:hàng)
+nouns	cửa sổ	N(Root:cửa,Root:sổ)
+nouns	quần áo	N(Root:quần,Root:áo)
+nouns	áo quần	N(Root:áo,Root:quần)
+nouns	áo mưa	N(Root:áo,Root:mưa)
+nouns	áo dài	N(Root:áo,Root:dài)
+nouns	áo khoác	N(Root:áo,Root:khoác)
+nouns	bút chì	N(Root:bút,Root:chì)
+nouns	bút mực	N(Root:bút,Root:mực)
+nouns	bút bi	N(Root:bút,Root:bi)
+nouns	bóng đá	N(Root:bóng,Root:đá)
+nouns	bóng rổ	N(Root:bóng,Root:rổ)
+nouns	bóng chuyền	N(Root:bóng,Root:chuyền)
+nouns	bóng bàn	N(Root:bóng,Root:bàn)
+nouns	bóng chày	N(Root:bóng,Root:chày)
+nouns	đất nước	N(Root:đất,Root:nước)
+nouns	chữ cái	N(Root:chữ,Root:cái)
+nouns	chữ số	N(Root:chữ,Root:số)
+nouns	giấy tờ	N(Root:giấy,Root:tờ)
+nouns	bánh mì	N(Root:bánh,Root:mì)
+nouns	bánh bao	N(Root:bánh,Root:bao)
+nouns	nước mắt	N(Root:nước,Root:mắt)
+nouns	nước ngoài	N(Root:nước,Root:ngoài)
+nouns	hoa hồng	N(Root:hoa,Root:hồng)
+nouns	hoa quả	N(Root:hoa,Root:quả)
+nouns	con người	N(Root:con,Root:người)
+nouns	cá mập	N(Root:cá,Root:mập)
+nouns	cá voi	N(Root:cá,Root:voi)
+nouns	mặt trăng	N(Root:mặt,Root:trăng)
+nouns	trứng gà	N(Root:trứng,Root:gà)
+nouns	nước biển	N(Root:nước,Root:biển)
+nouns	nước ngọt	N(Root:nước,Root:ngọt)
+nouns	sách báo	N(Root:sách,Root:báo)
+nouns	sách vở	N(Root:sách,Root:vở)
+nouns	giày dép	N(Root:giày,Root:dép)
+nouns	gà trống	N(Root:gà,Root:trống)
+sino	sinh viên	N(Root:sinh,Root:viên)
+sino	học sinh	N(Root:học,Root:sinh)
+sino	giáo viên	N(Root:giáo,Root:viên)
+sino	giáo sư	N(Root:giáo,Root:sư)
+sino	công nhân	N(Root:công,Root:nhân)
+sino	kiến trúc	N(Root:kiến,Root:trúc)
+sino	nông dân	N(Root:nông,Root:dân)
+sino	gia đình	N(Root:gia,Root:đình)
+sino	xã hội	N(Root:xã,Root:hội)
+sino	quốc gia	N(Root:quốc,Root:gia)
+sino	quốc hội	N(Root:quốc,Root:hội)
+sino	quốc phòng	N(Root:quốc,Root:phòng)
+sino	quốc ngữ	N(Root:quốc,Root:ngữ)
+sino	quốc ca	N(Root:quốc,Root:ca)
+sino	dân tộc	N(Root:dân,Root:tộc)
+sino	dân chủ	N(Root:dân,Root:chủ)
+sino	nhân dân	N(Root:nhân,Root:dân)
+sino	nhân loại	N(Root:nhân,Root:loại)
+sino	thế giới	N(Root:thế,Root:giới)
+sino	thời gian	N(Root:thời,Root:gian)
+sino	không gian	N(Root:không,Root:gian)
+sino	lịch sử	N(Root:lịch,Root:sử)
+sino	thành phố	N(Root:thành,Root:phố)
+sino	thành thị	N(Root:thành,Root:thị)
+sino	đô thị	N(Root:đô,Root:thị)
+sino	nông thôn	N(Root:nông,Root:thôn)
+sino	học viện	N(Root:học,Root:viện)
+sino	học phí	N(Root:học,Root:phí)
+sino	học trò	N(Root:học,Root:trò)
+sino	văn học	N(Root:văn,Root:học)
+sino	văn hóa	N(Root:văn,Root:hóa)
+sino	đại học	N(Root:đại,Root:học)
+sino	trung học	N(Root:trung,Root:học)
+sino	tiểu học	N(Root:tiểu,Root:học)
+sino	khoa học	N(Root:khoa,Root:học)
+sino	toán học	N(Root:toán,Root:học)
+sino	sinh học	N(Root:sinh,Root:học)
+sino	hóa học	N(Root:hóa,Root:học)
+sino	động vật	N(Root:động,Root:vật)
+sino	thực vật	N(Root:thực,Root:vật)
+sino	môi trường	N(Root:môi,Root:trường)
+sino	địa cầu	N(Root:địa,Root:cầu)
+sino	đại dương	N(Root:đại,Root:dương)
+sino	bệnh viện	N(Root:bệnh,Root:viện)
+sino	bác sĩ	N(Root:bác,Root:sĩ)
+sino	y học	N(Root:y,Root:học)
+sino	ngôn ngữ	N(Root:ngôn,Root:ngữ)
+sino	văn tự	N(Root:văn,Root:tự)
+sino	thư viện	N(Root:thư,Root:viện)
+sino	từ điển	N(Root:từ,Root:điển)
+sino	ngữ pháp	N(Root:ngữ,Root:pháp)
+sino	kinh tế	N(Root:kinh,Root:tế)
+sino	chính trị	N(Root:chính,Root:trị)
+sino	điện thoại	N(Root:điện,Root:thoại)
+sino	điện ảnh	N(Root:điện,Root:ảnh)
+sino	điện tử	N(Root:điện,Root:tử)
+sino	thông tin	N(Root:thông,Root:tin)
+sino	thư tín	N(Root:thư,Root:tín)
+sino	phi trường	N(Root:phi,Root:trường)
+sino	trường học	N(Root:trường,Root:học)
+verbs	học tập	V(Root:học,Root:tập)
+verbs	nghiên cứu	V(Root:nghiên,Root:cứu)
+verbs	hợp tác	V(Root:hợp,Root:tác)
+verbs	phát triển	V(Root:phát,Root:triển)
+verbs	giải thích	V(Root:giải,Root:thích)
+verbs	chuẩn bị	V(Root:chuẩn,Root:bị)
+verbs	hỗ trợ	V(Root:hỗ,Root:trợ)
+verbs	trả lời	V(Root:trả,Root:lời)
+verbs	làm việc	V(Root:làm,Root:việc)
+verbs	sử dụng	V(Root:sử,Root:dụng)
+verbs	tham gia	V(Root:tham,Root:gia)
+verbs	giao tiếp	V(Root:giao,Root:tiếp)
+verbs	xuất khẩu	V(Root:xuất,Root:khẩu)
+verbs	nhập khẩu	V(Root:nhập,Root:khẩu)
+verbs	sản xuất	V(Root:sản,Root:xuất)
+verbs	giáo dục	V(Root:giáo,Root:dục)
+verbs	xây dựng	V(Root:xây,Root:dựng)
+verbs	thành lập	V(Root:thành,Root:lập)
+verbs	luyện tập	V(Root:luyện,Root:tập)
+verbs	thảo luận	V(Root:thảo,Root:luận)
+verbs	chuyển động	V(Root:chuyển,Root:động)
+verbs	vận động	V(Root:vận,Root:động)
+verbs	sinh hoạt	V(Root:sinh,Root:hoạt)
+verbs	cố gắng	V(Root:cố,Root:gắng)
+verbs	quan sát	V(Root:quan,Root:sát)
+copy	vui vẻ	Adj(Adj:vui,*vẻ)
+copy	nhẹ nhàng	Adj(Adj:nhẹ,*nhàng)
+copy	sạch sẽ	Adj(Adj:sạch,*sẽ)
+copy	mạnh mẽ	Adj(Adj:mạnh,*mẽ)
+copy	nặng nề	Adj(Adj:nặng,*nề)
+copy	mát mẻ	Adj(Adj:mát,*mẻ)
+copy	may mắn	Adj(Adj:may,*mắn)
+copy	chắc chắn	Adj(Adj:chắc,*chắn)
+copy	ấm áp	Adj(Adj:ấm,*áp)
+copy	rõ ràng	Adj(Adj:rõ,*ràng)
+copy	chăm chỉ	Adj(Adj:chăm,*chỉ)
+copy	sẵn sàng	Adj(Adj:sẵn,*sàng)
+copy	gần gũi	Adj(Adj:gần,*gũi)
+copy	tươi tắn	Adj(Adj:tươi,*tắn)
+copy	chặt chẽ	Adj(Adj:chặt,*chẽ)
+copy	xinh xắn	Adj(Adj:xinh,*xắn)
+copy	đẹp đẽ	Adj(Adj:đẹp,*đẽ)
+copy	đầy đặn	Adj(Adj:đầy,*đặn)
+copy	buồn bã	Adj(Adj:buồn,*bã)
+copy	mềm mại	Adj(Adj:mềm,*mại)
+full	cao cao	Adj(Adj:cao,*cao)
+full	to to	Adj(Adj:to,*to)
+full	dài dài	Adj(Adj:dài,*dài)
+full	xinh xinh	Adj(Adj:xinh,*xinh)
+full	xanh xanh	Adj(Adj:xanh,*xanh)
+full	đen đen	Adj(Adj:đen,*đen)
+full	vàng vàng	Adj(Adj:vàng,*vàng)
+full	hồng hồng	Adj(Adj:hồng,*hồng)
+full	xám xám	Adj(Adj:xám,*xám)
+full	xa xa	Adj(Adj:xa,*xa)
+full	cong cong	Adj(Adj:cong,*cong)
+full	cay cay	Adj(Adj:cay,*cay)
+full	vui vui	Adj(Adj:vui,*vui)
+full	nhanh nhanh	Adj(Adj:nhanh,*nhanh)
+full	chậm chậm	Adj(Adj:chậm,*chậm)
+full	già già	Adj(Adj:già,*già)
+full	nóng nóng	Adj(Adj:nóng,*nóng)
+full	lạnh lạnh	Adj(Adj:lạnh,*lạnh)
+full	ấm ấm	Adj(Adj:ấm,*ấm)
+full	buồn buồn	Adj(Adj:buồn,*buồn)
+left	chiến tranh lạnh	N(N(Root:chiến,Root:tranh),Root:lạnh)
+left	củ cải trắng	N(N(Root:củ,Root:cải),Root:trắng)
+left	nguyên tắc vàng	N(N(Root:nguyên,Root:tắc),Root:vàng)
+left	nhà máy điện	N(N(Root:nhà,Root:máy),Root:điện)
+left	máy tính bảng	N(N(Root:máy,Root:tính),Root:bảng)
+left	lựu đạn cay	N(N(Root:lựu,Root:đạn),Root:cay)
+left	ổ đĩa cứng	N(N(Root:ổ,Root:đĩa),Root:cứng)
+left	vật chất tối	N(N(Root:vật,Root:chất),Root:tối)
+left	động vật học	N(N(Root:động,Root:vật),Root:học)
+left	thực vật học	N(N(Root:thực,Root:vật),Root:học)
+right	số điện thoại	N(Root:số,N(Root:điện,Root:thoại))
+right	trường đại học	N(Root:trường,N(Root:đại,Root:học))
+right	trường trung học	N(Root:trường,N(Root:trung,Root:học))
+right	trường tiểu học	N(Root:trường,N(Root:tiểu,Root:học))
+right	sân bóng đá	N(Root:sân,N(Root:bóng,Root:đá))
+simple	nước
+simple	nhà
+simple	xe
+simple	cá
+simple	tôi
+simple	em
+simple	ăn
+simple	uống
+simple	đi
+simple	học
+simple	đọc
+simple	viết
+simple	nói
+simple	núi
+simple	hoa
+simple	mây
+simple	mưa
+simple	trẻ
+simple	cao
+simple	đỏ
+simple	xanh
+simple	mẹ
+simple	cây
+simple	bút
+simple	giấy
+simple	đất
+simple	đá
+simple	người
+simple	ông
+simple	chân
+simple	tay
+simple	sân
+simple	sao
+simple	chim
+simple	gà
+simple	chó
+simple	mèo
+simple	ngày
+simple	đêm
+simple	gió
+simple	bò
+simple	trắng
+simple	bạn
+simple	cơm
+simple	mắt
+simple	tai
+simple	đầu
+simple	mũ
+simple	lá
+simple	trời
+challenge	cà phê
+challenge	ô tô
+challenge	cà rốt
+challenge	xà phòng
+challenge	ban công
+challenge	cà vạt
+challenge	phô mai
+challenge	cà ri
+challenge	ni lông
+challenge	ti vi
+challenge	xúc xích
+challenge	ra đa
+challenge	xà lách
+challenge	sơ mi
+challenge	cao su
+challenge	ba lô
+challenge	tắc xi
+challenge	lô tô
+challenge	ghướchzz
+challenge	ghướchkh
+challenge	ghướchth
+challenge	ghướchng
+challenge	kửngzz
+challenge	kửngkh
+challenge	kửngth
+challenge	kửngng
+challenge	trốnhzz
+challenge	trốnhkh
+challenge	trốnhth
+challenge	trốnhng
+challenge	khoằmzzz
+challenge	khoằmzkh
+challenge	khoằmzth
+challenge	khoằmzng
+challenge	thẫnhzz
+challenge	thẫnhkh
+challenge	thẫnhth
+challenge	thẫnhng
+challenge	nghệzzz
+challenge	nghệzkh
+challenge	nghệzth
+challenge	nghệzng
+challenge	trửchzz
+challenge	trửchkh
+challenge	trửchth
+challenge	trửchng
+challenge	khẩngzz
+challenge	khẩngkh
+challenge	khẩngth
+challenge	khẩngng

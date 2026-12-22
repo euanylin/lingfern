@@ -29,7 +29,7 @@ function wave(m: Motion, clock: Clock) {
   return (m.easing==='soft'?breeze*Math.abs(breeze):breeze)*clock.intensity;
 }
 
-export function pose(p: Part, clock: Clock) {
+function values(p: Part, clock: Clock) {
   let x=0,y=0,sx=1,sy=1,angle=0,opacity=1,bend=0;
   const frames = p.frames;
   if (frames) {
@@ -49,9 +49,37 @@ export function pose(p: Part, clock: Clock) {
     sx*=Math.max(.025,1+(m.sx??0)*amount); sy*=Math.max(.025,1+(m.sy??0)*amount);
     angle+=(m.angle??0)*amount; bend+=(m.bend??0)*amount;
   }
+  return {opacity:fmt(opacity),bend,x,y,sx,sy,angle};
+}
+
+export function pose(p: Part,clock: Clock) {
+  const state=values(p,clock),{x,y,sx,sy,angle}=state;
   const [a,b] = p.pivot ?? [0,0];
   const transform = `translate(${fmt(a+x)} ${fmt(b+y)}) rotate(${fmt(angle)}) scale(${fmt(sx)} ${fmt(sy)}) translate(${-a} ${-b})`;
-  return {transform, opacity:fmt(opacity), bend};
+  return {transform,...state};
+}
+
+// Project a local segment through exactly the same pivot chain as the SVG.
+// Callers compile the chain once, without reading layout in a frame callback.
+export function jointChain(parts:Map<string,Part>,joint:string){
+  const chain:Part[]=[];
+  for(let p:Part|undefined=parts.get(joint);p;p=p.parent?parts.get(p.parent):undefined)chain.push(p);
+  return chain;
+}
+export function project(chain:Part[],clock:Clock,x:number,y:number,halfWidth=0) {
+  let dx=halfWidth,dy=0,opacity=1;
+  for(const p of chain){
+    const t=values(p,clock);
+    const [a,b]=p.pivot??[0,0],u=(x-a)*t.sx,v=(y-b)*t.sy;
+    const turn=t.angle*Math.PI/180,c=Math.cos(turn),s=Math.sin(turn);
+    x=a+t.x+u*c-v*s;
+    y=b+t.y+v*c+u*s;
+    const w=dx*t.sx;
+    dx=w*c-dy*t.sy*s;
+    dy=w*s+dy*t.sy*c;
+    opacity*=t.opacity;
+  }
+  return {x,y,dx,dy,opacity};
 }
 
 // Compile once per changing stroke. Do not parse every path on an idle frame.
@@ -81,10 +109,39 @@ export function bindPart(group: SVGGElement,p: Part) {
   const put = (element: Element, key: string, value: string) => {
     if (element.getAttribute(key)!==value) element.setAttribute(key,value);
   };
+  // Only live eyes with a matching aperture opt in. Imported drawings,
+  // static thumbnails and other scale tracks keep their original geometry.
+  const eye=group.firstElementChild?.getAttribute('data-eyelid');
+  const fixed=eye==='closed';
+  const blink=eye ? p.motion?.filter(m=>m.sy && (m.easing==='blink'||m.trigger==='tap')) : undefined;
+  const piece=blink ? {...p,motion:p.motion!.filter(m=>!blink.includes(m))} : p;
+  const bindLid=()=>{
+    const [clip,iris,lid]=group.firstElementChild!.children;
+    const [x,y]=p.pivot!,radius=Number(eye);
+    const mask=`url(#${clip.id})`;
+    let last=-1;
+    return (clock:Clock)=>{
+      let open=1;
+      for(const m of blink!)open*=1-clamp(-m.sy!*wave(m,clock));
+      open=fmt(open);
+      if(last===open)return;
+      last=open;
+      if(open<1){
+        const middle=fmt(y+radius*.15*(1-open));
+        put(clip.firstElementChild!,'transform',`translate(${x} ${middle}) scale(${radius} ${fmt(radius*Math.max(.01,open))})`);
+        put(iris,'clip-path',mask);
+      }else iris.removeAttribute('clip-path');
+      const closed=smooth(clamp((.26-open)/.19));
+      put(iris,'opacity',String(fmt(1-closed)));
+      put(lid,'opacity',String(fmt(closed)));
+    };
+  };
+  const eyelid=blink && !fixed?bindLid():undefined;
   const idle = p.motion?.some(m=>m.trigger==='idle');
   return (clock: Clock, growing: boolean, reacting: boolean, force: boolean) => {
     if (!force && !growing && !idle && !reacting) return;
-    const state=pose(p,clock);
+    const state=pose(piece,clock);
+    eyelid?.(clock);
     put(group,'opacity',String(state.opacity));
     if (!state.opacity && !force) return;
     put(group,'transform',state.transform);

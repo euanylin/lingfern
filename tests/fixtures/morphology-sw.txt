@@ -1,0 +1,301 @@
+# group / surface / structure / required features (tab-separated)
+tense	ninasoma	V(ni-,V(na-,V:soma))	Person=1 Number=Sing Tense=Pres
+tense	walisoma	V(wa-,V(li-,V:soma))	Person=3 Number=Plur Tense=Past
+tense	tutasoma	V(tu-,V(ta-,V:soma))	Person=1 Number=Plur Tense=Fut
+tense	amesoma	V(a-,V(me-,V:soma))	Person=3 Number=Sing Aspect=Perf
+tense	ninaandika	V(ni-,V(na-,V:andika))	Person=1 Number=Sing Tense=Pres
+tense	waliandika	V(wa-,V(li-,V:andika))	Person=3 Number=Plur Tense=Past
+tense	tutaandika	V(tu-,V(ta-,V:andika))	Person=1 Number=Plur Tense=Fut
+tense	ameandika	V(a-,V(me-,V:andika))	Person=3 Number=Sing Aspect=Perf
+tense	ninafanya	V(ni-,V(na-,V:fanya))	Person=1 Number=Sing Tense=Pres
+tense	walifanya	V(wa-,V(li-,V:fanya))	Person=3 Number=Plur Tense=Past
+tense	tutafanya	V(tu-,V(ta-,V:fanya))	Person=1 Number=Plur Tense=Fut
+tense	amefanya	V(a-,V(me-,V:fanya))	Person=3 Number=Sing Aspect=Perf
+tense	ninapenda	V(ni-,V(na-,V:penda))	Person=1 Number=Sing Tense=Pres
+tense	walipenda	V(wa-,V(li-,V:penda))	Person=3 Number=Plur Tense=Past
+tense	tutapenda	V(tu-,V(ta-,V:penda))	Person=1 Number=Plur Tense=Fut
+tense	amependa	V(a-,V(me-,V:penda))	Person=3 Number=Sing Aspect=Perf
+tense	ninaongea	V(ni-,V(na-,V:ongea))	Person=1 Number=Sing Tense=Pres
+tense	waliongea	V(wa-,V(li-,V:ongea))	Person=3 Number=Plur Tense=Past
+tense	tutaongea	V(tu-,V(ta-,V:ongea))	Person=1 Number=Plur Tense=Fut
+tense	ameongea	V(a-,V(me-,V:ongea))	Person=3 Number=Sing Aspect=Perf
+tense	ninasema	V(ni-,V(na-,V:sema))	Person=1 Number=Sing Tense=Pres
+tense	walisema	V(wa-,V(li-,V:sema))	Person=3 Number=Plur Tense=Past
+tense	tutasema	V(tu-,V(ta-,V:sema))	Person=1 Number=Plur Tense=Fut
+tense	amesema	V(a-,V(me-,V:sema))	Person=3 Number=Sing Aspect=Perf
+tense	ninalala	V(ni-,V(na-,V:lala))	Person=1 Number=Sing Tense=Pres
+tense	walilala	V(wa-,V(li-,V:lala))	Person=3 Number=Plur Tense=Past
+tense	tutalala	V(tu-,V(ta-,V:lala))	Person=1 Number=Plur Tense=Fut
+tense	amelala	V(a-,V(me-,V:lala))	Person=3 Number=Sing Aspect=Perf
+tense	ninacheza	V(ni-,V(na-,V:cheza))	Person=1 Number=Sing Tense=Pres
+tense	walicheza	V(wa-,V(li-,V:cheza))	Person=3 Number=Plur Tense=Past
+tense	tutacheza	V(tu-,V(ta-,V:cheza))	Person=1 Number=Plur Tense=Fut
+tense	amecheza	V(a-,V(me-,V:cheza))	Person=3 Number=Sing Aspect=Perf
+tense	ninaimba	V(ni-,V(na-,V:imba))	Person=1 Number=Sing Tense=Pres
+tense	waliimba	V(wa-,V(li-,V:imba))	Person=3 Number=Plur Tense=Past
+tense	tutaimba	V(tu-,V(ta-,V:imba))	Person=1 Number=Plur Tense=Fut
+tense	ameimba	V(a-,V(me-,V:imba))	Person=3 Number=Sing Aspect=Perf
+tense	ninafika	V(ni-,V(na-,V:fika))	Person=1 Number=Sing Tense=Pres
+tense	walifika	V(wa-,V(li-,V:fika))	Person=3 Number=Plur Tense=Past
+tense	tutafika	V(tu-,V(ta-,V:fika))	Person=1 Number=Plur Tense=Fut
+tense	amefika	V(a-,V(me-,V:fika))	Person=3 Number=Sing Aspect=Perf
+tense	ninaishi	V(ni-,V(na-,V:ishi))	Person=1 Number=Sing Tense=Pres
+tense	waliishi	V(wa-,V(li-,V:ishi))	Person=3 Number=Plur Tense=Past
+tense	tutaishi	V(tu-,V(ta-,V:ishi))	Person=1 Number=Plur Tense=Fut
+tense	ameishi	V(a-,V(me-,V:ishi))	Person=3 Number=Sing Aspect=Perf
+tense	ninachagua	V(ni-,V(na-,V:chagua))	Person=1 Number=Sing Tense=Pres
+tense	walichagua	V(wa-,V(li-,V:chagua))	Person=3 Number=Plur Tense=Past
+tense	tutachagua	V(tu-,V(ta-,V:chagua))	Person=1 Number=Plur Tense=Fut
+tense	amechagua	V(a-,V(me-,V:chagua))	Person=3 Number=Sing Aspect=Perf
+tense	ninapika	V(ni-,V(na-,V:pika))	Person=1 Number=Sing Tense=Pres
+tense	walipika	V(wa-,V(li-,V:pika))	Person=3 Number=Plur Tense=Past
+tense	tutapika	V(tu-,V(ta-,V:pika))	Person=1 Number=Plur Tense=Fut
+tense	amepika	V(a-,V(me-,V:pika))	Person=3 Number=Sing Aspect=Perf
+tense	ninanunua	V(ni-,V(na-,V:nunua))	Person=1 Number=Sing Tense=Pres
+tense	walinunua	V(wa-,V(li-,V:nunua))	Person=3 Number=Plur Tense=Past
+tense	tutanunua	V(tu-,V(ta-,V:nunua))	Person=1 Number=Plur Tense=Fut
+tense	amenunua	V(a-,V(me-,V:nunua))	Person=3 Number=Sing Aspect=Perf
+tense	ninakimbia	V(ni-,V(na-,V:kimbia))	Person=1 Number=Sing Tense=Pres
+tense	walikimbia	V(wa-,V(li-,V:kimbia))	Person=3 Number=Plur Tense=Past
+tense	tutakimbia	V(tu-,V(ta-,V:kimbia))	Person=1 Number=Plur Tense=Fut
+tense	amekimbia	V(a-,V(me-,V:kimbia))	Person=3 Number=Sing Aspect=Perf
+tense	ninaelewa	V(ni-,V(na-,V:elewa))	Person=1 Number=Sing Tense=Pres
+tense	walielewa	V(wa-,V(li-,V:elewa))	Person=3 Number=Plur Tense=Past
+tense	tutaelewa	V(tu-,V(ta-,V:elewa))	Person=1 Number=Plur Tense=Fut
+tense	ameelewa	V(a-,V(me-,V:elewa))	Person=3 Number=Sing Aspect=Perf
+tense	ninasikia	V(ni-,V(na-,V:sikia))	Person=1 Number=Sing Tense=Pres
+tense	walisikia	V(wa-,V(li-,V:sikia))	Person=3 Number=Plur Tense=Past
+tense	tutasikia	V(tu-,V(ta-,V:sikia))	Person=1 Number=Plur Tense=Fut
+tense	amesikia	V(a-,V(me-,V:sikia))	Person=3 Number=Sing Aspect=Perf
+tense	ninarudi	V(ni-,V(na-,V:rudi))	Person=1 Number=Sing Tense=Pres
+tense	walirudi	V(wa-,V(li-,V:rudi))	Person=3 Number=Plur Tense=Past
+tense	tutarudi	V(tu-,V(ta-,V:rudi))	Person=1 Number=Plur Tense=Fut
+tense	amerudi	V(a-,V(me-,V:rudi))	Person=3 Number=Sing Aspect=Perf
+tense	ninafungua	V(ni-,V(na-,V:fungua))	Person=1 Number=Sing Tense=Pres
+tense	walifungua	V(wa-,V(li-,V:fungua))	Person=3 Number=Plur Tense=Past
+tense	tutafungua	V(tu-,V(ta-,V:fungua))	Person=1 Number=Plur Tense=Fut
+tense	amefungua	V(a-,V(me-,V:fungua))	Person=3 Number=Sing Aspect=Perf
+tense	ninasafiri	V(ni-,V(na-,V:safiri))	Person=1 Number=Sing Tense=Pres
+tense	walisafiri	V(wa-,V(li-,V:safiri))	Person=3 Number=Plur Tense=Past
+tense	tutasafiri	V(tu-,V(ta-,V:safiri))	Person=1 Number=Plur Tense=Fut
+tense	amesafiri	V(a-,V(me-,V:safiri))	Person=3 Number=Sing Aspect=Perf
+tense	ninaangalia	V(ni-,V(na-,V:angalia))	Person=1 Number=Sing Tense=Pres
+tense	waliangalia	V(wa-,V(li-,V:angalia))	Person=3 Number=Plur Tense=Past
+tense	tutaangalia	V(tu-,V(ta-,V:angalia))	Person=1 Number=Plur Tense=Fut
+tense	ameangalia	V(a-,V(me-,V:angalia))	Person=3 Number=Sing Aspect=Perf
+tense	ninatembea	V(ni-,V(na-,V:tembea))	Person=1 Number=Sing Tense=Pres
+tense	walitembea	V(wa-,V(li-,V:tembea))	Person=3 Number=Plur Tense=Past
+tense	tutatembea	V(tu-,V(ta-,V:tembea))	Person=1 Number=Plur Tense=Fut
+tense	ametembea	V(a-,V(me-,V:tembea))	Person=3 Number=Sing Aspect=Perf
+tense	ninashinda	V(ni-,V(na-,V:shinda))	Person=1 Number=Sing Tense=Pres
+tense	walishinda	V(wa-,V(li-,V:shinda))	Person=3 Number=Plur Tense=Past
+tense	tutashinda	V(tu-,V(ta-,V:shinda))	Person=1 Number=Plur Tense=Fut
+tense	ameshinda	V(a-,V(me-,V:shinda))	Person=3 Number=Sing Aspect=Perf
+tense	ninaleta	V(ni-,V(na-,V:leta))	Person=1 Number=Sing Tense=Pres
+tense	walileta	V(wa-,V(li-,V:leta))	Person=3 Number=Plur Tense=Past
+tense	tutaleta	V(tu-,V(ta-,V:leta))	Person=1 Number=Plur Tense=Fut
+tense	ameleta	V(a-,V(me-,V:leta))	Person=3 Number=Sing Aspect=Perf
+tense	ninakaa	V(ni-,V(na-,V:kaa))	Person=1 Number=Sing Tense=Pres
+tense	walikaa	V(wa-,V(li-,V:kaa))	Person=3 Number=Plur Tense=Past
+tense	tutakaa	V(tu-,V(ta-,V:kaa))	Person=1 Number=Plur Tense=Fut
+tense	amekaa	V(a-,V(me-,V:kaa))	Person=3 Number=Sing Aspect=Perf
+tense	ninaanguka	V(ni-,V(na-,V:anguka))	Person=1 Number=Sing Tense=Pres
+tense	walianguka	V(wa-,V(li-,V:anguka))	Person=3 Number=Plur Tense=Past
+tense	tutaanguka	V(tu-,V(ta-,V:anguka))	Person=1 Number=Plur Tense=Fut
+tense	ameanguka	V(a-,V(me-,V:anguka))	Person=3 Number=Sing Aspect=Perf
+tense	ninauza	V(ni-,V(na-,V:uza))	Person=1 Number=Sing Tense=Pres
+tense	waliuza	V(wa-,V(li-,V:uza))	Person=3 Number=Plur Tense=Past
+tense	tutauza	V(tu-,V(ta-,V:uza))	Person=1 Number=Plur Tense=Fut
+tense	ameuza	V(a-,V(me-,V:uza))	Person=3 Number=Sing Aspect=Perf
+tense	ninapata	V(ni-,V(na-,V:pata))	Person=1 Number=Sing Tense=Pres
+tense	walipata	V(wa-,V(li-,V:pata))	Person=3 Number=Plur Tense=Past
+tense	tutapata	V(tu-,V(ta-,V:pata))	Person=1 Number=Plur Tense=Fut
+tense	amepata	V(a-,V(me-,V:pata))	Person=3 Number=Sing Aspect=Perf
+tense	ninapanda	V(ni-,V(na-,V:panda))	Person=1 Number=Sing Tense=Pres
+tense	walipanda	V(wa-,V(li-,V:panda))	Person=3 Number=Plur Tense=Past
+tense	tutapanda	V(tu-,V(ta-,V:panda))	Person=1 Number=Plur Tense=Fut
+tense	amepanda	V(a-,V(me-,V:panda))	Person=3 Number=Sing Aspect=Perf
+tense	ninaosha	V(ni-,V(na-,V:osha))	Person=1 Number=Sing Tense=Pres
+tense	waliosha	V(wa-,V(li-,V:osha))	Person=3 Number=Plur Tense=Past
+tense	tutaosha	V(tu-,V(ta-,V:osha))	Person=1 Number=Plur Tense=Fut
+tense	ameosha	V(a-,V(me-,V:osha))	Person=3 Number=Sing Aspect=Perf
+object	anakupenda	V(a-,V(na-,V(ku-,V:penda)))	Tense=Pres Person[obj]=2
+object	niliwapenda	V(ni-,V(li-,V(wa-,V:penda)))	Tense=Past Person[obj]=3
+object	tutampenda	V(tu-,V(ta-,V(m-,V:penda)))	Tense=Fut Person[obj]=3
+object	anakuona	V(a-,V(na-,V(ku-,V:ona)))	Tense=Pres Person[obj]=2
+object	niliwaona	V(ni-,V(li-,V(wa-,V:ona)))	Tense=Past Person[obj]=3
+object	tutamwona	V(tu-,V(ta-,V(mw-,V:ona)))	Tense=Fut Person[obj]=3
+object	anakuita	V(a-,V(na-,V(ku-,V:ita)))	Tense=Pres Person[obj]=2
+object	niliwaita	V(ni-,V(li-,V(wa-,V:ita)))	Tense=Past Person[obj]=3
+object	tutamwita	V(tu-,V(ta-,V(mw-,V:ita)))	Tense=Fut Person[obj]=3
+object	anakusikia	V(a-,V(na-,V(ku-,V:sikia)))	Tense=Pres Person[obj]=2
+object	niliwasikia	V(ni-,V(li-,V(wa-,V:sikia)))	Tense=Past Person[obj]=3
+object	tutamsikia	V(tu-,V(ta-,V(m-,V:sikia)))	Tense=Fut Person[obj]=3
+object	anakuuliza	V(a-,V(na-,V(ku-,V:uliza)))	Tense=Pres Person[obj]=2
+object	niliwauliza	V(ni-,V(li-,V(wa-,V:uliza)))	Tense=Past Person[obj]=3
+object	tutamwuliza	V(tu-,V(ta-,V(mw-,V:uliza)))	Tense=Fut Person[obj]=3
+object	anakutafuta	V(a-,V(na-,V(ku-,V:tafuta)))	Tense=Pres Person[obj]=2
+object	niliwatafuta	V(ni-,V(li-,V(wa-,V:tafuta)))	Tense=Past Person[obj]=3
+object	tutamtafuta	V(tu-,V(ta-,V(m-,V:tafuta)))	Tense=Fut Person[obj]=3
+object	anakupiga	V(a-,V(na-,V(ku-,V:piga)))	Tense=Pres Person[obj]=2
+object	niliwapiga	V(ni-,V(li-,V(wa-,V:piga)))	Tense=Past Person[obj]=3
+object	tutampiga	V(tu-,V(ta-,V(m-,V:piga)))	Tense=Fut Person[obj]=3
+object	anakusaidia	V(a-,V(na-,V(ku-,V:saidia)))	Tense=Pres Person[obj]=2
+object	niliwasaidia	V(ni-,V(li-,V(wa-,V:saidia)))	Tense=Past Person[obj]=3
+object	tutamsaidia	V(tu-,V(ta-,V(m-,V:saidia)))	Tense=Fut Person[obj]=3
+object	anakufuata	V(a-,V(na-,V(ku-,V:fuata)))	Tense=Pres Person[obj]=2
+object	niliwafuata	V(ni-,V(li-,V(wa-,V:fuata)))	Tense=Past Person[obj]=3
+object	tutamfuata	V(tu-,V(ta-,V(m-,V:fuata)))	Tense=Fut Person[obj]=3
+object	anakusubiri	V(a-,V(na-,V(ku-,V:subiri)))	Tense=Pres Person[obj]=2
+object	niliwasubiri	V(ni-,V(li-,V(wa-,V:subiri)))	Tense=Past Person[obj]=3
+object	tutamsubiri	V(tu-,V(ta-,V(m-,V:subiri)))	Tense=Fut Person[obj]=3
+negative	sisomi	V(si-,V(V:soma,-i))	Polarity=Neg Tense=Pres
+negpast	hawakusoma	V(hawa-,V(ku-,V:soma))	Polarity=Neg Tense=Past
+negative	siandiki	V(si-,V(V:andika,-i))	Polarity=Neg Tense=Pres
+negpast	hawakuandika	V(hawa-,V(ku-,V:andika))	Polarity=Neg Tense=Past
+negative	sichezi	V(si-,V(V:cheza,-i))	Polarity=Neg Tense=Pres
+negpast	hawakucheza	V(hawa-,V(ku-,V:cheza))	Polarity=Neg Tense=Past
+negative	sifanyi	V(si-,V(V:fanya,-i))	Polarity=Neg Tense=Pres
+negpast	hawakufanya	V(hawa-,V(ku-,V:fanya))	Polarity=Neg Tense=Past
+negative	silali	V(si-,V(V:lala,-i))	Polarity=Neg Tense=Pres
+negpast	hawakulala	V(hawa-,V(ku-,V:lala))	Polarity=Neg Tense=Past
+negative	sipendi	V(si-,V(V:penda,-i))	Polarity=Neg Tense=Pres
+negpast	hawakupenda	V(hawa-,V(ku-,V:penda))	Polarity=Neg Tense=Past
+negative	sipiki	V(si-,V(V:pika,-i))	Polarity=Neg Tense=Pres
+negpast	hawakupika	V(hawa-,V(ku-,V:pika))	Polarity=Neg Tense=Past
+negative	sinunui	V(si-,V(V:nunua,-i))	Polarity=Neg Tense=Pres
+negpast	hawakununua	V(hawa-,V(ku-,V:nunua))	Polarity=Neg Tense=Past
+negative	sikai	V(si-,V(V:kaa,-i))	Polarity=Neg Tense=Pres
+negpast	hawakukaa	V(hawa-,V(ku-,V:kaa))	Polarity=Neg Tense=Past
+negative	sisemi	V(si-,V(V:sema,-i))	Polarity=Neg Tense=Pres
+negpast	hawakusema	V(hawa-,V(ku-,V:sema))	Polarity=Neg Tense=Past
+class	mtoto	N(m-,N:toto)	Number=Sing NounClass=Bantu1
+class	watoto	N(wa-,N:toto)	Number=Plur NounClass=Bantu2
+class	mtu	N(m-,N:tu)	Number=Sing NounClass=Bantu1
+class	watu	N(wa-,N:tu)	Number=Plur NounClass=Bantu2
+class	mgeni	N(m-,N:geni)	Number=Sing NounClass=Bantu1
+class	wageni	N(wa-,N:geni)	Number=Plur NounClass=Bantu2
+class	mgonjwa	N(m-,N:gonjwa)	Number=Sing NounClass=Bantu1
+class	wagonjwa	N(wa-,N:gonjwa)	Number=Plur NounClass=Bantu2
+class	mkulima	N(m-,N:kulima)	Number=Sing NounClass=Bantu1
+class	wakulima	N(wa-,N:kulima)	Number=Plur NounClass=Bantu2
+class	kitabu	N(ki-,N:tabu)	Number=Sing NounClass=Bantu7
+class	vitabu	N(vi-,N:tabu)	Number=Plur NounClass=Bantu8
+class	kiti	N(ki-,N:ti)	Number=Sing NounClass=Bantu7
+class	viti	N(vi-,N:ti)	Number=Plur NounClass=Bantu8
+class	kisu	N(ki-,N:su)	Number=Sing NounClass=Bantu7
+class	visu	N(vi-,N:su)	Number=Plur NounClass=Bantu8
+class	kikombe	N(ki-,N:kombe)	Number=Sing NounClass=Bantu7
+class	vikombe	N(vi-,N:kombe)	Number=Plur NounClass=Bantu8
+class	kikapu	N(ki-,N:kapu)	Number=Sing NounClass=Bantu7
+class	vikapu	N(vi-,N:kapu)	Number=Plur NounClass=Bantu8
+class	mti	N(m-,N:ti)	Number=Sing NounClass=Bantu3
+class	miti	N(mi-,N:ti)	Number=Plur NounClass=Bantu4
+class	mkeka	N(m-,N:keka)	Number=Sing NounClass=Bantu3
+class	mikeka	N(mi-,N:keka)	Number=Plur NounClass=Bantu4
+class	mguu	N(m-,N:guu)	Number=Sing NounClass=Bantu3
+class	miguu	N(mi-,N:guu)	Number=Plur NounClass=Bantu4
+class	mkono	N(m-,N:kono)	Number=Sing NounClass=Bantu3
+class	mikono	N(mi-,N:kono)	Number=Plur NounClass=Bantu4
+class	mfuko	N(m-,N:fuko)	Number=Sing NounClass=Bantu3
+class	mifuko	N(mi-,N:fuko)	Number=Plur NounClass=Bantu4
+simple	baba
+simple	mama
+simple	dada
+simple	kaka
+simple	rafiki
+simple	nyumba
+simple	shule
+simple	gari
+simple	jua
+simple	maji
+simple	chai
+simple	kahawa
+simple	simba
+simple	tembo
+simple	ndege
+simple	ngoma
+simple	kalamu
+simple	barua
+simple	picha
+simple	simu
+simple	hoteli
+simple	habari
+simple	asubuhi
+simple	leo
+simple	kesho
+simple	jana
+simple	sasa
+simple	hapa
+simple	pale
+simple	yeye
+simple	mimi
+simple	sisi
+simple	wewe
+simple	wao
+simple	sana
+simple	vizuri
+simple	asante
+simple	nzuri
+simple	tu
+simple	kubwa
+simple	ndogo
+simple	mbali
+simple	karibu
+simple	usiku
+simple	siku
+simple	bei
+simple	saa
+simple	jioni
+simple	dunia
+simple	chumvi
+challenge	nikizirpe
+challenge	nikivuflo
+challenge	nikilomza
+challenge	nikindopef
+challenge	nikicevan
+challenge	tutazirpe
+challenge	tutavuflo
+challenge	tutalomza
+challenge	tutandopef
+challenge	tutacevan
+challenge	anazirpe
+challenge	anavuflo
+challenge	analomza
+challenge	anandopef
+challenge	anacevan
+challenge	wamezirpe
+challenge	wamevuflo
+challenge	wamelomza
+challenge	wamendopef
+challenge	wamecevan
+challenge	sitazirpe
+challenge	sitavuflo
+challenge	sitalomza
+challenge	sitandopef
+challenge	sitacevan
+challenge	alizirpe
+challenge	alivuflo
+challenge	alilomza
+challenge	alindopef
+challenge	alicevan
+challenge	walizirpe
+challenge	walivuflo
+challenge	walilomza
+challenge	walindopef
+challenge	walicevan
+challenge	bilazirpe
+challenge	bilavuflo
+challenge	bilalomza
+challenge	bilandopef
+challenge	bilacevan
+challenge	wazirpe
+challenge	wavuflo
+challenge	walomza
+challenge	wandopef
+challenge	wacevan
+challenge	kizirpe
+challenge	kivuflo
+challenge	kilomza
+challenge	kindopef
+challenge	kicevan

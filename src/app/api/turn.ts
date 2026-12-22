@@ -1,16 +1,17 @@
 import { z } from 'zod';
-import { containsCredential, envelope, skillRequest } from '../../shared/assistant';
-import { assistantMessages, writingAiRequest, writingMessageLimit, type WritingMessage } from '../../shared/writingAi';
-import { continueTurn, exchange } from './provider';
+import { containsCredential, envelope, PlanError, skillRequest } from '../../shared/assistant';
+import { assistantMessages, writingMessageLimit, type WritingMessage } from '../../shared/writingAi';
+import { continueTurn, exchange, resolveMcp, type McpInput } from './provider';
+import { prepareAssistant, type AssistantConnection } from './agent';
 
-type Connection = Omit<z.input<typeof writingAiRequest>,'messages'>;
 const read = z.strictObject({
   intent:z.literal('read'),offset:z.number().int().nonnegative().optional(),node:z.string().regex(/^[a-z0-9]{1,10}$/).optional(),
 });
-export type TurnContext = { skills: string[]; read?:z.infer<typeof read>; repair?: { code: string; rejected?: string } };
+export type TurnContext = { externalToolResult?: string; skills: string[]; read?:z.infer<typeof read>; repair?: { code: string; issue?:string; rejected?: string } };
 type Turn<T> = {
   path: '/api/writing/generate' | '/api/ai/tree';
-  connection: Connection;
+  connection: AssistantConnection;
+  mcp?: McpInput;
   keys: string[];
   history: WritingMessage[];
   signal: AbortSignal;
@@ -26,27 +27,29 @@ const recoverable = new Set(['INVALID_TOOL','INVALID_RESPONSE','UNCONFIRMED_RESU
 
 // Only validation failures get a repair turn. Recheck the live revision on
 // both sides of every await. The parser must return a plan without side effects.
-export async function assistantTurn<T>({path,connection,keys,history,signal,current,context,parse,stale,partial}: Turn<T>): Promise<T> {
+export async function assistantTurn<T>({path,connection,mcp,keys,history,signal,current,context,parse,stale,partial}: Turn<T>): Promise<T> {
   const check = (value:string) => { if (containsCredential(value,keys)) throw Error('SECRET'); };
-  for (const attachment of connection.attachments ?? []) {
-    check(attachment.name);
-    if (attachment.kind === 'text') check(attachment.text);
-  }
   const tree = path === '/api/ai/tree';
   const turn: TurnContext = { skills:[] };
   let input: object;
+  const guard = () => { if (!current()) throw Error(stale); };
+  const prepare = () => {
+    for (const attachment of connection.attachments ?? []) {
+      check(attachment.name);
+      check(attachment.mime);
+      if (attachment.kind === 'text') check(attachment.text);
+    }
+    input = context(turn);
+    let content = JSON.stringify({...input,repair:turn.repair});
+    if (content.length > writingMessageLimit && turn.repair?.rejected) content = JSON.stringify({...input,repair:{...turn.repair,rejected:undefined}});
+    if (content.length > writingMessageLimit) throw Error('CONTEXT');
+    const messages = assistantMessages(history,content,10,tree ? 6000 : 16_000);
+    messages.forEach(item => check(item.content));
+    return prepareAssistant({...connection,messages});
+  };
+  if (mcp) turn.externalToolResult = await resolveMcp(mcp,path,prepare,signal,guard);
   return exchange<T>({
-    path, signal,
-    guard: () => { if (!current()) throw Error(stale); },
-    prepare: () => {
-      input = context(turn);
-      let content = JSON.stringify({...input,repair:turn.repair});
-      if (content.length > writingMessageLimit && turn.repair?.rejected) content = JSON.stringify({...input,repair:{code:turn.repair.code}});
-      if (content.length > writingMessageLimit) throw Error('CONTEXT');
-      const messages = assistantMessages(history,content,10,tree ? 6000 : 16_000);
-      messages.forEach(item => check(item.content));
-      return writingAiRequest.parse({...connection,messages});
-    },
+    path, signal, guard, prepare,
     parse: raw => {
       check(raw);
       const object = envelope(raw);
@@ -83,7 +86,7 @@ export async function assistantTurn<T>({path,connection,keys,history,signal,curr
       const readOnly = Reflect.get(input,'responseMode') === 'chat only' || tree && ['review','ask'].includes(Reflect.get(input,'task'));
       const include = !readOnly && raw && raw.length <= 8000 && code !== 'UNCONFIRMED_RESULT'
         && !/<\/?(?:think|thinking|analysis)\b/i.test(raw);
-      turn.repair = {code,rejected:include ? raw : undefined};
+      turn.repair = {code,issue:error instanceof PlanError ? error.issue : undefined,rejected:include ? raw : undefined};
       return true;
     },
   });

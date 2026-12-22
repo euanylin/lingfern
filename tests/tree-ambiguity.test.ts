@@ -6,6 +6,32 @@ import { analyzeWord } from '../src/shared/morphology';
 const sentence = 'He killed the girl with the gun';
 const pp = '(PP (IN with) (NP (DT the) (NN gun)))';
 
+it('distinguishes a modifier of a coordinated object from one of its last member',()=>{
+  const source = 'We met the dancers and the actors from Rome.';
+  const {readings=[]} = projectTreeInput(source,'dependency');
+  expect(readings.map(r=>r.reading)).toEqual([
+    'from Rome · PP←VP (met)', 'from Rome · PP←NP (the dancers and the actors)', 'from Rome · PP←NP (actors)',
+  ]);
+  expect(readings.map(r=>treeSource(r.diagram).split('\n')[8])).toEqual(['9 Rome 2 obl','9 Rome 4 nmod','9 Rome 7 nmod']);
+  for(const [head,role] of [[2,'obl'],[4,'nmod'],[7,'nmod']] as const) {
+    const rows = [
+      ['We',2,'nsubj'],['met',0,'root'],['the',4,'det'],['dancers',2,'obj'],['and',7,'cc'],
+      ['the',7,'det'],['actors',4,'conj'],['from',9,'case'],['Rome',head,role],['.',2,'punct'],
+    ];
+    const output = rows.map(([w,h,r],i)=>[i+1,w,w,'_','_','_',h,r,'_','_'].join('\t')).join('\n');
+    const {readings:choices=[]} = projectTreeModel({source,output,form:'dependency',dependencyEngine:'stanza'});
+    const actual = choices.map(r=>treeSource(r.diagram).split('\n')[8]);
+    expect(actual[0]).toEqual(`9 Rome ${head} ${role}`);
+    expect(actual.sort()).toEqual(['9 Rome 2 obl','9 Rome 4 nmod','9 Rome 7 nmod']);
+  }
+});
+
+it.each(['We put the keys and the bags on the table.', 'I saw the dancer and the poet on Tuesday.'])(
+  'does not offer three attachments for a selected or temporal PP in %s', source=>{
+    expect(projectTreeInput(source,'dependency').readings ?? []).toEqual([]);
+  },
+);
+
 it.each(treeForms)('projects both attachment sites in %s without changing the default', form=>{
   const {diagram,readings=[]} = projectTreeInput(sentence,form);
   expect(diagram).toEqual(drawTree(sentence,form));
@@ -103,8 +129,22 @@ it.each([
     .toEqual(readings[1].diagram.nodes.filter(n=>!n.children.length).map(n=>n.label));
 });
 
+it.each(treeForms)('offers a lexicalized object and an observed event in %s', form => {
+  const { diagram, readings = [] } = projectTreeInput('I saw the bus stop.', form);
+  expect(readings.map(r => r.reading)).toEqual(['the bus stop · NP', 'the bus stop · NP + VB']);
+  expect(readings[0].diagram).toEqual(diagram);
+  const [place, event] = readings.map(r => treeSource(treeDiagramSchema.parse(r.diagram)));
+  expect(place).not.toEqual(event);
+  if (form === 'dependency') {
+    expect(place).toContain('4 bus 5 compound\n5 stop 2 obj');
+    expect(event).toContain('4 bus 2 obj\n5 stop 2 xcomp');
+    for (const text of [place, event]) expect(text).toContain('6 . 2 punct');
+  }
+});
+
 it.each(['The cat sleeps.', 'The man with the hat smiled.', 'She put the book on the table.',
   'I saw my friend in 1998.', 'She met her teacher on Monday.',
+  'I saw the office building.', 'They repaired the bus stop.', 'They heard the children laugh.',
   'I saw her sister.', 'The boy opened the door.', 'I saw the picture of the girl.',
   '[S [NP [PRP I]] [VP [VBD saw] [NP [NN birds]] [PP [IN with] [NP [NNS binoculars]]]]]'])
 ('does not add readings to unambiguous or explicitly bracketed input %s',text=>{

@@ -5,7 +5,7 @@ for (const viewport of [{ width: 1120, height: 900 }, { width: 390, height: 320 
   await page.goto('/library/trees');
   const source = page.locator('#tree-source');
   await expect(source).toBeEnabled();
-  await source.fill('(Root (A₁) (B₁) (C))');
+  await source.fill('(Root (A₁) (t₁) (B) (C))');
   await source.press('Enter');
   const a = page.getByRole('treeitem', { name: 'A₁', exact: true });
   const openNodeMenu = async (name: string) => {
@@ -57,6 +57,7 @@ for (const viewport of [{ width: 1120, height: 900 }, { width: 390, height: 320 
   await expect(page.getByRole('treeitem', { name: 'B', exact: true })).toHaveCount(1);
   await page.getByRole('button', { name: '撤销', exact: true }).click();
   await expect(a).toHaveCount(1);
+  await expect(page.getByRole('treeitem',{name:'t₁',exact:true})).toHaveCount(1);
 });
 
 test('touch opens the node menu only after a stationary long press', async ({ browser }) => {
@@ -67,7 +68,7 @@ test('touch opens the node menu only after a stationary long press', async ({ br
     await page.goto('/library/trees');
     const source = page.locator('#tree-source');
     await expect(source).toBeEnabled();
-    await source.fill('(Root (A₁) (B₁) (C))');
+    await source.fill('(Root (A₁) (t₁) (B) (C))');
     await source.press('Enter');
     const point = async (name: string) => {
       const node = page.getByRole('treeitem', { name, exact: true });
@@ -133,21 +134,21 @@ test('tree shortcuts follow menu order and leave text entry alone', async ({ pag
   const node = (name: string) => page.getByRole('treeitem', { name, exact: true });
   const help = page.getByRole('dialog', { name: '快捷键' });
 
-  await source.fill('(Root (A₁) (B₁) (C))');
+  await source.fill('(Root (A₁) (t₁) (B) (C))');
   await source.press('Enter');
   await source.press('8');
-  await expect(source).toHaveValue('(Root (A₁) (B₁) (C))8');
+  await expect(source).toHaveValue('(Root (A₁) (t₁) (B) (C))8');
   await expect(help).toHaveCount(0);
 
-  const bIsLeft = () => nodes.evaluateAll(elements => {
+  const traceIsLeft = () => nodes.evaluateAll(elements => {
     const left = (label: string) => (elements.find(element => element.getAttribute('aria-label') === label) as HTMLElement).offsetLeft;
-    return left('B₁') < left('A₁');
+    return left('t₁') < left('A₁');
   });
-  await node('B₁').click();
+  await node('t₁').click();
   await page.keyboard.press('3');
-  await expect.poll(bIsLeft).toBe(true);
+  await expect.poll(traceIsLeft).toBe(true);
   await page.keyboard.press('4');
-  await expect.poll(bIsLeft).toBe(false);
+  await expect.poll(traceIsLeft).toBe(false);
   await page.keyboard.press('5');
   const mode = page.locator('.tree-actions').getByRole('button', { name: '移位', exact: true });
   await expect(mode).toHaveAttribute('aria-pressed', 'true');
@@ -231,7 +232,7 @@ test('editor history, motion and Escape respect the active surface', async ({ pa
   const mode = page.locator('.tree-actions').getByRole('button', { name: '移位', exact: true });
   const exportButton = page.locator('.tree-save-actions').getByRole('button', { name: '导出' });
   await expect(source).toBeEnabled();
-  await source.fill('(Root (A₁) (B₁))');
+  await source.fill('(Root (A₁) (t₁))');
   await source.press('Enter');
   await page.getByRole('treeitem', { name: 'A₁', exact: true }).click();
   await page.keyboard.press('6');
@@ -377,4 +378,21 @@ test('node shortcuts act on the keyboard-focused node after Tab and Undo', async
   await expect(node('B')).toBeVisible();
   await page.keyboard.press('7');
   await expect(page.getByRole('treeitem')).toHaveText(['Root', 'B']);
+});
+
+test('repeated lexical subscripts alone cannot authorize cancelling a movement',async({page})=>{
+  await page.goto('/library/trees');
+  const source=page.locator('#tree-source');
+  await expect(source).toBeEnabled();
+  await source.fill('(Root (A₁) (B₁) (C))');
+  await source.press('Enter');
+  const a=page.getByRole('treeitem',{name:'A₁',exact:true});
+  await a.click({button:'right'});
+  await expect(page.getByRole('menu')).toBeVisible();
+  await expect(page.getByRole('menuitem',{name:'取消移位',exact:true})).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await a.click();
+  await page.keyboard.press('6');
+  await expect(page.getByRole('treeitem')).toHaveText(['Root','A₁','B₁','C']);
+  await expect(page.locator('.tree-movement-index')).toHaveCount(0);
 });

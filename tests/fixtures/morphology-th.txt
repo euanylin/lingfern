@@ -1,0 +1,301 @@
+# group / surface / structure / required features (tab-separated)
+noun	รถไฟ	N(Root:รถ,Root:ไฟ)
+noun	รถยนต์	N(Root:รถ,Root:ยนต์)
+noun	รถเมล์	N(Root:รถ,Root:เมล์)
+noun	รถบัส	N(Root:รถ,Root:บัส)
+noun	รถแข่ง	N(Root:รถ,Root:แข่ง)
+noun	รถตู้	N(Root:รถ,Root:ตู้)
+noun	รถถัง	N(Root:รถ,Root:ถัง)
+noun	รถเข็น	N(Root:รถ,Root:เข็น)
+noun	รถพยาบาล	N(Root:รถ,Root:พยาบาล)
+noun	รถตำรวจ	N(Root:รถ,Root:ตำรวจ)
+noun	รถม้า	N(Root:รถ,Root:ม้า)
+noun	รถบรรทุก	N(Root:รถ,Root:บรรทุก)
+noun	โรงงาน	N(Root:โรง,Root:งาน)
+noun	โรงพยาบาล	N(Root:โรง,Root:พยาบาล)
+noun	โรงแรม	N(Root:โรง,Root:แรม)
+noun	โรงหนัง	N(Root:โรง,Root:หนัง)
+noun	โรงละคร	N(Root:โรง,Root:ละคร)
+noun	โรงอาหาร	N(Root:โรง,Root:อาหาร)
+noun	โรงรถ	N(Root:โรง,Root:รถ)
+noun	โรงพิมพ์	N(Root:โรง,Root:พิมพ์)
+noun	ห้องเรียน	N(Root:ห้อง,Root:เรียน)
+noun	ห้องนอน	N(Root:ห้อง,Root:นอน)
+noun	ห้องน้ำ	N(Root:ห้อง,Root:น้ำ)
+noun	ห้องครัว	N(Root:ห้อง,Root:ครัว)
+noun	ห้องสมุด	N(Root:ห้อง,Root:สมุด)
+noun	ห้องประชุม	N(Root:ห้อง,Root:ประชุม)
+noun	ห้องอาหาร	N(Root:ห้อง,Root:อาหาร)
+noun	ห้องพัก	N(Root:ห้อง,Root:พัก)
+noun	เครื่องบิน	N(Root:เครื่อง,Root:บิน)
+noun	เครื่องดื่ม	N(Root:เครื่อง,Root:ดื่ม)
+noun	เครื่องมือ	N(Root:เครื่อง,Root:มือ)
+noun	เครื่องจักร	N(Root:เครื่อง,Root:จักร)
+noun	เครื่องยนต์	N(Root:เครื่อง,Root:ยนต์)
+noun	เครื่องเขียน	N(Root:เครื่อง,Root:เขียน)
+noun	น้ำปลา	N(Root:น้ำ,Root:ปลา)
+noun	น้ำแข็ง	N(Root:น้ำ,Root:แข็ง)
+noun	น้ำใจ	N(Root:น้ำ,Root:ใจ)
+noun	น้ำมัน	N(Root:น้ำ,Root:มัน)
+noun	น้ำตา	N(Root:น้ำ,Root:ตา)
+noun	น้ำตก	N(Root:น้ำ,Root:ตก)
+noun	น้ำพุ	N(Root:น้ำ,Root:พุ)
+noun	น้ำตาล	N(Root:น้ำ,Root:ตาล)
+noun	น้ำชา	N(Root:น้ำ,Root:ชา)
+noun	น้ำส้ม	N(Root:น้ำ,Root:ส้ม)
+noun	น้ำดื่ม	N(Root:น้ำ,Root:ดื่ม)
+noun	น้ำหอม	N(Root:น้ำ,Root:หอม)
+noun	น้ำลาย	N(Root:น้ำ,Root:ลาย)
+noun	น้ำทะเล	N(Root:น้ำ,Root:ทะเล)
+noun	น้ำจืด	N(Root:น้ำ,Root:จืด)
+noun	น้ำท่วม	N(Root:น้ำ,Root:ท่วม)
+noun	น้ำเชื่อม	N(Root:น้ำ,Root:เชื่อม)
+noun	น้ำพริก	N(Root:น้ำ,Root:พริก)
+noun	น้ำมะนาว	N(Root:น้ำ,Root:มะนาว)
+noun	เตารีด	N(Root:เตา,Root:รีด)
+noun	เตาไฟ	N(Root:เตา,Root:ไฟ)
+noun	ตู้เย็น	N(Root:ตู้,Root:เย็น)
+noun	พัดลม	N(Root:พัด,Root:ลม)
+noun	รองเท้า	N(Root:รอง,Root:เท้า)
+noun	ถุงมือ	N(Root:ถุง,Root:มือ)
+noun	ถุงเท้า	N(Root:ถุง,Root:เท้า)
+noun	ต้นไม้	N(Root:ต้น,Root:ไม้)
+noun	ใบไม้	N(Root:ใบ,Root:ไม้)
+noun	ผลไม้	N(Root:ผล,Root:ไม้)
+noun	ดอกไม้	N(Root:ดอก,Root:ไม้)
+noun	กล้วยไม้	N(Root:กล้วย,Root:ไม้)
+noun	แม่น้ำ	N(Root:แม่,Root:น้ำ)
+noun	ลูกค้า	N(Root:ลูก,Root:ค้า)
+noun	ลูกชาย	N(Root:ลูก,Root:ชาย)
+noun	ลูกสาว	N(Root:ลูก,Root:สาว)
+noun	ลูกจ้าง	N(Root:ลูก,Root:จ้าง)
+noun	แม่บ้าน	N(Root:แม่,Root:บ้าน)
+noun	พ่อบ้าน	N(Root:พ่อ,Root:บ้าน)
+noun	พ่อแม่	N(Root:พ่อ,Root:แม่)
+noun	พี่น้อง	N(Root:พี่,Root:น้อง)
+noun	แม่ค้า	N(Root:แม่,Root:ค้า)
+noun	พ่อค้า	N(Root:พ่อ,Root:ค้า)
+noun	พ่อครัว	N(Root:พ่อ,Root:ครัว)
+noun	แม่ครัว	N(Root:แม่,Root:ครัว)
+noun	สวนสัตว์	N(Root:สวน,Root:สัตว์)
+noun	สนามบิน	N(Root:สนาม,Root:บิน)
+noun	สนามกีฬา	N(Root:สนาม,Root:กีฬา)
+noun	แสงแดด	N(Root:แสง,Root:แดด)
+noun	ดาวเทียม	N(Root:ดาว,Root:เทียม)
+noun	ดาวหาง	N(Root:ดาว,Root:หาง)
+noun	ดาวตก	N(Root:ดาว,Root:ตก)
+noun	แว่นตา	N(Root:แว่น,Root:ตา)
+noun	หน้าตา	N(Root:หน้า,Root:ตา)
+noun	หัวใจ	N(Root:หัว,Root:ใจ)
+noun	มือถือ	N(Root:มือ,Root:ถือ)
+noun	กระดานดำ	N(Root:กระดาน,Root:ดำ)
+verb	ทำงาน	V(Root:ทำ,Root:งาน)
+verb	เดินทาง	V(Root:เดิน,Root:ทาง)
+verb	เสียใจ	V(Root:เสีย,Root:ใจ)
+verb	เข้าใจ	V(Root:เข้า,Root:ใจ)
+verb	ไว้ใจ	V(Root:ไว้,Root:ใจ)
+verb	หายใจ	V(Root:หาย,Root:ใจ)
+verb	ค้นหา	V(Root:ค้น,Root:หา)
+verb	เรียนรู้	V(Root:เรียน,Root:รู้)
+verb	ร้องเพลง	V(Root:ร้อง,Root:เพลง)
+verb	ติดต่อ	V(Root:ติด,Root:ต่อ)
+verb	พูดคุย	V(Root:พูด,Root:คุย)
+verb	ล้างมือ	V(Root:ล้าง,Root:มือ)
+verb	แต่งงาน	V(Root:แต่ง,Root:งาน)
+verb	เปิดเผย	V(Root:เปิด,Root:เผย)
+verb	ดูแล	V(Root:ดู,Root:แล)
+nominal	ความรัก	N(ความ-,Root:รัก)
+nominal	ความรู้	N(ความ-,Root:รู้)
+nominal	ความสุข	N(ความ-,Root:สุข)
+nominal	ความจริง	N(ความ-,Root:จริง)
+nominal	ความคิด	N(ความ-,Root:คิด)
+nominal	ความฝัน	N(ความ-,Root:ฝัน)
+nominal	ความหวัง	N(ความ-,Root:หวัง)
+nominal	ความหมาย	N(ความ-,Root:หมาย)
+nominal	ความงาม	N(ความ-,Root:งาม)
+nominal	ความดี	N(ความ-,Root:ดี)
+nominal	ความเร็ว	N(ความ-,Root:เร็ว)
+nominal	ความเชื่อ	N(ความ-,Root:เชื่อ)
+nominal	ความตาย	N(ความ-,Root:ตาย)
+nominal	ความลับ	N(ความ-,Root:ลับ)
+nominal	ความกลัว	N(ความ-,Root:กลัว)
+nominal	การศึกษา	N(การ-,Root:ศึกษา)
+nominal	การเรียน	N(การ-,Root:เรียน)
+nominal	การสอน	N(การ-,Root:สอน)
+nominal	การเขียน	N(การ-,Root:เขียน)
+nominal	การอ่าน	N(การ-,Root:อ่าน)
+nominal	การกิน	N(การ-,Root:กิน)
+nominal	การพูด	N(การ-,Root:พูด)
+nominal	การวิ่ง	N(การ-,Root:วิ่ง)
+nominal	การเดิน	N(การ-,Root:เดิน)
+nominal	การแสดง	N(การ-,Root:แสดง)
+nominal	นักเรียน	N(นัก-,Root:เรียน)
+nominal	นักศึกษา	N(นัก-,Root:ศึกษา)
+nominal	นักกีฬา	N(นัก-,Root:กีฬา)
+nominal	นักร้อง	N(นัก-,Root:ร้อง)
+nominal	นักแสดง	N(นัก-,Root:แสดง)
+nominal	นักดนตรี	N(นัก-,Root:ดนตรี)
+nominal	นักวิ่ง	N(นัก-,Root:วิ่ง)
+nominal	นักบิน	N(นัก-,Root:บิน)
+nominal	นักเขียน	N(นัก-,Root:เขียน)
+nominal	ผู้ช่วย	N(ผู้-,Root:ช่วย)
+copy	ดีๆ	Adj(Adj:ดี,*ๆ)
+copy	สวยๆ	Adj(Adj:สวย,*ๆ)
+copy	เร็วๆ	Adj(Adj:เร็ว,*ๆ)
+copy	ช้าๆ	Adj(Adj:ช้า,*ๆ)
+copy	เบาๆ	Adj(Adj:เบา,*ๆ)
+copy	หนักๆ	Adj(Adj:หนัก,*ๆ)
+copy	ง่ายๆ	Adj(Adj:ง่าย,*ๆ)
+copy	ยากๆ	Adj(Adj:ยาก,*ๆ)
+copy	เล็กๆ	Adj(Adj:เล็ก,*ๆ)
+copy	ใหญ่ๆ	Adj(Adj:ใหญ่,*ๆ)
+copy	น้อยๆ	Adj(Adj:น้อย,*ๆ)
+copy	ใหม่ๆ	Adj(Adj:ใหม่,*ๆ)
+copy	เก่าๆ	Adj(Adj:เก่า,*ๆ)
+copy	สูงๆ	Adj(Adj:สูง,*ๆ)
+copy	ต่ำๆ	Adj(Adj:ต่ำ,*ๆ)
+copy	ยาวๆ	Adj(Adj:ยาว,*ๆ)
+copy	สั้นๆ	Adj(Adj:สั้น,*ๆ)
+copy	อ้วนๆ	Adj(Adj:อ้วน,*ๆ)
+copy	ผอมๆ	Adj(Adj:ผอม,*ๆ)
+copy	หนาๆ	Adj(Adj:หนา,*ๆ)
+copy	บางๆ	Adj(Adj:บาง,*ๆ)
+copy	ร้อนๆ	Adj(Adj:ร้อน,*ๆ)
+copy	เย็นๆ	Adj(Adj:เย็น,*ๆ)
+copy	หนาวๆ	Adj(Adj:หนาว,*ๆ)
+copy	อุ่นๆ	Adj(Adj:อุ่น,*ๆ)
+copy	สดๆ	Adj(Adj:สด,*ๆ)
+copy	หวานๆ	Adj(Adj:หวาน,*ๆ)
+copy	ขาวๆ	Adj(Adj:ขาว,*ๆ)
+copy	ดำๆ	Adj(Adj:ดำ,*ๆ)
+copy	แดงๆ	Adj(Adj:แดง,*ๆ)
+copy	เด็กๆ	N(N:เด็ก,*ๆ)
+copy	เพื่อนๆ	N(N:เพื่อน,*ๆ)
+copy	พี่ๆ	N(N:พี่,*ๆ)
+copy	น้องๆ	N(N:น้อง,*ๆ)
+copy	คนๆ	N(N:คน,*ๆ)
+copy	วันๆ	N(N:วัน,*ๆ)
+copy	ปีๆ	N(N:ปี,*ๆ)
+copy	บ้านๆ	N(N:บ้าน,*ๆ)
+copy	ลูกๆ	N(N:ลูก,*ๆ)
+copy	หลานๆ	N(N:หลาน,*ๆ)
+copy	หนุ่มๆ	N(N:หนุ่ม,*ๆ)
+copy	สาวๆ	N(N:สาว,*ๆ)
+copy	พ่อๆ	N(N:พ่อ,*ๆ)
+copy	แม่ๆ	N(N:แม่,*ๆ)
+copy	ตัวๆ	N(N:ตัว,*ๆ)
+copy	ครูๆ	N(N:ครู,*ๆ)
+copy	พวกๆ	N(N:พวก,*ๆ)
+copy	แถวๆ	N(N:แถว,*ๆ)
+copy	กลุ่มๆ	N(N:กลุ่ม,*ๆ)
+copy	เดือนๆ	N(N:เดือน,*ๆ)
+nested-copy	ร้านอาหารๆ	N(N(Root:ร้าน,Root:อาหาร),*ๆ)
+nested-copy	ร้านหนังสือๆ	N(N(Root:ร้าน,Root:หนังสือ),*ๆ)
+nested-copy	สัตว์เลี้ยงๆ	N(N(Root:สัตว์,Root:เลี้ยง),*ๆ)
+nested-copy	เพื่อนบ้านๆ	N(N(Root:เพื่อน,Root:บ้าน),*ๆ)
+nested-copy	ปลาทองๆ	N(N(Root:ปลา,Root:ทอง),*ๆ)
+nested-copy	คนไข้ๆ	N(N(Root:คน,Root:ไข้),*ๆ)
+nested-copy	ชาวบ้านๆ	N(N(Root:ชาว,Root:บ้าน),*ๆ)
+nested-copy	ของเล่นๆ	N(N(Root:ของ,Root:เล่น),*ๆ)
+nested-copy	ข้าวผัดๆ	N(N(Root:ข้าว,Root:ผัด),*ๆ)
+nested-copy	แผ่นดินๆ	N(N(Root:แผ่น,Root:ดิน),*ๆ)
+simple	หมา
+simple	คน
+simple	บ้าน
+simple	รถ
+simple	ไฟ
+simple	ลูก
+simple	กิน
+simple	ตา
+simple	ปาก
+simple	หู
+simple	น้ำ
+simple	มือ
+simple	ฟ้า
+simple	ดิน
+simple	ม้า
+simple	เด็ก
+simple	วัน
+simple	ปี
+simple	พ่อ
+simple	แม่
+simple	นก
+simple	สวย
+simple	วิ่ง
+simple	แดง
+simple	สี
+simple	ใบ
+simple	ข้าว
+simple	ไข่
+simple	เช้า
+simple	หมู
+simple	ยา
+simple	โต๊ะ
+simple	ดอก
+simple	ครู
+simple	ใจ
+simple	ปลาย
+simple	คำ
+simple	หิน
+simple	ดี
+simple	ผัก
+simple	มา
+simple	ไป
+simple	ต้น
+simple	เพื่อน
+simple	แมว
+simple	ร้าน
+simple	ยิ้ม
+simple	รัก
+simple	นอน
+simple	กระดาษ
+challenge	คอมพิวเตอร์
+challenge	เมนู
+challenge	แท็กซี่
+challenge	กาแฟ
+challenge	โกโก้
+challenge	เค้ก
+challenge	ชีส
+challenge	ไอศกรีม
+challenge	ฟุตบอล
+challenge	คุกกี้
+challenge	เบอร์เกอร์
+challenge	แอปเปิล
+challenge	ช็อกโกแลต
+challenge	เบียร์
+challenge	กีตาร์
+challenge	เทนนิส
+challenge	ซูชิ
+challenge	ลิฟต์
+challenge	โซฟา
+challenge	ไวน์
+challenge	ฌึฐๆ
+challenge	ฌึฐไทย
+challenge	ฌึฐกิน
+challenge	ฬะซๆ
+challenge	ฬะซไทย
+challenge	ฬะซกิน
+challenge	ฒัณๆ
+challenge	ฒัณไทย
+challenge	ฒัณกิน
+challenge	ษูญๆ
+challenge	ษูญไทย
+challenge	ษูญกิน
+challenge	หฦษๆ
+challenge	หฦษไทย
+challenge	หฦษกิน
+challenge	คฤญๆ
+challenge	คฤญไทย
+challenge	คฤญกิน
+challenge	ซำมขๆ
+challenge	ซำมขไทย
+challenge	ซำมขกิน
+challenge	เฒซๆ
+challenge	เฒซไทย
+challenge	เฒซกิน
+challenge	ไญงๆ
+challenge	ไญงไทย
+challenge	ไญงกิน
+challenge	ถุฬๆ
+challenge	ถุฬไทย
+challenge	ถุฬกิน

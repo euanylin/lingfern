@@ -1,24 +1,21 @@
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 
-export function useExitPresence(open: boolean, element: RefObject<HTMLElement | null>) {
+// A keyed menu retains only the outgoing item. A new key replaces it immediately.
+export function useExitPresence<T extends boolean | string | undefined>(open: T, element: RefObject<HTMLElement | null>) {
   const [retained, setRetained] = useState(open);
   useEffect(() => {
-    if (open) { setRetained(true); return; }
+    if (open) { setRetained(open); return; }
     if (!retained) return;
-    // A large list must stay mounted until its row finishes collapsing, even
-    // when the browser delays the first frame or a user reverses mid-slide.
-    const row = element.current?.getAnimations().find(animation =>
-      animation instanceof CSSTransition && animation.transitionProperty === 'grid-template-rows');
-    if (row) {
-      let cancelled = false;
-      void Promise.allSettled([row.finished]).then(() => { if (!cancelled) setRetained(false); });
-      return () => { cancelled = true; };
-    }
-    const duration = element.current ? parseFloat(getComputedStyle(element.current).transitionDuration) * 1000 : 0;
-    if (!duration) { setRetained(false); return; }
-    // Keep contents mounted through the closing transition, then release their DOM.
-    const timer = window.setTimeout(() => setRetained(false), duration + 50);
-    return () => clearTimeout(timer);
+    // A reversed transition can be much shorter than its declared duration.
+    // Wait only for the shell, never for a busy indicator inside the panel.
+    const exits = element.current?.getAnimations().filter(animation =>
+      animation instanceof CSSTransition && ['grid-template-rows', 'opacity', 'transform', 'scale', 'translate'].includes(animation.transitionProperty));
+    if (!exits?.length) { setRetained(open); return; }
+    let cancelled = false;
+    void Promise.allSettled(exits.map(exit => exit.finished)).then(() => {
+      if (!cancelled) setRetained(open);
+    });
+    return () => { cancelled = true; };
   }, [open, element, retained]);
   return open || retained;
 }

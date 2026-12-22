@@ -42,7 +42,7 @@ function toUnicode(entries: string[], digits: number) {
 
 // The embedded face has a distinct glyph ID per character. Keep each run in one
 // text operation so editors can select and replace a label such as who₁.
-export function treePdfFonts(font: TreePdfFont, fallback?: (text: string) => FallbackGlyph) {
+export function treePdfFonts(font: TreePdfFont, fallback?: (text: string) => FallbackGlyph, morphologyLanguage?: string) {
   const used = new Map<number, string>();
   const extra = new Map<string, FallbackGlyph & { index: number }>();
   const segmenter = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
@@ -58,7 +58,11 @@ export function treePdfFonts(font: TreePdfFont, fallback?: (text: string) => Fal
     }
     // A joining script needs its neighbours for shaping. Preserve the browser's
     // visual order within an RTL run and map it back to the logical string.
-    const segments = value.split(/([\u0590-\u08ff]+(?: +[\u0590-\u08ff]+)*)/u);
+    // A Persian half-space or a separator between root consonants must
+    // not reverse the two halves of a single morphological label.
+    const segments = value.split(morphologyLanguage && /^(ar|he|fa|ur)$/.test(morphologyLanguage)
+      ? /([\u0590-\u08ff]+(?:[ ·\u200c]+[\u0590-\u08ff]+)*)/u
+      : /([\u0590-\u08ff]+(?: +[\u0590-\u08ff]+)*)/u);
     for (const segment of segments.flatMap((part, index) =>
       index % 2 ? [part] : Array.from(segmenter.segment(part), item => item.segment))) {
       const chars = [...segment];

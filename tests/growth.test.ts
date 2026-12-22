@@ -75,15 +75,23 @@ describe('growth catalogue',()=>{
     for(const time of [.6,1,1.25,1.5,1.75,2])expect(pose(tip,still(time)).opacity).toBe(0);
     for(const species of ['maidenhair','nest','staghorn','harefoot'] as const){
       const {work}=await loadBuiltin(species);
-      const fronds=work.parts.filter(p=>p.id.startsWith('frond-') && !p.variant && pose(p,still(0)).opacity);
-      expect(fronds.length,species).toBeGreaterThanOrEqual(2);
-      const bases=fronds.map(p=>p.frames![0]);
-      for(const {x,y} of bases){
-        expect(Math.abs(x!-bases[0].x!)).toBeLessThan(1);
-        expect(y).toBe(bases[0].y);
+      const fronds=work.parts.filter(p=>p.id.startsWith('frond-') && !p.variant);
+      const emerging=fronds.filter(p=>pose(p,still(0)).opacity);
+      expect(emerging.length,species).toBe(species==='staghorn'?0:species==='harefoot'?1:2);
+      if(species==='staghorn'){
+        expect(pose(work.parts.find(p=>p.id==='shield')!,still(0)).opacity).toBe(1);
+        const tongue=fronds.find(p=>p.id==='frond-0')!;
+        expect(pose(tongue,still(.2)).opacity).toBe(1);
+        expect(tongue.paths?.[0].morph?.from).toBeGreaterThan(.2);
       }
-      expect(work.parts.some(p=>p.id==='scroll' || p.id==='side-curl')).toBe(false);
-      if(species==='harefoot')expect(work.parts.some(p=>p.id==='rhizome')).toBe(true);
+      if(species==='harefoot'){
+        expect(pose(work.parts.find(p=>p.id==='rhizome')!,still(0)).opacity).toBe(1);
+        expect(new Set(fronds.map(p=>p.frames![0].x)).size).toBeGreaterThan(1);
+      }else for(const p of fronds)for(const f of p.frames!){
+        expect(f.x).toBe(120);
+        expect(f.y).toBe(165);
+      }
+      expect(work.parts.some(p=>p.id==='scroll'||p.id==='side-curl')).toBe(false);
     }
   });
   it('keeps the anatomy and markings attached through all four seasons',async()=>{

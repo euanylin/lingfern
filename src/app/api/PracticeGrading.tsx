@@ -1,21 +1,26 @@
 import { useLayoutEffect, useState } from 'react';
 import type { Attempt, Session } from '../../data/db';
+import { agentLabel } from '../../shared/apiSettings';
 import { gradeScore, type SavedGrade } from '../../shared/aiGrading';
 import type { Locale } from '../../shared/locale';
 import { messages } from '../../locales';
 import { copy } from '../i18n';
+import { modelLabel } from './agent';
+import { FastMode } from './FastMode';
 import { apiCopy } from './copy';
 import { credentialName, useApiSettings } from './useApiSettings';
 import { requestPracticeGrades } from './gradeRequest';
 import { replyFailureText } from './provider';
+import { useAssistantMcp } from './AssistantMcp';
 import { useAssistantRequests } from './request';
 import { SettingsPicker } from '../SettingsPicker';
 
 export function GradeDetails({ grade, locale }: { grade: SavedGrade; locale: Locale }) {
   const t = apiCopy[locale], app = copy[locale], score = gradeScore(grade);
+  const agent = agentLabel(grade.model);
   const verdict = score.points === score.total ? app.correct : score.points === 0 ? app.incorrect : t.partial;
   return <div className="api-grade-result">
-    <p><strong>{t.gradeScore} {score.points}/{score.total} · {verdict}</strong> <bdi>{grade.model}</bdi></p>
+    <p><strong>{t.gradeScore} {score.points}/{score.total} · {verdict}</strong> <bdi>{agent ? agent+(grade.model.startsWith('mcp/external/')?'':' · MCP') : grade.model}</bdi></p>
     <ol>{grade.criteria.map((criterion, index) => <li key={index}>({criterion.points}/1) {criterion.reason}</li>)}</ol>
     {grade.advice && <p>{grade.advice}</p>}
   </div>;
@@ -30,6 +35,7 @@ export function usePracticeGrading({ session, owner, locale, online, attempts, o
   const selecting = api.switching;
   const [error, setError] = useState(''), [message, setMessage] = useState('');
   const requests = useAssistantRequests(session.profileId,api.active);
+  const mcp = useAssistantMcp(locale,session.profileId,api,w,session.id + '/' + owner,() => requests.cancel());
   useLayoutEffect(() => {
     requests.cancel('scope');
     setError(''); setMessage('');
@@ -52,7 +58,7 @@ export function usePracticeGrading({ session, owner, locale, online, attempts, o
         if (!operation.current()) return;
         onSaved(rows);
         if (unable.length) setMessage(previous => [previous, ...unable].filter(Boolean).join(' · '));
-      },api.credentials.map(item=>item.key));
+      },mcp.keys,mcp.take(),api.fast);
     } catch (failure) {
       if (!operation.current()) return;
       setError(failure instanceof Error && failure.name === 'TimeoutError' ? t.timeout
@@ -66,18 +72,22 @@ export function usePracticeGrading({ session, owner, locale, online, attempts, o
   const controls = enabled && eligible.length > 0 && <section className="api-grade-controls" aria-label={t.grade} aria-busy={busy || (online && !api.ready)}>
     <h3>{t.grade}</h3>
     {scores.length > 0 && <p>{t.gradeScore} {scores.reduce((sum, score) => sum + score.points, 0)}/{scores.reduce((sum, score) => sum + score.total, 0)} · {scores.length}/{eligible.length} {t.graded}</p>}
-    {!online ? <p>{t.offline}</p> : !api.ready ? <p role="status">{copy[locale].loading}</p> : api.active ? <>
-      <p>{t.sendsPractice}</p>
-      <SettingsPicker variant="field" label={w.chooseModel} menuTitle={w.chooseModel} value={api.active.id}
-        disabled={busy || selecting} options={api.available.map(({ id, item, credential }) => ({ value: id, label: item.model + ' · ' + credentialName(credential) }))}
+    {!online ? <p>{t.offline}</p> : !api.ready ? <p role="status">{copy[locale].loading}</p> : api.available.length ? <>
+      {api.active?<p>{t.sendsPractice}</p>:<p>{t.noModel}</p>}
+      <div className="grade-model"><FastMode api={api} t={w} disabled={busy}/>
+      <SettingsPicker variant="field" floating label={w.chooseModel} menuTitle={w.chooseModel} value={api.active?.id??''} display={api.active?undefined:w.chooseModel}
+        disabled={busy || selecting} options={api.available.map(({ id, item, credential }) => ({ value: id, label: item.provider==='mcp' ? modelLabel(item,api.available) : item.model + ' · ' + credentialName(credential) }))}
         onChange={id => {
           setError('');
           void api.persistModel(id).catch(() => setError(t.failed));
-        }}/>
+        }}/></div>
       {busy ? <button type="button" className="button" onClick={() => requests.cancel()}>{w.cancel}</button>
-        : <button type="button" className="button" disabled={!ungraded.length || selecting} onClick={() => void run(ungraded)}>{t.gradeAll}</button>}
-    </> : <p>{api.error ? w.error : api.unavailable ? t.unavailableKeys : t.noModel} <a href="/settings/api">API</a></p>}
-    {busy && <p role="status">{w.fetching}</p>}
+        : <button type="button" className="button" disabled={!api.active || !ungraded.length || selecting} onClick={() => void run(ungraded)}>{t.gradeAll}</button>}
+    </> : <p>{api.modelId?.startsWith('mcp/') ? w.agentConnection : api.error ? w.error : api.unavailable ? t.unavailableKeys : t.noModel} <a href="/settings/assistant">{w.assistant}</a></p>}
+    {online && api.ready && <button type="button" className="button" disabled={busy || selecting} onClick={mcp.openDialog}>{w.mcp}</button>}
+    {mcp.panel}
+    {mcp.chip(busy)}
+    {busy && <p role="status">{requests.label(w)??w.running}</p>}
     {error && <p role="alert" className="error">{error}</p>}
     {message && <p role="status">{message}</p>}
   </section>;

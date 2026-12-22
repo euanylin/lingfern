@@ -34,7 +34,16 @@ export function useTaskDialog(id: string, onClose: () => void, historyKey = 'pra
     // Inherit the opening gesture before a stationary mouse re-hits the panel.
     touchInput.current = document.documentElement.hasAttribute('data-touch-input');
     showModal(dialog.current);
-    enterFrame.current = requestAnimationFrame(() => { enterFrame.current = requestAnimationFrame(() => setOpen(true)); });
+    const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+    const settle = () => {
+      if (!reduced.matches) return;
+      cancelAnimationFrame(enterFrame.current);
+      if (closeTimer.current !== undefined) finishClose();
+      else if (!closing.current) setOpen(true);
+    };
+    reduced.addEventListener('change', settle);
+    if (reduced.matches) settle();
+    else enterFrame.current = requestAnimationFrame(() => { enterFrame.current = requestAnimationFrame(() => setOpen(true)); });
     const query = matchMedia('(max-width:1199px)');
     let interaction: ReturnType<typeof cardInteraction> | undefined;
     const leave = () => setHovered(false);
@@ -44,7 +53,7 @@ export function useTaskDialog(id: string, onClose: () => void, historyKey = 'pra
     window.addEventListener('blur', leave);
     window.addEventListener('pagehide', leave);
     document.addEventListener('visibilitychange', visibility);
-    return () => { cancelAnimationFrame(enterFrame.current); clearTimeout(closeTimer.current); interaction?.dispose(); query.removeEventListener('change', update); window.removeEventListener('blur', leave); window.removeEventListener('pagehide', leave); document.removeEventListener('visibilitychange', visibility); };
+    return () => { reduced.removeEventListener('change', settle); cancelAnimationFrame(enterFrame.current); clearTimeout(closeTimer.current); interaction?.dispose(); query.removeEventListener('change', update); window.removeEventListener('blur', leave); window.removeEventListener('pagehide', leave); document.removeEventListener('visibilitychange', visibility); };
   }, []);
   const requestClose = onRequestClose ?? close;
   return {

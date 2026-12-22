@@ -1,0 +1,301 @@
+# group / surface / structure / required features (tab-separated)
+plural	خانه‌ها	N(N:خانه,-ها)	Number=Plur
+joined	خانهها	N(N:خانه,-ها)	Number=Plur
+poss	خانه‌هایم	N(N(N:خانه,-ها),=م)	Number=Plur Person[psor]=1
+pl-poss	خانه‌هایشان	N(N(N:خانه,-ها),=شان)	Number=Plur Person[psor]=3 Number[psor]=Plur
+plural	دفتر‌ها	N(N:دفتر,-ها)	Number=Plur
+joined	دفترها	N(N:دفتر,-ها)	Number=Plur
+poss	دفتر‌هایم	N(N(N:دفتر,-ها),=م)	Number=Plur Person[psor]=1
+pl-poss	دفتر‌هایشان	N(N(N:دفتر,-ها),=شان)	Number=Plur Person[psor]=3 Number[psor]=Plur
+plural	مدرسه‌ها	N(N:مدرسه,-ها)	Number=Plur
+joined	مدرسهها	N(N:مدرسه,-ها)	Number=Plur
+poss	مدرسه‌هایم	N(N(N:مدرسه,-ها),=م)	Number=Plur Person[psor]=1
+pl-poss	مدرسه‌هایشان	N(N(N:مدرسه,-ها),=شان)	Number=Plur Person[psor]=3 Number[psor]=Plur
+plural	ماشین‌ها	N(N:ماشین,-ها)	Number=Plur
+joined	ماشینها	N(N:ماشین,-ها)	Number=Plur
+poss	ماشین‌هایم	N(N(N:ماشین,-ها),=م)	Number=Plur Person[psor]=1
+pl-poss	ماشین‌هایشان	N(N(N:ماشین,-ها),=شان)	Number=Plur Person[psor]=3 Number[psor]=Plur
+plural	شهر‌ها	N(N:شهر,-ها)	Number=Plur
+joined	شهرها	N(N:شهر,-ها)	Number=Plur
+poss	شهر‌هایم	N(N(N:شهر,-ها),=م)	Number=Plur Person[psor]=1
+pl-poss	شهر‌هایشان	N(N(N:شهر,-ها),=شان)	Number=Plur Person[psor]=3 Number[psor]=Plur
+plural	دوست‌ها	N(N:دوست,-ها)	Number=Plur
+joined	دوستها	N(N:دوست,-ها)	Number=Plur
+poss	دوست‌هایم	N(N(N:دوست,-ها),=م)	Number=Plur Person[psor]=1
+pl-poss	دوست‌هایشان	N(N(N:دوست,-ها),=شان)	Number=Plur Person[psor]=3 Number[psor]=Plur
+plural	دانشجو‌ها	N(N:دانشجو,-ها)	Number=Plur
+joined	دانشجوها	N(N:دانشجو,-ها)	Number=Plur
+poss	دانشجو‌هایم	N(N(N:دانشجو,-ها),=م)	Number=Plur Person[psor]=1
+pl-poss	دانشجو‌هایشان	N(N(N:دانشجو,-ها),=شان)	Number=Plur Person[psor]=3 Number[psor]=Plur
+plural	باغ‌ها	N(N:باغ,-ها)	Number=Plur
+joined	باغها	N(N:باغ,-ها)	Number=Plur
+poss	باغ‌هایم	N(N(N:باغ,-ها),=م)	Number=Plur Person[psor]=1
+pl-poss	باغ‌هایشان	N(N(N:باغ,-ها),=شان)	Number=Plur Person[psor]=3 Number[psor]=Plur
+plural	خیابان‌ها	N(N:خیابان,-ها)	Number=Plur
+joined	خیابانها	N(N:خیابان,-ها)	Number=Plur
+poss	خیابان‌هایم	N(N(N:خیابان,-ها),=م)	Number=Plur Person[psor]=1
+pl-poss	خیابان‌هایشان	N(N(N:خیابان,-ها),=شان)	Number=Plur Person[psor]=3 Number[psor]=Plur
+plural	اتاق‌ها	N(N:اتاق,-ها)	Number=Plur
+joined	اتاقها	N(N:اتاق,-ها)	Number=Plur
+poss	اتاق‌هایم	N(N(N:اتاق,-ها),=م)	Number=Plur Person[psor]=1
+pl-poss	اتاق‌هایشان	N(N(N:اتاق,-ها),=شان)	Number=Plur Person[psor]=3 Number[psor]=Plur
+plural	پنجره‌ها	N(N:پنجره,-ها)	Number=Plur
+joined	پنجرهها	N(N:پنجره,-ها)	Number=Plur
+poss	پنجره‌هایم	N(N(N:پنجره,-ها),=م)	Number=Plur Person[psor]=1
+pl-poss	پنجره‌هایشان	N(N(N:پنجره,-ها),=شان)	Number=Plur Person[psor]=3 Number[psor]=Plur
+plural	درخت‌ها	N(N:درخت,-ها)	Number=Plur
+joined	درختها	N(N:درخت,-ها)	Number=Plur
+poss	درخت‌هایم	N(N(N:درخت,-ها),=م)	Number=Plur Person[psor]=1
+pl-poss	درخت‌هایشان	N(N(N:درخت,-ها),=شان)	Number=Plur Person[psor]=3 Number[psor]=Plur
+plural	پرنده‌ها	N(N:پرنده,-ها)	Number=Plur
+joined	پرندهها	N(N:پرنده,-ها)	Number=Plur
+poss	پرنده‌هایم	N(N(N:پرنده,-ها),=م)	Number=Plur Person[psor]=1
+pl-poss	پرنده‌هایشان	N(N(N:پرنده,-ها),=شان)	Number=Plur Person[psor]=3 Number[psor]=Plur
+plural	میز‌ها	N(N:میز,-ها)	Number=Plur
+joined	میزها	N(N:میز,-ها)	Number=Plur
+poss	میز‌هایم	N(N(N:میز,-ها),=م)	Number=Plur Person[psor]=1
+pl-poss	میز‌هایشان	N(N(N:میز,-ها),=شان)	Number=Plur Person[psor]=3 Number[psor]=Plur
+plural	در‌ها	N(N:در,-ها)	Number=Plur
+joined	درها	N(N:در,-ها)	Number=Plur
+poss	در‌هایم	N(N(N:در,-ها),=م)	Number=Plur Person[psor]=1
+pl-poss	در‌هایشان	N(N(N:در,-ها),=شان)	Number=Plur Person[psor]=3 Number[psor]=Plur
+plural	عکس‌ها	N(N:عکس,-ها)	Number=Plur
+joined	عکسها	N(N:عکس,-ها)	Number=Plur
+poss	عکس‌هایم	N(N(N:عکس,-ها),=م)	Number=Plur Person[psor]=1
+pl-poss	عکس‌هایشان	N(N(N:عکس,-ها),=شان)	Number=Plur Person[psor]=3 Number[psor]=Plur
+plural	کاغذ‌ها	N(N:کاغذ,-ها)	Number=Plur
+joined	کاغذها	N(N:کاغذ,-ها)	Number=Plur
+poss	کاغذ‌هایم	N(N(N:کاغذ,-ها),=م)	Number=Plur Person[psor]=1
+pl-poss	کاغذ‌هایشان	N(N(N:کاغذ,-ها),=شان)	Number=Plur Person[psor]=3 Number[psor]=Plur
+plural	پدر‌ها	N(N:پدر,-ها)	Number=Plur
+joined	پدرها	N(N:پدر,-ها)	Number=Plur
+poss	پدر‌هایم	N(N(N:پدر,-ها),=م)	Number=Plur Person[psor]=1
+pl-poss	پدر‌هایشان	N(N(N:پدر,-ها),=شان)	Number=Plur Person[psor]=3 Number[psor]=Plur
+plural	مادر‌ها	N(N:مادر,-ها)	Number=Plur
+joined	مادرها	N(N:مادر,-ها)	Number=Plur
+poss	مادر‌هایم	N(N(N:مادر,-ها),=م)	Number=Plur Person[psor]=1
+pl-poss	مادر‌هایشان	N(N(N:مادر,-ها),=شان)	Number=Plur Person[psor]=3 Number[psor]=Plur
+plural	دختر‌ها	N(N:دختر,-ها)	Number=Plur
+joined	دخترها	N(N:دختر,-ها)	Number=Plur
+poss	دختر‌هایم	N(N(N:دختر,-ها),=م)	Number=Plur Person[psor]=1
+pl-poss	دختر‌هایشان	N(N(N:دختر,-ها),=شان)	Number=Plur Person[psor]=3 Number[psor]=Plur
+plural	پسر‌ها	N(N:پسر,-ها)	Number=Plur
+joined	پسرها	N(N:پسر,-ها)	Number=Plur
+poss	پسر‌هایم	N(N(N:پسر,-ها),=م)	Number=Plur Person[psor]=1
+pl-poss	پسر‌هایشان	N(N(N:پسر,-ها),=شان)	Number=Plur Person[psor]=3 Number[psor]=Plur
+plural	بچه‌ها	N(N:بچه,-ها)	Number=Plur
+joined	بچهها	N(N:بچه,-ها)	Number=Plur
+poss	بچه‌هایم	N(N(N:بچه,-ها),=م)	Number=Plur Person[psor]=1
+pl-poss	بچه‌هایشان	N(N(N:بچه,-ها),=شان)	Number=Plur Person[psor]=3 Number[psor]=Plur
+plural	مرد‌ها	N(N:مرد,-ها)	Number=Plur
+joined	مردها	N(N:مرد,-ها)	Number=Plur
+poss	مرد‌هایم	N(N(N:مرد,-ها),=م)	Number=Plur Person[psor]=1
+pl-poss	مرد‌هایشان	N(N(N:مرد,-ها),=شان)	Number=Plur Person[psor]=3 Number[psor]=Plur
+plural	زن‌ها	N(N:زن,-ها)	Number=Plur
+joined	زنها	N(N:زن,-ها)	Number=Plur
+poss	زن‌هایم	N(N(N:زن,-ها),=م)	Number=Plur Person[psor]=1
+pl-poss	زن‌هایشان	N(N(N:زن,-ها),=شان)	Number=Plur Person[psor]=3 Number[psor]=Plur
+plural	روز‌ها	N(N:روز,-ها)	Number=Plur
+joined	روزها	N(N:روز,-ها)	Number=Plur
+poss	روز‌هایم	N(N(N:روز,-ها),=م)	Number=Plur Person[psor]=1
+pl-poss	روز‌هایشان	N(N(N:روز,-ها),=شان)	Number=Plur Person[psor]=3 Number[psor]=Plur
+past	رفتم	V(V:رفتن,-م)	Person=1 Tense=Past Number=Sing
+past-pl	رفتیم	V(V:رفتن,-یم)	Person=1 Tense=Past Number=Plur
+past-neg	نرفتند	V(V(ن-,V:رفتن),-ند)	Polarity=Neg Tense=Past Person=3 Number=Plur
+present	می‌روم	V(V(می-,V:رفتن),-م)	Tense=Pres Person=1 Aspect=Imp
+negative	نمی‌رفتیم	V(V(ن-,V(می-,V:رفتن)),-یم)	Tense=Past Aspect=Imp Polarity=Neg Number=Plur
+past	دیدم	V(V:دیدن,-م)	Person=1 Tense=Past Number=Sing
+past-pl	دیدیم	V(V:دیدن,-یم)	Person=1 Tense=Past Number=Plur
+past-neg	ندیدند	V(V(ن-,V:دیدن),-ند)	Polarity=Neg Tense=Past Person=3 Number=Plur
+present	می‌بینم	V(V(می-,V:دیدن),-م)	Tense=Pres Person=1 Aspect=Imp
+negative	نمی‌دیدیم	V(V(ن-,V(می-,V:دیدن)),-یم)	Tense=Past Aspect=Imp Polarity=Neg Number=Plur
+past	خواندم	V(V:خواندن,-م)	Person=1 Tense=Past Number=Sing
+past-pl	خواندیم	V(V:خواندن,-یم)	Person=1 Tense=Past Number=Plur
+past-neg	نخواندند	V(V(ن-,V:خواندن),-ند)	Polarity=Neg Tense=Past Person=3 Number=Plur
+present	می‌خوانم	V(V(می-,V:خواندن),-م)	Tense=Pres Person=1 Aspect=Imp
+negative	نمی‌خواندیم	V(V(ن-,V(می-,V:خواندن)),-یم)	Tense=Past Aspect=Imp Polarity=Neg Number=Plur
+past	نوشتم	V(V:نوشتن,-م)	Person=1 Tense=Past Number=Sing
+past-pl	نوشتیم	V(V:نوشتن,-یم)	Person=1 Tense=Past Number=Plur
+past-neg	ننوشتند	V(V(ن-,V:نوشتن),-ند)	Polarity=Neg Tense=Past Person=3 Number=Plur
+present	می‌نویسم	V(V(می-,V:نوشتن),-م)	Tense=Pres Person=1 Aspect=Imp
+negative	نمی‌نوشتیم	V(V(ن-,V(می-,V:نوشتن)),-یم)	Tense=Past Aspect=Imp Polarity=Neg Number=Plur
+past	خوردم	V(V:خوردن,-م)	Person=1 Tense=Past Number=Sing
+past-pl	خوردیم	V(V:خوردن,-یم)	Person=1 Tense=Past Number=Plur
+past-neg	نخوردند	V(V(ن-,V:خوردن),-ند)	Polarity=Neg Tense=Past Person=3 Number=Plur
+present	می‌خورم	V(V(می-,V:خوردن),-م)	Tense=Pres Person=1 Aspect=Imp
+negative	نمی‌خوردیم	V(V(ن-,V(می-,V:خوردن)),-یم)	Tense=Past Aspect=Imp Polarity=Neg Number=Plur
+past	خریدم	V(V:خریدن,-م)	Person=1 Tense=Past Number=Sing
+past-pl	خریدیم	V(V:خریدن,-یم)	Person=1 Tense=Past Number=Plur
+past-neg	نخریدند	V(V(ن-,V:خریدن),-ند)	Polarity=Neg Tense=Past Person=3 Number=Plur
+present	می‌خرم	V(V(می-,V:خریدن),-م)	Tense=Pres Person=1 Aspect=Imp
+negative	نمی‌خریدیم	V(V(ن-,V(می-,V:خریدن)),-یم)	Tense=Past Aspect=Imp Polarity=Neg Number=Plur
+past	گفتم	V(V:گفتن,-م)	Person=1 Tense=Past Number=Sing
+past-pl	گفتیم	V(V:گفتن,-یم)	Person=1 Tense=Past Number=Plur
+past-neg	نگفتند	V(V(ن-,V:گفتن),-ند)	Polarity=Neg Tense=Past Person=3 Number=Plur
+present	می‌گویم	V(V(می-,V:گفتن),-م)	Tense=Pres Person=1 Aspect=Imp
+negative	نمی‌گفتیم	V(V(ن-,V(می-,V:گفتن)),-یم)	Tense=Past Aspect=Imp Polarity=Neg Number=Plur
+past	نشستم	V(V:نشستن,-م)	Person=1 Tense=Past Number=Sing
+past-pl	نشستیم	V(V:نشستن,-یم)	Person=1 Tense=Past Number=Plur
+past-neg	ننشستند	V(V(ن-,V:نشستن),-ند)	Polarity=Neg Tense=Past Person=3 Number=Plur
+present	می‌نشینم	V(V(می-,V:نشستن),-م)	Tense=Pres Person=1 Aspect=Imp
+negative	نمی‌نشستیم	V(V(ن-,V(می-,V:نشستن)),-یم)	Tense=Past Aspect=Imp Polarity=Neg Number=Plur
+past	خواستم	V(V:خواستن,-م)	Person=1 Tense=Past Number=Sing
+past-pl	خواستیم	V(V:خواستن,-یم)	Person=1 Tense=Past Number=Plur
+past-neg	نخواستند	V(V(ن-,V:خواستن),-ند)	Polarity=Neg Tense=Past Person=3 Number=Plur
+present	می‌خواهم	V(V(می-,V:خواستن),-م)	Tense=Pres Person=1 Aspect=Imp
+negative	نمی‌خواستیم	V(V(ن-,V(می-,V:خواستن)),-یم)	Tense=Past Aspect=Imp Polarity=Neg Number=Plur
+past	کردم	V(V:کردن,-م)	Person=1 Tense=Past Number=Sing
+past-pl	کردیم	V(V:کردن,-یم)	Person=1 Tense=Past Number=Plur
+past-neg	نکردند	V(V(ن-,V:کردن),-ند)	Polarity=Neg Tense=Past Person=3 Number=Plur
+present	می‌کنم	V(V(می-,V:کردن),-م)	Tense=Pres Person=1 Aspect=Imp
+negative	نمی‌کردیم	V(V(ن-,V(می-,V:کردن)),-یم)	Tense=Past Aspect=Imp Polarity=Neg Number=Plur
+past	شنیدم	V(V:شنیدن,-م)	Person=1 Tense=Past Number=Sing
+past-pl	شنیدیم	V(V:شنیدن,-یم)	Person=1 Tense=Past Number=Plur
+past-neg	نشنیدند	V(V(ن-,V:شنیدن),-ند)	Polarity=Neg Tense=Past Person=3 Number=Plur
+present	می‌شنوم	V(V(می-,V:شنیدن),-م)	Tense=Pres Person=1 Aspect=Imp
+negative	نمی‌شنیدیم	V(V(ن-,V(می-,V:شنیدن)),-یم)	Tense=Past Aspect=Imp Polarity=Neg Number=Plur
+past	گرفتم	V(V:گرفتن,-م)	Person=1 Tense=Past Number=Sing
+past-pl	گرفتیم	V(V:گرفتن,-یم)	Person=1 Tense=Past Number=Plur
+past-neg	نگرفتند	V(V(ن-,V:گرفتن),-ند)	Polarity=Neg Tense=Past Person=3 Number=Plur
+present	می‌گیرم	V(V(می-,V:گرفتن),-م)	Tense=Pres Person=1 Aspect=Imp
+negative	نمی‌گرفتیم	V(V(ن-,V(می-,V:گرفتن)),-یم)	Tense=Past Aspect=Imp Polarity=Neg Number=Plur
+past	پوشیدم	V(V:پوشیدن,-م)	Person=1 Tense=Past Number=Sing
+past-pl	پوشیدیم	V(V:پوشیدن,-یم)	Person=1 Tense=Past Number=Plur
+past-neg	نپوشیدند	V(V(ن-,V:پوشیدن),-ند)	Polarity=Neg Tense=Past Person=3 Number=Plur
+present	می‌پوشم	V(V(می-,V:پوشیدن),-م)	Tense=Pres Person=1 Aspect=Imp
+negative	نمی‌پوشیدیم	V(V(ن-,V(می-,V:پوشیدن)),-یم)	Tense=Past Aspect=Imp Polarity=Neg Number=Plur
+past	ساختم	V(V:ساختن,-م)	Person=1 Tense=Past Number=Sing
+past-pl	ساختیم	V(V:ساختن,-یم)	Person=1 Tense=Past Number=Plur
+past-neg	نساختند	V(V(ن-,V:ساختن),-ند)	Polarity=Neg Tense=Past Person=3 Number=Plur
+present	می‌سازم	V(V(می-,V:ساختن),-م)	Tense=Pres Person=1 Aspect=Imp
+negative	نمی‌ساختیم	V(V(ن-,V(می-,V:ساختن)),-یم)	Tense=Past Aspect=Imp Polarity=Neg Number=Plur
+past	بستم	V(V:بستن,-م)	Person=1 Tense=Past Number=Sing
+past-pl	بستیم	V(V:بستن,-یم)	Person=1 Tense=Past Number=Plur
+past-neg	نبستند	V(V(ن-,V:بستن),-ند)	Polarity=Neg Tense=Past Person=3 Number=Plur
+present	می‌بندم	V(V(می-,V:بستن),-م)	Tense=Pres Person=1 Aspect=Imp
+negative	نمی‌بستیم	V(V(ن-,V(می-,V:بستن)),-یم)	Tense=Past Aspect=Imp Polarity=Neg Number=Plur
+past	شدم	V(V:شدن,-م)	Person=1 Tense=Past Number=Sing
+past-pl	شدیم	V(V:شدن,-یم)	Person=1 Tense=Past Number=Plur
+past-neg	نشدند	V(V(ن-,V:شدن),-ند)	Polarity=Neg Tense=Past Person=3 Number=Plur
+present	می‌شوم	V(V(می-,V:شدن),-م)	Tense=Pres Person=1 Aspect=Imp
+negative	نمی‌شدیم	V(V(ن-,V(می-,V:شدن)),-یم)	Tense=Past Aspect=Imp Polarity=Neg Number=Plur
+past	زدم	V(V:زدن,-م)	Person=1 Tense=Past Number=Sing
+past-pl	زدیم	V(V:زدن,-یم)	Person=1 Tense=Past Number=Plur
+past-neg	نزدند	V(V(ن-,V:زدن),-ند)	Polarity=Neg Tense=Past Person=3 Number=Plur
+present	می‌زنم	V(V(می-,V:زدن),-م)	Tense=Pres Person=1 Aspect=Imp
+negative	نمی‌زدیم	V(V(ن-,V(می-,V:زدن)),-یم)	Tense=Past Aspect=Imp Polarity=Neg Number=Plur
+past	رساندم	V(V:رساندن,-م)	Person=1 Tense=Past Number=Sing
+past-pl	رساندیم	V(V:رساندن,-یم)	Person=1 Tense=Past Number=Plur
+past-neg	نرساندند	V(V(ن-,V:رساندن),-ند)	Polarity=Neg Tense=Past Person=3 Number=Plur
+present	می‌رسانم	V(V(می-,V:رساندن),-م)	Tense=Pres Person=1 Aspect=Imp
+negative	نمی‌رساندیم	V(V(ن-,V(می-,V:رساندن)),-یم)	Tense=Past Aspect=Imp Polarity=Neg Number=Plur
+past	پرسیدم	V(V:پرسیدن,-م)	Person=1 Tense=Past Number=Sing
+past-pl	پرسیدیم	V(V:پرسیدن,-یم)	Person=1 Tense=Past Number=Plur
+past-neg	نپرسیدند	V(V(ن-,V:پرسیدن),-ند)	Polarity=Neg Tense=Past Person=3 Number=Plur
+present	می‌پرسم	V(V(می-,V:پرسیدن),-م)	Tense=Pres Person=1 Aspect=Imp
+negative	نمی‌پرسیدیم	V(V(ن-,V(می-,V:پرسیدن)),-یم)	Tense=Past Aspect=Imp Polarity=Neg Number=Plur
+past	گذاشتم	V(V:گذاشتن,-م)	Person=1 Tense=Past Number=Sing
+past-pl	گذاشتیم	V(V:گذاشتن,-یم)	Person=1 Tense=Past Number=Plur
+past-neg	نگذاشتند	V(V(ن-,V:گذاشتن),-ند)	Polarity=Neg Tense=Past Person=3 Number=Plur
+present	می‌گذارم	V(V(می-,V:گذاشتن),-م)	Tense=Pres Person=1 Aspect=Imp
+negative	نمی‌گذاشتیم	V(V(ن-,V(می-,V:گذاشتن)),-یم)	Tense=Past Aspect=Imp Polarity=Neg Number=Plur
+simple	آب
+simple	نان
+simple	ماه
+simple	خورشید
+simple	روز
+simple	شب
+simple	باد
+simple	خاک
+simple	زمین
+simple	گل
+simple	سنگ
+simple	شیر
+simple	سر
+simple	دست
+simple	پا
+simple	چشم
+simple	قلب
+simple	گوش
+simple	راه
+simple	دریا
+simple	سال
+simple	چای
+simple	قند
+simple	نور
+simple	کوه
+simple	نام
+simple	پرچم
+simple	سبز
+simple	رنگ
+simple	پول
+simple	ساعت
+simple	شعر
+simple	کار
+simple	خار
+simple	کتاب
+simple	تاب
+simple	بازار
+simple	سگ
+simple	گربه
+simple	برف
+simple	موش
+simple	کام
+simple	کشتی
+simple	ابر
+simple	دل
+simple	درد
+simple	پل
+simple	سفر
+simple	خواب
+simple	عقل
+challenge	مژوخها
+challenge	مژوخهايم
+challenge	مژوخیم
+challenge	مژوخاند
+challenge	مژوختر
+challenge	کژوپها
+challenge	کژوپهايم
+challenge	کژوپیم
+challenge	کژوپاند
+challenge	کژوپتر
+challenge	جزخمها
+challenge	جزخمهايم
+challenge	جزخمیم
+challenge	جزخماند
+challenge	جزخمتر
+challenge	زوشخها
+challenge	زوشخهايم
+challenge	زوشخیم
+challenge	زوشخاند
+challenge	زوشختر
+challenge	گوسفپها
+challenge	گوسفپهايم
+challenge	گوسفپیم
+challenge	گوسفپاند
+challenge	گوسفپتر
+challenge	رهپکها
+challenge	رهپکهايم
+challenge	رهپکیم
+challenge	رهپکاند
+challenge	رهپکتر
+challenge	ژوخشها
+challenge	ژوخشهايم
+challenge	ژوخشیم
+challenge	ژوخشاند
+challenge	ژوخشتر
+challenge	ککظها
+challenge	ککظهايم
+challenge	ککظیم
+challenge	ککظاند
+challenge	ککظتر
+challenge	پخژها
+challenge	پخژهايم
+challenge	پخژیم
+challenge	پخژاند
+challenge	پخژتر
+challenge	سغپها
+challenge	سغپهايم
+challenge	سغپیم
+challenge	سغپاند
+challenge	سغپتر

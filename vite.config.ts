@@ -9,6 +9,7 @@ import { pageSeo, renderPageHtml } from './src/shared/seo.ts';
 import { lessonCatalogues, lessonFiles } from './scripts/lesson-credits.ts';
 import { generatorInputs } from './scripts/generator-inputs.ts';
 import { publicPrerender } from './scripts/prerender.ts';
+import { documentation } from './scripts/docs/build.ts';
 import { browserChunks, buildModules, featureChunks } from './scripts/build-chunks.ts';
 import { serviceWorkerBuild } from './scripts/service-worker-build.ts';
 
@@ -62,7 +63,8 @@ const workerBuild = serviceWorkerBuild();
 const publicInputs = new Map([...generatorInputs.filter(file => file.startsWith('public/')), 'public/icon.svg']
   .map(file => [resolve(file), file]));
 
-export default defineConfig(({ mode }) => ({
+const developmentWorker = 'http://127.0.0.1:8787';
+export default defineConfig(({ mode, command }) => ({
   // A development server can otherwise invalidate the fixture server's optimized modules.
   cacheDir: mode === 'test-fixtures' ? 'node_modules/.vite-fixtures' : undefined,
   publicDir: mode === 'test-fixtures' ? `${fixtureRoot}/public` : 'public',
@@ -74,6 +76,8 @@ export default defineConfig(({ mode }) => ({
     }] },
   },
   define: {
+    __LINGFERN_DEV_WORKER__: JSON.stringify(command==='serve' ? developmentWorker : ''),
+    __LINGFERN_AGENT_DIGEST__: JSON.stringify(createHash('sha256').update(readFileSync('scripts/lingfern-agent.py')).digest('hex')),
     __LINGFERN_SOURCE_TOPICS__: JSON.stringify(sourceTopics()),
     __LINGFERN_AUDIO_CREDITS__: JSON.stringify({
       lessons: lessonCatalogues,
@@ -85,7 +89,7 @@ export default defineConfig(({ mode }) => ({
     __LINGFERN_IPA_AUDIO_INDEX__: ipaAudioIndex(),
     __LINGFERN_IPA_SOUND_SOURCES__: audioCredits('public/ipa/PHONEME_SOURCES.json'),
     __LINGFERN_RULE_HASHES__: JSON.stringify({ scoring: createHash('sha256').update(readFileSync('src/shared/content.ts')).update(readFileSync('src/shared/practiceQuantity.ts')).digest('hex'), generator: generatorHash() }) },
-  plugins: [historySourceModule(), buildModules(), publicPrerender(), {
+  plugins: [historySourceModule(), buildModules(), publicPrerender(), documentation(), {
     name: 'public-inputs', apply: 'serve', enforce: 'pre',
     resolveId(source, importer) {
       if (!importer || !source.startsWith('.')) return;
@@ -138,14 +142,18 @@ export default defineConfig(({ mode }) => ({
   build: {
     sourcemap: true,
     rolldownOptions: {
-      input: ['index.html', '404.html'],
+      input: ['index.html', '404.html', 'src/docs/reader.ts'],
       output: { codeSplitting: { groups: browserChunks } },
     },
   },
   server: {
     // Keep direct test imports and the app on one module instance after source edits.
     hmr: mode !== 'test-fixtures',
-    proxy: Object.fromEntries(['/api', '/mcp', '/oauth', '/.well-known'].map(route => [route, 'http://127.0.0.1:8787'])),
+    proxy: Object.fromEntries(['/api', '/mcp', '/oauth', '/.well-known'].map(route => [route, developmentWorker])),
   },
-  test: { include: ['tests/*.test.ts'], setupFiles: ['fake-indexeddb/auto', 'tests/runtime-resources-setup.ts'], maxWorkers: 1 },
+  test: {
+    include: ['tests/*.test.ts'], setupFiles: ['fake-indexeddb/auto', 'tests/runtime-resources-setup.ts'], maxWorkers: 1,
+    // Wrangler supplies SQL migrations to Worker modules as text.
+    alias: [{ find: /^(.*\.sql)$/, replacement: '$1?raw' }],
+  },
 }));

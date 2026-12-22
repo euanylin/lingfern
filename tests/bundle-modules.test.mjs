@@ -38,7 +38,7 @@ test('split engines preserve initialization order, recursion and writable live b
   assert.equal(engine.count, 3);
 });
 
-for (const path of ['content/morphology-en.json', 'content/corpus/text-review-rules.json']) {
+for (const path of ['en','fr','it','es','pt','de','ru','pl','hu','fi'].map(code=>'content/morphology-'+code+'.json').concat('content/corpus/text-review-rules.json')) {
   test('reassembles every field in ' + path, async t => {
     const source = await readFile(path, 'utf8');
     const files = new Map();

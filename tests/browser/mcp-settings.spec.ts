@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 import { selectPicker } from './picker';
 import { languagePacks } from '../../src/locales';
 
-test('MCP sits below GitHub and renders all languages at narrow widths', async ({ page }) => {
+test('one AI assistant card sits below GitHub and renders all languages at narrow widths', async ({ page }) => {
   let sharingRequests = 0;
   await page.route('**/api/session', route => route.fulfill({ json: { account: { id: 1234, login: 'synthetic-learner' }, csrfToken: 'c'.repeat(43), syncAvailable: false } }));
   await page.route('**/api/ai/**', route => { sharingRequests++; return route.fulfill({ status: 503, json: { error: 'SHARING_NOT_CONFIGURED' } }); });
@@ -11,9 +11,11 @@ test('MCP sits below GitHub and renders all languages at narrow widths', async (
   for (const [label, value, backupTitle] of [['语言', 'en', 'Backup'], ['Language', 'zh-Hant', '備份'], ['語言', 'zh-Hans', '备份']] as const) {
     await page.goto('/settings'); await selectPicker(page, label, value);
     await expect(page.getByRole('link', { name: /External assistants|外部助手/ })).toHaveCount(0);
-    await expect(page.getByRole('heading', { name: 'MCP', exact: true })).toBeVisible();
+    await expect(page.getByRole('heading', { name: languagePacks[value].writing.assistant, exact: true })).toBeVisible();
+    await expect(page.locator('.settings-service-groups > :is(.api-settings-summary,.mcp-settings)')).toHaveCount(1);
+    await expect(page.locator('#mcp a[href="/settings/assistant"]')).toHaveCount(1);
     await expect(page.locator('.github-identity + .mcp-settings')).toHaveCount(1);
-    await expect(page.locator('.sharing-endpoint')).toHaveText('https://lingfern.com/mcp');
+    await expect(page.locator('.sharing-endpoint')).toHaveText('http://127.0.0.1:8787/mcp');
     await expect(page.locator('.sharing-management')).toBeVisible();
     await expect(page.locator('.mcp-settings .sharing-management')).toBeVisible();
     await expect(page.locator('.mcp-settings > .muted')).not.toBeEmpty();
@@ -27,7 +29,7 @@ test('MCP sits below GitHub and renders all languages at narrow widths', async (
   }
   await page.goto('/settings#mcp');
   await expect(page).toHaveURL('/settings#mcp');
-  await expect(page.getByRole('heading', { name: 'MCP', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'AI 助手', exact: true })).toBeVisible();
   expect(sharingRequests).toBe(0);
   await page.locator('.sharing-management>summary').click();
   await expect(page.locator('.sharing-management')).toContainText('分享服务尚未配置');
@@ -100,12 +102,13 @@ test('MCP copy feedback expires and a blocked clipboard selects the address', as
   await page.evaluate(() => Object.defineProperty(navigator, 'clipboard', { value: { writeText: async () => { throw new Error('Denied'); } } }));
   await copy.click();
   await expect(page.locator('.mcp-settings')).toContainText('复制失败，请选中地址手动复制');
-  expect(await page.evaluate(() => window.getSelection()?.toString())).toBe('https://lingfern.com/mcp');
+  expect(await page.evaluate(() => window.getSelection()?.toString())).toBe('http://127.0.0.1:8787/mcp');
 });
 
 
-test('settings controls share pointer, keyboard and touch feedback without highlighting disabled actions', async ({ page }) => {
+test('settings controls share pointer, keyboard and touch feedback without highlighting disabled actions', async ({ page, browserName }) => {
   test.setTimeout(60000);
+  const tab = browserName === 'webkit' && process.platform === 'darwin' ? 'Alt+Tab' : 'Tab';
   await page.route('**/api/ai/**', route => route.fulfill({ json: new URL(route.request().url()).pathname.endsWith('connections') ? { connections: [] } : { shares: [] } }));
   await page.route('**/api/session', route => route.fulfill({ json: { account: { id: 1234, login: 'synthetic' }, csrfToken: 'c'.repeat(43), syncAvailable: false } }));
   await page.goto('/settings');
@@ -145,14 +148,24 @@ test('settings controls share pointer, keyboard and touch feedback without highl
       await control.evaluate(el => (el as HTMLElement).blur());
       // Finish focus scrolling before starting the next touch.
       await control.scrollIntoViewIfNeeded();
-      await control.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+      await control.evaluate(el => new Promise<void>(resolve => {
+        let lastTop = el.getBoundingClientRect().top, stable = 0;
+        const frame = () => {
+          const top = el.getBoundingClientRect().top;
+          stable = top === lastTop ? stable + 1 : 0;
+          lastTop = top;
+          if (stable >= 3) resolve();
+          else requestAnimationFrame(frame);
+        };
+        requestAnimationFrame(frame);
+      }));
       await control.dispatchEvent('pointerdown', { isPrimary: true, pointerType: 'touch', pointerId: 1, clientX: 10, clientY: 10 });
       await expect(control).toHaveAttribute('data-touch-active', ''); await expect(control).toHaveCSS('background-color', feedback);
       if (await control.evaluate(el => el.classList.contains('setting-trigger'))) expect(await control.evaluate(el => getComputedStyle(el.parentElement!).backgroundColor)).toBe(rowFeedback);
       await control.dispatchEvent('pointercancel', { pointerId: 1 }); await expect(control).not.toHaveAttribute('data-touch-active');
     }
     expect(await profile.evaluate(el => el.getBoundingClientRect().width < el.parentElement!.getBoundingClientRect().width * .7)).toBe(true);
-    await profile.press('Tab'); await page.keyboard.press('Shift+Tab');
+    await profile.press(tab); await page.keyboard.press('Shift+' + tab);
     await expect(profile).toBeFocused(); await expect(profile.locator('span').first()).toHaveCSS('text-decoration-line', 'underline');
     await profile.press('Enter'); await expect(page.getByRole('listbox')).toBeVisible(); await page.keyboard.press('Escape');
     await reference.press('Enter');

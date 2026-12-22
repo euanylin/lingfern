@@ -1,0 +1,218 @@
+# N noun, A adjective, V verb, D adverb. Reference chains start at a citation form.
+# Each listed ambiguous bundle must be present. See public/licenses/paradigm-morphology for sources.
+[derivation]
+tila/N -va tilava/A -uus tilavuus/N
+alkaa/V -oittaa aloittaa/V -ella aloitella/V -ja aloittelija/N
+hilja/A -inen hiljainen/A -uus hiljaisuus/N
+kirja/N -llinen kirjallinen/A -uus kirjallisuus/N
+tosi/N -llinen todellinen/A -uus todellisuus/N
+kuolla/V -ma kuolema/N -ton kuolematon/A
+rauha/N -llinen rauhallinen/A -sti rauhallisesti/D
+kansa/N -llinen kansallinen/A -uus kansallisuus/N
+suvaita/V -maton suvaitsematon/A -uus suvaitsemattomuus/N
+kaupunki/N -istaa kaupungistaa/V -ua kaupungistua/V -minen kaupungistuminen/N
+koko/N keski- keskikoko/N -inen keskikokoinen/A
+saalis/N -taa saalistaa/V -ja saalistaja/N
+auto/N -illa autoilla/V -ja autoilija/N
+avara/A -uus avaruus/N ulko- ulkoavaruus/N
+velka/N -oa velkoa/V -ja velkoja/N
+tuma/N -llinen tumallinen/A esi- esitumallinen/N
+viha/N -inen vihainen/A -sti vihaisesti/D
+oma/A -nainen ominainen/A -uus ominaisuus/N
+pommi/N -ttaa pommittaa/V -ja pommittaja/N häive- häivepommittaja/N
+oppia/N -skella opiskella/V -ja opiskelija/N
+vastus/N -taa vastustaa/V -ja vastustaja/N
+jousi/N -taa joustaa/V -va joustava/A -uus joustavuus/N
+kulo/N ala- alakulo/N -inen alakuloinen/A
+luoda/V -nto luonto/N -llinen luonnollinen/A
+terve/A -llinen terveellinen/A epä- epäterveellinen/A
+runo/N -illa runoilla/V -ja runoilija/N
+aktiivi/N -inen aktiivinen/A radio- radioaktiivinen/A
+vika/N -ton viaton/A -uus viattomuus/N
+ikä/N -inen ikäinen/A ala- alaikäinen/A
+vuori/N -sto vuoristo/N -inen vuoristoinen/A
+aate/N peri- periaate/N -llinen periaatteellinen/A
+kuulla/V -iainen kuuliainen/A -sti kuuliaisesti/D
+ohja/N -ta ohjata/V -ja ohjaaja/N
+tuttu/N -stua tutustua/V -minen tutustuminen/N
+geologia/N -inen geologinen/A -sti geologisesti/D
+politiikka/N -inen poliittinen/A geo- geopoliittinen/A
+strategia/N -inen strateginen/A geo- geostrateginen/A
+hoitaa/V -ja hoitaja/N ensi- ensihoitaja/N
+veri/N -inen verinen/A -sti verisesti/D
+idealismi/N -inen idealistinen/A -sti idealistisesti/D
+nainen/N -llinen naisellinen/A -uus naisellisuus/N
+johtaa/V -nta johdanta/N -inen johdannainen/N
+täysi/A -llinen täydellinen/A -sti täydellisesti/D
+jatkaa/V -ua jatkua/V -va jatkuva/A -sti jatkuvasti/D
+upota/V -ttaa upottaa/V -minen upottaminen/V
+huoli/N -taa huoltaa/V -ja huoltaja/N -uus huoltajuus/N
+arvo/N liki- likiarvo/N -inen likiarvoinen/A
+luja/A -ittaa lujittaa/V -minen lujittaminen/N
+aika/N -inen aikainen/A -taa aikaistaa/V
+kala/N -staa kalastaa/V -ja kalastaja/N
+vulkaani/N -inen vulkaaninen/A -uus vulkaanisuus/N
+vertauskuva/N -llinen vertauskuvallinen/A -sti vertauskuvallisesti/D
+kulkea/V -ttaa kuljettaa/V -ja kuljettaja/N
+ystävä/N -llinen ystävällinen/A epä- epäystävällinen/A
+rakas/N -taa rakastaa/V -ja rakastaja/N
+nero/N -kas nerokas/A -uus nerokkuus/N
+neuvo/N -oa neuvoa/V -ja neuvoja/N
+vaara/N -ton vaaraton/A -uus vaarattomuus/N
+julki/D -inen julkinen/A -sti julkisesti/D
+jumala/N -ton jumalaton/A -uus jumalattomuus/N
+juoru/N -ta juoruta/V -ja juoruaja/N
+liha/N -oa lihoa/V -minen lihominen/N
+liika/N -llinen liiallinen/A -sti liiallisesti/D
+historia/N -llinen historiallinen/A -uus historiallisuus/N
+mielenkiinto/N -inen mielenkiintoinen/A -sti mielenkiintoisesti/D
+ilma/N -sto ilmasto/N mikro- mikroilmasto/N
+aura/N -ta aurata/V -ja auraaja/N
+hirmu/N -inen hirmuinen/A -sti hirmuisesti/D
+tyyli/N ala- alatyyli/N -inen alatyylinen/A
+eri/N -lainen erilainen/A -sti erilaisesti/D
+hygieeninen/A epä- epähygieeninen/A -sti epähygieenisesti/D
+isänmaa/N -llinen isänmaallinen/A epä- epäisänmaallinen/A
+inhimillinen/A epä- epäinhimillinen/A -sti epäinhimillisesti/D
+johdonmukainen/A epä- epäjohdonmukainen/A -sti epäjohdonmukaisesti/D
+käytäntö/N -llinen käytännöllinen/A epä- epäkäytännöllinen/A
+miehekäs/A epä- epämiehekäs/A -sti epämiehekkäästi/D
+reilu/A epä- epäreilu/A -sti epäreilusti/D
+selvä/A epä- epäselvä/A -sti epäselvästi/D
+siisti/A epä- epäsiisti/A -sti epäsiististi/D
+symmetrinen/A epä- epäsymmetrinen/A -sti epäsymmetrisesti/D
+[inflection]
+kirja/N kirjoissa Case=Ine Number=Plur
+kaupunki/N kaupungeissa Case=Ine Number=Plur
+kylä/N kylissä Case=Ine Number=Plur
+koulu/N kouluissa Case=Ine Number=Plur
+auto/N autoissa Case=Ine Number=Plur
+maa/N maissa Case=Ine Number=Plur
+päivä/N päivissä Case=Ine Number=Plur
+huone/N huoneissa Case=Ine Number=Plur
+lehti/N lehdissä Case=Ine Number=Plur
+järvi/N järvissä Case=Ine Number=Plur
+kauppa/N kaupasta Case=Ela Number=Sing
+pankki/N pankista Case=Ela Number=Sing
+katu/N kadusta Case=Ela Number=Sing
+vesi/N vedestä Case=Ela Number=Sing
+kissa/N kissasta Case=Ela Number=Sing
+mies/N miehestä Case=Ela Number=Sing
+ovi/N ovesta Case=Ela Number=Sing
+pöytä/N pöydästä Case=Ela Number=Sing
+koti/N kotiin Case=Ill Number=Sing
+työ/N työhön Case=Ill Number=Sing
+meri/N mereen Case=Ill Number=Sing
+talvi/N talveen Case=Ill Number=Sing
+suu/N suuhun Case=Ill Number=Sing
+metsä/N metsään Case=Ill Number=Sing
+koira/N koiria Case=Par Number=Plur
+lapsi/N lapsia Case=Par Number=Plur
+puu/N puita Case=Par Number=Plur
+nainen/N naisia Case=Par Number=Plur
+sana/N sanoja Case=Par Number=Plur
+yö/N öitä Case=Par Number=Plur
+ystävä/N ystäville Case=All Number=Plur
+poika/N pojille Case=All Number=Plur
+tyttö/N tytöille Case=All Number=Plur
+perhe/N perheille Case=All Number=Plur
+koulu/N koulussani Case=Ine Number=Sing Person[psor]=1 Number[psor]=Sing
+huone/N huoneessani Case=Ine Number=Sing Person[psor]=1 Number[psor]=Sing
+auto/N autossani Case=Ine Number=Sing Person[psor]=1 Number[psor]=Sing
+metsä/N metsässäni Case=Ine Number=Sing Person[psor]=1 Number[psor]=Sing
+puhua/V puhun Mood=Ind Tense=Pres Person=1 Number=Sing
+lukea/V luen Mood=Ind Tense=Pres Person=1 Number=Sing
+tulla/V tulen Mood=Ind Tense=Pres Person=1 Number=Sing
+mennä/V menen Mood=Ind Tense=Pres Person=1 Number=Sing
+tehdä/V teen Mood=Ind Tense=Pres Person=1 Number=Sing
+antaa/V annan Mood=Ind Tense=Pres Person=1 Number=Sing
+tietää/V tiedän Mood=Ind Tense=Pres Person=1 Number=Sing
+nähdä/V näen Mood=Ind Tense=Pres Person=1 Number=Sing
+ottaa/V otimme Mood=Ind Tense=Past Person=1 Number=Plur
+sanoa/V sanoimme Mood=Ind Tense=Past Person=1 Number=Plur
+syödä/V söimme Mood=Ind Tense=Past Person=1 Number=Plur
+juoda/V joimme Mood=Ind Tense=Past Person=1 Number=Plur
+ostaa/V ostimme Mood=Ind Tense=Past Person=1 Number=Plur
+olla/V olimme Mood=Ind Tense=Past Person=1 Number=Plur
+haluta/V haluaisin Mood=Cnd Person=1 Number=Sing
+voida/V voisin Mood=Cnd Person=1 Number=Sing
+saada/V saisin Mood=Cnd Person=1 Number=Sing
+tarvita/V tarvitsisin Mood=Cnd Person=1 Number=Sing
+hyvä/A hyvää Case=Par Number=Sing
+pieni/A pientä Case=Par Number=Sing
+suuri/A suurta Case=Par Number=Sing
+kaunis/A kaunista Case=Par Number=Sing
+[mixed]
+kirja/N -sto kirjasto/N kirjastossa Case=Ine Number=Sing
+sairas/A -la sairaala/N sairaalassa Case=Ine Number=Sing
+kala/N -sto kalasto/N kalastossa Case=Ine Number=Sing
+sana/N -sto sanasto/N sanastossa Case=Ine Number=Sing
+puu/N -sto puisto/N puistossa Case=Ine Number=Sing
+kukka/N -nen kukkanen/N kukkasessa Case=Ine Number=Sing
+ilma/N -sto ilmasto/N ilmastossa Case=Ine Number=Sing
+ystävä/N -llinen ystävällinen/A ystävällistä Case=Par Number=Sing
+vaara/N -llinen vaarallinen/A vaarallista Case=Par Number=Sing
+rauha/N -llinen rauhallinen/A rauhallista Case=Par Number=Sing
+koti/N -mainen kotimainen/A kotimaista Case=Par Number=Sing
+järki/N -vä järkevä/A järkevää Case=Par Number=Sing
+ilo/N -inen iloinen/A iloista Case=Par Number=Sing
+suru/N -llinen surullinen/A surullista Case=Par Number=Sing
+lukea/V -minen lukeminen/N lukemisesta Case=Ela Number=Sing
+puhua/V -minen puhuminen/N puhumisesta Case=Ela Number=Sing
+tehdä/V -minen tekeminen/N tekemisestä Case=Ela Number=Sing
+syödä/V -minen syöminen/N syömisestä Case=Ela Number=Sing
+juoda/V -minen juominen/N juomisesta Case=Ela Number=Sing
+mennä/V -minen meneminen/N menemisestä Case=Ela Number=Sing
+tulla/V -minen tuleminen/N tulemisesta Case=Ela Number=Sing
+nähdä/V -minen näkeminen/N näkemisestä Case=Ela Number=Sing
+lukea/V -ja lukija/N lukijat Case=Nom Number=Plur
+johtaa/V -ja johtaja/N johtajat Case=Nom Number=Plur
+ajaa/V -ja ajaja/N ajajat Case=Nom Number=Plur
+pelata/V -ja pelaaja/N pelaajat Case=Nom Number=Plur
+laulaa/V -ja laulaja/N laulajat Case=Nom Number=Plur
+tanssia/V -ja tanssija/N tanssijat Case=Nom Number=Plur
+myydä/V -jä myyjä/N myyjät Case=Nom Number=Plur
+ostaa/V -ja ostaja/N ostajat Case=Nom Number=Plur
+kaunis/A -us kauneus/N kauneuden Case=Gen Number=Sing
+nuori/A -uus nuoruus/N nuoruuden Case=Gen Number=Sing
+hyvä/A -yys hyvyys/N hyvyyden Case=Gen Number=Sing
+paha/A -uus pahuus/N pahuuden Case=Gen Number=Sing
+ystävä/N -yys ystävyys/N ystävyyden Case=Gen Number=Sing
+suuri/A -uus suuruus/N suuruuden Case=Gen Number=Sing
+pieni/A -uus pienuus/N pienuuden Case=Gen Number=Sing
+nopea/A -us nopeus/N nopeuden Case=Gen Number=Sing
+uusi/A -uus uutuus/N uutuuden Case=Gen Number=Sing
+vapaa/A -us vapaus/N vapauden Case=Gen Number=Sing
+[ambiguous]
+kissa/N kissat Case=Nom,Number=Plur Case=Acc,Number=Plur
+auto/N autot Case=Nom,Number=Plur Case=Acc,Number=Plur
+kirja/N kirjat Case=Nom,Number=Plur Case=Acc,Number=Plur
+jalka/N jalat Case=Nom,Number=Plur Case=Acc,Number=Plur
+poika/N pojat Case=Nom,Number=Plur Case=Acc,Number=Plur
+tie/N tiet Case=Nom,Number=Plur Case=Acc,Number=Plur
+päivä/N päivät Case=Nom,Number=Plur Case=Acc,Number=Plur
+koira/N koirat Case=Nom,Number=Plur Case=Acc,Number=Plur
+puu/N puut Case=Nom,Number=Plur Case=Acc,Number=Plur
+ovi/N ovet Case=Nom,Number=Plur Case=Acc,Number=Plur
+lapsi/N lapset Case=Nom,Number=Plur Case=Acc,Number=Plur
+maa/N maat Case=Nom,Number=Plur Case=Acc,Number=Plur
+nainen/N naiset Case=Nom,Number=Plur Case=Acc,Number=Plur
+mies/N miehet Case=Nom,Number=Plur Case=Acc,Number=Plur
+koulu/N koulut Case=Nom,Number=Plur Case=Acc,Number=Plur
+talvi/N talvet Case=Nom,Number=Plur Case=Acc,Number=Plur
+sana/N sanat Case=Nom,Number=Plur Case=Acc,Number=Plur
+yö/N yöt Case=Nom,Number=Plur Case=Acc,Number=Plur
+metsä/N metsät Case=Nom,Number=Plur Case=Acc,Number=Plur
+kauppa/N kaupat Case=Nom,Number=Plur Case=Acc,Number=Plur
+[simple]
+talo aurinko kuu päivä yö taivas tuuli lumi jää vesi
+meri järvi puu kivi maa vuori metsä tie sana kirja
+leipä maito kala liha voi suola riisi tee kahvi omena
+kissa koira lintu hiiri hevonen karhu pää silmä suu nenä
+kieli jalka sydän sormi selkä lapsi äiti isä veli sisko
+[unknown]
+kello radio taksi auto bussi laiva koulu pankki lääkäri kauppa
+ravintola lanka sohva pöytä ikkuna seinä tuoli sänky hotelli viikko
+vuosi talvi kylä perhe varjo pönkelöissä hylpyttömyys launillisesti veukinta näkrösistä
+hölymöillä kasvreissa ylihronni rintulainen ystävyksi tevoltaan pyälysti speukuleissa jökräys ökräinne
+ryhäkkäästi kirplasto tuljimmekin kreytrio mönkälöityä nävelleruisa työräliin länyttäminen quostessa jäpysyys

@@ -105,6 +105,39 @@ try {
     await db.table('settings').put({ key: 'activeProfile', value: 'local-a' });
     await appendSyncEvent('local-a', { type: 'completion', payload: { recordId: 'synthetic-record', sessionId: 'synthetic-session', questionId: 'synthetic-question', rootId: 'synthetic-root', goalId: 'synthetic-goal', skill: 'reading', level: 'A1', mode: 'practice', contentHash: 'a'.repeat(64), correct: true, assistance: { hintLevel: 0, dictionaryUsed: false, audioCompleted: false, playbackRequests: 0 } } });
   }, { scope, summary });
+  const backupRoute = '/api/sync/key-backup';
+  assert.equal((await request(backupRoute)).status, 405);
+  const vault = await page.evaluate(async () => {
+    const { keyBackupTarget, uploadKeyBackup } = await import('/src/data/syncClient.ts');
+    const { saveAiKey, sealAiKeys } = await import('/src/data/aiVault.ts');
+    const signal = AbortSignal.timeout(30000);
+    const target = await keyBackupTarget('local-a', signal);
+    if (target.owner !== 'synthetic' || target.name !== 'lingfern-data') throw Error('unexpected repository');
+    await saveAiKey('local-a', { id: 'portable', label: 'Private label', provider: 'openai', key: 'synthetic-secret-key' });
+    await uploadKeyBackup('local-a', target, await sealAiKeys('local-a', 'synthetic-backup-passphrase'), signal);
+    await saveAiKey('local-a', { id: 'portable', label: 'Private label', provider: 'openai', key: 'synthetic-updated-key' });
+    const sealed = await sealAiKeys('local-a', 'synthetic-backup-passphrase');
+    await uploadKeyBackup('local-a', target, sealed, signal);
+    return sealed;
+  });
+  const saved = await control('backup'), raw = atob(saved.content);
+  assert.equal(saved.backupWrites, 2);
+  assert.equal(raw, JSON.stringify(vault));
+  assert.doesNotMatch(raw, /synthetic-updated-key|Private label|synthetic-backup-passphrase/);
+  assert.equal(await page.evaluate(async raw => {
+    const { openAiKeys } = await import('/src/data/aiVault.ts');
+    return (await openAiKeys('synthetic-backup-passphrase', JSON.parse(raw))).content.secrets.portable;
+  }, raw), 'synthetic-updated-key');
+  assert.equal((await request(backupRoute, { scope, vault })).status, 200);
+  assert.equal((await request(backupRoute, { scope, vault, path: 'profile.json' })).status, 400);
+  assert.equal((await request(backupRoute, { scope, vault: { ...vault, key: 'plaintext' } })).status, 400);
+  assert.equal((await request(backupRoute, { scope: { ...scope, accountId: 2 }, vault })).status, 403);
+  assert.equal((await request(backupRoute, { scope: { ...scope, bindingVersion: 'z'.repeat(43) }, vault })).status, 409);
+  assert.equal((await control('backup')).backupWrites, 2);
+  const afterBackup = await (await request(`/api/sync/changes?profileId=${logical}&metadata=1`)).json();
+  assert.deepEqual(afterBackup.files, []);
+  evidence.operations.push('Manual encrypted key backup creates, updates and verifies one portable file, outside automatic sync. Extra fields, stale bindings and wrong accounts rejected.');
+  sql('DELETE FROM auth_limits');
   async function client(action, profile = 'local-a') {
     return page.evaluate(async ({ action, profile }) => {
       const { db, scope, consents } = globalThis.integration; const client = await import('/src/data/syncClient.ts');

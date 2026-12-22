@@ -1,6 +1,7 @@
 import { expect, test, type Locator, type Page, type Route } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import type { TreeDiagram } from '../../src/shared/tree-diagram';
+import { drawTree } from '../../src/shared/tree';
 import { languagePacks } from '../../src/locales';
 import { openWritingPanels } from './writing-workspace';
 import { checkAssistantMenus, checkJumpToLatest, expandChanges } from './assistant-controls';
@@ -123,7 +124,7 @@ async function chooseMode(page: Page, label: string, touch = false) {
 
 async function chooseWork(page: Page, text: string) {
   const picker = page.locator('.structure-candidate');
-  const trigger = picker.locator('.setting-trigger');
+  const trigger = picker.getByRole('button');
   if (await trigger.getAttribute('aria-expanded') !== 'true') await trigger.click();
   await picker.getByRole('option').filter({hasText:text}).first().click();
   await expect(trigger).toContainText(text);
@@ -201,7 +202,7 @@ test('uses the same live API connection, model and effort from both assistants a
   await form.getByLabel('基础 URL').fill(endpoint + '/');
   await form.getByLabel('API 密钥').fill(secret);
   await form.getByRole('button',{name:'添加密钥'}).click();
-  await expect(writing.getByText('API 连接验证通过')).toBeVisible();
+  await expect(writing.getByText('已获取模型列表')).toBeVisible();
   await writing.getByRole('checkbox',{name:'first'}).check();
   await writing.getByRole('checkbox',{name:'second'}).check();
   await writing.getByRole('button',{name:'添加所选模型'}).click();
@@ -215,12 +216,16 @@ test('uses the same live API connection, model and effort from both assistants a
 
   await button(page,'助手设置').click();
   await panel.getByRole('menuitem',{name:'API 设置'}).click();
-  await expect(panel.getByText('API 连接验证通过')).toBeVisible();
+  await expect(panel.getByText('已获取模型列表')).toBeVisible();
   await panel.getByRole('button',{name:/^编辑密钥:/}).click();
   const edit = panel.locator('.writing-credential-rename');
+  const beforeChange=discoveries.length;
   await edit.getByLabel('基础 URL').fill(updated);
   // The masked field is deliberately left empty when only the endpoint changes.
   await edit.getByRole('button',{name:'保存'}).click();
+  await expect(edit.getByRole('alert')).toContainText(updated);
+  expect(discoveries).toHaveLength(beforeChange);
+  await edit.getByRole('button',{name:/确认/}).click();
   await expect.poll(() => discoveries.at(-1)).toEqual({provider:'custom',baseUrl:updated,key:secret});
   await panel.locator('.writing-saved-model').getByText('second',{exact:true}).click();
   await expect(writingModel).toContainText('second');
@@ -315,7 +320,7 @@ test('shows the worked morphology example on first use and after reopening a cle
   await expect(candidates).toHaveCount(0);
   await button(page,'重做').click();
   await expect(source).toHaveValue('unlockable');
-  await candidates.locator('.setting-trigger').press('Enter');
+  await candidates.getByRole('button').press('Enter');
   await expect(candidates.getByRole('option')).toHaveText([/cannot be locked/, /can be unlocked/]);
 });
 
@@ -335,7 +340,7 @@ test('keeps a clear undoable across modes and restores the example when reopenin
   await expect(button(page,'撤销')).toBeDisabled();
 });
 
-test('local ambiguity shows two-line choices, switches the actual attachment and keeps drafts without AI',async({page,context})=>{
+test('local ambiguity shows only the readings, switches the actual attachment and keeps drafts without AI',async({page,context})=>{
   const requests:string[]=[];
   context.on('request',request=>{if (/\/api\/(?:ai|writing)\//.test(request.url())) requests.push(request.url());});
   await page.setViewportSize({width:1440,height:900});
@@ -347,8 +352,8 @@ test('local ambiguity shows two-line choices, switches the actual attachment and
   await expect(field(page)).toBeEnabled();
   const source='He killed the girl with the gun';
   const candidate=page.locator('.structure-candidate');
-  const picker=candidate.locator('.setting-trigger');
-  const details=candidate.locator('.setting-option-detail');
+  const picker=candidate.getByRole('button');
+  const details=candidate.getByRole('option');
   const form=async(value:string)=>{
     const trigger=page.locator('.tree-form .setting-trigger');
     await trigger.click();
@@ -364,7 +369,8 @@ test('local ambiguity shows two-line choices, switches the actual attachment and
   await generate(page,source);
   await expect.poll(parent).toBe("V'");
   await picker.press('Enter');
-  await expect(candidate.locator('[role=option] > bdi')).toHaveText([source,source]);
+  await expect(candidate).not.toContainText(source);
+  await expect(picker).toHaveAccessibleName("候选: with the gun · PP←V' (killed)");
   await expect(details).toHaveText(["with the gun · PP←V' (killed)","with the gun · PP←N' (girl)"]);
   await expect(candidate.locator('[role=option][aria-selected=true]')).toHaveCount(1);
   await chooseWork(page,'(girl)');
@@ -390,7 +396,7 @@ test('local ambiguity shows two-line choices, switches the actual attachment and
   await chooseMode(page,'形态树');
   await generate(page,'untieable');
   await picker.click();
-  await expect(candidate.locator('[role=option] > bdi')).toHaveText(['untieable','untieable']);
+  await expect(candidate).not.toContainText('untieable');
   await expect(details).toHaveText([/untie \+ -able/,/un- \+ tieable/]);
   await chooseWork(page,'un- + tieable');
   await expect(board(page).locator('[data-tree-node=n3]')).toContainText('tieable');
@@ -403,6 +409,12 @@ test('local ambiguity shows two-line choices, switches the actual attachment and
   await chooseWork(page,'(killed)');
   await generate(page,'She put the book on the table.');
   await expect(candidate).toHaveCount(0);
+  await generate(page,'Which book did the professor who teaches linguistics recommend that the students read before they submitted their final essays?');
+  await expect(picker).toContainText('(read)');
+  await picker.click();
+  await expect(candidate).not.toContainText('Which book');
+  await expect(details).toHaveText(["before … · CP←V' (read)","before … · CP←V' (recommend)"]);
+  await chooseWork(page,'(recommend)');
   expect(requests).toEqual([]);
 });
 
@@ -414,7 +426,7 @@ test('installed syntax packs keep both readings offline even when their preferre
   await page.evaluate(async () => { await navigator.serviceWorker.ready; });
   await page.reload();
   await page.getByRole('group',{name:'句法树',exact:true}).getByRole('button').click();
-  const packs = /Stanza|Hol-CCG|UDPipe/;
+  const packs = /成分句法解析器（Stanza|Hol-CCG|（UDPipe）/u;
   const options = page.getByRole('checkbox',{name:packs});
   await expect(options).toHaveCount(3);
   for (const option of await options.all()) await option.check();
@@ -424,7 +436,7 @@ test('installed syntax packs keep both readings offline even when their preferre
   await page.goto(origin+'/library/trees');
   await expect(field(page)).toBeEnabled();
   await generate(page,'He killed the girl with the gun');
-  const picker = page.locator('.structure-candidate .setting-trigger');
+  const picker = page.locator('.structure-candidate .button');
   await expect(picker).toContainText('(killed)');
   await chooseWork(page,'(girl)');
   for (const form of ['ccg','dependency','xbar']) {
@@ -439,6 +451,302 @@ test('installed syntax packs keep both readings offline even when their preferre
     await chooseWork(page,'(girl)');
   }
   for (const script of ['stanza','hol-ccg','worker']) expect(scripts.has('/tree-parser/'+script+'-v1.js')).toBe(true);
+});
+
+test('French morphology works on first offline use and keeps inflection readings independent',async({page,context})=>{
+  const requests:string[]=[];
+  context.on('request',r=>{if (/\/api\/(?:ai|writing)\//.test(r.url())) requests.push(r.url());});
+  await page.setViewportSize({width:390,height:844});
+  await page.goto(origin+'/library/trees');
+  await page.evaluate(async()=>{await navigator.serviceWorker.ready;});
+  await context.setOffline(true);
+  await page.reload();
+  await chooseMode(page,'形态树');
+  await generate(page,'happiness');
+  expect(await page.evaluate(()=>performance.getEntriesByType('resource').some(e=>e.name.includes('morphology-fr-')))).toBe(false);
+  await generate(page,'désengage');
+  const candidate=page.locator('.structure-candidate');
+  await candidate.getByRole('button').click();
+  await expect(candidate.getByRole('option')).toHaveCount(5);
+  const first='1SG · Ind.Pres', other='3SG · Sub.Pres';
+  await chooseWork(page,other);
+  await expect.poll(async()=>(await tree(page)).nodes[0].morph?.features).toBe('Mood=Sub Tense=Pres Person=3 Number=Sing');
+  const label=page.locator('#tree-label');
+  await label.fill('essai');
+  await button(page,'撤销').click();
+  await expect(root(page)).toContainText('désengage');
+  await label.fill('édité');
+  await chooseWork(page,first);
+  await expect(root(page)).toContainText('désengage');
+  await chooseWork(page,other);
+  await expect.poll(async()=>(await tree(page)).nodes[0].label).toBe('édité');
+  await page.reload();
+  await expect(root(page)).toContainText('édité');
+  await chooseWork(page,first);
+  await expect(root(page)).toContainText('désengage');
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
+  expect(requests).toEqual([]);
+});
+
+test('French morphology reconstructs written segments and preserves the diagram on export and paste',async({page})=>{
+  await open(page);
+  await chooseMode(page,'形态树');
+  for (const [input,word] of [['mal- + heureux + -ment','malheureusement'],['possible → impossible → impossibilité','impossibilité'],
+    ['in- + utile + -ment','inutilement'],['in- + possible + -ité','impossibilité']]) {
+    await field(page).fill(input);
+    await field(page).press('Enter');
+    await expect.poll(async()=>(await tree(page)).analysis).toMatchObject({language:'fr',autoLanguage:true,original:word});
+  }
+  const original=await tree(page);
+  expect(original.nodes[1].morph).toMatchObject({form:'impossible',surface:'impossibil'});
+  const json=await download(page,'JSON');
+  expect(JSON.parse(json)).toEqual(original);
+  expect(await download(page,'SVG')).toContain('-ité');
+  await generate(page,'unhappiness');
+  await field(page).fill(json);
+  await field(page).press('Enter');
+  await expect.poll(()=>tree(page)).toEqual(original);
+  await page.evaluate(()=>Object.defineProperty(navigator,'clipboard',{configurable:true,value:{
+    writeText:async(text:string)=>{Reflect.set(window,'copiedTree',text);},
+  }}));
+  await button(page,'复制文本').click();
+  const text=await page.evaluate(()=>Reflect.get(window,'copiedTree') as string);
+  expect(text).toContain('[Suffix -ité]');
+  await field(page).fill(text);
+  await field(page).press('Enter');
+  await expect(root(page)).toHaveText('N');
+  await button(page,'复制文本').click();
+  expect(await page.evaluate(()=>Reflect.get(window,'copiedTree'))).toBe(text);
+});
+
+test('French morphology respects a language override on a shared spelling, then returns to automatic English',async({page})=>{
+  await open(page);
+  await chooseMode(page,'形态树');
+  const select=async(language:string)=>{
+    await page.getByRole('button',{name:/^理论 /}).click();
+    await page.getByRole('button',{name:/^分析语言/}).click();
+    await page.getByRole('option',{name:language,exact:true}).click();
+    await button(page,'应用到当前树').click();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+  };
+  const word='internationalisation';
+  for (const [language,stem] of [['法语','internationaliser'],['英语','internationalise'],['自动','internationalise']]) {
+    await select(language);
+    await field(page).fill(word);
+    await field(page).press('Enter');
+    await expect.poll(async()=>{
+      const diagram=await tree(page);
+      return [diagram.analysis?.language,diagram.analysis?.autoLanguage,diagram.nodes[1]?.label];
+    }).toEqual([language==='法语'?'fr':'en',language==='自动',stem]);
+    if (language==='法语') {
+      await generate(page,'zylopérablement');
+      expect((await tree(page)).nodes).toHaveLength(1);
+      expect((await tree(page)).analysis?.uncertain).toBe(true);
+    }
+  }
+});
+
+test('a missing French morphology module preserves the board and leaves English available without AI',async({page})=>{
+  const requests:string[]=[];
+  page.on('request',r=>{if (/\/api\/(?:ai|writing)\//.test(r.url())) requests.push(r.url());});
+  let missing=false;
+  await page.route('**/src/shared/morphology-fr-lexicon.ts*',route=>{missing=true;return route.abort();});
+  await open(page);
+  await chooseMode(page,'形态树');
+  await generate(page,'happiness');
+  const original=await tree(page);
+  await field(page).fill('impossibilité');
+  await field(page).press('Enter');
+  await expect(page.getByText('本地形态词库加载失败，请联网后刷新页面。')).toBeVisible();
+  expect(missing).toBe(true);
+  await expect(field(page)).toHaveValue('impossibilité');
+  expect(await tree(page)).toEqual(original);
+  await generate(page,'unlockable');
+  await expect(page.locator('.structure-candidate')).toContainText('cannot be locked');
+  expect(requests).toEqual([]);
+});
+
+test('Romance morphology loads on first offline use at touch width and restores the last tree',async({page,context})=>{
+  const requests:string[]=[];
+  context.on('request',r=>{if (/\/api\/(?:ai|writing)\//.test(r.url())) requests.push(r.url());});
+  await page.setViewportSize({width:375,height:812});
+  await page.goto(origin+'/library/trees');
+  await page.evaluate(async()=>{await navigator.serviceWorker.ready;});
+  await context.setOffline(true);
+  await page.reload();
+  await chooseMode(page,'形态树');
+  for (const [word,language] of [['unlockable','en'],['inutilement','fr']]) {
+    await generate(page,word);
+    expect((await tree(page)).analysis?.language).toBe(language);
+  }
+  const loaded=()=>page.evaluate(()=>[...new Set(performance.getEntriesByType('resource')
+    .flatMap(e=>e.name.match(/morphology-(it|es|pt)-data-/)?.[1]??[]))].sort());
+  expect(await loaded()).toEqual([]);
+  for(const [word,language,base] of [
+    ['internazionale','it','nazionale'],['increíblemente','es','creíble'],['corações','pt','coração'],
+  ]){
+    await generate(page,word);
+    const diagram=await tree(page);
+    expect(diagram.analysis).toMatchObject({language,autoLanguage:true});
+    expect(diagram.nodes.map(n=>n.label)).toContain(base);
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
+  }
+  expect(await loaded()).toEqual(['es','it','pt']);
+  const before=await tree(page);
+  await page.reload();
+  await expect(root(page)).toContainText('corações');
+  expect(await tree(page)).toEqual(before);
+  await generate(page,'hablábamos');
+  expect((await tree(page)).nodes[0].morph?.features).toBe('Mood=Ind Tense=Imp Person=1 Number=Plur');
+  expect(requests).toEqual([]);
+});
+
+test('Romance morphology honors language overrides, undo and independent drafts on a shared spelling',async({page})=>{
+  await open(page);
+  await chooseMode(page,'形态树');
+  const select=async(language:string)=>{
+    await page.getByRole('button',{name:/^理论 /}).click();
+    await page.getByRole('button',{name:/^分析语言/}).click();
+    await page.getByRole('option',{name:language,exact:true}).click();
+    await button(page,'应用到当前树').click();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+  };
+  for(const [choice,language,word,stem] of [
+    ['意大利语','it','sono','essere'],['西班牙语','es','fui','ser'],['葡萄牙语','pt','fui','ser'],
+  ]){
+    await select(choice);
+    await field(page).fill(word);
+    await field(page).press('Enter');
+    await expect.poll(async()=>{
+      const diagram=await tree(page);
+      return [diagram.analysis?.language,diagram.analysis?.autoLanguage,diagram.nodes[1]?.label];
+    }).toEqual([language,false,stem]);
+  }
+  await generate(page,'falamos');
+  await chooseWork(page,'Ind.Past');
+  const label=page.locator('#tree-label');
+  await label.fill('editado');
+  await button(page,'撤销').click();
+  await expect(root(page)).toContainText('falamos');
+  await label.fill('pretérito');
+  await chooseWork(page,'Ind.Pres');
+  await expect(root(page)).toContainText('falamos');
+  await chooseWork(page,'Ind.Past');
+  await expect.poll(async()=>(await tree(page)).nodes[0].label).toBe('pretérito');
+  await page.reload();
+  await expect(root(page)).toContainText('pretérito');
+  await chooseWork(page,'Ind.Pres');
+  await expect(root(page)).toContainText('falamos');
+  await select('自动');
+  await generate(page,'happiness');
+  expect((await tree(page)).analysis).toMatchObject({language:'en',autoLanguage:true});
+});
+
+test('Romance morphology restores written boundaries, exports and reads back a copied diagram',async({page})=>{
+  await open(page);
+  await chooseMode(page,'形态树');
+  for (const [input,word,language] of [
+    ['inter- + nazione + -ale','internazionale','it'],['creíble → increíble → increíblemente','increíblemente','es'],
+    ['coração + -ões','corações','pt'],
+  ]){
+    await field(page).fill(input);
+    await field(page).press('Enter');
+    await expect.poll(async()=>(await tree(page)).analysis).toMatchObject({language,original:word,autoLanguage:true});
+  }
+  const original=await tree(page);
+  expect(original.nodes[1].morph).toMatchObject({form:'coração',surface:'coraç'});
+  const json=await download(page,'JSON');
+  expect(JSON.parse(json)).toEqual(original);
+  expect(await download(page,'SVG')).toContain('-ões');
+  await generate(page,'unlockable');
+  await field(page).fill(json);
+  await field(page).press('Enter');
+  await expect.poll(()=>tree(page)).toEqual(original);
+  await page.evaluate(()=>Object.defineProperty(navigator,'clipboard',{configurable:true,value:{
+    writeText:async(text:string)=>{Reflect.set(window,'copiedTree',text);},
+  }}));
+  await button(page,'复制文本').click();
+  const text=await page.evaluate(()=>Reflect.get(window,'copiedTree') as string);
+  expect(text).toContain('[Suffix -ões]');
+  await field(page).fill(text);
+  await field(page).press('Enter');
+  await expect(root(page)).toHaveText('N');
+  await button(page,'复制文本').click();
+  expect(await page.evaluate(()=>Reflect.get(window,'copiedTree'))).toBe(text);
+});
+
+test('a missing Italian morphology pack preserves input and leaves the other four dictionaries usable without AI',async({page})=>{
+  const requests:string[]=[];
+  page.on('request',r=>{if (/\/api\/(?:ai|writing)\//.test(r.url())) requests.push(r.url());});
+  let missing=false;
+  await page.route('**/src/shared/morphology-it.ts*',route=>{missing=true;return route.abort();});
+  await open(page);
+  await chooseMode(page,'形态树');
+  await generate(page,'inutilement');
+  const original=await tree(page);
+  await field(page).fill('internazionale');
+  await field(page).press('Enter');
+  await expect(page.getByText('本地形态词库加载失败，请联网后刷新页面。')).toBeVisible();
+  expect(missing).toBe(true);
+  await expect(field(page)).toHaveValue('internazionale');
+  expect(await tree(page)).toEqual(original);
+  for(const [word,language] of [['hablábamos','es'],['corações','pt'],['unlockable','en'],['impossibilité','fr']]){
+    await generate(page,word);
+    expect((await tree(page)).analysis?.language).toBe(language);
+  }
+  expect(requests).toEqual([]);
+});
+
+test('Turkish morphology loads offline after the existing dictionaries and restores the original spelling',async({page,context})=>{
+  const requests:string[]=[];
+  context.on('request',r=>{if(/\/api\/(?:ai|writing)\//.test(r.url()))requests.push(r.url())});
+  await page.setViewportSize({width:375,height:812});
+  await page.goto(origin+'/library/trees');
+  await page.evaluate(async()=>{await navigator.serviceWorker.ready});
+  await context.setOffline(true);
+  await page.reload();
+  const loaded=(fragment:string)=>page.evaluate(name=>performance.getEntriesByType('resource').some(r=>r.name.includes(name)),fragment);
+  await generate(page,'The small bird sings.');
+  const syntax=await tree(page);
+  expect(syntax.analysis?.mode).toBe('syntax');
+  await chooseMode(page,'形态树');
+  for(const [word,language] of [['unlockable','en'],['inutilement','fr'],['kesehatan','id'],['kesihatan','ms']]){
+    await generate(page,word);
+    expect((await tree(page)).analysis?.language).toBe(language);
+  }
+  expect(await loaded('morphology-tr-')).toBe(false);
+  await generate(page,'İŞLEVLERİMİZDEN');
+  const diagram=await tree(page);
+  expect(diagram.analysis).toMatchObject({language:'tr',autoLanguage:true});
+  expect(diagram.nodes.filter(n=>!n.children.length).map(n=>n.label)).toEqual(['işlev','-ler','-imiz','-den']);
+  expect(diagram.nodes[0].morph?.features).toBe('Number=Plur Person[psor]=1 Number[psor]=Plur Case=Abl');
+  expect(await loaded('morphology-tr-data-')).toBe(true);
+  await page.reload();
+  await expect(root(page)).toContainText('İŞLEVLERİMİZDEN');
+  expect(await tree(page)).toEqual(diagram);
+  await chooseMode(page,'句法树');
+  await expect.poll(()=>tree(page)).toEqual(syntax);
+  expect(requests).toEqual([]);
+});
+
+test('a missing Turkish pack retains the previous morphology tree and input without sending text',async({page})=>{
+  const requests:string[]=[];
+  page.on('request',r=>{if(/\/api\/(?:ai|writing)\//.test(r.url()))requests.push(r.url())});
+  let blocked=false;
+  await page.route('**/content/morphology-tr.json*',route=>{blocked=true;return route.abort()});
+  await open(page);
+  await chooseMode(page,'形态树');
+  await generate(page,'kesehatan');
+  const original=await tree(page);
+  await field(page).fill('işlevlerimizden');
+  await field(page).press('Enter');
+  await expect(page.getByText('本地形态词库加载失败，请联网后刷新页面。')).toBeVisible();
+  expect(blocked).toBe(true);
+  await expect(field(page)).toHaveValue('işlevlerimizden');
+  expect(await tree(page)).toEqual(original);
+  await generate(page,'gesungen');
+  expect((await tree(page)).analysis?.language).toBe('de');
+  expect(requests).toEqual([]);
 });
 
 test('edits alternatives independently, saves, switches modes, restores and exports without a provider',async ({page},info) => {
@@ -659,10 +967,11 @@ test('Syntax Review keeps truncated edits out of the tree and retries only on re
   await open(page,true);
   await expect(field(page)).toHaveValue('The man who caught the ball is my uncle');
   if(failure==='length')await generate(page,'The man who caught the ball was a famous football star');
+  await switchTreeForm(page,'xbar');
   await page.locator('.theory-trigger').click();
-  await preset(page,'Standard X-bar');
+  await preset(page,'NP TP (CP)');
   await commitTheory(page);
-  await expect(page.locator('.theory-trigger')).toContainText('X-bar · TP');
+  await expect(page.locator('.theory-trigger')).toContainText('X-bar TP');
   const original=await tree(page);
   await button(page,'AI 助手').click();
   await runSkill(page,'AI 审查');
@@ -781,7 +1090,7 @@ test('handles late, cancelled, invalid and failed edits, timeout and automatic r
   await button(page,'重试').click();
   await expect(agent(page).getByRole('alert')).toContainText('401');
   await button(page,'API 设置').click();
-  await expect(agent(page).getByText('API 连接验证通过')).toBeVisible();
+  await expect(agent(page).getByText('已获取模型列表')).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(agent(page).getByRole('alert')).toContainText('401');
   for (const failure of ['error','leak','hold']) {
@@ -884,9 +1193,15 @@ test('all interface languages keep English rules independent and fit at touch wi
       await expect(field(page)).toHaveAccessibleDescription(pack.treeDiagram.generatedReference);
       await generate(page,'unlockable');
       const picker = page.locator('.structure-candidate');
-      await picker.locator('.setting-trigger').tap();
-      await expect(picker.getByRole('option').locator('bdi')).toHaveText(['unlockable','unlockable']);
-      await expect(picker.locator('.setting-option-detail')).toHaveText([/un- \+ lockable/,/unlock \+ -able/]);
+      const appearance = (control:Locator)=>control.evaluate(el=>{
+        const style=getComputedStyle(el);
+        return [el.clientHeight,style.padding,style.borderRadius,style.fontSize,style.fontWeight,style.backgroundColor,style.color];
+      });
+      await expect(picker.getByRole('button')).toBeVisible();
+      expect(await appearance(picker.getByRole('button')),locale).toEqual(await appearance(page.locator('.theory-trigger')));
+      await picker.getByRole('button').tap();
+      await expect(picker).not.toContainText('unlockable');
+      await expect(picker.getByRole('option')).toHaveText([/un- \+ lockable/,/unlock \+ -able/]);
       await expect(picker.getByRole('listbox')).toBeInViewport({ratio:1});
       expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth),locale).toBeLessThanOrEqual(1);
       await page.keyboard.press('Escape');
@@ -1008,7 +1323,7 @@ test('keeps a review read-only, locates findings and applies one compatible grou
   await button(page,'重做').click();
   await expect(board(page).locator('[data-tree-node=n3]')).toContainText('modifier');
   await chooseWork(page,'N · inflection · Number=Plur');
-  await expect(page.locator('.structure-candidate .setting-trigger bdi')).toHaveText('blackboards');
+  await expect(page.locator('.structure-candidate .button bdi')).toContainText('N · inflection · Number=Plur');
   expect(await tree(page)).toEqual(edited);
   await expect(agent(page)).toContainText('已应用');
   expect(requests.map(item => item.task)).toEqual(Array(5).fill('auto'));
@@ -1259,10 +1574,10 @@ test('generates, edits and restores morphology offline in the installed mobile a
       'unpredictability','unpredictable','un-','predictable','predict','-able','-ity',
     ]);
     await generate(page,'reorganization');
-    await page.locator('.structure-candidate .setting-trigger').tap();
+    await page.locator('.structure-candidate .button').tap();
     const candidates = page.locator('.structure-candidate [role=option]');
-    await expect(candidates.locator('bdi')).toHaveText(['reorganization','reorganization']);
-    await expect(candidates.locator('.setting-option-detail')).toHaveText(['((re- + organize) + -ation)','(re- + (organize + -ation))']);
+    await expect(page.locator('.structure-candidate')).not.toContainText('reorganization');
+    await expect(candidates).toHaveText(['((re- + organize) + -ation)','(re- + (organize + -ation))']);
     await chooseWork(page,'(re- + (organize + -ation))');
     await expect(board(page).locator('[data-tree-node=n3]')).toContainText('organization');
     await generate(page,'xyzment');
@@ -1270,7 +1585,7 @@ test('generates, edits and restores morphology offline in the installed mobile a
     await generate(page,'blackboards');
     expect((await tree(page)).nodes[1].morph?.operation).toBe('compound');
     await generate(page,'unlockable');
-    await page.locator('.structure-candidate .setting-trigger').tap();
+    await page.locator('.structure-candidate .button').tap();
     await expect(page.locator('.structure-candidate').getByRole('option')).toHaveText([/cannot be locked/, /can be unlocked/]);
     await page.keyboard.press('Escape');
     await page.locator('#tree-label').fill('offline-IPA ə');
@@ -1543,6 +1858,12 @@ for (const area of ['tree', 'writing'] as const) test(`${area} starts a clean ch
 });
 
 const theoryPanel = (page:Page) => page.locator('.theory-panel');
+async function switchTreeForm(page:Page,form:string) {
+  const trigger=page.locator('.tree-form .setting-trigger');
+  await trigger.click();
+  await page.locator('[role=option][data-value='+form+']').click();
+  await expect(trigger).toHaveAttribute('data-value',form);
+}
 async function preset(page:Page,name:string) {
   const panel = theoryPanel(page);
   await panel.getByRole('button',{name:/^预设/}).click();
@@ -1554,19 +1875,478 @@ async function commitTheory(page:Page) {
   await expect(panel).not.toBeVisible();
 }
 
-test('theory configuration converts, compares, restores, and keeps per-tree and global choices separate',async({page},info)=>{
+async function checkCustomPresetRow(panel:Locator) {
+  const custom=panel.locator('.setting-choice[data-value=custom]');
+  await expect(custom).toBeVisible();
+  expect(await custom.evaluate(row=>{
+    const previous=row.previousElementSibling!;
+    const line=getComputedStyle(row,'::before');
+    return !row.closest('[role=group]') && !row.nextElementSibling &&
+      row.getBoundingClientRect().top - previous.getBoundingClientRect().bottom >= 8 &&
+      line.content!=='none' && parseFloat(line.borderBlockStartWidth)>0;
+  })).toBe(true);
+}
+
+test('automatic analysis follows each input, survives reload and respects manual overrides',async({page})=>{
+  await open(page);
+  const panel=theoryPanel(page), trigger=page.locator('.theory-trigger');
+  const language=panel.locator('.theory-body > .setting .setting-trigger').first();
+  const change=async(value:string)=>{
+    await language.click();
+    await expect(panel.getByRole('option').first()).toHaveText('自动');
+    await panel.locator('[role=option][data-value='+value+']').click();
+    await commitTheory(page);
+  };
+  await trigger.click();
+  await expect(language).toHaveAttribute('data-value','auto');
+  await expect(panel.locator('.theory-note')).toHaveCount(0);
+  await change('en');
+  const japanese='[S [NP 私] [VP [NP 本] [V 読む]]]';
+  await generate(page,japanese);
+  expect((await tree(page)).analysis).toMatchObject({language:'en',autoLanguage:false});
+  await page.reload();
+  await trigger.click();
+  await expect(language).toHaveAttribute('data-value','en');
+  await change('auto');
+  await expect.poll(async()=>(await tree(page)).analysis).toMatchObject({language:'ja',autoLanguage:true});
+  await page.reload();
+  await trigger.click();
+  await expect(language).toHaveAttribute('data-value','auto');
+  const hint=page.getByText(languagePacks['zh-Hans'].structure.localLimit,{exact:true});
+  await expect(hint).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect(panel).toBeHidden();
+  await generate(page,'[S [NP 我] [VP [V 爱] [NP 你]]]');
+  expect((await tree(page)).analysis?.language).toBe('zh');
+  await field(page).fill('我喜欢读书。');
+  await expect(hint).toBeVisible();
+  await field(page).blur();
+  await expect(hint).toHaveCount(0);
+  await field(page).focus();
+  await expect(hint).toBeVisible();
+  await field(page).press('Enter');
+  await expect(agent(page).getByText(languagePacks['zh-Hans'].api.noProviders,{exact:true})).toBeVisible();
+  await expect(hint).toHaveCount(0);
+  await expect(field(page)).toHaveValue('我喜欢读书。');
+  await expect(board(page)).toContainText('你');
+  await agent(page).locator('.writing-dismiss').click();
+  await generate(page,'A dog runs.');
+  expect((await tree(page)).analysis).toMatchObject({language:'en',autoLanguage:true});
+  await chooseMode(page,'形态树');
+  await trigger.click();
+  await expect(language).toHaveAttribute('data-value','auto');
+  await page.keyboard.press('Escape');
+  await expect(panel).toBeHidden();
+  await field(page).fill('读者');
+  await expect(hint).toHaveCount(0);
+  await generate(page,'读者');
+  expect((await tree(page)).analysis).toMatchObject({mode:'morphology',language:'zh',autoLanguage:true});
+  await expect(board(page)).toContainText('-者');
+  await field(page).fill('αναγνώστες');
+  await expect(hint).toBeVisible();
+  await field(page).press('Enter');
+  await expect(agent(page).getByText(languagePacks['zh-Hans'].api.noProviders,{exact:true})).toBeVisible();
+  await expect(hint).toHaveCount(0);
+  await expect(field(page)).toHaveValue('αναγνώστες');
+  await expect(board(page)).toContainText('-者');
+  await agent(page).locator('.writing-dismiss').click();
+  await generate(page,'happiness');
+  expect((await tree(page)).analysis).toMatchObject({language:'en',autoLanguage:true});
+  expect((await tree(page)).nodes.length).toBeGreaterThan(1);
+});
+
+test('a failed local analyzer load keeps the board and never forwards the source',async({page})=>{
+  let loads=0, requests=0;
+  await page.route('**/src/data/treeParser.ts*',route=>{loads++; return route.abort();});
+  await page.route('**/api/ai/tree',route=>{requests++; return route.abort();});
+  await open(page,true);
+  await generate(page,'[S [NP 私] [VP 読む]]');
+  await field(page).fill('A dog runs.');
+  await expect(page.getByText(languagePacks['zh-Hans'].structure.localLimit,{exact:true})).toHaveCount(0);
+  expect(loads).toBe(0);
+  await field(page).press('Enter');
+  await expect(page.getByText(languagePacks['zh-Hans'].treeDiagram.parseFailed,{exact:true})).toBeVisible();
+  expect(loads).toBe(1);
+  await expect(board(page)).toContainText('読む');
+  await expect(agent(page)).toBeHidden();
+  await chooseMode(page,'形态树');
+  await generate(page,'happiness');
+  expect(requests).toBe(0);
+});
+
+test('Enter parses unsupported languages once with only the new input and keeps manual notation local',async({page})=>{
+  await open(page,true);
+  const turns:Snapshot[]=[];
+  const sentence='我爱你';
+  const diagram={root:'a',nodes:[
+    {id:'a',label:'S',children:['b','c']},{id:'b',label:'我',children:[]},
+    {id:'c',label:'VP',children:['d','e']},{id:'d',label:'爱',children:[]},{id:'e',label:'你',children:[]},
+  ]};
+  let release!:()=>void;
+  const delayed=new Promise<void>(resolve=>release=resolve);
+  await page.route('**/api/ai/tree',async route=>{
+    const turn=capture(route);
+    turns.push(turn);
+    const messages=route.request().postDataJSON().messages;
+    expect(messages).toHaveLength(1);
+    expect(JSON.stringify(messages)).not.toContain('my uncle');
+    expect(turn).toMatchObject({task:'auto',sourceOnly:true,scope:null,input:sentence,
+      tree:{analysis:{mode:'syntax',language:'zh',autoLanguage:true,original:''}}});
+    await delayed;
+    await send(route,{intent:'generate',original:sentence,diagram});
+  });
+  const source=field(page);
+  await source.fill(sentence);
+  await source.press('Shift+Enter');
+  await source.fill(sentence);
+  await source.dispatchEvent('keydown',{key:'Enter',isComposing:true});
+  await expect(page.locator('#tree-generated-reference')).toHaveText(languagePacks['zh-Hans'].structure.localLimit);
+  await expect(agent(page)).toBeHidden();
+  await source.press('Enter');
+  await expect.poll(()=>turns.length).toBe(1);
+  await expect(page.getByText(languagePacks['zh-Hans'].structure.localLimit,{exact:true})).toHaveCount(0);
+  await source.press('Enter');
+  await expect(board(page)).toContainText('uncle');
+  release();
+  await expect(board(page)).toContainText('爱');
+  await expect.poll(async()=>(await tree(page)).analysis).toMatchObject({language:'zh',original:sentence,autoLanguage:true});
+  await button(page,'撤销').click();
+  await expect(board(page)).toContainText('uncle');
+  await expect(source).toHaveValue(sentence);
+  await generate(page,'[S [NP 私] [VP 読む]]');
+  await generate(page,'The student reads a book.');
+  await chooseMode(page,'形态树');
+  await generate(page,'happy');
+  await source.fill('读 + 者');
+  await source.press('Enter');
+  await expect.poll(async()=>(await tree(page)).analysis?.original).toBe('读者');
+  expect(turns).toHaveLength(1);
+});
+
+test('changing the theory of a chat-generated tree keeps local form switching until a manual edit',async({page})=>{
+  await open(page,true);
+  const original='我读书';
+  const {root,nodes}=drawTree('[TP [NP [N′ [N 我]]] [T′ [T ∅] [VP [V′ [V 读] [NP [N′ [N 书]]]]]]]');
+  let turns=0;
+  await page.route('**/api/ai/tree',route=>{
+    turns++;
+    return send(route,{intent:'generate',language:'zh',original,preset:'xbar',diagram:{root,nodes}});
+  });
+  await button(page,'AI 助手').click();
+  const ask=agent(page).locator('.writing-chat-compose textarea');
+  await ask.fill('用 X-bar 另画一棵树，原句是“我读书”。');
+  await ask.press('Enter');
+  await expect(field(page)).toHaveValue(original);
+  await switchTreeForm(page,'bare');
+  await expect(board(page)).not.toContainText('T′');
+  await switchTreeForm(page,'xbar');
+  await expect(board(page)).toContainText('T′');
+  await page.locator('.theory-trigger').click();
+  await preset(page,'GB NP IP CP');
+  await commitTheory(page);
+  await expect(board(page)).toContainText('t₁');
+  await switchTreeForm(page,'constituency');
+  await expect(board(page)).not.toContainText('t₁');
+  await expect.poll(async()=>(await tree(page)).analysis?.theory?.framework).toBe('traditional');
+  await board(page).getByRole('treeitem',{name:'书',exact:true}).click();
+  await page.locator('#tree-label').fill('报');
+  await expect(board(page)).toContainText('报');
+  await switchTreeForm(page,'bare');
+  await expect(board(page)).toContainText('报');
+  await expect(field(page)).toHaveValue(original);
+  expect(turns).toBe(1);
+});
+
+test('switching the same Chinese adjectival predicate to BPS updates the board locally and keeps Enter safe',async({page,context})=>{
+  await open(page,true);
+  const original='他很帅';
+  const {root,nodes}=drawTree('[TP [NP [N′ [N 他]]] [T′ [T ∅] [AP [AdvP [Adv′ [Adv 很]]] [A′ [A 帅]]]]]');
+  const lexical={root:'A_2',nodes:[
+    {id:'A_2',label:'帅',children:[1,'A_1']},{id:1,label:'他'},
+    {id:'A_1',label:'帅',children:[2,3]},{id:2,label:'很'},{id:3,label:'帅'},
+  ]};
+  let turns=0;
+  await page.route('**/api/ai/tree',async route=>{
+    const turn=capture(route);
+    ++turns;
+    expect(route.request().postDataJSON().messages).toHaveLength(1);
+    expect(turn).toMatchObject({input:original,sourceOnly:true,tree:{analysis:{language:'zh',original:''}}});
+    expect(turn.tree.nodes).toHaveLength(1);
+    if (turns===1) {
+      expect(turn).toMatchObject({targetForm:'xbar'});
+      return send(route,{intent:'generate',original,diagram:{root,nodes}});
+    }
+    expect(turn).toMatchObject({targetForm:'bare',configuration:{lexical:true,projection:'bare'}});
+    if (turns===3) expect(turn).toMatchObject({repair:{code:'TREE_LINK',issue:expect.stringContaining('exactly one')}});
+    return send(route,{intent:'generate',original,diagram:turns===2
+      ? {...lexical,nodes:[...lexical.nodes,{id:4,label:'帅'}]} : lexical});
+  });
+  await field(page).fill(original);
+  await switchTreeForm(page,'xbar');
+  await field(page).press('Enter');
+  await expect(board(page)).toContainText('T′');
+  await expect.poll(async()=>(await tree(page)).analysis?.original).toBe(original);
+  const before=await tree(page);
+  await context.setOffline(true);
+  await switchTreeForm(page,'bare');
+  const check=async()=>{
+    await expect(page.locator('.theory-trigger')).toContainText('BPS');
+    await expect(board(page)).not.toContainText('′');
+    await expect(board(page).getByRole('treeitem',{name:'帅',exact:true})).toHaveCount(2);
+    await expect.poll(async()=>(await tree(page)).form).toBe('bare');
+    const converted=await tree(page);
+    expect(converted.analysis).toMatchObject({original,language:'zh',theory:{lexical:true}});
+    expect(converted.nodes.every(n=>!n.children.length || n.children.length===2)).toBe(true);
+  };
+  await check();
+  await button(page,'撤销').click();
+  await expect.poll(()=>tree(page)).toEqual(before);
+  await button(page,'重做').click();
+  await check();
+  expect(turns).toBe(1);
+  await context.setOffline(false);
+  await page.reload();
+  await check();
+  await switchTreeForm(page,'xbar');
+  await expect(board(page)).toContainText('T′');
+  await switchTreeForm(page,'bare');
+  await check();
+  expect(turns).toBe(1);
+  await field(page).press('Enter');
+  await expect.poll(()=>turns).toBe(3);
+  await expect.poll(async()=>(await tree(page)).nodes.length).toBe(5);
+  await expect(board(page).getByRole('treeitem',{name:'帅',exact:true})).toHaveCount(3);
+  await expect(agent(page)).not.toContainText(languagePacks['zh-Hans'].structure.replyFormat);
+  await expect(field(page)).toHaveValue(original);
+});
+
+for (const [form,choice,gap,landing] of [
+  ['xbar','GB NP IP CP','t₁','NP₁'],
+  ['bare','MP DP vP TP CP','⟨这本书⟩₁','DP₁'],
+]) test('a Chinese assistant chain follows the selected '+choice+' through reload',async({page})=>{
+  await open(page,true);
+  const original='这本书我说他读过';
+  const {root,nodes}=drawTree('[S [NP_i [Det 这本] [N 书]] [S [NP [N 我]] [VP [V 说] [S t_i [NP [N 他]] [VP [V 读过] t_i]]]]]');
+  let turns=0;
+  await page.route('**/api/ai/tree',route=>{
+    turns++;
+    expect(capture(route)).toMatchObject({input:original,tree:{analysis:{language:'zh'}}});
+    return send(route,{intent:'generate',original,diagram:{root,nodes}});
+  });
+  await field(page).fill(original);
+  await switchTreeForm(page,form);
+  await page.locator('.theory-trigger').click();
+  await preset(page,choice);
+  await theoryPanel(page).getByRole('button',{name:'用于下次解析'}).click();
+  await expect(theoryPanel(page)).not.toBeVisible();
+  await field(page).press('Enter');
+  await expect.poll(()=>turns).toBe(1);
+  await expect.poll(async()=>(await tree(page)).analysis?.original).toBe(original);
+  await page.locator('.tree-style-trigger').click();
+  await page.getByRole('checkbox',{name:'移位箭头'}).check();
+  const check=async()=>{
+    await expect(board(page).getByRole('treeitem',{name:gap,exact:true})).toHaveCount(2);
+    const hops=await board(page).evaluate((root,gap)=>{
+      const nodes=[...root.querySelectorAll<HTMLElement>('[role=treeitem]')];
+      const [higher,lower]=nodes.filter(n=>n.ariaLabel===gap).sort((a,b)=>a.offsetTop-b.offsetTop);
+      const at=({x,y}:DOMPoint)=>{
+        const n=nodes.find(el=>Math.abs(Math.max(el.offsetLeft-x,x-el.offsetLeft-el.offsetWidth,
+          el.offsetTop-y,y-el.offsetTop-el.offsetHeight))<1);
+        return n===higher?'middle':n===lower?'base':n?.ariaLabel;
+      };
+      return [...root.querySelectorAll<SVGPathElement>('.tree-movement-line')].map(line=>
+        [at(line.getPointAtLength(0)),at(line.getPointAtLength(line.getTotalLength()))]);
+    },gap);
+    expect(hops).toEqual(expect.arrayContaining([['base','middle'],['middle',landing]]));
+  };
+  await check();
+  await expect.poll(async()=>(await tree(page)).analysis?.display?.arrows).toBe(true);
+  await page.reload();
+  await check();
+  expect(turns).toBe(1);
+});
+
+test('Enter keeps the thirteen new dictionaries local even with an AI provider configured',async({page})=>{
+  const calls:string[]=[];
+  await page.route('**/api/ai/**',route=>{calls.push(route.request().url());return route.abort()});
+  await open(page,true);
+  await chooseMode(page,'形态树');
+  for(const [language,word,leaf] of [
+    ['tl','lumiliban','⟨um⟩'],['sw','amefua','me-'],['zh','对接点','点'],['ja','会わない','会う'],
+    ['ko','무너졌다','무너지다'],['hi','किताबों','किताब'],['ur','کتابوں','کتاب'],['ta','மரங்களில்','மரம்'],
+    ['ar','كَتَبَ','ك·ت·ب'],['he','הספרים','ספר'],['fa','کتاب‌ها','-ها'],['th','เด็ก ๆ','ๆ'],['vi','máy bay','bay'],
+  ]){
+    await generate(page,word);
+    const diagram=await tree(page);
+    expect(diagram.analysis).toMatchObject({mode:'morphology',language,original:word,autoLanguage:true});
+    expect(diagram.nodes.filter(n=>!n.children.length).map(n=>n.label)).toContain(leaf);
+    expect(diagram.nodes.find(n=>n.id===diagram.root)?.morph?.form).toBe(word);
+  }
+  await page.reload();
+  await expect(root(page)).toContainText('máy bay');
+  expect((await tree(page)).analysis).toMatchObject({language:'vi',original:'máy bay'});
+  expect(calls).toEqual([]);
+});
+
+test('Enter parses an unsupported word with morphology and rejects replies for another input',async({page})=>{
+  await open(page,true);
+  await chooseMode(page,'形态树');
+  let count=0;
+  await page.route('**/api/ai/tree',route=>{
+    const turn=capture(route);
+    expect(turn).toMatchObject({input:'αναγνώστες',tree:{analysis:{mode:'morphology',language:'el'}}});
+    const original=++count===1 ? 'συγγραφείς' : 'αναγνώστες';
+    return send(route,{intent:'generate',original,diagram:{root:'a',nodes:[
+      {id:'a',label:original,morph:{form:original},children:['b','c']},
+      {id:'b',label:original.slice(0,-2),children:[]},{id:'c',label:'-'+original.slice(-2),children:[]},
+    ]}});
+  });
+  await generate(page,'αναγνώστες');
+  await expect(board(page)).toContainText('-ες');
+  expect(count).toBe(2);
+  expect((await tree(page)).analysis).toMatchObject({language:'el',autoLanguage:true});
+});
+
+test('Enter does not send offline and a changed input supersedes a pending analysis',async({page,context})=>{
+  await open(page,true);
+  let count=0;
+  let release!:()=>void;
+  const delayed=new Promise<void>(resolve=>release=resolve);
+  await page.route('**/api/ai/tree',async route=>{
+    count++;
+    await delayed;
+    await send(route,{intent:'generate',original:'读书',diagram:{root:'a',nodes:[{id:'a',label:'读书',children:[]}]}});
+  });
+  const source=field(page);
+  await context.setOffline(true);
+  await source.fill('读书');
+  await source.press('Enter');
+  await expect(agent(page)).toContainText(languagePacks['zh-Hans'].structure.connectionError);
+  expect(count).toBe(0);
+  await context.setOffline(false);
+  await source.press('Enter');
+  await expect.poll(()=>count).toBe(1);
+  await source.fill('我喜欢语言学');
+  release();
+  await expect.poll(async()=>(await tree(page)).analysis?.original).toContain('my uncle');
+  await expect(source).toHaveValue('我喜欢语言学');
+  await expect(board(page)).toContainText('uncle');
+  expect(count).toBe(1);
+});
+
+test('theory choices follow the current syntax view in both pickers',async({page})=>{
+  await page.emulateMedia({reducedMotion:'reduce'});
+  await open(page);
+  const panel=theoryPanel(page);
+  const options=()=>panel.getByRole('option').evaluateAll(items=>items.map(n=>n.getAttribute('data-value')));
+  for (const [form,presets] of [
+    ['constituency',['basic','intro']],['xbar',['xbar','xbar-dp','xbar-full','gb']],['bare',['bare','minimalist']],
+    ['ast',[]],['feature',[]],['dependency',[]],['ccg',[]],
+  ] as const) {
+    if (form!=='constituency') await switchTreeForm(page,form);
+    await page.locator('.theory-trigger').click();
+    await expect(panel).toHaveAccessibleName(presets.length ? '句法理论' : '句法树技能');
+    const picker=panel.getByRole('button',{name:/^预设/});
+    const reset=panel.getByRole('button',{name:'恢复默认',exact:true});
+    await expect(panel.getByRole('button',{name:'设为默认'})).toHaveCount(0);
+    if (presets.length) {
+      await expect(picker).toHaveAttribute('data-value',presets[0]);
+      await expect(reset).toHaveCount(0);
+      await picker.click();
+      await panel.locator('[role=option][data-value='+presets[1]+']').click();
+      await expect(reset).toHaveAttribute('title','恢复默认');
+      await expect(reset).toHaveText('');
+      await expect(reset.locator('svg')).toBeVisible();
+      await reset.click();
+      await expect(reset).toHaveCount(0);
+      await expect(picker).toBeFocused();
+      await expect(picker).toHaveAttribute('data-value',presets[0]);
+      await picker.click();
+      expect(await options(),form).toEqual([...presets,'custom']);
+      await checkCustomPresetRow(panel);
+      await expect(panel.getByRole('listbox')).not.toContainText('·');
+      await panel.getByRole('option',{name:'自定义',exact:true}).click();
+      await expect(panel.getByText('高级设置',{exact:true}).locator('..')).toHaveAttribute('open','');
+      const framework=panel.getByRole('button',{name:/^理论框架/});
+      if (form==='xbar') {
+        await framework.click();
+        expect(await options()).toEqual(['xbar','gb']);
+        await page.keyboard.press('Escape');
+      } else await expect(framework).toHaveCount(0);
+      await expect(panel.getByRole('button',{name:/^投射/})).toHaveCount(0);
+    } else {
+      await expect(picker).toHaveCount(0);
+      await expect(reset).toHaveCount(0);
+      await expect(panel.getByText('技能',{exact:true})).toBeVisible();
+    }
+    await page.keyboard.press('Escape');
+    await expect(panel).not.toBeVisible();
+  }
+});
+
+test('bare syntax lists the lexical default and restores it from Minimalist by selection or reset',async({page})=>{
+  await open(page);
+  await switchTreeForm(page,'bare');
+  await generate(page,'Which book did Mary read?');
+  const original=await tree(page);
+  const panel=theoryPanel(page);
+  const picker=panel.getByRole('button',{name:/^预设/});
+  for (const reset of [false,true]) {
+    await expect(page.locator('.theory-trigger')).toContainText('BPS');
+    await page.locator('.theory-trigger').click();
+    await expect(picker).toHaveAttribute('data-value','bare');
+    await preset(page,'MP DP vP TP CP');
+    await commitTheory(page);
+    await expect.poll(async()=>(await tree(page)).analysis?.theory).toMatchObject({framework:'minimalist',littleV:true});
+    await page.locator('.theory-trigger').click();
+    await expect(picker).toHaveAttribute('data-value','minimalist');
+    if (reset) {
+      await panel.getByRole('button',{name:'恢复默认'}).click();
+    } else await preset(page,'BPS');
+    await expect(picker).toHaveAttribute('data-value','bare');
+    await commitTheory(page);
+    await expect.poll(async()=>(await tree(page)).nodes).toEqual(original.nodes);
+  }
+  await page.reload();
+  await expect(page.locator('.theory-trigger')).toContainText('BPS');
+  await expect(page.locator('.tree-form .setting-trigger')).toHaveAttribute('data-value','bare');
+});
+
+test('theory presets group projections and preserve the category of fronted phrases',async({page})=>{
+  await open(page);
+  await switchTreeForm(page,'xbar');
+  await generate(page,'Which book did Mary read?');
+  const panel = theoryPanel(page);
+  await page.locator('.theory-trigger').click();
+  await panel.getByRole('button',{name:/^预设/}).click();
+  const projections = panel.getByRole('group',{name:'X-bar'});
+  await expect(projections.getByRole('option',{selected:true})).toHaveText('NP TP (CP)');
+  await expect(projections.getByRole('option')).toHaveCount(3);
+  await expect(panel.getByRole('group',{name:'Government and Binding'}).getByRole('option')).toHaveText('GB NP IP CP');
+  await projections.getByRole('option',{name:'NP TP (CP)',exact:true}).click();
+  await commitTheory(page);
+  await expect(board(page).getByRole('treeitem',{name:/^NP₁/u})).toHaveCount(1);
+  await page.locator('.theory-trigger').click();
+  await preset(page,'DP TP CP');
+  await commitTheory(page);
+  await expect(board(page).getByRole('treeitem',{name:/^DP₁/u})).toHaveCount(1);
+  await expect(board(page).getByRole('treeitem',{name:/^WhP/u})).toHaveCount(0);
+});
+
+test('theory configuration converts, compares, restores and keeps presets separate from new trees',async({page},info)=>{
   const api: string[] = [];
   page.on('request',req => { if (/\/api\/(?:ai|writing)\//.test(req.url())) api.push(req.url()); });
   await open(page);
   await generate(page,'The girl loves sushi.');
+  await switchTreeForm(page,'xbar');
   const initial = await tree(page);
   const panel = theoryPanel(page), trigger = page.locator('.theory-trigger');
   await trigger.focus();
   await trigger.press('Enter');
   await expect(panel).toBeVisible();
-  await preset(page,'X-bar + DP, TP, CP');
+  await preset(page,'DP TP CP');
   await panel.getByText('对比',{exact:true}).click();
-  await expect(panel.locator('pre').first()).toContainText('[S [NP');
+  await expect(panel.locator('pre').first()).toContainText('[TP [NP');
   await expect(panel.locator('pre').last()).toContainText('[D The] [NP');
   const drawings=panel.locator('.theory-graph');
   await expect(drawings).toHaveCount(2);
@@ -1575,8 +2355,8 @@ test('theory configuration converts, compares, restores, and keeps per-tree and 
   expect(await tree(page)).toEqual(initial);
   await panel.screenshot({path:info.outputPath('compare.png')});
   await expect(panel.locator('.theory-compare button')).toHaveCount(2);
-  await expect(panel.getByRole('button',{name:'应用前 · 复制文本'})).toBeVisible();
-  await expect(panel.getByRole('button',{name:'应用后 · 复制文本'})).toBeVisible();
+  await expect(panel.getByRole('button',{name:'复制应用前的文本'})).toBeVisible();
+  await expect(panel.getByRole('button',{name:'复制应用后的文本'})).toBeVisible();
   await expect(panel.locator('.theory-compare section > b')).toHaveText(['应用前','应用后']);
   await commitTheory(page);
   await expect(trigger).toBeFocused();
@@ -1593,33 +2373,100 @@ test('theory configuration converts, compares, restores, and keeps per-tree and 
   expect(await tree(page)).toEqual(projected);
   await trigger.click();
   await panel.getByText('高级设置',{exact:true}).click();
-  await panel.getByRole('checkbox',{name:'vP · Little v'}).check();
-  await panel.getByRole('checkbox',{name:'VP-internal subject'}).check();
+  await panel.getByRole('checkbox',{name:'vP',exact:true}).check();
+  await panel.getByRole('checkbox',{name:'VP 内主语'}).check();
   await panel.getByRole('textbox',{name:'名称'}).fill('My syntax');
   await panel.getByRole('button',{name:'保存',exact:true}).click();
-  await expect(panel.getByRole('status')).toContainText('已保存');
-  await panel.getByRole('button',{name:'设为默认'}).click();
+  await expect(panel.locator('.theory-presets .setting-trigger')).toContainText('My syntax');
+  await expect(panel.getByRole('status')).toHaveCount(0);
+  await expect(panel.getByRole('button',{name:'设为默认'})).toHaveCount(0);
   await commitTheory(page);
   await expect(trigger).toContainText('vP');
   await generate(page,'John opened the door.');
-  await expect(trigger).toContainText('vP');
+  await expect(trigger).not.toContainText('vP');
+  await switchTreeForm(page,'constituency');
   await trigger.click();
-  await preset(page,'Basic Phrase Structure');
+  await panel.getByRole('button',{name:/^预设/}).click();
+  await expect(panel.getByRole('option',{name:'My syntax'})).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await preset(page,'NP S');
   await commitTheory(page);
   await expect(trigger).toContainText('PSG');
   await page.reload();
   await expect(trigger).toContainText('PSG');
+  await switchTreeForm(page,'xbar');
   await trigger.click();
-  await preset(page,'My syntax');
+  await panel.getByRole('button',{name:/^预设/}).click();
+  const saved=panel.getByRole('group',{name:'我的预设'}).locator('.setting-choice');
+  await expect(saved).toHaveText(['My syntax']);
+  await checkCustomPresetRow(panel);
+  await saved.click();
   await commitTheory(page);
   await expect(trigger).toContainText('vP');
   await trigger.click();
-  await panel.getByText('高级设置',{exact:true}).click();
+  await panel.getByText('显示',{exact:true}).click();
+  await panel.getByRole('checkbox',{name:'X⁰',exact:true}).check();
+  await panel.locator('.theory-body > .setting .setting-trigger').first().click();
+  await panel.locator('[role=option][data-value=ja]').click();
   await panel.getByRole('button',{name:'恢复默认'}).click();
+  await expect(panel.locator('.theory-presets .setting-trigger')).toHaveAttribute('data-value','xbar');
+  await expect(panel.getByRole('checkbox',{name:'X⁰',exact:true})).toBeChecked();
+  const language=panel.locator('.theory-body > .setting .setting-trigger').first();
+  await expect(language).toHaveAttribute('data-value','ja');
+  await language.click();
+  await panel.locator('[role=option][data-value=en]').click();
   await commitTheory(page);
+  await expect.poll(async()=>(await tree(page)).analysis?.theory).toMatchObject({framework:'xbar',dp:false,littleV:false,clause:'TP'});
+  await trigger.click();
+  await panel.locator('.theory-presets .setting-trigger').click();
+  await expect(saved).toHaveText(['My syntax']);
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Escape');
+  await expect(panel).toBeHidden();
   await generate(page,'The door opened.');
-  await expect(trigger).toContainText('PSG');
+  await expect(trigger).toContainText('X-bar');
   expect(api).toEqual([]);
+});
+
+test('movement arrow switch controls the downloaded graph, vector and raster files', async ({ page }) => {
+  await page.goto(origin + '/library/trees');
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await generate(page, '[S who₁ [VP [V saw] t₁]]');
+  await page.locator('.tree-style-trigger').click();
+  const toggle = page.getByRole('checkbox', { name: '移位箭头' });
+  const original = (await tree(page)).nodes;
+  for (const visible of [true, false]) {
+    await toggle.setChecked(visible);
+    const paths = board(page).locator('.tree-movement-line, .tree-movement-tip');
+    await expect(paths).toHaveCount(visible ? 2 : 0);
+    const svg = await download(page, 'SVG');
+    expect(svg.match(/<path /g) ?? []).toHaveLength(visible ? 2 : 0);
+    for (const d of await paths.evaluateAll(items => items.map(el => el.getAttribute('d')))) expect(svg).toContain(d);
+    const json = JSON.parse(await download(page, 'JSON'));
+    expect(json.analysis.display.arrows).toBe(visible);
+    expect(json.nodes).toEqual(original);
+    const pdf = (await downloadBytes(page, 'PDF')).toString('latin1');
+    expect(pdf.includes('\nh\nf\n0 0 0 RG')).toBe(visible);
+    for (const format of ['PNG', 'WebP', 'JPEG']) {
+      const bytes = await downloadBytes(page, format);
+      // The horizontal arrow segment runs through the otherwise blank bottom margin.
+      const hasLine = await page.evaluate(async src => {
+        const image = new Image();
+        image.src = src;
+        await image.decode();
+        const canvas = document.createElement('canvas');
+        canvas.width = image.naturalWidth;
+        canvas.height = 6;
+        const ctx = canvas.getContext('2d')!;
+        ctx.drawImage(image, 0, 43 - image.naturalHeight);
+        const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+        let ink = 0;
+        for (let i = 0; i < pixels.length; i += 4) if (pixels[i + 3] > 100 && pixels[i] < 235) ink++;
+        return ink > canvas.width / 3;
+      }, 'data:image/' + format.toLowerCase() + ';base64,' + bytes.toString('base64'));
+      expect(hasLine, format).toBe(visible);
+    }
+  }
 });
 
 test('theory display hides copies without deleting links and a narrow dark panel supports morphology',async({page},info)=>{
@@ -1627,13 +2474,16 @@ test('theory display hides copies without deleting links and a narrow dark panel
   await page.emulateMedia({colorScheme:'dark'});
   await open(page);
   await generate(page,'What did Mary buy?');
+  await switchTreeForm(page,'bare');
   const panel = theoryPanel(page), trigger = page.locator('.theory-trigger');
   await trigger.click();
-  await preset(page,'Minimalist Syntax');
+  await preset(page,'MP DP vP TP CP');
   await panel.getByText('显示',{exact:true}).click();
   await panel.getByRole('checkbox',{name:'箭头'}).check();
   await commitTheory(page);
   await expect(board(page)).toContainText('⟨What⟩');
+  await page.locator('.tree-style-trigger').click();
+  await expect(page.getByRole('checkbox',{name:'移位箭头'})).toBeChecked();
   await expect(board(page).locator('.tree-arrow').first()).toBeAttached();
   const graph = await tree(page);
   await trigger.click();
@@ -1642,10 +2492,18 @@ test('theory display hides copies without deleting links and a narrow dark panel
   await panel.getByRole('checkbox',{name:'空成分'}).uncheck();
   await commitTheory(page);
   await expect(board(page)).not.toContainText('⟨What⟩');
+  await expect(board(page).locator('.tree-movement-line')).toHaveCount(0);
+  await expect(page.getByRole('checkbox',{name:'移位箭头'})).toHaveCount(0);
   expect((await tree(page)).nodes).toEqual(graph.nodes);
   await chooseMode(page,'形态树');
   await generate(page,'teachers');
   await trigger.click();
+  await expect(panel).toHaveAccessibleName('形态理论');
+  await panel.getByRole('button',{name:/^预设/}).click();
+  await checkCustomPresetRow(panel);
+  await panel.getByRole('option',{name:'Distributed Morphology',exact:true}).click();
+  await panel.getByRole('button',{name:'恢复默认'}).click();
+  await expect(panel.locator('.theory-presets .setting-trigger')).toHaveAttribute('data-value','traditional');
   await preset(page,'Distributed Morphology');
   await panel.getByText('技能',{exact:true}).click();
   await panel.getByRole('checkbox',{name:'Morphological Ambiguity'}).uncheck();
@@ -1882,10 +2740,15 @@ test('theory text controls follow the existing tree fields and keep Save on one 
     await panel.locator('.backup-export-field').click({position:{x:5,y:5}});
     await expect(name).toBeFocused();
     await name.fill('我的预设');
-    await name.press('Enter');
+    await name.dispatchEvent('keydown',{key:'Enter',isComposing:true});
     await expect(name).toHaveValue('我的预设');
     await name.press('Tab');
     await expect(panel.locator('.theory-save button')).toBeFocused();
+    await page.keyboard.press('Shift+Tab');
+    await expect(name).toBeFocused();
+    await name.press('Enter');
+    await expect(panel.locator('.theory-presets .setting-trigger')).toContainText('我的预设');
+    await expect(name).toHaveValue('');
     await checkSaveRow(panel);
     await panel.getByText(languagePacks['zh-Hans'].structure.skills,{exact:true}).click();
     const custom=languagePacks['zh-Hans'].structure.custom;
@@ -1905,6 +2768,86 @@ test('theory text controls follow the existing tree fields and keep Save on one 
     await page.keyboard.press('Escape');
     await expect(panel).not.toBeVisible();
   }
+});
+
+test('theory sections resize the centered dialog smoothly even when the body needs scrolling',async({page})=>{
+  await page.setViewportSize({width:773,height:776});
+  await page.emulateMedia({reducedMotion:'no-preference',colorScheme:'dark'});
+  await open(page);
+  await page.locator('.theory-trigger').click();
+  const panel=theoryPanel(page);
+  await panel.evaluate(async el=>{await Promise.allSettled(el.getAnimations().map(a=>a.finished));});
+  const measurements=await panel.evaluate(dialog=>{
+    const sections=[...dialog.querySelectorAll<HTMLDetailsElement>('.theory-body > details')];
+    const height=()=>dialog.getBoundingClientRect().height;
+    const sample=(section:HTMLDetailsElement,fraction:number)=>{
+      for(const el of [dialog,section]) for(const animation of el.getAnimations()){
+        animation.pause();
+        animation.currentTime=Number(animation.effect!.getTiming().duration)*fraction;
+      }
+      return height();
+    };
+    return sections.map(section=>{
+      const toggle=()=>section.querySelector('summary')!.click();
+      const closed=height();
+      toggle();
+      const early=sample(section,.25), mid=sample(section,.5), late=sample(section,.75);
+      const overflow=section.parentElement!.scrollHeight>section.parentElement!.clientHeight;
+      toggle();
+      const reversed=height(), closing=sample(section,.25);
+      for(const el of [dialog,section]) for(const animation of el.getAnimations()) animation.finish();
+      return {closed,early,mid,late,overflow,reversed,closing};
+    });
+  });
+  expect(measurements).toHaveLength(3);
+  expect(measurements[0].overflow).toBe(true);
+  for(const {closed,early,mid,late,reversed,closing} of measurements){
+    expect(early).toBeGreaterThan(closed);
+    expect(mid).toBeGreaterThan(early);
+    expect(late).toBeGreaterThan(mid);
+    expect(Math.abs(reversed-late)).toBeLessThan(1);
+    expect(closing).toBeLessThan(reversed);
+    expect(closing).toBeGreaterThan(closed);
+  }
+  await page.emulateMedia({reducedMotion:'reduce'});
+  const advanced=panel.getByText('高级设置',{exact:true});
+  await advanced.press('Enter');
+  await expect(panel.getByRole('checkbox',{name:'DP',exact:true})).toBeVisible();
+  expect(await panel.evaluate(el=>el.getAnimations({subtree:true}).length)).toBe(0);
+  await advanced.press('Space');
+  await expect(advanced).toBeFocused();
+  await expect.poll(()=>panel.evaluate(el=>el.getBoundingClientRect().height)).toBe(measurements[0].closed);
+});
+
+test('reopening advanced settings uses the final height of a collapsing subsection',async({page})=>{
+  await page.emulateMedia({reducedMotion:'no-preference'});
+  await open(page);
+  await page.locator('.theory-trigger').click();
+  const panel=theoryPanel(page);
+  const heights=await panel.evaluate(async dialog=>{
+    const outer=dialog.querySelector<HTMLDetailsElement>('.theory-body > details')!;
+    const inner=outer.querySelector('details')!;
+    const toggle=(item:HTMLDetailsElement)=>item.querySelector('summary')!.click();
+    const settle=async()=>{
+      for(const motion of dialog.getAnimations({subtree:true}))motion.finish();
+      const end=outer.getBoundingClientRect().height;
+      await new Promise(requestAnimationFrame);
+      await new Promise(requestAnimationFrame);
+      return {end,rest:outer.getBoundingClientRect().height};
+    };
+    await settle();
+    toggle(outer);
+    const initial=await settle();
+    toggle(inner);
+    const expanded=await settle();
+    toggle(inner);
+    toggle(outer);
+    toggle(outer);
+    return {initial,expanded,reopened:await settle()};
+  });
+  expect(heights.expanded.rest).toBeGreaterThan(heights.initial.rest);
+  expect(heights.reopened.end).toBeCloseTo(heights.initial.rest,0);
+  expect(heights.reopened.rest).toBeCloseTo(heights.reopened.end,0);
 });
 
 test('theory comparison resizes with the preview, can reverse and respects reduced motion',async({page})=>{
@@ -1958,10 +2901,11 @@ test('each comparison copies the complete bracketed text and keeps its icon in t
   await page.setViewportSize({width:390,height:760});
   await open(page);
   await generate(page,"Tom's book reads good");
+  await switchTreeForm(page,'xbar');
   const original=await tree(page);
   await page.locator('.theory-trigger').click();
   const panel=theoryPanel(page);
-  await preset(page,'X-bar + DP');
+  await preset(page,'DP TP (CP)');
   await panel.getByText('对比',{exact:true}).click();
   const fields=panel.locator('.theory-compare .mcp-endpoint-field');
   await expect(fields).toHaveCount(2);
@@ -1969,7 +2913,7 @@ test('each comparison copies the complete bracketed text and keeps its icon in t
   const texts=await fields.locator('pre').allTextContents();
   expect(texts[0]).not.toEqual(texts[1]);
   for (const [i,title] of ['应用前','应用后'].entries()) {
-    const copy=fields.nth(i).getByRole('button',{name:title+' · 复制文本'});
+    const copy=fields.nth(i).getByRole('button',{name:'复制'+title+'的文本'});
     await expect(copy).toBeVisible();
     if (i===0) await copy.click();
     else await copy.press('Enter');
@@ -1992,11 +2936,27 @@ test('theory panel works by touch across languages and both colour schemes at ph
     try {
       await open(page);
       const trigger=page.locator('.theory-trigger'),panel=theoryPanel(page);
+      await switchTreeForm(page,'bare');
+      await trigger.tap();
+      await expect(panel).toHaveAccessibleName(pack.structure.syntaxTheory);
+      await expect(panel.locator('.theory-body > .setting .setting-trigger').first()).toContainText(pack.structure.automatic);
+      const presetPicker=panel.locator('.setting-trigger[data-value=bare]');
+      await expect(presetPicker).toHaveText(/BPS$/u);
+      await presetPicker.tap();
+      await expect(panel.getByRole('option')).toHaveText(['BPS','MP DP vP TP CP',pack.writing.wordCustom.replace(/…$/u,'')]);
+      await checkCustomPresetRow(panel);
+      const label=panel.locator('[role=option][data-value=minimalist] bdi');
+      expect(await label.evaluate(el=>parseFloat(getComputedStyle(el).wordSpacing))).toBeGreaterThan(0);
+      await page.keyboard.press('Escape');
+      await page.keyboard.press('Escape');
+      await expect(panel).not.toBeVisible();
+      await switchTreeForm(page,'constituency');
       await trigger.tap();
       await expect(panel).toBeVisible();
       await panel.getByText(pack.structure.advanced,{exact:true}).tap();
+      await expect(panel.getByRole('checkbox',{name:pack.structure.vpSubject,exact:true})).toBeVisible();
       await panel.getByRole('checkbox',{name:'DP',exact:true}).check();
-      await expect(panel.getByRole('checkbox',{name:'∅ D'})).toBeEnabled();
+      await expect(panel.getByRole('checkbox',{name:'∅D'})).toBeEnabled();
       await panel.getByText(pack.structure.direction,{exact:true}).tap();
       const name=panel.getByRole('textbox',{name:pack.writing.extensionName,exact:true});
       for(const colorScheme of ['light','dark'] as const) {
@@ -2053,11 +3013,13 @@ for (const form of ['xbar','bare']) test('theory conversion from the existing '+
   const previous=await tree(page);
   expect(previous.basis?.nodes.length).toBeGreaterThan(1);
   await page.locator('.theory-trigger').click();
-  await preset(page,'X-bar + DP, TP, CP');
+  await preset(page,form==='bare' ? 'MP DP vP TP CP' : 'DP TP CP');
   await commitTheory(page);
-  await expect(page.locator('.tree-form .setting-trigger')).toHaveAttribute('data-value','constituency');
-  await expect.poll(async()=>(await tree(page)).nodes.map(n=>n.label)).toContain('D′');
+  await expect(page.locator('.tree-form .setting-trigger')).toHaveAttribute('data-value',form);
+  await expect.poll(async()=>(await tree(page)).analysis?.theory).toMatchObject(form==='bare'
+    ? {framework:'minimalist',projection:'bare'} : {framework:'xbar',projection:'full'});
   const next=await tree(page);
+  expect(next.nodes.some(n=>n.label==='D′')).toBe(form==='xbar');
   expect(next.nodes.map(n=>n.label)).toEqual(expect.arrayContaining(['DP','NP','CP','TP','John','book','expensive']));
   await button(page,'撤销').click();
   await expect.poll(()=>tree(page)).toEqual(previous);
@@ -2065,6 +3027,7 @@ for (const form of ['xbar','bare']) test('theory conversion from the existing '+
   await expect.poll(()=>tree(page)).toEqual(next);
   await page.reload();
   await expect(board(page)).toContainText('expensive');
+  await expect(page.locator('.tree-form .setting-trigger')).toHaveAttribute('data-value',form);
   expect(await tree(page)).toEqual(next);
 });
 
@@ -2192,6 +3155,57 @@ test('a parsing skill alone uses the supplied source and rejects unrelated outpu
   await expect(field(page)).toHaveValue('Rain');
 });
 
+test('assistant review and repair follow the displayed GB tree while a different source and form are pending',async({page})=>{
+  await open(page,true);
+  await generate(page,'I think he hates Bill.');
+  await switchTreeForm(page,'xbar');
+  await page.locator('.theory-trigger').click();
+  await preset(page,'GB NP IP CP');
+  await commitTheory(page);
+  await expect.poll(async()=>(await tree(page)).analysis?.theory?.framework).toBe('gb');
+  const before=await tree(page);
+  const clause=before.nodes.find(n=>n.label==='IP')!;
+  const wrong={op:'set',id:clause.id,label:'TP'};
+  const correct={op:'set',id:clause.id,role:'matrix'};
+  const requests:string[]=[];
+  await page.route('**/api/ai/tree',route=>{
+    const snapshot=capture(route);
+    requests.push(snapshot.task);
+    expect(snapshot).toMatchObject({targetForm:'xbar',currentBoard:{form:'xbar',language:'en',
+      configuration:{framework:'gb',clause:'IP',cp:'root'}}});
+    expect(snapshot).not.toHaveProperty('pendingAnalysis');
+    expect(snapshot).not.toHaveProperty('input');
+    if (requests.length===1) return send(route,{intent:'review',answer:'Check the clause.',items:[
+      {node:clause.id,severity:'error',reason:'Replace IP.',edits:[wrong]},
+      {node:clause.id,severity:'suspect',reason:'Identify the matrix clause.',edits:[correct]},
+    ]});
+    if (requests.length===2) return send(route,{intent:'edit',edits:[wrong]});
+    expect(snapshot).toMatchObject({repair:{code:'TREE_RULE',issue:expect.stringContaining('IP')}});
+    return send(route,{intent:'edit',edits:[correct]});
+  });
+  await field(page).fill('我读书。');
+  await switchTreeForm(page,'bare');
+  await page.locator('.theory-trigger').click();
+  await preset(page,'MP DP vP TP CP');
+  await theoryPanel(page).getByRole('button',{name:'用于下次解析'}).click();
+  await expect(theoryPanel(page)).not.toBeVisible();
+  await button(page,'AI 助手').click();
+  await runSkill(page,'AI 审查');
+  const items=agent(page).locator('.structure-issue');
+  await expect(items).toHaveCount(2);
+  await expect(items.first()).toContainText(languagePacks['zh-Hans'].structure.analysisMismatch);
+  await expect(items.first().locator('.structure-accept')).toHaveCount(0);
+  await expect(items.last().locator('.structure-accept')).toBeEnabled();
+  expect(await tree(page)).toEqual(before);
+  await runSkill(page,'AI 修正');
+  await expect.poll(async()=>(await tree(page)).nodes.find(n=>n.id===clause.id)?.role).toBe('matrix');
+  expect(requests).toEqual(['review','fix','fix']);
+  expect((await tree(page)).nodes).toEqual(before.nodes.map(n=>n.id===clause.id ? {...n,role:'matrix'} : n));
+  await expect(field(page)).toHaveValue('我读书。');
+  await expect(page.locator('.tree-form .setting-trigger')).toHaveAttribute('data-value','bare');
+  await expect(page.locator('.theory-trigger')).toContainText('MP');
+});
+
 test('generated and manually submitted X-bar reviews keep useful feedback when a suggested edit is unsafe',async({page})=>{
   const sentence="Tom's book reads good";
   const requests:(Snapshot & {skillOnly:boolean;repair?:{code:string};availableSkills:string[]})[]=[];
@@ -2210,12 +3224,10 @@ test('generated and manually submitted X-bar reviews keep useful feedback when a
     return send(route,{intent:'answer',answer:'A short reply.'});
   });
   await open(page,true);
+  await switchTreeForm(page,'xbar');
+  await generate(page,sentence);
   await page.locator('.theory-trigger').click();
-  const settings=theoryPanel(page);
-  await preset(page,'X-bar + DP');
-  await settings.getByText('高级设置',{exact:true}).click();
-  await settings.getByRole('button',{name:'设为默认'}).click();
-  await expect(settings.getByRole('status')).toBeVisible();
+  await preset(page,'DP TP (CP)');
   await commitTheory(page);
   await button(page,'AI 助手').click();
   const panel=agent(page), input=panel.locator('.writing-chat-compose textarea');

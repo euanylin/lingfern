@@ -123,8 +123,8 @@ it('keeps the reviewed clause, phrase and morphology frames', () => {
     ['did she go', '(S (SQ (VBD did) (NP (PRP she)) (VP (VB go))))'],
     ['who wrote this letter', '(S (SBARQ (WHNP (WP who₁)) (S t₁ (VP (VBD wrote) (NP (DT this) (NN letter))))))'],
     ['what did you see', '(S (SBARQ (WHNP (WDT what₁)) (SQ (VBD did) (NP (PRP you)) (VP (VB see) t₁))))'],
-    ['how old is she', '(S (SBARQ (WHADVP (WRB how₁) (ADJP (JJ old))) (SQ (VBZ is) (NP (PRP she)) (ADJP t₁))))'],
-    ['with whom did she speak', '(S (SBARQ (PP (IN with) (WHNP (WP whom₁)))'],
+    ['how old is she', '(S (SBARQ (WHADJP (WRB how₁) (ADJP (JJ old))) (SQ (VBZ is) (NP (PRP she)) (ADJP t₁))))'],
+    ['with whom did she speak', '(S (SBARQ (WHPP (IN with) (WHNP (WP whom₁)))'],
     ["she is happy, isn't she", '(TG (, ,) (TGC (VBZ is) (TGC (RB n'],
     // 1001-1149: complementation.
     ['she wants to go', '(S (NP (PRP she)) (VP (VBZ wants) (VP (TO to) (VP (VB go)))))'],
@@ -139,7 +139,7 @@ it('keeps the reviewed clause, phrase and morphology frames', () => {
     ['I wonder whether she will come', '(SBAR (IN whether) (S (NP (PRP she)) (VP (MD will) (VP (VB come))))'],
     ['she told me that she was late', '(VP (VBD told) (NP (PRP me)) (SBAR (IN that)'],
     ['I asked her whether she was ready', '(VP (VBD asked) (NP (PRP her)) (SBAR (IN whether)'],
-    ['I suggested that she leave', '(SBAR (IN that) (S (NP (PRP she)) (VP (VBP leave))))'],
+    ['I suggested that she leave', '(SBAR (IN that) (S (NP (PRP she)) (VP (VB leave))))'],
     // 1234-1274: relative clauses.
     ['the man who came is my uncle', '(SBAR (WHNP (WP who₁)) (S t₁ (VP (VBD came))))'],
     // An object relative ends in the empty category the moved object left behind.
@@ -157,7 +157,7 @@ it('keeps the reviewed clause, phrase and morphology frames', () => {
     ['with the work finished, she left', '(PP (IN with)'],
     ['arriving home, she went to bed', '(ADJX (VP (VBG arriving) (ADVP (RB home))) (, ,))'],
     ['she left early in order to catch the train', '(IN in order to)'],
-    ['I do not know what to do', '(SBAR (WHNP (WDT what)) (VP (TO to)'],
+    ['I do not know what to do', '(SBAR (WHNP (WDT what₁)) (VP (TO to) (VP (VB do) t₁)))'],
     ['I asked how to do it', '(SBAR (WHADVP (WRB how₁)) (VP (TO to) (VP (VB do) (NP (PRP it))) (ADVP t₁)))'],
     ['she seems to have left', '(VP (TO to) (VP (VB have) (VP (VBN left)))'],
     // 1384-1453: adverbial clauses.

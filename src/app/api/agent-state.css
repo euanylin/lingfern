@@ -1,0 +1,21 @@
+.assistant-agent-state {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+  font-weight: 400;
+  color: var(--muted);
+  font-size: .8125rem;
+  line-height: 1.5;
+}
+.assistant-agent-state::before {
+  content: '';
+  display: inline-block;
+  margin-inline-end: 7px;
+  inline-size: 7px;
+  block-size: 7px;
+  border-radius: 50%;
+  border: 1px solid currentColor;
+  vertical-align: .08em;
+  box-sizing: border-box;
+}
+.assistant-agent-state[data-connected=true] { color: var(--secondary-ink); }
+.assistant-agent-state[data-connected=true]::before { background: currentColor; }

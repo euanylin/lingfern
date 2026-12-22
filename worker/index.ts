@@ -7,6 +7,9 @@ import { oauthRoute, type OAuthEnv } from './oauth';
 import { pageSeo, prerenderPath, renderPageHtml } from '../src/shared/seo';
 import { writingRoute, writingMcpRoute, writingExtensionRoute } from './writing';
 import { requestLocale } from '../src/shared/locale';
+import { agentRoute } from './agents';
+import { agentPairRoute } from './agentPairs';
+import { serveDocs } from './docs';
 
 function unindexed(response: Response) {
   const result = new Response(response.body, response);
@@ -17,6 +20,13 @@ function unindexed(response: Response) {
 export default {
   async scheduled(_event, env, ctx) { ctx.waitUntil(cleanupShares(env)); },
   async fetch(request, env, ctx) {
+    const pathname = new URL(request.url).pathname;
+    if (pathname === '/docs' || pathname.startsWith('/docs/')) {
+      const document = await serveDocs(request, env.ASSETS);
+      if (document) return document;
+    }
+    const pair = await agentPairRoute(request, env);
+    if (pair) return unindexed(pair);
     const oauth = await oauthRoute(request, env, ctx);
     if (oauth) return unindexed(oauth);
     const webhook = await webhookRoute(request, env);
@@ -25,11 +35,10 @@ export default {
     if (auth) return unindexed(auth);
     const repository = await repositoryRoute(request, env);
     if (repository) return unindexed(repository);
-    const sharing = await sharingRoute(request, env);
+    const sharing = await agentRoute(request,env) ?? await sharingRoute(request, env);
     if (sharing) return unindexed(sharing);
     const writing = await writingRoute(request, env) ?? await writingMcpRoute(request, env) ?? await writingExtensionRoute(request, env);
     if (writing) return unindexed(writing);
-    const pathname = new URL(request.url).pathname;
     if (/^\/(api|mcp|oauth)(\/|$)/.test(pathname) || pathname.startsWith('/.well-known/')) {
       return unindexed(privateJson({ error: 'NOT_AVAILABLE' }, 404));
     }

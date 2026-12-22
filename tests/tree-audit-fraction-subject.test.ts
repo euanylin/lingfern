@@ -5,7 +5,7 @@ const dependencies = (source: string) => treeText(drawTree(source, 'dependency')
 
 it('keeps the finite while clause after the fused numeral subject in the original PUD sentence', () => {
   const source = 'Four in 10 adults have been injured due to bad weather while nine in 10 underestimate how chilly Britain can get in the winter time.';
-  expect(treeText(drawTree(source))).toContain('[SBAR [IN while] [S [NP [CD nine] [PP [IN in] [NP [CD 10]]]] [VP [VBP underestimate] [SBAR [WHADVP');
+  expect(treeText(drawTree(source))).toContain('[SBAR [IN while] [S [NP [CD nine] [PP [IN in] [NP [CD 10]]]] [VP [VBP underestimate] [SBAR [WHADJP');
   expect(dependencies(source)).toEqual(expect.arrayContaining([
     '3 10 4 nummod', '4 adults 1 nmod', '12 while 16 mark', '13 nine 16 nsubj', '14 in 15 case',
     '15 10 13 nmod', '16 underestimate 7 advcl', '19 Britain 21 nsubj',

@@ -12,7 +12,7 @@ export function mountPicker(container: HTMLElement) {
 
 export function mountTree(container: HTMLElement, profileId: string) {
   const root = createRoot(container);
-  const render = (locale: Locale) => root.render(<TreeDiagram locale={locale} profileId={profileId} initialQuery="Audit saved"/>);
+  const render = (locale: Locale) => root.render(<TreeDiagram locale={locale} profileId={profileId} online={navigator.onLine} installedGroups={new Set()} initialQuery="Audit saved"/>);
   render('zh-Hans');
   return render;
 }

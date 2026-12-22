@@ -5,7 +5,7 @@ import { copy } from './i18n';
 // These destinations use the site's normal anchors, including browser Back,
 // keyboard activation, modified clicks and the shared touch feedback.
 type EntryProps = {
-  href: '/settings/api' | '/settings/growth' | '/start';
+  href: '/settings/assistant' | '/settings/growth' | '/start';
   title: string;
   className: string;
   id?: string;

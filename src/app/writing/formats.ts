@@ -293,12 +293,12 @@ export async function currentWord(source: string, markdown: string) {
   return { bytes: packed, files: updated };
 }
 
-async function exportBody(row: WritingRevision) {
+async function exportBody(row: WritingRevision, printing = false) {
   if (row.docx) {
     const { formattedWordBody, WordEditUnsupported } = await import('./wordRoundTrip');
     try {
       const { files } = await currentWord(row.docx, row.markdown);
-      return await formattedWordBody(files);
+      return await formattedWordBody(files, printing);
     } catch (error) {
       // Older saved revisions can contain changes that exist only in Markdown.
       if (!(error instanceof WordEditUnsupported)) throw error;
@@ -450,7 +450,7 @@ export async function printDocument(row: WritingRevision) {
   const title = document.createElement('h1');
   title.textContent = row.title;
   sheet.appendChild(title);
-  sheet.appendChild(await exportBody(row));
+  sheet.appendChild(await exportBody(row, true));
   document.body.appendChild(sheet);
   const cleanup = () => { sheet.remove(); window.removeEventListener('afterprint', cleanup); };
   try {

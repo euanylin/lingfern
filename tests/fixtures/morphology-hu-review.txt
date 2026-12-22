@@ -1,0 +1,218 @@
+# Review set based on raw sources and checked examples. Vocabulary held apart from regression and raw sample.
+# Test material and scope in public/licenses/paradigm-morphology. Negative nonce words are synthetic.
+[derivation]
+dörög/V -en dörren/V meg- megdörren/V
+teljes/A -ít teljesít/V -hető teljesíthető/A
+ostor/N -oz ostoroz/V meg- megostoroz/N
+vallás/N -os vallásos/A -an vallásosan/D
+kacér/A -kodik kacérkodik/V -ás kacérkodás/N
+érez/V -elem érzelem/N -es érzelmes/A
+ellensúly/N -oz ellensúlyoz/V -ható ellensúlyozható/A
+romlik/V -ékony romlékony/A -an romlékonyan/D
+cáfol/V meg- megcáfol/V -hatatlan megcáfolhatatlan/A
+bámul/V rá- rábámul/V -ás rábámulás/N
+grammatika/N -i grammatikai/A -lag grammatikailag/D
+intéz/V -mény intézmény/N -es intézményes/A -ít intézményesít/V
+hétköznap/N -i hétköznapi/A -ság hétköznapiság/N
+terv/N -szerű tervszerű/A -sít tervszerűsít/V
+tárgy/N -al tárgyal/V agyon- agyontárgyal/V
+forr/V -aszt forraszt/V meg- megforraszt/V
+oszt/V -ály osztály/N -os osztályos/A
+szigor/N -ú szigorú/A -ság szigorúság/N
+árny/N -al árnyal/V -at árnyalat/N
+sűrű/A -ít sűrít/V -mény sűrítmény/N
+parcella/N -z parcelláz/V fel- felparcelláz/V
+ismét/D -el ismétel/V -ődik ismétlődik/V meg- megismétlődik/V
+csere/N -l cserél/V ki- kicserél/V
+kereszt/N -el keresztel/V át- átkeresztel/V -kedik átkeresztelkedik/V
+udvar/N -i udvari/A -atlan udvariatlan/A -ság udvariatlanság/N
+fűszer/N -ez fűszerez/V -és fűszerezés/N
+gödör/N -öcske gödröcske/N -s gödröcskés/N
+tapint/V -at tapintat/N -os tapintatos/A
+izzik/V -ít izzít/V -ás izzítás/N
+dísz/N -ít díszít/V -mény díszítmény/N
+ravasz/A -kás ravaszkás/A -an ravaszkásan/D
+könnyű/A -ed könnyed/A -ség könnyedség/N
+szít/V fel- felszít/V -ás felszítás/N
+burok/N -ol burkol/V át- átburkol/V
+paca/N -z pacáz/V be- bepacáz/V
+korcsosul/V el- elkorcsosul/V -ás elkorcsosulás/N
+akar/N -at akarat/N -talan akarattalan/A
+szál/N -ka szálka/N -s szálkás/A
+asszony/N -os asszonyos/A -odik asszonyosodik/V
+szolga/N -l szolgál/V vissza- visszaszolgál/V
+rokkant/A -ság rokkantság/N -i rokkantsági/A
+sztrájk/N -ol sztrájkol/V -ás sztrájkolás/N
+gazda/N -ság gazdaság/N -os gazdaságos/A -an gazdaságosan/D
+egység/N -es egységes/A -ít egységesít/V
+állam/N -i állami/A -lag államilag/D
+fest/V le- lefest/V -hető lefesthető/A
+mozog/N -dul mozdul/V el- elmozdul/V
+piszok/N -ol piszkol/V -ódik piszkolódik/V
+ágyú/N -z ágyúz/V szét- szétágyúz/V
+szokik/V -atlan szokatlan/A -ság szokatlanság/N
+zökken/V -t zökkent/V helyre- helyrezökkent/V
+zománc/N -oz zománcoz/V -ó zománcozó/A
+tart/V -ós tartós/A -ít tartósít/V
+oszlik/V meg- megoszlik/V -ás megoszlás/N
+szenny/N -es szennyes/A -ség szennyesség/N
+furfang/N -os furfangos/A -an furfangosan/D
+omlik/V le- leomlik/V -ás leomlás/N
+mezítláb/D -as mezítlábas/A -an mezítlábasan/D
+parancs/N -nok parancsnok/N -ság parancsnokság/N
+puha/A -ul puhul/V meg- megpuhul/V
+vitorla/N -zik vitorlázik/V ki- kivitorlázik/V
+olvaszt/V be- beolvaszt/V -ás beolvasztás/N
+mágnes/N -es mágneses/A -ség mágnesesség/N
+öreg/A -szik öregszik/V el- elöregszik/V
+fanyar/A -kás fanyarkás/A -an fanyarkásan/D
+hurrog/V le- lehurrog/V -ás lehurrogás/N
+sötét/A -ít sötétít/V el- elsötétít/V
+vásár/N -ol vásárol/V fel- felvásárol/V -ás felvásárlás/N
+külön/A -b különb/A -ség különbség/N
+ferde/A -ít ferdít/V el- elferdít/V
+káprázik/V -tat kápráztat/V el- elkápráztat/V
+ázik/V be- beázik/V -ás beázás/N
+csín/N -os csinos/A -ít csinosít/V
+bánya/N -ász bányász/N -ik bányászik/V
+hála/N -tlan hálátlan/A -ság hálátlanság/N
+görbe/A -ül görbül/V el- elgörbül/V
+emel/V -kedik emelkedik/V meg- megemelkedik/V
+botlik/V -adozik botladozik/V végig- végigbotladozik/V
+oson/V be- beoson/V -ás beosonás/N
+irány/N -ít irányít/V be- beirányít/V
+[inflection]
+közötti/A közöttiekhez Case=All Number=Plur
+altató/A altatóakban Case=Ine Number=Plur
+számító/A számítókkal Case=Ins Number=Plur
+chilei/A chileiekhez Case=All Number=Plur
+jóízű/A jóízűekben Case=Ine Number=Plur
+tág/A tágakból Case=Ela Number=Plur
+elszánt/A elszántakhoz Case=All Number=Plur
+tetsző/A tetszőkkel Case=Ins Number=Plur
+itáliai/A itáliaiakhoz Case=All Number=Plur
+feröeri/A feröeriekhez Case=All Number=Plur
+stresszel/V stresszelsz Mood=Ind Tense=Pres Person=2 Number=Sing
+ketyeg/V ketyegtek Mood=Ind Tense=Pres Person=2 Number=Plur
+rivalizál/V rivalizálok Mood=Ind Tense=Pres Person=1 Number=Sing
+karmol/V karmolok Mood=Ind Tense=Pres Person=1 Number=Sing
+szeg/V szegek Mood=Ind Tense=Pres Person=1 Number=Sing
+andalog/V andalogtok Mood=Ind Tense=Pres Person=2 Number=Plur
+sliccel/V slicceltetek Mood=Ind Tense=Past Person=2 Number=Plur
+művel/V műveltem Mood=Ind Tense=Past Person=1 Number=Sing
+pattan/V pattansz Mood=Ind Tense=Pres Person=2 Number=Sing
+zaklat/V zaklattunk Mood=Ind Tense=Past Person=1 Number=Plur
+csöng/V csöngök Mood=Ind Tense=Pres Person=1 Number=Sing
+fasíroz/V fasírozol Mood=Ind Tense=Pres Person=2 Number=Sing
+rekvirál/V rekviráltam Mood=Ind Tense=Past Person=1 Number=Sing
+kutat/V kutattam Mood=Ind Tense=Past Person=1 Number=Sing
+propagál/V propagáltatok Mood=Ind Tense=Past Person=2 Number=Plur
+üdvözül/V üdvözültél Mood=Ind Tense=Past Person=2 Number=Sing
+bánik/V bántok Mood=Ind Tense=Pres Person=2 Number=Plur
+szendereg/V szenderegtek Mood=Ind Tense=Pres Person=2 Number=Plur
+vegyül/V vegyülünk Mood=Ind Tense=Pres Person=1 Number=Plur
+tippel/V tippeltél Mood=Ind Tense=Past Person=2 Number=Sing
+sztár/N sztárokkal Case=Ins Number=Plur
+sügér/N sügérekben Case=Ine Number=Plur
+topáz/N topázokban Case=Ine Number=Plur
+kaviár/N kaviárokban Case=Ine Number=Plur
+film/N filmekhez Case=All Number=Plur
+hizlaló/N hizlalókban Case=Ine Number=Plur
+szökött/N szököttekhez Case=All Number=Plur
+kamelot/N kamelotokkal Case=Ins Number=Plur
+csehó/N csehókból Case=Ela Number=Plur
+gyűjtés/N gyűjtésekhez Case=All Number=Plur
+mérce/N mércékből Case=Ela Number=Plur
+lég/N legekből Case=Ela Number=Plur
+szigma/N szigmákban Case=Ine Number=Plur
+ütés/N ütésekkel Case=Ins Number=Plur
+derék/N derekakból Case=Ela Number=Plur
+központ/N központokkal Case=Ins Number=Plur
+kémcső/N kémcsövekben Case=Ine Number=Plur
+nesz/N neszekből Case=Ela Number=Plur
+viskó/N viskókból Case=Ela Number=Plur
+ostya/N ostyákból Case=Ela Number=Plur
+kantáta/N kantátákban Case=Ine Number=Plur
+rece/N recékkel Case=Ins Number=Plur
+panasz/N panaszokkal Case=Ins Number=Plur
+rőzse/N rőzsékhez Case=All Number=Plur
+ebédlő/N ebédlőkkel Case=Ins Number=Plur
+üst/N üstökhöz Case=All Number=Plur
+kula/N kulákkal Case=Ins Number=Plur
+len/N lenekből Case=Ela Number=Plur
+bokor/N bokrokkal Case=Ins Number=Plur
+húzó/N húzókkal Case=Ins Number=Plur
+[mixed]
+ígér/V -get ígérget/V ígérgettél Mood=Ind Tense=Past Person=2 Number=Sing
+web/N -es webes/A webesekben Case=Ine Number=Plur
+felel/V meg- megfelel/V megfelelsz Mood=Ind Tense=Pres Person=2 Number=Sing
+téved/V el- eltéved/V eltévedtek Mood=Ind Tense=Pres Person=2 Number=Plur
+szabadidő/N -s szabadidős/A szabadidősekkel Case=Ins Number=Plur
+hideg/A -edik hidegedik/V hidegedünk Mood=Ind Tense=Pres Person=1 Number=Plur
+pumpa/N -l pumpál/V pumpálsz Mood=Ind Tense=Pres Person=2 Number=Sing
+hamu/N -ad hamvad/V hamvadtál Mood=Ind Tense=Past Person=2 Number=Sing
+farok/N -atlan farkatlan/A farkatlanokban Case=Ine Number=Plur
+trágya/N -z trágyáz/V trágyázunk Mood=Ind Tense=Pres Person=1 Number=Plur
+okik/V -ul okul/V okulok Mood=Ind Tense=Pres Person=1 Number=Sing
+kendő/N -z kendőz/V kendőztök Mood=Ind Tense=Pres Person=2 Number=Plur
+töm/V -köd tömköd/V tömködsz Mood=Ind Tense=Pres Person=2 Number=Sing
+tör/V -edék töredék/N töredékekből Case=Ela Number=Plur
+garat/N al- algarat/N algaratokkal Case=Ins Number=Plur
+vív/V -mány vívmány/N vívmányokkal Case=Ins Number=Plur
+köhög/V -ős köhögős/A köhögősekben Case=Ine Number=Plur
+törik/V ketté- kettétörik/V kettétörtünk Mood=Ind Tense=Past Person=1 Number=Plur
+jár/V -da járda/N járdákkal Case=Ins Number=Plur
+ganéj/N -z ganéz/V ganézol Mood=Ind Tense=Pres Person=2 Number=Sing
+fél/N -ez felez/V feleztem Mood=Ind Tense=Past Person=1 Number=Sing
+egyenleg/N -ít egyenlít/V egyenlítettem Mood=Ind Tense=Past Person=1 Number=Sing
+máj/N -ú májú/A májúakból Case=Ela Number=Plur
+vet/V -él vetél/V vetéltél Mood=Ind Tense=Past Person=2 Number=Sing
+forint/N -nyi forintnyi/A forintnyiakkal Case=Ins Number=Plur
+robban/V fel- felrobban/V felrobbantok Mood=Ind Tense=Pres Person=2 Number=Plur
+vér/N -es véres/A véresekhez Case=All Number=Plur
+tökél/V -etlen tökéletlen/A tökéletlenekkel Case=Ins Number=Plur
+ábránd/N -ozik ábrándozik/V ábrándoztok Mood=Ind Tense=Pres Person=2 Number=Plur
+bont/V -lik bomlik/V bomlotok Mood=Ind Tense=Pres Person=2 Number=Plur
+dolgoz/V fel- feldolgoz/V feldolgoztál Mood=Ind Tense=Past Person=2 Number=Sing
+vét/V -kezik vétkezik/V vétkeztél Mood=Ind Tense=Past Person=2 Number=Sing
+cúg/N -os cúgos/A cúgosakból Case=Ela Number=Plur
+segít/V elő- elősegít/V elősegítettetek Mood=Ind Tense=Past Person=2 Number=Plur
+früstök/N -öl früstököl/V früstökölünk Mood=Ind Tense=Pres Person=1 Number=Plur
+oldal/N -ú oldalú/A oldalúakkal Case=Ins Number=Plur
+barom/N -ság baromság/N baromságokkal Case=Ins Number=Plur
+zár/V ki- kizár/V kizártál Mood=Ind Tense=Past Person=2 Number=Sing
+bíz/V -ik bízik/V bíztatok Mood=Ind Tense=Past Person=2 Number=Plur
+sárga/A -llik sárgállik/V sárgállok Mood=Ind Tense=Pres Person=1 Number=Sing
+[ambiguous]
+olt/V oltottam Definite=Def,Person=1 Definite=Ind,Person=1
+pótol/V pótoltam Definite=Def,Person=1 Definite=Ind,Person=1
+fecsérel/V fecséreltem Definite=Def,Person=1 Definite=Ind,Person=1
+ámít/V ámítottam Definite=Def,Person=1 Definite=Ind,Person=1
+parodizál/V parodizáltam Definite=Def,Person=1 Definite=Ind,Person=1
+utasít/V utasítottam Definite=Def,Person=1 Definite=Ind,Person=1
+pirít/V pirítottam Definite=Def,Person=1 Definite=Ind,Person=1
+dominál/V domináltam Definite=Def,Person=1 Definite=Ind,Person=1
+realizál/V realizáltam Definite=Def,Person=1 Definite=Ind,Person=1
+fröcsköl/V fröcsköltem Definite=Def,Person=1 Definite=Ind,Person=1
+sivít/V sivítottam Definite=Def,Person=1 Definite=Ind,Person=1
+tanul/V tanultam Definite=Def,Person=1 Definite=Ind,Person=1
+zeng/V zengtem Definite=Def,Person=1 Definite=Ind,Person=1
+csíp/V csíptem Definite=Def,Person=1 Definite=Ind,Person=1
+akkreditál/V akkreditáltam Definite=Def,Person=1 Definite=Ind,Person=1
+zokog/V zokogtam Definite=Def,Person=1 Definite=Ind,Person=1
+brummog/V brummogtam Definite=Def,Person=1 Definite=Ind,Person=1
+sző/V szőttem Definite=Def,Person=1 Definite=Ind,Person=1
+áll/V álltam Definite=Def,Person=1 Definite=Ind,Person=1
+mível/V míveltem Definite=Def,Person=1 Definite=Ind,Person=1
+[simple]
+káva gálya serleg mikró matróz mátka savó paréj trükk tályog
+pizza lantán mozaik háló mammut uszály lugas póz hordó érsek
+flaska medúza blende sarok bába dékán kliens gubanc pille had
+ecset bór oxigén gól galamb korund pomádé sziget köröm oltár
+dinamó szurok kalász lián csésze kamion tangó jód zakó tanú
+[unknown]
+bemkumság duprolség kodluvban babgosben rodgednak dupkegnek momgumást mednokakban bungekével tumgubtalan
+nitkolság maklusség sagkenban tovmemben pelbepnak gastisnek ludkovást kunrinakban nedkinével gadvuvtalan
+sebkopság sinvogség mevmogban kivrosben kubnovnak boppalnek rumkukást ladtetakban redpitével lutdoltalan
+kobbibság belbodség didrasban ropdekben pavdaknak vadvepnek gasvenást nodmegakban naktunével vatnuvtalan
+tespitság metpurség rudrotban reskigben goltepnak bukminnek likrunást dugnitakban matsorével temduptalan

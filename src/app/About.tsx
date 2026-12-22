@@ -6,6 +6,7 @@ import audioSources from '../../content/audio-sources.json';
 import wordSources from '../../public/ipa/SOURCES.json';
 import dailyQuotes from '../../content/daily-quotes-metadata.json';
 import credits from '../../content/about-credits.json';
+import packages from '../../content/about-packages.json';
 const ipaSounds = __LINGFERN_IPA_SOUND_SOURCES__;
 const { lessons, lessonCount, examples, sounds, languages } = __LINGFERN_AUDIO_CREDITS__;
 const englishExamples = wordSources.map(item => ({ ...item, label: item.word, changes: item.playback?.changes ?? item.changes }));
@@ -16,8 +17,16 @@ function CreditList({ items }: { items: { label: string; source: string; author:
   return <ul>{items.map(item => <li key={item.source}><a href={item.source} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer">{item.label} ↗</a><span>{item.author} · <a href={item.licenseUrl} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer">{item.license}</a></span><span>{item.changes}</span></li>)}</ul>;
 }
 
+function noticePath(path: string) {
+  return path.split('/').map(encodeURIComponent).join('/');
+}
+
 function projectRows(projects: { name: string; license: string; url: string; role: string; notice?: string }[]) {
-  return projects.map(({ name, license, url, role, notice }) => <li key={name}><a href={url} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer">{name} ↗</a> <span>{license} · {role}</span>{notice && <a href={notice.split('/').map(encodeURIComponent).join('/')} aria-label={`${name}: ${t.sourceNotice}`}>{t.sourceNotice}</a>}</li>);
+  return projects.map(({ name, license, url, role, notice }) => <li key={name}>
+    <a href={url} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer">{name} ↗</a>
+    <span>{license} · {role}</span>
+    {notice && <a href={noticePath(notice)} aria-label={`${name}: ${t.sourceNotice}`}>{t.sourceNotice}</a>}
+  </li>);
 }
 
 export function About({ locale }: { locale: Locale }) {
@@ -27,22 +36,59 @@ export function About({ locale }: { locale: Locale }) {
     <div className="about-logo" role="img" aria-label="Lingfern">
       <span className="brand-symbol" aria-hidden="true"/>
     </div>
+    <div className="about-intro">
+      <section>
+        <h2>Lingfern</h2>
+        <p><a href="/today">{t.today}</a> · {t.practice}</p>
+        <p><a href="/library">{t.library}</a> · {t.references}</p>
+        <p><a href="/writing">{t.writing}</a> · {t.documents}</p>
+      </section>
+      <section>
+        <h2>{t.data}</h2>
+        <p>{t.storage}</p>
+        <p>{t.connections}</p>
+      </section>
+    </div>
     <div className="about-credits">
       <p className="about-copyright">© Euan Lin</p>
-      <p className="about-project-terms muted"><a href="https://github.com/euanylin/lingfern" aria-label="Lingfern on GitHub" target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer">Lingfern ↗</a> · <a href="/licenses/lingfern/LICENSE">{t.projectCode}</a> · <a href="/licenses/lingfern/CC-BY-4.0.txt">{t.projectText}</a> · <a href="/licenses/lingfern/NOTICE">{t.projectNotice}</a>. <a href="/licenses/lingfern/BRAND.md">{t.brandTerms}</a>.</p>
+      <p className="about-project-terms">
+        <a href="https://github.com/euanylin/lingfern" aria-label={t.source} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer">{t.source} ↗</a>
+        <a href="/licenses/lingfern/LICENSE">{t.projectCode}</a>
+        <a href="/licenses/lingfern/CC-BY-4.0.txt">{t.projectText}</a>
+        <a href="/licenses/lingfern/NOTICE">{t.projectNotice}</a>
+        <a href="/licenses/lingfern/BRAND.md">{t.brandTerms}</a>
+      </p>
       <section>
         <h2>{t.openSource}</h2>
         <ul className="about-projects">{projectRows(credits.software)}</ul>
-        <AnimatedDetails className="about-credit-details"><summary>{t.syntaxProjects} ({credits.syntax.length})</summary><ul>{projectRows(credits.syntax)}</ul></AnimatedDetails>
+        <AnimatedDetails className="about-credit-details">
+          <summary>{t.embedded} ({credits.embedded.length})</summary>
+          <ul>{projectRows(credits.embedded)}</ul>
+        </AnimatedDetails>
+        <AnimatedDetails className="about-credit-details">
+          <summary>{t.syntaxProjects} ({credits.syntax.length})</summary>
+          <p>{t.analysis}</p>
+          <ul>{projectRows(credits.syntax)}</ul>
+        </AnimatedDetails>
+        <AnimatedDetails className="about-credit-details">
+          <summary>{t.indirect} ({packages.length})</summary>
+          <p>{t.packageSources}</p>
+          <ul className="about-packages">{packages.map(({ name, url, notices }) => <li key={name}>
+            <a href={url} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer">{name} ↗</a>
+            {notices.map(({ license, notice }, index) => <a key={notice} href={noticePath(notice)}
+              aria-label={`${name}: ${license}${notices.length > 1 ? ' (' + (index + 1) + ')' : ''}`}>{license}</a>)}
+          </li>)}</ul>
+        </AnimatedDetails>
         <AnimatedDetails className="about-credit-details"><summary>{t.buildTools} ({credits.development.length})</summary><ul>{projectRows(credits.development)}</ul></AnimatedDetails>
         <a href="/THIRD_PARTY_NOTICES.md">{t.licences} ↗</a>
       </section>
       <section>
         <h2>{t.contentSources}</h2>
-        <p><a href="https://github.com/globalwordnet/english-wordnet/releases/tag/2025-edition" target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer">Open English WordNet 2025 ↗</a> · <a href="/dictionary/oewn-2025/README.md">{t.dictionaryAdaptation}</a> · <a href="/dictionary/oewn-2025/LICENSE.md">CC BY 4.0</a> · <a href="/dictionary/oewn-2025/WNDB_License.txt">Princeton WordNet licence</a>. {t.dictionaryUse}</p>
+        <p><a href="https://github.com/globalwordnet/english-wordnet/releases/tag/2025-edition" target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer">Open English WordNet ↗</a> · <a href="/dictionary/oewn-2025/README.md">{t.dictionaryAdaptation}</a> · <a href="/dictionary/oewn-2025/LICENSE.md">CC BY 4.0</a> · <a href="/dictionary/oewn-2025/WNDB_License.txt">Princeton WordNet licence</a>. {t.dictionaryUse}</p>
         <p>{t.usage} · {t.usageTerms} <a href="/grammar/README.md">{t.usageNotes}</a></p>
         <p>{t.ipaClassification} · <a href={credits.ipaClassification.url} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer">{credits.ipaClassification.name} ↗</a> · <a href={credits.ipaClassification.licenseUrl} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer">{credits.ipaClassification.license} ↗</a>. {credits.ipaClassification.copyright} {t.ipaAdaptation} <a href="/ipa/README.md">{t.ipaGuide}</a> · <a href="/ipa/CC-BY-SA-3.0.txt">CC BY-SA 3.0</a> · <a href="/ipa/CC-BY-SA-4.0.txt">CC BY-SA 4.0</a></p>
         <p>{t.ipaFont} <a href="/licenses/fern-phonetic/OFL.txt">{t.ipaFontLicence}</a></p>
+        <p>{t.treeFont} <a href="https://dejavu-fonts.github.io/" target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer">DejaVu Sans Bold ↗</a>. <a href="/licenses/fern-tree/LICENSE">{t.treeFontLicence}</a></p>
         <p><a href="/licenses/applied-linguistics-research-skill-pack/README.md">{t.researchPack}</a> · {t.researchTerms}</p>
         <AnimatedDetails className="about-credit-details">
           <summary>{t.corpora} ({credits.corpora.length})</summary>

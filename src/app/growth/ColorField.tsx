@@ -1,6 +1,7 @@
 import { useId, useLayoutEffect, useRef, useState, type PointerEvent } from 'react';
 import { hex } from '../../growth/appearance';
 import { useExitPresence } from '../DisclosurePanel';
+import { RangeInput } from '../RangeInput';
 import { dismissOnScroll, editorPickerViewport, pickerMenuPosition } from '../SettingsPicker';
 import { WritingIcon } from '../writing/WritingIcon';
 import type { Copy } from './copy';
@@ -133,7 +134,7 @@ export function ColorField({name,value,t,confirm,update}:Props) {
         <span style={{left:hsv.s*100+'%',top:(1-hsv.v)*100+'%',backgroundColor:value}}/>
       </div>
       <div className="growth-hue">
-        <input dir="ltr" className="growth-range" type="range" max={360} value={Math.round(hsv.h)}
+        <RangeInput dir="ltr" className="growth-range" max={360} value={Math.round(hsv.h)}
           aria-label={t.hue} aria-valuetext={Math.round(hsv.h)+'°'} onChange={e=>adjust({h:e.target.valueAsNumber})}/>
       </div>
       <div className="growth-rgb" dir="ltr">

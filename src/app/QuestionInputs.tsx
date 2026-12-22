@@ -1,3 +1,4 @@
+import { followMotionPreference } from './motion';
 import { keyboardClick } from './cardInteraction';
 import { SingleLineField } from './SingleLineField';
 import './MaterialWorkspace.css';
@@ -30,8 +31,8 @@ export default function QuestionInputs({ question, answer, onChange, disabled, l
       const running = rows.flatMap(row => row.getAnimations().filter(animation => animation.id === 'sequence-move'));
       running.forEach(animation => animation.cancel());
       rows.forEach((row, index) => {
-        if (offsets[index]) row.animate({ transform: [`translateY(${offsets[index]}px)`, 'none'] },
-          { id: 'sequence-move', duration: 220, easing: 'cubic-bezier(.2,0,0,1)' });
+        if (offsets[index]) followMotionPreference(row.animate({ transform: [`translateY(${offsets[index]}px)`, 'none'] },
+          { id: 'sequence-move', duration: 220, easing: 'cubic-bezier(.2,0,0,1)' }));
       });
     }
     positions.current.clear();

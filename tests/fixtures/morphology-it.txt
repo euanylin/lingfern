@@ -1,0 +1,218 @@
+# N noun, A adjective, V verb, D adverb. Citation forms from base to outermost derivation.
+# Inflection fields are required at the surface. Separate alternatives in the ambiguity group must all be present.
+[derivation]
+giusto/A in- ingiusto/A -mente ingiustamente/D
+esatto/A in- inesatto/A -mente inesattamente/D
+corretto/A s- scorretto/A -mente scorrettamente/D
+completo/A in- incompleto/A -mente incompletamente/D
+diretto/A in- indiretto/A -mente indirettamente/D
+dubbio/A in- indubbio/A -mente indubbiamente/D
+cosciente/A in- incosciente/A -mente incoscientemente/D
+volontario/A in- involontario/A -mente involontariamente/D
+consapevole/A in- inconsapevole/A -mente inconsapevolmente/D
+visibile/A in- invisibile/A -mente invisibilmente/D
+opportuno/A in- inopportuno/A -mente inopportunamente/D
+legale/A il- illegale/A -mente illegalmente/D
+logico/A il- illogico/A -mente illogicamente/D
+legittimo/A il- illegittimo/A -mente illegittimamente/D
+regolare/A ir- irregolare/A -mente irregolarmente/D
+razionale/A ir- irrazionale/A -mente irrazionalmente/D
+responsabile/A ir- irresponsabile/A -mente irresponsabilmente/D
+reale/A ir- irreale/A -mente irrealmente/D
+paziente/A im- impaziente/A -mente impazientemente/D
+prudente/A im- imprudente/A -mente imprudentemente/D
+perfetto/A im- imperfetto/A -mente imperfettamente/D
+preciso/A im- impreciso/A -mente imprecisamente/D
+proprio/A im- improprio/A -mente impropriamente/D
+parziale/A im- imparziale/A -mente imparzialmente/D
+probabile/A im- improbabile/A -mente improbabilmente/D
+stabile/A in- instabile/A -ità instabilità/N
+sensibile/A in- insensibile/A -ità insensibilità/N
+compatibile/A in- incompatibile/A -ità incompatibilità/N
+flessibile/A in- inflessibile/A -ità inflessibilità/N
+disponibile/A in- indisponibile/A -ità indisponibilità/N
+sicuro/A in- insicuro/A -ezza insicurezza/N
+uguale/A dis- disuguale/A -anza disuguaglianza/N
+continuo/A dis- discontinuo/A -ità discontinuità/N
+simile/A dis- dissimile/A -itudine dissimilitudine/N
+onesto/A dis- disonesto/A -tà disonestà/N
+maturo/A im- immaturo/A -ità immaturità/N
+umano/A in- inumano/A -ità inumanità/N
+personale/A im- impersonale/A -ità impersonalità/N
+morale/A im- immorale/A -ità immoralità/N
+puro/A im- impuro/A -ità impurità/N
+fama/N -oso famoso/A -mente famosamente/D
+pericolo/N -oso pericoloso/A -mente pericolosamente/D
+mistero/N -oso misterioso/A -mente misteriosamente/D
+silenzio/N -oso silenzioso/A -mente silenziosamente/D
+amore/N -oso amoroso/A -mente amorosamente/D
+furia/N -oso furioso/A -mente furiosamente/D
+paura/N -oso pauroso/A -mente paurosamente/D
+religione/N -oso religioso/A -mente religiosamente/D
+gloria/N -oso glorioso/A -mente gloriosamente/D
+gioia/N -oso gioioso/A -mente gioiosamente/D
+cultura/N -ale culturale/A -mente culturalmente/D
+natura/N -ale naturale/A -mente naturalmente/D
+origine/N -ale originale/A -mente originalmente/D
+professione/N -ale professionale/A -mente professionalmente/D
+tradizione/N -ale tradizionale/A -mente tradizionalmente/D
+eccezione/N -ale eccezionale/A -mente eccezionalmente/D
+incidente/N -ale incidentale/A -mente incidentalmente/D
+regione/N -ale regionale/A -mente regionalmente/D
+storia/N -ico storico/A -mente storicamente/D
+teoria/N -ico teorico/A -mente teoricamente/D
+alfabeto/N -ico alfabetico/A -mente alfabeticamente/D
+economia/N -ico economico/A -mente economicamente/D
+scienza/N -ifico scientifico/A -mente scientificamente/D
+geografia/N -ico geografico/A -mente geograficamente/D
+metodo/N -ico metodico/A -mente metodicamente/D
+moderno/A -izzare modernizzare/V -zione modernizzazione/N
+speciale/A -izzare specializzare/V -zione specializzazione/N
+locale/A -izzare localizzare/V -zione localizzazione/N
+generale/A -izzare generalizzare/V -zione generalizzazione/N
+sociale/A -izzare socializzare/V -zione socializzazione/N
+privato/A -izzare privatizzare/V -zione privatizzazione/N
+urbano/A -izzare urbanizzare/V -zione urbanizzazione/N
+normale/A -izzare normalizzare/V -zione normalizzazione/N
+digitale/A -izzare digitalizzare/V -zione digitalizzazione/N
+formale/A -izzare formalizzare/V -zione formalizzazione/N
+paragonare/V -abile paragonabile/A im- imparagonabile/A
+tollerare/V -abile tollerabile/A in- intollerabile/A
+accettare/V -abile accettabile/A in- inaccettabile/A
+evitare/V -abile evitabile/A in- inevitabile/A
+spiegare/V -abile spiegabile/A in- inspiegabile/A
+[inflection]
+libro/N libri Number=Plur
+albero/N alberi Number=Plur
+tavolo/N tavoli Number=Plur
+fiore/N fiori Number=Plur
+mare/N mari Number=Plur
+giorno/N giorni Number=Plur
+porta/N porte Number=Plur
+scuola/N scuole Number=Plur
+ragazza/N ragazze Number=Plur
+montagna/N montagne Number=Plur
+amica/N amiche Number=Plur
+banca/N banche Number=Plur
+barca/N barche Number=Plur
+spiaggia/N spiagge Number=Plur
+camicia/N camicie Number=Plur
+valigia/N valigie Number=Plur
+legge/N leggi Number=Plur
+uomo/N uomini Number=Plur
+mano/N mani Number=Plur
+uovo/N uova Number=Plur
+alto/A alte Gender=Fem Number=Plur
+piccolo/A piccole Gender=Fem Number=Plur
+rosso/A rosse Gender=Fem Number=Plur
+nero/A nere Gender=Fem Number=Plur
+nuovo/A nuove Gender=Fem Number=Plur
+bianco/A bianche Gender=Fem Number=Plur
+lungo/A lunghe Gender=Fem Number=Plur
+bello/A belle Gender=Fem Number=Plur
+buono/A buone Gender=Fem Number=Plur
+vecchio/A vecchie Gender=Fem Number=Plur
+grande/A grandi Number=Plur
+verde/A verdi Number=Plur
+forte/A forti Number=Plur
+facile/A facili Number=Plur
+difficile/A difficili Number=Plur
+camminare/V camminiamo Mood=Ind Tense=Pres Person=1 Number=Plur
+saltare/V saltano Mood=Ind Tense=Pres Person=3 Number=Plur
+portare/V portavi Mood=Ind Tense=Imp Person=2 Number=Sing
+suonare/V suonavamo Mood=Ind Tense=Imp Person=1 Number=Plur
+comprare/V compreranno Mood=Ind Tense=Fut Person=3 Number=Plur
+cercare/V cerchiamo Mood=Ind Tense=Pres Person=1 Number=Plur
+arrivare/V arrivò Mood=Ind Tense=Past Person=3 Number=Sing
+cucinare/V cucinando VerbForm=Ger
+ascoltare/V ascoltavano Mood=Ind Tense=Imp Person=3 Number=Plur
+preparare/V preparato VerbForm=Part Tense=Past Gender=Masc Number=Sing
+vendere/V vendono Mood=Ind Tense=Pres Person=3 Number=Plur
+bere/V bevevamo Mood=Ind Tense=Imp Person=1 Number=Plur
+correre/V correrete Mood=Ind Tense=Fut Person=2 Number=Plur
+perdere/V perderebbe Mood=Cnd Tense=Pres Person=3 Number=Sing
+ricevere/V ricevuto VerbForm=Part Tense=Past
+dormire/V dormiamo Mood=Ind Tense=Pres Person=1 Number=Plur
+partire/V partiranno Mood=Ind Tense=Fut Person=3 Number=Plur
+aprire/V aperte VerbForm=Part Tense=Past Gender=Fem Number=Plur
+capire/V capisco Mood=Ind Tense=Pres Person=1 Number=Sing
+sentire/V sentivo Mood=Ind Tense=Imp Person=1 Number=Sing
+dire/V detto VerbForm=Part Tense=Past
+vedere/V visto VerbForm=Part Tense=Past
+venire/V vengono Mood=Ind Tense=Pres Person=3 Number=Plur
+potere/V possiamo Mood=Ind Tense=Pres Person=1 Number=Plur
+volere/V voglio Mood=Ind Tense=Pres Person=1 Number=Sing
+[mixed]
+visitare/V -tore visitatore/N visitatori Number=Plur
+giocare/V -tore giocatore/N giocatori Number=Plur
+allenare/V -tore allenatore/N allenatori Number=Plur
+nuotare/V -tore nuotatore/N nuotatori Number=Plur
+pescare/V -tore pescatore/N pescatori Number=Plur
+cacciare/V -tore cacciatore/N cacciatori Number=Plur
+creare/V -tore creatore/N creatori Number=Plur
+fondare/V -tore fondatore/N fondatori Number=Plur
+consumare/V -tore consumatore/N consumatori Number=Plur
+osservare/V -tore osservatore/N osservatori Number=Plur
+piano/N -ista pianista/N pianisti Number=Plur
+violino/N -ista violinista/N violinisti Number=Plur
+dente/N -ista dentista/N dentisti Number=Plur
+arte/N -ista artista/N artisti Number=Plur
+ciclo/N -ista ciclista/N ciclisti Number=Plur
+pane/N -iere panettiere/N panettieri Number=Plur
+giardino/N -iere giardiniere/N giardinieri Number=Plur
+orologio/N -aio orologiaio/N orologiai Number=Plur
+pesce/N -eria pescheria/N pescherie Number=Plur
+gelato/N -eria gelateria/N gelaterie Number=Plur
+gusto/N -oso gustoso/A gustose Gender=Fem Number=Plur
+nervo/N -oso nervoso/A nervose Gender=Fem Number=Plur
+vento/N -oso ventoso/A ventose Gender=Fem Number=Plur
+pioggia/N -oso piovoso/A piovose Gender=Fem Number=Plur
+nebbia/N -oso nebbioso/A nebbiose Gender=Fem Number=Plur
+formare/V -zione formazione/N formazioni Number=Plur
+organizzare/V -zione organizzazione/N organizzazioni Number=Plur
+educare/V -zione educazione/N educazioni Number=Plur
+inventare/V -zione invenzione/N invenzioni Number=Plur
+celebrare/V -zione celebrazione/N celebrazioni Number=Plur
+fare/V ri- rifare/V rifatto VerbForm=Part Tense=Past
+costruire/V ri- ricostruire/V ricostruito VerbForm=Part Tense=Past
+scrivere/V ri- riscrivere/V riscritto VerbForm=Part Tense=Past
+leggere/V ri- rileggere/V riletto VerbForm=Part Tense=Past
+usare/V ri- riusare/V riusato VerbForm=Part Tense=Past
+caricare/V ri- ricaricare/V ricaricando VerbForm=Ger
+ordinare/V ri- riordinare/V riordinato VerbForm=Part Tense=Past
+stampare/V ri- ristampare/V ristampato VerbForm=Part Tense=Past
+produrre/V ri- riprodurre/V riprodotto VerbForm=Part Tense=Past
+unire/V ri- riunire/V riunito VerbForm=Part Tense=Past
+[ambiguous]
+cantare/V canti Mood=Sub,Person=1 Mood=Sub,Person=3
+guardare/V guardi Mood=Sub,Person=1 Mood=Sub,Person=3
+viaggiare/V viaggi Mood=Sub,Person=1 Mood=Sub,Person=3
+aspettare/V aspetti Mood=Sub,Person=1 Mood=Sub,Person=3
+sognare/V sogni Mood=Sub,Person=1 Mood=Sub,Person=3
+pensare/V pensi Mood=Sub,Person=1 Mood=Sub,Person=3
+aiutare/V aiuti Mood=Sub,Person=1 Mood=Sub,Person=3
+studiare/V studi Mood=Sub,Person=1 Mood=Sub,Person=3
+ballare/V balli Mood=Sub,Person=1 Mood=Sub,Person=3
+chiamare/V chiami Mood=Sub,Person=1 Mood=Sub,Person=3
+tornare/V torni Mood=Sub,Person=1 Mood=Sub,Person=3
+entrare/V entri Mood=Sub,Person=1 Mood=Sub,Person=3
+trovare/V trovi Mood=Sub,Person=1 Mood=Sub,Person=3
+mostrare/V mostri Mood=Sub,Person=1 Mood=Sub,Person=3
+insegnare/V insegni Mood=Sub,Person=1 Mood=Sub,Person=3
+abitare/V abiti Mood=Sub,Person=1 Mood=Sub,Person=3
+provare/V provi Mood=Sub,Person=1 Mood=Sub,Person=3
+lasciare/V lasci Mood=Sub,Person=1 Mood=Sub,Person=3
+invitare/V inviti Mood=Sub,Person=1 Mood=Sub,Person=3
+mandare/V mandi Mood=Sub,Person=1 Mood=Sub,Person=3
+[simple]
+acqua sole luna terra fuoco neve aria luce cielo stella
+gatto cane lupo leone tigre topo orso cavallo vacca uccello
+mela pera uva banana latte olio miele riso sale pepe
+padre madre figlio zio sorella fratello cuore testa naso piede
+strada tetto muro sedia chiave notte tempo re regina sangue
+[unknown]
+specchio finestra palla isola farfalla foglia oro sabbia bosco ponte
+mattina inverno ombra vetro tavola penna aglio burro roccia fiume
+caffè mondo zaino foresta guanto scarpa occhio fiaba collo viola
+zorbamente blusità fragnizziamo spleverà snorbelli ultravroggio plindoso crutazzine spegnalità ristrumetto
+brelino trunfabile sordigni gropanze milvate snoltrando tricchiere zurbezza glimoni stromante

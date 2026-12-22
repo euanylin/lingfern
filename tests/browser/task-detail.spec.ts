@@ -19,7 +19,8 @@ test('closing a preview while its practice saves retains the session without reo
     const data = await import('/src/data/db.ts' as string);
     const transaction = data.db.transaction.bind(data.db);
     data.db.transaction = (...args: unknown[]) => {
-      if (!args.includes(data.sessions) || !args.includes(data.syncClocks) || args.includes(data.settings)) return transaction(...args);
+      // The session and its practice change marker commit in one transaction.
+      if (args[0]!=='rw' || !args.includes(data.sessions) || !args.includes(data.syncClocks) || !args.includes(data.settings)) return transaction(...args);
       data.db.transaction = transaction;
       return transaction(...args).then((result: unknown) => new Promise(resolve => {
         Reflect.set(window, 'releasePracticeSave', () => resolve(result));

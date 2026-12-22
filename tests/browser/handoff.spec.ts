@@ -1,7 +1,7 @@
 import { openSnapshot, completeWorkspace } from './workspace';
 import { expect, test } from '@playwright/test';
 
-test('saved feedback can be selectively exported without contacting an AI site', async ({ page }) => {
+test('saved feedback can be selectively exported without contacting an AI site', async ({ page, browserName }) => {
   const external: string[] = [];
   page.on('request', request => { if (new URL(request.url()).hostname !== '127.0.0.1') external.push(request.url()); });
   const { lesson } = await openSnapshot(page, 'a1-reading', true);
@@ -31,7 +31,8 @@ test('saved feedback can be selectively exported without contacting an AI site',
   expect(markdown).toContain('## 请求\n再举一个例子');
   expect(markdown).not.toContain('Meet at the library at ten.');
   // Exercise the real, origin-scoped clipboard instead of the runner defaults.
-  await page.context().grantPermissions(['clipboard-read', 'clipboard-write'], { origin: new URL(page.url()).origin });
+  // WebKit allows the write from the button gesture and only exposes a read permission.
+  await page.context().grantPermissions(browserName === 'webkit' ? ['clipboard-read'] : ['clipboard-read', 'clipboard-write'], { origin: new URL(page.url()).origin });
   await page.getByRole('button', { name: '复制 Markdown' }).click();
   await expect(page.getByRole('status').filter({ hasText: '已复制。' })).toBeVisible();
   await page.evaluate(() => {

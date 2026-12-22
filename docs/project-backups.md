@@ -2,6 +2,8 @@
 
 `npm run backup` returns a recovery point. Check capacity with `npm run backup -- --status`. Keep the parent chain intact. [Browser profiles](../README.md#readme-backup), secrets, private evidence and production data need separate recovery plans.
 
+Run the command before editing and again before delivery. Record the snapshot name it returns. An unchanged working tree can return the same name twice. Rebuild the site from the restored source after reinstalling dependencies. To move a learner’s data, use [the profile ZIP](../README.md#readme-backup), [Writing exports](writing.md#storage-and-exchange) and any separately saved resources or encrypted key file.
+
 ## Restore
 
 ```sh

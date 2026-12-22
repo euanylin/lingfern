@@ -1,0 +1,301 @@
+# group / surface / structure / required features (tab-separated)
+compound	火山	N(Root:火,Root:山)
+compound	雪山	N(Root:雪,Root:山)
+compound	冰山	N(Root:冰,Root:山)
+compound	山顶	N(Root:山,Root:顶)
+compound	山腰	N(Root:山,Root:腰)
+compound	山口	N(Root:山,Root:口)
+compound	山羊	N(Root:山,Root:羊)
+compound	梅花	N(Root:梅,Root:花)
+compound	桃花	N(Root:桃,Root:花)
+compound	荷花	N(Root:荷,Root:花)
+compound	茶叶	N(Root:茶,Root:叶)
+compound	树叶	N(Root:树,Root:叶)
+compound	树枝	N(Root:树,Root:枝)
+compound	树根	N(Root:树,Root:根)
+compound	花园	N(Root:花,Root:园)
+compound	花店	N(Root:花,Root:店)
+compound	鱼池	N(Root:鱼,Root:池)
+compound	水池	N(Root:水,Root:池)
+compound	水果	N(Root:水,Root:果)
+compound	水滴	N(Root:水,Root:滴)
+compound	水塔	N(Root:水,Root:塔)
+compound	果汁	N(Root:果,Root:汁)
+compound	果树	N(Root:果,Root:树)
+compound	果皮	N(Root:果,Root:皮)
+compound	牛奶	N(Root:牛,Root:奶)
+compound	羊肉	N(Root:羊,Root:肉)
+compound	牛肉	N(Root:牛,Root:肉)
+compound	鸡肉	N(Root:鸡,Root:肉)
+compound	鸡蛋	N(Root:鸡,Root:蛋)
+compound	鸟蛋	N(Root:鸟,Root:蛋)
+compound	鸟巢	N(Root:鸟,Root:巢)
+compound	猫眼	N(Root:猫,Root:眼)
+compound	马车	N(Root:马,Root:车)
+compound	卡车	N(Root:卡,Root:车)
+compound	风车	N(Root:风,Root:车)
+compound	汽车	N(Root:汽,Root:车)
+compound	赛车	N(Root:赛,Root:车)
+compound	车轮	N(Root:车,Root:轮)
+compound	车门	N(Root:车,Root:门)
+compound	车窗	N(Root:车,Root:窗)
+compound	木门	N(Root:木,Root:门)
+compound	铁门	N(Root:铁,Root:门)
+compound	房门	N(Root:房,Root:门)
+compound	校门	N(Root:校,Root:门)
+compound	家门	N(Root:家,Root:门)
+compound	窗户	N(Root:窗,Root:户)
+compound	牙膏	N(Root:牙,Root:膏)
+compound	牙刷	N(Root:牙,Root:刷)
+compound	指甲	N(Root:指,Root:甲)
+compound	草地	N(Root:草,Root:地)
+compound	土地	N(Root:土,Root:地)
+compound	海水	N(Root:海,Root:水)
+compound	河水	N(Root:河,Root:水)
+compound	江水	N(Root:江,Root:水)
+compound	雨水	N(Root:雨,Root:水)
+compound	海边	N(Root:海,Root:边)
+compound	河边	N(Root:河,Root:边)
+compound	海风	N(Root:海,Root:风)
+compound	北风	N(Root:北,Root:风)
+compound	南风	N(Root:南,Root:风)
+compound	手机	N(Root:手,Root:机)
+compound	电脑	N(Root:电,Root:脑)
+compound	电池	N(Root:电,Root:池)
+compound	电影	N(Root:电,Root:影)
+compound	电视	N(Root:电,Root:视)
+compound	电话	N(Root:电,Root:话)
+compound	书桌	N(Root:书,Root:桌)
+compound	书房	N(Root:书,Root:房)
+compound	书法	N(Root:书,Root:法)
+compound	报纸	N(Root:报,Root:纸)
+compound	新闻	N(Root:新,Root:闻)
+compound	钱包	N(Root:钱,Root:包)
+compound	雨衣	N(Root:雨,Root:衣)
+compound	夏天	N(Root:夏,Root:天)
+compound	春天	N(Root:春,Root:天)
+compound	秋天	N(Root:秋,Root:天)
+compound	冬天	N(Root:冬,Root:天)
+compound	早晨	N(Root:早,Root:晨)
+compound	中午	N(Root:中,Root:午)
+compound	晚饭	N(Root:晚,Root:饭)
+nested	汽车站	N(N(Root:汽,Root:车),Root:站)
+nested	汽车票	N(N(Root:汽,Root:车),Root:票)
+nested	电话机	N(N(Root:电,Root:话),Root:机)
+nested	电视机	N(N(Root:电,Root:视),Root:机)
+nested	电影票	N(N(Root:电,Root:影),Root:票)
+nested	电影院	N(N(Root:电,Root:影),Root:院)
+nested	电脑桌	N(N(Root:电,Root:脑),Root:桌)
+nested	电脑房	N(N(Root:电,Root:脑),Root:房)
+nested	手机店	N(N(Root:手,Root:机),Root:店)
+nested	手机号	N(N(Root:手,Root:机),Root:号)
+nested	牛奶瓶	N(N(Root:牛,Root:奶),Root:瓶)
+nested	果汁机	N(N(Root:果,Root:汁),Root:机)
+nested	面包店	N(N(Root:面,Root:包),Root:店)
+nested	糕点店	N(N(Root:糕,Root:点),Root:店)
+nested	水果店	N(N(Root:水,Root:果),Root:店)
+nested	水果刀	N(N(Root:水,Root:果),Root:刀)
+nested	动物园	N(N(Root:动,Root:物),Root:园)
+nested	植物园	N(N(Root:植,Root:物),Root:园)
+nested	图书店	N(N(Root:图,Root:书),Root:店)
+nested	运动场	N(V(Root:运,Root:动),Root:场)
+nested	运动鞋	N(V(Root:运,Root:动),Root:鞋)
+nested	运动会	N(V(Root:运,Root:动),Root:会)
+nested	游泳池	N(V(Root:游,Root:泳),Root:池)
+nested	游泳馆	N(V(Root:游,Root:泳),Root:馆)
+nested	音乐厅	N(N(Root:音,Root:乐),Root:厅)
+nested	音乐会	N(N(Root:音,Root:乐),Root:会)
+nested	会议室	N(N(Root:会,Root:议),Root:室)
+nested	休息室	N(V(Root:休,Root:息),Root:室)
+nested	候车室	N(V(Root:候,Root:车),Root:室)
+nested	实验室	N(V(Root:实,Root:验),Root:室)
+nested	足球场	N(N(Root:足,Root:球),Root:场)
+nested	篮球场	N(N(Root:篮,Root:球),Root:场)
+nested	网球拍	N(N(Root:网,Root:球),Root:拍)
+nested	网球场	N(N(Root:网,Root:球),Root:场)
+nested	排球场	N(N(Root:排,Root:球),Root:场)
+nested	足球队	N(N(Root:足,Root:球),Root:队)
+nested	篮球队	N(N(Root:篮,Root:球),Root:队)
+nested	水果糖	N(N(Root:水,Root:果),Root:糖)
+nested	网球队	N(N(Root:网,Root:球),Root:队)
+nested	羽毛球	N(N(Root:羽,Root:毛),Root:球)
+nested	文化节	N(N(Root:文,Root:化),Root:节)
+nested	美术馆	N(N(Root:美,Root:术),Root:馆)
+nested	历史书	N(N(Root:历,Root:史),Root:书)
+nested	故事会	N(N(Root:故,Root:事),Root:会)
+nested	文学史	N(N(Root:文,Root:学),Root:史)
+nested	课本费	N(N(Root:课,Root:本),Root:费)
+nested	餐具店	N(N(Root:餐,Root:具),Root:店)
+nested	花生油	N(N(Root:花,Root:生),Root:油)
+nested	花生米	N(N(Root:花,Root:生),Root:米)
+nested	公交车	N(N(Root:公,Root:交),Root:车)
+plural	男孩们	N(N(Root:男,Root:孩),-们)	Number=Plur
+plural	女孩们	N(N(Root:女,Root:孩),-们)	Number=Plur
+plural	医生们	N(N(Root:医,Root:生),-们)	Number=Plur
+plural	工人们	N(N(Root:工,Root:人),-们)	Number=Plur
+plural	朋友们	N(N(Root:朋,Root:友),-们)	Number=Plur
+plural	姑娘们	N(N(Root:姑,Root:娘),-们)	Number=Plur
+plural	伙伴们	N(N(Root:伙,Root:伴),-们)	Number=Plur
+plural	同学们	N(N(Root:同,Root:学),-们)	Number=Plur
+plural	同事们	N(N(Root:同,Root:事),-们)	Number=Plur
+plural	村民们	N(N(Root:村,Root:民),-们)	Number=Plur
+plural	青年们	N(N(Root:青,Root:年),-们)	Number=Plur
+plural	农民们	N(N(Root:农,Root:民),-们)	Number=Plur
+plural	家长们	N(N(Root:家,Root:长),-们)	Number=Plur
+plural	市民们	N(N(Root:市,Root:民),-们)	Number=Plur
+plural	演员们	N(N(Root:演,Root:员),-们)	Number=Plur
+plural	队员们	N(N(Root:队,Root:员),-们)	Number=Plur
+plural	司机们	N(N(Root:司,Root:机),-们)	Number=Plur
+plural	教师们	N(N(Root:教,Root:师),-们)	Number=Plur
+plural	士兵们	N(N(Root:士,Root:兵),-们)	Number=Plur
+plural	父亲们	N(N(Root:父,Root:亲),-们)	Number=Plur
+plural	母亲们	N(N(Root:母,Root:亲),-们)	Number=Plur
+plural	战士们	N(N(Root:战,Root:士),-们)	Number=Plur
+plural	客人们	N(N(Root:客,Root:人),-们)	Number=Plur
+plural	兄弟们	N(N(Root:兄,Root:弟),-们)	Number=Plur
+plural	姐妹们	N(N(Root:姐,Root:妹),-们)	Number=Plur
+copy	看看	V(V:看,*看)
+copy	听听	V(V:听,*听)
+copy	走走	V(V:走,*走)
+copy	说说	V(V:说,*说)
+copy	读读	V(V:读,*读)
+copy	想想	V(V:想,*想)
+copy	玩玩	V(V:玩,*玩)
+copy	试试	V(V:试,*试)
+copy	问问	V(V:问,*问)
+copy	等等	V(V:等,*等)
+copy	写写	V(V:写,*写)
+copy	找找	V(V:找,*找)
+copy	学学	V(V:学,*学)
+copy	练练	V(V:练,*练)
+copy	坐坐	V(V:坐,*坐)
+copy	吃吃	V(V:吃,*吃)
+copy	笑笑	V(V:笑,*笑)
+copy	拍拍	V(V:拍,*拍)
+copy	猜猜	V(V:猜,*猜)
+copy	讲讲	V(V:讲,*讲)
+copy	聊聊	V(V:聊,*聊)
+copy	谈谈	V(V:谈,*谈)
+copy	尝尝	V(V:尝,*尝)
+copy	翻翻	V(V:翻,*翻)
+copy	查查	V(V:查,*查)
+verbal	打球	V(Root:打,Root:球)
+verbal	吃饭	V(Root:吃,Root:饭)
+verbal	喝水	V(Root:喝,Root:水)
+verbal	写字	V(Root:写,Root:字)
+verbal	走路	V(Root:走,Root:路)
+verbal	唱歌	V(Root:唱,Root:歌)
+verbal	跳舞	V(Root:跳,Root:舞)
+verbal	游泳	V(Root:游,Root:泳)
+verbal	开车	V(Root:开,Root:车)
+verbal	洗手	V(Root:洗,Root:手)
+verbal	洗澡	V(Root:洗,Root:澡)
+verbal	跑步	V(Root:跑,Root:步)
+verbal	上课	V(Root:上,Root:课)
+verbal	下课	V(Root:下,Root:课)
+verbal	上班	V(Root:上,Root:班)
+verbal	下班	V(Root:下,Root:班)
+verbal	开门	V(Root:开,Root:门)
+verbal	关门	V(Root:关,Root:门)
+verbal	买菜	V(Root:买,Root:菜)
+verbal	做饭	V(Root:做,Root:饭)
+simple	狗
+simple	猫
+simple	猪
+simple	牛
+simple	羊
+simple	鱼
+simple	马
+simple	虎
+simple	鹿
+simple	雨
+simple	风
+simple	云
+simple	花
+simple	树
+simple	草
+simple	禾
+simple	沙
+simple	水
+simple	火
+simple	土
+simple	金
+simple	木
+simple	月
+simple	星
+simple	天
+simple	地
+simple	门
+simple	车
+simple	鞋
+simple	山
+simple	石
+simple	人
+simple	日
+simple	眼
+simple	口
+simple	心
+simple	头
+simple	身
+simple	血
+simple	牙
+simple	手
+simple	耳
+simple	足
+simple	鸟
+simple	湖
+simple	河
+simple	海
+simple	田
+simple	谷
+simple	米
+challenge	琵琶
+challenge	芭蕾
+challenge	尼龙
+challenge	坦克
+challenge	雷达
+challenge	卡通
+challenge	模特
+challenge	摩托
+challenge	吉他
+challenge	曲奇
+challenge	披萨
+challenge	比萨
+challenge	沙拉
+challenge	菩萨
+challenge	刹那
+challenge	沙龙
+challenge	布丁
+challenge	汉堡
+challenge	马达
+challenge	苏打
+challenge	奭琀
+challenge	奭璟
+challenge	奭曈
+challenge	奭昺
+challenge	奭澍
+challenge	麤琀
+challenge	麤璟
+challenge	麤曈
+challenge	麤昺
+challenge	麤澍
+challenge	龘琀
+challenge	龘璟
+challenge	龘曈
+challenge	龘昺
+challenge	龘澍
+challenge	霅琀
+challenge	霅璟
+challenge	霅曈
+challenge	霅昺
+challenge	霅澍
+challenge	夔琀
+challenge	夔璟
+challenge	夔曈
+challenge	夔昺
+challenge	夔澍
+challenge	黻琀
+challenge	黻璟
+challenge	黻曈
+challenge	黻昺
+challenge	黻澍

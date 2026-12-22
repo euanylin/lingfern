@@ -1,26 +1,19 @@
 import { liveQuery } from 'dexie';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { readApiConnection } from '../../data/aiVault';
 import { writeApiSettings } from '../../data/apiSettings';
-import { effectiveApiModel, type ApiFeature } from '../../shared/apiSettings';
-import { legacyDeepSeekBaseUrl, normalizeBaseUrl, writingModelIdentity, type WritingModel, type WritingProvider } from '../../shared/writingAi';
-
-export type Credential = { id: string; provider: WritingProvider; baseUrl?: string; key: string; label: string };
-
-export function credentialFor(credentials: readonly Credential[], model?: WritingModel) {
-  if (!model) return;
-  const provider = model.provider === 'deepseek' ? 'custom' : model.provider;
-  const base = model.provider === 'deepseek' ? legacyDeepSeekBaseUrl : model.baseUrl && normalizeBaseUrl(model.baseUrl);
-  if (provider === 'custom' && !base) return;
-  const matches = credentials.filter(item => (!model.credentialId || item.id === model.credentialId) && item.provider === provider &&
-    (provider !== 'custom' || (item.baseUrl && normalizeBaseUrl(item.baseUrl) === base)));
-  return matches.length === 1 ? matches[0] : undefined;
-}
+import { useAgentDiscovery } from './agentDiscovery';
+import { agentChoices, type AgentCredential } from './agent';
+import { agentLabel, effectiveApiModel, hasAgentAssignment, type ApiFeature } from '../../shared/apiSettings';
+import { writingModelIdentity, type WritingModel } from '../../shared/writingAi';
+import { credentialFor, type Credential } from './credentials';
+export { credentialFor, type Credential } from './credentials';
 
 const noCredentials: Credential[] = [];
 const noModels: WritingModel[] = [];
-export const customLabel = (item: Credential) => item.label === item.key.slice(-4) ? '' : item.label;
-export const credentialName = (item: Credential) => [customLabel(item), '····' + item.key.slice(-4)].filter(Boolean).join(' ');
+export const customLabel = (item: Credential) => item.label === item.key.slice(-4) || item.label==='••••' ? '' : item.label;
+export const credentialSuffix = (item: Credential) => '····' + (item.key.length>4?item.key.slice(-4):'');
+export const credentialName = (item: Credential|AgentCredential) => item.provider==='mcp' ? ['MCP',item.client].filter(Boolean).join(' · ') : [customLabel(item), credentialSuffix(item)].filter(Boolean).join(' ');
 
 export function useApiSettings(profileId: string, feature?: ApiFeature, enabled = true) {
   type Connection = Awaited<ReturnType<typeof readApiConnection>>;
@@ -43,33 +36,54 @@ export function useApiSettings(profileId: string, feature?: ApiFeature, enabled 
   const credentials = current ? loaded.credentials : noCredentials;
   const models = value?.models ?? noModels;
   const modelId = feature ? effectiveApiModel(value, feature) : value?.defaultModel;
-  const available = useMemo(() => models.flatMap(model => {
+  const savedAgent = hasAgentAssignment(value);
+  const discovery = useAgentDiscovery(profileId, current, savedAgent);
+  const session = discovery.session;
+  const available = useMemo(() => [...models.flatMap(model => {
     const credential = credentialFor(credentials, model);
     return credential ? [{ item: model, credential, id: writingModelIdentity(model) }] : [];
-  }), [models, credentials]);
+  }), ...agentChoices(current ? session : undefined,discovery.group)], [models,credentials,current,session,discovery.group]);
   // A write can resolve before its live query and a reset can leave the
   // effective ID unchanged. Wait for a snapshot started after the commit.
   const switching = saving || current && loaded.generation !== generation;
-  async function persistModel(id: string | undefined, next?: WritingModel[]) {
+  async function persistModel(id: string | undefined, next?: WritingModel[], all=false) {
     if (writing.current || switching || !current) throw Error('API_CONFIG_CHANGED');
     writing.current = true;
     setSaving(true);
     try {
       if (next) await saveApiModels(profileId, models, next, id, feature);
-      else await chooseApiModel(profileId, feature, id);
+      else await chooseApiModel(profileId, feature, id, all?'all':'picker');
       refresh(previous => previous + 1);
     } finally {
       writing.current = false;
       setSaving(false);
     }
   }
-  return { ready: error || current, switching, persistModel, value, credentials, models, modelId, available, active: available.find(model => model.id === modelId),
+  const secrets = credentials.map(item=>item.key);
+  if (session) secrets.push(session.id);
+  if (discovery.group) secrets.push(discovery.group);
+  // Fast requests can consume extra quota. Scope opt-in to this open assistant and recipient.
+  const active=available.find(model=>model.id===modelId);
+  const [fast,setFast]=useState(false);
+  useLayoutEffect(()=>setFast(false),[profileId,feature,active?.id,active?.credential.key,active?.credential.baseUrl,active?.credential.apiMode,active?.credential.authHeader,active?.item.fast]);
+  const findingAgent=!!agentLabel(modelId) && !discovery.checked && !discovery.paused && !discovery.failed && navigator.onLine;
+  return { session, discovery, secrets, ready: error || current && !findingAgent, switching, persistModel, value, credentials, models, modelId, available, active,
+    fast:!!active?.item.fast && fast, setFast,
     error, unavailable: current && loaded.unavailable };
 }
 
-export function chooseApiModel(profileId: string, feature: ApiFeature | undefined, id: string | undefined) {
+export function chooseApiModel(profileId: string, feature: ApiFeature | undefined, id: string | undefined,
+  source:'assignment'|'picker'|'all'='assignment') {
   return writeApiSettings(profileId, prior => {
-    if (id !== undefined && !prior.models.some(item => writingModelIdentity(item) === id)) throw new Error('API_CONFIG_CHANGED');
+    if (id !== undefined && !agentLabel(id) && !prior.models.some(item => writingModelIdentity(item) === id)) throw new Error('API_CONFIG_CHANGED');
+    if (source==='all' && agentLabel(id)) return {...prior,defaultModel:id,choices:{}};
+    // The first external model chosen inside an assistant supplies the same
+    // fallback as the first API model. Explicit feature assignments stay local.
+    if (source==='picker' && feature && !prior.defaultModel && agentLabel(id)) {
+      const choices={...prior.choices};
+      delete choices[feature];
+      return {...prior,defaultModel:id,choices};
+    }
     return feature
       ? { ...prior, choices: { ...prior.choices, [feature]: id } }
       : { ...prior, defaultModel: id };

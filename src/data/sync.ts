@@ -56,7 +56,7 @@ type UploadOptions = { skipWriting?: boolean; skipMedia?: boolean; writingBefore
 
 function eligibleBatch({ batch }: StoredBatch, options: UploadOptions) {
   return (!options.skipWriting || batch.formatVersion !== 4)
-    && (!options.skipMedia || ![5, 7, 8, 9].includes(batch.formatVersion))
+    && (!options.skipMedia || ![5, 7, 8, 9, 10].includes(batch.formatVersion))
     && !batch.events.some(legacyKeyEvent);
 }
 
@@ -85,7 +85,7 @@ export async function pendingSyncBatch(profileId: string, database: Dexie = db, 
   };
   const queueable = (row: StoredEvent) => (!row.batchId || mixed.has(`${row.deviceId}/${row.batchId}`))
     && row.type !== 'installation' && !legacyKeyEvent(row)
-    && (!options.skipMedia || !isGrowthEvent(row) && !isChatEvent(row) && row.type !== 'submitted_answer' && row.type !== 'practice_part')
+    && (!options.skipMedia || !isGrowthEvent(row) && !isChatEvent(row) && row.type !== 'submitted_answer' && row.type !== 'practice_part' && row.type !== 'tree_preset')
     && (row.type !== 'writing_version' || writingReady(row.occurredAt));
   // Hash outside IndexedDB; compare selected rows before sealing the transaction.
   const selected: StoredEvent[] = await database.table('syncEvents').where('profileId').equals(profileId).filter(queueable).toArray();
@@ -113,14 +113,15 @@ export async function pendingSyncBatch(profileId: string, database: Dexie = db, 
   for (const row of queue) {
     if (row.deviceId !== batch.deviceId) continue;
     const event = unstored(row);
-    const nextFamily = event.type === 'practice_part' ? 9 : event.type === 'submitted_answer' ? 8 : isChatEvent(event) ? 7 : event.type === 'growth_activity' ? 6 : isGrowthEvent(event) ? 5
+    const nextFamily = event.type === 'tree_preset' ? 10 : event.type === 'practice_part' ? 9 : event.type === 'submitted_answer' ? 8 : isChatEvent(event) ? 7 : event.type === 'growth_activity' ? 6 : isGrowthEvent(event) ? 5
       : event.type === 'writing_version' ? 4 : hasTreeLookup(event) ? 3 : 1;
     // Interleaved learning and activity records share a logical clock, but
     // travel in distinct formats. Keep the order within each device/format.
     if (family !== undefined && nextFamily !== family) continue;
     if (!family && nextFamily >= 6) {
       batch.batchId = `lf${nextFamily}-${batch.batchId}`;
-      byteLength += 4;
+      // Include both the filename prefix and any extra digit in formatVersion.
+      byteLength += 2 + 2 * String(nextFamily).length;
     }
     const addedBytes = encoder.encode(canonicalJson(event)).byteLength + (batch.events.length ? 1 : 0);
     if (byteLength + addedBytes > syncByteLimit) break;

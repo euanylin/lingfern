@@ -32,7 +32,7 @@ export function SummaryEntry({ related, answer, event, lesson, locale, profileId
   return <article className="history history-summary">
     <HistoryHeading title={title} english={english} timestamp={event.occurredAt} locale={locale} busy={replay.busy} practice={playable ? replay.practice : undefined}
       label={`${t.details}: ${title}`} panelId={panelId} open={open} toggle={toggle}>
-      <DeleteHistory locale={locale} title={title} onDelete={() => deleteLearningRecord(profileId, value.recordId, false)} onChange={onChange}/>
+      <DeleteHistory locale={locale} title={title} onDelete={() => deleteLearningRecord(profileId, value.recordId)} onChange={onChange}/>
     </HistoryHeading>
     {!open && replay.error && <p role="alert" className="error">{replay.error}</p>}<DisclosurePanel className="history-records-panel" id={panelId} open={open}>{() => <div className="history-entry-records">
     {prompt && <h3 lang="en">{prompt}</h3>}

@@ -13,6 +13,7 @@ test('joins an aligned Hol-CCG WH reply at the original interruption', () => {
   const prepared = prepareModelCcg(source, auto);
   expect(prepared.diagram).toEqual(drawTree(source, 'ccg'));
   expect(prepared.quoteRetry?.text).toBe(quote);
+  expect(() => prepareModelCcg(source, auto.replace('Where', 'When'))).toThrow('TREE_PARSE');
   expect(prepared.quoteRetry?.convert(reply.replace('Where', 'When'))).toBeUndefined();
   expect(prepared.quoteRetry?.convert(reply.replaceAll('S[wq]', 'S[dcl]'))).toBeUndefined();
   const diagram = prepared.quoteRetry!.convert(reply)!;

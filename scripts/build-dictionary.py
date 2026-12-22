@@ -1,6 +1,7 @@
 """Build dictionary assets from pinned OEWN 2025 JSON; keep Python and source ZIPs offline.
 
 Usage: python3 scripts/build-dictionary.py release.zip LICENSE.md WNDB_License.txt
+       python3 scripts/build-dictionary.py --clause-frames release.zip [--check]
        python3 scripts/build-dictionary.py --tree-inflections release.zip [--check]"""
 
 import hashlib
@@ -53,32 +54,60 @@ def clause_frames(path, check=False):
     entries, _ = read_source(path)
     verbs = {}
     object_infinitives = {}
+    gerund_verbs = {}
+    bare_activities = {}
+    direct_objects = {'alternating': [], 'noBareFrame': []}
+    # OEWN frames.json distinguishes a direct nominal from a PP,
+    # gerund, infinitive or finite complement. A verb may allow both.
+    nominal = {'vtaa', 'vtai', 'vtia', 'vtii', 'ditransitive'}
+    bare = {'via', 'vii', 'vibody', 'nonreferential'}
     for word, parts in entries.items():
         if not word.isascii() or not word.isalpha() or word != word.lower():
             continue
         senses = []
         object_senses = []
+        gerund_senses = []
+        readings = []
         for pos, data in parts.items():
             if pos.split('-', 1)[0] != 'v':
                 continue
             for sense in data.get('sense', []):
-                frames = sorted(set(sense.get('subcat', [])) & {'via-that', 'nonreferential-sent'})
-                if 'vtaa-to-inf' in sense.get('subcat', []):
+                reading = set(sense.get('subcat', []))
+                # Prefer a stand-alone action only when the first verb
+                # sense licenses an animate subject without an object.
+                if not readings and reading & {'via', 'vibody'}:
+                    bare_activities[word] = sense['id']
+                readings.append(reading)
+                frames = sorted(reading & {'via-that', 'nonreferential-sent'})
+                if 'vtaa-to-inf' in reading:
                     object_senses.append(sense['id'])
+                if 'via-ger' in reading:
+                    gerund_senses.append(sense['id'])
                 if frames:
                     senses.append({'id': sense['id'], 'frames': frames})
         if senses:
             verbs[word] = sorted(senses, key=lambda sense: sense['id'])
         if object_senses:
             object_infinitives[word] = sorted(object_senses)
+        if gerund_senses:
+            gerund_verbs[word] = sorted(gerund_senses)
+        if any(reading & nominal for reading in readings):
+            group = 'noBareFrame' if all(reading and not reading & bare for reading in readings) else 'alternating'
+            direct_objects[group].append(word)
     result = {'source': 'https://en-word.net/static/english-wordnet-2025-json.zip', 'sourceSha256': SOURCE_SHA256, 'license': 'CC BY 4.0', 'attribution': 'Open English WordNet 2025; Princeton WordNet; adapted by Lingfern', 'frames': ['nonreferential-sent', 'via-that'], 'verbs': verbs, 'objectInfinitiveFrame': 'vtaa-to-inf', 'objectInfinitives': object_infinitives}
+    result['directObjects'] = {key: sorted(words) for key, words in direct_objects.items()}
+    result['gerundFrame'] = 'via-ger'
+    result['gerunds'] = gerund_verbs
+    result['bareActivityFrames'] = ['via', 'vibody']
+    result['bareActivities'] = bare_activities
     target = ROOT / 'content/tree-clause-frames.json'
     if check:
         if json.loads(target.read_text()) != result:
             raise ValueError('Clause-frame extraction is stale')
     else:
         write_json(target, result)
-    print(f'Verified {len(verbs)} source-derived finite-clause lemmas')
+    print(f'Verified {len(verbs)} finite-clause, {sum(map(len, direct_objects.values()))} direct-object, '
+          f'{len(gerund_verbs)} gerund-selecting and {len(bare_activities)} intransitive activity lemmas')
 
 
 def tree_inflections(path, check=False):

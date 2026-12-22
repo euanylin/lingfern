@@ -60,7 +60,10 @@ for (const [directory, entry] of Object.entries(lock.packages).sort()) {
   }
   notices.push(`## ${pkg.name} ${pkg.version}`, '', `Scope: ${entry.dev ? 'installed Workbox component; selected modules are bundled in the browser' : 'runtime'}. License: ${pkg.license ?? entry.license ?? 'See original files'}.`, '', `Source: ${source}`, '', ...files.map(name => `- [${name}](licenses/${id}/${name})`), '');
 }
-notices.push('## Vendored and adapted components', '', ...[...credits.software.filter(project => project.notice), ...credits.syntax]
+// Includes bundled components without a separate lockfile entry, such as the MCP validator.
+const adapted = [...credits.software.filter(project => project.notice), ...credits.embedded, ...credits.syntax];
+for (const project of adapted) await readFile(path.join('public', project.notice));
+notices.push('## Vendored and adapted components', '', ...adapted
   .map(({ name, url, license, role, notice }) => `- [${name}](${url}) — ${license}. ${role} [Source and licence notes](${notice.slice(1)}).`), '',
   'Artwork and trademark rights are separate. Parser package notes identify the exact model and source versions. ONNX Runtime ships its original [MIT licence](licenses/onnxruntime-web@1.31.1/LICENSE) and third-party notices. The Charniak pack retains its [Apache-2.0 licence](resources/tree-constituency-v1/LICENSE.txt), original NOTICE and [libc++abi licence](resources/tree-constituency-v1/LICENSE-libcxxabi.txt). The adapted tokenizer retains its [NLTK attribution](licenses/nltk-treebank/AUTHORS.md).', '',
   'The movement editor’s drop interaction references [Hierplane](https://github.com/allenai/hierplane) (Apache-2.0). The MIT tidy-layout port credits A.J. van der Ploeg’s [Java algorithm](https://github.com/cwi-swat/non-layered-tidy-trees/blob/e84be1bb8cc825fbe16ff000443cb8cf25ce8dd8/treelayout/algorithm/Paper.java#L3-L8), whose source header declares it public domain. Lingfern’s phrase-head heuristics use category labels described in the [Penn Treebank II bracketing guidelines](https://languagelog.ldc.upenn.edu/myl/PennTreebank1995.pdf).', '');

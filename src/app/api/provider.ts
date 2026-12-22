@@ -1,9 +1,13 @@
 import type { WritingCopy } from '../writing/copy';
+import { retryRead } from './retry';
+import { agentProgress } from './request';
 import { messages } from '../../locales';
 import type { Locale } from '../../shared/locale';
 import { z } from 'zod';
 import { writingAiRequest, writingModelListResponse, type WritingModelListRequest } from '../../shared/writingAi';
-import type { AssistantPath } from '../../shared/assistant';
+import { closeTools, runTools, type McpInput } from './toolLoop';
+export type { McpInput } from './toolLoop';
+import { containsCredential, envelope, type AssistantPath } from '../../shared/assistant';
 import { failureCodes, replyDecoder } from '../../shared/providerStream';
 
 class ProviderFailure extends Error {
@@ -37,7 +41,7 @@ export function providerFailureText(error: unknown, t: WritingCopy, fallback: st
 export function replyFailureText(error: unknown, locale: Locale, fallback: string) {
   const t = messages('structure')[locale], writing = messages('writing')[locale];
   if (error instanceof Error) {
-    if (error.name === 'TimeoutError') return t.timeout;
+    if (error.name === 'TimeoutError' || error instanceof ProviderFailure && (error.status===408 || error.status===504)) return t.timeout;
     switch (error.message) {
       case 'PROVIDER_INTERRUPTED': return t.incompleteReply;
       case 'PROVIDER_INVALID': case 'INVALID_TOOL': return t.replyFormat;
@@ -46,7 +50,14 @@ export function replyFailureText(error: unknown, locale: Locale, fallback: strin
       case 'PROVIDER_BLOCKED': return t.blockedReply;
       case 'PROVIDER_ERROR': return t.providerError;
       case 'PROVIDER_NETWORK': return t.connectionError;
+      case 'PROVIDER_UNAVAILABLE': return providerFailureText(error,writing,t.connectionError);
       case 'PROVIDER_CAPACITY': return t.outputLimit;
+      case 'AGENT_BUSY': return writing.agentBusy;
+      case 'SHARING_RATE_LIMITED': return writing.errorRate;
+      case 'MCP_CHANGED': return writing.mcpReconnect;
+      case 'MCP_ENDPOINT_DISABLED': return writing.mcpDisabled;
+      case 'AGENT_CONNECTION': return writing.agentConnection;
+      case 'AGENT_FAILED': return writing.agentFailure;
       case 'CONTEXT': return writing.contextLimit;
       case 'SECRET': return t.privateData;
       case 'SKILL_UNAVAILABLE': return t.skillUnavailable;
@@ -56,11 +67,16 @@ export function replyFailureText(error: unknown, locale: Locale, fallback: strin
 }
 
 export async function listModels(input: WritingModelListRequest, signal: AbortSignal) {
-  const response = await fetch('/api/writing/models', {
-    method: 'POST', credentials: 'omit', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(input), signal,
+  return retryRead(signal,async()=>{
+    const response=await fetch('/api/writing/models',{
+      method:'POST',credentials:'omit',cache:'no-store',redirect:'error',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify(input),signal:AbortSignal.any([signal,AbortSignal.timeout(35_000)]),
+    });
+    if (!response.ok) throw await failure(response);
+    const models=writingModelListResponse.parse(await response.json()).models;
+    signal.throwIfAborted();
+    return models;
   });
-  if (!response.ok) throw await failure(response);
-  return writingModelListResponse.parse(await response.json()).models;
 }
 
 export async function streamWriting(input: z.input<typeof writingAiRequest>, signal: AbortSignal, render: (text: string) => void) {
@@ -69,6 +85,38 @@ export async function streamWriting(input: z.input<typeof writingAiRequest>, sig
 
 export async function streamProvider(path: AssistantPath, input: unknown, signal: AbortSignal, render?: (text: string) => void) {
   return (await providerReply(path,input,signal,render)).text;
+}
+
+// Tool consent is scoped to this turn and never repeated during repair.
+export async function resolveMcp(mcp: McpInput | undefined, path: AssistantPath, prepare: () => object,
+  signal: AbortSignal, guard?: () => void) {
+  if (!mcp || typeof mcp === 'string') return mcp;
+  const check = () => { signal.throwIfAborted(); guard?.(); };
+  try {
+    check();
+    const offers='offers' in mcp?mcp.offers:[mcp];
+    const keys=offers.flatMap(item=>item.keys);
+    const body=prepare();
+    const data=Object.fromEntries(Object.entries(body).filter(([k])=>!['key','pairing'].includes(k)));
+    if (containsCredential(JSON.stringify(data),keys)) throw Error('SECRET');
+    if ('offers' in mcp) return await runTools(offers,signal,check,async mcpPlan=>
+      (await providerReply(path,{...body,mcpPlan},signal)).text);
+    await mcp.checkServer?.();
+    check();
+    if (containsCredential(JSON.stringify(mcp.tool),keys)) throw Error('SECRET');
+    const {text}=await providerReply(path,{...body,mcpTool:mcp.tool},signal);
+    check();
+    const parsed=z.strictObject({arguments:z.record(z.string(),z.unknown())}).safeParse(envelope(text));
+    if (!parsed.success) throw Error('INVALID_TOOL');
+    const args=JSON.stringify(parsed.data.arguments,null,2);
+    if (args.length>8000) throw Error('CONTEXT');
+    if (containsCredential(args,keys)) throw Error('SECRET');
+    const reviewed=await mcp.review(args,signal,check);
+    check();
+    const result=typeof reviewed==='string'?reviewed:reviewed.result;
+    if (containsCredential(result,keys)) throw Error('SECRET');
+    return result;
+  } finally { closeTools(mcp); }
 }
 
 // A logical turn shares cancellation and a single repair budget across all
@@ -112,6 +160,12 @@ export function validatedReply<T>(path:'/api/ai/grade'|'/api/ai/growth', input:o
 
 async function providerReply(path: AssistantPath, input: unknown, signal: AbortSignal, render?: (text: string) => void) {
   signal.throwIfAborted();
+  if (input && typeof input==='object' && 'provider' in input && input.provider==='mcp') {
+    const {agentReply}=await import('./agentReply');
+    const progress=agentProgress.get(signal);
+    try { return await agentReply(path,input,AbortSignal.any([signal,AbortSignal.timeout(305_000)]),progress); }
+    finally {progress?.();}
+  }
   // A running stream has no wall-clock deadline. Cancel a stalled connection
   // even when a provider never sends the first byte or stops mid-reply.
   const idle = new AbortController();
@@ -128,7 +182,7 @@ async function providerReply(path: AssistantPath, input: unknown, signal: AbortS
 
 async function readReply(path:AssistantPath,input:unknown,signal:AbortSignal,progress:()=>void,render?:(text:string)=>void) {
   const response = await fetch(path, {
-    method: 'POST', credentials: 'omit', priority: 'high', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(input), signal,
+    method: 'POST', credentials: 'omit',cache:'no-store',redirect:'error', priority: 'high', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(input), signal,
   }).catch(error=>{
     signal.throwIfAborted();
     if (error instanceof TypeError) throw Error('PROVIDER_NETWORK');

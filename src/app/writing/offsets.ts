@@ -7,7 +7,8 @@ export type Range = { start: number; end: number };
 type WordPoint = { paragraph: number; offset: number };
 export type WordSelection = { anchor: WordPoint; head: WordPoint; text: string };
 export type DocumentSelection = Range & { source: string; word?: WordSelection };
-export type ReportSelection = (selection?: DocumentSelection | null) => void;
+export type DocumentCursor = {cursor:WordPoint;source:string};
+export type ReportSelection = (selection?: DocumentSelection | DocumentCursor | null) => void;
 
 // Repeated paragraphs are safe to address by position only when the entire
 // visible paragraph sequence agrees with the stored source, in order.

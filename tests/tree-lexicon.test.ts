@@ -3,7 +3,10 @@ import { readFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
 import { drawTree } from '../src/shared/tree';
 import { lemmaCandidates, loadWordNetPos, resolvePos, type WordNetPos } from '../src/shared/wordnet-pos';
-import { fallbackAdjectives, fallbackAdverbs, fallbackNouns, fallbackVerbs, finiteClauseVerbs, objectInfinitiveVerbs } from '../src/shared/tree-lexicon';
+import {
+  alternatingCompounds, bareActivityHomographs, directObjectFrames, fallbackAdjectives, fallbackAdverbs, fallbackNouns, fallbackVerbs,
+  finiteActivitySelectors, finiteClauseVerbs, gerundCompounds, gerundSelectors, objectInfinitiveVerbs, perceptionCompounds, pluralModifiers,
+} from '../src/shared/tree-lexicon';
 import { parseTaggedSentence } from '../src/shared/tree-parse';
 import type { RawNode } from '../src/shared/tree-forms';
 import { auxiliaryKey } from '../src/shared/tree-auxiliary';
@@ -283,6 +286,44 @@ it('reuses pinned WordNet finite-clause frames and irregular forms', () => {
   expect(shape(drawTree('I think he is right', 'constituency', lookup))).toContain('(VP (VBP think) (S (NP (PRP he))');
   expect(shape(drawTree('she said she was tired', 'constituency', lookup))).toContain('(VP (VBD said) (S (NP (PRP she))');
   expect(shape(drawTree('I want to leave', 'constituency', lookup))).toContain('(VP (VBP want) (VP (TO to)');
+});
+
+it('keeps gerund frames and lexicalized objects distinct in the generated vocabulary', () => {
+  const source = JSON.parse(readFileSync('content/tree-clause-frames.json', 'utf8'));
+  expect(source.gerundFrame).toBe('via-ger');
+  expect(gerundSelectors).toEqual(new Set(Object.keys(source.gerunds)));
+  expect(gerundSelectors.has('enjoy')).toBe(true);
+  expect(gerundSelectors.has('buy')).toBe(false);
+  expect(finiteActivitySelectors).toEqual(new Set(['expect', 'hope', 'think']));
+  for (const verb of finiteActivitySelectors) {
+    expect(finiteClauseVerbs.has(verb), verb).toBe(true);
+    expect(gerundSelectors.has(verb), verb).toBe(true);
+  }
+  expect(finiteActivitySelectors.has('remember')).toBe(false);
+  for (const phrase of ['walking_shoe', 'parking_space', 'playing_card']) expect(gerundCompounds.has(phrase), phrase).toBe(true);
+  expect(gerundCompounds.has('reading_book')).toBe(false);
+  expect(alternatingCompounds.has('playing_card')).toBe(true);
+  for (const phrase of alternatingCompounds) expect(gerundCompounds.has(phrase), phrase).toBe(true);
+});
+
+it('limits bare activities and competing compound nouns to lexical evidence', () => {
+  const { bareActivities, bareActivityFrames } = JSON.parse(readFileSync('content/tree-clause-frames.json', 'utf8'));
+  expect(bareActivityFrames).toEqual(['via', 'vibody']);
+  for (const word of bareActivityHomographs) expect(Object.hasOwn(bareActivities, word), word).toBe(true);
+  for (const word of ['leave', 'dance', 'laugh']) expect(bareActivityHomographs.has(word), word).toBe(true);
+  for (const word of ['lunch', 'bus']) expect(bareActivityHomographs.has(word), word).toBe(false);
+  for (const pair of ['bus_stop', 'office_building']) expect(perceptionCompounds.has(pair), pair).toBe(true);
+  for (const word of ['sales', 'systems']) expect(pluralModifiers.has(word), word).toBe(true);
+});
+
+it('keeps every generated object frame aligned with its OEWN lemma', () => {
+  const { directObjects } = JSON.parse(readFileSync('content/tree-clause-frames.json', 'utf8'));
+  const expected = new Map(Object.entries<string[]>(directObjects).flatMap(([frame, words]) =>
+    words.map(word => [word, frame] as const)));
+  expect(directObjectFrames).toEqual(expected);
+  expect(directObjectFrames.get('sing')).toBe('alternating');
+  expect(directObjectFrames.get('repair')).toBe('noBareFrame');
+  expect(directObjectFrames.has('arrive')).toBe(false);
 });
 
 it('retains source-derived object plus infinitive frames and keeps other verbs out', () => {

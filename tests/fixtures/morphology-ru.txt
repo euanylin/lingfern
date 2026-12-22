@@ -1,0 +1,218 @@
+# N noun, A adjective, V verb, D adverb. Reference chains start at a citation form.
+# Each listed ambiguous bundle must be present. See public/licenses/paradigm-morphology for sources.
+[derivation]
+ёмкий/A -ость ёмкость/N -ный ёмкостный/A
+фокус/N -ник фокусник/N -еский фокуснический/A
+фокус/N -ник фокусник/N -ать фокусничать/V
+учить/V -ёный учёный/A -ость учёность/N
+учить/V -тель учитель/N -ница учительница/N
+яйцо/N -ный яичный/A -ица яичница/N
+бутыль/N -ка бутылка/N -ка бутылочка/N
+бутыль/N -ка бутылка/N -ный бутылочный/A
+вина/N -ить винить/V -тельный винительный/A
+просить/V -ьба просьба/N -ица просьбица/N
+шлиф/N -овать шлифовать/V -льщик шлифовальщик/N
+шлиф/N -овать шлифовать/V -щик шлифовщик/N
+шлиф/N -овать шлифовать/V -альный шлифовальный/A
+шлиф/N -овать шлифовать/V от- отшлифовать/V
+пепел/N -ный пепельный/A -ица пепельница/N
+конь/N -ёк конёк/N -овый коньковый/A
+ток/N по- поток/N -ный поточный/A
+ель/N -ка ёлка/N -ка ёлочка/N
+ель/N -ка ёлка/N -ный ёлочный/A
+агент/N -ура агентура/N -ный агентурный/A
+американец/N -ский американский/A анти- антиамериканский/A
+археолог/N -ия археология/N -ический археологический/A
+беда/N -ный бедный/A -ость бедность/N
+биограф/N -ия биография/N -ический биографический/A
+бой/N -ец боец/N -овый бойцовый/A
+внимать/V -тельный внимательный/A -ость внимательность/N
+внимать/V -тельный внимательный/A не- невнимательный/A
+глупый/A -ыш глупыш/N -ка глупышка/N
+государь/N -ство государство/N микро- микрогосударство/N
+груз/N -овой грузовой/A -ик грузовик/N -ок грузовичок/N
+груз/N -овой грузовой/A -ик грузовик/N
+грязь/N -ный грязный/A -ушка грязнушка/N
+грязь/N -ный грязный/A -ватый грязноватый/A
+грязь/N -ный грязный/A -енький грязненький/A
+грязь/N -ный грязный/A -еть грязнеть/V
+грязь/N -ный грязный/A -ить грязнить/V
+давить/V -ение давление/N противо- противодавление/N
+асфальт/N -ировать асфальтировать/V -ание асфальтирование/N
+деять/V -тельный деятельный/A -ость деятельность/N
+сыпать/V за- засыпать/V -ся засыпаться/V
+зев/N -ать зевать/V -ание зевание/N
+культ/N -овый культовый/A -ость культовость/N
+ласка/N -овый ласковый/A -ость ласковость/N
+лететь/V -ать летать/V от- отлетать/V
+граничить/V о- ограничить/V -ение ограничение/N
+крыть/V от- открыть/V -тие открытие/N
+предпринимать/V -тель предприниматель/N -ница предпринимательница/N
+произвол/N -ный произвольный/A -ость произвольность/N
+работа/N -ать работать/V пере- переработать/V
+референт/N -ный референтный/A -ость референтность/N
+случай/N -ный случайный/A -ость случайность/N
+спор/N -ный спорный/A -ость спорность/N
+стон/N -ать стонать/V за- застонать/V
+баюкать/V у- убаюкать/V -ивать убаюкивать/V -ание убаюкивание/N
+уволить/V -ять увольнять/V -ение увольнение/N
+успех/N -ный успешный/A -ость успешность/N
+тешить/V у- утешить/V -ение утешение/N
+хромой/A -ать хромать/V за- захромать/V
+решить/V раз- разрешить/V -ение разрешение/N -ный разрешённый/A
+жить/V -тель житель/N -ница жительница/N
+красноречие/N -ивый красноречивый/A -ость красноречивость/N
+знать/V при- признать/V -ание признание/N -ный признанный/A
+конец/N -ный конечный/A -ость конечность/N
+ужин/N -ать ужинать/V по- поужинать/V
+держать/V со- содержать/V -ание содержание/N
+удар/N -ить ударить/V -ение ударение/N
+бросить/V -ать бросать/V -ание бросание/N
+игра/N -ать играть/V за- заиграть/V
+сила/N -ный сильный/A не- несильный/A
+мощь/N -ный мощный/A -ость мощность/N
+круг/N -лый круглый/A -ость круглость/N
+причуда/N -ливый причудливый/A -ость причудливость/N
+руководить/V -тель руководитель/N -ница руководительница/N
+гром/N -кий громкий/A -ость громкость/N
+цвет/N -ной цветной/A -ость цветность/N
+мысль/N -ить мыслить/V -тель мыслитель/N
+удлинить/V -тель удлинитель/N -ный удлинительный/A
+век/N -ный вечный/A -ость вечность/N
+танец/N -евать танцевать/V -ание танцевание/N
+чистить/V о- очистить/V -ение очищение/N
+[inflection]
+стол/N столами Case=Ins Number=Plur
+окно/N окнами Case=Ins Number=Plur
+поле/N полями Case=Ins Number=Plur
+море/N морями Case=Ins Number=Plur
+ночь/N ночами Case=Ins Number=Plur
+машина/N машинами Case=Ins Number=Plur
+дерево/N деревьями Case=Ins Number=Plur
+письмо/N письмами Case=Ins Number=Plur
+страна/N странами Case=Ins Number=Plur
+город/N городами Case=Ins Number=Plur
+человек/N людям Case=Dat Number=Plur
+год/N годам Case=Dat Number=Plur
+брат/N братьям Case=Dat Number=Plur
+ребёнок/N детям Case=Dat Number=Plur
+язык/N языкам Case=Dat Number=Plur
+место/N местам Case=Dat Number=Plur
+школа/N школам Case=Dat Number=Plur
+время/N временам Case=Dat Number=Plur
+имя/N именам Case=Dat Number=Plur
+врач/N врачам Case=Dat Number=Plur
+вода/N водой Case=Ins Number=Sing
+солнце/N солнцем Case=Ins Number=Sing
+путь/N путём Case=Ins Number=Sing
+дочь/N дочерью Case=Ins Number=Sing
+земля/N землёй Case=Ins Number=Sing
+сердце/N сердцем Case=Ins Number=Sing
+рука/N рук Case=Gen Number=Plur
+нога/N ног Case=Gen Number=Plur
+книга/N книг Case=Gen Number=Plur
+звезда/N звёзд Case=Gen Number=Plur
+писать/V пишу Mood=Ind Tense=Pres Person=1 Number=Sing
+читать/V читаю Mood=Ind Tense=Pres Person=1 Number=Sing
+говорить/V говорю Mood=Ind Tense=Pres Person=1 Number=Sing
+жить/V живу Mood=Ind Tense=Pres Person=1 Number=Sing
+видеть/V вижу Mood=Ind Tense=Pres Person=1 Number=Sing
+любить/V люблю Mood=Ind Tense=Pres Person=1 Number=Sing
+знать/V знаю Mood=Ind Tense=Pres Person=1 Number=Sing
+сидеть/V сижу Mood=Ind Tense=Pres Person=1 Number=Sing
+нести/V несёшь Mood=Ind Tense=Pres Person=2 Number=Sing
+петь/V поёшь Mood=Ind Tense=Pres Person=2 Number=Sing
+бежать/V бежишь Mood=Ind Tense=Pres Person=2 Number=Sing
+спать/V спишь Mood=Ind Tense=Pres Person=2 Number=Sing
+учить/V учишь Mood=Ind Tense=Pres Person=2 Number=Sing
+слушать/V слушаешь Mood=Ind Tense=Pres Person=2 Number=Sing
+идти/V шла Mood=Ind Tense=Past Number=Sing Gender=Fem
+брать/V брала Mood=Ind Tense=Past Number=Sing Gender=Fem
+дать/V дала Mood=Ind Tense=Past Number=Sing Gender=Fem
+быть/V была Mood=Ind Tense=Past Number=Sing Gender=Fem
+хотеть/V хотела Mood=Ind Tense=Past Number=Sing Gender=Fem
+есть/V ела Mood=Ind Tense=Past Number=Sing Gender=Fem
+новый/A новыми Case=Ins Number=Plur
+старый/A старыми Case=Ins Number=Plur
+большой/A большими Case=Ins Number=Plur
+белый/A белыми Case=Ins Number=Plur
+синий/A синими Case=Ins Number=Plur
+добрый/A добрыми Case=Ins Number=Plur
+хороший/A хорошего Case=Gen Number=Sing Gender=Masc
+плохой/A плохого Case=Gen Number=Sing Gender=Masc
+первый/A первого Case=Gen Number=Sing Gender=Masc
+тёплый/A тёплого Case=Gen Number=Sing Gender=Masc
+[mixed]
+учить/V -тель учитель/N учителями Case=Ins Number=Plur
+читать/V -тель читатель/N читателями Case=Ins Number=Plur
+писать/V -тель писатель/N писателями Case=Ins Number=Plur
+строить/V -тель строитель/N строителями Case=Ins Number=Plur
+водить/V -тель водитель/N водителями Case=Ins Number=Plur
+город/N -ской городской/A городскими Case=Ins Number=Plur
+школа/N -ный школьный/A школьными Case=Ins Number=Plur
+лес/N -ной лесной/A лесными Case=Ins Number=Plur
+вода/N -ный водный/A водными Case=Ins Number=Plur
+зима/N -ний зимний/A зимними Case=Ins Number=Plur
+машина/N -ка машинка/N машинкам Case=Dat Number=Plur
+дом/N -ик домик/N домикам Case=Dat Number=Plur
+кот/N -ик котик/N котикам Case=Dat Number=Plur
+город/N -ок городок/N городкам Case=Dat Number=Plur
+сад/N -ик садик/N садикам Case=Dat Number=Plur
+стол/N -ик столик/N столикам Case=Dat Number=Plur
+смелый/A -ость смелость/N смелости Case=Gen Number=Sing
+новый/A -ость новость/N новости Case=Gen Number=Sing
+слабый/A -ость слабость/N слабости Case=Gen Number=Sing
+точный/A -ость точность/N точности Case=Gen Number=Sing
+писать/V на- написать/V написали Mood=Ind Tense=Past Number=Plur
+писать/V пере- переписать/V переписали Mood=Ind Tense=Past Number=Plur
+читать/V про- прочитать/V прочитали Mood=Ind Tense=Past Number=Plur
+читать/V пере- перечитать/V перечитали Mood=Ind Tense=Past Number=Plur
+лететь/V при- прилететь/V прилетели Mood=Ind Tense=Past Number=Plur
+лететь/V у- улететь/V улетели Mood=Ind Tense=Past Number=Plur
+ехать/V при- приехать/V приехали Mood=Ind Tense=Past Number=Plur
+ехать/V у- уехать/V уехали Mood=Ind Tense=Past Number=Plur
+бежать/V у- убежать/V убежали Mood=Ind Tense=Past Number=Plur
+бежать/V при- прибежать/V прибежали Mood=Ind Tense=Past Number=Plur
+петь/V за- запеть/V запели Mood=Ind Tense=Past Number=Plur
+петь/V с- спеть/V спели Mood=Ind Tense=Past Number=Plur
+нести/V при- принести/V принесли Mood=Ind Tense=Past Number=Plur
+нести/V у- унести/V унесли Mood=Ind Tense=Past Number=Plur
+дать/V от- отдать/V отдали Mood=Ind Tense=Past Number=Plur
+платить/V за- заплатить/V заплатили Mood=Ind Tense=Past Number=Plur
+брать/V со- собрать/V собрали Mood=Ind Tense=Past Number=Plur
+учить/V вы- выучить/V выучили Mood=Ind Tense=Past Number=Plur
+знать/V у- узнать/V узнали Mood=Ind Tense=Past Number=Plur
+видеть/V у- увидеть/V увидели Mood=Ind Tense=Past Number=Plur
+[ambiguous]
+река/N реки Case=Nom,Number=Plur Case=Gen,Number=Sing
+мама/N мамы Case=Nom,Number=Plur Case=Gen,Number=Sing
+стена/N стены Case=Nom,Number=Plur Case=Gen,Number=Sing
+лампа/N лампы Case=Nom,Number=Plur Case=Gen,Number=Sing
+карта/N карты Case=Nom,Number=Plur Case=Gen,Number=Sing
+комната/N комнаты Case=Nom,Number=Plur Case=Gen,Number=Sing
+газета/N газеты Case=Nom,Number=Plur Case=Gen,Number=Sing
+гора/N горы Case=Nom,Number=Plur Case=Gen,Number=Sing
+дорога/N дороги Case=Nom,Number=Plur Case=Gen,Number=Sing
+книга/N книги Case=Nom,Number=Plur Case=Gen,Number=Sing
+школа/N школе Case=Dat,Number=Sing Case=Loc,Number=Sing
+земля/N земле Case=Dat,Number=Sing Case=Loc,Number=Sing
+вода/N воде Case=Dat,Number=Sing Case=Loc,Number=Sing
+страна/N стране Case=Dat,Number=Sing Case=Loc,Number=Sing
+работа/N работе Case=Dat,Number=Sing Case=Loc,Number=Sing
+кот/N кота Case=Gen,Number=Sing Case=Acc,Number=Sing
+студент/N студента Case=Gen,Number=Sing Case=Acc,Number=Sing
+брат/N брата Case=Gen,Number=Sing Case=Acc,Number=Sing
+врач/N врача Case=Gen,Number=Sing Case=Acc,Number=Sing
+отец/N отца Case=Gen,Number=Sing Case=Acc,Number=Sing
+[simple]
+снег дождь луна день утро вечер ветер озеро лёд лес
+поле песок хлеб сыр молоко чай кофе соль сахар рыба
+мясо суп яблоко груша банан стол стул дверь окно шар
+мир бабушка папа сын брат сестра муж жена лев конь
+волк тигр лиса собака кожа глаз нос рот ухо зуб
+[unknown]
+пальто метро кино радио пальма такси меню май июнь август
+январь март мост рынок парк музей театр вокзал мебель бумага
+бизнес рубль тетрадь медведь машина щюжность блямник зывренье смошельность выжурик
+плюмать зяплиться эктошный тырюга мурнопись крячура неоптырный выпчуга слювина квяшек
+жапушко фрюкла долбгость резденец звябина тюмчивать хуреляшка пыктанный трюховость смялич

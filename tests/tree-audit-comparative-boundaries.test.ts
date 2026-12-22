@@ -45,7 +45,7 @@ describe.each([['offline', undefined], ['WordNet', lookup]] as const)('comparati
     const constituency = treeText(drawTree(source, 'constituency', pos));
     expect(constituency).toContain('[SBAR [WHNP [WDT which₁]] [S t₁ [VP [VBZ divides] [NP [NNP Greece]] [PP [IN in] [NP [CD two] [NNS parts]]]]');
     expect(constituency).toContain('[CC but] [S [NP [PRP it]] [VP [VBD did]');
-    expect(treeText(drawTree(source, 'xbar', pos))).toMatch(/^\[ConjP .*\[Wh which₁\].*\[NP t₁\].*\[Conj' \[Conj but\]/u);
+    expect(treeText(drawTree(source, 'xbar', pos))).toMatch(/^\[ConjP .*\[N which₁\].*\[NP t₁\].*\[Conj' \[Conj but\]/u);
     expectDependencies(source, ['4 advanced 0 root', '5 as 6 advmod', '6 far 4 advmod', '7 as 9 case', '9 pass 6 obl', '12 which 13 nsubj', '14 Greece 13 obj', '15 in 17 case', '17 parts 13 obl', '23 attempt 4 conj']);
     // The relative can modify the full standard or its embedded nominal.
     expect(treeText(drawTree(source, 'dependency', pos))).toMatch(/^13 divides (?:9|11) acl:relcl$/mu);

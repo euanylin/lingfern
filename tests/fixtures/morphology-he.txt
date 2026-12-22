@@ -1,0 +1,301 @@
+# group / surface / structure / required features (tab-separated)
+plural	ספרים	N(N:ספר,-ים)	Number=Plur
+definite	הספר	N(ה-,N:ספר)	Definite=Def
+def-pl	הספרים	N(ה-,N(N:ספר,-ים))	Definite=Def Number=Plur
+coord	והספרים	N(=ו,N(ה-,N(N:ספר,-ים)))	Definite=Def Number=Plur
+plural	ילדים	N(N:ילד,-ים)	Number=Plur
+definite	הילד	N(ה-,N:ילד)	Definite=Def
+def-pl	הילדים	N(ה-,N(N:ילד,-ים))	Definite=Def Number=Plur
+coord	והילדים	N(=ו,N(ה-,N(N:ילד,-ים)))	Definite=Def Number=Plur
+plural	תלמידים	N(N:תלמיד,-ים)	Number=Plur
+definite	התלמיד	N(ה-,N:תלמיד)	Definite=Def
+def-pl	התלמידים	N(ה-,N(N:תלמיד,-ים))	Definite=Def Number=Plur
+coord	והתלמידים	N(=ו,N(ה-,N(N:תלמיד,-ים)))	Definite=Def Number=Plur
+plural	כלבים	N(N:כלב,-ים)	Number=Plur
+definite	הכלב	N(ה-,N:כלב)	Definite=Def
+def-pl	הכלבים	N(ה-,N(N:כלב,-ים))	Definite=Def Number=Plur
+coord	והכלבים	N(=ו,N(ה-,N(N:כלב,-ים)))	Definite=Def Number=Plur
+plural	חתולים	N(N:חתול,-ים)	Number=Plur
+definite	החתול	N(ה-,N:חתול)	Definite=Def
+def-pl	החתולים	N(ה-,N(N:חתול,-ים))	Definite=Def Number=Plur
+coord	והחתולים	N(=ו,N(ה-,N(N:חתול,-ים)))	Definite=Def Number=Plur
+plural	חברים	N(N:חבר,-ים)	Number=Plur
+definite	החבר	N(ה-,N:חבר)	Definite=Def
+def-pl	החברים	N(ה-,N(N:חבר,-ים))	Definite=Def Number=Plur
+coord	והחברים	N(=ו,N(ה-,N(N:חבר,-ים)))	Definite=Def Number=Plur
+plural	עצים	N(N:עץ,-ים)	Number=Plur
+definite	העץ	N(ה-,N:עץ)	Definite=Def
+def-pl	העצים	N(ה-,N(N:עץ,-ים))	Definite=Def Number=Plur
+coord	והעצים	N(=ו,N(ה-,N(N:עץ,-ים)))	Definite=Def Number=Plur
+plural	דגים	N(N:דג,-ים)	Number=Plur
+definite	הדג	N(ה-,N:דג)	Definite=Def
+def-pl	הדגים	N(ה-,N(N:דג,-ים))	Definite=Def Number=Plur
+coord	והדגים	N(=ו,N(ה-,N(N:דג,-ים)))	Definite=Def Number=Plur
+plural	כדורים	N(N:כדור,-ים)	Number=Plur
+definite	הכדור	N(ה-,N:כדור)	Definite=Def
+def-pl	הכדורים	N(ה-,N(N:כדור,-ים))	Definite=Def Number=Plur
+coord	והכדורים	N(=ו,N(ה-,N(N:כדור,-ים)))	Definite=Def Number=Plur
+plural	מורים	N(N:מורה,-ים)	Number=Plur
+definite	המורה	N(ה-,N:מורה)	Definite=Def
+def-pl	המורים	N(ה-,N(N:מורה,-ים))	Definite=Def Number=Plur
+coord	והמורים	N(=ו,N(ה-,N(N:מורה,-ים)))	Definite=Def Number=Plur
+plural	בתים	N(N:בית,-ים)	Number=Plur
+definite	הבית	N(ה-,N:בית)	Definite=Def
+def-pl	הבתים	N(ה-,N(N:בית,-ים))	Definite=Def Number=Plur
+coord	והבתים	N(=ו,N(ה-,N(N:בית,-ים)))	Definite=Def Number=Plur
+plural	סוסים	N(N:סוס,-ים)	Number=Plur
+definite	הסוס	N(ה-,N:סוס)	Definite=Def
+def-pl	הסוסים	N(ה-,N(N:סוס,-ים))	Definite=Def Number=Plur
+coord	והסוסים	N(=ו,N(ה-,N(N:סוס,-ים)))	Definite=Def Number=Plur
+plural	פרחים	N(N:פרח,-ים)	Number=Plur
+definite	הפרח	N(ה-,N:פרח)	Definite=Def
+def-pl	הפרחים	N(ה-,N(N:פרח,-ים))	Definite=Def Number=Plur
+coord	והפרחים	N(=ו,N(ה-,N(N:פרח,-ים)))	Definite=Def Number=Plur
+plural	אנשים	N(N:איש,-ים)	Number=Plur
+definite	האיש	N(ה-,N:איש)	Definite=Def
+def-pl	האנשים	N(ה-,N(N:איש,-ים))	Definite=Def Number=Plur
+coord	והאנשים	N(=ו,N(ה-,N(N:איש,-ים)))	Definite=Def Number=Plur
+plural	שירים	N(N:שיר,-ים)	Number=Plur
+definite	השיר	N(ה-,N:שיר)	Definite=Def
+def-pl	השירים	N(ה-,N(N:שיר,-ים))	Definite=Def Number=Plur
+coord	והשירים	N(=ו,N(ה-,N(N:שיר,-ים)))	Definite=Def Number=Plur
+plural	מכתבים	N(N:מכתב,-ים)	Number=Plur
+definite	המכתב	N(ה-,N:מכתב)	Definite=Def
+def-pl	המכתבים	N(ה-,N(N:מכתב,-ים))	Definite=Def Number=Plur
+coord	והמכתבים	N(=ו,N(ה-,N(N:מכתב,-ים)))	Definite=Def Number=Plur
+plural	חלונות	N(N:חלון,-ות)	Number=Plur
+definite	החלון	N(ה-,N:חלון)	Definite=Def
+def-pl	החלונות	N(ה-,N(N:חלון,-ות))	Definite=Def Number=Plur
+coord	והחלונות	N(=ו,N(ה-,N(N:חלון,-ות)))	Definite=Def Number=Plur
+plural	מקומות	N(N:מקום,-ות)	Number=Plur
+definite	המקום	N(ה-,N:מקום)	Definite=Def
+def-pl	המקומות	N(ה-,N(N:מקום,-ות))	Definite=Def Number=Plur
+coord	והמקומות	N(=ו,N(ה-,N(N:מקום,-ות)))	Definite=Def Number=Plur
+plural	שולחנות	N(N:שולחן,-ות)	Number=Plur
+definite	השולחן	N(ה-,N:שולחן)	Definite=Def
+def-pl	השולחנות	N(ה-,N(N:שולחן,-ות))	Definite=Def Number=Plur
+coord	והשולחנות	N(=ו,N(ה-,N(N:שולחן,-ות)))	Definite=Def Number=Plur
+plural	חנויות	N(N:חנות,-ות)	Number=Plur
+definite	החנות	N(ה-,N:חנות)	Definite=Def
+def-pl	החנויות	N(ה-,N(N:חנות,-ות))	Definite=Def Number=Plur
+coord	והחנויות	N(=ו,N(ה-,N(N:חנות,-ות)))	Definite=Def Number=Plur
+plural	ערים	N(N:עיר,-ים)	Number=Plur
+definite	העיר	N(ה-,N:עיר)	Definite=Def
+def-pl	הערים	N(ה-,N(N:עיר,-ים))	Definite=Def Number=Plur
+coord	והערים	N(=ו,N(ה-,N(N:עיר,-ים)))	Definite=Def Number=Plur
+plural	מילים	N(N:מילה,-ים)	Number=Plur
+definite	המילה	N(ה-,N:מילה)	Definite=Def
+def-pl	המילים	N(ה-,N(N:מילה,-ים))	Definite=Def Number=Plur
+coord	והמילים	N(=ו,N(ה-,N(N:מילה,-ים)))	Definite=Def Number=Plur
+plural	מכוניות	N(N:מכונית,-ות)	Number=Plur
+definite	המכונית	N(ה-,N:מכונית)	Definite=Def
+def-pl	המכוניות	N(ה-,N(N:מכונית,-ות))	Definite=Def Number=Plur
+coord	והמכוניות	N(=ו,N(ה-,N(N:מכונית,-ות)))	Definite=Def Number=Plur
+plural	שנים	N(N:שנה,-ים)	Number=Plur
+definite	השנה	N(ה-,N:שנה)	Definite=Def
+def-pl	השנים	N(ה-,N(N:שנה,-ים))	Definite=Def Number=Plur
+coord	והשנים	N(=ו,N(ה-,N(N:שנה,-ים)))	Definite=Def Number=Plur
+plural	ילדות	N(N:ילדה,-ות)	Number=Plur
+definite	הילדה	N(ה-,N:ילדה)	Definite=Def
+def-pl	הילדות	N(ה-,N(N:ילדה,-ות))	Definite=Def Number=Plur
+coord	והילדות	N(=ו,N(ה-,N(N:ילדה,-ות)))	Definite=Def Number=Plur
+past-תי	כתבתי	V(V(Root:כתב,@Pa'al),-תי)	Tense=Past Person=1 Number=Sing
+past-נו	כתבנו	V(V(Root:כתב,@Pa'al),-נו)	Tense=Past Person=1 Number=Plur
+past-תם	כתבתם	V(V(Root:כתב,@Pa'al),-תם)	Tense=Past Person=2 Number=Plur
+past-ה	כתבה	V(V(Root:כתב,@Pa'al),-ה)	Tense=Past Person=3 Number=Sing
+past-ו	כתבו	V(V(Root:כתב,@Pa'al),-ו)	Tense=Past Person=3 Number=Plur
+past-תי	למדתי	V(V(Root:למד,@Pa'al),-תי)	Tense=Past Person=1 Number=Sing
+past-נו	למדנו	V(V(Root:למד,@Pa'al),-נו)	Tense=Past Person=1 Number=Plur
+past-תם	למדתם	V(V(Root:למד,@Pa'al),-תם)	Tense=Past Person=2 Number=Plur
+past-ה	למדה	V(V(Root:למד,@Pa'al),-ה)	Tense=Past Person=3 Number=Sing
+past-ו	למדו	V(V(Root:למד,@Pa'al),-ו)	Tense=Past Person=3 Number=Plur
+past-תי	שמרתי	V(V(Root:שמר,@Pa'al),-תי)	Tense=Past Person=1 Number=Sing
+past-נו	שמרנו	V(V(Root:שמר,@Pa'al),-נו)	Tense=Past Person=1 Number=Plur
+past-תם	שמרתם	V(V(Root:שמר,@Pa'al),-תם)	Tense=Past Person=2 Number=Plur
+past-ה	שמרה	V(V(Root:שמר,@Pa'al),-ה)	Tense=Past Person=3 Number=Sing
+past-ו	שמרו	V(V(Root:שמר,@Pa'al),-ו)	Tense=Past Person=3 Number=Plur
+past-תי	קראתי	V(V(Root:קרא,@Pa'al),-תי)	Tense=Past Person=1 Number=Sing
+past-נו	קראנו	V(V(Root:קרא,@Pa'al),-נו)	Tense=Past Person=1 Number=Plur
+past-תם	קראתם	V(V(Root:קרא,@Pa'al),-תם)	Tense=Past Person=2 Number=Plur
+past-ה	קראה	V(V(Root:קרא,@Pa'al),-ה)	Tense=Past Person=3 Number=Sing
+past-ו	קראו	V(V(Root:קרא,@Pa'al),-ו)	Tense=Past Person=3 Number=Plur
+past-תי	סגרתי	V(V(Root:סגר,@Pa'al),-תי)	Tense=Past Person=1 Number=Sing
+past-נו	סגרנו	V(V(Root:סגר,@Pa'al),-נו)	Tense=Past Person=1 Number=Plur
+past-תם	סגרתם	V(V(Root:סגר,@Pa'al),-תם)	Tense=Past Person=2 Number=Plur
+past-ה	סגרה	V(V(Root:סגר,@Pa'al),-ה)	Tense=Past Person=3 Number=Sing
+past-ו	סגרו	V(V(Root:סגר,@Pa'al),-ו)	Tense=Past Person=3 Number=Plur
+past-תי	פתחתי	V(V(Root:פתח,@Pa'al),-תי)	Tense=Past Person=1 Number=Sing
+past-נו	פתחנו	V(V(Root:פתח,@Pa'al),-נו)	Tense=Past Person=1 Number=Plur
+past-תם	פתחתם	V(V(Root:פתח,@Pa'al),-תם)	Tense=Past Person=2 Number=Plur
+past-ה	פתחה	V(V(Root:פתח,@Pa'al),-ה)	Tense=Past Person=3 Number=Sing
+past-ו	פתחו	V(V(Root:פתח,@Pa'al),-ו)	Tense=Past Person=3 Number=Plur
+past-תי	שמעתי	V(V(Root:שמע,@Pa'al),-תי)	Tense=Past Person=1 Number=Sing
+past-נו	שמענו	V(V(Root:שמע,@Pa'al),-נו)	Tense=Past Person=1 Number=Plur
+past-תם	שמעתם	V(V(Root:שמע,@Pa'al),-תם)	Tense=Past Person=2 Number=Plur
+past-ה	שמעה	V(V(Root:שמע,@Pa'al),-ה)	Tense=Past Person=3 Number=Sing
+past-ו	שמעו	V(V(Root:שמע,@Pa'al),-ו)	Tense=Past Person=3 Number=Plur
+past-תי	ישבתי	V(V(Root:ישב,@Pa'al),-תי)	Tense=Past Person=1 Number=Sing
+past-נו	ישבנו	V(V(Root:ישב,@Pa'al),-נו)	Tense=Past Person=1 Number=Plur
+past-תם	ישבתם	V(V(Root:ישב,@Pa'al),-תם)	Tense=Past Person=2 Number=Plur
+past-ה	ישבה	V(V(Root:ישב,@Pa'al),-ה)	Tense=Past Person=3 Number=Sing
+past-ו	ישבו	V(V(Root:ישב,@Pa'al),-ו)	Tense=Past Person=3 Number=Plur
+past-תי	אכלתי	V(V(Root:אכל,@Pa'al),-תי)	Tense=Past Person=1 Number=Sing
+past-נו	אכלנו	V(V(Root:אכל,@Pa'al),-נו)	Tense=Past Person=1 Number=Plur
+past-תם	אכלתם	V(V(Root:אכל,@Pa'al),-תם)	Tense=Past Person=2 Number=Plur
+past-ה	אכלה	V(V(Root:אכל,@Pa'al),-ה)	Tense=Past Person=3 Number=Sing
+past-ו	אכלו	V(V(Root:אכל,@Pa'al),-ו)	Tense=Past Person=3 Number=Plur
+past-תי	הלכתי	V(V(Root:הלך,@Pa'al),-תי)	Tense=Past Person=1 Number=Sing
+past-נו	הלכנו	V(V(Root:הלך,@Pa'al),-נו)	Tense=Past Person=1 Number=Plur
+past-תם	הלכתם	V(V(Root:הלך,@Pa'al),-תם)	Tense=Past Person=2 Number=Plur
+past-ה	הלכה	V(V(Root:הלך,@Pa'al),-ה)	Tense=Past Person=3 Number=Sing
+past-ו	הלכו	V(V(Root:הלך,@Pa'al),-ו)	Tense=Past Person=3 Number=Plur
+past-תי	רציתי	V(V(Root:רצה,@Pa'al),-תי)	Tense=Past Person=1 Number=Sing
+past-נו	רצינו	V(V(Root:רצה,@Pa'al),-נו)	Tense=Past Person=1 Number=Plur
+past-תם	רציתם	V(V(Root:רצה,@Pa'al),-תם)	Tense=Past Person=2 Number=Plur
+past-ה	רצתה	V(V(Root:רצה,@Pa'al),-ה)	Tense=Past Person=3 Number=Sing
+past-ו	רצו	V(V(Root:רצה,@Pa'al),-ו)	Tense=Past Person=3 Number=Plur
+past-תי	ראיתי	V(V(Root:ראה,@Pa'al),-תי)	Tense=Past Person=1 Number=Sing
+past-נו	ראינו	V(V(Root:ראה,@Pa'al),-נו)	Tense=Past Person=1 Number=Plur
+past-תם	ראיתם	V(V(Root:ראה,@Pa'al),-תם)	Tense=Past Person=2 Number=Plur
+past-ה	ראתה	V(V(Root:ראה,@Pa'al),-ה)	Tense=Past Person=3 Number=Sing
+past-ו	ראו	V(V(Root:ראה,@Pa'al),-ו)	Tense=Past Person=3 Number=Plur
+past-תי	שתיתי	V(V(Root:שתה,@Pa'al),-תי)	Tense=Past Person=1 Number=Sing
+past-נו	שתינו	V(V(Root:שתה,@Pa'al),-נו)	Tense=Past Person=1 Number=Plur
+past-תם	שתיתם	V(V(Root:שתה,@Pa'al),-תם)	Tense=Past Person=2 Number=Plur
+past-ה	שתתה	V(V(Root:שתה,@Pa'al),-ה)	Tense=Past Person=3 Number=Sing
+past-ו	שתו	V(V(Root:שתה,@Pa'al),-ו)	Tense=Past Person=3 Number=Plur
+past-תי	קניתי	V(V(Root:קנה,@Pa'al),-תי)	Tense=Past Person=1 Number=Sing
+past-נו	קנינו	V(V(Root:קנה,@Pa'al),-נו)	Tense=Past Person=1 Number=Plur
+past-תם	קניתם	V(V(Root:קנה,@Pa'al),-תם)	Tense=Past Person=2 Number=Plur
+past-ה	קנתה	V(V(Root:קנה,@Pa'al),-ה)	Tense=Past Person=3 Number=Sing
+past-ו	קנו	V(V(Root:קנה,@Pa'al),-ו)	Tense=Past Person=3 Number=Plur
+past-תי	עבדתי	V(V(Root:עבד,@Pa'al),-תי)	Tense=Past Person=1 Number=Sing
+past-נו	עבדנו	V(V(Root:עבד,@Pa'al),-נו)	Tense=Past Person=1 Number=Plur
+past-תם	עבדתם	V(V(Root:עבד,@Pa'al),-תם)	Tense=Past Person=2 Number=Plur
+past-ה	עבדה	V(V(Root:עבד,@Pa'al),-ה)	Tense=Past Person=3 Number=Sing
+past-ו	עבדו	V(V(Root:עבד,@Pa'al),-ו)	Tense=Past Person=3 Number=Plur
+past-תי	חשבתי	V(V(Root:חשב,@Pa'al),-תי)	Tense=Past Person=1 Number=Sing
+past-נו	חשבנו	V(V(Root:חשב,@Pa'al),-נו)	Tense=Past Person=1 Number=Plur
+past-תם	חשבתם	V(V(Root:חשב,@Pa'al),-תם)	Tense=Past Person=2 Number=Plur
+past-ה	חשבה	V(V(Root:חשב,@Pa'al),-ה)	Tense=Past Person=3 Number=Sing
+past-ו	חשבו	V(V(Root:חשב,@Pa'al),-ו)	Tense=Past Person=3 Number=Plur
+past-תי	אמרתי	V(V(Root:אמר,@Pa'al),-תי)	Tense=Past Person=1 Number=Sing
+past-נו	אמרנו	V(V(Root:אמר,@Pa'al),-נו)	Tense=Past Person=1 Number=Plur
+past-תם	אמרתם	V(V(Root:אמר,@Pa'al),-תם)	Tense=Past Person=2 Number=Plur
+past-ה	אמרה	V(V(Root:אמר,@Pa'al),-ה)	Tense=Past Person=3 Number=Sing
+past-ו	אמרו	V(V(Root:אמר,@Pa'al),-ו)	Tense=Past Person=3 Number=Plur
+past-תי	לבשתי	V(V(Root:לבש,@Pa'al),-תי)	Tense=Past Person=1 Number=Sing
+past-נו	לבשנו	V(V(Root:לבש,@Pa'al),-נו)	Tense=Past Person=1 Number=Plur
+past-תם	לבשתם	V(V(Root:לבש,@Pa'al),-תם)	Tense=Past Person=2 Number=Plur
+past-ה	לבשה	V(V(Root:לבש,@Pa'al),-ה)	Tense=Past Person=3 Number=Sing
+past-ו	לבשו	V(V(Root:לבש,@Pa'al),-ו)	Tense=Past Person=3 Number=Plur
+past-תי	מצאתי	V(V(Root:מצא,@Pa'al),-תי)	Tense=Past Person=1 Number=Sing
+past-נו	מצאנו	V(V(Root:מצא,@Pa'al),-נו)	Tense=Past Person=1 Number=Plur
+past-תם	מצאתם	V(V(Root:מצא,@Pa'al),-תם)	Tense=Past Person=2 Number=Plur
+past-ה	מצאה	V(V(Root:מצא,@Pa'al),-ה)	Tense=Past Person=3 Number=Sing
+past-ו	מצאו	V(V(Root:מצא,@Pa'al),-ו)	Tense=Past Person=3 Number=Plur
+past-תי	עמדתי	V(V(Root:עמד,@Pa'al),-תי)	Tense=Past Person=1 Number=Sing
+past-נו	עמדנו	V(V(Root:עמד,@Pa'al),-נו)	Tense=Past Person=1 Number=Plur
+past-תם	עמדתם	V(V(Root:עמד,@Pa'al),-תם)	Tense=Past Person=2 Number=Plur
+past-ה	עמדה	V(V(Root:עמד,@Pa'al),-ה)	Tense=Past Person=3 Number=Sing
+past-ו	עמדו	V(V(Root:עמד,@Pa'al),-ו)	Tense=Past Person=3 Number=Plur
+simple	אור
+simple	מים
+simple	שמש
+simple	ירח
+simple	כוכב
+simple	עין
+simple	ים
+simple	אדמה
+simple	דם
+simple	אב
+simple	יד
+simple	פה
+simple	דלת
+simple	לב
+simple	שן
+simple	אש
+simple	הר
+simple	עץ
+simple	רוח
+simple	שוק
+simple	זהב
+simple	עיר
+simple	שלג
+simple	לחם
+simple	גשם
+simple	טוב
+simple	שם
+simple	חלב
+simple	גג
+simple	אבן
+simple	אם
+simple	ראש
+simple	קול
+simple	שדה
+simple	חום
+simple	כסף
+simple	יום
+simple	אוזן
+simple	בנק
+simple	גן
+simple	שמן
+simple	כלי
+simple	חול
+simple	חוף
+simple	שער
+simple	לילה
+simple	אוויר
+simple	עשב
+simple	דרך
+simple	קיר
+challenge	צזבקים
+challenge	צזבקות
+challenge	צזבקתם
+challenge	צזבקתי
+challenge	צזבקנו
+challenge	דזנזים
+challenge	דזנזות
+challenge	דזנזתם
+challenge	דזנזתי
+challenge	דזנזנו
+challenge	לשזבים
+challenge	לשזבות
+challenge	לשזבתם
+challenge	לשזבתי
+challenge	לשזבנו
+challenge	בוכסכים
+challenge	בוכסכות
+challenge	בוכסכתם
+challenge	בוכסכתי
+challenge	בוכסכנו
+challenge	תרזפים
+challenge	תרזפות
+challenge	תרזפתם
+challenge	תרזפתי
+challenge	תרזפנו
+challenge	כזוצים
+challenge	כזוצות
+challenge	כזוצתם
+challenge	כזוצתי
+challenge	כזוצנו
+challenge	ניזכים
+challenge	ניזכות
+challenge	ניזכתם
+challenge	ניזכתי
+challenge	ניזכנו
+challenge	פזתפים
+challenge	פזתפות
+challenge	פזתפתם
+challenge	פזתפתי
+challenge	פזתפנו
+challenge	גזכזים
+challenge	גזכזות
+challenge	גזכזתם
+challenge	גזכזתי
+challenge	גזכזנו
+challenge	פזכצים
+challenge	פזכצות
+challenge	פזכצתם
+challenge	פזכצתי
+challenge	פזכצנו

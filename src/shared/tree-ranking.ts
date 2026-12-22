@@ -1,6 +1,6 @@
 // Score competing chart derivations before normalization or movement mutates their nodes.
-import { isFiniteVerbPhrase, isReportingVerb, propositionalNoun, selectsInfinitive, takesRecipientClause, type RawNode } from './tree-forms';
-import { fallbackLemmas, fallbackVerbReadings } from './tree-lexicon';
+import { clausalSubject, isFiniteVerbPhrase, isReportingVerb, markedInfinitive, propositionalNoun, selectsInfinitive, takesRecipientClause, type RawNode } from './tree-forms';
+import { fallbackLemmas, fallbackPos, fallbackVerbReadings } from './tree-lexicon';
 import { auxiliaryKey } from './tree-auxiliary';
 
 export interface ChartCandidate {
@@ -29,6 +29,24 @@ function hasPredicate(node: RawNode): boolean {
   return node.label === 'S' && node.children.some(hasPredicate);
 }
 
+// A comma and a final NP absorbed by an initial subordinate clause
+// can hide the matrix subject ("When they left Rome, the gates shut").
+function absorbedSubject(clause: RawNode) {
+  let tail = clause;
+  while (tail.children.length) {
+    if (tail.label === 'NP' && tail.children.at(-2)?.label === ',' && tail.children.at(-1)?.label === 'NP') return true;
+    tail = tail.children.at(-1)!;
+  }
+  return false;
+}
+
+function finitePredicate(node: RawNode) {
+  while (node.label === 'VP' && node.children[0]?.label === 'VP' && node.children.some(part => part.label === 'CC')) {
+    node = node.children[0];
+  }
+  return isFiniteVerbPhrase(node);
+}
+
 function structurePenalty(node: RawNode) {
   const parts = node.children;
   if (parts.length < 2) return 0;
@@ -37,9 +55,17 @@ function structurePenalty(node: RawNode) {
   if (node.label === 'SBAR' && last.label === 'S' && !hasPredicate(last)) return 3;
   if (['NP', 'ADVP', 'ADJP'].includes(node.label) && last.label === 'CC') return 3;
   if (node.label === 'S' && first.label === 'SBAR' && first.children[0]?.label === 'NP' && parts[1].label === 'S') return 3;
+  if (node.label === 'S' && (first.label === 'SBAR' || first.label === 'VP')) {
+    if (finitePredicate(parts[1]) && absorbedSubject(first)) return 4;
+    // Parsing the verb's object as an appositive before that comma
+    // leaves the same conflict on the other side of the split.
+    const [subject, predicate] = parts[1].children;
+    if (parts[1].label === 'S' && subject?.label === 'NP' && predicate && finitePredicate(predicate)
+      && first.children.at(-1)?.label !== ',' && absorbedSubject(subject)) return 3;
+  }
   if (node.label === 'S' && first.label === 'SBAR' && parts[1].label === 'VP'
     && /^(?:when|while|since|although|because|unless|after|before|if)$/u.test(firstWord(first))
-    && isFiniteVerbPhrase(parts[1])) {
+    && isFiniteVerbPhrase(parts[1]) && !clausalSubject(node)) {
     // An initial adjunct does not supply the subject of the following finite predicate.
     return 3;
   }
@@ -51,6 +77,20 @@ function structurePenalty(node: RawNode) {
   const coordinator = parts.findIndex(child => child.label === 'CC');
   if (coordinator > 0 && parts[coordinator + 1]?.label === 'VP') {
     const left = parts[coordinator - 1], right = parts[coordinator + 1];
+    const firstTag = left.children[0]?.label, secondTag = right.children[0]?.label;
+    if (left.label === 'VP' && firstTag && secondTag) {
+      // Coordinate like verb forms under a shared modal or infinitive.
+      const embedded = left.children.find(part => part.label === 'VP');
+      if (secondTag === 'VB' && embedded && (firstTag === 'MD' || markedInfinitive(embedded))
+        && !right.children.some(part => part.label === 'SBAR')) penalty += 2;
+      // A suffix-compatible noun after an object ("profits and losses")
+      // may compete with a verb. Check its frame and agreement together.
+      const mismatch = secondTag === 'VB' && /^(?:VBZ|VBD|VBG|VBN)$/u.test(firstTag)
+        || secondTag === 'VBZ' && /^(?:VB|VBD|VBG|VBN)$/u.test(firstTag);
+      if (mismatch && left.children.some(part => part.label === 'NP' || part.label === 'PP')
+        && right.children.slice(1).every(part => part.label === 'PP')
+        && fallbackPos(firstWord(right))?.some(([pos]) => pos === 'noun')) penalty += 2.5;
+    }
     let tail = left.children.at(-1);
     while (tail?.label === 'VP') tail = tail.children.at(-1);
     if (left.label === 'VP' && /^(?:VBG|VBZ|VBD)$/u.test(left.children[0]?.label) && right.children[0]?.label === 'VB'
@@ -79,7 +119,7 @@ function structurePenalty(node: RawNode) {
       const noun = child.children[1];
       if (noun?.label === 'NP' && noun.children[0]?.label !== 'NNP' && fallbackVerbReadings.has(firstWord(noun))) penalty += 2;
     }
-    if (previous.label === 'VP' && firstWord(previous) === 'to' && child.label === 'NP') penalty += 2;
+    if (previous.label === 'VP' && child.label === 'NP' && (firstWord(previous) === 'to' || markedInfinitive(previous))) penalty += 2;
     if (child.label === 'VP' && previous.label === 'ADVP' && firstWord(previous) === 'not'
       && child.children[0]?.label === 'VBG' && verb && !/^(?:be|is|are|was|were|am|been)$/u.test(firstWord(verb))) penalty += 1.6;
     if (child.label === 'PP' && previous.label === 'PP' && child.children.length > 1) {

@@ -51,7 +51,7 @@ export async function wordForEditing(source: ReturnType<typeof openWordSource>) 
 }
 
 // Give Mammoth temporary run styles on a copy. Only the generated IDs enter its style map.
-export async function formattedWordBody(files: Record<string, Uint8Array>) {
+export async function formattedWordBody(files: Record<string, Uint8Array>, printing = false) {
   const { cleanWritingHtml } = await import('./markdown');
   const xml = parseXml(files[main]);
   const styles = new Map<string, { family: string; size: number; id: string }>();
@@ -77,7 +77,16 @@ export async function formattedWordBody(files: Record<string, Uint8Array>) {
   const map = entries.map(({ id }) => `r.${id} => span[data-type='${id}']`);
   const copy = { ...files, [main]: strToU8(new XMLSerializer().serializeToString(xml)) };
   const root = document.createElement('div');
-  root.innerHTML = cleanWritingHtml(await wordHtml(copy, { styleMap: ['u => u', ...map] }));
+  root.innerHTML = cleanWritingHtml(await wordHtml(copy, { styleMap: ['u => u', ...map], printing }), false, printing);
+  if (printing) {
+    const drawings = [...xml.getElementsByTagNameNS(word, 'drawing')].filter(node => node.getElementsByTagNameNS('*', 'blip').length);
+    const images = root.querySelectorAll<HTMLImageElement>('img[src]');
+    if (drawings.length === images.length) images.forEach((image, index) => {
+      const extent = drawings[index].getElementsByTagNameNS('*', 'extent')[0];
+      const width = Number(extent?.getAttribute('cx')) / 9525;
+      if (width > 0 && width < 32768) image.width = Math.max(1, Math.round(width));
+    });
+  }
   for (const span of root.querySelectorAll<HTMLElement>('span[data-type^="LF"]')) {
     const style = entries[Number(span.dataset.type!.slice(2))];
     delete span.dataset.type;

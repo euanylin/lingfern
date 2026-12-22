@@ -9,10 +9,14 @@ import { pageSeo, renderPageHtml } from './shared/seo';
 import { requestLocale } from './shared/locale';
 import { assetHistorySchema, isBuildAsset, nextAssetHistory, type AssetHistory } from './workerAssetHistory';
 import { reusableChunks, type ChunkEntry } from './workerChunkReuse';
+import { publicDocRequest, serveDocument } from './docs/service';
+import { savedAsset } from './shared/docCache';
 
 const sw = self as unknown as ServiceWorkerGlobalScope & { lingfernPrecache: ChunkEntry[] };
 const precache = new PrecacheController();
 const matchPrecache = (url: string) => precache.matchPrecache(url);
+registerRoute(({ request, url }) => url.origin === sw.location.origin && publicDocRequest(request, url),
+  ({ request, url, event }) => serveDocument(request, url, event as FetchEvent));
 function serveCached(request: Request, response: Response) {
   if (request.headers.has('Range')) return createPartialResponse(request, response);
   // Previously installed packages may still carry the old download-only Markdown type.
@@ -94,8 +98,11 @@ sw.addEventListener('install', event => {
           await cache.put(cacheKey, rebuilt);
           continue;
         }
+        // Workbox stores these dictionary shards in Cache Storage. A second copy
+        // in the HTTP cache can evict the worker imports in small browser profiles.
+        const dictionary = /^\/assets\/morphology-(?:[a-z]+-)?data-/.test(new URL(url).pathname);
         const request = new Request(url, {
-          cache: url === cacheKey ? 'default' : 'reload', credentials: 'same-origin',
+          cache: dictionary ? 'no-store' : url === cacheKey ? 'default' : 'reload', credentials: 'same-origin',
           integrity: precache.getIntegrityForCacheKey(cacheKey), signal: downloads.signal,
         });
         await Promise.all(precache.strategy.handleAll({ event, request, params: { cacheKey } }));
@@ -144,7 +151,8 @@ registerRoute(({ request, url }) => url.origin === sw.location.origin && !url.se
     const cached = await (await caches.open(precache.strategy.cacheName)).match(url.href);
     if (cached) return cached;
   }
-  return fetch(request);
+  const saved = await savedAsset(url.pathname);
+  return saved ?? fetch(request);
 });
 registerRoute(({ request, url }) => request.mode === 'navigate' && url.origin === sw.location.origin && (pageRoute(url.pathname) || canonicalPagePath(url.pathname) || url.pathname === '/'), async ({ request, url }) => {
   const canonical = canonicalPagePath(url.pathname);

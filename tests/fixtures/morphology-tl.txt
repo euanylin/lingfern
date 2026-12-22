@@ -1,0 +1,301 @@
+# group / surface / structure / required features (tab-separated)
+um	sumulat	V(Root:sulat,<um>)	Voice=Act Aspect=Perf
+um-copy	sumusulat	V(V(*su,Root:sulat),<um>)	Voice=Act Aspect=Imp
+copy	susulat	V(*su,Root:sulat)	Voice=Act Aspect=Prosp
+um	tumakbo	V(Root:takbo,<um>)	Voice=Act Aspect=Perf
+um-copy	tumatakbo	V(V(*ta,Root:takbo),<um>)	Voice=Act Aspect=Imp
+copy	tatakbo	V(*ta,Root:takbo)	Voice=Act Aspect=Prosp
+um	kumain	V(Root:kain,<um>)	Voice=Act Aspect=Perf
+um-copy	kumakain	V(V(*ka,Root:kain),<um>)	Voice=Act Aspect=Imp
+copy	kakain	V(*ka,Root:kain)	Voice=Act Aspect=Prosp
+um	lumakad	V(Root:lakad,<um>)	Voice=Act Aspect=Perf
+um-copy	lumalakad	V(V(*la,Root:lakad),<um>)	Voice=Act Aspect=Imp
+copy	lalakad	V(*la,Root:lakad)	Voice=Act Aspect=Prosp
+um	bumili	V(Root:bili,<um>)	Voice=Act Aspect=Perf
+um-copy	bumibili	V(V(*bi,Root:bili),<um>)	Voice=Act Aspect=Imp
+copy	bibili	V(*bi,Root:bili)	Voice=Act Aspect=Prosp
+um	pumasok	V(Root:pasok,<um>)	Voice=Act Aspect=Perf
+um-copy	pumapasok	V(V(*pa,Root:pasok),<um>)	Voice=Act Aspect=Imp
+copy	papasok	V(*pa,Root:pasok)	Voice=Act Aspect=Prosp
+um	lumabas	V(Root:labas,<um>)	Voice=Act Aspect=Perf
+um-copy	lumalabas	V(V(*la,Root:labas),<um>)	Voice=Act Aspect=Imp
+copy	lalabas	V(*la,Root:labas)	Voice=Act Aspect=Prosp
+um	sumakay	V(Root:sakay,<um>)	Voice=Act Aspect=Perf
+um-copy	sumasakay	V(V(*sa,Root:sakay),<um>)	Voice=Act Aspect=Imp
+copy	sasakay	V(*sa,Root:sakay)	Voice=Act Aspect=Prosp
+um	tumingin	V(Root:tingin,<um>)	Voice=Act Aspect=Perf
+um-copy	tumitingin	V(V(*ti,Root:tingin),<um>)	Voice=Act Aspect=Imp
+copy	titingin	V(*ti,Root:tingin)	Voice=Act Aspect=Prosp
+um	lumipad	V(Root:lipad,<um>)	Voice=Act Aspect=Perf
+um-copy	lumilipad	V(V(*li,Root:lipad),<um>)	Voice=Act Aspect=Imp
+copy	lilipad	V(*li,Root:lipad)	Voice=Act Aspect=Prosp
+um	tumulog	V(Root:tulog,<um>)	Voice=Act Aspect=Perf
+um-copy	tumutulog	V(V(*tu,Root:tulog),<um>)	Voice=Act Aspect=Imp
+copy	tutulog	V(*tu,Root:tulog)	Voice=Act Aspect=Prosp
+um	tumawa	V(Root:tawa,<um>)	Voice=Act Aspect=Perf
+um-copy	tumatawa	V(V(*ta,Root:tawa),<um>)	Voice=Act Aspect=Imp
+copy	tatawa	V(*ta,Root:tawa)	Voice=Act Aspect=Prosp
+um	sumayaw	V(Root:sayaw,<um>)	Voice=Act Aspect=Perf
+um-copy	sumasayaw	V(V(*sa,Root:sayaw),<um>)	Voice=Act Aspect=Imp
+copy	sasayaw	V(*sa,Root:sayaw)	Voice=Act Aspect=Prosp
+um	kumanta	V(Root:kanta,<um>)	Voice=Act Aspect=Perf
+um-copy	kumakanta	V(V(*ka,Root:kanta),<um>)	Voice=Act Aspect=Imp
+copy	kakanta	V(*ka,Root:kanta)	Voice=Act Aspect=Prosp
+um	kumuha	V(Root:kuha,<um>)	Voice=Act Aspect=Perf
+um-copy	kumukuha	V(V(*ku,Root:kuha),<um>)	Voice=Act Aspect=Imp
+copy	kukuha	V(*ku,Root:kuha)	Voice=Act Aspect=Prosp
+um	tumayo	V(Root:tayo,<um>)	Voice=Act Aspect=Perf
+um-copy	tumatayo	V(V(*ta,Root:tayo),<um>)	Voice=Act Aspect=Imp
+copy	tatayo	V(*ta,Root:tayo)	Voice=Act Aspect=Prosp
+um	tumalon	V(Root:talon,<um>)	Voice=Act Aspect=Perf
+um-copy	tumatalon	V(V(*ta,Root:talon),<um>)	Voice=Act Aspect=Imp
+copy	tatalon	V(*ta,Root:talon)	Voice=Act Aspect=Prosp
+um	dumating	V(Root:dating,<um>)	Voice=Act Aspect=Perf
+um-copy	dumadating	V(V(*da,Root:dating),<um>)	Voice=Act Aspect=Imp
+copy	dadating	V(*da,Root:dating)	Voice=Act Aspect=Prosp
+um	umuwi	V(um-,Root:uwi)	Voice=Act Aspect=Perf
+um-copy	umuuwi	V(um-,V(*u,Root:uwi))	Voice=Act Aspect=Imp
+copy	uuwi	V(*u,Root:uwi)	Voice=Act Aspect=Prosp
+um	umakyat	V(um-,Root:akyat)	Voice=Act Aspect=Perf
+um-copy	umaakyat	V(um-,V(*a,Root:akyat))	Voice=Act Aspect=Imp
+copy	aakyat	V(*a,Root:akyat)	Voice=Act Aspect=Prosp
+um	umalis	V(um-,Root:alis)	Voice=Act Aspect=Perf
+um-copy	umaalis	V(um-,V(*a,Root:alis))	Voice=Act Aspect=Imp
+copy	aalis	V(*a,Root:alis)	Voice=Act Aspect=Prosp
+um	umibig	V(um-,Root:ibig)	Voice=Act Aspect=Perf
+um-copy	umiibig	V(um-,V(*i,Root:ibig))	Voice=Act Aspect=Imp
+copy	iibig	V(*i,Root:ibig)	Voice=Act Aspect=Prosp
+um	uminom	V(um-,Root:inom)	Voice=Act Aspect=Perf
+um-copy	umiinom	V(um-,V(*i,Root:inom))	Voice=Act Aspect=Imp
+copy	iinom	V(*i,Root:inom)	Voice=Act Aspect=Prosp
+um	bumasa	V(Root:basa,<um>)	Voice=Act Aspect=Perf
+um-copy	bumabasa	V(V(*ba,Root:basa),<um>)	Voice=Act Aspect=Imp
+copy	babasa	V(*ba,Root:basa)	Voice=Act Aspect=Prosp
+um	humanap	V(Root:hanap,<um>)	Voice=Act Aspect=Perf
+um-copy	humahanap	V(V(*ha,Root:hanap),<um>)	Voice=Act Aspect=Imp
+copy	hahanap	V(*ha,Root:hanap)	Voice=Act Aspect=Prosp
+um	sumagot	V(Root:sagot,<um>)	Voice=Act Aspect=Perf
+um-copy	sumasagot	V(V(*sa,Root:sagot),<um>)	Voice=Act Aspect=Imp
+copy	sasagot	V(*sa,Root:sagot)	Voice=Act Aspect=Prosp
+um	tumulong	V(Root:tulong,<um>)	Voice=Act Aspect=Perf
+um-copy	tumutulong	V(V(*tu,Root:tulong),<um>)	Voice=Act Aspect=Imp
+copy	tutulong	V(*tu,Root:tulong)	Voice=Act Aspect=Prosp
+um	gumawa	V(Root:gawa,<um>)	Voice=Act Aspect=Perf
+um-copy	gumagawa	V(V(*ga,Root:gawa),<um>)	Voice=Act Aspect=Imp
+copy	gagawa	V(*ga,Root:gawa)	Voice=Act Aspect=Prosp
+um	tumanggap	V(Root:tanggap,<um>)	Voice=Act Aspect=Perf
+um-copy	tumatanggap	V(V(*ta,Root:tanggap),<um>)	Voice=Act Aspect=Imp
+copy	tatanggap	V(*ta,Root:tanggap)	Voice=Act Aspect=Prosp
+um	lumipat	V(Root:lipat,<um>)	Voice=Act Aspect=Perf
+um-copy	lumilipat	V(V(*li,Root:lipat),<um>)	Voice=Act Aspect=Imp
+copy	lilipat	V(*li,Root:lipat)	Voice=Act Aspect=Prosp
+mag	nagbasa	V(nag-,Root:basa)	Voice=Act Aspect=Perf
+mag	nagbabasa	V(nag-,V(*ba,Root:basa))	Voice=Act Aspect=Imp
+mag	magbabasa	V(mag-,V(*ba,Root:basa))	Voice=Act Aspect=Prosp
+mag	nag-aral	V(nag-,Root:aral)	Voice=Act Aspect=Perf
+mag	nag-aaral	V(nag-,V(*a,Root:aral))	Voice=Act Aspect=Imp
+mag	mag-aaral	V(mag-,V(*a,Root:aral))	Voice=Act Aspect=Prosp
+mag	naglaro	V(nag-,Root:laro)	Voice=Act Aspect=Perf
+mag	naglalaro	V(nag-,V(*la,Root:laro))	Voice=Act Aspect=Imp
+mag	maglalaro	V(mag-,V(*la,Root:laro))	Voice=Act Aspect=Prosp
+mag	nagluto	V(nag-,Root:luto)	Voice=Act Aspect=Perf
+mag	nagluluto	V(nag-,V(*lu,Root:luto))	Voice=Act Aspect=Imp
+mag	magluluto	V(mag-,V(*lu,Root:luto))	Voice=Act Aspect=Prosp
+mag	naglinis	V(nag-,Root:linis)	Voice=Act Aspect=Perf
+mag	naglilinis	V(nag-,V(*li,Root:linis))	Voice=Act Aspect=Imp
+mag	maglilinis	V(mag-,V(*li,Root:linis))	Voice=Act Aspect=Prosp
+mag	nagtrabaho	V(nag-,Root:trabaho)	Voice=Act Aspect=Perf
+mag	nagtatrabaho	V(nag-,V(*ta,Root:trabaho))	Voice=Act Aspect=Imp
+mag	magtatrabaho	V(mag-,V(*ta,Root:trabaho))	Voice=Act Aspect=Prosp
+mag	nag-isip	V(nag-,Root:isip)	Voice=Act Aspect=Perf
+mag	nag-iisip	V(nag-,V(*i,Root:isip))	Voice=Act Aspect=Imp
+mag	mag-iisip	V(mag-,V(*i,Root:isip))	Voice=Act Aspect=Prosp
+mag	nagsulat	V(nag-,Root:sulat)	Voice=Act Aspect=Perf
+mag	nagsusulat	V(nag-,V(*su,Root:sulat))	Voice=Act Aspect=Imp
+mag	magsusulat	V(mag-,V(*su,Root:sulat))	Voice=Act Aspect=Prosp
+mag	nag-usap	V(nag-,Root:usap)	Voice=Act Aspect=Perf
+mag	nag-uusap	V(nag-,V(*u,Root:usap))	Voice=Act Aspect=Imp
+mag	mag-uusap	V(mag-,V(*u,Root:usap))	Voice=Act Aspect=Prosp
+mag	naglakad	V(nag-,Root:lakad)	Voice=Act Aspect=Perf
+mag	naglalakad	V(nag-,V(*la,Root:lakad))	Voice=Act Aspect=Imp
+mag	maglalakad	V(mag-,V(*la,Root:lakad))	Voice=Act Aspect=Prosp
+mag	naghintay	V(nag-,Root:hintay)	Voice=Act Aspect=Perf
+mag	naghihintay	V(nag-,V(*hi,Root:hintay))	Voice=Act Aspect=Imp
+mag	maghihintay	V(mag-,V(*hi,Root:hintay))	Voice=Act Aspect=Prosp
+mag	nagbilang	V(nag-,Root:bilang)	Voice=Act Aspect=Perf
+mag	nagbibilang	V(nag-,V(*bi,Root:bilang))	Voice=Act Aspect=Imp
+mag	magbibilang	V(mag-,V(*bi,Root:bilang))	Voice=Act Aspect=Prosp
+mag	nagbayad	V(nag-,Root:bayad)	Voice=Act Aspect=Perf
+mag	nagbabayad	V(nag-,V(*ba,Root:bayad))	Voice=Act Aspect=Imp
+mag	magbabayad	V(mag-,V(*ba,Root:bayad))	Voice=Act Aspect=Prosp
+mag	nagtinda	V(nag-,Root:tinda)	Voice=Act Aspect=Perf
+mag	nagtitinda	V(nag-,V(*ti,Root:tinda))	Voice=Act Aspect=Imp
+mag	magtitinda	V(mag-,V(*ti,Root:tinda))	Voice=Act Aspect=Prosp
+mag	nagtanim	V(nag-,Root:tanim)	Voice=Act Aspect=Perf
+mag	nagtatanim	V(nag-,V(*ta,Root:tanim))	Voice=Act Aspect=Imp
+mag	magtatanim	V(mag-,V(*ta,Root:tanim))	Voice=Act Aspect=Prosp
+mag	nagpunta	V(nag-,Root:punta)	Voice=Act Aspect=Perf
+mag	nagpupunta	V(nag-,V(*pu,Root:punta))	Voice=Act Aspect=Imp
+mag	magpupunta	V(mag-,V(*pu,Root:punta))	Voice=Act Aspect=Prosp
+mag	naglaba	V(nag-,Root:laba)	Voice=Act Aspect=Perf
+mag	naglalaba	V(nag-,V(*la,Root:laba))	Voice=Act Aspect=Imp
+mag	maglalaba	V(mag-,V(*la,Root:laba))	Voice=Act Aspect=Prosp
+mag	nagbukas	V(nag-,Root:bukas)	Voice=Act Aspect=Perf
+mag	nagbubukas	V(nag-,V(*bu,Root:bukas))	Voice=Act Aspect=Imp
+mag	magbubukas	V(mag-,V(*bu,Root:bukas))	Voice=Act Aspect=Prosp
+mag	nag-ayos	V(nag-,Root:ayos)	Voice=Act Aspect=Perf
+mag	nag-aayos	V(nag-,V(*a,Root:ayos))	Voice=Act Aspect=Imp
+mag	mag-aayos	V(mag-,V(*a,Root:ayos))	Voice=Act Aspect=Prosp
+mag	nagbantay	V(nag-,Root:bantay)	Voice=Act Aspect=Perf
+mag	nagbabantay	V(nag-,V(*ba,Root:bantay))	Voice=Act Aspect=Imp
+mag	magbabantay	V(mag-,V(*ba,Root:bantay))	Voice=Act Aspect=Prosp
+patient	sinulat	V(Root:sulat,<in>)	Focus=Patient Aspect=Perf
+patient	sinusulat	V(V(*su,Root:sulat),<in>)	Focus=Patient Aspect=Imp
+patient	binasa	V(Root:basa,<in>)	Focus=Patient Aspect=Perf
+patient	binabasa	V(V(*ba,Root:basa),<in>)	Focus=Patient Aspect=Imp
+patient	kinain	V(Root:kain,<in>)	Focus=Patient Aspect=Perf
+patient	kinakain	V(V(*ka,Root:kain),<in>)	Focus=Patient Aspect=Imp
+patient	tinawag	V(Root:tawag,<in>)	Focus=Patient Aspect=Perf
+patient	tinatawag	V(V(*ta,Root:tawag),<in>)	Focus=Patient Aspect=Imp
+patient	binukas	V(Root:bukas,<in>)	Focus=Patient Aspect=Perf
+patient	binubukas	V(V(*bu,Root:bukas),<in>)	Focus=Patient Aspect=Imp
+patient	hinanap	V(Root:hanap,<in>)	Focus=Patient Aspect=Perf
+patient	hinahanap	V(V(*ha,Root:hanap),<in>)	Focus=Patient Aspect=Imp
+patient	binili	V(Root:bili,<in>)	Focus=Patient Aspect=Perf
+patient	binibili	V(V(*bi,Root:bili),<in>)	Focus=Patient Aspect=Imp
+patient	dinalaw	V(Root:dalaw,<in>)	Focus=Patient Aspect=Perf
+patient	dinadalaw	V(V(*da,Root:dalaw),<in>)	Focus=Patient Aspect=Imp
+patient	ginawa	V(Root:gawa,<in>)	Focus=Patient Aspect=Perf
+patient	ginagawa	V(V(*ga,Root:gawa),<in>)	Focus=Patient Aspect=Imp
+patient	tinanim	V(Root:tanim,<in>)	Focus=Patient Aspect=Perf
+patient	tinatanim	V(V(*ta,Root:tanim),<in>)	Focus=Patient Aspect=Imp
+patient	pinili	V(Root:pili,<in>)	Focus=Patient Aspect=Perf
+patient	pinipili	V(V(*pi,Root:pili),<in>)	Focus=Patient Aspect=Imp
+patient	ginising	V(Root:gising,<in>)	Focus=Patient Aspect=Perf
+patient	ginigising	V(V(*gi,Root:gising),<in>)	Focus=Patient Aspect=Imp
+patient	hinugas	V(Root:hugas,<in>)	Focus=Patient Aspect=Perf
+patient	hinuhugas	V(V(*hu,Root:hugas),<in>)	Focus=Patient Aspect=Imp
+patient	tinahi	V(Root:tahi,<in>)	Focus=Patient Aspect=Perf
+patient	tinatahi	V(V(*ta,Root:tahi),<in>)	Focus=Patient Aspect=Imp
+patient	sinabi	V(Root:sabi,<in>)	Focus=Patient Aspect=Perf
+patient	sinasabi	V(V(*sa,Root:sabi),<in>)	Focus=Patient Aspect=Imp
+property	maganda	Adj(ma-,Root:ganda)
+property	mabuti	Adj(ma-,Root:buti)
+property	masama	Adj(ma-,Root:sama)
+property	masaya	Adj(ma-,Root:saya)
+property	malinis	Adj(ma-,Root:linis)
+property	mahirap	Adj(ma-,Root:hirap)
+property	mayaman	Adj(ma-,Root:yaman)
+property	mainit	Adj(ma-,Root:init)
+property	malamig	Adj(ma-,Root:lamig)
+property	malakas	Adj(ma-,Root:lakas)
+property	mataas	Adj(ma-,Root:taas)
+property	mababa	Adj(ma-,Root:baba)
+property	matamis	Adj(ma-,Root:tamis)
+property	mapait	Adj(ma-,Root:pait)
+property	makulay	Adj(ma-,Root:kulay)
+property	mapula	Adj(ma-,Root:pula)
+property	mahaba	Adj(ma-,Root:haba)
+property	matapang	Adj(ma-,Root:tapang)
+property	malayo	Adj(ma-,Root:layo)
+property	mabilis	Adj(ma-,Root:bilis)
+simple	araw
+simple	gabi
+simple	buwan
+simple	taon
+simple	linggo
+simple	tubig
+simple	apoy
+simple	lupa
+simple	hangin
+simple	dagat
+simple	ilog
+simple	bato
+simple	bundok
+simple	dahon
+simple	puno
+simple	saging
+simple	niyog
+simple	isda
+simple	itlog
+simple	kanin
+simple	tinapay
+simple	gatas
+simple	kape
+simple	asin
+simple	asukal
+simple	langit
+simple	bahay
+simple	pinto
+simple	bintana
+simple	anak
+simple	ama
+simple	ina
+simple	ate
+simple	kuya
+simple	lola
+simple	lolo
+simple	bata
+simple	guro
+simple	puso
+simple	mata
+simple	ulo
+simple	kamay
+simple	paa
+simple	dila
+simple	ngipin
+simple	baka
+simple	pusa
+simple	aso
+simple	damit
+simple	pera
+challenge	magtalbez
+challenge	maglefnu
+challenge	magrikzu
+challenge	magzarpo
+challenge	magbywud
+challenge	nagtalbez
+challenge	naglefnu
+challenge	nagrikzu
+challenge	nagzarpo
+challenge	nagbywud
+challenge	katalbez
+challenge	kalefnu
+challenge	karikzu
+challenge	kazarpo
+challenge	kabywud
+challenge	matalbez
+challenge	malefnu
+challenge	marikzu
+challenge	mazarpo
+challenge	mabywud
+challenge	patalbez
+challenge	palefnu
+challenge	parikzu
+challenge	pazarpo
+challenge	pabywud
+challenge	sintalbez
+challenge	sinlefnu
+challenge	sinrikzu
+challenge	sinzarpo
+challenge	sinbywud
+challenge	tumtalbez
+challenge	tumlefnu
+challenge	tumrikzu
+challenge	tumzarpo
+challenge	tumbywud
+challenge	kumtalbez
+challenge	kumlefnu
+challenge	kumrikzu
+challenge	kumzarpo
+challenge	kumbywud
+challenge	pagtalbez
+challenge	paglefnu
+challenge	pagrikzu
+challenge	pagzarpo
+challenge	pagbywud
+challenge	natalbez
+challenge	nalefnu
+challenge	narikzu
+challenge	nazarpo
+challenge	nabywud

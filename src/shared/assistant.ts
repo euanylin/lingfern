@@ -70,7 +70,13 @@ export function envelope(raw: string): unknown {
 
 export function containsCredential(value: string, keys: readonly string[] = []) {
   return keys.some(key => key.length >= 4 && (value.includes(key) || /["\\]/.test(key) && value.includes(JSON.stringify(key).slice(1,-1))))
-    || /(?:\b(?:sk-|gh[pousr]_|github_pat_|AIza|(?:x-)?api[-_ ]?key\s*[=:]|authorization\s*[:=]|bearer\s+)[\w.\-+/= ]{6,}|-----BEGIN [A-Z ]*PRIVATE KEY-----)/i.test(value);
+    || /(?:\b(?:sk-|lf_agent_|gh[pousr]_|github_pat_|AIza|(?:x-)?api[-_ ]?key\s*[=:]|authorization\s*[:=]|bearer\s+)[\w.\-+/= ]{6,}|-----BEGIN [A-Z ]*PRIVATE KEY-----)/i.test(value);
+}
+
+// Only local validation guidance belongs in a repair. Never forward raw
+// exceptions, old draft data or a provider's prose as instructions.
+export class PlanError extends Error {
+  constructor(code:string, readonly issue:string) { super(code); }
 }
 
 // No model-supplied status is proof of an editor transaction.
@@ -83,7 +89,8 @@ export function visibleAnswer(text: string) {
   // Reserve the short success labels for the application, including when a
   // provider echoes a previous confirmation in a different interface language.
   const receipt = /^(?:applied|लागू किया गया|aplicado|modifiche applicate|modifications appliquées|適用済み|angewendet|تم التطبيق|diterapkan|적용됨|изменения применены|alterações aplicadas)[.!。！\s]*$/iu;
-  if (zh.test(status) || en.test(status) || receipt.test(status)) throw Error('UNCONFIRMED_RESULT');
+  const claimedTool=/(?:我|本人)?已(?:经|經)?(?:成功)?(?:调用|調用|呼叫|執行|执行|接入|访问|存取|查[询詢]了|[获獲]取了|检索了|檢索了)|\bI(?:['’]ve| have)? (?:successfully )?(?:called|invoked|executed|ran|used|queried|accessed) (?:the |an? |your )?(?:[\w.-]+ )?(?:MCP|external tool|tool|server)\b/iu;
+  if (claimedTool.test(status) || zh.test(status) || en.test(status) || receipt.test(status)) throw Error('UNCONFIRMED_RESULT');
   return result;
 }
 

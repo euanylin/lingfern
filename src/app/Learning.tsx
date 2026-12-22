@@ -1,9 +1,8 @@
 import { useEffect, useImperativeHandle, useRef, useState, type Ref } from 'react';
 import { liveQuery } from 'dexie';
 import { attempts, beginCheck, claimSession, markExposure, releaseSession as releaseOwnedSession, sessionLockName, sessions, type Attempt, type Session } from '../data/db';
-import { contentLanguage, contentText } from '../locales';
+import { contentLanguage, contentText, messages } from '../locales';
 import { practiceLocale, type Locale } from '../shared/content';
-import { deletionCopy } from './DeleteRecord';
 import { copy } from './i18n';
 import type { OnlineDictionaryId } from './onlineDictionaries';
 
@@ -132,7 +131,7 @@ export default function Learning({ ref, onEntryRead, onArchive, owner, id, profi
   const message = error === 'CHECK_EXPOSED' ? t.checkUnavailable : error === 'CHECK_DEVICE' ? t.checkOriginalDevice : error === 'BUSY' ? t.busy : error === 'NOT_FOUND' ? t.missing : error === 'CONFLICT' ? t.conflict : error === 'READ' ? t.readError : t.saveError;
   if (!session || !initialAttempts.current && !session.recordsDeleted && error !== 'CHECK_DEVICE') return <section>{error ? <><h1>{t.learning}</h1><div className="error" role="alert"><p>{message}</p><button className="button" onClick={() => void load()}>{t.retry}</button></div></> : <p className="sr-only" role="status">{t.loading}</p>}</section>;
   const instructionLocale = practiceLocale(session.lesson, locale), title = <h1 lang={contentLanguage(session.lesson.title, instructionLocale)}>{contentText(session.lesson.title, instructionLocale)}</h1>;
-  if (session.recordsDeleted) return <>{title}<p>{deletionCopy[locale].archived}</p><a className="button" href="/progress">{t.progress}</a></>;
+  if (session.recordsDeleted) return <>{title}<p>{messages('historyDeletion')[locale].archived}</p><a className="button" href="/progress">{t.progress}</a></>;
   const checkIntro = session.lesson.mode === 'check' && session.status === 'active' && !session.checkStartedAt;
   const retryAndLeave = <div className="error" role="alert"><p>{message}</p><div className="action-row"><button className="button" onClick={() => void load()}>{t.retry}</button><a className="button back-button" href="/today" aria-label={t.finish}><span dir="ltr" aria-hidden="true">←</span></a></div></div>;
   if (error && (checkIntro || error !== 'BUSY' && blockingErrors.includes(error))) return <section>{title}{retryAndLeave}</section>;

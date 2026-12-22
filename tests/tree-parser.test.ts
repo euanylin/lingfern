@@ -5,7 +5,7 @@ import { createTreeParser } from '../src/data/treeParser';
 import holQuotes from './fixtures/hol-ccg-quotation-boundaries.json';
 import { quotedQuestionNode } from './fixtures/tree-reported-questions';
 
-vi.mock('../src/data/offline', () => ({ offlineGroupReady: vi.fn() }));
+vi.mock('../src/data/offline', () => ({ offlineGroupReady: vi.fn(), offlineGroups: [] }));
 vi.mock('../src/data/runtimeResources', () => ({ loadCachedRuntimeResources: vi.fn() }));
 
 test('waits for the catalogue before choosing installed models on a cold editor load', async () => {
@@ -17,7 +17,7 @@ test('waits for the catalogue before choosing installed models on a cold editor 
   expect(offlineGroupReady).not.toHaveBeenCalled();
   catalogue.resolve();
   await expect(pending).resolves.toBeUndefined();
-  expect(vi.mocked(offlineGroupReady).mock.calls).toEqual([['tree-stanza'], ['tree-constituency']]);
+  expect(vi.mocked(offlineGroupReady).mock.calls).toEqual([['tree-aj-bert'], ['tree-stanza'], ['tree-constituency']]);
 });
 
 test('reuses one installed phrase analysis and retries after a pack disappears', async () => {
@@ -68,6 +68,33 @@ test('tries the next installed engine after a malformed WH phrase and preserves 
     const diagram = await parser.parse('CO₂”', new AbortController().signal, 'constituency');
     expect(posts).toEqual(['CO₂”', 'CO₂”']);
     expect(diagram?.nodes.map(node => node.label)).toEqual(['NP', 'NN', 'CO₂', "''", '”']);
+  } finally { parser.dispose(); vi.unstubAllGlobals(); }
+});
+
+test('retries a surface-correct question when its proposed predicate cannot bind the WH phrase', async () => {
+  const posts: string[] = [];
+  class MockWorker extends EventTarget {
+    constructor(private url: string) { super(); }
+    postMessage() {
+      const first = this.url.includes('stanza');
+      posts.push(first ? 'stanza' : 'charniak');
+      const tree = first ? '(S1 (FRAG (NN Who) (NN are) (NN you)))'
+        : '(S1 (SBAR (WHNP (WP Who)) (S (VP (AUX are) (NP (PRP you))))))';
+      queueMicrotask(() => this.dispatchEvent(new MessageEvent('message', { data: tree })));
+    }
+    terminate() {}
+  }
+  vi.stubGlobal('Worker', MockWorker);
+  const parser = createTreeParser();
+  try {
+    vi.mocked(loadCachedRuntimeResources).mockResolvedValue(undefined);
+    vi.mocked(offlineGroupReady).mockResolvedValue(true);
+    const diagram = await parser.parse('Who are you', new AbortController().signal, 'xbar');
+    expect(posts).toEqual(['stanza', 'charniak']);
+    const labels = diagram!.nodes.map(node => node.label);
+    expect(labels).toContain('are₂');
+    expect(labels).toContain('t₁');
+    expect(labels.filter(label => label === 't₂')).toHaveLength(2);
   } finally { parser.dispose(); vi.unstubAllGlobals(); }
 });
 

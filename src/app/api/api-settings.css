@@ -21,15 +21,53 @@
   font-weight: 600;
   line-height: 1.4;
 }
-.api-key-heading {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 4px 12px;
-  margin-block: -8px;
+.api-settings .api-key-heading { margin-block-start: -8px; }
+.api-settings .api-key-controls > .writing-model-note { margin-block-start: 4px; }
+.api-settings .api-new-key .disclosure-clip { padding-block-start: 4px; }
+.api-settings .api-keys .writing-credentials { margin-inline: -12px; }
+/* Match the preferences page's row widths, keyboard, hover and touch feedback. */
+.api-settings .api-card:is(.api-connections,.api-assignments) { gap: 0; padding-block-end: 10px; }
+.api-settings :is(.api-connections,.api-assignments) > h2 { margin-block-end: 8px; }
+.api-settings .api-assignments .api-defaults { padding-inline: 0; }
+.api-settings .api-defaults > p { margin-block: 2px 12px; }
+.api-settings .api-assignments > .api-disclosure,
+.api-settings .api-connections > .api-tools { border-block-start: 1px solid var(--line); }
+.api-settings .api-card .api-disclosure > summary {
+  min-block-size: 52px;
+  font-size: .9375rem;
+  font-weight: 400;
 }
-.api-settings .api-saved-models { display: grid; gap: 8px; margin-block-start: 4px; }
+.api-settings .api-saved-models h3 { font: inherit; }
+.api-settings .api-saved-models .writing-model-group { padding-block: 4px 12px; }
+.api-settings .api-card.writing-model-sync { padding-block: 8px; }
+.api-settings .api-backup .writing-model-sync-body { padding-block: 6px 14px; }
+.api-settings .api-backup > summary[aria-disabled] { cursor: wait; }
+.api-settings .api-connections .mcp-servers { border: 0; padding-block: 4px 14px; }
+.api-settings .api-disclosure .agent-fields,
+.api-settings .api-connections .mcp-servers { gap: 12px; }
+.api-settings .api-disclosure .muted { font-size: .8125rem; line-height: 1.5; }
+.api-settings .api-disclosure .setting.setting-field { padding: 0; }
+.api-settings .api-disclosure :is(.agent-fields,.mcp-servers) > button {
+  min-block-size: 48px; font-size: .9375rem; font-weight: 500;
+  text-wrap: pretty; overflow-wrap: anywhere;
+}
+.api-settings .agent-settings .assistant-fields { container-type: inline-size; }
+@container (min-width: 32rem) {
+  .api-settings .agent-fields:has(> .mcp-endpoint-field):has(> .agent-prompt) {
+    grid-template-columns: minmax(0, 1fr) minmax(min-content, auto);
+  }
+  .api-settings .agent-fields > :not(.mcp-endpoint-field,.agent-prompt) { grid-column: 1 / -1; }
+  .api-settings .agent-fields > .mcp-endpoint-field { grid-column: 1; }
+  .api-settings .agent-fields > .mcp-endpoint-field ~ .agent-prompt { grid-column: 2; grid-row: 2; }
+}
+.api-settings .agent-fields .agent-prompt { display: inline-flex; justify-content: center; align-items: center; gap: 8px; }
+.api-settings .api-keys .writing-model-form .model-protocol { border-block: 1px solid var(--line); }
+.api-settings .api-disclosure .setting.setting-field .setting-trigger { min-block-size: 48px; }
+.api-settings .api-keys .writing-model-form > .primary,
+.api-settings .api-keys .writing-model-discover > .primary { justify-self: stretch; }
+.api-settings .writing-model-form .setting:has(+ .model-protocol) { margin-block-end: -12px; }
+.api-settings .api-keys .writing-model-manual { gap: 12px; }
+.api-settings .api-keys .writing-model-manual .primary { justify-self: stretch; }
 .api-settings :is(.writing-credential-rename, .writing-model-manual, .writing-model-sync-body) { gap: 12px; }
 .api-settings .setting {
   min-height: 52px;
@@ -42,7 +80,7 @@
   flex-wrap: nowrap;
 }
 .api-settings .setting > span:first-child { flex: 1; min-inline-size: 0; }
-.api-settings .setting .setting-trigger {
+.api-settings .setting:not(.setting-field) .setting-trigger {
   max-inline-size: 68%;
   padding-inline: 8px;
   text-align: end;
@@ -55,6 +93,18 @@
   line-height: 1.4;
 }
 .api-settings .setting-chevron { flex: none; }
+.api-defaults .setting-trigger bdi {
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden;
+}
+.api-defaults { container-type: inline-size; }
+.api-settings .api-defaults .setting { flex-wrap: nowrap; gap: 8px; }
+.api-settings .api-defaults .setting .setting-trigger { max-inline-size: 67%; }
+@container (max-width: 16rem) {
+  .api-settings .api-defaults .setting:has(.setting-trigger-detail) { flex-direction: column; gap: 0; align-items: stretch; }
+  .api-settings .api-defaults .setting:has(.setting-trigger-detail) .setting-trigger {
+    inline-size: 100%; max-inline-size: 100%; text-align: start;
+  }
+}
 
 .api-settings :is(.writing-model-form, .writing-credential-rename, .writing-model-discover) {
   padding: 0;
@@ -63,33 +113,13 @@
 .api-settings .writing-credential-rename { padding-block: 4px; }
 .api-settings .writing-model-discover { margin-block: 16px; scroll-margin-block-start: calc(var(--site-header-height, 64px) + 84px); }
 .api-settings .writing-credentials > li:last-child .writing-model-discover { margin-block-end: 0; }
-.api-settings label:not(.writing-model-filter):has(> input:is(.writing-secret, [inputmode=url], :not([type]))) {
-  display: grid;
-  align-items: center;
-  gap: 6px;
-  min-inline-size: 0;
-  font-size: 15px;
+.api-settings .writing-credentials, .api-settings .writing-saved-models { gap: 0; }
+.api-settings .writing-credentials > li + li, .api-settings .writing-saved-models > li + li {
+  border-block-start: 1px solid var(--line);
 }
-.api-settings input:is(.writing-secret, [inputmode=url], :not([type])) {
-  min-inline-size: 0;
-  min-block-size: 48px;
-  inline-size: 100%;
-  background: var(--button-surface);
-  border-color: transparent;
-}
-.api-settings input:is(.writing-secret, [inputmode=url], :not([type])):focus {
-  background: var(--button-hover);
-  border-color: transparent;
-}
-@media (pointer: coarse) {
-  .api-settings input:is(.writing-secret, [inputmode=url], :not([type])) { font-size: max(16px, 1rem); }
-}
-.api-settings .writing-credentials { gap: 8px; }
-.api-settings .writing-credential:not(:has(form)), .api-settings .writing-saved-models {
-  background: var(--button-surface);
-  border-radius: var(--corner-radius);
-}
-.api-settings .writing-saved-models { gap: 0; overflow: hidden; }
+.api-settings .writing-credential-rename,
+.api-settings .writing-credentials .writing-model-discover { margin-inline: 12px; }
+.api-settings .api-saved-models .writing-saved-models { margin-inline: -12px; }
 .api-settings .writing-saved-models > li {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 20px 44px;
@@ -97,17 +127,11 @@
 }
 .api-settings .writing-saved-models > li > button:last-child { grid-column: 3; }
 .api-settings .writing-saved-models > li > svg { color: var(--accent); }
-.api-settings .writing-credential[data-current]:not(:has(form)),
-.api-settings .writing-saved-models > li:has([aria-current]) { background: var(--selection); }
 .api-settings :is(.writing-saved-model, .writing-credential-open) {
   min-block-size: 56px;
   padding-inline: 12px;
-  --button-feedback: var(--interactive-hover);
 }
-.api-settings :is(.writing-saved-model[aria-current], .writing-credential-open[aria-expanded=true]) {
-  --button-rest-ink: var(--secondary-ink);
-  font-weight: 650;
-}
+.api-settings .writing-saved-model[aria-current] { --button-rest-ink: var(--secondary-ink); }
 .api-settings .writing-credential-open.button {
   grid-template-columns: minmax(0, 1fr) auto;
 }
@@ -127,6 +151,7 @@
   transform: translateY(-2px) rotate(45deg);
 }
 .writing-credential-open[aria-expanded=true] .api-disclosure-chevron {
+  border-color: var(--secondary-ink);
   transform: translateY(2px) rotate(225deg);
 }
 .api-settings .writing-icon-button.button {
@@ -191,7 +216,7 @@
   border-radius: 0;
 }
 .api-settings .writing-model-filter svg, .api-settings .writing-model-sync svg { width: 16px; height: 16px; flex: none; }
-:where(:root:not([data-pointer-input])) .api-settings :is(.writing-model-filter:focus-within, .writing-credential-open:focus-visible, .writing-saved-model:focus-visible) {
+:where(:root:not([data-pointer-input])) .api-settings .writing-model-filter:focus-within {
   outline: 2px solid var(--focus) !important;
   outline-offset: -2px;
 }
@@ -213,7 +238,6 @@
   gap: 6px;
   font-weight: 500;
 }
-.api-settings .writing-file:has(input:disabled) { opacity: .65; cursor: default; }
 .api-settings .writing-file:has(> input:focus-visible) {
   outline: 2px solid var(--focus);
   outline-offset: -2px;

@@ -1,4 +1,4 @@
-import { dark, fill, grow, idle, oval, part, shade, shine, stroke, tap, white } from './ink';
+import { dark, extend, fill, grow, idle, motif, oval, part, shade, shine, stroke, tap, white } from './ink';
 import type { Ink, Part, Point } from './work';
 
 export function coat(fur: string, bib: string, mark: string, eye = '#487368', extra: Record<string,string> = {}) {
@@ -9,9 +9,24 @@ export function pupil(id:string,parent:string,x:number,y:number,r:number,offset:
   return part(id,[
     oval(x,y,size,size*1.08,'$ink'),oval(x,y+size*.16,size*.79,size*.84,'$eye'),
     oval(x-size*.055,y-size*.095,size*(cat?.54:.67),size*.81,dark),
+    stroke(`M${x-size*.5} ${y+size*.6}q${size*.45} ${size*.42} ${size*.98} 0`,white,size*.12,.54),
     oval(x-size*.33,y-size*.43,size*.276,size*.276,white),
     oval(x+size*.36,y+size*.32,size*.145,size*.145,white,.91),
   ],[x,y],{parent,motion:[idle(0,3970+offset*311,offset*461%4500,{sy:-.996,easing:'blink'}),tap(0,0,0,{sy:-.36})]});
+}
+// A round hatchling eye gradually narrows along its outer corner. Keep
+// the iris, glints and blink on one pivot for the expression controls.
+export function watchful(id:string,parent:string,x:number,y:number,r:number,side=-1,tilt=15,phase=0):Part {
+  const at=(u:number,v:number)=>(x+u*r).toFixed(2)+' '+(y+v*r).toFixed(2);
+  return part(id,[
+    fill(`M${at(-1.28,0)}Q${at(-.35,-1.92)} ${at(1.28,0)}Q${at(0,2.08)} ${at(-1.28,0)}Z`,'$ink'),
+    oval(x,y,r*.8,r*.83,'$eye'),oval(x+r*side*.1,y-r*.12,r*.41,r*.76,dark),
+    fill(`M${at(-1.38,-.4)}Q${at(0,-1.48)} ${at(1.38,-.4)}Q${at(.1,-.83)} ${at(-1.38,-.4)}Z`,'$ink'),
+    oval(x-r*.32,y-r*.35,r*.237,r*.234,white),oval(x+r*.34,y+r*.36,r*.17,r*.12,white,.84),
+  ],[x,y],{parent,frames:[
+    {at:0,sx:1.12,sy:1.42},{at:.38,sx:1.04,sy:1.2,angle:-side*tilt*.21},
+    {at:1,sy:.76,angle:-side*tilt},{at:2,sy:.73,angle:-side*tilt},
+  ],motion:[idle(0,4510+phase*393,phase*680,{sy:-.985,easing:'blink'}),tap(0,0,60,{sy:-.4})]});
 }
 export function fluff(x:number,y:number,size:number, parent:string, id:string,color:string,angle=0): Part {
   const strands: Ink[]=[
@@ -28,31 +43,54 @@ export function crestMark(pivot: Point, parent: string, id='tuft'): Part {
     stroke('M1 -1L13 -9',white,1,.66),oval(0,0,3,3,'$inner')],[0,0],
   {parent,variant:'alternate',frames:[{at:0,x:pivot[0],y:pivot[1],sx:.65,sy:.65},{at:1,x:pivot[0],y:pivot[1]}],motion:[idle(5,3240,400),tap(16)]});
 }
-export const bodyMotion = [idle(0,3880,0,{sy:.019,sx:-.008}),tap(-1,-4,30,{sy:.04}),grow(-1,.04)];
+// Keep seated companions on their support. The chest breathes about the
+// ground and the head, ears, tail and reaching paws carry the gesture.
+export const bodyMotion = [idle(0,3880,0,{sy:.014}),tap(0,0,30,{sy:-.048}),grow(0,.027)];
+export function mature(id:string,parent:string,quarter:1|2|3|4,pivot:Point,paths:Ink[],angle:number,delay=0):Part{
+  return part(id,paths,pivot,{parent,frames:extend(quarter,-angle*1.8),
+    motion:[idle(angle*.15,3750+delay*5,400+delay),tap(angle,0,delay)]});
+}
+
+// A resting animal has a curved lid. Suppress the whole iris, including
+// expression overrides, until the face has actually started to wake.
+export function waking(eye:Part,r:number,until=.22):Part[]{
+  const [x,y]=eye.pivot!;
+  const d=`M${x-r} ${y-1}q${r} ${r*.9} ${2*r} 0`;
+  return [{...eye,frames:[{at:.04,opacity:0,sy:.065},{at:until*.64,sy:.42},{at:until}]},
+    part(eye.id+'-lid',[stroke(d,'$bib',3.64,.88),stroke(d,'$ink',1.9)],[x,y],{parent:eye.parent,
+      frames:[{at:.06},{at:until*.65,opacity:0,sy:.36}]})];
+}
 // A few glints to one side. Keep the space around the silhouette transparent.
 export function glints(x:number,y:number) {
   return part('glints',[
     fill('M0 -4Q.4 -.6 3.6 0Q.4 .6 0 4Q-.4 .6 -3.6 0Q-.4 -.6 0 -4Z','$light',.8),
     oval(-11,7,1.4,1.4,'$light',.73),oval(6,13,1.05,1.05,'$light',.68),
-  ],[0,0],{effect:true,frames:[{at:0,x,y:y+28,sx:.72,sy:.72},{at:1,x,y}],
+  ],[0,0],{effect:true,frames:[
+      {at:0,x:120+(x-120)*.68,y:166+(y-166)*.61,sx:.64,sy:.64,opacity:.71},
+      {at:.4,x:120+(x-120)*.81,y:166+(y-166)*.78,sx:.83,sy:.83,opacity:.86},{at:1,x,y}],
     motion:[idle(4,5390,740,{y:2.3}),tap(7,-7,0,{sx:.35,sy:.35})]});
 }
 // A planted paw has a broad, nearly flat underside, a soft instep and
 // short toe creases. Its ground line is five units below the centre.
-export const toe = (x:number,y:number,color:string) => [
-  fill(`M${x-11} ${y+2}c0 -5 5 -9 11 -9q10 0 11 9q0 3 -5 3h-12q-5 0 -5 -3Z`,color),
-  shade(`M${x-11} ${y+1}q9 4 22 0q0 4 -5 4h-12q-5 0 -5 -4Z`,.12),
-  stroke(`M${x-4} ${y+4}q-1 -3 1 -5m6 5q1 -3 -1 -5`,dark,1.1,.49),
-];
-
-// The shoulder narrows into the wrist and overlaps the top of the paw.
-// Seated cats, dogs and foxes share this front view.
-export function forepaw(x:number,y:number,short=false):Ink[] {
-  const h=short?24:36;
+export function toe(x:number,y:number,color:string):Ink[]{
+  const d=motif(x,y,0);
   return [
-    fill(`M${x-10} ${y-h}c-3 12 2 ${h-10} 1 ${h}h18c-1 -9 4 ${10-h} 1 -${h}q-9 -8 -20 0Z`,'$fur'),
-    shade(`M${x+7} ${y-h+3}q-2 12 -5 ${h-7}l7 2q0 -12 -2 ${5-h}Z`,.14),
-    stroke(`M${x-10} ${y-h+2}q-1 9 1 ${h-7}M${x+10} ${y-h+6}q1 5 -1 ${h-11}`,'$mark',1.45,.57),
+    fill(d('M-11 1Q-11 -4 -6 -5Q-2 -10 3 -6Q10 -6 11 1Q12 5 6 5L-6 5Q-11 5 -11 1Z'),color),
+    shade(d('M-11 1Q-7 4 -4 2Q0 4 4 2Q9 4 11 1Q11 5 6 5L-6 5Q-11 5 -11 1Z'),.15),
+    stroke(d('M-4 4Q-6 1 -3 -2M3 4Q5 1 3 -2'),dark,1.12,.48),
+  ];
+}
+
+// A curved shoulder tapers to the wrist. Let the inside edge turn
+// toward the chest, keeping a small gap between the two forelegs.
+export function forepaw(x:number,y:number,short=false):Ink[] {
+  const d=motif(x,y,0,x<115?1:-1,short?.695:1);
+  return [
+    fill(d('M-10 -32C-11 -22 -4 -15 -9 -2Q-1 4 8 -2C5 -16 17 -25 12 -36Q3 -48 -10 -32Z'),'$fur'),
+    shade(d('M11 -33Q16 -23 8 -15L7 -3L3 -5Q7 -18 11 -33Z'),.22),
+    shine(d('M-8 -32Q-5 -38 3 -36Q-3 -31 -3 -16Z'),.32),
+    stroke(d('M-10 -32Q-9 -23 -8 -18M12 -31Q13 -24 8 -15L7 -6'),'$mark',1.54,.69),
+    fill(d('M-8 -10Q-5 -6 0 -10L1 -7L6 -10L8 -3L-8 -3Z'),'$bib'),
     ...toe(x,y,'$bib'),
   ];
 }
@@ -63,11 +101,8 @@ export function marking(id:string,parent:string,pivot:Point,paths:Ink[],from:num
   return part(id,paths,pivot,{parent,frames:[{at:from,opacity:0},{at:to}],motion:[tap(0,0,60,{sx:.045,sy:.05})]});
 }
 
-// A late feature is an ordinary child part. Before maturity it cannot be
-// triggered by a tap. After emerging it moves with its anatomical parent.
-export function late(id:string,parent:string,pivot:Point,paths:Ink[],turn:number,delay=0):Part {
-  const at=1+delay/1000;
-  return part(id,paths,pivot,{parent,
-    frames:[{at,opacity:0,sx:.1,sy:.18,angle:-turn},{at:at+.32,sx:.73,sy:.7},{at:2}],
-    motion:[idle(turn*.12,3320+delay*7,300+delay),tap(turn,-1,delay),grow(-turn*.36,.09,delay)]});
+// The domed hatchling muzzle lengthens independently of the brow, jaw
+// hinge and throat. The nostrils and both contours share this timing.
+export function muzzle(young:string,adult:string,color:string):Ink {
+  return {...fill(young,color),morph:{from:.11,to:.87,d:adult}};
 }

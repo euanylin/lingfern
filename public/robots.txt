@@ -1,1 +1,2 @@
 Sitemap: https://lingfern.com/sitemap.xml
+Sitemap: https://lingfern.com/docs-sitemap.xml

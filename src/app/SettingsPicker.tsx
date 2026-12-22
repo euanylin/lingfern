@@ -1,5 +1,9 @@
 import { useEffect, useLayoutEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from 'react';
+import { followMotionPreference } from './motion';
 import { useExitPresence } from './DisclosurePanel';
+import { dismissOnScroll } from './dismissOnScroll';
+
+export { dismissOnScroll };
 
 type Viewport = { left: number; top: number; width: number; height: number };
 
@@ -54,72 +58,34 @@ export function fitPickerPopover(popup: HTMLElement, trigger: HTMLElement, prefe
   popup.style.top = pos.top + 'px';
 }
 
-export function dismissOnScroll(popup: HTMLElement, close: () => void, { update, onViewportScroll }: {
-  update?: () => void; onViewportScroll?: () => void;
-} = {}) {
-  const visual = window.visualViewport;
-  const openingScroll = new Map<EventTarget, { owner: Element; left: number; top: number }>();
-  for (let owner: Element | null = popup; owner; owner = owner.parentElement) openingScroll.set(owner, { owner, left: owner.scrollLeft, top: owner.scrollTop });
-  const page = document.scrollingElement;
-  if (page) openingScroll.set(document, { owner: page, left: page.scrollLeft, top: page.scrollTop });
-  const visualLeft = visual?.offsetLeft, visualTop = visual?.offsetTop;
-  const dismiss = (event: Event) => {
-    if (event.target instanceof Node && popup.contains(event.target)) return;
-    close();
-  };
-  const scrolled = (event: Event) => {
-    // Only ancestor scrolls move the trigger. A sibling editor may still be revealing its caret.
-    const initial = event.target && openingScroll.get(event.target);
-    if (!initial && event.target instanceof Element) return;
-    if (initial && initial.owner.scrollLeft === initial.left && initial.owner.scrollTop === initial.top) return;
-    // A narrow RTL settings panel can shift inline by a couple of pixels while
-    // opening the menu. Keep its keyboard focus through that layout correction.
-    // Gesture-driven scroll still dismisses via wheel/touch handlers below.
-    if (initial?.owner.matches('.writing-chat-settings') && initial.owner.scrollTop === initial.top
-        && Math.abs(initial.owner.scrollLeft - initial.left) <= 2) {
-      update?.();
-      return;
-    }
-    if (event.target === document && onViewportScroll && getComputedStyle(document.documentElement).overflowY === 'hidden') {
-      // iOS pans even a locked document as its keyboard changes the visual viewport.
-      onViewportScroll();
-      return;
-    }
-    if (event.target === visual && visual?.offsetLeft === visualLeft && visual?.offsetTop === visualTop) return;
-    dismiss(event);
-  };
-  let touch: Touch | undefined;
-  const touchStart = (event: TouchEvent) => { touch = event.target instanceof Node && popup.contains(event.target) ? undefined : event.touches[0]; };
-  const touchMove = (event: TouchEvent) => { const point = event.touches[0]; if (touch && point && Math.hypot(point.clientY - touch.clientY, point.clientX - touch.clientX) > 10) dismiss(event); };
-  // Attach scroll handlers after focus settles.
-  const frame = requestAnimationFrame(() => { update?.(); window.addEventListener('scroll', scrolled, true); });
-  window.addEventListener('wheel', dismiss, { capture: true, passive: true });
-  window.addEventListener('touchstart', touchStart, { capture: true, passive: true });
-  window.addEventListener('touchmove', touchMove, { capture: true, passive: true });
-  const viewportScrolled = onViewportScroll ?? scrolled;
-  visual?.addEventListener('scroll', viewportScrolled);
-  const writing = onViewportScroll && popup.closest('main.writing-workspace');
-  const observer = writing && new ResizeObserver(onViewportScroll);
-  if (writing && observer) observer.observe(writing);
-  return () => {
-    observer?.disconnect();
-    cancelAnimationFrame(frame);
-    window.removeEventListener('scroll', scrolled, true);
-    window.removeEventListener('wheel', dismiss, true);
-    window.removeEventListener('touchstart', touchStart, true);
-    window.removeEventListener('touchmove', touchMove, true);
-    visual?.removeEventListener('scroll', viewportScrolled);
-  };
-}
+type Option = { value: string; label: string; group?: string; actions?: ReactNode; detail?: string; preview?: ReactNode; lang?: string; palette?: string; keepOpen?: boolean };
 
-type Option = { value: string; label: string; detail?: string; preview?: ReactNode; lang?: string; palette?: string; keepOpen?: boolean };
-type Props = { alignToRowStart?: boolean; onOpen?: () => void; floating?: boolean; display?: string; displayDetail?: string; triggerRef?: RefObject<HTMLButtonElement | null>; label: string; options: Option[]; disabled?: boolean; pending?: boolean; variant?: 'setting' | 'field' | 'heading'; fieldIcon?: ReactNode; description?: string; footer?: ReactNode;
+// Headers are outside the options so keyboard navigation still indexes only choices.
+function optionGroups(options:Option[], render:(option:Option,index:number)=>ReactNode) {
+  if (!options.some(item=>item.group)) return options.map(render);
+  const result:ReactNode[] = [];
+  for (let start=0; start<options.length;) {
+    const group = options[start].group;
+    let end = start+1;
+    while (end<options.length && options[end].group===group) end++;
+    const rows = options.slice(start,end).map((option,i)=>render(option,start+i));
+    result.push(group ? <div role="group" key={options[start].value} aria-label={group}>
+      <div className="setting-group-label" aria-hidden="true">{group}</div>{rows}
+    </div> : rows);
+    start=end;
+  }
+  return result;
+}
+type Props = { alignToRowStart?: boolean; onOpen?: () => void; floating?: boolean; display?: string; displayDetail?: string; triggerRef?: RefObject<HTMLButtonElement | null>; label: string; options: Option[]; disabled?: boolean; pending?: boolean; variant?: 'setting' | 'field' | 'heading' | 'button'; fieldIcon?: ReactNode; description?: string; footer?: ReactNode;
   menuTitle?: string; overview?: { back: string; render: (showChoices: () => void) => ReactNode };
 } & ({ multiple?: false; value: string; onChange: (value: string) => void } | { multiple: true; value: string[]; onChange: (value: string[]) => void });
 
 export function SettingsPicker(props: Props) {
   const { label, value, options, disabled = false, pending, variant = 'setting', description, footer } = props;
-  const dialog = footer !== undefined || !!props.overview || options.some(option => option.keepOpen);
+  // Rows with interactive siblings use a dialog of ordinary buttons. A listbox
+  // cannot contain focusable controls inside its options.
+  const managed = options.some(option=>option.actions != null);
+  const dialog = managed || footer !== undefined || !!props.overview || options.some(option => option.keepOpen);
   const [choosing, setChoosing] = useState(false);
   // While a new model is being saved, keep the list in place. Rendering
   // the old overview here would cancel its animation on the live update.
@@ -193,10 +159,10 @@ export function SettingsPicker(props: Props) {
       const limit = props.floating ? height : Math.min(340, height);
       const room = visualOptions || props.menuTitle || (editor && (dialog || variant === 'field')) ? Math.max(Math.min(294, height), spaceBesideTrigger)
         : props.floating && popup.closest('.writing-page') ? Math.max(56, spaceBesideTrigger)
-        : Math.min(viewport.height * .7, Math.max(editor ? 148 : 56, spaceBesideTrigger));
+        : Math.min(viewport.height * .7, Math.max(editor || variant === 'button' ? 148 : 56, spaceBesideTrigger));
       popup.style.maxHeight = Math.min(limit, room) + 'px';
       if (centerSelected) {
-        const option = scroller.querySelectorAll<HTMLButtonElement>('[role=option]')[selected];
+        const option = scroller.querySelectorAll<HTMLButtonElement>('.setting-choice')[selected];
         if (option) scroller.scrollTop = Math.max(0, option.offsetTop + (option.offsetHeight - scroller.clientHeight) / 2);
       }
       const rtl = getComputedStyle(trigger.current).direction === 'rtl';
@@ -222,21 +188,31 @@ export function SettingsPicker(props: Props) {
     const page = open ? (onOverview ? 'overview' : 'list') : null;
     update(page === 'list' && previous !== 'list' && !props.multiple);
     previousPage.current = page;
-    const transitions: Animation[] = [];
-    // Lay out the anchored menu once, then slide just its contents.
-    if (props.menuTitle && page && previous && previous !== page && document.documentElement.hasAttribute('data-pointer-input')
-      && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    // Keep live option updates from restarting the slide. On a quick return
+    // the scroll pane is shared by both pages, so continue from its live pose.
+    if (props.menuTitle && page !== previous) {
+      const slide = page && previous && document.documentElement.hasAttribute('data-pointer-input')
+        && !matchMedia('(prefers-reduced-motion: reduce)').matches;
       const rtl = getComputedStyle(popup).direction === 'rtl';
-      const timing = { duration: 190, easing: 'cubic-bezier(.23,1,.32,1)' };
-      for (const child of Array.from(popup.children)) transitions.push(child.animate(
-        [{ opacity: 0, transform: `translateX(${rtl === onOverview ? 12 : -12}px)` }, { opacity: 1, transform: 'none' }], timing));
+      for (const child of popup.children) {
+        const running = child.getAnimations().find(animation => animation.id === 'picker-page');
+        const style = running && getComputedStyle(child);
+        const opacity = style?.opacity ?? .55;
+        const transform = style?.transform ?? `translateX(${rtl === onOverview ? 10 : -10}px)`;
+        running?.cancel();
+        if (slide) followMotionPreference(child.animate([{ opacity, transform }, { opacity: 1, transform: 'none' }],
+          { id: 'picker-page', duration: 180, easing: 'cubic-bezier(.23,1,.32,1)' }));
+      }
     }
     const visual = window.visualViewport;
     const reposition = () => update();
+    // Inline actions can change the menu size without resizing the viewport.
+    const observer = managed ? new ResizeObserver(reposition) : undefined;
+    observer?.observe(popup);
     window.addEventListener('resize', reposition);
     visual?.addEventListener('resize', reposition);
     const stopRepositioning = () => {
-      for (const animation of transitions) animation.cancel();
+      observer?.disconnect();
       window.removeEventListener('resize', reposition);
       visual?.removeEventListener('resize', reposition);
     };
@@ -247,10 +223,10 @@ export function SettingsPicker(props: Props) {
       setOpen(false);
     }, { update });
     return () => { stopDismiss(); stopRepositioning(); };
-  }, [open, present, selected, options, props.multiple, variant, props.floating, props.alignToRowStart, visualOptions, dialog, onOverview, props.menuTitle]);
+  }, [open, present, selected, options, props.multiple, variant, props.floating, props.alignToRowStart, visualOptions, dialog, managed, onOverview, props.menuTitle]);
   function focusOption(index: number) {
     if (!menu.current || !scroll.current) return;
-    const scroller = scroll.current, option = menu.current.querySelectorAll<HTMLButtonElement>('[role=option]')[index];
+    const scroller = scroll.current, option = menu.current.querySelectorAll<HTMLButtonElement>('.setting-choice')[index];
     if (!option || document.activeElement === option) return;
     option.focus({ preventScroll: true });
     if (option.offsetTop < scroller.scrollTop) scroller.scrollTop = option.offsetTop;
@@ -263,11 +239,11 @@ export function SettingsPicker(props: Props) {
         scroll.current?.querySelector<HTMLElement>('[data-initial-focus]')?.focus({ preventScroll: true });
       return;
     }
-    if (dialog && menu.current?.contains(document.activeElement) && !scroll.current?.contains(document.activeElement)) return;
+    if (dialog && menu.current?.contains(document.activeElement) && (managed || !scroll.current?.contains(document.activeElement))) return;
     const index = Math.min(focusIndex, options.length - 1);
     if (index !== focusIndex) setFocusIndex(index);
     focusOption(index);
-  }, [open, blocked, focusIndex, options, dialog, onOverview]);
+  }, [open, blocked, focusIndex, options, dialog, onOverview, managed]);
 
   function show(index?: number) {
     if (blocked || pending) return;
@@ -309,7 +285,7 @@ export function SettingsPicker(props: Props) {
     if (next >= 0) {
       event.preventDefault();
       if (!open) show(next);
-      else if (next === focusIndex) focusOption(next);
+      else if (managed || next === focusIndex) focusOption(next);
       else setFocusIndex(next);
     }
     else if (event.key === 'Escape' && open) {
@@ -319,16 +295,17 @@ export function SettingsPicker(props: Props) {
     }
   }
   // Focus before Safari dispatches blur and click.
-  const triggerButton = <button ref={trigger} className="setting-trigger" type="button" data-value={props.multiple ? props.value.join(',') : value} disabled={blocked} aria-disabled={pending || undefined} aria-label={variant === 'heading' ? selectedText : `${label}: ${selectedText}`} aria-describedby={descriptions || undefined} aria-haspopup={dialog ? 'dialog' : 'listbox'} aria-expanded={open} aria-controls={`${id}-options`} onPointerDown={() => trigger.current?.focus({ preventScroll: true })} onMouseDown={event => event.preventDefault()} onClick={toggle} onKeyDown={event => move(event, selected)}>
+  const triggerButton = <button ref={trigger} className={variant === 'button' ? 'button' : 'setting-trigger'} type="button" data-value={props.multiple ? props.value.join(',') : value} disabled={blocked} aria-disabled={pending || undefined} aria-label={variant === 'heading' ? selectedText : `${label}: ${selectedText}`} aria-describedby={descriptions || undefined} aria-haspopup={dialog ? 'dialog' : 'listbox'} aria-expanded={open} aria-controls={`${id}-options`} onPointerDown={() => trigger.current?.focus({ preventScroll: true })} onMouseDown={event => event.preventDefault()} onClick={toggle} onKeyDown={event => move(event, selected)}>
+      {variant === 'button' && <span>{label}</span>}
       {variant === 'field' && <span className="setting-field-label" aria-hidden="true">{props.fieldIcon ?? label}</span>}
       <span>
         <bdi lang={options[selected]?.lang}>{selectedText}</bdi>
         {displayDetail && <small id={`${id}-detail`} className="setting-trigger-detail" dir="auto">{displayDetail}</small>}
       </span>
-      {variant !== 'field' && <span className="setting-chevron" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" focusable="false"><path d="m6 9 6 6 6-6"/></svg></span>}
+      {(variant === 'setting' || variant === 'heading') && <span className="setting-chevron" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" focusable="false"><path d="m6 9 6 6 6-6"/></svg></span>}
     </button>;
   return <div className={`setting${variant === 'field' ? ' setting-field' : ''}`} ref={root} onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false); }}>
-    {variant !== 'heading' && <span className={variant !== 'setting' ? 'sr-only' : undefined}><span>{label}</span>{description && <small id={`${id}-description`} className="setting-description">{description}</small>}</span>}
+    {(variant === 'setting' || variant === 'field') && <span className={variant !== 'setting' ? 'sr-only' : undefined}><span>{label}</span>{description && <small id={`${id}-description`} className="setting-description">{description}</small>}</span>}
     {variant === 'heading' ? <h1>{triggerButton}</h1> : triggerButton}
     {present && <div ref={menu} id={`${id}-options`} className="setting-menu" data-titled={!!props.menuTitle || undefined} data-visual={visualOptions || undefined} popover={props.floating ? 'manual' : undefined} data-open={open} inert={!open || blocked} aria-hidden={!open || blocked} role={dialog ? 'dialog' : 'listbox'} aria-label={label} aria-busy={pending || undefined} aria-multiselectable={!dialog && props.multiple || undefined}
       onKeyDown={event => { if (dialog && event.key === 'Escape' && !event.defaultPrevented) move(event, focusIndex); }}>
@@ -337,9 +314,21 @@ export function SettingsPicker(props: Props) {
           onMouseDown={event => event.preventDefault()} onClick={() => setChoosing(false)}>
           <svg viewBox="0 0 20 20" aria-hidden="true"><path d="m12 5-5 5 5 5"/></svg>{props.menuTitle}
         </button> : <div className="setting-menu-title">{props.menuTitle}</div>)}
-      <div ref={scroll} className="setting-menu-scroll" role={dialog && !overview ? 'listbox' : undefined} aria-label={dialog && !overview ? label : undefined} aria-multiselectable={dialog && props.multiple || undefined} tabIndex={-1} onKeyDown={event => { if (event.target === event.currentTarget) move(event, focusIndex); }}>
+      <div ref={scroll} className="setting-menu-scroll" role={dialog && !overview && !managed ? 'listbox' : undefined} aria-label={dialog && !overview ? label : undefined} aria-multiselectable={dialog && props.multiple || undefined} tabIndex={-1} onKeyDown={event => { if (event.target === event.currentTarget) move(event, focusIndex); }}>
         {/* Keep Safari focus in the menu until click. */}
-        {overview ? overview.render(() => { setFocusIndex(selected); setChoosing(true); }) : options.map((option, index) => <button key={option.value} type="button" role="option" tabIndex={dialog && index === focusIndex ? 0 : -1} disabled={blocked} aria-disabled={pending || undefined} data-value={option.value} aria-selected={isSelected(option)} onMouseDown={event => event.preventDefault()} onClick={() => choose(option, index)} onKeyDown={event => move(event, index)}><span className="setting-check" aria-hidden="true">{isSelected(option) && <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m3 8 3 3 7-8"/></svg>}</span>{option.palette && <span aria-hidden="true" className="palette-swatches" data-palette={option.palette}/>}{option.preview}<bdi lang={option.lang}>{option.label}</bdi>{option.detail && <small className="setting-option-detail">{option.detail}</small>}</button>)}
+        {overview ? overview.render(() => { setFocusIndex(selected); setChoosing(true); }) : optionGroups(options,(option, index) => {
+          const choice = <button key={option.value} type="button" className="setting-choice" data-value={option.value}
+            role={managed ? undefined : 'option'} aria-pressed={managed ? isSelected(option) : undefined}
+            aria-selected={managed ? undefined : isSelected(option)} tabIndex={managed || dialog && index === focusIndex ? 0 : -1}
+            disabled={blocked} aria-disabled={pending || undefined} onMouseDown={event => event.preventDefault()}
+            onClick={() => choose(option, index)} onKeyDown={event => move(event, index)}>
+            <span className="setting-check" aria-hidden="true">{isSelected(option) && <svg className="setting-check-mark" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m3 8 3 3 7-8"/></svg>}</span>
+            {option.palette && <span aria-hidden="true" className="palette-swatches" data-palette={option.palette}/>}
+            {option.preview}<bdi lang={option.lang}>{option.label}</bdi>
+            {option.detail && <small className="setting-option-detail">{option.detail}</small>}
+          </button>;
+          return option.actions ? <div className="setting-choice-row" key={option.value}>{choice}{option.actions}</div> : choice;
+        })}
       </div>
       {footer}
     </div>}

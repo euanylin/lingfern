@@ -32,7 +32,7 @@ async function boot() {
   const initial = root.dataset.publicPage;
   if (initial && document.documentElement.lang !== initialInterface.locale) document.documentElement.dataset.localePending = '';
   else delete document.documentElement.dataset.localePending;
-  applyInterfaceDisplay(initialInterface.locale, initialInterface.desktopNavDisplay, initialInterface.mobileNavDisplay);
+  applyInterfaceDisplay(initialInterface.locale, initialInterface.desktopNavDisplay, initialInterface.mobileNavDisplay, initialInterface.followBrowser);
   applyAppearance(initialInterface.theme, initialInterface.palette);
   try { await loadUiLocale(initialInterface.locale); } catch { /* App.load offers retry. */ }
   document.documentElement.lang = initialInterface.locale;

@@ -104,8 +104,14 @@ test('diagonal glides move both axes without switching the dominant axis', async
   await expect(source).toBeEnabled();
   await source.fill(long);
   await source.press('Enter');
-  for (let index = 0; index < 7; index++) await page.getByRole('button', { name: '放大' }).click();
+  await expect(page.getByRole('treeitem', { name: 'door', exact: true })).toBeVisible();
   const card = page.locator('.tree-scroll');
+  // Reserve space for all three deltas, regardless of the generated tree's depth.
+  const range=()=>card.evaluate(element=>element.scrollHeight-element.clientHeight);
+  for (let index=0;index<15 && await range()<170;index++) {
+    await page.getByRole('button', { name: '放大' }).click();
+  }
+  expect(await range()).toBeGreaterThanOrEqual(170);
   await card.scrollIntoViewIfNeeded();
   await card.evaluate(element => { element.scrollTop = 0; });
   const box = (await card.boundingBox())!;

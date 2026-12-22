@@ -22,7 +22,7 @@ const privateDescriptions: Readonly<Record<string, keyof typeof seoCopy.en>> = {
   '/library/saved': 'saved',
   '/library/history': 'history',
   '/settings': 'settings',
-  '/settings/api': 'api',
+  '/settings/assistant': 'api',
   '/settings/growth': 'growth',
 };
 

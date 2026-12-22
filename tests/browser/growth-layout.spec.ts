@@ -18,7 +18,9 @@ async function assertLayout(page:Page) {
 
 for(const locale of localeSchema.options)test.describe('growth · '+locale,()=>{
   test.use({locale,hasTouch:true,colorScheme:locale==='zh-Hans'?'light':'dark',reducedMotion:'reduce',viewport:{width:320,height:640}});
-  test('shared controls fit and respond to keyboard and touch',async({page})=>{
+  test('shared controls fit and respond to keyboard and touch',async({page,browserName})=>{
+    // macOS WebKit uses Option+Tab to include links and buttons.
+    const tabKey=browserName==='webkit' && process.platform==='darwin'?'Alt+Tab':'Tab';
     const t=languagePacks[locale].growth;
     await page.goto('/today');
     await expect(page.locator('.today-growth [data-art=boston-fern]')).toBeVisible();
@@ -40,8 +42,8 @@ for(const locale of localeSchema.options)test.describe('growth · '+locale,()=>{
     await expect(page.locator('html')).toHaveAttribute('lang',locale);
     await assertLayout(page);
     await entry.focus();
-    await page.keyboard.press('Tab');await expect(page.locator('.settings-start-link')).toBeFocused();
-    await page.keyboard.press('Shift+Tab');await expect(entry).toBeFocused();
+    await page.keyboard.press(tabKey);await expect(page.locator('.settings-start-link')).toBeFocused();
+    await page.keyboard.press('Shift+'+tabKey);await expect(entry).toBeFocused();
     await page.keyboard.press('Enter');await expect(page).toHaveURL(/\/settings\/growth$/);
     await expect(page.locator('dialog[open]')).toHaveCount(0);
     const dialog=page.locator('.growth-studio');
@@ -70,7 +72,7 @@ for(const locale of localeSchema.options)test.describe('growth · '+locale,()=>{
         })).toBeGreaterThanOrEqual(0);
         await page.setViewportSize({width:320,height:640});
         // Focus through the controls as a keyboard user, avoiding the sticky action bar.
-        await dialog.locator('.growth-file .setting-trigger').press('Tab');
+        await dialog.locator('.growth-file .setting-trigger').press(tabKey);
         const field=dialog.locator('.growth-paste textarea');
         await expect(field).toBeFocused();
         await expect.poll(()=>field.evaluate(e=>{
@@ -114,8 +116,8 @@ for(const locale of localeSchema.options)test.describe('growth · '+locale,()=>{
     const rest=await surface();
     await composer.locator('textarea').tap();
     await expect.poll(surface).toEqual(rest);
-    await page.keyboard.press('Shift+Tab');
-    await page.keyboard.press('Tab');
+    await page.keyboard.press('Shift+'+tabKey);
+    await page.keyboard.press(tabKey);
     await expect.poll(surface).toEqual(rest);
     await assertLayout(page);
     await dialog.locator('.writing-add-model').tap();
@@ -399,9 +401,18 @@ test('visual menu scrolls in the page, follows the keyboard and persists each se
     }
     await page.locator('.growth-bottom .primary').click();
     await expect(page).toHaveURL(/\/settings$/);
-    await page.goto('/today');
-    await expect(page.locator('.today-growth [data-art="'+id+'"]')).toBeVisible();
-    await expect(page.locator('.today-growth clipPath')).toBeAttached();
+    // Return through the site navigation before checking the persisted
+    // illustration on a fresh load. Don't tear down a mounting settings page.
+    await page.locator('nav a[href="/today"]:visible').first().click();
+    const selected=page.locator('.today-growth [data-art="'+id+'"]');
+    await expect(selected).toBeVisible();
+    await page.reload();
+    await expect(selected).toBeVisible();
+    const scene=page.locator('.today-growth [data-scene="'+values[2]+'"]');
+    await expect(scene.locator('clipPath')).toHaveCount(1);
+    const mask=await scene.locator('clipPath').getAttribute('id');
+    await expect(scene.locator(':scope > g[clip-path]')).toHaveAttribute('clip-path','url(#'+mask+')');
+    await expect(page.locator('.today-growth [data-eyelid] clipPath')).toHaveCount(id==='wyvern'?1:0);
     await page.goto('/settings/growth');
     await page.locator('[data-tab=appearance]').click();
     for(const [i,value] of values.entries())await expect(rows.nth(i)).toHaveAttribute('data-value',value);

@@ -1,0 +1,56 @@
+.tree-engine-choice {
+  grid-column:1/-1;
+  display:grid;
+  grid-template-columns:minmax(0,1fr);
+  gap:8px;
+  padding:8px;
+  overflow-wrap:anywhere;
+}
+.tree-engine-choice .setting {
+  min-width:0; min-height:44px; flex-wrap:wrap; gap:8px; margin:0; padding:0; border:0; background:none;
+  white-space:normal;
+}
+.tree-engine-choice .setting .setting-trigger {
+  flex:0 1 auto; min-width:min(100%,11rem); max-width:100%; text-align:start; gap:8px; justify-content:space-between;
+  margin-inline-start:auto; padding:8px 10px; background:var(--button-surface);
+}
+.tree-engine-choice .setting > span,
+.tree-engine-choice .setting-trigger > span:first-child {
+  min-width:0; max-width:100%; overflow:visible; overflow-wrap:anywhere; white-space:normal;
+}
+.tree-engine-choice p { margin:0; font-size:.875rem; line-height:1.5; }
+.tree-engine-choice .button { min-height:36px; padding:6px 10px; font-size:.875rem; }
+.tree-engine-auto {
+  display:flex; align-items:center; gap:9px; min-height:40px; font-size:.875rem;
+  line-height:1.4; cursor:pointer;
+}
+.tree-engine-auto:has(:disabled) { color:var(--muted); cursor:default; }
+.tree-engine-auto input[type=checkbox] { flex:none; width:18px; height:18px; margin:0; accent-color:var(--accent); }
+.tree-engine-form .button {
+  display:flex; gap:8px; flex-wrap:wrap; font-weight:500; text-align:start;
+}
+.tree-engine-form .button > span:first-child { color:var(--muted); }
+.tree-engine-choice .setting-trigger-detail,
+.tree-engine-choice .setting-description,
+.tree-engine-choice .setting-option-detail {
+  font-size:.8125rem; color:var(--muted); display:block; font-weight:400;
+  line-height:1.4; margin-block-start:2px; white-space:normal;
+}
+.tree-engine-choice .setting-menu { width:min(19rem, calc(100vw - 24px)); }
+.tree-engine-choice .setting-menu .setting-choice {
+  display:grid; grid-template-columns:16px minmax(0,1fr); gap:0 10px;
+  padding-block:8px; text-align:start; align-items:center; white-space:normal;
+}
+.tree-engine-choice .setting-check { grid-row:1 / span 2; }
+.tree-engine-choice .setting-option-detail { grid-column:2; }
+.tree-engine-current, .tree-engine-status {
+  display:flex; flex-wrap:wrap; gap:6px 10px; align-items:center; justify-content:space-between;
+}
+.tree-engine-current bdi { font-weight:500; }
+.tree-engine-current > .button:only-child { margin-inline-start:auto; }
+.tree-resources-list .tree-engine-choice {
+  border-block-end:1px solid var(--line); padding-block:4px 12px; margin-block-end:6px;
+}
+.tree-engine-repair { font-size:.875rem; }
+.tree-engine-repair summary { cursor:pointer; color:var(--muted); padding-block:6px; }
+.tree-engine-repair .button { margin:4px; margin-inline-start:0; max-width:100%; }

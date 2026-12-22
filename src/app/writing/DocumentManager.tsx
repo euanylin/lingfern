@@ -1,3 +1,4 @@
+import { useExitPresence } from '../DisclosurePanel';
 import { writingShortcut } from './shortcuts';
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent } from 'react';
 import type { Locale } from '../../shared/locale';
@@ -36,6 +37,8 @@ function DocumentManagerView({ t, locale, inTrash, showTrash, documents, selecte
   const [sort, setSort] = useState('recent');
   const [closed, setClosed] = useState<string[]>([]);
   const [menu, setMenu] = useState<string>();
+  const menuRoot = useRef<HTMLDivElement>(null);
+  const visibleMenu = useExitPresence(menu, menuRoot);
   const [renaming, setRenaming] = useState<string>();
   const [moving, setMoving] = useState<string>();
   const [picked, setPicked] = useState<string[]>([]);
@@ -52,7 +55,7 @@ function DocumentManagerView({ t, locale, inTrash, showTrash, documents, selecte
 
   useLayoutEffect(() => {
     if (!menu) return;
-    const popup = rail.current?.querySelector<HTMLElement>('.writing-documents-menu');
+    const popup = menuRoot.current;
     const list = popup?.closest('.writing-documents-scroll');
     if (!popup || !list) return;
     const row = popup.parentElement!;
@@ -244,7 +247,7 @@ function DocumentManagerView({ t, locale, inTrash, showTrash, documents, selecte
       event.preventDefault();
       buttons[next]?.focus();
     };
-    return <div className="writing-documents-menu" role="menu" aria-label={t.fileEdit} onKeyDown={items}>
+    return <div ref={menuRoot} className="writing-documents-menu" inert={!menu} aria-hidden={!menu} role="menu" aria-label={t.fileEdit} onKeyDown={items}>
       {row.deleted
         ? <button type="button" role="menuitem" onClick={() => { setMenu(undefined); onTrash(row); }}><WritingIcon name="restore"/>{t.restore}</button>
         : <>
@@ -309,7 +312,7 @@ function DocumentManagerView({ t, locale, inTrash, showTrash, documents, selecte
           onClick={() => { setPurging(undefined); setBatch('idle'); setMenu(value => value === row.id ? undefined : row.id); }}>
           <WritingIcon name="more"/>
         </button>
-        {menu === row.id && rowMenu(row)}
+        {visibleMenu === row.id && rowMenu(row)}
       </div>
       {row.deleted && purging === row.id && purgeConfirmation([row])}
       {moving === row.id && <form autoComplete="off" className="writing-documents-move" onSubmit={event => {

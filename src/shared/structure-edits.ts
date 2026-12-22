@@ -1,4 +1,6 @@
-import { isTraceLabel, labelIndex, nextIndex, withIndex, withoutIndex } from './tree-movement';
+import { isTraceLabel, labelIndex, nextIndex, nullPronoun, supportsMovement, withIndex, withoutIndex } from './tree-movement';
+import { inferTheory, localTheories } from './tree-theory';
+import { copyLabel } from './tree-validation';
 import { z } from 'zod';
 import { freshId, removeNode, removeSubtrees } from './tree';
 import { morphologySchema, nodeIdSchema, nodeSchema, maxNodes, treeDiagramSchema, type TreeDiagram } from './tree-diagram';
@@ -117,18 +119,22 @@ export function editStructure(original: TreeDiagram, commands: StructureEdit[], 
         }
         case 'link':
         case 'unlink': {
-          if (tree.kind === 'dependency' || tree.analysis?.mode === 'morphology') throw Error('TREE_MODE');
+          if (!supportsMovement(tree)) throw Error('TREE_MODE');
           const trace = get(cmd.trace);
-          if (trace === node || trace.children.length || !/^(?:t|∅|e|⟨[^⟩]+⟩)$/u.test(withoutIndex(trace.label))) throw Error('TREE_LINK');
+          if (trace === node || trace.children.length || isTraceLabel(node.label) || nullPronoun(node.label) ||
+            !/^(?:t|∅|e|⟨[^⟩]+⟩)$/u.test(withoutIndex(trace.label))) throw Error('TREE_LINK');
           if (cmd.op === 'unlink') {
             if (!isTraceLabel(trace.label) || labelIndex(trace.label) !== labelIndex(node.label)) throw Error('TREE_LINK');
             trace.label = '∅';
-            if (!tree.nodes.some(n => isTraceLabel(n.label) && labelIndex(n.label) === labelIndex(node.label))) node.label = withoutIndex(node.label);
+            if (!tree.nodes.some(n => (isTraceLabel(n.label) || nullPronoun(n.label)) && labelIndex(n.label) === labelIndex(node.label))) node.label = withoutIndex(node.label);
           } else {
             const mark = cmd.index ?? labelIndex(node.label) ?? nextIndex(tree.nodes.map(n => n.label));
-            if (tree.nodes.some(n => n.id !== node.id && !isTraceLabel(n.label) && labelIndex(n.label) === mark)) throw Error('TREE_LINK');
+            if (tree.nodes.some(n => n.id !== node.id && !isTraceLabel(n.label) && !nullPronoun(n.label) && labelIndex(n.label) === mark)) throw Error('TREE_LINK');
             node.label = withIndex(node.label,mark);
-            trace.label = withIndex(trace.label,mark);
+            const config = localTheories(tree).get(trace.id) ?? inferTheory(original);
+            const symbol = config?.mode==='syntax' && config.movement==='copy'
+              ? copyLabel(tree,node,tree.analysis?.original ?? '') : trace.label;
+            trace.label = withIndex(symbol,mark);
           }
           break;
         }

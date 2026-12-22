@@ -3,28 +3,8 @@ import { readMcpEndpoint } from './mcpClient';
 import { z } from 'zod';
 import { parse } from 'yaml';
 import { unpackZip } from '../../data/zip';
-import { db, syncClocks } from '../../data/db';
-
-import { extensionsSchema, writingExtension, writingExtensionKinds, type WritingExtension } from '../../shared/writing';
-export type { WritingExtension };
-export type ExtensionKind = z.infer<typeof writingExtensionKinds>;
-type Row = WritingExtension & { profileId: string };
-const table = db.table('writingExtensions');
-
-export async function readExtensions(profileId: string): Promise<WritingExtension[]> {
-  return extensionsSchema.parse((await table.where('profileId').equals(profileId).toArray()).map(({ profileId, ...row }: Row) => { void profileId; return row; }));
-}
-export async function saveExtensions(profileId: string, ...values: WritingExtension[]) {
-  await db.transaction('rw', table, syncClocks, async () => {
-    if ((await syncClocks.get(profileId))?.deleted) throw new Error('PROFILE_DELETED');
-    for (const value of values) {
-      const item = value.kind === 'mcp' ? { ...value, content: JSON.stringify({ url: readMcpEndpoint(value.content) }), files: [] } : value;
-      if (!await table.get([profileId, item.id]) && await table.where('profileId').equals(profileId).count() >= 128) throw new Error('WRITING_EXTENSIONS');
-      await table.put({ ...writingExtension.parse(item), profileId });
-    }
-  });
-}
-export const removeExtension = (profileId: string, id: string) => table.delete([profileId, id]);
+import { writingExtension, type WritingExtension } from '../../shared/writing';
+export * from './extensionRecords';
 
 export function fromExtensionFile(path: string, text: string, files: WritingExtension['files'] = [], id: string = crypto.randomUUID()): WritingExtension {
   const filename = path.split('/').at(-1)!;

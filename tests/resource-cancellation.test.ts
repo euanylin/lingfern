@@ -4,11 +4,49 @@ import { db } from '../src/data/db';
 import { installOfflineResources, offlineCacheName, offlineGroupReady, offlineGroups, offlineMarker } from '../src/data/offline';
 import { installResourcePack } from '../src/data/resourcePack';
 import { installImportedPack } from '../src/data/installImportedPack';
+import { readResourceBytes } from '../src/data/resourceBytes';
 
 beforeEach(async () => { await Promise.all(db.tables.map(table => table.clear())); });
 
 const group = offlineGroups.find(group => group.id === 'grammar')!;
 const files = Object.fromEntries(group.files.map(file => [file.path.slice(1), new Uint8Array(readFileSync(`public${file.path}`))]));
+
+it('can discard owned download chunks after copying, without detaching slices or changing bytes', async () => {
+  const owned = new Uint8Array([4, 3]), shared = new Uint8Array([9, 2, 1, 8]);
+  const progress: number[] = [];
+  const result = await readResourceBytes(new ReadableStream({
+    start(controller) {
+      controller.enqueue(owned);
+      controller.enqueue(shared.subarray(1, 3));
+      controller.close();
+    },
+  }), 4, 'size', value => progress.push(value), true);
+  expect([...result]).toEqual([4, 3, 2, 1]);
+  expect(progress).toEqual([2, 4]);
+  if ('transfer' in owned.buffer) expect(owned.byteLength).toBe(0);
+  expect([...shared]).toEqual([9, 2, 1, 8]);
+  const retained = await readResourceBytes(new ReadableStream({
+    start(controller) { controller.enqueue(shared); controller.close(); },
+  }), 4, 'size');
+  expect(retained).toEqual(shared);
+});
+
+it('does not block installation or cancellation on a pending persistence permission', async () => {
+  const controller = new AbortController();
+  const persist = vi.fn(() => new Promise<boolean>(() => {}));
+  const storage = { has: async () => false, open: async () => ({}), delete: vi.fn() };
+  vi.stubGlobal('window', { caches: storage, dispatchEvent: vi.fn() });
+  vi.stubGlobal('caches', storage);
+  vi.stubGlobal('navigator', { storage: { persist }, serviceWorker: { ready: Promise.resolve({ active: {} }), getRegistration: async () => ({ active: {} }) } });
+  const download = vi.fn(async () => { controller.abort(); controller.signal.throwIfAborted(); });
+  vi.stubGlobal('fetch', download);
+  try {
+    await expect(installOfflineResources(group.id, () => {}, controller.signal)).rejects.toMatchObject({ name: 'AbortError' });
+    expect(persist).toHaveBeenCalledOnce();
+    expect(download).toHaveBeenCalledOnce();
+    expect(storage.delete).toHaveBeenCalledOnce();
+  } finally { vi.unstubAllGlobals(); }
+});
 const installers = [
   { name: 'download', install: (signal: AbortSignal) => installOfflineResources(group.id, () => {}, signal) },
   { name: 'ZIP import', install: (signal: AbortSignal) => installResourcePack({ id: group.id, version: group.version, files }, signal) },

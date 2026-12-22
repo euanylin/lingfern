@@ -69,13 +69,14 @@ it.each([
   expect(word(subject).role).toBe(role);
 });
 
-it('keeps the overt adjective as the predicate when it licenses a content clause', () => {
+it('keeps the adjective as the predicate with extraposed it and a finite clausal subject', () => {
   const tree = drawTree('It is clear that the report was delayed.', 'dependency');
   const clear = tree.nodes.find(node => node.label === 'clear')!;
   const delayed = tree.nodes.find(node => node.label === 'delayed')!;
   expect(tree.root).toBe(clear.id);
   expect(clear.children).toContain(delayed.id);
-  expect(delayed.role).toBe('ccomp');
+  expect(delayed.role).toBe('csubj');
+  expect(tree.nodes.find(node => node.label === 'It')?.role).toBe('expl');
 });
 
 it.each([

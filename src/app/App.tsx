@@ -12,7 +12,7 @@ import { version as appVersion } from '../../package.json';
 import { formatCalendarDay, localDay } from '../core/dailyQuoteFormat';
 import { communityPackageReady } from '../data/communityInstall';
 import type { CompletionTime } from '../data/completionTiming';
-import { attempts, bootstrapSyncEvents, communityPacks, createCombinedPractice, createSession, practiceFromHistory, db, profiles, projectPreferences, saveSetting, sessions, settings, syncClocks, whenLearningIdle, type Attempt, type Profile, type Session } from '../data/db';
+import { attempts, bootstrapSyncEvents, communityPacks, createCombinedPractice, createSession, practiceFromHistory, db, profiles, projectPreferences, saveLanguage, saveSetting, sessions, settings, syncClocks, whenLearningIdle, type Attempt, type Profile, type Session } from '../data/db';
 import { purgeDeletedRecords, restartPractice } from '../data/deletion';
 import { installedOfflineGroups } from '../data/offline';
 import { loadCachedRuntimeResources } from '../data/runtimeResources';
@@ -24,7 +24,9 @@ import { startSyncSchedule } from '../data/syncSchedule';
 import { readSyncAccount } from '../data/syncAccount';
 import { applyWritingSync } from '../data/writingSync';
 import { hasWritingDocument, readWritingView } from '../data/writing';
-import { languageOptions, loadUiLocale, messages } from '../locales';
+import { loadUiLocale, messages } from '../locales';
+import { docsLabels } from '../locales/docs';
+import { docsPath } from '../shared/docs';
 import { loadInstructionLocale } from '../locales/teaching';
 import { asTestLesson, type Lesson, type Locale } from '../shared/content';
 import { localeDirection, localeSchema } from '../shared/locale';
@@ -35,10 +37,11 @@ import { DailyQuote, prepareDailyQuote, type DailyQuoteSelection } from './Daily
 import { Fern, preloadLookupCount } from './Fern';
 import { SettingsEntry } from './SettingsNavigation';
 import { FirstRun, firstRunCopy } from './FirstRun';
-import { copy, initialLocale } from './i18n';
-import { AppNav, slideToLink } from './AppNav';
+import { copy, initialLocale, languageChoices } from './i18n';
+import { AppNav, HomeMark, slideToLink } from './AppNav';
+import { watchNavigationHeight } from './navigationHeight';
 import { NotFound } from './NotFound';
-import { applyInterfaceDisplay, navDisplay, type InitialInterface, type NavDisplay } from './initialInterface';
+import { applyInterfaceDisplay, navDisplay, readInitialInterface, type InitialInterface, type NavDisplay } from './initialInterface';
 import { updatePageMetadata } from './pageMetadata';
 import type { PublicPageState } from '../shared/prerender';
 import { defaultOnlineDictionary, onlineDictionaries, type OnlineDictionaryId } from './onlineDictionaries';
@@ -67,14 +70,12 @@ const publicViews = {
   '/settings/about': () => import('./About').then(module => ({ default: module.About })),
   '/library/dictionary': () => import('./Dictionary').then(module => ({ default: module.Dictionary })),
   '/library/grammar': () => import('./GrammarLookup').then(module => ({ default: module.GrammarLookup })),
-  '/library/trees': () => import('./TreeDiagram').then(module => ({ default: module.TreeDiagram })),
 };
 let Welcome: ComponentType<ComponentProps<typeof import('./Welcome').Welcome>> = lazy(publicViews['/introduction']);
 let IpaChart: ComponentType<ComponentProps<typeof import('./IpaChart').IpaChart>> = lazy(publicViews['/library/ipa']);
 let About: ComponentType<ComponentProps<typeof import('./About').About>> = lazy(publicViews['/settings/about']);
 let Dictionary: ComponentType<ComponentProps<typeof import('./Dictionary').Dictionary>> = lazy(publicViews['/library/dictionary']);
 let GrammarLookup: ComponentType<ComponentProps<typeof import('./GrammarLookup').GrammarLookup>> = lazy(publicViews['/library/grammar']);
-let TreeDiagram: ComponentType<ComponentProps<typeof import('./TreeDiagram').TreeDiagram>> = lazy(publicViews['/library/trees']);
 function entrySection<P extends object>(load: () => Promise<(props: P) => ReactNode>) {
   let resolved: ((props: P) => ReactNode) | undefined, pending: ReturnType<typeof load> | undefined;
   const preload = () => pending ??= load().then(view => (resolved = view));
@@ -89,6 +90,7 @@ function entrySection<P extends object>(load: () => Promise<(props: P) => ReactN
   }
   return { View, preload };
 }
+const { View: TreeDiagram, preload: loadTreeDiagram } = entrySection(async () => (await import('./TreeDiagram')).TreeDiagram);
 const { View: Learning, preload: loadLearning } = entrySection(async () => (await import('./Learning')).default);
 const { View: GithubIdentity, preload: loadGithubIdentity } = entrySection(async () => (await import('./GithubIdentity')).GithubIdentity);
 const { View: ProfileBackup, preload: loadProfileBackup } = entrySection(async () => (await import('./ProfileBackup')).ProfileBackup);
@@ -121,7 +123,7 @@ const prepareLibrarySections = () => Promise.all([loadOfflineInstall(), loadComm
 const prepareSettingsSections = () => Promise.all([loadApiSettingsSummary(), loadGithubIdentity(), loadProfileBackup(), loadSyncConflicts()]);
 const entryPreloads: Record<string, () => Promise<unknown>> = {
   '/settings': prepareSettingsSections,
-  '/settings/api': loadApiSettings,
+  '/settings/assistant': loadApiSettings,
   '/settings/growth': loadGrowthSettings,
   '/progress': prepareHistorySections,
   '/library/saved': loadSavedWords,
@@ -152,7 +154,7 @@ export async function preloadPublicPage(path: string) {
     case '/settings/about': About = (await publicViews[path]()).default; break;
     case '/library/dictionary': Dictionary = (await publicViews[path]()).default; break;
     case '/library/grammar': GrammarLookup = (await publicViews[path]()).default; break;
-    case '/library/trees': TreeDiagram = (await publicViews[path]()).default; break;
+    case '/library/trees': await loadTreeDiagram(); break;
     default: throw Error('PUBLIC_PAGE_MISMATCH');
   }
 }
@@ -195,6 +197,7 @@ export function App({ initialPage, initialInterface }: { initialPage?: PublicPag
   // The build and the browser can use different locale data for the same date.
   const prerenderedDayLabel = initialPage?.day === todayDate && (initialPage.locale ?? 'en') === locale ? initialPage.dayLabel : undefined;
   const localeRequest = useRef(0);
+  const [followBrowser, setFollowBrowser] = useState(initialPage || !initialInterface ? true : !!initialInterface.followBrowser);
   const [theme, setTheme] = useState(initialPage ? undefined : initialInterface?.theme ?? 'system');
   const [palette, setPalette] = useState(initialPage ? undefined : paletteId(initialInterface?.palette));
   const [desktopNavDisplay, setDesktopNavDisplay] = useState<NavDisplay | undefined>(initialPage ? undefined : initialInterface?.desktopNavDisplay ?? 'text');
@@ -202,6 +205,7 @@ export function App({ initialPage, initialInterface }: { initialPage?: PublicPag
   useLayoutEffect(() => {
     if (!initialPage || !initialInterface) return;
     setLocale(initialInterface.locale);
+    setFollowBrowser(!!initialInterface.followBrowser);
     setTheme(initialInterface.theme); setPalette(initialInterface.palette);
     setDesktopNavDisplay(initialInterface.desktopNavDisplay); setMobileNavDisplay(initialInterface.mobileNavDisplay);
   }, [initialPage, initialInterface]);
@@ -271,8 +275,9 @@ export function App({ initialPage, initialInterface }: { initialPage?: PublicPag
     scrollTo(0, 0);
   }, [path, pageSearch]);
   useEffect(() => {
-    if (!ready || path !== '/settings' || location.hash !== '#mcp') return;
-    const locate = () => { const target = document.getElementById('mcp'); target?.scrollIntoView(); return !!target; };
+    if (!ready || path !== '/settings' || !['#mcp', '#github-identity'].includes(location.hash)) return;
+    const section = location.hash.slice(1);
+    const locate = () => { const target = document.getElementById(section); target?.scrollIntoView(); return !!target; };
     if (locate()) return;
     // Retry fragment scrolling after the lazy card mounts.
     const observer = new MutationObserver(() => { if (locate()) observer.disconnect(); });
@@ -327,6 +332,11 @@ export function App({ initialPage, initialInterface }: { initialPage?: PublicPag
         if (!profile) {
           profile = { id: 'local-guest', name: 'Local profile', createdAt: new Date().toISOString() };
           await profiles.add(profile);
+          const choice = localeSchema.safeParse((await settings.get('initialLocale'))?.value);
+          if (choice.success) {
+            await settings.put({ key: 'profile:local-guest:locale', value: choice.data });
+            await settings.delete('initialLocale');
+          }
         }
         if (selected !== profile.id) await settings.put({ key: 'activeProfile', value: profile.id });
         return profile;
@@ -346,7 +356,7 @@ export function App({ initialPage, initialInterface }: { initialPage?: PublicPag
           // Remote writing heads land with the same merge that projects preferences.
           await applyWritingSync(profileId).catch(projectionFailed);
           const language = localeSchema.safeParse(snapshot.values.get('locale'));
-          const nextLocale = language.success ? language.data : initialLocale();
+          const nextLocale = language.success && !snapshot.followBrowser ? language.data : initialLocale();
           await Promise.all([loadUiLocale(nextLocale), loadInstructionLocale(nextLocale)]);
           return { ...snapshot, nextLocale };
         }),
@@ -382,6 +392,7 @@ export function App({ initialPage, initialInterface }: { initialPage?: PublicPag
       if (firstPath) { if (location.pathname !== firstPath) replacePageHistory(null, firstPath); setPath(firstPath); }
       else if (location.pathname === '/') { replacePageHistory(null, '/today'); setPath('/today'); }
       setLocale(nextLocale);
+      setFollowBrowser(context.followBrowser);
       setPalette(paletteId(savedValues.get('palette')));
       setTheme(appearanceMode(savedValues.get('theme')));
       const desktopDisplay = savedValues.get('desktopNavDisplay');
@@ -432,6 +443,7 @@ export function App({ initialPage, initialInterface }: { initialPage?: PublicPag
       if (next !== currentPath.current && currentPath.current.startsWith('/learn/')) setReady(false);
       const commit = () => startNavigation(() => { setPath(next); setPageSearch(location.search); });
       if (next !== '/writing' || next === currentPath.current || !document.startViewTransition ||
+          linkNavigation.current === 'keyboard' || matchMedia('(prefers-reduced-motion: reduce)').matches ||
           !CSS.supports('selector(:active-view-transition-type(writing-entry))') || document.visibilityState !== 'visible') {
         commit();
         return;
@@ -551,10 +563,35 @@ export function App({ initialPage, initialInterface }: { initialPage?: PublicPag
   }, [locale]);
   useLayoutEffect(() => {
     if (!desktopNavDisplay || !mobileNavDisplay) return;
-    applyInterfaceDisplay(locale, desktopNavDisplay, mobileNavDisplay);
+    applyInterfaceDisplay(locale, desktopNavDisplay, mobileNavDisplay, followBrowser);
     delete document.documentElement.dataset.localePending;
     delete document.getElementById('root')!.dataset.publicPage;
-  }, [locale, desktopNavDisplay, mobileNavDisplay]);
+  }, [locale, desktopNavDisplay, mobileNavDisplay, followBrowser]);
+  useEffect(() => {
+    if (!ready) return;
+    let live = true;
+    const refresh = async (event: Event) => {
+      if (event.type === 'languagechange' && !followBrowser) return;
+      if (event instanceof StorageEvent && event.key !== 'lingfern-interface-v1') return;
+      const request = ++localeRequest.current;
+      const next = event.type === 'languagechange'
+        ? { locale: initialLocale(), followBrowser: true }
+        : await readInitialInterface(initialLocale());
+      if (next.locale !== locale) await Promise.all([loadUiLocale(next.locale), loadInstructionLocale(next.locale)]);
+      if (live && request === localeRequest.current && activeProfile === currentProfile.current) {
+        setLocale(next.locale);
+        setFollowBrowser(!!next.followBrowser);
+      }
+    };
+    const change = (event: Event) => { void refresh(event).catch(() => { /* Keep the last usable language when offline. */ }); };
+    window.addEventListener('storage', change);
+    window.addEventListener('languagechange', change);
+    return () => {
+      live = false;
+      window.removeEventListener('storage', change);
+      window.removeEventListener('languagechange', change);
+    };
+  }, [ready, locale, followBrowser, activeProfile]);
   useLayoutEffect(() => {
     if (!theme || !palette) return;
     applyAppearance(theme, palette);
@@ -568,19 +605,24 @@ export function App({ initialPage, initialInterface }: { initialPage?: PublicPag
     systemDark.addEventListener('change', syncThemeMetadata);
     return () => systemDark.removeEventListener('change', syncThemeMetadata);
   }, [theme, palette]);
-  async function previewFirstRunLocale(value: Locale) {
+  async function changeLanguage(value: string, preview = false) {
     const request = ++localeRequest.current;
-    await Promise.all([loadUiLocale(value), loadInstructionLocale(value)]);
-    if (request === localeRequest.current && activeProfile === currentProfile.current) setLocale(value);
+    const next = value === 'browser' ? initialLocale() : localeSchema.parse(value);
+    await Promise.all([loadUiLocale(next), loadInstructionLocale(next)]);
+    if (request !== localeRequest.current || activeProfile !== currentProfile.current) return;
+    if (!preview) {
+      await saveLanguage(activeProfile, value);
+      localPreferenceRevision.current++;
+    }
+    if (request !== localeRequest.current || activeProfile !== currentProfile.current) return;
+    setLocale(next);
+    setFollowBrowser(value === 'browser');
   }
   async function setting(key: string, value: string) {
-    const request = key === 'locale' ? ++localeRequest.current : undefined;
-    if (key === 'locale') { await Promise.all([loadUiLocale(value as Locale), loadInstructionLocale(value as Locale)]); if (request !== localeRequest.current) return; }
     await saveSetting(activeProfile, key, value);
     localPreferenceRevision.current++;
-    if (activeProfile !== currentProfile.current || (key === 'locale' && request !== localeRequest.current)) return;
-    if (key === 'locale') setLocale(value as Locale);
-    else if (key === 'theme') setTheme(value);
+    if (activeProfile !== currentProfile.current) return;
+    if (key === 'theme') setTheme(value);
     else if (key === 'palette') setPalette(paletteId(value));
     else if (key === 'desktopNavDisplay' && navDisplay(value)) setDesktopNavDisplay(value);
     else if (key === 'mobileNavDisplay' && navDisplay(value)) setMobileNavDisplay(value);
@@ -727,30 +769,7 @@ export function App({ initialPage, initialInterface }: { initialPage?: PublicPag
   const hasProgressSummaries = !!(summaries.length || unavailableSummaries.length || summaryConflicts);
   const hideShell = introducing || choosingRoot || writingPage;
   const showMobileNav = !hideShell && !sessionId && path !== '/start';
-  useLayoutEffect(() => {
-    const root = document.documentElement;
-    const header = document.querySelector<HTMLElement>('#root>header');
-    const nav = document.querySelector<HTMLElement>('#root>.mobile-nav');
-    if (!header) return;
-    let frame = 0;
-    const measure = () => {
-      frame = 0;
-      root.style.setProperty('--site-header-height', `${header.offsetHeight}px`);
-      if (nav) root.style.setProperty('--mobile-nav-height', `${nav.offsetHeight}px`);
-    };
-    measure();
-    const observer = new ResizeObserver(() => {
-      if (!frame) frame = requestAnimationFrame(measure);
-    });
-    observer.observe(header, { box: 'border-box' });
-    if (nav) observer.observe(nav, { box: 'border-box' });
-    return () => {
-      cancelAnimationFrame(frame);
-      observer.disconnect();
-      root.style.removeProperty('--site-header-height');
-      root.style.removeProperty('--mobile-nav-height');
-    };
-  }, [hideShell, showMobileNav]);
+  useLayoutEffect(watchNavigationHeight, [hideShell, showMobileNav]);
   const preferenceFeedback = { saveError: firstRunCopy[locale].error, retry: t.retry };
   const settingsPage = <section className="settings-page">
         <h1>{t.settings}</h1>
@@ -758,7 +777,7 @@ export function App({ initialPage, initialInterface }: { initialPage?: PublicPag
         <section key={activeProfile} className="settings-preferences settings-group" aria-labelledby="settings-preferences-title">
           <h2 id="settings-preferences-title">{t.preferences}</h2>
           <div className="settings-group-list">
-            <div className="settings-language settings-card"><PreferencePicker {...preferenceFeedback} label={t.language} value={locale} options={languageOptions} onSave={value => setting('locale', value)}/></div>
+            <div className="settings-language settings-card"><PreferencePicker {...preferenceFeedback} label={t.language} value={followBrowser ? 'browser' : locale} options={languageChoices(locale)} onSave={changeLanguage}/></div>
             <div className="settings-appearance settings-card">
               <PreferencePicker {...preferenceFeedback} label={t.theme} value={theme ?? 'system'} options={[{ value: 'system', label: t.system }, { value: 'light', label: t.light }, { value: 'dark', label: t.dark }]} onSave={value => setting('theme', value)}/>
               <PreferencePicker {...preferenceFeedback} label={t.palette} value={palette ?? 'basic'} options={paletteOrder.map(value => ({ value, label: t.paletteNames[paletteIds.indexOf(value)], palette: value }))} onSave={value => setting('palette', value)}/>
@@ -773,8 +792,8 @@ export function App({ initialPage, initialInterface }: { initialPage?: PublicPag
           </div>
         </section>
         <div className="settings-data settings-service-groups">
-          <PageBoundary locale={locale}><Suspense fallback={<p className="sr-only" role="status">{t.loading}</p>}><ApiSettingsSummary key={activeProfile} locale={locale} profileId={activeProfile}/></Suspense></PageBoundary>
           <PageBoundary locale={locale}><Suspense fallback={<p className="sr-only" role="status">{t.loading}</p>}><GithubIdentity session={githubSession} locale={locale} profileId={logicalProfile} localProfileId={activeProfile} onProfileChange={load}/></Suspense></PageBoundary>
+          <PageBoundary locale={locale}><Suspense fallback={<p className="sr-only" role="status">{t.loading}</p>}><ApiSettingsSummary key={activeProfile} locale={locale} profileId={activeProfile} online={online} accountId={githubSession.status==='ready' ? githubSession.summary?.account?.id : undefined}/></Suspense></PageBoundary>
           <PageBoundary locale={locale}><Suspense fallback={null}><SyncConflicts key={activeProfile} locale={locale} profileId={activeProfile}/></Suspense></PageBoundary>
           <PageBoundary locale={locale}><Suspense fallback={<p className="sr-only" role="status">{t.loading}</p>}><ProfileBackup locale={locale} activeProfile={activeProfile} selectedProfile={selectedProfile} onProfileChange={load}/></Suspense></PageBoundary>
         </div><section className="settings-update settings-card settings-about-update" aria-label={t.softwareUpdate}>
@@ -785,6 +804,7 @@ export function App({ initialPage, initialInterface }: { initialPage?: PublicPag
               {update ? t.updateNow : updateCheck === 'idle' ? `v${appVersion.split('.').slice(0, 2).join('.')}` : t[updateStatusKeys[updateCheck]]}
             </span>
           </button>
+          {path === '/settings' && <a className="settings-about-row settings-docs-link" href={docsPath(locale)}><span>{docsLabels[locale].title}</span><span dir="ltr" aria-hidden="true">→</span></a>}
           <a className="settings-about-row settings-about-link" href="/settings/about"><span>{t.about}</span><span dir="ltr" aria-hidden="true">→</span></a>
         </section>
       </section>;
@@ -812,8 +832,7 @@ export function App({ initialPage, initialInterface }: { initialPage?: PublicPag
     <a className="skip" href="#main" onClick={e => { e.preventDefault(); document.getElementById('main')?.focus(); }}>{t.skip}</a>
     {!hideShell && <header dir="ltr" className={sessionId ? 'session-header' : undefined}>
       {sessionId ? <><a className="back-button" dir={localeDirection(locale)} href="/today" aria-label={t.leave} onClick={e => { e.preventDefault(); void leaveTask(); }}><span dir="ltr" aria-hidden="true">←</span></a><span className="brand-symbol symbol" role="img" aria-label="Lingfern"/>{history.find(session => session.id === sessionId)?.lesson.mode === 'check' ? <span dir="auto">{t.independentCheck}</span> : history.find(session => session.id === sessionId)?.lesson.mode === 'test' ? <span dir="auto">{(messages('app_test')[locale])}</span> : null}</> : <>
-        <a className="home-mark" href="/today" aria-label="Lingfern"><span className="brand-symbol" aria-hidden="true"/></a>
-        <a className="mobile-brand" href="/today" aria-label="Lingfern"><span className="brand-symbol" aria-hidden="true"/></a>
+        <HomeMark/>
         <AppNav active={activeNav} labels={navLabels} display={desktopNavDisplay} pending={!desktopNavDisplay && error !== 'read'}/>
       </>}
     </header>}
@@ -821,7 +840,7 @@ export function App({ initialPage, initialInterface }: { initialPage?: PublicPag
       {update && dismissedUpdate !== update.worker && path !== '/settings' && <div className="notice update-notice"><span className="update-message" role="status">{blocksUpdateHere ? t.updateAfterTask : t.updateReady}</span><div className="update-notice-actions"><button className="update-later" type="button" onClick={() => setDismissedUpdate(update.worker)}>{t.updateLater}</button>{!blocksUpdateHere && <button className="primary update-action" type="button" onClick={event => requestUpdate(event.currentTarget)}>{t.updateNow}</button>}</div></div>}
       {(!writingPage || unsavedDemo) && pageError}
       <Suspense fallback={<p className="sr-only" role="status">{t.loadingPage}</p>}><PageBoundary key={path} locale={locale}>
-      {missing ? <NotFound locale={locale}/> : unsavedDemo && lesson ? <UnsavedDemo lesson={lesson} locale={locale} onClose={() => setUnsavedDemo(false)}/> : !pageReady && !writingPage ? (!error && <p className="sr-only" role="status">{t.loading}</p>) : sessionId ? <Learning ref={learning} onEntryRead={onEntryRead} onArchive={() => setArchivedLearning(learningKey)} owner={owner} key={learningKey} id={sessionId} profileId={activeProfile} locale={locale} online={online} onlineDictionary={onlineDictionary} combinedSessions={history.filter(item => item.checkGroupId || item.practiceGroupId)}/> : introducing ? <Welcome locale={locale} profileId={activeProfile} online={online} date={todayDate} dateLabel={prerenderedDayLabel} onDayChange={setTodayDate} onContinue={beginFirstRun} settings={settingsPage}/> : path === '/start' ? <FirstRun key={activeProfile} onComplete={goToToday} profileId={activeProfile} initial={preferences} locale={locale} onLocale={previewFirstRunLocale} onSaved={value => { localPreferenceRevision.current++; setPreferences(value); }}/> : path === '/today' ? <>
+      {missing ? <NotFound locale={locale}/> : unsavedDemo && lesson ? <UnsavedDemo lesson={lesson} locale={locale} onClose={() => setUnsavedDemo(false)}/> : !pageReady && !writingPage ? (!error && <p className="sr-only" role="status">{t.loading}</p>) : sessionId ? <Learning ref={learning} onEntryRead={onEntryRead} onArchive={() => setArchivedLearning(learningKey)} owner={owner} key={learningKey} id={sessionId} profileId={activeProfile} locale={locale} online={online} onlineDictionary={onlineDictionary} combinedSessions={history.filter(item => item.checkGroupId || item.practiceGroupId)}/> : introducing ? <Welcome locale={locale} profileId={activeProfile} online={online} date={todayDate} dateLabel={prerenderedDayLabel} onDayChange={setTodayDate} onContinue={beginFirstRun} settings={settingsPage}/> : path === '/start' ? <FirstRun key={activeProfile} onComplete={goToToday} profileId={activeProfile} initial={preferences} locale={locale} followBrowser={followBrowser} onLocale={value => changeLanguage(value, true)} onSaved={value => { localPreferenceRevision.current++; setPreferences(value); }}/> : path === '/today' ? <>
         <div className="today-home"><div className="today-layout"><section className="hero today-hero"><p className="eyebrow"><time dateTime={todayDate}>{formatCalendarDay(todayDate, locale)}</time></p><Fern key={activeProfile} profileId={activeProfile} entries={todayEntries} locale={locale}/><h1 className="sr-only">{t.today}</h1>
           <DailyQuote locale={locale} onDayChange={setTodayDate} initialSelection={todayQuote.current} onSelection={selection => { todayQuote.current = selection; }} onEntryRead={onEntryRead}/>
         </section>
@@ -863,18 +882,19 @@ export function App({ initialPage, initialInterface }: { initialPage?: PublicPag
             <InstalledResources key={`installed:${activeProfile}`} locale={locale} profileId={activeProfile}/>
             <CommunityImport locale={locale} profileId={activeProfile} onInstalled={() => void load()}/>
           </PageSection>
-        </>}</div>
+        </>}
+      </div>
       : path === '/library/history' ? <LookupHistory key={activeProfile} onEntryRead={onEntryRead} entryPending={entryPending} locale={locale} profileId={activeProfile}/>
       : path === '/library/dictionary' ? <div className="library-page"><Dictionary disabled={!ready} key={`${activeProfile}:${pageSearch}`} locale={locale} online={online} profileId={activeProfile} initialQuery={lookupQuery}/></div>
       : path === '/library/saved' ? <div className="library-page"><SavedWords key={activeProfile} onEntryRead={onEntryRead} entryPending={entryPending} locale={locale} profileId={activeProfile} online={online} defaultId={onlineDictionary}/></div>
       : path === '/library/ipa' ? <IpaChart disabled={!ready} key={`${activeProfile}:${pageSearch}`} locale={locale} profileId={activeProfile} initialQuery={lookupQuery} initialEntries={initialPage?.ipa} initialSounds={initialPage?.sounds}/>
       : path === '/library/grammar' ? <GrammarLookup disabled={!ready} key={`${activeProfile}:${pageSearch}`} locale={locale} online={online} profileId={activeProfile} initialQuery={lookupQuery} initialData={initialPage?.grammar} initialTranslation={initialPage?.locale === locale ? initialPage.grammarTranslation : undefined}/>
-      : path === '/library/trees' ? <TreeDiagram disabled={!ready} key={`${activeProfile}:${pageSearch}`} locale={locale} profileId={activeProfile} initialQuery={lookupQuery} confirmLeave={confirmTreeLeave}/>
+      : path === '/library/trees' ? <TreeDiagram disabled={!ready} key={`${activeProfile}:${pageSearch}`} locale={locale} profileId={activeProfile} online={online} installedGroups={installedGroups} initialQuery={lookupQuery} confirmLeave={confirmTreeLeave}/>
       : writingPage ? <Writing key={writingProfileId} profileId={writingProfileId} ready={ready} locale={locale} onToday={goToToday} confirmLeave={confirmWritingLeave}
         profileError={pageError} onEntryReady={markWritingReady} prepareUpdate={prepareWritingUpdate}/>
       : path === '/settings/about' ? <About locale={locale}/>
       : path === '/settings/growth' ? <GrowthSettings key={activeProfile} profileId={activeProfile} locale={locale} entries={growthEntries} onApply={keyboard => { goToPage('/settings', keyboard); setGrowthSaved(true); }}/>
-      : path === '/settings/api' ? <ApiSettings key={activeProfile} profileId={activeProfile} locale={locale}/>
+      : path === '/settings/assistant' ? <ApiSettings key={activeProfile} profileId={activeProfile} locale={locale}/>
       : path === '/settings' ? settingsPage : <NotFound locale={locale}/>}
       </PageBoundary></Suspense>
     </main>

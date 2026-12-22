@@ -1,0 +1,131 @@
+.assistant-mcp[open] {
+  /* Keep the close button and disclosure under the pointer as fields appear. */
+  --mcp-top: clamp(16px, 50dvh - 14rem, 28dvh);
+  inset-block: var(--mcp-top) auto;
+  margin-block: 0;
+  inline-size: min(30rem, calc(100vw - 24px));
+  max-block-size: calc(100dvh - var(--mcp-top) - 16px);
+  align-content: start;
+  grid-auto-rows: max-content;
+  overflow-anchor: none;
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+.assistant-mcp[open], .mcp-servers, .mcp-controls, .mcp-action, .mcp-action form, .mcp-list {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  min-inline-size: 0;
+}
+.mcp-title, .mcp-server { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.mcp-title h2, .mcp-servers p, .mcp-action p { margin: 0; }
+.mcp-server > button:first-child { flex: 1; display: grid; text-align: start; min-width: 0; }
+.mcp-server small { color: var(--muted); }
+.mcp-server button, .mcp-list button, .mcp-chip, .assistant-mcp button { white-space: normal; overflow-wrap: anywhere; max-inline-size: 100%; }
+.mcp-list { max-block-size: 24dvh; overflow: auto; gap: 4px; }
+.mcp-list button[aria-pressed=true], .mcp-server button[aria-pressed=true] { color: var(--accent); box-shadow: inset 0 0 0 1px currentColor; }
+.mcp-action pre { max-block-size: 26dvh; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; text-align: start; margin: 0; font-size: .86rem; }
+.mcp-controls .writing-secret { -webkit-text-security: disc; }
+.mcp-action textarea { height: 7rem; font-family: monospace; }
+.assistant-mcp[open] { gap: 0; padding-block: 14px; overscroll-behavior: contain; }
+.assistant-mcp .mcp-title {
+  position: sticky; inset-block-start: -14px; z-index: 1;
+  min-block-size: 52px; margin-block-end: 4px;
+  background: var(--card);
+}
+.assistant-mcp .mcp-title h2 { font: 600 20px/1.4 var(--font-heading); }
+.assistant-mcp .mcp-title .writing-icon-button { margin-inline-end: -8px; }
+.assistant-mcp .writing-icon-button, .api-tools .mcp-server > button.writing-icon-button {
+  display: inline-grid; place-items: center; min-inline-size: 44px; min-block-size: 44px; padding: 0;
+  --button-rest-ink: var(--muted); --button-feedback-ink: var(--ink);
+}
+.assistant-mcp .writing-icon-button svg, .api-tools .writing-icon-button svg { width: 18px; height: 18px; }
+.assistant-mcp .api-disclosure { border-block-start: 1px solid var(--line); }
+.assistant-mcp .api-disclosure > summary { margin-inline: -10px; }
+:is(.assistant-mcp,.assistant-mcp-settings) .muted { font-size: .8125rem; line-height: 1.5; }
+.assistant-mcp-settings { min-inline-size: 0; overflow-wrap: anywhere; overflow-anchor: none; }
+.assistant-mcp-settings > section + section { margin-block-start: 4px; border-block-start: 1px solid var(--line); }
+.mcp-section-heading {
+  display: flex; align-items: baseline; justify-content: space-between; gap: 6px 12px;
+  padding-block: 10px 4px; color: var(--muted); font-size: .8125rem; line-height: 1.5;
+}
+.mcp-section-heading h3 {
+  margin: 0; color: var(--ink); font-family: inherit; font-weight: 600; font-size: .9375rem; line-height: 1.5;
+}
+.mcp-section-heading > span { text-align: end; }
+.assistant-mcp-settings .api-tools { padding-block-start: 4px; }
+.writing-chat-settings.assistant-mcp-settings :is(.mcp-servers,.mcp-controls,.mcp-list,.mcp-action) > button.button {
+  justify-self: stretch;
+}
+.assistant-mcp .agent-fields > .button, .assistant-mcp .mcp-servers > .button { font-size: .9375rem; font-weight: 500; }
+.assistant-mcp:has(.mcp-action) { gap: 12px; }
+.api-tools .mcp-servers { padding-block: 6px 14px; container: mcp-tools / inline-size; }
+.api-tools .mcp-server { gap: 4px; border-radius: var(--corner-radius); background: var(--button-surface); }
+.api-tools .mcp-server > button {
+  min-block-size: 44px; min-inline-size: 44px; padding: 8px 10px;
+  --button-rest: transparent; --button-hover-transform: none; --button-press-transform: none;
+}
+.api-tools .mcp-server > button:first-child { padding-inline: 12px; font-weight: 500; --button-rest-ink: var(--ink); }
+.api-tools .mcp-server > button:first-child[aria-pressed=true] { --button-rest: var(--selection); box-shadow: none; }
+.api-tools .mcp-server > button small { font-size: .8125rem; color: var(--muted); font-weight: 400; }
+.agent-settings { min-inline-size: 0; overflow-wrap: anywhere; overflow-anchor: none; }
+.agent-settings > summary { cursor: pointer; min-block-size: 44px; align-content: center; font-weight: 600; }
+.agent-fields { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; padding-block: 4px 12px; }
+.agent-fields p { margin: 0; }
+.agent-fields > .button { min-block-size: 44px; block-size: auto; white-space: normal; overflow-wrap: anywhere; }
+.agent-fields textarea { min-inline-size: 0; width: 100%; resize: vertical; }
+.agent-fields > p.muted, .mcp-servers > p.muted { text-wrap: pretty; }
+
+/* Let a long model ID wrap below the label. The menu retains the full ID. */
+:is(.agent-fields,.grade-model) .setting.setting-field {
+  min-inline-size: 0; min-block-size: 44px; padding: 0; margin: 0; background: transparent;
+}
+:is(.agent-fields,.grade-model) .setting-field > .setting-trigger {
+  position: relative; display: flex; justify-content: space-between; flex-wrap: wrap;
+  gap: 4px 12px; inline-size: 100%; max-inline-size: 100%; min-inline-size: 0; min-block-size: 44px;
+  padding: 6px 10px; padding-inline-end: 30px; white-space: normal; overflow-wrap: anywhere;
+}
+:is(.agent-fields,.grade-model) .setting-field > .setting-trigger::after {
+  content: ''; position: absolute; inset-inline-end: 12px; inline-size: 6px; block-size: 6px;
+  border-right: 1.4px solid currentColor; border-bottom: 1.4px solid currentColor; transform: translateY(-1px) rotate(45deg);
+}
+:is(.agent-fields,.grade-model) .setting-field > .setting-trigger[aria-expanded=true]::after {
+  transform: translateY(1px) rotate(225deg);
+}
+:is(.agent-fields,.grade-model) .setting-trigger > .setting-field-label {
+  flex: none; max-inline-size: 100%; text-align: start;
+}
+:is(.agent-fields,.grade-model) .setting-trigger > span:nth-child(2) {
+  flex: 1 1 auto; min-inline-size: 0; max-inline-size: 100%; text-align: end;
+}
+:is(.agent-fields,.grade-model) .setting-trigger > span:nth-child(2) bdi {
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden;
+}
+:is(.agent-fields,.grade-model) .setting-trigger[data-value=""] > span:nth-child(2) { display: none; }
+@media (prefers-reduced-motion: no-preference) {
+  .agent-settings > summary { transition: color 140ms ease; }
+  .agent-settings > summary:is(:hover:where(:root:not([data-touch-input]) *),:focus-visible,[data-touch-active]) {
+    color: var(--accent);
+  }
+  :is(.mcp-list,.mcp-action,.mcp-action pre,.mcp-server,.agent-fields [role=status],.mcp-controls [role=status]) {
+    transition: opacity 150ms ease;
+    @starting-style { opacity: .5; }
+  }
+  button.mcp-chip {
+    transition: opacity 140ms ease, translate 160ms cubic-bezier(.2,0,0,1), background-color 140ms ease;
+    @starting-style { opacity: 0; translate: 0 3px; }
+  }
+}
+.mcp-receipt { display: block; overflow-wrap: anywhere; max-block-size: 5em; overflow: auto; }
+.mcp-server { flex-wrap: wrap; }
+.mcp-server > button:first-child { flex-basis: min(100%, 13rem); overflow-wrap: anywhere; }
+.mcp-server > button:first-child > * { min-inline-size: 0; }
+@container mcp-tools (max-width: 25rem) {
+  .api-tools .mcp-server { justify-content: flex-end; }
+  .api-tools .mcp-server > button:first-child { flex-basis: 100%; }
+  .api-tools .mcp-server > button:nth-child(2) { margin-inline-end: auto; }
+}
+.mcp-action details, .mcp-controls small { min-inline-size: 0; overflow-wrap: anywhere; }
+.mcp-entry { display: flex; gap: 8px; align-items: center; min-inline-size: 0; }
+.mcp-entry > button { flex: 1; min-inline-size: 0; }
+.mcp-entry > input[type=checkbox] { flex: none; inline-size: 20px; block-size: 20px; accent-color: var(--accent); }

@@ -1,0 +1,351 @@
+# Base (optional /category) followed by operation, resulting form and category.
+# meN- and peN- stand for nasal-prefix families. X--Y is one circumfix.
+# R is a full copy, R-part a partial one. = marks a clitic.
+# Tests specify lower bounds on grammatical features, not an exhaustive gloss.
+[common]
+cuci/V meN- mencuci/V
+jemput meN- menjemput/V
+potong meN- memotong/V
+lihat/V meN- melihat/V
+tutup meN- menutup/V
+jual/V meN- menjual/V
+cari/V meN- mencari/V
+panggil meN- memanggil/V
+gali meN- menggali/V
+hitung meN- menghitung/V
+ikat meN- mengikat/V
+isi meN- mengisi/V
+beli/V meN- membeli/V
+naik meN- menaik/V
+simpan meN- menyimpan/V
+kunci meN- mengunci/V
+pilih meN- memilih/V
+tolak meN- menolak/V
+angkat meN- mengangkat/V
+buka meN- membuka/V
+pancing di- dipancing/V Voice=Pass
+ubah di- diubah/V Voice=Pass
+ulang di- diulang/V Voice=Pass
+kira di- dikira/V Voice=Pass
+ikat di- diikat/V Voice=Pass
+putus -kan putuskan/V meN- memutuskan/V
+habis -kan habiskan/V meN- menghabiskan/V
+guna -kan gunakan/V di- digunakan/V Voice=Pass
+umum -kan umumkan/V di- diumumkan/V Voice=Pass
+bawa -kan bawakan/V meN- membawakan/V
+kirim -kan kirimkan/V di- dikirimkan/V
+maaf -kan maafkan/V meN- memaafkan/V
+ingat -kan ingatkan/V meN- mengingatkan/V
+besar/Adj -kan besarkan/V di- dibesarkan/V
+kumpul -kan kumpulkan/V meN- mengumpulkan/V
+hormat -i hormati/V meN- menghormati/V
+hampir -i hampiri/V meN- menghampiri/V
+penuh/Adj -i penuhi/V meN- memenuhi/V
+ikut -i ikuti/V di- diikuti/V
+ulang -i ulangi/V meN- mengulangi/V
+bantu -an bantuan/N
+hidang -an hidangan/N
+lukis -an lukisan/N
+kirim -an kiriman/N
+simpan -an simpanan/N
+ukur -an ukuran/N
+pilih -an pilihan/N
+harap -an harapan/N
+potong -an potongan/N
+ungkap -an ungkapan/N
+jual peN- penjual/N
+lukis peN- pelukis/N
+beli peN- pembeli/N
+dengar peN- pendengar/N
+pimpin peN- pemimpin/N
+kumpul ber- berkumpul/V
+diri ber- berdiri/V
+cakap ber- bercakap/V
+tanya ber- bertanya/V
+henti ber- berhenti/V
+besar/Adj ke--an kebesaran/N
+bersih/Adj ke--an kebersihan/N
+aman/Adj ke--an keamanan/N
+sukar/Adj ke--an kesukaran/N
+cepat/Adj ke--an kecepatan/N
+kuat/Adj ke--an kekuatan/N
+adil/Adj ke--an keadilan/N
+jujur/Adj ke--an kejujuran/N
+hadir ke--an kehadiran/N
+bebas/Adj ke--an kebebasan/N
+buat per--an perbuatan/N
+tanya per--an pertanyaan/N
+ubah per--an perubahan/N
+temu per--an pertemuan/N
+tanding per--an pertandingan/N
+hasil peN--an penghasilan/N
+kirim peN--an pengiriman/N
+urus peN--an pengurusan/N
+pilih peN--an pemilihan/N
+ukur peN--an pengukuran/N
+bunga/N R bunga-bunga/N
+burung/N R burung-burung/N
+pintu/N R pintu-pintu/N
+negara/N R negara-negara/N
+kota/N R kota-kota/N
+kucing/N R kucing-kucing/N
+pulau/N R pulau-pulau/N
+orang/N R orang-orang/N
+bintang/N R bintang-bintang/N
+gunung/N R gunung-gunung/N
+nama/N =ku namaku/N
+mata/N =mu matamu/N
+baju/N =nya bajunya/N
+tangan/N =ku tanganku/N
+pintu/N =nya pintunya/N
+harap -an harapan/N =ku harapanku/N
+pilih -an pilihan/N =mu pilihanmu/N
+bantu -an bantuan/N =nya bantuannya/N
+minum -an minuman/N =nya minumannya/N
+kumpul -kan kumpulkan/V meN- mengumpulkan/V =nya mengumpulkannya/V
+
+[id]
+coba meN- mencoba/V
+paksa meN- memaksa/V
+dorong meN- mendorong/V
+jawab meN- menjawab/V
+tangkap meN- menangkap/V
+masak meN- memasak/V
+ubah meN- mengubah/V
+jual meN- menjual/V =nya menjualnya/V
+cium meN- mencium/V
+lihat di- dilihat/V
+cetak di- dicetak/V
+tahan di- ditahan/V
+dengar di- didengar/V
+pakai di- dipakai/V
+bawa di- dibawa/V
+harap -kan harapkan/V meN- mengharapkan/V
+tumbuh -kan tumbuhkan/V meN- menumbuhkan/V
+butuh -kan butuhkan/V meN- membutuhkan/V
+jelas -kan jelaskan/V meN- menjelaskan/V
+tetap -kan tetapkan/V meN- menetapkan/V
+letak -kan letakkan/V meN- meletakkan/V
+selamat -kan selamatkan/V meN- menyelamatkan/V
+rencana -kan rencanakan/V meN- merencanakan/V
+bukti -kan buktikan/V meN- membuktikan/V
+laku -kan lakukan/V meN- melakukan/V
+tingkat -kan tingkatkan/V di- ditingkatkan/V
+langsung -kan langsungkan/V di- dilangsungkan/V
+harap -kan harapkan/V di- diharapkan/V
+sebut -kan sebutkan/V di- disebutkan/V
+bentuk -kan bentukkan/V meN- membentukkan/V
+tekan -kan tekankan/V meN- menekankan/V
+hadir -i hadiri/V meN- menghadiri/V
+masuk -i masuki/V meN- memasuki/V
+dekat -i dekati/V meN- mendekati/V
+kunjung -i kunjungi/V di- dikunjungi/V
+lengkap -i lengkapi/V di- dilengkapi/V
+hindar -i hindari/V meN- menghindari/V
+akhir -i akhiri/V meN- mengakhiri/V
+terima peN- penerima/N
+kirim peN- pengirim/N
+diri -kan dirikan/V di- didirikan/V
+usaha ber- berusaha/V
+hitung ber- berhitung/V
+henti ber- berhenti/V =lah berhentilah/V
+langsung ber- berlangsung/V
+cerita ber- bercerita/V
+hasil ber- berhasil/V
+sekolah ber- bersekolah/V
+organisasi ber- berorganisasi/V
+bicara ber- berbicara/V
+milik peN- pemilik/N
+pakai peN- pemakai/N
+sumbang -an sumbangan/N
+latih -an latihan/N
+pikir -an pikiran/N
+pesan -an pesanan/N
+ikat -an ikatan/N
+batas -an batasan/N
+pasti ke--an kepastian/N
+penting ke--an kepentingan/N
+miskin ke--an kemiskinan/N
+sukses ke--an kesuksesan/N
+berani ke--an keberanian/N
+padat ke--an kepadatan/N
+sulit ke--an kesulitan/N
+maju ke--an kemajuan/N
+butuh ke--an kebutuhan/N
+sadar ke--an kesadaran/N
+rusak ke--an kerusakan/N
+beda per--an perbedaan/N
+tumbuh per--an pertumbuhan/N
+hati per--an perhatian/N
+batas per--an perbatasan/N
+dagang per--an perdagangan/N
+temu peN--an penemuan/N
+henti peN--an penghentian/N
+teliti peN--an penelitian/N
+sedia peN--an penyediaan/N
+didik peN--an pendidikan/N
+tingkat peN--an peningkatan/N
+guna peN--an penggunaan/N
+tari -an tarian/N R tarian-tarian/N
+mobil/N R mobil-mobil/N
+kamar/N R kamar-kamar/N
+siswa/N R siswa-siswa/N
+guru/N R guru-guru/N
+kursi/N R kursi-kursi/N
+toko/N R toko-toko/N
+halaman/N R halaman-halaman/N
+teman/N R teman-teman/N =ku teman-temanku/N
+pikir -an pikiran/N =nya pikirannya/N
+suara/N =ku suaraku/N
+wajah/N =mu wajahmu/N
+kamar/N =nya kamarnya/N
+beri -kan berikan/V di- diberikan/V =nya diberikannya/V
+cari/V meN- mencari/V =nya mencarinya/V
+tunggu meN- menunggu/V =nya menunggunya/V
+bawa meN- membawa/V =nya membawanya/V
+simpan -an simpanan/N =nya simpanannya/N
+tutup meN- menutup/V =nya menutupnya/V
+
+[ms]
+cuba meN- mencuba/V
+jemur meN- menjemur/V
+sentuh meN- menyentuh/V
+catat meN- mencatat/V
+pandang meN- memandang/V
+sokong meN- menyokong/V
+tolong meN- menolong/V
+jaga meN- menjaga/V
+isi di- diisi/V
+sambut di- disambut/V
+simpan di- disimpan/V
+tutup di- ditutup/V
+tegur di- ditegur/V
+jumpa -i jumpai/V di- dijumpai/V
+suap meN- menyuap/V
+nyata -kan nyatakan/V meN- menyatakan/V
+bina meN- membina/V
+lancar -kan lancarkan/V meN- melancarkan/V
+batal -kan batalkan/V meN- membatalkan/V
+terang -kan terangkan/V meN- menerangkan/V
+tawar -kan tawarkan/V meN- menawarkan/V
+tunjuk -kan tunjukkan/V meN- menunjukkan/V
+maklum -kan maklumkan/V meN- memaklumkan/V
+tambah -kan tambahkan/V meN- menambahkan/V
+angkat -kan angkatkan/V meN- mengangkatkan/V
+edar -kan edarkan/V di- diedarkan/V
+lulus -kan luluskan/V di- diluluskan/V
+wujud -kan wujudkan/V di- diwujudkan/V
+tubuh -kan tubuhkan/V di- ditubuhkan/V
+ganti -kan gantikan/V di- digantikan/V
+sedia -kan sediakan/V di- disediakan/V
+libat -kan libatkan/V meN- melibatkan/V
+punya -i punyai/V meN- mempunyai/V
+kuasa -i kuasai/V meN- menguasai/V
+serta -i sertai/V di- disertai/V
+waris -i warisi/V meN- mewarisi/V
+milik -i miliki/V di- dimiliki/V
+cinta -i cintai/V meN- mencintai/V
+duduk peN- penduduk/N
+bina peN- pembina/N
+tukar ber- bertukar/V
+jaya ber- berjaya/V
+himpun ber- berhimpun/V
+cuti ber- bercuti/V
+gaul ber- bergaul/V
+puasa ber- berpuasa/V
+aniaya ter- teraniaya/V
+tarik ter- tertarik/V
+pilih ter- terpilih/V
+ucap ber- berucap/V
+jaga peN- penjaga/N
+bantu peN- pembantu/N
+jual -an jualan/N
+hantar -an hantaran/N
+jemput -an jemputan/N
+sambut -an sambutan/N
+tambah -an tambahan/N
+lapor -an laporan/N
+rajin ke--an kerajinan/N
+lemah ke--an kelemahan/N
+senang ke--an kesenangan/N
+kaya ke--an kekayaan/N
+tinggi ke--an ketinggian/N
+sabar ke--an kesabaran/N
+murni ke--an kemurnian/N
+rasa per--an perasaan/N
+lapar ke--an kelaparan/N
+benar ke--an kebenaran/N
+gagal ke--an kegagalan/N
+beza per--an perbezaan/N
+janji per--an perjanjian/N
+niaga per--an perniagaan/N
+tubuh per--an pertubuhan/N
+bincang per--an perbincangan/N
+siar peN--an penyiaran/N
+bina peN--an pembinaan/N
+bangkit peN--an pembangkitan/N
+luas peN--an peluasan/N
+libat peN--an penglibatan/N
+sokong peN--an penyokongan/N
+kaji peN--an pengkajian/N
+surat/N R surat-surat/N
+kerusi/N R kerusi-kerusi/N
+murid/N R murid-murid/N
+kedai/N R kedai-kedai/N
+pokok/N R pokok-pokok/N
+baju/N R baju-baju/N
+daerah/N R daerah-daerah/N
+kampung/N R kampung-kampung/N
+adik/N R adik-adik/N =ku adik-adikku/N
+lapor -an laporan/N =nya laporannya/N
+hati/N =ku hatiku/N
+muka/N =mu mukamu/N
+bilik/N =nya biliknya/N
+minta meN- meminta/V =nya memintanya/V
+lindung -i lindungi/V meN- melindungi/V =nya melindunginya/V
+laku -kan lakukan/V meN- melakukan/V =nya melakukannya/V
+sambut meN- menyambut/V =nya menyambutnya/V
+tanya per--an pertanyaan/N =nya pertanyaannya/N
+simpan meN- menyimpan/V =nya menyimpannya/V
+
+[simple common]
+kelapa kerbau kelabu gigi garam
+jambu pisang kertas kaca awan
+pasir bulan mutiara musim sungai
+menteri kemarau melati mentega serigala
+pelangi perut kelinci jendela sembilan
+
+[simple id]
+kursi sepatu bawang cermin gelang
+garpu anggur leher lutut dinding
+semangka jeruk gelanggang kerupuk jagung
+dompet perahu merpati benang kentang
+mentimun peluit sepupu roda gelas
+
+[simple ms]
+gasing payung limau laut pinggan
+lembu tempurung tilam sabun tuala
+senduk gelanggang perak meranti lada
+sudu pisau bantal cawan pelita
+serban selimut durian gelang serbuk
+
+[unknown common]
+meqvika kezzolan pengzurq perxefan telwyx
+vvvvv xaxuku mengezzum hizkyan drovyx
+pembraxqun sezzdida mengqirip diqeluk narmuqkan
+balq-balqu qaval-qaval jarmi-xelk dugzuma fepo-fapoq
+jahxlah ojpiku xojmnya dedyqx lomo-rumo
+
+[unknown id]
+berzlapa mengevruk pedjafi zwahyo diseplurk
+merontavka penvikan lemaqulang kevrusan tersyonu
+mendefqim ribyamim raknoku nefzupi kitik-xita
+gekan-uq prafoxya sayyul-zayyal sekroq goxeponi
+pemdroka luqati kelwasan higyx-hiqy zaqim-zaqim
+
+[unknown ms]
+berqotu dijafrex pemjelat hurvir menyusyop
+membixka penqulaf memqolo flita-ripo terwerqui
+bukquin ribamnyu wazaumu kiroyunya jiux-jiux
+drax-drex saqaqa geffal pritumi perzernian
+tewiko kexubanan mukuyiq kerqosa bimi-bixu

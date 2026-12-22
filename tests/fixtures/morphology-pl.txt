@@ -1,0 +1,218 @@
+# N noun, A adjective, V verb, D adverb. Reference chains start at a citation form.
+# Each listed ambiguous bundle must be present. See public/licenses/paradigm-morphology for sources.
+[derivation]
+mulcz/N -ować mulczować/V -ący mulczujący/A
+lot/N -ny lotny/A -isko lotnisko/N
+wygoda/N -ny wygodny/A -ie wygodnie/D
+analiza/N -ować analizować/V -ator analizator/N
+mózg/N -owie mózgowie/N śród- śródmózgowie/N
+rzecz/N -owy rzeczowy/A -nik rzeczownik/N
+czas/N -owy czasowy/A -nik czasownik/N
+kierować/V -nik kierownik/N -ka kierowniczka/N
+mierzyć/V -alny mierzalny/A nie- niemierzalny/A
+zima/N -ny zimny/A -o zimno/D
+ziębić/V prze- przeziębić/V -enie przeziębienie/N
+administrować/V -ator administrator/N -ka administratorka/N
+czyn/N -ny czynny/A -ość czynność/N
+interes/N -ować interesować/V za- zainteresować/V -anie zainteresowanie/N
+chcieć/V -iwy chciwy/A -ość chciwość/N
+miano/N -ować mianować/V -nik mianownik/N
+cel/N -ować celować/V -nik celownik/N
+niebo/N -ski niebieski/A -awy niebieskawy/A
+fiolet/N -owy fioletowy/A -awy fioletowawy/A
+brąz/N -owy brązowy/A -awy brązowawy/A
+tłumacz/N -yć tłumaczyć/V -enie tłumaczenie/N
+ster/V -ować sterować/V -nik sterownik/N
+dać/V z- zdać/V -anie zdanie/N
+łożyć/V po- położyć/V -enie położenie/N
+wielki/A -szy większy/A -ość większość/N
+dzień/N -ny dzienny/A co- codzienny/A -ie codziennie/D
+męka/N -yć męczyć/V -nik męczennik/N
+podlegać/V -ły podległy/A nie- niepodległy/A -ość niepodległość/N
+dżudo/N -ka dżudoka/N -ka dżudoczka/N
+wola/N -ny wolny/A -ość wolność/N
+optymizm/N -ista optymista/N -ka optymistka/N
+pesymizm/N -ista pesymista/N -ka pesymistka/N
+naród/N -owy narodowy/A -ość narodowość/N
+zły/A -ość złość/N -liwy złośliwy/A
+użytek/N -ować użytkować/V -nik użytkownik/N
+elektryk/N -ny elektryczny/A -ość elektryczność/N
+wodzić/V po- powodzić/V -enie powodzenie/N nie- niepowodzenie/N
+rękaw/N -ica rękawica/N -ka rękawiczka/N
+śmiertelny/A nie- nieśmiertelny/A -ość nieśmiertelność/N
+ogrom/N -ny ogromny/A prze- przeogromny/A
+wół/N -owy wołowy/A -ina wołowina/N
+praca/N -ować pracować/V -ity pracowity/A
+cierpieć/V -liwy cierpliwy/A -ość cierpliwość/N
+prowadzić/V u- uprowadzić/V -enie uprowadzenie/N
+język/N -ek języczek/N -owy języczkowy/A
+dźwięk/N -ny dźwięczny/A bez- bezdźwięczny/A
+czuć/V -ny czujny/A -ość czujność/N
+grzech/N -yć grzeszyć/V roz- rozgrzeszyć/V -enie rozgrzeszenie/N
+wierzba/N -owy wierzbowy/A -nica wierzbownica/N
+kazić/V za- zakazić/V -enie zakażenie/N
+wątpić/V -liwy wątpliwy/A -ość wątpliwość/N
+palić/V -acz palacz/N -ka palaczka/N
+lud/N -ny ludny/A -ość ludność/N
+mnogi/A -yć mnożyć/V -enie mnożenie/N
+norma/N -alny normalny/A -ie normalnie/D
+szczep/N -ić szczepić/V -enie szczepienie/N
+organ/N -iczny organiczny/A nie- nieorganiczny/A
+głos/N -ny głośny/A -o głośno/D
+mag/N -ik magik/N -ny magiczny/A
+jabłko/N -ny jabłeczny/A -ik jabłecznik/N
+wiek/N -ny wieczny/A -ość wieczność/N
+czar/N -ować czarować/V roz- rozczarować/V -anie rozczarowanie/N
+czytać/V -elny czytelny/A -ość czytelność/N
+dostęp/N -ny dostępny/A nie- niedostępny/A
+gospoda/N -arz gospodarz/N -ka gospodarka/N
+decydować/V z- zdecydować/V -anie zdecydowanie/N
+część/N -ka cząstka/N anty- antycząstka/N
+dziecię/N -ina dziecina/N -ny dziecinny/A
+policja/N -ant policjant/N -ka policjantka/N
+kreślić/V pod- podkreślić/V -enie podkreślenie/N
+pożyczyć/V za- zapożyczyć/V -enie zapożyczenie/N
+rasizm/N -ista rasista/N -owski rasistowski/A
+pewny/A nie- niepewny/A -ość niepewność/N
+rodzić/V -enie rodzenie/N -stwo rodzeństwo/N
+lato/N -ek nastolatek/N -ka nastolatka/N
+program/N -ować programować/V -anie programowanie/N
+goły/A -ić golić/V -enie golenie/N
+trud/N -ny trudny/A -ość trudność/N
+wdzięk/N -ny wdzięczny/A -ość wdzięczność/N
+równy/A nie- nierówny/A -ość nierówność/N
+[inflection]
+dom/N domami Case=Ins Number=Plur
+człowiek/N ludźmi Case=Ins Number=Plur
+dziecko/N dziećmi Case=Ins Number=Plur
+pies/N psami Case=Ins Number=Plur
+kwiat/N kwiatami Case=Ins Number=Plur
+miasto/N miastami Case=Ins Number=Plur
+okno/N oknami Case=Ins Number=Plur
+oko/N oczami Case=Ins Number=Plur
+ręka/N rękami Case=Ins Number=Plur
+drzewo/N drzewami Case=Ins Number=Plur
+stół/N stołach Case=Loc Number=Plur
+rok/N latach Case=Loc Number=Plur
+kraj/N krajach Case=Loc Number=Plur
+szkoła/N szkołach Case=Loc Number=Plur
+morze/N morzach Case=Loc Number=Plur
+droga/N drogach Case=Loc Number=Plur
+słowo/N słowach Case=Loc Number=Plur
+serce/N sercach Case=Loc Number=Plur
+kobieta/N kobietom Case=Dat Number=Plur
+mężczyzna/N mężczyznom Case=Dat Number=Plur
+brat/N braciom Case=Dat Number=Plur
+siostra/N siostrom Case=Dat Number=Plur
+ucho/N uszom Case=Dat Number=Plur
+góra/N górom Case=Dat Number=Plur
+żona/N żon Case=Gen Number=Plur
+lampa/N lamp Case=Gen Number=Plur
+praca/N prac Case=Gen Number=Plur
+noga/N nóg Case=Gen Number=Plur
+woda/N wód Case=Gen Number=Plur
+ryba/N ryb Case=Gen Number=Plur
+pisać/V piszesz Mood=Ind Tense=Pres Person=2 Number=Sing
+czytać/V czytasz Mood=Ind Tense=Pres Person=2 Number=Sing
+lubić/V lubisz Mood=Ind Tense=Pres Person=2 Number=Sing
+brać/V bierzesz Mood=Ind Tense=Pres Person=2 Number=Sing
+iść/V idziesz Mood=Ind Tense=Pres Person=2 Number=Sing
+jeść/V jesz Mood=Ind Tense=Pres Person=2 Number=Sing
+spać/V śpisz Mood=Ind Tense=Pres Person=2 Number=Sing
+mówić/V mówisz Mood=Ind Tense=Pres Person=2 Number=Sing
+robić/V robicie Mood=Ind Tense=Pres Person=2 Number=Plur
+mieć/V macie Mood=Ind Tense=Pres Person=2 Number=Plur
+dawać/V dajecie Mood=Ind Tense=Pres Person=2 Number=Plur
+widzieć/V widzicie Mood=Ind Tense=Pres Person=2 Number=Plur
+żyć/V żyjecie Mood=Ind Tense=Pres Person=2 Number=Plur
+stać/V stoicie Mood=Ind Tense=Pres Person=2 Number=Plur
+być/V byłam Mood=Ind Tense=Past Person=1 Number=Sing Gender=Fem
+chcieć/V chciałam Mood=Ind Tense=Past Person=1 Number=Sing Gender=Fem
+wiedzieć/V wiedziałam Mood=Ind Tense=Past Person=1 Number=Sing Gender=Fem
+śpiewać/V śpiewałam Mood=Ind Tense=Past Person=1 Number=Sing Gender=Fem
+pić/V piłam Mood=Ind Tense=Past Person=1 Number=Sing Gender=Fem
+nieść/V niosłam Mood=Ind Tense=Past Person=1 Number=Sing Gender=Fem
+czytać/V czytałbyś Mood=Cnd Person=2 Number=Sing Gender=Masc
+pisać/V pisałbyś Mood=Cnd Person=2 Number=Sing Gender=Masc
+grać/V grałbyś Mood=Cnd Person=2 Number=Sing Gender=Masc
+dobry/A dobrymi Case=Ins Number=Plur
+zły/A złymi Case=Ins Number=Plur
+młody/A młodymi Case=Ins Number=Plur
+stary/A starymi Case=Ins Number=Plur
+wielki/A wielkimi Case=Ins Number=Plur
+mały/A małymi Case=Ins Number=Plur
+biały/A białymi Case=Ins Number=Plur
+[mixed]
+dom/N -ek domek/N domkach Case=Loc Number=Plur
+pies/N -ek piesek/N pieskach Case=Loc Number=Plur
+kot/N -ek kotek/N kotkach Case=Loc Number=Plur
+kwiat/N -ek kwiatek/N kwiatkach Case=Loc Number=Plur
+ryba/N -ka rybka/N rybkach Case=Loc Number=Plur
+szkoła/N -ny szkolny/A szkolnych Case=Loc Number=Plur
+naród/N -owy narodowy/A narodowych Case=Loc Number=Plur
+las/N -ny leśny/A leśnych Case=Loc Number=Plur
+dom/N -owy domowy/A domowymi Case=Ins Number=Plur
+rok/N -ny roczny/A rocznymi Case=Ins Number=Plur
+droga/N -owy drogowy/A drogowymi Case=Ins Number=Plur
+słowo/N -nik słownik/N słownikami Case=Ins Number=Plur
+miasto/N -ski miejski/A miejskimi Case=Ins Number=Plur
+sport/N -owy sportowy/A sportowymi Case=Ins Number=Plur
+kawa/N -owy kawowy/A kawowymi Case=Ins Number=Plur
+kolor/N -owy kolorowy/A kolorowymi Case=Ins Number=Plur
+jasny/A -ość jasność/N jasnością Case=Ins Number=Sing
+miły/A -ość miłość/N miłością Case=Ins Number=Sing
+pewny/A -ość pewność/N pewnością Case=Ins Number=Sing
+dobry/A -oć dobroć/N dobrocią Case=Ins Number=Sing
+pisać/V na- napisać/V napisałem Mood=Ind Tense=Past Person=1 Number=Sing Gender=Masc
+pisać/V prze- przepisać/V przepisałem Mood=Ind Tense=Past Person=1 Number=Sing Gender=Masc
+czytać/V prze- przeczytać/V przeczytałem Mood=Ind Tense=Past Person=1 Number=Sing Gender=Masc
+robić/V z- zrobić/V zrobiłem Mood=Ind Tense=Past Person=1 Number=Sing Gender=Masc
+robić/V wy- wyrobić/V wyrobiłem Mood=Ind Tense=Past Person=1 Number=Sing Gender=Masc
+kupić/V wy- wykupić/V wykupiłem Mood=Ind Tense=Past Person=1 Number=Sing Gender=Masc
+dać/V wy- wydać/V wydałem Mood=Ind Tense=Past Person=1 Number=Sing Gender=Masc
+dać/V od- oddać/V oddałem Mood=Ind Tense=Past Person=1 Number=Sing Gender=Masc
+nieść/V przy- przynieść/V przyniosłem Mood=Ind Tense=Past Person=1 Number=Sing Gender=Masc
+nieść/V wy- wynieść/V wyniosłem Mood=Ind Tense=Past Person=1 Number=Sing Gender=Masc
+grać/V za- zagrać/V zagraliśmy Mood=Ind Tense=Past Person=1 Number=Plur
+grać/V wy- wygrać/V wygraliśmy Mood=Ind Tense=Past Person=1 Number=Plur
+grać/V prze- przegrać/V przegraliśmy Mood=Ind Tense=Past Person=1 Number=Plur
+mówić/V prze- przemówić/V przemówiliśmy Mood=Ind Tense=Past Person=1 Number=Plur
+uczyć/V na- nauczyć/V nauczyliśmy Mood=Ind Tense=Past Person=1 Number=Plur
+uczyć/V wy- wyuczyć/V wyuczyliśmy Mood=Ind Tense=Past Person=1 Number=Plur
+jechać/V wy- wyjechać/V wyjechaliśmy Mood=Ind Tense=Past Person=1 Number=Plur
+jechać/V przy- przyjechać/V przyjechaliśmy Mood=Ind Tense=Past Person=1 Number=Plur
+lecieć/V od- odlecieć/V odlecieliśmy Mood=Ind Tense=Past Person=1 Number=Plur
+lecieć/V przy- przylecieć/V przylecieliśmy Mood=Ind Tense=Past Person=1 Number=Plur
+[ambiguous]
+dom/N domy Case=Nom,Number=Plur Case=Acc,Number=Plur
+most/N mosty Case=Nom,Number=Plur Case=Acc,Number=Plur
+stół/N stoły Case=Nom,Number=Plur Case=Acc,Number=Plur
+drzewo/N drzewa Case=Nom,Number=Plur Case=Acc,Number=Plur
+okno/N okna Case=Nom,Number=Plur Case=Acc,Number=Plur
+pole/N pola Case=Nom,Number=Plur Case=Acc,Number=Plur
+słowo/N słowa Case=Nom,Number=Plur Case=Acc,Number=Plur
+miasto/N miasta Case=Nom,Number=Plur Case=Acc,Number=Plur
+morze/N morza Case=Nom,Number=Plur Case=Acc,Number=Plur
+kraj/N kraje Case=Nom,Number=Plur Case=Acc,Number=Plur
+kot/N kota Case=Gen,Number=Sing Case=Acc,Number=Sing
+brat/N brata Case=Gen,Number=Sing Case=Acc,Number=Sing
+pies/N psa Case=Gen,Number=Sing Case=Acc,Number=Sing
+syn/N syna Case=Gen,Number=Sing Case=Acc,Number=Sing
+pan/N pana Case=Gen,Number=Sing Case=Acc,Number=Sing
+droga/N drodze Case=Dat,Number=Sing Case=Loc,Number=Sing
+szkoła/N szkole Case=Dat,Number=Sing Case=Loc,Number=Sing
+góra/N górze Case=Dat,Number=Sing Case=Loc,Number=Sing
+żona/N żonie Case=Dat,Number=Sing Case=Loc,Number=Sing
+woda/N wodzie Case=Dat,Number=Sing Case=Loc,Number=Sing
+[simple]
+słońce noc dzień śnieg wiatr niebo deszcz las trawa ziemia
+piasek chleb sól cukier mleko piwo kawa herbata ser masło
+len kamień koń mysz ptak krowa ryba wilk lew lis
+dąb nos głowa ręka stopa ząb usta krew łódź prąd
+czas świat dach mur klucz drzwi serce szum ucho cel
+[unknown]
+hotel kino radio komputer ekran papier teatr magazyn telefon aparat
+autobus szkoła wyspa szpital mechanizm kultura powietrze osoba styczeń lampa
+balkon ulica rynek pieniądz torba źmędość ćluniczny bźlękami szczęfnie grzyflarstwo
+krzefnia wyplęczyłem śwędlacz drzymek tęmnia kłamiżny wórzysko przyłdowo chrzeptacz ćpęcki
+zrętnikowaty źróblik niebręczny klempość złotrysiaństwo ćwirblami próżylka ściwienie ostropik zbrydlony

@@ -26,9 +26,11 @@ import { canonicalJson, validateSyncBatch } from '../src/shared/sync';
 import { addChild, addSibling, blankTree, canDropNode, drawTree, layoutTree, moveNode, removeNode, renameNode, reorderTo, reparentNode, exampleSentence, exampleTree, treeForms, sentenceFileName, treeDiagramSchema, treeFileName, treePdf, treeSvg, treeSource, treeText, type TreeDiagram } from '../src/shared/tree';
 import { headIndex } from '../src/shared/tree-forms';
 
-it.each(treeForms)('round-trips the copied %s presentation without deriving it again', form => {
+it.each(treeForms)('round-trips the %s structure without embedding a presentation header', form => {
   const example = exampleTree(form);
-  expect(drawTree(treeSource(example))).toEqual(example);
+  const text = treeSource(example);
+  expect(text).not.toContain('# Lingfern');
+  expect(drawTree(text)).toEqual(form === 'dependency' ? example : {...example,form:'constituency'});
 });
 
 it('selects phrase heads by category and position and skips punctuation on fallback', () => {
@@ -561,7 +563,7 @@ it('keeps X-bar projections well formed for coordination, expletives and infinit
   // A question is one CP: the fronted auxiliary sits in C and no second C' is nested.
   expect(xbar('did you see the film')).toMatch(/^\(CP \(C' \(C did₁\) \(TP /);
   expect(xbar('did you see the film')).not.toContain("(C' (C ∅) (C'");
-  expect(xbar('who wrote this letter')).toMatch(/^\(CP \(WhP /);
+  expect(xbar('who wrote this letter')).toMatch(/^\(CP \(NP \(N' \(N who₁\)/);
   // Final punctuation stays inside the clause, as in the constituency tree.
   expect(xbar('the cat sat.')).toContain("(T' (T past) (VP (V' (V sat)))) (. .))");
   // Coordination projects a conjunction phrase, not a TP over TP and CC.
@@ -690,9 +692,9 @@ it('names a saved or exported diagram after its own sentence', () => {
 
 it('draws pied-piped wh-phrases and demonstrative objects', () => {
   // A preposition travels with its wh-phrase, so the question frame takes a WHPP.
-  expect(shape(drawTree('To what extent do you agree with the opinion', 'constituency', lookup))).toBe('(S (SBARQ (PP (IN To) (WHNP (WDT what₁) (NOM (NN extent)))) (SQ (VBP do) (NP (PRP you)) (VP (VB agree) (PP (IN with) (NP (DT the) (NN opinion))) (PP t₁)))))');
-  expect(shape(drawTree('with whom did you speak', 'constituency', lookup))).toBe('(S (SBARQ (PP (IN with) (WHNP (WP whom₁))) (SQ (VBD did) (NP (PRP you)) (VP (VB speak) (PP t₁)))))');
-  expect(shape(drawTree('in what way does it matter', 'constituency', lookup))).toContain('(SBARQ (PP (IN in) (WHNP (WDT what₁) (NOM (NN way)))) (SQ ');
+  expect(shape(drawTree('To what extent do you agree with the opinion', 'constituency', lookup))).toBe('(S (SBARQ (WHPP (IN To) (WHNP (WDT what₁) (NOM (NN extent)))) (SQ (VBP do) (NP (PRP you)) (VP (VB agree) (PP (IN with) (NP (DT the) (NN opinion))) (PP t₁)))))');
+  expect(shape(drawTree('with whom did you speak', 'constituency', lookup))).toBe('(S (SBARQ (WHPP (IN with) (WHNP (WP whom₁))) (SQ (VBD did) (NP (PRP you)) (VP (VB speak) (PP t₁)))))');
+  expect(shape(drawTree('in what way does it matter', 'constituency', lookup))).toContain('(SBARQ (WHPP (IN in) (WHNP (WDT what₁) (NOM (NN way)))) (SQ ');
   // A relative clause can pied-pipe too: (SBAR (WHPP ...) (S ...)).
   // A pied-piped relative leaves an adverbial trace coindexed with the wh-noun.
   const relativeCity = shape(drawTree('the city in which I live is old', 'constituency', lookup));
@@ -716,8 +718,8 @@ it('draws pied-piped wh-phrases and demonstrative objects', () => {
 it('keeps a pied-piped wh-phrase coherent in the phrase views', () => {
   const xbar = shape(drawTree('To what extent do you agree with the opinion', 'xbar', lookup));
   // The fronted constituent is a PP whose head is the preposition, and the clause is one CP.
-  expect(xbar).toMatch(/^\(CP .*\(PP \(P' \(P To\) \(WhP /);
-  expect(xbar).toContain("(WhP (Wh' (Wh what₁) (N' (N extent))))");
+  expect(xbar).toMatch(/^\(CP .*\(PP \(P' \(P To\) \(NP /);
+  expect(xbar).toContain("(NP (Det what₁) (N' (N extent)))");
   expect(xbar).not.toContain('NOM');
   // The raised auxiliary occupies C and leaves its coindexed T position.
   expect(xbar).toContain("(C' (C do₂) (TP ");
@@ -747,7 +749,7 @@ it('keeps a pied-piped wh-phrase coherent in the phrase views', () => {
 it('opens on a capitalized example with a subject relative and a copular predicate', () => {
   expect(exampleSentence).toBe('The man who caught the ball is my uncle');
   const phrase = '(S (NP (NP (DT The) (NN man)) (SBAR (WHNP (WP who₁)) (S t₁ (VP (VBD caught) (NP (DT the) (NN ball)))))) (VP (VBZ is) (NP (PRP$ my) (NN uncle))))';
-  const relativeBar = "(CP (WhP (Wh' (Wh who₁))) (C' (C ∅) (TP (NP t₁) (T' (T past) (VP (V' (V caught) (NP (Det the) (N' (N ball)))))))))";
+  const relativeBar = "(CP (NP (N' (N who₁))) (C' (C ∅) (TP (NP t₁) (T' (T past) (VP (V' (V caught) (NP (Det the) (N' (N ball)))))))))";
   const relativeBare = '(C[∅] who₁ (C[∅] C[∅] (T[past] t₁ (T[past] T[past] (caught caught (ball the ball))))))';
   const expected = {
     constituency: phrase, tag: phrase, cst: phrase,
@@ -755,7 +757,7 @@ it('opens on a capitalized example with a subject relative and a copular predica
     bare: `(is (man The (man man ${relativeBare})) (is is₂ (is t₂ (uncle my uncle))))`,
     ast: '(S (NP (NP The man) (SBAR (WHNP who₁) (S t₁ (VP caught (NP the ball))))) (VP is (NP my uncle)))',
     ccg: String.raw`(S (NP (NP The|NP/N man|N) (NP\NP who|(NP\NP)/(S\NP) (S\NP caught|(S\NP)/NP (NP the|NP/N ball|N)))) (S\NP is|(S\NP)/NP (NP my|NP/N uncle|N)))`,
-    feature: '(S|HEAD is (NP|HEAD man (NP|HEAD man The|Det man|N) (SBAR|HEAD caught (WHNP|HEAD who who₁|Wh) (S|HEAD caught t₁ (VP|HEAD caught caught|V (NP|HEAD ball the|Det ball|N))))) (VP|HEAD is is|V (NP|HEAD uncle my|Det uncle|N)))',
+    feature: '(S|HEAD is (NP|HEAD man (NP|HEAD man The|Det man|N) (SBAR|HEAD caught (WHNP|HEAD who who₁|N) (S|HEAD caught t₁ (VP|HEAD caught caught|V (NP|HEAD ball the|Det ball|N))))) (VP|HEAD is is|V (NP|HEAD uncle my|Det uncle|N)))',
   };
   for (const [form, analysis] of Object.entries(expected) as [keyof typeof expected, string][]) {
     const diagram = exampleTree(form);
