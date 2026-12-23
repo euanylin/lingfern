@@ -67,8 +67,7 @@ export function accessoryBox(work:Work,item:Item){
 
 const gilt='#e7ad52',glare='#fff1c5',edge='#653d34';
 
-// Leave a clear centre for the chosen jewel. The tips of the mounting
-// remain visible around a large camellia as well as a narrow feather.
+// Keep the mount tips visible around both broad and narrow jewels.
 const mounts:Record<Animal,[outline:string,inlay:string]>={
   cat:['M-16 -12L-4 -7L6 -8L16 -13L13 3Q9 14 0 13Q-14 11 -14 4Z',
     'M-12 -7L-8 -5L-12 -1ZM12 -7L9 -5L12 -1ZM-20 6L-11 4M-17 10L-9 7M12 5L19 7'],

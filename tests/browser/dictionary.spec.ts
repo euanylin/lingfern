@@ -38,6 +38,8 @@ test('a dismissed pending lookup cannot mark the next material as dictionary-ass
   await page.getByRole('button', { name: '查词', exact: true }).click();
   await requested;
   try {
+    await expect(page.locator('.selection-dictionary-menu button[aria-busy=true]')).toBeVisible();
+    await expect(page.locator('.selection-dictionary')).toHaveCount(0);
     await page.keyboard.press('Escape');
     await expect(page.locator('.selection-dictionary')).toHaveCount(0);
     await focusQuestion(page, lesson, 1);

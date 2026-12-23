@@ -1,4 +1,12 @@
+import { createHash } from 'node:crypto';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { unzipSync } from 'fflate';
 import { describe, expect, it } from 'vitest';
+import { lessonSchema, questions, score, validateAnswer, answerText, practiceLocale } from '../src/shared/content';
+import rawMatching from './fixtures/content/a1-matching-reading.json';
+import archivalC1 from './fixtures/retired-content/archival-c1.json';
+import archivalC2 from './fixtures/retired-content/archival-c2.json';
+import rawListening from './fixtures/content/a1-listening.json';
 import raw from './fixtures/content/a1-reading.json';
 import rawC2 from './fixtures/content/c2-reading.json';
 import rawC2Listening from './fixtures/content/c2-listening.json';
@@ -12,14 +20,16 @@ import rawB2 from './fixtures/content/b2-reading.json';
 import rawB2Listening from './fixtures/content/b2-listening.json';
 import rawC1 from './fixtures/content/c1-reading.json';
 import rawC1Listening from './fixtures/content/c1-listening.json';
+import resources from '../content/offline-resources.json';
+import packs from '../content/resource-packs.json';
+import retained from '../content/retained-resource-packs.json';
 import sources from '../content/sources.json';
 import publicAudioSources from '../content/audio-sources.json';
 import fixtureAudioSources from './fixtures/audio-sources.json';
 const allAudioSources = [...publicAudioSources, ...fixtureAudioSources];
 const audioFile = (src: string) => (fixtureAudioSources.some(source => source.path === src) ? 'tests/fixtures/public' : 'public') + src;
 
-it('keeps bundled short recording paths unique for exact source lookup', async () => {
-  const { readFileSync, readdirSync } = await import('node:fs');
+it('keeps bundled short recording paths unique for exact source lookup', () => {
   type Source = { audio: { src: string } };
   const paths = ['a2-speech', 'b1-speech'].flatMap(directory => readdirSync(`public/audio/${directory}`).filter(file => file.endsWith('.json')).flatMap(file => {
     const source = JSON.parse(readFileSync(`public/audio/${directory}/${file}`, 'utf8')) as Source[] | { need: Source[]; preference: Source[] };
@@ -29,8 +39,7 @@ it('keeps bundled short recording paths unique for exact source lookup', async (
   expect(new Set(paths).size).toBe(paths.length);
 });
 
-it('ships one fern source and no handwritten wordmarks or personal artwork', async () => {
-  const { existsSync, readFileSync } = await import('node:fs');
+it('ships one fern source and no handwritten wordmarks or personal artwork', () => {
   for (const directory of ['logo', 'Signature', 'public/logo']) expect(existsSync(directory)).toBe(false);
   expect(existsSync('docs/brand-assets.md')).toBe(true);
   const symbol = readFileSync('public/icon.svg', 'utf8');
@@ -52,43 +61,38 @@ it('allows hints to be withdrawn on a distinct application while retaining prima
   expect(lessonSchema.safeParse({ ...faded, mode: 'test', teaching: undefined, workedExample: undefined, nextStep: undefined }).success).toBe(false);
 });
 
-it('normal public assets and every downloadable ZIP exclude fictional test recordings', async () => {
-  const { existsSync, readFileSync, readdirSync } = await import('node:fs');
-  const { unzipSync } = await import('fflate');
-  const { default: resources } = await import('../content/offline-resources.json');
-  const { default: packs } = await import('../content/resource-packs.json');
-  const { default: retained } = await import('../content/retained-resource-packs.json');
-  const { createHash } = await import('node:crypto');
-  const downloadable = [...packs.packs, ...retained.packs];
+const downloadable = [...packs.packs, ...retained.packs];
+const excluded = new Set(fixtureAudioSources.map(source => source.path));
+const fileSha256 = (path: string) => createHash('sha256').update(readFileSync(path)).digest('hex');
+
+it('public assets and pack listings exclude fictional test recordings', () => {
   expect(fixtureAudioSources).toHaveLength(10);
-  const normalLessons = (await Promise.all(['voa-a1', 'voa-a2', 'voa-b1', 'voa-b2', 'archival-c1', 'voa-c1', 'archival-c2', 'eisenhower-c2'].map(async name => JSON.parse(readFileSync(`tests/fixtures/retired-content/${name}.json`, 'utf8')) as unknown[]))).flat().map(raw => lessonSchema.parse(raw));
+  const drafts = ['voa-a1', 'voa-a2', 'voa-b1', 'voa-b2', 'archival-c1', 'voa-c1', 'archival-c2', 'eisenhower-c2'];
+  const normalLessons = drafts.flatMap(name => {
+    const records = JSON.parse(readFileSync(`tests/fixtures/retired-content/${name}.json`, 'utf8')) as unknown[];
+    return records.map(record => lessonSchema.parse(record));
+  });
   for (const material of normalLessons.flatMap(lesson => lesson.materials)) if (material.audio) {
     const credit = publicAudioSources.find(source => source.path === material.audio!.src);
     expect(credit?.sha256).toBe(material.audio.sha256);
     expect(credit?.source).toBe(material.audio.sourceUrl);
     expect(credit?.license).toBe(material.audio.license);
   }
-  const excluded = new Set(fixtureAudioSources.map(source => source.path));
   for (const path of excluded) expect(existsSync('public' + path)).toBe(false);
   expect(publicAudioSources.every(source => !excluded.has(source.path))).toBe(true);
   expect(resources.groups.flatMap(group => group.files).every(file => !excluded.has(file.path))).toBe(true);
   expect(readdirSync('public/packs').filter(name => name.endsWith('.zip')).sort()).toEqual(downloadable.map(pack => pack.path.split('/').at(-1)!).sort());
-  for (const pack of downloadable) {
-    const bytes = readFileSync('public' + pack.path);
-    expect(bytes.length).toBe(pack.bytes);
-    expect(createHash('sha256').update(bytes).digest('hex')).toBe(pack.sha256);
-    const files = unzipSync(bytes);
-    expect(Object.keys(files).every(path => !excluded.has('/' + path))).toBe(true);
-  }
 });
-import { lessonSchema, questions, score, validateAnswer, answerText, practiceLocale } from '../src/shared/content';
-import rawMatching from './fixtures/content/a1-matching-reading.json';
-import archivalC1 from './fixtures/retired-content/archival-c1.json';
-import archivalC2 from './fixtures/retired-content/archival-c2.json';
 
-it('historical C1 drafts preserve exact evidence, bounded recordings and unscored interpretation', async () => {
-  const { readFileSync } = await import('node:fs');
-  const { createHash } = await import('node:crypto');
+it.each(downloadable)('$path matches its catalogue and excludes fictional test recordings', pack => {
+  const bytes = readFileSync('public' + pack.path);
+  expect(bytes.length).toBe(pack.bytes);
+  expect(createHash('sha256').update(bytes).digest('hex')).toBe(pack.sha256);
+  const files = unzipSync(bytes);
+  expect(Object.keys(files).every(path => !excluded.has('/' + path))).toBe(true);
+});
+
+it('historical C1 drafts preserve exact evidence, bounded recordings and unscored interpretation', () => {
   for (const raw of archivalC1) {
     const lesson = lessonSchema.parse(raw);
     expect(lesson.reviewStatus).toBe('draft');
@@ -102,7 +106,7 @@ it('historical C1 drafts preserve exact evidence, bounded recordings and unscore
         expect(material.audio.synthetic).toBe(false);
         expect(material.audio.duration).toBeGreaterThanOrEqual(lesson.targetLevel === 'C2' ? 180 : 120);
         expect(material.audio.duration).toBeLessThanOrEqual(lesson.targetLevel === 'C2' ? 480 : 360);
-        expect(createHash('sha256').update(readFileSync('public' + material.audio.src)).digest('hex')).toBe(material.audio.sha256);
+        expect(fileSha256('public' + material.audio.src)).toBe(material.audio.sha256);
       }
     }
     const entries = questions(lesson);
@@ -126,9 +130,7 @@ it('historical C1 drafts preserve exact evidence, bounded recordings and unscore
   }
 });
 
-it('C2 historical commitments retain conditions, tentative proposals and English self-assessment', async () => {
-  const { readFileSync } = await import('node:fs');
-  const { createHash } = await import('node:crypto');
+it('C2 historical commitments retain conditions, tentative proposals and English self-assessment', () => {
   for (const raw of archivalC2) {
     const lesson = lessonSchema.parse(raw);
     expect(lesson.targetLevel).toBe('C2');
@@ -143,7 +145,7 @@ it('C2 historical commitments retain conditions, tentative proposals and English
         expect(material.audio.synthetic).toBe(false);
         expect(material.audio.duration).toBeGreaterThanOrEqual(180);
         expect(material.audio.duration).toBeLessThanOrEqual(480);
-        expect(createHash('sha256').update(readFileSync('public' + material.audio.src)).digest('hex')).toBe(material.audio.sha256);
+        expect(fileSha256('public' + material.audio.src)).toBe(material.audio.sha256);
       }
     }
     const entries = questions(lesson);
@@ -249,17 +251,13 @@ describe('independent-check draft', () => {
 });
 
 describe('listening assets', () => {
-  it('matches audio files, source checksums and evidence spans without remote playback URLs', async () => {
-    const { readFileSync } = await import('node:fs');
-    const { createHash } = await import('node:crypto');
-    const { default: rawListening } = await import('./fixtures/content/a1-listening.json');
-    const { default: audioSources } = await import('../content/audio-sources.json');
+  it('matches audio files, source checksums and evidence spans without remote playback URLs', () => {
     const lesson = lessonSchema.parse(rawListening);
     expect(questions(lesson)).toHaveLength(4);
     for (const material of lesson.materials) {
       const audio = material.audio!;
-      const source = audioSources.find(s => s.path === audio.src)!;
-      expect(createHash('sha256').update(readFileSync(audioFile(audio.src))).digest('hex')).toBe(audio.sha256);
+      const source = publicAudioSources.find(s => s.path === audio.src)!;
+      expect(fileSha256(audioFile(audio.src))).toBe(audio.sha256);
       expect(createHash('sha1').update(readFileSync('public/audio/a1-words/' + source.title)).digest('hex')).toBe(source.originalSha1);
       expect(material.blocks[0].text).toBe(source.transcript);
       expect(audio.license).toBe('CC-BY-SA-3.0');
@@ -354,9 +352,7 @@ describe('A2 ordering draft', () => {
 });
 
 describe('C2 synthetic listening draft', () => {
-  it('uses two distinct complete local recordings with timed evidence and declared provenance', async () => {
-    const { readFileSync } = await import('node:fs');
-    const { createHash } = await import('node:crypto');
+  it('uses two distinct complete local recordings with timed evidence and declared provenance', () => {
     const lesson = lessonSchema.parse(rawC2Listening);
     expect(sources.some(source => source.id === lesson.sourceId && !source.approved)).toBe(true);
     expect(new Set(lesson.materials.map(material => material.rootId)).size).toBe(2);
@@ -365,17 +361,14 @@ describe('C2 synthetic listening draft', () => {
       const source = allAudioSources.find(item => item.path === audio.src)!;
       expect(audio.synthetic).toBe(true);
       expect(source.sha256).toBe(audio.sha256);
-      expect(createHash('sha256').update(readFileSync(audioFile(audio.src))).digest('hex')).toBe(audio.sha256);
+      expect(fileSha256(audioFile(audio.src))).toBe(audio.sha256);
       expect(material.questions[0].additionalEvidence?.[0].blockId).toBe(material.blocks[1].id);
     }
   });
 });
 
 describe('A2 short-notice listening draft', () => {
-  it('has two local recordings, distinct roots, timed evidence and scorable responses', async () => {
-    const { readFileSync } = await import('node:fs');
-    const { createHash } = await import('node:crypto');
-    const audioSources = allAudioSources;
+  it('has two local recordings, distinct roots, timed evidence and scorable responses', () => {
     const lesson = lessonSchema.parse(rawA2Listening);
     expect(sources.some(source => source.id === lesson.sourceId && !source.approved)).toBe(true);
     expect(questions(lesson)).toHaveLength(4);
@@ -383,8 +376,8 @@ describe('A2 short-notice listening draft', () => {
     for (const material of lesson.materials) {
       const audio = material.audio!;
       expect(audio.synthetic).toBe(true);
-      expect(audioSources.find(source => source.path === audio.src)?.sha256).toBe(audio.sha256);
-      expect(createHash('sha256').update(readFileSync(audioFile(audio.src))).digest('hex')).toBe(audio.sha256);
+      expect(allAudioSources.find(source => source.path === audio.src)?.sha256).toBe(audio.sha256);
+      expect(fileSha256(audioFile(audio.src))).toBe(audio.sha256);
       for (const question of material.questions) {
         if ('kind' in question && question.kind === 'completion') {
           expect(score(question, question.answer).correct).toBe(true);
@@ -432,10 +425,7 @@ describe('B1 connected reading draft', () => {
 });
 
 describe('B1 conditional listening draft', () => {
-  it('keeps two local 45-second-plus recordings, timed evidence and distinct source roots', async () => {
-    const { readFileSync } = await import('node:fs');
-    const { createHash } = await import('node:crypto');
-    const audioSources = allAudioSources;
+  it('keeps two local 45-second-plus recordings, timed evidence and distinct source roots', () => {
     const lesson = lessonSchema.parse(rawB1Listening);
     expect(sources.some(source => source.id === lesson.sourceId && !source.approved)).toBe(true);
     expect(questions(lesson)).toHaveLength(4);
@@ -444,8 +434,8 @@ describe('B1 conditional listening draft', () => {
       const audio = material.audio!;
       expect(audio.synthetic).toBe(true);
       expect(audio.duration).toBeGreaterThanOrEqual(45);
-      expect(audioSources.find(source => source.path === audio.src)?.sha256).toBe(audio.sha256);
-      expect(createHash('sha256').update(readFileSync(audioFile(audio.src))).digest('hex')).toBe(audio.sha256);
+      expect(allAudioSources.find(source => source.path === audio.src)?.sha256).toBe(audio.sha256);
+      expect(fileSha256(audioFile(audio.src))).toBe(audio.sha256);
       for (const question of material.questions) {
         if (!('options' in question)) throw new Error('Expected choice question');
         expect(score(question, question.answer).correct).toBe(true);
@@ -478,10 +468,7 @@ describe('B2 survey scope reading draft', () => {
 });
 
 describe('B2 survey discussion listening draft', () => {
-  it('has two local discussions with timed claim and revision evidence', async () => {
-    const { readFileSync } = await import('node:fs');
-    const { createHash } = await import('node:crypto');
-    const audioSources = allAudioSources;
+  it('has two local discussions with timed claim and revision evidence', () => {
     const lesson = lessonSchema.parse(rawB2Listening);
     expect(sources.some(source => source.id === lesson.sourceId && !source.approved)).toBe(true);
     expect(questions(lesson)).toHaveLength(4);
@@ -491,8 +478,8 @@ describe('B2 survey discussion listening draft', () => {
       expect(audio.synthetic).toBe(true);
       expect(audio.duration).toBeGreaterThanOrEqual(90);
       expect(audio.duration).toBeLessThanOrEqual(240);
-      expect(audioSources.find(source => source.path === audio.src)?.sha256).toBe(audio.sha256);
-      expect(createHash('sha256').update(readFileSync(audioFile(audio.src))).digest('hex')).toBe(audio.sha256);
+      expect(allAudioSources.find(source => source.path === audio.src)?.sha256).toBe(audio.sha256);
+      expect(fileSha256(audioFile(audio.src))).toBe(audio.sha256);
       expect(material.blocks).toHaveLength(3);
       expect(material.blocks.reduce((count, block) => count + block.text.split(/\s+/).length, 0)).toBeGreaterThanOrEqual(300);
       for (const question of material.questions) {
@@ -527,10 +514,7 @@ describe('C1 approval and indirect-intention drafts', () => {
       }
     }
   });
-  it('uses two playable local discussions with timed indirect-intention evidence', async () => {
-    const { readFileSync } = await import('node:fs');
-    const { createHash } = await import('node:crypto');
-    const audioSources = allAudioSources;
+  it('uses two playable local discussions with timed indirect-intention evidence', () => {
     const lesson = lessonSchema.parse(rawC1Listening);
     expect(sources.some(source => source.id === lesson.sourceId && !source.approved)).toBe(true);
     expect(questions(lesson)).toHaveLength(4);
@@ -540,8 +524,8 @@ describe('C1 approval and indirect-intention drafts', () => {
       expect(audio.synthetic).toBe(true);
       expect(audio.duration).toBeGreaterThanOrEqual(120);
       expect(audio.duration).toBeLessThanOrEqual(360);
-      expect(audioSources.find(source => source.path === audio.src)?.sha256).toBe(audio.sha256);
-      expect(createHash('sha256').update(readFileSync(audioFile(audio.src))).digest('hex')).toBe(audio.sha256);
+      expect(allAudioSources.find(source => source.path === audio.src)?.sha256).toBe(audio.sha256);
+      expect(fileSha256(audioFile(audio.src))).toBe(audio.sha256);
       for (const question of material.questions) {
         if (!('options' in question)) throw new Error('Expected choice question');
         expect(score(question, question.answer).correct).toBe(true);
@@ -630,8 +614,6 @@ it('uses the saved corpus starting point and ignores translated goal exceptions 
 
 it('authentic VOA beginner lessons retain distinct roots, local verified audio and source-backed answers', async () => {
   const { default: raw } = await import('./fixtures/retired-content/voa-a1.json');
-  const { readFileSync } = await import('node:fs');
-  const { createHash } = await import('node:crypto');
   for (const item of raw) {
     const lesson = lessonSchema.parse(item);
     expect(new Set(lesson.materials.map(m => m.rootId)).size).toBe(2);
@@ -642,7 +624,7 @@ it('authentic VOA beginner lessons retain distinct roots, local verified audio a
       expect(score(question, (question.answer + 1) % question.options.length).correct).toBe(false);
     }
     for (const m of lesson.materials) if (m.audio) {
-      expect(createHash('sha256').update(readFileSync('public' + m.audio.src)).digest('hex')).toBe(m.audio.sha256);
+      expect(fileSha256('public' + m.audio.src)).toBe(m.audio.sha256);
       const wrong = structuredClone(lesson); wrong.materials[0].audio!.sourceUrl = 'https://example.com/unverified';
       expect(lessonSchema.safeParse(wrong).success).toBe(false);
     }
@@ -651,8 +633,6 @@ it('authentic VOA beginner lessons retain distinct roots, local verified audio a
 
 it('authentic A2 drafts score corrected details, table rows and object order with original audio', async () => {
   const { default: raw } = await import('./fixtures/retired-content/voa-a2.json');
-  const { readFileSync } = await import('node:fs');
-  const { createHash } = await import('node:crypto');
   for (const item of raw) {
     const lesson = lessonSchema.parse(item);
     expect(lesson.targetLevel).toBe('A2');
@@ -665,7 +645,7 @@ it('authentic A2 drafts score corrected details, table rows and object order wit
       expect(score(question, wrong!).correct).toBe(false);
     }
     for (const m of lesson.materials) if (m.audio) {
-      expect(createHash('sha256').update(readFileSync('public' + m.audio.src)).digest('hex')).toBe(m.audio.sha256);
+      expect(fileSha256('public' + m.audio.src)).toBe(m.audio.sha256);
     }
   }
 });
@@ -674,8 +654,6 @@ it('authentic B1/B2 drafts retain English instruction, distinct source roots and
   const { default: b1 } = await import('./fixtures/retired-content/voa-b1.json');
   const { default: b2 } = await import('./fixtures/retired-content/voa-b2.json');
   const raw = [...b1, ...b2];
-  const { readFileSync } = await import('node:fs');
-  const { createHash } = await import('node:crypto');
   for (const item of raw) {
     const lesson = lessonSchema.parse(item);
     expect(['B1', 'B2']).toContain(lesson.targetLevel);
@@ -687,7 +665,7 @@ it('authentic B1/B2 drafts retain English instruction, distinct source roots and
       expect(score(question, question.answer).correct).toBe(true);
       for (let i = 0; i < question.options.length; i++) if (i !== question.answer) expect(score(question, i).correct).toBe(false);
     }
-    for (const m of lesson.materials) if (m.audio) expect(createHash('sha256').update(readFileSync('public' + m.audio.src)).digest('hex')).toBe(m.audio.sha256);
+    for (const m of lesson.materials) if (m.audio) expect(fileSha256('public' + m.audio.src)).toBe(m.audio.sha256);
   }
 });
 
@@ -696,8 +674,6 @@ it('C1 education and C2 balance drafts preserve credited audio, English support 
   const { default: c1Lessons } = await import('./fixtures/retired-content/voa-c1.json');
   const { default: c2Lessons } = await import('./fixtures/retired-content/eisenhower-c2.json');
   const lessons = [...c1Lessons, ...c2Lessons];
-  const { readFileSync } = await import('node:fs');
-  const { createHash } = await import('node:crypto');
   expect(lessons).toHaveLength(4);
   for (const raw of lessons) {
     const lesson = lessonSchema.parse(raw);
@@ -717,7 +693,7 @@ it('C1 education and C2 balance drafts preserve credited audio, English support 
         expect(material.audio.synthetic).toBe(false);
         expect(material.audio.duration).toBeGreaterThanOrEqual(lesson.targetLevel === 'C2' ? 180 : 120);
         expect(material.audio.duration).toBeLessThanOrEqual(lesson.targetLevel === 'C2' ? 480 : 360);
-        expect(createHash('sha256').update(readFileSync('public' + material.audio.src)).digest('hex')).toBe(material.audio.sha256);
+        expect(fileSha256('public' + material.audio.src)).toBe(material.audio.sha256);
       }
       for (const question of material.questions) {
         if ('options' in question) for (const answer of question.options.keys()) expect(score(question, answer).correct).toBe(answer === question.answer);

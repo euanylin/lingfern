@@ -42,8 +42,8 @@ for (const [word,segments,type] of rows('fra.word.train.tsv',3)) {
   }
 }
 
-// Store an inverse spelling rule once per family of matching lemmas. A form
-// must match both the rewrite and the membership list, even for regular -er.
+// Share inverse rewrites across lemmas. Require both a spelling match and family membership,
+// even for regular -er verbs.
 const groups = new Map();
 function record(pair, base, word, affix, features = '') {
   const prefix = affix.endsWith('-');
@@ -166,8 +166,7 @@ const extras = [
   ['utiliser','réutiliser','VV','ré-'], ['comprendre','compréhensible','VJ','-ible'],
   ['comprendre','compréhension','VN','-ion'], ['écrire','écrivain','VN','-ain'],
 ];
-// Class checks use the inflection lexicon as it stood before adding any
-// derivations. A dubious edge must not license another one later in the TSV.
+// Freeze the inflection lexicon so a dubious derivation cannot license later TSV entries.
 const lexemes = Object.fromEntries(Object.entries(words).map(([tag,set])=>[tag,new Set(set)]));
 const derivations = new Map(), inferred = new Set();
 function derive(base,word,pair,affix,guess=false) {
@@ -254,9 +253,8 @@ for (let [base,word,from,to,affix,type] of rows('fra.derivational.v1.tsv',6)) {
 }
 for (const row of extras) derive(...row);
 
-// Reconnect gaps between *attested* members of a family. In particular the
-// source may have the negative adjective and its noun, but only an edge
-// between the positive and negative nouns. Preserve both readings.
+// Reconnect only attested family members. Preserve both adjective and noun paths for negative
+// forms.
 for (const word of [...words.J]) {
   for (const prefix of ['in','ir','il','im','mal','dés','non','a']) {
     if (!word.startsWith(prefix)) continue;
@@ -270,9 +268,8 @@ for (const word of [...words.J]) {
   const stem = word.slice(0,-4);
   if (stem.length >= 4 && word.endsWith('able') && lexemes.V.has(stem + 'er')) derive(stem+'er',word,'VJ','-able',true);
 }
-// A participle can independently give a lexical adjective, including
-// inside a larger derivation. Keep the finite/non-finite verb paradigm
-// separate. A spelling ending in -ant alone does not imply either use.
+// An attested participle can yield a lexical adjective. The -ant ending alone cannot establish
+// either reading.
 for (const [base,word] of participles) {
   if (lexemes.J.has(word) && !simplex.has(word)) derive(base,word,'VJ','-ant',true);
 }
@@ -353,9 +350,8 @@ for (const pos of ['N','J']) for (const base of words[pos]) {
   if (!plurals.has(pos + base) && !/[-sxz]$|(?:al|ail|eau|au|eu)$/.test(base)) nominal(base,base + 's',pos,'',true);
 }
 
-// Invert shared rules into paradigms. For instance, thousands of regular
-// verbs can point to one list of rule numbers instead of repeating each
-// lemma for every tense. The browser never expands the full list of forms.
+// Store each paradigm once and reference it from all matching verbs. The browser never expands
+// every form.
 const lexicon = new Map(), rules = [];
 for (const [pos,entries] of Object.entries(words)) {
   for (const word of entries) lexicon.set(word,(lexicon.get(word) ?? '') + pos);

@@ -21,23 +21,20 @@ import type { ApiCopy } from './copy';
 
 type Catalog = { status: 'opening' | 'refreshing' | 'idle' | 'error'; error?: string; models: Awaited<ReturnType<typeof listModels>> };
 
-function ProtocolFields({provider,initial}:{provider:WritingProvider;initial?:Credential}) {
+function ProtocolFields({provider,initial,variant}:{provider:WritingProvider;initial?:Credential;variant:'setting'|'field'}) {
   const [mode,setMode]=useState<string>(initial?.apiMode??'chat');
   const [header,setHeader]=useState<string>(initial?.authHeader??'bearer');
   if (provider!=='custom' && provider!=='openai') return null;
-  return <AnimatedDetails key={provider} className="model-protocol api-disclosure">
-    <summary><span>API</span> <span>{mode==='responses'?'Responses':'Chat Completions'}</span></summary>
-    <div className="agent-fields">
-      <input type="hidden" name="apiMode" value={mode}/>
-      <SettingsPicker variant="field" floating label="API" value={mode} onChange={setMode}
-        options={[{value:'chat',label:'Chat Completions'},{value:'responses',label:'Responses'}]}/>
-      {provider==='custom' && <>
-        <input type="hidden" name="authHeader" value={header}/>
-        <SettingsPicker variant="field" floating label="HTTP" value={header} onChange={setHeader}
-          options={[{value:'bearer',label:'Authorization · Bearer'},{value:'api-key',label:'api-key'},{value:'x-api-key',label:'x-api-key'}]}/>
-      </>}
-    </div>
-  </AnimatedDetails>;
+  return <>
+    <SettingsPicker variant={variant} floating menuAlign="end" label="API" value={mode} onChange={setMode}
+      options={[{value:'chat',label:'Chat Completions'},{value:'responses',label:'Responses'}]}/>
+    {provider==='custom' && <>
+      <SettingsPicker variant={variant} floating menuAlign="end" label="HTTP" value={header} onChange={setHeader}
+        options={[{value:'bearer',label:'Authorization · Bearer'},{value:'api-key',label:'api-key'},{value:'x-api-key',label:'x-api-key'}]}/>
+      <input type="hidden" name="authHeader" value={header}/>
+    </>}
+    <input type="hidden" name="apiMode" value={mode}/>
+  </>;
 }
 
 function protocolFieldsValue(form:FormData) {
@@ -62,6 +59,7 @@ export function ModelSettings({ visible, profileId, locale, api, credentials, mo
 }) {
   const t = messages('writing')[locale];
   const inSettings = Boolean(assignments);
+  const pickerVariant = inSettings ? 'setting' : 'field';
   const formId = useId();
   const secretField = secretFieldProps();
   const [adding, setAdding] = useState(false);
@@ -379,12 +377,12 @@ export function ModelSettings({ visible, profileId, locale, api, credentials, mo
       setAdding(false); setKey(''); setFailure('');
       addButton.current?.focus();
     }}>
-    <SettingsPicker floating variant={inSettings ? 'setting' : 'field'} triggerRef={providerButton} label={t.provider} value={provider}
+    <SettingsPicker floating variant={pickerVariant} menuAlign="end" triggerRef={providerButton} label={t.provider} value={provider}
       options={writingProviderOptions.map(value => ({ value, label: value === 'custom' ? t.customProvider : writingProviderLabel[value] }))}
       onChange={value => { setProvider(writingProvider.parse(value)); setBaseUrl(''); setKey(''); setFailure(''); }}/>
     {provider === 'custom' && <label>{t.baseUrl}<input autoComplete="off" dir="ltr" inputMode="url" placeholder="https://api.deepseek.com" required value={baseUrl}
       onChange={event => { setBaseUrl(event.target.value); if (failure === t.baseUrlInvalid) setFailure(''); }} onBlur={() => { if (baseUrl && !normalizeBaseUrl(baseUrl)) setFailure(t.baseUrlInvalid); }}/></label>}
-    <ProtocolFields key={provider} provider={provider}/>
+    <ProtocolFields key={provider} provider={provider} variant={pickerVariant}/>
     <label>{t.keyLabel}<input autoComplete="off" maxLength={60} value={label} onChange={event => setLabel(event.target.value)}/></label>
     <label>{t.aiKey}<input {...secretField} maxLength={4096} required value={key} onChange={event => setKey(event.target.value)}/></label>
     {!openingKey && <p className="writing-model-note">{t.keysLocal}</p>}
@@ -414,7 +412,7 @@ export function ModelSettings({ visible, profileId, locale, api, credentials, mo
             {rename === item.id
               ? <form autoComplete="off" className="writing-credential-rename" aria-label={`${t.editKey}: ${credentialName(item)}`}
                 aria-busy={savingKey || undefined}
-                onKeyDown={event => { if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); closeRename(item.id); } }}
+                onKeyDown={event => { if (!event.defaultPrevented && event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); closeRename(item.id); } }}
                 onSubmit={event => {
                   event.preventDefault();
                   if (savingKey) return;
@@ -454,7 +452,7 @@ export function ModelSettings({ visible, profileId, locale, api, credentials, mo
                   <input name="baseUrl" dir="ltr" inputMode="url" aria-label={t.baseUrl}
                     defaultValue={item.baseUrl || (item.provider === 'deepseek' ? legacyDeepSeekBaseUrl : '')}
                     placeholder="https://api.deepseek.com" maxLength={300} required autoComplete="off" spellCheck={false}/>)}
-                <ProtocolFields key={item.id} provider={item.provider} initial={item}/>
+                <ProtocolFields key={item.id} provider={item.provider} initial={item} variant={pickerVariant}/>
                 {editField(t.aiKey, <input {...secretField} name="key" aria-label={t.aiKey}
                   placeholder={inSettings ? undefined : t.aiKey} maxLength={4096}/>)}
                 <p className="writing-model-note">{t.keepKey}</p>

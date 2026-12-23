@@ -61,8 +61,8 @@ function japanese(word:string,lex:Lexicon,outer=true):Candidate[]{
       tree:attach(tree,'suffix','て',text,'VerbForm=Conv',{surface:ending}),score,
     }));
   }
-  // て/で + いる is itself an ichidan predicate. The same analyzer can
-  // then compose its negative, past and polite forms without flattening.
+  // Treat the Japanese progressive as an ichidan predicate so negation, tense and politeness
+  // can stack.
   function extended(full:string,budget:number):Candidate[]{
     if(/(?:て|で)いる$/.test(full)){
       return connective(full.slice(0,-2),budget).map(({tree,score})=>({
@@ -81,7 +81,7 @@ function japanese(word:string,lex:Lexicon,outer=true):Candidate[]{
   function voice(full:string,form:string,budget:number):Stem[]{
     const base=full.slice(0,-form.length),long=form.length===3,pass=form.endsWith('れる');
     const inputs=verbs(base,'a',budget);
-    // する has the independent irrealis forms さ-れる and さ-せる.
+    // Distinguish the passive and causative irrealis forms of suru.
     if(base.endsWith('さ'))inputs.push(...verbs(base.slice(0,-1)+'し','a',0).filter(s=>s.group==='irregular'));
     const found:Stem[]=[];
     for(const {tree,group,score} of inputs){

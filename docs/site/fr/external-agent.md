@@ -12,5 +12,7 @@ description: "Lancez un jumelage temporaire, vérifiez les codes et testez la co
 
 Copiez une nouvelle invitation. Vérifiez que le client attend toujours les tâches et peut joindre l’adresse indiquée. Un client distant ne peut généralement pas atteindre un aperçu local sur votre ordinateur.
 
+Si les instructions copiées ne contiennent pas de ticket, utilisez un client qui prend en charge MCP en mode natif avec OAuth. Le modèle de référence ne contient aucune invitation.
+
 > [!TIP]
 > Gardez l’invitation confidentielle comme un identifiant temporaire. Le jumelage sert aux tâches envoyées. L’accès aux instantanés d’exercices enregistrés demande une autorisation et un partage explicites distincts.

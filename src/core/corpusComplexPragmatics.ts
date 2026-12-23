@@ -1,5 +1,6 @@
+import { english } from './corpusText';
 import scopes from '../../content/corpus/c2-complex-pragmatics-scopes.json';
-import { english, pairedInterpretation } from './pairedInterpretation';
+import { pairedInterpretation } from './pairedInterpretation';
 export const complexPragmaticsOperation = 'choice:complex-pragmatics';
 export const complexPragmaticsPrompt = 'Which account is supported for both A and B? Keep literal wording, interactional force, roles and the actual response or commitment in context.';
 const relations = [

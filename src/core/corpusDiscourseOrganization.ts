@@ -1,6 +1,6 @@
+import { local } from './corpusText';
 import scopes from '../../content/corpus/c1-discourse-organization-scopes.json';
 import { sentenceSegments } from './corpusSegments';
-const local = (en: string, hans: string, hant: string) => ({ en, 'zh-Hans': hans, 'zh-Hant': hant });
 export const discourseOrganizationPrompt = 'Match each named part to its main function in the organization of the complete account. Use its relationship to the other parts, not just its subject or date.';
 export const discourseOrganizationOperation = 'matching:discourse-organization';
 const roles = {

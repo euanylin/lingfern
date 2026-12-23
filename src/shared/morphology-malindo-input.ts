@@ -1,9 +1,8 @@
 import { realizations } from './morphology-malindo-forms';
 import type { TreeDiagram } from './tree-diagram';
 
-// The tree has one exponent attached around a single base. A "+" input
-// spells its two halves on opposite sides of that base. Expand only the
-// matching view, never the diagram returned to the editor.
+// Expand circumfixes around the base only when matching "+" input. The editor retains one
+// exponent.
 export function segmentView(tree:TreeDiagram):TreeDiagram {
   const nodes=tree.nodes.map(n=>({...n,morph:{...n.morph,form:n.morph?.form?.toLowerCase()}}));
   const byId=new Map(nodes.map(node=>[node.id,node]));

@@ -43,8 +43,7 @@ export function savedSnapshot(work: TreeDraft, history: LookupRecord[]) {
     row.term === work.title && canonicalJson(row.diagram) === canonicalJson(work.diagram)))?.id;
 }
 
-// Refresh the active slot of a named work too. A clear on another device
-// must not repopulate the conversation from a stale local board on reload.
+// Refresh the active board so a reload cannot revive a chat cleared on another device.
 export async function restoreTreeChats(profileId: string, works: TreeWork[]) {
   if (!works.some(work => work.title)) return;
   const [history, events] = await Promise.all([readLookupHistory(profileId), chatEvents(profileId)]);
@@ -82,8 +81,7 @@ export function recentTreeSteps(steps: TreeStep[]) {
   return result.length ? result : undefined;
 }
 
-// Chat is stored with a board for atomic recovery, but does not consume
-// the board and undo budget. Large replies must survive the next reload.
+// Save the board and chat atomically. Exclude replies from the board and undo size limit.
 function fitsBoard(value:string, draft:TreeDraft) {
   return value.length <= 4_000_000 ||
     !!draft.chat?.length && JSON.stringify({...draft,chat:undefined}).length <= 4_000_000;

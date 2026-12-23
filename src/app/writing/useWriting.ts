@@ -195,9 +195,9 @@ export function useWriting(profileId: string, ready: boolean) {
     }
   }
 
-  async function purge(ids: string[]) {
-    if (ids.some(id => pending.current.has(id))) throw new Error('WRITING_BUSY');
-    return purgeWriting(profileId, ids);
+  async function purge(row: WritingRevision) {
+    if (pending.current.has(row.id)) throw new Error('WRITING_BUSY');
+    return purgeWriting(profileId, [row]);
   }
 
   // Keep drafts recoverable after deletion in another tab.

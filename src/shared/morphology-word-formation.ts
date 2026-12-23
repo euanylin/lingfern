@@ -124,9 +124,8 @@ function modifier(dict:WordIndex,text:string) {
   }
 }
 
-// Both halves of a loan or a lexicalized word can happen to be dictionary
-// entries (Uni + Form, villa + mos, pala + veri). These are restrictions on
-// guessed noun boundaries only. Explicit pairs and derivations take priority.
+// Block accidental noun splits in loans and lexicalized words. Explicit pairs and derivations
+// take priority.
 const opaque={
   de:/^(?:schriftsteller|uniform|metall|karton|kartoffel|karbon|barbar|bonbon|biotop|erlass|diakon)$/,
   hu:/^(?:villamos|kalapács|ligatúra|operatőr|irodalom|kegyelem|szemérem)$/,

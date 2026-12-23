@@ -3,11 +3,11 @@ title: "Éditeur d’arbres et analyseurs d’anglais de Lingfern"
 description: "Comparez les analyseurs syntaxiques anglais disponibles en local, leurs prérequis et l’ordre des essais automatiques."
 ---
 
-L'éditeur de dépendance en anglais peut utiliser UDPipe seul ou en combinant avec le [package de dépendance Stanza](../../../public/resources/tree-dependency-v1/README.md). Le [package de constituants Stanza](../../../public/resources/tree-stanza-v1/README.md) ainsi que le parser AJ-BERT pour desktop utilisent également UDPipe. Gardez l'installation du package partagé activée lors du passage d'un outil à l'autre. Les règles intégrées restent disponibles sans téléchargement de modèle.
+L'éditeur de dépendance en anglais peut utiliser UDPipe seul ou en combinant avec le [package de dépendance Stanza](../../../public/resources/tree-dependency-v1/README.md). Le [package de constituants Stanza](../../../public/resources/tree-stanza-v1/README.md) ainsi que le parser AJ-BERT utilisent également UDPipe. Gardez l'installation du package partagé activée lors du passage d'un outil à l'autre. Les règles intégrées restent disponibles sans téléchargement de modèle.
 
 ## AJ-BERT {#aj-bert}
 
-Sur les ordinateurs de bureau, le choix automatique accorde la priorité à l'installation complète de AJ-BERT pour les arbres de constituants en anglais. Pour utiliser un autre analyseur, sélectionnez-le dans l'éditeur. Le changement de ce paramètre conserve votre arbre existant. Les instructions d'installation précédentes dans le [répertoire d'origine](../../../public/resources/tree-aj-bert-v1/README.md) décrivent le choix manuel utilisé lors de la préparation du pack.
+Sur les appareils compatibles, le choix automatique accorde la priorité à l'installation complète de AJ-BERT pour les arbres de constituants en anglais. Pour utiliser un autre analyseur, sélectionnez-le dans l'éditeur. Le changement de ce paramètre conserve votre arbre existant. Les instructions d'installation précédentes dans le [répertoire d'origine](../../../public/resources/tree-aj-bert-v1/README.md) décrivent le choix manuel utilisé lors de la préparation du pack.
 
 Le parser utilise le modèle de Kaiyu Yang et Jia Deng pour l’attachement et l’ajustement des éléments graphiques ([Kaiyu Yang and Jia Deng’s attach-juxtapose model](https://github.com/princeton-vl/attach-juxtapose-parser)), ainsi que l’encodage BERT de Google ([BERT encoder](https://huggingface.co/google-bert/bert-large-uncased)). [Notes de conversion](../../../public/resources/tree-aj-bert-v1/NOTICE.txt) · [Licence du parser](../../../public/resources/tree-aj-bert-v1/LICENSE-aj.txt) · [Licence BERT](../../../public/resources/tree-aj-bert-v1/LICENSE-bert.txt)
 

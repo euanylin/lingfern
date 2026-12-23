@@ -3,6 +3,23 @@ import { expectPickerAlignment } from './picker';
 
 test.use({ launchOptions: { ignoreDefaultArgs: ['--hide-scrollbars'] } });
 
+for (const locale of ['zh-CN', 'ar']) test(`language setup and catalogue menus follow their displayed value in ${locale}`, async ({browser}) => {
+  const page = await browser.newPage({locale, viewport:{width:1440,height:900}, reducedMotion:'reduce'});
+  try {
+    for (const [path, selector, count] of [['/start', '.first-run-choices', 1], ['/today', '.task-filters', 3]] as const) {
+      await page.goto(path);
+      const triggers = page.locator(selector + ' .setting-trigger');
+      await expect(triggers).toHaveCount(count);
+      for (const trigger of await triggers.all()) {
+        await trigger.click();
+        await expectPickerAlignment(trigger, 'start');
+        await page.keyboard.press('Escape');
+        await expect(trigger).toBeFocused();
+      }
+    }
+  } finally { await page.close(); }
+});
+
 test('reopening a fading settings menu continues from its visible opacity', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await page.goto('/settings');

@@ -8,9 +8,7 @@ import { complementationCases, nounClauseCases } from './fixtures/tree-complemen
 import { relativeCases, nonFiniteCases, adverbialCases } from './fixtures/tree-relative-nonfinite-adverbial-cases';
 import { conditionalCases, comparisonCases, coordinationCases, inversionCases, discourseCases } from './fixtures/tree-cond-comp-coord-inv-disc-cases';
 
-// The checklist has exactly 1820 numbered structures in 22 sections. This test keeps the fixtures
-// in step with it: one probe sentence per item, no gaps, no duplicates. The drawing itself is
-// checked by tree-grammar-sections.test.ts and tree-inflection.test.ts.
+// Check one fixture per numbered item across 22 sections. Separate tests render the trees.
 const sections: [number, number, number[]][] = [
   [1, 66, inflectionCases.map(item => item.id)],
   [67, 138, clausePatternCases.map(item => item.id)],

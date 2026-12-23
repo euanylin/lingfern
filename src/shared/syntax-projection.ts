@@ -78,9 +78,8 @@ export function syntaxProjection(builder: ProjectionBuilder, config: SyntaxTheor
     const nounParts = [...parts];
     while (cat(nounParts[0]) === 'NP' && nounParts.length > 1 &&
       nounParts.slice(1).every(n => ['PP','SBAR','CP'].includes(cat(n))) && nounParts[0].children.length) {
-      // An already anchored relative has its binder on the lower NP.
-      // Keep that projection below the relative so it cannot dominate
-      // its own gap or share the index of a raised matrix subject.
+      // Keep the binder NP below its relative so it cannot dominate its gap or inherit a raised
+      // subject's index.
       if (labelIndex(nounParts[0].label)) {
         const inner = project(nounParts[0]);
         return simple(cat(inner),[inner,...nounParts.slice(1).map(part => project(part))],node);
@@ -141,9 +140,8 @@ export function syntaxProjection(builder: ProjectionBuilder, config: SyntaxTheor
       return cat(part) === 'S' && part.children.length === 1 && cat(vp) === 'VP'
         && cat(vp.children[0]) === 'TO' && cat(vp.children[1]) === 'VP' ? vp : part;
     });
-    // A projected input can already have the subject occurrence. Place
-    // that same node in the selected specifier instead of treating it as
-    // a verbal modifier when switching between VP and little vP.
+    // Reuse an existing subject occurrence in the selected specifier when switching between VP
+    // and little vP.
     const carried=config.vpSubject && subject && parts.length>1 && isTraceLabel(parts[0].label)
       && labelIndex(parts[0].label)===labelIndex(subject.label) ? parts[0] : undefined;
     if (carried) parts=parts.slice(1);
@@ -322,8 +320,8 @@ export function syntaxProjection(builder: ProjectionBuilder, config: SyntaxTheor
     }
     const soleVP = words.length === 1 && cat(words[0]) === 'VP' ? words[0] : undefined;
     const fromVerb = raised || auxiliaryHead && (be.test(key) || /^(?:have|has|had)$/u.test(key));
-    // A predicate can already be a headed AP. Do not invent a headless
-    // VP between it and T, or promote its degree modifier to a verb.
+    // A headed AP can sit directly under T. Avoid adding a headless VP or promoting a degree
+    // modifier to verb.
     if (!en && !predicate && words.length===1 && adjectival(words[0])) {
       vp = project(words[0],label);
     } else if (soleVP && !fromVerb) {
@@ -380,9 +378,8 @@ export function syntaxProjection(builder: ProjectionBuilder, config: SyntaxTheor
       return make(cat(main),[main,make('PRN',[project(predicate),project(speaker)]),...stop],node);
     }
     if (['S','SQ','SBARQ'].includes(label)) return clause(node,parts,root,parent);
-    // A fronted constituent or intermediate gap can adjoin to an entire
-    // clause. Its outer projection follows the reprojected clause, even
-    // when the target adds or removes a root CP.
+    // Keep fronted material and intermediate gaps attached to the reprojected clause when
+    // adding or removing a root CP.
     if (/^(?:TP|IP|CP)$/u.test(label) && cat(parts[1])===label && parts.slice(2).every(punct) &&
       (isTraceLabel(parts[0].label) || /^(?:NP|DP|PP|AP|AdvP|ConjP)$/u.test(cat(parts[0])))) {
       const main=project(parts[1],parent,root);

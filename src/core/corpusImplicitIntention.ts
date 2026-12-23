@@ -1,5 +1,6 @@
+import { local } from './corpusText';
+import { uniqueQuoteSpan } from './corpusSegments';
 import scopes from '../../content/corpus/c1-implicit-intention-scopes.json';
-const local = (en: string, hans: string, hant: string) => ({ en, 'zh-Hans': hans, 'zh-Hant': hant });
 export const implicitIntentionPrompt = 'Which interpretation distinguishes the apparent message from its supported communicative purpose and the audience’s understanding?';
 export const implicitIntentionOperation = 'choice:implicit-intention';
 export function corpusImplicitIntention(text: string, seed: number) {
@@ -39,7 +40,7 @@ export function corpusImplicitIntention(text: string, seed: number) {
     ];
     explanations = [local('The next turn calls the reply evasive, and Jane’s explicit answer withholds the entitlement the literal words might seem to grant. She later permits informality while drawing a firm boundary at insolence. The function is understood across turns; it is not a rule that this phrase always means refusal.', '下一轮把答复称为回避，Jane随后明确拒绝了字面上似乎授予的资格。她后来允许不拘礼节，但给无礼划出边界。功能须跨话轮理解，不能归纳成这句话永远表示拒绝。', '下一輪把答覆稱為迴避，Jane隨後明確拒絕了字面上似乎授予的資格。她後來允許不拘禮節，但給無禮劃出邊界。功能須跨話輪理解，不能歸納成這句話永遠表示拒絕。'), local('An evasive answer is not clear agreement. Jane explicitly rejects age or worldly experience alone as a right to command and distinguishes accepted informality from unacceptable insolence, even for pay.', '回避并非明确同意。Jane明确否认仅凭年龄或见识就有权命令，又区分可以接受的不拘礼节和即使付薪也不能接受的无礼。', '迴避並非明確同意。Jane明確否認僅憑年齡或見識就有權命令，又區分可以接受的不拘禮節和即使付薪也不能接受的無禮。'), local('Jane offers to answer questions and says she likes informality. She challenges the proposed basis of authority; she does not endorse it or reject all conversation. The alternative reverses both qualifications.', 'Jane愿意回答问题，也说自己喜欢不拘礼节。她质疑的是对方提出的权力根据，既未认可它，也未拒绝一切交谈；这个选项颠倒了两处限定。', 'Jane願意回答問題，也說自己喜歡不拘禮節。她質疑的是對方提出的權力根據，既未認可它，也未拒絕一切交談；這個選項顛倒了兩處限定。')];
   }
-  const spans = quotes.map(quote => { const start = text.indexOf(quote); return start < 0 || start !== text.lastIndexOf(quote) ? undefined : { start, end: start + quote.length }; });
+  const spans = quotes.map(quote => uniqueQuoteSpan(text, quote));
   if (spans.some(span => !span)) return;
   const rotation = seed % options.length;
   return { prompt: implicitIntentionPrompt, options: options.slice(rotation).concat(options.slice(0, rotation)), answer: (options.length - rotation) % options.length, evidence: spans[0]!, additionalEvidence: spans.slice(1).map(span => span!), explanations: explanations.slice(rotation).concat(explanations.slice(0, rotation)) };

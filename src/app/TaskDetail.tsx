@@ -2,7 +2,7 @@ import { useTaskDialog } from './useTaskDialog';
 import { contentLanguage, contentText, messages } from '../locales';
 import { GutenbergLicence } from './GutenbergLicence';
 import { materialPackageId, practiceLocale } from '../shared/content';
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { Lesson, Locale } from '../shared/content';
 import { communityPacks, type CommunityPackageRecord } from '../data/db';
@@ -26,7 +26,7 @@ export function TaskDetail({ lesson, locale, profileId, action, busy, onStart, o
       practiceButton.current?.focus();
     }
   }, [resourceState]);
-  useEffect(() => {
+  useLayoutEffect(() => {
     let disposed = false;
     const controller = new AbortController();
     const owners = new Map<string, Promise<CommunityPackageRecord | undefined>>();
@@ -41,6 +41,8 @@ export function TaskDetail({ lesson, locale, profileId, action, busy, onStart, o
       const record = pack?.sources.find(item => `community:${pack.hash}:${item.id}` === lesson.sourceId) ?? (pack?.spoken && (lesson.generation?.generator === 'corpus-v1' || lesson.generation?.generator === 'corpus-check-v1') ? { title: lesson.materials.map(material => material.title).join(' · '), author: [...new Set(lesson.materials.map(material => material.audio!.author))].join('; '), license: [...new Set(lesson.materials.map(material => material.credit!.license))].join('; ') } : undefined);
       if (lesson.communityPackageId && !record) throw new Error('MISSING_SOURCE');
       controller.signal.throwIfAborted();
+      // Credits are independent of the potentially much slower media check.
+      setSource(record ?? builtin);
       await Promise.all([lesson, ...(additionalLesson ? [additionalLesson] : [])].flatMap(preview => preview.materials.flatMap(material => [material.audio?.src, material.illustration?.src].filter((path): path is string => !!path).map(async path => {
         const hash = materialPackageId(preview, material);
         if (!hash) {
@@ -58,7 +60,7 @@ export function TaskDetail({ lesson, locale, profileId, action, busy, onStart, o
       }))));
       if (!disposed) {
         focusPractice.current = !!retryButton.current && document.activeElement === retryButton.current;
-        setSource(record ?? builtin); setResourceState('ready');
+        setResourceState('ready');
       }
     })().catch(() => { controller.abort(); if (!disposed) setResourceState('failed'); });
     return () => { disposed = true; controller.abort(); };
@@ -76,14 +78,17 @@ export function TaskDetail({ lesson, locale, profileId, action, busy, onStart, o
         {recordings.length > 0 && <><dt>{t.audio}</dt><dd>{[...new Set(recordings.map(audio => audio.synthetic ? t.synthetic : t.human))].join(' / ')} · {Math.round(recordings.reduce((sum, audio) => sum + audio.duration, 0))} {t.seconds}{lesson.mode === 'check' && <p>{t.check}</p>}</dd></>}
       </dl>
       {additionalLesson && <section><p className="eyebrow">{skillLabels[additionalLesson.skill]}</p><h3 lang={contentText(additionalLesson.title, locale) === additionalLesson.title.en ? 'en' : undefined}>{contentText(additionalLesson.title, locale)}</h3>{additionalLesson.materials.some(material => material.audio) && <dl><dt>{t.audio}</dt><dd>{[...new Set(additionalLesson.materials.flatMap(material => material.audio ? [material.audio.synthetic ? t.synthetic : t.human] : []))].join(' / ')} · {Math.round(additionalLesson.materials.reduce((sum, material) => sum + (material.audio?.duration ?? 0), 0))} {t.seconds}</dd></dl>}</section>}
-      {!mediaReady && <p role="status" className={resourceState === 'failed' ? 'error' : 'muted'}>{resourceState === 'loading' ? messages('practiceOptions')[locale].loading : available ? messages('corpusPractice')[locale].failed : t.unknown}</p>}
+      {!mediaReady && <p role="status" className={resourceState === 'failed' ? 'error' : 'sr-only'}>{resourceState === 'loading' ? messages('practiceOptions')[locale].loading : available ? messages('corpusPractice')[locale].failed : t.unknown}</p>}
       {available && !mediaReady && (resourceState === 'failed' || retry > 0) && <button ref={retryButton} type="button" className="button" aria-disabled={resourceState === 'loading'} onClick={() => {
         if (resourceState !== 'failed') return;
         setResourceState('loading'); setRetry(previous => previous + 1);
       }}>{messages('app')[locale].retry}</button>}
       {startError && <p className="error" role="alert">{startError}</p>}
       <div className={`task-detail-actions${chooseMode ? ' practice-actions' : ''}`}>
-        {available ? <button ref={practiceButton} type="button" className={chooseMode ? 'button' : 'primary'} data-mode="practice" disabled={busy || !open || !mediaReady} onClick={() => void onStart(lesson)}>{chooseMode ? messages('taskDetail_practice')[locale] : action}</button> : <a className="button primary" href="/library">{action}</a>}
+        {available ? <button ref={practiceButton} type="button" className={chooseMode ? 'button' : 'primary'} data-mode="practice"
+          aria-busy={resourceState === 'loading' || undefined} disabled={busy || !open || !mediaReady} onClick={() => void onStart(lesson)}>
+          <span className="opening-feedback">{chooseMode ? messages('taskDetail_practice')[locale] : action}</span>
+        </button> : <a className="button primary" href="/library">{action}</a>}
         {chooseMode && <button type="button" className="button" data-mode="test" disabled={!available || busy || !open || !mediaReady} onClick={() => void onCheck(lesson)}>{(messages('taskDetail_test')[locale])}</button>}
       </div>
       <dl className="task-detail-credits"><dt>{t.source}</dt><dd>{(lesson.generation?.generator === 'corpus-v1' || lesson.generation?.generator === 'corpus-check-v1') ? [...lesson.materials, ...(additionalLesson?.materials ?? [])].map(material => <div key={material.id} lang="en"><p>{material.title}</p><p>{material.credit?.attribution}</p><p>{material.credit?.license}</p><GutenbergLicence sourceUrl={material.credit?.sourceUrl} locale={locale}/>{!lesson.mode && material.credit && <a href={material.credit.sourceUrl} target="_blank" rel="noopener noreferrer">{lesson.goalId === 'heard-word-recognition' ? t.source : material.credit.sourceUrl}</a>}</div>) : source ? <><p lang="en">{source.title}</p><p lang="en">{source.author}</p><p lang="en">{source.license}</p></> : lesson.communityPackageId ? '…' : lesson.sourceId}</dd></dl>

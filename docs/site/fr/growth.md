@@ -38,11 +38,18 @@ Le nom est affiché selon la langue de l'interface. Le nom scientifique et le no
 
 Le [bilan](../../../src/data/progress.ts) compte uniquement les réponses valides du profil actuel. Les doublons sont éliminés par identifiant d’exercice, de support et de question. La pondération dépend des emplacements de réponse. Un exercice terminé vaut 1 unité. Un exercice en cours compte au prorata des réponses. Un test entièrement rempli vaut 3 unités. Chaque recherche valide ajoute 0.02, dans la limite de 1 au total. Après suppression des enregistrements d'apprentissage, le calcul est réexécuté. Changer l'apparence, synchroniser les enregistrements identiques ou reprendre la prévisualisation n'ajoute pas de unités.
 
-| Unité d'apprentissage | 0 | 1 | 3 | 8 | 16 | 32 | 44 | 56 | 68 | 80 |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Temps de création | 0 | 0.2 | 0.4 | 0.6 | 0.8 | 1 | 1.25 | 1.5 | 1.75 | 2 |
-| Fougère de Boston | Crosse | Tige allongée | Première fronde | Nouvelles frondes | Frondes étagées | Fougère adulte | Aube printanière | Ombre estivale | Rosée d’automne | Lumière d’hiver |
-| Renard à neuf queues | Petit | Premiers pas | Queue relevée | Motifs visibles | Pelage fourni | Neuf queues | Aube printanière | Ombre estivale | Rosée d’automne | Lumière d’hiver |
+| Unité d'apprentissage | Temps de création | Fougère de Boston | Renard à neuf queues |
+| --- | --- | --- | --- |
+| 0 | 0 | Crosse | Petit |
+| 1 | 0.2 | Tige allongée | Premiers pas |
+| 3 | 0.4 | Première fronde | Queue relevée |
+| 8 | 0.6 | Nouvelles frondes | Motifs visibles |
+| 16 | 0.8 | Frondes étagées | Pelage fourni |
+| 32 | 1 | Fougère adulte | Neuf queues |
+| 44 | 1.25 | Aube printanière | Aube printanière |
+| 56 | 1.5 | Ombre estivale | Ombre estivale |
+| 68 | 1.75 | Rosée d’automne | Rosée d’automne |
+| 80 | 2 | Lumière d’hiver | Lumière d’hiver |
 
 La [chronologie](../../../src/growth/progress.ts) utilise une interpolation linéaire entre les seuils. L’aperçu met 8 secondes pour atteindre le stade adulte, puis 1,6 seconde par saison. Chaque création définit ses étapes entre 0 et 1. Les compagnons intégrés en ont cinq ou six. À 32 unités, ils atteignent le stade adulte et continuent à grandir pendant quatre saisons de 12 unités chacune. À partir de 80 unités, ils gardent leur forme « Lumière d’hiver » et les saisons continuent à défiler en arrière-plan. Vous pouvez relancer l’aperçu depuis le début sans modifier votre historique d’apprentissage.
 

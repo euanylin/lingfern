@@ -29,7 +29,9 @@ Beim Neuladen der gleichen Tab bei derselben Größe kann Schreiben eine nicht i
 
 ## Speicherung und Dateiaustausch {#storage-and-exchange}
 
-Ein Datei über das Menü **Datei** oder durch Drop auf die Arbeitsfläche öffnen. Wählen Sie **Speichern unter**, um das aktive Dokument zu exportieren. Der Export liest das gespeicherte Dokument, sobald Sie bestätigen, einschließlich des aktuellen Entwurfstextes in dieser Registerkarte. Falls der paginierte Editor die noch nicht gespeicherten Änderungen nicht speichern kann, verwenden Sie die Wiederherstellungsoptionen, die im Editor angezeigt werden.
+Ein Datei über das Menü **Dateien** oder durch Drop auf die Arbeitsfläche öffnen. Wählen Sie **Speichern unter**, um das aktive Dokument zu exportieren. Der Export liest das gespeicherte Dokument, sobald Sie bestätigen, einschließlich des aktuellen Entwurfstextes in dieser Registerkarte. Falls der paginierte Editor die noch nicht gespeicherten Änderungen nicht speichern kann, verwenden Sie die Wiederherstellungsoptionen, die im Editor angezeigt werden.
+
+Für den Download kürzt Lingfern lange Dokumenttitel im vorgeschlagenen Dateinamen und ergänzt eine kurze Kennung. Der Titel im Editor bleibt erhalten.
 
 | Format | Import und Export |
 | --- | --- |
@@ -39,8 +41,10 @@ Ein Datei über das Menü **Datei** oder durch Drop auf die Arbeitsfläche öffn
 | DOCX und DOC | Öffne einen DOCX direkt oder importiere ein Word 97–2003 DOC als lokale DOCX-Kopie. Halte das ursprüngliche DOC für die Referenz. Wählen Sie DOCX für weitere Bearbeitung oder DOC für ältere Versionen von Word. [Word-Kompatibilität](../../../docs/writing-docx.md) |
 | OpenDocument (`.odt`) | Wechseln Sie grundlegende Überschriften, Tabellenschlüssel und inline-Formatierungen (fett, kursiv, unterstrichen, durchgestrichen). Prüfen Sie komplexe Seitenstile, Änderungen und verschmolzene Tabellenausrichtungen im Empfangsprogramm. |
 | RTF | Importiert Unicode-Text, escaped Text in gängigen Windows Code Pages, typografische Punctuation und unterstützte eingebettete Bilder. Export enthält grundlegende Formatierung. |
-| PDF | Import extrahiert den Textschicht aus bis zu 250 Seiten. Führen Sie die OCR separat auf gescannte Dateien durch. **Drucken / PDF speichern** öffnet das Druckdialogfeld des Browsers. |
+| PDF | Beim Import und beim Anhängen einer PDF-Datei im Assistenten liest Lingfern die Textebene Seite für Seite aus. Es gibt keine festen Obergrenzen für Dateigröße, Seitenzahl oder gesamte Textmenge. Führe bei Scans zuerst eine Texterkennung (OCR) durch. **Drucken oder als PDF speichern** öffnet den Druckdialog des Browsers. |
 | ZIP | Markdown-, Text- und HTML-Archivs importieren. Der Dokumentenband exportiert aktuelle Entwürfe als Markdown. |
+
+Große PDF-Dateien benötigen ausreichend Arbeitsspeicher und lokalen Speicherplatz. Ist der Text für eine Anfrage oder das Kontextfenster des Modells zu lang, öffne die PDF-Datei im Schreibbereich und markiere die Passage, die du senden möchtest.
 
 Speichere Texte als UTF-8 oder UTF-16 mit einem Byte-Ordnungszeichen für UTF-16. Ungültige Bytefolgen unterbrechen die Importierung. Wandeln Sie andere Codierungen vor der Importierung um.
 
@@ -110,7 +114,7 @@ Schreiben prüft die Dokumentrevisionsnummer vor der Anwendung einer Änderung. 
 
 In **[Einstellungen → KI-Assistent](https://lingfern.com/settings/assistant)** wählen Sie ein API-Modell oder [verbinden Sie einen externen Agenten](#use-an-external-agent-over-mcp). Beide Funktionen arbeiten in Schreiben, Strukturbaum, Heute-Companion und Praxisbewertung.
 
-Wählen Sie einen Anbieter aus und geben Sie den Schlüssel ein. Für OpenAI- und kompatible Anbieter können Sie **API** ausweiteten, um Chat Completions oder Responses auszuwählen. Die Auswahl gilt für alle Modelle, die an diesem Zugriffsschlüssel gebunden sind. Fügen Sie eine separate Einträge hinzu, um ein anderes Protokoll zu verwenden. Bestehende Einträge verwenden Chat Completions.
+Wähle für OpenAI und kompatible Dienste im Menü **API** je nach Anbieter Chat Completions oder Responses. Die Wahl gilt für alle Modelle dieses Schlüssels. Lege für jedes Protokoll einen eigenen Eintrag an, wenn du beide nutzen möchtest. Ohne Angabe gilt Chat Completions.
 
 | Service | Verbindung |
 |---|---|
@@ -119,7 +123,7 @@ Wählen Sie einen Anbieter aus und geben Sie den Schlüssel ein. Für OpenAI- un
 | Google | Gemini GenerateContent mit `x-goog-api-key`. Wählen Sie ein Modell, das die Generierung unterstützt. |
 | Anpassung | Geben Sie den öffentlichen HTTPS-Vorhang ein, beispielsweise `https://gateway.example/v1`. Lingfern fügt `/models`, `/chat/completions` oder `/responses` hinzu. Wählen Sie diese Endungen, Anmeldeinformationen, Abfragen und Fragmente aus. Wählen Sie Bearer, `api-key` oder `x-api-key` für die Entdeckung sowie die Generierung. Willkürliche Header und URL-basierte Schlüssel werden nicht unterstützt. |
 
-Für [DeepSeek](https://api-docs.deepseek.com/) wählen Sie **Custom**, geben `https://api.deepseek.com` ein, verwenden Bearer mit Chat Completions und wählen ein Modell aus dem zurückgegebenen Katalog aus. Manuelle IDs und Services, die nur Namen liefern, verfügen über keine abgeleiteten Reasoning-Ebenen oder Fast-Modus.
+Für [DeepSeek](https://api-docs.deepseek.com/) wählen Sie **Benutzerdefiniert (OpenAI-kompatibel)**, geben `https://api.deepseek.com` ein, verwenden Bearer mit Chat Completions und wählen ein Modell aus dem zurückgegebenen Katalog aus. Manuelle IDs und Services, die nur Namen liefern, verfügen über keine abgeleiteten Reasoning-Ebenen oder Fast-Modus.
 
 Ein gespeichertes Schlüssel öffnen, um die Modellliste im Hintergrund zu überprüfen. Die Wiederöffnung des gleichen Schlüssels zeigt die letzte Liste während der Prüfung an. **Verfügbare Modelle abrufen** fordert eine aktualisierte Liste mit bis zu 200 Modell-IDs. Die Kataloge von Anthropic und Google können bis zu 20 Seiten umfassen. Modelle auswählen oder eine Modell-ID manuell eingeben, falls der Dienst sie nicht übermittelt. Das Profil enthält bis zu 24 API-Modelle. Ein Standard- und optionale Überschreibung für Schreiben, Lesen und Hören auswählen. Prüfen Sie den Zielwert, bevor Sie eine Schlüsselwiederholung an einer geänderten URL bestätigen.
 

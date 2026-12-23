@@ -1,5 +1,4 @@
-// The main thread sends a snapshot of the two installed groups, never a URL.
-// Read only those completed caches, even if the origin happens to be online.
+// Read only the two completed caches identified by the main thread, even when online.
 import { treebankTokens } from './hol-ccg-tokenizer-v1.js';
 import { loadUDPipe } from './udpipe-runtime-v1.js';
 import { chooseKernel, createModel } from './aj-bert-model-v1.js';

@@ -3,8 +3,7 @@ import { displaySyntax, labelScript } from './theory-view';
 import { orderedDependencyNodes, type TreeDiagram } from './tree-diagram';
 import { labelLines, layoutTree, scriptInk, scriptParts, treeInk, treeStroke, type TreeLayout } from './tree-render';
 
-// Labels and relations are text, never TeX or Forest options. Escape in one pass
-// so that braces introduced by the exporter cannot be escaped a second time.
+// Escape labels and relations as text in one pass to avoid re-escaping generated TeX braces.
 const symbols: Record<string, string> = {
   '\\': '\\textbackslash{}', '~': '\\textasciitilde{}', '^': '\\textasciicircum{}',
   '[': '\\lbrack{}', ']': '\\rbrack{}', '&': '\\char38{}', // \& separates dependency cells
@@ -27,8 +26,8 @@ function typeset(value: string, word: boolean) {
     if (/[λθφ]/u.test(part) && /[\p{Script=Greek}\p{M}]/u.test(value.charAt(offset - 1) + value.charAt(offset + 1))) return part;
     return symbols[part] ?? (/[&%$#_{}]/.test(part) ? '\\' + part : part);
   });
-  // Keep Latin category labels in the document font even in mixed-script trees.
-  // Within a word, keep a half-space or root separator inside the RTL run.
+  // Keep Latin labels in the document font and internal half-spaces or root separators within
+  // RTL runs.
   const arabic = word
     ? /\u200c?\p{Script_Extensions=Arabic}(?:[\p{Script_Extensions=Arabic}\p{M}\u200c]|[ \d.,·]+(?=\p{Script_Extensions=Arabic}))*/gu
     : /\p{Script_Extensions=Arabic}(?:[\p{Script_Extensions=Arabic}\p{M}]|[ \d.,]+(?=\p{Script_Extensions=Arabic}))*/gu;
@@ -104,10 +103,8 @@ function dependency(tree: TreeDiagram) {
   return [...lines, '\\end{dependency}'].join('\n');
 }
 
-// Forest's recursive macros exhaust the TeX input stack for very deep
-// projections. A wide sibling row can exceed TeX's 16384pt dimension limit
-// before a surrounding resizebox takes effect. Emit pre-scaled coordinates
-// instead, retaining the editable text and links of the visible diagram.
+// Pre-scale wide or deep trees to avoid TeX dimension and stack limits while keeping text and
+// links editable.
 function positionedTree(layout: TreeLayout, flipped: boolean) {
   const write = layout.morphologyLanguage ? wordText : text;
   const scale = Math.min(1, 10000 / Math.max(layout.width, layout.height));

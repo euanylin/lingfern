@@ -1,3 +1,4 @@
+import { english } from './corpusText';
 import { corpusDisagreementSynthesis, disagreementSynthesisOperation, disagreementSynthesisPrompt, disagreementSynthesisSupport } from './corpusDisagreementSynthesis';
 import disagreementSynthesisScopes from '../../content/corpus/c2-disagreement-synthesis-scopes.json';
 import { corpusFaithfulParaphrase, faithfulParaphraseOperation, faithfulParaphrasePrompt, faithfulParaphraseSupport } from './corpusFaithfulParaphrase';
@@ -110,7 +111,6 @@ export const spokenCorpusSchema = z.object({ version: z.literal(1), communityPac
 export type SpokenCorpus = z.infer<typeof spokenCorpusSchema>;
 // Bound combined catalogue, retained and custom banks during generation.
 export const maxInstalledSpokenBanks = 512;
-const english = (en: string) => ({ en, 'zh-Hans': en, 'zh-Hant': en });
 
 /** Draft exact-word listening and self-assessed interpretation without estimating ability. */
 function matchesListeningScope(scope: Pick<typeof indirectStanceScopes.listening[number], 'rootId' | 'sourceHash' | 'sourceCredit' | 'clipId' | 'text' | 'credit' | 'segments'> & { audio: Pick<SpokenCorpus['records'][number]['clips'][number]['audio'], 'sha256' | 'duration' | 'author' | 'license' | 'sourceUrl'> }, source: SpokenCorpus['records'][number], clip: SpokenCorpus['records'][number]['clips'][number]) {

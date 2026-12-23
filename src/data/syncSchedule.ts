@@ -23,10 +23,12 @@ export function startSyncSchedule(profileId: string, onMerge: () => Promise<void
   const apply = async () => {
     if (merging) return merging;
     merging = (async () => {
-      while (!stopped) {
+      for (;;) {
         const count = await received();
-        if (count === applied) return;
+        // A profile change can stop this scheduler during the database read.
+        if (stopped || count === applied) return;
         await onMerge(); applied = count;
+        if (stopped) return;
       }
     })().finally(() => { merging = undefined; });
     return merging;
@@ -41,7 +43,7 @@ export function startSyncSchedule(profileId: string, onMerge: () => Promise<void
         const count = await received();
         initialReceived ??= count;
       }
-      if (await syncConfigurationPending(profileId)) return;
+      if (await syncConfigurationPending(profileId) || !foreground()) return;
       consent = await prepareAutoSync(profileId, summary);
       if (!consent || !foreground()) return;
       consentId = consent.id;

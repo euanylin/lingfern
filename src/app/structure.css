@@ -1,19 +1,33 @@
 @import './writing/panel.css';
 
 .structure-mode {
-  display:flex; align-items:center; flex-wrap:wrap; gap:6px 16px; margin:0 0 12px; min-width:0; max-width:100%;
+  container:tree-mode / inline-size;
+  display:flex; align-items:center; flex-wrap:wrap; gap:8px; margin:0 0 8px;
 }
 .structure-mode > * { min-width:0; max-width:100%; overflow-wrap:anywhere; }
-.structure-mode button { min-height:44px; padding:8px 13px; }
+.structure-mode .button {
+  display:flex; justify-content:center; align-items:center; align-content:center; gap:2px 6px;
+  min-height:44px; padding:8px 12px; font-size:.875rem; font-weight:500; line-height:1.35;
+  text-align:center; text-wrap:balance;
+}
+/* Wrap the settings as one unit. The candidate gets the remaining space or a full row. */
+.structure-options { display:flex; flex:1 1 auto; gap:8px; }
+.structure-options .button { flex:1 1 auto; min-width:44px; flex-wrap:wrap; }
+.structure-options .tree-style-trigger { flex-shrink:0; max-width:32%; }
+.structure-candidate { flex:2 1 18rem; }
+.structure-candidate .button { width:100%; min-width:0; }
+@container tree-mode (width < 28rem) {
+  .structure-mode .button { padding-inline:6px; }
+}
 .structure-mode > .setting {
   flex:0 1 auto; min-width:0; max-width:100%; min-height:44px;
   margin:0; padding:0; background:none;
 }
-.structure-mode h1 { min-width:0; margin:0; }
+.structure-mode h1 { display:flex; min-width:0; margin:0; }
 .structure-mode > .setting h1 .setting-trigger {
   display:inline-flex; align-items:center; gap:6px; min-height:44px; max-width:100%;
   padding:0; padding-inline-end:4px; background:none; color:inherit; font:inherit; letter-spacing:inherit;
-  text-align:start; white-space:normal; overflow-wrap:anywhere; vertical-align:middle;
+  text-align:start; white-space:normal; overflow-wrap:anywhere;
 }
 .structure-mode > .setting h1 .setting-chevron { width:22px; height:22px; background:none; color:inherit; }
 .structure-mode > .setting h1 .setting-chevron svg { width:20px; height:20px; }
@@ -34,7 +48,7 @@
 .structure-mode .structure-candidate .setting {
   min-width:0; min-height:44px; margin:0; padding:0; background:none;
 }
-.structure-candidate .button { min-width:0; max-width:100%; }
+.structure-candidate .button > span:first-child { flex:none; color:var(--muted); }
 .structure-candidate .button > span:last-child {
   min-width:0; overflow:hidden; white-space:nowrap; text-overflow:ellipsis;
 }
@@ -45,8 +59,10 @@
 /* Use the Writing rail and composer without loading its document workspace. */
 .structure-workspace { position:relative; min-width:0; }
 .structure-workspace .tree-frame { min-width:0; }
-/* Only the final canvas bounds count towards scrolling. Allow the old drawing
-   to paint across the viewport while a zoom-out settles inside .tree-scroll. */
+/*
+ * Scroll only the final canvas bounds. Let the previous drawing overflow inside .tree-scroll
+ * while zooming out.
+ */
 @supports (overflow-clip-margin:100vmax) {
   .tree-canvas { overflow:clip; overflow-clip-margin:100vmax; }
 }
@@ -185,9 +201,51 @@
     top:var(--site-header-height,64px); width:min(450px,100vw); padding-top:0; border:0; box-shadow:0 0 0 1px var(--line);
   }
 }
-@media(max-width:620px) {
-  .tree-actions[data-morph] .tree-movement-actions { grid-template-columns:repeat(2,minmax(0,1fr)); }
-  .tree-page .structure-mode { gap:6px 10px; }
+/* Wrap whole groups at their intrinsic widths, including when the assistant is docked. */
+.tree-toolbar { container:tree-tools / inline-size; }
+.tree-toolbar, .tree-form, .tree-toolbar .tree-actions {
+  display:flex; flex-wrap:wrap; gap:8px; min-width:0;
+}
+.tree-form, .tree-toolbar .tree-actions > div { flex:1 1 auto; }
+.tree-view-actions, .tree-history {
+  display:grid; grid-auto-flow:column; grid-auto-columns:minmax(0,1fr); gap:8px; min-width:0; flex:1 1 auto;
+}
+.tree-form .setting {
+  min-width:0; min-height:44px; align-items:stretch;
+  margin:0; padding:0; gap:0; background:none; font-weight:500;
+}
+.tree-form .setting > span:first-child { display:none; }
+.tree-form .setting-trigger {
+  justify-content:center; width:100%; max-width:100%; min-height:44px; padding:4px 10px; gap:6px;
+  border-radius:var(--corner-radius); background:var(--button-surface); font-size:.9375rem; font-weight:600;
+}
+.tree-form .setting-trigger > span:first-child {
+  min-width:0; overflow:visible; white-space:normal; overflow-wrap:anywhere; text-wrap:balance; text-align:center;
+}
+.tree-form .tree-shortcuts-button {
+  --button-hover-transform:none; --button-press-transform:none; --button-rest-ink:var(--muted); --button-feedback-ink:var(--ink);
+  min-width:44px; padding:6px 10px; overflow-wrap:anywhere; text-wrap:balance;
+}
+.tree-history { grid-auto-columns:minmax(44px,1fr); }
+.tree-history button {
+  display:grid; place-items:center; min-height:44px; padding:0; color:var(--muted);
+}
+.tree-history button:enabled:is(:hover,:active) { color:var(--ink); }
+.tree-page .tree-history button:is(:hover,:active) { transform:none; }
+.tree-history svg { width:20px; height:20px; }
+.tree-toolbar .tree-actions { flex:2 1 auto; --button-hover-transform:scale(1); --button-press-transform:scale(1); }
+.tree-toolbar .tree-actions > div { display:flex; min-width:0; gap:8px; }
+.tree-toolbar .tree-actions button { flex:1 1 auto; min-width:44px; padding:8px 10px; text-wrap:balance; }
+.tree-toolbar :is(.setting-trigger,.tree-shortcuts-button,.tree-actions button) { line-height:1.4; hyphens:auto; }
+@container tree-tools (width < 36rem) {
+  .tree-toolbar .tree-actions, .tree-toolbar .tree-actions > div { flex-basis:100%; }
+  .tree-toolbar .tree-actions > div:not(:has(button:nth-child(4))) {
+    display:grid; grid-auto-flow:column; grid-auto-columns:minmax(0,1fr);
+  }
+  .tree-toolbar :is(.setting-trigger,.tree-shortcuts-button,.tree-actions button) {
+    padding-inline:6px; font-size:.875rem;
+  }
+  .tree-toolbar .tree-movement-actions:has(button:nth-child(4)) button { font-size:.8125rem; }
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -204,13 +262,7 @@
   }
 }
 
-.structure-mode .theory-trigger,
-.structure-mode .tree-resources-trigger,
-.structure-candidate .button {
-  display:inline-flex; align-items:center; gap:8px; font-size:.875rem; font-weight:500; text-align:start;
-}
-.theory-trigger > span,
-.structure-candidate .button > span:first-child { color:var(--muted); }
+.theory-trigger > span { color:var(--muted); }
 .theory-trigger .syntax-label,
 .theory-presets { display:grid; grid-template-columns:minmax(0,1fr) 0px; align-items:center; }
 .theory-presets[data-reset=true] { grid-template-columns:minmax(0,1fr) 52px; }
@@ -233,7 +285,6 @@
 .theory-presets[data-mode=syntax] :is(.setting-trigger,.setting-choice):not([data-value^="user"],[data-value="custom"]) bdi {
   word-spacing:.32em; direction:ltr;
 }
-.tree-style-trigger { font-size:.875rem; font-weight:500; }
 .tree-resources-trigger > span:first-child { color:var(--muted); }
 .tree-resources-trigger bdi { min-width:0; overflow-wrap:anywhere; }
 .tree-resources-trigger svg { flex:none; }
@@ -323,7 +374,7 @@
 .theory-presets .setting-choice:has(+ .preset-actions[data-edit=rename]) { grid-area:1/1; visibility:hidden; }
 .preset-actions[data-edit=rename] { grid-area:1/1/2/-1; min-width:0; padding-inline-start:20px; }
 .theory-presets .preset-actions textarea {
-  flex:1; min-width:0; height:40px; padding:8px 12px; border:0; border-radius:var(--corner-radius);
+  flex:1; min-width:0; min-height:44px; padding:calc((44px - 1lh) / 2) 12px; border:0; border-radius:var(--corner-radius);
   margin-inline:4px;
   background:var(--button-hover); color:var(--ink); font:inherit; line-height:24px; resize:none; overflow:auto;
   transition:none;
@@ -399,8 +450,10 @@
 }
 @container tree-style (width < 42rem) {
   .tree-style-options { grid-column:1 / -1; grid-row:1; }
-  /* The alignment row spans both columns. Keep its padding behind the reset button
-     even when reduced motion removes the scale transition's stacking context. */
+  /*
+   * Keep the full-width alignment row behind Reset even when reduced motion removes its
+   * stacking context.
+   */
   .tree-style > .tree-reset-slot { grid-column:2; grid-row:1; z-index:1; }
   .tree-style .setting:first-child { width:100%; line-height:1.3; }
   .tree-style .setting:first-child > span { flex-shrink:0; max-width:60%; }
@@ -420,7 +473,7 @@
 }
 .tree-highlight { position:relative; display:block; width:100%; min-width:0; }
 .tree-highlight-layer {
-  position:absolute; inset:0; display:block; padding:9px 12px; border:0; overflow:hidden;
+  position:absolute; inset:0; display:block; padding:var(--field-padding-48) 12px; border:0; overflow:hidden;
   pointer-events:none; user-select:none; white-space:pre-wrap; overflow-wrap:break-word;
   color:transparent; font:inherit; letter-spacing:normal;
 }

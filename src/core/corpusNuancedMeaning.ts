@@ -1,5 +1,6 @@
+import { english } from './corpusText';
+import { contextFocus } from './corpusSegments';
 import scopes from '../../content/corpus/c2-nuanced-meaning-scopes.json';
-const english = (en: string) => ({ en, 'zh-Hans': en, 'zh-Hant': en });
 export const nuancedMeaningOperation = 'choice:nuanced-meaning';
 export const nuancedMeaningPrompt = 'Consider this proposed edit in the complete context. Which account preserves both the change and the contextual limits?';
 const edits = [
@@ -265,11 +266,8 @@ export function corpusNuancedMeaning(text: string, seed: number) {
   const scope = [...scopes.reading, ...scopes.listening].find(s => s.text === text);
   if (!scope || scope.parts.length !== 4) return;
   const frames = scope.parts.map(part => {
-    if (!part.contextEvidence.length) return;
-    const spans = [{ start: part.start, end: part.end }, ...part.contextEvidence];
-    if (spans.some(s => !Number.isSafeInteger(s.start) || !Number.isSafeInteger(s.end) || s.start < 0 || s.end <= s.start || s.end > text.length)) return;
-    const original = text.slice(part.start, part.end);
-    if (text.indexOf(original) !== text.lastIndexOf(original)) return;
+    const original = contextFocus(text, part);
+    if (!original) return;
     const matches = edits.filter(edit => original.includes(edit.from));
     if (matches.length !== 1) return;
     const edit = matches[0], proposed = original.replace(edit.from, edit.to);

@@ -13,6 +13,7 @@ export type AgentChannel=z.infer<typeof agentChannel>;
 export const agentOptions=z.strictObject({
   agent:agentName, model:agentModelId, effort:effortLevel.optional(), fast:z.literal(true).optional(),
 });
+export const agentRequestBytes = 6_000_000;
 export const agentTask=agentOptions.extend({
   prompt:z.string().min(1).max(2_000_000),
   images:z.array(z.strictObject({mime:z.enum(['image/png','image/jpeg','image/webp']),data:z.base64().min(4).max(4_000_000)})).max(5),

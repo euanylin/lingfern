@@ -30,8 +30,8 @@ test('saved feedback can be selectively exported without contacting an AI site',
   const markdown = Buffer.concat(markdownChunks).toString('utf8');
   expect(markdown).toContain('## 请求\n再举一个例子');
   expect(markdown).not.toContain('Meet at the library at ten.');
-  // Exercise the real, origin-scoped clipboard instead of the runner defaults.
-  // WebKit allows the write from the button gesture and only exposes a read permission.
+  // Test the origin's clipboard. WebKit uses a button gesture for writes and a permission for
+  // reads.
   await page.context().grantPermissions(browserName === 'webkit' ? ['clipboard-read'] : ['clipboard-read', 'clipboard-write'], { origin: new URL(page.url()).origin });
   await page.getByRole('button', { name: '复制 Markdown' }).click();
   await expect(page.getByRole('status').filter({ hasText: '已复制。' })).toBeVisible();

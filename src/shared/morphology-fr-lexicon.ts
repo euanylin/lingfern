@@ -10,8 +10,7 @@ const prefixes = new Map<string,Rule[]>(), endings = new Map<string,Rule[]>();
 const lexicon = new Map<string,Pattern>();
 const compounds = new Map<string,{left:string; right:string; pos:Category}>();
 
-// Each inverse rewrite is only licensed by its lemma's paradigm. Matching
-// a sequence of letters alone never licenses a stem, even for a common suffix.
+// Require the lemma's paradigm to license each inverse rewrite, even for common suffixes.
 const rules = data.rules.map(row => {
   const [pair,drop,add,affix,features] = row.split('\t');
   const rule = {from:categories[pair[0]],to:categories[pair[1]],drop,add,affix,features,inferred:pair.endsWith('?')};

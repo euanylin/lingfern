@@ -206,19 +206,21 @@ test('a quote chunk failure leaves Today usable and reload retries without reset
   await expect(page.locator('.daily-quote')).not.toHaveAttribute('data-quote-id', id!);
 });
 
-test('a failed teaching package cannot persist an unusable locale; a fresh load can retry', async ({ page }) => {
+for (const initial of ['browser', 'zh-Hans']) test(`a failed teaching download preserves ${initial} and allows retry after reload`, async ({ page }) => {
   await page.goto('/settings');
   const trigger = page.locator('.settings-language .setting-trigger');
+  if (initial !== 'browser') await selectPicker(page, (await trigger.getAttribute('aria-label'))!, initial);
+  await expect(trigger).toHaveAttribute('data-value', initial);
   const label = (await trigger.getAttribute('aria-label'))!;
   await page.route(/\/src\/locales\/ar\/teaching\.json/, route => route.abort('failed'));
   await trigger.click();
   await page.locator(`[id="${await trigger.getAttribute('aria-controls')}"]`).locator('[data-value="ar"]').click();
   await expect(page.locator('.error')).toBeVisible();
-  await expect(trigger).toHaveAttribute('data-value', 'zh-Hans');
+  await expect(trigger).toHaveAttribute('data-value', initial);
   await expect(page.locator('html')).toHaveAttribute('lang', 'zh-Hans');
   await page.unroute(/\/src\/locales\/ar\/teaching\.json/);
   await page.reload();
-  await expect(trigger).toHaveAttribute('data-value', 'zh-Hans');
+  await expect(trigger).toHaveAttribute('data-value', initial);
   await selectPicker(page, label, 'ar');
   await expect(page.locator('html')).toHaveAttribute('lang', 'ar');
 });
@@ -231,7 +233,8 @@ test('First Run releases its busy state after a teaching download failure', asyn
   await page.getByRole('listbox').locator('[data-value="ja"]').click();
   await expect(page.locator('.first-run .error')).toBeVisible();
   await expect(trigger).toBeEnabled();
-  await expect(trigger).toHaveAttribute('data-value', 'zh-Hans');
+  await expect(trigger).toHaveAttribute('data-value', 'browser');
+  await expect(page.locator('html')).toHaveAttribute('lang', 'zh-Hans');
   await expect(page.getByRole('button', { name: '保存并继续', exact: true })).toBeEnabled();
 });
 

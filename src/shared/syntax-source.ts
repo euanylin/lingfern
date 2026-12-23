@@ -5,9 +5,8 @@ import { movementPairs, withoutIndex } from './tree-movement';
 import { isPunctuation } from './tree-punctuation';
 import { silentNode } from './tree-validation';
 
-// A finished GB or Minimalist tree may be the only available source.
-// Only omit a single, direct VP-internal subject occurrence bound in
-// this clause. Leave object gaps, raising and multi-step chains intact.
+// Omit only one direct VP-internal subject bound in this clause. Preserve object gaps, raising
+// and longer chains.
 export function omitInternalSubjects(source:TreeDiagram,root:Branch) {
   const pairs=movementPairs(source.nodes,source.root);
   if (!pairs.length) return;
@@ -28,8 +27,7 @@ export function omitInternalSubjects(source:TreeDiagram,root:Branch) {
   visit(root);
 }
 
-// Accept compact analyses such as [NP 私] and [VP [NP 本] 読む].
-// An unlabelled sibling is a recoverable head only when it is unique.
+// Recover an unlabeled head in a compact tree only when it is unique among its siblings.
 export function expandHeads(tree:TreeDiagram, {root,make}:ProjectionBuilder) {
   const tags:Record<string,string>={NOUN:'N',VERB:'V',PRON:'PRP',PROPN:'NNP',DET:'Det',ADJ:'A',ADV:'Adv',ADP:'P',CCONJ:'Conj'};
   const heads:Record<string,RegExp>={N:/^(?:NNP?S?|PRP)$/u,V:/^VB[DGNZP]?$/u,A:/^JJ[RS]?$/u,Adv:/^RB[RS]?$/u,P:/^(?:IN|TO)$/u};
@@ -43,7 +41,7 @@ export function expandHeads(tree:TreeDiagram, {root,make}:ProjectionBuilder) {
       !node.children.some(n=>withoutIndex(n.label).startsWith(cat[0]))) node.label=node.label.replace(cat,'S');
     if (!/^(?:N|V|Adv|A|P)(?:P|[′'])$/u.test(cat)) return;
     const head=cat.slice(0,-1);
-    // An AdvP modifier is not the A head of an AP such as [AP [AdvP 很] 帅].
+    // In an AP, an AdvP modifies the adjective and cannot serve as its head.
     if (node.children.some(n=>{
       const label=withoutIndex(n.label).replace(/(?:⁰|\^0)$/u,'');
       return n.children.length && ([head,head+'P',head+'′',head+"'"].includes(label) || heads[head].test(label));

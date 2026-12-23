@@ -12,7 +12,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { topicSchema, type Locale } from '../shared/content';
 import { firstRunCopy } from './FirstRun';
 import { installedOfflineGroups, offlineGroups, removeOfflineResources, storedOfflineGroups } from '../data/offline';
-import { ajDesktop, ajPack, planDownloads, treeResourcesFor } from '../data/treeEngines';
+import { supportsAj, ajPack, planDownloads, treeResourcesFor } from '../data/treeEngines';
 import { TreeEngineChoice } from './structure/TreeEngineChoice';
 
 const labels = messages('offlineInstall');
@@ -29,8 +29,8 @@ export function OfflineInstall({ locale, online, onReady, profileId, initialInst
   const [{ stored, retained }, setStorage] = useState(() => ({ stored: new Set<string>(), retained: new Set<string>() }));
   // Unsupported devices can reclaim an existing copy, but "select all"
   // should never fetch a model that the editor cannot run.
-  const desktop = ajDesktop();
-  const downloadableGroups = [...offlineGroups.filter(group => group.id !== ajPack || desktop ||
+  const ajSupported = supportsAj();
+  const downloadableGroups = [...offlineGroups.filter(group => group.id !== ajPack || ajSupported ||
     installed.has(group.id) || stored.has(group.id)), ...sourcePacks];
   const zipPath = (group: typeof downloadableGroups[number]) => {
     if ('path' in group) return group.path;
@@ -118,10 +118,10 @@ export function OfflineInstall({ locale, online, onReady, profileId, initialInst
   }, [catalogueState, catalogueReady]);
   // Implicit prerequisites are download-only. They must never be selected
   // for removal just because another package depends on them.
-  const selectedModels = new Set([...selected].filter(id => isTreePack(id) && !installed.has(id) && (desktop || id !== ajPack)));
+  const selectedModels = new Set([...selected].filter(id => isTreePack(id) && !installed.has(id) && (ajSupported || id !== ajPack)));
   const required = treeResourcesFor('constituency', offlineGroups).plan(installed, selectedModels).required;
   const { downloads: chosen, bytes: chosenBytes } = planDownloads(
-    desktop ? downloadableGroups : downloadableGroups.filter(group => group.id !== ajPack), installed, selected, required);
+    ajSupported ? downloadableGroups : downloadableGroups.filter(group => group.id !== ajPack), installed, selected, required);
   const removable = downloadableGroups.filter(group => selected.has(group.id) && (installed.has(group.id) || stored.has(group.id)));
   const removableSources = removable.filter(group => sourceById.has(group.id));
   const removablePublic = removable.filter(group => !sourceById.has(group.id));

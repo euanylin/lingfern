@@ -13,8 +13,8 @@ function transitional(uri: string) {
   return 'http://schemas.openxmlformats.org/' + suffix.replace('/', '/2006/');
 }
 
-// Map names and relationship types only. A matching string in text, a field,
-// a hyperlink target or an unrelated custom XML payload is user data.
+// Remap XML names and relationship types only. Preserve text, fields, link targets and
+// unrelated custom XML.
 function convertPart(source: XMLDocument) {
   const target = document.implementation.createDocument(null, '');
   function copy(node: Node): Node {

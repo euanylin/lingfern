@@ -1,6 +1,4 @@
-// One sentence per structure from section 1 of the maintainer's checklist (1-66: inflection and
-// word formation). Each sentence is chosen so that getting the tree right requires the form to be
-// read correctly — a wrong noun/verb/adjective decision changes the structure, not just a label.
+// Checklist 1–66 tests inflections that change word class and tree structure.
 export type InflectionCase = { id: number; label: string; sentence: string; expect?: string };
 
 export const inflectionCases: InflectionCase[] = [

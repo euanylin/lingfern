@@ -17,8 +17,7 @@ const clamp=(n:number)=>Math.max(0,Math.min(1,n));
 function position(popup:HTMLElement,button:HTMLElement) {
   const visual=window.visualViewport;
   const screen={left:visual?.offsetLeft??0,top:visual?.offsetTop??0,width:visual?.width??innerWidth,height:visual?.height??innerHeight};
-  // Reserve room for four touch targets, gaps and the menu's screen insets.
-  // A keyboard may leave too little room to keep the preview above the popup.
+  // Reserve four touch targets, gaps and screen insets. The keyboard may displace the preview.
   const viewport=editorPickerViewport(button,screen,222)??screen;
   popup.toggleAttribute('data-compact',viewport.height<238 && viewport.width>=500);
   popup.style.maxWidth=Math.max(0,viewport.width-16)+'px';
@@ -46,8 +45,7 @@ export function ColorField({name,value,t,confirm,update}:Props) {
   const EyeDropper=(window as Window & {EyeDropper?:Dropper}).EyeDropper;
   const channels=rgb(value);
 
-  // Keep the user's hue even when the cursor is on white or black. Do not
-  // quantize a drag back through the rounded RGB result on every frame.
+  // Preserve hue at white and black. Keep rounded RGB values out of the drag loop.
   function close(){
     trigger.current?.focus({preventScroll:true});
     setOpen(false);

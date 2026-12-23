@@ -511,8 +511,8 @@ export function App({ initialPage, initialInterface }: { initialPage?: PublicPag
     };
   }, []);
   useEffect(() => { void load(); }, [path]);
-  // An answer or deletion in another tab must reach Today even if the active
-  // profile never changes. Watch learning keys only, not gallery or chat edits.
+  // Watch learning keys so cross-tab answers and deletions refresh Today without a profile
+  // change.
   useEffect(() => {
     if (!ready || !['/today','/settings/growth'].includes(path)) return;
     let last: string | undefined;

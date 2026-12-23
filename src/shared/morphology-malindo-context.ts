@@ -1,6 +1,5 @@
-// ELD groups Malay and Indonesian under Malay. Only resolve that pair
-// in word context. Strong orthographic contrasts outweigh usages common
-// to both varieties, and the caller still requires a dictionary hit.
+// ELD groups Malay and Indonesian. Resolve them from spelling in context and require a
+// dictionary match.
 const ind=/^(?:indonesia|bahwa|karena|yaitu|bisa|memiliki|meskipun|berbagai|saja|sepeda|obat|sehat|kesehatan|telepon|berbeda|kualitas|kantor|mencoba|informasi|jepang|eropa|prancis|agustus|desember|senin|kamis|mobil|perusahaan|pemerintah|polisi|serikat|layanan|sebagian|lainnya|(?:ke|mem|di)?(?:beda|sehat|butuh|biaya)\w*|[a-z]+(?:itas|isasi|kasi))$/;
 const msa=/^(?:malaysia|melayu|kanak-kanak|bahawa|kerana|iaitu|ialah|daripada|boleh|sahaja|syarikat|berbeza|mempunyai|apabila|basikal|ubat|sihat|kesihatan|telefon|kualiti|maklumat|jepun|eropah|perancis|ogos|disember|isnin|khamis|polis|perkhidmatan|sebahagian|pelbagai|bahagian|pelancong|pelancongan|walaupun|terdapat|tiada|sebarang|(?:ke|mem|di)?(?:beza|sihat|cuba|khidmat)\w*|[a-z]+iti)$/;
 const indWeak=/^(?:dari|harus|setelah|ketika|saat|sekitar|selama|hingga|mulai|wilayah|lain|terjadi|sudah|sedang|melakukan|mengatakan|memberikan|bagian|dapat|tetap|hanya|disebut|kota|warga|keadaan)$/;

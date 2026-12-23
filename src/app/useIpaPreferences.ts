@@ -8,7 +8,7 @@ export const ipaLanguages = [...new Set(languageOptions.map(({ value }): IpaLang
   value === 'zh-Hans' || value === 'zh-Hant' ? 'zh' : value))];
 
 // An unmarked reference chart still remembers a valid choice for Simple.
-export type IpaPreferences = { primary: IpaLanguage; comparison?: IpaLanguage; reference?: boolean; marks: boolean; phonemesOnly?: boolean };
+type IpaPreferences = { primary: IpaLanguage; comparison?: IpaLanguage; reference?: boolean; marks: boolean; phonemesOnly?: boolean };
 const defaults: IpaPreferences = { primary: 'en', marks: true };
 const isLanguage = (value: unknown): value is IpaLanguage => ipaLanguages.some(language => language === value);
 

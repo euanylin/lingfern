@@ -1,8 +1,7 @@
 import { docsRoute } from '../src/shared/docs';
 import { requestLocale } from '../src/shared/locale';
 
-// Only published, build-time files can be served here. Do not forward cookies,
-// client validators, ranges, or a reader's search terms to the asset binding.
+// Serve only published build assets. Omit cookies, validators, byte ranges and search terms.
 export async function serveDocs(request: Request, assets: Pick<Env['ASSETS'], 'fetch'>) {
   const url = new URL(request.url);
   const route = docsRoute(url.pathname, requestLocale(request.headers.get('Accept-Language')));

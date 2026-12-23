@@ -12,5 +12,7 @@ description: "Avvia un abbinamento temporaneo, verifica i codici e prova il coll
 
 Copia un nuovo invito. Verifica che il client sia ancora in attesa e possa raggiungere l’indirizzo mostrato. Un client remoto di norma non raggiunge un’anteprima sul tuo computer.
 
+Se le istruzioni copiate non includono un ticket, usa un client con supporto nativo per MCP e OAuth. Il modello di riferimento non contiene un invito.
+
 > [!TIP]
 > Tratta l’invito come una credenziale temporanea. L’abbinamento riguarda le attività che invii. Leggere le istantanee degli esercizi salvati richiede un’autorizzazione separata e la condivisione esplicita.

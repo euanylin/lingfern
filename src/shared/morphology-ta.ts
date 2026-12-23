@@ -72,8 +72,8 @@ function tamil(word:string,lex:Lexicon):Candidate[]{
     }
   }
   nominal(word);
-  // A polysyllabic noun can retain ல் before -கள் in contemporary
-  // writing. Require the same stem, number and case with attested ற்.
+  // Allow a retained final l before the Tamil plural suffix only when the same stem, number and
+  // case are attested with the regular alternation.
   const lateral=word.lastIndexOf('ல்கள');
   if(!out.length&&lateral>=3){
     const lemma=word.slice(0,lateral+2);

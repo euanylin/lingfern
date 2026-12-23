@@ -51,8 +51,7 @@ register('people','person','N',plural,'suppletion');
 const doubling = (base: string) => doubles.has(base) || /^(?:run|swim|stop|sit|cut|plan|put|big|hot|sad|forget|admit|refer|occur|prefer)$/.test(base);
 const ves = /(?:life|wife|knife|wolf|thief|self|leaf|loaf|shelf|calf|half|scarf|hoof)$/;
 
-// Forward spelling licenses a proposed inverse. It is also used for explicit
-// segment input, where the user may supply underlying rather than surface forms.
+// Verify inverse rules and user-supplied underlying segments by forward spelling.
 export function spelling(base: string, suffix: string) {
   if (suffix === 's') {
     if (/[^aeiou]y$/.test(base)) return base.slice(0,-1) + 'ies';
@@ -140,9 +139,8 @@ export function inflections(word: string): Edge[] {
   return result.filter(edge => !known.has(edge.from) || headword(edge.base,edge.from));
 }
 
-// Supplement missing links, not missing roots. Only highly productive rules
-// may create a word absent from both lexicons. A proposed base must still be
-// resolved to the required category by the graph traversal.
+// Only productive rules may supply an unattested intermediate. The graph must still confirm the
+// base category.
 const suffixes: [string, Category, Category, boolean?][] = [
   ['ness','Adj','N',true], ['ly','Adj','Adv',true], ['able','V','Adj',true],
   ['less','N','Adj',true], ['ful','N','Adj'], ['ment','V','N'], ['ity','Adj','N'],

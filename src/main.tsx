@@ -4,16 +4,45 @@ import { createRoot, hydrateRoot } from 'react-dom/client';
 import { App, prepareEntrySections } from './app/App';
 import './app/style.css';
 import { loadUiLocale } from './locales';
-import { initialLocale } from './app/i18n';
+import { copy, initialLocale } from './app/i18n';
 import { db } from './data/db';
 import { publicPageStateSchema } from './shared/prerender';
 import { isPublicDocument } from './shared/seo';
 import { prepareDailyQuote } from './app/DailyQuote';
 import { applyInterfaceDisplay, defaultInterface, readInitialInterface } from './app/initialInterface';
-import { localeDirection } from './shared/locale';
+import { localeDirection, localeSchema } from './shared/locale';
 
-// Open local storage while the required interface language is downloading.
-void db.open().catch(() => { /* App.load reports storage failures with its normal retry. */ });
+async function openStorage() {
+  let notice: HTMLParagraphElement | undefined;
+  async function blocked() {
+    if (notice) return;
+    notice = document.createElement('p');
+    let locale = initialLocale();
+    try {
+      const saved = JSON.parse(localStorage.getItem('lingfern-interface-v1') ?? 'null');
+      const choice = localeSchema.safeParse(saved?.locale);
+      if (choice.success && !saved.followBrowser) locale = choice.data;
+    } catch { /* Use the browser language. */ }
+    try { await loadUiLocale(locale); } catch { locale = 'en'; }
+    // The other tab may have closed while the translation loaded.
+    if (!notice) return;
+    notice.className = 'storage-wait';
+    notice.lang = locale;
+    notice.dir = localeDirection(locale);
+    notice.setAttribute('role', 'status');
+    notice.textContent = copy[locale].storageBlocked;
+    document.body.insertBefore(notice, document.getElementById('root'));
+  }
+  db.on('blocked', blocked);
+  try { await db.open(); }
+  catch { /* App.load handles storage errors and retry. */ }
+  finally {
+    db.on('blocked').unsubscribe(blocked);
+    notice?.remove();
+    notice = undefined;
+  }
+}
+void openStorage();
 
 // Route chunks import this shell; finish module evaluation before awaiting them.
 async function boot() {

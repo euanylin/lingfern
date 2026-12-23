@@ -1,4 +1,5 @@
 import shortListeningOverlaps from '../content/corpus/short-listening-overlaps.json';
+import shortReadingScopes from '../content/corpus/short-reading-scopes.json';
 import { regressionSourcePacks, readSourcePackFixture } from './fixtures/source-pack-regression';
 import { readFileSync } from 'node:fs';
 import { expect, it, vi } from 'vitest';
@@ -8,6 +9,18 @@ import { inspectCommunityPack } from '../src/data/communityPack';
 import type { Attempt, Session } from '../src/data/db';
 import { levelSchema, topicSchema } from '../src/shared/content';
 import { activeCorpusPractice } from '../src/data/practice';
+
+it('keeps the parent of a seen excerpt excluded when another passage has known offsets', () => {
+  const scope = shortReadingScopes.records[0];
+  const { records: [source] } = corpusSchema.parse(JSON.parse(readFileSync('content/corpus/gutenberg.json', 'utf8')));
+  const [parent, adjacent] = source.passages;
+  const originalText = parent.text + '\n\n' + adjacent.text;
+  const record = { ...source, rootId: scope.rootId, sourceHash: scope.sourceHash, originalText,
+    passages: [{ ...parent, id: scope.parentId }, adjacent] };
+  const bank = { version: 1 as const, records: [record], failures: [] };
+  expect(selectCorpusPassage(bank, new Set([adjacent.id]), 0, 1200)?.passage.id).toBe(scope.parentId);
+  expect(selectCorpusPassage(bank, new Set([scope.sha256, adjacent.id]), 0, 1200)).toBeUndefined();
+});
 
 // Keep synthetic policy/profile metadata out of application assets.
 const lesson = corpusLesson(corpusSchema.parse(JSON.parse(readFileSync('public/corpus/voa.json', 'utf8'))), new Set(), 0)!;

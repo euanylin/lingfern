@@ -3,9 +3,7 @@ import { coat, glints, mature, pupil } from './animalInk';
 import { featherWing } from './featherWing';
 import type { Ink, Part } from './work';
 
-// The cannon bone runs down from the carpus in front, and from the
-// hock behind. Bend each foreleg through its knee before leaving the
-// ground. Sock, hoof and highlight share that bend, including in flight.
+// Rotate each foreleg, sock and hoof together at the knee, including in flight.
 function leg(i:number,flying:boolean):Part {
   const far=i<2,hind=i%2===1,x=[106,146,83,165][i],y=far?100:104;
   const fold=(ink:Ink,d:string):Ink=>far?ink:{...ink,morph:{from:.44,to:flying?.8:1,d}};

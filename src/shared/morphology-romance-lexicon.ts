@@ -134,9 +134,8 @@ export function createParadigms(language:RomanceLanguage,data:Inventory) {
     }
   }
 
-  // Allow either side to attach first. In inter- + nazione + -ale it
-  // is the right-hand pair that must become nazionale before prefixation.
-  // The common input layer verifies every boundary against the final tree.
+  // Allow either attachment order. In inter- + nazione + -ale, form nazionale first, then check
+  // every boundary.
   function segmentForms(tokens:string[]) {
     if(tokens.length>13)return [];
     const table=tokens.map(token=>[new Set([token])]);

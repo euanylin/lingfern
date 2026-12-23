@@ -66,7 +66,20 @@ export function compile(doc: Article, t: Text, resolve: ReturnType<typeof links>
     return line;
   }).join('\n');
   const renderer = new Renderer();
-  renderer.table = function (token) { return `<div class="table-wrap" tabindex="0">${Renderer.prototype.table.call(this, token)}</div>`; };
+  renderer.table = function (token) {
+    const { header, rows } = token;
+    // Stack descriptive rows on phones. Preserve the table semantics and avoid
+    // repeating labels in the search index, copied text or screen reader output.
+    if (header.length === 3 || header.length === 4) {
+      const headings = header.map(cell => this.tablecell(cell));
+      const labels = headings.map(th => escape(plain(th)));
+      const head = headings.map(th => th.replace('<th', '<th scope="col" role="columnheader"')).join('');
+      const body = rows.map(row => '<tr role="row">' + row.map((cell, i) =>
+        this.tablecell(cell).replace('<td', () => `<td role="cell" data-label="${labels[i]}"`)).join('') + '</tr>').join('');
+      return `<div class="table-wrap"><table class="records" role="table"><thead role="rowgroup"><tr role="row">${head}</tr></thead><tbody role="rowgroup">${body}</tbody></table></div>`;
+    }
+    return `<div class="table-wrap" tabindex="0">${Renderer.prototype.table.call(this, token)}</div>`;
+  };
   renderer.html = ({ text }) => escape(text);
   renderer.heading = function ({ depth, tokens, text }) {
     const title = this.parser.parseInline(tokens);

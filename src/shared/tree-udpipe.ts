@@ -96,10 +96,8 @@ export function reconcileGerundLists(rows: ModelDependencyRow[], lists: ReturnTy
       if (governor.head !== edge(governor).head || rows.some(row => inside(row.index)
         ? !inside(row.head) && row.head !== governor.index : inside(row.head))) continue;
     } else {
-      // A preposition, noun or adjective reading can leave a plural
-      // subject with no finite predicate. Only restore a full clause
-      // when the list accounts for the entire predicate and no other
-      // subject, possessive, tense marker or modifier competes with it.
+      // Restore a plural subject only if the list spans the predicate and no competing subject
+      // or modifier remains.
       const subject = rows[governor.index - 2];
       if (edge(governor).head !== 0 || subject?.tag !== 'NNS' || !matches(subject, governor, 'nsubj')
         || !fallbackVerbReadings.has(governor.word.toLowerCase()) || !/^(?:IN|NN|JJ)$/u.test(governor.tag)
@@ -172,9 +170,8 @@ export function reconcileRestarts(rows: ModelDependencyRow[], spans: ModelDepend
   }
 }
 
-// A pair of delimiters can split a determiner from its noun, or a
-// subject from its verb. A single comma or a list of nouns is not enough
-// evidence to run a second parser on the sentence.
+// Run the second parser only if paired delimiters split a determiner from its noun or a subject
+// from its verb.
 export function modelInterruptions(rows: ModelDependencyRow[]) {
   const pairs: [ModelDependencyRow, ModelDependencyRow][] = [];
   // Each level owns its commas and dashes. A nested aside must
@@ -229,9 +226,8 @@ export function reconcileInterruptions(rows: ModelDependencyRow[], pairs: Return
     const left = rows[open.index - 2], first = rows[open.index];
     const localSubject = rows.find(row => row.index > open.index && row.index < close.index
       && parent(row) === inner && edge(row).role === 'nsubj' && row.head === inner.index);
-    // An aside can split an auxiliary chain. The model may have stopped
-    // at the auxiliary or read the continuation as the aside's complement.
-    // Require an independently complete outer clause and a closed aside.
+    // Rejoin an auxiliary chain across an aside only if both the aside and the outer clause are
+    // complete.
     if (owner === verb && parent(left) === verb && /^(?:aux(?::pass)?|cop)$/u.test(edge(left).role)
       && subject && subject.index < left.index && subject.role.startsWith('nsubj')
       && verb.index > close.index && /^(?:VERB|ADJ)$/u.test(verb.pos)
@@ -307,9 +303,8 @@ export function reconcileInterruptions(rows: ModelDependencyRow[], pairs: Return
       if (!description && !participle) continue;
       if (rows.slice(open.index, close.index - 1).some(row => /^nsubj/u.test(edge(row).role))) continue;
     }
-    // Admit a root change only with a second, overt argument and a
-    // complete local frame. Nothing can point back through an unrelated
-    // model edge, even when it made the subject or the aside the root.
+    // Change the root only for a complete local frame with a second overt argument and no
+    // unrelated incoming edge.
     const frame = new Set([subject, verb, inner, open, close]);
     const original = rows.find(row => !row.head);
     if (original !== verb && (!object || original !== inner && original !== subject)) continue;
@@ -321,9 +316,8 @@ export function reconcileInterruptions(rows: ModelDependencyRow[], pairs: Return
   }
 }
 
-// Follow the selected complement path from a fronted argument back
-// to its question. Only change this path and its grammatical markers.
-// A model object already filling the lower slot blocks the repair.
+// Repair only the selected complement path and its markers. Stop if the lower object is already
+// filled.
 export function reconcileQuestionPath(rows: ModelDependencyRow[], marker: ModelDependencyRow, edges: ChartEdge[]) {
   const degree = marker.word.toLowerCase() === 'how';
   const locative = marker.word.toLowerCase() === 'where';
@@ -468,10 +462,8 @@ export function reconcileQuestionPath(rows: ModelDependencyRow[], marker: ModelD
   return true;
 }
 
-// A gerund can be the subject of a finite complement. The older model
-// sometimes makes it the predicate, leaving the finite verb inside a
-// nominal. Accept only a closed complement with the same governor in
-// both analyses. Protect outside dependents and coordinated predicates.
+// Restore a gerund subject only in a closed finite complement with a shared governor. Preserve
+// external dependents and coordination.
 function reconcileActivityClause(rows: ModelDependencyRow[], activity: ModelDependencyRow, edges: ChartEdge[]) {
   const edge = (row: ModelDependencyRow) => edges[row.index - 1];
   const before = rows[activity.index - 2];
@@ -522,10 +514,8 @@ function reconcileThatClause(rows: ModelDependencyRow[], marker: ModelDependency
   const noun = rows[marker.index - 2];
   if (!predicate || noun?.pos !== 'NOUN' || marker.index >= predicate.index) return;
   const governor = rows[noun.head - 1];
-  // A collapsed relative can give the same matrix verb two subjects.
-  // Restore only a complete, contiguous relative whose predicate
-  // immediately precedes that matrix verb. No outside dependent may
-  // be carried into the repaired span.
+  // Restore a contiguous relative immediately before the matrix verb only if it has no external
+  // dependents.
   if (governor === predicate && noun.role === 'nsubj' && edge(noun).role === 'nsubj' && owner(noun) === governor
     && marker.role === 'mark' && edge(marker).role === 'obj') {
     const verb = owner(marker);
@@ -716,8 +706,8 @@ const usageLabel = /^(?:obsolete|archaic|dated|colloquial|figurative|poetic|slan
 const regionLabel = /^(?:(?:US|UK|Canada|Australia|Ireland|New Zealand|(?:Northern|Southern) England)(?:, |$))+$/u;
 const simpleGlossList = /^\p{Ll}+(?:[ -]\p{Ll}+){0,3}(?:, \p{Ll}+(?:[ -]\p{Ll}+){0,3})+\.?$/u;
 
-// Each qualifier must have its own complete source span. Limit the number of
-// standalone parses so a sequence of labels cannot exhaust the worker deadline.
+// Require a full source span per qualifier. Cap standalone parses to protect the worker
+// deadline.
 export function glossParts(source: string) {
   const qualifiers: string[] = [];
   let body = source;
@@ -741,9 +731,7 @@ export function glossParts(source: string) {
 type Children = ModelDependencyRow[][];
 type HasSubject = (row: ModelDependencyRow) => boolean;
 
-// The older model sometimes heads a nonverbal predicate on be, or
-// on the intervening adverb. Require one subject and one postcopular
-// NP or PP. Existentials and genuine locative adverbs stay unchanged.
+// Reattach one subject to a postcopular NP or PP. Preserve existentials and locative adverbs.
 function promoteNominalPredicate(rows: ModelDependencyRow[], be: ModelDependencyRow, hasSubject: HasSubject) {
   const head = be.role === 'cop' ? rows[be.head - 1] : be;
   if (!head || head !== be && (head.pos !== 'ADV' || !medialAdverb(head.word.toLowerCase()))) return;
@@ -770,8 +758,8 @@ function promoteNominalPredicate(rows: ModelDependencyRow[], be: ModelDependency
   const prep = rows.find(row => row.head === target.index && row.role === 'case');
   if (target.role === 'obl' && (!prep || prep.index <= be.index || prep.index >= target.index || prep.lemma === 'by')) return;
   if (head !== be && (!prep || head.index >= prep.index)) return;
-  // A relative can have a gap as its predicate, and a PP can be an
-  // adjunct to an elliptical comparison ("as it was during the war").
+  // Allow predicate gaps in relatives and adjunct PPs in elliptical comparisons such as "as it
+  // was during the war".
   if (prep && (head.role === 'acl:relcl' || frame.some(row => row.lemma === 'as' && row.role === 'mark'))) return;
   target.head = head.head;
   target.role = head.role;
@@ -780,9 +768,8 @@ function promoteNominalPredicate(rows: ModelDependencyRow[], be: ModelDependency
   head.role = head === be ? 'cop' : 'advmod';
 }
 
-// UD English now heads a clausal predicate on the embedded predicate.
-// Keep the inner subject, and carry the copula's own clause (including
-// its incoming edge and any higher auxiliaries) to the new head.
+// Head a clausal predicate on its embedded verb. Preserve the inner subject, incoming edge and
+// higher auxiliaries.
 function promotePredicateClauses(rows: ModelDependencyRow[], children: Children, subject: HasSubject) {
   for (const be of rows) {
     if (be.lemma !== 'be' || /^aux(?::|$)/u.test(be.role)) continue;
@@ -881,9 +868,8 @@ function isIntransitiveCall(head: ModelDependencyRow, children: Children) {
     || /^(?:on|upon)$/u.test(child.lemma) || children[child.index].some(marker => marker.role === 'case' && /^(?:on|upon)$/u.test(marker.lemma)));
 }
 
-// Two bare plural objects can follow parallel transitive gerunds.
-// Require an actual object on the first verb and protect attested
-// compounds such as "running shoes" on the right.
+// Require an object on the first of two parallel gerunds. Preserve compounds such as "running
+// shoes".
 function attachParallelActivity(rows: ModelDependencyRow[], row: ModelDependencyRow, head: ModelDependencyRow, children: Children) {
   if (row.role !== 'conj' || head.role !== 'obj' || head.tag !== 'NNS') return;
   const verb = rows[head.head - 1], coordinator = rows[head.index], activity = rows[head.index + 1];
@@ -1011,8 +997,7 @@ function attachNominalDependents(rows: ModelDependencyRow[], children: Children)
   }
 }
 
-// A minimum/maximum has scope over the number when one follows.
-// Elsewhere it modifies a predicate or nominal.
+// Scope a minimum or maximum over a following number.
 // https://universaldependencies.org/en/dep/fixed.html
 function refineSuperlativePP(rows: ModelDependencyRow[], at: ModelDependencyRow) {
   const degree = rows[at.index];
@@ -1224,9 +1209,8 @@ export function refineModelAttachments(rows: ModelDependencyRow[]) {
       next.head = previous.index;
       next.role = 'conj';
     }
-    // With a fronted object of a perception verb, the model may leave a
-    // nominal modifier directly under a verb, even after inversion
-    // has identified the subject and the fronted argument.
+    // Check misplaced nominal modifiers after resolving a perception verb's fronted object and
+    // subject.
     if (row.role === 'acl' && row.tag === 'VBG' && previous === head && head.pos === 'VERB'
       && selectsObjectActivity(head.lemma) && children[head.index].some(child => child.role === 'obj' && child.index < head.index)
       && children[head.index].some(child => child.role === 'aux' && child.lemma === 'do') && !subject(row)) row.role = 'xcomp';
@@ -1278,8 +1262,8 @@ export async function refineDictionaryAttachments(diagram: TreeDiagram, installe
   if (!candidates.length || !await installed().catch(() => false)) return diagram;
   await Promise.all(candidates.map(async ({ node, agent }) => {
     const entry = await lookup(node.label).catch(() => undefined);
-    // Person senses identify a by-agent. Concrete artifacts and places can be
-    // attributive nouns, while an evaluative reading leaves the model's amod intact.
+    // Use person senses for by-agents. Allow places and artifacts as noun modifiers and retain
+    // evaluative amod.
     if (entry?.senses.length && entry.senses.every(sense => sense.pos === 'noun'
         && (agent ? /%1:18:/u : /%1:(?:06|15):/u).test(sense.id))) {
       node.role = agent ? 'obl:agent' : 'compound';

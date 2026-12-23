@@ -1,9 +1,9 @@
-type Span = { start: number; end: number };
-type Scope = { text: string; parts: (Span & { contextEvidence: Span[] })[] };
+import { english } from './corpusText';
+import { contextFocus, type ContextPart } from './corpusSegments';
+
+type Scope = { text: string; parts: ContextPart[] };
 type Interpretation = { interpretation: string; reason: string };
 type Relation = Interpretation & { focus: string; errors: Interpretation[] };
-
-export const english = (en: string) => ({ en, 'zh-Hans': en, 'zh-Hant': en });
 
 const pairs = [[0, 1], [0, 2], [0, 3], [1, 2], [1, 3], [2, 3]];
 export function pairedInterpretation(
@@ -14,11 +14,10 @@ export function pairedInterpretation(
   if (!scope || scope.parts.length !== 4) return;
   const frames = [];
   for (const part of scope.parts) {
-    if (!part.contextEvidence.length) return;
-    const spans = [{ start: part.start, end: part.end }, ...part.contextEvidence];
-    if (spans.some(s => !Number.isSafeInteger(s.start) || !Number.isSafeInteger(s.end) || s.start < 0 || s.end <= s.start || s.end > text.length)) return;
-    const focus = text.slice(part.start, part.end), matches = relations.filter(r => r.focus === focus);
-    if (text.indexOf(focus) !== text.lastIndexOf(focus) || matches.length !== 1) return;
+    const focus = contextFocus(text, part);
+    if (!focus) return;
+    const matches = relations.filter(r => r.focus === focus);
+    if (matches.length !== 1) return;
     const frame = matches[0];
     if (frame.errors.length !== 2 || new Set([frame.interpretation, ...frame.errors.map(e => e.interpretation)]).size !== 3) return;
     frames.push({ ...frame, evidence: { start: part.start, end: part.end }, context: part.contextEvidence });

@@ -1,6 +1,6 @@
+import { local } from './corpusText';
 import scopes from '../../content/corpus/c1-argument-boundaries-scopes.json';
-import { sentenceSegments } from './corpusSegments';
-const local = (en: string, hans: string, hant: string) => ({ en, 'zh-Hans': hans, 'zh-Hant': hant });
+import { sentenceEvidence } from './corpusSegments';
 export const argumentBoundariesOperation = 'matching:argument-boundaries';
 export const argumentBoundariesPrompt = 'Match each part to its main boundary on the argument. Distinguish premises, supported inferences, exceptions and conditions; do not turn a local limitation into rejection of the whole account.';
 const roles = {
@@ -70,7 +70,7 @@ export function corpusArgumentBoundaries(text: string, seed: number) {
   if (all.length !== 3 || all.some(p => !p.role || p.start < 0 || p.end <= p.start || p.end > text.length) || new Set(all.map(p => p.role)).size !== 3) return;
   const selected = seed % 2 ? all.filter((_, i) => i !== Math.floor(seed / 2) % 3) : all;
   const choices = [...all.map(p => roles[p.role!][0]), roles.proof[0], roles.nothing[0]]; choices.push(...choices.splice(0, seed % choices.length));
-  const evidence = all.flatMap(part => sentenceSegments(text.slice(part.start, part.end)).filter(s => cues[part.role!]?.test(s.segment)).map(s => ({ start: part.start + s.index + s.segment.length - s.segment.trimStart().length, end: part.start + s.index + s.segment.trimEnd().length })));
+  const evidence = all.flatMap(part => sentenceEvidence(text, part, cues[part.role!]));
   if (all.some(p => !evidence.some(e => e.start >= p.start && e.end <= p.end))) return;
   return { prompt: argumentBoundariesPrompt, pairs: selected.map(p => ({ label: p.label, answer: roles[p.role!][0] })), choices, evidence: evidence[0], otherEvidence: evidence.slice(1),
     explanation: local(

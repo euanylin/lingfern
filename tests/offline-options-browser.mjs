@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { chromium, expect } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 const catalogue = JSON.parse(readFileSync('public/resources/catalogue.json'));
+const zh = JSON.parse(readFileSync('src/locales/zh-Hans/messages.json'));
 const total = catalogue.sources.packs.length + catalogue.offline.groups.length;
 const browser = await chromium.launch({ channel: 'chrome', headless: true });
 try {
@@ -11,9 +12,12 @@ try {
   await expect(page.locator('.offline-category h3')).toHaveText(['阅读', '听力', '参考资料']);
   const search = page.getByRole('textbox', { name: '搜索内容' });
   await search.fill('结构树');
-  await expect(page.locator('.package-row')).toHaveCount(4);
+  const trees = catalogue.offline.groups.filter(group => group.id.startsWith('tree-'));
+  const titles = groups => groups.map(group => zh.offlineInstall.names[group.id]);
+  await expect(page.locator('.package-title')).toHaveText(titles(trees));
   const direct = page.locator('.package-row').filter({ hasText: '无 ZIP 包' });
-  await expect(direct.locator('.package-title')).toHaveText([/Stanza/, /Hol-CCG/]);
+  await expect(direct.locator('.package-title')).toHaveText(titles(trees.filter(group =>
+    !catalogue.downloads.packs.some(pack => pack.id === group.id && pack.version === group.version))));
   await search.fill('WordNet');
   await expect(page.locator('.package-title')).toHaveText(['英英词典']);
   await search.fill('');
@@ -40,7 +44,7 @@ try {
   for (const width of [320, 768, 1440]) {
     await page.setViewportSize({ width, height: 812 });
     await page.goto('http://127.0.0.1:8787/settings');
-    await page.getByRole('heading', { name: 'MCP', exact: true }).waitFor();
+    await expect(page.locator('#mcp a[href="/settings/assistant"]')).toHaveAccessibleName(zh.writing.assistant);
     assert.equal(await page.locator('.github-identity + .mcp-settings').count(), 1);
     assert.equal(await page.locator('a[href="/settings/ai"]').count(), 0);
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
@@ -53,7 +57,7 @@ try {
   await page.goto('http://127.0.0.1:8787/settings/about');
   assert.equal(await page.getByText('No video assets are used in the current build.', { exact: true }).count(), 0);
   await page.goto('http://127.0.0.1:8787/settings#mcp');
-  await page.getByRole('heading', { name: 'MCP', exact: true }).waitFor();
+  await expect(page.locator('#mcp .sharing-endpoint')).toHaveText('http://127.0.0.1:8787/mcp');
   assert.equal(new URL(page.url()).pathname, '/settings');
   await page.goto('http://127.0.0.1:8787/today');
   await page.getByRole('heading', { name: '今日', exact: true }).waitFor();

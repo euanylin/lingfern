@@ -82,8 +82,8 @@ export async function findVerification(get, repository, sha, currentRun) {
     const job = jobs[0];
     const scope = await scopedChecksJob(job, run, get, repository);
     if (scope) return { verified: run.id, scope, main: run === main ? main.id : checkedMain };
-    // The reuse lookup also runs on fresh checks. Only an explicitly skipped
-    // selector can attest reuse, and a separate run must still prove the SHA.
+    // Fresh checks also query reuse. Require an explicitly skipped selector and a separate run
+    // proving the SHA.
     if (run !== main || run.event !== 'push' || run.run_attempt !== 1 || !completedJob(job, run)) continue;
     if (!hasResult(job, reuseStep) || !hasResult(job, selectStep, 'skipped')) continue;
     const ranChecks = job.steps.some(step => step.conclusion === 'success'

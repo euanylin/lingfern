@@ -2,8 +2,7 @@ import { art, blade, fill, grow, idle, oval, part, shade, shine, stroke, tap, wh
 import { glints, marking, mature, watchful } from './animalInk';
 import type { Ink, Part } from './work';
 
-// Compress the crests into a shallow curl. Apply the same mapping to
-// scales, belly, ridge and limb sockets, then uncurl the back as one unit.
+// Map scales, belly, ridge and joints together so the back uncurls as one curve.
 const curl=(x:number,y:number)=>[122+(x-122)*.78,44+y*.67+Math.max(0,x-120)*.08] as const;
 const curled=(line:Ink):Ink=>({
   ...line,d:line.d.replace(/(-?[\d.]+) (-?[\d.]+)/g,(_,x,y)=>xy(...curl(Number(x),Number(y)))),
@@ -27,8 +26,7 @@ function loongLeg(i:number):Part {
   const [x,y]=[[92,103],[149,75],[80,78],[183,63]][i];
   const [u,v]=curl(x,y);
   const color=far?'$mark':'$scale';
-  // Crouched thigh, backward hock and flexed wrist. The two feet on the
-  // far side reach forward and back to leave clear gaps in the silhouette.
+  // Stagger the far feet for a clear silhouette under the crouched thigh and bent joints.
   const limb=hind
     ?'M-7 -4C-16 4 -19 19 -12 24L-1 32Q-3 38 -14 43L-10 50Q4 48 10 34Q12 30 2 20C10 8 11 -6 2 -8Z'
     :'M-7 -1Q-9 11 1 18L-20 29L-16 36Q1 34 13 23Q17 19 10 14Q6 11 7 1Z';
@@ -55,8 +53,7 @@ function loongLeg(i:number):Part {
   ],motion:[idle(hind?-2.6:3,4410+i*250,320*i),tap(far?-7:9,0,i*80),grow(hind?3:-4,.025)]});
 }
 
-// The returning curve passes behind the chest. The narrow, shaded flight
-// of scales at the back continues into the lighter belly of the near coil.
+// Route the shaded rear scales behind the chest into the lighter belly of the near coil.
 export function easternDragon(){
   const back='M189 50C233 81 107 112 184 136C219 147 244 112 222 72C233 115 200 139 173 116C166 102 247 77 189 50Z';
   const front='M66 41C97 45 90 95 111 85C138 72 145 27 187 37C217 44 217 75 187 94C199 67 185 52 166 74C138 103 116 147 82 119C64 105 77 79 53 67Z';

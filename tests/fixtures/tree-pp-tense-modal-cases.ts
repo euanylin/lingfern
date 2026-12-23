@@ -1,5 +1,4 @@
-// One sentence per structure from sections 7-9 of the maintainer's checklist: 500-623
-// (prepositional phrases), 624-699 (tense, aspect and future time) and 700-775 (modality).
+// Checklist 500–775 covers prepositional phrases, tense, aspect, future time and modality.
 export type GrammarCaseItem = { id: number; sentence: string };
 
 export const prepositionCases: GrammarCaseItem[] = [

@@ -1558,6 +1558,7 @@
   "app": {
     "mergeFailed": "Perubahan gagal diterapkan di perangkat ini. Coba lagi sebelum melanjutkan.",
     "loadingPage": "Memuat halaman…",
+    "storageBlocked": "Menunggu tab Lingfern lainnya ditutup. Simpan pekerjaan Anda di tab tersebut, lalu tutup tabnya. Halaman ini akan dilanjutkan secara otomatis.",
     "startListening": "Mulai menyimak",
     "pause": "Jeda",
     "playbackProgress": "Progres pemutaran",

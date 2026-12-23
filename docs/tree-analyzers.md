@@ -97,13 +97,13 @@ export const adapter:TreeAnalyzers = {
 
 ## 英语成分树的本地引擎
 
-[解析顺序和资源规划](../src/data/treeEngines.ts)按树型区分手动偏好和自动选择。未保存偏好时，桌面英语成分树依次检查 AJ-BERT、Stanza、Charniak，使用首个已安装且依赖完整的模型，否则使用内置规则。AJ-BERT 仅支持桌面英语成分树，需要 UDPipe 标注词性。提交原句后由 [AJ Worker](../public/tree-parser/aj-bert-v1.js)分词，返回括号树。[原文投影](../src/shared/tree.ts)继续校验词序、还原表面标点、生成读法和语迹。
+[解析顺序和资源规划](../src/data/treeEngines.ts)按树型区分手动偏好和自动选择。未保存偏好时，英语成分树依次检查 AJ-BERT、Stanza、Charniak，使用首个已安装且依赖完整的模型，否则使用内置规则。AJ-BERT 可在支持 WebAssembly SIMD 的手机、平板和电脑上安装，仅用于英语成分树，需要 UDPipe 标注词性。提交原句后由 [AJ Worker](../public/tree-parser/aj-bert-v1.js)分词，返回括号树。[原文投影](../src/shared/tree.ts)继续校验词序、还原表面标点、生成读法和语迹。
 
 手动选择任何算法都会写入当前档案和树型的本机偏好，包括标准模式。重新启用自动选择会清除该偏好。旧版本没有单独记录手动选择标准模式的操作，因此缺少偏好的旧档案也采用自动选择。安装与移除只改变可用资源，保留手动偏好和当前树。
 
 每次请求核对两个资源组的版本和完成标记。Worker 从已安装的缓存按片读取，校验后直接展开到 WASM 内存，启动时自测 SIMD 点积和注意力。运行时不会下载缺片。单次模型推理沿用 12 秒期限，AJ 空闲 60 秒后释放。故障时优先回退至已安装的 Charniak，再走本地规则。只有特定句子被拒绝时，下一句仍可用 AJ。启动或内存错误会暂停重试，校验失败需显式修复相应资源。
 
-要在当前档案停用 AJ-BERT，手选 **Stanza · 标准** 即可。恢复自动选择后，桌面端仍会优先考虑可用的 AJ-BERT。[算法偏好](../src/data/treeEnginePreference.ts)按档案和树型存放在本机，和可同步的理论预设分开。安装、移除和切换时可用[浏览器测试](../tests/browser/tree-engine-choice.spec.ts)核对未提交文字、节点编辑、撤销和跨标签页的偏好变化。
+要在当前档案停用 AJ-BERT，手选 **Stanza · 标准** 即可。恢复自动选择后，编辑器仍会优先考虑可用的 AJ-BERT。[算法偏好](../src/data/treeEnginePreference.ts)按档案和树型存放在本机，和可同步的理论预设分开。安装、移除和切换时可用[浏览器测试](../tests/browser/tree-engine-choice.spec.ts)核对未提交文字、节点编辑、撤销和跨标签页的偏好变化。
 
 若包版本不兼容，停止分发该版本并一同恢复匹配的脚本和清单。保留可用的旧缓存及共享依赖。详见[复建说明](../scripts/tree-neural/aj-bert/README.md)、[调度测试](../tests/tree-aj-bert.test.ts)及[离线安装和回滚测试](../tests/browser/tree-aj-bert.spec.ts)。
 

@@ -1,6 +1,6 @@
+import { english } from './corpusText';
 import scopes from '../../content/corpus/c1-indirect-stance-scopes.json';
-import { sentenceSegments } from './corpusSegments';
-const english = (en: string) => ({ en, 'zh-Hans': en, 'zh-Hant': en });
+import { sentenceEvidence } from './corpusSegments';
 export const indirectStanceOperation = 'matching:indirect-stance';
 export const indirectStancePrompt = 'Match each part to the stance it conveys in this complete context. Compare the apparent evaluation with the surrounding results, speaker relationships and purpose; keep reported viewpoints separate.';
 const roles = {
@@ -73,7 +73,7 @@ export function corpusIndirectStance(text: string, seed: number) {
   if (all.length !== 3 || all.some(p => !p.role || p.start < 0 || p.end <= p.start || p.end > text.length) || new Set(all.map(p => p.role)).size !== 3) return;
   const selected = seed % 2 ? all.filter((_, i) => i !== Math.floor(seed / 2) % 3) : all;
   const choices = [...all.map(p => roles[p.role!]), roles.literal, roles.reported]; choices.push(...choices.splice(0, seed % choices.length));
-  const evidence = all.flatMap(part => sentenceSegments(text.slice(part.start, part.end)).filter(s => cues[part.role!]?.test(s.segment)).map(s => ({ start: part.start + s.index + s.segment.length - s.segment.trimStart().length, end: part.start + s.index + s.segment.trimEnd().length })));
+  const evidence = all.flatMap(part => sentenceEvidence(text, part, cues[part.role!]));
   if (all.some(p => !evidence.some(e => e.start >= p.start && e.end <= p.end))) return;
   return { prompt: indirectStancePrompt, pairs: selected.map(p => ({ label: p.label, answer: roles[p.role!] })), choices, evidence: evidence[0], otherEvidence: evidence.slice(1),
     explanation: english(all.map(p => `${p.label}: ${roles[p.role!]}. ${reasons[p.role!] ?? ''}`).join(' ') + ' A literal approval reading loses the contextual reversal or qualification. Transferring a reported judgement to the reporting voice also loses attribution. The other relations concern different parts and cannot simply be exchanged. Infer the local stance supported by these words, without inventing the author’s overall beliefs or treating historical rhetoric as verified current fact.'),

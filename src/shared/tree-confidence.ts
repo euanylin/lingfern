@@ -5,8 +5,8 @@ const core = (label?: string) => label && argument.test(label) ? label.split(':'
 type Node = TreeDiagram['nodes'][number];
 export type OtherHeads = Map<string, { parent: string; role: string }>;
 
-// The enhanced worker already supplies both analyses. Compare positions, not
-// spellings in isolation (a word can occur twice) or parser-specific node IDs.
+// Compare the worker's two analyses by position. Repeated words and parser-specific IDs are
+// ambiguous.
 export function compareDependencies(tree: TreeDiagram, baseline: TreeDiagram) {
   const words = orderedDependencyNodes(tree), other = orderedDependencyNodes(baseline);
   if (words.length !== other.length || words.some((node, i) => node.label !== other[i].label)) return;
@@ -32,8 +32,8 @@ export function compareDependencies(tree: TreeDiagram, baseline: TreeDiagram) {
 
 type Review = 'reviewCore' | 'reviewClauses' | 'reviewCoordination';
 
-// A review cue names the part worth checking. Neither length alone nor the
-// availability of an alternative is evidence that the chosen reading is wrong.
+// Name the structure to review. Length and alternative readings alone cannot establish an
+// error.
 export function syntaxReview(tree: TreeDiagram): Review | undefined {
   const graph = tree.basis ?? tree.phraseSource ?? tree;
   const nodes = new Map(graph.nodes.map(node => [node.id, node]));
@@ -54,8 +54,8 @@ export function syntaxReview(tree: TreeDiagram): Review | undefined {
       || !subjects.length && words >= 12 && (clauses || interruptions)
       || (clauses || interruptions) && args.some(n => Math.abs(n.order! - root.order!) >= 9)) return 'reviewCore';
   } else {
-    // Count clauses on the uncollapsed parse, not display nodes or both
-    // SBAR and its own S. In particular a long list of nouns is one phrase.
+    // Count clauses before display folding. Count SBAR with its S once and noun lists as a
+    // single phrase.
     const tag = (node: Node) => node.label.split('|')[0];
     for (const node of graph.nodes) {
       if (!node.children.length) {

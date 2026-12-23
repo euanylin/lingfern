@@ -84,7 +84,7 @@ export function Extensions({ visible, profileId, packs, items, t, offered, onDis
       event.preventDefault();
       void handle(async () => { await save(editing); onDisable(editing.id); setEditing(undefined); setReveal(editing.id); });
     }}>
-      <SettingsPicker variant="field" label={t.extensionType} value={editing.kind} onChange={kind => setEditing({ ...editing, kind: kind as ExtensionKind })}
+      <SettingsPicker variant="field" floating menuAlign="end" label={t.extensionType} value={editing.kind} onChange={kind => setEditing({ ...editing, kind: kind as ExtensionKind })}
         options={(['skill', 'rule', 'plugin', 'mcp'] as const).map(value => ({ value, label: t[value] }))}/>
       <label>{t.extensionName}<input autoFocus autoComplete="off" required value={editing.name} maxLength={150} onChange={event => setEditing({ ...editing, name: event.target.value })}/></label>
       <label>{t.extensionDescription}<input autoComplete="off" value={editing.description} maxLength={1024} onChange={event => setEditing({ ...editing, description: event.target.value })}/></label>

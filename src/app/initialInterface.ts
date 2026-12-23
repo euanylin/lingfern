@@ -15,8 +15,8 @@ export function applyInterfaceDisplay(locale: Locale, desktop: NavDisplay, mobil
   catch { /* The profile remains authoritative when storage is unavailable. */ }
 }
 
-// Visiting a public document never creates a learning profile. This module is
-// loaded by the reader only when the visitor explicitly changes the language.
+// Load only on an explicit language change. Reading public docs must never create a learning
+// profile.
 export async function saveDocumentLanguage(value: Locale | 'browser') {
   await db.transaction('rw', profiles, settings, syncEvents, syncClocks, async () => {
     const selected = (await settings.get('activeProfile'))?.value;

@@ -3,11 +3,11 @@ title: "Lingfern 结构树编辑器与英语分析器"
 description: "比较本地英语句法分析器，了解各自需要哪些资源，以及自动选择时的尝试顺序。"
 ---
 
-英文依存编辑器可以单独使用 UDPipe，或与 [Stanza 依存包](../../../public/resources/tree-dependency-v1/README.md) 一起使用。[Stanza 成分包](../../../public/resources/tree-stanza-v1/README.md) 以及桌面 AJ-BERT 分析器也使用 UDPipe。在切换使用时，请保持共享包的安装。内置规则在不下载模型的情况下仍可使用。
+英文依存编辑器可以单独使用 UDPipe，或与 [Stanza 依存包](../../../public/resources/tree-dependency-v1/README.md) 一起使用。[Stanza 成分包](../../../public/resources/tree-stanza-v1/README.md) 以及 AJ-BERT 分析器也使用 UDPipe。在切换使用时，请保持共享包的安装。内置规则在不下载模型的情况下仍可使用。
 
 ## AJ-BERT {#aj-bert}
 
-在支持的桌面设备上，若已安装 AJ-BERT 和 UDPipe，自动选择会优先使用 AJ-BERT 分析英语成分树。也可以在编辑器中手动选择其他分析器。切换分析器会保留当前树。早期安装说明在[原始包记录](../../../public/resources/tree-aj-bert-v1/README.md)中描述了打包时使用的手动选择方法。
+在兼容设备上，若已安装 AJ-BERT 和 UDPipe，自动选择会优先使用 AJ-BERT 分析英语成分树。也可以在编辑器中手动选择其他分析器。切换分析器会保留当前树。早期安装说明在[原始包记录](../../../public/resources/tree-aj-bert-v1/README.md)中描述了打包时使用的手动选择方法。
 
 该解析器采用了[Kaiyu Yang和Jia Deng提出的并置模型](https://github.com/princeton-vl/attach-juxtapose-parser)以及Google的[BERT编码器](https://huggingface.co/google-bert/bert-large-uncased)来进行本地CPU上的推理操作。[转换说明](../../../public/resources/tree-aj-bert-v1/NOTICE.txt) · [解析器许可证](../../../public/resources/tree-aj-bert-v1/LICENSE-aj.txt) · [BERT许可证](../../../public/resources/tree-aj-bert-v1/LICENSE-bert.txt)
 

@@ -1,6 +1,5 @@
-// Parser-only offline benchmark. The site test covers installation in the actual UI.
-// This isolated origin serves only the built parser dependencies. The test cases
-// go to the offline renderer via Playwright and are never served over HTTP.
+// Offline parser benchmark. Playwright passes cases directly to the renderer. HTTP serves only
+// parser dependencies.
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFileSync, readdirSync } from 'node:fs';

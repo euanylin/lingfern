@@ -90,8 +90,8 @@ export async function preparePracticeUploads(profileId: string, consentId: strin
     for (const session of local) {
       if (session.lesson.mode === 'check' || session.checkDeviceId || session.recordsDeleted || session.status === 'ended') continue;
       const id = logicalId(session), copy = copies.get(id);
-      // A device with an open editor may still hold an earlier draft while a
-      // peer's submission is waiting to be applied. Don't send it back.
+      // Avoid uploading a stale editor draft while a peer's submission awaits local
+      // application.
       if (session.status === 'active' && completed.has(id)) continue;
       if (copy?.progress && JSON.parse(copy.progress.text).status === 'completed') continue;
       if (deletedRecords.size && questions(session.lesson).some(({ question }) => deletedRecords.has(id + ':' + question.id))) continue;
@@ -145,9 +145,8 @@ function validateProgress(lesson: Lesson, state: Progress) {
 
 type Incoming = { id: string; lesson: Lesson; state: Progress; contentHash: string; digest: string };
 
-// Navigation changes the selected question and may move a legacy draft into
-// the workspace. Compare the answers against the last shared revision before
-// letting a peer submission retire a locally active exercise.
+// Compare local answers with the last shared revision before a peer submission closes a draft
+// moved by navigation.
 function answerState(lesson: Lesson, progress: Progress) {
   const drafts = { ...progress.workspace?.drafts };
   if (progress.draft !== undefined) drafts[questions(lesson)[progress.position].question.id] ??= progress.draft;

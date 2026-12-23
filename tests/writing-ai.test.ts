@@ -502,6 +502,29 @@ it('routes legacy deepseek and custom models through the OpenAI-compatible endpo
   expect(urls).toEqual(['https://api.deepseek.com/chat/completions', 'https://gateway.example.com/v1/chat/completions']);
 });
 
+it('forwards complete PDF text beyond both former attachment limits and still checks its last page for credentials', async () => {
+  const upstream = vi.fn<(url: string, init: RequestInit) => Promise<Response>>(async () =>
+    new Response('data: [DONE]\n\n', { headers: { 'Content-Type': 'text/event-stream' } }));
+  vi.stubGlobal('fetch', upstream);
+  const base = { provider: 'openai', model: 'test', key: 'synthetic-key', messages: [{ role: 'user', content: 'Read this' }] };
+  const pdf = { kind: 'text', name: 'reading.pdf', mime: 'application/pdf', text: 'Page '.repeat(800_000) + 'End' };
+  const send = (text: string) => writingRoute(request('generate', { ...base, attachments: [{ ...pdf, text }] }), {});
+  expect((await send(pdf.text + base.key))?.status).toBe(400);
+  expect(upstream).not.toHaveBeenCalled();
+  expect((await send(pdf.text))?.status).toBe(200);
+  const sent = JSON.parse(String(upstream.mock.calls[0][1].body));
+  expect(JSON.parse(sent.messages.at(-1).content[1].text).attachedFile.text === pdf.text).toBe(true);
+});
+
+it('reports a context error without uploading or truncating a PDF that cannot fit in one request', async () => {
+  const upstream = vi.fn();
+  vi.stubGlobal('fetch', upstream);
+  const pdf = { kind: 'text' as const, name: 'reading.pdf', mime: 'application/pdf', text: '文'.repeat(2_200_000) };
+  await expect(streamWriting({provider:'openai',model:'test',key:'synthetic',messages:[{role:'user',content:'Read this'}],
+    attachments:[pdf]},new AbortController().signal,()=>{})).rejects.toThrow('CONTEXT');
+  expect(upstream).not.toHaveBeenCalled();
+});
+
 it('refuses attachment sets outside the schema limits before any provider request', () => {
   const base = { provider: 'openai', model: 'test', key: 'synthetic', intent: 'ask', messages: [{ role: 'user', content: 'Hi' }] };
   const text = { kind: 'text', name: 'notes.txt', mime: 'text/plain', text: 'a,b' };

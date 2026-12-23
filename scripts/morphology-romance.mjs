@@ -19,8 +19,8 @@ const sort=set=>[...set].sort().join(' ');
 const tags={N:'N',ADJ:'J'};
 const moods={IND:'Ind',SBJV:'Sub',SUBJ:'Sub',COND:'Cnd',IMP:'Imp'};
 
-// Identical spellings can realize different cells. Keep a bundle on the
-// same exponent (e.g. Spanish -ábamos), including Portuguese personal infinitives.
+// Keep features bundled on one exponent, including Spanish -ábamos and Portuguese personal
+// infinitives.
 function verbal(lang,tag) {
   const keys=tag.split(/[;|]/);
   if (keys.some(k=>['PRO','NEG','REFL'].includes(k))) return;
@@ -83,7 +83,7 @@ function compile(lang) {
   // reversible rule. Each rule is licensed only by members of its group.
   function record(pair,base,word,affix,features='') {
     const prefix=affix.endsWith('-');
-    let drop='',add='';
+    let drop,add;
     if (prefix) {
       const surface=word.slice(affix.length-1);
       assert(surface && word.startsWith(affix.slice(0,-1)) && plain(base).endsWith(plain(surface)),word);
@@ -275,9 +275,8 @@ function compile(lang) {
     es:'agua amigo amor trabajo día libro casa posible escribir hablar tener ser hacer ver leer decir tomar comer cantar niño niña calle luna sol corazón pan flor padre madre tierra mar año escuela estudiar querer gente mano nombre tiempo ciudad perro naranja palabra música salud fuerte mundo claro grande bueno simple útil seguro estable importante',
     pt:'água amigo amor trabalho dia livro casa possível escrever falar ter ser fazer ver ler dizer comer cantar menino menina rua sol lua coração pão flor palavra pai mãe terra mar ano escola homem mulher mundo mão povo gente tempo música cidade país cão flor nome grande bom forte simples útil seguro estável importante',
   })[lang].split(' '));
-  // Lexicalized diminutives and homographs can survive all spelling
-  // checks (e.g. legal/lega and racional/ración). Stop before a misleading
-  // family while keeping genuine outer morphology and verbal readings.
+  // Stop misleading families such as legal/lega while preserving outer morphology and verbal
+  // readings.
   const lexicalized={
     it:'fratello sorella coltello cervello cappello castello agnello vetro gelato crema neve sale legale logico razionale reale morale speciale possibile probabile compatibile sensibile disponibile consapevole tradizione preparare organizzare generale personale sociale normale formale urbano',
     es:'ratón pelota muchacho castillo cuchillo bolsillo mantequilla palabra vaso racional real moral especial posible probable personal social normal formal local',
@@ -500,9 +499,8 @@ function compile(lang) {
     if (base.endsWith('odo'))adjectival(base,base.slice(0,-1),'ico');
     if (it && base.endsWith('ione'))adjectival(base,base.slice(0,-1),'ale');
   }
-  // A missing intermediate may have two independently attested endpoints,
-  // e.g. flexible → inflexible → inflexibilidad. Require the positive
-  // adjective and a recorded member of the corresponding negative family.
+  // Infer a missing intermediate only from an attested positive adjective and its negative
+  // family.
   const negatives=base=>{
     const options=[[polarity(base),base],[pt?'des':'dis',base]];
     if(it && /^(?:[cfpstv].+)(?:to|so)$/.test(base)) options.push(['s',base]);
@@ -585,9 +583,8 @@ function compile(lang) {
     record(pair+(inferred?'?':''),base,word,affix);
   }
 
-  // A few nouns only have feminine singular/plural and masculine plural
-  // rows. Infer the missing masculine lemma from the latter, flag the
-  // inference, and prefer any existing independent paradigm.
+  // Infer missing masculine lemmas from plural forms. Mark the inference and prefer independent
+  // paradigms.
   let inferredNouns=0;
   for (const [feminine,plural] of reversePlurals) {
     const masculine=plural.slice(0,-1);
@@ -686,9 +683,8 @@ function compile(lang) {
 }
 for (const lang of languages.length?languages:Object.keys(codes))compile(lang);
 
-// A small character profile orders *lookups* for overlapping Latin spellings.
-// It cannot license a tree. Each proposed language must still recognize the
-// word in its own dictionary. No text from users is used for these counts.
+// Character profiles rank dictionary lookups for shared Latin spellings. Each dictionary must
+// confirm its match.
 function buildProfiles() {
   const frequencies=new Map(),totals=[];
   for (const [i,lang] of ['it','es','pt'].entries()) {

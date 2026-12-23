@@ -9,8 +9,7 @@ type Tree=keyof typeof colors;
 type Broad=Exclude<Tree,'pine'>;
 const origin:Point=[120,168];
 
-// The slim seedling axis becomes the heart of the bole. It keeps the same
-// top and base as it thickens. Later forks emerge at their own nodes.
+// Thicken the seedling axis in place. Grow later forks from their own nodes.
 function trunk(id:Tree){
   const wide=id==='oak'?1.35:id==='pine'?.71:1;
   const bark=motif(120,0,0,wide,1);

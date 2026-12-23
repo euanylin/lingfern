@@ -3,17 +3,24 @@ import { useLayoutEffect, useRef, useState } from 'react';
 import type { AgentCredential } from './agent';
 import type { Credential } from './useApiSettings';
 
-export type RequestEnd = 'stop' | 'recipient' | 'scope';
+// Check the entire request before upload. The three-byte UTF-8 bound per UTF-16 unit avoids
+// copying small messages.
+export function assistantBody(input: unknown, maxBytes: number) {
+  const body = JSON.stringify(input);
+  if (body.length > maxBytes || (body.length * 3 > maxBytes && new Blob([body]).size > maxBytes)) throw Error('CONTEXT');
+  return body;
+}
+
+type RequestEnd = 'stop' | 'recipient' | 'scope';
 export type AssistantRequest = {
   signal: AbortSignal;
   current: () => boolean;
   finish: () => boolean;
 };
 
-// One owner per mounted surface. Stopping releases the slot synchronously.
-// Neither an old finally block nor a late validator can finish its successor.
 export type AgentPhase='ready'|'claimed';
 export const agentProgress=new WeakMap<AbortSignal,(phase?:AgentPhase)=>void>();
+// Release the slot before callbacks can start another request.
 export function requestSlot(changed?:()=>void,client?:()=>string|undefined) {
   let phase:AgentPhase|undefined;
   const label=(t:WritingCopy)=>phase && [phase==='ready'?t.agentQueued:t.agentWorking,client?.()].filter(Boolean).join(' · ');
@@ -26,6 +33,7 @@ export function requestSlot(changed?:()=>void,client?:()=>string|undefined) {
       current: () => active?.request === request,
       finish() {
         if (!request.current()) return false;
+        agentProgress.delete(request.signal);
         active = undefined;
         phase=undefined;
         return true;
@@ -43,8 +51,7 @@ export function requestSlot(changed?:()=>void,client?:()=>string|undefined) {
   function cancel(reason:RequestEnd | 'unmount' = 'stop') {
     const prior = active;
     if (!prior) return;
-    active = undefined;
-    phase=undefined;
+    prior.request.finish();
     prior.abort.abort();
     if (reason !== 'unmount') prior.stopped(reason);
   }
@@ -53,8 +60,16 @@ export function requestSlot(changed?:()=>void,client?:()=>string|undefined) {
 
 type Recipient = { id: string; credential: Credential | AgentCredential };
 
-// Keep the visible transcript, but never forward the preceding recipient's
-// part of it after a live switch. Opening a different chat starts a new scope.
+// Label changes are cosmetic. A new endpoint, key or pairing group changes the recipient.
+export function sameRecipient(prior: Recipient, next?: Recipient) {
+  if (prior.id !== next?.id) return false;
+  const a = prior.credential, b = next.credential;
+  return a.id === b.id && a.provider === b.provider && a.key === b.key && a.baseUrl === b.baseUrl &&
+    a.apiMode === b.apiMode && a.authHeader === b.authHeader &&
+    (a.provider !== 'mcp' || b.provider === 'mcp' && a.group === b.group);
+}
+
+// Keep the transcript visible without forwarding prior turns to a new recipient.
 export function useRecipientHistory<T>(scope:string,history:readonly T[],recipient?:Recipient) {
   const prior=useRef(recipient);
   const boundary=useRef({scope,count:0});
@@ -62,9 +77,7 @@ export function useRecipientHistory<T>(scope:string,history:readonly T[],recipie
     const old=prior.current;
     if (scope!==boundary.current.scope) boundary.current={scope,count:0};
     if (!recipient) return;
-    const key=recipient.credential;
-    if (old && (old.id!==recipient.id || old.credential.key!==key.key || old.credential.id!==key.id ||
-      old.credential.baseUrl!==key.baseUrl || old.credential.apiMode!==key.apiMode || old.credential.authHeader!==key.authHeader)) {
+    if (old && !sameRecipient(old,recipient)) {
       boundary.current={scope,count:history.length};
     }
     prior.current=recipient;
@@ -77,11 +90,12 @@ export function useRecipientHistory<T>(scope:string,history:readonly T[],recipie
 export function useAssistantRequests(profileId:string, recipient?:Recipient) {
   const [,refresh]=useState(0);
   const key = recipient?.credential;
+  const group = key?.provider === 'mcp' ? key.group : undefined;
   const client=useRef<string|undefined>(undefined);
   useLayoutEffect(()=>{client.current=key?.provider==='mcp'?key.client:undefined;},[key]);
   const [requests]=useState(()=>requestSlot(()=>refresh(n=>n+1),()=>client.current));
   useLayoutEffect(() => () => requests.cancel('unmount'),[requests]);
   useLayoutEffect(() => { requests.cancel('recipient'); },
-    [requests,profileId,recipient?.id,key?.id,key?.provider,key?.baseUrl,key?.apiMode,key?.authHeader,key?.key]);
+    [requests,profileId,recipient?.id,key?.id,key?.provider,key?.baseUrl,key?.apiMode,key?.authHeader,key?.key,group]);
   return requests;
 }

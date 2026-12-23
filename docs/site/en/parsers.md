@@ -10,7 +10,7 @@ description: "Explore how the theory shapes a tree and how a parser builds it fr
 
 ## Why did a different parser run? {#check}
 
-On supported desktops, automatic selection tries ready English constituency parsers in order, starting with AJ-BERT, then Stanza and Charniak. Dependencies use Stanza, then UDPipe. CCG uses Hol-CCG. Low resources or a failed check may lead to rule-based analysis.
+On compatible devices, automatic selection tries ready English constituency parsers in order, starting with AJ-BERT, then Stanza and Charniak. Dependencies use Stanza, then UDPipe. CCG uses Hol-CCG. Low resources or a failed check may lead to rule-based analysis.
 
 > [!TIP]
 > AJ-BERT and both Stanza packs depend on UDPipe. Manual choices are saved locally by profile and tree type. Save a separate copy of any manual edits before comparing.

@@ -1,5 +1,6 @@
+import { english } from './corpusText';
 import scopes from '../../content/corpus/c2-layered-position-scopes.json';
-import { english, pairedInterpretation } from './pairedInterpretation';
+import { pairedInterpretation } from './pairedInterpretation';
 export const layeredPositionOperation = 'choice:layered-position';
 export const layeredPositionPrompt = 'Which account is supported for both A and B? Keep each quoted claim, its reporting voice and its degree of commitment in their proper relationship.';
 const relations = [

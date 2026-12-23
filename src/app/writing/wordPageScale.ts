@@ -1,14 +1,12 @@
 import type { SemanticLayout } from '@docx-editor.dev/core/layout';
 
-// The editor lays out paragraphs in points. A gesture changes only their
-// projection. Keep the original paint units separate from the new hit-test
-// scale across text edits, scrolling and repeated pinches.
+// Keep point-based layout independent of gesture and hit-test scale across edits, scrolling and
+// repeated pinches.
 type Projection = { paint: number; display: number; settling: boolean };
 const projections = new WeakMap<HTMLElement, Projection>();
 
-// The page contains all painted objects, including tables, drawings and
-// header/footer stories. Only the page shells need to match the published
-// layout. The editor positions its external overlays in display pixels.
+// Scale page shells with their contents. The editor positions external overlays in display
+// pixels.
 export function reuseWordPages(root: HTMLElement, layout: SemanticLayout, previous: number, next: number) {
   if (!root.parentElement?.closest('[data-writing-gesture-zoom]') || !layout.pages.length ||
     root.childElementCount !== layout.pages.length || layout.pages.some(({ index }) =>
@@ -18,9 +16,8 @@ export function reuseWordPages(root: HTMLElement, layout: SemanticLayout, previo
   return true;
 }
 
-// The renderer normally builds an extra page above and below the viewport.
-// Keep existing neighbours on release if all visible pages are already drawn.
-// The next scroll resumes the usual preloading policy.
+// Reuse neighboring pages on release if all visible pages are drawn. Resume preloading on
+// scroll.
 export function zoomViewportCovered(root: HTMLElement, requested?: Set<number>, drawn?: Set<number>) {
   const state = projections.get(root);
   if (!state?.settling) return false;

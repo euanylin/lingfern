@@ -56,9 +56,8 @@ export function initial(lexeme:Lexeme):State {
     depth:0,score:(source&1?10:6)+(source===3?1:0)+Math.min(5,word.length)*0.6+(multiple.test(word)?1:0)};
 }
 
-// Traverse only prefixes of the requested form. A nonmatching final
-// consonant/vowel is allowed solely for a licensed *next* alternation.
-// No generated form becomes a dictionary entry.
+// Follow matching prefixes, allowing a final mismatch only for the next licensed alternation.
+// Keep generated forms out of the lexicon.
 export function searchFor(target:string,index:TurkishIndex,explicit:boolean){
   const found:Candidate[]=[];
   let transitions=0;

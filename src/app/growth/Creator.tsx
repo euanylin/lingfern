@@ -19,7 +19,7 @@ import { AssistantModelPicker, AssistantModelSettings, useAssistantModels } from
 import { replyFailureText, resolveMcp, validatedReply } from '../api/provider';
 import { modelConnection, prepareAssistant } from '../api/agent';
 import { useAssistantMcp } from '../api/AssistantMcp';
-import { useAssistantRequests, useRecipientHistory } from '../api/request';
+import { sameRecipient, useAssistantRequests, useRecipientHistory } from '../api/request';
 import { growthCopy, localWork, problem, workColors, workName } from './copy';
 import { previewAt } from '../../growth/progress';
 import { Artwork } from './Artwork';
@@ -100,15 +100,12 @@ export default function Creator({draft,change,profileId,locale,revision,original
     ...(!question && (assistantQuestion(text) || writingReadOnly(text)) && {readOnly:true}),
     decide:text.trim()===t.decide || undefined};
   const version=revision.current;
-  const credential=api.active?.credential;
-  const recipient=useRef(credential);
-  const priorModel=useRef(api.selectedModel);
+  const recipient=useRef(api.active);
   const source=useRef(work);
   useLayoutEffect(()=>{
     const prior=recipient.current;
-    recipient.current=credential;
-    const switched=prior && (priorModel.current!==api.selectedModel || prior.id!==credential?.id || prior.key!==credential.key || prior.baseUrl!==credential.baseUrl || prior.apiMode!==credential.apiMode || prior.authHeader!==credential.authHeader);
-    priorModel.current=api.selectedModel;
+    recipient.current=api.active;
+    const switched=prior && !sameRecipient(prior,api.active);
     if(switched || source.current!==work){
       source.current=work;
       setIdeas([]);
@@ -116,7 +113,7 @@ export default function Creator({draft,change,profileId,locale,revision,original
       ask(undefined);sendImages(undefined);setError('');show('');
       setRepair(original && {value:original,imported:true});
     }
-  },[credential,original,work,api.selectedModel]);
+  },[api.active,original,work]);
   useLayoutEffect(()=>{requests.cancel('scope');},[requests,version,chatId]);
   function cancel(){requests.cancel();}
   async function copy(){

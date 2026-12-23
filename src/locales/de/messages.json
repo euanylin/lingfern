@@ -1558,6 +1558,7 @@
   "app": {
     "mergeFailed": "Änderungen konnten auf diesem Gerät nicht übernommen werden. Versuche es erneut, bevor du fortfährst.",
     "loadingPage": "Seite wird geladen…",
+    "storageBlocked": "Bitte speichere deine Arbeit in den anderen Lingfern-Tabs und schließe sie. Diese Seite fährt dann automatisch fort.",
     "startListening": "Hören starten",
     "pause": "Pause",
     "playbackProgress": "Wiedergabefortschritt",

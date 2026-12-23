@@ -1,30 +1,42 @@
 <a id="readme-top"></a>
 
-<img src="../public/icon.svg" align="right" width="80" alt="">
-
 # Lingfern
 
-**[Website ↗](https://lingfern.com)** · **[Dokumentation ↗](https://lingfern.com/docs)** · [Lokal ausführen und beitragen](#readme-development) · [Lizenzen und Quellen](#readme-license)
+**[Website ↗](https://lingfern.com)** · **[Dokumentation ↗](https://lingfern.com/docs)**<br>
+[Entwicklung](#readme-development) · [Lizenzen](#readme-license)
 
 <a id="readme-languages"></a>
 
-<p dir="ltr"><a href="../README.md">English</a> · <a href="README.zh-CN.md">简体中文</a> · <a href="README.zh-Hant.md">繁體中文</a> · <a href="README.ja.md">日本語</a> · <a href="README.ko.md">한국어</a> · <a href="README.fr.md">Français</a> · <a href="README.es.md">Español</a> · <a href="README.de.md">Deutsch</a> · <a href="README.pt.md">Português</a> · <a href="README.it.md">Italiano</a> · <a href="README.ru.md">Русский</a> · <a href="README.ar.md">العربية</a> · <a href="README.hi.md">हिन्दी</a> · <a href="README.id.md">Bahasa Indonesia</a></p>
+<details>
+<summary>Sprachen</summary>
+
+<table>
+<tbody>
+<tr><td><a href="../README.md">English</a></td><td><a href="README.zh-CN.md">简体中文</a></td></tr>
+<tr><td><a href="README.zh-Hant.md">繁體中文</a></td><td><a href="README.ja.md">日本語</a></td></tr>
+<tr><td><a href="README.ko.md">한국어</a></td><td><a href="README.fr.md">Français</a></td></tr>
+<tr><td><a href="README.es.md">Español</a></td><td><a href="README.de.md">Deutsch</a></td></tr>
+<tr><td><a href="README.pt.md">Português</a></td><td><a href="README.it.md">Italiano</a></td></tr>
+<tr><td><a href="README.ru.md">Русский</a></td><td><a href="README.ar.md">العربية</a></td></tr>
+<tr><td><a href="README.hi.md">हिन्दी</a></td><td><a href="README.id.md">Bahasa Indonesia</a></td></tr>
+</tbody>
+</table>
+
+</details>
 
 Lingfern ist eine Browser-App zum Englischlernen, Analysieren von Wörtern und Sätzen und Schreiben. Für Lernende ab 16 Jahren mit Lernzielen von A1 bis C2 erstellt sie auf dem Gerät Lese- und Hörübungen aus Texten und Aufnahmen. Lade die benötigten Materialien herunter, um offline und ohne Konto zu lernen.
 
-| Öffnen | Möglichkeiten |
-| --- | --- |
-| [Heute](https://lingfern.com/today) | Wähle die Stufen für Lesen und Hören getrennt. Übe einzeln oder kombiniert, sieh dir deine Antworten an oder setze eine Übung fort. |
-| [Bibliothek](https://lingfern.com/library) | Schlage englische Definitionen und den Sprachgebrauch nach. Vergleiche in der IPA-Lauttabelle zwei der 13 Sprachen. |
-| [Strukturbaum](https://lingfern.com/library/trees) | Untersuche englische Syntax in sieben Ansichten und Wortbildung in 26 Sprachen. Bearbeite einen Baum und exportiere ihn als JSON, SVG, PDF oder LaTeX. |
-| [Schreiben](https://lingfern.com/writing) | Bearbeite DOCX und Markdown im selben Editor mit Seitenansicht. Stelle frühere Versionen wieder her oder importiere Text aus einer PDF-Datei. |
+- **[Heute](https://lingfern.com/today)** · Wähle die Stufen für Lesen und Hören getrennt. Übe einzeln oder kombiniert, sieh dir deine Antworten an oder setze eine Übung fort.
+- **[Bibliothek](https://lingfern.com/library)** · Schlage englische Definitionen und den Sprachgebrauch nach. Vergleiche in der IPA-Lauttabelle zwei der 13 Sprachen.
+- **[Strukturbaum](https://lingfern.com/library/trees)** · Untersuche englische Syntax in sieben Ansichten und Wortbildung in 26 Sprachen. Bearbeite einen Baum und exportiere ihn als JSON, SVG, PDF oder LaTeX.
+- **[Schreiben](https://lingfern.com/writing)** · Bearbeite DOCX und Markdown im selben Editor mit Seitenansicht. Stelle frühere Versionen wieder her oder importiere Text aus einer PDF-Datei.
 
-Dein Browser speichert Entwürfe und Lernfortschritte. Die optionale [GitHub-Synchronisierung](#readme-sync) nutzt ein eigenes privates Repository. Für KI-Feedback kannst du einen API-Anbieter einrichten oder einen [externen Agenten](#readme-ai) über MCP verbinden.
+Dein Browser speichert Entwürfe und Lernfortschritte. Die optionale [GitHub-Synchronisierung](#readme-sync) nutzt ein eigenes privates Repository. Für KI-Feedback kannst du einen API-Anbieter einrichten oder einen [externen Agenten](#readme-agents) über MCP verbinden.
 
 <details>
-<summary>„The birds sing.“ als Syntaxbaum und im Textentwurf ansehen</summary>
+<summary>Syntaxbaum und Textentwurf</summary>
 
-<img src="../public/docs-media/de/syntax.webp" width="500" alt="Konstituentenbaum für The birds sing. mit The und birds am selben Ast">
+<img src="../public/docs-media/de/syntax.webp" width="760" alt="Konstituentenbaum für The birds sing. mit The und birds am selben Ast">
 
 <img src="../public/docs-media/de/word.webp" width="760" alt="Die Formatleiste über der Seite mit dem Titel A walk by the river">
 
@@ -49,10 +61,14 @@ Prüfe Links und Befehle mit `npm run check:repo`. Führe nach dem [lokalen Buil
 3. [Lese- und Audiosteuerung](#readme-workspace)
 4. [Verlauf und Fortschritt](#readme-history)
 5. [Bibliothek](#readme-library)
+   - [Strukturbaum](#readme-syntax-tree)
 6. [Offline-Downloads und ZIP-Import](#readme-offline)
 7. [Profile und Sicherungen](#readme-backup)
 8. [Automatische GitHub-Synchronisierung](#readme-sync)
 9. [Schreiben, KI und MCP](#readme-ai)
+   - [API-Schlüssel und Modelle](#readme-keys)
+   - [Externe Agenten und Bewertung](#readme-agents)
+   - [MCP-Tools und Freigaben](#readme-tools)
 10. [Sprache und Darstellung](#readme-preferences)
 11. [Daten und Datenschutz](#readme-privacy)
 12. [Lokal ausführen und beitragen](#readme-development)
@@ -78,10 +94,8 @@ Wähle auf Heute Themen, Materialien und Fragetypen für Lesen und Hören getren
 
 Du kannst mehrere Themen und Fragetypen auswählen. Hast du nur einen Beitrag ausgewählt, ergänze einen aus einem anderen Werk oder lass Lingfern die Materialien auswählen.
 
-| Modus | Verhalten |
-|---|---|
-| Übung | Verfügbare Beispiele, drei Hinweise (Ziel, Anhaltspunkt, Sprache), Wörterbuch und Selbsteinschätzung. |
-| Test | Dieselbe Übung ohne Hilfen oder KI; Rückmeldung nach Abschluss. Wiederholen und Springen im Audio bleiben möglich. |
+- **Übung** · Verfügbare Beispiele, drei Hinweise (Ziel, Anhaltspunkt, Sprache), Wörterbuch und Selbsteinschätzung.
+- **Test** · Dieselbe Übung ohne Hilfen oder KI; Rückmeldung nach Abschluss. Wiederholen und Springen im Audio bleiben möglich.
 
 Für objektive Fragen erhältst du Punkte und Erklärungen. Nutze bei offenen Antworten die integrierten Rückmeldungen oder die Selbsteinschätzung. Nach der Abgabe einer Übung kannst du online eine **KI-Bewertung** anfordern. **Frage überspringen / Antwort fortsetzen** bewahrt Entwürfe und zählt Überspringen nicht als richtig.
 
@@ -110,12 +124,10 @@ Jedes Tageszitat verlinkt auf die Quelle. Lange Texte lassen sich aufklappen. Be
 
 In der [Bibliothek](https://lingfern.com/library) findest du diese Werkzeuge unter **Nachschlagewerk**.
 
-| Werkzeug | Funktionen |
-|---|---|
-| [Wörterbuch](https://lingfern.com/library/dictionary) | Wörter mit englischen Definitionen nachschlagen, auch aus ausgewähltem Lesetext. |
-| [Wörterbuch zum englischen Sprachgebrauch](https://lingfern.com/library/grammar) | Stichwortsuche, alphabetisches Blättern und aufklappbare Erläuterungen. |
-| [IPA-Lauttabelle](https://lingfern.com/library/ipa) | Wähle in der einfachen Ansicht eine von 13 Sprachen. In der Detailansicht kannst du eine Sprache markieren oder zwei vergleichen. Ohne Auswahl spielt die IPA-Referenztabelle die Laute beim Anklicken direkt ab. |
-| [Strukturbaum](https://lingfern.com/library/trees) | Analysiere auf deinem Gerät englische Sätze in sieben Baumdarstellungen und die Wortbildung in 26 Sprachen. |
+- **[Wörterbuch](https://lingfern.com/library/dictionary)** · Wörter mit englischen Definitionen nachschlagen, auch aus ausgewähltem Lesetext.
+- **[Wörterbuch zum englischen Sprachgebrauch](https://lingfern.com/library/grammar)** · Stichwortsuche, alphabetisches Blättern und aufklappbare Erläuterungen.
+- **[IPA-Lauttabelle](https://lingfern.com/library/ipa)** · Wähle in der einfachen Ansicht eine von 13 Sprachen. In der Detailansicht kannst du eine Sprache markieren oder zwei vergleichen. Ohne Auswahl spielt die IPA-Referenztabelle die Laute beim Anklicken direkt ab.
+- **[Strukturbaum](https://lingfern.com/library/trees)** · Analysiere auf deinem Gerät englische Sätze in sieben Baumdarstellungen und die Wortbildung in 26 Sprachen.
 
 Das Gebrauchswörterbuch zeigt Erklärungen in der Sprache der Benutzeroberfläche und greift bei fehlender Übersetzung auf Englisch zurück. Beispiele, Muster und Gegenüberstellungen sind auf Englisch.
 
@@ -143,13 +155,15 @@ Unbenannte Entwürfe bleiben auf dem Gerät. **Speichern** legt einen benannten 
 
 Mit **LaTeX** kannst du eine vollständige `.tex`-Datei für XeLaTeX herunterladen oder nur den Baumcode kopieren.
 
+Lange Dateinamen kürzt Lingfern im Vorschlag und ergänzt eine kurze Kennung. Du kannst den Namen vor dem Speichern ändern, ohne den Baum zu verändern.
+
 <a id="readme-offline"></a>
 
 ## Offline-Downloads und ZIP-Import
 
 Suche unter **Offline-Inhalte** oder stöbere in **Lesen**, **Hören** und **Nachschlagewerke**. Wähle die gewünschten Pakete und dann **Herunterladen**. Um Speicher freizugeben, wähle installierte Pakete und dann **Entfernen**. Installierte Pakete stehen auf diesem Gerät offline zur Verfügung.
 
-Englische Modelle findest du unter **Offline-Inhalte → Nachschlagewerke → Syntaxbaum**. Für Konstituentenbäume prüft die Automatik die installierten Modelle in der Reihenfolge **AJ-BERT · Hohe Genauigkeit** (nur auf unterstützten Desktopgeräten), Stanza und Charniak. Bei Dependenzbäumen hat Stanza Vorrang vor UDPipe. AJ-BERT und beide Stanza-Pakete brauchen UDPipe. Für CCG gibt es Hol-CCG. Als Rückfall dienen die integrierten Regeln, auch offline. Prüfe das Ergebnis.
+Englische Modelle findest du unter **Offline-Inhalte → Nachschlagewerke → Syntaxbaum**. Für Konstituentenbäume prüft die Automatik die installierten Modelle in der Reihenfolge **AJ-BERT · Hohe Genauigkeit** (auf kompatiblen Smartphones, Tablets und Computern), Stanza und Charniak. Bei Dependenzbäumen hat Stanza Vorrang vor UDPipe. AJ-BERT und beide Stanza-Pakete brauchen UDPipe. Für CCG gibt es Hol-CCG. Als Rückfall dienen die integrierten Regeln, auch offline. Prüfe das Ergebnis.
 
 Die manuelle Auswahl unter **Parser** gilt pro Baumtyp und Profil auf diesem Gerät, bis du die Automatik wieder aktivierst. **Integrierte Regeln** überspringt die Modelle. Installation und Wechsel lassen den Baum unverändert. Bei einem noch unbearbeiteten generierten Baum kannst du **Erneut analysieren** wählen. Unter **Aktueller Baum** siehst du den tatsächlich verwendeten Parser.
 
@@ -193,27 +207,43 @@ Die Karte zeigt laufende/abgeschlossene Synchronisierung, Offline-Wartestatus od
 
 In [Schreiben](https://lingfern.com/writing) kannst du lokale Dokumente bearbeiten und exportieren. Im Assistenten öffnest du mit `+` die Übersicht, mit `/` wählst du einen Skill und mit `@` ein Paket.
 
-Öffne DOCX- und Markdown-Dateien im selben Editor mit Seitenansicht. Frühere Entwürfe kannst du über den Versionsverlauf wiederherstellen. Der PDF-Import liest die Textebene. Führe bei Scans zuerst eine Texterkennung durch.
+Öffne DOCX- und Markdown-Dateien im selben Editor mit Seitenansicht. Frühere Entwürfe kannst du über den Versionsverlauf wiederherstellen.
+
+Beim Import und beim Anhängen einer PDF-Datei im Assistenten liest Lingfern die Textebene Seite für Seite aus. Es gibt keine festen Obergrenzen für Dateigröße, Seitenzahl oder gesamte Textmenge. Führe bei Scans zuerst eine Texterkennung (OCR) durch. Große PDF-Dateien benötigen ausreichend Arbeitsspeicher und lokalen Speicherplatz. Ist der Text für eine Anfrage oder das Kontextfenster des Modells zu lang, öffne die PDF-Datei im Schreibbereich und markiere die Passage, die du senden möchtest.
 
 Beschreibe die gewünschte Änderung mit eigenen Worten. Eindeutige Änderungen lassen sich direkt anwenden und rückgängig machen. Zum Vergleichen kannst du zuerst Varianten anfordern und dann im Chat eine auswählen.
 
-Füge unter **[Einstellungen → KI-Assistent](https://lingfern.com/settings/assistant)** einen API-Schlüssel hinzu oder wähle **MCP-Server → Externer Agent**.
+Prüfe die Änderungen vor dem Übernehmen und bewahre bei [komplexen Word-Layouts](writing-docx.md) das Original auf.
 
-Gib die Passphrase ein, wähle **Auf GitHub sichern** und bestätige das mit diesem Profil verknüpfte private Repository. Die automatische Synchronisierung schließt Schlüssel aus. Zum Wiederherstellen lade `lingfern-api-keys.json` aus dem Stammverzeichnis herunter und importiere die Datei mit der ursprünglichen Passphrase.
+<a id="readme-keys"></a>
+
+### API-Schlüssel und Modelle
+
+Füge unter **[Einstellungen → KI-Assistent](https://lingfern.com/settings/assistant)** einen API-Schlüssel hinzu oder wähle **MCP-Server → Externer Agent**.
 
 Die Karte **KI-Assistent** zeigt das Modell der Seitenleiste, die Agentenverbindung und abweichende Modelle für die Bewertung. Öffne sie, um Modelle, Schlüssel und externe Tools zu verwalten. Die Karte und der Einrichtungstext verwenden dieselbe MCP-Adresse. Kopiere den Text für einen Cloud-Agenten auf der öffentlichen Website.
 
-Du kannst die Modellzuweisungen behalten und den Schlüssel vorübergehend deaktivieren. Entferne dazu unter **Schlüssel bearbeiten** das Häkchen bei **Aktivieren** und speichere. Setze es wieder, um den Schlüssel erneut zu verwenden.
-
 Bei OpenAI und kompatiblen Diensten wählst du unter **API** Chat Completions oder Responses. Die Modellliste bestätigt nur die Abfrage. **Generierung testen** sendet eine kurze Anfrage ohne Dokument und kann Kontingent verbrauchen.
 
-Wähle auf der Website **Einrichtungsprompt kopieren** und sende den [Prompt](lingfern-agent.en.md) innerhalb von fünf Minuten privat an deinen Agenten. Du brauchst keine lokale Installation und keinen API-Schlüssel. Der Agent muss HTTP-Anfragen senden und weiter Aufgaben empfangen können. Vergleiche den Code im selben Tab und wähle ein Modell in der Seitenleiste. Kopiere den Prompt erneut, falls der Code abläuft. Für geteilte Übungen ist eine separate OAuth-Freigabe nötig.
+Du kannst die Modellzuweisungen behalten und den Schlüssel vorübergehend deaktivieren. Entferne dazu unter **Schlüssel bearbeiten** das Häkchen bei **Aktivieren** und speichere. Setze es wieder, um den Schlüssel erneut zu verwenden.
+
+Gib die Passphrase ein, wähle **Auf GitHub sichern** und bestätige das mit diesem Profil verknüpfte private Repository. Die automatische Synchronisierung schließt Schlüssel aus. Zum Wiederherstellen lade `lingfern-api-keys.json` aus dem Stammverzeichnis herunter und importiere die Datei mit der ursprünglichen Passphrase.
+
+<a id="readme-agents"></a>
+
+### Externe Agenten und Bewertung
+
+Wähle auf der Website **Einrichtungsprompt kopieren** und sende den kopierten Prompt innerhalb von fünf Minuten privat an deinen Agenten. Du brauchst keine lokale Installation und keinen API-Schlüssel. Der Agent muss HTTP-Anfragen senden und weiter Aufgaben empfangen können. Vergleiche den Code im selben Tab und wähle ein Modell in der Seitenleiste. Kopiere den Prompt erneut, falls der Code abläuft. Für geteilte Übungen ist eine separate OAuth-Freigabe nötig.
+
+Die [Vorlage](lingfern-agent.en.md) enthält keine Einladung. Enthält der kopierte Prompt kein Ticket, nutze einen Client mit nativer MCP-Unterstützung und OAuth.
 
 Eine Verbindung reicht für die Seitenleiste und die Bewertung von Lese- und Hörübungen. Ist kein Standardmodell festgelegt, wird das erste ausgewählte externe Modell zum Standard. Mit **Für Seitenleiste, Lese- und Hörübungen verwenden** ersetzt du einzelne Zuordnungen. Nach der Abgabe kannst du auch nur die ausgewählten Inhalte senden und Feedback als Notiz speichern, ohne die Bewertung zu ändern.
 
 Die Assistenten für Strukturbäume und den Begleiter des Tages nutzen das Schreibmodell. Für Lesen und Hören kannst du jeweils ein eigenes Modell festlegen. Die Modellauswahl ist in beiden Fällen gleich. Der Regler für **Denkaufwand** und die Blitztaste für den **Schnellmodus** erscheinen nur bei entsprechender Unterstützung. Im Schnellmodus können zusätzliche Kosten anfallen. [Anleitung zu Schreiben und KI auf Englisch](writing.md)
 
-Prüfe die Änderungen vor dem Übernehmen und bewahre bei [komplexen Word-Layouts](writing-docx.md) das Original auf.
+<a id="readme-tools"></a>
+
+### MCP-Tools und Freigaben
 
 - Für ein [MCP-Werkzeug](writing.md#imported-extensions) trägst du unter **MCP-Server → Externe Tools** die freigegebene HTTPS-Adresse ein. Prüfe die Parameter vor der Ausführung und entscheide dann, ob du das Ergebnis an die nächste Anfrage anhängen möchtest. Mit **Für nächste Anfrage anbieten** kann das Modell mehrere Aufrufe vorschlagen. Bestätige jeden Aufruf und jedes Ergebnis einzeln.
 - Wähle für geeignete gespeicherte Antworten Ziel, Material/Ausschnitt, Aufgabe, Antwort und Rückmeldung. Vorschau, Kopieren, Markdown-/JSON-Export und unterstützte Systemfreigabe sind möglich. Erhaltenes Feedback einfügen/importieren, prüfen und separat speichern; ursprüngliche Antworten und Bewertungen bleiben unverändert.

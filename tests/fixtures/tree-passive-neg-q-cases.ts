@@ -1,5 +1,4 @@
-// One sentence per structure from sections 10-12 of the maintainer's checklist: 776-844
-// (passive and causative), 845-912 (negation) and 913-1000 (questions and question tags).
+// Checklist 776–1000 covers passives, causatives, negation, questions and tags.
 export type GrammarCaseItem = { id: number; sentence: string };
 
 export const passiveCases: GrammarCaseItem[] = [

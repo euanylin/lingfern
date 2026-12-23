@@ -91,7 +91,11 @@ export function Welcome({ locale, profileId, online, date, dateLabel, onDayChang
     update(); resize();
     media.addEventListener('change', update);
     window.addEventListener('resize', resize);
-    const observer = new ResizeObserver(([entry]) => setWidth(entry.contentRect.width)); observer.observe(stage.current!);
+    // A gesture can arrive before the first resize notification.
+    const root = stage.current!;
+    setWidth(root.clientWidth);
+    const observer = new ResizeObserver(([entry]) => setWidth(entry.contentRect.width));
+    observer.observe(root);
     return () => { media.removeEventListener('change', update); window.removeEventListener('resize', resize); observer.disconnect(); cancelAnimationFrame(frame.current); cancelAnimationFrame(inputFrame.current); };
   }, []);
   const cardWidth = Math.min(width - (viewport.width < 700 ? 40 : 0), viewport.width < 700 ? 420 : screenRatio <= 1 ? 600 : 900);

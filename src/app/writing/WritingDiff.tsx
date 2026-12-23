@@ -112,8 +112,8 @@ function content(html: string) {
 type Change = Readonly<{before:string; after:string}>;
 export type WritingDiffProps = { change: Change; t: WritingCopy; literal?: boolean } | { text: string };
 
-// The pending preview and its receipt share one immutable proposal. Reuse only
-// the sanitized markup, never retain DOM nodes or key a cache by document text.
+// Share sanitized markup between a proposal's preview and receipt. Avoid caching DOM nodes or
+// document text.
 const previews = new WeakMap<Change,{left?:string; right?:string; literal:boolean}>();
 function comparison(change:Change, literal=false) {
   const cached=previews.get(change);

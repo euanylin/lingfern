@@ -110,7 +110,7 @@ ${assets.css.map(path => `<link rel="stylesheet" href="${path}">`).join('\n')}
 function language({ locale, t }: Edition, slug?: string) {
   const choices = languageOptions.map(({ value: l }) => `<a href="${docsPath(l, slug)}" hreflang="${l}" data-choice="${l}"${l === locale ? ' aria-current="true"' : ''}><bdi lang="${l}">${nativeNames[l]}</bdi>${l === locale ? icon('tick', 16) : ''}</a>`);
   return `<details class="language picker"><summary aria-label="${e(t.language)} · ${nativeNames[locale]}" title="${e(t.language)}">${icon('globe', 18)}<bdi>${nativeNames[locale]}</bdi>${icon('down', 15)}</summary>
-<div class="language-list options"><a class="enhanced" data-choice="browser" href="${docsPath(undefined, slug)}">${e(docsLabels[locale].automatic)}${icon('tick', 16)}</a>${choices.join('')}</div></details>`;
+<div class="options"><div class="language-list setting-menu-scroll"><a class="enhanced" data-choice="browser" href="${docsPath(undefined, slug)}">${e(docsLabels[locale].automatic)}${icon('tick', 16)}</a>${choices.join('')}</div></div></details>`;
 }
 
 function searchInput(t: Text, dialog = false) {
@@ -122,8 +122,7 @@ function searchResults(t: Text) {
   return `<p role="status"></p><ol id="hits" aria-label="${e(t.results)}"></ol>`;
 }
 
-// Render the same navigation in the build without booting React or reading a
-// profile in the browser. Docs is a standalone destination, outside the four tabs.
+// Render navigation without React or profile access. Docs sits outside the four tabs.
 const navigation = new Map<Language, string>();
 function shell(locale: Language) {
   let result = navigation.get(locale);
@@ -173,9 +172,9 @@ ${featured.map(doc => `<a href="${docsPath(locale, doc.slug)}">${e(doc.title)}</
 </div>
 <div class="archives">
 <div class="page-heading"><h2 class="all-title">${e(t.all)} <small>${articles.length.toLocaleString(locale)}</small></h2>
-<details class="topics picker"><summary>${e(t.topics)}${icon('down',15)}</summary><nav class="options" aria-label="${e(t.topics)}">
+<details class="topics picker"><summary>${e(t.topics)}${icon('down',15)}</summary><div class="options"><nav class="setting-menu-scroll" aria-label="${e(t.topics)}">
 ${topics.map(({group, list}) => `<a href="#topic-${group}">${e(t.groups[group])}<small>${list.length.toLocaleString(locale)}</small></a>`).join('')}
-</nav></details></div>
+</nav></div></details></div>
 ${topics.map(({group, list}) => `<section class="topic" id="topic-${group}"><h3>${e(t.groups[group])}</h3>
 ${list.map(doc => `<article><h4><a href="${docsPath(locale, doc.slug)}">${e(doc.title)}</a></h4>
 ${metadata(edition, doc, true)}</article>`).join('')}</section>`).join('')}

@@ -1,5 +1,4 @@
-// Family names for documents, not an inventory of the device. The first name
-// is written to Word. Other names make the same family searchable locally.
+// Write the first family name to Word. The remaining names are local search aliases.
 type Family = string | [string, ...string[]];
 
 const frequent = ['Arial', 'Times New Roman', 'Calibri', 'Aptos', 'Cambria', 'Georgia', 'Helvetica', 'Courier New'];
@@ -101,8 +100,8 @@ function commonFonts(language: string) {
   });
 }
 
-// Use the same aliases when measuring, painting and checking a Word run.
-// Only names from the catalogue may be added to a CSS font stack.
+// Use the same font aliases for measurement, rendering and verification. Only add catalogue
+// names to CSS.
 const aliases = new Map<string, { names: string[]; css: string }>();
 for (const family of [...simplified, ...traditional, ...Object.values(regional).flat()]) {
   if (typeof family === 'string') continue;
@@ -164,8 +163,7 @@ function fontProbe(canvas: CanvasRenderingContext2D | null) {
   return { renders, canConfirmMissing: widths.size > 1 };
 }
 
-// Called once per editor. A blocked or unstable canvas cannot establish that
-// a document font is missing. Never prompt for local font access on open.
+// Probe once per editor without prompting. Canvas failure leaves font availability unknown.
 export function wordFontAvailable(canvas: CanvasRenderingContext2D | null) {
   let probe: ReturnType<typeof fontProbe>;
   try { probe = fontProbe(canvas); } catch { /* Measurement is unavailable. */ }

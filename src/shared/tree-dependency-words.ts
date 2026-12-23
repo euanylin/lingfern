@@ -1,10 +1,8 @@
 import type { DependencyRow } from './tree-forms';
 import { fallbackPos } from './tree-lexicon';
 
-// UD English distinguishes syntactic words within a spelling. Keep the
-// spelling intact during chart search (and in PTB), then redirect both
-// incoming and outgoing dependencies through its lexical head.
-// https://universaldependencies.org/en/index.html#tokenization-and-word-segmentation
+// Split UD words after chart search. Route dependencies through the lexical head and retain PTB
+// spelling. https://universaldependencies.org/en/index.html#tokenization-and-word-segmentation
 const prefix = /^(?:anti|auto|bi|co|counter|de|e|ex|extra|hyper|inter|intra|macro|micro|mid|multi|non|over|post|pre|pro|pseudo|re|semi|sub|super|trans|ultra|un|under)$/iu;
 const number = /^(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)$/iu;
 
@@ -41,8 +39,7 @@ function modifier(word: string, participial = false) {
   return (counts.get('adjective') ?? 0) >= Math.max(1, nouns) ? 'amod' : 'compound';
 }
 
-// PTB can group these as adverbs. UD treats them as ordinary PPs,
-// including when they restrict a quantity (English EWT issue 553).
+// Expand PTB adverbs as ordinary PPs in UD, including quantity restrictions (EWT 553).
 // https://universaldependencies.org/en/dep/fixed.html
 export const adverbialPP = /^(?:at (?:least|most|best|worst)|in (?:general|particular|fact|contrast|addition)|for (?:example|instance)|by contrast)$/iu;
 

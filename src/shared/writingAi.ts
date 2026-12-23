@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { publicHost } from './publicEndpoint';
 import { dialogue, envelope, previousAction, visibleAnswer } from './assistant';
-import { writingLimit } from './writing';
+import { writingContent, writingLimit } from './writing';
 import { checkWordTargets, editRanges, formatFields, wordPatches, writingFormat, type WordTargets } from './wordAssistant';
 export type { WritingFormat } from './wordAssistant';
 
@@ -93,15 +93,21 @@ export function assistantMessages(history: readonly WritingMessage[], content: s
   return messages;
 }
 
+export const pdfMime = 'application/pdf';
+export const writingAttachmentTextLimit = 200_000;
+export const writingRequestBytes = 6_500_000;
 // Send raw base64. The Worker adds the provider-specific wrapper.
 const writingAttachment = z.discriminatedUnion('kind', [
-  z.object({ kind: z.literal('text'), name: z.string().min(1).max(200), mime: z.string().min(1).max(120), text: z.string().max(200_000) }).strict(),
+  z.object({ kind: z.literal('text'), name: z.string().min(1).max(200), mime: z.string().min(1).max(120), text: z.string() }).strict()
+    .refine(item => item.mime === pdfMime || item.text.length <= writingAttachmentTextLimit),
   z.object({ kind: z.literal('image'), name: z.string().min(1).max(200), mime: z.enum(['image/png', 'image/jpeg', 'image/webp']), data: z.base64().min(4).max(4_000_000) }).strict(),
 ]);
 export type WritingAttachment = z.infer<typeof writingAttachment>;
 export const writingAttachmentLimit = 5;
 export const writingAttachmentBudget = 4_000_000;
-export const attachmentSize = (item: WritingAttachment) => item.kind === 'text' ? item.text.length : item.data.length;
+// PDF text is independent of the combined budget for other attachments.
+export const attachmentBudgetCost = (item: WritingAttachment) =>
+  item.kind === 'image' ? item.data.length : item.mime === pdfMime ? 0 : item.text.length;
 
 export const writingAiRequest = z.object({
   ...writingModelShape,...protocolOptions,
@@ -111,7 +117,7 @@ export const writingAiRequest = z.object({
   intent: z.enum(['ask', 'edit']).optional(),
   messages: z.array(writingMessage).min(1).max(21).refine(messages => messages.reduce((size, item) => size + item.content.length, 0) <= writingConversationLimit),
   attachments: z.array(writingAttachment).max(writingAttachmentLimit)
-    .refine(items => items.reduce((size, item) => size + attachmentSize(item), 0) <= writingAttachmentBudget, { message: 'ATTACHMENT_BUDGET' })
+    .refine(items => items.reduce((size, item) => size + attachmentBudgetCost(item), 0) <= writingAttachmentBudget, { message: 'ATTACHMENT_BUDGET' })
     .default([]),
 }).strict().superRefine(modelRefinement);
 export const writingModelListRequest = z.object({
@@ -212,7 +218,9 @@ export function formatOnlyRequest(text: string) {
   return [adjust,setting,target,english].some(pattern=>pattern.test(normalized));
 }
 
-const patches = z.array(z.strictObject({before:z.string().min(1),after:z.string()})).min(1).max(80);
+// Bound only text supplied by the model. A short patch can preserve millions of local characters.
+const patches = z.array(z.strictObject({before:z.string().min(1),after:z.string()})).min(1).max(80)
+  .refine(rows => rows.reduce((total, row) => total + row.after.length, 0) <= writingLimit);
 const blankInsertion = z.tuple([z.strictObject({before:z.literal(''),after:z.string().refine(text=>!!text.trim())})]);
 type AuthorizedText = { id: string; title: string; markdown?: string; selection?: boolean };
 const blankPage = (doc?: AuthorizedText) => !doc?.selection && doc?.markdown?.trim() === '';
@@ -236,8 +244,8 @@ function patchedText(markdown: string, input: unknown) {
 }
 const writingProposal = z.object({
   id: z.union([z.uuid(), z.literal('new')]),
-  title: z.string().trim().min(1).max(160).optional(),
-  replacement: z.string().max(writingLimit).optional(),
+  title: writingContent.shape.title.optional(),
+  replacement: z.string().optional(),
   changeSummary: z.string().optional(),
   format: writingFormat.optional(),
   wordPatches: wordPatches.optional(),
@@ -247,8 +255,8 @@ const writingProposals = z.array(writingProposal).min(1).max(12).refine(rows => 
   return new Set(ids).size === ids.length;
 });
 
-// Strip only the envelope. Never search inside rejected objects, examples or
-// truncated lists for individual commands that happen to validate on their own.
+// Strip only the envelope. Never recover commands from invalid objects, examples or partial
+// lists.
 export function modelJsonSource(text: string) {
   const trimmed = text.trim();
   const first = trimmed.search(/[\[{]/);
@@ -316,9 +324,11 @@ function proposalRow(item: unknown, authorized?: AuthorizedText) {
     const patch = patchedText(authorized.markdown,row.patches);
     return patch && { id, ...('title' in row && {title:row.title}), ...patch };
   }
+  const replacement = row[fields[0]];
+  if (typeof replacement === 'string' && replacement.length > writingLimit) return;
   return {
     id, ...('title' in row && { title: row.title }),
-    ...(fields.length && { replacement: row[fields[0]] }),
+    ...(fields.length && { replacement }),
     ...(row.format !== undefined && { format: formatFields(row.format) }),
   };
 }
@@ -415,9 +425,8 @@ const changeRequest = z.strictObject({
   proposals:z.array(z.unknown()).min(1).max(12),
 });
 
-// Some providers return a draft and its uniform typography as two rows.
-// Combine only two independently validated, complementary rows targeting
-// the same empty document. Suggestions must remain separate alternatives.
+// Merge a valid draft and its typography only for the same empty document. Keep alternatives
+// separate.
 function draftRows(rows: unknown[], doc: AuthorizedText) {
   if (rows.length !== 2) return rows;
   const parsed = z.array(writingProposal).safeParse(rows.map(row => proposalRow(row, doc)));

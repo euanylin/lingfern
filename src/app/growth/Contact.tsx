@@ -112,8 +112,7 @@ export function contactPlan(work:Work,look:Appearance,view:Placement){
         Math.min(65,Math.abs(p.dx)*size+9),perch?4:5+elevation*2,perch?.23:.21-elevation*.11)];
     }};
   }
-  // Keep the broad shadow under the resting stance at this age. A paw
-  // that waves or leaves the floor must not drag the entire shadow with it.
+  // Anchor the shadow to the resting stance at each age so raised paws cannot move it.
   let at=-1,center=120,width=0;
   return {moves:true,water,draw:(clock:Clock)=>{
     if(at!==clock.time){

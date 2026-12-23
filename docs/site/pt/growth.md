@@ -38,11 +38,18 @@ O nome exibido é baseado na linguagem da interface atual. O nome científico e 
 
 [Resumo das respostas](../../../src/data/progress.ts) utiliza apenas as respostas válidas do arquivo atual. Realiza deduplication com base no tipo de exercício, no material e no identificador da pergunta, ponderando os campos de resposta da pergunta. Concluído um exercício comum conta 1 unidades; se não concluído, calcula-se proporcionalmente. Ao concluir todos os testes, totalizam-se 3 unidades. As consultas históricas válidas são contabilizadas separadamente, com um máximo de 1, sendo cada uma contabilizada como 0.02. Após excluir os registros de aprendizagem, realize o cálculo novamente. Alterar a aparência, sincronizar registros idênticos ou reproduzir a prévia não aumentarão a unidade.
 
-| Unidade de aprendizagem | 0 | 1 | 3 | 8 | 16 | 32 | 44 | 56 | 68 | 80 |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Tempo da obra | 0 | 0.2 | 0.4 | 0.6 | 0.8 | 1 | 1.25 | 1.5 | 1.75 | 2 |
-| Samambaia-de-boston | Broto enrolado | Caule longo | Primeira folha | Novas folhas | Folhas em camadas | Samambaia adulta | Aurora de primavera | Sombra de verão | Orvalho de outono | Luz de inverno |
-| Raposa de nove caudas | Filhote | Primeiros passos | Cauda erguida | Novas marcas | Pelagem cheia | Nove caudas | Aurora de primavera | Sombra de verão | Orvalho de outono | Luz de inverno |
+| Unidade de aprendizagem | Tempo da obra | Samambaia-de-boston | Raposa de nove caudas |
+| --- | --- | --- | --- |
+| 0 | 0 | Broto enrolado | Filhote |
+| 1 | 0.2 | Caule longo | Primeiros passos |
+| 3 | 0.4 | Primeira folha | Cauda erguida |
+| 8 | 0.6 | Novas folhas | Novas marcas |
+| 16 | 0.8 | Folhas em camadas | Pelagem cheia |
+| 32 | 1 | Samambaia adulta | Nove caudas |
+| 44 | 1.25 | Aurora de primavera | Aurora de primavera |
+| 56 | 1.5 | Sombra de verão | Sombra de verão |
+| 68 | 1.75 | Orvalho de outono | Orvalho de outono |
+| 80 | 2 | Luz de inverno | Luz de inverno |
 
 A [linha do tempo](../../../src/growth/progress.ts) usa interpolação linear entre os marcos. A prévia automática mostra o crescimento até a fase adulta em 8 segundos. Depois, a estação muda a cada 1,6 segundo. Cada criação define suas etapas entre 0 e 1. Os companheiros incluídos têm cinco ou seis etapas. Eles atingem a fase adulta com 32 unidades e continuam crescendo por quatro estações de 12 unidades cada. A partir de 80 unidades, mantêm a forma de “Luz de inverno” enquanto as estações se alternam ao fundo. Você pode rever a prévia desde o início sem alterar seu histórico de aprendizagem.
 

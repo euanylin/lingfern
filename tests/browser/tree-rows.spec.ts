@@ -1,5 +1,55 @@
 import { expect, test } from '@playwright/test';
 
+for (const locale of ['zh-CN', 'de', 'ar']) test(`tree settings and editing groups fill their rows in ${locale}`, async ({ browser }) => {
+  const page = await browser.newPage({ locale, reducedMotion: 'reduce', viewport: { width: 315, height: 680 } });
+  try {
+    await page.goto('/library/trees');
+    const source = page.locator('#tree-source:enabled');
+    await source.fill('He killed the girl with the gun');
+    await source.press('Enter');
+    const candidate = page.locator('.structure-candidate .button');
+    await expect(candidate).toContainText('with the gun');
+    for (const [width, height] of [[315,680], [390,844], [568,320], [768,1024], [915,412], [1440,900]]) {
+      await page.setViewportSize({ width, height });
+      const layout = await page.locator('.tree-page').evaluate(root => {
+        const frame = root.getBoundingClientRect();
+        const rows = new Map<number, DOMRect[]>();
+        for (const control of root.querySelectorAll('.structure-mode button,.tree-toolbar button')) {
+          const box = control.getBoundingClientRect();
+          const center = Math.round(box.y + box.height / 2);
+          const row = rows.get(center) ?? [];
+          row.push(box);
+          rows.set(center, row);
+        }
+        const groups = [...rows.values()].map(row => row.sort((a,b) => a.left - b.left));
+        return {
+          counts: groups.map(row => row.length),
+          fits: groups.flat().every(box => box.width >= 44 && box.height >= 44 && box.left >= frame.left - 1 && box.right <= frame.right + 1),
+          aligned: groups.slice(1).every(row => Math.abs(row[0].left - frame.left) < 1 && Math.abs(row.at(-1)!.right - frame.right) < 1),
+          gaps: groups.every(row => row.slice(1).every((box,i) => Math.abs(box.left - row[i].right - 8) < 1)),
+        };
+      });
+      expect(layout, String(width)).toMatchObject({ fits:true, aligned:true, gaps:true });
+      if (width === 315) expect(layout.counts).toEqual([1,3,1,2,3,3,3]);
+    }
+    await page.setViewportSize({ width: 315, height: 680 });
+    const longLabel = await candidate.evaluate(button => {
+      const text = button.querySelector('bdi')!;
+      const original = text.textContent;
+      const height = button.clientHeight;
+      text.textContent = original!.repeat(20);
+      const stable = button.clientHeight === height && button.scrollWidth <= button.clientWidth + 1;
+      text.textContent = original;
+      return stable;
+    });
+    expect(longLabel).toBe(true);
+    await candidate.click();
+    await expect(page.locator('.structure-candidate [role=listbox]')).toBeInViewport({ratio:1});
+    await page.keyboard.press('Escape');
+    await expect(candidate).toBeFocused();
+  } finally { await page.close(); }
+});
+
 test('the docked AI controls stay in view beside the full-width symbol and source rows', async ({ page }) => {
   await page.setViewportSize({ width: 1512, height: 748 });
   await page.goto('/library/trees');
@@ -119,7 +169,7 @@ for (const width of [320, 390, 1120]) test(`movement toggle keeps its size and u
   expect(placement.outputsTop).toBeGreaterThanOrEqual(placement.frameBottom);
   const toolbarGaps = () => page.locator('.tree-toolbar').evaluate(root => {
     const rows = new Map<number, DOMRect[]>();
-    for (const control of root.querySelectorAll('.setting-trigger,.tree-history > button,.tree-actions > button,.tree-movement-actions > button')) {
+    for (const control of root.querySelectorAll('.setting-trigger,.tree-shortcuts-button,.tree-history > button,.tree-actions button')) {
       const box = control.getBoundingClientRect();
       const center = Math.round(box.top + box.height / 2);
       const row = rows.get(center) ?? [];
@@ -132,7 +182,7 @@ for (const width of [320, 390, 1120]) test(`movement toggle keeps its size and u
     });
   });
   const primaryControls = await page.locator('.tree-form').evaluate(root =>
-    [...root.querySelectorAll('.setting-trigger,.tree-history > button')].map(button => {
+    [...root.querySelectorAll('.setting-trigger,.tree-shortcuts-button,.tree-history > button')].map(button => {
       const box = button.getBoundingClientRect();
       return { center: Math.round(box.top + box.height / 2), height: box.height, left: box.left, right: box.right };
     }));
@@ -176,7 +226,7 @@ for (const width of [320, 390, 1120]) test(`movement toggle keeps its size and u
   const checkEdges = async () => {
     const edges = await page.locator('.tree-actions:not(.tree-save-actions)').evaluate(root => {
       const first = root.querySelector('button')!.getBoundingClientRect();
-      const third = root.querySelectorAll(':scope > button')[2].getBoundingClientRect();
+      const third = root.querySelectorAll('.tree-node-actions > button')[2].getBoundingClientRect();
       const buttons = [...root.querySelectorAll('.tree-movement-actions button')];
       return { left: first.left, right: third.right, rowLeft: buttons[0].getBoundingClientRect().left, rowRight: buttons.at(-1)!.getBoundingClientRect().right, fonts: buttons.map(button => getComputedStyle(button).fontSize), widths: buttons.map(button => button.getBoundingClientRect().width) };
     });

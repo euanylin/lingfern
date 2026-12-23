@@ -116,7 +116,7 @@ function harden(root: ParentNode) {
   }
 }
 
-export type ChatFigure = { kind: 'shadow' | 'frame'; markup: string };
+type ChatFigure = { kind: 'shadow' | 'frame'; markup: string };
 
 function frameMarkup(svg: SVGElement) {
   const copy = svg.cloneNode(true) as SVGElement;

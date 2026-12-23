@@ -10,7 +10,7 @@ import { restoreTreeChats, readTreeArrows, readTreeStyle, readTreeDraft, readTre
 import { analyzeWrittenWord, createTreeAnalyzerSession, treeAnalyzers, writtenWord } from '../data/treeAnalyzers';
 import { createTreeAnalysis } from '../data/treeAnalysis';
 import { closeModal, cycleModalFocus, isBackdropClick, showModal } from './modal';
-import { addChild, addSibling, bracketInput, regroupBrackets, canDropNode, drawTree, hasFixedTreeForm, writtenTreeInputHint, moveConstituent, movementTargets, cancelMovement, exampleSentence, exampleTree, labelAllowed, moveNode, removeNode, renameNode, reorderTo, reparentNode, sentenceFileName, treeFileName, treeSource, treeClipboardText } from '../shared/tree';
+import { addChild, addSibling, bracketInput, regroupBrackets, canDropNode, drawTree, hasFixedTreeForm, writtenTreeInputHint, moveConstituent, movementTargets, cancelMovement, exampleSentence, exampleTree, labelAllowed, moveNode, removeNode, renameNode, reorderTo, reparentNode, sentenceFileName, treeExportFileName, treeFileName, treeSource, treeClipboardText } from '../shared/tree';
 import { type Analysis, blankTree, editorForm, editorTheory, isClearedTree, maxLabel, maxTreeSourceLength, orderedDependencyNodes, treeForms, treeView, treeViews, type TreeDiagram as Diagram, type TreeForm } from '../shared/tree-diagram';
 import { labelLines, layoutTree, scriptParts, treeEdgeLabelPoint, treeEdgePath, treeArrowPath, treeFamily, type TreeLayout } from '../shared/tree-render';
 import { treeLatex, treeLatexDocument } from '../shared/tree-latex';
@@ -40,6 +40,7 @@ import { parseTarget, projectCurrentSyntax, type ParseTrigger } from './structur
 import { AssistantTrigger, assistantRailLimits, drawerViewport } from './writing/AssistantTrigger';
 import { WritingResizer } from './writing/WritingResizer';
 import { downloadTextFile } from './downloadTextFile';
+import { compactExportStem } from '../shared/exportName';
 import './structure.css';
 
 type WorkState = Pick<TreeWork, 'workId' | 'snapshotId' | 'chat' | 'chatId' | 'chatUpdated' | 'title' | 'group' | 'detailed' | 'flipped'>;
@@ -276,7 +277,9 @@ export function TreeDiagram({ locale, profileId, online, installedGroups, initia
   const [trigger,setTrigger] = useState<number>();
   const [parseTrigger,setParseTrigger] = useState<ParseTrigger>();
   const writing = messages('writing')[locale];
-  const [agentOpen,setAgentOpen] = useState(false);
+  const [agentRequested,setAgentOpen] = useState(false);
+  const [agentReady,setAgentReady] = useState(false);
+  const agentOpen = agentRequested && agentReady;
   const [mobile,setMobile] = useState(false);
   const [rail,setRail] = useState<number>();
   const [viewportWidth,setViewportWidth] = useState(0);
@@ -306,6 +309,7 @@ export function TreeDiagram({ locale, profileId, online, installedGroups, initia
   const closeAgent = () => {
     setParseTrigger(undefined);
     setAgentOpen(false);
+    setAgentReady(false);
     requestAnimationFrame(() => document.querySelector<HTMLButtonElement>('[aria-controls="structure-assistant"]')?.focus({ preventScroll: true }));
   };
   const localeRef = useRef(locale);
@@ -314,8 +318,8 @@ export function TreeDiagram({ locale, profileId, online, installedGroups, initia
   const candidateRef = useRef<HTMLButtonElement>(null);
   const [editingSource,setEditingSource] = useState(false);
   const [source, setSource] = useState(exampleSentence);
-  // Exported JSON can exceed the source limit. Stage it separately until Enter
-  // so it is never truncated, saved as a sentence or copied into undo history.
+  // Stage large JSON separately until Enter to avoid truncation, sentence saves and undo
+  // entries.
   const [largeJson, setLargeJson] = useState<string>();
   const [sourceState, setSourceState] = useState<TreeSourceState>('input');
   const [draggingId, setDraggingId] = useState<string>();
@@ -639,13 +643,13 @@ export function TreeDiagram({ locale, profileId, online, installedGroups, initia
     };
   }, [expanded]);
   useEffect(() => {
-    if (!expanded || agentOpen) return;
+    if (!expanded || agentRequested) return;
     const escape = (event: globalThis.KeyboardEvent) => {
       if (event.key === 'Escape' && !event.defaultPrevented && !isImeKey(event)) setFullscreen(false);
     };
     document.addEventListener('keydown', escape);
     return () => document.removeEventListener('keydown', escape);
-  }, [expanded, agentOpen, setFullscreen]);
+  }, [expanded, agentRequested, setFullscreen]);
 
   const startGesture = (event: ReactPointerEvent<HTMLDivElement>) => {
     zoomMotion.current?.cancel();
@@ -1438,8 +1442,8 @@ export function TreeDiagram({ locale, profileId, online, installedGroups, initia
       apply(await plan.run(signal),plan.resolved);
     })().catch(fail).finally(finish);
   };
-  // Only direct typing can trigger preview. Never submit a sentence to the
-  // parser or replace a restored board just because it has a bracket source.
+  // Only direct typing starts a preview. Restoring bracketed source must leave the board and
+  // parser untouched.
   const liveBrackets = useMemo(()=>inputStyle.live && brackets ? bracketContext(source) : undefined,[source,inputStyle.live,brackets]);
   const previewInput = useEffectEvent(() => {
     if (!disabled && !drawing && !morph && liveRevision.current === editRevision.current &&
@@ -1580,17 +1584,27 @@ export function TreeDiagram({ locale, profileId, online, installedGroups, initia
     }
   }
   // Prefer edited labels, then fall back to the source sentence.
-  const defaultName = () => {
+  const defaultName = (kind: ExportKind) => {
+    if (kind === 'export') {
+      if (!morph && !(work.group && work.title)) return treeExportFileName(diagram, source, work.group ? work.workId : undefined);
+      const title = (work.title || info.original || diagram.nodes[0].label)
+        .replace(/[<>:"/\\|?*\p{Cc}\p{Cs}]+/gu, '-').trim().replace(/^\.+|[. ]+$/gu, '');
+      return compactExportStem(title.split(' '), {
+        fallback: morph ? 'morphology-tree' : 'syntax-tree',
+        suffix: work.group && !work.title ? '-' + work.workId.slice(0, 5) : '',
+      });
+    }
     if (morph) {
       const stem = (work.title || info.original || diagram.nodes[0].label).slice(0,70)
         .replace(/[<>:"/\\|?*\p{C}]+/gu,'-').replace(/[. ]+$/u,'');
       return (stem || 'morphology-tree') + (work.group && !work.title ? '-' + work.workId.slice(0,5) : '');
     }
+    if (work.group && work.title) return work.title;
     const drawn = treeFileName(diagram);
     const name = drawn === 'syntax-tree' && writtenTreeInputHint(source) === false ? sentenceFileName(source) ?? drawn : drawn;
-    return work.group ? work.title || name.slice(0,74) + '-' + work.workId.slice(0,5) : name;
+    return work.group ? name.slice(0,74) + '-' + work.workId.slice(0,5) : name;
   };
-  const openName = (kind: ExportKind) => { setNaming(kind); setFormat('svg'); setFormatsOpen(false); setFallback(defaultName()); setExportName(''); setExportError(undefined); };
+  const openName = (kind: ExportKind) => { setNaming(kind); setFormat('svg'); setFormatsOpen(false); setFallback(defaultName(kind)); setExportName(''); setExportError(undefined); };
   const chooseFormat = (value: ExportFormat) => { setExportError(undefined); setFormat(value); setFormatsOpen(false); suffixRef.current?.focus({ preventScroll: true }); };
   const closeName = () => closeModal(nameDialog.current, () => { setNaming(undefined); (naming === 'export' ? exportButton : saveButton).current?.focus(); });
   const latex = naming === 'export' && format === 'tex';
@@ -1815,23 +1829,25 @@ export function TreeDiagram({ locale, profileId, online, installedGroups, initia
   return <section className="reference-page tree-page" data-compact={agentOpen && !mobile && viewportWidth - activeRail < 500 || undefined}
     onKeyDown={onEditorKeyDown} onKeyUp={onEditorKeyUp}>
     <div className="structure-mode">
-      <SettingsPicker variant="heading" alignToRowStart label={t.title} value={info.mode} disabled={disabled}
+      <SettingsPicker variant="heading" menuAlign="row-start" label={t.title} value={info.mode} disabled={disabled}
         options={[{ value:'syntax', label:ui.syntax }, { value:'morphology', label:ui.morphology }]}
         onChange={mode => { if ((mode === 'syntax' || mode === 'morphology') && mode !== info.mode) selectAnalysis(mode); }}/>
-      <button type="button" className="button theory-trigger" ref={theoryButton} aria-haspopup="dialog" disabled={disabled || drawing || !theoryReady}
-        onClick={startTheory}>
-        <span>{convertible(theoryTree) ? ui.theory : ui.skills}</span>
-        {convertible(theoryTree) && <bdi className={morph ? undefined : 'syntax-label'}>{theoryLabel(activeTheory)}</bdi>}
-      </button>
-      {!morph && diagram.kind !== 'dependency' &&
-        <button type="button" className="button tree-style-trigger" aria-expanded={styleOpen} aria-controls="tree-style"
-          disabled={disabled || drawing} onClick={()=>setStyleOpen(open=>!open)}>{t.appearance.title}</button>}
-      <TreeResources key={profileId} locale={locale} profileId={profileId} form={activeForm} hidden={morph} disabled={disabled || drawing}
-        issue={engineIssue} onRetry={retryEngine} result={result} english={english}
-        onReparse={canReparse ? reparseCurrent : undefined}
-        online={online} installedGroups={installedGroups}/>
+      <div className="structure-options">
+        <button type="button" className="button theory-trigger" ref={theoryButton} aria-haspopup="dialog" disabled={disabled || drawing || !theoryReady}
+          onClick={startTheory}>
+          <span>{convertible(theoryTree) ? ui.theory : ui.skills}</span>
+          {convertible(theoryTree) && <bdi className={morph ? undefined : 'syntax-label'}>{theoryLabel(activeTheory)}</bdi>}
+        </button>
+        {!morph && diagram.kind !== 'dependency' &&
+          <button type="button" className="button tree-style-trigger" aria-expanded={styleOpen} aria-controls="tree-style"
+            disabled={disabled || drawing} onClick={()=>setStyleOpen(open=>!open)}>{t.appearance.title}</button>}
+        <TreeResources key={profileId} locale={locale} profileId={profileId} form={activeForm} hidden={morph} disabled={disabled || drawing}
+          issue={engineIssue} onRetry={retryEngine} result={result} english={english}
+          onReparse={canReparse ? reparseCurrent : undefined}
+          online={online} installedGroups={installedGroups}/>
+      </div>
       {candidates.length > 0 && <div className="structure-candidate">
-        <SettingsPicker variant="button" alignToRowStart triggerRef={candidateRef} label={ui.candidate} value={work.workId} disabled={disabled || drawing}
+        <SettingsPicker variant="button" menuAlign="row-start" triggerRef={candidateRef} label={ui.candidate} value={work.workId} disabled={disabled || drawing}
           options={listed.map((item,i)=>({value:item.workId,label:choices[i].detail ?? String(i+1)}))}
           onChange={id => {
             const next = candidates.find(item => item.workId === id);
@@ -1865,21 +1881,25 @@ export function TreeDiagram({ locale, profileId, online, installedGroups, initia
     {!expanded && feedback}
     <div className="tree-toolbar">
       <div className="tree-form">
-        {!morph && <SettingsPicker label={t.form.label} value={activeForm} disabled={disabled} onChange={chooseForm}
-          options={treeViews.map(value=>({value,label:t.form[value],group:
-            value === 'xbar' || value === 'bare' ? ui.projection :
-            value === 'dependency' || value === 'ccg' ? t.form.other : t.form.constituents}))}/>}
-        <div className="tree-history" dir="ltr">
+        <div className="tree-view-actions">
+          {!morph && <SettingsPicker label={t.form.label} value={activeForm} disabled={disabled} onChange={chooseForm}
+            options={treeViews.map(value=>({value,label:t.form[value],group:
+              value === 'xbar' || value === 'bare' ? ui.projection :
+              value === 'dependency' || value === 'ccg' ? t.form.other : t.form.constituents}))}/>}
           <button className="button tree-shortcuts-button" dir="auto" type="button" aria-haspopup="dialog" aria-keyshortcuts="8" onClick={event => openShortcuts(event.currentTarget)}>{t.shortcuts}</button>
+        </div>
+        <div className="tree-history" dir="ltr">
           <button type="button" title={t.undo} aria-label={t.undo} aria-keyshortcuts="9" disabled={disabled || !past.current.length} onClick={undo}><HistoryIcon direction="undo"/></button>
           <button type="button" title={t.redo} aria-label={t.redo} aria-keyshortcuts="0" disabled={disabled || !future.current.length} onClick={redo}><HistoryIcon direction="redo"/></button>
           <button type="button" className="tree-clear" title={t.clear} aria-label={t.clear} disabled={disabled || blankNow} onClick={clearTree}><ClearIcon/></button>
         </div>
       </div>
       <div className="tree-actions" data-morph={morph || undefined}>
-        {renderNodeButton(actions.addChild)}
-        {renderNodeButton(actions.addSibling)}
-        {renderNodeButton(actions.remove)}
+        <div className="tree-node-actions">
+          {renderNodeButton(actions.addChild)}
+          {renderNodeButton(actions.addSibling)}
+          {renderNodeButton(actions.remove)}
+        </div>
         <div className="tree-movement-actions" dir="ltr" role="group" aria-label={t.move}>
           {renderNodeButton(actions.left)}
           {renderNodeButton(actions.right)}
@@ -1897,8 +1917,8 @@ export function TreeDiagram({ locale, profileId, online, installedGroups, initia
         <button type="button" aria-label={t.zoom.in} title={t.zoom.in} disabled={scale >= 4} onClick={event => zoomButton(event, 1.25)}><ZoomIcon direction="in"/></button>
         <button ref={fullscreenButton} type="button" className="tree-zoom-fullscreen" aria-label={expanded ? t.zoom.exitFullscreen : t.zoom.fullscreen} title={expanded ? t.zoom.exitFullscreen : t.zoom.fullscreen} aria-pressed={expanded} onClick={() => setFullscreen(!expanded)}><FullscreenIcon exit={expanded}/></button>
       </div>
-      <AssistantTrigger open={agentOpen} controls="structure-assistant" label={writing.assistant}
-        disabled={disabled} onToggle={() => setAgentOpen(true)}/>
+      <AssistantTrigger open={agentOpen} pending={agentRequested && !agentReady} controls="structure-assistant" label={writing.assistant}
+        disabled={disabled} onToggle={() => agentRequested ? closeAgent() : setAgentOpen(true)}/>
     </div>
     <div className="tree-scroll" dir="ltr" ref={scrollRef} data-sideways={sideways ? '' : undefined} tabIndex={0} role="group" aria-label={t.zoom.group} onPointerDown={startGesture} onPointerMove={moveGesture} onPointerUp={endGesture} onPointerCancel={endGesture} onKeyDown={onBoardKeyDown}>
       <div className="tree-canvas" data-awaiting-fit={!frame.measured ? '' : undefined} style={canvasStyle}>
@@ -1934,7 +1954,8 @@ export function TreeDiagram({ locale, profileId, online, installedGroups, initia
     {/* Keep the same panel and its resize handle inside the fullscreen focus boundary. */}
     {agentOpen && !mobile && <WritingResizer side="right" value={activeRail} min={limits.min} max={maxRail} fallback={limits.fallback}
       label={writing.rightWidth} onChange={setRail} onCommit={setRail} onCollapse={closeAgent}/>}
-    <TreeAgent key={work.workId} open={agentOpen} onClose={closeAgent} mobile={mobile} locale={locale} profileId={profileId} workId={work.workId} snapshotId={work.snapshotId} tree={board} selected={selectedId} disabled={disabled || drawing}
+    <TreeAgent key={work.workId} open={agentOpen} opening={agentRequested && !agentReady} onReady={setAgentReady}
+      onClose={closeAgent} mobile={mobile} locale={locale} profileId={profileId} workId={work.workId} snapshotId={work.snapshotId} tree={board} selected={selectedId} disabled={disabled || drawing}
       source={source} guidance={{disabled:prefs.disabled,custom:prefs.customEnabled ? prefs.custom : undefined}} sessionTheories={theories.current}
       candidates={choices.map(choice=>choice.detail ?? choice.label)} onTheory={startTheory}
       canUndo={!!past.current.length} canRedo={!!future.current.length}

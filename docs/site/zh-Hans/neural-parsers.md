@@ -5,7 +5,7 @@ description: "准备可选的句法分析模型，重新构建浏览器文件并
 
 [编辑器](../../../docs/structure-tree.md#选择英语离线分析器) 选择已安装的英文分析器按树类型进行配置。两个 Stanza 包提供不同的功能。两者均需要 UDPipe 包，AJ-BERT 也依赖该包。Hol-CCG 使用自己的分词器。[本地形态字典](../../../docs/tree-analyzers.md) 与这些句法模型独立分发。
 
-在支持的桌面设备上，自动选择优先使用完全安装的 [AJ-BERT 分析器](../../../scripts/tree-neural/aj-bert/README.md) 以生成英语成分树。其 24 层模型采用直接的 WebAssembly 内核、九个打包的片段以及一个独立的 UDPipe 安装。以下的 ONNX 步骤涵盖了其他模型。
+在兼容设备上，自动选择优先使用完全安装的 [AJ-BERT 分析器](../../../scripts/tree-neural/aj-bert/README.md) 以生成英语成分树。其 24 层模型采用直接的 WebAssembly 内核、九个打包的片段以及一个独立的 UDPipe 安装。以下的 ONNX 步骤涵盖了其他模型。
 
 ## 精确复现构建所需的输入 {#inputs-for-an-exact-rebuild}
 

@@ -30,9 +30,8 @@ function* finnishNouns(dict:WordIndex,host:string) {
   yield* compoundCells(dict,host);
 }
 
-// Attested possessive forms in Hungarian can take an outer case.
-// In Finnish the case precedes possession instead. Only extend a
-// licensed inner form, and check vowel harmony on the actual host.
+// Hungarian places case outside possession, Finnish inside. Verify the inner form and vowel
+// harmony on the actual host.
 export function* stackedCells(dict:WordIndex,word:string):Generator<Cell>{
   if(dict.id==='hu') {
     for(const [name,pattern] of Object.entries(huCases)){

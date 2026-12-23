@@ -45,8 +45,8 @@ function insert(parent: Node, id: string, index = parent.children.length) {
   parent.children.splice(index, 0, id);
 }
 
-// Work on a private snapshot. Even intermediate cycles must be rejected before
-// traversing a subtree. Neither a failed batch nor a failed scope check commits.
+// Reject cycles before traversal. Commit the private snapshot only after batch and scope checks
+// pass.
 export function editStructure(original: TreeDiagram, commands: StructureEdit[], scope?: string) {
   const edits = z.array(editSchema).min(1).max(80).parse(commands);
   let tree = structuredClone(original);

@@ -146,8 +146,8 @@ it('backfills only the linked Writing document, strips request fields and clears
   expect((await readWritingDocument('b', doc.id))?.markdown).toBe(body.markdown);
   expect(await readChats(peer)).toEqual([chat]);
   expect(await readChats({ ...peer, target: undefined })).toEqual([]);
-  await saveWriting('a', doc.id, doc.revision, { ...body, deleted: true });
-  await purgeWriting('a', [doc.id]);
+  const trash = await saveWriting('a', doc.id, doc.revision, { ...body, deleted: true });
+  await purgeWriting('a', [trash]);
   await receive(await seal());
   expect(await readChats(peer)).toEqual([]);
 });

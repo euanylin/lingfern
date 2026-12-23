@@ -1,9 +1,11 @@
 import { renderToString } from 'katex';
 import { strToU8, zipSync } from 'fflate';
-import { writingContent, writingDocxLimit, writingDocumentLimit, writingFolderLimit, writingLimit, type WritingRevision } from '../../shared/writing';
+import { fileNamePrefix } from '../../shared/exportName';
+import { writingContent, writingDocxLimit, writingDocumentLimit, writingFolderLimit, writingLimit, writingTitleLimit, type WritingRevision } from '../../shared/writing';
+import { graphemePrefix } from '../../shared/graphemes';
 import { unpackZip } from '../../data/zip';
 import { downloadBlob, downloadTextFile } from '../downloadTextFile';
-import { decodeWritingText, readWritingText, fileStem } from './files';
+import { decodeWritingText, readWritingText, fileStem, safeStem } from './files';
 import { cleanWritingHtml, escapeParagraphIndent, htmlToMarkdown, markdownToHtml, plainText } from './markdown';
 
 export type Format = 'md' | 'txt' | 'html' | 'json' | 'rtf' | 'docx' | 'odt';
@@ -115,9 +117,9 @@ function extensionOf(name: string) {
   return name.includes('.') ? name.split('.').pop()!.toLowerCase() : '';
 }
 
-function titleFromPath(path: string) {
+function titleFromPath(path: string, fallback = 'document') {
   const base = path.split('/').pop() ?? path;
-  return base.replace(/\.[^.]+$/, '').slice(0, 160) || 'document';
+  return graphemePrefix(base.replace(/\.[^.]+$/, '').trim(), writingTitleLimit) || fallback;
 }
 
 async function bytesFrom(file: File, limit: number) {
@@ -153,7 +155,6 @@ export async function importZip(file: File, folder: string) {
   return Object.entries(files).sort(([a], [b]) => a.localeCompare(b)).map(([path, data]) => {
     const ext = extensionOf(path);
     const markdown = markdownFromText(decodeWritingText(data), ext);
-    if (markdown.length > writingLimit) throw new Error('WRITING_SIZE');
     const parent = path.split('/').slice(0, -1).join('/');
     return { title: titleFromPath(path), folder: [folder, parent].filter(Boolean).join('/'), markdown };
   });
@@ -194,7 +195,7 @@ export async function importDocument(file: File, textOnly = false) {
   }
   if (ext === 'pdf') {
     const { pdfText } = await import('./pdfImport');
-    return markdownFromText(await pdfText(await bytesFrom(file, zipImportLimit.maxCompressed)), 'txt');
+    return markdownFromText(await pdfText(file), 'txt');
   }
   if (!textExtensions.has(ext) && ext !== 'html' && ext !== 'htm') throw new Error('WRITING_FORMAT');
   return markdownFromText(await readWritingText(file), ext);
@@ -207,7 +208,7 @@ export async function importWritingFiles(file: File, folder: string, untitled: s
     const doc = parsePortableDocument(await readWritingText(file));
     return [{ title: doc.title, folder: doc.folder || folder, markdown: normalizeEndings(doc.markdown), docx: doc.docx, originalDocx: doc.originalDocx }];
   }
-  const title = file.name.replace(/\.[^.]+$/, '').slice(0, 160) || untitled;
+  const title = titleFromPath(file.name, untitled);
   if (ext === 'docx' || ext === 'doc') {
     const bytes = await wordBytes(file);
     const { encodeWordSource } = await import('./wordRoundTrip');
@@ -309,7 +310,7 @@ async function exportBody(row: WritingRevision, printing = false) {
   return root;
 }
 
-export async function exportWord(row: WritingRevision) {
+async function exportWord(row: WritingRevision) {
   if (!row.docx) {
     const { exportOffice } = await import('./officeExport');
     return exportOffice(await exportBody(row), 'docx', row.title);
@@ -364,20 +365,13 @@ export async function exportDocument(row: WritingRevision, format: Format) {
 // that limit each name to 255 UTF-8 bytes.
 const zipPathKey = (path: string) => path.normalize('NFC').toLowerCase();
 function zipName(stem: string, suffix = '', maxUnits = Infinity) {
-  let bytes = suffix.length; // Suffixes are ASCII.
-  let end = 0;
-  for (const character of stem) {
-    const point = character.codePointAt(0)!;
-    const length = point < 0x80 ? 1 : point < 0x800 ? 2 : point < 0x10000 ? 3 : 4;
-    if (bytes + length > 255 || end + character.length + suffix.length > maxUnits) break;
-    bytes += length;
-    end += character.length;
-  }
-  return stem.slice(0, end) + suffix;
+  // Extensions and collision suffixes are ASCII.
+  return fileNamePrefix(stem, 255 - suffix.length, maxUnits - suffix.length) + suffix;
 }
 
-// fileStem's length cap can fall between the two halves of a surrogate pair.
-const zipStem = (value: string) => fileStem(value).replace(/[\uD800-\uDFFF]/gu, '') || 'document';
+// ZIP entries supply the title and folder on reimport. Keep their existing
+// path budget independent of the compact name used for single downloads.
+const zipStem = (value: string) => zipName(safeStem(value), '', 120) || 'document';
 
 export function exportDocuments(documents: WritingRevision[]) {
   if (documents.length > zipImportLimit.maxFiles) throw new Error('WRITING_SIZE');

@@ -36,9 +36,8 @@ function optionalPP(verb: string, noun: string, text: string) {
     && !selectsObjectPP(v,prep) && !selectsPrepositionalVerb(v,prep) && !selectsNominalPreposition(noun.toLowerCase(),prep);
 }
 
-// A restrictive relative after "N of N" can identify either person. Require
-// positive lexical evidence for both and matching number. Do not detach a
-// relative from the sitter in a description such as "a portrait of a girl".
+// Allow either person in "N of N" to host a relative only if both readings agree in number and
+// have lexical support.
 function possibleAntecedents(first: string, second: string, text: string) {
   const number = (noun: string) => personNouns.has(noun) ? 'singular'
     : fallbackLemmas(noun,'noun').some(lemma => personNouns.has(lemma)) ? 'plural' : undefined;
@@ -229,8 +228,8 @@ function ccgAttachment(vp: RawNode): Change | undefined {
 
 const perceptionVerb = /^(?:see|sees|saw|seen|watch|watches|watched|hear|hears|heard|notice|notices|noticed|observe|observes|observed)$/iu;
 
-// A noun/verb homograph alone is not enough. The verb must be able to
-// stand without a following object. Use the same evidence in both parsers.
+// Both parsers require a verb reading that permits an omitted object before flagging a
+// noun–verb homograph.
 function perceptionLabels(first: string, last: string, noun: boolean, determiner?: string) {
   const token = last.toLowerCase();
   if (!bareActivityHomographs.has(token)) return;
@@ -245,9 +244,8 @@ function perceptionLabels(first: string, last: string, noun: boolean, determiner
 function perception(vp: RawNode): Change | undefined {
   const [verb,object,action] = vp.children;
   if (!object || !perceptionVerb.test(word(verb))) return;
-  // An attested object or place may also describe an observed event.
-  // Require an independently licensed intransitive verb, so e.g. a
-  // building name does not imply an agent that is building something.
+  // Require an attested intransitive verb for event readings. A building name alone cannot
+  // imply an agent.
   const [first,second,third] = object.children;
   if (object.label === 'NP' && first?.label === 'DT' && second?.label === 'NN'
     && (vp.children.length === 2 && object.children.length === 3 && third.label === 'NN'
@@ -525,9 +523,8 @@ export function dependencyReadings(diagram: TreeDiagram, otherHeads?: OtherHeads
       }
     }
   }
-  // Two local models can license a less obvious attachment, for instance
-  // after an oblique or an infinitive. Keep only one-edge contrasts where
-  // both agree on the relation between the two hosts and the same marker.
+  // Keep one-edge alternatives only when both models agree on the hosts' relation and the
+  // marker.
   if (otherHeads && alternatives.length < 5) {
     const parents = new Map(diagram.nodes.flatMap(n => n.children.map(id => [id,n] as const)));
     for (const head of diagram.nodes) {

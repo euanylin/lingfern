@@ -21,8 +21,7 @@ const labels = messages('ipaChart');
 const audioIndex = __LINGFERN_IPA_AUDIO_INDEX__;
 const referenceChart = ipaComparison([], []);
 
-// Some system fonts attach U+0329 to the stem or the retroflex hook. Keep the
-// original grapheme selectable and give the syllabic mark its own space.
+// Give U+0329 its own space within the selectable grapheme to avoid stem and hook collisions.
 function soundText(symbol: string, form: string) {
   if (symbol !== 'ɹ̩' && symbol !== 'ɻ̩') return form;
   const retroflex = symbol === 'ɻ̩';
@@ -461,7 +460,7 @@ export function IpaChart({ locale, profileId, initialQuery = '', initialEntries,
       <div className="view-switch ipa-view-switch" role="group" aria-label={t.view}>
         {(['simple', 'detailed'] as const).map(value => <button key={value} type="button" disabled={!ready} ref={view === value ? viewButton : undefined} aria-pressed={view === value} onClick={() => changeView(value)}>{t[value]}</button>)}
       </div>
-      {detailed ? <SettingsPicker multiple alignToRowStart label={t.choose} disabled={!ready} pending={pending} value={languages} display={languages.length === 1 ? t.varieties[primary] : languageNames || t.reference}
+      {detailed ? <SettingsPicker multiple menuAlign="row-start" label={t.choose} disabled={!ready} pending={pending} value={languages} display={languages.length === 1 ? t.varieties[primary] : languageNames || t.reference}
         options={ipaLanguages.map(value => ({ value, label: `${t.varieties[value]}${value === languages[0] ? ' · ' + t.primary : value === comparison ? ' · ' + t.comparison : ''}` }))}
         onOpen={() => setWarning(false)}
         footer={<div className="ipa-limit" role="status">{warning && t.limit}</div>}

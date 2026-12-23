@@ -1,6 +1,4 @@
-// One sentence per structure from sections 15-17 of the maintainer's checklist: 1234-1306
-// (relative clauses and fused relatives), 1307-1383 (non-finite clauses) and 1384-1453
-// (adverbial clauses).
+// Checklist 1234–1453 covers relatives, nonfinite clauses and adverbial clauses.
 export type GrammarCaseItem = { id: number; sentence: string };
 
 export const relativeCases: GrammarCaseItem[] = [

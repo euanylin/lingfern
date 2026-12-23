@@ -26,7 +26,7 @@ const Thumbnail=memo(function Thumbnail({art,look}:{art:Prepared;look?:Appearanc
     thumbnailBox={simple?framing[work.id]:undefined} label="" thumbnail/>;
 });
 
-export type Filters={category:string;source:string;query:string};
+type Filters={category:string;source:string;query:string};
 export const allWorks:Filters={category:'all',source:'all',query:''};
 
 export function Gallery({library,current,locale,onSelect,filters,setFilters,front,onReady}:{

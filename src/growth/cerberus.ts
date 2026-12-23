@@ -2,8 +2,8 @@ import { art, blade, fill, grow, idle, oval, part, shade, shine, stroke, tap, wh
 import { bodyMotion, glints, marking, mature, watchful } from './animalInk';
 import type { Part } from './work';
 
-// Three necks rise from the same shoulder mass. The profiles have their
-// own gaze, but both eyes in the central face share a blink phase.
+// All necks share the shoulders. Side profiles gaze independently while the central eyes blink
+// together.
 function profile(s:number):Part[] {
   const id=s<0?'west':'east';
   const lift=s<0?0:-6;

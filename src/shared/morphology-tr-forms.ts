@@ -1,5 +1,4 @@
-// Turkish case folding is language-specific. In particular I and İ are
-// different letters. Keep the spelling in the input diagram separately.
+// Turkish distinguishes dotted and dotless I. Preserve the original spelling in the diagram.
 export const lower = (text:string) => text.normalize('NFC').toLocaleLowerCase('tr');
 export const alphabet = /^[abcçdefgğhıijklmnoöprsştuüvyzâîû]{1,64}$/u;
 export const vowel = /[aeıioöuüâîû]$/;
@@ -21,8 +20,8 @@ export function harmony(word:string,front=false){
   return {A:light?'e':'a', I:rounded?(light?'ü':'u'):(light?'i':'ı')};
 }
 
-// Capital A, I, C, D and G stand for alternating segments. An intervening
-// vowel can reset rounding (e.g. -lArI), so harmonize from left to right.
+// Resolve A, I, C, D and G from left to right. Intervening vowels can reset rounding, as in
+// -lArI.
 export function realize(word:string,pattern:string,front=false){
   let {A,I}=harmony(word,front);
   let last=word.at(-1)!, suffix='';

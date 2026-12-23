@@ -1,6 +1,5 @@
-// Offline coverage diagnostics only. None of these reference corpora feed
-// the compiler. Run from the root with directories for UD/WIST and UniMorph.
-// Emits aggregate counts only. No source sentences, words or trees are saved.
+// Offline UD/WIST and UniMorph diagnostics emit counts only. Reference data never enters the
+// compiler.
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {readFileSync} from 'node:fs';
@@ -132,9 +131,8 @@ function audit(code,forms,analyze,unlimited,alphabet,held){
   return stats;
 }
 
-// Word-internal dependencies are not constituency trees. Compare the
-// top-level cut only when both child spans can be connected in the gold
-// dependency graph, and evaluate an asserted modifier direction separately.
+// Compare a split only if both spans are connected in the reference dependency graph. Score
+// modifier direction separately.
 function chinese(rows,analyze,held){
   const words=new Map();
   for(const block of rows.join('\n').trim().split(/\n\s*\n/)){

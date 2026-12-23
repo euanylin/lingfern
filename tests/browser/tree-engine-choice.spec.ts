@@ -13,6 +13,87 @@ async function switchForm(page: Page, form: string) {
   await expect(picker.locator('.setting-trigger')).toHaveAttribute('data-value', form);
 }
 
+test('the parser card opens at its final height and reuses the catalogue on subsequent opens', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 845 });
+  const gate = Promise.withResolvers<void>();
+  let requests = 0;
+  await page.route('**/resources/catalogue.json', async route => {
+    requests++;
+    await gate.promise;
+    await route.continue();
+  });
+  await page.goto('/library/trees', { waitUntil: 'domcontentloaded' });
+  const trigger = page.locator('.tree-resources-trigger');
+  const dialog = page.locator('.tree-resources-dialog');
+  try {
+    await expect(trigger).toBeEnabled();
+    // Measure layout independently of the press and hover transforms.
+    const layout = () => trigger.evaluate((el: HTMLElement) => [el.offsetLeft, el.offsetTop, el.offsetWidth, el.offsetHeight]);
+    const resting = await layout();
+    await trigger.click();
+    await expect(trigger).toHaveAttribute('aria-busy', 'true');
+    expect(await layout()).toEqual(resting);
+    await expect(dialog).toBeHidden();
+    await page.keyboard.press('Escape');
+    await expect(trigger).not.toHaveAttribute('aria-busy');
+    await trigger.click();
+    await expect(trigger).toHaveAttribute('aria-busy', 'true');
+  } finally { gate.resolve(); }
+  await expect(dialog.locator('.package-row')).toHaveCount(5);
+  await close(page);
+  const initialRequests = requests;
+  for (const reducedMotion of ['no-preference', 'reduce'] as const) {
+    await page.emulateMedia({ reducedMotion });
+    const frames = await trigger.evaluate(async button => {
+      const heights = new Set<number>();
+      let complete = true;
+      (button as HTMLButtonElement).click();
+      let card: HTMLDialogElement | null;
+      do {
+        await new Promise(requestAnimationFrame);
+        card = document.querySelector<HTMLDialogElement>('.tree-resources-dialog[open]');
+        if (card) {
+          heights.add(card.offsetHeight);
+          complete &&= card.querySelectorAll('.package-row').length === 5 &&
+            !!card.querySelector('.tree-resources-actions') && !card.textContent?.includes('正在检查');
+        }
+      } while (!card || card.getAnimations().some(animation => animation.playState === 'running'));
+      return { heights: [...heights], complete };
+    });
+    expect(frames.complete).toBe(true);
+    expect(frames.heights).toHaveLength(1);
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
+    await expect(trigger).toBeFocused();
+  }
+  expect(requests).toBe(initialRequests);
+});
+
+test('an explicit install revalidates the catalogue and can be cancelled before downloading', async ({ page }) => {
+  await page.goto('/library/trees');
+  const dialog = await openParsers(page);
+  await preferParser(page, 'light');
+  const gate = Promise.withResolvers<void>();
+  const catalogue = '**/resources/catalogue.json';
+  await page.route(catalogue, async route => {
+    await gate.promise;
+    await route.continue();
+  });
+  const downloads: string[] = [];
+  page.on('request', request => {
+    if (request.url().includes('offline-install=')) downloads.push(request.url());
+  });
+  const install = dialog.locator('.tree-resources-actions .primary');
+  try {
+    await Promise.all([page.waitForRequest(catalogue), install.click()]);
+    await dialog.locator('.offline-download-progress button').click();
+    await expect(install).toBeEnabled();
+  } finally { gate.resolve(); }
+  await page.unrouteAll({ behavior: 'wait' });
+  await close(page);
+  expect(downloads).toEqual([]);
+});
+
 test('a fresh profile can prefer every applicable parser without starting a download', async ({ page }) => {
   const downloads: string[] = [];
   page.on('request', request => {
@@ -152,6 +233,10 @@ test('a failed catalogue does not hide the selector, and blocked storage does no
   await expect(dialog.locator('.setting-trigger')).toHaveAttribute('data-value', 'rules');
   await expect(dialog.getByRole('switch')).toBeChecked();
   await expect(dialog.locator('.tree-resources-actions')).toHaveCount(0);
+  await page.unroute('**/resources/catalogue.json');
+  await dialog.locator('.tree-resources-list > .error button').click();
+  await expect(dialog.locator('.package-row')).toHaveCount(5);
+  await expect(dialog.locator('.tree-resources-actions')).toBeVisible();
 });
 
 test('the parser and install actions stay reachable on a short landscape screen', async ({ page }) => {

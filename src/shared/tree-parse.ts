@@ -335,20 +335,20 @@ function contentTags(word: string, index: number, previous: string | undefined, 
     add('VB', 0.12);
     for (const item of out) if (/^NN|^JJ/.test(item.tag)) item.cost += 0.8;
   }
-  // "made it clear": after a verb and its object a bare verb is a causative complement, so an
-  // ordinary verb cannot start one. The adjective or nominal reading is what follows instead.
+  // Only causatives permit a bare verb after the object. Prefer an adjective or noun elsewhere,
+  // as in "made it clear".
   const accusativeObject = previous !== undefined && previousTag === 'PRP'
     && ['me', 'him', 'her', 'us', 'them', 'it'].includes(previous.toLowerCase());
   if (beforeIsVerb && accusativeObject && before !== undefined && !bareComplementVerbs.includes(before.toLowerCase())) {
     for (const item of out) if (item.tag === 'VB' || item.tag === 'VBP') item.cost += 0.8;
   }
-  // A causative or perception verb plus its object takes a bare verb: "helped him finish".
-  // The object is a noun or an accusative pronoun, so "have I seen" is not causative "have".
+  // A bare verb may follow a causative or perception verb and its object. Nominative "I" rules
+  // out causative "have I seen".
   const objectPronoun = previousTag === 'PRP'
     ? previous !== undefined && ['me', 'him', 'her', 'us', 'them', 'it'].includes(previous.toLowerCase())
     : previousTag !== undefined && ['NN', 'NNS', 'NNP', 'NNPS'].includes(previousTag);
-  // The bare complement needs a verb reading that leads its other readings: "made it work" is
-  // causative, while "made it clear" takes an adjective because "clear" is equally a verb.
+  // A causative needs a dominant verb reading ("made it work"). A tie favors an adjective
+  // ("made it clear").
   const verbalLeads = share('verb') > share('adjective') && share('verb') >= share('noun');
   // With a recipient, a meal can fill the theme slot even when the same word is a verb.
   if (before !== undefined && /^(?:make|makes|made|making)$/u.test(before) && objectPronoun && mealNouns.has(key)) {
@@ -402,8 +402,8 @@ function contentTags(word: string, index: number, previous: string | undefined, 
       add('VBP', 0.22); add('VB', 0.5);
     }
   }
-  // A noun after a noun forms a compound ("the bus stop"), unless the word is already a finite
-  // verb form ("the boys ran") or an adjective keeps its own reading ("the national team").
+  // Prefer noun compounds such as "bus stop" unless a finite verb or adjective has stronger
+  // evidence.
   const finiteShape = irregularPast.includes(key) || prefixedIrregularPast(key) || regularPast;
   const fusedSubject = previous !== undefined && fusedDeterminerHeads.has(previous.toLowerCase()) && verbWord && finiteShape && !nounish && !adjish;
   const nounLeads = share('noun') > share('verb');
@@ -427,8 +427,8 @@ function contentTags(word: string, index: number, previous: string | undefined, 
     else if (!key.includes('-') && (progressiveForm(key) && !beforeNoun || beforeNoun && verbWord && !progressiveForm(key) && !adjish && !advish)) add('NN', 1.1);
   }
   if (afterAdjective && nounish) {
-    // A finite verb form after an adjective ends the clause, not a nominal: "were tired left".
-    // An ordinary noun keeps the nominal reading: "the tired students".
+    // A finite verb ends the adjective's clause ("were tired left"). A noun keeps the nominal
+    // reading ("tired students").
     const finiteShapeAfterAdjective = irregularPast.includes(key) || prefixedIrregularPast(key) || regularPast;
     const nextNominalAgain = nextNominal;
     if (adjish && nextNominalAgain) { add('JJ', 0.1); add(nounNumber(key), 0.5); }
@@ -441,27 +441,25 @@ function contentTags(word: string, index: number, previous: string | undefined, 
     add('VBN', 0.12);
     if (before !== undefined && /^(?:have|has|had)$/u.test(before.toLocaleLowerCase('en'))) for (const item of out) if (/^VB/.test(item.tag)) item.cost += 1.2;
   }
-  // After a lexical verb an adverb is the natural modifier and a bare adjective is not. A word that
-  // opens a nominal is a preposition there instead: "founded in 1999" is not "founded, in".
+  // Prefer an adverb after a lexical verb unless the next word starts a PP, as in "founded in
+  // 1999".
   const opensNominal = nextNominal || (next !== undefined && /^\d/u.test(next));
   if (afterLexicalVerb && advish && !opensNominal) add('RB', 0.1);
   if (afterLexicalVerb && adjish && !advish) for (const item of out) if (item.tag === 'JJ') item.cost += 0.6;
-  // A determiner cannot introduce a verb, and a finite verb cannot follow another one.
-  // A tentative possessive tag on 's must not rule out the
-  // contracted auxiliary in 's + participle. Retain nominal readings
-  // for genuine genitives such as "the author's writing won ...".
+  // Keep both auxiliary and possessive readings of 's before a participle, as in "the author's
+  // writing won".
   if (afterDeterminer && !fusedSubject) for (const item of out) {
     if (previous === "'s" && (item.tag === 'VBG' && verbWord || item.tag === 'VBN' && participleShape)) continue;
     if (/^VB/u.test(item.tag)) item.cost += 1.2;
   }
-  // After a predicate adjective the clause can still continue with its own finite verb
-  // ("were tired left"), so only a non-finite shape is demoted there.
+  // After a predicate adjective, demote only non-finite forms. A finite verb may still complete
+  // the clause.
   const finiteAfterAdjective = irregularPast.includes(key) || prefixedIrregularPast(key) || regularPast;
   if (afterAdjective && !finiteAfterAdjective) for (const item of out) if (/^VB/u.test(item.tag)) item.cost += 1.2;
   const finiteBefore = previousTag !== undefined && ['VB', 'VBD', 'VBZ', 'VBP'].includes(previousTag);
   if (finiteBefore && !afterHave) for (const item of out) if (item.tag === 'VBD' || item.tag === 'VBZ') item.cost += adjacentFiniteVerbCost;
-  // A finite lexical verb takes an object or a marked clause, never a bare verb phrase
-  // ("*runs fast"), but an auxiliary or do-support does introduce one.
+  // Penalize bare verb phrases after finite lexical verbs. Auxiliaries, including do, can
+  // introduce them.
   if (afterLexicalVerb) for (const item of out) if (item.tag === 'VB' || item.tag === 'VBP') item.cost += 1.0;
   // With both readings, a modifier after a verb is an adverb.
   if (afterLexicalVerb && advish && adjish) for (const item of out) if (item.tag === 'JJ') item.cost += 0.5;
@@ -475,8 +473,7 @@ function contentTags(word: string, index: number, previous: string | undefined, 
       for (const item of out) if (item.tag === 'RB') item.cost += 0.8;
     }
   }
-  // Only a degree or focusing adverb modifies the adjective ("very tall", "quite old"). A word
-  // whose rare adverb reading is not one of these does not become an adverb just by position.
+  // Accept only degree or focusing adverbs as adjective modifiers, as in "very tall".
   if (afterAdjective && modifierAdverbs.has(key)) for (const item of out) if (item.tag === 'RB') item.cost = 0.3;
   if (previousTag === 'DT' && adjish && !nounish) for (const item of out) if (item.tag === 'JJ') item.cost = 0.2;
   // A time word after a noun belongs to its own phrase ("the station tomorrow"), not to that nominal.
@@ -489,8 +486,8 @@ function contentTags(word: string, index: number, previous: string | undefined, 
   if (minorityVerb && !pronounSubject && !afterAuxiliary && !afterBe && !afterHave && !doSupport) {
     for (const item of out) if (/^VB/u.test(item.tag)) item.cost += 2.2;
   }
-  // Bare go is intransitive: "is gone" has an adjectival predicate. Keep the participle
-  // available after have and when a prepositional verb can passivize ("was gone through").
+  // Treat "is gone" as adjectival. Keep the participle after have and in passives such as "was
+  // gone through".
   if (key === 'gone' && afterBe && adjish && !/^(?:after|against|around|into|on|over|through)$/iu.test(next ?? '')) {
     for (const item of out) if (item.tag === 'VBN') item.cost += 2;
   }
@@ -730,8 +727,8 @@ function tagCandidates(word: string, index: number, next: string | undefined, ne
   if (['who', 'whom', 'whose', 'which'].includes(key)) return out;
   // "that" introduces a clause before a subject, and is a determiner before a nominal.
   if (key === 'that') {
-    // "that" introduces a clause unless a nominal follows it. A following pronoun is a subject,
-    // so relative and complement readings are distinguished after building its clause.
+    // A pronoun after "that" starts a clause. Distinguish relative and complement readings once
+    // the clause is complete.
     const nextKey = next?.toLocaleLowerCase('en') ?? '';
     const pronounNext = /^(?:i|you|he|she|it|we|they|me|him|her|us|them)$/u.test(nextKey);
     const nominal = next !== undefined && !pronounNext && !nominalDeterminer.test(nextKey)
@@ -815,18 +812,15 @@ function tagCandidates(word: string, index: number, next: string | undefined, ne
     const nextKey = next?.toLocaleLowerCase('en') ?? '';
     if (nextKey === 'not' || nextKey === "n't") return [{ tag: 'MD', cost: 0.06 }];
   }
-  // A contracted "'s" after a subject is the verb, and "'re"/"'ve"/"'ll"/"'d" likewise.
-  // After a nominal the clitic is possessive unless a predicate follows it: "a week's worth" is
-  // a possessor, while "she's ready" and "John's here" are the verb.
+  // A nominal's 's is possessive unless it introduces a predicate, as in "John's here".
   if (key === "'s") {
     if (previousTag === 'PRP' || /^(?:that|this|there|here|who|what)$/iu.test(previous ?? '')) return [{ tag: 'VBZ', cost: 0.04 }];
     const predicateFollows = next !== undefined
       && /^(?:here|there|now|back|ready|done|gone|not|n't|so|too|very|all|still|already|just|going|being|been|had|got|a|an|the)$/u.test(next.toLocaleLowerCase('en'));
     const nominalBefore = previousTag !== undefined && ['NN', 'NNS', 'NNP', 'NNPS', 'PRP'].includes(previousTag);
     const head = auxiliaryKey(next ?? '');
-    // A selected infinitive can complete a predicate even when the
-    // adjective also has a noun reading. Keep genitives available for
-    // nouns that themselves take infinitives.
+    // A selected infinitive can complete an adjective. Preserve genitive readings for nouns
+    // that take infinitives.
     if (after?.toLowerCase() === 'to' && selectsAdjectivalForClause(head) && !infinitiveNoun.test(head)) {
       return [{ tag: 'VBZ', cost: 0.04 }, { tag: 'POS', cost: 3 }];
     }
@@ -858,8 +852,8 @@ function tagCandidates(word: string, index: number, next: string | undefined, ne
     out.push({ tag: 'JJR', cost: 0.05 }, { tag: 'RBR', cost: 0.1 });
     return out;
   }
-  // An irregular degree form keeps its degree reading and its sister adverb reading: "is better"
-  // is an adjective phrase, "walked further" an adverb phrase.
+  // Keep adjectival and adverbial readings of irregular degree forms ("is better", "walked
+  // further").
   const degreeForm = ['better', 'worse', 'further', 'farther', 'best', 'worst', 'least'].includes(key);
   if (degreeForm) {
     const superlative = ['best', 'worst', 'least'].includes(key);
@@ -885,9 +879,8 @@ function tagCandidates(word: string, index: number, next: string | undefined, ne
   }
   const nextNominal = next !== undefined && (nouns.has(next.toLowerCase()) || (pos?.(next)?.some(([part]) => part === 'noun') ?? false));
   out.push(...contentTags(word, index, previous, previousTag, next, nextTag, nextNominal, before, lexical, numeric, before !== undefined && (pos?.(before) ?? []).some(([part]) => part === 'verb')));
-  // The small offline lexicon stores simple headwords. Recover an
-  // attributive participial compound from its parts, including irregular
-  // participles whose spelling gives no suffix hint.
+  // Build attributive compounds from offline headwords, including irregular participles with no
+  // visible suffix.
   if (!lexical.length && key.includes('-') && (nextNominal || nextTag?.startsWith('NN'))) {
     const parts = compoundParts(key);
     if (parts?.length === 2 && isAttestedParticiple(parts[1])) {
@@ -898,8 +891,8 @@ function tagCandidates(word: string, index: number, next: string | undefined, ne
     for (const candidate of out) if (/^NN/u.test(candidate.tag)) candidate.cost += 2;
   }
   if (!out.length) out.push(...guessTag(word, index, previous, next));
-  // A transfer verb can take a bare mass noun before a clause boundary.
-  // Keep gerunds with their own objects, and predicates that select an activity.
+  // Allow bare mass nouns after transfer verbs at clause boundaries. Preserve gerund objects
+  // and activity-selecting predicates.
   if (previous && previousTag?.startsWith('VB') && /(?:ing|ment)$/u.test(key)
     && (!next || /^[.,;:!?。]+$/u.test(next) || nextTag === 'IN' || nextTag === 'WRB')
     && [previous.toLowerCase(), ...fallbackLemmas(previous.toLowerCase(), 'verb')].some(lemma => transferVerbs.has(lemma))) {
@@ -952,8 +945,8 @@ function guessTag(word: string, index: number, previous?: string, next?: string)
     // out a noun or modifier reading of the entire compound.
     if (key.includes('-')) out.push({ tag: 'NN', cost: 0.9 }, { tag: 'JJ', cost: 1.1 });
   }
-  // A suffix alone does not make a word comparative: "letter", "water" and "member" are nouns. The
-  // comparative reading needs a degree word in front ("more", "much") or a comparison after it.
+  // Require degree or comparison evidence before reading nouns like "letter" or "water" as
+  // comparatives.
   const compared = previous !== undefined && /^(?:more|much|less|even|still|far|a bit|a lot|slightly|very)$/u.test(previous.toLocaleLowerCase('en'))
     || next !== undefined && /^(?:than|of)$/u.test(next.toLocaleLowerCase('en'));
   if (/est$/.test(key) && compared) out.push({ tag: 'JJS', cost: 1.0 });
@@ -1013,9 +1006,7 @@ function mergePhrases(tokens: string[], dependencyWords: boolean) {
   const merged: string[] = [];
   const keys = tokens.map(token => token.toLowerCase());
   for (let index = 0; index < tokens.length;) {
-    // A spaced numeric range has the same internal syntax as 5–7.
-    // Keep the source spacing in the chart. Equations and scores
-    // need their own analysis, not a range preposition.
+    // Preserve original spacing in numeric ranges. Exclude scores and equations.
     if (index + 2 < tokens.length && /^\d/u.test(keys[index]) && /^[-–]$/u.test(keys[index + 1])
       // Between two months the numbers can belong to separate dates.
       && !(calendarMonth(keys[index - 1] ?? '') >= 0 && calendarMonth(keys[index + 3] ?? '') >= 0)
@@ -1234,8 +1225,7 @@ const rules: Rule[] = [
   { parent: 'ADJX', left: 'UH', right: ',', weight: 0.2 },
   { parent: 'ADJX', left: 'RB', right: 'PP', weight: 0.6, leftWords: ['only', 'just', 'even'] },
   { parent: 'S', left: 'ADJX', right: 'S', weight: 0.4 },
-  // A fronted prepositional phrase introduces a clause with or without a written comma:
-  // "because of the rain we stayed", "in terms of money it is cheap".
+  // Allow a fronted PP without a comma, as in "because of the rain we stayed".
   { parent: 'S', left: 'PP', right: 'S', weight: 1.0, leftStarts: ['IN'] },
   { parent: 'S', left: 'PP', right: 'SQ', weight: 1.1, leftStarts: ['IN'] },
   { parent: 'PP', left: 'RB', right: 'PP', weight: 0.3, leftWords: ['not'], rightHeadWords: ['until', 'till'] },
@@ -1250,8 +1240,8 @@ const rules: Rule[] = [
   { parent: 'S', left: 'ADJX', right: 'CMP', weight: 0.5 },
   { parent: 'S', left: 'S', right: 'SBAR', weight: 1.8, rightHeadWords: ['whereas', 'while', 'though', 'although', 'yet', 'but', 'and', 'or', 'so', 'so that', 'for', 'nor', 'because', 'since', 'as', 'if', 'unless', 'when', 'once', 'after', 'before', 'which', 'who'] },
   trailingModifiedTemporalClause,
-  // The correlative comparative joins two fronted clauses: "the more you read, the more you learn".
-  // Only a clause that already carries a fronted comparative can pair with another clause.
+  // Pair clauses like "the more you read, the more you learn" only if each already has a
+  // fronted comparative.
   { parent: 'S', left: 'S', right: 'S', weight: 1.1, leftHas: ['CMP'] },
   // "the more you read, the more you learn": each half is a fronted comparative plus its clause.
   { parent: 'S', left: 'CMP', right: 'S', weight: 0.4 },
@@ -1283,8 +1273,8 @@ const rules: Rule[] = [
   { parent: 'NP', left: 'DT', right: 'NP', weight: 2.0, leftWords: ['both', 'either', 'neither', 'all', 'not only'] },
 
   { parent: 'NP', left: 'NP', right: 'SBAR', weight: 1.1 },
-  // A pronoun cannot head a modified nominal ("I seen such a thing" is not a phrase).
-  // An infinitival postmodifier belongs to the nominal it modifies: "the book for him to read".
+  // Exclude pronoun heads from modified nominals. Keep infinitives with their noun, as in "the
+  // book for him to read".
   { parent: 'NP', left: 'NP', right: 'INF', weight: 0.5, rightStarts: ['IN'] },
   { parent: 'NP', left: 'NP', right: 'VP', weight: 0.6, rightStarts: ['TO'] },
   { parent: 'NP', left: 'NP', right: 'VP', weight: 1.2, rightStarts: ['VBN', 'VBG'], leftStarts: ['DT', 'PDT', 'PRP$', 'CD', 'NN', 'NNS', 'NNP', 'NNPS', 'JJ', 'JJR', 'JJS', 'NOM'] },
@@ -1405,8 +1395,7 @@ const rules: Rule[] = [
   { parent: 'SBAR', left: 'VP', right: 'SBAR', weight: 0.5, rightStarts: ['IN'], rightHeadWords: ['as', 'though'] },
   { parent: 'SBAR', left: 'ADVP', right: 'SBAR', weight: 0.2, rightStarts: ['IN'], rightHeadWords: ['as', 'though'] },
   { parent: 'SBAR', left: 'SBAR', right: ',', weight: 0.3 },
-  // A bare participle after a subordinator: "unless warned, she stays". A preposition such as
-  // "on" is not a subordinator, so "insisted on paying" stays a preposition phrase.
+  // Allow participles after subordinators ("unless warned"). Keep "on paying" in a PP.
   { parent: 'SBAR', left: 'IN', right: 'ADJP', weight: 0.5, leftWords: ['if', 'unless', 'when', 'while', 'once', 'though', 'although', 'whether', 'because', 'since', 'as', 'whenever', 'until', 'before', 'after'] },
 
   // A pied-piped wh-phrase: the preposition travels with the wh-word ("with whom", "to what extent").
@@ -1460,8 +1449,7 @@ const rules: Rule[] = [
   { parent: 'NP', left: 'NP', right: 'SBAR', weight: 0.9, leftStarts: ['DT', 'PDT', 'PRP$', 'CD', 'NN', 'NNS', 'NNP', 'NNPS', 'JJ', 'JJR', 'JJS', 'NOM'] },
   // PTB II keeps the genitive clitic inside the possessor NP, not in a separate POSP.
   { parent: 'NP', left: 'NP', right: 'POS', weight: 0.9, chain: 'left' },
-  // A measure nominal takes a genitive modifier as its own specifier, and the measure word may
-  // itself be an adjective or a noun: "a week's worth of food".
+  // A measure takes the genitive as its own specifier, as in "a week's worth of food".
   { parent: 'NP', left: 'NP', right: 'NOM', weight: 0.5, leftHas: ['POS'] },
   { parent: 'NP', left: 'NP', right: 'ADJP', weight: 0.5, leftHas: ['POS'] },
   // A comma after a nominal is a clause boundary, so it only attaches when a tag or relative follows.
@@ -1491,8 +1479,7 @@ const rules: Rule[] = [
   { parent: 'VP', left: 'VBZ', right: 'VP', weight: 0.5, leftWords: auxiliaryVerbs },
   { parent: 'VP', left: 'VBD', right: 'VP', weight: 0.5, leftWords: auxiliaryVerbs },
   { parent: 'VP', left: 'VBP', right: 'VP', weight: 0.5, leftWords: auxiliaryVerbs },
-  // A verb followed by an infinitival verb phrase: "she wants to go", "she seems to know".
-  // Control and raising differ in meaning, not in the shape of the drawing.
+  // Control ("wants to go") and raising ("seems to know") share this infinitival structure.
   { parent: 'VP', left: 'VB', right: 'VP', weight: 0.35, rightStarts: ['TO'] },
   { parent: 'VP', left: 'VBZ', right: 'VP', weight: 0.35, rightStarts: ['TO'] },
   { parent: 'VP', left: 'VBD', right: 'VP', weight: 0.35, rightStarts: ['TO'] },
@@ -1502,8 +1489,7 @@ const rules: Rule[] = [
   { parent: 'VP', left: 'VBZ', right: 'VP', weight: 0.45, rightStarts: ['VBG'] },
   { parent: 'VP', left: 'VBD', right: 'VP', weight: 0.45, rightStarts: ['VBG'] },
   { parent: 'VP', left: 'VBP', right: 'VP', weight: 0.45, rightStarts: ['VBG'] },
-  // A bare verb complement is the causative and perception pattern. This is one of the few
-  // genuinely closed grammatical classes: "let/make/help/see/hear/watch/feel + object + V".
+  // Only a small set of causative and perception verbs licenses object + bare verb.
   { parent: 'VP', left: 'VB', right: 'VP', weight: 0.8, leftWords: bareComplementVerbs },
   { parent: 'VP', left: 'VBZ', right: 'VP', weight: 0.9, leftWords: bareComplementVerbs },
   { parent: 'VP', left: 'VBD', right: 'VP', weight: 0.9, leftWords: bareComplementVerbs },
@@ -1545,8 +1531,8 @@ const rules: Rule[] = [
   { parent: 'ADVP', left: 'CD', right: 'RB', weight: 0.25, rightWords: ["o'clock"] },
   { parent: 'ADVP', left: 'QP', right: 'RB', weight: 0.25, rightWords: ["o'clock"], leftHas: ['CD', 'QP'] },
   prepositionClock,
-  // A stranded preposition has no object: "the bed was slept in", "who did she speak with".
-  // A negation before a nominal: "not a book but a pen".
+  // Allow stranded prepositions ("who did she speak with") and negated nominals ("not a book
+  // but a pen").
   focusedNominal,
   { parent: 'NP', left: 'ADVP', right: 'NP', weight: 0.6, leftWords: ['not'] },
   // An echo question keeps its wh-phrase in place: "she saw what".
@@ -1559,8 +1545,8 @@ const rules: Rule[] = [
   { parent: 'ADVP', left: 'CC', right: 'RB', weight: 0.5, leftWords: ['or', 'and'], rightWords: ['not'] },
   { parent: 'SQ', left: 'SQ', right: 'ADVP', weight: 0.6, chain: 'left' },
   { parent: 'SQ', left: 'SQ', right: 'SBAR', weight: -0.5, chain: 'left' },
-  // The subject and predicate that follow a fronted operator: "is (she happy)",
-  // "(isn't) (she happy)". Priced above a declarative so a statement never becomes a question.
+  // Rank the subject and predicate after a fronted operator below a declarative to avoid false
+  // questions.
   { parent: 'SQ', left: 'NP', right: 'VP', weight: 2.6 },
   { parent: 'SQ', left: 'NP', right: 'ADJP', weight: 2.9 },
   { parent: 'SQ', left: 'NP', right: 'PP', weight: 3.0 },
@@ -1580,13 +1566,12 @@ const rules: Rule[] = [
   { parent: 'TMP', left: 'DT', right: 'NN', weight: 0.2, leftWords: [...timeModifiers], rightWords: [...timeNouns] },
   { parent: 'TMP', left: 'DT', right: 'NNS', weight: 0.2, leftWords: [...timeModifiers], rightWords: [...timeNouns] },
   { parent: 'VP', left: 'VP', right: 'TMP', weight: 0.5, chain: 'left' },
-  // A double-object frame needs exactly one existing object, without an intervening clause.
-  // A participle takes its object inside its own phrase: "having finished the work".
+  // Double objects require one existing local object. A participle keeps its own object, as in
+  // "having finished the work".
   { parent: 'VP', left: 'VP', right: 'NP', weight: 0.7, chain: 'left', leftStarts: ['VBN', 'VBG'], leftLacks: ['NP', 'SBAR', 'PP'] },
   { parent: 'VP', left: 'VP', right: 'NP', weight: 1.4, chain: 'left', needsObject: true, rightNotNominative: true, rightStarts: ['DT', 'PRP$', 'PRP', 'PDT', 'CD', 'NN', 'NNS', 'NNP', 'NNPS'] },
 
-  // Questions: a fronted auxiliary heads SQ, and a wh-phrase makes it SBARQ. A declarative S
-  // wraps either, so the drawn root stays S for every sentence.
+  // Wrap questions in S. A fronted auxiliary heads SQ, and a WH phrase adds SBARQ.
   { parent: 'SQ', left: 'MD', right: 'SQ', weight: 1.0, chain: 'right' },
   { parent: 'SQ', left: 'VBD', right: 'SQ', weight: 1.2, chain: 'right', leftWords: operatorWords },
   { parent: 'SQ', left: 'VBZ', right: 'SQ', weight: 1.2, chain: 'right', leftWords: operatorWords },
@@ -1622,9 +1607,8 @@ const complementizers = new Set(['that', 'if', 'whether', 'because', 'although',
 // The "[adjunct] , clause" shape, which ends a matrix clause rather than a relative.
 function isFrontedClause(node: RawNode): boolean {
   const [prefix, body, stop] = node.children;
-  // A subject relative supplies the subject for its first predicate.
-  // A second finite clause with a fresh subject after ", and/but"
-  // cannot share that operator.
+  // A new subject after ", and" or ", but" prevents sharing the first relative's subject
+  // operator.
   if (prefix?.label === 'S' && prefix.children.at(-1)?.label === ',' && prefix.children[0]?.label === 'VP'
     && body?.label === 'CC' && independentPredicate(stop)) return true;
   if (!prefix || !body || (stop && (stop.label !== '.' || node.children.length !== 3))) return false;
@@ -1686,9 +1670,8 @@ function singleWord(node: RawNode | undefined) {
 }
 
 function attachmentPenalty(rule: Rule, left: RawNode, right: RawNode) {
-  // A genitive is a specifier. Prefer an attested nominal head over an
-  // adjective homograph. A following predicate can instead license
-  // contracted is/has, with the unmarked nominal as its subject.
+  // Prefer a noun after a genitive. A following predicate may instead license contracted is or
+  // has.
   const genitive = rule.left === 'NP' && left.children.at(-1)?.label === 'POS';
   if (genitive) {
     if (rule.right === 'ADJP' || rule.right === 'ADVP'
@@ -1724,8 +1707,7 @@ function attachmentPenalty(rule: Rule, left: RawNode, right: RawNode) {
   // Prefer participles and infinitives as fronted VP adjuncts. Finite
   // verbs and imperatives usually introduce the main assertion.
   if (rule.parent === 'ADJX' && rule.left === 'VP' && /^(?:VB|VBP|VBZ|VBD|MD)$/u.test(leftmostTag(left))) return 2;
-  // Avoid reaching out of a relative to attach a trailing PP to the
-  // matrix verb when the relative is still open at the right edge.
+  // Penalize matrix verb attachment of a trailing PP while the relative clause remains open.
   if (rule.parent === 'VP' && rule.left === 'VP' && rule.right === 'PP') {
     let tail = left.children.at(-1);
     while (tail && /^(?:NP|PP|ADVP)$/u.test(tail.label)) tail = tail.children.at(-1);
@@ -1899,9 +1881,8 @@ function datedGenitiveObject(verb: RawNode, object: RawNode): boolean {
   return /^(?:VB|VBD|VBZ|VBP)$/u.test(verb.label) && hasDatedNominalHead(object) && attestedLexicalVerb(leftmostWord(verb));
 }
 
-// An overt agent, a naming complement, or a time modifier before
-// a second finite predicate can identify a reduced passive. Keep the
-// ordinary past-tense VP in the chart for independent clauses.
+// Agents, naming complements and time modifiers can signal a reduced passive. Keep past-tense
+// alternatives.
 function reducedPassive(chart: Map<string, Cell>[][], keys: string[], hints: (Tag | undefined)[],
   start: number, split: number, end: number, nominal: RawNode, predicate: Cell, delimited = false): Cell | undefined {
   const [head, complement, extra] = predicate.node.children;
@@ -1932,9 +1913,8 @@ function reducedPassive(chart: Map<string, Cell>[][], keys: string[], hints: (Ta
     node: { label: 'VP', children: [passive, ...predicate.node.children.slice(1)] } };
 }
 
-// A to-infinitive modifying a nominal may have an open argument
-// ("something to read", "a chair to sit on"). Content nouns and
-// object control are distinct constructions, even with the same verb.
+// Infinitival relatives can have an open argument ("a chair to sit on"). Distinguish content
+// clauses and object control.
 // https://universaldependencies.org/en/dep/acl-relcl.html#infinitival-relatives
 function infinitiveRelativeSite(nominal: RawNode, modifier: RawNode) {
   if (infinitiveMarker(modifier) < 0 || !/^NNS?$/u.test(nominalHeadTag(nominal))) return;
@@ -2010,9 +1990,8 @@ function independentPredicate(clause: RawNode | undefined) {
   return first.children.find(part => /^(?:VBD|VBP|VBZ|MD)$/u.test(part.label));
 }
 
-// A reporting clause between two commas can interrupt a subject and
-// its predicate. Require its own subject and a finite, unsaturated
-// reporting or attitude predicate, excluding ordinary comma series.
+// Require a separate subject and an unsaturated finite reporting verb before splitting a
+// comma-delimited interruption.
 function reportingAside(clause: RawNode | undefined) {
   if (!clause || clause.children.length !== 2 || !independentPredicate(clause)) return false;
   let predicate = clause.children[1];
@@ -2052,9 +2031,8 @@ function invertedSubjectPreference(subject: RawNode, operatorCost: number) {
   const nominal = subject.children[0];
   const { vp } = relative;
   let preference = 0;
-  // Its own finite predicate and an open object slot license a contact
-  // relative ("the author she admires"). Waive its usual cost instead
-  // of giving the inverted predicate two subjects.
+  // A finite predicate with an open object licenses a contact relative ("the author she
+  // admires") without the usual penalty.
   if (relative.contact && nominal.label === 'NP') {
     const site = extractionSite(vp, true, nominal);
     if (site && (nominalObjectGap(nominal, site) || supportsObjectRelative(nominal, site)
@@ -2074,10 +2052,8 @@ function invertedSubjectPreference(subject: RawNode, operatorCost: number) {
   return preference;
 }
 
-// In an inverted question the auxiliary selects a verb form across
-// the entire subject, even if the subject ends in a relative clause.
-// Reward the split only when the relative already has a predicate
-// and can be complete without taking the next verb as its argument.
+// In inversion, match the auxiliary across a subject relative only if the relative has a
+// complete predicate.
 function invertedRelativePreference(question: RawNode, predicate: RawNode) {
   const [operator, subject] = question.children;
   if (question.children.length !== 2 || subject?.label !== 'NP') return 0;
@@ -2286,9 +2262,8 @@ function objectInfinitive(verb: string, clause: RawNode): boolean {
   return usableObject && selectsObjectInfinitive(verb);
 }
 
-// A controller can itself have a finite relative. Rank the possible
-// boundaries before closing INF: a lower selected infinitive ("who
-// wanted to stay") may be followed by the higher one ("to help").
+// Rank infinitive boundaries across a controller's relative clause, as in "who wanted to stay"
+// followed by "to help".
 function completedController(verb: string, object: RawNode) {
   const relative = finiteRelativeTail(object);
   if (!relative || !takesObjectControl(verb) && !(selectsInfinitive(verb) && selectsObjectInfinitive(verb))) return false;
@@ -2352,9 +2327,8 @@ function relativeAttachmentPenalty(left: RawNode, right: RawNode) {
   if (object?.label === 'SBAR' && /^WH/u.test(object.children[0]?.label)
     && /^NN/u.test(rightmostPreterminal(object).label) && /^(?:WHNP|WHPP)$/u.test(right.children[0]?.label)
     && /^(?:who|whose|whom|which|that)$/u.test(leftmostWord(right))) return 1.5;
-  // A relative adverb can modify the object of a PP, not just the
-  // immediately preceding direct object. Preserve indirect questions
-  // following an addressee ("asked the guide where ...").
+  // A relative adverb can modify a PP object. Preserve indirect questions after an addressee,
+  // as in "asked the guide where".
   if (right.children[0]?.label === 'WHADVP' && object) {
     const marker = leftmostWord(right);
     const nominal = object.label === 'PP' ? object.children.at(-1) : object;
@@ -2440,9 +2414,8 @@ function correlativePassivePredicate(chart: Map<string, Cell>[][], keys: string[
   const question = candidate.children[0];
   if (question?.label !== 'SQ' || keys.at(-1)?.includes('?')
     || !beWords.has(keys[middle + 1]) || !chart[middle + 2]?.[middle + 3]?.has('VBN')) return false;
-  // Either can coordinate a copular predicate and a passive predicate under one subject.
-  // A competing inversion here has mistaken the participial phrase for a subject and
-  // added a second nominal before the VP. An actual polar alternative has its own subject.
+  // A shared subject can coordinate a copular predicate with a passive. Require a separate
+  // subject for polar inversion.
   if (!question.children.some(part => part.label === 'VP') || question.children.filter(part => part.label === 'NP').length < 2
     || !keys.slice(start, middle).includes('either')) return false;
   const edge = /^[.!?]+$/u.test(keys[end - 1]) ? end - 1 : end;
@@ -2651,18 +2624,15 @@ export function parseTaggedSentence(input: string, pos?: PosLookup, dependencyWo
   return root;
 }
 
-// Use the full forms for lexical selection and inflection. Restore
-// the two surface words (gon + na, let + 's, etc.) before drawing.
-// Do this after fixed-expression segmentation so that indices refer
-// to the same overt tokens, even with multiple contractions.
+// Select full forms first. Restore contractions after fixed-expression segmentation to preserve
+// token indices.
 const spokenForms = new Map([
   ['gonna', ['going', 'to']], ['wanna', ['want', 'to']], ['gotta', ['got', 'to']],
   ["let's", ['let', 'us']], ['let’s', ['let', 'us']],
 ]);
 
-// Informal text can omit the apostrophe in a negative contraction.
-// Preserve the two original surface forms. "Cant" and "wont" are
-// also nouns, so require positive evidence of an auxiliary.
+// Require auxiliary evidence for unpunctuated "cant" or "wont" because both can be nouns.
+// Preserve the source spelling.
 function informalNegation(words: string[], i: number) {
   const word = words[i];
   if (/^(?:do|does|did|is|are|was|were|has|have|had|would|could|should|must|might|need|ought)nt$/iu.test(word)) return true;
@@ -2680,9 +2650,8 @@ const restartAuxiliary = (word: string) => auxiliaryWords.test(word) || /^'[sd]$
 function restartLength(words: string[], i: number) {
   const word = words[i];
   const subject = /^(?:i|we|he|she|they|you|it)$/iu.test(word);
-  // Strong boundaries can interrupt a function word or a short,
-  // still incomplete phrase. Match only an exact adjacent prefix.
-  // Restoration checks the actual tags on the resumed phrase.
+  // Match only an exact adjacent prefix across a restart. Check tags on the resumed phrase
+  // before restoring it.
   const determiner = /^(?:the|an?|my|your|his|her|its|our|their)$/iu.test(word);
   const connector = /^(?:and|or|but|to|that|than|if|in|of|for|with|from|by|at|on|as|because|until|when)$/iu.test(word);
   if (subject || connector || /^(?:what|where|why|how|who|which)$/iu.test(word)) {
@@ -2720,9 +2689,8 @@ function restartLength(words: string[], i: number) {
 }
 
 function parseSentenceWords(words: string[], pos?: PosLookup): RawNode {
-  // Missing apostrophes are common in speech transcripts. Prefer a
-  // grammatical possessive, including "its very first ..." and try a
-  // clitic only if the ordinary analysis fails or "been" follows.
+  // Prefer a possessive in transcripts. Try a clitic only after a failed parse or before
+  // "been".
   const clitic = (i: number) => {
     if (!/^its$/iu.test(words[i])) return false;
     const next = words[i + 1]?.toLowerCase() ?? '';
@@ -2838,9 +2806,8 @@ function parseSpoken(words: string[], pos: PosLookup | undefined, clitic: (i: nu
     function restore(node: RawNode) {
       for (let i = 0; i < node.children.length; i++) {
         const part = node.children[i];
-        // Restore at the first boundary between adjacent constituents,
-        // before descending. This keeps a pause inside "the, uh, book"
-        // with the nominal, and one between subject and verb on the clause.
+        // Place pauses at the first constituent boundary. Keep "the, uh, book" together and
+        // clause-level pauses outside.
         const aside = pauses.get(at);
         if (aside && part.children.length && !isTraceLabel(part.children[0].label)) {
           node.children.splice(i, 0, ...aside);
@@ -2912,9 +2879,8 @@ function gradedPredicate(modifier: RawNode, infinitive: RawNode): RawNode | unde
   }
 }
 
-// A transitive past form selected by be is a participle even when an
-// adverb separates it from the auxiliary. For a competing adjective
-// require evidence of an event or a verbal complement.
+// Be can select a participle across an adverb. For adjective homographs, require an event or
+// verbal complement.
 function participialPredicate(phrase: RawNode, auxiliary: RawNode, predicate: RawNode) {
   const be = leftmostWord(auxiliary);
   if (!beWords.has(be)) return;
@@ -2999,9 +2965,8 @@ function attachRelativeClause(parts: RawNode[], i: number, verb: string) {
   return true;
 }
 
-// A complete inverted question cannot itself be the subject of a
-// participle. In "Who did they think opened the gate?", the lower
-// object is already present and the missing subject belongs to opened.
+// In "Who did they think opened the gate?", the gap is the subject of "opened", whose object is
+// already present.
 function recoverQuestionSubject(root: RawNode) {
   const [front, lower, ...tail] = root.children;
   if (root.label !== 'S' || front?.label !== 'SBAR' || lower?.label !== 'VP'
@@ -3118,9 +3083,8 @@ function parseClauseSequence(words: string[], pos?: PosLookup): RawNode {
 
 const brackets = new Map([['(', 'R'], ['[', 'S'], ['{', 'C']]);
 
-// Relative word order inside a parenthetical does not turn it
-// into an independent question. A pied-piped preposition is part
-// of the WH phrase. Keep inverted and punctuated questions out.
+// Keep pied-piped prepositions inside parenthetical WH phrases. Exclude inverted or punctuated
+// questions.
 function parentheticalRelative(content: RawNode | undefined) {
   if (!content || !['SBAR', 'SBARQ'].includes(content.label) || content.children.length !== 2) return false;
   const [wh, clause] = content.children;
@@ -3135,10 +3099,7 @@ function nominalAside(content: RawNode | undefined) {
     && /^(?:including|excluding|such as)$/u.test(leftmostWord(content));
 }
 
-// A strong separator can introduce a nominal explanation ("two
-// tools: a hammer and a saw") or stand between a selector and its
-// complement. Require a complete complement up to the next stop.
-// Two independent clauses continue to use the ordinary SEQ rule.
+// A separator may introduce an explanation or complement. Keep independent clauses under SEQ.
 function introducedPhrase(chart: Map<string, Cell>[][], keys: string[], start: number, mark: number, end: number): Cell | undefined {
   const separator = chart[mark][mark + 1].get(':');
   if (!separator || end < keys.length && !/^[.!?。;]+$/u.test(keys[end])) return;
@@ -3269,9 +3230,8 @@ function parseChart(words: string[], pos: PosLookup, prefers?: CandidatePreferen
       if (rule.childWords && !(source.node.children.length === 1 && rule.childWords.includes(source.node.children[0].label.toLocaleLowerCase('en')))) continue;
       if (rule.parent === 'WHNP' && rule.child === 'WDT' && subtypeNominals.has(auxiliaryKey(words[end] ?? ''))
         && /^of$/iu.test(words[end + 1] ?? '')) continue;
-      // An auxiliary normally requires its complement. A copula in
-      // an embedded question can end the first conjunct ("who she is
-      // and where she lives"), with its predicate already fronted.
+      // An embedded copula may end a conjunct with a fronted predicate, as in "who she is and
+      // where she lives".
       if (rule.parent === 'VP' && source.node.children.length === 1 && auxiliaryWords.test(auxiliaryKey(source.node.children[0].label))) {
         const before = start > 0 ? words[start - 1].toLocaleLowerCase('en') : '';
         const licensed = rule.strandable || /^(?:to|will|would|can|could|may|might|shall|should|must|not|n't)$/u.test(before)
@@ -3287,9 +3247,8 @@ function parseChart(words: string[], pos: PosLookup, prefers?: CandidatePreferen
           || words[end] === ':' && ['"', '“', '‘'].includes(words[end + 1]);
         if (!licensed) continue;
       }
-      // Keep stranding available for relatives, passives and questions.
-      // An immediately following determiner strongly favours an overt
-      // complement over an empty PP followed by an unrelated noun phrase.
+      // Prefer an overt complement after a determiner. Allow stranding in relatives, passives
+      // and questions.
       const stranding = rule.parent === 'PP' && rule.child === 'IN' && end < words.length
         && (nominalDeterminer.test(keys[end]) || /^(?:(?:its|these|those)$|\d)/u.test(keys[end])) ? 3 : 0;
       const cell = { cost: source.cost + rule.weight + stranding, node: { label: rule.parent, children: [source.node] } };
@@ -3298,17 +3257,15 @@ function parseChart(words: string[], pos: PosLookup, prefers?: CandidatePreferen
     return changed;
   };
   const { hints, candidates } = tagHints(words, pos);
-  // The inflection lookup inherits verb and noun senses from a stem.
-  // Prefer direct adjectival evidence for an attributive -ing form or
-  // a modifier that could also be an adverb before a noun homograph.
+  // Prefer direct adjective evidence over inherited noun and verb senses for ambiguous
+  // modifiers.
   const objectModifier = keys.map((key, i) => i > 0 && /^(?:NN|NNS|JJ|VBG|RB)$/u.test(hints[i] ?? '')
     && /^(?:NNS?|VBZ)$/u.test(hints[i + 1] ?? '') && !auxiliaryWords.test(keys[i - 1])
     && fallbackHeadword(key, 'adjective') && !fallbackHeadword(key, 'verb')
     && (key.endsWith('ing') && !fallbackHeadword(key, 'noun')
       || hints[i + 1] !== 'NN' && fallbackHeadword(key, 'adverb')) && !!objectFrame(keys[i - 1]));
-  // A selector can license a finite clause with an -ing subject,
-  // with or without an overt complementizer. Keep a selected gerund
-  // available when the same governor also accepts that frame.
+  // Allow an -ing subject in a selected finite clause. Keep a gerund reading if the governor
+  // permits both.
   const activityClause = keys.map((key, i) => {
     if (!i || objectModifier[i] || !key.endsWith('ing') || !attestedLexicalVerb(key)) return false;
     const marked = keys[i - 1] === 'that';
@@ -3576,8 +3533,8 @@ function parseChart(words: string[], pos: PosLookup, prefers?: CandidatePreferen
         node: { label: 'NP', children: [first.node, cc.node, last.node] } });
     }
     if (length > 2 && length <= 5 && clockWithMeridiem(words[start], words[start + 1])) {
-      // In "the 8 pm train", the whole time modifies the nominal.
-      // In "at 8 pm the next day", the date in turn modifies the time.
+      // Time modifies the noun in "the 8 pm train". A date modifies time in "at 8 pm the next
+      // day".
       const time = chart[start][start + 2].get('NP');
       const rest = chart[start + 2][end];
       const head = rest.get('NOM');
@@ -3735,10 +3692,8 @@ function parseChart(words: string[], pos: PosLookup, prefers?: CandidatePreferen
           label: 'S', children: [...clause.node.children, stop.node],
         } });
       }
-      // A punctuated utterance has its own root. Reuse the completed
-      // span rather than treating the quoted subject as the subject of
-      // the reporting verb. In particular, preserve the boundary after
-      // a fronted dependent clause and before a final question tag.
+      // Keep the quoted subject inside its utterance, including after a fronted clause or
+      // before a question tag.
       if (stop && !partialQuote && !omitted && !fragment && !command && !question && bodyEnd > start + 3
         && words.slice(start + 1, bodyEnd).includes(',')) {
         const begin = start + 1;
@@ -3754,10 +3709,8 @@ function parseChart(words: string[], pos: PosLookup, prefers?: CandidatePreferen
         const report = reportedQuotation(words, pairs, chart, start + 1, quotedEnd);
         if (report) readings = new Map(readings).set('S', report);
       }
-      // Parenthesized author-year citations are nominal as a unit. Keep
-      // this reading local to the brackets, away from ordinary dates.
-      // Without inversion or a question mark, a parenthetic WH
-      // pronoun can itself be the subject of a copular clause.
+      // Keep author-year citations inside brackets. A parenthetic wh-pronoun can be a copular
+      // subject without inversion.
       if (bracket && start && quotedEnd >= start + 4 && /^(?:who|which)$/u.test(keys[start + 1])
         && beWords.has(keys[start + 2]) && !words[quotedEnd - 1].includes('?')) {
         const operator = chart[start + 1][start + 2].get('WHNP');
@@ -3857,9 +3810,8 @@ function parseChart(words: string[], pos: PosLookup, prefers?: CandidatePreferen
       const fronted = asClause && /^(?:that|whether|because|although|if|since)$/u.test(keys[start - 1])
         && /^(?:if|when|unless|though|after|before|since|while|because|although|as)$/u.test(leftmostWord(asClause.node))
         && independentPredicate(asClause.node.children[1]) ? asClause : undefined;
-      // A delimited secondary predicate may interrupt a subject and
-      // its finite verb. Require an adjective reading, not just a past
-      // participle, so that reduced passives remain noun modifiers.
+      // Require adjective evidence for a secondary predicate between subject and verb. Keep
+      // reduced passives with their noun.
       const following = hints[end] === 'RB' ? end + 1 : end;
       const predicate = /^(?:MD|VB[DPZ])$/u.test(hints[following] ?? '') || sameFormVerbs.has(keys[following])
         || hints[following] === 'VB' && keys.slice(0, start).some(word => doWords.has(word) || modalWords.has(word));
@@ -3886,9 +3838,8 @@ function parseChart(words: string[], pos: PosLookup, prefers?: CandidatePreferen
     for (let split = start + 1; split < end; split++) {
       const leftSpan = chart[start][split], rightSpan = chart[split][end];
       if (!rightSpan.size) continue;
-      // A preposition can introduce a gerund clause with a genitive
-      // subject. Require a verbal dependent, so "our waiting room"
-      // and "her painting of the lake" remain ordinary noun phrases.
+      // Require a verbal dependent for a gerund with a genitive subject. Keep "our waiting
+      // room" nominal.
       if (split >= start + 2 && (hasGenitive && keys[split - 1] === "'s" || split === start + 2
         && chart[start + 1][split].has('PRP$')) && chart[start][start + 1].has('IN')) {
         const gerund = rightSpan.get('VP');
@@ -3956,9 +3907,7 @@ function parseChart(words: string[], pos: PosLookup, prefers?: CandidatePreferen
         if (rule.parent === 'S' && rule.left === 'SBAR' && rule.right === 'VP'
           && (left.node.children[0]?.label === 'WHNP' && keys[start] === 'that'
             || infinitiveMarker(right.node) >= 0 && /^WH/u.test(left.node.children[0]?.label))) continue;
-        // A fronted clausal subject licenses a finite matrix verb. In
-        // particular a syncretic participle does not need an implicit
-        // auxiliary or a second subjectless clause here.
+        // A fronted clausal subject licenses a finite verb even if it looks like a participle.
         if (start === 0 && rule.parent === 'S' && rule.left === 'SBAR' && rule.right === 'VP'
           && !isPunctuation(keys[split - 1]) && left.node.children.some(part => independentPredicate(part))) {
           const head = right.node.children[0]?.label;
@@ -3972,9 +3921,8 @@ function parseChart(words: string[], pos: PosLookup, prefers?: CandidatePreferen
         if (rule.parent === 'SBARQ' && rule.left === 'WHNP' && rule.right === 'SQ' && beWords.has(keys[split])) {
           const [aux, subject, complement] = right.node.children;
           if (subject?.label === 'NP' && complement && split + 1 < end) {
-            // A progressive or an adjective following be can take
-            // the fronted subject. Only consider a bare apparent
-            // nominal here, never an independent overt pronoun.
+            // Consider a bare apparent nominal as the subject of a progressive or adjective
+            // after be. Exclude overt pronouns.
             const whole = rightSpan.get('VP');
             const predicate = whole?.node.children[1];
             if (whole && subject.children.length === 1 && subject.children[0].label === 'NN' && complement.label !== 'ADJP'
@@ -3993,9 +3941,8 @@ function parseChart(words: string[], pos: PosLookup, prefers?: CandidatePreferen
           }
         }
         if (rule.left === 'SQ' && rule.parent === 'SQ' && ['INF', 'SBAR'].includes(left.node.children.at(-1)?.label ?? '')) continue;
-        // Score a fronted clause at its comma, before an alternative
-        // grouping can discard it. The complementizer still needs a
-        // complete clause after the interruption.
+        // Score the fronted clause at its comma. Require a complete clause after the
+        // interruption.
         if (rule.parent === 'ADJX' && rule.left === 'SBAR' && rule.right === ',' && end < words.length
           && /^(?:that|whether)$/u.test(keys[start - 1]) && /^(?:IN|WRB)$/u.test(leftmostTag(left.node))) {
           right = { ...right, cost: right.cost - 1.2 };
@@ -4036,9 +3983,8 @@ function parseChart(words: string[], pos: PosLookup, prefers?: CandidatePreferen
             || !beWords.has(keys[start]) || left.node.children[1].label !== 'NP'
             || !selectsAdjectivalForClause(leftmostWord(headWord(degree.children[1])))) continue;
         }
-        // Do-support and modals select a bare verb. A homograph can
-        // also start an adjective or preposition phrase ("Do you like
-        // it?"), or close the subject of the question as a noun.
+        // Prefer a bare verb after do or a modal when a homograph could extend the subject or
+        // start another phrase.
         if (rule.parent === 'SQ' && rule.left === 'SQ' && (doWords.has(keys[start]) || modalWords.has(keys[start]))
           && /^(?:VB|VBP)$/u.test(rightSpan.get('VP')?.node.children[0]?.label ?? '') && chart[split][split + 1].has('VB')) {
           if (rule.right === 'ADJP' || rule.right === 'PP') continue;
@@ -4046,8 +3992,8 @@ function parseChart(words: string[], pos: PosLookup, prefers?: CandidatePreferen
             const subject = left.node.children.at(-1);
             const demonstrative = subject?.label === 'NP' && subject.children.length === 1 && subject.children[0].label === 'DT';
             const wh = start && doWords.has(keys[start]) && split + 1 === end && /^(?:what|which)$/iu.test(keys[start - 1]);
-            // A PP can still belong to the relative inside the subject.
-            // Do not use its low cost to turn its preposition into the matrix verb.
+            // A PP in a subject relative can be cheap to parse. Keep its preposition out of the
+            // matrix verb slot.
             const relative = subject?.label === 'NP' && finiteRelativeTail(subject);
             const alternative = relative ? Infinity : Math.min(rightSpan.get('ADJP')?.cost ?? Infinity, rightSpan.get('PP')?.cost ?? Infinity);
             const bare = Math.max(right.cost - 2, Math.min(right.cost, alternative - 0.2));
@@ -4059,9 +4005,8 @@ function parseChart(words: string[], pos: PosLookup, prefers?: CandidatePreferen
         if (rule.parent === 'SQ' && rule.right === 'ADJP' && rule.left === 'SQ') {
           if (start && chart[0][start].has('WHNP') && beWords.has(keys[start]) && left.node.children.length === 2
             && left.node.children[1].label === 'NP') {
-            // An open complement of a predicative adjective gives the
-            // fronted WH phrase a role. Do not absorb that adjective
-            // into a postmodifier of the subject or of its relative.
+            // Keep a predicative adjective whose open complement licenses the fronted WH
+            // phrase.
             const gap = copularArgumentSite({ label: 'SQ', children: [...left.node.children, right.node] }, chart[0][start].get('WHNP')?.node);
             const verbal = rightSpan.get('VP')?.node;
             if (gap && !(verbal && (leftmostTag(verbal) === 'VBG' && !selectsAdjectivalForClause(keys[split])
@@ -4105,9 +4050,8 @@ function parseChart(words: string[], pos: PosLookup, prefers?: CandidatePreferen
               && pos(auxiliaryKey(headWord(nominal).label))?.some(([part]) => part === 'noun')) continue;
           }
         }
-        // A plural lexical subject or an intervening quantifier can
-        // obscure a finite main or relative verb. Keep bare forms
-        // available in small clauses and infinitival complements.
+        // Check for a finite verb after plural subjects or quantifiers. Allow bare verbs in
+        // small clauses and infinitives.
         if ((rule === subjectVerbRule || rule === contactRelativeRule) && right.node.children[0]?.label === 'VB'
           && ((start === 0 || rule === contactRelativeRule || activityClause[start] && compounds[start]
             || /^(?:,|who|whom|which|that)$/u.test(keys[start - 1])
@@ -4134,15 +4078,13 @@ function parseChart(words: string[], pos: PosLookup, prefers?: CandidatePreferen
             || !demonstrative && compound && nominalHeadTag(left.node) === 'NNS' && /^VB[PD]$/u.test(leftmostTag(right.node)))) {
             right = { ...right, cost: right.cost - 3 };
           }
-          // A bare form between two plurals may be their predicate,
-          // not a noun in a compound subject. Require a compatible
-          // object frame and independently supported noun readings.
+          // Read a bare form between plurals as a predicate only with a matching object frame
+          // and two attested noun readings.
           if (hints[split - 1] === 'NNS' && /^(?:VB|VBP|VBD)$/u.test(right.node.children[0]?.label)
             && isPluralSubject(left.node) && attestedLexicalVerb(keys[split])) {
             const arg = right.node.children[1];
-            // An attested plural modifier plus a noun may be the
-            // entire subject of a following singular verb. Do not
-            // consume that verb's own arguments as a compound object.
+            // A plural modifier and noun can form one singular subject. Preserve the following
+            // verb's arguments.
             const competing = split + 1 < end && chart[split + 1][split + 2].has('VBZ')
               && chart[split][split + 1].has('NN') && pluralModifiers.has(keys[split - 1])
               || split === start + 1 && keys[start - 1] === 'that' && chart[start][split].has('VBZ')
@@ -4228,9 +4170,8 @@ function parseChart(words: string[], pos: PosLookup, prefers?: CandidatePreferen
         }
         if (rule.parent === 'VP' && rule.left === 'VP' && rule.right === 'SBAR'
           && right.node.children[0]?.label === 'NP' && right.node.children.some(isFiniteVerbPhrase)) {
-          // A verb with a complete clausal complement cannot also
-          // select a second unmarked finite clause. Keep a contact
-          // relative with the noun inside the first complement.
+          // Keep a contact relative inside the first complement. Exclude a second unmarked
+          // finite complement.
           const last = left.node.children.at(-1);
           const clause = last?.label === 'SBAR' ? last.children.find(part => part.label === 'S') : last;
           if (independentPredicate(clause) || isThatDemonstrative(last)) continue;
@@ -4300,9 +4241,8 @@ function parseChart(words: string[], pos: PosLookup, prefers?: CandidatePreferen
               }
             }
           }
-          // After WH + be, an adjective followed by an infinitive
-          // supplies the predicate. A bare lower-case adjective is
-          // weak evidence for an intervening inverted subject.
+          // After WH + be, prefer an adjective with an infinitive as predicate over a bare
+          // adjective as subject.
           if (start && split === start + 2 && predicate && infinitiveMarker(predicate) >= 0
             && chart[0][start].has('WHNP') && left.node.children[1]?.children[0]?.label === 'NN'
             && chart[start + 1][split].has('JJ') && chart[start + 1][end].has('ADJP')
@@ -4369,9 +4309,8 @@ function parseChart(words: string[], pos: PosLookup, prefers?: CandidatePreferen
           && (rule.parent === 'SBARQ' || rule.parent === 'SBAR' && finiteClause(right.node))) {
           right = { ...right, cost: right.cost - 1.4 };
         }
-        // A reduced embedded question can end with its WH phrase.
-        // Require a selecting head and a right boundary, leaving a
-        // following overt clause to the ordinary SBAR productions.
+        // A reduced embedded question can end in WH only after a selecting head and before a
+        // boundary.
         if (rule.right === 'WHADVP' && /^(?:VP|NP|ADJP)$/u.test(rule.parent)) {
           if (end < words.length && !isPunctuation(words[end]) && !/^(?:and|but|or)$/u.test(keys[end])) continue;
           if (rule.left === 'ADJP' && left.node.children.at(-1)?.label === 'ADJP') continue;
@@ -4439,9 +4378,8 @@ function parseChart(words: string[], pos: PosLookup, prefers?: CandidatePreferen
         if (rule.parent === 'NP' && rule.rightHeadWords?.includes('of') && !right.node.children.some(child => child.label === 'NP')) continue;
         if (rule.parent === 'NP' && rule.right === 'PRN' && nominalAside(right.node.children[1])
           && /^NN/u.test(nominalHeadTag(left.node))) {
-          // A parallel aside on each conjunct or a singular subject
-          // relative after "and" favours the nearest conjunct. A shared
-          // plural relative still modifies the coordination.
+          // Parallel asides and singular relatives favor the nearest conjunct. Shared plural
+          // relatives modify the coordination.
           const [prior, cc, last] = left.node.children.slice(-3);
           const aside = right.node.children[1];
           const earlier = prior?.children.at(-1);
@@ -4474,11 +4412,8 @@ function parseChart(words: string[], pos: PosLookup, prefers?: CandidatePreferen
           }
         }
         if (rule.parent === 'ADJP' && rule.right === 'VP' && rule.leftHas?.includes('RB') && rightmostWord(left.node) !== 'enough') continue;
-        // A bare amount after a complete VP can express extent or
-        // frequency. Keep a genuine object with a transitive verb.
-        // A post-object adverb may have an adjectival reading in the
-        // dictionary. Prefer the adjunct at a predicate boundary, except
-        // after a verb that licenses a secondary predicate.
+        // Treat a trailing amount or adverb as an adjunct unless the verb selects an object or
+        // secondary predicate.
         if (rule.parent === 'VP' && rule.left === 'VP' && rule.right === 'ADVP' && end === split + 1
           && rightSpan.has('ADJP') && !rightSpan.has('VP') && !rightSpan.has('PRT') && !rightSpan.has('IN')
           && left.node.children.at(-1)?.label === 'NP' && (activityClause[start] || /^VB/u.test(hints[start] ?? ''))
@@ -4572,21 +4507,18 @@ function parseChart(words: string[], pos: PosLookup, prefers?: CandidatePreferen
           && end === split + 2 && leftmostTag(right.node) === 'JJ' && /^NNS?$/u.test(nominalHeadTag(right.node))) {
           right = { ...right, cost: Math.min(1.1, right.cost) };
         }
-        // A mass noun can also be a bare or plural verb. When a verb
-        // with no intransitive frame precedes it and a finite predicate
-        // follows, keep the nominal as its object ("needed support").
+        // Prefer a mass object between a strictly transitive verb and a finite predicate, as in
+        // "needed support".
         if (rule.parent === 'VP' && rule.right === 'NP' && /^VB/u.test(rule.left)
           && end === split + 1 && end < words.length && rightSpan.has('VB') && nominalHeadTag(right.node) === 'NN'
           && (chart[end][end + 1].has('VBD') || chart[end][end + 1].has('MD'))
           && needsVerbComplement(keys[start]) && !selectsFiniteClause(keys[start])) right = { ...right, cost: right.cost - 2 };
-        // A bare VP cannot begin with a modal or an exclusively
-        // tensed form. Keep homographs with a participle or base
-        // reading available to causatives and perception verbs.
+        // Exclude modal and finite-only verbs from bare VPs. Allow base and participle readings
+        // after causatives or perception verbs.
         if (rule.leftWords === bareComplementVerbs) {
           const tag = right.node.children[0]?.label;
-          // Perception and causative verbs normally require an object
-          // before a bare predicate. Preserve help, let, and genuine
-          // extractions. A lone mass noun can be the entire complement.
+          // Require an object before a bare predicate unless the verb is help or let, or
+          // extraction licenses a gap.
           if (tag === 'VB' && rightSpan.has('NP') && end === split + 1 && firstWh < 0
             && !/^(?:help|helps|helped|let|lets|let's|lets us|have|has|had)$/u.test(keys[start])
             && (end === words.length || isPunctuation(keys[end]))) right = { ...right, cost: right.cost + 2.4 };
@@ -4645,9 +4577,8 @@ function parseChart(words: string[], pos: PosLookup, prefers?: CandidatePreferen
         }
         if (rule.leftStarts && !rule.leftStarts.includes(leftmostTag(left.node))) continue;
         if (rule.leftNoStart && rule.leftNoStart.includes(leftmostTag(left.node))) continue;
-        // A determiner can hide the initial NP of a contact relative.
-        // Avoid reading it as an introductory adjunct before a second
-        // subject. Preserve the candidate for fragments and restarts.
+        // Preserve a determiner-led NP before a contact relative, including in fragments and
+        // restarts.
         if (rule.leftNoStart && left.node.children[0]?.label === 'NP'
           && right.node.children[0]?.label === 'NP' && right.node.children.some(isFiniteVerbPhrase)) {
           left = { ...left, cost: left.cost + 1.5 };
@@ -4680,9 +4611,8 @@ function parseChart(words: string[], pos: PosLookup, prefers?: CandidatePreferen
               && hints[split] === 'JJ') right = { ...right, cost: right.cost - 1.8 };
           }
         }
-        // A wh-determiner takes a nominal, never a separate subject or a second determiner.
-        // Keep an overt count noun inside the quantity question.
-        // An adverbial "how often" has no such noun.
+        // Keep count nouns inside quantity questions. An adverbial "how often" requires no
+        // nominal.
         if (rule.parent === 'WHNP' && rule.left === 'WRB' && keys[start] === 'how'
           && /^(?:many|much|few|little)$/u.test(keys[split]) && end >= split + 2
           && /^NN/u.test(nominalHeadTag(right.node))) right = { ...right, cost: right.cost - 1.6 };
@@ -4704,9 +4634,8 @@ function parseChart(words: string[], pos: PosLookup, prefers?: CandidatePreferen
         // A relative clause ends at its verb phrase; a following ", main clause" is not part of it.
         if (rule.rightNoFronted && isFrontedClause(right.node)) continue;
         if (rule === temporalObject) {
-          // A time phrase inside a PP is a regular nominal object.
-          // Do not promote an adjunct across a potential extraction site.
-          // Even a relative without an overt operator can end in verb + P.
+          // Keep temporal PP objects nominal. Even a contact relative can end in a verb and a
+          // stranded preposition.
           if (start && chart[start - 1][start].has('VP') && (firstWh >= 0 && firstWh < start
             || !chart[start - 1][start].has('NOM') || selectsPrepositionalVerb(keys[start - 1], keys[start]))) continue;
           right = { ...right, node: { ...right.node, label: 'NP' } };
@@ -4753,9 +4682,8 @@ function parseChart(words: string[], pos: PosLookup, prefers?: CandidatePreferen
             right = { cost: right.cost + participle.cost - finite.cost, node: { label: 'VP', children: [participle.node, ...right.node.children.slice(1)] } };
           }
         }
-        // A modal or do requires the base form, even with a negator
-        // and pre-verbal adverbs. Avoid reinterpreting a plural object
-        // as the tensed predicate when a bare reading is available.
+        // Prefer a base verb after a modal or do, even across negation or adverbs. Preserve
+        // plural objects.
         if (rule === preverbalAdverb && start && split > start + 1 && leftmostTag(right.node) === 'VBZ') {
           const operator = auxiliaryKey(keys[start - 1], keys[start] === "n't");
           if ((modalWords.has(operator) || doWords.has(operator) || operator === 'to')
@@ -4867,9 +4795,8 @@ function parseChart(words: string[], pos: PosLookup, prefers?: CandidatePreferen
         }
         if (rule.parent === 'VP' && rule.left === 'VP' && rule.right === 'NP' && rule.leftStarts?.includes('VBN')) {
           if (left.node.children[contentHeadIndex(left.node)]?.label === 'VP') continue;
-          // Prefer the entire object over a stray adjective followed by
-          // a second complement. A heavy object with its own determiner
-          // can still follow a genuine predicate adjective.
+          // Prefer a complete object unless a predicate adjective precedes a heavy object with
+          // its own determiner.
           const modifier = left.node.children.at(-1);
           if (modifier && /^(?:ADJP|ADVP)$/u.test(modifier.label) && /^NN/u.test(leftmostTag(right.node))) {
             const nominal = chart[split - terminalCount(modifier)][end].get('NP');
@@ -4908,10 +4835,8 @@ function parseChart(words: string[], pos: PosLookup, prefers?: CandidatePreferen
           && leftmostWord(left.node) === 'around' && rightmostWord(right.node) === 'time'
           && /^(?:this|that)$/u.test(leftmostWord(right.node)) ? -1.4 : 0;
         let participialPreference = 0;
-        // A genitive inside the object or a PP can still select a
-        // nominal gerund. Don't strand the possessor before a new VP.
-        // A contracted auxiliary, or a gerund taking its own direct
-        // object, keeps its verbal reading.
+        // Keep a genitive with its nominal gerund. Contractions and gerunds with a direct
+        // object stay verbal.
         if (hasGenitive && keys[split - 1] === "'s" && rule.right === 'VP'
           && right.node.children[0]?.label === 'VBG' && rightmostPreterminal(left.node).label === 'POS'
           && (chart[split][split + 1].has('NN') && right.node.children.slice(1).every(child => child.label === 'PP')
@@ -5090,9 +5015,8 @@ function parseChart(words: string[], pos: PosLookup, prefers?: CandidatePreferen
         }
       }
     }
-    // A negative clitic travels with the fronted operator. Keeping
-    // both leaves in the same SQ allows a nominal predicate to follow
-    // the subject, just as in the uncontracted positive question.
+    // Keep a negative clitic with its fronted operator in SQ so a nominal predicate can follow
+    // the subject.
     if (length >= 3 && keys[start + 1] === "n't" && beWords.has(keys[start])
       && (!start || chart[0][start].has('WHNP') || chart[0][start].has('WHADVP') || /^[“"]$/u.test(words[start - 1]))) {
       const head = chart[start][start + 1];
@@ -5104,9 +5028,7 @@ function parseChart(words: string[], pos: PosLookup, prefers?: CandidatePreferen
         node: { label: 'SQ', children: [verb.node, clitic.node, subject.node] },
       });
     }
-    // The same pronominal inversion can stand on its own or close
-    // a coordination. Require a boundary on both sides to avoid
-    // cutting off the predicate of a full question or a comma tag.
+    // Require boundaries around pronominal inversion to preserve full questions and comma tags.
     if (length === 3 && (keys[start + 1] === "n't" || keys[end - 1] === 'not')
       && (!start || /^(?:and|or|but|yet|why|["“‘])$/u.test(keys[start - 1]))
       && (end === words.length || /^(?:[.!?]+|,|and|or|but|["”’])$/u.test(keys[end]))) {
@@ -5117,16 +5039,16 @@ function parseChart(words: string[], pos: PosLookup, prefers?: CandidatePreferen
     while (close(start, end)) { /* unary closure */ }
     const nominalRelative = nominalRelativeWithBareObject(chart, words, pos, start, end);
     if (nominalRelative) chart[start][end].set('NP', nominalRelative);
-    // A possessor NP ending in the genitive clitic takes the following nominal:
-    // (NP (NP John (POS 's)) (NN book)). No other NP NOM sequence is a possessive.
+    // A possessive needs a genitive clitic on the first NP, as in (NP (NP John (POS 's)) (NN
+    // book)).
     if (end - start >= 3) for (let middle = start + 1; middle < end; middle++) {
       const left = chart[start][middle].get('NP'), right = chart[middle][end].get('NOM');
       if (!left || !right || rightmostPreterminal(left.node).label !== 'POS') continue;
       put(start, end, 'NP', { cost: left.cost + right.cost + 0.9, node: { label: 'NP', children: [left.node, right.node] } });
     }
     let coordinated = false;
-    // Coordination keeps the conjuncts and the conjunction as siblings, as in PTB. A clausal
-    // coordination is the ordinary reading, so it costs less than a nominal one.
+    // Keep conjuncts and their coordinator as PTB siblings. Prefer clausal coordination over
+    // nominal coordination.
     if (end - start >= 3) for (let middle = start + 1; middle < end - 1; middle++) {
       if (chart[middle][middle + 1].has(':') && /^(?::|—|--|–)$/u.test(keys[middle])) {
         const phrase = introducedPhrase(chart, keys, start, middle, end);
@@ -5567,9 +5489,8 @@ function selectChartRoot(
       const resumed = chart[i + 1][words.length].get('S');
       if (!resumed || !finiteClause(resumed.node)) continue;
       let complete = chart[0][i].get('S') ?? chart[0][i].get('SBAR');
-      // Speech can restart before an auxiliary receives its complement.
-      // Only recover an overt subject + finite auxiliary when the
-      // resumption itself is a full clause and the chart failed.
+      // Recover an interrupted subject and finite auxiliary only after chart failure and before
+      // a complete restart.
       if (!complete && i >= 2 && restartAuxiliary(auxiliaryKey(words[i - 1]))) {
         const span = chart[i - 1][i];
         const auxiliary = span.get('MD') ?? span.get('VBD') ?? span.get('VBP') ?? span.get('VBZ');
@@ -5595,9 +5516,8 @@ function selectChartRoot(
   }
   // Prefer an explicit closing comma to swallowing the matrix subject into a fronted adjunct.
   const clauseStart = chart[0][1].has('CC') && /^(?:and|but|or|yet|so)$/iu.test(words[0]) && words.length > 2 ? 1 : 0;
-  // A short calendar adjunct need not be comma-delimited. Require
-  // an overt new subject, and keep a finite predicate outside a
-  // genuine relative ("Every day we spend together is special").
+  // A calendar adjunct needs a new subject. Keep the matrix verb outside a relative, as in
+  // "Every day we spend together is special".
   for (let i = clauseStart + 1; i <= clauseStart + 3 && i < words.length - 1; i++) {
     if (!/^(?:i|you|he|she|we|they|it|the|my|your|his|her|our|their)$/iu.test(words[i])) continue;
     const time = calendarAdjunct(chart, words, clauseStart, i);
@@ -5670,9 +5590,7 @@ function selectChartRoot(
       && !words.slice(clauseStart, comma).includes(',')
       && !/^(?:if|when|whenever|unless|although|though|whereas|while|because|whether|that)$/u.test(leftmostWord(prep.node));
     const hasMatrixPredicate = independentPredicate(matrix.node);
-    // Respect the chart's complete opening adjunct when it licenses a
-    // purpose infinitive over a competing PP, or when the following
-    // relative needed a new boundary (including a fronted wh-clause).
+    // Keep a complete opening adjunct when it supports purpose or restores a relative boundary.
     const cc = clauseStart ? chart[0][1].get('CC') : undefined;
     const prefix = cc ? [cc.node] : [];
     const time = calendarAdjunct(chart, words, clauseStart, comma);
@@ -5924,9 +5842,7 @@ function selectChartRoot(
     const fragment = infinitivalHeading ?? isolatedClause ?? name ?? list ?? wh ?? interjection ?? (knownAdverb ? adverbial : undefined) ?? heading ?? wholePhrase;
     if ((!best || infinitivalHeading || isolatedClause || name || list || wh || reply) && fragment) best = { cost: fragment.cost, node: { label: 'FRAG', children: [fragment.node, ...(stop ? [stop.node] : [])] } };
   }
-  // Consecutive utterances can have independent attributions.
-  // Only split at the outer boundary of a complete quote, never
-  // between a quote and a following reporting clause.
+  // Split at the outer edge of a complete quote and keep a following attribution with it.
   const firstEnd = pairs.get(0);
   if (!best && firstEnd && !brackets.has(words[0])) {
     for (let next = firstEnd + 1; next < words.length - 1; next++) {
@@ -6006,9 +5922,8 @@ function nominalRelativeWithBareObject(chart: Map<string, Cell>[][], words: stri
   const verbWord = auxiliaryKey(words[end - 2]);
   const action = [verbWord, ...fallbackLemmas(verbWord, 'verb')].some(lemma => objectActions.has(lemma)
     || pursuitActions.has(lemma) || nominalRelativeActions.has(lemma));
-  // A following finite verb supports a bare plural or mass object
-  // ("who bought tickets returned", "who like music left"). A bridge
-  // verb may instead introduce a complete clause ("who said prices fell").
+  // A finite verb can follow a bare object ("who bought tickets returned") or complete a bridge
+  // clause ("who said prices fell").
   const nextVerb = end < words.length && (chart[end][end + 1].has('VBD') || chart[end][end + 1].has('MD'));
   const finalPast = nextVerb && chart[end][end + 1].has('VBD') && (!words[end + 1] || isPunctuation(words[end + 1]));
   const transitive = nextVerb && !auxiliaryWords.test(verbWord) && !propositionalNoun.test(auxiliaryKey(words[markerAt - 1]))
@@ -6094,9 +6009,8 @@ export function hasMatrixObjectAfterBareRelativeVerb(clause: RawNode) {
   return Boolean(vp?.children.length === 1 && /^VB/u.test(vp.children[0].label));
 }
 
-// A relative may absorb both the matrix verb and the subject after
-// "before", leaving the last verb as a spurious root. Require two
-// independently complete chart spans before moving the boundary.
+// Require two complete chart spans before moving a relative boundary past the matrix verb and a
+// "before" subject.
 function relativeBeforeAdjunct(chart: Map<string, Cell>[][], words: string[], end: number, best?: RawNode, stop?: Cell, start = 0) {
   if (best?.label !== 'S') return;
   const first = best.children[0];
@@ -6403,8 +6317,8 @@ function leadingQuotation(words: string[], end: number | undefined, chart: Map<s
   return { cost: matrix.cost + phrase.cost + (separator?.cost ?? 0), node: { label: matrix.node.label, children: [speech, ...body] } };
 }
 
-// Base nominals are folded into the NP so prenominal material is flat, as in PTB II.
-// Place traces after building the clause that contains them.
+// Flatten prenominal material into the NP per PTB II. Insert traces after building their
+// clause.
 const whLabels = new Set(['WHNP', 'WHADVP', 'WHADJP', 'WHPP', 'WDT', 'WP', 'WP$', 'WRB']);
 const complementLabels = new Set(['NP', 'PP', 'SBAR', 'S', 'ADJP', 'PRP']);
 
@@ -6489,8 +6403,8 @@ function particleWithLocativeObject(vp: RawNode) {
 
 const adjunctPrepositions = new Set('after at before during in inside near on outside under with'.split(' '));
 
-// A model may omit PTB's -TMP function tag. Recover only a calendrical
-// modifier in a potential object gap, never a bare duration or "the day".
+// Recover missing -TMP only for calendar modifiers in potential object gaps. Exclude bare
+// durations and "the day".
 function calendarModifier(node: RawNode) {
   if (node.label !== 'NP' || node.children.length > 3) return false;
   const day = leftmostWord(headWord(node));
@@ -6516,9 +6430,8 @@ function likelyObjectGap(word:string) {
     objectActions.has(lemma) || plainObjectVerbs.has(lemma) || nominalRelativeActions.has(lemma) || pursuitActions.has(lemma) || /^(?:file|get|meet|win)$/u.test(lemma));
 }
 
-// The chart can attach the second subject and bare predicate outside
-// the question. Only extend an existing object gap across two matching
-// frames. A second operator, a finite verb or an overt object blocks this.
+// Extend one object gap across matching frames unless a second operator, finite verb or overt
+// object intervenes.
 export function sharedQuestion(node: RawNode): RawNode | undefined {
   if (node.label!=='S' || node.children[1]?.label!=='CC') return;
   const [first, join, right, ...stop] = node.children;
@@ -6601,9 +6514,8 @@ function prepositionGap(site: RawNode) {
   return ['PP', 'ADVP', 'ADJP', 'PRT'].includes(site.label);
 }
 
-// The complement of a predicative adjective can contain the open
-// argument. Follow only an overt infinitive, a selected content
-// clause, or a stranded preposition. Do not search inside nominals.
+// Seek gaps in an adjective's infinitive, selected clause or stranded preposition. Skip nominal
+// interiors.
 function copularArgumentSite(frame: RawNode, wh?: RawNode): RawNode | undefined {
   const predicate = frame.children.find(part => part.label === 'ADJP' || part.label === 'PP');
   if (!predicate || frame.children.some(part => part.label === 'VP' || part.label === 'CC')) return;
@@ -6679,9 +6591,8 @@ function extractionSite(vp: RawNode, overtObject = false, wh?: RawNode, shared =
   if (nested) {
     const complement = vp.children.filter(child => child !== wrapped && ['NP', 'PP', 'SBAR', 'S'].includes(child.label) && !adverbialClause(vp, child));
     if (wrapped && !complement.length && wrapped.children.length === 2) return extractionSite(nested, true, wh, shared);
-    // A perception or causative verb admits two positions. The lower
-    // object may be extracted only when its subject is independently
-    // realized (including the patient of a passive).
+    // Extract the lower object of a perception or causative verb only if its subject is overt,
+    // including passive patients.
     if (verb && (leftmostTag(nested) === 'VB' && takesBareObject(verb)
       || leftmostTag(nested) === 'VBG' && selectsObjectActivity(verb))) {
       const promoted = selector?.label === 'VBN' && vp.children.some(part => part.label === 't' || isTraceLabel(part.label));
@@ -6811,8 +6722,8 @@ function temporalWh(wh: RawNode | undefined) {
   return leftmostWord(wh) === 'how' ? isDurationNoun(head) || head === 'times' : timeNouns.has(head);
 }
 
-// A time nominal can also be an argument ("which day did she choose").
-// Prefer an adjunct only for event timing or an already filled object.
+// Treat time nominals as adjuncts only for event timing or filled objects. "Which day did she
+// choose?" needs an argument.
 const timedEvents = new Set('arrive begin call close come compete depart die end finish graduate happen land leave meet occur open return sleep start stay stop wake work'.split(' '));
 function temporalWhSite(wh: RawNode | undefined, vp: RawNode, site: RawNode | undefined, passive: RawNode | undefined) {
   if (!temporalWh(wh)) return;
@@ -6840,8 +6751,7 @@ function copularGapSite(clause: RawNode, vp: RawNode | undefined): RawNode | und
   if (site.label === 'SQ' && site.children.filter(child => child.label === 'NP').length === 1 && !site.children.some(child => ['VP', 'ADJP', 'PP'].includes(child.label))) return site;
 }
 
-// A fronted predicate can leave its complement in situ. In "how easy
-// is it to read ...", the gap precedes the infinitive and belongs to be.
+// In "how easy is it to read", the predicate gap follows be and precedes the infinitive.
 function degreeCopula(wh: RawNode, clause: RawNode) {
   if (leftmostWord(wh) !== 'how' || !['ADJP', 'ADVP'].includes(wh.children[1]?.label)) return;
   const subject = clause.children.find(part => part.label === 'NP');
@@ -7125,9 +7035,8 @@ function nounHeadedPredicate(node: RawNode): RawNode | undefined {
   for (const child of node.children) { const match = nounHeadedPredicate(child); if (match) return match; }
 }
 
-// Without a comma a fronted condition can absorb the entire main
-// clause as a contact relative. Require a second finite subject–verb
-// pair, no selected missing argument and an independent chart boundary.
+// Split an unpunctuated condition only at a chart boundary with a second finite clause and no
+// argument gap.
 function recoverFrontedClause(input: string, root: RawNode) {
   const [marker, body, ...tail] = root.children;
   if (root.label !== 'SBAR' || marker?.label !== 'IN' || !independentPredicate(body)
@@ -7158,8 +7067,8 @@ export function recoverModelRelativeBoundary(input: string, root: RawNode) {
   const fronted = recoverFrontedClause(input,root);
   if (fronted) return fronted;
   const [modelSubject, modelPredicate, ...rest] = root.children;
-  // Some models bury the main verb in a relative after inverted do, or leave
-  // the final predicate outside SQ. Require a complete, aligned WH analysis.
+  // Require a complete, aligned WH analysis when a model buries the main verb or leaves it
+  // outside SQ.
   if (['SBARQ', 'SBAR'].includes(root.label) && modelSubject?.label === 'WHNP'
     && ['SQ', 'S'].includes(modelPredicate?.label) && doWords.has(leftmostWord(modelPredicate))
     && (rest.some(part => part.label === 'VP') || modelPredicate.children.length === 1
@@ -7228,9 +7137,8 @@ export function recoverModelRelativeBoundary(input: string, root: RawNode) {
   const vp = verbPhraseOf(body);
   if (!vp) return;
   const [relativeVerb, possibleMain, possibleObject] = vp.children;
-  // An isolated NP can hide the sentence's last finite verb inside
-  // its relative ("the student who is here left"). Require an already
-  // complete relative and the same independent matrix predicate.
+  // Recover a matrix verb inside a relative only if the relative is complete and an independent
+  // parse confirms the predicate.
   if (vp.children.length === 3 && whCategory === 'WHNP' && relativeVerb && /^VB/u.test(relativeVerb.label)
     && (possibleMain.label === 'NP' && possibleObject.label === 'S' && leftmostTag(possibleObject) === 'JJ'
       || possibleMain.label === 'ADVP' && locativeAdverb.test(leftmostWord(possibleMain))
@@ -7357,9 +7265,8 @@ function possibleFiniteSubject(node: RawNode) {
   return node.label === 'NP' && !(nominalHeadTag(node) === 'PRP' && /^(?:me|him|her|us|them)$/u.test(leftmostWord(node)));
 }
 
-// An incomplete temporal SBAR can trap the predicate in a subject NP,
-// leaving its own finite verb to take the extracted object. Require two
-// overt subjects, an open transitive predicate and an independent event.
+// Recover a predicate trapped in a temporal SBAR only with two subjects, an open transitive and
+// an independent event.
 function recoverWhTemporalClause(body: RawNode) {
   const [group, event] = body.children;
   if (body.children.length !== 2 || !['NP', 'S'].includes(group.label) || group.children.length !== 2
@@ -7419,8 +7326,7 @@ function recoverWhComplement(vp: RawNode) {
   if (isFiniteVerbPhrase(predicate)) recoverWhComplement(predicate);
 }
 
-// The noun governed by a fronted wh determiner may be isolated as a
-// FRAG. Require a complete inverted question on the far side of it.
+// Accept a WH determiner's noun as FRAG only before a complete inverted question.
 function recoverWhPreposition(root: RawNode) {
   const [wh, fragment, next] = root.children;
   const determiner = wh?.children[1];
@@ -7501,12 +7407,7 @@ function recoverModelQuestion(question: RawNode) {
     && directObjectFrames.has(leftmostWord(second))) second.label = 'VB';
 }
 
-/**
- * Adds movement traces and coindexes each with its antecedent. The pass runs after the tree is
- * complete because a trace's position depends on the clause shape: an object relative puts it at
- * the end of the verb phrase, a passive puts it in the object slot of the participle, and a
- * subject gap puts it at the left edge of the clause.
- */
+/** Insert coindexed traces after parsing, when the clause shape determines each gap. */
 export function indexMovement(root: RawNode, source: 'chart' | 'model' = 'chart'): RawNode {
   const pairs: { trace: RawNode; filler: RawNode; passive?: boolean }[] = [];
   const reserved = new Set<number>();
@@ -7567,8 +7468,8 @@ export function indexMovement(root: RawNode, source: 'chart' | 'model' = 'chart'
       }
       const clause = children.find(child => ['S', 'VP'].includes(child.label));
       const vp = clause ? verbPhraseOf(clause) : undefined;
-      // Indefinite person/thing pronouns cannot select a finite content clause.
-      // A finite clause with its own subject and an open argument licenses relative "that".
+      // After an indefinite pronoun, a finite clause with its own subject and an open argument
+      // licenses relative "that".
       const marker = children[0];
       if (insideNominal && previous && marker?.label === 'IN' && firstWord(marker)?.label.toLowerCase() === 'that'
         && clause?.label === 'S' && clause.children.some(child => child.label === 'NP')
@@ -7609,9 +7510,8 @@ export function indexMovement(root: RawNode, source: 'chart' | 'model' = 'chart'
         const hasSubject = clauseIsPhrase
           ? children.some(child => child !== clause && ['NP', 'PRP', 'EX'].includes(child.label))
           : clause.children.some(child => ['NP', 'PRP', 'EX'].includes(child.label));
-        // A fronted wh-subject leaves a subject gap, not an object gap.
-        // In an infinitival question the implicit subject is independent
-        // of the WH phrase. Both VP and S(VP) occur in parser output.
+        // A fronted WH subject leaves a subject gap. Infinitival VP and S(VP) questions have an
+        // independent implicit subject.
         const infinitival = !hasSubject && wh && infinitiveMarker(vp) >= 0;
         const subjectless = clause.label === 'S' && !hasSubject && !infinitival;
         // The unresolved complementizer reading carries no movement index.
@@ -7626,9 +7526,8 @@ export function indexMovement(root: RawNode, source: 'chart' | 'model' = 'chart'
           && temporalWhSite(wh, vp, site, passiveParticiple(vp));
         const objectGap = (zeroRelative && !zeroAdjunct || wh?.label === 'WHNP') && operatorMarked && (hasSubject || infinitival)
           && !reflexive && site !== undefined && (!lowerHasTrace(site) || doubleObjectPosition(site, argument) !== undefined);
-        // Relative adjuncts keep an adverbial or prepositional gap, never an object gap.
-        // "About when ..." and "that is when ..." select a temporal
-        // complement. An ordinary time adjunct needs no extra gap.
+        // Relative adjuncts leave adverbial or prepositional gaps. Keep temporal complements
+        // and ordinary adjuncts distinct.
         const temporalComplement = word?.label.toLowerCase() === 'when' && !!parent && parent.children.length === 2
           && (parent.label === 'PP' && /^(?:about|of|over|on|from|by)$/u.test(leftmostWord(parent))
             || parent.label === 'VP' && beWords.has(leftmostWord(parent)));
@@ -7806,8 +7705,7 @@ function attachNominalModifiers(parts: RawNode[]) {
     }
     if (nominal.label !== 'NP') continue;
     const verb = governor.find(part => /^VB/u.test(part.label));
-    // In "sent the parcel the day after the storm", the second nominal locates the event.
-    // The same modified nominal can fill an object slot in "remember the day after the storm".
+    // "The day after the storm" can time a delivery or serve as the object of "remember".
     if (modifier.label === 'PP' && /^(?:after|before|prior to)$/u.test(leftmostWord(modifier))
       && leftmostWord(nominal) === 'the' && timeNouns.has(leftmostWord(headWord(nominal)))) {
       const earlierObject = owner.slice(0, position).findLast(part => part.label === 'NP');
@@ -7889,10 +7787,8 @@ function normalizeDuration(children: RawNode[]) {
   }
 }
 
-// After a lexical action, the degree phrase modifies manner ("ran
-// fast enough to win"). Keep the adjective after a linking verb.
-// A superlative following an object expresses degree. Retain nominal
-// "the best" when the verb still requires an object or a predicate.
+// Distinguish manner ("ran fast enough") from a linking complement or a required object such as
+// "the best".
 function normalizeSuperlative(children: RawNode[], fronted = false) {
   const [verb, object, end] = children;
   if (children.length !== (fronted ? 2 : 3) || !/^VB/u.test(verb.label)
@@ -7937,9 +7833,7 @@ function normalizeMannerDegree(children: RawNode[]) {
     nested ? { label: 'VP', children: [second, last] } : last);
 }
 
-// The chart can promote a VP to S to accommodate a separator or a
-// preverbal adverb. Two predicates still share the overt subject if
-// the second conjunct consists only of a verb phrase and its modifiers.
+// A VP promoted to S for punctuation or an adverb still shares the first conjunct's subject.
 function sharedSubjectCoordination(parts: RawNode[]): RawNode | undefined {
   const [left, cc, right, ...rest] = parts;
   if (left?.label !== 'S' || cc?.label !== 'CC' || right?.label !== 'S'
@@ -7962,9 +7856,8 @@ function sharedSubjectCoordination(parts: RawNode[]): RawNode | undefined {
   return { label: 'S', children: [...left.children.slice(0, start), predicate, ...rest] };
 }
 
-// A selected preposition may stand immediately before a time or
-// place adjunct. Keep compositional PPs ("from behind the house",
-// "until after dinner") intact. A particle still belongs to its verb.
+// Keep selected prepositions before adjuncts, preserve nested PPs like "from behind the house"
+// and attach particles to verbs.
 function strandedModifier(children: RawNode[]) {
   const outer = children.at(-1);
   if (outer?.label !== 'PP' || outer.children.length !== 2) return;
@@ -7986,9 +7879,8 @@ function strandedModifier(children: RawNode[]) {
   return [terminal, modifier];
 }
 
-// The same final "to" is a preposition in "who we spoke to" and
-// an infinitive marker in "we wanted to". Only a selecting predicate
-// can license the second reading. Never manufacture the missing verb.
+// Only a selecting predicate licenses a final infinitive marker ("wanted to"). Keep "spoke to"
+// prepositional.
 function recoverInfinitiveMarker(label: string, parts: RawNode[], possibleExtraction: boolean) {
   const last = parts.at(-1);
   if (last?.label !== 'PP' || last.children.length !== 1 || last.children[0].label !== 'IN' || leftmostWord(last) !== 'to') return;
@@ -8017,9 +7909,8 @@ function recoverInfinitiveMarker(label: string, parts: RawNode[], possibleExtrac
   parts.splice(parts.length - count, count, { label: 'VP', children: negated ? [modifier, marker] : [marker] });
 }
 
-// The low-ranked comma + verb/adverb + NP rule can also rescue a
-// supplement when the chart has no full second clause. Only leave TG
-// on a genuine short inversion. Ordinary words must not become auxiliaries.
+// Keep TG only for short inversions. A comma before a supplement can otherwise create a false
+// auxiliary.
 function nonInvertedTail(children: RawNode[]): RawNode | undefined {
   const [main, tag, ...rest] = children;
   if (tag?.label !== 'TG' || questionTag(tag)) return;
@@ -8112,8 +8003,8 @@ function normalize(node: RawNode, possibleExtraction = false): RawNode {
       const degree = /^(?:most|least)$/u.test(leftmostWord(flat[i])) ? 'RBS' : 'RBR';
       flat.splice(i, 2, { label: 'ADJP', children: [{ ...flat[i], label: degree }, flat[i + 1]] });
     }
-    // A determiner over an already determined nominal stays one flat phrase, as in PTB II:
-    // "such a lovely day" and "both the boys" have no nominal inside a nominal.
+    // Follow PTB II by keeping stacked determiners flat in "such a lovely day" and "both the
+    // boys".
     const stacked = flat.length === 2 && ['DT', 'PDT', 'PRP$', 'CD'].includes(flat[0].label) && flat[1].label === 'NP'
       && ['DT', 'PDT', 'PRP$', 'CD'].includes(flat[1].children[0]?.label ?? '');
     return { label: 'NP', children: stacked ? [flat[0], ...flat[1].children] : flat };
@@ -8292,9 +8183,7 @@ function questionBody(parts: RawNode[]) {
   return parts;
 }
 
-// A fronted question may be followed by a second independent question
-// or by the finite complement of a bridge verb. The two domains must
-// already be separate before the bottom-up movement pass starts.
+// Separate a second question or a bridge verb's finite complement before resolving movement.
 function recoverQuestionBoundary(node: RawNode) {
   const [wh, clause, join, second, tail, ...stop] = node.children;
   if (wh?.label !== 'WHNP' || clause?.label !== 'SQ') return;
@@ -8472,9 +8361,8 @@ function recoverInvertedPredicate(clause: RawNode, after: RawNode, marker: strin
   }
 }
 
-// A parser can return WH + VP, WH + SQ(VP), or even a standalone
-// SBAR. Only a finite, independent question licenses this repair. In
-// particular, keep the lower S of "I wonder who you are" intact.
+// Repair only finite independent questions. Preserve the embedded clause in "I wonder who you
+// are".
 function recoverDirectQuestion(node: RawNode, independent: boolean) {
   if (node.label !== 'SBARQ' && !(independent && ['SBAR', 'S', 'FRAG', 'SQ', 'SINV', 'NP', 'INTJ'].includes(node.label))) return;
   if (node.label === 'SBARQ') recoverQuestionBoundary(node);
@@ -8510,9 +8398,8 @@ function recoverDirectQuestion(node: RawNode, independent: boolean) {
   const key = leftmostWord(verb);
   const be = finiteBe.test(key);
   if (!be && !/^(?:VB[DZP]|MD)$/u.test(verb.label)) return;
-  // A complete SQ(VP) with a lexical predicate already has the right
-  // subject slot. Leave reporting and relative-clause recovery to their
-  // own passes, which also distinguish questions from exclamations.
+  // A complete lexical SQ(VP) already has its subject slot. Recover reporting and relative
+  // clauses separately.
   if (!be && (node.label !== 'SBARQ' || wh.label !== 'WHNP' || parts[1]?.label === 'SQ' && vp)) return;
   if (be) body = copulaArguments(body,marker,nominal);
   const rest = body.slice(1);
@@ -8544,9 +8431,8 @@ function recoverDirectQuestion(node: RawNode, independent: boolean) {
   if (be && after) recoverInvertedPredicate(clause,after,marker,nominal);
 }
 
-// “Who was invited and then praised?” may arrive as two subjectless
-// clauses. Only share be if the next predicate is participial and has
-// an open argument. A finite continuation such as “then left” stays active.
+// Share passive be only with a participle missing an argument. A finite continuation such as
+// "then left" stays active.
 function recoverParallelPredicate(node:RawNode) {
   const [left,join,right]=node.children;
   if (node.label!=='S' || node.children.length!==3 || join.label!=='CC'
@@ -8564,8 +8450,8 @@ function recoverParallelPredicate(node:RawNode) {
   node.children=[parallel ? {label:'VP',children:[aux,predicates]} : predicates];
 }
 
-// Follow the selected predicate across structural subjects and modifiers, never across a
-// separately introduced clause. Model preterminal tags use the same selection test.
+// Follow a selected predicate across subjects and modifiers, stopping at a new clause. Apply
+// the same test to model tags.
 export function recoverClauseGrammar(root: RawNode): RawNode {
   const verb = (node: RawNode) => node.label === 'VP' ? node.children.find(part => /^VB|^MD$/u.test(part.label)) : undefined;
   const knownVerb = (word: string) => fallbackVerbReadings.has(word) || fallbackLemmas(word, 'verb').some(lemma => fallbackVerbReadings.has(lemma));
@@ -8574,8 +8460,8 @@ export function recoverClauseGrammar(root: RawNode): RawNode {
     recoverDirectQuestion(node, !parent || parent === root && ['S','FRAG'].includes(parent.label)
       && parent.children.every(part => part === node || isPunctuation(part.label)));
     if (node === root && node.label === 'S' && node.children[0]?.label === 'SBAR' && node.children[1]?.label === 'S') {
-      // In a WH subject clause the matrix linking verb can be mistaken
-      // for a plural nominal after be. Keep the gap in the first clause.
+      // Keep the WH gap in its clause when the parser misreads the matrix copula as a plural
+      // nominal.
       const [subject, matrix] = node.children;
       const predicate = subject.children[1]?.children.at(-1);
       const noun = predicate?.children.at(-1);

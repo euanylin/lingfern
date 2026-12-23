@@ -20,9 +20,8 @@ export function unpack(id:ParadigmLanguage,pack:WordPack):Inventory {
   return data;
 }
 
-// Spelling changes are shared by many lemmas. Reverse only changes matching
-// the final letters, then check membership in that exact lemma's paradigm.
-// An edit is *not* a morpheme boundary (Haus → Häuser changes the vowel).
+// Reverse only suffix edits in the lemma's paradigm. A vowel change in Häuser does not mark a
+// morpheme boundary.
 export function createWordIndex(id:ParadigmLanguage,pack:WordPack) {
   const data=unpack(id,pack);
   const entries:Record<Category,Map<string,Family>>={N:new Map(),V:new Map(),Adj:new Map(),Adv:new Map()};

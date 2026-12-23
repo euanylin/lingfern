@@ -197,9 +197,8 @@ function refineQuotedSequence(rows: ModelDependencyRow[], head: ModelDependencyR
   second.role = 'parataxis';
 }
 
-// A postverbal quote supplies the missing content of a report. A comma
-// after a progressive verb of thought can introduce the same reading.
-// Preserve an interrupted quote or a second independent utterance.
+// A quote can complete a reporting or thought verb. Preserve interruptions and independent
+// utterances.
 function refineReportedContent(rows: ModelDependencyRow[], row: ModelDependencyRow, head: ModelDependencyRow, children: Children) {
   if (row.role !== 'parataxis' || head.role !== 'root' || head.pos !== 'VERB' || row.index <= head.index) return;
   const frame = children[head.index], clause = children[row.index];
@@ -296,9 +295,8 @@ function refinePurposeClause(row: ModelDependencyRow, head: ModelDependencyRow, 
     && clause.some(part => /^(?:obj|obl)$/u.test(part.role))) row.role = 'advcl';
 }
 
-// A plain finite object-control frame has one overt controller
-// and a subjectless infinitive. Preserve recipients, double objects
-// and frames with a competing subject or a relative gap.
+// Require one controller and a subjectless infinitive. Exclude recipients, double objects,
+// competing subjects and relative gaps.
 function refineController(row: ModelDependencyRow, head: ModelDependencyRow, children: Children) {
   if (row.role !== 'iobj' || row.index < head.index || head.pos !== 'VERB'
     || !/^(?:VBP|VBZ|VBD)$/u.test(head.tag) || !takesObjectControl(head.lemma)
@@ -332,9 +330,8 @@ function refineTimeArgument(row: ModelDependencyRow, head: ModelDependencyRow, c
       mod.role === 'nummod' && part.tag === 'NNS' && !takesDoubleObject(head.lemma) || /^(?:last|next|this|every)$/u.test(mod.lemma)))) row.role = 'obj';
 }
 
-// Retain the dummy subject in an extraposition or a cleft. A selected
-// control infinitive, comparison or nominal modifier can instead
-// supply positive evidence for a referential subject.
+// Preserve dummy subjects in extraposition and clefts. Control, comparisons and noun modifiers
+// can signal reference.
 function refineReferentialIt(head: ModelDependencyRow, children: Children) {
   const frame = children[head.index];
   const it = frame.find(row => row.role === 'expl' && row.index < head.index && row.word.toLowerCase() === 'it');
@@ -388,9 +385,8 @@ function refinePassiveComplement(row: ModelDependencyRow, head: ModelDependencyR
   if (readings.has('adjective') && !readings.has('adverb')) row.role = 'xcomp';
 }
 
-// Two ordinary subjects often signal a detached topic, a speaker's
-// attribution or an apposition. An outer subject belongs to a different
-// clause and must survive. Require local punctuation and role evidence.
+// Check punctuation and roles before reclassifying a second subject. Preserve subjects of outer
+// clauses.
 function refineDoubleSubject(rows: ModelDependencyRow[], head: ModelDependencyRow, children: Children) {
   if (head.role !== 'root') return;
   const frame = children[head.index];

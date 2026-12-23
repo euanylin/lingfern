@@ -1,10 +1,10 @@
 import type { WritingCopy } from '../writing/copy';
 import { retryRead } from './retry';
-import { agentProgress } from './request';
+import { agentProgress, assistantBody } from './request';
 import { messages } from '../../locales';
 import type { Locale } from '../../shared/locale';
 import { z } from 'zod';
-import { writingAiRequest, writingModelListResponse, type WritingModelListRequest } from '../../shared/writingAi';
+import { writingAiRequest, writingModelListResponse, writingRequestBytes, type WritingModelListRequest } from '../../shared/writingAi';
 import { closeTools, runTools, type McpInput } from './toolLoop';
 export type { McpInput } from './toolLoop';
 import { containsCredential, envelope, type AssistantPath } from '../../shared/assistant';
@@ -29,7 +29,7 @@ async function failure(response: Response) {
   } catch { return new ProviderFailure(fallback(response.status), response.status); }
 }
 
-export function providerFailureText(error: unknown, t: WritingCopy, fallback: string) {
+function providerFailureText(error: unknown, t: WritingCopy, fallback: string) {
   if (!(error instanceof Error)) return fallback;
   const code = error.message;
   const message = code === 'PROVIDER_AUTH' ? t.errorAuth : code === 'PROVIDER_RATE' ? t.errorRate
@@ -182,7 +182,8 @@ async function providerReply(path: AssistantPath, input: unknown, signal: AbortS
 
 async function readReply(path:AssistantPath,input:unknown,signal:AbortSignal,progress:()=>void,render?:(text:string)=>void) {
   const response = await fetch(path, {
-    method: 'POST', credentials: 'omit',cache:'no-store',redirect:'error', priority: 'high', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(input), signal,
+    method: 'POST', credentials: 'omit',cache:'no-store',redirect:'error', priority: 'high', headers: { 'Content-Type': 'application/json' },
+    body: assistantBody(input, writingRequestBytes), signal,
   }).catch(error=>{
     signal.throwIfAborted();
     if (error instanceof TypeError) throw Error('PROVIDER_NETWORK');

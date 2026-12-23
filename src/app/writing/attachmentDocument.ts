@@ -118,10 +118,6 @@ function cellText(cell: Element, strings: string[]) {
 }
 
 export async function attachmentDocumentText(file: File, extension: string) {
-  if (extension === 'pdf') {
-    const { pdfText } = await import('./pdfImport');
-    return pdfText(new Uint8Array(await file.arrayBuffer()));
-  }
   if (extension === 'docm') {
     return importDocument(new File([file], 'attachment.docx'), true);
   }

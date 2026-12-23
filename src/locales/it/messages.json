@@ -1558,6 +1558,7 @@
   "app": {
     "mergeFailed": "Impossibile applicare le modifiche su questo dispositivo. Riprova prima di continuare.",
     "loadingPage": "Caricamento della pagina…",
+    "storageBlocked": "In attesa che si chiudano le altre schede di Lingfern. Salva il lavoro in quelle schede e chiudile. Questa pagina riprenderà automaticamente.",
     "startListening": "Inizia ad ascoltare",
     "pause": "Pausa",
     "playbackProgress": "Avanzamento riproduzione",

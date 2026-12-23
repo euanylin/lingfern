@@ -60,7 +60,11 @@
 .writing-word-pages .writing-chart-panel .docx-side-panel__body { overscroll-behavior: contain; padding: 0 14px 16px; scroll-padding-top: 52px; }
 .writing-word-pages .writing-chart-panel .docx-side-panel__head { padding: 6px 10px 4px 14px; }
 .writing-word-pages .writing-chart-panel .docx-chart-pane__section { gap: 8px; margin-block: 8px; }
-.writing-chart-panel input[type=checkbox] { appearance: auto; accent-color: var(--writing-accent); }
+/* Word defines --accent as HSL channels. Use the app colour for form controls. */
+.docx-editor input:is([type=checkbox], [type=radio]) {
+  --accent: var(--brand-accent);
+  accent-color: var(--brand-accent);
+}
 @media (pointer: fine) {
   .writing-page .writing-chart-panel :is(button, input:not([type=checkbox]), select) { min-height: 32px; padding-block: 3px; }
   .writing-page .writing-chart-panel label:has(input[type=checkbox]) { min-height: 26px; }
@@ -97,10 +101,58 @@
 @supports (appearance: base-select) {
   .writing-word-editor select, .writing-word-editor select::picker(select) { appearance: base-select; }
   .writing-word-editor select { background: var(--button-surface); border-radius: var(--corner-radius); }
+  .writing-word-editor select::picker-icon {
+    content: ""; flex: none; align-self: center; margin-inline: auto 6px;
+    width: 7px; height: 7px; border: solid var(--writing-accent); border-width: 0 1.5px 1.5px 0;
+    transform: translateY(-2px) rotate(45deg);
+  }
+  .writing-word-editor select:open::picker-icon { transform: translateY(2px) rotate(225deg); }
+  @media (prefers-reduced-motion: no-preference) {
+    .writing-word-editor select::picker-icon { transition: transform 160ms ease; }
+  }
   .writing-word-editor select::picker(select) {
     border: 0; padding: 6px; border-radius: var(--corner-radius); color: var(--ink);
     background: var(--picker-surface); backdrop-filter: var(--picker-blur); box-shadow: var(--picker-shadow);
   }
   .writing-word-editor select option { min-height: 44px; padding-inline: 12px; border-radius: var(--corner-radius); font: 400 .9375rem/1.4 var(--font-body, system-ui); }
   .writing-word-editor select option::checkmark { color: var(--writing-accent); }
+  .writing-word-editor select option:checked { background: var(--selection); }
+  .writing-word-editor select option:is(:hover, :focus-visible) { background: var(--interactive-hover); }
+}
+@media (forced-colors: none) {
+  @supports not (appearance: base-select) {
+    .writing-word-editor select:not([data-docx-form-dropdown], .docx-object-control--compact select) {
+      appearance: none;
+      padding-inline-end: 28px;
+      background-image: linear-gradient(45deg, transparent 49%, var(--writing-accent) 50% 65%, transparent 66%),
+                        linear-gradient(-45deg, transparent 49%, var(--writing-accent) 50% 65%, transparent 66%);
+      background-size: 6px 6px;
+      background-repeat: no-repeat;
+      background-position: right 16px center, right 10px center;
+    }
+    .writing-word-editor select:dir(rtl):not([data-docx-form-dropdown], .docx-object-control--compact select) {
+      background-position: left 10px center, left 16px center;
+    }
+  }
+  .docx-editor input[type=number]::-webkit-inner-spin-button {
+    appearance: none; width: 16px; height: 22px; cursor: pointer; opacity: 1;
+    background: var(--brand-accent);
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 22'%3E%3Cpath d='M4 8l4-4 4 4M4 14l4 4 4-4' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat;
+  }
+  .docx-editor .docx-dialog__color { padding: 4px; border: 0; border-radius: var(--corner-radius); background: var(--button-surface); }
+  .docx-dialog__color::-webkit-color-swatch-wrapper { padding: 0; }
+  .docx-dialog__color::-webkit-color-swatch { border: 1px solid var(--line); border-radius: 999px; }
+  .docx-dialog__color::-moz-color-swatch { border: 1px solid var(--line); border-radius: 999px; }
+  .docx-editor .docx-dialog__range {
+    appearance: none; height: 32px; margin: 0; background: transparent; cursor: pointer;
+  }
+  .docx-dialog__range::-webkit-slider-runnable-track { height: var(--progress-height); background: var(--progress-rail); border-radius: 999px; }
+  .docx-dialog__range::-moz-range-track { height: var(--progress-height); background: var(--progress-rail); border-radius: 999px; }
+  .docx-dialog__range::-moz-range-progress { height: var(--progress-height); background: var(--brand-accent); border-radius: 999px; }
+  .docx-dialog__range::-webkit-slider-thumb {
+    appearance: none; width: 14px; height: 14px; margin-top: calc((var(--progress-height) - 14px) / 2);
+    border-radius: 50%; background: var(--brand-accent);
+  }
+  .docx-dialog__range::-moz-range-thumb { width: 14px; height: 14px; border: 0; border-radius: 50%; background: var(--brand-accent); }
+  .docx-dialog__range:disabled { opacity: .5; cursor: default; }
 }

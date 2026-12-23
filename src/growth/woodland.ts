@@ -225,8 +225,7 @@ export function panda(){
 }
 
 export function hedgehog() {
-  // A single serrated mantle turns with the back. The short quills follow
-  // its curve from the brow to the rump, preserving their spacing on a tap.
+  // Rotate the mantle with the back to preserve quill spacing from brow to rump during taps.
   const mantle='M57 98Q53 83 56 71Q63 73 67 77Q65 62 70 53Q78 56 82 62Q83 50 92 41Q99 45 102 51Q108 39 120 34Q124 39 124 45Q135 34 148 34Q149 42 145 48Q159 39 174 42Q173 49 167 55Q185 51 196 58Q194 64 186 68Q203 69 212 80Q208 85 201 87Q214 91 218 104Q213 108 205 108Q216 115 214 125Q208 128 201 126Q206 134 202 140Q185 155 141 151Q69 148 57 98Z';
   // Round the outer tips onto a dome for the tightly curled infant.
   // The matching path commands gradually expose the longer adult quills.
@@ -486,8 +485,7 @@ export function jackalope(){
   const parts:Part[]=[
     glints(183,57),
     part('body',[
-      // The far forepaw is tucked under the chest. The curved wrist and
-      // toe share one contour so the foot stays thin even on a small kit.
+      // Join wrist and toe in one contour to keep the tucked forepaw thin on small kits.
       fill('M88 121Q102 119 106 134L107 150C109 161 103 163 87 162Q80 161 85 156L94 152Z','$mark'),
       fill('M94 150Q99 154 106 150Q109 163 90 162Q78 162 87 155Z','$bib'),
       shade('M92 151Q99 155 106 150Q109 163 90 162Q78 162 87 155Z',.24),

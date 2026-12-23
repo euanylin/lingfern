@@ -3,6 +3,29 @@ import { languagePacks } from '../../src/locales';
 
 test.use({ hasTouch: true });
 
+test('a slow first material read stays cancellable and the drawer enters with its list', async ({ page }) => {
+  const gate = Promise.withResolvers<void>();
+  await page.route('**/corpus/voa.json', async route => {
+    await gate.promise;
+    await route.continue();
+  });
+  await page.goto('/today');
+  const trigger = page.locator('.reading-task [data-practice-skill=reading]');
+  const drawer = page.locator('.practice-options-dialog');
+  try {
+    await trigger.press('Enter');
+    await expect(trigger).toHaveAttribute('aria-busy', 'true');
+    await expect(drawer).toBeHidden();
+    await trigger.press('Escape');
+    await expect(trigger).not.toHaveAttribute('aria-busy');
+    await trigger.tap();
+    await expect(trigger).toHaveAttribute('aria-busy', 'true');
+  } finally { gate.resolve(); }
+  await expect(drawer.locator('.offline-source-group-toggle').first()).toBeVisible();
+  await expect(drawer.getByText(languagePacks['zh-Hans'].practiceOptions.loading)).toHaveCount(0);
+  await expect(drawer.locator('header button')).toBeFocused();
+});
+
 for (const [width, locale, theme] of [[375, 'en', 'light'], [320, 'zh-Hans', 'dark'], [1440, 'ar', 'dark']] as const) test(`practice choices reuse controls and persist at ${width}/${locale}/${theme}`, async ({ page }) => {
   await page.setViewportSize({ width, height: 812 });
   await page.goto('/settings');

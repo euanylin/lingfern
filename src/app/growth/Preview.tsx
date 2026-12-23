@@ -41,8 +41,7 @@ export function inspectFrame(value:number,current:Growth){
   const frame=previewAt(value);
   return current.season>=4 && value>1 ? {...frame,time:2} : frame;
 }
-// A menu choice travels through the same poses as the slider. This runs
-// on Artwork's clock, so a hidden preview or a suspended tab loses no time.
+// Use Artwork's clock for menu and slider poses so hidden previews pause consistently.
 export function stageTransition(from:PreviewFrame,to:Growth,done:()=>void){
   let elapsed=0;
   const season=(q:Growth)=>q.season?1+(q.season-1)%4+q.fraction:q.fraction;

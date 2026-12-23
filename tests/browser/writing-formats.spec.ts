@@ -1,6 +1,6 @@
-import { openWritingPanels, replaceWritingText, writingFixturePdf } from './writing-workspace';
+import { longWritingFixturePdf, openWritingPanels, replaceWritingText, writingFixturePdf } from './writing-workspace';
 import { readFile } from 'node:fs/promises';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, webkit, type Page } from '@playwright/test';
 import { CommentRangeEnd, CommentRangeStart, CommentReference, Document, Footer, FootnoteReferenceRun, Header, HeadingLevel, ImageRun, Packer, PageNumber, Paragraph, Table, TableCell, TableRow, TextRun } from 'docx';
 import { strFromU8, unzipSync } from 'fflate';
 import { paletteIds } from '../../src/shared/palettes';
@@ -24,6 +24,46 @@ async function saveAs(page: Page, format: string) {
   await page.getByRole('button', { name: '另存为', exact: true }).click();
   await pick(page, '另存为', format);
 }
+
+test('reloading during a delayed view write reopens the last imported document', async ({ page }) => {
+  await page.goto('/writing');
+  await openFile(page, 'First.txt', Buffer.from('First document'));
+  const selectedTitle = () => page.evaluate(async () => {
+    const { readWriting } = await import('/src/data/writing.ts' as string) as typeof import('../../src/data/writing');
+    const { documents, view } = await readWriting('local-guest');
+    return documents.find(row => row.id === view?.selected)?.title;
+  });
+  await expect.poll(selectedTitle).toBe('First');
+  await page.evaluate(async () => {
+    const { db } = await import('/src/data/db.ts' as string) as typeof import('../../src/data/db');
+    // Delay only the view write until this page unloads. Documents still commit normally.
+    db.transaction = new Proxy(db.transaction, {
+      apply(target, receiver, args) {
+        if (args[0] === 'rw' && args[1]?.name === 'writingState') return new Promise(() => {});
+        return Reflect.apply(target, receiver, args);
+      },
+    });
+  });
+  await openFile(page, 'Second.txt', Buffer.from('Second document'));
+  await expect(page.locator('.writing-filename')).toHaveValue('Second');
+  expect(await selectedTitle()).toBe('First');
+  await page.reload();
+  await expect(page.locator('.writing-filename')).toHaveValue('Second');
+  await expect.poll(selectedTitle).toBe('Second');
+  await page.reload();
+  await expect(page.locator('.writing-filename')).toHaveValue('Second');
+});
+
+test('WebKit import keeps the last complete character before an emoji', async () => {
+  const browser = await webkit.launch({ channel: '' });
+  try {
+    const page = await browser.newPage({ locale: 'zh-CN' });
+    const title = 'a'.repeat(159) + 'z';
+    await page.goto(origin + '/writing');
+    await openFile(page, title + '🪴.txt', Buffer.from('Boundary check'));
+    await expect(page.locator('.writing-filename')).toHaveValue(title);
+  } finally { await browser.close(); }
+});
 
 test('scrolling over a long code block scrolls the writing document', async ({ page }) => {
   await page.goto(origin + '/writing');
@@ -420,6 +460,28 @@ test('imports the text layer of an actual PDF without splitting mixed-font words
   await page.goto(origin + '/writing');
   await openFile(page, 'PDF fixture.pdf', bytes);
   await expect(page.locator('#root .docx-pages')).toHaveText(text);
+});
+
+test('PDF import above 24 MB preserves over two million characters past page 250', async ({ page, browserName }) => {
+  test.skip(browserName !== 'chromium', 'Printing a multipage fixture requires Chromium');
+  const filler = ' Reading.'.repeat(900);
+  const bytes = await longWritingFixturePdf(page, filler);
+  expect(bytes.length).toBeGreaterThan(24_000_000);
+  await page.goto(origin + '/writing');
+  await openFile(page, 'Long.pdf', bytes);
+  const editor = page.locator('#root .docx-pages');
+  await expect(editor).toContainText('Page 1.', { timeout: 15_000 });
+  // The paginated editor only mounts the pages near the viewport.
+  await page.locator('#root .writing-word-surface').evaluate(el => el.scrollTop = el.scrollHeight);
+  await expect(editor).toContainText('PDF attachment text on page 251.');
+  await saveAs(page, 'txt');
+  const downloading = page.waitForEvent('download');
+  await page.locator('.writing-file-menu').getByRole('button', { name: '保存', exact: true }).click();
+  const download = await downloading;
+  const text = await readFile(await download.path(), 'utf8');
+  const expected = [...Array.from({ length: 250 }, (_, i) => 'Page ' + (i + 1) + '.' + filler), 'PDF attachment text on page 251.'];
+  expect(text.length).toBeGreaterThan(2_000_000);
+  expect(text.trim().replace(/\s+/g, ' ') === expected.join(' ')).toBe(true);
 });
 
 test('PDF import can load the built worker module when dedicated workers are blocked', async ({ page }) => {
@@ -2250,6 +2312,10 @@ test('Word chart handles, data, undo and embedded workbook survive save and reop
   await cell.fill('93.5');
   await cell.press('Enter');
   await panel.getByRole('button', { name: '格式', exact: true }).click();
+  // Word defines --accent as raw HSL channels, so verify the rendered fill.
+  const checked = panel.locator('input[type=checkbox]:checked').first();
+  await expect(checked).toHaveCSS('appearance', 'none');
+  await expect(checked).toHaveCSS('background-color', await page.locator('html').evaluate(el => getComputedStyle(el).accentColor));
   await panel.getByRole('combobox', { name: '图表类型' }).selectOption('lineMarkers');
   await expect(chart.locator('circle')).toHaveCount(12);
   await page.setViewportSize({ width: 390, height: 790 });

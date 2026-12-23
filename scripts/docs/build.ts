@@ -29,8 +29,7 @@ export function edition(locale: Language, items: Item[], assets: Edition['assets
   return { t, locale, articles, assets };
 }
 
-// Examples in the guides and tutorials can be language-specific. A translated
-// reference must preserve the source's code, links and cross-language anchors.
+// Localize tutorial examples. Preserve reference code, links and shared anchors in translation.
 function translationShape(doc: Edition['articles'][number], locale: Language) {
   const prefix = docsPath(locale);
   const links = [...doc.html.matchAll(/<a href="([^"]+)"/g)].map(([, url]) =>

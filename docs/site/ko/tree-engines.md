@@ -3,11 +3,11 @@ title: "Lingfern 구조 트리 편집기와 영어 구문 분석기"
 description: "기기에서 실행되는 영어 구문 분석기를 비교하고 필요한 리소스와 자동 선택 순서를 확인합니다."
 ---
 
-영문 의존성 편집기에서는 UDPipe를 자체적으로 사용하거나 [Stanza 의존성 패키지](../../../public/resources/tree-dependency-v1/README.md)와 함께 사용할 수 있습니다. [Stanza 구성성 패키지](../../../public/resources/tree-stanza-v1/README.md) 및 데스크톱 AJ-BERT 파서도 UDPipe를 사용합니다. 이들 사이를 전환할 때 공유 패키지를 설치해 두어야 합니다. 내장된 규칙은 모델 다운로드 없이도 사용 가능합니다.
+영문 의존성 편집기에서는 UDPipe를 자체적으로 사용하거나 [Stanza 의존성 패키지](../../../public/resources/tree-dependency-v1/README.md)와 함께 사용할 수 있습니다. [Stanza 구성성 패키지](../../../public/resources/tree-stanza-v1/README.md) 및 AJ-BERT 파서도 UDPipe를 사용합니다. 이들 사이를 전환할 때 공유 패키지를 설치해 두어야 합니다. 내장된 규칙은 모델 다운로드 없이도 사용 가능합니다.
 
 ## AJ-BERT {#aj-bert}
 
-지원되는 데스크톱에서 자동 선택은 영어 구성 트리에 대한 전체 AJ-BERT 설치를 우선시합니다. 다른 파서를 사용하려면 편집기에서 선택하세요. 이 설정을 변경하면 기존 트리가 유지됩니다. 이전 설치 지침은 [원본 팩 기록](../../../public/resources/tree-aj-bert-v1/README.md)에서 팩을 준비할 때 사용된 수동 선택을 설명합니다.
+지원되는 기기에서 자동 선택은 영어 구성 트리에 대한 전체 AJ-BERT 설치를 우선시합니다. 다른 파서를 사용하려면 편집기에서 선택하세요. 이 설정을 변경하면 기존 트리가 유지됩니다. 이전 설치 지침은 [원본 팩 기록](../../../public/resources/tree-aj-bert-v1/README.md)에서 팩을 준비할 때 사용된 수동 선택을 설명합니다.
 
 이 파서는 [Kaiyu Yang과 Jia Deng이 개발한 attach-juxtapose 모델](https://github.com/princeton-vl/attach-juxtapose-parser)과 Google의 [BERT 인코더](https://huggingface.co/google-bert/bert-large-uncased)를 활용하여 로컬 CPU에서 인식 작업을 수행합니다. [변환 설명](../../../public/resources/tree-aj-bert-v1/NOTICE.txt) · [파서 라이선스](../../../public/resources/tree-aj-bert-v1/LICENSE-aj.txt) · [BERT 라이선스](../../../public/resources/tree-aj-bert-v1/LICENSE-bert.txt)
 

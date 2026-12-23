@@ -1,9 +1,9 @@
 ---
 title: "Compilar o AJ-BERT para analisar constituintes offline"
-description: "Volte a gerar o modelo comprimido, verifique os ficheiros e teste a execução local em computadores compatíveis."
+description: "Volte a gerar o modelo comprimido, verifique os ficheiros e teste a execução local em dispositivos compatíveis."
 ---
 
-Nos computadores com suporte, [seleção automática](../../../public/tree-parser/README.md#aj-bert) utiliza AJ-BERT quando tanto o modelo quanto o UDPipe estão prontos. Para uma comparação isolada, selecione o analisador explicitamente no editor e confirme o motor ativo na árvore gerada.
+Nos dispositivos compatíveis, [seleção automática](../../../public/tree-parser/README.md#aj-bert) utiliza AJ-BERT quando tanto o modelo quanto o UDPipe estão prontos. Para uma comparação isolada, selecione o analisador explicitamente no editor e confirme o motor ativo na árvore gerada.
 
 Os dois núcleos WebAssembly próprios, os nove fragmentos de parâmetros, o vocabulário e a descrição de tensores formam um único modelo. Mantenha os [avisos e licenças do modelo](../../../public/resources/tree-aj-bert-v1/README.md) junto dele. Para marcar classes gramaticais, só é necessário o [pacote UDPipe](../../../public/resources/tree-parser-v1/README.md) separado. [Charniak](../../../public/resources/tree-constituency-v1/README.md) é uma alternativa opcional. O caminho AJ não utiliza Stanza, vetores externos ou um servidor.
 

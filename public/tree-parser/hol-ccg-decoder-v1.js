@@ -1,5 +1,5 @@
-// Hol-CCG uses FFT-based circular correlation and keeps the best hypothesis per final category.
-// The original algorithm is distributed under the MIT license. See the model package notice.
+// Hol-CCG uses FFT-based circular correlation and keeps each final category's best hypothesis.
+// See the model package notice for the original algorithm's MIT license.
 const width = 1024;
 const defaultThreshold = Math.fround(0.01);
 const batchSize = 64;

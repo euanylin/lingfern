@@ -3,11 +3,11 @@ title: "Editor di alberi e analizzatori dell’inglese di Lingfern"
 description: "Confronta gli analizzatori sintattici locali per l’inglese, i loro requisiti e l’ordine in cui vengono provati."
 ---
 
-L'editor di dipendenza in inglese può utilizzare UDPipe da solo o in combinazione con il [pacchetto di dipendenze Stanza](../../../public/resources/tree-dependency-v1/README.md). Il [pacchetto di constituency Stanza](../../../public/resources/tree-stanza-v1/README.md) e il parser desktop AJ-BERT utilizzano anche UDPipe. Mantenere installato il pacchetto condiviso quando si passa da uno all'altro. Le regole integrate restano disponibili anche senza il download del modello.
+L'editor di dipendenza in inglese può utilizzare UDPipe da solo o in combinazione con il [pacchetto di dipendenze Stanza](../../../public/resources/tree-dependency-v1/README.md). Il [pacchetto di constituency Stanza](../../../public/resources/tree-stanza-v1/README.md) e il parser AJ-BERT utilizzano anche UDPipe. Mantenere installato il pacchetto condiviso quando si passa da uno all'altro. Le regole integrate restano disponibili anche senza il download del modello.
 
 ## AJ-BERT {#aj-bert}
 
-Su desktop supportati, la selezione automatica assegna priorità al completo installazione AJ-BERT per alberi di costituente in inglese. Per utilizzare un altro parser, selezionalo nell'editor. Cambiare questo impostazione preserva l'albero esistente. Le istruzioni di installazione precedenti nel [registro originale](../../../public/resources/tree-aj-bert-v1/README.md) descrivono la selezione manuale utilizzata quando il pacchetto è stato preparato.
+Sui dispositivi compatibili, la selezione automatica assegna priorità al completo installazione AJ-BERT per alberi di costituente in inglese. Per utilizzare un altro parser, selezionalo nell'editor. Cambiare questo impostazione preserva l'albero esistente. Le istruzioni di installazione precedenti nel [registro originale](../../../public/resources/tree-aj-bert-v1/README.md) descrivono la selezione manuale utilizzata quando il pacchetto è stato preparato.
 
 L’analizzatore adatta il [modello attach-juxtapose di Kaiyu Yang e Jia Deng](https://github.com/princeton-vl/attach-juxtapose-parser) e il [codificatore BERT di Google](https://huggingface.co/google-bert/bert-large-uncased) per l’inferenza locale su CPU. [Note di conversione](../../../public/resources/tree-aj-bert-v1/NOTICE.txt) · [Licenza dell’analizzatore](../../../public/resources/tree-aj-bert-v1/LICENSE-aj.txt) · [Licenza di BERT](../../../public/resources/tree-aj-bert-v1/LICENSE-bert.txt)
 

@@ -2,6 +2,33 @@ import { expect, test } from '@playwright/test';
 import { selectPicker } from './picker';
 import { languagePacks } from '../../src/locales';
 
+test('a blocked storage upgrade explains the wait and resumes when the older tab closes', async ({ page, context }) => {
+  const older = await context.newPage();
+  await older.route('**/qa-storage-holder', route => route.fulfill({ contentType: 'text/html', body: '<!doctype html>' }));
+  await older.goto('/qa-storage-holder');
+  await older.evaluate(() => new Promise<void>((resolve, reject) => {
+    const request = indexedDB.open('lingfern', 1);
+    request.onerror = () => reject(request.error);
+    request.onsuccess = () => {
+      Reflect.set(window, 'heldConnection', request.result);
+      localStorage.setItem('lingfern-interface-v1', JSON.stringify({ locale: 'ar', followBrowser: false }));
+      resolve();
+    };
+  }));
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.goto('/settings/growth');
+  const notice = page.locator('.storage-wait');
+  await expect(notice).toBeVisible();
+  await expect(notice).toHaveRole('status');
+  await expect(notice).toHaveText(languagePacks.ar.app.storageBlocked);
+  await expect(notice).toHaveAttribute('dir', 'rtl');
+  await expect(page.locator('[data-tab=create]')).toHaveCount(0);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+  await older.close();
+  await expect(page.locator('[data-tab=create]')).toBeVisible();
+  await expect(notice).toHaveCount(0);
+});
+
 test.describe('starting choices with long labels', () => {
   test.use({ locale: 'de-DE', viewport: { width: 320, height: 640 } });
   test('enlarged German choices fit the page and show each question once', async ({ page }) => {

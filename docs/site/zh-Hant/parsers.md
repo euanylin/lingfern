@@ -10,7 +10,7 @@ description: "分清展示樹時採用的理論假設，以及把句子轉換成
 
 ## 為什麼實際使用的分析器不同 {#check}
 
-支援的桌面裝置會優先嚐試已就緒的 AJ-BERT 成分分析，其次是 Stanza 和 Charniak。依存分析優先嚐試 Stanza，再嘗試 UDPipe。CCG 使用 Hol-CCG。資源不足或校驗失敗時可退回規則。
+在相容的手機、平板和電腦上，英語成分樹會優先嘗試已就緒的 AJ-BERT，其次是 Stanza 和 Charniak。依存分析優先嚐試 Stanza，再嘗試 UDPipe。CCG 使用 Hol-CCG。資源不足或校驗失敗時可退回規則。
 
 > [!TIP]
 > AJ-BERT 和兩種 Stanza 包都依賴 UDPipe。手動選擇按本機檔案和樹型儲存。已有手動編輯時，先另存分析再比較。

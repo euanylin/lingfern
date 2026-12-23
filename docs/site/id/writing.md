@@ -29,7 +29,9 @@ Ketika memuat kembali tab yang sama dengan ukuran yang sama, Menulis dapat menam
 
 ## Penyimpanan dan pertukaran berkas {#storage-and-exchange}
 
-Buka file dari menu **File** atau dropkan di workspace. Pilih **Simpan sebagai** untuk mengeksport dokumen aktif. Eksport membaca dokumen yang disimpan saat Anda mengonfirmasi, termasuk teks draft yang belum selesai di tab ini. Jika editor berbasis halaman tidak dapat menyimpan perubahan yang belum disimpan, gunakan kontrol pemulihan yang ditampilkan di editor.
+Buka file dari menu **Berkas** atau dropkan di workspace. Pilih **Simpan sebagai** untuk mengeksport dokumen aktif. Eksport membaca dokumen yang disimpan saat Anda mengonfirmasi, termasuk teks draft yang belum selesai di tab ini. Jika editor berbasis halaman tidak dapat menyimpan perubahan yang belum disimpan, gunakan kontrol pemulihan yang ditampilkan di editor.
+
+Untuk judul yang panjang, Lingfern menyingkat nama unduhan yang disarankan dan menambahkan kode singkat. Judul dokumen di editor tetap sama.
 
 | Format | Impor dan ekspor |
 | --- | --- |
@@ -39,8 +41,10 @@ Buka file dari menu **File** atau dropkan di workspace. Pilih **Simpan sebagai**
 | DOCX dan DOC | Buka DOCX secara langsung atau impor dokumen DOC dari Word 97–2003 sebagai salinan lokal DOCX. Simpan dokumen DOC asli sebagai referensi. Pilih DOCX untuk diedit lebih lanjut atau pilih DOC untuk versi Word yang lebih lama. [Kemampuan kompatibilitas Word](../../../docs/writing-docx.md) |
 | OpenDocument (`.odt`) | Tukar judul dasar, header tabel, dan teks tebal, miring, garis bawah, serta garis lengkung. Periksa gaya halaman kompleks, revisi, dan tata letak tabel yang digabungkan di aplikasi penerima. |
 | RTF | Impor mengextract teks Unicode, teks yang di-escape dalam kode halaman Windows umum, tanda baca tipografi, dan gambar terintegrasi yang didukung. Ekspor membawa format dasar. |
-| PDF | Import mengekstrak lapisan teks dari hingga 250 halaman. Jalankan OCR secara terpisah pada file yang sudah di-scanned. **Cetak / Simpan PDF** membuka dialog cetak browser. |
+| PDF | Saat Anda mengimpor PDF atau melampirkannya ke asisten, Lingfern membaca lapisan teks halaman demi halaman. Tidak ada batas tetap untuk ukuran berkas, jumlah halaman, atau total teks yang diekstrak. Jalankan OCR terlebih dahulu pada halaman hasil pemindaian. **Cetak atau simpan sebagai PDF** membuka dialog cetak peramban. |
 | ZIP | Impor arsip Markdown, teks, dan HTML. Sistem rail dokumen mengeksport draft terbaru dalam format Markdown. |
+
+PDF berukuran besar memerlukan memori dan ruang penyimpanan lokal yang cukup. Jika teks melebihi batas ukuran permintaan atau kapasitas konteks model, buka PDF di editor dan pilih bagian yang ingin Anda kirim.
 
 Simpan masukan teks sebagai UTF-8 atau UTF-16 dengan tanda urutan byte untuk UTF-16. Urutan byte yang tidak valid menghentikan proses impor. Konversi encoding lain sebelum mengimpor.
 
@@ -110,7 +114,7 @@ Menulis memeriksa revisi dokumen sebelum menerapkan perubahan. Jika teks berubah
 
 Di **[Pengaturan → Asisten AI](https://lingfern.com/settings/assistant)**, pilih model API atau [hubungkan agen eksternal](#use-an-external-agent-over-mcp). Kedua opsi bekerja di Menulis, struktur pohon, Hari Ini dan penilaian latihan.
 
-Pilih penyedia dan masukkan kuncinya. Untuk penyedia OpenAI dan yang kompatibel, perluas **API** untuk memilih Chat Completions atau Responses. Pilihan ini berlaku untuk semua model yang terikat pada kredensial tersebut. Tambahkan entri terpisah untuk menggunakan protokol lain. Entri yang ada menggunakan Chat Completions.
+Untuk OpenAI dan layanan yang kompatibel, pilih Chat Completions atau Responses di menu **API** sesuai petunjuk penyedia. Pilihan ini berlaku untuk semua model yang memakai kunci tersebut. Buat entri terpisah untuk setiap protokol jika ingin menggunakan keduanya. Pilihan bawaannya adalah Chat Completions.
 
 | Layanan | Koneksi |
 |---|---|
@@ -119,7 +123,7 @@ Pilih penyedia dan masukkan kuncinya. Untuk penyedia OpenAI dan yang kompatibel,
 | Google | Gemini GenerateContent dengan `x-goog-api-key`. Pilih model yang mendukung generasi. |
 | Kustom | Masukkan prafiks HTTPS publik, misalnya `https://gateway.example/v1`. Lingfern menambahkan `/models`, `/chat/completions`, atau `/responses`. Hilangkan suffix, kredensial, query, dan fragment. Pilih Bearer, `api-key`, atau `x-api-key` untuk both penemuan dan generasi. Header yang sembarang dan kunci berbasis URL tidak didukung. |
 
-Untuk [DeepSeek](https://api-docs.deepseek.com/), pilih **Custom**, masukkan `https://api.deepseek.com`, gunakan Bearer dengan Chat Completions dan pilih model dari katalog yang dikembalikan. ID manual dan layanan yang hanya mengembalikan nama tidak memiliki tingkat penalaran yang ditebak atau mode Fast.
+Untuk [DeepSeek](https://api-docs.deepseek.com/), pilih **Kustom (kompatibel OpenAI)**, masukkan `https://api.deepseek.com`, gunakan Bearer dengan Chat Completions dan pilih model dari katalog yang dikembalikan. ID manual dan layanan yang hanya mengembalikan nama tidak memiliki tingkat penalaran yang ditebak atau mode Fast.
 
 Buka kunci yang disimpan untuk memeriksa daftar modelnya di latar belakang. Membuka kembali kunci yang sama akan mempertahankan daftar sebelumnya saat pemeriksaan. **Ambil model yang tersedia** meminta daftar baru hingga 200 ID model. Katalog Anthropic dan Google dapat mencakup hingga 20 halaman. Pilih model atau masukkan ID model secara manual jika layanan melewatikannya. Profil menyimpan hingga 24 model API. Pilih default dan override opsional untuk Menulis, Membaca, dan Mendengarkan. Periksa tujuan sebelum mengonfirmasi penggunaan kunci di URL yang berbeda.
 

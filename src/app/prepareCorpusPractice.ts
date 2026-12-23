@@ -62,6 +62,13 @@ async function importedPracticeLessons(profileId: string, skill: 'reading' | 'li
   return ready.flat();
 }
 
+function emptyIfUnavailable(error: unknown) {
+  if (error instanceof TypeError || error instanceof Error && error.message === 'MISSING_CORPUS') {
+    return { version: 1 as const, records: [], failures: [] };
+  }
+  throw error;
+}
+
 // Share reads only within one preparation, so later starts still see resource changes.
 function practiceResources(profileId: string, maxWords: number) {
   let reading: ReturnType<typeof loadReadingCorpus> | undefined;
@@ -86,7 +93,7 @@ export async function practiceMaterials(profileId: string, skill: 'reading' | 'l
   for (const lesson of imported) for (const material of lesson.materials) choices.set(material.rootId, { label: `${material.title} · ${lesson.title.en}`, group: 'community' });
   const add = (root: string, title: string, hash?: string) => { const source = sourceTopics.get(root); choices.set(root, { label: title, group: source && source.sourceHash === hash && topicSchema.safeParse(source.topic).success ? source.topic : 'general' }); };
   if (skill === 'reading') {
-    const corpus = await resources.reading().catch(error => { if (error instanceof TypeError || error instanceof Error && error.message === 'MISSING_CORPUS') return { version: 1 as const, records: [], failures: [] }; throw error; });
+    const corpus = await resources.reading().catch(emptyIfUnavailable);
     for (const record of corpus.records) if (record.passages.some(passage => !passage.quoteProvenance && passage.wordCount <= maxWords && (beginner ? passage.startingPoints?.includes(point) : !passage.startingPoints) && (!['C1', 'C2'].includes(point) || passage.wordCount >= 120))) add(record.rootId, record.title, record.sourceHash);
     if (preferences?.reading === 'A1') for (const source of sentenceSources) add(source.rootId, source.title);
   } else {
@@ -254,7 +261,7 @@ export async function prepareCorpusPractice({ profileId, preferences, history, r
       }
       if (!next && polarityRequested) return { downloadFailed };
       if (!next) {
-        const loaded = await loadReadingCorpus(profileId, maxWords).catch(error => { if (error instanceof TypeError || error instanceof Error && error.message === 'MISSING_CORPUS') return { version: 1 as const, records: [], failures: [] }; throw error; });
+        const loaded = await loadReadingCorpus(profileId, maxWords).catch(emptyIfUnavailable);
         const corpus = filterCorpusRoots(topics.length ? { ...loaded, records: loaded.records.map(record => ({ ...record, passages: record.passages.filter(passage => corpusInterestMatch(record.title + '\n' + passage.text, topics)) })).filter(record => record.passages.length) } : loaded, previewRoots);
         const draw = balanceTopics && !['A1', 'A2'].includes(preferences?.reading ?? 'B2') ? { seed: packSeed, group: readingTopic } : undefined;
         if (freshReview || draw && seenRoots.size) next = corpusLesson(filterCorpusRoots(corpus, seenRoots), seen, seed, maxWords, preferences?.reading, interests, requestedFocus, requestedFocus ? focus?.operation : undefined, undefined, true, draw);

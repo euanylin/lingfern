@@ -164,8 +164,8 @@ export function gerundCompound(modifier: string, head: string, afterSelector = f
       && !(afterSelector && alternatingCompounds.has(modifier + '_' + noun)));
 }
 
-// OEWN's via-ger inventory is not exhaustive. Include common additional
-// selectors from https://learnenglish.britishcouncil.org/free-resources/grammar/english-grammar-reference/verbs-followed-ing-form
+// Extra gerund selectors beyond OEWN's via-ger list.
+// https://learnenglish.britishcouncil.org/free-resources/grammar/english-grammar-reference/verbs-followed-ing-form
 const otherGerundSelectors = new Set('detest dislike fancy hate love mind miss practice practise'.split(' '));
 export function selectsGerund(governor: string) {
   return [governor, ...fallbackLemmas(governor, 'verb')].some(lemma => gerundSelectors.has(lemma) || otherGerundSelectors.has(lemma));
@@ -975,8 +975,8 @@ function clauseToCp(node: RawNode): RawNode {
 
 // A question becomes CP: the fronted auxiliary sits in C, and the rest is the same TP analysis.
 function questionToCp(node: RawNode): RawNode {
-  // In situ WH phrases, including the complement of a final PP, stay
-  // in the clause. Only a WH phrase before the subject or verb fronts.
+  // Front a WH phrase only if it precedes the subject or verb. Keep final PP complements in
+  // place.
   const clauseAt = node.children.findIndex(child => verbal.has(child.label) || ['NP', 'VP', 'S', 'SQ'].includes(child.label));
   const whAt = node.children.findIndex((child, index) => (clauseAt < 0 || index < clauseAt)
     && (['WHNP', 'WHADVP', 'WHADJP', 'WHPP', 'WDT'].includes(child.label)
@@ -1498,9 +1498,8 @@ const reducedModifier = '((S\\NP)\\(S\\NP))/(S\\NP)';
 const isClauseModifier = (node: RawNode) => node.label === 'VP' && node.children[0]?.label === reducedModifier
   || node.label === 'SBAR' && node.children.some(part => part.label === clauseModifier || part.label === reducedModifier);
 
-// A verb takes the first complement it is followed by; an auxiliary or modal takes the predicate.
-// A completed predicate followed by a simultaneous activity need
-// not select it. Reuse this distinction for CCG, X-bar and UD.
+// Share complement selection across CCG, X-bar and UD. A simultaneous activity may be an
+// adjunct.
 function supplementaryActivity(parent: RawNode, child: RawNode, head: number) {
   if (parent.label !== 'VP' || child.label !== 'VP' || firstVerbPhrase(child).children[0]?.label !== 'VBG'
     || !verbal.has(parent.children[head]?.label)) return false;
@@ -1630,8 +1629,8 @@ function deriveCcg(node: RawNode, use?: string, before = false, insideAside = fa
   const typedVerb = node.label === 'VP' ? node.children.findIndex(part =>
     isCcgTerminal(part) && /^\(*S\\NP(?:\)\/|$)/u.test(part.label) && part.label !== '(S\\NP)/(S\\NP)') : -1;
   const head = typedVerb >= 0 ? typedVerb : contentHeadIndex(node);
-  // A projection keeps the use its parent chose; other phrases start their own.
-  // A relative clause keeps its nominal use so a pied-piped phrase inside it stays nominal.
+  // Pass the parent's use down its projection. Keep pied-piped phrases in nominal relatives
+  // nominal.
   const inherited = (node.label === 'SBAR' || node.label === 'PRN') && use === 'NP'
     ? 'NP'
     : ['PP', 'ADJP', 'WHPP', 'WHNP'].includes(node.label) ? use : node.label;
@@ -1686,9 +1685,8 @@ function deriveCcg(node: RawNode, use?: string, before = false, insideAside = fa
       && (child.children.at(-1)?.label === 'POS' || child.children.length === 1 && child.children[0].label === 'PRP$')) {
       return changeCategory(deriveCcg(child), 'NP/N', 'NP');
     }
-    // Explicitly marked incomplete speech fragments have no finished
-    // category. Use a transparent repair only at a verified restart.
-    // https://aclanthology.org/P19-1013/ (speech disfluencies)
+    // Repair an incomplete speech fragment only at a verified restart.
+    // https://aclanthology.org/P19-1013/
     if (child.label === 'EDITED' && child.children[0]?.label === 'FRAG' && child.children.length === 2
       && isPunctuation(child.children[1].label) && node.children[index + 1] && firstWord(child) === firstWord(node.children[index + 1])) {
       // Keep the boundary in its original position. Only the
@@ -1713,9 +1711,8 @@ function deriveCcg(node: RawNode, use?: string, before = false, insideAside = fa
     }
     if (node.label === 'S' && child.label === 'EDITED' && child.children[0]?.label === 'S'
       && child.children.length === 2 && (isPunctuation(child.children[1].label) || filledBoundary(child.children[1]))) {
-      // A restarted subject and modal can compose up to the open VP
-      // slot before the interruption. Keep that derivation visible
-      // and mark just the abandoned material as a left modifier.
+      // Keep the subject and modal up to the open VP slot. Mark only abandoned material as a
+      // left modifier.
       const fragment = deriveCcg(child);
       const [subject, predicate] = child.children[0].children;
       if (subject?.label === 'NP' && predicate?.label === 'VP' && predicate.children[0]?.label === 'MD'
@@ -2144,9 +2141,8 @@ function typeWhOperator(wh: RawNode, pied: boolean, operator: Category) {
   lexical.label = printCategory(operator);
 }
 
-// A comma alone does not establish a tag question. Require an
-// auxiliary, a pronominal subject and at most one negator. Keep the
-// original TG/TGC bracketing in the constituency representation.
+// A tag needs an auxiliary, a pronominal subject and at most one negator. Preserve TG/TGC
+// bracketing.
 export function questionTag(node: RawNode) {
   if (node.label !== 'TG' || node.children.length !== 2) return;
   const [comma, clause] = node.children;
@@ -2237,9 +2233,8 @@ export function adverbialAmount(node: RawNode) {
     && firstWord(second) === 'little' && third.label === 'NN' && firstWord(third) === 'bit';
 }
 
-// Clause-level adjuncts consume a complete S, unlike a modifier inside
-// VP. Type the introducer, leaving the ordinary combinators to check
-// both the body of the adjunct and its host.
+// Clause adjuncts take a complete S. Type the introducer and let the combinators check the
+// adjunct and host.
 function elapsedAdverb(node: RawNode) {
   return /^(?:RB|RBR)$/u.test(node.label) && isPreterminal(node) && /^(?:ago|earlier|later|sooner)$/u.test(firstWord(node));
 }
@@ -2700,9 +2695,8 @@ function clamp(value: string) {
   return value.slice(0, 197).replace(/[\uD800-\uDBFF]$/u, '') + '...';
 }
 
-// The editor anchors multiword fillers on their phrase. A fresh projection
-// replaces those categories, so carry a proven chain on its lexical head
-// until the new view can anchor it again.
+// Carry multiword filler chains on the lexical head until the new projection can anchor them to
+// a phrase.
 function projectionInput(node: RawNode, traces: ReadonlySet<number>): RawNode {
   const indexed = (part: RawNode) => part.children.length > 0 && traces.has(labelIndex(part.label) ?? 0)
     && /^(?:WH(?:NP|PP|ADJP|ADVP)|NP|DP|PP|ADVP|ADJP)$/u.test(withoutIndex(part.label));
@@ -3243,8 +3237,7 @@ function clockExpression(node: RawNode) {
 
 export const isClockAdverbial = (node: RawNode) => node.label === 'ADVP' && clockExpression(node);
 
-// A bare office or honorific modifies the personal name. The first
-// name component, not the title, bears the clause-level relation.
+// Attach a bare title to the first name component, which carries the clause relation.
 // https://universaldependencies.org/en/dep/nmod-desc.html
 export const personalTitle = /^(?:mr|mrs|ms|mx|dr|prof|rev|sen|rep|gov|gen|capt|lt|col|sgt|sir|dame|lord|lady|miss|doctor|professor|president|minister|mayor|governor|senator|representative|ambassador|chancellor|secretary|administrator|director|judge|justice|attorney|captain|lieutenant|colonel|sergeant|admiral|chief|bishop|pope|pastor|rabbi|candidate|journalist|presenter|reporter|spokesperson|coach|leader)\.?$/u;
 const nameSuffix = /^(?:jr|sr|inc|ltd|llc|plc|corp)\.?$/u;
@@ -3379,9 +3372,8 @@ export function phraseDependencies(node: RawNode): DependencyRow[] {
     // auxiliary heads both its local subject and preceding comma.
     const tag = questionTag(current);
     if (tag) current = { ...current, children: [tag.comma, ...tag.parts] };
-    // UD heads a predicative wh-question on the fronted predicate.
-    // Flatten the inverted layer for dependency projection only, so a
-    // postcopular subject keeps its own modifiers and relative clauses.
+    // Flatten inversion only for UD so a postcopular subject retains its modifiers and
+    // relatives.
     let whPredicate = -1;
     if (current.label === 'SBARQ') {
       const inverted = current.children.find(child => child.label === 'SQ');

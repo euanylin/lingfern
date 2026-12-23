@@ -25,8 +25,7 @@ export function readingContrast(current?: string, alternate?: string): Contrast 
   return { modifier, first: a[2], second: b[2] };
 }
 
-// All candidates belong to one source. A saved title is not a reading,
-// so compare the actual attachments even if the works have different names.
+// Compare attachments across readings of the same source. Ignore saved titles.
 export function candidateChoices(items: Candidate[]): { label: string; detail?: string }[] {
   const labels = items.map(item=>(item.title || item.diagram.analysis?.original || item.source || item.diagram.nodes[0].label).slice(0,80));
   const contrast = items.length === 2 ? readingContrast(items[0].diagram.analysis?.reading,items[1].diagram.analysis?.reading) : undefined;

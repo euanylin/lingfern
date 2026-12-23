@@ -2,9 +2,8 @@ import { fill, grow, idle, part, shade, shine, stroke, tap, white } from './ink'
 import { mature } from './animalInk';
 import type { Part } from './work';
 
-// In profile the wrist rises above the back. The long outer feathers
-// turn about it, below the shorter rounded coverts on the upper arm.
-// Keep the two shoulders in the ribcage even during the first wing beats.
+// Keep shoulders inside the ribcage. In profile, the outer feathers pivot below the coverts as
+// the wrist rises.
 export function featherWing(far:boolean,eagle:boolean):Part[]{
   const id=far?'far':'near',x=far?104:99,y=(eagle?103:90)-(far?10:0);
   const size=far?.812:.951,accent=eagle?'$horn':'$fur',edge=eagle?'$mark':'$wing';

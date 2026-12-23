@@ -10,7 +10,7 @@ description: "Unterscheide die theoretischen Annahmen für den Baum von dem Werk
 
 ## Warum kam ein anderer Parser zum Einsatz? {#check}
 
-Auf geeigneten Computern versucht die automatische Auswahl für englische Konstituenten zunächst AJ-BERT, dann Stanza und Charniak, sofern verfügbar. Für Dependenzen folgen Stanza und UDPipe. CCG nutzt Hol-CCG. Bei knappen Ressourcen oder fehlgeschlagener Prüfung können Regeln einspringen.
+Auf kompatiblen Geräten versucht die automatische Auswahl für englische Konstituenten zunächst AJ-BERT, dann Stanza und Charniak, sofern verfügbar. Für Dependenzen folgen Stanza und UDPipe. CCG nutzt Hol-CCG. Bei knappen Ressourcen oder fehlgeschlagener Prüfung können Regeln einspringen.
 
 > [!TIP]
 > AJ-BERT und beide Stanza-Pakete brauchen UDPipe. Die Wahl wird lokal je Profil und Baumtyp gespeichert. Sichere manuelle Änderungen vor einem Vergleich separat.

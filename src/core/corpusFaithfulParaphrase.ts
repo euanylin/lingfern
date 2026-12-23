@@ -1,5 +1,6 @@
+import { english } from './corpusText';
 import scopes from '../../content/corpus/c2-faithful-paraphrase-scopes.json';
-import { english, pairedInterpretation } from './pairedInterpretation';
+import { pairedInterpretation } from './pairedInterpretation';
 export const faithfulParaphraseOperation = 'choice:faithful-paraphrase';
 export const faithfulParaphrasePrompt = 'Which pair of rewrites preserves the meaning of A and B in the complete context? Keep scope, agency, attribution, modal strength and the stated relation.';
 const relations = [

@@ -5,10 +5,9 @@ import { gradeScore, type SavedGrade } from '../../shared/aiGrading';
 import type { Locale } from '../../shared/locale';
 import { messages } from '../../locales';
 import { copy } from '../i18n';
-import { modelLabel } from './agent';
 import { FastMode } from './FastMode';
 import { apiCopy } from './copy';
-import { credentialName, useApiSettings } from './useApiSettings';
+import { modelOption, useApiSettings } from './useApiSettings';
 import { requestPracticeGrades } from './gradeRequest';
 import { replyFailureText } from './provider';
 import { useAssistantMcp } from './AssistantMcp';
@@ -75,8 +74,8 @@ export function usePracticeGrading({ session, owner, locale, online, attempts, o
     {!online ? <p>{t.offline}</p> : !api.ready ? <p role="status">{copy[locale].loading}</p> : api.available.length ? <>
       {api.active?<p>{t.sendsPractice}</p>:<p>{t.noModel}</p>}
       <div className="grade-model"><FastMode api={api} t={w} disabled={busy}/>
-      <SettingsPicker variant="field" floating label={w.chooseModel} menuTitle={w.chooseModel} value={api.active?.id??''} display={api.active?undefined:w.chooseModel}
-        disabled={busy || selecting} options={api.available.map(({ id, item, credential }) => ({ value: id, label: item.provider==='mcp' ? modelLabel(item,api.available) : item.model + ' · ' + credentialName(credential) }))}
+      <SettingsPicker variant="field" floating menuAlign="end" label={w.chooseModel} menuTitle={w.chooseModel} value={api.active?.id??''} display={api.active?undefined:w.chooseModel}
+        disabled={busy || selecting} options={api.available.map(choice => modelOption(choice, api.available))}
         onChange={id => {
           setError('');
           void api.persistModel(id).catch(() => setError(t.failed));

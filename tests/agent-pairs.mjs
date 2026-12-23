@@ -336,8 +336,8 @@ try {
   clean(t5);
   await reply(t5,{answer:'A **fern** would suit a quiet desk.'});
   await expect(creator.getByRole('log').locator('strong')).toHaveText('fern');
-  // The hosted runtime needs no local helper, account, provider key or new invitation.
-  // Seed just the lesson snapshot in the built app. Submit and persist from the UI.
+  // Seed only the lesson snapshot, then submit and save through the hosted UI without
+  // credentials or a helper.
   for (const listening of [false,true]) {
     const name=listening?'a1-listening':'b1-summary-reading';
     const lesson=JSON.parse(await readFile('tests/fixtures/content/'+name+'.json','utf8'));

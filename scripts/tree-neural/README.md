@@ -2,7 +2,7 @@
 
 The [editor](../../docs/structure-tree.md#选择英语离线分析器) selects installed English parsers per tree type. The two Stanza packages serve different tasks. Both require the UDPipe package, as does AJ-BERT. Hol-CCG uses its own tokenizer. The [local morphology dictionaries](../../docs/tree-analyzers.md) ship separately from these syntax models.
 
-On supported desktops, automatic selection prefers a fully installed [AJ-BERT parser](aj-bert/README.md) for English constituency trees. Its 24-layer model uses direct WebAssembly kernels, nine packed shards and a separate UDPipe installation. The ONNX steps below cover the other models.
+On compatible devices, automatic selection prefers a fully installed [AJ-BERT parser](aj-bert/README.md) for English constituency trees. Its 24-layer model uses direct WebAssembly kernels, nine packed shards and a separate UDPipe installation. The ONNX steps below cover the other models.
 
 ## Inputs for an exact rebuild
 

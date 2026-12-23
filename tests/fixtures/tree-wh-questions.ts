@@ -1,5 +1,4 @@
-// Synthetic sentences run through the bundled Stanza and Charniak constituency workers.
-// These are parser inputs for the adapter, never reference analyses.
+// Feed synthetic sentences to the bundled Stanza and Charniak workers for adapter tests.
 export const whQuestions = [
   [
     "Who are you",

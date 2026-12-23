@@ -1,9 +1,9 @@
 ---
 title: "AJ-BERT für die Offline-Konstituentenanalyse erstellen"
-description: "Erstelle das komprimierte Modell neu, prüfe die Dateien und teste die lokale Ausführung auf unterstützten Rechnern."
+description: "Erstelle das komprimierte Modell neu, prüfe die Dateien und teste die lokale Ausführung auf unterstützten Geräten."
 ---
 
-Auf unterstützten Desktop-Systemen wird die [automatische Auswahl](../../../public/tree-parser/README.md#aj-bert) bei Verfügbarkeit sowohl des Modells als auch von UDPipe durch AJ-BERT durchgeführt. Für eine isolierte Vergleichsauswertung kann der Parser explizit im Editor ausgewählt werden, und anschließend kann das aktivierte Engine auf dem generierten Baum bestätigt werden.
+Auf unterstützten Geräten wird die [automatische Auswahl](../../../public/tree-parser/README.md#aj-bert) bei Verfügbarkeit sowohl des Modells als auch von UDPipe durch AJ-BERT durchgeführt. Für eine isolierte Vergleichsauswertung kann der Parser explizit im Editor ausgewählt werden, und anschließend kann das aktivierte Engine auf dem generierten Baum bestätigt werden.
 
 Die zwei benutzerdefinierten WebAssembly-Kernels, die neun Parameter-Schichten, das Vokabular und die Tensorbeschreibung bilden eine versionsbasierte Modellversion. Speichern Sie die [Modell- und Lizenzdateien](../../../public/resources/tree-aj-bert-v1/README.md) mit dem Modell. Nur das separate [UDPipe-Paket](../../../public/resources/tree-parser-v1/README.md) ist für POS-Taggen erforderlich. [Charniak](../../../public/resources/tree-constituency-v1/README.md) bietet eine optionale Rückgabe. Der AJ-Pfad verwendet keine Stanza, externe Vektoren oder einen Server.
 

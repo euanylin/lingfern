@@ -351,8 +351,8 @@ function WordSession({ bytes, parts, locale, title, t, markdown, unsupported, co
 
   async function save() {
     if (inserting.current) await inserting.current;
-    // A committed IME string can already be painted while its change event is
-    // queued for the next frame. Land it before deciding the page is clean.
+    // Flush queued IME commits before the dirty check. The page may already display the new
+    // text.
     editor?.surface?.flushPendingInput();
     clearTimeout(saveTimer.current);
     while (stored.current !== changes.current) {
@@ -379,10 +379,8 @@ function WordSession({ bytes, parts, locale, title, t, markdown, unsupported, co
       return;
     }
     if (range.scope.kind !== 'body') { report(null); return; }
-    // Block ids can change when reopening the package. Keep the ordinal
-    // and model offset as well as the exact visible text for verification.
-    // getParagraphs also returns headers, footers and notes after the body.
-    // Keep the editor's ordinals, but compare Markdown only with the body.
+    // Reopening can change block IDs. Verify body text by editor ordinal and offset, excluding
+    // headers, footers and notes.
     const paragraphs = editor.getParagraphs();
     const body = editor.query({type:'paragraphs'});
     const bodyBlocks = body.every((p,i) => p.text === paragraphs[i]?.text) ? paragraphs.slice(0,body.length) : paragraphs;

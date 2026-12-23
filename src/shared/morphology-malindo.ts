@@ -43,9 +43,8 @@ function rank(word:string,choices:Candidate[],options:WordOptions) {
   const prior=words[words.indexOf(word)-1];
   const context=/^(?:sebuah|seorang|seekor|para|banyak|beberapa)$/.test(prior)?'N':
     /^(?:sangat|amat|lebih|paling)$/.test(prior)?'Adj':/^(?:telah|sedang|akan|sudah)$/.test(prior)?'V':undefined;
-  // Nouns quite often have an additional adjectival Wordnet reading.
-  // Prefer nouns unless an attested superlative or common verb points
-  // to a more likely sense. Never discard the other lexical categories.
+  // Prefer a noun unless an attested superlative or common verb fits better. Retain all WordNet
+  // categories.
   const basic=choices.length>1 && choices.every(c=>!c.tree.children.length);
   const primary=basic && dictionary().get('ter'+word)?.some(row=>row.includes(' Sup '))?'Adj':
     /^(?:minum|makan|pergi|baca|tulis|tidur|lari|main|kerja|tahu|dengar|lihat|masuk|jalan|nyanyi)$/.test(word)?'V':'N';
@@ -73,9 +72,8 @@ function analyzer(language:MalindoLanguage){
 export const id=analyzer('id');
 export const ms=analyzer('ms');
 
-// Called *after* the ten established analyzers. A shared spelling alone
-// cannot establish a nationality. Keep a compatible language hint; use
-// the same deterministic order in synchronous and browser analysis.
+// Resolve shared spellings after the other analyzers. Honor compatible hints and use the same
+// order in both runtimes.
 export function malindoLanguage(source:string,hint?:string) {
   const word=source.trim().toLowerCase();
   if(!malindoWord(word))return;

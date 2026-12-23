@@ -379,9 +379,8 @@ export async function receiveSyncPage(profileId: string, raw: unknown, database:
       ({ ...scope, profileId, deviceId: batch.deviceId, batchId: batch.batchId, blobSha, hash })));
     const format = context?.format;
     if (scope && format && !page.nextCursor) {
-      // A binding is append-only. A repeated page or disappeared record can
-      // satisfy the raw page counts while leaving the two devices inconsistent.
-      // Count only paths visible to this client version.
+      // Count distinct visible paths. Duplicate pages or missing records can mask divergence in
+      // an append-only binding.
       const prefix = scopeKey(profileId, scope);
       const keys = await database.table<Receipt, [string, number, string, string, string]>('syncReceipts').where(':id')
         .between([...prefix, Dexie.minKey], [...prefix, Dexie.maxKey]).primaryKeys();

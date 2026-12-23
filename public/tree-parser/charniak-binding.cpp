@@ -38,7 +38,6 @@
 #include "InputTree.h"
 #include "Link.h"
 #include "MeChart.h"
-// #include "Params.h"
 #include "ParseStats.h"
 #include "ScoreTree.h"
 #include "SentRep.h"
@@ -48,23 +47,14 @@
 #include "Wrd.h"
 
 
-// load_model = Module.cwrap('load_model', null, ['string'])
-// load_model("EN-DATA/")
-// parse_sentence = Module.cwrap('parse_sentence', null, ['string'])
-// set_pretty = Module.cwrap('set_pretty', null, ['number'])
-// set_case = Module.cwrap('set_case', null, ['number'])
-// set_nth = Module.cwrap('set_nth', null, ['number'])
 
-// set_pretty(true)
-// parse_sentence("<s> He'll work at the chocolate factory. </s>\n")
 
 extern "C" {
 
 static const double log600 = log2(600.0);
-int sentenceCount=0; // allow extern'ing for error messages
+int sentenceCount=0; // Expose the sentence number for parser errors.
 
 void load_model(const char* path) {
-    // ECString myCppString = path;
     generalInit(path);
 }
 
@@ -80,10 +70,6 @@ void set_nth(int nth){
 	Bchart::Nth = nth;
 }
 
-/* In order to print out the data in the correct order each
-thread has it's own PrintStack which stores the output data
-(printStrict) until it is time to print it out in order.
-*/
 typedef struct printStruct{
   int                sentenceCount;
   int                numDiff;
@@ -94,23 +80,16 @@ typedef struct printStruct{
 
 
 void printOutput(printStruct pstr){
-	// if(pstr.sentenceCount != printCount) break;
 	if(Bchart::Nth > 1) {
-		// int sentenceCount = 0;
 		ECString index = pstr.name.empty() ? intToString(sentenceCount): pstr.name;
 		cout << pstr.numDiff << "\t" << index <<"\n";
 	}
-	// printCount++;
 	for(int i = 0 ; i < pstr.numDiff ; i++){
 		InputTree*  mapparse = pstr.trees[i];
 		assert(mapparse);
 		double logP =log2(pstr.probs[i]);
 		logP -= (mapparse->length()*log600);
-		// if (Bchart::Nth > 1) {
 		cout << logP << "\n";	
-		// }else if (!pstr.name.empty())  {
-		// 	cout << "<" << pstr.name << "> "; 	
-		// }
 
 		if (Bchart::prettyPrint) {
 			cout << *mapparse << "\n\n";
@@ -130,8 +109,7 @@ void parse_sentence(const char* text){
 
     istringstream inputstream(text);
     ewDciTokStrm* tokStream = new ewDciTokStrm(inputstream);
-    // not sure why we need an extra read here, but the first word is null
-    // otherwise
+    // The first word is empty without this extra read.
     tokStream->read();
 
     SentRep* srp = new SentRep(expectedTokens);
@@ -147,8 +125,7 @@ void parse_sentence(const char* text){
 	int len = srp->length();
     if (len == 0) { delete srp; return; }
 
-    // handle input containing reserved word Bchart::HEADWORD_S1; could probably do 
-    // better (like undo replacement before printing) but this seems sufficient.
+    // Escape the parser's reserved headword.
 	for (int i = 0; i < len; ++i)  {
 		ECString& w = ((*srp)[i]).lexeme();
 		if (w == Bchart::HEADWORD_S1)  {
@@ -165,20 +142,17 @@ void parse_sentence(const char* text){
 	Item* topS = chart->topS();
 	if(!topS) {
 		WARN( "Parse failed: !topS" );
-		// printSkipped(srp,chart,printStack,printS);
 		delete chart;
         delete srp;
 		return;
 	}
 
-	// compute the outside probabilities on the items so that we can
-	// skip doing detailed computations on the really bad ones 
+	// Use outside probabilities to prune unlikely items.
 	chart->set_Alphas();
 
 	Bst& bst = chart->findMapParse();
 	if( bst.empty()) {
 		WARN( "Parse failed: chart->findMapParse().empty()" );
-		// printSkipped(srp,chart,printStack,printS);
 		delete chart;
         delete srp;
 		return;
@@ -192,11 +166,9 @@ void parse_sentence(const char* text){
 		double ptri = pow(2.0,ltri);
 		double pcomb = (0.667 * pgram)+(0.333 * ptri);
 		double lmix = log2(pcomb);
-		// if(locCount%10==9) 
 		cout << lgram << "\t" << ltri << "\t" << lmix << "\n";
 	}
 	Link diffs(0);
-	//cerr << "Need num diff: " << Bchart::Nth << endl;
 	for(int numVersions = 0 ; ; numVersions++){
 		short pos = 0;
 		Val* v = bst.next(numVersions);
@@ -226,7 +198,6 @@ void parse_sentence(const char* text){
 	}
 	if( printS.numDiff == 0){
 		WARN( "Parse failed from 0, inf or nan probabililty" );
-		// printSkipped(srp,chart,printStack,printS);
 		delete chart;
         delete srp;
 		return;

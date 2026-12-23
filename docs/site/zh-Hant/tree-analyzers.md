@@ -100,13 +100,13 @@ export const adapter:TreeAnalyzers = {
 
 ## 英語成分樹的本地引擎 {#英语成分树的本地引擎}
 
-[解析順序和資源規劃](../../../src/data/treeEngines.ts)按樹型區分手動偏好和自動選擇。未儲存偏好時，桌面英語成分樹依次檢查 AJ-BERT、Stanza、Charniak，使用首個已安裝且依賴完整的模型，否則使用內建規則。AJ-BERT 僅支援桌面英語成分樹，需要 UDPipe 標註詞性。提交原句後由 [AJ Worker](../../../public/tree-parser/aj-bert-v1.js)分詞，返回括號樹。[原文投影](../../../src/shared/tree.ts)繼續校驗詞序、還原表面標點、生成讀法和語跡。
+[解析順序和資源規劃](../../../src/data/treeEngines.ts)按樹型區分手動偏好和自動選擇。未儲存偏好時，英語成分樹依次檢查 AJ-BERT、Stanza、Charniak，使用首個已安裝且依賴完整的模型，否則使用內建規則。AJ-BERT 僅支援英語成分樹，需要 UDPipe 標註詞性。提交原句後由 [AJ Worker](../../../public/tree-parser/aj-bert-v1.js)分詞，返回括號樹。[原文投影](../../../src/shared/tree.ts)繼續校驗詞序、還原表面標點、生成讀法和語跡。
 
 手動選擇任何演算法都會寫入當前檔案和樹型的本機偏好，包括標準模式。重新啟用自動選擇會清除該偏好。舊版本沒有單獨記錄手動選擇標準模式的操作，因此缺少偏好的舊檔案也採用自動選擇。安裝與移除只改變可用資源，保留手動偏好和當前樹。
 
 每次請求核對兩個資源組的版本和完成標記。Worker 從已安裝的快取按片讀取，校驗後直接展開到 WASM 記憶體，啟動時自測 SIMD 點積和注意力。執行時不會下載缺片。單次模型推理沿用 12 秒期限，AJ 空閒 60 秒後釋放。故障時優先回退至已安裝的 Charniak，再走本地規則。只有特定句子被拒絕時，下一句仍可用 AJ。啟動或記憶體錯誤會暫停重試，校驗失敗需顯式修復相應資源。
 
-要在當前檔案停用 AJ-BERT，手選 **Stanza · 標準** 即可。恢復自動選擇後，桌面端仍會優先考慮可用的 AJ-BERT。[演算法偏好](../../../src/data/treeEnginePreference.ts)按檔案和樹型存放在本機，和可同步的理論預設分開。安裝、移除和切換時可用[瀏覽器測試](../../../tests/browser/tree-engine-choice.spec.ts)核對未提交文字、節點編輯、撤銷和跨標籤頁的偏好變化。
+要在當前檔案停用 AJ-BERT，手選 **Stanza · 標準** 即可。恢復自動選擇後，編輯器仍會優先考慮可用的 AJ-BERT。[演算法偏好](../../../src/data/treeEnginePreference.ts)按檔案和樹型存放在本機，和可同步的理論預設分開。安裝、移除和切換時可用[瀏覽器測試](../../../tests/browser/tree-engine-choice.spec.ts)核對未提交文字、節點編輯、撤銷和跨標籤頁的偏好變化。
 
 若包版本不相容，停止分發該版本並一同恢復匹配的指令碼和清單。保留可用的舊快取及共享依賴。詳見[復建說明](../../../scripts/tree-neural/aj-bert/README.md)、[排程測試](../../../tests/tree-aj-bert.test.ts)及[離線安裝和回滾測試](../../../tests/browser/tree-aj-bert.spec.ts)。
 

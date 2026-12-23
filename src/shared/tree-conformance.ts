@@ -42,8 +42,8 @@ export function syntaxIssue(tree:TreeDiagram, selected:SyntaxTheory, before?:Tre
     for (let n=parent.get(id); n; n=parent.get(n.id)) if (n===container) return true;
     return false;
   };
-  // A gap inside an argument or another finite clause cannot stand in for
-  // the subject. Allow a wrapped trace, passive objects and raising to TP/IP.
+  // Exclude gaps inside arguments or other finite clauses. Allow wrapped traces, passive
+  // objects and raising to TP/IP.
   const subjectPosition = (trace:string,domain:Node)=>{
     let site=parent.get(trace);
     if (site?.children.length===1 && subjectPhrase.test(category(site))) site=parent.get(site.id);
@@ -58,9 +58,8 @@ export function syntaxIssue(tree:TreeDiagram, selected:SyntaxTheory, before?:Tre
     }
     return false;
   };
-  // A model can carry the VP-internal subject of GB into an NP S
-  // analysis. Do not mistake a lower object, wh gap or embedded trace
-  // for that specific same-clause subject position.
+  // Match only the same clause's VP-internal subject when converting GB to NP S. Exclude object
+  // and WH gaps.
   if (!global.lexical) {
     for (const {antecedent,trace} of pairs) {
       const upper=map.get(antecedent)!;
@@ -106,8 +105,8 @@ export function syntaxIssue(tree:TreeDiagram, selected:SyntaxTheory, before?:Tre
       if (!config.lexical && above && !silentNode(node,above) && !isPunctuation(node.label)) {
         const parentCategory=category(above);
         const old=oldParent?.get(node.id);
-        // Compact PSG input may omit tags. Do not strip an existing tag
-        // or turn an overt item into a direct child of a bar projection.
+        // Compact PSG may omit tags. Preserve existing tags and keep overt items from attaching
+        // directly to bar projections.
         const hadTag=old && old.children.length===1 && !phrase.test(category(old)) && !clauseCategory.test(category(old));
         if ((config.projection!=='simple' || hadTag) && (prime.test(parentCategory) ||
           phrase.test(parentCategory) || clauseCategory.test(parentCategory)))

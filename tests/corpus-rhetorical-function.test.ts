@@ -1,25 +1,21 @@
 import { readFileSync } from 'node:fs';
-import { createHash } from 'node:crypto';
+import { sha256, readingFixture, listeningFixtures, expectOriginalPassages } from './fixtures/corpusEvidence';
 import { expect, it } from 'vitest';
 import fc from 'fast-check';
 import { corpusRhetoricalFunction, rhetoricalFunctionOperation, rhetoricalFunctionPrompt } from '../src/core/corpusRhetoricalFunction';
 import { corpusLesson, corpusMaterial, corpusSchema } from '../src/core/corpus';
 import { corpusOperation } from '../src/core/corpusPractice';
 import { inspectCommunityPack } from '../src/data/communityPack';
-import { reviewedReading } from '../src/data/corpus';
 import { asTestLesson, lessonSchema, practiceLocale, questionSchema, score } from '../src/shared/content';
 import scopes from '../content/corpus/c2-rhetorical-function-scopes.json';
 const pairs = [[0, 1], [0, 2], [0, 3], [1, 2], [1, 3], [2, 3]];
-const sha = (value: string | Uint8Array) => createHash('sha256').update(value).digest('hex');
-async function bank() {
-  const bytes = new Uint8Array(readFileSync('tests/fixtures/c2-rhetoric-reading-contexts.zip'));
-  expect(sha(bytes)).toBe('19afac36feddc1ae0911ab59759f238fe3bc48494762f50dcb26d4a8890599ab');
-  const pack = await inspectCommunityPack(bytes); expect(pack.lessons).toEqual([]);
-  return { ...pack.corpus!, records: await reviewedReading(pack.corpus!.records, 1200) };
-}
+
+const bank = () => readingFixture('tests/fixtures/c2-rhetoric-reading-contexts.zip',
+  '19afac36feddc1ae0911ab59759f238fe3bc48494762f50dcb26d4a8890599ab', 1200);
+
 it('compares specific rhetorical mechanisms and contextual effects across complete accounts and rejects every wrong option for arbitrary seeds', () => {
   for (const scope of scopes.reading) {
-    expect(sha(scope.text)).toBe(scope.textSha256); expect(scope.text.split(/\s+/).length).toBeGreaterThan(500);
+    expect(sha256(scope.text)).toBe(scope.textSha256); expect(scope.text.split(/\s+/).length).toBeGreaterThan(500);
     fc.assert(fc.property(fc.integer({ min: 0, max: 0xffffffff }), seed => {
       const frame = corpusRhetoricalFunction(scope.text, seed)!; expect(frame).toBeDefined();
       const q = questionSchema.parse({ id: 'rhetoric-q', blockId: 'block', ...frame, additionalEvidence: frame.additionalEvidence.map(e => ({ ...e, blockId: 'block' })) });
@@ -37,16 +33,7 @@ it('compares specific rhetorical mechanisms and contextual effects across comple
   expect(corpusRhetoricalFunction('Would you mind opening the window?', 0)).toBeUndefined();
 });
 it('uses intact native paragraphs and original rights, rather than stitching the old source fragments', async () => {
-  const corpus = await bank(); expect(corpus.records).toHaveLength(2);
-  for (const scope of scopes.reading) {
-    const source = corpus.records.find(r => r.rootId === scope.rootId)!; expect(source.sourceHash).toBe(scope.sourceHash);
-    const policy = JSON.parse(readFileSync('content/corpus/gutenberg.json', 'utf8')).records.find((r: { rootId: string }) => r.rootId === source.rootId); expect(source.permissionReview).toBe(policy.permissionReview); expect(source.licence).toBe(policy.licence);
-    expect(source.passages[0].text).toBe(scope.text); expect(source.passages[0].id).toBe(scope.textSha256);
-    const raw = readFileSync(`content/corpus/raw/pg${source.id.slice(10)}.txt`, 'utf8'); expect(sha(raw)).toBe(scope.sourceHash);
-    const body = raw.slice(raw.indexOf('\n', raw.indexOf('*** START OF')), raw.indexOf('*** END OF')).replace(/\r/g, '').normalize('NFC').split(/\n\s*\n/).map(p => p.replace(/\s+/g, ' ').trim()).filter(Boolean).join('\n\n');
-    expect(sha(body)).toBe(scope.nativeScope.canonicalSha256); expect(body.slice(scope.nativeScope.start, scope.nativeScope.end)).toBe(scope.text);
-    expect(body.slice(scope.nativeScope.start - 2, scope.nativeScope.start)).toBe('\n\n'); expect(body.slice(scope.nativeScope.end, scope.nativeScope.end + 2)).toBe('\n\n');
-  }
+  expectOriginalPassages(await bank(), scopes.reading);
 });
 it('pairs the same goal on independent originals, provides the shared three optional hints then none, and preserves the complete Test snapshot', async () => {
   const corpus = await bank(); const lesson = corpusLesson(corpus, new Set(), 0, 1200, 'C2', [], 'choice', rhetoricalFunctionOperation)!;
@@ -76,17 +63,12 @@ it('saves each answer transactionally and restores exact source/assistance/scori
   } finally { await Promise.all(db.tables.map(t => t.clear())); }
 });
 
-const listeningInputs = [
+const listeningInputs: [string, string][] = [
   ['tests/fixtures/c2-rhetoric-kennedy-inaugural.zip', '65069b630c5acb89beded7d8c8cfc3d0e5a9a18e4d80d17e98c41b2ac1c3867b'],
   ['tests/fixtures/c2-rhetoric-eisenhower-farewell.zip', '0075a080abb54fda7d80d1f048734a43ed8a1779bb76d55cc74bed85bf8bff9d'],
 ];
-async function heardBanks() {
-  return Promise.all(listeningInputs.map(async ([path, hash]) => {
-    const bytes = new Uint8Array(readFileSync(path)); expect(sha(bytes)).toBe(hash); const pack = await inspectCommunityPack(bytes); expect(pack.lessons).toEqual([]);
-    const { reviewedExcerpts } = await import('../src/data/corpus');
-    return { ...pack.spoken!, records: await Promise.all(pack.spoken!.records.map(async r => ({ ...r, clips: await reviewedExcerpts(r, r.clips) }))) };
-  }));
-}
+const heardBanks = () => listeningFixtures(listeningInputs);
+
 it('retains specific rhetorical effects in source-bound complete listening contexts', async () => {
   const { spokenCorpusLesson } = await import('../src/core/spokenCorpus');
   const { qualifiedLongSeconds } = await import('../src/core/spokenLongAdmission'); const banks = await heardBanks(); expect(banks.every(b => b.records[0].clips.length === 1)).toBe(true);
@@ -125,7 +107,7 @@ it('checks source-specific offline notices without breaking the original two lon
   for (const path of ['tests/fixtures/long-reference-history.zip', 'tests/fixtures/long-reference-seo.zip', ...listeningInputs.map(([path]) => path)]) {
     const bytes = new Uint8Array(readFileSync(path)); await expect(inspectCommunityPack(bytes)).resolves.toBeDefined();
     const files = unzipSync(bytes), name = path.includes('c2-rhetoric') ? path.split('/').at(-1)!.replace('.zip', '-NOTICE.md') : 'long-listening-NOTICE.md';
-    for (const missing of [true, false]) { const changed = { ...files }, manifest = JSON.parse(new TextDecoder().decode(files['manifest.json'])); if (missing) { delete changed[name]; delete manifest.files[name]; } else { changed[name] = new TextEncoder().encode('Incorrect notice'); manifest.files[name] = { bytes: changed[name].length, sha256: sha(changed[name]) }; } changed['manifest.json'] = new TextEncoder().encode(JSON.stringify(manifest)); await expect(inspectCommunityPack(zipSync(changed))).rejects.toThrow('COMMUNITY_SOURCE'); }
+    for (const missing of [true, false]) { const changed = { ...files }, manifest = JSON.parse(new TextDecoder().decode(files['manifest.json'])); if (missing) { delete changed[name]; delete manifest.files[name]; } else { changed[name] = new TextEncoder().encode('Incorrect notice'); manifest.files[name] = { bytes: changed[name].length, sha256: sha256(changed[name]) }; } changed['manifest.json'] = new TextEncoder().encode(JSON.stringify(manifest)); await expect(inspectCommunityPack(zipSync(changed))).rejects.toThrow('COMMUNITY_SOURCE'); }
   }
 });
 

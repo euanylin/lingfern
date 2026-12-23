@@ -17,9 +17,8 @@ export function expandedSyntax(tree:TreeDiagram):TreeDiagram {
   return {...rest,nodes:phraseSource.nodes};
 }
 
-// A label edit outside a folded phrase belongs to both versions. If the user
-// edits the phrase itself or changes the topology, keep the edited tree as
-// written. The previous parser result remains available through undo.
+// Mirror edits outside a folded phrase. Preserve internal edits or topology changes and leave
+// the original in undo history.
 export function retainPhraseEdits(before:TreeDiagram, next:TreeDiagram):TreeDiagram {
   if (!next.phraseSource) return next;
   const {phraseSource,...manual} = next;

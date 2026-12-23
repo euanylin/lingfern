@@ -1,9 +1,9 @@
 ---
 title: "AJ-BERT für englische Konstituentenbäume"
-description: "Prüfe Herkunft, Umwandlung, Validierung und praktische Grenzen des Desktopmodells."
+description: "Prüfe Herkunft, Umwandlung, Validierung und praktische Grenzen des Modells."
 ---
 
-Dieses Desktop-Modell läuft in einem lokalen CPU-Worker. Bei automatischer Auswahl versucht der Editor zuerst den Parser für englische Konstituierungsbäume auf unterstützten Desktop-Systemen, sobald sowohl AJ-BERT als auch UDPipe bereit sind. Die Auswahl eines anderen Parsers behält Ihre installierten Ressourcen und bestehenden Diagramme bei. [Parser-Auswahl](../../../public/tree-parser/README.md#aj-bert)
+Dieses Modell läuft in einem lokalen CPU-Worker. Bei automatischer Auswahl versucht der Editor zuerst den Parser für englische Konstituierungsbäume auf unterstützten Geräten, sobald sowohl AJ-BERT als auch UDPipe bereit sind. Die Auswahl eines anderen Parsers behält Ihre installierten Ressourcen und bestehenden Diagramme bei. [Parser-Auswahl](../../../public/tree-parser/README.md#aj-bert)
 
 ## Quellen und Änderungen {#sources-and-changes}
 

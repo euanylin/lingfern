@@ -178,9 +178,8 @@ export function movementPairs(nodes: readonly MovementNode[], _root: string, { b
   return pairs;
 }
 
-// The parser keeps lexical indices until after its attachment and form
-// decisions. Resolve them on the finished analysis, before folding phrases.
-// Explicitly written trees and manual links bypass this projection.
+// Resolve lexical indices after attachment and before folding. Skip explicit trees and manual
+// links.
 export function anchorMovements(tree: TreeDiagram): TreeDiagram {
   if (!supportsMovement(tree) ||
     !tree.nodes.some(node => isTraceLabel(node.label))) return tree;
@@ -237,10 +236,8 @@ export function anchorMovements(tree: TreeDiagram): TreeDiagram {
     labels.set(source.id,withoutIndex(source.label));
     labels.set(target.id,withIndex(target.label,index,true));
   }
-  // The lexical parser can reuse the noun in "the book I read was
-  // published". Only the relative gap belongs to the inner nominal.
-  // The passive moves the entire subject, including the relative clause.
-  // Keep shared gaps in coordinated predicates on the same chain.
+  // Relative gaps bind the noun, passives move the entire subject, and coordinated gaps share a
+  // chain.
   if (gaps.size < pairs.length) {
     const assigned = new Map<string,number>();
     const used = tree.nodes.map(node=>node.label);

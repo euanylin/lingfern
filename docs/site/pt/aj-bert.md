@@ -1,9 +1,9 @@
 ---
 title: "AJ-BERT para árvores de constituintes em inglês"
-description: "Consulte a origem do modelo para computador, a conversão, a verificação e os limites de utilização."
+description: "Consulte a origem do modelo, a conversão, a verificação e os limites de utilização."
 ---
 
-Este modelo de desktop executa em um worker de CPU local. Com seleção automática, o editor tenta primeiro o parser para árvores de constitução em inglês quando ambos o AJ-BERT e o UDPipe estão disponíveis. A escolha de outro parser mantém os recursos instalados e os diagramas existentes. [Seleção de parser](../../../public/tree-parser/README.md#aj-bert)
+Este modelo executa em um worker de CPU local. Com seleção automática, o editor tenta primeiro o parser para árvores de constitução em inglês quando ambos o AJ-BERT e o UDPipe estão disponíveis. A escolha de outro parser mantém os recursos instalados e os diagramas existentes. [Seleção de parser](../../../public/tree-parser/README.md#aj-bert)
 
 ## Fontes e alterações {#sources-and-changes}
 

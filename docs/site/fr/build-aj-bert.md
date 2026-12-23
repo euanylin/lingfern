@@ -1,9 +1,9 @@
 ---
 title: "Compiler AJ-BERT pour l’analyse en constituants hors ligne"
-description: "Reconstruisez le modèle compressé, vérifiez ses fichiers et testez son exécution locale sur les ordinateurs compatibles."
+description: "Reconstruisez le modèle compressé, vérifiez ses fichiers et testez son exécution locale sur les appareils compatibles."
 ---
 
-Sur les ordinateurs de bureau, [sélection automatique](../../../public/tree-parser/README.md#aj-bert) utilise AJ-BERT lorsque le modèle et UDPipe sont prêts. Pour une comparaison isolée, sélectionnez explicitement le parser dans l'éditeur et vérifiez l'engine actif sur l'arbre généré.
+Sur les appareils compatibles, [sélection automatique](../../../public/tree-parser/README.md#aj-bert) utilise AJ-BERT lorsque le modèle et UDPipe sont prêts. Pour une comparaison isolée, sélectionnez explicitement le parser dans l'éditeur et vérifiez l'engine actif sur l'arbre généré.
 
 Les deux noyaux WebAssembly personnalisés, les neuf fragments de paramètres, le vocabulaire et la description du tenseur constituent une seule version du modèle. Conservez les fichiers [informations sur le modèle et licence](../../../public/resources/tree-aj-bert-v1/README.md) avec vous. Seul le paquet [UDPipe](../../../public/resources/tree-parser-v1/README.md) est nécessaire pour les étiquettes POS. [Charniak](../../../public/resources/tree-constituency-v1/README.md) offre une solution de récupération optionnelle. Le chemin AJ ne utilise pas Stanza, des vecteurs externes ni un serveur.
 

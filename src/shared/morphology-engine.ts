@@ -67,10 +67,8 @@ type Expansion = Path & {
   finish: (base: Part, bonus: number, uncertain?: boolean, partial?: boolean) => void;
 };
 
-// Adapted from Crosstem's derived_from breadth-first traversal (MIT, see
-// public/licenses/english-morphology). Keep the entire typed path, not just
-// the winning root. Visited sets must be path-local: two readings can
-// converge on exactly the same lexeme, e.g. both parses of "unlockable".
+// Adapted from Crosstem's derived_from search (MIT, public/licenses/english-morphology). Track
+// visited lexemes per path so both readings of "unlockable" survive.
 export function searchMorphology(input: string, explicit: boolean, expand: (path: Expansion) => Edge[],
   apply = attach, fallback?: (word: string, pos?: Category) => Candidate[]) {
   const memo = new Map<string, Candidate[]>();

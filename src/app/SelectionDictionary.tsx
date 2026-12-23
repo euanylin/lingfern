@@ -15,16 +15,16 @@ export function SelectionDictionary({ selected, locale, profileId, online, defau
   const t = labels[locale];
   const root = useRef<HTMLDivElement>(null);
   const [term, setTerm] = useState(selected.term);
-  const [open, setOpen] = useState(false);
   const [entry, setEntry] = useState<Entry>();
   const [community, setCommunity] = useState<Community>([]);
   const [suggestions, setSuggestions] = useState<string[]>([]);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+  const open = !!entry || !!error;
   const [all, setAll] = useState(false);
   const [menuSize, setMenuSize] = useState({ width: 116, height: 52 });
   const request = useRef(0);
-  useEffect(() => () => { request.current++; }, []);
+  useLayoutEffect(() => () => { request.current++; }, []);
 
   useLayoutEffect(() => {
     const element = root.current;
@@ -39,7 +39,7 @@ export function SelectionDictionary({ selected, locale, profileId, online, defau
     return () => observer.disconnect();
   }, [open]);
 
-  useEffect(() => { if (open) root.current?.querySelector<HTMLButtonElement>('.selection-dictionary-heading button')?.focus({ preventScroll: true }); }, [open]);
+  useLayoutEffect(() => { if (open) root.current?.querySelector<HTMLButtonElement>('.selection-dictionary-heading button')?.focus({ preventScroll: true }); }, [open, term]);
   function dismiss(returnFocus = false) {
     onClose();
     if (returnFocus) document.querySelector<HTMLElement>('.reading-workspace')?.focus({ preventScroll: true });
@@ -59,23 +59,30 @@ export function SelectionDictionary({ selected, locale, profileId, online, defau
   }, [onClose]);
 
   async function lookup(term: string) {
-    if (!lookupEnabled) return;
+    if (!lookupEnabled || loading) return;
     const token = ++request.current;
-    setTerm(term);
-    setOpen(true); setLoading(true); setError(''); setEntry(undefined); setCommunity([]); setSuggestions([]); setAll(false);
+    // Keep the selection menu (or the previous result) in place until the
+    // complete entry is available, including suggestions for a missing term.
+    setLoading(true);
     try {
       const { community: local, ...found } = await lookupLocalDictionary(profileId, term);
       // A closed or replaced popup must not mark a later question as assisted.
       if (token !== request.current) return;
       await onLookup().catch(() => { throw new Error('LOOKUP_RECORD'); });
       if (token !== request.current) return;
-      setEntry(found); setCommunity(local);
-      if (!local.length && !found.course.length && !found.senses.length) {
-        const suggestions = (await suggestDictionary(term).catch(() => [])).filter(word => word !== term).slice(0, 3);
-        if (token === request.current) setSuggestions(suggestions);
+      const suggestions = !local.length && !found.course.length && !found.senses.length
+        ? (await suggestDictionary(term).catch(() => [])).filter(word => word !== term).slice(0, 3) : [];
+      if (token === request.current) {
+        setEntry(found); setCommunity(local); setSuggestions(suggestions); setError('');
       }
-    } catch (cause) { if (token === request.current) setError(cause instanceof Error && cause.message === 'LOOKUP_RECORD' ? t.recordFailed : t.failed); }
-    finally { if (token === request.current) setLoading(false); }
+    } catch (cause) {
+      if (token === request.current) {
+        setEntry(undefined);
+        setError(cause instanceof Error && cause.message === 'LOOKUP_RECORD' ? t.recordFailed : t.failed);
+      }
+    } finally {
+      if (token === request.current) { setTerm(term); setAll(false); setLoading(false); }
+    }
   }
 
   const viewport = window.visualViewport;
@@ -94,10 +101,12 @@ export function SelectionDictionary({ selected, locale, profileId, online, defau
   const popupStyle: CSSProperties & { '--lookup-tip-x': string; '--lookup-height': string } = { left, width, '--lookup-height': `${availableHeight}px`, '--lookup-tip-x': `${tip}px`, ...edge };
   const menuBelow = viewportBottom - selected.rect.bottom >= menuSize.height + 10;
   return <div ref={root} className={open ? 'selection-dictionary' : 'selection-dictionary-menu'} data-placement={useViewport && open ? 'viewport' : below ? 'below' : 'above'} data-input={selected.input} style={open ? popupStyle : { left: Math.max(viewportLeft + 8, Math.min(selected.x - menuSize.width / 2, viewportLeft + viewportWidth - menuSize.width - 8)), top: Math.max(viewportTop + 8, Math.min(menuBelow ? selected.rect.bottom + 10 : selected.rect.top - menuSize.height - 10, viewportBottom - menuSize.height - 8)), maxWidth: `${viewportWidth - 16}px`, maxHeight: `${Math.max(44, viewportBottom - viewportTop - 16)}px`, overflowY: 'auto' }}>
-    {!open ? <>{lookupEnabled && <button type="button" onPointerDown={event => event.preventDefault()} onClick={() => void lookup(selected.term)}>{t.lookup}</button>}{actions}</> : <section role="dialog" aria-modal="false" aria-label={`${t.lookup}: ${term}`}>
+    {!open ? <>{lookupEnabled && <button type="button" aria-busy={loading || undefined} onPointerDown={event => event.preventDefault()} onClick={() => void lookup(selected.term)}>
+      <span className="opening-feedback">{t.lookup}</span>
+    </button>}{actions}</> : <section role="dialog" aria-modal="false" aria-label={`${t.lookup}: ${term}`}>
       <div className="selection-dictionary-heading"><h2 lang="en">{term}</h2><button type="button" aria-label={t.close} onClick={() => dismiss(true)}>×</button></div>
       <div className="selection-dictionary-body" aria-live="polite">
-        {loading && <p role="status">{t.loading}</p>}
+        {loading && <p className="sr-only" role="status">{t.loading}</p>}
         {error && <p role="alert">{error}</p>}
         {entry && <>{entry.matched !== entry.term && <p className="muted">{t.base}: <span lang="en">{entry.matched}</span></p>}
           {!entry.course.length && !community.length && !entry.senses.length && <><p>{t.missing}</p>{suggestions.map(word => <button className="selection-dictionary-suggestion" key={word} type="button" onClick={() => void lookup(word)}>{t.suggestion} <span lang="en">{word}</span>?</button>)}</>}

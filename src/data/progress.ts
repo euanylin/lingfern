@@ -14,7 +14,7 @@ export type ActivityEntry = {
   attempt: { rootId: string; questionId: string };
 };
 
-export type ProgressEntry = { attempt: Pick<Attempt, 'id' | 'sessionId' | 'questionId' | 'rootId' | 'correct' | 'assistance' | 'submittedAt'>; session: Pick<Session, 'id' | 'status' | 'lesson'>; localSessionId?: string; materialTitle: string; mark: '●' | '◐' | '○' | '×' | '◇' };
+type ProgressEntry = { attempt: Pick<Attempt, 'id' | 'sessionId' | 'questionId' | 'rootId' | 'correct' | 'assistance' | 'submittedAt'>; session: Pick<Session, 'id' | 'status' | 'lesson'>; localSessionId?: string; materialTitle: string; mark: '●' | '◐' | '○' | '×' | '◇' };
 type ProgressGoal = { key: string; lesson: Lesson; entries: ProgressEntry[] };
 
 // Display answer coverage without implying correctness or ability.
@@ -162,8 +162,7 @@ export async function mergeLearningRecords(lessons: Lesson[], sessions: Session[
   const activity: ActivityEntry[] = [];
   for (const event of remote) {
     const value = event.payload, lesson = byHash.get(value.contentHash);
-    // A weight index is useful for the companion only. Never turn it into a
-    // lesson, score, replay link or a substitute for a mismatched snapshot.
+    // Use matching indices only for companion growth. They cannot supply lessons, scores or replays.
     const index = indexes.get(value.contentHash);
     if (!lesson && index && index.skill === value.skill && (index.mode === 'check') === (value.mode === 'check')
       && index.items.some(item => item.rootId === value.rootId && item.questionId === value.questionId)) {

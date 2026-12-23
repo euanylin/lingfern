@@ -1,5 +1,5 @@
-// One sentence per structure from sections 4-6 of the maintainer's checklist: 230-324 (quantity),
-// 325-411 (determiners, pronouns, agreement) and 412-499 (adjective and adverb phrases).
+// Checklist 230–499 covers quantity, determiners, pronouns, agreement and adjective and adverb
+// phrases.
 export type GrammarCaseItem = { id: number; sentence: string };
 
 export const quantityCases: GrammarCaseItem[] = [

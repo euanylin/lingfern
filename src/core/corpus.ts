@@ -1,3 +1,4 @@
+import { english, local } from './corpusText';
 import { corpusDisagreementSynthesis, disagreementSynthesisOperation, disagreementSynthesisSupport, heardDisagreementSynthesisSupport } from './corpusDisagreementSynthesis';
 import disagreementSynthesisScopes from '../../content/corpus/c2-disagreement-synthesis-scopes.json';
 import { corpusFaithfulParaphrase, faithfulParaphraseOperation, faithfulParaphraseSupport, heardFaithfulParaphraseSupport } from './corpusFaithfulParaphrase';
@@ -220,6 +221,7 @@ export function filterCorpusRoots(corpus: Corpus, roots: ReadonlySet<string>, in
 
 type SourceRange = { start: number; end: number; long: boolean };
 const shortReadingIds = new Set(shortReadingScopes.records.map(scope => scope.sha256));
+const shortReadingParents = new Set(shortReadingScopes.records.map(scope => scope.parentId));
 // Keep saved windows source-local even when requested sizes differ.
 const priorCorpusRanges = new WeakMap<Corpus['records'][number], Map<string, SourceRange>>();
 export function registerCorpusSeenText(source: Corpus['records'][number], id: string, text: string) {
@@ -232,6 +234,8 @@ export function registerCorpusSeenText(source: Corpus['records'][number], id: st
   ranges.set(id, { start, end: start + text.length, long: true }); priorCorpusRanges.set(source, ranges);
 }
 
+const quoteKey = (text: string) => text.normalize('NFKC').replace(/\s+/g, ' ').trim().toLocaleLowerCase('en');
+
 function unseenCorpusPassages(source: Corpus['records'][number], seen: ReadonlySet<string>) {
   const original = source.originalText, ranges: SourceRange[] = [];
   for (const [id, range] of priorCorpusRanges.get(source) ?? []) if (seen.has(id)) ranges.push(range);
@@ -239,15 +243,20 @@ function unseenCorpusPassages(source: Corpus['records'][number], seen: ReadonlyS
     const start = original.indexOf(passage.text);
     if (start >= 0 && start === original.lastIndexOf(passage.text)) ranges.push({ start, end: start + passage.text.length, long: passage.wordCount > 700 || shortReadingIds.has(passage.id) });
   }
+  // A completed short excerpt also counts against its parent, with or without saved offsets.
+  const unseen = (id: string) => !seen.has(id) && !(shortReadingParents.has(id) && shortReadingScopes.records.some(scope =>
+    scope.parentId === id && scope.rootId === source.rootId && scope.sourceHash === source.sourceHash && seen.has(scope.sha256)));
   if (!original) {
     const known = source.passages.filter(passage => seen.has(passage.id));
-    // Without source offsets, only exact containment can identify overlapping windows.
-    return source.passages.filter(passage => (!passage.quoteProvenance || readableQuotation(passage.text)) && !quoteExclusions.some(exclusion => passage.quoteProvenance && (passage.id === exclusion.textSha256 || passage.text.normalize('NFKC').replace(/\s+/g, ' ').trim().toLocaleLowerCase('en') === exclusion.text.normalize('NFKC').replace(/\s+/g, ' ').trim().toLocaleLowerCase('en'))) && !seen.has(passage.id)
-      && !shortReadingScopes.records.some(scope => scope.rootId === source.rootId && scope.sourceHash === source.sourceHash && scope.parentId === passage.id && seen.has(scope.sha256)) && !known.some(prior =>
-      (passage.wordCount > 700 || prior.wordCount > 700 || shortReadingIds.has(passage.id) || shortReadingIds.has(prior.id)) && (passage.text.includes(prior.text) || prior.text.includes(passage.text))));
+    // Without source offsets, only exact containment proves overlap.
+    return source.passages.filter(passage => unseen(passage.id)
+      && (!passage.quoteProvenance || readableQuotation(passage.text) && !quoteExclusions.some(exclusion =>
+        passage.id === exclusion.textSha256 || quoteKey(passage.text) === quoteKey(exclusion.text)))
+      && !known.some(prior =>
+        (passage.wordCount > 700 || prior.wordCount > 700 || shortReadingIds.has(passage.id) || shortReadingIds.has(prior.id))
+        && (passage.text.includes(prior.text) || prior.text.includes(passage.text))));
   }
-  if (!ranges.length) return source.passages.filter(passage => !seen.has(passage.id)
-    && !shortReadingScopes.records.some(scope => scope.rootId === source.rootId && scope.sourceHash === source.sourceHash && scope.parentId === passage.id && seen.has(scope.sha256)));
+  if (!ranges.length) return source.passages.filter(passage => unseen(passage.id));
   ranges.sort((a, b) => a.start - b.start);
   const merge = (input: SourceRange[]) => {
     const merged: SourceRange[] = [];
@@ -260,9 +269,8 @@ function unseenCorpusPassages(source: Corpus['records'][number], seen: ReadonlyS
   };
   const allRanges = merge(ranges), longRanges = merge(ranges.filter(range => range.long));
   return source.passages.filter(passage => {
-    if (seen.has(passage.id)) return false;
-    // Beginner excerpts may overlap; only joined long windows extend passage-ID exposure.
-
+    if (!unseen(passage.id)) return false;
+    // Only long windows extend exposure beyond a beginner passage.
     const merged = passage.wordCount > 700 || shortReadingIds.has(passage.id) ? allRanges : longRanges;
     if (!merged.length) return true;
     const start = original.indexOf(passage.text);
@@ -341,7 +349,6 @@ export function corpusSequence(text: string, seed: number) {
   return { steps: [...selected.ordered.slice(rotation), ...selected.ordered.slice(0, rotation)], acceptedOrders: [selected.ordered], evidence: selected.evidence };
 }
 
-const english = (en: string) => ({ en, 'zh-Hans': en, 'zh-Hant': en });
 /** Match explicit speaker labels without inferring attribution or rewriting quotes. */
 function corpusSpeakerStatements(text: string, unique = true) {
   const statements = [...text.matchAll(/^([A-Z][a-z]{1,20}(?: [A-Z][a-z]{1,20})?):[ \t]+([^\n]+)/gm)].flatMap(turn =>
@@ -868,23 +875,22 @@ export function corpusRoleActions(text: string, seed: number) {
 /** Preserve full action bundles and stated response conditions. */
 export function corpusActionSelection(text: string, seed: number) {
   if (!Number.isSafeInteger(seed) || seed < 0 || text.length > 12000) throw new Error('INVALID_CORPUS_ACTION');
-  if (text === "To ideate is the step of the creative problem-solving process that involves generating and detailing ideas by the entrepreneur. After collecting all information relevant to the problem, the entrepreneur lists as many causes of the problem as possible. This is the step in which the largest variety of ideas are put forth. Each idea must be evaluated for feasibility and cost as a solution to the problem. If a farm does not have clean water, for example, the entrepreneur must list causes of toxic water and eliminate as many of those causes as possible. The entrepreneur must then move forward investigating solutions to bring the water back to a safe state. If, say, nearby livestock are polluting the water, the livestock should be isolated from the water source.") {
-    const sentence = "If a farm does not have clean water, for example, the entrepreneur must list causes of toxic water and eliminate as many of those causes as possible.", otherSentence = "If, say, nearby livestock are polluting the water, the livestock should be isolated from the water source.";
-    const action = "list causes of toxic water and eliminate as many of those causes as possible", otherAction = "isolate nearby livestock from the water source";
+  function conditionPair(condition: string, [sentence, action]: [string, string], [otherSentence, otherAction]: [string, string]) {
     const options = seed % 2 ? [otherAction, action] : [action, otherAction];
-    return { prompt: `${stageActionPrompt} if a farm does not have clean water?`, condition: "if a farm does not have clean water", action, options, answer: options.indexOf(action),
+    return { prompt: `${stageActionPrompt} ${condition}?`, condition, action, options, answer: options.indexOf(action),
       sentence, otherSentence, evidence: { start: text.indexOf(sentence), end: text.indexOf(sentence) + sentence.length },
       otherEvidence: { start: text.indexOf(otherSentence), end: text.indexOf(otherSentence) + otherSentence.length },
       explanations: options.map(option => option === action ? `The complete stated condition requires: “${sentence}” This is the source’s example, not advice about a real situation.` : `“${otherSentence}” has a different condition. For the question’s condition, keep: “${sentence}”`) };
   }
+  if (text === "To ideate is the step of the creative problem-solving process that involves generating and detailing ideas by the entrepreneur. After collecting all information relevant to the problem, the entrepreneur lists as many causes of the problem as possible. This is the step in which the largest variety of ideas are put forth. Each idea must be evaluated for feasibility and cost as a solution to the problem. If a farm does not have clean water, for example, the entrepreneur must list causes of toxic water and eliminate as many of those causes as possible. The entrepreneur must then move forward investigating solutions to bring the water back to a safe state. If, say, nearby livestock are polluting the water, the livestock should be isolated from the water source.") {
+    const sentence = "If a farm does not have clean water, for example, the entrepreneur must list causes of toxic water and eliminate as many of those causes as possible.", otherSentence = "If, say, nearby livestock are polluting the water, the livestock should be isolated from the water source.";
+    const action = "list causes of toxic water and eliminate as many of those causes as possible", otherAction = "isolate nearby livestock from the water source";
+    return conditionPair("if a farm does not have clean water", [sentence, action], [otherSentence, otherAction]);
+  }
   if (text === "Exchange controls are laws that require a company earning foreign exchange (foreign currency) from its exports to sell the foreign exchange to a control agency, usually a central bank. For example, assume that Rolex, a Swiss company, sells 300 watches to Zales Jewelers, a U.S. chain, for US$600,000. If Switzerland had exchange controls, Rolex would have to sell its U.S. dollars to the Swiss central bank and would receive Swiss francs. If Rolex wants to buy goods (supplies to make watches) from abroad, it must go to the central bank and buy foreign exchange (currency). By controlling the amount of foreign exchange sold to companies, the government controls the amount of products that can be imported. Limiting imports and encouraging exports helps a government to create a favorable balance of trade.") {
     const sentence = "If Rolex wants to buy goods (supplies to make watches) from abroad, it must go to the central bank and buy foreign exchange (currency).", otherSentence = "If Switzerland had exchange controls, Rolex would have to sell its U.S. dollars to the Swiss central bank and would receive Swiss francs.";
     const action = "go to the central bank and buy foreign exchange (currency)", otherAction = "sell its U.S. dollars to the Swiss central bank and receive Swiss francs";
-    const options = seed % 2 ? [otherAction, action] : [action, otherAction];
-    return { prompt: `${stageActionPrompt} if Rolex wants to buy goods from abroad?`, condition: "if Rolex wants to buy goods from abroad", action, options, answer: options.indexOf(action),
-      sentence, otherSentence, evidence: { start: text.indexOf(sentence), end: text.indexOf(sentence) + sentence.length },
-      otherEvidence: { start: text.indexOf(otherSentence), end: text.indexOf(otherSentence) + otherSentence.length },
-      explanations: options.map(option => option === action ? `The complete stated condition requires: “${sentence}” This is the source’s example, not advice about a real situation.` : `“${otherSentence}” has a different condition. For the question’s condition, keep: “${sentence}”`) };
+    return conditionPair("if Rolex wants to buy goods from abroad", [sentence, action], [otherSentence, otherAction]);
   }
   // Retain both named-mode rules and the following Puzzle Mode reference.
   const puzzle = 'In Puzzle Mode, the player must clear all the blocks in a preset block arrangement in a set number of moves.';
@@ -1815,10 +1821,17 @@ const defaultFocus: readonly (readonly [CorpusQuestionKind, string?])[] = [
   ['sequence'], ['completion'], ['evidence', `evidence:${attributionPrompt}`], ['evidence', `evidence:${assignmentPrompt}`], ['evidence', `evidence:${concessionPrompt}`], ['choice', 'choice:qualified-cause'],
 ];
 const advancedFocus = [...defaultFocus, ['choice', 'choice:negated-necessity'] as const, ['choice', 'choice:concessive-relation'] as const, ['choice', 'choice:qualified-timing'] as const, ['choice', 'choice:polite-request'] as const];
-const c2Focus = [...advancedFocus, ['choice', nuancedMeaningOperation] as const, ['choice', rhetoricalFunctionOperation] as const, ['choice', layeredPositionOperation] as const, ['choice', complexPragmaticsOperation] as const, ['choice', faithfulParaphraseOperation] as const, ['choice', disagreementSynthesisOperation] as const];
-const c1Focus = [...advancedFocus, ['choice', informationDensityOperation] as const, ['choice', implicitIntentionOperation] as const, ['matching', discourseOrganizationOperation] as const, ['matching', registerAudienceOperation] as const, ['matching', argumentBoundariesOperation] as const, ['matching', indirectStanceOperation] as const];
-const b1Focus = [...defaultFocus, ['choice', 'choice:main-point'] as const, ['choice', 'choice:condition-outcome'] as const, ['choice', 'choice:reference'] as const, ['choice', 'choice:narrative-motive'] as const, ['choice', 'choice:specific-intention'] as const, ['choice', 'choice:procedural-plan'] as const];
-const b2Focus = [...defaultFocus, ['choice', 'choice:explicit-contrast'] as const, ['matching', claimExampleOperation] as const, ['choice', comparisonOperation] as const, ['choice', qualifiedConcessionOperation] as const, ['choice', speakerAttitudeOperation] as const, ['choice', informationSynthesisOperation] as const, ['choice', viewAttributionOperation] as const] as const;
+const c2Choices = [nuancedMeaningOperation, rhetoricalFunctionOperation, layeredPositionOperation, complexPragmaticsOperation, faithfulParaphraseOperation, disagreementSynthesisOperation];
+const c1Choices = [informationDensityOperation, implicitIntentionOperation];
+const c1Matching = [discourseOrganizationOperation, registerAudienceOperation, argumentBoundariesOperation, indirectStanceOperation];
+const b2Choices = [comparisonOperation, qualifiedConcessionOperation, speakerAttitudeOperation, informationSynthesisOperation, viewAttributionOperation];
+const b1Choices = ['choice:main-point', 'choice:condition-outcome', 'choice:reference', 'choice:narrative-motive', 'choice:specific-intention', 'choice:procedural-plan'];
+const pairedOperations = new Set([...c2Choices, ...c1Choices, ...c1Matching, ...b2Choices, claimExampleOperation, ...b1Choices]);
+const choicesFor = (operations: string[]) => operations.map(operation => ['choice', operation] as const);
+const c2Focus = [...advancedFocus, ...choicesFor(c2Choices)];
+const c1Focus = [...advancedFocus, ...choicesFor(c1Choices), ...c1Matching.map(operation => ['matching', operation] as const)];
+const b1Focus = [...defaultFocus, ...choicesFor(b1Choices)];
+const b2Focus = [...defaultFocus, ['choice', 'choice:explicit-contrast'] as const, ['matching', claimExampleOperation] as const, ...choicesFor(b2Choices)];
 const isAdvanced = (point?: z.infer<typeof levelSchema>) => point === 'C1' || point === 'C2';
 
 const beginnerFocus: readonly (readonly [CorpusQuestionKind, string?])[] = [
@@ -1830,7 +1843,11 @@ const beginnerFocus: readonly (readonly [CorpusQuestionKind, string?])[] = [
 export function corpusDefaultFocus(seed: number, candidateCount: number, startingPoint?: z.infer<typeof levelSchema>) {
   const cycle = startingPoint === 'A1' ? [...beginnerFocus, ['matching', `matching:${peopleMatchingPrompt}`] as const, ['choice', 'choice:stated-location'] as const, ['choice', 'choice:basic-instruction'] as const, ['choice', 'choice:small-quantity'] as const, ['choice', 'choice:detail-verification'] as const, ['choice', 'choice:stated-time'] as const] : startingPoint === 'A2'
     ? [...beginnerFocus, ['choice', 'choice:stated-origin'] as const, ['choice', 'choice:planned-order'] as const, ['choice', 'choice:personal-need'] as const, ['choice', 'choice:personal-preference'] as const, ['choice', 'choice:personal-update'] as const, ['choice', 'choice:personal-reason'] as const, ['choice', 'choice:personal-rule'] as const, ['choice', 'choice:personal-integration'] as const]
-    : startingPoint === 'B1' ? b1Focus : startingPoint === 'C1' ? c1Focus : startingPoint === 'C2' ? c2Focus : isAdvanced(startingPoint) ? advancedFocus : startingPoint === 'B2' ? b2Focus : defaultFocus;
+    : startingPoint === 'B1' ? b1Focus : startingPoint === 'C1' ? c1Focus : startingPoint === 'C2' ? c2Focus : startingPoint === 'B2' ? b2Focus : defaultFocus;
+  return rotateFocus(cycle, seed, candidateCount);
+}
+
+function rotateFocus(cycle: typeof defaultFocus, seed: number, candidateCount: number) {
   // Balance question kinds before semantic subtypes to preserve kind shares.
   const phase = Math.floor(seed / Math.max(1, candidateCount));
   const kinds = [...new Set(cycle.map(([kind]) => kind))];
@@ -1896,7 +1913,6 @@ export function corpusMaterial({ source, passage }: NonNullable<ReturnType<typeo
   if (preferredOperation === 'choice:stated-intention' && !beginner) return;
   if (preferredOperation === 'choice:explicit-contrast' && startingPoint !== 'B2') return;
   if ((preferredOperation === 'choice:negated-necessity' || preferredOperation === 'choice:concessive-relation' || preferredOperation === 'choice:qualified-timing' || preferredOperation === 'choice:polite-request') && !isAdvanced(startingPoint)) return;
-  const local = (en: string, hans: string, hant: string) => ({ en, 'zh-Hans': hans, 'zh-Hant': hant });
   const requested = corpusCanFocus(passage, seed, startingPoint, preferred, preferredOperation) ? preferred : undefined;
   const quantityScope = requested === 'choice' && preferredOperation === 'choice:small-quantity' ? meaningScopes.quantity.find(scope => scope.passageId === passage.id) : undefined;
   if (quantityScope && 'end' in quantityScope && quantityScope.end !== undefined) {
@@ -2216,37 +2232,28 @@ function corpusCandidateLesson(corpus: Corpus, seen: ReadonlySet<string>, seed: 
   const attributionCycle = Math.max(1, eligible.records.reduce((count, source) => count + source.passages.length, 0));
   const referenceRoots = new Set(eligible.records.filter(source => source.passages.some(passage => admittedLongText(passage.text))).map(source => source.rootId));
   let rotation = !focus ? corpusDefaultFocus(seed, attributionCycle, startingPoint) : undefined;
-  // Preserve matching rotation when fewer than two originals support the new operation.
-  if (startingPoint === 'B2' && rotation?.[0] === 'matching'
-    && new Set(eligible.records.filter(source => source.passages.some(passage => canFocus(passage, seed, 'matching', claimExampleOperation))).map(source => source.rootId)).size < 2)
-    rotation = corpusDefaultFocus(seed, attributionCycle);
-  if (startingPoint === 'C1' && rotation?.[0] === 'matching') {
-    const available = [discourseOrganizationOperation, registerAudienceOperation, argumentBoundariesOperation, indirectStanceOperation].filter(operation => new Set(eligible.records.filter(source => source.passages.some(passage => canFocus(passage, seed, 'matching', operation))).map(source => source.rootId)).size >= 2);
-    const legacy = c1Focus.filter(([kind, operation]) => kind === 'matching' && (![discourseOrganizationOperation, registerAudienceOperation, argumentBoundariesOperation, indirectStanceOperation].includes(operation ?? '') || available.includes(operation!)));
-    const phase = Math.floor(seed / attributionCycle), kinds = new Set(advancedFocus.map(([kind]) => kind)).size;
-    rotation = legacy[Math.floor(phase / kinds) % legacy.length];
-  }
-  if (startingPoint === 'C2' && rotation?.[0] === 'choice') {
-    const available = [nuancedMeaningOperation, rhetoricalFunctionOperation, layeredPositionOperation, complexPragmaticsOperation, faithfulParaphraseOperation, disagreementSynthesisOperation].filter(operation => new Set(eligible.records.filter(source => source.passages.some(passage => canFocus(passage, seed, 'choice', operation))).map(source => source.rootId)).size >= 2);
-    const legacy = c2Focus.filter(([kind, operation]) => kind === 'choice' && (![nuancedMeaningOperation, rhetoricalFunctionOperation, layeredPositionOperation, complexPragmaticsOperation, faithfulParaphraseOperation, disagreementSynthesisOperation].includes(operation ?? '') || available.includes(operation!)));
-    const phase = Math.floor(seed / attributionCycle), kinds = new Set(advancedFocus.map(([kind]) => kind)).size;
-    rotation = legacy[Math.floor(phase / kinds) % legacy.length];
-  }
-  if (startingPoint === 'C1' && rotation?.[0] === 'choice') {
-    const available = [implicitIntentionOperation, informationDensityOperation].filter(operation => new Set(eligible.records.filter(source => source.passages.some(passage => canFocus(passage, seed, 'choice', operation))).map(source => source.rootId)).size >= 2);
-    const legacy = c1Focus.filter(([kind, operation]) => kind === 'choice' && (![implicitIntentionOperation, informationDensityOperation].includes(operation ?? '') || available.includes(operation!)));
-    const phase = Math.floor(seed / attributionCycle), kinds = new Set(advancedFocus.map(([kind]) => kind)).size;
-    rotation = legacy[Math.floor(phase / kinds) % legacy.length];
-  }
-  if (startingPoint === 'B2' && rotation?.[0] === 'choice') {
-    const available = [comparisonOperation, qualifiedConcessionOperation, speakerAttitudeOperation, informationSynthesisOperation, viewAttributionOperation].filter(operation => new Set(eligible.records.filter(source => source.passages.some(passage => canFocus(passage, seed, 'choice', operation))).map(source => source.rootId)).size >= 2);
-    if (available.length < 5) {
-      const legacy = b2Focus.filter(([kind, operation]) => kind === 'choice' && (![comparisonOperation, qualifiedConcessionOperation, speakerAttitudeOperation, informationSynthesisOperation, viewAttributionOperation].includes(operation ?? '') || available.includes(operation!)));
-      const phase = Math.floor(seed / attributionCycle), kinds = new Set(b2Focus.map(([kind]) => kind)).size;
-      rotation = legacy[Math.floor(phase / kinds) % legacy.length];
+  // Count distinct originals once per operation, stopping at the required pair.
+  const supported = new Map<string, boolean>();
+  function hasPair(kind: CorpusQuestionKind, operation: string) {
+    const known = supported.get(operation);
+    if (known !== undefined) return known;
+    const roots = new Set<string>();
+    for (const source of eligible.records) {
+      if (roots.has(source.rootId)) continue;
+      if (source.passages.some(passage => canFocus(passage, seed, kind, operation))) roots.add(source.rootId);
+      if (roots.size === 2) break;
     }
+    supported.set(operation, roots.size === 2);
+    return roots.size === 2;
   }
-  const reviewedFocusReady = [disagreementSynthesisOperation, faithfulParaphraseOperation, complexPragmaticsOperation, layeredPositionOperation, rhetoricalFunctionOperation, nuancedMeaningOperation, informationDensityOperation, indirectStanceOperation, argumentBoundariesOperation, registerAudienceOperation, discourseOrganizationOperation, implicitIntentionOperation, viewAttributionOperation, informationSynthesisOperation, speakerAttitudeOperation, qualifiedConcessionOperation, comparisonOperation, claimExampleOperation, 'choice:main-point', 'choice:condition-outcome', 'choice:reference', 'choice:narrative-motive', 'choice:specific-intention', 'choice:procedural-plan'].includes(rotation?.[1] ?? '') && new Set(eligible.records.filter(source => source.passages.some(passage => canFocus(passage, seed, rotation?.[0], rotation?.[1]))).map(source => source.rootId)).size >= 2;
+  if (rotation && (startingPoint === 'B2' || isAdvanced(startingPoint))) {
+    const cycle = startingPoint === 'B2' ? b2Focus : startingPoint === 'C1' ? c1Focus : c2Focus;
+    // Filter only within the selected kind to preserve the other rotation slots.
+    const available = cycle.filter(([kind, operation]) =>
+      kind !== rotation?.[0] || !operation || !pairedOperations.has(operation) || hasPair(kind, operation));
+    rotation = rotateFocus(available, seed, attributionCycle);
+  }
+  const reviewedFocusReady = rotation?.[1] && pairedOperations.has(rotation[1]) && hasPair(rotation[0], rotation[1]);
   const automatic = !focus ? (reviewedFocusReady ? rotation : !beginner && referenceRoots.size >= 2 ? ['choice', 'choice:reference'] as const : rotation) : undefined;
   const focused = { ...eligible, records: eligible.records.map(source => ({ ...source, passages: source.passages.filter(passage => canFocus(passage, seed, focus ?? automatic?.[0], focusOperation ?? automatic?.[1])) })) };
   let first = selectCorpusPassage(focused, seen, seed, maxWords, interests, startingPoint, draw) ?? selectCorpusPassage(eligible, seen, seed, maxWords, interests, startingPoint, draw);
@@ -2349,8 +2356,8 @@ export function corpusWorkedExample(material: Lesson['materials'][number], seed:
   const ranges = [question.evidence, ...(question.additionalEvidence ?? []).filter(span => span.blockId === question.blockId)];
   const overlaps = (start: number, end: number) => ranges.some(range => start < range.end && end > range.start);
   const beginner = startingPoint === 'A1' || startingPoint === 'A2';
-  const local = (en: string, hans: string, hant: string) => beginner ? { en, 'zh-Hans': hans, 'zh-Hant': hant } : english(en);
-  if (question.kind === 'matching' && question.prompt === peopleMatchingPrompt) return local('Made-up example: “Mira: I am happy. Leo: I am tired.” → Says they are happy: Mira. Says they are tired: Leo. “I” means the person speaking. Happy means feeling good; tired means needing rest.', '虚构示例：“Mira: I am happy. Leo: I am tired.” → 说自己开心的是Mira；说自己累了的是Leo。“I”指正在说话的人。happy表示开心，tired表示累。', '虛構示例：「Mira: I am happy. Leo: I am tired.」 → 說自己開心的是Mira；說自己累了的是Leo。「I」指正在說話的人。happy表示開心，tired表示累。');
+  const exampleText = beginner ? local : english;
+  if (question.kind === 'matching' && question.prompt === peopleMatchingPrompt) return exampleText('Made-up example: “Mira: I am happy. Leo: I am tired.” → Says they are happy: Mira. Says they are tired: Leo. “I” means the person speaking. Happy means feeling good; tired means needing rest.', '虚构示例：“Mira: I am happy. Leo: I am tired.” → 说自己开心的是Mira；说自己累了的是Leo。“I”指正在说话的人。happy表示开心，tired表示累。', '虛構示例：「Mira: I am happy. Leo: I am tired.」 → 說自己開心的是Mira；說自己累了的是Leo。「I」指正在說話的人。happy表示開心，tired表示累。');
   if (question.kind === 'evidence') {
     if (text.length > 12000 || ![conditionPrompt, evaluationPrompt, attributionPrompt, qualificationPrompt].includes(question.prompt)) return;
     const attribution = question.prompt === attributionPrompt;
@@ -2388,7 +2395,7 @@ export function corpusWorkedExample(material: Lesson['materials'][number], seed:
     const fact = unused[seed % unused.length];
     if (!fact) return;
     const quote = text.slice(fact.evidence.start, fact.evidence.end);
-    return local(`Example: “${quote}” → ${fact.label}: ${fact.answer}. `,
+    return exampleText(`Example: “${quote}” → ${fact.label}: ${fact.answer}. `,
       `示例：“${quote}” → ${fact.label}：${fact.answer}。`,
       `示例：「${quote}」 → ${fact.label}：${fact.answer}。`);
   }
@@ -2399,7 +2406,7 @@ export function corpusWorkedExample(material: Lesson['materials'][number], seed:
     const example = unused[seed % unused.length];
     if (!example) return;
     const quote = text.slice(example.evidence.start, example.evidence.end);
-    return local(`Example: “${quote}” → ${example.answer}. The name before “:” tells you who says “${example.label}”.`,
+    return exampleText(`Example: “${quote}” → ${example.answer}. The name before “:” tells you who says “${example.label}”.`,
       `示例：“${quote}” → ${example.answer}。“:”前的名字说明谁说了“${example.label}”。`,
       `示例：「${quote}」 → ${example.answer}。「:」前的名字說明誰說了「${example.label}」。`);
   }
@@ -2413,7 +2420,7 @@ export function corpusWorkedExample(material: Lesson['materials'][number], seed:
       const fact = unused[seed % unused.length];
       if (!fact) return;
       const quote = text.slice(fact.evidence.start, fact.evidence.end);
-      return local(`Example: “${quote}” → ${fact.label}: ${fact.answer}. Match the name before “:” to the code after “apartment”.`,
+      return exampleText(`Example: “${quote}” → ${fact.label}: ${fact.answer}. Match the name before “:” to the code after “apartment”.`,
         `示例：“${quote}” → ${fact.label}：${fact.answer}。将“:”前的名字与“apartment”后的编号对应。`,
         `示例：「${quote}」 → ${fact.label}：${fact.answer}。將「:」前的名字與「apartment」後的編號對應。`);
     }
@@ -2435,7 +2442,7 @@ export function corpusWorkedExample(material: Lesson['materials'][number], seed:
     const example = candidates[seed % candidates.length];
     if (!example) return;
     const quote = example.map(sentence => `“${sentence}”`).join(' → ');
-    return local(`Example: ${quote}. Keep sentence order.`,
+    return exampleText(`Example: ${quote}. Keep sentence order.`,
       `示例：${quote}。按句子顺序排列。`,
       `示例：${quote}。按句子順序排列。`);
   }
@@ -2449,7 +2456,7 @@ export function corpusWorkedExample(material: Lesson['materials'][number], seed:
   const example = candidates[seed % candidates.length];
   if (!example) return;
   const { sentence, task } = example;
-  return local(`Example: “${task.text}” → “${task.answer}”. ${listening ? 'The speaker says' : 'The passage says'} “${sentence}”. Check the spelling and word ending.`,
+  return exampleText(`Example: “${task.text}” → “${task.answer}”. ${listening ? 'The speaker says' : 'The passage says'} “${sentence}”. Check the spelling and word ending.`,
     `示例：“${task.text}” → “${task.answer}”。${listening ? '说话者说' : '材料中写着'}“${sentence}”。核对拼写和词尾。`,
     `示例：「${task.text}」 → 「${task.answer}」。${listening ? '說話者說' : '材料中寫著'}「${sentence}」。核對拼寫和詞尾。`);
 }
@@ -2582,7 +2589,6 @@ export function corpusStartingPoint(lesson: Lesson, startingPoint?: z.infer<type
   const sequence = 'kind' in firstQuestion && firstQuestion.kind === 'sequence';
   const listeningSequence = listening && 'kind' in firstQuestion && firstQuestion.kind === 'sequence';
   const listeningCompletion = listening && 'kind' in firstQuestion && firstQuestion.kind === 'completion';
-  const local = (en: string, hans: string, hant: string) => ({ en, 'zh-Hans': hans, 'zh-Hant': hant });
   if (!listening && corpusOperation(firstQuestion) === 'choice:personal-integration') return { ...result, targetLevel: 'A2', goalId: 'short-two-clue-integration',
     goal: local('Combine two stated details in one short material; keep both when choosing a summary.', '整合同一短材料中的两条明说信息，选摘要时保留两者。', '整合同一短材料中的兩條明說資訊，選摘要時保留兩者。'),
     teaching: local('Read the question for the two details it asks you to combine. Find one source clue for each; a summary must match both. One correct half cannot repair a wrong other half. For the library, keep the before relation and the stated location; this street means the street the speakers are on, and on the corner means where streets meet. Errands are small tasks; return books means take borrowed books back. For the party, keep the stated time and contribution rule. Or gives alternatives without requiring or forbidding both. These statements describe plans and rules, not proof of completed actions.', '先看题目要求组合哪两条信息，再为每条各找一处原文线索；摘要必须两条都吻合，不能用一半正确抵消另一半错误。图书馆材料要保留before的先后关系及位置：this street是说话者所在的这条街，on the corner是在街道交会的拐角；errands是办些小事，return books是把借的书还回去。聚会材料要同时保留时间和贡献规则；or给出选择，没有要求两项都做，也没有禁止都做。计划及规则不证明动作已经完成。', '先看題目要求組合哪兩條資訊，再為每條各找一處原文線索；摘要必須兩條都吻合，不能用一半正確抵消另一半錯誤。圖書館材料要保留before的先後關係及位置：this street是說話者所在的這條街，on the corner是在街道交會的拐角；errands是辦些小事，return books是把借的書還回去。聚會材料要同時保留時間和貢獻規則；or給出選擇，沒有要求兩項都做，也沒有禁止都做。計劃及規則不證明動作已經完成。'),

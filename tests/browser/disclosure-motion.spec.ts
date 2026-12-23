@@ -182,8 +182,8 @@ for (const engine of ['chromium', 'webkit'] as const) test(`shared disclosures a
       const panel = document.getElementById(button.getAttribute('aria-controls')!)!;
       const height = () => panel.getBoundingClientRect().height;
       const start = height();
-      // Sample the actual transition in the same browser task as activation, not
-      // after a round-trip to the test runner that can outlast a short animation.
+      // Sample the transition in the activation task before a test-runner round trip can
+      // outlast it.
       button.click();
       await Promise.resolve();
       const transition = panel.getAnimations().find(animation =>

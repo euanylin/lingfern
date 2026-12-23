@@ -1,7 +1,4 @@
-import type { Lesson } from '../shared/content';
-type Localized = Lesson['goal'];
-
-const local = (en: string, hans: string, hant: string): Localized => ({ en, 'zh-Hans': hans, 'zh-Hant': hant });
+import { local } from './corpusText';
 export const referencePrompt = 'What does the referring expression refer to in this statement?';
 export const referenceSupport = {
   goal: local('Resolve a reference using its complete source context.', '结合完整语境，判断指代表达的对象。', '結合完整語境，判斷指代表達的對象。'),

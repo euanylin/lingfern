@@ -4,8 +4,8 @@ import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import credits from '../content/about-credits.json' with { type: 'json' };
 
-// Vite emits local maps for the application, browser workers and service worker.
-// Use the server entry from Wrangler for a separate in-memory dependency trace.
+// Trace the Wrangler server entry in memory. Vite supplies maps for the app and both worker
+// types.
 async function packageDirectories() {
   const directories = new Set();
   function collect(source) {

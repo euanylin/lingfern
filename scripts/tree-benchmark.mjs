@@ -93,9 +93,8 @@ export function errorUpperBound(errors, total, alpha = .05) {
   return high;
 }
 
-// Count only clausal edges on a root path. Two parallel relatives are
-// different from a complement containing a relative. parseConllu has
-// already verified that every head reaches the root.
+// Count clausal edges along each path to the verified root so parallel relatives stay distinct
+// from nested clauses.
 export function clauseProfile(tokens) {
   const clause = tokens.map(token => /^(?:acl|advcl|ccomp|csubj|xcomp)(?::|$)/u.test(token.relation));
   const clauses = clause.filter(Boolean).length;

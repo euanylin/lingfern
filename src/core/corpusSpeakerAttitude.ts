@@ -1,5 +1,5 @@
+import { local } from './corpusText';
 import scopes from '../../content/corpus/b2-speaker-attitude-scopes.json';
-const local = (en: string, hans: string, hant: string) => ({ en, 'zh-Hans': hans, 'zh-Hant': hant });
 export const speakerAttitudePrompt = 'Which interpretation keeps the speaker’s attitude and its limits?';
 export const speakerAttitudeOperation = 'choice:speaker-attitude';
 

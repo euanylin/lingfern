@@ -1,3 +1,4 @@
+import { local } from './corpusText';
 import { z } from 'zod';
 import { lessonSchema, recordingSchema, type Lesson } from '../shared/content';
 import { corpusRestoration, corpusWorkedExample } from './corpus';
@@ -38,7 +39,6 @@ const fleursSchema = z.object({ ...sourceObject.shape,
   validateSentenceSegments(source, ctx);
   if (!source.credit.license.includes('CC BY-SA 4.0') || !source.credit.license.includes('recording CC BY 4.0')) ctx.addIssue({ code: 'custom', message: 'Missing separate transcript/recording terms' });
 });
-const local = (en: string, hans: string, hant: string) => ({ en, 'zh-Hans': hans, 'zh-Hant': hant });
 
 function parseSentenceSources(input: unknown, seed: number) {
   if (!Number.isSafeInteger(seed) || seed < 0 || seed > 0xffffffff) throw new Error('INVALID_SENTENCE_LISTENING_SEED');

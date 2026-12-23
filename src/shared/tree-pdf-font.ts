@@ -40,8 +40,8 @@ function toUnicode(entries: string[], digits: number) {
   return stream(encode(lines.join('\n')));
 }
 
-// The embedded face has a distinct glyph ID per character. Keep each run in one
-// text operation so editors can select and replace a label such as who₁.
+// Each character has a distinct glyph ID. Keep runs intact so editors can select and replace
+// labels like who₁.
 export function treePdfFonts(font: TreePdfFont, fallback?: (text: string) => FallbackGlyph, morphologyLanguage?: string) {
   const used = new Map<number, string>();
   const extra = new Map<string, FallbackGlyph & { index: number }>();
@@ -56,10 +56,8 @@ export function treePdfFonts(font: TreePdfFont, fallback?: (text: string) => Fal
       else runs.push({ name, codes: code });
       width += advance;
     }
-    // A joining script needs its neighbours for shaping. Preserve the browser's
-    // visual order within an RTL run and map it back to the logical string.
-    // A Persian half-space or a separator between root consonants must
-    // not reverse the two halves of a single morphological label.
+    // Shape each RTL run together and map it to logical text. A Persian half-space must
+    // preserve word order.
     const segments = value.split(morphologyLanguage && /^(ar|he|fa|ur)$/.test(morphologyLanguage)
       ? /([\u0590-\u08ff]+(?:[ ·\u200c]+[\u0590-\u08ff]+)*)/u
       : /([\u0590-\u08ff]+(?: +[\u0590-\u08ff]+)*)/u);

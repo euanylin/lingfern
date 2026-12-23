@@ -4,8 +4,10 @@ import { keyboardClick, textEntry } from '../cardInteraction';
 import { dismissOnScroll } from '../SettingsPicker';
 import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type DragEvent, type ReactNode, type RefObject } from 'react';
 import { messages } from '../../locales';
-import { deleteWritingVersion, saveWriting, writeView, writingHistory, type WritingRails } from '../../data/writing';
-import { writingFields, type WritingRevision } from '../../shared/writing';
+import { deleteWritingVersion, pendingViewKey, saveWriting, writeView, writingHistory, type WritingRails, type WritingView } from '../../data/writing';
+import { writingFields, writingTitleLimit, type WritingRevision } from '../../shared/writing';
+import { graphemePrefix } from '../../shared/graphemes';
+import { titleInputEvents } from './titleInput';
 import type { Locale } from '../../shared/locale';
 import { downloadTextFile } from '../downloadTextFile';
 import { copy } from '../i18n';
@@ -25,6 +27,18 @@ import { createTextCounter } from './textCounts';
 import './writing.css';
 
 const closedRails: WritingRails = { documents: false, assistant: false };
+
+function takePendingView(key: string): Record<string, unknown> | undefined {
+  try {
+    const raw = sessionStorage.getItem(key);
+    if (!raw) return;
+    sessionStorage.removeItem(key);
+    const value = JSON.parse(raw);
+    if (typeof value?.at === 'number' && Math.abs(Date.now() - value.at) < 60_000) return value;
+  } catch { /* Fall back to IndexedDB. */ }
+  return undefined;
+}
+
 const minEditorWidth = 220;
 const clampWidth = (value: number, { min, max }: { min: number; max: number }) => Math.min(max, Math.max(min, Math.round(value)));
 const sameSelection = (a?: DocumentSelection | DocumentCursor | null, b?: DocumentSelection | DocumentCursor | null) => a === b || Boolean(a && b &&
@@ -115,11 +129,15 @@ export function Writing({ locale, profileId, ready, profileError, onToday, confi
   const [Assistant, setAssistant] = useState<typeof import('./Assistant').default>();
   const [assistantReady, setAssistantReady] = useState(false);
   const [assistantError, setAssistantError] = useState(false);
+  // Mount the lazy assistant off screen. Opening a blank rail first would
+  // resize the document before the conversation and controls can enter.
+  const assistantVisible = open.assistant && (assistantReady || assistantError);
+  const assistantPending = open.assistant && !assistantVisible;
   const focusAssistant = useRef<Element | null>(null);
   useEffect(() => {
     if (open.documents) setDocumentsOpened(true);
   }, [open.documents]);
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!open.assistant || Assistant) return;
     let live = true;
     setAssistantError(false);
@@ -132,7 +150,7 @@ export function Writing({ locale, profileId, ready, profileError, onToday, confi
     if (!open.assistant) { focusAssistant.current = null; return; }
     const previousFocus = focusAssistant.current;
     if (!previousFocus) return;
-    if (!Assistant && !assistantError) {
+    if (assistantPending) {
       // A real action during the import takes precedence over opening focus.
       const cancel = () => { focusAssistant.current = null; };
       document.addEventListener('pointerdown', cancel, true);
@@ -148,18 +166,18 @@ export function Writing({ locale, profileId, ready, profileError, onToday, confi
     if (active === previousFocus || active === document.body || active?.matches('.writing-main .docx-pages')) {
       aiDialog.current?.querySelector<HTMLButtonElement>('.writing-dismiss')?.focus({ preventScroll: true });
     }
-  }, [open.assistant, Assistant, assistantError]);
+  }, [open.assistant, assistantPending]);
   const panel = mobile ? lastRail : undefined;
   const wantedLeft = clampWidth(left ?? data.view?.left ?? leftLimits.fallback, leftLimits);
   const wantedRight = clampWidth(right ?? data.view?.right ?? rightLimits.fallback, rightLimits);
   const leftExtra = open.documents ? wantedLeft - leftLimits.min : 0;
-  const rightExtra = open.assistant ? wantedRight - rightLimits.min : 0;
-  const freeWidth = Math.max(0, railBudget - (open.documents ? leftLimits.min : 0) - (open.assistant ? rightLimits.min : 0));
+  const rightExtra = assistantVisible ? wantedRight - rightLimits.min : 0;
+  const freeWidth = Math.max(0, railBudget - (open.documents ? leftLimits.min : 0) - (assistantVisible ? rightLimits.min : 0));
   // Fit the viewport without changing saved widths.
   const scale = Math.min(1, freeWidth / (leftExtra + rightExtra || 1));
   const activeLeft = leftLimits.min + Math.floor(leftExtra * scale);
   const activeRight = rightLimits.min + Math.floor(rightExtra * scale);
-  const leftMax = Math.min(leftLimits.max, railBudget - (open.assistant ? activeRight : 0));
+  const leftMax = Math.min(leftLimits.max, railBudget - (assistantVisible ? activeRight : 0));
   const rightMax = Math.min(rightLimits.max, railBudget - (open.documents ? activeLeft : 0));
   const [bodyText, setBodyText] = useState<string>();
   useEffect(() => setBodyText(undefined), [id]);
@@ -169,7 +187,7 @@ export function Writing({ locale, profileId, ready, profileError, onToday, confi
     const { words, characters } = countText(bodyText);
     return t.words.replaceAll('{words}', String(words)).replaceAll('{characters}', String(characters));
   }, [bodyText, countText, t.words]);
-  const panelsReady = !open.assistant || assistantReady || assistantError;
+  const panelsReady = !assistantPending;
   useLayoutEffect(() => {
     if (profileError || data.loadError || draft || pageDirty || (panelsReady && !loading && (!row || stats !== null))) {
       document.getElementById('writing-refresh-chrome')?.remove();
@@ -296,11 +314,11 @@ export function Writing({ locale, profileId, ready, profileError, onToday, confi
     };
   }, []);
   useLayoutEffect(() => {
-    if (viewPending) return;
+    if (viewPending || assistantPending) return;
     const rails = [viewportWidth, !mobile && open.documents ? activeLeft : 0, !mobile && open.assistant ? activeRight : 0, toolbarHidden];
     try { sessionStorage.setItem('lingfern-writing-rails-v1', JSON.stringify(rails)); }
     catch { /* The workspace remains usable without session storage. */ }
-  }, [viewPending, viewportWidth, mobile, open.documents, open.assistant, activeLeft, activeRight, toolbarHidden]);
+  }, [viewPending, assistantPending, viewportWidth, mobile, open.documents, open.assistant, activeLeft, activeRight, toolbarHidden]);
   useLayoutEffect(() => {
     for (const [name, dialog] of [['documents', docsDialog.current], ['assistant', aiDialog.current]] as const) {
       if (!dialog) continue;
@@ -308,13 +326,13 @@ export function Writing({ locale, profileId, ready, profileError, onToday, confi
         // Reopen former drawers in the desktop grid.
         if (dialog.matches(':modal')) dialog.close();
         if (!dialog.open) dialog.open = true;
-      } else if (name === panel) {
+      } else if (name === panel && (name !== 'assistant' || assistantVisible)) {
         // Keep the toolbar reachable above drawers.
         if (dialog.open && dialog.matches(':modal')) dialog.close();
         if (!dialog.open) dialog.show();
       } else if (dialog.open) dialog.close();
     }
-  }, [panel, mobile, loading]);
+  }, [panel, mobile, loading, assistantVisible]);
   // Keep Select All in the active editor or reply, even when a toolbar has focus.
   useEffect(() => {
     const selectAll = (event: KeyboardEvent) => {
@@ -349,33 +367,41 @@ export function Writing({ locale, profileId, ready, profileError, onToday, confi
     try { await work(); } catch { setError(t.error); }
   };
 
-  function changeView(next: Parameters<typeof writeView>[1]) {
-    void run(() => writeView(profileId, next));
+  // A reload can interrupt either write. Keep only panel state or a document ID per tab.
+  const pendingRails = pendingViewKey(profileId, 'rails');
+  const pendingSelection = pendingViewKey(profileId, 'selected');
+  function changeView(next: Partial<Omit<WritingView, 'profileId'>>) {
+    const key = next.rails ? pendingRails : next.selected ? pendingSelection : undefined;
+    const pending = key && JSON.stringify({ at: Date.now(), ...(next.rails ?? { selected: next.selected }) });
+    if (key && pending) {
+      try { sessionStorage.setItem(key, pending); } catch { /* Storage can be blocked. */ }
+    }
+    void run(async () => {
+      await writeView(profileId, next);
+      try {
+        if (key && sessionStorage.getItem(key) === pending) sessionStorage.removeItem(key);
+      } catch { /* IndexedDB already holds this change. */ }
+    });
   }
-  // A reload can interrupt the IndexedDB transaction just after a panel toggle.
-  const pendingRails = 'lingfern-writing-pending-rails:' + profileId;
   function saveRails(next: WritingRails) {
     setChangedRails(next);
-    const pending = JSON.stringify({ at: Date.now(), ...next });
-    try { sessionStorage.setItem(pendingRails, pending); } catch { /* Storage can be blocked. */ }
-    void run(async () => {
-      await writeView(profileId, { rails: next });
-      try {
-        if (sessionStorage.getItem(pendingRails) === pending) sessionStorage.removeItem(pendingRails);
-      } catch { /* IndexedDB already holds the layout. */ }
-    });
+    changeView({ rails: next });
   }
   useLayoutEffect(() => {
     if (!ready) return;
-    try {
-      const raw = sessionStorage.getItem(pendingRails);
-      if (!raw) return;
-      sessionStorage.removeItem(pendingRails);
-      const { at, documents, assistant, last } = JSON.parse(raw);
-      if (Math.abs(Date.now() - at) < 60_000 && typeof documents === 'boolean' && typeof assistant === 'boolean'
-        && (last === undefined || last === 'documents' || last === 'assistant')) saveRails({ documents, assistant, last });
-    } catch { /* Fall back to the saved layout. */ }
+    const { documents, assistant, last } = takePendingView(pendingRails) ?? {};
+    if (typeof documents === 'boolean' && typeof assistant === 'boolean'
+      && (last === undefined || last === 'documents' || last === 'assistant')) saveRails({ documents, assistant, last });
   }, [ready, pendingRails]);
+  useLayoutEffect(() => {
+    if (!rows || selected !== undefined) return;
+    const pending = takePendingView(pendingSelection)?.selected;
+    const match = docs.find(row => row.id === pending);
+    if (match) {
+      setSelected(match.id);
+      changeView({ selected: match.id });
+    }
+  }, [rows, docs, selected, pendingSelection]);
   function resizeRail(side: 'left' | 'right', value: number, commit = false) {
     const nextLeft = side === 'left' ? value : activeLeft;
     const nextRight = side === 'right' ? value : activeRight;
@@ -489,7 +515,7 @@ export function Writing({ locale, profileId, ready, profileError, onToday, confi
     return () => window.removeEventListener('keydown', escape);
   }, [dropping]);
   function rename(row: WritingRevision, value: string) {
-    const title = value.trim().slice(0, 160) || t.untitled;
+    const title = graphemePrefix(value.trim(), writingTitleLimit) || t.untitled;
     if (title !== row.title) void run(() => data.change(row, { title }));
   }
   function duplicate(row: WritingRevision) {
@@ -513,7 +539,7 @@ export function Writing({ locale, profileId, ready, profileError, onToday, confi
       let name: string;
       do {
         const suffix = ' (' + number++ + ')';
-        name = title.slice(0, 160 - suffix.length).replace(/[\uD800-\uDBFF]$/, '') + suffix;
+        name = graphemePrefix(title, writingTitleLimit - suffix.length) + suffix;
       } while (titles.has(name));
       await create(name, markdown, folder, copy.docx);
     });
@@ -544,7 +570,7 @@ export function Writing({ locale, profileId, ready, profileError, onToday, confi
   }
   async function batch(action: BatchAction, selectedRows: WritingRevision[], folder?: string): Promise<BatchResult> {
     if (!await flushPages()) return { done: 0, failed: selectedRows.length };
-    if (row && selectedRows.some(item => item.id === row.id)) {
+    if (action !== 'purge' && row && selectedRows.some(item => item.id === row.id)) {
       const current = await data.latest(row);
       selectedRows = selectedRows.map(item => item.id === row.id ? current : item);
     }
@@ -556,7 +582,7 @@ export function Writing({ locale, profileId, ready, profileError, onToday, confi
     let done = 0, failed = 0;
     for (const current of selectedRows) {
       try {
-        if (action === 'purge') await data.purge([current.id]);
+        if (action === 'purge') await data.purge(current);
         else if (!await data.commit(current, action === 'move'
           ? { folder: folder?.trim().replace(/\/+$/, '') ?? '' }
           : { deleted: true })) throw new Error('WRITING_SAVE');
@@ -617,8 +643,7 @@ export function Writing({ locale, profileId, ready, profileError, onToday, confi
   }
   const titleField = row && saved && <label className="writing-document-name">
     <SingleLineField key={row.id} ref={titleInput} className="writing-filename" data-title-id={row.id} dir="auto" aria-label={t.name} defaultValue={row.title}
-      maxLength={160} onFocus={event => { titleAtFocus.current = event.currentTarget.value; }}
-      onChange={event => changeTitle(event.currentTarget.value)}
+      {...titleInputEvents(changeTitle)} onFocus={event => { titleAtFocus.current = event.currentTarget.value; }}
       onBlur={event => { event.currentTarget.value = data.currentContent(saved).title; }} onKeyDown={event => {
         if (event.nativeEvent.isComposing || event.keyCode === 229) return;
         if (event.key === 'Escape') changeTitle(titleAtFocus.current);
@@ -730,7 +755,7 @@ export function Writing({ locale, profileId, ready, profileError, onToday, confi
       settle={() => rail.current.settle()} remember={rows => rail.current.remember(rows)} openFiles={() => fileTrigger.current?.click()}/>
   </ZoomHost.Provider>, [saved, zoomHost, profileId, locale, t, session, pageDirty, open.assistant, reportPassage, reportBody]);
 
-  const assistantButton = <AssistantTrigger className="writing-icon-button button" keepVisible={mobile} open={open.assistant} controls="writing-assistant"
+  const assistantButton = <AssistantTrigger className="writing-icon-button button" keepVisible={mobile} open={assistantVisible} pending={assistantPending} controls="writing-assistant"
     label={t.assistant} disabled={viewPending} onToggle={trigger => toggle('assistant', trigger)}/>;
   const paperLoading = <div className="writing-paged writing-paper-loading" aria-busy="true" aria-label={t.document}/>;
   const files = <WritingFiles archive={menu === 'archive'} close={closeMenu} busy={menuBusy} setBusy={setMenuBusy} profileId={profileId} t={t}
@@ -746,7 +771,7 @@ export function Writing({ locale, profileId, ready, profileError, onToday, confi
 
   return <section ref={workspace} className="writing-page" data-untitled={t.untitled} data-nosnippet={ready ? '' : undefined}>
     <div className="writing-layout" style={{ '--writing-left': activeLeft + 'px', '--writing-right': activeRight + 'px' } as CSSProperties}
-      data-documents={open.documents} data-assistant={open.assistant} data-view-pending={viewPending || undefined}
+      data-documents={open.documents} data-assistant={assistantVisible} data-view-pending={viewPending || undefined}
       data-rails-changed={changedRails ? '' : undefined}
       onDragOver={dragOver} onDragLeave={dragLeave} onDropCapture={event => {
         setDropping(false);
@@ -757,7 +782,7 @@ export function Writing({ locale, profileId, ready, profileError, onToday, confi
       {!mobile && open.documents && <WritingResizer side="left" label={t.leftWidth} value={activeLeft} {...leftLimits} max={leftMax}
         onChange={value => resizeRail('left', value)} onCollapse={() => collapse('documents')}
         onCommit={value => resizeRail('left', value, true)}/>}
-      {!mobile && open.assistant && <WritingResizer side="right" label={t.rightWidth} value={activeRight} {...rightLimits} max={rightMax}
+      {!mobile && assistantVisible && <WritingResizer side="right" label={t.rightWidth} value={activeRight} {...rightLimits} max={rightMax}
         onChange={value => resizeRail('right', value)} onCollapse={() => collapse('assistant')}
         onCommit={value => resizeRail('right', value, true)} onDragChange={setResizingAssistant}/>}
       <dialog className="writing-panel writing-documents" id="writing-documents" aria-label={inTrash ? t.trash : t.documents} inert={!open.documents} hidden={!mobile && !open.documents} ref={docsDialog}
@@ -877,7 +902,8 @@ export function Writing({ locale, profileId, ready, profileError, onToday, confi
           <span role="status" data-saved={(row && !draft && !pageDirty) || undefined}>{!row || pageDraft?.state === 'error' ? '' : pageDirty ? t.saving : draft ? (draft.status === 'saving' ? t.saving : '') : <><WritingIcon name="check"/>{t.saved}</>}</span>
         </div>
       </section>
-      <dialog className="writing-panel writing-assistant" id="writing-assistant" aria-label={t.assistant} inert={!open.assistant} hidden={!mobile && !open.assistant} ref={aiDialog}
+      {assistantPending && <span className="sr-only" role="status">{copy[locale].loadingPage}</span>}
+      <dialog className="writing-panel writing-assistant" id="writing-assistant" aria-label={t.assistant} inert={!assistantVisible} hidden={!mobile && !assistantVisible} ref={aiDialog}
         onPointerDownCapture={() => pages.current?.report()}
         onCancel={event => {
           // Ignore cancel events from nested file inputs.
@@ -886,10 +912,9 @@ export function Writing({ locale, profileId, ready, profileError, onToday, confi
           dismiss();
         }}>
         {assistantError && <p className="error" role="alert">{t.error} <button className="button writing-dismiss" type="button" onClick={() => collapse('assistant')}>{t.close}</button></p>}
-        {open.assistant && !Assistant && !assistantError && <span className="sr-only" role="status">{copy[locale].loadingPage}</span>}
         {Assistant && <Assistant profileId={profileId} removedSkills={data.view?.removedSkills} locale={locale} t={t} document={row?.deleted ? undefined : saved}
           selection={selection?.id === id ? selection?.range : undefined} clearSelection={clearPassage}
-          resizing={resizingAssistant} onReady={setAssistantReady} visible={open.assistant}
+          resizing={resizingAssistant} onReady={setAssistantReady} visible={assistantVisible}
           onClose={closeAssistant} blocked={draftIds.length > 0 || loading || !!data.loadError} onApplied={onApplied}/>}
       </dialog>
     </div>

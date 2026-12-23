@@ -1,9 +1,9 @@
 ---
 title: "Compilare AJ-BERT per l’analisi dei costituenti offline"
-description: "Rigenera il modello compresso, verifica i file e prova l’esecuzione locale sui computer supportati."
+description: "Rigenera il modello compresso, verifica i file e prova l’esecuzione locale sui dispositivi compatibili."
 ---
 
-Su desktop supportati, [selezione automatica](../../../public/tree-parser/README.md#aj-bert) utilizza AJ-BERT quando sia il modello che UDPipe sono pronti. Per un confronto isolato, seleziona esplicitamente il parser nell'editor e verifica l'engine attivo nell'albero generato.
+Sui dispositivi compatibili, [selezione automatica](../../../public/tree-parser/README.md#aj-bert) utilizza AJ-BERT quando sia il modello che UDPipe sono pronti. Per un confronto isolato, seleziona esplicitamente il parser nell'editor e verifica l'engine attivo nell'albero generato.
 
 I due kernel personalizzati in WebAssembly, i frammenti con nove parametri, il vocabolario e la descrizione tensoriale formano un modello versionato. Conserva i file [notifica e licenza del modello](../../../public/resources/tree-aj-bert-v1/README.md) insieme a esso. È necessario solamente il [pacchetto UDPipe](../../../public/resources/tree-parser-v1/README.md) per i tag POS. [Charniak](../../../public/resources/tree-constituency-v1/README.md) fornisce un fallback opzionale. Il percorso AJ non utilizza Stanza, vettori esterni o un server.
 

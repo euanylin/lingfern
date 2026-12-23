@@ -1558,6 +1558,7 @@
   "app": {
     "mergeFailed": "Changes could not be applied on this device. Retry before continuing.",
     "loadingPage": "Loading page…",
+    "storageBlocked": "Waiting for other Lingfern tabs. Save your work there and close them. This page will continue automatically.",
     "startListening": "Start listening",
     "pause": "Pause",
     "playbackProgress": "Playback progress",

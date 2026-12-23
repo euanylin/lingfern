@@ -278,8 +278,7 @@ export function corpusPreferenceScore(title: string, text: string, interests: Pr
   const distance = point ? Math.floor(Math.abs(load - target[point]) / 1.25) : 0;
   return -distance * 100 + Math.min(40, corpusInterestScore(title, text, interests, seed));
 }
-// In the complete 18-topic collection the six historically sparse topics share
-// 60% of local draws. Cap their extra turns when fewer other topics are present.
+// Give six sparse topics 60% of draws across all 18 topics. Cap extra turns for smaller sets.
 const sparseTopics = new Set(['travel', 'daily-life', 'language', 'food', 'environment', 'sport']);
 export type TopicDraw<T> = { seed: number; group: (item: T) => string };
 export function topicPool<T>(items: T[], { seed, group }: TopicDraw<T>, mode: 'local' | 'download' = 'local') {

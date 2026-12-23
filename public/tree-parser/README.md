@@ -1,10 +1,10 @@
 # Lingfern tree editor and English parsers
 
-The English dependency editor can use UDPipe on its own or with the [Stanza dependency package](../resources/tree-dependency-v1/README.md). The [Stanza constituency package](../resources/tree-stanza-v1/README.md) and the desktop AJ-BERT parser also use UDPipe. Keep the shared package installed when switching between them. Built-in rules remain available without the model downloads.
+The English dependency editor can use UDPipe on its own or with the [Stanza dependency package](../resources/tree-dependency-v1/README.md). The [Stanza constituency package](../resources/tree-stanza-v1/README.md) and the AJ-BERT parser also use UDPipe. Keep the shared package installed when switching between them. Built-in rules remain available without the model downloads.
 
 ## AJ-BERT
 
-On supported desktops, automatic selection gives a complete AJ-BERT installation first priority for English constituency trees. To use another parser, select it in the editor. Changing this setting keeps your existing tree. Earlier installation instructions in the [original pack record](../resources/tree-aj-bert-v1/README.md) describe the manual selection used when the pack was prepared.
+On compatible devices, automatic selection gives a complete AJ-BERT installation first priority for English constituency trees. To use another parser, select it in the editor. Changing this setting keeps your existing tree. Earlier installation instructions in the [original pack record](../resources/tree-aj-bert-v1/README.md) describe the manual selection used when the pack was prepared.
 
 The parser adapts [Kaiyu Yang and Jia Deng’s attach-juxtapose model](https://github.com/princeton-vl/attach-juxtapose-parser) and Google’s [BERT encoder](https://huggingface.co/google-bert/bert-large-uncased) for local CPU inference. [Conversion notes](../resources/tree-aj-bert-v1/NOTICE.txt) · [Parser licence](../resources/tree-aj-bert-v1/LICENSE-aj.txt) · [BERT licence](../resources/tree-aj-bert-v1/LICENSE-bert.txt)
 

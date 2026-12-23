@@ -1,30 +1,42 @@
 <a id="readme-top"></a>
 
-<img src="public/icon.svg" align="right" width="80" alt="">
-
 # Lingfern
 
-**[Website ↗](https://lingfern.com)** · **[Documentation ↗](https://lingfern.com/docs)** · [Run locally and contribute](#readme-development) · [Licence and credits](#readme-license)
+**[Website ↗](https://lingfern.com)** · **[Documentation ↗](https://lingfern.com/docs)**<br>
+[Development](#readme-development) · [Licence](#readme-license)
 
 <a id="readme-languages"></a>
 
-<p dir="ltr"><a href="README.md">English</a> · <a href="docs/README.zh-CN.md">简体中文</a> · <a href="docs/README.zh-Hant.md">繁體中文</a> · <a href="docs/README.ja.md">日本語</a> · <a href="docs/README.ko.md">한국어</a> · <a href="docs/README.fr.md">Français</a> · <a href="docs/README.es.md">Español</a> · <a href="docs/README.de.md">Deutsch</a> · <a href="docs/README.pt.md">Português</a> · <a href="docs/README.it.md">Italiano</a> · <a href="docs/README.ru.md">Русский</a> · <a href="docs/README.ar.md">العربية</a> · <a href="docs/README.hi.md">हिन्दी</a> · <a href="docs/README.id.md">Bahasa Indonesia</a></p>
+<details>
+<summary>Languages</summary>
+
+<table>
+<tbody>
+<tr><td><a href="README.md">English</a></td><td><a href="docs/README.zh-CN.md">简体中文</a></td></tr>
+<tr><td><a href="docs/README.zh-Hant.md">繁體中文</a></td><td><a href="docs/README.ja.md">日本語</a></td></tr>
+<tr><td><a href="docs/README.ko.md">한국어</a></td><td><a href="docs/README.fr.md">Français</a></td></tr>
+<tr><td><a href="docs/README.es.md">Español</a></td><td><a href="docs/README.de.md">Deutsch</a></td></tr>
+<tr><td><a href="docs/README.pt.md">Português</a></td><td><a href="docs/README.it.md">Italiano</a></td></tr>
+<tr><td><a href="docs/README.ru.md">Русский</a></td><td><a href="docs/README.ar.md">العربية</a></td></tr>
+<tr><td><a href="docs/README.hi.md">हिन्दी</a></td><td><a href="docs/README.id.md">Bahasa Indonesia</a></td></tr>
+</tbody>
+</table>
+
+</details>
 
 Lingfern is a browser app for practising English, exploring how words and sentences work, and writing. It generates reading and listening exercises on your device for learners aged 16 and up with A1–C2 goals. Download the materials you need to study offline without an account.
 
-| Open | What you can do |
-| --- | --- |
-| [Today](https://lingfern.com/today) | Set reading and listening levels separately. Practise either skill or combine them, then review your answers or resume a saved session. |
-| [Library](https://lingfern.com/library) | Look up English definitions and usage. Compare the sounds of two languages on an IPA chart covering 13 languages. |
-| [Structure tree](https://lingfern.com/library/trees) | Explore English syntax in seven views and word formation in 26 languages. Edit a tree and export it as JSON, SVG, PDF or LaTeX. |
-| [Writing](https://lingfern.com/writing) | Edit DOCX and Markdown in a paginated workspace. Restore earlier versions or import text from a PDF. |
+- **[Today](https://lingfern.com/today)** · Set reading and listening levels separately. Practise either skill or combine them, then review your answers or resume a saved session.
+- **[Library](https://lingfern.com/library)** · Look up English definitions and usage. Compare the sounds of two languages on an IPA chart covering 13 languages.
+- **[Structure tree](https://lingfern.com/library/trees)** · Explore English syntax in seven views and word formation in 26 languages. Edit a tree and export it as JSON, SVG, PDF or LaTeX.
+- **[Writing](https://lingfern.com/writing)** · Edit DOCX and Markdown in a paginated workspace. Restore earlier versions or import text from a PDF.
 
-Your browser stores drafts and learning records. Optional [GitHub sync](#readme-sync) uses a separate private repository you control. For AI feedback, connect an API provider or pair an [external agent](#readme-ai) via MCP.
+Your browser stores drafts and learning records. Optional [GitHub sync](#readme-sync) uses a separate private repository you control. For AI feedback, connect an API provider or pair an [external agent](#readme-agents) via MCP.
 
 <details>
-<summary>See “The birds sing.” in a syntax tree and a draft</summary>
+<summary>Syntax tree and writing examples</summary>
 
-<img src="public/docs-media/en/syntax.webp" width="500" alt="Constituency tree for The birds sing. with The and birds under the same branch">
+<img src="public/docs-media/en/syntax.webp" width="760" alt="Constituency tree for The birds sing. with The and birds under the same branch">
 
 <img src="public/docs-media/en/word.webp" width="760" alt="The formatting toolbar above a page titled A walk by the river">
 
@@ -49,10 +61,14 @@ Run `npm run check:repo` to check links and commands. After the [local build](#r
 3. [Reading and listening controls](#readme-workspace)
 4. [History and progress](#readme-history)
 5. [Library](#readme-library)
+   - [Structure tree](#readme-syntax-tree)
 6. [Offline downloads and ZIP imports](#readme-offline)
 7. [Profiles and backups](#readme-backup)
 8. [GitHub automatic sync](#readme-sync)
 9. [Writing, AI and MCP](#readme-ai)
+   - [API keys and models](#readme-keys)
+   - [External agents and grading](#readme-agents)
+   - [MCP tools and sharing](#readme-tools)
 10. [Language and appearance](#readme-preferences)
 11. [Data and privacy](#readme-privacy)
 12. [Run locally and contribute](#readme-development)
@@ -78,10 +94,8 @@ On Today, choose topics, materials and question types separately for Reading and
 
 You can select several topics and question types. If you pick just one item, add another from a different work or let Lingfern choose the materials.
 
-| Mode | Behaviour |
-|---|---|
-| Practice | Teaching examples, three hints (goal, clue, language), dictionary support and self-assessment where available. |
-| Test | The same practice snapshot without assistance or AI; feedback after completion. Audio replay/seeking remain available. |
+- **Practice** · Teaching examples, three hints (goal, clue, language), dictionary support and self-assessment where available.
+- **Test** · The same practice snapshot without assistance or AI; feedback after completion. Audio replay/seeking remain available.
 
 Objective questions have task-specific scores and explanations. Use built-in feedback or self-assessment for open answers. After submitting a practice session, you can also request **AI grading** online. **Skip question** keeps your draft. Use **Resume answering** to return to it before you submit.
 
@@ -110,12 +124,10 @@ Daily quotations link to their sources. Expand long passages or refresh the page
 
 In [Library](https://lingfern.com/library), open **Reference** for these tools.
 
-| Tool | What it offers |
-|---|---|
-| [Dictionary](https://lingfern.com/library/dictionary) | Look up words and their English definitions, including from selected reading text. |
-| [English usage dictionary](https://lingfern.com/library/grammar) | Keyword search, alphabetical browsing and expandable explanations. |
-| [IPA sound chart](https://lingfern.com/library/ipa) | Choose one of 13 languages in Simple. Detailed can highlight one language or compare two. Clear all selections to hear sounds on the IPA reference chart without opening the details panel. |
-| [Structure tree](https://lingfern.com/library/trees) | Analyse English syntax in seven tree views or explore word formation in 26 languages. Both work on your device. |
+- **[Dictionary](https://lingfern.com/library/dictionary)** · Look up words and their English definitions, including from selected reading text.
+- **[English usage dictionary](https://lingfern.com/library/grammar)** · Keyword search, alphabetical browsing and expandable explanations.
+- **[IPA sound chart](https://lingfern.com/library/ipa)** · Choose one of 13 languages in Simple. Detailed can highlight one language or compare two. Clear all selections to hear sounds on the IPA reference chart without opening the details panel.
+- **[Structure tree](https://lingfern.com/library/trees)** · Analyse English syntax in seven tree views or explore word formation in 26 languages. Both work on your device.
 
 The usage dictionary shows explanations in the interface language, with English as a fallback. Examples, patterns and contrasts are in English.
 
@@ -143,13 +155,15 @@ Unnamed drafts stay on this device. **Save** adds a named snapshot to History. E
 
 Choose **LaTeX** to download a complete `.tex` file for XeLaTeX or copy just the tree into a paper.
 
+If the suggested filename is long, Lingfern shortens it and adds a short identifier. You can change the name before saving without changing the tree.
+
 <a id="readme-offline"></a>
 
 ## Offline downloads and ZIP imports
 
 Under **Offline content**, search or browse **Reading**, **Listening** and **References**. Select the packs you need, then choose **Download**. To free space, select installed packs and choose **Remove**. Installed packs are available offline on this device.
 
-Find optional English models under **Offline content → References → Syntax tree**. Automatic selection checks installed, compatible constituency parsers in order, from **AJ-BERT · High accuracy** on supported desktops to Stanza and then Charniak. For dependency trees it prefers Stanza over UDPipe. AJ-BERT and both Stanza packs require UDPipe. CCG uses Hol-CCG. The editor can fall back to built-in rules, even offline. Check the result before using it.
+Find optional English models under **Offline content → References → Syntax tree**. Automatic selection checks installed, compatible constituency parsers in order, from **AJ-BERT · High accuracy** on compatible phones, tablets and computers to Stanza and then Charniak. For dependency trees it prefers Stanza over UDPipe. AJ-BERT and both Stanza packs require UDPipe. CCG uses Hol-CCG. The editor can fall back to built-in rules, even offline. Check the result before using it.
 
 **Parser** saves a manual choice for this tree type and profile on this device until you switch back to automatic. Select **Built-in rules** to skip the models. Installing or switching parsers keeps the tree intact. Choose **Parse again** for an unedited generated tree. Check **Current tree** to see which parser supplied the result.
 
@@ -193,27 +207,43 @@ The card shows syncing/synced/offline-pending/failure status and the last succes
 
 Edit and export local documents in [Writing](https://lingfern.com/writing). In the assistant, use `+` to browse skills, `/` to pick a skill and `@` to select a pack.
 
-Open DOCX or Markdown files in the same paginated editor. Restore earlier drafts from version history. PDF import reads the text layer, so scanned pages need OCR first.
+Open DOCX or Markdown files in the same paginated editor. Restore earlier drafts from version history.
+
+When you import a PDF or attach it to the assistant, Lingfern reads its text layer page by page. There is no fixed limit on file size, page count or total text extracted. Run OCR on scanned pages first. Large PDFs need enough memory and local storage. If the text exceeds the request size or the model’s context window, open the PDF in Writing and select the passage you want to send.
 
 Ask in your own words. A clear edit can be applied directly and undone. Ask for alternatives to compare them first, then choose one in the conversation.
 
-In **[Settings → AI assistant](https://lingfern.com/settings/assistant)**, add an API key or choose **MCP server → External agent**.
+Review changes before accepting them and keep the original file for [complex Word layouts](docs/writing-docx.md).
 
-In **Encrypted key backup**, enter a passphrase, select **Back up to GitHub** and confirm the private repository linked to this profile. Automatic sync excludes keys. To restore, download `lingfern-api-keys.json` from the repository root and use **Import encrypted keys** with the original passphrase.
+<a id="readme-keys"></a>
+
+### API keys and models
+
+In **[Settings → AI assistant](https://lingfern.com/settings/assistant)**, add an API key or choose **MCP server → External agent**.
 
 The AI assistant card shows the sidebar model, agent connection and any grading overrides. Open it to see model assignments and manage API keys or external tools. Copy the setup prompt on the site you plan to use. Its MCP address matches the card. A local preview works only for clients that can reach it.
 
-To pause a key while retaining its model assignments, select **Edit key**, clear **Enable** and save. Enable it again to resume.
-
 For OpenAI and compatible gateways, select Chat Completions or Responses under **API**. Anthropic and Gemini use their own protocols. A model list confirms discovery only. Use **Test generation** to check a short reply, tool arguments or sample grading. Tests can consume quota. They never run external tools or save grades.
 
-On the website, select **Copy setup prompt** and privately send the [instructions](docs/lingfern-agent.en.md) to your agent within five minutes. No local installation or API key is required. The agent needs server-side HTTP access and must keep accepting tasks. Match the connection code in this tab and choose a model in the sidebar. Copy again if the invitation expires. Access to shared practice snapshots requires separate OAuth consent.
+To pause a key while retaining its model assignments, select **Edit key**, clear **Enable** and save. Enable it again to resume.
+
+In **Encrypted key backup**, enter a passphrase, select **Back up to GitHub** and confirm the private repository linked to this profile. Automatic sync excludes keys. To restore, download `lingfern-api-keys.json` from the repository root and use **Import encrypted keys** with the original passphrase.
+
+<a id="readme-agents"></a>
+
+### External agents and grading
+
+On the website, select **Copy setup prompt** and privately send the copied prompt to your agent within five minutes. No local installation or API key is required. The agent needs server-side HTTP access and must keep accepting tasks. Match the connection code in this tab and choose a model in the sidebar. Copy again if the invitation expires. Access to shared practice snapshots requires separate OAuth consent.
+
+[The template](docs/lingfern-agent.en.md) contains no invitation. If the copied prompt has no ticket, use a native MCP client with OAuth.
 
 One pairing covers the sidebar and grading for both Reading and Listening. The first external model you pick becomes the default if none is set. To replace separate choices, select **Use for the sidebar and Reading and Listening grading**. After submission, **AI grading** scores open responses. **Ask AI** sends only the preview you select and lets you save feedback as a note without changing the grade.
 
 The tree and companion assistants use the Writing model. Reading and Listening can each use a different model. API models and external agents use the same picker. The slider for **Reasoning effort** and the lightning button for **Fast mode** appear only when supported. Fast mode can cost extra. [Writing and AI guide](docs/writing.md)
 
-Review changes before accepting them and keep the original file for [complex Word layouts](docs/writing-docx.md).
+<a id="readme-tools"></a>
+
+### MCP tools and sharing
 
 - To call an [MCP tool](docs/writing.md#imported-extensions), add its approved HTTPS address under **MCP server → External tools**. Use it manually or choose **Offer for the next request**. Review each call and its result separately. A model can request follow-up tools using the approved results.
 - For eligible saved responses, select the goal, material/excerpt, task, answer and feedback to include. Preview, copy, export Markdown/JSON or use system sharing where supported. Paste/import returned feedback, review it and save it separately; original answers and scores do not change.

@@ -18,8 +18,8 @@ export function movementSite(box: Box, bottom: TreePoint, direction: number, off
   return { box, bottom, side: { x, y }, phrase };
 }
 
-// Only the part of a diagonal within the proposed stroke's clearance
-// matters. Its full bounding box can cover a large open area of the tree.
+// Check only the diagonal near the proposed stroke. Its bounding box can include substantial
+// empty space.
 function nearLine(a: TreePoint, b: TreePoint, axis: Axis, lo: number, hi: number, at: number, gap: number) {
   const cross = axis === 'x' ? 'y' : 'x';
   const u = a[cross], v = b[cross];

@@ -1,9 +1,9 @@
 ---
 title: "AJ-BERT para árboles de constituyentes en inglés"
-description: "Consulta el origen del modelo de escritorio, su conversión, las comprobaciones realizadas y los límites de uso."
+description: "Consulta el origen del modelo, su conversión, las comprobaciones realizadas y los límites de uso."
 ---
 
-Este modelo de escritorio se ejecuta en un trabajador de CPU local. Con selección automática, el editor lo intenta primero para árboles de constituencia en inglés en dispositivos compatibles cuando tanto AJ-BERT como UDPipe estén listos. Seleccionar otro parser conserva tus recursos instalados y los diagramas existentes. [Selección del parser](../../../public/tree-parser/README.md#aj-bert)
+Este modelo se ejecuta en un trabajador de CPU local. Con selección automática, el editor lo intenta primero para árboles de constituencia en inglés en dispositivos compatibles cuando tanto AJ-BERT como UDPipe estén listos. Seleccionar otro parser conserva tus recursos instalados y los diagramas existentes. [Selección del parser](../../../public/tree-parser/README.md#aj-bert)
 
 ## Fuentes y cambios {#sources-and-changes}
 

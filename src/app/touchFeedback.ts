@@ -8,6 +8,10 @@ export function touchFeedback() {
     else { target?.removeAttribute('data-touch-active'); target = undefined; }
   });
   const cancel = () => { pointer = undefined; state.cancel(); };
+  const scroll = (event: Event) => {
+    // A newly opened menu can scroll to its selection without moving the trigger.
+    if (target && event.target instanceof Node && event.target.contains(target)) cancel();
+  };
   const visibility = () => { if (document.hidden) cancel(); };
   const keyboard = (event: KeyboardEvent) => {
     if (event.isComposing || ['Shift', 'Control', 'Alt', 'Meta'].includes(event.key)) return;
@@ -44,7 +48,7 @@ export function touchFeedback() {
   document.addEventListener('pointermove', move, { passive: true });
   document.addEventListener('pointerup', end, { passive: true });
   document.addEventListener('pointercancel', cancel, { passive: true });
-  document.addEventListener('scroll', cancel, true);
+  document.addEventListener('scroll', scroll, true);
   window.addEventListener('blur', cancel);
   window.addEventListener('pagehide', cancel);
   document.addEventListener('visibilitychange', visibility);
@@ -58,7 +62,7 @@ export function touchFeedback() {
     document.removeEventListener('pointermove', move);
     document.removeEventListener('pointerup', end);
     document.removeEventListener('pointercancel', cancel);
-    document.removeEventListener('scroll', cancel, true);
+    document.removeEventListener('scroll', scroll, true);
     window.removeEventListener('blur', cancel);
     window.removeEventListener('pagehide', cancel);
     document.removeEventListener('visibilitychange', visibility);

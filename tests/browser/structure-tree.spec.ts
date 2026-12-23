@@ -1129,10 +1129,12 @@ test('built Worker and Today stay usable in a clean context',async ({page}) => {
   await page.keyboard.press('Tab');
   await expect(assistant).toBeFocused();
   await expect(assistant).toHaveCSS('outline-style','solid');
-  await expect(assistant).not.toHaveCSS('background-color','rgba(0, 0, 0, 0)');
+  await expect(assistant).not.toHaveCSS('outline-color','rgba(0, 0, 0, 0)');
+  await expect(assistant).toHaveCSS('background-color','rgba(0, 0, 0, 0)');
   await page.keyboard.press('Enter');
   await expect(assistant).toHaveCount(0);
   const composer = agent(page).locator('textarea');
+  await expect(composer).toBeFocused();
   await composer.fill('保留这个问题');
   const handle = page.locator('.writing-resizer');
   await handle.press('ArrowLeft');
@@ -3069,6 +3071,25 @@ test('a model can supply a new head-final diagram with its own language and undo
   await expect.poll(()=>tree(page)).toEqual(original);
   await expect(field(page)).toHaveValue('The girl loves sushi.');
   expect(count).toBe(2);
+});
+
+test('opening the assistant preserves focus when typing resumes in the tree source',async({page})=>{
+  await open(page,true);
+  await button(page,'AI 助手').evaluate((trigger: HTMLButtonElement) => {
+    // Move focus before the saved model settings finish loading.
+    trigger.focus();
+    trigger.click();
+    document.querySelector<HTMLTextAreaElement>('#tree-source')!.focus();
+  });
+  const composer=agent(page).locator('.writing-chat-compose textarea');
+  await expect(composer).toBeVisible();
+  await expect(field(page)).toBeFocused();
+  const sentence='The boy saw the man with a telescope.';
+  await field(page).selectText();
+  await page.keyboard.insertText(sentence);
+  await page.keyboard.press('Enter');
+  await expect.poll(async () => (await tree(page)).analysis?.original).toBe(sentence);
+  await expect(composer).toHaveValue('');
 });
 
 test('all tree skills send without extra text, including ambiguity by its local name',async({page})=>{

@@ -1,6 +1,6 @@
 import type { Locale } from '../../shared/locale';
 import { liveQuery } from 'dexie';
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { containsCredential } from '../../shared/assistant';
 import { writingMcpEndpoint } from '../../shared/writingMcp';
@@ -25,14 +25,15 @@ type Review = ToolChoice & { args: string; signal: AbortSignal; check: () => voi
 function Servers({ profileId, t, keys, callbacks, locale, layout }: {
   profileId: string; t: WritingCopy; keys: string[]; callbacks?: McpCallbacks; locale: Locale; layout?:McpLayout;
 }) {
-  const [servers,setServers] = useState<WritingExtension[]>([]);
+  const [loaded,setLoaded] = useState<WritingExtension[]>();
+  const servers = loaded ?? [];
   const [url,setUrl] = useState('');
   const [error,setError] = useState('');
   const [saving,setSaving] = useState(false);
-  useEffect(() => {
+  useLayoutEffect(() => {
     const sub = liveQuery(() => readExtensions(profileId)).subscribe({
-      next: items => setServers(items.filter(item => item.kind === 'mcp')),
-      error: () => setError(t.error),
+      next: items => setLoaded(items.filter(item => item.kind === 'mcp')),
+      error: () => { setLoaded([]); setError(t.error); },
     });
     return () => sub.unsubscribe();
   },[profileId,t]);
@@ -84,8 +85,8 @@ function Servers({ profileId, t, keys, callbacks, locale, layout }: {
   </div></FieldGroup>;
   const words = apiCopy[locale].summary;
   const count = new Intl.NumberFormat(locale);
-  const status = <span>{servers.length ? <>{words.enabled} <bdi dir="ltr">{count.format(servers.filter(item=>item.enabled).length)} / {count.format(servers.length)}</bdi></> : words.absent}</span>;
-  return <McpSection layout={layout} className="api-tools" title={words.tools} status={status} onExpandedChange={expanded => {
+  const status = <span>{!loaded ? words.checking : servers.length ? <>{words.enabled} <bdi dir="ltr">{count.format(servers.filter(item=>item.enabled).length)} / {count.format(servers.length)}</bdi></> : words.absent}</span>;
+  return <McpSection layout={layout} className="api-tools" title={words.tools} status={status} pendingContent={!loaded} onExpandedChange={expanded => {
     if (!expanded) {
       setEditing(undefined); setDeleting(undefined); setUrl(''); setError('');
     }
@@ -124,6 +125,7 @@ export function useAssistantMcp(locale:Locale, profileId: string, api: Api, t: W
     closeModal(dialog.current, () => setOpen(undefined));
   };
   const credential = api.active?.credential;
+  const group = credential?.provider === 'mcp' ? credential.group : undefined;
   useLayoutEffect(() => {
     setOpen(undefined);
   },[profileId,scope]);
@@ -131,7 +133,7 @@ export function useAssistantMcp(locale:Locale, profileId: string, api: Api, t: W
     replace();
     setReceipts([]);
     if (open) dismiss();
-  },[profileId,scope,api.active?.id,credential?.key,credential?.baseUrl,credential?.apiMode,credential?.authHeader]);
+  },[profileId,scope,api.active?.id,credential?.id,credential?.provider,credential?.key,credential?.baseUrl,credential?.apiMode,credential?.authHeader,group]);
   const keys = api.secrets;
   const offered=typeof input==='object' && 'offers' in input?input.offers:[];
   const callbacks = (done:()=>void): McpCallbacks => ({

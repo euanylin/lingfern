@@ -1,5 +1,6 @@
 import { blankTree, maxChildren, maxDepth, maxLabel, maxNodes, maxRole, maxTreeSourceLength, orderedDependencyNodes, treeDiagramSchema, validTreeText, type TreeDiagram, type TreeForm } from './tree-diagram';
 import { fixedDependencyMarkers, hasMatrixObjectAfterBareRelativeVerb, indexMovement, isAttestedParticiple, matrixVerbAfterBareRelativeObject, parseTaggedSentence, recoverClauseGrammar, recoverModelRelativeBoundary, sharedQuestion } from './tree-parse';
+import { compactExportStem } from './exportName';
 import {
   glossParts, joinFalseNegations, modelClauseMarkers, modelGerundLists, modelInterruptions, modelRestarts, proseListItem,
   reconcileGerundLists, reconcileInterruptions, reconcileModelClauses, reconcileQuestionPath, reconcileRestarts, refineModelAttachments, type ModelDependencyRow,
@@ -355,8 +356,7 @@ function writeLabel(label: string, role?: string, quoted = false) {
   return quoted || /[\s()[\]"]/u.test(text) ? quoteLabel(text) : text;
 }
 
-// A quoted base is one terminal. Put the script outside its quotes so that
-// "the book"_1 is typeset as an indexed phrase rather than literal text.
+// Put indices outside quoted terminals so "the book"_1 displays as an indexed phrase.
 function bracketLabel(label: string, role?: string, quoted = false) {
   if (label.includes('@') || role && /[@\s]/u.test(role)) return writeLabel(label, role, quoted);
   if (role) return quoteLabel(label + '@' + role);
@@ -509,30 +509,30 @@ function surfaceWords(diagram: TreeDiagram, lexicalTraceIndices?: ReadonlySet<nu
 const punctuationOnly = /^[^\p{L}\p{N}]+$/u;
 
 // Rejoin clitics before forming a hyphenated filename.
-function fileNameStem(words: readonly string[], limit: number) {
+function fileNameStem(words: readonly string[], limit = Infinity) {
   const cleaned = words
     .flatMap(word => word.split(/\s+/u))
     .map(word => word.replace(/[<>:"/\\|?*\p{C}]/gu, '').replace(/^[.-]+|[.-]+$/gu, ''))
     .filter(word => word && !punctuationOnly.test(word));
   const kept: string[] = [];
+  let length = 0;
   for (const word of cleaned) {
-    const clitic = /^(?:n't|['’])/u.test(word);
-    if (clitic && kept.length) {
-      const joined = [...kept.slice(0, -1), kept.at(-1)! + word];
-      if (joined.join('-').length > limit) break;
-      kept[kept.length - 1] += word;
-      continue;
-    }
-    if (kept.length && [...kept, word].join('-').length > limit) break;
-    kept.push(word);
+    const clitic = kept.length > 0 && /^(?:n't|['’])/u.test(word);
+    length += word.length + (kept.length && !clitic ? 1 : 0);
+    if (length > limit) break;
+    if (clitic) kept[kept.length - 1] += word;
+    else kept.push(word);
   }
   return kept;
 }
 
+function diagramFileWords(diagram: TreeDiagram, limit?: number) {
+  return fileNameStem(surfaceWords(diagram).map(word => word.split('|')[0]!), limit);
+}
+
 // Use the diagram's surface words without category labels.
 export function treeFileName(diagram: TreeDiagram, fallback = 'syntax-tree', limit = 80) {
-  const words = surfaceWords(diagram).map(word => word.split('|')[0]!);
-  const kept = fileNameStem(words, limit);
+  const kept = diagramFileWords(diagram, limit);
   return kept.length > 1 ? kept.join('-') : fallback;
 }
 
@@ -542,6 +542,18 @@ export function sentenceFileName(text: string, limit = 80) {
   if (!trimmed || isWrittenTreeInput(trimmed)) return;
   const kept = fileNameStem(trimmed.split(/\s+/u), limit);
   return kept.length > 1 ? kept.join('-') : undefined;
+}
+
+// Only automatic download names use this compact budget. History titles and
+// typed names retain the dialog's 80-character allowance.
+export function treeExportFileName(diagram: TreeDiagram, source: string, candidate = '') {
+  const suffix = candidate ? '-' + candidate.slice(0, 5) : '';
+  let words = diagramFileWords(diagram);
+  if (words.length < 2 && writtenTreeInputHint(source) === false) {
+    const sentence = fileNameStem(source.split(/\s+/u));
+    if (sentence.length > 1) words = sentence;
+  }
+  return compactExportStem(words, { fallback: 'syntax-tree', suffix, separator: '-', minWords: 2 });
 }
 
 function splitRole(label: string) {
@@ -1123,9 +1135,8 @@ type PreparedCcg = {
 
 const splitQuotation = /^([“"])([^“”"]+)([”"])([^“”"]+)([“"])([^“”"]+)([”"])$/u;
 
-// A medial reporting clause interrupts one utterance. Parse the
-// uninterrupted words first, then place the parenthetical back at an
-// attested boundary. Never merge separate utterances or nominal titles.
+// Parse one interrupted utterance, then restore the reporting clause at a known boundary. Keep
+// titles and separate quotes apart.
 function interruptedSpeech(source: string, pos?: PosLookup, dependency = false) {
   if (!/^(?:["“'‘]|\x60\x60)/u.test(source.trimStart())) return;
   const { text: normalized, marks } = prepareQuotations(normalizedModelSource(source));
@@ -1234,9 +1245,8 @@ function prepareInterruptedCcg(source: string, pos?: PosLookup): PreparedCcg | u
 
 export function prepareModelCcg(source: string, auto: string, candidates = false): PreparedCcg {
   const model = readModelCcg(source, auto);
-  // Hol-CCG sometimes leaves a subject argument open after the WH word
-  // even when an overt nominative follows be. Retype that same argument
-  // throughout the local derivation, preserving all lexical boundaries.
+  // When a nominative follows be, retype the open WH argument throughout the local derivation
+  // without moving word boundaries.
   const evidence = questionEvidence(source);
   if (evidence === 'predicate' && ccgCategory(model.terminals[0]).includes('S[wq]/(S[dcl]\\NP)')
     && model.terminals.some(leaf => ccgCategory(leaf) === '(S[dcl]\\NP)/NP' &&
@@ -1422,9 +1432,8 @@ export function hasFixedTreeForm(input: string) {
 
 function writtenInputHint(text: string) {
   if (fixedTreeNotation(text) || prefixedBrackets.test(text)) return true;
-  // A balanced editorial insertion followed by ordinary words is not
-  // a complete bracket tree. Keep category labels, outlines, quoted
-  // labels, links and standalone square-bracket structures explicit.
+  // Treat inline editorial brackets as prose. Preserve explicit trees, category labels,
+  // outlines and links.
   if (/^[[(]/u.test(text) && !text.includes('\n')) {
     const note = /^(?:\(([^()[\]\r\n]+)\)|\[([^()[\]\r\n]+)\])[,;:]?[ \t]+\p{L}/u.exec(text);
     const body = (note?.[1] ?? note?.[2])?.trim();
@@ -1769,8 +1778,8 @@ function conlluDependency(input: string, source?: string, engine?: DependencyEng
 const temporalBoundary = /^(?:before|after|when|while|since|until|whenever|once)$/iu;
 type DependencyWord = TreeDiagram['nodes'][number];
 
-// A temporal PP has no subject of its own. Require all three parts of
-// the following clause before reassigning a marker or a final predicate.
+// Check all three clause parts before moving a marker or predicate. A temporal PP has no
+// subject.
 function includeTemporalClause(words: DependencyWord[], owner: DependencyWord, dependents: Set<string>) {
   for (const clause of words) {
     if (clause.role !== 'advcl' || !owner.children.includes(clause.id) || clause.order! <= owner.order!) continue;
@@ -1784,10 +1793,8 @@ function includeTemporalClause(words: DependencyWord[], owner: DependencyWord, d
   }
 }
 
-// A misclassified matrix verb can take an argument or even the
-// predicate out of the inverted subject's relative clause. Recover
-// only local edges with a relative operator or corroborating model
-// evidence for an unmarked relative with its own overt subject.
+// Repair an inverted subject's relative only with a local operator or model evidence for an
+// overt relative subject.
 function includeSubjectRelative(words: DependencyWord[], rows: ModelDependencyRow[], subject: DependencyWord,
   end: number, dependents: Set<string>) {
   const inside = words.slice(subject.order, end);
@@ -1860,9 +1867,8 @@ function recoverPrematureAuxiliary(source: string, rows: ModelDependencyRow[]) {
   const oldRoot = rows.find(row => row.head === 0)!;
   if (lowerPast && frontedObject && predicate.order === modelHead.index && subjects.length === 1
     && subject.order! > auxiliary.index && subject.order! < modelHead.index) {
-    // The chart must independently recover the same predicate, a
-    // finite complement, its WH subject and its overt object. Do not
-    // reinterpret an ordinary object-control or perception complement.
+    // Confirm the predicate and finite complement with a WH subject and overt object. Exclude
+    // control and perception readings.
     const clause = words[lower.index - 1], wh = words[frontedObject.index - 1];
     const object = rows.find(row => row.index > lower.index && row.role === 'obj'
       && (lower.role === 'case' ? row.index === lower.head && row.head === modelHead.index : row.head === lower.index));
@@ -1877,9 +1883,8 @@ function recoverPrematureAuxiliary(source: string, rows: ModelDependencyRow[]) {
     object.head = lower.index;
     return;
   }
-  // In polar questions, distinguish existential be from a nominal
-  // predicate. Confirm the postverbal noun in both analyses before
-  // moving the root, and retain its internal modifiers and relatives.
+  // For existential questions, verify the postverbal noun in both parses before rerooting.
+  // Retain its modifiers.
   if (auxiliary.index === 1 && auxiliary.lemma === 'be' && inverted && subjects.length === 1) {
     const first = rows[rows[1]?.lemma === 'not' ? 2 : 1];
     const head = rows[predicate.order! - 1];
@@ -1913,10 +1918,8 @@ function recoverPrematureAuxiliary(source: string, rows: ModelDependencyRow[]) {
   })))) return;
   if (subjects.length !== 1) return;
   const dependents = new Set([subject.id, expectedAuxiliary.id]);
-  // In a predicative wh-question the two analyses can agree on both
-  // nominals and the copula, yet disagree on which nominal is the head.
-  // A stranded preposition belongs to the fronted predicate, even
-  // when the model grouped it with the intervening subject.
+  // In predicative wh-questions, attach a stranded preposition to the fronted predicate across
+  // the subject.
   const stranded = whOpening && words.find(word => word.order! > subject.order! && word.role === 'case'
     && predicate.children.includes(word.id) && /^(?:IN|TO|RB|RP)$/u.test(rows[word.order! - 1].tag));
   const copular = whOpening && predicate.order! < auxiliary.index && auxiliary.index < subject.order!
@@ -2020,7 +2023,7 @@ function recoverRelativeDependency(source: string, rows: ModelDependencyRow[]) {
   let candidate: TreeDiagram;
   let matrixObject: boolean;
   let finiteTag: string | undefined;
-  let perfect = false;
+  let perfect: boolean;
   try {
     const parsed = parseTaggedSentence(source, undefined, true);
     const predicate = parsed.children[1];
@@ -2150,10 +2153,8 @@ function recoverModelClauseEdges(source: string, rows: ModelDependencyRow[]) {
     return node.role === role && heads.get(node.id) === head;
   };
 
-  // A complete fronted quotation is a complement even in reporting
-  // inversion. Require both predicates and an independent speaker analysis
-  // before reversing a model edge or reclassifying a postverbal object.
-  // https://universaldependencies.org/u/dep/ccomp.html
+  // A fronted quote needs both predicates and a confirmed speaker before reversing the
+  // reporting edge. https://universaldependencies.org/u/dep/ccomp.html
   if (quotedEnd && attribution && words[attribution.index - 1].id === candidate.root
     && quotedReportingArguments(parsed)?.speech === parsed.children[0]) {
     const speech = rows.find(row => row.index < quotedEnd.index && agrees(row, attribution.index, 'ccomp'));
@@ -2164,9 +2165,8 @@ function recoverModelClauseEdges(source: string, rows: ModelDependencyRow[]) {
     const speaker = rows.find(row => row.index > quotedEnd.index && agrees(row, attribution.index, 'nsubj')
       && (row.role === 'nsubj' && (row.head === attribution.index || internalSubject && row.head === speech?.index)
         || parsed.label === 'SINV' && row.role === 'obj' && row.head === attribution.index));
-    // A locative or degree predicate may be tagged as a mere adverb
-    // of the reporting verb. Require a subject and copula inside the
-    // quotation as well as the same speech head in the chart.
+    // Recover a quoted locative or degree predicate only with a subject, a copula and the same
+    // reporting head in the chart.
     const predication = speech && speech.role === 'advmod' && internalSubject
       && rows.some(row => row.index < quotedEnd.index && row.head === speech.index && row.role === 'cop');
     const linked = speech && (speech === main || attribution === main && speech.head === main.index

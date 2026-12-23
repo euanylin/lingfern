@@ -63,9 +63,8 @@ export function* suffixForms(base: string, suffix: string) {
   }
 }
 
-// Prefer the current English lexeme over an opaque historical analysis or
-// accidental homograph. This guard applies at *every* depth (e.g. happier,
-// misunderstandings, businesslike), not just to a top-level lookup.
+// Prefer the current English lexeme at every depth to avoid historical splits and accidental
+// homographs.
 const opaque = set([
   'happy easy heavy tidy probable grateful likely available immediate curious rugged only',
   'understand operate discover disappoint recover organize organise recognize recognise depend mistake display',
@@ -131,8 +130,8 @@ export function parents(word: string): Edge[] {
       if (prefix ? !word.startsWith(add) : !word.endsWith(add)) continue;
       const base = prefix ? word.slice(add.length) : word.slice(0,-add.length) + remove;
       if (!members.includes(' ' + base + ' ')) continue;
-      // A nominal prefix is usually the weaker of two possible attachments
-      // (un + happiness vs unhappy + ness). Do not flatten -able + -ity etc.
+      // Prefer unhappy + ness over un + happiness. Keep nested derivations such as -able + -ity
+      // intact.
       const fused = /^-(?:ability|ibility|ization|isation|ification)$/.test(affix);
       const weight = fused ? 1 : prefix ? 6 : 7;
       const adverb = affix === '-ally' && base.endsWith('ic');

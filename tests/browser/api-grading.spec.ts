@@ -214,7 +214,12 @@ test('manages a shared provider and completes grading, retries, recovery and loc
     }
     return reply(route);
   });
-  await expect(grading.getByRole('button', { name: /^选择模型: synthetic-alternate/ })).toBeVisible();
+  const modelPicker = grading.getByRole('button', { name: /^选择模型: synthetic-alternate/ });
+  await modelPicker.click();
+  await expect(grading.getByRole('listbox')).toHaveCSS('opacity', '1');
+  await expectPickerAlignment(modelPicker, 'end');
+  await page.keyboard.press('Escape');
+  await expect(modelPicker).toBeFocused();
   const {toolCalls} = await prepareMcp(page,false);
   expect(toolCalls).toHaveLength(1);
   await grading.getByRole('button', { name: '批改尚未批改的答案' }).click();

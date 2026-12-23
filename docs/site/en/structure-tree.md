@@ -39,7 +39,7 @@ Choose a parser manually or clear the checkbox to keep the current parser. Each 
 
 | Tree type | Optional models | If the model is unavailable or the result fails validation |
 | --- | --- | --- |
-| Constituency tree | AJ-BERT (desktop), Stanza, Charniak | If AJ-BERT or Stanza is unavailable, try an installed copy of Charniak, then the built-in rules |
+| Constituency tree | AJ-BERT, Stanza, Charniak | If AJ-BERT or Stanza is unavailable, try an installed copy of Charniak, then the built-in rules |
 | Dependency tree | Stanza, UDPipe | Stanza can fall back to UDPipe, then the built-in rules |
 | CCG derivation tree | Hol-CCG | Use the built-in rules. Some derivations may be incomplete. |
 | X′, bare phrase structure, simplified constituency and feature-labelled trees | Stanza, Charniak | Stanza can fall back to Charniak, then the built-in rules |
@@ -48,10 +48,10 @@ Choose **Built-in rules** to skip the models and keep your downloads installed. 
 
 The **Parser** button shows your preference. When you generate an English tree, the label above the source shows which parser ran. Open the panel and check **Current tree**. For example, “Stanza → UDPipe” means the tree uses the UDPipe result. Changing parsers keeps the current tree, pending input and undo history. Choose **Parse again** to reanalyse an automatically generated tree you have not edited. The button stays hidden for manually edited trees, bracketed trees and unsubmitted input. You can still submit the source by pressing Enter.
 
-#### Use AJ-BERT on desktop {#桌面端使用-aj-bert}
+#### Use AJ-BERT on phones, tablets and computers {#桌面端使用-aj-bert}
 
 1. In the **Parser** panel for English constituency trees, select the AJ-BERT package. Leave automatic selection on to use it first once installed. The first download of AJ-BERT with UDPipe is about 158.3 MiB, or about 142.2 MiB if you already have UDPipe. You can include Charniak as a fallback for another 7 MiB. Allow about 331 MiB for the initial installation of all three packages. After the browser clears temporary files, they occupy about 165.3 MiB. The running page can use more than 1 GiB of memory.
-2. Check that the resources you need are selected, then choose **Download and install**. Once the download finishes, select **Parse again** or press Enter in the source field. AJ-BERT is available only for English constituency trees on desktop.
+2. Check that the resources you need are selected, then choose **Download and install**. Once the download finishes, select **Parse again** or press Enter in the source field. AJ-BERT is available only for English constituency trees and requires a browser with WebAssembly SIMD support.
 3. If a file fails verification, reconnect, expand **Download again** and repair only the package named in the message. If memory is limited, choose **Charniak · Lightweight**. Selecting **Stanza · Standard** manually locks in standard mode. To restore the default order, select **Automatically use the most accurate installed parser** again.
 
 Automatic selection considers the resources available when parsing begins. If AJ-BERT processes a sentence but its result fails validation, the editor skips Stanza, tries an installed copy of Charniak and then falls back to the built-in rules. This avoids loading two large models for one sentence. Download AJ-BERT, the two Stanza packages and Hol-CCG from the Library. The morphology dictionaries come with the app. You can use them without installing any syntax models.
@@ -359,6 +359,7 @@ Both sources use the same model picker. A slider appears when you can adjust rea
 - Each local profile keeps drafts, selections, chat history and undo records separately for each tree. Every chat retains its latest 20 messages. Depending on available space, a reload restores up to 10 undo and 10 redo steps. Unnamed drafts and their chats stay on this device. Profile backups exclude conversations.
 - Choose **Save** to name an analysis and reopen it from history. Give each reading a distinct name. Named snapshots sync with lookup history and are included in the profile ZIP. Saved conversations sync with learning records. To resume on another device, open the same named snapshot and select a conversation under **Chat history**. Sync retains chat text and change summaries. It cannot replay the original editing actions. Older syntax trees without analysis fields open as English syntax trees and keep their structure and nodes.
 - **Copy text** copies only the tree. Dependency trees use one line per item. Other trees use labelled square brackets. The text omits automatic numbering used to lay out repeated labels. When movement arrows are on, copying includes the shared indices needed for phrase movement even if the canvas hides them. Paste a single tree without explanatory lines. Use JSON to keep the structure, theory and display settings.
+- Long export names are shortened and given a short identifier. You can change the filename before saving without changing the tree.
 - In **Export**, select the extension beside the filename and choose **LaTeX**. Select **Download** for a standalone `.tex` file you can compile with XeLaTeX. The **Copy LaTeX code** command copies only the tree environment. When pasting into a paper, use the first line to identify the packages needed in the preamble. For multiple scripts, keep the font and writing direction settings from the downloaded file too.
 
   | Copied environment | Document preamble |

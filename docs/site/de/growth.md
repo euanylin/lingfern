@@ -38,11 +38,18 @@ Der Name wird gemäß der aktuellen Benutzeroberfläche angezeigt. Der wissensch
 
 [Aufzeichnungen zusammenfassen](../../../src/data/progress.ts) verwenden nur die gültigen Antworten aus dem aktuellen Archiv. Doppelte Einträge werden nach Übung, Material und Aufgabentyp entfernt und mit Gewichtung an der Aufgabenspalte berechnet. Die Abschluss eines normalen Übungsablaufs ergibt 1 Einheiten; bei unvollendeten Übungen erfolgt eine Berechnung entsprechend der Abdeckungsrate. Der vollständige Test ergibt insgesamt 3 Einheiten. Jede gültige Historieabfrage wird separat mit 0.02 Einheiten berechnet, maximal 1 Einheiten insgesamt. Nach der Löschung der Lernaufzeichnungen wird neu berechnet. Wechseln der Darstellung, Synchronisieren gleicher Aufzeichnungen oder Wiedergabe der Vorschau erhöhen den Einheitswert nicht.
 
-| Lerneinheit | 0 | 1 | 3 | 8 | 16 | 32 | 44 | 56 | 68 | 80 |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Zeitpunkt der Arbeit | 0 | 0.2 | 0.4 | 0.6 | 0.8 | 1 | 1.25 | 1.5 | 1.75 | 2 |
-| Bostonfarn | Farnrolle | Stiel wächst | Erster Wedel | Neue Wedel | Mehrere Schichten | Voller Farn | Frühlingserwachen | Sommerschatten | Herbsttau | Winterlicht |
-| Neunschwänziger Fuchs | Jungtier | Erste Schritte | Schwanz hebt sich | Neue Muster | Dichtes Fell | Neun Schwänze | Frühlingserwachen | Sommerschatten | Herbsttau | Winterlicht |
+| Lerneinheit | Zeitpunkt der Arbeit | Bostonfarn | Neunschwänziger Fuchs |
+| --- | --- | --- | --- |
+| 0 | 0 | Farnrolle | Jungtier |
+| 1 | 0.2 | Stiel wächst | Erste Schritte |
+| 3 | 0.4 | Erster Wedel | Schwanz hebt sich |
+| 8 | 0.6 | Neue Wedel | Neue Muster |
+| 16 | 0.8 | Mehrere Schichten | Dichtes Fell |
+| 32 | 1 | Voller Farn | Neun Schwänze |
+| 44 | 1.25 | Frühlingserwachen | Frühlingserwachen |
+| 56 | 1.5 | Sommerschatten | Sommerschatten |
+| 68 | 1.75 | Herbsttau | Herbsttau |
+| 80 | 2 | Winterlicht | Winterlicht |
 
 Die [Zeitleiste](../../../src/growth/progress.ts) interpoliert linear zwischen den Schwellenwerten. Die Vorschau zeigt das Heranwachsen in 8 Sekunden, danach dauert jede Jahreszeit 1,6 Sekunden. Zwischen 0 und 1 legt jedes Werk eigene Stufen fest. Die integrierten Begleiter haben fünf oder sechs Stufen. Mit 32 Einheiten sind sie ausgewachsen und wachsen vier Jahreszeiten lang weiter, jeweils 12 Einheiten pro Jahreszeit. Ab 80 Einheiten bleibt die Form aus „Winterlicht“ erhalten, während die Jahreszeiten im Hintergrund wechseln. Du kannst die Vorschau von Anfang an abspielen. Dein Lernverlauf bleibt unverändert.
 

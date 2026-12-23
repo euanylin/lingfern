@@ -51,7 +51,7 @@ export type Ink = z.infer<typeof path>;
 export type Frame = z.infer<typeof frame>;
 export type Motion = z.infer<typeof motion>;
 export type Point = [number, number];
-export type Problem = 'invalid' | 'missing' | 'unsafe' | 'large' | 'version' | 'conflict' | 'damaged' | 'older' | 'secret';
+type Problem = 'invalid' | 'missing' | 'unsafe' | 'large' | 'version' | 'conflict' | 'damaged' | 'older' | 'secret';
 export class WorkError extends Error {
   readonly field: string;
   readonly code: Problem;
@@ -127,8 +127,7 @@ export function pathCost(value: string, field: string) {
 }
 export const byteSize = (s: string) => new TextEncoder().encode(s).length;
 
-// Structural and semantic checks run for every source, including backups and AI.
-// The asset decoder makes the final checks before a work can be displayed.
+// Validate structure and semantics for all sources. Check decoded assets before display.
 export function checkWork(value: unknown): Work {
   if(value && typeof value==='object'){
     const parts=Reflect.get(value,'parts'),assets=Reflect.get(value,'assets'),colors=Reflect.get(value,'colors');

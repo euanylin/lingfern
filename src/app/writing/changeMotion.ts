@@ -1,5 +1,5 @@
-// Measure the two layouts once. During the reveal the log stays at its final
-// scroll position and only the visible rows move. Never scale the text.
+// Measure both layouts once. Keep the final scroll position and translate visible rows without
+// scaling text.
 export function changeMotion(details:HTMLDetailsElement, opening:boolean, pointer:boolean, done:()=>void) {
   const log=details.closest<HTMLElement>('[role=log]')!;
   const card=details.closest<HTMLElement>('.writing-receipt') ?? details;
@@ -24,8 +24,7 @@ export function changeMotion(details:HTMLDetailsElement, opening:boolean, pointe
   details.open=true;
   const bounds=log.getBoundingClientRect(), box=card.getBoundingClientRect();
   const latest=log.lastElementChild?.contains(card);
-  // Keep the history toggle under the pointer when there is already room to
-  // read. A long preview lower in the log needs only part of the screen.
+  // Keep the toggle under the pointer when possible. Scroll just enough to show a long preview.
   const overflow=latest ? log.scrollHeight-log.clientHeight-log.scrollTop : box.bottom-bounds.bottom;
   const bottom=card===details && box.height>bounds.height ? box.top-bounds.top-bounds.height/3 : overflow;
   log.scrollTop=opening ? log.scrollTop+Math.min(box.top-bounds.top,Math.max(0,bottom)) : scroll;

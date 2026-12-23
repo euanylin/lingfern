@@ -1,5 +1,4 @@
-// Assign by pigment role, never by JSON key position. The four looks use
-// the same light direction as the original drawings, even for dark coats.
+// Match pigments by role. Preserve the original light direction across all four palettes.
 const palettes=[
   {body:'#428471',edge:'#214e4b',soft:'#87ba76',light:'#ffedc2',accent:'#ec9b45',warm:'#db7254',iris:'#94ddbf',ink:'#132e35',wood:'#79533f'},
   {body:'#577da5',edge:'#293f63',soft:'#8dc9ce',light:'#edf4ed',accent:'#e7b569',warm:'#be6870',iris:'#90d4ee',ink:'#18243c',wood:'#534452'},

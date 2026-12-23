@@ -1,5 +1,6 @@
 import { openWritingPanels, replaceWritingText } from './writing-workspace';
 import { checkAssistantMenus, expandChanges } from './assistant-controls';
+import { expectPickerAlignment } from './picker';
 import { autoSyncFixture, synced } from './autoSyncFixture';
 import { expect, test, type Locator, type Page, type Route } from '@playwright/test';
 import { languagePacks } from '../../src/locales';
@@ -1530,8 +1531,7 @@ test('model settings offer only OpenAI, Anthropic, Google and a custom compatibl
   await expect(assistant.locator('.writing-model-endpoint')).toHaveText('https://gateway.example.com/v1');
   await expect(assistant.locator('.writing-saved-model')).toContainText('second-model');
 
-  // Credentials are unlimited and removable without touching the persisted model list.
-  // URL editing left Model settings open, so Add key is available without reopening the menu.
+  // Removing a key must preserve the model list. URL editing leaves Add key available.
   await assistant.locator('.writing-add-credential').click();
   await assistant.locator('.writing-model-form').getByLabel('API 密钥').fill('synthetic-second');
   await assistant.getByRole('button', { name: '添加密钥', exact: true }).click();
@@ -2147,11 +2147,8 @@ test('model and extension settings share Writing field sizes and action spacing'
     for (const row of await settings.locator('.writing-actions').all()) await expect(row).toHaveCSS('gap', '6px');
   };
   await rail.getByRole('button', { name: '添加模型', exact: true }).click();
-  await checkControls();
-  await rail.locator('.model-protocol summary').click();
   await expect(rail.getByRole('button',{name:/^API: Chat Completions/})).toBeVisible();
   await checkControls();
-  await rail.locator('.model-protocol summary').click();
   await rail.getByLabel('API 密钥').fill('synthetic-test');
   await rail.getByRole('button', { name: '添加密钥', exact: true }).click();
   await expect(rail.locator('.writing-model-discover')).toBeFocused();
@@ -2173,6 +2170,12 @@ test('model and extension settings share Writing field sizes and action spacing'
   await rail.getByRole('button', { name: '新建扩展', exact: true }).click();
   await expect(settings.locator('.writing-extension-editor .setting-field')).toBeVisible();
   await checkControls();
+  const extensionType = settings.locator('.writing-extension-editor .setting-trigger');
+  await extensionType.click();
+  await expect(settings.getByRole('listbox')).toHaveCSS('opacity', '1');
+  await expectPickerAlignment(extensionType, 'end');
+  await page.keyboard.press('Escape');
+  await expect(extensionType).toBeFocused();
   expect((await settings.locator('textarea').boundingBox())!.height).toBeGreaterThanOrEqual(112);
 });
 

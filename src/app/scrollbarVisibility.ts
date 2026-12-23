@@ -1,6 +1,6 @@
-const regions = '.welcome-content,.question-sheet-content,.selection-dictionary-body,.dictionary-suggestions,.setting-menu-scroll,.ipa-table-scroll,.task-detail-body,.practice-options-body,.update-confirm-dialog,.workspace-card nav,textarea,pre';
+const appRegions = '.welcome-content,.question-sheet-content,.selection-dictionary-body,.dictionary-suggestions,.setting-menu-scroll,.ipa-table-scroll,.task-detail-body,.practice-options-body,.update-confirm-dialog,.workspace-card nav,textarea,pre';
 
-export function scrollbarVisibility() {
+export function scrollbarVisibility(regions = appRegions) {
   let frame = 0, task = 0;
   const observed = new Set<Element>();
   const active = new Map<HTMLElement, number>();

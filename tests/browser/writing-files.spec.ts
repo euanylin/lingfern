@@ -1,4 +1,4 @@
-import { openWritingPanels, writingFixturePdf } from './writing-workspace';
+import { longWritingFixturePdf, openWritingPanels, writingFixturePdf } from './writing-workspace';
 import { expect, test, type Page } from '@playwright/test';
 
 const origin = 'http://127.0.0.1:8787';
@@ -232,10 +232,11 @@ test('the composer attaches text and images, and the request carries them', asyn
   expect((image?.data?.length ?? 0) > 32).toBe(true);
 });
 
-test('the assistant picker reads documents, worksheets, slides and source files without a format filter', async ({ page }) => {
+test('the assistant picker reads documents, worksheets, slides and source files without a format filter', async ({ page, browserName }) => {
   const { Document, Packer, Paragraph } = await import('docx');
   const { zipSync, strToU8 } = await import('fflate');
-  const pdf = writingFixturePdf('PDF attachment text');
+  // In the multipage fixture only the last page contains the expected phrase.
+  const pdf = browserName === 'chromium' ? await longWritingFixturePdf(page, ' Reading.'.repeat(100)) : writingFixturePdf('PDF attachment text');
 
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto(origin + '/writing');
@@ -264,7 +265,7 @@ test('the assistant picker reads documents, worksheets, slides and source files 
   }));
   await input.setInputFiles([
     { name: 'notes.ts', mimeType: '', buffer: Buffer.from('const sample = "Source attachment";') },
-    { name: 'reading.pdf', mimeType: 'application/pdf', buffer: pdf },
+    { name: 'reading.PDF', mimeType: 'application/octet-stream', buffer: pdf },
     { name: 'draft.docx', mimeType: '', buffer: await Packer.toBuffer(new Document({ sections: [{ children: [new Paragraph('Word attachment text')] }] })) },
     { name: 'rows.xlsx', mimeType: '', buffer: packageFile('xl/worksheets/sheet1.xml', '<worksheet><row><c r="A1" t="inlineStr"><is><t>Sheet attachment text</t></is></c></row></worksheet>') },
     { name: 'slides.pptx', mimeType: '', buffer: slides },
@@ -282,6 +283,11 @@ test('the assistant picker reads documents, worksheets, slides and source files 
   }));
   await composer.press('Enter');
   const payload = (await requested).postDataJSON();
+  if (browserName === 'chromium') {
+    const reference = payload.attachments.find((file: { mime: string }) => file.mime === 'application/pdf');
+    expect(reference.text.length).toBeGreaterThan(200_000);
+    expect(reference.text.endsWith('PDF attachment text on page 251.')).toBe(true);
+  }
   expect(payload.attachments).toEqual(expect.arrayContaining(
     ['PDF', 'Word', 'Sheet', 'Slide'].map(format => expect.objectContaining({ text: expect.stringContaining(format + ' attachment text') })),
   ));

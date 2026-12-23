@@ -11,12 +11,19 @@ const browser=await chromium.launch({channel:'chrome',headless:true});
 const context=await browser.newContext({viewport:{width:1440,height:900},locale:'zh-CN',reducedMotion:'reduce'}),page=await context.newPage();
 const route=async p=>{p.on('pageerror',e=>errors.push(e.message));await p.route('**/resources/catalogue.json',r=>r.fulfill({json:live}));};
 const expand=async p=>{await expect(p.locator('.offline-install')).toHaveAttribute('aria-busy','false');const closed=p.locator('.offline-source-group-toggle[aria-expanded=false]');while(await closed.count())await closed.first().click();};
+// Wait for this page to be controlled before testing offline module workers.
+async function reloadInstalled(p, count) {
+  await p.waitForFunction(() => navigator.serviceWorker.controller?.state === 'activated', null, {timeout: 90_000});
+  await p.reload();
+  await expand(p);
+  await expect(p.locator('.package-row')).toHaveCount(count);
+  expect(await p.evaluate(() => navigator.serviceWorker.controller?.state)).toBe('activated');
+}
 const sha=b=>createHash('sha256').update(b).digest('hex');
 const rows=async p=>p.evaluate(()=>new Promise((resolve,reject)=>{const open=indexedDB.open('lingfern');open.onerror=()=>reject(open.error);open.onsuccess=()=>{const db=open.result,request=db.transaction('communityPacks').objectStore('communityPacks').getAll();request.onsuccess=()=>{resolve(request.result);db.close();};request.onerror=()=>reject(request.error);};}));
 try{
  await route(page);await page.goto(origin+'/library');await expand(page);await expect(page.locator('.package-row')).toHaveCount(initialRows);
- await page.waitForFunction(async()=>!!(await navigator.serviceWorker.getRegistration())?.active);
- await page.reload();await expand(page);await expect(page.locator('.package-row')).toHaveCount(initialRows);
+ await reloadInstalled(page,initialRows);
  assert.equal((await rows(page)).length,0);
  const scripts=await page.locator('script[type=module][src]').evaluateAll(nodes=>nodes.map(node=>node.getAttribute('src')));
  const scriptHashes=async()=>Promise.all(scripts.map(async script=>({script,sha256:sha(new Uint8Array(await (await fetch(origin+script)).arrayBuffer()))})));
@@ -37,7 +44,8 @@ try{
  await expect(page.getByRole('alertdialog')).not.toContainText('MiB');
  await page.getByRole('alertdialog').getByRole('button',{name:'取消'}).click();
  await page.locator('.resource-pack-tools summary').click();const downloading=page.waitForEvent('download');await page.locator('.resource-pack-links a').click();const download=await downloading;const zip=await download.path();assert.equal(sha(readFileSync(zip)),target.sha256);
- const second=await browser.newContext({viewport:{width:375,height:812},locale:'zh-CN',reducedMotion:'reduce'}),importer=await second.newPage();await route(importer);await importer.goto(origin+'/library');await expand(importer);await expect(importer.locator('.package-row')).toHaveCount(newRows);await importer.waitForFunction(async()=>!!(await navigator.serviceWorker.getRegistration())?.active);await importer.reload();await expand(importer);await expect(importer.locator('.package-row')).toHaveCount(newRows);
+ const second=await browser.newContext({viewport:{width:375,height:812},locale:'zh-CN',reducedMotion:'reduce'}),importer=await second.newPage();await route(importer);await importer.goto(origin+'/library');await expand(importer);await expect(importer.locator('.package-row')).toHaveCount(newRows);
+ await reloadInstalled(importer,newRows);
  await second.setOffline(true);await importer.locator('.community-import input[type=file]').setInputFiles({name:download.suggestedFilename(),mimeType:'application/zip',buffer:readFileSync(zip)});await expect(importer.locator('.community-import')).toContainText('资源已安装。',{timeout:90000});
  const installed=await rows(importer);assert.equal(installed.length,1);assert.equal(installed[0].hash,target.sha256);assert.equal(installed[0].state,'ready');
  const clip=installed[0].spoken.records[0].clips[0];const audio=await importer.evaluate(async clip=>{const response=await fetch(clip.audio.src),bytes=await response.arrayBuffer(),digest=[...new Uint8Array(await crypto.subtle.digest('SHA-256',bytes))].map(v=>v.toString(16).padStart(2,'0')).join('');const range=await fetch(clip.audio.src,{headers:{Range:'bytes=0-63'}});return {status:response.status,digest,range:range.status,rangeBytes:(await range.arrayBuffer()).byteLength};},clip);assert.equal(audio.status,200);assert.equal(audio.digest,clip.audio.sha256);assert.equal(audio.range,206);assert.equal(audio.rangeBytes,64);

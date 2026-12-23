@@ -1,9 +1,9 @@
 ---
 title: "AJ-BERT pour les arbres de constituants en anglais"
-description: "Consultez la provenance du modèle pour ordinateur, sa conversion, les contrôles et les limites d’utilisation."
+description: "Consultez la provenance du modèle, sa conversion, les contrôles et les limites d’utilisation."
 ---
 
-Ce modèle de bureau s'exécute dans un worker CPU local. Avec le choix automatique, l'éditeur l'essaie en premier pour les arbres de constituants en anglais sur des plateformes prises en charge, lorsque les deux outils AJ-BERT et UDPipe sont disponibles. Le choix d'un autre parser conserve vos ressources installées et les diagrammes existants. [Sélection du parser](../../../public/tree-parser/README.md#aj-bert)
+Ce modèle s'exécute dans un worker CPU local. Avec le choix automatique, l'éditeur l'essaie en premier pour les arbres de constituants en anglais sur des plateformes prises en charge, lorsque les deux outils AJ-BERT et UDPipe sont disponibles. Le choix d'un autre parser conserve vos ressources installées et les diagrammes existants. [Sélection du parser](../../../public/tree-parser/README.md#aj-bert)
 
 ## Sources et modifications {#sources-and-changes}
 

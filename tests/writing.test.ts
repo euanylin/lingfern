@@ -29,11 +29,21 @@ it('keeps local conversations scoped and removes only a purged document’s chat
   expect(await readChats({ ...scope, profileId: 'other' })).toEqual([]);
   expect(await readChats({ ...scope, target: undefined })).toEqual([]);
   expect(JSON.stringify(await exportWriting('p'))).not.toContain('Local question');
-  await saveWriting('p', doc.id, doc.revision, { ...content, deleted: true });
-  await purgeWriting('p', [doc.id]);
+  const trash = await saveWriting('p', doc.id, doc.revision, { ...content, deleted: true });
+  await purgeWriting('p', [trash]);
   expect(await readChats(scope)).toEqual([]);
   expect(await readChats(tree)).toEqual([chat]);
   await expect(saveChat(scope, chat)).rejects.toThrow('WRITING_MISSING');
+});
+
+it('preserves newer trash and rolls back a stale purge after another tab restores and deletes it again', async () => {
+  const first = await saveWriting('p', crypto.randomUUID(), undefined, { ...content, deleted: true });
+  const old = await saveWriting('p', crypto.randomUUID(), undefined, { ...content, deleted: true });
+  const restored = await saveWriting('p', old.id, old.revision, { ...content, markdown: 'Updated' }, true);
+  const newer = await saveWriting('p', old.id, restored.revision, { ...content, markdown: 'Updated', deleted: true }, true);
+  await expect(purgeWriting('p', [first, old])).rejects.toThrow('WRITING_CONFLICT');
+  expect((await readWriting('p')).documents).toEqual(expect.arrayContaining([first, newer]));
+  expect(await writingHistory('p', old.id)).toContainEqual(restored);
 });
 
 it('keeps original versions and rolls back a multi-document edit if any revision is stale', async () => {
@@ -226,9 +236,9 @@ it('keeps unqueued changes and does not recreate purged tombstones on sync repla
   expect((await readWriting('local')).documents).toEqual([changed]);
 
   const trashed = { ...first, id: crypto.randomUUID(), revision: crypto.randomUUID(), deleted: true };
-  await saveWriting('local', trashed.id, undefined, { ...content, deleted: true });
+  const localTrash = await saveWriting('local', trashed.id, undefined, { ...content, deleted: true });
   await deliver(3, trashed, []);
-  await purgeWriting('local', [trashed.id]);
+  await purgeWriting('local', [localTrash]);
   await applyWritingSync('local');
   expect((await readWriting('local')).documents).toEqual([changed]);
 });

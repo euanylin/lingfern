@@ -12,5 +12,7 @@ description: "Mulai pemasangan sementara, cocokkan kode dan uji dengan teks tanp
 
 Salin undangan baru. Periksa apakah klien masih menunggu tugas dan dapat mengakses alamat yang tertera. Klien jarak jauh biasanya tidak dapat membuka pratinjau lokal di komputer Anda.
 
+Jika instruksi yang disalin tidak memuat tiket, gunakan klien yang mendukung MCP secara langsung dengan OAuth. Templat referensi tidak memuat undangan.
+
 > [!TIP]
 > Rahasiakan undangan seperti kredensial sementara. Pemasangan berlaku untuk tugas yang Anda kirim. Akses ke cuplikan latihan tersimpan memerlukan izin terpisah dan tindakan berbagi secara eksplisit.

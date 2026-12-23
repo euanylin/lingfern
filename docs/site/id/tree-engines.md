@@ -3,11 +3,11 @@ title: "Editor pohon dan pengurai bahasa Inggris Lingfern"
 description: "Bandingkan pengurai sintaksis bahasa Inggris lokal, persyaratannya, dan urutan percobaannya."
 ---
 
-Editor ketergantungan bahasa Inggris dapat menggunakan UDPipe secara mandiri atau dengan [paket ketergantungan Stanza](../../../public/resources/tree-dependency-v1/README.md). [Paket konsistensi Stanza](../../../public/resources/tree-stanza-v1/README.md) serta parser AJ-BERT desktop juga menggunakan UDPipe. Jaga paket bersama terinstal saat beralih antara keduanya. Aturan bawaan tetap tersedia tanpa perlu unduhan model.
+Editor ketergantungan bahasa Inggris dapat menggunakan UDPipe secara mandiri atau dengan [paket ketergantungan Stanza](../../../public/resources/tree-dependency-v1/README.md). [Paket konsistensi Stanza](../../../public/resources/tree-stanza-v1/README.md) serta parser AJ-BERT juga menggunakan UDPipe. Jaga paket bersama terinstal saat beralih antara keduanya. Aturan bawaan tetap tersedia tanpa perlu unduhan model.
 
 ## AJ-BERT {#aj-bert}
 
-Pada perangkat desktop yang didukung, pilihan otomatis memberikan prioritas pertama untuk instalasi AJ-BERT yang lengkap terhadap pohon konstituen bahasa Inggris. Untuk menggunakan parser lain, pilih parser tersebut di editor. Perubahan pengaturan ini akan mempertahankan pohon yang sudah ada. Pembuatan instruksi instalasi sebelumnya di [catatan paket asli](../../../public/resources/tree-aj-bert-v1/README.md) menjelaskan pilihan manual yang digunakan saat paket tersebut dibuat.
+Pada perangkat yang didukung, pilihan otomatis memberikan prioritas pertama untuk instalasi AJ-BERT yang lengkap terhadap pohon konstituen bahasa Inggris. Untuk menggunakan parser lain, pilih parser tersebut di editor. Perubahan pengaturan ini akan mempertahankan pohon yang sudah ada. Pembuatan instruksi instalasi sebelumnya di [catatan paket asli](../../../public/resources/tree-aj-bert-v1/README.md) menjelaskan pilihan manual yang digunakan saat paket tersebut dibuat.
 
 Pengurai mengadaptasi [model attach-juxtapose buatan Kaiyu Yang dan Jia Deng](https://github.com/princeton-vl/attach-juxtapose-parser) serta [enkoder BERT dari Google](https://huggingface.co/google-bert/bert-large-uncased) untuk inferensi lokal pada CPU. [Catatan konversi](../../../public/resources/tree-aj-bert-v1/NOTICE.txt) · [Lisensi pengurai](../../../public/resources/tree-aj-bert-v1/LICENSE-aj.txt) · [Lisensi BERT](../../../public/resources/tree-aj-bert-v1/LICENSE-bert.txt)
 

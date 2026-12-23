@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises';
 import { describe, expect, it } from 'vitest';
 import { loadBuiltin } from '../src/growth/library';
 import { builtins, eastern, plants, western, wildlife } from '../src/growth/catalogue';
@@ -9,7 +10,7 @@ import { pathPainter, pose, still } from '../src/growth/motion';
 import { growthAt, growthFor, previewAt, stageInfo } from '../src/growth/progress';
 import { canonicalJson } from '../src/shared/sync';
 import { languagePacks } from '../src/locales';
-import { progressText, stageName, workName } from '../src/app/growth/copy';
+import { localWork, progressText, stageName, workName } from '../src/app/growth/copy';
 import { fromHsv, toHsv } from '../src/app/growth/color';
 
 const picture=(work:Work,time:number)=>JSON.stringify(work.parts.map(p=>[
@@ -17,6 +18,13 @@ const picture=(work:Work,time:number)=>JSON.stringify(work.parts.map(p=>[
 ]));
 
 describe('growth catalogue',()=>{
+  it('keeps downloadable examples in sync with the artwork learners can import',async()=>{
+    for (const id of ['cat','boston-fern'] as const) {
+      const {work}=await loadBuiltin(id);
+      const example=await readFile(`docs/growth/example-${id}.json`,'utf8');
+      expect(checkWork(parseJSON(example))).toEqual(checkWork({...localWork(work,languagePacks.en.growth),id:'example-'+id}));
+    }
+  });
   it('reports JSON locations without displaying rejected input or matching punctuation inside strings',()=>{
     const text='{\r\n  "name": "private :,",\r\n  "value": ,\r\n}';
     const error=new JsonSyntaxError(text,new SyntaxError('Unexpected token'));

@@ -51,8 +51,8 @@ async function pendingLocalChats(profileId: string) {
   return pending;
 }
 
-// The first explicit local profile copy must not strand pre-link chats in
-// the guest profile. Do not pass them through ZIP or between GitHub accounts.
+// Copy guest chats on the first local transfer. Exclude them from ZIPs and cross-account
+// transfers.
 export async function copyGuestChats(source: string, profileId: string) {
   if (await settings.get(`profile:${source}:syncAccount`)) return;
   for (const { scope, chat } of (await pendingLocalChats(source)).values()) {
@@ -75,8 +75,8 @@ export async function prepareChatUploads(profileId: string, consentId: string) {
       profileId, deviceId: crypto.randomUUID(), logicalProfileId: consent.scope.profileId, counter: 0,
     });
     const [pending, events] = await Promise.all([pendingLocalChats(profileId), chatEvents(profileId)]);
-    // A chat for a pre-sync document needs the same document ID on peers.
-    // Only seed a first revision. Never resolve a conflict or publish trash.
+    // Seed the first revision so peers use the same document ID for chats. Skip trash and leave
+    // conflicts unresolved.
     const documents = new Set<string>();
     let partial = false;
     for (const { scope, chat } of pending.values()) {

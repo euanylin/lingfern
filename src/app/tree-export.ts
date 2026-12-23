@@ -9,9 +9,7 @@ function safeColor(value: string, fallback: string) {
   return /^(?:rgb\(\d{1,3}, \d{1,3}, \d{1,3}\)|rgba\(\d{1,3}, \d{1,3}, \d{1,3}, (?:0|1|0?\.\d+)\)|#[0-9a-f]{6})$/i.test(value) ? value : fallback;
 }
 
-// Browsers expose system glyphs through Canvas. For characters outside the
-// bundled font, sample just the missing grapheme once at 4x and store its ink
-// spans in the PDF fallback font. No white backing or whole-label image.
+// For missing PDF glyphs, sample each grapheme once at 4x and embed only the ink spans.
 function systemGlyph(text: string, family: string) {
   const canvas = document.createElement('canvas');
   const context = canvas.getContext('2d', { willReadFrequently: true });
@@ -55,8 +53,7 @@ function themeColors(layout: TreeLayout) {
   return {line:'rgb(' + [gray,gray,gray].join(', ') + ')'};
 }
 
-// The pinned emf-converter ships its lossless encoder as a separate browser
-// module. Resolve its hashed filename at build time and only load it on fallback.
+// Resolve the hashed emf-converter encoder at build time. Load it only on fallback.
 type WebpEncoder = (pixels: Uint8ClampedArray, width: number, height: number) => Uint8Array<ArrayBuffer>;
 const webpEncoders = import.meta.glob<WebpEncoder>('../../node_modules/emf-converter/dist/browser-chunks/webp-encoder-*.mjs', { import: 'encodeWebp' });
 

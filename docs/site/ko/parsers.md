@@ -10,7 +10,7 @@ description: "트리를 표현하는 이론적 가정과 문장에서 구조를 
 
 ## 다른 분석기가 사용된 이유 {#check}
 
-지원되는 컴퓨터에서는 준비된 영어 구 구조 분석기를 AJ-BERT, Stanza, Charniak 순으로 시도합니다. 의존 분석은 Stanza 다음 UDPipe를, CCG는 Hol-CCG를 사용합니다. 자원이 부족하거나 검증에 실패하면 규칙으로 처리할 수 있습니다.
+지원되는 기기에서는 준비된 영어 구 구조 분석기를 AJ-BERT, Stanza, Charniak 순으로 시도합니다. 의존 분석은 Stanza 다음 UDPipe를, CCG는 Hol-CCG를 사용합니다. 자원이 부족하거나 검증에 실패하면 규칙으로 처리할 수 있습니다.
 
 > [!TIP]
 > AJ-BERT와 두 Stanza 패키지에는 UDPipe가 필요합니다. 수동 선택은 기기의 프로필과 트리 유형별로 저장됩니다. 편집한 트리는 먼저 별도로 저장하세요.

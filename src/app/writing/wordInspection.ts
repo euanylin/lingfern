@@ -192,7 +192,7 @@ export function inspectFormatting(editor:DocxEditorInstance, body:Element, files
   }};
 }
 
-export type WordLayout = ReturnType<typeof inspectFormatting>['wordLayout'];
+type WordLayout = ReturnType<typeof inspectFormatting>['wordLayout'];
 
 // Only include whole paragraphs that can be placed uniquely inside a
 // transmitted excerpt. Numbering stays relative to the original scope.

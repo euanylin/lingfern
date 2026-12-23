@@ -5,7 +5,7 @@ import { offlineGroupReady, offlineGroups } from './offline';
 import { loadCachedRuntimeResources } from './runtimeResources';
 import { dependencyModelInput, projectTreeModel, type EnglishParser, type ModelAnalysis, type ProjectedTree, type TreeForm } from '../shared/tree';
 import { separatePunctuation } from '../shared/tree-punctuation';
-import { ajDesktop, ajPack, enginesFor, type Engine, type TreeEngineIssue, type TreeEngineOptions } from './treeEngines';
+import { supportsAj, ajPack, enginesFor, type Engine, type TreeEngineIssue, type TreeEngineOptions } from './treeEngines';
 
 class ModelProblem extends Error {
   constructor(readonly issue: TreeEngineIssue) { super('TREE_MODEL'); }
@@ -122,8 +122,8 @@ export function createTreeParser(
       const mode = modeFor(form);
       const available = enginesFor(form, mode);
       if (!available.length) { release(); return; }
-      // A cold tab can parse before the resource panel has an installation snapshot.
-      // Record the first eligible model even if this particular sentence falls back.
+      // Record the first eligible model before installation state loads, even if this parse
+      // falls back.
       let primary = mode === 'auto' ? undefined : available[0].pack;
       if (primary) selected?.(primary);
       const source = normalizeTreeInput(text).trim();
@@ -157,7 +157,7 @@ export function createTreeParser(
         let original: string | undefined;
         let answered = false;
         try {
-          if (aj && !ajDesktop()) {
+          if (aj && !supportsAj()) {
             if (mode === 'aj') report?.('unsupported');
             continue;
           }
@@ -286,9 +286,8 @@ export function createTreeParser(
               finally { if (active?.worker === worker) active.pending = false; }
               return;
             }
-            // Rejecting a completed parse (e.g. two separate sentences)
-            // need not reload UDPipe on the next keystroke. A multi-part
-            // gloss may still have a later request outstanding.
+            // Reuse UDPipe after a rejected result. A multipart gloss may still have a request
+            // in flight.
             if (engine.pack === 'tree-parser' && answered && !signal.aborted && !glossParts(source)) {
               active.pending = false;
               return;

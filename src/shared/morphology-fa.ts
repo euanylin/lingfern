@@ -7,7 +7,7 @@ const join='\u200c';
 const normalize=(s:string)=>s.normalize('NFC').replace(/[\u064b-\u0652\u0670]/gu,'').replace(/ي/g,'ی').replace(/ك/g,'ک');
 const persons=['م','ی','','یم','ید','ند'];
 const owners=['م','ت','ش','مان','تان','شان'];
-// Independent است lies outside single-word analysis.
+// Exclude the free-standing Persian copula from single-word analysis.
 const copulas=['ام','ای','','ایم','اید','اند'];
 function plural(word:string,lex:Lexicon){
   const trees:Part[]=[];

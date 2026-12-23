@@ -1,5 +1,5 @@
+import { local } from './corpusText';
 import scopes from '../../content/corpus/c1-register-audience-scopes.json';
-const local = (en: string, hans: string, hant: string) => ({ en, 'zh-Hans': hans, 'zh-Hant': hant });
 export const registerAudienceOperation = 'matching:register-audience';
 export const registerAudiencePrompt = 'Match each quoted passage to the interpretation best supported by its wording, voice and audience in the complete context. A courteous formula alone does not establish a relationship or a private feeling.';
 const roles = {

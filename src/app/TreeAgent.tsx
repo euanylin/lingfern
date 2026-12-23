@@ -46,7 +46,7 @@ type Props = {
   onApply: (tree: TreeDiagram, alternative?: { reason: string; changes: string; others:{tree:TreeDiagram;reason:string}[]; chat?:TreeChatLine[] }, operation?:'generate'|'project', inputChat?:TreeChatLine[]) => void; onLocate: (id: string) => void;
   auto: boolean; onAuto: (auto: boolean) => void; trigger?: number;
   inputTarget?: TreeDiagram; parseTrigger?: ParseTrigger; onParseDone:(event:ParseTrigger)=>void;
-  blank: boolean; open: boolean; onClose: () => void; mobile: boolean;
+  blank: boolean; open: boolean; opening: boolean; onReady: (ready: boolean) => void; onClose: () => void; mobile: boolean;
 };
 type Finding = TreeIssue & { applied?: boolean };
 type Result = { version: number; issues: Finding[]; scope?: string; line: TreeChatLine; answer: string };
@@ -100,7 +100,7 @@ function usePanelViewport(panel: RefObject<HTMLDialogElement | null>, open: bool
 }
 
 export function TreeAgent({ profileId, locale, workId, snapshotId, tree:board, selected, disabled, prompts, revision, draftSave, chat = empty, chatId, chatUpdated, onChat, onApply,
-  onLocate, source, guidance, canUndo, canRedo, onTravel, sessionTheories, candidates, onCandidate, onTheory, auto, onAuto, trigger, inputTarget, parseTrigger, onParseDone, blank, open, onClose, mobile }: Props) {
+  onLocate, source, guidance, canUndo, canRedo, onTravel, sessionTheories, candidates, onCandidate, onTheory, auto, onAuto, trigger, inputTarget, parseTrigger, onParseDone, blank, open, opening, onReady, onClose, mobile }: Props) {
   const t = messages('structure')[locale], w = messages('writing')[locale], api = messages('api')[locale];
   // A triangle is a display choice. Check the underlying syntax and compare
   // the stored draft against the exact board that was saved.
@@ -120,8 +120,11 @@ export function TreeAgent({ profileId, locale, workId, snapshotId, tree:board, s
   const conversations = { profileId, area: 'tree' as const, target: workId, snapshotId };
   const currentChat = chat.length ? { id: chatId, messages: chat, updated: chatUpdated ?? 0 } : undefined;
   const reviews = useRef(new Map<string, { chat: Conversation; result: Result; index: number }>());
-  const settings = useAssistantModels(profileId, () => setError(w.error), !!profileId && (open || auto || !!busy));
+  const settings = useAssistantModels(profileId, () => setError(w.error), !!profileId && (opening || open || auto || !!busy));
   const { active, switching, ready } = settings;
+  useLayoutEffect(() => {
+    if (opening && (ready || !profileId)) onReady(true);
+  }, [opening, ready, profileId, onReady]);
   const requests = useAssistantRequests(profileId,active);
   const recipientHistory=useRecipientHistory(workId+'/'+chatId,chat,active);
   const mcp = useAssistantMcp(locale,profileId,settings,w,workId + '/' + chatId,() => requests.cancel());
@@ -170,9 +173,11 @@ export function TreeAgent({ profileId, locale, workId, snapshotId, tree:board, s
     const previous = previousSetup.current;
     previousSetup.current = setup;
     if (!open) { if (!present) setSetup(undefined); return; }
-    // Switching works remounts the chat. Keep keyboard focus on the picker.
-    if (!mobile && document.activeElement?.closest('.structure-mode')) return;
-    if (previous === setup && panel.current?.contains(document.activeElement)) return;
+    // Preserve focus outside the desktop panel while settings load or the chat remounts.
+    const active = document.activeElement;
+    const inside = panel.current?.contains(active);
+    if (!mobile && active && active !== document.body && !inside) return;
+    if (previous === setup && inside) return;
     if (setup) viewSwitch.current?.focus({ preventScroll: true });
     else if (previous) (previous === 'picker' ? modelTrigger : menuButton).current?.focus({ preventScroll: true });
     else if (mobile || matchMedia('(pointer: coarse)').matches) menuButton.current?.focus({ preventScroll: true });
@@ -180,7 +185,7 @@ export function TreeAgent({ profileId, locale, workId, snapshotId, tree:board, s
   }, [open,present,mobile,setup]);
   usePanelViewport(panel,open,mobile);
   useEffect(() => {
-    if (!open) return;
+    if (!open && !opening) return;
     const escape = (event: KeyboardEvent) => {
       if (event.key !== 'Escape' || event.defaultPrevented || isImeKey(event) || document.querySelector('dialog:modal')) return;
       event.preventDefault();
@@ -189,7 +194,7 @@ export function TreeAgent({ profileId, locale, workId, snapshotId, tree:board, s
     };
     document.addEventListener('keydown',escape);
     return () => document.removeEventListener('keydown',escape);
-  }, [open,onClose,setup]);
+  }, [open,opening,onClose,setup]);
 
   function forgetChat(id: string) {
     reviews.current.delete(id);
@@ -211,8 +216,8 @@ export function TreeAgent({ profileId, locale, workId, snapshotId, tree:board, s
     const version = revision.current;
     setChanging(true);
     try {
-      // Active messages already live in the work draft, including pre-history drafts.
-      // Archive them before replacing that slot. A failed write leaves the chat open.
+      // Archive active messages before replacing the work draft. Leave the chat open if saving
+      // fails.
       if (clear) {
         await removeChat(conversations, chatId);
         if (operation.current()) forgetChat(chatId);

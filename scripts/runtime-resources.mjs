@@ -7,8 +7,8 @@ import { resourceCatalogueSchema, catalogueMaxBytes, cataloguePath, resourceMaxB
 
 const sha = bytes => createHash('sha256').update(bytes).digest('hex');
 
-// Topic batches are prepared independently. Their labels can be identical or
-// end mid-word. Derive the public preview from the verified ZIP, never its ID.
+// Derive previews from verified ZIPs because independently generated identifiers can repeat or
+// truncate words.
 function labelSourcePack(pack, bytes) {
  const name = pack.skill === 'reading' ? 'corpus.json' : 'spoken.json';
  const files = unzipSync(bytes, { filter: file => file.name === name && file.originalSize <= pack.metadataBytes });

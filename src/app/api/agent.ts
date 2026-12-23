@@ -1,9 +1,9 @@
 import { pause, retryRead } from './retry';
-import type { AgentPhase } from './request';
+import { assistantBody, type AgentPhase } from './request';
 import { z } from 'zod';
 import { agentNames, agentModelId, type AgentName } from '../../shared/apiSettings';
 import { effortLevel, writingAiRequest, type EffortOptions, type WritingModel } from '../../shared/writingAi';
-import { agentChannel, agentName as agent, type AgentChannel } from '../../shared/agentMcp';
+import { agentChannel, agentName as agent, agentRequestBytes, type AgentChannel } from '../../shared/agentMcp';
 import { sessionSummarySchema } from '../../shared/auth';
 import { jsonRequest } from '../../data/syncClient';
 import {credentialFor, type Credential} from './credentials';
@@ -56,6 +56,8 @@ export function prepareAssistant(input:AssistantConnection & {messages:z.input<t
 }
 
 export async function sendAgentTask(id:string,signal:AbortSignal,input:object,progress?:(phase:AgentPhase)=>void,group?:string) {
+  const job=crypto.randomUUID();
+  const sendBody=assistantBody({action:'send',task:input,job},agentRequestBytes);
   const headers:Record<string,string>={'Content-Type':'application/json'};
   if (group) headers['X-Lingfern-Group']=group;
   else {
@@ -66,14 +68,13 @@ export async function sendAgentTask(id:string,signal:AbortSignal,input:object,pr
     if (!session.account || !session.csrfToken) throw Error('AGENT_CONNECTION');
     headers['X-CSRF-Token']=session.csrfToken;
   }
-  const call=async (action:string,body:object,active=signal)=>jsonRequest('/api/ai/agents/'+(group?'pair/':'')+id,active,{
-    method:'POST',headers,body:JSON.stringify({action,...body}),
+  const call=async (action:'send'|'peek'|'ack'|'cancel',active=signal)=>jsonRequest('/api/ai/agents/'+(group?'pair/':'')+id,active,{
+    method:'POST',headers,body:action==='send'?sendBody:JSON.stringify({action,job}),
   },4_100_000);
-  const job=crypto.randomUUID();
   let complete=false;
   signal.throwIfAborted();
   try {
-    z.object({job:z.literal(job)}).parse(await call('send',{task:input,job}));
+    z.object({job:z.literal(job)}).parse(await call('send'));
     signal.throwIfAborted();
     progress?.('ready');
     for (;;) {
@@ -81,13 +82,13 @@ export async function sendAgentTask(id:string,signal:AbortSignal,input:object,pr
       const result=z.union([
         z.object({pending:z.literal(true),phase:z.enum(['ready','claimed'])}),
         z.object({text:z.string().max(1_000_000)}),
-      ]).parse(await retryRead(signal,()=>call('peek',{job},AbortSignal.any([signal,AbortSignal.timeout(12_000)]))));
+      ]).parse(await retryRead(signal,()=>call('peek',AbortSignal.any([signal,AbortSignal.timeout(12_000)]))));
       signal.throwIfAborted();
       if ('phase' in result) {progress?.(result.phase);continue;}
       // A lost read response must not consume a completed reply. Explicitly
       // release it before the next round can use this single-job connection.
       z.object({acknowledged:z.literal(true)}).parse(await retryRead(signal,()=>
-        call('ack',{job},AbortSignal.any([signal,AbortSignal.timeout(5000)]))));
+        call('ack',AbortSignal.any([signal,AbortSignal.timeout(5000)]))));
       complete=true;
       signal.throwIfAborted();
       if (!result.text.trim()) throw Error('AGENT_FAILED');
@@ -98,6 +99,6 @@ export async function sendAgentTask(id:string,signal:AbortSignal,input:object,pr
     if (error instanceof Error && ['AGENT_FAILED','AGENT_BUSY','SHARING_RATE_LIMITED'].includes(error.message)) throw error;
     throw Error('AGENT_CONNECTION');
   } finally {
-    if (!complete) void call('cancel',{job},AbortSignal.timeout(5000)).catch(()=>{});
+    if (!complete) void call('cancel',AbortSignal.timeout(5000)).catch(()=>{});
   }
 }

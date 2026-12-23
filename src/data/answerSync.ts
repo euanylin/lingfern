@@ -4,8 +4,8 @@ import { attempts, db, sessions, settings, syncClocks, syncEvents } from './db';
 import { appendSyncEvent, readSyncEvents } from './sync';
 import { readSyncConsent } from './syncClient';
 
-// Backfill from submitted records, never from drafts or regenerated lessons.
-// Existing completion batches are immutable, including those from old devices.
+// Backfill only from submissions. Preserve all existing completion batches, including those
+// from older devices.
 export async function prepareAnswerUploads(profileId: string, consentId: string) {
   const marker = `profile:${profileId}:answerRevision`;
   await db.transaction('rw', [settings, syncClocks, syncEvents, attempts, sessions], async () => {

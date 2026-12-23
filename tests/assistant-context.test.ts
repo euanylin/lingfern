@@ -39,8 +39,10 @@ it('can apply a short quoted change to a local document much larger than a reply
   const plan = writingPlan(patch('Conclusion.','Closing remarks.'),{...doc,markdown},false,writingWindow(markdown));
   expect(plan.kind).toBe('changes');
   if (plan.kind==='changes') expect(plan.rows[0].replacement===markdown.replace('Conclusion.','Closing remarks.')).toBe(true);
-  const full = 'x'.repeat(writingLimit - 1)+'!';
-  expect(()=>writingPlan(patch('!','!!'),{...doc,markdown:full},false,writingWindow(full))).toThrow('WRITING_PATCH');
+  const full = 'x'.repeat(writingLimit)+'!';
+  const amended = writingPlan(patch('!','!!'),{...doc,markdown:full},false,writingWindow(full));
+  expect(amended.kind==='changes' && amended.rows[0].replacement===full+'!').toBe(true);
+  expect(()=>writingPlan(patch('!','a'.repeat(writingLimit+1)),{...doc,markdown:full},false,writingWindow(full))).toThrow('WRITING_PATCH');
   expect(writingPlan(JSON.stringify({id:doc.id,replacement:'a'.repeat(200001)}),doc,false).kind).toBe('changes');
   expect(()=>writingPlan(JSON.stringify({id:doc.id,replacement:'a'.repeat(writingLimit+1)}),doc,false)).toThrow('WRITING_PATCH');
 });

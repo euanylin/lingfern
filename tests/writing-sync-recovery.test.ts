@@ -80,7 +80,7 @@ it('keeps oversized trash recoverable until purge and does not replay an older a
   await queueWriting(profileId, trash);
   expect((await syncedWriting(profileId))[0].version).toMatchObject({ markdown: '', deleted: true, parents: [original.revision] });
   expect((await readWriting(profileId)).documents[0].markdown).toBe(body);
-  await purgeWriting(profileId, [trash.id]);
+  await purgeWriting(profileId, [trash]);
   const prior: WritingRevision = { ...original, revision: crypto.randomUUID() };
   await deliver({ ...prior, parents: [original.revision] });
   const fresh = { ...original, id: crypto.randomUUID(), revision: crypto.randomUUID() };
@@ -96,7 +96,7 @@ it('retains the local purge marker when no tombstone could be queued', async () 
   await settings.delete('profile:local:syncConsent');
   const trash = await saveWriting(profileId, original.id, original.revision, { ...content, deleted: true });
   await expect(queueWriting(profileId, trash)).rejects.toThrow('SYNC_NOT_BOUND');
-  await purgeWriting(profileId, [trash.id]);
+  await purgeWriting(profileId, [trash]);
   expect(await applyWritingSync(profileId)).toEqual({ applied: 0, conflicts: 0 });
   expect((await readWriting(profileId)).documents).toEqual([]);
 });

@@ -3,9 +3,8 @@ import type { TreeDiagram } from './tree-diagram';
 import { isTraceLabel, labelIndex, movementPairs } from './tree-movement';
 import { annotatedIssue } from './tree-conformance';
 
-// An independent check on the *source*, before trusting a model's
-// tokenization or POS tags. Leave names, definite descriptions, relative
-// clauses and longer predicates to the grammar and the reading selector.
+// Check source text independently of model tags. Leave names, relatives and complex predicates
+// to the grammar.
 export function questionEvidence(source: string) {
   if (!/^(?:who|what|which|whose)\b/iu.test(source)) return;
   const words = source.toLowerCase().replaceAll('’', "'").replace(/[?!.]+$/u, '').trim()
@@ -46,9 +45,8 @@ export function matchesQuestion(tree: RawNode, role: Evidence) {
     && parts.slice(subject + 1).some(part => part.label === (role === 'predicate' ? 'NP' : 'PP') && part.children.some(bound));
 }
 
-// The default head movement follows the selected argument analysis.
-// Require both lower head positions for inversion, but only V for a
-// subject question. Dependency edges and CCG do not license these links.
+// Inversion requires both lower head positions. Subject questions need only V. Exclude
+// dependency and CCG views.
 export function matchesQuestionProjection(tree: TreeDiagram, role: Evidence) {
   if (!role || role === 'incomplete') return true;
   if (tree.form === 'ccg') return !annotatedIssue(tree);

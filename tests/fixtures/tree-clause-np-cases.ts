@@ -1,6 +1,4 @@
-// One sentence per structure from sections 2-3 of the maintainer's checklist: 67-138 (basic
-// clause patterns and word order) and 139-229 (noun phrases and articles). These live only in
-// tests; src/ holds rules, not sentences.
+// Checklist 67–229 covers clause patterns, word order, noun phrases and articles.
 export type GrammarCaseItem = { id: number; sentence: string };
 
 export const clausePatternCases: GrammarCaseItem[] = [

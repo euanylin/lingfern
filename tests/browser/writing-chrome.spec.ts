@@ -6,6 +6,38 @@ import { paletteIds } from '../../src/shared/palettes';
 
 const origin = 'http://127.0.0.1:8787';
 
+test('both title fields keep whole graphemes and preserve text after the caret', async ({ page }) => {
+  await page.goto('/writing');
+  await page.locator('.writing-empty-create').click();
+  const title = page.locator('#root .writing-filename');
+  const prefix = 'x'.repeat(157);
+  await title.selectText();
+  await page.keyboard.insertText(prefix + 'ab' + 'e\u0301');
+  await expect(title).toHaveValue(prefix + 'ab');
+  await title.evaluate((field: HTMLTextAreaElement) => field.setSelectionRange(157, 157));
+  await page.keyboard.insertText('1👩‍💻');
+  await expect(title).toHaveValue(prefix + '1ab');
+  await page.keyboard.insertText('\u0301');
+  await expect(title).toHaveValue(prefix + '1ab');
+  await title.press('Enter');
+  await openWritingPanels(page, 'documents');
+  const rail = page.locator('#writing-documents');
+  await expect(rail.locator('.writing-documents-title')).toHaveText(prefix + '1ab');
+  await rail.locator('.writing-documents-more').click();
+  await rail.getByRole('menuitem', { name: '重命名' }).click();
+  const rename = rail.getByRole('textbox', { name: '重命名' });
+  await rename.selectText();
+  await page.keyboard.insertText(prefix + '🇧🇷');
+  await expect(rename).toHaveValue(prefix);
+  await page.keyboard.insertText('𠀀a');
+  await expect(rename).toHaveValue(prefix + '𠀀a');
+  await rename.press('Enter');
+  await expect(title).toHaveValue(prefix + '𠀀a');
+  await expect(page.locator('.writing-footer [data-saved]')).toBeVisible();
+  await page.reload();
+  await expect(title).toHaveValue(prefix + '𠀀a');
+});
+
 async function createDoc(rail: import('@playwright/test').Locator, title: string) {
   const before = await rail.locator('.writing-documents-open').count();
   await rail.getByRole('button', { name: '新建文档' }).click();
@@ -92,20 +124,15 @@ test('model settings, document rail and file menu keep every control clear of it
   await agent.locator('summary').click();
   await expect(agent).not.toHaveAttribute('data-expanded');
   await expect(agent.getByRole('button',{name:'复制接入提示词'})).toBeVisible();
-  const protocol = page.locator('#writing-assistant .model-protocol');
-  await protocol.locator('summary').click();
-  await expect(protocol.getByRole('button',{name:/^API: Chat Completions/})).toBeVisible();
-  // The full option box exists behind the clip while the disclosure opens.
-  // Check the field's hit area during the reveal, then the final rectangles.
-  expect(await protocol.evaluate(async element => {
-    const field = element.closest('form')!.querySelector('input:not([type=hidden])')!;
-    do {
-      const box = field.getBoundingClientRect();
-      if (document.elementFromPoint(box.x + box.width / 2, box.top + 2) !== field) return false;
-      await new Promise(requestAnimationFrame);
-    } while (element.hasAttribute('data-expanded'));
-    return true;
-  })).toBe(true);
+  const form = page.locator('#writing-assistant .writing-model-form');
+  const protocol = form.getByRole('button', {name:'API: Chat Completions'});
+  await protocol.scrollIntoViewIfNeeded();
+  const before = await form.boundingBox();
+  await protocol.click();
+  await form.getByRole('option', {name:'Responses'}).click();
+  await expect(form.getByRole('listbox', {includeHidden:true})).toHaveCount(0);
+  await expect(form.getByRole('button', {name:'API: Responses'})).toBeFocused();
+  expect(await form.boundingBox()).toEqual(before);
   expect(await overlaps(page, '#writing-assistant')).toEqual([]);
   await page.locator('.writing-chat-title button').click();
 
@@ -560,6 +587,31 @@ test('trash view restores a document into the folder it came from', async ({ pag
   await expect(rail.locator('.writing-documents-footer')).toContainText('1 个文档');
 });
 
+test('a change in another tab invalidates an open empty-trash confirmation', async ({ page, context }) => {
+  const rail = page.locator('#writing-documents');
+  await page.goto(origin + '/writing');
+  await openWritingPanels(page, 'documents');
+  await createDoc(rail, 'First');
+  await createDoc(rail, 'Second');
+  const peer = await context.newPage();
+  await peer.goto(origin + '/writing');
+  await openWritingPanels(peer, 'documents');
+  const other = peer.locator('#writing-documents');
+  const trash = async (title: string) => {
+    await other.locator('.writing-documents-row').filter({ hasText: title }).locator('.writing-documents-more').click();
+    await other.getByRole('menuitem', { name: '移到回收站' }).click();
+  };
+  await trash('First');
+  const link = rail.locator('.writing-documents-trash-link');
+  await expect(link).toHaveAttribute('aria-label', '回收站: 1');
+  await link.click();
+  await rail.getByRole('button', { name: '清空回收站' }).click();
+  await expect(rail.locator('.writing-trash-confirm')).toBeVisible();
+  await trash('Second');
+  await expect(rail.locator('.writing-trash-row')).toHaveCount(2);
+  await expect(rail.locator('.writing-trash-confirm')).toHaveCount(0);
+});
+
 test('trash deletes a single document permanently and can be emptied, without touching live documents', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 940 });
   await page.goto(origin + '/writing');
@@ -889,9 +941,13 @@ for (const deliberate of [false, true]) test(`opening the assistant distinguishe
     await release.promise;
     await route.continue();
   });
+  const width = await editor.evaluate(element => element.clientWidth);
   try {
     await page.locator('#root .writing-agent-trigger').click();
     await loading.promise;
+    await expect(page.locator('#root .writing-agent-trigger')).toHaveAttribute('aria-busy', 'true');
+    await expect(page.locator('#writing-assistant')).toBeHidden();
+    expect(await editor.evaluate(element => element.clientWidth)).toBe(width);
     if (deliberate) await editor.locator('.docx-page').first().click({ position: { x: 90, y: 90 } });
     else await editor.focus();
     await expect(editor).toBeFocused();

@@ -285,7 +285,7 @@
     ],
     "source": "docs/structure-tree.md",
     "original": "zh-Hans",
-    "digest": "27eecf495f5e893d70f6af30c5e7c6a144e41857826fbe30dfcdb74efd3ce265",
+    "digest": "80b92ff65d45432cddcaffefcaa7e6db2c68f7f60ce3a3d46129a7654ef6dd79",
     "title": "结构树",
     "description": "从句子、括号记法和单词建树，比较不同理论和读法，编辑节点并保存或导出分析。"
   },
@@ -300,7 +300,7 @@
     ],
     "source": "public/tree-parser/README.md",
     "original": "en",
-    "digest": "364646b19ce17847eba7422bae5857295a80fdf6005d66ecd41f9b90f9215323",
+    "digest": "138855c70e095e3f114610018c22a22457731a2442132069cd3e7cf48a3cf738",
     "title": "Lingfern tree editor and English parsers",
     "description": "Compare the local English parsing engines, their prerequisites and the order in which they are tried."
   },
@@ -308,7 +308,7 @@
     "slug": "aj-bert",
     "group": "tree",
     "kind": "reference",
-    "updated": "2026-12-21",
+    "updated": "2026-12-22",
     "related": [
       "tree-engines",
       "build-aj-bert"
@@ -317,7 +317,7 @@
     "original": "en",
     "digest": "19f1af50c7adfebf34bf1243d892cd3173b7a134427a387993087d5c77612fde",
     "title": "AJ-BERT for English constituency trees",
-    "description": "Check the desktop model’s source, conversion, verification and practical limits."
+    "description": "Check the model’s source, conversion, verification and practical limits."
   },
   {
     "slug": "charniak",
@@ -547,7 +547,7 @@
     ],
     "source": "docs/writing.md",
     "original": "en",
-    "digest": "025dd9d9656329ab26febd2b3fa7397d68f3ab79faaeee1f3e87ef3cfc854bf2",
+    "digest": "d74771f6be4fdc7728a85e6d67c8ed07a73b2bd61a6d953e133ae87d6eb0b03b",
     "title": "Writing workspace",
     "description": "Explore the editor, file storage, revisions, sync, models, writing skills and external tools."
   },
@@ -562,7 +562,7 @@
     ],
     "source": "docs/writing-docx.md",
     "original": "en",
-    "digest": "6087cc89d2f203f1d6f48966ca7c067101ab994498dd92722fd7f4d80859ae43",
+    "digest": "b95bcadfb0673e04dd9b4842e5408351bb7598dc3a7657763604786ce61ff0c6",
     "title": "Word document compatibility",
     "description": "Check which Word features you can edit, what survives export and when to keep a separate original."
   },
@@ -682,7 +682,7 @@
     ],
     "source": "docs/growth.md",
     "original": "zh-Hans",
-    "digest": "8ea4cc8f94baa4adfaa9a606c871cc693a536c8a36c2a3862906d5f0a5915f53",
+    "digest": "106569eec68e9bdbced763f3eaa58402c691caf42561921fd82b0cbf1877a1c7",
     "title": "今日伙伴",
     "description": "选择伙伴、调整外观、查看成长计算方法，或制作、导入和备份自定义作品。"
   },
@@ -759,7 +759,7 @@
     ],
     "source": "docs/tree-analyzers.md",
     "original": "zh-Hans",
-    "digest": "be2638c3b49c37c98027d1b2a818c6afdb6fdf82fb78c3951772395f7a72d5d8",
+    "digest": "fd120e8fb9f65178b8e38b21bbb708baea7ab94607424de32961e7ea6b2acc9b",
     "title": "接入本地结构树分析器",
     "description": "注册分析器，检查树结构与语言覆盖，了解加载、结果校验和离线回退机制。"
   },
@@ -767,14 +767,14 @@
     "slug": "neural-parsers",
     "group": "development",
     "kind": "reference",
-    "updated": "2026-12-21",
+    "updated": "2026-12-22",
     "related": [
       "build-aj-bert",
       "tree-engines"
     ],
     "source": "scripts/tree-neural/README.md",
     "original": "en",
-    "digest": "dad43436e345b9833ccaaa637f5a39b1e5569c890a043bd04d70d9a881afccf1",
+    "digest": "c08c7cb98bceb87b2bb1b14e62c57592fb18abe8c1dca9155d091c24a8c3288f",
     "title": "Rebuilding the optional neural parser packs",
     "description": "Prepare optional parsing models, rebuild their browser files and check reproducibility."
   },
@@ -782,16 +782,16 @@
     "slug": "build-aj-bert",
     "group": "development",
     "kind": "reference",
-    "updated": "2026-12-21",
+    "updated": "2026-12-22",
     "related": [
       "aj-bert",
       "neural-parsers"
     ],
     "source": "scripts/tree-neural/aj-bert/README.md",
     "original": "en",
-    "digest": "5e84d801cb77c4d0773bf692798757f3b7c97b338dbdb5785b46235f2b1c8275",
+    "digest": "3965d3514ee6b8388f8cfb473d489caaf8225f5795d72805bed456e4bc434995",
     "title": "AJ-BERT for offline English constituency parsing",
-    "description": "Rebuild the compressed model, verify its files and test the local runtime on supported desktops."
+    "description": "Rebuild the compressed model, verify its files and test the local runtime on compatible devices."
   },
   {
     "slug": "corpus",

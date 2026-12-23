@@ -12,5 +12,7 @@ description: "Erstelle eine kurz gültige Einladung, vergleiche die Codes und te
 
 Kopiere eine neue Einladung. Prüfe, ob der Client noch wartet und die angezeigte Adresse erreicht. Ein entfernter Client kann normalerweise keine lokale Vorschau auf deinem Computer öffnen.
 
+Enthält der kopierte Prompt kein Ticket, nutze einen Client mit nativer MCP-Unterstützung und OAuth. Die Vorlage im Handbuch enthält keine Einladung.
+
 > [!TIP]
 > Behandle die Einladung wie einen vorübergehenden Zugangsschlüssel. Die Verbindung dient den von dir gesendeten Aufgaben. Gespeicherte Übungsstände erfordern eine eigene Berechtigung und eine ausdrückliche Freigabe.

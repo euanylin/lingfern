@@ -72,8 +72,8 @@ async function publish(folder, manifest) {
   await rename(temporary, path.join(folder, 'manifest.json'));
 }
 
-// The second snapshot must become self-contained without changing its name or
-// any later parent pointers. Only add inherited files until the manifest swap.
+// Make the second snapshot self-contained in place. Add inherited files before swapping its
+// manifest.
 async function prepareRotation(backupRoot, names, snapshots) {
   const [oldest, next] = names;
   const resumed = names.length === limit + 1 && snapshots[0].manifest.promotedFrom === oldest;

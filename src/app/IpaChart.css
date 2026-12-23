@@ -210,8 +210,10 @@
 .ipa-related>span>bdi{flex:none}
 .ipa-related .ipa-word{min-width:min(44px,100%);margin-inline:-4px}
 
-/* A quiet selection remains after the clip ends. Keep the larger hit area
-   transparent so it never covers a neighbouring vowel or its comparison rings. */
+/*
+ * Keep selection visible after playback. Transparent hit areas leave adjacent vowels and
+ * comparison rings exposed.
+ */
 .ipa-simple .ipa-entry button.ipa-symbol[aria-expanded=true]:not(:active,[aria-pressed=true],[data-touch-active]),
 .ipa-full-chart .ipa-symbol[aria-expanded=true]:not(:active,[aria-pressed=true],[data-touch-active])>span{
   background:color-mix(in srgb,var(--selection) 55%,transparent);

@@ -3,8 +3,8 @@ import {root,type Candidate,type Part} from './morphology-engine';
 import {attach,compound,dictionaryLanguage,duplicate,type Lexicon} from './morphology-dictionary';
 import {alphabets} from './morphology-routes';
 
-// Open-class heads may form new words with an independently attested modifier.
-// A frequent character alone is not permission to segment an arbitrary string.
+// Require an attested modifier for a productive head. Character frequency alone cannot justify
+// a split.
 const heads=new Set('人手口心力水火电電石木金皮布纸紙油肉蛋汁饭飯茶果糖奶鱼魚花草树樹林种種门門窗板杯碗刀笔筆桌椅床车車船球拍赛賽队隊员員友家者生师師工长長站台场場点點厂廠店院厅廳馆館所室园園校城村市区區路边邊街岸山河湖岛島国國机機器箱包盒瓶袋卡票号號表图圖书書报報网網法学學史课課费費节節季会會组組日夜年');
 const action=new Set('吃喝穿念读讀写寫画畫看听聽买買卖賣打拍踢跑走骑騎乘开開关關驾駕唱跳学學做上下来來出进進回洗切刷扫掃教说說问問找拿取用玩帮幫');
 const human=/[人男女童生友者手家妈媽爸员員师師士兄弟姐妹亲親工长長农農民客子们們队隊孩伴伙娘辈輩父母兵]|^(?:你|我|他|她|它|您|咱|牠|祂)$/u;
@@ -15,9 +15,7 @@ const loans=new Set(('阿拉伯 阿拉斯加 阿根廷 澳大利亚 澳大利亞
   '巴黎 伦敦 倫敦 意大利 西班牙 葡萄牙 俄罗斯 俄羅斯 埃及 印度 印度尼西亚 印度尼西亞 '+
   '巴西 伊朗 伊拉克 马来西亚 馬來西亞 印第安 巴拿马 巴拿馬 阿富汗 巴基斯坦 以色列').split(' '));
 const opaque=(word:string,lex:Lexicon)=>binomes.has(word)||loans.has(word)||lex.facts(word,'opaque').length>0;
-// Productive heads of longer nominal compounds, always paired with
-// attested words on both sides. A sentence or an arbitrary noun pair
-// does not satisfy these constraints.
+// Require attested words on both sides of a productive compound head.
 const nounHeads=new Set(('公司 集团 集團 大学 大學 学院 學院 学校 中学 中學 小学 小學 医院 醫院 银行 銀行 委员会 委員會 '+
   '中心 地区 地區 大会 大會 市场 市場 政府 部门 部門 组织 組織 协会 協會 成员 成員 图书馆 圖書館 '+
   '技术 技術 系统 系統 工程 计划 計劃 经济 經濟 文化 政策 产业 產業 教育 工作 人员 人員 企业 企業 机构 機構 '+

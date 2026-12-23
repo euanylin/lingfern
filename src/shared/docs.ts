@@ -4,7 +4,7 @@ export function docsPath(locale?: Language, page = '') {
   return '/docs' + (locale ? '/' + locale.toLowerCase() : '') + (page ? '/' + page : '');
 }
 
-export const docsAssets = {
+const docsAssets = {
   'feed.xml': 'application/rss+xml',
   'search.json': 'application/json',
   'offline.json': 'application/json',

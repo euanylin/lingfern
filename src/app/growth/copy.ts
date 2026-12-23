@@ -17,8 +17,7 @@ export function stageName(work:Work,i:number,t:Copy) {
 export function localWork(work:Work,t:Copy):Work {
   return {...work,name:workName(work,t),stages:work.stages.map((stage,i)=>({...stage,name:stageName(work,i,t)}))};
 }
-// Only the stem of the default fern inherits the live brand colour. Resolve
-// it before copying so a portable work does not depend on the site's CSS.
+// Resolve the default fern stem's brand colour before export to remove its CSS dependency.
 export function workColors(work:Work,look:Appearance,brand?:string) {
   return Object.fromEntries(Object.entries(work.colors).map(([id,color])=>[id,
     look.colors?.[id]??(brand && work.id==='boston-fern' && id==='stem'?brand:color)]));

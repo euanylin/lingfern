@@ -1,4 +1,5 @@
 import type { SearchEntry } from '../shared/docs';
+import { graphemePrefix, segmentAt } from '../shared/graphemes';
 import type { Language } from '../shared/languages';
 
 function fold(text: string, locale: Language) {
@@ -8,9 +9,9 @@ function fold(text: string, locale: Language) {
   return /^(fr|es|de|pt|it|id)$/.test(locale) ? lower.normalize('NFD').replace(/\p{M}/gu, '') : lower;
 }
 
-export type Hit = { entry: SearchEntry; id: string; heading: string; text: string; score: number };
-// Search indices count normalised code units. A match may span a different number
-// of original units (Arabic diacritics, combining accents, ligatures, etc.).
+type Hit = { entry: SearchEntry; id: string; heading: string; text: string; score: number };
+// Diacritics and ligatures can change the code unit count. Map normalized offsets back to the
+// original text.
 function boundaries(source: string, locale: Language, through: number) {
   const left: number[] = [], right: number[] = [0];
   const graphemes = new Intl.Segmenter(locale, { granularity: 'grapheme' });
@@ -32,14 +33,14 @@ function excerpt(source: string, normalized: string, locale: Language, match: nu
   const offsets = normalized.length !== source.length || /[\p{M}\p{Cs}\u200d\u{10000}-\u{10ffff}]/u.test(source.slice(Math.max(0, start - 1), end + 1))
     ? boundaries(source, locale, end) : undefined;
   const position = offsets?.left[match] ?? match;
-  const sentence = sentences.segment(source).containing(position)?.segment.trim();
+  const sentence = segmentAt(source, sentences.segment(source), position)?.segment.trim();
   if (sentence && sentence.length <= 185) return sentence;
   // Long paragraphs and code can have no sentence breaks. Keep ordinary
   // words intact without expanding an excerpt to include a whole URL.
   let from = start ? offsets?.left[start] ?? start : 0;
   let to = offsets ? offsets.right[end] ?? source.length : Math.min(end, source.length);
   const segments = words.segment(source);
-  const first = segments.containing(from), last = segments.containing(to);
+  const first = segmentAt(source, segments, from), last = segmentAt(source, segments, to);
   if (first?.isWordLike && from - first.index <= 20) from = first.index;
   if (last?.isWordLike && last.index > position) to = last.index;
   return (from ? '…' : '') + source.slice(from, to).trim() + (to < source.length ? '…' : '');
@@ -56,7 +57,7 @@ export function makeSearch(entries: SearchEntry[], locale: Language, groups: Rec
   const segmenter = new Intl.Segmenter(locale, { granularity: 'word' });
   const sentences = new Intl.Segmenter(locale, { granularity: 'sentence' });
   return (value: string) => {
-    const query = value.trim().slice(0, 160);
+    const query = graphemePrefix(value.trim(), 160);
     const phrase = normalize(query);
     const terms = [...new Set(Array.from(segmenter.segment(phrase)).filter(s => s.isWordLike).map(s => s.segment))].slice(0, 10);
     const hits: Hit[] = [];

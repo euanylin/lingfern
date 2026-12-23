@@ -10,7 +10,7 @@ description: "Distingui le ipotesi teoriche con cui viene rappresentato l’albe
 
 ## Perché è stato usato un altro analizzatore? {#check}
 
-Sui computer compatibili l’analisi dei costituenti inglesi prova i modelli disponibili nell’ordine AJ-BERT, Stanza e Charniak. Per le dipendenze usa prima Stanza e poi UDPipe. CCG usa Hol-CCG. Se mancano risorse o un controllo fallisce, si può tornare alle regole.
+Sui dispositivi compatibili l’analisi dei costituenti inglesi prova i modelli disponibili nell’ordine AJ-BERT, Stanza e Charniak. Per le dipendenze usa prima Stanza e poi UDPipe. CCG usa Hol-CCG. Se mancano risorse o un controllo fallisce, si può tornare alle regole.
 
 > [!TIP]
 > AJ-BERT ed entrambi i pacchetti Stanza richiedono UDPipe. Le scelte sono locali per profilo e tipo di albero. Prima del confronto salva a parte le modifiche manuali.

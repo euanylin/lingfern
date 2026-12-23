@@ -3,6 +3,7 @@ import { writingShortcut } from './shortcuts';
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent } from 'react';
 import type { Locale } from '../../shared/locale';
 import type { WritingRevision } from '../../shared/writing';
+import { titleInputEvents } from './titleInput';
 import type { WritingCopy } from './copy';
 import { dismissOnScroll, SettingsPicker } from '../SettingsPicker';
 import { WritingCombo } from './WritingCombo';
@@ -44,7 +45,7 @@ function DocumentManagerView({ t, locale, inTrash, showTrash, documents, selecte
   const [picked, setPicked] = useState<string[]>([]);
   const [anchor, setAnchor] = useState<string>();
   const [batch, setBatch] = useState<'idle' | 'move' | 'confirm'>('idle');
-  const [purging, setPurging] = useState<'all' | string>();
+  const [purging, setPurging] = useState<string>();
   const [status, setStatus] = useState('');
   const [busy, setBusy] = useState(false);
   const rail = useRef<HTMLDivElement>(null);
@@ -115,6 +116,11 @@ function DocumentManagerView({ t, locale, inTrash, showTrash, documents, selecte
       .sort((a, b) => (a.path ? 1 : 0) - (b.path ? 1 : 0) || a.path.localeCompare(b.path, locale));
   }, [documents, query, order, locale, inTrash]);
   const trashed = useMemo(() => documents.filter(row => row.deleted), [documents]);
+  const trashRevisions = useMemo(() => inTrash ? trashed.map(row => row.revision).join() : '', [inTrash, trashed]);
+  useLayoutEffect(() => {
+    setPurging(undefined);
+    setBatch('idle');
+  }, [trashRevisions]);
   const trashRows = useMemo(() => inTrash ? trashed.filter(matches).sort(order) : [], [trashed, inTrash, query, order, locale]);
   const live = documents.length - trashed.length;
   const folders = useMemo(() => [...new Set(documents.filter(row => !row.deleted && row.folder).map(row => row.folder))]
@@ -288,7 +294,7 @@ function DocumentManagerView({ t, locale, inTrash, showTrash, documents, selecte
             onRename(row, String(value ?? ''));
             requestAnimationFrame(() => focusRowMenu(row.id));
           }}>
-            <input autoComplete="off" name="title" aria-label={t.rename} dir="auto" defaultValue={row.title} maxLength={160} autoFocus
+            <input autoComplete="off" name="title" aria-label={t.rename} dir="auto" defaultValue={row.title} {...titleInputEvents()} autoFocus
               onBlur={event => { setRenaming(undefined); onRename(row, event.currentTarget.value); }}
               onKeyDown={event => {
                 if (event.key !== 'Escape') return;

@@ -3,6 +3,7 @@ import { dismissOnScroll } from '../app/dismissOnScroll';
 import { closeModal, showModal } from '../app/modal';
 import { watchNavigationHeight } from '../app/navigationHeight';
 import { restoreReloadScroll } from '../app/pageHistory';
+import { scrollbarVisibility } from '../app/scrollbarVisibility';
 import { touchFeedback } from '../app/touchFeedback';
 import { appearanceMode, paletteId } from '../shared/palettes';
 import { docsPath, docsRoute, type SearchEntry } from '../shared/docs';
@@ -65,9 +66,11 @@ function setupAppearance() {
 }
 
 function setupPickers() {
+  scrollbarVisibility('.setting-menu-scroll');
   for (const menu of all<HTMLDetailsElement>('.picker')) {
     const summary = select('summary', menu);
-    const list = select('.options', menu);
+    const panel = select('.options', menu);
+    const list = select('.setting-menu-scroll', panel);
     const choices = all<HTMLAnchorElement>('a', list);
     let stopWatching: (() => void) | undefined;
     const fit = () => {
@@ -77,17 +80,21 @@ function setupPickers() {
       const below = innerHeight - bottom - 16;
       const up = below < 240 && above > below;
       menu.toggleAttribute('data-above', up);
-      list.style.maxHeight = Math.min(460, Math.max(88, up ? above : below)) + 'px';
+      panel.style.maxHeight = Math.min(460, Math.max(88, up ? above : below)) + 'px';
     };
-    menu.addEventListener('toggle', () => {
+    // The native toggle event can run after the first paint. Size the scroll
+    // area and reveal the current choice before the opening frame instead.
+    const syncOpen = () => {
       stopWatching?.();
       stopWatching = undefined;
       if (!menu.open) return;
       fit();
       const chosen = select(menu.dataset.auto === 'true' ? '[data-choice=browser]' : '[aria-current]', list);
       if (chosen && document.activeElement === summary) list.scrollTop = chosen.offsetTop - (list.clientHeight - chosen.offsetHeight) / 2;
-      stopWatching = dismissOnScroll(list, () => { menu.open = false; });
-    });
+      stopWatching = dismissOnScroll(panel, () => { menu.open = false; });
+    };
+    new MutationObserver(syncOpen).observe(menu, { attributes: true, attributeFilter: ['open'] });
+    if (menu.open) syncOpen();
     menu.addEventListener('keydown', event => {
       if (event.key === 'Escape') {
         event.preventDefault();
@@ -529,8 +536,7 @@ function setupOffline() {
   const label = select('span', button);
   const progress = select<HTMLProgressElement>('progress', panel);
   const status = select('small', panel);
-  // A visit from search results should not start downloading the offline app.
-  // Reuse the existing app worker when present, register on explicit save otherwise.
+  // Reuse the app worker if available. Register a new worker only on explicit save.
   if (!navigator.serviceWorker.controller) status.textContent = t.firstOffline;
   void savedEdition(locale).then(saved => { if (saved) label.textContent = t.update; }).catch(() => {});
   const install = async () => {

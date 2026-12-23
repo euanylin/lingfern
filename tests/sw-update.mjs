@@ -60,8 +60,9 @@ const server = createServer(async (request, response) => {
     return;
   }
   if (installFence?.pathname === pathname) {
-    // Keep the required response open until another revision has reached CacheStorage.
-    installFence.response = response;
+    // Chromium can retry a dropped request on a new connection while offline.
+    if (installFence.offline) response.destroy();
+    else installFence.responses.add(response);
     return;
   }
   if ((pathname === '/sw.js' && invalidUpdate === 'unavailable') || pathname === '/assets/missing-worker-runtime.js') {
@@ -527,21 +528,25 @@ try {
     const missing = await missingPrecache(installation);
     const completedPath = missing[0], heldPath = missing.find(path => path !== completedPath);
     assert(completedPath && heldPath, 'A real update needs two distinct missing revision paths for the interruption');
-    const fence = { pathname: heldPath, response: undefined };
+    const fence = { pathname: heldPath, responses: new Set(), offline: false };
+    const disconnect = () => {
+      fence.offline = true;
+      for (const response of fence.responses) response.destroy();
+    };
     installFence = fence;
     try {
       updated = true;
       await check.click();
-      await expect.poll(() => !!fence.response, { timeout: 30_000 }).toBe(true);
+      await expect.poll(() => fence.responses.size, { timeout: 30_000 }).toBeGreaterThan(0);
       assert.equal(await installation.evaluate(async () => {
         const reg = await navigator.serviceWorker.getRegistration('/');
         window.matrixInstalling = reg?.installing;
         return window.matrixInstalling?.state;
       }), 'installing');
       await expect.poll(async () => (await missingPrecache(installation)).includes(completedPath), { timeout: 30_000 }).toBe(false);
-      assert.equal(fence.response.writableEnded, false);
+      assert([...fence.responses].some(response => !response.destroyed && !response.writableEnded));
       await context.setOffline(true);
-      fence.response.destroy();
+      disconnect();
       await installation.waitForFunction(() => window.matrixInstalling?.state === 'redundant');
       assert.deepEqual(await installation.evaluate(async () => {
         const reg = await navigator.serviceWorker.getRegistration('/');
@@ -555,7 +560,7 @@ try {
       assert.deepEqual(await page.locator('script[type=module]').evaluateAll(scripts => scripts.map(script => script.getAttribute('src'))), previousScripts);
     } finally {
       installFence = undefined;
-      fence.response?.destroy();
+      disconnect();
       await installation.close();
       await context.setOffline(false);
     }

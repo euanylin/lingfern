@@ -1,6 +1,60 @@
 import { expect, test } from '@playwright/test';
 
-test.use({ baseURL: 'http://127.0.0.1:8787', serviceWorkers: 'block' });
+test.use({ baseURL: 'http://127.0.0.1:8787', serviceWorkers: 'block', launchOptions: { ignoreDefaultArgs: ['--hide-scrollbars'] } });
+
+test('narrow articles keep translated controls and labelled table rows in view', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 700 });
+  for (const path of ['/docs/id/first-reading', '/docs/ja/brand', '/docs/ar/structure-tree', '/docs/en/structure-tree']) {
+    await page.goto(path);
+    await expect(page.locator('.reader-tools .language summary')).toBeInViewport({ ratio: 1 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+    if (!path.endsWith('/structure-tree')) continue;
+    const table = page.locator('.prose table').first();
+    const headers = await table.locator('th').allTextContents();
+    const cells = table.locator('tbody tr').first().locator('td');
+    expect(await cells.evaluateAll(nodes => nodes.map(el => el.dataset.label))).toEqual(headers);
+    await expect(cells.first()).toHaveCSS('display', 'block');
+    expect(await table.evaluate(el => el.scrollWidth <= el.parentElement!.clientWidth)).toBe(true);
+    await page.setViewportSize({ width: 1280, height: 780 });
+    await expect(cells.first()).toHaveCSS('display', 'table-cell');
+    await page.setViewportSize({ width: 320, height: 700 });
+  }
+});
+
+test.describe('documentation picker scrollbars', () => {
+  test.use({ colorScheme: 'dark' });
+
+  for (const path of ['/docs/zh-hans', '/docs/ar/guide']) test(`native scroll stays inside the language menu at ${path}`, async ({ page }) => {
+    await page.goto(path);
+    const summary = page.locator('.language summary');
+    const list = page.locator('.language-list');
+    await summary.click();
+    await expect(list).toHaveAttribute('data-scrollbar-y', 'true');
+    await expect(list).toHaveCSS('scrollbar-width', 'thin');
+    await expect(list).toHaveCSS('scrollbar-color', 'auto');
+    const insets = await list.evaluate(async el => {
+      await Promise.allSettled(el.parentElement!.getAnimations().map(animation => animation.finished));
+      const box = el.getBoundingClientRect(), frame = el.parentElement!.getBoundingClientRect();
+      return [box.left - frame.left, frame.right - box.right, box.top - frame.top, frame.bottom - box.bottom];
+    });
+    for (const inset of insets) expect(inset).toBeCloseTo(6, 1);
+    const before = await page.evaluate(() => scrollY);
+    // locator.hover() can scroll the page to centre the menu, dismissing it.
+    const box = (await list.boundingBox())!;
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await page.mouse.wheel(0, 180);
+    await expect.poll(() => list.evaluate(el => el.scrollTop)).toBeGreaterThan(0);
+    await page.keyboard.press('End');
+    await expect(list.locator('a').last()).toBeInViewport({ ratio: 1 });
+    await page.keyboard.press('Home');
+    await expect(list.locator('a').first()).toBeInViewport({ ratio: 1 });
+    expect(await page.evaluate(() => scrollY)).toBe(before);
+    await page.emulateMedia({ forcedColors: 'active' });
+    await expect(list).toHaveCSS('scrollbar-width', 'auto');
+    await page.keyboard.press('Escape');
+    await expect(summary).toBeFocused();
+  });
+});
 
 test('article progress ends with the prose and the entire track returns to the top', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 750 });
@@ -49,6 +103,27 @@ test('article progress ends with the prose and the entire track returns to the t
 
 test.describe('touch reader', () => {
   test.use({ viewport: { width: 375, height: 700 }, hasTouch: true, reducedMotion: 'reduce' });
+
+  test('touch pickers show a thumb only during user scrolling without moving their edges', async ({ page }) => {
+    await page.goto('/docs/es');
+    const transparent = 'rgba(0, 0, 0, 0) rgba(0, 0, 0, 0)';
+    for (const selector of ['.language', '.topics']) {
+      const picker = page.locator(selector);
+      await picker.locator('summary').tap();
+      const list = picker.locator('.setting-menu-scroll');
+      await expect(list).toBeVisible();
+      await expect(list).toHaveCSS('scrollbar-color', transparent);
+      const before = await list.boundingBox();
+      await page.keyboard.press('Home');
+      await page.keyboard.press('End');
+      await expect(list).toHaveAttribute('data-scrollbar-active', '');
+      await expect(list).not.toHaveCSS('scrollbar-color', transparent);
+      await expect(list).not.toHaveAttribute('data-scrollbar-active');
+      await expect(list).toHaveCSS('scrollbar-color', transparent);
+      expect(await list.boundingBox()).toEqual(before);
+      await page.keyboard.press('Escape');
+    }
+  });
 
   test('short articles keep the bottom edge tappable and leave footer links accessible', async ({ page }) => {
     await page.goto('/docs/zh-hans/first-reading');

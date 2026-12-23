@@ -52,9 +52,8 @@ export function rankParadigms(id:ParadigmLanguage,word:string,choices:Candidate[
     const {pos:tag,features='',operation}=tree.info;
     const match=(key:string,value:string)=>features.includes(key+'='+value);
     let priority=pos?pos===tag?80:-80:0;
-    // A citation form and an unrelated inflected word may be identical.
-    // Prefer an attested bare noun over e.g. a subjunctive or an invented
-    // clitic. Explicit POS, context and the zero convention override this.
+    // Prefer an attested noun over a rare inflection unless POS, context or the zero convention
+    // overrides it.
     if(!tree.children.length && tag==='N' && (score===2 || score===1 && id==='fi'))priority+=4;
     if(operation==='zero inflection')priority+=options.convention==='zero'?8:-6;
     const stem=tree.children.find(p=>p.info.pos);
@@ -108,9 +107,8 @@ export function rankParadigms(id:ParadigmLanguage,word:string,choices:Candidate[
     return {tree,reading:reading(tree,capital),priority,score,uncertain:uncertain||!!pos && pos!==tag};
   });
   if(ranked.length<=6)return ranked;
-  // One participle can fill all six slots with syncretic case readings.
-  // Keep the leading choices and leave room for independently supported
-  // categories unless the user or a strong contextual cue ruled them out.
+  // Limit syncretic case readings to leave room for other supported categories unless context
+  // rules them out.
   ranked.sort((a,b)=>b.priority-a.priority || b.score-a.score);
   const represented=new Set(ranked.slice(0,4).map(r=>r.tree.info.pos));
   const alternatives:typeof ranked=[];

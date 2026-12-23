@@ -50,9 +50,8 @@ export function dependencyLayout(words: number[], arcs: Arc[], gap: number, pad:
     highest = Math.max(highest, route.level);
   }
 
-  // Only a shaft strictly inside this span and connected to a word outside
-  // it can cross the arc. Leave one label-sized opening near the dependent
-  // in case a higher arc obstructs the centre.
+  // Only an interior shaft linked outside the span can cross this arc. Reserve label space near
+  // the dependent.
   for (const { index, left, right, crossings, level } of routes) {
     for (let j = left + 1; j < right; j++) {
       for (const port of ports[j]) {

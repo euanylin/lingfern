@@ -38,11 +38,18 @@ Nama disesuaikan dengan bahasa antarmuka saat ini. Nama ilmiah dan nama umum dal
 
 [Rangkuman catatan](../../../src/data/progress.ts) hanya menggunakan jawaban dari arsip saat ini yang valid. Menghapus duplikasi berdasarkan latihan, bahan, dan identifikasi soal, dengan bobot pada slot jawaban soal. Menyelesaikan satu latihan umum menghasilkan 1 unit, jika belum selesai dihitung berdasarkan proporsi penyelesaian. Jika semua tes selesai, maka totalnya adalah 3 unit. Setiap pencarian riwayat yang valid dihitung sebagai 0.02, dengan total maksimal 1. Setelah menghapus catatan belajar, ulangi perhitungannya. Mengganti tampilan, sinkronisasi catatan yang sama, atau memutar tampilan ulang tidak akan menambah unit.
 
-| Satuan pembelajaran | 0 | 1 | 3 | 8 | 16 | 32 | 44 | 56 | 68 | 80 |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Waktu karya | 0 | 0.2 | 0.4 | 0.6 | 0.8 | 1 | 1.25 | 1.5 | 1.75 | 2 |
-| Pakis Boston | Tunas melingkar | Batang memanjang | Daun pertama | Daun baru | Daun berlapis | Pakis dewasa | Fajar musim semi | Teduh musim panas | Embun musim gugur | Cahaya musim dingin |
-| Rubah berekor sembilan | Anak | Langkah pertama | Ekor terangkat | Corak baru | Bulu lebat | Sembilan ekor | Fajar musim semi | Teduh musim panas | Embun musim gugur | Cahaya musim dingin |
+| Satuan pembelajaran | Waktu karya | Pakis Boston | Rubah berekor sembilan |
+| --- | --- | --- | --- |
+| 0 | 0 | Tunas melingkar | Anak |
+| 1 | 0.2 | Batang memanjang | Langkah pertama |
+| 3 | 0.4 | Daun pertama | Ekor terangkat |
+| 8 | 0.6 | Daun baru | Corak baru |
+| 16 | 0.8 | Daun berlapis | Bulu lebat |
+| 32 | 1 | Pakis dewasa | Sembilan ekor |
+| 44 | 1.25 | Fajar musim semi | Fajar musim semi |
+| 56 | 1.5 | Teduh musim panas | Teduh musim panas |
+| 68 | 1.75 | Embun musim gugur | Embun musim gugur |
+| 80 | 2 | Cahaya musim dingin | Cahaya musim dingin |
 
 [Linimasa](../../../src/growth/progress.ts) menghitung kemajuan secara linear di antara dua tahap. Pratinjau otomatis memperlihatkan pertumbuhan hingga dewasa dalam 8 detik, lalu berganti musim setiap 1,6 detik. Tiap karya memiliki tahapan sendiri antara 0 dan 1. Pendamping bawaan memiliki lima atau enam tahap. Pendamping mencapai usia dewasa pada 32 unit dan terus tumbuh selama empat musim yang masing-masing berlangsung 12 unit. Sejak 80 unit, pendamping mempertahankan bentuk “Cahaya musim dingin” dan musim terus berganti di latar belakang. Anda dapat memutar ulang pratinjau dari awal tanpa mengubah riwayat belajar.
 

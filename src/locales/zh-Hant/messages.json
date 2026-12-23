@@ -1558,6 +1558,7 @@
   "app": {
     "mergeFailed": "無法在本機套用變更，請重試後再繼續。",
     "loadingPage": "正在載入頁面…",
+    "storageBlocked": "正在等候其他 Lingfern 分頁關閉。請先在那些分頁儲存內容再關閉，本頁會自動繼續。",
     "communityLessons": "私人或社群課程",
     "startListening": "開始聽力",
     "pause": "暫停",

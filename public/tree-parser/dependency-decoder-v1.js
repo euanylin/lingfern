@@ -75,9 +75,8 @@ const finiteTag = row => /^(?:VBD|VBP|VBZ|MD)$/u.test(row[4]);
 const reporting = row => finiteTag(row) && /^(?:say|ask|reply|answer|add|whisper|shout|call|cry|remark|exclaim|murmur|tell|write|report|announce|explain)$/u.test(row[2]);
 const quoteEnds = new Map([['"', '"'], ['“', '”'], ['‘', '’'], ["'", "'"]]);
 
-// In a single-line input the segmenter can break inside a name, the
-// title of a work, or a parenthesis. Do not join two finite sentences
-// just because the first one ends in a name or an initialism.
+// Rejoin splits inside names, titles or parentheses only if the input lacks two complete
+// sentences.
 function continuesPhrase(left, right) {
   const last = left.at(-1), next = right[0];
   if (/^[!?]$/u.test(last[1])) {
@@ -146,9 +145,7 @@ function sameSentence(left, right) {
   return joinAbbreviation(left, right) || quotedBoundary(left, right) || continuesPhrase(left, right);
 }
 
-// UDPipe sometimes restarts its word IDs inside one sentence. Only
-// retag a split with evidence at the boundary. The two old dependency
-// graphs are never spliced together or reused as a single parse.
+// Retag restarted UDPipe word IDs only at a supported split. Never splice the two graphs.
 function sentenceLines(conllu, source) {
   if (!source || /[\r\n]/u.test(source) || !conllu.includes('\n\n')) return conllu.split('\n');
   const parts = conllu.trimEnd().split(/\n\n+/u);
@@ -179,9 +176,8 @@ function cutOff(stem, next) {
     || /^[b-df-hj-np-tv-z]$/u.test(stem) && /^\p{Ll}/u.test(next);
 }
 
-// The standalone worker cannot import the application bundle. Match
-// the prefix inventory in tree-dependency-words.ts and the negative
-// contractions in tree.ts, with the source spelling verified below.
+// The worker cannot import the app. Match prefixes in tree-dependency-words.ts and contractions
+// in tree.ts.
 const boundPrefix = /^(?:anti|auto|bi|co|counter|de|e|ex|extra|hyper|inter|intra|macro|micro|mid|multi|non|over|post|pre|pro|pseudo|re|semi|sub|super|trans|ultra|un|under)-$/iu;
 const negativeStem = /^(?:ai|am|are|ca|can|could|dare|did|do|does|had|has|have|is|may|might|must|need|ought|sha|shall|should|was|were|wo|would)$/iu;
 
@@ -261,9 +257,8 @@ export function dependencyInput(conllu, source) {
   return { lines, tokens, width, resegmented: conllu.trimEnd().includes('\n\n') };
 }
 
-// A name before a parenthesis can be taken for an addressee, or a
-// subject for part of the introductory modifier. Require the same
-// finite predicate in both readings and an otherwise empty subject slot.
+// Recover a subject near a parenthesis only if both readings share the finite predicate and its
+// subject slot is empty.
 function restoreDetachedSubject(prior, rows, top, frame) {
   const root = prior[+top[0] - 1];
   if (root[6] !== '0' || root[7] !== 'root' || root[3] !== 'VERB'
@@ -288,10 +283,8 @@ function restoreDetachedSubject(prior, rows, top, frame) {
   candidate[7] = subject[7];
 }
 
-// Competing subjects on opposite sides of a subordinator or coordinator
-// sometimes leave a finite matrix predicate buried as a noun modifier.
-// Restore only the earlier clause through its verb, plus the incoming edge
-// of the later one. Neither clause may depend on an unknown third root.
+// Restore the earlier finite clause and the later clause's incoming edge only when both are
+// independent of any third root.
 function reconcileMatrixSubjects(prior, rows) {
   const top = rows.find(row => row[6] === '0');
   if (!top || top[3] !== 'VERB') return;
@@ -345,9 +338,8 @@ export function dependencyResult(input, meta, { tags, scores, relations }) {
   const featureNames = Object.keys(meta.feats);
   const columns = featureNames.length + 2;
   if (tags.length !== columns * tokens.length || relations.length !== n * n) throw new Error('TREE_MODEL_SIZE');
-  // Decline a promotion of the opening account(s) above the sentence
-  // when the original has one independent root in the body. Its entire
-  // tree still has to pass the normal spelling and structure checks.
+  // Keep the original body root over a promoted leading account if the original tree passes
+  // validation.
   if (!input.resegmented && tokens[0].fields[1].startsWith('@')) {
     const body = tokens.findIndex(({ fields }) => !/^@[\p{L}\p{N}_]/u.test(fields[1]));
     const root = heads.indexOf(0, 1) - 1;

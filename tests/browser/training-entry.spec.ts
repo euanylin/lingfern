@@ -5,8 +5,8 @@ import { selectPicker } from './picker';
 
 const draft = JSON.parse(readFileSync(new URL('../fixtures/retired-content/voa-listening-checks.json', import.meta.url), 'utf8'))[0];
 const providerSnapshot = structuredClone(draft); providerSnapshot.mode = 'test'; delete providerSnapshot.expectedMinutes;
-// Pair existing provider/Commons fixtures while preserving roots and evidence.
-// Meet the two-source practice shape without inventing or approving sources.
+// Pair existing provider and Commons fixtures for two-source practice without altering roots or
+// evidence.
 const word = JSON.parse(readFileSync(new URL('../../tests/fixtures/content/a1-listening.json', import.meta.url), 'utf8')).materials[0];
 for (const question of word.questions) delete question.hints;
 providerSnapshot.materials.push(word);

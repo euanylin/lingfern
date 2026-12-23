@@ -2,9 +2,7 @@ import { readFileSync } from 'node:fs';
 import treeFont from '../src/app/fern-tree-font.json';
 import { resolvePos, type WordNetPos } from '../src/shared/wordnet-pos';
 
-// The installed Open English WordNet buckets, read the way the page reads them. The grammar and
-// view assertions below describe the product, so they run with the real dictionary rather than the
-// offline fallback; the fallback has its own test in tests/tree-lexicon.test.ts.
+// Use the same WordNet buckets as the app. tree-lexicon.test.ts covers the fallback.
 const letters = [...'abcdefghijklmnopqrstuvwxyz0'];
 const buckets = new Map(letters.map(letter => [letter, JSON.parse(readFileSync(`public/dictionary/oewn-2025/pos-${letter}.json`, 'utf8')) as Record<string, number>]));
 const formList = JSON.parse(readFileSync('public/dictionary/oewn-2025/forms.json', 'utf8')) as Record<string, string[]>;
@@ -23,7 +21,7 @@ import { findSavedTree, lookupHistoryUrl, readLookupHistory, recordLookup, recor
 import { pendingSyncBatch, receiveSyncBatch } from '../src/data/sync';
 import { isTraceLabel, withoutIndex } from '../src/shared/tree-movement';
 import { canonicalJson, validateSyncBatch } from '../src/shared/sync';
-import { addChild, addSibling, blankTree, canDropNode, drawTree, layoutTree, moveNode, removeNode, renameNode, reorderTo, reparentNode, exampleSentence, exampleTree, treeForms, sentenceFileName, treeDiagramSchema, treeFileName, treePdf, treeSvg, treeSource, treeText, type TreeDiagram } from '../src/shared/tree';
+import { addChild, addSibling, blankTree, canDropNode, drawTree, layoutTree, moveNode, removeNode, renameNode, reorderTo, reparentNode, exampleSentence, exampleTree, treeForms, sentenceFileName, treeDiagramSchema, treeExportFileName, treeFileName, treePdf, treeSvg, treeSource, treeText, type TreeDiagram } from '../src/shared/tree';
 import { headIndex } from '../src/shared/tree-forms';
 
 it.each(treeForms)('round-trips the %s structure without embedding a presentation header', form => {
@@ -690,6 +688,28 @@ it('names a saved or exported diagram after its own sentence', () => {
   expect(long.endsWith('-')).toBe(false);
 });
 
+it('uses the edited sentence for compact download names without shortening history titles', () => {
+  expect(treeExportFileName(drawTree('[S He is happy]'), 'He was happy')).toBe('He-is-happy');
+  expect(treeExportFileName(blankTree(), '')).toBe('syntax-tree');
+  const start = 'The students read the old book in the quiet library while the teachers wrote a letter to the';
+  const tree = drawTree(`[S ${start} parents]`);
+  const name = treeExportFileName(tree, 'stale source');
+  expect(name).toMatch(/^The-students-read-[a-z0-9]{6}$/);
+  expect(treeExportFileName(tree, '')).toBe(name);
+  expect(treeExportFileName(blankTree(), start + ' parents')).toBe(name);
+  expect(treeExportFileName(drawTree(`[S ${start} children]`), '')).not.toBe(name);
+  expect(treeFileName(tree)).toMatch(/^The-students-read-the-old-book-in-the-quiet-library/);
+  expect(treeExportFileName(tree, '', 'a12bc-34')).toBe('The-students-read-a12bc');
+});
+
+it('bounds long unspaced export names without splitting Unicode graphemes or clitics', () => {
+  const name = (word: string) => treeExportFileName(drawTree(`[S ${word}]`), '');
+  expect(name('今天我们在图书馆里一起讨论这个句子')).toMatch(/^今天我们在图书馆-[a-z0-9]{6}$/u);
+  expect(name('𠀀'.repeat(24))).toMatch(/^𠀀{6}-[a-z0-9]{6}$/u);
+  expect(name('ɑ̃'.repeat(24))).toMatch(/^(?:ɑ̃){6}-[a-z0-9]{6}$/u);
+  expect(treeExportFileName(drawTree("[S John 's friends really do n't understand]"), '')).toMatch(/^John's-friends-really-[a-z0-9]{6}$/);
+});
+
 it('draws pied-piped wh-phrases and demonstrative objects', () => {
   // A preposition travels with its wh-phrase, so the question frame takes a WHPP.
   expect(shape(drawTree('To what extent do you agree with the opinion', 'constituency', lookup))).toBe('(S (SBARQ (WHPP (IN To) (WHNP (WDT what₁) (NOM (NN extent)))) (SQ (VBP do) (NP (PRP you)) (VP (VB agree) (PP (IN with) (NP (DT the) (NN opinion))) (PP t₁)))))');
@@ -703,8 +723,8 @@ it('draws pied-piped wh-phrases and demonstrative objects', () => {
   // A demonstrative is a determiner by tag but a pronoun when it stands alone as a nominal.
   expect(shape(drawTree('what do you think about this', 'constituency', lookup))).toContain('(PP (IN about) (NP (DT this)))');
   expect(shape(drawTree('the book on that is old', 'constituency', lookup))).toContain('(NP (DT that))');
-  // A personal wh-pronoun is never the head of a nominal: "with whom she works" keeps its subject.
-  // A pied-piped relative leaves an adverbial trace coindexed with the wh-noun.
+  // In "with whom she works", keep the subject and link the adverbial trace to the fronted WH
+  // nominal.
   const piedRelative = shape(drawTree('the man with whom she works is kind', 'constituency', lookup));
   expect(piedRelative).toContain('(WHPP (IN with) (WHNP (WP whom');
   expect(piedRelative).toContain('(VP (VBZ works) (PP t');

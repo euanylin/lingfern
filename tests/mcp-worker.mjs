@@ -5,7 +5,7 @@ import path from 'node:path';
 import { spawn, execFileSync } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
 import { createServer } from 'node:http';
-import { chromium } from '@playwright/test';
+import { chromium, expect } from '@playwright/test';
 import './agent-pairs.mjs';
 
 const directory = await mkdtemp(path.join(tmpdir(), 'lingfern-mcp-test-'));
@@ -290,8 +290,8 @@ try {
   assert.equal((await client({action:'peek',...stopped})).status,404);
   assert.deepEqual((await exchange('agent_next',{})).structuredContent,{job:null});
   assert.deepEqual(await discovery(),{authorized:true,channels:[],pairing:true});
-  // Exercise the built site against this isolated OAuth connection. Stub only
-  // GitHub session verification, model discovery and the outbound tool. Block generation APIs.
+  // Test the built site with isolated OAuth. Stub GitHub verification, model discovery and the
+  // tool. Block generation calls.
   const agentBrowser=await chromium.launch({channel:process.env.CI?undefined:'chrome',headless:true});
   try {
     const context=await agentBrowser.newContext({locale:'zh-CN',serviceWorkers:'block',colorScheme:'dark',viewport:{width:390,height:844}});
@@ -381,7 +381,7 @@ try {
     await page.locator('.writing-editor-toolbar [aria-controls="writing-assistant"]').click();
     const panel=page.locator('#writing-assistant');
     const picker=panel.locator('.writing-compose-options .setting-trigger');
-    assert.match(await picker.innerText(),/MCP.*Synthetic/);
+    await expect(picker).toHaveText(/MCP.*Synthetic/,{useInnerText:true});
     await picker.click();
     const slider=panel.getByRole('slider',{name:'思考强度'});
     const fast=panel.getByRole('button',{name:'快速模式'});

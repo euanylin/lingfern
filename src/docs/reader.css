@@ -1,5 +1,7 @@
 @import '../../public/button-feedback.css';
 @import '../app/navigation.css';
+@import '../app/progress.css';
+@import '../app/native-controls.css';
 
 /* Same type, navigation and surfaces as Today, Library and Settings. */
 :root {
@@ -59,10 +61,6 @@ h3 { font-size: 1.125rem; }
 .desktop-nav { display: flex; flex: 1; flex-wrap: wrap; }
 :where(.desktop-nav,.mobile-nav) a { color: var(--muted); min-width: 44px; text-align: center; }
 :where(.home-mark,.mobile-brand) { border-radius: var(--corner-radius); }
-progress { display: block; width: 100%; appearance: none; accent-color: var(--accent); border: 0; background: transparent; height: 3px; }
-progress::-webkit-progress-bar { background: transparent; }
-progress::-webkit-progress-value { background: var(--accent); }
-progress::-moz-progress-bar { background: var(--accent); }
 .docs-mark,.bottom .open-app { display: none; }
 .home,.bottom,.layout { width: min(calc(100% - var(--gutter) * 2), 1120px); margin-inline: auto; }
 .home,.layout { padding-top: var(--page-top-space); }
@@ -78,17 +76,33 @@ summary .i-down { transition: transform .18s var(--motion-out); }
 details[open]>summary .i-down { transform: scaleY(-1); }
 .options {
   position: absolute;
+  display: flex;
+  flex-direction: column;
   z-index: 10;
   inset-inline-end: 0;
   top: calc(100% + 6px);
   width: min(268px, 100vw - 2 * var(--gutter));
   padding: 6px;
   border-radius: var(--corner-radius);
-  overflow: auto;
+  overflow: hidden;
   overscroll-behavior: contain;
   background: var(--card);
   box-shadow: 0 10px 32px #0003;
   max-height: min(460px, 50dvh);
+}
+/* Keep the native thumb inside the same padded, rounded edge as Settings. */
+.options .setting-menu-scroll {
+  position: relative;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border-radius: inherit;
+  scrollbar-width: thin;
+}
+.setting-menu-scroll[data-scrollbar-x=false][data-scrollbar-y=false] { scrollbar-color: transparent transparent; }
+@media (pointer: coarse) {
+  .setting-menu-scroll { scrollbar-color: transparent transparent; }
+  .setting-menu-scroll[data-scrollbar-active] { scrollbar-color: color-mix(in srgb, CanvasText 45%, transparent) transparent; }
 }
 .picker[data-above] .options { top: auto; bottom: calc(100% + 6px); }
 .options a {
@@ -158,7 +172,6 @@ kbd { font: .8125rem/1.5 system-ui,sans-serif; white-space: nowrap; }
 .download button { max-width: 100%; font-size: .875rem; }
 .download small { font-size: .8125rem; color: var(--muted); }
 .download small:empty { display: none; }
-.download progress { background: var(--raised); }
 .bottom { display: flex; align-items: center; gap: 6px 24px; padding-block: 24px calc(36px + var(--bottom)); flex-wrap: wrap; color: var(--accent); font-size: .875rem; }
 .bottom a { min-height: 44px; }
 .bottom a:last-child { margin-inline-start: auto; }
@@ -174,11 +187,10 @@ kbd { font: .8125rem/1.5 system-ui,sans-serif; white-space: nowrap; }
 }
 .reading-bar:disabled { opacity: 0; pointer-events: none; }
 .reading-track {
-  position: absolute; inset-inline: 0; bottom: 0; height: 3px; background: var(--line);
+  position: absolute; inset-inline: 0; bottom: 0;
   transform-origin: bottom; transition: transform .2s ease;
 }
-.reading-fill { display: block; height: 100%; background: var(--accent); transform: scaleX(0); transform-origin: left; }
-.reading-fill:dir(rtl) { transform-origin: right; }
+.reading-fill { transform: scaleX(0); }
 .reading-hint {
   position: absolute; bottom: calc(18px + var(--bottom)); max-width: calc(100% - 32px); padding: 7px 18px;
   background: color-mix(in srgb, var(--card) 84%, transparent); color: var(--muted);
@@ -234,9 +246,10 @@ kbd { font: .8125rem/1.5 system-ui,sans-serif; white-space: nowrap; }
 .sidebar .download { flex: none; padding-top: 14px; border-top: 1px solid var(--line); margin-top: 10px; }
 .sidebar .download button { width: 100%; padding-inline: 10px; }
 .reader-tools { gap: 6px; position: relative; }
+.reader-tools .language { flex: none; }
 .back-button,.reader-tools button { min-width: 44px; min-height: 44px; justify-content: center; color: var(--muted); border-radius: var(--corner-radius); }
 .back-button { display: none; margin-inline-start: -10px; }
-.topic-link { display: inline-flex; margin-inline-end: auto; align-items: center; min-height: 44px; color: var(--muted); font-size: .875rem; line-height: 1.4; }
+.topic-link { display: inline-flex; margin-inline-end: auto; align-items: center; min-width: 0; min-height: 44px; color: var(--muted); font-size: .875rem; line-height: 1.4; text-wrap: balance; }
 .reader-tools .quick-find { padding-inline: 14px; background: var(--button-surface); color: var(--secondary-ink); font-size: .875rem; }
 .mobile-nav-button { display: none; }
 .toc { display: flex; flex-direction: column; padding-top: 10px; overflow: hidden; }
@@ -268,9 +281,11 @@ kbd { font: .8125rem/1.5 system-ui,sans-serif; white-space: nowrap; }
 .prose :is(h2,h3,h4)+:is(h3,h4,h5) { margin-top: 1em; }
 .prose>:first-child { margin-top: 0; }
 .prose a:not(.screenshot) { color: var(--accent); font-weight: 600; border-radius: .25em; }
+/* Leave room for the permalink beside the last word, even when the title wraps. */
+.prose :is(h2,h3,h4,h5,h6) { padding-inline-end: 36px; }
 .prose .heading-link {
   display: inline-flex; align-items: center; justify-content: center; opacity: .65; vertical-align: middle;
-  min-width: 32px; height: 32px; margin-inline-start: 4px;
+  min-width: 32px; height: 32px; margin-inline: 4px -36px;
   transition: opacity 150ms ease, background-color 150ms ease, transform 160ms var(--motion-out);
 }
 .prose hr { border: none; border-top: 1px solid var(--line); margin-block: 2em; }
@@ -388,6 +403,7 @@ mark { background: var(--highlight); color: var(--ink); }
   :root { --mast: 0px; --gutter: 20px; --page-top-space: 20px; --inset: 16px; }
   #root>header.mast { display: none; }
   #root:has(>header.mast) { padding-top: env(safe-area-inset-top); }
+  .home > .page-heading h1 { font-size: 1.125rem; }
   .docs-mark { display: flex; width: 44px; height: 44px; align-items: center; justify-content: center; margin-inline-start: -12px; margin-inline-end: -10px; border-radius: var(--corner-radius); }
   .docs-mark .brand-symbol { width: 36px; height: 36px; }
   .reader-tools {
@@ -413,8 +429,22 @@ mark { background: var(--highlight); color: var(--ink); }
   .adjacent { font-size: .9375rem; }
   dialog.search-panel { margin-top: 4dvh; max-height: 90dvh; }
 }
+@media screen and (max-width: 600px) {
+  .prose table :is(td,th) { min-width: min(7em, 32vw); padding: 10px 12px; }
+  .prose .records, .records tbody, .records tr { display: block; }
+  .records thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .prose .records tbody tr { display: grid; gap: 10px 14px; padding: 14px; }
+  .records tr:has(td:nth-child(4)):not(:has(a)) { grid-template-columns: repeat(2, minmax(0,1fr)); }
+  .prose .records td { display: block; padding: 0; text-align: start; }
+  .prose .records td:not(:last-child) { border-inline-end: 0; }
+  .records td::before {
+    content: attr(data-label) / "";
+    display: block; color: var(--muted); font-size: .875rem; font-weight: 600;
+  }
+}
 @media(max-width: 540px) {
-  .page-heading h1 { font-size: clamp(1.5rem,7.7vw,1.875rem); }
+  .adjacent { grid-template-columns: minmax(0,1fr); gap: 4px; }
+  .adjacent>span { display: none; }
   :root:not(:lang(zh),:lang(ko),:lang(ar),:lang(hi)) .page-heading .language summary bdi { display: none; }
   .archives .page-heading { flex-wrap: nowrap; }
   .archives .page-heading .picker { max-width: 54%; }
@@ -427,16 +457,18 @@ mark { background: var(--highlight); color: var(--ink); }
   .byline .meta { min-height: 24px; }
   .byline:has(a) .meta { flex-basis: 100%; }
 }
-@media(max-width: 420px) {
+@media(max-width: 459px) {
   .reader-tools .language summary bdi { display: none; }
   .reader-tools .language summary .i-globe { display: inline-block; }
+}
+@media(max-width: 420px) {
   .page-heading { gap: 8px; }
 }
 @media(max-width: 374px) {
   :root { --gutter: 16px; }
   .picker summary { padding-inline: 10px; }
-  .page-heading .language summary .i-down { display: none; }
-  .page-heading .language summary { min-width: 44px; justify-content: center; }
+  .language summary .i-down { display: none; }
+  .language summary { min-width: 44px; justify-content: center; }
   :root:is(:lang(zh),:lang(ko),:lang(ar),:lang(hi)) .page-heading .language summary .i-globe { display: none; }
 }
 @media(prefers-reduced-motion:no-preference) {
@@ -451,8 +483,10 @@ mark { background: var(--highlight); color: var(--ink); }
     transform: scale(.98);
     transition-duration: 100ms;
   }
-  /* One expanding track lets a disclosure reverse in place, even on long pages.
-     Only activate it after input, never while restoring a saved scroll position. */
+  /*
+   * Animate one reversible track only after input. Skip animation while restoring scroll
+   * position.
+   */
   :is(.sidebar details,.inline-toc)::details-content {
     display: grid;
     content-visibility: visible;
@@ -508,8 +542,7 @@ mark { background: var(--highlight); color: var(--ink); }
   *,*::before,*::after { transition: none !important; }
 }
 @media(forced-colors:active) {
-  .reading-track { background: CanvasText; forced-color-adjust: none; }
-  .reading-fill { background: Highlight; }
+  .options .setting-menu-scroll { scrollbar-width: auto; scrollbar-color: auto !important; }
   .reading-hint { background: Canvas; border: 1px solid ButtonText; }
   .button,.picker summary,.options,.find,dialog { border: 1px solid ButtonText; }
   .prose a:not(.screenshot,.heading-link) { color: LinkText; text-decoration: underline; }

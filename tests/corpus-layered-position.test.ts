@@ -1,11 +1,11 @@
 import { readFileSync } from 'node:fs';
-import { createHash } from 'node:crypto';
+import {
+  sha256, readingFixture, listeningFixtures, expectOriginalPassages, expectSourceChangeRejected,
+} from './fixtures/corpusEvidence';
 import { corpusLesson, corpusMaterial, corpusSchema } from '../src/core/corpus';
 import { corpusOperation } from '../src/core/corpusPractice';
 import { inspectCommunityPack } from '../src/data/communityPack';
-import { reviewedReading } from '../src/data/corpus';
 import { asTestLesson, lessonSchema, practiceLocale, questionSchema, score } from '../src/shared/content';
-const sha = (value: string | Uint8Array) => createHash('sha256').update(value).digest('hex');
 import { expect, it, vi } from 'vitest';
 import fc from 'fast-check';
 import scopes from '../content/corpus/c2-layered-position-scopes.json';
@@ -95,23 +95,11 @@ it('provides English instruction for each interface locale and a complete unscor
   }
 });
 
-async function bank() {
-  const bytes = new Uint8Array(readFileSync('tests/fixtures/c2-layered-reading-contexts.zip'));
-  expect(sha(bytes)).toBe('8fae693f27d3c6a608abb4c5a023da4802635b22744b01a5e84ba6557d4f7bed');
-  const pack = await inspectCommunityPack(bytes); expect(pack.lessons).toEqual([]);
-  return { ...pack.corpus!, records: await reviewedReading(pack.corpus!.records, 1200) };
-}
+const bank = () => readingFixture('tests/fixtures/c2-layered-reading-contexts.zip',
+  '8fae693f27d3c6a608abb4c5a023da4802635b22744b01a5e84ba6557d4f7bed', 1200);
+
 it('uses intact native paragraphs and original rights, rather than stitching the old source fragments', async () => {
-  const corpus = await bank(); expect(corpus.records).toHaveLength(2);
-  for (const scope of scopes.reading) {
-    const source = corpus.records.find(r => r.rootId === scope.rootId)!; expect(source.sourceHash).toBe(scope.sourceHash);
-    const policy = JSON.parse(readFileSync('content/corpus/gutenberg.json', 'utf8')).records.find((r: { rootId: string }) => r.rootId === source.rootId); expect(source.permissionReview).toBe(policy.permissionReview); expect(source.licence).toBe(policy.licence);
-    expect(source.passages[0].text).toBe(scope.text); expect(source.passages[0].id).toBe(scope.textSha256);
-    const raw = readFileSync(`content/corpus/raw/pg${source.id.slice(10)}.txt`, 'utf8'); expect(sha(raw)).toBe(scope.sourceHash);
-    const body = raw.slice(raw.indexOf('\n', raw.indexOf('*** START OF')), raw.indexOf('*** END OF')).replace(/\r/g, '').normalize('NFC').split(/\n\s*\n/).map(p => p.replace(/\s+/g, ' ').trim()).filter(Boolean).join('\n\n');
-    expect(sha(body)).toBe(scope.nativeScope.canonicalSha256); expect(body.slice(scope.nativeScope.start, scope.nativeScope.end)).toBe(scope.text);
-    expect(body.slice(scope.nativeScope.start - 2, scope.nativeScope.start)).toBe('\n\n'); expect(body.slice(scope.nativeScope.end, scope.nativeScope.end + 2)).toBe('\n\n');
-  }
+  expectOriginalPassages(await bank(), scopes.reading);
 });
 it('pairs the same goal on independent originals, provides the shared three optional hints then none, and preserves the complete Test snapshot', async () => {
   const corpus = await bank(); const lesson = corpusLesson(corpus, new Set(), 0, 1200, 'C2', [], 'choice', layeredPositionOperation)!;
@@ -141,17 +129,12 @@ it('saves each answer transactionally and restores exact source/assistance/scori
   } finally { vi.restoreAllMocks(); await Promise.all(db.tables.map(t => t.clear())); }
 });
 
-const listeningInputs = [
+const listeningInputs: [string, string][] = [
   ['tests/fixtures/c2-layered-135291761.zip', '37c12bfd3194e004a4b1315ba25769598ee5ab72fdb46744aecaf99c24883073'],
   ['tests/fixtures/c2-layered-17450584.zip', 'c9245782599822fb818bde831865d0179f6cab8cb944a902ce8fe645eebaa122'],
 ];
-async function heardBanks() {
-  return Promise.all(listeningInputs.map(async ([path, hash]) => {
-    const bytes = new Uint8Array(readFileSync(path)); expect(sha(bytes)).toBe(hash); const pack = await inspectCommunityPack(bytes); expect(pack.lessons).toEqual([]);
-    const { reviewedExcerpts } = await import('../src/data/corpus');
-    return { ...pack.spoken!, records: await Promise.all(pack.spoken!.records.map(async r => ({ ...r, clips: await reviewedExcerpts(r, r.clips) }))) };
-  }));
-}
+const heardBanks = () => listeningFixtures(listeningInputs);
+
 it('retains specific layered assertions and reporting commitments in source-bound complete listening contexts', async () => {
   const { spokenCorpusLesson } = await import('../src/core/spokenCorpus');
   const { qualifiedLongSeconds } = await import('../src/core/spokenLongAdmission'); const banks = await heardBanks(); expect(banks.every(b => b.records[0].clips.length === 1)).toBe(true);
@@ -190,7 +173,7 @@ it('checks source-specific offline notices without breaking the original two lon
   for (const path of ['tests/fixtures/long-reference-history.zip', 'tests/fixtures/long-reference-seo.zip', ...listeningInputs.map(([path]) => path)]) {
     const bytes = new Uint8Array(readFileSync(path)); await expect(inspectCommunityPack(bytes)).resolves.toBeDefined();
     const files = unzipSync(bytes), name = path.includes('c2-layered') ? 'c2-layered-listening-NOTICE.md' : 'long-listening-NOTICE.md';
-    for (const missing of [true, false]) { const changed = { ...files }, manifest = JSON.parse(new TextDecoder().decode(files['manifest.json'])); if (missing) { delete changed[name]; delete manifest.files[name]; } else { changed[name] = new TextEncoder().encode('Incorrect notice'); manifest.files[name] = { bytes: changed[name].length, sha256: sha(changed[name]) }; } changed['manifest.json'] = new TextEncoder().encode(JSON.stringify(manifest)); await expect(inspectCommunityPack(zipSync(changed))).rejects.toThrow('COMMUNITY_SOURCE'); }
+    for (const missing of [true, false]) { const changed = { ...files }, manifest = JSON.parse(new TextDecoder().decode(files['manifest.json'])); if (missing) { delete changed[name]; delete manifest.files[name]; } else { changed[name] = new TextEncoder().encode('Incorrect notice'); manifest.files[name] = { bytes: changed[name].length, sha256: sha256(changed[name]) }; } changed['manifest.json'] = new TextEncoder().encode(JSON.stringify(manifest)); await expect(inspectCommunityPack(zipSync(changed))).rejects.toThrow('COMMUNITY_SOURCE'); }
   }
 });
 
@@ -219,20 +202,5 @@ it('scores every actual two-claim account and rejects malformed answers across a
 });
 
 it('rejects changed full written sources outside the played window and preserves existing source holds', async () => {
-  const { unzipSync, zipSync } = await import('fflate');
-  const { reviewedExcerpts } = await import('../src/data/corpus');
-  const banks = await heardBanks();
-  for (const bank of banks) {
-    const source = bank.records[0];
-    expect(await reviewedExcerpts({ ...source, originalText: source.originalText + ' Changed outside the selected context.' }, source.clips)).toEqual([]);
-  }
-  for (const [path] of listeningInputs) {
-    const files = unzipSync(new Uint8Array(readFileSync(path))), spoken = JSON.parse(new TextDecoder().decode(files['spoken.json']));
-    spoken.records[0].originalText += ' Changed outside the selected context.';
-    files['spoken.json'] = new TextEncoder().encode(JSON.stringify(spoken));
-    const manifest = JSON.parse(new TextDecoder().decode(files['manifest.json']));
-    manifest.files['spoken.json'] = { bytes: files['spoken.json'].length, sha256: sha(files['spoken.json']) };
-    files['manifest.json'] = new TextEncoder().encode(JSON.stringify(manifest));
-    await expect(inspectCommunityPack(zipSync(files))).rejects.toThrow('COMMUNITY_SOURCE');
-  }
+  await expectSourceChangeRejected(listeningInputs);
 });

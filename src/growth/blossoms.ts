@@ -22,8 +22,7 @@ function rosette(x:number,y:number,n:number,r:number,length:number,color:string,
   return petals;
 }
 
-// At the tip of the growing stem, a folded bud overlaps the opening
-// corolla. The calyx, ribs and petals all inherit the same stem motion.
+// Attach the folded bud, calyx, ribs and opening petals to the moving stem tip.
 function bud(type:Flower):Ink[] {
   if(type==='sunflower')return [
     // Interlock two rows of pointed bracts around the folded ray florets.
@@ -146,8 +145,7 @@ function flower(type:Flower,index:number,[, ,from,start,at,full,size,tilt]:Bloom
     return [part(stem,petals,[0,0],{parent,frames:[...closed,pos(at,.96,2),pos(full,1)],
       motion:[idle(1.87,4120+index*311,index*430),tap(-6,0,index*69),grow(2,.03,index*50)]})];
   }
-  // Hold the folded calyx until the new petals cover it. Fading both
-  // layers at the same time makes a hole in the middle of the blossom.
+  // Keep the calyx visible until petals cover it to avoid a hole during the transition.
   if(!folded)closed.push(pos(at,.98),pos(when(.21),.98),{...pos(when(.52),.77),opacity:0});
   else closed.push(pos(full,1));
   parts.push(part(parent+'-closed',bud(type),[0,0],{parent,frames:closed,motion:[idle(1.7,4740+index*180),tap(-4)]}));
@@ -234,8 +232,7 @@ function branch(type:'sunflower'|'rose',s:number,x:number,y:number,k:number):Ink
 function stem(type:Flower,index:number,spec:Bloom):Part[]{
   const [tx,ty,from,budAt]=spec,rose=type==='rose',sun=type==='sunflower',lav=type==='lavender';
   const s=index%2?-1:1;
-  // A side branch grows out of a node on the curved main stem. Work in
-  // the parent's local space so the junction survives every sway.
+  // Anchor the branch in the parent stem's coordinates so it stays attached during sway.
   const lateral=(sun||rose) && index>0;
   const [mx,my]=blossoms[type][0];
   const t=[0,.78,.66,.58,.82][index]??0;
@@ -460,8 +457,7 @@ export function wisteria(){
 
 function cactus():Part[]{
   const parts:Part[]=[];
-  // Use actual points on each parent pad. A lower lateral pad grows out
-  // of the near side in spring, never as a second unattached plant.
+  // Anchor spring growth to the near edge of the parent pad.
   const pads=[
     [-1,120,165,73,32,0,.56,-3],[0,16,-62,55,20,.077,.45,31],
     [0,-21,-39,51,20,.27,.68,-54],[1,6,-43,42,16,.69,1,-22],

@@ -70,8 +70,8 @@ export function glints(x:number,y:number) {
       {at:.4,x:120+(x-120)*.81,y:166+(y-166)*.78,sx:.83,sy:.83,opacity:.86},{at:1,x,y}],
     motion:[idle(4,5390,740,{y:2.3}),tap(7,-7,0,{sx:.35,sy:.35})]});
 }
-// A planted paw has a broad, nearly flat underside, a soft instep and
-// short toe creases. Its ground line is five units below the centre.
+// Flatten the paw's underside five units below centre. Keep the instep soft and toe creases
+// short.
 export function toe(x:number,y:number,color:string):Ink[]{
   const d=motif(x,y,0);
   return [
@@ -95,8 +95,7 @@ export function forepaw(x:number,y:number,short=false):Ink[] {
   ];
 }
 
-// Pigment follows the surface it is drawn on. Scaling a new marking around
-// its own centre makes it slide across a moving wing or a growing coat.
+// Scale markings with the underlying surface so they stay aligned during growth and motion.
 export function marking(id:string,parent:string,pivot:Point,paths:Ink[],from:number,to:number):Part {
   return part(id,paths,pivot,{parent,frames:[{at:from,opacity:0},{at:to}],motion:[tap(0,0,60,{sx:.045,sy:.05})]});
 }

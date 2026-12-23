@@ -132,9 +132,7 @@ const variants = [...acceptsEd].filter(base => verbs.has(base) && base !== 'bear
 const irregular = [...verbs].map(([base, [past, participle]]) =>
   [base, list(past), list(participle)].join(':')).sort();
 
-// MorphyNet POS is noisy, especially for homographs (teach/N -> teacher/N).
-// A rule licenses categories, never a free-standing string split. Where there
-// are competing categories prefer the attested input and output together.
+// For MorphyNet homographs, prefer attested input and output categories over a guessed split.
 const selection = new Map();
 function select(affixes, pairs) {
   for (const affix of affixes.split(' ')) selection.set(affix, pairs.split(' '));
@@ -222,8 +220,8 @@ for (const [base, word, from, to, marker, type] of rows('eng.derivational.v1.tsv
   const pair = categories(base,word,from,to,marker,prefix);
   if (pair) addEdge(base,word,hyphen ? marker + '-' : marker,prefix,pair);
 }
-// Recover missing transparent links. WordNet relations alone are symmetric:
-// require a directed spelling transformation and a compatible category change.
+// Require a directed spelling change and compatible categories to disambiguate symmetric
+// WordNet relations.
 for (const [key,pairs] of related) {
   const [base,word] = key.split(':');
   const prefix = word.slice(0,-base.length);
@@ -260,8 +258,8 @@ for (const word of targets) {
   const base = word.slice(0,-7) + 'y';
   if (has(base,'V') || morphyTags.get(base)?.includes('V')) addEdge(base,word,'ation',false,'VN');
 }
-// Store each rewrite once, with only its licensed lemmas. Retain links through
-// vocabulary gaps (e.g. disestablishmentarian) without shipping the raw TSVs.
+// Store each rewrite once with its licensed lemmas. Preserve paths across missing vocabulary
+// without shipping raw TSVs.
 const groups = new Map(), outgoing = new Map();
 for (const {base, word, rule} of edges) {
   if (!tags.has(base) && !tags.has(word) && !bases.has(word) && !targets.has(base)
@@ -277,9 +275,8 @@ for (const {base, word, rule} of edges) {
 const derivations = [...groups.keys()].sort().map(key => [...key.split(':'), list(groups.get(key))]);
 const productive = [...outgoing].filter(([base, words]) => words.size >= (has(base,'V') ? 5 : 9)).map(([base]) => base);
 
-// SIGMORPHON gives flat segments, not trees. Verify the constituents,
-// including non-nominal heads such as working in hardworking. Never
-// treat an inflection as a compound member.
+// Verify SIGMORPHON constituents, including non-noun heads like "working" in "hardworking".
+// Exclude inflectional endings.
 for (const [form, segmentation, flags] of rows('eng.word.train.tsv', 3)) {
   if (!flags.endsWith('1') || !plain(form)) continue;
   const tokens = segmentation.split(' @@');
@@ -302,9 +299,8 @@ for (const [form, segmentation, flags] of rows('eng.word.train.tsv', 3)) {
     compounds.add(left + '+' + right);
   }
 }
-// Extend the training split to attested closed compounds with independently
-// recurring left and right constituents. Don't turn an affix into a noun
-// just because the spelling is also a lexical item (ness, hood, ship).
+// Require both halves of a closed compound to recur independently. An affix may share a noun's
+// spelling.
 const modifiers = new Map(), heads = new Map();
 for (const pair of compounds) {
   const [left,right] = pair.split('+');

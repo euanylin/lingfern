@@ -4,3 +4,17 @@
 
 @media(forced-colors:active){.logo{forced-color-adjust:none;background-color:CanvasText}:focus-visible{outline:2px solid Highlight}}
 button,a,label,.logo{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+@media(forced-colors:none){
+  input[type=checkbox]{
+    appearance:none;display:grid;place-items:center;border:2px solid var(--control);
+    border-radius:5px;background:transparent
+  }
+  input[type=checkbox]:checked{background:var(--accent);border-color:var(--accent)}
+  input[type=checkbox]:checked::after{
+    content:"";width:5px;height:9px;border:solid var(--on-accent);border-width:0 2px 2px 0;
+    transform:translateY(-1px) rotate(45deg)
+  }
+}
+@media(prefers-reduced-motion:no-preference){
+  input[type=checkbox]{transition:background-color 160ms ease,border-color 160ms ease}
+}

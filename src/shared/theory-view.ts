@@ -96,8 +96,8 @@ export function movementSteps<T extends {trace:string; antecedent:string}>(
     .map(p => ({...p, target:p.antecedent}));
   if (new Set(steps.map(p => p.antecedent)).size === steps.length) return steps;
 
-  // Use the source hierarchy even when the view flattens bars or aligns
-  // leaves. A unary wrapper such as [T t₂] occupies one slot in T′.
+  // Follow the source hierarchy through flattened views. A unary wrapper like [T t₂] fills one
+  // T′ slot.
   const parents = new Map(tree.nodes.flatMap(n => n.children.map(id => [id,n] as const)));
   const coordination = new Set<string>();
   for (const node of tree.nodes) {
@@ -271,9 +271,8 @@ export function syntaxProjection(tree:TreeDiagram, generated:boolean, numbering:
       node.children.forEach(number);
     }
     number(tree.root);
-    // In monochrome, NP_1 and a movement-labelled NP₁ look identical.
-    // Reserve coindices even when hidden, so toggling them cannot change
-    // the numbering of an otherwise unchanged group.
+    // Reserve hidden coindices so toggling them cannot renumber the group or create monochrome
+    // label collisions.
     const reserved = new Set<number>();
     if (numbering === 'apply') for (const {label,children} of tree.nodes) {
       const mark = children.length || isTraceLabel(label) || nullPronoun(label)

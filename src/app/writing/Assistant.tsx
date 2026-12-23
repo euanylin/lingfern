@@ -2,11 +2,11 @@ import { liveQuery } from 'dexie';
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { saveWritingEdits } from '../../data/writing';
 import { removeChat, sameConversation, saveChat, type Conversation } from '../../data/assistantChats';
-import { writingFields, writingLimit, type WritingRevision } from '../../shared/writing';
+import { writingFields, type WritingRevision } from '../../shared/writing';
 import { modelConnection } from '../api/agent';
 import { assistantTurn } from '../api/turn';
 import { useAssistantMcp } from '../api/AssistantMcp';
-import { useAssistantRequests, type AssistantRequest } from '../api/request';
+import { sameRecipient, useAssistantRequests, type AssistantRequest } from '../api/request';
 import { writingSkillLabels, writingSkillRun, writingSkills } from './skillContext';
 import { messages } from '../../locales';
 import { assistantQuestion, assistantSource, suggestionsRequested, formatOnlyRequest, writingMessageLimit, writingPlan, writingWindow, writingFormatRequest, writingReadOnly, splitChatExhibits, showsChatExhibit, type ChatExhibit, type WritingFormat, type WritingMessage } from '../../shared/writingAi';
@@ -203,8 +203,8 @@ function Assistant({ profileId, removedSkills, locale, document, selection, bloc
       role: line.role, proposalCount: line.proposalCount,
       content: keys.reduce((text, key) => text.replaceAll(key, '••••'), line.content),
     }));
-    // The visible reply is ready for a follow-up even if storage is slow.
-    // Serialize full transcripts so an older write cannot win or clear a later error.
+    // Allow follow-ups immediately. Serialize transcript writes so older saves cannot overwrite
+    // newer replies or errors.
     const next = chatWrites.current.then(async () => {
       let failed = false;
       try { await saveChat({ ...scope, target }, { ...item, messages }); }
@@ -395,7 +395,6 @@ function Assistant({ profileId, removedSkills, locale, document, selection, bloc
           if (!range && !replacement.trim()) throw new Error('SCOPE');
           const restored = source.restore(replacement);
           const full = range ? document.markdown.slice(0, range.start) + restored + document.markdown.slice(range.end) : restored;
-          if (full.length > writingLimit) throw Error('CONTEXT');
           candidates.push({ ...selection, id: document.id, base: document, title: document.title, before: beforeText, after: replacement, full,
             format:item.format, summary:item.changeSummary });
         }
@@ -561,20 +560,16 @@ function Assistant({ profileId, removedSkills, locale, document, selection, bloc
   }, [document?.id]);
 
   // A second tab or a key replacement can also change the recipient.
-  const recipient = useRef(credential);
-  const priorModel=useRef(selectedModel);
+  const recipient = useRef(api.active);
   useLayoutEffect(() => {
     const prior = recipient.current;
-    recipient.current = credential;
-    const modelChanged=priorModel.current!==selectedModel;
-    priorModel.current=selectedModel;
-    if (prior && (modelChanged || prior.id !== credential?.id || prior.provider !== credential.provider
-      || prior.baseUrl !== credential.baseUrl || prior.apiMode!==credential.apiMode || prior.authHeader!==credential.authHeader || prior.key !== credential.key)) {
+    recipient.current = api.active;
+    if (prior && !sameRecipient(prior,api.active)) {
       clearAttachments();
       sessions.current.clear();
       resetConversation();
     }
-  }, [credential,selectedModel]);
+  }, [api.active]);
 
   // A typed instruction can run without a removed skill. A skill-only task
   // depends on the skill itself and cannot be reconstructed from its label.

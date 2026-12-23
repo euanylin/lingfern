@@ -1,24 +1,20 @@
 import { readFileSync } from 'node:fs';
-import { createHash } from 'node:crypto';
+import { sha256, readingFixture, listeningFixtures } from './fixtures/corpusEvidence';
 import { expect, it } from 'vitest';
 import fc from 'fast-check';
 import { corpusImplicitIntention, implicitIntentionOperation, implicitIntentionPrompt } from '../src/core/corpusImplicitIntention';
 import { corpusLesson, corpusMaterial, corpusSchema } from '../src/core/corpus';
 import { corpusOperation } from '../src/core/corpusPractice';
 import { inspectCommunityPack } from '../src/data/communityPack';
-import { reviewedReading } from '../src/data/corpus';
 import { asTestLesson, lessonSchema, practiceLocale, questionSchema, score } from '../src/shared/content';
 import scopes from '../content/corpus/c1-implicit-intention-scopes.json';
-const sha = (value: string | Uint8Array) => createHash('sha256').update(value).digest('hex');
-async function bank() {
-  const bytes = new Uint8Array(readFileSync('tests/fixtures/c1-implicit-reading-contexts.zip'));
-  expect(sha(bytes)).toBe('3fb29e7431e2e597329b14e5391ef45c5013d8a29a98082176baa1c6c6dcc10e');
-  const pack = await inspectCommunityPack(bytes); expect(pack.lessons).toEqual([]);
-  return { ...pack.corpus!, records: await reviewedReading(pack.corpus!.records, 900) };
-}
+
+const bank = () => readingFixture('tests/fixtures/c1-implicit-reading-contexts.zip',
+  '3fb29e7431e2e597329b14e5391ef45c5013d8a29a98082176baa1c6c6dcc10e', 900);
+
 it('derives pragmatic readings across complete exchanges and rejects every wrong option for arbitrary seeds', () => {
   for (const scope of scopes.reading) {
-    expect(sha(scope.text)).toBe(scope.textSha256); expect(scope.text.split(/\s+/).length).toBeGreaterThan(700);
+    expect(sha256(scope.text)).toBe(scope.textSha256); expect(scope.text.split(/\s+/).length).toBeGreaterThan(700);
     fc.assert(fc.property(fc.integer({ min: 0, max: 0xffffffff }), seed => {
       const frame = corpusImplicitIntention(scope.text, seed)!; expect(frame).toBeDefined();
       const q = questionSchema.parse({ id: 'implicit-q', blockId: 'block', ...frame, additionalEvidence: frame.additionalEvidence.map(e => ({ ...e, blockId: 'block' })) });
@@ -42,9 +38,9 @@ it('uses intact native paragraphs and original rights, rather than stitching the
     const source = corpus.records.find(r => r.rootId === scope.rootId)!; expect(source.sourceHash).toBe(scope.sourceHash);
     expect(source.permissionReview).toBe('USA public-domain label verified; regional review pending');
     expect(source.passages[0].text).toBe(scope.text); expect(source.passages[0].id).toBe(scope.textSha256);
-    const raw = readFileSync(`content/corpus/raw/pg${source.id.slice(10)}.txt`, 'utf8'); expect(sha(raw)).toBe(scope.sourceHash);
+    const raw = readFileSync(`content/corpus/raw/pg${source.id.slice(10)}.txt`, 'utf8'); expect(sha256(raw)).toBe(scope.sourceHash);
     const body = raw.slice(raw.indexOf('\n', raw.indexOf('*** START OF')), raw.indexOf('*** END OF')).replace(/\r/g, '').normalize('NFC').split(/\n\s*\n/).map(p => p.replace(/\s+/g, ' ').trim()).filter(Boolean).join('\n\n');
-    expect(sha(body)).toBe(scope.nativeScope.canonicalSha256); expect(body.slice(scope.nativeScope.start, scope.nativeScope.end)).toBe(scope.text);
+    expect(sha256(body)).toBe(scope.nativeScope.canonicalSha256); expect(body.slice(scope.nativeScope.start, scope.nativeScope.end)).toBe(scope.text);
     expect(body.slice(scope.nativeScope.start - 2, scope.nativeScope.start)).toBe('\n\n'); expect(body.slice(scope.nativeScope.end, scope.nativeScope.end + 2)).toBe('\n\n');
   }
 });
@@ -76,17 +72,12 @@ it('saves each answer transactionally and restores exact source/assistance/scori
   } finally { await Promise.all(db.tables.map(t => t.clear())); }
 });
 
-const listeningInputs = [
+const listeningInputs: [string, string][] = [
   ['tests/fixtures/c1-implicit-115022507.zip', '2010cc21a3e800843d5fcf5052e9141e88dcff5010422ae7f981e451aa114f4f'],
   ['tests/fixtures/c1-implicit-159833654.zip', 'f38e22b92c04cfe293024ee134e19e51fa1292eb0cedb64fab0a0c3ffb96d891'],
 ];
-async function heardBanks() {
-  return Promise.all(listeningInputs.map(async ([path, hash]) => {
-    const bytes = new Uint8Array(readFileSync(path)); expect(sha(bytes)).toBe(hash); const pack = await inspectCommunityPack(bytes); expect(pack.lessons).toEqual([]);
-    const { reviewedExcerpts } = await import('../src/data/corpus');
-    return { ...pack.spoken!, records: await Promise.all(pack.spoken!.records.map(async r => ({ ...r, clips: await reviewedExcerpts(r, r.clips) }))) };
-  }));
-}
+const heardBanks = () => listeningFixtures(listeningInputs);
+
 it('distinguishes staged communication, apparent reassurance, intended function and possible audience misunderstanding in complete source-bound listening contexts', async () => {
   const { spokenCorpusLesson } = await import('../src/core/spokenCorpus');
   const { qualifiedLongSeconds } = await import('../src/core/spokenLongAdmission'); const banks = await heardBanks(); expect(banks.every(b => b.records[0].clips.length === 1)).toBe(true);
@@ -126,7 +117,7 @@ it('checks source-specific offline notices without breaking the original two lon
   for (const path of ['tests/fixtures/long-reference-history.zip', 'tests/fixtures/long-reference-seo.zip', ...listeningInputs.map(([path]) => path)]) {
     const bytes = new Uint8Array(readFileSync(path)); await expect(inspectCommunityPack(bytes)).resolves.toBeDefined();
     const files = unzipSync(bytes), name = path.includes('c1-implicit') ? 'c1-implicit-listening-NOTICE.md' : 'long-listening-NOTICE.md';
-    for (const missing of [true, false]) { const changed = { ...files }, manifest = JSON.parse(new TextDecoder().decode(files['manifest.json'])); if (missing) { delete changed[name]; delete manifest.files[name]; } else { changed[name] = new TextEncoder().encode('Incorrect notice'); manifest.files[name] = { bytes: changed[name].length, sha256: sha(changed[name]) }; } changed['manifest.json'] = new TextEncoder().encode(JSON.stringify(manifest)); await expect(inspectCommunityPack(zipSync(changed))).rejects.toThrow('COMMUNITY_SOURCE'); }
+    for (const missing of [true, false]) { const changed = { ...files }, manifest = JSON.parse(new TextDecoder().decode(files['manifest.json'])); if (missing) { delete changed[name]; delete manifest.files[name]; } else { changed[name] = new TextEncoder().encode('Incorrect notice'); manifest.files[name] = { bytes: changed[name].length, sha256: sha256(changed[name]) }; } changed['manifest.json'] = new TextEncoder().encode(JSON.stringify(manifest)); await expect(inspectCommunityPack(zipSync(changed))).rejects.toThrow('COMMUNITY_SOURCE'); }
   }
 });
 

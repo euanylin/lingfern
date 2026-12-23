@@ -10,7 +10,7 @@ export const assistantTools = {
   '/api/ai/grade': 'grade_answers',
 } as const;
 export type AssistantPath = keyof typeof assistantTools;
-export const dialogueIntents = ['answer', 'explain', 'compare', 'discuss', 'clarify'] as const;
+const dialogueIntents = ['answer', 'explain', 'compare', 'discuss', 'clarify'] as const;
 export const dialogue = z.strictObject({
   intent: z.enum(dialogueIntents),
   answer: z.string().trim().min(1),

@@ -19,7 +19,24 @@ const verifyQuote=async(day,locale='zh-Hans')=>{
  const id=await quote.getAttribute('data-quote-id'),record=records.get(id);assert(record,'Displayed quotation belongs to current Wikiquote release');assert(!/\b(?:thou|thee|thy|thine|hath|doth|dost|shalt|whilom|yclept)\b/i.test(record.text),'Archaic wording must remain held');
  assert.equal(normalized(await quote.locator('blockquote').textContent()),normalized(record.text));
  const toggle=quote.locator('button[aria-expanded]');
- if(await toggle.count()){await expect(toggle).toHaveAttribute('aria-expanded','false');await toggle.click();assert.equal(normalized(await quote.locator('blockquote').innerText()),normalized(record.text));await toggle.click();await expect(toggle).toHaveAttribute('aria-expanded','false');}else await expect(toggle).toHaveCount(0);
+ // A resize can leave the previous width's button in place until the next frame.
+ const needsToggle=await quote.locator('blockquote > span').evaluate(async text=>{
+  await document.fonts.ready;
+  return Math.round(text.offsetHeight/parseFloat(getComputedStyle(text).lineHeight))>5;
+ });
+ const clipped=()=>quote.locator('blockquote').evaluate(text=>text.scrollHeight>text.clientHeight+1);
+ await expect(toggle).toHaveCount(Number(needsToggle));
+ await expect.poll(clipped).toBe(needsToggle);
+ if(needsToggle){
+  await expect(toggle).toHaveAttribute('aria-expanded','false');
+  await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-expanded','true');
+  await expect.poll(clipped).toBe(false);
+  assert.equal(normalized(await quote.locator('blockquote').innerText()),normalized(record.text));
+  await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-expanded','false');
+  await expect.poll(clipped).toBe(true);
+ }
  await expect(quote.locator('.daily-quote-attribution a')).toHaveAttribute('href',record.url+(record.url.includes('#')?'':'#')+':~:text='+encodeURIComponent(record.text).replace(/-/g,'%2D'));assert.equal(new URL(record.url).hostname,'en.wikiquote.org');
  await expect.poll(()=>page.evaluate(()=>localStorage.getItem('lingfern:last-daily-quote'))).toBe(id);
  const source=quote.locator('.daily-quote-credit');await expect(source.locator('summary')).toHaveCount(0);

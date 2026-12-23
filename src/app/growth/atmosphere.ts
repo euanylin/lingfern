@@ -82,8 +82,7 @@ function bindLayer(element:SVGElement){
         break;
       }
       case 'drop':case 'ring': {
-        // A drop travels for 1.32 s. The ring begins at the exact landing
-        // point and occupies the remaining 280 ms of that same 1.6 s cycle.
+        // Start the 280 ms ripple at impact, 1.32 s into the 1.6 s cycle.
         const t=cycle(1600);
         if(kind==='drop'){
           const p=unit(t/.825);

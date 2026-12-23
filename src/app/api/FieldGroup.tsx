@@ -1,7 +1,6 @@
 import { useLayoutEffect, useRef, type ReactNode } from 'react';
 
-// Measure the natural content, never the animated box. A new result or click
-// can change the destination while the previous resize is still in flight.
+// Measure natural content so clicks and new results can retarget an unfinished resize.
 export function FieldGroup({ children }: { children: ReactNode }) {
   const body = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {

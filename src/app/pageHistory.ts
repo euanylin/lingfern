@@ -16,8 +16,7 @@ export function restoreReloadScroll({ keepFragmentPosition = false, onReady }: {
   } catch { /* Native restoration still applies if session storage is unavailable. */ }
   const save = () => {
     try {
-      // A reader may scroll all the way back to the top after opening a chapter.
-      // WebKit will otherwise navigate to the fragment again on reload.
+      // Preserve the reader's return to the top across WebKit fragment reloads.
       if (location.hash ? keepFragmentPosition : scrollY > 0) sessionStorage.setItem(key, JSON.stringify({ path: path(), y: Math.max(0, scrollY) }));
       else sessionStorage.removeItem(key);
     } catch { /* The browser may disallow writes during pagehide. */ }

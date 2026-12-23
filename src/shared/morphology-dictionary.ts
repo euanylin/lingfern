@@ -106,7 +106,7 @@ export function compound(word:string,a:Part,b:Part,pos:string,direction:'left'|'
 }
 
 const posNames=new Map([['noun','n'],['verb','v'],['adjective','adj'],['adverb','adv'],['名词','n'],['动词','v'],['形容词','adj'],['副词','adv']]);
-export type DictionarySpec={
+type DictionarySpec={
   language:string;
   accepts:(word:string)=>boolean;
   candidates:(word:string,lex:Lexicon,explicit:boolean)=>Candidate[];

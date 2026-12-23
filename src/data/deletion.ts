@@ -4,7 +4,7 @@ import { appendSyncEvent, boundedReferences, readSyncEvents, type StoredBatch, t
 import { batchExtension, exposureContactKey, projectSyncEvents, type SyncEvent } from '../shared/sync';
 import { questions } from '../shared/content';
 import { profileIdSchema } from '../shared/repository';
-import { writingPositionKey } from './writing';
+import { pendingViewKey, writingPositionKey } from './writing';
 import { clearTreeEngineModes } from './treeEnginePreference';
 
 export async function deleteLocalProfile(profileId: string, expectedName: string) {
@@ -18,8 +18,7 @@ export async function deleteLocalProfile(profileId: string, expectedName: string
     if (lease && JSON.parse(lease.value).expiresAt > Date.now()) throw new Error('BUSY');
     for (const table of db.tables) {
       if (table.name === 'profiles' || table.name === 'settings') continue;
-      // The device key is shared by every profile and holds no learner data; only stray rows that
-      // claim this profile are removed, so the shared key survives.
+      // Keep the shared device key. Remove only stray key rows assigned to the deleted profile.
       if (table.name === 'aiVaultDevice') { await table.filter((row: { profileId?: string }) => row.profileId === profileId).delete(); continue; }
       if (table.name === 'exposures') await table.where('[profileId+rootId]').between([profileId, Dexie.minKey], [profileId, Dexie.maxKey]).delete();
       else await table.where('profileId').equals(profileId).delete();
@@ -42,6 +41,10 @@ export async function deleteLocalProfile(profileId: string, expectedName: string
       return remove();
     }) : await remove();
   try { localStorage.removeItem(writingPositionKey(profileId)); } catch { /* Storage may be unavailable. */ }
+  try {
+    sessionStorage.removeItem(pendingViewKey(profileId, 'rails'));
+    sessionStorage.removeItem(pendingViewKey(profileId, 'selected'));
+  } catch { /* Storage may be unavailable. */ }
   try { clearTreeEngineModes(profileId); } catch { /* Storage may be unavailable. */ }
   return next;
 }
@@ -50,8 +53,8 @@ async function purge(profileId: string) {
   const projected = projectSyncEvents(await readSyncEvents(profileId, db, ['deletion']));
   const deleted = projected.deletedRecords;
   if (deleted.size) {
-    // Discard local copies containing erased answers, never edit a sealed batch.
-    // Other answers retain their event IDs and can be sealed again independently.
+    // Discard local batches with erased answers. Reseal remaining events with their original
+    // IDs.
     const batches = db.table<StoredBatch, [string, string, string]>('syncBatches');
     // Do not deserialize writing documents, artwork and chats on every history refresh.
     const keys = await batches.where('profileId').equals(profileId).primaryKeys();

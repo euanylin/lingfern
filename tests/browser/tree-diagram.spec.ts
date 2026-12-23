@@ -1,5 +1,14 @@
 import { readFileSync } from 'node:fs';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
+
+async function expectCenteredLine(field: Locator) {
+  const offset = await field.evaluate((el: HTMLTextAreaElement) => {
+    const style = getComputedStyle(el);
+    const top = parseFloat(style.borderTopWidth) + parseFloat(style.paddingTop) - el.scrollTop;
+    return top + parseFloat(style.lineHeight) / 2 - el.offsetHeight / 2;
+  });
+  expect(Math.abs(offset)).toBeLessThan(1);
+}
 
 // Use viewport coordinates to preserve the board's scroll position.
 async function doubleClickNode(page: Page, name: string) {
@@ -81,6 +90,7 @@ test('draws, edits, saves and exports a syntax tree from Reference', async ({ pa
   await expect(page.getByRole('treeitem', { name: 'X', exact: true })).toBeVisible();
   const source = page.getByRole('textbox', { name: '句子、括号、缩进或依存' });
   await source.click();
+  await expectCenteredLine(source);
   await expect(page.getByRole('button', { name: '阶标' })).toBeVisible();
   await page.getByRole('button', { name: '阶标' }).click();
   await page.getByRole('button', { name: '反斜线' }).click();
@@ -107,16 +117,13 @@ test('draws, edits, saves and exports a syntax tree from Reference', async ({ pa
   await page.waitForTimeout(150);
   await doubleClickNode(page, 'sat');
   const sat = page.getByRole('textbox', { name: 'sat', exact: true });
-  const lineOffset = await sat.evaluate(field => {
-    const style = getComputedStyle(field);
-    return parseFloat(style.borderTopWidth) + parseFloat(style.paddingTop) + parseFloat(style.lineHeight) / 2 - (field as HTMLElement).offsetHeight / 2;
-  });
-  expect(Math.abs(lineOffset)).toBeLessThan(1);
+  await expectCenteredLine(sat);
   await sat.fill('sits');
   await sat.press('Enter');
   await expect(page.getByRole('treeitem', { name: 'sits', exact: true })).toBeVisible();
   await clickNode(page, 'cat');
   await page.getByRole('textbox', { name: '标签' }).fill('kitten');
+  await expectCenteredLine(page.locator('#tree-label'));
   const kitten = page.getByRole('treeitem', { name: 'kitten', exact: true });
   await expect(kitten).toBeVisible();
   await page.getByRole('button', { name: '撤销' }).click();
@@ -155,6 +162,7 @@ test('draws, edits, saves and exports a syntax tree from Reference', async ({ pa
   await page.getByRole('button', { name: '导出', exact: true }).click();
   const exportDialog = page.getByRole('dialog');
   await expect(exportDialog.locator('#tree-export-extension')).toHaveText('.svg');
+  await expectCenteredLine(exportDialog.locator('#tree-export-name'));
   // Sample both controls in the same animation frame.
   const aligned = await exportDialog.evaluate(dialog => {
     const name = dialog.querySelector('#tree-export-name')!.getBoundingClientRect();

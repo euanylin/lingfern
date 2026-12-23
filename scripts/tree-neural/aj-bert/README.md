@@ -1,6 +1,6 @@
 # AJ-BERT for offline English constituency parsing
 
-On supported desktops, [automatic selection](../../../public/tree-parser/README.md#aj-bert) uses AJ-BERT when both the model and UDPipe are ready. For an isolated comparison, select the parser explicitly in the editor and confirm the active engine on the generated tree.
+On compatible devices, [automatic selection](../../../public/tree-parser/README.md#aj-bert) uses AJ-BERT when both the model and UDPipe are ready. For an isolated comparison, select the parser explicitly in the editor and confirm the active engine on the generated tree.
 
 The two custom WebAssembly kernels, nine parameter shards, vocabulary and tensor description form one versioned model. Keep the [model notice and licence files](../../../public/resources/tree-aj-bert-v1/README.md) with it. Only the separate [UDPipe pack](../../../public/resources/tree-parser-v1/README.md) is required for POS tags. [Charniak](../../../public/resources/tree-constituency-v1/README.md) provides optional fallback. The AJ path does not use Stanza, external vectors or a server.
 

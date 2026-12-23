@@ -6,8 +6,7 @@ import { byteSize, checkWork, format, JsonSyntaxError, limits, newId, WorkError,
 const encoder = new TextEncoder(), decoder = new TextDecoder('utf-8',{fatal:true});
 const bitmapTypes: Record<string,string> = {png:'image/png', webp:'image/webp', jpeg:'image/jpeg', jpg:'image/jpeg'};
 
-// The browser can open highly compressed archives. Validate directory, sizes,
-// CRC and actual inflated bytes in the same bounded decoder as local backups.
+// Reuse the bounded backup decoder to check directories, sizes, CRC and actual inflated bytes.
 function processArchive(job:{pack:Files}):Promise<Uint8Array>;
 function processArchive(job:{unpack:Uint8Array}):Promise<Files>;
 async function processArchive(job:ArchiveJob) {

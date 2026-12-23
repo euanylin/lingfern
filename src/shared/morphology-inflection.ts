@@ -98,9 +98,8 @@ function polishVerbalNoun(base:Part,word:string,features:string,dict:WordIndex) 
   return inflect(base,word,features);
 }
 
-// A reflexive postfix follows the finite ending. Keep the lexical path
-// through the reflexive infinitive and add a surface-oriented analysis
-// only if both the active verb and that exact paradigm cell exist.
+// Retain the reflexive infinitive. Add a surface split only for an attested active verb and
+// matching paradigm cell.
 export function russianPostfix(tree:Part,dict:WordIndex) {
   const word=tree.label,{features,operation}=tree.info;
   if(operation!=='stem change' || !features?.includes('Voice=Mid') || !/с[яь]$/.test(word))return;

@@ -1,5 +1,4 @@
-// One sentence per structure from sections 13-14 of the maintainer's checklist: 1001-1153
-// (verb valency and complementation) and 1154-1233 (noun clauses and reported speech).
+// Checklist 1001–1233 covers valency, complementation, noun clauses and reported speech.
 export type GrammarCaseItem = { id: number; sentence: string };
 
 export const complementationCases: GrammarCaseItem[] = [

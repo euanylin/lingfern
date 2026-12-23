@@ -29,6 +29,16 @@ function fixture(...replies:object[]) {
 }
 afterEach(()=>{vi.unstubAllGlobals();vi.restoreAllMocks();});
 
+it('checks the external agent prompt before queuing a large PDF', async () => {
+  const {calls,http}=fixture();
+  const connection=modelConnection(choices[0].item,choices[0].credential);
+  const pdf={kind:'text',name:'reading.pdf',mime:'application/pdf',text:'Page '.repeat(400_000)};
+  await expect(streamProvider('/api/writing/generate',{...connection,messages:[{role:'user',content:'Read this'}],
+    attachments:[pdf]},new AbortController().signal)).rejects.toThrow('CONTEXT');
+  expect(calls).toHaveLength(0);
+  expect(http).not.toHaveBeenCalled();
+});
+
 it('keeps namespaced models and tab proof separate from the agent task and saved grading labels',async()=>{
   const group=crypto.randomUUID();
   const channel={id:code,name:'External',paired:true as const,models:[{agent:'external' as const,model:'lab/grammar-v2[1m]'}]};

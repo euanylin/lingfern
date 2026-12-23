@@ -1,6 +1,7 @@
 import { db } from './db';
 import { readSyncEvents } from './sync';
-import { writingFields, writingHeads, type WritingRevision, type WritingSyncVersion } from '../shared/writing';
+import { writingFields, writingHeads, writingTitleLimit, type WritingRevision, type WritingSyncVersion } from '../shared/writing';
+import { graphemePrefix } from '../shared/graphemes';
 
 export type WritingSyncBase = { profileId: string; id: string; local?: string; eventId?: string; parents: string[]; purged?: true };
 export type WritingBranch = { id: string; heads: WritingSyncVersion[]; local?: WritingRevision };
@@ -56,10 +57,10 @@ export async function writingBranches(profileId: string): Promise<WritingBranch[
   });
 }
 
-export function writingBranchCopy(version: WritingSyncVersion, title?: string): WritingRevision {
+export function writingBranchCopy(version: WritingSyncVersion): WritingRevision {
   const original = writingFields(version);
-  const label = title ?? ` [${version.deleted ? 'deleted sync version' : 'sync version'} ${version.revision.slice(0, 8)}]`;
-  return { ...original, title: original.title.slice(0, 160 - label.length) + label,
+  const label = ` [${version.deleted ? 'deleted sync version' : 'sync version'} ${version.revision.slice(0, 8)}]`;
+  return { ...original, title: graphemePrefix(original.title, writingTitleLimit - label.length) + label,
     id: crypto.randomUUID(), revision: version.revision, updatedAt: version.updatedAt, deleted: false };
 }
 

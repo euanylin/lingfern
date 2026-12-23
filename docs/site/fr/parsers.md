@@ -10,7 +10,7 @@ description: "Distinguez les hypothèses qui déterminent la présentation d’u
 
 ## Pourquoi un autre analyseur a-t-il été utilisé ? {#check}
 
-Sur ordinateur compatible, l’analyse automatique en constituants anglais essaie les modèles prêts dans l’ordre AJ-BERT, Stanza, Charniak. Pour les dépendances, elle essaie Stanza puis UDPipe. CCG utilise Hol-CCG. Les règles prennent le relais si les ressources manquent ou si un contrôle échoue.
+Sur un appareil compatible, l’analyse automatique en constituants anglais essaie les modèles prêts dans l’ordre AJ-BERT, Stanza, Charniak. Pour les dépendances, elle essaie Stanza puis UDPipe. CCG utilise Hol-CCG. Les règles prennent le relais si les ressources manquent ou si un contrôle échoue.
 
 > [!TIP]
 > AJ-BERT et les deux packs Stanza nécessitent UDPipe. Les choix sont locaux, par profil et type d’arbre. Conservez vos modifications manuelles dans une copie avant de comparer.

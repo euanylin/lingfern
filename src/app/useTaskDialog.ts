@@ -1,6 +1,6 @@
 import { pushPageHistory, replacePageHistory } from './pageHistory';
 import { isBackdropClick, showModal } from './modal';
-import { useEffect, useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { cardInteraction } from './cardInteraction';
 
 export function useTaskDialog(id: string, onClose: () => void, historyKey = 'practicePreview', onRequestClose?: () => void) {
@@ -24,15 +24,17 @@ export function useTaskDialog(id: string, onClose: () => void, historyKey = 'pra
     closing.current = true;
     if (window.history.state?.[historyKey] === id) window.history.back(); else dismiss();
   }
-  useEffect(() => {
+  useLayoutEffect(() => {
     const previous = window.history.state;
     pushPageHistory({ ...previous, [historyKey]: id }, location.href);
     window.addEventListener('popstate', dismiss);
     return () => { window.removeEventListener('popstate', dismiss); if (window.history.state?.[historyKey] === id) replacePageHistory(previous, location.href); };
   }, [id, historyKey]);
-  useEffect(() => {
+  useLayoutEffect(() => {
     // Inherit the opening gesture before a stationary mouse re-hits the panel.
     touchInput.current = document.documentElement.hasAttribute('data-touch-input');
+    // A populated scroll container can itself be the first focusable element.
+    dialog.current?.querySelector('header button')?.setAttribute('autofocus', '');
     showModal(dialog.current);
     const reduced = matchMedia('(prefers-reduced-motion: reduce)');
     const settle = () => {
@@ -43,7 +45,8 @@ export function useTaskDialog(id: string, onClose: () => void, historyKey = 'pra
     };
     reduced.addEventListener('change', settle);
     if (reduced.matches) settle();
-    else enterFrame.current = requestAnimationFrame(() => { enterFrame.current = requestAnimationFrame(() => setOpen(true)); });
+    // showModal has already laid out the closed position for focus.
+    else enterFrame.current = requestAnimationFrame(() => { if (!closing.current) setOpen(true); });
     const query = matchMedia('(max-width:1199px)');
     let interaction: ReturnType<typeof cardInteraction> | undefined;
     const leave = () => setHovered(false);

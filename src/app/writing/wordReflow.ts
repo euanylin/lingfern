@@ -1,7 +1,7 @@
 import type { OoxmlNode } from '@docx-editor.dev/core/store';
 
-// Private paragraph-break boundary of the pinned engine. It returns unplaced
-// lines. The engine still places every page, including widow/orphan handling.
+// This pinned hook returns unplaced lines. The engine still paginates and handles widows and
+// orphans.
 type Line = { start: number; end: number; width: number; height: number; baseline: number };
 type Paragraph = {
   paragraph: OoxmlNode; paragraphId: string; styleCascade?: object; measurer: object;

@@ -1,5 +1,5 @@
-// Node 24 from the project root. Optional --check, --verbose, --session,
-// --context (synthetic language cues), --index (walk all words), --projections (project every indexed tree).
+// Run from the project root on Node 24. --context adds language cues, --index scans all words
+// and --projections checks their trees.
 import {strict as assert} from 'node:assert';
 import {createHash} from 'node:crypto';
 import {readFileSync} from 'node:fs';

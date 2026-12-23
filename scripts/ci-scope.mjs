@@ -25,8 +25,8 @@ export const uiTargets = Object.fromEntries(Object.entries(targets).map(([name, 
 uiTargets['public/ui-tokens.css'] = controls;
 const unitTargets = ['tests/locales.test.ts', 'tests/localeLoading.test.ts', 'tests/fern.test.ts', 'tests/settingsPickerPosition.test.ts', 'tests/palettes.test.ts', 'tests/initial-interface.test.ts', 'tests/pressable-controls.test.ts'];
 const browserTargets = new Set([...Object.values(uiTargets).flat(), ...browser('locales')]);
-// Guides, reference sources and translations are compiled into public pages.
-// Only instructions and archived evidence are guaranteed to stay out of the build.
+// Only instructions and archived evidence stay out of public pages. Guides and translations
+// ship.
 const document = name => name === 'AGENTS.md' || (name.startsWith('docs/history/') && name.endsWith('.md'));
 export const full = () => ({ kind: 'full', browser: [], units: [] });
 const validPath = name => typeof name === 'string' && !name.includes('\\') && ![...name].some(char => char < ' ')

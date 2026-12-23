@@ -12,5 +12,7 @@ description: "Start a short-lived pairing session, match the codes and test with
 
 Copy a fresh invitation. Confirm the client is still waiting for tasks and can reach the displayed address. A remote client usually cannot reach a preview on your computer.
 
+If the copied prompt has no ticket, connect through a native MCP client with OAuth. The reference template contains no invitation.
+
 > [!TIP]
 > Treat the invitation as a temporary credential. Pairing lets the client handle tasks you send. Access to saved practice snapshots requires separate permission and explicit sharing.

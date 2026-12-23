@@ -130,8 +130,7 @@ it('loads the lemma letter buckets an irregular form needs', async () => {
   } finally { globalThis.fetch = real; }
 });
 
-// The packed WordNet counts saturate at 15, so a form such as "played" (noun 15, verb 15) used to
-// be read as a noun. These cases pin the inflection and context rules that decide the tag instead.
+// WordNet counts saturate at 15. Inflection and context must resolve ties such as "played".
 it('reads verbs by inflection and context rather than a saturated sense count', () => {
   const cst = (sentence: string) => shape(drawTree(sentence, 'constituency', lookup));
   expect(cst('the children played and the parents talked')).toBe('(S (S (NP (DT the) (NNS children)) (VP (VBD played))) (CC and) (S (NP (DT the) (NNS parents)) (VP (VBD talked))))');
@@ -159,8 +158,8 @@ it('reads verbs by inflection and context rather than a saturated sense count', 
   expect(cst('he bought a new car last week')).toContain('(VP (VBD bought) (NP (DT a) (JJ new) (NN car)) (NP-TMP (JJ last) (NN week)))');
   expect(cst('we will meet at the station tomorrow')).toContain('(ADVP (RB tomorrow))');
   expect(cst('she studies english every day')).toContain('(NP-TMP (DT every) (NN day))');
-  // A progressive after be is a verb phrase; a degree adverb makes the participle an adjective.
-  // Coordinated verb phrases; the finite auxiliary sits inside the first conjunct.
+  // Distinguish progressive verbs after be from participles modified by degree adverbs. Keep
+  // the finite auxiliary in the first conjunct.
   expect(cst('the children were singing and dancing')).toContain('(VP (VP (VBD were) (VP (VBG singing))) (CC and) (VP (VBG dancing)))');
   expect(cst('they were very tired')).toBe('(S (NP (PRP they)) (VP (VBD were) (ADJP (RB very) (ADJP (JJ tired)))))');
   // A relative determiner projects WHNP, so the clause reads as a relative clause.
@@ -174,8 +173,8 @@ it('reads verbs by inflection and context rather than a saturated sense count', 
   expect(cst('we are going to visit the museum')).toContain('(VP (VBG going) (VP (TO to) (VP (VB visit)');
 });
 
-// The offline fallback lexicon is generated from the installed dictionary, so it must be current and
-// it must keep the readings the tagger needs when no dictionary lookup is available.
+// Check the generated fallback against the installed dictionary and verify essential offline
+// readings.
 it('keeps the generated fallback lexicon current and sufficient', () => {
   const checked = spawnSync(process.execPath, ['scripts/tree-lexicon.mjs', '--check'], { encoding: 'utf8' });
   expect(checked.status, `${checked.stdout}${checked.stderr}`).toBe(0);
@@ -184,8 +183,8 @@ it('keeps the generated fallback lexicon current and sufficient', () => {
   expect(fallbackVerbs.has('finger')).toBe(true);
   for (const word of ['learn', 'write', 'speak', 'leave', 'carry']) expect(fallbackVerbs.has(word), word).toBe(true);
   for (const word of ['happy', 'tall', 'likely', 'hard']) expect(fallbackAdjectives.has(word), word).toBe(true);
-  // Content adverbs come from the dictionary; grammatical ones ("very", "never", "soon") are
-  // closed-class entries in the tagger, so they are not expected here.
+  // The tagger supplies closed-class adverbs such as "very" and "never". Check only dictionary
+  // adverbs here.
   for (const word of ['quickly', 'really', 'often', 'hardly']) expect(fallbackAdverbs.has(word), word).toBe(true);
   // A noun must not become an adverb just because it has one adverb sense: "in what way".
   expect(fallbackAdverbs.has('way')).toBe(false);

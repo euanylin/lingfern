@@ -1,4 +1,4 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import { useId, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { liveQuery } from 'dexie';
 import { chatHistory, removeChat, type ChatScope, type Conversation } from '../../data/assistantChats';
@@ -48,13 +48,17 @@ export function ChatHistory({ scope, locale, current, onChoose, onRemoved, disab
   const rows = history?.items;
   const [failed, setFailed] = useState(false);
   const [retry, setRetry] = useState(0);
-  useEffect(() => {
+  useLayoutEffect(() => {
     setHistory(undefined);
+    setFailed(false);
     const observer = liveQuery(() => chatHistory({ profileId, area, target, snapshotId })).subscribe({
       next: setHistory, error: () => setFailed(true),
     });
     return () => observer.unsubscribe();
   }, [profileId, area, target, snapshotId, retry]);
+  // Mount the animated list only when the current conversation can be
+  // reconciled with stored revisions and deletions.
+  if (!history && !failed) return <span className="sr-only" role="status">{messages('app')[locale].loading}</span>;
   const date = new Intl.DateTimeFormat(locale, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
   const latest = current && rows?.find(row => row.id === current.id && row.updated > current.updated);
   const chats = current && !history?.removed.has(current.id) ? [latest ?? current, ...(rows ?? []).filter(row => row.id !== current.id)] : rows;

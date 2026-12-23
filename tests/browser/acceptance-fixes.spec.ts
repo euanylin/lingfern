@@ -29,8 +29,11 @@ test('task preview cycles both keyboard boundaries without activating the backgr
   const dialog = page.locator('.task-detail'), close = dialog.locator('header button');
   await expect(dialog).toHaveAttribute('data-open', 'true');
   await expect(close).toBeFocused();
+  // Media checks can enable the last action between the two keystrokes.
+  const last = dialog.locator('.task-detail-actions button').last();
+  await expect(last).toBeEnabled();
   await close.press('Shift+Tab');
-  expect(await dialog.evaluate(element => element.contains(document.activeElement))).toBe(true);
+  await expect(last).toBeFocused();
   await page.keyboard.press('Tab'); await expect(close).toBeFocused();
   await page.keyboard.press('Escape'); await expect(dialog).toHaveCount(0); await expect(trigger).toBeFocused();
 });

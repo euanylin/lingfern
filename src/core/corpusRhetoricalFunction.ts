@@ -1,5 +1,6 @@
+import { english } from './corpusText';
+import { contextFocus } from './corpusSegments';
 import scopes from '../../content/corpus/c2-rhetorical-function-scopes.json';
-const english = (en: string) => ({ en, 'zh-Hans': en, 'zh-Hant': en });
 export const rhetoricalFunctionOperation = 'choice:rhetorical-function';
 export const rhetoricalFunctionPrompt = 'How do A and B work in this complete context? Choose the account that links each piece of wording to its own specific rhetorical effect.';
 const functions = [
@@ -90,11 +91,8 @@ export function corpusRhetoricalFunction(text: string, seed: number) {
   const scope = [...scopes.reading, ...scopes.listening].find(s => s.text === text);
   if (!scope || scope.parts.length !== 4) return;
   const frames = scope.parts.map(part => {
-    if (!part.contextEvidence.length) return;
-    const spans = [{ start: part.start, end: part.end }, ...part.contextEvidence];
-    if (spans.some(s => !Number.isSafeInteger(s.start) || !Number.isSafeInteger(s.end) || s.start < 0 || s.end <= s.start || s.end > text.length)) return;
-    const focus = text.slice(part.start, part.end);
-    if (text.indexOf(focus) !== text.lastIndexOf(focus)) return;
+    const focus = contextFocus(text, part);
+    if (!focus) return;
     const matches = functions.filter(f => f.focus === focus);
     if (matches.length !== 1) return;
     return { ...matches[0], evidence: { start: part.start, end: part.end }, context: part.contextEvidence.map(s => ({ ...s })) };

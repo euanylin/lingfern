@@ -13,9 +13,8 @@ export function separatePunctuation(text: string) {
     .replace(/(?<=\S)—|—(?=\S)|。+|(?<=\p{L})–|–(?=\p{L})|(?<=\p{L}):(?=\p{L})|(?<=\p{L})[!?]+(?=\p{L})/gu, ' $& ');
 }
 
-// Straight marks may nest in pasted prose. Infer direction only
-// when spacing gives a complete, unambiguous sequence of pairs.
-// Leave ordinary side-by-side quotations and measurements alone.
+// Infer nested straight quotes only from unambiguous, balanced spacing. Preserve adjacent
+// quotes and measurements.
 function nestedDoubleQuotes(input: string) {
   if (!input.includes('"')) return;
   const pairs = new Map<number, string>();
@@ -33,9 +32,8 @@ function nestedDoubleQuotes(input: string) {
   if (nested && !depth) return pairs;
 }
 
-// Disambiguate quotation marks before splitting clitics. A trailing
-// apostrophe on a plural or a name can be internal to the quotation.
-// Use unambiguous delimiters for the chart and retain their spellings.
+// Resolve quote marks before splitting clitics. Preserve trailing apostrophes and original
+// delimiters.
 export function prepareQuotations(input: string) {
   const marks: string[] = [];
   const pairs = nestedDoubleQuotes(input) ?? new Map<number, string>();
@@ -49,9 +47,8 @@ export function prepareQuotations(input: string) {
       else if (mark === '"') quoted = !quoted;
     }
   }
-  // PTB and legacy ASCII enclosures use two characters for one quote.
-  // Match complete pairs before apostrophes. An empty replacement
-  // records the second character without introducing a second terminal.
+  // Match two-character quotes before apostrophes. Map the second character to an empty string
+  // to keep one terminal.
   if (input.includes("''")) {
     const doubled = /(?:^|(?<=[\s(\[{,;:—–]))(''|\x60\x60|")(?:(?!'')[^"\x60\r\n])+''(?=$|[\s.,;:!?)\]}”"—–])/gu;
     for (const { index: i, 0: span, 1: left } of input.matchAll(doubled)) {
@@ -108,9 +105,8 @@ export const bracketPairs: ReadonlyMap<string, string> = new Map([['(', ')'], ['
 export const pairedMarks: ReadonlyMap<string, string> = new Map([...bracketPairs, ['“', '”'], ['‘', '’'], ['"', '"']]);
 const closing = new Map([...pairedMarks, ["'", "'"]]);
 
-// The surface spelling alone cannot tell two adjacent pairs from
-// nested quotation. Use the chart's opening tags, or the source
-// spacing for installed dependency analyses. Keep original words.
+// Use chart tags or original spacing to distinguish adjacent and nested quotations. Preserve
+// surface words.
 function doubleQuoteOpenings(origin: string | RawNode) {
   if (typeof origin === 'string') {
     const pairs = nestedDoubleQuotes(origin);
@@ -130,10 +126,8 @@ export function discourseComment(subject: string, predicate: string) {
     || /^i$/iu.test(subject) && /^mean$/iu.test(predicate);
 }
 
-// In English GUM, a reference after the sentence stop is separate
-// from the clause. Keep the stop on the clause, pair the brackets
-// locally and coordinate consecutive references. Leave inline numbers,
-// ranges and notes with attached content untouched.
+// In English GUM, a sentence-final stop precedes separate bracketed references. Coordinate
+// consecutive references and preserve inline notes.
 function attachFinalReferences(rows: Row[], base: 0 | 1) {
   let start = rows.length;
   while (start >= 3 && rows[start - 1].word === ']' && rows[start - 3].word === '['
@@ -153,9 +147,8 @@ function attachFinalReferences(rows: Row[], base: 0 | 1) {
   }
 }
 
+// Convert automatic heads from zero-based to CoNLL-U indices. Preserve imported edges.
 // https://universaldependencies.org/u/dep/punct.html
-// The chart uses zero-based heads and CoNLL-U uses one-based heads. Only
-// automatic analyses pass here. An imported dependency tree owns its edges.
 export function attachPunctuation(rows: Row[], base: 0 | 1, joined?: ReadonlySet<number>, origin?: string | RawNode,
   policy: 'all' | 'paired' = 'all', reports?: (word: string) => boolean) {
   if (!rows.some(row => row.role === 'punct')) return;
@@ -177,9 +170,8 @@ export function attachPunctuation(rows: Row[], base: 0 | 1, joined?: ReadonlySet
   const stack: number[] = [];
   const boundaries = new Map<string, number>();
   const paired = new Set<number>();
-  // Follow the adjacent word to the highest dependent on this side of
-  // the separator. Its governor must be on the other side. This works
-  // for a full clause as well as for a one-word conjunct.
+  // Find the highest adjacent dependent whose governor lies across the separator, even for
+  // one-word conjuncts.
   function adjacentUnit(mark: number, direction: -1 | 1) {
     let i = mark + direction;
     while (rows[i]?.role === 'punct') i += direction;
@@ -217,9 +209,8 @@ export function attachPunctuation(rows: Row[], base: 0 | 1, joined?: ReadonlySet
     // bracket. For inferred asides still require a complete subtree.
     if (rows.some((row, i) => (i < left || i > right) && row.role !== 'punct' && (aside || row.head - base !== top)
       && row.head - base > left && row.head - base < right)) return;
-    // In "However, after the storm, we left" each leading modifier
-    // has its own comma. Successive clauses can also have independent
-    // separators. Keep the graph's boundaries when it marks both units.
+    // Respect separate chart boundaries for consecutive modifiers or clauses with their own
+    // commas.
     if (aside && policy === 'paired' && rows[left].word === ',') {
       const before = rows[left].head - base;
       const after = rows[right].head - base;
@@ -243,9 +234,8 @@ export function attachPunctuation(rows: Row[], base: 0 | 1, joined?: ReadonlySet
     rows[left].head = rows[right].head = top + base;
     paired.add(left);
     paired.add(right);
-    // A complete utterance can have a stop or reporting comma before
-    // the closing quote. Leave internal attachments and a period
-    // printed inside the quotes of a nominal title alone.
+    // Handle final stops and reporting commas in complete quotes. Keep internal punctuation and
+    // nominal titles intact.
     const end = right - 1;
     if (/^["'“‘]$/u.test(rows[left].word) && /^(?:ccomp|parataxis)$/u.test(rows[top].role)
       && movable(end) && /^(?:[.!?。]+|,)$/u.test(rows[end].word)
@@ -282,20 +272,16 @@ export function attachPunctuation(rows: Row[], base: 0 | 1, joined?: ReadonlySet
     const previous = adjacentUnit(i, -1);
     const following = rows[next]?.role ?? '';
     const preceding = rows[previous]?.role ?? '';
-    // A coordinator or postposed supplement introduces the next unit.
-    // A fronted modifier closes at the comma before the subject. In
-    // "if ..., then ..." the comma can introduce the consequent instead.
+    // Use comma position to distinguish a leading modifier from a new unit or the consequent of
+    // a condition.
     let target = -1;
     if (rows[i].word === ',' && /^["“‘]$/u.test(rows[i + 1].word)
       && rows[rows[i].head - base]?.role === 'parataxis') continue;
-    // Within a single NP, successive uncoordinated amods are
-    // separate dependents of the same noun. The comma closes the
-    // first modifier. An overt coordinator still introduces a conjunct.
+    // Within one NP, attach successive adjectives to the noun unless an overt coordinator
+    // introduces a conjunct.
     if (rows[i].word === ',' && preceding === 'amod' && rows[previous].head - base > i
       && rows.slice(i + 1, rows[previous].head - base).some(row => row.head === rows[previous].head && row.role === 'amod')) target = previous;
-    // The coordinator can precede an entire fronted subordinate
-    // clause. Its closing comma belongs to the modifier, as in
-    // "and when the rain stopped, we left".
+    // Keep the closing comma with the fronted modifier in "and when the rain stopped, we left".
     else if (rows[i].word === ',' && following === 'conj' && /^(?:advcl|obl(?::unmarked)?|advmod)$/u.test(preceding)
       && rows[previous].head - base === next && rows.some((part, j) => part.role === 'cc' && j < previous && part.head - base === next)) target = previous;
     else if (preceding === 'parataxis' && rows[i].word === ',' && /^["“‘]$/u.test(rows[i + 1].word)) target = previous;
@@ -311,9 +297,7 @@ export function attachPunctuation(rows: Row[], base: 0 | 1, joined?: ReadonlySet
     if (!rows.some((row, j) => j !== target && row.role !== 'punct' && row.head - base !== target
       && inside(j) !== inside(row.head - base))) rows[i].head = target + base;
   }
-  // A legacy model can put a separator on the path to the lexical
-  // governor. Lift its dependents after resolving ordinary pauses so
-  // that unrelated commas keep their original clause boundaries.
+  // Resolve ordinary pauses before lifting dependents of a separator on the governor path.
   if (base === 1 && rows.some((row, i) => row.role === 'punct' && heads.has(i))) {
     const freed = new Set<number>();
     for (const row of rows) {

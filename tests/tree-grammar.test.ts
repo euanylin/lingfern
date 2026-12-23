@@ -26,9 +26,7 @@ function shape(diagram: TreeDiagram) {
 
 const draw = (sentence: string) => shape(drawTree(sentence, 'constituency', lookup));
 
-// The checklist names far more structures than one corpus can hold. This table covers every
-// family in it: each sentence must draw in all nine presentations, and the fragments below pin the
-// analyses that were reviewed as correct.
+// Draw each grammar family in nine views and check the reviewed fragments.
 it('draws one representative sentence for every structure family in the checklist', () => {
   const failures: string[] = [];
   for (const { id, sentence } of grammarCases) {

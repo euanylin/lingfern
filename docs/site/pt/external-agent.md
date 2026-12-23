@@ -12,5 +12,7 @@ description: "Crie um convite temporário, compare os códigos e teste a conexã
 
 Copie um novo convite. Confira se o cliente ainda aguarda tarefas e se consegue acessar o endereço exibido. Um cliente remoto em geral não alcança a prévia local do computador.
 
+Se as instruções copiadas não incluírem um tíquete, use um cliente com suporte nativo a MCP e OAuth. O modelo de referência não contém um convite.
+
 > [!TIP]
 > Mantenha o convite em sigilo como uma credencial temporária. O pareamento permite processar tarefas enviadas. Ler registros salvos de atividades exige autorização separada e compartilhamento explícito.

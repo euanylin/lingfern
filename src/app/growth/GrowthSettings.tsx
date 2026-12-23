@@ -14,8 +14,8 @@ import Studio from './Studio';
 
 type Props = {profileId:string;locale:Locale;entries:()=>ActivityEntry[];onApply:(keyboard:boolean)=>void};
 
-// A visit owns one immutable starting revision. Only the learning data is live.
-// New artwork from another tab is resolved at commit, never over an open draft.
+// Keep the visit's initial artwork revision. Resolve cross-tab edits on save while learning
+// data stays live.
 export function GrowthSettings({profileId,locale,entries,onApply}:Props){
   const [initial,setInitial]=useState<Garden>();
   const [lookups,setLookups]=useState<number>();

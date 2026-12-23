@@ -243,8 +243,8 @@ function checkedProjection(result:ProjectedTree, source:string, form:TreeForm) {
   return {...result,...projection(result),readings};
 }
 
-// Planning is also used for the focused input hint. Only run() loads an
-// engine. An absent run is the sole unsupported case; errors stay local.
+// Input hints use planning. Only run() loads engines, and only its absence signals unsupported
+// input.
 export function createTreeAnalyzerSession(worker:AnalysisWorker, registry = analyzers, options?:TreeEngineOptions) {
   const syntax = createRunner<SyntaxInput,ProjectedTree>(worker,options);
   const morphology = createRunner<WordInput,TreeDiagram[]>(worker);

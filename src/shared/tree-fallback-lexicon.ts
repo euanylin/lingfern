@@ -1,7 +1,7 @@
 import { decodePos, lemmaCandidates, posLookup, type WordNetPos } from './wordnet-pos';
 
-// Each headword is stored once. The tagger still uses dominant readings for its
-// grammatical shortcuts and can consult all four sense counts in ambiguous contexts.
+// Store each headword once. Use dominant readings for shortcuts and all four sense counts for
+// ambiguity.
 export function buildFallbackLexicon(groups: [number, string][], exceptions: Record<string, string[]>, objectCodes: string) {
   const buckets = new Map<string, Record<string, number>>();
   const sets = { noun: new Set<string>(), verb: new Set<string>(), adjective: new Set<string>(), adverb: new Set<string>() };

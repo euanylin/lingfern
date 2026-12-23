@@ -8,9 +8,9 @@ import { SettingsHeading } from '../SettingsNavigation';
 import { copy } from '../i18n';
 import { McpSettingsCard } from './AssistantMcp';
 import { ModelSettings } from './ModelSettings';
-import { chooseApiModel, credentialName, saveApiModels, useApiSettings } from './useApiSettings';
+import { chooseApiModel, credentialName, modelOption, saveApiModels, useApiSettings } from './useApiSettings';
 import { boundCredential } from './credentials';
-import { modelLabel, modelName } from './agent';
+import { modelName } from './agent';
 import { apiCopy } from './copy';
 import '../writing/writing.css';
 import '../writing/assistant.css';
@@ -25,7 +25,7 @@ export function ApiSettings({ profileId, locale }: { profileId: string; locale: 
   const [saving, setSaving] = useState(false), [error, setError] = useState(false);
   const { reading, listening } = messages('firstRun_firstRunCopy')[locale];
   const names = { writing: t.title, reading, listening };
-  const options = api.available.map(({ item, id, credential }) => ({ value: id, label: item.provider==='mcp' ? modelLabel(item,api.available) : item.model + ' · ' + credentialName(credential) }));
+  const options = api.available.map(choice => modelOption(choice, api.available));
   function choose(feature: ApiFeature | undefined, value: string) {
     setSaving(true); setError(false);
     void chooseApiModel(profileId, feature, value === useDefault ? undefined : value).catch(() => setError(true)).finally(() => setSaving(false));

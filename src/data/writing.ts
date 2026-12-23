@@ -9,6 +9,8 @@ export type WritingRails = { documents: boolean; assistant: boolean; last?: 'doc
 export type WritingView = { removedSkills?: string[]; rails?: WritingRails; profileId: string; selected?: string; toolbarHidden?: boolean; left?: number; right?: number };
 
 export const writingPositionKey = (profileId: string) => 'lingfern-writing-position-v1:' + profileId;
+export const pendingViewKey = (profileId: string, field: 'rails' | 'selected') =>
+  `lingfern-writing-pending-${field}:${profileId}`;
 const documents = db.table('writingDocuments') as Table<Row, [string, string]>;
 const versions = db.table('writingVersions') as Table<Row, [string, string, string]>;
 const extensions = db.table('writingExtensions') as Table<WritingExtension & { profileId: string }, [string, string]>;
@@ -99,9 +101,8 @@ export async function restoreWriting(profileId: string, raw: unknown) {
 export async function saveWritingEdits(profileId: string, changes: { id: string; expected?: string; content: WritingContent }[], guard?: () => void) {
   return db.transaction('rw', documents, versions, syncClocks, async () => {
     const saved: WritingRevision[] = [];
-    // The transaction can be waiting behind another tab. Recheck ownership
-    // inside it, including after the last write so cancellation rolls back
-    // the versions and documents together.
+    // Recheck ownership inside the transaction and after the last write so cancellation rolls
+    // back history and documents together.
     guard?.();
     for (const change of changes) {
       saved.push(await saveWriting(profileId, change.id, change.expected, change.content, true));
@@ -111,16 +112,17 @@ export async function saveWritingEdits(profileId: string, changes: { id: string;
   });
 }
 
-// Purge only trashed rows and their local history.
-export async function purgeWriting(profileId: string, ids: string[]) {
+// A document can be restored, edited and trashed again while confirmation is open.
+export async function purgeWriting(profileId: string, targets: readonly Pick<WritingRevision, 'id' | 'revision'>[]) {
   const bases = db.table('writingSyncBase');
   return db.transaction('rw', [documents, versions, bases, syncClocks, settings, db.table('syncEvents')], async () => {
     if ((await syncClocks.get(profileId))?.deleted) throw new Error('PROFILE_DELETED');
     let removed = 0;
-    for (const id of new Set(ids)) {
+    for (const { id, revision } of targets) {
       const row = await documents.get([profileId, id]);
       if (!row) continue;
       if (!row.deleted) throw new Error('WRITING_NOT_TRASHED');
+      if (row.revision !== revision) throw new Error('WRITING_CONFLICT');
       await documents.delete([profileId, id]);
       await removeTargetChats({ profileId, area: 'writing', target: id });
       await versions.where('[profileId+id]').equals([profileId, id]).delete();

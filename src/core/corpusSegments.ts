@@ -17,3 +17,28 @@ export function sentenceSegments(text: string) {
   }
   return merged;
 }
+
+export function uniqueQuoteSpan(text: string, quote: string) {
+  const start = text.indexOf(quote);
+  return start >= 0 && start === text.lastIndexOf(quote) ? { start, end: start + quote.length } : undefined;
+}
+
+type Span = { start: number; end: number };
+export type ContextPart = Span & { contextEvidence: Span[] };
+
+export function contextFocus(text: string, part: ContextPart) {
+  if (!part.contextEvidence.length) return;
+  for (const { start, end } of [part, ...part.contextEvidence]) {
+    if (!Number.isSafeInteger(start) || !Number.isSafeInteger(end) || start < 0 || end <= start || end > text.length) return;
+  }
+  const focus = text.slice(part.start, part.end);
+  return uniqueQuoteSpan(text, focus) ? focus : undefined;
+}
+
+export function sentenceEvidence(text: string, part: Span, cue?: RegExp) {
+  if (!cue) return [];
+  return sentenceSegments(text.slice(part.start, part.end)).filter(s => cue.test(s.segment)).map(({ index, segment }) => ({
+    start: part.start + index + segment.length - segment.trimStart().length,
+    end: part.start + index + segment.trimEnd().length,
+  }));
+}

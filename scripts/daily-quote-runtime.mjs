@@ -7,8 +7,7 @@ assert(args.every(arg => arg === '--check'), 'Unsupported daily quote runtime op
 const check = args.includes('--check');
 const sourceBytes = await readFile('content/daily-quotes.json');
 const catalogue = JSON.parse(sourceBytes);
-// Short bibliographic labels are keyed by the matching edition, never by the Wikiquote topic.
-// Use individual records for speeches, quoted sources and exceptions within a volume.
+// Key short citations by edition. Record speeches, quotations and exceptions separately.
 const credits = JSON.parse(await readFile(new URL('./daily-quote-credits.json', import.meta.url), 'utf8'));
 function quoteCredit(id, { workId, subwork }) {
   const individual = credits.quotes[id.slice(-16)];

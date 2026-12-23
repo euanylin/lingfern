@@ -4,7 +4,7 @@ import { createHash } from 'node:crypto';
 import { afterEach, expect, it, vi } from 'vitest';
 import { unzipSync, strFromU8 } from 'fflate';
 import { loadCorpus } from '../src/data/corpus';
-import { communityPacks } from '../src/data/db';
+import { communityPacks, type CommunityPackageRecord } from '../src/data/db';
 import { inspectCommunityPack } from '../src/data/communityPack';
 import { sourcePacks } from '../src/data/sourcePacks';
 import { regressionSourcePacks, readSourcePackFixture } from './fixtures/source-pack-regression';
@@ -151,15 +151,22 @@ it('withholds rejected roots from every installed-source loader without deleting
   } finally { await communityPacks.where('profileId').equals(profileId).delete(); }
 });
 
+function listeningCopy(pack: Pick<CommunityPackageRecord, 'hash' | 'spoken'>, hash: string) {
+  const spoken = structuredClone(pack.spoken!);
+  spoken.communityPackageId = hash;
+  for (const record of spoken.records) {
+    for (const clip of record.clips) clip.audio.src = clip.audio.src.replace(pack.hash, hash);
+  }
+  return { hash, spoken };
+}
+
 it('uses the current site listening edition for new practice while retaining older media records', async () => {
   const { loadSpokenCorpora } = await import('../src/data/corpus');
   const profileId = 'listening-edition-regression';
   const entry = sourcePacks.find(pack => pack.skill === 'listening')!;
   const pack = await inspectCommunityPack(new Uint8Array(readFileSync('public' + entry.path)));
   const oldHash = 'f'.repeat(64);
-  const old = { ...pack, hash: oldHash, spoken: { ...pack.spoken!, communityPackageId: oldHash,
-    records: pack.spoken!.records.map(record => ({ ...record, clips: record.clips.map(clip => ({ ...clip,
-      audio: { ...clip.audio, src: clip.audio.src.replace(pack.hash, oldHash) } })) })) } };
+  const old = { ...pack, ...listeningCopy(pack, oldHash) };
   try {
     await communityPacks.put({ ...old, profileId, state: 'ready', installedAt: '2026-10-01T00:00:00.000Z' });
     expect(await loadSpokenCorpora(profileId)).toEqual([]);
@@ -184,25 +191,19 @@ it('loads the complete expanded site catalogue without raising the custom-packag
     }
     expect(await loadSpokenCorpora(profileId)).toHaveLength(entries.length);
     for (const entry of retainedListeningPacks.records) {
-      const current = entries.find(pack => pack.id.startsWith(entry.id.slice(0, entry.id.lastIndexOf('-') + 1)))!;
-      const pack = await inspectCommunityPack(new Uint8Array(readFileSync('public' + current.path)));
-      // Test retained identity separately from original-archive conservation.
-      const spoken = structuredClone(pack.spoken!);
-      spoken.communityPackageId = entry.sha256;
-      for (const record of spoken.records) for (const clip of record.clips) clip.audio.src = clip.audio.src.replace(pack.hash, entry.sha256);
-      await communityPacks.put({ ...pack, id: entry.id, hash: entry.sha256, spoken, profileId,
-        state: 'ready', installedAt: '2026-10-13T00:00:00.000Z' });
+      const prefix = entry.id.slice(0, entry.id.lastIndexOf('-') + 1);
+      const current = entries.find(pack => pack.id.startsWith(prefix))!;
+      const pack = (await communityPacks.get([profileId, current.sha256]))!;
+      // Reuse the verified content under the retained identity.
+      await communityPacks.put({ ...pack, ...listeningCopy(pack, entry.sha256), id: entry.id, installedAt: '2026-10-13T00:00:00.000Z' });
     }
-    const sample = (await communityPacks.where('profileId').equals(profileId).toArray())[0];
-    for (let index = 0; index < 100; index++) {
-      const hash = index.toString(16).padStart(64, '0'), spoken = structuredClone(sample.spoken!);
-      spoken.communityPackageId = hash;
-      for (const record of spoken.records) for (const clip of record.clips) clip.audio.src = clip.audio.src.replace(sample.hash, hash);
-      await communityPacks.put({ ...sample, profileId, id: `custom-limit-${index}`, hash, spoken });
-    }
+    const sample = (await communityPacks.where('profileId').equals(profileId).first())!;
+    const addCustom = (index: number) => communityPacks.put({
+      ...sample, ...listeningCopy(sample, index.toString(16).padStart(64, '0')), id: `custom-limit-${index}`,
+    });
+    for (let index = 0; index < 100; index++) await addCustom(index);
     expect(await loadSpokenCorpora(profileId)).toHaveLength(entries.length + retainedListeningPacks.records.length + 100);
-    await communityPacks.put({ ...sample, id: 'custom-limit-100',
-      hash: (100).toString(16).padStart(64, '0') });
+    await addCustom(100);
     await expect(loadSpokenCorpora(profileId)).rejects.toThrow('CORPUS_LIMIT');
   } finally { await communityPacks.where('profileId').equals(profileId).delete(); }
 }, 30000);

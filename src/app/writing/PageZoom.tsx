@@ -318,8 +318,7 @@ export function PageZoom({ zoom, setZoom, auto, isFit, levels = presets }: {
     const controller = new AbortController();
     const options = { passive: false, signal: controller.signal };
     area.addEventListener('wheel', wheel, options);
-    // A first finger can land on an image or table resize handle before
-    // touchstart reports the pair. Cancel its drag before it can edit the file.
+    // Cancel the first finger's resize drag when a second finger starts a pinch.
     let firstTouch: PointerEvent | undefined;
     window.addEventListener('pointerdown', event => {
       if (event.pointerType !== 'touch' || !event.composedPath().includes(area)) {

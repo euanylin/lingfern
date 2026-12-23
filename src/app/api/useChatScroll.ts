@@ -23,8 +23,8 @@ export function useChatScroll(visible: boolean, running: boolean, latest: object
     const finished = !running && pending.current;
     const arrived = finished && latest && finished.previous !== latest;
     if (!running) pending.current = undefined;
-    // Start a tall answer at its first line. Leave room for the preceding
-    // question when it fits, and never steal a reader's place in older turns.
+    // Start tall replies at the top, keeping the question visible if possible. Preserve scroll
+    // position in older turns.
     const replies = arrived && view.querySelectorAll<HTMLElement>(':scope > [data-role="assistant"]');
     let reply = replies ? replies[replies.length - 1] : finished
       ? view.querySelector<HTMLElement>(':scope > .writing-feedback') : undefined;

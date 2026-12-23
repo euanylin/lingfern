@@ -38,11 +38,18 @@ Il nome del prodotto viene visualizzato in base alla lingua impostata nella inte
 
 [Aggiornamento riassuntivo](../../../src/data/progress.ts) utilizza solamente le risposte valide nel archivio attuale. Effettua il raggruppamento per esercizio, materiale e identificativo del quesito, con peso sul campo di risposta del quesito. Completare un esercizio standard vale 1 unità; in caso di incompletitudine, viene applicato un calcolo proporzionale. Completare completamente un test vale 3 unità. Ogni query storica valida viene conteggiata separatamente per 0.02, con un massimale complessivo di 1. Dopo aver eliminato i record di apprendimento e riprogettato, il valore delle unità non aumenta se si cambia l'aspetto, si sincronizza il record o si riproduce l'anteprima.
 
-| Unità di apprendimento | 0 | 1 | 3 | 8 | 16 | 32 | 44 | 56 | 68 | 80 |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Tempo della creazione | 0 | 0.2 | 0.4 | 0.6 | 0.8 | 1 | 1.25 | 1.5 | 1.75 | 2 |
-| Felce di Boston | Germoglio a riccio | Stelo alto | Prima fronda | Nuove fronde | Fronda a strati | Felce adulta | Alba di primavera | Ombra d’estate | Rugiada autunnale | Luce d’inverno |
-| Volpe a nove code | Cucciolo | Primi passi | Coda alzata | Nuovi motivi | Manto folto | Nove code | Alba di primavera | Ombra d’estate | Rugiada autunnale | Luce d’inverno |
+| Unità di apprendimento | Tempo della creazione | Felce di Boston | Volpe a nove code |
+| --- | --- | --- | --- |
+| 0 | 0 | Germoglio a riccio | Cucciolo |
+| 1 | 0.2 | Stelo alto | Primi passi |
+| 3 | 0.4 | Prima fronda | Coda alzata |
+| 8 | 0.6 | Nuove fronde | Nuovi motivi |
+| 16 | 0.8 | Fronda a strati | Manto folto |
+| 32 | 1 | Felce adulta | Nove code |
+| 44 | 1.25 | Alba di primavera | Alba di primavera |
+| 56 | 1.5 | Ombra d’estate | Ombra d’estate |
+| 68 | 1.75 | Rugiada autunnale | Rugiada autunnale |
+| 80 | 2 | Luce d’inverno | Luce d’inverno |
 
 La [sequenza temporale](../../../src/growth/progress.ts) usa l’interpolazione lineare tra una soglia e l’altra. L’anteprima automatica mostra la crescita fino alla maturità in 8 secondi, poi cambia stagione ogni 1,6 secondi. Ogni creazione definisce le proprie fasi tra 0 e 1. I compagni predefiniti ne hanno cinque o sei. Raggiungono la maturità a 32 unità e continuano a crescere per quattro stagioni di 12 unità ciascuna. Da 80 unità in poi mantengono la forma «Luce d’inverno» e le stagioni continuano ad alternarsi sullo sfondo. Puoi rivedere l’anteprima dall’inizio senza modificare la cronologia di apprendimento.
 

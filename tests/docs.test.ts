@@ -69,6 +69,26 @@ it('publishes matching Markdown tutorials with local screenshots, stable section
   }
 });
 
+it('keeps PDF guidance and model controls consistent across the reading editions', () => {
+  const items = catalogue();
+  for (const locale of languages) {
+    const t = labels(locale);
+    const read = (slug: string) => article(items.find(item => item.slug === slug)!, locale, t).markdown;
+    const guide = read('guide'), files = read('files'), writing = read('writing');
+    for (const text of [guide, files, writing]) {
+      expect(text, locale).toContain('OCR');
+      for (const line of text.split('\n').filter(line => line.includes('PDF'))) {
+        expect(line, locale).not.toMatch(/\b(?:250|24|2[,. ]000[,. ]000|200[,. ]000)\b/);
+      }
+    }
+    for (const text of [read('api'), writing]) {
+      const picker = text.split('\n').find(line => line.includes('**API**'));
+      expect(picker, locale).toContain('Chat Completions');
+      expect(picker, locale).toContain('Responses');
+    }
+  }
+});
+
 it('escapes raw HTML, supports inline labels in CJK, and rejects invalid or unsafe Markdown', () => {
   const t = labels('en');
   const render = (markdown: string) => {
@@ -80,6 +100,9 @@ it('escapes raw HTML, supports inline labels in CJK, and rejects invalid or unsa
   expect(plain(render('Open [Today](/today), then **Reading**.'))).toBe('Open Today, then Reading.');
   expect(render('- **見出し**　説明 `例　文`')).toContain('<strong>見出し</strong> 説明 <code>例　文</code>');
   expect(render('<script>throw 1</script>')).not.toContain('<script>');
+  const table = render('| **Tool** | "A" & B | Result |\n|---|---|---|\n| One | Two | Three |');
+  expect(table).toContain('data-label="&quot;A&quot; &amp; B"');
+  expect(plain(table)).toBe('Tool "A" & B Result One Two Three');
   expect(render('## Test {#one}\n\n$1+2$[^a]\n\n[^a]: More')).toContain('id="note-a"');
   expect(render('<a id="试一试"></a>\n\n## 选择形象')).toContain('<h2 id="试一试">选择形象');
   expect(render('> [!WARNING]\n> Check the file.')).toContain(`class="callout warning"><strong>${t.warning}</strong>`);
@@ -97,10 +120,14 @@ it('searches localised text, indexes sections and respects distinct graphemes', 
   expect(search('ar', 'جَرِّبْ إِعْدَادَات اللُّغَة', 'اعدادات اللغة')).toHaveLength(1);
   expect(search('zh-Hant', '備份與資料復原', '備份 復原')).toHaveLength(1);
   expect(search('ja', 'カバン', 'カハン')).toHaveLength(0);
+  const longQuery = 'a'.repeat(159) + 'e\u0301';
+  expect(search('en', longQuery, longQuery)).toHaveLength(1);
   expect(search('hi', 'किताब', 'कताब')).toHaveLength(0);
   expect(search('en', 'Test appears in this section.', 'Test')[0]).toMatchObject({ id: '', heading: '', text: 'A' });
   const paragraph = 'Initial context. '.repeat(15) + 'Choose your companion. Another step.';
   expect(search('en', paragraph, 'companion')[0]).toMatchObject({ id: 'detail', text: 'Choose your companion.' });
+  const emoji = 'Initial context. '.repeat(15) + '🪴 Choose your companion. Another step.';
+  expect(search('en', emoji, '🪴')[0]?.text).toBe('🪴 Choose your companion.');
   const words = 'tutorial '.repeat(24) + 'companion ' + 'tutorial '.repeat(26);
   expect(search('en', words, 'companion')[0]?.text).toMatch(/^…tutorial .*companion .*tutorial…$/);
   const chinese = '先选择形象。'.repeat(40) + '点击枫树的缩略图。拖动滑块。';

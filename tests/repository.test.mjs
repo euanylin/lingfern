@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, globSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { test } from 'node:test';
+import { marked } from 'marked';
 import { checkReleaseConfig } from '../scripts/release-config.mjs';
 import { allowed } from '../scripts/release-files.mjs';
 import { teachingGoals } from '../scripts/teaching-coverage.mjs';
@@ -123,8 +124,15 @@ test('all language guides retain the same public destinations and isolate local 
     }
     assert(guide.includes(labels.api.grade), file);
     assert.deepEqual(routes(guide), expected, file);
-    const translations = [...guide.matchAll(/<a href="([^"]+\.md)"/g)].map(([, path]) => join(dirname(file), path));
+    const languages = guide.match(/<a id="readme-languages"><\/a>\s*<details>([\s\S]*?)<\/details>/)?.[1] ?? '';
+    const translations = [...languages.matchAll(/<a href="([^"]+\.md)"/g)].map(([, path]) => join(dirname(file), path));
     assert.deepEqual(translations.sort(), guides, file);
+    const contents = guide.match(/<a id="readme-contents"><\/a>\s*<details>([\s\S]*?)<\/details>/)?.[1] ?? '';
+    const sections = [...guide.matchAll(/<a id="(readme-[\w-]+)"><\/a>\s*#{2,3} (.+)/g)];
+    assert.deepEqual([...contents.matchAll(/\[([^\]]+)\]\(#(readme-[\w-]+)\)/g)].map(m => [m[2], m[1]]),
+      sections.map(([, id, title]) => [id, title]), file + ' contents');
+    // The site reader has extra CJK emphasis rules that GitHub does not use.
+    assert.doesNotMatch(marked.parse(guide, { gfm: true }), /\*\*/, file + ' unparsed emphasis');
     assert(guide.includes('writing.md#github-sync)'), file);
     assert(guide.includes('writing-docx.md)'), file);
     assert(!guide.includes('Lingfern ' + version) && !guide.includes('Lingfern v' + version), file);

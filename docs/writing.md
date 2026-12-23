@@ -26,7 +26,9 @@ When reloading the same tab at the same size, Writing can show a noninteractive 
 
 ## Storage and exchange
 
-Open a file from the **File** menu or drop it on the workspace. Choose **Save as** to export the active document. The export reads the stored document when you confirm, including any pending draft text in this tab. If the paginated editor cannot save pending changes, use the recovery controls shown in the editor.
+Open a file from the **Files** menu or drop it on the workspace. Choose **Save as** to export the active document. The export reads the stored document when you confirm, including any pending draft text in this tab. If the paginated editor cannot save pending changes, use the recovery controls shown in the editor.
+
+Long document titles are shortened in the suggested download name and given a short identifier. The title in Writing stays the same.
 
 | Format | Import and export |
 | --- | --- |
@@ -36,8 +38,10 @@ Open a file from the **File** menu or drop it on the workspace. Choose **Save as
 | DOCX and DOC | Open a DOCX directly or import a Word 97–2003 DOC as a local DOCX copy. Keep the original DOC for reference. Choose DOCX for further editing or DOC for older versions of Word. [Word compatibility](writing-docx.md) |
 | OpenDocument (`.odt`) | Exchange basic headings, table headers and inline bold, italic, underline and strikethrough. Check complex page styles, revisions and merged table layouts in the receiving application. |
 | RTF | Import extracts Unicode text, escaped text in common Windows code pages, typographic punctuation and supported embedded images. Export carries basic formatting. |
-| PDF | Import extracts the text layer from up to 250 pages. Run OCR separately on scanned files. **Print / Save PDF** opens the browser's print dialog. |
+| PDF | When you import a PDF or attach it to the assistant, Lingfern reads its text layer page by page. There is no fixed limit on file size, page count or total text extracted. Run OCR on scanned pages first. **Print / Save as PDF** opens the browser’s print dialog. |
 | ZIP | Import Markdown, text and HTML archives. The document rail exports current drafts as Markdown. |
+
+Large PDFs need enough memory and local storage. If the text exceeds the request size or the model’s context window, open the PDF in Writing and select the passage you want to send.
 
 Save text inputs as UTF-8 or UTF-16 with a byte order mark for UTF-16. Invalid byte sequences stop the import. Convert other encodings before importing them.
 
@@ -107,7 +111,7 @@ Writing checks the document revision before applying an edit. If the text change
 
 In **[Settings → AI assistant](https://lingfern.com/settings/assistant)**, choose an API model or [connect an external agent](#use-an-external-agent-over-mcp). Both work in Writing, structure trees, Today’s companion and practice grading.
 
-Choose a provider and enter its key. For OpenAI and compatible providers, expand **API** to choose Chat Completions or Responses. The choice applies to every model bound to that credential. Add a separate entry to use another protocol. Existing entries use Chat Completions.
+For OpenAI and compatible providers, choose Chat Completions or Responses from the **API** menu to match your provider. The protocol applies to all models using this key. To use both protocols, save a separate entry for each. If no protocol is set, Lingfern uses Chat Completions.
 
 | Service | Connection |
 |---|---|
@@ -116,11 +120,11 @@ Choose a provider and enter its key. For OpenAI and compatible providers, expand
 | Google | Gemini GenerateContent with `x-goog-api-key`. Choose a model that supports generation. |
 | Custom | Enter the public HTTPS prefix, for example `https://gateway.example/v1`. Lingfern adds `/models`, `/chat/completions` or `/responses`. Omit these suffixes, credentials, queries and fragments. Choose Bearer, `api-key` or `x-api-key` for both discovery and generation. Arbitrary headers and URL-based keys are unsupported. |
 
-For [DeepSeek](https://api-docs.deepseek.com/), choose **Custom**, enter `https://api.deepseek.com`, use Bearer with Chat Completions and select a model from the returned catalogue. Manual IDs and services that return only names have no inferred reasoning levels or Fast mode.
+For [DeepSeek](https://api-docs.deepseek.com/), choose **Custom (OpenAI compatible)**, enter `https://api.deepseek.com`, use Bearer with Chat Completions and select a model from the returned catalogue. Manual IDs and services that return only names have no inferred reasoning levels or Fast mode.
 
 Open a saved key to check its model list in the background. Reopening the same key keeps its last list visible during the check. **Fetch available models** requests a fresh list of up to 200 model IDs. Anthropic and Google catalogues can span up to 20 pages. Select models or enter a model ID manually if the service omits it. The profile holds up to 24 API models. Choose a default and optional overrides for Writing, Reading and Listening. Review the destination before confirming reuse of a key at a changed URL.
 
-Expand **Test generation** under **Model assignments** or in the assistant’s model settings. Select a saved API model or an active external model and choose the test. Each run can consume quota. The checks use synthetic input without documents, attachments or chat history.
+Expand **Test generation** under **Models by feature** or in the assistant’s model settings. Select a saved API model or an active external model and choose the test. Each run can consume quota. The checks use synthetic input without documents, attachments or chat history.
 
 - **Text reply** checks a random string through the Writing route.
 - **Tool arguments only** checks one proposed call with an exact argument. The test supports native calls and JSON plans. It does not contact a tool server.
@@ -159,7 +163,7 @@ If a key is missing or unreadable, restore its encrypted backup or add a key and
 
 ### Reading and Listening feedback
 
-After submitting a practice session, open **AI grading** to grade remaining open responses or select **Grade this question** beside an answer. This requires a network connection and a configured model. The selected API provider or external agent receives the submitted answer, relevant source text or transcript, question, grading criteria, reference answer and explanation. The result shows points and a short reason for each criterion. The model can flag insufficient evidence. Lingfern checks the returned question IDs, criterion counts and permitted scores before saving a batch. Invalid native tool arguments can trigger one retry. An invalid batch leaves saved feedback intact. You can retry a single question or cancel a request. Saved feedback stays in local history and the profile ZIP. Built-in feedback and self-assessment remain available offline. Test mode excludes AI grading.
+After submitting a practice session, open **AI grading** to grade remaining open responses or select **Grade this answer** beside an answer. This requires a network connection and a configured model. The selected API provider or external agent receives the submitted answer, relevant source text or transcript, question, grading criteria, reference answer and explanation. The result shows points and a short reason for each criterion. The model can flag insufficient evidence. Lingfern checks the returned question IDs, criterion counts and permitted scores before saving a batch. Invalid native tool arguments can trigger one retry. An invalid batch leaves saved feedback intact. You can retry a single question or cancel a request. Saved feedback stays in local history and the profile ZIP. Built-in feedback and self-assessment remain available offline. Test mode excludes AI grading.
 
 For a comment on one question, expand **Ask AI**, select a request, review the checked sections and choose **Send preview and ask**. The button names the recipient. The request includes the selected text and required source credits, without the rest of the lesson or earlier chat. To omit quoted evidence, uncheck the feedback section too. You can cancel, discard the reply or save it as a note. This action does not score the answer. Copy, download and manual feedback import remain available without a model.
 
@@ -219,7 +223,7 @@ To let an external client read a shared practice snapshot, follow the [MCP clien
 Choose **Connect** in Settings to inspect the advertised tools, resources and prompts. In a Writing, tree, companion or grading assistant you can also use them. Discovery reads up to 20 pages and 500 entries per category. Discovery can reconnect once if a session expires or the list changes mid-read. Use **Connect** to refresh later changes. **Disconnect** releases the session and clears the temporary token.
 
 - **Manual use** works without a model. Select an operation, review the arguments and run it. Inspect the result before attaching it to your next request.
-- **Draft arguments** sends one selected tool definition to the current model or paired agent for one additional request. Edit the proposed arguments before execution if needed.
+- **Draft arguments with AI on the next request** sends one selected tool definition to the current model or paired agent for one additional request. Edit the proposed arguments before execution if needed.
 - **Offer for the next request** lets the model choose from the checked tools. Open another server to include its tools. Up to 12 definitions fit, subject to the context limit. Each tool has its own alias. The model can propose several calls at once or request follow-up calls using earlier results. The planner uses up to three extra model rounds and six calls. A separate final request performs the page task.
 
 Check the server address, tool and outgoing values before each run. Approve the result separately before sending it back. Calls run in order. The planner blocks repeated calls with identical arguments. In bulk grading only the first batch informs planning and all batches receive the approved reference. Regeneration and automatic repairs never rerun a tool. A cancellation stops further steps. A remote write may already have happened, so check the remote service before repeating one.

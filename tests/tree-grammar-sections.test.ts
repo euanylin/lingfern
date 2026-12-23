@@ -10,8 +10,7 @@ import { relativeCases, nonFiniteCases, adverbialCases } from './fixtures/tree-r
 import { conditionalCases, comparisonCases, coordinationCases, inversionCases, discourseCases } from './fixtures/tree-cond-comp-coord-inv-disc-cases';
 import { resolvePos, type WordNetPos } from '../src/shared/wordnet-pos';
 
-// Sections 2-9 of the maintainer's checklist (67-775). Each sentence is only a probe: the parser
-// has to draw all nine forms from its rules, never from a per-sentence entry.
+// Checklist 67–775 probes all nine views using grammar rules alone.
 const letters = [...'abcdefghijklmnopqrstuvwxyz0'];
 const buckets = new Map(letters.map(letter => [letter, JSON.parse(readFileSync(`public/dictionary/oewn-2025/pos-${letter}.json`, 'utf8')) as Record<string, number>]));
 const forms = JSON.parse(readFileSync('public/dictionary/oewn-2025/forms.json', 'utf8')) as Record<string, string[]>;

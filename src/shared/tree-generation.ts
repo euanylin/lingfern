@@ -35,9 +35,8 @@ function simplified(tree:TreeDiagram) {
   return {...tree,...flatten(simplify(root))};
 }
 
-// Only assistant graphs use canonical numeric coindices. Keep the author's
-// spelling for manual bracket input. Resolve every gap before projection,
-// so letter and Penn chains also survive conversion to lower copies.
+// Normalize only assistant coindices. Resolve gaps before projection to preserve letter and
+// Penn chains.
 function restoreAssistantChains(tree:TreeDiagram) {
   if (tree.nodes.some(n=>/_[1-9]/u.test(n.label))) restoreWrittenMovements(tree);
   indexWrittenPairs(tree,writtenPairs(tree));
@@ -67,9 +66,8 @@ export function conformGeneration(tree:TreeDiagram, config:TreeTheory, persist:b
   const problem=analysisIssue(tree,config);
   if (!problem) return tree;
   if (tree.form==='feature' || tree.form==='ccg' || tree.form==='ast') throw new PlanError('TREE_RULE',problem);
-  // Preserve a correct finished analysis. For neutral or partial analyses
-  // try the same reversible projection as the theory panel, then inspect it
-  // again. A successful graph conversion alone does not prove conformance.
+  // Preserve conforming trees. Recheck partial analyses after projection because conversion
+  // alone cannot prove conformance.
   const base={...tree,...(config.mode==='syntax' && projectionSource(tree,config)),form:config.mode==='syntax' ? 'constituency' as const : undefined,
     analysis:{...tree.analysis!,theory:undefined}};
   let projected:TreeDiagram;

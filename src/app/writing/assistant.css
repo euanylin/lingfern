@@ -405,7 +405,7 @@
 }
 .writing-compose-actions > .writing-stop svg { fill: currentColor; }
 .writing-panel .writing-chat-compose > textarea:is(:focus,:focus-visible), .writing-panel .writing-chat-compose > textarea {
-  min-height: 42px; max-height: min(240px, calc(var(--writing-viewport-height, 100dvh) * .32)); resize: none; padding: 7px 8px; border: 0;
+  min-height: 42px; max-height: min(240px, calc(var(--writing-viewport-height, 100dvh) * .32)); resize: none; padding: calc((42px - 1lh) / 2) 8px; border: 0;
   outline: 0; box-shadow: none; background: transparent; overflow-y: auto; line-height: 1.6;
 }
 [data-writing-keyboard=compact] .writing-chat:has(.writing-chat-compose:focus-within) { overflow-y: auto; }

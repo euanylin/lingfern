@@ -18,9 +18,8 @@ function read(name) {
 const stats={};
 function count(label){stats[label]=(stats[label]??0)+1}
 
-// Independent evidence for Indonesian (1) and Standard Malay (2).
-// The MALINDO source "Kamus" combines both dictionaries. It does not
-// identify the language. A missing Wordnet entry is not a negative label.
+// MALINDO's "Kamus" combines both dictionaries. A missing WordNet entry cannot rule out either
+// language.
 const lexicon=new Map();
 for(const [id,code] of [[1,'ind'],[2,'zsm']]){
   for(const line of read('wn-data-'+code+'.tab')){
@@ -65,9 +64,8 @@ for(const line of read('malindo_dic_2024.tsv')){
   inventory.push(row);
 }
 
-// An isolated Wordnet gloss may have several classes or omit a stem
-// altogether. Use other checked forms only in the same language. Require
-// the attested stem and its exact forward spelling for all three cues.
+// Use same-language evidence for ambiguous WordNet glosses. Require an attested stem and exact
+// forward spelling.
 const usage={Act:new Map(),Sup:new Map(),Rpl:new Map()};
 const attested=new Map();
 function remember(map,key,mask) {
@@ -163,9 +161,8 @@ function paths(base,marks,word,stems,id) {
   return found;
 }
 
-// Prefer the order whose intermediate is a checked form of this very
-// root or its transitive stem. A reduplicant or a free negator need not
-// occur separately. Unsupported orders can be shown only as tentative.
+// Prefer an attested intermediate of the same root or transitive stem. Mark unsupported orders
+// as tentative.
 function missingHost(base,path,id) {
   for(let i=1;i<path.length-2;i+=2) {
     if(/^(?:R|Pair|Echo|tak|tidak)/.test(path[i]))continue;
@@ -240,14 +237,12 @@ function store(id,key,path,stems,lemma,grade) {
 for(const [key,base,word,p,s,c,r,source,stem,lemma] of inventory) {
   const scopeMask=scope(base,word,source);
   if(!scopeMask){count('noLocaleEvidence');continue}
-  // Certain productive forms can be present in only one Wordnet even
-  // when the stem is established in both. A reading extended from the
-  // other lexicon stays tentative and below a registered spelling.
+  // Rank forms inferred from the other WordNet below registered spellings and mark them
+  // tentative.
   const regular=p==='0' && s==='-an' && c==='0' ||
     p==='ter-' && s==='0' && stem===base || p==='tidak' && c==='ke--an';
-  // Full nominal repetition remains productive when the repeated form is
-  // listed in just one lexicon. Require both noun readings and the plural
-  // stem. Lexicalised repetitions and partial copies cannot use this rule.
+  // Require both noun readings and the plural stem for full repetition. Exclude lexicalized and
+  // partial copies.
   const plural=p+s+c==='000' && r==='R-penuh' && stem.split('@').includes(base) &&
     word===base+'-'+base && lexicon.get(base)?.get('N')===3 && !whole.has(word);
   const extend=(regular && r==='0' || plural) && source==='Kamus' && mask(base)===3 && !ind.has(base) && !msa.has(base);

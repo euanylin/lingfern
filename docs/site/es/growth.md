@@ -38,11 +38,18 @@ Los nombres se muestran en el idioma de la interfaz. Para el nombre científico 
 
 [Resumen de registros](../../../src/data/progress.ts) utiliza solo las respuestas válidas del archivo actual. Se eliminan duplicados según el ejercicio, el material y el identificador de la pregunta, ponderando por la casilla de respuesta de la pregunta. Cada ejercicio completo cuenta como 1 unidades; si no se completa, se calcula según la proporción cubierta. Al terminar todos los ejercicios, se obtienen 3 unidades. Cada consulta histórica válida se cuenta como 0.02, con un máximo total de 1. Después de eliminar los registros de aprendizaje y recalcularlos, cambiar el estilo, sincronizar registros idénticos o reproducir el resumen no aumentará la unidad.
 
-| Unidad de aprendizaje | 0 | 1 | 3 | 8 | 16 | 32 | 44 | 56 | 68 | 80 |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Tiempo de creación | 0 | 0.2 | 0.4 | 0.6 | 0.8 | 1 | 1.25 | 1.5 | 1.75 | 2 |
-| Helecho de Boston | Brote en espiral | Tallo largo | Primera fronda | Nuevas frondas | Frondas en capas | Helecho maduro | Alba primaveral | Sombra estival | Rocío de otoño | Luz de invierno |
-| Zorro de nueve colas | Cría | Primeros pasos | Cola alzada | Nuevas marcas | Pelaje denso | Nueve colas | Alba primaveral | Sombra estival | Rocío de otoño | Luz de invierno |
+| Unidad de aprendizaje | Tiempo de creación | Helecho de Boston | Zorro de nueve colas |
+| --- | --- | --- | --- |
+| 0 | 0 | Brote en espiral | Cría |
+| 1 | 0.2 | Tallo largo | Primeros pasos |
+| 3 | 0.4 | Primera fronda | Cola alzada |
+| 8 | 0.6 | Nuevas frondas | Nuevas marcas |
+| 16 | 0.8 | Frondas en capas | Pelaje denso |
+| 32 | 1 | Helecho maduro | Nueve colas |
+| 44 | 1.25 | Alba primaveral | Alba primaveral |
+| 56 | 1.5 | Sombra estival | Sombra estival |
+| 68 | 1.75 | Rocío de otoño | Rocío de otoño |
+| 80 | 2 | Luz de invierno | Luz de invierno |
 
 La [línea de tiempo](../../../src/growth/progress.ts) interpola de forma lineal entre los hitos. La vista previa tarda 8 segundos en mostrar el crecimiento hasta la madurez. Después, cada estación dura 1,6 segundos. Cada diseño define sus propias etapas entre 0 y 1. Los compañeros integrados tienen cinco o seis. Alcanzan la madurez a las 32 unidades y siguen creciendo durante cuatro estaciones de 12 unidades cada una. A partir de las 80 unidades conservan su forma de «Luz de invierno» y las estaciones siguen cambiando al fondo. Puedes volver a reproducir la vista previa desde el principio sin alterar tu historial de aprendizaje.
 

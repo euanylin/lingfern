@@ -1,30 +1,42 @@
 <a id="readme-top"></a>
 
-<img src="../public/icon.svg" align="right" width="80" alt="">
-
 # Lingfern
 
-**[Situs ↗](https://lingfern.com)** · **[Dokumentasi ↗](https://lingfern.com/docs)** · [Menjalankan secara lokal dan berkontribusi](#readme-development) · [Lisensi dan kredit](#readme-license)
+**[Situs ↗](https://lingfern.com)** · **[Dokumentasi ↗](https://lingfern.com/docs)**<br>
+[Pengembangan](#readme-development) · [Lisensi](#readme-license)
 
 <a id="readme-languages"></a>
 
-<p dir="ltr"><a href="../README.md">English</a> · <a href="README.zh-CN.md">简体中文</a> · <a href="README.zh-Hant.md">繁體中文</a> · <a href="README.ja.md">日本語</a> · <a href="README.ko.md">한국어</a> · <a href="README.fr.md">Français</a> · <a href="README.es.md">Español</a> · <a href="README.de.md">Deutsch</a> · <a href="README.pt.md">Português</a> · <a href="README.it.md">Italiano</a> · <a href="README.ru.md">Русский</a> · <a href="README.ar.md">العربية</a> · <a href="README.hi.md">हिन्दी</a> · <a href="README.id.md">Bahasa Indonesia</a></p>
+<details>
+<summary>Bahasa</summary>
+
+<table>
+<tbody>
+<tr><td><a href="../README.md">English</a></td><td><a href="README.zh-CN.md">简体中文</a></td></tr>
+<tr><td><a href="README.zh-Hant.md">繁體中文</a></td><td><a href="README.ja.md">日本語</a></td></tr>
+<tr><td><a href="README.ko.md">한국어</a></td><td><a href="README.fr.md">Français</a></td></tr>
+<tr><td><a href="README.es.md">Español</a></td><td><a href="README.de.md">Deutsch</a></td></tr>
+<tr><td><a href="README.pt.md">Português</a></td><td><a href="README.it.md">Italiano</a></td></tr>
+<tr><td><a href="README.ru.md">Русский</a></td><td><a href="README.ar.md">العربية</a></td></tr>
+<tr><td><a href="README.hi.md">हिन्दी</a></td><td><a href="README.id.md">Bahasa Indonesia</a></td></tr>
+</tbody>
+</table>
+
+</details>
 
 Lingfern adalah aplikasi peramban untuk berlatih bahasa Inggris, menganalisis kata dan kalimat, serta menulis. Aplikasi ini membuat latihan membaca dan menyimak dari teks dan rekaman di perangkat Anda untuk pelajar berusia 16 tahun ke atas dengan sasaran A1–C2. Unduh bahan yang diperlukan untuk belajar secara luring tanpa akun.
 
-| Buka | Yang dapat Anda lakukan |
-| --- | --- |
-| [Hari Ini](https://lingfern.com/today) | Tentukan tingkat membaca dan menyimak secara terpisah. Latih salah satu atau keduanya, tinjau jawaban, atau lanjutkan latihan yang tersimpan. |
-| [Pustaka](https://lingfern.com/library) | Cari definisi dan penggunaan kata dalam bahasa Inggris. Bandingkan bunyi dua bahasa dari 13 bahasa yang tersedia di bagan IPA. |
-| [Pohon struktur](https://lingfern.com/library/trees) | Pelajari sintaksis bahasa Inggris dalam tujuh tampilan dan pembentukan kata dalam 26 bahasa. Sunting pohon dan ekspor sebagai JSON, SVG, PDF, atau LaTeX. |
-| [Menulis](https://lingfern.com/writing) | Sunting DOCX dan Markdown dalam editor yang sama dengan tampilan halaman. Pulihkan versi sebelumnya atau impor teks dari PDF. |
+- **[Hari Ini](https://lingfern.com/today)** · Tentukan tingkat membaca dan menyimak secara terpisah. Latih salah satu atau keduanya, tinjau jawaban, atau lanjutkan latihan yang tersimpan.
+- **[Pustaka](https://lingfern.com/library)** · Cari definisi dan penggunaan kata dalam bahasa Inggris. Bandingkan bunyi dua bahasa dari 13 bahasa yang tersedia di bagan IPA.
+- **[Pohon struktur](https://lingfern.com/library/trees)** · Pelajari sintaksis bahasa Inggris dalam tujuh tampilan dan pembentukan kata dalam 26 bahasa. Sunting pohon dan ekspor sebagai JSON, SVG, PDF, atau LaTeX.
+- **[Menulis](https://lingfern.com/writing)** · Sunting DOCX dan Markdown dalam editor yang sama dengan tampilan halaman. Pulihkan versi sebelumnya atau impor teks dari PDF.
 
-Peramban menyimpan draf dan catatan belajar Anda. [Sinkronisasi GitHub](#readme-sync) bersifat opsional dan menggunakan repositori privat khusus milik Anda. Untuk menerima masukan AI, atur penyedia API atau hubungkan [agen eksternal](#readme-ai) melalui MCP.
+Peramban menyimpan draf dan catatan belajar Anda. [Sinkronisasi GitHub](#readme-sync) bersifat opsional dan menggunakan repositori privat khusus milik Anda. Untuk menerima masukan AI, atur penyedia API atau hubungkan [agen eksternal](#readme-agents) melalui MCP.
 
 <details>
-<summary>Lihat “The birds sing.” dalam pohon sintaksis dan draf tulisan</summary>
+<summary>Contoh pohon sintaksis dan draf</summary>
 
-<img src="../public/docs-media/id/syntax.webp" width="500" alt="Pohon konstituen The birds sing. dengan The dan birds pada cabang yang sama">
+<img src="../public/docs-media/id/syntax.webp" width="760" alt="Pohon konstituen The birds sing. dengan The dan birds pada cabang yang sama">
 
 <img src="../public/docs-media/id/word.webp" width="760" alt="Bilah pemformatan di atas halaman berjudul A walk by the river">
 
@@ -49,10 +61,14 @@ Jalankan `npm run check:repo` untuk memeriksa tautan dan perintah. Setelah [buil
 3. [Kontrol membaca dan audio](#readme-workspace)
 4. [Riwayat dan kemajuan](#readme-history)
 5. [Pustaka](#readme-library)
+   - [Pohon struktur](#readme-syntax-tree)
 6. [Unduhan luring dan impor ZIP](#readme-offline)
 7. [Profil dan cadangan](#readme-backup)
 8. [Sinkronisasi GitHub otomatis](#readme-sync)
 9. [Menulis, AI, dan MCP](#readme-ai)
+   - [Kunci API dan model](#readme-keys)
+   - [Agen eksternal dan penilaian](#readme-agents)
+   - [Alat MCP dan berbagi data](#readme-tools)
 10. [Bahasa dan tampilan](#readme-preferences)
 11. [Data dan privasi](#readme-privacy)
 12. [Menjalankan secara lokal dan berkontribusi](#readme-development)
@@ -78,10 +94,8 @@ Di Hari Ini, pilih topik, bahan, dan jenis soal secara terpisah untuk membaca da
 
 Topik dan jenis soal bisa dipilih lebih dari satu. Jika baru memilih satu bahan, tambahkan bahan dari karya lain atau biarkan Lingfern memilihnya.
 
-| Mode | Perilaku |
-|---|---|
-| Latihan | Contoh, tiga petunjuk (tujuan, petunjuk sumber, bahasa), kamus, dan penilaian mandiri bila tersedia. |
-| Tes | Latihan yang sama tanpa bantuan atau AI; umpan balik setelah selesai. Pemutaran ulang dan pencarian posisi audio tetap tersedia. |
+- **Latihan** · Contoh, tiga petunjuk (tujuan, petunjuk sumber, bahasa), kamus, dan penilaian mandiri bila tersedia.
+- **Tes** · Latihan yang sama tanpa bantuan atau AI; umpan balik setelah selesai. Pemutaran ulang dan pencarian posisi audio tetap tersedia.
 
 Soal objektif disertai nilai dan penjelasan. Untuk jawaban terbuka, lihat umpan balik bawaan atau lakukan penilaian mandiri. Setelah mengirim latihan, Anda juga bisa meminta **Penilaian AI** secara daring. **Lewati soal / Lanjutkan menjawab** mempertahankan draf tanpa menghitung soal yang dilewati sebagai benar.
 
@@ -110,12 +124,10 @@ Kutipan harian menyertakan tautan ke sumbernya. Buka teks panjang untuk membaca 
 
 Di [Pustaka](https://lingfern.com/library), buka **Referensi** untuk mengakses alat berikut.
 
-| Alat | Fungsi |
-|---|---|
-| [Kamus](https://lingfern.com/library/dictionary) | Cari kata dengan definisi bahasa Inggris, termasuk dari teks bacaan yang dipilih. |
-| [Kamus penggunaan bahasa Inggris](https://lingfern.com/library/grammar) | Pencarian kata kunci, penelusuran alfabet, dan penjelasan yang dapat dibuka. |
-| [Bagan bunyi IPA](https://lingfern.com/library/ipa) | Pilih satu dari 13 bahasa dalam tampilan sederhana. Pada tampilan terperinci, tandai bunyi satu bahasa atau bandingkan dua bahasa. Kosongkan pilihan untuk mendengarkan bunyi pada bagan acuan IPA tanpa membuka panel detail. |
-| [Pohon struktur](https://lingfern.com/library/trees) | Analisis sintaksis bahasa Inggris dalam tujuh jenis pohon dan pembentukan kata dalam 26 bahasa di perangkat Anda. |
+- **[Kamus](https://lingfern.com/library/dictionary)** · Cari kata dengan definisi bahasa Inggris, termasuk dari teks bacaan yang dipilih.
+- **[Kamus penggunaan bahasa Inggris](https://lingfern.com/library/grammar)** · Pencarian kata kunci, penelusuran alfabet, dan penjelasan yang dapat dibuka.
+- **[Bagan bunyi IPA](https://lingfern.com/library/ipa)** · Pilih satu dari 13 bahasa dalam tampilan sederhana. Pada tampilan terperinci, tandai bunyi satu bahasa atau bandingkan dua bahasa. Kosongkan pilihan untuk mendengarkan bunyi pada bagan acuan IPA tanpa membuka panel detail.
+- **[Pohon struktur](https://lingfern.com/library/trees)** · Analisis sintaksis bahasa Inggris dalam tujuh jenis pohon dan pembentukan kata dalam 26 bahasa di perangkat Anda.
 
 Kamus penggunaan menampilkan penjelasan dalam bahasa antarmuka atau dalam bahasa Inggris jika terjemahan belum tersedia. Contoh, pola, dan perbandingan ditulis dalam bahasa Inggris.
 
@@ -143,13 +155,15 @@ Draf tanpa nama tetap di perangkat ini. **Simpan** menambahkan salinan bernama k
 
 Pilih **LaTeX** untuk mengunduh berkas `.tex` lengkap untuk XeLaTeX atau menyalin kode pohonnya saja.
 
+Jika nama berkas yang disarankan terlalu panjang, Lingfern memendekkannya dan menambahkan kode singkat. Anda dapat mengganti nama sebelum menyimpan tanpa mengubah pohon.
+
 <a id="readme-offline"></a>
 
 ## Unduhan luring dan impor ZIP
 
 Di **Konten luring**, cari atau jelajahi **Membaca**, **Menyimak**, dan **Referensi**. Pilih paket yang dibutuhkan, lalu pilih **Unduh**. Untuk mengosongkan ruang, pilih paket terpasang dan pilih **Hapus**. Paket terpasang dapat digunakan secara luring di perangkat ini.
 
-Model bahasa Inggris tersedia di **Konten luring → Referensi → Pohon sintaksis**. Untuk pohon konstituen, pemilihan otomatis memeriksa model terpasang yang kompatibel mulai dari **AJ-BERT · Akurasi tinggi** (khusus komputer desktop), lalu Stanza dan Charniak. Untuk dependensi, Stanza didahulukan dari UDPipe. AJ-BERT dan kedua paket Stanza memerlukan UDPipe. CCG menggunakan Hol-CCG. Jika model gagal, aturan bawaan tetap tersedia secara luring. Periksa hasilnya.
+Model bahasa Inggris tersedia di **Konten luring → Referensi → Pohon sintaksis**. Untuk pohon konstituen, pemilihan otomatis memeriksa model terpasang yang kompatibel mulai dari **AJ-BERT · Akurasi tinggi** (di ponsel, tablet, dan komputer yang kompatibel), lalu Stanza dan Charniak. Untuk dependensi, Stanza didahulukan dari UDPipe. AJ-BERT dan kedua paket Stanza memerlukan UDPipe. CCG menggunakan Hol-CCG. Jika model gagal, aturan bawaan tetap tersedia secara luring. Periksa hasilnya.
 
 Pilihan manual di **Pengurai** disimpan per jenis pohon dan profil di perangkat ini hingga Anda mengaktifkan kembali pemilihan otomatis. Pilih **Aturan bawaan** untuk melewati model. Memasang atau mengganti model tidak mengubah pohon. Pilih **Urai ulang** jika pohon yang dibuat otomatis belum Anda edit. **Pohon saat ini** menunjukkan pengurai yang digunakan.
 
@@ -193,27 +207,43 @@ Kartu menampilkan sedang sinkron, sudah sinkron, menunggu offline, atau gagal se
 
 Edit dan ekspor dokumen lokal di [Menulis](https://lingfern.com/writing). Di asisten, gunakan `+` untuk melihat daftar, `/` untuk memilih keterampilan, dan `@` untuk memilih paket.
 
-Buka berkas DOCX dan Markdown di editor berhalaman yang sama. Pulihkan draf lama dari riwayat versi. Impor PDF membaca lapisan teks. Jalankan OCR dahulu untuk halaman hasil pemindaian.
+Buka berkas DOCX dan Markdown di editor berhalaman yang sama. Pulihkan draf lama dari riwayat versi.
+
+Saat Anda mengimpor PDF atau melampirkannya ke asisten, Lingfern membaca lapisan teks halaman demi halaman. Tidak ada batas tetap untuk ukuran berkas, jumlah halaman, atau total teks yang diekstrak. Jalankan OCR terlebih dahulu pada halaman hasil pemindaian. PDF berukuran besar memerlukan memori dan ruang penyimpanan lokal yang cukup. Jika teks melebihi batas ukuran permintaan atau kapasitas konteks model, buka PDF di editor dan pilih bagian yang ingin Anda kirim.
 
 Jelaskan perubahan dengan kata-kata sendiri. Perubahan yang jelas dapat langsung diterapkan dan diurungkan. Untuk membandingkan pilihan, minta beberapa alternatif lalu pilih satu dalam percakapan.
 
-Di **[Pengaturan → Asisten AI](https://lingfern.com/settings/assistant)**, tambahkan kunci API atau pilih **Server MCP → Agen eksternal**.
+Tinjau perubahan sebelum menerimanya dan simpan berkas asli untuk [tata letak Word yang rumit](writing-docx.md).
 
-Masukkan frasa sandi, pilih **Cadangkan ke GitHub**, lalu konfirmasikan repositori privat yang tertaut ke profil. Sinkronisasi otomatis tidak menyertakan kunci. Untuk memulihkannya, unduh `lingfern-api-keys.json` dari direktori utama repositori dan impor dengan frasa sandi asli.
+<a id="readme-keys"></a>
+
+### Kunci API dan model
+
+Di **[Pengaturan → Asisten AI](https://lingfern.com/settings/assistant)**, tambahkan kunci API atau pilih **Server MCP → Agen eksternal**.
 
 Kartu **Asisten AI** menampilkan model bilah samping, koneksi agen, dan pemberitahuan bila penilaian menggunakan model lain. Buka kartu untuk mengelola model, kunci, dan alat eksternal. Kartu dan petunjuk koneksi menggunakan alamat MCP yang sama. Untuk agen cloud, salin petunjuk di situs publik.
 
-Untuk menonaktifkan kunci sementara tanpa mengubah pilihan model, buka **Edit kunci**, hapus centang **Aktifkan**, lalu simpan. Centang kembali untuk menggunakan kunci tersebut.
-
 Untuk OpenAI dan layanan yang kompatibel, pilih Chat Completions atau Responses di **API**. Daftar model hanya memastikan akses ke katalog. **Uji pembuatan teks** mengirim permintaan singkat tanpa dokumen dan dapat memakai kuota.
 
-Di situs, pilih **Salin instruksi penyiapan** lalu kirim [instruksi](lingfern-agent.en.md) secara pribadi kepada agen dalam lima menit. Tidak perlu instalasi lokal atau kunci API. Agen harus bisa mengirim permintaan HTTP dan terus menerima tugas. Cocokkan kode di tab yang sama lalu pilih model di bilah samping. Salin lagi jika kode kedaluwarsa. Membaca latihan yang dibagikan memerlukan izin OAuth terpisah.
+Untuk menonaktifkan kunci sementara tanpa mengubah pilihan model, buka **Edit kunci**, hapus centang **Aktifkan**, lalu simpan. Centang kembali untuk menggunakan kunci tersebut.
+
+Masukkan frasa sandi, pilih **Cadangkan ke GitHub**, lalu konfirmasikan repositori privat yang tertaut ke profil. Sinkronisasi otomatis tidak menyertakan kunci. Untuk memulihkannya, unduh `lingfern-api-keys.json` dari direktori utama repositori dan impor dengan frasa sandi asli.
+
+<a id="readme-agents"></a>
+
+### Agen eksternal dan penilaian
+
+Di situs, pilih **Salin instruksi penyiapan** lalu kirim instruksi yang disalin secara pribadi kepada agen dalam lima menit. Tidak perlu instalasi lokal atau kunci API. Agen harus bisa mengirim permintaan HTTP dan terus menerima tugas. Cocokkan kode di tab yang sama lalu pilih model di bilah samping. Salin lagi jika kode kedaluwarsa. Membaca latihan yang dibagikan memerlukan izin OAuth terpisah.
+
+[Templat](lingfern-agent.en.md) ini tidak memuat undangan. Jika instruksi yang disalin tidak memuat tiket, gunakan klien yang mendukung MCP secara langsung dengan OAuth.
 
 Satu koneksi mencakup bilah samping dan penilaian latihan membaca dan menyimak. Jika belum ada model bawaan, model eksternal pertama yang dipilih menjadi bawaan. Untuk mengganti pilihan terpisah, pilih **Gunakan di bilah samping dan untuk menilai latihan membaca dan menyimak**. Setelah mengumpulkan jawaban, Anda juga dapat mengirim hanya bagian yang dipilih dan menyimpan masukan sebagai catatan tanpa mengubah nilai.
 
 Asisten pohon struktur dan Teman hari ini menggunakan model Menulis. Anda dapat memilih model tersendiri untuk membaca dan menyimak. Keduanya menggunakan pemilih model yang sama. Penggeser **Tingkat penalaran** dan tombol petir untuk **Mode cepat** hanya muncul jika model mendukung fitur tersebut. Mode cepat mungkin dikenai biaya tambahan. [Panduan menulis dan AI dalam bahasa Inggris](writing.md)
 
-Tinjau perubahan sebelum menerimanya dan simpan berkas asli untuk [tata letak Word yang rumit](writing-docx.md).
+<a id="readme-tools"></a>
+
+### Alat MCP dan berbagi data
 
 - Untuk menggunakan [alat MCP](writing.md#imported-extensions), tambahkan alamat HTTPS yang disetujui di **Server MCP → Alat eksternal**. Periksa argumen sebelum menjalankannya, lalu tentukan apakah hasilnya perlu dilampirkan ke permintaan berikutnya. Dengan **Tawarkan untuk permintaan berikutnya**, model dapat mengusulkan beberapa panggilan. Setujui setiap panggilan dan hasil secara terpisah.
 - Untuk jawaban tersimpan yang didukung, pilih tujuan, bahan/kutipan, soal, jawaban, dan umpan balik. Pratinjau, salin, ekspor Markdown/JSON, atau gunakan berbagi sistem bila tersedia. Tempel/impor umpan balik yang diterima, tinjau, dan simpan terpisah; jawaban serta nilai asli tidak berubah.

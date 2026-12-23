@@ -3,8 +3,8 @@ import {root,type Candidate,type Part} from './morphology-engine';
 import {attach,dictionaryLanguage,type Lexicon} from './morphology-dictionary';
 import {alphabets} from './morphology-routes';
 
-// A contracted past vowel and final ㅆ share a Hangul block. Expose the
-// citation ending, while keeping the composable trailing jamo as its surface.
+// The past vowel and final consonant share a Hangul block. Retain the trailing jamo for
+// composition.
 const coda=(s:string)=>(s.charCodeAt(s.length-1)-0xac00)%28;
 const vowel=(s:string)=>Math.floor((s.charCodeAt(s.length-1)-0xac00)/28)%21;
 function replaceFinal(s:string,final:number){
@@ -111,8 +111,7 @@ function korean(word:string,lex:Lexicon):Candidate[]{
     if(!['기','는','을','는다','자','려고','으려고'].includes(ending)){
       for(const {tree,score} of past(stem))result.push({tree:attach(tree,'suffix',ending,word,features),score});
     }
-    // Plain -아/어 and polite -아요/어요 require a licensed connective.
-    // Here they can only follow a prefinal past or modal exponent.
+    // Allow plain and polite connectives here only after a past or modal marker.
     const vowelEnding=ending==='어요'||ending==='어';
     const bases=vowelEnding?[]:honorifics(stem);
     if(!vowelEnding&&ending!=='다')bases.push(...predicates(stem+'다'));
@@ -133,8 +132,7 @@ function korean(word:string,lex:Lexicon):Candidate[]{
       result.push({tree:attach(p,'suffix',ending,word,local),score:32+bonus+(p.info.pos==='V'?1:0)});
     }
   }
-  // A final ㄴ or ㅂ is written in the preceding syllable. In both
-  // paradigms a lexical final ㄹ can drop at the same boundary.
+  // A final n or p joins the previous syllable and may displace a stem-final l.
   for(const [ending,jong,affix,local] of [
     ['니다',17,'ㅂ니다','Polite=Form'],['니까',17,'ㅂ니까','Polite=Form Mood=Int'],
     ['다',4,'ㄴ다','Tense=Pres Mood=Ind'],
@@ -149,8 +147,7 @@ function korean(word:string,lex:Lexicon):Candidate[]{
       result.push({tree:attach(p,'suffix',affix,word,local,{surface,stem:plain}),score});
     }
   }
-  // The productive honorific sequence -(으)시- + -어요 has both
-  // contracted realizations -(으)세요 and -(으)셔요.
+  // Accept both contractions of the polite honorific ending.
   if(word.endsWith('세요')||word.endsWith('셔요')){
     const base=word.slice(0,-2);
     for(const p of honorifics(base+'시')){

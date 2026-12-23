@@ -48,8 +48,8 @@ export function chatPrefix({ profileId, area, target }: ChatScope) {
   return `profile:${profileIdSchema.parse(profileId)}:assistant:${area}:${id}:`;
 }
 
-// Work IDs are local. A named tree's immutable lookup ID travels with its
-// snapshot, so two unrelated trees with the same name never share a chat.
+// Match tree chats by the snapshot's immutable lookup ID. Work IDs are local, and names can
+// repeat.
 function localPrefixes(scope: ChatScope) {
   const prefixes = [chatPrefix(scope)];
   if (scope.area === 'tree' && scope.snapshotId !== scope.target && z.uuid().safeParse(scope.snapshotId).success)
@@ -79,8 +79,8 @@ export async function chatEvents(profileId: string) {
   return rows.sort(compareSyncEvents);
 }
 
-// A clear is terminal for its UUID. A partial transfer falls back to the last
-// complete revision, regardless of file order or the clocks on the devices.
+// Clearing a UUID is final. Recover partial transfers from the last complete revision
+// regardless of file order or clock skew.
 export function projectChats(rows: ChatEvent[], target: Destination) {
   const parts = new Map<string, Part>(), chats = new Map<string, Conversation>(), removed = new Set<string>();
   for (const { type, payload } of rows) {

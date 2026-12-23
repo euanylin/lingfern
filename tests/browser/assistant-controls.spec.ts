@@ -1,5 +1,6 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { openWritingPanels } from './writing-workspace';
+import { expectPickerAlignment } from './picker';
 
 const origin = 'http://127.0.0.1:8787';
 test.use({ serviceWorkers: 'block', colorScheme: 'dark' });
@@ -39,6 +40,67 @@ async function chevron(summary: Locator) {
   });
   expect(geometry).toEqual({display:'flex',position:'static',square:true,target:true,border:true});
 }
+
+for (const surface of ['settings', 'trees']) test(`API opens one picker next to its value in ${surface}`, async ({page}) => {
+  await page.setViewportSize({width:1512,height:900});
+  await page.emulateMedia({reducedMotion:'reduce'});
+  if (surface === 'settings') {
+    await page.goto(origin+'/settings/assistant');
+    await page.locator('.writing-add-credential').click();
+  } else {
+    await page.goto(origin+'/library/trees');
+    await page.getByRole('button',{name:'AI 助手',exact:true}).click();
+    const panel=page.locator('#structure-assistant');
+    await panel.getByRole('button',{name:'助手设置'}).click();
+    await panel.getByRole('menuitem',{name:'API 设置'}).click();
+  }
+  const form=page.locator('.writing-model-form');
+  const api=form.getByRole('button',{name:/^API: /});
+  await expect(form.getByText('Chat Completions',{exact:true})).toHaveCount(1);
+  await expect(form.getByRole('button',{name:/^HTTP:/})).toHaveCount(0);
+  for (const mode of ['Responses','Chat Completions']) {
+    await api.click();
+    const menu=form.getByRole('listbox',{name:'API',exact:true});
+    await expect(menu).toBeVisible();
+    const anchor=(await api.boundingBox())!, box=(await menu.boundingBox())!;
+    expect(Math.abs(anchor.x+anchor.width-box.x-box.width)).toBeLessThan(1);
+    await menu.getByRole('option',{name:mode}).click();
+    await expect(api).toHaveAccessibleName('API: '+mode);
+    await expect(api).toBeFocused();
+  }
+  await form.getByRole('button',{name:/^服务商:/}).click();
+  await form.getByRole('option',{name:'Anthropic'}).click();
+  await expect(api).toHaveCount(0);
+  await expect(form.locator('[name=apiMode],[name=authHeader]')).toHaveCount(0);
+});
+
+test('an API model leaves one Agent prompt and all model selectors open beside the value', async ({page}) => {
+  await page.setViewportSize({width:1440,height:900});
+  await page.emulateMedia({reducedMotion:'reduce'});
+  await page.route('**/api/ai/agents*', route => route.fulfill({json:{authorized:true,channels:[{
+    id:'83265448-a98f-4fe2-95d9-5781770024c4', name:'Synthetic', models:[{agent:'external', model:'test-fast'}],
+  }]}}));
+  await credential(page);
+  const probe = page.locator('.model-probe');
+  await probe.locator('summary').click();
+  await expect(probe.locator('.setting-trigger')).toHaveCount(2);
+  for (const trigger of await probe.locator('.setting-trigger').all()) {
+    await trigger.click();
+    await expectPickerAlignment(trigger, 'end');
+    await page.keyboard.press('Escape');
+    await expect(trigger).toBeFocused();
+  }
+  const agent = page.locator('.agent-settings');
+  await agent.locator('summary').click();
+  const model = agent.locator('.setting-trigger');
+  await expect(model).toHaveAccessibleName('选择模型');
+  await expect(model.getByText('选择模型', {exact:true}).filter({visible:true})).toHaveCount(1);
+  await model.click();
+  await agent.getByRole('option',{name:/test-fast/}).click();
+  await expect(model).toHaveAccessibleName(/test-fast/);
+  await model.click();
+  await expectPickerAlignment(model, 'end');
+});
 
 test('the key selector, edit and remove have independent hover, keyboard and touch feedback', async ({ page, browserName }) => {
   await page.emulateMedia({reducedMotion:'reduce'});

@@ -1,5 +1,4 @@
-// Embind binding for udpipe-wasm. Model bytes are written to MEMFS by JS, then
-// initModel() loads from that path; parseToConllu() runs tokenize->tag->parse.
+// Load the UDPipe model from MEMFS. parseToConllu tokenizes, tags and parses the input.
 #include <emscripten/bind.h>
 #include <sstream>
 #include <string>

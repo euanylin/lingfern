@@ -4,9 +4,8 @@ import { drawTree, treeForms, type TreeDiagram } from '../src/shared/tree';
 import { isTraceLabel, withoutIndex } from '../src/shared/tree-movement';
 import { resolvePos, type WordNetPos } from '../src/shared/wordnet-pos';
 
-// Every probe sentence is drawn in all nine presentations and checked for structural integrity and
-// full word coverage. This is a shape and coverage audit, not a claim that each attachment is the
-// best linguistic analysis.
+// Check structure and word coverage in all nine views. Attachment quality needs separate
+// review.
 const letters = [...'abcdefghijklmnopqrstuvwxyz0'];
 const buckets = new Map(letters.map(letter => [letter, JSON.parse(readFileSync(`public/dictionary/oewn-2025/pos-${letter}.json`, 'utf8')) as Record<string, number>]));
 const formList = JSON.parse(readFileSync('public/dictionary/oewn-2025/forms.json', 'utf8')) as Record<string, string[]>;
@@ -49,8 +48,8 @@ function audit(diagram: TreeDiagram, sentence: string, form: string): string[] {
     node.children.forEach(child => walk(child, node.label));
   };
   roots.forEach(root => walk(root.id));
-  // Every presentation must retain the exact lexical frontier, not merely contain word fragments
-  // somewhere in head labels. Dependencies order all overt nodes by their token positions.
+  // Verify the exact word sequence in every view. Order overt dependency nodes by token
+  // position.
   const surface = diagram.kind === 'dependency'
     ? [...diagram.nodes].sort((a, b) => a.order! - b.order!).map(node => node.label)
     : words;

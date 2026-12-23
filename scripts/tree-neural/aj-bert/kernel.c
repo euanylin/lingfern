@@ -1,6 +1,4 @@
-// Browser kernels for 3/4-bit storage and signed 8-bit activations.
-// Matrix rows are padded to a multiple of four. Unpacking requires a padded
-// source buffer (the last three-byte group is read with a four-byte load).
+// Pad rows to a multiple of four. The final three-byte group needs a four-byte load.
 #include <stdint.h>
 #include <wasm_simd128.h>
 typedef int8_t i8;

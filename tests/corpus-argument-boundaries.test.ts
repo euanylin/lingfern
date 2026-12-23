@@ -1,33 +1,26 @@
 import { readFileSync } from 'node:fs';
-import { createHash } from 'node:crypto';
+import { sha256, readingFixture, listeningFixtures, expectTranscriptBindings } from './fixtures/corpusEvidence';
 import { expect, it, vi } from 'vitest';
 import fc from 'fast-check';
 import { corpusArgumentBoundaries, argumentBoundariesOperation } from '../src/core/corpusArgumentBoundaries';
 import { corpusLesson, corpusMaterial } from '../src/core/corpus';
 import { corpusOperation, corpusPracticeHistory } from '../src/core/corpusPractice';
-import { spokenCorpusLesson, spokenCorpusSchema } from '../src/core/spokenCorpus';
-import { qualifiedLongSeconds, admittedLongClip } from '../src/core/spokenLongAdmission';
-import { reviewedExcerpts, reviewedReading } from '../src/data/corpus';
+import { spokenCorpusLesson } from '../src/core/spokenCorpus';
+import { qualifiedLongSeconds } from '../src/core/spokenLongAdmission';
 import { inspectCommunityPack } from '../src/data/communityPack';
 import { asTestLesson, questionSchema, lessonSchema, practiceLocale, score } from '../src/shared/content';
 import scopes from '../content/corpus/c1-argument-boundaries-scopes.json';
 import reviews from '../content/corpus/text-review-rules.json';
-const sha = (value: string | Uint8Array) => createHash('sha256').update(value).digest('hex');
-async function reading() {
-  const bytes = new Uint8Array(readFileSync('tests/fixtures/c1-argument-reading-contexts.zip'));
-  expect(sha(bytes)).toBe('7240d1488272899609bf96a73475e46fb9c23643e15929018ebc369b0c70fac4');
-  const pack = await inspectCommunityPack(bytes); expect(pack.lessons).toEqual([]);
-  return { ...pack.corpus!, records: await reviewedReading(pack.corpus!.records, 900) };
-}
-async function listening() {
-  return Promise.all([['80901053', 'd79301122177cc098c3acfd70eda3d02ba6b386ad8feb05451dea07c40da52dd'], ['32907235', 'd6b1e16ffd9b266ba0910401328bc641a33ce66b90632450e1462909bc78720f']].map(async ([id, hash]) => {
-    const bytes = new Uint8Array(readFileSync(`tests/fixtures/c1-argument-${id}.zip`)); expect(sha(bytes)).toBe(hash); const pack = await inspectCommunityPack(bytes); expect(pack.lessons).toEqual([]);
-    return { ...pack.spoken!, records: await Promise.all(pack.spoken!.records.map(async r => ({ ...r, clips: await reviewedExcerpts(r, r.clips) }))) };
-  }));
-}
+
+const reading = () => readingFixture('tests/fixtures/c1-argument-reading-contexts.zip',
+  '7240d1488272899609bf96a73475e46fb9c23643e15929018ebc369b0c70fac4', 900);
+const listening = () => listeningFixtures([
+  ['tests/fixtures/c1-argument-80901053.zip', 'd79301122177cc098c3acfd70eda3d02ba6b386ad8feb05451dea07c40da52dd'],
+  ['tests/fixtures/c1-argument-32907235.zip', 'd6b1e16ffd9b266ba0910401328bc641a33ce66b90632450e1462909bc78720f'],
+]);
 it('derives four contextual comparisons per original, rejects all wrong matches and refuses incomplete premises and unsupported universalization', () => {
   for (const scope of [...scopes.reading, ...scopes.listening]) {
-    expect(sha(scope.text)).toBe(scope.textSha256); const variants = new Set<string>();
+    expect(sha256(scope.text)).toBe(scope.textSha256); const variants = new Set<string>();
     fc.assert(fc.property(fc.integer({ min: 0, max: 0xffffffff }), seed => {
       const f = corpusArgumentBoundaries(scope.text, seed)!; expect(f).toBeDefined();
       const q = questionSchema.parse({ kind: 'matching', id: 'register', blockId: 'block', prompt: f.prompt, pairs: f.pairs, choices: f.choices, evidence: f.evidence, explanation: f.explanation, additionalEvidence: f.otherEvidence.map(e => ({ blockId: 'block', ...e })) });
@@ -65,17 +58,7 @@ it('preserves complete native arguments, exact independent originals, no leaked 
   expect(corpusLesson(corpus, new Set(), 0, 500, 'C1', [], 'matching', argumentBoundariesOperation)).toBeUndefined();
 });
 it('bounds new transcript bindings by the unchanged original and remainder holds, preserves holds and never grants audio identity to text-only input', async () => {
-  const banks = await listening(); expect(banks.every(b => b.records[0].clips.length === 1)).toBe(true);
-  for (const bank of banks) { const source = bank.records[0], clip = source.clips[0], entry = admittedLongClip(clip)!; expect(entry.rootId).toBe(source.rootId);
-    expect(admittedLongClip({ text: clip.text })).toBeUndefined();
-    // Text eligibility does not grant audio qualification.
-    if (!source.originalText!.includes(clip.text)) expect(await reviewedExcerpts(source, [{ text: clip.text }])).toEqual([]);
-    for (const edit of [{ rootId: 'wikipedia-article-1' }, { sourceHash: 'f'.repeat(64) }, { originalText: source.originalText + ' Changed.' }]) expect(await reviewedExcerpts({ ...source, ...edit }, [clip])).toEqual([]);
-    const review = reviews.records.find(r => r.rootId === source.rootId)!; expect(review.excludedSpans.length).toBeGreaterThan(0); const held = review.excludedSpans[0]; expect(await reviewedExcerpts(source, [{ text: source.originalText!.slice(held.start, held.end) }])).toEqual([]);
-    const originalSpans = [...review.excludedSpans]; const bound = admittedLongClip(clip)!; if (!('spokenTranscript' in bound) || !bound.spokenTranscript) throw Error('Missing source binding'); const at = bound.spokenTranscript.sourceRanges[0].start; review.excludedSpans.push({ start: at, end: at + 10, sha256: sha(source.originalText!.slice(at, at + 10)) } as typeof review.excludedSpans[number]);
-    try { expect(await reviewedExcerpts(source, [clip])).toEqual([]); } finally { review.excludedSpans.splice(0, review.excludedSpans.length, ...originalSpans); }
-    for (const edit of [(c: typeof clip) => { c.text += ' Added.'; }, (c: typeof clip) => { c.audio.sha256 = 'f'.repeat(64); }, (c: typeof clip) => { c.segments[0].audioStart += .01; }]) { const c = structuredClone(clip); edit(c); expect(admittedLongClip(c)).toBeUndefined(); expect(spokenCorpusSchema.safeParse({ ...bank, records: [{ ...source, clips: [c] }] }).success).toBe(false); if (!source.originalText!.includes(c.text)) expect(await reviewedExcerpts(source, [c])).toEqual([]); }
-  }
+  await expectTranscriptBindings(await listening(), reviews.records);
 });
 it('uses the same listening operation only on two exact usable originals and preserves source-bound timed evidence', async () => {
   const banks = await listening(); expect(qualifiedLongSeconds(banks, 'C1', 75)).toBe(196); expect(qualifiedLongSeconds([banks[0]], 'C1', 75)).toBe(75);
@@ -119,7 +102,7 @@ it('rejects altered provenance and missing scoped notices even if an importer re
   const { unzipSync, zipSync } = await import('fflate');
   for (const name of ['80901053', '32907235']) {
     const bytes = new Uint8Array(readFileSync(`tests/fixtures/c1-argument-${name}.zip`));
-    const rewrite = (edit: (files: Record<string, Uint8Array>) => void) => { const files = unzipSync(bytes); edit(files); const manifest = JSON.parse(new TextDecoder().decode(files['manifest.json'])); manifest.files = Object.fromEntries(Object.entries(files).filter(([n]) => n !== 'manifest.json').map(([n, data]) => [n, { bytes: data.length, sha256: sha(data) }])); files['manifest.json'] = new TextEncoder().encode(JSON.stringify(manifest)); return zipSync(files); };
+    const rewrite = (edit: (files: Record<string, Uint8Array>) => void) => { const files = unzipSync(bytes); edit(files); const manifest = JSON.parse(new TextDecoder().decode(files['manifest.json'])); manifest.files = Object.fromEntries(Object.entries(files).filter(([n]) => n !== 'manifest.json').map(([n, data]) => [n, { bytes: data.length, sha256: sha256(data) }])); files['manifest.json'] = new TextEncoder().encode(JSON.stringify(manifest)); return zipSync(files); };
     await expect(inspectCommunityPack(rewrite(files => { delete files['c1-argument-listening-NOTICE.md']; }))).rejects.toThrow('COMMUNITY_SOURCE');
     await expect(inspectCommunityPack(rewrite(files => { const spoken = JSON.parse(new TextDecoder().decode(files['spoken.json'])); spoken.records[0].originalText += ' Changed.'; files['spoken.json'] = new TextEncoder().encode(JSON.stringify(spoken)); }))).rejects.toThrow('COMMUNITY_SOURCE');
   }

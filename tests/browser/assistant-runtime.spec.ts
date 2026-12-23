@@ -191,11 +191,10 @@ test('persists Responses and custom authentication across reload and tests the s
   await form.getByRole('button',{name:/^服务商:/}).click();
   await page.getByRole('option',{name:'自定义（OpenAI 兼容）'}).click();
   await form.getByLabel('基础 URL').fill(baseUrl+'///');
-  await form.locator('.model-protocol summary').click();
   const protocol=form.getByRole('button',{name:/^API: Chat Completions/});
   await protocol.press('Enter');
   await page.getByRole('option',{name:'Responses'}).click();
-  await expect(form.locator('summary')).toContainText('Responses');
+  await expect(form.getByRole('button',{name:'API: Responses'})).toBeFocused();
   await form.getByRole('button',{name:/^HTTP:/}).click();
   await page.getByRole('option',{name:'api-key',exact:true}).click();
   await form.getByLabel('API 密钥').fill(key);
@@ -234,8 +233,10 @@ test('persists Responses and custom authentication across reload and tests the s
   expect(failures).toEqual([]);
   await page.getByRole('button',{name:/^编辑密钥:/}).click();
   const rename=page.locator('.writing-credential-rename');
-  await expect(rename.locator('summary')).toContainText('Responses');
-  await rename.locator('summary').click();
+  const savedProtocol=rename.getByRole('button',{name:'API: Responses'});
+  await savedProtocol.click();
+  await page.getByRole('option',{name:'Responses'}).press('Escape');
+  await expect(savedProtocol).toBeFocused();
   await expect(rename.getByRole('button',{name:/^HTTP: api-key/})).toBeVisible();
   await expect(rename.locator('[name="authHeader"]')).toHaveValue('api-key');
   expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);

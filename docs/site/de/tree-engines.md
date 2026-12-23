@@ -3,11 +3,11 @@ title: "Lingferns Baumeditor und englische Parser"
 description: "Vergleiche die lokalen Parser für Englisch, ihre Voraussetzungen und die Reihenfolge, in der sie zum Einsatz kommen."
 ---
 
-Der englische Dependency-Editor kann UDPipe selbst nutzen oder mit dem [Stanza-Dependency-Paket](../../../public/resources/tree-dependency-v1/README.md) verwenden. Das [Stanza-Constituency-Paket](../../../public/resources/tree-stanza-v1/README.md) sowie der Desktop-Parser AJ-BERT nutzen ebenfalls UDPipe. Achten Sie darauf, den gemeinsamen Paket-Instanz zu behalten, wenn zwischen diesen Tools gewechselt wird. Die integrierten Regeln sind auch ohne die Herunterladung der Modelle verfügbar.
+Der englische Dependency-Editor kann UDPipe selbst nutzen oder mit dem [Stanza-Dependency-Paket](../../../public/resources/tree-dependency-v1/README.md) verwenden. Das [Stanza-Constituency-Paket](../../../public/resources/tree-stanza-v1/README.md) sowie der Parser AJ-BERT nutzen ebenfalls UDPipe. Achten Sie darauf, den gemeinsamen Paket-Instanz zu behalten, wenn zwischen diesen Tools gewechselt wird. Die integrierten Regeln sind auch ohne die Herunterladung der Modelle verfügbar.
 
 ## AJ-BERT {#aj-bert}
 
-Auf unterstützten Desktop-Systemen gewährt die automatische Auswahl dem vollständigen AJ-BERT-Installation zunächst Vorrang für englische Konstituierungsbäume. Um einen anderen Parser zu verwenden, wählen Sie ihn im Editor aus. Änderung dieser Einstellung behält Ihr bestehendes Baumuster bei. Earlierer Installationsanweisungen im [originalen Paketverzeichnis](../../../public/resources/tree-aj-bert-v1/README.md) beschreiben die manuelle Auswahl, die beim Paket erstellt wurde.
+Auf unterstützten Geräten gewährt die automatische Auswahl dem vollständigen AJ-BERT-Installation zunächst Vorrang für englische Konstituierungsbäume. Um einen anderen Parser zu verwenden, wählen Sie ihn im Editor aus. Änderung dieser Einstellung behält Ihr bestehendes Baumuster bei. Earlierer Installationsanweisungen im [originalen Paketverzeichnis](../../../public/resources/tree-aj-bert-v1/README.md) beschreiben die manuelle Auswahl, die beim Paket erstellt wurde.
 
 Der Parser passt das [Attach-Juxtapose-Modell von Kaiyu Yang und Jia Deng](https://github.com/princeton-vl/attach-juxtapose-parser) und den [BERT-Encoder von Google](https://huggingface.co/google-bert/bert-large-uncased) für die lokale CPU-Inferenz an. [Konvertierung](../../../public/resources/tree-aj-bert-v1/NOTICE.txt) · [Parser-Lizenz](../../../public/resources/tree-aj-bert-v1/LICENSE-aj.txt) · [BERT-Lizenz](../../../public/resources/tree-aj-bert-v1/LICENSE-bert.txt)
 

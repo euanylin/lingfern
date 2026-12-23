@@ -529,8 +529,7 @@ export async function synchronize(profileId: string, consent: Consent, onMerge: 
       await save({ phase: 'pending', localRevision: undefined, nextCheckAt: wakeAt, error: undefined, retryAt: undefined, attempts: 0 });
       return { wakeAt };
     };
-    // A peer may still be flushing its last edit when this device opens.
-    // Check again once after a foreground visit, then return to idle polling.
+    // Recheck once after foregrounding to catch pending peer writes, then resume idle polling.
     const pollAfter = !requested && (wake || !state.lastSuccessAt) ? syncWriteInterval : syncPollInterval;
     // Retry a failed transfer with smaller pages, retaining the pinned cursor.
     const prefetched: MetadataWindow = { pages: new Map(), compact: !state.error };

@@ -38,14 +38,14 @@
 
 /* Closed details should have no interactive or measurable controls. */
 .api-disclosure:not([open]) > :not(summary) { display: none; }
-.model-probe > summary, .model-protocol > summary, .mcp-action summary {
+.model-probe > summary, .mcp-action summary {
   cursor: pointer;
   min-block-size: 44px;
   align-content: center;
   font-weight: 600;
 }
-.model-protocol, .model-probe { min-inline-size: 0; grid-column: 1 / -1; }
-.model-protocol .setting-trigger, .model-probe .setting-trigger { min-inline-size: 0; overflow-wrap: anywhere; }
+.model-probe { min-inline-size: 0; grid-column: 1 / -1; }
+.model-probe .setting-trigger { min-inline-size: 0; overflow-wrap: anywhere; }
 
 .api-credential-enabled {
   display: flex;

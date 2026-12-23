@@ -11,18 +11,16 @@ function equalBytes(left: Uint8Array, right?: Uint8Array) {
   return right?.length === left.length && left.every((byte, index) => byte === right[index]);
 }
 
-// Compare the same canonical OOXML trees the editor reads. Word, WPS and
-// LibreOffice can spell namespace lists and order run properties differently.
-// Use the engine's deterministic IDs so existing paragraph identities still count.
+// Compare canonical OOXML with stable paragraph IDs across office suites and property
+// orderings.
 function canonicalPart(bytes: Uint8Array, name: string) {
   const result = readOoxmlPart(decoder.decode(bytes), { name: '/' + name, contentType: 'application/xml' });
   if (!result.ok) throw new WordEditUnsupported(result.reason);
   return name === main ? normalizeParagraphIdentity(result.part) : result.part;
 }
 
-// A table can add a virtual caret paragraph. Conversely the editor may
-// omit an unsupported paragraph. The canonical node ID still identifies
-// each real paragraph in the original package, even for repeated text.
+// Use canonical node IDs to match repeated paragraphs across virtual table carets and omitted
+// content.
 export function wordParagraphIndices(files:Record<string,Uint8Array>) {
   const {root} = canonicalPart(files[main],main);
   const positions = new Map<string,number>();
@@ -34,9 +32,8 @@ export function wordParagraphIndices(files:Record<string,Uint8Array>) {
   return positions;
 }
 
-// A dangling note reference, for example, can prevent HTML conversion even
-// when the native editor understands the document. Index only accepted body
-// text. getParagraphs() also includes headers, footers and notes.
+// Index accepted body text only. Native documents may contain dangling notes that block HTML
+// conversion.
 export async function nativeBodyText(source: { bytes: Uint8Array<ArrayBuffer>; files: Record<string, Uint8Array> }) {
   const { bytes, files } = await wordForEditing(source);
   inspectWordBody(files);

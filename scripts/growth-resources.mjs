@@ -6,8 +6,8 @@ import assert from 'node:assert/strict';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-// Generate the downloadable examples and the visual reference from the actual
-// application modules. No profile, credentials or external images are needed.
+// Generate examples and visual references from app modules without profiles, credentials or
+// remote images.
 const check=process.argv.includes('--check'), overview=process.argv.includes('--overview');
 const out='output/playwright/growth';
 const server=await createServer({configFile:false,logLevel:'error',optimizeDeps:{noDiscovery:true,include:[]},

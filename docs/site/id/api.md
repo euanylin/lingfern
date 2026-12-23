@@ -4,7 +4,7 @@ description: "Tambahkan kredensial lalu uji daftar model dan pembuatan jawaban s
 ---
 
 1. Di [Pengaturan](https://lingfern.com/settings) buka [Asisten AI](https://lingfern.com/settings/assistant). Dalam **Kunci API** pilih **Tambah kunci**. Periksa penyedia dan alamat layanan, kemudian masukkan kunci hanya di kolom khusus.
-2. Pilih protokol yang didukung. Layanan yang kompatibel dengan OpenAI dapat memakai Chat Completions atau Responses. Simpan lalu pilih **Ambil model yang tersedia** atau ketik ID model dari penyedia.
+2. Untuk OpenAI dan layanan yang kompatibel, pilih Chat Completions atau Responses di menu **API** sesuai petunjuk penyedia. Simpan lalu pilih **Ambil model yang tersedia** atau ketik ID model dari penyedia.
 3. Di **Model per fitur** tetapkan model untuk panel samping. Penilaian membaca dan menyimak dapat memakai model bawaan yang sama atau model masing-masing.
 4. Jika bersedia memakai kredit layanan, tekan **Uji pembuatan teks** untuk menguji jawaban singkat.
 

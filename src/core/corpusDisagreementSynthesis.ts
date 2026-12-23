@@ -1,5 +1,6 @@
+import { english } from './corpusText';
 import scopes from '../../content/corpus/c2-disagreement-synthesis-scopes.json';
-import { english, pairedInterpretation } from './pairedInterpretation';
+import { pairedInterpretation } from './pairedInterpretation';
 export const disagreementSynthesisOperation = 'choice:disagreement-synthesis';
 export const disagreementSynthesisPrompt = 'Which two-part synthesis preserves the represented positions and the limits of their disagreement? Keep common ground, competing reasons and qualifications without inventing a settlement.';
 const relations = [

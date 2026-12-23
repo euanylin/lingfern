@@ -1,4 +1,4 @@
-export type FernGrowth = { stem: number; left: number; right: number };
+type FernGrowth = { stem: number; left: number; right: number };
 
 const smooth = (value: number) => { const t = Math.max(0, Math.min(1, value)); return t*t*t*(t*(t*6-15)+10); };
 

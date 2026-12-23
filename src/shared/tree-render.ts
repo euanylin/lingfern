@@ -94,8 +94,8 @@ export function estimateLabelWidth(label: string) {
   return Math.max(nodeHeight, widest + 32);
 }
 
-// Leave room for long relation names at the page edges and between siblings.
-// A pipe in a relation is literal, unlike the row separator in a node.
+// Reserve space for relation names at edges and between siblings. Only node labels use pipes as
+// row separators.
 export function relationWidth(role?: string) {
   return role ? Math.ceil(estimateLabelWidth(role.replaceAll('|', 'I')) * .75) : 0;
 }
@@ -147,8 +147,7 @@ export function layoutTree(diagram: TreeDiagram, measure: (label: string) => num
   const horizontal = compact ? 8 : gapX;
   const tidy = !links.length && !roleDepth.size && look.align === 'top' && !look.triangles
     ? tidyTreeLayout(root, horizontal, vertical) : undefined;
-  // A wide fan of straight lines may need more headroom even without arrows.
-  // Use the same clearance solver if the stroke can graze a sibling's top edge.
+  // Check wide fans for sibling clearance even when straight lines have no arrowheads.
   const crowded = tidy && diagram.nodes.some(node => {
     if (node.children.length < 3) return false;
     if (branchSpacing(node.children.length, vertical) > vertical) return true;

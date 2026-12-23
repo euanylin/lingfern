@@ -4,7 +4,7 @@ description: "Aggiungi le credenziali e verifica separatamente l’elenco dei mo
 ---
 
 1. In [Impostazioni](https://lingfern.com/settings) → [Assistente IA](https://lingfern.com/settings/assistant) scegli **Aggiungi chiave** sotto **Chiavi API**. Verifica fornitore e indirizzo del servizio. Inserisci la chiave solo nel campo dedicato.
-2. Scegli il protocollo supportato. Un servizio compatibile con OpenAI può usare Chat Completions o Responses. Salva e scegli **Ottieni i modelli disponibili** oppure inserisci l’ID indicato dal fornitore.
+2. Per OpenAI e i servizi compatibili, scegli Chat Completions o Responses dal menu **API** in base alle indicazioni del fornitore. Salva e scegli **Ottieni i modelli disponibili** oppure inserisci l’ID indicato dal fornitore.
 3. In **Modelli per funzionalità** assegna un modello alla barra laterale. Per correggere lettura e ascolto puoi usare il modello predefinito o modelli separati.
 4. Se accetti di consumare credito, premi **Prova generazione** per richiedere una breve risposta.
 

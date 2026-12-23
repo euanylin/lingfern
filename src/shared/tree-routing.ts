@@ -96,8 +96,7 @@ export function planMovements(source: TreeDiagram, view: TreeDiagram, generated 
     if (!changed) break;
   }
 
-  // Fan out repeated arrivals in the reverse order of their origins. Nested
-  // constituents can share a leaf boundary, but must not share a vertical line.
+  // Reverse arrival order to separate nested paths that share a leaf boundary.
   const destinations = new Map<number, { port: Port; other: number; index: number }[]>();
   for (const [index, link] of links.entries()) {
     for (const [port, other] of [[link.from,link.to],[link.to,link.from]]) {
@@ -241,11 +240,8 @@ export function movementLayout(root: TidyInput, links: Link[], gapX: number, gap
     }
     const first = children[0], last = children.at(-1)!;
     const middle = (anchor(first) + anchor(last)) / 2;
-    // Project the facing outline of the nearer subtree back onto the
-    // parent's row. Straight lines only need to clear the node corners
-    // and any outward movement ports above the destination.
-    // Nearly horizontal branches can graze a sibling on the same row even
-    // with ample horizontal clearance. Allow for stroke width above it too.
+    // Project the nearer subtree onto the parent's row. Allow for node corners, movement ports
+    // and the stroke of a nearly horizontal branch.
     const clearance = 2;
     function outline(child: Band, side: 1 | -1, limit: number, visit: (x: number, y: number) => void, offset = 0) {
       const y = drop(child) - clearance;
@@ -286,9 +282,8 @@ export function movementLayout(root: TidyInput, links: Link[], gapX: number, gap
       ({ low, high } = limits());
     }
     let parent = Math.max(low, Math.min(middle, high));
-    // If rays on both sides compete for the same space, sweep outwards.
-    // Balance the added widths: a small shift at a shallow angle can
-    // otherwise multiply the width of each successive enclosing phrase.
+    // Balance outward shifts on both sides so shallow branches cannot multiply the width of
+    // enclosing phrases.
     if (low > high) {
       const original = children.map(child => child.left);
       // Bisect the interval between the conflicting placement constraints.
@@ -361,8 +356,8 @@ function clearTrack(a: TreePoint, b: TreePoint, nodes: Box[], obstacles: Segment
       forbidden.push([Math.min(u, v), Math.max(u, v)]);
     }
   }
-  // Both ends need a downward run before the first bend. Only descend
-  // past a row if the span actually meets a node, branch or earlier arrow.
+  // Let both ends descend before bending. Drop below a row only to clear a node, branch or
+  // earlier arrow.
   let y = Math.max(a.y, b.y) + stemLength;
   for (const [top, bottom] of forbidden.sort((u, v) => u[0] - v[0])) {
     if (top >= y + lanePitch) break;
@@ -371,8 +366,8 @@ function clearTrack(a: TreePoint, b: TreePoint, nodes: Box[], obstacles: Segment
   return y;
 }
 
-// Leave the branch intact at a crossing. Split by distance along the path
-// so a gap can straddle an elbow without drawing a spurious arrowhead.
+// Keep branches intact. Split crossing paths by distance so gaps can span bends without adding
+// arrowheads.
 function splitPath(points: TreePoint[], obstacles: Segment[], nodes: Box[]) {
   const distances = [0];
   const cuts: Interval[] = [];

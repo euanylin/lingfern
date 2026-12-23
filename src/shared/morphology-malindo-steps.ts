@@ -62,9 +62,8 @@ export function plural(base:Candidate):Candidate {
   return {tree:attach(base.tree,{word:surface.word,pos:'N',mark:'Rpl',surface}),score:base.score-3,uncertain:true};
 }
 
-// A pronoun and an emphatic/interrogative particle can stack, in that
-// order. A written -nya is not sufficient to decide between a possessor,
-// a determiner and an object. Preserve those readings in isolation.
+// A pronoun can precede a particle. Preserve possessor, determiner and object readings of
+// isolated -nya.
 export function clitics(host:Candidate, ending:string):Candidate[] {
   const {tree}=host;
   const {pos,features}=tree.info;

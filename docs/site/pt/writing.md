@@ -29,7 +29,9 @@ Ao recarregar a mesma aba com o mesmo tamanho, a funcionalidade Escrita pode exi
 
 ## Armazenamento e troca de arquivos {#storage-and-exchange}
 
-Abra um arquivo do menu **Arquivo** ou arraste-o para a área de trabalho. Escolha **Salvar como** para exportar o documento ativo. A exportação lê o documento armazenado quando você confirma, incluindo qualquer texto em andamento nessa aba. Se o editor paginado não conseguir salvar as alterações pendentes, use os controles de recuperação exibidos no editor.
+Abra um arquivo do menu **Arquivos** ou arraste-o para a área de trabalho. Escolha **Salvar como** para exportar o documento ativo. A exportação lê o documento armazenado quando você confirma, incluindo qualquer texto em andamento nessa aba. Se o editor paginado não conseguir salvar as alterações pendentes, use os controles de recuperação exibidos no editor.
+
+Se o título for longo, o Lingfern abrevia o nome sugerido para o download e acrescenta um código curto. O título no editor permanece igual.
 
 | Formato | Importar e exportar |
 | --- | --- |
@@ -39,8 +41,10 @@ Abra um arquivo do menu **Arquivo** ou arraste-o para a área de trabalho. Escol
 | DOCX e DOC | Abra um DOCX diretamente ou importe um DOC do Word 97–2003 como uma cópia local no formato DOCX. Mantenha o original DOC como referência. Escolha DOCX para edição posterior ou DOC para versões anteriores do Word. [Compatibilidade com Word](../../../docs/writing-docx.md) |
 | OpenDocument (`.odt`) | Troque cabeçalhos básicos, cabeçalhos de tabela e texto em negrito, itálico, sublinhado e riscado. Verifique estilos de página complexos, revisões e layouts de tabela combinados no aplicativo de recebimento. |
 | RTF | Importa extratos de texto Unicode, texto escapado em códigos comuns de Windows, pontuação tipográfica e imagens incorporadas suportadas. Exporta carrega formatação básica. |
-| PDF | Importa a camada de texto a partir de até 250 páginas. Execute OCR separadamente em arquivos escaneados. **Imprimir / Salvar PDF** abre o diálogo de impressão do navegador. |
+| PDF | Ao importar um PDF ou anexá-lo ao assistente, o Lingfern lê a camada de texto página por página. Não há limites fixos para o tamanho do arquivo, o número de páginas ou a quantidade total de texto extraído. Aplique o OCR primeiro às páginas digitalizadas. **Imprimir ou salvar em PDF** abre a janela de impressão do navegador. |
 | ZIP | Importe arquivos Markdown, texto e HTML. O rail de documentos exporta rascunhos atuais no formato Markdown. |
+
+PDFs grandes exigem memória e espaço de armazenamento local suficientes. Se o texto ultrapassar o tamanho máximo da solicitação ou a janela de contexto do modelo, abra o PDF no editor e selecione o trecho que deseja enviar.
 
 Salve as entradas de texto como UTF-8 ou UTF-16 com um marcador de ordem de bytes para UTF-16. Sequências de bytes inválidas interrompem a importação. Converta outras codificações antes de importá-las.
 
@@ -110,7 +114,7 @@ Escrita verifica a revisão do documento antes de aplicar uma edição. Se o tex
 
 Em **[Configurações → Assistente AI](https://lingfern.com/settings/assistant)**, escolha um modelo de API ou [conecte um agente externo](#use-an-external-agent-over-mcp). Ambos funcionam na Escrita, na estruturação de árvores, no acompanhante de Hoje e na avaliação de prática.
 
-Escolha um provedor e insira sua chave. Para provedores compatíveis com OpenAI, expanda **API** para escolher Chat Completions ou Respostas. A escolha se aplica a todos os modelos vinculados a essa credencial. Adicione uma entrada separada para usar outro protocolo. As entradas existentes usam Chat Completions.
+Para OpenAI e serviços compatíveis, escolha Chat Completions ou Responses no menu **API** de acordo com as instruções do provedor. A escolha vale para todos os modelos que usam a chave. Para usar os dois protocolos, crie uma entrada para cada um. O padrão é Chat Completions.
 
 | Serviço | Conexão |
 |---|---|
@@ -119,7 +123,7 @@ Escolha um provedor e insira sua chave. Para provedores compatíveis com OpenAI,
 | Google | Gemini GenerateContent com `x-goog-api-key`. Escolha um modelo que suporte geração. |
 | Personalizado | Entre com o prefixo HTTPS público, por exemplo `https://gateway.example/v1`. O Lingfern adiciona `/models`, `/chat/completions` ou `/responses`. Omita os sufixos, credenciais, consultas e fragmentos. Escolha Bearer, `api-key` ou `x-api-key` para descoberta e geração. Cabeçalhos arbitrários e chaves baseadas em URL não são suportadas. |
 
-Para [DeepSeek](https://api-docs.deepseek.com/), escolha **Personalizado**, insira `https://api.deepseek.com`, use Bearer com Chat Completions e selecione um modelo do catálogo retornado. IDs manuais e serviços que retornam apenas nomes não possuem níveis de raciocínio inferidos nem modo Fast.
+Para [DeepSeek](https://api-docs.deepseek.com/), escolha **Personalizado (compatível com OpenAI)**, insira `https://api.deepseek.com`, use Bearer com Chat Completions e selecione um modelo do catálogo retornado. IDs manuais e serviços que retornam apenas nomes não possuem níveis de raciocínio inferidos nem modo Fast.
 
 Abra uma chave salva para verificar sua lista de modelos no background. Ao reabrir a mesma chave, a lista anterior permanece visível durante a verificação. **Obter modelos disponíveis** solicita uma nova lista com até 200 IDs de modelo. Os catálogos do Anthropic e do Google podem conter até 20 páginas. Selecione modelos ou insira um ID de modelo manualmente se o serviço omitir esse parâmetro. O perfil suporta até 24 modelos da API. Escolha um padrão e sobrescritas opcionais para Escrita, Leitura e Escuta. Revise o destino antes de confirmar o reutilização de uma chave em URL alterada.
 

@@ -4,7 +4,7 @@ description: "從新增憑據到驗證一次短回覆，分別檢查模型列表
 ---
 
 1. 開啟[設定](https://lingfern.com/settings)中的[AI 助理](https://lingfern.com/settings/assistant)，在**API 金鑰**裡選**新增金鑰**。核對服務商和介面地址，再輸入金鑰。金鑰只填入專用欄位。
-2. 選擇服務商支援的協議。相容 OpenAI 的介面可能使用 Chat Completions 或 Responses。儲存後按**取得可用模型**，或按服務商提供的資訊填寫模型 ID。
+2. 使用 OpenAI 或相容服務時，在 **API** 下拉式選單中依服務商說明選擇 Chat Completions 或 Responses。儲存後按**取得可用模型**，或按服務商提供的資訊填寫模型 ID。
 3. 在**模型分配**中為側欄選擇模型。閱讀和聽力批改可以沿用預設模型，也可以分別指定。
 4. 確認可以使用服務商額度後，按**測試生成**，檢查能否收到簡短回覆。
 

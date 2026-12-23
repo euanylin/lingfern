@@ -26,8 +26,7 @@ export type Placement=ReturnType<typeof placement>;
 
 type Support=NonNullable<Appearance['variant']>;
 
-// A small trellis frames a new shoot. As the plant fills out, grow the
-// support about the soil line. The shadow uses exactly the same scale.
+// Scale the trellis and its shadow together around the soil line as the shoot grows.
 export function supportScale(style:Support,base:number,potted:boolean,time:number){
   const t=Math.min(1,Math.max(0,time/.92));
   const start=style==='ivy'||style==='bouquet'?.5:style==='arch'||style==='trellis'?.66:.73;

@@ -59,10 +59,8 @@ function search(language:RomanceLanguage,dict:Paradigms,input:string,explicit:bo
       if (pos && tag!==pos || pair && tag==='N')continue;
       const parents=edges.filter(e=>!e.features && e.to===tag);
       if (parents.length) {
-        // A dictionary headword can have its own sense. After isolating
-        // an outer derivation, retain that reading alongside its ancestry.
-        // A verb-derived adjective used as a nominalization base need
-        // not imply the verb is active in the selected sense.
+        // Preserve the headword's own sense alongside its derivation. A nominalized adjective
+        // can lose the verb's sense.
         const outer=steps.at(-1)?.edge;
         const standalone=outer && !outer.features && (!outer.affix.endsWith('-') || /^(?:i[lnmr]?|des|dis)-$/.test(outer.affix));
         if (steps.length>=2 && steps[0].edge.operation!=='zero inflection' && standalone) {

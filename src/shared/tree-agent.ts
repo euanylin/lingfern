@@ -21,7 +21,7 @@ const replySchema = z.object({
   }).strict()).max(80),
 }).strict();
 export type TreeIssue = z.infer<typeof replySchema>['items'][number] & { incompatible?:true };
-export type TreeReply = {answer:string;items:TreeIssue[]};
+type TreeReply = {answer:string;items:TreeIssue[]};
 
 // Only generation may reconstruct a projection. An assistant edit is an
 // atomic proposal against the existing IDs and the pre-edit configuration.
@@ -178,9 +178,8 @@ const generate = z.strictObject({
   diagram:z.strictObject({root:nodeIdSchema,nodes:z.array(nodeSchema.omit({localTheory:true})).min(1).max(maxNodes)}),
 });
 
-// Fresh syntax IDs are private to one reply. Some providers use integers
-// or category names. Renumber the whole graph together, never match labels
-// or reinterpret an ID in an edit, a review or a morphology link.
+// Renumber a fresh graph as a unit. Edits, reviews and morphology links retain their original
+// IDs.
 const replyId=z.union([z.string().trim().min(1).max(maxLabel).refine(validTreeText),z.number().int().nonnegative()]).transform(String);
 const syntaxNode=nodeSchema.omit({localTheory:true,morph:true}).extend({
   id:replyId,children:z.array(replyId).max(maxChildren).nullish(),
@@ -335,8 +334,7 @@ function readGeneration(value:unknown,tree:TreeDiagram) {
   return (tree.analysis?.mode==='syntax' ? syntaxInput : generate).parse(value);
 }
 
-// Enter authorizes one new analysis only. The model cannot use this path to
-// edit an existing node, change preferences, travel through history or switch languages.
+// Enter permits one new analysis. It cannot change nodes, preferences, history or language.
 export function inputTreePlan(raw:string, input:string, tree:TreeDiagram, theory:TreeTheory) {
   const plan = readGeneration(envelope(raw),tree);
   if (plan.duration!=='once' || !tree.analysis) throw Error('TREE_SCOPE');

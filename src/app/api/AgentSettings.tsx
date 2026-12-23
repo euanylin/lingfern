@@ -89,6 +89,7 @@ export function AgentSettings({ locale, api, t, onDone, layout }: {
   },[open,paused,session,check]);
 
   return <McpSection layout={layout} className="agent-settings" title={t.agentTitle} open={initialOpen.current} onExpandedChange={setOpen}
+    pendingContent={discovery.watching && !discovery.checked && !paused && !failed && navigator.onLine}
     status={<AgentState discovery={discovery} locale={locale} online={navigator.onLine}/>}>
     <FieldGroup><div className="agent-fields">
       {!session && <>
@@ -99,7 +100,7 @@ export function AgentSettings({ locale, api, t, onDone, layout }: {
         {prompt}
       </>}
       {waiting && session && <p className="muted" role="status">{t.agentWaiting}</p>}
-      {(channels.length>1 || !session && channels.length>0) && <SettingsPicker variant="field" floating
+      {(channels.length>1 || !session && channels.length>0) && <SettingsPicker variant="field" floating menuAlign="end"
         label={t.agentTitle} value={session?.id??''} display={session?.name??t.agentTitle} disabled={switching}
         options={channels.map(row=>({value:row.id,label:row.paired?row.name:row.name+' · '+row.id.slice(0,8)}))}
         onChange={discovery.choose}/>}
@@ -107,8 +108,8 @@ export function AgentSettings({ locale, api, t, onDone, layout }: {
         {failed && <p className="error" role="alert">{t.agentConnection}</p>}
         {channels.length === 1 && <bdi className="agent-client">{session.name}</bdi>}
         {failed && <button type="button" className="button" onClick={check}>{t.connect}</button>}
-        <SettingsPicker variant="field" floating label={t.chooseModel} menuTitle={t.chooseModel}
-          value={modelId ?? ''} display={api.active?.item.provider==='mcp'?modelName(api.active.item):t.chooseModel} pending={switching}
+        <SettingsPicker variant="field" floating menuAlign="end" label={t.chooseModel} menuTitle={t.chooseModel}
+          value={selected ?? ''} display={api.active?.item.provider==='mcp'?modelName(api.active.item):t.chooseModel} pending={switching}
           options={api.available.filter(({item})=>item.provider==='mcp').map(({item,id})=>({value:id,label:modelLabel(item,api.available)}))}
           onChange={id=>{
             setError(false);

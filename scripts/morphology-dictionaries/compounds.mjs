@@ -1,8 +1,6 @@
 import { formations } from './formation.mjs';
 
-// Product vocabulary and formation evidence come from different fields.
-// In particular, projecting a simplified spelling cannot transfer a
-// character-level partition unless all the aligned positions are known.
+// Transfer a character split to simplified spelling only when every position aligns.
 const han=/^[\p{Script=Han}]+$/u;
 const soundAndMeaning=new Set(['phono-semantic matching','psm']);
 const formed=new Set(['bor','bor+','borrowing','learned borrowing','translit',...soundAndMeaning]);

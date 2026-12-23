@@ -1,5 +1,5 @@
-// Compile morphology only. Inputs, releases and attribution are documented in
-// public/licenses/paradigm-morphology. No network or test data in this build.
+// Offline morphology compiler. See public/licenses/paradigm-morphology for sources and credits.
+// Exclude test data.
 import assert from 'node:assert/strict';
 import {spawn} from 'node:child_process';
 import {createHash} from 'node:crypto';
@@ -82,8 +82,8 @@ function grammar(id,tag) {
   return [pos,features.join(' ')];
 }
 
-// SGJP uses a shifted pair of labels for -sz and -cie in the present.
-// A single synthetic non-past form of a perfective verb is future.
+// SGJP shifts the present labels for -sz and -cie. Synthetic perfective non-past forms express
+// the future.
 function polish(word,tag,extra) {
   if(tag.startsWith('V;PRS;')) {
     if(word.endsWith('sz'))tag='V;PRS;2;SG';
@@ -224,9 +224,8 @@ async function compile(id) {
     }
     if(!valid(base)||!valid(word)){stats.invalid++;return}
     if(pl) {
-      // Keep affirmative participles and verbal nouns in every case.
-      // Some negated active forms have a trailing empty slot in SGJP
-      // where NEG would go. A lexical nie- alone is not a negative tag.
+      // Keep affirmative forms in every case. Neither an empty SGJP slot nor lexical nie-
+      // establishes negation.
       if(tag.includes('NEG') || /^V\.PTCP;ACT;SG;(?:ACC|NOM|VOC);NEUT;$/.test(tag) && word.startsWith('nie')){
         stats.excluded++;return;
       }
@@ -394,9 +393,8 @@ async function compile(id) {
     stats.derivations++;
     if(flag)stats.unconfirmed++;
   }
-  // A Russian compound may drop the first noun's citation ending before
-  // a linking vowel. Require a recorded pair, both nouns and the exact
-  // compound or one of its attested inflected forms.
+  // Require an attested Russian compound and noun pair before dropping a citation ending for a
+  // linking vowel.
   if(ru)for(const [sample,left,right] of linked) {
     if(!known(left,'N') || !known(right,'N'))continue;
     const stem=left.replace(/[аяоеьй]$/,''),link=sample[stem.length];

@@ -1,12 +1,12 @@
 # Word document compatibility
 
-Use **File → Open** or drag a Word document into [Writing](writing.md). The paginated editor reads the Word package directly. A separate Markdown copy supplies search, text exports and Assistant context. Opening a file does not change it.
+Use **Files → Open** or drag a Word document into [Writing](writing.md). The paginated editor reads the Word package directly. A separate Markdown copy supplies search, text exports and Assistant context. Opening a file does not change it.
 
 ## Editing and export
 
 Use **Insert → Image**, drop a picture on a page or paste it at the cursor. Writing embeds PNG, JPEG, GIF, WebP, BMP and static SVG files in their original formats. For a structure tree, choose **SVG** in the tree export dialog. SVG files must be self-contained and no larger than 2 MiB. Scripts, animation and external resources are unsupported.
 
-Choose **DOCX** to retain the original media. Use a reader with native support for the embedded format. Older readers may not display SVG or WebP. **Print / Save PDF** uses the browser’s print renderer.
+Choose **DOCX** to retain the original media. Use a reader with native support for the embedded format. Older readers may not display SVG or WebP. **Print / Save as PDF** uses the browser’s print renderer.
 
 | Content | Behaviour |
 | --- | --- |

@@ -7,8 +7,7 @@ function Rosette({paint,center=gold}:{paint:string;center?:string}){
     <circle r="3.6" fill={center}/><circle cx="-1" cy="-1" r="1.4" fill={white} opacity=".65"/></g>;
 }
 
-// All rims overlap the soil line at y=147. The outer silhouette and foot
-// keep each vessel grounded on the same shelf when the species changes.
+// Align pot rims at y=147 and keep every vessel on the same shelf across species.
 type Vessel=Exclude<Appearance['base'],'bare'|undefined>;
 // Rim half-width, foot half-width, colour of the far lip.
 const profiles:Record<Vessel,[number,number,string]>={

@@ -5,7 +5,7 @@ description: "Bereite optionale Parsermodelle vor, erstelle die Browserdateien n
 
 Der [Editor](../../../docs/structure-tree.md#选择英语离线分析器) wählt für jede Baumstruktur die installierten englischen Parser aus. Die beiden Stanza-Pakete erfüllen unterschiedliche Aufgaben. Beide erfordern das UDPipe-Paket, ebenso AJ-BERT. Hol-CCG verwendet seinen eigenen Tokenisierer. Die [lokalen Morphologie-Listen](../../../docs/tree-analyzers.md) werden separat von diesen Syntaxmodellen bereitgestellt.
 
-Auf unterstützten Desktop-Systemen wählt die automatische Auswahl vorzugsweise einen vollständig installierten [AJ-BERT-Parser](../../../scripts/tree-neural/aj-bert/README.md) für englische Konstituierungsbäume. Das 24-Schichtmodell verwendet direkte WebAssembly-Kerne, neun gepackte Schichten und eine separate UDPipe-Installation. Die ONNX-Schritte unten umfassen die anderen Modelle.
+Auf unterstützten Geräten wählt die automatische Auswahl vorzugsweise einen vollständig installierten [AJ-BERT-Parser](../../../scripts/tree-neural/aj-bert/README.md) für englische Konstituierungsbäume. Das 24-Schichtmodell verwendet direkte WebAssembly-Kerne, neun gepackte Schichten und eine separate UDPipe-Installation. Die ONNX-Schritte unten umfassen die anderen Modelle.
 
 ## Eingaben für einen identischen Build {#inputs-for-an-exact-rebuild}
 

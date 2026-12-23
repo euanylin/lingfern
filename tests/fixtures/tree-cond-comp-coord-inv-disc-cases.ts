@@ -1,6 +1,5 @@
-// One sentence per structure from sections 18-22 of the maintainer's checklist: 1454-1530
-// (condition, hypothesis and wish), 1531-1608 (comparison), 1609-1688 (coordination and ellipsis),
-// 1689-1755 (inversion, topic and focus) and 1756-1820 (spoken and discourse structure).
+// Checklist sections 18–22 cover conditionals, comparison, coordination, inversion and
+// discourse (1454–1820).
 export type GrammarCaseItem = { id: number; sentence: string };
 
 export const conditionalCases: GrammarCaseItem[] = [

@@ -96,7 +96,9 @@ for (const width of [390, 740, 1440]) test(`Writing keeps its controls visible w
       await toggle.click();
     }
     await expect(page.locator('.writing-footer .writing-zoom')).toBeVisible();
-    await expect(workspace.locator('.writing-footer > span').first()).not.toBeEmpty();
+    // Saving can finish before the debounced word count.
+    const stats = '3 词 · 22 字符';
+    await expect(workspace.locator('.writing-footer > span').first()).toHaveText(stats);
     const railGeometry = (root: Locator) => root.locator('.writing-documents, .writing-documents-header, .writing-documents-footer, .writing-assistant, .writing-chat-header, .writing-chat-compose').evaluateAll(nodes => nodes.map(node => {
       const { x, y, width, height } = node.getBoundingClientRect();
       return [x, y, width, height];
@@ -124,7 +126,6 @@ for (const width of [390, 740, 1440]) test(`Writing keeps its controls visible w
     expect(before.length).toBeGreaterThanOrEqual(word ? 5 : 2);
     expect(footer[1] + footer[3]).toBe(820);
     const zoom = await workspace.locator('.writing-zoom .setting-trigger').innerText();
-    const stats = await workspace.locator('.writing-footer > span').first().innerText();
     const wordButtons = word ? await workspace.locator('.writing-word-command-row .docx-toolbar__button').count() : 0;
     const wordFont = word ? await workspace.locator('.writing-word-font').inputValue() : '';
 
@@ -177,6 +178,7 @@ for (const width of [390, 740, 1440]) test(`Writing keeps its controls visible w
     releaseEditor();
     await expect(editor).toContainText('Synthetic reload draft');
     await expect(preview).toHaveCount(0);
+    await expect(workspace.locator('.writing-footer > span').first()).toHaveText(stats);
     await expect.poll(() => paper(editor)).toEqual(originalPaper);
     expect(await geometry(workspace)).toEqual(before);
     expect(await chevron(workspace)).toBe(direction);
@@ -697,8 +699,8 @@ test('mobile introduction hydrates with the saved theme and palette already appl
   } finally { release(); await context.close(); }
 });
 
-test('mobile Arabic preview keeps its prerendered date across browser date formatting differences', async ({ browser }) => {
-  const context = await browser.newContext({ locale: 'ar-EG', viewport: { width: 320, height: 640 }, hasTouch: true });
+test('mobile Arabic preview keeps its prerendered date until the local day changes', async ({ browser }) => {
+  const context = await browser.newContext({ locale: 'ar-EG', timezoneId: 'UTC', viewport: { width: 320, height: 640 }, hasTouch: true });
   const page = await context.newPage();
   await page.addInitScript(() => {
     const format = Date.prototype.toLocaleDateString;
@@ -716,12 +718,23 @@ test('mobile Arabic preview keeps its prerendered date across browser date forma
     await expect(time).toBeVisible();
     const initial = await time.elementHandle();
     const dayLabel = await time.textContent();
+    const noon = Date.parse(`${await time.getAttribute('datetime')}T12:00:00Z`);
+    await page.clock.setFixedTime(noon);
     const browserLabel = await time.evaluate(node => new Date(`${node.getAttribute('datetime')}T12:00:00`).toLocaleDateString('ar', { year: 'numeric', month: 'long', day: 'numeric' }));
     expect(dayLabel).not.toBe(browserLabel);
     release();
     await expect(page.locator('#root')).not.toHaveAttribute('data-public-page');
     expect(await initial?.evaluate(node => node.isConnected)).toBe(true);
     await expect(time).toHaveText(dayLabel!);
+    const tomorrow = new Date(noon + 86_400_000);
+    await page.clock.setFixedTime(tomorrow);
+    const nextLabel = await page.evaluate(() => {
+      document.dispatchEvent(new Event('visibilitychange'));
+      return new Date().toLocaleDateString('ar', { year: 'numeric', month: 'long', day: 'numeric' });
+    });
+    await expect(time).toHaveAttribute('datetime', tomorrow.toISOString().slice(0, 10));
+    await expect(time).toHaveText(nextLabel);
+    expect(await initial?.evaluate(node => node.isConnected)).toBe(true);
     expect(await page.pageErrors()).toEqual([]);
   } finally { release(); await context.close(); }
 });

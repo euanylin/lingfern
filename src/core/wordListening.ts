@@ -1,9 +1,9 @@
+import { local } from './corpusText';
 import { z } from 'zod';
 import { lessonSchema } from '../shared/content';
 
 const sourceSchema = z.object({ word: z.string().regex(/^[a-z]+$/), path: z.string().regex(/^\/ipa\/audio\/[a-z]+\.mp3$/), sha256: z.string().regex(/^[a-f0-9]{64}$/), duration: z.number().positive().max(5), author: z.string().min(1), source: z.string().regex(/^https:\/\/commons\.wikimedia\.org\/wiki\/File:[A-Za-z0-9_.-]+$/), license: z.literal('CC BY-SA 3.0') });
 export const wordListeningWords = new Set(['bed','cat','father','book','cup','bird','pen','bag','tea','dog','key','sun','hat','chair','man','leg','red','yes','no','blue']);
-const local = (en: string, hans: string, hant: string) => ({ en, 'zh-Hans': hans, 'zh-Hant': hant });
 
 /** Recognize individual recorded words without claiming sentence comprehension or ability. */
 export function wordListeningLesson(input: unknown, seen: ReadonlySet<string>, seed: number) {

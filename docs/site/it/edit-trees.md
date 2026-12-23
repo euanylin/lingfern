@@ -6,7 +6,7 @@ description: "Sposta un nodo, controlla la struttura e conserva una copia modifi
 1. Apri un albero in [Albero strutturale](https://lingfern.com/library/trees) e conserva una copia dell’analisi originale. Fai clic destro o tieni premuto un nodo per rinominarlo, aggiungere o eliminare nodi.
 2. Attiva **Movimento**, trascina il costituente sul nuovo nodo padre ed esci con `Esc`. Controlla posizione e ordine delle parole. Se necessario usa **Annulla**.
 3. Premi **Salva** e assegna un nome riconoscibile. Ritrova l’albero nella cronologia in alto in [Biblioteca](https://lingfern.com/library).
-4. Premi **Esporta**. Scegli JSON per continuare a modificare, SVG, PNG o PDF per le diapositive e LaTeX per un articolo.
+4. Premi **Esporta**. Scegli JSON per continuare a modificare, SVG, PNG o PDF per le diapositive e LaTeX per un articolo. I nomi di file lunghi vengono abbreviati e completati con un breve codice. Puoi cambiare il nome prima di salvare senza modificare l’albero.
 
 ## Verificare uno spostamento {#check}
 

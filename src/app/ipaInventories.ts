@@ -1,5 +1,4 @@
-// Sources, varieties and transcription choices: docs/ipa-classification.md.
-// Keys are whole chart symbols. Never split a tie, strip a diacritic or infer membership from spelling.
+// See docs/ipa-classification.md. Match whole chart symbols, including ties and diacritics.
 import type { Locale } from '../shared/locale';
 import type { EnglishEntry } from './ipaTables';
 import { chartSounds, referenceSounds } from './ipaFullAudio';
@@ -68,7 +67,7 @@ const inventories: Record<Exclude<IpaLanguage, 'en'>, IpaEntry[]> = {
     ...series('approximant', { j: 'やま', w: 'わたし' }),
     ...series('length', { 'kː': ['がっこう', 'Qk', 'realization'], 'tː': ['きって', 'Qt', 'realization'], 'sː': ['まっすぐ', 'Qs', 'realization'] }),
   ],
-  // Contemporary Seoul. ㅐ/ㅔ merged, no lexical vowel length.
+  // Contemporary Seoul merges the mid front vowels and lacks lexical vowel length.
   ko: [
     ...series('simple-vowel', { i: '이', e: '세 · 새', ɯ: '금', ʌ: '어머니', a: '아기', u: '우산', o: '오이' }),
     ...series('diphthong', { ja: '야구', jʌ: '여름', jo: '요리', ju: '유리', je: '예', wa: '와', wʌ: '원', we: '왜', wi: '위', ɰi: '의사' }, 'sequence'),
@@ -156,7 +155,7 @@ const inventories: Record<Exclude<IpaLanguage, 'en'>, IpaEntry[]> = {
     ...series('lateral', { l: 'лук', lʲ: 'люк', ɫ: ['лук', 'l'] }),
     ...series('approximant', { j: 'я́ма' }),
   ],
-  // Modern Standard Arabic with affricated ج and emphatic interdental ظ.
+  // Modern Standard Arabic with affricated jim and interdental za.
   ar: [
     ...series('simple-vowel', { i: 'بِنْت', 'iː': 'فِيل', a: 'قَلَم', 'aː': 'بَاب', u: 'كُتُب', 'uː': 'نُور' }),
     ...series('diphthong', { aj: 'بَيْت', aw: 'يَوْم' }, 'sequence'),
@@ -243,8 +242,8 @@ export function simpleCategory(entry: IpaEntry) {
   return entry.kind === 'allophone' ? 'allophone' : entry.category;
 }
 
-// Selected minimal sets among the recorded examples. Only the target segment changes.
-// Voicing pairs in the English grid describe sounds and need not form minimal word pairs.
+// Minimal sets vary only the target segment. English voicing pairs need not be minimal word
+// pairs.
 const minimalSets: Partial<Record<IpaLanguage, string[][]>> = {
   en: [['t', 'k']], zh: [['t͡ɕ', 't͡ɕʰ']], es: [['ɾ', 'r']], ko: [['p', 'p͈', 'pʰ']],
   pt: [['ɔ', 'o']], ru: [['l', 'lʲ']], hi: [['ɖ', 'ɖʱ']],

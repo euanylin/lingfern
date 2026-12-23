@@ -26,8 +26,17 @@ test('only the current caption is exposed as the Introduction page heading', asy
   expect(await page.evaluate(() => localStorage.getItem('lingfern.onboarding.seen'))).toBeNull();
 });
 
-test('a trackpad burst paints once per frame without losing its distance or final card', async ({ page }) => {
-  await page.setViewportSize({ width: 1440, height: 900 }); await page.goto('/introduction');
+for (const [width, height] of [[1440, 900], [390, 844], [900, 1100]]) test(`a trackpad burst paints once per frame without losing its distance or final card at ${width}px`, async ({ page }) => {
+  await page.setViewportSize({ width, height });
+  await page.addInitScript(() => {
+    // Deliver the first gesture before the stage's initial resize notification.
+    window.ResizeObserver = class extends ResizeObserver {
+      observe(target: Element, options?: ResizeObserverOptions) {
+        if (!target.matches('.welcome-stage')) super.observe(target, options);
+      }
+    };
+  });
+  await page.goto('/introduction');
   await expect(page.locator('.welcome-stage')).toBeVisible();
   const probe = await page.evaluate(async () => {
     const stage = document.querySelector('.welcome-stage')!, cards = [...document.querySelectorAll('.welcome-card')];

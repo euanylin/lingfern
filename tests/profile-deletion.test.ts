@@ -1,6 +1,7 @@
-import { beforeEach, expect, it } from 'vitest';
+import { beforeEach, expect, it, vi } from 'vitest';
 import { attempts, bootstrapSyncEvents, claimSession, createSession, db, profiles, releaseSession, sessions, settings, syncClocks } from '../src/data/db';
 import { deleteLocalProfile } from '../src/data/deletion';
+import { pendingViewKey } from '../src/data/writing';
 import { appendSyncEvent, pendingSyncBatch, receiveSyncBatch } from '../src/data/sync';
 import { saveSense } from '../src/data/memory';
 import { exportBackup, importBackup, inspectBackup } from '../src/data/backup';
@@ -34,6 +35,16 @@ it('atomically removes all owned stores and exact settings prefixes while preser
   expect((await settings.get('profile:one-extra:theme'))?.value).toBe('dark');
   expect((await settings.get('check-device-id'))?.value).toBe('device');
   expect((await settings.get('activeProfile'))?.value).toBe('two');
+});
+
+it('clears only the deleted profile’s pending writing views in this tab', async () => {
+  const keys = (id: string) => [pendingViewKey(id, 'rails'), pendingViewKey(id, 'selected')];
+  const pending = new Set([...keys('one'), ...keys('two')]);
+  vi.stubGlobal('sessionStorage', { removeItem: (key: string) => pending.delete(key) });
+  try {
+    await deleteLocalProfile('one', 'Same name');
+    expect([...pending]).toEqual(keys('two'));
+  } finally { vi.unstubAllGlobals(); }
 });
 
 it('creates an empty new identity after the last profile and can restore its prior backup separately', async () => {

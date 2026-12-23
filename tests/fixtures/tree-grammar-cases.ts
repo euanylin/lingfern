@@ -1,6 +1,5 @@
-// One representative sentence per structure family from the grammar checklist the maintainer supplied.
-// The parser is a bounded teaching aid, so this file records what must be drawable and what is
-// explicitly out of reach; tests/tree-grammar.test.ts enforces the first list.
+// One sentence per grammar family. tree-grammar.test.ts checks supported cases separately from
+// known limits.
 export type GrammarCase = { id: string; sentence: string; note?: string };
 
 export const grammarCases: GrammarCase[] = [

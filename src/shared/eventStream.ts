@@ -1,7 +1,6 @@
 import { replyBufferLimit as eventLimit } from './assistant';
 
-// Scan each character once, even when one long line arrives a byte at a time.
-// A CR ends a line immediately, even if its paired LF arrives in the next chunk.
+// Scan each character once. End the line at CR even when LF arrives in a later chunk.
 export function eventStreamLines() {
   let tail = '', afterCR = false;
   return function* lines(chunk: string) {

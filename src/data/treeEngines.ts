@@ -50,15 +50,15 @@ export function preferredEngine(form: TreeForm, mode: TreeEngineMode): EnglishPa
   return enginesFor(form, mode)[0]?.pack ?? 'rules';
 }
 
-export function readyEngine(form: TreeForm, mode: TreeEngineMode, installed: ReadonlySet<string>, desktop: boolean): EnglishParser {
-  return enginesFor(form, mode).find(({pack, requires}) => (pack !== ajPack || desktop) &&
+export function readyEngine(form: TreeForm, mode: TreeEngineMode, installed: ReadonlySet<string>, ajSupported: boolean): EnglishParser {
+  return enginesFor(form, mode).find(({pack, requires}) => (pack !== ajPack || ajSupported) &&
     installed.has(pack) && (!requires || installed.has(requires)))?.pack ?? 'rules';
 }
 
-export function resolveEngineMode(form: TreeForm, preference: TreeEnginePreference, installed: ReadonlySet<string>, desktop: boolean): TreeEngineMode {
+export function resolveEngineMode(form: TreeForm, preference: TreeEnginePreference, installed: ReadonlySet<string>, ajSupported: boolean): TreeEngineMode {
   if (preference !== 'auto') return preference;
   return treeEngineModes(form).find(mode =>
-    readyEngine(form, mode, installed, desktop) === preferredEngine(form, mode)) ?? 'rules';
+    readyEngine(form, mode, installed, ajSupported) === preferredEngine(form, mode)) ?? 'rules';
 }
 
 export function treeModelPacks(form: TreeForm) {
@@ -72,12 +72,15 @@ export function treeModelPacks(form: TreeForm) {
   return packs;
 }
 
-// Handheld browsers have not been qualified for the expanded heap.
-// The worker separately tests the actual SIMD operations on the device.
-export function ajDesktop() {
-  return typeof WebAssembly !== 'undefined' && typeof navigator !== 'undefined' &&
-    !/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) &&
-    !(navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+// Validate a tiny SIMD function (i32.const 0, i8x16.splat, drop) without
+// allocating the model. The worker still tests the actual kernels at startup.
+const simdProbe = new Uint8Array([
+  0, 97, 115, 109, 1, 0, 0, 0,
+  1, 4, 1, 96, 0, 0, 3, 2, 1, 0,
+  10, 9, 1, 7, 0, 65, 0, 253, 15, 26, 11,
+]);
+export function supportsAj() {
+  return typeof WebAssembly !== 'undefined' && WebAssembly.validate(simdProbe);
 }
 
 type Resource = { id: string; bytes: number; expandedBytes?: number };

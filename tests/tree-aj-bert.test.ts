@@ -133,10 +133,11 @@ test('automatic selection skips unsupported AJ and never starts two large models
   const parser = createTreeParser(undefined, { mode: 'auto', report });
   const selected = vi.fn();
   try {
-    vi.stubGlobal('navigator', { userAgent: 'Android Mobile' });
+    const wasm = WebAssembly;
+    vi.stubGlobal('WebAssembly', undefined);
     expect((await parser.parseWithReadings(text, signal(), 'constituency', selected))?.parser).toBe('tree-stanza');
     expect(report).not.toHaveBeenCalledWith('unsupported');
-    vi.stubGlobal('navigator', { userAgent: 'Desktop' });
+    vi.stubGlobal('WebAssembly', wasm);
     result = { problem: 'repair' };
     expect((await parser.parseWithReadings(text, signal(), 'constituency', selected))?.parser).toBe('tree-constituency');
     expect(selected.mock.calls.flat()).toEqual(['tree-stanza', ajPack]);
@@ -288,8 +289,24 @@ test('a timed-out worker is terminated before fallback, and an idle worker is re
   }
 });
 
-test('a desktop preference on a handheld does not allocate the AJ heap', async () => {
-  vi.stubGlobal('navigator', { userAgent: 'Mobile', platform: 'MacIntel', maxTouchPoints: 5 });
+test.each([
+  { userAgent: 'Android Mobile', platform: 'Linux armv8l', maxTouchPoints: 5 },
+  { userAgent: 'iPhone Mobile', platform: 'iPhone', maxTouchPoints: 5 },
+  { userAgent: 'Macintosh Safari', platform: 'MacIntel', maxTouchPoints: 5 },
+])('a compatible $platform browser can run installed AJ automatically or manually', async device => {
+  vi.stubGlobal('navigator', device);
+  for (const mode of ['auto', 'aj'] as const) {
+    const parser = createTreeParser(undefined, { mode, report });
+    try {
+      expect((await parser.parseWithReadings(text, signal(), 'constituency'))?.parser).toBe(ajPack);
+    } finally { parser.dispose(); }
+  }
+  expect(opened).toEqual([agent, agent]);
+  expect(report).not.toHaveBeenCalledWith('unsupported');
+});
+
+test('an explicit AJ preference without SIMD does not allocate the AJ heap', async () => {
+  vi.stubGlobal('WebAssembly', { validate: () => false });
   const parser = create();
   try {
     await parser.parse(text, signal(), 'constituency');

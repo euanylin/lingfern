@@ -1,9 +1,9 @@
 ---
 title: "オフライン英語構文解析用 AJ-BERT の構築"
-description: "圧縮モデルを再構築してファイルを検証し、対応するパソコン上で動作をテストします。"
+description: "圧縮モデルを再構築してファイルを検証し、対応端末で動作をテストします。"
 ---
 
-サポートされるデスクトップで、[自動選択](../../../public/tree-parser/README.md#aj-bert)は、モデルとUDPipeが準備されている場合、AJ-BERTを使用します。孤立した比較を行う場合、編集画面でパーザーを明示的に選択し、生成された木のアクティブエンジンを確認してください。
+対応端末で、[自動選択](../../../public/tree-parser/README.md#aj-bert)は、モデルとUDPipeが準備されている場合、AJ-BERTを使用します。孤立した比較を行う場合、編集画面でパーザーを明示的に選択し、生成された木のアクティブエンジンを確認してください。
 
 2つのカスタムWebAssemblyカーネル、9パラメータのシェード、辞書およびテンソルの説明が1つのバージョン管理されたモデルを形成します。その中で、[モデルの注意書きおよびライセンスファイル](../../../public/resources/tree-aj-bert-v1/README.md)を一緒に保持してください。POSタグには、[UDPipeパック](../../../public/resources/tree-parser-v1/README.md)のみが必要です。[Charniak](../../../public/resources/tree-constituency-v1/README.md)はオプションのフォールバックを提供します。 AJパスはStanza、外部のベクトル、またはサーバーを使用しません。
 

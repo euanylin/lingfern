@@ -9,8 +9,8 @@ export const maxLabel = 200;
 export const maxRole = 80;
 export const maxTreeSourceLength = 200_000;
 
-// Some spellings require a joiner inside the word, e.g. Persian می‌خوانم.
-// Other control characters and free-standing joiners remain invalid.
+// Permit internal joiners in words such as Persian verbs. Reject standalone joiners and other
+// controls.
 export const validTreeText = (text:string) =>
   !/\p{C}/u.test(text.replace(/(?<=[\p{L}\p{M}])[\u200c\u200d](?=\p{L})/gu,''));
 const labelSchema = z.string().trim().min(1).max(maxLabel).refine(validTreeText);
@@ -64,8 +64,7 @@ export function treeView(form:TreeForm) {
   return form === 'tag' || form === 'cst' ? 'constituency' : form;
 }
 
-// Theory conversions store a neutral constituency graph for subsequent edits.
-// Keep the selected view in sync with the actual projection across undo and reload.
+// Keep the selected view aligned with the neutral graph's projection across undo and reload.
 export function editorForm(tree:TreeDiagram, fallback:TreeForm = 'constituency'):TreeForm {
   if (tree.kind === 'dependency') return 'dependency';
   const view = treeView(tree.form ?? fallback);

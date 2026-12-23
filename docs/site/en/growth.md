@@ -38,11 +38,18 @@ Names follow the interface language. For the Boston fern’s scientific and comm
 
 The [progress calculation](../../../src/data/progress.ts) uses valid answers in the current profile. It removes duplicates by exercise, material and question ID, then weights each question by its number of answer slots. A completed regular exercise earns 1 unit. A partially completed exercise earns the corresponding fraction. A completed test earns 3 units in total. Each valid lookup adds 0.02, up to a total of 1 unit. Deleting learning records recalculates the total. Switching companions, syncing the same records again and replaying the preview add no units.
 
-| Learning units | 0 | 1 | 3 | 8 | 16 | 32 | 44 | 56 | 68 | 80 |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Timeline | 0 | 0.2 | 0.4 | 0.6 | 0.8 | 1 | 1.25 | 1.5 | 1.75 | 2 |
-| Boston fern | Fiddlehead | First light | Unfurling | Fresh fronds | Green lace | Verdure | Springtide | High summer | Autumn dew | Winter light |
-| Nine-tailed fox | Awakening | First steps | Sway | Patterns | Silken coat | Nine tails | Springtide | High summer | Autumn dew | Winter light |
+| Learning units | Timeline | Boston fern | Nine-tailed fox |
+| --- | --- | --- | --- |
+| 0 | 0 | Fiddlehead | Awakening |
+| 1 | 0.2 | First light | First steps |
+| 3 | 0.4 | Unfurling | Sway |
+| 8 | 0.6 | Fresh fronds | Patterns |
+| 16 | 0.8 | Green lace | Silken coat |
+| 32 | 1 | Verdure | Nine tails |
+| 44 | 1.25 | Springtide | Springtide |
+| 56 | 1.5 | High summer | High summer |
+| 68 | 1.75 | Autumn dew | Autumn dew |
+| 80 | 2 | Winter light | Winter light |
 
 The [timeline](../../../src/growth/progress.ts) interpolates between milestones. Playback takes 8 seconds to reach maturity, then 1.6 seconds per season. Each design sets its own stages between times 0 and 1. Built-in companions have five or six. They mature at 32 units and keep growing for four seasons of 12 units each. At 80 units they keep their full Winter light form as the seasons continue in the background. Replay the preview to see the early stages again. The preview leaves your learning history untouched.
 

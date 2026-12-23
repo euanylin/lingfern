@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { agentCatalogue, agentOptions, agentResult, agentTask } from '../src/shared/agentMcp';
+import { agentCatalogue, agentOptions, agentRequestBytes, agentResult, agentTask } from '../src/shared/agentMcp';
 import { ApiError, boundedBody, privateJson, requireSession } from './auth';
 import { sharingLimit, type SharingEnv } from './sharing';
 
@@ -25,8 +25,8 @@ const queues={
 };
 type Queue=keyof typeof queues;
 
-// Bind ciphertext to a single recipient, job and direction. Split after sealing
-// to stay below the D1 limit for a single row, including image attachments.
+// Bind each payload to its recipient, job and direction. Split sealed data to fit D1 rows,
+// including images.
 async function cryptoParams(secret:string,id:string,job:string,reply:boolean) {
   const key=await crypto.subtle.importKey('raw',Uint8Array.from(atob(secret),c=>c.charCodeAt(0)),'AES-GCM',false,['encrypt','decrypt']);
   const additionalData=new TextEncoder().encode(JSON.stringify(['agent-v1',id,job,reply]));
@@ -190,8 +190,8 @@ export async function agentRoute(request:Request,env:SharingEnv,pairs?:{pairing:
     if (!env.SHARE_ENCRYPTION_KEY) throw new ApiError('SHARING_NOT_CONFIGURED',503);
     const db=env.AUTH_DB!.withSession('first-primary');
     if (listing) {
-      // An authorization is not a model catalogue. Keep a claimed job visible
-      // to its sender while it runs, even if the client's idle lease expires.
+      // Keep claimed jobs visible to their sender after the client's idle lease expires.
+      // Authorization alone cannot establish model availability.
       const rows=await db.prepare(`SELECT c.id,c.name,g.catalogue FROM mcp_agents g
         JOIN mcp_connections c ON g.connection_id=c.id WHERE c.id IN (${live})
         AND (g.available_until>unixepoch() OR (g.owner=? AND g.deadline>unixepoch()))
@@ -204,7 +204,7 @@ export async function agentRoute(request:Request,env:SharingEnv,pairs?:{pairing:
       return directory(authorized,channels);
     }
     const id=z.uuid().parse(path.split('/').at(-1));
-    const action=webAction.parse(JSON.parse(new TextDecoder().decode(await boundedBody(request.body,6_000_000))));
+    const action=webAction.parse(JSON.parse(new TextDecoder().decode(await boundedBody(request.body,agentRequestBytes))));
     return await browserTask(env,id,action,request.signal,session);
   } catch(error) {
     if (discovery && error instanceof ApiError && ['UNAUTHENTICATED','AUTH_NOT_CONFIGURED','SHARING_NOT_CONFIGURED'].includes(error.code)) {

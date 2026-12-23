@@ -8,8 +8,7 @@ import { inspectFrame, stageTransition, timelinePosition } from '../src/app/grow
 import { contactPlan } from '../src/app/growth/Contact';
 import { placement, supportScale } from '../src/app/growth/placement';
 
-// Check the actual growing part in local coordinates. Neither a camera zoom
-// nor a translated root or an extra weather layer can satisfy these checks.
+// Inspect growing parts in local coordinates to exclude camera, root and weather effects.
 const changes:Record<Builtin,[string,string,string,string]>={
   'boston-fern':['fiddlehead','sunward','low','high'],
   maidenhair:['frond-6','frond-7','frond-8','frond-9'],

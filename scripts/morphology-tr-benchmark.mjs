@@ -1,7 +1,5 @@
-// Run offline from the repository root with Node 24.
-// --check enforces the frozen score targets. --all also exercises the entire
-// packed lexicon. --projections repeats every view for every sweep tree.
-// External comparisons are separate from the fixed score.
+// Run offline on Node 24. --check enforces score targets, --all sweeps the lexicon and
+// --projections tests every view.
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {readFileSync} from 'node:fs';

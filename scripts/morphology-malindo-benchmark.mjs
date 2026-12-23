@@ -172,9 +172,8 @@ function input(directory,name) {
   return raw.toString('utf8').normalize('NFC').trimEnd().split(/\r?\n/);
 }
 
-// UniMorph and MALINDO partly share dictionary sources. UniMorph lemmas
-// can be intermediate stems. Compare only the annotated fields, separately
-// from the acceptance samples, without training on this reference.
+// UniMorph and MALINDO share some sources. Score annotated fields separately and keep the
+// reference out of training.
 function compare(directory,analyze){
   const stats={table:'ind',uniqueForms:0,analyzed:0,rootOrStem:0,category:0};
   const forms=new Map();

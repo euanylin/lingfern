@@ -14,8 +14,8 @@ function measure(list: HTMLDivElement) {
   return {items,height:box.height};
 }
 
-// Read the live positions just before React removes or inserts controls. This
-// also captures an interrupted transition, including a label fading back in.
+// Read positions before React changes controls to capture interrupted transitions, including
+// fading labels.
 export class StyleChecks extends Component<Props> {
   private list = createRef<HTMLDivElement>();
   private exits = createRef<HTMLDivElement>();
@@ -45,8 +45,7 @@ export class StyleChecks extends Component<Props> {
     const reduced = this.reduced ??= matchMedia('(prefers-reduced-motion: reduce)');
     if (reduced.matches || list.closest('[inert]')) return;
     const after = measure(list);
-    // Vacate a slot before moving its neighbour into it. New text appears
-    // near the end of the move, once the row has made space for it.
+    // Free the destination slot first. Reveal new text near the end of the move.
     const leaving = [...before.items.keys()].some(key=>!after.items.has(key));
     const moving = [...after.items].some(([key,item])=>{
       const old = before.items.get(key);
@@ -67,8 +66,7 @@ export class StyleChecks extends Component<Props> {
       }
       const x = old.left-item.left, y = old.top-item.top + (old.height-item.height)/2;
       if (!x && !y && old.opacity === 1) continue;
-      // A wrap can take a label all the way across another row. Dim the
-      // middle of that journey so text never runs over stationary labels.
+      // Dim wrapping labels as they cross stationary rows.
       const wrap = Math.abs(x) > item.width && Math.abs(y) > 20;
       this.motions.push(item.label.animate([
         {transform:`translate(${x}px,${y}px)`,opacity:old.opacity},
@@ -76,8 +74,7 @@ export class StyleChecks extends Component<Props> {
         {transform:'none',opacity:1},
       ],timing));
     }
-    // Only a visual copy remains during exit. It cannot take focus, submit
-    // a change or reserve a grid cell while its neighbours move into place.
+    // The exit copy must stay outside focus order, form updates and grid layout.
     for (const [key, old] of before.items) {
       if (after.items.has(key) || !old.opacity) continue;
       const copy = old.label.cloneNode(true) as HTMLLabelElement;

@@ -23,44 +23,52 @@ export const TreeResources = memo(function TreeResources({ locale, profileId, fo
   const name = (id: string) => t.names[id as keyof typeof t.names];
   const trigger = useRef<HTMLButtonElement>(null), dialog = useRef<HTMLDialogElement>(null);
   const request = useRef<AbortController | null>(null);
-  const [open, setOpen] = useState(false);
-  const [attempt, setAttempt] = useState(0);
-  const [state, setState] = useState<'loading' | 'ready' | 'failed'>('loading');
+  const [state, setState] = useState<'closed' | 'loading' | 'ready' | 'failed'>('closed');
+  const [retries, setRetries] = useState(0);
+  const open = state !== 'closed';
+  const opening = state === 'loading' && retries === 0;
+  const visible = open && !opening;
   const [installed, setInstalled] = useState(installedGroups);
   const [selection, setSelection] = useState<Set<string>>();
   const [transfer, setTransfer] = useState<Transfer>();
   const [notice, setNotice] = useState<'ready' | 'cancelled' | ReturnType<typeof downloadError>>();
 
-  useLayoutEffect(() => { if (open) showModal(dialog.current); }, [open]);
+  useLayoutEffect(() => { if (visible) showModal(dialog.current); }, [visible]);
   useEffect(() => () => request.current?.abort(), []);
   useEffect(() => { setInstalled(installedGroups); }, [installedGroups]);
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!open || request.current) return;
     let live = true;
-    const loading = online ? loadRuntimeResources('verify') : loadCachedRuntimeResources().then(() => runtimeResources);
+    // Reuse the app's validated catalogue. Resolve local availability before
+    // showModal centres the card so the list and actions enter in one frame.
+    const loading = online ? loadRuntimeResources(retries ? 'verify' : false) : loadCachedRuntimeResources().then(() => runtimeResources);
     void loading.then(async catalogue => {
+      if (!live) return;
       const packs = treeModelPacks(form);
       const { resources } = treeResourcesFor(form, catalogue.offline.groups.filter(group => packs.has(group.id) || group.id === 'dictionary'));
       if (!resources.some(item => item.id !== 'dictionary')) throw new Error('NO_TREE_RESOURCES');
-      const found = await Promise.all(resources.map(async ({id}) => await offlineGroupReady(id) ? id : undefined));
-      if (!live) return;
+      const found = await Promise.all(resources.map(({ id }) => offlineGroupReady(id)));
+      if (!live || request.current) return;
       setInstalled(previous => {
+        if (resources.every(({ id }, i) => previous.has(id) === found[i])) return previous;
         const next = new Set(previous);
         resources.forEach(({ id }, i) => { if (found[i]) next.add(id); else next.delete(id); });
         return next;
       });
       setState('ready');
-    }).catch(() => { if (live) setState('failed'); });
+    }).catch(() => { if (live && !request.current) setState('failed'); });
     return () => { live = false; };
-  }, [open, attempt, online, form]);
+  }, [open, retries, online, form]);
 
   function show() {
-    if (!request.current) setState('loading');
-    setOpen(true);
+    if (opening) { setState('closed'); return; }
+    trigger.current?.focus({ preventScroll: true });
+    setRetries(0);
+    setState(request.current ? 'ready' : 'loading');
   }
   function close() {
     closeModal(dialog.current, () => {
-      setOpen(false);
+      setState('closed');
       if (!request.current) {
         setSelection(undefined);
         setNotice(undefined);
@@ -69,19 +77,19 @@ export const TreeResources = memo(function TreeResources({ locale, profileId, fo
     });
   }
 
-  const { mode, automatic, desktop } = useTreeEngineMode(profileId, form, installed);
+  const { mode, automatic, ajSupported } = useTreeEngineMode(profileId, form, installed);
   const packs = treeModelPacks(form);
   const primary = preferredEngine(form, mode);
-  const available = readyEngine(form, mode, installed, desktop);
+  const available = readyEngine(form, mode, installed, ajSupported);
   const missingModel = primary !== available;
   // A missing file can be installed from another tab. Only a confirmed
   // runtime error outlives a successful resource check.
   const alert = mode === 'aj' && issue !== 'missing' ? issue : undefined;
-  const reason = mode === 'aj' && !desktop ? t.engine.unsupported : alert ? t.engine[alert] :
+  const reason = mode === 'aj' && !ajSupported ? t.engine.unsupported : alert ? t.engine[alert] :
     missingModel ? t.engine.missing.replace('{parser}', parserName(locale, available)) : ui.resources;
   const { resources, preferred, plan } = treeResourcesFor(form,
-    offlineGroups.filter(({id}) => id === 'dictionary' || packs.has(id) && (id !== ajPack || desktop)),
-    automatic ? 'standard' : mode === 'aj' && !desktop ? 'light' : mode);
+    offlineGroups.filter(({id}) => id === 'dictionary' || packs.has(id) && (id !== ajPack || ajSupported)),
+    automatic ? 'standard' : mode === 'aj' && !ajSupported ? 'light' : mode);
   // Automatic selection follows installed packs. It never queues a download.
   const selected = selection ?? new Set(!automatic && preferred ? [preferred] : []);
   const { downloads, bytes, required } = plan(installed, selected);
@@ -101,6 +109,13 @@ export const TreeResources = memo(function TreeResources({ locale, profileId, fo
     select(selected);
     let completed = 0, last = 0;
     try {
+      // Revalidate before installing or repairing. Cancelling stops this
+      // download without aborting a catalogue request shared with other views.
+      setTransfer({ id: targets[0].id, progress: 0, total });
+      await Promise.race([
+        loadRuntimeResources('verify'),
+        new Promise<never>((_, reject) => controller.signal.addEventListener('abort', () => reject(controller.signal.reason), { once: true })),
+      ]);
       for (const { id, bytes: size } of targets) {
         controller.signal.throwIfAborted();
         setTransfer({ id, progress: completed, total });
@@ -126,16 +141,20 @@ export const TreeResources = memo(function TreeResources({ locale, profileId, fo
   if (hidden && !transfer && !open) return null;
   return <>
     <button type="button" className="button tree-resources-trigger" ref={trigger} disabled={disabled}
-      aria-haspopup="dialog" onClick={show} title={english ? reason : ui.resources}>
-      {english ? <><span>{t.engine.algorithm}</span><bdi>{parserName(locale, primary)}</bdi></> : ui.resources}
-      {english && missingModel && !transfer && !alert && !(mode === 'aj' && !desktop) &&
+      aria-haspopup="dialog" aria-busy={opening || undefined} onClick={show} title={english ? reason : ui.resources}
+      onBlur={() => { if (opening) setState('closed'); }}
+      onKeyDown={event => { if (opening && event.key === 'Escape') setState('closed'); }}>
+      {english && <span>{t.engine.algorithm}</span>}
+      <bdi className="opening-feedback">{english ? parserName(locale, primary) : ui.resources}</bdi>
+      {opening && <span className="sr-only" role="status">{t.checking}</span>}
+      {english && missingModel && !transfer && !alert && !(mode === 'aj' && !ajSupported) &&
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
           <path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/>
         </svg>}
       {transfer && <bdi dir="ltr">{Math.floor(100 * transfer.progress / transfer.total)}%</bdi>}
       {english && alert && !transfer && <span className="tree-engine-alert" role="status">!<span className="sr-only">{t.engine[alert]}</span></span>}
     </button>
-    {open && createPortal(<dialog ref={dialog} className="offline-remove-dialog tree-resources-dialog" aria-labelledby="tree-resources-title"
+    {visible && createPortal(<dialog ref={dialog} className="offline-remove-dialog tree-resources-dialog" aria-labelledby="tree-resources-title"
       aria-describedby="tree-resources-hint" onKeyDown={event => event.stopPropagation()}
       onCancel={event => { event.preventDefault(); close(); }} onClick={event => { if (isBackdropClick(event)) close(); }}>
       <div className="tree-shortcuts-heading">
@@ -146,7 +165,7 @@ export const TreeResources = memo(function TreeResources({ locale, profileId, fo
         <p className="muted" id="tree-resources-hint">{ui.resourceHint}</p>
         {state === 'loading' && <p role="status">{t.checking}</p>}
         {state === 'failed' && <p className="error" role="alert">{online ? t.catalogueFailed : t.online}{' '}
-          <button type="button" className="button" onClick={() => { setState('loading'); setAttempt(value => value + 1); }}>{messages('app')[locale].retry}</button>
+          <button type="button" className="button" onClick={() => { setState('loading'); setRetries(value => value + 1); }}>{messages('app')[locale].retry}</button>
         </p>}
         <TreeEngineChoice locale={locale} profileId={profileId} form={form} online={online && state === 'ready'} disabled={!!transfer || disabled}
           installed={installed} downloads={state === 'ready' ? downloads : []} issue={alert} onRetry={onRetry} onRepair={id => void install(id)}

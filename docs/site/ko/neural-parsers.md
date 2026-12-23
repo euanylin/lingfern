@@ -5,7 +5,7 @@ description: "선택형 구문 분석 모델을 준비하고 브라우저용 파
 
 [편집기](../../../docs/structure-tree.md#选择英语离线分析器)는 트리 유형에 따라 설치된 영어 파서를 선택합니다. 두 Stanza 패키지는 서로 다른 작업을 수행합니다. 두 패키지 모두 UDPipe 패키지를 필요로 하며, AJ-BERT도 UDPipe를 필요로 합니다. Hol-CCG는 자체 토크나이저를 사용합니다. [지역 형태 사전](../../../docs/tree-analyzers.md)은 이러한 문법 모델과 별도로 제공됩니다.
 
-지원되는 데스크톱에서 자동 선택은 영어 구성 트리에 대한 완전히 설치된 [AJ-BERT 파서](../../../scripts/tree-neural/aj-bert/README.md)를 우선으로 선택합니다. 이 24계층 모델은 직접 웹 어셈블리 커널, 구조화된 9개의 패키지 및 별도의 UDPipe 설치를 사용합니다. 아래 ONNX 단계는 다른 모델에 대한 내용을 포함합니다.
+지원되는 기기에서 자동 선택은 영어 구성 트리에 대한 완전히 설치된 [AJ-BERT 파서](../../../scripts/tree-neural/aj-bert/README.md)를 우선으로 선택합니다. 이 24계층 모델은 직접 웹 어셈블리 커널, 구조화된 9개의 패키지 및 별도의 UDPipe 설치를 사용합니다. 아래 ONNX 단계는 다른 모델에 대한 내용을 포함합니다.
 
 ## 빌드 재현에 필요한 입력 {#inputs-for-an-exact-rebuild}
 

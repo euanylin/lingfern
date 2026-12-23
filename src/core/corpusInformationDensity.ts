@@ -1,5 +1,6 @@
+import { english } from './corpusText';
+import { uniqueQuoteSpan } from './corpusSegments';
 import scopes from '../../content/corpus/c1-information-density-scopes.json';
-const english = (en: string) => ({ en, 'zh-Hans': en, 'zh-Hant': en });
 export const informationDensityOperation = 'choice:information-density';
 export const informationDensityPrompt = 'Which outline preserves all three linked relationships, including what each qualification applies to?';
 type Relation = { quotes: string[]; faithful: string; changed: string; reason: string };
@@ -170,10 +171,7 @@ export function corpusInformationDensity(text: string, seed: number) {
   if (![...scopes.reading, ...scopes.listening].some(scope => scope.text === text)) return;
   const matches = contexts.filter(context => text.startsWith(context.opening));
   if (matches.length !== 1) return;
-  const relations = matches[0].relations.map(relation => ({ ...relation, spans: relation.quotes.map(quote => {
-    const start = text.indexOf(quote);
-    return start < 0 || start !== text.lastIndexOf(quote) ? undefined : { start, end: start + quote.length };
-  }) }));
+  const relations = matches[0].relations.map(relation => ({ ...relation, spans: relation.quotes.map(quote => uniqueQuoteSpan(text, quote)) }));
   if (relations.length !== 4 || relations.some(relation => !relation.spans.length || relation.spans.some(span => !span))) return;
   const selected = relations.filter((_, index) => index !== Math.floor(seed / 4) % 4);
   const outline = (changed = -1) => selected.map((relation, index) => index === changed ? relation.changed : relation.faithful).join(' ');

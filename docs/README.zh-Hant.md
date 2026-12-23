@@ -1,30 +1,42 @@
 <a id="readme-top"></a>
 
-<img src="../public/icon.svg" align="right" width="80" alt="">
-
 # Lingfern
 
-**[網站 ↗](https://lingfern.com)** · **[說明文件 ↗](https://lingfern.com/docs)** · [本機執行與參與專案](#readme-development) · [授權與致謝](#readme-license)
+**[網站 ↗](https://lingfern.com)** · **[說明文件 ↗](https://lingfern.com/docs)**<br>
+[本機開發](#readme-development) · [授權與致謝](#readme-license)
 
 <a id="readme-languages"></a>
 
-<p dir="ltr"><a href="../README.md">English</a> · <a href="README.zh-CN.md">简体中文</a> · <a href="README.zh-Hant.md">繁體中文</a> · <a href="README.ja.md">日本語</a> · <a href="README.ko.md">한국어</a> · <a href="README.fr.md">Français</a> · <a href="README.es.md">Español</a> · <a href="README.de.md">Deutsch</a> · <a href="README.pt.md">Português</a> · <a href="README.it.md">Italiano</a> · <a href="README.ru.md">Русский</a> · <a href="README.ar.md">العربية</a> · <a href="README.hi.md">हिन्दी</a> · <a href="README.id.md">Bahasa Indonesia</a></p>
+<details>
+<summary>語言</summary>
+
+<table>
+<tbody>
+<tr><td><a href="../README.md">English</a></td><td><a href="README.zh-CN.md">简体中文</a></td></tr>
+<tr><td><a href="README.zh-Hant.md">繁體中文</a></td><td><a href="README.ja.md">日本語</a></td></tr>
+<tr><td><a href="README.ko.md">한국어</a></td><td><a href="README.fr.md">Français</a></td></tr>
+<tr><td><a href="README.es.md">Español</a></td><td><a href="README.de.md">Deutsch</a></td></tr>
+<tr><td><a href="README.pt.md">Português</a></td><td><a href="README.it.md">Italiano</a></td></tr>
+<tr><td><a href="README.ru.md">Русский</a></td><td><a href="README.ar.md">العربية</a></td></tr>
+<tr><td><a href="README.hi.md">हिन्दी</a></td><td><a href="README.id.md">Bahasa Indonesia</a></td></tr>
+</tbody>
+</table>
+
+</details>
 
 Lingfern 是一款在瀏覽器中使用的英語練習、語言分析與寫作工具。閱讀與聽力練習適合 16 歲以上、學習目標為 A1–C2 的學習者，由裝置根據文章和錄音產生。下載所需教材後，無須帳號即可離線學習。
 
-| 入口 | 可以做什麼 |
-| --- | --- |
-| [今日](https://lingfern.com/today) | 分別設定閱讀與聽力起點，單項練習或綜合訓練。完成後回顧原本的答案，中途離開也可以繼續作答。 |
-| [資料庫](https://lingfern.com/library) | 查詢英語釋義與用法。IPA 發音表涵蓋 13 種語言，可任選兩種對照發音。 |
-| [結構樹](https://lingfern.com/library/trees) | 用 7 種樹形分析英語句法，或查看 26 種語言的構詞過程。編輯後可匯出 JSON、SVG、PDF 或 LaTeX。 |
-| [寫作](https://lingfern.com/writing) | 在同一個分頁編輯器中編輯 DOCX 與 Markdown，還原舊版本，或從 PDF 擷取文字。 |
+- **[今日](https://lingfern.com/today)** · 分別設定閱讀與聽力起點，單項練習或綜合訓練。完成後回顧原本的答案，中途離開也可以繼續作答。
+- **[資料庫](https://lingfern.com/library)** · 查詢英語釋義與用法。IPA 發音表涵蓋 13 種語言，可任選兩種對照發音。
+- **[結構樹](https://lingfern.com/library/trees)** · 用 7 種樹形分析英語句法，或查看 26 種語言的構詞過程。編輯後可匯出 JSON、SVG、PDF 或 LaTeX。
+- **[寫作](https://lingfern.com/writing)** · 在同一個分頁編輯器中編輯 DOCX 與 Markdown，還原舊版本，或從 PDF 擷取文字。
 
-草稿和學習紀錄預設儲存在瀏覽器中。選用 [GitHub 同步](#readme-sync)時，資料會存入你自己的專用私人儲存庫。需要 AI 回饋時，可以設定 API 服務，或透過 MCP 配對[外部 Agent](#readme-ai)。
+草稿和學習紀錄預設儲存在瀏覽器中。選用 [GitHub 同步](#readme-sync)時，資料會存入你自己的專用私人儲存庫。需要 AI 回饋時，可以設定 API 服務，或透過 MCP 配對[外部 Agent](#readme-agents)。
 
 <details>
-<summary>查看例句「The birds sing.」的句法樹與寫作頁面</summary>
+<summary>句法樹與寫作範例</summary>
 
-<img src="../public/docs-media/zh-hant/syntax.webp" width="500" alt="The birds sing. 的成分樹，The 和 birds 在同一分支下">
+<img src="../public/docs-media/zh-hant/syntax.webp" width="760" alt="The birds sing. 的成分樹，The 和 birds 在同一分支下">
 
 <img src="../public/docs-media/zh-hant/word.webp" width="760" alt="分頁編輯器中的範例短文 A walk by the river 和上方的格式工具列">
 
@@ -49,10 +61,14 @@ Lingfern 是一款在瀏覽器中使用的英語練習、語言分析與寫作�
 3. [閱讀與聽力操作](#readme-workspace)
 4. [歷史紀錄與進度](#readme-history)
 5. [資料庫](#readme-library)
+   - [結構樹](#readme-syntax-tree)
 6. [離線下載與 ZIP 匯入](#readme-offline)
 7. [檔案與備份](#readme-backup)
 8. [GitHub 自動同步](#readme-sync)
 9. [寫作、AI 與 MCP](#readme-ai)
+   - [API 金鑰與模型](#readme-keys)
+   - [外部 Agent 與批改](#readme-agents)
+   - [MCP 工具與分享](#readme-tools)
 10. [語言與外觀](#readme-preferences)
 11. [資料與隱私](#readme-privacy)
 12. [本機執行與參與專案](#readme-development)
@@ -78,10 +94,8 @@ Lingfern 是一款在瀏覽器中使用的英語練習、語言分析與寫作�
 
 主題和題型都可以複選。只選了一份材料時，請再選一份出自不同作品的材料，或改回自動選材。
 
-| 模式 | 行為 |
-|---|---|
-| 練習 | 提供適用的教學示例、三級提示（目標、線索、語言）、詞典與自評。 |
-| 測試 | 使用同一練習快照，關閉輔助與 AI，完成後顯示回饋；保留音訊重播和進度跳轉。 |
+- **練習** · 提供適用的教學示例、三級提示（目標、線索、語言）、詞典與自評。
+- **測試** · 使用同一練習快照，關閉輔助與 AI，完成後顯示回饋；保留音訊重播和進度跳轉。
 
 客觀題依題型評分並提供解析。開放回答可查看內建回饋或自評，提交練習後還可連網選擇**AI 批改**。**跳過此題／繼續作答**保留草稿，不將跳過計為正確。
 
@@ -100,7 +114,7 @@ Lingfern 是一款在瀏覽器中使用的英語練習、語言分析與寫作�
 
 從今日開啟[歷史紀錄](https://lingfern.com/progress)，回看練習及答案，或繼續未完成的練習。確認後可刪除一次練習或一筆獨立同步紀錄。刪除綜合訓練也會刪除相連的閱讀與聽力紀錄。出現時鐘修正選項時可確認完成時間。
 
-在**設定 → [今日夥伴](https://lingfern.com/settings/growth)**中，可從 40 個品種中選擇、調整外觀或匯入自己的作品。成長取決於已儲存的練習和查詢紀錄。檔案備份和啟用的 GitHub 同步包含作品及圖片。點選夥伴只會播放動畫，不會增加成長值。[製作說明與範例（簡體中文）](growth.md)
+在設定 → [今日夥伴](https://lingfern.com/settings/growth)中，可從 40 個品種中選擇、調整外觀或匯入自己的作品。成長取決於已儲存的練習和查詢紀錄。檔案備份和啟用的 GitHub 同步包含作品及圖片。點選夥伴只會播放動畫，不會增加成長值。[製作說明與範例（簡體中文）](growth.md)
 
 每日一句附有來源連結，長文可展開。重新整理頁面即可更換引文。
 
@@ -110,12 +124,10 @@ Lingfern 是一款在瀏覽器中使用的英語練習、語言分析與寫作�
 
 在[資料庫](https://lingfern.com/library)的**查詢資料**區開啟以下工具。
 
-| 工具 | 功能 |
-|---|---|
-| [英英詞典](https://lingfern.com/library/dictionary) | 依詞查閱英語釋義，也可在閱讀中選詞查詢。 |
-| [英語用法詞典](https://lingfern.com/library/grammar) | 關鍵字搜尋、字母瀏覽、展開解釋。 |
-| [IPA 發音表](https://lingfern.com/library/ipa) | 簡易版可從 13 種語言中選一種。詳細版可圈選一種語言或對照兩種語言，點選音標查看示例和錄音。取消全部勾選後顯示 IPA 參考表，點選只播放示範。 |
-| [結構樹](https://lingfern.com/library/trees) | 在本機用七種樹形分析英語句子與片語，或用形態樹查看 26 種語言的構詞過程。 |
+- **[英英詞典](https://lingfern.com/library/dictionary)** · 依詞查閱英語釋義，也可在閱讀中選詞查詢。
+- **[英語用法詞典](https://lingfern.com/library/grammar)** · 關鍵字搜尋、字母瀏覽、展開解釋。
+- **[IPA 發音表](https://lingfern.com/library/ipa)** · 簡易版可從 13 種語言中選一種。詳細版可圈選一種語言或對照兩種語言，點選音標查看示例和錄音。取消全部勾選後顯示 IPA 參考表，點選只播放示範。
+- **[結構樹](https://lingfern.com/library/trees)** · 在本機用七種樹形分析英語句子與片語，或用形態樹查看 26 種語言的構詞過程。
 
 用法詞典的解釋隨介面語言切換，缺漏時顯示英文。例句、句型和用法對照使用英文。
 
@@ -143,13 +155,15 @@ Lingfern 是一款在瀏覽器中使用的英語練習、語言分析與寫作�
 
 選擇 **LaTeX** 可下載以 XeLaTeX 編譯的完整 `.tex` 檔案，也可只複製樹形程式碼貼到論文中。
 
+匯出時，過長的預設檔名會自動縮短，結尾加上方便辨識的短碼。儲存前可以改名，樹的內容會完整保留。
+
 <a id="readme-offline"></a>
 
 ## 離線下載與 ZIP 匯入
 
 在**離線內容**中搜尋，或依**閱讀**、**聽力**及**參考資料**查找資源。勾選所需項目後按**下載**。若要釋出空間，勾選已安裝的項目後按**刪除**。下載並安裝的資源可在本機離線使用。
 
-英語句法模型可在**離線內容 → 參考資料 → 句法樹**中按需下載。自動選擇時，成分樹會依序檢查本機可用的 **AJ-BERT · 高精度**（僅限桌面版）、Stanza 和 Charniak。依存樹優先使用 Stanza，其次是 UDPipe。AJ-BERT 和兩個 Stanza 套件都需要 UDPipe。CCG 推導樹使用 Hol-CCG。模型無法使用時可改用離線規則。請檢查產生的結果。
+英語句法模型可在**離線內容 → 參考資料 → 句法樹**中按需下載。自動選擇時，成分樹會依序檢查本機可用的 **AJ-BERT · 高精度**（支援相容的手機、平板和電腦）、Stanza 和 Charniak。依存樹優先使用 Stanza，其次是 UDPipe。AJ-BERT 和兩個 Stanza 套件都需要 UDPipe。CCG 推導樹使用 Hol-CCG。模型無法使用時可改用離線規則。請檢查產生的結果。
 
 在**演算法**中手動選擇後，本機目前的個人檔案會依樹型記住選擇，直到重新啟用自動選擇。選**內建規則**可略過模型。安裝或切換模型時會保留目前的樹。自動產生的樹若未經手動修改，可點選**重新剖析**，再到**目前的樹**查看實際使用的演算法。
 
@@ -193,29 +207,45 @@ Lingfern 是一款在瀏覽器中使用的英語練習、語言分析與寫作�
 
 在[寫作](https://lingfern.com/writing)中編輯、儲存及匯出本機文件。開啟助理後，用 `+` 瀏覽寫作與研究技能，輸入 `/` 選擇技能，輸入 `@` 選擇技能包。
 
-DOCX 和 Markdown 檔案都能在分頁編輯器中開啟，舊稿可從版本記錄還原。匯入 PDF 時只會擷取文字層，掃描檔需要先做文字辨識。
+DOCX 和 Markdown 檔案都能在分頁編輯器中開啟，舊稿可從版本記錄還原。
+
+匯入 PDF 或將其新增為助理附件時，Lingfern 會逐頁讀取文字層，檔案大小、頁數和擷取的文字總量都沒有固定上限。掃描檔請先做文字辨識（OCR）。處理大型 PDF 需要足夠的裝置記憶體與本機儲存空間。如果全文超出單次請求的容量或模型的上下文視窗，請在寫作中開啟 PDF，選取需要的段落再傳送。
 
 直接描述想調整的地方。明確的修改可以直接套用及復原。想先比較時，可請助理提供幾個方案，再於對話中選擇。
 
-在**[設定 → AI 助理](https://lingfern.com/settings/assistant)**中新增 API 金鑰，或選擇**MCP 伺服器 → 外部 Agent**。
+接受修改前請核對差異。涉及[複雜的 Word 排版](writing-docx.md)時，請保留原始檔案。
 
-在**加密金鑰備份**中輸入口令，選擇**備份到 GitHub**，核對目前檔案綁定的私人儲存庫後確認。自動同步不包含金鑰。還原時，從儲存庫根目錄下載 `lingfern-api-keys.json`，輸入原口令並匯入。
+<a id="readme-keys"></a>
+
+### API 金鑰與模型
+
+在[設定 → AI 助理](https://lingfern.com/settings/assistant)中新增 API 金鑰，或選擇**MCP 伺服器 → 外部 Agent**。
 
 設定首頁的 **AI 助理** 卡片會顯示側欄模型和目前的 Agent 連線狀態，批改使用其他模型時會提示。點選標題即可查看模型分配、管理金鑰與外部工具。卡片與接入提示詞使用相同的 MCP 位址。雲端 Agent 請使用從正式網站複製的提示詞。
 
-使用 OpenAI 或自訂相容服務時，展開 **API**，依服務商說明選擇 Chat Completions 或 Responses。自訂位址填 HTTPS 前綴，保留服務要求的路徑（如 `/v1`），省略 `/models`、`/chat/completions`、`/responses` 和查詢參數。驗證標頭可選 Bearer、`api-key` 或 `x-api-key`。Anthropic 和 Google 分別使用 Messages 和 Gemini 原生介面。更換位址並沿用原金鑰前，請核對新位址並確認。
-
-在**編輯金鑰**中取消勾選**啟用**並儲存，可停用該金鑰並保留模型指派。重新勾選即可恢復使用。
+使用 OpenAI 或自訂相容服務時，在 **API** 下拉式選單中依服務商說明選擇 Chat Completions 或 Responses。自訂位址填 HTTPS 前綴，保留服務要求的路徑（如 `/v1`），省略 `/models`、`/chat/completions`、`/responses` 和查詢參數。驗證標頭可選 Bearer、`api-key` 或 `x-api-key`。Anthropic 和 Google 分別使用 Messages 和 Gemini 原生介面。更換位址並沿用原金鑰前，請核對新位址並確認。
 
 **已取得模型清單**只表示服務傳回了目錄。新增模型後可展開**測試生成**，分別檢查文字回覆、工具參數或模擬批改。每次測試只使用模擬內容，不實際呼叫工具或儲存成績，可能消耗額度。金鑰儲存在目前的瀏覽器，換裝置前請另行匯出加密金鑰備份並妥善保管密碼。
 
-在網頁點選**複製連線提示詞**，5 分鐘內把[提示詞](lingfern-agent.en.md)私下傳給能發送 HTTP 要求並持續接收工作的 Agent。無須在本機安裝軟體或填寫 API 金鑰。保持工作階段執行，回到原分頁核對連線碼，在助手側欄選擇模型。配對碼逾期或換分頁時請重新複製。每條連線一次處理一項工作，最長 5 分鐘。讀取已分享的練習需要另外授予 OAuth 權限。
+在**編輯金鑰**中取消勾選**啟用**並儲存，可停用該金鑰並保留模型指派。重新勾選即可恢復使用。
+
+在**加密金鑰備份**中輸入口令，選擇**備份到 GitHub**，核對目前檔案綁定的私人儲存庫後確認。自動同步不包含金鑰。還原時，從儲存庫根目錄下載 `lingfern-api-keys.json`，輸入原口令並匯入。
+
+<a id="readme-agents"></a>
+
+### 外部 Agent 與批改
+
+在網頁上點選**複製連線提示詞**，在 5 分鐘內將完整提示詞私下傳給能發送 HTTP 要求並持續接收工作的 Agent。無須在本機安裝軟體或填寫 API 金鑰。保持工作階段執行，回到原分頁核對連線碼，在助手側欄選擇模型。配對碼逾期或換分頁時請重新複製。每條連線一次處理一項工作，最長 5 分鐘。讀取已分享的練習需要另外授予 OAuth 權限。
+
+儲存庫中的[提示詞範本](lingfern-agent.en.md)不含邀請。如果複製的提示詞中沒有配對碼，請用原生支援 MCP 的用戶端透過 OAuth 連線。
 
 配對一次即可使用助手側欄和閱讀、聽力批改。尚無預設模型時，首次選取的外部模型會成為預設模型。若已分別設定，可點 **同時用於助手側欄和閱讀、聽力批改** 一併切換。提交練習後，可用**AI 批改**依標準評分，或在**詢問 AI**中勾選要傳送的內容。評語可存為筆記，不變更成績。
 
 結構樹和今日夥伴的助理共用寫作模型，閱讀和聽力可分別指定模型。兩種來源共用模型選單。模型支援時才會顯示**思考強度**滑桿或**快速模式**閃電按鈕。開啟快速模式可能額外計費。 [寫作與 AI 指南（英文）](writing.md)
 
-接受修改前請核對差異。涉及[複雜的 Word 排版](writing-docx.md)時，請保留原始檔案。
+<a id="readme-tools"></a>
+
+### MCP 工具與分享
 
 - 要呼叫 [MCP 工具](writing.md#imported-extensions)，請在 **MCP 伺服器 → 外部工具** 中新增獲准的 HTTPS 位址。可手動執行單一工具，也可勾選工具後點**供下次請求選擇**。助理可分輪呼叫，最多 12 個候選工具、3 輪額外模型請求、6 次執行。每次都要先核對服務和參數，執行後再決定是否回傳。工具操作可能已在遠端生效，中斷後請先核查。
 - 外部工具的結果不會自動取得編輯權限。使用靜態鏡像或離線時，生成與 MCP 通訊需要可用的同源 Worker。瀏覽器無法啟動本機 stdio 程序。

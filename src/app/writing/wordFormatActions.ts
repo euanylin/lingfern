@@ -42,8 +42,8 @@ export function selectFormatTarget(editor: Pick<DocxEditorInstance, 'exec' | 'ge
   return !!selection.text && editor.exec({ type: 'setSelection', range }).ok && editor.query({ type: 'selectedText' }) === selection.text;
 }
 
-// Never toggle a mixed range based on the first run. Set both script variants
-// explicitly, including false values, on a disposable copy of the saved file.
+// Set both script variants explicitly on a copy. The first run cannot determine a mixed range's
+// formatting.
 function setFormat(editor: DocxEditorInstance, format: WordStyle) {
   if (format.style && !applyFormat(editor,{type:'setParagraphStyle',styleId:format.style})) throw new WordEditUnsupported();
   const fields = paragraphSettings(format);

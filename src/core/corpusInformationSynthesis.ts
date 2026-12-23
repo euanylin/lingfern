@@ -1,5 +1,5 @@
+import { local } from './corpusText';
 import scopes from '../../content/corpus/b2-information-synthesis-scopes.json';
-const local = (en: string, hans: string, hant: string) => ({ en, 'zh-Hans': hans, 'zh-Hant': hant });
 export const informationSynthesisPrompt = 'Which integrated account preserves the information and its status?';
 export const informationSynthesisOperation = 'choice:information-synthesis';
 

@@ -1,15 +1,17 @@
 import { z } from 'zod';
 
+// Used for packaged imports and generated replacements, not local document length.
 export const writingLimit = 2_000_000;
 export const writingDocxLimit = 24_000_000;
 export const writingFolderLimit = 200;
+export const writingTitleLimit = 160;
 const writingId = z.uuid();
 const wordPackage = z.string().min(4).max(writingDocxLimit * 4 / 3)
   .refine(value => value.length % 4 === 0 && !/[^A-Za-z0-9+/]/.test(value.replace(/={1,2}$/, '')), 'Invalid DOCX encoding');
 export const writingContent = z.object({
-  title: z.string().trim().min(1).max(160),
+  title: z.string().trim().min(1).max(writingTitleLimit),
   folder: z.string().trim().max(writingFolderLimit),
-  markdown: z.string().max(writingLimit),
+  markdown: z.string(),
   deleted: z.boolean(),
   docx: wordPackage.optional(),
   originalDocx: wordPackage.optional(),

@@ -1,9 +1,9 @@
 ---
 title: "오프라인 영어 구 성분 분석용 AJ-BERT 빌드"
-description: "압축 모델을 다시 빌드하고 파일을 검증한 뒤 지원되는 데스크톱에서 로컬 실행을 테스트합니다."
+description: "압축 모델을 다시 빌드하고 파일을 검증한 뒤 지원되는 기기에서 로컬 실행을 테스트합니다."
 ---
 
-지원되는 데스크톱에서 [자동 선택](../../../public/tree-parser/README.md#aj-bert)은 모델과 UDPipe가 모두 준비되어 있을 경우 AJ-BERT를 사용합니다. 독립적인 비교를 위해 편집기에서 파서를 명시적으로 선택하고 생성된 트리에서 활성 엔진을 확인하세요.
+지원되는 기기에서 [자동 선택](../../../public/tree-parser/README.md#aj-bert)은 모델과 UDPipe가 모두 준비되어 있을 경우 AJ-BERT를 사용합니다. 독립적인 비교를 위해 편집기에서 파서를 명시적으로 선택하고 생성된 트리에서 활성 엔진을 확인하세요.
 
 두 개의 맞춤형 WebAssembly 커널, 9개 파라미터 샤드, 어휘 및 텐서 설명이 하나의 버전 관리 모델을 구성합니다. 이 모델과 함께 [모델 알림 및 라이선스 파일](../../../public/resources/tree-aj-bert-v1/README.md)을 유지합니다. POS 태그를 위해만 [UDPipe 팩](../../../public/resources/tree-parser-v1/README.md)이 필요하며, [Charniak](../../../public/resources/tree-constituency-v1/README.md)은 선택적 대체 기능을 제공합니다. AJ 경로는 Stanza, 외부 벡터, 또는 서버를 사용하지 않습니다.
 

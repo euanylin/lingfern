@@ -62,11 +62,11 @@ function localizedGuide(locale: Language) {
   return body.replace(/\n+\[[^\]]+\]\(#readme-top\)\s*$/, '').trim();
 }
 
-// Keep signed pack files and the executable pairing template byte-for-byte intact.
-// Their public reading editions need current selection guidance and a private invitation warning.
+// Keep signed packs and pairing templates byte-identical. Put selection guidance and privacy
+// warnings in the reading editions.
 function reference(item: Item, raw: string) {
   let text = raw.replace(/^# [^\n]+\n+/, '');
-  if (item.slug === 'aj-bert') text = 'This desktop model runs in a local CPU Worker. With automatic selection, the editor tries it first for English constituency trees on supported desktops when both AJ-BERT and UDPipe are ready. Selecting another parser keeps your installed resources and existing diagrams. [Parser selection](../../tree-parser/README.md#aj-bert)\n\n' + text.slice(text.indexOf('\n\n') + 2);
+  if (item.slug === 'aj-bert') text = 'This model runs in a local CPU Worker. With automatic selection, the editor tries it first for English constituency trees on compatible phones, tablets and computers when both AJ-BERT and UDPipe are ready. Selecting another parser keeps your installed resources and existing diagrams. [Parser selection](../../tree-parser/README.md#aj-bert)\n\n' + text.slice(text.indexOf('\n\n') + 2);
   if (item.slug === 'structure-tree') text = text.slice(text.indexOf('\n\n') + 2);
   if (item.slug === 'agent-setup') text = '> Use the current setup prompt in [AI assistant settings](https://lingfern.com/settings/assistant) to pair a client. This reference contains no invitation. Keep the invitation private.\n\n' + text;
   return text.trim();

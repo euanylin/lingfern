@@ -37,8 +37,7 @@ export function stylesFor(work:Work) {
   return variants;
 }
 
-// The aperture is authored around the same pivot as the iris. The two
-// lid strokes keep it readable on pale fur and on a panda's dark patch.
+// Share the iris pivot. Two lid strokes keep the aperture visible on light and dark fur.
 function Eye({piece,ink,children}:{piece:Part;ink:string;children:ReactNode}){
   const id=useId().replace(/\W/g,'')+'-lid';
   const [x,y]=piece.pivot!,r=radius(piece);

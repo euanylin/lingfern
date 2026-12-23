@@ -102,9 +102,8 @@ function english(input: string, explicit: boolean): Candidate[] {
     const negativeAdjective = links.some(edge => edge.to === 'Adj' && edge.affix === 'un-');
     const outer = initial ? inflections(word).filter(edge =>
       !negativeAdjective || edge.from !== 'V' || headword(edge.base,'V')) : [];
-    // Irregular paradigms can coincide with an independent dictionary
-    // headword (saw / see, rose / rise). Keep the attested plain reading
-    // without promoting it above the established inflection by default.
+    // Keep independent headwords such as "saw" and "rose" below the default irregular
+    // inflection.
     if (outer.some(edge=>edge.operation && edge.base !== word) && !links.length && !outer.some(edge=>edge.base === word)) {
       for (const category of partsOfSpeech) {
         // A dictionary also indexes many ordinary participles as adjectives.

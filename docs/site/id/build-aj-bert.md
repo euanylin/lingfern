@@ -1,9 +1,9 @@
 ---
 title: "Membangun AJ-BERT untuk analisis konstituen luring"
-description: "Buat ulang model terkompresi, periksa berkasnya, lalu uji di komputer yang didukung."
+description: "Buat ulang model terkompresi, periksa berkasnya, lalu uji di perangkat yang didukung."
 ---
 
-Pada desktop yang didukung, [pemilihan otomatis](../../../public/tree-parser/README.md#aj-bert) menggunakan AJ-BERT ketika model dan UDPipe sudah siap. Untuk perbandingan terpisah, pilih parser secara eksplisit di editor dan konfirmasi mesin aktif pada pohon hasil.
+Pada perangkat yang didukung, [pemilihan otomatis](../../../public/tree-parser/README.md#aj-bert) menggunakan AJ-BERT ketika model dan UDPipe sudah siap. Untuk perbandingan terpisah, pilih parser secara eksplisit di editor dan konfirmasi mesin aktif pada pohon hasil.
 
 Dua kernel WebAssembly khusus, potongan parameter berjumlah sembilan, kamus, dan deskripsi tensor membentuk satu model yang di-version. Simpan file [peringatan dan lisensi model](../../../public/resources/tree-aj-bert-v1/README.md) bersamanya. Hanya [paket UDPipe](../../../public/resources/tree-parser-v1/README.md) yang dibutuhkan untuk penandaan POS. [Charniak](../../../public/resources/tree-constituency-v1/README.md) menyediakan fallback opsional. Jalur AJ tidak menggunakan Stanza, vektor eksternal, atau server.
 

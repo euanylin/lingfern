@@ -57,8 +57,8 @@ export async function queueWriting(profileId: string, document: WritingRevision)
       && row.payload.revision === base?.parents[0] && !row.payload.deleted;
     let replace: WritingEvent | undefined;
     if (base?.parents.length === 1 && base.eventId) {
-      // This event is only referenced by the current base; it cannot have been
-      // shared unless it has been sealed, in which case its batch ID is set.
+      // Only this base references the event. A sealed event has a batch ID and may already be
+      // shared.
       const candidate = await events.get([profileId, base.eventId]) as WritingEvent | undefined;
       if (canReplace(candidate)) replace = candidate;
     } else if (base?.parents.length === 1) {
@@ -97,7 +97,7 @@ export async function saveWritingBranch(profileId: string, version: WritingSyncV
   return saveWriting(profileId, copy.id, undefined, writingFields(copy));
 }
 
-export async function resolveWritingBranches(profileId: string, id: string, expectedLocal: string | undefined, expectedHeads: string[], choice: string | 'local') {
+export async function resolveWritingBranches(profileId: string, id: string, expectedLocal: string | undefined, expectedHeads: string[], choice: string) {
   return db.transaction('rw', [events, docs, versions, bases, clocks, settings], async () => {
     const conflict = (await writingBranches(profileId)).find(item => item.id === id);
     if (!conflict || conflict.local?.revision !== expectedLocal

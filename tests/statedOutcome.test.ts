@@ -178,8 +178,8 @@ it('keeps full history-pack primary phases identical when installed outcome part
   const partners = banks.filter(bank => !bank.records.some(source => source.rootId === gold.rootId));
   expect(primary.records.length).toBeGreaterThan(1);
   expect([...new Set(primary.records.filter(source => source.clips.some(clip => !clip.qualityFlags.length && corpusOutcome(clip.text, 0))).map(source => source.rootId))]).toEqual([gold.rootId]);
-  // Preserve the installed audit swap: Adelaide table 4ee7a699...18319c5 for Cupcake completion 893da712...ac5ad.
-  // Cover all dispersed audit seeds because the original log omitted its seed.
+  // Check the Adelaide table (4ee7a699...18319c5) for Cupcake (893da712...ac5ad) across seeds
+  // because the audit omitted its seed.
   const seeds = Array.from({ length: 13 }, (_unused, index) => Math.imul(index + 1, 0x9e3779b1) >>> 0);
   for (const point of ['B1', 'B2', 'C1', 'C2'] as const) {
     const maxSeconds = corpusPracticeHistory([], [], 'isolated-history-phases', 'listening', 'all', point).maxSeconds;
@@ -212,9 +212,8 @@ it('keeps full history-pack primary phases identical when installed outcome part
       expect(application.blocks[0].text, scope).toBe(owner.records.find(source => source.rootId === application.rootId)!.clips[0].text);
     }
   }
-  // Default B1's 35s bound excludes the history pack's sole 55.43s outcome clip.
-  // Use B1's existing 60s application bound; keep other starting-point defaults.
-  // Test B1 effort only, without claiming default routing, profile achievement, or CEFR acceptance.
+  // The 55.43s clip needs B1's optional 60s window. This checks effort only, outside the 35s
+  // default.
   for (const [point, maxSeconds] of [['B1', 60], ['B2', 60], ['C1', 75], ['C2', 91]] as const) {
     let reached = false;
     for (let index = 0; index < 512; index++) {

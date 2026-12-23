@@ -164,11 +164,11 @@ test('the copied invitation runs the CLI adapters with isolated models for Writi
     await page.getByRole('button',{name:/^阅读:/}).click();
     await page.getByRole('option',{name:/codex-fixture/}).click();
     const claude=await connect('claude_code');
-    const select=card.getByRole('button',{name:/^外部 Agent:/});
+    const select=card.getByRole('button',{name:/^外部 Agent(?::|$)/});
     await expect(select).toBeVisible({timeout:12000});
     await select.click();
     await page.getByRole('option',{name:/Claude Code · /}).click();
-    await card.getByRole('button',{name:/^选择模型:/}).click();
+    await card.getByRole('button',{name:/^选择模型(?::|$)/}).click();
     await page.getByRole('option',{name:/claude-fixture/}).click();
     await page.getByRole('button',{name:/^全局默认模型: claude-fixture/}).waitFor();
     await expect(page.getByRole('button',{name:/^阅读: codex-fixture/})).toBeVisible();

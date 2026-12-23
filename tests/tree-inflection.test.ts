@@ -4,9 +4,7 @@ import { drawTree, treeForms, type TreeDiagram } from '../src/shared/tree';
 import { inflectionCases } from './fixtures/tree-inflection-cases';
 import { resolvePos, type WordNetPos } from '../src/shared/wordnet-pos';
 
-// Section 1 of the maintainer's checklist (1-66): inflection and word formation. These are not new
-// clause frames but the form decisions the rest of the trees depend on, so a wrong noun, verb or
-// adjective reading changes structure rather than one label.
+// Checklist 1–66 covers inflection and word formation that affect syntactic structure.
 const letters = [...'abcdefghijklmnopqrstuvwxyz0'];
 const buckets = new Map(letters.map(letter => [letter, JSON.parse(readFileSync(`public/dictionary/oewn-2025/pos-${letter}.json`, 'utf8')) as Record<string, number>]));
 const forms = JSON.parse(readFileSync('public/dictionary/oewn-2025/forms.json', 'utf8')) as Record<string, string[]>;

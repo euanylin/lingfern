@@ -66,7 +66,7 @@ export function predicate(search:Search,state:State){
   }
 }
 
-export function aorist(state:State){
+function aorist(state:State){
   const {word,flags}=state;
   if(vowel.test(word))return 'r';
   if(flags.includes('aor'))return 'Ar';

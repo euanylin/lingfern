@@ -15,8 +15,8 @@ import { analysisIssue } from './tree-conformance';
 type Graph = NonNullable<TreeDiagram['basis']>;
 const same = (a:unknown,b:unknown) => JSON.stringify(a) === JSON.stringify(b);
 
-// Only rewrite the silent end of a proven chain on a private graph. An
-// unpaired index can be part of the spelling and must remain untouched.
+// Rewrite only the silent end of a confirmed chain on a copy. Preserve unpaired indices as
+// spelling.
 export function realizeMovement(graph:TreeDiagram, theory:SyntaxTheory, original='', scope?:ReadonlySet<string>) {
   const index = new Map(graph.nodes.map(node => [node.id,node]));
   for (const pair of movementPairs(graph.nodes,graph.root,{bare:theory.lexical})) {
@@ -89,8 +89,8 @@ function project(source: Graph, theory: TreeTheory, existing?: TreeDiagram) {
   return {root:graph.root,nodes:graph.nodes};
 }
 
-// A pre-projected board can use a retained parse, or recover a short legacy
-// parse only if it reproduces the live diagram. Keep the overt token IDs.
+// Prefer retained parses. Accept a short legacy parse only if it reproduces the board. Preserve
+// overt token IDs.
 function nativeBasis(tree:TreeDiagram): Graph | undefined {
   const {form,analysis} = tree;
   if ((form !== 'xbar' && form !== 'bare') || !analysis || analysis.mode !== 'syntax') return;
@@ -287,9 +287,8 @@ export function convertTheory(input: TreeDiagram, theory: TreeTheory, persist = 
   const basis = basisFor(tree);
   const raw = {...basis,analysis:{...basis.analysis!,language:analysis.language,autoLanguage:analysis.autoLanguage}};
   if (theory.mode === 'syntax' && theory.lexical) {
-    // A complete assistant category graph can itself supply the heads for
-    // language-aware Merge. Never substitute an unreconciled edited graph
-    // for an existing basis or feed a finished projection to the English parser.
+    // A complete assistant graph can supply Merge heads. Preserve the reconciled basis and
+    // exclude finished projections from parsing.
     const english=analysis.language.split('-')[0]==='en';
     if (basis.analysis?.theory && (english || basis.form!=='constituency' || tree.basis && basis!==tree.basis)) throw Error('TREE_MODE');
     if (!english) {

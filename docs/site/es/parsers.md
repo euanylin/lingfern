@@ -10,7 +10,7 @@ description: "Distingue los supuestos que dan forma al árbol del analizador que
 
 ## Por qué se utilizó otro analizador {#check}
 
-En ordenadores compatibles, para constituyentes en inglés se prueban los modelos disponibles en el orden AJ-BERT, Stanza y Charniak. Para dependencias, primero Stanza y luego UDPipe. CCG usa Hol-CCG. Si faltan recursos o falla la verificación, se pueden usar reglas.
+En dispositivos compatibles, para constituyentes en inglés se prueban los modelos disponibles en el orden AJ-BERT, Stanza y Charniak. Para dependencias, primero Stanza y luego UDPipe. CCG usa Hol-CCG. Si faltan recursos o falla la verificación, se pueden usar reglas.
 
 > [!TIP]
 > AJ-BERT y ambos paquetes Stanza necesitan UDPipe. La selección se guarda localmente por perfil y tipo de árbol. Guarda una copia de los cambios manuales antes de comparar.

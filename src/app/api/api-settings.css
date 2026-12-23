@@ -61,11 +61,13 @@
   .api-settings .agent-fields > .mcp-endpoint-field ~ .agent-prompt { grid-column: 2; grid-row: 2; }
 }
 .api-settings .agent-fields .agent-prompt { display: inline-flex; justify-content: center; align-items: center; gap: 8px; }
-.api-settings .api-keys .writing-model-form .model-protocol { border-block: 1px solid var(--line); }
+.api-settings :is(.writing-model-form,.writing-credential-rename) > .setting + .setting {
+  margin-block-start: -12px;
+  border-block-start: 1px solid var(--line);
+}
 .api-settings .api-disclosure .setting.setting-field .setting-trigger { min-block-size: 48px; }
 .api-settings .api-keys .writing-model-form > .primary,
 .api-settings .api-keys .writing-model-discover > .primary { justify-self: stretch; }
-.api-settings .writing-model-form .setting:has(+ .model-protocol) { margin-block-end: -12px; }
 .api-settings .api-keys .writing-model-manual { gap: 12px; }
 .api-settings .api-keys .writing-model-manual .primary { justify-self: stretch; }
 .api-settings :is(.writing-credential-rename, .writing-model-manual, .writing-model-sync-body) { gap: 12px; }

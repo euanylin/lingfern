@@ -1,7 +1,7 @@
+import { local } from './corpusText';
 import readingScopes from '../../content/corpus/b1-main-point-scopes.json';
 import listeningSources from '../../public/audio/b1-speech/MAINIDEA.json';
 export const mainPointPrompt = 'Which statement gives the overall point of this excerpt rather than only an example or detail?';
-const local = (en: string, hans: string, hant: string) => ({en,'zh-Hans':hans,'zh-Hant':hant});
 const inspected = [...readingScopes.records,...listeningSources];
 
 /** Extract general claims and concrete support from inspected argument structures. */

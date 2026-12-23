@@ -1,30 +1,42 @@
 <a id="readme-top"></a>
 
-<img src="../public/icon.svg" align="right" width="80" alt="">
-
 # Lingfern
 
-**[Site web ↗](https://lingfern.com)** · **[Documentation ↗](https://lingfern.com/docs)** · [Exécution locale et contributions](#readme-development) · [Licences et crédits](#readme-license)
+**[Site web ↗](https://lingfern.com)** · **[Documentation ↗](https://lingfern.com/docs)**<br>
+[Développement](#readme-development) · [Licences](#readme-license)
 
 <a id="readme-languages"></a>
 
-<p dir="ltr"><a href="../README.md">English</a> · <a href="README.zh-CN.md">简体中文</a> · <a href="README.zh-Hant.md">繁體中文</a> · <a href="README.ja.md">日本語</a> · <a href="README.ko.md">한국어</a> · <a href="README.fr.md">Français</a> · <a href="README.es.md">Español</a> · <a href="README.de.md">Deutsch</a> · <a href="README.pt.md">Português</a> · <a href="README.it.md">Italiano</a> · <a href="README.ru.md">Русский</a> · <a href="README.ar.md">العربية</a> · <a href="README.hi.md">हिन्दी</a> · <a href="README.id.md">Bahasa Indonesia</a></p>
+<details>
+<summary>Langues</summary>
+
+<table>
+<tbody>
+<tr><td><a href="../README.md">English</a></td><td><a href="README.zh-CN.md">简体中文</a></td></tr>
+<tr><td><a href="README.zh-Hant.md">繁體中文</a></td><td><a href="README.ja.md">日本語</a></td></tr>
+<tr><td><a href="README.ko.md">한국어</a></td><td><a href="README.fr.md">Français</a></td></tr>
+<tr><td><a href="README.es.md">Español</a></td><td><a href="README.de.md">Deutsch</a></td></tr>
+<tr><td><a href="README.pt.md">Português</a></td><td><a href="README.it.md">Italiano</a></td></tr>
+<tr><td><a href="README.ru.md">Русский</a></td><td><a href="README.ar.md">العربية</a></td></tr>
+<tr><td><a href="README.hi.md">हिन्दी</a></td><td><a href="README.id.md">Bahasa Indonesia</a></td></tr>
+</tbody>
+</table>
+
+</details>
 
 Lingfern permet de pratiquer l’anglais, d’analyser des mots et des phrases et de rédiger dans un navigateur. Pour les apprenants de 16 ans et plus qui visent les niveaux A1 à C2, l’application crée des exercices de lecture et d’écoute sur l’appareil à partir de textes et d’enregistrements. Téléchargez les ressources nécessaires pour étudier hors ligne sans compte.
 
-| Ouvrir | Possibilités |
-| --- | --- |
-| [Aujourd’hui](https://lingfern.com/today) | Réglez séparément les niveaux de lecture et d’écoute. Travaillez une compétence ou les deux, relisez vos réponses ou reprenez un exercice. |
-| [Bibliothèque](https://lingfern.com/library) | Consultez les définitions et les usages en anglais. Comparez les sons de deux langues parmi les 13 du tableau phonétique IPA. |
-| [Arbre de structure](https://lingfern.com/library/trees) | Explorez la syntaxe anglaise avec sept représentations et la formation des mots dans 26 langues. Modifiez un arbre et exportez-le en JSON, SVG, PDF ou LaTeX. |
-| [Rédaction](https://lingfern.com/writing) | Modifiez des fichiers DOCX et Markdown dans le même éditeur paginé. Restaurez une version antérieure ou importez le texte d’un PDF. |
+- **[Aujourd’hui](https://lingfern.com/today)** · Réglez séparément les niveaux de lecture et d’écoute. Travaillez une compétence ou les deux, relisez vos réponses ou reprenez un exercice.
+- **[Bibliothèque](https://lingfern.com/library)** · Consultez les définitions et les usages en anglais. Comparez les sons de deux langues parmi les 13 du tableau phonétique IPA.
+- **[Arbre de structure](https://lingfern.com/library/trees)** · Explorez la syntaxe anglaise avec sept représentations et la formation des mots dans 26 langues. Modifiez un arbre et exportez-le en JSON, SVG, PDF ou LaTeX.
+- **[Rédaction](https://lingfern.com/writing)** · Modifiez des fichiers DOCX et Markdown dans le même éditeur paginé. Restaurez une version antérieure ou importez le texte d’un PDF.
 
-Le navigateur conserve vos brouillons et vos résultats. La [synchronisation GitHub](#readme-sync) facultative utilise un dépôt privé dédié sous votre contrôle. Pour obtenir un avis de l’IA, configurez une API ou associez un [agent externe](#readme-ai) via MCP.
+Le navigateur conserve vos brouillons et vos résultats. La [synchronisation GitHub](#readme-sync) facultative utilise un dépôt privé dédié sous votre contrôle. Pour obtenir un avis de l’IA, configurez une API ou associez un [agent externe](#readme-agents) via MCP.
 
 <details>
-<summary>Voir « The birds sing. » dans un arbre syntaxique et dans un brouillon</summary>
+<summary>Arbre syntaxique et brouillon</summary>
 
-<img src="../public/docs-media/fr/syntax.webp" width="500" alt="Arbre de constituants de The birds sing. où The et birds sont réunis sous la même branche">
+<img src="../public/docs-media/fr/syntax.webp" width="760" alt="Arbre de constituants de The birds sing. où The et birds sont réunis sous la même branche">
 
 <img src="../public/docs-media/fr/word.webp" width="760" alt="La barre de mise en forme au-dessus du texte A walk by the river dans l’éditeur paginé">
 
@@ -49,10 +61,14 @@ Vérifiez les liens et les commandes avec `npm run check:repo`. Après la [compi
 3. [Lecture et commandes audio](#readme-workspace)
 4. [Historique et progression](#readme-history)
 5. [Bibliothèque](#readme-library)
+   - [Arbre de structure](#readme-syntax-tree)
 6. [Téléchargements hors ligne et import de ZIP](#readme-offline)
 7. [Profils et sauvegardes](#readme-backup)
 8. [Synchronisation GitHub automatique](#readme-sync)
 9. [Rédaction, IA et MCP](#readme-ai)
+   - [Clés API et modèles](#readme-keys)
+   - [Agents externes et correction](#readme-agents)
+   - [Outils MCP et partage](#readme-tools)
 10. [Langue et apparence](#readme-preferences)
 11. [Données et confidentialité](#readme-privacy)
 12. [Exécution locale et contributions](#readme-development)
@@ -78,10 +94,8 @@ Dans Aujourd’hui, choisissez séparément les sujets, les supports et les type
 
 Vous pouvez choisir plusieurs sujets et types de questions. Si vous ne sélectionnez qu’un support, ajoutez-en un tiré d’une autre œuvre ou laissez Lingfern choisir les supports.
 
-| Mode | Fonctionnement |
-|---|---|
-| Entraînement | Exemples, trois indices (objectif, piste, langue), dictionnaire et autoévaluation lorsqu’ils sont disponibles. |
-| Test | Le même exercice, sans assistance ni IA ; retour après la fin. Réécoute et déplacement dans l’audio restent possibles. |
+- **Entraînement** · Exemples, trois indices (objectif, piste, langue), dictionnaire et autoévaluation lorsqu’ils sont disponibles.
+- **Test** · Le même exercice, sans assistance ni IA ; retour après la fin. Réécoute et déplacement dans l’audio restent possibles.
 
 Les questions objectives donnent lieu à une note et à une explication. Pour les réponses libres, consultez les commentaires intégrés ou évaluez votre travail. Après avoir envoyé un exercice, vous pouvez aussi demander une **Correction par IA** en ligne. **Passer cette question / Reprendre la réponse** conserve le brouillon sans attribuer de réussite.
 
@@ -110,12 +124,10 @@ Chaque citation du jour renvoie à sa source. Vous pouvez déplier les textes lo
 
 Dans la [Bibliothèque](https://lingfern.com/library), la section **Référence** donne accès aux outils suivants.
 
-| Outil | Fonctions |
-|---|---|
-| [Dictionnaire](https://lingfern.com/library/dictionary) | Recherche de mots avec définitions en anglais, y compris depuis un texte sélectionné. |
-| [Dictionnaire d’usage anglais](https://lingfern.com/library/grammar) | Recherche par mot-clé, parcours alphabétique et explications dépliables. |
-| [Tableau phonétique IPA](https://lingfern.com/library/ipa) | Choisissez une des 13 langues en vue simple. En vue détaillée, repérez les sons d’une langue ou comparez deux langues. Décochez tout pour écouter les sons sur le tableau de référence sans ouvrir le panneau des détails. |
-| [Arbre de structure](https://lingfern.com/library/trees) | Analysez la syntaxe anglaise sous sept formes et la formation des mots dans 26 langues, directement sur votre appareil. |
+- **[Dictionnaire](https://lingfern.com/library/dictionary)** · Recherche de mots avec définitions en anglais, y compris depuis un texte sélectionné.
+- **[Dictionnaire d’usage anglais](https://lingfern.com/library/grammar)** · Recherche par mot-clé, parcours alphabétique et explications dépliables.
+- **[Tableau phonétique IPA](https://lingfern.com/library/ipa)** · Choisissez une des 13 langues en vue simple. En vue détaillée, repérez les sons d’une langue ou comparez deux langues. Décochez tout pour écouter les sons sur le tableau de référence sans ouvrir le panneau des détails.
+- **[Arbre de structure](https://lingfern.com/library/trees)** · Analysez la syntaxe anglaise sous sept formes et la formation des mots dans 26 langues, directement sur votre appareil.
 
 Le dictionnaire d’usage affiche les explications dans la langue de l’interface ou en anglais si nécessaire. Les exemples, les constructions et les contrastes sont en anglais.
 
@@ -143,13 +155,15 @@ Les brouillons sans nom restent sur cet appareil. **Enregistrer** ajoute une ver
 
 Choisissez **LaTeX** pour télécharger un fichier `.tex` complet à compiler avec XeLaTeX ou copier uniquement le code de l’arbre.
 
+Si le nom de fichier proposé est trop long, Lingfern le raccourcit et ajoute un identifiant court. Vous pouvez le modifier avant l’enregistrement sans changer l’arbre.
+
 <a id="readme-offline"></a>
 
 ## Téléchargements hors ligne et import de ZIP
 
 Dans **Contenu hors ligne**, effectuez une recherche ou parcourez **Lecture**, **Écoute** et **Références**. Sélectionnez les ressources, puis choisissez **Télécharger**. Pour libérer de l’espace, sélectionnez les ressources installées et choisissez **Retirer**. Les ressources installées sont accessibles hors ligne sur cet appareil.
 
-Les modèles pour l’anglais se trouvent dans **Contenu hors ligne → Références → Arbre syntaxique**. La sélection automatique parcourt les modèles installés et compatibles pour les constituants, en commençant par **AJ-BERT · Haute précision** (sur ordinateur uniquement), Stanza, puis Charniak. Pour les dépendances, elle privilégie Stanza, puis UDPipe. AJ-BERT et les deux modules Stanza nécessitent UDPipe. Les dérivations CCG utilisent Hol-CCG. Les règles intégrées restent disponibles hors ligne en cas d’échec. Vérifiez le résultat.
+Les modèles pour l’anglais se trouvent dans **Contenu hors ligne → Références → Arbre syntaxique**. La sélection automatique parcourt les modèles installés et compatibles pour les constituants, en commençant par **AJ-BERT · Haute précision** (sur téléphone, tablette et ordinateur compatibles), Stanza, puis Charniak. Pour les dépendances, elle privilégie Stanza, puis UDPipe. AJ-BERT et les deux modules Stanza nécessitent UDPipe. Les dérivations CCG utilisent Hol-CCG. Les règles intégrées restent disponibles hors ligne en cas d’échec. Vérifiez le résultat.
 
 Le choix manuel dans **Analyseur** reste enregistré par type d’arbre pour ce profil et cet appareil jusqu’au retour au mode automatique. L’option **Règles intégrées** permet de se passer des modèles. L’installation ou le changement de modèle conserve l’arbre. Utilisez **Relancer l’analyse** si vous ne l’avez pas modifié depuis sa génération. **Arbre actuel** indique l’analyseur utilisé.
 
@@ -193,27 +207,43 @@ La carte indique synchronisation en cours, terminée, en attente hors ligne ou �
 
 Dans [Rédaction](https://lingfern.com/writing), modifiez et exportez vos documents locaux. Dans l’assistant, `+` ouvre le catalogue, `/` sélectionne une compétence et `@` un pack.
 
-Ouvrez les fichiers DOCX et Markdown dans le même éditeur paginé. L’historique permet de restaurer une version antérieure. L’import PDF extrait la couche de texte. Pour les pages scannées, effectuez d’abord une reconnaissance de caractères.
+Ouvrez les fichiers DOCX et Markdown dans le même éditeur paginé. L’historique permet de restaurer une version antérieure.
+
+Quand vous importez un PDF ou le joignez à une demande dans l’assistant, Lingfern lit la couche de texte page par page. La taille du fichier, le nombre de pages et la quantité totale de texte extrait n’ont pas de limite fixe. Pour les pages numérisées, effectuez d’abord une reconnaissance de texte (OCR). Les PDF volumineux nécessitent assez de mémoire et d’espace de stockage local. Si le texte dépasse la taille maximale d’une requête ou la fenêtre de contexte du modèle, ouvrez le PDF dans l’éditeur et sélectionnez le passage à envoyer.
 
 Décrivez la modification avec vos propres mots. Une demande claire peut être appliquée directement et la modification peut être annulée. Pour comparer plusieurs possibilités, demandez des variantes puis choisissez-en une dans la conversation.
 
-Dans **[Paramètres → Assistant IA](https://lingfern.com/settings/assistant)**, ajoutez une clé API ou choisissez **Serveur MCP → Agent externe**.
+Vérifiez les modifications avant de les accepter et conservez le fichier original pour les [mises en page Word complexes](writing-docx.md).
 
-Saisissez une phrase secrète, choisissez **Sauvegarder sur GitHub** et confirmez le dépôt privé associé au profil. La synchronisation automatique exclut les clés. Pour les restaurer, téléchargez `lingfern-api-keys.json` à la racine du dépôt et importez le fichier avec la phrase secrète d’origine.
+<a id="readme-keys"></a>
+
+### Clés API et modèles
+
+Dans **[Paramètres → Assistant IA](https://lingfern.com/settings/assistant)**, ajoutez une clé API ou choisissez **Serveur MCP → Agent externe**.
 
 La carte **Assistant IA** indique le modèle du volet, la connexion de l’agent et les éventuels choix distincts pour les corrections. Ouvrez-la pour gérer les modèles, les clés et les outils externes. La carte et le message de configuration utilisent la même adresse MCP. Pour un agent distant, copiez le message sur le site public.
 
-Pour suspendre une clé en conservant les modèles attribués, ouvrez **Modifier la clé**, décochez **Activer** et enregistrez. Cochez à nouveau la case pour réactiver la clé.
-
 Pour OpenAI et les services compatibles, choisissez Chat Completions ou Responses sous **API**. La liste confirme uniquement la lecture du catalogue. **Tester la génération** envoie une courte demande sans document et peut consommer du quota.
 
-Sur le site, sélectionnez **Copier les instructions** et envoyez les [instructions](lingfern-agent.en.md) en privé à l’agent dans les cinq minutes. Aucune installation locale ni clé API n’est requise. L’agent doit pouvoir envoyer des requêtes HTTP et rester à l’écoute. Vérifiez le code dans le même onglet puis choisissez un modèle dans la barre latérale. Si le code expire, copiez de nouveau les instructions. La lecture des exercices partagés nécessite une autorisation OAuth distincte.
+Pour suspendre une clé en conservant les modèles attribués, ouvrez **Modifier la clé**, décochez **Activer** et enregistrez. Cochez à nouveau la case pour réactiver la clé.
+
+Saisissez une phrase secrète, choisissez **Sauvegarder sur GitHub** et confirmez le dépôt privé associé au profil. La synchronisation automatique exclut les clés. Pour les restaurer, téléchargez `lingfern-api-keys.json` à la racine du dépôt et importez le fichier avec la phrase secrète d’origine.
+
+<a id="readme-agents"></a>
+
+### Agents externes et correction
+
+Sur le site, sélectionnez **Copier les instructions** et envoyez les instructions copiées en privé à l’agent dans les cinq minutes. Aucune installation locale ni clé API n’est requise. L’agent doit pouvoir envoyer des requêtes HTTP et rester à l’écoute. Vérifiez le code dans le même onglet puis choisissez un modèle dans la barre latérale. Si le code expire, copiez de nouveau les instructions. La lecture des exercices partagés nécessite une autorisation OAuth distincte.
+
+Le [modèle d’instructions](lingfern-agent.en.md) ne contient aucune invitation. Si les instructions copiées ne contiennent pas de ticket, utilisez un client qui prend en charge MCP en mode natif avec OAuth.
 
 Une seule connexion suffit pour la barre latérale et la correction en lecture et en écoute. Sans modèle par défaut, le premier modèle externe choisi le devient. Pour remplacer les choix individuels, sélectionnez **Utiliser pour la barre latérale et la correction en lecture et en écoute**. Après l’envoi des réponses, vous pouvez aussi demander des commentaires sur les éléments sélectionnés et les conserver dans une note sans modifier le score.
 
 Les assistants de l’arbre et du compagnon du jour utilisent le modèle de rédaction. Vous pouvez choisir des modèles distincts pour la lecture et l’écoute. Le sélecteur de modèle est le même dans les deux cas. Le curseur **Effort de raisonnement** et le bouton en forme d’éclair du **Mode rapide** apparaissent selon les capacités du modèle. Le mode rapide peut entraîner des frais supplémentaires. [Guide de l’écriture et de l’IA en anglais](writing.md)
 
-Vérifiez les modifications avant de les accepter et conservez le fichier original pour les [mises en page Word complexes](writing-docx.md).
+<a id="readme-tools"></a>
+
+### Outils MCP et partage
 
 - Pour utiliser un [outil MCP](writing.md#imported-extensions), ajoutez son adresse HTTPS autorisée dans **Serveur MCP → Outils externes**. Vérifiez les paramètres avant l’exécution, puis choisissez de joindre ou non le résultat à votre prochaine demande. Avec **Proposer pour la prochaine demande**, le modèle peut proposer plusieurs appels. Confirmez chaque appel et chaque résultat séparément.
 - Pour une réponse enregistrée compatible, choisissez objectif, support/extrait, question, réponse et retour. Prévisualisez, copiez, exportez en Markdown/JSON ou utilisez le partage système disponible. Collez/importez le retour reçu, vérifiez-le et enregistrez-le séparément ; réponses et scores d’origine restent intacts.

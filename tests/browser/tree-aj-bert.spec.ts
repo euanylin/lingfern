@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { devices, expect, test, type Page } from '@playwright/test';
 import { localeSchema } from '../../src/shared/locale';
 
 const origin = 'http://127.0.0.1:8787';
@@ -273,10 +273,61 @@ test('concurrent tree downloads reuse one verified model and a waiting tab can c
   expect(new Set(shards).size).toBe(9);
 });
 
-test('handheld bulk selection skips the desktop model and a stale preference can be disabled', async ({ page }) => {
+for (const device of ['Pixel 7', 'iPhone 13']) test.describe(device, () => {
+  const { viewport, userAgent } = devices[device];
+  test.use({ viewport, userAgent, hasTouch: true, isMobile: true });
+
+  test('installs AJ and UDPipe by touch and parses after an offline reload', async ({ page, context }) => {
+    test.setTimeout(120000);
+    const library = device === 'Pixel 7';
+    const shards: string[] = [];
+    page.on('request', request => {
+      const path = new URL(request.url()).pathname;
+      if (/\/tree-aj-bert-v1\/weights-\d+\.bin$/u.test(path)) shards.push(path);
+    });
+    await page.goto(trees);
+    await page.evaluate(async () => { await navigator.serviceWorker.ready; });
+    await page.reload();
+    const panel = library ? page.getByRole('group', { name: '句法树', exact: true }) : await openResources(page);
+    if (library) {
+      await page.goto(origin + '/library');
+      await panel.locator('.offline-source-group-toggle').tap();
+    }
+    const aj = panel.getByRole('checkbox', { name: /AJ-BERT/u });
+    await expect(aj).not.toBeChecked();
+    if (library) await aj.tap();
+    else {
+      await panel.locator('.tree-engine-choice .setting-trigger').tap();
+      await panel.locator('[role=option][data-value=aj]').tap();
+    }
+    await expect(aj).toBeChecked();
+    const pos = panel.getByRole('checkbox', { name: /（UDPipe）/u });
+    await expect(pos).toBeChecked();
+    await expect(pos).toBeDisabled();
+    await expect(panel.locator('.tree-engine-choice')).toContainText('317 MiB');
+    const actions = page.locator(library ? '.offline-selection-actions' : '.tree-resources-actions');
+    await expect(actions).toContainText('158.3 MiB');
+    expect(shards).toEqual([]);
+    await actions.locator('.primary').tap();
+    await expect(panel.locator('.tree-engine-choice .setting-trigger')).toContainText('已安装', { timeout: 80000 });
+    await expect(panel.getByRole('switch')).toBeChecked({ checked: library });
+    expect(new Set(shards).size).toBe(9);
+    if (library) await page.goto(trees);
+    await context.setOffline(true);
+    await page.reload();
+    await expect(page.locator('.tree-resources-trigger')).toContainText('AJ-BERT');
+    const source = page.locator('#tree-source');
+    await source.fill('The teacher saw a cat.');
+    await source.press('Enter');
+    await expect(page.locator('.tree-parser-result')).toHaveAttribute('data-parser', 'tree-aj-bert', { timeout: 18000 });
+    expect(shards).toHaveLength(9);
+  });
+});
+
+test('without SIMD bulk selection skips AJ and a stale preference can be disabled', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 720 });
   await page.addInitScript(() => {
-    Object.defineProperty(navigator, 'userAgent', { value: 'Android Mobile' });
+    Object.defineProperty(WebAssembly, 'validate', { value: () => false });
   });
   await page.goto(origin + '/library');
   const group = page.getByRole('group', { name: '句法树', exact: true });

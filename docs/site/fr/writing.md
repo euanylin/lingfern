@@ -29,7 +29,9 @@ Lors du rechargement de la même onglet à la même taille, Rédaction peut affi
 
 ## Stockage et échange de fichiers {#storage-and-exchange}
 
-Ouvrez un fichier depuis le menu **Fichier** ou déposez-le sur l'espace de travail. Sélectionnez **Enregistrer sous** pour exporter le document actif. L'exportation lit le document enregistré lorsque vous confirmez, y compris le texte de brouillon en cours dans cette onglet. Si l'éditeur paginé ne peut pas enregistrer les modifications en cours, utilisez les outils de récupération affichés dans l'éditeur.
+Ouvrez un fichier depuis le menu **Fichiers** ou déposez-le sur l'espace de travail. Sélectionnez **Enregistrer sous** pour exporter le document actif. L'exportation lit le document enregistré lorsque vous confirmez, y compris le texte de brouillon en cours dans cette onglet. Si l'éditeur paginé ne peut pas enregistrer les modifications en cours, utilisez les outils de récupération affichés dans l'éditeur.
+
+Pour le téléchargement, Lingfern abrège les titres longs et ajoute un identifiant court au nom de fichier proposé. Le document conserve son titre.
 
 | Format | Import et export |
 | --- | --- |
@@ -39,8 +41,10 @@ Ouvrez un fichier depuis le menu **Fichier** ou déposez-le sur l'espace de trav
 | DOCX et DOC | Ouvrir un DOCX directement ou importer un document DOC de Word 97–2003 sous forme d'une copie locale DOCX. Conserver le document original DOC pour référence. choisir DOCX pour des éditions ultérieures ou DOC pour des versions antérieures de Word. [Compatibilité avec Word](../../../docs/writing-docx.md) |
 | OpenDocument (`.odt`) | Échanger des titres de niveau bas, des en-têtes de tableaux et des styles en gras, italique, souligné et rayonné. Vérifier les styles complexes de page, les révisions et les dispositions de tableaux fusionnés dans l'application de réception. |
 | RTF | Importe des textes Unicode, des textes échappés dans des codes de page Windows courants, des ponctuations typographiques et des images intégrées. L'exportation inclut un format de base. |
-| PDF | Import extrait la couche texte à partir de jusqu'à 250 pages. Exécutez le OCR séparément sur les fichiers scannés. **Imprimer / Enregistrer au format PDF** ouvre le dialogue d'impression du navigateur. |
+| PDF | Quand vous importez un PDF ou le joignez à une demande dans l’assistant, Lingfern lit la couche de texte page par page. La taille du fichier, le nombre de pages et la quantité totale de texte extrait n’ont pas de limite fixe. Pour les pages numérisées, effectuez d’abord une reconnaissance de texte (OCR). **Imprimer ou enregistrer en PDF** ouvre la fenêtre d’impression du navigateur. |
 | ZIP | Importez des archives au format Markdown, texte et HTML. Le rail de document exporte les drafts actuels au format Markdown. |
+
+Les PDF volumineux nécessitent assez de mémoire et d’espace de stockage local. Si le texte dépasse la taille maximale d’une requête ou la fenêtre de contexte du modèle, ouvrez le PDF dans l’éditeur et sélectionnez le passage à envoyer.
 
 Enregistrer les entrées de texte au format UTF-8 ou UTF-16 avec un marqueur d'ordre de byte pour UTF-16. Les séquences de bytes invalides interrompent l'import. Convertissez d'autres encodages avant d'importer les données.
 
@@ -110,7 +114,7 @@ Rédaction vérifie la révision du document avant d'appliquer un éditeur. Si l
 
 Dans **[Paramètres → Assistant IA](https://lingfern.com/settings/assistant)**, sélectionnez un modèle API ou [connectez un agent externe](#use-an-external-agent-over-mcp). Ces fonctionnalités fonctionnent dans Rédaction, la structure des arbres de syntaxe, le compagnon d’aujourd’hui et l’évaluation des exercices.
 
-Choisissez un fournisseur et entrez sa clé. Pour les fournisseurs OpenAI et compatibles, développez **API** afin de choisir Chat Completions ou Réponses. Ce choix s'applique à tous les modèles liés à ce credentiel. Ajoutez une entrée séparée pour utiliser un autre protocole. Les entrées existantes utilisent Chat Completions.
+Pour OpenAI et les services compatibles, choisissez Chat Completions ou Responses dans le menu **API** selon les indications du fournisseur. Ce choix vaut pour tous les modèles associés à la clé. Pour utiliser les deux protocoles, créez une entrée par protocole. Le choix par défaut est Chat Completions.
 
 | Service | Connexion |
 |---|---|
@@ -119,7 +123,7 @@ Choisissez un fournisseur et entrez sa clé. Pour les fournisseurs OpenAI et com
 | Google | Gemini GenerateContent avec `x-goog-api-key`. Choisissez un modèle qui prend en charge la génération. |
 | Personnalisé | Saisissez le préfixe HTTPS public, par exemple `https://gateway.example/v1`. Lingfern ajoute `/models`, `/chat/completions` ou `/responses`. Omettez les suffixes, les identifiants, les requêtes et les fragments. Choisissez Bearer, `api-key` ou `x-api-key` pour la découverte et la génération. Les en-têtes arbitraires et les clés basées sur l'URL sont non pris en charge. |
 
-Pour [DeepSeek](https://api-docs.deepseek.com/), sélectionnez **Personnalisé**, saisissez `https://api.deepseek.com`, utilisez Bearer avec Chat Completions et sélectionnez un modèle dans le catalogue retourné. Les identifiants manuels et les services qui retournent uniquement des noms n'offrent pas de niveaux d'inférence ou de mode rapide.
+Pour [DeepSeek](https://api-docs.deepseek.com/), sélectionnez **Personnalisé (compatible OpenAI)**, saisissez `https://api.deepseek.com`, utilisez Bearer avec Chat Completions et sélectionnez un modèle dans le catalogue retourné. Les identifiants manuels et les services qui retournent uniquement des noms n'offrent pas de niveaux d'inférence ou de mode rapide.
 
 Ouvrir une clé enregistrée pour vérifier sa liste de modèles en arrière-plan. L'ouverture de la même clé à nouveau conserve la liste précédemment affichée pendant le contrôle. **Récupérer les modèles disponibles** demande une nouvelle liste de jusqu'à 200 identifiants de modèles. Les catalogues d'Anthropic et de Google peuvent s'étendre jusqu'à 20 pages. Sélectionnez des modèles ou saisissez un identifiant de modèle manuellement si le service ne l'inclut pas. Le profil contient jusqu'à 24 modèles API. Choisissez un modèle par défaut et des surcharges optionnelles pour la Rédaction, la Lecture et l'Écoute. Vérifiez la destination avant de confirmer le réutilisation d'une clé à une URL modifiée.
 

@@ -51,14 +51,14 @@ test.each(treeForms)('automatic %s chooses the best complete compatible pack and
   expect(treeEngineModes(form)).toEqual(ranking);
   for (let mask = 0; mask < 2 ** packs.length; mask++) {
     const installed = new Set(packs.filter((_, index) => mask & (1 << index)));
-    for (const desktop of [false,true]) {
+    for (const ajSupported of [false,true]) {
       const pos = installed.has('tree-parser');
       const best = form === 'ccg' ? installed.has('tree-hol-ccg') ? 'standard' : 'rules'
         : form === 'dependency' ? !pos ? 'rules' : installed.has('tree-dependency') ? 'standard' : 'udpipe'
-        : form === 'constituency' && desktop && pos && installed.has(ajPack) ? 'aj'
+        : form === 'constituency' && ajSupported && pos && installed.has(ajPack) ? 'aj'
         : pos && installed.has('tree-stanza') ? 'standard' : installed.has('tree-constituency') ? 'light' : 'rules';
-      expect(resolveEngineMode(form, 'auto', installed, desktop)).toBe(best);
-      for (const mode of treeEngineModes(form)) expect(resolveEngineMode(form, mode, installed, desktop)).toBe(mode);
+      expect(resolveEngineMode(form, 'auto', installed, ajSupported)).toBe(best);
+      for (const mode of treeEngineModes(form)) expect(resolveEngineMode(form, mode, installed, ajSupported)).toBe(mode);
     }
   }
 });

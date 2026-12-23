@@ -5,7 +5,7 @@ description: "Prepara los modelos de análisis opcionales, vuelve a generar sus 
 
 El [editor](../../../docs/structure-tree.md#选择英语离线分析器) selecciona los analizadores ingleses instalados según el tipo de árbol. Los dos paquetes Stanza tienen funciones diferentes. Ambos requieren el paquete UDPipe, así como AJ-BERT. Hol-CCG utiliza su propio tokenizador. Los [dicionarios morfológicos locales](../../../docs/tree-analyzers.md) se distribuyen por separado de estos modelos sintácticos.
 
-En dispositivos de escritorio compatibles, la selección automática prefiere un parser [AJ-BERT](../../../scripts/tree-neural/aj-bert/README.md) completamente instalado para árboles de constituición en inglés. Su modelo de 24 capas utiliza kernels en WebAssembly, nueve fragmentos empaquetados y una instalación separada de UDPipe. Los pasos ONNX a continuación abarcan los demás modelos.
+En dispositivos compatibles, la selección automática prefiere un parser [AJ-BERT](../../../scripts/tree-neural/aj-bert/README.md) completamente instalado para árboles de constituición en inglés. Su modelo de 24 capas utiliza kernels en WebAssembly, nueve fragmentos empaquetados y una instalación separada de UDPipe. Los pasos ONNX a continuación abarcan los demás modelos.
 
 ## Archivos necesarios para reproducir la compilación exacta {#inputs-for-an-exact-rebuild}
 

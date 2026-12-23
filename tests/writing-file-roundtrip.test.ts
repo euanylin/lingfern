@@ -1,12 +1,70 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { downloadBlob } from '../src/app/downloadTextFile';
-import { exportDocuments, importDocument, importZip } from '../src/app/writing/formats';
+import { downloadBlob, downloadTextFile } from '../src/app/downloadTextFile';
+import { fileStem } from '../src/app/writing/files';
+import { exportDocument, exportDocuments, importDocument, importWritingFiles, importZip } from '../src/app/writing/formats';
+import { writingBranchCopy } from '../src/data/writingBranches';
 import { writingContent, type WritingRevision } from '../src/shared/writing';
 
 vi.mock('../src/app/downloadTextFile', () => ({ downloadBlob: vi.fn(), downloadTextFile: vi.fn() }));
 afterEach(() => { vi.clearAllMocks(); });
 
 describe('Writing document files', () => {
+  it('keeps graphemes intact when importing long filenames and naming recovered sync copies', async () => {
+    const prefix = 'a'.repeat(159);
+    for (const cluster of ['👩🏽‍💻', 'e\u0301']) {
+      const file = new File(['Text'], prefix + cluster + '.md');
+      const [doc] = await importWritingFiles(file, '', 'Untitled');
+      expect(doc.title).toBe(prefix);
+    }
+    const revision = crypto.randomUUID();
+    const label = ' [sync version ' + revision.slice(0, 8) + ']';
+    const stem = prefix.slice(0, 159 - label.length);
+    const copy = writingBranchCopy({ title: stem + '🌿', revision, id: crypto.randomUUID(), folder: '',
+      updatedAt: new Date().toISOString(), deleted: false, parents: [], markdown: 'Text' });
+    expect(copy.title).toBe(stem + label);
+  });
+
+  it('keeps short names and distinguishes long titles past the old cutoff in every text format', async () => {
+    expect(fileStem('Lesson 1')).toBe('Lesson 1');
+    expect(fileStem('Draft: A/B')).toBe('Draft_ A_B');
+    expect(fileStem('...')).toBe('document');
+    const prefix = 'The first chapter ' + 'x'.repeat(110);
+    const title = prefix + ' A';
+    const stem = fileStem(title);
+    expect(stem).toMatch(/^The first chapter-[a-z0-9]{6}$/);
+    expect(fileStem(prefix + ' B')).not.toBe(stem);
+    const row = { title, folder: '', markdown: 'Full body', deleted: false,
+      id: crypto.randomUUID(), revision: crypto.randomUUID(), updatedAt: new Date().toISOString() };
+    for (const format of ['md', 'txt', 'json'] as const) {
+      await exportDocument(row, format);
+      const [filename, text] = vi.mocked(downloadTextFile).mock.calls.at(-1)!;
+      expect(filename).toBe(stem + '.' + format);
+      if (format === 'json') expect(JSON.parse(text)).toMatchObject({ title, markdown: 'Full body' });
+      else expect(text).toContain('Full body');
+    }
+  });
+
+  it('measures UTF-8 bytes and keeps combining marks and emoji together', () => {
+    expect(fileStem('文'.repeat(10) + '12')).toBe('文'.repeat(10) + '12');
+    expect(fileStem('文'.repeat(11))).toMatch(/^文{8}-[a-z0-9]{6}$/u);
+    expect(fileStem('文'.repeat(7) + '👩🏽‍💻期末报告')).toMatch(/^文{7}-[a-z0-9]{6}$/u);
+    expect(fileStem('e\u0301'.repeat(30))).toBe(fileStem('é'.repeat(30)));
+  });
+
+  it('preserves longer titles inside a ZIP and cuts only at grapheme boundaries', async () => {
+    const title = '课堂记录'.repeat(14);
+    const rows = [title, 'x'.repeat(119) + 'e\u0301', '文'.repeat(83) + '👩🏽‍💻'].map((title, index) => ({
+      title, folder: '', markdown: String(index), deleted: false, id: crypto.randomUUID(),
+      revision: crypto.randomUUID(), updatedAt: new Date().toISOString(),
+    }));
+    exportDocuments(rows);
+    const [filename, blob] = vi.mocked(downloadBlob).mock.calls[0];
+    const restored = await importZip(new File([blob], filename), '');
+    expect(Object.fromEntries(restored.map(row => [row.markdown, row.title]))).toEqual({
+      0: title, 1: 'x'.repeat(119), 2: '文'.repeat(83),
+    });
+  });
+
   it.each([
     [String.raw`{\rtf1\ansi\uc1 before \u8212\emdash after}`, 'before —after'],
     [String.raw`{\rtf1\uc1 {\u8212}after}`, '—after'],

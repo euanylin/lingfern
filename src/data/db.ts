@@ -167,8 +167,8 @@ export async function createSession(raw: unknown, profileId = 'local-guest') {
   return session;
 }
 
-// An explicit replay can reuse a generated lesson. Never reset a submitted
-// session or replace an in-progress answer when the same row is opened twice.
+// Replays can reuse a lesson. Reopening a session must preserve submitted and in-progress
+// answers.
 export async function practiceFromHistory(lesson: Lesson, profileId: string) {
   if (lesson.mode === 'check') throw new Error('CHECK_RESTRICTED');
   const session = await prepareSession(lesson, profileId);

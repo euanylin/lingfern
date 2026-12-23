@@ -9,7 +9,7 @@ export const writingMcpEndpoint = portableMcpConfig.shape.url.refine(value=>
   /^https:\/\//i.test(value) && !/[\\?#@\s]/u.test(value) && URL.canParse(value) && publicHost(new URL(value).hostname));
 export const modernMcp = '2026-07-28';
 export const legacyProtocol = z.enum(['2025-11-25', '2025-06-18', '2025-03-26']);
-export const mcpProtocol = z.union([z.literal(modernMcp),legacyProtocol]);
+const mcpProtocol = z.union([z.literal(modernMcp),legacyProtocol]);
 const methods = ['server/discover','initialize','notifications/initialized','notifications/cancelled',
   'tools/list','resources/list','prompts/list','tools/call','resources/read','prompts/get'] as const;
 export type WritingMcpMethod = typeof methods[number];
@@ -49,11 +49,10 @@ export const mcpCapabilities = z.object({
 });
 
 const alias=z.string().regex(/^lf_mcp_[1-9][0-9]?$/);
-export const toolCall=z.strictObject({
+const toolCall=z.strictObject({
   id:z.string().regex(/^[a-zA-Z0-9_.:-]{1,160}$/), name:alias,
   arguments:z.record(z.string(),z.unknown()).refine(value=>JSON.stringify(value,null,2).length<=8000),
 });
-export type ToolCall=z.infer<typeof toolCall>;
 export const toolPlan=z.strictObject({calls:z.array(toolCall).max(6),evidenceOnly:z.literal(true).optional()});
 const completedCall=toolCall.extend({result:z.string().min(1).max(32_000)});
 export type CompletedCall=z.infer<typeof completedCall>;

@@ -166,8 +166,7 @@ main:has(>.growth-studio)>.update-notice{position:static;transform:none;margin:0
 .growth-swatch bdi{min-width:0}
 .growth-paint{display:block;flex:none;width:34px;height:22px;border-radius:6px;border:1px solid color-mix(in srgb,var(--ink) 12%,transparent)}
 .growth-color>input[type=text]{font:.875rem ui-monospace,monospace;padding-inline:4px 9px;color:var(--muted)}
-/* The name, colour and HEX editor share a surface. Keep the two keyboard
-   stops distinct with the text caret and a single focus ring on the row. */
+/* Use one row focus ring and the caret to distinguish the two keyboard stops. */
 .growth-studio .growth-color>:is(button.growth-swatch,input[type=text]):not(:disabled){
   background:transparent;outline:none;box-shadow:none;transform:none;text-decoration:none
 }

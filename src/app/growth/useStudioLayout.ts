@@ -1,7 +1,7 @@
 import { useLayoutEffect, type RefObject } from 'react';
 
-// Allow for wrapped translations, large text, the soft keyboard and the site's
-// own fixed navigation. Keep a document scrollport even on very short screens.
+// Leave room to scroll on short screens with wrapped labels, large text, a soft keyboard or
+// fixed navigation.
 export function useStudioLayout(root:RefObject<HTMLElement|null>) {
   useLayoutEffect(()=>{
     const studio=root.current!;

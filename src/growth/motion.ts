@@ -59,8 +59,8 @@ export function pose(p: Part,clock: Clock) {
   return {transform,...state};
 }
 
-// Project a local segment through exactly the same pivot chain as the SVG.
-// Callers compile the chain once, without reading layout in a frame callback.
+// Precompute the SVG pivot chain to project local segments without reading layout on every
+// frame.
 export function jointChain(parts:Map<string,Part>,joint:string){
   const chain:Part[]=[];
   for(let p:Part|undefined=parts.get(joint);p;p=p.parent?parts.get(p.parent):undefined)chain.push(p);

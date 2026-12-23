@@ -24,8 +24,8 @@ export function unfold(from: number, to: number, angle = 0, end = 1): Frame[] {
     { at:to, sx:end, sy:end }];
 }
 
-// Allow the full extension of horns, ears and wing tips at 150% motion.
-// Each illustration uses one frame at every age, including during a tap.
+// Use one frame across ages and taps. Allow for fully extended horns, ears and wings at 150%
+// motion.
 const headroom: Partial<Record<Builtin,number>> = {
   'boston-fern':19, pine:27, bamboo:20, oak:22, wisteria:24, cactus:38, wolf:42, hedgehog:32, jackalope:60, rabbit:34, owl:27,
   kyubi:39, phoenix:60, long:56, cerberus:57, dragon:45, wyvern:51, pegasus:83, unicorn:67, deer:36, griffin:49,
@@ -33,8 +33,8 @@ const headroom: Partial<Record<Builtin,number>> = {
 export function art(id: Builtin, category: Work['category'], colors: Work['colors'], parts: Part[]): Work {
   const count = category === 'plant' ? 6 : sequence(id) === 'coat' ? 5 : 6;
   const stages = Array.from({length:count},(_,i) => ({at:i/(count-1), name:sequence(id) + '-' + i}));
-  // The root and the camera stay put. Each shoot, limb and head has its
-  // own proportions at birth. Keep the field of view across all ages.
+  // Fix the root and camera across ages. Give each shoot, limb and head its own birth
+  // proportions.
   const plant=category==='plant';
   const tree=['pine','maple','oak','ginkgo'].includes(id);
   const base=id==='lotus'?158:id==='boston-fern'?171:plant&&!tree?165:168;
@@ -64,8 +64,8 @@ export function motif(x:number,y:number,angle:number,sx=1,sy=sx,digits=2) {
     +(x+c*sx*Number(u)-s*sy*Number(v)).toFixed(digits)+' '+ +(y+s*sx*Number(u)+c*sy*Number(v)).toFixed(digits));
 }
 
-// A new structure grows out of an existing joint over a quarter of the
-// mature timeline. Neither its palette nor its shape depends on the sky.
+// Grow each structure from an existing joint over a quarter of the timeline. Keep shape and
+// palette independent of the sky.
 export function extend(quarter:1|2|3|4,angle=0):Frame[] {
   const at=1+(quarter-1)*.25;
   return [{at,opacity:0,sx:.13,sy:.13,angle},{at:at+.1,sx:.59,sy:.61,angle:angle*.38},{at:at+.25}];

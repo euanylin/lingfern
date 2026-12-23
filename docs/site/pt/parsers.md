@@ -10,7 +10,7 @@ description: "Diferencie as hipóteses usadas para exibir uma árvore do analisa
 
 ## Por que outro analisador foi usado? {#check}
 
-Em computadores compatíveis, os modelos de constituintes em inglês disponíveis são testados na ordem AJ-BERT, Stanza e Charniak. Para dependências, a ordem é Stanza e UDPipe. Para CCG, usa-se Hol-CCG. Se faltarem recursos ou a verificação falhar, o sistema pode recorrer a regras.
+Em dispositivos compatíveis, os modelos de constituintes em inglês disponíveis são testados na ordem AJ-BERT, Stanza e Charniak. Para dependências, a ordem é Stanza e UDPipe. Para CCG, usa-se Hol-CCG. Se faltarem recursos ou a verificação falhar, o sistema pode recorrer a regras.
 
 > [!TIP]
 > AJ-BERT e os dois pacotes Stanza dependem de UDPipe. A escolha fica salva localmente por perfil e tipo de árvore. Guarde as edições manuais em uma cópia antes de comparar.

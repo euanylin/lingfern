@@ -5,7 +5,7 @@ description: "Siapkan model pengurai opsional, buat ulang berkas perambannya, da
 
 [Editor](../../../docs/structure-tree.md#选择英语离线分析器) memilih pengurai bahasa Inggris yang terpasang menurut jenis pohon. Dua paket Stanza memiliki tugas berbeda. Keduanya memerlukan UDPipe, demikian pula AJ-BERT. Hol-CCG memakai tokenizer sendiri. [Kamus morfologi lokal](../../../docs/tree-analyzers.md) didistribusikan terpisah dari model sintaksis ini.
 
-Pada perangkat desktop yang didukung, pilihan otomatis memilih parser [AJ-BERT parser](../../../scripts/tree-neural/aj-bert/README.md) yang lengkap terinstal untuk pohon konstituen bahasa Inggris. Model berlapis-24 ini menggunakan kernel WebAssembly langsung, sembilan bagian yang dikemas, dan instalasi UDPipe terpisah. Langkah-langkah ONNX di bawah ini mencakup model lainnya.
+Pada perangkat yang didukung, pilihan otomatis memilih parser [AJ-BERT parser](../../../scripts/tree-neural/aj-bert/README.md) yang lengkap terinstal untuk pohon konstituen bahasa Inggris. Model berlapis-24 ini menggunakan kernel WebAssembly langsung, sembilan bagian yang dikemas, dan instalasi UDPipe terpisah. Langkah-langkah ONNX di bawah ini mencakup model lainnya.
 
 ## Masukan untuk mereproduksi build secara persis {#inputs-for-an-exact-rebuild}
 

@@ -3,7 +3,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { readApiConnection } from '../../data/aiVault';
 import { writeApiSettings } from '../../data/apiSettings';
 import { useAgentDiscovery } from './agentDiscovery';
-import { agentChoices, type AgentCredential } from './agent';
+import { agentChoices, modelLabel, modelName, type AgentCredential } from './agent';
 import { agentLabel, effectiveApiModel, hasAgentAssignment, type ApiFeature } from '../../shared/apiSettings';
 import { writingModelIdentity, type WritingModel } from '../../shared/writingAi';
 import { credentialFor, type Credential } from './credentials';
@@ -14,6 +14,15 @@ const noModels: WritingModel[] = [];
 export const customLabel = (item: Credential) => item.label === item.key.slice(-4) || item.label==='••••' ? '' : item.label;
 export const credentialSuffix = (item: Credential) => '····' + (item.key.length>4?item.key.slice(-4):'');
 export const credentialName = (item: Credential|AgentCredential) => item.provider==='mcp' ? ['MCP',item.client].filter(Boolean).join(' · ') : [customLabel(item), credentialSuffix(item)].filter(Boolean).join(' ');
+
+type Available = ReturnType<typeof useApiSettings>['available'];
+export function modelOption(choice: Available[number], available: Available, compact = false) {
+  const { id, item, credential } = choice;
+  const label = item.provider === 'mcp' ? modelLabel(item, available)
+    : compact && !available.some(other => other.id !== id && modelName(other.item) === item.model)
+      ? item.model : item.model + ' · ' + credentialName(credential);
+  return { value: id, label };
+}
 
 export function useApiSettings(profileId: string, feature?: ApiFeature, enabled = true) {
   type Connection = Awaited<ReturnType<typeof readApiConnection>>;
@@ -43,8 +52,8 @@ export function useApiSettings(profileId: string, feature?: ApiFeature, enabled 
     const credential = credentialFor(credentials, model);
     return credential ? [{ item: model, credential, id: writingModelIdentity(model) }] : [];
   }), ...agentChoices(current ? session : undefined,discovery.group)], [models,credentials,current,session,discovery.group]);
-  // A write can resolve before its live query and a reset can leave the
-  // effective ID unchanged. Wait for a snapshot started after the commit.
+  // Wait for a post-commit snapshot. Writes can beat live queries, and resets may retain the
+  // same ID.
   const switching = saving || current && loaded.generation !== generation;
   async function persistModel(id: string | undefined, next?: WritingModel[], all=false) {
     if (writing.current || switching || !current) throw Error('API_CONFIG_CHANGED');

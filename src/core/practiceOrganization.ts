@@ -1,3 +1,4 @@
+import { english } from './corpusText';
 import { lessonSchema, type Lesson, type Question, type CorpusQuestionKind } from '../shared/content';
 import { afterListeningQuestion, answerPointCount, englishWords, listeningSpacing, quantityBudget, quantityRevision, questionSlots, readingBody, readingWordCount } from '../shared/practiceQuantity';
 import { corpusCondition, corpusConcession, corpusEvaluation, corpusQualification, corpusDates, corpusOutcome, corpusRestoration, corpusSequence, restorationWords } from './corpus';
@@ -7,7 +8,6 @@ import type { SpokenCorpus } from './spokenCorpus';
 type Material = Lesson['materials'][number];
 type Alignment = { start: number; end: number; audioStart: number; audioEnd: number; text: string };
 type Span = Question['evidence'] & { blockId: string };
-const english = (text: string) => ({ en: text, 'zh-Hans': text, 'zh-Hant': text });
 const support = [english('Find the source sentence.'), english('Keep the words around the answer together.'), english('Check the exact source wording.')];
 const references = (question: Question): Span[] => [{ blockId: question.blockId, ...question.evidence }, ...(question.additionalEvidence ?? [])];
 const globalQuestion = afterListeningQuestion;

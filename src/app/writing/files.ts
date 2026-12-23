@@ -1,4 +1,5 @@
 import { saveWritingEdits } from '../../data/writing';
+import { compactExportStem } from '../../shared/exportName';
 import { writingContent, writingDocumentLimit, writingDocxLimit, writingLimit } from '../../shared/writing';
 
 export function decodeWritingText(bytes: Uint8Array) {
@@ -12,13 +13,17 @@ export const readWritingText = async (file: File) => decodeWritingText(new Uint8
 export const importAccept = '.md,.markdown,.txt,.text,.html,.htm,.json,.zip,.docx,.doc,.odt,.rtf,.pdf';
 export const extendedImage = (file: File) => /^image\/(?:svg\+xml|webp|(?:x-ms-)?bmp)$/i.test(file.type)
   || /\.(svg|webp|bmp)$/i.test(file.name);
-export const fileStem = (title: string) => title.replace(/[\\/:*?"<>|\u0000-\u001f\u007f]/g, '_').replace(/^\.+/, '').slice(0, 120) || 'document';
+export const safeStem = (title: string) => title.replace(/[\\/:*?"<>|\p{Cc}\p{Cs}]/gu, '_').trim().replace(/^\.+|[. ]+$/gu, '') || 'document';
+export const fileStem = (title: string) => compactExportStem(safeStem(title).split(' '), { fallback: 'document' });
 
 export async function importBatch(profileId: string, files: File[], folder: string, untitled: string, allowPartial = false) {
   // JSON can hold two Word packages plus escaped Markdown.
   const maxBytes = files.length === 1 && /\.json$/i.test(files[0].name)
     ? writingDocxLimit * 8 / 3 + writingLimit * 6 + 8192 : writingDocxLimit;
-  if (files.length > 50 || files.reduce((size, file) => size + file.size, 0) > maxBytes) throw new Error('WRITING_SIZE');
+  // PDFs are read one at a time and do not consume the other formats' byte budget.
+  if (files.length > 50 || files.reduce((size, file) => /\.pdf$/i.test(file.name) ? size : size + file.size, 0) > maxBytes) {
+    throw new Error('WRITING_SIZE');
+  }
   const { importWritingFiles } = await import('./formats');
   const inputs = [];
   let failed = false;

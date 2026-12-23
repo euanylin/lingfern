@@ -5,7 +5,7 @@ description: "任意で使える構文解析モデルを準備し、ブラウザ
 
 [editor](../../../docs/structure-tree.md#选择英语离线分析器) は、樹構造ごとにインストールされた英語のパーサーを選択します。2つの Stanza パッケージは異なるタスクを担当しています。両方とも UDPipe パッケージを必要とし、AJ-BERT にもUDPipeパッケージが必要です。Hol-CCG は独自のトークナイザーを使用します。[ローカルな形態学辞書](../../../docs/tree-analyzers.md) はこれらの文法モデルとは別に提供されます。
 
-サポートされているデスクトップでは、自動選択は英語の構文木用に完全にインストールされた [AJ-BERT parser](../../../scripts/tree-neural/aj-bert/README.md) を優先します。この 24層モデルは、直接WebAssemblyカーネルを使用し、9つのパッケージ化されたシャードと別途のUDPipeインストールを用います。以下に示すONNXステップは、その他のモデルをカバーしています。
+対応端末では、自動選択は英語の構文木用に完全にインストールされた [AJ-BERT parser](../../../scripts/tree-neural/aj-bert/README.md) を優先します。この 24層モデルは、直接WebAssemblyカーネルを使用し、9つのパッケージ化されたシャードと別途のUDPipeインストールを用います。以下に示すONNXステップは、その他のモデルをカバーしています。
 
 ## ビルドを正確に再現するための入力 {#inputs-for-an-exact-rebuild}
 

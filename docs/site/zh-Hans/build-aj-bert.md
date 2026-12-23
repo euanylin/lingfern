@@ -1,9 +1,9 @@
 ---
 title: "构建离线英语成分分析模型 AJ-BERT"
-description: "重新构建压缩模型，核验文件，并在支持的桌面设备上测试本地运行。"
+description: "重新构建压缩模型，核验文件，并在兼容设备上测试本地运行。"
 ---
 
-在支持的桌面设备上，[自动选择](../../../public/tree-parser/README.md#aj-bert) 在模型和UDPipe均准备就绪时会使用AJ-BERT。若需单独对比，可在编辑器中明确选择分析器，并在生成的语法树中确认当前激活的引擎。
+在兼容设备上，[自动选择](../../../public/tree-parser/README.md#aj-bert) 在模型和UDPipe均准备就绪时会使用AJ-BERT。若需单独对比，可在编辑器中明确选择分析器，并在生成的语法树中确认当前激活的引擎。
 
 两个自定义的 WebAssembly 内核、九参数分片、词汇表和张量描述构成一个版本化的模型。需随同附带 [模型说明和许可文件](../../../public/resources/tree-aj-bert-v1/README.md)。仅需单独的 [UDPipe 包](../../../public/resources/tree-parser-v1/README.md) 用于词性标注。[Charniak](../../../public/resources/tree-constituency-v1/README.md) 提供可选的回退方案。 AJ 路径不使用 Stanza、外部向量或服务器。
 

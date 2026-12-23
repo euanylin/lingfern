@@ -73,8 +73,8 @@ function checkedRow({id,deviceId,counter,occurredAt,type,payload}:SyncEvent) {
   return syncEventSchema.safeParse({id,deviceId,counter,occurredAt,type,payload});
 }
 
-// Project immutable events in logical order, independent of download order.
-// An incomplete revision cannot affect the active selection or the last good look.
+// Apply events in logical order. Ignore incomplete revisions to preserve the last usable
+// selection and appearance.
 export async function projectGarden(events: readonly SyncEvent[]): Promise<Garden> {
   const garden=emptyGarden(), pieces=new Map<string,string[]>(), changes:Change[]=[];
   for(const row of events) {
@@ -104,9 +104,8 @@ export async function projectGarden(events: readonly SyncEvent[]): Promise<Garde
       if(!chosen && value.apply)chosen=true;
       continue;
     }
-    // An offline device can select an older revision after an update on
-    // another device. Selection and colours follow logical time. The newest
-    // complete artwork wins independently, up to the last deletion.
+    // Resolve selection and colors by logical time. Keep the newest complete artwork since the
+    // last deletion.
     const revision=garden.works.get(id)?.work.revision??0;
     if(value.art && (value.art.revision===undefined || value.art.revision>revision)) {
       try {
@@ -127,8 +126,7 @@ export async function readGarden(profileId:string) {
   return projectGarden(await rows(profileId));
 }
 
-// Today needs one subject. Do not decode the rest of a profile's images until
-// the gallery is opened. Keep the older selection if a new version is partial.
+// Decode only Today's selection until the gallery opens. Retain the last complete version.
 export async function activeGarden(profileId:string) {
   const events = await syncEvents.where('[profileId+type]').equals([profileId,'growth_change']).toArray() as Change[];
   if (!events.length) return emptyGarden();
@@ -145,7 +143,7 @@ export async function activeGarden(profileId:string) {
   return result.damaged || result.selected!==id ? readGarden(profileId) : result;
 }
 
-export type GardenEdit = {id:string; remove:true} | {id:string; work?:Work; look:Appearance; apply:boolean; chat?:Conversation};
+type GardenEdit = {id:string; remove:true} | {id:string; work?:Work; look:Appearance; apply:boolean; chat?:Conversation};
 function hashes(value:Change['payload']){
   return 'art' in value && value.art ? [...value.art.body,...Object.values(value.art.assets).flat()] : [];
 }

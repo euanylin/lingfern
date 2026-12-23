@@ -7,8 +7,8 @@ import { writingPlan } from '../../shared/writingAi';
 import { SettingsPicker } from '../SettingsPicker';
 import { messages } from '../../locales';
 import type { Locale } from '../../shared/locale';
-import { modelConnection,modelLabel } from './agent';
-import { credentialName, type useApiSettings } from './useApiSettings';
+import { modelConnection } from './agent';
+import { modelOption, type useApiSettings } from './useApiSettings';
 import { replyFailureText, streamProvider, streamWriting } from './provider';
 
 export function ModelProbe({available,activeModel,locale}:{
@@ -20,17 +20,16 @@ export function ModelProbe({available,activeModel,locale}:{
   const [status,setStatus]=useState('');
   const [busy,setBusy]=useState(false);
   const pending=useRef<AbortController|undefined>(undefined);
-  const choices=available.map(({id,item,credential})=>({
-    value:id,item,key:credential,label:item.provider==='mcp'?modelLabel(item,available):item.model+' · '+credentialName(credential),
-  }));
+  const choices=available.map(choice=>modelOption(choice,available));
   const preferred=selected??activeModel;
-  const current=preferred?choices.find(item=>item.value===preferred):choices[0];
-  const key=current?.key;
+  const current=preferred?available.find(item=>item.id===preferred):available[0];
+  const key=current?.credential;
+  const group=key?.provider==='mcp'?key.group:undefined;
   const stop=()=>{pending.current?.abort();pending.current=undefined;setBusy(false);setStatus('');};
   useLayoutEffect(()=>{
     stop();
     return ()=>{pending.current?.abort();pending.current=undefined;};
-  },[locale,mode,current?.value,key?.key,key?.baseUrl,key?.authHeader,key?.apiMode]);
+  },[locale,mode,current?.id,key?.provider,key?.id,key?.key,key?.baseUrl,key?.authHeader,key?.apiMode,group]);
   if (!choices.length) return null;
 
   async function test() {
@@ -41,7 +40,7 @@ export function ModelProbe({available,activeModel,locale}:{
     const signal=AbortSignal.any([controller.signal,AbortSignal.timeout(current.item.provider==='mcp'?305_000:60_000)]);
     try {
       const challenge='Lingfern-'+crypto.randomUUID().slice(0,8);
-      const connection=modelConnection(current.item,current.key);
+      const connection=modelConnection(current.item,current.credential);
       const messages=(instruction:string)=>[{role:'user' as const,content:JSON.stringify({
         module:'writing',documents:[],documentScope:'none',instruction,
       })}];
@@ -81,9 +80,9 @@ export function ModelProbe({available,activeModel,locale}:{
   return <AnimatedDetails className="model-probe api-disclosure" onExpandedChange={expanded=>{if (!expanded) stop();}}>
     <summary>{t.modelTest}</summary>
     <div className="agent-fields">
-      <SettingsPicker variant="field" floating label={t.chooseModel} value={current?.value??''}
-        options={choices.map(({value,label})=>({value,label}))} display={current?.label??t.chooseModel} disabled={busy} onChange={setSelected}/>
-      <SettingsPicker variant="field" floating label={t.modelTestType} value={mode} disabled={busy}
+      <SettingsPicker variant="field" floating menuAlign="end" label={t.chooseModel} value={current?.id??''}
+        options={choices} display={choices.find(option=>option.value===current?.id)?.label??t.chooseModel} disabled={busy} onChange={setSelected}/>
+      <SettingsPicker variant="field" floating menuAlign="end" label={t.modelTestType} value={mode} disabled={busy}
         options={[{value:'text',label:t.modelTestText},{value:'args',label:t.modelTestArgs},{value:'grade',label:t.modelTestGrade}]}
         onChange={setMode}/>
       <small className="muted">{t.fastCost}</small>

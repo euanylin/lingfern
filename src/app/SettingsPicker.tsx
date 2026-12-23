@@ -7,8 +7,7 @@ export { dismissOnScroll };
 
 type Viewport = { left: number; top: number; width: number; height: number };
 
-// A two-pane editor can dock its preview above the controls or beside them.
-// Use the same visible rectangle for menus, custom pickers and the keyboard.
+// Menus, pickers and the keyboard share the visible bounds for either preview position.
 export function editorPickerViewport(trigger: HTMLElement, viewport: Viewport, minSpace = 120) {
   const region = trigger.closest<HTMLElement>('[data-picker-region]');
   if (!region) return;
@@ -76,19 +75,18 @@ function optionGroups(options:Option[], render:(option:Option,index:number)=>Rea
   }
   return result;
 }
-type Props = { alignToRowStart?: boolean; onOpen?: () => void; floating?: boolean; display?: string; displayDetail?: string; triggerRef?: RefObject<HTMLButtonElement | null>; label: string; options: Option[]; disabled?: boolean; pending?: boolean; variant?: 'setting' | 'field' | 'heading' | 'button'; fieldIcon?: ReactNode; description?: string; footer?: ReactNode;
+type Props = { menuAlign?: 'start' | 'end' | 'row-start'; onOpen?: () => void; floating?: boolean; display?: string; displayDetail?: string; triggerRef?: RefObject<HTMLButtonElement | null>; label: string; options: Option[]; disabled?: boolean; pending?: boolean; variant?: 'setting' | 'field' | 'heading' | 'button'; fieldIcon?: ReactNode; description?: string; footer?: ReactNode;
   menuTitle?: string; overview?: { back: string; render: (showChoices: () => void) => ReactNode };
 } & ({ multiple?: false; value: string; onChange: (value: string) => void } | { multiple: true; value: string[]; onChange: (value: string[]) => void });
 
 export function SettingsPicker(props: Props) {
-  const { label, value, options, disabled = false, pending, variant = 'setting', description, footer } = props;
+  const { label, value, options, disabled = false, pending, variant = 'setting', menuAlign = variant === 'field' ? 'start' : 'end', description, footer } = props;
   // Rows with interactive siblings use a dialog of ordinary buttons. A listbox
   // cannot contain focusable controls inside its options.
   const managed = options.some(option=>option.actions != null);
   const dialog = managed || footer !== undefined || !!props.overview || options.some(option => option.keepOpen);
   const [choosing, setChoosing] = useState(false);
-  // While a new model is being saved, keep the list in place. Rendering
-  // the old overview here would cancel its animation on the live update.
+  // Keep the list mounted during model saves so live updates preserve its animation.
   const overview = !choosing && !pending ? props.overview : undefined;
   const onOverview = !!overview;
   const visualOptions = options.some(option => option.preview != null);
@@ -151,7 +149,7 @@ export function SettingsPicker(props: Props) {
         viewport = { ...viewport, top, height: Math.max(0, bottom - top) };
       }
       const width = Math.max(0, viewport.width - 16), height = Math.max(0, viewport.height - 16);
-      const anchor = (props.alignToRowStart ? root.current : trigger.current).getBoundingClientRect();
+      const anchor = (menuAlign === 'row-start' ? root.current : trigger.current).getBoundingClientRect();
       const spaceBesideTrigger = Math.max(anchor.top - viewport.top, viewport.top + viewport.height - anchor.bottom) - 12;
       popup.style.minWidth = `${Math.min(160, width)}px`;
       popup.style.maxWidth = `${Math.min(visualOptions ? 456 : 320, width)}px`;
@@ -166,8 +164,8 @@ export function SettingsPicker(props: Props) {
         if (option) scroller.scrollTop = Math.max(0, option.offsetTop + (option.offsetHeight - scroller.clientHeight) / 2);
       }
       const rtl = getComputedStyle(trigger.current).direction === 'rtl';
-      // A variable-width selection can keep the menu anchored to the start of the row.
-      const alignLeft = props.alignToRowStart || variant === 'field' ? !rtl : rtl;
+      // Anchor to the edge displaying the value, including in right-to-left layouts.
+      const alignLeft = menuAlign === 'end' ? rtl : !rtl;
       // Rounding a height that exactly fits below the trigger can flip the menu over it.
       const placement = pickerMenuPosition(anchor, popup.getBoundingClientRect(), viewport, alignLeft ? 'left' : 'right');
       if (props.floating) {
@@ -188,8 +186,8 @@ export function SettingsPicker(props: Props) {
     const page = open ? (onOverview ? 'overview' : 'list') : null;
     update(page === 'list' && previous !== 'list' && !props.multiple);
     previousPage.current = page;
-    // Keep live option updates from restarting the slide. On a quick return
-    // the scroll pane is shared by both pages, so continue from its live pose.
+    // Preserve the slide across option updates. Quick returns resume from the shared pane's
+    // current position.
     if (props.menuTitle && page !== previous) {
       const slide = page && previous && document.documentElement.hasAttribute('data-pointer-input')
         && !matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -223,7 +221,7 @@ export function SettingsPicker(props: Props) {
       setOpen(false);
     }, { update });
     return () => { stopDismiss(); stopRepositioning(); };
-  }, [open, present, selected, options, props.multiple, variant, props.floating, props.alignToRowStart, visualOptions, dialog, managed, onOverview, props.menuTitle]);
+  }, [open, present, selected, options, props.multiple, variant, props.floating, menuAlign, visualOptions, dialog, managed, onOverview, props.menuTitle]);
   function focusOption(index: number) {
     if (!menu.current || !scroll.current) return;
     const scroller = scroll.current, option = menu.current.querySelectorAll<HTMLButtonElement>('.setting-choice')[index];
@@ -295,7 +293,7 @@ export function SettingsPicker(props: Props) {
     }
   }
   // Focus before Safari dispatches blur and click.
-  const triggerButton = <button ref={trigger} className={variant === 'button' ? 'button' : 'setting-trigger'} type="button" data-value={props.multiple ? props.value.join(',') : value} disabled={blocked} aria-disabled={pending || undefined} aria-label={variant === 'heading' ? selectedText : `${label}: ${selectedText}`} aria-describedby={descriptions || undefined} aria-haspopup={dialog ? 'dialog' : 'listbox'} aria-expanded={open} aria-controls={`${id}-options`} onPointerDown={() => trigger.current?.focus({ preventScroll: true })} onMouseDown={event => event.preventDefault()} onClick={toggle} onKeyDown={event => move(event, selected)}>
+  const triggerButton = <button ref={trigger} className={variant === 'button' ? 'button' : 'setting-trigger'} type="button" data-value={props.multiple ? props.value.join(',') : value} disabled={blocked} aria-disabled={pending || undefined} aria-label={variant === 'heading' || selectedText === label ? selectedText : `${label}: ${selectedText}`} aria-describedby={descriptions || undefined} aria-haspopup={dialog ? 'dialog' : 'listbox'} aria-expanded={open} aria-controls={`${id}-options`} onPointerDown={() => trigger.current?.focus({ preventScroll: true })} onMouseDown={event => event.preventDefault()} onClick={toggle} onKeyDown={event => move(event, selected)}>
       {variant === 'button' && <span>{label}</span>}
       {variant === 'field' && <span className="setting-field-label" aria-hidden="true">{props.fieldIcon ?? label}</span>}
       <span>

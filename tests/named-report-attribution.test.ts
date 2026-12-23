@@ -58,7 +58,11 @@ it('keeps named-report verbs, full negation and exact source evidence with both 
       const evidence = text.slice(span.start, span.end), pair = task.pairs[index];
       expect(evidence).toContain(pair.answer); expect(evidence.endsWith(pair.label)).toBe(true);
     }
-    expect(corpusViewpoints(text, seed)?.names).toHaveLength(2);
+    const viewpoint = corpusViewpoints(text, seed)!;
+    expect(new Set(viewpoint.names)).toEqual(new Set(task.choices));
+    for (const [index, span] of [viewpoint.evidence, ...viewpoint.otherEvidence].entries()) {
+      expect(text.slice(span.start, span.end)).toContain(viewpoint.names[index]);
+    }
   }
   expect(corpusAttribution(report + ' The trial opened on Monday in the town hall. The doors closed at six in the evening.', 0)).toBeDefined();
 });

@@ -1,3 +1,4 @@
+import { local } from './corpusText';
 import ruleSources from '../../public/audio/a2-speech/RULE.json';
 import { z } from 'zod';
 import sources from '../../public/audio/a2-speech/PERSONAL.json';
@@ -16,7 +17,6 @@ const sourceSchema = z.object({
   segments: z.array(z.object({ start: z.number().int().nonnegative(), end: z.number().int().positive(), text: z.string().min(1), audioStart: z.number().nonnegative(), audioEnd: z.number().positive() }).strict()).min(1).max(60),
 }).strict().superRefine(validateSentenceSegments);
 const admitted = { need: sources.need.map(source => sourceSchema.parse(source)), preference: sources.preference.map(source => sourceSchema.parse(source)) };
-const local = (en: string, hans: string, hant: string) => ({ en, 'zh-Hans': hans, 'zh-Hant': hant });
 
 /** Preserve source conditions when interpreting inspected recorded requirements or preferences. */
 export function personalListeningLesson(input: unknown, seen: ReadonlySet<string>, seed: number, kind: 'need' | 'preference') {

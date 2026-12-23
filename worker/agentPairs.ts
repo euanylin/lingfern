@@ -7,10 +7,8 @@ import { registerAgentTools } from './mcp';
 import type { SharingEnv } from './sharing';
 import schema from './migrations/0010_agent_pairs.sql';
 
-// /mcp accepts either OAuth or an explicitly namespaced pairing token.
-// A pairing token cannot read account data or shared snapshots.
-// A browser needs both its HttpOnly cookie and a fresh tab/profile nonce.
-// A client can redeem one invitation but never learns either browser value.
+// Pairing tokens grant no account or snapshot access. Redeeming an invitation never reveals the
+// browser's HttpOnly cookie or tab/profile nonce.
 const pairPath='/api/ai/agents/pair';
 const pairToken='lf_agent_';
 const invite=z.strictObject({action:z.literal('invite'),ticket:z.uuid()});
@@ -98,8 +96,8 @@ export async function agentPairRoute(request:Request,env:SharingEnv) {
   if (!env.AUTH_DB || !local && !env.SHARE_ENCRYPTION_KEY)
     return directory?undefined:privateJson({error:'SHARING_NOT_CONFIGURED'},503);
   try {
-    // A bare local preview has neither identity migrations nor a persistent key.
-    // Hosted deployments always require the configured key and migrated database.
+    // Hosted deployments require the configured key and migrated database. Bare local previews
+    // lack both.
     if (local && !env.SHARE_ENCRYPTION_KEY && !previewReady) {
       await env.AUTH_DB.batch(schema.split('-- statement').map(sql=>env.AUTH_DB!.prepare(sql.trim())));
       previewReady=true;

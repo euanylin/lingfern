@@ -566,13 +566,30 @@ test.describe('portable touch feedback', () => {
     await selectPicker(page, (await page.locator('.settings-appearance .setting-trigger').first().getAttribute('aria-label'))!, theme);
     const trigger = page.locator('.settings-language .setting-trigger');
     await readyForTouch(trigger);
+    // A trial click can leave the pointer over the same control.
+    await page.mouse.move(0, 0);
+    await expect.poll(() => trigger.evaluate(el => el.getAnimations().length)).toBe(0);
     const idle = await trigger.evaluate(el => getComputedStyle(el).backgroundColor);
-    const samples = trigger.evaluate(el => new Promise<{ active: boolean; shadow: string; background: string }[]>(resolve => {
-      const frames: { active: boolean; shadow: string; background: string }[] = [], started = performance.now();
-      const frame = () => { frames.push({ active: el.hasAttribute('data-touch-active'), shadow: getComputedStyle(el).boxShadow, background: getComputedStyle(el).backgroundColor }); if (performance.now() - started < 500) requestAnimationFrame(frame); else resolve(frames); };
-      requestAnimationFrame(frame);
-    }));
-    await trigger.tap(); const frames = await samples;
+    const samples = await trigger.evaluateHandle(el => {
+      const frames: { active: boolean; shadow: string; background: string }[] = [];
+      const done = new Promise<void>(resolve => {
+        el.addEventListener('pointerdown', () => {
+          const started = performance.now();
+          const frame = () => {
+            const style = getComputedStyle(el);
+            frames.push({ active: el.hasAttribute('data-touch-active'), shadow: style.boxShadow, background: style.backgroundColor });
+            if (performance.now() - started < 500) requestAnimationFrame(frame);
+            else resolve();
+          };
+          requestAnimationFrame(frame);
+        }, { once: true });
+      });
+      return { done, frames };
+    });
+    await trigger.tap();
+    const frames = await samples.evaluate(async sample => { await sample.done; return sample.frames; });
+    await samples.dispose();
+    await info.attach('touch-feedback-frames', { body: JSON.stringify({ idle, frames }), contentType: 'application/json' });
     expect(frames.some(f => f.active && f.background !== idle)).toBe(true);
     expect(frames.filter(f => f.active).every(f => f.shadow === 'none')).toBe(true);
     expect(frames.at(-1)!.active).toBe(false);
@@ -581,7 +598,6 @@ test.describe('portable touch feedback', () => {
     await expect(trigger).toHaveAttribute('data-value', locale);
     await expect(page.locator('[data-touch-active]')).toHaveCount(0);
     await page.screenshot({ path: info.outputPath(`touch-settings-${width}-${locale}-${theme}.png`) });
-    await info.attach('touch-feedback-frames', { body: JSON.stringify(frames), contentType: 'application/json' });
   });
 });
 

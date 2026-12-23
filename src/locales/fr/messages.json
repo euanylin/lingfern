@@ -1558,6 +1558,7 @@
   "app": {
     "mergeFailed": "Impossible d’appliquer les modifications sur cet appareil. Réessayez avant de continuer.",
     "loadingPage": "Chargement de la page…",
+    "storageBlocked": "En attente de la fermeture des autres onglets Lingfern. Enregistrez votre travail dans ces onglets, puis fermez-les. Cette page reprendra automatiquement.",
     "startListening": "Commencer l’écoute",
     "pause": "Pause",
     "playbackProgress": "Progression de la lecture audio",

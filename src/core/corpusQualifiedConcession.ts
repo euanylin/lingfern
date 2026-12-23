@@ -1,5 +1,5 @@
+import { local } from './corpusText';
 import scopes from '../../content/corpus/b2-qualified-concession-scopes.json';
-const local = (en: string, hans: string, hant: string) => ({ en, 'zh-Hans': hans, 'zh-Hant': hant });
 export const qualifiedConcessionPrompt = 'Which account keeps both the concession and the stated limits?';
 export const qualifiedConcessionOperation = 'choice:qualified-concession';
 

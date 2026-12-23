@@ -1,6 +1,6 @@
 import { SingleLineField } from './SingleLineField';
 import { DisclosurePanel } from './DisclosurePanel';
-import { memo, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { Attempt, Session } from '../data/db';
 import { liveQuery } from 'dexie';
 import { useTaskDialog } from './useTaskDialog';
@@ -20,7 +20,8 @@ const resourceEvents = ['lingfern-resources-installed', 'focus', 'online', 'offl
 export function PracticeOptions(props: Props) {
   const { locale, profileId, skill, preferences, history, records, value, disabled } = props, t = messages('practiceOptions')[locale];
   const [open, setOpen] = useState(false), invoker = useRef<HTMLButtonElement>(null);
-  const [materials, setMaterials] = useState<Material[]>([]), [loading, setLoading] = useState(true), [loadError, setLoadError] = useState('');
+  const [materials, setMaterials] = useState<Material[]>(), [loadError, setLoadError] = useState('');
+  const opening = open && !materials;
   const [resources, setResources] = useState(0);
   useEffect(() => {
     if (!open) return;
@@ -31,26 +32,41 @@ export function PracticeOptions(props: Props) {
     document.addEventListener('visibilitychange', refresh);
     return () => { channel?.close(); for (const event of resourceEvents) window.removeEventListener(event, refresh); document.removeEventListener('visibilitychange', refresh); };
   }, [open]);
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!open) return;
     let current = true, dispose = () => {};
+    const failed = () => {
+      if (!current) return;
+      setMaterials(previous => previous ?? []);
+      setLoadError(t.failed);
+    };
     void import('./prepareCorpusPractice').then(module => {
       if (!current) return;
       const subscription = liveQuery(() => module.practiceMaterials(profileId, skill, preferences, history, records)).subscribe({
-        next: items => { setMaterials(items); setLoadError(''); setLoading(false); },
-        error: () => { setLoadError(t.failed); setLoading(false); },
+        next: items => { if (current) { setMaterials(items); setLoadError(''); } },
+        error: failed,
       });
       dispose = () => subscription.unsubscribe();
-    }).catch(() => { if (current) { setLoadError(t.failed); setLoading(false); } });
+    }).catch(failed);
     return () => { current = false; dispose(); };
   }, [open, profileId, skill, preferences, history, records, t.failed, resources]);
   return <>
-    <div className="setting topic-picker"><button ref={invoker} className="setting-trigger" type="button" aria-haspopup="dialog" aria-expanded={open} data-practice-skill={skill} data-configured={!!(value.topics.length || value.kinds.length || value.materials.length)} disabled={disabled} onClick={() => setOpen(true)}><span>{t[skill === 'reading' ? 'readingSettings' : 'listeningSettings']}</span><span className="setting-chevron" aria-hidden="true">›</span></button></div>
-    {open && <PracticeOptionsPanel {...props} materials={materials} loading={loading} loadError={loadError} onRefresh={() => setResources(value => value + 1)} onClose={() => { setOpen(false); requestAnimationFrame(() => invoker.current?.focus({ preventScroll: true })); }}/>}
+    <div className="setting topic-picker"><button ref={invoker} className="setting-trigger" type="button" aria-haspopup="dialog" aria-expanded={open && !opening}
+      aria-busy={opening || undefined} data-practice-skill={skill} data-configured={!!(value.topics.length || value.kinds.length || value.materials.length)} disabled={disabled}
+      onBlur={() => { if (opening) setOpen(false); }} onKeyDown={event => { if (opening && event.key === 'Escape') setOpen(false); }}
+      onClick={event => {
+        if (opening) { setOpen(false); return; }
+        event.currentTarget.focus({ preventScroll: true });
+        setMaterials(undefined);
+        setOpen(true);
+      }}><span>{t[skill === 'reading' ? 'readingSettings' : 'listeningSettings']}</span><span className="setting-chevron" aria-hidden="true"><span className="opening-feedback">›</span></span></button>
+      {opening && <span className="sr-only" role="status">{t.loading}</span>}
+    </div>
+    {open && materials && <PracticeOptionsPanel {...props} materials={materials} loadError={loadError} onRefresh={() => setResources(value => value + 1)} onClose={() => { setOpen(false); requestAnimationFrame(() => invoker.current?.focus({ preventScroll: true })); }}/>}
   </>;
 }
 
-function PracticeOptionsPanel({ locale, skill, value, onChange, onClose, materials, loading, loadError, onRefresh }: Props & { onClose: () => void; materials: Material[]; loading: boolean; loadError: string; onRefresh: () => void }) {
+function PracticeOptionsPanel({ locale, skill, value, onChange, onClose, materials, loadError, onRefresh }: Props & { onClose: () => void; materials: Material[]; loadError: string; onRefresh: () => void }) {
   const t = messages('practiceOptions')[locale], automatic = messages('corpusPractice_automatic')[locale];
   const id = useId(), motion = useTaskDialog(id, onClose, 'practiceSettings', close);
   const [draft, setDraft] = useState(value), [query, setQuery] = useState('');
@@ -60,8 +76,8 @@ function PracticeOptionsPanel({ locale, skill, value, onChange, onClose, materia
   const [saving, setSaving] = useState(false), [error, setError] = useState('');
   const [collapsedMatches, setCollapsedMatches] = useState(new Set<string>());
   const searching = !!query.trim();
-  const [expanded, setExpanded] = useState(() => new Set(['general', 'unavailable', 'community']));
-  useEffect(() => { setExpanded(previous => new Set([...previous, ...materials.filter(item => initialMaterials.current.includes(item.value)).map(item => item.group)])); }, [materials]);
+  const [expanded, setExpanded] = useState(() => new Set(['general', 'unavailable', 'community',
+    ...materials.filter(item => initialMaterials.current.includes(item.value)).map(item => item.group)]));
   const change = useCallback((next: PracticeSelection) => {
     setDraft(next);
     const request = ++revision.current;
@@ -122,9 +138,8 @@ function PracticeOptionsPanel({ locale, skill, value, onChange, onClose, materia
         <div className="practice-material-search"><button ref={automaticButton} className="button" type="button" aria-pressed={!selected} onClick={() => { if (selected) change({ ...draft, materials: [] }); }}>{automatic}{!selected ? ' ✓' : ''}</button><label className="task-search"><span className="sr-only">{t.search}</span><SingleLineField enterKeyHint="search" placeholder={t.search} value={query} onChange={event => searchMaterials(event.target.value)}/></label></div>
         {selected > 0 && <div className="practice-selected-materials">{draft.materials.map(value => <button className="button" key={value} type="button" aria-pressed="true" onClick={event => removeSelected(value, event.currentTarget)}><bdi className="practice-selected-label" lang="en">{known.get(value)?.label ?? missing(value).label}</bdi><span aria-hidden="true">×</span></button>)}</div>}
         {selected === 1 && <p className="muted" role="status">{t.materialHint}</p>}
-        {loading && <p className="muted" role="status">{t.loading}</p>}
         <PracticeMaterialList groups={groups} selected={draft.materials} isOpen={groupOpen} locale={locale} id={id} onToggle={toggleMaterial} onExpand={toggleGroup}/>
-        {!loading && !groups.length && <p>{t.empty}</p>}
+        {!loadError && !groups.length && <p>{t.empty}</p>}
       </fieldset>
       {(error || loadError) && <p className="error" role="alert">{error || loadError} <button className="button" type="button" disabled={saving} onClick={() => error ? change(draft) : onRefresh()}>{messages('app')[locale].retry}</button></p>}
       {saving && <span className="sr-only" role="status">{t.saving}</span>}

@@ -7,6 +7,28 @@ test.beforeEach(async ({ page }) => {
   await page.route('**/api/ai/agents*', route => route.fulfill({ json: { authorized: false, channels: [] } }));
 });
 
+test('the Agent card waits for initial discovery before expanding its controls', async ({ page }) => {
+  const discovery = Promise.withResolvers<void>();
+  await page.route('**/api/ai/agents*', async route => {
+    await discovery.promise;
+    await route.fulfill({ json: { authorized: false, channels: [] } });
+  });
+  await page.goto(origin + '/settings/assistant');
+  const agent = page.locator('.agent-settings');
+  const summary = agent.locator('summary');
+  const height = await agent.evaluate(element => element.getBoundingClientRect().height);
+  try {
+    await summary.click();
+    await expect(agent).toHaveJSProperty('open', true);
+    await expect(agent).not.toHaveAttribute('data-expanded');
+    await expect(agent.locator('.agent-fields')).toBeHidden();
+    expect(await agent.evaluate(element => element.getBoundingClientRect().height)).toBeCloseTo(height, 0);
+  } finally { discovery.resolve(); }
+  await expect(agent.locator('.sharing-endpoint')).toBeVisible();
+  await expect(agent).not.toHaveAttribute('data-expanded');
+  await expect(agent.getByRole('button', {name:'复制接入提示词'})).toBeEnabled();
+});
+
 for (const width of [390, 1280]) test('API and Agent controls reverse without moving their hit areas at ' + width, async ({ page }) => {
   await page.setViewportSize({ width, height: 820 });
   await page.goto(origin + '/settings/assistant');

@@ -1,5 +1,5 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
-import { ajDesktop, ajPack, enginesFor, installSpace, readyEngine, resolveEngineMode, treeEngineModes, treeModelPacks, treeResourcesFor, type TreeEngineIssue, type TreeEnginePreference, type TreeEngineResult } from '../../data/treeEngines';
+import { supportsAj, ajPack, enginesFor, installSpace, readyEngine, resolveEngineMode, treeEngineModes, treeModelPacks, treeResourcesFor, type TreeEngineIssue, type TreeEnginePreference, type TreeEngineResult } from '../../data/treeEngines';
 import { saveTreeEngineMode, treeEngineMode, watchTreeEngine } from '../../data/treeEnginePreference';
 import { offlineGroups } from '../../data/offline';
 import { messages } from '../../locales';
@@ -13,8 +13,8 @@ import './tree-engine-choice.css';
 
 export function useTreeEngineMode(profileId: string, form: TreeForm, installed: ReadonlySet<string>) {
   const preference = useSyncExternalStore(watchTreeEngine, () => treeEngineMode(profileId, form), (): TreeEnginePreference => 'auto');
-  const desktop = ajDesktop();
-  return { mode: resolveEngineMode(form, preference, installed, desktop), automatic: preference === 'auto', desktop };
+  const ajSupported = supportsAj();
+  return { mode: resolveEngineMode(form, preference, installed, ajSupported), automatic: preference === 'auto', ajSupported };
 }
 
 const names = {
@@ -37,7 +37,7 @@ export function TreeEngineChoice({ locale, profileId, online, disabled, form: cu
   result, onReparse, onSelect, onRepair, onRetry }: Props) {
   const [libraryForm, setLibraryForm] = useState<TreeForm>('constituency');
   const form = current ?? libraryForm;
-  const { mode, automatic, desktop } = useTreeEngineMode(profileId, form, installed);
+  const { mode, automatic, ajSupported } = useTreeEngineMode(profileId, form, installed);
   const t = messages('offlineInstall')[locale], ui = t.engine, forms = messages('treeDiagram')[locale].form;
   const [failed, setFailed] = useState(false);
   const [lowSpace, setLowSpace] = useState(false);
@@ -59,28 +59,28 @@ export function TreeEngineChoice({ locale, profileId, online, disabled, form: cu
   }, [space]);
 
   const { plan } = treeResourcesFor(form, offlineGroups);
-  const options = treeEngineModes(form).filter(value => value !== 'aj' || desktop || mode === 'aj').map(value => {
+  const options = treeEngineModes(form).filter(value => value !== 'aj' || ajSupported || mode === 'aj').map(value => {
     const primary = enginesFor(form, value)[0];
     const pack = primary?.pack;
     const label = value === 'aj' || value === 'light' ? ui[value] : !pack ? ui.rules :
       pack === 'tree-stanza' || pack === 'tree-dependency' ? 'Stanza · ' + ui.standard : names[pack];
     const files = pack && plan(installed, new Set([pack]));
-    const detail = !pack ? ui.builtin : value === 'aj' && !desktop ? undefined :
-      readyEngine(form, value, installed, desktop) === pack ? t.ready :
+    const detail = !pack ? ui.builtin : value === 'aj' && !ajSupported ? undefined :
+      readyEngine(form, value, installed, ajSupported) === pack ? t.ready :
         files?.bytes ? ui.download.replace('{size}', '\u2066' + resourceSize(files.bytes) + '\u2069') : undefined;
     return { value, label, detail, files };
   });
   const selected = options.find(option => option.value === mode)!;
   const chain = enginesFor(form, mode);
-  const available = readyEngine(form, mode, installed, desktop);
-  const unavailable = mode === 'aj' && !desktop;
+  const available = readyEngine(form, mode, installed, ajSupported);
+  const unavailable = mode === 'aj' && !ajSupported;
   const missing = chain.length > 0 && chain[0].pack !== available;
   const problem = unavailable ? 'unsupported' : missing ? 'missing' : mode === 'aj' && issue !== 'missing' ? issue : undefined;
   // If the model is already installed, select only its missing prerequisite.
   // Never mark the installed model for deletion in the Library.
   const needed = selected.files?.downloads.findLast(file => !downloads.some(item => item.id === file.id));
   const repairable = treeModelPacks(form);
-  const installedFiles = offlineGroups.filter(({ id }) => installed.has(id) && repairable.has(id) && (id !== ajPack || desktop));
+  const installedFiles = offlineGroups.filter(({ id }) => installed.has(id) && repairable.has(id) && (id !== ajPack || ajSupported));
 
   return <div className="tree-engine-choice" data-form={form}>
     {!current && <div className="tree-engine-form">
@@ -117,7 +117,7 @@ export function TreeEngineChoice({ locale, profileId, online, disabled, form: cu
     {space > 0 && !disabled && <p className="muted" role="status">
       {ui.space.replace('{size}', '\u2066' + Math.ceil(space / 1_048_576) + ' MiB\u2069')}{lowSpace && ' ' + t.quota}
     </p>}
-    {(pending || mode === 'aj') && desktop && <p className="muted">{ui.hint}</p>}
+    {(pending || mode === 'aj') && ajSupported && <p className="muted">{ui.hint}</p>}
     {installedFiles.length > 0 && <AnimatedDetails className="tree-engine-repair" resizeDialog>
       <summary>{ui.redownload}</summary>
       {installedFiles.map(group =>

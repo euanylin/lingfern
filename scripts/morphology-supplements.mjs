@@ -1,6 +1,5 @@
-// Corrections for missing citation forms and suppletion. Keep identifiable
-// exceptions here, separate from evaluation data and productive rules.
-// Sources and change notes are in public/licenses/paradigm-morphology.
+// Citation forms and suppletion stay separate from rules and evaluation. See
+// public/licenses/paradigm-morphology.
 export const reviewedRelations={
   de:['Arbeit arbeitslos N J los','arbeitslos Arbeitslosigkeit J N keit','Verständnis Missverständnis N N miss prefix',
     'Verständnis Unverständnis N N un prefix','beschreiben beschreiblich V J lich',
@@ -14,9 +13,8 @@ export const reviewedRelations={
     'suomi suomalainen N N lainen'],
 };
 
-// These relations can describe etymology, a different sense or even an
-// inverse relation. Keep them available as uncertain alternatives, below
-// the independently attested contemporary base.
+// Rank historical, reversed and sense-dependent relations below independently attested modern
+// bases.
 export const secondary=new Set([
   'mögen möglich','ein eins','возмочь возможный','висеть зависеть','подвода подводный',
   'точить точный','любый любить','троить строить','врать врач','лис лиса',
@@ -93,8 +91,7 @@ function hungarian(store){
   finite(store,'van','Mood=Ind Tense=Past','voltam voltál volt voltunk voltatok voltak');
   finite(store,'van','Mood=Cnd Tense=Pres','volnék volnál volna volnánk volnátok volnának');
   store('van','lenni','V','VerbForm=Inf');
-  // A few MorphyNet entries are in the derivational file even though
-  // they are inflections. Do not treat e.g. ember → emberek as N → N.
+  // Exclude inflections such as ember → emberek from MorphyNet derivations.
   for(const noun of ['ember','gyerek','gyermek']){
     const plur=noun+'ek';
     const suffixes={Nom:'',Dat:'nek',Ine:'ben',Ill:'be',Ela:'ből',Ade:'nél',Abl:'től',All:'hez',

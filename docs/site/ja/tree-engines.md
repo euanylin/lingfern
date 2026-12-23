@@ -3,11 +3,11 @@ title: "Lingfern の構造木エディターと英語解析器"
 description: "端末で動く英語構文解析器を比較し、必要なリソースと自動選択の順序を確認します。"
 ---
 
-英語の依存解析エディタは、UDPipeを独自に使用するか、[Stanza 依存パッケージ](../../../public/resources/tree-dependency-v1/README.md)とともに使用できます。[Stanza の構文パッケージ](../../../public/resources/tree-stanza-v1/README.md) およびデスクトップ AJ-BERT パーサーも UDPipe を使用しています。これらの間で切り替える際は、共有パッケージを常にインストールしておいてください。モデルのダウンロードなしで、組み込みルールは利用可能である。
+英語の依存解析エディタは、UDPipeを独自に使用するか、[Stanza 依存パッケージ](../../../public/resources/tree-dependency-v1/README.md)とともに使用できます。[Stanza の構文パッケージ](../../../public/resources/tree-stanza-v1/README.md) および AJ-BERT パーサーも UDPipe を使用しています。これらの間で切り替える際は、共有パッケージを常にインストールしておいてください。モデルのダウンロードなしで、組み込みルールは利用可能である。
 
 ## AJ-BERT {#aj-bert}
 
-サポートされているデスクトップでは、自動選択により、英語の構文木に対してAJ-BERTインストールが最初に優先されます。別のパーサーを使用する場合は、編集画面で選択してください。この設定を変更しても、既に作成された木は保持されます。以前のインストール手順（[オリジナルパック記録](../../../public/resources/tree-aj-bert-v1/README.md)では、パックの準備時に使用された手動選択について説明しています。
+対応端末では、自動選択により、英語の構文木に対してAJ-BERTインストールが最初に優先されます。別のパーサーを使用する場合は、編集画面で選択してください。この設定を変更しても、既に作成された木は保持されます。以前のインストール手順（[オリジナルパック記録](../../../public/resources/tree-aj-bert-v1/README.md)では、パックの準備時に使用された手動選択について説明しています。
 
 このパーサーは、[Kaiyu YangとJia Dengが開発した「attach-juxtaposeモデル」](https://github.com/princeton-vl/attach-juxtapose-parser)や、Googleが開発した[BERTエンコーダー](https://huggingface.co/google-bert/bert-large-uncased)を利用して、ローカルCPU上で推論を行います。[変換に関する注意事項](../../../public/resources/tree-aj-bert-v1/NOTICE.txt) · [パーサーのライセンス](../../../public/resources/tree-aj-bert-v1/LICENSE-aj.txt) · [BERTのライセンス](../../../public/resources/tree-aj-bert-v1/LICENSE-bert.txt)
 

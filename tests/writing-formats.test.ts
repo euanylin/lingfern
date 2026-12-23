@@ -44,6 +44,15 @@ it('imports a workspace ZIP containing more than 50 drafts in one batch', async 
   expect(imported).toContainEqual(expect.objectContaining({ title: '50', folder: 'Notes', markdown: 'Draft 50' }));
 });
 
+it('can reopen a long extracted document from local storage, portable JSON and a Writing ZIP', async () => {
+  const profile = crypto.randomUUID();
+  const markdown = 'A long page of text.\n\n'.repeat(100_000) + 'Last page';
+  const archive = zipSync({ 'Reading.md': strToU8(markdown) });
+  const { imported } = await importBatch(profile, [new File([new Uint8Array(archive)], 'writing.zip')], '', 'Draft');
+  expect((await readWriting(profile)).documents[0].markdown === markdown).toBe(true);
+  expect(parsePortableDocument(portableDocumentJson(imported[0])).markdown === markdown).toBe(true);
+});
+
 it('exports duplicate draft titles without colliding with numbered or differently cased titles', async () => {
   const download = vi.spyOn(downloads, 'downloadBlob').mockImplementation(() => {});
   try {

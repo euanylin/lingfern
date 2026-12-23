@@ -1,0 +1,43 @@
+/* Shared by the app and the standalone documentation reader. */
+:root {
+  --progress-height: 6px;
+  --progress-rail: color-mix(in srgb, var(--accent) 12%, var(--progress-track));
+}
+
+progress, .practice-card-progress, .reading-track {
+  display: block;
+  width: 100%;
+  height: var(--progress-height);
+}
+progress { margin: 0; accent-color: var(--accent); }
+
+@media not (forced-colors: active) {
+  progress, .practice-card-progress, .reading-track {
+    appearance: none;
+    border: 0;
+    border-radius: 999px;
+    overflow: hidden;
+    background: var(--progress-rail);
+  }
+  progress::-webkit-progress-bar { background: transparent; }
+  progress::-webkit-progress-value { background: var(--accent); border-radius: 999px; }
+  progress::-moz-progress-bar { background: var(--accent); border-radius: 999px; }
+}
+
+.practice-card-progress-fill, .reading-fill {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+  border-radius: inherit;
+  transform-origin: left;
+}
+:is(.practice-card-progress-fill, .reading-fill):dir(rtl) { transform-origin: right; }
+
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  progress::-webkit-progress-value { transition: width 160ms linear; }
+  progress::-moz-progress-bar { transition: width 160ms linear; }
+}
+@media (forced-colors: active) {
+  .practice-card-progress, .reading-track { background: CanvasText; forced-color-adjust: none; }
+  .practice-card-progress-fill, .reading-fill { background: Highlight; }
+}

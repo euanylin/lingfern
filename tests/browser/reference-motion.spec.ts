@@ -1,7 +1,7 @@
 import { expect, test, type Locator } from '@playwright/test';
 
 // Inspect running transitions at their source, independently of test runner latency.
-async function transitions(target: Locator, action: Locator) {
+async function transitions(target: Locator, action: Locator, entered?: Locator) {
   const finished = await target.evaluateHandle(element => {
     const events = new Set<string>();
     const controller = new AbortController();
@@ -11,6 +11,9 @@ async function transitions(target: Locator, action: Locator) {
     return { events, controller };
   });
   await action.click();
+  // An asynchronously prepared panel starts its transition when it enters
+  // the layout. The click may finish while its trigger is still busy.
+  if (entered) await entered.waitFor({ state: 'visible' });
   await target.evaluate(element => Promise.allSettled(element.getAnimations({ subtree: true })
     .filter(animation => animation instanceof CSSTransition).map(animation => animation.finished)));
   const properties = await finished.evaluate(({ events, controller }) => {
@@ -56,7 +59,7 @@ test('tree assistant reveals from the side and releases focus on dismissal', asy
   await expect(page.locator('#tree-source')).toBeEnabled();
   const trigger = page.locator('.writing-agent-trigger');
   const panel = page.locator('.structure-agent');
-  const opening = await transitions(panel, trigger);
+  const opening = await transitions(panel, trigger, panel.locator('.writing-dismiss'));
   expect(opening).toEqual(expect.arrayContaining(['transform', 'opacity']));
   expect(opening).not.toContain('clip-path');
   expect(await transitions(panel, panel.locator('.writing-dismiss'))).toContain('opacity');

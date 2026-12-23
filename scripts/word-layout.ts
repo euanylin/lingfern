@@ -1,9 +1,8 @@
 import { createHash } from 'node:crypto';
 import { dirname, relative } from 'node:path';
 
-// @docx-editor.dev/core 2.43.0 has no public hook for continuation breaks,
-// font checks, line painting or zoom-only updates. Adapt only the audited ESM files. Other versions
-// keep the upstream implementation until their contracts are checked.
+// Only adapt the audited 2.43.0 ESM files. Other versions keep upstream layout until their
+// contracts are verified.
 const layout = 'chunk-XCLPLPK6.js';
 const paint = 'chunk-HDBTLV75.js';
 export const wordEngineFile = /\/node_modules\/@docx-editor\.dev\/core\/dist\/(chunk-(?:XCLPLPK6|HDBTLV75|HSWLIMRB|THE3WMTI|4PPGG5YY)\.js)$/;
@@ -48,8 +47,7 @@ import { repaintWordLines } from ${local('wordRepaint')};
       .replace('return mn(o,e,{left:2e4})?i:void 0', 'return mn(o,e,{left:2e4})?i:repaintWordLines(o,e,i,mn,paint)');
   }
   if (file === 'chunk-HSWLIMRB.js' && digest === '8dbbfc2e856143c49ced1c65c1ef6e910e437200ff22dbef3c372d7b11462467') {
-    // p is the display scale. R holds the pages, K the independent overlays.
-    // Only a settled, current layout may bypass the engine's full zoom pass.
+    // p scales pages R and overlays K. Bypass full zoom only for a settled, current layout.
     const fastZoom = `if($t&&Re===Ue&&!Be&&ft===null&&Ee===null&&!tt&&!co.pending()&&!yt.pending()&&!Ci$1.parked()&&reuseWordPages(R,Re,p,v)){
       p=v;
       I3(R,Re,$t,p);

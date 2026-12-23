@@ -10,8 +10,8 @@ export function importLegacyWord(bytes: Uint8Array<ArrayBuffer>) {
   const { fib, wordDocument, table } = readDocStreams(bytes);
   // FibBase.fWriteReservation. Encrypted streams are rejected by readDocStreams.
   if (readUint16LE(wordDocument, 10) & 0x0800) throw new Error('WRITING_FORMAT');
-  // The converter doesn't carry protection or mandatory revision tracking.
-  // [MS-DOC] FibRgFcLcb97.fcDop, DopBase.fRevMarking/fLockAtn/fProtEnabled/fLockRev.
+  // The converter loses protection and tracking. See [MS-DOC] FibRgFcLcb97.fcDop and
+  // DopBase.fRevMarking/fLockAtn/fProtEnabled/fLockRev.
   const entry = FIB_FC_LCB_BLOB_OFFSET + 31 * 8;
   const dop = readUint32LE(wordDocument, entry);
   const size = readUint32LE(wordDocument, entry + 4);

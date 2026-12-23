@@ -126,8 +126,8 @@ export function replyDecoder(path: AssistantPath, provider?: WritingProvider|'re
         else tool.openai({...call,index:call.index??index},call.function);
       }
     }
-    // A JSON envelope with no finish field is supported by compatible APIs.
-    // A null finish field or a delta alone is an unfinished streaming chunk.
+    // Accept envelopes without a finish field. A null finish or a lone delta signals an
+    // incomplete stream.
     if (full && (choice.delta != null || choice.finish_reason === null || choice.finish_reason === '')) throw Error('PROVIDER_INTERRUPTED');
     if (full && choice.finish_reason === 'tool_calls' && (!calls || Array.isArray(calls) && !calls.length)) throw Error('PROVIDER_EMPTY');
     const content = message.content ?? '';

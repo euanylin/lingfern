@@ -8,10 +8,9 @@ import type { WritingCopy } from '../writing/copy';
 import { WritingIcon } from '../writing/WritingIcon';
 import { AgentSettings } from './AgentSettings';
 import { FastMode } from './FastMode';
-import { modelLabel, modelName } from './agent';
 import { apiCopy, levelName } from './copy';
 import { ModelSettings } from './ModelSettings';
-import { credentialName, useApiSettings } from './useApiSettings';
+import { modelOption, useApiSettings } from './useApiSettings';
 
 const addModel = 'add-model';
 
@@ -195,11 +194,9 @@ export function AssistantModelPicker({ api, t, disabled, trigger, onOpen }: {
     }
   }
 
-  const options = useMemo(() => [...availableModels.map(({ item, id, credential }) => ({
-    value: id, keepOpen: Boolean(item.effort?.levels.length || item.fast),
-    label: item.provider==='mcp'?modelLabel(item,availableModels)
-      : availableModels.some(other=>other.id!==id && modelName(other.item)===item.model)
-        ? item.model+' · '+credentialName(credential) : item.model,
+  const options = useMemo(() => [...availableModels.map(choice => ({
+    ...modelOption(choice, availableModels, true),
+    keepOpen: Boolean(choice.item.effort?.levels.length || choice.item.fast),
   })), { value: addModel, label: t.addModel }], [availableModels, t.addModel]);
   const model = options.find(option => option.value === selectedModel)?.label ?? t.chooseModel;
   const detail = [api.fast && t.fastMode,effort?.levels.includes(savedEffort) && levelName(t, savedEffort)].filter(Boolean).join(' · ');

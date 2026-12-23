@@ -113,9 +113,8 @@ export default function Studio({initial,profileId,locale,state,onApply,readFaile
   }
   function selectTab(value:Tab) {
     if(requested===value)return;
-    // Switching tools must not cancel a pending art import. Editing and
-    // applying are locked until that selection resolves. Leaving AI still
-    // invalidates any request associated with its previous draft.
+    // Keep art imports pending across tool changes. Lock edits until selection resolves and
+    // cancel AI requests on exit.
     if(!pending)revision.current++;
     setGenerating(false);resetStatus();show(value);
     // A sticky tab can be activated well down the gallery. Start each tool

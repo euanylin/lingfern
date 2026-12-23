@@ -97,8 +97,7 @@ function relu(x) {
   return x;
 }
 
-// The relaxed dot-product instructions have implementation-defined corner cases.
-// Check the actual module on the local device before allocating the model heap.
+// Test relaxed dot products on this device before allocating the model heap.
 export async function checkedKernel(bytes) {
   const {
     instance: { exports: core },
@@ -140,8 +139,7 @@ const capacity = 2097152;
 const packedBytes = 148788404;
 const maxShard = 16 * 1024 * 1024;
 
-// All lengths are bytes, except the logical row and column counts. The manifest
-// is pinned in the worker as well as in the resource catalogue.
+// Lengths use bytes except for row and column counts. Both worker and catalogue pin the manifest.
 export function checkLayout(net) {
   if (
     net.format !== 1 ||
@@ -237,8 +235,7 @@ async function parameters(net, core, read, release) {
       tensor++;
       filled = 0;
     }
-    // A partial tensor now lives entirely in staged memory. No view of this
-    // shard survives, even when it ends in the middle of a packed byte group.
+    // Stage partial tensors without retaining shard views, even across packed byte groups.
     release?.(chunk);
   }
   if (filled || tensor !== tensors.length) throw Error('AJ_LENGTH');
@@ -326,9 +323,8 @@ export async function createModel(net, core, vocab, read, release) {
   // Contextual BERT representation at each word's final piece, followed by
   // the four attention layers with separate content and position channels.
   function encode(ids, ends) {
-    // Keep the 24-layer hot path inside the existing WASM allocation.
-    // work holds Q/K/V together, then a single 1024-wide projection.
-    // work2 holds either attention or the wider feed-forward activation.
+    // Reuse WASM buffers across all layers. work holds Q/K/V then a projection, work2 holds
+    // attention or feed-forward activations.
     const rows = ids.length,
       width = rows * 1024;
     if (rows > 512 || 4 * width > capacity) throw Error('AJ_ENCODER_LENGTH');
@@ -450,9 +446,8 @@ export async function createModel(net, core, vocab, read, release) {
       } else visit(root, null, true, 0);
       for (let l = 0; l < 4; l++) {
         const k = 'g' + l + '/';
-        // Only the rightmost chain can receive the next attachment. With four
-        // graph steps, more distant nodes cannot affect this decision. Reuse a
-        // projection only if its inputs and neighbor normalization are unchanged.
+        // Only four graph steps can affect the rightmost chain. Reuse projections with
+        // unchanged inputs and neighbor weights.
         const missing = nodes.filter(x => !cache || (x.dep <= 4 - l && (!x.p[l] || x.p[l].dirty)));
         if (missing.length) projectNodes(k, missing, l);
         for (let node of nodes) {

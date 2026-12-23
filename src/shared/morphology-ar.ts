@@ -4,8 +4,8 @@ import {attach,dictionaryLanguage,features,type Lexicon} from './morphology-dict
 import {bare,clusters,compatible,patternTree} from './morphology-pointed';
 import {alphabets} from './morphology-routes';
 
-// Lookup spelling only. Do not use it as a display value, and do not drop
-// hamza, ta marbuta or supplied short vowels in the compatibility check.
+// Normalize for lookup only. Preserve hamza, ta marbuta and short vowels when checking
+// compatibility.
 const key=(s:string)=>bare(s).replace(/[أإآٱ]/gu,'ا').replaceAll('ى','ي').replaceAll('ة','ه');
 const sun=/[تثدذرزسشصضطظلن]/;
 function matches(actual:string,model:string,article:number){

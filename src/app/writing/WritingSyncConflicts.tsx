@@ -14,7 +14,8 @@ function VersionDetails({ row, head, t, locale, busy, onKeep, onCopy }: {
   onKeep: () => void; onCopy: () => void;
 }) {
   const [open, setOpen] = useState(false);
-  return <AnimatedDetails onToggle={event => setOpen(event.currentTarget.open)}>
+  return <AnimatedDetails onExpandedChange={expanded => { if (expanded) setOpen(true); }}
+    onToggle={event => setOpen(event.currentTarget.open)}>
     <summary>{head ? t.version + ' ' + head.revision.slice(0, 8) : t.local} · <time dateTime={row.updatedAt}>{new Date(row.updatedAt).toLocaleString(locale)}</time>{row.deleted ? ' · ' + t.deleted : ''}</summary>
     {open && <>
       <strong>{row.title}</strong>

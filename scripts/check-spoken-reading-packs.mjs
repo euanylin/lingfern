@@ -9,13 +9,28 @@ const inventory = JSON.parse(await readFile(`${directory}/inventory.json`, 'utf8
 const server = await createServer({ cacheDir: 'node_modules/.vite-reading-inspector', server: { middlewareMode: true, hmr: false, ws: false }, mode: 'production' });
 try {
   const { inspectCommunityPack } = await server.ssrLoadModule('/src/data/communityPack.ts');
-  const { corpusLesson, corpusRequests, corpusRoleActions, corpusViewpoints } = await server.ssrLoadModule('/src/core/corpus.ts');
+  const { corpusLesson, corpusRequests, corpusRoleActions, corpusViewpoints, corpusSequence, corpusQualification, corpusAttribution } =
+    await server.ssrLoadModule('/src/core/corpus.ts');
+  const { qualificationPrompt } = await server.ssrLoadModule('/src/core/corpusPractice.ts');
+  const attributionPrompt = 'Which sentence explicitly attributes a claim to a named source?';
+  const probes = [
+    ['sequence', corpusSequence],
+    ['evidence', corpusQualification, qualificationPrompt],
+    ['evidence', corpusAttribution, attributionPrompt],
+  ];
   const { score, questions } = await server.ssrLoadModule('/src/shared/content.ts');
   const roots = new Set();
   let passages = 0, generated = 0, sequences = 0, qualifications = 0, attributions = 0, requests = 0, roles = 0, viewpoints = 0;
   const verify = lesson => {
+    generated++;
     for (const { material, question } of questions(lesson)) {
       if (question.kind === 'sequence') { sequences++; assert.equal(score(question, question.steps).correct, false); }
+      if (question.kind === 'evidence') {
+        if (question.prompt === attributionPrompt) attributions++;
+        if (question.prompt === qualificationPrompt) qualifications++;
+        const text = material.blocks.find(block => block.id === question.blockId).text;
+        for (const span of question.spans) assert.equal(text.slice(span.start, span.end), span.text);
+      }
       if (question.kind === 'table') {
         const spans = [question.evidence, ...(question.additionalEvidence ?? [])];
         const text = material.blocks.find(block => block.id === question.blockId).text;
@@ -45,7 +60,16 @@ try {
         const role = corpusRoleActions(passage.text, 0);
         if (role) { roles++; assert.equal(passage.text.slice(role.evidence.start, role.evidence.end), role.sentence); }
         const comparison = corpusViewpoints(passage.text, 0);
-        if (comparison) { viewpoints++; for (const span of [comparison.evidence, ...comparison.otherEvidence]) assert.match(passage.text.slice(span.start, span.end), /^According to /); }
+        if (comparison) {
+          viewpoints++;
+          const spans = [comparison.evidence, ...comparison.otherEvidence];
+          assert.equal(spans.length, 2);
+          assert.equal(new Set(comparison.names).size, 2);
+          for (const [index, { start, end }] of spans.entries()) {
+            assert(start >= 0 && end > start && end <= passage.text.length);
+            assert(passage.text.slice(start, end).includes(comparison.names[index]));
+          }
+        }
         assert(reviewedExcerpt(record.originalText, passage.text, inventory.textReview?.excludedSpans?.[record.rootId]));
         if (excluded.size) assert(passage.language, 'Reviewed target exclusions require language metadata');
         for (const token of passage.language?.tokens ?? []) assert(!excluded.has(passage.text.slice(token.start, token.end).toLowerCase()));
@@ -59,20 +83,25 @@ try {
     for (let seed = 1; seed <= 12; seed++) {
       const candidate = corpusLesson(pack.corpus, new Set(), seed, 500);
       if (candidate) verify(candidate);
-      for (const material of candidate?.materials ?? []) for (const question of material.questions) if (question.id.endsWith('-qualify')) {
-        if (question.prompt === 'Which sentence explicitly attributes a claim to a named source?') attributions++;
-        else qualifications++;
-        assert.equal(score(question, question.accepted[0]).correct, true);
-        const text = material.blocks.find(block => block.id === question.blockId).text;
-        for (const span of question.spans) assert.equal(text.slice(span.start, span.end), span.text);
-      }
     }
-    generated++;
+    // Consecutive seeds can rotate passages without changing the question type.
+    for (const [kind, generate, prompt] of probes) {
+      const supported = pack.corpus.records.some(record => record.passages.some(passage =>
+        !passage.task && !passage.startingPoints && passage.wordCount <= 500 && generate(passage.text, 0)));
+      if (!supported) continue;
+      const candidate = corpusLesson(pack.corpus, new Set(), 0, 500, undefined, [], kind, prompt && `evidence:${prompt}`);
+      assert(candidate, `${entry.id} must support ${prompt ?? kind}`);
+      const question = candidate.materials[0].questions[0];
+      assert.equal(question.kind, kind);
+      if (prompt) assert.equal(question.prompt, prompt);
+      verify(candidate);
+    }
   }
   if (inventory.textReview) for (const root of inventory.textReview.withheld) assert(!roots.has(root));
   assert.equal(roots.size, inventory.roots); assert.equal(passages, inventory.passages);
   assert(sequences > 0, 'Actual reading banks must exercise source-order generation');
   assert(qualifications > 0, 'Actual reading banks must exercise qualification generation');
+  assert(attributions > 0, 'Actual reading banks must exercise attribution generation');
   const result = { verifiedAt: new Date().toISOString(), roots: roots.size, passages, packs: inventory.packs.length, locallyGeneratedLessons: generated, sourceSequenceTasks: sequences, sourceQualificationTasks: qualifications, sourceAttributionTasks: attributions, sourceRequestCandidates: requests, sourceRoleCandidates: roles, sourceViewpointCandidates: viewpoints, audioIncluded: 0, published: false };
   await writeFile(`${directory}/verification.json`, JSON.stringify(result, null, 2) + '\n');
   console.log(JSON.stringify(result));

@@ -1,5 +1,5 @@
+import { local } from './corpusText';
 import scopes from '../../content/corpus/b2-view-attribution-scopes.json';
-const local = (en: string, hans: string, hant: string) => ({ en, 'zh-Hans': hans, 'zh-Hant': hant });
 export const viewAttributionPrompt = 'Which account keeps each reported view with its source and preserves what is uncertain?';
 export const viewAttributionOperation = 'choice:view-attribution';
 

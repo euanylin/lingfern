@@ -10,7 +10,7 @@ description: "Bedakan asumsi teori untuk menampilkan pohon dari alat yang mengur
 
 ## Mengapa pengurainya berbeda? {#check}
 
-Di komputer yang didukung, penguraian konstituen bahasa Inggris mencoba model siap pakai dalam urutan AJ-BERT, Stanza, lalu Charniak. Dependensi memakai Stanza lalu UDPipe. CCG memakai Hol-CCG. Jika sumber daya kurang atau pemeriksaan gagal, sistem bisa kembali ke kaidah.
+Di perangkat yang didukung, penguraian konstituen bahasa Inggris mencoba model siap pakai dalam urutan AJ-BERT, Stanza, lalu Charniak. Dependensi memakai Stanza lalu UDPipe. CCG memakai Hol-CCG. Jika sumber daya kurang atau pemeriksaan gagal, sistem bisa kembali ke kaidah.
 
 > [!TIP]
 > AJ-BERT dan kedua paket Stanza memerlukan UDPipe. Pilihan manual disimpan di perangkat untuk tiap profil dan jenis pohon. Simpan salinan perubahan manual sebelum membandingkan.

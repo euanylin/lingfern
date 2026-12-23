@@ -20,9 +20,8 @@ function derived(search:Search,state:State,[mark,pos,weight,needsEntry]:Derivati
   if((mark==='lAş'||mark==='lAn') && state.word.length<=2 && state.pos==='N')weight=-3;
   if(mark==='lAn' && !witness && next.word===search.target)weight=-4;
   if((mark==='Im' || mark==='m' || mark==='mAn') && witness && (witness.source&1))weight=-4;
-  // A productive but unattested intermediate is allowed with a penalty.
-  // In particular neither arbitrary short stems nor opaque lexical verbs
-  // should routinely outrank a longer, attested host.
+  // Penalize unattested intermediates so short stems and opaque verbs rarely outrank a longer
+  // attested host.
   next.score+=weight+(witness?2:-1)-(state.word.length<3?1.5:0);
   if(!witness)next.uncertain=true;
   return next;

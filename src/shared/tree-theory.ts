@@ -121,8 +121,7 @@ export function inferTheory(tree: TreeDiagram): TreeTheory {
   if (tree.analysis?.mode === 'morphology') return theoryPresets.traditional;
   // Lexical Merge labels are words, so category-based inference cannot recover this preset.
   if (tree.form === 'bare') return theoryPresets.bare;
-  // A generated X-bar tree may have no CP, an embedded CP or a question CP
-  // under the same preset. Only infer settings from labels for untyped input.
+  // CP placement varies within a preset. Infer settings from labels only for untyped input.
   if (tree.form === 'xbar' && (tree.basis || tree.nodes.length === 1)) return theoryPresets.xbar;
   const category = (label:string)=>withoutIndex(label).split('|')[0].replace(/(?:⁰|\^0|_[\da-z]+)$/u,'');
   const local=localTheories(tree);

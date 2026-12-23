@@ -12,5 +12,7 @@ description: "Crea una invitación breve, comprueba los códigos y prueba la con
 
 Copia una invitación nueva. Comprueba que el cliente siga esperando tareas y tenga acceso a la dirección indicada. Un cliente remoto normalmente no puede acceder a una vista previa local de tu ordenador.
 
+Si las instrucciones copiadas no incluyen un ticket, usa un cliente con soporte nativo para MCP y OAuth. La plantilla de referencia no contiene una invitación.
+
 > [!TIP]
 > Trata la invitación como una credencial temporal. La vinculación permite atender las tareas que envíes. Para leer capturas guardadas de ejercicios se requiere un permiso aparte y compartirlas expresamente.

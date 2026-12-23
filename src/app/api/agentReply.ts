@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { assistantProtocol } from '../../../worker/assistant';
 import { containsCredential, type AssistantPath } from '../../shared/assistant';
 import { writingMessageLimit } from '../../shared/writingAi';
+import { agentTask } from '../../shared/agentMcp';
 import { gradeContextSchema } from '../../shared/aiGrading';
 import { mcpTool, planningContext, toolInstructions, toolTextFormat } from '../../shared/writingMcp';
 import type { AgentPhase } from './request';
@@ -37,6 +38,7 @@ export async function agentReply(path:AssistantPath,input:unknown,signal:AbortSi
     JSON.stringify({context,messages:context?undefined:messages,files,selectedTool:tool,mcpPlan}),
   ].join('\n\n');
   if (containsCredential(prompt,group?[pairing,group]:[pairing])) throw Error('SECRET');
+  if (!agentTask.shape.prompt.safeParse(prompt).success) throw Error('CONTEXT');
   const text=await sendAgentTask(pairing,signal,{agent:model,prompt,images,model:agentModel??'default',effort,fast},progress,group);
   if (!text?.trim()) throw Error('PROVIDER_EMPTY');
   if (containsCredential(text,group?[pairing,group]:[pairing])) throw Error('SECRET');

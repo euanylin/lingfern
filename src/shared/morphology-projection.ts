@@ -94,8 +94,7 @@ export function morphologyProjection(builder: ProjectionBuilder, config: Morphol
       const source = parts[exponentAt];
       const changesClass = node.morph?.pos !== node.children[1-exponentAt]?.morph?.pos;
       const head = inflected || changesClass ? name : 'Mod';
-      // The surface can start with a joiner or a Hangul final. It
-      // belongs at a word boundary, never at the edge of a display label.
+      // Keep initial joiners and Hangul finals at word boundaries, outside display labels.
       const spelling=source.morph?.surface;
       const exponent=local && spelling && /(?:^\u200c|\u200c$|^[\u11a8-\u11c2])/u.test(spelling)
         ?terminal(source):spelling || terminal(source);

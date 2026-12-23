@@ -1,14 +1,37 @@
 import { expect, it, vi } from 'vitest';
-import { requestSlot } from '../src/app/api/request';
+import { agentProgress, requestSlot, sameRecipient } from '../src/app/api/request';
+import { pause, retryRead } from '../src/app/api/retry';
 import { readWriting, saveWriting, saveWritingEdits, writingHistory } from '../src/data/writing';
+
+it('isolates pairing groups while allowing display name changes',()=>{
+  const credential={provider:'mcp' as const,id:'example',key:'local',client:'One',group:'first'};
+  const active={id:'demo',credential};
+  expect(sameRecipient(active,{...active,credential:{...credential,client:'Two'}})).toBe(true);
+  expect(sameRecipient(active,{...active,credential:{...credential,group:'second'}})).toBe(false);
+  expect(sameRecipient(active,{...active,credential:{...credential,key:'replacement'}})).toBe(false);
+  expect(sameRecipient(active,{...active,id:'other'})).toBe(false);
+  expect(sameRecipient(active,undefined)).toBe(false);
+});
+
+it('does not retain a timer listener or restart a cancelled request',async()=>{
+  const signal=AbortSignal.abort();
+  const listen=vi.spyOn(signal,'addEventListener');
+  const read=vi.fn();
+  await expect(pause(signal,500)).rejects.toBe(signal.reason);
+  await expect(retryRead(signal,read)).rejects.toBe(signal.reason);
+  expect(read).not.toHaveBeenCalled();
+  expect(listen).not.toHaveBeenCalled();
+});
 
 it('does not let a late completion close or cancel the next request',()=>{
   const requests = requestSlot();
   const stopped = vi.fn();
   const a = requests.begin(stopped)!;
+  expect(agentProgress.has(a.signal)).toBe(true);
   expect(requests.begin(vi.fn())).toBeUndefined();
   requests.cancel();
   expect(a.signal.aborted).toBe(true);
+  expect(agentProgress.has(a.signal)).toBe(false);
   expect(stopped).toHaveBeenCalledExactlyOnceWith('stop');
   const b = requests.begin(stopped)!;
   expect(a.current()).toBe(false);
@@ -16,6 +39,7 @@ it('does not let a late completion close or cancel the next request',()=>{
   expect(b.current()).toBe(true);
   expect(requests.pending()).toBe(true);
   expect(b.finish()).toBe(true);
+  expect(agentProgress.has(b.signal)).toBe(false);
   expect(b.finish()).toBe(false);
   requests.cancel();
   expect(b.signal.aborted).toBe(false);

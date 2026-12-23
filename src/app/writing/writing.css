@@ -458,8 +458,7 @@
   font-size: .9375rem; font-weight: 600; line-height: 1.4;
 }
 .writing-save-heading > div { min-inline-size: 0; }
-.writing-save-heading small { display: flex; inline-size: fit-content; max-inline-size: 100%; font-size: .8125rem; }
-.writing-save-heading bdi { overflow: hidden; text-overflow: ellipsis; }
+.writing-save-heading small { inline-size: fit-content; max-inline-size: 100%; font-size: .8125rem; white-space: normal; overflow-wrap: anywhere; text-wrap: balance; }
 .writing-file-format { gap: 8px; padding: 6px; }
 .writing-file-format .writing-file-status { margin: 0 8px; font-size: .8125rem; line-height: 1.5; text-wrap: pretty; }
 .writing-file-format > .primary, .writing-page .writing-file-format .setting-field .setting-trigger {

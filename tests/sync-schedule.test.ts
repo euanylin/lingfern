@@ -5,6 +5,28 @@ import { startSyncSchedule } from '../src/data/syncSchedule';
 
 afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
+it('skips a pending merge if the profile leaves during the batch count', async () => {
+  vi.stubGlobal('document', Object.assign(new EventTarget(), { visibilityState: 'visible' }));
+  vi.stubGlobal('window', new EventTarget());
+  vi.stubGlobal('navigator', { onLine: true });
+  const scope = { accountId: 1, profileId: 'p', bindingVersion: 'a'.repeat(43) };
+  vi.spyOn(client, 'prepareAutoSync').mockResolvedValue({ scope, id: crypto.randomUUID() });
+  const merge = vi.fn().mockResolvedValue(undefined);
+  const done = vi.fn();
+  vi.spyOn(client, 'synchronize').mockImplementation(async (_profile, _consent, onMerge) => {
+    const pending = onMerge();
+    stop();
+    await pending;
+    done();
+    return undefined;
+  });
+  const stop = startSyncSchedule('p', merge, { account: null, syncAvailable: false });
+  try {
+    await vi.waitFor(() => expect(done).toHaveBeenCalledOnce());
+    expect(merge).not.toHaveBeenCalled();
+  } finally { stop(); }
+});
+
 it('applies a persisted merge request even if its batches predate the scheduler', async () => {
   vi.stubGlobal('document', Object.assign(new EventTarget(), { visibilityState: 'visible' }));
   vi.stubGlobal('window', new EventTarget());

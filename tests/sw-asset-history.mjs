@@ -5,8 +5,8 @@ import { createServer } from 'node:http';
 import { join, resolve } from 'node:path';
 import { chromium, expect } from '@playwright/test';
 
-// Run the compiled Worker across four small releases so that every retired chunk
-// really disappears from the origin. The test documents keep their original URLs.
+// Run four built Worker releases at stable document URLs. Remove retired chunks from the
+// origin.
 const root = resolve(process.env.LINGFERN_SW_TEST_DIST ?? 'dist');
 const entry = await readFile(join(root, 'sw.js'), 'utf8');
 const runtimePath = entry.match(/"(\/assets\/sw-runtime-[a-f0-9]{64}\.js)"/)[1];

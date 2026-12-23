@@ -76,8 +76,8 @@ export function GrammarLookup({ locale, online, profileId, initialQuery = '', in
   }, []);
   useEffect(() => {
     if (bundled(locale) || initialTranslation !== undefined || hasOverlay) return;
-    // Keep the fallback visible and retry on connectivity changes until this locale is available.
-    // Still try while offline: the service worker may already have the translation.
+    // Show the fallback while retrying on connectivity changes. Cached translations may also
+    // work offline.
     const controller = new AbortController();
     void fetch(`/grammar/i18n/${locale}.json`, { signal: controller.signal }).then(async response => {
       if (!response.ok) throw new Error('GRAMMAR_LOCALE_UNAVAILABLE');
