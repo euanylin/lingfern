@@ -41,6 +41,11 @@ const brokenManifest = `self.lingfernPrecache=${JSON.stringify(brokenEntries)};\
 const brokenManifestPath = '/assets/sw-precache-' + sha(brokenManifest) + '.js';
 const nextHtml = (await readFile(join(root, 'index.html'), 'utf8')).replace('</head>', '<!-- next entry --></head>');
 const nextShell = brokenEntries.map(item => item.url === 'index.html' ? { ...item, revision: sha(nextHtml) } : item);
+const staleManifest = `self.lingfernPrecache=${JSON.stringify(nextShell)};\n`;
+const staleManifestPath = '/assets/sw-precache-' + sha(staleManifest) + '.js';
+const lateChunk = '/assets/late-chunk-a1b2c3d4.js';
+const lateBody = 'export const ready = true;';
+nextShell.push({ url: lateChunk.slice(1), revision: null, integrity: 'sha256-' + createHash('sha256').update(lateBody).digest('base64') });
 const nextManifest = `self.lingfernPrecache=${JSON.stringify(nextShell)};\n`;
 const nextManifestPath = '/assets/sw-precache-' + sha(nextManifest) + '.js';
 const repair = entries.find(item => item.url.startsWith('licenses/'));
@@ -59,6 +64,12 @@ const mime = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css
 const server = createServer(async (request, response) => {
   const pathname = new URL(request.url ?? '/', 'http://localhost').pathname;
   requests.push(pathname);
+  if (pathname === lateChunk) {
+    const ready = invalidUpdate === 'fixed-shell';
+    response.writeHead(ready ? 200 : 404, { 'Content-Type': 'text/javascript', 'Cache-Control': 'public, max-age=31536000, immutable' });
+    response.end(ready ? lateBody : 'Not found');
+    return;
+  }
   // The old connection needs the same origin without booting the current database schema.
   if (schemaMode && pathname === '/qa-synthetic-idb-v12') {
     response.writeHead(200, { 'Content-Type': 'text/html', 'Cache-Control': 'no-store' }).end('<!doctype html><title>IndexedDB fixture</title>');
@@ -88,9 +99,10 @@ const server = createServer(async (request, response) => {
   try {
     let body;
     if (pathname === brokenManifestPath) body = Buffer.from(brokenManifest);
+    else if (pathname === staleManifestPath) body = Buffer.from(staleManifest);
     else if (pathname === nextManifestPath) body = Buffer.from(nextManifest);
     else if (pathname === '/sw.js' && ['stale-shell', 'fixed-shell'].includes(invalidUpdate)) {
-      body = Buffer.from(runtimeUpdateEntry.replace(manifestPath, nextManifestPath));
+      body = Buffer.from(runtimeUpdateEntry.replace(manifestPath, invalidUpdate === 'stale-shell' ? staleManifestPath : nextManifestPath));
     } else if (pathname === '/index.html' && invalidUpdate === 'fixed-shell') body = Buffer.from(nextHtml);
     else if (pathname === runtimeUpdatePath) body = runtimeUpdate;
     else if (pathname === '/sw.js' && invalidUpdate === 'asset') {
@@ -472,10 +484,19 @@ try {
     await page.getByRole('heading', { name: '设置', exact: true }).waitFor();
     await expect(section.getByRole('status')).not.toContainText('更新完成');
     if (!previousBuild) {
-      invalidUpdate = 'fixed-shell';
       await context.setOffline(false);
+      // During propagation the preceding deployment can still answer a new
+      // chunk URL. Its immutable HTTP 404 must not poison subsequent installs.
+      const fetchLate = () => page.evaluate(async path => (await fetch(path)).status, lateChunk);
+      assert.equal(await fetchLate(), 404);
+      invalidUpdate = 'fixed-shell';
+      const beforeRetry = requests.length;
+      assert.equal(await fetchLate(), 404);
+      assert(!requests.slice(beforeRetry).includes(lateChunk));
       await page.evaluate(async () => (await navigator.serviceWorker.ready).update());
       await section.locator('button[data-update-ready=true]').waitFor();
+      assert(requests.slice(beforeRetry).includes(lateChunk));
+      assert.equal(await page.evaluate(async path => (await caches.match(path))?.text(), lateChunk), lateBody);
       assert.equal(await page.evaluate(async () => (await navigator.serviceWorker.getRegistration())?.waiting?.state), 'installed');
       // The replacement can be evicted after preparation. Refuse activation
       // offline, preserve the old app and retry the same worker online.

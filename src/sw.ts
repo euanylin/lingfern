@@ -139,8 +139,12 @@ sw.addEventListener('install', event => {
         // Workbox stores these dictionary shards in Cache Storage. A second copy
         // in the HTTP cache can evict the worker imports in small browser profiles.
         const dictionary = /^\/assets\/morphology-(?:[a-z]+-)?data-/.test(new URL(url).pathname);
+        // A previous deployment can return an immutable 404 for a new chunk.
+        // Only reuse the page's HTTP cache on first install. Updates already
+        // skip intact precache entries and rebuild reusable chunks above.
+        const firstLoad = !sw.registration.active && url === cacheKey;
         const request = new Request(url, {
-          cache: dictionary ? 'no-store' : url === cacheKey ? 'default' : 'reload', credentials: 'same-origin',
+          cache: dictionary ? 'no-store' : firstLoad ? 'default' : 'reload', credentials: 'same-origin',
           integrity: precache.getIntegrityForCacheKey(cacheKey), signal: downloads.signal,
         });
         await Promise.all(precache.strategy.handleAll({ event, request, params: { cacheKey } }));
