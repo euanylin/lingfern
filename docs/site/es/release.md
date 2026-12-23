@@ -21,7 +21,7 @@ Solicitar una publicación en sitio autoriza esta secuencia. Ejecute los control
 
 Para trabajos de documentación fuera de la construcción y los assets servidos del sitio web, utiliza las [pruebas del repositorio](../../../tests/repository.test.mjs). Una publicación de origen independiente requiere su propio alcance autorizado. La excepción main-check a continuación está limitada a la secuencia verificada de liberación del sitio web.
 
-El texto [configuración del agente](../../../docs/lingfern-agent.en.md) está incluido en Configuración. [Acerca, sus créditos y las descripciones en otros idiomas](../../../docs/development.md#guides-and-about) también están incluidos en el sitio, así como los avisos bajo `public/`.
+Los ajustes generan [instrucciones de conexión](../../../src/app/api/agentPrompt.ts) según los métodos disponibles. La compilación extrae el conector HTTP de los clientes alojados de la [guía del agente](../../../docs/lingfern-agent.en.md). [Acerca, sus créditos y las descripciones en otros idiomas](../../../docs/development.md#guides-and-about) también están incluidos en el sitio, así como los avisos bajo `public/`.
 
 Mantén "Checks" y "Deploy" desactivados en GitHub. Preserva sus [guardas de verificación](../../../tests/ci-verification.test.mjs) y utiliza secretos de menor privilegio. Habilitar, desencadenar o reejecutar un flujo de trabajo requiere autorización explícita del mantenedor. Utiliza `[skip ci]` como guardia adicional en el commit.
 

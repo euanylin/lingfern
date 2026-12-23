@@ -153,7 +153,7 @@ Unter **Theorie** kannst du eine Vorlage wählen, einzelne Annahmen anpassen und
 
 Unbenannte Entwürfe bleiben auf dem Gerät. **Speichern** legt einen benannten Stand im Verlauf ab. JSON erhält die Bearbeitbarkeit. Für die Darstellung stehen SVG, PNG, WebP, JPEG und PDF bereit. [Anleitung zu Strukturbäumen auf Chinesisch](structure-tree.md)
 
-Mit **LaTeX** kannst du eine vollständige `.tex`-Datei für XeLaTeX herunterladen oder nur den Baumcode kopieren.
+Klicke unter **Exportieren** auf die Endung neben dem Dateinamen und wähle **LaTeX**. Speichere mit **Herunterladen** eine eigenständige `.tex`-Datei und kompiliere sie mit XeLaTeX. Um den Baum in eine Arbeit einzufügen, wähle **Präambel kopieren** und füge die Einstellungen vor `\begin{document}` ein. Wähle dann **LaTeX-Code kopieren** und füge den Baum in den Haupttext ein.
 
 Lange Dateinamen kürzt Lingfern im Vorschlag und ergänzt eine kurze Kennung. Du kannst den Namen vor dem Speichern ändern, ohne den Baum zu verändern.
 
@@ -233,11 +233,13 @@ Gib die Passphrase ein, wähle **Auf GitHub sichern** und bestätige das mit die
 
 ### Externe Agenten und Bewertung
 
-Wähle auf der Website **Einrichtungsprompt kopieren** und sende den kopierten Prompt innerhalb von fünf Minuten privat an deinen Agenten. Du brauchst keine lokale Installation und keinen API-Schlüssel. Der Agent muss HTTP-Anfragen senden und weiter Aufgaben empfangen können. Vergleiche den Code im selben Tab und wähle ein Modell in der Seitenleiste. Kopiere den Prompt erneut, falls der Code abläuft. Für geteilte Übungen ist eine separate OAuth-Freigabe nötig.
+Wähle auf der Website **Einrichtungsprompt kopieren** und sende den kopierten Prompt innerhalb von fünf Minuten privat an deinen Agenten. Du brauchst keine lokale Installation und keinen API-Schlüssel. Der Agent muss HTTP-Anfragen senden und weiter Aufgaben empfangen können. Nach der Kopplung wählt Lingfern automatisch den verbundenen Agenten und ein verfügbares Modell aus. Vergleiche vor dem Senden den Verbindungscode im ursprünglichen Tab. Kopiere den Prompt erneut, falls der Code abläuft. Für geteilte Übungen ist eine separate OAuth-Freigabe nötig.
+
+Wenn du die Kopplung in der Seitenleiste des Assistenten startest, kehrst du nach der Modellregistrierung zu deinem Entwurf zurück. Du entscheidest, wann du ihn sendest. Ist das Ziel unklar, wähle den Agenten anhand des Verbindungscodes aus.
 
 Die [Vorlage](lingfern-agent.en.md) enthält keine Einladung. Enthält der kopierte Prompt kein Ticket, nutze einen Client mit nativer MCP-Unterstützung und OAuth.
 
-Eine Verbindung reicht für die Seitenleiste und die Bewertung von Lese- und Hörübungen. Ist kein Standardmodell festgelegt, wird das erste ausgewählte externe Modell zum Standard. Mit **Für Seitenleiste, Lese- und Hörübungen verwenden** ersetzt du einzelne Zuordnungen. Nach der Abgabe kannst du auch nur die ausgewählten Inhalte senden und Feedback als Notiz speichern, ohne die Bewertung zu ändern.
+Eine Verbindung reicht für die Seitenleiste und die Bewertung von Lese- und Hörübungen. Lingfern behält das gewählte Modell bei, sofern es verfügbar ist. Andernfalls wird das Standardmodell des Agenten verwendet oder, falls keines festgelegt ist, das erste Modell der Liste. Mit **Für Seitenleiste, Lese- und Hörübungen verwenden** ersetzt du einzelne Zuordnungen. Nach der Abgabe kannst du auch nur die ausgewählten Inhalte senden und Feedback als Notiz speichern, ohne die Bewertung zu ändern.
 
 Die Assistenten für Strukturbäume und den Begleiter des Tages nutzen das Schreibmodell. Für Lesen und Hören kannst du jeweils ein eigenes Modell festlegen. Die Modellauswahl ist in beiden Fällen gleich. Der Regler für **Denkaufwand** und die Blitztaste für den **Schnellmodus** erscheinen nur bei entsprechender Unterstützung. Im Schnellmodus können zusätzliche Kosten anfallen. [Anleitung zu Schreiben und KI auf Englisch](writing.md)
 

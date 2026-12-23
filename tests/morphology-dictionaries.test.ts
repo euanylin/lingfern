@@ -343,9 +343,10 @@ it.each([
   for(const detailed of [true,false]){
     const tex=treeLatexDocument(t,{detailed});
     expect(tex).toContain('[Script='+script+']');
-    expect(tex).toContain(match);
+    const native = match.replaceAll('·', '\\char"00B7{}');
+    expect(tex).toContain(native);
     if(script==='Arabic'||script==='Hebrew'){
-      expect(tex).toContain('\\beginR '+match+'\\endR');
+      expect(tex).toContain('\\beginR '+native+'\\endR');
       expect(tex).not.toContain('\\endR}\u200c');
       const runs:string[]=[];
       const layout=layoutTree(morphologyView(t,detailed));

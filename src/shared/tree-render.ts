@@ -244,9 +244,10 @@ export function scriptRuns(node:TreeLayout['nodes'][number], size:number) {
   ];
 }
 
-export function treePdf(layout: TreeLayout, font?: TreePdfFont, fallback?: (text: string) => FallbackGlyph) {
-  if (layout.width < 1 || layout.height < 1) throw new Error('TREE_EXPORT');
-  const fonts = font && treePdfFonts(font, fallback, layout.morphologyLanguage);
+// Share line geometry, arrowheads and script placement with the package-free
+// rendering used inside a macOS text service.
+export function treePdfDrawing(layout: TreeLayout, fonts?: ReturnType<typeof treePdfFonts>, capHeight = 500,
+  paint?: (line: string, x: number, y: number, size: number, available: number, color: string, clear: boolean) => string) {
   const fontSize = layout.style?.size ?? 16;
   const pdfColor = (color?:string) => color ? [1,3,5].map(i=>round(parseInt(color.slice(i,i+2),16)/255)).join(' ') : '0 0 0';
   // Fit all drawing operations within the 14,400-point page limit.
@@ -280,6 +281,11 @@ export function treePdf(layout: TreeLayout, font?: TreePdfFont, fallback?: (text
   function drawLabel(lines: string[], x: number, y: number, size: number, available: number, clearBehind = false, tone?: Tone, script = false) {
     for (const [index, line] of lines.entries()) {
       const parts = labelInk(line,tone,script);
+      if (paint) {
+        drawing.push(paint(line, x, flip - y - (index - (lines.length - 1) / 2) * linePitch(layout.style), size,
+          available, pdfColor(parts[0].color), clearBehind));
+        continue;
+      }
       const shaped = fonts && parts.map(part => fonts.line(part.text));
       if (!shaped && !printable(line)) throw new Error('TREE_EXPORT');
       const width = shaped?.reduce((sum,part)=>sum+part.width,0) ?? [...line].reduce((sum, char) => sum + helveticaBold[char.charCodeAt(0) - 32], 0);
@@ -287,7 +293,7 @@ export function treePdf(layout: TreeLayout, font?: TreePdfFont, fallback?: (text
       const advance = width * size / 1000;
       const stretch = advance > available ? Math.floor(available * 10000 / advance) / 10000 : 1;
       const left = round(x - advance * stretch / 2);
-      const baseline = round(flip - y - (index - (lines.length - 1) / 2) * linePitch(layout.style) - size * (font ? font.capHeight / 2000 : 0.25));
+      const baseline = round(flip - y - (index - (lines.length - 1) / 2) * linePitch(layout.style) - size * (capHeight / 2000));
       if (clearBehind) drawing.push('1 1 1 rg', `${left - 2} ${baseline - 4} ${round(advance * stretch + 4)} 15 re f`);
       // Readers can discard spaces at font changes. Tag the real text runs as
       // one selection while retaining each font's own Unicode mapping.
@@ -315,6 +321,13 @@ export function treePdf(layout: TreeLayout, font?: TreePdfFont, fallback?: (text
     } else drawLabel(labelLines(node.label), node.x + node.width / 2, node.y + node.height / 2, fontSize, node.width,false,node.tone);
   }
   drawing.push('Q');
+  return { drawing, pageWidth, pageHeight };
+}
+
+export function treePdf(layout: TreeLayout, font?: TreePdfFont, fallback?: (text: string) => FallbackGlyph) {
+  if (layout.width < 1 || layout.height < 1) throw new Error('TREE_EXPORT');
+  const fonts = font && treePdfFonts(font, fallback, layout.morphologyLanguage);
+  const { drawing, pageWidth, pageHeight } = treePdfDrawing(layout, fonts, font?.capHeight);
   const encoded = new TextEncoder();
   const content = encoded.encode(`${drawing.join('\n')}\n`);
   const objects = [

@@ -1,7 +1,7 @@
 import { pause, retryRead } from './retry';
 import { assistantBody, type AgentPhase } from './request';
 import { z } from 'zod';
-import { agentNames, agentModelId, type AgentName } from '../../shared/apiSettings';
+import { agentNames, agentModelId, effectiveApiModel, type AgentName, type ApiFeature, type ApiSettings } from '../../shared/apiSettings';
 import { effortLevel, writingAiRequest, type EffortOptions, type WritingModel } from '../../shared/writingAi';
 import { agentChannel, agentName as agent, agentRequestBytes, type AgentChannel } from '../../shared/agentMcp';
 import { sessionSummarySchema } from '../../shared/auth';
@@ -11,10 +11,35 @@ import {credentialFor, type Credential} from './credentials';
 export type AgentModel = {provider:'mcp';model:AgentName;agentModel?:string;effort?:EffortOptions;fast?:true};
 export type AgentCredential = {provider:'mcp';id:string;key:string;client?:string;group?:string;baseUrl?:never;apiMode?:never;authHeader?:never};
 const identity=({model,agentModel}:AgentModel)=>'mcp/'+model+(agentModel?'/'+agentModel:'');
+const agentItem=({agent,model,effort,fast}:AgentChannel['models'][number]):AgentModel=>
+  ({provider:'mcp',model:agent,agentModel:model==='default'?undefined:model,effort,fast});
+export function agentDefault(session:AgentChannel) {
+  return identity(agentItem(session.models.find(row=>row.model==='default') ?? session.models[0]));
+}
+
+// Apply a deliberate connection once. A catalogue refresh must never switch
+// models or restore a preference the learner has subsequently changed.
+export function assignAgent(prior:ApiSettings,session:AgentChannel,feature?:ApiFeature):ApiSettings {
+  const target=feature ?? 'writing';
+  const current=effectiveApiModel(prior,target);
+  const offered=new Set(session.models.map(row=>identity(agentItem(row))));
+  const id=current && offered.has(current) ? current
+    : prior.defaultModel && offered.has(prior.defaultModel) ? prior.defaultModel : agentDefault(session);
+  const choices={...prior.choices};
+  if (!feature && prior.defaultModel && offered.has(prior.defaultModel) && current && offered.has(current)) return prior;
+  if (!feature || !prior.defaultModel || (feature==='writing' && !choices.writing && prior.defaultModel.startsWith('mcp/'))) {
+    delete choices[target];
+    return {...prior,defaultModel:id,choices};
+  }
+  if (current===id) return prior;
+  if (prior.defaultModel===id) delete choices[target];
+  else choices[target]=id;
+  return {...prior,choices};
+}
 export function agentChoices(session?:AgentChannel,group?:string) {
   if (!session || session.paired && !group) return [];
-  return session.models.map(({agent,model,effort,fast})=>{
-    const item:AgentModel={provider:'mcp',model:agent,agentModel:model==='default'?undefined:model,effort,fast};
+  return session.models.map(row=>{
+    const item=agentItem(row);
     const id=identity(item);
     const credential:AgentCredential={provider:'mcp',id,key:session.id,client:session.name,...(session.paired && {group})};
     return {item,id,credential};

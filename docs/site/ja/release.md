@@ -21,7 +21,7 @@ description: "公開の承認と準備、デプロイの記録、ソースの同
 
 ウェブサイトのビルドおよび提供されるアセット以外のドキュメント作成では、[repository tests](../../../tests/repository.test.mjs)を使用します。独立したソース出版には独自の承認されたスコープが必要です。以下に示すmain-checkの例外は、確認されたウェブサイトリリースシーケンスに限定されます。
 
-[アグエント設定テキスト](../../../docs/lingfern-agent.en.md)は設定画面に含まれます。[About、そのクレジットおよび翻訳されたページの説明](../../../docs/development.md#guides-and-about)もサイトと共に提供され、`public/`の通知も同様に含まれます。
+設定画面では利用できる接続方法に合わせて[接続プロンプト](../../../src/app/api/agentPrompt.ts)を生成します。ビルド時に[エージェントの接続手順](../../../docs/lingfern-agent.en.md)からホスト型クライアント用の HTTP 接続コードを抽出します。[About、そのクレジットおよび翻訳されたページの説明](../../../docs/development.md#guides-and-about)もサイトと共に提供され、`public/`の通知も同様に含まれます。
 
 GitHubでチェックとデプロイを無効にし、[verification guards](../../../tests/ci-verification.test.mjs)を維持し、最小権限のシークレットを使用する。ワークフローの有効化、実行、または再実行にはマネージャーによる明示的な承認が必要である。追加のコミットガードとして`[skip ci]`を使用する。
 

@@ -32,6 +32,7 @@ const runtime=new Miniflare(convertV4MiniflareOptions({
   outboundService:async()=>{errors.push('Unexpected remote fetch');return new Asset(null,{status:403});},
 }));
 const [guide,runner]=await Promise.all([readFile('docs/lingfern-agent.en.md','utf8'),readFile('scripts/lingfern-agent.py')]);
+const connector=guide.slice(guide.indexOf('async function connectLingfern'),guide.indexOf('\n```\n\n1. Run'));
 const fixture=(url,init={})=>{
   assert.equal(new URL(url).origin,site);
   return runtime.dispatchFetch(url,{...init,redirect:'manual'});
@@ -99,7 +100,9 @@ try {
     await card.getByRole('button',{name:'复制接入提示词'}).click();
     await card.getByText('已复制',{exact:true}).waitFor();
     const text=await page.evaluate(()=>window.copiedSetup);
-    assert.ok(text.endsWith('\n\n'+guide));
+    assert.ok(text.endsWith('```js\n'+connector+'\n```'));
+    assert.ok(text.length < 4500 && !text.includes('tools/list'));
+    assert.ok(text.includes('verify invite.sha256') && !text.includes('--preview'));
     assert.ok(!/127\.0\.0\.1|localhost|Bearer [\w-]{30}/.test(text));
     const invite=JSON.parse(text.match(/const invite = (.+)/)[1]);
     assert.equal(invite.site,site);
@@ -115,8 +118,11 @@ try {
   await db.prepare('UPDATE mcp_agent_pairs SET expires_at=unixepoch()-1 WHERE ticket IS NOT NULL').run();
   assert.equal((await fixture(site+pairPath,post({action:'claim',ticket:expired.ticket,client:'External'}))).status,403);
   await card.getByRole('button',{name:'复制接入提示词'}).waitFor();
+  const response=page.waitForResponse(res=>res.url()===site+pairPath && res.request().method()==='POST');
   const invite=await copy();
   const pending=await db.prepare('SELECT * FROM mcp_agent_pairs').first();
+  assert.deepEqual(await (await response).json(),{created:true,id:pending.connection_id});
+  assert.ok(!JSON.stringify(invite).includes(pending.connection_id));
   assert.equal(pending.proof,null);
   assert.ok(!JSON.stringify(pending).includes(invite.ticket));
   const claim={action:'claim',ticket:invite.ticket,client:'External'};
@@ -127,10 +133,18 @@ try {
   // Never evaluate clipboard, client or model data as source code.
   const source=guide.split('```js\n')[1].split('\n```')[0];
   let bearer;
+  const calls=[];
   const {connect,modelEntry}=runInNewContext(source+'\n({connect:connectLingfern,modelEntry:lingfernModel})',{
     AbortSignal,fetch:async(url,init)=>{
       const response=await fixture(url,init);
-      if(init.headers.Authorization) {bearer=init.headers.Authorization;stats.add(bearer.slice(7));}
+      calls.push(new URL(url).pathname);
+      if (url===site+pairPath) {
+        const registration=await response.clone().json();
+        assert.equal(registration.registered,true);
+        assert.deepEqual(registration.tools,['agent_next','agent_reply']);
+        bearer='Bearer '+registration.token;
+        stats.add(registration.token);
+      }
       assert.match(response.headers.get('Cache-Control'),/no-store/);
       return response;
     },
@@ -139,8 +153,15 @@ try {
     modelEntry('external','learn-c',undefined,undefined,true)];
   assert.equal(modelEntry('external','unspecified',true).effort,undefined);
   assert.equal(modelEntry('external','empty',[]).effort,undefined);
+  // Bad catalogues must not redeem the invitation or make a client visible.
+  const large=Array.from({length:135},(_,i)=>modelEntry('external','model-'+i,
+    Array.from({length:24},(_,j)=>'effort-id-'+j)));
+  assert.ok(JSON.stringify(large).length>48000 && JSON.stringify(large).length<63000);
+  for (const invalid of [[],[models[0],models[0]],large])
+    assert.equal((await fixture(site+pairPath,post({...claim,models:invalid}))).status,400);
+  assert.equal((await db.prepare('SELECT catalogue FROM mcp_agent_pairs').first()).catalogue,null);
   const link=await connect(invite,'External',models);
-  assert.equal(link.first.job,null);
+  assert.deepEqual(calls,[pairPath]);
   assert.match(link.name,/^External · [0-9a-f]{8}$/);
   const token=bearer;
   assert.match(token,/^Bearer lf_agent_[\w-]{43}$/);
@@ -165,9 +186,15 @@ try {
   assert.equal((await channels({Cookie:cookie})).length,0);
   assert.equal((await channels({Cookie:cookie,'X-Lingfern-Group':randomUUID()})).length,0);
   const [paired]=await channels({Cookie:cookie,'X-Lingfern-Group':group});
+  assert.equal(paired.id,pending.connection_id);
   assert.equal(paired.name,link.name);
+  assert.deepEqual(paired.models,JSON.parse(JSON.stringify(models)));
   stats.add(paired.id);
   assert.equal((await fixture(site+pairPath+'/'+paired.id,post({action:'peek',job:randomUUID()},{Origin:site,Cookie:cookie}))).status,403);
+  await expect(card.locator('.setting-trigger')).toContainText('learn-a');
+  await expect(page.getByRole('button',{name:/^全局默认模型: learn-a/})).toBeVisible();
+  assert.equal((await link.next({})).job,null);
+  // Manual changes still take precedence over subsequent discovery polls.
   await card.locator('.setting-trigger').click();
   await page.getByRole('option',{name:/learn-b/}).click();
   await page.getByRole('button',{name:/^全局默认模型: learn-b/}).waitFor();
@@ -449,6 +476,29 @@ try {
   assert.deepEqual(errors,[]);
   assert.ok(requests.every(([,status])=>status===200));
   console.log('PASS: tree edit and undo, companion, module isolation, revocation and encrypted queue cleanup.');
+  // Runners downloaded before the combined claim must remain usable. A
+  // ticket without a catalogue is not enough to advertise a live model.
+  const headers={Origin:site,Cookie:cookie,'X-Lingfern-Group':group};
+  const ticket=randomUUID();
+  const legacy=await (await fixture(site+pairPath,post({action:'invite',ticket},headers))).json();
+  const old=await (await fixture(site+pairPath,post({action:'claim',ticket,client:'External'}))).json();
+  assert.deepEqual(Object.keys(old).sort(),['name','token']);
+  assert.deepEqual(await channels(headers),[]);
+  const version='2026-07-28';
+  const rpc=async(method,name)=>{
+    const params={_meta:{'io.modelcontextprotocol/protocolVersion':version,'io.modelcontextprotocol/clientCapabilities':{}},
+      ...(name && {name,arguments:{models}})};
+    const result=await fixture(site+'/mcp',post({jsonrpc:'2.0',id:1,method,params},{
+      Authorization:'Bearer '+old.token,Accept:'application/json, text/event-stream',
+      'MCP-Protocol-Version':version,'Mcp-Method':method,...(name && {'Mcp-Name':name}),
+    }));
+    return (await result.json()).result;
+  };
+  assert.deepEqual((await rpc('tools/list')).tools.map(row=>row.name).sort(),['agent_next','agent_reply']);
+  assert.deepEqual((await rpc('tools/call','agent_next')).structuredContent,{job:null});
+  assert.equal((await channels(headers))[0].id,legacy.id);
+  assert.equal((await fixture(site+pairPath,post({action:'disconnect',id:legacy.id},headers))).status,200);
+  console.log('PASS: single-request registration and compatibility with separate claim, discovery and registration.');
 } finally {
   await browser?.close();
   await runtime.dispose();

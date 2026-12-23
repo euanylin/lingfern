@@ -21,7 +21,7 @@ Una richiesta di pubblicazione su sito autorizza questa sequenza. Esegui i contr
 
 Per lavori di documentazione esterni al build e agli asset erogati dal sito, utilizzare i [test del repository](../../../tests/repository.test.mjs). Una pubblicazione di origine autonoma richiede un proprio ambito autorizzato. L'eccezione main-check riportata di seguito è limitata alla sequenza di rilascio verificata del sito.
 
-Il testo [agent setup text](../../../docs/lingfern-agent.en.md) è incluso nelle Impostazioni. [Informazioni sull'app, i crediti e le descrizioni delle pagine tradotte](../../../docs/development.md#guides-and-about) sono disponibili sul sito insieme ai messaggi presenti in `public/`.
+Le impostazioni generano [istruzioni di connessione](../../../src/app/api/agentPrompt.ts) in base ai metodi disponibili. La build estrae il connettore HTTP dei client ospitati dalla [guida dell’agente](../../../docs/lingfern-agent.en.md). [Informazioni sull'app, i crediti e le descrizioni delle pagine tradotte](../../../docs/development.md#guides-and-about) sono disponibili sul sito insieme ai messaggi presenti in `public/`.
 
 Mantieni "Checks and Deploy" disabilitati su GitHub. Conserva i loro [guardie di verifica](../../../tests/ci-verification.test.mjs) e usa segreti a basso livello di privilegio. L'attivazione, l'esecuzione o il ripristino di un workflow richiedono autorizzazione esplicita da parte di un mantenitore. Usa `[skip ci]` come guardia aggiuntiva sul commit.
 

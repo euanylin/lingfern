@@ -153,7 +153,7 @@ Dans **Théorie**, choisissez un préréglage, ajustez les hypothèses et compar
 
 Les brouillons sans nom restent sur cet appareil. **Enregistrer** ajoute une version nommée à l’historique. Exportez en JSON pour poursuivre les modifications, ou en SVG, PNG, WebP, JPEG ou PDF pour la présentation. [Guide des arbres de structure en chinois](structure-tree.md)
 
-Choisissez **LaTeX** pour télécharger un fichier `.tex` complet à compiler avec XeLaTeX ou copier uniquement le code de l’arbre.
+Dans **Exporter**, cliquez sur l’extension à côté du nom de fichier et choisissez **LaTeX**. Cliquez sur **Télécharger** pour enregistrer un fichier `.tex` autonome, puis compilez-le avec XeLaTeX. Pour insérer l’arbre dans un article, cliquez sur **Copier le préambule** et collez les réglages avant `\begin{document}`. Cliquez ensuite sur **Copier le code LaTeX** et collez l’arbre dans le corps de l’article.
 
 Si le nom de fichier proposé est trop long, Lingfern le raccourcit et ajoute un identifiant court. Vous pouvez le modifier avant l’enregistrement sans changer l’arbre.
 
@@ -233,11 +233,13 @@ Saisissez une phrase secrète, choisissez **Sauvegarder sur GitHub** et confirme
 
 ### Agents externes et correction
 
-Sur le site, sélectionnez **Copier les instructions** et envoyez les instructions copiées en privé à l’agent dans les cinq minutes. Aucune installation locale ni clé API n’est requise. L’agent doit pouvoir envoyer des requêtes HTTP et rester à l’écoute. Vérifiez le code dans le même onglet puis choisissez un modèle dans la barre latérale. Si le code expire, copiez de nouveau les instructions. La lecture des exercices partagés nécessite une autorisation OAuth distincte.
+Sur le site, sélectionnez **Copier les instructions** et envoyez les instructions copiées en privé à l’agent dans les cinq minutes. Aucune installation locale ni clé API n’est requise. L’agent doit pouvoir envoyer des requêtes HTTP et rester à l’écoute. Après l’association, Lingfern sélectionne automatiquement cet agent et un modèle disponible. Avant l’envoi, comparez le code de connexion dans l’onglet d’origine. Si le code expire, copiez de nouveau les instructions. La lecture des exercices partagés nécessite une autorisation OAuth distincte.
+
+Si vous lancez l’association dans la barre latérale de l’assistant, vous retrouvez votre brouillon dès que le client a enregistré ses modèles. Vous décidez quand l’envoyer. Si le destinataire est incertain, choisissez l’agent à l’aide du code de connexion.
 
 Le [modèle d’instructions](lingfern-agent.en.md) ne contient aucune invitation. Si les instructions copiées ne contiennent pas de ticket, utilisez un client qui prend en charge MCP en mode natif avec OAuth.
 
-Une seule connexion suffit pour la barre latérale et la correction en lecture et en écoute. Sans modèle par défaut, le premier modèle externe choisi le devient. Pour remplacer les choix individuels, sélectionnez **Utiliser pour la barre latérale et la correction en lecture et en écoute**. Après l’envoi des réponses, vous pouvez aussi demander des commentaires sur les éléments sélectionnés et les conserver dans une note sans modifier le score.
+Une seule connexion suffit pour la barre latérale et la correction en lecture et en écoute. Lingfern conserve le modèle choisi s’il est disponible. Sinon, il utilise le modèle par défaut de l’agent ou, à défaut, le premier de la liste. Pour remplacer les choix individuels, sélectionnez **Utiliser pour la barre latérale et la correction en lecture et en écoute**. Après l’envoi des réponses, vous pouvez aussi demander des commentaires sur les éléments sélectionnés et les conserver dans une note sans modifier le score.
 
 Les assistants de l’arbre et du compagnon du jour utilisent le modèle de rédaction. Vous pouvez choisir des modèles distincts pour la lecture et l’écoute. Le sélecteur de modèle est le même dans les deux cas. Le curseur **Effort de raisonnement** et le bouton en forme d’éclair du **Mode rapide** apparaissent selon les capacités du modèle. Le mode rapide peut entraîner des frais supplémentaires. [Guide de l’écriture et de l’IA en anglais](writing.md)
 

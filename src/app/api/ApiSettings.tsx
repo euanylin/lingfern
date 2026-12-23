@@ -28,7 +28,8 @@ export function ApiSettings({ profileId, locale }: { profileId: string; locale: 
   const options = api.available.map(choice => modelOption(choice, api.available));
   function choose(feature: ApiFeature | undefined, value: string) {
     setSaving(true); setError(false);
-    void chooseApiModel(profileId, feature, value === useDefault ? undefined : value).catch(() => setError(true)).finally(() => setSaving(false));
+    void chooseApiModel(profileId, feature, value === useDefault ? undefined : value, 'assignment', api.automatic)
+      .catch(() => setError(true)).finally(() => setSaving(false));
   }
 
   function assignment(feature?: ApiFeature) {

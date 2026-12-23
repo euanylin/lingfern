@@ -5,6 +5,7 @@ Only the two listed executables are invoked. Task contents never enter argv.
 """
 import argparse
 import base64
+from contextlib import contextmanager
 import json
 import os
 from pathlib import Path
@@ -25,18 +26,18 @@ class NoRedirect(HTTPRedirectHandler):
 
 
 class Connection:
-    def __init__(self, preview, agent, ticket):
+    def __init__(self, preview, agent, ticket, models):
         self.site = "http://127.0.0.1:8787" if preview else "https://lingfern.com"
         self.network = build_opener(ProxyHandler({}), NoRedirect())
         self.sequence = 0
         client = {"codex": "Codex", "claude_code": "Claude Code"}[agent]
-        reply = self.post("/api/ai/agents/pair", {"action": "claim", "ticket": str(UUID(ticket)), "client": client})
+        reply = self.post("/api/ai/agents/pair", {"action": "claim", "ticket": str(UUID(ticket)),
+                                                   "client": client, "models": models})
         self.token = reply["token"]
         self.name = reply["name"]
         if not re.fullmatch(re.escape(client) + r" · [0-9a-f]{8}", self.name):
             raise ValueError()
-        tools = {row["name"] for row in self.rpc("tools/list", {})["tools"]}
-        if tools != {"agent_next", "agent_reply"}:
+        if reply.get("registered") is not True or sorted(reply.get("tools", [])) != ["agent_next", "agent_reply"]:
             raise ValueError()
 
     def post(self, path, body, extra=None):
@@ -72,9 +73,30 @@ class Connection:
         return self.call("agent_next", check=job)["active"] is True
 
 
+@contextmanager
+def metadata_process(args, cwd, timeout):
+    # Only the dedicated metadata subprocess is stopped. Some CLIs keep the
+    # control stream open after the last model, even after stdin closes.
+    with sp.Popen(args, cwd=cwd, text=True, stdin=sp.PIPE, stdout=sp.PIPE, stderr=sp.DEVNULL) as p:
+        timer = threading.Timer(timeout, p.kill)
+        timer.start()
+        try:
+            yield p
+        finally:
+            timer.cancel()
+            if p.poll() is None:
+                p.terminate()
+                try:
+                    p.wait(0.2)
+                except sp.TimeoutExpired:
+                    p.kill()
+
+
 def discover(agent):
     catalogue = {}
+    size = 2
     def add(mid, levels, default, fast):
+        nonlocal size
         if mid == "default" or not isinstance(mid, str) or len(mid) > 100 or not re.fullmatch(
                 r"[A-Za-z0-9][A-Za-z0-9_.:-]*(?:/[A-Za-z0-9][A-Za-z0-9_.:-]*)*(?:\[1m\])?", mid):
             return
@@ -96,27 +118,26 @@ def discover(agent):
                 row["effort"]["defaultLevel"] = default
         if fast:
             row["fast"] = True
-        if len(catalogue) < 200 and len(json.dumps([*catalogue.values(), row])) <= 48000:
-            catalogue[mid] = row
+        if mid not in catalogue and len(catalogue) < 200:
+            extra = len(json.dumps(row, separators=(",", ":"))) + int(bool(catalogue))
+            if size + extra <= 48000:
+                catalogue[mid] = row
+                size += extra
 
     with tempfile.TemporaryDirectory() as cwd:
         if agent == "codex":
-            p = sp.Popen(["codex","app-server"], cwd=cwd, text=True,
-                         stdin=sp.PIPE, stdout=sp.PIPE, stderr=sp.DEVNULL)
-            timer = threading.Timer(18, p.kill)
-            timer.start()
-            def rpc(method, params, seq=None):
-                msg = {"method": method, "params": params}
-                if seq is not None:
-                    msg["id"] = seq
-                print(json.dumps(msg), file=p.stdin, flush=True)
-                if seq is not None:
-                    for line in p.stdout:
-                        reply = json.loads(line)
-                        if reply.get("id") == seq and "method" not in reply:
-                            return reply["result"]
-                    raise RuntimeError("No model metadata")
-            try:
+            with metadata_process(["codex", "app-server"], cwd, 18) as p:
+                def rpc(method, params, seq=None):
+                    msg = {"method": method, "params": params}
+                    if seq is not None:
+                        msg["id"] = seq
+                    print(json.dumps(msg), file=p.stdin, flush=True)
+                    if seq is not None:
+                        for line in p.stdout:
+                            reply = json.loads(line)
+                            if reply.get("id") == seq and "method" not in reply:
+                                return reply["result"]
+                        raise RuntimeError("No model metadata")
                 rpc("initialize", {"clientInfo":{"name":"lingfern","version":"1.0"}}, 1)
                 rpc("initialized", {})
                 params = {"includeHidden":False, "limit":100}
@@ -129,32 +150,26 @@ def discover(agent):
                         fast = any((t.get("id") if isinstance(t, dict) else t) in ("fast", "priority")
                                    for t in tiers if not isinstance(t, dict) or t.get("supported") is not False)
                         add(m["model"], m.get("supportedReasoningEfforts"), m.get("defaultReasoningEffort"), fast)
-                    if not page.get("nextCursor"):
+                    if not page.get("nextCursor") or len(catalogue) >= 200:
                         break
                     params["cursor"] = page["nextCursor"]
-            finally:
-                timer.cancel()
-                if p.poll() is None:
-                    p.stdin.close()
-                try:
-                    p.wait(2)
-                except sp.TimeoutExpired:
-                    p.kill()
-                    p.wait()
         elif agent == "claude_code":
             init = {"type":"control_request","request_id":"models","request":{"subtype":"initialize"}}
             args = ["claude","-p","--safe-mode","--no-session-persistence","--tools","",
                     "--strict-mcp-config","--input-format","stream-json","--output-format","stream-json","--verbose"]
-            out = sp.run(args, cwd=cwd, input=json.dumps(init)+"\n", capture_output=True, text=True, timeout=15)
-            for line in out.stdout.splitlines():
-                event = json.loads(line)
-                r = event.get("response") or {}
-                if event.get("type")!="control_response" or r.get("request_id")!="models" or r.get("subtype")!="success":
-                    continue
-                for m in r["response"]["models"]:
-                    add(m.get("resolvedModel") or m.get("value"),
-                        m.get("supportedEffortLevels") if m.get("supportsEffort") is not False else [],
-                        m.get("defaultEffortLevel"), m.get("supportsFastMode") is True)
+            with metadata_process(args, cwd, 15) as p:
+                print(json.dumps(init), file=p.stdin, flush=True)
+                p.stdin.close()
+                for line in p.stdout:
+                    event = json.loads(line)
+                    r = event.get("response") or {}
+                    if event.get("type")!="control_response" or r.get("request_id")!="models" or r.get("subtype")!="success":
+                        continue
+                    for m in r["response"]["models"]:
+                        add(m.get("resolvedModel") or m.get("value"),
+                            m.get("supportedEffortLevels") if m.get("supportsEffort") is not False else [],
+                            m.get("defaultEffortLevel"), m.get("supportsFastMode") is True)
+                    break
     return list(catalogue.values())
 
 
@@ -249,9 +264,9 @@ def serve(link, models):
     expires = time.monotonic() + 3500
     idle = time.monotonic()
     try:
-        task = link.call("agent_next", models=models)
-        print(f"Ready: {link.name} ({len(models)} models). Choose this client in Lingfern.", flush=True)
+        print(f"Ready: {link.name} ({len(models)} models). Check the connection code in Lingfern before sending a request.", flush=True)
         while time.monotonic() < expires and time.monotonic() - idle < 900:
+            task = link.call("agent_next", wait=True)
             job = task["job"]
             if job and link.active(job):
                 try:
@@ -268,7 +283,6 @@ def serve(link, models):
                 else:
                     print("Cancelled.", flush=True)
                 idle = time.monotonic()
-            task = link.call("agent_next", wait=True)
     finally:
         link.call("agent_next", stop=True)
 
@@ -288,7 +302,7 @@ def main():
         print(json.dumps({"models": models}))
         return
     ticket = sys.stdin.readline(80).strip()
-    serve(Connection(args.preview, args.agent, ticket), models)
+    serve(Connection(args.preview, args.agent, ticket, models), models)
 
 
 if __name__ == "__main__":

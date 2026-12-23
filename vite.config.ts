@@ -13,6 +13,11 @@ import { documentation } from './scripts/docs/build.ts';
 import { browserChunks, buildModules, featureChunks } from './scripts/build-chunks.ts';
 import { serviceWorkerBuild } from './scripts/service-worker-build.ts';
 
+// Ship only the runnable hosted connector from the tested reference guide.
+const agentConnector = readFileSync('docs/lingfern-agent.en.md', 'utf8')
+  .match(/^async function connectLingfern\([\s\S]+?^\}$/m)?.[0];
+if (!agentConnector) throw Error('Missing hosted agent connector');
+
 // Preserve full public provenance; load display credits only.
 const audioCredits = (path: string) => JSON.stringify(JSON.parse(readFileSync(path, 'utf8')).map((item: Record<string, unknown>) => Object.fromEntries(['ipa', 'source', 'author', 'license', 'licenseUrl', 'changes'].map(key => [key, item[key]]))));
 
@@ -78,6 +83,7 @@ export default defineConfig(({ mode, command }) => ({
   define: {
     __LINGFERN_DEV_WORKER__: JSON.stringify(command==='serve' ? developmentWorker : ''),
     __LINGFERN_AGENT_DIGEST__: JSON.stringify(createHash('sha256').update(readFileSync('scripts/lingfern-agent.py')).digest('hex')),
+    __LINGFERN_AGENT_CONNECTOR__: JSON.stringify(agentConnector),
     __LINGFERN_SOURCE_TOPICS__: JSON.stringify(sourceTopics()),
     __LINGFERN_AUDIO_CREDITS__: JSON.stringify({
       lessons: lessonCatalogues,

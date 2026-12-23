@@ -5,12 +5,16 @@ description: "Crea una invitación breve, comprueba los códigos y prueba la con
 
 1. Abre [Asistente de IA](https://lingfern.com/settings/assistant) → **Servidor MCP** → **Agente externo**. Pulsa **Copiar instrucciones de conexión** en el sitio o la vista previa local que vayas a usar.
 2. En los cinco minutos siguientes, envía en privado la invitación completa a una sesión de confianza. El cliente debe poder acceder desde su servidor a la dirección indicada y mantenerse a la espera de tareas.
-3. Compara el código que devuelve el agente con el de la pestaña actual. Si coinciden, selecciona la conexión y el modelo en el panel lateral.
+3. Tras la vinculación, Lingfern selecciona automáticamente ese agente y un modelo disponible. Antes de enviar la solicitud, comprueba el código de conexión en la pestaña original. Puedes cambiar de agente o de modelo en la barra lateral.
 4. Prueba con «Explica la palabra inglesa fern en una frase». Revisa la respuesta antes de compartir tus materiales y desconecta el agente cuando termines si lo deseas.
+
+Si inicias la vinculación en la barra lateral del asistente, volverás al borrador cuando el cliente registre sus modelos. Tú decides cuándo enviarlo. Si el destinatario no está claro, elige el agente por su código de conexión.
 
 ## Si caduca la invitación o no llegan tareas {#check}
 
-Copia una invitación nueva. Comprueba que el cliente siga esperando tareas y tenga acceso a la dirección indicada. Un cliente remoto normalmente no puede acceder a una vista previa local de tu ordenador.
+Si la invitación ha caducado, copia otra. Al copiar otra invitación se invalida la anterior sin usar de esta pestaña. Tras la autorización, comprueba que el cliente haya registrado al menos un modelo disponible.
+
+Comprueba que el cliente siga esperando tareas y tenga acceso a la dirección indicada. Un cliente remoto normalmente no puede acceder a una vista previa local de tu ordenador.
 
 Si las instrucciones copiadas no incluyen un ticket, usa un cliente con soporte nativo para MCP y OAuth. La plantilla de referencia no contiene una invitación.
 

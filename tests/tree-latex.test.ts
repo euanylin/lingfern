@@ -1,10 +1,19 @@
 import { expect, it } from 'vitest';
 import { analyzeWord } from '../src/shared/morphology';
 import { drawTree, treeForms, type TreeDiagram } from '../src/shared/tree';
-import { treeLatex, treeLatexDocument, treeLatexPreamble } from '../src/shared/tree-latex';
+import { treeLatex, treeLatexDocument, treeLatexPreamble, treeLatexSnippet } from '../src/shared/tree-latex';
+import { selectionFont } from '../src/shared/tree-latex-selection';
 import { defaultTreeStyle, initialDisplay } from '../src/shared/tree-theory';
 import { analysisLanguages } from '../src/shared/tree-language';
 import { latexExamples } from './fixtures/tree-latex';
+
+it('keeps the LaTeXiT Unicode map readable by PDFKit across CMap blocks', () => {
+  const codes = Array.from({ length: 101 }, (_, i) => (0x4e00 + i).toString(16));
+  const font = selectionFont(['5c0f660e', ...codes, '5c0f660e', 'd842dfb7']).join('\n');
+  expect(font.match(/\d+ beginbfchar/g)).toEqual(['100 beginbfchar', '3 beginbfchar']);
+  expect(font).toContain('<5c0f> <5c0f>\n<660e> <660e>');
+  expect(font).not.toMatch(/beginbfrange|<d842>|<dfb7>/);
+});
 
 it('keeps the export cases in sync with every language on the menu', () => {
   expect(Object.keys(latexExamples).sort()).toEqual([...analysisLanguages].sort());
@@ -22,7 +31,7 @@ it.each(analysisLanguages)('preserves visible %s words in syntax, roles, depende
     const options = { detailed: true, flipped: true };
     const body = treeLatex(tree, options);
     const doc = treeLatexDocument(tree, options);
-    expect(doc).toContain(treeLatexPreamble(body) + '\n\\begin{document}\n' + body + '\n\\end{document}');
+    expect(doc).toContain(treeLatexPreamble(body) + '\n\\begin{document}\n' + treeLatexSnippet(body) + '\n\\end{document}');
     expect(doc).not.toMatch(/\\write18|\\input\{|NaN|Infinity/);
     if (tree !== morphology) for (const token of [a,b,c]) expect(body).toContain(token);
     expect(tree).toEqual(before);
@@ -83,8 +92,8 @@ it.each(treeForms)('keeps the case-sensitive TeXShop header and document wrapper
   expect(preamble).not.toMatch(/!TEX|documentclass|\\begin\{document\}/);
   expect(body).not.toMatch(/!TEX|documentclass|usepackage/);
   expect(treeLatexDocument(tree)).toBe([
-    '% !TEX program = xelatex', '% !TEX encoding = UTF-8', '\\documentclass[border={20pt 6pt}]{standalone}',
-    preamble, '\\begin{document}', body, '\\end{document}', '',
+    '% !TEX program = xelatex', '% !TEX encoding = UTF-8', '\\documentclass[border={20pt 20pt}]{standalone}',
+    preamble, '\\begin{document}', '\\ifdefined\\latexitbox\\else', body, '\\fi', '\\end{document}', '',
   ].join('\n'));
 });
 
@@ -150,7 +159,7 @@ it('keeps visible projections and coindices, and only links visible endpoints wh
   expect(code).toContain('t\\textsubscript{1}');
   expect(code).not.toContain('\\draw');
   expect(code).not.toContain('document');
-  expect(treeLatexDocument(tree)).toContain('\\begin{document}\n' + code + '\n\\end{document}');
+  expect(treeLatexDocument(tree)).toContain('\\begin{document}\n' + treeLatexSnippet(code) + '\n\\end{document}');
   expect(treeLatexDocument(tree)).not.toContain('private original');
   display.arrows = true;
   expect(treeLatex(tree)).toContain('\\draw[->');
@@ -204,7 +213,7 @@ it('uses word order, one-based heads and relation labels for dependencies, even 
   expect(treeLatexPreamble(treeLatex(tree))).toContain('\\usepackage{tikz-dependency}');
   expect(doc).toContain('\\usepackage{xeCJK}');
   expect(doc).toContain('text style={text height=, text depth=, anchor=north}');
-  expect(doc).toContain('\\shortstack{A\\char38{}B\\\\NP} \\& {喜欢} \\& {语言学}');
+  expect(doc).toContain('\\shortstack{A\\char38{}B\\\\NP} \\& {\\LFtext{559c6b22}{喜欢}} \\& {\\LFtext{8bed8a005b66}{语言学}}');
   expect(doc).toContain('\\depedge{2}{1}{sub\\_j}');
   expect(doc).toContain('\\depedge{2}{3}{obj}');
   expect(doc).not.toContain('forest');
@@ -231,7 +240,7 @@ it('respects morphology direction, multiline labels and detail visibility withou
   expect(simple).toContain('unhappy\\\\Adj\\\\derivation');
   expect(simple).not.toMatch(/prefix|north/);
   const full = treeLatex(tree, { detailed: true, flipped: true });
-  expect(treeLatexDocument(tree, { detailed: true, flipped: true })).toContain(treeLatexPreamble(full) + '\n\\begin{document}\n' + full);
+  expect(treeLatexDocument(tree, { detailed: true, flipped: true })).toContain(treeLatexPreamble(full) + '\n\\begin{document}\n' + treeLatexSnippet(full));
   expect(full).toContain('north');
   expect(full).toContain('un-\\\\prefix');
   expect(tree).toEqual(original);
@@ -277,5 +286,5 @@ it('preserves labels and directed arcs when the dependency matrix exceeds the Te
   expect(doc).toContain('\\usepackage{tikz}');
   expect(doc.match(/\\draw\[->\]/g)).toHaveLength(399);
   expect(doc.match(/\{dep\}/g)).toHaveLength(399);
-  expect(doc).toContain('\\shortstack{汉语\\\\かな\\\\한국어}');
+  expect(doc).toContain('\\shortstack{\\LFtext{6c498bed}{汉语}\\\\\\LFtext{304b306a}{かな}\\\\\\LFtext{d55cad6dc5b4}{한국어}}');
 });

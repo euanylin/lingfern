@@ -21,7 +21,7 @@ description: "核對釋出授權與準備工作，檢查部署記錄、原始碼
 
 僅限文件相關工作，且不涉及網站構建和已釋出的資源時，使用 [倉庫測試](../../../tests/repository.test.mjs)。獨立的源出版物需要獨立的授權範圍。以下主檢查例外情況僅限於已驗證的網站釋出流程。
 
-[代理設定文字](../../../docs/lingfern-agent.en.md) 包含在設定中。[關於頁面、作者資訊和翻譯頁面描述](../../../docs/development.md#guides-and-about) 也隨網站一同提供，此外，`public/` 下的公告同樣存在。
+設定頁依可用的連線方式產生[接入提示詞](../../../src/app/api/agentPrompt.ts)。建置時從[配對說明](../../../docs/lingfern-agent.en.md)中擷取託管用戶端使用的 HTTP 連線程式碼。[關於頁面、作者資訊和翻譯頁面描述](../../../docs/development.md#guides-and-about) 也隨網站一同提供，此外，`public/` 下的公告同樣存在。
 
 在 GitHub 上保持檢查和部署功能已禁用。保留其[驗證防護](../../../tests/ci-verification.test.mjs)，並使用最小許可權的金鑰。啟用、觸發或重新執行工作流需要維護者顯式授權。使用 `[skip ci]` 作為額外的提交防護。
 

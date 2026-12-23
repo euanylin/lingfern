@@ -8,6 +8,8 @@ description: "Pindahkan simpul, periksa struktur, lalu simpan berkas yang bisa d
 3. Tekan **Simpan** dan beri nama yang mudah dikenali. Cari pohon dalam riwayat di bagian atas [Pustaka](https://lingfern.com/library).
 4. Tekan **Ekspor**. Pilih JSON untuk melanjutkan penyuntingan, SVG, PNG atau PDF untuk salindia dan LaTeX untuk makalah. Nama berkas ekspor yang panjang akan dipersingkat dan diberi kode singkat. Anda dapat mengganti namanya sebelum menyimpan tanpa mengubah pohon.
 
+Kompilasi berkas `.tex` dengan XeLaTeX. Untuk makalah, salin preambel dan kode pohon secara terpisah.
+
 ## Periksa hasil perpindahan {#check}
 
 Pada pohon konstituen, aktifkan **Panah pemindahan** dalam **Gaya** untuk memeriksa jejak dan tujuan. Pada pohon dependensi, perpindahan mengubah induk tanpa mengubah urutan kata.

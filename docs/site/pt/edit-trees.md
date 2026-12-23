@@ -8,6 +8,8 @@ description: "Mova um nó, confira a estrutura e guarde uma cópia editável e u
 3. Com **Guardar**, dê um nome fácil de reconhecer. Procure a árvore no histórico no alto de [Biblioteca](https://lingfern.com/library).
 4. Toque em **Exportar**. Escolha JSON para continuar editando, SVG, PNG ou PDF para slides e LaTeX para um artigo. Nomes de arquivo longos são abreviados na exportação e recebem um código curto. Você pode mudar o nome antes de salvar sem alterar a árvore.
 
+Compile o arquivo `.tex` com XeLaTeX. Para um artigo, copie o preâmbulo e o código da árvore separadamente.
+
 ## Verificar um deslocamento {#check}
 
 Em árvores de constituintes, ative **Setas de movimento** em **Estilo** para comparar o vestígio e o destino. Em árvores de dependências, mover muda o núcleo e preserva a ordem das palavras.

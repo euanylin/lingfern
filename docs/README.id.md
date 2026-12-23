@@ -153,7 +153,7 @@ Buka **Teori** untuk memilih prasetel, menyesuaikan asumsi dan membandingkan ked
 
 Draf tanpa nama tetap di perangkat ini. **Simpan** menambahkan salinan bernama ke riwayat. Ekspor JSON untuk pengeditan lanjutan atau SVG, PNG, WebP, JPEG atau PDF untuk presentasi. [Panduan pohon struktur dalam bahasa Mandarin](structure-tree.md)
 
-Pilih **LaTeX** untuk mengunduh berkas `.tex` lengkap untuk XeLaTeX atau menyalin kode pohonnya saja.
+Di **Ekspor**, klik ekstensi di samping nama berkas dan pilih **LaTeX**. Pilih **Unduh** untuk menyimpan berkas `.tex` mandiri, lalu kompilasi dengan XeLaTeX. Untuk menyisipkan pohon ke dalam makalah, pilih **Salin preambel** dan tempelkan pengaturan sebelum `\begin{document}`. Lalu pilih **Salin kode LaTeX** dan tempelkan pohon di bagian isi makalah.
 
 Jika nama berkas yang disarankan terlalu panjang, Lingfern memendekkannya dan menambahkan kode singkat. Anda dapat mengganti nama sebelum menyimpan tanpa mengubah pohon.
 
@@ -233,11 +233,13 @@ Masukkan frasa sandi, pilih **Cadangkan ke GitHub**, lalu konfirmasikan reposito
 
 ### Agen eksternal dan penilaian
 
-Di situs, pilih **Salin instruksi penyiapan** lalu kirim instruksi yang disalin secara pribadi kepada agen dalam lima menit. Tidak perlu instalasi lokal atau kunci API. Agen harus bisa mengirim permintaan HTTP dan terus menerima tugas. Cocokkan kode di tab yang sama lalu pilih model di bilah samping. Salin lagi jika kode kedaluwarsa. Membaca latihan yang dibagikan memerlukan izin OAuth terpisah.
+Di situs, pilih **Salin instruksi penyiapan** lalu kirim instruksi yang disalin secara pribadi kepada agen dalam lima menit. Tidak perlu instalasi lokal atau kunci API. Agen harus bisa mengirim permintaan HTTP dan terus menerima tugas. Setelah terhubung, Lingfern otomatis memilih agen tersebut dan model yang tersedia. Cocokkan kode koneksi di tab semula sebelum mengirim permintaan. Salin lagi jika kode kedaluwarsa. Membaca latihan yang dibagikan memerlukan izin OAuth terpisah.
+
+Jika Anda memulai pemasangan dari bilah samping asisten, Anda akan kembali ke draf setelah klien mendaftarkan modelnya. Anda menentukan kapan draf dikirim. Jika penerima belum jelas, pilih agen berdasarkan kode koneksi.
 
 [Templat](lingfern-agent.en.md) ini tidak memuat undangan. Jika instruksi yang disalin tidak memuat tiket, gunakan klien yang mendukung MCP secara langsung dengan OAuth.
 
-Satu koneksi mencakup bilah samping dan penilaian latihan membaca dan menyimak. Jika belum ada model bawaan, model eksternal pertama yang dipilih menjadi bawaan. Untuk mengganti pilihan terpisah, pilih **Gunakan di bilah samping dan untuk menilai latihan membaca dan menyimak**. Setelah mengumpulkan jawaban, Anda juga dapat mengirim hanya bagian yang dipilih dan menyimpan masukan sebagai catatan tanpa mengubah nilai.
+Satu koneksi mencakup bilah samping dan penilaian latihan membaca dan menyimak. Lingfern tetap menggunakan model pilihan Anda jika tersedia. Jika tidak, Lingfern menggunakan model bawaan agen atau model pertama dalam daftar jika tidak ada model bawaan. Untuk mengganti pilihan terpisah, pilih **Gunakan di bilah samping dan untuk menilai latihan membaca dan menyimak**. Setelah mengumpulkan jawaban, Anda juga dapat mengirim hanya bagian yang dipilih dan menyimpan masukan sebagai catatan tanpa mengubah nilai.
 
 Asisten pohon struktur dan Teman hari ini menggunakan model Menulis. Anda dapat memilih model tersendiri untuk membaca dan menyimak. Keduanya menggunakan pemilih model yang sama. Penggeser **Tingkat penalaran** dan tombol petir untuk **Mode cepat** hanya muncul jika model mendukung fitur tersebut. Mode cepat mungkin dikenai biaya tambahan. [Panduan menulis dan AI dalam bahasa Inggris](writing.md)
 

@@ -13,7 +13,7 @@ import { closeModal, cycleModalFocus, isBackdropClick, showModal } from './modal
 import { addChild, addSibling, bracketInput, regroupBrackets, canDropNode, drawTree, hasFixedTreeForm, writtenTreeInputHint, moveConstituent, movementTargets, cancelMovement, exampleSentence, exampleTree, labelAllowed, moveNode, removeNode, renameNode, reorderTo, reparentNode, sentenceFileName, treeExportFileName, treeFileName, treeSource, treeClipboardText } from '../shared/tree';
 import { type Analysis, blankTree, editorForm, editorTheory, isClearedTree, maxLabel, maxTreeSourceLength, orderedDependencyNodes, treeForms, treeView, treeViews, type TreeDiagram as Diagram, type TreeForm } from '../shared/tree-diagram';
 import { labelLines, layoutTree, scriptParts, treeEdgeLabelPoint, treeEdgePath, treeArrowPath, treeFamily, type TreeLayout } from '../shared/tree-render';
-import { treeLatex, treeLatexDocument, treeLatexPreamble } from '../shared/tree-latex';
+import { treeLatex, treeLatexDocument, treeLatexPreamble, treeLatexSnippet } from '../shared/tree-latex';
 import { latexFont } from '../shared/tree-latex-glyph';
 import { exportExtension, exportFormats, saveTreeExport, type ExportFormat } from './tree-export';
 import { SettingsPicker } from './SettingsPicker';
@@ -121,7 +121,7 @@ async function writeTreeText(text: string, container: HTMLElement = document.bod
 }
 
 function loadLatexFonts(body: string) {
-  if (!document.fonts || !/\\LF(?:word|glyph)\{/.test(body) || document.fonts.check(latexFont, body)) return;
+  if (!document.fonts || !/\\LF(?:word|glyph|text)\{/.test(body) || document.fonts.check(latexFont, body)) return;
   // A partial offline cache can still use the device's own fonts.
   return document.fonts.load(latexFont, body).catch(() => undefined);
 }
@@ -141,7 +141,7 @@ function CopyLatex({ locale, code }: { locale: Locale; code: () => string }) {
       if (fonts) await fonts;
       const dialog = button.closest('dialog');
       if (!dialog?.open || !button.isConnected) return;
-      await writeTreeText(part === 'preamble' ? treeLatexPreamble(body) : body, dialog);
+      await writeTreeText(part === 'preamble' ? treeLatexPreamble(body) : treeLatexSnippet(body), dialog);
       setResult(part);
     } catch { setResult('failed'); }
   }
@@ -1643,7 +1643,7 @@ export function TreeDiagram({ locale, profileId, online, installedGroups, initia
         const body = treeLatex(diagram, latexOptions);
         const fonts = loadLatexFonts(body);
         if (fonts) await fonts;
-        if (stillOpen()) downloadTextFile(filename + '.tex', treeLatexDocument(body), 'application/x-tex;charset=utf-8');
+        if (stillOpen()) downloadTextFile(filename + '.tex', treeLatexDocument(body, { serviceLayout: layout }), 'application/x-tex;charset=utf-8');
       }
       else await saveTreeExport(layout, filename, format, stillOpen);
       if (!stillOpen()) return;

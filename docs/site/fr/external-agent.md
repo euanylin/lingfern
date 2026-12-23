@@ -5,12 +5,16 @@ description: "Lancez un jumelage temporaire, vérifiez les codes et testez la co
 
 1. Ouvrez [Assistant IA](https://lingfern.com/settings/assistant) → **Serveur MCP** → **Agent externe**. Utilisez **Copier les instructions** sur le site ou l’aperçu local voulu.
 2. Dans les cinq minutes, envoyez l’invitation complète en privé à une session de confiance. Le client doit pouvoir joindre l’adresse indiquée depuis son serveur et rester en attente de tâches.
-3. Comparez le code renvoyé à celui de cet onglet. S’ils correspondent, choisissez la connexion et le modèle dans le panneau latéral.
+3. Après l’association, Lingfern sélectionne automatiquement cet agent et un modèle disponible. Avant l’envoi, comparez le code de connexion dans l’onglet d’origine. Vous pouvez changer d’agent ou de modèle dans la barre latérale.
 4. Demandez par exemple « Explique le mot anglais fern en une phrase. » Vérifiez la réponse avant de partager vos supports et déconnectez l’agent à la fin si nécessaire.
+
+Si vous lancez l’association dans la barre latérale de l’assistant, vous retrouvez votre brouillon dès que le client a enregistré ses modèles. Vous décidez quand l’envoyer. Si le destinataire est incertain, choisissez l’agent à l’aide du code de connexion.
 
 ## Invitation expirée ou tâches absentes {#check}
 
-Copiez une nouvelle invitation. Vérifiez que le client attend toujours les tâches et peut joindre l’adresse indiquée. Un client distant ne peut généralement pas atteindre un aperçu local sur votre ordinateur.
+Si l’invitation a expiré, copiez-en une nouvelle. Copier une nouvelle invitation invalide l’invitation inutilisée dans cet onglet. Après autorisation, vérifiez que le client a enregistré au moins un modèle disponible.
+
+Vérifiez que le client attend toujours les tâches et peut joindre l’adresse indiquée. Un client distant ne peut généralement pas atteindre un aperçu local sur votre ordinateur.
 
 Si les instructions copiées ne contiennent pas de ticket, utilisez un client qui prend en charge MCP en mode natif avec OAuth. Le modèle de référence ne contient aucune invitation.
 

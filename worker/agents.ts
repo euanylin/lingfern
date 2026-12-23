@@ -4,7 +4,7 @@ import { ApiError, boundedBody, privateJson, requireSession } from './auth';
 import { sharingLimit, type SharingEnv } from './sharing';
 
 const live = 'SELECT c.id FROM mcp_connections c JOIN accounts a ON c.account_id=a.id WHERE c.account_id=? AND c.revoked=0 AND a.revoked=0 AND c.contexts_read=1 AND c.expires_at>unixepoch()';
-function waitForAgent(ms:number,signal?:AbortSignal) {
+export function waitForAgent(ms:number,signal?:AbortSignal) {
   return new Promise<void>((resolve,reject)=>{
     const abort=()=>{clearTimeout(timer);reject(signal?.reason);};
     const timer=setTimeout(()=>{signal?.removeEventListener('abort',abort);resolve();},ms);
@@ -17,6 +17,12 @@ export const webAction=z.discriminatedUnion('action',[
   z.strictObject({action:z.enum(['read','peek','ack','cancel']),job:z.uuid()}),
 ]);
 export const nextInput=z.strictObject({models:agentCatalogue.optional(),wait:z.boolean().optional(),check:z.uuid().optional(),stop:z.literal(true).optional()});
+
+export function encodeCatalogue(models:z.infer<typeof agentCatalogue>) {
+  const catalogue=JSON.stringify(models);
+  if (catalogue.length>48_000) throw new ApiError('AGENT_CATALOGUE',400);
+  return catalogue;
+}
 
 // These identifiers are internal constants. No query fragment comes from a client.
 const queues={
@@ -83,13 +89,13 @@ export async function nextAgentTask(env:SharingEnv,id:string,input:z.infer<typeo
     const active=await db.prepare(`SELECT 1 FROM ${jobs} WHERE connection_id=? AND job=? AND state='claimed' AND deadline>unixepoch() AND ${valid}`).bind(id,input.check).first();
     return {active:!!active};
   }
+  const catalogue=input.models ? encodeCatalogue(input.models) : null;
   await db.prepare(`UPDATE ${jobs} SET job=NULL,owner=NULL,state=NULL,deadline=NULL WHERE connection_id=? AND deadline<=unixepoch()`).bind(id).run();
-  if (input.models && JSON.stringify(input.models).length>48000) throw new ApiError('AGENT_CATALOGUE',400);
   if (paired) {
-    const row=await db.prepare(`UPDATE mcp_agent_pairs SET catalogue=coalesce(?,catalogue),available_until=unixepoch()+90 WHERE connection_id=? AND ${valid} AND (catalogue IS NOT NULL OR ?=1) RETURNING connection_id`).bind(input.models?JSON.stringify(input.models):null,id,Number(!!input.models)).first();
+    const row=await db.prepare(`UPDATE mcp_agent_pairs SET catalogue=coalesce(?,catalogue),available_until=unixepoch()+90 WHERE connection_id=? AND ${valid} AND (catalogue IS NOT NULL OR ?=1) RETURNING connection_id`).bind(catalogue,id,Number(!!catalogue)).first();
     if (!row) throw new ApiError('AGENT_INACTIVE',409);
-  } else if (input.models) {
-    await db.prepare('INSERT INTO mcp_agents(connection_id,catalogue,available_until) VALUES(?,?,unixepoch()+90) ON CONFLICT(connection_id) DO UPDATE SET catalogue=excluded.catalogue,available_until=excluded.available_until').bind(id,JSON.stringify(input.models)).run();
+  } else if (catalogue) {
+    await db.prepare('INSERT INTO mcp_agents(connection_id,catalogue,available_until) VALUES(?,?,unixepoch()+90) ON CONFLICT(connection_id) DO UPDATE SET catalogue=excluded.catalogue,available_until=excluded.available_until').bind(id,catalogue).run();
   } else await db.prepare('UPDATE mcp_agents SET available_until=unixepoch()+90 WHERE connection_id=? AND available_until>0').bind(id).run();
   for (let i=0;i<(input.wait?11:1);i++) {
     if (i) await waitForAgent(1600,signal);

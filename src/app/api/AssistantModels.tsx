@@ -32,8 +32,10 @@ export function useAssistantModels(profileId: string, onError: () => void, enabl
     if (!selectedModel || api.switching || level === selectedEffort) return;
     const update = { modelId: selectedModel, level };
     setEffortUpdate(update);
-    void writeApiSettings(profileId, prior => effectiveApiModel(prior, 'writing') !== selectedModel ? prior : {
-      ...prior, writingEffort: level ? update : undefined,
+    void writeApiSettings(profileId, prior => {
+      const current = effectiveApiModel(prior, 'writing');
+      if ((current ?? api.automatic) !== selectedModel) return prior;
+      return { ...prior, defaultModel: prior.defaultModel ?? api.automatic, writingEffort: level ? update : undefined };
     }).then(result => {
       const saved = (result.writingEffort?.level ?? '') === level;
       setEffortUpdate(current => current === update ? (saved ? { ...update, saved } : undefined) : current);

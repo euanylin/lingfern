@@ -21,7 +21,7 @@ Eine Website-Veröffentlichungsanfrage autorisiert diese Sequenz. Führen Sie di
 
 Für dokumentationsbezogene Arbeiten außerhalb der Website-Build- und der bereitgestellten Assets verwenden Sie die [Repository-Tests](../../../tests/repository.test.mjs). Ein eigenständiges Quellpublikum benötigt einen eigenen autorisierten Umfang. Die main-check-Ausnahme unten ist auf die überprüfte Website-Release-Folge beschränkt.
 
-Der [Agent-Einstellungs-Text](../../../docs/lingfern-agent.en.md) befindet sich im Einstellungen. [Über, die Credits und die Seitenbeschreibungen in anderen Sprachen](../../../docs/development.md#guides-and-about) sind ebenfalls im Site-Content enthalten, ebenso die Hinweise unter `public/`.
+Die Einstellungen erzeugen einen [Verbindungsprompt](../../../src/app/api/agentPrompt.ts) für die verfügbaren Verbindungsarten. Der Build übernimmt den HTTP-Code für gehostete Clients aus der [Anleitung für Agenten](../../../docs/lingfern-agent.en.md). [Über, die Credits und die Seitenbeschreibungen in anderen Sprachen](../../../docs/development.md#guides-and-about) sind ebenfalls im Site-Content enthalten, ebenso die Hinweise unter `public/`.
 
 Keep Checks und Deploy auf GitHub deaktiviert. Behalte ihre [Verifikationsguards](../../../tests/ci-verification.test.mjs) und verwende gezielte Geheimnisse. Die Aktivierung, Ausführung oder Neustart eines Workflows erfordert explizite Genehmigung durch einen Maintainer. Nutze `[skip ci]` als zusätzlichen Commit-Schutz.
 

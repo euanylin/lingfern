@@ -153,7 +153,7 @@ Apri **Teoria** per scegliere una configurazione, regolare le singole ipotesi e 
 
 Le bozze senza nome restano sul dispositivo. **Salva** aggiunge una versione con nome alla cronologia. Esporta in JSON per continuare a modificare o in SVG, PNG, WebP, JPEG o PDF per la presentazione. [Guida agli alberi di struttura in cinese](structure-tree.md)
 
-Scegli **LaTeX** per scaricare un file `.tex` completo da compilare con XeLaTeX o copiare solo il codice dell’albero.
+In **Esporta**, fai clic sull’estensione accanto al nome del file e scegli **LaTeX**. Seleziona **Scarica** per salvare un file `.tex` autonomo e compilalo con XeLaTeX. Per inserire l’albero in un articolo, seleziona **Copia preambolo** e incolla le impostazioni prima di `\begin{document}`. Poi seleziona **Copia codice LaTeX** e incolla l’albero nel corpo dell’articolo.
 
 Se il nome del file proposto è lungo, Lingfern lo abbrevia e aggiunge un breve identificativo. Puoi cambiare il nome prima di salvare senza modificare l’albero.
 
@@ -233,11 +233,13 @@ Inserisci la passphrase, seleziona **Backup su GitHub** e conferma il repository
 
 ### Agenti esterni e valutazione
 
-Sul sito scegli **Copia il prompt di configurazione** e invia in privato le istruzioni copiate all’agente entro cinque minuti. Non servono installazioni locali o chiavi API. L’agente deve poter inviare richieste HTTP e restare in ascolto. Verifica il codice nella stessa scheda e scegli un modello nella barra laterale. Se il codice scade, copia di nuovo le istruzioni. Per leggere gli esercizi condivisi serve un’autorizzazione OAuth separata.
+Sul sito scegli **Copia il prompt di configurazione** e invia in privato le istruzioni copiate all’agente entro cinque minuti. Non servono installazioni locali o chiavi API. L’agente deve poter inviare richieste HTTP e restare in ascolto. Dopo l’abbinamento, Lingfern seleziona automaticamente l’agente collegato e un modello disponibile. Prima dell’invio, verifica il codice di connessione nella scheda originale. Se il codice scade, copia di nuovo le istruzioni. Per leggere gli esercizi condivisi serve un’autorizzazione OAuth separata.
+
+Se avvii l’abbinamento nella barra laterale dell’assistente, torni alla bozza quando il client registra i modelli. Decidi tu quando inviarla. Se il destinatario non è chiaro, scegli l’agente in base al codice di connessione.
 
 Il [modello di istruzioni](lingfern-agent.en.md) non contiene un invito. Se le istruzioni copiate non includono un ticket, usa un client con supporto nativo per MCP e OAuth.
 
-Una sola connessione copre la barra laterale e la correzione di lettura e ascolto. Se manca un modello predefinito, lo diventa il primo modello esterno scelto. Per sostituire le singole scelte, seleziona **Usa nella barra laterale e per correggere lettura e ascolto**. Dopo la consegna puoi anche inviare solo i contenuti selezionati e salvare i commenti come nota senza modificare il voto.
+Una sola connessione copre la barra laterale e la correzione di lettura e ascolto. Lingfern mantiene il modello scelto se è disponibile. Altrimenti usa il modello predefinito dell’agente o, se manca, il primo in elenco. Per sostituire le singole scelte, seleziona **Usa nella barra laterale e per correggere lettura e ascolto**. Dopo la consegna puoi anche inviare solo i contenuti selezionati e salvare i commenti come nota senza modificare il voto.
 
 Gli assistenti dell’albero e del compagno del giorno usano il modello di scrittura. Per lettura e ascolto puoi scegliere modelli diversi. Le due opzioni usano lo stesso selettore di modelli. Il cursore **Intensità di ragionamento** e il pulsante con il fulmine per la **Modalità veloce** appaiono solo se il modello supporta la rispettiva funzione. La modalità veloce può comportare costi aggiuntivi. [Guida alla scrittura e all’IA in inglese](writing.md)
 

@@ -42,7 +42,7 @@ test('the copied invitation runs the CLI adapters with isolated models for Writi
     expect(createHash('sha256').update(script).digest('hex')).toBe(invite.sha256);
     // No real CLI or home directory is reachable via PATH. Only synthetic tasks.
     const cli=spawn(python,['-I',runner,agent,'--preview'],{cwd:directory,
-      env:{HOME:directory,TMPDIR:directory,PATH:directory,PYTHONUTF8:'1'}});
+      env:{HOME:directory,TMPDIR:directory,PATH:directory,PYTHONUTF8:'1',HOLD_METADATA_STREAM:'1'}});
     clients.push(cli);
     cli.stdout.on('data',chunk=>events.push(chunk.toString()));
     cli.stderr.on('data',chunk=>events.push(chunk.toString()));
@@ -97,6 +97,7 @@ test('the copied invitation runs the CLI adapters with isolated models for Writi
     await replaceWritingText(page,'SOURCE-ONLY');
     await openWritingPanels(page,'assistant');
     const panel=page.locator('#writing-assistant'),input=panel.locator('.writing-chat-compose textarea');
+    await input.fill('Inspect my text');
     await panel.getByRole('button',{name:'助手设置'}).click();
     await panel.getByRole('menuitem',{name:'MCP 服务'}).click();
     const mcpSettings=panel.getByRole('region',{name:'MCP 服务'});
@@ -105,19 +106,20 @@ test('the copied invitation runs the CLI adapters with isolated models for Writi
     await expect(mcpSettings.locator('summary')).toHaveCount(0);
     await expect(card.locator('.sharing-endpoint')).toHaveText('http://127.0.0.1:8787/mcp');
     const codex=await connect('codex');
-    await expect(card).toContainText('Codex · ',{timeout:11000});
-    await card.locator('.setting-trigger').click();
-    await expect(page.getByRole('option',{name:/not-visible/})).toHaveCount(0);
-    await page.getByRole('option',{name:/codex-fixture/}).click();
-    await expect(mcpSettings).toHaveCount(0);
+    // Registering a catalogue must return to the draft with a usable model.
+    await expect(mcpSettings).toHaveCount(0,{timeout:11000});
     await expect(input).toBeVisible();
+    await expect(input).toHaveValue('Inspect my text');
     await expect(page.locator('dialog.assistant-mcp')).not.toBeVisible();
     const ask=async(text:string)=>{await input.fill(text);await input.press('Enter');};
     const picker=panel.locator('.writing-compose-options .setting-trigger');
     const effort=panel.getByRole('slider',{name:'思考强度'});
     const fast=panel.getByRole('button',{name:'快速模式'});
     await expect(picker).toContainText('codex-fixture');
+    await expect(picker).toContainText('Codex · ');
+    await expect(panel.getByRole('log')).not.toContainText('Codex read the document.');
     await picker.click();
+    await expect(panel.getByRole('option',{name:/not-visible/})).toHaveCount(0);
     await expect(fast).toHaveAttribute('aria-pressed','false');
     await expect(effort).toHaveAttribute('max','5');
     await expect(panel.locator('.writing-effort-stops span')).toHaveCount(6);
@@ -127,7 +129,7 @@ test('the copied invitation runs the CLI adapters with isolated models for Writi
     await fast.click();
     await expect(fast).toHaveAttribute('aria-pressed','true');
     await page.keyboard.press('Escape');
-    await ask('Inspect my text');
+    await input.press('Enter');
     await expect(panel.getByRole('log')).toContainText('Codex read the document.',{timeout:16000});
     await picker.click();
     await fast.click();
@@ -166,10 +168,8 @@ test('the copied invitation runs the CLI adapters with isolated models for Writi
     const claude=await connect('claude_code');
     const select=card.getByRole('button',{name:/^外部 Agent(?::|$)/});
     await expect(select).toBeVisible({timeout:12000});
-    await select.click();
-    await page.getByRole('option',{name:/Claude Code · /}).click();
-    await card.getByRole('button',{name:/^选择模型(?::|$)/}).click();
-    await page.getByRole('option',{name:/claude-fixture/}).click();
+    await expect(select).toContainText('Claude Code · ');
+    await expect(card.getByRole('button',{name:/^选择模型(?::|$)/})).toContainText('claude-fixture');
     await page.getByRole('button',{name:/^全局默认模型: claude-fixture/}).waitFor();
     await expect(page.getByRole('button',{name:/^阅读: codex-fixture/})).toBeVisible();
     await card.getByRole('button',{name:'同时用于助手侧栏和阅读、听力批改'}).click();
@@ -196,8 +196,9 @@ test('the copied invitation runs the CLI adapters with isolated models for Writi
     await card.getByRole('button',{name:'断开连接'}).click();
     await expect(card.getByRole('button',{name:'连接',exact:true})).toBeVisible();
     await card.getByRole('button',{name:'连接',exact:true}).click();
-    await select.click();
-    await page.getByRole('option',{name:/Codex · /}).click();
+    await expect(card).toContainText('Codex · ');
+    await expect(select).toHaveCount(0);
+    await expect(page.getByRole('button',{name:/^全局默认模型: codex-fixture/})).toBeVisible();
     await card.getByRole('button',{name:'断开连接'}).click();
     await expect(card.getByRole('button',{name:'连接',exact:true})).toBeVisible();
     await expect.poll(()=>[codex.exitCode,claude.exitCode].every(code=>code!==null),{timeout:24000}).toBe(true);

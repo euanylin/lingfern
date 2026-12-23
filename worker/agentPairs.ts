@@ -1,9 +1,10 @@
 import { createMcpHandler, McpServer, type CallToolResult } from '@modelcontextprotocol/server';
 import { z } from 'zod';
 import { version } from '../package.json';
-import { agentRoute, browserTask, finishAgentTask, nextAgentTask, webAction } from './agents';
+import { agentCatalogue } from '../src/shared/agentMcp';
+import { agentRoute, browserTask, encodeCatalogue, finishAgentTask, nextAgentTask, waitForAgent, webAction } from './agents';
 import { ApiError, boundedBody, digest, privateJson, randomSecret } from './auth';
-import { registerAgentTools } from './mcp';
+import { agentToolNames, registerAgentTools } from './mcp';
 import type { SharingEnv } from './sharing';
 import schema from './migrations/0010_agent_pairs.sql';
 
@@ -12,7 +13,7 @@ import schema from './migrations/0010_agent_pairs.sql';
 const pairPath='/api/ai/agents/pair';
 const pairToken='lf_agent_';
 const invite=z.strictObject({action:z.literal('invite'),ticket:z.uuid()});
-const claim=z.strictObject({action:z.literal('claim'),ticket:z.uuid(),client:z.enum(['Codex','Claude Code','Cursor','External'])});
+const claim=z.strictObject({action:z.literal('claim'),ticket:z.uuid(),client:z.enum(['Codex','Claude Code','Cursor','External']),models:agentCatalogue.optional()});
 const disconnect=z.strictObject({action:z.literal('disconnect'),id:z.uuid()});
 const pairing=z.discriminatedUnion('action',[invite,claim,disconnect]);
 const valid=(value?:string|null)=>value && /^[\w-]{43}$/.test(value)?value:undefined;
@@ -55,13 +56,16 @@ async function serve(request:Request,env:SharingEnv,db:D1DatabaseSession) {
 }
 
 async function join(db:D1DatabaseSession,body:z.infer<typeof claim>) {
+  // Validate before redeeming. A fresh invitation cannot have a queued job.
+  // Older clients can still claim first and register later with agent_next.
+  const catalogue=body.models ? encodeCatalogue(body.models) : null;
   const token=pairToken+randomSecret();
   const row=await db.prepare(`UPDATE mcp_agent_pairs SET ticket=NULL,proof=?,name=? || ' · ' || substr(connection_id,1,8),
-    expires_at=unixepoch()+3600,available_until=unixepoch()+90
+    catalogue=?,expires_at=unixepoch()+3600,available_until=unixepoch()+90
     WHERE ticket=? AND expires_at>unixepoch() AND proof IS NULL RETURNING name`)
-    .bind(await digest(token),body.client,await digest(body.ticket)).first<{name:string}>();
+    .bind(await digest(token),body.client,catalogue,await digest(body.ticket)).first<{name:string}>();
   if (!row) throw new ApiError('AGENT_CONNECTION',403);
-  return privateJson({token,name:row.name});
+  return privateJson({token,name:row.name,...(catalogue && {registered:true,tools:agentToolNames})});
 }
 async function createInvite(request:Request,db:D1DatabaseSession,ticket:string,browser:string,secret:string) {
   const id=crypto.randomUUID();
@@ -77,7 +81,26 @@ async function createInvite(request:Request,db:D1DatabaseSession,ticket:string,b
       AND (SELECT count(*) FROM mcp_agent_pairs WHERE bucket=?)<60`).bind(id,browser,bucket,code,browser,bucket),
   ]);
   if (!result[2].meta.changes) throw new ApiError('AGENT_BUSY',429);
-  return privateJson({created:true});
+  // The inviting tab can recognize its own connection when the client
+  // publishes a catalogue, even if other clients come online first.
+  return privateJson({created:true,id});
+}
+
+// During the initial burst, hold one directory request for up to 1.5s.
+// Probe only the inviting browser's indexed row, never the full catalogues
+// or account session. A missing, redeemed or old ticket ends the wait.
+async function waitForClaim(db:D1DatabaseSession,browser:string,id:string,signal:AbortSignal) {
+  const probe=db.prepare(`SELECT expires_at-unixepoch() AS ttl FROM mcp_agent_pairs
+    WHERE connection_id=? AND browser=? AND ticket IS NOT NULL AND expires_at>unixepoch()+285`).bind(id,browser);
+  const end=Date.now()+1500;
+  for (let i=0;i<8;i++) {
+    signal.throwIfAborted();
+    const pending=await probe.first<{ttl:number}>();
+    if (!pending) return;
+    const delay=pending.ttl>297 ? 200 : 500;
+    if (Date.now()+delay>end) return;
+    await waitForAgent(delay,signal);
+  }
 }
 
 export async function agentPairRoute(request:Request,env:SharingEnv) {
@@ -111,6 +134,8 @@ export async function agentPairRoute(request:Request,env:SharingEnv) {
     const group=z.uuid().safeParse(request.headers.get('X-Lingfern-Group')).data;
     const browser=owner && group && await digest(owner+':'+group);
     if (directory) {
+      const pending=request.headers.get('X-Lingfern-Invite');
+      if (browser && pending && z.uuid().safeParse(pending).success) await waitForClaim(db,browser,pending,request.signal);
       const rows=browser?await db.prepare(`SELECT connection_id AS id,name,catalogue FROM mcp_agent_pairs
         WHERE browser=? AND catalogue IS NOT NULL AND expires_at>unixepoch()
         AND ((proof IS NOT NULL AND available_until>unixepoch()) OR deadline>unixepoch()) ORDER BY expires_at DESC LIMIT 8`)
@@ -124,7 +149,8 @@ export async function agentPairRoute(request:Request,env:SharingEnv) {
       if (!native) throw new ApiError('ORIGIN',403);
       return await serve(request,pairEnv,db);
     }
-    const data=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(await boundedBody(request.body,path===pairPath?1024:6_000_000)));
+    const limit=path!==pairPath ? 6_000_000 : native ? 64_000 : 1024;
+    const data=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(await boundedBody(request.body,limit)));
     if (path===pairPath) {
       const body=pairing.parse(data);
       if (body.action==='claim') {

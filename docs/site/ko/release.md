@@ -21,7 +21,7 @@ description: "배포 승인과 준비 사항, 배포 기록, 소스 동기화와
 
 웹사이트 빌드 및 제공 자산 외의 문서화 작업에는 [리포지토리 테스트](../../../tests/repository.test.mjs)를 사용합니다. 독립된 소스 출판물은 자체 승인된 범위를 필요로 합니다. 아래의 메인 체크 예외는 확인된 웹사이트 리lease 순서에 한해 적용됩니다.
 
-[agent setup text](../../../docs/lingfern-agent.en.md)은 설정에서 제공됩니다. [About, 그들의 크레딧 및 번역된 페이지 설명](../../../docs/development.md#guides-and-about)도 사이트와 함께 제공되며, `public/` 아래의 공지들도 포함됩니다.
+설정에서는 사용 가능한 연결 방식에 맞게 [연결 프롬프트](../../../src/app/api/agentPrompt.ts)를 만듭니다. 빌드할 때 [에이전트 안내서](../../../docs/lingfern-agent.en.md)에서 호스팅 클라이언트용 HTTP 연결 코드를 추출합니다. [About, 그들의 크레딧 및 번역된 페이지 설명](../../../docs/development.md#guides-and-about)도 사이트와 함께 제공되며, `public/` 아래의 공지들도 포함됩니다.
 
 GitHub에서 Checks 및 Deploy를 비활성화하고, [verification guards](../../../tests/ci-verification.test.mjs)를 유지하며 최소 권한 기반의 secret을 사용합니다. 워크플로우를 활성화하거나 전송하거나 재실행하려면 명확한 유지자 권한이 필요합니다. `[skip ci]`을 추가적인 커밋 보호로 사용합니다.
 

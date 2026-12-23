@@ -153,7 +153,7 @@ Open **Theory** to choose a preset, compare the two trees and adjust individual 
 
 Unnamed drafts stay on this device. **Save** adds a named snapshot to History. Export JSON to keep the tree editable, or choose SVG, PNG, WebP, JPEG or PDF for presentation. See the [structure tree guide in Chinese](docs/structure-tree.md) for coverage and analysis conventions.
 
-Choose **LaTeX** to download a complete `.tex` file for XeLaTeX or copy just the tree into a paper.
+In **Export**, click the extension next to the file name and select **LaTeX**. Choose **Download** to save a standalone `.tex` file and compile it with XeLaTeX. To insert the tree in a paper, use **Copy preamble** and paste the settings before `\begin{document}`. Then use **Copy LaTeX code** and paste the tree in the body of the paper.
 
 If the suggested filename is long, Lingfern shortens it and adds a short identifier. You can change the name before saving without changing the tree.
 
@@ -233,11 +233,13 @@ In **Encrypted key backup**, enter a passphrase, select **Back up to GitHub** an
 
 ### External agents and grading
 
-On the website, select **Copy setup prompt** and privately send the copied prompt to your agent within five minutes. No local installation or API key is required. The agent needs server-side HTTP access and must keep accepting tasks. Match the connection code in this tab and choose a model in the sidebar. Copy again if the invitation expires. Access to shared practice snapshots requires separate OAuth consent.
+On the website, select **Copy setup prompt** and privately send the copied prompt to your agent within five minutes. No local installation or API key is required. The agent needs server-side HTTP access and must keep accepting tasks. After pairing, Lingfern automatically selects the agent and an available model. Check the connection code in the original tab before sending a request. Copy again if the invitation expires. Access to shared practice snapshots requires separate OAuth consent.
+
+If you start pairing in the assistant sidebar, you return to your draft when the client registers its models. You decide when to send it. If Lingfern cannot identify the intended agent, select it by its connection code.
 
 [The template](docs/lingfern-agent.en.md) contains no invitation. If the copied prompt has no ticket, use a native MCP client with OAuth.
 
-One pairing covers the sidebar and grading for both Reading and Listening. The first external model you pick becomes the default if none is set. To replace separate choices, select **Use for the sidebar and Reading and Listening grading**. After submission, **AI grading** scores open responses. **Ask AI** sends only the preview you select and lets you save feedback as a note without changing the grade.
+One pairing covers the sidebar and grading for both Reading and Listening. Lingfern keeps your selected model if available. Otherwise it uses the agent's default model or the first one listed. To replace separate choices, select **Use for the sidebar and Reading and Listening grading**. After submission, **AI grading** scores open responses. **Ask AI** sends only the preview you select and lets you save feedback as a note without changing the grade.
 
 The tree and companion assistants use the Writing model. Reading and Listening can each use a different model. API models and external agents use the same picker. The slider for **Reasoning effort** and the lightning button for **Fast mode** appear only when supported. Fast mode can cost extra. [Writing and AI guide](docs/writing.md)
 

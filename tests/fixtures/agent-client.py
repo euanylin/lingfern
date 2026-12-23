@@ -1,5 +1,6 @@
 """Executed through an isolated PATH in the assistant browser tests only."""
 import json
+import os
 from pathlib import Path
 import sys
 import time
@@ -10,6 +11,12 @@ args = sys.argv[1:]
 
 def say(data):
     print(json.dumps(data), flush=True)
+
+
+def hold_stream():
+    # Metadata is complete, but a control process can remain open until stopped.
+    if os.environ.get("HOLD_METADATA_STREAM"):
+        time.sleep(20)
 
 
 if args == ["app-server"]:
@@ -26,6 +33,7 @@ if args == ["app-server"]:
                           for level in ["low", "medium", "high", "xhigh", "max", "ultra"]],
                        "defaultReasoningEffort": "low"}]
             say({"id": msg["id"], "result": {"data": models}})
+            hold_stream()
     sys.exit(0)
 
 assert not any("TICKET-" in arg or "SOURCE-" in arg for arg in args)
@@ -39,6 +47,7 @@ if not codex:
             "subtype": "success", "request_id": "models",
             "response": {"models": [{"resolvedModel": "claude-fixture", "supportsEffort": True,
                                     "supportedEffortLevels": ["low", "medium"]}]}}})
+        hold_stream()
         sys.exit(0)
     assert "--disable-slash-commands" in args and "dontAsk" in args
     assert args[args.index("--model") + 1] == "claude-fixture"

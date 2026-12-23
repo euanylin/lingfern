@@ -1,7 +1,8 @@
 import * as agentTransport from '../src/app/api/agent';
 import { afterEach, expect, it, vi } from 'vitest';
-import { agentChoices, modelConnection } from '../src/app/api/agent';
-import { selectChannel } from '../src/app/api/agentDiscovery';
+import { agentChoices, agentDefault, assignAgent, modelConnection } from '../src/app/api/agent';
+import { invitationDelay, invitedChannel, selectChannel } from '../src/app/api/agentDiscovery';
+import { setupPrompt } from '../src/app/api/agentPrompt';
 import { chooseApiModel } from '../src/app/api/useApiSettings';
 import { resolveMcp, streamProvider, validatedReply } from '../src/app/api/provider';
 import { assistantTurn } from '../src/app/api/turn';
@@ -60,6 +61,28 @@ it('keeps namespaced models and tab proof separate from the agent task and saved
   expect(calls).toHaveLength(1);
 });
 
+it('accelerates fresh invitations without exceeding the old five-minute polling budget',()=>{
+  let remaining=300_000,checks=0;
+  while (remaining>0) {
+    const delay=invitationDelay(remaining);
+    expect(delay).toBeGreaterThan(0);
+    expect(delay).toBeLessThanOrEqual(remaining);
+    if (remaining>297_000) expect(delay).toBeLessThanOrEqual(200);
+    if (remaining>285_000) expect(delay).toBeLessThanOrEqual(500);
+    remaining-=delay;
+    checks++;
+  }
+  expect(checks).toBeLessThanOrEqual(150);
+});
+
+it('only gives native instructions when the Worker cannot issue tickets',()=>{
+  const text=setupPrompt({site:'https://example.org',endpoint:'https://example.org/mcp',locale:'zh-Hans'});
+  expect(text).toContain('agent_next({models})');
+  expect(text).toContain('agent_reply');
+  expect(text).toContain('OAuth');
+  expect(text).not.toMatch(/connectLingfern|invite\.runner|tools\/list|--preview/);
+});
+
 it('auto-discovers a single recipient but never substitutes another client after expiry or disconnect',()=>{
   const a={id:crypto.randomUUID(),name:'First',models:[{agent:'external' as const,model:'test'}]};
   const b={...a,id:crypto.randomUUID(),name:'Second'};
@@ -71,6 +94,43 @@ it('auto-discovers a single recipient but never substitutes another client after
   expect(selectChannel([b,a],a.id)).toBe(a);
   expect(selectChannel([b],a.id)).toBeUndefined();
   expect(selectChannel([a],'')).toBeUndefined();
+});
+
+it('binds the invitation to its registered channel even with duplicate names and concurrent arrivals',()=>{
+  const first={id:crypto.randomUUID(),paired:true as const,name:'Same',models:[{agent:'external' as const,model:'a'}]};
+  const second={...first,id:crypto.randomUUID()};
+  const intended={...first,id:crypto.randomUUID()};
+  const pending={id:intended.id,known:[first.id],until:Date.now()+300_000};
+  expect(invitedChannel([first,second],pending)).toBeUndefined();
+  expect(invitedChannel([second,intended,first],pending)).toBe(intended);
+  expect(invitedChannel([{...intended,paired:undefined}],pending)).toBeUndefined();
+  const native={...second,paired:undefined};
+  expect(invitedChannel([native],{...pending,known:[]})).toBeUndefined();
+  expect(invitedChannel([native],{...pending,known:[]},true)).toBe(native);
+  expect(invitedChannel([native],pending,true)).toBeUndefined();
+  expect(invitedChannel([native],{...pending,known:[],until:0},true)).toBeUndefined();
+  expect(invitedChannel([intended],{...pending,until:0})).toBe(intended);
+  const legacy={...pending,id:undefined};
+  expect(invitedChannel([first,second],legacy)).toBe(second);
+  expect(invitedChannel([first,intended,second],legacy)).toBeUndefined();
+});
+
+it('starts with the advertised default or first model, preserving compatible preferences and independent grading',()=>{
+  const session={id:code,name:'Agent',models:[{agent:'codex' as const,model:'first'},{agent:'codex' as const,model:'default'}]};
+  const profile={profileId:'test',models:[],choices:{reading:'mcp/external/review'}};
+  expect(agentDefault(session)).toBe('mcp/codex');
+  expect(agentDefault({...session,models:session.models.slice(0,1)})).toBe('mcp/codex/first');
+  expect(assignAgent(profile,session,'writing')).toEqual({...profile,defaultModel:'mcp/codex'});
+  const selected={...profile,defaultModel:'mcp/codex/first'};
+  expect(assignAgent(selected,session)).toEqual(selected);
+  const split={...selected,choices:{writing:'mcp/codex'}};
+  expect(assignAgent(split,session)).toEqual(split);
+  const stale={...profile,defaultModel:'mcp/external/expired'};
+  expect(assignAgent(stale,session,'writing')).toEqual({...profile,defaultModel:'mcp/codex'});
+  const api={...profile,defaultModel:'custom/keep'};
+  expect(assignAgent(api,session,'writing')).toEqual({...api,choices:{...api.choices,writing:'mcp/codex'}});
+  expect(assignAgent(api,session,'listening')).toEqual({...api,choices:{...api.choices,listening:'mcp/codex'}});
+  expect(JSON.stringify(assignAgent(stale,session))).not.toContain(code);
 });
 
 it.each(['writing','reading','listening'] as const)('shares the first %s picker model, respecting explicit assignments until opted in',async feature=>{

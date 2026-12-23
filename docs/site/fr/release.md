@@ -21,7 +21,7 @@ Une demande de publication sur un site autorise cette séquence. Exécutez les v
 
 Pour des travaux de documentation en dehors de la génération et du déploiement des assets du site web, utilisez les [tests du dépôt](../../../tests/repository.test.mjs). Une publication de source autonome nécessite un cadre d'autorisation distinct. L'exception main-check ci-dessous est limitée à la séquence de release vérifiée du site web.
 
-Le texte [agent setup text](../../../docs/lingfern-agent.en.md) est intégré dans les Paramètres. [À propos, ses crédits et les descriptions des pages traduites](../../../docs/development.md#guides-and-about) sont également inclus sur le site, ainsi que les avis situés sous `public/`.
+Les paramètres génèrent des [instructions de connexion](../../../src/app/api/agentPrompt.ts) selon les méthodes disponibles. La compilation extrait le connecteur HTTP des clients hébergés du [guide de l’agent](../../../docs/lingfern-agent.en.md). [À propos, ses crédits et les descriptions des pages traduites](../../../docs/development.md#guides-and-about) sont également inclus sur le site, ainsi que les avis situés sous `public/`.
 
 Conserve les vérifications et la déployment désactivés sur GitHub. Gardez leurs [garde-verification](../../../tests/ci-verification.test.mjs) et utilisez des secrets au niveau minimal. L'activation, l'envoi ou le redémarrage d'un workflow nécessitent une autorisation explicite d'un mainteneur. Utilisez `[skip ci]` comme garde supplémentaire sur le commit.
 

@@ -24,9 +24,10 @@ function Overview({ summary, discovery, locale, online }: {
   const labels = apiCopy[locale], words = labels.summary, t = messages('writing')[locale];
   const { providers, assignments, models } = summary;
   const agents = agentChoices(online && !discovery.failed ? discovery.session : undefined, discovery.group);
-  const writing = effectiveApiModel(assignments, 'writing');
-  const reading = effectiveApiModel(assignments, 'reading');
-  const listening = effectiveApiModel(assignments, 'listening');
+  const automatic = !assignments && !providers.length && discovery.session ? discovery.initialModel : undefined;
+  const writing = effectiveApiModel(assignments, 'writing') ?? automatic;
+  const reading = effectiveApiModel(assignments, 'reading') ?? automatic;
+  const listening = effectiveApiModel(assignments, 'listening') ?? automatic;
   const override = reading !== writing && listening !== writing ? words.both
     : reading !== writing ? words.reading : listening !== writing ? words.listening : '';
   const model = models.find(item => item.id === writing);

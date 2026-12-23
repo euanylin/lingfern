@@ -8,6 +8,8 @@ description: "Déplacez un nœud, contrôlez le résultat et conservez un fichie
 3. Choisissez **Enregistrer** et donnez un nom facile à retrouver. Vérifiez l’historique en haut de [Bibliothèque](https://lingfern.com/library).
 4. Choisissez **Exporter**. Prenez le JSON pour retravailler l’arbre, le SVG, le PNG ou le PDF pour des diapositives et LaTeX pour un article. Si le nom de fichier proposé est trop long, Lingfern le raccourcit et ajoute un identifiant court. Vous pouvez le modifier avant l’enregistrement sans changer l’arbre.
 
+Compilez le fichier `.tex` avec XeLaTeX. Pour un article, copiez séparément le préambule et le code de l’arbre.
+
 ## Contrôler un déplacement {#check}
 
 Dans un arbre de constituants, activez **Flèches de déplacement** dans **Style** pour examiner la trace et le point d’arrivée. Dans un arbre de dépendances, déplacer un mot change sa tête et conserve l’ordre des mots.

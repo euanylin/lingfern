@@ -333,7 +333,9 @@ try {
     await card.getByRole('button',{name:'复制接入提示词'}).click();
     await card.getByText('已复制',{exact:true}).waitFor();
     const checkCopy=async text=>{
-      assert.ok(text.endsWith('\n\n'+prompt));
+      assert.ok(text.length<4500 && !text.includes('tools/list'));
+      assert.ok(text.includes('agent_next({models})') && text.includes('connectLingfern') && text.includes('agent_reply'));
+      assert.ok(text.includes('verify invite.sha256') && text.includes('--preview'));
       const invite=JSON.parse(text.match(/const invite = (.+)/)[1]);
       assert.match(invite.ticket,/^[0-9a-f-]{36}$/);
       assert.equal(invite.site,address);
@@ -356,16 +358,16 @@ try {
     // about it when focus returns, without any Connect click.
     await exchange('agent_next',{models});
     await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
-    await card.locator('.setting-trigger').waitFor();
+    await expect(card.locator('.setting-trigger')).toContainText('test-codex');
     await card.getByRole('button',{name:'断开连接',exact:true}).click();
     await page.reload();
-    await card.locator('summary').first().click();
+    // A saved model without a live recipient opens the recovery controls.
+    if (!await card.evaluate(el=>el.open)) await card.locator('summary').first().click();
     await card.getByRole('button',{name:'连接',exact:true}).click();
-    await card.locator('.setting-trigger').waitFor();
+    await expect(card.locator('.setting-trigger')).toContainText('test-codex');
     await page.reload();
-    await card.locator('summary').first().click();
-    await card.locator('.setting-trigger').click();
-    await page.getByRole('option',{name:/test-codex/}).click();
+    if (!await card.evaluate(el=>el.open)) await card.locator('summary').first().click();
+    await expect(card.locator('.setting-trigger')).toContainText('test-codex');
     await page.getByRole('button',{name:/^全局默认模型: test-codex/}).waitFor();
     // A fresh tab shares the model preference but has no trusted recipient.
     const second=await context.newPage();

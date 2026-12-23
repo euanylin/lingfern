@@ -44,10 +44,13 @@ export function useApiSettings(profileId: string, feature?: ApiFeature, enabled 
   const value = current ? loaded.value : undefined;
   const credentials = current ? loaded.credentials : noCredentials;
   const models = value?.models ?? noModels;
-  const modelId = feature ? effectiveApiModel(value, feature) : value?.defaultModel;
   const savedAgent = hasAgentAssignment(value);
   const discovery = useAgentDiscovery(profileId, current, savedAgent);
   const session = discovery.session;
+  // A lone, already running client can serve an unconfigured profile without
+  // changing saved preferences just because a settings page was opened.
+  const automatic = !value && !credentials.length && session ? discovery.initialModel : undefined;
+  const modelId = (feature ? effectiveApiModel(value, feature) : value?.defaultModel) ?? automatic;
   const available = useMemo(() => [...models.flatMap(model => {
     const credential = credentialFor(credentials, model);
     return credential ? [{ item: model, credential, id: writingModelIdentity(model) }] : [];
@@ -61,7 +64,7 @@ export function useApiSettings(profileId: string, feature?: ApiFeature, enabled 
     setSaving(true);
     try {
       if (next) await saveApiModels(profileId, models, next, id, feature);
-      else await chooseApiModel(profileId, feature, id, all?'all':'picker');
+      else await chooseApiModel(profileId, feature, id, all?'all':'picker', automatic);
       refresh(previous => previous + 1);
     } finally {
       writing.current = false;
@@ -76,25 +79,28 @@ export function useApiSettings(profileId: string, feature?: ApiFeature, enabled 
   const [fast,setFast]=useState(false);
   useLayoutEffect(()=>setFast(false),[profileId,feature,active?.id,active?.credential.key,active?.credential.baseUrl,active?.credential.apiMode,active?.credential.authHeader,active?.item.fast]);
   const findingAgent=!!agentLabel(modelId) && !discovery.checked && !discovery.paused && !discovery.failed && navigator.onLine;
-  return { session, discovery, secrets, ready: error || current && !findingAgent, switching, persistModel, value, credentials, models, modelId, available, active,
+  return { session, discovery, feature, automatic, secrets, ready: error || current && !findingAgent, switching, persistModel, value, credentials, models, modelId, available, active,
     fast:!!active?.item.fast && fast, setFast,
     error, unavailable: current && loaded.unavailable };
 }
 
 export function chooseApiModel(profileId: string, feature: ApiFeature | undefined, id: string | undefined,
-  source:'assignment'|'picker'|'all'='assignment') {
+  source:'assignment'|'picker'|'all'='assignment', automatic?:string) {
   return writeApiSettings(profileId, prior => {
     if (id !== undefined && !agentLabel(id) && !prior.models.some(item => writingModelIdentity(item) === id)) throw new Error('API_CONFIG_CHANGED');
     if (source==='all' && agentLabel(id)) return {...prior,defaultModel:id,choices:{}};
+    // When the user first saves an override, retain the live default for
+    // the other features. Discovery alone leaves the profile untouched.
+    const defaultModel = prior.defaultModel ?? automatic;
     // The first external model chosen inside an assistant supplies the same
     // fallback as the first API model. Explicit feature assignments stay local.
-    if (source==='picker' && feature && !prior.defaultModel && agentLabel(id)) {
+    if (source==='picker' && feature && !defaultModel && agentLabel(id)) {
       const choices={...prior.choices};
       delete choices[feature];
       return {...prior,defaultModel:id,choices};
     }
     return feature
-      ? { ...prior, choices: { ...prior.choices, [feature]: id } }
+      ? { ...prior, defaultModel, choices: { ...prior.choices, [feature]: id } }
       : { ...prior, defaultModel: id };
   });
 }

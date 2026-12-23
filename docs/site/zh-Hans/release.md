@@ -21,7 +21,7 @@ description: "核对发布授权与准备工作，检查部署记录、源码同
 
 仅限文档相关工作，且不涉及网站构建和已发布的资源时，使用 [仓库测试](../../../tests/repository.test.mjs)。单独发布源码需要另行授权。下文的主分支检查例外仅适用于已验收的网站发布流程。
 
-[代理设置文本](../../../docs/lingfern-agent.en.md) 包含在设置中。[关于页面、作者信息和翻译页面描述](../../../docs/development.md#guides-and-about) 也随网站一同提供，此外，`public/` 下的公告同样存在。
+设置页按可用的连接方式生成[接入提示词](../../../src/app/api/agentPrompt.ts)。构建时从[配对说明](../../../docs/lingfern-agent.en.md)中提取托管客户端使用的 HTTP 连接代码。[关于页面、作者信息和翻译页面描述](../../../docs/development.md#guides-and-about) 也随网站一同提供，此外，`public/` 下的公告同样存在。
 
 在 GitHub 上保持检查和部署功能已禁用。保留其[验证防护](../../../tests/ci-verification.test.mjs)，并使用最小权限的密钥。启用、触发或重新运行工作流需要维护者显式授权。使用 `[skip ci]` 作为额外的提交防护。
 

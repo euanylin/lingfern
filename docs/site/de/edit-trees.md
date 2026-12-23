@@ -8,6 +8,8 @@ description: "Verschiebe einen Knoten und speichere eine bearbeitbare Datei sowi
 3. Wähle **Speichern** und gib dem Baum einen eindeutigen Namen. Suche ihn im Verlauf oben in [Bibliothek](https://lingfern.com/library).
 4. Wähle **Exportieren**. Nimm JSON zum Weiterbearbeiten, SVG, PNG oder PDF für Folien und LaTeX für einen Aufsatz. Lange Dateinamen werden beim Export gekürzt und mit einer kurzen Kennung versehen. Du kannst den Namen vor dem Speichern ändern. Der Baum bleibt unverändert.
 
+Kompiliere die `.tex`-Datei mit XeLaTeX. Kopiere für eine Arbeit die Präambel und den Baumcode getrennt.
+
 ## Eine Verschiebung überprüfen {#check}
 
 Aktiviere im Konstituentenbaum unter **Stil** die Option **Bewegungspfeile**, um Spur und Ziel zu prüfen. Beim Verschieben im Dependenzbaum ändert sich der Kopf, die Wortfolge bleibt gleich.

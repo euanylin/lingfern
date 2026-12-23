@@ -1,3 +1,4 @@
+import { serviceDrawing, serviceGuard } from './tree-latex-service';
 import { graphemePrefix } from './graphemes';
 import { morphologyView } from './morphology-view';
 import { displaySyntax, labelScript } from './theory-view';
@@ -43,7 +44,10 @@ function hanFonts(char: string) {
 
 function rtlText(run: string, script: 'Arabic' | 'Hebrew') {
   const font = script === 'Arabic' ? 'Amiri-Regular.ttf' : 'FreeSerif.ttf';
-  const directed = run.replace(/\p{Nd}+(?:[.,٫٬]\p{Nd}+)*/gu, digits => '\\beginL ' + digits + '\\endL{}');
+  // A literal middle dot in a Semitic root can break LaTeXiT’s MacRoman
+  // metadata block. Keep its Unicode value in the key and use a TeX slot here.
+  const directed = run.replace(/\p{Nd}+(?:[.,٫٬]\p{Nd}+)*/gu, digits => '\\beginL ' + digits + '\\endL{}')
+    .replace(/·/g, '\\char"00B7{}');
   return '{\\fontspec[Script=' + script + ']{' + font + '}\\LFrtl{' + unicodeHex(run) + '}{\\beginR ' + directed + '\\endR}}';
 }
 
@@ -108,8 +112,12 @@ function text(input: string) {
   // Keep the surrounding sentence editable even for a single rare kanji.
   const value = input.replace(/[\u1100-\u11ff\u3041-\u30ff]+/gu, run => run.normalize('NFC'))
     .replace(/[\u061c\u200b\u200e\u200f\u202a-\u202e\u2066-\u2069\ufeff]|(?<!\S)[\u200c\u200d]+(?!\S)/gu, '');
-  return value.split(/([\u3000-\u312f\u3400-\u9fff\u{20000}-\u{3347f}\uf900-\ufaff\ufe30-\ufe6f\uff01-\uff5d]|[\u1100-\u11ff\uff5e-\uff9f]+)/gu)
+  const code = value.split(/([\u3000-\u312f\u3400-\u9fff\u{20000}-\u{3347f}\uf900-\ufaff\ufe30-\ufe6f\uff01-\uff5d]|[\u1100-\u11ff\uff5e-\uff9f]+)/gu)
     .map((part, i) => i % 2 ? cjkText(part) : part && runText(part)).join('');
+  // Quartz re-encodes legacy subfonts (CJK, Cyrillic, accented Latin)
+  // when LaTeXiT redraws a page. Keep the editable native run for other hosts.
+  return /[^\x20-\x7e]/u.test(value) && !code.includes('\\LFword{') && !code.includes('\\LFglyph{')
+    ? '\\LFtext{' + unicodeHex(value) + '}{' + code + '}' : code;
 }
 
 type Tone = TreeLayout['nodes'][number]['tone'];
@@ -425,10 +433,24 @@ export function treeLatexPreamble(body: string) {
   return preamble.join('\n');
 }
 
-export function treeLatexDocument(tree: TreeDiagram | string, options?: LatexOptions) {
+// Display and Inline measure the body again in a bare article without the
+// user's packages. The rendered tree has no math baseline to measure there.
+export function treeLatexSnippet(body: string) {
+  return ['\\ifdefined\\latexitbox\\else', body, '\\fi'].join('\n');
+}
+
+export function treeLatexDocument(tree: TreeDiagram | string, options?: LatexOptions & { serviceLayout?: TreeLayout }) {
   const body = typeof tree === 'string' ? tree : treeLatex(tree, options);
+  let service = '';
+  if (options?.serviceLayout && typeof document !== 'undefined') {
+    try { service = serviceDrawing(options.serviceLayout); }
+    catch { /* Canvas readback may be blocked. Preserve the editable document. */ }
+  }
   // LaTeXiT re-inserts the PDF into an indented article paragraph before
-  // cropping. Allow for the indent or the rightmost word can be cut off.
-  return ['% !TEX program = xelatex', '% !TEX encoding = UTF-8', '\\documentclass[border={20pt 6pt}]{standalone}',
-    treeLatexPreamble(body), '\\begin{document}', body, '\\end{document}', ''].join('\n');
+  // cropping. Leave space on both axes for indentation and rounding of the
+  // viewport, or an overhanging label can force a blank first page.
+  return ['% !TEX program = xelatex', '% !TEX encoding = UTF-8',
+    (service ? serviceGuard : '') + '\\documentclass[border={20pt 20pt}]{standalone}',
+    treeLatexPreamble(body), '\\begin{document}',
+    treeLatexSnippet(body), '\\end{document}', ...(service ? [service] : []), ''].join('\n');
 }

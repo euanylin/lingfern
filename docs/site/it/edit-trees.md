@@ -8,6 +8,8 @@ description: "Sposta un nodo, controlla la struttura e conserva una copia modifi
 3. Premi **Salva** e assegna un nome riconoscibile. Ritrova l’albero nella cronologia in alto in [Biblioteca](https://lingfern.com/library).
 4. Premi **Esporta**. Scegli JSON per continuare a modificare, SVG, PNG o PDF per le diapositive e LaTeX per un articolo. I nomi di file lunghi vengono abbreviati e completati con un breve codice. Puoi cambiare il nome prima di salvare senza modificare l’albero.
 
+Compila il file `.tex` con XeLaTeX. Per un articolo, copia separatamente il preambolo e il codice dell’albero.
+
 ## Verificare uno spostamento {#check}
 
 Nell’albero a costituenti attiva **Frecce di movimento** in **Stile** per controllare la traccia e il punto di arrivo. In quello delle dipendenze uno spostamento cambia la testa e conserva l’ordine delle parole.

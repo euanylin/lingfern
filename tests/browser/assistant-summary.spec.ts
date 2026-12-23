@@ -174,6 +174,54 @@ test('one Worker endpoint is shown and copied by the summary, setup view and inv
   expect(await page.locator('#mcp').innerHTML()).not.toContain(invite.ticket);
 });
 
+test('a single native agent is ready without a picker and keeps its model when only Reading changes', async({page})=>{
+  await page.route('**/api/ai/agents?discover=1',route=>route.fulfill({json:{authorized:true,channels:[{
+    id:agentId,name:'Synthetic',models:[{agent:'external',model:'ready'},{agent:'external',model:'review'}],
+  }]}}));
+  await page.goto('/settings/assistant');
+  const defaults=page.locator('.api-defaults .setting-trigger');
+  await expect(defaults.first()).toHaveAttribute('data-value','mcp/external/ready');
+  const saved=()=>page.evaluate(async()=>{
+    const {readApiSettings}=await import('/src/data/apiSettings.ts' as string);
+    return readApiSettings('local-guest');
+  });
+  expect(await saved()).toBeUndefined();
+  await defaults.nth(2).click();
+  await page.getByRole('option',{name:/review/}).click();
+  await expect(defaults.nth(2)).toHaveAttribute('data-value','mcp/external/review');
+  await expect(defaults.first()).toHaveAttribute('data-value','mcp/external/ready');
+  expect(await saved()).toMatchObject({defaultModel:'mcp/external/ready',choices:{reading:'mcp/external/review'}});
+});
+
+test('the original tab remembers a pending invitation across reload, including concurrent clients', async({page})=>{
+  const channels:{id:string;name:string;paired:true;models:{agent:string;model:string}[]}[]=[];
+  const tasks:string[]=[];
+  await page.addInitScript(()=>Object.defineProperty(navigator,'clipboard',{value:{writeText:async()=>{}}}));
+  await page.route('**/api/ai/agents/pair/*',route=>{tasks.push(route.request().url());return route.abort();});
+  await page.route('**/api/ai/agents?discover=1',route=>route.fulfill({json:{authorized:false,channels,pairing:true}}));
+  await page.route('**/api/ai/agents/pair',route=>route.fulfill({json:{created:true,id:agentId}}));
+  await page.goto('/settings/assistant');
+  const agent=page.locator('.agent-settings');
+  await agent.locator('summary').click();
+  await agent.getByRole('button',{name:'复制接入提示词'}).click();
+  await expect(agent.getByRole('button',{name:'已复制',exact:true})).toBeVisible();
+  await page.locator('.settings-subheading .about-back').click();
+  const status=page.locator('#mcp .assistant-agent-state');
+  await expect(status).toContainText('正在等待 Agent');
+  channels.push({id:keyId,name:'Synthetic',paired:true,models:[{agent:'external',model:'other'}]});
+  await page.reload();
+  await expect(status).toContainText('正在等待 Agent');
+  channels.push({...channels[0],id:agentId,models:[{agent:'external',model:'intended'}]});
+  await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
+  await expect(page.locator('#mcp .assistant-model')).toHaveText('intended');
+  await expect(status).toContainText('已连接');
+  channels.pop();
+  await page.reload();
+  await expect(status).toContainText('请选择 Agent');
+  await expect(page.locator('#mcp')).toContainText('模型不可用');
+  expect(tasks).toEqual([]);
+});
+
 test('mixed assignments stay readable in every language with long credentials, narrow screens and RTL', async({page})=>{
   test.setTimeout(90000);
   const {state}=await mockDirectory(page);

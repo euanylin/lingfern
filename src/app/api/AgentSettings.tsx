@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
-import setupPrompt from '../../../docs/lingfern-agent.en.md?raw';
 import runnerUrl from '../../../scripts/lingfern-agent.py?url';
+import { setupPrompt } from './agentPrompt';
 import { messages } from '../../locales';
-import { agentLabel, apiFeatures, effectiveApiModel } from '../../shared/apiSettings';
+import { agentLabel, apiFeatures, effectiveApiModel, type ApiFeature } from '../../shared/apiSettings';
 import type { Locale } from '../../shared/locale';
 import { CopyField } from '../CopyField';
 import { McpSection, type McpLayout } from './McpSection';
@@ -16,7 +16,7 @@ import type { useApiSettings } from './useApiSettings';
 
 type Discovery=ReturnType<typeof useApiSettings>['discovery'];
 
-function AgentPrompt({locale,t,discovery}:{locale:Locale;t:WritingCopy;discovery:Discovery}) {
+function AgentPrompt({locale,t,discovery,feature}:{locale:Locale;t:WritingCopy;discovery:Discovery;feature?:ApiFeature}) {
   const [status,setStatus]=useState<'pending'|'copied'|'manual'|'failed'>();
   const [manual,setManual]=useState('');
   const fallback=useRef<HTMLTextAreaElement>(null);
@@ -39,9 +39,8 @@ function AgentPrompt({locale,t,discovery}:{locale:Locale;t:WritingCopy;discovery
       const ticket=discovery.pairing?crypto.randomUUID():undefined;
       const target={site:endpoint.origin,endpoint:endpoint.href,locale};
       const invite=ticket?{...target,ticket,runner:new URL(runnerUrl,location.origin).href,sha256:__LINGFERN_AGENT_DIGEST__}:target;
-      const header=ticket?'One-use invitation. Keep it private.':'No ticket. Use only the native OAuth MCP route.';
-      const text=header+'\n\n```js\nconst invite = '+JSON.stringify(invite)+'\n```\n\n'+setupPrompt;
-      const pending=ticket?discovery.invite(ticket):Promise.resolve();
+      const text=setupPrompt(invite);
+      const pending=discovery.invite(ticket,feature);
       // WebKit needs the clipboard operation to start within the click.
       // Do not commit the invitation before the server has accepted it.
       const clipboard=navigator.clipboard;
@@ -75,18 +74,32 @@ export function AgentSettings({ locale, api, t, onDone, layout }: {
   const [error,setError]=useState(false);
   const {session,modelId,switching,discovery}=api;
   const selected=api.active?.item.provider==='mcp'?api.active.id:undefined;
-  const shared=selected && apiFeatures.every(feature=>effectiveApiModel(api.value,feature)===selected);
+  const shared=selected && apiFeatures.every(feature=>(effectiveApiModel(api.value,feature) ?? api.automatic)===selected);
   const initialOpen=useRef(layout==='rail' || !!agentLabel(modelId) && !api.active);
   const [open,setOpen]=useState(initialOpen.current);
-  const {channels,paused,failed,check,pairing,waiting}=discovery;
-  const prompt = !paused && !failed && <AgentPrompt key={locale+(session?.id??'')} t={t} locale={locale} discovery={discovery}/>;
+  const {channels,paused,failed,check,pairing,waiting,joined}=discovery;
+  const prompt = !paused && !failed && <AgentPrompt key={locale+(session?.id??'')} t={t} locale={locale} discovery={discovery} feature={api.feature}/>;
+  const awaitingPair=useRef(false);
+  useEffect(()=>{
+    if (waiting) awaitingPair.current=true;
+    else if (!joined && !failed) awaitingPair.current=false;
+    else if (joined && awaitingPair.current && selected) {
+      awaitingPair.current=false;
+      onDone?.();
+    }
+  },[waiting,joined,failed,selected,onDone]);
   // OAuth may finish in another device without a window focus event.
   useEffect(()=>{
-    if (!open || paused || session) return;
+    if (!open || paused || session || waiting || failed) return;
     check();
-    const timer=setInterval(check,8000);
-    return ()=>clearInterval(timer);
-  },[open,paused,session,check]);
+    let checks=0;
+    const poll=()=>{
+      check();
+      timer=setTimeout(poll,++checks<10 ? 1000 : 8000);
+    };
+    let timer=setTimeout(poll,1000);
+    return ()=>clearTimeout(timer);
+  },[open,paused,session,waiting,failed,check]);
 
   return <McpSection layout={layout} className="agent-settings" title={t.agentTitle} open={initialOpen.current} onExpandedChange={setOpen}
     pendingContent={discovery.watching && !discovery.checked && !paused && !failed && navigator.onLine}
@@ -95,7 +108,7 @@ export function AgentSettings({ locale, api, t, onDone, layout }: {
       {!session && <>
         {!paused && <p className="muted">{pairing?t.agentPairGuide:t.agentGuide}</p>}
         {discovery.checked && <CopyField text={mcpEndpoint().href} labels={messages('mcpSettings')[locale]}/>}
-        {(paused || failed) && <button type="button" className="button" onClick={paused?discovery.reconnect:check}>{t.connect}</button>}
+        {(paused || failed) && <button type="button" className="button" onClick={paused?()=>discovery.reconnect(api.feature):check}>{t.connect}</button>}
         {failed && <p className="error" role="alert">{t.agentConnection}</p>}
         {prompt}
       </>}
@@ -103,7 +116,10 @@ export function AgentSettings({ locale, api, t, onDone, layout }: {
       {(channels.length>1 || !session && channels.length>0) && <SettingsPicker variant="field" floating menuAlign="end"
         label={t.agentTitle} value={session?.id??''} display={session?.name??t.agentTitle} disabled={switching}
         options={channels.map(row=>({value:row.id,label:row.paired?row.name:row.name+' · '+row.id.slice(0,8)}))}
-        onChange={discovery.choose}/>}
+        onChange={id=>{
+          setError(false);
+          void discovery.choose(id,api.feature).catch(()=>setError(true));
+        }}/>}
       {session && <>
         {failed && <p className="error" role="alert">{t.agentConnection}</p>}
         {channels.length === 1 && <bdi className="agent-client">{session.name}</bdi>}

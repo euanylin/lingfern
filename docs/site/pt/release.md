@@ -21,7 +21,7 @@ A solicitação de publicação de site autoriza esta sequência. Execute os che
 
 Para trabalho de documentação fora do build e dos ativos servidos do site, use os [testes do repositório](../../../tests/repository.test.mjs). Uma publicação de fonte independente exige seu próprio escopo autorizado. A exceção main-check abaixo é limitada à sequência de lançamento verificada do site.
 
-O [texto de configuração do agente](../../../docs/lingfern-agent.en.md) está incluído nas Configurações. [Sobre, os créditos e as descrições traduzidas da página](../../../docs/development.md#guides-and-about) também estão disponíveis no site, assim como as notificações abaixo de `public/`.
+As configurações geram [instruções de conexão](../../../src/app/api/agentPrompt.ts) com base nos métodos disponíveis. A compilação extrai o conector HTTP dos clientes hospedados do [guia do agente](../../../docs/lingfern-agent.en.md). [Sobre, os créditos e as descrições traduzidas da página](../../../docs/development.md#guides-and-about) também estão disponíveis no site, assim como as notificações abaixo de `public/`.
 
 Mantenha Checks e Deploy desativados no GitHub. Preserve seus [guardas de verificação](../../../tests/ci-verification.test.mjs) e utilize segredos com princípio de menor privilégio. A ativação, dispatch ou reexecução de um workflow exige autorização explícita de mantenedor. Utilize `[skip ci]` como guarda adicional no commit.
 

@@ -38,7 +38,7 @@
     "slug": "guide",
     "group": "start",
     "kind": "reference",
-    "updated": "2026-12-22",
+    "updated": "2026-12-23",
     "related": [
       "first-steps",
       "offline-resources",
@@ -265,7 +265,7 @@
     "slug": "edit-trees",
     "group": "tree",
     "kind": "tutorial",
-    "updated": "2026-12-22",
+    "updated": "2026-12-23",
     "related": [
       "syntax",
       "morphology",
@@ -277,7 +277,7 @@
     "slug": "structure-tree",
     "group": "tree",
     "kind": "reference",
-    "updated": "2026-12-22",
+    "updated": "2026-12-23",
     "related": [
       "syntax",
       "morphology",
@@ -285,7 +285,7 @@
     ],
     "source": "docs/structure-tree.md",
     "original": "zh-Hans",
-    "digest": "6c09fdd943f74c3a0a9f98042941d9bb088bfbe48070008918c6be3b717880c7",
+    "digest": "e71d9893d0bb742c7d52fd17b5ad76791c171f54dbbcc21c3bcb6ac1c3e07a45",
     "title": "结构树",
     "description": "从句子、括号记法和单词建树，比较不同理论和读法，编辑节点并保存或导出分析。"
   },
@@ -539,7 +539,7 @@
     "slug": "writing",
     "group": "writing",
     "kind": "reference",
-    "updated": "2026-12-22",
+    "updated": "2026-12-23",
     "related": [
       "word",
       "writing-docx",
@@ -547,7 +547,7 @@
     ],
     "source": "docs/writing.md",
     "original": "en",
-    "digest": "d74771f6be4fdc7728a85e6d67c8ed07a73b2bd61a6d953e133ae87d6eb0b03b",
+    "digest": "ce516a5deac903434071e4140356decd9d2b0530d010f7cfae7caf8138d40e17",
     "title": "Writing workspace",
     "description": "Explore the editor, file storage, revisions, sync, models, writing skills and external tools."
   },
@@ -582,7 +582,7 @@
     "slug": "external-agent",
     "group": "ai",
     "kind": "tutorial",
-    "updated": "2026-12-22",
+    "updated": "2026-12-23",
     "related": [
       "api",
       "mcp-clients",
@@ -606,7 +606,7 @@
     "slug": "mcp-clients",
     "group": "ai",
     "kind": "reference",
-    "updated": "2026-12-22",
+    "updated": "2026-12-23",
     "related": [
       "external-agent",
       "agent-setup",
@@ -614,7 +614,7 @@
     ],
     "source": "docs/mcp-clients.md",
     "original": "en",
-    "digest": "f042fd2775c1d1109b40569bb707d5d11788f945788a5eb9e3d4c67e1ddbb5ec",
+    "digest": "31690507e865e81bb64faceb55e7821e68722f9ab4438c06c2d73ec515904b5c",
     "title": "Connecting MCP clients",
     "description": "Connect an MCP client, check scopes and distinguish paired website tasks from shared practice snapshots."
   },
@@ -622,14 +622,14 @@
     "slug": "agent-setup",
     "group": "ai",
     "kind": "reference",
-    "updated": "2026-12-21",
+    "updated": "2026-12-23",
     "related": [
       "external-agent",
       "mcp-clients"
     ],
     "source": "docs/lingfern-agent.en.md",
     "original": "en",
-    "digest": "7e4cbf5058b229632267e58dfddd7973cffd31115194f2a2413556bd6e1a2494",
+    "digest": "23b6a62d98a48a1923f307ee09bd5305950d0b241b752f9d143fed65ea70ed5d",
     "title": "External client pairing instructions",
     "description": "Understand what a pairing invitation contains and how an external client receives a task and returns a reply."
   },
@@ -721,14 +721,14 @@
     "slug": "release",
     "group": "development",
     "kind": "reference",
-    "updated": "2026-12-22",
+    "updated": "2026-12-23",
     "related": [
       "development",
       "project-backups"
     ],
     "source": "docs/release-runbook.md",
     "original": "en",
-    "digest": "94d96d50aca437907391387d0ca5a94d4e09a0bdbac2be86f64818f8cd7441fc",
+    "digest": "fdaf444396f7550eaf185533cff5570d2fbfd95b125e3e6edb787302d5f89f65",
     "title": "Release and recovery",
     "description": "Check authorisation, preparation, deployment evidence, source synchronisation and recovery boundaries."
   },

@@ -21,7 +21,7 @@ Permintaan publikasi situs web mengizinkan urutan ini. Jalankan periksa lokal ya
 
 Untuk pekerjaan dokumentasi saja di luar pembangunan dan aset yang disajikan di situs web, gunakan [uji coba repositori](../../../tests/repository.test.mjs). Publikasi sumber yang independen membutuhkan cakupan yang diizinkan secara khusus. Kecuali utama di bawah ini dibatasi pada urutan rilis situs web yang telah diverifikasi.
 
-Teks [pengaturan agent](../../../docs/lingfern-agent.en.md) tersedia di Pengaturan. [Informasi tentang aplikasi, kredit, dan deskripsi halaman terjemahan](../../../docs/development.md#guides-and-about) juga disediakan bersama situs, seperti peringatan di bawah `public/`.
+Pengaturan membuat [petunjuk koneksi](../../../src/app/api/agentPrompt.ts) sesuai metode yang tersedia. Proses build mengambil konektor HTTP untuk klien yang dihosting dari [panduan agen](../../../docs/lingfern-agent.en.md). [Informasi tentang aplikasi, kredit, dan deskripsi halaman terjemahan](../../../docs/development.md#guides-and-about) juga disediakan bersama situs, seperti peringatan di bawah `public/`.
 
 Jaga Checks dan Deploy dinonaktifkan di GitHub. Simpan [pengawasan verifikasi](../../../tests/ci-verification.test.mjs) dan gunakan rahasia dengan prinsip minimum hak akses. Pemenuhan, pengiriman, atau pengulangan workflow memerlukan otorisasi eksplisit dari pengelola. Gunakan `[skip ci]` sebagai pengawasan komit di tambahan.
 

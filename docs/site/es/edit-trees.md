@@ -8,6 +8,8 @@ description: "Mueve un nodo y guarda tanto una copia editable como una imagen pa
 3. Pulsa **Guardar** y elige un nombre reconocible. Busca el árbol en el historial de la parte superior de [Biblioteca](https://lingfern.com/library).
 4. Pulsa **Exportar**. Elige JSON para seguir editando, SVG, PNG o PDF para diapositivas y LaTeX para un artículo. Si el nombre de archivo sugerido es largo, se abrevia y se le añade un código. Puedes cambiarlo antes de guardar sin modificar el árbol.
 
+Compila el archivo `.tex` con XeLaTeX. Para incluir el árbol en un artículo, copia por separado el preámbulo y el código del árbol.
+
 ## Comprobar un desplazamiento {#check}
 
 En el árbol de constituyentes activa **Flechas de movimiento** dentro de **Estilo** para revisar la huella y el destino. En un árbol de dependencias, mover un elemento cambia el núcleo y mantiene el orden de las palabras.

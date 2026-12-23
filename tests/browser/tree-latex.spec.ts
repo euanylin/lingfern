@@ -24,6 +24,34 @@ async function checkTex(info: TestInfo, name: string, searchable = '') {
   }));
 }
 
+// Replay the two extra documents LaTeXiT creates without the tree preamble.
+// Display measures in an lrbox. The macOS text service wraps the full input.
+async function checkLatexitHosts(info: TestInfo, name: string, doc: string) {
+  const run = promisify(execFile);
+  const body = doc.split('\\begin{document}')[1].split('\\end{document}')[0];
+  const cwd = info.outputPath('latexit');
+  await mkdir(cwd, { recursive: true });
+  const service = ['\\documentclass{article}', '\\usepackage[usenames]{color}', '\\usepackage{amssymb,amsmath}',
+    '\\pagestyle{empty}', '\\begin{document}', doc, '\\end{document}'].join('\n');
+  const baseline = ['\\documentclass{article}', '\\newsavebox{\\latexitbox}', '\\begin{lrbox}{\\latexitbox}',
+    '$\\displaystyle ' + body + '$', '\\end{lrbox}', '\\pagestyle{empty}\\begin{document}OK\\end{document}'].join('\n');
+  for (const [kind, source] of [['baseline', baseline], ['service', service], ['editor', doc]]) {
+    const job = 'latexit-' + kind + '-' + name;
+    await writeFile(info.outputPath('latexit', job + '.tex'), source);
+    await run('pdflatex', ['-no-shell-escape', '-interaction=nonstopmode', '-halt-on-error', job + '.tex'], { cwd, timeout:60_000 });
+    const log = await readFile(info.outputPath('latexit', job + '.log'), 'utf8');
+    expect(log, job).not.toMatch(/Missing character:|Overfull \\[hv]box/);
+    expect(log, job).toMatch(/Output written on .*\.pdf \(1 page/);
+    const { stdout } = await run('pdftotext', ['-raw', job + '.pdf', '-'], { cwd });
+    if (kind === 'baseline') expect(stdout.trim()).toBe('OK');
+    else {
+      expect(stdout.trim().length, job).toBeGreaterThan(0);
+      expect(stdout, job).not.toMatch(/documentclass|standalone|usepackage/);
+      if (name === 'syntax-zh') expect(stdout, job).toContain('小明');
+    }
+  }
+}
+
 // ctexart owns the CJK environment and the LuaTeX-ja font interface. Assert
 // that the host's Chinese prose still uses the same family after the tree.
 function chinesePaper(doc: string) {
@@ -62,14 +90,14 @@ test('copy exports a snippet independently of file naming and download wraps it 
   const dialog = await selectLatex(page);
   const copy = dialog.getByRole('button', { name: '复制 LaTeX 代码' });
   await dialog.getByRole('textbox').fill('bad/name');
-  await expect(dialog.getByText(/LaTeXiT/)).toBeVisible();
+  await expect(dialog.locator('.tree-latex-hint')).toContainText('XeLaTeX');
   await dialog.getByRole('button', { name: '复制导言区' }).click();
   const preamble = await page.evaluate(() => sessionStorage.getItem('test-clipboard'));
   expect(preamble).toBe('\\usepackage{forest}\n\\useforestlibrary*{linguistics}');
   await copy.click();
   await expect(dialog.getByRole('status')).toHaveText('已复制');
   const snippet = await page.evaluate(() => sessionStorage.getItem('test-clipboard'));
-  expect(snippet).toMatch(/^\\begin\{forest\}[\s\S]*Kim[\s\S]*sleeps[\s\S]*\\end\{forest\}$/);
+  expect(snippet).toMatch(/^\\ifdefined\\latexitbox\\else\n\\begin\{forest\}[\s\S]*Kim[\s\S]*sleeps[\s\S]*\\end\{forest\}\n\\fi$/);
   const download = dialog.getByRole('button', { name: '下载' });
   await download.click();
   await expect(dialog.getByRole('textbox')).toHaveAttribute('aria-invalid', 'true');
@@ -99,7 +127,7 @@ test('copy failure leaves export usable, and the legacy clipboard works inside t
     document.execCommand = command => {
       const field = document.activeElement;
       return command === 'copy' && field instanceof HTMLTextAreaElement && !!field.closest('dialog') &&
-        field.value.startsWith('\\begin{forest}') && field.selectionEnd === field.value.length;
+        field.value.startsWith('\\ifdefined\\latexitbox\\else\n\\begin{forest}') && field.selectionEnd === field.value.length;
     };
   });
   await copy.click();
@@ -129,6 +157,8 @@ test('built app copies and downloads dependency code while offline', async ({ br
     await expect(page.getByRole('checkbox', { name: '移位箭头' })).toHaveCount(0);
     const dialog = await selectLatex(page);
     await dialog.getByRole('button', { name: '复制导言区' }).click();
+    // The CJK selection layer waits for offline font loading before copying.
+    await expect(dialog.getByRole('status')).toHaveText('已复制');
     const preamble = await page.evaluate(() => sessionStorage.getItem('test-clipboard'));
     expect(preamble).toContain('\\usepackage{CJKutf8}');
     expect(preamble).not.toMatch(/documentclass|\\begin\{document\}|语言学/);
@@ -141,6 +171,11 @@ test('built app copies and downloads dependency code while offline', async ({ br
     expect(doc).toMatch(/^% !TEX program = xelatex\n% !TEX encoding = UTF-8\n/);
     expect(doc).toContain(preamble + '\n\\begin{document}\n' + snippet);
     expect(doc).toContain('\\usepackage{xeCJK}');
+    expect(doc).toContain('\\ifdefined\\latexitbox\\else');
+    expect(doc).toContain('/CIDToGIDMap /Identity');
+    // The hidden text starts inside the ink, so a tight crop retains 她.
+    expect(doc).toContain('3 Tr 0.8 0 0 .74 0.1 .25 Tm <5979>');
+    expect(doc).toContain('\\LFservice\n\\ifdefined\\pdfobj');
     expect(doc).toContain('\\usepackage{tikz-dependency}');
     expect(doc).toContain(snippet);
   } finally { await page.close(); }
@@ -171,6 +206,8 @@ test('all languages fit the LaTeX actions at touch width and copy morphology', a
       const copy = dialog.getByRole('button', { name: pack.treeDiagram.copyLatex, exact: true });
       await expect(copy).toBeVisible();
       await expect(dialog.getByRole('button', { name: pack.treeDiagram.copyPreamble, exact: true })).toBeVisible();
+      expect(pack.treeDiagram.latexHint).toContain('XeLaTeX');
+      expect(pack.treeDiagram.latexHint).not.toMatch(/TeXShop|LaTeXiT/i);
       await expect(dialog.getByText(pack.treeDiagram.latexHint)).toBeVisible();
       await expect(dialog.getByRole('button', { name: pack.treeDiagram.downloadTex, exact: true })).toBeVisible();
       expect(await dialog.evaluate(el => el.scrollWidth <= el.clientWidth && Array.from(el.querySelectorAll('.offline-remove-dialog-actions button')).every(b =>
@@ -188,7 +225,7 @@ test('all languages fit the LaTeX actions at touch width and copy morphology', a
       if (['zh-Hans', 'ar', 'de', 'en'].includes(locale)) await dialog.screenshot({ path: info.outputPath(locale + '.png') });
       await copy.tap();
       await expect(dialog.getByRole('status')).toHaveText(pack.treeDiagram.latexCopied);
-      expect(await page.evaluate(() => sessionStorage.getItem('test-clipboard'))).toMatch(/^\\begin\{forest\}[\s\S]*ungrammatically\\\\/);
+      expect(await page.evaluate(() => sessionStorage.getItem('test-clipboard'))).toMatch(/^\\ifdefined\\latexitbox\\else\n\\begin\{forest\}[\s\S]*ungrammatically\\\\/);
     } finally { await page.close(); }
   }
 });
@@ -327,6 +364,7 @@ test('TeX Live compiles downloads for every analysis language in all three engin
           expect(doc).not.toContain('\\RequireTUTeX');
           expect(doc).toContain('\\begin{' + (kind === 'styled' ? 'tikzpicture' : kind === 'dependency' ? 'dependency' : 'forest') + '}');
           await checkTex(info, name);
+          await checkLatexitHosts(info, name, doc);
           if (kind === 'styled' || ['zh', 'ja', 'ko'].includes(language)) {
             await writeFile(info.outputPath('ctex-' + name + '.tex'), chinesePaper(doc));
             await checkTex(info, 'ctex-' + name);
