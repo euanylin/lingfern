@@ -1,56 +1,166 @@
 .tree-engine-choice {
-  grid-column:1/-1;
-  display:grid;
-  grid-template-columns:minmax(0,1fr);
-  gap:8px;
-  padding:8px;
-  overflow-wrap:anywhere;
+  container:tree-engine / inline-size;
+  display:grid; grid-template-columns:minmax(0,1fr); gap:8px;
+  min-width:0; font-size:.9375rem; line-height:1.45; overflow-wrap:anywhere;
 }
-.tree-engine-choice .setting {
-  min-width:0; min-height:44px; flex-wrap:wrap; gap:8px; margin:0; padding:0; border:0; background:none;
-  white-space:normal;
-}
-.tree-engine-choice .setting .setting-trigger {
-  flex:0 1 auto; min-width:min(100%,11rem); max-width:100%; text-align:start; gap:8px; justify-content:space-between;
-  margin-inline-start:auto; padding:8px 10px; background:var(--button-surface);
-}
-.tree-engine-choice .setting > span,
-.tree-engine-choice .setting-trigger > span:first-child {
-  min-width:0; max-width:100%; overflow:visible; overflow-wrap:anywhere; white-space:normal;
-}
+.offline-group-items:has(> .tree-engine-choice) { padding-block:12px 8px; }
+.offline-install .tree-engine-choice button { margin-block:0; }
 .tree-engine-choice p { margin:0; font-size:.875rem; line-height:1.5; }
-.tree-engine-choice .button { min-height:36px; padding:6px 10px; font-size:.875rem; }
-.tree-engine-auto {
-  display:flex; align-items:center; gap:9px; min-height:40px; font-size:.875rem;
-  line-height:1.4; cursor:pointer;
+.tree-engine-choice .button { min-height:40px; padding:8px 12px; font-size:.875rem; }
+.tree-engine-heading, .tree-engine-current, .tree-engine-status {
+  display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:6px 12px;
 }
-.tree-engine-auto:has(:disabled) { color:var(--muted); cursor:default; }
-.tree-engine-auto input[type=checkbox] { flex:none; width:18px; height:18px; margin:0; accent-color:var(--accent); }
+.tree-engine-heading :is(h3,h4) { margin:0; font:inherit; font-weight:600; color:var(--ink); }
+.tree-engine-heading > .muted { font-size:.84375rem; }
+.tree-engine-choice .setting {
+  min-width:0; min-height:0; margin:0; padding:0; border:0; background:none; white-space:normal;
+}
+.tree-engine-form { min-width:0; max-width:100%; margin-inline-start:auto; }
 .tree-engine-form .button {
-  display:flex; gap:8px; flex-wrap:wrap; font-weight:500; text-align:start;
+  display:flex; align-items:center; gap:8px; min-width:0; min-height:44px; font-weight:500; text-align:start;
+  --button-hover-transform:none; --button-press-transform:none;
 }
 .tree-engine-form .button > span:first-child { color:var(--muted); }
-.tree-engine-choice .setting-trigger-detail,
-.tree-engine-choice .setting-description,
-.tree-engine-choice .setting-option-detail {
-  font-size:.8125rem; color:var(--muted); display:block; font-weight:400;
-  line-height:1.4; margin-block-start:2px; white-space:normal;
+.tree-engine-form .button[aria-expanded=true] { --button-rest:var(--button-hover); }
+.tree-engine-controls { display:grid; grid-template-columns:minmax(0,1fr); gap:4px 28px; }
+.tree-engine-controls .setting > span { display:none; }
+.tree-engine-controls .setting .setting-trigger {
+  flex:1; min-width:0; max-width:100%; text-align:start; gap:10px; padding:10px 12px;
+  background:var(--button-surface); font-size:.9375rem;
+}
+.tree-engine-controls .setting-trigger > span:first-child {
+  display:flex; align-items:baseline; flex-wrap:wrap; flex:1; justify-content:space-between; gap:2px 10px;
+  min-width:0; overflow:visible; white-space:normal;
+}
+.tree-engine-choice .setting-chevron { width:18px; height:18px; background:none; }
+.tree-engine-choice :is(.setting-trigger-detail,.setting-option-detail) {
+  font-size:.8125rem; color:var(--muted); font-weight:400; white-space:normal;
 }
 .tree-engine-choice .setting-menu { width:min(19rem, calc(100vw - 24px)); }
 .tree-engine-choice .setting-menu .setting-choice {
   display:grid; grid-template-columns:16px minmax(0,1fr); gap:0 10px;
-  padding-block:8px; text-align:start; align-items:center; white-space:normal;
+  min-height:44px; padding-block:8px; text-align:start; align-items:center; white-space:normal;
 }
-.tree-engine-choice .setting-check { grid-row:1 / span 2; }
+.tree-engine-choice .setting-choice:has(.setting-option-detail) .setting-check { grid-row:1 / span 2; }
 .tree-engine-choice .setting-option-detail { grid-column:2; }
-.tree-engine-current, .tree-engine-status {
-  display:flex; flex-wrap:wrap; gap:6px 10px; align-items:center; justify-content:space-between;
+.tree-engine-auto {
+  display:flex; align-items:center; justify-content:space-between; gap:12px;
+  min-height:44px; padding-inline:10px; border-radius:var(--corner-radius); font-size:.875rem; cursor:pointer;
 }
-.tree-engine-current bdi { font-weight:500; }
-.tree-engine-current > .button:only-child { margin-inline-start:auto; }
-.tree-resources-list .tree-engine-choice {
-  border-block-end:1px solid var(--line); padding-block:4px 12px; margin-block-end:6px;
+.tree-engine-auto:has(:disabled) { color:var(--muted); cursor:default; }
+@media (forced-colors:none) {
+  .tree-engine-choice .tree-engine-auto input[role=switch] {
+    display:flex; width:40px; height:24px; padding:3px; border:0; border-radius:20px; background:var(--control);
+  }
+  .tree-engine-choice .tree-engine-auto input[role=switch]::before {
+    content:""; width:18px; height:18px; border-radius:50%; background:var(--bg);
+  }
+  .tree-engine-choice .tree-engine-auto input[role=switch]:checked { background:var(--accent); }
+  .tree-engine-auto input:checked::before { translate:16px; }
+  .tree-engine-auto input:dir(rtl):checked::before { translate:-16px; }
+}
+.tree-engine-choice .tree-engine-status { color:var(--warning); min-height:40px; }
+.tree-engine-current > div { flex:1 1 9rem; }
+.tree-engine-current bdi { font-weight:600; }
+.tree-engine-current > button { margin-inline-start:auto; }
+.tree-engine-current .muted, .tree-engine-choice .tree-engine-chain { font-size:.8125rem; }
+.tree-engine-note { padding:10px 12px; margin-block:4px; border-radius:calc(var(--corner-radius) * .7); background:var(--bg); }
+.tree-engine-note p { font-size:.8125rem; color:var(--muted); }
+.tree-engine-note p[role=status] { color:var(--ink); margin-bottom:3px; }
+.tree-packages { margin-block-start:6px; padding-block-start:14px; border-block-start:1px solid var(--line); }
+.tree-packages .tree-engine-heading { margin-bottom:8px; }
+.tree-packages .package-row.tree-package {
+  position:relative; gap:12px; min-height:50px; margin:0; padding:9px 10px;
+  background:transparent; border:0; border-radius:calc(var(--corner-radius) * .625); opacity:1;
+}
+.tree-packages .tree-package::after { content:none; }
+.tree-packages .tree-package > input[type=checkbox] {
+  width:18px; height:18px; border:0; background:var(--control);
+}
+.tree-packages .tree-package > input[type=checkbox]:checked {
+  background:var(--accent) var(--checkmark) center/14px no-repeat;
+}
+.tree-packages .package-row.tree-package[data-selected] { background:color-mix(in srgb,var(--accent) 9%,transparent); }
+.tree-packages .package-row.tree-package ~ .tree-package { margin-top:2px; }
+/* Let the notice use the gaps between rows. Both the triggering checkbox
+   and the dialog actions stay put when the user reverses the selection. */
+.tree-resources-list .tree-packages:has(.tree-storage) {
+  display:flex; flex-direction:column; min-height:min(24rem,100dvh - 24rem);
+}
+.tree-resources-list .tree-packages:has(.tree-storage) .tree-package ~ .tree-package { margin-block-start:auto; }
+.tree-package .package-title {
+  display:grid; flex:1; grid-template-columns:6rem minmax(0,1fr); align-items:baseline;
+  gap:2px 10px; font-size:.9375rem; font-weight:550;
+}
+.tree-package .package-title > bdi { justify-self:start; }
+.tree-package .package-title > span, .tree-package-info {
+  font-size:.8125rem; font-weight:400; color:var(--muted); hyphens:auto;
+}
+.tree-package-info {
+  display:flex; align-items:baseline; flex-wrap:wrap; justify-content:flex-end; max-width:40%;
+  gap:2px 12px; text-align:end; font-variant-numeric:tabular-nums;
+}
+.tree-package-info > bdi { min-width:5rem; white-space:nowrap; text-align:match-parent; }
+.tree-package-info .package-status { max-inline-size:none; }
+.tree-package[data-installed] .package-status { color:var(--success); }
+.tree-package[data-required] .tree-package-info { color:var(--accent); }
+.tree-package-zip { font-size:.75rem; }
+.tree-resources-list .tree-package[data-installed] > input:checked {
+  background:var(--success) var(--checkmark) center/14px no-repeat; border-color:transparent; border-radius:50%;
 }
 .tree-engine-repair { font-size:.875rem; }
-.tree-engine-repair summary { cursor:pointer; color:var(--muted); padding-block:6px; }
-.tree-engine-repair .button { margin:4px; margin-inline-start:0; max-width:100%; }
+.tree-engine-repair summary { cursor:pointer; color:var(--muted); min-height:44px; padding-block:10px; }
+.tree-engine-repair > div { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(15rem,100%),1fr)); gap:8px; }
+.tree-engine-repair .button {
+  display:flex; justify-content:space-between; align-items:baseline; flex-wrap:wrap; gap:4px 8px;
+  min-width:0; max-width:100%; text-align:start;
+}
+.tree-engine-repair .button > bdi { color:var(--muted); font-size:.8125rem; font-weight:400; }
+:root[data-keyboard-input] .offline-install .tree-engine-choice :is(input,button:not([role=option]),summary) {
+  scroll-margin-block:88px calc(var(--mobile-nav-height,0px) + var(--offline-action-height,64px) + 56px);
+}
+@container tree-engine (min-width:38rem) {
+  .tree-engine-controls { grid-template-columns:minmax(0,1fr) minmax(0,1fr); }
+}
+@container tree-engine (max-width:27rem) {
+  .tree-resources-list .tree-packages:has(.tree-storage) { min-height:min(28rem,100dvh - 23rem); }
+  .tree-packages .package-row.tree-package { gap:9px; padding:9px 6px; }
+  .tree-package .package-title { grid-template-columns:minmax(0,1fr); }
+  .tree-package-info { display:grid; grid-template-columns:minmax(0,1fr); }
+  .tree-package-info:has(.tree-package-zip) { grid-template-columns:minmax(0,1fr) auto; gap:2px 5px; }
+  .tree-package-info > span:not(.tree-package-zip) { grid-column:1/-1; }
+  .tree-package-info .tree-package-zip { grid-column:1; }
+  .tree-package-info > bdi { min-width:0; }
+  .tree-engine-controls .setting-trigger > span:first-child { column-gap:8px; }
+}
+@media (max-width:600px) {
+  .offline-group-items:has(> .tree-engine-choice) { margin-inline-start:0; }
+}
+@media (max-height:750px) {
+  .tree-resources-list .tree-packages { margin-block-start:2px; padding-block-start:10px; }
+  .tree-resources-list .tree-packages .package-row.tree-package { min-height:44px; padding-block:6px; }
+}
+@media (pointer:coarse) {
+  .tree-engine-choice .button { min-height:44px; }
+}
+@media (hover:hover) and (pointer:fine) {
+  :where(:root:not([data-touch-input])) .tree-engine-controls .setting .setting-trigger:enabled:hover { background:var(--button-hover); }
+  :where(:root:not([data-touch-input])) .tree-engine-choice :is(.tree-engine-auto,.tree-package):has(input:enabled):hover { background:var(--interactive-hover); }
+}
+.tree-engine-controls .setting .setting-trigger:enabled:is([data-touch-active],[aria-expanded=true]),
+:where(:root:not([data-pointer-input])) .tree-engine-controls .setting .setting-trigger:focus-visible { background:var(--button-hover); text-decoration:none; }
+.tree-engine-choice :is(.tree-engine-auto,.tree-package)[data-touch-active]:has(input:enabled) { background:var(--interactive-hover); }
+:where(:root:not([data-pointer-input])) .tree-engine-choice :is(.tree-engine-auto,.package-row.tree-package):has(input:focus-visible) {
+  background:var(--selection);
+}
+.tree-engine-choice input[type=checkbox]:focus-visible { outline:0; }
+:where(:root:not([data-pointer-input])) .tree-engine-choice summary:focus-visible {
+  outline:2px solid var(--focus); outline-offset:2px;
+}
+@media (prefers-reduced-motion:no-preference) {
+  .tree-engine-choice :is(.tree-engine-auto,.setting-trigger,.tree-package) { transition:background-color 160ms ease; }
+  :root[data-pointer-input] .tree-engine-auto input::before { transition:translate 180ms var(--motion-out); }
+}
+:root[data-keyboard-input] .tree-engine-choice :is(.tree-storage,.setting-chevron,.setting-menu,.setting-trigger,.tree-package,.tree-engine-auto,input) {
+  transition:none;
+}

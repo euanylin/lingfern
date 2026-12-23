@@ -1175,6 +1175,12 @@
   },
   "offlineInstall": {
     "engine": {
+      "packs": "離線資源",
+      "libraryPacks": "所有樹型的資源",
+      "tagging": "詞性標註",
+      "requires": "需要 {parser}",
+      "included": "自動勾選",
+      "optional": "選用",
       "title": "英文剖析演算法",
       "algorithm": "演算法",
       "automatic": "自動選用已安裝且準確度最高的演算法",

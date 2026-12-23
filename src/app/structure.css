@@ -295,28 +295,15 @@
 }
 .tree-resources-dialog[open] {
   display:flex; flex-direction:column; gap:12px; padding:clamp(16px,4vw,24px);
-  width:min(34rem,calc(100% - 32px)); max-height:calc(100dvh - 32px);
+  width:min(36rem,calc(100% - 32px)); max-height:calc(100dvh - 32px);
   overflow-wrap:anywhere; overscroll-behavior:contain;
 }
 .tree-resources-dialog .tree-shortcuts-heading h2 { font-size:1.15rem; }
-.tree-resources-dialog p { margin:0; font-size:.875rem; line-height:1.5; }
-.tree-resources-dialog #tree-resources-hint { margin-block-end:10px; }
+.tree-resources-dialog > p, .tree-resources-list > p { margin:0; font-size:.875rem; line-height:1.5; }
+.tree-resources-list > p { margin-block-end:12px; }
 .tree-resources-list {
   overflow:auto; min-height:min(112px,32dvh); overscroll-behavior:contain;
   padding:4px; margin-inline:-4px; scroll-padding-block:4px;
-}
-.tree-resources-list .package-row {
-  margin:0; padding:10px 8px; min-height:54px; line-height:1.45;
-  background:transparent; border-radius:calc(var(--corner-radius) / 2);
-}
-.tree-resources-list .package-row:has(input:disabled) { cursor:default; }
-.tree-resources-list .package-row:not([data-installed]):has(input:checked) { background:var(--selection); }
-.tree-resources-list .package-row[data-installed] .package-status { color:var(--success); }
-.tree-resources-list .package-row + .package-row { margin-block-start:4px; }
-.tree-resources-list .package-title { flex:1; hyphens:auto; }
-.tree-resources-list .package-status { flex:none; font-variant-numeric:tabular-nums; }
-@media(hover:hover) and (pointer:fine) {
-  .tree-resources-list .package-row:has(input:enabled):hover { background:var(--interactive-hover); }
 }
 .tree-resources-actions {
   display:flex; justify-content:space-between; flex-wrap:wrap; gap:8px;
@@ -335,7 +322,6 @@
 }
 @media (max-width:480px) {
   .tree-resources-dialog[open] { gap:8px; }
-  .tree-resources-list .package-row { gap:8px; padding:8px; }
   .tree-resources-actions { flex-wrap:nowrap; padding-block-start:12px; }
   .tree-resources-actions button { padding-inline:10px; hyphens:auto; }
   .tree-resources-actions .button { flex:none; max-inline-size:40%; }

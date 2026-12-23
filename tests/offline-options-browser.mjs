@@ -13,18 +13,25 @@ try {
   const search = page.getByRole('textbox', { name: '搜索内容' });
   await search.fill('结构树');
   const trees = catalogue.offline.groups.filter(group => group.id.startsWith('tree-'));
-  const titles = groups => groups.map(group => zh.offlineInstall.names[group.id]);
-  await expect(page.locator('.package-title')).toHaveText(titles(trees));
-  const direct = page.locator('.package-row').filter({ hasText: '无 ZIP 包' });
-  await expect(direct.locator('.package-title')).toHaveText(titles(trees.filter(group =>
-    !catalogue.downloads.packs.some(pack => pack.id === group.id && pack.version === group.version))));
+  await expect(page.locator('.package-row')).toHaveCount(trees.length);
+  for (const group of trees) {
+    const name = zh.offlineInstall.names[group.id];
+    const checkbox = page.getByRole('checkbox', { name, exact: true });
+    const row = page.locator('.package-row').filter({ has: checkbox });
+    const hasZip = catalogue.downloads.packs.some(pack => pack.id === group.id && pack.version === group.version);
+    const model = await row.locator('.package-title bdi').innerText();
+    assert(model && name.includes(model));
+    await expect(row.locator('.tree-package-zip')).toHaveCount(hasZip ? 1 : 0);
+    if (!hasZip) await expect(checkbox).toHaveAccessibleDescription(/无 ZIP 包/u);
+  }
   await search.fill('WordNet');
   await expect(page.locator('.package-title')).toHaveText(['英英词典']);
   await search.fill('');
   const closed = page.locator('.offline-source-group-toggle[aria-expanded=false]');
   while (await closed.count()) await closed.first().click();
   await expect(page.locator('.package-row')).toHaveCount(total);
-  const names = await page.locator('.package-row input').evaluateAll(inputs => inputs.map(input => input.getAttribute('aria-label')));
+  const names = await page.locator('.package-row input').evaluateAll(inputs => inputs.map(input =>
+    input.getAttribute('aria-label') ?? document.getElementById(input.getAttribute('aria-labelledby'))?.textContent));
   assert.equal(new Set(names).size, total);
   await page.getByRole('button', { name: '全选', exact: true }).click();
   await expect(page.locator('.package-row input:checked')).toHaveCount(total);

@@ -88,13 +88,63 @@ test('an explicit install revalidates the catalogue and can be cancelled before 
   });
   const install = dialog.locator('.tree-resources-actions .primary');
   try {
-    await Promise.all([page.waitForRequest(catalogue), install.click()]);
-    await dialog.locator('.offline-download-progress button').click();
+    await Promise.all([page.waitForRequest(catalogue), install.press('Enter')]);
+    const cancel = dialog.locator('.offline-download-progress button');
+    await expect(cancel).toBeFocused();
+    await cancel.press('Enter');
     await expect(install).toBeEnabled();
+    await expect(install).toBeFocused();
   } finally { gate.resolve(); }
   await page.unrouteAll({ behavior: 'wait' });
   await close(page);
   expect(downloads).toEqual([]);
+});
+
+for (const path of ['/library', '/library/trees']) test(`parser controls keep focus and settle interrupted resource hints on ${path}`, async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(path);
+  const library = path === '/library';
+  if (library) await page.locator('.offline-source-group-toggle[aria-controls$=":trees"]').click();
+  else await openParsers(page);
+  const engine = page.locator('.tree-engine-choice');
+  const picker = engine.locator('.setting-trigger'), automatic = engine.getByRole('switch');
+  await picker.press('Enter');
+  await page.keyboard.press('Escape');
+  await expect(picker).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(automatic).toBeFocused();
+  await expect(engine.locator('.tree-engine-auto')).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+  await expect(automatic).toHaveCSS('outline-width', '0px');
+  await page.keyboard.press('Space');
+  await expect(automatic).not.toBeChecked();
+  expect(await automatic.evaluate(el => el.getAnimations({ subtree: true }).length)).toBe(0);
+
+  const checkbox = engine.getByRole('checkbox', { name: /AJ-BERT/ });
+  const storage = engine.locator('.tree-storage');
+  await checkbox.hover();
+  await checkbox.evaluate(el => el.scrollIntoView({ block: 'center' }));
+  const rect = await checkbox.boundingBox();
+  const point = { x: rect!.x + rect!.width / 2, y: rect!.y + rect!.height / 2 };
+  await page.mouse.click(point.x, point.y);
+  await expect(checkbox).toBeChecked();
+  await expect(storage).toHaveAttribute('data-open', 'true');
+  await storage.evaluate(async el => { await Promise.allSettled(el.getAnimations().map(a => a.finished)); });
+  expect(Math.abs((await checkbox.boundingBox())!.y - rect!.y)).toBeLessThan(1);
+  expect(await checkbox.evaluate((el, { x, y }) => el.closest('label')!.contains(document.elementFromPoint(x, y)), point)).toBe(true);
+  await page.mouse.click(point.x, point.y);
+  await expect(checkbox).not.toBeChecked();
+  await page.mouse.click(point.x, point.y);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await expect(storage).toHaveAttribute('data-open', 'true');
+  await expect(storage).toContainText('317 MiB');
+  await expect(engine.locator('.tree-package[data-required] input')).toBeDisabled();
+  await expect.poll(() => storage.evaluate(el => el.getAnimations().length)).toBe(0);
+  await checkbox.press('Space');
+  await expect(checkbox).toBeFocused();
+  await expect(engine.locator('.tree-package').first()).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+  await expect(checkbox).toHaveCSS('outline-width', '0px');
+  await expect(storage.locator('.tree-engine-note')).toHaveCount(0);
+  await expect(engine.locator('.tree-package input:checked')).toHaveCount(0);
 });
 
 test('a fresh profile can prefer every applicable parser without starting a download', async ({ page }) => {
@@ -114,12 +164,21 @@ test('a fresh profile can prefer every applicable parser without starting a down
   await expect(dialog.locator('.package-row')).toHaveCount(5);
   await expect(dialog.locator('.package-row input:checked')).toHaveCount(0);
   await expect(dialog.locator('.tree-resources-actions .primary')).toBeDisabled();
+  const models = dialog.locator('.package-title bdi');
+  const order = ['AJ-BERT', 'Stanza', 'Charniak', 'UDPipe', '英英词典'];
+  await expect(models).toHaveText(order);
   await preferParser(page, 'aj');
+  await expect(models).toHaveText(order);
+  await expect(dialog.locator('.tree-packages .tree-engine-heading')).toContainText('已选 2 项');
+  await expect(dialog.locator('.tree-package[data-required] .package-title')).toContainText('词性标注');
+  await expect(dialog.getByRole('checkbox', { name: /（UDPipe）/ })).toHaveAccessibleDescription(/自动勾选/);
   await expect(automatic).not.toBeChecked();
   await expect(dialog.getByRole('checkbox', { name: /AJ-BERT/ })).toBeChecked();
   await expect(dialog.getByRole('checkbox', { name: /（UDPipe）/ })).toBeDisabled();
   await expect(dialog.locator('.tree-resources-actions .primary')).toContainText('158.3 MiB');
   await preferParser(page, 'light');
+  await expect(models).toHaveText(order);
+  await expect(dialog.locator('.tree-packages .tree-engine-heading')).toContainText('已选 1 项');
   await expect(dialog.locator('.package-row input:checked')).toHaveCount(1);
   await expect(dialog.getByRole('checkbox', { name: /Charniak/ })).toBeChecked();
   await expect(dialog.locator('.tree-resources-actions .primary')).toContainText('7.0 MiB');

@@ -1175,6 +1175,12 @@
   },
   "offlineInstall": {
     "engine": {
+      "packs": "Recursos sin conexión",
+      "libraryPacks": "Recursos para todos los tipos de árbol",
+      "tagging": "Etiquetado gramatical",
+      "requires": "Requiere {parser}",
+      "included": "Selección automática",
+      "optional": "Opcional",
       "title": "Analizador de inglés",
       "algorithm": "Analizador",
       "automatic": "Usar automáticamente el analizador instalado más preciso",

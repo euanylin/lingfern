@@ -175,7 +175,61 @@ test('filtered resource groups can collapse without changing the browsing view',
   await expect(option).toBeChecked();
 });
 
-test('long syntax-tree resource titles stay fully visible beside installation status', async ({ page }, info) => {
+test('a new download bar and open parser menus leave the selected controls reachable', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/library');
+  await page.locator('.offline-source-group-toggle[aria-controls$=":trees"]').click();
+  const row = page.locator('.tree-package').first();
+  await expect(row).toBeVisible();
+  await row.evaluate(async el => {
+    const parent = el.closest('.disclosure-panel')!;
+    await Promise.allSettled(parent.getAnimations().map(a => a.finished));
+    window.scrollBy({ top: el.getBoundingClientRect().bottom - innerHeight + 90, behavior: 'instant' });
+  });
+  await row.click();
+  await expect(row.locator('input')).toBeChecked();
+  const bar = page.locator('.offline-selection-actions');
+  await expect(bar).toBeVisible();
+  const top = (await bar.boundingBox())!.y;
+  expect(await row.evaluate(el => el.getBoundingClientRect().bottom)).toBeLessThan(top);
+  await page.locator('.tree-engine-choice .setting-trigger').click();
+  const menu = page.locator('.tree-engine-choice .setting-menu[data-open=true]');
+  await expect(menu).toBeVisible();
+  expect(await menu.evaluate(el => el.getBoundingClientRect().bottom)).toBeLessThan(top);
+});
+
+test('tree filters preserve the working form and cannot clear another model’s prerequisite', async ({ page }) => {
+  await page.goto('/library');
+  const trees = page.locator('.offline-source-group-toggle[aria-controls$=":trees"]');
+  const form = page.locator('.tree-engine-form [aria-haspopup]');
+  const search = page.locator('.offline-search textarea');
+  await trees.click();
+  await form.click();
+  await page.locator('.tree-engine-form [role=option][data-value=dependency]').click();
+  await trees.click();
+  await expect(form).toHaveCount(0);
+  await trees.click();
+  await expect(form).toHaveAttribute('data-value', 'dependency');
+  await page.locator('.tree-engine-controls .setting-trigger').click();
+  await page.locator('.tree-engine-controls [role=option][data-value=standard]').click();
+  const add = page.locator('.tree-engine-status button');
+  await add.press('Enter');
+  await expect(page.locator('.tree-engine-controls .setting-trigger')).toBeFocused();
+  await search.fill('WordNet');
+  await expect(form).toHaveCount(0);
+  await search.fill('词性标注');
+  await expect(form).toHaveAttribute('data-value', 'dependency');
+  await expect(page.locator('.tree-package input')).toBeDisabled();
+  await expect(page.locator('.offline-group-check input')).toBeDisabled();
+  await expect(page.locator('.offline-select-all')).toBeDisabled();
+  await expect(page.locator('.offline-selection-actions')).toContainText('已选 2 项');
+  await search.clear();
+  await page.getByRole('checkbox', { name: /依存句法解析器（Stanza/ }).uncheck();
+  await expect(page.locator('.tree-package input:disabled')).toHaveCount(0);
+  await expect(page.locator('.offline-selection-actions')).toHaveCount(0);
+});
+
+test('syntax-tree model names and purposes stay fully visible beside installation status', async ({ page }, info) => {
   await page.setViewportSize({ width: 320, height: 900 });
   await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' });
   await page.goto('/library');
@@ -205,7 +259,8 @@ test('long syntax-tree resource titles stay fully visible beside installation st
     range.selectNodeContents(node);
     const lines = [...range.getClientRects()];
     return {
-      wrapped: new Set(lines.map(line => line.top)).size > 1,
+      // The model and its smaller description share a baseline, not a font size.
+      wrapped: Math.max(...lines.map(line => line.top)) >= Math.min(...lines.map(line => line.bottom)),
       fits: lines.every(line => line.left >= title.left - 1 && line.right <= title.right + 1),
     };
   }));
@@ -214,6 +269,10 @@ test('long syntax-tree resource titles stay fully visible beside installation st
   expect(narrow.some(title => title.wrapped)).toBe(true);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await group.screenshot({ path: info.outputPath('wrapped-tree-resources.png') });
+  const repair = group.locator('.tree-engine-repair');
+  await repair.locator('summary').click();
+  await expect(repair.locator('button')).toHaveText([/Stanza · 成分树/, /Stanza · 依存树/, /UDPipe · 依存树/]);
+  expect(await repair.evaluate(node => node.scrollWidth <= node.clientWidth)).toBe(true);
   await page.setViewportSize({ width: 1440, height: 900 });
   expect((await layout()).every(title => title.fits && !title.wrapped)).toBe(true);
 });

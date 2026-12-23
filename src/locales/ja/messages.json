@@ -1175,6 +1175,12 @@
   },
   "offlineInstall": {
     "engine": {
+      "packs": "オフラインリソース",
+      "libraryPacks": "すべてのツリー向けのリソース",
+      "tagging": "品詞タグ付け",
+      "requires": "{parser} が必要",
+      "included": "自動選択済み",
+      "optional": "任意",
       "title": "英語の解析器",
       "algorithm": "解析器",
       "automatic": "インストール済みで最も精度の高い解析器を自動選択",

@@ -8,7 +8,7 @@ import { messages } from '../../locales';
 import type { Locale } from '../../shared/locale';
 import type { TreeForm } from '../../shared/tree-diagram';
 import { closeModal, isBackdropClick, showModal } from '../modal';
-import { downloadError, downloadResource, resourceSize } from '../resourceDownload';
+import { downloadError, downloadResource, resourceSize, useDownloadFocus } from '../resourceDownload';
 
 type Props = {
   locale: Locale; profileId: string; form: TreeForm; hidden: boolean; disabled: boolean;
@@ -31,11 +31,14 @@ export const TreeResources = memo(function TreeResources({ locale, profileId, fo
   const [installed, setInstalled] = useState(installedGroups);
   const [selection, setSelection] = useState<Set<string>>();
   const [transfer, setTransfer] = useState<Transfer>();
+  const captureDownloadFocus = useDownloadFocus(dialog, !!transfer);
   const [notice, setNotice] = useState<'ready' | 'cancelled' | ReturnType<typeof downloadError>>();
 
   useLayoutEffect(() => { if (visible) showModal(dialog.current); }, [visible]);
   useEffect(() => () => request.current?.abort(), []);
   useEffect(() => { setInstalled(installedGroups); }, [installedGroups]);
+  // A background transfer may outlive the original form's dialog.
+  useEffect(() => { setSelection(undefined); setNotice(undefined); }, [form]);
   useLayoutEffect(() => {
     if (!open || request.current) return;
     let live = true;
@@ -104,6 +107,7 @@ export const TreeResources = memo(function TreeResources({ locale, profileId, fo
     const targets = repair ? resources.filter(item => item.id === repair) : downloads;
     const total = repair ? targets[0]?.bytes : bytes;
     if (request.current || !online || !targets.length) return;
+    captureDownloadFocus();
     const controller = new AbortController();
     request.current = controller;
     select(selected);
@@ -161,11 +165,14 @@ export const TreeResources = memo(function TreeResources({ locale, profileId, fo
         <h2 id="tree-resources-title">{ui.resources}</h2>
         <button type="button" className="button" onClick={close}>{messages('writing')[locale].close}</button>
       </div>
-      <div className="tree-resources-list" role="group" aria-label={t.select} tabIndex={transfer || !missing.length ? 0 : undefined}>
-        <p className="muted" id="tree-resources-hint">{ui.resourceHint}</p>
+      <div className="tree-resources-list" tabIndex={transfer || !missing.length ? 0 : undefined}>
         {state === 'loading' && <p role="status">{t.checking}</p>}
         {state === 'failed' && <p className="error" role="alert">{online ? t.catalogueFailed : t.online}{' '}
-          <button type="button" className="button" onClick={() => { setState('loading'); setRetries(value => value + 1); }}>{messages('app')[locale].retry}</button>
+          <button type="button" className="button" onClick={() => {
+            dialog.current?.querySelector<HTMLButtonElement>('.setting-trigger')?.focus();
+            setState('loading');
+            setRetries(value => value + 1);
+          }}>{messages('app')[locale].retry}</button>
         </p>}
         <TreeEngineChoice locale={locale} profileId={profileId} form={form} online={online && state === 'ready'} disabled={!!transfer || disabled}
           installed={installed} downloads={state === 'ready' ? downloads : []} issue={alert} onRetry={onRetry} onRepair={id => void install(id)}
@@ -174,22 +181,14 @@ export const TreeResources = memo(function TreeResources({ locale, profileId, fo
             if (alert && alert !== 'rejected') onRetry();
             onReparse();
           })}
-          onSelect={state === 'ready' ? id => select(new Set(selection).add(id)) : undefined}/>
-        {state === 'ready' && resources.map(({ id, bytes }) => {
-          const ready = installed.has(id);
-          return <label className="package-row" key={id} data-installed={ready || undefined}>
-            <input type="checkbox" checked={ready || required.has(id) || selected.has(id)} disabled={ready || required.has(id) || !!transfer}
-              aria-label={name(id)} aria-describedby={'tree-resource-' + id} onChange={event => {
-                const next = new Set(selected);
-                // Checking a different parser replaces only the untouched suggestion.
-                if (!selection && preferred && id !== 'dictionary' && event.target.checked) next.delete(preferred);
-                if (event.target.checked) next.add(id); else next.delete(id);
-                select(next);
-              }}/>
-            <span className="package-title" dir="auto">{name(id)}</span>
-            <span className="package-status" id={'tree-resource-' + id}>{ready ? t.ready : <bdi dir="ltr">{resourceSize(bytes)}</bdi>}</span>
-          </label>;
-        })}
+          onSelect={state === 'ready' ? id => select(new Set(selection).add(id)) : undefined}
+          list={state === 'ready' ? { groups: resources, selected, required, onToggle(id, checked) {
+            const next = new Set(selected);
+            // Checking a different parser replaces only the untouched suggestion.
+            if (!selection && preferred && id !== 'dictionary' && checked) next.delete(preferred);
+            if (checked) next.add(id); else next.delete(id);
+            select(next);
+          } } : undefined}/>
       </div>
       {state === 'ready' && <>
         {transfer ? <div className="offline-download-progress">

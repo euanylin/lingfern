@@ -1175,6 +1175,12 @@
   },
   "offlineInstall": {
     "engine": {
+      "packs": "오프라인 리소스",
+      "libraryPacks": "모든 트리 유형의 리소스",
+      "tagging": "품사 태깅",
+      "requires": "{parser} 필요",
+      "included": "자동 선택됨",
+      "optional": "선택 사항",
       "title": "영어 분석기",
       "algorithm": "분석기",
       "automatic": "설치된 분석기 중 정확도가 가장 높은 분석기 자동 선택",

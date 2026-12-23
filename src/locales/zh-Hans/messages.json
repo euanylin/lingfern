@@ -1175,6 +1175,12 @@
   },
   "offlineInstall": {
     "engine": {
+      "packs": "离线资源",
+      "libraryPacks": "所有树型的资源",
+      "tagging": "词性标注",
+      "requires": "需 {parser}",
+      "included": "自动勾选",
+      "optional": "可选",
       "title": "英语解析算法",
       "algorithm": "算法",
       "automatic": "自动选用已安装的最高精度算法",
@@ -1189,8 +1195,8 @@
       "standard": "标准",
       "aj": "AJ-BERT · 高精度",
       "light": "Charniak · 轻量",
-      "hint": "AJ-BERT 需配合 UDPipe。页面内存占用可能超过 1 GiB，建议同时安装 Charniak 备用。",
-      "space": "含临时文件，安装时建议预留约 {size} 空间。",
+      "hint": "AJ-BERT 可能占用超过 1 GiB 内存，建议安装 Charniak 备用。",
+      "space": "建议预留 {size}（含临时文件）。",
       "unsupported": "此设备暂不支持 AJ-BERT，请使用标准或轻量模式。",
       "repair": "AJ-BERT 文件校验失败，请重新下载。",
       "pos": "词性模型校验失败，请重新下载 UDPipe。",
@@ -1779,7 +1785,7 @@
   },
   "structure": {
     "resources": "解析算法与资源",
-    "resourceHint": "按树型保存英语解析偏好。切换算法或下载资源不会重画当前树。",
+    "resourceHint": "偏好按树型保存，切换或下载不会重画当前树。",
     "installResources": "下载并安装",
     "syntax": "句法树",
     "morphology": "形态树",

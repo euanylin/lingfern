@@ -1175,6 +1175,12 @@
   },
   "offlineInstall": {
     "engine": {
+      "packs": "Offline resources",
+      "libraryPacks": "Resources for all tree types",
+      "tagging": "Part-of-speech tagging",
+      "requires": "Requires {parser}",
+      "included": "Included automatically",
+      "optional": "Optional",
       "title": "English parser",
       "algorithm": "Parser",
       "automatic": "Automatically use the most accurate installed parser",

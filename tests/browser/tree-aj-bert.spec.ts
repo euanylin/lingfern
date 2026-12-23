@@ -381,7 +381,7 @@ test('engine names and keyboard selection fit both panels in every language at 3
         await document.fonts.ready;
       });
       const overflow = await engine
-        .locator('.setting, .setting > span, .setting-trigger > span:first-child, .tree-engine-auto')
+        .locator('.setting, .setting-trigger > span:first-child, .tree-engine-auto, .tree-engine-heading, .tree-engine-note, .tree-package, .package-title, .tree-package-info')
         .evaluateAll(nodes => nodes.filter(node => node.scrollWidth > node.clientWidth + 2).length);
       expect(overflow, locale + ' ' + path).toBe(0);
       await trigger.press('Enter');
@@ -411,9 +411,17 @@ test('the library shows the true AJ dependency and never auto-enables a bulk sel
   await aj.check();
   await expect(pos).toBeChecked();
   await expect(pos).toBeDisabled();
+  await expect(group.locator('.tree-packages .tree-engine-heading')).toContainText('已选 2 项');
+  await expect(page.locator('.offline-selection-actions')).toContainText('已选 2 项');
   await expect(page.locator('.offline-selection-actions')).toContainText('158.3 MiB');
   await expect(group.locator('.tree-engine-choice')).toContainText('317 MiB');
   await expect(group.locator('.tree-engine-choice')).toContainText('本机空间不足');
+  const search = page.locator('.offline-search textarea');
+  await search.fill('成分树');
+  await expect(group.locator('.package-title bdi')).toHaveText(['AJ-BERT', 'Stanza', 'Charniak']);
+  await expect(group.locator('.tree-packages')).toContainText('UDPipe 自动勾选');
+  await expect(page.locator('.offline-selection-actions')).toContainText('158.3 MiB');
+  await search.clear();
   await aj.uncheck();
   await expect(pos).not.toBeChecked();
   await group.locator('.offline-group-check input').check();

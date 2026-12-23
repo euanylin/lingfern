@@ -76,6 +76,7 @@ function optionGroups(options:Option[], render:(option:Option,index:number)=>Rea
   return result;
 }
 type Props = { menuAlign?: 'start' | 'end' | 'row-start'; onOpen?: () => void; floating?: boolean; display?: string; displayDetail?: string; triggerRef?: RefObject<HTMLButtonElement | null>; label: string; options: Option[]; disabled?: boolean; pending?: boolean; variant?: 'setting' | 'field' | 'heading' | 'button'; fieldIcon?: ReactNode; description?: string; footer?: ReactNode;
+  buttonChevron?: boolean;
   menuTitle?: string; overview?: { back: string; render: (showChoices: () => void) => ReactNode };
 } & ({ multiple?: false; value: string; onChange: (value: string) => void } | { multiple: true; value: string[]; onChange: (value: string[]) => void });
 
@@ -300,7 +301,7 @@ export function SettingsPicker(props: Props) {
         <bdi lang={options[selected]?.lang}>{selectedText}</bdi>
         {displayDetail && <small id={`${id}-detail`} className="setting-trigger-detail" dir="auto">{displayDetail}</small>}
       </span>
-      {(variant === 'setting' || variant === 'heading') && <span className="setting-chevron" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" focusable="false"><path d="m6 9 6 6 6-6"/></svg></span>}
+      {(variant === 'setting' || variant === 'heading' || props.buttonChevron) && <span className="setting-chevron" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" focusable="false"><path d="m6 9 6 6 6-6"/></svg></span>}
     </button>;
   return <div className={`setting${variant === 'field' ? ' setting-field' : ''}`} ref={root} onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false); }}>
     {(variant === 'setting' || variant === 'field') && <span className={variant !== 'setting' ? 'sr-only' : undefined}><span>{label}</span>{description && <small id={`${id}-description`} className="setting-description">{description}</small>}</span>}

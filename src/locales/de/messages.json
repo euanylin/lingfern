@@ -1175,6 +1175,12 @@
   },
   "offlineInstall": {
     "engine": {
+      "packs": "Offline-Ressourcen",
+      "libraryPacks": "Ressourcen für alle Baumtypen",
+      "tagging": "Wortartbestimmung",
+      "requires": "Benötigt {parser}",
+      "included": "Automatisch ausgewählt",
+      "optional": "Optional",
       "title": "Englischer Parser",
       "algorithm": "Parser",
       "automatic": "Automatisch den genauesten installierten Parser verwenden",

@@ -741,6 +741,8 @@ html:has(#root>main.welcome-main){overflow:hidden}
 .sync-account-choice .backup-actions>button:is(:hover,:focus-visible,[data-touch-active]):not(:disabled){background:var(--button-hover)}.sync-account-choice .backup-actions>.primary:is(:hover,:focus-visible,[data-touch-active]):not(:disabled){background:var(--primary-hover);color:var(--on-accent)}
 
 .offline-install>.resource-pack-tools{border-top:0}
+.offline-selection-actions>.muted bdi{white-space:nowrap}
+.offline-install .offline-group-check:has(input:disabled){cursor:default}
 
 /* Keep picker and row feedback quiet without changing action colours. */
 .settings-page :is(.setting-trigger,[role=option],.settings-about-row,.mcp-copy-button,.sharing-refresh):is(:hover,:focus-visible,:active,[data-touch-active]){transform:none}
@@ -813,16 +815,16 @@ dialog::backdrop{left:calc(0px - var(--modal-left-gutter,0px));right:calc(0px - 
 .animated-details[data-measure-collapsed]>:not(summary){display:none}
 details.animated-details[data-expanded=false]>summary::after,details.animated-details[data-expanded=false]>summary .installed-resources-chevron{transform:none}
 details.animated-details[data-expanded=true]>summary::after,details.animated-details[data-expanded=true]>summary .installed-resources-chevron{transform:rotateX(180deg)}
-.setting-trigger[data-value] .setting-chevron{display:grid;place-items:center;direction:ltr;transform:none;transition:transform 200ms ease}
-.setting-trigger[data-value] .setting-chevron svg{display:block;width:18px;height:18px}
-.setting-trigger[data-value][aria-expanded=true] .setting-chevron{transform:rotateX(180deg)}
+:is(.setting-trigger,.button)[data-value] .setting-chevron{display:grid;place-items:center;direction:ltr;transform:none;transition:transform 200ms ease}
+:is(.setting-trigger,.button)[data-value] .setting-chevron svg{display:block;width:18px;height:18px}
+:is(.setting-trigger,.button)[data-value][aria-expanded=true] .setting-chevron{transform:rotateX(180deg)}
 .setting-menu{opacity:1;transition:opacity 160ms ease}
 .setting-menu[popover]{position:fixed;inset:auto;margin:0}
 .setting-menu[data-open=false]{opacity:0;pointer-events:none}
 /* Keep the first frame visible even when dismissal reverses the entrance immediately. */
 @starting-style{.setting-menu[data-open=true]{opacity:.25}}
 @media(prefers-reduced-motion:no-preference){.setting-menu[data-open=false]{transition-duration:125ms}}
-@media(prefers-reduced-motion:reduce){.setting-trigger[data-value] .setting-chevron,.setting-menu{transition:none}}
+@media(prefers-reduced-motion:reduce){:is(.setting-trigger,.button)[data-value] .setting-chevron,.setting-menu{transition:none}}
 
 /* Animate state in place to preserve mounted inputs. */
 @keyframes surface-in{from{opacity:0}to{opacity:1}}

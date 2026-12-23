@@ -1175,6 +1175,12 @@
   },
   "offlineInstall": {
     "engine": {
+      "packs": "موارد بلا إنترنت",
+      "libraryPacks": "موارد لجميع أنواع الأشجار",
+      "tagging": "وسم أقسام الكلام",
+      "requires": "يتطلب {parser}",
+      "included": "محدّد تلقائيًا",
+      "optional": "اختياري",
       "title": "محلّل الإنجليزية",
       "algorithm": "المحلّل",
       "automatic": "استخدام أدق محلّل مثبّت تلقائيًا",

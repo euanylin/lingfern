@@ -1175,6 +1175,12 @@
   },
   "offlineInstall": {
     "engine": {
+      "packs": "Sumber daya luring",
+      "libraryPacks": "Sumber daya untuk semua jenis pohon",
+      "tagging": "Penandaan kelas kata",
+      "requires": "Memerlukan {parser}",
+      "included": "Dipilih otomatis",
+      "optional": "Opsional",
       "title": "Pengurai bahasa Inggris",
       "algorithm": "Pengurai",
       "automatic": "Gunakan pengurai terpasang yang paling akurat secara otomatis",

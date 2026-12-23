@@ -1,4 +1,4 @@
-import { downloadResource, downloadError, resourceSize as size } from './resourceDownload';
+import { downloadResource, downloadError, resourceSize as size, useDownloadFocus } from './resourceDownload';
 import { SingleLineField } from './SingleLineField';
 import { DisclosurePanel } from './DisclosurePanel';
 import { AnimatedDetails } from './AnimatedDetails';
@@ -10,10 +10,11 @@ import { sourcePacks, installedSourcePacks, removeSourcePack } from '../data/sou
 import { createPortal } from 'react-dom';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { topicSchema, type Locale } from '../shared/content';
+import type { TreeForm } from '../shared/tree-diagram';
 import { firstRunCopy } from './FirstRun';
 import { installedOfflineGroups, offlineGroups, removeOfflineResources, storedOfflineGroups } from '../data/offline';
 import { supportsAj, ajPack, planDownloads, treeResourcesFor } from '../data/treeEngines';
-import { TreeEngineChoice } from './structure/TreeEngineChoice';
+import { TreeEngineChoice, treePackForm } from './structure/TreeEngineChoice';
 
 const labels = messages('offlineInstall');
 
@@ -68,14 +69,17 @@ export function OfflineInstall({ locale, online, onReady, profileId, initialInst
   const catalogueReady = catalogueState === 'ready';
   const checking = catalogueState === 'loading';
   const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [treeForm, setTreeForm] = useState<TreeForm>('constituency');
   const [query, setQuery] = useState('');
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const [collapsedMatches, setCollapsedMatches] = useState<Set<string>>(new Set());
   const [confirmingRemoval, setConfirmingRemoval] = useState(false);
   const removalDialog = useRef<HTMLDialogElement>(null), removalCancel = useRef<HTMLButtonElement>(null), removalTrigger = useRef<HTMLButtonElement>(null);
   const [installing, setInstalling] = useState(false);
+  const captureDownloadFocus = useDownloadFocus(section, installing);
   const actionsVisible = installing || (catalogueReady && selected.size > 0);
   const actions = useRef<HTMLDivElement>(null);
+  const firstSelection = useRef<HTMLInputElement | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [progress, setProgress] = useState(0);
   const [total, setTotal] = useState(0);
@@ -96,6 +100,14 @@ export function OfflineInstall({ locale, online, onReady, profileId, initialInst
     const measure = () => {
       const height = `${bar.offsetHeight}px`;
       if (main.style.getPropertyValue('--offline-action-height') !== height) main.style.setProperty('--offline-action-height', height);
+      // WebKit doesn't always focus a checkbox tapped through its label.
+      const row = (firstSelection.current ?? document.activeElement)?.closest('.tree-package');
+      firstSelection.current = null;
+      if (!row || !section.current?.contains(row) || getComputedStyle(bar).position !== 'fixed') return;
+      const item = row.getBoundingClientRect(), bounds = bar.getBoundingClientRect();
+      if (item.top < bounds.bottom && item.bottom > bounds.top) {
+        window.scrollBy({ top: item.bottom - bounds.top + 12, behavior: 'instant' });
+      }
     };
     measure();
     const observer = new ResizeObserver(measure); observer.observe(bar);
@@ -120,6 +132,8 @@ export function OfflineInstall({ locale, online, onReady, profileId, initialInst
   // for removal just because another package depends on them.
   const selectedModels = new Set([...selected].filter(id => isTreePack(id) && !installed.has(id) && (ajSupported || id !== ajPack)));
   const required = treeResourcesFor('constituency', offlineGroups).plan(installed, selectedModels).required;
+  const checkedIds = new Set([...selected, ...required]);
+  const selectionLabel = t.selectedCount.replace('{count}', String(checkedIds.size));
   const { downloads: chosen, bytes: chosenBytes } = planDownloads(
     ajSupported ? downloadableGroups : downloadableGroups.filter(group => group.id !== ajPack), installed, selected, required);
   const removable = downloadableGroups.filter(group => selected.has(group.id) && (installed.has(group.id) || stored.has(group.id)));
@@ -140,13 +154,16 @@ export function OfflineInstall({ locale, online, onReady, profileId, initialInst
   const search = query.trim().toLocaleLowerCase();
   const visible = search ? categories.flatMap(category => category.groups.filter(({ id }) => {
     const pack = sourceById.get(id);
+    const treeForm = isTreePack(id) && treePackForm(id);
     const group = pack ? [topicName(id), pack.title[contentLocale(locale)], pack.title.en]
-      : isTreePack(id) ? [treeTitle, messages('app')[locale].trees]
+      : isTreePack(id) ? [treeTitle, messages('app')[locale].trees, treeLabels[locale].resources, t.engine.title,
+        treeForm ? messages('treeDiagram')[locale].form[treeForm] : '', id === 'tree-parser' ? t.engine.tagging : '']
       : category.id !== 'reference' ? [ui.general] : id === 'dictionary' ? ['Open English WordNet 2025'] : [];
     return [name(id), t.categories[category.id], ...group].some(label => label.toLocaleLowerCase().includes(search));
   })) : downloadableGroups;
   const visibleIds = new Set(visible.map(group => group.id));
-  const allVisibleSelected = visible.length > 0 && visible.every(group => selected.has(group.id));
+  const allVisibleSelected = visible.length > 0 && visible.every(group => checkedIds.has(group.id));
+  const onlyRequired = (groups: typeof downloadableGroups) => groups.every(group => required.has(group.id));
   function changeSearch(value: string) {
     setQuery(value);
     setCollapsedMatches(new Set());
@@ -161,7 +178,7 @@ export function OfflineInstall({ locale, online, onReady, profileId, initialInst
   }
   function selectGroups(ids: string[]) {
     setSelected(previous => {
-      const next = new Set(previous), remove = ids.every(id => previous.has(id));
+      const next = new Set(previous), remove = ids.every(id => previous.has(id) || required.has(id));
       for (const id of ids) if (remove) next.delete(id); else next.add(id);
       return next;
     });
@@ -199,17 +216,23 @@ export function OfflineInstall({ locale, online, onReady, profileId, initialInst
       {category.id === 'reference' && <div className="package-list offline-base-packages">{base.filter(group => !isTreePack(group.id) && visibleIds.has(group.id)).map(row)}</div>}
       {grouped.map(bucket => {
         const groups = bucket.groups.filter(group => visibleIds.has(group.id)); if (!groups.length) return null;
-        const key = `${category.id}:${bucket.key}`, open = search ? !collapsedMatches.has(key) : expanded.has(key), selectedCount = groups.filter(group => selected.has(group.id)).length, installedCount = groups.filter(group => installed.has(group.id)).length;
+        const key = `${category.id}:${bucket.key}`, open = search ? !collapsedMatches.has(key) : expanded.has(key), selectedCount = groups.filter(group => checkedIds.has(group.id)).length, installedCount = groups.filter(group => installed.has(group.id)).length;
         return <div className="offline-source-group" role="group" aria-labelledby={`offline-group-${key}`} key={key}>
           <div className="offline-source-group-heading">
-            <label className="offline-group-check"><input type="checkbox" aria-label={`${t.categories[category.id]} · ${bucket.title}`} checked={selectedCount === groups.length} aria-checked={selectedCount > 0 && selectedCount < groups.length ? 'mixed' : selectedCount === groups.length} ref={node => { if (node) node.indeterminate = selectedCount > 0 && selectedCount < groups.length; }} onChange={() => { selectGroups(groups.map(group => group.id)); if (!open && selectedCount !== groups.length) toggleGroup(key); }}/></label>
+            <label className="offline-group-check"><input type="checkbox" aria-label={`${t.categories[category.id]} · ${bucket.title}`} disabled={onlyRequired(groups)} checked={selectedCount === groups.length} aria-checked={selectedCount > 0 && selectedCount < groups.length ? 'mixed' : selectedCount === groups.length} ref={node => { if (node) node.indeterminate = selectedCount > 0 && selectedCount < groups.length; }} onChange={() => { selectGroups(groups.map(group => group.id)); if (!open && selectedCount !== groups.length) toggleGroup(key); }}/></label>
             <button className="offline-source-group-toggle" type="button" aria-expanded={open} aria-controls={`offline-group-items-${key}`} onClick={() => toggleGroup(key)}><span id={`offline-group-${key}`}>{bucket.title}</span><small>{ui.count.replace('{count}', String(groups.length))}{installedCount > 0 && ` · ${ui.installed.replace('{count}', String(installedCount))}`}</small><span className="offline-group-chevron" aria-hidden="true">⌄</span></button>
           </div>
           <DisclosurePanel id={`offline-group-items-${key}`} open={open} keepMounted={bucket.key === 'general'}>{() => <div className="package-list offline-group-items">
-            {bucket.key === 'trees' && !preview && <TreeEngineChoice locale={locale} profileId={profileId} online={online}
+            {bucket.key === 'trees' && !preview ? <TreeEngineChoice locale={locale} profileId={profileId} online={online}
+              form={treeForm} onFormChange={setTreeForm}
               installed={installed} downloads={chosen} disabled={installing || deleting}
-              onSelect={id => setSelected(previous => new Set(previous).add(id))} onRepair={id => void install(id)}/>}
-            {groups.map(row)}
+              list={{ groups: groups.map(group => ({ id: group.id, bytes: group.bytes, hasZip: !!zipPath(group), retained: retained.has(group.id) })),
+                selected, required, filtered: !!search, onToggle(id, checked, input) {
+                  if (checked && !actionsVisible) firstSelection.current = input;
+                  selectGroups([id]);
+                } }}
+              onSelect={id => setSelected(previous => new Set(previous).add(id))} onRepair={id => void install(id)}/>
+              : groups.map(row)}
           </div>}</DisclosurePanel>
         </div>;
       })}
@@ -218,6 +241,7 @@ export function OfflineInstall({ locale, online, onReady, profileId, initialInst
   async function install(repair?: string) {
     const packages = repair ? offlineGroups.filter(group => group.id === repair) : chosen;
     if (!catalogueReady || busy.current || !online || !packages.length) return;
+    captureDownloadFocus();
     const request = new AbortController(); controller.current = request; busy.current = true; progressTime.current = 0;
     const bytes = repair ? packages[0].bytes : chosenBytes;
     let completed = 0;
@@ -274,7 +298,7 @@ export function OfflineInstall({ locale, online, onReady, profileId, initialInst
     window.addEventListener('lingfern-resources-installed', changed);
     return () => window.removeEventListener('lingfern-resources-installed', changed);
   }, [profileId, t.failed]);
-  return <section ref={section} className="offline-install" data-nosnippet="" aria-label={t.title} aria-busy={checking}>
+  return <section ref={section} className="offline-install" data-picker-region="" data-nosnippet="" aria-label={t.title} aria-busy={checking}>
     <h2>{t.title}</h2>
     {checking && <p role="status" className={downloadableGroups.length ? 'sr-only' : 'muted'}>{t.checking}</p>}
     {catalogueState === 'failed' && <p role="alert" className="error">{t.catalogueFailed} <button ref={retryButton} className="button" type="button" onClick={() => { restoreCatalogueFocus.current = true; setCatalogueState('loading'); setCatalogueAttempt(previous => previous + 1); }}>{messages('app')[locale].retry}</button></p>}
@@ -282,13 +306,13 @@ export function OfflineInstall({ locale, online, onReady, profileId, initialInst
       <fieldset disabled={!catalogueReady || installing || deleting || confirmingRemoval} aria-label={t.select}>
         <label className="offline-search"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4.5 4.5"/></svg><span className="sr-only">{ui.search}</span><SingleLineField ref={searchField} enterKeyHint="search" name="resource-search" value={query} placeholder={ui.search} onChange={event => changeSearch(event.target.value)}/></label>
         {(catalogueReady || (checking && downloadableGroups.length > 0)) && <>
-          <div className="offline-package-heading"><span aria-live="polite">{t.selectedCount.replace('{count}', String(selected.size))}</span>{visible.length > 0 && <button className="offline-select-all" type="button" onClick={() => selectGroups(visible.map(group => group.id))}>{allVisibleSelected ? t.clear : t.all}</button>}</div>
+          <div className="offline-package-heading"><span aria-live="polite">{selectionLabel}</span>{visible.length > 0 && <button className="offline-select-all" type="button" disabled={onlyRequired(visible)} onClick={() => selectGroups(visible.map(group => group.id))}>{allVisibleSelected ? t.clear : t.all}</button>}</div>
           {search && !visible.length && <p className="muted" role="status">{ui.empty} <button className="button" type="button" onClick={() => { changeSearch(''); searchField.current?.focus(); }}>{ui.clearSearch}</button></p>}
           <div className="offline-categories">{categories.filter(category => category.groups.some(group => visibleIds.has(group.id))).map(category => <section className="offline-category" key={category.id}><h3>{t.categories[category.id]}</h3>{categoryRows(category)}</section>)}</div>
         </>}
       </fieldset>
     </div>
-      {actionsVisible && <div ref={actions} className="offline-selection-actions" role="region" aria-label={ui.actions}><p className="muted" aria-live="polite">{t.selectedCount.replace('{count}', String(selected.size))}{chosen.length > 0 && <> · {ui.downloadAction} <bdi dir="ltr">{size(chosenBytes)}</bdi></>}</p>
+      {actionsVisible && <div ref={actions} className="offline-selection-actions" data-picker-foot="" role="region" aria-label={ui.actions}><p className="muted" aria-live="polite">{selectionLabel}{chosen.length > 0 && <> · {ui.downloadAction} <bdi dir="ltr">{size(chosenBytes)}</bdi></>}</p>
       {installing ? <div className="offline-download-progress"><p role="status"><span>{t.installing} {name(active)}</span><span dir="ltr">{size(progress)} / {size(total)}</span></p><progress max={total} value={progress} aria-label={t.installing}/><button className="button" type="button" onClick={() => controller.current?.abort()}>{t.cancel}</button></div> : <div className="offline-actions">{removable.length > 0 && <button className="button offline-remove" aria-label={t.remove} ref={removalTrigger} type="button" disabled={deleting || removable.length === 0} onClick={() => setConfirmingRemoval(true)}>{deleting ? t.removing : ui.removeAction}</button>}{chosen.length > 0 && <button aria-label={t.start} className="primary" type="button" disabled={deleting || !online || chosen.length === 0} onClick={() => void install()}>{ui.downloadAction}</button>}</div>}</div>}
       {catalogueReady && zipLinks.length > 0 && <AnimatedDetails className="resource-pack-tools"><summary>{t.zip}</summary><div className="resource-pack-links">{zipLinks.map(({ id, path }) => <a key={id} href={path} download>{name(id)} · {t.zipDownload}</a>)}</div></AnimatedDetails>}
       {confirmingRemoval && createPortal(<dialog role="alertdialog" ref={removalDialog} className="offline-remove-dialog" aria-labelledby="offline-remove-title" onCancel={event => { event.preventDefault(); closeRemoval(); }} onClick={event => { if (isBackdropClick(event)) closeRemoval(); }}><h2 id="offline-remove-title">{ui.removeTitle}</h2><p>{removalDetail}</p><div className="offline-remove-dialog-actions"><button className="button" ref={removalCancel} type="button" disabled={deleting} onClick={closeRemoval}>{t.cancel}</button><button className="button offline-remove-confirm" type="button" disabled={deleting} onClick={() => { closeModal(removalDialog.current, () => { setConfirmingRemoval(false); }); void removeSelected(); }}>{t.remove}</button></div></dialog>, document.body)}
