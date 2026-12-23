@@ -739,6 +739,33 @@ test('mobile Arabic preview keeps its prerendered date until the local day chang
   } finally { release(); await context.close(); }
 });
 
+test('the introduction hydrates in place with the MCP address of the serving origin', async ({ browser }) => {
+  const baseURL = 'https://preview.example';
+  const context = await browser.newContext({ baseURL, locale: 'zh-CN', serviceWorkers: 'block' });
+  const page = await context.newPage();
+  const scripts = Promise.withResolvers<void>();
+  // Serve the local build under a different origin so a baked-in development URL cannot pass.
+  await page.route('**/*', async route => {
+    const url = new URL(route.request().url());
+    if (url.origin !== baseURL || route.request().method() !== 'GET') return route.abort();
+    if (url.pathname.startsWith('/assets/') && url.pathname.endsWith('.js')) await scripts.promise;
+    await route.fulfill({ response: await route.fetch({ url: origin + url.pathname + url.search }) });
+  });
+  try {
+    await page.goto('/introduction', { waitUntil: 'commit' });
+    const card = page.locator('#mcp');
+    const initial = await card.elementHandle();
+    scripts.resolve();
+    await expect(card.locator('.sharing-endpoint')).toHaveText(baseURL + '/mcp');
+    expect(await page.pageErrors()).toEqual([]);
+    expect(await initial?.evaluate(node => node.isConnected)).toBe(true);
+  } finally {
+    scripts.resolve();
+    await page.unrouteAll({ behavior: 'wait' });
+    await context.close();
+  }
+});
+
 test('mobile Chinese backup preview hydrates with different browser word boundaries', async ({ browser }) => {
   const context = await browser.newContext({ locale: 'zh-CN', viewport: { width: 390, height: 844 }, hasTouch: true });
   const page = await context.newPage();

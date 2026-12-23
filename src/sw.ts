@@ -79,6 +79,13 @@ registerRoute(({ request, url }) => request.method === 'GET' && url.origin === s
   return fallback ? serveCached(request, fallback) : fetch(request);
 });
 
+async function processQueue<T>(items: T[], handle: (item: T) => Promise<unknown>) {
+  const queue = items.values();
+  await Promise.all(Array.from({ length: Math.min(6, items.length) }, async () => {
+    for (const item of queue) await handle(item);
+  }));
+}
+
 precache.addToCacheList(sw.lingfernPrecache);
 sw.addEventListener('install', event => {
   event.waitUntil((async () => {
@@ -86,17 +93,20 @@ sw.addEventListener('install', event => {
     const cached = new Set((await cache.keys()).map(request => request.url));
     const missing = [...precache.getURLsToCacheKeys()].filter(([, key]) => !cached.has(key));
     const reuse = reusableChunks(sw.lingfernPrecache, cached, sw.registration.scope);
-    const queue = missing.values(), downloads = new AbortController();
-    // Each slot takes the next revision as soon as its previous cache write finishes.
-    const download = async () => {
-      for (const [url, cacheKey] of queue) {
+    const downloads = new AbortController();
+    let prepared: Promise<Response | undefined> = Promise.resolve(undefined);
+    try {
+      await processQueue(missing, async ([url, cacheKey]) => {
         downloads.signal.throwIfAborted();
-        const rebuilt = await reuse(cache, cacheKey, downloads.signal);
+        // Check cached chunks in parallel. Preserve size order when dispatching
+        // downloads so small misses cannot jump ahead of a large chunk being checked.
+        const check = reuse(cache, cacheKey, downloads.signal);
+        prepared = Promise.all([prepared, check]).then(([, response]) => response);
+        const rebuilt = await prepared;
         downloads.signal.throwIfAborted();
         if (rebuilt) {
           // Keep the predecessor intact for open tabs and interrupted installs.
-          await cache.put(cacheKey, rebuilt);
-          continue;
+          return cache.put(cacheKey, rebuilt);
         }
         // Workbox stores these dictionary shards in Cache Storage. A second copy
         // in the HTTP cache can evict the worker imports in small browser profiles.
@@ -106,10 +116,8 @@ sw.addEventListener('install', event => {
           integrity: precache.getIntegrityForCacheKey(cacheKey), signal: downloads.signal,
         });
         await Promise.all(precache.strategy.handleAll({ event, request, params: { cacheKey } }));
-      }
-    };
-    try { await Promise.all(Array.from({ length: Math.min(6, missing.length) }, download)); }
-    catch (error) { downloads.abort(); throw error; }
+      });
+    } catch (error) { downloads.abort(); throw error; }
   })());
 });
 const historyCache = 'lingfern-build-asset-history-v1', historyKey = '/build-asset-history';
@@ -132,7 +140,7 @@ sw.addEventListener('activate', event => {
     await (await caches.open(historyCache)).put(historyKey, new Response(JSON.stringify(next)));
     history = Promise.resolve(next);
     for (const { paths } of next.documents) for (const path of paths) expected.add(sw.location.origin + path);
-    for (const key of cached) if (!expected.has(key.url)) await cache.delete(key);
+    await processQueue(cached.filter(key => !expected.has(key.url)), key => cache.delete(key));
     await sw.clients.claim();
   })());
 });

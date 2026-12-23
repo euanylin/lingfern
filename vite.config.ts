@@ -128,8 +128,9 @@ export default defineConfig(({ mode, command }) => ({
         'ipa/CC-BY-SA-*.txt', 'ipa/entries.json', 'ipa/full-sounds.json', 'licenses/**/*', 'corpus/*.{md,txt}', 'dictionary/oewn-2025/{README.md,LICENSE.md,WNDB_License.txt}',
         'grammar/README.md', 'ipa/README.md', 'tree-parser/{README.md,LICENSE-engine.txt}', 'resources/tree-*/{README.md,NOTICE.txt,LICENSE-*.txt}',
       ],
+      // Start the largest missing files first, before small requests occupy the browser's install slots.
       // Refetch notices cached before their browser-readable Content-Type was set.
-      manifestTransforms: [entries => ({ manifest: entries.map(entry => entry.url.startsWith('licenses/') || entry.url.endsWith('.md')
+      manifestTransforms: [entries => ({ manifest: entries.toSorted((a, b) => b.size - a.size).map(entry => entry.url.startsWith('licenses/') || entry.url.endsWith('.md')
         ? { ...entry, revision: `${entry.revision}-text-plain` } : entry) })],
     },
   }), workerBuild.entry],

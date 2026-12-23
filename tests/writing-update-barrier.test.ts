@@ -19,6 +19,7 @@ function fixture() {
   function controlChanged() {
     registration.waiting = null;
     registration.active = worker;
+    worker.state = 'activated';
     client.controller = worker;
     client.dispatchEvent(new Event('controllerchange'));
   }

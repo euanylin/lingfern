@@ -32,6 +32,9 @@ test('the parser card opens at its final height and reuses the catalogue on subs
     const resting = await layout();
     await trigger.click();
     await expect(trigger).toHaveAttribute('aria-busy', 'true');
+    const label = trigger.locator('bdi').first();
+    await expect(label).not.toHaveCSS('color', 'rgba(0, 0, 0, 0)');
+    expect(await label.evaluate(el => getComputedStyle(el, '::after').content)).toBe('none');
     expect(await layout()).toEqual(resting);
     await expect(dialog).toBeHidden();
     await page.keyboard.press('Escape');

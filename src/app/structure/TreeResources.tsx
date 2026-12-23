@@ -145,7 +145,7 @@ export const TreeResources = memo(function TreeResources({ locale, profileId, fo
       onBlur={() => { if (opening) setState('closed'); }}
       onKeyDown={event => { if (opening && event.key === 'Escape') setState('closed'); }}>
       {english && <span>{t.engine.algorithm}</span>}
-      <bdi className="opening-feedback">{english ? parserName(locale, primary) : ui.resources}</bdi>
+      <bdi>{english ? parserName(locale, primary) : ui.resources}</bdi>
       {opening && <span className="sr-only" role="status">{t.checking}</span>}
       {english && missingModel && !transfer && !alert && !(mode === 'aj' && !ajSupported) &&
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">

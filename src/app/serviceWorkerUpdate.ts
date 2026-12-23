@@ -122,16 +122,26 @@ export function activateWaitingUpdate(container: ServiceWorkerContainer, { regis
   signal: AbortSignal, whenIdle: (activate: () => void) => Promise<boolean>,
 ): Promise<boolean> {
   return withDeadline(signal, 15_000, operation => new Promise<boolean>((resolve, reject) => {
-    const changed = () => {
-      if (worker.state === 'redundant') reject(new Error('UPDATE_REPLACED'));
-      else if (container.controller === worker) resolve(true);
-      else if (registration.waiting !== worker && registration.active !== worker) reject(new Error('UPDATE_REPLACED'));
-    };
     void whenIdle(() => {
       operation.throwIfAborted();
+      const previous = registration.active;
+      if (worker.state === 'redundant' || (registration.waiting !== worker && previous !== worker)) {
+        reject(new Error('UPDATE_REPLACED'));
+        return;
+      }
+      const changed = () => {
+        const { active, waiting } = registration;
+        // Control can switch before activation finishes, and waiting can clear before active changes.
+        const replaced = active !== worker && ((waiting && waiting !== worker) || (active && active !== previous));
+        if (worker.state === 'redundant' || replaced) reject(new Error('UPDATE_REPLACED'));
+        else if (worker.state === 'activated' && active === worker && container.controller === worker) resolve(true);
+      };
       container.addEventListener('controllerchange', changed, { signal: operation });
       worker.addEventListener('statechange', changed, { signal: operation });
-      if (container.controller !== worker && registration.waiting === worker && worker.state !== 'redundant') {
+      // Reconcile missed notifications only while this confirmation is pending.
+      const poll = setInterval(changed, 250);
+      operation.addEventListener('abort', () => clearInterval(poll), { once: true });
+      if (container.controller !== worker && registration.waiting === worker) {
         worker.postMessage({ type: 'SKIP_WAITING' });
       }
       changed();

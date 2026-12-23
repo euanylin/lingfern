@@ -24,19 +24,41 @@ function setup() {
 }
 afterEach(() => vi.useRealTimers());
 
-it('waits for the actual waiting worker to control this tab, including externally installed updates', async () => {
-  const { worker, container, activate } = setup();
+it('waits for both control of this tab and completed activation of the confirmed worker', async () => {
+  vi.useFakeTimers();
+  const { worker, registration, container, activate } = setup();
   let complete = false;
   const result = activate().then(() => { complete = true; });
   expect(worker.postMessage).toHaveBeenCalledWith({ type: 'SKIP_WAITING' });
   container.controller = fakeWorker(); container.dispatchEvent(new Event('controllerchange'));
-  await Promise.resolve(); expect(complete).toBe(false);
+  registration.waiting = null; worker.state = 'activating'; worker.dispatchEvent(new Event('statechange'));
+  registration.active = worker;
   container.controller = worker; container.dispatchEvent(new Event('controllerchange'));
+  await vi.advanceTimersByTimeAsync(500);
+  expect(complete).toBe(false);
+  worker.state = 'activated'; worker.dispatchEvent(new Event('statechange'));
   await result; expect(complete).toBe(true);
+});
+it('recovers a missed controller notification without sending another activation or leaving a timer', async () => {
+  vi.useFakeTimers();
+  const { worker, registration, container, activate } = setup();
+  let complete = false;
+  const result = activate().then(allowed => { complete = allowed; });
+  registration.waiting = null; registration.active = worker;
+  worker.state = 'activated'; worker.dispatchEvent(new Event('statechange'));
+  await vi.advanceTimersByTimeAsync(500);
+  expect(complete).toBe(false);
+  container.controller = worker;
+  await vi.advanceTimersByTimeAsync(250);
+  await result;
+  expect(complete).toBe(true);
+  expect(worker.postMessage).toHaveBeenCalledTimes(1);
+  expect(vi.getTimerCount()).toBe(0);
 });
 it('recognizes the same worker after another tab activated it, without sending a second message', async () => {
   const { registration, worker, container, activate } = setup();
   registration.waiting = null; registration.active = container.controller = worker;
+  worker.state = 'activated';
   await expect(activate()).resolves.toBe(true);
   expect(worker.postMessage).not.toHaveBeenCalled();
 });
