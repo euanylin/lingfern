@@ -55,6 +55,8 @@ Der optionale [AJ-BERT-Pack](../../../public/resources/tree-aj-bert-v1/README.md
 
 Der Strukturbaum-Editor verwendet das kleine Modell aus [Efficient Language Detector](https://github.com/nitotm/efficient-language-detector-js) zur Spracherkennung auf dem Gerät. Die [Apache-2.0-Lizenz](../../../public/licenses/eld@2.1.1/LICENSE) ist mit der Anwendung verbunden. PDF-Exporte können den Schriftarten Fern Tree Bold enthalten, eine umgenannte Unteransicht von [DejaVu Sans Bold 2.37](https://dejavu-fonts.github.io/). Siehe die [Schriftart-Copyright und Lizenz](../../../public/licenses/fern-tree/LICENSE).
 
+Der LaTeX-Export von Bäumen verwendet umbenannte Teilsätze von Noto Sans, Noto Sans CJK SC und Plangothic. [Urheberrechte und SIL Open Font License](../../../public/licenses/fern-tree-latex/OFL.txt).
+
 Der [originale Java tidy-tree-Algorithmus](https://github.com/cwi-swat/non-layered-tidy-trees/blob/e84be1bb8cc825fbe16ff000443cb8cf25ce8dd8/treelayout/algorithm/Paper.java#L3-L8) deklariert in der Quellkopfzeile, dass der Code im Public Domain steht. Der [JavaScript-Port, der von Lingfern verwendet wird](https://github.com/stetrevor/non-layered-tidy-tree-layout) deklariert MIT, und der [originale MIT-Hinweis](../../../public/licenses/non-layered-tidy-tree-layout@2.0.2/LICENSE) wird beibehalten.
 
 <a id="pending-provenance-checks"></a>

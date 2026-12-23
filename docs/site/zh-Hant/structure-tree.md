@@ -361,10 +361,12 @@ description: "從句子、括號記法和單詞建樹，比較不同理論和讀
 - **複製文字**只複製樹的正文。依存樹使用逐行文字，其他樹使用帶標籤的方括號。排版用的同名節點自動編號不會寫進文字。顯示移位箭頭時，短語移位所需的共指標會保留，即使畫布上隱藏了這些下標。輸入時直接貼上一棵樹，不加說明行。需要保留樹形、理論和顯示設定時，請使用 JSON。
 - 匯出時，過長的預設檔名會自動縮短並附上短碼。儲存前可以改名，樹的內容會完整保留。
 - 在**匯出**中點選檔名旁的副檔名，選擇 **LaTeX**。**下載**會生成可用 XeLaTeX 編譯的獨立 `.tex` 檔案。**複製 LaTeX 程式碼**只複製樹形環境。貼上到論文時，按程式碼首行選擇導言區所需的宏包。含多種文字時，請一併沿用下載檔案中的字型和文字方向設定。
+- 在 LaTeXiT 直接開啟下載的 `.tex` 檔案，選擇 **Text**。若要手動貼上，先將**複製導言區**的內容附加至 **Show preamble**，再將樹形程式碼貼到正文。若字型或文字方向有誤，請將編譯器切換為 XeLaTeX。
+- 26 種分析語言都可在完整的 TeX Live 中編譯。建議使用 XeLaTeX 或 LuaLaTeX。為了相容於 pdfLaTeX，瀏覽器會將部分文字的字形和可搜尋文字寫入導言區。修改標籤後請重新下載，或重新複製導言區和正文。若瀏覽器禁止讀取畫布，請使用 XeLaTeX 或 LuaLaTeX。
 
   | 複製的環境 | 論文導言區 |
   | --- | --- |
-  | `\begin{forest}` | `\usepackage[linguistics]{forest}` |
+  | `\begin{forest}` | `\usepackage{forest}` `\useforestlibrary*{linguistics}` |
   | `\begin{dependency}` | `\usepackage{tikz-dependency}` |
   | `\begin{tikzpicture}` | `\usepackage{tikz}` |
 

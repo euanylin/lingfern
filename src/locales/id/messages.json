@@ -1004,6 +1004,8 @@
     "redo": "Ulangi",
     "clear": "Kosongkan",
     "copy": "Salin teks",
+    "copyPreamble": "Salin preambel",
+    "latexHint": "Gunakan XeLaTeX untuk hasil terbaik. LaTeXiT dapat langsung membuka berkas .tex yang diunduh.",
     "copyLatex": "Salin kode LaTeX",
     "latexCopied": "Disalin",
     "downloadTex": "Unduh",

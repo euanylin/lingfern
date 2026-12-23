@@ -55,6 +55,8 @@ Lingfern 的代码、文档、学习材料和图稿适用不同的许可。下�
 
 结构树编辑器使用 [Efficient Language Detector](https://github.com/nitotm/efficient-language-detector-js) 的超小型模型在本机识别语言，应用随附其 [Apache-2.0 许可证](../../../public/licenses/eld@2.1.1/LICENSE)。导出 PDF 时可以嵌入 Fern Tree Bold，它是 [DejaVu Sans Bold 2.37](https://dejavu-fonts.github.io/) 的重命名字体子集。详见[字体版权与许可](../../../public/licenses/fern-tree/LICENSE)。
 
+树形图的 LaTeX 导出使用 Noto Sans、Noto Sans CJK SC 和 Plangothic 的重命名字体子集。[字体版权与 SIL 开源字体许可证](../../../public/licenses/fern-tree-latex/OFL.txt)。
+
 [原始 Java 版 tidy-tree 算法](https://github.com/cwi-swat/non-layered-tidy-trees/blob/e84be1bb8cc825fbe16ff000443cb8cf25ce8dd8/treelayout/algorithm/Paper.java#L3-L8)的源文件头声明其代码属于公有领域。Lingfern 所用的 [JavaScript 移植版](https://github.com/stetrevor/non-layered-tidy-tree-layout)声明采用 MIT 许可，并保留了[原始 MIT 声明](../../../public/licenses/non-layered-tidy-tree-layout@2.0.2/LICENSE)。
 
 <a id="pending-provenance-checks"></a>

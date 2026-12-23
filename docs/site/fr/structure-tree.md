@@ -361,10 +361,12 @@ Un même sélecteur de modèle est partagé entre les deux sources. Un curseur e
 - **Copier le texte** copie uniquement le corps de l'arbre. Les arbres de dépendance utilisent du texte ligne par ligne, les autres arbres utilisent des crochets étiquetés. Les nœuds homonymes utilisés pour la mise en page sont automatiquement numérotés, sans être inclus dans le texte. Lors de l'affichage des flèches de déplacement, les indices communs nécessaires au déplacement d'une phrase sont conservés, même s'ils sont masqués sur le canvas. L'arbre est collé directement sans ligne explicative. Utilisez JSON lorsque vous devez conserver les arbres, les théories et les paramètres d'affichage.
 - Si le nom de fichier proposé est trop long, Lingfern le raccourcit et ajoute un identifiant court. Vous pouvez le modifier avant l’enregistrement sans changer l’arbre.
 - Cliquez sur l'extension située à côté du nom du fichier dans **Exporter**, puis sélectionnez **LaTeX**. **Télécharger** génère un fichier `.tex` autonome pouvant être compilé avec XeLaTeX. **Copier le code LaTeX** copie uniquement l'environnement arborescent. Lors de l'insertion dans un article, sélectionnez la première ligne du code et collez les packages nécessaires dans la partie préambule. En cas d'utilisation de plusieurs écritures, reportez également les polices et les orientations textuelles présentes dans le fichier téléchargé.
+- Dans LaTeXiT, ouvrez le fichier `.tex` téléchargé et choisissez **Text**. Pour un collage manuel, cliquez sur **Copier le préambule**, ajoutez le contenu à la fin de **Show preamble**, puis collez le code de l’arbre dans le corps du document. En cas de problème de police ou de sens d’écriture, passez à XeLaTeX.
+- Une installation complète de TeX Live permet de compiler des arbres dans les 26 langues d’analyse. Nous recommandons XeLaTeX ou LuaLaTeX. Pour pdfLaTeX, le navigateur intègre certains glyphes au préambule avec le texte nécessaire à la recherche. Après toute modification des étiquettes, téléchargez à nouveau le fichier ou recopiez les deux parties. Si le navigateur bloque la lecture du canevas, utilisez XeLaTeX ou LuaLaTeX.
 
   | environnement copié | section introductive de l'article |
   | --- | --- |
-  | `\begin{forest}` | `\usepackage[linguistics]{forest}` |
+  | `\begin{forest}` | `\usepackage{forest}` `\useforestlibrary*{linguistics}` |
   | `\begin{dependency}` | `\usepackage{tikz-dependency}` |
   | `\begin{tikzpicture}` | `\usepackage{tikz}` |
 

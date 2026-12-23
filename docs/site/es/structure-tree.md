@@ -361,10 +361,12 @@ El selector de modelo se comparte entre dos fuentes. Muestra un deslizador cuand
 - **Copiar texto** solo copia el cuerpo del árbol. Los árboles de dependencia usan texto línea por línea, mientras que los demás árboles usan corchetes etiquetados. Los nodos con el mismo nombre utilizados en la presentación se numeran automáticamente y no se incluyen en el texto. Al mostrar flechas de desplazamiento, los subíndices necesarios para el desplazamiento de frases se conservan, incluso si estos subíndices están ocultos en el lienzo. Al introducirse, se pegará directamente un árbol sin líneas explicativas. Use JSON cuando se necesiten conservar las configuraciones de árboles, teoría y visualización.
 - Si el nombre de archivo sugerido es largo, se abrevia y se le añade un código. Puedes cambiarlo antes de guardar sin modificar el árbol.
 - Haga clic en la extensión junto al nombre del archivo en **Exportar**, y elija **LaTeX**. **Descargar** generará un archivo independiente `.tex` compatible con la compilación XeLaTeX. **Copiar código LaTeX** solo copia el entorno de árbol. Al pegar en el artículo, seleccione la primera línea del código para copiar los paquetes necesarios en el prefacio. Cuando se utilicen múltiples idiomas, utilice también las configuraciones de fuentes y dirección de texto incluidas en el archivo descargado.
+- Abra el archivo `.tex` descargado en LaTeXiT y elija **Text**. Para pegar manualmente, pulse **Copiar preámbulo**, añada el contenido al final de **Show preamble** y pegue el código del árbol en el cuerpo. Si hay errores de fuente o dirección del texto, cambie el compilador a XeLaTeX.
+- Una instalación completa de TeX Live permite compilar árboles en los 26 idiomas de análisis. Recomendamos XeLaTeX o LuaLaTeX. Para pdfLaTeX, el navegador incluye en el preámbulo algunos glifos y el texto que permite buscarlos. Al cambiar las etiquetas, descargue de nuevo el archivo o vuelva a copiar ambas partes. Si el navegador bloquea la lectura del lienzo, use XeLaTeX o LuaLaTeX.
 
   | entorno copiado | sección de introducción del artículo |
   | --- | --- |
-  | `\begin{forest}` | `\usepackage[linguistics]{forest}` |
+  | `\begin{forest}` | `\usepackage{forest}` `\useforestlibrary*{linguistics}` |
   | `\begin{dependency}` | `\usepackage{tikz-dependency}` |
   | `\begin{tikzpicture}` | `\usepackage{tikz}` |
 

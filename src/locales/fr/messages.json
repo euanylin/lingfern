@@ -1004,6 +1004,8 @@
     "redo": "Rétablir",
     "clear": "Effacer",
     "copy": "Copier le texte",
+    "copyPreamble": "Copier le préambule",
+    "latexHint": "XeLaTeX est recommandé. LaTeXiT ouvre directement le fichier .tex téléchargé.",
     "copyLatex": "Copier le code LaTeX",
     "latexCopied": "Code copié",
     "downloadTex": "Télécharger",

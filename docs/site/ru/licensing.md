@@ -55,6 +55,8 @@ description: "Найдите условия использования кода,
 
 Редактор дерева структуры использует модель extra-small из [Efficient Language Detector](https://github.com/nitotm/efficient-language-detector-js) для обнаружения языка на устройстве. Лицензия [Apache-2.0](../../../public/licenses/eld@2.1.1/LICENSE) включена в приложение. Экспорт в формат PDF может включать шрифт Fern Tree Bold, который является переименованным подмножеством [DejaVu Sans Bold 2.37](https://dejavu-fonts.github.io/). См. [права на использование и лицензию шрифта](../../../public/licenses/fern-tree/LICENSE).
 
+Для экспорта деревьев в LaTeX используются переименованные подмножества шрифтов Noto Sans, Noto Sans CJK SC и Plangothic. [Авторские права на шрифты и лицензия SIL Open Font License](../../../public/licenses/fern-tree-latex/OFL.txt).
+
 В заголовке исходного файла [оригинального алгоритма расположения деревьев на Java](https://github.com/cwi-swat/non-layered-tidy-trees/blob/e84be1bb8cc825fbe16ff000443cb8cf25ce8dd8/treelayout/algorithm/Paper.java#L3-L8) код объявлен общественным достоянием. Для [порта на JavaScript, который использует Lingfern](https://github.com/stetrevor/non-layered-tidy-tree-layout), указана лицензия MIT. Сохранено [исходное уведомление MIT](../../../public/licenses/non-layered-tidy-tree-layout@2.0.2/LICENSE).
 
 <a id="pending-provenance-checks"></a>

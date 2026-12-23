@@ -361,10 +361,12 @@ Dua sumber menggunakan pengatur pilihan model. Mendukung pengaturan intensitas p
 - **Salin teks** hanya menyalin isi pohon. Pohon dependensi menggunakan teks baris per baris, pohon lainnya menggunakan kurung siku yang diberi label. Node dengan nama yang sama yang digunakan untuk penampilan akan secara otomatis diberi nomor, tetapi tidak akan ditulis dalam teks. Saat menampilkan panah pergeseran, indikator bersama yang diperlukan untuk pergeseran frasa akan tetap disimpan, bahkan jika subskrip tersebut tersembunyi di canvas. Saat memasukkan, tempel langsung sebuah pohon tanpa baris penjelas. Gunakan JSON saat perlu mempertahankan struktur pohon, teori, dan pengaturan tampilan.
 - Nama berkas ekspor yang panjang akan dipersingkat dan diberi kode singkat. Anda dapat mengganti namanya sebelum menyimpan tanpa mengubah pohon.
 - Klik ekstensi di sebelah nama file di **Ekspor**, lalu pilih **LaTeX**. **Unduh** akan menghasilkan file `.tex` yang dapat dikompilasi dengan XeLaTeX. **Salin kode LaTeX** hanya menyalin lingkungan pohon. Saat menempelkan ke esai, pilih baris pertama kode untuk memasukkan paket yang diperlukan di bagian preamble. Jika terdapat berbagai jenis huruf, gunakan secara bersamaan font dan pengaturan arah tulisan yang disertakan dalam file yang diunduh.
+- Di LaTeXiT, buka berkas `.tex` yang diunduh dan pilih **Text**. Untuk menempelkan secara manual, pilih **Salin preambel**, tambahkan isinya di akhir **Show preamble**, lalu tempelkan kode pohon di badan dokumen. Jika ada masalah fon atau arah teks, alihkan kompilator ke XeLaTeX.
+- Instalasi lengkap TeX Live dapat mengompilasi pohon dalam semua 26 bahasa analisis. Kami menyarankan XeLaTeX atau LuaLaTeX. Untuk pdfLaTeX, peramban menyertakan bentuk beberapa karakter dan teks yang dapat dicari di preambel. Setelah mengubah label, unduh ulang berkas atau salin ulang kedua bagian. Jika peramban memblokir pembacaan kanvas, gunakan XeLaTeX atau LuaLaTeX.
 
   | lingkungan yang dikopi | bagian pendahuluan paper |
   | --- | --- |
-  | `\begin{forest}` | `\usepackage[linguistics]{forest}` |
+  | `\begin{forest}` | `\usepackage{forest}` `\useforestlibrary*{linguistics}` |
   | `\begin{dependency}` | `\usepackage{tikz-dependency}` |
   | `\begin{tikzpicture}` | `\usepackage{tikz}` |
 

@@ -1004,6 +1004,8 @@
     "redo": "إعادة",
     "clear": "مسح",
     "copy": "نسخ النص",
+    "copyPreamble": "نسخ التمهيد",
+    "latexHint": "نوصي باستخدام XeLaTeX. يمكن فتح ملف ‎.tex المنزّل مباشرةً في LaTeXiT.",
     "copyLatex": "نسخ كود LaTeX",
     "latexCopied": "تم النسخ",
     "downloadTex": "تنزيل",

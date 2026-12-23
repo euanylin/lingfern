@@ -100,7 +100,7 @@ it('keeps each shipped syntax dependency or adaptation linked to its original no
   expect(readFileSync(`public${tidy.notice}`, 'utf8')).toContain('Copyright (c) 2019 Michael Wong');
 });
 
-it('links the language detector and tree PDF font to their bundled licences', () => {
+it('links the language detector and tree export fonts to their bundled licences', () => {
   const notices = readFileSync('public/THIRD_PARTY_NOTICES.md', 'utf8');
   const detector = credits.software.find(project => project.packages.includes('eld'))!;
   const { version } = JSON.parse(readFileSync('node_modules/eld/package.json', 'utf8'));
@@ -110,6 +110,11 @@ it('links the language detector and tree PDF font to their bundled licences', ()
   expect(notices).toContain(`[${detector.name}](${detector.url}) — ${detector.license}`);
   expect(notices).toContain('[DejaVu Sans Bold 2.37](https://dejavu-fonts.github.io/)');
   expect(notices).toContain('](licenses/fern-tree/LICENSE)');
+  expect(notices).toContain('](licenses/fern-tree-latex/OFL.txt)');
+  const fonts = readFileSync('public/licenses/fern-tree-latex/OFL.txt', 'utf8');
+  for (const face of ['Arabic', 'Devanagari', 'Hebrew', 'Tamil', 'Thai', 'CJK SC']) expect(fonts).toContain('Noto Sans ' + face);
+  expect(fonts).toContain('Plangothic P1 and P2');
+  expect(fonts).toContain('SIL OPEN FONT LICENSE');
 });
 
 it('credits every distributed corpus family without conflating recording and text terms', () => {

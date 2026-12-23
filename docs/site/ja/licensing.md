@@ -55,6 +55,8 @@ CC BYでカバーされているドキュメントおよびオリジナルの非
 
 この構造ツリーエディターでは、[Efficient Language Detector](https://github.com/nitotm/efficient-language-detector-js)から提供されている超小さなモデルを使用して、端末上での言語の検出を行います。このアプリケーションには、[Apache-2.0ライセンス](../../../public/licenses/eld@2.1.1/LICENSE)が付属しています。PDF形式の出力では、[DejaVu Sans Bold 2.37](https://dejavu-fonts.github.io/)の一部として利用されるFern Tree Boldが埋め込まれます。 [フォントの著作権およびライセンス](../../../public/licenses/fern-tree/LICENSE)を参照してください。
 
+樹形図の LaTeX 出力では、Noto Sans、Noto Sans CJK SC、Plangothic のサブセットを改名して使用しています。[フォントの著作権と SIL Open Font License](../../../public/licenses/fern-tree-latex/OFL.txt)。
+
 [オリジナルのJava tidy-treeアルゴリズム](https://github.com/cwi-swat/non-layered-tidy-trees/blob/e84be1bb8cc825fbe16ff000443cb8cf25ce8dd8/treelayout/algorithm/Paper.java#L3-L8)はソースヘッダーで自らのコードをパブリックドメインとして宣言しています。Lingfernが使用している[JavaScript版](https://github.com/stetrevor/non-layered-tidy-tree-layout)はMITライセンスを宣言しており、[オリジナルのMITライセンス通知](../../../public/licenses/non-layered-tidy-tree-layout@2.0.2/LICENSE)が保持されています。
 
 <a id="pending-provenance-checks"></a>

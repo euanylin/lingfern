@@ -1004,6 +1004,8 @@
     "redo": "重做",
     "clear": "清空",
     "copy": "複製文字",
+    "copyPreamble": "複製導言區",
+    "latexHint": "建議使用 XeLaTeX。LaTeXiT 可直接開啟下載的 .tex 檔案。",
     "copyLatex": "複製 LaTeX 程式碼",
     "latexCopied": "已複製",
     "downloadTex": "下載",

@@ -1004,6 +1004,8 @@
     "redo": "Wiederholen",
     "clear": "Leeren",
     "copy": "Text kopieren",
+    "copyPreamble": "Präambel kopieren",
+    "latexHint": "XeLaTeX wird empfohlen. LaTeXiT öffnet die heruntergeladene .tex-Datei direkt.",
     "copyLatex": "LaTeX-Code kopieren",
     "latexCopied": "Kopiert",
     "downloadTex": "Herunterladen",

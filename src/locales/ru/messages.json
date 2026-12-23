@@ -1004,6 +1004,8 @@
     "redo": "Повторить",
     "clear": "Очистить",
     "copy": "Копировать текст",
+    "copyPreamble": "Копировать преамбулу",
+    "latexHint": "Рекомендуем XeLaTeX. Скачанный файл .tex можно открыть прямо в LaTeXiT.",
     "copyLatex": "Скопировать код LaTeX",
     "latexCopied": "Скопировано",
     "downloadTex": "Скачать",

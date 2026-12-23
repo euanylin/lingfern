@@ -285,7 +285,7 @@
     ],
     "source": "docs/structure-tree.md",
     "original": "zh-Hans",
-    "digest": "80b92ff65d45432cddcaffefcaa7e6db2c68f7f60ce3a3d46129a7654ef6dd79",
+    "digest": "6c09fdd943f74c3a0a9f98042941d9bb088bfbe48070008918c6be3b717880c7",
     "title": "结构树",
     "description": "从句子、括号记法和单词建树，比较不同理论和读法，编辑节点并保存或导出分析。"
   },
@@ -971,7 +971,7 @@
     ],
     "source": "LICENSING.md",
     "original": "en",
-    "digest": "96f899f79faf3957f848b3ee06c302595c0fc098a61f7665dbe57cad779bfd34",
+    "digest": "fab7b30c948f0fdb0790c093dc01c5abb1d788ef9df7971a038feda14113e87b",
     "title": "Reusing Lingfern",
     "description": "Find the applicable terms for code, original content, models, recordings and other third-party material."
   },

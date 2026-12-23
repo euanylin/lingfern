@@ -1004,6 +1004,8 @@
     "redo": "やり直す",
     "clear": "クリア",
     "copy": "テキストをコピー",
+    "copyPreamble": "プリアンブルをコピー",
+    "latexHint": "XeLaTeX を推奨します。ダウンロードした .tex ファイルは LaTeXiT で直接開けます。",
     "copyLatex": "LaTeX コードをコピー",
     "latexCopied": "コピーしました",
     "downloadTex": "ダウンロード",

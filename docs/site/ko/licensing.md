@@ -55,6 +55,8 @@ CC BY에 따라 보호받는 문서 및 원본 비코드 콘텐츠에 대한 실
 
 구조 트리 편집기는 [효율적인 언어 탐지기](https://github.com/nitotm/efficient-language-detector-js)에서 제공하는 Extra-Small 모델을 사용하여 장치 내 언어 탐지 기능을 제공합니다. 이는 [Apache-2.0 라이센스](../../../public/licenses/eld@2.1.1/LICENSE)로 배포되며 애플리케이션과 함께 제공됩니다. PDF 출력 기능은 Fern Tree Bold라는 DejaVu Sans Bold 2.37의 리네임된 서브셋을 내장하여 지원합니다. [DejaVu Sans Bold 2.37](https://dejavu-fonts.github.io/) [글꼴 저작권 및 라이센스](../../../public/licenses/fern-tree/LICENSE)를 확인하세요.
 
+트리를 LaTeX로 내보낼 때는 Noto Sans, Noto Sans CJK SC, Plangothic의 이름을 바꾼 글꼴 하위 집합을 사용합니다. [글꼴 저작권 및 SIL Open Font License](../../../public/licenses/fern-tree-latex/OFL.txt).
+
 [원래 Java tidy-tree 알고리즘](https://github.com/cwi-swat/non-layered-tidy-trees/blob/e84be1bb8cc825fbe16ff000443cb8cf25ce8dd8/treelayout/algorithm/Paper.java#L3-L8)은 소스 헤더에서 코드를 공공 도메인으로 선언합니다. Lingfern에서 사용하는 [JavaScript 포트](https://github.com/stetrevor/non-layered-tidy-tree-layout)는 MIT 라이선스를 선언하며, [원래 MIT 공지](../../../public/licenses/non-layered-tidy-tree-layout@2.0.2/LICENSE)는 유지됩니다.
 
 <a id="pending-provenance-checks"></a>

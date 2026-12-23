@@ -75,6 +75,8 @@ export function documentation(): Plugin {
           return res.end(sitemap(catalogue()));
         }
         if (!/^\/docs(?:\/|$)/.test(url.pathname)) return next();
+        // The tree editor imports the agent prompt as a Vite module, not a reader page.
+        if (url.pathname === '/docs/lingfern-agent.en.md' && url.searchParams.has('raw')) return next();
         const route = docsRoute(url.pathname, requestLocale(req.headers['accept-language'] ?? null));
         if (route) {
           if (url.pathname !== route.canonical) {

@@ -1004,6 +1004,8 @@
     "redo": "फिर से करें",
     "clear": "साफ़ करें",
     "copy": "पाठ कॉपी करें",
+    "copyPreamble": "प्रस्तावना कॉपी करें",
+    "latexHint": "XeLaTeX का इस्तेमाल करें। डाउनलोड की गई .tex फ़ाइल सीधे LaTeXiT में खुलती है।",
     "copyLatex": "LaTeX कोड कॉपी करें",
     "latexCopied": "कॉपी किया गया",
     "downloadTex": "डाउनलोड करें",

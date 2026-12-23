@@ -361,10 +361,12 @@
 - **复制文本**只复制树的正文。依存树使用逐行文本，其他树使用带标签的方括号。排版用的同名节点自动编号不会写进文本。显示移位箭头时，短语移位所需的共指标会保留，即使画布上隐藏了这些下标。输入时直接粘贴一棵树，不加说明行。需要保留树形、理论和显示设置时，请使用 JSON。
 - 导出时，过长的默认文件名会自动缩短并附上短码。保存前可以改名，树的内容保持完整。
 - 在**导出**中点击文件名旁的扩展名，选择 **LaTeX**。**下载**会生成可用 XeLaTeX 编译的独立 `.tex` 文件。**复制 LaTeX 代码**只复制树形环境。粘贴到论文时，按代码首行选择导言区所需的宏包。含多种文字时，请一并沿用下载文件中的字体和文字方向设置。
+- 在 LaTeXiT 中直接打开下载的 `.tex` 文件，选择 **Text**。如需手动粘贴，先将**复制导言区**的内容追加到 **Show preamble** 中，再把树形代码粘贴到正文。遇到字体或文字方向错误时，将编译器切换为 XeLaTeX。
+- 26 种分析语言都可在完整的 TeX Live 中编译。建议用 XeLaTeX 或 LuaLaTeX。为兼容 pdfLaTeX，浏览器会将部分文字的字形和可搜索文本写入导言区。修改标签后请重新下载，或重新复制导言区和正文。如果浏览器禁止读取画布，请用 XeLaTeX 或 LuaLaTeX。
 
   | 复制的环境 | 论文导言区 |
   | --- | --- |
-  | `\begin{forest}` | `\usepackage[linguistics]{forest}` |
+  | `\begin{forest}` | `\usepackage{forest}` `\useforestlibrary*{linguistics}` |
   | `\begin{dependency}` | `\usepackage{tikz-dependency}` |
   | `\begin{tikzpicture}` | `\usepackage{tikz}` |
 

@@ -52,6 +52,8 @@ The optional [AJ-BERT pack](public/resources/tree-aj-bert-v1/README.md) carries 
 
 The structure tree editor uses the extra-small model from [Efficient Language Detector](https://github.com/nitotm/efficient-language-detector-js) for on-device language detection. Its [Apache-2.0 licence](public/licenses/eld@2.1.1/LICENSE) ships with the application. PDF exports can embed Fern Tree Bold, a renamed subset of [DejaVu Sans Bold 2.37](https://dejavu-fonts.github.io/). See the [font copyright and licence](public/licenses/fern-tree/LICENSE).
 
+LaTeX tree exports use renamed subsets of Noto Sans, Noto Sans CJK SC and Plangothic. [Font copyrights and SIL Open Font License](public/licenses/fern-tree-latex/OFL.txt).
+
 The [original Java tidy-tree algorithm](https://github.com/cwi-swat/non-layered-tidy-trees/blob/e84be1bb8cc825fbe16ff000443cb8cf25ce8dd8/treelayout/algorithm/Paper.java#L3-L8) declares its code public domain in the source header. The [JavaScript port used by Lingfern](https://github.com/stetrevor/non-layered-tidy-tree-layout) declares MIT, and its [original MIT notice](public/licenses/non-layered-tidy-tree-layout@2.0.2/LICENSE) is retained.
 
 <a id="pending-provenance-checks"></a>

@@ -1,6 +1,39 @@
-import { expect, test, type Page } from '@playwright/test';
-import { readFile } from 'node:fs/promises';
+import { expect, test, type Page, type TestInfo } from '@playwright/test';
+import { execFile } from 'node:child_process';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { promisify } from 'node:util';
 import { languagePacks } from '../../src/locales';
+import { latexExamples } from '../fixtures/tree-latex';
+
+// Opt-in integration checks use TeX Live and Poppler's pdftotext. Only
+// compile fixed, synthetic boards in an isolated output directory.
+async function checkTex(info: TestInfo, name: string, searchable = '') {
+  const run = promisify(execFile);
+  await Promise.all(['pdflatex', 'xelatex', 'lualatex'].map(async engine => {
+    const cwd = info.outputPath(engine);
+    await mkdir(cwd, { recursive: true });
+    await run(engine, ['-no-shell-escape', '-file-line-error', '-interaction=nonstopmode', '-halt-on-error', info.outputPath(name + '.tex')],
+      { cwd, timeout: 60_000 });
+    const log = await readFile(info.outputPath(engine, name + '.log'), 'utf8');
+    expect(log, engine + ' ' + name).not.toMatch(/Missing character:|Font .* not loadable|Overfull \\[hv]box/);
+    expect(log).toMatch(/Output written on .*\.pdf \(1 page/);
+    if (searchable) {
+      const { stdout } = await run('pdftotext', ['-enc', 'UTF-8', '-raw', name + '.pdf', '-'], { cwd, timeout: 15_000 });
+      for (const char of searchable) expect(stdout, engine + ' ' + name).toContain(char);
+    }
+  }));
+}
+
+// ctexart owns the CJK environment and the LuaTeX-ja font interface. Assert
+// that the host's Chinese prose still uses the same family after the tree.
+function chinesePaper(doc: string) {
+  const contents = doc.split('\n').slice(3).join('\n')
+    .replace('\\begin{document}', '\\begin{document}\n\\edef\\LFbefore{\\CJKrmdefault}\\noindent 示例正文。\\par\\noindent')
+    .replace('\\end{document}', '\\par\\noindent 正文结束。\n\\edef\\LFafter{\\CJKrmdefault}\\ifx\\LFbefore\\LFafter\\else\\errmessage{CJK font changed}\\fi\n\\end{document}');
+  return ['\\RequirePackage{iftex}', '\\ifPDFTeX', '\\documentclass[UTF8,fontset=none]{ctexart}',
+    '\\renewcommand{\\CJKrmdefault}{gbsn}', '\\else', '\\documentclass[UTF8,fontset=fandol]{ctexart}', '\\fi',
+    '\\usepackage{amsmath,amssymb,xcolor,graphicx,tikz}', contents].join('\n');
+}
 
 async function selectLatex(page: Page) {
   const dialog = page.locator('.backup-export-dialog');
@@ -29,6 +62,10 @@ test('copy exports a snippet independently of file naming and download wraps it 
   const dialog = await selectLatex(page);
   const copy = dialog.getByRole('button', { name: '复制 LaTeX 代码' });
   await dialog.getByRole('textbox').fill('bad/name');
+  await expect(dialog.getByText(/LaTeXiT/)).toBeVisible();
+  await dialog.getByRole('button', { name: '复制导言区' }).click();
+  const preamble = await page.evaluate(() => sessionStorage.getItem('test-clipboard'));
+  expect(preamble).toBe('\\usepackage{forest}\n\\useforestlibrary*{linguistics}');
   await copy.click();
   await expect(dialog.getByRole('status')).toHaveText('已复制');
   const snippet = await page.evaluate(() => sessionStorage.getItem('test-clipboard'));
@@ -40,7 +77,7 @@ test('copy exports a snippet independently of file naming and download wraps it 
   const [file] = await Promise.all([page.waitForEvent('download'), download.click()]);
   expect(file.suggestedFilename()).toBe('Example.tex');
   const tex = await readFile(await file.path(), 'utf8');
-  expect(tex).toContain('\\usepackage[linguistics]{forest}');
+  expect(tex).toContain(preamble + '\n\\begin{document}');
   expect(tex).toContain('\\begin{document}\n' + snippet + '\n\\end{document}');
   await expect(dialog).toHaveCount(0);
   await page.getByRole('button', { name: '复制文本', exact: true }).click();
@@ -91,12 +128,18 @@ test('built app copies and downloads dependency code while offline', async ({ br
     await expect(page.getByRole('treeitem', { name: '语言学' })).toBeVisible();
     await expect(page.getByRole('checkbox', { name: '移位箭头' })).toHaveCount(0);
     const dialog = await selectLatex(page);
+    await dialog.getByRole('button', { name: '复制导言区' }).click();
+    const preamble = await page.evaluate(() => sessionStorage.getItem('test-clipboard'));
+    expect(preamble).toContain('\\usepackage{CJKutf8}');
+    expect(preamble).not.toMatch(/documentclass|\\begin\{document\}|语言学/);
     await dialog.getByRole('button', { name: '复制 LaTeX 代码' }).click();
     const snippet = await page.evaluate(() => sessionStorage.getItem('test-clipboard'));
     expect(snippet).toContain('\\depedge{2}{3}{obj}');
     const [file] = await Promise.all([page.waitForEvent('download'), dialog.getByRole('button', { name: '下载' }).click()]);
     await file.saveAs(info.outputPath('dependency.tex'));
     const doc = await readFile(await file.path(), 'utf8');
+    expect(doc).toMatch(/^% !TEX program = xelatex\n% !TEX encoding = UTF-8\n/);
+    expect(doc).toContain(preamble + '\n\\begin{document}\n' + snippet);
     expect(doc).toContain('\\usepackage{xeCJK}');
     expect(doc).toContain('\\usepackage{tikz-dependency}');
     expect(doc).toContain(snippet);
@@ -127,6 +170,8 @@ test('all languages fit the LaTeX actions at touch width and copy morphology', a
       const dialog = await selectLatex(page);
       const copy = dialog.getByRole('button', { name: pack.treeDiagram.copyLatex, exact: true });
       await expect(copy).toBeVisible();
+      await expect(dialog.getByRole('button', { name: pack.treeDiagram.copyPreamble, exact: true })).toBeVisible();
+      await expect(dialog.getByText(pack.treeDiagram.latexHint)).toBeVisible();
       await expect(dialog.getByRole('button', { name: pack.treeDiagram.downloadTex, exact: true })).toBeVisible();
       expect(await dialog.evaluate(el => el.scrollWidth <= el.clientWidth && Array.from(el.querySelectorAll('.offline-remove-dialog-actions button')).every(b =>
         b.scrollWidth <= b.clientWidth + 1 && b.getBoundingClientRect().height >= 44)), locale).toBe(true);
@@ -197,6 +242,111 @@ test('built exports preserve visible movement chains and mixed scripts in both t
   expect(doc).toContain('\\begin{document}\n' + snippet + '\n\\end{document}');
   for (const font of ['HaranoAjiMincho', 'UnBatang', 'FandolSong', 'Amiri', 'Shobhika', 'Libertinus']) expect(doc).toContain(font);
   expect(doc).not.toContain(tree.analysis.original);
+});
+
+test('all analysis languages share a portable preamble, even offline with mixed scripts and rare characters', async ({ page }, info) => {
+  await mockClipboard(page);
+  await page.goto('http://127.0.0.1:8787/today');
+  await page.evaluate(() => navigator.serviceWorker.ready);
+  await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true);
+  await page.context().setOffline(true);
+  await page.goto('http://127.0.0.1:8787/library/trees');
+  const rare = '丆丠鿰鿿𠀀𠀁𠮷𪚥';
+  const labels = [...Object.values(latexExamples).map(([sentence]) => sentence),
+    '語言學 龘 粵 佢', [...rare].join(' '), '뷁 가 ｶﾀｶﾅ', 't͡ʃ ᵻ ɲ ˥˧', 'אָבְדָה کتاب‌هایم ۲۰۲۶', 'தமிழ் किताबों',
+    '〖樹〗﹏〻－', 'Ħ ŋ ĸ ǃ', '์'];
+  const nodes = labels.map((label, i) => ({ id: 'n' + i, label, children: [] }));
+  const input = page.locator('#tree-source');
+  await input.fill(JSON.stringify({ root: 'root', nodes: [{ id:'root', label:'S', children: nodes.map(n => n.id) }, ...nodes] }));
+  await input.press('Enter');
+  await expect(page.locator('.tree-board')).toContainText(labels.at(-1)!);
+  const dialog = await selectLatex(page);
+  await dialog.getByRole('button', { name: '复制导言区' }).click();
+  await expect(dialog.getByRole('status')).toHaveText('已复制');
+  const preamble = await page.evaluate(() => sessionStorage.getItem('test-clipboard'));
+  expect(preamble).toContain('/ActualText');
+  expect(preamble).not.toContain('\\RequireTUTeX');
+  expect(await page.evaluate(() => [...document.fonts].filter(face => face.family.includes('Fern Tree Export')
+    && face.status === 'loaded').length)).toBe(7);
+  await dialog.getByRole('button', { name: '复制 LaTeX 代码' }).click();
+  const snippet = await page.evaluate(() => sessionStorage.getItem('test-clipboard'));
+  const [file] = await Promise.all([page.waitForEvent('download'), dialog.getByRole('button', { name: '下载' }).click()]);
+  await file.saveAs(info.outputPath('languages.tex'));
+  const doc = await readFile(await file.path(), 'utf8');
+  expect(doc).toContain(preamble + '\n\\begin{document}\n' + snippet + '\n\\end{document}');
+  for (const char of rare) expect(doc).toContain('}{' + char + '}');
+  // A loaded font must supply distinct shapes for the edge cases in both blocks.
+  const bitmaps = [...doc.matchAll(/\\LFmask\{(?:4e06|4e20|9ff0|9fff|d8[0-9a-f]{6})\}.*?\{%\n([0-9a-f\n]+)\}/g)].map(match => match[1]);
+  expect(new Set(bitmaps).size).toBeGreaterThanOrEqual([...rare].length);
+  expect(doc).toContain('책을');
+  if (process.env.LINGFERN_TEX_TEST === '1') await checkTex(info, 'languages', rare + '뷁');
+});
+
+// Opt in on a machine with a full TeX Live installation. Only compile the
+// fixed synthetic boards below, never a contributor's files or browser state.
+test('TeX Live compiles downloads for every analysis language in all three engines', async ({ browser }, info) => {
+  test.skip(process.env.LINGFERN_TEX_TEST !== '1', 'Set LINGFERN_TEX_TEST=1 on a TeX Live host.');
+  test.setTimeout(15 * 60_000);
+  const { drawTree } = await import('../../src/shared/tree');
+  const { defaultTreeStyle, initialDisplay } = await import('../../src/shared/tree-theory');
+  for (const [language, [sentence, word]] of Object.entries(latexExamples)) {
+    // Keep draft state and long-running download queues independent across languages.
+    const page = await browser.newPage({ locale: 'zh-CN', reducedMotion: 'reduce', acceptDownloads: true });
+    page.setDefaultTimeout(20_000);
+    try {
+      await page.goto('http://127.0.0.1:8787/library/trees');
+      const input = page.locator('#tree-source');
+      const [a,b,c] = sentence.split(' ');
+      const syntax = drawTree('[S [NP ' + a + '] [VP [V ' + b + '] [NP ' + c + ']]]');
+      const dependency = drawTree('1 ' + a + ' 2 subj\n2 ' + b + ' 0 root\n3 ' + c + ' 2 obj', 'dependency');
+      dependency.nodes[0].role = b;
+      const styled = structuredClone(syntax);
+      styled.analysis = { mode:'syntax', language, original:sentence, convention:'standard',
+        display:{...initialDisplay, style:{...defaultTreeStyle, color:true, font:'monospace'}} };
+      const morphology = { root:'n', nodes:[{id:'n', label:'stem', children:[]}],
+        analysis:{mode:'morphology', language, original:'stem', convention:'standard'} };
+      for (const [kind, tree] of Object.entries({syntax, dependency, styled, morphology})) {
+        const name = kind + '-' + language;
+        await test.step(name, async () => {
+          const json = JSON.stringify(tree);
+          await input.fill(json);
+          await input.press('Enter');
+          await expect(input).not.toHaveValue(json);
+          await expect(page.locator('.tree-board')).toContainText(kind === 'morphology' ? 'stem' : a);
+          if (kind === 'morphology') {
+            await input.fill(word);
+            await input.press('Enter');
+            await expect(page.locator('.tree-board')).toContainText(word, { ignoreCase:true });
+          }
+          const dialog = await selectLatex(page);
+          const [file] = await Promise.all([page.waitForEvent('download', { timeout: 15_000 }), dialog.getByRole('button', { name: '下载' }).click()]);
+          await expect(dialog).toHaveCount(0);
+          const source = info.outputPath(name + '.tex');
+          await file.saveAs(source);
+          const doc = await readFile(source, 'utf8');
+          expect(doc).not.toContain('\\RequireTUTeX');
+          expect(doc).toContain('\\begin{' + (kind === 'styled' ? 'tikzpicture' : kind === 'dependency' ? 'dependency' : 'forest') + '}');
+          await checkTex(info, name);
+          if (kind === 'styled' || ['zh', 'ja', 'ko'].includes(language)) {
+            await writeFile(info.outputPath('ctex-' + name + '.tex'), chinesePaper(doc));
+            await checkTex(info, 'ctex-' + name);
+          }
+          if (kind === 'syntax') {
+            // Some papers load T1 and Forest first, while LaTeXiT supplies its
+            // own article class, colour package and maths preamble.
+            const host = ['zh', 'hi', 'ta', 'ar', 'he', 'ur', 'fa', 'th'].includes(language)
+              ? '\\usepackage[usenames]{color}\n\\usepackage{amssymb,amsmath}\n\\usepackage[utf8]{inputenc}'
+              : '\\usepackage[T1]{fontenc}\n\\usepackage{lmodern,forest,tikz}\n\\usepackage[english]{babel}';
+            const hosted = '\\documentclass{article}\n' + host + '\n' + doc.split('\n').slice(3).join('\n');
+            await writeFile(info.outputPath('host-' + language + '.tex'), hosted);
+            await checkTex(info, 'host-' + language);
+          }
+        });
+      }
+    } finally {
+      await page.close();
+    }
+  }
 });
 
 test('a deep projection downloads and copies the same non-recursive TikZ source', async ({ page }, info) => {

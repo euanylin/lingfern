@@ -55,6 +55,8 @@ El paquete opcional [AJ-BERT pack](../../../public/resources/tree-aj-bert-v1/REA
 
 El editor de árboles de estructura utiliza el modelo de tamaño extra pequeño del [Detector de lenguaje eficiente](https://github.com/nitotm/efficient-language-detector-js) para la detección de lenguaje en dispositivos. Su [licencia Apache-2.0](../../../public/licenses/eld@2.1.1/LICENSE) se incluye con la aplicación. Los exportados en PDF pueden incluir Fern Tree Bold, un subconjunto renombrado de [DejaVu Sans Bold 2.37](https://dejavu-fonts.github.io/). Vea el [derecho de autor y licencia de la fuente](../../../public/licenses/fern-tree/LICENSE).
 
+La exportación de árboles a LaTeX utiliza subconjuntos renombrados de Noto Sans, Noto Sans CJK SC y Plangothic. [Derechos de autor y licencia de fuentes abiertas SIL](../../../public/licenses/fern-tree-latex/OFL.txt).
+
 El [algoritmo original en Java tidy-tree](https://github.com/cwi-swat/non-layered-tidy-trees/blob/e84be1bb8cc825fbe16ff000443cb8cf25ce8dd8/treelayout/algorithm/Paper.java#L3-L8) declara su código en dominio público en el encabezado de fuentes. La [versión en JavaScript utilizada por Lingfern](https://github.com/stetrevor/non-layered-tidy-tree-layout) declara MIT, y se mantiene el [aviso original de MIT](../../../public/licenses/non-layered-tidy-tree-layout@2.0.2/LICENSE).
 
 <a id="pending-provenance-checks"></a>

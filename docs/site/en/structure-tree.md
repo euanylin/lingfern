@@ -361,10 +361,12 @@ Both sources use the same model picker. A slider appears when you can adjust rea
 - **Copy text** copies only the tree. Dependency trees use one line per item. Other trees use labelled square brackets. The text omits automatic numbering used to lay out repeated labels. When movement arrows are on, copying includes the shared indices needed for phrase movement even if the canvas hides them. Paste a single tree without explanatory lines. Use JSON to keep the structure, theory and display settings.
 - Long export names are shortened and given a short identifier. You can change the filename before saving without changing the tree.
 - In **Export**, select the extension beside the filename and choose **LaTeX**. Select **Download** for a standalone `.tex` file you can compile with XeLaTeX. The **Copy LaTeX code** command copies only the tree environment. When pasting into a paper, use the first line to identify the packages needed in the preamble. For multiple scripts, keep the font and writing direction settings from the downloaded file too.
+- In LaTeXiT, open the downloaded `.tex` file and select **Text**. To paste manually, use **Copy preamble**, append the result under **Show preamble**, and paste the tree code into the body. For font or text direction errors, switch the compiler to XeLaTeX.
+- All 26 analysis languages work with a full TeX Live installation. We recommend XeLaTeX or LuaLaTeX. For pdfLaTeX, the browser includes some glyphs and their searchable text in the preamble. After changing labels, download the file again or copy both parts again. If the browser blocks canvas access, use XeLaTeX or LuaLaTeX.
 
   | Copied environment | Document preamble |
   | --- | --- |
-  | `\begin{forest}` | `\usepackage[linguistics]{forest}` |
+  | `\begin{forest}` | `\usepackage{forest}` `\useforestlibrary*{linguistics}` |
   | `\begin{dependency}` | `\usepackage{tikz-dependency}` |
   | `\begin{tikzpicture}` | `\usepackage{tikz}` |
 

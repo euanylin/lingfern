@@ -1004,6 +1004,8 @@
     "redo": "Redo",
     "clear": "Clear",
     "copy": "Copy text",
+    "copyPreamble": "Copy preamble",
+    "latexHint": "Use XeLaTeX for best results. LaTeXiT can open the downloaded .tex file directly.",
     "copyLatex": "Copy LaTeX code",
     "latexCopied": "Copied",
     "downloadTex": "Download",

@@ -907,6 +907,7 @@ details.animated-details[data-expanded=true]>summary::after,details.animated-det
 .tree-format-menu[data-open=true]{pointer-events:auto}
 .tree-format-options{display:flex;flex-direction:column;margin-top:16px;padding:6px;border-radius:var(--corner-radius);background:var(--button-surface)}
 .backup-export-dialog .tree-format-menu [role=option]{display:flex;align-items:center;gap:8px;width:100%;min-height:44px;padding:0 12px;background:none;color:var(--ink);font-weight:600;text-align:start;transform:none}.backup-export-dialog .tree-format-menu [role=option]:is(:hover,:focus-visible,:active,[data-touch-active]){background:var(--button-hover);transform:none}.backup-export-dialog .tree-format-menu [role=option][aria-selected=true]{color:var(--accent)}
+.backup-export-dialog .tree-latex-hint{margin:-8px 0 0;color:var(--muted);font-size:.875rem;line-height:1.5;overflow-wrap:anywhere}
 .backup-export-dialog .offline-remove-dialog-actions[data-latex] button{flex:1 1 0;min-width:min-content;padding-inline:6px;overflow-wrap:normal}
 .backup-export-dialog .offline-remove-dialog-actions[data-latex] :is(button.tree-copy-latex,.error){flex-basis:100%}
 .tree-source-head{display:flex;align-items:baseline;justify-content:space-between;gap:4px 12px;flex-wrap:wrap;margin-bottom:6px}

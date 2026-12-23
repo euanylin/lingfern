@@ -361,10 +361,12 @@ Beide Quellen teilen den Modellwähler. Bei der Einstellung der Nachdenkstärke 
 - **Text kopieren** kopiert nur den Inhalt der Baumstruktur. Abhängigkeitsbäume verwenden Zeilenweise Text, andere Bäume verwenden markierte eckige Klammern. Die automatisch nummerierten Knoten mit identischem Namen werden im Text nicht geschrieben. Bei der Anzeige von Verschiebungsstrichen werden die gemeinsamen Indizes für die Phrasenverschiebung beibehalten, selbst wenn diese auf dem Canvas ausgeblendet sind. Bei Eingabe wird ein Baum direkt eingefügt, ohne eine Erklärungzeile hinzuzufügen. Verwenden Sie JSON, um Bäume, Theorien und Anzeigeeinstellungen zu speichern.
 - Lange Dateinamen werden beim Export gekürzt und mit einer kurzen Kennung versehen. Du kannst den Namen vor dem Speichern ändern. Der Baum bleibt unverändert.
 - Klicken Sie in **Exportieren** neben dem Dateinamen auf die Dateiendung und wählen Sie **LaTeX**. **Herunterladen** erzeugt eine eigenständige `.tex`-Datei, die mit XeLaTeX kompiliert werden kann. **LaTeX-Code kopieren** kopiert ausschließlich die Baumstruktur. Bei Einbindung in die Arbeit wählen Sie den ersten Zeilen des Codes den Bereich der benötigten Pakete. Bei der Verwendung mehrerer Schriftarten müssen die entsprechenden Schriftarten und Textrichtungen aus der heruntergeladenen Datei ebenfalls übernommen werden.
+- Öffnen Sie die heruntergeladene `.tex`-Datei in LaTeXiT und wählen Sie **Text**. Zum manuellen Einfügen wählen Sie **Präambel kopieren**, hängen den Inhalt unter **Show preamble** an und fügen den Baumcode in den Textbereich ein. Wechseln Sie bei Schrift- oder Schreibrichtungsfehlern zu XeLaTeX.
+- Mit einer vollständigen TeX-Live-Installation lassen sich Bäume in allen 26 Analysesprachen setzen. Wir empfehlen XeLaTeX oder LuaLaTeX. Für pdfLaTeX bettet der Browser einige Schriftzeichen samt durchsuchbarem Text in die Präambel ein. Laden Sie die Datei nach Änderungen an den Beschriftungen erneut herunter oder kopieren Sie beide Teile neu. Falls der Browser den Lesezugriff auf das Canvas blockiert, verwenden Sie XeLaTeX oder LuaLaTeX.
 
   | kopierter Umgebung | Abschnitt Einleitung des Artikels |
   | --- | --- |
-  | `\begin{forest}` | `\usepackage[linguistics]{forest}` |
+  | `\begin{forest}` | `\usepackage{forest}` `\useforestlibrary*{linguistics}` |
   | `\begin{dependency}` | `\usepackage{tikz-dependency}` |
   | `\begin{tikzpicture}` | `\usepackage{tikz}` |
 

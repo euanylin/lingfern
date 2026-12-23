@@ -55,6 +55,8 @@ CC BY के तहत समर्पित डॉक्यूमेंटे�
 
 स्ट्रक्चर ट्री एडिटर डिवाइस पर भाषा पहचान के लिए [Efficient Language Detector](https://github.com/nitotm/efficient-language-detector-js) के एक्स्ट्रा-स्मॉल मॉडल का उपयोग करता है। इसका [Apache-2.0 लाइसेंस](../../../public/licenses/eld@2.1.1/LICENSE) ऐप संग लगता है। PDF एक्सपोर्ट्स के द्वारा फर्न ट्री बोल्ड के ब्लॉक के रूप में एम्बेड किए जा सकते हैं, जो [DejaVu Sans Bold 2.37](https://dejavu-fonts.github.io/) का नाम बदला गया हुआ है। [फॉन्ट कॉपीराइट और लाइसेंस](../../../public/licenses/fern-tree/LICENSE) देखें।
 
+वृक्षों के LaTeX निर्यात में Noto Sans, Noto Sans CJK SC और Plangothic के कुछ अक्षरों वाले फ़ॉन्ट का नाम बदलकर इस्तेमाल किया गया है। [फ़ॉन्ट का कॉपीराइट और SIL ओपन फ़ॉन्ट लाइसेंस](../../../public/licenses/fern-tree-latex/OFL.txt)।
+
 [मूल जावा tidy-tree एल्गोरिथम](https://github.com/cwi-swat/non-layered-tidy-trees/blob/e84be1bb8cc825fbe16ff000443cb8cf25ce8dd8/treelayout/algorithm/Paper.java#L3-L8) स्रोत सिर के अंदर अपना कोड को जनरल डोमेन में घोषित करता है। Lingfern के द्वारा उपयोग किए जाने वाला [जावास्क्रिप्ट पोर्ट](https://github.com/stetrevor/non-layered-tidy-tree-layout) MIT लाइसेंस के तहत है, और इसका [मूल MIT नोटिस](../../../public/licenses/non-layered-tidy-tree-layout@2.0.2/LICENSE) बचाया गया है।
 
 <a id="pending-provenance-checks"></a>

@@ -2519,6 +2519,10 @@ Copyright © 2026 International Phonetic Association. [Source and reuse terms](h
 
 Fern Tree Bold is a renamed subset of [DejaVu Sans Bold 2.37](https://dejavu-fonts.github.io/). [Copyright and licence](licenses/fern-tree/LICENSE).
 
+## Tree LaTeX fonts
+
+Fern Tree export fonts are renamed subsets of [Noto Sans Arabic, Devanagari, Hebrew, Tamil and Thai](https://github.com/google/fonts/tree/main/ofl), [Noto Sans CJK SC](https://github.com/notofonts/noto-cjk/tree/main/Sans) and [Plangothic P1 and P2](https://github.com/Fitzgerald-Porthmouth-Koenigsegg/Plangothic_Project/releases/tag/V2.9.5795). [Copyright and SIL Open Font License 1.1](licenses/fern-tree-latex/OFL.txt).
+
 ## IPA chart font
 
 Fern Phonetic is a renamed WOFF2 subset of [Andika 7.000](https://software.sil.org/andika/download/) Regular and SemiBold. Copyright © 2004–2025 SIL Global. Distributed under the [SIL Open Font License 1.1](licenses/fern-phonetic/OFL.txt).

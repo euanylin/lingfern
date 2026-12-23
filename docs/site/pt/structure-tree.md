@@ -361,10 +361,12 @@ Um modelo compartilhado por duas fontes. Exibe um deslizante quando a intensidad
 - **Copiar texto** copia apenas o corpo da árvore. As árvores de dependência usam texto linha a linha, enquanto as demais usam colchetes com rótulos. Os nós com nomes iguais usados para formatação são automaticamente numerados, mas não são incluídos no texto. Quando são exibidos os setas de deslocamento, os índices comuns necessários para o deslocamento de frases serão mantidos, mesmo que os subíndices estejam ocultos na tela. Ao inserir, cole diretamente uma árvore, sem linhas explicativas. Use JSON quando é necessário manter as configurações de árvore, teoria e exibição.
 - Nomes de arquivo longos são abreviados na exportação e recebem um código curto. Você pode mudar o nome antes de salvar sem alterar a árvore.
 - Clique na extensão ao lado do nome do arquivo em **Exportar**, escolha **LaTeX**. **Baixar** gerará um arquivo `.tex` independente compatível com compilação XeLaTeX. **Copiar código LaTeX** copia apenas o ambiente de árvore. Ao colar no artigo, selecione a primeira linha do código para adicionar os pacotes necessários no ambiente de preâmbulo. Caso o texto contenha múltiplos idiomas, utilize também as configurações de fonte e direção de texto presentes no arquivo baixado.
+- No LaTeXiT, abra o arquivo `.tex` baixado e selecione **Text**. Para colar manualmente, clique em **Copiar preâmbulo**, acrescente o conteúdo ao final de **Show preamble** e cole o código da árvore no corpo do documento. Se houver erros de fonte ou direção do texto, mude o compilador para XeLaTeX.
+- A instalação completa do TeX Live permite compilar árvores nos 26 idiomas de análise. Recomendamos XeLaTeX ou LuaLaTeX. Para o pdfLaTeX, o navegador inclui no preâmbulo alguns glifos e o texto pesquisável correspondente. Após alterar os rótulos, baixe novamente o arquivo ou copie as duas partes de novo. Se o navegador bloquear a leitura da tela de desenho, use XeLaTeX ou LuaLaTeX.
 
   | ambiente copiado | seção introdução do artigo |
   | --- | --- |
-  | `\begin{forest}` | `\usepackage[linguistics]{forest}` |
+  | `\begin{forest}` | `\usepackage{forest}` `\useforestlibrary*{linguistics}` |
   | `\begin{dependency}` | `\usepackage{tikz-dependency}` |
   | `\begin{tikzpicture}` | `\usepackage{tikz}` |
 

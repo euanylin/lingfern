@@ -55,6 +55,8 @@ Paket opsional [AJ-BERT pack](../../../public/resources/tree-aj-bert-v1/README.m
 
 Editor pohon struktur menggunakan model ekstra kecil dari [Efficient Language Detector](https://github.com/nitotm/efficient-language-detector-js) untuk deteksi bahasa di perangkat. Lisensinya [Apache-2.0](../../../public/licenses/eld@2.1.1/LICENSE) disertakan bersama aplikasi. Ekspor PDF dapat mengintegrasikan Fern Tree Bold, yaitu subset yang direrename dari [DejaVu Sans Bold 2.37](https://dejavu-fonts.github.io/). Lihat [hak cipta dan lisensi font](../../../public/licenses/fern-tree/LICENSE).
 
+Ekspor pohon ke LaTeX menggunakan subset Noto Sans, Noto Sans CJK SC, dan Plangothic yang telah berganti nama. [Hak cipta fon dan SIL Open Font License](../../../public/licenses/fern-tree-latex/OFL.txt).
+
 Algoritma [tidy-tree asli dalam bahasa Java](https://github.com/cwi-swat/non-layered-tidy-trees/blob/e84be1bb8cc825fbe16ff000443cb8cf25ce8dd8/treelayout/algorithm/Paper.java#L3-L8) menyatakan bahwa kode yang terkandung dalam algoritma tersebut merupakan kode yang dapat digunakan secara publik, sesuai dengan aturan yang berlaku dalam header sumber kode tersebut. Algoritma yang digunakan dalam bahasa JavaScript oleh Lingfern, yaitu [JavaScript port tersebut](https://github.com/stetrevor/non-layered-tidy-tree-layout), menyatakan bahwa algoritma tersebut merupakan kode yang bersifat MIT. Selain itu, pernyataan resmi dari MIT mengenai algoritma tersebut juga tetap dipertahankan, sesuai dengan [pernyataan resmi MIT yang asli](../../../public/licenses/non-layered-tidy-tree-layout@2.0.2/LICENSE).
 
 <a id="pending-provenance-checks"></a>

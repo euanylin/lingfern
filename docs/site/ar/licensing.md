@@ -55,6 +55,8 @@ description: "راجع الشروط السارية على الشيفرة وال�
 
 مُحرر شجرة البنية يستخدم نموذجًا صغيرًا للغاية من [مُكتشف اللغة الكفؤ](https://github.com/nitotm/efficient-language-detector-js) للكشف عن اللغة على الجهاز. يُوزع بروتوكول [Apache-2.0](../../../public/licenses/eld@2.1.1/LICENSE) مع التطبيق. يمكن لتصدير ملفات PDF أن يحتوي على خط "Fern Tree Bold"، وهو مجموعة مُختصرة مُعاد تسميتها من [DejaVu Sans Bold 2.37](https://dejavu-fonts.github.io/). انظر إلى [حقوق الطباعة والترخيص](../../../public/licenses/fern-tree/LICENSE).
 
+يستخدم تصدير الأشجار إلى LaTeX مجموعات فرعية أُعيدت تسميتها من خطوط Noto Sans وNoto Sans CJK SC وPlangothic. [حقوق الخطوط ورخصة SIL للخطوط المفتوحة](../../../public/licenses/fern-tree-latex/OFL.txt).
+
 الخوارزمية [الجافا الأصلية لـ tidy-tree](https://github.com/cwi-swat/non-layered-tidy-trees/blob/e84be1bb8cc825fbe16ff000443cb8cf25ce8dd8/treelayout/algorithm/Paper.java#L3-L8) تعلن في رأس الكود أنها تقع في مجال الاحتفاظ العام. النسخة [الجافاسكربت المستخدمة في Lingfern](https://github.com/stetrevor/non-layered-tidy-tree-layout) تعلن ببند MIT، وتم الحفاظ على [مذكرة MIT الأصلية](../../../public/licenses/non-layered-tidy-tree-layout@2.0.2/LICENSE).
 
 <a id="pending-provenance-checks"></a>
