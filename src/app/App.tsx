@@ -49,7 +49,7 @@ import { PracticeCard, practiceCardProgress } from './PracticeCard';
 import { PracticeOptions } from './PracticeOptions';
 import { scrollbarVisibility } from './scrollbarVisibility';
 import { activateUpdateWithSaveBarrier } from './activateUpdateWithSaveBarrier';
-import type { UpdateCandidate } from './serviceWorkerUpdate';
+import { prepareUpdateReload, reloadForUpdate, type UpdateCandidate } from './serviceWorkerUpdate';
 import { useAppUpdate } from './useAppUpdate';
 import { PreferencePicker } from './SettingsPicker';
 import { HistoryResources } from './HistoryResources';
@@ -276,6 +276,7 @@ export function App({ initialPage, initialInterface }: { initialPage?: PublicPag
   }, [path, pageSearch]);
   useEffect(() => {
     if (!ready || path !== '/settings' || !['#mcp', '#github-identity'].includes(location.hash)) return;
+    if (document.documentElement.hasAttribute('data-update-reload')) return;
     const section = location.hash.slice(1);
     const locate = () => { const target = document.getElementById(section); target?.scrollIntoView(); return !!target; };
     if (locate()) return;
@@ -298,13 +299,13 @@ export function App({ initialPage, initialInterface }: { initialPage?: PublicPag
   const [starting, setStarting] = useState(false);
   const [offlineSnapshot, setOfflineSnapshot] = useState<{ profileId: string; groups: Set<string> }>();
   const [installedGroups, setInstalledGroups] = useState<Set<string>>(new Set());
-  const { candidate: update, checkState: updateCheck, check: checkForUpdates } = useAppUpdate();
+  const { candidate: update, checkState: updateCheck, check: checkForUpdates, applied: updateApplied } = useAppUpdate(ready, !!error);
   const [dismissedUpdate, setDismissedUpdate] = useState<ServiceWorker | null>(null);
   const [confirmUpdate, setConfirmUpdate] = useState<UpdateCandidate | null>(null);
-  const [applyError, setApplyError] = useState<'blocked' | 'failed' | 'writing' | null>(null);
+  const [applyError, setApplyError] = useState<'blocked' | 'failed' | 'unsaved' | null>(null);
   const [applyingUpdate, setApplyingUpdate] = useState(false);
   const activation = useRef<AbortController | null>(null);
-  const prepareWritingUpdate = useRef<(signal: AbortSignal) => Promise<boolean>>(null);
+  const prepareEditorUpdate = useRef<(signal: AbortSignal) => Promise<boolean>>(null);
   const updateDialog = useRef<HTMLDialogElement>(null), updateCancel = useRef<HTMLButtonElement>(null), updateTrigger = useRef<HTMLButtonElement | null>(null);
   const updateBusy = updateCheck === 'checking' || updateCheck === 'preparing';
   const t = copy[locale];
@@ -695,7 +696,7 @@ export function App({ initialPage, initialInterface }: { initialPage?: PublicPag
   useLayoutEffect(() => {
     setConfirmUpdate(null); setApplyingUpdate(false); setApplyError(null);
     return () => { activation.current?.abort(); activation.current = null; };
-  }, [path, writingProfileId]);
+  }, [path, pageSearch, writingProfileId]);
   function requestUpdate(trigger: HTMLButtonElement) {
     if (!update) return;
     updateTrigger.current = trigger; setApplyError(null); setConfirmUpdate(update);
@@ -709,20 +710,39 @@ export function App({ initialPage, initialInterface }: { initialPage?: PublicPag
     const operation = new AbortController();
     activation.current = operation;
     setApplyError(null); setApplyingUpdate(true);
+    let reloading = false;
     const address = window.location.href;
     const isCurrent = () => activation.current === operation && !operation.signal.aborted
       && window.location.href === address && currentPath.current === path && currentProfile.current === activeProfile;
     try {
-      const prepare = writingPage ? async () => await prepareWritingUpdate.current?.(operation.signal) ?? false : undefined;
+      const prepare = writingPage || path === '/library/trees'
+        ? async (signal: AbortSignal) => await prepareEditorUpdate.current?.(signal) ?? false : undefined;
+      const { worker, registration } = confirmUpdate;
       const result = await activateUpdateWithSaveBarrier(navigator.serviceWorker, confirmUpdate, operation.signal,
         { prepare, isCurrent, whenIdle: activate => whenLearningIdle(() => isCurrent() && !blocksUpdateHere && activate()) });
       if (!isCurrent() || result === 'stale') return;
-      if (result === 'activated') window.location.reload();
-      else setApplyError(result);
+      if (result !== 'activated') { setApplyError(result); return; }
+      const revision = await prepareUpdateReload(worker, operation.signal);
+      if (!isCurrent()) return;
+      if (navigator.serviceWorker.controller !== worker || registration.active !== worker || worker.state !== 'activated') {
+        throw new Error('UPDATE_REPLACED');
+      }
+      // reload() returns before the old document goes away. Never unlock the
+      // confirmation during that gap. A cancelled navigation must remain retryable.
+      reloadForUpdate(revision, operation.signal);
+      reloading = true;
+      const timer = window.setTimeout(() => {
+        if (activation.current !== operation) return;
+        operation.abort();
+        activation.current = null;
+        setApplyingUpdate(false);
+        setApplyError('failed');
+      }, 15_000);
+      operation.signal.addEventListener('abort', () => clearTimeout(timer), { once: true });
     } catch {
       if (isCurrent()) setApplyError('failed');
     } finally {
-      if (activation.current === operation) { activation.current = null; setApplyingUpdate(false); }
+      if (!reloading && activation.current === operation) { operation.abort(); activation.current = null; setApplyingUpdate(false); }
     }
   }
   const individualHistory = history.filter(item => !item.practiceGroupId || item.status !== 'active');
@@ -801,7 +821,7 @@ export function App({ initialPage, initialInterface }: { initialPage?: PublicPag
             <span>{t.checkUpdate}</span>
             <span id="settings-update-value" className="settings-update-value" role="status" aria-live="polite" data-update-ready={!!update}>
               {updateBusy && <svg className="settings-update-spinner" viewBox="0 0 16 16" fill="none" aria-hidden="true"><circle cx="8" cy="8" r="6" stroke="currentColor" strokeWidth="2" opacity=".3"/><path d="M8 2a6 6 0 0 1 6 6" stroke="currentColor" strokeWidth="2" strokeLinecap="round"/></svg>}
-              {update ? t.updateNow : updateCheck === 'idle' ? `v${appVersion.split('.').slice(0, 2).join('.')}` : t[updateStatusKeys[updateCheck]]}
+              {update ? t.updateNow : updateCheck === 'idle' ? <>{updateApplied && <span>{t.updateApplied}</span>}<bdi dir="ltr">v{appVersion.split('.').slice(0, 2).join('.')}</bdi></> : t[updateStatusKeys[updateCheck]]}
             </span>
           </button>
           {path === '/settings' && <a className="settings-about-row settings-docs-link" href={docsPath(locale)}><span>{docsLabels[locale].title}</span><span dir="ltr" aria-hidden="true">→</span></a>}
@@ -889,9 +909,9 @@ export function App({ initialPage, initialInterface }: { initialPage?: PublicPag
       : path === '/library/saved' ? <div className="library-page"><SavedWords key={activeProfile} onEntryRead={onEntryRead} entryPending={entryPending} locale={locale} profileId={activeProfile} online={online} defaultId={onlineDictionary}/></div>
       : path === '/library/ipa' ? <IpaChart disabled={!ready} key={`${activeProfile}:${pageSearch}`} locale={locale} profileId={activeProfile} initialQuery={lookupQuery} initialEntries={initialPage?.ipa} initialSounds={initialPage?.sounds}/>
       : path === '/library/grammar' ? <GrammarLookup disabled={!ready} key={`${activeProfile}:${pageSearch}`} locale={locale} online={online} profileId={activeProfile} initialQuery={lookupQuery} initialData={initialPage?.grammar} initialTranslation={initialPage?.locale === locale ? initialPage.grammarTranslation : undefined}/>
-      : path === '/library/trees' ? <TreeDiagram disabled={!ready} key={`${activeProfile}:${pageSearch}`} locale={locale} profileId={activeProfile} online={online} installedGroups={installedGroups} initialQuery={lookupQuery} confirmLeave={confirmTreeLeave}/>
+      : path === '/library/trees' ? <TreeDiagram disabled={!ready} key={`${activeProfile}:${pageSearch}`} locale={locale} profileId={activeProfile} online={online} installedGroups={installedGroups} initialQuery={lookupQuery} confirmLeave={confirmTreeLeave} prepareUpdate={prepareEditorUpdate}/>
       : writingPage ? <Writing key={writingProfileId} profileId={writingProfileId} ready={ready} locale={locale} onToday={goToToday} confirmLeave={confirmWritingLeave}
-        profileError={pageError} onEntryReady={markWritingReady} prepareUpdate={prepareWritingUpdate}/>
+        profileError={pageError} onEntryReady={markWritingReady} prepareUpdate={prepareEditorUpdate}/>
       : path === '/settings/about' ? <About locale={locale}/>
       : path === '/settings/growth' ? <GrowthSettings key={activeProfile} profileId={activeProfile} locale={locale} entries={growthEntries} onApply={keyboard => { goToPage('/settings', keyboard); setGrowthSaved(true); }}/>
       : path === '/settings/assistant' ? <ApiSettings key={activeProfile} profileId={activeProfile} locale={locale}/>
@@ -899,18 +919,18 @@ export function App({ initialPage, initialInterface }: { initialPage?: PublicPag
       </PageBoundary></Suspense>
     </main>
     {confirmUpdate && createPortal(<dialog ref={updateDialog} className="update-confirm-dialog" aria-labelledby="update-confirm-title" aria-describedby="update-confirm-description" onCancel={event => { event.preventDefault(); closeUpdate(); }} onClick={event => { if (isBackdropClick(event)) closeUpdate(); }}>
-      <h2 id="update-confirm-title">{t.updateConfirm}</h2><p id="update-confirm-description">{t.updateConfirmDetail}</p>
+      <h2 id="update-confirm-title" aria-live="polite">{applyingUpdate ? t.updateApplying : t.updateConfirm}</h2><p id="update-confirm-description">{t.updateConfirmDetail}</p>
       {applyError === 'failed' && <p role="alert">{t.updateApplyFailed}</p>}
       {applyError === 'blocked' && <p className="error" role="alert">{t.updateBlocked}</p>}
-      {applyError === 'writing' && <p className="error" role="alert">{messages('writing')[locale].saveError}</p>}
-      <div className="update-confirm-actions"><button className="button" ref={updateCancel} type="button" disabled={applyingUpdate} onClick={closeUpdate}>{t.updateCancel}</button><button className="primary" type="button" disabled={applyingUpdate} aria-busy={applyingUpdate} onClick={() => void applyUpdate()}>{t.updateNow}</button></div>
+      {applyError === 'unsaved' && <p className="error" role="alert">{writingPage ? messages('writing')[locale].saveError : messages('treeDiagram')[locale].autoSaveFailed}</p>}
+      <div className="update-confirm-actions"><button className="button" ref={updateCancel} type="button" disabled={applyingUpdate} onClick={closeUpdate}>{t.updateCancel}</button><button className="primary" type="button" disabled={applyingUpdate} aria-busy={applyingUpdate} onClick={() => void applyUpdate()}><span className="opening-feedback">{t.updateNow}</span></button></div>
     </dialog>, document.body)}
     {showMobileNav && <AppNav mobile active={activeNav} labels={navLabels} display={mobileNavDisplay} pending={!mobileNavDisplay && error !== 'read'}/>}
-    <PageStatus online={online} locale={locale} navigating={navigating}/>
+    <PageStatus online={online} locale={locale} navigating={navigating} updated={updateApplied && path !== '/settings'}/>
   </>;
 }
 
-function PageStatus({ online, locale, navigating }: { online: boolean; locale: Locale; navigating: boolean }) {
+function PageStatus({ online, locale, navigating, updated }: { online: boolean; locale: Locale; navigating: boolean; updated: boolean }) {
   const [slowNavigation, setSlowNavigation] = useState(false);
   useEffect(() => {
     if (!navigating) { setSlowNavigation(false); return; }
@@ -928,10 +948,10 @@ function PageStatus({ online, locale, navigating }: { online: boolean; locale: L
     return () => clearTimeout(timer);
   }, [online]);
   const t = copy[locale];
-  const status = state ?? (navigating && slowNavigation ? 'loading' : undefined);
+  const status = updated ? 'updated' : state ?? (navigating && slowNavigation ? 'loading' : undefined);
   return <div className="network-status" data-state={status} role="status" aria-live="polite" aria-atomic="true">{status && <div className="service-toast network-status-content" key={status}>
-    {status !== 'loading' && <span className="network-status-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{state === 'online' ? <path d="m5 12 4 4L19 6"/> : <><path d="m2 2 20 20M2 8.8a16 16 0 0 1 3.7-2.4M10.7 5A16 16 0 0 1 22 8.8M5 12.5a11 11 0 0 1 4-2.2M14 10.2a11 11 0 0 1 5 2.3M8.5 16a5.5 5.5 0 0 1 7 0"/><circle cx="12" cy="20" r="1" fill="currentColor" stroke="none"/></>}</svg></span>}
-    <span>{status === 'loading' ? t.loadingPage : status === 'online' ? t.online : t.offline}</span>
+    {status !== 'loading' && <span className="network-status-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{status !== 'offline' ? <path d="m5 12 4 4L19 6"/> : <><path d="m2 2 20 20M2 8.8a16 16 0 0 1 3.7-2.4M10.7 5A16 16 0 0 1 22 8.8M5 12.5a11 11 0 0 1 4-2.2M14 10.2a11 11 0 0 1 5 2.3M8.5 16a5.5 5.5 0 0 1 7 0"/><circle cx="12" cy="20" r="1" fill="currentColor" stroke="none"/></>}</svg></span>}
+    <span>{status === 'loading' ? t.loadingPage : status === 'updated' ? t.updateApplied : status === 'online' ? t.online : t.offline}</span>
   </div>}</div>;
 }
 

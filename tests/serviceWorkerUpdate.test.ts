@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from 'vitest';
-import { activateWaitingUpdate, checkServiceWorkerUpdate, observeAppUpdate } from '../src/app/serviceWorkerUpdate';
+import { activateWaitingUpdate, checkServiceWorkerUpdate, observeAppUpdate, prepareUpdateReload, reloadForUpdate, restoreUpdateReload } from '../src/app/serviceWorkerUpdate';
 
 function deferred<T>() {
   let resolve!: (value: T) => void;
@@ -22,14 +22,65 @@ function setup() {
     container as unknown as ServiceWorkerContainer, { registration: asRegistration(registration), worker: worker as unknown as ServiceWorker }, controller.signal, guard);
   return { worker, registration, container, controller, activate };
 }
-afterEach(() => vi.useRealTimers());
+afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); });
+
+it('waits for the active worker to finish checking this tab and rejects an invalid entry', async () => {
+  const { worker, controller } = setup();
+  const reload = () => prepareUpdateReload(worker as unknown as ServiceWorker, controller.signal);
+  const revision = 'a'.repeat(64);
+  for (const reply of [revision, false, 'malformed']) {
+    worker.postMessage.mockImplementationOnce((message, [port]) => {
+      expect(message).toEqual({ type: 'UPDATE_RELOAD' });
+      port.postMessage('checking');
+      port.postMessage(reply);
+      port.close();
+    });
+    if (reply === revision) await expect(reload()).resolves.toBe(revision);
+    else await expect(reload()).rejects.toThrow('UPDATE_UNAVAILABLE');
+  }
+});
+
+it('allows an older worker to reload without certifying the new page', async () => {
+  vi.useFakeTimers();
+  const { worker, controller } = setup();
+  const result = prepareUpdateReload(worker as unknown as ServiceWorker, controller.signal);
+  await vi.advanceTimersByTimeAsync(1500);
+  await expect(result).resolves.toBeUndefined();
+  expect(vi.getTimerCount()).toBe(0);
+});
+
+it.each([
+  ['reload', true, 250, true], ['navigate', true, 250, false],
+  ['reload', false, 250, false], ['reload', true, 31_000, false],
+] as const)('consumes only a matching receipt once (%s, same entry %s, age %i)', (type, matches, age, applied) => {
+  vi.useFakeTimers();
+  const revision = 'a'.repeat(64);
+  const dataset = { workerShell: matches ? revision : 'b'.repeat(64), updateReload: undefined as string | undefined };
+  const storage = new Map<string, string>();
+  const tab = Object.assign(new EventTarget(), { location: { reload: vi.fn() } });
+  vi.stubGlobal('window', tab);
+  vi.stubGlobal('sessionStorage', { getItem: storage.get.bind(storage), setItem: storage.set.bind(storage), removeItem: storage.delete.bind(storage) });
+  vi.stubGlobal('document', { documentElement: { dataset } });
+  vi.stubGlobal('performance', { getEntriesByType: () => [{ type }] });
+  reloadForUpdate(revision, new AbortController().signal);
+  expect(tab.location.reload).toHaveBeenCalledOnce();
+  expect(storage.size).toBe(0);
+  tab.dispatchEvent(new Event('pagehide'));
+  vi.advanceTimersByTime(age);
+  restoreUpdateReload();
+  expect(dataset.updateReload).toBe(applied ? '' : undefined);
+  expect(storage.size).toBe(0);
+  dataset.updateReload = undefined;
+  restoreUpdateReload();
+  expect(dataset.updateReload).toBeUndefined();
+});
 
 it('waits for both control of this tab and completed activation of the confirmed worker', async () => {
   vi.useFakeTimers();
   const { worker, registration, container, activate } = setup();
   let complete = false;
   const result = activate().then(() => { complete = true; });
-  expect(worker.postMessage).toHaveBeenCalledWith({ type: 'SKIP_WAITING' });
+  expect(worker.postMessage).toHaveBeenCalledWith({ type: 'SKIP_WAITING', deferReload: true });
   container.controller = fakeWorker(); container.dispatchEvent(new Event('controllerchange'));
   registration.waiting = null; worker.state = 'activating'; worker.dispatchEvent(new Event('statechange'));
   registration.active = worker;
@@ -73,6 +124,26 @@ it('reports failed activation rather than silently leaving an inert confirmation
   const { activate } = setup();
   const result = expect(activate()).rejects.toThrow('UPDATE_TIMEOUT');
   await vi.advanceTimersByTimeAsync(15_000); await result;
+});
+it('does not reload an already-active update while the task guard is still committing', async () => {
+  const { registration, worker, container, activate } = setup();
+  registration.waiting = null; registration.active = container.controller = worker;
+  worker.state = 'activated';
+  await expect(activate(async send => { send(); await Promise.resolve(); throw new Error('GUARD_FAILED'); }))
+    .rejects.toThrow('GUARD_FAILED');
+});
+it('reports a missing replacement shell only for the confirmed worker', async () => {
+  const { worker, container, activate } = setup();
+  const result = activate();
+  const unavailable = (source: Worker) => Object.assign(new Event('message'), { source, data: { type: 'UPDATE_UNAVAILABLE' } });
+  container.dispatchEvent(unavailable(container.controller));
+  worker.state = 'redundant';
+  worker.dispatchEvent(new Event('statechange'));
+  await expect(result).rejects.toThrow('UPDATE_REPLACED');
+  const next = setup();
+  const failed = next.activate();
+  next.container.dispatchEvent(unavailable(next.worker));
+  await expect(failed).rejects.toThrow('UPDATE_UNAVAILABLE');
 });
 it('honors a blocked task even if the candidate already controls this page', async () => {
   const { container, worker, activate } = setup();
@@ -317,4 +388,15 @@ it('observes first install, waiting, replacement and controller changes without 
   expect(worker.postMessage).not.toHaveBeenCalled();
   stop(); publish.mockClear(); service.dispatchEvent(new Event('controllerchange'));
   registration.dispatchEvent(new Event('updatefound')); expect(publish).not.toHaveBeenCalled();
+});
+it('withdraws a redundant waiting worker even when a second install is underway', () => {
+  const { registration, container } = checking(true);
+  const waiting = fakeWorker(); registration.waiting = waiting;
+  const publish = vi.fn();
+  const stop = observeAppUpdate(container as unknown as ServiceWorkerContainer, asRegistration(registration),
+    container.controller as unknown as ServiceWorker, publish);
+  expect(publish).toHaveBeenLastCalledWith({ registration, worker: waiting });
+  waiting.state = 'redundant'; waiting.dispatchEvent(new Event('statechange'));
+  expect(publish).toHaveBeenLastCalledWith(null);
+  stop();
 });

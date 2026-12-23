@@ -1680,6 +1680,8 @@
     "updateChecking": "جارٍ الفحص…",
     "updateDelayed": "استغرق التحقق وقتًا أطول من المعتاد. يمكنك إعادة المحاولة.",
     "updatePreparing": "جارٍ تجهيز التحديث…",
+    "updateApplying": "جارٍ التحديث…",
+    "updateApplied": "اكتمل التحديث",
     "updateReady": "تحديث جاهز.",
     "updateAfterTask": "يمكنك التحديث بعد إكمال المهمة أو مغادرتها.",
     "updateCurrent": "أنت على أحدث إصدار.",

@@ -1,5 +1,38 @@
 import { expect, test } from '@playwright/test';
 
+test('an unsaved tree blocks update activation and retains its editable source', async ({ page }) => {
+  await page.goto('/settings');
+  await page.evaluate(() => {
+    const waiting = Object.assign(new EventTarget(), {
+      state: 'installed',
+      postMessage() { sessionStorage.setItem('test:tree-activated', 'true'); },
+    });
+    navigator.serviceWorker.getRegistration = async () => ({ active: {}, waiting }) as unknown as ServiceWorkerRegistration;
+  });
+  await page.locator('.settings-update-row').click();
+  await expect(page.locator('.settings-update-row')).toHaveAttribute('data-update-ready', 'true');
+  await page.locator('nav:visible a[href="/library"]').first().click();
+  await page.locator('a[href="/library/trees"]').click();
+  const source = page.locator('#tree-source');
+  await expect(source).toBeEnabled();
+  await page.evaluate(() => {
+    const put = IDBObjectStore.prototype.put;
+    IDBObjectStore.prototype.put = function (value, ...args) {
+      if (this.name === 'settings' && value.key?.endsWith(':treeDraft')) throw new DOMException('Synthetic quota', 'QuotaExceededError');
+      return put.call(this, value, ...args);
+    };
+  });
+  const draft = 'This draft must stay here.';
+  await source.fill(draft);
+  await expect(page.locator('.tree-page [role=alert]')).toContainText('自动保存失败');
+  await page.locator('.update-notice .update-action').click();
+  await page.locator('.update-confirm-dialog .primary').click();
+  await expect(page.locator('.update-confirm-dialog [role=alert]')).toContainText('自动保存失败');
+  expect(await page.evaluate(() => sessionStorage.getItem('test:tree-activated'))).toBeNull();
+  await page.keyboard.press('Escape');
+  await expect(source).toHaveValue(draft);
+});
+
 test('retries a local read failure before allowing edits to the example tree', async ({ page }) => {
   await page.goto('/library');
   const link = page.locator('a[href="/library/trees"]');

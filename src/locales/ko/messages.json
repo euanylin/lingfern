@@ -1680,6 +1680,8 @@
     "updateChecking": "확인 중…",
     "updateDelayed": "평소보다 오래 걸립니다. 탭하여 다시 시도하세요.",
     "updatePreparing": "업데이트 준비 중…",
+    "updateApplying": "업데이트 중…",
+    "updateApplied": "업데이트 완료",
     "updateReady": "업데이트가 준비되었습니다.",
     "updateAfterTask": "과제를 마치거나 나간 후 업데이트할 수 있어요.",
     "updateCurrent": "최신 버전입니다.",

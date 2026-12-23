@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { buildManifest } from './deploy-verified.mjs';
+import { isBuildAsset } from '../src/workerAssetHistory.ts';
 
 export async function checkDist(directory = 'dist', source = 'public') {
   const files = await buildManifest(directory);
@@ -32,11 +33,14 @@ export async function checkDist(directory = 'dist', source = 'public') {
   const assignment = manifest.trim().match(/^self\.lingfernPrecache=(\[.*\]);$/s);
   assert(assignment, 'Missing Service Worker precache manifest');
   const entries = JSON.parse(assignment[1]);
+  assert.equal(entries.find(item => item.url === 'index.html')?.revision, byPath.get('index.html').sha256,
+    'Service Worker shell does not match index.html');
   const cached = new Set(entries.map(item => item.url));
   for (const { url, refs, integrity } of entries) {
-    if (!refs) continue;
+    if (!refs && !integrity && url !== 'appearance.js' && !isBuildAsset('/' + url)) continue;
     const file = byPath.get(url);
     assert(file && integrity === 'sha256-' + Buffer.from(file.sha256, 'hex').toString('base64'), 'Invalid chunk integrity: ' + url);
+    if (!refs) continue;
     assert(Array.isArray(refs) && refs.every(index => Number.isInteger(index) && entries[index]?.url.startsWith('assets/')),
       'Invalid chunk references: ' + url);
   }

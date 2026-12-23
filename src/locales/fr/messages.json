@@ -1680,6 +1680,8 @@
     "updateChecking": "Vérification…",
     "updateDelayed": "Le délai est plus long que prévu. Appuyez pour réessayer.",
     "updatePreparing": "Préparation de la mise à jour…",
+    "updateApplying": "Mise à jour en cours…",
+    "updateApplied": "Mise à jour terminée",
     "updateReady": "Une mise à jour est prête.",
     "updateAfterTask": "Vous pourrez mettre à jour après avoir terminé ou quitté l’activité.",
     "updateCurrent": "Vous êtes à jour.",

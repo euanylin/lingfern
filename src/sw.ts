@@ -9,6 +9,7 @@ import { pageSeo, renderPageHtml } from './shared/seo';
 import { requestLocale } from './shared/locale';
 import { assetHistorySchema, isBuildAsset, nextAssetHistory, type AssetHistory } from './workerAssetHistory';
 import { reusableChunks, type ChunkEntry } from './workerChunkReuse';
+import { ensureShell, startupAssets, usableAsset, verifiedAsset } from './workerShell';
 import { publicDocRequest, serveDocument } from './docs/service';
 import { savedAsset } from './shared/docCache';
 
@@ -87,17 +88,44 @@ async function processQueue<T>(items: T[], handle: (item: T) => Promise<unknown>
 }
 
 precache.addToCacheList(sw.lingfernPrecache);
+const shellKey = precache.getCacheKeyForURL('/index.html');
+const shellRevision = sw.lingfernPrecache.find(entry => entry.url === 'index.html')?.revision;
+async function checkUpdateAssets() {
+  if (!shellKey || !shellRevision) return;
+  const cache = await caches.open(precache.strategy.cacheName);
+  const signal = AbortSignal.timeout(10_000);
+  const shell = await ensureShell(cache, shellKey, shellRevision, signal);
+  // Older workers could cache a stale 200 under a current URL. Read only
+  // the startup files, and also repair any evicted lazy chunks by key.
+  const startup = startupAssets(await shell.text(), sw.location.origin);
+  const keys = precache.getURLsToCacheKeys();
+  for (const url of startup) if (!keys.has(url)) throw new Error('UPDATE_ASSET_MISSING');
+  const cached = new Set((await cache.keys()).map(request => request.url));
+  const assets = [...keys].filter(([url, key]) => startup.has(url) || !cached.has(key));
+  await processQueue(assets, async ([url, key]) => {
+    const integrity = precache.getIntegrityForCacheKey(key);
+    if (!integrity) {
+      if (startup.has(url)) throw new Error('UPDATE_ASSET_UNVERIFIED');
+      return;
+    }
+    if (cached.has(key) && await verifiedAsset(cache, key, url, integrity)) return;
+    const response = await fetch(url, { signal, cache: 'reload', credentials: 'same-origin', redirect: 'error', integrity });
+    if (!usableAsset(response, url)) throw new Error('UPDATE_ASSET_MISSING');
+    await cache.put(key, response);
+  });
+}
 sw.addEventListener('install', event => {
   event.waitUntil((async () => {
     const cache = await caches.open(precache.strategy.cacheName);
     const cached = new Set((await cache.keys()).map(request => request.url));
-    const missing = [...precache.getURLsToCacheKeys()].filter(([, key]) => !cached.has(key));
+    const missing = [...precache.getURLsToCacheKeys()].filter(([, key]) => key === shellKey || !cached.has(key));
     const reuse = reusableChunks(sw.lingfernPrecache, cached, sw.registration.scope);
     const downloads = new AbortController();
     let prepared: Promise<Response | undefined> = Promise.resolve(undefined);
     try {
       await processQueue(missing, async ([url, cacheKey]) => {
         downloads.signal.throwIfAborted();
+        if (cacheKey === shellKey && shellRevision) return ensureShell(cache, cacheKey, shellRevision, downloads.signal);
         // Check cached chunks in parallel. Preserve size order when dispatching
         // downloads so small misses cannot jump ahead of a large chunk being checked.
         const check = reuse(cache, cacheKey, downloads.signal);
@@ -117,6 +145,8 @@ sw.addEventListener('install', event => {
         });
         await Promise.all(precache.strategy.handleAll({ event, request, params: { cacheKey } }));
       });
+      // Installation can activate without a confirmation once all tabs close.
+      await checkUpdateAssets();
     } catch (error) { downloads.abort(); throw error; }
   })());
 });
@@ -162,9 +192,15 @@ registerRoute(({ request, url }) => url.origin === sw.location.origin && !url.se
   const saved = await savedAsset(url.pathname);
   return saved ?? fetch(request);
 });
-registerRoute(({ request, url }) => request.mode === 'navigate' && url.origin === sw.location.origin && (pageRoute(url.pathname) || canonicalPagePath(url.pathname) || url.pathname === '/'), async ({ request, url }) => {
+// A confirmation belongs to the outgoing window only. Never cache the receipt
+// or show it to another tab that happens to be claimed at the same time.
+const updateReloads = new Map<string, number>();
+registerRoute(({ request, url }) => request.mode === 'navigate' && url.origin === sw.location.origin && (pageRoute(url.pathname) || canonicalPagePath(url.pathname) || url.pathname === '/'), async ({ request, url, event }) => {
   const canonical = canonicalPagePath(url.pathname);
   if (canonical) return Response.redirect(new URL(canonical + url.search, url).href, 301);
+  const client = (event as FetchEvent).clientId;
+  const confirmed = (updateReloads.get(client) ?? 0) > Date.now();
+  updateReloads.delete(client);
   const shell = await matchPrecache('/index.html');
   if (!shell) return fetch(request);
   const locale = requestLocale(request.headers.get('Accept-Language'));
@@ -173,10 +209,34 @@ registerRoute(({ request, url }) => request.mode === 'navigate' && url.origin ==
   headers.set('X-Robots-Tag', seo.robots);
   headers.set('Content-Language', locale);
   headers.append('Vary', 'Accept-Language');
-  headers.set('Cache-Control', seo.robots.startsWith('noindex') ? 'private, no-store' : 'no-cache');
-  return new Response(renderPageHtml(await shell.text(), url.pathname, url.search, locale), { status: shell.status, headers });
+  headers.set('Cache-Control', confirmed || seo.robots.startsWith('noindex') ? 'private, no-store' : 'no-cache');
+  const html = renderPageHtml(await shell.text(), url.pathname, url.search, locale);
+  // Some browsers omit the outgoing client id for navigation. The new page
+  // can still match the exact shell to the receipt in its own tab.
+  const marker = confirmed ? 'data-update-reload' : `data-worker-shell="${shellRevision}"`;
+  return new Response(html.replace('<html ', `<html ${marker} `), { status: shell.status, headers });
 });
 sw.addEventListener('message', event => {
-  if (event.data?.type === 'SKIP_WAITING') event.waitUntil(sw.skipWaiting());
+  if (event.data?.type === 'SKIP_WAITING' || event.data?.type === 'UPDATE_RELOAD') {
+    const source = event.source;
+    const activate = event.data.type === 'SKIP_WAITING';
+    if (!activate) event.ports[0]?.postMessage('checking');
+    event.waitUntil((async () => {
+      // A waiting worker may have been parked for days. Keep the old page
+      // usable if its replacement no longer has a valid offline entry.
+      await checkUpdateAssets();
+      // Older pages only send SKIP_WAITING. New ones acknowledge the reload
+      // separately after their final editor save has committed.
+      if ((!activate || !event.data.deferReload) && source && 'id' in source) {
+        for (const [client, expiry] of updateReloads) if (expiry <= Date.now()) updateReloads.delete(client);
+        updateReloads.set(source.id, Date.now() + 30_000);
+      }
+      if (activate) await sw.skipWaiting();
+      else event.ports[0]?.postMessage(shellRevision);
+    })().catch(() => {
+      if (activate) source?.postMessage({ type: 'UPDATE_UNAVAILABLE' });
+      else event.ports[0]?.postMessage(false);
+    }));
+  }
   if (event.data?.type === 'RESOURCES_CATALOGUE_UPDATED') resourcePaths = undefined;
 });

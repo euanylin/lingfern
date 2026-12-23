@@ -39,6 +39,10 @@ assert(entries.some(item => item.url === 'icon-192.png'));
 const brokenEntries = entries.map(item => item.url === 'icon-192.png' ? { ...item, revision: 'unavailable-icon' } : item);
 const brokenManifest = `self.lingfernPrecache=${JSON.stringify(brokenEntries)};\n`;
 const brokenManifestPath = '/assets/sw-precache-' + sha(brokenManifest) + '.js';
+const nextHtml = (await readFile(join(root, 'index.html'), 'utf8')).replace('</head>', '<!-- next entry --></head>');
+const nextShell = brokenEntries.map(item => item.url === 'index.html' ? { ...item, revision: sha(nextHtml) } : item);
+const nextManifest = `self.lingfernPrecache=${JSON.stringify(nextShell)};\n`;
+const nextManifestPath = '/assets/sw-precache-' + sha(nextManifest) + '.js';
 const repair = entries.find(item => item.url.startsWith('licenses/'));
 assert(repair);
 const requests = [];
@@ -46,6 +50,7 @@ let updated = false;
 let invalidUpdate = false;
 let rejectedScripts = 0, rejectedAssets = 0;
 let installDelay = 0;
+let staleStyle;
 let checkDelay = 0;
 let installFence;
 const installOffline = process.argv.includes('--install-offline');
@@ -73,6 +78,9 @@ const server = createServer(async (request, response) => {
   if (invalidUpdate === 'asset' && pathname === '/icon-192.png') {
     rejectedAssets++; response.writeHead(503).end(); return;
   }
+  if (pathname === staleStyle) {
+    response.writeHead(200, { 'Content-Type': 'text/css' }).end('/* stale */'); return;
+  }
   if (pathname === '/sw.js' && checkDelay) await new Promise(resolve => setTimeout(resolve, checkDelay));
   const servingRoot = updated ? root : previousRoot;
   const file = resolve(join(servingRoot, pathname === '/' || pageRoute(pathname) ? 'index.html' : pathname.slice(1)));
@@ -80,8 +88,12 @@ const server = createServer(async (request, response) => {
   try {
     let body;
     if (pathname === brokenManifestPath) body = Buffer.from(brokenManifest);
+    else if (pathname === nextManifestPath) body = Buffer.from(nextManifest);
+    else if (pathname === '/sw.js' && ['stale-shell', 'fixed-shell'].includes(invalidUpdate)) {
+      body = Buffer.from(runtimeUpdateEntry.replace(manifestPath, nextManifestPath));
+    } else if (pathname === '/index.html' && invalidUpdate === 'fixed-shell') body = Buffer.from(nextHtml);
     else if (pathname === runtimeUpdatePath) body = runtimeUpdate;
-    else if (pathname === '/sw.js' && (invalidUpdate === 'asset' || invalidUpdate === 'restored')) {
+    else if (pathname === '/sw.js' && invalidUpdate === 'asset') {
       body = Buffer.from(runtimeUpdateEntry.replace(manifestPath, brokenManifestPath));
     } else if (pathname === '/sw.js' && invalidUpdate === 'import') {
       body = Buffer.from(entry.replace(runtimePath, '/assets/missing-worker-runtime.js'));
@@ -372,13 +384,33 @@ try {
       await expect(library.locator('.update-notice')).toHaveCount(0);
     }
     const refreshed = page.waitForEvent('load');
+    const top = (await section.locator('button').boundingBox()).y;
+    await page.evaluate(() => {
+      const confirm = document.querySelector('.update-confirm-dialog .primary');
+      let busy = false;
+      new MutationObserver(() => {
+        if (busy && !confirm.disabled) sessionStorage.setItem('test:unlocked', 'true');
+        if (confirm.disabled) busy = true;
+      }).observe(confirm, { attributes: true, attributeFilter: ['disabled'] });
+    });
     await confirmation.getByRole('button', { name: '立即更新', exact: true }).click();
+    if (!previousBuild) {
+      await expect(page.locator('#update-confirm-title')).toHaveText('正在更新…');
+      await expect(page.locator('.update-confirm-actions .primary')).toBeDisabled();
+    }
     await refreshed;
     await page.waitForFunction(async () => !(await navigator.serviceWorker.getRegistration())?.waiting);
     await page.getByRole('heading', { name: '设置', exact: true }).waitFor();
     assert.deepEqual(await page.locator('script[type=module]').evaluateAll(scripts => scripts.map(script => script.getAttribute('src'))), currentScripts);
     assert.equal(await entryStyle.getAttribute('href'), currentStyle);
     await section.getByRole('button', { name: /^检查更新/ }).waitFor();
+    await expect(section.getByRole('status')).toContainText('更新完成');
+    await expect(page.locator('html')).not.toHaveAttribute('data-update-reload');
+    await expect(section.locator('button')).toBeInViewport({ ratio: 1 });
+    if (!previousBuild) {
+      assert.equal(await page.evaluate(() => sessionStorage.getItem('test:unlocked')), null);
+      await expect.poll(async () => Math.abs((await section.locator('button').boundingBox()).y - top)).toBeLessThan(2);
+    }
     await page.setViewportSize({ width: 1280, height: 900 });
     await section.evaluate(element => element.scrollIntoView({ block: 'center' }));
     await page.screenshot({ path: 'output/playwright/update-refreshed.png' });
@@ -394,6 +426,7 @@ try {
       await library.getByRole('dialog').getByRole('button', { name: '立即更新', exact: true }).click();
       await optedIn;
       await expect(library.getByRole('heading', { name: '设置', exact: true })).toBeVisible();
+      await expect(library.locator('#settings-update-value')).toContainText('更新完成');
       assert.notEqual(await library.evaluate(() => performance.timeOrigin), libraryDocument);
       await context.setOffline(false); await library.close();
       console.log('PASS: the dismissed tab kept its document and search, then refreshed offline on its own confirmation.');
@@ -421,6 +454,11 @@ try {
       }), [true, 'activated', false]);
       assert(requests.slice(beforeManifest).includes(brokenManifestPath) && !requests.slice(beforeManifest).includes(runtimeUpdatePath),
         'A revised manifest reuses its unchanged runtime');
+      invalidUpdate = 'stale-shell';
+      await section.locator('button').click();
+      await section.getByText('检查更新失败，请重试。', { exact: true }).waitFor();
+      assert.equal(await page.evaluate(async () => !!(await navigator.serviceWorker.getRegistration())?.waiting), false);
+      assert.deepEqual(await missingPrecache(page), []);
     }
     await context.setOffline(true);
     if (!previousBuild) {
@@ -432,12 +470,50 @@ try {
     }
     await page.reload();
     await page.getByRole('heading', { name: '设置', exact: true }).waitFor();
+    await expect(section.getByRole('status')).not.toContainText('更新完成');
     if (!previousBuild) {
-      invalidUpdate = 'restored';
+      invalidUpdate = 'fixed-shell';
       await context.setOffline(false);
       await page.evaluate(async () => (await navigator.serviceWorker.ready).update());
       await section.locator('button[data-update-ready=true]').waitFor();
       assert.equal(await page.evaluate(async () => (await navigator.serviceWorker.getRegistration())?.waiting?.state), 'installed');
+      // The replacement can be evicted after preparation. Refuse activation
+      // offline, preserve the old app and retry the same worker online.
+      assert(await page.evaluate(async revision => {
+        const name = (await caches.keys()).find(key => key.startsWith('workbox-precache-'));
+        return (await caches.open(name)).delete('/index.html?__WB_REVISION__=' + revision);
+      }, sha(nextHtml)));
+      invalidUpdate = 'stale-shell';
+      await context.setOffline(true);
+      await section.locator('button').click();
+      await page.locator('.update-confirm-actions .primary').click();
+      await expect(page.locator('.update-confirm-dialog [role=alert]')).toBeVisible();
+      assert.equal(await page.evaluate(async () => (await navigator.serviceWorker.getRegistration())?.waiting?.state), 'installed');
+      invalidUpdate = 'fixed-shell';
+      await context.setOffline(false);
+      assert(await page.evaluate(async path => {
+        const name = (await caches.keys()).find(key => key.startsWith('workbox-precache-'));
+        return (await caches.open(name)).delete(path);
+      }, currentStyle));
+      staleStyle = currentStyle;
+      await page.locator('.update-confirm-actions .primary').click();
+      await expect(page.locator('.update-confirm-dialog [role=alert]')).toBeVisible();
+      assert.equal(await page.evaluate(async () => (await navigator.serviceWorker.getRegistration())?.waiting?.state), 'installed');
+      // An earlier worker may already have stored an incorrect 200 under
+      // the expected URL. Key presence alone cannot prove a usable entry.
+      await page.evaluate(async path => {
+        const name = (await caches.keys()).find(key => key.startsWith('workbox-precache-'));
+        await (await caches.open(name)).put(path, new Response('/* stale */', { headers: { 'Content-Type': 'text/css' } }));
+      }, currentStyle);
+      staleStyle = undefined;
+      const repaired = page.waitForEvent('load');
+      await page.locator('.update-confirm-actions .primary').click();
+      await repaired;
+      await expect(section.getByRole('status')).toContainText('更新完成');
+      assert((await page.content()).includes('<!-- next entry -->'));
+      assert(!(await missingPrecache(page)).includes(currentStyle));
+      assert.equal(sha(Buffer.from(await page.evaluate(async path => (await caches.match(path)).text(), currentStyle))),
+        sha(await readFile(join(root, currentStyle))));
       console.log('PASS: runtime-only and manifest-only upgrades reused their unchanged script. The installed worker restarted offline after clearing the HTTP cache, and retry installed the repaired candidate.');
     }
     console.log('PASS: preparation is distinct from checking; the real waiting worker activates after confirmation; failed next update preserves the active offline application; six widths/themes and200% text pass.');

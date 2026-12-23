@@ -1680,6 +1680,8 @@
     "updateChecking": "Memeriksa…",
     "updateDelayed": "Lebih lama dari biasanya. Ketuk untuk mencoba lagi.",
     "updatePreparing": "Menyiapkan pembaruan…",
+    "updateApplying": "Memperbarui…",
+    "updateApplied": "Pembaruan selesai",
     "updateReady": "Pembaruan siap.",
     "updateAfterTask": "Anda dapat memperbarui setelah menyelesaikan atau meninggalkan tugas ini.",
     "updateCurrent": "Sudah terbaru.",

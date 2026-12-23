@@ -1,4 +1,4 @@
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import { activateUpdateWithSaveBarrier } from '../src/app/activateUpdateWithSaveBarrier';
 
 function gate() {
@@ -29,6 +29,21 @@ function fixture() {
 }
 const idle = async (activate: () => boolean) => activate();
 
+it('unlocks a stalled editor save and ignores any late success', async () => {
+  vi.useFakeTimers();
+  try {
+    const f = fixture(), saving = gate();
+    const result = activateUpdateWithSaveBarrier(f.container, f.candidate, f.cancel.signal, {
+      prepare: async () => { await saving.wait; return true; }, isCurrent: () => true, whenIdle: idle,
+    });
+    await vi.advanceTimersByTimeAsync(30_000);
+    await expect(result).resolves.toBe('unsaved');
+    saving.release(); await Promise.resolve();
+    expect(f.sent).toEqual([]);
+    expect(vi.getTimerCount()).toBe(0);
+  } finally { vi.useRealTimers(); }
+});
+
 it('waits for the current Writing save before activation and for newer work before reload', async () => {
   const f = fixture(), first = gate(), second = gate(), preparingAgain = gate();
   let calls = 0, ready = false;
@@ -43,7 +58,7 @@ it('waits for the current Writing save before activation and for newer work befo
   expect(f.sent).toEqual([]);
   first.release();
   await f.sentGate.wait;
-  expect(f.sent).toEqual([{ type: 'SKIP_WAITING' }]);
+  expect(f.sent).toEqual([{ type: 'SKIP_WAITING', deferReload: true }]);
   f.controlChanged();
   await preparingAgain.wait;
   expect(ready).toBe(false);
@@ -61,7 +76,7 @@ it('preserves pending work on Word save failure, quota error, or revision confli
       return false;
     };
     const options = { prepare, isCurrent: () => true, whenIdle: idle };
-    await expect(activateUpdateWithSaveBarrier(f.container, f.candidate, f.cancel.signal, options)).resolves.toBe('writing');
+    await expect(activateUpdateWithSaveBarrier(f.container, f.candidate, f.cancel.signal, options)).resolves.toBe('unsaved');
     expect(f.sent).toEqual([]);
     shouldFail = false;
     const retried = activateUpdateWithSaveBarrier(f.container, f.candidate, f.cancel.signal, options);

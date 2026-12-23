@@ -69,14 +69,18 @@ test('dist inspection rejects stale copies, oversized or uncached chunks, empty 
   for (const name of ['appearance.js', '_headers']) await writeFile(join(root, name), name);
   for (const name of ['index.html', '404.html', 'manifest.webmanifest', 'appearance.js', '_headers']) await put(name, name);
   const modules = ['assets/editor.js', 'assets/worker.mjs'];
+  const index = { url: 'index.html', revision: createHash('sha256').update('index.html').digest('hex') };
   const scripts = {
-    precache: 'self.lingfernPrecache=' + JSON.stringify(modules.map(url => ({ url }))) + ';\n',
+    precache: 'self.lingfernPrecache=' + JSON.stringify([index, ...modules.map(url => ({ url }))]) + ';\n',
     runtime: 'runtime',
   };
   const asset = kind => 'assets/sw-' + kind + '-' + createHash('sha256').update(scripts[kind]).digest('hex') + '.js';
   for (const [kind, body] of Object.entries(scripts)) await put(asset(kind), body);
   await put('sw.js', `importScripts("/${asset('precache')}","/${asset('runtime')}");\n`);
   assert.equal((await checkDist(dist, root)).files, 7);
+  await put('index.html', 'previous shell');
+  await assert.rejects(checkDist(dist, root), /shell does not match/);
+  await put('index.html', 'index.html');
   for (const name of modules) {
     await put(name, 'x'.repeat(500_000));
     await checkDist(dist, root);
@@ -97,7 +101,7 @@ test('dist inspection rejects stale copies, oversized or uncached chunks, empty 
   await rm(join(dist, 'assets/missing-from-cache.js'));
   const diagram = 'assets/diagram-graphviz-test.js';
   await put(diagram, 'x'.repeat(850_000));
-  const precache = 'self.lingfernPrecache=' + JSON.stringify([...modules, diagram].map(url => ({ url }))) + ';\n';
+  const precache = 'self.lingfernPrecache=' + JSON.stringify([index, ...[...modules, diagram].map(url => ({ url }))]) + ';\n';
   const precacheName = 'assets/sw-precache-' + createHash('sha256').update(precache).digest('hex') + '.js';
   await rm(join(dist, asset('precache')));
   await put(precacheName, precache);

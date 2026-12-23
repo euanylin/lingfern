@@ -1680,6 +1680,8 @@
     "updateChecking": "確認中…",
     "updateDelayed": "通常より時間がかかっています。タップして再試行できます。",
     "updatePreparing": "更新の準備中…",
+    "updateApplying": "更新中…",
+    "updateApplied": "更新が完了しました",
     "updateReady": "更新の準備ができました。",
     "updateAfterTask": "課題を完了するか終了すると、更新できます。",
     "updateCurrent": "最新版です。",

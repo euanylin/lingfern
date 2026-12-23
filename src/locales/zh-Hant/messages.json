@@ -1680,6 +1680,8 @@
     "updateChecking": "正在檢查…",
     "updateDelayed": "回應較慢，可點按重試。",
     "updatePreparing": "正在準備更新…",
+    "updateApplying": "正在更新…",
+    "updateApplied": "更新完成",
     "updateReady": "新版本已就緒",
     "updateAfterTask": "完成或離開任務後即可更新。",
     "updateCurrent": "已是最新版本。",

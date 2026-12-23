@@ -7,23 +7,29 @@ export function initializePageHistory() {
 
 export function restoreReloadScroll({ keepFragmentPosition = false, onReady }: { keepFragmentPosition?: boolean; onReady?: () => void } = {}) {
   const key = 'lingfern-reload-scroll';
-  let target: unknown;
+  let target: unknown, updateTop: unknown;
+  const update = location.pathname === '/settings' && document.documentElement.hasAttribute('data-update-reload');
   const path = () => location.pathname + (keepFragmentPosition ? location.hash : '');
   try {
     const saved = JSON.parse(sessionStorage.getItem(key) ?? 'null');
     sessionStorage.removeItem(key);
-    if (saved?.path === path()) target = saved.y;
+    if (saved?.path === path()) { target = saved.y; updateTop = saved.updateTop; }
   } catch { /* Native restoration still applies if session storage is unavailable. */ }
   const save = () => {
     try {
       // Preserve the reader's return to the top across WebKit fragment reloads.
-      if (location.hash ? keepFragmentPosition : scrollY > 0) sessionStorage.setItem(key, JSON.stringify({ path: path(), y: Math.max(0, scrollY) }));
+      const row = location.pathname === '/settings' && document.querySelector('.update-confirm-dialog button[aria-busy=true]')
+        ? document.querySelector('.settings-update-row') : null;
+      if (row || (location.hash ? keepFragmentPosition : scrollY > 0)) sessionStorage.setItem(key, JSON.stringify({
+        path: path(), y: Math.max(0, scrollY), updateTop: row?.getBoundingClientRect().top,
+      }));
       else sessionStorage.removeItem(key);
     } catch { /* The browser may disallow writes during pagehide. */ }
   };
   window.addEventListener('pagehide', save);
   const entry = performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined;
-  if (entry?.type !== 'reload' || (location.hash && !keepFragmentPosition) || typeof target !== 'number' || !Number.isFinite(target) || target < 0) {
+  const savedPosition = typeof target === 'number' && Number.isFinite(target) && target >= 0 ? target : undefined;
+  if (entry?.type !== 'reload' || !update && (location.hash && !keepFragmentPosition || savedPosition === undefined)) {
     onReady?.();
     return () => window.removeEventListener('pagehide', save);
   }
@@ -32,16 +38,37 @@ export function restoreReloadScroll({ keepFragmentPosition = false, onReady }: {
   const address = location.href;
   const events = new AbortController();
   let waitingForFragment = keepFragmentPosition && !!location.hash;
+  let reveal = 0;
   const restore = () => {
     if (location.href !== address) return stop();
-    if (document.documentElement.scrollHeight - innerHeight + 1 >= target) {
-      if (Math.abs(scrollY - target) > 1) window.scrollTo({ top: target, behavior: 'instant' });
+    if (update) {
+      // Settings cards load independently and may change height across builds.
+      // Keep the actual control in view, until the first user input.
+      const row = document.querySelector('.settings-update-row');
+      if (!row) return;
+      const box = row.getBoundingClientRect();
+      const previousTop = typeof updateTop === 'number' ? updateTop : box.top + scrollY - (savedPosition ?? 0);
+      const top = previousTop >= 0 && previousTop + box.height <= innerHeight ? previousTop : (innerHeight - box.height) / 2;
+      if (Math.abs(box.top - top) > 1) window.scrollTo({ top: scrollY + box.top - top, behavior: 'instant' });
+      // Let the cards settle for one full frame before revealing the restored
+      // position. A resize restarts the wait, never the user's first input.
+      if (document.documentElement.hasAttribute('data-update-reload')) {
+        cancelAnimationFrame(reveal);
+        reveal = requestAnimationFrame(() => {
+          reveal = requestAnimationFrame(() => { delete document.documentElement.dataset.updateReload; });
+        });
+      }
+      return;
+    }
+    if (savedPosition !== undefined && document.documentElement.scrollHeight - innerHeight + 1 >= savedPosition) {
+      if (Math.abs(scrollY - savedPosition) > 1) window.scrollTo({ top: savedPosition, behavior: 'instant' });
       if (!waitingForFragment) stop();
     }
   };
   const observer = new ResizeObserver(restore);
   function stop() {
     if (events.signal.aborted) return;
+    if (update) { cancelAnimationFrame(reveal); delete document.documentElement.dataset.updateReload; }
     observer.disconnect();
     events.abort();
     clearTimeout(timer);

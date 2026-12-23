@@ -3,18 +3,26 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { Plugin } from 'vite';
 import { chunkReference, scriptStem, type ChunkEntry } from '../src/workerChunkReuse.ts';
+import { isBuildAsset } from '../src/workerAssetHistory.ts';
 
 async function chunkManifest(directory: string, entries: ChunkEntry[]) {
   const indices = new Map(entries.map(({ url }, index) => [url, index]));
   await Promise.all(entries.map(async entry => {
-    if (entry.revision || !scriptStem(entry.url)) return;
+    // The hosted index may be localized on the way to the worker. Verify the
+    // canonical HTML before allowing it to become the next offline shell.
+    if (entry.url === 'index.html') {
+      entry.revision = createHash('sha256').update(await readFile(join(directory, entry.url))).digest('hex');
+      return;
+    }
+    if (entry.url !== 'appearance.js' && !isBuildAsset('/' + entry.url)) return;
     const bytes = await readFile(join(directory, entry.url));
+    entry.integrity = 'sha256-' + createHash('sha256').update(bytes).digest('base64');
+    if (entry.revision || !scriptStem(entry.url)) return;
     const names = bytes.toString('utf8').match(chunkReference);
     if (!names) return;
     const refs = names.map(name => indices.get('assets/' + name));
     if (!refs.every((ref): ref is number => ref !== undefined)) return;
     entry.refs = refs;
-    entry.integrity = 'sha256-' + createHash('sha256').update(bytes).digest('base64');
   }));
   return `self.lingfernPrecache=${JSON.stringify(entries)};\n`;
 }

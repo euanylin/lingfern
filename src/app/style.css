@@ -472,6 +472,16 @@ button:not([role=option]):focus-visible,a.button:focus-visible,a.settings-card:f
 
 .settings-page .settings-about-update{display:block;padding:4px 20px;margin:0;border-radius:var(--corner-radius);background:var(--card)}.settings-about-update .settings-about-row{display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:52px;width:100%;padding:12px 0;margin:0;border:0;border-radius:var(--corner-radius);background:none;color:var(--ink);font-size:15px;font-weight:400;text-align:start;text-decoration:none;white-space:normal}.settings-about-update .settings-about-row::after{content:none}.settings-about-update .settings-about-row+.settings-about-row{position:relative}.settings-about-update .settings-about-row+.settings-about-row::before{content:"";position:absolute;top:0;left:0;right:0;height:1px;background:var(--line)}.settings-about-update .settings-about-link>span:first-child{color:var(--ink);text-decoration:none}.settings-update-value{display:flex;align-items:center;justify-content:flex-end;gap:8px;max-width:65%;font-size:14px;line-height:1.5;color:var(--muted);text-align:end}.settings-update-value[data-update-ready=true]{color:var(--secondary-ink)}.settings-update-spinner{width:14px;height:14px;flex:none;animation:update-spin 1s linear infinite}
 @keyframes update-spin{to{transform:rotate(360deg)}}
+/* The replacement worker marks only the confirmed navigation. Keep the
+   loading indicator in place until the new page has restored its controls. */
+:root[data-update-reload]::before,:root[data-update-reload]::after{content:"";position:fixed;inset:0;z-index:100;pointer-events:none;animation:update-reveal 0s 2s forwards}
+:root[data-update-reload]::before{background:var(--bg)}
+:root[data-update-reload]::after{margin:auto;width:24px;height:24px;border:3px solid var(--accent);border-inline-end-color:transparent;border-radius:50%;animation:update-spin 800ms linear infinite,update-reveal 0s 2s forwards}
+@keyframes update-reveal{to{visibility:hidden}}
+@media(prefers-reduced-motion:reduce){:root[data-update-reload]::after{animation:update-reveal 0s 2s forwards}}
+.update-confirm-actions .primary[aria-busy=true]{--button-rest:var(--primary-surface);--button-rest-ink:var(--primary-ink);opacity:1;cursor:progress}
+.update-confirm-actions .primary .opening-feedback{display:inline-block;--opening-ink:var(--primary-ink)}
+.settings-update-value bdi{flex:none}
 /* Keep the invoker's footprint while the first panel contents are prepared. */
 button[aria-busy=true] .opening-feedback{position:relative;color:transparent}
 button[aria-busy=true] .opening-feedback::after{

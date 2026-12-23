@@ -1680,6 +1680,8 @@
     "updateChecking": "Prüfen…",
     "updateDelayed": "Es dauert länger als üblich. Erneut versuchen?",
     "updatePreparing": "Update wird vorbereitet…",
+    "updateApplying": "Update läuft…",
+    "updateApplied": "Update abgeschlossen",
     "updateReady": "Update bereit.",
     "updateAfterTask": "Nach Abschluss oder Verlassen der Aufgabe ist das Update möglich.",
     "updateCurrent": "Aktuell.",

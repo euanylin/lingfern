@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { checkServiceWorkerUpdate, observeAppUpdate, type UpdateCandidate } from './serviceWorkerUpdate';
 
 type CheckState = 'idle' | 'checking' | 'delayed' | 'preparing' | 'current' | 'offline' | 'unavailable' | 'failed';
@@ -7,11 +7,29 @@ function serviceWorkers(): ServiceWorkerContainer | undefined {
 }
 const register = (container: ServiceWorkerContainer) => container.register('/sw.js', { scope: '/' });
 
-export function useAppUpdate() {
+export function useAppUpdate(ready: boolean, error: boolean) {
   const [candidate, setCandidate] = useState<UpdateCandidate | null>(null);
   const [checkState, setCheckState] = useState<CheckState>('idle');
   const checking = useRef<AbortController | null>(null);
   const observe = useRef<((registration: ServiceWorkerRegistration) => void) | null>(null);
+  const [applied, setApplied] = useState(() => !import.meta.env.SSR &&
+    document.documentElement.hasAttribute('data-update-reload') &&
+    (performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined)?.type === 'reload' &&
+    serviceWorkers()?.controller?.state === 'activated');
+
+  useLayoutEffect(() => {
+    const clear = () => { delete document.documentElement.dataset.updateReload; };
+    // Settings reveals its controls after the scroll anchor has been restored.
+    if (error || !applied || ready && location.pathname !== '/settings') { clear(); return; }
+    // Keep storage recovery and navigation accessible if startup stalls.
+    const timer = setTimeout(clear, 1500);
+    return () => clearTimeout(timer);
+  }, [ready, error, applied]);
+  useEffect(() => {
+    if (!applied || !ready) return;
+    const timer = setTimeout(() => setApplied(false), 4500);
+    return () => clearTimeout(timer);
+  }, [ready, applied]);
 
   useEffect(() => {
     let stop: (() => void) | undefined;
@@ -30,12 +48,12 @@ export function useAppUpdate() {
         });
       };
       observe.current = attach;
-      // A manual check can recover a failed initial registration.
-      void register(container).then(attach).catch(async () => {
-        if (!mounted || observed) return;
-        const existing = await container.getRegistration('/').catch(() => undefined);
+      // Surface an installed update even while registration waits for the network.
+      void container.getRegistration('/').then(existing => {
         if (existing && !observed) attach(existing);
-      });
+      }).catch(() => {});
+      // A manual check can recover a failed initial registration.
+      void register(container).then(attach).catch(() => {});
     }
     return () => { mounted = false; stop?.(); observe.current = null; checking.current?.abort(); };
   }, []);
@@ -45,6 +63,7 @@ export function useAppUpdate() {
     checking.current?.abort();
     const operation = new AbortController();
     checking.current = operation;
+    setApplied(false);
     setCheckState('checking');
     try {
       const container = serviceWorkers();
@@ -67,5 +86,5 @@ export function useAppUpdate() {
     }
   }
 
-  return { candidate, checkState, check };
+  return { candidate, checkState, check, applied: applied && ready && !error && !candidate };
 }

@@ -2,7 +2,7 @@ import { followMotionPreference } from './motion';
 import { keyboardClick } from './cardInteraction';
 import { isImeKey, SingleLineField } from './SingleLineField';
 import { messages } from '../locales';
-import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, type ClipboardEvent, type CSSProperties, type DragEvent, type KeyboardEvent, type PointerEvent as ReactPointerEvent, type RefObject } from 'react';
+import { useCallback, useEffect, useEffectEvent, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type ClipboardEvent, type CSSProperties, type DragEvent, type KeyboardEvent, type PointerEvent as ReactPointerEvent, type RefObject } from 'react';
 import { createPortal, flushSync } from 'react-dom';
 import type { Locale } from '../shared/content';
 import { findSavedTree, recordTree } from '../data/lookupHistory';
@@ -278,7 +278,7 @@ function NodeMenu({ menu, label, items, onAction, onClose }: { menu: NodeMenuSta
   </div>;
 }
 
-export function TreeDiagram({ locale, profileId, online, installedGroups, initialQuery = '', disabled: profilePending = false, confirmLeave }: { locale: Locale; profileId: string; online: boolean; installedGroups: Set<string>; initialQuery?: string; disabled?: boolean; confirmLeave?: RefObject<(() => boolean) | null> }) {
+export function TreeDiagram({ locale, profileId, online, installedGroups, initialQuery = '', disabled: profilePending = false, confirmLeave, prepareUpdate }: { locale: Locale; profileId: string; online: boolean; installedGroups: Set<string>; initialQuery?: string; disabled?: boolean; confirmLeave?: RefObject<(() => boolean) | null>; prepareUpdate?: RefObject<((signal: AbortSignal) => Promise<boolean>) | null> }) {
   const t = labels[locale], ui = messages('structure')[locale];
   const [work,setWork] = useState<WorkState>(() => ({ workId: newId() }));
   const [works,setWorks] = useState<TreeWork[]>([]);
@@ -946,6 +946,15 @@ export function TreeDiagram({ locale, profileId, online, installedGroups, initia
     }, () => { if (live) setAutoSaveFailed(true); });
     return () => { live = false; clearGuard(); };
   }, [profileId, board, work, selectedId, source, sourceState, form, generated, disabled, confirmLeave, saveRetry]);
+  useImperativeHandle(prepareUpdate, () => async signal => {
+    // A new edit can supersede the pending transaction while it commits.
+    let saving;
+    do {
+      saving = draftSave.current;
+      await saving;
+    } while (!signal.aborted && saving !== draftSave.current);
+    return !signal.aborted && !confirmLeave?.current;
+  });
 
   const closeNodeMenu = useCallback(() => setNodeMenu(undefined), []);
   const openNodeMenu = (id: string, element: HTMLElement) => {

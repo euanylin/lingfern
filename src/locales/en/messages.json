@@ -1680,6 +1680,8 @@
     "updateChecking": "Checking…",
     "updateDelayed": "Taking longer than usual. Tap to retry.",
     "updatePreparing": "Preparing update…",
+    "updateApplying": "Updating…",
+    "updateApplied": "Update complete",
     "updateReady": "An update is ready.",
     "updateAfterTask": "Update after finishing or leaving this task.",
     "updateCurrent": "You’re up to date.",

@@ -1680,6 +1680,8 @@
     "updateChecking": "Controllo…",
     "updateDelayed": "Ci vuole più tempo del solito. Tocca per riprovare.",
     "updatePreparing": "Preparazione dell’aggiornamento…",
+    "updateApplying": "Aggiornamento in corso…",
+    "updateApplied": "Aggiornamento completato",
     "updateReady": "Aggiornamento pronto.",
     "updateAfterTask": "Puoi aggiornare dopo aver completato o lasciato l’attività.",
     "updateCurrent": "Tutto aggiornato.",

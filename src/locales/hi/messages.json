@@ -1680,6 +1680,8 @@
     "updateChecking": "जाँच रहे हैं…",
     "updateDelayed": "सामान्य से ज़्यादा समय लग रहा है। फिर से कोशिश करने के लिए टैप करें।",
     "updatePreparing": "अपडेट तैयार हो रहा है…",
+    "updateApplying": "अपडेट हो रहा है…",
+    "updateApplied": "अपडेट पूरा हुआ",
     "updateReady": "अपडेट तैयार है।",
     "updateAfterTask": "कार्य पूरा करने या उससे बाहर निकलने के बाद अपडेट कर सकते हैं।",
     "updateCurrent": "नवीनतम है।",

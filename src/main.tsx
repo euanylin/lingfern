@@ -11,6 +11,9 @@ import { isPublicDocument } from './shared/seo';
 import { prepareDailyQuote } from './app/DailyQuote';
 import { applyInterfaceDisplay, defaultInterface, readInitialInterface } from './app/initialInterface';
 import { localeDirection, localeSchema } from './shared/locale';
+import { restoreUpdateReload } from './app/serviceWorkerUpdate';
+
+restoreUpdateReload();
 
 async function openStorage() {
   let notice: HTMLParagraphElement | undefined;

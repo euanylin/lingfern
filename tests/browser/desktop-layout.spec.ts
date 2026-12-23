@@ -197,7 +197,9 @@ test('update confirmation recovers from activation timeout and clears the error 
   const confirm = dialog.getByRole('button', { name: '立即更新', exact: true });
   await page.clock.install();
   await confirm.click();
-  await expect(confirm).toBeDisabled();
+  const applying = page.getByRole('dialog', { name: '正在更新…' });
+  await expect(applying.getByRole('button', { name: '立即更新', exact: true })).toBeDisabled();
+  await expect(applying.locator('button[aria-busy=true]')).toBeVisible();
   await page.clock.fastForward(16_000);
   await expect(dialog.getByRole('alert')).toHaveText('未能应用更新。请关闭此窗口后重试。');
   await expect(confirm).toBeEnabled();
