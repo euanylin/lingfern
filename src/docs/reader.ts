@@ -42,6 +42,13 @@ function setupAppearance() {
     const color = getComputedStyle(root);
     select<HTMLMetaElement>('meta[name=theme-color]').content = color.backgroundColor;
     select<HTMLMetaElement>('meta[name=color-scheme]').content = color.colorScheme;
+    // The static picture follows the OS. A saved preference can override it.
+    const useDark = color.colorScheme === 'dark';
+    for (const source of all<HTMLSourceElement>('.screenshot source, .zoom source')) {
+      source.media = useDark ? 'all' : 'not all';
+      const link = source.closest('a');
+      if (link) link.href = useDark ? source.srcset : select<HTMLImageElement>('img', link).src;
+    }
   };
   window.addEventListener('storage', event => {
     if (!event.newValue || ![storedKey, 'lingfern-appearance-v1'].includes(event.key ?? '')) return;
@@ -331,9 +338,9 @@ function setupScreenshots(zoom: HTMLDialogElement) {
   for (const link of all<HTMLAnchorElement>('.screenshot')) link.addEventListener('click', event => {
     if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     event.preventDefault();
-    const img = select<HTMLImageElement>('img', link).cloneNode(true) as HTMLImageElement;
-    img.loading = 'eager';
-    toggle.replaceChildren(img);
+    const picture = select('picture', link).cloneNode(true) as HTMLPictureElement;
+    select<HTMLImageElement>('img', picture).loading = 'eager';
+    toggle.replaceChildren(picture);
     toggle.setAttribute('aria-pressed', 'false');
     link.focus({ preventScroll: true });
     showModal(zoom);

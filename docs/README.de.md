@@ -36,9 +36,15 @@ Dein Browser speichert Entwürfe und Lernfortschritte. Die optionale [GitHub-Syn
 <details>
 <summary>Syntaxbaum und Textentwurf</summary>
 
-<img src="../public/docs-media/de/syntax.webp" width="760" alt="Konstituentenbaum für The birds sing. mit The und birds am selben Ast">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../public/docs-media/de/syntax-dark.webp">
+  <img src="../public/docs-media/de/syntax.webp" width="760" alt="Konstituentenbaum für The birds sing. mit The und birds am selben Ast">
+</picture>
 
-<img src="../public/docs-media/de/word.webp" width="760" alt="Die Formatleiste über der Seite mit dem Titel A walk by the river">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../public/docs-media/de/word-dark.webp">
+  <img src="../public/docs-media/de/word.webp" width="760" alt="Die Formatleiste über der Seite mit dem Titel A walk by the river">
+</picture>
 
 </details>
 

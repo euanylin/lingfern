@@ -77,6 +77,17 @@ function useIpaSelection() {
     press.current = undefined;
   }
   useEffect(() => clear, []);
+  useEffect(() => {
+    // Native selection paints the copyable text, but the visible glyph is an SVG.
+    function syncGlyphs() {
+      const selection = window.getSelection();
+      for (const glyph of document.querySelectorAll('.ipa-syllabic')) {
+        glyph.toggleAttribute('data-text-selected', !!selection && !selection.isCollapsed && selection.containsNode(glyph, true));
+      }
+    }
+    document.addEventListener('selectionchange', syncGlyphs);
+    return () => document.removeEventListener('selectionchange', syncGlyphs);
+  }, []);
   function select(current: IpaPress) {
     current.selecting = true;
     if (current.text.isConnected) window.getSelection()?.selectAllChildren(current.text);

@@ -141,6 +141,7 @@ try {
         return color;
       });
       assert.equal(await page.locator('.logo').evaluate(el => getComputedStyle(el).backgroundColor), brand);
+      assert.equal(await page.locator('main p').first().evaluate(el => getComputedStyle(el, '::selection').backgroundColor), brand);
       await page.screenshot({ path: `output/playwright/oauth-consent-${width}-${locale}-${colorScheme}.png`, fullPage: true });
       if (locale === 'en-US') {
         await page.route('https://foreign.example/**', route => route.abort());

@@ -36,9 +36,15 @@ Le navigateur conserve vos brouillons et vos résultats. La [synchronisation Git
 <details>
 <summary>Arbre syntaxique et brouillon</summary>
 
-<img src="../public/docs-media/fr/syntax.webp" width="760" alt="Arbre de constituants de The birds sing. où The et birds sont réunis sous la même branche">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../public/docs-media/fr/syntax-dark.webp">
+  <img src="../public/docs-media/fr/syntax.webp" width="760" alt="Arbre de constituants de The birds sing. où The et birds sont réunis sous la même branche">
+</picture>
 
-<img src="../public/docs-media/fr/word.webp" width="760" alt="La barre de mise en forme au-dessus du texte A walk by the river dans l’éditeur paginé">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../public/docs-media/fr/word-dark.webp">
+  <img src="../public/docs-media/fr/word.webp" width="760" alt="La barre de mise en forme au-dessus du texte A walk by the river dans l’éditeur paginé">
+</picture>
 
 </details>
 

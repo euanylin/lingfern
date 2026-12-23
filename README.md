@@ -36,9 +36,15 @@ Your browser stores drafts and learning records. Optional [GitHub sync](#readme-
 <details>
 <summary>Syntax tree and writing examples</summary>
 
-<img src="public/docs-media/en/syntax.webp" width="760" alt="Constituency tree for The birds sing. with The and birds under the same branch">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="public/docs-media/en/syntax-dark.webp">
+  <img src="public/docs-media/en/syntax.webp" width="760" alt="Constituency tree for The birds sing. with The and birds under the same branch">
+</picture>
 
-<img src="public/docs-media/en/word.webp" width="760" alt="The formatting toolbar above a page titled A walk by the river">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="public/docs-media/en/word-dark.webp">
+  <img src="public/docs-media/en/word.webp" width="760" alt="The formatting toolbar above a page titled A walk by the river">
+</picture>
 
 </details>
 

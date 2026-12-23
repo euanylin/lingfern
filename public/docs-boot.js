@@ -6,6 +6,15 @@
   if (location.pathname !== neutral) delete root.dataset.localePending;
   delete root.dataset.appearancePending;
   root.dataset.readerStarting = '';
+  // Apply an explicit theme before lazy screenshots load, even if the reader
+  // module is still downloading. Without scripts, picture follows the OS.
+  document.addEventListener('readystatechange', () => {
+    const mode = root.dataset.theme;
+    for (const source of document.querySelectorAll('.screenshot source')) {
+      if (mode === 'light' || mode === 'dark') source.media = mode === 'dark' ? 'all' : 'not all';
+      if (matchMedia(source.media).matches) source.closest('a').href = source.srcset;
+    }
+  }, { once: true });
   if (performance.getEntriesByType('navigation')[0]?.type === 'reload') {
     try {
       if (sessionStorage.getItem('lingfern-reader-layout')) root.dataset.appearancePending = '';

@@ -15,7 +15,7 @@ export type Item = {
 };
 export type Article = Item & { title: string; description: string; path: string; markdown: string; sourceLink?: string };
 export type Chapter = { id: string; heading: string; depth: number };
-export type Publication = Article & { html: string; minutes: number; headings: Chapter[]; sections: SearchEntry['sections'] };
+export type Publication = Article & { html: string; minutes: number; headings: Chapter[]; sections: SearchEntry['sections']; images: string[] };
 export const digest = (data: string | Buffer) => createHash('sha256').update(data).digest('hex');
 const read = (file: string) => readFileSync(file, 'utf8');
 const base = 'docs/site';

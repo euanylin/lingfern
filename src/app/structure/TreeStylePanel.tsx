@@ -95,7 +95,7 @@ export function BracketHighlight({field,children,enabled,value}:{
   useEffect(()=>{
     const input = field.current;
     if (!input || !enabled) return;
-    const update = () => setCaret(input.selectionStart);
+    const update = () => setCaret(input.selectionStart === input.selectionEnd ? input.selectionStart : -1);
     const clear = () => setCaret(-1);
     input.addEventListener('scroll',sync);
     input.addEventListener('focus',update);

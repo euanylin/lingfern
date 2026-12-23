@@ -1,5 +1,5 @@
 import { readFile, writeFile } from 'node:fs/promises';
-import { expect, test } from '@playwright/test';
+import { expect, test, type Locator } from '@playwright/test';
 import { paletteIds, paletteOrder } from '../../src/shared/palettes';
 
 const readColors = async (page: import('@playwright/test').Page) => page.evaluate(() => {
@@ -18,6 +18,47 @@ const contrast = (a: string, b: string) => {
   const x = luminance(a), y = luminance(b);
   return (Math.max(x, y) + .05) / (Math.min(x, y) + .05);
 };
+
+const selectionColors = (target: Locator) => target.evaluate(el => {
+  const selection = getComputedStyle(el, '::selection');
+  return { fill: selection.backgroundColor, ink: selection.color };
+});
+
+test('text selection stands out from the focused tree field and keeps the selected text readable', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/library/trees');
+  const field = page.locator('#tree-source');
+  await field.fill('示例句子 Selected text');
+  await field.evaluate((el: HTMLTextAreaElement) => el.setSelectionRange(5, el.value.length));
+  const samples = await field.evaluate((el, palettes) => {
+    const root = document.documentElement;
+    return ['light', 'dark'].flatMap(theme => palettes.map(palette => {
+      root.dataset.theme = theme;
+      root.dataset.palette = palette;
+      const selection = getComputedStyle(el, '::selection');
+      return { theme, palette, surface: getComputedStyle(el).backgroundColor, fill: selection.backgroundColor, ink: selection.color };
+    }));
+  }, paletteIds);
+  for (const { theme, palette, surface, fill, ink } of samples) {
+    expect(fill, `${palette}/${theme} opaque selection`).toMatch(/^rgb\(/);
+    expect(contrast(fill, surface), `${palette}/${theme} selection against field`).toBeGreaterThanOrEqual(3);
+    expect(contrast(ink, fill), `${palette}/${theme} text on selection`).toBeGreaterThanOrEqual(4.5);
+  }
+});
+
+test('text selection uses the same palette in standalone prose and search', async ({ page }) => {
+  await page.goto('http://127.0.0.1:8787/docs/zh-hans/guide');
+  const prose = page.locator('.prose p').first();
+  await prose.selectText();
+  const colors = await readColors(page);
+  const pair = { fill: colors.accent, ink: colors['on-accent'] };
+  expect(await selectionColors(prose)).toEqual(pair);
+  await page.locator('[data-search]:visible').first().click();
+  const search = page.locator('.search-panel input');
+  await search.fill('示例 إملاء');
+  await search.selectText();
+  expect(await selectionColors(search)).toEqual(pair);
+});
 
 for (const width of [1120, 390]) test(`all 33 palettes work in both modes at ${width}px`, async ({ page }, info) => {
   test.setTimeout(180000);
@@ -222,6 +263,7 @@ test('keyboard selection, library input, export dialog and RTL use the selected 
   await page.getByRole('button', { name: '导出', exact: true }).click();
   await expect(page.getByRole('dialog')).toBeVisible();
   await expect(page.getByRole('dialog')).toHaveCSS('background-color', colors.raised);
+  expect(await selectionColors(page.locator('#tree-export-name'))).toEqual({ fill: colors.accent, ink: colors['on-accent'] });
   await page.screenshot({ path: info.outputPath('library-export-dark.png'), fullPage: true });
   await page.keyboard.press('Escape');
   await page.goto('/settings');

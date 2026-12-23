@@ -687,6 +687,10 @@ test('style controls, bracket highlighting, live redraw and directional arrows s
   await expect(page.getByText('未配对的括号 · 2')).toHaveCount(0);
   await input.evaluate((el:HTMLTextAreaElement)=>el.setSelectionRange(8,8));
   await expect(page.locator('.tree-highlight-layer mark')).toHaveText('[NP 哪本 书]');
+  await input.evaluate((el:HTMLTextAreaElement)=>el.setSelectionRange(7,9));
+  await expect(page.locator('.tree-highlight-layer')).toHaveCount(0);
+  await input.evaluate((el:HTMLTextAreaElement)=>el.setSelectionRange(8,8));
+  await expect(page.locator('.tree-highlight-layer mark')).toHaveText('[NP 哪本 书]');
   await expect(board(page).locator('.tree-triangle')).toHaveCount(2);
   await expect(board(page).locator('sub')).toHaveText(['1','2','i']);
   await expect(board(page).locator('sup')).toHaveText('0');

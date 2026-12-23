@@ -36,9 +36,15 @@ Lingfern ब्राउज़र में अंग्रेज़ी का �
 <details>
 <summary>वाक्य-वृक्ष और लेखन के उदाहरण</summary>
 
-<img src="../public/docs-media/hi/syntax.webp" width="760" alt="The birds sing. का घटक वृक्ष जिसमें The और birds एक ही शाखा के नीचे हैं">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../public/docs-media/hi/syntax-dark.webp">
+  <img src="../public/docs-media/hi/syntax.webp" width="760" alt="The birds sing. का घटक वृक्ष जिसमें The और birds एक ही शाखा के नीचे हैं">
+</picture>
 
-<img src="../public/docs-media/hi/word.webp" width="760" alt="A walk by the river शीर्षक वाले पन्ने के ऊपर फ़ॉर्मैट का टूलबार">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../public/docs-media/hi/word-dark.webp">
+  <img src="../public/docs-media/hi/word.webp" width="760" alt="A walk by the river शीर्षक वाले पन्ने के ऊपर फ़ॉर्मैट का टूलबार">
+</picture>
 
 </details>
 

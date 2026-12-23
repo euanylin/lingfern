@@ -1,0 +1,14 @@
+/* --selection is a subtle UI surface, also used behind editable text. */
+:root {
+  --text-selection: var(--brand-accent);
+  --text-selection-ink: var(--on-accent);
+}
+
+@media (forced-colors: none) {
+  ::selection {
+    background-color: var(--text-selection);
+    color: var(--text-selection-ink);
+    fill: var(--text-selection-ink);
+    text-shadow: none;
+  }
+}

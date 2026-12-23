@@ -36,9 +36,15 @@ Lingfern은 브라우저에서 영어를 연습하고 문장과 단어를 분석
 <details>
 <summary>구문 트리와 글쓰기 예시</summary>
 
-<img src="../public/docs-media/ko/syntax.webp" width="760" alt="The와 birds가 한 가지로 묶인 The birds sing.의 구성 성분 트리">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../public/docs-media/ko/syntax-dark.webp">
+  <img src="../public/docs-media/ko/syntax.webp" width="760" alt="The와 birds가 한 가지로 묶인 The birds sing.의 구성 성분 트리">
+</picture>
 
-<img src="../public/docs-media/ko/word.webp" width="760" alt="A walk by the river 문서 페이지와 위쪽 서식 도구 모음">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../public/docs-media/ko/word-dark.webp">
+  <img src="../public/docs-media/ko/word.webp" width="760" alt="A walk by the river 문서 페이지와 위쪽 서식 도구 모음">
+</picture>
 
 </details>
 

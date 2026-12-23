@@ -48,7 +48,7 @@ export function documents(set: Edition, resources: DocFile[] = []) {
   output.set('', render(set));
   for (const doc of articles) {
     output.set(doc.slug, render(set, doc));
-    for (const [, url] of doc.html.matchAll(/<img [^>]*src="(\/docs-media\/[^"]+)"/g)) images.add(url);
+    for (const url of doc.images) images.add(url);
   }
   output.set('search.json', JSON.stringify(search));
   output.set('feed.xml', feed(set));

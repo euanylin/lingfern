@@ -1,9 +1,10 @@
+@import '../../public/text-selection.css';
+
 /* Keep the system actions and hit targets, including in the standalone reader. */
 :root { accent-color: var(--accent); }
 :where(input, textarea) { caret-color: var(--brand-accent); }
 
 @media (forced-colors: none) {
-  :where(input, textarea)::selection { background: var(--selection); color: var(--ink); }
   input[type=search] { appearance: none; }
   input[type=search]::-webkit-search-decoration { appearance: none; }
   input[type=search]::-webkit-search-cancel-button {

@@ -128,6 +128,11 @@
 .ipa-tone-columns .ipa-reference-symbol{white-space:nowrap;overflow-wrap:normal}
 .ipa-syllabic{display:inline-block;position:relative;overflow:hidden;width:.75em;height:1em;vertical-align:-.32em;line-height:1}
 .ipa-syllabic>span{color:transparent;forced-color-adjust:none}
+.ipa-syllabic>span::selection{color:transparent;background-color:transparent}
+.ipa-syllabic[data-text-selected]{background:var(--text-selection);color:var(--text-selection-ink)}
+@media (forced-colors:active){
+  .ipa-syllabic[data-text-selected]{background:Highlight;color:HighlightText;forced-color-adjust:none}
+}
 .ipa-syllabic>svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 .ipa-classified .ipa-syllabic{font-size:1.2em}
 

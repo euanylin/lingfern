@@ -36,9 +36,15 @@ Lingfern は、英語の練習、文や単語の分析、執筆ができるブ�
 <details>
 <summary>構文木と執筆画面の例</summary>
 
-<img src="../public/docs-media/ja/syntax.webp" width="760" alt="The birds sing. の構成素木。The と birds が同じ枝にまとまっている">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../public/docs-media/ja/syntax-dark.webp">
+  <img src="../public/docs-media/ja/syntax.webp" width="760" alt="The birds sing. の構成素木。The と birds が同じ枝にまとまっている">
+</picture>
 
-<img src="../public/docs-media/ja/word.webp" width="760" alt="A walk by the river の文書ページとその上の書式ツールバー">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../public/docs-media/ja/word-dark.webp">
+  <img src="../public/docs-media/ja/word.webp" width="760" alt="A walk by the river の文書ページとその上の書式ツールバー">
+</picture>
 
 </details>
 

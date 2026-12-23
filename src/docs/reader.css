@@ -46,7 +46,6 @@ button,.button { font-weight: 600; color: var(--secondary-ink); justify-content:
 :where(button,summary,a,.find,.topic article) { transition: color 160ms ease, background-color 160ms ease, transform 160ms var(--motion-out); }
 :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 :root[data-pointer-input] :is(button,summary,a):focus-visible,main:focus { outline: none; }
-::selection { color: var(--ink); background: var(--highlight); }
 h1,h2,h3,h4,h5,h6,p,ol,ul,pre,figure,blockquote { margin: 0; }
 h1,h2,h3,h4,h5,h6,strong,b { font-weight: 600; }
 h1,h2,h3 { font-family: var(--font-heading); line-height: 1.4; text-wrap: pretty; }

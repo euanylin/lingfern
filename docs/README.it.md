@@ -36,9 +36,15 @@ Il browser conserva le bozze e i dati di apprendimento. La [sincronizzazione fac
 <details>
 <summary>Albero sintattico e bozza</summary>
 
-<img src="../public/docs-media/it/syntax.webp" width="760" alt="Albero dei costituenti di The birds sing. con The e birds nello stesso ramo">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../public/docs-media/it/syntax-dark.webp">
+  <img src="../public/docs-media/it/syntax.webp" width="760" alt="Albero dei costituenti di The birds sing. con The e birds nello stesso ramo">
+</picture>
 
-<img src="../public/docs-media/it/word.webp" width="760" alt="La barra di formattazione sopra la pagina dal titolo A walk by the river">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../public/docs-media/it/word-dark.webp">
+  <img src="../public/docs-media/it/word.webp" width="760" alt="La barra di formattazione sopra la pagina dal titolo A walk by the river">
+</picture>
 
 </details>
 

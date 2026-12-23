@@ -36,9 +36,15 @@ El navegador guarda tus borradores y tu historial de aprendizaje. La [sincroniza
 <details>
 <summary>Árbol sintáctico y borrador</summary>
 
-<img src="../public/docs-media/es/syntax.webp" width="760" alt="Árbol de constituyentes de The birds sing. con The y birds en la misma rama">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../public/docs-media/es/syntax-dark.webp">
+  <img src="../public/docs-media/es/syntax.webp" width="760" alt="Árbol de constituyentes de The birds sing. con The y birds en la misma rama">
+</picture>
 
-<img src="../public/docs-media/es/word.webp" width="760" alt="La barra de formato sobre la página titulada A walk by the river">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../public/docs-media/es/word-dark.webp">
+  <img src="../public/docs-media/es/word.webp" width="760" alt="La barra de formato sobre la página titulada A walk by the river">
+</picture>
 
 </details>
 

@@ -327,14 +327,18 @@ test('Mandarin syllabic approximants keep a separate, visible mark and copy as I
     for (const [symbol, example] of [['ɹ̩', '四 sì'], ['ɻ̩', '诗 shī']]) {
       const button = sound(page, symbol);
       await expect(button.locator('.ipa-syllabic svg rect')).toBeVisible();
-      const copied = await button.evaluate(el => {
-        const selection = window.getSelection()!;
-        selection.selectAllChildren(el);
-        const text = selection.toString();
-        selection.removeAllRanges();
-        return text;
+      await button.evaluate(el => window.getSelection()!.selectAllChildren(el));
+      expect(await page.evaluate(() => window.getSelection()!.toString())).toBe(detailed ? symbol : `[${symbol}]`);
+      const glyph = button.locator('.ipa-syllabic');
+      await expect(glyph).toHaveAttribute('data-text-selected', '');
+      const selection = await button.locator(':scope > span').evaluate(el => {
+        const style = getComputedStyle(el, '::selection');
+        return { ink: style.color, fill: style.backgroundColor };
       });
-      expect(copied).toBe(detailed ? symbol : `[${symbol}]`);
+      await expect(glyph.locator('svg')).toHaveCSS('fill', selection.ink);
+      await expect(glyph).toHaveCSS('background-color', selection.fill);
+      await page.evaluate(() => window.getSelection()!.removeAllRanges());
+      await expect(glyph).not.toHaveAttribute('data-text-selected');
       await button.click();
       await expect(page.locator('.ipa-page audio')).toHaveAttribute('src', recording('zh', symbol));
       await expect(detail.locator('.ipa-syllabic')).toHaveText([symbol, symbol]);

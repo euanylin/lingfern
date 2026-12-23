@@ -42,9 +42,15 @@ Lingfern تطبيق في المتصفح للتدرّب على الإنجليزي
 <details>
 <summary>مثالان على شجرة النحو والكتابة</summary>
 
-<img src="../public/docs-media/ar/syntax.webp" width="760" alt="شجرة مكوّنات الجملة The birds sing. وفيها تقع The وbirds تحت الفرع نفسه">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../public/docs-media/ar/syntax-dark.webp">
+  <img src="../public/docs-media/ar/syntax.webp" width="760" alt="شجرة مكوّنات الجملة The birds sing. وفيها تقع The وbirds تحت الفرع نفسه">
+</picture>
 
-<img src="../public/docs-media/ar/word.webp" width="760" alt="شريط التنسيق فوق صفحة بعنوان A walk by the river">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../public/docs-media/ar/word-dark.webp">
+  <img src="../public/docs-media/ar/word.webp" width="760" alt="شريط التنسيق فوق صفحة بعنوان A walk by the river">
+</picture>
 
 </details>
 

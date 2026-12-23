@@ -22,7 +22,7 @@ const reply = [
   '```',
   '',
   '```svg',
-  '<svg class="chat-styled" viewBox="0 0 10 10"><style>circle{fill:#0a0}</style><circle cx="5" cy="5" r="4"/></svg>',
+  '<svg class="chat-styled" viewBox="0 0 10 10"><style>circle{fill:#0a0}</style><circle cx="5" cy="5" r="4"/><text y="6" font-size="2" fill="orange">Test</text></svg>',
   '```',
   '',
   '```svg',
@@ -30,7 +30,7 @@ const reply = [
   '```',
   '',
   '```svg',
-  '<svg viewBox="0 0 10 10"><circle cx="5" cy="5" r="4"/><script>document.querySelector("circle").setAttribute("data-ran","1")</script></svg>',
+  '<svg viewBox="0 0 10 10"><circle cx="5" cy="5" r="4"/><text y="6" font-size="2" fill="orange">Test</text><script>document.querySelector("circle").setAttribute("data-ran","1")</script></svg>',
   '```',
   '',
   '```mermaid',
@@ -60,8 +60,8 @@ test('the assistant sidebar renders markdown, math, images, SVG and diagrams', a
   const workers = new Set<string>();
   page.on('worker', worker => workers.add(worker.url()));
   await page.route('https://example.com/**', route => route.fulfill({ status: 204 }));
-  const document = await page.goto(origin + '/writing');
-  expect(document!.headers()['content-security-policy']).not.toContain("'wasm-unsafe-eval'");
+  const response = await page.goto(origin + '/writing');
+  expect(response!.headers()['content-security-policy']).not.toContain("'wasm-unsafe-eval'");
   await page.locator('#root .writing-layout:not([data-view-pending]) .writing-editor-toolbar').waitFor();
   await page.locator('.writing-editor-toolbar [aria-controls="writing-assistant"]').click();
   const assistant = page.locator('#writing-assistant');
@@ -103,6 +103,21 @@ test('the assistant sidebar renders markdown, math, images, SVG and diagrams', a
   await expect(frame).toHaveCount(1);
   await expect(frame).toHaveAttribute('sandbox', 'allow-scripts');
   await expect(message.frameLocator('iframe').locator('circle')).toHaveAttribute('data-ran', '1');
+  const selected = (el: Element) => {
+    const style = getComputedStyle(el, '::selection');
+    return [style.backgroundColor, style.fill];
+  };
+  const interactive = message.frameLocator('iframe').locator('text');
+  await interactive.evaluate(el => el.setAttribute('data-state', 'preserved'));
+  for (const [palette, theme] of [['ruby', 'dark'], ['sage', 'light']]) {
+    await page.evaluate(data => Object.assign(document.documentElement.dataset, data), { palette, theme });
+    const pair = await message.locator('strong').evaluate(selected);
+    expect(pair[0]).toMatch(/^rgb\(/);
+    for (const label of [message.locator('.chat-styled text'), interactive]) {
+      await expect.poll(() => label.evaluate(selected)).toEqual(pair);
+    }
+  }
+  await expect(interactive).toHaveAttribute('data-state', 'preserved');
   await expect(message.locator('[data-kind=mermaid] svg')).toBeVisible();
   const graphs = message.locator('[data-kind=dot] svg');
   await expect(graphs).toHaveCount(2);

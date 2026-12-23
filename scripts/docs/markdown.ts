@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { Marked, Renderer, type TokenizerAndRendererExtension } from 'marked';
 import { renderToString } from 'katex';
 import type { Article, Chapter, Publication, Text, links } from './content.ts';
@@ -40,6 +40,7 @@ function maths(displayMode: boolean): TokenizerAndRendererExtension {
 
 export function compile(doc: Article, t: Text, resolve: ReturnType<typeof links>): Publication {
   const headings: Chapter[] = [];
+  const images: string[] = [];
   const used = new Set(['main', 'top']);
   const notes = new Map<string, string>();
   const aliases = new Map<string, string>();
@@ -105,7 +106,14 @@ export function compile(doc: Article, t: Text, resolve: ReturnType<typeof links>
     const data = readFileSync('public' + url);
     const bits = data.toString('ascii', 12, 16) === 'VP8L' && data[20] === 0x2f ? data.readUInt32LE(21) : null;
     const size = bits === null ? '' : ` width="${1 + (bits & 0x3fff)}" height="${1 + ((bits >>> 14) & 0x3fff)}"`;
-    return `<a class="screenshot" href="${url}" aria-label="${escape(t.enlarge + ' · ' + text)}"><img loading="lazy" decoding="async"${size} src="${url}" alt="${escape(text)}"></a>`;
+    images.push(url);
+    const dark = url.replace(/(\.\w+)$/, '-dark$1');
+    let source = '';
+    if (existsSync('public' + dark)) {
+      images.push(dark);
+      source = `<source media="(prefers-color-scheme: dark)" srcset="${dark}">`;
+    }
+    return `<a class="screenshot" href="${url}" aria-label="${escape(t.enlarge + ' · ' + text)}"><picture>${source}<img loading="lazy" decoding="async"${size} src="${url}" alt="${escape(text)}"></picture></a>`;
   };
   renderer.code = ({ text, lang }) => {
     const language = lang?.split(/\s/)[0].toLowerCase().replace(/[^\w+-]/g, '') ?? '';
@@ -155,5 +163,5 @@ export function compile(doc: Article, t: Text, resolve: ReturnType<typeof links>
   const fragments = html.replace(/<pre\b[\s\S]*?<\/pre>|<button\b[\s\S]*?<\/button>/g, ' ').split(/<h[2-6] [^>]+>[\s\S]*?<\/h[2-6]>/);
   const sections = fragments.map((s, i) => ({ id: headings[i - 1]?.id ?? '', heading: headings[i - 1]?.heading ?? '', text: plain(s) }));
   const words = plain(html).replace(/[\p{Script=Han}\p{Script=Katakana}\p{Script=Hiragana}]/gu, ' $& ').match(/[\p{L}\p{M}\p{N}]+/gu);
-  return { ...doc, html, headings, sections, minutes: Math.max(1, Math.ceil((words?.length ?? 0) / 235)) };
+  return { ...doc, html, headings, sections, images, minutes: Math.max(1, Math.ceil((words?.length ?? 0) / 235)) };
 }

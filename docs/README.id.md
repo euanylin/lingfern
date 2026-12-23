@@ -36,9 +36,15 @@ Peramban menyimpan draf dan catatan belajar Anda. [Sinkronisasi GitHub](#readme-
 <details>
 <summary>Contoh pohon sintaksis dan draf</summary>
 
-<img src="../public/docs-media/id/syntax.webp" width="760" alt="Pohon konstituen The birds sing. dengan The dan birds pada cabang yang sama">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../public/docs-media/id/syntax-dark.webp">
+  <img src="../public/docs-media/id/syntax.webp" width="760" alt="Pohon konstituen The birds sing. dengan The dan birds pada cabang yang sama">
+</picture>
 
-<img src="../public/docs-media/id/word.webp" width="760" alt="Bilah pemformatan di atas halaman berjudul A walk by the river">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../public/docs-media/id/word-dark.webp">
+  <img src="../public/docs-media/id/word.webp" width="760" alt="Bilah pemformatan di atas halaman berjudul A walk by the river">
+</picture>
 
 </details>
 

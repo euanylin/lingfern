@@ -36,9 +36,15 @@ Lingfern — приложение для занятий английским, р
 <details>
 <summary>Дерево разбора и черновик</summary>
 
-<img src="../public/docs-media/ru/syntax.webp" width="760" alt="Дерево составляющих предложения The birds sing. Слова The и birds находятся на одной ветви">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../public/docs-media/ru/syntax-dark.webp">
+  <img src="../public/docs-media/ru/syntax.webp" width="760" alt="Дерево составляющих предложения The birds sing. Слова The и birds находятся на одной ветви">
+</picture>
 
-<img src="../public/docs-media/ru/word.webp" width="760" alt="Панель форматирования над страницей с заголовком A walk by the river">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../public/docs-media/ru/word-dark.webp">
+  <img src="../public/docs-media/ru/word.webp" width="760" alt="Панель форматирования над страницей с заголовком A walk by the river">
+</picture>
 
 </details>
 

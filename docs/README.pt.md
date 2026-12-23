@@ -36,9 +36,15 @@ O navegador salva seus rascunhos e registros de estudo. A [sincronização opcio
 <details>
 <summary>Árvore sintática e rascunho</summary>
 
-<img src="../public/docs-media/pt/syntax.webp" width="760" alt="Árvore de constituintes de The birds sing. com The e birds no mesmo ramo">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../public/docs-media/pt/syntax-dark.webp">
+  <img src="../public/docs-media/pt/syntax.webp" width="760" alt="Árvore de constituintes de The birds sing. com The e birds no mesmo ramo">
+</picture>
 
-<img src="../public/docs-media/pt/word.webp" width="760" alt="A barra de formatação acima da página com o título A walk by the river">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../public/docs-media/pt/word-dark.webp">
+  <img src="../public/docs-media/pt/word.webp" width="760" alt="A barra de formatação acima da página com o título A walk by the river">
+</picture>
 
 </details>
 

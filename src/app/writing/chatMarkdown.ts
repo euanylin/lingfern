@@ -1,6 +1,7 @@
 import DOMPurify from 'dompurify';
 import { renderToString } from 'katex';
 import { Marked, type TokenizerAndRendererExtension } from 'marked';
+import textSelection from '../../../public/text-selection.css?raw';
 
 const raster = /^data:image\/(?:png|jpeg|gif|webp);base64,[a-z0-9+/=\s]+$/i;
 const safeLink = (value: string) => {
@@ -125,6 +126,9 @@ function frameMarkup(svg: SVGElement) {
     const href = use.getAttribute('href') || use.getAttribute('xlink:href') || '';
     if (!href.startsWith('#')) use.remove();
   }
+  const style = document.createElementNS('http://www.w3.org/2000/svg', 'style');
+  style.textContent = textSelection;
+  copy.appendChild(style);
   return copy.outerHTML;
 }
 
@@ -190,7 +194,7 @@ function mountShadow(host: HTMLElement, markup: string) {
     try { el.style.cssText = safeCss(value); } catch { /* ignore a declaration the browser rejects */ }
   }
   const fit = new CSSStyleSheet();
-  fit.replaceSync('svg{width:100%;max-width:100%;height:auto;display:block}');
+  fit.replaceSync('svg{width:100%;max-width:100%;height:auto;display:block}' + textSelection);
   shadow.adoptedStyleSheets = [...sheets, fit];
 }
 
@@ -208,7 +212,7 @@ function mountFrame(host: HTMLElement, markup: string) {
   else frame.style.minHeight = '160px';
 }
 
-export function mountChatFigures(root: Element, figures: ChatFigure[]) {
+export function mountChatFigures(root: Element, figures: ChatFigure[], signal: AbortSignal) {
   for (const host of root.querySelectorAll<HTMLElement>('[data-figure]')) {
     if (host.shadowRoot || host.querySelector('iframe')) continue;
     const figure = figures[Number(host.dataset.figure)];
@@ -216,6 +220,22 @@ export function mountChatFigures(root: Element, figures: ChatFigure[]) {
     if (figure.kind === 'frame') mountFrame(host, figure.markup);
     else mountShadow(host, figure.markup);
   }
+  const frames = root.querySelectorAll<HTMLIFrameElement>('.chat-figure iframe');
+  if (!frames.length) return;
+  // Sandboxed SVGs cannot inherit CSS. Send just the two resolved colors without reloading the diagram.
+  const syncSelection = () => {
+    const style = getComputedStyle(document.documentElement, '::selection');
+    const colors = { type: 'text-selection', background: style.backgroundColor, ink: style.color };
+    for (const frame of frames) frame.contentWindow?.postMessage(colors, '*');
+  };
+  for (const frame of frames) frame.addEventListener('load', syncSelection, { signal });
+  const observer = new MutationObserver(syncSelection);
+  observer.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme', 'data-palette'] });
+  signal.addEventListener('abort', () => observer.disconnect(), { once: true });
+  for (const query of ['(prefers-color-scheme: dark)', '(forced-colors: active)']) {
+    matchMedia(query).addEventListener('change', syncSelection, { signal });
+  }
+  syncSelection();
 }
 
 function showDiagram(block: HTMLElement, markup: string, kind: string) {

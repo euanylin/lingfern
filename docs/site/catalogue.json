@@ -3,7 +3,7 @@
     "slug": "first-steps",
     "group": "start",
     "kind": "tutorial",
-    "updated": "2026-12-22",
+    "updated": "2026-12-23",
     "related": [
       "levels",
       "first-reading",
@@ -15,7 +15,7 @@
     "slug": "levels",
     "group": "start",
     "kind": "tutorial",
-    "updated": "2026-12-22",
+    "updated": "2026-12-23",
     "related": [
       "practice-or-test",
       "materials",
@@ -135,7 +135,7 @@
     "slug": "usage",
     "group": "library",
     "kind": "tutorial",
-    "updated": "2026-12-22",
+    "updated": "2026-12-23",
     "related": [
       "dictionary",
       "usage-sources"
@@ -146,7 +146,7 @@
     "slug": "ipa",
     "group": "library",
     "kind": "tutorial",
-    "updated": "2026-12-22",
+    "updated": "2026-12-23",
     "related": [
       "ipa-classification",
       "ipa-audio"
@@ -157,7 +157,7 @@
     "slug": "offline-resources",
     "group": "library",
     "kind": "tutorial",
-    "updated": "2026-12-22",
+    "updated": "2026-12-23",
     "related": [
       "install",
       "parsers",
@@ -229,7 +229,7 @@
     "slug": "syntax",
     "group": "tree",
     "kind": "tutorial",
-    "updated": "2026-12-22",
+    "updated": "2026-12-23",
     "related": [
       "parsers",
       "edit-trees",
@@ -503,7 +503,7 @@
     "slug": "word",
     "group": "writing",
     "kind": "tutorial",
-    "updated": "2026-12-22",
+    "updated": "2026-12-23",
     "related": [
       "files",
       "restore",
@@ -652,7 +652,7 @@
     "slug": "companion",
     "group": "data",
     "kind": "tutorial",
-    "updated": "2026-12-22",
+    "updated": "2026-12-23",
     "related": [
       "growth",
       "resume"
@@ -663,7 +663,7 @@
     "slug": "backup-sync",
     "group": "data",
     "kind": "tutorial",
-    "updated": "2026-12-22",
+    "updated": "2026-12-23",
     "related": [
       "restore",
       "offline-resources",

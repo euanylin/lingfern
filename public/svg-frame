@@ -10,7 +10,16 @@
 // Same-origin and top-level visits must not run diagram scripts. Only the sandboxed frame does.
 if (window.parent !== window && window.origin === 'null') {
   addEventListener('message', event => {
-    if (event.source !== window.parent || typeof event.data !== 'string' || !/^\s*<svg[\s>]/i.test(event.data)) return;
+    if (event.source !== window.parent) return;
+    if (event.data?.type === 'text-selection') {
+      const { background, ink } = event.data;
+      if (CSS.supports('color', background) && CSS.supports('color', ink)) {
+        document.documentElement.style.setProperty('--text-selection', background);
+        document.documentElement.style.setProperty('--text-selection-ink', ink);
+      }
+      return;
+    }
+    if (typeof event.data !== 'string' || !/^\s*<svg[\s>]/i.test(event.data)) return;
     const holder = document.createElement('div');
     holder.innerHTML = event.data;
     document.body.replaceChildren(holder);

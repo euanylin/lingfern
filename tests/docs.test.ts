@@ -1,4 +1,5 @@
 import { afterEach, expect, it, vi } from 'vitest';
+import { documents, edition } from '../scripts/docs/build';
 import { article, catalogue, digest, labels, links, type Article } from '../scripts/docs/content';
 import { compile, plain } from '../scripts/docs/markdown';
 import { docsPath, docsRoute, type DocsManifest, type SearchEntry } from '../src/shared/docs';
@@ -57,15 +58,33 @@ it('publishes matching Markdown tutorials with local screenshots, stable section
     const rows = items.map(item => article(item, locale, t));
     const resolve = links(rows, locale);
     for (const doc of rows) {
-      const { headings, html } = compile(doc, t, resolve);
+      const { headings, html, images } = compile(doc, t, resolve);
       expect(headings.map(h => h.id), doc.path).toEqual(['check']);
       expect(html, doc.path).toMatch(/^<ol id="steps">/);
       expect(html, doc.path).toContain(`class="callout tip" aria-label="${t.tip}"><p>`);
       expect(html, doc.path).not.toMatch(/\*\*|\]\(|@\w+|<script/i);
       for (const [, url] of html.matchAll(/<img [^>]*src="([^"]+)"/g)) {
-        expect(url).toBe(`/docs-media/${locale.toLowerCase()}/${doc.slug}.webp`);
+        const base = `/docs-media/${locale.toLowerCase()}/${doc.slug}`;
+        expect(url).toBe(base + '.webp');
+        expect(html).toContain(`<picture><source media="(prefers-color-scheme: dark)" srcset="${base}-dark.webp">`);
+        expect(images).toEqual([url, base + '-dark.webp']);
       }
     }
+  }
+});
+
+it('saves both screenshot themes in the selected offline edition', () => {
+  const set = edition('zh-Hans', catalogue(), { js: '/reader.js', css: [] });
+  const output = documents(set);
+  const files = validateManifest(JSON.parse(output.get('offline.json')!), set.locale);
+  const images = files.filter(file => file.url.startsWith('/docs-media/'));
+  for (const slug of ['first-steps', 'levels', 'ipa', 'usage', 'offline-resources', 'syntax', 'word', 'companion', 'backup-sync']) {
+    const base = '/docs-media/zh-hans/' + slug;
+    const light = images.find(file => file.url === base + '.webp');
+    const dark = images.find(file => file.url === base + '-dark.webp');
+    expect(light, slug).toBeDefined();
+    expect(dark, slug).toBeDefined();
+    expect(dark!.sha256, slug).not.toBe(light!.sha256);
   }
 });
 

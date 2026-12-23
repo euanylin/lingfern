@@ -36,9 +36,15 @@ Lingfern 是一款在浏览器中使用的英语练习、语言分析与写作�
 <details>
 <summary>句法树与写作示例</summary>
 
-<img src="../public/docs-media/zh-hans/syntax.webp" width="760" alt="The birds sing. 的成分树，The 和 birds 在同一分支下">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../public/docs-media/zh-hans/syntax-dark.webp">
+  <img src="../public/docs-media/zh-hans/syntax.webp" width="760" alt="The birds sing. 的成分树，The 和 birds 在同一分支下">
+</picture>
 
-<img src="../public/docs-media/zh-hans/word.webp" width="760" alt="分页编辑器里的示例短文 A walk by the river 和上方的格式工具栏">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../public/docs-media/zh-hans/word-dark.webp">
+  <img src="../public/docs-media/zh-hans/word.webp" width="760" alt="分页编辑器里的示例短文 A walk by the river 和上方的格式工具栏">
+</picture>
 
 </details>
 

@@ -370,12 +370,25 @@
 }
 
 @media (forced-colors: none) {
+  /* Retained selections are painted over the glyphs, so keep their fill translucent. */
   .writing-page .docx-selection-overlay-rect { background-color: var(--writing-selection); }
-  .writing-page .writing-word-editor .docx-page ::selection { background-color: var(--writing-selection) !important; }
-  /* Word also inverts the selection in dark mode. */
+  .writing-page :is(.docx-selection-overlay-rect, .docx-retained-selection-rect, .docx-selection-mark-rect) {
+    box-shadow: inset 0 -2px var(--writing-accent);
+  }
+  /* Override Word's native selection pair together, including formatted runs. */
+  .writing-page .writing-word-editor .docx-page ::selection {
+    background-color: var(--text-selection) !important;
+    color: var(--text-selection-ink) !important;
+  }
+  .writing-page .writing-word-editor .docx-page [data-docx-shifted-ink]::selection {
+    color: transparent !important;
+    text-shadow: var(--docx-glyph-ink-offset, 0) 0 var(--text-selection-ink);
+  }
+  /* The page filter inverts both the highlight and its text in dark mode. */
   @supports (color: hsl(from red h s l)) {
-    .writing-page .writing-word-editor.dark .docx-page ::selection {
-      background-color: hsl(from var(--writing-accent) h s calc(100 - l) / .32) !important;
+    .writing-page .writing-word-editor.dark .docx-page {
+      --text-selection: hsl(from var(--writing-accent) h s calc(100 - l));
+      --text-selection-ink: white;
     }
   }
 }
