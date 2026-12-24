@@ -38,6 +38,7 @@
   "keep": "先前的离线文档仍可用，请联网后重试。",
   "failed": "下载失败，请检查网络连接和剩余空间。",
   "downloading": "正在下载",
+  "preparingOffline": "正在准备离线文件",
   "firstOffline": "首次保存会同时下载离线运行所需的文件。",
   "skip": "跳到正文",
   "language": "语言",

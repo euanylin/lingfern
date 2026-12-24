@@ -38,6 +38,7 @@
   "keep": "La copia anterior sigue disponible. Vuelve a intentarlo con conexión.",
   "failed": "Error de descarga. Comprueba la conexión y el espacio disponible.",
   "downloading": "Descargando",
+  "preparingOffline": "Preparando archivos para el uso sin conexión",
   "firstOffline": "La primera descarga incluye los archivos necesarios para usar Lingfern sin conexión.",
   "skip": "Ir al contenido",
   "language": "Idioma",

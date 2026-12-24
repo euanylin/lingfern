@@ -240,6 +240,42 @@ it('confines downloads to the selected language, without caching private, partia
   }
 });
 
+it.each(['file', 'manifest', 'stalled'])('uses inactivity to time out documentation downloads (%s)', async scenario => {
+  const stalled = scenario === 'stalled';
+  vi.useFakeTimers();
+  try {
+    const put = vi.fn(), discard = vi.fn(), progress = vi.fn();
+    vi.stubGlobal('caches', { open: async () => ({ put }), match: async () => undefined, delete: discard });
+    vi.stubGlobal('navigator', {});
+    let signal!: AbortSignal;
+    const request = async (path: string, options: RequestInit) => {
+      const catalogue = path.endsWith('/offline.json');
+      if (catalogue && scenario !== 'manifest') return Response.json(manifest('AB'));
+      if (!catalogue && (scenario === 'manifest' || path !== '/docs/ja')) return new Response('A');
+      const bytes = new TextEncoder().encode(catalogue ? JSON.stringify(manifest()) : 'AB');
+      signal = options.signal!;
+      return new Response(new ReadableStream({
+        start(controller) {
+          signal.addEventListener('abort', () => controller.error(signal.reason));
+          setTimeout(() => controller.enqueue(bytes.slice(0, 1)), 45_000);
+          if (!stalled) setTimeout(() => { controller.enqueue(bytes.slice(1)); controller.close(); }, 90_000);
+        },
+      }));
+    };
+    vi.stubGlobal('fetch', request);
+    const result = saveOffline('ja', progress);
+    const checked = stalled ? expect(result).rejects.toMatchObject({ name: 'AbortError' }) : expect(result).resolves.toBeUndefined();
+    await vi.advanceTimersByTimeAsync(75_000);
+    expect(signal.aborted).toBe(false);
+    await vi.advanceTimersByTimeAsync(30_000);
+    await checked;
+    expect(signal.aborted).toBe(stalled);
+    expect(discard).toHaveBeenCalledTimes(stalled ? 1 : 0);
+    expect(put.mock.calls.some(([key]) => key === '/docs/ja/offline.json')).toBe(!stalled);
+    expect(vi.getTimerCount()).toBe(0);
+  } finally { vi.useRealTimers(); }
+});
+
 it('keeps the prior language pack intact when a download is interrupted or fails verification', async () => {
   const stores = new Map<string, Map<string, Response>>();
   vi.stubGlobal('caches', {

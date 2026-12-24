@@ -38,6 +38,7 @@
   "keep": "La copie précédente reste disponible. Réessayez en ligne.",
   "failed": "Échec du téléchargement. Vérifiez la connexion et l’espace disponible.",
   "downloading": "Téléchargement",
+  "preparingOffline": "Préparation des fichiers hors ligne",
   "firstOffline": "Le premier téléchargement inclut les fichiers nécessaires au fonctionnement hors ligne.",
   "skip": "Aller au contenu",
   "language": "Langue",

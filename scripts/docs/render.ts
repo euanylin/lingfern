@@ -161,7 +161,7 @@ ${searchResults(t)}</dialog>` : ''}
 ${doc?.html.includes('class="screenshot"') ? `<dialog class="zoom" aria-label="${e(t.enlarge)}"><form method="dialog"><button autofocus aria-label="${e(t.close)}">${icon('close', 22)}</button></form>
 <figure><button type="button" aria-label="${e(t.enlarge)}" aria-pressed="false"></button></figure></dialog>` : ''}
 <output id="notice" role="status" hidden></output>
-<script type="application/json" id="reader-labels">${safeJson({ empty: t.empty, unavailable: t.unavailable, needsNetwork: t.needsNetwork, firstOffline: t.firstOffline, results: t.results, copied: t.copied, copyError: t.copyError, saved: t.saved, update: t.update, downloading: t.downloading, failed: t.failed, keep: t.keep, groups: t.groups })}</script>`;
+<script type="application/json" id="reader-labels">${safeJson({ empty: t.empty, unavailable: t.unavailable, needsNetwork: t.needsNetwork, firstOffline: t.firstOffline, preparingOffline: t.preparingOffline, results: t.results, copied: t.copied, copyError: t.copyError, saved: t.saved, update: t.update, downloading: t.downloading, failed: t.failed, keep: t.keep, groups: t.groups })}</script>`;
 }
 
 function home(edition: Edition) {

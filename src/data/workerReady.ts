@@ -1,16 +1,36 @@
-export async function waitForOfflineWorker(signal?: AbortSignal) {
+import { installationIdle, observeRegistration, watchInstallProgress, withDeadline } from './workerLifecycle';
+
+export async function waitForOfflineWorker(signal?: AbortSignal, progress?: (fraction: number) => void) {
   signal?.throwIfAborted();
-  if (!('serviceWorker' in navigator)) throw new Error('UNSUPPORTED');
-  let timeout: ReturnType<typeof setTimeout> | undefined;
-  let abort: (() => void) | undefined;
-  try {
-    const registration = await Promise.race([navigator.serviceWorker.ready, new Promise<never>((_, reject) => {
-      // A first install validates and caches the offline application before activation.
-      timeout = setTimeout(() => reject(new Error('WORKER_START_TIMEOUT')), 60_000);
-      abort = () => reject(signal?.reason);
-      signal?.addEventListener('abort', abort, { once: true });
-    })]);
-    signal?.throwIfAborted();
-    if (!registration.active) throw new Error('UNSUPPORTED');
-  } finally { clearTimeout(timeout); if (abort) signal?.removeEventListener('abort', abort); }
+  const container = navigator.serviceWorker;
+  if (!container) throw new Error('UNSUPPORTED');
+  return withDeadline(signal ?? new AbortController().signal, 60_000, async (operation, extend) => {
+    let registration = await container.getRegistration?.('/');
+    operation.throwIfAborted();
+    // Only an explicit download can start a worker from the standalone reader.
+    // A new attempt can also recover a previously failed first installation.
+    if (!registration && import.meta.env.PROD) {
+      registration = await container.register('/sw.js', { scope: '/' });
+      operation.throwIfAborted();
+    }
+    if (registration && (!registration.active || registration.active.state === 'activating')) {
+      const reg = registration;
+      extend(installationIdle);
+      watchInstallProgress(container, reg, operation, extend, progress);
+      await new Promise<void>((resolve, reject) => {
+        let installing: ServiceWorker | null = null;
+        const observer = observeRegistration(reg, () => {
+          if (reg.active?.state === 'activated') return resolve();
+          installing = reg.installing ?? reg.waiting ?? reg.active ?? installing;
+          if (installing?.state === 'redundant') reject(new Error('WORKER_INSTALL_FAILED'));
+        });
+        operation.addEventListener('abort', observer.stop, { once: true });
+        observer.observe();
+      });
+      operation.throwIfAborted();
+    }
+    const ready = await container.ready;
+    operation.throwIfAborted();
+    if (!ready.active || ready.active.state === 'redundant') throw new Error('UNSUPPORTED');
+  }, 'WORKER_START_TIMEOUT');
 }

@@ -38,6 +38,7 @@
   "keep": "Your previous copy is still available. Try again online.",
   "failed": "Download failed. Check the connection and available space.",
   "downloading": "Downloading",
+  "preparingOffline": "Preparing files for offline use",
   "firstOffline": "The first download includes the files needed to run Lingfern offline.",
   "skip": "Skip to article",
   "language": "Language",

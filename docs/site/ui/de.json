@@ -38,6 +38,7 @@
   "keep": "Die bisherige Kopie ist weiterhin verfügbar. Versuche es online erneut.",
   "failed": "Download fehlgeschlagen. Prüfe die Verbindung und den freien Speicherplatz.",
   "downloading": "Wird heruntergeladen",
+  "preparingOffline": "Dateien für die Offlinenutzung werden vorbereitet",
   "firstOffline": "Der erste Download enthält auch die Dateien für den Offlinebetrieb.",
   "skip": "Zum Inhalt",
   "language": "Sprache",

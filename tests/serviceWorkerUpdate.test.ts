@@ -266,6 +266,20 @@ it('bounds a stalled network check and ignores its late result', async () => {
   registration.installing = worker; registration.dispatchEvent(new Event('updatefound')); release(); await Promise.resolve();
   expect(preparing).not.toHaveBeenCalled(); expect(vi.getTimerCount()).toBe(0);
 });
+it('keeps an update check alive while the matching installer is still caching files', async () => {
+  vi.useFakeTimers();
+  const { worker, container, registration, check } = checking(true);
+  const result = check();
+  await vi.advanceTimersByTimeAsync(100_000);
+  container.dispatchEvent(Object.assign(new Event('message'), {
+    source: worker, data: { type: 'PRECACHE_PROGRESS', done: 500, total: 1000 },
+  }));
+  await vi.advanceTimersByTimeAsync(100_000);
+  registration.waiting = worker; registration.installing = null;
+  worker.state = 'installed'; worker.dispatchEvent(new Event('statechange'));
+  await expect(result).resolves.toBe(true);
+  expect(vi.getTimerCount()).toBe(0);
+});
 it('bounds a stalled installation without making it available', async () => {
   vi.useFakeTimers();
   const { check } = checking(true);

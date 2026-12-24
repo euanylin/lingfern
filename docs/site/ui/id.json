@@ -38,6 +38,7 @@
   "keep": "Salinan sebelumnya masih tersedia. Coba lagi saat daring.",
   "failed": "Gagal mengunduh. Periksa koneksi dan ruang penyimpanan.",
   "downloading": "Mengunduh",
+  "preparingOffline": "Menyiapkan berkas untuk penggunaan luring",
   "firstOffline": "Unduhan pertama mencakup berkas untuk menjalankan Lingfern secara luring.",
   "skip": "Lewati ke isi",
   "language": "Bahasa",

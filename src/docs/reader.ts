@@ -548,16 +548,21 @@ function setupOffline() {
   void savedEdition(locale).then(saved => { if (saved) label.textContent = t.update; }).catch(() => {});
   const install = async () => {
     button.disabled = true;
-    status.textContent = t.downloading;
+    const first = !navigator.serviceWorker.controller;
+    const phase = (text: string) => {
+      status.textContent = text;
+      progress.setAttribute('aria-label', text);
+    };
     progress.hidden = false;
-    progress.value = 0;
+    progress.removeAttribute('value');
     try {
-      if (!navigator.serviceWorker.controller) {
-        progress.removeAttribute('value');
-        await navigator.serviceWorker.register('/sw.js', { scope: '/' });
-        await waitForOfflineWorker();
+      if (first) {
+        phase(t.preparingOffline);
+        await waitForOfflineWorker(undefined, value => { progress.value = value / 2; });
       }
-      await saveOffline(locale, value => { progress.value = value; });
+      phase(t.downloading);
+      progress.value = first ? .5 : 0;
+      await saveOffline(locale, value => { progress.value = first ? (1 + value) / 2 : value; });
       status.textContent = t.saved;
       label.textContent = t.update;
     } catch { status.textContent = (await savedEdition(locale).catch(() => undefined)) ? t.keep : t.failed; }

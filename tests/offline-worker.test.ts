@@ -74,6 +74,88 @@ it('cancels an in-progress activation wait immediately and releases its timeout'
   } finally { await vi.runAllTimersAsync(); await waiting; vi.useRealTimers(); vi.unstubAllGlobals(); }
 });
 
+function firstInstallation() {
+  const worker = Object.assign(new EventTarget(), { state: 'installing' });
+  const registration = Object.assign(new EventTarget(), {
+    active: null as typeof worker | null, installing: worker as typeof worker | null, waiting: null,
+  });
+  const container = Object.assign(new EventTarget(), {
+    getRegistration: async () => registration, ready: Promise.resolve(registration),
+  });
+  vi.stubGlobal('navigator', { serviceWorker: container });
+  const report = (done: number, source = worker) => container.dispatchEvent(Object.assign(new Event('message'), {
+    data: { type: 'PRECACHE_PROGRESS', done, total: 1000 }, source,
+  }));
+  const finish = (success: boolean) => {
+    registration.installing = null;
+    if (success) registration.active = worker;
+    worker.state = success ? 'activated' : 'redundant';
+    worker.dispatchEvent(new Event('statechange'));
+  };
+  return { report, finish, worker };
+}
+
+it('keeps a progressing first install alive past both deadlines and only saves after activation', async () => {
+  vi.useFakeTimers();
+  try {
+    const { report, finish, worker } = firstInstallation();
+    const progress = vi.fn(), saved = vi.fn(), removed = vi.spyOn(worker, 'removeEventListener');
+    const result = waitForOfflineWorker(undefined, progress).then(saved);
+    await vi.advanceTimersByTimeAsync(85_000);
+    report(400);
+    await vi.advanceTimersByTimeAsync(105_000);
+    report(830);
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(progress.mock.calls).toEqual([[.4], [.83]]);
+    expect(saved).not.toHaveBeenCalled();
+    finish(true);
+    await result;
+    expect(saved).toHaveBeenCalledOnce();
+    expect(removed).toHaveBeenCalledWith('statechange', expect.any(Function));
+    expect(vi.getTimerCount()).toBe(0);
+  } finally { vi.useRealTimers(); vi.unstubAllGlobals(); }
+});
+
+it.each(['failed', 'cancelled', 'stalled'])('releases the first installation wait when %s and ignores late messages', async reason => {
+  vi.useFakeTimers();
+  try {
+    const { report, finish } = firstInstallation();
+    const controller = new AbortController(), progress = vi.fn();
+    const result = expect(waitForOfflineWorker(controller.signal, progress)).rejects.toThrow(
+      reason === 'failed' ? 'WORKER_INSTALL_FAILED' : reason === 'cancelled' ? 'cancelled' : 'WORKER_START_TIMEOUT');
+    await vi.advanceTimersByTimeAsync(1000);
+    report(10);
+    if (reason === 'failed') finish(false);
+    else if (reason === 'cancelled') controller.abort(new Error('cancelled'));
+    else {
+      await vi.advanceTimersByTimeAsync(110_000);
+      report(900, Object.assign(new EventTarget(), { state: 'installing' })); report(10); report(9); report(1001);
+      await vi.advanceTimersByTimeAsync(10_000);
+    }
+    await result;
+    report(20);
+    finish(true);
+    expect(progress.mock.calls).toEqual([[.01]]);
+    expect(vi.getTimerCount()).toBe(0);
+  } finally { vi.useRealTimers(); vi.unstubAllGlobals(); }
+});
+
+it('does not block a community import on the optional storage prompt', async () => {
+  const profileId = 'pending-persist', hash = '2'.repeat(64);
+  const storage = { has: async () => true, open: async () => ({
+    keys: async () => [new Request(new URL(communityMarker(hash), 'https://lingfern.test'))],
+  }) };
+  const persist = vi.fn(() => new Promise<boolean>(() => {}));
+  vi.stubGlobal('location', { origin: 'https://lingfern.test' });
+  vi.stubGlobal('window', { caches: storage }); vi.stubGlobal('caches', storage);
+  vi.stubGlobal('navigator', { serviceWorker: { ready: Promise.resolve({ active: {} }) }, storage: { persist } });
+  try {
+    await installCommunityPack({ id: 'reading', hash, lessons: [], sources: [], dictionary: [], media: {} }, profileId);
+    expect(persist).toHaveBeenCalledOnce();
+    expect((await communityPacks.get([profileId, hash]))?.state).toBe('ready');
+  } finally { await communityPacks.delete([profileId, hash]); vi.unstubAllGlobals(); }
+});
+
 it.each(['storage', 'readiness'])('does not register a cached package after cancellation during %s', async phase => {
   const profileId = `cancelled-install-${phase}`, hash = 'c'.repeat(64), controller = new AbortController();
   const cache = { keys: async () => {

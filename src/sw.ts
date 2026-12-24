@@ -80,10 +80,11 @@ registerRoute(({ request, url }) => request.method === 'GET' && url.origin === s
   return fallback ? serveCached(request, fallback) : fetch(request);
 });
 
-async function processQueue<T>(items: T[], handle: (item: T) => Promise<unknown>) {
+async function processQueue<T>(items: T[], handle: (item: T) => Promise<unknown>, progress?: (done: number) => void) {
+  let done = 0;
   const queue = items.values();
   await Promise.all(Array.from({ length: Math.min(6, items.length) }, async () => {
-    for (const item of queue) await handle(item);
+    for (const item of queue) { await handle(item); progress?.(++done); }
   }));
 }
 
@@ -121,6 +122,17 @@ sw.addEventListener('install', event => {
     const missing = [...precache.getURLsToCacheKeys()].filter(([, key]) => key === shellKey || !cached.has(key));
     const reuse = reusableChunks(sw.lingfernPrecache, cached, sw.registration.scope);
     const downloads = new AbortController();
+    let lastReport = -Infinity;
+    const report = (done: number) => {
+      const now = performance.now();
+      if (now - lastReport < 1000 && done < missing.length) return;
+      lastReport = now;
+      // The tab requesting its first download is not controlled yet. Reporting
+      // is best effort and must never delay or invalidate the installation.
+      void sw.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(clients => {
+        for (const client of clients) client.postMessage({ type: 'PRECACHE_PROGRESS', done, total: missing.length });
+      }).catch(() => {});
+    };
     let prepared: Promise<Response | undefined> = Promise.resolve(undefined);
     try {
       await processQueue(missing, async ([url, cacheKey]) => {
@@ -148,7 +160,7 @@ sw.addEventListener('install', event => {
           integrity: precache.getIntegrityForCacheKey(cacheKey), signal: downloads.signal,
         });
         await Promise.all(precache.strategy.handleAll({ event, request, params: { cacheKey } }));
-      });
+      }, report);
       // Installation can activate without a confirmation once all tabs close.
       await checkUpdateAssets();
     } catch (error) { downloads.abort(); throw error; }

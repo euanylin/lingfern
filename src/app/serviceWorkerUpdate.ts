@@ -1,52 +1,11 @@
+import { installationIdle, observeRegistration, watchInstallProgress, withDeadline } from '../data/workerLifecycle';
+export { withDeadline };
+
 export type UpdateCandidate = { registration: ServiceWorkerRegistration; worker: ServiceWorker };
 type CheckResult = UpdateCandidate | 'current' | 'offline' | 'unavailable';
 type CheckProgress = 'delayed' | 'preparing';
 
-const discoveryDeadline = 60_000, installationDeadline = 120_000, slowResponse = 15_000;
-
-// Ignore late results from uncancellable browser operations.
-export async function withDeadline<T>(signal: AbortSignal, duration: number,
-  run: (signal: AbortSignal, extend: (ms: number) => void) => Promise<T>,
-): Promise<T> {
-  signal.throwIfAborted();
-  const operation = new AbortController();
-  const cancel = () => operation.abort(signal.reason);
-  signal.addEventListener('abort', cancel, { once: true });
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const extend = (ms: number) => {
-    clearTimeout(timer);
-    timer = setTimeout(() => operation.abort(new DOMException('UPDATE_TIMEOUT', 'TimeoutError')), ms);
-  };
-  const stopped = new Promise<never>((_, reject) => {
-    operation.signal.addEventListener('abort', () => reject(operation.signal.reason), { once: true });
-  });
-  extend(duration);
-  try { return await Promise.race([stopped, run(operation.signal, extend)]); }
-  finally { clearTimeout(timer); signal.removeEventListener('abort', cancel); operation.abort(); }
-}
-
-function observeRegistration(registration: ServiceWorkerRegistration, changed: () => void) {
-  const workers = new Set<ServiceWorker>();
-  const observe = () => {
-    // A later installation can overlap the waiting worker's activation.
-    const next = [registration.installing, registration.waiting, registration.active];
-    for (const worker of workers) if (!next.includes(worker)) {
-      worker.removeEventListener('statechange', observe);
-      workers.delete(worker);
-    }
-    for (const worker of next) if (worker && !workers.has(worker)) {
-      worker.addEventListener('statechange', observe);
-      workers.add(worker);
-    }
-    changed();
-  };
-  registration.addEventListener('updatefound', observe);
-  return { observe, stop() {
-    registration.removeEventListener('updatefound', observe);
-    for (const worker of workers) worker.removeEventListener('statechange', observe);
-    workers.clear();
-  } };
-}
+const discoveryDeadline = 60_000, slowResponse = 15_000;
 
 export function observeAppUpdate(container: ServiceWorkerContainer, registration: ServiceWorkerRegistration,
   documentController: ServiceWorker | null, publish: (candidate: UpdateCandidate | null) => void,
@@ -102,7 +61,10 @@ export function checkServiceWorkerUpdate(container: ServiceWorkerContainer, sign
         const next = reg.installing ?? reg.waiting ?? (reg.active?.state === 'activating' ? reg.active : null);
         if (next && next !== installing) {
           if (!installing) {
-            clearTimeout(slow); extend(installationDeadline); options.progress('preparing');
+            clearTimeout(slow);
+            extend(installationIdle);
+            watchInstallProgress(container, reg, operation, extend);
+            options.progress('preparing');
           }
           installing = next;
         }

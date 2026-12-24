@@ -38,6 +38,7 @@
   "keep": "先前的離線文件仍可使用，請連線後再試。",
   "failed": "下載失敗，請檢查網路連線與剩餘空間。",
   "downloading": "正在下載",
+  "preparingOffline": "正在準備離線檔案",
   "firstOffline": "首次儲存會一併下載離線執行所需的檔案。",
   "skip": "跳至內文",
   "language": "語言",

@@ -102,7 +102,8 @@ async function checkRecording(bytes: Uint8Array, expected: { duration: number; l
 export async function installCommunityPack(pack: CommunityPack, profileId: string, signal?: AbortSignal) {
   if (!('caches' in window) || !('serviceWorker' in navigator)) throw new Error('UNSUPPORTED');
   await waitForOfflineWorker(signal);
-  await navigator.storage?.persist?.().catch(() => false);
+  // An optional browser permission prompt must not block saving or cancellation.
+  void navigator.storage?.persist?.().catch(() => false);
   const name = communityCacheName(pack.hash);
   const save = () => db.transaction('rw', communityPacks, syncClocks, async () => {
     signal?.throwIfAborted();
