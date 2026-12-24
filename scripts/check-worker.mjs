@@ -96,17 +96,21 @@ const docSlugs = ['', ...JSON.parse(await readFile('docs/site/catalogue.json', '
 assert.deepEqual([...docXml.matchAll(/<loc>([^<]+)<\/loc>/g)].map(m => m[1]).sort(),
   languages.flatMap(locale => docSlugs.map(slug => siteOrigin + docsPath(locale, slug))).sort());
 for (const locale of languages) {
-  for (const [path, page] of [['/docs', ''], [docsPath(locale, 'first-steps'), 'first-steps']]) {
-    const response = await fetch(origin + path, { headers: { 'Accept-Language': page ? 'es' : locale, Accept: 'text/html' } });
+  for (const path of ['/docs', '/docs/first-steps', docsPath(locale), docsPath(locale, 'first-steps')]) {
+    const route = docsRoute(path, locale);
+    const response = await fetch(origin + path, { headers: { 'Accept-Language': route.fixed ? 'es' : locale, Accept: 'text/html' } });
     assert.equal(response.status, 200, path);
     assert.equal(response.headers.get('content-language'), locale);
     assert.match(response.headers.get('content-type'), /^text\/html/);
     assert.match(response.headers.get('content-security-policy'), /frame-ancestors 'none'/);
     assert.equal(response.headers.get('x-robots-tag'), 'index, follow');
-    if (!page) assert.match(response.headers.get('vary'), /accept-language/i);
+    if (!route.fixed) assert.match(response.headers.get('vary'), /accept-language/i);
     const body = await response.text();
-    assert.equal(body, await readFile('dist' + docsRoute(path, locale).file, 'utf8'));
-    assert(body.includes(`rel="canonical" href="${siteOrigin}${docsPath(locale, page)}"`));
+    const original = await readFile('dist' + route.file, 'utf8');
+    if (route.fixed) assert.equal(body, original);
+    else assert.equal(body.slice(body.indexOf('<body')), original.slice(original.indexOf('<body')));
+    assert(body.includes(`rel="canonical" href="${siteOrigin}${path}"`));
+    assert(body.includes(`hreflang="x-default" href="${siteOrigin}${docsPath(undefined, route.page)}"`));
     assert(body.includes(`<html lang="${locale}"`) && body.includes('<h1'));
     assert.equal([...body.matchAll(/<link rel="alternate" hreflang="/g)].length, languages.length + 1);
   }

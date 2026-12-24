@@ -8,7 +8,7 @@ import { article, catalogue, digest, labels, links, type Item } from './content.
 import { compile } from './markdown.ts';
 import { feed, render, type Edition } from './render.ts';
 import { docsSitemap, syncAppSitemap } from '../sitemaps.ts';
-import { documentRobots, unindexedDocument } from '../../src/shared/indexing.ts';
+import { documentRobots, documentTransform } from '../../src/shared/indexing.ts';
 
 export function edition(locale: Language, items: Item[], assets: Edition['assets']): Edition {
   const t = labels(locale);
@@ -97,8 +97,8 @@ export function documentation(): Plugin {
             const robots = documentRobots(route.contentType, url.search);
             res.setHeader('X-Robots-Tag', robots);
             res.setHeader('Cache-Control', url.search ? 'private, no-store' : route.fixed ? 'no-cache' : 'private, no-cache');
-            const rewrite = route.contentType === 'text/html' && robots === 'noindex, follow';
-            return res.end(req.method === 'HEAD' ? undefined : rewrite ? unindexedDocument(value) : value);
+            const transform = documentTransform(route, robots);
+            return res.end(req.method === 'HEAD' ? undefined : transform ? transform(value) : value);
           }
         }
         res.writeHead(404, { 'X-Robots-Tag': 'noindex' });

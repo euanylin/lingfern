@@ -1,6 +1,6 @@
 import { docsRoute } from '../src/shared/docs';
 import { requestLocale } from '../src/shared/locale';
-import { documentRobots, unindexedDocument } from '../src/shared/indexing';
+import { documentRobots, documentTransform } from '../src/shared/indexing';
 
 // Serve only published build assets. Omit cookies, validators, byte ranges and search terms.
 export async function serveDocs(request: Request, assets: Pick<Env['ASSETS'], 'fetch'>) {
@@ -20,7 +20,7 @@ export async function serveDocs(request: Request, assets: Pick<Env['ASSETS'], 'f
   headers.set('Cache-Control', url.search ? 'private, no-store' : route.fixed ? 'no-cache' : 'private, no-cache');
   const robots = documentRobots(route.contentType, url.search);
   headers.set('X-Robots-Tag', robots);
-  const rewrite = route.contentType === 'text/html' && robots === 'noindex, follow';
-  const body = request.method === 'HEAD' ? null : rewrite ? unindexedDocument(await asset.text()) : asset.body;
+  const transform = documentTransform(route, robots);
+  const body = request.method === 'HEAD' ? null : transform ? transform(await asset.text()) : asset.body;
   return new Response(body, { headers });
 }

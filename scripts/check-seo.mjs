@@ -91,9 +91,13 @@ try {
     }
 
     const indexDate = [docsIndexUpdated, ...docs.map(doc => doc.updated)].sort().at(-1);
-    const batch = [
+    const editions = [
       { route: home, type: 'docs-home', part: '', updated: indexDate, title: t.indexTitle, description: t.intro, heading: t.heading },
       ...docs.map(doc => ({ route: docsPath(locale, doc.slug), type: doc.kind, part: doc.slug, title: doc.title, heading: doc.title, description: doc.description, app: doc.app, updated: doc.updated })),
+    ];
+    const batch = [
+      ...editions,
+      ...editions.map(row => ({ ...row, route: docsPath(undefined, row.part), neutral: true })),
       ...[...Object.keys(publicPages), ...privatePaths].map(route => ({ route, type: publicPages[route] ? 'public' : 'private', updated: publicPages[route]?.updated, ...pageSeo(route, '', locale) })),
     ];
     const titles = new Set(), summaries = new Set();
@@ -102,7 +106,7 @@ try {
       const sources = await Promise.all(slice.map(async row => {
         const html = await get(row.route.replace(':id', 'synthetic-private-id'), locale, row.robots ?? 'index, follow');
         verify(!html.includes('synthetic-private-id'), row.route, 'session identifier');
-        if (row.part !== undefined) files.set(row.route, Buffer.from(html));
+        if (row.part !== undefined && !row.neutral) files.set(row.route, Buffer.from(html));
         return html;
       }));
       const parsed = await page.evaluate(html => html.map(source => {
@@ -117,11 +121,12 @@ try {
         const title = unique('title')?.textContent, description = meta('description');
         const canonical = unique('link[rel=canonical]')?.getAttribute('href');
         const image = meta('og:image');
-        if (!title || !description || title !== meta('og:title') || title !== meta('twitter:title') ||
+        const shareTitle = meta('og:title');
+        if (!title || !description || !shareTitle || shareTitle !== meta('twitter:title') ||
           description !== meta('og:description') || description !== meta('twitter:description') ||
           canonical !== meta('og:url') || image !== meta('twitter:image')) throw Error('Share metadata mismatch: ' + title);
         return {
-          title, description, canonical, image, heading, shareLocale: meta('og:locale'), robots: meta('robots'), lang: d.documentElement.lang, dir: d.documentElement.dir,
+          title, shareTitle, description, canonical, image, heading, shareLocale: meta('og:locale'), robots: meta('robots'), lang: d.documentElement.lang, dir: d.documentElement.dir,
           ld: [...d.querySelectorAll('script[type="application/ld+json"]')].map(node => JSON.parse(node.textContent)),
           intro: unique('main .docs-intro')?.textContent, cover: d.querySelector('.prose .screenshot img')?.getAttribute('src'),
           links: [...d.querySelectorAll('a[href]')].map(a => a.getAttribute('href')),
@@ -131,19 +136,30 @@ try {
         };
       }), sources);
       for (const [j, actual] of parsed.entries()) {
-        const { route, part, type, title, description, heading, app, updated } = slice[j];
+        const { route, part, type, title, description, heading, app, updated, neutral } = slice[j];
         const key = locale + ' ' + route;
         const isDoc = part !== undefined, index = type !== 'private';
         const canonical = index ? siteOrigin + route : undefined;
         const mapping = mappings.get(canonical);
-        assert.equal(!!mapping, index, key);
+        assert.equal(!!mapping, index && !neutral, key);
         assert.equal(actual.lang, locale, key);
         assert.equal(actual.shareLocale, shareLocale(locale), key);
         assert.equal(actual.dir, locale === 'ar' ? 'rtl' : 'ltr', key);
         assert.equal(actual.canonical, canonical, key);
         assert.equal(actual.robots, index ? 'index, follow' : 'noindex, follow', key);
-        assert.equal(actual.title, isDoc && !title.includes('Lingfern') ? title + ' · Lingfern' : title, key);
+        assert.equal(actual.title, title, key);
+        assert.equal(actual.shareTitle, isDoc && !title.includes('Lingfern') ? title + ' · Lingfern' : title, key);
         assert.equal(actual.description, description, key);
+        if (isDoc) {
+          const alt = [...languages, 'x-default'].map(lang => [lang, siteOrigin + docsPath(lang === 'x-default' ? undefined : lang, part)]);
+          assert.deepEqual(actual.alternates.sort(), alt.sort(), key);
+          assert.equal(actual.ld[0].url, canonical, key);
+          assert.equal(actual.ld[1].itemListElement.at(-1).item, canonical, key);
+          if (part) assert.equal(actual.ld[0].mainEntityOfPage, canonical, key);
+          else for (const section of actual.ld[0].hasPart) assert(section.url.startsWith(canonical + '#topic-'), key);
+          // x-default serves the same translation, outside the fixed-edition sitemap and offline pack.
+          if (neutral) continue;
+        }
         assert(!summaries.has(description), key);
         summaries.add(description);
         if (index) {
@@ -167,17 +183,15 @@ try {
           assert.equal(actual.intro, description, key);
           assert.equal(actual.tool, app, key);
           assert.equal(actual.ld[0].inLanguage, locale, key);
+          assert.equal(actual.ld[0].name, actual.shareTitle, key);
           assert.equal(actual.ld[0]['@type'], part ? 'Article' : 'CollectionPage', key);
           assert.equal(actual.ld[1]['@type'], 'BreadcrumbList', key);
-          assert.equal(actual.ld[1].itemListElement.at(-1).item, canonical, key);
           if (part) {
             assert.equal(actual.ld[0].dateModified, updated, key);
             assert.equal(actual.ld[0].headline, heading, key);
           } else for (const item of docs) verify(actual.links.includes(docsPath(locale, item.slug)), key, item.slug);
           assert.equal(actual.image, actual.cover ? siteOrigin + actual.cover : undefined, key);
           assert.equal(actual.ld[0].image, actual.image, key);
-          const alt = [...languages, 'x-default'].map(lang => [lang, siteOrigin + docsPath(lang === 'x-default' ? undefined : lang, part)]);
-          assert.deepEqual(actual.alternates.sort(), alt.sort(), key);
         } else {
           assert.equal(actual.alternates.length, 0, key);
           assert.equal(actual.image, slice[j].image ?? siteOrigin + '/icon-512.png', key);
@@ -187,7 +201,7 @@ try {
           sitemap: mapping?.map, lastmod: mapping?.date, image: actual.image, links: [...new Set(actual.links.filter(url => url.startsWith('/')))] });
       }
     }
-    for (const path of [docsPath(locale, 'syntax'), '/library/dictionary', '/writing']) {
+    for (const path of ['/docs', '/docs/syntax', docsPath(locale, 'syntax'), '/library/dictionary', '/writing']) {
       for (const [search, tracked] of [
         ['?utm_source=synthetic-input&ref=demo', true], ['?q=synthetic-input', false],
         ['?utm_source=demo&%71=synthetic-input', false], ['?unknown=synthetic-input', false],

@@ -6,7 +6,7 @@ import { compile, plain } from '../scripts/docs/markdown';
 import { docsPath, docsRoute, type DocsManifest, type SearchEntry } from '../src/shared/docs';
 import { offlineDocument, savedEdition, validateManifest } from '../src/shared/docCache';
 import { saveOffline } from '../src/docs/offline';
-import { publicDocRequest } from '../src/docs/service';
+import { publicDocRequest, serveDocument } from '../src/docs/service';
 import { makeSearch } from '../src/docs/search';
 import { languages, type Language } from '../src/shared/languages';
 import { serveDocs } from '../worker/docs';
@@ -65,6 +65,34 @@ it('keeps page and header indexing rules identical for tracking, private and mix
       if (search) expect(response.headers.get('Cache-Control')).toContain('no-store');
       expect(await response.text()).toBe(method === 'HEAD' ? '' : html.replace('index, follow', robots + ', follow'));
     }
+  }
+});
+
+it('keeps x-default and fixed page identities separate when either one populates the offline cache', async () => {
+  const files = documents(edition('fr', catalogue(), { js: '/reader.js', css: [] }));
+  const origin = 'https://lingfern.com';
+  const headers = { 'Accept-Language': 'fr' };
+  const assets = { fetch: async () => new Response(files.get('levels')) } as unknown as Pick<Env['ASSETS'], 'fetch'>;
+  const fixed = '/docs/fr/levels', neutral = '/docs/levels';
+  const stored = new Map<string, Response>();
+  vi.stubGlobal('caches', {
+    open: async () => ({ put: (key: string, response: Response) => stored.set(key, response) }),
+    match: async (key: string) => stored.get(key)?.clone(),
+  });
+  const pending: Promise<unknown>[] = [];
+  const event = { waitUntil: (work: Promise<unknown>) => pending.push(work) } as unknown as FetchEvent;
+  const read = (path: string) => serveDocument(new Request(origin + path, { headers }), new URL(origin + path), event);
+  for (const [online, offline] of [[neutral, fixed], [fixed, neutral]]) {
+    vi.stubGlobal('fetch', (request: Request) => serveDocs(request, assets));
+    const response = await read(online);
+    expect(await response.text()).toContain(`rel="canonical" href="${origin}${online}"`);
+    await Promise.all(pending);
+    vi.stubGlobal('fetch', async () => { throw Error('Offline'); });
+    const html = await (await read(offline)).text();
+    expect(html).toContain(`rel="canonical" href="${origin}${offline}"`);
+    expect(html).toContain(`hreflang="fr" href="${origin}${fixed}"`);
+    expect(html).toContain(`hreflang="x-default" href="${origin}${neutral}"`);
+    expect(await stored.get(fixed)!.clone().text()).toContain(`rel="canonical" href="${origin}${online}"`);
   }
 });
 

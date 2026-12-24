@@ -50,17 +50,17 @@ function metadata({locale, t}: Edition, article: Publication, compact = false) {
 }
 
 function head({ t, locale, assets }: Edition, doc?: Publication) {
-  const heading = doc?.title ?? t.indexTitle;
-  const title = heading.includes('Lingfern') ? heading : heading + ' · Lingfern';
+  const title = doc?.title ?? t.indexTitle;
+  const brandedTitle = title.includes('Lingfern') ? title : title + ' · Lingfern';
   const description = doc?.description ?? t.intro;
   const canonical = origin(locale, doc?.slug);
   const cover = doc?.cover;
   const ld = {
     '@context': 'https://schema.org', '@type': doc ? 'Article' : 'CollectionPage',
-    url: canonical, name: title, description, inLanguage: locale,
+    url: canonical, name: brandedTitle, description, inLanguage: locale,
     isPartOf: doc ? { '@type': 'CollectionPage', name: t.heading, url: origin(locale) }
       : { '@type': 'WebSite', name: 'Lingfern', url: siteOrigin + '/' },
-    ...(doc ? { headline: heading, dateModified: doc.updated, articleSection: t.groups[doc.group], mainEntityOfPage: canonical }
+    ...(doc ? { headline: title, dateModified: doc.updated, articleSection: t.groups[doc.group], mainEntityOfPage: canonical }
       : { hasPart: groups(t).map(group => ({ '@type': 'WebPageElement', name: t.groups[group], url: canonical + '#topic-' + group })) }),
     author: { '@type': 'Organization', name: 'Lingfern', url: siteOrigin },
     ...(cover && { image: siteOrigin + cover.src }),
@@ -89,12 +89,12 @@ ${languages.map(l => `<link rel="alternate" hreflang="${l}" href="${origin(l, do
 <link rel="alternate" type="application/rss+xml" title="Lingfern · ${e(t.heading)}" href="${origin(locale, 'feed.xml')}">
 <meta property="og:type" content="${doc ? 'article' : 'website'}">
 <meta property="og:site_name" content="Lingfern">
-<meta property="og:title" content="${e(title)}">
+<meta property="og:title" content="${e(brandedTitle)}">
 <meta property="og:description" content="${e(description)}">
 <meta property="og:url" content="${canonical}">
 <meta property="og:locale" content="${shareLocale(locale)}">
 <meta name="twitter:card" content="summary">
-<meta name="twitter:title" content="${e(title)}">
+<meta name="twitter:title" content="${e(brandedTitle)}">
 <meta name="twitter:description" content="${e(description)}">
 ${cover ? `<meta property="og:image" content="${siteOrigin}${cover.src}">
 <meta property="og:image:type" content="image/webp">
