@@ -90,7 +90,7 @@ export function ModelSettings({ visible, profileId, locale, api, credentials, mo
   const credential = credentials.find(item => item.id === selected) ?? boundCredential(credentials, models.find(item => writingModelIdentity(item) === activeModel)) ?? credentials.find(item=>!item.disabled);
   const catalogOpen = !!credential && !credential.disabled && (!inSettings || showCatalog) && !adding;
   const browseCatalog = !inSettings || catalogOpen;
-  const fetching = catalog.status === 'opening' || catalog.status === 'refreshing';
+  const refreshing = catalog.status === 'refreshing';
   const discoveryFailure = (error: unknown) => replyFailureText(error, locale, t.modelsUnavailable);
   const room = Math.max(0, modelCap - models.length);
   const savedIds = useMemo(() => {
@@ -324,11 +324,16 @@ export function ModelSettings({ visible, profileId, locale, api, credentials, mo
         {catalog.models.length > 0 && <p className="writing-model-status" role="status"><WritingIcon name="check"/>{api.verified}</p>}
       </div>
       <div className="writing-actions writing-model-actions">
-        <button type="button" className="button" disabled={fetching} aria-busy={fetching}
+        <button type="button" className="button" disabled={refreshing} aria-busy={refreshing}
           onClick={() => {
+            // A click during discovery shows progress for the same request.
+            if (catalog.status === 'opening') {
+              setCatalog(current => current.status === 'opening' ? { ...current, status: 'refreshing' } : current);
+              return;
+            }
             setCatalog({status:'refreshing',models:[]});
             setRefresh(value => value + 1);
-          }}>{catalog.status === 'refreshing' ? t.fetching : t.fetchModels}</button>
+          }}>{refreshing ? t.fetching : t.fetchModels}</button>
         {(catalog.models.length > 0 || catalog.status === 'opening') && <button type="button" className="button" aria-pressed={manual} onClick={() => setManual(value => !value)}>{manual ? t.availableModels : t.manualModel}</button>}
       </div>
       {catalog.error && <p className="error" role="alert">{catalog.error}</p>}

@@ -45,8 +45,10 @@
 .writing-documents { grid-column: 1; container-type: inline-size; flex-direction: column; }
 .writing-main {
   grid-column: 2; display: flex; flex-direction: column; background: var(--bg); container-type: inline-size;
-  /* Grid tracks size this column. Inheriting the handles' variables would
-     restyle every Word run for every pixel of a sidebar drag. */
+}
+/* Only the grid, panel shells and handles consume rail widths. Keep them
+   out of Word runs, document lists and messages during a drag. */
+.writing-main, .writing-layout > .writing-panel > * {
   --writing-left: initial; --writing-right: initial; --writing-docs: initial; --writing-ai: initial;
 }
 
@@ -714,6 +716,9 @@
   --button-feedback: transparent; --button-feedback-ink: var(--writing-accent);
   color: var(--ink); background: transparent;
   &:is(:disabled, [aria-disabled=true]) { --button-rest-ink: var(--writing-muted); color: var(--writing-muted); }
+  &:is(.writing-editor-toolbar[data-restoring] > .writing-editor-controls > button:disabled) {
+    --button-rest-ink: var(--ink); color: var(--ink); cursor: progress;
+  }
   &:is(:enabled, :any-link):is(:hover:where(:root:not([data-touch-input]) :is(button,a)), [data-touch-active], [data-open], [aria-expanded=true], [data-active], [aria-pressed=true]) {
     --button-rest-ink: var(--writing-accent); background: transparent; color: var(--writing-accent);
   }

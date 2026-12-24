@@ -43,7 +43,7 @@ export function publicPrerender(): Plugin {
           const base: PublicPageState = { path, day };
           if (path === '/library/grammar') base.grammar = await data('grammar/entries.json');
           if (path === '/library/ipa') { base.ipa = await data('ipa/entries.json'); base.sounds = await data('ipa/full-sounds.json'); }
-          const styles = path === '/introduction' ? ['Welcome.css'] : path === '/library/ipa' ? ['IpaChart.css']
+          const styles = path === '/introduction' ? ['Welcome.css'] : path === '/library/ipa' ? ['IpaChart.css', 'viewSwitch.css']
             : path === '/writing' ? ['writing.css'] : path === '/library/trees' ? ['TreeDiagram.css'] : [];
           const sheets = styles.map(style => {
             const asset = Object.values(bundle).find(item => item.type === 'asset' && item.names.includes(style));

@@ -3,6 +3,7 @@ const appRegions = '.welcome-content,.question-sheet-content,.selection-dictiona
 export function scrollbarVisibility(regions = appRegions) {
   let frame = 0, task = 0;
   const observed = new Set<Element>();
+  let containers: HTMLElement[] | undefined;
   const active = new Map<HTMLElement, number>();
   const touch = matchMedia('(pointer:coarse)');
   let inputUntil = 0;
@@ -21,19 +22,26 @@ export function scrollbarVisibility(regions = appRegions) {
     if (!element.hasAttribute('data-scrollbar-active')) element.dataset.scrollbarActive = '';
     active.set(element, window.setTimeout(() => { delete element.dataset.scrollbarActive; active.delete(element); }, 700));
   }
-  function update() {
-    frame = 0;
-    const root = document.documentElement;
-    const containers = [root, ...document.querySelectorAll<HTMLElement>(regions)];
+  // A disclosure or panel resize can change the document height every frame.
+  // Discover scroll regions and their direct children only when the tree changes.
+  function discover() {
     const next = new Set<Element>([document.body]);
-    const states = containers.map(element => {
+    const regionsInPage = document.querySelectorAll<HTMLElement>(regions);
+    for (const element of regionsInPage) {
       next.add(element);
-      for (const child of element === root ? [] : element.children) next.add(child);
-      const extent = (size: number) => Math.min(96, Math.max(48, size * .1));
-      return { element, x: element.scrollWidth - element.clientWidth > extent(element.clientWidth), y: element.scrollHeight - element.clientHeight > extent(element.clientHeight) };
-    });
+      for (const child of element.children) next.add(child);
+    }
     for (const element of observed) if (!next.has(element)) { resize.unobserve(element); observed.delete(element); }
     for (const element of next) if (!observed.has(element)) { resize.observe(element); observed.add(element); }
+    return [document.documentElement, ...regionsInPage];
+  }
+  const extent = (size: number) => Math.min(96, Math.max(48, size * .1));
+  function update() {
+    containers ??= discover();
+    const states = containers.map(element => {
+      const width = element.clientWidth, height = element.clientHeight;
+      return { element, x: element.scrollWidth - width > extent(width), y: element.scrollHeight - height > extent(height) };
+    });
     for (const { element, x, y } of states) {
       if (element.dataset.scrollbarX !== String(x)) element.dataset.scrollbarX = String(x);
       if (element.dataset.scrollbarY !== String(y)) element.dataset.scrollbarY = String(y);
@@ -41,7 +49,15 @@ export function scrollbarVisibility(regions = appRegions) {
   }
   // Measure optional scroll thumbs after paint to avoid blocking layout.
   function schedule() { if (!frame && !task) frame = requestAnimationFrame(() => { frame = 0; task = window.setTimeout(() => { task = 0; update(); }, 0); }); }
-  const mutations = new MutationObserver(schedule);
+  function hasElements(nodes: NodeList) {
+    for (const node of nodes) if (node instanceof Element) return true;
+    return false;
+  }
+  const mutations = new MutationObserver(records => {
+    if (containers && records.some(record => record.type === 'childList' &&
+      (hasElements(record.addedNodes) || hasElements(record.removedNodes)))) containers = undefined;
+    schedule();
+  });
   mutations.observe(document.body, { subtree: true, childList: true, characterData: true });
   window.addEventListener('resize', schedule);
   document.addEventListener('input', schedule, true);

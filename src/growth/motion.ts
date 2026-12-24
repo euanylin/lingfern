@@ -88,6 +88,10 @@ export function pathPainter(path: Ink, origin: number) {
   const target = path.morph?.d.match(numberPattern)?.map(Number);
   const literals = path.d.split(numberPattern);
   const values = start.slice();
+  // Fixed geometry has a fixed bending weight. Morphing strokes must use
+  // their interpolated coordinates instead.
+  const weight = (y:number) => Math.min(1,Math.abs(origin-y)/134)**1.35;
+  const weights = target ? undefined : start.map((n,i)=>i%2 ? weight(n) : 0);
   return (time: number,bend: number) => {
     const t = path.morph ? smooth(clamp((time-path.morph.from)/(path.morph.to-path.morph.from))) : 0;
     if (!t && !bend) return path.d;
@@ -95,7 +99,7 @@ export function pathPainter(path: Ink, origin: number) {
     if (target) for (let i=0;i<start.length;i++) values[i]=lerp(start[i],target[i],t);
     let d = '';
     for (let i=0;i<values.length;i++) {
-      const offset = !bend || i%2 || i+1===values.length ? 0 : bend * Math.min(1,Math.abs(origin-values[i+1])/134)**1.35;
+      const offset = !bend || i%2 || i+1===values.length ? 0 : bend * (weights?.[i+1] ?? weight(values[i+1]));
       d += (literals[i] || ' ') + fmt(values[i]+offset);
     }
     return d+literals.at(-1);
@@ -138,9 +142,22 @@ export function bindPart(group: SVGGElement,p: Part) {
   };
   const eyelid=blink && !fixed?bindLid():undefined;
   const idle = p.motion?.some(m=>m.trigger==='idle');
+  const reaction = p.motion?.some(m=>m.trigger!=='idle');
+  // Motion never changes opacity. Once invisible, a part can sleep until
+  // its growth track reaches the next visible interval, in either direction.
+  const frames=p.frames;
+  const first=frames?.findIndex(f=>(f.opacity??1)>0) ?? -1;
+  const last=frames?.findLastIndex(f=>(f.opacity??1)>0) ?? -1;
+  const before=frames?.[first-1]?.at ?? -Infinity;
+  const after=last<0 ? Infinity : frames?.[last+1]?.at ?? Infinity;
+  let hiddenAt:number|undefined;
   return (clock: Clock, growing: boolean, reacting: boolean, force: boolean) => {
-    if (!force && !growing && !idle && !reacting) return;
+    if (!force) {
+      if (hiddenAt!==undefined && (clock.time===hiddenAt || clock.time<=before || clock.time>=after)) return;
+      if (!growing && !idle && !(reacting && reaction)) return;
+    }
     const state=pose(piece,clock);
+    hiddenAt=state.opacity ? undefined : clock.time;
     eyelid?.(clock);
     put(group,'opacity',String(state.opacity));
     if (!state.opacity && !force) return;

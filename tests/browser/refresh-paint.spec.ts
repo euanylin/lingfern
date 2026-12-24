@@ -212,3 +212,52 @@ for (const engine of ['chromium', 'webkit']) test(`document tools handle rapid d
     if (instance !== browser) await instance.close();
   }
 });
+
+for (const width of [390, 1440]) test(`restoring controls keep their first visible appearance at ${width}px`, async ({ browser }) => {
+  const page = await browser.newPage({
+    baseURL: 'http://127.0.0.1:8787', viewport: { width, height: 880 },
+    locale: 'zh-CN', colorScheme: 'dark', serviceWorkers: 'block',
+  });
+  try {
+    const controls: Record<string, string[]> = {
+      '/settings': ['.backup-profile-row .setting-trigger', '.profile-backup .offline-remove'],
+      '/settings/growth': ['.growth-create > .growth-actions:last-child button:first-child', '.growth-create > .growth-actions:last-child button:last-child'],
+      '/library/trees': ['.tree-style-trigger', '.tree-resources-trigger', '.tree-node-actions button:first-child'],
+      '/library/ipa': ['.ipa-view-switch button:first-child', '.ipa-entry .ipa-symbol'],
+      '/writing': ['.writing-documents-trigger', '.writing-file-trigger', '.writing-editor-toolbar .writing-agent-trigger'],
+    };
+    await page.addInitScript(byPath => {
+      const selectors = byPath[location.pathname];
+      if (!selectors) return;
+      const frames = selectors.map(() => new Set<string>());
+      let running = true;
+      const sample = () => {
+        if (!running) return;
+        selectors.forEach((selector, index) => {
+          const button = document.querySelector<HTMLButtonElement>(selector);
+          if (!button?.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true })) return;
+          const style = getComputedStyle(button);
+          frames[index].add([style.opacity, style.color, style.backgroundColor].join('/'));
+        });
+        requestAnimationFrame(sample);
+      };
+      Reflect.set(window, 'finishControls', () => {
+        running = false;
+        return frames.map(states => [...states]);
+      });
+      requestAnimationFrame(sample);
+    }, controls);
+    for (const [path, selectors] of Object.entries(controls)) {
+      await page.goto(path);
+      if (path === '/settings/growth') {
+        await page.locator('[data-tab=create]').click();
+        await page.mouse.move(0, 0);
+      }
+      for (const selector of selectors) await expect(page.locator(selector).first()).toBeEnabled();
+      // Include the end of the normal colour transition in the sample.
+      await page.waitForTimeout(250);
+      const frames = await page.evaluate(() => Reflect.get(window, 'finishControls')() as string[][]);
+      frames.forEach((states, index) => expect(states, selectors[index]).toHaveLength(1));
+    }
+  } finally { await page.close(); }
+});

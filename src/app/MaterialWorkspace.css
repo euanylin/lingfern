@@ -1,3 +1,5 @@
+/* A drag changes only the sheet box. Its questions never consume this value. */
+@property --question-sheet-height { syntax:"*"; inherits:false; }
 .learning-grid{display:grid;grid-template-columns:minmax(0,640px) minmax(0,1fr)}.question-panel{background:var(--raised);padding:24px;align-self:start}.question-panel h2{margin-top:0;font-size:1.25rem}.question-panel h2:focus{outline:none}
 @media(min-width:1200px){
   .workspace-grid:dir(rtl):not(.listening-layout){direction:ltr}

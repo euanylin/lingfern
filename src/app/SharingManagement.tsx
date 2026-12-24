@@ -15,7 +15,9 @@ export function SharingManagement({ locale, accountId }: { locale: Locale; accou
   const root = useRef<HTMLDetailsElement>(null), disclosure = useRef<HTMLElement>(null);
   const focusIndex = useRef<number | undefined>(undefined);
   const [data, setData] = useState<{ connections: z.infer<typeof sharingConnectionsSchema>['connections']; shares: z.infer<typeof sharingSummariesSchema>['shares'] }>();
-  const [busy, setBusy] = useState(false), [message, setMessage] = useState<'limited' | 'offline' | 'changed' | 'unavailable' | 'failed'>();
+  const [operationKind, setOperationKind] = useState<'discovery' | 'manual'>();
+  const busy = !!operationKind, manual = operationKind === 'manual';
+  const [message, setMessage] = useState<'limited' | 'offline' | 'changed' | 'unavailable' | 'failed'>();
   const operation = useRef<AbortController | undefined>(undefined);
   const cooldown = useRef(0);
   useEffect(() => () => operation.current?.abort(), [accountId]);
@@ -30,15 +32,20 @@ export function SharingManagement({ locale, accountId }: { locale: Locale; accou
     (buttons?.[Math.min(focusIndex.current, buttons.length - 1)] ?? disclosure.current)?.focus();
     focusIndex.current = undefined;
   }, [data]);
-  async function run(path?: string, title?: string) {
-    if (operation.current) return;
+  async function run(action: 'discover' | 'refresh' | { path: string; title: string }) {
+    const { path, title } = typeof action === 'object' ? action : {};
+    if (operation.current) {
+      // An explicit refresh can join the initial read, never a revocation.
+      if (action === 'refresh' && operationKind === 'discovery') setOperationKind('manual');
+      return;
+    }
     if (Date.now() < cooldown.current) { setMessage('limited'); return; }
     if (!navigator.onLine) { setMessage('offline'); return; }
     if (path && !confirm(`${title}\n\n${t.confirm}`)) return;
     const nextFocus = Array.from(root.current?.querySelectorAll('[data-revoke]') ?? []).indexOf(document.activeElement!);
     const controller = new AbortController(); operation.current = controller;
     const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(30_000)]);
-    setBusy(true); setMessage(undefined); setRevokedTitle(undefined);
+    setOperationKind(action === 'discover' ? 'discovery' : 'manual'); setMessage(undefined); setRevokedTitle(undefined);
     try {
       const session = sessionSummarySchema.parse(await jsonRequest('/api/session', signal));
       if (session.account?.id !== accountId || !session.csrfToken) throw new Error('SHARING_ACCOUNT_CHANGED');
@@ -62,18 +69,18 @@ export function SharingManagement({ locale, accountId }: { locale: Locale; accou
       setMessage(code === 'SHARING_ACCOUNT_CHANGED' ? 'changed' : code.endsWith('NOT_CONFIGURED') ? 'unavailable' : code.endsWith('RATE_LIMITED') ? 'limited' : 'failed');
     } finally {
       if (operation.current === controller) operation.current = undefined;
-      if (!controller.signal.aborted) setBusy(false);
+      if (!controller.signal.aborted) setOperationKind(undefined);
     }
   }
   const date = (seconds: number) => new Date(seconds * 1000).toLocaleString(locale);
   const granted = (seconds: number) => messages('sharingManagement', { date: new Date(seconds * 1000).toLocaleDateString(locale) })[locale].granted;
   return <><AnimatedDetails className="sharing-management service-disclosure" ref={root} pendingContent={busy && !data}
-    onExpandedChange={expanded => { setOpen(expanded); if (expanded && !data) void run(); }}><summary ref={disclosure} aria-controls={`${id}-permissions`} aria-expanded={open}>{t.title}</summary>
-    {open && <button className="sharing-refresh" type="button" aria-label={t.load} aria-busy={busy} disabled={busy} onClick={() => void run()}><RefreshIcon/></button>}
+    onExpandedChange={expanded => { setOpen(expanded); if (expanded && !data) void run('discover'); }}><summary ref={disclosure} aria-controls={`${id}-permissions`} aria-expanded={open}>{t.title}</summary>
+    {open && <button className="sharing-refresh" type="button" aria-label={t.load} aria-busy={manual} disabled={manual} onClick={() => void run('refresh')}><RefreshIcon/></button>}
     <div id={`${id}-permissions`} aria-busy={busy}>
     {(busy || message) && <p className={busy ? 'sr-only' : 'muted'} role="status">{busy ? t.loading : message && t[message]}</p>}
-    {data && <><h3>{t.shares}</h3>{!data.shares.length && <p className="sharing-empty">{t.empty}</p>}{data.shares.map(share => <article key={share.id}><div><h4>{share.title}</h4><p>{granted(share.createdAt)}<br/>{data.connections.find(client => client.id === share.connectionId)?.name}<br/>{t.profile}: {share.profileId}<br/>{t.expires}: {date(share.expiresAt)}</p></div><button className="button service-danger" data-revoke type="button" disabled={busy} aria-label={`${t.revokeShare}: ${share.title}`} onClick={() => void run(`/api/ai/shares/${share.id}`, share.title)}>{t.revoke}</button></article>)}
-    <h3>{t.clients}</h3>{!data.connections.length && <p className="sharing-empty">{t.empty}</p>}{data.connections.map(client => <article key={client.id}><div><h4>{client.name}</h4><p>{granted(client.createdAt)}<br/>{[client.contextsRead ? t.context : '', client.materialsRead ? t.material : ''].filter(Boolean).join(' · ')}<br/>{t.expires}: {date(client.expiresAt)}</p></div><button className="button service-danger" data-revoke type="button" disabled={busy} aria-label={`${t.revokeClient}: ${client.name}`} onClick={() => void run(`/api/ai/connections/${client.id}`, client.name)}>{t.revoke}</button></article>)}</>}
+    {data && <><h3>{t.shares}</h3>{!data.shares.length && <p className="sharing-empty">{t.empty}</p>}{data.shares.map(share => <article key={share.id}><div><h4>{share.title}</h4><p>{granted(share.createdAt)}<br/>{data.connections.find(client => client.id === share.connectionId)?.name}<br/>{t.profile}: {share.profileId}<br/>{t.expires}: {date(share.expiresAt)}</p></div><button className="button service-danger" data-revoke type="button" disabled={busy} aria-label={`${t.revokeShare}: ${share.title}`} onClick={() => void run({ path: `/api/ai/shares/${share.id}`, title: share.title })}>{t.revoke}</button></article>)}
+    <h3>{t.clients}</h3>{!data.connections.length && <p className="sharing-empty">{t.empty}</p>}{data.connections.map(client => <article key={client.id}><div><h4>{client.name}</h4><p>{granted(client.createdAt)}<br/>{[client.contextsRead ? t.context : '', client.materialsRead ? t.material : ''].filter(Boolean).join(' · ')}<br/>{t.expires}: {date(client.expiresAt)}</p></div><button className="button service-danger" data-revoke type="button" disabled={busy} aria-label={`${t.revokeClient}: ${client.name}`} onClick={() => void run({ path: `/api/ai/connections/${client.id}`, title: client.name })}>{t.revoke}</button></article>)}</>}
     </div>
   </AnimatedDetails><div className="service-toast" role="status" aria-live="polite" aria-atomic="true">{revokedTitle !== undefined && messages('sharingManagement', { name: revokedTitle })[locale].done}</div></>;
 }

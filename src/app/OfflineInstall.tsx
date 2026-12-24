@@ -303,7 +303,7 @@ export function OfflineInstall({ locale, online, onReady, profileId, initialInst
     {checking && downloadableGroups.length > 0 && <p role="status" className="sr-only">{t.checking}</p>}
     {catalogueState === 'failed' && <p role="alert" className="error">{t.catalogueFailed} <button ref={retryButton} className="button" type="button" onClick={() => { restoreCatalogueFocus.current = true; setCatalogueState('loading'); setCatalogueAttempt(previous => previous + 1); }}>{messages('app')[locale].retry}</button></p>}
     <div className="offline-package-details">
-      <fieldset disabled={!catalogueReady || installing || deleting || confirmingRemoval} aria-label={t.select}>
+      <fieldset data-restoring={checking || undefined} disabled={!catalogueReady || installing || deleting || confirmingRemoval} aria-label={t.select}>
         <label className="offline-search"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4.5 4.5"/></svg><span className="sr-only">{ui.search}</span><SingleLineField ref={searchField} enterKeyHint="search" name="resource-search" value={query} placeholder={ui.search} onChange={event => changeSearch(event.target.value)}/></label>
         {checking && !downloadableGroups.length && <p role="status" className="catalogue-pending">{t.checking}</p>}
         {(catalogueReady || (checking && downloadableGroups.length > 0)) && <>

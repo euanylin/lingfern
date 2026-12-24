@@ -6,14 +6,19 @@ export function keyboardClick(event: MouseEvent) {
 }
 
 export function cardActivity(changed: (active: boolean) => void) {
-  let held = false, timer: ReturnType<typeof setTimeout> | undefined;
-  const cancel = () => { clearTimeout(timer); held = false; changed(false); };
+  let held = false, active = false, timer: ReturnType<typeof setTimeout> | undefined;
+  const cancel = () => { clearTimeout(timer); held = active = false; changed(false); };
+  // Momentum scroll and pointer-up extend the pulse without repainting it.
+  const activate = () => {
+    clearTimeout(timer);
+    if (!active) { active = true; changed(true); }
+  };
   const pulse = () => {
-    clearTimeout(timer); changed(true);
-    timer = setTimeout(() => { if (!held) changed(false); }, 120);
+    activate();
+    if (!held) timer = setTimeout(cancel, 120);
   };
   return {
-    start: () => { held = true; clearTimeout(timer); changed(true); },
+    start: () => { held = true; activate(); },
     end: () => { if (held) { held = false; pulse(); } },
     pulse, cancel,
     scrollEnd: () => { if (!held) cancel(); },

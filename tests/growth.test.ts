@@ -6,7 +6,7 @@ import { capabilities, checkWork, JsonSyntaxError, type Work } from '../src/grow
 import { parseJSON } from '../src/growth/exchange';
 import { definition, productionPrompt, template } from '../src/growth/instructions';
 import { applyResponse, guardPrompt } from '../src/growth/assistant';
-import { pathPainter, pose, still } from '../src/growth/motion';
+import { bindPart, pathPainter, pose, still } from '../src/growth/motion';
 import { growthAt, growthFor, previewAt, stageInfo } from '../src/growth/progress';
 import { canonicalJson } from '../src/shared/sync';
 import { languagePacks } from '../src/locales';
@@ -18,6 +18,26 @@ const picture=(work:Work,time:number)=>JSON.stringify(work.parts.map(p=>[
 ]));
 
 describe('growth catalogue',()=>{
+  it('skips hidden parts and restores the sampled pose when seeking from either end',async()=>{
+    const {work}=await loadBuiltin('boston-fern');
+    const part=work.parts.find(p=>p.id==='fiddlehead')!;
+    const attrs=new Map<string,string>();
+    let reads=0;
+    const group={
+      getAttribute(key:string){reads++;return attrs.get(key);},
+      setAttribute(key:string,value:string){attrs.set(key,value);},
+    } as unknown as SVGGElement;
+    const draw=bindPart(group,part);
+    for(const time of [0,.8,1.16,1.5,2,1.21,.95,.65]){
+      const previous=reads;
+      const clock={...still(time),intensity:1,idle:time*1000,tap:120};
+      draw(clock,true,true,time===0);
+      const expected=pose(part,clock);
+      expect(attrs.get('opacity')).toBe(String(expected.opacity));
+      if(expected.opacity)expect(attrs.get('transform')).toBe(expected.transform);
+      if([.8,2,.65].includes(time))expect(reads).toBe(previous);
+    }
+  });
   it('keeps downloadable examples in sync with the artwork learners can import',async()=>{
     for (const id of ['cat','boston-fern'] as const) {
       const {work}=await loadBuiltin(id);

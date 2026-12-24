@@ -5,8 +5,10 @@ import { languagePacks } from '../../src/locales';
 const clientId = '7c57514e-a61f-4f0b-9e97-12d33535cb89', shareId = 'c1bbacdd-0775-44a4-a744-74943d92349c';
 test('a late permissions response expands from the summary without an intermediate loading card', async ({ page }) => {
   const gate = Promise.withResolvers<void>();
+  let reads = 0;
   await page.route('**/api/session', route => route.fulfill({ json: { account: { id: 1234, login: 'synthetic' }, csrfToken: 'c'.repeat(43), syncAvailable: false } }));
   await page.route('**/api/ai/connections', async route => {
+    reads++;
     await gate.promise;
     await route.fulfill({ json: { connections: [] } });
   });
@@ -16,11 +18,19 @@ test('a late permissions response expands from the summary without an intermedia
   const initial = await card.evaluate(element => element.getBoundingClientRect().height);
   try {
     await card.locator('summary').click();
-    await expect(card.locator('.sharing-refresh')).toHaveAttribute('aria-busy', 'true');
+    await expect(card.locator('[aria-busy=true]')).toHaveCount(1);
+    const refresh = card.locator('.sharing-refresh');
+    await expect(refresh).toBeEnabled();
+    await expect(refresh).toHaveAttribute('aria-busy', 'false');
+    await refresh.click();
+    await expect(refresh).toHaveAttribute('aria-busy', 'true');
+    await expect(refresh).toBeDisabled();
     await expect(card).not.toHaveAttribute('data-expanded');
     expect(await card.evaluate(element => element.getBoundingClientRect().height)).toBeCloseTo(initial, 0);
   } finally { gate.resolve(); }
   await expect(card.locator('h3')).toHaveCount(2);
+  await expect(card.locator('.sharing-refresh')).toBeEnabled();
+  expect(reads).toBe(1);
   await expect(card).not.toHaveAttribute('data-expanded');
   expect(await card.evaluate(element => element.getBoundingClientRect().height)).toBeGreaterThan(initial);
 });

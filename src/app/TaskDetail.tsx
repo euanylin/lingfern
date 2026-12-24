@@ -1,3 +1,4 @@
+import { useBriefReferenceWait } from './useReferenceData';
 import { useTaskDialog } from './useTaskDialog';
 import { contentLanguage, contentText, messages } from '../locales';
 import { GutenbergLicence } from './GutenbergLicence';
@@ -67,6 +68,7 @@ export function TaskDetail({ lesson, locale, profileId, action, busy, onStart, o
   }, [lesson, additionalLesson, profileId, retry]);
   const contentLocale = practiceLocale(lesson, locale);
   const mediaReady = resourceState === 'ready';
+  const preparing = useBriefReferenceWait(available && !retry && resourceState === 'loading');
   const focus = lesson.generation?.generator === 'corpus-v1' ? lesson.generation.focus : undefined;
   const chooseMode = !!onCheck && !lesson.mode;
   const skillLabels = messages('taskCatalogue')[locale];
@@ -84,7 +86,7 @@ export function TaskDetail({ lesson, locale, profileId, action, busy, onStart, o
         setResourceState('loading'); setRetry(previous => previous + 1);
       }}>{messages('app')[locale].retry}</button>}
       {startError && <p className="error" role="alert">{startError}</p>}
-      <div className={`task-detail-actions${chooseMode ? ' practice-actions' : ''}`}>
+      <div data-awaiting-controls={preparing || undefined} className={`task-detail-actions${chooseMode ? ' practice-actions' : ''}`}>
         {available ? <button ref={practiceButton} type="button" className={chooseMode ? 'button' : 'primary'} data-mode="practice"
           aria-busy={resourceState === 'loading' || undefined} disabled={busy || !open || !mediaReady} onClick={() => void onStart(lesson)}>
           <span className="opening-feedback">{chooseMode ? messages('taskDetail_practice')[locale] : action}</span>

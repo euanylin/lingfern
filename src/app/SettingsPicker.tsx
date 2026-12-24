@@ -193,11 +193,14 @@ export function SettingsPicker(props: Props) {
       const slide = page && previous && document.documentElement.hasAttribute('data-pointer-input')
         && !matchMedia('(prefers-reduced-motion: reduce)').matches;
       const rtl = getComputedStyle(popup).direction === 'rtl';
-      for (const child of popup.children) {
+      // Sample the whole page before cancelling any part of a reversed slide.
+      const layers = Array.from(popup.children, child => {
         const running = child.getAnimations().find(animation => animation.id === 'picker-page');
         const style = running && getComputedStyle(child);
-        const opacity = style?.opacity ?? .55;
-        const transform = style?.transform ?? `translateX(${rtl === onOverview ? 10 : -10}px)`;
+        return { child, running, opacity: style?.opacity ?? .55,
+          transform: style?.transform ?? `translateX(${rtl === onOverview ? 10 : -10}px)` };
+      });
+      for (const { child, running, opacity, transform } of layers) {
         running?.cancel();
         if (slide) followMotionPreference(child.animate([{ opacity, transform }, { opacity: 1, transform: 'none' }],
           { id: 'picker-page', duration: 180, easing: 'cubic-bezier(.23,1,.32,1)' }));

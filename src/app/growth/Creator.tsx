@@ -297,7 +297,7 @@ export default function Creator({draft,change,profileId,locale,revision,original
           <div className="writing-compose-options growth-agent-bar">
             <JumpToLatest label={w.jumpLatest} jump={jump}/>
             {api.ready && <AssistantModelPicker api={api} t={w} trigger={trigger} disabled={running} onOpen={()=>setConfig('models')}/>}
-            {!!api.available.length && <button type="button" aria-label={w.models} title={w.models} className="growth-icon growth-setup writing-icon-button"
+            {api.ready && !!api.available.length && <button type="button" aria-label={w.models} title={w.models} className="growth-icon growth-setup writing-icon-button"
               disabled={running} onClick={()=>setConfig('models')}><WritingIcon name="sliders"/></button>}
           </div>
           <ChatSubmit t={w} stop={running ? cancel : undefined} disabled={blocked || !text.trim()} send={()=>void send({brief})}/>
@@ -312,7 +312,7 @@ export default function Creator({draft,change,profileId,locale,revision,original
             </ChatFeedback>
           : <>{status && <span role="status" className="muted">{status==='copiedReference'?t.copied+' · '+t.uploaded:t.copied}</span>}{repairAction}</>}
       </div>}
-      <div className="growth-actions">
+      <div className="growth-actions" data-awaiting-controls={!api.ready || undefined}>
         <button type="button" ref={mcpTrigger} className="button" disabled={running || !api.ready || api.switching} onClick={()=>setConfig('mcp')}>{w.mcp}</button>
         <button type="button" className="button" onClick={()=>void copy()} disabled={running || !api.ready}>{t.copy}</button>
       </div>

@@ -83,6 +83,32 @@ test('mouse wheel and trackpad gestures zoom, pan sideways and scroll the card',
   expect((await read(page)).level).toBe(fit.level);
 });
 
+test('a wheel burst moves the drawing without moving its layout box or losing the next zoom anchor', async ({ page }) => {
+  await setup(page);
+  const card = page.locator('.tree-scroll');
+  await card.focus();
+  for (let i = 0; i < 4; i++) await card.press('=');
+  await expect(card).toHaveAttribute('data-sideways', '');
+  const geometry = () => card.evaluate(element => {
+    const canvas = element.querySelector<HTMLElement>('.tree-canvas')!;
+    const { left, width } = canvas.getBoundingClientRect();
+    const bounds = element.getBoundingClientRect();
+    return { layout: canvas.offsetLeft, left, anchor: (bounds.left + bounds.width / 2 - left) / width };
+  });
+  const start = await geometry();
+  await card.evaluate(element => {
+    for (const deltaX of [18, 23, -6, 12]) element.dispatchEvent(new WheelEvent('wheel', { deltaX }));
+  });
+  const moved = await geometry();
+  expect(moved.layout).toBe(start.layout);
+  expect(start.left - moved.left).toBeCloseTo(47, 1);
+  await card.press('=');
+  expect((await geometry()).anchor).toBeCloseTo(moved.anchor, 3);
+  await page.locator('.tree-zoom-level').click();
+  await expect(card).not.toHaveAttribute('data-sideways');
+  expect(await card.locator('.tree-canvas').evaluate(node => getComputedStyle(node).transform)).toBe('none');
+});
+
 test('dragging the background pans sideways when zoomed in', async ({ page }) => {
   await setup(page);
   const fit = await read(page);

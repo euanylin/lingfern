@@ -65,6 +65,8 @@ header>a:active{transform:scale(.98)}
 .passage{white-space:pre-line}
 .evidence-source{font-size:.875rem;color:var(--muted);margin:12px 0 4px}
 .library-page{max-width:760px;margin:auto}.dictionary{max-width:760px}.dictionary h2{margin:16px 0}.dictionary-search label{display:block;margin-bottom:8px}.dictionary-search-field{position:relative}.dictionary-search textarea,.reference-search textarea{display:block;width:100%;min-width:0;min-height:48px;padding:var(--field-padding-48) 12px;color:var(--ink)}.dictionary-results{margin-top:24px}.dictionary-results h3{font-size:1.5rem;margin-bottom:10px}.dictionary-results article{padding:12px 0;border-bottom:1px solid var(--line)}.dictionary-results article p{margin:6px 0}
+/* Keep available height local to the suggestions scrollport. */
+@property --suggestion-space { syntax:"*"; inherits:false; }
 .dictionary-suggestions{position:absolute;z-index:10;top:calc(100% + 4px);left:0;right:0;max-height:min(396px,48dvh,var(--suggestion-space,100dvh));overflow-y:auto;overscroll-behavior:contain;margin:0;padding:4px 0;list-style:none;background:var(--raised);border:0;border-radius:var(--corner-radius);box-shadow:none}
 .dictionary-suggestions[data-above]{top:auto;bottom:calc(100% + 4px)}
 .dictionary-suggestions[hidden]{display:none}
@@ -936,6 +938,19 @@ details.animated-details[data-expanded=true]>summary::after,details.animated-det
 .tree-scroll[data-sideways]{touch-action:none}
 .tree-frame[data-expanded]{position:fixed;inset:0;z-index:70;margin:0;background:var(--bg);display:flex;flex-direction:column}
 .tree-frame[data-expanded] .tree-scroll{flex:1;height:auto;padding:var(--tree-padding-top) 0 0;background:transparent;border-radius:0}
+/* Keep unresolved choices out of the focus order without moving adjacent controls. */
+@media(scripting:enabled){[data-awaiting-controls]{visibility:hidden}}
+/* Public examples are readable before local storage opens. Keep native disabled
+   guards, but reserve dimming for unavailable actions and failed restores. */
+@media(scripting:enabled){
+  main:not(:has(> .error)) :is(.tree-page,.ipa-page)[data-restoring] button:disabled:not([data-unavailable],.tree-history button:not(.tree-clear),.tree-zoom-actions button),
+  .offline-install fieldset[data-restoring] button:disabled:not([disabled]){
+    opacity:1;cursor:progress
+  }
+  /* Reveal the switch and the saved inventory together, including to keyboard users. */
+  main:not(:has(> .error)) .ipa-page[data-restoring] .ipa-chart-controls{visibility:hidden}
+  .ipa-page[data-restoring] .ipa-view-switch>button[aria-pressed=true]{color:var(--ink)}
+}
 /* Fit the prerendered sample before canvas measurement. */
 :root[data-tree-restore-pending] .tree-page{visibility:hidden;opacity:0}
 .tree-canvas[data-awaiting-fit]{visibility:hidden}

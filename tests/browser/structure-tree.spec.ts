@@ -1526,11 +1526,12 @@ test('both modes omit analysis settings and the JSON panel while retaining brack
   await open(page);
   const heading = page.locator('.structure-mode h1 button');
   await expect(page.getByRole('heading',{name:'结构树'})).toHaveCount(0);
-  await expect(page.locator('.structure-mode button[aria-haspopup=listbox]')).toHaveCount(1);
+  await expect(page.locator('.structure-mode button[aria-haspopup=listbox]')).toHaveCount(2);
   await heading.press('ArrowDown');
   await expect(page.getByRole('option',{name:'形态树',exact:true})).toBeFocused();
   await page.keyboard.press('Enter');
   await expect(heading).toHaveAccessibleName('形态树');
+  await expect(page.locator('.structure-mode button[aria-haspopup=listbox]')).toHaveCount(1);
   await expect(heading).toBeFocused();
   for (const mode of ['句法树','形态树']) {
     await chooseMode(page,mode);

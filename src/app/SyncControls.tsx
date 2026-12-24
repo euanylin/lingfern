@@ -70,8 +70,8 @@ export function SyncControls({ locale, profileId, scope, summary, refresh }: { l
   const phase = !data?.enabled ? 'disabled' : !online ? 'offline' : data.configuring || queued ? 'pending' : state?.phase ?? 'pending';
   const problem = changed ? t.changed : state?.error?.includes('CONFLICT') || state?.error === 'SYNC_REMOTE_INVALID' || state?.error === 'SYNC_INTEGRITY' ? t.conflict : state?.error?.includes('CAPACITY') || state?.error === 'SYNC_RESPONSE_LIMIT' ? t.capacity : state?.error?.includes('LIMIT') || state?.error === 'SYNC_HTTP_429' ? t.limited : t.failed;
   const canSync = data?.enabled && !data.configuring && !data.retryAt && online && state?.phase !== 'syncing' && !saving;
-  return <section className="sync-controls"><h3 className="sr-only">{t.title}</h3>
-    <SettingsPicker label={t.auto} value={data?.enabled === false ? 'off' : 'on'} options={[{ value: 'on', label: t.on }, { value: 'off', label: t.off }]} disabled={!data || data.configuring || saving} onChange={value => void toggle(value)}/>
+  return <section className="sync-controls" aria-busy={!data && !failed || undefined}><h3 className="sr-only">{t.title}</h3>
+    {data && <SettingsPicker label={t.auto} value={data.enabled ? 'on' : 'off'} options={[{ value: 'on', label: t.on }, { value: 'off', label: t.off }]} disabled={data.configuring || saving} onChange={value => void toggle(value)}/>}
     {data?.partial && <p className="muted" role="status">{t.chatsLocal}</p>}
     <div className="sync-summary">{data && <p role="status" data-sync-status={failed ? 'error' : phase}>
       {failed || phase === 'error' ? problem : t[phase]}

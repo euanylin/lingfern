@@ -62,13 +62,14 @@ export function changeMotion(details:HTMLDetailsElement, opening:boolean, pointe
   }
   // The companion composer follows a content-sized rather than a docked log.
   if (companion) siblings(log,false,closedBottom-bounds.bottom);
+  // Read all radii before starting animations that invalidate computed styles.
+  const panels=Array.from(body.querySelectorAll('.structure-changes, .growth-diff > div'),
+    panel=>({panel,clipPath:clip(panel)}));
   const reveal=card.animate({transform:[translate(shift),translate(0)],clipPath:clip(card)},timing);
   const animations=[reveal];
   // These previews share the bottom edge of the receipt. Reveal each with
   // its own radius so the inset stays visible throughout both directions.
-  for (const panel of body.querySelectorAll('.structure-changes, .growth-diff > div')) {
-    animations.push(panel.animate({clipPath:clip(panel)},timing));
-  }
+  for (const {panel,clipPath} of panels) animations.push(panel.animate({clipPath},timing));
   for (const [row,[from,to]] of rows) animations.push(row.animate({transform:[translate(from),translate(to)]},timing));
   let expanded=opening;
   function update() {

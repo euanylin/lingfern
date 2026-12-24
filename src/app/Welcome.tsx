@@ -180,8 +180,17 @@ export function Welcome({ locale, profileId, online, date, dateLabel, onDayChang
       go(Math.round(current.current) + 1);
       autoRotating.current = true;
     };
-    let timer: ReturnType<typeof setInterval> | undefined;
-    const start = () => { if (!document.hidden && timer === undefined) timer = setInterval(rotate, 500); };
+    // Sleep through the idle window. Input extends the deadline without
+    // cancelling and creating a timer on every scroll or pointer sample.
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const start = () => {
+      if (document.hidden || timer !== undefined) return;
+      timer = setTimeout(() => {
+        timer = undefined;
+        rotate();
+        start();
+      }, Math.max(500, Math.ceil(idleUntil.current - performance.now())));
+    };
     start();
     const wake = () => { idleUntil.current = performance.now() + 6000; };
     const root = stage.current!.closest('.welcome')!;
@@ -190,7 +199,7 @@ export function Welcome({ locale, profileId, online, date, dateLabel, onDayChang
     const visibility = () => {
       release();
       if (!document.hidden) { start(); return; }
-      clearInterval(timer); timer = undefined; cancelWheel.current();
+      clearTimeout(timer); timer = undefined; cancelWheel.current();
       cancelAnimationFrame(frame.current); cancelAnimationFrame(inputFrame.current);
       frame.current = 0; inputFrame.current = 0; autoRotating.current = false;
       const held = drag.current;
@@ -209,7 +218,7 @@ export function Welcome({ locale, profileId, online, date, dateLabel, onDayChang
     for (const name of events) window.addEventListener(name, wake, { passive: true, capture: true });
     document.addEventListener('visibilitychange', visibility);
     return () => {
-      clearInterval(timer); root.removeEventListener('pointerdown', down, true);
+      clearTimeout(timer); root.removeEventListener('pointerdown', down, true);
       window.removeEventListener('pointerup', release, true); window.removeEventListener('pointercancel', release, true);
       for (const name of events) window.removeEventListener(name, wake, true);
       document.removeEventListener('visibilitychange', visibility);

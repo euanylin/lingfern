@@ -826,7 +826,7 @@ export function Writing({ locale, profileId, ready, profileError, onToday, confi
           }
           if (id && event.target.closest('.writing-document-name')) void data.flushDraft(id);
         }}>
-        <div className="writing-editor-toolbar">
+        <div className="writing-editor-toolbar" data-restoring={loading && !profileError || undefined}>
           <div className="writing-editor-controls">
             <a href="/today" className="button writing-icon-button writing-home" aria-label={copy[locale].today} title={copy[locale].today}
               onClick={event => {

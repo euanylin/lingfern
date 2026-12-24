@@ -11,7 +11,7 @@
 
 .structure-mode {
   container:tree-mode / inline-size;
-  display:flex; align-items:center; flex-wrap:wrap; gap:8px; margin:0 0 8px;
+  display:flex; align-items:center; flex-wrap:wrap; gap:8px; margin:0 0 12px;
 }
 .structure-mode > * { min-width:0; max-width:100%; overflow-wrap:anywhere; }
 .structure-mode .button {
@@ -19,14 +19,29 @@
   min-height:44px; padding:8px 12px; font-size:.875rem; font-weight:500; line-height:1.35;
   text-align:center; text-wrap:balance;
 }
+.tree-form { flex:1 1 auto; }
+.tree-form .setting {
+  min-width:0; min-height:44px; align-items:stretch;
+  margin:0; padding:0; gap:0; background:none; font-weight:500;
+}
+.tree-form .setting > span:first-child { display:none; }
+.tree-form .setting-trigger {
+  justify-content:center; width:100%; max-width:100%; min-height:44px; padding:4px 10px; gap:6px;
+  border-radius:var(--corner-radius); background:var(--button-surface); font-size:.9375rem; font-weight:600;
+  line-height:1.4; hyphens:auto;
+}
+.tree-form .setting-trigger > span:first-child {
+  min-width:0; overflow:visible; white-space:normal; overflow-wrap:anywhere; text-wrap:balance; text-align:center;
+}
 /* Wrap the settings as one unit. The candidate gets the remaining space or a full row. */
-.structure-options { display:flex; flex:1 1 auto; gap:8px; }
+.structure-options { display:flex; flex:2 1 auto; gap:8px; }
 .structure-options .button { flex:1 1 auto; min-width:44px; flex-wrap:wrap; }
 .structure-options .tree-style-trigger { flex-shrink:0; max-width:32%; }
 .structure-candidate { flex:2 1 18rem; }
 .structure-candidate .button { width:100%; min-width:0; }
 @container tree-mode (width < 28rem) {
   .structure-mode .button { padding-inline:6px; }
+  .tree-form .setting-trigger { padding-inline:6px; font-size:.875rem; }
 }
 .structure-mode > .setting {
   flex:0 1 auto; min-width:0; max-width:100%; min-height:44px;
@@ -185,6 +200,9 @@
   .structure-agent .writing-chat-compose .writing-matched { flex:1 1 0; }
 }
 @media(width >= 576px) {
+  /* The root sizes the navigation and the workspace provides its own rail.
+     Stop width changes at the canvas and chat content boundaries. */
+  .tree-page, .tree-scroll, .structure-agent > * { --tree-rail:initial; }
   .structure-workspace[data-open] .tree-frame[data-expanded] { inset-inline-end:var(--tree-rail); }
   #root:has(.structure-workspace[data-open]) {
     padding-inline-end:var(--tree-rail);
@@ -212,48 +230,26 @@
 }
 /* Wrap whole groups at their intrinsic widths, including when the assistant is docked. */
 .tree-toolbar { container:tree-tools / inline-size; }
-.tree-toolbar, .tree-form, .tree-toolbar .tree-actions {
+.tree-toolbar, .tree-toolbar .tree-actions {
   display:flex; flex-wrap:wrap; gap:8px; min-width:0;
 }
-.tree-form, .tree-toolbar .tree-actions > div { flex:1 1 auto; }
-.tree-view-actions, .tree-history {
-  display:grid; grid-auto-flow:column; grid-auto-columns:minmax(0,1fr); gap:8px; min-width:0; flex:1 1 auto;
+.tree-history, .tree-toolbar .tree-actions > div {
+  display:flex; flex:1 1 auto; min-width:0; gap:8px;
 }
-.tree-form .setting {
-  min-width:0; min-height:44px; align-items:stretch;
-  margin:0; padding:0; gap:0; background:none; font-weight:500;
-}
-.tree-form .setting > span:first-child { display:none; }
-.tree-form .setting-trigger {
-  justify-content:center; width:100%; max-width:100%; min-height:44px; padding:4px 10px; gap:6px;
-  border-radius:var(--corner-radius); background:var(--button-surface); font-size:.9375rem; font-weight:600;
-}
-.tree-form .setting-trigger > span:first-child {
-  min-width:0; overflow:visible; white-space:normal; overflow-wrap:anywhere; text-wrap:balance; text-align:center;
-}
-.tree-form .tree-shortcuts-button {
-  --button-hover-transform:none; --button-press-transform:none; --button-rest-ink:var(--muted); --button-feedback-ink:var(--ink);
-  min-width:44px; padding:6px 10px; overflow-wrap:anywhere; text-wrap:balance;
-}
-.tree-history { grid-auto-columns:minmax(44px,1fr); }
 .tree-history button {
-  display:grid; place-items:center; min-height:44px; padding:0; color:var(--muted);
+  display:grid; place-items:center; flex:1 1 44px; min-width:44px; min-height:44px; padding:0; color:var(--muted);
 }
 .tree-history button:enabled:is(:hover,:active) { color:var(--ink); }
 .tree-page .tree-history button:is(:hover,:active) { transform:none; }
 .tree-history svg { width:20px; height:20px; }
 .tree-toolbar .tree-actions { flex:2 1 auto; --button-hover-transform:scale(1); --button-press-transform:scale(1); }
-.tree-toolbar .tree-actions > div { display:flex; min-width:0; gap:8px; }
-.tree-toolbar .tree-actions button { flex:1 1 auto; min-width:44px; padding:8px 10px; text-wrap:balance; }
-.tree-toolbar :is(.setting-trigger,.tree-shortcuts-button,.tree-actions button) { line-height:1.4; hyphens:auto; }
+.tree-toolbar .tree-actions button { flex:1 1 auto; min-width:44px; padding:8px 10px; text-wrap:balance; line-height:1.4; hyphens:auto; }
 @container tree-tools (width < 36rem) {
   .tree-toolbar .tree-actions, .tree-toolbar .tree-actions > div { flex-basis:100%; }
   .tree-toolbar .tree-actions > div:not(:has(button:nth-child(4))) {
     display:grid; grid-auto-flow:column; grid-auto-columns:minmax(0,1fr);
   }
-  .tree-toolbar :is(.setting-trigger,.tree-shortcuts-button,.tree-actions button) {
-    padding-inline:6px; font-size:.875rem;
-  }
+  .tree-toolbar .tree-actions button { padding-inline:6px; font-size:.875rem; }
   .tree-toolbar .tree-movement-actions:has(button:nth-child(4)) button { font-size:.8125rem; }
 }
 

@@ -205,6 +205,13 @@ function FullscreenIcon({ exit }: { exit: boolean }) {
   </svg>;
 }
 
+function KeyboardIcon() {
+  return <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
+    <rect x="2" y="5" width="20" height="14" rx="2.5"/>
+    <path d="M6 8.5h.01M10 8.5h.01M14 8.5h.01M18 8.5h.01M6 12h.01M10 12h.01M14 12h.01M18 12h.01M8 15.5h8"/>
+  </svg>;
+}
+
 function ClearIcon() {
   return <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
     <path d="M4 7h16"/><path d="M9.5 7V5.2A1.2 1.2 0 0 1 10.7 4h2.6a1.2 1.2 0 0 1 1.2 1.2V7"/>
@@ -438,7 +445,8 @@ export function TreeDiagram({ locale, profileId, online, installedGroups, initia
   const [frame, setFrame] = useState({ width: 0, height: 0, left: 0, top: 0, measured: false });
   const [zoom, setZoom] = useState<number | null>(null);
   const [expanded, setExpanded] = useState(false);
-  const [panX, setPanX] = useState(0);
+  const canvasRef = useRef<HTMLDivElement>(null);
+  const panX = useRef(0);
   const pendingScroll = useRef<number | null>(null);
   const pointers = useRef(new Map<number, { x: number; y: number }>());
   const gesture = useRef<
@@ -551,13 +559,22 @@ export function TreeDiagram({ locale, profileId, online, installedGroups, initia
   const clampPan = (value: number, size: number, visible: number) => visible > 0 ? Math.max(Math.min(0, visible - size), Math.min(0, value)) : 0;
   const baseX = frame.width > 0 ? Math.max(0, (frame.width - contentWidth) / 2) : 0;
   const baseY = frame.height > 0 ? Math.max(0, (frame.height - contentHeight) / 2) : 0;
-  const panShift = clampPan(panX, contentWidth, frame.width);
   const sideways = frame.width > 0 && contentWidth > frame.width + 0.5;
   const zoomLabel = frame.measured ? `${Math.round(scale * 100)}%` : '';
   const limit = (value: number, minimum: number) => Math.min(4, Math.max(minimum, Number(value.toFixed(3))));
-  const viewport = { scale, minScale, frame, baseX, baseY, panShift, contentWidth, width: layout.width, height: layout.height, sideways };
+  const viewport = { scale, minScale, frame, baseX, baseY, contentWidth, width: layout.width, height: layout.height, sideways };
   const view = useRef(viewport);
   view.current = viewport;
+  // Panning moves the entire drawing without rendering the nodes or changing layout.
+  // Keep the clamped position synchronous for a pinch or wheel zoom in the same frame.
+  const panTo = (value: number) => {
+    const { contentWidth, frame } = view.current;
+    const x = clampPan(value, contentWidth, frame.width);
+    panX.current = x;
+    const canvas = canvasRef.current;
+    if (canvas) canvas.style.transform = x ? `translateX(${x}px)` : '';
+  };
+  useLayoutEffect(() => { panTo(panX.current); }, [contentWidth, frame.width, expanded]);
   // Restore the pointer anchor after the new height commits.
   useLayoutEffect(() => {
     if (pendingScroll.current === null || !scrollRef.current) return;
@@ -570,7 +587,7 @@ export function TreeDiagram({ locale, profileId, online, installedGroups, initia
     const width = state.width * value, height = state.height * value;
     const baseX = Math.max(0, (state.frame.width - width) / 2), baseY = Math.max(0, (state.frame.height - height) / 2);
     setZoom(value);
-    setPanX(clampPan(x - baseX - contentX * value, width, state.frame.width));
+    panX.current = clampPan(x - baseX - contentX * value, width, state.frame.width);
     pendingScroll.current = Math.max(0, baseY + contentY * value - y);
   };
   // Hold the diagram point under the pointer.
@@ -581,7 +598,7 @@ export function TreeDiagram({ locale, profileId, online, installedGroups, initia
     if (!element || value === state.scale) return;
     const rect = element.getBoundingClientRect();
     const x = clientX - rect.left - state.frame.left, y = clientY - rect.top - state.frame.top;
-    const contentX = (x - state.baseX - state.panShift) / state.scale;
+    const contentX = (x - state.baseX - panX.current) / state.scale;
     const contentY = (element.scrollTop + y - state.baseY) / state.scale;
     applyAnchoredZoom(value, x, y, contentX, contentY);
   };
@@ -594,7 +611,7 @@ export function TreeDiagram({ locale, profileId, online, installedGroups, initia
   };
   const fitToCard = () => {
     setZoom(null);
-    setPanX(0);
+    panTo(0);
     pendingScroll.current = null;
     if (scrollRef.current) scrollRef.current.scrollTop = 0;
   };
@@ -635,7 +652,7 @@ export function TreeDiagram({ locale, profileId, online, installedGroups, initia
   const setFullscreen = useCallback((value: boolean) => {
     fullscreenButton.current?.focus({ preventScroll: true });
     setExpanded(value);
-    setPanX(0);
+    panX.current = 0;
     pendingScroll.current = 0;
   }, []);
   useLayoutEffect(() => {
@@ -694,7 +711,7 @@ export function TreeDiagram({ locale, profileId, online, installedGroups, initia
         mode: 'pinch',
         distance: Math.max(1, Math.hypot(second.x - first.x, second.y - first.y)),
         scale: state.scale,
-        contentX: (anchorX - rect.left - state.frame.left - state.baseX - state.panShift) / state.scale,
+        contentX: (anchorX - rect.left - state.frame.left - state.baseX - panX.current) / state.scale,
         contentY: (element.scrollTop + offsetY - state.baseY) / state.scale,
         anchorX, offsetY,
       };
@@ -723,13 +740,13 @@ export function TreeDiagram({ locale, profileId, online, installedGroups, initia
       }
       current.x = event.clientX;
       current.y = event.clientY;
-      if (dx) setPanX(previous => clampPan(clampPan(previous, state.contentWidth, state.frame.width) + dx, state.contentWidth, state.frame.width));
       if (dy) {
         const top = element.scrollTop - dy;
         element.scrollTop = top;
         // Hand vertical swipes back to the page at the edge.
         if (!expanded && Math.abs(dx) < Math.abs(dy) / 4 && (top < 0 || top > element.scrollHeight - element.clientHeight)) window.scrollBy(0, top - element.scrollTop);
       }
+      if (dx) panTo(panX.current + dx);
       return;
     }
     const points = [...pointers.current.values()];
@@ -765,7 +782,7 @@ export function TreeDiagram({ locale, profileId, online, installedGroups, initia
         return;
       }
       if (!state.sideways || !event.deltaX) return;
-      setPanX(previous => clampPan(clampPan(previous, state.contentWidth, state.frame.width) - event.deltaX, state.contentWidth, state.frame.width));
+      panTo(panX.current - event.deltaX);
     };
     element.addEventListener('wheel', onWheel, { passive: false });
     return () => element.removeEventListener('wheel', onWheel);
@@ -774,7 +791,6 @@ export function TreeDiagram({ locale, profileId, online, installedGroups, initia
     zoomMotion.current?.cancel();
     if (event.target !== event.currentTarget || event.metaKey || event.ctrlKey || event.altKey) return;
     const element = scrollRef.current;
-    const state = view.current;
     if (event.key === '+' || event.key === '=') { event.preventDefault(); zoomAtCentre(1.25); }
     else if (event.key === '-' || event.key === '_') { event.preventDefault(); zoomAtCentre(1 / 1.25); }
     else if (event.key.startsWith('Arrow')) {
@@ -784,7 +800,7 @@ export function TreeDiagram({ locale, profileId, online, installedGroups, initia
       if (!dx && !dy) return;
       event.preventDefault();
       if (dy && element) element.scrollTop += dy;
-      if (dx) setPanX(clampPan(state.panShift + dx, state.contentWidth, state.frame.width));
+      if (dx) panTo(panX.current + dx);
     }
   };
   // Fit before paint to keep pointer targets stable.
@@ -1110,7 +1126,8 @@ export function TreeDiagram({ locale, profileId, online, installedGroups, initia
     applyNodeEdit(next, next.nodes.at(-1)!.id);
   };
   const [moveOpen, setMoveOpen] = useState(false);
-  const movementAvailable = !morph && form !== 'ccg' && !disabled && diagram.nodes.length > 1;
+  const canMove = !morph && form !== 'ccg' && diagram.nodes.length > 1;
+  const movementAvailable = canMove && !disabled;
   const movementMode = moveOpen && movementAvailable;
   const nodeDrag = useRef<{ id: string; pointerId: number; x: number; y: number; moved: boolean } | null>(null);
   const suppressNodeClick = useRef(false);
@@ -1705,7 +1722,7 @@ export function TreeDiagram({ locale, profileId, online, installedGroups, initia
   const incompleteDerivation = !remote && showGeneratedReference && form === 'ccg' && diagram.nodes.some(node => node.label === '?');
   // Fractional overflow can leave wheel scrolling a pixel short of the reported bottom.
   const canvasStyle = frame.measured
-    ? { left: frame.left + baseX + panShift, top: frame.top + baseY, width: contentWidth,
+    ? { left: frame.left + baseX, top: frame.top + baseY, width: contentWidth,
         height: contentHeight > frame.height ? Math.ceil(contentHeight) : contentHeight }
     : { '--tree-width': `${layout.width}px`, '--tree-height': `${layout.height}px` } as CSSProperties;
   const nodeActions = (id: string) => {
@@ -1715,7 +1732,7 @@ export function TreeDiagram({ locale, profileId, online, installedGroups, initia
       addSibling: { key: '2', label: t.addSibling, disabled: !parents.has(id), run: () => createSibling(id) },
       left: { key: '3', label: t.moveLeft, disabled: !canShift(id, -1), run: () => shiftNode(id, -1) },
       right: { key: '4', label: t.moveRight, disabled: !canShift(id, 1), run: () => shiftNode(id, 1) },
-      movement: { key: '5', label: t.move, hidden: morph || form === 'ccg', disabled: !movementAvailable, checked: movementMode, run: toggleMovement },
+      movement: { key: '5', label: t.move, hidden: morph || form === 'ccg', disabled: !canMove, checked: movementMode, run: toggleMovement },
       unlink: { key: '6', label: t.moveClear, disabled: morph || !indexed, hidden: morph || !indexed, run: () => clearMove(id) },
       remove: { key: '7', label: t.remove, disabled: id === diagram.root, run: () => deleteNode(id) },
     };
@@ -1731,7 +1748,7 @@ export function TreeDiagram({ locale, profileId, online, installedGroups, initia
     action.run();
   };
   const renderNodeButton = (action: NodeAction) => !action.hidden && (
-    <button className={action.checked ? 'primary' : 'button'} type="button" disabled={disabled || action.disabled} aria-pressed={action.checked} aria-keyshortcuts={action.key} onClick={action.run}>{action.label}</button>
+    <button className={action.checked ? 'primary' : 'button'} type="button" data-unavailable={action.disabled || undefined} disabled={disabled || action.disabled} aria-pressed={action.checked} aria-keyshortcuts={action.key} onClick={action.run}>{action.label}</button>
   );
   const openShortcuts = (invoker: HTMLElement) => {
     shortcutsInvoker.current = invoker;
@@ -1862,25 +1879,31 @@ export function TreeDiagram({ locale, profileId, online, installedGroups, initia
       item?.scrollIntoView({ block: 'center', inline: 'nearest' });
     });
   };
-  return <section className="reference-page tree-page" data-compact={agentOpen && !mobile && viewportWidth - activeRail < 500 || undefined}
+  return <section className="reference-page tree-page" data-restoring={disabled && !readFailure || undefined} data-compact={agentOpen && !mobile && viewportWidth - activeRail < 500 || undefined}
     onKeyDown={onEditorKeyDown} onKeyUp={onEditorKeyUp}>
     <div className="structure-mode">
       <SettingsPicker variant="heading" menuAlign="row-start" label={t.title} value={info.mode} disabled={disabled}
         options={[{ value:'syntax', label:ui.syntax }, { value:'morphology', label:ui.morphology }]}
         onChange={mode => { if ((mode === 'syntax' || mode === 'morphology') && mode !== info.mode) selectAnalysis(mode); }}/>
+      {!morph && <div className="tree-form">
+        <SettingsPicker label={t.form.label} value={activeForm} disabled={disabled} onChange={chooseForm}
+          options={treeViews.map(value=>({value,label:t.form[value],group:
+            value === 'xbar' || value === 'bare' ? ui.projection :
+            value === 'dependency' || value === 'ccg' ? t.form.other : t.form.constituents}))}/>
+      </div>}
       <div className="structure-options">
-        <button type="button" className="button theory-trigger" ref={theoryButton} aria-haspopup="dialog" disabled={disabled || drawing || !theoryReady}
+        <button type="button" className="button theory-trigger" data-awaiting-controls={!theoryReady && !readFailure || undefined} ref={theoryButton} aria-haspopup="dialog" disabled={disabled || drawing || !theoryReady}
           onClick={startTheory}>
           <span>{convertible(theoryTree) ? ui.theory : ui.skills}</span>
           {convertible(theoryTree) && <bdi className={morph ? undefined : 'syntax-label'}>{theoryLabel(activeTheory)}</bdi>}
         </button>
-        {!morph && diagram.kind !== 'dependency' &&
-          <button type="button" className="button tree-style-trigger" aria-expanded={styleOpen} aria-controls="tree-style"
-            disabled={disabled || drawing} onClick={()=>setStyleOpen(open=>!open)}>{t.appearance.title}</button>}
         <TreeResources key={profileId} locale={locale} profileId={profileId} form={activeForm} hidden={morph} disabled={disabled || drawing}
           issue={engineIssue} onRetry={retryEngine} result={result} english={english}
           onReparse={canReparse ? reparseCurrent : undefined}
           online={online} installedGroups={installedGroups}/>
+        {!morph && diagram.kind !== 'dependency' &&
+          <button type="button" className="button tree-style-trigger" aria-expanded={styleOpen} aria-controls="tree-style"
+            disabled={disabled || drawing} onClick={()=>setStyleOpen(open=>!open)}>{t.appearance.title}</button>}
       </div>
       {candidates.length > 0 && <div className="structure-candidate">
         <SettingsPicker variant="button" menuAlign="row-start" triggerRef={candidateRef} label={ui.candidate} value={work.workId} disabled={disabled || drawing}
@@ -1916,20 +1939,6 @@ export function TreeDiagram({ locale, profileId, online, installedGroups, initia
     {theoryFailure && <p className="error" role="alert">{writing.error}</p>}
     {!expanded && feedback}
     <div className="tree-toolbar">
-      <div className="tree-form">
-        <div className="tree-view-actions">
-          {!morph && <SettingsPicker label={t.form.label} value={activeForm} disabled={disabled} onChange={chooseForm}
-            options={treeViews.map(value=>({value,label:t.form[value],group:
-              value === 'xbar' || value === 'bare' ? ui.projection :
-              value === 'dependency' || value === 'ccg' ? t.form.other : t.form.constituents}))}/>}
-          <button className="button tree-shortcuts-button" dir="auto" type="button" aria-haspopup="dialog" aria-keyshortcuts="8" onClick={event => openShortcuts(event.currentTarget)}>{t.shortcuts}</button>
-        </div>
-        <div className="tree-history" dir="ltr">
-          <button type="button" title={t.undo} aria-label={t.undo} aria-keyshortcuts="9" disabled={disabled || !past.current.length} onClick={undo}><HistoryIcon direction="undo"/></button>
-          <button type="button" title={t.redo} aria-label={t.redo} aria-keyshortcuts="0" disabled={disabled || !future.current.length} onClick={redo}><HistoryIcon direction="redo"/></button>
-          <button type="button" className="tree-clear" title={t.clear} aria-label={t.clear} disabled={disabled || blankNow} onClick={clearTree}><ClearIcon/></button>
-        </div>
-      </div>
       <div className="tree-actions" data-morph={morph || undefined}>
         <div className="tree-node-actions">
           {renderNodeButton(actions.addChild)}
@@ -1943,13 +1952,19 @@ export function TreeDiagram({ locale, profileId, online, installedGroups, initia
           {renderNodeButton(actions.unlink)}
         </div>
       </div>
+      <div className="tree-history" dir="ltr">
+        <button type="button" title={t.undo} aria-label={t.undo} aria-keyshortcuts="9" disabled={disabled || !past.current.length} onClick={undo}><HistoryIcon direction="undo"/></button>
+        <button type="button" title={t.redo} aria-label={t.redo} aria-keyshortcuts="0" disabled={disabled || !future.current.length} onClick={redo}><HistoryIcon direction="redo"/></button>
+        <button type="button" className="tree-shortcuts-button" title={t.shortcuts} aria-label={t.shortcuts} aria-haspopup="dialog" aria-keyshortcuts="8" onClick={event => openShortcuts(event.currentTarget)}><KeyboardIcon/></button>
+        <button type="button" className="tree-clear" data-unavailable={blankNow || undefined} title={t.clear} aria-label={t.clear} disabled={disabled || blankNow} onClick={clearTree}><ClearIcon/></button>
+      </div>
     </div>
     <div className="structure-workspace" data-open={agentOpen || undefined} style={{ '--tree-rail': activeRail + 'px' } as CSSProperties}>
     <div ref={frameRef} className="tree-frame" data-expanded={expanded ? '' : undefined} role={expanded ? 'dialog' : undefined} aria-modal={expanded || undefined} aria-label={expanded ? t.title : undefined} onKeyDown={expanded ? event => cycleModalFocus(event, event.currentTarget) : undefined}>
     <div className="tree-zoom" role="group" aria-label={t.title}>
       <div className="tree-zoom-actions" dir="ltr">
         <button type="button" aria-label={t.zoom.out} title={t.zoom.out} disabled={scale <= minScale} onClick={event => zoomButton(event, 1 / 1.25)}><ZoomIcon direction="out"/></button>
-        <button type="button" className="tree-zoom-level" aria-label={zoomLabel ? `${t.zoom.fit}: ${zoomLabel}` : t.zoom.fit} title={t.zoom.fit} onClick={event => zoomButton(event)}>{zoomLabel || '—'}</button>
+        <button type="button" className="tree-zoom-level" aria-label={zoomLabel ? `${t.zoom.fit}: ${zoomLabel}` : t.zoom.fit} title={t.zoom.fit} onClick={event => zoomButton(event)}><span data-awaiting-controls={!zoomLabel || undefined}>{zoomLabel || '—'}</span></button>
         <button type="button" aria-label={t.zoom.in} title={t.zoom.in} disabled={scale >= 4} onClick={event => zoomButton(event, 1.25)}><ZoomIcon direction="in"/></button>
         <button ref={fullscreenButton} type="button" className="tree-zoom-fullscreen" aria-label={expanded ? t.zoom.exitFullscreen : t.zoom.fullscreen} title={expanded ? t.zoom.exitFullscreen : t.zoom.fullscreen} aria-pressed={expanded} onClick={() => setFullscreen(!expanded)}><FullscreenIcon exit={expanded}/></button>
       </div>
@@ -1957,7 +1972,7 @@ export function TreeDiagram({ locale, profileId, online, installedGroups, initia
         disabled={disabled} onToggle={() => agentRequested ? closeAgent() : setAgentOpen(true)}/>
     </div>
     <div className="tree-scroll" dir="ltr" ref={scrollRef} data-sideways={sideways ? '' : undefined} tabIndex={0} role="group" aria-label={t.zoom.group} onPointerDown={startGesture} onPointerMove={moveGesture} onPointerUp={endGesture} onPointerCancel={endGesture} onKeyDown={onBoardKeyDown}>
-      <div className="tree-canvas" data-awaiting-fit={!frame.measured ? '' : undefined} style={canvasStyle}>
+      <div className="tree-canvas" ref={canvasRef} data-awaiting-fit={!frame.measured ? '' : undefined} style={canvasStyle}>
         <div className="tree-board" data-color={layout.style?.color || undefined} ref={boardRef} data-movement={movementMode ? '' : undefined} dir="ltr" role="tree" aria-label={t.title} aria-busy={drawing || undefined} style={{ width: layout.width, height: layout.height, transform: frame.measured ? `scale(${scale})` : undefined }}>
       <svg aria-hidden="true" width={layout.width} height={layout.height} viewBox={`0 0 ${layout.width} ${layout.height}`}
         strokeWidth={Math.min(2.75, Math.max(1.5, .85 / scale))} strokeLinejoin="round">

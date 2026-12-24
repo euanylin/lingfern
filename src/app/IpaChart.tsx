@@ -410,7 +410,7 @@ export function IpaChart({ locale, profileId, initialQuery = '', initialEntries,
     return <article className={entry || other ? 'ipa-entry' : 'ipa-entry ipa-reference-entry'} key={symbol} data-ipa={symbol}
       ref={symbol === initialQuery ? focusedEntry : undefined} tabIndex={symbol === initialQuery ? -1 : undefined}>
       {source && <span className="ipa-source muted" dir="ltr">{source} →</span>}
-      <button disabled={!ready || (reference && !src)} type="button" lang={locale} className="ipa-symbol"
+      <button data-unavailable={reference && !src || undefined} disabled={!ready || (reference && !src)} type="button" lang={locale} className="ipa-symbol"
         ref={expanded ? detailTrigger : undefined} aria-controls={expanded ? 'ipa-detail' : undefined}
         aria-expanded={reference ? undefined : expanded} aria-label={`${src ? t.sound : reference ? t.noDemo : t.details} ${form}`}
         aria-description={[label, ...membership].join(' · ')} aria-pressed={src ? playing === symbol : undefined}
@@ -435,7 +435,7 @@ export function IpaChart({ locale, profileId, initialQuery = '', initialEntries,
         <div>{rows.map(row => renderEntry(row.ipa))}</div>
       </section>);
   }
-  return <section className={`reference-page ipa-page ipa-${view}`} {...selection} hidden={restoringSymbol} onKeyDown={event => {
+  return <section className={`reference-page ipa-page ipa-${view}`} data-restoring={!ready || undefined} {...selection} hidden={restoringSymbol} onKeyDown={event => {
     if (!open || event.defaultPrevented) return;
     if (event.key === 'Escape') { event.preventDefault(); closeDetail(); return; }
     if (event.key !== 'Tab') return;

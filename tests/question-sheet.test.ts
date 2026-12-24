@@ -26,7 +26,7 @@ test('pressing and momentum scrolling blur only until interaction becomes idle',
   activity.start(); vi.advanceTimersByTime(500);
   expect(changed).toHaveBeenLastCalledWith(true);
   activity.end(); vi.advanceTimersByTime(100); activity.pulse();
-  vi.advanceTimersByTime(119); expect(changed).toHaveBeenLastCalledWith(true);
+  vi.advanceTimersByTime(119); expect(changed.mock.calls).toEqual([[true]]);
   vi.advanceTimersByTime(1); expect(changed).toHaveBeenLastCalledWith(false);
   activity.pulse(); activity.scrollEnd(); expect(changed).toHaveBeenLastCalledWith(false);
 });

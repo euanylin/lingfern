@@ -271,16 +271,17 @@ test('opening a key silently checks the catalogue without flashing a manual form
     const frames:string[]=[];
     const observer=new MutationObserver(()=>{
       if(keys.textContent?.includes('正在获取'))frames.push('loading');
+      if(keys.querySelector('.writing-model-actions button:disabled'))frames.push('disabled');
       if(keys.querySelector('.writing-model-manual'))frames.push('manual');
     });
-    observer.observe(keys,{subtree:true,childList:true,characterData:true});
+    observer.observe(keys,{subtree:true,childList:true,characterData:true,attributeFilter:['disabled']});
     Reflect.set(window,'stopOpeningCheck',()=>{observer.disconnect();return frames;});
   });
   for (const n of [1,2]) {
     await key.click();
     await expect.poll(()=>replies.length).toBe(n);
-    await expect(refresh).toHaveAttribute('aria-busy','true');
-    await expect(refresh).toBeDisabled();
+    await expect(refresh).toHaveAttribute('aria-busy','false');
+    await expect(refresh).toBeEnabled();
     await expect(manual).toHaveCount(0);
     await expect(panel.getByRole('button',{name:'手动输入模型 ID'})).toBeEnabled();
     if (n===2) await expect(panel.getByText('new-1')).toBeVisible();
@@ -301,13 +302,41 @@ test('opening a key silently checks the catalogue without flashing a manual form
   await key.click();
   await key.click();
   await expect.poll(()=>replies.length).toBe(4);
-  await expect(refresh).toBeDisabled();
+  await expect(refresh).toBeEnabled();
   await panel.getByRole('button',{name:'手动输入模型 ID'}).click();
   await manual.fill('chosen-manually');
   replies[3]();
-  await expect(refresh).toBeEnabled();
+  await expect(panel.locator('.writing-model-status')).toBeVisible();
   await expect(manual).toHaveValue('chosen-manually');
   expect(await page.pageErrors()).toEqual([]);
+});
+
+test('a refresh during automatic model discovery uses the pending request in Writing',async({page})=>{
+  await credential(page);
+  await page.goto(origin+'/writing');
+  await openWritingPanels(page,'assistant');
+  const rail=page.locator('#writing-assistant');
+  let requests=0, release!:()=>void;
+  const pending=new Promise<void>(resolve=>{release=resolve;});
+  await page.route('**/api/writing/models',async route=>{
+    requests++;
+    await pending;
+    await route.fulfill({json:{models:[{id:'study-latest'}]}});
+  });
+  await rail.getByRole('button',{name:'助手设置'}).click();
+  await rail.getByRole('menuitem',{name:'模型设置'}).click();
+  const refresh=rail.locator('.writing-model-actions button').first();
+  try {
+    await expect.poll(()=>requests).toBe(1);
+    await expect(refresh).toBeEnabled();
+    await refresh.click();
+    await expect(refresh).toHaveText('正在获取…');
+    await expect(refresh).toBeDisabled();
+    await expect(refresh).toHaveAttribute('aria-busy','true');
+  } finally { release(); }
+  await expect(rail.getByText('study-latest')).toBeVisible();
+  await expect(refresh).toBeEnabled();
+  expect(requests).toBe(1);
 });
 
 test('model and MCP views share one sidebar and keep arrows and copy controls stable',async({page})=>{

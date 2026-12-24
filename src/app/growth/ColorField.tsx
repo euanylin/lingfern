@@ -42,6 +42,7 @@ export function ColorField({name,value,t,confirm,update}:Props) {
   const [hsv,setHsv]=useState(()=>toHsv(value));
   const first=useRef(true),id=useId(),present=useExitPresence(open,menu);
   const eyedropper=useRef<AbortController|null>(null);
+  const pending=useRef<{id:number;x:number;y:number;frame:number}|undefined>(undefined);
   const EyeDropper=(window as Window & {EyeDropper?:Dropper}).EyeDropper;
   const channels=rgb(value);
 
@@ -66,6 +67,8 @@ export function ColorField({name,value,t,confirm,update}:Props) {
     window.visualViewport?.addEventListener('resize',place);
     return ()=>{
       stop();eyedropper.current?.abort();
+      if(pending.current)cancelAnimationFrame(pending.current.frame);
+      pending.current=undefined;
       document.removeEventListener('pointerdown',away);
       window.removeEventListener('resize',place);
       window.visualViewport?.removeEventListener('resize',place);
@@ -82,9 +85,27 @@ export function ColorField({name,value,t,confirm,update}:Props) {
     const next={...hsv,...partial};
     paint(fromHsv(next),next);
   }
-  function move(event:PointerEvent<HTMLDivElement>){
-    const {left,top,width,height}=event.currentTarget.getBoundingClientRect();
-    adjust({s:clamp((event.clientX-left)/width),v:clamp(1-(event.clientY-top)/height)});
+  function pick(plane:HTMLDivElement,x:number,y:number){
+    const {left,top,width,height}=plane.getBoundingClientRect();
+    if(width && height)adjust({s:clamp((x-left)/width),v:clamp(1-(y-top)/height)});
+  }
+  // One preview per frame, and always apply the last sample before release.
+  function move({currentTarget:plane,pointerId:id,clientX:x,clientY:y}:PointerEvent<HTMLDivElement>){
+    if(!plane.hasPointerCapture(id))return;
+    if(pending.current){pending.current.x=x;pending.current.y=y;return;}
+    const frame=requestAnimationFrame(()=>{
+      const point=pending.current;
+      pending.current=undefined;
+      if(point)pick(plane,point.x,point.y);
+    });
+    pending.current={id,x,y,frame};
+  }
+  function finish(event:PointerEvent<HTMLDivElement>){
+    const point=pending.current;
+    if(point?.id!==event.pointerId)return;
+    cancelAnimationFrame(point.frame);
+    pending.current=undefined;
+    pick(event.currentTarget,point.x,point.y);
   }
   async function sample(){
     if(!EyeDropper)return;
@@ -117,9 +138,10 @@ export function ColorField({name,value,t,confirm,update}:Props) {
       <div className="growth-plane" dir="ltr" style={{backgroundColor:`hsl(${hsv.h} 100% 50%)`}}
         onPointerDown={event=>{
           if(event.button!==0 || !event.isPrimary)return;
-          event.preventDefault();event.currentTarget.setPointerCapture(event.pointerId);move(event);
+          event.preventDefault();event.currentTarget.setPointerCapture(event.pointerId);
+          pick(event.currentTarget,event.clientX,event.clientY);
         }}
-        onPointerMove={event=>{if(event.currentTarget.hasPointerCapture(event.pointerId))move(event);}}>
+        onPointerMove={move} onPointerUp={finish} onPointerCancel={finish} onLostPointerCapture={finish}>
         <input className="sr-only" type="range" aria-label={t.saturation} value={Math.round(hsv.s*100)}
           aria-valuetext={Math.round(hsv.s*100)+'%'} onChange={e=>adjust({s:e.target.valueAsNumber/100})}
           onKeyDown={e=>{

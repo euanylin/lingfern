@@ -3,9 +3,11 @@ import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'rea
 // A keyed menu retains only the outgoing item. A new key replaces it immediately.
 export function useExitPresence<T extends boolean | string | undefined>(open: T, element: RefObject<HTMLElement | null>) {
   const [retained, setRetained] = useState(open);
+  // Capture the outgoing key before committing the children. Updating it in
+  // an effect would mount a large menu and immediately render it again.
+  if (open && open !== retained) setRetained(open);
   useEffect(() => {
-    if (open) { setRetained(open); return; }
-    if (!retained) return;
+    if (open || !retained) return;
     // A reversed transition can be much shorter than its declared duration.
     // Wait only for the shell, never for a busy indicator inside the panel.
     const exits = element.current?.getAnimations().filter(animation =>

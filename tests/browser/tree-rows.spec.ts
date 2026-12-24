@@ -30,7 +30,10 @@ for (const locale of ['zh-CN', 'de', 'ar']) test(`tree settings and editing grou
         };
       });
       expect(layout, String(width)).toMatchObject({ fits:true, aligned:true, gaps:true });
-      if (width === 315) expect(layout.counts).toEqual([1,3,1,2,3,3,3]);
+      if (width === 315) {
+        expect(layout.counts.slice(-5)).toEqual([3,1,3,3,4]);
+        if (locale === 'zh-CN') expect(layout.counts).toEqual([2,3,1,3,3,4]);
+      }
     }
     await page.setViewportSize({ width: 315, height: 680 });
     const longLabel = await candidate.evaluate(button => {
@@ -48,6 +51,51 @@ for (const locale of ['zh-CN', 'de', 'ar']) test(`tree settings and editing grou
     await page.keyboard.press('Escape');
     await expect(candidate).toBeFocused();
   } finally { await page.close(); }
+});
+
+test('both tree modes keep editing, movement and utility buttons in the same order', async ({ page }) => {
+  await page.setViewportSize({ width: 315, height: 740 });
+  await page.goto('/library/trees');
+  await expect(page.locator('#tree-source')).toBeEnabled();
+  const title = page.locator('.structure-mode h1 button');
+  const form = page.locator('.tree-form .setting-trigger');
+  await expect(form).toHaveText('成分树');
+  await expect(page.locator('.structure-options button')).toHaveText([/^理论/, /^算法/, '样式']);
+  for (const mode of ['句法树', '形态树']) {
+    if (mode === '形态树') {
+      await title.click();
+      await page.getByRole('option', { name: mode, exact: true }).click();
+      await expect(form).toHaveCount(0);
+      await expect(page.locator('.structure-options button')).toHaveText([/^理论/]);
+    }
+    await expect(title).toHaveAccessibleName(mode);
+    const rows = await page.locator('.tree-toolbar button').evaluateAll(buttons => {
+      const groups = new Map<number, string[]>();
+      for (const button of buttons) {
+        const top = Math.round(button.getBoundingClientRect().top);
+        const row = groups.get(top) ?? [];
+        row.push(button.getAttribute('aria-label') ?? button.textContent!);
+        groups.set(top, row);
+      }
+      return [...groups.values()];
+    });
+    expect(rows).toEqual([
+      ['添加子节点', '添加同级', '删除节点'],
+      mode === '句法树' ? ['左移', '右移', '移位'] : ['左移', '右移'],
+      ['撤销', '重做', '快捷键', '清空'],
+    ]);
+    const utilities = page.locator('.tree-history button');
+    await expect(utilities.locator('svg[aria-hidden=true]')).toHaveCount(4);
+    const widths = await utilities.evaluateAll(buttons => buttons.map(button => button.getBoundingClientRect().width));
+    expect(Math.max(...widths) - Math.min(...widths)).toBeLessThan(1);
+    const shortcuts = page.getByRole('button', { name: '快捷键', exact: true });
+    await expect(shortcuts).toHaveText('');
+    await expect(shortcuts).toHaveAttribute('title', '快捷键');
+    await shortcuts.click();
+    await expect(page.getByRole('dialog', { name: '快捷键' })).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(shortcuts).toBeFocused();
+  }
 });
 
 test('the docked AI controls stay in view beside the full-width symbol and source rows', async ({ page }) => {
@@ -158,18 +206,18 @@ for (const width of [320, 390, 1120]) test(`movement toggle keeps its size and u
     return { frameTop: frame.top, frameBottom: frame.bottom, editsBottom: root.querySelector('.tree-actions:not(.tree-save-actions)')!.getBoundingClientRect().bottom, symbolsBottom: root.querySelector('.tree-symbols')!.getBoundingClientRect().bottom, outputsTop: root.querySelector('.tree-save-actions')!.getBoundingClientRect().top };
   });
   const toolbarRows = await page.locator('.tree-toolbar').evaluate(root => {
-    const form = root.querySelector('.tree-form')!.getBoundingClientRect();
+    const history = root.querySelector('.tree-history')!.getBoundingClientRect();
     const edits = root.querySelector('.tree-actions')!.getBoundingClientRect();
-    return { formCenter: (form.top + form.bottom) / 2, formBottom: form.bottom, editTop: edits.top, editCenter: (edits.top + edits.bottom) / 2 };
+    return { historyCenter: (history.top + history.bottom) / 2, historyTop: history.top, editBottom: edits.bottom, editCenter: (edits.top + edits.bottom) / 2 };
   });
-  if (width === 1120) expect(toolbarRows.editCenter).toBeCloseTo(toolbarRows.formCenter, 1);
-  else expect(toolbarRows.editTop).toBeGreaterThanOrEqual(toolbarRows.formBottom);
+  if (width === 1120) expect(toolbarRows.editCenter).toBeCloseTo(toolbarRows.historyCenter, 1);
+  else expect(toolbarRows.historyTop).toBeGreaterThanOrEqual(toolbarRows.editBottom);
   expect(placement.editsBottom).toBeLessThanOrEqual(placement.frameTop);
   expect(placement.symbolsBottom).toBeGreaterThan(placement.frameBottom);
   expect(placement.outputsTop).toBeGreaterThanOrEqual(placement.frameBottom);
   const toolbarGaps = () => page.locator('.tree-toolbar').evaluate(root => {
     const rows = new Map<number, DOMRect[]>();
-    for (const control of root.querySelectorAll('.setting-trigger,.tree-shortcuts-button,.tree-history > button,.tree-actions button')) {
+    for (const control of root.querySelectorAll('button')) {
       const box = control.getBoundingClientRect();
       const center = Math.round(box.top + box.height / 2);
       const row = rows.get(center) ?? [];
@@ -181,15 +229,15 @@ for (const width of [320, 390, 1120]) test(`movement toggle keeps its size and u
       return row.slice(1).map((box, index) => box.left - row[index].right);
     });
   });
-  const primaryControls = await page.locator('.tree-form').evaluate(root =>
-    [...root.querySelectorAll('.setting-trigger,.tree-shortcuts-button,.tree-history > button')].map(button => {
+  const primaryControls = await page.locator('.tree-history button').evaluateAll(buttons =>
+    buttons.map(button => {
       const box = button.getBoundingClientRect();
       return { center: Math.round(box.top + box.height / 2), height: box.height, left: box.left, right: box.right };
     }));
-  expect(primaryControls).toHaveLength(5);
-  if (width === 1120) expect(new Set(primaryControls.map(control => control.center)).size).toBe(1);
+  expect(primaryControls).toHaveLength(4);
+  expect(new Set(primaryControls.map(control => control.center)).size).toBe(1);
   expect(primaryControls.every(control => control.height >= 44 && control.left >= 0 && control.right <= width)).toBe(true);
-  const clippedLabels = await page.locator('.tree-form :is(.setting-trigger, .tree-shortcuts-button)').evaluateAll(buttons =>
+  const clippedLabels = await page.locator('.tree-form .setting-trigger').evaluateAll(buttons =>
     buttons.filter(button => {
       const text = document.createRange();
       text.selectNodeContents(button.querySelector('bdi') ?? button);
@@ -199,10 +247,10 @@ for (const width of [320, 390, 1120]) test(`movement toggle keeps its size and u
     }).length);
   expect(clippedLabels).toBe(0);
   const iconColors = await page.locator('.tree-history button svg').evaluateAll(icons => icons.map(icon => getComputedStyle(icon).stroke));
+  expect(iconColors).toHaveLength(4);
   expect(new Set(iconColors).size).toBe(1);
   const normalGaps = await toolbarGaps();
-  if (width === 1120) expect(normalGaps).toHaveLength(10);
-  else expect(normalGaps.length).toBeGreaterThanOrEqual(7);
+  expect(normalGaps).toHaveLength(width === 1120 ? 9 : 7);
   for (const gap of normalGaps) expect(gap).toBeCloseTo(8, 1);
   await source.fill('(Root (A_1) (t_1))');
   await source.press('Enter');

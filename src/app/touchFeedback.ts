@@ -17,7 +17,7 @@ export function touchFeedback() {
     if (event.isComposing || ['Shift', 'Control', 'Alt', 'Meta'].includes(event.key)) return;
     if (textEntry(event.target) && !['Tab', 'Escape'].includes(event.key)) return;
     cancel();
-    document.documentElement.dataset.keyboardInput = '';
+    document.documentElement.toggleAttribute('data-keyboard-input', true);
     delete document.documentElement.dataset.touchInput;
     delete document.documentElement.dataset.pointerInput;
   };
@@ -38,7 +38,7 @@ export function touchFeedback() {
     if (!pointer && event.isPrimary && event.pointerType === 'mouse' && document.documentElement.hasAttribute('data-touch-input')) {
       cancel();
       delete document.documentElement.dataset.touchInput;
-      document.documentElement.dataset.pointerInput = '';
+      document.documentElement.toggleAttribute('data-pointer-input', true);
     }
     if (pointer?.id === event.pointerId && !target?.matches('input[type=range]') && Math.hypot(event.clientX - pointer.x, event.clientY - pointer.y) > 10) cancel();
   };

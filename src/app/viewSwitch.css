@@ -9,7 +9,9 @@
   background:var(--button-surface);box-shadow:0 1px 3px #0002
 }
 .view-switch:has(>button:last-child[aria-pressed=true])::before{translate:100%}
-.view-switch:dir(rtl):has(>button:last-child[aria-pressed=true])::before{translate:-100%}
+/* The build can approximate :dir() using language. Keep explicit direction
+   changes authoritative even when the language stays the same. */
+.view-switch:is([dir=rtl],:dir(rtl):not([dir=ltr])):has(>button:last-child[aria-pressed=true])::before{translate:-100%}
 .view-switch>button{
   grid-area:1/1;position:relative;min-width:44px;min-height:44px;
   padding:8px clamp(8px,3vw,24px);overflow-wrap:anywhere;
